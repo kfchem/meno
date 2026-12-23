@@ -7,16 +7,19 @@
 //!
 //! - [`opened_kept`] makes it, once for a file as it is: copied on the
 //!   disk, never through the page, and only where the file is, before and
-//!   after, the one the page read;
+//!   after, the one the page read - as large, written then - and its copy
+//!   has each file the page would let go for it, by its name and size;
 //! - a session's copies are in a folder of their own, whose lock is held
 //!   while Meno runs: taken away as Meno ends, and those of a Meno that
-//!   stopped otherwise as the next starts - the copies alone ([`clear`]),
-//!   never through a link.
+//!   stopped otherwise as the next starts - the copies alone ([`clear`])
+//!   and the session's lock file, never through a link. A copy, and a lock
+//!   file, is known by its name: an id as Meno writes one, and `.meno` or
+//!   `.lock`. What is in it is not looked at.
 //!
 //! Where none can be made - no room, a folder not to be written in - the
 //! page holds the file itself, as it does until the copy is there.
 
-use crate::keptjobs::{now_of, FileNow, MOST_WORKSPACE_FILE};
+use crate::keptjobs::{has_files, now_of, FileNow, KeptName, MOST_WORKSPACE_FILE};
 use std::fs::{self, File, OpenOptions};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -80,9 +83,9 @@ impl Session {
         Ok(Session { dir, lock, held, copies: Vec::new(), coming: 0 })
     }
 
-    /// The copy there is of the file at `path` as it was (`was`).
-    fn copy_of(&self, path: &Path, was: &FileNow) -> Option<PathBuf> {
-        self.copies.iter().find(|c| c.path == path && c.was == *was && c.copy.is_file()).map(|c| c.copy.clone())
+    /// The copy there is of the file at `path` as it was (`was`), with every one of `files` in it.
+    fn copy_of(&self, path: &Path, was: &FileNow, files: &[KeptName]) -> Option<PathBuf> {
+        self.copies.iter().find(|c| c.path == path && c.was == *was && c.copy.is_file() && has_files(&c.copy, files)).map(|c| c.copy.clone())
     }
 }
 
@@ -93,9 +96,10 @@ pub struct OpenedCopies(Mutex<Option<Session>>);
 impl OpenedCopies {
     /// The copy of the workspace file at `path`, as the page read it (`was`: its size, and when it was written),
     /// under `root`: the one there is of it, or one made now - where the disk is known to have `room` for it and those
-    /// being made already. Fails, saying why, where the file is no longer that one, or no copy can be made: nothing of
-    /// it is then left.
-    fn of(&self, root: &Path, path: &Path, was: &FileNow, room: Option<u64>) -> io::Result<PathBuf> {
+    /// being made already - and it has every one of `files`: another file put in its place before it was copied, as
+    /// large and written at the same time, has not. Fails, saying why, where the file is no longer that one, or no copy
+    /// can be made: nothing of it is then left.
+    fn of(&self, root: &Path, path: &Path, was: &FileNow, room: Option<u64>, files: &[KeptName]) -> io::Result<PathBuf> {
         // (the folder, and what is in it already: the lock let go while a large file is copied)
         let dir = {
             let mut session = self.session()?;
@@ -103,7 +107,7 @@ impl OpenedCopies {
                 *session = Some(Session::begin(root)?);
             }
             let session = session.as_mut().expect("begun above");
-            if let Some(copy) = session.copy_of(path, was) {
+            if let Some(copy) = session.copy_of(path, was, files) {
                 return Ok(copy);
             }
             let coming = session.coming.saturating_add(was.size);
@@ -116,11 +120,14 @@ impl OpenedCopies {
             session.coming = coming;
             session.dir.clone()
         };
-        let made = copied(path, was, &dir).and_then(|copy| match kept_open(&copy) {
-            Ok(open) => Ok((open, copy)),
-            Err(e) => {
-                let _ = fs::remove_file(&copy);
-                Err(e)
+        let made = copied(path, was, &dir, bytes_copied).and_then(|copy| {
+            let open = if has_files(&copy, files) { kept_open(&copy) } else { Err(io::Error::other("the file there is another than the one opened")) };
+            match open {
+                Ok(open) => Ok((open, copy)),
+                Err(e) => {
+                    let _ = fs::remove_file(&copy);
+                    Err(e)
+                }
             }
         });
         // (Meno ending meanwhile: the session is gone, and the copy with it, now or as the next starts)
@@ -146,13 +153,14 @@ impl OpenedCopies {
     }
 }
 
-/// The file at `path` copied into `dir`, where it is as it was (`was`) before and after: the same size, written at the same time.
-fn copied(path: &Path, was: &FileNow, dir: &Path) -> io::Result<PathBuf> {
+/// The file at `path` copied into `dir` (`by`, from and to), where it is as it was (`was`) before and after: the same
+/// size, written at the same time. Nothing left of one that is not.
+fn copied(path: &Path, was: &FileNow, dir: &Path, by: impl FnOnce(&Path, &Path) -> io::Result<u64>) -> io::Result<PathBuf> {
     let same = || if now_of(path).as_ref() == Some(was) { Ok(()) } else { Err(io::Error::other("the file is no longer as it was opened")) };
     same()?;
     let copy = dir.join(format!("{}.meno", uuid::Uuid::new_v4()));
     let made = (|| {
-        if bytes_copied(path, &copy)? != was.size {
+        if by(path, &copy)? != was.size {
             return Err(io::Error::other("the file was not copied whole"));
         }
         same()
@@ -294,15 +302,16 @@ fn room_at(dir: &Path) -> Option<u64> {
 /// A copy of the workspace file at `path` made for the session, as the page
 /// read it (`size`, `mtime`), and where it is: read from there by what reads
 /// a workspace file for the page (keptjobs.rs). Refused for a file the page
-/// may not read, or one that is no longer as it was.
+/// may not read, one that is no longer as it was, or one without each of
+/// `files`, which the page lets go once the copy is there.
 #[tauri::command]
-pub async fn opened_kept(app: AppHandle, path: PathBuf, size: u64, mtime: Option<u64>) -> Result<String, String> {
+pub async fn opened_kept(app: AppHandle, path: PathBuf, size: u64, mtime: Option<u64>, files: Vec<KeptName>) -> Result<String, String> {
     if !crate::savefile::may_read(&app, &path) {
         return Err(format!("Meno may not read {}", path.display()));
     }
     let data = crate::local_data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let copy = app.state::<OpenedCopies>().of(&data.join(OPENED), &path, &FileNow { size, mtime }, room_at(&data)).map_err(|e| e.to_string())?;
+        let copy = app.state::<OpenedCopies>().of(&data.join(OPENED), &path, &FileNow { size, mtime }, room_at(&data), &files).map_err(|e| e.to_string())?;
         app.try_fs_scope().ok_or("no file may be read")?.allow_file(&copy).map_err(|e| e.to_string())?;
         Ok(copy.to_string_lossy().into_owned())
     })
@@ -334,14 +343,14 @@ mod tests {
         fs::write(&path, b"the workspace as it was opened").unwrap();
         let was = now_of(&path).unwrap();
         let copies = OpenedCopies::default();
-        let copy = copies.of(&root, &path, &was, ROOM).unwrap();
+        let copy = copies.of(&root, &path, &was, ROOM, &[]).unwrap();
         assert!(copy.starts_with(&root));
-        assert_eq!(copies.of(&root, &path, &was, ROOM).unwrap(), copy);
+        assert_eq!(copies.of(&root, &path, &was, ROOM, &[]).unwrap(), copy);
         // (written over: the copy is as it was, the file as it is now another - and not taken for the one opened)
         fs::write(&path, b"another workspace, copied over it from outside").unwrap();
         assert_eq!(fs::read(&copy).unwrap(), b"the workspace as it was opened");
         let now = now_of(&path).unwrap();
-        let other = copies.of(&root, &path, &now, ROOM).unwrap();
+        let other = copies.of(&root, &path, &now, ROOM, &[]).unwrap();
         assert_ne!(other, copy);
         assert_eq!(fs::read(&other).unwrap(), fs::read(&path).unwrap());
         fs::remove_file(&path).unwrap();
@@ -358,25 +367,106 @@ mod tests {
         fs::write(&path, b"as it is now").unwrap();
         let was = now_of(&path).unwrap();
         let copies = OpenedCopies::default();
-        assert!(copies.of(&root, &path, &FileNow { size: was.size + 1, ..was.clone() }, ROOM).is_err());
-        assert!(copies.of(&root, &path, &FileNow { mtime: was.mtime.map(|t| t + 5000), ..was.clone() }, ROOM).is_err());
-        assert!(copies.of(&root, &dir.join("gone.meno"), &was, ROOM).is_err());
-        assert!(copies.of(&root, &path, &was, Some(ROOM_LEFT + was.size - 1)).is_err());
-        assert!(copies.of(&root, &path, &was, None).is_err());
+        assert!(copies.of(&root, &path, &FileNow { size: was.size + 1, ..was.clone() }, ROOM, &[]).is_err());
+        assert!(copies.of(&root, &path, &FileNow { mtime: was.mtime.map(|t| t + 5000), ..was.clone() }, ROOM, &[]).is_err());
+        assert!(copies.of(&root, &dir.join("gone.meno"), &was, ROOM, &[]).is_err());
+        assert!(copies.of(&root, &path, &was, Some(ROOM_LEFT + was.size - 1), &[]).is_err());
+        assert!(copies.of(&root, &path, &was, None, &[]).is_err());
         let own = copies.0.lock().unwrap().as_ref().unwrap().dir.clone();
         assert_eq!(copies.0.lock().unwrap().as_ref().unwrap().coming, 0);
         // (another being made now takes its share of the room, and of the most)
         copies.0.lock().unwrap().as_mut().unwrap().coming = 7;
-        assert!(copies.of(&root, &path, &was, Some(ROOM_LEFT + was.size + 6)).is_err());
+        assert!(copies.of(&root, &path, &was, Some(ROOM_LEFT + was.size + 6), &[]).is_err());
         copies.0.lock().unwrap().as_mut().unwrap().coming = MOST_COPIED - was.size + 1;
-        assert!(copies.of(&root, &path, &was, ROOM).is_err());
+        assert!(copies.of(&root, &path, &was, ROOM, &[]).is_err());
         copies.0.lock().unwrap().as_mut().unwrap().coming = 0;
         assert!(names(&own).is_empty());
         // (the most a session's copies come to: the next is not made)
         copies.0.lock().unwrap().as_mut().unwrap().copies.push(Copied { path: dir.join("large.meno"), was: FileNow { size: MOST_COPIED - 1, mtime: None }, copy: own.join("large"), _open: File::open(&path).unwrap() });
-        assert!(copies.of(&root, &path, &was, ROOM).is_err());
+        assert!(copies.of(&root, &path, &was, ROOM, &[]).is_err());
         copies.0.lock().unwrap().as_mut().unwrap().copies.clear();
-        assert!(copies.of(&root, &path, &was, Some(ROOM_LEFT + was.size)).is_ok());
+        assert!(copies.of(&root, &path, &was, Some(ROOM_LEFT + was.size), &[]).is_ok());
+        copies.quit();
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// A workspace's file at `path`, written at `at`, with one file kept in it: `sha`, of six bytes.
+    fn keeps(path: &Path, sha: &str, at: std::time::SystemTime) -> KeptName {
+        let mut zip = zip::ZipWriter::new(File::create(path).unwrap());
+        let stored = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored).last_modified_time(zip::DateTime::default());
+        zip.start_file(format!("files/{sha}"), stored).unwrap();
+        io::Write::write_all(&mut zip, b"output").unwrap();
+        zip.finish().unwrap().set_modified(at).unwrap();
+        KeptName { sha256: sha.to_string(), size: 6 }
+    }
+
+    #[test]
+    fn another_file_as_large_and_as_old_put_in_its_place_is_not_taken_for_the_one_opened() {
+        let dir = temp("another");
+        let (root, path) = (dir.join(OPENED), dir.join("study.meno"));
+        let at = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
+        let opened = keeps(&path, &"a".repeat(64), at);
+        let was = now_of(&path).unwrap();
+        let other = keeps(&path, &"b".repeat(64), at);
+        assert_eq!(now_of(&path).unwrap(), was);
+        let copies = OpenedCopies::default();
+        assert!(copies.of(&root, &path, &was, ROOM, &[opened.clone()]).is_err());
+        let own = copies.0.lock().unwrap().as_ref().unwrap().dir.clone();
+        assert!(names(&own).is_empty(), "{:?}", names(&own));
+        assert_eq!(copies.0.lock().unwrap().as_ref().unwrap().coming, 0);
+        // (of its name, and another size)
+        assert!(copies.of(&root, &path, &was, ROOM, &[KeptName { size: 7, ..other.clone() }]).is_err());
+        // (the other one opened, and the first back in its place: each has a copy of its own)
+        let second = copies.of(&root, &path, &was, ROOM, &[other.clone()]).unwrap();
+        keeps(&path, &"a".repeat(64), at);
+        let first = copies.of(&root, &path, &was, ROOM, &[opened.clone()]).unwrap();
+        assert_ne!(first, second);
+        assert_eq!(copies.of(&root, &path, &was, ROOM, &[other]).unwrap(), second);
+        assert_eq!(copies.of(&root, &path, &was, ROOM, &[opened]).unwrap(), first);
+        copies.quit();
+        assert!(names(&root).is_empty(), "{:?}", names(&root));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_file_written_as_it_is_copied_or_copied_in_part_leaves_no_copy() {
+        let dir = temp("meanwhile");
+        let (into, path) = (dir.join("into"), dir.join("study.meno"));
+        fs::create_dir(&into).unwrap();
+        fs::write(&path, b"the workspace as it was opened").unwrap();
+        let was = now_of(&path).unwrap();
+        // (as large, and written since: the copy may have some of each)
+        let err = copied(&path, &was, &into, |from, to| {
+            let n = bytes_copied(from, to)?;
+            let file = OpenOptions::new().write(true).open(from)?;
+            file.set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(60))?;
+            Ok(n)
+        });
+        assert!(err.is_err_and(|e| e.to_string().contains("no longer as it was opened")));
+        assert!(names(&into).is_empty(), "{:?}", names(&into));
+        let was = now_of(&path).unwrap();
+        // (cut short, with an error or without one)
+        assert!(copied(&path, &was, &into, |_, to| fs::write(to, b"the work").and(Err(io::Error::other("the disk is full")))).is_err());
+        assert!(copied(&path, &was, &into, |_, to| fs::write(to, b"the work").map(|()| 8)).is_err());
+        assert!(names(&into).is_empty(), "{:?}", names(&into));
+        assert!(copied(&path, &was, &into, bytes_copied).is_ok());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_copy_that_is_gone_is_made_again() {
+        let dir = temp("made-again");
+        let (root, path) = (dir.join(OPENED), dir.join("study.meno"));
+        fs::write(&path, b"a workspace").unwrap();
+        let was = now_of(&path).unwrap();
+        let copies = OpenedCopies::default();
+        let first = copies.of(&root, &path, &was, ROOM, &[]).unwrap();
+        // (its folder thrown away, say: on Windows only once nothing holds it open)
+        copies.0.lock().unwrap().as_mut().unwrap().copies[0]._open = File::open(&path).unwrap();
+        fs::remove_file(&first).unwrap();
+        let again = copies.of(&root, &path, &was, ROOM, &[]).unwrap();
+        assert_ne!(again, first);
+        assert_eq!(fs::read(&again).unwrap(), b"a workspace");
         copies.quit();
         fs::remove_dir_all(dir).unwrap();
     }
@@ -391,7 +481,7 @@ mod tests {
         only_read.set_readonly(true);
         fs::set_permissions(&path, only_read).unwrap();
         let copies = OpenedCopies::default();
-        copies.of(&root, &path, &now_of(&path).unwrap(), ROOM).unwrap();
+        copies.of(&root, &path, &now_of(&path).unwrap(), ROOM, &[]).unwrap();
         copies.quit();
         assert!(names(&root).is_empty(), "{:?}", names(&root));
         fs::set_permissions(&path, may).unwrap();
@@ -405,7 +495,7 @@ mod tests {
         let (root, path) = (dir.join(OPENED), dir.join("study.meno"));
         fs::write(&path, b"a workspace").unwrap();
         let copies = OpenedCopies::default();
-        let copy = copies.of(&root, &path, &now_of(&path).unwrap(), ROOM).unwrap();
+        let copy = copies.of(&root, &path, &now_of(&path).unwrap(), ROOM, &[]).unwrap();
         assert!(fs::remove_file(&copy).is_err());
         assert!(fs::write(&copy, b"another").is_err());
         assert_eq!(fs::read(&copy).unwrap(), b"a workspace");
@@ -424,7 +514,7 @@ mod tests {
         let c = std::ffi::CString::new(path.as_os_str().as_bytes()).unwrap();
         assert_eq!(unsafe { libc::chflags(c.as_ptr(), libc::UF_IMMUTABLE as _) }, 0);
         let copies = OpenedCopies::default();
-        copies.of(&root, &path, &now_of(&path).unwrap(), ROOM).unwrap();
+        copies.of(&root, &path, &now_of(&path).unwrap(), ROOM, &[]).unwrap();
         copies.quit();
         assert!(names(&root).is_empty(), "{:?}", names(&root));
         assert_eq!(unsafe { libc::chflags(c.as_ptr(), 0) }, 0);
@@ -438,7 +528,7 @@ mod tests {
         fs::write(&path, b"a workspace").unwrap();
         let was = now_of(&path).unwrap();
         let running = OpenedCopies::default();
-        let copy = running.of(&root, &path, &was, ROOM).unwrap();
+        let copy = running.of(&root, &path, &was, ROOM, &[]).unwrap();
         // (one that stopped: its folder and its lock left, the lock held by nobody - or no lock at all)
         let stopped = uuid::Uuid::new_v4().to_string();
         fs::create_dir(root.join(&stopped)).unwrap();
@@ -549,7 +639,7 @@ mod tests {
         linked(&elsewhere, &root);
         sweep(&root);
         let copies = OpenedCopies::default();
-        assert!(copies.of(&root, &path, &was, ROOM).is_err());
+        assert!(copies.of(&root, &path, &was, ROOM, &[]).is_err());
         copies.quit();
         assert_eq!(names(&elsewhere), [job.clone()]);
         assert_eq!(names(&elsewhere.join(&job)), [file.clone()]);
@@ -574,7 +664,7 @@ mod tests {
         let (root, path) = (dir.join(OPENED), dir.join("study.meno"));
         fs::write(&path, b"a workspace").unwrap();
         let copies = OpenedCopies::default();
-        let copy = copies.of(&root, &path, &now_of(&path).unwrap(), ROOM).unwrap();
+        let copy = copies.of(&root, &path, &now_of(&path).unwrap(), ROOM, &[]).unwrap();
         let reads = kept_open(&copy).unwrap();
         copies.quit();
         assert!(copy.is_file());

@@ -11,6 +11,8 @@ import { dropNotedSources, findJobFiles, heldJobFile, heldJobPacked, heldJobPlac
 // and written back out from wherever they are. Meno's backend stood in for, as src-tauri openedcopy.rs and
 // keptjobs.rs answer: the files on the disk, each holding job files by their SHA-256; those written back out.
 const disk = new Map<string, { size: number; mtime: number; holds: string[] }>();
+/** Done as Meno has looked for job files and before it answers. */
+let looked: (() => Promise<unknown>) | null = null;
 const back = new Map<string, string>();
 const calls: { cmd: string; from?: string; via?: string; sent?: number }[] = [];
 let copies = true;
@@ -23,10 +25,10 @@ vi.mock("@tauri-apps/api/core", () => ({
       return f ? { size: f.size, mtime: f.mtime } : null;
     }
     if (cmd === "opened_kept") {
-      const a = args as { path: string; size: number; mtime: number };
+      const a = args as { path: string; size: number; mtime: number; files: { sha256: string }[] };
       const f = disk.get(a.path);
       calls.push({ cmd, from: a.path });
-      if (!copies || !f || f.size !== a.size || f.mtime !== a.mtime) throw new Error("no copy");
+      if (!copies || !f || f.size !== a.size || f.mtime !== a.mtime || !a.files.every((x) => f.holds.includes(x.sha256))) throw new Error("no copy");
       const copy = `/data/opened/${calls.length}.meno`;
       disk.set(copy, { ...f });
       return copy;
@@ -34,10 +36,14 @@ vi.mock("@tauri-apps/api/core", () => ({
     if (cmd === "job_files_where") {
       const a = args as { target: string; asked: { sha256: string; name: string; from: string[] }[] };
       calls.push({ cmd });
-      return a.asked.map((x) => {
+      const found = a.asked.map((x) => {
         for (const p of [...x.from, a.target, `${a.target}.bak`]) if (disk.get(p)?.holds.includes(x.sha256)) return { from: p, ...(p.endsWith(".bak") ? { via: plain(p) } : {}) };
         return back.get(x.name) === x.sha256 ? {} : null;
       });
+      const then = looked;
+      looked = null;
+      await then?.();
+      return found;
     }
     if (cmd === "job_write_back") {
       const h = options!.headers;
@@ -61,7 +67,7 @@ function saved(path: string, more: { name: string; media: string; data: Uint8Arr
   const sha256 = sha256Hex(data);
   const bytes = menoFileBytes("{}", [...more.map((m) => ({ ...m, sha256: sha256Hex(m.data) })), { sha256, name: "work/job.out", media: JOB_FILE_MEDIA, data }]);
   const was = { path, size: bytes.length, mtime: 1 };
-  disk.set(path, { size: was.size, mtime: 1, holds: [sha256] });
+  disk.set(path, { size: was.size, mtime: 1, holds: [...more.map((m) => sha256Hex(m.data)), sha256] });
   return { data, sha256, bytes, was, entry: { name: "work/job.out", sha256, size: data.length, role: "read" as const } };
 }
 
@@ -70,7 +76,11 @@ beforeEach(() => {
   back.clear();
   calls.length = 0;
   copies = true;
+  looked = null;
 });
+
+/** A step whose job's files the workspace opened keeps, its folder not here. */
+const stepOf = (files: { name: string; sha256: string; size: number; role: "read" | "raw" | "log" }[]) => ({ id: 1, kind: "optimise" as const, x: 0, y: 0, ran: { at: 1, ok: true, said: "done", input: "in", jobs: [JOB], kept: [{ job: JOB, files }] } });
 
 describe("the job files of a workspace opened, once Meno has a copy of its file", () => {
   it("are held by the page no more, and had from the copy whatever becomes of the file opened", async () => {
@@ -163,14 +173,88 @@ describe("the job files of a workspace opened, once Meno has a copy of its file"
     const text = { name: "job.out", media: "text/plain", data: new TextEncoder().encode("a made-up output, read into the page\n".repeat(50)) };
     const f = saved("/w/read.meno", [text]);
     const sha256 = sha256Hex(text.data);
-    disk.get("/w/read.meno")!.holds.push(sha256);
     await holdJobFilesOf(readMenoFile(f.bytes), f.was);
     disk.delete("/w/read.meno");
-    const step = { id: 1, kind: "optimise" as const, x: 0, y: 0, ran: { at: 1, ok: true, said: "done", input: "in", jobs: [JOB], kept: [{ job: JOB, files: [{ name: "work/job.out", sha256, size: text.data.length, role: "read" as const }, { ...f.entry, name: "work/job.tmp" }] }] } };
+    const step = stepOf([{ name: "work/job.out", sha256, size: text.data.length, role: "read" }, { ...f.entry, name: "work/job.tmp" }]);
     const kept = await jobsToKeep([step], async () => null, undefined, findJobFiles("/w/elsewhere.meno", null, false));
     expect([kept.notHad, kept.staged]).toEqual([0, null]);
     expect(kept.appended.map((a) => a.from)).toEqual([await heldJobSource(sha256), await heldJobSource(sha256)]);
     expect(kept.records.get(JOB)!.left).toBeUndefined();
+  });
+
+  it("are had from the copy too where one is a picture put on the page", async () => {
+    // (one file, listed once: as the picture)
+    const picture = { name: "plot.png", media: "image/png", data: new TextEncoder().encode("a made-up picture\n".repeat(20)) };
+    const f = saved("/w/plot.meno", [picture]);
+    const plot = { name: "work/plot.png", sha256: sha256Hex(picture.data), size: picture.data.length, role: "raw" as const };
+    await holdJobFilesOf(readMenoFile(f.bytes), f.was);
+    disk.delete("/w/plot.meno");
+    const kept = await jobsToKeep([stepOf([f.entry, plot])], async () => null, undefined, findJobFiles("/w/elsewhere.meno", null, false));
+    expect([kept.notHad, kept.lost]).toEqual([0, []]);
+    expect(kept.records.get(JOB)).toEqual({ job: JOB, files: [f.entry, plot] });
+    expect(await jobFileBack(JOB, plot)).toEqual({ work: "/data/jobs-kept/j/work", differs: false });
+  });
+
+  it("stay with the page where the file copied is not the one opened, as large and as old", async () => {
+    const f = saved("/w/swapped.meno");
+    disk.get("/w/swapped.meno")!.holds = ["0".repeat(64)];
+    expect(await holdJobFilesOf(readMenoFile(f.bytes), f.was)).toBe(false);
+    expect([heldJobFile(f.sha256), heldJobPlaces(f.sha256)]).toEqual([f.data, ["/w/swapped.meno"]]);
+  });
+
+  it("are not said to be in a copy that is gone", async () => {
+    const f = saved("/w/copy-gone.meno");
+    await holdJobFilesOf(readMenoFile(f.bytes), f.was);
+    disk.clear();
+    expect(await heldJobSource(f.sha256)).toBeNull();
+  });
+
+  // The file opened moved away already, and Meno's copy of it - made before that - told to the page only now.
+  const becomingReady = (path: string) => {
+    const f = saved(path);
+    let tell = () => undefined as void;
+    const told = new Promise<void>((r) => (tell = () => r()));
+    const copy = `/data/opened/${path.split("/").pop()}`;
+    const letGo = holdJobFilesOf(readMenoFile(f.bytes), f.was, async () => {
+      await told;
+      return copy;
+    });
+    disk.set(copy, { ...disk.get(path)! });
+    disk.delete(path);
+    const ready = async () => {
+      tell();
+      expect(await letGo).toBe(true);
+      expect(heldJobFile(f.sha256)).toBeNull();
+    };
+    return { ...f, copy, ready };
+  };
+
+  it("are kept by a save that looked for them just before the copy was there", async () => {
+    const f = becomingReady("/w/as-saved.meno");
+    looked = f.ready;
+    const kept = await jobsToKeep([stepOf([f.entry])], async () => null, undefined, findJobFiles("/w/new.meno", null, false));
+    expect([kept.notHad, kept.lost, kept.staged]).toEqual([0, [], null]);
+    expect(kept.appended).toEqual([{ sha256: f.sha256, job: JOB, name: "work/job.out", from: f.copy }]);
+    expect(kept.records.get(JOB)!.left).toBeUndefined();
+    expect(calls.filter((c) => c.cmd === "job_files_where")).toHaveLength(2);
+  });
+
+  it("are looked for twice at most, and said not to be had where the copy has none", async () => {
+    const f = becomingReady("/w/copy-lost.meno");
+    looked = async () => {
+      await f.ready();
+      disk.delete(f.copy);
+    };
+    const kept = await jobsToKeep([stepOf([f.entry])], async () => null, undefined, findJobFiles("/w/new.meno", null, false));
+    expect([kept.notHad, kept.lost]).toEqual([1, [f.sha256]]);
+    expect(calls.filter((c) => c.cmd === "job_files_where")).toHaveLength(2);
+  });
+
+  it("are shown by Show files that looked for them just before the copy was there", async () => {
+    const f = becomingReady("/w/as-shown.meno");
+    looked = f.ready;
+    expect(await jobFileBack(JOB, f.entry, "/w/as-shown.meno")).toEqual({ work: "/data/jobs-kept/j/work", differs: false });
+    expect(calls[calls.length - 1]).toEqual({ cmd: "job_write_back", from: f.copy });
   });
 
   it("are let go of file by file: the others it keeps read as before", () => {
@@ -196,6 +280,15 @@ describe("a job's file where its folder is not here", () => {
     await holdJobFilesOf(readMenoFile(f.bytes), { ...f.was, mtime: 7 });
     expect(await heldJobSource(f.sha256)).toBe("/w/synced.meno");
     expect(await jobFileBack(JOB, f.entry)).toEqual({ work: "/data/jobs-kept/j/work", differs: false });
+  });
+
+  it("is written back out as the page holds it, where no copy was made and the file opened is gone", async () => {
+    copies = false;
+    const f = saved("/w/held.meno");
+    await holdJobFilesOf(readMenoFile(f.bytes), f.was);
+    disk.clear();
+    expect(await jobFileBack(JOB, f.entry, "/w/held.meno")).toEqual({ work: "/data/jobs-kept/j/work", differs: false });
+    expect(calls[calls.length - 1]).toEqual({ cmd: "job_write_back", sent: f.data.length });
   });
 
   it("is written back out from the copy a save kept beside the file, where that file holds it no more", async () => {

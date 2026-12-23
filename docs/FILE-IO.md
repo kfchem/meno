@@ -1778,16 +1778,22 @@ left out, with its size.
   (`src-tauri/src/openedcopy.rs`, in its local data folder, `opened/`),
   once the workspace is open and apart from the page: only of the file as
   the page read it, its size and when it was written the same before and
-  after. The page then lets the file go, and holds only what its outputs
+  after, and each file the page lets go for it in the copy, by its name and
+  size. The page then lets the file go, and holds only what its outputs
   and pictures came to in it. The jobs' files - an output the molecules
-  were read from among them, which the file lists once - are had from the file opened
+  were read from among them, or a picture put on the page, which the file
+  lists once - are had from the file opened
   while it is as it was, and else from the copy - so a file moved, thrown
   away or written over from outside meanwhile loses none of them, and none
   is sent through the page, written once as it is sent and again as it is
-  added. The copies of a session are taken away as Meno ends, those of a
-  Meno that stopped otherwise as the next starts (a session's folder has
-  a lock, held while its Meno runs): only files named as Meno names a
-  copy, and the folder where nothing else is in it, never anything
+  added; one looked for just before the copy was there is looked for again
+  in it. The copies of a session are taken away as Meno ends, those of a
+  Meno that stopped otherwise - ended by the system, say - only as the next
+  starts, so that they stay for good where Meno is uninstalled then and its
+  data kept (a session's folder has
+  a lock file, held while its Meno runs): only files named as Meno names a
+  copy or a lock file, whatever is in them, and the folder where nothing
+  else is in it, never anything
   through a link; one another program holds open stays till a later
   start. No copy is made where it would leave less than 5 GB free on the
   disk, or that cannot be told; past 4 GB of them in a session; or of a

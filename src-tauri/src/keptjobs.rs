@@ -663,6 +663,22 @@ fn holds(places: &mut Places, from: &Path, a: &Asked, whole: bool, buf: &mut [u8
     !whole || copied_checked(&mut entry, &mut io::sink(), buf).is_ok_and(|sha| sha == a.sha256)
 }
 
+/// A file a workspace's file keeps, as its own directory has it: by its SHA-256, its name there, and its size.
+#[derive(Deserialize, Clone, Debug)]
+pub struct KeptName {
+    pub sha256: String,
+    pub size: u64,
+}
+
+/// Whether the workspace file at `path` has every one of `files`, by its name, `files/<sha256>`, and size.
+pub(crate) fn has_files(path: &Path, files: &[KeptName]) -> bool {
+    if files.is_empty() {
+        return true;
+    }
+    let Place::Zip(mut archive) = looked_in(path) else { return false };
+    files.iter().all(|f| archive.by_name(&format!("files/{}", f.sha256)).is_ok_and(|e| e.size() == f.size))
+}
+
 /// Where each job file `asked` for is to be had whole, for a save to
 /// `target`: in the workspace files it names (`from`), each only where
 /// `readable`; `target` as it is now, whoever wrote it; a copy kept beside
@@ -1091,6 +1107,10 @@ pub struct WrittenBack {
     pub differs: bool,
 }
 
+/// Held, shared, while a file is written back out, and by itself while the folders of one that failed are taken away: so
+/// that no other file's folder goes, still empty, between its being made and the file's being begun in it.
+static WRITING_BACK: std::sync::RwLock<()> = std::sync::RwLock::new(());
+
 /// A job's file a workspace kept, written back out (`job_write_back`), by
 /// its name in the job's folder and its SHA-256: what `write` writes. One
 /// there already as it is, left; one there that is not it, left too, and
@@ -1103,6 +1123,7 @@ fn write_back(root: &Path, id: &str, name: &str, sha256: &str, write: impl FnOnc
     let dir = root.join(id);
     let path = dir.join(name);
     let work = dir.join("work").to_string_lossy().into_owned();
+    let writing = WRITING_BACK.read().unwrap_or_else(|e| e.into_inner());
     if fs::symlink_metadata(&path).is_ok() {
         let same = path.is_file() && digest(&path).is_ok_and(|(sha, _)| sha == sha256);
         return Ok(WrittenBack { work, differs: !same });
@@ -1128,6 +1149,8 @@ fn write_back(root: &Path, id: &str, name: &str, sha256: &str, write: impl FnOnc
     })();
     if let Err(e) = written {
         let _ = fs::remove_file(&part);
+        drop(writing);
+        let _alone = WRITING_BACK.write().unwrap_or_else(|e| e.into_inner());
         for folder in path.ancestors().skip(1).take_while(|p| *p != root) {
             if fs::remove_dir(folder).is_err() {
                 break;
@@ -1950,6 +1973,36 @@ mod tests {
             sha.update(bytes);
             file.write_all(bytes).map_err(|e| e.to_string())
         })
+    }
+
+    /// *Show files* and *Show log* at once on one job, one of them failing.
+    #[test]
+    fn a_file_that_cannot_be_written_back_takes_no_folder_from_one_being_written() {
+        let root = temp("back-at-once");
+        for n in 0..500 {
+            // (the other begun as this one, its file begun, turns out not to be had: a little later each time, over and over)
+            let start = std::sync::Barrier::new(2);
+            std::thread::scope(|s| {
+                let fails = s.spawn(|| {
+                    write_back(&root, ID, "work/a.out", &"0".repeat(64), |_, _| {
+                        start.wait();
+                        Err("it is not there".into())
+                    })
+                });
+                start.wait();
+                let at = std::time::Instant::now();
+                while at.elapsed() < std::time::Duration::from_micros(20 * (n % 25)) {
+                    std::hint::spin_loop();
+                }
+                back(&root, ID, "log.txt", b"what it said").unwrap_or_else(|e| panic!("{n}: {e}"));
+                assert!(fails.join().unwrap().is_err());
+            });
+            assert_eq!(fs::read(root.join(ID).join("log.txt")).unwrap(), b"what it said");
+            // (and the folder of the one that failed gone, empty)
+            assert!(!root.join(ID).join("work").exists());
+            fs::remove_dir_all(root.join(ID)).unwrap();
+        }
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

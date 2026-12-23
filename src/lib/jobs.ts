@@ -153,8 +153,8 @@ export const keptFilesWhere = (target: string, saved: string | null, places: rea
 export const stageJobFile = async (save: string, sha256: string, bytes: Uint8Array): Promise<void> => void (await invoke("job_file_staged", bytes, { headers: { save, sha256 } }));
 /** The job files set down for the save `save` taken away: a save that was not written (keptjobs.rs `job_files_unstaged`). */
 export const unstageJobFiles = (save: string) => invoke<void>("job_files_unstaged", { save });
-/** A copy of the workspace file at `path` made by Meno for the session, as the page read it, and where it is (src-tauri openedcopy.rs); none where none was made, or the page has no Meno behind it. */
-export const openedKept = async (path: string, size: number, mtime: number | null): Promise<string | null> => (isTauri() ? invoke<string>("opened_kept", { path, size, mtime }).catch(() => null) : null);
+/** A copy of the workspace file at `path` made by Meno for the session, as the page read it and with each of `files` in it, and where it is (src-tauri openedcopy.rs); none where none was made, or the page has no Meno behind it. */
+export const openedKept = async (path: string, size: number, mtime: number | null, files: readonly { sha256: string; size: number }[]): Promise<string | null> => (isTauri() ? invoke<string>("opened_kept", { path, size, mtime, files }).catch(() => null) : null);
 export type WrittenBack = { work: string; differs: boolean };
 /**
  * A file a workspace kept of the job `id` written back out (src-tauri

@@ -357,9 +357,10 @@ export const heldJobPlaces = (sha256: string): string[] => {
  * Holds the job files a workspace's file keeps, as it is opened - from where
  * it was (`from`), where that is known: each read from it only when wanted,
  * and, held already - from another file, or this one opened or saved before
- * - had from this one from now on. So are the texts it keeps with them: an
- * output its molecules were read from is a job's file too, listed once, as
- * the text. Meno then makes a copy of the file for the session (`copied`),
+ * - had from this one from now on. So is all else it keeps with them: an
+ * output its molecules were read from, or a picture put on the page, may be
+ * a job's file too, listed once, as the text or the picture. Meno then makes
+ * a copy of the file for the session (`copied`), with each of them in it,
  * and the page holds none of them here. Whether the page has every job file
  * without this file.
  */
@@ -367,12 +368,11 @@ export async function holdJobFilesOf(file: MenoFile, from?: OpenedFrom, copied: 
   const ofJobs = new Set(file.files.filter((f) => f.media === JOB_FILE_MEDIA).map((f) => f.sha256));
   if (!ofJobs.size) return true;
   /** Those the page has of this file alone. */
-  const only: string[] = [];
-  for (const { sha256, media } of file.files) {
-    if (media !== JOB_FILE_MEDIA && !media.startsWith("text/")) continue;
+  const only: { sha256: string; size: number }[] = [];
+  for (const { sha256, size } of file.files) {
     const was = held.get(sha256);
     const packed = file.packed(sha256) ?? was?.packed;
-    if (!was?.read && !was?.copy) only.push(sha256);
+    if (!was?.read && !was?.copy) only.push({ sha256, size });
     held.set(sha256, {
       ...was,
       read: was?.read ?? (was?.copy ? null : () => file.data(sha256)),
@@ -380,11 +380,11 @@ export async function holdJobFilesOf(file: MenoFile, from?: OpenedFrom, copied: 
       ...(packed != null ? { packed } : {}),
     });
   }
-  // (a text alone new to the page: held as an output of the file is, whatever is made of the rest)
-  if (!only.some((s) => ofJobs.has(s))) return true;
-  const copy = from ? await copied(from.path, from.size, from.mtime) : null;
+  // (a text or a picture alone new to the page: held as the file's own are, whatever is made of the rest)
+  if (!only.some((f) => ofJobs.has(f.sha256))) return true;
+  const copy = from ? await copied(from.path, from.size, from.mtime, only) : null;
   if (!copy) return false;
-  for (const sha256 of only) held.set(sha256, { ...held.get(sha256), read: null, copy });
+  for (const { sha256 } of only) held.set(sha256, { ...held.get(sha256), read: null, copy });
   return true;
 }
 
@@ -393,6 +393,9 @@ export const heldJobPacked = (sha256: string): number | undefined => held.get(sh
 
 /** A job file a workspace's file opened this session keeps, as its bytes, where the page holds it; none where it does not, or it does not read. */
 export const heldJobFile = (sha256: string): Uint8Array | null => held.get(sha256)?.read?.() ?? null;
+
+/** Where Meno has a copy of a workspace's file opened this session that a job file is in; none where it has none. */
+export const heldJobCopy = (sha256: string): string | null => held.get(sha256)?.copy ?? null;
 
 /** Where the workspace's file is that a job file held was opened from, where it is there still as it was opened - its size, and when it was written - else the copy Meno has of one it was opened from, so that Meno reads it from there (src-tauri keptjobs.rs); none else. */
 export async function heldJobSource(sha256: string, now: (path: string) => Promise<{ size: number; mtime: number | null } | null> = (p) => fileNow(p).catch(() => null)): Promise<string | null> {
@@ -420,7 +423,10 @@ export async function jobFileBack(job: string, f: KeptJobEntry, savedPath: strin
   const found = at?.from ? await back({ from: at.from, ...(at.via ? { via: at.via } : {}) }) : null;
   if (found) return found;
   const bytes = heldJobFile(f.sha256);
-  return back(bytes ? { bytes } : { there: true });
+  // (let go by the page as it was looked for: Meno's copy of the file opened is there now, and was not looked in)
+  const copy = bytes ? null : heldJobCopy(f.sha256);
+  const late = copy && !places.includes(copy) ? await back({ from: copy }) : null;
+  return late ?? back(bytes ? { bytes } : { there: true });
 }
 
 /**
@@ -582,8 +588,10 @@ export async function keptLogOf(job: string, record: KeptJob | undefined, savedP
  * page never holds more than one of them. So a file thrown away in the
  * folder, or held there by another program as the workspace is saved, is
  * kept still: only a step's *Don't keep raw outputs* leaves one out. One
- * held nowhere is recorded as not had, and counted. A job with neither - its
- * folder gone, and never kept - has nothing to keep and no record.
+ * held nowhere is recorded as not had, and counted - but one the page let go
+ * of meanwhile, Meno's copy of the file opened just made (`copyOf`), is
+ * looked for again, there. A job with neither - its folder gone, and never
+ * kept - has nothing to keep and no record.
  */
 export async function jobsToKeep(
   steps: readonly WorkflowStep[],
@@ -592,6 +600,7 @@ export async function jobsToKeep(
   where: (asked: readonly Omit<AskedJobFile, "from">[]) => Promise<(FoundJobFile | null)[]> = async (asked) => asked.map(() => null),
   packedOf: (sha256: string) => number | undefined = heldJobPacked,
   saved: ReadonlyMap<string, KeptJob> = new Map(),
+  copyOf: (sha256: string) => string | null = heldJobCopy,
 ): Promise<JobsKept> {
   const out: JobsKept = { records: new Map(), listed: [], appended: [], staged: null, pending: [], short: new Set(), notHad: 0, earlier: 0, earlierOf: [], lost: [], steps: [], bytes: 0, adds: 0, packed: new Map(), turn: new Map(), older: [], more: false, wasShort: false, wasGone: false, noRoom: null, onlyOut: [], given: new Map() };
   // (the files the jobs' folders give, by SHA-256: each once, and when each is given room - and those asked for, each once, but one a folder gives)
@@ -712,7 +721,20 @@ export async function jobsToKeep(
   for (const [sha, turn] of gives) out.turn.set(sha, turn);
   const asked = lacking.filter((a) => !seen.has(a.sha256));
   const before = olders.filter((o) => !seen.has(o.f.sha256) && !wanted.has(o.f.sha256));
-  const found = await where([...asked, ...before.map(({ job, f }) => ({ sha256: f.sha256, job, name: f.name, size: f.size }))].map(({ sha256, job, name, size }) => ({ sha256, job, name, size })));
+  const all = [...asked, ...before.map(({ job, f }) => ({ sha256: f.sha256, job, name: f.name, size: f.size }))].map(({ sha256, job, name, size }) => ({ sha256, job, name, size }));
+  const found = await where(all);
+  // (each found nowhere that the page holds no more, a copy of its file there: made, perhaps, as they were looked for - looked
+  //  for once more; and so any let go of as those were)
+  const twice = new Set<number>();
+  for (;;) {
+    const late = all.flatMap((a, k) => (!found[k] && !twice.has(k) && copyOf(a.sha256) && !bytesOf(a.sha256) ? [k] : []));
+    if (!late.length) break;
+    const again = await where(late.map((k) => all[k]));
+    for (const [n, k] of late.entries()) {
+      twice.add(k);
+      found[k] = again[n] ?? null;
+    }
+  }
   const notHad = new Set<string>();
   const stillOut = new Set<string>();
   for (const [k, a] of asked.entries()) {
