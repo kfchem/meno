@@ -193,6 +193,22 @@ describe("a session joined to a conversation", () => {
     }
   });
 
+  it("4b. a switch turned between two changes, or after them, leaves the set open: one step, one Discard, and the switch as it was turned", async () => {
+    const r = await rig();
+    const p = await r.join(r.A);
+    const was = r.page();
+    const depth = r.doc.history().undoDepth;
+    expect((await r.call(p, r.A, "change", { command: "rewrite", id: r.structureOf(r.A), smiles: TO_MESYLATE }))?.ok).toBe(true);
+    r.store.getState().updateConversation(r.A, { rights: { read: false } });
+    expect((await r.call(p, r.A, "change", { command: "delete", ids: ["arrow:1"] }))?.ok).toBe(true);
+    expect(r.store.getState().talking[r.A]?.changed).toBe(`conversation:${r.A}:outside:1`);
+    expect(r.doc.history()).toMatchObject({ undoDepth: depth + 1, undoBy: "a session outside Meno" });
+    r.store.getState().updateConversation(r.A, { rights: { propose: false } });
+    r.store.getState().discardConversationChanges(r.A);
+    expect(r.page()).toBe(was);
+    expect(r.conv(r.A).rights).toEqual({ read: false, propose: false });
+  });
+
   it("5. ask gives the atom the person picks by its name; look's picture is handed on as it was given", async () => {
     const r = await rig();
     const p = await r.join(r.A);
@@ -413,7 +429,7 @@ describe("ends", () => {
       else if (how === "End") endSession(r.store, C);
       else if (how === "deleted") r.store.getState().removeConversation(C);
       else {
-        // (C's making undone: what came after it - its rights - first)
+        // (C's making undone: what came after it first)
         while (r.doc.getState().conversations!.some((c) => c.id === C)) r.doc.undo();
       }
       await outsideIdle();
