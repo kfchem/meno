@@ -2,10 +2,11 @@
  * `kekulizedBySystem`, the strict reader's question of its aromatic bonds - can they be given single and double bonds as written, and
  * with what H - answered ring system by ring system, in time that grows with the molecule: the same answer as `kekulized`'s, over the
  * dictionary's, the layout bench's and hand-picked rings - which systems it leaves without a form, and each atom's H where it leaves none;
- * and its time on a long chain of rings, of one order with the molecule's size.
+ * and its work on a long chain of rings, counted, of one order with the molecule's size.
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { stepsOf } from "../../../testing/steps";
 import { readSmiles } from "../smiles";
 import { ABBREVIATIONS } from "../abbreviations";
 import { LIGANDS } from "../ligands";
@@ -111,45 +112,26 @@ describe("aromatic bonds given single and double bonds system by system, as the 
     expect(readSmiles("c1cccbb1").hydrogens).toEqual([1, 1, 1, 1, 0, 0]);
   });
 
-  it("gives a chain of rings its bonds in time of one order with its length: twice the rings, not four times the time", () => {
+  // Counted, not timed (docs/TESTING.md, *Work, not time*): a search - by system, or the whole molecule's - looks for each atom's free
+  // partners with `filter`, and those calls are counted. By system, twice the rings are twice the steps; the whole search, which goes
+  // over every atom again for each double bond it gives, four times. Seen to fail with `kekulized` in the place of `kekulizedBySystem`.
+  it("gives a chain of rings its bonds in steps of one order with its length: twice the rings, twice the steps, not four times", () => {
     // (a para-polyphenylene of n rings: each ring's six bonds aromatic, a single bond from its 4th atom to the next ring's 1st)
-    const chain = (n: number) => {
+    const steps = (n: number) => {
       const atoms = Array.from({ length: 6 * n }, () => ({ el: "C" }));
       const bonds = Array.from({ length: n }, (_, r) => [
         ...[0, 1, 2, 3, 4, 5].map((k) => ({ a1: 6 * r + k, a2: 6 * r + ((k + 1) % 6), order: 4 })),
         ...(r + 1 < n ? [{ a1: 6 * r + 3, a2: 6 * (r + 1), order: 1 }] : []),
       ]).flat();
-      return () => kekulizedBySystem(atoms, bonds);
+      return stepsOf((counted) => void kekulizedBySystem(counted(atoms), counted(bonds)));
     };
-    const time = (f: () => unknown) => {
-      for (let i = 0; i < 3; i++) f();
-      const t: number[] = [];
-      for (let i = 0; i < 9; i++) {
-        const t0 = performance.now();
-        f();
-        t.push(performance.now() - t0);
-      }
-      return Math.min(...t);
-    };
-    // (the whole search took some 250 ms at 250 rings and four times as long at twice as many; by system, under 2 ms - measured)
-    const [short, long] = [time(chain(250)), time(chain(500))];
-    expect(long / Math.max(short, 0.05)).toBeLessThan(3.2);
+    // (84 493 steps at 250 rings and 168 993 at 500; the whole search 3.8 million and 14.9 million)
+    expect(steps(500) / steps(250)).toBeLessThan(2.2);
   });
 
-  it("lets the reader read a chain of rings as fast: twice the rings, not four times the time", () => {
-    const text = (n: number) => `${"c1ccc(cc1)".repeat(n - 1)}c1ccccc1`;
-    const time = (smiles: string) => {
-      for (let i = 0; i < 3; i++) readSmiles(smiles);
-      const t: number[] = [];
-      for (let i = 0; i < 9; i++) {
-        const t0 = performance.now();
-        readSmiles(smiles);
-        t.push(performance.now() - t0);
-      }
-      return Math.min(...t);
-    };
-    // (some 2 ms at 250 rings, measured; the whole search took 250 ms)
-    const [short, long] = [time(text(250)), time(text(500))];
-    expect(long / Math.max(short, 0.05)).toBeLessThan(3.2);
+  it("lets the reader read a chain of rings in as few: twice the rings, twice the steps, not four times", () => {
+    const steps = (n: number) => stepsOf(() => void readSmiles(`${"c1ccc(cc1)".repeat(n - 1)}c1ccccc1`));
+    // (121 019 steps at 250 rings and 242 019 at 500)
+    expect(steps(500) / steps(250)).toBeLessThan(2.2);
   });
 });

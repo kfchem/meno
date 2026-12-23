@@ -56,7 +56,11 @@ A structure's name or number goes under it with *Add text*, on the right-click m
 
 ## Arrows and cycles {#arrows}
 
-*Arrow* puts one down with a click, or draws it with a drag. Right-click an arrow for *Kind* - *Reaction arrow*, *Equilibrium*, *Retrosynthetic* or *No reaction* - *Heads*, *Line* - *Thin*, *Regular* or *Thick* - *Dashed line*, and *Arrow style…* for every arrow's look. *Kind*, *Heads* and *Line* each say what the arrow has now; click one and its choices open under it.
+*Arrow* puts one down with a click, or draws it with a drag. Right-click an arrow for *Kind* - *Reaction arrow*, *Equilibrium*, *Retrosynthetic*, *No reaction* or *Dipole* - *Heads*, *Line* - *Thin*, *Regular* or *Thick* - *Dashed line*, and *Arrow style…* for every arrow's look. *Kind*, *Heads* and *Line* each say what the arrow has now; click one and its choices open under it.
+
+An equilibrium has *Lengths* too: *Even*, *Forward longer* - the line to its point is the longer - or *Backward longer*, the line back. This changes how the arrow looks, not how the reaction is read.
+
+*Dipole* draws an arrow whose tail is crossed like a plus sign, to put beside a molecule or a bond. It says nothing of which end is negative: two conventions are in use, and they point opposite ways. Say in your text which one you follow. Meno reads no reaction from it.
 
 *Scheme*, in what a double-click on empty space offers, opens *Plus*, *Electron-pushing arrow*, *Catalytic cycle*, *Slide* and *Print frame*. *Plus* puts a "+" where you double-clicked. For an *Electron-pushing arrow*, click the atom or bond it leaves; the arrow then follows the pointer with the button up. Click the atom or bond it goes to, or the gap between two atoms where a bond forms, to put it down. A click on nothing, or Escape, lets it go.
 

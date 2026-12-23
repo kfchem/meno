@@ -141,7 +141,7 @@ export const STYLE_FIELDS: StyleField[] = [
     group: "Lines",
     label: "Line ends and corners",
     description:
-      "Square ends with sharp corners, or round ends with round corners. Every line in the drawing, double and triple bonds included, follows the same choice - and a bold bond's free end, square or with its corners rounded.",
+      "Square ends with sharp corners, or round ends with round corners. Every line in the drawing, double and triple bonds included, follows the same choice - and so do the corners of a wedge's wide end and of a bold bond's ends.",
     kind: {
       type: "choice",
       options: [

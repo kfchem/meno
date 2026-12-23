@@ -19,6 +19,7 @@ import { questionOf, pickAnswered, type AskCalls } from "./ask";
 import { CHARGE_MOST, DRAWN_KINDS, ORDERS, makeStructure, makeText, planArrow, planPlus, planStep, planStructure, planText, planWire, type Changed, type PageCalls, type Planned } from "./change";
 import {
   ARROW_KINDS,
+  ARROW_LENGTHS,
   HEAD_WORDS,
   HEADS_WORDS,
   LINE_WORDS,
@@ -471,6 +472,7 @@ export const TABLE: readonly Entry[] = [
         heads: { type: "string", enum: HEADS_WORDS },
         head: { type: "string", enum: HEAD_WORDS },
         line: { type: "string", enum: LINE_WORDS },
+        lengths: { type: "string", enum: Object.keys(ARROW_LENGTHS) },
         dash: { type: "boolean" },
         text: text(WORDS_MOST),
         turn: { type: "object", description: 'Degrees about the page\'s axes - x to the right, y up, z toward the person - from how it is turned now: {"y": 90}; or as first seen, {"first": true}' },
@@ -492,6 +494,7 @@ export const TABLE: readonly Entry[] = [
       '"colour" - "#rrggbb" or "none", of an atom, a bond, a structure, an arrow of any kind or words; "highlight" likewise, of an atom, a bond or a structure;',
       `"kind" - a reaction arrow's, ${Object.keys(ARROW_KINDS).map((k) => `"${k}"`).join(" | ")}; "line" - a reaction arrow's, ${LINE_WORDS.map((k) => `"${k}"`).join(" | ")};`,
       '"heads" - a reaction arrow\'s "at the end" | "at both ends", an equilibrium\'s "half" | "full"; an arrow between atoms\' "at both ends" | "at the first end" | "at the second end" | "none";',
+      `"lengths" - an equilibrium's two lines, ${Object.keys(ARROW_LENGTHS).map((k) => `"${k}"`).join(" | ")};`,
       '"head" - an arrow between atoms\' "open" | "filled", an electron arrow\'s "full" | "fishhook"; "dash" - true dashes a reaction arrow\'s or an arrow between atoms\' line, false makes it whole;',
       '"text" - words written anew, as the person types them.',
       'Of a molecule in 3D, as the person\'s handle, frames chip and Measure do: "turn" - turned by degrees about the page\'s axes (x to the right, y up, z toward the person; a positive turn anticlockwise as seen from the axis\'s positive end), x then y then z, from how it is turned now, or from as first seen with "first": true;',

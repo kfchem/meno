@@ -794,13 +794,13 @@ export function wordsLabelSet(c: { font?: string }, set: LabelSet): LabelSet {
  * Words on the page set as they are kept - at their own size or the
  * labels' (`wordsFontPx`), in their own typeface or the labels', their
  * lines as far apart as their spacing says, their letters as marked -
- * about their middle, or `at`; each text told where its size or its
- * typeface is its own, so that pictures set it so (layout2d
- * `TextItem.ownSize`, `TextItem.family`).
+ * about their middle, or `at`; each text told its size and, where it is
+ * its own, its typeface, so that pictures set it so (layout2d
+ * `TextItem.fontPx`, `TextItem.family`).
  */
 export function wordsSet(c: Words, sizes: { fontPx: number; pointPx?: number }, set: LabelSet = ACS_LABEL_SET, at?: { x: number; y: number }): CaptionSet {
   const s = captionSet(c.text, at?.x ?? c.x, at?.y ?? c.y, wordsFontPx(c, sizes), wordsLabelSet(c, set), c.width, c.align, c.marks, wordsLineEms(c));
-  return c.size || c.font ? { ...s, items: s.items.map((t) => ({ ...t, ...(c.size ? { ownSize: true } : {}), ...(c.font ? { family: c.font } : {}) })) } : s;
+  return c.font ? { ...s, items: s.items.map((t) => ({ ...t, family: c.font })) } : s;
 }
 
 /**
