@@ -185,7 +185,10 @@ function measureOf(mol: Molecule, { base, shared, path, bridges }: Plan): Measur
   for (let k = shared; k < outline.length; k++) bonds.push({ a: outline[k], b: outline[(k + 1) % outline.length], kind: "outline" });
   for (const { at: x, ends } of bridges) for (const e of ends) bonds.push({ a: at.get(e)!, b: at.get(x)!, kind: "bridge" });
   const near = atoms.map(() => [] as number[]);
-  for (const { a, b } of bonds) (near[a].push(b), near[b].push(a));
+  for (const { a, b } of bonds) {
+    near[a].push(b);
+    near[b].push(a);
+  }
   const corners: Measure["corners"] = [];
   for (let k = 1; k < shared; k++) for (const n of near[k]) if (n >= base.length) corners.push([k, k - 1, k + 1, n]);
   return { atoms, free: atoms.map((_, i) => i).slice(base.length), bonds, outline, letter: atoms.map((a) => mol.el[a] !== "C"), corners, near };
