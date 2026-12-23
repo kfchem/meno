@@ -4,7 +4,7 @@
  *
  * - **The move**: the least sum of squared distances (./rigidFit `fitted`), so that a structure and its mirror image are never laid on each
  *   other as if they were one: two enantiomers that are mirror images as they stand are refused, and said to be so.
- * - **Which atom is which**: by their bonds, for molecules (./pairing); by their sequences, for the chains of PDB entries (./align); or as
+ * - **Which atom is which**: by their bonds, for molecules (./pairing); by their sequences, for the chains of PDB entries (./chainsOnto); or as
  *   the chemist paired them.
  * - **What is said**: the RMSD, always over exactly the pairs the fit is of, and with their number. In a molecule nothing is left out but
  *   hydrogens, which are taken only where they are asked for, and water that stands by itself. In a chain, pairs that lie further than
@@ -13,8 +13,8 @@
  *
  * The coordinates given are never changed: what comes back is the move. Pure.
  */
-import { chainsOnto, type AlignedChains, type ChainKind, type ChainStructure } from "./align";
 import { chainRuns, isWater } from "./biopolymer";
+import { chainsOnto, type AlignedChains, type ChainKind, type ChainStructure } from "./chainsOnto";
 import type { Differing } from "./pairedUnits";
 import { boundAlike, comesFirst, SHARED_MOST_ATOMS, type PairedStructure } from "./pairing";
 import { fitted, fixesTurn, rmsdOver, type Point, type RigidMove } from "./rigidFit";
@@ -68,9 +68,10 @@ export type Superposition = {
  * than three residues. "not in the other": of those chosen, the other has fewer than three. "ligand and residues": a ligand's atoms were
  * chosen with fewer than three residues of a chain, and the two go by different things. "in a line": three atoms or more, and all in a
  * line, so that no one turn is the best. "mirror images": two compounds that are, by a centre or an axis they hold the other way round.
- * "sequences unlike": no two of their chains are.
+ * "sequences unlike": no two of their chains go together. "not all compared": no two of those that were aligned do, and there are more
+ * chains than can all be (./chainsOnto).
  */
-export type NoSuperposition = { none: "no place" | "too few in common" | "too few chosen" | "not in the other" | "ligand and residues" | "in a line" | "mirror images" | "sequences unlike" };
+export type NoSuperposition = { none: "no place" | "too few in common" | "too few chosen" | "not in the other" | "ligand and residues" | "in a line" | "mirror images" | "sequences unlike" | "not all compared" };
 
 const residuesInChains = (s: Superposed) => new Set(s.biopolymer ? chainRuns(s.biopolymer, s.atoms).flatMap((r) => r.residues) : []);
 const hasChains = (s: Superposed) => residuesInChains(s).size > 0;
@@ -195,7 +196,7 @@ function byName(moves: Superposed, stays: Superposed, on: readonly number[], by:
 const MOST_FITS = 60;
 
 /**
- * One entry laid on another by a chain of each (./align `chainsOnto`): over the backbone atoms - alpha carbons, phosphorus - of the residues
+ * One entry laid on another by a chain of each (./chainsOnto): over the backbone atoms - alpha carbons, phosphorus - of the residues
  * aligned, those left out that lie further than `APART` from each other. With atoms chosen (`on`), none left out: over those very atoms,
  * where the residues they are of are the same in both, each by its name; otherwise over the backbone atoms of their residues - in every
  * chain that has any of them, each on a chain of its own. Where several chains are as much alike and none has the other's name, the ones
@@ -204,7 +205,7 @@ const MOST_FITS = 60;
 function superposedChains(moves: Superposed, stays: Superposed, on?: readonly number[]): Superposition | NoSuperposition {
   const chosen = on && new Set(on.map((i) => stays.biopolymer!.residueOf[i]));
   const { each, searched } = chainsOnto(moves, stays, chosen);
-  if (!each.length) return { none: "sequences unlike" };
+  if (!each.length) return { none: searched ? "sequences unlike" : "not all compared" };
   const [first, ...rest] = each;
   const ways = first.slice(0, MOST_FITS).map((one) => [one, ...partnersBeside(moves, stays, one, rest)]);
   const laid = (way: readonly AlignedChains[], among = 1) => laidBy(moves, stays, way, on, chosen, among);
