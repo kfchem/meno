@@ -42,6 +42,35 @@ try {
     Check "a copy written in three goes: the last is claimed" (Wait-MenoClipboardChange -Before 0 -QuietMs 80 -Read { $script:reads++; [Math]::Min(3, $script:reads - 1) }) 3
     Check "no change in time: -1" (Wait-MenoClipboardChange -Before 3 -Read { 3 } -TimeoutMs 150) -1
 
+    Write-Host "what the person had on the clipboard"
+    # (stand-ins for taking it and putting it back; the clipboard itself is not touched)
+    $script:board = "the person's"
+    Set-MenoClipboardKeeper -Take { $script:board } -PutBack { param($w) $script:board = "$w"; $script:count++ }
+    function Copied([string] $what) { Invoke-MenoClipboardCopy -Read $read -By { $script:board = $what; $script:count++ } }
+    Restore-PersonClipboard -Read $read 6>$null
+    Check "a run that never wrote it puts nothing back" "$script:board $script:count" "the person's 7"
+    Copied "one"; Copied "two"
+    Check "a run's own copies are on it meanwhile" $script:board "two"
+    $said = Restore-PersonClipboard -Read $read 6>&1
+    Check "as the run ends, what was there before its first" $script:board "the person's"
+    Check "said" "$said" "  the clipboard as it was before the run"
+    Check "and no paste goes after it" ((Stops { Invoke-MenoClipboardPaste -Read $read -Send $send -AfterMs 0 }) -like "*not this run's*") $true
+    Copied "three"
+    $script:board = "copied by the person meanwhile"; $script:count++
+    $said = Restore-PersonClipboard -Read $read 6>&1
+    Check "written by anyone else since: theirs, and left" "$script:board|$said" "copied by the person meanwhile|  the clipboard was written after this run last did: left as it is"
+    $script:board = ""
+    Copied "four"
+    Restore-PersonClipboard -Read $read 6>$null
+    Check "an empty one is empty again" $script:board ""
+
+    Write-Host "a real hand only where the run was told"
+    Check "not unless told" (Test-MenoRealHands) $false
+    Check "so it stops, saying what for and how to allow it" ((Stops { Assert-RealHands -What "typing" }) -like "typing needs a real hand*Nothing was sent*-RealHands.") $true
+    Set-MenoRealHands $true
+    Check "told: it goes on" (Stops { Assert-RealHands -What "typing" }) ""
+    Set-MenoRealHands $false
+
     Write-Host "the clipboard's lock"
     Check "taken twice over by one run" (Use-MenoClipboard -Path $lock { Use-MenoClipboard -Path $lock { "in" } }) "in"
     Check "and let go after" (Use-MenoClipboard -Path $lock -TimeoutSec 1 { "again" }) "again"
@@ -101,6 +130,22 @@ Use-MenoClipboard -Path '$lock' { Set-Content '$(Join-Path $dir "text")' 'theirs
         Check "Find-MenoPart without -Role stops at once" ((Stops { Find-MenoPart -Name "x" }) -like "Find-MenoPart needs -Role and -Name*") $true
         Check "without -Name too" ((Stops { Find-MenoPart -Role Button }) -like "Find-MenoPart needs -Role and -Name*") $true
         Check "Get-MenoPartsLike without -Like" ((Stops { Get-MenoPartsLike -Role Button }) -like "Get-MenoPartsLike needs -Role and -Like*") $true
+
+        Write-Host "on a Mac"
+        Check "no key without the switch" ((Stops { Send-MenoKey Enter }) -like "*needs a real hand*-RealHands.") $true
+        Check "nor typing" ((Stops { Send-MenoText "x" }) -like "*needs a real hand*-RealHands.") $true
+        Check "nor a key held" ((Stops { Set-MenoHeldKeys -Hold Shift }) -like "*needs a real hand*-RealHands.") $true
+        Check "a process's home out of what ps says of it" (Get-HomeOfLine "/A b/Meno.app/Contents/MacOS/Meno PATH=/usr/bin HOME=/runs/a b/home TMPDIR=/t/") "/runs/a b/home"
+        Check "none said: none" (Get-HomeOfLine "/A b/Meno.app/Contents/MacOS/Meno") ""
+        # (taking and putting back, each kind of each thing, on a board of this test's own)
+        $board = "dev.meno.test.$([guid]::NewGuid())"
+        $a = [MacGui+PasteItem]::new(); $a.Types.Add("public.utf8-plain-text"); $a.Data.Add([Text.Encoding]::UTF8.GetBytes("caf$([char]0xE9)")); $a.Types.Add("dev.meno.test.kind"); $a.Data.Add([byte[]](0, 1, 255))
+        $b = [MacGui+PasteItem]::new(); $b.Types.Add("dev.meno.test.other"); $b.Data.Add([byte[]]@(7))
+        $null = [MacGui]::PasteboardPut($board, @($a, $b))
+        $back = [MacGui]::PasteboardTake($board)
+        Check "a clipboard is taken and put back whole" (($back | ForEach-Object { $i = $_; (0..($i.Types.Count - 1) | ForEach-Object { "$($i.Types[$_])=$($i.Data[$_] -join ',')" }) -join " " }) -join "; ") "public.utf8-plain-text=99,97,102,195,169 dev.meno.test.kind=0,1,255; dev.meno.test.other=7"
+        $null = [MacGui]::PasteboardPut($board, @())
+        Check "and an empty one emptied" @([MacGui]::PasteboardTake($board)).Count 0
     } else { Write-Host "  skipped: on a Mac only" }
 
     Write-Host "both desktops say the same verbs"

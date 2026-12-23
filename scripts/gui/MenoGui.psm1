@@ -1,5 +1,9 @@
 # Driving the built app on a real desktop: find its window, take its picture,
-# and work it with the pointer and keyboard the way a person would.
+# and work it as a person would - through the page's own debugging port
+# (MenoPage.psm1), so that the pointer, the keyboard and the front of the
+# screen stay the person's; or, where the run was told -RealHands, with the
+# real pointer and keyboard. Only the Meno this run started is touched, in a
+# home of its own (MenoOwn.psm1).
 #
 # Every function here speaks in the window's own client coordinates, so a
 # scenario can be written against what a screenshot shows rather than against
@@ -29,6 +33,50 @@ public static class NativeGui {
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, System.Text.StringBuilder name, int size);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  delegate bool EachWindow(IntPtr h, IntPtr p);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EachWindow f, IntPtr p);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h, EachWindow f, IntPtr p);
+  [DllImport("user32.dll")] static extern int GetDlgCtrlID(IntPtr h);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageTimeoutW")] static extern IntPtr SendText(IntPtr h, uint msg, IntPtr w, string l, uint flags, uint ms, out IntPtr r);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageTimeoutW")] static extern IntPtr ReadText(IntPtr h, uint msg, IntPtr w, System.Text.StringBuilder l, uint flags, uint ms, out IntPtr r);
+  [DllImport("user32.dll", EntryPoint = "PostMessageW")] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+
+  // A window: whose it is and what kind.
+  public class Win { public IntPtr Handle; public int Pid; public string Class; }
+  public static Win WindowOf(IntPtr h) {
+    var name = new System.Text.StringBuilder(256); GetClassName(h, name, name.Capacity);
+    uint pid; GetWindowThreadProcessId(h, out pid);
+    return new Win { Handle = h, Pid = (int)pid, Class = name.ToString() };
+  }
+  // Every window on screen, front to back.
+  public static Win[] Windows() {
+    var all = new System.Collections.Generic.List<Win>();
+    EnumWindows((h, p) => { if (IsWindowVisible(h)) all.Add(WindowOf(h)); return true; }, IntPtr.Zero);
+    return all.ToArray();
+  }
+  // A part of a dialog by its number and class, or nothing.
+  static IntPtr Part(IntPtr dialog, string cls, int[] ids) {
+    IntPtr found = IntPtr.Zero;
+    EnumChildWindows(dialog, (h, p) => {
+      if (Array.IndexOf(ids, GetDlgCtrlID(h)) < 0 || WindowOf(h).Class != cls || !IsWindowVisible(h)) return true;
+      found = h; return false;
+    }, IntPtr.Zero);
+    return found;
+  }
+  // A path put in a file dialog's name field - 1148 of the open dialog, 1001 of the save dialog - and its Open or
+  // Save (1) pressed, by messages to those parts themselves: no pointer, no keyboard. What went wrong, or null.
+  public static string FillFileDialog(IntPtr dialog, string path) {
+    IntPtr edit = Part(dialog, "Edit", new[] { 1148, 1001 }), ok = Part(dialog, "Button", new[] { 1 }), r;
+    if (edit == IntPtr.Zero) return "it has no field for a file's name";
+    if (ok == IntPtr.Zero) return "it has no button to open or save with";
+    const uint SetText = 0x000C, GetText = 0x000D, Click = 0x00F5, AbortIfHung = 2;
+    if (SendText(edit, SetText, IntPtr.Zero, path, AbortIfHung, 5000, out r) == IntPtr.Zero) return "its name field did not take the path";
+    var there = new System.Text.StringBuilder(4096);
+    if (ReadText(edit, GetText, new IntPtr(there.Capacity), there, AbortIfHung, 5000, out r) == IntPtr.Zero || there.ToString() != path) return "its name field does not hold the path it was given";
+    return PostMessage(ok, Click, IntPtr.Zero, IntPtr.Zero) ? null : "its button could not be pressed";
+  }
   [DllImport("kernel32.dll")] public static extern void Sleep(uint ms);
 
   // Windows hands a process that has not said otherwise a pretend desktop,
@@ -183,26 +231,135 @@ public static class NativeGui {
 Import-Module (Join-Path $PSScriptRoot "MenoConsent.psm1")
 # (the clipboard's lock and whose it is: MenoHands.psm1)
 Import-Module (Join-Path $PSScriptRoot "MenoHands.psm1")
+# (the one Meno a run may touch, and its home: MenoOwn.psm1; its page through the debugging port: MenoPage.psm1)
+Import-Module (Join-Path $PSScriptRoot "MenoOwn.psm1")
+Import-Module (Join-Path $PSScriptRoot "MenoPage.psm1")
+Import-Module (Join-Path $PSScriptRoot "MenoModes.psm1")
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase
 
 $script:Window = [IntPtr]::Zero
 # (Meno's process, for the guard's reading of its windows' buttons)
 $script:MenoPid = 0
+# (the home this run's Meno was started in, and its page's debugging port)
+$script:Home = ""
+$script:Port = 0
+# (the modifier keys Set-MenoHeldKeys left down)
+$script:HeldDown = @()
+
+# The person's clipboard, whole: each kind of thing on it, held in this process alone, and put back so.
+Set-MenoClipboardKeeper -Take {
+    $there = [System.Windows.Forms.Clipboard]::GetDataObject()
+    $kept = [ordered]@{}
+    if ($there) { foreach ($f in $there.GetFormats($false)) { try { $d = $there.GetData($f, $false); if ($null -ne $d) { $kept[$f] = $d } } catch { } } }
+    $kept
+} -PutBack {
+    param($kept)
+    if (-not $kept.Count) { [System.Windows.Forms.Clipboard]::Clear(); return }
+    $data = [System.Windows.Forms.DataObject]::new()
+    foreach ($f in $kept.Keys) { $data.SetData($f, $false, $kept[$f]) }
+    [System.Windows.Forms.Clipboard]::SetDataObject($data, $true, 10, 100)
+}
+
+function Invoke-RealHand {
+    # The one way to the real pointer, keyboard and front of the screen: only where the run was told -RealHands (MenoHands.psm1).
+    param([Parameter(Mandatory)] [string] $What, [Parameter(Mandatory)] [scriptblock] $Do)
+    Assert-RealHands -What $What
+    & $Do
+}
+
+function Assert-WinFront {
+    # Real keys go to whatever is in front: stop unless that is the started Meno's own.
+    $front = [NativeGui]::WindowOf([NativeGui]::GetForegroundWindow())
+    if ($front.Pid -ne $script:MenoPid -and (Get-MenoFamily -Root $script:MenoPid) -notcontains $front.Pid) {
+        throw "Meno is no longer in front - a window of pid $($front.Pid) is - and input sent now would go there. Stopping; nothing was sent."
+    }
+}
 
 function Get-MenoBuild {
     # Where `npm run tauri build` leaves the app on this platform.
     return [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot "../../src-tauri/target/release/Meno.exe"))
 }
 
+function Get-MenoProfileIn {
+    # Where a Meno started in this home keeps its settings.json (src-tauri/src/folders.rs, data_dir: the roaming one).
+    param([Parameter(Mandatory)] [string] $HomeFolder)
+    return Join-Path $HomeFolder "AppData\Roaming\Meno"
+}
+
 function Get-MenoProfile {
-    # The folder of the Meno under test's settings, its settings.json in it (src-tauri/src/folders.rs, data_dir: the roaming one).
-    return Join-Path $env:APPDATA "Meno"
+    # The folder of the Meno under test's settings, in the run's own home: never the person's.
+    if (-not $script:Home) { throw "no Meno was started by this run: Start-Meno first" }
+    return Get-MenoProfileIn -HomeFolder $script:Home
+}
+
+function New-MenoHome {
+    # A home for this run's Meno (MenoOwn.psm1), with the folders Windows gives out only where they are there.
+    param([Parameter(Mandatory)] [string] $Run, [switch] $Fresh)
+    return New-RunHome -Run $Run -Fresh:$Fresh -Settings "AppData\Roaming\Meno\settings.json" -Folders "AppData\Roaming", "AppData\Local\Temp", "Documents", "Desktop", "Downloads"
+}
+
+function New-HomeStart([string] $Path, [string] $HomeFolder) {
+    # How a program is started as if this folder were the user's own (Windows works its folders out from USERPROFILE).
+    $s = [System.Diagnostics.ProcessStartInfo]::new($Path)
+    $s.UseShellExecute = $false
+    $s.WorkingDirectory = $HomeFolder
+    $s.Environment["USERPROFILE"] = $HomeFolder
+    $s.Environment["HOMEDRIVE"] = [System.IO.Path]::GetPathRoot($HomeFolder).TrimEnd("\")
+    $s.Environment["HOMEPATH"] = $HomeFolder.Substring([System.IO.Path]::GetPathRoot($HomeFolder).Length - 1)
+    $s.Environment["APPDATA"] = Join-Path $HomeFolder "AppData\Roaming"
+    $s.Environment["LOCALAPPDATA"] = Join-Path $HomeFolder "AppData\Local"
+    $s.Environment["TEMP"] = Join-Path $HomeFolder "AppData\Local\Temp"
+    $s.Environment["TMP"] = $s.Environment["TEMP"]
+    return $s
+}
+
+function Get-OpenMeno {
+    # The copies of Meno open as the app in this session (MenoModes.psm1): one whose command line cannot be read counts.
+    $here = (Get-Process -Id $PID).SessionId
+    return @(Get-Process -Name Meno -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $here -and -not (Test-MenoWorker $_) })
+}
+
+function Assert-MenoCanStart {
+    <#
+      .SYNOPSIS
+      Before a start, with nothing started yet: no other Meno open here, and
+      a program started in the run's home is given its folders there by
+      Windows itself - asked of a pwsh started the way Meno will be, as Meno
+      asks (SHGetKnownFolderPath, which .NET's folders come from too).
+    #>
+    param([Parameter(Mandatory)] [string] $HomeFolder)
+    Assert-NoOtherMeno -Open (Get-OpenMeno)
+    Assert-NotAccountHome -HomeFolder $HomeFolder
+    $ask = New-HomeStart (Get-Process -Id $PID).Path $HomeFolder
+    foreach ($a in "-NoProfile", "-NonInteractive", "-Command", '[Environment]::GetFolderPath("ApplicationData"); [Environment]::GetFolderPath("LocalApplicationData")') { $ask.ArgumentList.Add($a) }
+    $ask.RedirectStandardOutput = $true
+    $p = [System.Diagnostics.Process]::Start($ask)
+    $said = $p.StandardOutput.ReadToEndAsync()
+    if (-not $p.WaitForExit(30000)) { $p.Kill(); throw "Windows did not say in 30 s where a program started in the run's home keeps its data: Meno was not started" }
+    $lines = @($said.GetAwaiter().GetResult() -split "\r?\n")
+    Assert-HomeTaken -HomeFolder $HomeFolder -Roaming $lines[0] -Local $(if ($lines.Count -gt 1) { $lines[1] })
 }
 
 function Start-MenoProcess {
-    param([Parameter(Mandatory)] [string] $Path, [string] $HomeFolder)
-    if ($HomeFolder) { throw "a profile of its own (-HomeFolder) is for a Mac, where Meno's folders follow HOME" }
-    Start-Process -FilePath $Path | Out-Null
+    <#
+      .SYNOPSIS
+      Start a build in a home of the run's own - checked first
+      (Assert-MenoCanStart) - with its page's debugging port open to this
+      computer, and keep which process it is.
+    #>
+    param([Parameter(Mandatory)] [string] $Path, [Parameter(Mandatory)] [string] $HomeFolder)
+    Disconnect-MenoPage
+    Assert-MenoCanStart -HomeFolder $HomeFolder
+    $start = New-HomeStart ([System.IO.Path]::GetFullPath($Path)) $HomeFolder
+    # (the port only where the run works by it; and the page drawn on though another window covers it)
+    if (-not (Test-MenoRealHands)) {
+        $script:Port = Get-FreePort
+        $start.Environment["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--remote-debugging-port=$($script:Port) --disable-backgrounding-occluded-windows"
+    }
+    $script:Home = $HomeFolder
+    $script:Window = [IntPtr]::Zero
+    $script:MenoPid = 0
+    Set-OwnMeno -Process ([System.Diagnostics.Process]::Start($start))
 }
 
 function Find-MenoPart {
@@ -227,9 +384,12 @@ function Get-MenoVersion {
 function Close-MenoProcess {
     <#
       .SYNOPSIS
-      Ask a running copy to close its window, and put it down if it will not.
+      Ask the Meno this run started to close its window, and put it down if
+      it will not. Given another process, nothing is done.
     #>
     param([Parameter(Mandatory)] [System.Diagnostics.Process] $Process)
+    if ($Process.Id -ne (Get-OwnMenoId)) { throw "pid $($Process.Id) is not the Meno this run started: it was left alone" }
+    Disconnect-MenoPage
     $Process.CloseMainWindow() | Out-Null
     if (-not $Process.WaitForExit(4000)) { $Process.Kill() }
 }
@@ -240,20 +400,33 @@ function Complete-FileDialog {
       The system's open dialog is on its way up: choose this file in it.
 
       .DESCRIPTION
-      It opens with the focus in its name field, which takes a whole path.
-      It is waited for, not slept for: a path typed before it is up goes to
-      whatever has the keys - Meno's window - and the file is never opened,
-      so everything after would be checked against the wrong drawing. It
-      has to go again once Return is pressed; if it stays (a path it could
-      not find brings a message up in the same kind of window), that fails
-      too, rather than going on.
+      Only a dialog of the process this run started is ever given anything
+      (MenoOwn.psm1, Wait-OwnDialog): with none in time, or another
+      program's there, the run stops and nothing is typed. It is waited for,
+      not slept for: a path sent before it is up would open nothing, and
+      everything after would be checked against the wrong drawing. The path
+      is put in its name field and its button pressed by messages to those
+      parts; with -RealHands, typed into it where it is in front, and
+      Return. It has to go again then; if it stays (a path it could not find
+      brings a message up in the same kind of window), that fails too.
     #>
     param([Parameter(Mandatory)] [string] $Path, [int] $TimeoutMs = 15000)
-    Wait-ForegroundClass -Class $DialogClass -What "the open dialog to come up" -TimeoutMs $TimeoutMs
-    Start-Sleep -Milliseconds 400 # (it takes keys a moment after it is in front)
-    Send-MenoText -Text $Path
-    Send-MenoKey -Key Enter
-    Wait-ForegroundClass -Class $DialogClass -Not -What "the open dialog to go" -TimeoutMs $TimeoutMs
+    if (Test-MenoRealHands) {
+        $front = { [NativeGui]::WindowOf([NativeGui]::GetForegroundWindow()) }
+        $null = Wait-OwnDialog -Read $front -OwnPid $script:MenoPid -TimeoutMs $TimeoutMs
+        Start-Sleep -Milliseconds 400 # (it takes keys a moment after it is in front)
+        # (and in front still, as the keys go)
+        $null = Wait-OwnDialog -Read $front -OwnPid $script:MenoPid -TimeoutMs 0
+        Send-MenoText -Text $Path
+        $null = Wait-OwnDialog -Read $front -OwnPid $script:MenoPid -TimeoutMs 0
+        Send-MenoKey Enter
+    } else {
+        $dialog = Wait-OwnDialog -Read { [NativeGui]::Windows() } -OwnPid $script:MenoPid -TimeoutMs $TimeoutMs
+        Start-Sleep -Milliseconds 400 # (its parts are made a moment after it is)
+        $wrong = [NativeGui]::FillFileDialog($dialog.Handle, $Path)
+        if ($wrong) { throw "Meno's file dialog could not be given the path: $wrong" }
+    }
+    Wait-OwnDialog -Read { [NativeGui]::Windows() } -OwnPid $script:MenoPid -Gone -TimeoutMs $TimeoutMs
     $closed = Get-Date
     Start-Sleep -Milliseconds 800
     # (when it was seen to have gone)
@@ -266,40 +439,21 @@ function Complete-SaveDialog {
       The system's save dialog is on its way up: save under this path in it.
 
       .DESCRIPTION
-      Its name field takes a whole path, as the open dialog's does, with the
-      name chosen in it, so the path is typed over it and Return saves.
+      Its name field takes a whole path, as the open dialog's does.
       (Not yet run on Windows.)
     #>
     param([Parameter(Mandatory)] [string] $Path, [int] $TimeoutMs = 15000)
     $null = Complete-FileDialog -Path $Path -TimeoutMs $TimeoutMs
 }
 
-# The window class of the system's dialogs, the open dialog among them.
-$DialogClass = "#32770"
-
-function Get-WindowClass([IntPtr] $Handle) {
-    $name = New-Object System.Text.StringBuilder 256
-    [void][NativeGui]::GetClassName($Handle, $name, $name.Capacity)
-    $name.ToString()
-}
-
-function Get-ForegroundClass { Get-WindowClass ([NativeGui]::GetForegroundWindow()) }
-
-function Wait-ForegroundClass {
-    # Until the window in front is of this class (or, with -Not, is not).
-    param([string] $Class, [switch] $Not, [string] $What, [int] $TimeoutMs)
-    $deadline = (Get-Date).AddMilliseconds($TimeoutMs)
-    while (((Get-ForegroundClass) -eq $Class) -eq [bool]$Not) {
-        if ((Get-Date) -gt $deadline) { throw "waited $($TimeoutMs / 1000)s for $What" }
-        Start-Sleep -Milliseconds 150
-    }
-}
+function Get-WindowClass([IntPtr] $Handle) { return [NativeGui]::WindowOf($Handle).Class }
 
 function Get-MenoWindow {
     <#
       .SYNOPSIS
-      The main window of a running process, waited for rather than assumed:
-      a freshly started app has no window for a second or two.
+      The main window of the Meno this run started, waited for rather than
+      assumed: a freshly started app has no window for a second or two. No
+      other Meno's is ever taken.
 
       .DESCRIPTION
       Nor is the first window it has always the one on screen: Tauri's event
@@ -308,30 +462,42 @@ function Get-MenoWindow {
       the app's window stays where it opened, and every click misses - so it
       is passed over until the app's own window is there.
     #>
-    param(
-        [string] $ProcessName = "Meno",
-        [int] $TimeoutSec = 30
-    )
+    param([int] $TimeoutSec = 30)
     $deadline = (Get-Date).AddSeconds($TimeoutSec)
     while ((Get-Date) -lt $deadline) {
-        $p = Get-Process -Name $ProcessName -ErrorAction SilentlyContinue |
-            Where-Object { $_.MainWindowHandle -ne 0 -and (Get-WindowClass $_.MainWindowHandle) -ne "Tao Thread Event Target" } |
-            Select-Object -First 1
-        if ($p) {
+        $p = Get-OwnMeno
+        if (-not $p) { throw "the Meno this run started is not running any more: no other is driven in its place" }
+        $p.Refresh()
+        if ($p.MainWindowHandle -ne 0 -and (Get-WindowClass $p.MainWindowHandle) -ne "Tao Thread Event Target") {
             $script:Window = $p.MainWindowHandle
             $script:MenoPid = $p.Id
+            if (-not (Test-MenoRealHands)) { Connect-OwnPage }
             return $script:Window
         }
         Start-Sleep -Milliseconds 250
     }
-    throw "no window for process '$ProcessName' after ${TimeoutSec}s"
+    throw "the Meno this run started (pid $(Get-OwnMenoId)) has no window after ${TimeoutSec}s"
+}
+
+function Connect-OwnPage {
+    # The page's debugging port, once it listens and only where the started Meno's own web view does.
+    if (Test-PageOpen) { return }
+    $until = (Get-Date).AddSeconds(30)
+    do {
+        $owner = @(Get-NetTCPConnection -LocalPort $script:Port -State Listen -ErrorAction SilentlyContinue | ForEach-Object { [int]$_.OwningProcess } | Sort-Object -Unique)
+        if ($owner.Count) { break }
+        Start-Sleep -Milliseconds 250
+    } while ((Get-Date) -lt $until)
+    Assert-OwnPort -Port $script:Port -Owner $owner -Family (Get-MenoFamily -Root $script:MenoPid -Again)
+    Connect-MenoPage -Port $script:Port
 }
 
 function Set-MenoWindow {
     <#
       .SYNOPSIS
-      Bring the window forward and put it at a known size, so that a
-      screenshot taken now and one taken next week can be compared.
+      Put the window at a known size, so that a screenshot taken now and one
+      taken next week can be compared - where it is among the others, unless
+      the run was told -RealHands: then in front of them.
     #>
     param(
         [int] $Width = 1280,
@@ -340,11 +506,19 @@ function Set-MenoWindow {
         [int] $Top = 40
     )
     if ($script:Window -eq [IntPtr]::Zero) { throw "call Get-MenoWindow first" }
+    if (-not (Test-MenoRealHands)) {
+        if ([NativeGui]::IsIconic($script:Window)) { [NativeGui]::ShowWindow($script:Window, 4) | Out-Null }  # SW_SHOWNOACTIVATE
+        # (SWP_SHOWWINDOW, and neither its place among the windows nor the front changed: SWP_NOZORDER, SWP_NOACTIVATE)
+        [NativeGui]::SetWindowPos($script:Window, [IntPtr]::Zero, $Left, $Top, $Width, $Height, 0x0054) | Out-Null
+        Start-Sleep -Milliseconds 400
+        Reset-PageScale
+        return
+    }
     if ([NativeGui]::IsIconic($script:Window)) { [NativeGui]::ShowWindow($script:Window, 9) | Out-Null }  # SW_RESTORE
     # SWP_NOZORDER is deliberately not set: the window has to be on top for
     # the screen to hold its picture at all.
     [NativeGui]::SetWindowPos($script:Window, [IntPtr]::Zero, $Left, $Top, $Width, $Height, 0x0040) | Out-Null
-    if (-not [NativeGui]::Raise($script:Window)) {
+    if (-not (Invoke-RealHand "bringing the window to the front" { [NativeGui]::Raise($script:Window) })) {
         throw "the window would not come to the front. A capture would then show whatever is over it, so there is no point going on: check that the desktop is unlocked and that nothing is holding the foreground."
     }
     Start-Sleep -Milliseconds 400
@@ -373,15 +547,18 @@ function ConvertTo-Screen {
 function Save-MenoShot {
     <#
       .SYNOPSIS
-      The window's drawing area, as it is on screen.
+      The window's drawing area: the page's own picture, taken through its
+      debugging port, whatever covers it - or, with -RealHands, as it is on
+      screen.
 
       .DESCRIPTION
-      Off the screen rather than out of the window, on purpose: PrintWindow
+      On screen, off the screen rather than out of the window, on purpose: PrintWindow
       hands back a black rectangle where the page is drawn with the GPU, which
       is every part of this app worth looking at. The window therefore has to
       be unoccluded, and the desktop unlocked.
     #>
     param([Parameter(Mandatory)] [string] $Path)
+    if (-not (Test-MenoRealHands)) { return Save-PageShot -Path $Path }
     $o = Get-ClientOrigin
     $s = Get-ClientSize
     if ($s.Width -le 0 -or $s.Height -le 0) { throw "the window has no drawing area" }
@@ -415,8 +592,67 @@ function Set-MenoHeldKeys {
       A scenario lets them go before it ends.
     #>
     param([Parameter(Mandatory)] [ValidateSet("Shortcut", "Shift", "Alt", "Control")] [string[]] $Hold, [switch] $Up)
-    [NativeGui]::Hold((Get-HeldKeys $Hold), [bool] $Up)
+    $keys = Get-HeldKeys $Hold
+    if (-not $Up) { $script:HeldDown = @(@($script:HeldDown) + $keys | Select-Object -Unique) }
+    Set-HandKeys $keys ([bool] $Up)
+    if ($Up) { $script:HeldDown = @($script:HeldDown | Where-Object { $keys -notcontains $_ }) }
     Start-Sleep -Milliseconds 100
+}
+
+function Reset-MenoHands {
+    # As a run ends, however it does: every key Set-MenoHeldKeys left down let go.
+    if (-not $script:HeldDown.Count) { return }
+    $keys = [uint16[]] $script:HeldDown
+    $script:HeldDown = @()
+    # (let go whatever is in front: a key left down is down for every program)
+    if (Test-MenoRealHands) { Invoke-RealHand "letting the keys go" { [NativeGui]::Hold($keys, $true) } }
+    elseif (Test-PageOpen) { foreach ($k in $keys) { Set-PageKey $k -Up } }
+}
+
+# --- a run's hands -----------------------------------------------------------------
+# Each verb below goes through these: to the page through its debugging port, or, where the run was told -RealHands, by
+# the real pointer and keyboard. A point (Get-HandPoint) is in the units its hand takes: the window's own pixels, or the
+# screen's.
+
+function Get-HandPoint([int] $X, [int] $Y) {
+    if (Test-MenoRealHands) { return ConvertTo-Screen $X $Y }
+    return @{ X = $X; Y = $Y }
+}
+
+function Move-Hand($p) {
+    if (Test-MenoRealHands) { Invoke-RealHand "moving the pointer" { Assert-WinFront; [NativeGui]::MoveTo($p.X, $p.Y) } } else { Move-PageMouse $p.X $p.Y }
+}
+
+function Push-Hand($p, [bool] $Right, [int] $Count = 1) {
+    if (-not (Test-MenoRealHands)) { Set-PageButton $p.X $p.Y -Right:$Right -Count $Count; return }
+    Invoke-RealHand "a press" { if ($Right) { [NativeGui]::RightDown($p.X, $p.Y) } else { [NativeGui]::LeftDown($p.X, $p.Y) } }
+}
+
+function Pop-Hand($p, [bool] $Right, [int] $Count = 1) {
+    if (-not (Test-MenoRealHands)) { Set-PageButton $p.X $p.Y -Right:$Right -Up -Count $Count; return }
+    Invoke-RealHand "letting the button go" { if ($Right) { [NativeGui]::RightUp($p.X, $p.Y) } else { [NativeGui]::LeftUp($p.X, $p.Y) } }
+}
+
+function Set-HandKeys([uint16[]] $Keys, [bool] $Up) {
+    # Modifier keys pressed in order, or let go in reverse.
+    if (-not $Keys) { return }
+    if (Test-MenoRealHands) { Invoke-RealHand "holding a key" { if (-not $Up) { Assert-WinFront }; [NativeGui]::Hold($Keys, $Up) }; return }
+    for ($i = 0; $i -lt $Keys.Count; $i++) { Set-PageKey $(if ($Up) { $Keys[$Keys.Count - 1 - $i] } else { $Keys[$i] }) -Up:$Up }
+}
+
+function Send-RealText([string] $Text, [int] $CharMs = 8) {
+    foreach ($c in $Text.ToCharArray()) {
+        Invoke-RealHand "typing" { Assert-WinFront; [NativeGui]::TypeChar($c) }
+        Start-Sleep -Milliseconds $CharMs
+    }
+}
+
+function Send-RealKeys([uint16[]] $Modifiers, [uint16] $Vk) {
+    Invoke-RealHand "a key" { Assert-WinFront; if ($Modifiers) { [NativeGui]::Chord($Modifiers, $Vk) } else { [NativeGui]::TapKey($Vk) } }
+}
+
+function Send-HandKeys([uint16[]] $Modifiers, [uint16] $Vk) {
+    if (Test-MenoRealHands) { Send-RealKeys $Modifiers $Vk } else { Send-PageChord -Modifiers @($Modifiers | Where-Object { $_ }) -Vk $Vk }
 }
 
 function Invoke-MenoClick {
@@ -430,8 +666,8 @@ function Invoke-MenoClick {
         [ValidateSet("Shortcut", "Shift", "Alt", "Control")] [string[]] $Hold = @()
     )
     $keys = Get-HeldKeys $Hold
-    [NativeGui]::Hold($keys, $false)
-    try { Invoke-WinClick $X $Y $Count $Right } finally { [NativeGui]::Hold($keys, $true) }
+    Set-HandKeys $keys $false
+    try { Invoke-WinClick $X $Y $Count $Right } finally { Set-HandKeys $keys $true }
 }
 
 function Get-UiaChain($Element) {
@@ -487,9 +723,10 @@ function Get-MenoFamily {
 }
 
 function Assert-NotYesAt {
-    # A press at a point, in screen pixels, that would land on the yes of a question about the network - or whose buttons could not be read - stopped before it is sent.
+    # A press at a point (Get-HandPoint's), that would land on the yes of a question about the network - or whose buttons could not be read - stopped before it is sent.
     param([Parameter(Mandatory)] $At, [string] $What = "a press")
     $label = "$What at ($($At.X), $($At.Y)) px"
+    if (-not (Test-MenoRealHands)) { Assert-NotPressingYes -Look (Read-PageButtons -Read { Read-PageButtonsNow }) -At $At -What $label; return }
     # (the window at the point: Meno's, the one whose buttons are read - not another copy's; UI Automation's own answer there, Tauri's pane included, is the window's process)
     $readAt = {
         $el = [System.Windows.Automation.AutomationElement]::FromPoint([System.Windows.Point]::new($At.X, $At.Y))
@@ -507,11 +744,11 @@ function Assert-NotYesAt {
 function Assert-NotYesKeys {
     # Keys sent while a question about the network has its yes in focus - or while what has the keys could not be read - stopped before they are sent.
     param([Parameter(Mandatory)] [string] $What)
-    $look = Read-Part {
+    $look = if (-not (Test-MenoRealHands)) { Read-Part { Read-PageFocus } } else { Read-Part {
         $el = [System.Windows.Automation.AutomationElement]::FocusedElement
         if (-not $el) { throw "UI Automation gave nothing for what has the keys" }
         [pscustomobject]@{ Chain = (Get-UiaChain $el) }
-    }
+    } }
     Assert-NotNetworkYes -Look $look -What $What
 }
 
@@ -530,19 +767,18 @@ function Invoke-MenoHeldPress {
         [ValidateRange(0, 5000)] [int] $TailMs = 150,
         [switch] $Right
     )
-    $p = ConvertTo-Screen $X $Y
+    $p = Get-HandPoint $X $Y
     Assert-NotYesAt -At $p -What "a held press"
-    [NativeGui]::MoveTo($p.X, $p.Y)
+    Move-Hand $p
     Start-Sleep -Milliseconds 80
     $keys = Get-HeldKeys $Hold
-    [NativeGui]::Hold($keys, $false)
+    Set-HandKeys $keys $false
     try {
         Start-Sleep -Milliseconds $LeadMs
-        if ($Right) { [NativeGui]::RightDown($p.X, $p.Y) } else { [NativeGui]::LeftDown($p.X, $p.Y) }
-        try { Start-Sleep -Milliseconds $PressMs }
-        finally { if ($Right) { [NativeGui]::RightUp($p.X, $p.Y) } else { [NativeGui]::LeftUp($p.X, $p.Y) } }
+        Push-Hand $p $Right
+        try { Start-Sleep -Milliseconds $PressMs } finally { Pop-Hand $p $Right }
         Start-Sleep -Milliseconds $TailMs
-    } finally { [NativeGui]::Hold($keys, $true) }
+    } finally { Set-HandKeys $keys $true }
     Start-Sleep -Milliseconds 120
 }
 
@@ -564,6 +800,16 @@ function Set-MenoClipboard {
     Write-MenoClipboard -Text $Text -Read { [NativeGui]::GetClipboardSequenceNumber() }
 }
 
+function Confirm-MenoCopy {
+    # The clipboard as it stands is this run's: after a copy the run waited for itself (Send-MenoShortcut C -NoClaim).
+    Set-MenoClipboardMine -Count ([NativeGui]::GetClipboardSequenceNumber())
+}
+
+function Restore-MenoClipboard {
+    # run.ps1's, as a run ends: the person's clipboard put back (MenoHands.psm1).
+    Restore-PersonClipboard -Read { [NativeGui]::GetClipboardSequenceNumber() }
+}
+
 function Invoke-MenoPaste {
     param([Parameter(Mandatory)] [AllowEmptyString()] [string] $Text)
     Use-MenoClipboard {
@@ -579,20 +825,13 @@ function Invoke-MenoCopy {
 }
 
 function Invoke-WinClick([int] $X, [int] $Y, [int] $Count, [bool] $Right) {
-    $p = ConvertTo-Screen $X $Y
+    $p = Get-HandPoint $X $Y
     Assert-NotYesAt -At $p -What "a click"
-    if ($Right) {
-        [NativeGui]::RightDown($p.X, $p.Y)
-        Start-Sleep -Milliseconds 30
-        [NativeGui]::RightUp($p.X, $p.Y)
-        Start-Sleep -Milliseconds 120
-        return
-    }
-    for ($i = 0; $i -lt $Count; $i++) {
-        [NativeGui]::LeftDown($p.X, $p.Y)
-        Start-Sleep -Milliseconds 30
-        [NativeGui]::LeftUp($p.X, $p.Y)
-        if ($i -lt $Count - 1) { Start-Sleep -Milliseconds 90 }
+    Move-Hand $p
+    for ($i = 1; $i -le $(if ($Right) { 1 } else { $Count }); $i++) {
+        if ($i -gt 1) { Start-Sleep -Milliseconds 90 }
+        Push-Hand $p $Right $i
+        try { Start-Sleep -Milliseconds 30 } finally { Pop-Hand $p $Right $i }
     }
     Start-Sleep -Milliseconds 120
 }
@@ -608,9 +847,8 @@ function Invoke-MenoDrag {
       press a drag at all, and the preview it draws follows the moves rather
       than the release.
 
-      -Count is there for the Mac's sake: Windows counts the clicks itself,
-      so a drag straight after an Invoke-MenoClick on the same point is
-      already the second click of a double-click.
+      -Count says which click of a double or triple one the press is, for
+      the page, which is told it; Windows counts a real hand's itself.
 
       -Hold names the modifier keys held through it, as Invoke-MenoClick's;
       -Via, points it passes through on its way, @(@(x, y), ...) - a lasso's;
@@ -631,8 +869,8 @@ function Invoke-MenoDrag {
     )
     $path = Get-DragPath $FromX $FromY $Via $ToX $ToY $Steps
     $keys = Get-HeldKeys $Hold
-    [NativeGui]::Hold($keys, $false)
-    try { Invoke-WinDrag $FromX $FromY $ToX $ToY $path $StepMs $PressMs $AtStep $Right } finally { [NativeGui]::Hold($keys, $true) }
+    Set-HandKeys $keys $false
+    try { Invoke-WinDrag $FromX $FromY $ToX $ToY $path $StepMs $PressMs $AtStep $Right $Count } finally { Set-HandKeys $keys $true }
 }
 
 function Get-DragPath {
@@ -651,23 +889,24 @@ function Get-DragPath {
     return , $path
 }
 
-function Invoke-WinDrag([int] $FromX, [int] $FromY, [int] $ToX, [int] $ToY, $path, [int] $StepMs, [int] $PressMs, [scriptblock] $AtStep, [bool] $Right) {
-    $a = ConvertTo-Screen $FromX $FromY
+function Invoke-WinDrag([int] $FromX, [int] $FromY, [int] $ToX, [int] $ToY, $path, [int] $StepMs, [int] $PressMs, [scriptblock] $AtStep, [bool] $Right, [int] $Count = 1) {
+    $a = Get-HandPoint $FromX $FromY
+    $b = Get-HandPoint $ToX $ToY
     # (where the button goes down and where it comes up)
     Assert-NotYesAt -At $a -What "a drag's press"
-    Assert-NotYesAt -At (ConvertTo-Screen $ToX $ToY) -What "a drag's end"
-    [NativeGui]::MoveTo($a.X, $a.Y)
+    Assert-NotYesAt -At $b -What "a drag's end"
+    Move-Hand $a
     Start-Sleep -Milliseconds 80
-    if ($Right) { [NativeGui]::RightDown($a.X, $a.Y) } else { [NativeGui]::LeftDown($a.X, $a.Y) }
-    Start-Sleep -Milliseconds $PressMs
-    for ($i = 1; $i -le $path.Count; $i++) {
-        $p = ConvertTo-Screen $path[$i - 1][0] $path[$i - 1][1]
-        [NativeGui]::MoveTo($p.X, $p.Y)
-        Start-Sleep -Milliseconds $StepMs
-        if ($AtStep) { & $AtStep $i }
-    }
-    $b = ConvertTo-Screen $ToX $ToY
-    if ($Right) { [NativeGui]::RightUp($b.X, $b.Y) } else { [NativeGui]::LeftUp($b.X, $b.Y) }
+    Push-Hand $a $Right $Count
+    # (let go whatever happened on the way: a button left down is down for every program)
+    try {
+        Start-Sleep -Milliseconds $PressMs
+        for ($i = 1; $i -le $path.Count; $i++) {
+            Move-Hand (Get-HandPoint $path[$i - 1][0] $path[$i - 1][1])
+            Start-Sleep -Milliseconds $StepMs
+            if ($AtStep) { & $AtStep $i }
+        }
+    } finally { Pop-Hand $b $Right $Count }
     Start-Sleep -Milliseconds 200
 }
 
@@ -681,10 +920,10 @@ function Move-MenoPointer {
       the point rather than a pointer that was simply found there.
     #>
     param([Parameter(Mandatory)] [int] $X, [Parameter(Mandatory)] [int] $Y)
-    $p = ConvertTo-Screen $X $Y
-    [NativeGui]::MoveTo($p.X - 4, $p.Y)
+    $p = Get-HandPoint $X $Y
+    Move-Hand @{ X = $p.X - 4; Y = $p.Y }
     Start-Sleep -Milliseconds 60
-    [NativeGui]::MoveTo($p.X, $p.Y)
+    Move-Hand $p
     Start-Sleep -Milliseconds 200
 }
 
@@ -702,8 +941,7 @@ function Move-MenoPointerAlong {
     #>
     param([Parameter(Mandatory)] [int[][]] $Path, [int] $StepMs = 25, [scriptblock] $AtStep)
     for ($i = 1; $i -le $Path.Count; $i++) {
-        $p = ConvertTo-Screen $Path[$i - 1][0] $Path[$i - 1][1]
-        [NativeGui]::MoveTo($p.X, $p.Y)
+        Move-Hand (Get-HandPoint $Path[$i - 1][0] $Path[$i - 1][1])
         Start-Sleep -Milliseconds $StepMs
         if ($AtStep) { & $AtStep $i }
     }
@@ -715,13 +953,14 @@ function Invoke-MenoSwipe {
         [Parameter(Mandatory)] [int] $X, [Parameter(Mandatory)] [int] $Y,
         [int] $DX = 0, [int] $DY = 0, [int] $Steps = 10, [switch] $Held
     )
-    $p = ConvertTo-Screen $X $Y
+    $p = Get-HandPoint $X $Y
     # (-Held: where the pointer is, a button held down - in a drag's -AtStep)
     if (-not $Held) {
-        [NativeGui]::MoveTo($p.X, $p.Y)
+        Move-Hand $p
         Start-Sleep -Milliseconds 60
     }
-    [NativeGui]::Swipe($p.X, $p.Y, $DX, $DY, $Steps)
+    if (Test-MenoRealHands) { Invoke-RealHand "a swipe" { Assert-WinFront; [NativeGui]::Swipe($p.X, $p.Y, $DX, $DY, $Steps) } }
+    else { Send-PageSwipe $p.X $p.Y $DX $DY $Steps }
     Start-Sleep -Milliseconds 200
 }
 
@@ -730,31 +969,36 @@ function Invoke-MenoWheel {
     # turn (deltaY below 0), negative downwards. Which way that zooms is Meno's
     # Settings' to say: to zoom by what is meant, Invoke-MenoZoom (run.ps1).
     param([Parameter(Mandatory)] [int] $X, [Parameter(Mandatory)] [int] $Y, [int] $Notches = 1)
-    $p = ConvertTo-Screen $X $Y
-    [NativeGui]::MoveTo($p.X, $p.Y)
+    $p = Get-HandPoint $X $Y
+    Move-Hand $p
     Start-Sleep -Milliseconds 60
-    [NativeGui]::Wheel($p.X, $p.Y, $Notches)
+    # (a notch is 100 of the page's pixels)
+    if (Test-MenoRealHands) { Invoke-RealHand "the wheel" { Assert-WinFront; [NativeGui]::Wheel($p.X, $p.Y, $Notches) } }
+    else { Send-PageWheel $p.X $p.Y -DY (-100 * $Notches) }
     Start-Sleep -Milliseconds 200
 }
 
 function Send-MenoText {
     param([Parameter(Mandatory)] [string] $Text, [int] $CharMs = 8)
     Assert-NotYesKeys -What "typing"
-    foreach ($c in $Text.ToCharArray()) {
-        [NativeGui]::TypeChar($c)
+    if (Test-MenoRealHands) { Send-RealText -Text $Text -CharMs $CharMs; return }
+    # A character at a time, but never half of one.
+    $e = [System.Globalization.StringInfo]::GetTextElementEnumerator($Text)
+    while ($e.MoveNext()) {
+        Send-PageChar $e.GetTextElement()
         Start-Sleep -Milliseconds $CharMs
     }
 }
 
 function Send-MenoKey {
-    param([Parameter(Mandatory)] [ValidateSet("Enter", "Escape", "Tab", "Backspace", "Space", "Up", "Down", "Left", "Right", "1", "2", "3")] [string] $Key, [switch] $Shift)
+    param([Parameter(Mandatory)] [ValidateSet("Enter", "Escape", "Tab", "Backspace", "Space", "Up", "Down", "Left", "Right", "F5", ".", "1", "2", "3")] [string] $Key, [switch] $Shift, [switch] $Shortcut)
     # (Escape answers a question no: always let through)
     if ($Key -ne "Escape") { Assert-NotYesKeys -What "the $Key key" }
     # (a digit too, alone - a bond key: docs/EDITOR-2D.md, *Bond keys*)
-    $vk = @{ Enter = 0x0D; Escape = 0x1B; Tab = 0x09; Backspace = 0x08; Space = 0x20; Up = 0x26; Down = 0x28; Left = 0x25; Right = 0x27; "1" = 0x31; "2" = 0x32; "3" = 0x33 }[$Key]
-    # (with Shift, if asked: Shift+Enter)
-    if ($Shift) { [NativeGui]::Chord([uint16[]] @(0x10), [uint16] $vk) }
-    else { [NativeGui]::TapKey([ushort] $vk) }
+    $vk = @{ Enter = 0x0D; Escape = 0x1B; Tab = 0x09; Backspace = 0x08; Space = 0x20; Up = 0x26; Down = 0x28; Left = 0x25; Right = 0x27; F5 = 0x74; "." = 0xBE; "1" = 0x31; "2" = 0x32; "3" = 0x33 }[$Key]
+    # (with the shortcut key, or Shift, if asked: Shift+Enter)
+    $mods = @(if ($Shortcut) { 0x11 }; if ($Shift) { 0x10 })
+    Send-HandKeys ([uint16[]] $mods) ([uint16] $vk)
     Start-Sleep -Milliseconds 150
 }
 
@@ -773,6 +1017,8 @@ function Send-MenoShortcut {
     } elseif (($Key -eq "C" -or $Key -eq "X") -and -not $NoClaim) {
         Invoke-MenoClipboardCopy -Read { [NativeGui]::GetClipboardSequenceNumber() } -By { Send-ShortcutKeys $Key -Shift:$Shift }
     } else {
+        # (a copy the run waits for itself: the person's kept all the same)
+        if ($NoClaim) { Save-PersonClipboard }
         Send-ShortcutKeys $Key -Shift:$Shift
     }
 }
@@ -784,7 +1030,7 @@ function Send-ShortcutKeys {
     $mods = @([uint16] 0x11)                  # VK_CONTROL
     if ($Shift) { $mods += [uint16] 0x10 }    # VK_SHIFT
     # A letter's or digit's virtual key is its upper-case ASCII code.
-    [NativeGui]::Chord([uint16[]] $mods, [uint16][char] $Key.ToUpperInvariant())
+    Send-HandKeys ([uint16[]] $mods) ([uint16][char] $Key.ToUpperInvariant())
     Start-Sleep -Milliseconds 150
 }
 
@@ -795,23 +1041,26 @@ function Wait-MenoSettled {
       Animations here run for a few hundred milliseconds after a gesture.
     #>
     param([int] $TimeoutMs = 4000, [int] $QuietMs = 400)
-    $tmp = Join-Path $env:TEMP "meno-settle"
+    # (this run's own: two runs at once each compare their own)
+    $tmp = Join-Path $env:TEMP "meno-settle-$PID"
     New-Item -ItemType Directory -Force $tmp | Out-Null
     $a = Join-Path $tmp "a.png"
     $b = Join-Path $tmp "b.png"
     $deadline = (Get-Date).AddMilliseconds($TimeoutMs)
-    Save-MenoShot -Path $a | Out-Null
-    while ((Get-Date) -lt $deadline) {
-        Start-Sleep -Milliseconds $QuietMs
-        Save-MenoShot -Path $b | Out-Null
-        if ((Get-FileHash $a).Hash -eq (Get-FileHash $b).Hash) { return $true }
-        Copy-Item $b $a -Force
-    }
+    try {
+        Save-MenoShot -Path $a | Out-Null
+        while ((Get-Date) -lt $deadline) {
+            Start-Sleep -Milliseconds $QuietMs
+            Save-MenoShot -Path $b | Out-Null
+            if ((Get-FileHash $a).Hash -eq (Get-FileHash $b).Hash) { return $true }
+            Copy-Item $b $a -Force
+        }
+    } finally { Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue }
     Write-Warning "the drawing was still changing after ${TimeoutMs}ms"
     return $false
 }
 
-Export-ModuleMember -Function Get-MenoBuild, Get-MenoProfile, Start-MenoProcess, Close-MenoProcess, Complete-FileDialog, Complete-SaveDialog,
+Export-ModuleMember -Function Get-MenoBuild, Get-MenoProfile, New-MenoHome, Assert-MenoCanStart, Reset-MenoHands, Confirm-MenoCopy, Restore-MenoClipboard, Start-MenoProcess, Close-MenoProcess, Complete-FileDialog, Complete-SaveDialog,
     Get-MenoWindow, Set-MenoWindow, Get-ClientOrigin, Get-ClientSize,
     ConvertTo-Screen, Find-MenoPart, Get-MenoPartsLike, Get-MenoVersion, Save-MenoShot, Invoke-MenoClick, Invoke-MenoDrag, Move-MenoPointer, Move-MenoPointerAlong, Invoke-MenoWheel, Invoke-MenoSwipe,
     Send-MenoText, Send-MenoKey, Send-MenoShortcut, Set-MenoHeldKeys, Wait-MenoSettled,

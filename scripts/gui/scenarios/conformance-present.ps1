@@ -2,7 +2,7 @@
 # writing by hand (docs/PRESENTING.md), each turned into a step and a shot -
 # to run again on every release candidate (2026-10-13; the 2D
 # drawing's are conformance-2d.ps1, the window's conformance-chrome.ps1).
-# Run it once from no settings.json - a fresh profile - put back after: the
+# It starts in an empty home, as at a first start: the
 # page is made from nothing but Quick Add, the menus and one sample file.
 # What each must show (a shot, or a line in notes.txt):
 #
@@ -53,12 +53,12 @@ $Samples = Join-Path $PSScriptRoot "../../../src/samples"
 $Notes = Join-Path $Out "notes.txt"
 function Note([string] $Line) { Add-Content -Path $Notes -Value $Line; Write-Host "  $Line" }
 function Windows([string] $What) {
-  $ws = [MacGui]::Windows() | Where-Object { $_.Owner -eq "Meno" -and $_.Layer -eq 0 } | ForEach-Object { "id=$($_.Id) x=$($_.X) y=$($_.Y) w=$($_.Width) h=$($_.Height)" }
+  $ws = [MacGui]::Windows() | Where-Object { $_.Pid -eq (Get-MenoApp).Id -and $_.Layer -eq 0 } | ForEach-Object { "id=$($_.Id) x=$($_.X) y=$($_.Y) w=$($_.Width) h=$($_.Height)" }
   Note ("windows {0}: {1}" -f $What, ($ws -join " | "))
 }
 # (the talk's window - Meno's largest - shot whole: never the screen)
 function TalkShot([string] $Name) {
-  $tw = [MacGui]::Windows() | Where-Object { $_.Owner -eq "Meno" -and $_.Layer -eq 0 } | Sort-Object { $_.Width * $_.Height } -Descending | Select-Object -First 1
+  $tw = [MacGui]::Windows() | Where-Object { $_.Pid -eq (Get-MenoApp).Id -and $_.Layer -eq 0 } | Sort-Object { $_.Width * $_.Height } -Descending | Select-Object -First 1
   if (-not $tw) { Note "$Name - no window"; return $null }
   $png = Join-Path $Out "$Name.png"
   & /usr/sbin/screencapture -x -o -l $tw.Id $png
@@ -93,13 +93,14 @@ function CopyAndList([string] $What) {
     if ($c -ne $last) { $changes += "{0} ms" -f [int]((Get-Date) - $t0).TotalMilliseconds; $last = $c }
   } until (((Get-Date) - $t0).TotalSeconds -gt 4)
   if (-not $changes.Count) { Note "clipboard ${What}: NOTHING copied"; return }
+  Confirm-MenoCopy
   Note ("clipboard {0} (changed at {1}): {2}" -f $What, ($changes -join ", "), (Types))
 }
-function ShiftEnter { [MacGui]::Chord([uint16[]] @(56), [uint64[]] @(0x20000), [uint16] 36); Start-Sleep -Milliseconds 150 }
-function SizeUp { [MacGui]::Chord([uint16[]] @(55, 56), [uint64[]] @(0x100000, 0x20000), [uint16] 47); Start-Sleep -Milliseconds 200 }
+function ShiftEnter { Send-MenoKey Enter -Shift }
+function SizeUp { Send-MenoKey . -Shortcut -Shift; Start-Sleep -Milliseconds 50 }
 function Calm { Send-MenoKey Escape; Start-Sleep -Milliseconds 300; Move-MenoPointer -X 1280 -Y 1690; Start-Sleep -Milliseconds 400 }
 
-Start-Meno
+Start-Meno -Fresh
 # (a fresh profile asks whether Meno may keep itself up to date after the first action - Settings opened here, then
 # the workspace's tab brought back - so that it is not asked in the middle of what follows: declined)
 Start-Sleep -Milliseconds 1500
@@ -159,8 +160,7 @@ Send-MenoText "- first item"
 ShiftEnter
 Send-MenoText "second item"
 ShiftEnter
-[MacGui]::TapKey([uint16] 48)
-Start-Sleep -Milliseconds 150
+Send-MenoKey Tab
 Send-MenoText "deeper"
 Send-MenoKey Enter
 Start-Sleep -Milliseconds 500
@@ -208,13 +208,13 @@ Invoke-MenoClick -X 2185 -Y 1658
 Start-Sleep -Milliseconds 900
 Save-Step "before-talk"
 Windows "before"
-[MacGui]::TapKey([uint16] 96)
+Send-MenoKey F5
 Start-Sleep -Milliseconds 350
 $null = TalkShot "talk-begins"
 Start-Sleep -Milliseconds 2200
 Windows "talk (F5)"
 Bands (TalkShot "talk-slide-1") "slide 1"
-[MacGui]::TapKey([uint16] 124)
+Send-MenoKey Right
 Start-Sleep -Milliseconds 300
 Bands (TalkShot "talk-flight") "flight"
 Start-Sleep -Milliseconds 2200
@@ -224,7 +224,7 @@ $w = Get-ClientOrigin
 Invoke-MenoDrag -FromX ([int]((900 - $w.X) * 2)) -FromY ([int]((560 - $w.Y) * 2)) -ToX ([int]((1150 - $w.X) * 2)) -ToY ([int]((640 - $w.Y) * 2)) -Steps 16
 Start-Sleep -Milliseconds 600
 $null = TalkShot "talk-dragged"
-[MacGui]::TapKey([uint16] 123)
+Send-MenoKey Left
 Start-Sleep -Milliseconds 2500
 $null = TalkShot "talk-back-1"
 TalkClick 632 347 -Count 2
@@ -249,7 +249,7 @@ Start-Sleep -Milliseconds 600
 Invoke-MenoClick -X 220 -Y 1190
 Start-Sleep -Milliseconds 700
 Save-Step "before-talk-2"
-[MacGui]::Chord([uint16[]] @(56), [uint64[]] @(0x20000), [uint16] 96)
+Send-MenoKey F5 -Shift
 Start-Sleep -Milliseconds 2500
 Windows "talk 2 (Shift+F5)"
 Bands (TalkShot "talk-2") "talk 2"
@@ -266,7 +266,7 @@ Calm
 Invoke-MenoClick -X 2470 -Y 1660 -Right
 Start-Sleep -Milliseconds 600
 Save-Step "before-talk-3"
-[MacGui]::Chord([uint16[]] @(55), [uint64[]] @(0x100000), [uint16] 36)
+Send-MenoKey Enter -Shortcut
 Start-Sleep -Milliseconds 2500
 Windows "talk 3 (Cmd+Enter)"
 Bands (TalkShot "talk-3") "talk 3"
@@ -302,10 +302,10 @@ Send-MenoShortcut Z
 Start-Sleep -Milliseconds 600
 Invoke-MenoDrag -FromX 1827 -FromY 1048 -ToX 1853 -ToY 990 -Steps 14 -StepMs 40 -PressMs 650 -AtStep {
   param($i)
-  if ($i -eq 3) { [MacGui]::HoldKeys([uint16[]] @(55), [uint64[]] @(0x100000), $true) }
+  if ($i -eq 3) { Set-MenoHeldKeys Shortcut }
   if ($i -eq 12) { Save-Step "guide-held-off" }
 }
-[MacGui]::HoldKeys([uint16[]] @(55), [uint64[]] @(0x100000), $false)
+Set-MenoHeldKeys Shortcut -Up
 Start-Sleep -Milliseconds 500
 Send-MenoShortcut Z
 Start-Sleep -Milliseconds 600

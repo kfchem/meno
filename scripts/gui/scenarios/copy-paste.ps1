@@ -6,7 +6,8 @@
 #   and a paste from the empty space's menu brings it back there.
 # - A SMILES another program put on the clipboard as plain text pastes as
 #   the structure it says (Meno reads it, as for Quick Add's SMILES).
-# - The last copy is left on the clipboard, for a look at what it holds.
+# - The last copy made is another structure's; as the run ends, the
+#   clipboard is as it was before it.
 #
 # The pointer is put over empty space by coordinates read off a Mac's shots
 # (2560x1720); the keys need none.

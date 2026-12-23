@@ -9,6 +9,19 @@ with the verbs of the platform module available - MenoGui.psm1 on Windows,
 MenoGui.macOS.psm1 on a Mac - plus Start-Meno / Open-MenoFile / Save-MenoFile / Save-Step from
 here.
 
+It touches nothing but the Meno it starts, which has a home of its own in
+the run's folder (MenoOwn.psm1): a Meno a person has open, and their
+settings and workspaces, are left alone. On Windows only one Meno runs at a
+time, so with one open the run says so and ends.
+
+-RealHands lets it move this computer's pointer, type on its keyboard and
+bring Meno to the front. On Windows a run needs none of that - it works the
+page through its debugging port (MenoPage.psm1) - and does it only when
+told; on a Mac there is no other way, so without the switch it says what it
+would do and ends.
+
+-Check starts nothing: it says whether a run could start here.
+
 This needs a desktop: a logged-in session that is unlocked. It cannot run in
 CI, which is why nothing in the workflow calls it.
 
@@ -17,25 +30,34 @@ With -Tutorial it records one of the manual's "How do I...?" pages instead
 written into site/manual/how-to/<page>/, its window 1200x780 unless told.
 -ReadyHome (or MENO_TUTORIAL_HOME) names the prepared home a tutorial's
 New-TutorialHome -Ready copies: one a person made by hand, outside the
-repository (README, Recording a how-to page).
+repository (README, Recording a how-to page). A scenario given -ReadyHome
+starts Meno in a copy of it too, plugins and all; -PluginEnvironments with
+it as New-TutorialHome's.
 
 .EXAMPLE
+pwsh scripts/gui/run.ps1 -Check
 pwsh scripts/gui/run.ps1 -Scenario drag-atoms
-pwsh scripts/gui/run.ps1 -Scenario drag-atoms -Out .gui-runs/before
-pwsh scripts/gui/run.ps1 -Tutorial draw-3d -ReadyHome <prepared home>
+pwsh scripts/gui/run.ps1 -Scenario drag-atoms -RealHands -Out .gui-runs/before
+pwsh scripts/gui/run.ps1 -Tutorial draw-3d -RealHands -ReadyHome <prepared home>
 #>
 [CmdletBinding()]
 param(
     [string] $Scenario,
     [string] $Tutorial,
-    # The prepared home a tutorial copies (New-TutorialHome -Ready); else MENO_TUTORIAL_HOME.
+    # The prepared home a tutorial copies (New-TutorialHome -Ready), else MENO_TUTORIAL_HOME; given to a scenario, the one it starts in a copy of.
     [string] $ReadyHome,
+    # (a scenario's copy of it: with the prepared home's yes to setting its plugins' environments up again)
+    [switch] $PluginEnvironments,
     [string] $Out,
     # What `npm run tauri build` last produced by default; point this at
     # another build to test that one instead.
     [string] $Exe,
     [int] $Width = 1280,
     [int] $Height = 860,
+    # This run may move the real pointer, type on the real keyboard and take the front of the screen.
+    [switch] $RealHands,
+    # Only whether a run could start here: nothing is started.
+    [switch] $Check,
     [switch] $KeepOpen
 )
 
@@ -46,11 +68,21 @@ $ErrorActionPreference = "Stop"
 # scenario, is written against those and nothing platform-shaped.
 $onMac = $PSVersionTable.PSEdition -eq "Core" -and $IsMacOS
 Import-Module (Join-Path $PSScriptRoot $(if ($onMac) { "MenoGui.macOS.psm1" } else { "MenoGui.psm1" })) -Force
-# (which running copies of Meno are the app, not a job, the PDF reader or the like: MenoModes.psm1)
-Import-Module (Join-Path $PSScriptRoot "MenoModes.psm1") -Force
+# (what a run may touch, and whether it may use the person's hands: the platform module's own copies of the two, so not -Force)
+Import-Module (Join-Path $PSScriptRoot "MenoOwn.psm1")
+Import-Module (Join-Path $PSScriptRoot "MenoHands.psm1")
 # (what the Meno under test was told in its Settings, where a run must know: the wheel's way)
 Import-Module (Join-Path $PSScriptRoot "MenoSettings.psm1") -Force
 if (-not $Exe) { $Exe = Get-MenoBuild }
+Set-MenoRealHands ([bool]$RealHands)
+
+if ($Check) {
+    if (-not (Test-Path $Exe)) { throw "no app at '$Exe'. Build one with: npm run tauri build" }
+    $try = Join-Path ([System.IO.Path]::GetTempPath()) "meno-check-$PID"
+    try { Assert-MenoCanStart -HomeFolder (New-MenoHome -Run $try) } finally { Remove-Item -LiteralPath $try -Recurse -Force -ErrorAction SilentlyContinue }
+    Write-Host "a run can start here, with '$Exe'$(if ($onMac) { ", given -RealHands: it $(Get-RealHandsWords)" }). Nothing was started."
+    return
+}
 
 if ([bool]$Scenario -eq [bool]$Tutorial) { throw "run a -Scenario or a -Tutorial" }
 $folder = if ($Tutorial) { "tutorials" } else { "scenarios" }
@@ -68,16 +100,27 @@ if (-not (Test-Path $Exe)) {
     throw "no app at '$Exe'. Build one with: npm run tauri build"
 }
 
+# (the person's own hands: only where the run was told so, and never without a word)
+if ($RealHands) { Write-Host "-RealHands: this run $(Get-RealHandsWords)." }
+elseif ($onMac) {
+    throw "on a Mac a run has no other hands than the real ones: it $(Get-RealHandsWords). Nothing was started. When nobody is using the computer, run it again with -RealHands."
+}
+
 if (-not $Out) {
     $Out = Join-Path (Resolve-Path "$PSScriptRoot/../..") ".gui-runs/$(if ($Tutorial) { 'tutorial-' })$Scenario-$(Get-Date -Format yyyyMMdd-HHmmss)"
 }
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
+$repository = (Resolve-Path "$PSScriptRoot/../..").Path
+if ($Tutorial -or $ReadyHome) { Import-Module (Join-Path $PSScriptRoot "MenoTutorial.psm1") -Force }
 if ($Tutorial) {
-    Import-Module (Join-Path $PSScriptRoot "MenoTutorial.psm1") -Force
-    $repository = (Resolve-Path "$PSScriptRoot/../..").Path
     Start-Tutorial -Raw $Out -Dest (Join-Path $repository "site/manual/how-to/$Tutorial") -Ready (Resolve-ReadyHome -Given $ReadyHome) -Repository $repository -Version (Get-MenoVersion -Path $(if ($Exe -match "^(.*\.app)/Contents/MacOS/") { $Matches[1] } else { $Exe }))
+} elseif ($ReadyHome) {
+    # (for its copy of the prepared home alone: no page is recorded)
+    Start-Tutorial -Raw $Out -Dest $Out -Ready $ReadyHome -Repository $repository
 }
+# (the home a scenario's Meno starts in: made at its first start, kept for those after)
+$script:RunHome = ""
 
 $script:StepNo = 0
 $script:ShotFiles = @()
@@ -99,32 +142,44 @@ function Save-Step {
 function Get-MenoApp {
     <#
       .SYNOPSIS
-      The copies of Meno running as the app - not Meno's executable in its
-      other modes (MenoModes.psm1): a job's runner (`Meno --job <folder>`),
-      which outlives the app and is left to finish, or the PDF reader
-      (`Meno --pdf <cache>`), which another copy of Meno may be using. Only
-      these are closed, at the start of a run and at its end.
+      The Meno this run started, while it runs, or nothing (MenoOwn.psm1).
+      Only it is closed, at a scenario's next start and at the run's end -
+      never a person's, nor a job's runner (`Meno --job <folder>`), which
+      outlives the app and is left to finish.
     #>
-    Get-Process -Name Meno -ErrorAction SilentlyContinue | Where-Object { -not (Test-MenoWorker $_) }
+    Get-OwnMeno
 }
 
 function Start-Meno {
     <#
       .SYNOPSIS
-      Start the app under test, and see off any copy already running: a
-      second instance would put its window over the one being driven.
-      -HomeFolder starts it in a profile of its own (a Mac only): as if that
-      folder were the user's home, with its settings and plugins there.
+      Start the app under test in a home of the run's own, the one it
+      started before closed first; no other Meno is touched.
+
+      .DESCRIPTION
+      The home is made at the first start - Meno's first questions answered
+      no in it, or a copy of -ReadyHome's - and kept for the starts after:
+      Meno finds its settings as it left them. -Fresh makes a new, empty
+      one: Meno as someone opening it the first time sees it, questions and
+      all. -HomeFolder names one (a tutorial's New-TutorialHome). It is as
+      if that folder were the user's home, with settings and plugins there.
     #>
-    param([string] $HomeFolder)
-    Get-MenoApp | ForEach-Object {
-        Write-Host "  closing a Meno that was already running (pid $($_.Id))"
-        Close-MenoProcess -Process $_
+    param([string] $HomeFolder, [switch] $Fresh)
+    if (-not $HomeFolder) {
+        if ($Fresh -or -not $script:RunHome) {
+            $script:RunHome = if ($ReadyHome -and -not $Tutorial -and -not $Fresh) { New-TutorialHome -Ready -PluginEnvironments:$PluginEnvironments } else { New-MenoHome -Run $Out -Fresh:$Fresh }
+        }
+        $HomeFolder = $script:RunHome
+    }
+    Close-OwnMeno -Close {
+        param($p)
+        Write-Host "  closing the Meno this run started before (pid $($p.Id))"
+        Close-MenoProcess -Process $p
     }
     Start-Sleep -Milliseconds 500
-    Write-Host "  starting $Exe"
-    if ($HomeFolder) { Start-MenoProcess -Path $Exe -HomeFolder $HomeFolder } else { Start-MenoProcess -Path $Exe }
-    Get-MenoWindow -ProcessName Meno -TimeoutSec 40 | Out-Null
+    Write-Host "  starting $Exe in $HomeFolder"
+    Start-MenoProcess -Path $Exe -HomeFolder $HomeFolder
+    Get-MenoWindow -TimeoutSec 40 | Out-Null
     Set-MenoWindow -Width $Width -Height $Height
     # The first paint lands a moment after the window does.
     Start-Sleep -Milliseconds 1200
@@ -155,7 +210,7 @@ function Open-MenoFile {
     Send-MenoShortcut O
     $closed = if ($All) { Complete-FileDialog -Path $full -All } else { Complete-FileDialog -Path $full }
     # The dialog took the foreground with it; take it back.
-    Get-MenoWindow -ProcessName Meno -TimeoutSec 10 | Out-Null
+    Get-MenoWindow -TimeoutSec 10 | Out-Null
     Set-MenoWindow -Width $Width -Height $Height
     Wait-MenoSettled -TimeoutMs 8000 | Out-Null
     if ($PassThru) { $closed }
@@ -500,7 +555,7 @@ function Save-MenoFile {
     if (Test-Path $Path) { throw "'$Path' is there already: save under a new name, or the system asks whether to replace it" }
     Send-MenoShortcut S -Shift
     Complete-SaveDialog -Path $Path
-    Get-MenoWindow -ProcessName Meno -TimeoutSec 10 | Out-Null
+    Get-MenoWindow -TimeoutSec 10 | Out-Null
     Set-MenoWindow -Width $Width -Height $Height
     Wait-MenoSettled -TimeoutMs 8000 | Out-Null
 }
@@ -511,11 +566,15 @@ try {
     if ($Tutorial) { Complete-Tutorial }
     Write-Host "done: $($script:ShotFiles.Count) shots in $Out"
 } finally {
-    if (-not $KeepOpen) {
-        Get-MenoApp | ForEach-Object {
-            Close-MenoProcess -Process $_
+    # What the run held or wrote of the person's let go and put back - before Meno closes, which may write the clipboard
+    # as it goes - each whatever becomes of the one before.
+    try { Reset-MenoHands } finally {
+        try { Restore-MenoClipboard } finally {
+            if (-not $KeepOpen) {
+                Close-OwnMeno -Close { param($p) Close-MenoProcess -Process $p }
+                # (each copy of a prepared home the run made, taken away with Meno closed)
+                if ($Tutorial -or $ReadyHome) { Remove-TutorialHomes }
+            }
         }
-        # (each copy of a prepared home the tutorial made, taken away with Meno closed)
-        if ($Tutorial) { Remove-TutorialHomes }
     }
 }

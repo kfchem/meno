@@ -6,6 +6,11 @@
 # Retina display that is two pixels to the point; the conversion to the points
 # macOS posts events in happens here and nowhere else. See README.md for the
 # verbs a platform module has to provide, and for what is different on a Mac.
+#
+# There is no other way in here than the real pointer and keyboard, with Meno
+# in front, so every verb that sends anything asks whether the run was told
+# -RealHands (MenoHands.psm1). Only the Meno this run started is touched, in a
+# home of its own (MenoOwn.psm1).
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
@@ -13,6 +18,9 @@ $ErrorActionPreference = "Stop"
 Import-Module (Join-Path $PSScriptRoot "MenoConsent.psm1")
 # (the clipboard's lock and whose it is, and a menu's words: MenoHands.psm1)
 Import-Module (Join-Path $PSScriptRoot "MenoHands.psm1")
+# (the one Meno a run may touch, and its home: MenoOwn.psm1)
+Import-Module (Join-Path $PSScriptRoot "MenoOwn.psm1")
+Import-Module (Join-Path $PSScriptRoot "MenoModes.psm1")
 
 Add-Type -TypeDefinition @'
 using System;
@@ -86,6 +94,9 @@ public static class MacGui {
   [DllImport(ObjC, EntryPoint = "objc_msgSend")] static extern byte SendBoolOptions(IntPtr self, IntPtr sel, ulong options);
   [DllImport(ObjC, EntryPoint = "objc_msgSend")] static extern int SendInt(IntPtr self, IntPtr sel);
   [DllImport(ObjC, EntryPoint = "objc_msgSend")] static extern long SendLong(IntPtr self, IntPtr sel);
+  [DllImport(ObjC, EntryPoint = "objc_msgSend")] static extern IntPtr SendOne(IntPtr self, IntPtr sel, IntPtr a);
+  [DllImport(ObjC, EntryPoint = "objc_msgSend")] static extern byte SendTwo(IntPtr self, IntPtr sel, IntPtr a, IntPtr b);
+  [DllImport(ObjC, EntryPoint = "objc_msgSend")] static extern IntPtr SendBytes(IntPtr self, IntPtr sel, byte[] bytes, ulong length);
 
   // Undocumented, and only used to name the right app in an error message.
   [DllImport("/usr/lib/libSystem.B.dylib")] static extern int responsibility_get_pid_responsible_for_pid(int pid);
@@ -452,6 +463,55 @@ public static class MacGui {
     return board == IntPtr.Zero ? -1 : SendLong(board, sel_registerName("changeCount"));
   }
 
+  // What is on a pasteboard, whole: each of its items, each kind of thing it is, in this process's memory alone. A board
+  // by its name (a test's own), or the clipboard.
+  public class PasteItem { public List<string> Types = new List<string>(); public List<byte[]> Data = new List<byte[]>(); }
+
+  static IntPtr Board(string name) {
+    IntPtr cls = Cls("NSPasteboard");
+    return string.IsNullOrEmpty(name) ? Send(cls, sel_registerName("generalPasteboard")) : SendOne(cls, sel_registerName("pasteboardWithName:"), Str(name));
+  }
+
+  public static PasteItem[] PasteboardTake(string name) {
+    var all = new List<PasteItem>();
+    IntPtr pool = Send(Send(Cls("NSAutoreleasePool"), sel_registerName("alloc")), sel_registerName("init"));
+    try {
+      IntPtr items = Send(Board(name), sel_registerName("pasteboardItems"));
+      long n = items == IntPtr.Zero ? 0 : CFArrayGetCount(items);
+      for (long i = 0; i < n; i++) {
+        IntPtr item = CFArrayGetValueAtIndex(items, i), types = Send(item, sel_registerName("types"));
+        var kept = new PasteItem();
+        long m = types == IntPtr.Zero ? 0 : CFArrayGetCount(types);
+        for (long j = 0; j < m; j++) {
+          IntPtr type = CFArrayGetValueAtIndex(types, j), data = SendOne(item, sel_registerName("dataForType:"), type);
+          byte[] called = new byte[1024];
+          if (data == IntPtr.Zero || !CFStringGetCString(type, called, called.Length, Utf8)) continue;
+          byte[] bytes = new byte[SendLong(data, sel_registerName("length"))];
+          if (bytes.Length > 0) Marshal.Copy(Send(data, sel_registerName("bytes")), bytes, 0, bytes.Length);
+          kept.Types.Add(System.Text.Encoding.UTF8.GetString(called, 0, Array.IndexOf(called, (byte)0)));
+          kept.Data.Add(bytes);
+        }
+        all.Add(kept);
+      }
+    } finally { Send(pool, sel_registerName("drain")); }
+    return all.ToArray();
+  }
+
+  public static bool PasteboardPut(string name, PasteItem[] all) {
+    IntPtr pool = Send(Send(Cls("NSAutoreleasePool"), sel_registerName("alloc")), sel_registerName("init"));
+    try {
+      IntPtr board = Board(name), items = Send(Cls("NSMutableArray"), sel_registerName("array"));
+      foreach (PasteItem kept in all) {
+        IntPtr item = Send(Send(Send(Cls("NSPasteboardItem"), sel_registerName("alloc")), sel_registerName("init")), sel_registerName("autorelease"));
+        for (int j = 0; j < kept.Types.Count; j++)
+          SendTwo(item, sel_registerName("setData:forType:"), SendBytes(Cls("NSData"), sel_registerName("dataWithBytes:length:"), kept.Data[j], (ulong)kept.Data[j].Length), Str(kept.Types[j]));
+        SendOne(items, sel_registerName("addObject:"), item);
+      }
+      Send(board, sel_registerName("clearContents"));
+      return all.Length == 0 || SendOne(board, sel_registerName("writeObjects:"), items) != IntPtr.Zero;
+    } finally { Send(pool, sel_registerName("drain")); }
+  }
+
   // The menus Meno has open (role menu), each with what is in it, top to
   // bottom: its rows (menu items and other controls), the words between
   // them, its rules.
@@ -675,6 +735,13 @@ $script:PageRead = $false
 # Pixels of a shot per point of screen: 2 on a Retina display. Measured off a
 # real shot rather than assumed; see Get-ShotScale.
 $script:Scale = 0.0
+# (the home this run's Meno was started in)
+$script:Home = ""
+# (the modifier keys Set-MenoHeldKeys left down)
+$script:HeldDown = @()
+
+# The person's clipboard, whole, held in this process alone, and put back so.
+Set-MenoClipboardKeeper -Take { , [MacGui]::PasteboardTake("") } -PutBack { param($kept) if (-not [MacGui]::PasteboardPut("", $kept)) { Write-Warning "the clipboard could not be put back as it was" } }
 
 function Get-MenoBuild {
     # Where `npm run tauri build` leaves the app on this platform.
@@ -682,35 +749,76 @@ function Get-MenoBuild {
 }
 
 function Get-MenoProfile {
-    # The folder of the Meno under test's settings, its settings.json in it (src-tauri/src/folders.rs, data_dir).
-    return Join-Path $HOME "Library/Application Support/Meno"
+    # The folder of the Meno under test's settings, its settings.json in it (src-tauri/src/folders.rs, data_dir), in the run's own home: never the person's.
+    if (-not $script:Home) { throw "no Meno was started by this run: Start-Meno first" }
+    return Join-Path $script:Home "Library/Application Support/Meno"
+}
+
+function New-MenoHome {
+    # A home for this run's Meno (MenoOwn.psm1).
+    param([Parameter(Mandatory)] [string] $Run, [switch] $Fresh)
+    return New-RunHome -Run $Run -Fresh:$Fresh -Settings "Library/Application Support/Meno/settings.json" -Folders "Documents", "Desktop", "Downloads"
+}
+
+function Assert-MenoCanStart {
+    # Before a start, with nothing started yet. A Meno already open is no matter here: the run's own is started beside it.
+    param([Parameter(Mandatory)] [string] $HomeFolder)
+    Assert-NotAccountHome -HomeFolder $HomeFolder
+}
+
+function Get-HomeOfLine {
+    # The HOME a process was started with, off `ps eww`'s line - its command, then its surroundings, NAME=value each - or "".
+    param([AllowEmptyString()] [string] $Line)
+    # (the last of the name: the surroundings come after the command's own words)
+    $all = [regex]::Matches($Line, '(?<=\s)HOME=(.*?)(?=\s[A-Za-z_][A-Za-z0-9_]*=|$)')
+    if ($all.Count) { return $all[$all.Count - 1].Groups[1].Value.TrimEnd() }
+    return ""
+}
+
+function Read-MenoHomes {
+    # Every Meno running as the app, with the home it was started in.
+    foreach ($p in @(Get-Process -Name Meno -ErrorAction SilentlyContinue | Where-Object { -not (Test-MenoWorker $_) })) {
+        [pscustomobject]@{ Id = $p.Id; Process = $p; Home = (Get-HomeOfLine ((& /bin/ps eww -o command= -p $p.Id) -join " ")) }
+    }
 }
 
 function Start-MenoProcess {
     <#
       .SYNOPSIS
-      Start a build: an app bundle through Launch Services, the way it is
-      started from the Finder, or a bare executable as it is.
+      Start a build in a home of the run's own - its settings, plugins and
+      all there - and keep which process it is: an app bundle through Launch
+      Services, the way it is started from the Finder, or a bare executable
+      as it is.
+
+      .DESCRIPTION
+      Launch Services does not say which process it made, so that one is told
+      by its home, which no other Meno has (MenoOwn.psm1, Wait-StartedMeno).
     #>
-    param([Parameter(Mandatory)] [string] $Path, [string] $HomeFolder)
-    # (-HomeFolder: started as if that were the user's home - its settings, plugins and all in a profile of its own there)
-    $envArgs = if ($HomeFolder) { @("--env", "HOME=$HomeFolder") } else { @() }
+    param([Parameter(Mandatory)] [string] $Path, [Parameter(Mandatory)] [string] $HomeFolder)
+    Assert-MenoCanStart -HomeFolder $HomeFolder
+    $script:Home = $HomeFolder
+    $script:Window = [uint32] 0
+    $script:MenoPid = 0
     if ((Test-Path -PathType Container $Path) -and $Path.TrimEnd("/").EndsWith(".app")) {
-        & /usr/bin/open -n @envArgs $Path
+        & /usr/bin/open -n --env "HOME=$HomeFolder" $Path
         if ($LASTEXITCODE -ne 0) { throw "open could not start '$Path'" }
-    } elseif ($HomeFolder) {
-        Start-Process -FilePath /usr/bin/env -ArgumentList "HOME=$HomeFolder", $Path | Out-Null
+        Set-OwnMeno -Process (Wait-StartedMeno -HomeFolder $HomeFolder -Read { Read-MenoHomes }).Process
     } else {
-        Start-Process -FilePath $Path | Out-Null
+        $start = [System.Diagnostics.ProcessStartInfo]::new([System.IO.Path]::GetFullPath($Path))
+        $start.UseShellExecute = $false
+        $start.Environment["HOME"] = $HomeFolder
+        Set-OwnMeno -Process ([System.Diagnostics.Process]::Start($start))
     }
 }
 
 function Close-MenoProcess {
     <#
       .SYNOPSIS
-      Ask a running copy to quit, and put it down if it will not.
+      Ask the Meno this run started to quit, and put it down if it will not.
+      Given another process, nothing is done.
     #>
     param([Parameter(Mandatory)] [System.Diagnostics.Process] $Process)
+    if ($Process.Id -ne (Get-OwnMenoId)) { throw "pid $($Process.Id) is not the Meno this run started: it was left alone" }
     [MacGui]::Terminate($Process.Id) | Out-Null
     if (-not $Process.WaitForExit(4000)) { $Process.Kill() }
 }
@@ -718,28 +826,26 @@ function Close-MenoProcess {
 function Get-MenoWindow {
     <#
       .SYNOPSIS
-      The main window of a running process, waited for rather than assumed:
-      a freshly started app has no window for a second or two.
+      The main window of the Meno this run started, waited for rather than
+      assumed: a freshly started app has no window for a second or two. No
+      other Meno's is ever taken.
     #>
-    param(
-        [string] $ProcessName = "Meno",
-        [int] $TimeoutSec = 30
-    )
+    param([int] $TimeoutSec = 30)
     $deadline = (Get-Date).AddSeconds($TimeoutSec)
     while ((Get-Date) -lt $deadline) {
-        foreach ($p in @(Get-Process -Name $ProcessName -ErrorAction SilentlyContinue)) {
-            $w = [MacGui]::MainWindowOf($p.Id)
-            if ($w) {
-                # (a new copy of Meno: its page's parts asked for again before the guard trusts a lookup)
-                if ($script:MenoPid -ne $p.Id) { $script:PageRead = $false }
-                $script:MenoPid = $p.Id
-                $script:Window = $w.Id
-                return $script:Window
-            }
+        $p = Get-OwnMeno
+        if (-not $p) { throw "the Meno this run started is not running any more: no other is driven in its place" }
+        $w = [MacGui]::MainWindowOf($p.Id)
+        if ($w) {
+            # (a new copy of Meno: its page's parts asked for again before the guard trusts a lookup)
+            if ($script:MenoPid -ne $p.Id) { $script:PageRead = $false }
+            $script:MenoPid = $p.Id
+            $script:Window = $w.Id
+            return $script:Window
         }
         Start-Sleep -Milliseconds 250
     }
-    throw "no window for process '$ProcessName' after ${TimeoutSec}s"
+    throw "the Meno this run started (pid $(Get-OwnMenoId)) has no window after ${TimeoutSec}s"
 }
 
 function Get-WindowInfo {
@@ -843,12 +949,14 @@ function Get-ScreenWindows {
 function Assert-MenoFront {
     <#
       .SYNOPSIS
-      Stop before input that would not go to Meno: with another app in
+      Stop before input in a run not told -RealHands (MenoHands.psm1), and
+      before input that would not go to Meno: with another app in
       front, with a window of the system's up anywhere on screen, or - given
       the point a click, a drag or a wheel is sent at, in global points -
       with that point on a window that is not Meno's.
     #>
     param($At)
+    Assert-RealHands -What "input to Meno on a Mac"
     # Input goes to whichever app is in front and to whichever window is
     # under the pointer, not to Meno by name. If Meno has lost the front, the
     # next keystroke lands in some other app, so stop rather than send it.
@@ -952,6 +1060,7 @@ function Set-MenoWindow {
         [int] $Left = 40,
         [int] $Top = 40
     )
+    Assert-RealHands -What "bringing Meno's window to the front"
     Get-WindowInfo | Out-Null
     [MacGui]::Activate($script:MenoPid) | Out-Null
     [MacGui]::Place($script:MenoPid, $script:Window, $Left, $Top, $Width, $Height)
@@ -979,9 +1088,9 @@ function Get-ShotScale {
     # of its pixels there are to a point of screen.
     if ($script:Scale -le 0) {
         $w = Get-WindowInfo
-        $probe = Join-Path ([System.IO.Path]::GetTempPath()) "meno-scale.png"
+        $probe = Join-Path ([System.IO.Path]::GetTempPath()) "meno-scale-$PID.png"
         Save-MenoShot -Path $probe | Out-Null
-        $script:Scale = (Get-PngWidth $probe) / $w.Width
+        try { $script:Scale = (Get-PngWidth $probe) / $w.Width } finally { Remove-Item $probe -ErrorAction SilentlyContinue }
     }
     return $script:Scale
 }
@@ -1200,6 +1309,16 @@ function Set-MenoClipboard {
     Write-MenoClipboard -Text $Text -Read { [MacGui]::PasteboardCount() }
 }
 
+function Confirm-MenoCopy {
+    # The clipboard as it stands is this run's: after a copy the run waited for itself (Send-MenoShortcut C -NoClaim).
+    Set-MenoClipboardMine -Count ([MacGui]::PasteboardCount())
+}
+
+function Restore-MenoClipboard {
+    # run.ps1's, as a run ends: the person's clipboard put back (MenoHands.psm1).
+    Restore-PersonClipboard -Read { [MacGui]::PasteboardCount() }
+}
+
 function Invoke-MenoPaste {
     <#
       .SYNOPSIS
@@ -1265,6 +1384,8 @@ function Set-HeldKeys {
     # -Hold's names pressed, or let go: Shortcut is Command here, Ctrl on
     # Windows; Alt is Option.
     param([string[]] $Hold, [switch] $Up)
+    if (-not $Hold) { return }
+    Assert-RealHands -What "holding a key"
     $codes = @{ Shortcut = 55; Shift = 56; Alt = 58; Control = 59 }
     $flags = @{ Shortcut = 0x100000; Shift = 0x20000; Alt = 0x80000; Control = 0x40000 }
     [MacGui]::HoldKeys([uint16[]] @($Hold | ForEach-Object { $codes[$_] }), [uint64[]] @($Hold | ForEach-Object { $flags[$_] }), -not $Up)
@@ -1279,9 +1400,19 @@ function Set-MenoHeldKeys {
       A scenario lets them go before it ends.
     #>
     param([Parameter(Mandatory)] [ValidateSet("Shortcut", "Shift", "Alt", "Control")] [string[]] $Hold, [switch] $Up)
-    Assert-MenoFront
+    # (let go whatever is in front: a key left down is down for every app)
+    if (-not $Up) { Assert-MenoFront; $script:HeldDown = @(@($script:HeldDown) + $Hold | Select-Object -Unique) }
     Set-HeldKeys -Hold $Hold -Up:$Up
+    if ($Up) { $script:HeldDown = @($script:HeldDown | Where-Object { $Hold -notcontains $_ }) }
     Start-Sleep -Milliseconds 100
+}
+
+function Reset-MenoHands {
+    # As a run ends, however it does: every key Set-MenoHeldKeys left down let go.
+    if (-not $script:HeldDown.Count) { return }
+    $keys = $script:HeldDown
+    $script:HeldDown = @()
+    Set-HeldKeys -Hold $keys -Up
 }
 
 function Invoke-MenoClick {
@@ -1336,19 +1467,18 @@ function Invoke-MenoHeldPress {
 }
 
 function Invoke-MacClick($p, [int] $Count, [bool] $Right) {
+    Assert-RealHands -What "a click"
     [MacGui]::MoveTo($p.X, $p.Y)
     Start-Sleep -Milliseconds 30
     if ($Right) {
         [MacGui]::RightDown($p.X, $p.Y)
-        Start-Sleep -Milliseconds 30
-        [MacGui]::RightUp($p.X, $p.Y)
+        try { Start-Sleep -Milliseconds 30 } finally { [MacGui]::RightUp($p.X, $p.Y) }
         Start-Sleep -Milliseconds 120
         return
     }
     for ($i = 1; $i -le $Count; $i++) {
         [MacGui]::LeftDown($p.X, $p.Y, $i)
-        Start-Sleep -Milliseconds 30
-        [MacGui]::LeftUp($p.X, $p.Y, $i)
+        try { Start-Sleep -Milliseconds 30 } finally { [MacGui]::LeftUp($p.X, $p.Y, $i) }
         if ($i -lt $Count) { Start-Sleep -Milliseconds 90 }
     }
     Start-Sleep -Milliseconds 120
@@ -1415,11 +1545,12 @@ function Get-DragPath {
 }
 
 function Invoke-MacDrag($a, $b, $path, [int] $StepMs, [int] $PressMs, [int] $Count, [scriptblock] $AtStep, [bool] $Right) {
+    Assert-RealHands -What "a drag"
     [MacGui]::MoveTo($a.X, $a.Y)
     Start-Sleep -Milliseconds 80
     if ($Right) { [MacGui]::RightDown($a.X, $a.Y) } else { [MacGui]::LeftDown($a.X, $a.Y, $Count) }
-    Start-Sleep -Milliseconds $PressMs
     try {
+        Start-Sleep -Milliseconds $PressMs
         for ($i = 1; $i -le $path.Count; $i++) {
             $p = ConvertTo-Screen $path[$i - 1][0] $path[$i - 1][1]
             if ($Right) { [MacGui]::RightDragTo($p.X, $p.Y) } else { [MacGui]::DragTo($p.X, $p.Y) }
@@ -1537,15 +1668,16 @@ function Send-MenoText {
 }
 
 function Send-MenoKey {
-    param([Parameter(Mandatory)] [ValidateSet("Enter", "Escape", "Tab", "Backspace", "Space", "Up", "Down", "Left", "Right", "1", "2", "3")] [string] $Key, [switch] $Shift)
+    param([Parameter(Mandatory)] [ValidateSet("Enter", "Escape", "Tab", "Backspace", "Space", "Up", "Down", "Left", "Right", "F5", ".", "1", "2", "3")] [string] $Key, [switch] $Shift, [switch] $Shortcut)
     Assert-MenoFront
     # (Escape answers a question no: always let through)
     if ($Key -ne "Escape") { Assert-NotYesKeys -What "the $Key key" }
     # Virtual key codes of the ANSI layout; these are the same on all of them.
     # (a digit too, alone - a bond key: docs/EDITOR-2D.md, *Bond keys*)
-    $code = @{ Enter = 36; Escape = 53; Tab = 48; Backspace = 51; Space = 49; Up = 126; Down = 125; Left = 123; Right = 124; "1" = 18; "2" = 19; "3" = 20 }[$Key]
-    # (with Shift, if asked: Shift+Enter)
-    if ($Shift) { [MacGui]::Chord([uint16[]] @(56), [uint64[]] @(0x20000), [uint16] $code) }
+    $code = @{ Enter = 36; Escape = 53; Tab = 48; Backspace = 51; Space = 49; Up = 126; Down = 125; Left = 123; Right = 124; F5 = 96; "." = 47; "1" = 18; "2" = 19; "3" = 20 }[$Key]
+    # (with the shortcut key, or Shift, if asked: Shift+Enter)
+    $mods = @(if ($Shortcut) { 55 }; if ($Shift) { 56 }); $flags = @(if ($Shortcut) { 0x100000 }; if ($Shift) { 0x20000 })
+    if ($mods.Count) { [MacGui]::Chord([uint16[]] $mods, [uint64[]] $flags, [uint16] $code) }
     else { [MacGui]::TapKey([uint16] $code) }
     Start-Sleep -Milliseconds 150
 }
@@ -1559,7 +1691,8 @@ function Send-MenoShortcut {
       .DESCRIPTION
       V is sent only where the clipboard is this run's (MenoHands.psm1); C and
       X wait till the copy is on it and claim it - unless -NoClaim, for a run
-      that times the copy itself, which may then not paste it.
+      that times the copy itself, which may then not paste it until it has
+      claimed it (Confirm-MenoCopy).
     #>
     param([Parameter(Mandatory)] [ValidatePattern("^[A-Za-z0-9]$")] [string] $Key, [switch] $Shift, [switch] $NoClaim)
     # (a paste, a copy and a cut go by the clipboard, which is one for the computer: MenoHands.psm1)
@@ -1568,6 +1701,8 @@ function Send-MenoShortcut {
     } elseif (($Key -eq "C" -or $Key -eq "X") -and -not $NoClaim) {
         Invoke-MenoClipboardCopy -Read { [MacGui]::PasteboardCount() } -By { Send-ShortcutKeys $Key -Shift:$Shift }
     } else {
+        # (a copy the run waits for itself: the person's kept all the same)
+        if ($NoClaim) { Save-PersonClipboard }
         Send-ShortcutKeys $Key -Shift:$Shift
     }
 }
@@ -1612,18 +1747,21 @@ function Wait-DialogWindows {
 
 function Wait-WindowSettled {
     param([Parameter(Mandatory)] [uint32] $Id, [int] $TimeoutMs = 4000, [int] $QuietMs = 400)
-    $tmp = Join-Path ([System.IO.Path]::GetTempPath()) "meno-settle"
+    # (this run's own: two runs at once each compare their own)
+    $tmp = Join-Path ([System.IO.Path]::GetTempPath()) "meno-settle-$PID"
     New-Item -ItemType Directory -Force $tmp | Out-Null
     $a = Join-Path $tmp "a.png"
     $b = Join-Path $tmp "b.png"
     $deadline = (Get-Date).AddMilliseconds($TimeoutMs)
-    Save-WindowShot -Id $Id -Path $a | Out-Null
-    while ((Get-Date) -lt $deadline) {
-        Start-Sleep -Milliseconds $QuietMs
-        Save-WindowShot -Id $Id -Path $b | Out-Null
-        if ((Get-FileHash $a).Hash -eq (Get-FileHash $b).Hash) { return $true }
-        Copy-Item $b $a -Force
-    }
+    try {
+        Save-WindowShot -Id $Id -Path $a | Out-Null
+        while ((Get-Date) -lt $deadline) {
+            Start-Sleep -Milliseconds $QuietMs
+            Save-WindowShot -Id $Id -Path $b | Out-Null
+            if ((Get-FileHash $a).Hash -eq (Get-FileHash $b).Hash) { return $true }
+            Copy-Item $b $a -Force
+        }
+    } finally { Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue }
     return $false
 }
 
@@ -1739,10 +1877,10 @@ function Wait-MenoSettled {
     return $false
 }
 
-Export-ModuleMember -Function Get-MenoBuild, Get-MenoProfile, Start-MenoProcess, Close-MenoProcess, Complete-FileDialog, Complete-SaveDialog,
+Export-ModuleMember -Function Get-MenoBuild, Get-MenoProfile, New-MenoHome, Assert-MenoCanStart, Reset-MenoHands, Confirm-MenoCopy, Restore-MenoClipboard, Start-MenoProcess, Close-MenoProcess, Complete-FileDialog, Complete-SaveDialog,
     Get-MenoWindow, Set-MenoWindow, Get-ClientOrigin, Get-ClientSize,
     ConvertTo-Screen, Find-MenoPart, Get-MenoPartsLike, Get-MenoVersion, Save-MenoShot, Invoke-MenoClick, Invoke-MenoDrag, Move-MenoPointer, Move-MenoPointerAlong, Invoke-MenoWheel, Invoke-MenoSwipe,
     Send-MenoText, Send-MenoKey, Send-MenoShortcut, Set-MenoHeldKeys, Wait-MenoSettled,
     Invoke-MenoHeldPress, Get-MenoMenu, Get-MenoPartAt, Set-MenoClipboard, Invoke-MenoPaste, Invoke-MenoCopy,
     # (the guard's two readings of the window list, for scripts/gui/tests/guard.tests.ps1)
-    Find-SystemWindow, Find-WindowAt
+    Find-SystemWindow, Find-WindowAt, Get-HomeOfLine

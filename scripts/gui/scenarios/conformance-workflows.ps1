@@ -51,9 +51,8 @@
 # Show files come first); Quick Add is found where it opens
 # (Invoke-MenoQuickAdd), since it stands higher once procedures are saved.
 #
-# FRESH set in the environment: the run starts from an emptied settings.json
-# (whoever runs it empties it, and puts it back after), which first asks
-# about keeping Meno up to date.
+# FRESH set in the environment: the run starts in an empty home, as at a
+# first start, which first asks about keeping Meno up to date.
 
 $Fixtures = Join-Path $PSScriptRoot "../fixtures"
 
@@ -62,9 +61,9 @@ function Away { Move-MenoPointer -X 600 -Y 1500; Start-Sleep -Milliseconds 300 }
 function QuickAdd { Invoke-MenoClick -X 600 -Y 1400 -Count 2; Start-Sleep -Milliseconds 900 }
 function Calm { Send-MenoKey Escape; Start-Sleep -Milliseconds 300; Send-MenoKey Escape; Start-Sleep -Milliseconds 400; Away }
 
-Start-Meno
+Start-Meno -Fresh:([bool]$env:FRESH)
 Start-Sleep -Milliseconds 800
-# from a fresh profile (settings.json emptied for the run): "Not now" to keeping Meno up to date
+# from an empty home: "Not now" to keeping Meno up to date
 if ($env:FRESH) { Invoke-MenoClick -X 1257 -Y 1126; Start-Sleep -Milliseconds 800 }
 Start-Sleep -Seconds 2
 Open-MenoFile (Join-Path $Fixtures "conformance-workflows.meno"); Start-Sleep -Seconds 4

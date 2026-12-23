@@ -42,9 +42,9 @@
 #   message in words, no 3D.
 #
 # Places are read off a Mac's 2560x1720 shot of the 1280x860 window (2026-10-13;
-# Windows wants its own). FRESH set in the environment: the run starts from an
-# emptied settings.json (whoever runs it empties it, and puts it back after),
-# which first asks about keeping Meno up to date - answered Not now.
+# Windows wants its own). FRESH set in the environment: the run starts in an
+# empty home, as at a first start, which first asks about keeping Meno up to
+# date - answered Not now.
 
 $D = Join-Path (Resolve-Path "$PSScriptRoot/../../..") "dev-samples"
 
@@ -80,7 +80,7 @@ function SetTo([int] $X, [int] $Y, [string] $Value) {
   Away
 }
 
-Start-Meno
+Start-Meno -Fresh:([bool]$env:FRESH)
 Start-Sleep -Milliseconds 800
 if ($env:FRESH) { Save-Step "fresh-first"; Invoke-MenoClick -X 1257 -Y 1126; Start-Sleep -Milliseconds 800 }
 
@@ -215,7 +215,7 @@ $svg = Join-Path $Out "c-h-hidden.svg"
 Invoke-MenoClick -X 1552 -Y 306
 try {
   Complete-SaveDialog -Path $svg
-  Get-MenoWindow -ProcessName Meno -TimeoutSec 10 | Out-Null
+  Get-MenoWindow -TimeoutSec 10 | Out-Null
   Set-MenoWindow -Width $Width -Height $Height
   Wait-MenoSettled -TimeoutMs 8000 | Out-Null
 } catch { Write-Host "  hide-h-export: no save panel came ($_)" }
