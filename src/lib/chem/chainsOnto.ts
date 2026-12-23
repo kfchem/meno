@@ -96,8 +96,8 @@ const most = (c: Chain) => c.letters.reduce((s, x) => s + score(c.kind, x, x), 0
 
 /** A pairing that scores at least so much of the best one's is of chains as much alike: a dimer's two, one of them with a loop its entry lacks. */
 const AS_ALIKE = 0.9;
-/** The most places compared in alignments, a residue of the one with a residue of the other, over all chains: past it, the pairs of chains left are not aligned, and that is said. (Two entries as large as the PDB format's 99,999 atoms allow, of chains all different, stay within it.) */
-const MOST_PLACES = 1.6e8;
+/** The most places compared in alignments, a residue of the one with a residue of the other, over all chains: past it, the pairs of chains left are not aligned, and that is said. (Two entries as large as the PDB format's 99,999 atoms allow, of chains all different, come to some 5e7 of the 1.6e8 there are: `MANY`.) */
+const MOST_PLACES = 1e8;
 /** Of more than so many pairs of chains, those whose best stretch in common (./align `bestStretch`) is not so far above chance are not aligned: three of four unrelated pairs, and of related ones 30 % the same one or two in 200, which as one of so many would not be sure. */
 const MANY = 16;
 const A_LITTLE = 1;

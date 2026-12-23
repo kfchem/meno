@@ -2761,7 +2761,7 @@ how near that is. The reckoning is built and its answers are checked
   how all of them would fit: it is grown from short runs of neighbours all
   along the chain and from pairs of such runs, and the largest set found
   that comes within 2.0 Å at once is kept. Both numbers are given: over the pairs kept, and
-  over all of them. Where no more than ten come so near at once, and
+  over all of them. Where no more than twelve come so near at once, and
   fewer than half, two chains of any shape would do as much: the fit is
   over all, and how many do come near is said.
 - **Atoms chosen** in the structure that stays: the fit is over those and

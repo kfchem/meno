@@ -4,7 +4,8 @@
  *
  * Which pairs those are is not known, and a fit over all of them lies somewhere between the parts. So it is begun from few that could be
  * among them - every run of `RUN` pairs in a row, runs of `STRETCH`, every two short runs -, and from all pairs at once. From each, the
- * pairs that its fit brings near are fitted, and again, for as long as that finds others. What a run of four finds is what lies about it;
+ * pairs that its fit brings near are fitted, and again, for as long as that finds others; and from where that ends, once more with those
+ * that lie a little further off taken in (`WIDER`), for as long as more come near. What a run of four finds is what lies about it;
  * two of them apart from each other hold the turn far better, which a part broken up by loops wants. (A fit grown from short runs of a
  * chain: N. Siew, A. Elofsson, L. Rychlewski and D. Fischer, Bioinformatics 16, 776 (2000).) Of long chains the runs begun from are spread
  * evenly, so many at the most. Pure.
@@ -21,6 +22,8 @@ const MOST_LOOKS = 60_000;
 /** How many times a beginning's fit is made anew before it is judged by how many pairs it brings near; and how many of the best are followed to their end. */
 const GROWN = 4;
 const MOST_FOLLOWED = 12;
+/** How many times as far off a pair may lie to be taken in from where a fit has ended. */
+const WIDER = [1.05, 1.1, 1.15, 1.2, 1.25, 1.3, 1.4, 1.5, 1.6, 1.8, 2, 2.3, 2.6, 3, 4];
 /** The most times a fit is made anew with other pairs left out. */
 const MOST_ROUNDS = 100;
 /** The most sets of three pairs tried, where no beginning ends with any. */
@@ -86,7 +89,22 @@ export function fittedWithin(from: readonly Point[], to: readonly Point[], most:
   for (const at of runs(STRETCH, Math.min(n / (STRETCH / 2), MOST_RUNS))) begin(run(at, STRETCH));
   const twos = runs(RUN, Math.sqrt((2 * Math.min(MOST_TWOS, MOST_LOOKS / n)) / ways));
   for (const a of twos) for (const b of twos) if (b >= a + RUN) begin([...run(a), ...run(b)]);
-  for (const kept of [...ends.values()].sort((a, b) => b.length - a.length).slice(0, MOST_FOLLOWED)) take(settled(kept));
+  const large = (some: Iterable<readonly number[]>, many: number) => [...some].sort((a, b) => b.length - a.length).slice(0, many);
+  const settledAt = new Map<string, StillPart>();
+  for (const kept of large(ends.values(), MOST_FOLLOWED)) {
+    const end = settled(kept);
+    if (end) settledAt.set(named(end.kept), end);
+  }
+  for (const end of settledAt.values()) take(end);
+  const wider = WIDER.map((by) => nearBy(from, to, by * most));
+  for (let kept of large([...settledAt.values()].map((end) => end.kept), Math.ceil(MOST_FOLLOWED / ways))) {
+    for (let k = 0; k < wider.length; k++) {
+      const end = settled(wider[k](kept, every));
+      if (!end || end.kept.length <= kept.length) continue;
+      take(end);
+      [kept, k] = [end.kept, -1];
+    }
+  }
   if (best) return found();
   // (counted, not taken as said: every three pairs there are)
   let tried = 0;

@@ -22,8 +22,8 @@ import { fittedWithin } from "./stillPart";
 
 /** How far apart a chain's paired atoms lie, at most, to be kept in its fit, in ångströms. */
 export const APART = 2;
-/** So many pairs of two chains come that near at once by chance, whatever their shapes: of two walks of 12 to 1000 steps as long as a chain's, folded up as closely, no more than this many in 99 of 100. A part no larger, and less than half of the pairs, is nothing to lay them by. */
-const NEAR_BY_CHANCE = 10;
+/** So many pairs of two chains come that near at once by chance, whatever their shapes: of two walks of 12 to 400 steps as long as a chain's, folded up as closely, no more than this many in 99 of 100. A part no larger, and less than half of the pairs, is nothing to lay them by. */
+const NEAR_BY_CHANCE = 12;
 /** The RMSD within which a molecule lies on another's mirror image, in ångströms, for the two to be said to be mirror images - where no turn brings them as near. */
 export const MIRRORED = 0.1;
 

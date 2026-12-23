@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apart, carried } from "./rigidFit";
+import { apart, carried, fitted } from "./rigidFit";
 import { fittedWithin } from "./stillPart";
 import { numbers, turn, walk, type V } from "./superpose.fixtures";
 
@@ -19,6 +19,35 @@ const bent = (chain: readonly V[], parts: readonly [number, number][], next: () 
 };
 
 describe("the part that stands still where another has moved", () => {
+  it("is as large as any that a fit begun from a run of pairs, of any length, ends with: a chain out of shape all along", () => {
+    for (const seed of [2, 3, 4, 5, 6, 7]) {
+      const next = numbers(seed);
+      const chain = walk(120, next);
+      let off = [0, 0, 0];
+      const other = chain.map((p) => {
+        off = off.map((v) => 0.95 * v + 1.6 * (next() - 0.5));
+        return p.map((v, i) => v + off[i]) as V;
+      });
+      const [from, to] = [points(chain), points(other)];
+      let most = 0;
+      for (const length of [4, 8, 14, 20, 40, 80, 120])
+        for (let at = 0; at + length <= 120; at += 2) {
+          let kept = from.map((_, k) => k).slice(at, at + length);
+          for (let round = 0; round < 40 && kept.length > 3; round++) {
+            const by = fitted(kept.map((k) => from[k]), kept.map((k) => to[k]));
+            const near = from.flatMap((p, k) => (apart(carried(by, p), to[k]) <= 2 ? [k] : []));
+            if (near.join() === kept.join()) {
+              most = Math.max(most, kept.length);
+              break;
+            }
+            kept = near;
+          }
+        }
+      expect(most).toBeLessThan(115);
+      expect(fittedWithin(from, to, 2)!.kept.length, `${seed}`).toBeGreaterThanOrEqual(most);
+    }
+  });
+
   // (each the largest part there can be but for a pair or two of what has moved that come near by chance; a search begun from runs of twenty finds one in two of the shortest)
   it.each([
     ["a quarter in the middle of 16", 16, [[6, 4]]],
