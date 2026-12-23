@@ -32,6 +32,7 @@ import type { Drawn } from "../pageGl/PagePlaced";
 import PagePlaced, { usePlaced } from "../pageGl/PagePlaced";
 import type { PageText } from "../pageGl/texts";
 import { useDrawnLayout } from "./drawnLayoutContext";
+import { useRidingPort } from "./besideDrawing";
 import { useShownFrames } from "./useShownFrames";
 import { useSetSigns } from "./useSetSigns";
 import { hairWritten, PAGE_PX, zoomWritten } from "../utils/pageScale";
@@ -63,7 +64,7 @@ import PageLayer from "../pageGl/PageLayer";
 import { FRAME_CURSOR, FRAME_PX, lookShaped, tabStart } from "../pageGl/frameParts";
 import { holdCursor, type CursorName } from "../../../theme/cursors";
 import { cardFace, TONE, type CardFaceOf } from "../pageGl/cardFace";
-import { dropOn, giveKey, portCount, portOfKey, portParts, sourcesSaid, type PortAt } from "../pageGl/ports";
+import { dropOn, giveKey, portCount, portOfKey, portParts, SELECTION_PORT, sourcesSaid, type PortAt } from "../pageGl/ports";
 import { PAGE_GL_ORDER } from "../pageGl/PageShapes";
 import { devicePx, thinLine } from "../pageGl/units";
 import { useEasedValues, useFaded } from "../pageGl/faded";
@@ -675,6 +676,7 @@ export default function Workflow2D() {
   const wireRefused = useEditor((s) => s.wireRefused);
   const sel = useEditor((s) => s.sel);
   const sel3d = useEditor((s) => s.sel3d);
+  const selPictures = useEditor((s) => s.selPictures);
   const turns3d = useEditor((s) => s.turns3d);
   const frames3d = useEditor((s) => s.frames3d);
   const jobsSeen = useEditor((s) => s.jobsSeen);
@@ -1709,7 +1711,10 @@ export default function Workflow2D() {
   }
   // (an exit's port by the set it made: the set wires are drawn out of)
   const exitSet = (of: { step: number; exit: string }) => exitSets.get(`${of.step}:${of.exit}`);
-  if (asSet && !wireDrag) portList.push({ key: "port:selection", x: asSet.x1, y: (asSet.y0 + asSet.y1) / 2, ofPx: (asSet.y1 - asSet.y0) / PX, label: "Set as input" });
+  const selPort = useMemo<PortAt | null>(() => (asSet ? { key: SELECTION_PORT, x: asSet.x1, y: (asSet.y0 + asSet.y1) / 2, ofPx: (asSet.y1 - asSet.y0) / PX, label: "Set as input" } : null), [asSet]);
+  // (its structures on their way into view, or out of it: with them, not on a fade of its own - ./besideDrawing)
+  const portRides = useRidingPort(selPort, !sel3d.size && !selPictures.size);
+  if (selPort && !wireDrag) portList.push(selPort);
   // (each port's tone - lit where a wire being drawn may join it, pointed at, at rest - eased as it changes)
   const toneOf = (p: PortAt): number => {
     const of = portOfKey(p.key);
@@ -1732,7 +1737,13 @@ export default function Workflow2D() {
   // (and beside one several wires come into, how many - the sets they come from, in order, in the page's tip as it is pointed at)
   const portCounts: PageText[] = [];
   let portTip: PageTipAt | null = null;
+  if (portRides && !wireDrag) {
+    const parts = portParts(portRides.port, portTones.get(SELECTION_PORT) ?? 0, portRides.strength);
+    portRings.push(parts.ring);
+    if (parts.region && !portRides.left) portRegions.push(parts.region);
+  }
   for (const { item, opacity, leaving } of portsShown) {
+    if (portRides && item.key === SELECTION_PORT) continue;
     const tone = portTones.get(item.key) ?? 0;
     const parts = portParts(item, tone, opacity);
     portRings.push(parts.ring);

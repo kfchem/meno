@@ -221,4 +221,15 @@ describe("the letters of a structure coming into view and leaving", () => {
       expect(batch.level.get("atom-11")! / whole).toBeCloseTo(strengthAt(k), 6);
     }
   });
+  it("are drawn at their size where the structure is, one too large to be laid out at each size: as strong as it, and no smaller", async () => {
+    const letters = new LettersWaiting();
+    const render = await mount(drawnAt(letters, new Map([[10, 0.05], [11, 0.05]])));
+    await render(drawnAt(letters));
+    const whole = batch.level.get("atom-11")!;
+    for (const k of [0.05, 0.25, 0.7723]) {
+      await render({ ...drawnAt(letters), growing: new Map([[10, k], [11, k]]), faded: new Set([10, 11]) });
+      expect(batch.runs.get("atom-11")!.every((r) => (r.scale ?? 1) === 1)).toBe(true);
+      expect(batch.level.get("atom-11")! / whole).toBeCloseTo(strengthAt(k), 6);
+    }
+  });
 });

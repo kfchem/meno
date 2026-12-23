@@ -16,6 +16,8 @@ import { editorLayoutOptions } from "../layoutOptions";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { TAU, follow } from "../../../theme/motion";
+import { strengthOf } from "../utils/appear";
+import { circleAtoms } from "./structureStrength";
 
 export default function AromaticCircles2D() {
   const { camera, invalidate } = useThree();
@@ -23,11 +25,11 @@ export default function AromaticCircles2D() {
   const { toggleAromatic, toggleRing, aromaticEnabled, aromaticRings } =
     useEditor();
   // the rings' circles come with the rest of the drawing
-  const { atoms, bonds, opts, layout } = useDrawnLayout();
+  const { atoms, bonds, opts, layout, growing, leaving, faded, held } = useDrawnLayout();
   const [now, setNow] = useState(0);
   // each circle as last laid out, with how far it is in view; the preview's
   // last place, with how far it is in view
-  const circleSeen = useRef(new Map<string, { level: number; c: any }>());
+  const circleSeen = useRef(new Map<string, { level: number; c: any; atom: number; gone: boolean }>());
   const circleOn = useRef(new Set<string>());
   const previewSeen = useRef<{ level: number; on: boolean; last: { x: number; y: number; inner: number; outer: number } | null }>({
     level: 0,
@@ -240,17 +242,25 @@ export default function AromaticCircles2D() {
 
   // Each circle comes into view as it is turned on - opening out a little
   // as it fades in - and goes out of it as it is turned off; the preview of
-  // one fades in and out the same way (TAU.quick).
+  // one fades in and out the same way (TAU.quick). One of a structure coming
+  // into view or leaving the page is drawn whole, its line as fine and as
+  // strong as the structure's are (utils/appear): it comes with it, and is
+  // gone with it.
   const circlesNow = ((layout as any).circles ?? []) as any[];
   {
     const now = new Set<string>();
+    const of = circleAtoms(layout, atoms);
     circlesNow.forEach((c, i) => {
       const k = c.key ?? `circle-${i}`;
       now.add(k);
-      const e = circleSeen.current.get(k) ?? { level: 0, c };
+      const atom = of[i];
+      const e = circleSeen.current.get(k) ?? { level: growing?.has(atom) || held?.has(atom) ? 1 : 0, c, atom, gone: false };
       e.c = c;
+      e.atom = atom;
+      e.gone = !!leaving?.has(atom);
       circleSeen.current.set(k, e);
     });
+    for (const [k, e] of circleSeen.current) if (e.gone && !now.has(k)) circleSeen.current.delete(k);
     circleOn.current = now;
   }
   const preview = (() => {
@@ -273,7 +283,7 @@ export default function AromaticCircles2D() {
   const lastPreview = previewSeen.current.last;
   return (
     <group>
-      {[...circleSeen.current.entries()].map(([k, { level, c }]) => {
+      {[...circleSeen.current.entries()].map(([k, { level, c, atom }]) => {
         // (an ellipse, for a ring seen in perspective)
         const grow = 0.85 + 0.15 * level;
         const pts: [number, number, number][] = circlePoints(c).map((p) => [
@@ -285,8 +295,9 @@ export default function AromaticCircles2D() {
           opts.units === "world"
             ? opts.lineWidthPx * Math.max(zoom, 1e-6)
             : opts.lineWidthPx;
+        const size = faded?.has(atom) ? 1 : (growing?.get(atom) ?? 1);
         // (thinner than a device pixel, a device pixel wide and as faint as the bonds: components/drawnInk)
-        const thin = thinLine(lw, 1 / Math.max(dpr, 1));
+        const thin = thinLine(lw * size, 1 / Math.max(dpr, 1));
         return (
           <CapJoinLine
             key={k}
@@ -299,7 +310,7 @@ export default function AromaticCircles2D() {
             depthTest={false}
             depthWrite={false}
             renderOrder={25}
-            opacity={level * drawnInk(opts, zoom, dpr).ink}
+            opacity={level * strengthOf(atom, growing, held) * drawnInk(opts, zoom, dpr).ink}
           />
         );
       })}

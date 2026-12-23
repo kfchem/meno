@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { bendThrough, endBase, linkOutlines, pointAt, pushMeasures, pushOutlines, type PushShape } from "../../../../lib/chem/pushArrow";
@@ -19,7 +19,7 @@ import { useHydrogensSaid } from "../chem/useHydrogensSaid";
 import PageTip from "./PageTip";
 import { useConversationLit } from "./conversationLit";
 import { useDrawingStyle } from "../useDrawingStyle";
-import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
+import { useDrawnClock, useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { polyTriangles } from "./polyTriangles";
 import { pressSelects } from "../utils/pressSelects";
 import { showPushes } from "../utils/pushesShown";
@@ -133,6 +133,12 @@ export default function PushArrows2D() {
   const laidOn = useKept(layout, pushes.length ? laidKey(layout) : "");
   // (let go: from the curves carried to those laid now - `settle`)
   const settle = useRef<{ t0: number; from: Map<number, { shape: PushShape; ends: readonly [P, P] }> } | null>(null);
+  // (a frame at a time, by the clock the drawing goes by - drawnLayoutContext `DrawnClock`: each curve from where it was carried to
+  //  where it is laid now, eased - or, where it has not as many dots, the one fading out as the other comes in)
+  const [settleTick, setSettleTick] = useState(0);
+  const [settling, setSettling] = useState(false);
+  const settleStep = useCallback(() => setSettleTick((t) => t + 1), []);
+  const clock = useDrawnClock(settling, settleStep);
   const shownLast = useRef<readonly Laid[]>([]);
   const wasHeld = useRef(held);
   const shapes = useMemo(() => {
@@ -146,7 +152,7 @@ export default function PushArrows2D() {
     const out = pushes.flatMap((r) => (byId.has(r.id) ? [byId.get(r.id)!] : []));
     const was = laidAt.current;
     laidAt.current = { shapes: out, at: endPlaces(pushes, atoms, bonds) };
-    const now = performance.now();
+    const now = clock.now();
     const endsOf = (x: Laid): [P, P] => [endBase(x.from), endBase(x.to)];
     if (letGo && shownLast.current.length) {
       settle.current = { t0: now, from: new Map(shownLast.current.map((x) => [x.push.id, { shape: x.shape, ends: endsOf(x) }])) };
@@ -171,19 +177,11 @@ export default function PushArrows2D() {
     }
     return out;
   }, [pushes, atoms, bonds, laidOn, opts, m, lm, moving, held]);
-  // (settling, a frame at a time: each curve from where it was carried to where it is laid now, eased - or, where it
-  // has not as many dots, the one fading out as the other comes in)
-  const [settleTick, setSettleTick] = useState(0);
-  useFrame(() => {
-    const st = settle.current;
-    if (!st) return;
-    if (performance.now() - st.t0 >= DURATION.move * 1000) settle.current = null;
-    setSettleTick((t) => t + 1);
-    invalidate();
-  });
+  if (settle.current && clock.now() - settle.current.t0 >= DURATION.move * 1000) settle.current = null;
+  if (settling !== (settle.current != null)) setSettling(settle.current != null);
   const shown = useMemo(() => {
     const st = settle.current;
-    const u = st ? eased(EASE, Math.min(1, (performance.now() - st.t0) / (DURATION.move * 1000))) : 1;
+    const u = st ? eased(EASE, Math.min(1, (clock.now() - st.t0) / (DURATION.move * 1000))) : 1;
     const going: { push: Relation; shape: PushShape }[] = [];
     const coming = new Set<number>();
     const now = shapes.map((x) => {
@@ -199,7 +197,7 @@ export default function PushArrows2D() {
     });
     return { now, going, coming, u };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- settleTick: a frame of the way
-  }, [shapes, settleTick]);
+  }, [shapes, settleTick, settling]);
   shownLast.current = shown.now;
   // (as they are drawn, for a box or a lasso to take: utils/pushesShown)
   useEffect(() => showPushes(store, shown.now.map((x) => ({ id: x.push.id, shape: x.shape }))), [store, shown]);

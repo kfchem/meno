@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync, useFrame, useThree } from "@react-three/fiber";
-import { useEditor } from "../store";
+import { useEditor, useEditorStore } from "../store";
 import {
   labelSetOf,
   sameAtZooms,
@@ -15,7 +15,7 @@ import type { Atom, Bond } from "../store/types";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { needsFallback, useTypefaces } from "../../../fonts/typefaces";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
-import { DrawnLayoutContext, DrawnZoomContext, LettersWaiting, drawnZoomOf } from "./drawnLayoutContext";
+import { DrawnClock, DrawnClockContext, DrawnLayoutContext, DrawnZoomContext, LettersWaiting, drawnZoomOf } from "./drawnLayoutContext";
 import { NEW_ATOM, startAlone, type StrokeNode } from "../utils/stroke";
 import { ChainGrow } from "../utils/chainGrow";
 import { CHAIN_EASE } from "../constants";
@@ -26,7 +26,8 @@ import { pressHeld } from "./pressHeld";
 import { selectionMoving } from "../utils/dragSelection";
 import { nearZoom, SETTLE_MS, zoomedLarge } from "../utils/largeZoom";
 import { starsAtTheirAtoms } from "../chem/eta";
-import { HELD_MOST_MS, appearedOnClock, grownIn, leftOnClock, levelsOf, shrunkOut, stillLeaving, type Left } from "../utils/appear";
+import { APPEAR_MS, HELD_MOST_MS, LEAVE_MS, appearedOnClock, fadedLeft, fadedOf, grownIn, leftOnClock, shrunkOut, stillAppearing, stillLeaving, strengthOf, type Appeared, type Left } from "../utils/appear";
+import { tellPageComing } from "../utils/pageComing";
 import { nextWriteStep, writeMoving, writingAt, writtenLetters, type WriteStep } from "../utils/writtenLetters";
 
 /**
@@ -66,6 +67,15 @@ export const EXTENDING_ATOM_ID = -1;
 const STROKE_START_ID = -100000;
 const NO_BONDS: readonly Bond[] = [];
 const NO_IDS: ReadonlySet<number> = new Set();
+const NO_LEVELS: ReadonlyMap<number, number> = new Map();
+const NONE_COMING = { appeared: {}, fresh: [], held: NO_IDS } as const;
+
+/** `a` laid out apart from the rest, as `n` numbers it (lib/chem/layout2d `apart`): the same object while it is the same, so that it is not laid out again. */
+function apartOf(kept: WeakMap<LAtom, LAtom>, a: LAtom, n: number): LAtom {
+  let out = kept.get(a);
+  if (!out || out.apart !== n) kept.set(a, (out = { ...a, apart: n }));
+  return out;
+}
 
 /**
  * The drawing as it stands this frame - the model, with an atom that is being
@@ -227,11 +237,15 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   // (what was put down lately comes into view: grown from its middle, drawn again every frame till it is - utils/appear)
   const appeared = useEditor((s) => s.appeared);
   const appearing = useRef(false);
-  const levels = useRef<ReadonlyMap<number, number>>(new Map());
+  const levels = useRef<ReadonlyMap<number, number>>(NO_LEVELS);
   // (what was taken off the page lately goes out of view the same way: its copy shrunk to its middle, drawn again every frame till it is gone)
   const leaving = useEditor((s) => s.leaving);
   const leavingNow = useRef(false);
-  const leavers = useRef<ReadonlySet<number>>(new Set());
+  const leavers = useRef<ReadonlySet<number>>(NO_IDS);
+  // (those too many to be laid out at each size, coming in or leaving at their size by their strength alone; each laid out apart, once)
+  const faded = useRef<ReadonlySet<number>>(NO_IDS);
+  const apartAtoms = useRef(new WeakMap<LAtom, LAtom>());
+  const lastDrawn = useRef<LAtom[] | null>(null);
   // (the atoms whose letters are asked for and not drawn yet: a structure put down is held, the whole of it, till they are - its
   //  clock started at the first frame that draws them; drawn again as that changes)
   const [letters] = useState(() => new LettersWaiting());
@@ -241,10 +255,16 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   const leaverBonds = useRef<readonly Bond[]>([]);
   // (both counted by the frames that draw them, from the first: a frame of the way each frame drawn - utils/appear `appearedOnClock`)
   const [appearClock] = useState(() => frameClock());
+  // (when this drawing was made: what was put down, or left, long enough before it is not seen coming or going again)
+  const [made] = useState(() => performance.now());
+  // (what moves goes by one clock too, the drawing and what goes with it: drawnLayoutContext `DrawnClock`)
+  const [moveClock] = useState(() => new DrawnClock());
   const appearSeen = useRef(new Map<number, number>());
+  // (the marks last found to be all in view, not gone through again at each frame of a drag)
+  const allIn = useRef<Appeared | null>(null);
   const leftSeen = useRef(new WeakMap<Left<Atom, Bond>, { at: number; from: number }>());
-  // (one first seen, its first frame not yet drawn: that frame shows it at its first size, the clock where it was)
-  const firstUndrawn = useRef(false);
+  // (those first seen, their first frame not yet drawn: that frame shows them where they start, while the rest go a step on; `alone`, nothing else on its way)
+  const firstUndrawn = useRef<{ marks: Set<number>; left: Set<Left<Atom, Bond>>; alone: boolean } | null>(null);
   const drawnAtoms: LAtom[] = useMemo(() => {
     if (planned.current !== atoms) {
       // what changed: drawn there at once, or on its way
@@ -305,11 +325,11 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
           const s = was(atoms[i], i) as (Pt & { magnified?: number }) | undefined;
           if (s && (s.magnified ?? 1) !== (atoms[i].magnified ?? 1)) sizes.set(atoms[i].id, s.magnified ?? 1);
         }
-        glide.current = { plan: planGlide(from, to, parts), from, start: performance.now(), sizes };
+        glide.current = { plan: planGlide(from, to, parts), from, start: moveClock.now(), sizes };
       }
     }
     const g = glide.current;
-    const e = g ? easeOut((performance.now() - g.start) / GLIDE_MS) : 1;
+    const e = g ? easeOut((moveClock.now() - g.start) / GLIDE_MS) : 1;
     const on = g ? glideAt(g.plan, g.from, e) : null;
     const out = on
       ? atoms.map((a) => {
@@ -333,25 +353,65 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
       const t = appeared[id];
       if (t != null && wall - t < HELD_MOST_MS) heldAt.add(t);
     }
-    const born = appearedOnClock(appeared, appearSeen.current, clock, wall, heldAt, holding.current);
+    const shownAt = levels.current;
+    const wasLeaving = leavers.current;
+    const born =
+      allIn.current === appeared
+        ? NONE_COMING
+        : appearedOnClock(appeared, appearSeen.current, clock, made, heldAt, holding.current, (id) => (wasLeaving.has(id) ? shownAt.get(id) : undefined));
+    const coming = stillAppearing(born.appeared, clock);
+    if (!coming && !holding.current.size) allIn.current = appeared;
     const heldNow = new Set<number>();
     if (born.held.size) for (const id in appeared) if (born.held.has(appeared[id])) heldNow.add(Number(id));
     heldAtoms.current = heldNow.size ? heldNow : NO_IDS;
-    const grown = grownIn(out, model.bonds, born.appeared, clock, new Set([draggedId, withId].filter((x): x is number => x != null)));
-    const shownAt = levels.current;
-    appearing.current = grown != null;
-    levels.current = levelsOf(out, grown);
+    const sizes = new Map<number, number>();
+    const large = coming ? fadedOf(appeared) : NO_IDS;
+    const kept = apartAtoms.current;
+    const grown = grownIn(
+      out,
+      model.bonds,
+      born.appeared,
+      clock,
+      new Set([draggedId, withId].filter((x): x is number => x != null)),
+      { ids: large, apart: (a) => apartOf(kept, a, appeared[a.id]) },
+      sizes,
+    );
+    // (its time counted on where the pointer has hold of it: let go within it, it does not set out again)
+    appearing.current = coming;
     // (and each structure just taken off it, as it was, at its share of its size - after the rest: nothing of it is in the model)
-    const going = leaving.length ? leftOnClock(leaving, leftSeen.current, clock, wall, (id) => shownAt.get(id)) : { left: leaving, fresh: false };
-    const gone = stillLeaving(going.left, clock) ? shrunkOut(going.left, clock, (a: Atom) => layoutAtomOf(a)) : null;
-    if ((born.fresh && grown) || (going.fresh && gone)) firstUndrawn.current = true;
+    const going = leaving.length ? leftOnClock(leaving, leftSeen.current, clock, made, (id) => shownAt.get(id)) : { left: leaving, fresh: [] };
+    const largeLeft = new Map<number, number>();
+    if (stillLeaving(going.left, clock)) for (const l of fadedLeft(leaving)) for (const a of l.atoms) largeLeft.set(a.id, -l.at);
+    const taken = takenAtoms.current;
+    const place = (a: Atom) => {
+      let l = taken.get(a);
+      if (!l) taken.set(a, (l = layoutAtomOf(a)));
+      return l;
+    };
+    const gone = stillLeaving(going.left, clock) ? shrunkOut(going.left, clock, place, { ids: new Set(largeLeft.keys()), apart: (a) => apartOf(kept, a, largeLeft.get(a.id)!) }) : null;
+    if ((born.fresh.length && grown) || (going.fresh.length && gone)) {
+      const first = (firstUndrawn.current ??= { marks: new Set(), left: new Set(), alone: true });
+      for (const t of born.fresh) first.marks.add(t);
+      for (const l of going.fresh) first.left.add(l);
+    }
+    if (firstUndrawn.current) {
+      const { marks, left } = firstUndrawn.current;
+      const on = [...appearSeen.current].some(([t, c]) => !marks.has(t) && clock - c < APPEAR_MS);
+      firstUndrawn.current.alone = !on && !leaving.some((l) => !left.has(l) && clock - (leftSeen.current.get(l)?.at ?? -LEAVE_MS) < LEAVE_MS);
+    }
     leavingNow.current = gone != null;
     leaverBonds.current = gone ? gone.bonds : NO_BONDS;
     leavers.current = gone ? new Set(gone.levels.keys()) : NO_IDS;
-    if (gone) levels.current = new Map([...levels.current, ...gone.levels]);
+    if (gone) for (const [id, k] of gone.levels) sizes.set(id, k);
+    levels.current = sizes.size ? sizes : NO_LEVELS;
+    faded.current = large.size || largeLeft.size ? new Set([...large, ...largeLeft.keys()]) : NO_IDS;
     // (a haptic bond's star at its ring's centre as the ring is drawn - dragged, on its way - chem/eta)
     const shown2 = starsAtTheirAtoms(grown ?? out, model);
-    return gone ? [...shown2, ...gone.atoms] : shown2;
+    const next = gone ? [...shown2, ...gone.atoms] : shown2;
+    // (the same atoms in the same places - one coming in by its strength alone: the same list, laid out once)
+    if (lastDrawn.current && sameList(lastDrawn.current, next)) return lastDrawn.current;
+    lastDrawn.current = next;
+    return next;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- step: a frame of the way there; model: its structures, and fullModel, where what comes into sight stood, read as the way is planned
   }, [atoms, draggedId, withId, step, appeared, leaving]);
   // A chain's bonds on their way out (or back): drawn again every frame until they are.
@@ -360,27 +420,39 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     setGrowStep((n) => n + 1);
     invalidate();
   });
-  // On the way: drawn again every frame until there.
-  useFrame(() => {
-    const g = glide.current;
-    if (!g) return;
-    if (performance.now() - g.start >= GLIDE_MS) glide.current = null;
-    setStep((n) => n + 1);
-    invalidate();
-  });
-  // Coming into view, or going: drawn again every frame until it has - each frame the next step of it, worked out before the
-  // frame is drawn (React's own time for it may come after that frame, which would then show the last step again), and the
-  // clock a frame on, but for the frame that first draws one: it shows it where it starts.
+  // Coming into view, going, or on the way somewhere: drawn again every frame until there - each frame the next step of it, worked out
+  // before the frame is drawn (React's own time for it may come after that frame, which would then show the last step again), all that
+  // moves by the same step (`DrawnClock`) - and the clock of what comes and goes a frame on, but for those the frame first draws: it
+  // shows them where they start.
+  const [gapStep, setGapStep] = useState(0);
   useFrame((_, dt) => {
-    if (!appearing.current && !leavingNow.current) return;
+    const first = firstUndrawn.current;
+    firstUndrawn.current = null;
+    const comes = appearing.current || leavingNow.current;
+    const g = glide.current;
+    const gap = gapEase.current;
+    const moves = moveClock.tick(dt, g != null || gap != null);
+    if (!comes && !moves) return;
     invalidate();
-    if (firstUndrawn.current) {
-      firstUndrawn.current = false;
-      return;
+    if (comes && !first?.alone) {
+      const was = appearClock.now();
+      appearClock.tick(dt);
+      const on = appearClock.now() - was;
+      for (const t of first?.marks ?? []) appearSeen.current.set(t, (appearSeen.current.get(t) ?? was) + on);
+      for (const l of first?.left ?? []) {
+        const c = leftSeen.current.get(l);
+        if (c) leftSeen.current.set(l, { ...c, at: c.at + on });
+      }
     }
-    appearClock.tick(dt);
-    flushSync(() => setStep((n) => n + 1));
-    firstUndrawn.current = false;
+    if (!moves && first?.alone) return;
+    if (g && moveClock.now() - g.start >= GLIDE_MS) glide.current = null;
+    if (gap && moveClock.now() - gap.start >= GLIDE_MS) gapEase.current = null;
+    flushSync(() => {
+      setStep((n) => n + 1);
+      if (gap) setGapStep((n) => n + 1);
+      if (moves) moveClock.tell();
+    });
+    firstUndrawn.current = null;
   });
   useEffect(() => {
     if (glide.current || appearing.current || leavingNow.current) invalidate();
@@ -449,27 +521,22 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   }, [model.bonds]);
   const marksWere = useRef<Set<string> | null>(null);
   const gapEase = useRef<{ start: number; opening: Set<string>; closing: Set<string> } | null>(null);
-  const [gapStep, setGapStep] = useState(0);
   if (marksWere.current !== marksNow) {
     const was = marksWere.current;
     if (was) {
       const opening = new Set([...marksNow].filter((k) => !was.has(k)));
       const closing = new Set([...was].filter((k) => !marksNow.has(k)));
-      if (opening.size || closing.size) gapEase.current = { start: performance.now(), opening, closing };
+      if (opening.size || closing.size) gapEase.current = { start: moveClock.now(), opening, closing };
     }
     marksWere.current = marksNow;
   }
-  useFrame(() => {
-    const g = gapEase.current;
-    if (!g) return;
-    if (performance.now() - g.start >= GLIDE_MS) gapEase.current = null;
-    setGapStep((n) => n + 1);
-    invalidate();
-  });
+  useEffect(() => {
+    if (gapEase.current) invalidate();
+  }, [marksNow, invalidate]);
   const shownBonds: LBond[] = useMemo(() => {
     const g = gapEase.current;
     if (!g) return bonds;
-    const e = easeOut(Math.min(1, (performance.now() - g.start) / GLIDE_MS));
+    const e = easeOut(Math.min(1, (moveClock.now() - g.start) / GLIDE_MS));
     // (each gap on its way, by the bond behind and then the one in front: open as far as it has come, or as far as it has still to close)
     const shares = new Map<number, Record<number, number>>();
     const put = (key: string, share: number) => {
@@ -485,18 +552,26 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- gapStep: a frame of the way
   }, [bonds, gapStep]);
+  // (the circles and fills of a structure leaving that left the document with it: drawn with it as it goes - utils/appear `ringsLeft`)
+  const ringsGoing = useMemo(() => {
+    const circles = leaving.flatMap((l) => l.circles ?? []);
+    const fills = leaving.flatMap((l) => Object.entries(l.fills ?? {}));
+    return circles.length || fills.length ? { circles, fills: Object.fromEntries(fills) } : null;
+  }, [leaving]);
   const opts = useMemo(() => {
     const keys = Object.keys(aromaticRings || {}).filter(
       (k) => aromaticRings[k],
     );
+    // (not where every aromatic ring has one: they are among those)
+    if (ringsGoing && (keys.length > 0 || !aromaticEnabled)) keys.push(...ringsGoing.circles);
     const aromaticCircle =
       keys.length > 0
         ? { enabled: new Set(keys) }
         : aromaticEnabled
           ? true
           : false;
-    return editorLayoutOptions(style, { aromaticCircle, ringFills });
-  }, [style, aromaticEnabled, aromaticRings, ringFills]);
+    return editorLayoutOptions(style, { aromaticCircle, ringFills: ringsGoing ? { ...ringsGoing.fills, ...ringFills } : ringFills });
+  }, [style, aromaticEnabled, aromaticRings, ringFills, ringsGoing]);
   // The typeface's own letters, and Japanese ones when a label has any, are
   // read when first needed; the layout is redone as they come in.
   // (whether any label needs them: worked out as the atoms change, not at every render - every frame of a drag over a large drawing)
@@ -596,15 +671,27 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   );
   lastLaid.current = { atoms: written, layout };
   const value = useMemo(
-    () => ({ atoms: written, bonds: shownBonds, opts, layout, laidAt: layoutZoom, growing: levels.current, leaving: leavers.current, held: heldAtoms.current, letters }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- levels: worked out with the atoms, which it changes with
-    [written, shownBonds, opts, layout, layoutZoom, heldAtoms.current],
+    () => ({ atoms: written, bonds: shownBonds, opts, layout, laidAt: layoutZoom, growing: levels.current, leaving: leavers.current, faded: faded.current, held: heldAtoms.current, letters }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- levels, held: worked out with the atoms, each a new one as it changes; leaving and faded change with the levels
+    [written, shownBonds, opts, layout, layoutZoom, levels.current, heldAtoms.current],
   );
+  // (how strong the page's structures are drawn, for what is drawn over the page and gives way to them: utils/pageComing)
+  const store = useEditorStore();
+  useLayoutEffect(() => {
+    let strongest = 0;
+    for (const { id } of value.atoms) {
+      if (!value.leaving.has(id)) strongest = Math.max(strongest, strengthOf(id, value.growing, value.held));
+      if (strongest >= 1) break;
+    }
+    tellPageComing(store, strongest);
+  }, [store, value]);
   return (
     <DrawnZoomContext.Provider value={drawnZoom}>
-      <DrawnLayoutContext.Provider value={value}>
-        {children}
-      </DrawnLayoutContext.Provider>
+      <DrawnClockContext.Provider value={moveClock}>
+        <DrawnLayoutContext.Provider value={value}>
+          {children}
+        </DrawnLayoutContext.Provider>
+      </DrawnClockContext.Provider>
     </DrawnZoomContext.Provider>
   );
 }

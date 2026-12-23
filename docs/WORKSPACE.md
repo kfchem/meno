@@ -3221,14 +3221,19 @@ the store's `appeared`): a file dropped or opened, several files, a record, a
 SMILES or a name or a group typed in Quick Add or the Space-twice field (a
 name from the Japanese names plugin too), a paste, a structure read from a
 figure or carried out of a PDF, a molecule in 3D drawn as a formula
-(`drawFormula3d`), a conversation's drawing. The drawing
+(`drawFormula3d`), a conversation's drawing, what a workflow's step makes, a
+set or a held result opened on the page, a PDF's compounds as its set fills.
+The drawing
 (`components/DrawnLayout`) draws each structure all of whose atoms are so
 marked at its share of its size, about the middle of its atoms, its letters
 and lines as small (`magnified`, as a structure shown smaller is), at each
 frame until the time is up. Hit areas follow the document's atoms, not the
 drawn ones, so that a structure can be pressed and dragged at once, and one
 the pointer has hold of is drawn whole. A put-down of more than 400 atoms
-comes in at once: it would be laid out afresh at each frame. Not a put-down,
+(`APPEAR_MOST`) would be laid out afresh at each frame: it comes in at its
+size, by its strength alone, as strong at each frame as one that grows
+(`Faded`) - and goes the same way; one of more than 4,000 (`FADE_MOST`) comes
+and goes at once. Not a put-down,
 so not marked: a copy dragged (in hand), an atom or bond drawn, a structure
 grown on one there and Clean-up. An Undo or Redo that brings a whole
 structure back marks it too (below).
@@ -3245,14 +3250,22 @@ with no call of its own: Delete and Backspace, the menu's Delete, a cut, a
 conversation's delete, an Undo of a put-down and a Redo of a delete. Each
 structure none of whose atoms is left is kept when the step put nothing on
 the page; a part of a structure taken (an atom, a bond), a structure made
-over, a file opened and a deletion of more than 400 atoms are not, and go at
-once. A structure still coming in leaves from how far it had come, and one
+over, a file opened and a deletion of more than 4,000 atoms are not, and go at
+once - but where a step of a workflow run again, an Undo or a Redo takes some
+structures and brings others, those that go leave as those that come grow in
+(those standing exactly where they stood neither go nor come). A structure still coming in leaves from how far it had come, and one
 put down in the same place meanwhile is not held up (the copy shares no id
 with it). Undo of a delete and
 Redo of a put-down, which bring a structure back, grow it in as a put-down
-does: the store marks each wholly new structure of a step that took nothing
-off the page, for an undo or a redo only (`returnedNow`, in the same place as
-`leftNow`; at most 400 atoms, a file opened is not one).
+does: the store marks each wholly new structure of the step (`returnedNow`,
+in the same place as `leftNow`). An edit that brings structures by itself -
+a step's results, a set opened, a page of a PDF's compounds - says so round
+its edit (`comingIntoView`), and is marked in the same place: the mark is
+there before the first frame with the structure on the page. The store keeps a
+mark, and a structure that has left, ten seconds by the page's own time
+(`MARK_KEPT_MS`): how far each has come is the drawing's to count, by its
+frames, and a mark let go sooner put a structure halfway in at its size at
+once where the frames were slow.
 
 Both ways are counted by the frames the canvas draws of them, from the first
 frame that draws the structure - not from when the store marked it
@@ -3262,7 +3275,16 @@ takes none of the 220 ms, so the first frame shows a structure coming in at
 a twentieth of its size and one going at the size it was last drawn at; each
 frame after is a step on, a sixtieth of a second at most, so a frame slow to
 come takes it no further than one on time would and none is skipped. Each
-step is worked out before its frame is drawn (`flushSync` in the canvas's
+step is worked out before its frame is drawn. Another put down, or taken off,
+meanwhile starts at its own first step in the frame that first draws it, and
+holds up none of those on their way. What moves on the page - the atoms going
+to where a Clean-up or an Undo put them, the words tied to them, R and S, an
+electron arrow let go - is counted by frames too, by one clock of the
+drawing's (`DrawnClock`, `useDrawnClock`): a move sets off as its first frame
+is drawn, however long the new drawing took to work out, each frame a step on
+(a fifteenth of a second at most, so that a drawing slow to lay out gets
+there in fewer), and the words are as far along as the structure they are
+tied to. A step is worked out before its frame (`flushSync` in the canvas's
 frame): left to React's own time, it may come after that frame, which then
 shows the step before again. Every layer of the structure - its lines, joins,
 wedges and the shade of its selection, sized as its atoms are drawn - is
@@ -3276,14 +3298,20 @@ the drawing, not a frame after its lines.
 In every frame of the way in and out, everything of a structure has one size
 and one strength: its bonds, wedges, hashes and the caps where they meet, its
 letters and the marks of its labels (a charge's sign and circle, a radical's
-dots), and the shade of its selection. Its strength is the square root of its
+dots), the circles in its rings and the colours under them, the shade of its
+selection and the light of what a conversation drew. What stands by it, its
+turn handle, its 3D button and its port, is as strong as it is, and as near
+its middle (`components/besideDrawing`). Where nothing else is on the page,
+the words of the empty one go by what it is short of whole
+(`utils/pageComing`), and by their own fade where it is there whole at once,
+one drawn by hand. Its strength is the square root of its
 size (`strengthAt`, given each part by `strengthOf`, the one rule): about a
 fifth at the first frame, so the grow is seen from it, a half at a quarter of
 its size, whole at its size; going out by the mirror of it, as it is told the
 size and nothing else. Nothing of it has a schedule of its own. The layout
-tells which structure each line, shape and filled circle is of (`parts`,
-lib/chem/layoutStructures; a drawing with an abbreviation's group laid out
-whole tells none, and is drawn whole). While any of the drawing is fainter
+tells which structure each line, shape, filled circle, ring's colour and ring's
+circle is of (`parts`, lib/chem/layoutStructures; structures an abbreviation's
+group joins are laid out as one). While any of the drawing is fainter
 than whole, its ink is painted once: the first of it to reach a pixel writes
 the stencil there and the rest is turned away (components/structureStrength,
 by a stencil value of its own, as the move preview blends once), so its bonds
@@ -3322,6 +3350,6 @@ Meno's first steps (`lib/guide`, `ui/guide/GuideCard.tsx`): steps of plain text 
 - **The steps:** double-click on empty space for Quick Add; Chain and SMILES there; press and hold to select a structure; a right-click menu and its row of icons; Save, with Settings beside it; plugins, added in Settings, *Plugins*, each set up only when added, after Meno asks.
 - **Where a step points** (`at`) is a part Meno names, never how the window is built: `page`, `quick-add` (once open), `structure` (the one selected, else the last drawn), `menu` (a right-click menu, once open), `save`, `settings`. None, or a part not there now, and the card sits low in the middle of the page. A step that points at a part, while neither it nor any page is seen (Settings the tab in front), waits out of sight until a workspace is in front again.
 - **What a step waits for** (`until`), Meno names too: `quick-add` opened, a structure `selected`, a `menu` opened. A moment after the chemist does it, the guide goes on by itself; Next does as well.
-- **An empty page says two short lines under a quiet mark** in the middle of what is seen: a small dot with one faint thin ring round it, in Meno's colour, and under them *Double-click to add* and, smaller, *or drop a file* - where the page in view holds nothing at all and nothing is in hand or being made on it (a chain or bond being drawn out, a text being written, an arrow or a shape being dragged out, a curved arrow begun, the pen's card open), eased out as the first thing is put on it or taken in hand and back where it is emptied or let go; not while anything is on its way to the page - the file a tab was opened with, a file opened into Meno (with Open, or from the system's file manager, Meno started with it or not), given to it, dropped or pasted, still being read: the page only waits for it, and Meno started by the system waits until it knows whether a file was opened with it (`ui/views/onItsWay`) - nor while a card says what could not be read, Quick Add or a menu is open, something is dragged over the window, or a talk is given (`components/EmptyPageLine`, `utils/emptyPage`). It comes in gently: only once the page has been empty, with nothing on its way, for a still while, and then it fades in (with less motion, at once after the same still while). Once it has come in it shows a double-click drawn as water - the dot dips twice, a double-click apart, and at each dip a ripple is born at it and spreads to the mark's edge, fading as it slows, so that for a moment the second is seen inside the first - and twice more a few seconds apart, then the mark rests still; where the system asks for less motion it only rests. Only the ripples' and the dot's size and strength move; the faint ring and the lines stay as they are (`EMPTY_PAGE_MARK`). Where the pointer rests inside the mark, it wakes: the dot and the ring brighten and one ripple spreads, and it stays bright and still until the pointer leaves - the page under it still hears every double-click, drag, wheel and right-click as anywhere else (with less motion, the brightening only; a touch has no hover). A screen reader is given the whole sentence. It is not on the page: never saved, exported, printed, selected or filmed, and still as the page is zoomed or moved. No other tip is shown.
+- **An empty page says two short lines under a quiet mark** in the middle of what is seen: a small dot with one faint thin ring round it, in Meno's colour, and under them *Double-click to add* and, smaller, *or drop a file* - where the page in view holds nothing at all and nothing is in hand or being made on it (a chain or bond being drawn out, a text being written, an arrow or a shape being dragged out, a curved arrow begun, the pen's card open), eased out as the first thing is put on it - where that is a structure in 2D, by as much at each frame as the structure has come in, so that neither is read over the other - or taken in hand and back where it is emptied or let go; not while anything is on its way to the page - the file a tab was opened with, a file opened into Meno (with Open, or from the system's file manager, Meno started with it or not), given to it, dropped or pasted, still being read: the page only waits for it, and Meno started by the system waits until it knows whether a file was opened with it (`ui/views/onItsWay`) - nor while a card says what could not be read, Quick Add or a menu is open, something is dragged over the window, or a talk is given (`components/EmptyPageLine`, `utils/emptyPage`). It comes in gently: only once the page has been empty, with nothing on its way, for a still while, and then it fades in (with less motion, at once after the same still while). Once it has come in it shows a double-click drawn as water - the dot dips twice, a double-click apart, and at each dip a ripple is born at it and spreads to the mark's edge, fading as it slows, so that for a moment the second is seen inside the first - and twice more a few seconds apart, then the mark rests still; where the system asks for less motion it only rests. Only the ripples' and the dot's size and strength move; the faint ring and the lines stay as they are (`EMPTY_PAGE_MARK`). Where the pointer rests inside the mark, it wakes: the dot and the ring brighten and one ripple spreads, and it stays bright and still until the pointer leaves - the page under it still hears every double-click, drag, wheel and right-click as anywhere else (with less motion, the brightening only; a touch has no hover). A screen reader is given the whole sentence. It is not on the page: never saved, exported, printed, selected or filmed, and still as the page is zoomed or moved. No other tip is shown.
 - **Only when asked:** from Settings, *General*, *First steps* (*Show*), with a workspace brought to the front - never of itself: not on Meno's first start (2026-10-24). They close when gone through or skipped - Skip, or Escape where nothing else takes it (the maintainer, 2026-10-13).
 - **Meno's question about keeping itself up to date** waits until they are closed (it comes after the user's first action: `lib/firstAction.ts`).

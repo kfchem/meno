@@ -6,14 +6,16 @@ import { EditorProvider, storeOf } from "../store";
 import { createWorkspaceDocument } from "../document";
 import { DrawnLayoutProvider } from "./DrawnLayout";
 import { useDrawnLayout, type LettersWaiting } from "./drawnLayoutContext";
-import { APPEAR_FROM, APPEAR_MS, HELD_MOST_MS, appearLevel, leaveLevel } from "../utils/appear";
+import { APPEAR_FROM, APPEAR_MOST, APPEAR_MS, HELD_MOST_MS, appearLevel, leaveLevel } from "../utils/appear";
+import { easeOut } from "../../../theme/motion";
 import type { Drawn, Model } from "../store/types";
 
 // A structure put down grows in over the frames the canvas draws of it, from the first one that draws it (utils/appear
 // `appearedOnClock`), through the real DrawnLayoutProvider and the canvas's own frames: the first frame that draws it shows it at its
 // first size, however long the paste took to get there; every frame after shows the next step, worked out before that frame is drawn
 // (not by React after it, which would draw the step before again); and a frame slow to come takes it no further than one on time.
-// A structure taken off leaves the same way, from the size it was last drawn at.
+// A structure taken off leaves the same way, from the size it was last drawn at. And one on its way somewhere - after a Clean-up, an undo -
+// goes by the frames drawn as well: each frame a step on, none drawn twice, and none leapt over for a drawing slow to lay out.
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 extend(THREE as never);
@@ -72,7 +74,7 @@ async function page(before?: (st: () => ReturnType<ReturnType<typeof storeOf>["g
   const st = () => store.getState();
   // (what was done before the drawing was made)
   if (before) await act(async () => before(st));
-  const latest: { growing?: ReadonlyMap<number, number>; held?: ReadonlySet<number>; letters?: LettersWaiting; atoms: readonly { id: number }[] } = { atoms: [] };
+  const latest: { growing?: ReadonlyMap<number, number>; held?: ReadonlySet<number>; letters?: LettersWaiting; atoms: readonly { id: number; x: number; y: number; magnified?: number }[] } = { atoms: [] };
   function Seen() {
     const drawn = useDrawnLayout();
     useLayoutEffect(() => {
@@ -86,6 +88,8 @@ async function page(before?: (st: () => ReturnType<ReturnType<typeof storeOf>["g
   const frames: number[] = [];
   // (whether it was held for its letters as each frame was drawn)
   const held: boolean[] = [];
+  // (every atom as each frame was drawn: where it stood, and its structure's size)
+  const seen: Map<number, { x: number; k: number; magnified: number }>[] = [];
   const canvas = { style: {}, width: 800, height: 600, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
   const root = createRoot(canvas);
   // (the size of the first atom in the drawing as the frame is drawn: 1 where it is at its size, 0 where nothing of it is drawn)
@@ -93,6 +97,7 @@ async function page(before?: (st: () => ReturnType<ReturnType<typeof storeOf>["g
     const id = latest.atoms[0]?.id;
     frames.push(id == null ? 0 : (latest.growing?.get(id) ?? 1));
     held.push(id != null && !!latest.held?.has(id));
+    seen.push(new Map(latest.atoms.map((a) => [a.id, { x: a.x, k: latest.growing?.get(a.id) ?? 1, magnified: a.magnified ?? 1 }])));
   };
   await act(async () => {
     await root.configure({ gl: counted(onFrame) as never, size: { width: 800, height: 600, top: 0, left: 0 }, frameloop: "never", orthographic: true });
@@ -112,7 +117,7 @@ async function page(before?: (st: () => ReturnType<ReturnType<typeof storeOf>["g
     t += dt;
     await act(async () => void advance(t, true, state));
   };
-  return { st, frames, held, frame, latest };
+  return { doc, st, frames, held, seen, frame, latest };
 }
 
 const step = 1000 / 60;
@@ -254,5 +259,152 @@ describe("a structure taken off leaves over the frames that draw it, from the si
     expect(frames[at + 1]).toBeCloseTo(leaveLevel(0, step, shown), 10);
     for (let n = 1; n < 14; n++) expect(frames[at + n]).toBeCloseTo(leaveLevel(0, n * step, shown), 10);
     expect(frames[at + 14]).toBe(0);
+  });
+});
+
+describe("a structure's way in and out is counted by the frames alone, whatever time the page's own clock says went by", () => {
+  const put = (st: Awaited<ReturnType<typeof page>>["st"]) => act(async () => void st().pasteModel({ ...row, arrows: [], pluses: [] } as Drawn));
+
+  it("goes on a step a frame as another is put down beside it, two slow frames in: it does not leap to its size", async () => {
+    const by = later();
+    const { st, seen, frame } = await page();
+    await put(st);
+    await frame();
+    await frame();
+    by(300);
+    await put(st);
+    for (let i = 0; i < 3; i++) await frame();
+    // (atoms 1 to 3, then the second's)
+    const second = [...seen[2].keys()].find((id) => !seen[1].has(id))!;
+    for (let n = 0; n < 5; n++) expect(seen[n].get(1)!.k).toBeCloseTo(appearLevel(0, n * step), 10);
+    for (let n = 2; n < 5; n++) expect(seen[n].get(second)!.k).toBeCloseTo(appearLevel(0, (n - 2) * step), 10);
+  });
+
+  it("goes out a step a frame as the page is changed two slow frames on: it does not vanish", async () => {
+    const by = later();
+    const { st, seen, frame } = await page();
+    await put(st);
+    for (let i = 0; i < 16; i++) await frame();
+    by(16 * step);
+    await act(async () => void st().deleteSelection());
+    await frame();
+    await frame();
+    by(300);
+    await put(st);
+    for (let i = 0; i < 3; i++) await frame();
+    for (let n = 0; n < 5; n++) expect(seen[16 + n].get(1)?.k).toBeCloseTo(leaveLevel(0, n * step), 10);
+  });
+
+  it("comes in from its first size where the drawing takes longer to work it out than its way in lasts", async () => {
+    const by = later();
+    const { st, frames, frame } = await page();
+    await act(async () => {
+      st().pasteModel({ ...row, arrows: [], pluses: [] } as Drawn);
+      by(APPEAR_MS + 80);
+    });
+    for (let i = 0; i < 3; i++) await frame();
+    expect(frames).toEqual([APPEAR_FROM, expect.closeTo(appearLevel(0, step), 10), expect.closeTo(appearLevel(0, 2 * step), 10)]);
+  });
+
+  it("turns back from the size it had come to where its deletion is undone at once: neither at its size nor from nothing", async () => {
+    const by = later();
+    const { doc, st, frames, frame } = await page();
+    await put(st);
+    for (let i = 0; i < 16; i++) await frame();
+    by(16 * step);
+    await act(async () => void st().deleteSelection());
+    for (let i = 0; i < 12; i++) await frame();
+    const low = frames[frames.length - 1];
+    expect(low).toBeCloseTo(leaveLevel(0, 11 * step), 10);
+    await act(async () => void doc.undo());
+    for (let i = 0; i < 14; i++) await frame();
+    const back = frames.slice(28);
+    expect(back[0]).toBeCloseTo(low, 6);
+    for (let n = 1; n < back.length; n++) expect(back[n]).toBeGreaterThanOrEqual(back[n - 1]);
+    expect(back[1] - back[0]).toBeLessThan(0.2);
+    expect(back[13]).toBe(1);
+  });
+
+  it("one too large to be laid out at each size comes in at its size, by its strength alone, a step a frame - and leaves so", async () => {
+    const by = later();
+    const { st, seen, frame, latest } = await page();
+    const many = Array.from({ length: APPEAR_MOST + 2 }, (_, i) => ({ id: i + 1, x: (i % 30) * 1.3, y: Math.floor(i / 30) * 1.3, r: 0.9, el: "C" }));
+    const model = { atoms: many, bonds: many.slice(1).flatMap((a, i) => (a.y === many[i].y ? [{ id: 5000 + i, a: a.id, b: many[i].id, order: 1 }] : [])) };
+    await act(async () => void st().pasteModel({ ...model, arrows: [], pluses: [] } as unknown as Drawn));
+    const lists = new Set<unknown>();
+    for (let i = 0; i < 4; i++) {
+      await frame();
+      lists.add(latest.atoms);
+    }
+    const [a, b] = [latest.atoms[0].id, latest.atoms[1].id];
+    for (let n = 0; n < 4; n++) {
+      expect(seen[n].get(a)!.k).toBeCloseTo(appearLevel(0, n * step), 10);
+      expect(seen[n].get(a)!.magnified).toBe(1);
+      expect(Math.abs(seen[n].get(b)!.x - seen[n].get(a)!.x)).toBeCloseTo(1.3, 6);
+    }
+    // (the same list of atoms at each frame: laid out once)
+    expect(lists.size).toBe(1);
+    for (let i = 0; i < 14; i++) await frame();
+    expect(seen[17].get(a)!.k).toBe(1);
+    by(18 * step);
+    await act(async () => void (st().selectAll(), st().deleteSelection()));
+    for (let i = 0; i < 16; i++) await frame();
+    for (let n = 0; n < 14; n++) expect(seen[18 + n].get(a)!.k).toBeCloseTo(leaveLevel(0, n * step), 10);
+    expect(seen[18 + 14].size).toBe(0);
+  });
+});
+
+describe("the drawing on its way somewhere goes by the frames drawn", () => {
+  /** The row in view, its last atom taken a bond's length off, not by a hand: drawn there over the frames after. */
+  const moving = async () => {
+    const p = await page();
+    await act(async () => void p.st().pasteModel({ ...row, arrows: [], pluses: [] } as Drawn));
+    for (let i = 0; i < 16; i++) await p.frame();
+    const at = p.seen[15].get(3)!.x;
+    await act(async () => p.doc.edit("clean up", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => (a.id === 3 ? { ...a, x: a.x + 1.3 } : a)) } })));
+    const from = p.seen.length;
+    return { ...p, share: () => p.seen.slice(from).map((s) => (s.get(3)!.x - at) / 1.3) };
+  };
+  const GLIDE = 220;
+  const at = (ms: number) => easeOut(Math.min(1, ms / GLIDE));
+
+  it("a step on in every frame from the first, none drawn twice, there in as many as the time it takes", async () => {
+    const by = later();
+    const p = await moving();
+    for (let i = 0; i < 16; i++) {
+      by(step);
+      await p.frame();
+    }
+    const share = p.share();
+    // (straight there: one atom of three goes, the rest where they are - the share of its way it has come)
+    for (let n = 1; n < 14; n++) expect(share[n]).toBeGreaterThan(share[n - 1]);
+    expect(share[0]).toBeGreaterThan(0.1);
+    expect(share[13]).toBeCloseTo(1, 10);
+    expect(share[0]).toBeLessThan(at(step) + 0.02);
+  });
+
+  it("does not leap along for a drawing slow to lay out: its first frame is its first step, however long that took", async () => {
+    const by = later();
+    const p = await moving();
+    // (planned, then laid out: the first frame that long after)
+    by(150);
+    await p.frame(0.2);
+    by(step);
+    await p.frame();
+    expect(p.share()[0]).toBeLessThan(at(step) + 0.02);
+    expect(p.share()[1]).toBeLessThan(at(2 * step) + 0.02);
+  });
+
+  it("goes further in a frame slow to come, so that a large drawing is not slower to get there than it was - a fifteenth of a second at most", async () => {
+    const p = await moving();
+    await p.frame();
+    await p.frame(0.05);
+    await p.frame(1);
+    const share = p.share();
+    expect(share[1]).toBeGreaterThan(at(step + 45) - 0.02);
+    expect(share[2]).toBeLessThan(1);
+    await p.frame(1);
+    await p.frame(1);
+    expect(p.share()[4]).toBeCloseTo(1, 10);
   });
 });

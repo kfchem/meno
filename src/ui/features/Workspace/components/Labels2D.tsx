@@ -49,7 +49,7 @@ const LEAP = 0.25 * NOMINAL_BOND_LENGTH;
  * drawn (LabelTyping2D), drawn over until then by what was written.
  */
 export default function Labels2D() {
-  const { layout, atoms, opts, growing, leaving: going, held: holding, letters } = useDrawnLayout();
+  const { layout, atoms, opts, growing, faded, leaving: going, held: holding, letters } = useDrawnLayout();
   // (as faint as the bonds far out, read at each frame: components/drawnInk)
   const get = useThree((st) => st.get);
   const ink = useMemo(
@@ -167,11 +167,12 @@ export default function Labels2D() {
           return id != null ? strengthOf(id, growing, holding) : 1;
         }
       : undefined;
-  // (as large as the rest of it - by its letters' own transform, so that they are not set again at every size, a frame behind)
+  // (as large as the rest of it - by its letters' own transform, so that they are not set again at every size, a frame behind; at their
+  //  size where the rest is, a structure coming in or leaving by its strength alone)
   const scale = growing?.size
     ? (t: TextItem) => {
         const id = idOf(t);
-        return (id != null ? growing.get(id) : undefined) ?? 1;
+        return (id != null && !faded?.has(id) ? growing.get(id) : undefined) ?? 1;
       }
     : undefined;
   // (the atoms whose letters are asked for and not drawn yet: a structure put down is held for them - components/drawnLayoutContext `LettersWaiting`)
