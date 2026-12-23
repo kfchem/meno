@@ -39,6 +39,10 @@ executable - `-KeepOpen` leaves the app running to poke at by hand, and
 `-Width`/`-Height` change the window size the scenarios are written against -
 if you change it, the coordinates in them no longer mean anything.
 
+**No prompt.** A verb missing a part of what it needs stops; still, run it
+`pwsh -NoProfile -NonInteractive -File scripts/gui/run.ps1 ...` where nobody
+is at the keyboard, so that PowerShell never waits at a prompt for one.
+
 **Settings.** No guide opens of itself (a plugin's guide is shown only
 when asked, from Settings, *Plugins*), so nothing lies over the canvas at
 a first start. Back up `settings.json` before a run and put that copy back
@@ -147,25 +151,44 @@ available:
 | | |
 |---|---|
 | `Start-Meno [-HomeFolder]` | start the app under test, sized and in front; on a Mac, `-HomeFolder` starts it as if that folder were the user's home, in a profile of its own there - settings, plugins and all - which is how a run sees Meno as someone opening it for the first time |
-| `Find-MenoPart -Role -Name [-Within] [-Row] [-Reveal] [-TimeoutSec]` | a part of the window found by what Accessibility calls it, as a reader of the window sees it - `Find-MenoPart Button "Not now"`, or `-Within` the part it sits in, or `-Row` the words of its row, to tell two apart - with its `Role` and `Name`, in shot pixels: `X`, `Y`, `Width`, `Height` and its middle, `CX`, `CY`. Waited for, since the web view builds what Accessibility sees of its page only once asked; not there, the run stops and says what is. On a Mac only |
-| `Get-MenoPartsLike -Role -Like` | every part of the window now of that role whose name is like a wildcard (`Button "Allow*"`), with its name, in shot pixels. On a Mac only |
-| `Open-MenoFile -Path` | open a structure with Ctrl/Cmd+O: in place of the first tab's blank canvas, or in a tab of its own |
-| `Invoke-MenoQuickAdd -X -Y -Item` | a double-click on empty space there, and one of Quick Add's icons, clicked where Quick Add is seen to stand in a shot (where it stands depends on the plugins added and procedures saved): `Chain` begins a chain at the point, `SMILES` opens its field, `Shapes` and `Calculations` theirs |
+| `Find-MenoPart -Role -Name [-Within] [-Row] [-Reveal] [-TimeoutSec]` | a part of the window found by what Accessibility calls it, as a reader of the window sees it - `Find-MenoPart Button "Not now"`, or `-Within` the part it sits in, or `-Row` the words of its row, to tell two apart - with its `Role` and `Name`, in shot pixels: `X`, `Y`, `Width`, `Height` and its middle, `CX`, `CY`. Waited for, since the web view builds what Accessibility sees of its page only once asked; not there, the run stops and says what is. On a Mac only. A menu's rows (PartMenu's) are role `MenuItem`: `Find-MenoPart MenuItem "Copy as SMILES"` |
+| `Get-MenoPartsLike -Role -Like` | every part of the window now of that role whose name is like a wildcard (`Button "Allow*"`), with its name, in shot pixels: `X`, `Y`, `Width`, `Height`, `CX`, `CY`. On a Mac only |
+| `Get-MenoMenu [-TimeoutSec]` | the menu that is open, read as text rather than off a picture: `Name`, `Heading` (what it acts on), `Rows` (each `Name`, `Greyed`, `Open`, `Group` - `Frequent` for the icons) and `Text`, a line to each; nothing where no menu is open. On a Mac only |
+| `Get-MenoPartAt -X -Y` | what is under a point, as Accessibility names it: `Role`, `Name`, and `Chain`, what it sits in. The canvas's drawing has no parts. On a Mac only |
+| `Open-MenoFile -Path [-All] [-PassThru]` | open a structure with Ctrl/Cmd+O: in place of the first tab's blank canvas, or in a tab of its own; `-PassThru` gives back the time the dialog was seen to close, where a timed open starts |
+| `Invoke-MenoQuickAdd -X -Y -Item` | a double-click on empty space there, and one of Quick Add's icons, clicked where Quick Add is seen to stand in a shot (where it stands depends on the plugins added and procedures saved): `Chain` begins a chain at the point, `SMILES` opens its field, `Shapes`, `Projections` and `Calculations` theirs; an item of a row (`Print frame`, `Chair`, ...) is clicked there, its group opened first |
 | `Add-MenoSmiles -Smiles [-X -Y] [-WaitSec]` | a structure from a SMILES, by Quick Add, centred at the point (the middle of the canvas unless told), and let go of |
 | `Save-MenoFile -Path` | Save As (Ctrl/Cmd+Shift+S), under a path not already taken - a workspace (`.meno`), say |
 | `Save-Step -Name` | a numbered screenshot |
-| `Invoke-MenoClick -X -Y [-Count] [-Right] [-Hold]` | client coordinates, not screen; `-Right` for the other button; `-Hold Shortcut, Shift, Alt` holds those keys through it (Shortcut: Ctrl on Windows, ⌘ on a Mac) |
+| `Invoke-MenoClick -X -Y [-Count] [-Right] [-Hold]` | client coordinates, not screen; `-Right` for the other button; `-Hold Shortcut, Shift, Alt, Control` holds those keys through it (Shortcut: Ctrl on Windows, ⌘ on a Mac) |
+| `Invoke-MenoHeldPress -X -Y [-Hold] [-LeadMs] [-PressMs] [-TailMs] [-Right]` | a press with a key held as a hand makes it: the key (Control unless told) down 250 ms before the button, held through, let go 150 ms after. A Mac's Ctrl-press, which opens a menu, is this |
 | `Invoke-MenoDrag -FromX -FromY -ToX -ToY [-Steps] [-PressMs] [-Count] [-AtStep] [-Right] [-Hold] [-Via]` | press, travel, release; `-PressMs 600` holds the button still first - a long press; `-Count 2` after an `Invoke-MenoClick` there is a double-click that drags, `-Count 3` after an `Invoke-MenoClick -Count 2` a triple; `-Right` with the other button; `-Hold` as for a click; `-Via @(@(x, y), ...)` passes through those points on the way - a lasso |
 | `Move-MenoPointer -X -Y` | hover |
 | `Move-MenoPointerAlong -Path @(@(x, y), ...) [-StepMs] [-AtStep]` | the pointer led through points with no button down - a chain traced with the button up |
 | `Invoke-MenoWheel -X -Y -Notches` | the wheel turned over a point: positive upwards, as a page reads a turn (deltaY below 0), the same on every machine - which way that zooms is Meno's setting's to say; over what takes the wheel itself, a frames chip |
 | `Invoke-MenoZoom -X -Y -Notches` | zoom the page with the wheel: positive in, negative out, on every machine - the wheel turned the way the Meno under test's Settings (General, The wheel turned upwards) have it zoom as meant, read from its `settings.json` |
 | `Invoke-MenoSwipe -X -Y [-DX] [-DY] [-Steps] [-Held]` | two fingers on a trackpad: moves the view; positive DY scrolls down; `-Held` swipes where the pointer is without moving it there first - in a drag's `-AtStep`, with the button down |
-| `Send-MenoText`, `Send-MenoKey` | typing (`Send-MenoKey Enter -Shift` for Shift+Enter) |
-| `Send-MenoShortcut -Key [-Shift]` | Ctrl (Windows) or Cmd (Mac) with a key: `Z` is undo, `1` fits the drawing to the view |
+| `Send-MenoText`, `Send-MenoKey` | typing, and a key alone: Enter, Escape, Tab, Backspace, Space, the four arrows, 1 2 3 (`Send-MenoKey Enter -Shift` for Shift+Enter; `Send-MenoKey Space` twice opens the Space-twice field) |
+| `Send-MenoShortcut -Key [-Shift] [-NoClaim]` | Ctrl (Windows) or Cmd (Mac) with a key: `Z` is undo, `1` fits the drawing to the view; `V`, `C` and `X` go by the clipboard (below) |
+| `Invoke-MenoPaste -Text` | text pasted into Meno |
+| `Invoke-MenoCopy [-Cut] [-By { ... }]` | a copy made - Cmd+C, Cmd+X, or the script's own, a menu's *Copy as SMILES* clicked - and its text given back |
+| `Set-MenoClipboard -Text` | text put on the clipboard as this run's, to paste later |
 | `Set-MenoHeldKeys -Hold [-Up]` | presses `Shortcut`, `Shift` or `Alt` and keeps it down - what the pointer shows with a key held, Option over an atom - until `-Up` lets it go; a scenario lets it go before it ends |
 | `Close-MenoQuestion [-TimeoutSec]` | a question Meno asks as it starts (keeping it up to date, from an emptied `settings.json` that is not set offline) waited for in shots, however late it comes, and answered "Not now" with Escape; true where there was one |
 | `Get-ClientSize`, `Wait-MenoSettled` | |
+
+**The clipboard is one for the whole computer, and a run pastes only what
+it put there.** A paste (`Send-MenoShortcut V`, or a press on a menu's
+*Paste* on a Mac) stops the run unless the clipboard still stands as this
+run last left it: by `Set-MenoClipboard`, `Invoke-MenoPaste`, its own
+`C`/`X`, or `Invoke-MenoCopy`. `Set-Clipboard` alone, or another program's
+writing since, does not count; nor does a copy made by a click that was
+not inside `Invoke-MenoCopy -By`. Every paste and copy holds one lock,
+`~/.meno-clipboard.lock` (a file held open, so a run that is killed leaves
+it free; waited for at most 30 s), so that two runs at once each read their
+own text. `-NoClaim` sends `C` or `X` without waiting for the copy, for a
+run that times it. `MenoHands.psm1`, with `tests/hands.tests.ps1`:
+`pwsh -NoProfile -NonInteractive -File scripts/gui/tests/hands.tests.ps1`.
 
 Coordinates are pixels of the window's own screenshot, so they can be read
 straight off one. Take `open-and-look` first on a new machine and read the
