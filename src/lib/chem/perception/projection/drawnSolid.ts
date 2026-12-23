@@ -14,9 +14,8 @@
  */
 type Vec3 = [number, number, number];
 
-/** How far apart two atoms bonded to one atom are, their bonds one long: at 109.5 degrees, and at a double bond's end, 120. */
+/** How far apart two atoms bonded to one atom are, their bonds one long, at 109.5 degrees: at a double bond's end too, whose 120 changes nothing read. */
 const TETRAHEDRAL_ENDS = Math.sqrt(8 / 3);
-const TRIGONAL_ENDS = Math.sqrt(3);
 /** The same across a four-membered ring (its two diagonals, a little puckered) and in a five-membered one (its angles near 103 degrees). */
 const FOUR_RING_ENDS = 1.4;
 const FIVE_RING_ENDS = 1.56;
@@ -28,10 +27,10 @@ export type DrawnSolid = {
 };
 
 /**
- * The solid shown by the drawn places `at` (depth the third) of the atoms of one cage, `bonds` its bonds; `flat` whether an atom is at a
- * double bond. Null where the places have no such measure: all of them on a plane, or a drawing pulled out of any solid's shape.
+ * The solid shown by the drawn places `at` (depth the third) of the atoms of one cage, `bonds` its bonds. Null where
+ * the places have no such measure: all of them on a plane, or a drawing pulled out of any solid's shape.
  */
-export function drawnSolid(at: ReadonlyMap<number, Vec3>, bonds: readonly (readonly [number, number])[], flat: (atom: number) => boolean): DrawnSolid | null {
+export function drawnSolid(at: ReadonlyMap<number, Vec3>, bonds: readonly (readonly [number, number])[]): DrawnSolid | null {
   const near = new Map<number, number[]>([...at.keys()].map((a) => [a, []]));
   for (const [a, b] of bonds) {
     near.get(a)!.push(b);
@@ -50,7 +49,7 @@ export function drawnSolid(at: ReadonlyMap<number, Vec3>, bonds: readonly (reado
         if (bonded(p, q)) continue;
         const four = near.get(p)!.some((x) => x !== a && bonded(x, q));
         const five = near.get(p)!.some((x) => x !== a && near.get(x)!.some((y) => y !== a && y !== p && bonded(y, q)));
-        span(p, q, four ? FOUR_RING_ENDS : five ? FIVE_RING_ENDS : flat(a) ? TRIGONAL_ENDS : TETRAHEDRAL_ENDS);
+        span(p, q, four ? FOUR_RING_ENDS : five ? FIVE_RING_ENDS : TETRAHEDRAL_ENDS);
       }
     });
   }

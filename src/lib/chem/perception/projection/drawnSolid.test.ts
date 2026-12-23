@@ -37,7 +37,7 @@ const dot = (p: V3, q: V3) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
 const volume = (p: V3, q: V3, r: V3) => p[0] * (q[1] * r[2] - q[2] * r[1]) + p[1] * (q[2] * r[0] - q[0] * r[2]) + p[2] * (q[0] * r[1] - q[1] * r[0]);
 
 const drawn = (cage: Cage, map: V3[], from: V3 = [70, -40, 5]) => new Map(cage.at.map((p, i): [number, V3] => [i, by(map, p).map((x, k) => x + from[k]) as V3]));
-const read = (cage: Cage, map: V3[], flat: (a: number) => boolean = () => false): DrawnSolid => drawnSolid(drawn(cage, map), cage.bonds, flat)!;
+const read = (cage: Cage, map: V3[]): DrawnSolid => drawnSolid(drawn(cage, map), cage.bonds)!;
 const angle = (s: DrawnSolid, p: number, at: number, q: number) => {
   const [u, v] = [less(s.solid.get(p)!, s.solid.get(at)!), less(s.solid.get(q)!, s.solid.get(at)!)];
   return (Math.acos(dot(u, v) / (long(u) * long(v))) * 180) / Math.PI;
@@ -63,7 +63,7 @@ describe("the solid a cage's drawing shows", () => {
     for (const cage of [ADAMANTANE, CUBANE])
       for (const map of MAPS) {
         const at = drawn(cage, map);
-        const s = drawnSolid(at, cage.bonds, () => false)!;
+        const s = drawnSolid(at, cage.bonds)!;
         for (const [a, b] of cage.bonds) {
           const w = s.map(less(s.solid.get(b)!, s.solid.get(a)!));
           less(at.get(b)!, at.get(a)!).forEach((x, k) => expect(w[k]).toBeCloseTo(x, 7));
@@ -107,23 +107,17 @@ describe("the solid a cage's drawing shows", () => {
     }
   });
 
-  it("opens the corner at a double bond's end", () => {
-    const at = 4;
-    const [p, q] = ADAMANTANE.bonds.flatMap(([a, b]) => (a === at ? [b] : b === at ? [a] : []));
-    expect(angle(read(ADAMANTANE, MAPS[1], (a) => a === at), p, at, q)).toBeGreaterThan(angle(read(ADAMANTANE, MAPS[1]), p, at, q) + 1);
-  });
-
   it("is none where the drawing shows none: every atom at one depth, all on a slanting plane, all in one place", () => {
     const flat = (z: (p: V3) => number) => new Map(ADAMANTANE.at.map((p, i): [number, V3] => [i, [p[0] + 0.3 * p[2], p[1] - 0.4 * p[2], z(p)]]));
-    expect(drawnSolid(flat(() => 0), ADAMANTANE.bonds, () => false)).toBeNull();
-    expect(drawnSolid(flat((p) => 0.5 * (p[0] + 0.3 * p[2]) - 2 * (p[1] - 0.4 * p[2])), ADAMANTANE.bonds, () => false)).toBeNull();
-    expect(drawnSolid(new Map(ADAMANTANE.at.map((_, i) => [i, [1, 2, 3] as V3])), ADAMANTANE.bonds, () => false)).toBeNull();
+    expect(drawnSolid(flat(() => 0), ADAMANTANE.bonds)).toBeNull();
+    expect(drawnSolid(flat((p) => 0.5 * (p[0] + 0.3 * p[2]) - 2 * (p[1] - 0.4 * p[2])), ADAMANTANE.bonds)).toBeNull();
+    expect(drawnSolid(new Map(ADAMANTANE.at.map((_, i) => [i, [1, 2, 3] as V3])), ADAMANTANE.bonds)).toBeNull();
     // (a hundred planes: on none does what the figures leave over by their rounding pass for a depth)
-    for (let k = 0; k < 100; k++) expect(drawnSolid(flat((p) => Math.sin(k) * 3 * (p[0] + 0.3 * p[2]) + Math.cos(k * 1.7) * 2 * (p[1] - 0.4 * p[2]) + k / 7), ADAMANTANE.bonds, () => false), `plane ${k}`).toBeNull();
+    for (let k = 0; k < 100; k++) expect(drawnSolid(flat((p) => Math.sin(k) * 3 * (p[0] + 0.3 * p[2]) + Math.cos(k * 1.7) * 2 * (p[1] - 0.4 * p[2]) + k / 7), ADAMANTANE.bonds), `plane ${k}`).toBeNull();
   });
 
   it("is none where no measure of length fits what is drawn: the ten atoms put down anywhere", () => {
     const anywhere: V3[] = [[4, 4, 0], [0, 4, 0], [2, 4, 4], [2, 4, 3], [3, 2, 1], [0, 1, 0], [0, 1, 2], [4, 0, 2], [0, 0, 3], [0, 4, 3]];
-    expect(drawnSolid(new Map(anywhere.map((p, i) => [i, p])), ADAMANTANE.bonds, () => false)).toBeNull();
+    expect(drawnSolid(new Map(anywhere.map((p, i) => [i, p])), ADAMANTANE.bonds)).toBeNull();
   });
 });

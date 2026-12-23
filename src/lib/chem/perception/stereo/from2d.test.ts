@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { readStereo as core, type CageFitter, type Vec3 } from "./from2d";
+import { fitsRead, readStereo as core, type CageFitter, type Vec3 } from "./from2d";
 import { readStereo, sameConfiguration, straightEnds, unreadWhy, unsureStereo, wedgesForFlat, type DrawnAtom, type DrawnBond } from "../../../layout/drawn";
 import { readSmiles } from "../../smiles";
 import { cipLabels } from "../../cip";
@@ -1215,6 +1215,13 @@ describe("the core's reader on its own: the cage's fit handed in, and the drawn 
     expect(one!.volume).toBe(Math.sign(model));
     const flat = drawn(1, 0);
     expect(core(flat.atoms, flat.bonds, other).tetra.has(1)).toBe(false);
+  });
+
+  it("takes the solid fitted with the drawing's own centres held where it is the nearer picture, and the first where it is not", () => {
+    const deep = drawing(0.4);
+    const fitter = (heldMiss: number): CageFitter => (atoms, _, held) => new Map(atoms.map((_a, i) => [i, { solid, map: (v: Vec3) => v, miss: held?.has(0) ? heldMiss : 1 }]));
+    expect(fitsRead(deep.atoms, deep.bonds, fitter(0.5)).get(0)!.whole.miss).toBe(0.5);
+    expect(fitsRead(deep.atoms, deep.bonds, fitter(2)).get(0)!.whole.miss).toBe(1);
   });
 
   it("reads no centre drawn as a T - two plain bonds within IN_LINE of a line, the wedge between them - and reads one bent further", () => {

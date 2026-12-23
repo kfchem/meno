@@ -1031,11 +1031,10 @@ export type CageRead = { drawn: DrawnSolid | null; whole: CageFit };
 /** Each cage of `fits` with the solid its drawing shows, one object for all its atoms. */
 function withDrawnSolids(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], fits: ReadonlyMap<number, CageFit>): Map<number, CageRead> {
   const out = new Map<number, CageRead>();
-  const flat = new Set(bonds.flatMap((b) => (b.order !== 1 ? [b.a, b.b] : [])));
   for (const whole of new Set(fits.values())) {
     const at = new Map([...whole.solid.keys()].map((i): [number, V3] => [i, [atoms[i].x, atoms[i].y, atoms[i].z!]]));
     const own = bonds.flatMap((b): [number, number][] => (at.has(b.a) && at.has(b.b) ? [[b.a, b.b]] : []));
-    const read: CageRead = { drawn: drawnSolid(at, own, (i) => flat.has(i)), whole };
+    const read: CageRead = { drawn: drawnSolid(at, own), whole };
     for (const i of at.keys()) out.set(i, read);
   }
   return out;
