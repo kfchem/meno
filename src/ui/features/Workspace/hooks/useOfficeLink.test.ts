@@ -16,10 +16,11 @@ vi.mock("../render3d", async (real) => {
   return {
     ...own,
     solidsDrawnInSteps: async (ms: unknown, layout: { solids?: Parameters<typeof solidsBounds>[0] }) => drawn(ms, layout),
-    solidsImageOn: (d: { bounds: { min: { x: number; y: number }; max: { x: number; y: number } } }, layout: { solidsImage?: unknown }) => {
+    solidsImageOn: async (d: { bounds: { min: { x: number; y: number }; max: { x: number; y: number } } }, layout: { solidsImage?: unknown }) => {
       layout.solidsImage = { href: "data:image/png;base64,AAAA", bounds: d.bounds };
-      return { png: new Uint8Array([137, 80, 78, 71]), rgba: new Uint8Array(4), width: 1, height: 1, bounds: d.bounds };
+      return new Uint8Array([137, 80, 78, 71]);
     },
+    solidsPicture: (d: { bounds: unknown }, png: Uint8Array) => ({ png, rgba: new Uint8Array(4), width: 1, height: 1, bounds: d.bounds }),
   };
 });
 

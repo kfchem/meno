@@ -2223,7 +2223,21 @@ V, as everywhere, and the same from the menus.
   300, 600 or 1200 dpi, 600 unless changed (the maintainer asked for
   sharper pictures in Office, 2026-10-08; it was 300). A picture so large
   that it would come to more than 48 million pixels is made at a lower
-  resolution, its size on the page the same (`pictureDpiFor`).
+  resolution, its size on the page the same (`pictureDpiFor`), and Settings
+  says so under the resolution: "The last copy was too large for 1200 dpi:
+  its picture is at 605 dpi." (`lib/settings/copiedPicture`).
+- An EMF holds the bitmap of molecules in 3D twice: the PNG, for EMF+, and
+  each pixel spelled out, four bytes of it, for GDI. A large protein's EMF
+  came to 190 million bytes so. Windows' clipboard has taken one of 35.9
+  million and refused larger ones, and the copy then went there with no
+  picture. So the GDI bitmap has as many pixels as keep the whole EMF
+  within 35 million bytes - every one, for what comes to less, and never
+  fewer than a million (`lib/chem/emf` `plainSize`) - and the PNG, which
+  EMF+ and Office's clip format show, keeps every pixel. A picture the
+  clipboard refuses all the same leaves the others on it (`clipboard.rs`
+  `put_each`); a copy left with none says "No picture of what was copied is
+  on the clipboard: it can be pasted into Meno, but not as a picture into
+  another program."
 - PDFs and texts' sheets selected go with the rest (docs/PDF.md, *With the
   rest of the page*): in Meno's record, a PDF by its file's SHA-256, as it
   lies, and a text whole; a text's sheet alone also as its words, for

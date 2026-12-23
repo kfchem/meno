@@ -39,9 +39,9 @@ vi.mock("./render3d", async (real) => {
       const bounds = drawing.drawn ? solidsBounds(layout.solids ?? []) : null;
       return bounds ? { canvas: null as unknown as HTMLCanvasElement, bounds, pxPerWorld: 1 } : null;
     },
-    solidsImageOn: (drawn: { bounds: NonNullable<ReturnType<typeof solidsBounds>> }, layout: Parameters<typeof own.solidsImageOn>[1]) => {
+    solidsImageOn: async (drawn: { bounds: NonNullable<ReturnType<typeof solidsBounds>> }, layout: Parameters<typeof own.solidsImageOn>[1]) => {
       layout.solidsImage = { href: "data:image/png;base64,AAAA", bounds: drawn.bounds };
-      return { png: new Uint8Array(4), rgba: new Uint8Array(4), width: 1, height: 1, bounds: drawn.bounds };
+      return new Uint8Array(4);
     },
   };
 });

@@ -12,7 +12,7 @@ import { drawnSmiles } from "./chem/drawnSmiles";
 import { structureOnClipboard } from "./chem/fromClipboard";
 import { openCentresAmong, smilesSaid, withoutStereoOpen, type SmilesDrawn, type StereoOpen } from "./chem/fromSmiles";
 import { leftOutSaid } from "./utils/readNotes";
-import { PICTURE_NOT_MADE, pictureItems } from "./picture";
+import { PICTURE_NOT_COPIED, PICTURE_NOT_MADE, pictureItems } from "./picture";
 import { SolidsNotDrawn } from "../../../lib/chem/layout2d";
 import type { EditorStore } from "./store";
 import type { Drawn } from "./store/types";
@@ -129,7 +129,10 @@ export function useClipboardActions(
           ).catch((e: unknown) => {
             // (its molecules in 3D not drawn: no picture, and said; the structure copied all the same)
             if (e instanceof SolidsNotDrawn) onError(PICTURE_NOT_MADE);
-            else console.warn("the structure is copied without its pictures", e);
+            else {
+              console.warn("the structure is copied without its pictures", e);
+              onError(PICTURE_NOT_COPIED);
+            }
             return [];
           });
       // (a text's sheet alone: its words too, for other programs)
@@ -138,10 +141,12 @@ export function useClipboardActions(
       // (a copy begun since: the clipboard is that one's)
       if (mine !== begun.current) return true;
       await writeClipboard([...clipItems(p), ...words, ...pictures]).catch(async (e: unknown) => {
-        // a picture the system would not take is left out, not the structure
+        // pictures the system took none of are left out, not the structure - and said, as nothing else shows it till a paste
+        // (one of them refused is left out by the app, the others kept: clipboard.rs `put_each`)
         if (!pictures.length) throw e;
         console.warn("the structure is copied without its pictures", e);
         await writeClipboard(clipItems(p));
+        onError(PICTURE_NOT_COPIED);
       });
       return true;
     } catch (e) {
