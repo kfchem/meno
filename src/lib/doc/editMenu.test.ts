@@ -157,14 +157,14 @@ describe("the menu told as the keys go to a field and leave it", () => {
   it("a field taken from the page with the keys in it - a label kept - tells it too, though the web view says nothing of that", () => {
     const { at } = page();
     at.focus(label, "focusin");
-    expect(at.told.at(-1)).toEqual(own);
+    expect(at.told[at.told.length - 1]).toEqual(own);
     // (other parts come and go as it is typed in: nothing new to tell)
     const n = at.told.length;
     at.parts();
     expect(at.told).toHaveLength(n);
     at.focus(body, null);
     at.parts();
-    expect(at.told.at(-1)).toEqual(named);
+    expect(at.told[at.told.length - 1]).toEqual(named);
     expect(at.told).toHaveLength(n + 1);
   });
 
@@ -175,7 +175,7 @@ describe("the menu told as the keys go to a field and leave it", () => {
     at.focus(input, "focusin");
     expect(at.watching()).toBe(1);
     at.focus(body, "focusout");
-    expect([at.watching(), at.told.at(-1)]).toEqual([0, named]);
+    expect([at.watching(), at.told[at.told.length - 1]]).toEqual([0, named]);
     // (a text box the document backs: its undo is the document's)
     at.focus(textarea, "focusin");
     expect(at.watching()).toBe(0);
