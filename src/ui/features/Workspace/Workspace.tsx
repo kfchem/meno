@@ -215,6 +215,7 @@ import PdfColumn from "./components/PdfColumn";
 import { followLink, goBack, isBackKey, linkOnPdf, linkRow, readerOf } from "./components/pdfColumnReader";
 import { boxedPlaced, ordered, selectedPlaced, selectedText, selectedWords, selects } from "./utils/pdfSelection";
 import { runFind } from "./components/pdfFind";
+import { closeTextFind } from "./components/textFinding";
 import { setCanvasPlace } from "./components/wordsDrag";
 import { copyBox, putBox } from "./components/boxDrag";
 import { marksBetween, textOf } from "../../../lib/pdf/text";
@@ -1413,6 +1414,9 @@ function WorkspaceContent({
       } else if (isDeselectKey(e) && st.pdfFind && !menu) {
         // (Esc closes the search of PDFs, wherever the keys are)
         st.setPdfFind(null);
+      } else if (isDeselectKey(e) && st.textFind && !menu) {
+        // (and the search of the text shown, the same way)
+        closeTextFind(store);
       } else if (isDeselectKey(e) && st.columnFilled && !menu) {
         // (then Esc takes the column filling the workspace back beside the canvas)
         st.setColumnFilled(false);

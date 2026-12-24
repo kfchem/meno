@@ -739,6 +739,25 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
 - **A Markdown text is read formatted** (*Markdown*, below), and written
   in its source.
 
+### A shell script
+
+A text is coloured as a shell script where its name ends `.sh`, `.bash`,
+`.slurm`, `.pbs` or `.sge`, and where its first line, `#!`, names a shell
+(one that names
+Python is coloured as Python; one that names anything else is left plain).
+The reader is Meno's own (lib/text/shell), a line at a time, as far as the
+text is read:
+
+- comments, strings in each kind of quote and here-documents, variables,
+  numbers, the shell's reserved words where a command begins, and the name
+  a function is defined by;
+- **the lines a queue reads** are told apart from comments: `#SBATCH` and
+  `#PBS` before the first command, where those queues read them, and `#$`
+  with its option anywhere. One further down is a comment to the queue, and
+  is coloured as one.
+
+Nothing in a script is marked as wrong.
+
 ### Markdown
 
 A text is Markdown when the file it came from was - opened or dropped,
@@ -783,6 +802,13 @@ again.
   between Chinese and Japanese letters, never before a closing mark nor
   after an opening one; a word wider than the column between its
   letters; a line's end in a paragraph a space, a break where it says.
+- **Footnotes** (`[^1]`, and `[^1]: its words`, further lines indented by
+  four columns). The reference is a small raised number, the notes numbered
+  in the order they are first referred to and set at the text's foot under
+  a line. A note nobody refers to is shown after them; a reference with no
+  note stays as typed. The number leads to its note, and an arrow after the
+  note's last words leads back - from their right-click menu, as a link
+  does: no click moves the text.
 - **Links** are followed from their right-click menu alone, as a PDF's
   are (the maintainer, 2026-12-16: as for a PDF's links, 2026-12-15, a
   viewer that jumps to a link at a click made by mistake is a nuisance;

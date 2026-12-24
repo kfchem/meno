@@ -534,6 +534,13 @@ Taken on 2026-10-07:
     closed) eases it back to the width it had. It is the tab's while it is
     open, not saved; hiding the column ends it, and another PDF or text
     shown in it keeps it.
+  - **it is searched** as a PDF read there is: Ctrl/Cmd+F while the column
+    has the keys opens the same field over the text's top (the words
+    selected in it already there), with the same keys and count. A
+    Markdown text read formatted is searched as it reads, its source where
+    that is shown; case does not count, and a space finds a line's end as
+    well. The places are marked on the text, the one gone to more strongly,
+    and found again as the text changes. Esc closes it.
   The small previews on the page, decided on 2026-10-04, are made: each
   text has a sheet on the page with its first lines and its name under it,
   coming as an icon (docs/PDF.md, *A text*).
