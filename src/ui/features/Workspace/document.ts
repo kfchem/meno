@@ -44,7 +44,7 @@ import { editorLayoutOptions } from "./layoutOptions";
 import { talkOf } from "./presenting/printFrames";
 import type { Arrow, ArrowAtomMap, ArrowFormPatch, Atom, Bond, Caption, CaptionBranch, CarriedList, Drawn, Look3D, MarkAt, Model, Molecule3D, PdfItem, PictureItem, PictureToAdd, Plus, Relation, RingFills, CaptionPatch, Ink, InkLook, Shape, ShapePatch, Slide, TextOf, Wire, WorkflowSet, WorkflowStep, WorkspaceText, LostText } from "./store/types";
 import { sha256Hex } from "../../../lib/binary/sha256";
-import { ringKeyOf, ringThere } from "./utils/rings";
+import { circlesOf, ringsRenumbered, ringThere } from "./utils/rings";
 import { addedStacks, freshRecordsId, freshStackId, settledRecords, unmarked } from "./utils/stacks";
 import { inArrowReach, wordsSet, type WordsMark } from "../../../lib/chem/captions";
 import { labelSetOf } from "../../../lib/chem/layout2d";
@@ -1285,10 +1285,16 @@ export function replaceDraggedAtomWith(
   // (its electron-pushing arrows with it: an end on the atom dragged now on
   // the one it was dropped on, and those on a bond that collapsed, or come
   // to point at where they leave, gone - as a delete leaves them)
-  return relationsOn({ ...doc, model: { atoms, bonds } }, doc, new Map([[movingId, targetId]]));
+  const merged = relationsOn({ ...doc, model: { atoms, bonds } }, doc, new Map([[movingId, targetId]]));
+  // (and the fill and the circle of each ring it was in: the ring's still, the atom dropped on in its place)
+  const nowOf = (id: number) => (id === movingId ? targetId : id);
+  return { ...merged, aromaticRings: ringsRenumbered(doc.aromaticRings, nowOf), ...(doc.ringFills ? { ringFills: ringsRenumbered(doc.ringFills, nowOf) } : {}) };
 }
 
 // --- whole-model operations ------------------------------------------------
+
+/** What a drawing opened or added brings of its rings: their fills, and which aromatic ones have a circle. */
+type RingsBrought = Pick<Drawn, "ringFills" | "aromaticRings">;
 
 /**
  * Replaces the content, e.g. opening a file: one undo step for the import. Its counter of ids goes on from past every id the drawing
@@ -1297,7 +1303,7 @@ export function replaceDraggedAtomWith(
  */
 export function replaceModel(
   doc: WorkspaceDocument,
-  given: Model & { relations?: readonly Relation[]; ringFills?: RingFills },
+  given: Model & RingsBrought & { relations?: readonly Relation[] },
   counted = 1,
 ): WorkspaceDocument {
   // (the arrows between atoms a MOL or SD file wrote as data on its atoms: arrows again - utils/relations `linksRead`)
@@ -1326,7 +1332,7 @@ export function replaceModel(
     wires: [],
     nextWorkflowId: 1,
     aromaticEnabled: false,
-    aromaticRings: {},
+    aromaticRings: { ...(next.aromaticRings ?? {}) },
     ringFills: { ...(next.ringFills ?? {}) },
     nextId: Math.max(1, maxId + 1, counted),
   };
@@ -1353,7 +1359,7 @@ function ownIdsFree(model: Model, next: Model): boolean {
  */
 export function appendModel(
   doc: WorkspaceDocument,
-  given: Model & { relations?: readonly Relation[]; ringFills?: RingFills },
+  given: Model & RingsBrought & { relations?: readonly Relation[] },
   keep = false,
 ): WorkspaceDocument {
   if (given.atoms.length === 0 && given.bonds.length === 0) return doc;
@@ -1424,11 +1430,11 @@ export function appendModel(
     // (the bonds each is said to pass behind, on their new ids: one whose bond did not come with it dropped - chem/crossings)
     return crossingsRemapped(b, (id) => bondMap.get(id));
   });
-  // (its rings' fills with it, by its atoms' new ids)
-  const fills = Object.entries(next.ringFills ?? {}).flatMap(([key, color]) => {
-    const ids = key.split("-").map((id) => idMap.get(Number(id)));
-    return ids.every((id) => id != null) ? [[ringKeyOf(ids as number[]), color] as const] : [];
-  });
+  // (its rings' fills and circles with it, by its atoms' new ids)
+  const fills = ringsRenumbered(next.ringFills, (id) => idMap.get(id));
+  // (not on a page whose every aromatic ring has a circle, `aromaticEnabled`: they have theirs there, and one ring named would take it off all the others)
+  const everyRing = doc.aromaticEnabled && !Object.values(doc.aromaticRings).some(Boolean);
+  const circles = everyRing ? {} : ringsRenumbered(next.aromaticRings, (id) => idMap.get(id));
   return {
     ...doc,
     nextId: own ? Math.max(cursor, 1 + Math.max(0, ...idsOf(next))) : cursor,
@@ -1438,7 +1444,8 @@ export function appendModel(
     },
     // (its electron-pushing arrows and arrows between atoms with it, on its atoms' and bonds' new ids)
     ...relationsAdded(doc, next.relations, idMap, bondMap),
-    ...(fills.length ? { ringFills: { ...(doc.ringFills ?? {}), ...Object.fromEntries(fills) } } : {}),
+    ...(Object.keys(fills).length ? { ringFills: { ...(doc.ringFills ?? {}), ...fills } } : {}),
+    ...(Object.keys(circles).length ? { aromaticRings: { ...doc.aromaticRings, ...circles } } : {}),
   };
 }
 
@@ -3257,6 +3264,15 @@ export function setRingEnabled(
 ): WorkspaceDocument {
   if (!!doc.aromaticRings[key] === enabled) return doc;
   return { ...doc, aromaticRings: { ...doc.aromaticRings, [key]: enabled } };
+}
+
+/**
+ * Ring `key`'s circle drawn, or taken off where it has one, every other ring as it is: on a page that gave every aromatic ring a circle
+ * (`aromaticEnabled`), each of the others has its own from here on.
+ */
+export function ringToggled(doc: WorkspaceDocument, key: string): WorkspaceDocument {
+  const on = circlesOf(doc);
+  return { ...doc, aromaticEnabled: false, aromaticRings: { ...doc.aromaticRings, ...on, [key]: !on[key] } };
 }
 
 // --- texts -------------------------------------------------------------------

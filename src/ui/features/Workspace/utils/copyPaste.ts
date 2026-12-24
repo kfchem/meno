@@ -14,7 +14,7 @@ import { refPageOf, relationsWithin } from "./relations";
 import { relationAtoms, relationRead } from "../../../../lib/chem/relation";
 import { withLinkGroups } from "../../../../lib/chem/linkSgroups";
 import { currentForm, inCurrentForm, RECORD } from "../../../../lib/fileForms";
-import { fillsAmong } from "./rings";
+import { circlesOn, fillsAmong, ringKeyReads } from "./rings";
 import { atomsTaken } from "./selection";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { PICTURE_MEDIA, type PictureMedia } from "../../../../lib/picture/image";
@@ -74,10 +74,16 @@ export function partToCopy(drawn: Drawn, sel: Sel, around: number | null): Drawn
       ? fragmentOf(model, around)
       : new Set<number>();
   if (!atoms.size) return null;
-  // (the electron-pushing arrows wholly on it, and the fills of the rings it holds whole, with it)
+  // (the electron-pushing arrows wholly on it, and the fills and the circles of the rings it holds whole, with it)
   const relations = relationsWithin(drawn.relations, model, atoms);
   const fills = fillsAmong(drawn.ringFills, atoms);
-  const part = { ...partOf(model, atoms), ...(relations.length ? { relations } : {}), ...(Object.keys(fills).length ? { ringFills: fills } : {}) };
+  const circles = fillsAmong(drawn.aromaticRings, atoms);
+  const part = {
+    ...partOf(model, atoms),
+    ...(relations.length ? { relations } : {}),
+    ...(Object.keys(fills).length ? { ringFills: fills } : {}),
+    ...(Object.keys(circles).length ? { aromaticRings: circles } : {}),
+  };
   // (words that belong to it go with it, however far from it: utils/tiedCaptions)
   if (!chosen.size) {
     const tied = tiedAmong({ model: drawn, captions: drawn.captions }, atoms);
@@ -230,6 +236,7 @@ export function recordText(part: Drawn): string {
     bonds: part.bonds,
     ...(part.relations?.length ? { relations: part.relations } : {}),
     ...(part.ringFills && Object.keys(part.ringFills).length ? { ringFills: part.ringFills } : {}),
+    ...(part.aromaticRings && Object.keys(part.aromaticRings).length ? { aromaticRings: part.aromaticRings } : {}),
     ...(part.arrows?.length ? { arrows: part.arrows } : {}),
     ...(part.pluses?.length ? { pluses: part.pluses } : {}),
     ...(part.captions?.length ? { captions: part.captions } : {}),
@@ -364,6 +371,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     bonds?: unknown;
     relations?: unknown;
     ringFills?: unknown;
+    aromaticRings?: unknown;
     arrows?: unknown;
     pluses?: unknown;
     captions?: unknown;
@@ -558,17 +566,17 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     return (k ? { ...rest, config: k } : rest) as T;
   };
   // (a ring's fill where its key and its colour read)
-  const ringFills = Object.fromEntries(
-    Object.entries(r.ringFills && typeof r.ringFills === "object" ? (r.ringFills as Record<string, unknown>) : {}).filter(
-      ([key, color]) => /^\d+(-\d+){2,}$/.test(key) && key.split("-").every((id) => ids.has(Number(id))) && isColour(color),
-    ),
-  ) as Record<string, string>;
+  const byRing = (v: unknown) => Object.entries(v && typeof v === "object" ? (v as Record<string, unknown>) : {}).filter(([key]) => ringKeyReads(key, ids));
+  const ringFills = Object.fromEntries(byRing(r.ringFills).filter(([, color]) => isColour(color))) as Record<string, string>;
+  // (and which rings have a circle, those said to: a workspace's file says of others that they have none)
+  const aromaticRings = circlesOn(Object.fromEntries(byRing(r.aromaticRings).filter(([, on]) => on === true)) as Record<string, boolean>);
   return {
     // (a flat drawing kept for *Draw flat* to give back, where each part of it is whole: utils/flatMemory)
     atoms: atoms.map((a) => flatKeptRead(withNumber(withSide(withCentreKept(withMagnified(withStack(withRead(withColours(withMarks({ r: 0.9, ...a }, ["chargeAt", "stereoAt"])))))))), "atom") as Atom),
     bonds: crossingsHeld({ atoms: [], bonds: bonds.map((b) => flatKeptRead(withBondKept(withCrossingsRead(withRead(withColours(withMarks(b, ["stereoAt"]))))), "bond")) as Bond[] }).bonds,
     ...(relations.length ? { relations } : {}),
     ...(Object.keys(ringFills).length ? { ringFills } : {}),
+    ...(Object.keys(aromaticRings).length ? { aromaticRings } : {}),
     ...(arrows.length ? { arrows } : {}),
     ...(pluses.length ? { pluses } : {}),
     ...(captions.length ? { captions } : {}),
