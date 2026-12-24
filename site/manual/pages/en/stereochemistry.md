@@ -52,7 +52,8 @@ After each edit, Meno reads the structures it touched again. Where the edit turn
 - "C2: S, now marked unknown" - the drawing now says it is not known;
 - "C2: S, now unclear: " and why - its wedges are there, but say nothing that can be read;
 - "C2: now R" - stated again;
-- "Every stereocentre inverted: the mirror image" - every one of a structure at once.
+- "Every stereocentre inverted: the mirror image" - every one of a structure at once;
+- "This ring is now read as drawn in perspective: 3 stereocentres are given by it." - a chair or a Haworth ring you drew by hand, or read from a scan, that lay aslant and gave no configuration there: turned level, it gives one. If you did not mean that, ⌘Z (Ctrl+Z on Windows) takes the turn back; turning the ring back by hand does not, as it keeps what it was read as.
 
 A double bond is named by its two atoms, as "C4=C5", with E and Z in the same words. There is no mark for what you changed by hand on the bond itself - a wedge made hashed, made plain, turned about: its letter changes, and that is all. The mark asks nothing: the drawing stays as you made it. The mark stays until you edit that structure again; ⌘Z (Ctrl+Z on Windows) gives back the configuration, and the mark goes with the change. A structure that has a mark already keeps one, which lists the changes first.
 
