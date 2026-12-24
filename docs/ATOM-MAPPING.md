@@ -722,7 +722,10 @@ schemes on one page each start at 1.
     structures too, while the page holds no more structures like the map's
     than those arrows have; an arrow with nothing at its ends keeps one in
     no other case. A page on which nothing was pasted opens with its maps
-    as they were saved, and nothing is said, but for this one case.
+    as they were saved, and nothing is said, but for this one case. A first
+    arrow drawn anew five bonds or more from its structures, or with its
+    product two bonds off its line, may not be told from the copy's: its map
+    is then left out, and said, and in a few pages the copy's arrow keeps it.
   - **An arrow copied alone** and taken to other compounds has the first's
     map as well, and once the first's arrow is deleted it is the only one.
     Whether it is that copy or the first's own, moved, the page does not
@@ -731,10 +734,14 @@ schemes on one page each start at 1.
     it stands between others: at both its ends another structure is nearer
     than the map's own there by half a bond or more, and it does not stand
     at those two turned about, or on one side it takes the map's own and on
-    the other none of them. A reagent written over or under it is at neither
-    end, however near. A page that a release before this one opened
-    and saved again has its arrows numbered anew, and no longer says that
-    one is gone.
+    the other none of them. A reagent written over or under an arrow that
+    takes the map's own on both sides is at neither end, however near; past
+    them, a compound an arrow lies over is one it was put to. Not told, and
+    so its map stays with nothing said: one left within about five bonds of
+    the first's row whose own arrow was moved two bonds or less, and some of
+    those put down over a new compound. A page that a release before this
+    one opened and saved again has its arrows numbered anew, and no longer
+    says that one is gone.
   - **Else it is in doubt**, and the
     map is left out, and said, and the
     arrow offers *Atom map*: the first's map too, where its structures and

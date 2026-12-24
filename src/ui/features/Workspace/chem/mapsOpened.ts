@@ -257,13 +257,16 @@ export function mapsOfOwnArrows(drawn: Drawn): Drawn {
   }
   // (an arrow that may be a copy of the first's, taken to other structures, the first's deleted since: one drawn before it is gone from the
   //  page, and it stands between others, turned about or not, or leads from the map's own on one side to what is none of the map's on the
-  //  other. A reagent over it is at neither end, however near)
+  //  other. A reagent over it is at neither end, however near, where the arrow takes the map's own on both sides, turned about or not:
+  //  over a new compound a bond or two away the arrow stands as over a reagent)
   const given = new Set((drawn.arrows ?? []).flatMap((a) => (a.id > 0 ? [a.id] : [])));
   const oneGone = (a: Mapped) => [...given].filter((id) => id < a.id).length < a.id - 1;
   const atOthers = (a: Mapped) => {
-    const over = new Set(reactionRoles(model, a, pluses, NOMINAL_BOND_LENGTH).reagents.flat());
+    const at = takes(a);
+    const atOwn = ["its own", "the other side's"].some((one) => at.every((of) => of === one));
+    const over = new Set(atOwn ? reactionRoles(model, a, pluses, NOMINAL_BOND_LENGTH).reagents.flat() : []);
     const [asDrawn, turned] = [false, true].map((about) => leadsAtEnds(a, model, about, over));
-    return (Math.max(...asDrawn) < -NEARER && Math.min(...turned) < -NEARER) || (takes(a).includes("its own") && takes(a).includes("others"));
+    return (Math.max(...asDrawn) < -NEARER && Math.min(...turned) < -NEARER) || (at.includes("its own") && at.includes("others"));
   };
   const reused = new Set(mapped.flatMap((a) => (oneGone(a) && here(a) && mapStanding(a, model) !== "changed" && atOthers(a) ? [a.id] : [])));
   const marks = numbersPlaced(loose, model);

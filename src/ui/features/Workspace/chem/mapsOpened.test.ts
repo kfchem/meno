@@ -318,6 +318,25 @@ describe("a copy's arrow drawn before the first's, or put between other structur
     expect([two.whose, two.left]).toEqual([["none", "none"], 2]);
   });
 
+  it("nor where it was put down past the reaction, over or under what was drawn there, a bond or two from it: that is no reagent of the map's", () => {
+    for (const up of [1, -1]) {
+      for (const bonds of [1, 1.5, 2]) {
+        for (const from of [0, 1.8]) {
+          const page = near(300, (file, copy) => {
+            others(copy);
+            // (the arrow four bonds on from the enol, one compound by its point and the other away from both)
+            const [point, compound] = [30, copy.slice(0, 4)];
+            const by = [point - from - Math.max(...compound.map((a) => a.x)), up > 0 ? -bonds * 1.8 - Math.max(...compound.map((a) => a.y)) : bonds * 1.8 - Math.min(...compound.map((a) => a.y))];
+            for (const a of compound) [a.x, a.y] = [a.x + by[0], a.y + by[1]];
+            for (const a of copy.slice(4)) a.y += 60;
+            file.arrows = [{ ...file.arrows[1], x: point - 3.6, y: 0 }];
+          });
+          expect([page.whose, page.left], `${up}, ${bonds}, ${from}`).toEqual([["none"], 1]);
+        }
+      }
+    }
+  });
+
   it("the arrow of a reaction itself, moved off its structures or turned about between them, or taken to others with no arrow gone from the page: its map stays", () => {
     const alone = (change: (arrow: Saved["arrows"][number], file: Saved) => void) =>
       near(300, (file, copy) => {
