@@ -5,7 +5,7 @@
  * nothing of which places are open or how many ways they go: that is Meno's.
  */
 import { automorphismGroup, identityKey, type IdentityInput } from "../../../../lib/chem/identity";
-import { decidesAny, decidingOf, decidingWaited, firstWayOf, isomersOf, type Deciding, type Stereoisomer } from "../../../../lib/chem/isomers";
+import { decidesAny, decidingWaited, firstWayOf, isomersOf, openDeciding, type Deciding, type Stereoisomer } from "../../../../lib/chem/isomers";
 import { tiesOf } from "../../../../lib/chem/perception/stereo/ties";
 import { parity } from "../../../../lib/chem/perception/stereo/geometry";
 import { symmetryOrbits } from "../../../../lib/chem/perception/symmetry";
@@ -65,21 +65,27 @@ export function countOf(read: BlocksRead): { count: number } | { upTo: number } 
   return "tooMany" in counted ? { upTo: counted.tooMany } : { count: counted.isomers.length };
 }
 
-/** The open places of each structure read whose choice changes the compound (lib/chem/isomers `decidingOf`), found once and kept. */
+/** The open places of each structure read whose choice changes the compound (lib/chem/isomers `openDeciding`), found once and kept. */
 const decidingKept = new WeakMap<BlocksRead, Deciding | null>();
 function decidingFor(read: BlocksRead): Deciding | null {
-  if (!decidingKept.has(read)) decidingKept.set(read, decidingOf(read.input));
+  if (!decidingKept.has(read)) decidingKept.set(read, openDeciding(read.input));
   return decidingKept.get(read)!;
 }
 
-/** `decidingFor`, the page given back between every few identities written (`pause`): kept for `leftByMeno` to read. */
+/** `decidingFor`, the page given back before it and after (`pause`): kept for `leftByMeno` to read. */
 export async function decidingAwaited(read: BlocksRead, pause: () => Promise<void>): Promise<void> {
   if (!decidingKept.has(read)) decidingKept.set(read, await decidingWaited(read.input, pause));
 }
 
-/** `decidingFor`, worked out off the page within `within` ms (./decidingOff), refused past them, dropped where who asks leaves (`signal`): kept for `leftByMeno` to read. */
+/**
+ * `decidingFor`, worked out off the page within `within` ms (./decidingOff), refused past them - and where the symmetry it is told by was
+ * not worked out in full (`cut`): no count is given then - dropped where who asks leaves (`signal`): kept for `leftByMeno` to read.
+ */
 export async function decidingWithin(read: BlocksRead, within: number, signal?: AbortSignal): Promise<void> {
-  if (!decidingKept.has(read)) decidingKept.set(read, await decidingOff(read.input, within, signal));
+  if (decidingKept.has(read)) return;
+  const found = await decidingOff(read.input, within, signal);
+  if (found?.cut) throw new Error("which of its open places decide was not worked out in full");
+  decidingKept.set(read, found);
 }
 
 /**
@@ -125,7 +131,7 @@ export function leftByMeno(molblocks: readonly string[], read: BlocksRead, every
     return out;
   };
   let handed = false;
-  // (which places decide, by witnesses - never the whole count, which only the number of stereoisomers needs)
+  // (which places decide, by its symmetry - never the count, which only the number of stereoisomers needs)
   const deciding = every ? null : decidingFor(read);
   const decides = (c: ReturnType<typeof candidates>[number]): boolean => {
     if (!deciding) return true;
@@ -166,7 +172,7 @@ export function leftByMeno(molblocks: readonly string[], read: BlocksRead, every
 
 /**
  * Whether a structure read leaves open some stereo whose choice changes the compound - `leftByMeno`'s centres and double bonds, not
- * none - asked without the whole count where it is not already known (lib/chem/isomers `decidesAny`).
+ * none - asked without the count (lib/chem/isomers `decidesAny`).
  */
 export function leavesOpen(molblocks: readonly string[], read: BlocksRead): boolean {
   if (decidingKept.has(read)) return anyLeft(leftByMeno(molblocks, read).left);

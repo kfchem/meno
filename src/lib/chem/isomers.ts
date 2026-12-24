@@ -12,7 +12,7 @@
  */
 import { hydrogensFolded } from "./perception/fold";
 import { candidates } from "./perception/stereo/candidates";
-import { identity, type IdentityInput } from "./identity";
+import { identity, placesOpen, type IdentityInput } from "./identity";
 import { LONE_PAIR, tiesOf, volumeOfThree, type Tie } from "./perception/stereo/ties";
 import { ringSystemsOf, sharesThreeAtoms, SMALL_RING, smallestRings } from "./perception/rings";
 import { cageAtoms } from "./perception/cages";
@@ -41,6 +41,9 @@ type Place = { atoms?: readonly number[]; bond?: number; ends?: readonly [number
  * ring atoms of 1,4-dimethylcyclohexane) is one.
  */
 export type Deciding = { atoms: number[]; bonds: number[]; runs: [number, number][] };
+
+/** `Deciding` as `openDeciding` tells it: `cut` where a search ran out of steps, and some of the places may decide nothing. */
+export type OpenDeciding = Deciding & { cut?: true };
 
 /** What is said where a cage or a bridged system is left open (`isomersOf`): what the structure has, not how it is counted. */
 export const NOT_COUNTED_CAGE = "Its stereoisomers are not counted: a cage or a bridged ring system in it has a configuration not given";
@@ -302,11 +305,11 @@ export function firstWayOf(input: IdentityInput): Stereoisomer | null {
  * count: a place decides where some way of giving the others has it turned alone write another identity. First the first way
  * against each place turned alone from it (n + 1 identities: every place of an ordinary molecule settled); then, for the places
  * still without a witness only, the ways one turn away from the first, then the rest in order, each against the same way with that
- * place turned; a place with no witness after every way decides nothing - the longest case, every way written. With `first`, it
- * stops at the first witness. Yields how many identities it has written in all, after each it writes, for `decidingWaited` to pause;
- * returns null where `isomersOf` would not count (a cage left open, past `most` ways: every candidate open).
+ * place turned; a place with no witness after every way decides nothing - the longest case, every way written. Null where `isomersOf`
+ * would not count: a cage left open, or past `most` ways - a way for every candidate, an isopropyl's CH among them. What the page asks
+ * is `openDeciding`, which writes none; this is what that is held to.
  */
-function* witnesses(input: IdentityInput, most: number, first: boolean): Generator<number, Deciding | null> {
+export function decidingOf(input: IdentityInput, most = ASSIGNMENTS_TRIED): Deciding | null {
   const g = hydrogensFolded(input);
   const tied = tiedPlaces(g, openPlaces(g));
   if ("notCounted" in tied) return null;
@@ -314,81 +317,69 @@ function* witnesses(input: IdentityInput, most: number, first: boolean): Generat
   const ways = 2 ** open.length;
   if (ways > most) return null;
   const texts = new Map<number, string>();
-  let written = 0;
   const textOf = (way: number) => {
     const known = texts.get(way);
     if (known != null) return known;
     const t = identity(open.reduce((h, o, k) => o.set(h, (way & (1 << k)) === 0), base)).text;
     texts.set(way, t);
-    written++;
     return t;
   };
   const without = new Set(open.keys());
-  const tryAt = function* (way: number) {
-    for (const k of [...without]) {
-      const before = written;
-      if (textOf(way) !== textOf(way ^ (1 << k))) without.delete(k);
-      if (written !== before) yield written;
-      if (first && without.size < open.length) return;
-    }
-  };
   const order = [0, ...open.map((_, k) => 1 << k)];
   for (let way = 1; way < ways; way++) if (way & (way - 1)) order.push(way);
   for (const way of order) {
-    if (!without.size || (first && without.size < open.length)) break;
-    yield* tryAt(way);
+    if (!without.size) break;
+    for (const k of [...without]) if (textOf(way) !== textOf(way ^ (1 << k))) without.delete(k);
   }
+  return decidingAmong(open.filter((_, k) => !without.has(k)));
+}
+
+/** The places `open` as `Deciding` lists them. */
+function decidingAmong(open: readonly Open[]): Deciding {
   const deciding: Deciding = { atoms: [], bonds: [], runs: [] };
-  open.forEach((o, k) => {
-    if (without.has(k)) return;
-    deciding.atoms.push(...(o.of.atoms ?? []));
-    if (o.of.bond != null) deciding.bonds.push(o.of.bond);
-    if (o.of.ends) deciding.runs.push(o.of.ends[0] < o.of.ends[1] ? [o.of.ends[0], o.of.ends[1]] : [o.of.ends[1], o.of.ends[0]]);
-  });
+  for (const { of } of open) {
+    deciding.atoms.push(...(of.atoms ?? []));
+    if (of.bond != null) deciding.bonds.push(of.bond);
+    if (of.ends) deciding.runs.push(of.ends[0] < of.ends[1] ? [of.ends[0], of.ends[1]] : [of.ends[1], of.ends[0]]);
+  }
   deciding.atoms.sort((p, q) => p - q);
   deciding.bonds.sort((p, q) => p - q);
   return deciding;
 }
 
-/** How many identities `witnesses` writes between two pauses of `decidingWaited`. */
-const PAUSE_EVERY = 32;
+/**
+ * The open places of `input` whose choice changes the compound (`Deciding`), told by the structure's symmetry (./identity `placesOpen`,
+ * the one answer to "is a configuration missing here?": docs/CIP.md, *Open places*), each set of tied centres as one place. No
+ * stereoisomer is written, so the number of ways is no limit: a peptide of two hundred residues with every centre given leaves none
+ * open, its Val's and Leu's isopropyl CH being no places. The same places as `decidingOf` finds by writing them. Null where `isomersOf`
+ * would not count a cage left open; `cut` where the symmetry was not worked out in full.
+ */
+export function openDeciding(input: IdentityInput): OpenDeciding | null {
+  const g = hydrogensFolded(input);
+  const tied = tiedPlaces(g, openPlaces(g));
+  if ("notCounted" in tied) return null;
+  const places = placesOpen(g);
+  const isOpen = ({ atoms, bond, ends }: Place) =>
+    atoms ? atoms.some((at) => places.centre(at) === "open") : ends ? places.bond(ends[0], ends[1]) === "open" : bond != null && places.bond(g.bonds[bond].a, g.bonds[bond].b) === "open";
+  const left = tied.open.filter((o) => isOpen(o.of));
+  return { ...decidingAmong(left), ...(left.length && !places.complete ? { cut: true as const } : {}) };
+}
 
-/** The open places of `input` whose choice changes the compound (`witnesses`), or null where every candidate stays open. */
-export function decidingOf(input: IdentityInput, most = ASSIGNMENTS_TRIED): Deciding | null {
-  const run = witnesses(input, most, false);
-  for (let step = run.next(); ; step = run.next()) if (step.done) return step.value;
+/** `openDeciding`, `pause` awaited before it and after: the caller's thread given back, or the answer given up where `pause` throws. */
+export async function decidingWaited(input: IdentityInput, pause: () => Promise<void>): Promise<OpenDeciding | null> {
+  await pause();
+  const found = openDeciding(input);
+  await pause();
+  return found;
 }
 
 /**
- * `decidingOf`, awaiting `pause` after every `PAUSE_EVERY` identities written - and, with `slice`, after the first identity written
- * once `slice` ms have gone by since the last pause: the caller's thread is given back meanwhile, a large structure's identities each
- * long in the writing never holding it for many of them.
+ * Whether any place left open decides the compound (`openDeciding`'s not empty). Where that does not count, every candidate stays open
+ * (chem/menoIsomers): yes.
  */
-export async function decidingWaited(input: IdentityInput, pause: () => Promise<void>, most = ASSIGNMENTS_TRIED, slice?: number): Promise<Deciding | null> {
-  const run = witnesses(input, most, false);
-  let paused = 0;
-  let since = slice == null ? 0 : performance.now();
-  for (let step = run.next(); ; step = run.next()) {
-    if (step.done) return step.value;
-    const due = Math.floor(step.value / PAUSE_EVERY) > Math.floor(paused / PAUSE_EVERY) || (slice != null && performance.now() - since >= slice);
-    if (!due) continue;
-    await pause();
-    paused = step.value;
-    if (slice != null) since = performance.now();
-  }
-}
-
-/**
- * Whether any place `isomersOf` leaves open decides the compound (its `deciding` not empty): `witnesses` stopped at the first.
- * Where `isomersOf` would not count, every candidate stays open (chem/menoIsomers): yes.
- */
-export function decidesAny(input: IdentityInput, most = ASSIGNMENTS_TRIED): boolean {
-  const run = witnesses(input, most, true);
-  for (let step = run.next(); ; step = run.next()) {
-    if (!step.done) continue;
-    const d = step.value;
-    return !d || d.atoms.length + d.bonds.length + d.runs.length > 0;
-  }
+export function decidesAny(input: IdentityInput): boolean {
+  const d = openDeciding(input);
+  return !d || d.atoms.length + d.bonds.length + d.runs.length > 0;
 }
 
 /** The places the candidates leave open in `g` (a structure with its plain hydrogens folded in), each as how to give it one way or the other. */

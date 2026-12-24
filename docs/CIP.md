@@ -335,8 +335,18 @@ docs/EDITOR-2D.md).
   or charged, so a phosphate diester's P is no place (*Which structures are
   the same*, docs/WORKFLOWS-FOUNDATION.md).
 
-No stereoisomer is written to find it. It is checked against Meno's count
-of stereoisomers (lib/chem/isomers `decidingOf`): the open places are the
+No stereoisomer is written to find it, so the size of the structure is no
+limit: two groups that are chains with no ring and no configuration in
+them - an isopropyl's methyls, a branched ester's arms - are told alike by
+their classes, with no search, and the rest by a search that follows an
+atom alike one way only. The page's notice of what a pasted structure
+leaves open asks it (lib/chem/isomers `openDeciding`, a cage's tied
+bridgeheads as one place): a peptide of two hundred residues with every
+centre given leaves none open. Where the symmetry was not worked out in
+full, no number is told, and that is said.
+
+It is checked against Meno's count of stereoisomers (lib/chem/isomers
+`decidingOf`): the open places are the
 places whose two ways make two compounds, on every figure the figure
 reader's tests read, as read and with nothing read, wherever the count
 counts.

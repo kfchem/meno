@@ -45,7 +45,7 @@ class Held {
   }
   async answer(q: Asked): Promise<void> {
     await Promise.resolve();
-    const data = this.kind === "deciding" ? { deciding: await decidingWaited(q.input as unknown as IdentityInput, async () => undefined, undefined, 0) } : { layout: layout2D((q.apart ?? q.input)!) };
+    const data = this.kind === "deciding" ? { deciding: await decidingWaited(q.input as unknown as IdentityInput, async () => undefined) } : { layout: layout2D((q.apart ?? q.input)!) };
     if (!this.ended) this.onmessage?.({ data: { id: q.id, ok: true, ...data } } as MessageEvent);
   }
   terminate(): void {

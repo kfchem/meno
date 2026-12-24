@@ -100,7 +100,7 @@ describe("the worker that decides places", () => {
       expect(await ask({ id, input: smilesInput(smiles), until: Date.now() + 60_000 })).toEqual({ id, ok: true, deciding: decidingOf(smilesInput(smiles)) });
   });
 
-  it("gives it up past its time, at the first identity written, and says it was late - not that it failed", async () => {
+  it("gives it up past its time, and says it was late - not that it failed", async () => {
     const ask = await workerScope();
     const { NOT_IN_TIME } = await import("./decidingOff");
     expect(await ask({ id: 3, input: smilesInput("CC(O)CC"), until: Date.now() - 1 })).toEqual({ id: 3, ok: false, error: NOT_IN_TIME });
@@ -119,9 +119,14 @@ describe("what a structure leaves open, read within a time", () => {
     await vi.waitFor(() => expect(made[0]?.posted).toHaveLength(1));
     made[0].answer(0, { ok: true, deciding: { atoms: [1], bonds: [], runs: [] } });
     expect((await read).left.atoms).toEqual([1]);
-    const late = openStereo(null, [BUTANOL], undefined, undefined, undefined, 3000);
+    // (and where the symmetry was not worked out in full: no count is told)
+    const cut = openStereo(null, [BUTANOL], undefined, undefined, undefined, 3000);
     await vi.waitFor(() => expect(made[0].posted).toHaveLength(2));
-    made[0].answer(1, { ok: false, late: true });
+    made[0].answer(1, { ok: true, deciding: { atoms: [1], bonds: [], runs: [], cut: true } });
+    await expect(cut).rejects.toThrow("Meno did not read it in time");
+    const late = openStereo(null, [BUTANOL], undefined, undefined, undefined, 3000);
+    await vi.waitFor(() => expect(made[0].posted).toHaveLength(3));
+    made[0].answer(2, { ok: false, late: true });
     await expect(late).rejects.toThrow("Meno did not read it in time");
     expect(onPage).not.toHaveBeenCalled();
   });
