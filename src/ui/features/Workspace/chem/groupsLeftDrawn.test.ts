@@ -388,6 +388,25 @@ describe("what is put on part of a group", () => {
     expect(labels(p.model())).toEqual({});
   });
 
+  it("a centre marked as arranged no way that was given holds nothing: SF4Cl drawn out is written again, which says no more of it", async () => {
+    // (2-(SF4Cl)ethanol, its label drawn out: S 1, and which of its atoms are across from each other not given)
+    const ethanol = drawn("CCCO");
+    const label: Model = { ...ethanol, atoms: ethanol.atoms.map((a) => (a.id === 1 ? { ...a, el: "SF4Cl" } : a)) };
+    const out = expandAbbreviation({ ...createWorkspaceDocument().getState(), model: label, nextId: 100 }, 1).model;
+    expect([...readMarks(out).atoms.keys()]).toEqual([1]);
+    for (const how of ["auto", "byName"] as const) {
+      const p = pageOf(out);
+      expect(await p.clean(how)).toBeNull();
+      expect(labels(p.model())).toEqual({ 1: "SF4Cl" });
+      expect(readMarks(p.model()).atoms.size).toBe(0);
+    }
+    // (an arrow to one of its F's does hold it)
+    const f = out.atoms.find((a) => a.el === "F")!.id;
+    const p = pageOf(out, { relations: [electrons({ atom: 4 }, { atom: f })] });
+    expect(await p.clean()).toBeNull();
+    expect(labels(p.model())).toEqual({});
+  });
+
   it("a label with a mark that stands stays that label, which the mark is about; asked for every one drawn out, that is said", async () => {
     const m = drawn("CCCCCCCCCC");
     const ph = unsureAtom({ ...m, atoms: m.atoms.map((a) => (a.id === 1 ? { ...a, el: "Ph" } : a)) }, 1);

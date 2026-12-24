@@ -448,8 +448,8 @@ describe("Alike across the arrow: the skeleton both structures share held where 
   // phenylalanine's methyl ester, its amine protected, the group drawn out for the atom map: the product comes out with ten of the thirteen
   // atoms they share elsewhere than they lie in the starting material
   const PROTECTION = ["N[C@@H](Cc1ccccc1)C(=O)OC", "N([C@@H](Cc1ccccc1)C(=O)OC)C(=O)OC(C)(C)C"];
-  // a mesylate displaced by cyanide with inversion: seven carbons kept, the centre the other hand
-  const INVERSION = ["CCCCC[C@@H](C)OS(C)(=O)=O", "CCCCC[C@H](C)C#N"];
+  // a mesylate displaced by cyanide with inversion: eight carbons kept, the centre the other hand
+  const INVERSION = ["CCCCC[C@@H](CC)OS(C)(=O)=O", "CCCCC[C@H](CC)C#N"];
   // a ketone reduced, then the alcohol made the chloride: one skeleton through two steps
   const ONE_SKELETON = ["CC(c1ccc(CC(C)C)cc1)=O", "CC(c1ccc(CC(C)C)cc1)O", "CC(c1ccc(CC(C)C)cc1)Cl"];
   // a ring ketone widened to a seven-ring lactone: the ring is another ring, and what is left beside it is less than half the product
@@ -466,12 +466,12 @@ describe("Alike across the arrow: the skeleton both structures share held where 
   });
 
   it("a centre inverted keeps its carbons at their places, its wedge a hash: the product's own configuration", async () => {
-    const { model, arrows, ids } = schemeOf(INVERSION, [7]);
+    const { model, arrows, ids } = schemeOf(INVERSION, [8]);
     const own = await cleaned(model, arrows, OWN);
     const alike = await cleaned(model, arrows, ALIKE);
     expect(alike.said).toBeNull();
-    expect(liesAsBefore(own.model, ids[1], ids[0], 7)).toBe(3);
-    expect(r3(offAlike(alike.model, ids[1], ids[0], 7))).toBe(0);
+    expect(liesAsBefore(own.model, ids[1], ids[0], 8)).toBe(3);
+    expect(r3(offAlike(alike.model, ids[1], ids[0], 8))).toBe(0);
     expect(identityOf(alike.model, 101)).toBe(identityOf(own.model, 101));
     const wedge = (from: number) => pieceOf(alike.model, from).bonds.flatMap((b) => (b.stereo ? [b.stereo] : []));
     expect([wedge(1).length, wedge(101).length]).toEqual([1, 1]);
@@ -509,7 +509,7 @@ describe("Alike across the arrow: the skeleton both structures share held where 
 describe("Alike across the arrow: the skeleton held whatever else the two structures are drawn with", () => {
   // the skeletons these reactions keep, written first: an epoxide opened to its trans diol; a mesylate displaced with inversion
   const EPOXIDE = ["C[C@]12CC[C@@H](C(C)=C)C[C@H]1O2", "C[C@]12CC[C@@H](C(C)=C)C[C@@H]1O.O2"];
-  const INVERSION = ["CCCCC[C@@H](C)OS(C)(=O)=O", "CCCCC[C@H](C)C#N"];
+  const INVERSION = ["CCCCC[C@@H](CC)OS(C)(=O)=O", "CCCCC[C@H](CC)C#N"];
 
   /** `m` with the H of each centre whose one wedge is on another bond drawn, in the widest gap about the centre, and the wedge moved onto it: the same compound. */
   const hydrogensDrawn = (m: Model): Model => {
@@ -548,8 +548,8 @@ describe("Alike across the arrow: the skeleton held whatever else the two struct
     // (all but the epoxide's own O, which stands elsewhere as an alcohol's; closed again, another ring system is made, and nothing held)
     ["an epoxide opened", EPOXIDE, 11, 10],
     ["the ring closed again", [...EPOXIDE].reverse(), 11, 9],
-    ["a centre inverted", INVERSION, 7, 7],
-    ["and back", [...INVERSION].reverse(), 7, 7],
+    ["a centre inverted", INVERSION, 8, 8],
+    ["and back", [...INVERSION].reverse(), 8, 8],
   ] as [string, string[], number, number][])("its centres' H's drawn, which Clean-up takes away, are its centres' own again: %s, every configuration as it was", async (_name, smiles, n, held) => {
     const { plain, model, arrows, ids } = withHydrogens(smiles, n);
     const own = await cleaned(model, arrows, OWN);

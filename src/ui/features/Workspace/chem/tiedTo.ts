@@ -11,6 +11,7 @@ import { mapAtoms, mapShows, mapStanding } from "./atomMap";
 import type { Relation } from "../../../../lib/chem/relation";
 import type { Arrow, Model, RingFills } from "../store/types";
 import { signedAtoms } from "../utils/drawnLink";
+import { ARRANGED } from "../utils/arrangement";
 import { ON_ANOTHER } from "../utils/layoutMarks";
 import { readMarks, readMarksShown } from "../utils/readMarks";
 import { circlesOn, ringThere } from "../utils/rings";
@@ -40,10 +41,10 @@ export function tiedOn(page: {
   const rings = [...Object.keys(page.ringFills ?? {}), ...Object.keys(circlesOn(page.aromaticRings))].flatMap((key) => (ringThere(page.model, key) ? [new Set(key.split("-").map(Number))] : []));
   if (rings.length) for (const b of page.model.bonds) if (rings.some((ring) => ring.has(b.a) && ring.has(b.b))) bonds.set(b.id, "mark");
   // (a mark while it is shown: a part changed since has none, and one said to be checked against its figure shows none - but not the layout's own on an atom lying on another, which a new layout
-  //  answers, nor an H's)
+  //  answers, nor one of an arrangement nobody gave, which a label - SF4Cl - says no more of, nor an H's)
   if ([...page.model.atoms, ...page.model.bonds].some((x) => x.unsure)) {
     const marks = readMarksShown(page.model, readMarks(page.model));
-    for (const a of page.model.atoms) if (marks.atoms.has(a.id) && a.el !== "H" && !a.unsure!.as.startsWith(ON_ANOTHER)) atoms.set(a.id, "mark");
+    for (const a of page.model.atoms) if (marks.atoms.has(a.id) && a.el !== "H" && ![ON_ANOTHER, ARRANGED].some((own) => a.unsure!.as.startsWith(own))) atoms.set(a.id, "mark");
     for (const id of marks.bonds.keys()) bonds.set(id, "mark");
   }
   for (const why of ["orbital", "arrow"] as const)

@@ -2698,13 +2698,14 @@ chem/tiedTo):
   read, a single bond drawn bold, hashed or dashed. The mark while the page
   shows it (utils/readMarks): a part changed since has none, and one said
   to be checked against its figure shows none; and Clean-up's own on an
-  atom that lay on another holds nothing, for the new layout answers it. A
-  mark that stands goes on standing where Clean-up draws the wedge of a
-  centre on another of its bonds: the structure is the one that was read
-  (document `relayout`). A group all of one look is written,
-  and its label takes it; a label drawn out gives its colour and highlight
-  to the atoms and bonds it becomes (document `writtenAsLabels`,
-  `expandAbbreviation`).
+  atom that lay on another holds nothing, for the new layout answers it,
+  nor does one of an arrangement nobody gave, for a label says none either
+  (SF4Cl drawn out is written SF4Cl again). A mark that stands goes on
+  standing where Clean-up draws the wedge of a centre on another of its
+  bonds: the structure is the one that was read (document `relayout`). A
+  group all of one look is written, and its label takes it; a label drawn
+  out gives its colour and highlight to the atoms and bonds it becomes
+  (document `writtenAsLabels`, `expandAbbreviation`).
 
 A label on the page with any of these goes into no larger one: Boc with an
 arrow on it, on an N, stays Boc and does not become NHBoc. It is judged as
