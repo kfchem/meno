@@ -414,6 +414,27 @@ describe("a bridged system drawn bond by bond, a bold bond its near edge (norbor
     }
   });
 
+  it("reads norbornane-2,3-diol hydrogen bonded twice to a carboxylic acid as without the hydrogen bonds: they close no ring", () => {
+    const d = engineDrawn("O[C@@H]1[C@H](O)[C@H]2CC[C@@H]1C2");
+    const cage = marked(stripped(d), nearest(d));
+    const acid = stripped(engineDrawn("CC(=O)O"));
+    const n = cage.atoms.length;
+    const right = Math.max(...cage.atoms.map((a) => a.x)) - Math.min(...acid.atoms.map((a) => a.x)) + 3;
+    const atoms = [...cage.atoms, ...acid.atoms.map((a) => ({ ...a, x: a.x + right }))];
+    const bonds = [...cage.bonds, ...acid.bonds.map((b) => ({ ...b, a: b.a + n, b: b.b + n }))];
+    const oxygens = atoms.flatMap((a, i) => (a.el === "O" ? [i] : []));
+    expect(oxygens).toHaveLength(4);
+    const read = (more: DrawnBond[]) => [...readStereo(atoms, [...bonds, ...more]).tetra].map(([c, t]) => `${c}:${t.volume}`).sort();
+    expect(read([]).length).toBeGreaterThanOrEqual(4);
+    const between = [0, 1].map((k) => ({ a: oxygens[k], b: oxygens[k + 2], order: 1, hydrogen: true }));
+    expect(read(between)).toEqual(read([]));
+    // (the engine is asked of the cage alone: a cage still, with the same views)
+    const carbons = cage.atoms.flatMap((a, i) => (a.el === "O" ? [] : [i]));
+    const [without, with_] = [bonds, [...bonds, ...between]].map((all) => cageViews(atoms, all)(carbons));
+    expect([without.cage, with_.cage]).toEqual([true, true]);
+    expect(with_.views()).toEqual(without.views());
+  });
+
   it("reads the mirror picture, marked the same, as the mirror compound", () => {
     const d = engineDrawn(exo);
     const mirror = { atoms: d.atoms.map((a) => ({ ...a, x: -a.x })), bonds: d.bonds };

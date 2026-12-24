@@ -77,7 +77,7 @@ export function freeOfCage(
 ): Map<number, FreeOfCage> {
   const out = new Map<number, FreeOfCage>();
   // (a hydrogen bond drawn is no bond of a cage: two between two cages make them no one system)
-  if (!bonds.every(ofTheStructure)) return freeOfCage(atoms, bonds.filter(ofTheStructure));
+  if (!bonds.every(ofTheStructure)) return freeOfCage(atoms, bonds.filter(ofTheStructure), fits);
   const facts = factsOf({ atoms: atoms.map((a) => ({ el: a.el ?? "C", hs: a.hs })), bonds });
   const neighbours = facts.around;
   const orderOf = (a: number, b: number) => bonds[facts.bondBetween(a, b)].order;

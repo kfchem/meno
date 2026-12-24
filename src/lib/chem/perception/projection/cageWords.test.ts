@@ -101,6 +101,8 @@ describe("axial and equatorial at the atoms of a cage in perspective", () => {
       ],
     };
     expect(every(two)).toEqual([...every(d), ...every(d)]);
+    // (read against the solids it is given, where it is given some: with none, nothing is free)
+    expect(freeOfCage(two.atoms, two.bonds, new Map()).size).toBe(0);
   });
 
   it("says nothing of a chair not drawn as one a chemist knows at sight: the same cages turned so that no chair of theirs lies", () => {
