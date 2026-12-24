@@ -14,7 +14,7 @@
  *   it only; which of it is greasy - within the same windows, residues changing places only with those as greasy: a helix bundle's order -; and
  *   any other period it repeats itself by; and all of these at once, each in the part of the chain where it holds: a coil with a collagen
  *   behind it is neither by sevens nor by threes throughout. The two are more alike than chance where it gives less than one in a hundred
- *   by each of these (`BY_CHANCE`), or where something repeats, less often than that (`BY_ITS_REPEATS`).
+ *   by each of these (`BY_CHANCE`), or where something repeats, less often than that (`BY_ITS_REPEATS`, `BY_ITS_DOMAINS`).
  * - **What repeats** (./repeatedStretches) speaks for two chains as far as it is more alike than two such repeats are, and only by that: no
  *   share of the same residues says so without the shuffles, and what is alike by the repeat itself is said to be ("repeats"). In chains
  *   too short to be shuffled, and in strands, of four letters, such residues are put aside, and what is left must be more alike than chance.

@@ -2737,17 +2737,19 @@ how near that is. The reckoning is built and its answers are checked
     strands of guanine runs, a row of small domains - is asked more: the
     residues also change places only with those at the same place of the
     chain's own repeat, each part of the chain by the repeat it has, and as
-    good an alignment may come up three times in a thousand (in chains of
-    under 56 residues, once in a hundred). Two coiled coils are not
-    relatives by being coiled coils; two tropomyosins are, by what they
-    have in common beyond that. No share of the same residues is enough
-    without this. In strands, and in chains of under 30 residues, what
-    repeats is left out of the count.
+    good an alignment may come up three times in a thousand (once in a
+    thousand by the order of a repeat of 20 residues and more, as a row
+    of small domains has; once in a hundred in chains of under 56
+    residues). Two coiled coils are not relatives by being coiled coils;
+    two tropomyosins are, by what they have in common beyond that. No
+    share of the same residues is enough without this. In strands, and in
+    chains of under 30 residues, what repeats is left out of the count.
   - *Tags*: a stretch of under 35 residues at an end of both chains, which
     may be a purification tag, is left out of the count, and so are residues
     the entry marks as an expression tag's (SEQADV). One chain in two
     entries - nine in ten of it paired and nine in ten of that the same -
-    counts as related even so.
+    counts as related even so, and in two peptides of under 30 residues,
+    four in five of them the same, no stretch is taken for a tag.
   - *Alike, and not shown to be related* (`chains.doubt`): laid, and it is
     said why that is no proof. `repeats`: alike where the sequences repeat,
     and no more than any two coiled coils, collagens or rows of ankyrin

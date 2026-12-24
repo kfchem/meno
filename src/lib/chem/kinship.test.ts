@@ -97,6 +97,7 @@ describe("whether two sequences are more alike than chance makes them", () => {
     const times = (n: number, one: () => string) => Array.from({ length: n }, one).join("");
     const like = (one: string, kept: number, n: number) => (next: () => number) => times(n, () => kin(next, one, kept));
     const ankyrin = "DGNTPLHLAAERGHLEVVKLLLEAGADVNAKDK";
+    const blade = "GHTGPVTSVAFSPDGKLLASGSDDGTIKLWDLSTGKCLRTLK";
     const behind = (next: () => number) => drawn(next, 100, LETTERS) + like(ankyrin, 0.5, 3)(next);
     const barrel = (next: () => number) => times(6, () => drawn(next, 3, wet) + drawn(next, 5, "VVIILFAT") + drawn(next, 4, loop) + drawn(next, 13, ...HEPTAD) + drawn(next, 3, loop));
     const said: [string, ChainKind, number, (next: () => number) => string, Kinship | null][] = [
@@ -110,7 +111,8 @@ describe("whether two sequences are more alike than chance makes them", () => {
       ["three behind a hundred others, told by one stretch", "protein", 123, behind, "repeats"],
       ["three behind a hundred others, in that part", "protein", 147, behind, "repeats"],
       ["five zinc fingers", "protein", 103, like("TGEKPYKCPECGKSFSRSSNLTKHQRTH", 0.6, 5), "repeats"],
-      ["four blades of a propeller", "protein", 107, like("GHTGPVTSVAFSPDGKLLASGSDDGTIKLWDLSTGKCLRTLK", 0.4, 4), "repeats"],
+      ["four blades of a propeller", "protein", 107, like(blade, 0.4, 4), "repeats"],
+      ["four behind a hundred others, of which more is asked than of a coil", "protein", 141, (next) => drawn(next, 100, LETTERS) + like(blade, 0.5, 4)(next), "repeats"],
       ["a barrel, strands and helices by turns", "protein", 118, barrel, "repeats"],
       ["a linker between two others", "protein", 109, (next) => drawn(next, 40, LETTERS) + drawn(next, 60, "GGGGS") + drawn(next, 40, LETTERS), "repeats"],
       ["a coil whose sevens begin anew, each time after another length", "protein", 134, (next) => times(4, () => drawn(next, 30 + Math.floor(next() * 9), ...HEPTAD)), "repeats"],
