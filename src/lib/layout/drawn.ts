@@ -64,55 +64,16 @@ const dot3 = (p: Vec3, q: Vec3) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
 /**
  * A cage drawn in perspective, as the solid it is drawn from (`CageFit`): for each atom of a ring system of four atoms or more, all with a
  * depth, the solid the engine takes it to be (cage.ts) and the map that takes it to where its atoms are drawn, fitted - as the engine may
- * draw a cage the way textbooks do rather than exactly as it is seen. Each structure drawn with depth by itself: a cage reads the same
- * whatever else is on the page, and a symmetric one (adamantane) is ordered by its own atoms' symmetry, never by the whole page's.
+ * draw a cage the way textbooks do rather than exactly as it is seen.
  */
-function cageFits(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], held: ReadonlyMap<number, Tetrahedral> = new Map()): Map<number, CageFit> {
+function cageFits(
+  atoms: readonly DrawnAtom[],
+  bonds: readonly DrawnBond[],
+  /** Centres the solid holds as they are read (`readStereo`). */
+  held: ReadonlyMap<number, Tetrahedral> = new Map(),
+): Map<number, CageFit> {
   const out = new Map<number, CageFit>();
   if (!atoms.some((a) => a.z != null)) return out;
-  const joined = atoms.map((): number[] => []);
-  bonds.forEach(({ a, b }, k) => {
-    joined[a].push(k);
-    joined[b].push(k);
-  });
-  const seen = new Set<number>();
-  atoms.forEach((atom, first) => {
-    if (atom.z == null || seen.has(first)) return;
-    const own = new Set([first]);
-    const ownBonds = new Set<number>();
-    for (const u of own) {
-      seen.add(u);
-      for (const k of joined[u]) {
-        ownBonds.add(k);
-        own.add(bonds[k].a).add(bonds[k].b);
-      }
-    }
-    // (in the order given, as it is where the structure is alone)
-    const ids = [...own].sort((p, q) => p - q);
-    const to = new Map(ids.map((a, i) => [a, i]));
-    const tetra = new Map(
-      ids.flatMap((a, i): [number, Tetrahedral][] => {
-        const t = held.get(a);
-        return t ? [[i, { ...t, neighbours: t.neighbours.map((n) => (n < 0 ? n : to.get(n)!)) }]] : [];
-      }),
-    );
-    const theirs = [...ownBonds].sort((p, q) => p - q).map((k) => ({ a: to.get(bonds[k].a)!, b: to.get(bonds[k].b)!, order: bonds[k].order }));
-    for (const { system, fit } of cagesFitted(ids.map((a) => atoms[a]), theirs, tetra)) {
-      const named = { ...fit, solid: new Map([...fit.solid].map(([a, p]) => [ids[a], p])) };
-      for (const a of system) out.set(ids[a], named);
-    }
-  });
-  return out;
-}
-
-/** `cageFits` of one structure: each of its cages' atoms, and the fit. */
-function cagesFitted(
-  atoms: readonly DrawnAtom[],
-  bonds: readonly Pick<DrawnBond, "a" | "b" | "order">[],
-  /** Centres the solid holds as they are read (`readStereo`). */
-  held: ReadonlyMap<number, Tetrahedral>,
-): { system: readonly number[]; fit: CageFit }[] {
-  const out: { system: readonly number[]; fit: CageFit }[] = [];
   const mol = perceive({
     atoms: atoms.map((a, i) => ({ el: "C", hs: a.hs, ...(held.has(i) ? { tetra: held.get(i)! } : {}) })),
     bonds: bonds.map(({ a, b, order }) => ({ a, b, order })),
@@ -137,7 +98,8 @@ function cagesFitted(
       const m = map(sub3(p, pf));
       return s + dot3(sub3(q, m), sub3(q, m));
     }, 0) / n;
-    out.push({ system: sys.atoms, fit: { solid, map, miss } });
+    const fit = { solid, map, miss };
+    for (const a of sys.atoms) out.set(a, fit);
   }
   return out;
 }
