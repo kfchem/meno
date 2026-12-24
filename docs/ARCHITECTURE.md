@@ -265,7 +265,8 @@ site/                     the website, kfchem.github.io/meno: plain HTML, CSS an
   the keys, Edit > Redo and the list do it. Save is a
   button in the title bar, by
   Settings (`ctl.save`, the front tab's saver from `lib/doc/savers`), and
-  Ctrl/Cmd+S; held for the long press or right-clicked, it opens a small
+  Ctrl/Cmd+S, from a field too (`features/Workspace/saveKey`; docs/FILE-IO.md,
+  *The save keys*); held for the long press or right-clicked, it opens a small
   menu under it, as Undo's history opens (`ui/layouts/SaveButton`): Save,
   Save As… (`ctl.saveAs`, the front tab's from `setSaverAs`) and Open…
   (`ctl.openFiles`, App's file dialog), each with its keys. Export is the selection's (Select all first, for the whole
