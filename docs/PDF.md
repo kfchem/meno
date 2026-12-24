@@ -2417,9 +2417,21 @@ words are: by itself, not by a box drawn round it.
   style's: every bond its length, the standard angles, regular rings. A
   ring drawn unevenly is the regular one, where it is and turned as it is,
   as a fused system is; a chain goes the way it is drawn, a third of a turn
-  at each atom, on the side it is drawn. A ring drawn as a chair, a bridged
+  at each atom, on the side it is drawn. An atom of four bonds in no ring
+  keeps the form it is drawn in, told by all four of its angles at once, at
+  the style's angles: the cross, four bonds at 90 degrees; the fan of a
+  tert-butyl or a CF3, three at 60 opposite the fourth; or two at 60
+  opposite two at 120, as a CMe2 in a chain - a fan drawn 70 degrees wide
+  is a fan, never a cross (`inFormsDrawn`, lib/figure/fourBonds). A figure
+  that draws a cross is read as a cross. A ring drawn as a chair, a bridged
   system and a cage are drawings in perspective, kept as drawn at the
-  style's scale, with the bonds out of them. Crowded, or crossing what the
+  style's scale, with the bonds out of them; so is a molecule with a Haworth
+  ring whose near edge is marked: its front bond bold and the two ring bonds
+  that run to it wedge-shaped, which show how near they are and no
+  configuration (`nearEdgeSides`, lib/figure/nearEdge) - its groups are read
+  up or down, as in one Meno draws. A Haworth ring in plain lines is kept
+  where its groups, drawn straight up and down, say its configuration.
+  Crowded, or crossing what the
   drawing does not cross, it is cleared, its arrangement kept; where it
   cannot be, or where its stereochemistry would read otherwise, it is left
   as drawn (lib/layout/regularise).
