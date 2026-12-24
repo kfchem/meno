@@ -4,8 +4,28 @@
  * running step runs whether or not it is pointed at or selected - those take
  * only its colour, as they take any wire's.
  */
+import type { Color } from "three";
+import { DURATION, EASE, EASE_LEAVE, eased } from "../../../theme/motion";
+
 export function wireLook(of: { running: boolean; lit: boolean; failed: boolean }, colours: { wire: string; lit: string; failed: string }): { moving: boolean; color: string } {
   return { moving: of.running, color: of.lit ? colours.lit : of.failed ? colours.failed : colours.wire };
+}
+
+/**
+ * A wire's colour, `drawn`, as far along its way at `now` (ms) as its ease is:
+ * a quick time from `at`, coming with EASE where it is `lit` and going with
+ * EASE_LEAVE else. Whether another frame is wanted: at the end the colour is
+ * the target itself (a mix at its end misses it by a hair), and none is.
+ */
+export function easeWire(drawn: Color, t: { from: Color; to: Color; at: number; lit: boolean }, now: number): boolean {
+  if (drawn.equals(t.to)) return false;
+  const u = Math.min(1, (now - t.at) / (DURATION.quick * 1000));
+  if (u >= 1) {
+    drawn.copy(t.to);
+    return false;
+  }
+  drawn.copy(t.from).lerp(t.to, eased(t.lit ? EASE : EASE_LEAVE, u));
+  return true;
 }
 
 /** A wire's numbers as its shader reads them: half its width and its ink as it is drawn; its dash and gap (world units), how far they have gone, and how much of a dashed wire it is (0 solid, 1 dashed). */

@@ -15,7 +15,7 @@ import FramePointer from "../pageGl/FramePointer";
 import FrameTabs, { FRAMES_ORDER, type FrameTab, type FrameTabsOn } from "../pageGl/FrameTabs";
 import { dashAdvance } from "../pageGl/runningTick";
 import { useRunningMotion } from "../pageGl/useRunningMotion";
-import { patchWire, wireLook, wireUniforms, type WireUniforms } from "../pageGl/wireLook";
+import { easeWire, patchWire, wireLook, wireUniforms, type WireUniforms } from "../pageGl/wireLook";
 import { positionBadge, recordLabel } from "../pageGl/workflowMarks";
 import StepCard, { Port, lineOf, shareOf, type PortLook, type RunRow, type RunView } from "../workflow/StepCard";
 import { clickedOpen, type CardClick } from "../workflow/cardOpen";
@@ -42,7 +42,7 @@ import { holdsWith } from "../longPress";
 import { pressMovedUnder } from "./viewGoal";
 import { NoticeAt } from "./NotesMark3D";
 import { FADE_MS } from "../pageGl/presence";
-import { DURATION, EASE, EASE_LEAVE, eased } from "../../../theme/motion";
+import { DURATION, EASE, eased } from "../../../theme/motion";
 import { canWire, entryOnPage, givesOf, inputOf, newestWire, sameEnd, setsAside, sourcesInto, stateOf, stepsRun, TO_CHECK, TO_CHECK_NAME, wiredMembers, wiresInto, wireRefusal } from "../workflow/flow";
 import { bindable } from "../../../../lib/boundOptions";
 import { addHow } from "../workflow/addStep";
@@ -398,10 +398,7 @@ function WireLine({ target, color, zoom, onHover, onPress, leaving = false, runn
   }, [drawn, color, wake]);
   useFrame(() => {
     const t = tint.current;
-    if (drawn.color.equals(t.to)) return;
-    const u = Math.min(1, (performance.now() - t.at) / (DURATION.quick * 1000));
-    drawn.color.copy(t.from).lerp(t.to, eased(t.lit ? EASE : EASE_LEAVE, u));
-    wake();
+    if (easeWire(drawn.color, t, performance.now())) wake();
   });
   useEffect(
     () => () => {
