@@ -1182,9 +1182,9 @@ describe("the core's reader on its own: the cage's fit handed in, and the drawn 
   });
 
   it.each([0.04, -0.04])("asks the solid of each structure of a drawing on its own, in that structure's own numbers, and reads each as it is read alone (depth %f)", (depth) => {
-    // (the centre with a group on its cage, out of the page by a wedge)
+    // (the centre with a group on its cage, out of the page by a wedge; the bonds listed from the last atom on, which changes no atom's number)
     const { atoms, bonds } = drawing(depth);
-    const one: ReturnType<typeof drawing> = { atoms: [...atoms, { x: 2, y: 0.5, hs: 3 }], bonds: [...bonds, { a: 1, b: 4, order: 1, wedge: { narrow: 1, stereo: "up" } }] };
+    const one: ReturnType<typeof drawing> = { atoms: [...atoms, { x: 2, y: 0.5, hs: 3 }], bonds: [{ a: 1, b: 4, order: 1, wedge: { narrow: 1, stereo: "up" } }, ...[...bonds].reverse()] };
     // (the same twice, the second's atoms after the first's, and a flat structure between them)
     const second = one.atoms.length + 2;
     const beside = {
