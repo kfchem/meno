@@ -134,6 +134,27 @@ describe("Alike across the arrow: the product set the way round of the starting 
     expect(Math.hypot(m1.x - m0.x, m1.y - m0.y)).toBeLessThan(1e-9);
   });
 
+  it("done again changes nothing, and each structure stays at its own place: a product turned to lie alike, two of its centres' H drawn", async () => {
+    // (6-aminopenicillanic acid's nitrogen acylated: benzylpenicillin, which comes out turned 30 degrees against it)
+    const { model, arrows, ids } = schemeOf(["CC1(C)S[C@@H]2[C@H](N)C(=O)N2[C@H]1C(=O)O", "CC1(C)S[C@@H]2[C@H](NC(=O)Cc3ccccc3)C(=O)N2[C@H]1C(=O)O"], [7]);
+    expect(wayOf((await cleaned(model, arrows, OWN)).model, ids[1], ids[0], 7)).toBe("-30");
+    for (const options of [ALIKE, { ...ALIKE, wayRound: "asItLies" as const }]) {
+      const { model: once, doc, store, said } = await cleaned(model, arrows, options);
+      expect(said).toBeNull();
+      expect(wayOf(once, ids[1], ids[0], 7)).toBe("0");
+      expect(pieceOf(once, 101).atoms.filter((a) => a.el === "H").length).toBe(2);
+      const middleOfHeavy = (m: Model, of: number[]) => middleOf(m.atoms.filter((a) => of.includes(a.id)));
+      for (const of of ids) {
+        const [m0, m1] = [middleOfHeavy(model, of), middleOfHeavy(once, of)];
+        expect(Math.hypot(m1.x - m0.x, m1.y - m0.y) / k).toBeCloseTo(0, 9);
+      }
+      const steps = doc.history().undoDepth;
+      for (let i = 0; i < 3; i++) await cleanUp(store, null, options);
+      expect(store.getState().model).toBe(once);
+      expect(doc.history().undoDepth).toBe(steps);
+    }
+  });
+
   it("a product that lies alike already is drawn as on its own", async () => {
     const { model, arrows, ids } = schemeOf(["CC(=O)c1ccccc1", "CC(O)c1ccccc1"], [9]);
     const own = await cleaned(model, arrows, OWN);

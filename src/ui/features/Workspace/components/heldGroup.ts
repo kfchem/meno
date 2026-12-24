@@ -60,6 +60,8 @@ export function heldParts(st: EditorState, g: Group, style: DrawingStyle, zoom =
     ...g.inks.map((id) => ({ inks: [id] })),
     ...g.slides.map((id) => ({ slides: [id] })),
     ...g.cycles.map((id) => ({ cycles: [id] })),
+    // (an orbital free on the page: one on an atom is lit with it, and has no box of its own)
+    ...g.pushes.map((id) => ({ pushes: [id] })),
   ];
   for (const part of each) {
     const b = alone(part);

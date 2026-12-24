@@ -8,8 +8,10 @@ import { embeddableFacesReady } from "../../../fonts/embeddableFaces";
 import { styleOf } from "../../../../lib/chem/style";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { toBase64 } from "../../../../lib/chem/svgFonts";
+import { refText } from "../../../../lib/chem/reference";
 import { inScope, seenId, type InScope, type Scope, type SeenKind } from "./scope";
 import { DRAWN_ALONE, keptInScope, oneNamed, oneTaken, selecting } from "./oneThing";
+import { READ_KIND, asSentence, theSaid } from "./said";
 import type { LookAsked, Looked } from "./types";
 
 
@@ -38,9 +40,9 @@ function selectingScope(state: EditorState, scope: Scope): { state: EditorState;
   // (an arrow's words with it: two things, each selected)
   const captions = new Set([...s.caption, ...state.captions.filter((c) => c.arrow != null && arrows.has(c.arrow)).map((c) => c.id)]);
   return {
-    state: selecting(state, { sel: { atoms, bonds: bondsAmong(state.model, atoms) }, sel3d: new Set(s.molecule), selArrows: arrows, selPluses: new Set(s.plus), selCaptions: captions }),
+    state: selecting(state, { sel: { atoms, bonds: bondsAmong(state.model, atoms) }, sel3d: new Set(s.molecule), selArrows: arrows, selPluses: new Set(s.plus), selCaptions: captions, selPushes: new Set(s.orbitals) }),
     s,
-    shows: PICTURED.flatMap((k) => s[k].map((id) => seenId(k, id))),
+    shows: [...PICTURED.flatMap((k) => s[k].map((id) => seenId(k, id))), ...s.orbitals.map((id) => refText({ thing: "relation", id }))],
     notShown: NOT_PICTURED.flatMap((k) => s[k].map((id) => seenId(k, id))),
   };
 }
@@ -57,9 +59,9 @@ function lookPart(state: EditorState, scope: Scope, id: string | undefined): { p
   const s = inScope(state, scope);
   const named = oneNamed(state, s, id);
   if ("why" in named) return named;
-  if (!DRAWN_ALONE.includes(named.kind)) return { why: `${named.ref} is not drawn in a picture: read it` };
+  if (!DRAWN_ALONE.includes(named.kind)) return { why: `${asSentence(READ_KIND[named.kind])} is not drawn in a picture: read it` };
   const one = oneTaken(state, s, named);
-  return one ?? { why: `${named.ref} holds nothing drawn in a picture: read it` };
+  return one ?? { why: `${asSentence(theSaid(named.kind))} holds nothing drawn in a picture: read it` };
 }
 
 /**
