@@ -2492,11 +2492,8 @@ function WorkspaceContent({
         {givingOrders && (
           <OrdersCard
             key="orders"
-            onCancel={() => setGivingOrders(null)}
-            onGive={async (smiles) => {
-              await ordersFromSmiles(store, givingOrders.id, givingOrders.atom, smiles);
-              setGivingOrders(null);
-            }}
+            onDone={() => setGivingOrders(null)}
+            onGive={(smiles) => ordersFromSmiles(store, givingOrders.id, givingOrders.atom, smiles)}
           />
         )}
       </AnimatePresence>

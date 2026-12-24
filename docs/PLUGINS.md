@@ -63,7 +63,7 @@ manifest, the guide and the catalogue were tidied and added on 2026-10-10
 | Chemistry | structures read from pictures (PDF.md, *Stage 5*, part B) | MolScribe, MolNexTR - each standing alone, the chemist choosing which (`read_picture`; a model's trained weights downloaded besides, `downloads`) |
 | Molecules in 3D (core) | a structure in 3D, and its conformers | RDKit (`conformers`) |
 | Molecules in 3D | which stereoisomer each molecule in 3D is (*Configurations*, below) | RDKit (`configurations`) |
-| Molecules in 3D (core) | a drawing of a structure in 3D; its bond orders and hydrogens, where its file leaves them out (WORKSPACE.md, *Hydrogens and bond orders*) | RDKit (`drawing_of`, `orders_from_smiles`, `add_hydrogens`) |
+| Molecules in 3D (core) | a drawing of a structure in 3D; its bond orders from its shape, and its hydrogens, where its file leaves them out (WORKSPACE.md, *Hydrogens and bond orders*). Its bond orders from a SMILES are Meno's own | RDKit (`drawing_of`, `add_hydrogens`; `orders_from_smiles`, which Meno no longer asks) |
 | Molecules in 3D | pictures and films of them, rendered (RENDER.md) | Blender (a job: Blender, Meno's own copy, fetched as the plugin is set up) |
 | Drawing | 2D layout, Clean-up | Meno (its layout engine) |
 | Conversations | talking with a model, in a conversation on the page (`language-model`, with the hosts it talks to: [CONVERSATIONS.md](CONVERSATIONS.md), *Talking through a plugin*) | a plugin in the catalogue, added in Settings, *Plugins* |
@@ -1374,7 +1374,8 @@ The same for every plugin and for Meno's own parts:
     answered with whether it found the bond orders, `perceived`, and with
     `configuration` beside its block),
     `orders_from_smiles {molblock, smiles}` and `add_hydrogens
-    {molblock, hydrogens?}` (its bond orders from a SMILES, its hydrogens
+    {molblock, hydrogens?}` (its bond orders from a SMILES, which Meno no
+    longer asks; its hydrogens
     added - as many on each atom as `hydrogens` says, by atom, where it is
     given, its valence not checked: whether a bond to a metal is in place
     of a hydrogen is the chemist's to say);

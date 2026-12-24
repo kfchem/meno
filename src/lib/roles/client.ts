@@ -133,7 +133,8 @@ export type ChemRequests = {
   /**
    * A molecule in 3D whose file gives no bond orders given them from a
    * SMILES of the same molecule: its
-   * atoms in their order, its bonds' orders and charges the SMILES's.
+   * atoms in their order, its bonds' orders and charges the SMILES's. Meno
+   * no longer asks it: lib/chem/ordersFromSmiles.
    */
   orders_from_smiles: { args: { molblock: string; smiles: string }; result: { molblock: string } };
   /**
