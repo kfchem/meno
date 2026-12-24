@@ -2833,7 +2833,10 @@ in a band, a pill or a line of words under or over it (the maintainer,
 - **What says what.**
   - A molecule in 3D: what its data lacks (*Hydrogens and bond orders*,
     below), and *Its drawing has changed* where the drawing it was made
-    from has changed since - *Make again from the drawing* is in its menu;
+    from has changed since - *Make again from the drawing* is in its menu
+    (which bonded atoms lie across from each other at a metal, or at a
+    main-group atom of six bonds, is not looked at: a cis complex redrawn
+    trans leaves its molecule in 3D as it was, unsaid);
     in grey, *Edited from conformer 7* (*Editing in 3D*) and how many of
     its frames are entries.
   - A structure in 2D read from a figure: its parts still unsure; in grey,
