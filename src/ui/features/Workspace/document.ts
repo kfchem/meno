@@ -25,7 +25,7 @@ import { atomAs } from "./utils/atomAs";
 import { H_KEPT, hKeptMark, onAnotherMark, unwedgedMark } from "./utils/layoutMarks";
 import { mayBecome } from "./utils/dropMerge";
 import { magnificationWithin } from "./utils/magnified";
-import { magnifiedTo, oneMagnificationEach } from "../../../lib/chem/magnified2d";
+import { magnifiedTo, oneMagnificationEach, structuresOf } from "../../../lib/chem/magnified2d";
 import { DEFAULT_WORKSPACE_3D, type Workspace3D } from "../../../lib/chem/workspaceStyle3d";
 import { pathLength, pointAlong, type ArrowLook } from "../../../lib/chem/reactionArrow";
 import { arrowPoints, reactionMeant, wordsLine } from "../../../lib/chem/reactionScheme";
@@ -711,17 +711,29 @@ export function structureRewritten(doc: WorkspaceDocument, edit: StructureEdit):
   return relationsOn({ ...doc, model: { atoms: nextAtoms, bonds: nextBonds }, nextId: Math.max(doc.nextId, edit.nextId) }, doc);
 }
 
-/**
- * How near (in bonds) a place laid out lies to where the atom is, to be the same place: a layout turned and set back about its middle
- * comes back to its own places within rounding - some 1e-15 bonds. No more than that: a drawing off by more in each atom - a plugin's,
- * its places given to a few digits - is laid out exactly, every atom of it, not only those further off.
- */
+/** How near (in bonds) a place laid out lies to where the atom is, to be the same place: a layout turned and set back about its middle comes back to its own places within rounding, some 1e-15 bonds. */
 const SAME_PLACE = 1e-9;
 
-/** Whether `p`, a place laid out, is where the atom `a` is drawn (`SAME_PLACE`), its depth too. */
-function placedThere(a: Atom, p: { x: number; y: number; z?: number }): boolean {
-  const near = (u: number, v: number) => Math.abs(u - v) <= SAME_PLACE * NOMINAL_BOND_LENGTH;
+/**
+ * How near (in bonds) every place of a structure lies to where its atoms are, for the structure to be drawn so already: what a file's
+ * four decimals take off a cleaned-up drawing is a third of it, and none of it can be seen. By the whole structure:
+ * where one of its atoms lies further off, every atom is laid out exactly, none left a little off beside the others.
+ */
+const SAME_DRAWING = 1e-4;
+
+/** Whether `p`, a place laid out, is within `off` bonds of where the atom `a` is drawn, its depth too. */
+function placedThere(a: Atom, p: { x: number; y: number; z?: number }, off: number): boolean {
+  const near = (u: number, v: number) => Math.abs(u - v) <= off * NOMINAL_BOND_LENGTH;
   return near(a.x, p.x) && near(a.y, p.y) && (a.z == null || p.z == null ? a.z == null && p.z == null : near(a.z, p.z));
+}
+
+/** The atoms of the structures of `model` that `to`, each atom's place laid out, would draw as they are drawn (`SAME_DRAWING`). */
+function drawnSoAlready(model: Model, to: ReadonlyMap<number, { x: number; y: number; z?: number }>): Set<number> {
+  const there = (a: Atom) => {
+    const p = to.get(a.id);
+    return !p || placedThere(a, p, SAME_DRAWING);
+  };
+  return new Set(structuresOf(model.atoms, model.bonds).flatMap((ids) => (ids.every((i) => there(model.atoms[i])) ? ids.map((i) => model.atoms[i].id) : [])));
 }
 
 /** Whether two marks (Atom `unsure`) are one: the same said, of the same. */
@@ -794,12 +806,13 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
   const gone = new Set(change.removed ?? []);
   const unbonded = new Set((change.eta ?? []).flatMap((e) => e.bonds));
   let changed = gone.size > 0 || (change.added?.length ?? 0) > 0 || (change.eta?.length ?? 0) > 0;
+  const drawnSo = drawnSoAlready(doc.model, to);
   // (marks put by hand, put back where the drawing puts them: they were put for the drawing as it was)
   const atoms = doc.model.atoms.flatMap((a): Atom[] => {
     if (gone.has(a.id)) return [];
     const p = to.get(a.id);
     if (!p) return [a];
-    if (placedThere(a, p) && !!p.stereoCentre === !!a.stereoCentre && !a.chargeAt && !a.stereoAt && p.reads === a.reads) return [a];
+    if ((drawnSo.has(a.id) || placedThere(a, p, SAME_PLACE)) && !!p.stereoCentre === !!a.stereoCentre && !a.chargeAt && !a.stereoAt && p.reads === a.reads) return [a];
     changed = true;
     const { z: _z, stereoCentre: _c, chargeAt: _q, stereoAt: _s, reads: _r, ...rest } = a;
     return [

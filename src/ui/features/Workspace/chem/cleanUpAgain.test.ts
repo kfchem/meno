@@ -321,6 +321,26 @@ describe("Clean-up of what is cleaned up already", () => {
     }, measured(1_500));
   }
 
+  // (a molfile keeps four decimals of each place: read again, a drawing cleaned up is drawn so already)
+  for (const [name, smiles] of [["morphine", MORPHINE], ["romidepsin", ROMIDEPSIN], ["ferrocene", null], ["Karstedt's catalyst", null], ["methylmagnesium bromide", "C[Mg]Br"]] as const)
+    it(`makes no undo step of a drawing it cleaned up, its places written with four decimals since: ${name}`, async () => {
+      const p = await page(smiles ?? "C");
+      if (!smiles) {
+        p.selectAll();
+        p.store.getState().deleteSelection();
+        p.store.getState().pasteModel(namedDrawn(name)!);
+      }
+      p.selectAll();
+      await p.clean();
+      const four = (v: number) => Math.round(v * 1e4) / 1e4;
+      p.doc.edit("read", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => ({ ...a, x: four(a.x), y: four(a.y), ...(a.z != null ? { z: four(a.z) } : {}) })) } }));
+      const [steps, drawn] = [p.steps(), p.model()];
+      p.selectAll();
+      await p.clean();
+      expect(p.steps()).toBe(steps);
+      expect(p.model()).toBe(drawn);
+    }, measured(1_500));
+
   it("moves an H it draws with the rest, where an end atom is set out for its label: a cis-fused decalinol, O-D", async () => {
     const p = await page("[2H]O[C@H]1CC[C@H]2CCCC[C@H]2C1");
     p.selectAll();
@@ -500,6 +520,10 @@ describe("a new layout", () => {
     expect(relayout(d, { atoms: places.map((p) => ({ ...p, x: p.x + 1e-14, y: p.y - 1e-14 })), bonds: [] })).toBe(d);
     const moved = relayout(d, { atoms: places.map((p, i) => ({ ...p, x: p.x + (i === 3 ? 1e-3 * L : 1e-14) })), bonds: [] });
     expect(moved.model.atoms.flatMap((a, i) => (a === d.model.atoms[i] ? [] : [i]))).toEqual([3]);
+    // (by the structure: morphine off by less than is seen is drawn so already, beside another that is not)
+    const two = { ...d, model: { atoms: [...d.model.atoms, { ...d.model.atoms[0], id: 9001, x: 90, y: 0 }], bonds: d.model.bonds } };
+    const both = relayout(two, { atoms: [...places.map((p) => ({ ...p, x: p.x + 5e-5 * L })), { id: 9001, x: 91, y: 0 }], bonds: [] });
+    expect(both.model.atoms.flatMap((a, i) => (a === two.model.atoms[i] ? [] : [a.id]))).toEqual([9001]);
     // (a depth given, though the place is the same, is a change)
     expect(relayout(d, { atoms: places.map((p, i) => (i === 3 ? { ...p, z: 0 } : p)), bonds: [] })).not.toBe(d);
   });

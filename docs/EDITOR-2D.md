@@ -3187,8 +3187,11 @@ All hover-based, as above.
   redo or any other edit made while Clean-up is still working ends it
   quietly: nothing of it is applied and nothing is said. A drawing
   Clean-up lays out just as it is - cleaned up already - is left as it
-  is, with no undo step: a place within a billionth of a bond of the
-  atom's own is the same place, document `relayout`. The middle of its
+  is, with no undo step: a structure whose every atom lies within a ten
+  thousandth of a bond of where it is laid out - one cleaned up, saved with
+  the four decimals of a molfile and read again - is drawn so already, and
+  where one of its atoms lies further off, every one is laid out exactly
+  (document `relayout`). The middle of its
   atoms is put back where it was after all else the layout moves - a
   metal's bond to a double bond or an allyl, an end atom set out for its
   label (Mg-Br, O-D) - chem/engineLayout `relayoutFrom`. What it draws anew
