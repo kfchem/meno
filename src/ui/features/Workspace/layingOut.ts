@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 
-/** How long something is laid out before it is said, in ms: what is done sooner flashes nothing. */
+/** How long something is laid out before it is said, in ms: what is done sooner flashes nothing. (What is on the page drawn afresh, longer: chem/useCleanUpUnderWay.) */
 export const LAYING_SAID_AFTER_MS = 250;
 
 /** One thing being laid out: a structure to come onto the page (`arriving`), or what is on it drawn afresh. */
@@ -49,16 +49,16 @@ export function useSinceAMoment(on: boolean): number | null {
 }
 
 /**
- * What a page is laying out: `begun` says that something is, and gives what says that it no longer is; `shown`, those being laid out for
- * longer than a moment. The page closed, every one is let go of.
+ * What a page is laying out: `begun` says that something is - said once it has taken `after` ms - and gives what says that it no longer is;
+ * `shown`, those being laid out for longer than that. The page closed, every one is let go of.
  */
-export function useLayingOut(): { shown: readonly Laying[]; begun: (one: Omit<Laying, "since">) => () => void } {
+export function useLayingOut(): { shown: readonly Laying[]; begun: (one: Omit<Laying, "since">, after?: number) => () => void } {
   const all = useRef<Laying[]>([]);
   const [shown, setShown] = useState<readonly Laying[]>([]);
-  const begun = useCallback((one: Omit<Laying, "since">) => {
+  const begun = useCallback((one: Omit<Laying, "since">, after = LAYING_SAID_AFTER_MS) => {
     const mine: Laying = { ...one, since: Date.now() };
     all.current.push(mine);
-    const timer = setTimeout(() => setShown((s) => [...s, mine]), LAYING_SAID_AFTER_MS);
+    const timer = setTimeout(() => setShown((s) => [...s, mine]), after);
     return () => {
       clearTimeout(timer);
       all.current = all.current.filter((l) => l !== mine);

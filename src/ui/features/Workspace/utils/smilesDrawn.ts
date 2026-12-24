@@ -1,5 +1,5 @@
 import { readSmiles } from "../../../../lib/chem/smiles";
-import { valenceCounts } from "../../../../lib/chem/perception/hydrogens";
+import { radicalWritten, valenceCounts } from "../../../../lib/chem/perception/hydrogens";
 import { plainHydrogenAtoms } from "../../../../lib/chem/perception/fold";
 import { partsOf } from "../../../../lib/chem/perception/parts";
 import { candidates } from "../../../../lib/chem/perception/stereo/candidates";
@@ -199,8 +199,8 @@ function toLay(smiles: string, sugars: "flat" | "chairs", typed: boolean) {
   const asTyped = (i: number) => {
     if (!typed) return {};
     const { hs, cls } = s.atoms[i];
-    const short = hs == null ? 0 : counts.hs[i] - hs;
-    return { ...(cls ? { map: cls } : {}), ...(short === 1 ? { radical: "doublet" as const } : short === 2 ? { radical: "triplet" as const } : {}) };
+    const radical = radicalWritten(hs, counts.hs[i]);
+    return { ...(cls ? { map: cls } : {}), ...(radical ? { radical } : {}) };
   };
   const atoms = s.atoms.map((a, i) => ({ id: i + 1, el: a.el, x: 0, y: 0, r: 0.9, ...(a.charge ? { charge: a.charge } : {}), ...(a.isotope ? { isotope: a.isotope } : {}), ...written(i), ...asTyped(i) })) as Model["atoms"];
   // (each configuration that states nothing left out, the atoms read as the drawing holds them)

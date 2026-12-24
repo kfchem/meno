@@ -7,7 +7,9 @@
  * - no longer stated though its atom and its groups are all still there: "now marked unknown" where the drawing says it is not known
  *   (`unknown`: a wavy bond, an "either" double bond), "now unclear" with the reader's words where its marks are there but say nothing
  *   readable (`unread`), else "now unspecified" (`opened`: a plain bond) - each after the descriptor it had, where it had one;
- * - stated again where its marks had been unclear (`read`): "C3: now R", or "C3: stated again" without one.
+ * - stated again where its marks had been unclear (`read`): "C3: now R", or "C3: stated again" without one;
+ * - and of a structure whose ring a turn has read as drawn in perspective, or no longer (`ringsRead`, `ringsUnread`: ./ringsTurned), one
+ *   line for all the centres that ring gives, or gives no longer.
  * Nothing is said where nothing changed, where a unit is simply new (a wedge just drawn), gone with its atom or one of its groups, or no
  * longer a unit because two of its groups are now alike, nor at a place whose configuration sets nothing before the edit or after it
  * (chem/candidatesDrawn: a Newman's or a Haworth's atom with two like groups) - nor, asked `byHand`, of a unit the chemist changed by
@@ -25,12 +27,13 @@ import { candidatesDrawn } from "../chem/candidatesDrawn";
 import { keepsAny, keptFrom, keptReading, type KeptOf } from "./kept";
 import type { Bond, Model } from "../store/types";
 import { placeNames } from "./names";
+import { ringsReadOnlyIn, ringsTurnedWords, type RingsTurned } from "./ringsTurned";
 
 /** How a unit's configuration changed, as it is said. */
-export type ChangeHow = "inverted" | "opened" | "unknown" | "unread" | "read" | "mirror";
+export type ChangeHow = "inverted" | "opened" | "unknown" | "unread" | "read" | "mirror" | "ringsRead" | "ringsUnread";
 
-/** A change said at a unit: how, and for `unread` the reader's words why its marks say nothing. */
-export type ConfigurationChange = { unit: ConfigurationUnit; how: ChangeHow; why?: string };
+/** A change said at a unit: how, for `unread` the reader's words why its marks say nothing, and for rings read by a turn, or no longer, what is said of them - at the first of their centres. */
+export type ConfigurationChange = { unit: ConfigurationUnit; how: ChangeHow; why?: string; rings?: RingsTurned };
 
 /** A drawing's reading of configuration, by atom id: what it states, and each atom whose marks it cannot read, with why. */
 export type Reading = { said: Said; unread: Map<number, string>; open: Set<number> };
@@ -241,6 +244,10 @@ function changesBetween(was: Reading, now: Reading, parts: { was: Model; now: Mo
     if (added.length === 1 && !now.said.plain.has(added[0]) && t.neighbours.every((n) => n === -1 || u.neighbours.includes(n))) took.set(c, added[0]);
   }
   const out: ConfigurationChange[] = [];
+  // (the centres stated now that were not, and those stated no longer, their atoms there before and after: a ring's that a turn has read as
+  //  drawn in perspective, or no longer, are said by one line - `ofRingsTurned`, which asks whether they set anything of those alone)
+  const atomsWas = new Set(parts.was.atoms.map((a) => a.id));
+  const [come, gone] = [new Set<number>(), new Set<number>()];
   // (the chemical question: was a configuration changed. A unit at an atom two of whose groups are alike, either side, is left out
   //  below as one that sets nothing: candidatesDrawn asks the one test of where groups are alike - lib/chem/identity `groupsAlike` - so
   //  the comparison is not asked it again, which would read both drawings at every edit to leave out the same units)
@@ -258,15 +265,43 @@ function changesBetween(was: Reading, now: Reading, parts: { was: Model; now: Mo
       }
       return d.how === "closed" && unitAtoms(unit).some((id) => was.unread.has(id)) ? { unit, how: "read" } : null;
     })();
+    if (unit.kind === "centre" && d.how === "closed" && atomsWas.has(unit.at)) come.add(unit.at);
+    if (unit.kind === "centre" && d.how === "opened" && kept(unit)) gone.add(unit.at);
     // (a place that sets nothing before the edit or after it - a Newman's atom with two like groups, a ring's C with two methyls -
     //  states nothing to change: its marks or its depth said what is no configuration)
     if (change && before(unit) && after(unit)) out.push(change);
+  }
+  const byTurn = [...ofRingsTurned(parts.now, parts.was, come, after, "ringsRead"), ...ofRingsTurned(parts.was, parts.now, gone, before, "ringsUnread")];
+  if (byTurn.length) {
+    const said = new Set(byTurn.flatMap((t) => t.centres));
+    return [...byTurn.map((t) => t.change), ...out.filter((c) => c.unit.kind !== "centre" || !said.has(c.unit.at))];
   }
   // (every unit the structure states turned, two or more: the chemist drew its mirror image - one note, not one for each)
   const units = was.said.centres.size + was.said.doubles.size + was.said.axes.size;
   const turned = out.filter((c) => c.how === "inverted");
   if (turned.length >= 2 && turned.length === out.length && turned.length === units) return [{ unit: turned[0].unit, how: "mirror" }];
   return out;
+}
+
+/**
+ * One change for each structure of `one` with a ring that a turn has read as drawn in perspective there and not in `other` (./ringsTurned),
+ * and that gives any of `centres`, those stated in `one` alone, that sets something there (`sets`, asked of no other: it is identities
+ * written): the change, and which of them it speaks for. A centre a turn's reading gives need set something only where it is stated: one
+ * of 4-methylcyclohexanol's two sets something only while the other is stated too, so that neither does before the ring is read, nor
+ * once it is read no longer.
+ */
+function ofRingsTurned(one: Model, other: Model, centres: ReadonlySet<number>, sets: (unit: ConfigurationUnit) => boolean, how: "ringsRead" | "ringsUnread"): { change: ConfigurationChange; centres: number[] }[] {
+  if (!centres.size) return [];
+  const read = ringsReadOnlyIn(one, other)
+    .map((r) => ({ ...r, centres: r.atoms.filter((id) => centres.has(id) && sets({ kind: "centre", at: id })) }))
+    .filter((r) => r.centres.length);
+  if (!read.length) return [];
+  return fragmentsHolding(one, read.flatMap((r) => r.centres)).map((structure) => {
+    const own = read.filter((r) => structure.has(r.atoms[0]));
+    const given = own.flatMap((r) => r.centres);
+    const rings: RingsTurned = { rings: own.reduce((n, r) => n + r.rings, 0), haworth: own.every((r) => r.haworth), centres: given.length };
+    return { change: { unit: { kind: "centre", at: given[0] }, how, rings }, centres: given };
+  });
 }
 
 /**
@@ -291,8 +326,10 @@ export function unitName(model: Model, unit: ConfigurationUnit, names?: Readonly
  * - "C3: S, now unspecified" (a plain bond), "C3: S, now marked unknown" (a wavy bond, an "either" double bond), "C3: S, now unclear: "
  *   and the reader's words - each without its "S, " where it had none;
  * - "C3: now R" where it is stated again, "C3: stated again" without one;
- * - "Every stereocentre inverted: the mirror image".
- * `by` names Meno's own move that made it ("Clean-up"), said first: a change no move of Meno's should make.
+ * - "Every stereocentre inverted: the mirror image";
+ * - "This ring is now read as drawn in perspective: 3 stereocentres are given by it." (./ringsTurned `ringsTurnedWords`), and no longer.
+ * `by` names Meno's own move that made it ("Clean-up"), said first: a change no move of Meno's should make - but the
+ * reading of a ring by the way it lies, which follows from any turn.
  */
 export function changeWords(
   model: Model,
@@ -317,7 +354,10 @@ export function changeWords(
         return label.now ? `${name}: now ${label.now}` : `${name}: stated again`;
       case "mirror":
         return "Every stereocentre inverted: the mirror image";
+      case "ringsRead":
+      case "ringsUnread":
+        return ringsTurnedWords(change.rings!, change.how === "ringsUnread");
     }
   })();
-  return by ? `changed by ${by}: ${said}` : said;
+  return by && !change.rings ? `changed by ${by}: ${said}` : said;
 }

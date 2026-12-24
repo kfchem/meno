@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readSmiles } from "./smiles";
-import { protonated, protonationSites, startingForms, chargesFor, type ProtonAtom, type ProtonBond, type Site } from "./protonation";
+import { hydrogensRoom, protonated, protonationSites, startingForms, chargesFor, type ProtonAtom, type ProtonBond, type Site } from "./protonation";
 
 // Each molecule written as a Kekulé SMILES and read without its hydrogens -
 // a skeleton whose orders and charges are known - and each form's molecule
@@ -223,6 +223,50 @@ describe("rings and groups with more to them: every form the molecule's own hydr
     expect(protonationSites(atoms, bonds, label(atoms))).toEqual([]);
   });
 
+  it("a bond by a pair lent takes nothing of either atom's valence: the hydrogens are those of the molecule without it", () => {
+    /** The atoms of a SMILES, its bonds of the pairs `lent` (the atom that lends first) by a pair lent; the hydrogens on each. */
+    const on = (smiles: string, lent: [number, number][]) => {
+      const { atoms, bonds } = skeleton(smiles);
+      const all = [...bonds, ...lent.map(([a1, a2]) => ({ a1, a2, order: 9 }))];
+      const sites = protonationSites(atoms, all, label(atoms));
+      const r = protonated(atoms, all, sites, { forms: sites.map((s) => s.now), charges: new Map() });
+      if ("why" in r) throw new Error(r.why);
+      expect(r.hydrogens, smiles).toEqual(atoms.map((a, i) => (a.el === "H" ? 0 : hydrogensRoom(atoms, all, i))));
+      return { hydrogens: r.hydrogens.join(" "), sites: sites.map((s) => s.kind) };
+    };
+    // (ethene on platinum; a cyclopentadienide on iron; methyl anion on zinc; methylamine on borane, whose nitrogen takes no other hydrogen)
+    expect(on("[Pt].C=C", [[1, 0], [2, 0]])).toEqual({ hydrogens: "0 2 2", sites: [] });
+    expect(on("[Fe+2].[CH-]1C=CC=C1", [1, 2, 3, 4, 5].map((i) => [i, 0]))).toEqual({ hydrogens: "0 1 1 1 1 1", sites: [] });
+    expect(on("[Zn+2].[CH3-]", [[1, 0]])).toEqual({ hydrogens: "0 3", sites: [] });
+    expect(on("B.NC", [[1, 0]])).toEqual({ hydrogens: "3 2 3", sites: [] });
+    // (imidazole, 4-aminopyridine and pyrimidine on borane by a nitrogen: that one in no site, the forms the others')
+    const forms = (smiles: string, donor: number) => {
+      const { atoms, bonds } = skeleton(smiles);
+      return protonationSites(atoms, [...bonds, { a1: donor, a2: 0, order: 9 }], label(atoms)).map((s) => s.forms.map((f) => `${f.name}: ${f.where}`));
+    };
+    expect(forms("B.C1=NC=CN1", 2)).toEqual([["Imidazole: H on N6", "Imidazolate: no H"]]);
+    expect(forms("B.NC1=CC=NC=C1", 5)).toEqual([["Ammonium: 3 H on N2", "Amine: 2 H on N2"]]);
+    expect(forms("B.C1=NC=NC=C1", 2)).toEqual([["Pyrimidinium: H on N5", "Pyrimidine: no H"]]);
+    // (a carbon set two in all has none beside a double bond, and one beside none is left two; its charge is not to change)
+    const carbonyl: ProtonAtom[] = [{ el: "Fe", charge: 2 }, { el: "C", valenceSet: 2 }, { el: "O" }];
+    const bonds: ProtonBond[] = [{ a1: 1, a2: 0, order: 9 }, { a1: 1, a2: 2, order: 2 }];
+    expect([hydrogensRoom(carbonyl, bonds, 1), hydrogensRoom(carbonyl.map((a) => ({ el: a.el })), bonds, 1)]).toEqual([0, 2]);
+    expect([chargesFor({ el: "N", valenceSet: 2 }, 1), chargesFor({ el: "N" }, 1)]).toEqual([[], [-1, 0, 1]]);
+  });
+
+  it("a donor whose bond to the metal is given as a pair lent: the same two forms, that one the form it is in; covalent chosen, a single bond", () => {
+    for (const [smiles, where] of [["[Zn+2].NC", ["H on N2", "2 H on N2"]], ["[Zn+2].[NH-]C", ["no H", "H on N2"]], ["[Zn+2].O", ["H on O2", "2 H on O2"]], ["[Zn+2].[OH-]", ["no H", "H on O2"]]] as const) {
+      const { atoms, bonds } = skeleton(smiles);
+      const all = [...bonds, { a1: 1, a2: 0, order: 9 }];
+      const sites = protonationSites(atoms, all, label(atoms));
+      expect(sites.map((s) => [s.kind, s.now, s.forms.map((f) => f.name), s.forms.map((f) => f.where)]), smiles).toEqual([["metal bond", 1, ["Covalent bond to Zn", "Dative bond to Zn"], [...where]]]);
+      const [covalent, dative] = [0, 1].map((k) => protonated(atoms, all, sites, { forms: [k], charges: new Map() }));
+      if ("why" in covalent || "why" in dative) throw new Error("not drawn");
+      expect([covalent, dative].map((f) => f.orders[f.orders.length - 1]), smiles).toEqual([1, 9]);
+      expect(dative.hydrogens[1] - covalent.hydrogens[1], smiles).toBe(1);
+    }
+  });
+
   it("cytosine drawn as its imine: the same site and forms as drawn as its amine", () => {
     const amine = formsOf("NC1=NC(=O)NC=C1", "lactam");
     const imine = formsOf("N=C1NC(=O)NC=C1", "lactam");
@@ -342,6 +386,23 @@ describe("what is not a site", () => {
       const { atoms, bonds } = skeleton(smiles);
       expect(protonationSites(atoms, bonds, label(atoms))).toEqual([]);
     }
+  });
+});
+
+describe("some of a molecule's atoms alone, the others what they are bonded to", () => {
+  /** The sites among all of a molecule's atoms but `others`: each its kind, the atoms it is of and those whose hydrogens it moves. */
+  const without = (smiles: string, others: number[]) => {
+    const { atoms, bonds } = skeleton(smiles);
+    const sites = protonationSites(atoms, bonds, label(atoms), atoms.flatMap((_, i) => (others.includes(i) ? [] : [i])));
+    return sites.map((s) => [s.kind, s.atoms, s.changing]);
+  };
+
+  it("the others' bonds count, and none of their hydrogens is moved", () => {
+    // (N-methylguanidine, an amino group of it another residue's; acetic acid with one oxygen another's, no acid; a chain's amine beside an amine)
+    expect(without("CN=C(N)N", [])).toEqual([["guanidine", [2, 1, 3, 4], [1, 3, 4]]]);
+    expect(without("CN=C(N)N", [4])).toEqual([["guanidine", [2, 1, 3], [1, 3]]]);
+    expect(without("CC(=O)O", [3])).toEqual([]);
+    expect(without("NCCN", [2, 3])).toEqual([["amine", [0], [0]]]);
   });
 });
 

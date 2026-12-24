@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
+import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
+import { drawnAt } from "../chem/testdata/reactionStep";
 import type { Arrow, Atom, Bond, DrawnRecord, Model } from "../store/types";
 import { emptyWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { countOf, countSaid, lyingIn, type Frame } from "./entries";
@@ -69,6 +71,39 @@ describe("a set around a drawn reaction: each structure's role and reaction", ()
     // (the arrow higher on the page - larger y - is the first)
     const doc = page([...upper, ...lower], [arrow(1, 0, 12), arrow(2, 0, 0)]);
     expect(rolesOf(doc)).toEqual({ 1: "reactant/1", 5: "reagent/1", 7: "product/1", 21: "reactant/2", 25: "reagent/2", 27: "product/2" });
+  });
+
+  it("gives each of two rows 4, 5 or 6 bonds apart its own structures, a reagent between them to the arrow it is nearer", () => {
+    for (const pitch of [4, 5, 6]) {
+      const upper = [pair(1, -5, pitch), pair(7, 4, pitch), pair(5, 0.5, pitch - 1)];
+      const lower = [pair(21, -5, 0), pair(27, 4, 0), pair(25, 0.5, -1)];
+      const doc = page([...upper, ...lower], [arrow(1, 0, pitch), arrow(2, 0, 0)]);
+      expect(rolesOf(doc), `${pitch}`).toEqual({ 1: "reactant/1", 5: "reagent/1", 7: "product/1", 21: "reactant/2", 25: "reagent/2", 27: "product/2" });
+      expect(saidOf(doc), `${pitch}`).toEqual(["2 reactions: 2 reactants, 2 products, 2 reagents"]);
+    }
+  });
+
+  it("gives a structure midway between two rows no role, saying what tells whose it is; a plus does", () => {
+    const rows = [pair(1, -5, 6), pair(7, 4, 6), pair(21, -5, 0), pair(27, 4, 0), pair(30, -5, 3)];
+    const arrows = [arrow(1, 0, 6), arrow(2, 0, 0)];
+    const doc = page(rows, arrows);
+    expect(rolesOf(doc)).toEqual({ 1: "reactant/1", 7: "product/1", 21: "reactant/2", 27: "product/2", 30: "none" });
+    expect(saidOf(doc)).toEqual(["2 reactions: 2 reactants, 2 products", "1 structure that could be one arrow's or another's: join it to its own with a plus"]);
+    const joined = page(rows, arrows, [{ x: -4.5, y: 4.5 }]);
+    expect(rolesOf(joined)).toEqual({ 1: "reactant/1", 7: "product/1", 21: "reactant/2", 27: "product/2", 30: "reactant/1" });
+  });
+
+  it("gives what the next arrow takes in, and the one before may have made, to the next, saying so", () => {
+    // Benzoic acid and methanol, methyl benzoate, benzyl alcohol: water between the two arrows, the first step's by-product or the second's reagent.
+    const put = (smiles: string, from: number, x: number, y = 0) => drawnAt(fromSmiles(smiles), from, x * L, y * L);
+    const [acid, methanol, ester, water, alcohol] = [put("OC(=O)c1ccccc1", 1, -9.5), put("CO", 101, -4), put("COC(=O)c1ccccc1", 201, 7), put("O", 301, 12.5), put("OCc1ccccc1", 401, 22)];
+    const doc = page([acid, methanol, ester, water, alcohol], [arrow(1, 0, 0), arrow(2, 16, 0)]);
+    const said = ["2 reactions: 3 reactants, 1 product", "1 structure on two arrows: draw it once for each"];
+    expect(rolesOf(doc)).toEqual({ 1: "reactant/1", 101: "reactant/1", 201: "none", 301: "reactant/2", 401: "product/2" });
+    expect(saidOf(doc)).toEqual([...said, "1 structure read as the next arrow's that the one before may have made: if so, draw it under that one's product with a plus"]);
+    // (standing so wide that the arrows want closing up without it: said)
+    const wide = page([acid, methanol, ester, put("OCCO", 301, 12.5), put("OCc1ccccc1", 401, 24)], [arrow(1, 0, 0), arrow(2, 18, 0)]);
+    expect(saidOf(wide)).toEqual([...said, "1 structure read as the next arrow's that the one before may have made: if so, draw it under that one's product with a plus, and close the gap it leaves"]);
   });
 
   it("gives a structure on two arrows no role, saying so", () => {

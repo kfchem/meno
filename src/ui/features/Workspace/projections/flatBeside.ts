@@ -14,7 +14,7 @@ import { styleOf } from "../../../../lib/chem/style";
 import { parity } from "../../../../lib/chem/perception/stereo/geometry";
 import { linkAngleHeld, LINK_ANGLE } from "../../../../lib/layout/chairTurns";
 import type { LabelDrawnOut, Relayout, WrittenAsLabel } from "../document";
-import { CleanUpSuperseded, drawnAfresh, DRAWN_FLAT, hydrogensReferredTo, partOf, whileUnchanged, type CleanUpPage } from "../chem/cleanUp";
+import { drawnAfresh, DRAWN_FLAT, hydrogensReferredTo, partOf, whileUnchanged, type CleanUpPage } from "../chem/cleanUp";
 import { gapsOfAll, gapsWithin } from "../chem/crossings";
 import { identityOfDrawn } from "../chem/identityOf";
 import { stereoOf } from "../chem/engineLayout";
@@ -326,8 +326,8 @@ function withEdits(m: Model, edits: { atoms: Relayout["atoms"]; bonds: Relayout[
  * *Draw flat* on the rings `rings` of the page `store` (those drawn with depth): each structure that keeps no other projection laid out flat
  * whole through the one door, as Clean-up's *Draw flat* lays it out; in each that keeps one, the rings laid flat beside it (`flatBeside`) -
  * all of it one step (store `relayout`), at true size as every layout is. What is said where it cannot be done, nothing moved; null where it
- * was. Throws `CleanUpSuperseded` where the drawing changed while it was worked out, or `stop` ended (nothing moved, nothing said): what
- * is asked of the engine is let go of then.
+ * was. Throws `CleanUpSuperseded` where the drawing changed while it was worked out, `CleanUpStopped` where `stop` ended (nothing moved,
+ * nothing said): what is asked of the engine is let go of then.
  */
 export async function drawnFlatOn(store: CleanUpPage, rings: readonly (readonly number[])[], stop?: AbortSignal): Promise<string | null> {
   const held = store.getState().model;
@@ -342,7 +342,7 @@ export async function drawnFlatOn(store: CleanUpPage, rings: readonly (readonly 
   const drawnOut: LabelDrawnOut[] = [];
   // (the ids of what is drawn out of labels, from the page's first free one, each structure's its own: as Clean-up takes them)
   const ids = { next: store.getState().nextId };
-  const { signal, end } = whileUnchanged(store, held, stop);
+  const { signal, over, end } = whileUnchanged(store, held, stop);
   try {
     for (const atoms of whole) {
       const c = await drawnAfresh(partOf(model, atoms), { kind: "drawn", expanded, ids, referred, signal }, DRAWN_FLAT, style);
@@ -361,11 +361,11 @@ export async function drawnFlatOn(store: CleanUpPage, rings: readonly (readonly 
       changes.push(made);
     }
   } catch (e) {
-    throw signal.aborted ? new CleanUpSuperseded() : e;
+    throw signal.aborted ? over() : e;
   } finally {
     end();
   }
-  if (signal.aborted || store.getState().model !== held) throw new CleanUpSuperseded();
+  if (signal.aborted || store.getState().model !== held) throw over();
   store.getState().relayout({
     change: {
       atoms: changes.flatMap((c) => c.atoms),

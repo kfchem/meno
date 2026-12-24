@@ -45,6 +45,11 @@ import { trigonalEnd } from "./stereo/lonePairs";
 export type SymmetryInput = ChemGraph & {
   cumulated?: readonly Cumulated[];
   arrangements?: readonly { metal: number; pairs: readonly (readonly [number, number])[] }[];
+  /**
+   * An atom alike to one searched already is told so by its first order alone (`search`): set where identity writes the donors of a
+   * delocalised ligand as one kind (./donorEnds), which leaves a complex with more symmetries than the search has steps for one by one.
+   */
+  alikeByFirst?: true;
 };
 
 const adjacency = (input: SymmetryInput) => {
@@ -465,7 +470,7 @@ const settleBudget = (n: number) => 200 + 20 * n;
  * one runs its course.
  */
 function searched({ rank, first, withStereo, input }: Classed): Found {
-  return search(rank, input.atoms.length, withStereo, (r) => written(input, first, r), symmetriesOfParts(input));
+  return search(rank, input.atoms.length, withStereo, (r) => written(input, first, r), symmetriesOfParts(input), input.alikeByFirst);
 }
 
 /**
@@ -486,7 +491,7 @@ function symmetriesOfParts(input: SymmetryInput): number[][] | null {
   const last = new Map<string, number[]>();
   for (const { atoms, own } of parts) {
     const { rank, first, withStereo } = classedNow(own);
-    const found = search(rank, atoms.length, withStereo, (r) => written(own, first, r), null);
+    const found = search(rank, atoms.length, withStereo, (r) => written(own, first, r), null, own.alikeByFirst);
     for (const g of found.symmetries) lifted(g.map((b, a) => [atoms[a], atoms[b]] as const));
     const order = new Array<number>(atoms.length);
     found.r.forEach((p, a) => (order[p] = atoms[a]));
@@ -508,15 +513,16 @@ type Found = { r: number[]; text: string; symmetries: number[][]; cut: boolean }
  * the same - and whether it ran out of steps before it had tried every way.
  *
  * `known`: symmetries worked out beforehand, for a structure in several parts (`symmetriesOfParts`), null for one in one part. An
- * atom one of them takes onto one tried, every rank kept, is not tried; and one tried is followed first down one way only: where
- * that writes what a way already gone wrote, a symmetry takes the one onto the other and with it every way on from there, so none
- * of them is gone again. Both leave out only orders that write what one kept writes, so the least is the same, and the first
- * order that writes it.
+ * atom one of them takes onto one tried, every rank kept, is not tried. There, and with `byFirst` in any structure
+ * (`SymmetryInput` `alikeByFirst`), an atom is followed first down one way only: where that writes what a way already gone wrote, a
+ * symmetry takes the one onto the other and with it every way on from there, so none of them is gone again. Both leave out only
+ * orders that write what one kept writes, so the least is the same, and the first order that writes it; only the steps are fewer.
  */
-function search(start: number[], n: number, refined: (r: number[]) => number[], writes: (r: number[]) => string, known: readonly number[][] | null): Found {
+function search(start: number[], n: number, refined: (r: number[]) => number[], writes: (r: number[]) => string, known: readonly number[][] | null, byFirst = false): Found {
   let budget = settleBudget(n);
   let cut = false;
-  // (each text written on the ways gone from here, with the order that wrote it: kept only where `known` is)
+  const oneWayFirst = byFirst || known != null;
+  // (each text written on the ways gone from here, with the order that wrote it: kept only where one way is gone first)
   type Leaf = { text: string; r: number[]; symmetries: number[][]; texts: Map<string, number[]> };
   const cellOf = (r: readonly number[]): number => {
     const counts = new Map<number, number>();
@@ -537,7 +543,7 @@ function search(start: number[], n: number, refined: (r: number[]) => number[], 
   const search = (r: number[], ready: readonly number[][] = []): Leaf => {
     if (classes(r) === n) {
       const text = writes(r);
-      return { text, r, symmetries: [], texts: new Map(known ? [[text, r]] : []) };
+      return { text, r, symmetries: [], texts: new Map(oneWayFirst ? [[text, r]] : []) };
     }
     const cell = cellOf(r);
     // (the atoms any symmetry found here takes onto each other, as one)
@@ -557,7 +563,7 @@ function search(start: number[], n: number, refined: (r: number[]) => number[], 
       }
       tried.push(m);
       const way = [best ? first(r, m) : (ready[0] ?? first(r, m))];
-      if (known && best) {
+      if (oneWayFirst && best) {
         for (let q = way[0]; classes(q) < n; way.push(q)) q = first(q, q.indexOf(cellOf(q)));
         const end = way[way.length - 1];
         const met = texts.get(writes(end));

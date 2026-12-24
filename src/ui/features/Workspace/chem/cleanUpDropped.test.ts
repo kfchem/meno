@@ -9,7 +9,7 @@ import { layout2D, type LayoutInput } from "../../../../lib/layout/engine";
 import { drawnFlatOn } from "../projections/flatBeside";
 import { chairsOn } from "../projections/onRings";
 import { ringsOf } from "../utils/rings";
-import { cleanUp, CleanUpSuperseded, failureSaid } from "./cleanUp";
+import { cleanUp, CleanUpStopped, CleanUpSuperseded, failureSaid } from "./cleanUp";
 import { molblockArriving } from "./fromSmiles";
 import { LAYOUT_MOST_MS } from "./layOut";
 import { blockOf } from "./make3d";
@@ -114,14 +114,14 @@ describe("a Clean-up being laid out", () => {
     for (const how of ["cleaned up, stopped", "flat, stopped", "flat, edited", "one ring flat, stopped", "one ring flat, edited"]) {
       const { store, rings } = how.includes("flat") ? chairs() : { store: page(), rings: [] };
       const stop = new AbortController();
-      const ended = (rings.length ? drawnFlatOn(store, how.startsWith("one") ? rings.slice(0, 1) : rings, stop.signal) : cleanUp(store, null, undefined, { signal: stop.signal })).catch((e: unknown) => e);
+      const ended = (rings.length ? drawnFlatOn(store, how.startsWith("one") ? rings.slice(0, 1) : rings, stop.signal) : cleanUp(store, null, undefined, { stop: stop.signal })).catch((e: unknown) => e);
       await gone(500);
       expect(jobsWaiting(), how).toBeGreaterThan(0);
       if (how.endsWith("edited")) store.getState().addAtom(50, 50);
       else stop.abort();
       const now = store.getState().model;
       await gone(MOMENT_MS + 50);
-      expect(await Promise.race([ended, "still going"]), how).toBeInstanceOf(CleanUpSuperseded);
+      expect(await Promise.race([ended, "still going"]), how).toBeInstanceOf(how.endsWith("edited") ? CleanUpSuperseded : CleanUpStopped);
       expect(store.getState().model, how).toBe(now);
       expect(jobsWaiting(), how).toBe(0);
       expect(failureSaid(await ended), how).toBeNull();

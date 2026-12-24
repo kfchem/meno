@@ -24,6 +24,7 @@ import { isNotStatedText, LIGANDS_NOT_STATED } from "../../../../lib/chem/ligand
 import { rankedSet, valueKeysOf } from "./valueSteps";
 import { joinedSet } from "./joinStep";
 import { barrierSet } from "./barrierStep";
+import { asFirstInTurns, matchedSaid, noneMatched } from "./renumbered";
 import { ensembleSet } from "./ensembleStep";
 import type { StyleChoice } from "../../../../lib/chem/style";
 import type { DrawnRecord, SeriesCore } from "../store/types";
@@ -219,13 +220,15 @@ export function enumerateOutcome(r: Enumerated, entries: readonly DrawnEntry[], 
 export type Turns = { onDone?: (done: number) => void; pause?: () => Promise<void>; slice?: number; tell?: number; now?: () => number; stopped?: () => boolean };
 
 /**
- * `runMeno`, Duplicates done in turns that let the page go on between them
- * - thousands of conformers alike take seconds - saying after each how
+ * `runMeno`, Duplicates and As conformers done in turns that let the page
+ * go on between them - thousands of conformers alike, or hundreds whose
+ * atoms are listed in as many orders, take seconds - saying after each how
  * many entries it has been through, and given up between two where it is
  * stopped: null. The other steps take no time to speak of, and are done
  * at once.
  */
 export async function runMenoInTurns(kind: StepKind, entries: readonly SetEntry[], holds: Holds3D, own?: OptionValues, energiesBy?: string, how: Turns = {}, levels?: ReadonlyMap<number, CalcLevel>): Promise<Outcome3D | null> {
+  if (kind === "as-conformers" && entries.length) return inTurns((due) => asConformersInTurns(entries, due), how);
   if (kind !== "duplicates" || !entries.length) return runMeno(kind, entries, holds, own, energiesBy, levels);
   const options = optionsOf(kindInfo(kind).options ?? [], own);
   return inTurns((due) => duplicates(entries, holds, mirrorsOf(options), due, options.within === "each value" ? String(options.groupBy ?? "") : undefined, levels), how);
@@ -315,10 +318,11 @@ export function compoundKey(e: SetEntry): string | undefined {
 
 /**
  * Each entry's constitution's key (`compoundKey`) asked off the drawing thread (chem/identityOff `identityAsked`): a large
- * structure's takes several frames to work out, which the page does not wait on.
+ * structure's takes several frames to work out, which the page does not wait on. Left where `signal` aborts: a key nobody waits for
+ * is not worked out to its end.
  */
-export function compoundKeysAsked(entries: readonly SetEntry[]): Promise<void> {
-  return Promise.all(entries.map((e) => identityAsked(constitutionOf(recordOfSet(e)), "constitution").catch(() => undefined))).then(() => undefined);
+export function compoundKeysAsked(entries: readonly SetEntry[], signal?: AbortSignal): Promise<void> {
+  return Promise.all(entries.map((e) => identityAsked(constitutionOf(recordOfSet(e)), "constitution", signal).catch(() => undefined))).then(() => undefined);
 }
 
 /**
@@ -346,6 +350,9 @@ export function pushTo<K, V>(groups: Map<K, V[]>, key: K, value: V): Map<K, V[]>
   return groups;
 }
 
+/** `asConformersInTurns`, done at once. */
+export const asConformers = (entries: readonly SetEntry[]): Outcome3D => drain(asConformersInTurns(entries, never));
+
 /**
  * A compound set as a conformer set: entries of the same constitution, as
  * *Group* by constitution takes it (`compoundKey`, its key asked before it
@@ -356,9 +363,15 @@ export function pushTo<K, V>(groups: Map<K, V[]>, key: K, value: V): Map<K, V[]>
  * energies in one list, what made them said once. Else not at all, and
  * why: an entry whose stereoisomer is not known - not asked, not
  * perceived, or a centre left unspecified - is no conformer of a known
- * compound; constitution alone would sum diastereomers.
+ * compound; constitution alone would sum diastereomers. A conformer set has
+ * one atom order, its first's: an entry whose atoms are listed in another -
+ * another program's, another drawing's - is renumbered as its compound's
+ * first (lib/chem/atomOrder `orderedAs`, ./renumbered), all it keeps by atom
+ * with it, and counted - of its equal atoms, each the one that lays it
+ * nearest the first, or said that a nearer could be missed (`matchedSaid`);
+ * where which atom is which is not certain, not at all, and why.
  */
-export function asConformers(entries: readonly SetEntry[]): Outcome3D {
+function* asConformersInTurns(entries: readonly SetEntry[], due: () => boolean): Generator<number, Outcome3D> {
   const unknown = entries.findIndex((e) => stereoIdentity(e.stereo) == null);
   if (unknown >= 0) {
     const st = entries[unknown].stereo;
@@ -370,11 +383,22 @@ export function asConformers(entries: readonly SetEntry[]): Outcome3D {
   if (none >= 0) return { ok: false, said: `Which compound entry ${none + 1} is was not worked out in time` };
   const groups = new Map<string, SetEntry[]>();
   entries.forEach((e, i) => pushTo(groups, `${keys[i]}|${stereoIdentity(e.stereo)}`, e));
-  const unlike = [...groups.values()].map(unlikeMade);
-  const first = unlike.findIndex((why) => why != null);
-  if (first >= 0) return { ok: false, said: `Compound ${compoundLetter(first)}: ${unlike[first]}` };
-  const kept = [...groups.values()].flatMap((g, compound) => g.map((e, i) => ({ ...e, compound, number: i + 1 })));
-  return { ok: true, holds: "conformers", kept, aside: [], said: `${plural(groups.size, "compound")} · ${kept.length}` };
+  const kept: SetEntry[] = [];
+  const matched = noneMatched();
+  for (const [compound, came] of [...groups.values()].entries()) {
+    const through = kept.length;
+    const turns = asFirstInTurns(came, due);
+    let turn = turns.next();
+    for (; !turn.done; turn = turns.next()) yield through + turn.value;
+    const one = turn.value;
+    if ("why" in one) return { ok: false, said: `Compound ${compoundLetter(compound)}: which atom of entry ${entries.indexOf(came[one.at]) + 1} is which of entry ${entries.indexOf(came[0]) + 1} is not certain: ${one.why}` };
+    const unlike = unlikeMade(one.entries);
+    if (unlike) return { ok: false, said: `Compound ${compoundLetter(compound)}: ${unlike}` };
+    for (const key of ["moved", "cut", "kept", "unlike"] as const) matched[key] += one.matched[key];
+    kept.push(...one.entries.map((e, i) => ({ ...e, compound, number: i + 1 })));
+  }
+  const said = [plural(groups.size, "compound"), String(kept.length), ...(matched.moved ? [`atoms of ${matched.moved} put in the first's order`] : []), ...matchedSaid(matched)];
+  return { ok: true, holds: "conformers", kept, aside: [], said: said.join(" \u00b7 ") };
 }
 
 /** The entries of each compound, in the order they came. */

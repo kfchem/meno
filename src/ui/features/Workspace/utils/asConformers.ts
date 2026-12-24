@@ -10,9 +10,10 @@
  */
 import type { Molecule3D } from "../store/types";
 import { frameBondsOf } from "./molecule3d";
-import { frameXyz } from "../workflow/entries";
 import { asConformers, compoundKey, compoundKeysAsked } from "../workflow/meno";
-import { howUnlike, recordOfSet, setEntries } from "../workflow/entries";
+import { frameXyz, howUnlike, recordOfSet, setEntries } from "../workflow/entries";
+import { countMatched, matchedSaid, noneMatched, orderedLike } from "../workflow/renumbered";
+import { inOneOrder } from "../../../../lib/chem/atomOrder";
 import { stereoIdentity } from "../../../../lib/entry";
 import { NO_ANSWER, NOT_ASKED, perceiveStereo, type Asker } from "../workflow/configurations";
 
@@ -43,16 +44,12 @@ export function lowestFrame(m: Pick<Molecule3D, "frames" | "energies">): number 
 
 /**
  * The same atoms in the same order: each atom the same element - and isotope - at the same place in the list, and the same
- * atoms bonded to each other, whatever the bonds' orders. Frames are joined atom by atom, so this is asked of molecules before
+ * atoms bonded to each other, whatever the bonds' orders (lib/chem/atomOrder `inOneOrder`). Frames are joined atom by atom, so this is asked of molecules before
  * whether they are one compound (`oneCompound`): two files of one compound whose atoms are listed in another order are not
  * joined.
  */
 export function sameAtomsInOrder(a: Pick<Molecule3D, "atoms" | "bonds">, b: Pick<Molecule3D, "atoms" | "bonds">): boolean {
-  if (a.atoms.length !== b.atoms.length || a.bonds.length !== b.bonds.length) return false;
-  if (a.atoms.some((x, i) => x.el !== b.atoms[i].el || (x.isotope ?? 0) !== (b.atoms[i].isotope ?? 0))) return false;
-  const pair = (bd: { a1: number; a2: number }) => `${Math.min(bd.a1, bd.a2)}-${Math.max(bd.a1, bd.a2)}`;
-  const joins = new Set(a.bonds.map(pair));
-  return joins.size === a.bonds.length && b.bonds.every((bd) => joins.has(pair(bd)));
+  return inOneOrder(a, b);
 }
 
 /**
@@ -118,6 +115,7 @@ export const JOIN_REFUSED = {
   calculations: "Not joined as conformers: the selected molecules come from different calculations.",
   sources: "Not joined as conformers: the selected molecules' energies come from different sources.",
   labels: "Not joined as conformers: the selected molecules' stereo labels differ, so they may be different stereoisomers.",
+  atoms: "Not joined as conformers: which atom of one selected molecule is which of another is not certain:",
 } as const;
 
 /**
@@ -130,6 +128,7 @@ export const JOIN_REFUSED = {
  * they are one compound; else why not, in one plain sentence (`JOIN_REFUSED`) -
  * and, where the plugin asked gave words of its own, those after it, by its
  * name ("<name>: <its words>"), as a plugin's own words are shown elsewhere.
+ * (Which atom of one is which of another is `joined`'s to say, frame by frame.)
  */
 export async function notOneCompound(ms: readonly Molecule3D[], asker: Asker): Promise<string | null> {
   // (their constitutions first, asked off the drawing thread: a large one's takes several frames)
@@ -150,19 +149,47 @@ export async function notOneCompound(ms: readonly Molecule3D[], asker: Asker): P
     const own = !st || st.why === NO_ANSWER ? "" : st.why.startsWith(NOT_ASKED) ? st.why.slice(NOT_ASKED.length) : st.why;
     return own.trim() ? `${JOIN_REFUSED.notTold} ${asker.name || asker.plugin}: ${own.trim()}` : JOIN_REFUSED.notTold;
   }
-  return JOIN_REFUSED[howUnlike(entries) ?? "stereoisomers"];
+  const unlike = howUnlike(entries);
+  if (unlike) return JOIN_REFUSED[unlike];
+  return new Set(entries.map((e) => stereoIdentity(e.stereo))).size > 1 ? JOIN_REFUSED.stereoisomers : null;
 }
 
 /**
  * Molecules of one compound as one conformer set, in the order given: the
  * first's atoms, bonds and place, and every frame of each after it - each
  * frame with its energy, where it had one (NaN, none, where it had not), and
- * its name: its own, else its molecule's title (an SD record's). Why a frame
+ * its name: its own, else its molecule's title (an SD record's). Each frame's
+ * atoms stand for the first's that they are by hand too (lib/chem/atomOrder):
+ * a CH2's two hydrogens, a meso compound's two halves, listed the other way
+ * round in one of the files, are each at its own atom's place - and a frame
+ * whose atoms are at their own as listed is left as it is. Why a frame
  * failed is kept; what was worked out of the molecules as wholes - numbers,
  * shares, a calculation's results - is not, as it is of none of the set.
+ * With it what is to be said (`said`, null for nothing), as *As conformers*
+ * says it (workflow/renumbered `matchedSaid`): how many frames had atoms put
+ * in the first's order, and what came of the rest. Or, where which atom is
+ * which is not certain in one of the frames, no set, and `why`.
  */
-export function joined(ms: readonly Molecule3D[]): Molecule3D {
-  return { ...framesJoined(ms), conformerSet: true };
+export function joined(ms: readonly Molecule3D[]): { set: Molecule3D; said: string | null } | { why: string } {
+  const [first] = setEntries(ms.slice(0, 1), "molecules", () => [0]);
+  const like = orderedLike(first);
+  const matched = noneMatched();
+  let why: string | null = null;
+  const asFirst = ({ atoms, bonds }: Pick<Molecule3D, "atoms" | "bonds">, xyz: number[]): number[] => {
+    if (why != null) return xyz;
+    const found = like({ atoms: atoms.map((a, i) => ({ ...a, x: xyz[3 * i], y: xyz[3 * i + 1], z: xyz[3 * i + 2] })), bonds });
+    if ("why" in found) {
+      why = found.why;
+      return xyz;
+    }
+    countMatched(matched, found);
+    return found.order.flatMap((j) => xyz.slice(3 * j, 3 * j + 3));
+  };
+  const set = { ...framesJoined(ms, asFirst), conformerSet: true as const };
+  if (why != null) return { why: `${JOIN_REFUSED.atoms} ${why}.` };
+  const { moved } = matched;
+  const said = [...(moved ? [`atoms of ${moved} ${moved === 1 ? "frame" : "frames"} put in the first's order`] : []), ...matchedSaid(matched, "frame", "frames")];
+  return { set, said: said.length ? `Joined as conformers: ${said.join("; ")}.` : null };
 }
 
 /**
@@ -189,11 +216,11 @@ export function asFrames<M extends Molecule3D>(files: readonly { name: string; m
 export const byName = (a: string, b: string): number => NAMES.compare(a, b) || (a < b ? -1 : a > b ? 1 : 0);
 const NAMES = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 
-/** The molecules' frames, one after another, as one molecule (`joined`, `asFrames`). */
-function framesJoined(ms: readonly Molecule3D[]): Molecule3D {
+/** The molecules' frames, one after another, as one molecule (`joined`, `asFrames`): each molecule's after the first at the places `placed` gives its atoms, else as they came. */
+function framesJoined(ms: readonly Molecule3D[], placed: (m: Molecule3D, xyz: number[]) => number[] = (_, xyz) => xyz): Molecule3D {
   const [base] = ms;
   const each = ms.flatMap((m) => Array.from({ length: 1 + (m.frames?.length ?? 0) }, (_, f) => ({ m, f })));
-  const xyz = each.map(({ m, f }) => frameXyz(m, f));
+  const xyz = each.map(({ m, f }) => (m === base ? frameXyz(m, f) : placed(m, frameXyz(m, f))));
   const energies = each.map(({ m, f }) => (m.energies?.length === 1 + (m.frames?.length ?? 0) && Number.isFinite(m.energies[f]) ? m.energies[f] : NaN));
   const names = each.map(({ m, f }) => m.frameNames?.[f] || m.title || "");
   const failed = each.map(({ m, f }) => m.failed?.[f] ?? null);

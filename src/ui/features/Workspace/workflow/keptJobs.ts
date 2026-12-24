@@ -43,6 +43,8 @@ export type JobsKept = {
   earlier: number;
   /** Those, each by its SHA-256. */
   earlierOf: string[];
+  /** The jobs it keeps nothing of: no folder of theirs found that can be read, and none of their files kept before - each with the names of the steps that have it, and said (`jobsNotFoundSaid`). Each has a record of no files, by which a later save knows that it was said. */
+  notFound: { steps: string[] }[];
   /** Those it could have from nowhere, each by its SHA-256: so that the file last saved to, where it may still hold one, is kept beside the new one (utils/workspace `workspaceFile`'s `lastHolds`). */
   lost: string[];
   /** About how much each step's jobs add to the file, deflated, largest first, and how many files. */
@@ -594,7 +596,8 @@ export async function keptLogOf(job: string, record: KeptJob | undefined, savedP
  * held nowhere is recorded as not had, and counted - but one the page let go
  * of meanwhile, Meno's copy of the file opened just made (`copyOf`), is
  * looked for again, there. A job with neither - its folder gone, and never
- * kept - has nothing to keep and no record.
+ * kept - has nothing to keep: said, by its steps' names, by the first save
+ * that finds it so, and recorded with no files.
  */
 export async function jobsToKeep(
   steps: readonly WorkflowStep[],
@@ -605,7 +608,7 @@ export async function jobsToKeep(
   saved: ReadonlyMap<string, KeptJob> = new Map(),
   copyOf: (sha256: string) => string | null = heldJobCopy,
 ): Promise<JobsKept> {
-  const out: JobsKept = { records: new Map(), listed: [], appended: [], staged: null, pending: [], short: new Set(), notHad: 0, earlier: 0, earlierOf: [], lost: [], steps: [], bytes: 0, adds: 0, packed: new Map(), turn: new Map(), older: [], more: false, wasShort: false, wasGone: false, noRoom: null, onlyOut: [], given: new Map() };
+  const out: JobsKept = { records: new Map(), listed: [], appended: [], staged: null, pending: [], short: new Set(), notHad: 0, earlier: 0, earlierOf: [], notFound: [], lost: [], steps: [], bytes: 0, adds: 0, packed: new Map(), turn: new Map(), older: [], more: false, wasShort: false, wasGone: false, noRoom: null, onlyOut: [], given: new Map() };
   // (the files the jobs' folders give, by SHA-256: each once, and when each is given room - and those asked for, each once, but one a folder gives)
   const seen = new Set<string>();
   const gives = new Map<string, Turn>();
@@ -644,7 +647,11 @@ export async function jobsToKeep(
       const here = await read(job, [...(was?.files ?? []), ...(was?.left ?? [])].map((f) => f.name)).catch(() => null);
       const given = new Map(here?.files.map((f) => [f.name, f.sha256]));
       out.given.set(job, { files: here?.files ?? [], raw });
-      if (!here && !was) continue;
+      if (!here && !was) {
+        out.records.set(job, { job, files: [] });
+        out.notFound.push({ steps: steps.filter((s) => jobsOfStep(s).includes(job)).map((s) => nameAmong(steps, s)) });
+        continue;
+      }
       // (what the file it was last saved to has of it, else the one opened)
       const inLast = saved.get(job) ?? recordOf(step, job);
       const last = new Set(inLast?.files.map((f) => f.sha256));
@@ -811,6 +818,16 @@ export const keptBesideSaid = (kept: string): string => `Saved. The file as it w
 /** What Save says of the job files it kept as they were last kept, those in their folders others that could not be read (`JobsKept`'s `earlier`): none where there is none. */
 export const jobFilesEarlierSaid = (n: number): string | null => (n === 0 ? null : `Saved, but ${jobFilesNamed(n)}, changed since, could not be read: the workspace keeps the earlier ${n === 1 ? "one" : "ones"}.`);
 
+/** What Save says of the jobs it keeps nothing of (`JobsKept`'s `notFound`), by the steps that have them, the first three named: none where there is none. */
+export function jobsNotFoundSaid(jobs: JobsKept["notFound"]): string | null {
+  if (!jobs.length) return null;
+  const names = [...new Set(jobs.flatMap((j) => j.steps))];
+  const last = names.length > 3 ? `${names.splice(3).length} more` : names.pop()!;
+  const listed = names.length ? `${names.join(", ")} and ${last}` : last;
+  const one = jobs.length === 1;
+  return `Saved, but the files of ${one ? "1 job" : `${jobs.length.toLocaleString("en")} jobs`} of ${listed} are not in the file: ${one ? "its folder was" : "their folders were"} not found or could not be read.`;
+}
+
 /** The size a save past which says the workspace is large, by default (docs/WORKFLOWS-FOUNDATION.md, answer Q), in MB. */
 export const LARGE_WORKSPACE_MB = 500;
 
@@ -835,26 +852,51 @@ export function showFilesSaid(differs: readonly string[], notHad: readonly strin
 /**
  * What a save asks before it is written (LargeWorkspaceAsk): how large the
  * file comes to, past what, and its largest steps - by name, numbered where
- * several are of a kind - with what their jobs add. Or, where a workspace's
+ * several are of a kind, those that share a job together (`ids`) - with
+ * what their jobs add. Or, where a workspace's
  * file has no room for all its jobs' files (`noRoom`), what it would come to
  * with them all (`bytes`, `files`), and the steps that keep raw outputs
  * still, those that add most first.
  */
-export type SizeAsk = { bytes: number; threshold: number; steps: { id: number; name: string; bytes: number; files: number }[]; files?: number; noRoom?: NoRoom };
+export type SizeAsk = { bytes: number; threshold: number; steps: { ids: number[]; name: string; bytes: number; files: number }[]; files?: number; noRoom?: NoRoom };
 /** How it is answered: all saved - or what there is room for - no raw outputs of the steps named, or nothing saved. */
 export type SizeAnswer = "all" | "no raw" | "cancel";
 
-/** How many of the largest steps the size warning names. */
+/** How many of the largest the size warning names: steps, or those that share a job, together. */
 const STEPS_NAMED = 3;
 
-/** The first of `adding`, each by its name among `steps`: numbered where several are of a kind. */
-const stepsNamed = (steps: readonly WorkflowStep[], adding: JobsKept["steps"]): SizeAsk["steps"] =>
-  adding.slice(0, STEPS_NAMED).map((a) => {
-    const s = steps.find((x) => x.id === a.step)!;
-    const name = kindInfo(s.kind).name;
-    const same = steps.filter((x) => x.kind === s.kind);
-    return { id: a.step, name: same.length > 1 ? `${name} ${same.indexOf(s) + 1}` : name, bytes: a.bytes, files: a.files };
-  });
+/** A step's name among `steps`: numbered where several are of its kind. */
+function nameAmong(steps: readonly WorkflowStep[], s: WorkflowStep): string {
+  const name = kindInfo(s.kind).name;
+  const same = steps.filter((x) => x.kind === s.kind);
+  return same.length > 1 ? `${name} ${same.indexOf(s) + 1}` : name;
+}
+
+/**
+ * The step `id` with every other that keeps raw outputs of a job it has, and
+ * of one they have, in the workflow's order: a job's raw outputs are kept
+ * while any of its steps keeps them (`jobsToKeep`), so that they are left
+ * out only of all of them at once. Alone, where it keeps none.
+ */
+function sharingRaw(steps: readonly WorkflowStep[], id: number): WorkflowStep[] {
+  const keeping = steps.filter((s) => s.keepRaw !== false).map((s) => ({ s, jobs: jobsNamedBy(s) }));
+  const first = keeping.find((k) => k.s.id === id);
+  if (!first) return steps.filter((s) => s.id === id);
+  const found = new Set([first]);
+  for (const f of found) for (const k of keeping) if (k.jobs.some((j) => f.jobs.includes(j))) found.add(k);
+  return keeping.filter((k) => found.has(k)).map((k) => k.s);
+}
+
+/** The largest of `adding` by `by`, named among `steps`: those that share a job together, what they add as one. */
+function stepsNamed(steps: readonly WorkflowStep[], adding: JobsKept["steps"], by: "bytes" | "files"): SizeAsk["steps"] {
+  const named = new Map<number, SizeAsk["steps"][number]>();
+  for (const a of adding) {
+    const of = sharingRaw(steps, a.step);
+    const was = named.get(of[0].id) ?? { ids: of.map((s) => s.id), name: of.map((s) => nameAmong(steps, s)).join(", "), bytes: 0, files: 0 };
+    named.set(of[0].id, { ...was, bytes: was.bytes + a.bytes, files: was.files + a.files });
+  }
+  return [...named.values()].sort((a, b) => b[by] - a[by]).slice(0, STEPS_NAMED);
+}
 
 /**
  * The size warning a save of `steps` asks, where it takes the workspace past
@@ -867,7 +909,7 @@ export function sizeAsk(steps: readonly WorkflowStep[], jobs: Pick<JobsKept, "st
   const bytes = written + jobs.adds;
   const threshold = thresholdMB * 2 ** 20;
   if (!jobs.steps.length || !takesPast(bytes, before, threshold)) return null;
-  return { bytes, threshold, steps: stepsNamed(steps, jobs.steps) };
+  return { bytes, threshold, steps: stepsNamed(steps, jobs.steps, "bytes") };
 }
 
 /**
@@ -889,9 +931,8 @@ export function roomAsk(
 ): SizeAsk | null {
   const { noRoom } = jobs;
   if (!noRoom?.files || (agreed == null ? jobs.wasShort && (!noRoom.going || jobs.wasGone) : jobs.wasGone || noRoom.going <= agreed)) return null;
-  const by = noRoom.most;
-  const raw = jobs.steps.filter((a) => steps.find((s) => s.id === a.step)?.keepRaw !== false).sort((a, b) => b[by] - a[by]);
-  return { ...whole, threshold: thresholdMB * 2 ** 20, steps: stepsNamed(steps, raw), noRoom };
+  const raw = jobs.steps.filter((a) => steps.find((s) => s.id === a.step)?.keepRaw !== false);
+  return { ...whole, threshold: thresholdMB * 2 ** 20, steps: stepsNamed(steps, raw, noRoom.most), noRoom };
 }
 
 /** What a workspace's file holds at most, as Meno says it: files, or bytes. */

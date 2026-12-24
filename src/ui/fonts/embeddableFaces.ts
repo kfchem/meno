@@ -3,6 +3,7 @@ import plexSansJp from "../../assets/fonts/IBMPlexSansJP-Regular.ttf?url";
 import plexSansBold from "../../../src-tauri/resources/fonts/IBMPlexSans-Bold.ttf?url";
 import plexSansBoldItalic from "../../../src-tauri/resources/fonts/IBMPlexSans-BoldItalic.ttf?url";
 import plexSansItalic from "../../../src-tauri/resources/fonts/IBMPlexSans-Italic.ttf?url";
+import { readOrNot } from "./fileWait";
 import { EMBED_FALLBACK_FAMILY, registerEmbeddableFace } from "../../lib/chem/svgFonts";
 
 /**
@@ -27,7 +28,8 @@ let ready: Promise<void> | undefined;
  * Resolves once the shipped faces are handed in, so that the SVG written
  * next carries its letters. Where a face cannot be read it is left out -
  * the picture then names its typeface only, as before - and the next call
- * tries again.
+ * tries again; one that never comes is waited for no longer than
+ * `FILE_WAIT_MS`.
  */
 export function embeddableFacesReady(): Promise<void> {
   ready ??= (async () => {
@@ -45,5 +47,5 @@ export function embeddableFacesReady(): Promise<void> {
     );
     if (!all) ready = undefined;
   })();
-  return ready;
+  return readOrNot(ready);
 }
