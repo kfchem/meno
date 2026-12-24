@@ -15,6 +15,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { readDrawn, recordText } from "../utils/copyPaste";
 import { editorModelOf, processFileContent } from "../utils/io";
+import { readWorkspace, workspaceText } from "../utils/workspace";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { compoundNumbers } from "../utils/compoundNumbers";
 import { drawnHash } from "../workflow/entries";
@@ -1247,6 +1248,119 @@ describe("labels bonded to each other, as a file has them contracted", () => {
     expect(uses(/\bstandingBeside\(/)).toEqual(expect.arrayContaining(drawing));
     expect(uses(/\bstandingBeside\(/)).toEqual(expect.arrayContaining(uses(/\blabel(?:Read|OnBonds)\(/).filter((f) => !f.endsWith("/labelOutward.ts"))));
     expect(uses(/\.map\(standingBeside\)/)).toEqual(["/src/ui/features/Workspace/chem/labelOutward.ts"]);
+  });
+});
+
+/**
+ * Every act on a page with labels, and its own opposite: at the end each way out says what it said at the start, and an act taken back by
+ * Undo leaves the page as it was. An act refused leaves it too. The parts, angles and ways moved are drawn from a fixed seed.
+ */
+describe("an act and its opposite, on every kind of page with labels", () => {
+  const PAGES: [string, string, number[][]][] = [
+    ["one label at a double bond", "CC/C(C)=C(/C)CC", [[2, 3]]],
+    ["one label at a double bond", "CCO/N=C(/C)CC", [[4, 5]]],
+    ["two labels at one double bond", "CC/C(C)=C(/C)CC", [[2, 3], [4, 5]]],
+    ["two labels at one double bond", "CC/C(F)=C(/F)CC", [[2, 3], [4, 5]]],
+    ["one label at a double bond, one beside it", "CCO/N=C(/C)CC", [[1, 2], [4, 5]]],
+    ["labels beside both ends of a double bond", "COC/C=C/COC", [[1, 2], [5, 6]]],
+    ["a label at a centre", "FC[C@H](C)OCC", [[2, 3]]],
+    ["a label beside a centre", "FC[C@H](C)OCC", [[4, 5, 6]]],
+    ["three labels in a chain", "OCC/C=N/N=C/CCF", [[1, 2, 3], [4, 5], [6, 7, 8]]],
+    ["three labels in a chain", "OC[C@H](C)/C=C/CCF", [[2, 3], [4], [5, 6]]],
+  ];
+  const says = (m: Model) => [keyOf(m), saidByNumbers(writeMolfile(m))];
+  const waysOut = (m: Model, id: number) => m.bonds.filter((x) => x.a === id || x.b === id).length;
+  type By = { angle: number; x: number; y: number };
+  type Act = (p: Page, atoms: ReadonlySet<number>, by: By, was: Model) => unknown;
+  const scope = { page: true } as const;
+  const byTalk = (p: Page, atoms: ReadonlySet<number>, x: number, y: number) => {
+    const plan = planMove(p.doc.getState(), scope, { ids: [...atoms].map((id) => `atom:${id}`), by: { x, y } });
+    if (plan.ok) makeMove(() => p.doc.getState(), p.g() as never, scope, plan.plan);
+  };
+  const over = (axis: "vertical" | "horizontal"): [Act, Act] => [(p, atoms) => p.g().turnOver(atoms, axis), (p, atoms) => p.g().turnOver(atoms, axis)];
+  // (about the middle it was turned about: the turned part's own middle may lie elsewhere)
+  const turnedBack: Act = (p, atoms, _, was) => p.g().moveAtoms(was.atoms.filter((a) => atoms.has(a.id)).map(({ id, x, y }) => ({ id, x, y })), "turned back");
+  const PART: [string, Act, Act][] = [
+    ["turned over left to right", ...over("vertical")],
+    ["turned over top to bottom", ...over("horizontal")],
+    ["turned by the handle", (p, atoms, by) => p.g().turnDrawn(atoms, by.angle), turnedBack],
+    ["turned by 90 degrees", (p, atoms) => p.g().turnDrawn(atoms, Math.PI / 2), turnedBack],
+    ["moved by hand", (p, atoms, by) => p.g().moveDrawn(atoms, by), (p, atoms, by) => p.g().moveDrawn(atoms, { x: -by.x, y: -by.y })],
+    ["moved by a conversation", (p, atoms, by) => byTalk(p, atoms, by.x, by.y), (p, atoms, by) => byTalk(p, atoms, -by.x, -by.y)],
+  ];
+  const cleaned = (p: Page) => cleanUp(p.store, p.model().atoms[0].id, CLEAN_UP_DEFAULTS).then(() => undefined, () => undefined);
+  const WHOLE: [string, (p: Page) => unknown][] = [
+    ["cleaned up twice", async (p) => (await cleaned(p), await cleaned(p))],
+    ["copied and pasted", (p) => page(readDrawn(JSON.parse(recordText(p.model())))! as Model)],
+    ["saved and opened", (p) => {
+      const again = page({ atoms: [], bonds: [] });
+      again.g().openWorkspace(readWorkspace(workspaceText(p.g()))!, true);
+      return again;
+    }],
+    ["an end put under a label and drawn out again", (p) => {
+      const known = says(p.model());
+      const end = p.model().atoms.find((a) => !a.abbrev && waysOut(p.model(), a.id) === 1)!.id;
+      p.g().contractToAbbreviation(new Set([end]), "L9");
+      expect(p.model().atoms.find((a) => a.id === end)!.abbrev).toBeDefined();
+      expect(says(p.model())).toEqual(known);
+      p.g().expandAbbreviation(end);
+    }],
+    ["each label with one bond drawn out and its group put under it again", (p) => {
+      const known = says(p.model());
+      for (const label of p.model().atoms.filter((a) => a.abbrev && waysOut(p.model(), a.id) === 1)) {
+        const others = new Set(p.model().atoms.flatMap((a) => (a === label ? [] : [a.id])));
+        p.g().expandAbbreviation(label.id);
+        expect(says(p.model())).toEqual(known);
+        p.g().contractToAbbreviation(new Set(p.model().atoms.flatMap((a) => (others.has(a.id) ? [] : [a.id]))), label.el);
+        expect(p.model().atoms).toHaveLength(others.size + 1);
+      }
+    }],
+  ];
+
+  it.each(PAGES)("%s: %s, %j", async (_, smiles, groups) => {
+    let seed = 4711;
+    const next = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    const drawn = drawnOf({ smiles });
+    const points = (inside: number[]) => {
+      const ids = new Set(inside.map((i) => drawn.atoms[i].id));
+      return inside.filter((i) => drawn.bonds.some((b) => ids.has(b.a) !== ids.has(b.b) && (b.a === drawn.atoms[i].id || b.b === drawn.atoms[i].id)));
+    };
+    const file = await opened(blockOf(drawn, groups.map((inside, k) => ({ inside, label: `L${k}`, points: points(inside) })), { v3: true }));
+    const neat = page(file);
+    await cleaned(neat);
+    const known = says(file);
+    let made = 0;
+    expect(known).toEqual([keyOf(drawn), saidByNumbers(blockOf(drawn))]);
+    for (const [at, held] of [["as opened", file], ["cleaned up", neat.model()]] as const) {
+      for (const [name, act] of WHOLE) {
+        const p = page(held);
+        const made = await act(p);
+        expect(says(made ? (made as Page).model() : p.model()), `${at}, ${name}`).toEqual(known);
+      }
+      const ids = held.atoms.map((a) => a.id);
+      for (let k = 0; k < 16; k++) {
+        // (about half of the atoms, never none nor all)
+        const some = ids.filter(() => next() < 0.5);
+        const atoms = new Set(some.length % ids.length ? some : [ids[k % ids.length]]);
+        const by = { angle: (next() - 0.5) * 2 * Math.PI, x: (next() - 0.5) * 5, y: (next() - 0.5) * 5 };
+        for (const [name, act, opposite] of PART) {
+          const p = page(held);
+          const what = `${at}, ${[...atoms]} ${name}, ${JSON.stringify(by)}`;
+          act(p, atoms, by, held);
+          const once = p.model();
+          // (refused, where a group could say it in no place)
+          if (once === held) continue;
+          made++;
+          opposite(p, atoms, by, held);
+          expect(says(p.model()), `${what}, and back`).toEqual(known);
+          p.doc.undo();
+          expect(p.model(), `${what}, and back undone`).toEqual(once);
+          p.doc.undo();
+          expect(p.model(), `${what}, undone`).toEqual(held);
+        }
+      }
+    }
+    expect(made).toBeGreaterThan(140);
   });
 });
 

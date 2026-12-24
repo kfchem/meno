@@ -2249,7 +2249,9 @@ interface does under the press, its wider shadow drawn in to half.
   whichever keeps its configuration - even a wedge none of whose atoms
   moved. Where neither can (the places it is left in state nothing
   readable), and for a double bond or an axis turned in part, the move is
-  as it is and the note says what changed. Turn over with
+  as it is and the note says what changed. Nothing is turned over where a
+  group held under its label could then not say it in any place (*A group
+  held under its label*, below). Turn over with
   one atom, or one bond - alone, or with its two atoms - selected (the
   menu of the page beside it) turns over the whole structure it is in,
   about that structure's middle, the selection kept as it was: an atom
@@ -5865,8 +5867,8 @@ lipids each have their own way of being drawn, which it should know.
      - Turned over with the drawing, the group is turned over as every
        other atom is, its wedges exchanged (`heldTurnedOver`). A label
        turned over by itself changes nothing: nothing it shows does.
-     - Where a layout, a chair, a flip or a turn over of a part puts what
-       is round the label anew, the group is held to what it said
+     - Where a layout, a chair or a flip puts what is round the label
+       anew, the group is held to what it said
        (`heldSaying`): turned over about its bond out, where the far end
        of a double bond lies the other way round now; its wedges
        exchanged, or one put on a bond within it, where the wedge that
@@ -5911,7 +5913,10 @@ lipids each have their own way of being drawn, which it should know.
        goes with the sides the page shows is the same after each step as
        before it, and the group is laid at each step so that this can be
        read off it: whatever way an atom was taken, put back where it was
-       it says what it said. Where the page has a label's bond straight on
+       it says what it said. A part of a drawing turned over is such a move
+       (`heldTurnedSaying`): a double bond says what the page shows of it,
+       a centre and an axis what they said, and turned over once more all
+       is as it was. Where the page has a label's bond straight on
        from a double bond, or both groups of an end on one side of it, the
        page shows no side. Another atom of the group at that end tells it
        still, and what was said stays, but that a group carried over the
@@ -5935,7 +5940,13 @@ lipids each have their own way of being drawn, which it should know.
      - Where the group can say it in no place - an atom beside the label
        put within about half a bond of another, both groups of an end to
        one side of the double bond however the group lies, or a group of a
-       size it is never made - none of the atoms move. A conversation that
+       size it is never made - none of the atoms move, and nothing is
+       turned over. That is so too with an atom put on the label it is
+       bonded to, where the bond between them shows no side and the group
+       could say it only away from its label. Of two labels at one
+       double bond or centre, each is laid for what it answers for
+       itself, one after the other, and what both say is read once both
+       lie. A conversation that
        moves a step or a set in the same call is told what moved and what
        did not.
      - *Expand abbreviation* looks for room by turning the group about its
