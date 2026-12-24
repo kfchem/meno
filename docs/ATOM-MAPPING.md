@@ -1005,6 +1005,104 @@ docs/STRUCTURE-STEPS.md, *Atom map*), and what the page calls for the same:
   compound with tert-butyl groups, about a tenth of a millisecond where a
   full map takes a few seconds. `throughRepresentative` carries a
   conformer through the representative its structure was mapped by.
+- **One compound, its atoms in another order** (`atomOrder.ts`
+  `orderedAs`). Two geometries of one compound, listed in two orders, are to
+  be frames of one molecule: no reaction, no cost, and the answer has to be
+  right or none. Each atom is matched with one of its own element and mass
+  number, bond onto bond, its bonds' orders and charges written as the
+  first's or so that the two are one by resonance (below). Bonds alone leave equivalent atoms open, so the match also has
+  to stand alike: what turning about bonds never changes is the same in both
+  - which way round the neighbours of a tetrahedral atom, or of a pyramid
+  that keeps its shape, stand; which two ligands are across from each other
+  where any are - a square's, a trigonal bipyramid's, an octahedron's, a
+  T-shaped halogen's; which side
+  of a double bond a group is on; how an allene is turned. So a CH2's two
+  hydrogens, a CF3's fluorines, two like branches and the two faces of a ring
+  are never exchanged, and a chiral molecule keeps its hand in every frame.
+  A geometry whose atoms are listed as the first's, written as it or one
+  with it by resonance, and standing alike, stays as it is listed: nothing
+  is touched and nothing is said, though another way to match its methyls'
+  hydrogens may lie nearer. Any other is matched with the nearest of all the
+  right orders, none of its atoms held at its place for standing well there.
+  What is open among these is a turn about a bond (a methyl's thirds, a
+  phenyl's halves), or like parts of a molecule or of a record (two ends,
+  three waters, three trimethylsilyl arms): of all these ways the one nearest
+  the first is taken, by the RMSD of every atom, hydrogens too, after the best
+  fit (`equalAtoms.ts`); of ways as near, the one that leaves most atoms where
+  they are listed. So one geometry listed in two orders is at an RMSD of 0
+  from itself - but where its second record lists only a methyl's hydrogens,
+  or another part that turns about a bond, otherwise: that is listed right,
+  and stays, and *Duplicates*, which goes over a molecule's symmetries,
+  finds the two alike all the same. That none is nearer is shown, not
+  assumed: each turn of the whole that could lay it nearer is looked at, by
+  boxes of turns. Where a compound has too many ways for that - seven or more
+  waters in one record, seven or more like ligands round one atom, nine
+  methyls crowded together, as in tris(trimethylsilyl)amine - in another
+  arrangement, the nearest found is taken, and the step says that a nearer
+  one could be missed. One geometry listed twice is found there too.
+  A geometry listed as the first, but for a centre no order has standing as
+  the first's, is left as it is listed, and the step says so; one whose double
+  bonds no order lays on the first's is refused.
+  Two ways to write a structure are one by resonance where the electrons can
+  move from one to the other with every atom where it is (`writtenForms.ts`):
+  a double bond more at an atom goes with a charge less, along bonds that
+  hang together, or within one system of bonds, no saturated atom between, its
+  hydrogens listed or not - a
+  carboxylate, a nitro group, an amidinium, acetylacetonate, an allyl anion, a
+  cyanine, squarate. Double bonds change places round a ring, no
+  charge moved, only in rings of 4n + 2 electrons - benzene, azulene -: those
+  of cyclobutadiene, pentalene and cyclooctatetraene stay where they are, the
+  two forms two structures, and none of their double bonds is laid on a single
+  one. A
+  ring of ten atoms and more with no bond across it is asked for its lengths
+  too. Bonds a file gives as aromatic (type 4) are double or single, as the
+  other record has them. It is told by the electrons, never by a list of groups. A proton that
+  has moved is another structure, and so is a charge that has moved to an atom
+  no conjugation leads to.
+  Many records leave out a charge, or the hydrogen of an O-H. An O or an N that
+  lacks a bond has the one or the other, and its atoms and bonds do not say
+  which: acetate, its charge not written, and acetic acid, its O-H hydrogen not
+  listed, are one list. The bonds' lengths say it. Such a double bond may
+  be at the other end only where each bond that is written otherwise is as long
+  as the one it is laid on, to 0.05 A, and none at that end is as long as a
+  single bond. An ion's two C-O are both 1.25 to 1.27 A; an acid's are 0.07 A
+  and more apart, so its C=O stays on the C=O, an amide is not its imidic acid,
+  and 2-pyridone not 2-hydroxypyridine. Where the lengths do not say - a rough
+  geometry, a C=O as long as a C-OH - the bonds stay as they are written. So
+  they do wherever an N that lacks a bond has a part in it: the bonds at an
+  imidazole's N-H and at its =N are 0.01 to 0.045 A apart, too near to tell. An N
+  of four bonds or an O of three - any atom with a bond too many, by the rule
+  that marks one on the page (`perception/overBonded.ts`), hydrogens and
+  unpaired electrons a file states counted -, and a carbon that lacks one bond
+  where the carbons' hydrogens are listed, has a charge for sure, and is asked
+  for no length. As much charge is in both, written or not: a quinone is not its
+  hydroquinone. (What nothing in the record tells is not known: an acid whose
+  O-H hydrogen is not listed and whose two C-O are both of an ion's length, as
+  a disordered crystal gives them, is taken for the ion; and an amidinium or a
+  guanidinium with neither its charge written nor the hydrogens on its N listed
+  is taken for an amidine, its double bond where it is written.)
+  An atom that has an atom-map number goes first to the one of the same number.
+  What identity counts as no configuration - the side of an amidine's or an
+  N-H imine's C=N, the hand of an ammonium N with a hydrogen - and which way
+  round four ligands stand at a metal, or a pyramid of three does, is kept
+  where it can be and refuses nothing, unless the metal is known to be a
+  stereocentre; where the metal's ligands the other way round would lie nearer
+  by more than 0.1 A, the step says that it was kept. No match, or more than
+  400 000 places tried, gives no order and says why.
+  Used by *As conformers* and *Atom map*, and by *Join as conformers*, which is
+  offered only where the elements and the bonds are listed alike already.
+  Known answers: made-up molecules with a chiral chain, a CF3, a meso
+  compound, a flipped ring, a sulfoxide, an allene and an octahedral metal,
+  each listed in shuffled orders, every atom checked against the one it is;
+  16 molecules with double bonds, each group's side read by a sum of the
+  test's own; 27 structures written in two resonance forms, and rings whose
+  double bonds do not move; eleven acids and their like, two pairs of
+  tautomers, a quinone and its hydroquinone, and ions whose charge is not
+  written, each with no hydrogen listed, those on carbon alone, and all;
+  32 flexible molecules, each listed in 20 orders against itself; ligands in
+  15 arrangements round a centre, three to nine of them, regular and not, the
+  same way; and, for 12 small molecules, every way there is counted plainly
+  beside it.
 - **Checked against known answers.** The tests hold hand-made reactions
   whose map is known by construction: a Diels-Alder (two bonds formed,
   four orders changed, nothing broken), an SN2 (C-Cl formed, C-Br

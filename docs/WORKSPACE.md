@@ -1098,7 +1098,13 @@ Taken on 2026-10-13:
   single file is read. Several files dropped or pasted together that are
   each read as a molecule in 3D with the same atoms in the same order -
   whatever their formats - are asked about every time (the maintainer,
-  2026-12-02; `utils/framesOfFiles.ts`): *Each on its own*, a molecule of
+  2026-12-02; `utils/framesOfFiles.ts`). The same atoms in the same order is
+  the same elements down the list, which a reaction's path has, and also two
+  files of one molecule that list its atoms otherwise. Where the atoms are
+  bonded otherwise in some of the files than in the first, the card names
+  those files, says that it is a path or another order, and that as frames
+  each atom is the one at its place in the list (`bondedOtherwise`). The
+  answers: *Each on its own*, a molecule of
   each file, side by side; or *As frames of one molecule*, one molecule
   whose frames are the files', in their names' order (numbers in names
   counted as numbers: a2 before a10), each frame named by its file - not
@@ -1141,8 +1147,17 @@ Taken on 2026-10-13:
     frame's own, else its record's title) and the energy it had - none
     where it had none, so that, as for a file, shares are given only
     where every frame has an energy - each frame at its file's
-    coordinates (none is turned onto another) - a one-frame XYZ file's
-    name and energy too, read from its comment line (docs/FILE-IO.md). Where they are not one compound they are not
+    coordinates (none is turned onto another), each atom on the one of the
+    first that it is: two files that list the atoms alike down to the
+    elements and bonds may still have a CH2's two hydrogens, or two like
+    branches, in each other's place, and those are matched by where they
+    stand, as *As conformers* matches them (docs/ATOM-MAPPING.md, *One
+    compound, its atoms in another order*) - a one-frame XYZ file's
+    name and energy too, read from its comment line (docs/FILE-IO.md). Where
+    atoms were matched so, one line says of how many frames, and what the
+    step would say of them (a nearer way could be missed; atoms left as
+    listed): *Joined as conformers: atoms of 1 frame put in the first's
+    order.* Where they are not one compound they are not
     joined, and why is said in one plain sentence of the molecules
     selected - not all one compound; not all the same stereoisomer; nothing added tells which
     stereoisomer they are; one's stereoisomer could not be told; one has
@@ -1157,7 +1172,8 @@ Taken on 2026-10-13:
     every frame has an energy; shares where every frame has one; its
     conformers numbered. What was worked out of the molecules as wholes -
     a calculation's results, numbers, shares - is not carried into a
-    joined set. No card, no setting, no notice.
+    joined set. No card, no setting; and nothing is said where every atom
+    was at its place already.
 
 Taken on 2026-10-04, for stage 2:
 

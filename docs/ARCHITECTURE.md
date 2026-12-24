@@ -85,6 +85,11 @@ src/
                           (sameEverywhere) and src/lib/layout/sameEverywhere.test.ts hold it, `npm run layout-engines` measures it on a
                           Mac (docs/LAYOUT-2D.md, *The same drawing in every engine*)
   lib/chem/reactionMap.ts a reaction's full atom map in 3D, hydrogens included (accelMapper.ts: ACCeL's mapper, ported; docs/ATOM-MAPPING.md)
+  lib/chem/atomOrder.ts   two geometries of one compound listed in two atom orders: which atom of one is which of the other, by bonds and by
+                          where they stand, or why it is not certain (docs/ATOM-MAPPING.md, *One compound, its atoms in another order*)
+  lib/chem/equalAtoms.ts  of a molecule's equal atoms, which is which so that one geometry lies nearest another: the least RMSD, every
+                          atom counted, and whether every way was tried (the same place)
+  lib/chem/writtenForms.ts whether two ways one structure is written are one by resonance, told by its electrons (the same place)
   lib/chem/superpose.ts   one structure in 3D laid on another: which atoms correspond - by their bonds (pairing.ts), or chain on chain
                           (chainsOnto.ts: by their sequences, align.ts, where these are more alike than chance makes them, kinship.ts, and
                           not only by what repeats in them, repeatedStretches.ts; by their fold, foldFit.ts; by their numbers) - what
@@ -1000,7 +1005,9 @@ not taken from either.
   key of what it ran on, kept with the run, tells *Changed*.
 - **Kinds and who does them** (`workflow/kinds.ts`, `workflow/doers.ts`):
   Meno's table of kinds; Meno does the steps on entries alone
-  (`workflow/meno.ts`, the RMSD in `lib/chem/rigidFit.ts`), and a run
+  (`workflow/meno.ts`, the RMSD in `lib/chem/rigidFit.ts`; an entry put in
+  another atom order, all it keeps by atom with it, in
+  `workflow/renumbered.ts`), and a run
   (`workflow/run.ts`) puts what it gave in a result set to the right of
   its step, in one edit. What came in, worked out by a program (*Optimise*,
   *Energy*, *Frequencies*), is then turned in the view (`turns3d`) to lie

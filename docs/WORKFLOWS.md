@@ -458,7 +458,7 @@ new kind comes with Meno, as a new role does (PLUGINS.md, *Roles*).
 | Filter | a funnel | molecules in 3D, or a conformer set | those whose properties meet its conditions - each a property, a comparison and a value with its unit, or another of its properties ("its product"); all of them, or any; the rest out of its second exit, *The rest*, each saying why - one with no value for a property named, that it has none (*Filter*, below) |
 | Rank | a numbered list | molecules in 3D, or a conformer set | the first N by a value they carry - lowest or highest first - in each group, in each value of a property (*path*, *species*), or of all together; the rest out of its second exit, *The rest*, each saying its place, or why it was not ranked (*Rank*, below) |
 | Take frames | frames taken along a path (drawn) | molecules in 3D with frames - a path a step found, an optimisation's way down, a scan | **molecules in 3D**: the frames asked for, each a molecule of its one geometry - the highest in energy, the first, the last, its entry frame (what a set takes of it otherwise: a path's last), or the highest and as many either side - each with all its frame held (its energy, marks, properties) and the molecule and frame it came from - and, of what its molecule holds (on its entry frame), only what *Keep from its molecule* names, one name to a line, as it is: none, unless named, so that a value worked out for the molecule never reaches its frames unasked; a frame that holds one of them itself, of another value, keeps its own, the line saying so once; a name a molecule does not hold, said, with how many ("path not on 2 molecules", "pc not on any molecule") (2026-10-30); the highest of a molecule whose frames do not all have an energy refused, naming it, never the highest of those that do; of frames equally high the first taken, the step's line naming them all - nothing chosen silently (`workflow/takeFrames.ts`) |
-| As conformers | a ring, the others behind it, kept together in a bracket (drawn) | a compound set of molecules in 3D | **a conformer set**: entries of the same constitution, as *Group* by constitution takes one - the same atoms, bonded the same way, however numbered (a ring drawn in either of its Kekule structures one), of the same charge and spin - and the same stereoisomer, read from each one's own geometry before it runs (an entry whose stereoisomer is not known - not asked, not perceived, or left unspecified - refuses it, saying which: constitution alone would sum diastereomers), as conformers of one compound; only where each compound's entries come from one calculation, with energies from one source and the same stereo labels, else not at all and why (one list of energies at two levels means nothing). What its entries keep - the drawing each was made from, how - goes with the compound only where all keep it alike |
+| As conformers | a ring, the others behind it, kept together in a bracket (drawn) | a compound set of molecules in 3D | **a conformer set**: entries of the same constitution, as *Group* by constitution takes one - the same atoms, bonded the same way, however numbered (a ring drawn in either of its Kekule structures one), of the same charge and spin - and the same stereoisomer, read from each one's own geometry before it runs (an entry whose stereoisomer is not known - not asked, not perceived, or left unspecified - refuses it, saying which: constitution alone would sum diastereomers), as conformers of one compound; only where each compound's entries come from one calculation, with energies from one source and the same stereo labels, else not at all and why (one list of energies at two levels means nothing). An entry whose atoms are listed in another order than its compound's first is put in the first's, everything it keeps by atom with it, and counted (*One compound, one atom order*, below); where which atom is which is not certain, no set is made and why is said. What its entries keep - the drawing each was made from, how - goes with the compound only where all keep it alike |
 | Choose one | a pointer choosing | a conformer set | **a compound set**: one conformer of each compound - its lowest in energy, or one by its number, in the order the step before gave them (a conformer search's, as its program made them; a *Rank* step's, as it ranked them); the rest out of its second exit, *The rest* - a conformer set |
 | Check structures | a ring, ticked (drawn) | structures drawn | each kept as drawn - never one changed - or set aside out of its second exit, *Set aside*, saying why: more than one part (a salt, a mixture), an atom with more bonds than it can have, a part with no electrons (H+), a radical; each looked for unless the step's options keep it. All of it is Meno's own reading of the drawing, with no plugin (*What Check structures counts*, below) |
 | Stereoisomers | the letters R/S, as a drawing writes them | structures drawn | each that leaves stereo open as every stereoisomer of it that can be made in 3D, each a drawing - a C=N whose E/Z is none of its own never enumerated, and said so on each one's record (*C=N double bonds whose E/Z is none of their own*); each with AND or OR groups as each of its halves that can be made in 3D, the half as drawn first, said on each (*Stereoisomers is Meno's*, below); one with nothing open, or nothing that could go more than one way (a bridgehead its rings fix), as drawn; set aside out of its second exit, *Set aside*, saying why: an allene's axis left open, more than *At most* stereoisomers (32 unless changed: whole, never some of them - counted only as far as one past it, saying the most its open stereo could give), one that takes longer than its *Time for one* to look at (30 s unless changed: alone, the rest as they are), or - as the option says - all that leave stereo open. Meno's: what is open and how many by Meno's own reading and count, each made by the plugin that makes stereoisomers; an axis's or a run's configuration chosen by Meno among the embeddings made (*Stereoisomers is Meno's*, below) |
@@ -1569,7 +1569,70 @@ beside its edge - being drawn over all of it.
   them: a Frequencies step on one gave nothing downstream.) The modes'
   displacements stay with a molecule of one geometry's calculation, not
   each frame's;
-- **As conformers**: the same entries, as a conformer set.
+- **As conformers**: the same entries, as a conformer set, all of a
+  compound's in one atom order.
+
+**One compound, one atom order.** A conformer set comes out as one
+molecule for each compound, its conformers its frames: one list of atoms,
+one of bonds, and a list of places for each frame. So the conformers of a
+compound have to have their atoms in one order, and records of one molecule
+need not: another program, or another drawing, lists them otherwise.
+*As conformers* (`workflow/meno.ts` `asConformers`, `workflow/renumbered.ts`
+`asFirst`) matches each entry with its compound's first
+(docs/ATOM-MAPPING.md, *One compound, its atoms in another order*) and:
+
+- an entry already in that order is passed on as it came, also where its
+  bonds are written another way that is the same structure: a nitro group's
+  double bond at its other oxygen, an amidinium's at its other nitrogen. An
+  acid's C=O at its other oxygen is not, its O-H hydrogen listed or not: that
+  entry is in another order. At a centre whose
+  neighbours change places by themselves (five neighbours, seven and more, a
+  T-shaped or seesaw main-group atom) the list's own order is kept;
+- one that lists a CH2's two hydrogens, or other equivalent atoms no turning
+  about a bond exchanges, in each other's place is in another order, and is
+  matched anew as a whole: listed so in one geometry, these change places and
+  no other atom does; in another conformer other equal atoms may too, where
+  the entry lies nearer so;
+- another is renumbered: each atom keeps its place in space and takes the
+  first's number - of equal atoms, the numbers that lay the entry nearest the
+  first, so that one geometry listed in another order is one conformer to
+  *Duplicates* -,
+  and everything the entry keeps by atom goes along
+  (`entryRenumbered`, the one way *Atom map* does it too) - lists by atom, a
+  vibration's modes, restraints, measures' names, stereo elements and
+  labels, the drawing's atom each is, the atoms its mirror image swaps,
+  the atoms a run held, its calculation's results. A result that numbers
+  atoms in words of its own, and the files the results were read from,
+  are left behind. Its bonds are written as the first's, so that a ring
+  drawn in the other Kekule structure is no other molecule; its numbering
+  is said as *Atom map* says one, so that restraints made in the old order
+  are not held on what are now other atoms. The step's line counts them:
+  *1 compound · 2 · atoms of 1 put in the first's order*;
+- one whose match is not certain is not guessed: the step makes no set and
+  says *Compound a: which atom of entry 2 is which of entry 1 is not certain*,
+  and why;
+- one with too many ways to match its equal atoms to try them all, as many
+  solvent molecules in one record have, is put in the first's order rightly
+  by its bonds and its centres, and the line says that it may not be the
+  nearest: *1 entry has too many ways to match equal atoms to try them all: a
+  nearer one could be missed*. *Atom map* says the same;
+- one that would lie nearer with a metal's three ligands, or four twisted
+  ones, the other way round keeps them as they stand, and the line says so:
+  *1 entry would lie nearer its compound's first with a metal's ligands the
+  other way round: kept as it stands*;
+- one listed in the first's order with a centre that no order has as the first
+  has it is left as listed, and the line says so: *1 entry has a centre or
+  double bond the other way round than its compound's first: atoms left as
+  listed*. One whose double bonds are where the first has single ones, as the
+  two forms of a cyclooctatetraene, however its atoms are matched, is not
+  certain, and no set is made.
+
+The page goes on while the step works, inside one large record too, and Stop
+is heeded there; and while it still asks which stereoisomer each entry is,
+which it is shown to do once that takes a quarter of a second.
+
+A set made before this and saved keeps its places as they were: run the
+step again.
 
 They are calculation results as Meno knows them: the frames chip,
 pointing at atoms, the lists. Each exit's set feeds the next step.
@@ -1722,16 +1785,19 @@ above). (Until
 kept.)
 
 Meno's own steps take no time to speak of and are done at once, all but
-Remove duplicates (2026-10-14). Thousands of conformers alike take it seconds,
-so it works in turns that let the page go on. Its card says it is
-running, and how many of its entries it has been through, and its results
+Remove duplicates (2026-10-14) and As conformers. Thousands of conformers
+alike take the first seconds, and hundreds whose atoms are each listed in
+another order the second, so each works in turns that let the page go on.
+Its card says it is running, and how many of its entries it has been
+through, and its results
 go in at the end as one edit. Stop, from its menu, gives it up at its
 next turn ("Stopped after m:ss"); where what comes in changes meanwhile
-(an edit, an undo, its set deleted), nothing of the old is put in, and it
-says so, changed, to be run again. It lays a conformer only over those kept
-that could be alike: their radii of gyration, and each atom's distance
-from the middle, within the RMSD asked. Those are bounds the RMSD never
-falls below, so it keeps what laying each over every one would.
+(an edit, an undo, its set deleted), the results are of what came in when
+it started, and it says so, changed, to be run again. Remove duplicates
+lays a conformer only over those kept that could be alike: their radii of
+gyration, and each atom's distance from the middle, within the RMSD asked.
+Those are bounds the RMSD never falls below, so it keeps what laying each
+over every one would.
 
 Run again, a step replaces its result set's entries with the new run's,
 gliding to where they now are; earlier runs are kept in the step (*Runs*,

@@ -1790,7 +1790,9 @@ export type EditorState = {
    * Molecules of one compound joined as one conformer set, in the page's order, at the first's place (utils/asConformers
    * `joined`): one step to undo, which gives them back as they were. Judged as *As conformers* judges - the same
    * constitution and the same stereoisomer, which is asked first, as that step asks it - and, where they are not one
-   * compound, not joined: why not given back, in one plain sentence (utils/asConformers `JOIN_REFUSED`).
+   * compound, or which atom of one is which of another is not certain, not joined: why not given back, in one plain
+   * sentence (utils/asConformers `JOIN_REFUSED`). Joined, what is to be said of it (`joined`): atoms put in the first's
+   * order, a nearer order that could be missed; null, nothing.
    */
   joinAsConformers: (ids: readonly number[], asker?: Asker) => Promise<string | null>;
   /** A molecule in 3D switched to its other look - the secondary, or back to the primary - and those selected with it to the same. */
@@ -2347,7 +2349,7 @@ export type EditorState = {
   jobsSeen: Record<string, JobSeen>;
   /** Each Repeat running, by step: the pass under way, of how many where it says (until none goes again, none), and whether Stop was pressed - its tab says it. Not the document's. */
   repeatPasses: Record<number, { pass: number; of?: number; stopping?: true }>;
-  /** Meno's steps working in turns (Duplicates, `runMenoInTurns`), by step: since when, and how many of their entries they have been through. Not the document's: gone once each is done. */
+  /** Meno's steps working in turns (Duplicates and As conformers, `runMenoInTurns`), by step: since when, and how many of their entries they have been through. Not the document's: gone once each is done. */
   menoWorking: Record<number, { since: number; done: number; total: number }>;
   /** A wire picked up off its step and let go on another's port: into that one instead, as one step. */
   rewire: (id: number, to: number, port?: string) => void;

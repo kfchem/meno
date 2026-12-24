@@ -1146,7 +1146,7 @@ export default function Workflow2D() {
   };
   // (a step whose options are its role's starts from Settings' choices for it: those changed, its card and state follow)
   const settingsOptions = useAppSettings((s) => s.options);
-  // (Meno's Duplicates working in turns: running, as a step with jobs is)
+  // (Meno's steps working in turns, Duplicates and As conformers: running, as a step with jobs is)
   // (Settings' choices are read where the options are worked out, not passed in: a dependency all the same)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const states = useMemo(() => new Map(steps.map((s) => [s.id, menoWorking[s.id] ? ("running" as const) : stateOf(flow, s, byOf(s))])), [flow, steps, menoWorking, settingsOptions]);

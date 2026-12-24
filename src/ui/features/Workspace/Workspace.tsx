@@ -1682,8 +1682,8 @@ function WorkspaceContent({
   const onJoinConformers = joinIds.length
     ? () => {
         setChemError(null);
-        // (where they are not one compound, why not, in one plain sentence - utils/asConformers `JOIN_REFUSED`)
-        void store.getState().joinAsConformers(joinIds).then((why) => why && setChemError(why));
+        // (where they are not one compound, why not, in one plain sentence - utils/asConformers `JOIN_REFUSED`; joined, any atoms put in another order)
+        void store.getState().joinAsConformers(joinIds).then((said) => said && setChemError(said));
       }
     : undefined;
   // (known since not to be one compound - a large one's constitution answered while the menu is open: asked by the menu as each answer lands)
