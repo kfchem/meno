@@ -3,6 +3,8 @@ import { NoPlugin, type ChemState } from "../../../lib/roles/worker";
 import type { RoleId } from "../../../lib/plugins/roles";
 import { firstSetUpStep, type FirstSetUpCard } from "../../../lib/plugins/firstSetUp";
 import { resolve, sameFormula, type Reading } from "./chem/resolve";
+import type { OrbitalForm } from "../../../lib/chem/orbitals";
+import { orbitalName, orbitalNamed } from "./utils/orbitals";
 import { groupRead } from "./utils/grow";
 import { failureSaid } from "../../../lib/plugins/failureSaid";
 import { SmilesNotRead } from "../../../lib/chem/smilesWhy";
@@ -72,16 +74,22 @@ export function offerDone<F>(needs: RoleId, found: F | null, typed: string, read
   else afterAdded(typed, reading, does.read, does.letGo);
 }
 
+/** A template of the chemist's own whose name is typed in the field (utils/templates), read beside what else the text is: by its id, its name as it was given it, and its formula ("" for none). */
+export type TemplateReading = { typed: string; as: "template"; id: string; name: string; formula: string };
+
+/** What the field does with a template's name typed in it: read - and whether it is written as the name is, in its capitals (`exact`) - and, on Enter, put down whole as it was laid (utils/quickAddSmiles `templateTyped`). */
+export type TemplateTyped = { read: (text: string) => { reading: TemplateReading; exact: boolean } | null; draw: (r: TemplateReading) => void };
+
 /**
  * The rows offered under the field: each reading of the text - offered only
- * where the dictionary has it, or the text is a group typed (`group`, put
- * where the field is aimed: `fieldReadings`), or where a lookup is offered
- * beside them - and
+ * where the dictionary has it, or it is a template's name, or the text is a
+ * group typed (`group`, put where the field is aimed: `fieldReadings`), or
+ * where a lookup is offered beside them - and
  * the lookup, last, where a plugin looks names up and the field is not
  * empty: first only where nothing else reads (docs/EDITOR-2D.md, *Quick Add*).
  */
-export function fieldRows(readings: readonly Reading[], lookable: boolean, group: Reading | null = null): { offered: readonly Reading[]; lookup: boolean; rows: number } {
-  const offered = readings.some((r) => r === group || r.as === "label" || r.as === "ring") || lookable ? readings : [];
+export function fieldRows(readings: readonly FieldReading[], lookable: boolean, group: FieldReading | null = null): { offered: readonly FieldReading[]; lookup: boolean; rows: number } {
+  const offered = readings.some((r) => r === group || r.as === "label" || r.as === "ring" || r.as === "template") || lookable ? readings : [];
   return { offered, lookup: lookable, rows: offered.length + (lookable ? 1 : 0) };
 }
 
@@ -92,7 +100,16 @@ export function fieldRows(readings: readonly Reading[], lookable: boolean, group
  * before (`draw`); unless it is refused (`refused`: why, said in its chip, and nothing drawn). The same for Quick Add however it is
  * opened - two clicks on empty page, or Space pressed twice (utils/quickAddSmiles `groupTyped`).
  */
-export type GroupTyped = { on: "atom" | "bond" | "point"; draw: (r: Reading) => void; refused?: (r: Reading) => string | null };
+export type GroupTyped = { on: "atom" | "bond" | "point"; draw: (r: GroupReading) => void; refused?: (r: GroupReading) => string | null };
+
+/** An orbital's name typed in the field - "p orbital" (utils/orbitals `orbitalNamed`): put on what the field is aimed at, as a group typed is. */
+export type OrbitalReading = { typed: string; as: "orbital"; form: OrbitalForm };
+
+/** What the field's text reads as that goes where the field is aimed: a structure, by the one reader of them (chem/resolve), or an orbital. */
+export type GroupReading = Reading | OrbitalReading;
+
+/** What the field's text reads as: one of those, or a template, which is put down as it was laid. */
+export type FieldReading = GroupReading | TemplateReading;
 
 /** A group typed that cannot be put where the field is aimed: what it is, as its chip names it (`head`, a label in a formula's type where it is one), and why not (`why`). */
 export type Refused = { head: string; headIsFormula: boolean; why: string };
@@ -105,8 +122,27 @@ export type Refused = { head: string; headIsFormula: boolean; why: string };
  * or else a group only where nothing else reads: a SMILES or a molecule the dictionary has is drawn on its own, as before. Refused
  * (`refused`): no reading offered, its chip says why, and Enter draws nothing - as for a SMILES with a "*" that cannot be read. Read as
  * it is typed, and nothing more: nothing is shown on the page before Enter.
+ *
+ * A template's name (`templates`), typed as it was given, is the template first, and what else the text is beside it - never refused,
+ * wherever the field is aimed; typed in other capitals, it comes after what else the text is, as a label is (Ph, with one named "ph").
  */
-export function fieldReadings(text: string, named: boolean, typed?: GroupTyped): { readings: readonly Reading[]; group: Reading | null; refused: Refused | null } {
+export function fieldReadings(text: string, named: boolean, typed?: GroupTyped, templates?: TemplateTyped): { readings: readonly FieldReading[]; group: GroupReading | null; refused: Refused | null } {
+  const others = structureReadings(text, named, typed);
+  const template = templates?.read(text) ?? null;
+  if (!template) return others;
+  if (template.exact) return { readings: [template.reading, ...others.readings], group: others.refused ? null : others.group, refused: null };
+  return others.refused ? others : { ...others, readings: [...others.readings, template.reading] };
+}
+
+/** `fieldReadings` without the templates: an orbital, by its name, or else the structures the text reads as, by the reader of them. */
+function structureReadings(text: string, named: boolean, typed?: GroupTyped): { readings: readonly FieldReading[]; group: GroupReading | null; refused: Refused | null } {
+  // (an orbital's name reads as nothing else)
+  const form = typed ? orbitalNamed(text) : null;
+  if (form && typed) {
+    const orbital: OrbitalReading = { typed: text, as: "orbital", form };
+    const why = typed.refused?.(orbital) ?? null;
+    return why ? { readings: [], group: orbital, refused: { head: orbitalName(form), headIsFormula: false, why } } : { readings: [orbital], group: orbital, refused: null };
+  }
   const molecules = named ? resolve(text, "molecule").readings : [];
   const read = typed && text.trim() ? groupRead(text, typed.on, molecules.length > 0) : null;
   if (!read || !typed) return { readings: molecules, group: null, refused: null };
@@ -119,8 +155,8 @@ export function fieldReadings(text: string, named: boolean, typed?: GroupTyped):
   return { readings: typed.on === "atom" && read.as !== "ring" ? [read, ...molecules] : [read], group: read, refused: null };
 }
 
-/** What Enter does in the field: draws the group typed, one of several found, looks the text up, draws the dictionary's molecule, or reads the text as a SMILES. */
-export type EnterDoes = "group" | "found" | "look up" | "named" | "smiles";
+/** What Enter does in the field: draws the group typed, puts a template down, draws one of several found, looks the text up, draws the dictionary's molecule, or reads the text as a SMILES. */
+export type EnterDoes = "group" | "template" | "found" | "look up" | "named" | "smiles";
 
 /**
  * What Enter does, with the row `choice` chosen among `rows`, and several
@@ -129,27 +165,27 @@ export type EnterDoes = "group" | "found" | "look up" | "named" | "smiles";
  * comes first, chosen till another is. The group typed chosen (`group`,
  * `fieldReadings`) draws it where the field is aimed.
  */
-export function enterDoes(rows: ReturnType<typeof fieldRows>, choice: number, several: boolean, group: Reading | null = null): EnterDoes {
+export function enterDoes(rows: ReturnType<typeof fieldRows>, choice: number, several: boolean, group: FieldReading | null = null): EnterDoes {
   if (several) return "found";
   const at = Math.min(choice, Math.max(0, rows.rows - 1));
   if (rows.lookup && at === rows.offered.length) return "look up";
   const r = rows.offered[at];
-  return r && r === group ? "group" : r?.as === "label" ? "named" : "smiles";
+  return r && r === group ? "group" : r?.as === "template" ? "template" : r?.as === "label" ? "named" : "smiles";
 }
 
 /**
  * Where chemistry stands while it is not ready, in one phrase said the same in each place that says it - the chip at the
  * workspace's corner (./Workspace) and the line under Quick Add's SMILES field (`chemistryLine`): the step its set-up is at -
- * the plugin's files downloading, how far they have come (`share`, 0 to 1, rounded) where that is reported, else its
- * environment set up, which reports none - or its being started. None where it is ready, or nothing has asked for it yet (what
+ * what it downloads coming, how far it has come (`share`, 0 to 1, rounded) or, where that is not known, how much has
+ * (`bytes`), else its environment set up - or its being started. None where it is ready, or nothing has asked for it yet (what
  * is said of a plugin missing, or offline, is said as before).
  */
-export function chemistryStep(chem: ChemState, share: number | undefined, card?: FirstSetUpCard): string | null {
+export function chemistryStep(chem: ChemState, share: number | undefined, card?: FirstSetUpCard, bytes?: number): string | null {
   // (the card's phrase: lib/plugins/firstSetUp `firstSetUpStep`)
-  if (chem.state === "setting-up") return firstSetUpStep(share != null ? "files" : "environment", chem.plugin, share);
+  if (chem.state === "setting-up") return firstSetUpStep(share != null ? "files" : "environment", chem.plugin, share, bytes);
   if (chem.state === "starting") return `Starting ${chem.plugin}`;
   // (the first start's card setting chemistry up: its step, as the card says it)
-  if (card?.phase === "going") return firstSetUpStep(card.step, card.plugin?.name, card.step === "files" ? share : undefined);
+  if (card?.phase === "going") return firstSetUpStep(card.step, card.plugin?.name, share, bytes);
   return null;
 }
 
@@ -157,20 +193,22 @@ export function chemistryStep(chem: ChemState, share: number | undefined, card?:
  * The one line under the SMILES field: `chemistryStep` as a sentence. A SMILES typed meanwhile waits for none of it: Meno reads and
  * draws it itself (chem/fromSmiles `structureFromSmiles`).
  */
-export function chemistryLine(chem: ChemState, share: number | undefined, card?: FirstSetUpCard): string | null {
-  const step = chemistryStep(chem, share, card);
+export function chemistryLine(chem: ChemState, share: number | undefined, card?: FirstSetUpCard, bytes?: number): string | null {
+  const step = chemistryStep(chem, share, card, bytes);
   return step ? `${step}.` : null;
 }
 
-/** What a reading under the SMILES field shows: its name (or "SMILES", or its label, or its formula) and its formula after it - none where the head is that formula already. A ring's size, as a molecule the dictionary has: its name - cyclooctane - and formula. */
-export function readingParts(r: Reading): { head: string; headIsFormula: boolean; formula: string | null } {
+/** What a reading under the SMILES field shows: its name (or "SMILES", or its label, or its formula) and its formula after it - none where the head is that formula already. A ring's size, as a molecule the dictionary has: its name - cyclooctane - and formula; a template, the name it was given and its formula. */
+export function readingParts(r: FieldReading): { head: string; headIsFormula: boolean; formula: string | null } {
+  if (r.as === "template") return { head: r.name, headIsFormula: false, formula: r.formula || null };
+  if (r.as === "orbital") return { head: orbitalName(r.form), headIsFormula: false, formula: null };
   const named = r.as === "smiles" ? "SMILES" : (r.as === "label" || r.as === "ring") && r.name ? r.name : null;
   const head = named ?? (r.as === "label" ? r.label : r.formula);
   return { head, headIsFormula: named === null, formula: r.as === "label" && !r.name && sameFormula(r.label, r.formula) ? null : r.formula };
 }
 
 /** What a reading under the SMILES field shows, as words: its name for assistive technology (`readingParts`). */
-export function readingSaid(r: Reading): string {
+export function readingSaid(r: FieldReading): string {
   const { head, formula } = readingParts(r);
   return formula ? `${head} \u00b7 ${formula}` : head;
 }

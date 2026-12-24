@@ -157,7 +157,7 @@ describe("a SMILES Meno reads but its engine cannot lay out", () => {
   it("is not laid out where the door refuses it, or lays it out leaving out what the text gives: asked of the plugin where it is at hand, else refused", async () => {
     const { structureFromSmiles, NOT_LAID_OUT } = await import("./fromSmiles");
     door.refuses = true;
-    // (a sulfinate's S, its configuration given with its lone pair: the engine does not yet draw it, so its drawing kept would not show it)
+    // (a sulfinate's S, its configuration given with its lone pair)
     const SULFINATE = "CO[S@](=O)c1ccc(C)cc1";
     await expect(structureFromSmiles(SULFINATE)).rejects.toThrow(NOT_LAID_OUT);
     expect(chemAtHand.mock.calls).toEqual([["smiles"]]);

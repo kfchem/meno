@@ -199,8 +199,8 @@ export async function ordersFromDictionary(store: EditorStore, id: number): Prom
   return { given, of: residues.length, absent: looked.absent };
 }
 
-/** Whether a molecule's bond orders can be given from the dictionary: a PDB entry whose ligands' are unknown, or its chains' not given from it. */
+/** Whether a molecule's bond orders can be given from the dictionary: a PDB entry whose ligands' are unknown, or its chains' not given - from it, or with their hydrogens. */
 export function canAskDictionary(m: Molecule3D): boolean {
   if (!m.biopolymer?.residues.some((r) => !isWater(r))) return false;
-  return stillUnknown(m).length > 0 || m.chainOrders !== "dictionary";
+  return stillUnknown(m).length > 0 || !m.chainOrders;
 }

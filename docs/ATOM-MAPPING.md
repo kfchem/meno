@@ -552,7 +552,8 @@ A reaction drawn on the page is mapped from its arrow's right-click menu,
   one has its target at the tail and its precursors at the point, the sides
   the other way round; a line with no head does not say which way the
   reaction goes; a two-headed arrow that is no equilibrium joins resonance
-  forms of one species. For those four the menu has no *Atom map*, none is
+  forms of one species; a dipole arrow shows a direction by one molecule.
+  For those five the menu has no *Atom map*, none is
   made by any other route (the reason is said), and an RXN file is not
   written of them either - the same rule, said in the words of exporting
   (`reactionMeant`, chem/reactionFile `notOneReaction`). A map made

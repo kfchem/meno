@@ -179,16 +179,21 @@ export function fitSet(doc: WorkspaceDocument, id: number, frame: Frame, sized: 
   });
 }
 
-/** A set moved by (dx, dy), with all it holds: the structures drawn, the molecules in 3D and the pictures inside it. */
-export function moveSet(doc: WorkspaceDocument, id: number, dx: number, dy: number): WorkspaceDocument {
-  const set = doc.sets?.find((b) => b.id === id);
-  if (!set || (dx === 0 && dy === 0)) return doc;
-  const { structures, molecules, pictures } = setMembers(doc, set);
-  const atoms = new Set(structures.flat());
-  const moved = new Set(molecules);
-  const shown = new Set(pictures);
+/**
+ * A set moved by (dx, dy), with all it holds: the structures drawn, the molecules in 3D and the pictures inside it - or several sets at
+ * once, what two of them hold moved once.
+ */
+export function moveSet(doc: WorkspaceDocument, id: number | readonly number[], dx: number, dy: number): WorkspaceDocument {
+  const ids = new Set(typeof id === "number" ? [id] : id);
+  const sets = (doc.sets ?? []).filter((b) => ids.has(b.id));
+  if (!sets.length || (dx === 0 && dy === 0)) return doc;
+  const held = sets.map((b) => setMembers(doc, b));
+  const atoms = new Set(held.flatMap((h) => h.structures.flat()));
+  const moved = new Set(held.flatMap((h) => h.molecules));
+  const shown = new Set(held.flatMap((h) => h.pictures));
   return {
-    ...withSet(doc, id, (b) => ({ ...b, x0: b.x0 + dx, x1: b.x1 + dx, y0: b.y0 + dy, y1: b.y1 + dy })),
+    ...doc,
+    sets: doc.sets!.map((b) => (ids.has(b.id) ? { ...b, x0: b.x0 + dx, x1: b.x1 + dx, y0: b.y0 + dy, y1: b.y1 + dy } : b)),
     model: atoms.size ? { ...doc.model, atoms: doc.model.atoms.map((a) => (atoms.has(a.id) ? { ...a, x: a.x + dx, y: a.y + dy } : a)) } : doc.model,
     molecules3d: moved.size ? (doc.molecules3d ?? []).map((m) => (moved.has(m.id) ? { ...m, at: { ...m.at, x: m.at.x + dx, y: m.at.y + dy } } : m)) : doc.molecules3d,
     pictures: shown.size ? (doc.pictures ?? []).map((p) => (shown.has(p.id) ? { ...p, x: p.x + dx, y: p.y + dy } : p)) : doc.pictures,

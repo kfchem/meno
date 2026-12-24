@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+import { SAVING_SAID_AFTER_MS, SAVING_SAID_FOR_MS, savingTab } from "../../lib/doc/saving";
 import { TabStrip } from "./Tabs";
 import { dragTo, dragWithin, reorders, scrollToShow, tabGestures, watchDragEnds, type DragMark } from "./tabDrag";
 
@@ -23,6 +24,28 @@ describe("the tabs in the title bar", () => {
     expect(html).toContain("margin-right:4px");
     expect(html).toContain("width:192px");
     expect(html).toMatch(/class="absolute inset-y-0 left-1\.5 right-2 pointer-events-none"/);
+  });
+
+  it("say that a workspace is being saved, between its name and its ×, once its save has gone on for a moment - and of no other tab", async () => {
+    const strip = () =>
+      renderToStaticMarkup(
+        <TabStrip tabOrder={["a", "b"]} tabsById={{ a: { id: "a", label: "Route.meno", dirty: true }, b: { id: "b", label: "Other.meno" } }} activeId="a" reorder={() => {}} select={() => {}} close={() => {}} />,
+      );
+    vi.useFakeTimers();
+    try {
+      let written = () => {};
+      const saved = savingTab("a", () => new Promise<void>((done) => (written = done)));
+      expect(strip()).not.toContain("Saving…");
+      await vi.advanceTimersByTimeAsync(SAVING_SAID_AFTER_MS);
+      expect(strip().match(/Saving…/g)).toHaveLength(1);
+      expect(strip()).toMatch(/title="Route\.meno: saving…".*●<\/span>Route\.meno<\/span><span[^>]*><span[^>]*>Saving…<\/span><\/span><button[^>]*aria-label="Close tab".*title="Other\.meno"/);
+      written();
+      await saved;
+      await vi.advanceTimersByTimeAsync(SAVING_SAID_FOR_MS);
+      expect(strip()).not.toMatch(/saving…/i);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("bring the chosen tab into view by scrolling sideways, as little as shows it whole - never up or down", () => {

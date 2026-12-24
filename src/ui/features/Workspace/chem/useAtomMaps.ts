@@ -8,6 +8,7 @@ import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { useNotices } from "../../../notices";
 import type { EditorState, Model } from "../store/types";
 import { linkOf, signatureOf } from "../utils/drawnLink";
+import { stereoAsked } from "./asked3d";
 import { keptMap, mapMadeSaid, noMapSaid, reactionOf, sideOfMolecule, type Side3D } from "./atomMap";
 import { bareAtomsOf, blocksOf, conformersOnPage, moleculeOf } from "./make3d";
 import { mapAtoms, MappingStopped } from "./mapAtoms";
@@ -51,7 +52,7 @@ export function useAtomMaps(store: Store, setChemError: (e: string | null) => vo
       chem ??= (await chemWorker("conformers")).asking({ signal });
       const declared = rolePlugin("conformers")?.roleOptions.conformers ?? [];
       const options = valuesOf(declared, useAppSettings.getState().options[roleOptionsRole("conformers")]);
-      const [c] = await conformersOnPage(chem, (await chemWorker("stereoisomers")).asking({ signal }), block, "one", options, useAppSettings.getState());
+      const [c] = await conformersOnPage(chem, stereoAsked(signal), block, "one", options, useAppSettings.getState());
       if (!c) throw new Error("A structure of the reaction has no 3D structure.");
       const m = moleculeOf(c, block);
       out.push({ molecule: { atoms: m.atoms, bonds: m.bonds }, drawnFrom: m.drawnFrom ?? [] });

@@ -2,7 +2,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import type { Molecule, ParsedAtom, ParsedBond } from "../../../../lib/chem/molecule";
 import { writeMolfile3d } from "../../../../lib/chem/molWriter";
 import { bondChanges, type ReactionMap } from "../../../../lib/chem/reactionMap";
-import { arrowEnds, arrowPoints, reactionMeant, reactionRoles } from "../../../../lib/chem/reactionScheme";
+import { arrowEnds, arrowPoints, betweenStructures, reactionMeant, reactionRoles } from "../../../../lib/chem/reactionScheme";
 import type { Arrow, ArrowAtomMap, Model, Molecule3D, Plus, EditorState } from "../store/types";
 import { signatureOf } from "../utils/drawnLink";
 import { symmetryOrbits } from "../../../../lib/chem/identity";
@@ -1220,7 +1220,7 @@ function reached(row: readonly Placed[], end: Pt, to: Placed): boolean {
 const cornerBetween = (arrow: Pick<Arrow, "angle">, next: Pick<Arrow, "angle">): boolean => Math.cos(next.angle - arrow.angle) < Math.cos(CORNER_TURN);
 
 /** The page's arrows as last read, by its drawing. */
-const sidesRead = new WeakMap<Model, ArrowSides>();
+const sidesRead = new WeakMap<Model, { arrows: readonly Arrow[]; sides: ArrowSides }>();
 
 /**
  * The structures an arrow's reaction is, read beside the page's other arrows (`arrows`): its reactants, the structure nearest its tail
@@ -1234,15 +1234,16 @@ const sidesRead = new WeakMap<Model, ArrowSides>();
  * - a structure nearer another arrow's line - another row of the scheme - unless a "+" joins it to one of this arrow's;
  * - one as near another arrow's line as this one's, with no "+" to say whose it is: no arrow's, and given as `left`, to be said - as is
  *   the one of two products drawn one over the other that another arrow goes on from, this arrow level with the one that goes no farther.
- * An arrow and its reverse, an equilibrium drawn as two arrows, have the same two sides.
+ * An arrow and its reverse, an equilibrium drawn as two arrows, have the same two sides. A dipole arrow, drawn by one molecule, is passed
+ * over as if it were not there (lib/chem/reactionScheme `betweenStructures`).
  */
 export function reactionOf(model: Model, arrow: Arrow, pluses: readonly Plus[], arrows: readonly Arrow[]): ArrowReaction {
   let read = sidesRead.get(model);
-  if (!read || read.arrows !== arrows || read.pluses !== pluses) {
-    read = new ArrowSides(model, arrows, pluses);
+  if (!read || read.arrows !== arrows || read.sides.pluses !== pluses) {
+    read = { arrows, sides: new ArrowSides(model, arrows.filter(betweenStructures), pluses) };
     sidesRead.set(model, read);
   }
-  return read.of(arrow);
+  return read.sides.of(arrow);
 }
 
 /** Atoms whose hydrogens are written before them where they stand alone: H2O, HCl. */

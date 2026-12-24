@@ -4,10 +4,9 @@ import { rolePlugin } from "../../../lib/roles/worker";
 import { useReaders } from "../../../lib/calc/workers";
 import { forgetKey, keepKey, keyHeld } from "../../../lib/roles/modelKey";
 import type { PythonPlugin } from "../../../lib/calc/catalog";
-import { ensurePyEnv } from "../../../lib/pyEnv";
 import { writeClipboard } from "../../../lib/clipboard";
 import { tabLabel } from "../../../lib/doc/savers";
-import { commandLine, endPairIn, entranceCommand, heldAlong, joinedLine, pairsNow, SCOPE_LINE, useOutside } from "../Workspace/conversation/outside";
+import { commandToCopy, endPairIn, heldAlong, joinedLine, pairsNow, SCOPE_LINE, useOutside } from "../Workspace/conversation/outside";
 import { Eased } from "../Workspace/conversation/OutsideRow";
 
 const BUTTON = "h-7 shrink-0 rounded-md border border-gh-line bg-white px-3 text-xs text-gh-black hover:bg-gh-base disabled:opacity-50";
@@ -46,9 +45,7 @@ export function OutsideRows({ plugin }: { plugin: PythonPlugin }) {
     setBusy(true);
     setProblem(null);
     try {
-      const python = await ensurePyEnv(plugin.profile);
-      const { bridge, root } = await entranceCommand();
-      await writeClipboard([{ flavor: "text", text: commandLine(python, bridge, root) }]);
+      await writeClipboard([{ flavor: "text", text: await commandToCopy(plugin) }]);
     } catch (e) {
       setProblem(e instanceof Error ? e.message : String(e));
     } finally {

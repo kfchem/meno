@@ -61,6 +61,16 @@ describe("reactionOf", () => {
     const far = { ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => (a.id === 1 || a.id === 2 || a.id === 3 || a.id === 4 ? { ...a, x: a.x - 20 * L } : a)) } };
     expect(reactionOf(far.model, far.arrows[0], far.pluses, far.arrows).reactants).toEqual([[5, 6]]);
   });
+
+  it("passes a dipole arrow over as if it were not there: one drawn by a reactant takes nothing from the reaction", () => {
+    const d = drawn();
+    const beside: Arrow = { id: 2, x: -6 * L, y: 0, angle: Math.PI / 2, length: 2 * L };
+    const alone = reactionOf(d.model, d.arrows[0], d.pluses, d.arrows);
+    const taken = (arrows: Arrow[]) => reactionOf(d.model, arrows[0], d.pluses, arrows);
+    expect(taken([d.arrows[0], { ...beside, kind: "dipole" }])).toMatchObject({ reactants: alone.reactants, products: alone.products, left: [], either: [] });
+    // (a reaction arrow there does stand between the two)
+    expect(taken([d.arrows[0], beside]).reactants).not.toEqual(alone.reactants);
+  });
 });
 
 describe("a kept map and what it shows", () => {
@@ -238,6 +248,7 @@ describe("the page's atom map, for the arrows that mean a reaction", () => {
   it("says why no map is made of an arrow that means none, in words, and nothing of one that does", () => {
     expect(noMapSaid({})).toBeNull();
     expect(noMapSaid({ kind: "equilibrium", heads: 2 })).toBeNull();
+    expect(noMapSaid({ kind: "dipole" })).toBe("No atom map for this arrow: a dipole arrow: no reaction.");
     expect(noMapSaid({ kind: "noReaction" })).toBe("No atom map for this arrow: a crossed-out arrow: no reaction.");
     expect(noMapSaid({ kind: "retrosynthetic" })).toBe("No atom map for this arrow: a retrosynthetic arrow: draw the reaction forward to map it.");
     expect(noMapSaid({ heads: 0 })).toBe("No atom map for this arrow: a line with no head: draw its head to say which way the reaction goes.");

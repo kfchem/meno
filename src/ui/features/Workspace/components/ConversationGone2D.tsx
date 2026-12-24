@@ -9,12 +9,14 @@ import { linkOutlines, pushMeasures, pushOutlines } from "../../../../lib/chem/p
 import { schemePieces } from "../../../../lib/chem/reactionScheme";
 import { linkHeads, relationAtoms } from "../../../../lib/chem/relation";
 import { linkMeasures } from "../../../../lib/chem/relationArrow";
+import { COLORS } from "../../../theme/colors";
 import { DURATION, EASE, EASE_LEAVE, eased } from "../../../theme/motion";
 import type { Gone } from "../conversation/changesSaid";
 import { layoutAtomOf, layoutBonds } from "../layoutOptions";
 import { useEditor } from "../store";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { linkShapes } from "../utils/links";
+import { orbitalShapes } from "../utils/orbitals";
 import { pushShapes } from "../utils/pushes";
 import { refPageOf } from "../utils/relations";
 import { Bonds2D } from "./Bonds2D";
@@ -22,6 +24,7 @@ import { DrawnLayoutContext, useDrawnLayout } from "./drawnLayoutContext";
 import JoinCaps2D from "./JoinCaps2D";
 import { fadeLetters } from "./labelFade";
 import { Texts2D, WholeTexts2D } from "./Labels2D";
+import { LobesStill } from "./Lobes2D";
 import Wedges2D from "./Wedges2D";
 
 /** How strongly what a conversation deleted is drawn while it waits: faint against what stands, never mistaken for it. */
@@ -34,8 +37,8 @@ const FAINT_DEPTH = -0.02;
 type Shown = { gone: Gone; came: number; out?: number };
 
 /**
- * What a conversation deleted, drawn faint where it stood - its atoms, bonds and labels, its arrows, "+" signs, words and arrows between
- * atoms - till its changes are kept or discarded (docs/CONVERSATIONS.md, *Keep and Discard*): eased from as it stood to faint as it goes,
+ * What a conversation deleted, drawn faint where it stood - its atoms, bonds and labels, its arrows, "+" signs, words, arrows between
+ * atoms and orbitals - till its changes are kept or discarded (docs/CONVERSATIONS.md, *Keep and Discard*): eased from as it stood to faint as it goes,
  * and out of view once kept. Discarded, it is back on the page, and this goes with it. What the person put back since - an undo - is not
  * drawn twice. Nothing of it is taken hold of: a picture only.
  */
@@ -131,7 +134,8 @@ function GonePart({ shown, still }: { shown: Shown; still: Still }) {
     // (its words, each set as the page sets it)
     const set = labelSetOf(opts);
     const words = (was.captions ?? []).filter((c) => left.captions.includes(c.id)).map((c) => ({ c, items: wordsSet(c, opts, set, { x: 0, y: 0 }).items }));
-    return { drawn: { atoms: drawnAtoms, bonds: drawnBonds, opts, layout: { ...layout, texts, polys }, laidAt }, words };
+    const lobes = orbitalShapes(goneRelations, wholeAtoms, was.model.bonds, whole, opts, opts.fontPx, NOMINAL_BOND_LENGTH);
+    return { drawn: { atoms: drawnAtoms, bonds: drawnBonds, opts, layout: { ...layout, texts, polys }, laidAt }, words, lobes };
   }, [gone, left, opts, laidAt, style]);
   const group = useRef<THREE.Group>(null!);
   const level = useRef(1);
@@ -169,6 +173,7 @@ function GonePart({ shown, still }: { shown: Shown; still: Still }) {
         <Bonds2D />
         <JoinCaps2D />
         <Wedges2D />
+        <LobesStill drawn={value.lobes} ink={opts.bondColor ?? COLORS.bond} width={opts.lineWidthPx} />
         <Suspense fallback={null}>
           <Texts2D texts={value.drawn.layout.texts} fade={false} opacity={level} />
           {value.words.map(({ c, items }) => (
