@@ -11,7 +11,7 @@
  */
 import * as THREE from "three";
 import { useEffect, useMemo, useRef } from "react";
-import { Text } from "@react-three/drei";
+import Text from "./PageText";
 import type { Deco, Laid, Piece } from "../../TextEditor/markdownLayout";
 import { COLOURS } from "../../TextEditor/markdownLayout";
 import { faceStretch, measureText } from "../../TextEditor/markdownType";

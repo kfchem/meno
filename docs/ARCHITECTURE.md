@@ -602,7 +602,9 @@ moves together, in the same time and the same way.
   (quick 0.12 s for colours and highlights, base 0.16 s for things coming
   and going, move 0.22 s for the drawing and the view), one easing (CSS's
   `--ease-meno`) - save a panel sliding beside the canvas, which moves the
-  drawing and so starts as gently as it ends (`EASE_SLIDE`), and anything
+  drawing and so starts as gently as it ends (`EASE_SLIDE`; the page drawn
+  at each of its steps before the screen shows it, `followRoom` in
+  `components/coverLayer.tsx`), and anything
   going out of view, which starts as gently too (`EASE_LEAVE`, CSS's
   `--ease-meno-leave`: quick out of the start, a closing menu was half
   gone in its first frame and read as gone at once) - `TAU` for following

@@ -62,7 +62,7 @@ import { rightPressDown, rightPressMoved, rightPressUp, type RightPress } from "
 import WarmShaders2D from "./components/WarmShaders2D";
 import { labelReachOf } from "./utils/labelHits";
 import { AnimatePresence, motion } from "motion/react";
-import { CANVAS_RESIZE, DURATION, EASE_SLIDE, FADE, LEAVE, RISE } from "../../theme/motion";
+import { DURATION, EASE_SLIDE, FADE, LEAVE, RISE } from "../../theme/motion";
 import { pageEvents } from "./utils/pageEvents";
 import DocumentStylePanel from "./DocumentStylePanel";
 import ArrowStylePanel from "./ArrowStylePanel";
@@ -221,7 +221,7 @@ import { marksBetween, textOf } from "../../../lib/pdf/text";
 import { pdfRoom } from "../../../lib/pdf/layout";
 import { copying, readClipboard, writeClipboard } from "../../../lib/clipboard";
 import { PdfPictures } from "./components/pdfPictures";
-import { FollowCover, PAGE_HTML_LAYER, PageHtmlLayer, pageHtmlLayerStyle } from "./components/coverLayer";
+import { FollowCover, PAGE_HTML_LAYER, PAGE_RESIZE, PageHtmlLayer, pageHtmlLayerStyle } from "./components/coverLayer";
 import { useKeepUnselected } from "./hooks/useKeepUnselected";
 import { FollowStyle } from "./components/FollowStyle";
 import { pointOfStyle } from "./restyle";
@@ -345,6 +345,7 @@ import { drawnStructureBox, framesChipRoom, tiedCaptionOf } from "./utils/tiedCa
 import { numberedFrom, schemeArrows } from "./utils/compoundNumbers";
 import type { CaptionOf } from "./store/types";
 import { shownWith } from "./utils/viewShow";
+import { cleanedInView } from "./components/cleanedInView";
 
 function WorkspaceContent({
   active,
@@ -562,6 +563,7 @@ function WorkspaceContent({
       if (cleaningNow.current) return;
       cleaningNow.current = true;
       setChemError(null);
+      const shown = cleanedInView(store, camRef.current, domRef.current);
       cleanUp(store, aroundAtom, options, asked)
         .catch((e: unknown) => {
           // (what it left as drawn, named - the rest laid out: its own words, about those structures; a structure changed under it
@@ -572,9 +574,10 @@ function WorkspaceContent({
         })
         .finally(() => {
           cleaningNow.current = false;
+          shown();
         });
     },
-    [store, sayAbout],
+    [store, sayAbout, camRef, domRef],
   );
   // *Draw flat* on some rings: a structure each of whose rings asked keeps the flat drawing it was drawn as a chair from, the structure
   // the same since, given that drawing back - one step (projections/flatAgain); of the rest, a structure that keeps no other projection
@@ -3754,7 +3757,7 @@ function WorkspaceContent({
         // instead of redrawing continuously while nothing changes.
         frameloop={active ? "demand" : "never"}
         // (following its box as the panel beside it slides)
-        resize={CANVAS_RESIZE}
+        resize={PAGE_RESIZE}
         dpr={canvasRatio}
         // (where the pointer is, from the screen: the same for a move of no distance Meno makes as for the system's - utils/pageEvents)
         events={pageEvents}
@@ -3881,7 +3884,7 @@ function WorkspaceContent({
         <PanZoom2D />
         {/* a talk given from the slides: the view, the molecules turned in it, the keys (docs/PRESENTING.md) */}
         <Presenter />
-        {/* (the view following the column over the canvas's right side) */}
+        {/* (the page in step with the column over the canvas's right side, and with a panel beside it) */}
         <FollowCover />
         <FollowStyle />
         </PagePlaced>
