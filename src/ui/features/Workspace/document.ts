@@ -20,7 +20,7 @@ import { takesLabelPair } from "../../../lib/chem/molWriter";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import { DEFAULT_STYLE_CHOICE, styleOf, type DrawingStyle, type StyleChoice } from "../../../lib/chem/style";
 import { groupTurn } from "./utils/expandPlace";
-import { bondOutOf } from "./utils/ringBySize";
+import { onAnAtom, waysOut } from "./utils/ringBySize";
 import { arrangementAs, arrangementRenumbered, arrangementSaid } from "./utils/arrangement";
 import { atomAs } from "./utils/atomAs";
 import { H_KEPT, hKeptMark, onAnotherMark, unwedgedMark } from "./utils/layoutMarks";
@@ -45,7 +45,7 @@ import { editorLayoutOptions } from "./layoutOptions";
 import { talkOf } from "./presenting/printFrames";
 import type { Arrow, ArrowAtomMap, ArrowFormPatch, Atom, Bond, Caption, CaptionBranch, CarriedList, Drawn, Look3D, MarkAt, Model, Molecule3D, PdfItem, PictureItem, PictureToAdd, Plus, Relation, RingFills, CaptionPatch, Ink, InkLook, Shape, ShapePatch, Slide, TextOf, Wire, WorkflowSet, WorkflowStep, WorkspaceText, LostText } from "./store/types";
 import { sha256Hex } from "../../../lib/binary/sha256";
-import { ringKeyOf, ringThere } from "./utils/rings";
+import { circlesOf, ringsRenumbered, ringThere } from "./utils/rings";
 import { addedStacks, freshRecordsId, freshStackId, settledRecords, unmarked } from "./utils/stacks";
 import { inArrowReach, wordsSet, type WordsMark } from "../../../lib/chem/captions";
 import { labelSetOf } from "../../../lib/chem/layout2d";
@@ -68,6 +68,8 @@ import type { RunWith } from "./workflow/run";
 import type { Conversation } from "./conversation/types";
 import { updateConversation } from "./conversation/ops";
 import { straightenedGroup } from "./projections/extend";
+import { orbitalsDocSettled, placeFreeOrbitals } from "./utils/orbitals";
+import { freeOrbitals } from "../../../lib/chem/relation";
 import { laidAgainWhereMoved, linksRead, relationsAdded, relationsOn, relationsOpened, writtenHsSettled } from "./utils/relations";
 import * as ownMath from "../../../lib/ownMath";
 
@@ -160,7 +162,7 @@ export type WorkspaceDocument = {
 /** What `isBlankDocument` looks at: every kind of thing a page holds. */
 export type PageHeld = Pick<
   WorkspaceDocument,
-  "model" | "arrows" | "pluses" | "captions" | "molecules3d" | "texts" | "textsLost" | "pdfs" | "pictures" | "slides" | "shapes" | "inks" | "cycles" | "conversations" | "sets" | "steps"
+  "model" | "arrows" | "pluses" | "captions" | "molecules3d" | "texts" | "textsLost" | "pdfs" | "pictures" | "slides" | "shapes" | "inks" | "cycles" | "conversations" | "sets" | "steps" | "relations"
 >;
 
 /** Whether it holds nothing: no structure, arrow, "+" sign or words drawn, no molecule in 3D, no text, no conversation, no workflow. */
@@ -179,6 +181,8 @@ export function isBlankDocument(doc: PageHeld): boolean {
     !doc.shapes?.length &&
     !doc.inks?.length &&
     !doc.cycles?.length &&
+    // (its relations are its structures' - but an orbital free on the page)
+    !doc.relations?.length &&
     !doc.conversations?.length &&
     !doc.sets?.length &&
     !doc.steps?.length
@@ -259,7 +263,8 @@ export function createWorkspaceDocument(
       const extentOf = extentIn?.(next);
       const held = heldSettled(next, before, extentOf);
       // (members as the edit leaves them, then each frame its members' room - where none is being dragged: workflow/fitFrames)
-      const members = repeatsSettled(membersSettled(withOneMagnification(held, before), before));
+      // (and each orbital pointing as its atom's bonds now have it: utils/orbitals)
+      const members = repeatsSettled(membersSettled(withOneMagnification(orbitalsDocSettled(held, before), before), before));
       // (and words that belong to a structure where it now is: utils/tiedCaptions)
       // (and each label side set by hand that can no longer be drawn let go, as the edit leaves it - not while a move goes on: at its end)
       // (and an arrow between atoms on an H written in a label gone with that H: utils/relations)
@@ -706,6 +711,21 @@ export function structureRewritten(doc: WorkspaceDocument, edit: StructureEdit):
 }
 
 /**
+ * How near (in bonds) a place laid out lies to where the atom is, to be the same place: a layout turned and set back about its middle
+ * comes back to its own places within rounding - some 1e-15 bonds - and nothing seen is moved by less.
+ */
+const SAME_PLACE = 1e-6;
+
+/** Whether `p`, a place laid out, is where the atom `a` is drawn (`SAME_PLACE`), its depth too. */
+function placedThere(a: Atom, p: { x: number; y: number; z?: number }): boolean {
+  const near = (u: number, v: number) => Math.abs(u - v) <= SAME_PLACE * NOMINAL_BOND_LENGTH;
+  return near(a.x, p.x) && near(a.y, p.y) && (a.z == null || p.z == null ? a.z == null && p.z == null : near(a.z, p.z));
+}
+
+/** Whether two marks (Atom `unsure`) are one: the same said, of the same. */
+const sameMark = (p: Atom["unsure"], q: Atom["unsure"]): boolean => p === q || (!!p && !!q && p.as === q.as && p.said.join("\n") === q.said.join("\n"));
+
+/**
  * A new layout for some of the structure, as edits: where each atom goes
  * (and its depth, where it is drawn in perspective; none, where it is not),
  * the wedges changed, and the H atoms drawn to carry a wedge - added, or
@@ -762,7 +782,10 @@ export type Relayout = {
 /**
  * A new layout for some of the structure - a clean-up - in one edit: atoms
  * moved, wedges changed, H atoms added and taken away where the new layout
- * needs them. Nothing that would not change is touched.
+ * needs them. Nothing that would not change is touched: an atom laid out
+ * where it is stays exactly there, and where that is all, and each mark the
+ * layout leaves is there already, the document is the one given - no edit,
+ * and no undo step.
  */
 export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDocument {
   const to = new Map(change.atoms.map((a) => [a.id, a]));
@@ -774,7 +797,7 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
     if (gone.has(a.id)) return [];
     const p = to.get(a.id);
     if (!p) return [a];
-    if (p.x === a.x && p.y === a.y && p.z === a.z && !!p.stereoCentre === !!a.stereoCentre && !a.chargeAt && !a.stereoAt && p.reads === a.reads && !p.arrangementOpen && !p.configurationOpen) return [a];
+    if (placedThere(a, p) && !!p.stereoCentre === !!a.stereoCentre && !a.chargeAt && !a.stereoAt && p.reads === a.reads) return [a];
     changed = true;
     const { z: _z, stereoCentre: _c, chargeAt: _q, stereoAt: _s, reads: _r, ...rest } = a;
     return [
@@ -832,7 +855,6 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
       bonds.splice(0, bonds.length, ...laid);
     }
   }
-  if (!changed) return doc;
   // (a square-planar centre laid out with no arrangement given: marked "which donors are next to each other is not given", while
   // its neighbours lie round it as they do now - docs/LAYOUT-2D.md, *A metal with four bonds*)
   for (const [i, a] of atoms.entries()) {
@@ -887,6 +909,7 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
     // (stated lower than the bonds drawn, it left no H: nor does it now)
     atoms[i] = { ...a, valence: Math.max(Math.floor(bonded), a.valence - lost) };
   }
+  if (!changed && atoms.every((a, i) => sameMark(a.unsure, doc.model.atoms[i].unsure))) return doc;
   // (an arrow with an end on what moved laid again for the new drawing: its bend and side let go, as marks are put back)
   const relations = laidAgainWhereMoved(doc.relations, doc.model, { atoms });
   return relationsOn({ ...doc, nextId, model: { atoms, bonds }, ...(relations ? { relations } : {}) }, doc);
@@ -1052,19 +1075,31 @@ export const GROUP_STEP = "draw group";
  * selected (utils/quickAddSmiles `putDownGroup`): the atom it is attached
  * by a bond out of `atomId` where there is room (utils/ringBySize
  * `bondOutOf`), the rest laid out on from that bond as an abbreviation
- * drawn out is (`expandAbbreviation`, one function for both). The drawing
- * as it was where there is no such atom.
+ * drawn out is (`expandAbbreviation`, one function for both). Where an atom
+ * of it would lie on one drawn, and so read as bonded to it, that bond is
+ * turned, as a ring's is (utils/ringBySize `waysOut`), the first way that
+ * lays none so. The drawing as it was where there is no such atom.
  */
 export function joinGroup(doc: WorkspaceDocument, atomId: number, group: GroupStructure): WorkspaceDocument {
   const from = doc.model.atoms.find((a) => a.id === atomId);
-  const out = bondOutOf(doc.model, atomId);
+  const out = waysOut(doc.model, atomId);
   const head = group.atoms[group.attach[0] ?? 0];
   if (!from || !out || !head) return doc;
   const id = doc.nextId;
-  const atom: Atom = { id, x: from.x + out.side * ownMath.cos(out.way), y: from.y + out.side * ownMath.sin(out.way), r: from.r, el: head.el };
-  const bond: Bond = { id: id + 1, a: atomId, b: id, order: 1, stereo: "none" };
+  const going = (way: number) => {
+    const atom: Atom = { id, x: from.x + out.side * ownMath.cos(way), y: from.y + out.side * ownMath.sin(way), r: from.r, el: head.el };
+    const bond: Bond = { id: id + 1, a: atomId, b: id, order: 1, stereo: "none" };
+    return expandAbbreviation({ ...doc, nextId: id + 2, model: { ...doc.model, atoms: [...doc.model.atoms, atom], bonds: [...doc.model.bonds, bond] } }, id, group);
+  };
+  const clear = (d: WorkspaceDocument) => !onAnAtom(doc.model.atoms, d.model.atoms.filter((a) => a.id >= id), out.side);
+  const first = going(out.ways[0]);
+  let laid = clear(first) ? first : null;
+  for (let k = 1; !laid && k < out.ways.length; k++) {
+    const next = going(out.ways[k]);
+    if (clear(next)) laid = next;
+  }
   // (no abbreviation was drawn out: what Clean-up leaves drawn out after one stays as it was - store `justExpanded`)
-  const { expanded: _drawnOut, ...joined } = expandAbbreviation({ ...doc, nextId: id + 2, model: { ...doc.model, atoms: [...doc.model.atoms, atom], bonds: [...doc.model.bonds, bond] } }, id, group);
+  const { expanded: _drawnOut, ...joined } = laid ?? first;
   return doc.expanded ? { ...joined, expanded: doc.expanded } : joined;
 }
 
@@ -1282,10 +1317,16 @@ export function replaceDraggedAtomWith(
   // (its electron-pushing arrows with it: an end on the atom dragged now on
   // the one it was dropped on, and those on a bond that collapsed, or come
   // to point at where they leave, gone - as a delete leaves them)
-  return relationsOn({ ...doc, model: { atoms, bonds } }, doc, new Map([[movingId, targetId]]));
+  const merged = relationsOn({ ...doc, model: { atoms, bonds } }, doc, new Map([[movingId, targetId]]));
+  // (and the fill and the circle of each ring it was in: the ring's still, the atom dropped on in its place)
+  const nowOf = (id: number) => (id === movingId ? targetId : id);
+  return { ...merged, aromaticRings: ringsRenumbered(doc.aromaticRings, nowOf), ...(doc.ringFills ? { ringFills: ringsRenumbered(doc.ringFills, nowOf) } : {}) };
 }
 
 // --- whole-model operations ------------------------------------------------
+
+/** What a drawing opened or added brings of its rings: their fills, and which aromatic ones have a circle. */
+type RingsBrought = Pick<Drawn, "ringFills" | "aromaticRings">;
 
 /**
  * Replaces the content, e.g. opening a file: one undo step for the import. Its counter of ids goes on from past every id the drawing
@@ -1294,7 +1335,7 @@ export function replaceDraggedAtomWith(
  */
 export function replaceModel(
   doc: WorkspaceDocument,
-  given: Model & { relations?: readonly Relation[]; ringFills?: RingFills },
+  given: Model & RingsBrought & { relations?: readonly Relation[] },
   counted = 1,
 ): WorkspaceDocument {
   // (the arrows between atoms a MOL or SD file wrote as data on its atoms: arrows again - utils/relations `linksRead`)
@@ -1323,7 +1364,7 @@ export function replaceModel(
     wires: [],
     nextWorkflowId: 1,
     aromaticEnabled: false,
-    aromaticRings: {},
+    aromaticRings: { ...(next.aromaticRings ?? {}) },
     ringFills: { ...(next.ringFills ?? {}) },
     nextId: Math.max(1, maxId + 1, counted),
   };
@@ -1350,10 +1391,11 @@ function ownIdsFree(model: Model, next: Model): boolean {
  */
 export function appendModel(
   doc: WorkspaceDocument,
-  given: Model & { relations?: readonly Relation[]; ringFills?: RingFills },
+  given: Model & RingsBrought & { relations?: readonly Relation[] },
   keep = false,
 ): WorkspaceDocument {
-  if (given.atoms.length === 0 && given.bonds.length === 0) return doc;
+  // (an orbital free on the page comes with no atom: utils/orbitals)
+  if (given.atoms.length === 0 && given.bonds.length === 0 && !freeOrbitals(given.relations ?? []).length) return doc;
   // (the arrows between atoms a MOL or SD file wrote as data on its atoms: arrows again - utils/relations `linksRead`)
   const next = linksRead(given);
   const own = keep && ownIdsFree(doc.model, next);
@@ -1421,11 +1463,11 @@ export function appendModel(
     // (the bonds each is said to pass behind, on their new ids: one whose bond did not come with it dropped - chem/crossings)
     return crossingsRemapped(b, (id) => bondMap.get(id));
   });
-  // (its rings' fills with it, by its atoms' new ids)
-  const fills = Object.entries(next.ringFills ?? {}).flatMap(([key, color]) => {
-    const ids = key.split("-").map((id) => idMap.get(Number(id)));
-    return ids.every((id) => id != null) ? [[ringKeyOf(ids as number[]), color] as const] : [];
-  });
+  // (its rings' fills and circles with it, by its atoms' new ids)
+  const fills = ringsRenumbered(next.ringFills, (id) => idMap.get(id));
+  // (not on a page whose every aromatic ring has a circle, `aromaticEnabled`: they have theirs there, and one ring named would take it off all the others)
+  const everyRing = doc.aromaticEnabled && !Object.values(doc.aromaticRings).some(Boolean);
+  const circles = everyRing ? {} : ringsRenumbered(next.aromaticRings, (id) => idMap.get(id));
   return {
     ...doc,
     nextId: own ? Math.max(cursor, 1 + Math.max(0, ...idsOf(next))) : cursor,
@@ -1435,7 +1477,8 @@ export function appendModel(
     },
     // (its electron-pushing arrows and arrows between atoms with it, on its atoms' and bonds' new ids)
     ...relationsAdded(doc, next.relations, idMap, bondMap),
-    ...(fills.length ? { ringFills: { ...(doc.ringFills ?? {}), ...Object.fromEntries(fills) } } : {}),
+    ...(Object.keys(fills).length ? { ringFills: { ...(doc.ringFills ?? {}), ...fills } } : {}),
+    ...(Object.keys(circles).length ? { aromaticRings: { ...doc.aromaticRings, ...circles } } : {}),
   };
 }
 
@@ -2366,6 +2409,7 @@ export function removeArrow(
 // --- electron-pushing arrows: utils/relations -----------------------------
 
 export { addLink, addPush, laidAgainWhereMoved, removePush, turnPushesOver, updateLink, updatePush } from "./utils/relations";
+export { addOrbitals, placeOrbital, putOrbital, turnOrbitalsOver, updateOrbitals } from "./utils/orbitals";
 
 export function addPlus(doc: WorkspaceDocument, x: number, y: number): WorkspaceDocument {
   const pluses = doc.pluses ?? [];
@@ -2411,6 +2455,8 @@ export type MarkPlaces = {
   cycles?: { id: number; x: number; y: number; r?: number; ccw?: true; branches?: CycleBranch[]; ends?: Record<string, number> }[];
   /** Shapes moved or carried round with the rest: where each now lies. */
   shapes?: { id: number; x0: number; y0: number; x1: number; y1: number }[];
+  /** Orbitals free on the page moved, carried round or turned over with the rest: where each one's middle now is, and, where they are said, the way it points and its phases (utils/orbitals `placeFreeOrbitals`). */
+  orbitals?: { id: number; x: number; y: number; way?: number; swapped?: boolean }[];
   /**
    * Conversations moved with the rest, by their cards: where each one's frame now lies - its card with it, what lies inside left
    * where it is, as its tab drags it (conversation/selected).
@@ -2471,6 +2517,7 @@ export function placeMarks(doc: WorkspaceDocument, places?: MarkPlaces): Workspa
     };
     return placeMarks(placed, { ...places, shapes: [] });
   }
+  if (places?.orbitals?.length) return placeMarks(placeFreeOrbitals(doc, places.orbitals), { ...places, orbitals: [] });
   if (places?.slides?.length) {
     const at = new Map(places.slides.map((p) => [p.id, p]));
     const placed = { ...doc, slides: (doc.slides ?? []).map((s) => (at.has(s.id) ? { ...s, x: at.get(s.id)!.x, y: at.get(s.id)!.y } : s)) };
@@ -3254,6 +3301,15 @@ export function setRingEnabled(
 ): WorkspaceDocument {
   if (!!doc.aromaticRings[key] === enabled) return doc;
   return { ...doc, aromaticRings: { ...doc.aromaticRings, [key]: enabled } };
+}
+
+/**
+ * Ring `key`'s circle drawn, or taken off where it has one, every other ring as it is: on a page that gave every aromatic ring a circle
+ * (`aromaticEnabled`), each of the others has its own from here on.
+ */
+export function ringToggled(doc: WorkspaceDocument, key: string): WorkspaceDocument {
+  const on = circlesOf(doc);
+  return { ...doc, aromaticEnabled: false, aromaticRings: { ...doc.aromaticRings, ...on, [key]: !on[key] } };
 }
 
 // --- texts -------------------------------------------------------------------

@@ -18,7 +18,7 @@ import { callTool, NO_SUCH } from "./tools";
 import { SEES, saidToSend, scopeOf, TOLD_REST, toldFor } from "./turn";
 import { readConversations } from "./saved";
 import { conversationTabs, statusOf } from "./tabs";
-import { TOOL_NAMES, toolsFor } from "./table";
+import { entryOf, TOOL_NAMES, toolsFor, type Args } from "./table";
 import {
   cancelSession,
   callScope,
@@ -218,6 +218,19 @@ describe("a session joined to a conversation", () => {
     expect(parsed(written?.text)).toMatchObject({ ref, as: "molfile", text: expect.stringContaining(" V2000\n") });
   });
 
+  it("5b. an atom picked once its structure has left the frame is not given: the session is told the structure is there no more", async () => {
+    const r = await rig();
+    const p = await r.join(r.A);
+    const k = r.send(p, r.A, "ask", { id: r.structureOf(r.A), question: "Which atom is the oxygen?" });
+    await vi.waitFor(() => expect(r.store.getState().asked).not.toBeNull());
+    // (all that is drawn, 500 lower: out of A's frame)
+    r.doc.edit("move", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => ({ ...a, y: a.y - 500 })) } }));
+    r.store.getState().answerAsk(3);
+    await outsideIdle();
+    expect(r.b.answers().find((a) => a.n === k)).toMatchObject({ ok: false, text: "The structure asked about is no longer in the frame" });
+    expect(r.conv(r.A).sent.slice(-1)[0].things).toEqual([]);
+  });
+
   it("6. a name outside its frame is no such object; a call without its right, or not of its form, is refused in a model's words", async () => {
     const r = await rig();
     const p = await r.join(r.A);
@@ -323,6 +336,36 @@ describe("ends", () => {
     expect(r.store.getState().asked).toBeNull();
     expect(r.b.answers().some((a) => a.n === k)).toBe(false);
     expect(r.store.getState().talking[r.A]?.changed).toBe(`conversation:${r.A}:outside:1`);
+  });
+
+  it("11b. a change still being planned as the person ends the pair, or switches May propose changes off, is not made, and its row says so", async () => {
+    for (const how of ["let be", "ended", "switched off"]) {
+      const ended = how === "ended";
+      const r = await rig();
+      const p = await r.join(r.A);
+      const was = r.page();
+      const found = entryOf({ tool: "put", args: { what: "structure" } }, false);
+      if (!("entry" in found)) throw new Error("no such call");
+      const plan = found.entry.plan as (c: never, a: Args) => unknown;
+      let go!: () => void;
+      const gate = new Promise<void>((done) => (go = done));
+      const spy = vi.spyOn(found.entry as { plan: (c: never, a: Args) => unknown }, "plan").mockImplementation(async (c, a) => {
+        const got = await plan(c, a);
+        await gate;
+        return got;
+      });
+      const k = r.send(p, r.A, "put", { what: "structure", smiles: "CCO" });
+      await vi.waitFor(() => expect(spy).toHaveBeenCalled());
+      if (ended) endPairIn(TAB, r.A);
+      if (how === "switched off") r.store.getState().updateConversation(r.A, { rights: { propose: false } });
+      go();
+      await outsideIdle();
+      spy.mockRestore();
+      expect(r.page() === was).toBe(how !== "let be");
+      expect(r.b.answers().find((a) => a.n === k)).toEqual(ended ? undefined : expect.objectContaining({ ok: how === "let be" }));
+      const why = ended ? "Stopped before this was put on the page" : "This conversation may not propose changes: the person has not let it";
+      if (how !== "let be") expect(r.conv(r.A).said.slice(-1)[0]).toMatchObject({ by: "tool", ok: false, answer: why });
+    }
   });
 
   it("12. each of the six ends: the row back, a question answered none; why said for left and closed alone", async () => {
