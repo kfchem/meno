@@ -7,6 +7,7 @@ import { NOMINAL_BOND_LENGTH } from "../chem/acs";
 import { abbreviationStructure, bondedAbbreviationStructure, reversedLabel } from "../chem/abbreviations";
 import { ELEMENTS } from "../chem/elements";
 import { AROMATIC_BOND, kekuleOrders } from "../chem/kekulize";
+import { nearEdgeSides } from "./nearEdge";
 import { chargeText, implicitHydrogens, mostBonds, valenceOrder, type Radical } from "../chem/molecule";
 import { hydrogenCounts, type CountedAtom, type CountedBond } from "../chem/perception/hydrogens";
 import { overBonded } from "../chem/perception/overBonded";
@@ -90,6 +91,8 @@ export type StructureBond = {
   order: 1 | 2 | 3;
   stereo?: "up" | "down" | "wavy";
   bold?: boolean;
+  /** A ring's near edge in perspective, wedge-shaped, narrow at `a`: no configuration (lib/figure/nearEdge). */
+  side?: true;
   /** Hashes drawn even, a line: no narrow end. */
   hashed?: true;
   unsure?: string[];
@@ -195,8 +198,8 @@ export function diazoRead(given: FigureRead): { read: FigureRead; parent: Map<nu
 
 /**
  * A structure read as the drawing a reader of its stereochemistry takes (lib/layout/drawingOf `DrawingModel`), each atom by its index
- * plus one, as it is put on the page (the page's figures `modelOf`): a wedge narrow at its first atom, a bold bond drawn bold, hashes
- * drawn even a hashed line, a dative bond's arrow from its donor.
+ * plus one, as it is put on the page (the page's figures `modelOf`): a wedge narrow at its first atom, a bold bond drawn bold, a ring's near
+ * edge its shapes, hashes drawn even a hashed line, a dative bond's arrow from its donor.
  */
 export function drawingModelOf(s: { atoms: readonly StructureAtom[]; bonds: readonly StructureBond[] }): DrawingModel & { bonds: StructureBondDrawn[] } {
   return {
@@ -216,8 +219,9 @@ export function drawingModelOf(s: { atoms: readonly StructureAtom[]; bonds: read
       order: b.order,
       ...(b.stereo ? { stereo: b.stereo } : {}),
       // (a wedge narrow where the figure has it, at its first atom)
-      ...(b.stereo === "up" || b.stereo === "down" ? { narrow: b.a + 1 } : {}),
+      ...(b.stereo === "up" || b.stereo === "down" || b.side ? { narrow: b.a + 1 } : {}),
       ...(b.bold ? { display: "bold" as const } : {}),
+      ...(b.side ? { display: "wedge" as const } : {}),
       // (hashes drawn even: a hashed line, read by the reader's one rule for lines)
       ...(b.hashed ? { display: "hashed" as const } : {}),
       // (a dative bond's arrow: a dative bond, from its donor)
@@ -234,7 +238,7 @@ export type StructureBondDrawn = {
   order: 1 | 2 | 3;
   stereo?: "up" | "down" | "wavy";
   narrow?: number;
-  display?: "bold" | "hashed";
+  display?: "bold" | "hashed" | "wedge";
   dative?: true;
 };
 
@@ -411,6 +415,11 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
     }
     return out;
   });
+  // (the wedge-shaped bonds beside the bold front of a ring in perspective: how near it is, and no configuration)
+  for (const i of nearEdgeSides(bonds)) {
+    delete bonds[i].stereo;
+    bonds[i].side = true;
+  }
   // a stereocentre whose configuration the figure does not show is unsure: none is read, none guessed. The drawing is read as the page
   // reads the same structure (lib/layout/drawingOf, lib/layout/drawn `readStereo`: its wedges, its hashed and bold lines, a ring's depth
   // recognised, a cage's fit), and the core's one answer asked of it with what that reads (lib/chem/identity `placesOpen`): each centre

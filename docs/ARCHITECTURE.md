@@ -84,6 +84,13 @@ src/
                           (sameEverywhere) and src/lib/layout/sameEverywhere.test.ts hold it, `npm run layout-engines` measures it on a
                           Mac (docs/LAYOUT-2D.md, *The same drawing in every engine*)
   lib/chem/reactionMap.ts a reaction's full atom map in 3D, hydrogens included (accelMapper.ts: ACCeL's mapper, ported; docs/ATOM-MAPPING.md)
+  lib/chem/superpose.ts   one structure in 3D laid on another: which atoms correspond - by their bonds (pairing.ts), or chain on chain
+                          (chainsOnto.ts: by their sequences, align.ts, where these are more alike than chance makes them, kinship.ts, and
+                          not only by what repeats in them, repeatedStretches.ts; by their fold, foldFit.ts; by their numbers) - what
+                          the two hold otherwise, centres, double bonds, axes and metals (pairedUnits.ts, donorShape.ts), and what was
+                          not compared (unreadHands.ts), the part of a chain that stands still (stillPart.ts), the rigid move and how
+                          near it brings them (rigidFit.ts, which the conformers and the workflow take their fits and RMSDs from too;
+                          docs/WORKSPACE.md, *Superposition*)
   lib/chem/reference.ts   a reference: the one way to name a thing on a page - an atom, its written H's, a bond, a gap, a ring and
                           its faces, a group, a structure, any other thing, a region of a PDF's page - its text, and how it is kept
                           through edits and copies (docs/REFERENCES.md)
@@ -151,6 +158,7 @@ src-tauri/
   src/lib.rs              Tauri commands (see table below)
   src/fonts.rs            the system's typefaces
   src/net.rs              the network: tasks, the proxy, the record
+  src/sysproxy.rs         the proxy this computer's own settings name, which a connection goes by
   src/catalogue.rs        the plugins online: the catalogue checked by its signature and kept; a plugin's
                           files fetched, checked, staged and taken into use (see *The plugins online*)
   src/setupstop.rs        a plugin's set-up under way, and stopped: its downloads and its programs
@@ -304,8 +312,19 @@ what the web view edits, so the two are Meno's. Choosing one tells the page,
 which undoes or redoes the active tab's document - or, with a field of the
 browser's own undo in focus (a single-line input, rich text, a text box that
 says so), that field - and the page tells the menu which has a step to take,
-the other greyed (both stay on in such a field). Windows and Linux show no
-app menu, so the keys are all there is.
+the other greyed (both stay on in such a field). Each item says the step it
+would take ("Undo Move", "Redo Clean-up"; only "Undo" in such a field), in
+the words the title bar's tip and history use (`lib/doc/stepWords`, one
+table). A field that leaves the page while it is typed in - a label's box, once
+Enter puts the label down - leaves the focus with no word from the web view, so
+the menu looks again as the page's parts change while such a field has the
+focus (`watchFocus`). A drag is named for what it made: a copy dragged is
+*Copy*, not *Move* (`gestureLabel`). Every name an edit is made with in the
+source is held to a list with what the menu says for it, and each way of
+drawing, typing, dragging, pasting, setting and conversing is done and read
+back (`store/menuSays.test`): an edit with no name, or with a new one, fails
+there until its words are looked at. Windows and Linux show no app menu, so the
+keys are all there is.
 
 An edit may say who made it where it was not the person at the keyboard
 (`EditMeta.by`: "a conversation, by <its connection>"). The history keeps it
@@ -1014,7 +1033,7 @@ not taken from either.
   key of what it ran on, kept with the run, tells *Changed*.
 - **Kinds and who does them** (`workflow/kinds.ts`, `workflow/doers.ts`):
   Meno's table of kinds; Meno does the steps on entries alone
-  (`workflow/meno.ts`, the RMSD in `workflow/rmsd.ts`), and a run
+  (`workflow/meno.ts`, the RMSD in `lib/chem/rigidFit.ts`), and a run
   (`workflow/run.ts`) puts what it gave in a result set to the right of
   its step, in one edit. What came in, worked out by a program (*Optimise*,
   *Energy*, *Frequencies*), is then turned in the view (`turns3d`) to lie
@@ -1508,11 +1527,19 @@ whether a configuration sets anything is a writing of the whole structure,
 so each answer is kept by the structure's content, as identities are, and a
 structure moved or turned whole is answered at once.
 `drawing_of` goes the other way: a molecule in 3D's heavy atoms in their
-order, wedged as they are in 3D, its bonds' orders found where a file of
+order, and among them the hydrogens a drawing keeps as atoms (H2's, a
+proton's, a hydride's on a metal, the one on an imine's nitrogen that says
+which side its groups are on), wedged as they are in 3D, its bonds' orders found where a file of
 coordinates gave none - where it has its hydrogens, which the method
 works from (docs/WORKSPACE.md, *Hydrogens and bond orders*) - for Meno's
 engine to draw; it says whether it found them (`perceived`), which the
-3D view takes too (`chem/bondOrders.ts`). `orders_from_smiles` and
+3D view takes too (`chem/bondOrders.ts`). Which atom of the drawing each
+atom of the molecule is, is read from both (`lib/chem/tiedAtoms`): the heavy
+atoms in their order, element for element, and a hydrogen the drawing keeps
+by the atoms it is bonded to. What the drawing shows of the molecule hangs on
+it - the ring on the atom pointed at in the other view, the numbers of the
+molecule's file, whether it is still its drawing, an allene's configuration -
+so where the two do not agree the atom is tied to none. `orders_from_smiles` and
 `add_hydrogens` complete a ligand there: its orders from a SMILES, its
 hydrogens added. These take as long as
 they take (`CONFORMERS_MS`, fifteen minutes at most, as many conformers
@@ -1837,6 +1864,7 @@ closing quits Meno once they have been asked to stop.
 | `log_page` | `lib/log.ts` | A line of the page's errors or warnings into Meno's log (`logfile.rs`), cut at 4000 bytes. |
 | `py_env_python_path_uv` | `lib/pyEnv.ts` | Resolve the venv's Python path under app data. |
 | `py_env_setup_uv` | `lib/pyEnv.ts` | Create the venv and install the lock file with `uv`. |
+| `py_env_setup_uv_here` | `lib/pyEnv.ts` | Create the venv of a plugin whose lock names no package out of the `uv` and the Python already in the data folder, `uv` told to use no network; says whether it did, and touches nothing where either is missing. |
 | `py_env_setup_pixi` | `lib/pyEnv.ts` | Make a plugin's environment with pixi from its `pixi.toml` and `pixi.lock` - pixi itself first, where it is not here - and keep what activation sets (`pixienv.rs`). |
 | `py_env_setup_stop` | `lib/pyEnv.ts` | The set-up under way for a purpose ended: its download let go of, uv or pixi ended with what it started (`setupstop.rs`). |
 | `py_env_remove` | `lib/pyEnv.ts` | A plugin's environment and its record of being set up taken away as it is removed in Settings, *Plugins* - and, with the last pixi made, pixi's cache and home. |
@@ -1866,6 +1894,7 @@ closing quits Meno once they have been asked to stop.
 | `kept_apart` | `lib/defaultApps.ts` | Whether what this Meno writes in its folders is kept in another app's, which it was started from (Windows; `apart.rs`). |
 | `write_document` | `lib/io/writeDocument.ts` | A document the chemist chose where to put - saved, exported, a picture, a PDF - written whole or not at all: beside it first, then put in its place, the file there left as it was where anything fails, and what it had besides its bytes kept; with `keep-old`, the file there kept beside it first as `<name>.bak`; only where the fs plugin's scope lets the page write (`savefile.rs`; docs/FILE-IO.md, *Save and Export*). |
 | `write_app_file` | `lib/io/writeDocument.ts` | One of Meno's own files - its settings, its environments' notes - written whole or not at all, as a document is; only a path inside Meno's data folder or its local one, and in none of the folders whose contents Meno or a plugin runs (`savefile.rs`; `folders.rs` `RUN`). |
+| `opened_kept` | `lib/jobs.ts` | A copy of a workspace file that keeps steps' job files, made for the session as it is opened, so that the page need not hold the file (`openedcopy.rs`; docs/FILE-IO.md, *A step's jobs*). |
 | `font_families` | `ui/fonts/typefaces.ts` | Every typeface installed (fontdb), for the label typeface picker. |
 | `font_file` | `ui/fonts/typefaces.ts` | One family's regular face as a font file of its own - out of its collection, its character map made plain (`fonts.rs`). |
 | `clipboard_write`, `clipboard_read`, `clipboard_takes` | `lib/clipboard.ts` | The system clipboard, for structures: what a copy puts on it, in place of what was there; the first of the kinds asked for that it holds; the kinds a copy may put on it on this platform (`clipboard.rs`). |
@@ -2218,9 +2247,68 @@ to be able to work with nothing going out at all.
   What comes back is read up to a bound: a tool's archive 256 MiB, a
   chemical component's file 4 MiB (`tools.rs` `body_within`); a plugin's
   downloads, the `bytes` its manifest gives.
+  Whether a connection may go is one decision (`Net::refused`), asked as it
+  is requested and again at each step of its being opened (`step`): before
+  this computer's proxy settings are read, a name looked up, a host or a
+  proxy reached, the proxy asked for the host - and, as each is done, before
+  anything comes of it, the last time right before the client is told that it
+  is open. While a step waits, it is looked at every 50 ms (`LOOK`): once Meno
+  is offline, the yes withdrawn, the task ended or what it was asked for taken
+  back, the step is given up, what was being opened is closed, and the
+  connection is on the record as refused, saying why - or, where its task had
+  ended, as done, "its task had ended": nobody refused it, and its card does not
+  name the host, which was not reached. An open connection of a
+  task begun under way is cut by the same two switches, offline and a yes
+  withdrawn, at the next bytes either way; its task's own end does not cut it.
+  Such a task, failing after, ends done, saying what stopped it, as a spell
+  does (`Net::stop`); why its program says it failed is in the file beside it
+  (`failed`). It is told no only once what stopped it is known (`Net::refuse`),
+  and what it asks for meanwhile is on the record as cut by
+  the same switch. Where one of its connections has opened again since, or it did
+  what it was for all the same, it ends as it says itself.
   The proxy is bound, and offline mode and the purposes allowed are read
   from the saved settings, as the app starts: before the window has loaded,
   nothing can be started that would go out on its own.
+- **On by the computer's own proxy** (`src-tauri/src/sysproxy.rs`). Where
+  the settings of the computer name a proxy, as an institute's network asks
+  for, the app's proxy opens each connection by it (`CONNECT`), and
+  straight to its host where they name none. They are read as each
+  connection is made: `HTTPS_PROXY`, else `ALL_PROXY`, where Meno was started
+  with one (in capitals or small letters; one set to nothing is as one not
+  set); else, on Windows, the person's proxy settings (the proxy for `https`,
+  else the one for all, the first where there are several, and what they
+  except - an exception for `http://` alone says nothing of Meno's
+  connections, which are all of `https`), on a Mac those of the network in
+  use (`scutil --proxy`, its own keys alone: not those it lists in braces for
+  each network). A setting that names a proxy
+  and cannot be read as one - of another kind than one spoken to in plain
+  HTTP (`socks5://`, `https://`), or not written so that its host stands apart
+  from a name and a password, as where one of them holds a `/`, a `?` or a `#`
+  not written as `%2F`, `%3F` or `%23`, or as where the one taken of Windows'
+  list has no `@` and any part after it has (`a:80;http=ann:pw@b:81`: what
+  parts the list may stand in a password, and `a:80` be the beginning of one),
+  or where several stand in it with no kind before any and an `@` among them -
+  is not gone round: the connection
+  fails, and the record says "this computer's proxy setting could not be read"
+  (`NotRead`), never what the setting is, which may hold a password. It says
+  the same where the system names a SOCKS proxy and none for `https`, and
+  where the settings cannot be had from it, or not within 5 s. No other proxy
+  that is set somewhere is taken in its place. What `NO_PROXY` names goes
+  straight to its host with a variable's proxy and with the system's, at one
+  port alone where one is said with it. What may go out at all is decided
+  first and as ever, so a connection refused never reaches that proxy. A connection to this computer itself (`localhost`, a loopback
+  address) never goes by it, nor does anything by Meno's own; one to another
+  computer of the same network does, as any other, unless the settings except
+  it. The proxy is asked for the host by its name, and looks it up - but for
+  a plugin's role that goes out, whose host is looked up and checked
+  here, and which it is asked for by the address checked. The record has
+  the proxy with the connection (`Connection.via`) from when it is gone to,
+  not where the connection was refused, or its host not found, before that;
+  Settings, Network says *through* it. The token of Meno's task stays in Meno. A proxy that
+  asks for a sign-in the settings do not hold, or refuses, is said in words
+  on the record. One a script finds is not read - reading the script would
+  be a connection of its own - and a connection that fails straight there
+  says so.
 - **The proxy holds what honours proxy variables** - uv, pip, Python's
   `urllib`, `requests`; what opens a socket of its own, or ignores those
   variables, is not held by it. The Python Console, which ran the user's

@@ -54,6 +54,8 @@ On a Mac, if Meno is in a folder your account cannot change (Applications, for a
 
 Meno connects to nothing without asking first, and shows every connection as it is made. Each question says what the connection is for and where it goes, and a yes is remembered until you take it back in Settings, *Network*. To work offline, turn on *Work offline* there, or click the network button at the top right of the window: then nothing goes out at all.
 
+On a network that lets connections out only through a proxy, Meno goes through the one set on your computer, by its address: on Windows in Settings, *Network & internet*, *Proxy*, under *Manual proxy setup*; on a Mac in System Settings, under the network's *Details…*, *Proxies*, *Secure web proxy (HTTPS)*. Settings, *Network* then shows the proxy with each connection. A proxy found by a setup script or automatically, a SOCKS proxy, and one that asks you to sign in, do not work with Meno. Where *Network* says *this computer's proxy setting could not be read*, look at how the address is written: a host and a port, such as `proxy.example.org:8080`. In a name or a password written before it, `/`, `?` and `#` are written `%2F`, `%3F` and `%23`.
+
 ## Plugins {#plugins}
 
 Some of Meno's work is done by plugins: the chemistry of 3D structures, conformer searches, optimisations and energies, reading the outputs of calculation programs. The plugin for 3D structures comes from the card [above](#first-start). Any other is added in Settings, *Plugins*, or where Meno offers it as it is needed; Meno asks first, then downloads what it needs into Meno's own folder. Settings, *Plugins* lists them, and adds or removes them. Calculation programs you have installed yourself are used where they are; Meno never downloads them.

@@ -28,7 +28,7 @@ import { ensembleSet } from "./ensembleStep";
 import type { StyleChoice } from "../../../../lib/chem/style";
 import type { DrawnRecord, SeriesCore } from "../store/types";
 import { displaceRead, kindInfo, optionsOf, WINDOW_NEEDED, type Holds3D, type StepKind } from "./kinds";
-import { rmsd } from "./rmsd";
+import { rmsd } from "../../../../lib/chem/rigidFit";
 import { AlikeWhereTheyStand, cappedSaid, openSaid, SAME_CONFORMER, Sameness } from "./sameConformer";
 import { least } from "../../../../lib/chem/lists";
 import { boltzmann } from "../../../../lib/boltzmann";
@@ -970,7 +970,7 @@ const bondsOf = (e: SetEntry) => e.bonds.map((b) => `${Math.min(b.a1, b.a2)}-${M
  * each unlike every one kept before it: its RMSD after the best fit to
  * each above `most`. Each is laid over only those kept that could be
  * within `most` of it, by two bounds the RMSD is never below (its atoms
- * taken in their own order, rmsd.ts): the difference of their radii of
+ * taken in their own order, lib/chem/rigidFit): the difference of their radii of
  * gyration, and, atom by atom, of their distances from their middles - so
  * none alike is missed. Laid over every one kept, thousands of distinct
  * conformers took minutes. `measure` is the RMSD (counted, in a test).

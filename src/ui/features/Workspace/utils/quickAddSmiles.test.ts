@@ -39,11 +39,13 @@ const opened = (st: () => EditorState): NonNullable<EditorState["quickAdd"]> => 
 
 describe("a SMILES typed in Quick Add", () => {
   it("is drawn where Quick Add was opened, once read, and Quick Add closes", () => {
-    const { store, st } = editor();
+    const { doc, store, st } = editor();
     const asked = opened(st);
     expect(putDownSmiles(store, asked, ethanol())).toBe(true);
     expect(st().model.atoms).toHaveLength(3);
     expect(st().quickAdd).toBeNull();
+    // (undone by what was done, not as a paste)
+    expect(doc.history().undoLabel).toBe("add structure");
   });
 
   it("is dropped with its Quick Add, the work on it let go of - and what goes wrong while it is open is told", async () => {

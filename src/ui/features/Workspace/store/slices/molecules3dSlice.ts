@@ -174,6 +174,8 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       doc.edit("draw as formula", (d) => {
         const { doc: drawn, to } = ops.modelAppended(d, model);
         const drawnFrom = link.map((a) => (a == null ? null : (to.atoms.get(a) ?? null)));
+        // (a drawing whose atoms are not known to be the molecule's, `lib/chem/tiedAtoms`: put down beside it, what the molecule is tied to left)
+        if (!drawnFrom.some((a) => a != null)) return drawn;
         return ops.linkMolecule3d(drawn, id, drawnFrom, signatureOf(drawn.model, drawnFrom.filter((a): a is number => a != null)));
       });
     },

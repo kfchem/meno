@@ -23,6 +23,7 @@ import { sha256Hex } from "../../../lib/binary/sha256";
 import type { Appended } from "../../../lib/io/writeDocument";
 import { SAVING_SAID_AFTER_MS, SAVING_SAID_FOR_MS, savingSaid } from "../../../lib/doc/saving";
 import type { KeptJob, WorkflowStep } from "./store/types";
+import { measured } from "../../../testing/timeouts";
 
 // (the disk, as the backend has it: each file's bytes, and when it was written; and every byte counted)
 const io = vi.hoisted(() => ({
@@ -528,7 +529,7 @@ describe("a workspace saved again and again in one session", () => {
     } finally {
       [JOBS, EACH] = [6, 256 * 1024];
     }
-  }, 60_000);
+  }, measured(16_000));
 
   it("asks how large a save may be before anything is looked for whole or sent: Cancel sets nothing down, and without raw outputs none of them is sent", async () => {
     const { useAppSettings } = await import("../../../lib/settings/appSettings");

@@ -292,6 +292,11 @@ type EnvOptions = {
   asked?: readonly ConsentRequest[];
   /** Its questions only gathered here, nothing set up or fetched (`setUpQuestions`). */
   gather?: ConsentRequest[];
+  /**
+   * Set up out of what is on this computer already, where that is all it needs - nothing asked then, as nothing is
+   * downloaded (src-tauri/src/lib.rs `py_env_setup_uv_here`); asked and set up as ever, where it is not.
+   */
+  fromHere?: boolean;
 };
 
 /** Where a profile's environment stands, and whether it needs setting up. */
@@ -447,6 +452,16 @@ async function madeReady(profile: PyProfile, opts: EnvOptions | undefined, goOn:
   // (who downloads what: the packages' maker, and Meno the plugin's files besides)
   const downloads = (maker: string) => `${maker}, fetched the first time it is needed, downloads ${extra.need ? "the packages, and Meno the rest" : "them"} - once`;
   await ensureDir(info.stampPath.replace(/\/[^/]*$/, ""), BaseDirectory.AppLocalData);
+
+  // (Python alone, and uv and that Python here from another plugin's: made of them, with nothing to ask)
+  if (needSetup && opts?.fromHere && !gather && info.host === "uv" && !told.length) {
+    await unmade();
+    if (await invoke<boolean>("py_env_setup_uv_here", { payload: info })) {
+      goOn();
+      await stampNow();
+      return venvPy as string;
+    }
+  }
 
   if (needSetup && info.host === "pixi") {
     // (a conda-forge environment: what pixi downloads on this computer, from its lock)

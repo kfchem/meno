@@ -100,7 +100,7 @@ function setAgainst(others: readonly number[], r: readonly number[], ref: number
 const across = (adj: ReturnType<typeof adjacency>, end: number, other: number): number => runsThrough(adj[end], other) ?? other;
 
 /** Each star's pi system and each atom's stars (`LayoutAtom.pi`), both ways: what tells a haptic ring's atoms from others. */
-const piLinks = (input: SymmetryInput) => {
+export const piLinks = (input: SymmetryInput): number[][] => {
   const links: number[][] = input.atoms.map(() => []);
   input.atoms.forEach((a, i) => a.pi?.forEach((m) => (links[i].push(m), links[m].push(i))));
   return links;

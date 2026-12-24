@@ -56,6 +56,7 @@ import { groupTyped } from "../utils/quickAddSmiles";
 import { fieldReadings } from "../quickAddSmiles";
 import type { FieldAim } from "../utils/fieldAim";
 import type { Said, ToolCall } from "./types";
+import { measured } from "../../../../testing/timeouts";
 
 const c = L * Math.cos(Math.PI / 6);
 
@@ -688,7 +689,7 @@ describe("the one table of commands, swept", () => {
       expect(callLine(row.call, row.answer), k.entry).toBe(`Not done: ${reads ? "This conversation may not read the page" : "This conversation may not propose changes: the person has not let it"}`);
       expect(callLine(row.call, row.answer), k.entry).not.toContain(callSaid(row.call));
     }
-  });
+  }, measured(600));
 
   it("answers a name outside the frame as what is not there, always in those words - the page as it was", async () => {
     for (const k of CASES.filter((x) => x.outside)) {
@@ -706,7 +707,7 @@ describe("the one table of commands, swept", () => {
     const p = page();
     await readTurn(p, "search", { smiles: "CCO", how: "same" });
     expect(p.tools()[0]).toMatchObject({ ok: true, answer: { found: ["structure:1"] } });
-  });
+  }, measured(500));
 
   it("reads without changing anything, and sends nothing anywhere", async () => {
     for (const k of CASES.filter((x) => TABLE.find((e) => entryNameOf(e) === x.entry)!.right === "read")) {
@@ -750,7 +751,7 @@ describe("the one table of commands, swept", () => {
     }
     expect(invoked).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
-  });
+  }, measured(2_700));
 
   it("refuses a call not of a command's form, saying what is wrong and the form that works - the page untouched", async () => {
     const p = page();

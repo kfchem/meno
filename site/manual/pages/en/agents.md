@@ -25,7 +25,7 @@ Joined, the conversation's row shows the program's name, the folder it was start
 - The person gives the session a code, as Meno shows it: 8 letters and digits, good once, for 5 minutes. A hyphen, spaces and the letters' case are passed over.
 - Call `join` with it. Its answer says whether the conversation works inside its frame or over the whole page, and gives this chat's key: `pair-` and 8 letters and digits.
 - Give the key as `key` in every later call: every tool but `join` requires it. A call is answered only where its key is that of a join made on its own connection.
-- Never guess a code or a key. A wrong one is answered after a second, and the fifth wrong code on one connection closes it, ending every join on it.
+- Never guess a code or a key. A wrong one is answered after a second. After the fifth wrong code over one connection, the code that waits is not taken over it any more, not even the right one: ask the person for a new one. Other chats joined over the same connection stay joined; a connection with no join is closed.
 - Each chat joins with a code of its own. One program's chats may each work in a conversation of their own at once, up to 16 over one connection; a conversation holds one session.
 - A helper working for the chat may use its key: it then works as that chat, in that conversation alone.
 - `joined` says which conversation the chat is joined to, by the code it joined with; since when; whether it works inside its frame or over the whole page; and what it may do there.

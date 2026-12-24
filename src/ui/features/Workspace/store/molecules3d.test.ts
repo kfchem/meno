@@ -351,6 +351,23 @@ describe("molecules in 3D and their drawings", () => {
     expect(state().molecules3d[0].drawnFrom).toBeUndefined();
   });
 
+  it("are left tied as they were by a formula none of whose atoms is known to be theirs, put down all the same", () => {
+    const { doc, state } = editor();
+    const formula = { atoms: [{ id: 7, x: -5, y: 0, r: 0.9, el: "O" }], bonds: [] };
+    state().drawFormula3d(1, formula, [null, null, null, null, null]);
+    expect(state().model.atoms.map((a) => a.el)).toEqual(["O"]);
+    expect(linkOf(state().molecules3d[0], state().model)).toBeNull();
+    // (and one tied to a drawing still stands to that one as it did)
+    state().drawFormula3d(1, formula, [7, null, null, null, null]);
+    const tied = state().molecules3d[0];
+    state().drawFormula3d(1, formula, [null, null, null, null, null]);
+    expect(state().model.atoms).toHaveLength(3);
+    expect(state().molecules3d[0].drawnFrom).toEqual(tied.drawnFrom);
+    expect(linkOf(state().molecules3d[0], state().model)).toBe("live");
+    doc.undo();
+    expect(state().model.atoms).toHaveLength(2);
+  });
+
   it("pasted with their drawing, are tied to the pasted drawing; pasted alone, to none", () => {
     const { state } = editor();
     const drawing = { atoms: [{ id: 50, x: 0, y: 0, r: 0.9, el: "O" }], bonds: [] };

@@ -20,6 +20,9 @@ import { editorModelOf } from "../utils/io";
 import { identityInputOf } from "./identityOf";
 import { decidingOff } from "./decidingOff";
 
+/** What a structure's stereoisomers are asked of: the plugin that fills the role, by its requests alone (chem/asked3d `stereoAsked`). */
+export type StereoAsked = Pick<ChemClient, "request">;
+
 /**
  * A structure's MOL blocks as Meno reads them for its stereoisomers: identity's input, its atoms and bonds in the blocks' order one
  * after another (`bondAt`: each block bond's place among the input's, -1 for one the input leaves out), and the structure with its
@@ -311,7 +314,7 @@ export function flipIsOwn(g: ChemGraph, set: readonly number[]): boolean {
  * Meno does not count (`isomersOf`: a cage left open) is said so.
  */
 export async function isomersByMeno(
-  chem: ChemClient,
+  chem: StereoAsked,
   molblocks: readonly string[],
   read: BlocksRead,
   readBack: { atoms: number[]; bonds: number[] },

@@ -12,6 +12,7 @@ import { dftTemplate, xtbTemplate } from "./build";
 import { conditionsIn } from "../../src/lib/nodes/filter";
 import { roundsAsked, soughtNumber } from "../../src/lib/chem/conformersSought";
 import type { Unit } from "../../src/lib/units";
+import { measured } from "../../src/testing/timeouts";
 
 // Meno's own steps of the template, run on made entries that stand in for what the plugins give (no plugin is run): the path results' validity
 // filters and the energy diagram's levels, with the recipe's own options. What a plugin's output carries from step to step is read in
@@ -323,7 +324,7 @@ describe("the Filter steps' conditions", () => {
     }
   });
 
-  it("are written so in the templates built: the reactants weighed in g/mol", { timeout: 120000 }, () => {
+  it("are written so in the templates built: the reactants weighed in g/mol", { timeout: measured(13_000) }, () => {
     for (const t of [xtbTemplate(), dftTemplate()]) expect(t.text).toContain("mw <= 512 g/mol");
   });
 });

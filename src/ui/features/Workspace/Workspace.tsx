@@ -264,7 +264,7 @@ import { useNotices } from "../../notices";
 import { asksFirst, bareAtomsOf, bareWords, blocksOf, blocksStill, boxOf, conformersGrowing, conformersOnPage, formulaOf, growOn, type Growth, formulaPlace, likeOf, linkOf, moleculeOf, openIn, pageRounds, rowFrom, turnedOver, withinWindow, type Block, type Box, type Open, type Turned } from "./chem/make3d";
 import { placeBeside } from "./chem/besideDrawings";
 import { isomersToMake } from "./chem/openStereo";
-import { asked3d } from "./chem/asked3d";
+import { asked3d, stereoAsked } from "./chem/asked3d";
 import { centredAt, clipItems } from "./utils/copyPaste";
 import { structureInOutput } from "./chem/fromClipboard";
 import { leftOutSaid } from "./utils/readNotes";
@@ -308,7 +308,7 @@ import { titled } from "../../../lib/calc/sources";
 import { byOf, MENO, missingFor } from "./workflow/doers";
 import { tableOfText } from "../../../lib/table";
 import { TABLE_SET } from "./workflow/model";
-import { heldOwn, holdsOf, holdsOwn } from "./workflow/entries";
+import { heldOwn, holdsMolecules, holdsOf, holdsOwn } from "./workflow/entries";
 import { setStructures } from "./workflow/run";
 import { openSettingsAt } from "../SettingsPanel/section";
 import Slides2D from "./components/Slides2D";
@@ -937,7 +937,8 @@ function WorkspaceContent({
       // (not Meno's own chair of a sugar, in the chair it draws: a standard drawing, no conformation chosen)
       if (blocks.some((b) => isProjection(model, new Set(b.atoms)) && !onlyStandardSugarChairs(model, new Set(b.atoms)))) useNotices.getState().show({ id: "projection-3d", title: "3D structure", text: "Made from the drawing's configuration. The conformation is not taken from the drawing." });
       try {
-        const chem = await chemWorker("stereoisomers");
+        // (the plugin for stereoisomers asked only of a drawing that leaves a configuration open: chem/asked3d)
+        const chem = stereoAsked();
         const open = await Promise.all(
           blocks.map(async (b) =>
             openIn(b, await isomersToMake(chem, b.molblock, b.like, "all")),
@@ -1201,7 +1202,7 @@ function WorkspaceContent({
     try {
       const found = await structureInOutput(text, kind, source);
       if (!found || (!found.atoms.length && !found.molecules3d?.length)) return void setChemError(`Nothing in ${source} reads as a structure.`);
-      store.getState().pasteModel(centredAt(found, at));
+      store.getState().pasteModel(centredAt(found, at), "add structure");
       const said = leftOutSaid(found.leftOut, "copy");
       if (said) setChemError(said);
     } catch (e) {
@@ -2730,7 +2731,7 @@ function WorkspaceContent({
               // (and a Haworth ring, a pyranose's of six; clicked again while it is as it was put down, a furanose's of five)
               else if (what === "haworth") st.putHaworth(at);
               // (and a Newman pair: the two carbons at one place, the circle round it drawn by the page)
-              else if (what === "newman") st.pasteModel(centredAt(newmanDrawing({ at, firstId: 1, firstBondId: 1 }), at));
+              else if (what === "newman") st.pasteModel(centredAt(newmanDrawing({ at, firstId: 1, firstBondId: 1 }), at), "add Newman projection");
               else st.addPlus(at.x, at.y);
             }}
           />
@@ -2932,8 +2933,8 @@ function WorkspaceContent({
             if (menu.kind !== "set" || menu.id == null) return undefined;
             const st = store.getState();
             const set = st.sets.find((b) => b.id === menu.id);
-            // (molecules in 3D it holds off the page; or structures drawn, any - on the page and off it, all read)
-            return set && (set.collection || (holdsOf(st, set) === "structures" && setStructures(st, set).length)) ? () => st.readSetTable(set.id) : undefined;
+            // (a table it holds; molecules in 3D or structures drawn, any - on the page and off it, all read)
+            return set && (set.table || holdsMolecules(st, set) || (holdsOf(st, set) === "structures" && setStructures(st, set).length)) ? () => st.readSetTable(set.id) : undefined;
           })()}
           setHoldsOwn={(() => {
             if (menu.kind !== "set" || menu.id == null) return undefined;

@@ -1692,7 +1692,9 @@ on a page), and the **Newman projection** (`newman`).
   the two-carbon bridge of a tropane); at an atom of a double bond; or where a wedge at the atom states its configuration. The place meant is
   the one the drawing is read by, the nearest seen to the way the bond is led - beside a group already there, the two of them the way that fits
   both - and about half way between two (12 degrees either side) nothing is said. The solid is the core's own (`projection/cageFit`), the one
-  the layout's reader fits, kept so by a test. It is found in a worker (`projections/cageTip`, `cageTipWorker`), for the solid of a cage
+  the layout's reader fits, kept so by a test; each structure of a drawing has its own found from it alone, so that a cage reads the
+  same whatever is drawn beside it. So it is with a cage drawn without depth, its near edge bold: the views it is compared with are found
+  from its own structure alone (`lib/layout/recognised`). The solid is found in a worker (`projections/cageTip`, `cageTipWorker`), for the solid of a cage
   of twenty atoms can take a fifth of a second: the tip is empty until then, once for each drawing. R and S are not said: they are shown
   when asked for.
 - **Fusing** (a ring bond of a chair that stands alone right-clicked; `projections/fuse`): three ways, never two - *Fuse a chair, trans*,
@@ -2908,18 +2910,21 @@ All hover-based, as above.
   bridging carbonyl's (three bonds) stay bare vertices.
 - **Labels typed in place** (the maintainer, 2026-10-10: no HTML box;
   2026-10-18, as it is now). A label is written where it stands, drawn by
-  Meno as words on the page are (*Text*, below; `LabelTyping2D`): set as a
-  label is set, in the drawing's typeface at its size, its first letter on
-  the atom - a two-letter symbol's middle (utils/writtenLetters) - with the
-  caret, what is selected and what an input method composes drawn over it,
-  and nothing under it: no light. The drawing draws no label for the atom
-  meanwhile - the label it had, its charge too, fading out in
-  DURATION.quick - and its bonds stop short of what is written as they
-  would of a label (lib/chem/layout2d `Writing`). Typed through the field
-  words on the page are typed through (`pageField`), laid at the caret so
-  that an input method's candidates show there - an input method's
-  full-width letters are taken as the ordinary ones once it gives them;
-  Cut, Copy, Paste and Select All work on its letters as on words.
+  Meno as words on the page are (*Text*, below; `LabelTyping2D`), but set by
+  the label's own rule (utils/writtenLetters): as the drawing sets it once
+  it is kept, so that no letter changes at Enter - an azide's N₃ with its 3
+  low, R¹ with its 1 raised, Sn-Bu, butyl on sulfur on an atom, with its n
+  in italics, where words on the page name tin's bond. In the drawing's
+  typeface at its size, its first letter on the atom - a two-letter symbol's
+  middle - with the caret, what is selected and what an input method
+  composes drawn over it, and nothing under it: no light. The drawing draws
+  no label for the atom meanwhile - the label it had, its charge too, fading
+  out in DURATION.quick - and its bonds stop short of what is written as
+  they would of a label (lib/chem/layout2d `Writing`). Typed through the
+  field words on the page are typed through (`pageField`), laid at the caret
+  so that an input method's candidates show there - an input method's
+  full-width letters are taken as the ordinary ones once it gives them; Cut,
+  Copy, Paste and Select All work on its letters as on words.
   - **A letter typed goes to the atom under the pointer when it is not
     among those selected, and to a whole structure's atom alone; several
     atoms picked take it together** (the maintainer, 2026-12-02; until then
@@ -3163,7 +3168,13 @@ All hover-based, as above.
   unit by unit as it is read, each group spelled as typed: PtBu3 (read as
   tri-tert-butylphosphine) is drawn tBu3P there, NiPr2 iPr2N, NHtBu tBuHN
   as NHBoc is BocHN - the atom always on the bond, never a Pt or an Ni
-  (`readUnits`, `lib/chem/abbreviations`). Typed with the atom last, as a
+  (`readUnits`, `lib/chem/abbreviations`). A longer formula is split by the
+  atoms it is read as (`labelUnits`): each unit is the longest name that
+  stands there, but in a label read as a group never one whose atoms are
+  not the group's - the NHS of NHSO2Me is an N, an H and an S, no
+  N-hydroxysuccinimide, so that at a left end it is MeO2SHN, NHSiMe3 is
+  Me3SiHN and COsBu sBuOC. A name alone, and a name within what Meno
+  does not read, stays whole (NHS). Typed with the atom last, as a
   chemist writes it on a bond's left - Ph3P, tBu3P, Cy3P, (MeO)3P - it is
   drawn as typed at a left end and turned round at a right end, PPh3,
   PtBu3, PCy3, P(OMe)3: the atom on the bond whichever way it was typed,
@@ -3275,7 +3286,14 @@ All hover-based, as above.
     wedges, H's and depth - and the structure reads back the same. A
     centre beside the part keeps its wedges on its own bonds; one on its
     bond to the part is turned to hashes and back where only that keeps
-    its configuration. The right-click menu shows *Clean up this part* as
+    its configuration. The part comes out as the whole structure's Clean-up
+    draws it - a tert-butyl or CF3 a fan, a C(CH3)2 or a silyl ether's Si
+    in a chain at four right angles - and off the rest wherever a way
+    round it is free: a group turned over at its bond, a chain on its other
+    side. On a rest drawn by hand at odd angles it follows the rest's own
+    directions. Two groups or more of one structure, selected at once, are
+    each cleaned, in the one step; a part already clean does not move. The
+    right-click menu shows *Clean up this part* as
     an icon next to *Clean up this structure* (to its right), which still
     cleans the whole; the key is shown only on the entry it runs - with
     part of a structure selected, not on the entries that clean whole
@@ -3361,7 +3379,9 @@ All hover-based, as above.
       structure that holds a ring system in perspective - a chair, a cage,
       a ring the chemist drew so - which is never turned. Where the drawing Clean-up
       makes holds one all the same (a sugar laid out as a chair, *Chairs*
-      *Auto*), nothing of that structure moves and Meno says why; a bond
+      *Auto*), or the turn would have a ring read as drawn in perspective
+      that is not read so where it lies (*Reaction*, below), nothing of
+      that structure moves and Meno says why; a bond
       named that is of no structure cleaned up moves nothing either, said.
       *Standard* and *As it lies* are listed for whole structures; with a
       part selected (*A part selected is cleaned alone*) and the menu
@@ -3427,7 +3447,18 @@ All hover-based, as above.
       in one line with the one before it, it is cleaned up on its own and
       Meno says "These structures share too little to be drawn alike.";
       one that holds a ring system in perspective is never turned, and
-      that is said too. Listed for whole structures.)
+      that is said too - whether its atoms have a depth or not: a chair
+      or a Haworth ring drawn bond by bond, or read from a file or a
+      figure, has none, and is read by which of its atoms lie lower on
+      the page, so turned it would be another compound
+      (`chem/wayRound` `heldInDepth`). The drawing is asked as it lies
+      and as it would lie once turned: a ring with its near edge bold
+      that Meno reads as no projection where it lies - seen from too
+      high, or slantwise, or laid out flat with that edge bold still - has
+      none of its centres read, and is not turned to where it would be
+      read as one, a compound nobody drew; to where it would not, it is
+      turned. A cage Clean-up lays out flat, with wedges, is turned as any
+      other. Listed for whole structures.)
     The options are one table (lib/chem/cleanUpOptions): its rows on this
     screen, the form a conversation is told them in, and the record the
     one door takes (docs/LAYOUT-2D.md, *One door*) all come from it, so a
@@ -3560,7 +3591,9 @@ All hover-based, as above.
   - **Stereochemistry drawn by luck** (the maintainer, 2026-10-11): a
     stereocentre whose wedge says its configuration only as its bonds
     happen to fall - two of them in a line, or all of them in one half of
-    the page - and a double bond with a group almost in line with it, which
+    the page - and a double bond with a group almost in line with it, or
+    with both groups of an end on one side of its line, a butatriene's end
+    among them, which
     a reader may take either way, are marked as a valence problem is, the
     ring dashed: "This stereocentre can be read either way as drawn", "This
     double bond can be read as cis or trans as drawn". A centre a hashed
@@ -4688,8 +4721,16 @@ All hover-based, as above.
     Pd₂(dba)₃, Pd(PPh₃)₄), a prefix's t- in italics at a word's start
     (*t*-BuOK, not the o of co-solvent), a sign at a formula's end its
     charge (NH₄⁺); what has no letter in it - 60 °C, 12 h, (1:1), + - as
-    typed. A word is a formula only where it reads as one
-    (`lib/chem/captions` `formulaUnits`):
+    typed.
+  - A prefix's letter can be read as an element's: Os-Bu, Ni-Pr₂, Pt-Bu₃.
+    Such a word is set as Meno reads it (`captionUnits`): O, N, P and B
+    with *s*-Bu, *i*-Pr, *p*-Tol, *t*-Bu, in Pd(Pt-Bu₃)₂ and KOs-Bu too.
+    Tin and silicon stand for themselves, Sn-Bu₃ and Si-Pr₃ upright:
+    S-*n*-Bu and S-*i*-Pr have a hyphen of their own. A platinum or a
+    nickel meant so is written Pt–Bu, with an en dash, or PtBu₂. A word
+    Meno does not read whole ([HPt-Bu₃]BF₄) is set by its letters, upright.
+  - A word is a formula only where it reads as one (`lib/chem/captions`
+    `formulaUnits`):
     - each of its parts that has a count after it, or begins with a
       capital, is an element's symbol (D too), R or X, or a group, ligand
       or reagent Meno knows - the chemist's own abbreviations with them;
@@ -5363,7 +5404,24 @@ lipids each have their own way of being drawn, which it should know.
      in line, the wedge between them - a T (ST-1.2.12) - or whose two bonds
      are on top of each other, nor at a double bond
      with a group straight on from it (ST-4.4, the linear drawing of a
-     double bond whose configuration is not given). At such a centre
+     double bond whose configuration is not given) or drawn back along the
+     bond itself. Nor at one with both
+     groups of an end on one side of the bond's line and off it: such an end
+     states neither, whichever group was drawn first, and the bond is ringed.
+     Only where one of the two is about on the line - within 20 degrees of it,
+     straight on or back along the bond - and the other further from it, by
+     10 degrees or more, is the other read. So a group led round an end while
+     the other stays off the line comes back to the isomer it left, with
+     neither said between: near the line again, on the other's side, it is
+     the other that is read. The other isomer is drawn by leading the
+     second group across too, and no bond goes straight from one to the
+     other.
+     The text says that an end outside a ring is not to be drawn so, and not
+     how one is read (ST-4.1); the rule is Meno's own (`from2d.ts`
+     `groupRead`). An end in a ring - one of eight atoms or more, or a cage
+     seen in perspective, whose bonds stand as the ring has them - is read by
+     the further of the two, by 10 degrees or more, and states neither where
+     neither is further. At such a centre
      Clean-up would draw one or the other configuration, so it draws
      neither, a wedge on it as a wedge that states none
      (`lib/layout/drawn.ts#IN_LINE`): taken off, the centre ringed.
@@ -5400,7 +5458,9 @@ lipids each have their own way of being drawn, which it should know.
      unspecified configuration - and the rest around it, so the new drawing
      leaves it unsaid as the old one did (the maintainer's ruling;
      `straightEnds`, `LayoutAtom.linear`). An end with two
-     groups is not one of these: its other group states the bond. A
+     groups is not one of these: its other group states the bond - or, both
+     off the line on one side of it, the bond states neither, and a layout,
+     which would state one, is refused, saying so, and nothing is moved. A
      structure that arrives with no drawing of its own - a SMILES, a name
      looked up, a file with no places - is drawn so as well (ST-4.4,
      ST-6.2): a double bond that could have a cis or trans and is given

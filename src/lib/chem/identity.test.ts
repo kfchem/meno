@@ -304,6 +304,139 @@ describe("a plain hydrogen folded in beside a pi system bound to a metal", () =>
   });
 });
 
+describe("a metal's pi ligands as groups", () => {
+  /** Two 1,5-cyclooctadienes on a nickel, each by both double bonds: each ring's eight carbons, its two stars, and the nickel last. */
+  const twoDienes = (): IdentityInput => {
+    const atoms: IdentityAtom[] = [];
+    const bonds: LayoutBond[] = [];
+    for (const at of [0, 10]) {
+      for (let k = 0; k < 8; k++) {
+        atoms.push({ el: "C", hs: k % 4 < 2 ? 1 : 2 });
+        bonds.push({ a: at + k, b: at + ((k + 1) % 8), order: k % 4 === 0 ? 2 : 1 });
+      }
+      for (const [k, pi] of [[8, [0, 1]], [9, [4, 5]]] as const) {
+        atoms.push({ el: "*", hs: 0, pi: pi.map((m) => at + m) });
+        bonds.push({ a: at + k, b: 20, order: 1 });
+      }
+    }
+    return { atoms: [...atoms, { el: "Ni", hs: 0 }], bonds };
+  };
+
+  it("bis(cyclooctadiene)nickel is one structure, however its atoms are numbered", () => {
+    const text = identityText(twoDienes());
+    for (const seed of SHUFFLE_SEEDS) expect(identityText(shuffled(twoDienes(), seed) as IdentityInput)).toBe(text);
+  });
+
+  /**
+   * An alcohol's CH between two ferrocenes, each with a CH(OH)CH3 on its other ring, of configurations `first` and `second`: the CH's
+   * two ferrocenyls differ in nothing but those. `middle`: the CH's own.
+   */
+  const twoFerrocenyls = (first: 1 | -1, second: 1 | -1, middle: 1 | -1): IdentityInput => {
+    const atoms: IdentityAtom[] = [{ el: "C", hs: 1 }, { el: "O", hs: 1 }];
+    const bonds: LayoutBond[] = [{ a: 0, b: 1, order: 1 }];
+    const near: number[] = [];
+    for (const volume of [first, second]) {
+      const at = atoms.length;
+      near.push(at);
+      for (const ring of [at, at + 5]) for (let k = 0; k < 5; k++) {
+        atoms.push({ el: "C", hs: k ? 1 : 0 });
+        bonds.push({ a: ring + k, b: ring + ((k + 1) % 5), order: k % 2 ? 2 : 1 });
+      }
+      atoms.push({ el: "*", hs: 0, pi: [0, 1, 2, 3, 4].map((k) => at + k) }, { el: "*", hs: 0, pi: [5, 6, 7, 8, 9].map((k) => at + k) }, { el: "Fe", hs: 0 });
+      atoms.push({ el: "C", hs: 1, tetra: { neighbours: [at + 5, at + 14, at + 15, -1], volume } }, { el: "O", hs: 1 }, { el: "C", hs: 3 });
+      for (const [a, b] of [[at + 10, at + 12], [at + 11, at + 12], [at + 5, at + 13], [at + 13, at + 14], [at + 13, at + 15], [0, at]]) bonds.push({ a, b, order: 1 });
+    }
+    atoms[0] = { ...atoms[0], tetra: { neighbours: [1, near[0], near[1], -1], volume: middle } };
+    return { atoms, bonds };
+  };
+
+  it("two ferrocenyls that differ in a centre on their other ring make the CH between them one of two structures, and two alike make it none", () => {
+    expect(identityText(twoFerrocenyls(1, -1, 1))).not.toBe(identityText(twoFerrocenyls(1, -1, -1)));
+    expect(identityText(twoFerrocenyls(1, 1, 1))).toBe(identityText(twoFerrocenyls(1, 1, -1)));
+    for (const seed of SHUFFLE_SEEDS) expect(identityText(shuffled(twoFerrocenyls(1, -1, 1), seed) as IdentityInput)).toBe(identityText(twoFerrocenyls(1, -1, 1)));
+  });
+
+  /** `count` ligands of `carbons` (each carbon's hydrogens) bound by all of them through a star, double bonds from the first carbon on, a ring where `ring`, on one `metal`. */
+  const allAlike = (metal: string, count: number, carbons: readonly number[], pis: readonly (readonly number[])[], ring: boolean): IdentityInput => {
+    const atoms: IdentityAtom[] = [{ el: metal, hs: 0 }];
+    const bonds: LayoutBond[] = [];
+    for (let n = 0; n < count; n++) {
+      const at = atoms.length;
+      atoms.push(...carbons.map((hs) => ({ el: "C", hs })));
+      carbons.forEach((_, k) => (ring || k + 1 < carbons.length) && bonds.push({ a: at + k, b: at + ((k + 1) % carbons.length), order: ring ? (k % 2 ? 2 : 1) : k % 2 ? 1 : 2 }));
+      for (const pi of pis) {
+        atoms.push({ el: "*", hs: 0, pi: pi.map((k) => at + k) });
+        bonds.push({ a: atoms.length - 1, b: 0, order: 1 });
+      }
+    }
+    return { atoms, bonds };
+  };
+
+  it.each([
+    ["tetrakis(cyclopentadienyl)uranium", allAlike("U", 4, [1, 1, 1, 1, 1], [[0, 1, 2, 3, 4]], true)],
+    ["tetrakis(ethene)iridium", allAlike("Ir", 4, [2, 2], [[0, 1]], false)],
+    ["tris(butadiene)molybdenum, each butadiene by its two double bonds", allAlike("Mo", 3, [2, 1, 1, 2], [[0, 1], [2, 3]], false)],
+  ])("%s is one structure, however its atoms are numbered", (_name, input) => {
+    const text = identityText(input);
+    for (const seed of SHUFFLE_SEEDS) expect(identityText(shuffled(input, seed) as IdentityInput)).toBe(text);
+  });
+
+  /**
+   * 9-Phosphatriptycene, two of its rings bound face-on to a chromium each, with two CO and a CH2CH(OH)CH3 on it of configurations
+   * `first` and `second`; `up`: which way round the three rings stand, seen from the phosphorus (its CH the other way round, as a cage has it).
+   */
+  const twoBridges = (first: 1 | -1, second: 1 | -1, up: 1 | -1): IdentityInput => {
+    const atoms: IdentityAtom[] = [{ el: "P", hs: 0 }, { el: "C", hs: 1 }];
+    const bonds: LayoutBond[] = [];
+    const [onP, onC]: [number[], number[]] = [[], []];
+    for (const volume of [first, second, null]) {
+      const at = atoms.length;
+      for (let k = 0; k < 6; k++) {
+        atoms.push({ el: "C", hs: k < 2 ? 0 : 1 });
+        bonds.push({ a: at + k, b: at + ((k + 1) % 6), order: k % 2 ? 1 : 2 });
+      }
+      bonds.push({ a: 0, b: at, order: 1 }, { a: 1, b: at + 1, order: 1 });
+      onP.push(at);
+      onC.push(at + 1);
+      if (!volume) continue;
+      const [star, cr, ch2, ch] = [6, 7, 8, 9].map((k) => at + k);
+      atoms.push({ el: "*", hs: 0, pi: [0, 1, 2, 3, 4, 5].map((k) => at + k) }, { el: "Cr", hs: 0 }, { el: "C", hs: 2 }, { el: "C", hs: 1, tetra: { neighbours: [ch2, ch + 1, ch + 2, -1], volume } }, { el: "O", hs: 1 }, { el: "C", hs: 3 });
+      for (const [a, b] of [[star, cr], [cr, ch2], [ch2, ch], [ch, ch + 1], [ch, ch + 2]]) bonds.push({ a, b, order: 1 });
+      for (const co of [ch + 3, ch + 5]) {
+        atoms.push({ el: "C", hs: 0, charge: -1 }, { el: "O", hs: 0, charge: 1 });
+        bonds.push({ a: cr, b: co, order: 1 }, { a: co, b: co + 1, order: 3 });
+      }
+    }
+    atoms[0] = { ...atoms[0], tetra: { neighbours: onP, volume: up } };
+    atoms[1] = { ...atoms[1], tetra: { neighbours: [...onC, -1], volume: up > 0 ? -1 : 1 } };
+    return { atoms, bonds };
+  };
+
+  it("two bridges of a cage that differ in a centre beyond their metals say which way round the cage is, and two alike do not", () => {
+    // (the two rings exchanged, the cage is turned over: with one hand on both it is itself again, with opposite hands it is the one drawn the other way round)
+    expect(identityText(twoBridges(1, -1, 1))).not.toBe(identityText(twoBridges(1, -1, -1)));
+    expect(identityText(twoBridges(1, -1, 1))).toBe(identityText(twoBridges(-1, 1, -1)));
+    expect(identityText(twoBridges(1, 1, 1))).toBe(identityText(twoBridges(1, 1, -1)));
+    for (const seed of SHUFFLE_SEEDS) expect(identityText(shuffled(twoBridges(1, -1, 1), seed) as IdentityInput)).toBe(identityText(twoBridges(1, -1, 1)));
+  });
+
+  it("two bridges each with a pi system that takes in the far bridgehead are alike, so the cage has no sense", () => {
+    // (a CH and a C joined by a CH2 and by two CH2CH, each CH and the C bound side-on to a platinum of its own: the two exchanged is a renumbering)
+    const cage = (up: 1 | -1 | null): IdentityInput => {
+      const atoms: IdentityAtom[] = [{ el: "C", hs: 1 }, { el: "C", hs: 0 }, { el: "C", hs: 2 }];
+      const bonds: LayoutBond[] = [{ a: 0, b: 2, order: 1 }, { a: 2, b: 1, order: 1 }];
+      for (const at of [3, 7]) {
+        atoms.push({ el: "C", hs: 2 }, { el: "C", hs: 1 }, { el: "*", hs: 0, pi: [at + 1, 1] }, { el: "Pt", hs: 0 });
+        for (const [a, b] of [[0, at], [at, at + 1], [at + 1, 1], [at + 2, at + 3]]) bonds.push({ a, b, order: 1 });
+      }
+      if (up) atoms[0] = { ...atoms[0], tetra: { neighbours: [2, 3, 7, -1], volume: up } };
+      return { atoms, bonds };
+    };
+    expect(identityText(cage(1))).toBe(identityText(cage(-1)));
+    expect(identityText(cage(1))).toBe(identityText(cage(null)));
+  });
+});
+
 describe("a hydrogen atom kept an atom in a structure's identity", () => {
   it("one of a pi system bound to a metal", () => {
     const g: IdentityInput = { atoms: [{ el: "H", hs: 0 }, { el: "H", hs: 0 }, { el: "*", hs: 0, pi: [0, 1] }, { el: "Pt", hs: 0 }], bonds: [{ a: 0, b: 1, order: 1 }, { a: 2, b: 3, order: 1 }] };
