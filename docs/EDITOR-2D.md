@@ -3628,7 +3628,28 @@ All hover-based, as above.
   - "C2: now R" where its marks, unclear before, state it again ("C2:
     stated again" without a descriptor);
   - "Every stereocentre inverted: the mirror image" where every unit of a
-    structure inverted at once - one note, not one for each.
+    structure inverted at once - one note, not one for each;
+  - "This ring is now read as drawn in perspective: 3 stereocentres are
+    given by it." where a turn - by the handle, *Turn over*, a
+    conversation's - has a ring read so that was not ("as a Haworth ring";
+    "These rings are" for several rings of the structure, "1 stereocentre
+    is"): one line for all its centres (`configuration/ringsTurned`). A ring drawn with no depth is
+    read by the way it lies on the page (*A chair recognised where the
+    drawing gives no depth*, below), so one drawn or scanned aslant, and
+    read as nothing there, gives its centres once it is level. That is
+    wanted of a scan put straight and cannot be told from a turn made for
+    another reason: so the ring is read, and the turn says it. It is no
+    fault of the move's: the line names no move, nothing is logged, and
+    the step keeps its own name in Edit's Undo. Undo gives the drawing
+    back unread; a turn back does not, as a ring once read has its depth
+    stored before the next turn (`chem/depthHeld`), so that no turn
+    changes or loses what it says. Were one ever to, the same words say
+    it: "This ring is no longer read as drawn in perspective: 3
+    stereocentres are no longer given." Only a turn is said so - the
+    ring's atoms turned, or turned over, as one, its shape as it was - and
+    only where a centre that can carry a configuration came or went: a
+    ring read before the turn as after it, one read neither time, and one
+    whose groups set nothing (cyclohexanol) have no line.
   An atom is named by its element and its number in its own molecule,
   never by its place among all the page's atoms (`configuration/names`,
   worked out off the drawing's thread with the CIP): the number the page
