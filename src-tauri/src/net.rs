@@ -1170,7 +1170,6 @@ impl Net {
     /// A connection not made, or given up as it was being made: the client told, and why on the record. Where the chemist
     /// stopped it under way, its run ends as stopped by them; refused otherwise, its run fails.
     async fn refuse(&self, client: &mut TcpStream, mut c: Connection, holding: &Holding, Refusal { status, why, stop }: Refusal) {
-        let _ = client.write_all(format!("HTTP/1.1 {status}\r\n\r\n").as_bytes()).await;
         // (its task over as it was being opened: it ended with its task, as an open one does - nobody refused it)
         c.outcome = if why == TASK_ENDED { "done" } else { "blocked" }.into();
         c.reason = Some(why.into());
@@ -1182,6 +1181,8 @@ impl Net {
             Some(stop) => holding.stop(stop),
             None => holding.spoil(why),
         }
+        // (told last: its program may end its task the moment it hears it, as failed, and what stopped it is known by then)
+        let _ = client.write_all(format!("HTTP/1.1 {status}\r\n\r\n").as_bytes()).await;
     }
 
     async fn fail(&self, client: &mut TcpStream, mut c: Connection, holding: &Holding, why: &str) {
@@ -2589,6 +2590,34 @@ mod tests {
                     let last = spells_told(&told).last().cloned().unwrap();
                     assert_eq!((last["outcome"].as_str().unwrap(), last["reason"].as_str(), last["stopped"].as_str()), ends, "{case}");
                 }
+            }
+        });
+    }
+
+    #[test]
+    fn what_stopped_a_task_under_way_is_known_before_its_program_is_told_no() {
+        runtime().block_on(async {
+            // (many times over: the program, on a thread of its own, fails the moment it hears the no)
+            for n in 0..60 {
+                let (net, port, _) = proxy_and_echo().await;
+                let told = net.told();
+                net.allow("python-env:test");
+                let task = net.begin("python-env:test", "Testing", named(&["files.example.org"])).unwrap();
+                net.0.offline.store(true, Ordering::SeqCst);
+                let program = std::thread::spawn(move || {
+                    let mut c = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+                    c.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+                    let known = encode_base64(format!("meno:{}", task.token).as_bytes());
+                    c.write_all(format!("CONNECT files.example.org:443 HTTP/1.1\r\nProxy-Authorization: Basic {known}\r\n\r\n").as_bytes()).unwrap();
+                    let mut no = [0u8; 12];
+                    std::io::Read::read_exact(&mut c, &mut no).unwrap();
+                    task.fail("it could not be fetched");
+                    no
+                });
+                till(|| program.is_finished()).await;
+                assert_eq!(&program.join().unwrap(), b"HTTP/1.1 403");
+                let last = spells_told(&told).last().cloned().unwrap();
+                assert_eq!((last["outcome"].as_str(), last["reason"].as_str(), last["stopped"].as_str()), (Some("done"), Some("stopped: Meno is offline"), Some("offline")), "{n}");
             }
         });
     }
