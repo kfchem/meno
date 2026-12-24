@@ -387,17 +387,38 @@ function withGroupsPut<M extends Model>(m: M, groups: ReadonlyMap<number, Abbrev
  * `after` - `before` with atoms moved: a drag, a turn - with each held group that is not turned whole with one bond out (`turnsWhole`)
  * saying what it said. Such a group is turned with its first bond; where its others go otherwise than it does, a double bond or a centre at
  * them would say another configuration, and nothing on the page would show it. What the page does show is followed, as with atoms drawn: a
- * group beside the label moved across the label's bond. `after` itself where every group says what it is to.
+ * group beside the label moved across the label's bond. `after` itself where every group says what it is to. Where `before` was come to by
+ * moves too, they and this one are read as one, from `began`, the drawing before the first of them: on the way an end of a double bond may go
+ * straight on, and says nothing there; brought back, everything lies and says as it did. Null where a group could say what it is to only
+ * made far larger or smaller (`LARGER`): that move is not to be made.
  */
-export function heldMoved<M extends Model>(before: Model, after: M): M {
+export function heldMoved<M extends Model>(before: Model, after: M, began: Model = before): M | null {
   if (before.atoms === after.atoms || !after.atoms.some((a) => a.abbrev && !turnsWhole(a.abbrev))) return after;
+  const now = began === before ? after : heldAsIn(began, after);
   const groups = new Map<number, AbbreviationStructure>();
   const outer = new Map<number, WedgeChange>();
-  for (const part of redrawn(before, after)) {
+  for (const part of redrawn(began, now)) {
     const sight = sightOf(part);
-    if (!sight.asDrawn()) heldPut(part, groups, outer, sight.wanted);
+    if (!sight.asDrawn() && !heldPut(part, groups, outer, sight.wanted)) return null;
   }
-  return withGroupsPut(after, groups, outer);
+  return withGroupsPut(now, groups, outer);
+}
+
+/** `m` with the groups its labels hold, and the wedges of its bonds, as `began` has them: what moves alone have made of it since is its atoms' places. */
+function heldAsIn<M extends Model>(began: Model, m: M): M {
+  const atoms = new Map(began.atoms.map((a) => [a.id, a]));
+  const bonds = new Map(began.bonds.map((b) => [b.id, b]));
+  return {
+    ...m,
+    atoms: m.atoms.map((a) => {
+      const held = atoms.get(a.id)?.abbrev;
+      return held && held !== a.abbrev ? { ...a, abbrev: held } : a;
+    }),
+    bonds: m.bonds.map((b) => {
+      const was = bonds.get(b.id);
+      return was && (was.stereo !== b.stereo || was.narrow !== b.narrow || was.display !== b.display) ? withWedgeChange(b, { id: b.id, stereo: was.stereo, narrow: was.narrow, display: was.display }) : b;
+    }),
+  };
 }
 
 /** How far the way from `p` to `w` turns off the way from `u` to `p`, in radians: 0 where it goes straight on. */
@@ -482,14 +503,16 @@ type Tried = { to: ReadonlyMap<number, Placed>; changes: ReadonlyMap<number, Wed
  * One structure's groups as `heldSaying` puts them, into `groups` by their label's id, and the wedges of their bonds out into `outer`: those
  * that say another configuration as they lie. All are tried at once and the drawing read once for them all, so that sixty in one structure
  * take as many readings as one does - but of two labels bonded to each other the second only when the first is settled, the double bond
- * between them being put right by either.
+ * between them being put right by either. False where one is left saying another that a way left out for its size (`LARGER`) might have put
+ * right.
  */
-function heldPut(part: Redrawn, groups: Map<number, AbbreviationStructure>, outer: Map<number, WedgeChange>, wanted?: Wanted): void {
+function heldPut(part: Redrawn, groups: Map<number, AbbreviationStructure>, outer: Map<number, WedgeChange>, wanted?: Wanted): boolean {
   const { from, now, differs, unclear } = heldRead(part, wanted);
   // (what a group answers for: what is said at its own atoms, and - not turned whole with one bond - at those beside its label)
   const about = new Map([...now.groups].map(([id, g]) => [id, new Set(turnsWhole(g.group) ? g.atoms : [...g.atoms, ...g.beside.map((b) => b.id)])]));
   const lies = new Map<number, Placed>(now.model.atoms.map((a) => [a.id, a]));
   const settled = new Map<number, Tried>();
+  const without = new Set<number>();
   const drawn = (all: readonly [number, Tried][]) =>
     drawnWith(
       now.model,
@@ -499,11 +522,12 @@ function heldPut(part: Redrawn, groups: Map<number, AbbreviationStructure>, oute
   for (const turn of inTurns(now)) {
     const trying = new Map([...turn].map((id) => [id, waysTried(now, now.groups.get(id)!, from.groups.get(id)!, lies)] as const));
     const at = new Map<number, Tried>();
-    const told = (id: number, step: IteratorResult<Tried, Tried | null>) => {
+    const told = (id: number, step: IteratorResult<Tried, Tried | "left out" | null>) => {
       if (!step.done) return void at.set(id, step.value);
       trying.delete(id);
       at.delete(id);
-      if (step.value) settled.set(id, step.value);
+      if (step.value === "left out") without.add(id);
+      else if (step.value) settled.set(id, step.value);
     };
     for (const [id, ways] of [...trying]) told(id, ways.next());
     while (trying.size) {
@@ -523,6 +547,8 @@ function heldPut(part: Redrawn, groups: Map<number, AbbreviationStructure>, oute
     // (a bond out's wedge, narrow at the label where it is narrow at the group's atom)
     for (const [b, c] of changes) if (!within.has(b)) outer.set(b, c.narrow != null && own.has(c.narrow) ? { ...c, narrow: id } : c);
   }
+  // (one of two labels bonded to each other may be put right by the other)
+  return !without.size || !those(differs(drawn([...settled])), new Set([...without].flatMap((id) => [...about.get(id)!]))).length;
 }
 
 /** Whether an atom of the group `g`, its atoms at `to`, lies on an atom its label is bonded to: a bond between the two would have no length. */
@@ -572,15 +598,16 @@ function inTurns({ model, groups }: HeldDrawnOut): Set<number>[] {
 /**
  * The ways a group drawn out in `now` is tried in, each given back what the drawing said of the group's own atoms with it so (`left`, and
  * the drawing read, `it`): as it lies, turned over about its bond out, a centre still wrong stated by other wedges. Ends with the way that
- * says what it said, or none. A way that says it poorly - at an end of a double bond another bond in line with it, or two to one side of
- * it, where a reader by the places alone may find no side or the other (`clearEnds`); an atom of the group on one beside its label - is
- * taken only where none of the next few says it better.
+ * says what it said, or none - "left out" where one was not tried for its size (`LARGER`). A way that says it poorly - at an end of a
+ * double bond another bond in line with it, or two to one side of it, where a reader by the places alone may find no side or the other
+ * (`clearEnds`); an atom of the group on one beside its label - is taken only where none of the next few says it better.
  */
-function* waysTried(now: HeldDrawnOut, g: DrawnOut, was: DrawnOut, lies: ReadonlyMap<number, Placed>): Generator<Tried, Tried | null, { it: Model; left: Difference[]; poor: boolean }> {
+function* waysTried(now: HeldDrawnOut, g: DrawnOut, was: DrawnOut, lies: ReadonlyMap<number, Placed>): Generator<Tried, Tried | "left out" | null, { it: Model; left: Difference[]; poor: boolean }> {
   const own = new Set(g.atoms);
   let lesser: Tried | null = null;
   let more = MORE;
-  for (const way of waysAcross(now.model, g, was, lies, own)) {
+  let leftOut = false;
+  for (const way of waysAcross(now.model, g, was, lies, own, () => (leftOut = true))) {
     if (lesser && !more--) break;
     let tried: Tried = way;
     let { it, left, poor } = yield tried;
@@ -600,7 +627,7 @@ function* waysTried(now: HeldDrawnOut, g: DrawnOut, was: DrawnOut, lies: Readonl
     if (!poor) return tried;
     lesser ??= tried;
   }
-  return lesser;
+  return lesser ?? (leftOut ? "left out" : null);
 }
 
 /** How many more ways a group is tried in after one that says what it said poorly. */
@@ -614,9 +641,10 @@ type Lying = { way: Tried; ends: readonly Point[] };
  * out (`turnsWhole`) is fixed by all the atoms beside its label: it is tried turned with each other bond too, and as large as two of them
  * are apart now, lying between them as it lay (what a long group says between two near ones, no turn of it at its own size need say); the
  * same with a part of it turned over about one of its bonds, where two of its ways out ask for two things; and last about the label's
- * place by twelfths of a turn: one of its atoms may fall on an atom beside the label, or lie across a bond.
+ * place by twelfths of a turn: one of its atoms may fall on an atom beside the label, or lie across a bond. `leftOut` told of each way not
+ * tried for the size it would have (`LARGER`).
  */
-function* waysAcross(model: Model, g: DrawnOut, was: DrawnOut, lies: ReadonlyMap<number, Placed>, own: ReadonlySet<number>): Generator<Tried> {
+function* waysAcross(model: Model, g: DrawnOut, was: DrawnOut, lies: ReadonlyMap<number, Placed>, own: ReadonlySet<number>, leftOut: () => void): Generator<Tried> {
   const asItLies: Tried = { to: lies, changes: new Map() };
   yield asItLies;
   const over = across(model, g);
@@ -628,21 +656,33 @@ function* waysAcross(model: Model, g: DrawnOut, was: DrawnOut, lies: ReadonlyMap
   const went = first == null ? [] : was.beside.map((b) => turnedBy({ x: b.at.x - was.at.x, y: b.at.y - was.at.y }, first)).map((p) => ({ x: g.at.x + p.x, y: g.at.y + p.y }));
   const lying: Lying[] = [{ way: asItLies, ends: went }];
   if (over) lying.push({ way: over, ends: went.map((p) => mirrored(p, g.at, g.beside[0].at)) });
-  for (const l of lying) yield* placed(l, g, own);
+  for (const l of lying) yield* placed(l, g, own, leftOut);
   const folded = lying.flatMap((l) => [...foldedAt(model, g, l)]);
   for (const l of folded) {
     yield l.way;
-    yield* placed(l, g, own);
+    yield* placed(l, g, own, leftOut);
   }
   for (const { way } of [...lying, ...folded]) for (const t of TURNS) yield { ...way, to: turnedAbout(way.to, own, g.at, t) };
 }
 
 /** A group lying so, turned about its label with each of its other bonds, and between each two of the atoms beside its label. */
-function* placed({ way, ends }: Lying, g: DrawnOut, own: ReadonlySet<number>): Generator<Tried> {
+function* placed({ way, ends }: Lying, g: DrawnOut, own: ReadonlySet<number>, leftOut: () => void): Generator<Tried> {
   const angle = (to: Point) => ownMath.atan2(to.y - g.at.y, to.x - g.at.x);
   for (let k = 1; k < ends.length; k++) yield { ...way, to: turnedAbout(way.to, own, g.at, ((angle(g.beside[k].at) - angle(ends[k])) * 180) / Math.PI) };
-  for (let i = 0; i < ends.length; i++) for (let j = i + 1; j < ends.length; j++) yield { ...way, to: between(way.to, own, [ends[i], ends[j]], [g.beside[i].at, g.beside[j].at]) };
+  const apart = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y);
+  for (let i = 0; i < ends.length; i++)
+    for (let j = i + 1; j < ends.length; j++) {
+      const [were, are] = [apart(ends[i], ends[j]), apart(g.beside[i].at, g.beside[j].at)];
+      if (are < LARGER * were && were < SMALLER * are) yield { ...way, to: between(way.to, own, [ends[i], ends[j]], [g.beside[i].at, g.beside[j].at]) };
+      else leftOut();
+    }
 }
+
+/**
+ * How many times larger, and how many times smaller, a group is made at most to lie between two atoms beside its label: two that nearly
+ * coincided, or do now, would fling its atoms off the page or put them all on one another.
+ */
+const [LARGER, SMALLER] = [4, 8];
 
 /**
  * A group with a part of it turned over about one of its bonds, for each bond that parts its first way out from another: what lies beyond
@@ -685,7 +725,7 @@ function turnedBy(p: Point, radians: number): Point {
 /** The places `to` has the atoms `ids` in, moved, turned and made larger or smaller together so that the two points `from` come to be at the two points `on`. */
 function between(to: ReadonlyMap<number, Placed>, ids: ReadonlySet<number>, from: readonly [Point, Point], on: readonly [Point, Point]): Map<number, Placed> {
   const [ux, uy, vx, vy] = [from[1].x - from[0].x, from[1].y - from[0].y, on[1].x - on[0].x, on[1].y - on[0].y];
-  const d = ux * ux + uy * uy || 1;
+  const d = ux * ux + uy * uy;
   const [re, im] = [(vx * ux + vy * uy) / d, (vy * ux - vx * uy) / d];
   const by = Math.sqrt(re * re + im * im);
   return new Map(

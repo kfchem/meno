@@ -519,6 +519,7 @@ export function moveAtom(
   id: number,
   x: number,
   y: number,
+  began?: Model,
 ): WorkspaceDocument {
   const atoms = doc.model.atoms;
   const index = atoms.findIndex((a) => a.id === id);
@@ -527,13 +528,24 @@ export function moveAtom(
   if (atom.x === x && atom.y === y) return doc;
   const next = atoms.slice();
   next[index] = { ...atom, x, y };
-  return heldAsMoved(doc, { ...doc, model: { atoms: next, bonds: doc.model.bonds } });
+  return heldAsMoved(doc, { ...doc, model: { atoms: next, bonds: doc.model.bonds } }, began);
 }
 
-/** `after` - `before` with atoms moved by hand - with the groups its labels hold saying what they said: nothing on the page shows how they lie (chem/heldGroup `heldMoved`). */
-export function heldAsMoved(before: WorkspaceDocument, after: WorkspaceDocument): WorkspaceDocument {
-  const model = heldMoved(before.model, after.model);
-  return model === after.model ? after : { ...after, model };
+/**
+ * `after` - `before` with atoms moved - with the groups its labels hold saying what they said, in `before` or, where given, in `began`, the
+ * drawing the moves before this one began from: nothing on the page shows how they lie (chem/heldGroup `heldMoved`). `before` itself where
+ * one could not say it.
+ */
+export function heldAsMoved(before: WorkspaceDocument, after: WorkspaceDocument, began?: Model): WorkspaceDocument {
+  const model = heldMoved(before.model, after.model, began);
+  return !model ? before : model === after.model ? after : { ...after, model };
+}
+
+/** Atoms moved to their places, the groups their labels hold as `heldAsMoved` has them, and `marks` with them: none of it where the atoms cannot go there. */
+export function movedWith(doc: WorkspaceDocument, moves: Parameters<typeof placeAtoms>[1], marks: MarkPlaces | undefined, began?: Model): WorkspaceDocument {
+  const placed = placeAtoms(doc, moves);
+  const held = heldAsMoved(doc, placed, began);
+  return held === doc && placed !== doc ? doc : placeMarks(held, marks);
 }
 
 /** The groups the labels at some atoms hold as they were drawn (`Atom.abbrev`), by the atom's id, put in place of those they held. */

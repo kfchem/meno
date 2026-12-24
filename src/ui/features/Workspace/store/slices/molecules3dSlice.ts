@@ -20,6 +20,7 @@ import { gridPlaces, middleOf, shownOf, stackMembers } from "../../utils/stacks"
 import { fitResultSets } from "../../workflow/run";
 import { heldViewId, shownIn } from "../../workflow/heldView";
 import { whileMoving } from "../../chem/crossings";
+import { moveByHand } from "../handMoves";
 import { joinable, joined, lowestFrame, notOneCompound } from "../../utils/asConformers";
 import { askerFor } from "../../workflow/configurationsAsker";
 import type { Asker } from "../../workflow/configurations";
@@ -296,7 +297,7 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       // whole step, and with nothing less)
       const meta = { coalesceKey: gesture, coalesceWithinMs: Infinity };
       if (drawing?.length || marks)
-        whileMoving(() => doc.edit("turn selection", (d) => ops.placeMarks(ops.heldAsMoved(d, ops.placeAtoms(d, drawing ?? [])), { ...marks, molecules3d: places }), meta));
+        whileMoving(() => moveByHand(doc, "turn selection", (d, began) => ops.movedWith(d, drawing ?? [], { ...marks, molecules3d: places }, began), meta));
       else doc.edit("turn molecules", (d) => ops.moveMolecules3d(d, places), meta);
       const turnsAfter: Record<number, Turn3D> = {};
       for (const m of moves) turnsAfter[m.id] = m.turn;
