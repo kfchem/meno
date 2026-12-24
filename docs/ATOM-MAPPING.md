@@ -411,6 +411,140 @@ A reaction drawn on the page is mapped from its arrow's right-click menu,
   (room for a "+"); the products, likewise from its point. Reagents written
   over or under the arrow are not of the reaction. The menu offers the map
   only where something stands on either side.
+- **Beside the page's other arrows** (`reactionOf`). An arrow is never read
+  as if it stood alone:
+  - A structure beyond another arrow is not this one's: in A -> B -> C drawn
+    close, the first arrow has A and B, however near C stands. B is the
+    first arrow's product and the second's reactant.
+  - Between an arrow's point and the next arrow's tail, the structure
+    nearest the point goes on: the one's product and the other's reactant.
+    Where a small structure is written before the product - the next step's
+    carbon monoxide or methanol - the one that holds far more of what went in
+    goes on. Of the rest the heavy atoms drawn say whose it is
+    (`chem/betweenSteps.ts`):
+    - In A + B -> C + W -> D, W is the first arrow's product: what went in is
+      C and W, atom for atom, and D needs none of W. So are the salt of an
+      exchanged halide, what a reagent over the arrow became (a phosphine's
+      oxide, a carbodiimide's urea), and a water the next step has no use for.
+    - In A -> B + R -> C, R is the second arrow's reactant: C has atoms of it
+      that A had not left over; or it has no atom of what A had left over; or
+      it is a base, a hydride, an organometallic or a metal, which a step uses
+      up.
+    - Where both could be - the water between an esterification and a
+      hydrolysis, the hydrogen chloride of an amide's making before a Boc
+      group is taken off - or the first step's atoms are not all drawn, the
+      second arrow has it. The first says so, by its formula, once its map is
+      made; a later arrow does not say it again.
+    - There a "+" decides: drawn under C with one between them - beside it, in
+      a scheme that runs up or down the page - it is the first's. Where the
+      atoms do say whose it is, a "+" changes nothing.
+    - What is said names a drawing that does what it says: where to put the
+      structure, and to close the gap where that leaves an arrow's end
+      reaching nothing. Where the first step made it in place of what is read
+      as its product, that one goes over the next arrow; where no drawing
+      gives it to the first, none is named.
+  - Where a scheme turns a corner - the next arrow more than 45 degrees off
+    the one before - the second starts beside the first's row, not at its
+    end, and what stands at the one's point and the other's tail is between
+    them as in a row. There one over the other for the first arrow is one
+    before the other for the second, so standing over or under the product
+    says nothing: with no "+" the atoms say whose it is, and in doubt the
+    second arrow has it. Joined by a "+" on the side away from the second
+    arrow, it is the first's. What goes on from the one to the other is
+    both's, a salt drawn as two ions with both of them.
+  - Two products drawn one over the other, one of them going on: the arrow
+    has both where it stands midway between them. Level with the one that
+    goes no farther, it has that one and says so of the other.
+  - A reagent written over or under another arrow is on neither side of
+    this one, however near it stands and however little the arrows of a row
+    lie off level. It is not joined to a structure close beside it, as a
+    salt's ions are: those are told by their charges, which add up to
+    nothing, the nearest first unless that leaves ions over (an ammonium
+    chloride beside sodium hydroxide). A salt written over the arrow as its
+    ions is the reagent whole, the ion that stands past the arrow's end too:
+    it is on no arrow's side. An ion over an arrow goes first with another
+    over the same arrow, and one in a row with another in that row; an ion
+    that is an arrow's own starting material or product is never the
+    counter-ion of one over another row's arrow. A line with no head has no
+    reagents and takes nothing.
+  - Arrows between the same structures - the reaction under other
+    conditions, one crossed out - are not two rows: each has them all. An
+    arrow and its reverse, an equilibrium drawn as two arrows, have the same
+    two sides.
+  - Two arrows into one structure, one along the row and one from above or
+    below, have the same products: what the one along the row made, by the
+    next step's atoms where a step goes on from there. But the arrow from
+    above may make what that step takes in: in A -> B + C -> D, with an
+    arrow down to C, it is C's own. So what an arrow points at is asked
+    first, and it has the row's product only where its own atoms fit that at
+    least as well; where they do not tell the two apart, Meno names the
+    row's product as one it could have made. Where no step goes on from
+    there, one of several products may stand too far to the side of an
+    arrow: it is left out of that one's, and named.
+  - Two arrows out of one structure both have what a "+" joins to it. With
+    no "+", one going on along the row and one turned off it: the arrow
+    along the row has the structure the step before made and what stands
+    beside it, while the turned one has the structure alone, unless the
+    atoms say that it uses the other, and Meno names what it leaves out.
+    With no step before them the drawing does not say what stands together:
+    each arrow has the structure nearest it, and Meno names the rest.
+  - Each row of a scheme is its own: a structure two arrows could take is
+    the one's whose line - on from its tail or its point - it stands nearer
+    by more than a bond. A "+" says more than nearness: it joins a structure
+    to the one beside it whatever row it stands in.
+  - As near the one as the other, with no "+", the drawing does not say
+    whose it is: neither arrow takes it, and Meno says so - once a map is
+    made, by its formula, with what tells it (a "+" drawn beside it); on a
+    set's count line; and where a conversation reads the arrow. It is never
+    guessed. What was left out is kept with the map (`left`), and what was
+    taken in that the step before may have made (`doubted`): once the arrow
+    takes the one in, or no longer has the other, its menu offers *Atom map*
+    again.
+  - One arrow alone on a page takes what it took before these rules. A map
+    made before them is kept as it was made, whatever structures it holds,
+    until one of them is changed: *Atom map* is offered again then.
+  - Not settled by the drawing:
+    - A by-product or a reagent of a step whose other atoms are in words is
+      said each time that step's map is made, though a chemist knows it: the
+      phosphine oxide of a phosphine in words, the trifluoroacetic acid of the
+      step after. Only "the first step makes it" can be drawn (under the
+      product, with a "+"); there is no mark for "the next step uses it", but
+      over the next arrow it is that arrow's reagent, and nothing is said.
+    - What the next step takes in, written before the product, of atoms the
+      first step had too and not much smaller than the product (ethanol before
+      acetic acid), is read as the product. The product is then the one named,
+      with how to draw the two the other way.
+    - Of two products one over the other and four bonds or more apart, the
+      arrow has the nearer.
+    - With one arrow alone on the page, an ion of a salt written over it that
+      stands past the arrow's end is read onto that side.
+    - Where the next arrow starts midway between the product and what stands
+      beside it, with no "+", the step before says of the second that it
+      could be its own. It is the next step's where that takes it: no "+" is
+      wanted then.
+    - With no "+", a water the next step takes in, beside a product that two
+      arrows come into, may be read as made by both; and of two rows four to
+      six bonds apart, an arrow may take a structure of the other row that
+      stands in its line. Neither is said.
+    - A structure beside a product that no arrow goes on from is read as made
+      with it: nothing drawn says that a step to come would take it in.
+    - Where arrows from above and below come into a product and what stands
+      beside it, pointing midway or at the second, an arrow may have one of
+      the two alone (220 of 44,604 arrows of such pages); and in B + C -> D
+      with a "+", no step before it and an arrow from above to C, the step
+      along the row may lose B (14 of 384 pages). Neither is said.
+    - An ion of a salt that stands more than a bond off the next arrow's
+      line, drawn uneven by hand, may be left out of the step before without
+      a word (1 of 36,972 arrows drawn up to 0.3 bond uneven).
+  - Known limitation: opening one arrow's menu reads the arrows beside it
+    too, and theirs. 100 one-line reactions on a page take about 0.08 s, 60
+    arrows drawn over one another 0.16 s, and 160 arrows with 640 structures
+    drawn over one another 2.6 s, where that arrow alone would take 0.015 s.
+  - What a set says of each structure's role (WORKFLOWS.md) and what a
+    conversation reads of an arrow (CONVERSATIONS.md) are this same reading
+    (`chem/arrowSides.test.ts`). A reaction file is written of a drawing
+    with one arrow alone, and holds all that is drawn on either side of it,
+    however far (FILE-IO.md).
 - **Which arrows.** Only an arrow that means a reaction
   (`lib/chem/reactionScheme` `reactionMeant`): a plain, dashed or bent
   arrow, or an equilibrium, read as drawn with the tail side the reactants.

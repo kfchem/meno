@@ -195,10 +195,10 @@ describe("Alike across the arrow: a scheme of several steps follows its first st
     expect(pieceOf(alike.model, 1)).toEqual(pieceOf(own.model, 1));
   });
 
-  it("so too where the chloride stands near enough the acid to be read beside it on the first arrow: the step whose map pairs it sets it", async () => {
+  it("so too where the steps stand near one another, four bonds between the acid and the chloride", async () => {
     const { model, arrows, ids } = schemeOf(TWO_STEPS, [9, 8], 4);
-    // (read so: the first arrow's products both, the acid and the chloride)
-    expect(reactionOf(model, arrows[0], []).products.length).toBe(2);
+    // (the first arrow's product is the acid alone: the chloride stands beyond the next arrow)
+    expect(reactionOf(model, arrows[0], [], arrows).products).toEqual([ids[1]]);
     const alike = await cleaned(model, arrows, ALIKE);
     expect([wayOf(alike.model, ids[1], ids[0], 9), wayOf(alike.model, ids[2], ids[1], 8)]).toEqual(["0", "0"]);
   });
