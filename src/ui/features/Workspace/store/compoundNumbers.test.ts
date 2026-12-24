@@ -6,6 +6,7 @@ import { readWorkspace, workspaceText } from "../utils/workspace";
 import { drawnOf } from "../fileActions";
 import { compoundNumbers, numberedFrom, schemeArrows } from "../utils/compoundNumbers";
 import { enterGives } from "../utils/menuKeys";
+import { namedDrawn } from "../utils/quickAddSmiles";
 import { compoundNumberTyped } from "../../../../lib/chem/reactionScheme";
 import { drawnStructureBox } from "../utils/tiedCaptions";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
@@ -102,6 +103,23 @@ describe("a scheme's compounds numbered", () => {
     doc.undo();
     expect(numberOf(st, D)!.text).toBe("2");
     expect(compoundNumbers(st(), [a1, a2, a3]).map((c) => c.number)).toEqual([1, 1, 2, 3, 4]);
+  });
+
+  it("are given to a metal's complex with several pi ligands too, one number to the one drawn twice", () => {
+    const { st } = editor();
+    const complex = namedDrawn("Ni(cod)2");
+    const xs = complex.atoms.map((a) => a.x);
+    const [left, wide] = [Math.min(...xs), Math.max(...xs) - Math.min(...xs)];
+    // (the complex, an arrow, and the complex again, its atoms in the other order)
+    const at = (first: number, x: number, order: <T>(xs: readonly T[]) => T[]) => ({
+      atoms: order(complex.atoms).map((a) => ({ ...a, id: a.id + first, x: a.x - left + x })),
+      bonds: complex.bonds.map((b) => ({ ...b, id: b.id + first, a: b.a + first, b: b.b + first, ...(b.endpoints ? { endpoints: b.endpoints.map((e) => e + first) } : {}) })),
+    });
+    const [one, two] = [at(0, 0, (ys) => [...ys]), at(1000, wide + 12, (ys) => [...ys].reverse())];
+    const mid = (Math.max(...complex.atoms.map((a) => a.y)) + Math.min(...complex.atoms.map((a) => a.y))) / 2;
+    st().putRead({ atoms: [...one.atoms, ...two.atoms], bonds: [...one.bonds, ...two.bonds] } as never, { arrows: [{ x: wide + 6, y: mid, angle: 0, length: 6 }] as never, pluses: [], captions: [] });
+    st().numberCompounds(st().arrows.map((a) => a.id));
+    expect(st().captions.map((w) => w.text)).toEqual(["1", "1"]);
   });
 
   it("go under words typed under a structure, and leave those as they are", () => {

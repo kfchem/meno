@@ -1181,6 +1181,32 @@ describe("the core's reader on its own: the cage's fit handed in, and the drawn 
     expect(core(deep.atoms, deep.bonds, fit).tetra.get(0)).toEqual(core(deep.atoms, deep.bonds).tetra.get(0));
   });
 
+  it.each([0.04, -0.04])("asks the solid of each structure of a drawing on its own, in that structure's own numbers, and reads each as it is read alone (depth %f)", (depth) => {
+    // (the centre with a group on its cage, out of the page by a wedge; the bonds listed from the last atom on, which changes no atom's number)
+    const { atoms, bonds } = drawing(depth);
+    const one: ReturnType<typeof drawing> = { atoms: [...atoms, { x: 2, y: 0.5, hs: 3 }], bonds: [{ a: 1, b: 4, order: 1, wedge: { narrow: 1, stereo: "up" } }, ...[...bonds].reverse()] };
+    // (the same twice, the second's atoms after the first's, and a flat structure between them)
+    const second = one.atoms.length + 2;
+    const beside = {
+      atoms: [...one.atoms, { x: 20, y: 0, hs: 3 }, { x: 21, y: 0, hs: 3 }, ...one.atoms.map((p) => ({ ...p, x: p.x + 40 }))],
+      bonds: [
+        ...one.bonds,
+        { a: second - 2, b: second - 1, order: 1 },
+        ...one.bonds.map((b) => ({ ...b, a: b.a + second, b: b.b + second, ...(b.wedge ? { wedge: { ...b.wedge, narrow: b.wedge.narrow + second } } : {}) })),
+      ],
+    };
+    const read = (d: typeof one) => {
+      const asked: unknown[] = [];
+      const { tetra } = core(d.atoms, d.bonds, (atoms, bonds, held) => (asked.push({ depths: atoms.map((p) => p.z), bonds, held: [...(held ?? [])] }), fit(atoms, bonds, held)));
+      return { asked, tetra };
+    };
+    const [alone, both] = [read(one), read(beside)];
+    expect(both.asked).toEqual(alone.asked.flatMap((x) => [x, x]));
+    const centre = alone.tetra.get(0);
+    expect(both.tetra.get(0)).toEqual(centre);
+    expect(both.tetra.get(second)).toEqual(centre && { ...centre, neighbours: centre.neighbours.map((n) => (n < 0 ? n : n + second)) });
+  });
+
   it("reads no centre drawn as a T - two plain bonds within IN_LINE of a line, the wedge between them - and reads one bent further", () => {
     const at = (deg: number): { atoms: DrawnAtom[]; bonds: DrawnBond[] } => ({
       atoms: [
@@ -1585,6 +1611,18 @@ describe("an amide's N-C(=O) bond, drawn: an axis only where a wedge and hashes 
     const axes = core(atoms, bonds).axes;
     expect(axes.map((x) => [...x.atoms].sort((p, q) => p - q))).toEqual([[3, 5]]);
   });
+});
+
+describe("a drawing of very many atoms", () => {
+  it("one chain of 20,000 atoms is read as any other, its one centre by its wedge", () => {
+    // (a zigzag of CH2s, its bonds listed along it; a chlorine on a wedge at its middle atom, 10,000)
+    const n = 20_000;
+    const atoms: DrawnAtom[] = Array.from({ length: n }, (_, i) => ({ x: i * 0.87, y: i % 2 ? 0.5 : 0, el: "C", hs: i === 10_000 ? 1 : 2 }));
+    const bonds: DrawnBond[] = Array.from({ length: n - 1 }, (_, i) => ({ a: i, b: i + 1, order: 1 }));
+    atoms.push({ x: 8_700, y: -1, el: "Cl", hs: 0 });
+    bonds.push({ a: 10_000, b: n, order: 1, wedge: { narrow: 10_000, stereo: "up" } });
+    expect([...readStereo(atoms, bonds).tetra.keys()]).toEqual([10_000]);
+  }, measured(4_000));
 });
 
 describe("a corner at the limit of in line: 170 degrees is read, as a file writes it", () => {

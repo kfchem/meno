@@ -28,12 +28,31 @@ The same holds for the exchange as it is saved and opened again.
 - **A card on the page, inside a frame.** It lies against the frame's
   right edge, drawn on the page: what was said in turn - each question in
   a light ground against the right, each reply as paragraphs, lists and
-  `inline code` (in Plex Mono, on a light ground of its own), each tool call a quiet line - and, last, the changes
+  `inline code` (in Plex Mono, on a light ground of its own), a file's
+  lines and a table's rows with every space kept (*A reply's columns*,
+  below), each tool call a quiet line - and, last, the changes
   waiting to be kept, with *Keep* and *Discard*. Its words scale with the
   page at every zoom, as everything on the page does. It opens in the right column, as a text
   sheet or a PDF does. The column shows the exchange, what was sent, and
   the changes waiting to be kept: the one conversation of the frame in
   focus, never a list of them.
+- **A reply's columns.** Where a reply's columns matter, its lines are set
+  in Plex Mono with every space where it was, in the card and in the
+  column alike, as it comes and once it has come
+  (`conversation/replyStretches`). They matter between two lines of three
+  backticks, neither of which is shown, and in two lines or more, one
+  under the other, whose words stand two spaces or more apart, or a tab,
+  or which are a table's rows drawn with bars. A line that begins with
+  three backticks and holds more of them is words in code, shown as any
+  line, and says nothing of those after it. Two spaces after a sentence,
+  or after a list item's mark, are none of a column's, and prose is set as
+  ever. While a reply comes, its last line keeps the form of the line above
+  it till it is whole, and one begun with a bar is taken for a table's row,
+  so that no line goes to and fro between the two: a table's first line
+  alone is set anew, as its second begins. In the column a line too long
+  for it is read by moving it sideways, never broken, and what is copied
+  has its spaces; the card, which is not moved sideways, starts such a line
+  anew.
 - **Its card is scrolled without the wheel**, which on the page always
   zooms and moves the view, over the card as anywhere:
   - a track on its right edge, as thin as a hairline at rest and wider
@@ -137,7 +156,11 @@ The same holds for the exchange as it is saved and opened again.
 - **A conversation of the whole page** is a flag on its card, not a frame
   the size of the page: *this conversation sees the whole page*, said on
   the card in Meno's warning colour. The person sets it, and it is never
-  set for them.
+  set for them. Its model is told of the page wherever a frame's is told
+  of its frame: what each tool does, a refusal, an answer no longer sent
+  again and a look (`conversation/wholePage`). It has no edge to keep
+  inside, and is not told that it has. The column's own words, of what it
+  read and looked at, say the page as well (`conversation/said`).
 - **Notes for a conversation are text sheets inside its frame**, under the
   same rule. Stage 1 keeps nothing across conversations or workspaces.
 
@@ -383,7 +406,8 @@ workflow step's *Run* stays the person's.
 Each message the person sends has a limit to how many replies and tool
 calls follow it, so that a loop never spends what the person pays for
 their key without end. The card shows it, and *Stop* is always there; a
-turn that reaches the limit stops and says so.
+turn that reaches the limit stops and says so, and each call left in the
+reply says that it was not made.
 
 ## The send log
 
@@ -1577,10 +1601,19 @@ and takes the model's replies in turn (`conversation/turn`):
   calls after one message, saying which -
   or where it fails part way (a tool that throws, a reply not as one is),
   saying why: its changes so far kept to keep or discard, and it is never
-  left talking.
+  left talking. It ends too where its conversation is taken away or undone.
+  Ended by the limit, a failure or its conversation gone with calls of its last reply
+  unanswered, each is answered as one stopped is (*After Stop*, below), the
+  one that failed too: on the card and to the model with the next message
+  no call is without its answer, which would read as done. A change that
+  failed once the page was other than before it is not said not to have
+  been made: it *Stopped part way*, and what it made is of the turn's
+  changes, to keep or discard.
 - **The send log** has an entry for each go: what of the page it carried
   - each thing by its id and characters - how many characters in all, and
-  where it went.
+  where it went. The entry is made as the request goes out (`Connection`
+  `send`, its `went`), so one that was stopped or not allowed before that
+  has none.
 
 ### The scripted test model (2026-11-05)
 
@@ -1641,6 +1674,16 @@ those hosts: a plugin updated to name others is asked of again, by the
 hosts it names now. A worker started before the yes went out nowhere: it
 is started again, now that it may.
 
+**Stopped before it goes.** A request waits for the person's yes and for
+the plugin to start. *Stop* pressed in either wait ends it at once, and it
+never goes out, whatever is answered or started after
+(`conversation/modelConnection`). Its question is taken back, up or waiting
+its turn behind another, unless something else waits for the same answer
+(lib/net `askToConnect`); a plugin that is starting is left to start, for
+the next message, which can be sent at once and goes out as its own. The
+person's words stay in the exchange with *Stopped, as asked.* after them,
+as they do when a reply under way is stopped.
+
 **A turn, sent.** A request goes to the worker as `converse` - Meno's
 words to the model, what has been said, the tools and the plugin's
 options - by the one way the backend takes it (`ext_converse`), which
@@ -1653,14 +1696,24 @@ a part a line, before its answer (PLUGINS.md, *converse*); a plugin that
 does not gives its reply whole, and it is shown whole. Meno waits up to 10 minutes - as
 long as a model service's own SDK waits for one request by default - for
 the reply whole, or from the last part of it that came; a plugin gives up
-within that, in words (`REPLY_MS`). The words so far are shown as they
+within that, in words (`REPLY_MS`). It is as long between two parts as
+before the first: a model may think as long between two words, and a
+plugin need not say meanwhile that the reply is still coming. A model
+that says nothing for all of it is waited for no longer: its worker is
+stopped, and the turn ends by itself, said so in the conversation, with
+what was said and changed till then kept. The words so far are shown as they
 come: in the column, gathered and shown once a frame at most; on the
 page's card, its latest lines, laid anew about once a second, the card
 gliding to its end as it grows - so that a long reply never holds up the
 drawing, and nothing jumps. Should the plugin fail, or its connection
 break, as the words come, what came is kept as its words and the
 conversation says plainly that the reply broke off, and why. Its tools and what the plugin keeps come with its answer, and
-nothing it says is kept till then. What the plugin answers is read strictly:
+nothing it says is kept till then. *Stop* lets go of a request that has
+gone to the worker, however long the model has been silent: the worker on
+it is stopped as taken back by the person, so that its notice at the
+window's foot goes at once, as no failure, and another conversation's
+request waiting behind it is still answered, by a worker started afresh.
+What the plugin answers is read strictly:
 its words, plain text, and the tools it calls, each by name with its
 arguments - or its error; anything else is refused, never guessed at
 (conversation/modelConnection `replyOf`). With them, what the plugin keeps
@@ -1880,7 +1933,7 @@ every live code, with no early return. It is never on disk.
 1. No live code equals it: the wrong try is counted, and the answer -
    *That code is not good. Ask the person for the code now shown on the
    conversation.* - comes after a second, waited for with the lock let
-   go. The fifth wrong code closes the connection.
+   go (*Wrong codes*, below).
 2. The connection holds 16 pairs already: refused, saying so; the code
    stays live.
 3. Otherwise the code is taken out - removed, not read - the key made (8
@@ -1894,6 +1947,34 @@ every live code, with no early return. It is never on disk.
    Meno's tools from now on. Keep it to this session; a helper working
    for this session may use it. Call joined to see what this session may
    do here.*
+
+**Wrong codes.** A program may hold one connection for several of its
+chats, and no line says which chat it is from; so a chat's wrong codes
+end no other's join. They are counted for each code that waits, by the
+connection they came over (`Code.wrong`): at the fifth over one
+connection while a code waits, that code is shut to it, and the right
+one is refused after that as a wrong one is - *Too many wrong codes were
+given here. Ask the person to press "Join a session" again on the
+conversation, and join with the new code.* - in the same words, after the
+same second, the code not used up, so that nothing tells whether it was
+right. A new code, which the person's press alone makes, is open to it
+again. A wrong code does not say which conversation it was meant for: it
+is counted for every code that waits then, so another chat about to join
+over the same connection may need a new code too. A connection that
+holds a pair is not closed for wrong codes; one that holds none is, at
+its fifth since it last held one: it has no join to lose.
+
+Guessing stays as slow and as limited as when the fifth closed every
+connection. At any one code a connection has five tries, as before,
+whatever it joins meanwhile, and gets no more by waiting, by joining or
+by leaving; a wrong one still takes a second, one at a time for a
+connection. A program that closes its connection and opens another
+begins again, as it always could, but as one of the 8 joined to nothing.
+So in a code's 5 minutes at most some 2,700 tries can be made at it - 8 a
+second for 300 seconds, and 5 from each of the 56 other connections there
+may be - of the 32^8, about 10^12, codes there are. A connection that
+stays open after five wrong codes reaches what its own pairs reach, and
+nothing else.
 
 Two joins with one code at the same moment are two calls one after the
 other: the first takes the code, the second finds none. So one code
@@ -1998,7 +2079,11 @@ connection with no pair reaches nothing; one connection with a pair for
 each of two chats, each key to its own conversation; a key of another
 connection refused; `leave` with one key leaving the other pair; a
 connection closed ending each of its pairs, each said; 16 pairs on a
-connection at most; the fifth wrong code closing the connection; a ninth
+connection at most; the fifth wrong code closing a connection that holds
+no pair, and on one that holds a pair ending nothing: the pair as it was,
+its calls answered, the code that waited shut to that connection alone,
+the right one too, until the person makes another; five tries at a code
+in all, before a join and after it; a ninth
 connection joined to nothing, and a 65th, closed at once; ending one
 pair, each way, touching no other, and an answer for it dropped; no pair
 changed by codes made and taken away for other conversations, wrong
@@ -2061,7 +2146,7 @@ Several conversations may each hold a pair at once, on one connection or several
 
 *Sees the whole page* may be turned while a code waits or a session is joined. A caution eases open under it first, saying what the session will reach from its next call; *Change it* turns it, *Leave it* leaves it. The pair, or the code, goes on, and the backend is told (`entrance_scope`), so that `joined` says the new scope. A call under way keeps the reach it began with; the next call has the new one, and its answer begins by telling the session so, once. An undo or a redo of the switch turns it without the caution, with the same effect.
 
-Settings, Conversations, copies the command for the program's tools - `"<python>" -I "<bridge>" "<root>"`, each path in double quotes, no secret, no conversation and no code in it - to be pasted once into the program's own settings; Meno registers nothing in any program. Under it, each session joined now in this window, where, its joined line and what it reaches, with *End*.
+Settings, Conversations, copies the command for the program's tools - `"<python>" -I "<bridge>" "<root>"`, each path in double quotes, no secret, no conversation and no code in it - to be pasted once into the program's own settings; Meno registers nothing in any program. The plugin needs a Python and nothing besides: where uv and that Python are here already, from another plugin's environment, it is made of them (`py_env_setup_uv_here`), nothing is downloaded and nothing is asked; where either is not, its download is asked for as any plugin's is. Under it, each session joined now in this window, where, its joined line and what it reaches, with *End*.
 
 The tools a program is given (`outsideTools()`: `join`, `joined`, `leave`, then the table's seven, each with `key`) and the backend's answers given in place of one are in the manual's page for agents, made from this code and never typed there (MANUAL.md, *Sections made from the code*).
 

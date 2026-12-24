@@ -157,8 +157,8 @@ export function releaseHeldPresses(): void {
  * nor one lost as what held it left the page) - once the turn it is lost in
  * is over, no other element taking it and the pointer not seen with the
  * button still down first. A `pointercancel` ends a press as its own.
- * Heard on the window in the capture phase, before any
- * other listener there but the one that says whose a touch is
+ * Heard on the window in the capture phase, before any other listener there
+ * but those that say whose a touch is and which button a press is
  * (releasesFirst): the sign reaches the page only once the press has ended.
  * What it gives takes the watch away.
  */
