@@ -289,6 +289,18 @@ describe("a turn of a conversation", () => {
     expect(last(said())).toMatchObject({ by: "meno", text: "The turn stopped: no room for it in memory" });
   });
 
+  it("a failure after a reply whose calls are all answered answers none of them again", async () => {
+    const { doc, store, said } = page(true);
+    const model = scriptedModel((_r, n) => {
+      if (n === 0) return { text: "", calls: [{ tool: "list" }, { tool: "put", args: { what: "structure", smiles: "CCO" } }] };
+      // (a reply that is not as one is: taking it in fails, no call of it there yet)
+      return { text: "", get calls(): never { throw new Error("not read"); } } as unknown as ModelReply;
+    });
+    await runTurn({ doc, calls: store.getState(), id: 1, words: "Go on.", connection: model, turn: "t1" });
+    expect(said().flatMap((s) => (s.by === "tool" ? [s.ok] : []))).toEqual([true, true]);
+    expect(last(said())).toMatchObject({ by: "meno", text: "The turn stopped: not read" });
+  });
+
   it("where a call fails once it has changed the page, it is said to have stopped part way, on the card and to the model - its change counted, kept or discarded", async () => {
     // (failing in the page's own call once it is made, or in what hears of the page's change)
     for (const how of ["call", "heard"] as const) {
