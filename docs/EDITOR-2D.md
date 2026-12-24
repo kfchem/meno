@@ -5820,11 +5820,13 @@ lipids each have their own way of being drawn, which it should know.
        it says what it said. Where the page has a label's bond straight on
        from a double bond, or both groups of an end on one side of it, the
        page shows no side. Another atom of the group at that end tells it
-       still, and what was said stays; where there is none, neither E nor
-       Z is said, by any reader. The group lies a few degrees off the
-       page's line meanwhile, on the side it was left on: the way back
-       gives back what was said, the way on to the other side makes the
-       other isomer. A centre two of whose bonds come in line says neither
+       still, and what was said stays, but that a group carried over the
+       double bond's other end by the same move makes the other isomer: a
+       place says the same reached in one step and in many. Where there is
+       no such atom, neither E nor Z is said, by any reader. The group lies
+       a few degrees off the page's line meanwhile, on the side it was left
+       on: the way back gives back what was said, the way on to the other
+       side makes the other isomer. A centre two of whose bonds come in line says neither
        R nor S, and goes on from there in the same way. A label that a
        file puts elsewhere than at the atom a bond leaves by may stand
        straight on from a double bond whose E or Z the file states: that

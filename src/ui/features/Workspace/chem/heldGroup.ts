@@ -499,10 +499,11 @@ const [BEYOND, TOLD_BEYOND] = [[Math.PI / 36, Math.PI / 24], Math.PI / 90] as co
  * the label stands at (`standing`) by the label's other bonds; and where it has none, the group tells it, and a move leaves it. A move that
  * changes sides on the page changes E to Z, as with atoms drawn (`Told`). A double bond into another atom of the group than the label stands
  * at goes elsewhere than the page shows: it says what it said. Where the page has an end in line with its bond, or both its other bonds to
- * one side of it (lib/chem/openAtLabel `endReadAt`), an atom of the group at that end tells the side still, and what was said stays; where
- * there is none, neither is said - but what a file says there, until an atom of it is moved off that line and back. The group is laid so
- * that how the page and it go together can be read off it all the while. A centre or an axis beside a label, or where it stands, goes by the
- * page alone in the same way (`followed`): the page has all its bonds.
+ * one side of it (lib/chem/openAtLabel `endReadAt`), an atom of the group at that end tells the side still, and what was said stays - but
+ * goes over to the other where the double bond's other end changes sides by the same move; where there is no such atom, neither is said - but
+ * what a file says there, until an atom of it is moved off that line and back. The group is laid so that how the page and it go together can
+ * be read off it all the while. A centre or an axis beside a label, or where it stands, goes by the page alone in the same way (`followed`):
+ * the page has all its bonds.
  */
 function sightOf(part: Redrawn): Sight {
   const from = heldDrawnOut(part.was, part.ids);
@@ -619,7 +620,10 @@ function sightOf(part: Redrawn): Sight {
     was.bears = bearsAt(ends, wasPage, drawnAt(wasDrawn), was.said);
     const now = tells(isPage);
     const nearly = () => shown.reduce<number>((t, e) => t * (pageSide(isPage, e) || nearSide(shownAt(isPage), e.at, e.to, e.others, e.beside, TOLD) || 1), 1);
-    const say = (!was.bears ? (was.page ? 0 : was.said) : now ? was.bears * now : carried(ends, isPage) ? was.said || was.bears * nearly() : 0) as Told["said"];
+    // (in line now: what was said, gone over to the other with each end told that has changed sides - from the page, or from how the group leant)
+    const crossed = () => shown.reduce<number>((t, e) => t * (pageSide(isPage, e) * (pageSide(wasPage, e) || leansTo(e, wasPage, drawnAt(wasDrawn))) || 1), 1);
+    const kept = () => (was.said ? was.said * crossed() : was.bears! * nearly());
+    const say = (!was.bears ? (was.page ? 0 : was.said) : now ? was.bears * now : carried(ends, isPage) ? kept() : 0) as Told["said"];
     if (say) doubles.set(key, { refs: [ends[0].others[0], ends[1].others[0]], cis: say > 0 });
     else {
       doubles.delete(key);
@@ -746,12 +750,14 @@ function sightOf(part: Redrawn): Sight {
         const t = turnedBy({ x: (px / long) * on * far, y: (py / long) * on * far }, by);
         return [{ atom: w, at: { x: P.x + t.x, y: P.y + t.y } }];
       }
-      if (!mine.has(p) || on < 0) return [];
-      // (between the two, off the line through them by so much that the turn there is `by`)
-      const [lx, ly] = [W.x - U.x, W.y - U.y];
-      const l = Math.hypot(lx, ly);
-      const off = (by * long * far) / (long + far);
-      return [{ atom: p, at: { x: U.x + (lx * long) / (long + far) + (ly / l) * off, y: U.y + (ly * long) / (long + far) - (lx / l) * off } }];
+      if (!mine.has(p)) return [];
+      // (on the line through the two, `u` and `w` to either side of it or both to one, and off that line by so much that the turn there is
+      //  `by`: by half its bond at most, which two atoms on each other would ask for more than)
+      const [lx, ly, l] = [W.x - U.x, W.y - U.y, Math.hypot(W.x - U.x, W.y - U.y)];
+      const along = long / (long + on * far);
+      const off = by * on * far * along;
+      const at = { x: U.x + lx * along + (ly / l) * off, y: U.y + ly * along - (lx / l) * off };
+      return Math.hypot(at.x - P.x, at.y - P.y) <= Math.min(long, far) / 2 ? [{ atom: p, at }] : [];
     });
   };
   const beyond = (id: number): Beyond[] => {
