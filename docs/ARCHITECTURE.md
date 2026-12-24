@@ -2121,7 +2121,8 @@ to be able to work with nothing going out at all.
   is offline, the yes withdrawn, the task ended or what it was asked for taken
   back, the step is given up, what was being opened is closed, and the
   connection is on the record as refused, saying why - or, where its task had
-  ended, as done, "its task had ended": nobody refused it. An open connection of a
+  ended, as done, "its task had ended": nobody refused it, and its card does not
+  name the host, which was not reached. An open connection of a
   task begun under way is cut by the same two switches, offline and a yes
   withdrawn, at the next bytes either way; its task's own end does not cut it.
   Such a task, failing after, ends done, saying what stopped it, as a spell
