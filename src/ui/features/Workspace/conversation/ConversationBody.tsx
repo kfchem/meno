@@ -23,7 +23,7 @@ import type { Conversation } from "./types";
 function Reply({ text, coming }: { text: string; coming?: boolean }) {
   return (
     <div className="max-w-[92%] text-sm text-gh-black whitespace-pre-wrap break-words" aria-busy={coming}>
-      {replyStretches(text).map((s, k) =>
+      {replyStretches(text, coming).map((s, k) =>
         s.columns ? (
           <div key={k} className="overflow-x-auto whitespace-pre font-mono text-xs leading-5">
             {s.text}

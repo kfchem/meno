@@ -86,13 +86,13 @@ export function heardShown(text: string): string {
 const BULLET = /^\s*(?:[-*•])\s+(.*)$/;
 const NUMBERED = /^\s*(\d+[.)])\s+(.*)$/;
 
-/** `text` as inline code and the words between it: a pair of backticks makes code of what is between them; one alone is a letter like any. */
+/** `text` as inline code and the words between it: a pair of backticks, or of as many together, makes code of what is between them; one alone is a letter like any. */
 export function spansOf(text: string): Span[] {
   const spans: Span[] = [];
   let at = 0;
-  for (const m of text.matchAll(/`([^`\n]+)`/g)) {
+  for (const m of text.matchAll(/(`+)([^`\n]+)\1/g)) {
     if (m.index > at) spans.push({ text: text.slice(at, m.index) });
-    spans.push({ text: m[1], code: true });
+    spans.push({ text: m[2], code: true });
     at = m.index + m[0].length;
   }
   if (at < text.length) spans.push({ text: text.slice(at) });
@@ -102,13 +102,13 @@ export function spansOf(text: string): Span[] {
 /**
  * A model's words as blocks: each line a line of its own (as the column shows them), a blank line the gap between paragraphs, a line that
  * starts "- ", "* " or "1. " a list item (its marker kept as written, "-" and "*" a bullet), and a line whose columns matter
- * (conversation/replyStretches) in code, as it was written. Nothing else is read as a mark.
+ * (conversation/replyStretches) in code, as it was written. Nothing else is read as a mark. `coming`, more of them is to come.
  */
-export function replyBlocks(text: string): CardBlock[] {
+export function replyBlocks(text: string, coming = false): CardBlock[] {
   const blocks: CardBlock[] = [];
   let paragraph = false;
   let before: CardBlock["kind"] | null = null;
-  for (const stretch of replyStretches(text)) {
+  for (const stretch of replyStretches(text, coming)) {
     const lines = stretch.text.replace(/\n$/, "").split("\n");
     if (stretch.fenced) {
       lines.forEach((line, k) => blocks.push({ kind: "reply", spans: [{ text: tabsOut(line), code: true }], ...(k > 0 ? { gap: 0 } : {}) }));
@@ -156,7 +156,7 @@ export function cardBlocks(said: readonly Said[], state: CardState = {}): CardBl
     else if (s.by === "meno") blocks.push({ kind: "note", text: s.text });
   }
   // (a reply coming in: its words so far, as it will be laid once whole - then that it is working)
-  if (state.running && state.heard) blocks.push(...replyBlocks(heardShown(state.heard)));
+  if (state.running && state.heard) blocks.push(...replyBlocks(heardShown(state.heard), true));
   if (state.running) blocks.push({ kind: "note", text: runningSaid(state.working) });
   if (state.changed) blocks.push({ kind: "changes", ...(state.changes ? { said: state.changes } : {}), ...(state.notes?.length ? { notes: state.notes } : {}) });
   return blocks;

@@ -20,6 +20,11 @@ describe("a reply in stretches", () => {
       "The energy is   -76.4 there.\nThat is all.",
       "  a line set in\n  another",
       "| or a bar | in words",
+      // (lists by letter, and in brackets; a sentence in bold ended; a full stop, a question mark and a closing bracket as Japanese writes them)
+      "a)  first\nb)  second",
+      "(1)  first\n(2)  second",
+      "**Step 1.**  Add the acid.\n**Step 2:**  Stir for one hour.",
+      "\u3042\u3044\u3002  \u3046\u3048\uff1f  \u304a\n\u300c\u304b\u304d\u3002\u300d  \u304f\uff0e  \u3051",
     ])
       expect(replyStretches(t)).toEqual([prose(t)]);
     expect(replyStretches("")).toEqual([]);
@@ -33,6 +38,13 @@ describe("a reply in stretches", () => {
     expect(replyStretches("So:\n```\nC   1.0")).toEqual([prose("So:\n"), held("C   1.0")]);
   });
 
+  it("keeps a line that holds more backticks after its three: words in code, which open nothing", () => {
+    for (const t of ["```CCO```", "The SMILES is:\n```CCO```\nIt boils at 78 degrees.\nIt is polar.", "```CCO``` is ethanol.\nIts isomer is an ether."]) expect(replyStretches(t)).toEqual([prose(t)]);
+    // (inside a file's lines, one of them; and three or more alone hold what is between, as three do)
+    expect(replyStretches("```\n```CCO```\n```\nDone.")).toEqual([held("```CCO```\n"), prose("Done.")]);
+    expect(replyStretches("````\na\n````\nDone.")).toEqual([held("a\n"), prose("Done.")]);
+  });
+
   it("sets apart lines one under the other whose words stand two spaces or more apart, or a tab, or that are a table's rows", () => {
     expect(replyStretches(`Its places:\n${WATER}That is water.`)).toEqual([prose("Its places:\n"), lined(WATER), prose("That is water.")]);
     expect(replyStretches("C\t1.0\nH\t2.0")).toEqual([lined("C\t1.0\nH\t2.0")]);
@@ -43,6 +55,61 @@ describe("a reply in stretches", () => {
     const t = `One.\n\n${WATER}\n- two   three\nfour  five\nsix`;
     expect(replyStretches(t).map((s) => s.text).join("")).toBe(t);
     expect(replyStretches(WATER.replace(/\n/g, "\r\n"))).toEqual([lined(WATER)]);
+  });
+
+  describe("as it comes", () => {
+    /** Every form each line of `text` is given in turn, as it comes `by` characters at a time and once it is whole: "prose", "columns", or none while it is not shown. */
+    const forms = (text: string, by: number) => {
+      const given = text.split("\n").map((): string[] => []);
+      const take = (soFar: string, coming: boolean) => {
+        // (the lines of backticks are not shown: each shown line found after the one before it)
+        const lines = soFar.split("\n");
+        let at = 0;
+        for (const s of replyStretches(soFar, coming))
+          for (const line of s.text.replace(/\n$/, "").split("\n")) {
+            while (lines[at] !== line) at++;
+            const form = s.columns ? "columns" : "prose";
+            if (given[at][given[at].length - 1] !== form) given[at].push(form);
+            at++;
+          }
+      };
+      for (let n = by; n < text.length; n += by) take(text.slice(0, n), true);
+      take(text, true);
+      take(text, false);
+      return given;
+    };
+
+    const BARS = "| Name | mp |\n|------|----|\n| A    | 10 |\n| B    | 20 |";
+
+    it("turns a table's first line alone, once, as its second begins: every other row is a row from its first letter", () => {
+      for (const by of [1, 4]) expect(forms(`${BARS}\n\nThat is all.`, by), `${by}`).toEqual([["prose", "columns"], ["columns"], ["columns"], ["columns"], ["prose"], ["prose"]]);
+    });
+
+    it("turns no line more than once: a table with bars and without, a file's lines, prose, a poem", () => {
+      const texts = {
+        "a table with bars": BARS,
+        "with words right under it": `Two of them:\n${BARS}\nThat is all.`,
+        "without its outer bars": "Name | mp\n---- | --\nA | 10\nB | 20\n\nThat is all.",
+        "without its outer bars, set out by spaces": "Name  | mp\n----  | --\nA     | 10\nB     | 20\nThat is all.",
+        "a file's lines": `Its places:\n${WATER}That is water.`,
+        "prose": "Ethanol is an alcohol. It boils at 78 degrees.\nIt is polar.  It is a base.\n\n1.  first\n2.  second",
+        "a poem": "Rain on glass,\n   light on brass,\n      the slow hours pass.\nO rain,  O rain,\nfall soft,  fall plain.",
+      };
+      for (const [what, text] of Object.entries(texts)) for (const by of [1, 4]) for (const [k, f] of forms(text, by).entries()) expect(f.length, `${what}, line ${k + 1}, by ${by}: ${f.join(" ")}`).toBeLessThanOrEqual(2);
+      // (plain prose and a table of single spaces never turn at all)
+      for (const by of [1, 4]) for (const text of [texts.prose, texts["without its outer bars"]]) expect(new Set(forms(text, by).flat())).toEqual(new Set(["prose"]));
+    });
+
+    it("keeps the last line in the form of the line above it till it has come, and judges it by itself then", () => {
+      expect(replyStretches(`${BARS}\nTh`, true)).toEqual([lined(`${BARS}\nTh`)]);
+      expect(replyStretches(`${BARS}\nThat is all.`)).toEqual([lined(`${BARS}\n`), prose("That is all.")]);
+      // (what a file's lines between backticks were set in says nothing of the line after them)
+      expect(replyStretches("```\na\n```\nTh", true)).toEqual([held("a\n"), prose("Th")]);
+      // (one or two backticks alone may begin a line of three: not shown till it is known)
+      for (const t of ["So:\n`", "So:\n``", "So:\n```"]) expect(replyStretches(t, true)).toEqual([prose("So:\n")]);
+      expect(replyStretches("So:\n`C", true)).toEqual([prose("So:\n`C")]);
+      expect(replyStretches("So:\n``")).toEqual([prose("So:\n``")]);
+    });
   });
 
   it("writes a tab out to the next eighth place", () => {
