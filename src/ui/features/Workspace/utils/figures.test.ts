@@ -302,13 +302,13 @@ describe("a structure read whose atoms have more bonds than they take", () => {
     const { kept, left } = withoutOverBonded(model);
     expect(left).toBe(1);
     expect(kept.atoms.map((a) => a.id)).toEqual([1, 2, 3]);
-    // (the bonds numbered on from the atoms: 4 and 5; the narrow end is the second atom as renumbered, the endpoints renumbered with them)
-    expect(kept.bonds.map((b) => [b.id, b.a, b.b])).toEqual([[4, 1, 2], [5, 2, 3]]);
+    // (the bonds numbered on from the atoms and the groups: 6 and 7; the narrow end is the second atom as renumbered, the endpoints renumbered with them)
+    expect(kept.bonds.map((b) => [b.id, b.a, b.b])).toEqual([[6, 1, 2], [7, 2, 3]]);
     expect(kept.bonds[0].narrow).toBe(2);
     expect(kept.bonds[1].endpoints).toEqual([1, 3]);
-    // (the groups numbered on from the bonds, in the order of their old ids; the parent follows its group)
-    expect(kept.atoms[1].sgroups).toEqual([{ id: 6, type: "MUL", multiplier: 3 }]);
-    expect(kept.atoms[2].sgroups).toEqual([{ id: 7, type: "MUL", multiplier: 2, parent: 6 }, { id: 6, type: "MUL", multiplier: 3 }]);
+    // (the groups numbered on from the atoms, in the order they are met; the parent follows its group)
+    expect(kept.atoms[1].sgroups).toEqual([{ id: 4, type: "MUL", multiplier: 3 }]);
+    expect(kept.atoms[2].sgroups).toEqual([{ id: 5, type: "MUL", multiplier: 2, parent: 4 }, { id: 4, type: "MUL", multiplier: 3 }]);
     // (nothing refers to what is not there)
     const ids = new Set(kept.atoms.map((a) => a.id));
     expect(kept.bonds.every((b) => ids.has(b.a) && ids.has(b.b) && (b.narrow == null || ids.has(b.narrow)) && (b.endpoints ?? []).every((e) => ids.has(e)))).toBe(true);

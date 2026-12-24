@@ -168,6 +168,7 @@ import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { useInstalled } from "../../../../lib/plugins/installed";
 import { createWorkspaceDocument, addMolecule3d } from "../document";
 import { readWorkflow } from "../workflow/saved";
+import { jobsToKeep } from "../workflow/keptJobs";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import { calcLine } from "../../../../lib/calc/output";
 import { heldOutput } from "../../../../lib/calc/asks";
@@ -1914,6 +1915,34 @@ describe("a step that runs a plugin's program", () => {
     await st().lookAtJobs();
     await third;
     expect(st().steps.find((s) => s.id === step)!.ran!.keys).not.toEqual(ran.keys);
+  });
+
+  it("keeps a job's raw outputs in the workspace's file while either of two steps keeps them, one having taken up again what the other's run gave", async () => {
+    const { doc, st, step } = editor();
+    const first = st().runStep(step);
+    await settle();
+    await settle();
+    end(1);
+    await st().lookAtJobs();
+    await first;
+    // (another step, given the same and asking the same: the first's job, not run again)
+    const second = st().addStep("optimise", "tightbind", 20, 0);
+    st().connect({ set: st().sets![0].id }, second);
+    await st().runStep(second);
+    await settle();
+    await settle();
+    await st().lookAtJobs();
+    await settle();
+    expect(asked.started).toHaveLength(1);
+    expect(st().steps.map((s) => s.ran?.jobs)).toEqual([[idOf(1)], [idOf(1)]]);
+    const kept = async () => (await jobsToKeep(doc.getState().steps ?? [], async () => ({ files: [{ name: "work/made.tmp", size: 9, sha256: "0".repeat(64), deflated: 9, role: "raw" }], unread: [] }))).listed.map((f) => f.name);
+    expect(await kept()).toEqual(["work/made.tmp"]);
+    st().keepRawOutputs(step, false);
+    expect(await kept()).toEqual(["work/made.tmp"]);
+    st().keepRawOutputs(second, false);
+    expect(await kept()).toEqual([]);
+    st().keepRawOutputs(step, true);
+    expect(await kept()).toEqual(["work/made.tmp"]);
   });
 
   it("takes a job up again only while it gives what it gave: its files changed since, the step stops on it", async () => {

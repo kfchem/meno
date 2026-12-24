@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { setUpFailed } from "../plugins/failureSaid";
-import { ensurePyEnv, pyEnvReady, removePyEnv, setUpQuestions } from "../pyEnv";
+import { ensurePyEnv, pyEnvReady, removePyEnv, setUpQuestions, SetUpStopped, stopSetUp } from "../pyEnv";
 import { ALL_PLUGINS, anyPluginById, DEPENDS_REFUSED, manifestOf, pluginName, pluginsUsedBy, pluginsUsing, READERS, runs, type Plugin, type PythonPlugin, type ReaderPlugin } from "./catalog";
 import { askToConnectAll, type ConsentRequest } from "../net/network";
 import { registerKinds } from "../io/kinds";
@@ -240,7 +240,8 @@ async function addOne(p: Plugin, askedWithOthers?: readonly ConsentRequest[]): P
       const why = setUpFailed(p.name, e);
       setState(p.id, "absent", why);
       // (said where it is known to have failed: never left to what the state seems to have done)
-      for (const tell of failed) tell(p, why);
+      // (one the person stopped is no failure to tell them of)
+      if (!(e instanceof SetUpStopped)) for (const tell of failed) tell(p, why);
       throw e;
     }
   });
@@ -272,6 +273,12 @@ export function skipSetUp(p: Plugin): void {
   const before = settingUp();
   const name = before ? (anyPluginById(before)?.name ?? before) : null;
   setState(p.id, "absent", `${p.name} was not added: skipped${name ? ` while it waited for ${name}'s set-up` : ""}.`);
+}
+
+/** A plugin's set-up stopped, wherever it is: one that waits taken out of the line (`skipSetUp`), one under way ended (lib/pyEnv `stopSetUp`). Done once it has ended. */
+export async function stopAdding(p: Plugin): Promise<void> {
+  skipSetUp(p);
+  if (runs(p)) await stopSetUp(p.profile);
 }
 
 /** The plugin whose set-up runs now, where one does: what one waiting waits for. */

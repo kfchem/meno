@@ -170,13 +170,17 @@ export function withGroups(input: IdentityInput, part: Model): IdentityInput {
  * *Expand abbreviation* lays it out: only what each configuration says is
  * read from where atoms are, and turned whole a group's say the same - a
  * group it holds turned, as there, by as much as its bond out has turned
- * since. A centre whose arrangement a label does not say (SF4Cl's S) is
- * marked "not given", as there (./arrangementsMarked `labelsMarked`). A
- * label Meno does not know stays as it is. `from`, where given, is told
- * each atom drawn out of a label, by its id, the label's atom's id: the
- * atom it is drawn in on the page. `before`: as Meno read a label before
- * it did either - for what an older file's keys were made with
- * (utils/arrangementsSettled).
+ * since. A label Meno does not know stays as it is. What a label does not
+ * say is not read of the atoms it is drawn out as: a centre whose
+ * arrangement it leaves unsaid (SF4Cl's S) is marked "not given", as there
+ * (./arrangementsMarked `labelsMarked`), and a double bond into a label -
+ * NBoc on a C=N - states no E or Z: the label shows no side, and the group
+ * lies on one only because it has to lie somewhere; but a group the label
+ * holds as it was drawn (`abbrev`) keeps the side it was drawn on. `from`,
+ * where given, is told each atom drawn out of a label, by its id, the
+ * label's atom's id: the atom it is drawn in on the page. `before`: as Meno
+ * read a label before it did any of this - for what an older file's keys
+ * were made with (utils/arrangementsSettled).
  */
 export function labelsDrawnOut(part: Model, from?: Map<number, number>, before = false): Model {
   if (!part.atoms.some((a) => a.abbrev || !isElementSymbol(a.el))) return part;
@@ -184,6 +188,8 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before =
   const atoms: Model["atoms"] = [];
   const bonds: Model["bonds"] = [...part.bonds];
   const untold = new Set<number>();
+  // (the atoms a label Meno has the group of was drawn out at)
+  const laidOut = new Set<number>();
   for (const a of part.atoms) {
     const bond = part.bonds.find((b) => b.a === a.id || b.b === a.id);
     const other = bond && part.atoms.find((x) => x.id === (bond.a === a.id ? bond.b : bond.a));
@@ -215,6 +221,7 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before =
       continue;
     }
     const head = s.attach[0] ?? 0;
+    if (!a.abbrev) laidOut.add(a.id);
     const ids = s.atoms.map((_, k) => (k === head ? a.id : next--));
     for (const id of ids) if (id !== a.id) from?.set(id, a.id);
     // (a group held: turned to where its bond out goes now, as document `expandAbbreviation` turns it)
@@ -229,7 +236,13 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before =
       bonds.push({ ...rest, id: next--, a: ids[a1], b: ids[a2], stereo: b.stereo ?? "none", ...(narrow != null ? { narrow: ids[narrow] } : {}), ...(endpoints ? { endpoints: endpoints.map((e) => ids[e]) } : {}) } as Model["bonds"][number]);
     }
   }
-  return before ? { atoms, bonds } : labelsMarked({ atoms, bonds }, untold);
+  if (before) return { atoms, bonds };
+  // (between atoms of carbon and nitrogen, whose double bonds have an E and a Z: a sulfoximine's or a phosphazene's S=N or P=N has none,
+  //  and a mark on it would leave the centre at its S or P unread)
+  const into = bonds.some((b) => b.order === 2 && b.id >= 0 && (laidOut.has(b.a) || laidOut.has(b.b)));
+  const sided = new Set(into ? atoms.flatMap((a) => (["C", "N"].includes(readAs(a)) ? [a.id] : [])) : []);
+  const opened = into ? bonds.map((b) => (b.order === 2 && (laidOut.has(b.a) || laidOut.has(b.b)) && sided.has(b.a) && sided.has(b.b) && b.id >= 0 ? { ...b, stereo: "either" as const } : b)) : bonds;
+  return labelsMarked({ atoms, bonds: opened }, untold);
 }
 
 /** A label of one element and its H, either way round - OH, HO, SH, NH2, H2N - as the element and the count; null for any other. */

@@ -5,6 +5,7 @@ import { shapesOf } from "./drawn";
 import { arrowMeasures, arrowPieces, type ArrowForm } from "../chem/reactionArrow";
 import { MENO } from "../chem/style";
 import { measured } from "../../testing/timeouts";
+import { stepsOf } from "../../testing/steps";
 import aldol from "./fixtures/aldol-rdkitrxn.json";
 import dielsAlder from "./fixtures/diels-alder-rdkitrxn.json";
 import esterification from "./fixtures/esterification-rdkitrxn.json";
@@ -586,11 +587,14 @@ describe("a figure of a great many lines", () => {
   const dots = (n: number) => Array.from({ length: n }, (_, k) => ({ fill: null, stroke: "#000000ff", width: 0.3, d: [["M", 10 + (k % 400) * 0.6, 50 + Math.floor(k / 400) * 0.6], ["L", 10.05 + (k % 400) * 0.6, 50 + Math.floor(k / 400) * 0.6]] }) as FigurePath);
 
   it("is read as nothing past the most lines a structure has - quickly, a chart's or a spectrum's", () => {
-    const t = performance.now();
-    const read = readScheme({ paths: dots(MOST_LINES + 1000), letters: [], pictures: [] });
-    expect(read.tooMany).toBe(true);
-    expect(read.figure.atoms).toHaveLength(0);
-    expect(performance.now() - t).toBeLessThan(5000);
+    const paths = dots(MOST_LINES + 1000);
+    let read: SchemeRead | undefined;
+    const steps = stepsOf(() => (read = readScheme({ paths, letters: [], pictures: [] })));
+    expect(read!.tooMany).toBe(true);
+    expect(read!.figure.atoms).toHaveLength(0);
+    // (counted, not timed: a busy machine is slow, not wrong. Some 56 calls a line to find the lines and give up; the lines each
+    //  looked over against each other, to find the bond's length, take millions)
+    expect(steps).toBeLessThan(150 * (MOST_LINES + 1000));
   });
 
   it("is read as ever under it", () => {

@@ -4644,10 +4644,10 @@ function depthsOf(atoms: Atom[], bonds: Bond[]): (i: number) => number | undefin
   return (i) => atoms[i]?.z ?? worked.get(i);
 }
 
-/** The drawing's atoms and `drawn` bonds as the one reader takes them (lib/layout/drawn): each atom's H as its bonds leave them, each wedge by its narrow end. */
+/** The drawing's atoms and `drawn` bonds as the one reader takes them (lib/layout/drawn): each atom's H as its bonds leave them, each wedge by its narrow end, a hydrogen bond said to be one - no bond of the structure, counted at neither end. */
 function drawnOf(atoms: Atom[], drawn: Bond[]): { atoms: DrawnAtom[]; bonds: DrawnBond[] } {
   const orderSum = new Map<number, number>();
-  for (const b of drawn) for (const i of [b.a1, b.a2]) orderSum.set(i, (orderSum.get(i) ?? 0) + (b.dative ? 0 : b.order));
+  for (const b of drawn) for (const i of [b.a1, b.a2]) orderSum.set(i, (orderSum.get(i) ?? 0) + (b.dative || b.hydrogen ? 0 : b.order));
   // (each atom's bonds to metals, of that sum: as the page counts its H)
   const toMetals = new Map<number, number>();
   for (const b of drawn)
@@ -4655,7 +4655,7 @@ function drawnOf(atoms: Atom[], drawn: Bond[]): { atoms: DrawnAtom[]; bonds: Dra
       [b.a1, b.a2],
       [b.a2, b.a1],
     ])
-      if (metal.has(atoms[j]?.el ?? "")) toMetals.set(i, (toMetals.get(i) ?? 0) + (b.dative ? 0 : b.order));
+      if (metal.has(atoms[j]?.el ?? "")) toMetals.set(i, (toMetals.get(i) ?? 0) + (b.dative || b.hydrogen ? 0 : b.order));
   const deg = degreeMap(drawn);
   return {
     atoms: atoms.map((a, i) => ({
@@ -4672,6 +4672,7 @@ function drawnOf(atoms: Atom[], drawn: Bond[]): { atoms: DrawnAtom[]; bonds: Dra
       order: b.order,
       ...(b.stereo === "up" || b.stereo === "down" ? { wedge: { narrow: wedgeNarrowAtom(b, deg), stereo: b.stereo } } : {}),
       ...(b.stereo === "wavy" ? { either: true } : {}),
+      ...(b.hydrogen ? { hydrogen: true } : {}),
     })),
   };
 }

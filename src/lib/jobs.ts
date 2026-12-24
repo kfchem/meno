@@ -7,7 +7,7 @@
  * fit what Settings lets jobs use; each has its log, and a record of how it
  * ended.
  */
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { CalculationSettings } from "./settings/appSettings";
 import { runnerOf } from "./runners";
 
@@ -109,27 +109,35 @@ export const jobFolder = (id: string) => runnerOf(id).folder(id);
 export type KeptRole = "input" | "read" | "log" | "raw";
 /** A job's file a workspace may keep: its name in the job's folder (`work/...`, `log.txt`, `after.txt`), size, SHA-256, about how much it comes to deflated, and what it is to the job - `unsure` where the job never said (made by an older Meno). */
 export type KeptJobFile = { name: string; size: number; sha256: string; deflated: number; role: KeptRole; unsure?: true };
-/** A job's files a workspace may keep, where its folder is on this computer; null where it is not. */
-export const jobKept = (id: string) => invoke<KeptJobFile[] | null>("job_kept", { id });
+/** A file in a job's folder that could not be read as it was listed - another program holds it, say - or a folder in it that could not be looked through (`folder`; `size` none, as where it is not known, and its `role` says nothing): never one that is gone. */
+export type UnreadJobFile = { name: string; size: number | null; role: KeptRole; folder?: true };
+/** What a job's folder gives a workspace's file to keep (src-tauri keptjobs.rs `kept_files`): its files, and those there that could not be read; and whether it holds more than Meno looks at (`more`), files of it then in neither list. */
+export type JobFolderFiles = { files: KeptJobFile[]; unread: UnreadJobFile[]; more?: true };
+/** A job's files a workspace may keep, and those that could not be read, where its folder is on this computer; null where it is not. `also`: the names of those a workspace's file has of it, looked for by name where the folder holds more than Meno looks at. */
+export const jobKept = (id: string, also: readonly string[] = []) => invoke<JobFolderFiles | null>("job_kept", { id, also });
 /** A file the page may read, as it is now: its size, and when it was last written (ms); none where it is not there or may not be read (src-tauri keptjobs.rs `file_now`). */
 export const fileNow = (path: string) => invoke<{ size: number; mtime: number | null } | null>("file_now", { path });
 /** A job file a save keeps whose job's folder the page did not find (src-tauri keptjobs.rs `job_files_where`): by its SHA-256, its job, its name and size there, and the workspace files to look in first (`from`). */
 export type AskedJobFile = { sha256: string; job: string; name: string; size: number; from: string[] };
-/** Where Meno found one: in the workspace file `from`, or - none said - in its job's folder. */
+/** Where Meno found one: in the workspace file `from` (through the place `via`, where it is a copy kept beside one), or - none said - in its job's folder, or the one it was written back out to. */
 export type FoundJobFile = { from?: string; via?: string };
 /**
  * Where Meno finds each job file `asked` for a save to `target` - none for
  * one it finds nowhere: in the files each names, `target` as it is now, a
- * copy kept beside any of them, its job's folder; each where `whole` read
- * whole and checked by its SHA-256, else by its name and size alone.
+ * copy kept beside any of them, its job's folder, or the one it was written
+ * back out to; each where `whole` read whole and checked by its SHA-256,
+ * else by its name and size alone.
  */
 export const jobFilesWhere = (target: string, asked: readonly AskedJobFile[], whole: boolean) => invoke<(FoundJobFile | null)[]>("job_files_where", { target, asked, whole });
 /** One of a workspace's own files a save keeps - an output, a text, a PDF, a picture - asked for by its SHA-256: its size, where known without reading it; an output's own file, where it was read from (`at`); whether it is a PDF Meno may hold (`pdf`). */
-export type AskedKeptFile = { sha256: string; size?: number; at?: string; pdf?: boolean };
+/** Or a step's job (`of`, its SHA-256 then none): what the file saved over keeps of it, asked of that file alone (`KeptFilesWhere`'s `named`). */
+export type AskedKeptFile = { sha256: string; size?: number; at?: string; pdf?: boolean; of?: string };
 /** Where Meno finds one: in the workspace file `from` (through the place `via`, where it is a copy kept beside one), its own file where it was (`at`), or where Meno holds its PDFs (`pdf`); its size, and about what it comes to in a workspace's file (`packed`). */
 export type FoundKeptFile = { from?: string; via?: string; at?: true; pdf?: true; size: number; packed: number };
-/** Where Meno finds each, and whether the file last saved to may still hold something of one found nowhere, or of a step's job file the save has from nowhere (`holds`). */
-export type KeptFilesWhere = { found: (FoundKeptFile | null)[]; holds: boolean };
+/** Where Meno finds each, and whether the file last saved to may still hold something of one found nowhere, or of a step's job file the save has from nowhere (`holds`); and each file it has of the steps' jobs asked of, as its own records name it, and each job's file in it that none of them names (`named`). */
+export type KeptFilesWhere = { found: (FoundKeptFile | null)[]; holds: boolean; named?: NamedJobFile[] };
+/** A step's job file a workspace's file has, as its own record of the job names it: its name in the job's folder, what it is to the job, its size and its SHA-256 - of no job, and nothing to it, where no record names it. */
+export type NamedJobFile = { job: string; name: string; role: KeptRole | ""; size: number; sha256: string };
 /**
  * Where Meno finds each of a workspace's own files `asked` for a save to
  * `target` (keptjobs.rs `kept_files_where`): in the files the page names
@@ -145,17 +153,21 @@ export const keptFilesWhere = (target: string, saved: string | null, places: rea
 export const stageJobFile = async (save: string, sha256: string, bytes: Uint8Array): Promise<void> => void (await invoke("job_file_staged", bytes, { headers: { save, sha256 } }));
 /** The job files set down for the save `save` taken away: a save that was not written (keptjobs.rs `job_files_unstaged`). */
 export const unstageJobFiles = (save: string) => invoke<void>("job_files_unstaged", { save });
+/** A copy of the workspace file at `path` made by Meno for the session, as the page read it and with each of `files` in it, and where it is (src-tauri openedcopy.rs); none where none was made, or the page has no Meno behind it. */
+export const openedKept = async (path: string, size: number, mtime: number | null, files: readonly { sha256: string; size: number }[]): Promise<string | null> => (isTauri() ? invoke<string>("opened_kept", { path, size, mtime, files }).catch(() => null) : null);
 export type WrittenBack = { work: string; differs: boolean };
 /**
  * A file a workspace kept of the job `id` written back out (src-tauri
  * keptjobs.rs `job_write_back`): read by Meno from the workspace's file it
- * was opened from (`from`, a path), or else sent as its bytes. Where its
- * work folder is; and whether a file there that is not it was left as it is.
+ * was opened from (`from`, a path), or a copy kept beside one (`via`), or
+ * else sent as its bytes - or as none (`there`), only one written back out
+ * before told of. Where its work folder is; and whether a file there that
+ * is not it was left as it is.
  */
-export const writeJobBack = (id: string, name: string, sha256: string, source: { from: string } | { bytes: Uint8Array }) =>
+export const writeJobBack = (id: string, name: string, sha256: string, source: { from: string; via?: string } | { bytes: Uint8Array } | { there: true }) =>
   "from" in source
-    ? invoke<WrittenBack>("job_write_back", new Uint8Array(), { headers: { job: id, name, sha256, from: encodeURIComponent(source.from) } })
-    : invoke<WrittenBack>("job_write_back", source.bytes, { headers: { job: id, name, sha256 } });
+    ? invoke<WrittenBack>("job_write_back", new Uint8Array(), { headers: { job: id, name, sha256, from: encodeURIComponent(source.from), ...(source.via ? { via: encodeURIComponent(source.via) } : {}) } })
+    : invoke<WrittenBack>("job_write_back", "bytes" in source ? source.bytes : new Uint8Array(), { headers: { job: id, name, sha256 } });
 /** Asks a job to stop: its program, and everything it started - or, waiting, it never starts. */
 export const stopJob = (id: string) => runnerOf(id).stop(id);
 /** Asks a job alone to stop - as `stopJob`, but recorded failed, "stopped by you" (`STOPPED_ALONE`): its step goes on, bringing in what its other jobs gave. */
