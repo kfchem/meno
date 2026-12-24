@@ -489,15 +489,16 @@ describe("clean_up: what it keeps, what it takes by a part, and what it refuses"
   ])("leaves a ring %s drawn, its group with it", async (_what, ring) => {
     // (ethyl tosylate: its O 3, S 4, the ring 7 to 10, 12 and 13)
     const m = await awry("CCOS(=O)(=O)c1ccc(C)cc1");
-    for (const put of [{}, ring]) {
+    const none: { ringFills?: Record<string, string>; aromaticRings?: Record<string, boolean> } = {};
+    for (const put of [none, { ...none, ...ring }]) {
       const p = page(m);
       p.doc.reset({ ...p.doc.getState(), ...put });
       await p.cleanUpCalled({ ids: ["structure:1"], options: { labels: "byName" } });
       const { model, ringFills, aromaticRings } = p.doc.getState();
-      const kept = "ringFills" in put || "aromaticRings" in put;
+      const kept = !!put.ringFills || !!put.aromaticRings;
       expect(model.atoms.some((a) => a.el === "OTs")).toBe(!kept);
       expect(ringThere(model, "7-8-9-10-12-13")).toBe(kept);
-      if (kept) expect({ ...ringFills, ...aromaticRings }).toEqual({ ...("ringFills" in put ? put.ringFills : {}), ...("aromaticRings" in put ? put.aromaticRings : {}) });
+      if (kept) expect({ ...ringFills, ...aromaticRings }).toEqual({ ...put.ringFills, ...put.aromaticRings });
     }
   });
 
