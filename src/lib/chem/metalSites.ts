@@ -3,8 +3,9 @@
  * atoms stands at the metal, where the molecule has a bond to one of several alike, and what that bond is to the atom laid there. Pure.
  *
  * - **Which atom stands there** (`metalCost`). Of atoms alike, the one written to bind it: the larger minus charge, then an unpaired
- *   electron, then a pair and no charge, last a plus charge or nothing to lend - phenylpyridine's carbanion on its iridium, a
- *   carboxylate's O- on its zinc. Of atoms that all stand at metals, the larger minus charge where the bonds are the shorter or the more
+ *   electron, then a pair and no charge, then a pi bond or an empty orbital, last nothing to lend and nothing to take with -
+ *   phenylpyridine's carbanion on its iridium, a carboxylate's O- on its zinc, an allyl cation's C+ on its palladium and not the methyl
+ *   beside it. Of atoms that all stand at metals, the larger minus charge where the bonds are the shorter or the more
  *   (`sitesOf`): vanadyl's oxide is the oxygen at 1.6 angstroms, not a water's at 2.0; a bridging one, that between the two irons.
  * - **What the bond is** (`bondAt`). An atom with a lone pair lends it, and so does one of a C=C that the metal stands over, or that is held
  *   beside the other. An atom that has none, but a pi bond or an empty orbital that faces the metal, is bonded too where the atom beside it
@@ -46,8 +47,12 @@ const AT_METAL = 10;
 /** And, for each step, what a site stronger by a factor of e is worth: of two alike at metals, a bond shorter by 0.15 angstroms says plainly which has the charge (`LENGTHS_TELL`, ./ordersFromSmiles). */
 const BY_STRENGTH = 1.25;
 
-/** How much an atom is written to bind a metal, in steps: each minus charge one; none to lend, one less; an unpaired electron, and then the fewer hydrogens, between atoms alike in both. */
-const claim = (w: Written) => -w.charge - (w.lends ? 0 : 1) + (w.radical ? 0.3 : 0) - 0.05 * w.hs;
+/**
+ * How much an atom is written to bind a metal, in steps: each minus charge one, each plus charge one less; none to lend, one less - half of
+ * one, where it has a pi bond or an empty orbital to bond with, its plus charge then being that orbital and counted no more; an unpaired
+ * electron, and then the fewer hydrogens, between atoms alike in these.
+ */
+const claim = (w: Written) => (w.lends ? -w.charge : w.open ? -0.5 : -w.charge - 1) + (w.radical ? 0.3 : 0) - 0.05 * w.hs;
 
 /** What it costs to lay each atom of the SMILES on one of the molecule's, by where the metals stand (`sites`): nothing on one that holds none. */
 export function metalCost(written: readonly Written[], sites: readonly (number | null)[]): (i: number, k: number) => number {

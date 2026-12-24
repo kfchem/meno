@@ -5,6 +5,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import { addMolecule3d, createWorkspaceDocument } from "../document";
 import type { Molecule3D } from "../store/types";
 import { stillUnknown } from "../utils/completeness";
+import { readCarried3D } from "../utils/copyPaste";
 import type { Component } from "../../../../lib/chem/ccd";
 import { byLengths } from "../../../../testing/byLengths";
 import { addHydrogensAsChosen, protonatedSpecies, protonationOf } from "./protonate";
@@ -222,22 +223,80 @@ describe("a molecule in 3D's bond orders, sought from its shape", () => {
     expect((await refusal("  CC(=O)[O-] ")).place).toEqual({ at: 6, length: 4 });
   });
 
-  it("from a SMILES with unpaired electrons: kept, and no hydrogen asked for in their place", async () => {
-    /** A molecule of a file without hydrogens, given a SMILES and then its hydrogens as its card starts: its unpaired electrons, how many hydrogens are asked for on each atom, and its multiplicity. */
-    const asRadical = async (atoms: string, bonds: string, smiles: string) => {
+  /** A molecule of a file without hydrogens, given a SMILES and then its hydrogens as its card starts: its unpaired electrons, how many hydrogens are asked for on each atom, and its multiplicity. */
+  const asRadical = async (atoms: string, bonds: string, smiles: string) => {
+    const { store, molecule } = editor({ ...byLengths(atoms, bonds), at: { x: 0, y: 0 }, bondOrders: "unknown" });
+    await ordersFromSmiles(store, molecule().id, null, smiles);
+    const p = protonationOf(molecule(), null)!;
+    const chosen = { forms: p.start, charges: new Map<number, number>() };
+    let hydrogens: unknown = null;
+    answers.add_hydrogens = (args) => {
+      hydrogens = args.hydrogens;
+      throw new Error("counted");
+    };
+    await addHydrogensAsChosen(store, p, chosen).catch(() => {});
+    const species = protonatedSpecies(p, chosen);
+    return { radicals: molecule().atoms.flatMap((a, i) => (a.radical ? [`${a.el}${i + 1} ${a.radical}`] : [])), hydrogens: (hydrogens as number[] | null)?.join(" "), multiplicity: "multiplicity" in species ? species.multiplicity : species.why };
+  };
+
+  /** A ring of `n` atoms from `from` on, its bonds `d` long, each atom `far` from the metal. */
+  const cyclo = (n: number, from: number, d: number, metal: number, far: number) =>
+    Array.from({ length: n }, (_, k) => `${from + k}-${from + ((k + 1) % n)}:${d} ${from + k}-${metal}:${far}`).join(" ");
+
+  it("from a SMILES, carbons at a metal: as many hydrogens as the SMILES gives each, whatever the way it writes the bond", async () => {
+    const at = async (atoms: string, bonds: string, smiles: string) => (await asRadical(atoms, bonds, smiles)).hydrogens;
+    // (ferrocene: its rings anions, radicals of two double bonds, or five carbons each short of a hydrogen; one electron taken from it leaves one unpaired)
+    const rings = ["C C C C C C C C C C Fe", `${cyclo(5, 1, 1.42, 11, 2.05)} ${cyclo(5, 6, 1.42, 11, 2.05)}`] as const;
+    for (const smiles of ["[Fe+2].[CH-]1C=CC=C1.[CH-]1C=CC=C1", "[Fe+2].c1cc[cH-]c1.c1cc[cH-]c1", "[Fe].[CH]1C=CC=C1.[CH]1C=CC=C1", `[Fe].${"[CH]1[CH][CH][CH][CH]1.".repeat(2).slice(0, -1)}`])
+      expect(await asRadical(...rings, smiles), smiles).toEqual({ radicals: [], hydrogens: "1 1 1 1 1 1 1 1 1 1 0", multiplicity: 1 });
+    expect((await asRadical(...rings, "[Fe+].[CH]1C=CC=C1.[CH]1C=CC=C1")).multiplicity).toBe(2);
+    // (ethene on platinum, the allyl anion on palladium, benzene on chromium, tropylium on molybdenum, pyridine by its whole ring)
+    expect(await at("C C Pt", "1-2:1.40 1-3:2.15 2-3:2.15", "[Pt].C=C")).toBe("2 2 0");
+    expect(await at("C C C Pd", "1-2:1.39 2-3:1.39 1-4:2.13 2-4:2.12 3-4:2.13", "[Pd+2].[CH2-]C=C")).toBe("2 1 2 0");
+    expect(await at("C C C C C C Cr", cyclo(6, 1, 1.41, 7, 2.15), "[Cr].c1ccccc1")).toBe("1 1 1 1 1 1 0");
+    expect(await at("C C C C C C C Mo", cyclo(7, 1, 1.4, 8, 2.35), "[Mo].[CH+]1C=CC=CC=C1")).toBe("1 1 1 1 1 1 1 0");
+    expect(await at("N C C C C C Cr", cyclo(6, 1, 1.4, 7, 2.15), "[Cr].n1ccccc1")).toBe("0 1 1 1 1 1 0");
+    // (butyllithium; a methyl, a vinyl, an acetylide on zinc, and formaldehyde side-on on nickel)
+    for (const smiles of ["[Li+].[CH2-]CCC", "[Li].[CH2]CCC", "[Li]CCCC"]) expect(await at("Li C C C C", "1-2:2.1 2-3:1.53 3-4:1.53 4-5:1.53", smiles), smiles).toBe("0 2 2 2 3");
+    for (const smiles of ["[Zn+2].[CH3-].[CH3-]", "[Zn].[CH3].[CH3]", "C[Zn]C"]) expect(await at("Zn C C", "1-2:1.95 1-3:1.95", smiles), smiles).toBe("0 3 3");
+    // (a methyl across two aluminiums)
+    for (const smiles of ["[Al].[Al].[CH3]", "[Al+3].[Al+3].[CH3-]"]) expect(await at("Al C Al", "1-2:2.15 2-3:1.95", smiles), smiles).toBe("0 3 0");
+    expect(await at("Zn C C", "1-2:1.98 2-3:1.33", "[Zn+2].[CH-]=C")).toBe("0 1 2");
+    expect(await at("Zn C C", "1-2:1.95 2-3:1.20", "[Zn+2].[C-]#C")).toBe("0 0 1");
+    expect(await at("Ni C O", "1-2:1.95 2-3:1.32 1-3:1.90", "[Ni].C=O")).toBe("0 2 0");
+  });
+
+  it("from a SMILES, carbon monoxide, an isocyanide and a carbene at a metal: no hydrogen on the carbon, as the SMILES has it, and kept so in the file", async () => {
+    const none = async (atoms: string, bonds: string, smiles: string) => {
       const { store, molecule } = editor({ ...byLengths(atoms, bonds), at: { x: 0, y: 0 }, bondOrders: "unknown" });
       await ordersFromSmiles(store, molecule().id, null, smiles);
-      const p = protonationOf(molecule(), null)!;
-      const chosen = { forms: p.start, charges: new Map<number, number>() };
-      let hydrogens: unknown = null;
-      answers.add_hydrogens = (args) => {
-        hydrogens = args.hydrogens;
-        throw new Error("counted");
-      };
-      await addHydrogensAsChosen(store, p, chosen).catch(() => {});
-      const species = protonatedSpecies(p, chosen);
-      return { radicals: molecule().atoms.flatMap((a, i) => (a.radical ? [`${a.el}${i + 1} ${a.radical}`] : [])), hydrogens: (hydrogens as number[] | null)?.join(" "), multiplicity: "multiplicity" in species ? species.multiplicity : species.why };
+      return { on: (await asRadical(atoms, bonds, smiles)).hydrogens, valence: molecule().atoms.map((a) => a.valence ?? "-").join(" "), read: readCarried3D(JSON.parse(JSON.stringify(molecule())))!.atoms.map((a) => a.valence ?? "-").join(" ") };
     };
+    const carbonyl = ["Fe C O", "1-2:1.80 2-3:1.15"] as const;
+    expect(await none(...carbonyl, "[Fe+2].[C]=O")).toEqual({ on: "0 0 0", valence: "- 2 -", read: "- 2 -" });
+    expect(await none(...carbonyl, "[Fe+2].[C-]#[O+]")).toEqual({ on: "0 0 0", valence: "- - -", read: "- - -" });
+    // (formaldehyde held by its carbon alone, which the card says: two, as its SMILES has them)
+    expect((await none("Fe C O", "1-2:1.80 2-3:1.21", "[Fe+2].C=O")).on).toBe("0 2 0");
+    expect((await none("Fe C N C", "1-2:1.85 2-3:1.16 3-4:1.43", "[Fe+2].[C-]#[N+]C")).on).toBe("0 0 0 3");
+    expect(await none("Ag C N C C N C C", "1-2:2.08 2-3:1.36 3-4:1.39 4-5:1.34 5-6:1.39 6-2:1.36 3-7:1.46 6-8:1.46", "[Ag+].[C]1N(C)C=CN1C")).toEqual({ on: "0 0 0 1 1 0 3 3", valence: "- 2 - - - - - -", read: "- 2 - - - - - -" });
+    // (and a SMILES of other hydrogens after it: its word)
+    const { store, molecule } = editor({ ...byLengths("Ni C O", "1-2:1.95 2-3:1.32 1-3:1.90"), at: { x: 0, y: 0 }, bondOrders: "unknown" });
+    await ordersFromSmiles(store, molecule().id, null, "[Ni].[C]=O");
+    expect(molecule().atoms[1].valence).toBe(2);
+    await ordersFromSmiles(store, molecule().id, null, "[Ni].C=O");
+    expect(molecule().atoms[1].valence).toBeUndefined();
+  });
+
+  it("from a SMILES with unpaired electrons at a metal: shared with it, the multiplicity as of the same complex written with charges", async () => {
+    const zinc = ["Zn C C", "1-2:1.95 1-3:1.95"] as const;
+    for (const smiles of ["[Zn].[CH3].[CH3]", "[Zn+2].[CH3-].[CH3-]", "C[Zn]C"]) expect(await asRadical(...zinc, smiles), smiles).toEqual({ radicals: [], hydrogens: "0 3 3", multiplicity: 1 });
+    for (const smiles of ["[Li].[CH3]", "[Li+].[CH3-]", "[Li]C"]) expect(await asRadical("Li C", "1-2:2.1", smiles), smiles).toEqual({ radicals: [], hydrogens: "0 3", multiplicity: 1 });
+    // (an odd count stays odd; an unpaired electron on an atom beside the one at the metal stays there)
+    expect(await asRadical("Fe C O", "1-2:1.80 2-3:1.15", "[Fe+2].[C]#[O+]")).toEqual({ radicals: [], hydrogens: "0 0 0", multiplicity: 2 });
+    expect(await asRadical("Li C C", "1-2:2.1 2-3:1.50", "[Li+].[CH2-][CH2]")).toEqual({ radicals: ["C3 doublet"], hydrogens: "0 2 2", multiplicity: 2 });
+  });
+
+  it("from a SMILES with unpaired electrons: kept, and no hydrogen asked for in their place", async () => {
     // (TEMPO, and its hydroxylamine: one H on the O)
     const tempo = ["C C C C C C C C N C O", "1-2:1.53 2-3:1.53 3-4:1.52 4-5:1.52 5-6:1.52 6-7:1.53 6-8:1.53 6-9:1.49 2-9:1.49 2-10:1.53 9-11:1.28"] as const;
     expect(await asRadical(...tempo, "CC1(C)CCCC(C)(C)N1[O]")).toEqual({ radicals: ["O11 doublet"], hydrogens: "3 0 2 2 2 0 3 3 0 3 0", multiplicity: 2 });

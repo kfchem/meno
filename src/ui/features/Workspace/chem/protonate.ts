@@ -12,7 +12,7 @@
  * changed, and why is said.
  */
 import { create } from "zustand";
-import { chargeText, mostBonds } from "../../../../lib/chem/molecule";
+import { chargeText, COORDINATION_BOND, mostBonds } from "../../../../lib/chem/molecule";
 import { chemWorker } from "../../../../lib/roles/worker";
 import { componentsNamed } from "../../../../lib/net/components";
 import { hydrogensFromComponent, type GivenHydrogen, type ResidueAtom } from "../../../../lib/chem/ccdHydrogens";
@@ -89,6 +89,24 @@ function bondsRound(m: Molecule3D, all: readonly number[], own: number, bonds: r
   });
 }
 
+/**
+ * How many bonds and hydrogens an atom of a part (`k`, of `all`) has in all, where its element and its charge do not say it: as its SMILES
+ * gave it (`by`); else two, of a carbon that lends a metal a pair of its own, as a drawing counts it (lib/chem/perception/hydrogens
+ * `valenceOrder`): a carbene's, carbon monoxide's, a phenyl's. Not of one whose pair is a bond's: whose double bond the metal has the other
+ * atom of too, a C=C's, or that has three bonds and beside it another atom the metal has, a benzene ring's. A file's own valences are not
+ * asked: some write for every atom that it has no hydrogens but those the file has.
+ */
+function valenceOf(m: Molecule3D, all: readonly number[], bonds: readonly ProtonBond[], k: number, by: OrdersBy): number | undefined {
+  const a = m.atoms[all[k]];
+  if (by === "assigned") return a.valence;
+  if (a.el !== "C" || a.charge || a.radical || !bonds.some((b) => b.order === COORDINATION_BOND && b.a1 === k)) return undefined;
+  const lentTo = (i: number) => bonds.flatMap((b) => (b.order === COORDINATION_BOND && b.a1 === i ? [b.a2] : []));
+  const metals = lentTo(k);
+  const others = bonds.flatMap((b) => (b.order !== COORDINATION_BOND && b.order !== HYDROGEN_BOND && (b.a1 === k || b.a2 === k) ? [{ to: b.a1 === k ? b.a2 : b.a1, order: b.order }] : []));
+  const sum = others.reduce((n, b) => n + b.order, 0);
+  return others.some((b) => (sum > 2 || b.order > 1) && lentTo(b.to).some((j) => metals.includes(j))) ? undefined : 2;
+}
+
 /** How the part of a molecule `atom` is in - all of it, or a PDB entry's ligand - can be protonated; none where it cannot be given hydrogens (chem/bondOrders `canAddHydrogens`). */
 export function protonationOf(m: Molecule3D, atom: number | null): Protonation | null {
   const atoms = partOf(m, atom);
@@ -97,8 +115,12 @@ export function protonationOf(m: Molecule3D, atom: number | null): Protonation |
   const round = roundOf(m, atoms);
   const all = [...atoms, ...round];
   const own = atoms.map((_, k) => k);
-  const partAtoms = all.map((i) => ({ el: m.atoms[i].el, ...(m.atoms[i].charge ? { charge: m.atoms[i].charge } : {}), ...(m.atoms[i].radical ? { radical: m.atoms[i].radical } : {}) }));
   const given = boundAmong(m, all);
+  const by = ordersByOf(m, atoms);
+  const partAtoms = all.map((i, k) => {
+    const valenceSet = valenceOf(m, all, given, k, by);
+    return { el: m.atoms[i].el, ...(m.atoms[i].charge ? { charge: m.atoms[i].charge } : {}), ...(m.atoms[i].radical ? { radical: m.atoms[i].radical } : {}), ...(valenceSet != null ? { valenceSet } : {}) };
+  });
   const counted = bondsRound(m, all, atoms.length, given);
   // (aromatic bonds as single and double - its nitrogens' hydrogens as few as Hückel's rule leaves, which of them the file does not say: lib/chem/kekulize)
   const aromatic = counted.some((b) => b.order === AROMATIC_BOND);
@@ -110,7 +132,6 @@ export function protonationOf(m: Molecule3D, atom: number | null): Protonation |
   // (an entry's atoms by their names in it; any other's by element and number: N3)
   const labels = atoms.map((i) => m.biopolymer?.names[i] || `${m.atoms[i].el}${i + 1}`);
   const sites = protonationSites(part.atoms, part.bonds, (k) => labels[k], own);
-  const by = ordersByOf(m, atoms);
   const inSite = new Set(sites.flatMap((s) => s.atoms));
   const sum = valenceSums(part.atoms, part.bonds);
   const others = own.flatMap((k) => {
@@ -323,7 +344,11 @@ export async function addHydrogensFromDictionary(store: EditorStore, p: Protonat
   const placedOn = [...new Set([...p.atoms, ...residueAtoms.flat()])];
   const labelOf = (i: number) => bp.names[i] || `${m.atoms[i].el}${i + 1}`;
   // (an atom on a metal: its bond to it in place of a hydrogen, or not - either, as the CCD has it)
-  const want = placedOn.map((i) => hydrogensRooms(m.atoms, m.bonds, i));
+  const all = m.atoms.map((_, i) => i);
+  const bonds = boundAmong(m, all);
+  const counted: ProtonAtom[] = m.atoms.slice();
+  for (const i of placedOn) counted[i] = { ...m.atoms[i], valenceSet: valenceOf(m, all, bonds, i, p.by) };
+  const want = placedOn.map((i) => hydrogensRooms(counted, bonds, i));
   const have = placedOn.map((i) => given.filter((h) => h.on === i).length);
   const off = want.flatMap((w, k) => (!w.includes(have[k]) ? [labelOf(placedOn[k])] : []));
   if (off.length) throw new Error(`The CCD's hydrogens do not fit ${off.join(", ")} as ${off.length === 1 ? "its bonds are" : "their bonds are"} drawn: nothing was added.`);

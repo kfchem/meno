@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { byLengths } from "../../testing/byLengths";
 import { bondAt, metalCost, sitesOf, type Written } from "./metalSites";
+import { COORDINATION_BOND } from "./molecule";
 import { NO_BOND, ordersFromSmiles, type OrdersAtom } from "./ordersFromSmiles";
 
 type File = { atoms: OrdersAtom[]; bonds: { a1: number; a2: number; order: number }[] };
@@ -30,21 +31,22 @@ function turned(f: File, turn: number): File & { from: number[] } {
   return { atoms: from.map((i) => f.atoms[i]), bonds: f.bonds.map((b) => [next(), b] as const).sort((p, q) => p[0] - q[0]).map(([, b]) => ({ ...b, a1: at[b.a1], a2: at[b.a2] })), from };
 }
 
-/** What the file's atoms are given, counted from 1 and in its own order, whatever the order they are read in: "C1 1-, Li5 1+", an unpaired electron as a dot. Fails where another order gives another answer. */
+/** What the file's atoms are given, counted from 1 and in its own order, whatever the order they are read in: "C1 1-, Li5 1+", an unpaired electron as a dot, one shared with a metal by a ring: "C1 o". Where another order gives another answer, both. */
 function given(f: File, smiles: string): string {
   const said = new Set(
     Array.from({ length: 12 }, (_, turn) => {
       const t = turned(f, turn);
       const r = ordersFromSmiles(t.atoms, t.bonds, smiles);
+      const shares = (k: number) => r.shared.some((x) => x.atom === k);
       return t.from
-        .map((i, k) => [i, `${f.atoms[i].el}${i + 1}${r.charges[k] ? ` ${Math.abs(r.charges[k])}${r.charges[k] > 0 ? "+" : "-"}` : ""}${r.radicals[k] ? " ." : ""}`, r.charges[k] || r.radicals[k]] as const)
+        .map((i, k) => [i, `${f.atoms[i].el}${i + 1}${r.charges[k] ? ` ${Math.abs(r.charges[k])}${r.charges[k] > 0 ? "+" : "-"}` : ""}${r.radicals[k] ? " ." : ""}${shares(k) ? " o" : ""}`, r.charges[k] || r.radicals[k] || shares(k)] as const)
         .filter(([, , has]) => has)
         .sort((p, q) => p[0] - q[0])
         .map(([, text]) => text)
         .join(", ");
     }),
   );
-  return [...said].join(" OR ");
+  return [...said].sort().join(" OR ");
 }
 
 /** 2-Phenylpyridine flat on iridium: C1-C6 the phenyl, C1 on the pyridine, C2 on the metal; C7-C12 the pyridine, N8 on it. */
@@ -88,7 +90,29 @@ describe("which of the SMILES's atoms alike stands at the metal", () => {
   });
 
   it("the one with an unpaired electron before one with neither", () => {
-    expect(given(byLengths("C C C C Co", "1-2:1.53 2-3:1.53 3-4:1.53 1-5:2.0"), "[Co+2].[CH2]CCC")).toBe("C1 ., Co5 2+");
+    expect(given(byLengths("C C C C Co", "1-2:1.53 2-3:1.53 3-4:1.53 1-5:2.0"), "[Co+2].[CH2]CCC")).toBe("C1 o, Co5 2+");
+  });
+
+  it("a plus charge on one of the atoms the metal holds, not on the CH2 or CH3 beside them; every bond of the file to it stays", () => {
+    // (cyclohexadienyl on iron, C1-C5 held and the CH2, C6, folded away; crotyl on palladium, C1-C3 held and the CH3, C4, beside them; cyclohexenyl, C1-C3 held)
+    const about = (r: number, angles: readonly number[]) => angles.map((a) => `C ${r * Math.cos((a * Math.PI) / 180)} ${r * Math.sin((a * Math.PI) / 180)} 0`);
+    const near = toMetal(2.5);
+    const dienyl = points([...about(1.41, [60, 120, 180, 240, 300]), "C 1.25 0 0.66", "Fe -0.35 0 -1.62"], near);
+    const crotyl = points(["C -1.21 0.68 0", "C 0 0 0", "C 1.22 0.69 0", "C 2.52 -0.07 0", "Pd 0 0.95 1.9"], near);
+    const enyl = points([...about(1.42, [120, 180, 240]), "C 0.75 -1.3 0.45", "C 1.45 0 0.1", "C 0.75 1.3 0.45", "Pd -1 0 -1.95"], near);
+    const held = (f: File) => f.bonds.filter((b) => METALS.has(f.atoms[b.a2].el)).map((b) => b.a1 + 1).join(" ");
+    expect([held(dienyl), held(crotyl), held(enyl)]).toEqual(["1 2 3 4 5", "1 2 3", "1 2 3"]);
+    for (const smiles of ["[Fe].[CH+]1C=CC=CC1", "[Fe].C1C=CC=C[CH+]1"]) expect(given(dienyl, smiles), smiles).toBe("C1 1+ OR C5 1+");
+    expect(given(crotyl, "[Pd].[CH2+]C=CC")).toBe("C1 1+");
+    expect(given(crotyl, "[Pd].C[CH+]C=C")).toBe("C3 1+");
+    expect(given(enyl, "[Pd].[CH+]1C=CCCC1")).toBe("C1 1+ OR C3 1+");
+    for (const [f, smiles] of [[dienyl, "[Fe].[CH+]1C=CC=CC1"], [crotyl, "[Pd].[CH2+]C=CC"], [enyl, "[Pd].[CH+]1C=CCCC1"]] as const) {
+      for (let turn = 0; turn < 12; turn++) {
+        const t = turned(f, turn);
+        const r = ordersFromSmiles(t.atoms, t.bonds, smiles);
+        expect([r.leftOut, r.against, r.bonds.filter((b) => b.order === COORDINATION_BOND).length], `${smiles} ${turn}`).toEqual([[], [], held(f).split(" ").length]);
+      }
+    }
   });
 
   it("not against the configuration written: of two arms alike, the one it has the charge on", () => {
@@ -100,16 +124,18 @@ describe("which of the SMILES's atoms alike stands at the metal", () => {
     expect(given(f, "OC(=O)C[C@@H](F)CC(=O)[O-].[Zn+2]")).toBe("O10 1-, Zn11 2+");
   });
 
-  it("in this order: two minus charges, one, an unpaired electron, a pair, nothing to lend, a plus charge; of two alike in these, the one with fewer hydrogens", () => {
+  it("in this order: two minus charges, one, an unpaired electron, a pair, a pi bond or an empty orbital, nothing to bind it with, a plus charge besides; of two alike in these, the one with fewer hydrogens", () => {
     const w = (charge: number, lends: boolean, hs = 2, more: Partial<Written> = {}): Written => ({ el: "C", charge, hs, lends, own: lends, open: false, line: false, ...more });
-    const order = [w(-2, true), w(-1, true), w(0, true, 2, { radical: "doublet" }), w(0, true, 1), w(0, true), w(0, false, 0), w(1, false, 0)];
+    const order = [w(-2, true), w(-1, true), w(0, true, 2, { radical: "doublet" }), w(0, true, 1), w(0, true), w(1, false, 1, { open: true }), w(0, false, 2, { open: true }), w(0, false, 0), w(1, false, 0)];
     const cost = metalCost(order, [0, null, 1]);
     const at = order.map((_, i) => cost(i, 0));
     expect(at).toEqual([...at].sort((p, q) => p - q));
     expect(new Set(at).size).toBe(order.length);
     // (a whole step for each charge, and for a pair)
     expect(at[1] - at[0]).toBeCloseTo(10, 5);
-    expect(at[5] - at[4]).toBeGreaterThan(8);
+    expect(at[7] - at[4]).toBeGreaterThan(8);
+    expect(at[5] - at[4]).toBeGreaterThan(3);
+    expect(at[7] - at[6]).toBeGreaterThan(3);
     // (nothing where there is no metal; more where the bond is the stronger)
     expect(order.map((_, i) => cost(i, 1))).toEqual(order.map(() => 0));
     expect(cost(1, 2) - cost(0, 2)).toBeGreaterThan(cost(1, 0) - cost(0, 0));

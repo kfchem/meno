@@ -178,6 +178,57 @@ describe("what the card says of orders given from a SMILES", () => {
     expect(given("O C C O Zn", "1-2:1.42 2-3:1.52 3-4:1.42 1-5:2.05 4-5:2.05", "[O-]CCO.[Zn+2]")).toBe(`The minus charge on O1 could as well be on O4: these groups are ${by}`);
   });
 
+  it("a charge that a metal decides for: a group alike is said where a metal holds it as well, by whichever of its atoms", () => {
+    const by = "alike in the SMILES, and the file shows no hydrogen to tell them by.";
+    const could = (on: string, or: string) => `The minus charge on ${on} could as well be on ${or}: these groups are ${by}`;
+    /** Either of the two charged: whichever bond to a metal is the shorter by a hair. */
+    const either = (a: string, b: string) => [could(a, b), could(b, a)];
+    // (hydrogen malonate on one copper by an oxygen of each end; hydrogen terephthalate and the hydroquinone's anion, a metal at each end)
+    expect(either("O2", "O5")).toContain(given("C O O C O O C Cu", "1-2:1.26 1-3:1.26 4-5:1.26 4-6:1.26 1-7:1.52 4-7:1.52 2-8:1.95 5-8:1.95", "[Cu+2].OC(=O)CC(=O)[O-]"));
+    const benzene = "1-2:1.39 2-3:1.39 3-4:1.39 4-5:1.39 5-6:1.39 6-1:1.39";
+    expect(either("O8", "O11")).toContain(given("C C C C C C C O O C O O Zn Zn", `${benzene} 1-7:1.50 7-8:1.26 7-9:1.26 4-10:1.50 10-11:1.26 10-12:1.26 8-13:1.96 11-14:1.96`, "[Zn+2].[Zn+2].OC(=O)c1ccc(cc1)C(=O)[O-]"));
+    expect(either("O7", "O8")).toContain(given("C C C C C C O O Na Na", `${benzene} 1-7:1.34 4-8:1.34 7-9:2.35 8-10:2.35`, "[Na+].[Na+].Oc1ccc([O-])cc1"));
+    // (benzene-1,3,5-tricarboxylic acid's anion with a sodium at one, two and three of its ends)
+    const trimesate = (sodiums: string, n: number) =>
+      given(`C C C C C C C O O C O O C O O${" Na".repeat(n)}`, `${benzene} 1-7:1.50 7-8:1.26 7-9:1.26 3-10:1.50 10-11:1.26 10-12:1.26 5-13:1.50 13-14:1.26 13-15:1.26 ${sodiums}`, `${"[Na+].".repeat(n)}OC(=O)c1cc(cc(c1)C(=O)O)C(=O)[O-]`);
+    expect(trimesate("8-16:2.35", 1)).toBeNull();
+    expect(either("O8", "O11")).toContain(trimesate("8-16:2.35 11-17:2.35", 2));
+    expect([could("O8", "O11 or O14"), could("O11", "O8 or O14"), could("O14", "O8 or O11")]).toContain(trimesate("8-16:2.35 11-17:2.35 14-18:2.35", 3));
+    // (hydrogen citrate, a sodium on each of its two arms)
+    const citrate = ["C O C O O C C O O C C O O Na Na", "1-2:1.43 1-3:1.54 3-4:1.25 3-5:1.25 1-6:1.53 6-7:1.52 7-8:1.25 7-9:1.25 1-10:1.53 10-11:1.52 11-12:1.25 11-13:1.25 8-14:2.3 12-15:2.3"] as const;
+    expect(either("O8", "O12")).toContain(given(...citrate, "[Na+].[Na+].OC(=O)CC(O)(CC(=O)[O-])C(=O)[O-]"));
+    // (hydrogen succinate, a potassium at each end: by the shorter of two bonds where they are plainly not alike)
+    const succinate = (a: number, b: number) => given("O C O C C C O O K K", `1-2:1.25 2-3:1.25 2-4:1.51 4-5:1.52 5-6:1.51 6-7:1.25 6-8:1.25 1-9:${a} 7-10:${b}`, "[K+].[K+].OC(=O)CCC(=O)[O-]");
+    expect(either("O1", "O7")).toContain(succinate(2.75, 2.75));
+    expect(succinate(2.75, 2.8)).toBe(could("O1", "O7"));
+    expect(succinate(2.75, 2.95)).toBeNull();
+  });
+
+  it("a charge that a metal decides for against the bond lengths", () => {
+    const but = (on: string, metal: string, or: string) => `The minus charge is given to ${on}, which is bonded to ${metal}, but the bond lengths speak for ${or}: these groups are alike in the SMILES, and the file shows no hydrogen to tell them by.`;
+    // (hydrogen succinate: an acid's C=O and C-OH at one end, a carboxylate's two alike at the other; the metal at the acid's C=O, or at the carboxylate)
+    const succinate = (metal: string, q: string, d: number, at: number, acid = [1.21, 1.32]) =>
+      given(`O C O C C C O O ${metal}`, `1-2:${acid[0]} 2-3:${acid[1]} 2-4:1.51 4-5:1.52 5-6:1.51 6-7:1.25 6-8:1.26 ${at}-9:${d}`, `[${metal}${q}].OC(=O)CCC(=O)[O-]`);
+    for (const [metal, q, d] of [["K", "+", 2.75], ["Na", "+", 2.4], ["Ca", "+2", 2.4], ["Zn", "+2", 2.05]] as const) {
+      expect(succinate(metal, q, d, 1), metal).toBe(but("O1", `${metal}9`, "O8"));
+      expect(succinate(metal, q, d, 7), metal).toBeNull();
+      expect(succinate(metal, q, d, 1, [1.25, 1.26]), metal).toBeNull();
+    }
+    // (hydroquinone's anion, the sodium at the longer C-O)
+    const quinol = (a: number, b: number) => given("C C C C C C O O Na", `1-2:1.39 2-3:1.39 3-4:1.39 4-5:1.39 5-6:1.39 6-1:1.39 1-7:${a} 4-8:${b} 7-9:2.45`, "[Na+].[O-]c1ccc(O)cc1");
+    expect(quinol(1.37, 1.3)).toBe(but("O7", "Na9", "O8"));
+    expect(quinol(1.3, 1.37)).toBeNull();
+  });
+
+  it("unpaired electrons shared with a metal", () => {
+    expect(given("Li C", "1-2:2.1", "[Li].[CH3]")).toBe("The unpaired electron of C2 is taken as shared with Li1, in a single bond.");
+    expect(given("Zn C C", "1-2:1.95 1-3:1.95", "[Zn].[CH3].[CH3]")).toBe("The unpaired electrons of C2 and C3 are taken as shared with Zn1, in single bonds.");
+    expect(given("Li C Li C", "1-2:2.1 3-4:2.1", "[Li].[CH3].[Li].[CH3]")).toBe("The unpaired electrons of these atoms are taken as shared with their metals: C2 with Li1 and C4 with Li3, in single bonds.");
+    // (as charges, or bonded, nothing is taken)
+    expect(given("Zn C C", "1-2:1.95 1-3:1.95", "[Zn+2].[CH3-].[CH3-]")).toBeNull();
+    expect(given("Zn C C", "1-2:1.95 1-3:1.95", "C[Zn]C")).toBeNull();
+  });
+
   it("an unpaired electron that a group alike could as well have", () => {
     const by = "alike in the SMILES, and the file shows no hydrogen to tell them by.";
     expect(given("C C C C", "1-2:1.53 2-3:1.53 3-4:1.53", "[CH2]CCC")).toBe(`The unpaired electron on C1 could as well be on C4: these groups are ${by}`);

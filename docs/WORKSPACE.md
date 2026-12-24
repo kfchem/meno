@@ -2994,8 +2994,15 @@ that draws a molecule in 3D as a formula). Pure logic in
     same each time. A charge or an unpaired electron that a group alike
     could as well have - on one of a citrate's two outer acids, at one end
     of a butyl radical, with no hydrogen in the file to tell them by - is
-    said, with the atoms: the SMILES is laid again with it there, and that
-    fits the file as well, or nearly (`elsewhereAsWell`, `LENGTHS_TELL`).
+    said, with the atoms: the SMILES is laid again with it on the other
+    group, on whichever of its atoms, and that fits the file as well, or
+    nearly (`elsewhereAsWell`, `LENGTHS_TELL`). So it is of two groups
+    each held by a metal, a malonate's two ends on one copper, unless one
+    of the bonds to the metal is plainly the shorter. Where the metal
+    decides and the bonds within the groups are plainly those of the other
+    choice - a C=O and a C-OH at the metal, two C-O alike on the group
+    that is free - the charge stays at the metal, and the card names both
+    (`LENGTHS_AGAINST`).
   - *Lengths that disagree.* A SMILES of another compound with the same
     skeleton fits a molecule without hydrogens as well as its own does:
     benzene's on cyclohexane, a nitrile's on an amine. The lengths tell
@@ -3061,7 +3068,12 @@ that draws a molecule in 3D as a formula). Pure logic in
     no hydrogen is added there. A carbene's or a nitrene's two are taken as
     a triplet, and the card says that the SMILES does not say whether they
     are paired. An unpaired electron the SMILES does not write is taken
-    away, as a charge is.
+    away, as a charge is. On an atom bonded to a metal, a carbene's two are
+    the pair it lends, and one is shared with the metal, the nearest where
+    it holds several, in a single bond, as the card says
+    (`SmilesOrders.shared`): `[Zn].[CH3].[CH3]` is dimethylzinc with no
+    electron unpaired, as with its charges written, and ferrocene is so of
+    two radical rings.
   - *Bonds to the chain.* A sugar on an asparagine, an inhibitor on a
     serine: each bond out of the ligand is in place of a hydrogen or of a
     group that left. The atom may be written with a hydrogen there or
@@ -3075,9 +3087,10 @@ that draws a molecule in 3D as a formula). Pure logic in
     is a coordination bond from the ligand's atom
     (`lib/chem/metalSites.ts`). Of the ligand's atoms alike, the one at the
     metal is the one written to bind it: phenylpyridine's carbanion on its
-    iridium, a carboxylate's O- on its zinc. Of several at metals, the
-    larger charge has the shorter bonds, or more of them: vanadyl's oxide
-    among its waters, an oxide between two irons.
+    iridium, a carboxylate's O- on its zinc, an allyl cation's C+ on its
+    palladium and not the CH3 beside it. Of several at metals, the larger
+    charge has the shorter bonds, or more of them: vanadyl's oxide among
+    its waters, an oxide between two irons.
     What the bond is, `bondAt` says. An atom lends the metal a lone pair,
     or the pair of a double or triple bond between carbons that the metal
     stands over, or whose two ends it holds; one that lies
@@ -3158,16 +3171,23 @@ that draws a molecule in 3D as a formula). Pure logic in
     hydrogen on a carbon (a pyrazolone's CH form). Not sites yet: acidic
     N-H groups - a sulfonamide's, an imide's, a barbiturate's - whose
     nitrogen can be given a charge of its own on the card.
-  - **Bonds to metals.** A bond to a metal from an atom that cannot give
-    it a pair of its own - a carbon's on tin or lithium, a chlorine's on
-    mercury - counts in that atom's valence. One from an atom that can (a
-    nitrogen, phosphorus, arsenic, oxygen, sulfur, selenium or tellurium)
-    may be in place of a hydrogen or not: where the two leave it different
-    hydrogens, it is a site of its own, *Bond to Zn*, its forms *Covalent
-    bond* (as drawn: an amido, a thiolate, a sodium carboxylate, a
-    pyrrolide) and *Dative bond* (an amine, a thiol, the acid), and no
-    other site moves its hydrogens. A pyridine's nitrogen on a metal has
-    none either way.
+  - **Bonds to metals.** A bond to a metal that is a pair lent (a
+    coordination bond, as a SMILES written as ions apart gives it) takes
+    nothing of the atom's valence: ethene's carbons on a platinum have two
+    hydrogens each, a cyclopentadienide's one. A carbene's carbon and
+    carbon monoxide's have none, by the SMILES (`ProtonAtom.valenceSet`)
+    or, in a structure drawn, as a drawing counts them. A single bond to a
+    metal from an atom that cannot give it a pair of its own - a carbon's
+    on tin or lithium, a chlorine's on mercury - counts in that atom's
+    valence. One from an atom that can (a nitrogen, phosphorus, arsenic,
+    oxygen, sulfur, selenium or tellurium) may be in place of a hydrogen
+    or not: where the two leave it different hydrogens, it is a site of
+    its own, *Bond to Zn*, its forms *Covalent bond* (as a single bond
+    draws it: an amido, a thiolate, a sodium carboxylate, a pyrrolide) and
+    *Dative bond* (as a pair lent draws it: an amine, a thiol, the acid),
+    and no other site moves its hydrogens. *Covalent bond* chosen for a
+    pair lent makes it a single bond. A pyridine's nitrogen on a metal has
+    no hydrogen either way.
   - **A file whose rings are aromatic** (a molfile's bond type 4): its
     rings are drawn with single and double bonds, its nitrogens' hydrogens
     as few as Hückel's rule leaves (`lib/chem/kekulize.ts`); which nitrogen

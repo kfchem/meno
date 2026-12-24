@@ -304,6 +304,20 @@ describe("bonds to a metal", () => {
     expect(bonds("Ni C O", "1-2:1.8 2-3:1.14", "[Ni].[C-]#[O+]")).toEqual({ orders: "2-1:9 2-3:3", out: [] });
   });
 
+  it("an unpaired electron on an atom at a metal: shared with it, in a single bond to the nearest; a pair is lent to each", () => {
+    const at = (atoms: string, given: string, smiles: string) => {
+      const f = byLengths(atoms, given);
+      const r = ordersFromSmiles(f.atoms, f.bonds, smiles);
+      return { orders: r.bonds.map((b) => `${b.a1 + 1}-${b.a2 + 1}:${b.order}`).join(" "), radicals: r.radicals.flatMap((x, i) => (x ? [i + 1] : [])), shared: r.shared.map((x) => `${x.atom + 1} with ${x.metal + 1}`) };
+    };
+    // (a methyl on lithium, and one across two aluminiums, nearer the second; as an anion)
+    expect(at("Li C", "1-2:2.1", "[Li].[CH3]")).toEqual({ orders: "1-2:1", radicals: [], shared: ["2 with 1"] });
+    expect(at("Al C Al", "1-2:2.15 2-3:1.95", "[Al].[Al].[CH3]")).toEqual({ orders: "2-1:9 2-3:1", radicals: [], shared: ["2 with 3"] });
+    expect(at("Al C Al", "1-2:2.15 2-3:1.95", "[Al+3].[Al+3].[CH3-]")).toEqual({ orders: "2-1:9 2-3:9", radicals: [], shared: [] });
+    // (an electron on an atom at no metal stays unpaired: an ethyl anion's other carbon)
+    expect(at("Li C C", "1-2:2.1 2-3:1.50", "[Li+].[CH2-][CH2]")).toEqual({ orders: "2-1:9 2-3:1", radicals: [3], shared: [] });
+  });
+
   it("a bond to a metal in the SMILES that the molecule has not is refused", () => {
     const file = asFile(written("CH3 Zn CH3", "0-1"), "none");
     expect(() => ordersFromSmiles(file.atoms, file.bonds, "C[Zn]C")).toThrow(/joined in another way - by 2 bonds, the molecule's by 1/);

@@ -259,10 +259,11 @@ export function withOrders(m: Molecule3D, atoms: readonly number[], molblock: st
  * turn; and, where it matters which of a bond's two atoms is its first - the
  * one that lends a coordination bond's pair - `first`, by its place in
  * `atoms`, bond by bond. A bond given the order `NO_BOND` is taken away.
- * `radicals`, each atom's unpaired electrons in turn, where they are given.
- * Its other bonds and atoms as they were.
+ * `radicals`, each atom's unpaired electrons in turn, and `valences`, how
+ * many bonds and hydrogens it has in all where its element and charge do not
+ * say so, where they are given. Its other bonds and atoms as they were.
  */
-export function withPartOrders(m: Molecule3D, atoms: readonly number[], orders: readonly number[], charges: readonly number[], first?: readonly number[], radicals?: readonly (Radical | undefined)[]): Molecule3D {
+export function withPartOrders(m: Molecule3D, atoms: readonly number[], orders: readonly number[], charges: readonly number[], first?: readonly number[], radicals?: readonly (Radical | undefined)[], valences?: readonly (number | undefined)[]): Molecule3D {
   const at = new Map(atoms.map((a, k) => [a, k]));
   let k = 0;
   const bonds = m.bonds.flatMap((b) => {
@@ -278,9 +279,10 @@ export function withPartOrders(m: Molecule3D, atoms: readonly number[], orders: 
     const k = at.get(i);
     if (k == null) return a;
     const radical = radicals ? radicals[k] : a.radical;
-    if (charges[k] === (a.charge ?? 0) && radical === a.radical) return a;
-    const { charge: _charge, radical: _radical, ...rest } = a;
-    return { ...rest, ...(charges[k] ? { charge: charges[k] } : {}), ...(radical ? { radical } : {}) };
+    const valence = valences ? valences[k] : a.valence;
+    if (charges[k] === (a.charge ?? 0) && radical === a.radical && valence === a.valence) return a;
+    const { charge: _charge, radical: _radical, valence: _valence, ...rest } = a;
+    return { ...rest, ...(charges[k] ? { charge: charges[k] } : {}), ...(radical ? { radical } : {}), ...(valence != null ? { valence } : {}) };
   });
   return { ...m, atoms: atomsNow, bonds };
 }

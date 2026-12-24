@@ -134,6 +134,7 @@ export async function ordersFromSmiles(store: EditorStore, id: number, atom: num
       r.charges,
       r.bonds.map((b) => b.a1),
       r.radicals,
+      r.valences,
     );
     const left = (cur.biopolymer ? stillUnknown(cur) : []).filter((i) => !atoms.includes(i));
     const { unknownOrders: _was, ...rest } = withOrdersBy(next, atoms, "assigned");
