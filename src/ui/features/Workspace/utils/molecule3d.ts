@@ -5,6 +5,7 @@ import { easeInOut, easeOut } from "../../../theme/motion";
 import { ROOM_TEMPERATURE } from "../../../../lib/units";
 import * as THREE from "three";
 import { bentPieces } from "./stickBend";
+import { shownAs } from "./shownAs";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { PAGE_PX } from "./pageScale";
 import { atomColour, atomRadius, bondRadiusOf, countedAtoms, hiddenAtoms, hidesCarbonHydrogens, HIDDEN_MARK, HIDDEN_MARK_COLOUR, layersOf, ribbonsOf, type BondEnds, type MoleculeLook, type Role3D, type Style3D } from "../../../../lib/chem/style3d";
@@ -18,6 +19,7 @@ import type { Carried3D, Growing3D, Molecule3D, Turn3D } from "../store/types";
 import type { ParsedBond } from "../../../../lib/chem/molecule";
 import { bondedPairs, bondRadii } from "../../../../utils/structureParsers";
 import { least } from "../../../../lib/chem/lists";
+import { shapedBy } from "./memberLook";
 
 /**
  * How far a ribbon reaches about its chain's backbone, at the most - a strand's arrowhead's half width - in ångströms; and
@@ -344,7 +346,7 @@ export function lookOf(m: Pick<Molecule3D, "look">): Look {
 /** Molecules in 3D each in the look `looks` gives it, where it gives one - the same list where it gives none. */
 export function withLooks<M extends Pick<Molecule3D, "id" | "look">>(list: readonly M[], looks: Readonly<Record<number, Look>>): M[] {
   if (!Object.keys(looks).length) return list as M[];
-  return list.map((m) => (looks[m.id] && looks[m.id] !== lookOf(m) ? { ...m, look: looks[m.id] } : m));
+  return list.map((m) => (looks[m.id] && looks[m.id] !== lookOf(m) ? shownAs(m, { ...m, look: looks[m.id] }) : m));
 }
 
 /** Each molecule with what its search going on has brought so far (`grown`, by id) over what the document holds of it. */
@@ -354,7 +356,7 @@ export function withGrowth<M extends Pick<Molecule3D, "id" | "frames">>(list: re
     const g = grown[m.id]?.grown;
     if (!g) return m;
     const { frames: _frames, ...rest } = m;
-    return { ...rest, ...g } as unknown as M;
+    return shownAs(m, { ...rest, ...g } as unknown as M);
   });
 }
 
@@ -409,7 +411,7 @@ const solids = new WeakMap<object, WeakMap<Style3D, WeakMap<object, { frames: un
 const NOTHING_CHOSEN = {};
 
 /** Each atom's place in a frame, about the frame's centre, in world units. */
-function placesOf(xyz: ArrayLike<number>, n: number): Float32Array {
+export function placesOf(xyz: ArrayLike<number>, n: number): Float32Array {
   let cx = 0, cy = 0, cz = 0;
   for (let i = 0; i < n; i++) {
     cx += xyz[3 * i];
@@ -431,7 +433,9 @@ function placesOf(xyz: ArrayLike<number>, n: number): Float32Array {
   return local;
 }
 
-export function solidOf(m: Molecule3D, style: Style3D): Solid {
+export function solidOf(m: Molecule3D, given: Style3D): Solid {
+  // (a superposed structure's own style differs in colours alone: utils/memberLook)
+  const style = shapedBy(given);
   let byStyle = solids.get(m.atoms);
   if (!byStyle) solids.set(m.atoms, (byStyle = new WeakMap()));
   let byChains = byStyle.get(style);

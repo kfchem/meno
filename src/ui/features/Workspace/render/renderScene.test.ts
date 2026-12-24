@@ -3,6 +3,7 @@ import { STYLE_3D, type Style3D } from "../../../../lib/chem/style3d";
 import { parseXYZ } from "../../../../utils/structureParsers";
 import { WORLD_PER_ANGSTROM } from "../utils/molecule3d";
 import { VIBRATION_PERIOD } from "../utils/vibration3d";
+import { placesAmong } from "../utils/superposition3d";
 import type { Carried3D } from "../store/types";
 import * as THREE from "three";
 import { halvesOf, ordinal, renderScene, RIBBON_FILM_MOST_POINTS, turnAt, type RenderAsk } from "./renderScene";
@@ -44,6 +45,149 @@ function chain(over: Partial<Carried3D> = {}): Carried3D {
 const PICTURE: RenderAsk = { kind: "picture", width: 1000, shape: "fit" };
 const parse = (gltf: string): Json => JSON.parse(gltf);
 const k = WORLD_PER_ANGSTROM;
+
+describe("structures superposed, rendered", () => {
+  const laid = (n: number, over: Partial<Carried3D>, pale = false) =>
+    ethene({ superposed: { id: 7, n, colour: n === 1 ? "#4b8bd9" : "#d98a4b", ...(pale ? { pale: true as const } : {}) }, ...over });
+  const colours = (g: Json, root: Json) => new Set(root.children.map((i: number) => g.nodes[i]).filter((n: Json) => n.extras?.meno?.element === "C").map((n: Json) => g.materials[g.meshes[n.mesh].primitives[0].material].name));
+  const roots = (g: Json) => g.scenes[0].nodes.map((i: number) => g.nodes[i]).filter((n: Json) => n.extras?.meno?.molecule !== undefined);
+
+  it("have their carbons each in its own colour; told apart by paleness, the first as it is by itself and the others paler", () => {
+    const own = parse(renderScene([{ m: laid(1, { at: { x: 0, y: 0, z: 90 } }) }, { m: laid(2, { at: { x: 6, y: 0, z: 90 } }) }], STYLE_3D, PICTURE).gltf);
+    const [a, b] = roots(own).map((r: Json) => [...colours(own, r)]);
+    expect([a.length, b.length]).toEqual([1, 1]);
+    expect(a).not.toEqual(b);
+    const alone = parse(renderScene([{ m: ethene() }], STYLE_3D, PICTURE).gltf);
+    const plain = [...colours(alone, roots(alone)[0])];
+    const pale = parse(renderScene([{ m: laid(1, { at: { x: 0, y: 0, z: 90 } }, true) }, { m: laid(2, { at: { x: 6, y: 0, z: 90 } }, true) }], STYLE_3D, PICTURE).gltf);
+    const [first, other] = roots(pale).map((r: Json) => [...colours(pale, r)]);
+    expect(first).toEqual(plain);
+    expect(other).not.toEqual(plain);
+    // (one alone of them, rendered by itself: as it is)
+    const one = parse(renderScene([{ m: laid(2, {}, true) }], STYLE_3D, PICTURE).gltf);
+    expect([...colours(one, roots(one)[0])]).toEqual(plain);
+  });
+
+  /** What a film moves of each molecule: its turn and its centre at each frame, none where it has no channel for it; and where atom `i` of it is at frame `s`. */
+  const filmed = (g: Json) => {
+    const bytes = Buffer.from(g.buffers[0].uri.split(",")[1], "base64");
+    const values = (node: number, path: string, per: number) => {
+      const of = g.animations[0].channels.find((c: Json) => c.target.node === node && c.target.path === path);
+      if (!of) return null;
+      const a = g.accessors[g.animations[0].samplers[of.sampler].output];
+      const at = (g.bufferViews[a.bufferView].byteOffset ?? 0) + (a.byteOffset ?? 0);
+      return Array.from({ length: a.count }, (_, i) => Array.from({ length: per }, (_, j) => bytes.readFloatLE(at + 4 * (per * i + j))));
+    };
+    return roots(g).map((r: Json) => {
+      const node = g.nodes.indexOf(r);
+      const [turn, at] = [values(node, "rotation", 4), values(node, "translation", 3)];
+      const atoms = r.children.filter((i: number) => g.nodes[i].extras?.meno?.atom !== undefined).map((i: number) => ({ still: g.nodes[i].translation, moving: values(i, "translation", 3) }));
+      const placed = (s: number) =>
+        atoms.map((a: Json) =>
+          new THREE.Vector3(...((a.moving?.[s] ?? a.still) as [number, number, number]))
+            .multiplyScalar(r.scale?.[0] ?? 1)
+            .applyQuaternion(new THREE.Quaternion(...((turn?.[s] ?? r.rotation) as [number, number, number, number])))
+            .add(new THREE.Vector3(...((at?.[s] ?? r.translation) as [number, number, number]))),
+        );
+      return { turn, at, placed };
+    });
+  };
+
+  it("turn as one body in a film: every atom of one as far from every atom of the other at each moment", () => {
+    const shown = [{ m: laid(1, { at: { x: 0, y: 0, z: 90 } }) }, { m: laid(2, { at: { x: 40, y: 12, z: 110 }, turn: [0, 0, Math.SQRT1_2, Math.SQRT1_2] }) }];
+    const moves = filmed(parse(renderScene(shown, STYLE_3D, { kind: "film", width: 640, shape: "fit", fps: 6, seconds: 2, mode: "loop" }).gltf));
+    // (the first about its own middle, which stays; the other round it)
+    expect(moves[0].at).toBeNull();
+    expect(moves[1].at).toHaveLength(12);
+    const apart = (s: number) => moves[0].placed(s).flatMap((p: THREE.Vector3) => moves[1].placed(s).map((q: THREE.Vector3) => p.distanceTo(q)));
+    const still = apart(0);
+    for (let s = 1; s < 12; s++) apart(s).forEach((d: number, i: number) => expect(d).toBeCloseTo(still[i], 4));
+  });
+
+  describe("through their frames", () => {
+    /** Ethene's atoms turned by `angle` about an axis through none of them, and moved; `long`, its C=C drawn out. */
+    const turned = (angle: number, long = 1) => {
+      const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 2, -1).normalize(), angle);
+      return ethene().atoms.flatMap((a) => new THREE.Vector3(a.x, a.y, a.z * long).applyQuaternion(q).add(new THREE.Vector3(5, -3, 2)).toArray());
+    };
+    const at = { x: 0, y: 0, z: 90 };
+    const pairs = [0, 1, 2, 3, 4, 5].map((i): [number, number] => [i, i]);
+    /** The first, and another laid on it by every atom, as a page has them in the frames shown. */
+    const two = (first: Partial<Carried3D>, other: Partial<Carried3D>, by = pairs) => {
+      const ms = [laid(1, { at, ...first }), laid(2, { ...other })];
+      ms[1].superposed!.fit = { onto: 1, basis: "same", pairs: by };
+      const places = placesAmong(ms, ms.map((m) => m.frame));
+      return ms.map((m, i) => ({ m: { ...m, ...places.get(i)! } }));
+    };
+    const film = (shown: { m: Carried3D }[]) => filmed(parse(renderScene(shown, STYLE_3D, { kind: "film", width: 640, shape: "fit", fps: 6, seconds: 2, motion: "frames" }).gltf));
+    const furthest = ([a, b]: ReturnType<typeof film>, s: number) => Math.max(...a.placed(s).map((p: THREE.Vector3, i: number) => p.distanceTo(b.placed(s)[i])));
+
+    it("lie on each other at every moment, however the file has one frame turned against another - magnified, and as a conformer set, too", () => {
+      for (const over of [{}, { conformerSet: true as const }, { magnified: 2 }, { frame: 1 }]) {
+        const moves = film(two(over.magnified ? { magnified: 2 } : {}, { frames: [turned(2.5), turned(-1)], ...over }));
+        for (let s = 0; s < 12; s++) expect(furthest(moves, s), `${JSON.stringify(over)}, frame ${s}`).toBeLessThan(1e-3);
+        // (the first, of one frame: still)
+        expect([moves[0].turn, moves[0].at]).toEqual([null, null]);
+      }
+    });
+
+    it("one of a single frame goes along with the first through that one's frames", () => {
+      const moves = film(two({ frames: [turned(0.7)] }, {}));
+      for (let s = 0; s < 12; s++) {
+        // (the first's atoms go straight from the one frame to the other, a little nearer each other on the way: as near as the other's can lie)
+        if (s === 0 || s === 11) expect(furthest(moves, s)).toBeLessThan(1e-3);
+        else expect(furthest(moves, s)).toBeLessThan(0.1);
+      }
+    });
+
+    it("conformers one after another: at each moment one of them, none on its way to the next", () => {
+      const [, other] = film(two({}, { conformerSet: true, frames: [turned(2.5, 1.5)] }));
+      const long = Array.from({ length: 12 }, (_, s) => other.placed(s)[0].distanceTo(other.placed(s)[1]));
+      long.forEach((d, s) => expect(d, `frame ${s}`).toBeCloseTo(s < 6 ? 1.334 : 1.5 * 1.334, 4));
+    });
+
+    it("at the last frame, where the page has them in that frame", () => {
+      // (laid by four of the six, whose middle is not the whole one's: it is carried round as the first turns)
+      const shown = two({ frames: [turned(0.7)] }, { frames: [turned(2.5, 1.2)] }, pairs.slice(0, 4));
+      const [, other] = film(shown);
+      const page = placesAmong(shown.map((x) => x.m), [1, 1]).get(1)!;
+      expect(Math.hypot(page.at.x - shown[1].m.at.x, page.at.y - shown[1].m.at.y) / k).toBeGreaterThan(0.02);
+      const xyz = turned(2.5, 1.2);
+      const middle = [0, 1, 2].map((c) => xyz.filter((_, i) => i % 3 === c).reduce((s, v) => s + v / 6, 0));
+      other.placed(11).forEach((p: THREE.Vector3, i: number) => {
+        const there = new THREE.Vector3(...[0, 1, 2].map((c) => xyz[3 * i + c] - middle[c])).applyQuaternion(new THREE.Quaternion(...page.turn)).add(new THREE.Vector3(page.at.x / k, page.at.y / k, page.at.z! / k));
+        expect(p.distanceTo(there)).toBeLessThan(1e-4);
+      });
+    });
+
+    it("the film is framed about all it shows: one that goes far off with its frames too", () => {
+      const swung = ethene().atoms.flatMap((a) => [a.x + (a.el === "C" ? 0 : 12), a.y, a.z]);
+      const shown = two({ frames: [swung] }, {});
+      const r = renderScene(shown, STYLE_3D, { kind: "film", width: 640, shape: "fit", fps: 6, seconds: 2, motion: "frames" });
+      for (const m of filmed(parse(r.gltf)))
+        for (let s = 0; s < 12; s++) for (const p of m.placed(s)) expect(p.x * k > r.page.minX && p.x * k < r.page.maxX && p.y * k > r.page.minY && p.y * k < r.page.maxY).toBe(true);
+    });
+
+    it("and a chain drawn as its ribbon, turned round with the one it is laid on", () => {
+      // (ten residues, zigzag along x, laid on another's first five, which goes over to lying along y)
+      const zigzag = (n: number, along: "x" | "y") => Array.from({ length: n }, (_, i) => (along === "x" ? { el: "C", x: 3.4 * i, y: i % 2, z: 0 } : { el: "C", x: -(i % 2), y: 3.4 * i, z: 0 }));
+      const long = zigzag(10, "x");
+      const ms = [
+        chain({ atoms: zigzag(5, "x"), frames: [zigzag(5, "y").flatMap((a) => [a.x, a.y, a.z])], at, superposed: { id: 7, n: 1, colour: "#4b8bd9" } }),
+        chain({
+          atoms: long,
+          biopolymer: { names: long.map(() => "CA"), residueOf: long.map((_, i) => i), residues: long.map((_, i) => ({ name: "ALA", chain: "A", seq: i + 1, iCode: "", standard: true })), structure: long.map(() => null) } as Carried3D["biopolymer"],
+          superposed: { id: 7, n: 2, colour: "#d98a4b", fit: { onto: 1, basis: "sequence", pairs: pairs.slice(0, 5) } },
+        }),
+      ];
+      const places = placesAmong(ms, [0, 0]);
+      const { page } = renderScene(ms.map((m, i) => ({ m: { ...m, ...places.get(i)! } })), STYLE_3D, { kind: "film", width: 640, shape: "fit", fps: 6, seconds: 2, motion: "frames" });
+      // (30.6 angstroms from its first residue to its last, along x as the film begins and along y as it ends)
+      expect((page.maxX - page.minX) / k).toBeGreaterThan(30.6);
+      expect((page.maxY - page.minY) / k).toBeGreaterThan(30.6);
+    });
+  });
+});
 
 describe("molecules in 3D written as a scene to render", () => {
   it("stands each where it stands on the page, in ångströms, its atoms as balls and its bonds' lines as sticks", () => {

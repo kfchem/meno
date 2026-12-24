@@ -11,6 +11,7 @@ Everything on a workspace's page is kept in one file, a .meno: its drawings and 
 - The keys work while you are typing in a field too. A label, a name or words on the page are saved as typed so far; a question you have not sent, or a SMILES you have not finished, stays in its field and is not in the file.
 - *Open…*, on the same menu (⌘O, or Ctrl+O), opens a .meno in a tab of its own, or brings its tab forward if it is open already. A .meno double-clicked in Finder or File Explorer, or dropped on the window, opens the same way.
 - *New workspace*, the + beside the tabs, opens an empty one, and *Close tab*, the × on a tab, closes one. A dot on a tab means changes not saved: Meno asks before such a tab or the window closes - *Save*, *Close without saving*, or *Cancel*.
+- Close Meno while a file is still being saved, and it waits: *Closing once Large.meno is saved* shows, and Meno closes by itself when the file is written. *Cancel* keeps Meno open. *Leave at once* stops the save: unless it is just ending, the file stays as it was, and the changes since are lost. What you change while a file is being saved is not in that file, so Meno asks about it before it closes.
 
 ## A large workspace {#large}
 

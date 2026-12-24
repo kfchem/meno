@@ -499,7 +499,8 @@ A reaction drawn on the page is mapped from its arrow's right-click menu,
     guessed. What was left out is kept with the map (`left`), and what was
     taken in that the step before may have made (`doubted`): once the arrow
     takes the one in, or no longer has the other, its menu offers *Atom map*
-    again.
+    again. Both are kept in a file and a copy, a copy's being the copied
+    structures.
   - One arrow alone on a page takes what it took before these rules. A map
     made before them is kept as it was made, whatever structures it holds,
     until one of them is changed: *Atom map* is offered again then.
@@ -793,8 +794,103 @@ schemes on one page each start at 1.
 - **A step that no longer stands** - its structures edited, its arrow
   deleted or come to mean no reaction - parts the scheme: what comes after
   it is a scheme of its own, numbered from its own first reactants, in the
-  same step. Mapped again, the whole is one scheme again. Undo gives every
-  number back as it was.
+  same step. What the map wrote goes with it: a structure of a deleted
+  arrow that no other map holds keeps no map number and no reacting
+  centre, on the drawing or in 3D. Mapped again, the whole is one scheme
+  again. Undo gives every number back as it was.
+- **Numbers no map gave** - a file's, or written by hand - stay on atoms
+  that no map holds, whatever becomes of the maps beside them. On the
+  atoms it numbers, *Atom map* takes their place: the arrow deleted, those
+  atoms have none, and only undo gives a file's numbers back.
+- **A mapped reaction copied**, with a paste or a drag, has the map of the
+  copy: it is numbered as a scheme of its own, and hiding either map,
+  changing a structure of either or deleting either arrow leaves the
+  other's numbers alone. So has a map between structures with no arrow,
+  copied with both sides; and a map of a drawing changed since is so of
+  the copy too, and says it.
+  - **A map goes whole or not at all.** Copied without every structure of
+    it, or without its arrow, it stays behind, and nothing it wrote is on
+    the copy: no number and no reacting centre on its atoms, its bonds or
+    its molecules in 3D, nor in a file written of it (`utils/mapsCopied`).
+    Numbers no map gave go with their atoms. *Atom map* makes the copy's.
+    A picture or a file of part of a page shows that part as it is seen,
+    numbers and all; only what is copied leaves them.
+  - **Its conformers paired** (*Pair conformers*) stay paired where the
+    molecule in 3D of either side came with it; else the copy's reaction
+    in 3D is of the map's own two.
+  - **Files saved before.** Releases to v0.1.37 gave a reaction pasted the
+    map of the one it was copied from, on that one's atoms: the copy read
+    as mapped, and *Export reaction in 3D* wrote the first. Such a file is
+    set right as it opens (`chem/mapsOpened`). Where the numbers on the
+    copy say of every atom which of the map's it is - one atom for each
+    number, of its element, on its side - and the structures so found are
+    the map's bond for bond and in each label, charge, isotope, ring on a
+    metal and configuration they state, the map is given the copy's atoms.
+    An atom the map pairs with none shows no number. The order the page
+    holds its atoms in, which a paste keeps, says which to try for it, and
+    no more: every atom, number and bond has to fit then. A structure no
+    atom of which shows a number is the copy's where the map's others are
+    found by theirs and one alone of its kind stands at that end of the
+    arrow. A map that pairs no atom at all says nothing of a copy, and is
+    left out of it. A drawn hydrogen is of the atom it is on, and a hydride
+    on a metal an atom of its own, as everywhere (`lib/chem/perception/fold`):
+    a copy with one more is another compound.
+    A copy may lie so close by the first that
+    its arrow takes structures of both. Whose are whose is then said by
+    how they lie: a paste moves a reaction as one, so each arrow's own lie
+    from it as the first's do from the first, to a hundredth of a bond,
+    and where one such way leads every arrow of one map to structures of
+    its own, drawn alike, they are those, on one another or not. A row that
+    lacks a structure does not hinder the whole ones: theirs lie from their
+    arrows as the first's from the first. Where no way leads so - an
+    arrow of them deleted, a structure moved or changed - an arrow's own
+    are those nearer its ends by half a bond or more, with no other that
+    may be their copy within a bond of them. All of them are of one paste,
+    never of two rows: a paste gives its atoms their ids one after another,
+    in the page's order, and that is asked of every map so given.
+  - **The first's map stays the first's.** Of the arrows with one map the
+    first drawn is the one it was made for, unless that one was deleted.
+    Drawn anew once its reaction was copied, or cut and pasted back, it is
+    a later one: where one alone of them stands at the map's own atoms, in
+    line with them and taking them at both its ends, and the first drawn
+    two bonds farther off, turned about or not, that one is the first's.
+    It keeps its map wherever it was moved or turned since, and its
+    structures too, while the page holds no more structures like the map's
+    than those arrows have; an arrow with nothing at its ends keeps one in
+    no other case. A page on which nothing was pasted opens with its maps
+    as they were saved, and nothing is said, but for this one case. A first
+    arrow drawn anew five bonds or more from its structures, or with its
+    product two bonds off its line, may not be told from the copy's: its map
+    is then left out, and said, and in a few pages the copy's arrow keeps it.
+  - **An arrow copied alone** and taken to other compounds has the first's
+    map as well, and once the first's arrow is deleted it is the only one.
+    Whether it is that copy or the first's own, moved, the page does not
+    say. So the map is left out, and said, where an arrow drawn before it is
+    gone from the page (the numbers arrows are given run without a gap) and
+    it stands between others: at both its ends another structure is nearer
+    than the map's own there by half a bond or more, and it does not stand
+    at those two turned about, or on one side it takes the map's own and on
+    the other none of them. A reagent written over or under an arrow that
+    takes the map's own on both sides is at neither end, however near; past
+    them, a compound an arrow lies over is one it was put to. Not told, and
+    so its map stays with nothing said: one left within about five bonds of
+    the first's row whose own arrow was moved two bonds or less, and some of
+    those put down over a new compound. A page that a release before this
+    one opened and saved again has its arrows numbered anew, and no longer
+    says that one is gone.
+  - **Else it is in doubt**, and the
+    map is left out, and said, and the
+    arrow offers *Atom map*: the first's map too, where its structures and
+    a copy's lie on one another and one of the two arrows is gone, as the
+    arrow left may be either's. What it had put on the copy goes with it,
+    where the copy was changed since as well: the reacting centres, to a
+    drawn hydrogen too, and each number that it gives that atom; another
+    one, a file's or a hand's, stays. A map whose arrow takes its structures and
+    no copy of them is that arrow's, and is left as it was saved. So is
+    every map of a page where each structure and its copy are in a map of
+    their own: the copy was mapped anew. It is done once, for a page or a
+    copy of an earlier form (docs/FILE-IO.md, *Files saved by earlier
+    builds*): one saved since opens with each map as it is.
 - **Two drawings of one compound** (the end of one row, the start of the
   next) are two structures: only a map the chemist makes between them -
   both selected, *Atom map* - joins them into one scheme.

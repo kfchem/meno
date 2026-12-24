@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { amendedState, changeSet, goneOn, createDocument, DEFAULT_COALESCE_MS, DEFAULT_HISTORY_LIMIT, gestureStep } from "./document";
+import { amendedState, amendsOf, quietlyAmended, changeSet, goneOn, createDocument, DEFAULT_COALESCE_MS, DEFAULT_HISTORY_LIMIT, gestureStep } from "./document";
 
 type Doc = { atoms: string[]; title: string };
 
@@ -548,6 +548,56 @@ describe("createDocument", () => {
     expect(doc.history().dirty).toBe(false);
   });
 
+  it("says what was saved, whatever came since: an edit, or a finding not saved yet, which it has become", () => {
+    const doc = createDocument(initial);
+    doc.edit("add C", addAtom("C"));
+    doc.markSaved();
+    const written = doc.getState();
+    expect(doc.saved()).toBe(written);
+    doc.amend(addAtom("found"), { unsaved: true });
+    expect(doc.saved()).toBe(written);
+    expect(amendedState(doc.saved())).toBe(doc.getState());
+    doc.edit("add O", addAtom("O"));
+    expect(doc.saved()).toBe(written);
+    expect(amendedState(doc.saved())).not.toBe(doc.getState());
+  });
+
+  it("takes what was written as saved still where all that came of it meanwhile is no change to be saved", () => {
+    const doc = createDocument(initial);
+    doc.edit("add C", addAtom("C"));
+    const written = doc.getState();
+    doc.amend(addAtom("scrolled"));
+    expect(quietlyAmended(written)).toBe(doc.getState());
+    expect(amendsOf(written)).toEqual([]);
+    doc.markSaved(written);
+    expect([doc.history().dirty, doc.saved() === doc.getState()]).toEqual([false, true]);
+    // (one that is a change, with one that is none before it and after)
+    const again = doc.getState();
+    doc.amend(addAtom("scrolled"));
+    const scrolled = doc.getState();
+    doc.amend(addAtom("found"), { unsaved: true });
+    const found = doc.getState();
+    doc.amend(addAtom("scrolled"));
+    doc.markSaved(again);
+    expect([doc.history().dirty, doc.saved() === scrolled, quietlyAmended(again) === scrolled, amendsOf(again)]).toEqual([true, true, true, [[scrolled, found]]]);
+    // (and once more: what was saved is still known to have become what is there)
+    doc.amend(addAtom("scrolled"));
+    expect(amendedState(doc.saved())).toBe(doc.getState());
+    expect(amendsOf(doc.saved())).toEqual([[scrolled, found]]);
+    expect(doc.history().dirty).toBe(true);
+  });
+
+  it("is as saved as it was, gone back to what was written, only the count put on", () => {
+    const doc = createDocument({ n: 0, next: 1 }, { onward: { of: (s) => s.next, to: (s, next) => ({ ...s, next }) } });
+    doc.edit("one", () => ({ n: 1, next: 2 }));
+    const written = doc.getState();
+    doc.edit("two", () => ({ n: 2, next: 3 }));
+    doc.undo();
+    expect(doc.getState()).toEqual({ n: 1, next: 3 });
+    doc.markSaved(written);
+    expect(doc.history().dirty).toBe(false);
+  });
+
   it("forgets history on reset and treats the new content as saved", () => {
     const doc = createDocument(initial);
     doc.edit("add C", addAtom("C"));
@@ -818,6 +868,28 @@ describe("a step that may turn out never to have been", () => {
       if (never.history().undoDepth > doc.history().undoDepth) older++;
     }
     expect([redone > 100, older > 20]).toEqual([true, true]);
+  });
+
+  it("taken out is a change to be saved of each state since, where one was written with the step in it; and one that is none leaves both as they were", () => {
+    const doc = createDocument(start);
+    add(doc, "a");
+    const out = doc.trial("leave out", off, on);
+    // (written as it is with the step, and something named anew meanwhile that is no change to be saved)
+    const written = doc.getState();
+    doc.amend((d) => ({ ...d, items: [...d.items] }));
+    const quiet = doc.getState();
+    expect([quietlyAmended(written) === quiet, amendsOf(written)]).toEqual([true, []]);
+    doc.markSaved(written);
+    expect([doc.history().dirty, doc.saved() === quiet]).toEqual([false, true]);
+    add(doc, "b");
+    const since = doc.getState();
+    out();
+    // (what was changed since is there without the step, and is not what was written, or was so far)
+    expect(doc.getState()).toEqual({ items: ["a", "b"], off: false });
+    expect([doc.history().dirty, quietlyAmended(since) === since, amendsOf(since)]).toEqual([true, true, [[since, doc.getState()]]]);
+    // (and what is no change to be saved, after it, leaves it so: what was written has the step still)
+    doc.amend((d) => ({ ...d, items: [...d.items] }));
+    expect([doc.history().dirty, doc.saved()]).toEqual([true, { items: ["a"], off: true }]);
   });
 });
 

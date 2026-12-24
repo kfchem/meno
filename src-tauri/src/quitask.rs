@@ -4,9 +4,9 @@
 //! the system's `terminate:`, which ends the process at once: Tauri hears of
 //! none of them (no exit request, no close request), so the page never
 //! gets to ask about work not yet saved. Meno answers the system's
-//! `applicationShouldTerminate:` itself: with nothing unsaved (the page says
-//! so whenever it changes; not told, it counts as unsaved) it lets the quit
-//! go, as ever; with work unsaved and the main window open it
+//! `applicationShouldTerminate:` itself: with nothing unsaved and no file
+//! being written (the page says so whenever it changes; not told, it counts
+//! as unsaved) it lets the quit go, as ever; else, the main window open, it
 //! says "not now" and closes that window instead - the page then asks, or
 //! lets it go, exactly as for the close button - and the app ends as the
 //! window is gone (Tauri's own exit, the same as after the close button, so
@@ -37,10 +37,10 @@ pub fn decide(main_window_open: bool, unsaved: bool) -> Quit {
     }
 }
 
-/// Whether any tab has work not saved, as the page last said. Until it says, it is not known, which counts as unsaved.
+/// Whether any tab has work not saved, or a file is being written, as the page last said. Until it says, it is not known, which counts as unsaved.
 static UNSAVED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 
-/// The page telling whether any tab has unsaved work, whenever that changes.
+/// The page telling whether any tab has unsaved work, or a file is being written, whenever that changes.
 #[tauri::command]
 pub fn unsaved_state(unsaved: bool) {
     UNSAVED.store(unsaved, std::sync::atomic::Ordering::Relaxed);
@@ -64,7 +64,11 @@ mod mac {
     extern "C-unwind" fn should_terminate(_this: *mut AnyObject, _sel: Sel, _sender: *mut AnyObject) -> usize {
         let Some(app) = APP.get() else { return TERMINATE_NOW };
         match decide(app.get_webview_window("main").is_some(), UNSAVED.load(std::sync::atomic::Ordering::Relaxed)) {
-            Quit::Go => TERMINATE_NOW,
+            Quit::Go => {
+                // (the process ends here: a file still being written given its moment, else given up, as at any way out - underway.rs)
+                crate::underway::leave();
+                TERMINATE_NOW
+            }
             Quit::AskViaWindow => {
                 if let Some(window) = app.get_webview_window("main") {
                     // (the close request the page listens for, as for the close button; a window that cannot be closed lets the quit go)

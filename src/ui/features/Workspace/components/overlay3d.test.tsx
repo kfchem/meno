@@ -64,7 +64,7 @@ function ethanol(frames: number): Molecule3D {
   };
 }
 
-type Say = { on: boolean; m: Molecule3D; style?: Style3D; look?: "primary" | "secondary"; weights?: number[]; byShare?: boolean };
+type Say = { on: boolean; m: Molecule3D; style?: Style3D; look?: "primary" | "secondary"; weights?: number[]; byShare?: boolean; only?: number | null };
 async function overlay(first: Say) {
   const canvas = { style: {}, width: 800, height: 600, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
   const root = createRoot(canvas);
@@ -72,10 +72,11 @@ async function overlay(first: Say) {
   const bonds = new THREE.MeshStandardMaterial({ color: "#123456" });
   const own = { atoms, bonds, atomsTaught: occludedMaterial(atoms, "atoms"), bondsTaught: occludedMaterial(bonds, "bonds"), outlines: { atoms: outlineMaterial(), bonds: outlineMaterial(), bent: outlineMaterial(true) }, outlined: false, lined: null, segments: { balls: 32, sticks: 16 }, seenBy: 1 };
   const resting = { current: 0 as number | null };
-  const draw = ({ on, m, style = STYLE_3D, look = "primary", weights, byShare = false }: Say) => {
+  const seen = { current: false };
+  const draw = ({ on, m, style = STYLE_3D, look = "primary", weights, byShare = false, only }: Say) => {
     // (its atoms red, green, blue by turns)
     const colours = Float32Array.from({ length: 3 * m.atoms.length }, (_, i) => (i % 3 === Math.floor(i / 3) % 3 ? 1 : 0));
-    root.render(<Overlay3D on={on} solid={solidOf(m, style)} drawn={m} style={style} look={look} fb={null} weights={weights} byShare={byShare} resting={resting} like={() => ({ ...own, colours })} order={100} />);
+    root.render(<Overlay3D on={on} solid={solidOf(m, style)} drawn={m} style={style} look={look} fb={null} weights={weights} byShare={byShare} resting={resting} only={only} seen={seen} like={() => ({ ...own, colours })} order={100} />);
   };
   await act(async () => {
     await root.configure({ gl: nothingDrawn() as never, size: { width: 800, height: 600, top: 0, left: 0 }, frameloop: "never", orthographic: true });
@@ -103,7 +104,7 @@ async function overlay(first: Say) {
   const frames = async (n: number) => {
     for (let k = 0; k < n; k++) await act(async () => advance((t += 50), true, state()));
   };
-  return { meshes, balls, frames, resting, own, everything: () => state().scene.children.length && state().scene, draw: (s: Say) => act(async () => draw(s)) };
+  return { meshes, balls, frames, resting, seen, own, everything: () => state().scene.children.length && state().scene, draw: (s: Say) => act(async () => draw(s)) };
 }
 /** How far the last atom is drawn along z for each angstrom it moves: the others' centre goes a fifth of the way with it. */
 const together1A = (() => {
@@ -262,6 +263,36 @@ describe("a molecule's other conformers drawn with it", () => {
     expect(now[2].sizes[0]).toBeCloseTo(full, 6);
     await o.frames(40);
     expect(o.balls(5)).toHaveLength(3);
+  });
+
+  it("one frame alone, asked so - the molecule itself drawn paler: as strong as any without shares, its own frame too, going over to another; and says when it is there to be seen", async () => {
+    const m = ethanol(3);
+    const o = await overlay({ m, on: false, only: 1 });
+    await o.frames(2);
+    expect(o.seen.current).toBe(false);
+    o.resting.current = null;
+    await o.draw({ m, on: true, only: 1 });
+    await o.frames(30);
+    expect(o.seen.current).toBe(true);
+    const [one, ...more] = o.balls(5);
+    expect(more).toEqual([]);
+    expect(one.strength).toBe(near(together.ALIKE));
+    // (on to its next frame: the same balls, on their way, none fading)
+    await o.draw({ m, on: true, only: 2 });
+    await o.frames(1);
+    const [going, ...beside] = o.balls(5);
+    expect(beside).toEqual([]);
+    expect(going.strength).toBe(near(together.ALIKE));
+    expect(going.z).toBeLessThan(one.z + 0.09);
+    await o.frames(40);
+    expect(near(o.balls(5)[0].z - one.z)).toBe(0.1);
+    // (all its frames, asked for besides: each of them; and off, nothing to be seen)
+    await o.draw({ m, on: true });
+    await o.frames(40);
+    expect(o.balls(5)).toHaveLength(3);
+    await o.draw({ m, on: false, only: 2 });
+    await o.frames(1);
+    expect(o.seen.current).toBe(false);
   });
 
   it("a set of other atoms takes their place once these have faded - no conformer of one molecule turns into another's", async () => {
