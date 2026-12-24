@@ -343,15 +343,17 @@ export const createModelSlice = (
   },
 
   turnOver: (atoms: ReadonlySet<number>, axis: "vertical" | "horizontal") => {
-    // (as a selection of those atoms and nothing else is turned over: the page's selection itself never touched)
-    const turning = new Set(atoms);
+    // (as a selection of those atoms and nothing else is turned over, the H's that go with them too: the page's selection itself never
+    //  touched)
+    const turning = atomsTaken(get().model, { atoms: new Set(atoms), bonds: new Set() });
     if (!turning.size) return;
     turnOverIn(doc, { ...get(), ...NOTHING_ELSE_SELECTED, sel: { atoms: turning, bonds: bondsAmong(get().model, turning) } }, turning, axis);
   },
 
   turnDrawn: (atoms: ReadonlySet<number>, angle: number) => {
-    // (as the turn handle turns a selection of those atoms and nothing else, let go at `angle`: about their middle - one step)
-    const turning = new Set(atoms);
+    // (as the turn handle turns a selection of those atoms and nothing else, let go at `angle`: about their middle, the H's that go with
+    //  them turned too - one step)
+    const turning = atomsTaken(get().model, { atoms: new Set(atoms), bonds: new Set() });
     const about = atomsMiddle(get().model, turning);
     if (!about || !angle) return;
     const gesture = `turn-${++drawnMoves}`;
@@ -362,9 +364,9 @@ export const createModelSlice = (
   },
 
   moveDrawn: (atoms: ReadonlySet<number>, by: { x: number; y: number }) => {
-    // (as a drag moves a selection of those atoms and nothing else: the arrows, "+" signs and words among them with them - the words
-    //  over an arrow carried that are not among them themselves left where they stand - one step)
-    const moving = new Set(atoms);
+    // (as a drag moves a selection of those atoms and nothing else: the H's that go with them, and the arrows, "+" signs and words among
+    //  them - the words over an arrow carried that are not among them themselves left where they stand - one step)
+    const moving = atomsTaken(get().model, { atoms: new Set(atoms), bonds: new Set() });
     if (!moving.size || (!by.x && !by.y)) return;
     const st = { ...get(), ...NOTHING_ELSE_SELECTED, sel: { atoms: moving, bonds: bondsAmong(get().model, moving) } };
     const among = selectionScheme(st, moving);

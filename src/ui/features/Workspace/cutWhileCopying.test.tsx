@@ -719,6 +719,35 @@ describe("Cut of what goes, what was changed and what a cut leaves, all at once"
   });
 });
 
+describe("Cut of an atom with an H between it and another", () => {
+  /** A boron with two halogens, and an H on a wedge from it that is on a second boron too; the first boron and its halogens selected. */
+  const bridged = async () => {
+    const p = await page();
+    const atom = (id: number, el: string, x: number, y: number) => ({ id, el, r: 0.9, x, y: 900 + y });
+    const [atoms, bonds] = [
+      [atom(301, "B", 0, 0), atom(302, "F", -L, L), atom(303, "Cl", -L, -L), atom(304, "H", L, 0), atom(305, "B", 2 * L, 0)],
+      [{ id: 311, a: 301, b: 302, order: 1 }, { id: 312, a: 301, b: 303, order: 1 }, { id: 313, a: 301, b: 304, order: 1, stereo: "up", narrow: 301 }, { id: 314, a: 304, b: 305, order: 1 }],
+    ];
+    p.doc.edit("boranes", (d) => ({ ...d, model: { atoms: [...d.model.atoms, ...atoms], bonds: [...d.model.bonds, ...bonds] } as never, nextId: 400 }));
+    p.st().setSel({ atoms: new Set([301, 302, 303]), bonds: new Set() });
+    return p;
+  };
+  const left = (p: Page) => p.st().model.atoms.map((a) => a.id).filter((id) => id > 300);
+
+  it("the H stays on the other, copied and cut", async () => {
+    const p = await bridged();
+    await cutting(p, () => undefined);
+    expect([left(p), p.said]).toEqual([[304, 305], []]);
+    expect((await board()) as object).toMatchObject({ atoms: [{ el: "B" }, { el: "F" }, { el: "Cl" }] });
+  });
+
+  it("the other bond taken away meanwhile: the H is the first boron's now, which stays with it, and that is said", async () => {
+    const p = await bridged();
+    await cutting(p, () => p.st().deleteBond(314));
+    expect([left(p), p.said]).toEqual([[301, 302, 303, 304, 305], [changedNotCut(1)]]);
+  });
+});
+
 /** A page with a benzene ring (atoms 101 to 106, bonds 111 to 116), a methyl (107) on its first carbon, and a second ring by itself. */
 async function pageOfRings() {
   const p = await page();
@@ -744,6 +773,7 @@ const OTHER = [201, 202, 203, 204, 205, 206];
 describe("Cut of a ring, or a part of one: what is said of the ring beside its atoms is lost with it, and counts as a change", () => {
   const WHOLE = (p: Rings) => p.pick(RING, [111, 112, 113, 114, 115, 116, 117]);
   const PART = (p: Rings) => p.pick([102, 103]);
+  const ONE = (p: Rings) => p.pick([102]);
   const BOND = (p: Rings) => p.pick([], [113]);
   const undone = async (p: Rings, change: () => void) => {
     let then = p.doc.getState();
@@ -754,9 +784,11 @@ describe("Cut of a ring, or a part of one: what is said of the ring beside its a
   it.each<[string, string, (p: Rings) => void, (p: Rings) => void]>([
     ["the ring", "its circle switched on", WHOLE, (p) => p.st().setRingEnabled(p.first, true)],
     ["two atoms of it", "its circle switched on", PART, (p) => p.st().setRingEnabled(p.first, true)],
+    ["one atom of it", "its circle switched on", ONE, (p) => p.st().setRingEnabled(p.first, true)],
     ["one bond of it", "its circle switched on", BOND, (p) => p.st().setRingEnabled(p.first, true)],
     ["the ring", "it is coloured", WHOLE, (p) => p.st().fillRings([p.first], "#ffd000")],
     ["two atoms of it", "it is coloured", PART, (p) => p.st().fillRings([p.first], "#ffd000")],
+    ["one atom of it", "it is coloured", ONE, (p) => p.st().fillRings([p.first], "#ffd000")],
     ["one bond of it", "it is coloured", BOND, (p) => p.st().fillRings([p.first], "#ffd000")],
     ["the ring", "an atom map made from it to the other", WHOLE, (p) => p.st().addStructureMaps([p.map(RING.slice(0, 6), OTHER)])],
     ["two atoms of it", "an atom map made from the other to it", PART, (p) => p.st().addStructureMaps([p.map(OTHER, RING.slice(0, 6))])],

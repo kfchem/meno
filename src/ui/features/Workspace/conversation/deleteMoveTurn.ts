@@ -21,7 +21,7 @@ import { isFree, relationAtoms, type FreeOrbital, type Relation } from "../../..
 import { freeOrbitalBox } from "../utils/orbitals";
 import { refPageOf } from "../utils/relations";
 import { atomsMiddle } from "../utils/turnBy";
-import { turned } from "../utils/selection";
+import { atomsTaken, turned } from "../utils/selection";
 import { stepBox } from "../utils/frameAlone";
 import type { Box } from "../utils/extent";
 import { holdsOwn, inside, setMembers } from "../workflow/entries";
@@ -409,10 +409,11 @@ export function planMove(page: WorkspaceDocument, scope: Scope, args: Record<str
   // (what goes along already, moved once: the steps a Repeat named holds, the sets they give, and the structures each set holds)
   const flow = flowCarried(page, steps, sets);
   const carried = new Set(flow.atoms);
-  const moving = [...atoms].filter((id) => !carried.has(id));
+  // (and the H's that go with the atoms named, as a drag takes them: utils/selection `atomsTaken`)
+  const moving = [...atomsTaken(page.model, { atoms: new Set([...atoms].filter((id) => !carried.has(id))), bonds: new Set() })].filter((id) => !carried.has(id));
   const shift = (p: Pt) => ({ x: p.x + by.x, y: p.y + by.y });
   const to = [
-    ...[...atoms, ...carried].map((id) => shift(at.get(id)!)),
+    ...[...moving, ...carried].map((id) => shift(at.get(id)!)),
     ...[...flow.boxes, ...[...orbitals.values()].map(freeOrbitalBox)].flatMap((b) => [shift({ x: b.x0, y: b.y0 }), shift({ x: b.x1, y: b.y1 })]),
   ];
   const plan: MovePlan = { atoms: moving, by, names, ...(flow.steps.length ? { steps: flow.steps } : {}), ...(flow.sets.length ? { sets: flow.sets } : {}), ...(carried.size ? { carried: [...carried] } : {}), ...(orbitals.size ? { orbitals: [...orbitals.keys()] } : {}) };

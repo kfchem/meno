@@ -9,7 +9,7 @@
  *   middle, or turned over.
  */
 import { turnedOverCrossings, type TurnedMarks } from "../chem/crossings";
-import { wedgesExchanged, type WedgeChange } from "../chem/drawing";
+import { isWedge, wedgesExchanged, type WedgeChange } from "../chem/drawing";
 import { pickedSidesTurnedOver } from "../chem/pickedSides";
 import type { MarkAt, Model, Sel } from "../store/types";
 import type { MarksAt } from "../document";
@@ -18,7 +18,9 @@ import { LABEL_SIDE_CLEAR_DEG } from "../../../../lib/chem/layout2d";
 import { LABEL_SIDES, type LabelSide } from "../../../../lib/layout/names";
 import { arrowPoints } from "../../../../lib/chem/reactionScheme";
 import { middleOfPoints } from "../../../../lib/chem/lists";
-import { plainHydrogenAtoms } from "../../../../lib/chem/perception/fold";
+import { ofTheStructure } from "../../../../lib/chem/perception/graph";
+import { drawnRoundMetal } from "../../../../lib/chem/perception/elements";
+import { stereocentresAmong } from "../configuration/centres";
 import { withTheirStars } from "../chem/eta";
 
 type Pt = { x: number; y: number };
@@ -35,13 +37,14 @@ type Drawing = Pick<Model, "atoms" | "bonds">;
  * of its bonds. A bond is selected alone - its atoms are not selected with it, nor shaded (docs/EDITOR-2D.md, *Selecting*) - yet what
  * is done to it in space is done to its two atoms. Delete, a colour and the bond's menu take the bond alone.
  *
- * And the H's drawn on a wedge from one of them (`withWedgedHydrogens`), selected or not: without its H a centre would lose its
- * configuration. One atom by itself is taken by itself: dragged, it moves in its structure, and none of the structure with it.
+ * And the H's drawn at those of them that are stereocentres, and those on a wedge (`withTheirHydrogens`), selected or not: without its H
+ * a centre would lose its configuration, or state another. One atom by itself is taken by itself: dragged, it moves in its structure, and
+ * none of the structure with it.
  */
 export function atomsTaken(model: Drawing, sel: Pick<Sel, "atoms" | "bonds">): Set<number> {
   const out = new Set(sel.atoms);
   if (sel.bonds.size) for (const b of model.bonds) if (sel.bonds.has(b.id)) out.add(b.a).add(b.b);
-  return out.size > 1 ? withWedgedHydrogens(model, { atoms: out, bonds: new Set() }).atoms : out;
+  return out.size > 1 ? withTheirHydrogens(model, { atoms: out, bonds: new Set() }).atoms : out;
 }
 
 /**
@@ -136,24 +139,38 @@ function addedToWhole(before: Drawing, whole: ReadonlyMap<number, { bonds: boole
 }
 
 /**
- * The selection with the plain H's beside it whose bond is a wedge from one of its atoms, and those bonds: such an H is drawn to say
- * that atom's configuration. An H on a plain bond, a deuterium and a charged H are atoms of their own, left out where they are.
+ * The selection with the H's that go where its atoms go, and their bonds - judged on the page as it stands, never in the part taken. An H
+ * here has one bond, to an atom selected (a bridging H, of two, is never one):
+ *
+ * - every H drawn at a stereocentre (configuration/centres), on a plain bond, a bold one, a hashed one, a wavy one or a wedge, and on
+ *   whichever side of the other bonds: any of them may be what the centre's configuration is read by, and so like centres are treated
+ *   alike. A deuterium, a tritium, an H with a map number and a charged one too: there each is one of the centre's four groups;
+ * - a plain H on a wedge, hashes, a wavy bond or a bold or hashed line at any other atom, as the two of a CH2 drawn so: they are never
+ *   left loose, and an atom whose marks together say nothing states nothing without them either.
+ *
+ * Any other H is an atom of its own, left out where it is.
  */
-export function withWedgedHydrogens(model: Pick<Model, "atoms" | "bonds">, sel: Pick<Sel, "atoms" | "bonds">): Sel {
+export function withTheirHydrogens(model: Pick<Model, "atoms" | "bonds">, sel: Pick<Sel, "atoms" | "bonds">): Sel {
   if (!sel.atoms.size) return sel;
-  const wedges = model.bonds.filter((b) => (b.stereo === "up" || b.stereo === "down" || b.stereo === "wavy") && sel.atoms.has(b.a) !== sel.atoms.has(b.b));
-  if (!wedges.length) return sel;
-  const at = new Map(model.atoms.map((a, i) => [a.id, i]));
-  const plain = plainHydrogenAtoms({
-    atoms: model.atoms.map(({ el, charge, isotope, radical, map }) => ({ el, charge, isotope, radical, ...(map ? { mapped: true as const } : {}) })),
-    bonds: model.bonds.map((b) => ({ a: at.get(b.a)!, b: at.get(b.b)!, order: b.order })),
+  const beside = model.bonds.filter((b) => sel.atoms.has(b.a) !== sel.atoms.has(b.b) && ofTheStructure(b));
+  if (!beside.length) return sel;
+  const byId = new Map(model.atoms.map((a) => [a.id, a]));
+  const hs = beside.flatMap((bond) => {
+    const [on, h] = sel.atoms.has(bond.a) ? [byId.get(bond.a), byId.get(bond.b)] : [byId.get(bond.b), byId.get(bond.a)];
+    return on && h?.el === "H" ? [{ bond, on, h }] : [];
   });
+  if (!hs.length) return sel;
+  const degree = new Map(hs.map(({ h }) => [h.id, 0]));
+  for (const b of model.bonds) if (ofTheStructure(b)) for (const id of [b.a, b.b]) if (degree.has(id)) degree.set(id, degree.get(id)! + 1);
+  const ends = hs.filter(({ h }) => degree.get(h.id) === 1);
+  const centres = stereocentresAmong(model, new Set(ends.map(({ on }) => on.id)));
   const held: Sel = { atoms: new Set(sel.atoms), bonds: new Set(sel.bonds) };
-  for (const b of wedges) {
-    const beside = sel.atoms.has(b.a) ? b.b : b.a;
-    if (!plain[at.get(beside)!]) continue;
-    held.atoms.add(beside);
-    held.bonds.add(b.id);
+  for (const { bond, on, h } of ends) {
+    const marked = isWedge(bond) || bond.stereo === "wavy" || bond.display === "bold" || bond.display === "hashed";
+    const plain = !h.charge && !h.isotope && !h.radical && !h.map && on.el !== "H" && !drawnRoundMetal.has(on.el);
+    if (!centres.has(on.id) && !(marked && plain)) continue;
+    held.atoms.add(h.id);
+    held.bonds.add(bond.id);
   }
   return held;
 }

@@ -472,16 +472,31 @@ done to a bond in space is done to its two atoms: dragged, turned, turned
 over, copied, dragged as a copy or cleaned up, a bond selected takes them
 with it and a drag from one of them moves the selection; a letter typed
 does not go to them (*Labels typed in place*); a bond not selected, dragged, moves
-by itself, its two atoms with it (*A bond dragged*). An H drawn on a wedge
-from an atom that is dragged, turned, turned over, copied, dragged as a
-copy, cut or deleted goes with that atom, selected or not, and is not
-selected by it: it says the atom's configuration, and without it the atom
-has none (`withWedgedHydrogens`, utils/selection). An H on a plain bond, a
-deuterium, a charged H, an H with a map number, one on a metal and an H of
-H2 are atoms of their own, and stay as they were picked; so does an H
-picked alone. One atom dragged by itself moves in its structure, its H
-left where it is, as its other neighbours are. Known answers:
-wedgedHydrogensTaken.test.ts. Delete, the menu's Delete and Cut
+by itself, its two atoms with it (*A bond dragged*). Every H
+drawn at a stereocentre goes where the centre goes, selected or not: with
+it dragged, turned, turned over, copied - *Copy as* SMILES or a file too -
+dragged as a copy, cut or deleted, by a person or by a conversation; and it
+is not selected by it (`withTheirHydrogens`, utils/selection). It is so
+whatever its bond - a wedge, hashes, a wavy, a bold, a hashed or a plain
+one - and on whichever side of the other bonds: the centre is read by all
+of them, and without a plain H opposite a wedge it would state the other
+configuration. A deuterium, a tritium, an H with a map number and a charged
+one are such a centre's too. A stereocentre is an atom that states a
+configuration on the page as it stands - its kept one, else as it is read -
+one a wavy bond leaves unknown, and one whose marks are drawn but cannot be
+read (configuration/centres). At any other atom a plain H on a wedge, on
+hashes, on a wavy bond or on a bold or hashed line goes along, so that the
+two of a CH2 drawn so are not left loose; an H on a plain bond, a
+deuterium, a charged H and one with a map number there are atoms of their
+own, and stay as they were picked, as does an H on a metal that is no
+stereocentre and an H of H2. An H with two bonds, between two atoms, never
+goes along (a hydrogen bond is not counted), and an H picked alone is taken
+alone. One atom dragged by itself moves in its structure, its H left where
+it is, as its other neighbours are. What the part taken states where a
+bond of a centre is cut is read from what is left of it: a centre of four
+groups copied without one of them has three, and may state a configuration
+of its own with an H in that group's place. Known answers:
+hydrogensTaken.test.ts. Delete, the menu's Delete and Cut
 take the bond alone - a bare carbon end left with no bond goes with it, as
 a carbon on its own is nothing drawn (`deleteParts`); one that says
 anything of its own, a charge, a mass number, a colour, a number, its H's
@@ -2301,8 +2316,8 @@ interface does under the press, its wider shadow drawn in to half.
 **Copy, cut and paste** (PR #68; pictures, PR #69). Ctrl/⌘ with C, X and
 V, as everywhere, and the same from the menus.
 
-- What is copied is the selection - its atoms, the H's on a wedge from one
-  of them (*Selecting*) and every bond among them -
+- What is copied is the selection - its atoms, the H's that go along with
+  them (*Selecting*) and every bond among them -
   or, with nothing at all selected (`selectedOf`), the structure under the
   pointer: with a molecule in 3D selected, that molecule alone, wherever
   the pointer is. From a molecule in 3D's own menu, that molecule alone,
@@ -2905,9 +2920,9 @@ All hover-based, as above.
     test (`wholeStructures`, utils/menuScope) - the atom under the pointer
     alone takes it, and with the pointer on no atom the letter does
     nothing, as nobody relabels a whole molecule. A structure with all of
-    it selected but plain H's whose bond is a wedge from a selected atom is
-    whole here too (`withWedgedHydrogens`, utils/selection); a deuterium, a
-    charged H or an H on a plain bond left out leaves atoms picked. One
+    it selected but the H's that go along with its atoms (*Selecting*) is
+    whole here too (`withTheirHydrogens`, utils/selection); any other H left
+    out leaves atoms picked. One
     atom selected and the pointer on no atom, its label opens with the
     letter; with no atom selected the atom under the pointer takes it, as
     before
