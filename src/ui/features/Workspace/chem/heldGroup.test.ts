@@ -986,6 +986,36 @@ describe("a group bonded out by several of its atoms", () => {
     }
   });
 
+  // (the double bond's other atom, by its place in the SMILES, turned round the label until the ethyl is in line with it and that atom's own
+  //  group is over the line, or the label turned round it until the ethyl lies back along the double bond, from the side it was on: only the
+  //  methyl under the label tells the side of that end still)
+  it.each([
+    { smiles: "CC/C(C)=N/OC", moves: "the neighbour", degrees: 60 },
+    { smiles: "CC/C(C)=C/CC", moves: "the neighbour", degrees: 60 },
+    { smiles: "CC/C(C)=N/OC", moves: "the label", degrees: -150 },
+  ])("$smiles, C and CH3 under one label: $moves turned $degrees degrees round the other says the same by one step and by many", async ({ smiles, moves, degrees }) => {
+    const { drawn, held, label } = await heldIn({ smiles, known: "E", inside: [2, 3], points: [2, 2] });
+    expect(saidOf(held).v3000).toBe("E");
+    const far = held.atoms.find((a) => Math.hypot(a.x - drawn.atoms[4].x, a.y - drawn.atoms[4].y) < 0.02)!;
+    const [who, about] = moves === "the label" ? [label, far] : [far, label];
+    const turned = (by: number) => {
+      const [cos, sin] = [Math.cos((by * Math.PI) / 180), Math.sin((by * Math.PI) / 180)];
+      const [x, y] = [who.x - about.x, who.y - about.y];
+      return { x: about.x + x * cos - y * sin, y: about.y + x * sin + y * cos };
+    };
+    const to = turned(degrees);
+    if (moves === "the neighbour") expect(saidByNumbers(blockOf({ ...drawn, atoms: drawn.atoms.map((a, k) => (k === 4 ? { ...a, ...to } : a)) }))).toBe("Z");
+    for (const steps of [[1], [2 / 3, 1], [1 / 6, 1], Array.from({ length: Math.abs(degrees) / 5 }, (_, k) => (5 * (k + 1)) / Math.abs(degrees))]) {
+      const p = page(held);
+      for (const k of steps) p.g().moveAtoms([{ id: who.id, ...turned(degrees * k) }], "drag");
+      expect(placedAt(p.model(), who.id, to), `${steps.length} steps`).toBe(true);
+      const { v3000, sd, expanded: drawnOut } = saidOf(p.model());
+      expect([v3000, sd, drawnOut], `${steps.length} steps`).toEqual(["Z", "Z", "Z"]);
+      p.g().moveAtoms([{ id: who.id, x: who.x, y: who.y }], "back");
+      expect(saidOf(p.model())).toEqual(saidOf(held));
+    }
+  });
+
   it("a page that has two bonds of a centre in line as it is opened: taken away and home again it says neither hand, and never the other", async () => {
     const { drawn, held, label } = await heldIn({ smiles: "CC[C@H](C)Oc1ccccc1", known: "S", inside: [4, 5, 6], points: [6, 5, 4] });
     expect(saidOf(held)).toEqual(asKnown("S", drawn));
