@@ -358,8 +358,8 @@ export async function drawnFlatOn(store: CleanUpPage, rings: readonly (readonly 
     changes.push(made);
   }
   if (store.getState().model !== held) throw new CleanUpSuperseded();
-  store.getState().relayout(
-    {
+  store.getState().relayout({
+    change: {
       atoms: changes.flatMap((c) => c.atoms),
       bonds: changes.flatMap((c) => c.bonds),
       added: changes.flatMap((c) => c.added ?? []),
@@ -369,6 +369,6 @@ export async function drawnFlatOn(store: CleanUpPage, rings: readonly (readonly 
     },
     labels,
     drawnOut,
-  );
+  });
   return null;
 }

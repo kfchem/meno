@@ -2,7 +2,9 @@
  * What is drawn anew leaves the rest of the page as it is (docs/LAYOUT-2D.md, *One door*): a page of six structures, each numbered on
  * from the one before, so that the first id free in one is an atom of the next. The atoms drawn out of a label take the page's own free
  * ids, never those. Asked by *Draw flat*, Clean up, Clean up of a part, a label drawn out and a conversation's `clean_up`: every atom,
- * bond and arrow of the other structures is what it was and where it was, and the structure drawn anew is the compound it was.
+ * bond and arrow of the other structures is what it was and where it was, and the structure drawn anew is the compound it was. Each
+ * structure here is drawn as the one door draws it, so Clean up of a part of one finds the part back at its place and leaves the whole
+ * page exactly as it is, with no undo step: that way is marked so.
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { CLEAN_UP_DEFAULTS, CLEAN_UP_ROWS } from "../../../../lib/chem/cleanUpOptions";
@@ -73,14 +75,19 @@ const clean = (p: Page, ...a: Parameters<typeof cleanUp> extends [unknown, ...in
   });
 const LABELS = CLEAN_UP_ROWS.find((r) => r.field === "labels")!.choices.map((c) => c.value as (typeof CLEAN_UP_DEFAULTS)["labels"]);
 
-/** Each way of drawing a structure of the page anew: the structures it is asked of, by their place, and how. */
-const WAYS: readonly [string, readonly number[], (p: Page) => Promise<void> | void][] = [
+/**
+ * Each way of drawing a structure of the page anew: the structures it is asked of, by their place, how, and - where the way leaves the
+ * page exactly as it is - that it does.
+ */
+const WAYS: readonly [string, readonly number[], (p: Page) => Promise<void> | void, true?][] = [
   ["Draw flat, on one chair", [0], async (p) => expect(await drawnFlatOn(p.store, [p.chairs[0]])).toBeNull()],
   ["Draw flat, on two chairs at once", [0, 4], async (p) => expect(await drawnFlatOn(p.store, p.chairs)).toBeNull()],
   ["Clean up with Draw flat, of one chair", [0], (p) => clean(p, [p.chairs[0][0]], DRAWN_FLAT)],
   ...LABELS.map((labels): [string, readonly number[], (p: Page) => Promise<void>] => [`Clean up of one structure, Labels "${labels}"`, [2], (p) => clean(p, [...p.ids[2]].slice(0, 1), { ...CLEAN_UP_DEFAULTS, labels })]),
   ...LABELS.map((labels): [string, readonly number[], (p: Page) => Promise<void>] => [`Clean up of two structures at once, Labels "${labels}"`, [0, 2], (p) => clean(p, [[...p.ids[0]][0], [...p.ids[2]][0]], { ...CLEAN_UP_DEFAULTS, labels })]),
-  ["Clean up of a part, the label in it", [2], (p) => clean(p, [...p.ids[2]].slice(0, 3), CLEAN_UP_DEFAULTS, { part: { atoms: [...p.ids[2]].slice(0, 3), bonds: [] } })],
+  // (nothing moves: the page's structures are drawn as the one door draws them, so the part comes back to its place and is left
+  //  exactly as drawn - a clean part is never made worse, `partCleaned`)
+  ["Clean up of a part, the label in it", [2], (p) => clean(p, [...p.ids[2]].slice(0, 3), CLEAN_UP_DEFAULTS, { part: { atoms: [...p.ids[2]].slice(0, 3), bonds: [] } }), true],
   ["the label drawn out", [2], (p) => p.store.getState().expandAbbreviation([...p.ids[2]][0])],
   ...[undefined, ...LABELS].map((labels): [string, readonly number[], (p: Page) => Promise<void>] => [
     `a conversation's clean_up, ${labels ? `"labels" "${labels}"` : "no option"}`,
@@ -106,15 +113,22 @@ describe.each([
 ])("a structure drawn anew among others, %s", (_what, arrow) => {
   it.each(WAYS)(
     "%s: nothing else on the page changes",
-    async (_way, asked, run) => {
+    async (_way, asked, run, asDrawn) => {
       const p = page(arrow);
       const was = p.model();
       const relations = p.doc.getState().relations;
+      const steps = p.doc.history().undoDepth;
       const others = new Set(p.ids.flatMap((ids, k) => (asked.includes(k) ? [] : [...ids])));
       // (what was asked for, whichever of its atoms are there: of 4-OTBS-anisole by its groups' names, two labels are left)
       const anew = (m: Model) => compound(m, new Set(m.atoms.flatMap((a) => (others.has(a.id) ? [] : [a.id]))));
       await run(p);
       const now = p.model();
+      // (a way that leaves the page exactly as it is: not one atom of it moved, and no undo step made)
+      if (asDrawn) {
+        expect(now).toBe(was);
+        expect(p.doc.history().undoDepth).toBe(steps);
+        return;
+      }
       expect(now).not.toEqual(was);
       const rest = (m: Model) => p.ids.flatMap((ids, k) => (asked.includes(k) ? [] : [{ atoms: m.atoms.filter((a) => ids.has(a.id)), bonds: m.bonds.filter((b) => ids.has(b.a) || ids.has(b.b)) }]));
       expect(rest(now)).toEqual(rest(was));

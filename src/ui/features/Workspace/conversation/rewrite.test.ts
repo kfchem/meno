@@ -8,6 +8,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { identity } from "../../../../lib/chem/identity";
+import { stepsOf } from "../../../../testing/steps";
 import { smilesInput } from "../../../../lib/layout/smilesInput";
 import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
@@ -395,19 +396,18 @@ describe("a rewrite refused", () => {
 });
 
 describe("a large rewrite", () => {
-  it("plans a group on a 200-atom chain within a frame's worth of time or so - measured", () => {
+  it("plans a group on a 200-atom chain in work a plan made once can take - counted, not timed", () => {
     // (a zigzag chain of 200 carbons, an OH at its end: made a mesylate)
     const n = 200;
     const atoms = Array.from({ length: n }, (_, i) => ({ id: i + 1, el: "C", x: i * c, y: i % 2 ? L / 2 : 0, r: 0.3 }));
     const bonds = atoms.slice(1).map((a, i) => bond(1000 + i, i + 1, a.id));
     const model: Model = { atoms: [...atoms, { id: n + 1, el: "O", x: n * c, y: n % 2 ? L / 2 : 0, r: 0.3 }], bonds: [...bonds, bond(2000, n, n + 1)] };
     const text = mappedSmiles(model).replace(`[OH:${n + 1}]`, `[O:${n + 1}]S(C)(=O)=O`);
-    const t0 = performance.now();
-    const d = rewritten(model, 3000, model.atoms.map((a) => a.id), "structure:1", text, { room: null, roomSaid: "", inFrame: [] });
-    const ms = performance.now() - t0;
-    expect(d.ok).toBe(true);
-    // (measured, not pinned: a frame is 16 ms; a plan this size is made once, when the model's call comes)
-    expect(ms).toBeLessThan(5000);
-    console.info(`rewrite of a ${model.atoms.length}-atom structure planned in ${ms.toFixed(0)} ms`);
+    let ok = false;
+    const steps = stepsOf(() => (ok = rewritten(model, 3000, model.atoms.map((a) => a.id), "structure:1", text, { room: null, roomSaid: "", inFrame: [] }).ok));
+    expect(ok).toBe(true);
+    // (counted, not timed: a busy machine is slow, not wrong. Some 640,000 calls of Math, Map, Set and array methods as written;
+    //  the structure's atoms gone over again for each of them takes well past twice that)
+    expect(steps).toBeLessThan(1_300_000);
   });
 });

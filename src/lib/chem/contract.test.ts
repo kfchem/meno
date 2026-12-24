@@ -329,7 +329,7 @@ describe("an atom and its groups in one label, read as they are", () => {
       }
     }
     expect(merged).toBeGreaterThan(500);
-  }, 60_000);
+  }, measured(11_000));
 
   it("writes a label only where it is read as the atoms it stands for", () => {
     // (Ses is a group's name: Se and s-Bu run together are read as it)

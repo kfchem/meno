@@ -18,7 +18,7 @@ import type { Ref } from "../../../../lib/chem/reference";
 import type { OrbitalForm } from "../../../../lib/chem/orbitals";
 import type { OrbitalDraft, OrbitalPatch, OrbitalPut } from "../utils/orbitals";
 import type { LinkPatch, PushPatch } from "../utils/relations";
-import type { CyclePatch, ImportedScheme, LabelDrawnOut, MarkOf, MarkPlaces, Relayout, StructureEdit, WorkspaceDocument, WrittenAsLabel } from "../document";
+import type { CyclePatch, ImportedScheme, LaidAnew, MarkOf, MarkPlaces, StructureEdit, WorkspaceDocument } from "../document";
 import type { SetHolds, SetKind, StepKind } from "../workflow/kinds";
 import type { OptionValues } from "../../../../lib/options";
 import type { Bound } from "../../../../lib/boundOptions";
@@ -1163,8 +1163,8 @@ export type StepRan = {
 };
 /** A job's file a workspace's file keeps (docs/FILE-IO.md, *A step's jobs*): its name in the job's folder, SHA-256, size, and what it is to the job. */
 export type KeptJobEntry = { name: string; sha256: string; size: number; role: KeptRole };
-/** A job's file a workspace's file does not keep - its step keeps no raw outputs, or it was not to be had - by its name and size. */
-export type LeftJobEntry = { name: string; size: number; why: "raw" | "not had" };
+/** A job's file a workspace's file does not keep - its step keeps no raw outputs, it was not to be had, or the file had no room for it - by its name and size; and whether no job's folder gave it either as it was left out (`gone`) - then by its SHA-256 too, and what it is to the job, so that it is looked for again by every save, and kept again once it is found and there is room. */
+export type LeftJobEntry = { name: string; size: number; why: "raw" | "not had" | "no room"; gone?: true; sha256?: string; role?: KeptRole };
 /** What a workspace's file keeps of one of a step's jobs, and what it left out: nothing left out unsaid. */
 export type KeptJob = { job: string; files: KeptJobEntry[]; left?: LeftJobEntry[] };
 /**
@@ -1478,6 +1478,9 @@ export type EditorState = {
   /** A search of PDFs, its field open at the column's top; none, closed. */
   pdfFind: PdfFind | null;
   setPdfFind: (find: PdfFind | null) => void;
+  /** Words looked for in the text shown in the column: what is asked, and which place is gone to (components/textFinding). */
+  textFind: { id: number; q: string; now: number } | null;
+  setTextFind: (find: EditorState["textFind"]) => void;
   /** A page going between the page and the column, as a PDF is read there or no longer. */
   pdfFlight: PdfFlight | null;
   endPdfFlight: () => void;
@@ -2220,6 +2223,8 @@ export type EditorState = {
   keepSet: (id: number, keep: boolean) => void;
   /** A step's jobs' raw outputs kept in the workspace's file, or not (*Don't keep raw outputs*): an edit. */
   keepRawOutputs: (id: number, keep: boolean) => void;
+  /** The raw outputs of the steps `ids` left out, as a save's question was answered: an edit, one step for them all. What it gives puts them back as they were: for a save that is then not written. */
+  leaveRawOut: (ids: readonly number[]) => () => void;
   addSet: (frame: { x0: number; y0: number; x1: number; y1: number }) => number;
   /** A table put on the page as a set of its own, its middle at `at`, named `name` - a text read as one (lib/table `tableOfText`); its id. */
   placeTable: (table: Table, at: { x: number; y: number }, name?: string) => number;
@@ -2230,8 +2235,8 @@ export type EditorState = {
    * the sets and steps they were given, in order - none, where nothing was put down. The selection is left as it is.
    */
   placeProcedure: (parts: FlowParts, x: number, y: number) => { sets: number[]; steps: number[] } | null;
-  /** A set moved with all it holds: a run of it in one gesture one step. */
-  moveSet: (id: number, dx: number, dy: number, gesture?: string) => void;
+  /** A set moved with all it holds - or several at once, none taking in what another holds on its way: a run of it in one gesture one step. */
+  moveSet: (id: number | readonly number[], dx: number, dy: number, gesture?: string) => void;
   /** A set's frame sized by a side or a corner to `asked` (workflow/fitFrames `setSized`): never inside its members' room; a run of it in one gesture one step. */
   sizeSet: (id: number, side: "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw", asked: { x0: number; y0: number; x1: number; y1: number }, gesture?: string) => void;
   /**
@@ -2518,7 +2523,7 @@ export type EditorState = {
    * labels, where it writes them, then atoms moved, and wedges changed
    * where the layout needs them.
    */
-  relayout: (change: Relayout, labels?: readonly WrittenAsLabel[], drawnOut?: readonly LabelDrawnOut[]) => void;
+  relayout: (laid: LaidAnew) => void;
   /**
    * The atoms the last edit drew out of an abbreviation - a run of them,
    * where the edits before it did too - which Clean-up leaves drawn out;
@@ -2761,6 +2766,13 @@ export type EditorState = {
    */
   savedPath: string | null;
   /**
+   * What the last save of this session kept of each of the steps' jobs, by
+   * job id: what the next save keeps again, where a job's folder does not
+   * give it (workflow/keptJobs `jobsToKeep`). None until it has been saved:
+   * what a file opened keeps, its steps say themselves (`StepRan`'s `kept`).
+   */
+  jobsSaved: ReadonlyMap<string, KeptJob>;
+  /**
    * What the workspace's file held, as it was opened, that could not be
    * read and was left out (utils/readNotes) - said on every save, for none
    * of it is in the file saved - and whether the file it was opened from
@@ -2780,9 +2792,10 @@ export type EditorState = {
   /**
    * The document has just been written to `path`: it is saved there - as
    * it was when its writing began (`written`, from `writing`), where it may
-   * have changed since.
+   * have changed since - with what that file keeps of its steps' jobs
+   * (`jobsSaved`); none where it was opened from it.
    */
-  markSavedAs: (path: string, written?: WorkspaceDocument) => void;
+  markSavedAs: (path: string, written?: WorkspaceDocument, jobsSaved?: ReadonlyMap<string, KeptJob>) => void;
   /** The document as it is: what is about to be written, for `markSavedAs` once it is. */
   writing: () => WorkspaceDocument;
   /**

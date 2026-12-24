@@ -9,6 +9,7 @@ import { dropOutcome } from "../utils/dropOutcome";
 import { editorModelOf } from "../utils/io";
 import { chairDrawing, FIRST_FORM, seenPlaces } from "./chair";
 import { projectionsIn } from "./rings";
+import { measured } from "../../../../testing/timeouts";
 
 // A chair's centres as the page marks them (chem/cipMarks) and as the step to 3D reads them (chem/make3d `blockOf`: the molblock, its R and S
 // read back from it, and what Meno's own count leaves open, chem/menoIsomers `leftByMeno`) - the same at every centre, before and after two
@@ -180,7 +181,7 @@ describe("a chair's centres read alike by the page's marks and by the step to 3D
     }
     expect(exchanged).toBeGreaterThan(1000);
     expect(moved).toBe(96);
-  }, 240_000);
+  }, measured(72_000));
 
   it("a chair with groups on five atoms, a three-carbon chain folded back under the ring on a middle atom: every centre read alike, before and after its exchange", () => {
     for (const flip of [false, true]) {

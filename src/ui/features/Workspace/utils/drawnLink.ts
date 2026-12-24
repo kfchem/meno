@@ -248,7 +248,8 @@ export function linkOf(m: Pick<Molecule3D, "drawnFrom" | "drawnAs">, model: Mode
  * was in what was copied (`part`), or changed if only some of that came;
  * tied to nothing where none of its drawing came with it. What its drawing
  * says is read from the drawing as it lies `pasted`, with all a bond names
- * renamed: a metal's bond to a ring names the ring's atoms.
+ * renamed: a metal's bond to a ring names the ring's atoms, and an atom left
+ * out as it was put down is in none of it.
  */
 export function relinked<M extends Pick<Molecule3D, "drawnFrom" | "drawnAs">>(
   m: M,

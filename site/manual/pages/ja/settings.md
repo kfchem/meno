@@ -31,13 +31,13 @@ Menoの設定の開き方と、各セクションにある設定項目を説明�
 ## Chemistry {#chemistry}
 
 - 「Point out atoms with too many bonds」：許容される数より多くの結合が描かれた原子に印を付けます。印はキャンバス上にだけ表示されます。
-- Menoの各処理を担当するプラグイン（「Structures from SMILES, and SMILES from structures」から「Pictures and films of molecules in 3D, rendered」まで）。同じ処理を2つのプラグインが行える場合は、どちらを使うかを選びます。プラグインの設定項目は、その下に表示されます。化合物名の検索は、名前を受け付けるすべてのプラグインで行われます。「A structure found by its name, in a database outside Meno」の下に、名前を検索する各プラグインが、受け付ける名前（「Names in Latin letters, Greek letters and digits」など）とともに表示されます。追加していないプラグインには「Not added」と表示されます。
+- Menoの各処理を担当するプラグイン（「Structures from SMILES Meno cannot lay out」から「Pictures and films of molecules in 3D, rendered」まで）。同じ処理を2つのプラグインが行える場合は、どちらを使うかを選びます。プラグインの設定項目は、その下に表示されます。化合物名の検索は、名前を受け付けるすべてのプラグインで行われます。「A structure found by its name, in a database outside Meno」の下に、名前を検索する各プラグインが、受け付ける名前（「Names in Latin letters, Greek letters and digits」など）とともに表示されます。追加していないプラグインには「Not added」と表示されます。
 - 「Keep conformers within」：キャンバス上で3D構造を生成するとき、その構造の最低エネルギー配座からこの値以内にある配座だけが残り、それより高い配座は除外されます。ワークフローの「Conformers」ステップには適用されず、すべての配座が残ります。
 
 ## Files {#files}
 
 - Menoで開けるファイルの種類ごとに、読み込みと書き出しを担当するものを示した表があります。
-- 「Opening files」：Menoをファイルの関連付け先にできる形式と、関連付けを行う「Use Meno」があります。
+- 「Opening files」：Menoをファイルの関連付け先にできる形式と、関連付けを行う「Use Meno」があります。システムの応答を待っている間は、その行に「Waiting for the system」と表示されます。
 - 「Copied pictures」：コピーした画像の解像度を決める「Resolution」があります。
 
 ## Calculations {#calculations}
@@ -68,4 +68,4 @@ Menoが提供するすべてのプラグインが、「Add」「Remove」とと�
 - 「Work offline」：オンにすると、オフラインで作業します。
 - 「Keep Meno up to date」と、新しいバージョンがあるかをすぐに確認する「Look now」があります（[インストール](installing#updates)）。
 - 「Allowed」：ネットワークの使用を許可した項目の一覧です。更新の確認、オンラインのプラグイン一覧の取得、プラグインなどのセットアップに伴うダウンロード、アシスタントとの会話の送信、プラグインによる化合物名の検索などの許可が、1件ずつ並びます。会話の送信と化合物名の検索の許可は、プラグインとその送信先ホストごとに1件です。各項目の「Withdraw」を選ぶと、許可を取り消せます。
-- 「Connections since Meno started」：Menoの起動以降のすべての接続について、日時、目的、接続先、送受信したデータ量、終了のしかたが表示されます。途中で取りやめたものは「stopped by you」と表示されます。
+- 「Connections since Meno started」：Menoの起動以降のすべての接続について、日時、目的、接続先（コンピューターに[プロキシ](installing#network)が設定されていれば、通したプロキシも）、送受信したデータ量、終了のしかたが表示されます。途中で取りやめたものは「stopped by you」と表示されます。

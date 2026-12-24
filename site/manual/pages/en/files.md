@@ -14,9 +14,11 @@ Everything on a workspace's page is kept in one file, a .meno: its drawings and 
 
 ## A large workspace {#large}
 
-A workspace that keeps calculations' raw outputs can grow large. Past a size - 500 MB at first, set in Settings, *General*, *Say a workspace is large past* - Meno asks as it saves: *Save it all*, *Don't keep their raw outputs*, or *Cancel*. Past 1 GB a workspace would be too large to open again, and *Save it all* is not offered.
+A workspace that keeps calculations' raw outputs can grow large. Past a size - 500 MB at first, set in Settings, *General*, *Say a workspace is large past* - Meno asks as it saves: *Save it all*, *Don't keep their raw outputs*, or *Cancel*.
 
-To leave raw outputs out ahead of that, choose *Don't keep raw outputs* on a step's right-click menu, or *Don't keep in the file* on a set's.
+A workspace file holds at most 1 GB, and at most 10,000 files. Where a job wrote more than there is room for, Meno asks the first time, and *Save what fits* saves the workspace with as many of its jobs' files as fit: what a job was given, what Meno read back and the logs first, raw outputs last. The results on the page are always kept. Each save then says how many files are not in the workspace; they are in their jobs' folders, which *Show files* opens, and which Meno does not move to the Trash. Clearing finished jobs' files in Settings deletes them.
+
+To leave raw outputs out ahead of that, choose *Don't keep raw outputs* on a step's right-click menu, or *Don't keep in the file* on a set's. Deleting an output from the folder *Show files* opens does not take it out of the workspace: once saved in the file, it stays there.
 
 ## Opening other files {#opening}
 
@@ -25,7 +27,7 @@ Choose *Open…*, or drop files on the window: each goes where it belongs.
 - Structures in MOL, SD, RXN, XYZ and PDB files, and cube files, are read by Meno itself and put on the page - where they are dropped, or near the middle of the view with *Open…*. An SD file's records in 3D, two or more, open as one stack: one molecule shown at a time, in one place. The chip under it says which of how many, with the record's title - the record's first line - as *2 / 3  ethanol*; click it for a slider through them. An SD file of one record in 3D opens as a molecule of its own, and its chip gives the title and, where the record has an item `Energy (Eh)`, that energy in Eh. Records drawn flat open as one stack of drawings, its chip as *1 / 2*, with no title. An XYZ file's frames are one molecule's: the chip under it says which frame is shown, with that frame's name - its comment line, less an energy written there - and its energy above the lowest frame's; opened, the chip shows the name whole under *Name*, as *Frame 1* and the name. Frames can be taken as conformers ([3D structures](3d#conformers)). A structure in 2D put down grows into view from its middle, as a molecule in 3D does; it can be pressed and dragged at once.
 - Several files dropped or pasted together are each read, and put down one beside the other. Where two or more of them hold molecules in 3D with the same atoms in the same order - four XYZ files of a scan, say - Meno asks every time how to read them: *Each on its own*, a molecule for each file; or *As frames of one molecule*, one molecule whose frames are the files', in their names' order (a2 before a10), each frame named by its file. Press Escape, or click elsewhere, to put none of those files down. Either answer is one step to undo. One file dropped is read as before, with nothing asked.
 - PDFs, and pictures in PNG or JPEG, are put on the page too.
-- Texts - .txt, .csv, .tsv, .json, .log and the like - open in the column of texts on the right. A CSV or TSV table can go on the page with *Put on the page as a table*, on its right-click menu.
+- Texts - .txt, .csv, .tsv, .json, .log and the like, and shell and job scripts (.sh, .bash, .slurm, .pbs, .sge) - open in the column of texts on the right. A CSV or TSV table can go on the page with *Put on the page as a table*, on its right-click menu.
 - A calculation's output - ORCA's, Gaussian's, xTB's and others' - is read by a plugin, cclib among them, added in Settings, *Plugins*. Where none added reads it, Meno says so in the corner, with *List the plugins online*; once the list is here, the same notice names the plugin that would read it, with a button to add it.
 - A file that cannot be read is named, with why.
 

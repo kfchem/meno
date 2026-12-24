@@ -51,7 +51,9 @@ What a step gives is in its exits.
 - An exit for what a step sets aside - *Failed*, *The rest* - is its port alone while it holds nothing, and shows its frame once it holds anything.
 - Point at the port of an exit wired on, and what its results hold is said beside it.
 - To see results held off the page, click the exit's port, or right-click it and choose *Show on the page*. On a wire, right-click and choose *Show its results on the page*. They are laid out where their frame was. Click the port again to hold them off the page.
-- A set of more than 50 shows a summary in its frame. *Open as a table*, on its menu, opens it in the column.
+- A set of more than 50 molecules in 3D shows one of them at a time in its frame.
+- *Open as a table*, on a set's menu, opens all of it in the column: a table with every row and column, or a row for each molecule or structure. Molecules in 3D have a column for each value any of them has, with its unit, such as an energy, a conformer's share of its compound, or what an optimisation held.
+- In the table, click a column's name to sort by it. *Copy all* copies the whole table with its columns' names, and *Copy* the rows you chose.
 
 ## Running {#running}
 
@@ -112,4 +114,4 @@ The template takes one reactant structure, or reactants drawn as one. An entry a
 The workspace keeps the workflow with its results: its sets, steps, wires and options, and each run. Opened on another computer, it can be read, and run again where the same plugins are added.
 
 - Right-click a step, or a set of it, and choose *Save as procedure…* to keep its steps without their data. Saved procedures are under *Calculations*, among what a double-click on empty space offers; put one down and it comes wired, ready for an input.
-- Copy, cut, paste, move and delete a workflow's parts as you would a drawing.
+- Copy, cut, paste, move and delete a workflow's parts as you would a drawing. A step that is running is not cut: it stays where it is, and Meno says so.
