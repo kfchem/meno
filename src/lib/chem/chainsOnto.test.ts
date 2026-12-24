@@ -145,7 +145,11 @@ describe("the chains of two entries", () => {
     // (two collagens, each of one unit over and over, a third of it its own)
     const [collagen, another] = ["GPPGPAGKPGEP".repeat(4), "GPAGPPGEPGPQ".repeat(4)];
     expect(alone(collagen, another)).toMatchObject({ chains: { doubt: "repeats" } });
-    expect(alignedChains(entry([["A", collagen, helix(48)]]), entry([["A", another, helix(48)]]))).toMatchObject({ doubt: "repeats" });
+    // (whichever way along it they are laid)
+    const [longer, onto] = ["GPPGPAGKPGEP", "GPPGEAGKPGQP"].map((unit) => entry([["A", unit.repeat(14), helix(168)]]));
+    const ways = chainsOnto(longer, onto).each[0];
+    expect(ways.length).toBeGreaterThan(1);
+    expect(new Set(ways.map((x) => x.doubt))).toEqual(new Set(["repeats"]));
     // (that is said also where the folds are alike)
     const [fold, long] = [bundled(4, 20), (unit: string) => unit.repeat(8).slice(0, 89)];
     const folded = alignedChains(entry([["A", long("GPPGPAGKPGEP"), fold]]), entry([["A", long("GPPGEAGKPGQP"), fold]]))!;
