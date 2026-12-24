@@ -37,6 +37,21 @@ switch it says so and ends. The rest is the same on either platform; `run.ps1`
 picks `MenoGui.psm1` on Windows and `MenoGui.macOS.psm1` on a Mac. On a Mac,
 `pwsh` comes from `brew install powershell`.
 
+On Windows the scripts are written for the PowerShell that comes with it,
+5.1 (what has been seen there: *Known rough edges*), called so - here and
+wherever `pwsh` is said below:
+
+```
+powershell -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File scripts\gui\run.ps1 -Check
+```
+
+(`-ExecutionPolicy` for that one process: a Windows not told otherwise runs no
+script.) `tests/edition.tests.ps1` holds them to it, by reading them: ASCII
+alone, since 5.1 reads a script in the computer's own code page - a sign in
+one of Meno's labels is written by its name, `$Sign.Ellipsis` - and none of
+the words, parameters or .NET members that only later ones have. A how-to page (`-Tutorial`) and a prepared home
+(`-ReadyHome`) are a Mac's.
+
 Shots land in `.gui-runs/<scenario>-<timestamp>/`, numbered in the order they
 were taken. `-Out` puts them somewhere chosen, which is how two builds are
 compared: run the old one into `before/`, the new one into `after/`, and diff
@@ -74,7 +89,9 @@ backed up before a run or put back after it.
 - **A home of its own**, never the account's, which is refused. On Windows the
   system is asked first, by a program started as Meno will be, where it keeps
   its applications' data: unless that is inside the run's home, Meno is not
-  started.
+  started. Once its window is up, its log and its web view's folder are
+  looked for in the run's home, and the run stops where they are not made
+  there. What a home does not move on Windows is said below.
 - **The pointer, the keyboard and the front of the screen: only with
   `-RealHands`.** On Windows a run needs none of them. It works the page
   through its own debugging port (`MenoPage.psm1`), open to this computer
@@ -96,12 +113,47 @@ backed up before a run or put back after it.
 check these with stand-ins for the processes, the windows and the page, on
 either desktop and with no app started.
 
+**What stays the account's own on Windows.** Windows gives a program started
+so its folders for applications' data and local data, Documents and the
+desktop in the run's home, but not these, which the test app shares with the
+person's:
+
+- **The profile folder itself**, where a program asks Windows for it rather
+  than reading `USERPROFILE`. Meno asks for it in one place only
+  (`src-tauri/src/folders.rs`): in a build whose configuration keeps its
+  folders under `$HOME`. The configurations here name none there. A build
+  that did would keep its data in the person's own profile, so none is to be
+  run by this on Windows; the run stops at one, as its log is not in the
+  run's home, but only once it has started.
+- **The registry's part for the account.** Meno reads there which program
+  opens its files, and writes there only when a button of its Settings is
+  pressed, or as it is installed or removed. Windows' own file dialog keeps
+  there which folder it was last used in, and shows the person's folders.
+- **Keys kept in Credential Manager**, for a plugin that has one. A run's home
+  holds no plugin on Windows.
+- **What a session has one of**: the clipboard (above), and the running Meno.
+  A Meno the person opens during a run hands over to the run's and goes.
+
+A scenario that would press such a button in Settings, or type into the file
+dialog anything but a path of its own, is not to be written.
+
 ## What it needs
 
-**A desktop.** A logged-in session, unlocked. So this cannot run in CI, and
-nothing in the workflow calls it. With `-RealHands` it also takes over the
-pointer and keyboard for the length of a run: leave the computer alone
-meanwhile.
+**A desktop.** A signed-in session, with windows of its own. So this cannot
+run in CI, and nothing in the workflow calls it. With `-RealHands`, and so on
+a Mac always, it has to be unlocked and on screen, and the run takes over the
+pointer and keyboard for its length: leave the computer alone meanwhile.
+
+On Windows without `-RealHands`, nothing the scripts do asks for an unlocked
+session: the pointer, the keys and the pictures go through the page's
+debugging port, the window is placed without coming to the front, and the
+file dialog is given its path by messages to its parts. The same means have
+worked in a signed-in session that was not on screen (another user's was),
+where a real press and a picture off the screen did not. Not measured: this
+harness itself in such a session or in a locked one; whether the clipboard
+can be used there; and whether the web view goes on drawing in a remote
+session once it is disconnected. A computer that sleeps, or a session signed
+out, ends the run.
 
 **On Windows with `-RealHands`, nothing covering the window.** The picture is
 then taken off the screen rather than out of the window, because `PrintWindow` hands back a black
@@ -228,6 +280,7 @@ available:
 | `Set-MenoHeldKeys -Hold [-Up]` | presses `Shortcut`, `Shift` or `Alt` and keeps it down - what the pointer shows with a key held, Option over an atom - until `-Up` lets it go; a scenario lets it go before it ends, and what is still held is let go as the run ends |
 | `Close-MenoQuestion [-TimeoutSec]` | a question Meno asks as it starts - a first start's card at the corner ("Set up chemistry?", "Keep Meno up to date?"; on a Mac), or one over a dimmed page - waited for, however late it comes, and answered "Not now"; true where there was one |
 | `Get-ClientSize`, `Wait-MenoSettled` | |
+| `$Sign` | the signs in Meno's labels that are not ASCII, by name: `$Sign.Ellipsis`, `$Sign.Dot` (the raised one between two parts of a label), `$Sign.EnDash` - `"Styles$($Sign.Ellipsis)"` |
 
 **The clipboard is one for the whole computer, and a run pastes only what
 it put there.** A paste (`Send-MenoShortcut V`, or a press on a menu's
@@ -510,10 +563,10 @@ What turned out not to be the same:
   them means reading them off a fresh `open-and-look` run.
 - On Windows, working the page through its debugging port and starting Meno in
   a home of its own have been checked with stand-ins, not yet with the app.
+  In Windows PowerShell 5.1 the platform's module has been seen to load, and a
+  program started in a home so made to be given its folders there; a whole
+  run in it has not been seen yet.
   What the port cannot do: a drag into or out of Meno's window, and the
   system's own menus and dialogs, the file dialog aside.
-- What Windows keeps for the account in its registry rather than in a home
-  (the Office registration, file associations) is the same for the test app
-  as for the person's. A run changes none of it itself.
 - The run's home is in the run's folder, and Windows holds many paths to 260
   characters: where Meno's own folders in it do not fit, give a short `-Out`.

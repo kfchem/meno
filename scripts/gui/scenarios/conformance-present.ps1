@@ -10,7 +10,7 @@
 #   dashed line from the one to the other (from number to number, the one
 #   within the other).
 # - "text-sized", "list": words a size up (Cmd+Shift+>), and a list - "- "
-#   typed made "• ", Shift+Enter the next item, Tab a level down - laid to
+#   typed made a bullet, Shift+Enter the next item, Tab a level down - laid to
 #   the left, its lines hanging under its words.
 # - "shape-under": a filled rectangle drawn over a chain: the bonds over the
 #   fill, never under it.
@@ -51,7 +51,7 @@
 
 $Samples = Join-Path $PSScriptRoot "../../../src/samples"
 $Notes = Join-Path $Out "notes.txt"
-function Note([string] $Line) { Add-Content -Path $Notes -Value $Line; Write-Host "  $Line" }
+function Note([string] $Line) { [System.IO.File]::AppendAllText($Notes, "$Line`n"); Write-Host "  $Line" }
 function Windows([string] $What) {
   $ws = [MacGui]::Windows() | Where-Object { $_.Pid -eq (Get-MenoApp).Id -and $_.Layer -eq 0 } | ForEach-Object { "id=$($_.Id) x=$($_.X) y=$($_.Y) w=$($_.Width) h=$($_.Height)" }
   Note ("windows {0}: {1}" -f $What, ($ws -join " | "))

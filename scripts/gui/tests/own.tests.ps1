@@ -82,12 +82,58 @@ try {
     $a = New-RunHome -Run $run -Settings "data/Meno/settings.json" -Folders "Documents", "a/b"
     Check "made in the run's folder" $a (Join-Path $run "home")
     Check "with the folders it is to have" ((Test-Path (Join-Path $a "Documents")) -and (Test-Path (Join-Path $a "a/b"))) $true
-    $s = Get-Content -Raw (Join-Path $a "data/Meno/settings.json") | ConvertFrom-Json
+    $s = [System.IO.File]::ReadAllText((Join-Path $a "data/Meno/settings.json")) | ConvertFrom-Json
     Check "Meno's first questions answered no in it" "$($s.format) $($s.plugins.firstSetUp) $($s.updates.asked)" "1 no True"
     Check "and nothing allowed the network" ($s.PSObject.Properties.Name -contains "network") $false
     $b = New-RunHome -Run $run -Settings "data/Meno/settings.json" -Fresh
     Check "another is a new one" $b (Join-Path $run "home-2")
     Check "a fresh one is empty" @(Get-ChildItem -Force $b).Count 0
+
+    Write-Host "the started Meno's folders, looked for in the run's home"
+    $signs = [ordered]@{ "its log" = @("Roaming/*/logs/meno.log"); "its web view's folder" = @("Local/*/EBWebView", "Local/*/*/EBWebView") }
+    $u = Join-Path $dir "used [1]"
+    [System.IO.Directory]::CreateDirectory((Join-Path $u "Roaming/Meno/logs")) | Out-Null
+    $said = Stops { Assert-HomeUsed -HomeFolder $u -Signs $signs -TimeoutSec 0.1 -StepMs 20 }
+    Check "no log made there: the run stops" ($said -like "*has not made its log in the run's home*may keep its data elsewhere*nothing was done with it.") $true
+    [System.IO.File]::WriteAllText((Join-Path $u "Roaming/Meno/logs/meno.log"), "")
+    Check "nor a web view's folder" ((Stops { Assert-HomeUsed -HomeFolder $u -Signs $signs -TimeoutSec 0.1 -StepMs 20 }) -like "*has not made its web view's folder in*") $true
+    [System.IO.Directory]::CreateDirectory((Join-Path $u "Local/Meno/data/EBWebView")) | Out-Null
+    Check "both there, in a home of any name: it goes on" (Stops { Assert-HomeUsed -HomeFolder $u -Signs $signs -TimeoutSec 0.1 }) ""
+    $late = Join-Path $dir "late"
+    [System.IO.Directory]::CreateDirectory((Join-Path $late "Roaming/Meno/logs")) | Out-Null
+    $watch = [System.Diagnostics.Stopwatch]::StartNew()
+    $said = Stops { Assert-HomeUsed -HomeFolder $late -Signs @{ "its log" = @("Roaming/*/logs/meno.log") } -TimeoutSec 0.6 -StepMs 50 }
+    Check "each is waited for as long as told" ($watch.ElapsedMilliseconds -ge 600 -and $said -like "*in 0.6 s*") $true
+
+    Write-Host "a program's arguments as one line"
+    $known = [ordered]@{
+        'C:\Meno.exe' = 'C:\Meno.exe'
+        'C:\a b\' = '"C:\a b\\"'
+        'C:\a\' = 'C:\a\'
+        'a\\\b' = 'a\\\b'
+        'ab"c' = '"ab\"c"'
+        'a\"b c' = '"a\\\"b c"'
+        'a\\"' = '"a\\\\\""'
+        '"' = '"\""'
+        '' = '""'
+        "a`tb" = "`"a`tb`""
+    }
+    foreach ($k in $known.Keys) { Check "[$k]" (ConvertTo-ArgumentLine $k) $known[$k] }
+    Check "several, a blank between" (ConvertTo-ArgumentLine "-File", "C:\a b", "") '-File "C:\a b" ""'
+    Check "none" (ConvertTo-ArgumentLine @()) ""
+    # (and as a program started so reads them: this PowerShell itself, saying each back as base64)
+    $echo = Join-Path $dir "say back.ps1"
+    [System.IO.File]::WriteAllText($echo, 'foreach ($a in $args) { [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("<$a>")) }')
+    $given = @("plain", "C:\a b\", 'ab"c', 'a\"b c', 'a\\\b', 'C:\a\', "x  y", "$([char]0xE9)")
+    $start = [System.Diagnostics.ProcessStartInfo]::new((Get-Process -Id $PID).Path)
+    $start.Arguments = ConvertTo-ArgumentLine (@("-NoProfile", "-NonInteractive", "-File", $echo) + $given)
+    $start.UseShellExecute = $false; $start.CreateNoWindow = $true; $start.RedirectStandardOutput = $true; $start.RedirectStandardInput = $true
+    $p = [System.Diagnostics.Process]::Start($start)
+    $p.StandardInput.Close()
+    $said = $p.StandardOutput.ReadToEndAsync()
+    if (-not $p.WaitForExit(60000)) { $p.Kill() }
+    $back = @($said.GetAwaiter().GetResult() -split "\r?\n" | Where-Object { $_ } | ForEach-Object { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($_)) })
+    Check "read back by a program as they were given" ($back -join "|") (($given | ForEach-Object { "<$_>" }) -join "|")
 
     Write-Host "the file dialog of the process a run started"
     function Win([string] $Class, [int] $OfPid) { [pscustomobject]@{ Class = $Class; Pid = $OfPid } }

@@ -17,12 +17,12 @@
 #   over the cards below it.
 # - "procedure-offered": the xTB step saved as a procedure ("Conformance"):
 #   Quick Add's calculations then offer it.
-# - "step-done": xTB run: its card "0:0n · 3 of 3", a tick; its result set,
+# - "step-done": xTB run: its card "0:0n - 3 of 3", a tick; its result set,
 #   "Optimised 3 compounds", put to its right.
 # - "step-failed": Energy window run on the compound set: its card says
-#   why in red - "Failed · Takes conformer sets".
+#   why in red - "Failed - Takes conformer sets".
 # - "step-changed": the set's left edge drawn in past the water: "Input 2
-#   compounds", and xTB, run on three, "Changed · run again".
+#   compounds", and xTB, run on three, "Changed - run again".
 # - "running": CREST run (after it was deleted and the deletion undone):
 #   "Running" or "Waiting", its wire moving.
 # - "redo-asks": Redo, which would take the running step away again, asks

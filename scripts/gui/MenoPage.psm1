@@ -46,6 +46,21 @@ function Set-PageCall {
 
 function Test-PageOpen { return $null -ne $script:Call }
 
+function Read-PageList([int] $Port, [int] $TimeoutMs = 5000) {
+    # What the debugging port says it has open. Asked of this computer directly, whatever proxy the person has set (Windows PowerShell's Invoke-RestMethod cannot be told so).
+    $ask = [System.Net.WebRequest]::CreateHttp("http://127.0.0.1:$Port/json/list")
+    $ask.Proxy = $null
+    $ask.Timeout = $TimeoutMs
+    $ask.ReadWriteTimeout = $TimeoutMs
+    $said = $ask.GetResponse()
+    try {
+        $text = [System.IO.StreamReader]::new($said.GetResponseStream(), [System.Text.Encoding]::UTF8)
+        try { $list = $text.ReadToEnd() | ConvertFrom-Json } finally { $text.Dispose() }
+    } finally { $said.Dispose() }
+    # (each by itself: Windows PowerShell gives a list read from JSON as one thing)
+    return $list | ForEach-Object { $_ }
+}
+
 function Connect-MenoPage {
     <#
       .SYNOPSIS
@@ -58,7 +73,7 @@ function Connect-MenoPage {
     $page = $null
     while (-not $page) {
         # (the app's page: not a DevTools window, nor a worker)
-        try { $page = @(Invoke-RestMethod -Uri "http://127.0.0.1:$Port/json/list" -TimeoutSec 5 -NoProxy | ForEach-Object { $_ } | Where-Object { $_.type -eq "page" -and $_.url -match "^(https?|tauri):" })[0] } catch { $page = $null }
+        try { $page = @(Read-PageList $Port | Where-Object { $_.type -eq "page" -and $_.url -match "^(https?|tauri):" })[0] } catch { $page = $null }
         if ($page) { break }
         if ([DateTime]::UtcNow -ge $until) { throw "Meno's page did not answer on its debugging port ($Port) in $TimeoutSec s" }
         Start-Sleep -Milliseconds 250
@@ -66,7 +81,7 @@ function Connect-MenoPage {
     $ws = [System.Net.WebSockets.ClientWebSocket]::new()
     $ws.Options.Proxy = $null
     $cancel = [System.Threading.CancellationTokenSource]::new(10000)
-    try { $ws.ConnectAsync([Uri]$page.webSocketDebuggerUrl, $cancel.Token).GetAwaiter().GetResult() } finally { $cancel.Dispose() }
+    try { $null = $ws.ConnectAsync([Uri]$page.webSocketDebuggerUrl, $cancel.Token).GetAwaiter().GetResult() } finally { $cancel.Dispose() }
     $script:Socket = $ws
     Set-PageCall -Call { param($method, $given) Send-PageSocket $method $given }
     $null = Invoke-Page "Emulation.setFocusEmulationEnabled" @{ enabled = $true }
@@ -75,6 +90,21 @@ function Connect-MenoPage {
 function Disconnect-MenoPage {
     if ($script:Socket) { $script:Socket.Dispose(); $script:Socket = $null }
     Set-PageCall -Call $null
+}
+
+function Read-PageAnswer([string] $Text) {
+    # An answer of the page's as an object. A picture's text goes round the reading of the JSON, which Windows PowerShell may refuse past some 2 million characters.
+    $from = '"result":{"data":"'
+    $at = $Text.IndexOf($from, [System.StringComparison]::Ordinal)
+    # (only in an answer that begins so: elsewhere it may be words in a text of the page's)
+    if ($at -lt 0 -or $at -gt 40) { return $Text | ConvertFrom-Json }
+    $at += $from.Length
+    $end = $Text.IndexOf('"', $at)
+    if ($end -lt 0) { return $Text | ConvertFrom-Json }
+    $answer = $Text.Remove($at, $end - $at) | ConvertFrom-Json
+    # (base64 holds nothing JSON must escape, but may have its slashes escaped)
+    $answer.result.data = $Text.Substring($at, $end - $at).Replace("\/", "/")
+    return $answer
 }
 
 function Send-PageSocket([string] $Method, $Given, [int] $TimeoutMs = 20000) {
@@ -93,7 +123,7 @@ function Send-PageSocket([string] $Method, $Given, [int] $TimeoutMs = 20000) {
                 if ($r.MessageType -eq [System.Net.WebSockets.WebSocketMessageType]::Close) { throw "the page closed its debugging port" }
                 $all.Write($buffer, 0, $r.Count)
             } while (-not $r.EndOfMessage)
-            $answer = [System.Text.Encoding]::UTF8.GetString($all.ToArray()) | ConvertFrom-Json
+            $answer = Read-PageAnswer ([System.Text.Encoding]::UTF8.GetString($all.ToArray()))
             if ($answer.PSObject.Properties["id"] -and $answer.id -eq $id) { return $answer }
         }
     } catch {

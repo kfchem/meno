@@ -9,6 +9,7 @@ $ErrorActionPreference = "Stop"
 $gui = Join-Path $PSScriptRoot ".."
 Import-Module (Join-Path $gui "MenoPage.psm1") -Force
 Import-Module (Join-Path $gui "MenoConsent.psm1") -Force
+Import-Module (Join-Path $gui "MenoOwn.psm1") -Force
 
 $failed = 0
 function Check([string] $what, $got, $want) {
@@ -83,6 +84,18 @@ Set-PageCall -Call { param($method, $given) [pscustomobject]@{ id = 1; error = [
 Check "a page that refuses is not read as no question" ((Stops { Assert-NotNetworkYes -Look (Read-Part { Read-PageFocus }) -What "typing" }) -like "*could not be read*") $true
 Check "and a call it refuses stops the run" ((Stops { Invoke-Page "Input.dispatchKeyEvent" }) -like "*refused Input.dispatchKeyEvent: no") $true
 
+Write-Host "an answer read"
+$m = Get-Module MenoPage
+function Answer([string] $Text) { & $m { param($t) Read-PageAnswer $t } $Text }
+$a = Answer '{"id":7,"result":{"data":"ab\/c\/d=="}}'
+Check "a picture's text, its escaped slashes slashes" "$($a.id) $($a.result.data)" "7 ab/c/d=="
+$a = Answer '{"id":123456,"result":{"data":""}}'
+Check "an empty one" "$($a.id) [$($a.result.data)]" "123456 []"
+$text = '{"id":8,"result":{"result":{"type":"string","value":"it says \"result\":{\"data\":\"x\"}"}}}'
+Check "the same words in a page's own text are left as they are" (Answer $text).result.result.value 'it says "result":{"data":"x"}'
+$a = Answer '{"method":"Page.event","params":{"text":"a text of some length before it","result":{"data":"x"}},"result":{"data":"\u0041"}}'
+Check "and an answer that does not begin with a picture is read as it is" $a.result.data "A"
+
 Write-Host "whose port it is"
 Check "the started Meno's web view's" (Stops { Assert-OwnPort -Port 9 -Owner 42 -Family 40, 42 }) ""
 Check "another program's: nothing is sent" ((Stops { Assert-OwnPort -Port 9 -Owner 43 -Family 40, 42 }) -like "*but of pid 43: nothing was sent to it") $true
@@ -96,7 +109,7 @@ $port = Get-FreePort
 $server = $null
 try {
     # (a web view's port as DevTools has it: its pages listed, a socket to each; an event sent before each answer, and none to "Test.silent")
-    Set-Content (Join-Path $dir "server.ps1") @'
+    [System.IO.File]::WriteAllText((Join-Path $dir "server.ps1"), @'
 param([int] $Port, [string] $Ready)
 $ErrorActionPreference = "Stop"
 $l = [System.Net.HttpListener]::new(); $l.Prefixes.Add("http://127.0.0.1:$Port/"); $l.Start()
@@ -118,18 +131,22 @@ while ([DateTime]::UtcNow -lt $end) {
         if ($got.Result.MessageType -eq "Close") { break }
         $m = [Text.Encoding]::UTF8.GetString($buf, 0, $got.Result.Count) | ConvertFrom-Json
         if ($m.method -eq "Test.silent") { continue }
-        $answer = @{ id = $m.id; result = @{ method = $m.method; long = ("x" * 200000) } } | ConvertTo-Json -Compress -Depth 5
+        # (a picture, larger than Windows PowerShell reads as JSON; its first characters say it is whole)
+        if ($m.method -eq "Test.picture") { $answer = '{"id":' + $m.id + ',"result":{"data":"iVBOR' + ("A" * 5000000) + '=="}}' }
+        else { $answer = @{ id = $m.id; result = @{ method = $m.method; long = ("x" * 200000) } } | ConvertTo-Json -Compress -Depth 5 }
         foreach ($t in '{"method":"Page.event","params":{}}', $answer) { $ws.SendAsync([ArraySegment[byte]]::new([Text.Encoding]::UTF8.GetBytes($t)), "Text", $true, $none).GetAwaiter().GetResult() | Out-Null }
     }
 }
-'@
+'@)
     $ready = Join-Path $dir "ready"
-    $server = Start-Process pwsh -ArgumentList "-NoProfile", "-NonInteractive", "-File", (Join-Path $dir "server.ps1"), "-Port", $port, "-Ready", $ready -PassThru
+    $server = Start-Process (Get-Process -Id $PID).Path -ArgumentList (ConvertTo-ArgumentLine "-NoProfile", "-NonInteractive", "-File", (Join-Path $dir "server.ps1"), "-Port", $port, "-Ready", $ready) -NoNewWindow -PassThru
     $until = (Get-Date).AddSeconds(30)
     while (-not (Test-Path $ready) -and (Get-Date) -lt $until) { Start-Sleep -Milliseconds 100 }
     Check "the page among what the port lists is joined" (Stops { Connect-MenoPage -Port $port -TimeoutSec 10 }) ""
     Check "an answer is the call's own, a long one whole" "$((Invoke-Page 'Test.one').method) $((Invoke-Page 'Test.two').long.Length)" "Test.one 200000"
     $m = Get-Module MenoPage
+    $big = (Invoke-Page 'Test.picture').data
+    Check "a picture of 5 million characters whole" "$($big.Length) $($big.Substring(0, 6)) $($big.Substring($big.Length - 3))" "5000007 iVBORA A=="
     Check "no answer: the wait ends" ((Stops { & $m { Send-PageSocket "Test.silent" @{} 400 } }) -like "*no answer to Test.silent in 0.4 s") $true
     Disconnect-MenoPage
     Check "let go: nothing more is sent" (Test-PageOpen) $false

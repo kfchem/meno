@@ -1168,7 +1168,7 @@ function Find-MenoPart {
         $shown = { param($p) $p.X -ge $w.X - 0.5 -and $p.Y -ge $w.Y - 0.5 -and $p.X + $p.Width -le $w.X + $w.Width + 0.5 -and $p.Y + $p.Height -le $w.Y + $w.Height + 0.5 }
         $inView = @($all | Where-Object { & $shown $_ })
         $found = @($inView | Where-Object { & $isIt $_ })
-        # (a control named by its words takes its key with them - "Open… ⌘O": the words alone, where nothing is named exactly so)
+        # (a control named by its words takes its key with them - "Open... Cmd+O": the words alone, where nothing is named exactly so)
         if (-not $found.Count) {
             $found = @($inView | Where-Object { $_.Role -eq $axRole -and $_.Name.StartsWith("$Name ") -and (-not $Within -or ($_.Within -split "`n") -contains $Within) })
         }

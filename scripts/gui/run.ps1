@@ -22,8 +22,13 @@ would do and ends.
 
 -Check starts nothing: it says whether a run could start here.
 
-This needs a desktop: a logged-in session that is unlocked. It cannot run in
-CI, which is why nothing in the workflow calls it.
+This needs a desktop: a signed-in session with windows of its own, so not
+CI, which is why nothing in the workflow calls it - and with -RealHands an
+unlocked one. (Without, on Windows, nothing here asks for that; what has been
+seen in a session not on screen: README, What it needs.)
+
+On Windows the scripts are written for the PowerShell that comes with it,
+5.1; tests/edition.tests.ps1 holds them to it.
 
 With -Tutorial it records one of the manual's "How do I...?" pages instead
 (MenoTutorial.psm1): a script in tutorials/, its steps' shots and marks
@@ -39,6 +44,8 @@ pwsh scripts/gui/run.ps1 -Check
 pwsh scripts/gui/run.ps1 -Scenario drag-atoms
 pwsh scripts/gui/run.ps1 -Scenario drag-atoms -RealHands -Out .gui-runs/before
 pwsh scripts/gui/run.ps1 -Tutorial draw-3d -RealHands -ReadyHome <prepared home>
+.EXAMPLE
+powershell -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File scripts\gui\run.ps1 -Check
 #>
 [CmdletBinding()]
 param(
@@ -66,7 +73,8 @@ $ErrorActionPreference = "Stop"
 
 # The same verbs on either desktop. Everything below this line, and every
 # scenario, is written against those and nothing platform-shaped.
-$onMac = $PSVersionTable.PSEdition -eq "Core" -and $IsMacOS
+# (told by the variable Windows sets for every program: Windows PowerShell has no $IsMacOS or $IsWindows)
+$onMac = $env:OS -ne "Windows_NT"
 Import-Module (Join-Path $PSScriptRoot $(if ($onMac) { "MenoGui.macOS.psm1" } else { "MenoGui.psm1" })) -Force
 # (what a run may touch, and whether it may use the person's hands: the platform module's own copies of the two, so not -Force)
 Import-Module (Join-Path $PSScriptRoot "MenoOwn.psm1")
@@ -75,6 +83,8 @@ Import-Module (Join-Path $PSScriptRoot "MenoHands.psm1")
 Import-Module (Join-Path $PSScriptRoot "MenoSettings.psm1") -Force
 if (-not $Exe) { $Exe = Get-MenoBuild }
 Set-MenoRealHands ([bool]$RealHands)
+# (for a scenario or a tutorial: the signs in Meno's labels that are not ASCII)
+$Sign = Get-MenoSigns
 
 if ($Check) {
     if (-not (Test-Path $Exe)) { throw "no app at '$Exe'. Build one with: npm run tauri build" }
@@ -85,6 +95,7 @@ if ($Check) {
 }
 
 if ([bool]$Scenario -eq [bool]$Tutorial) { throw "run a -Scenario or a -Tutorial" }
+if (-not $onMac -and ($Tutorial -or $ReadyHome)) { throw "-Tutorial and -ReadyHome are for a Mac: how-to pages are recorded there, and a prepared home is one made there. Nothing was started." }
 $folder = if ($Tutorial) { "tutorials" } else { "scenarios" }
 $Scenario = if ($Tutorial) { $Tutorial } else { $Scenario }
 $scenarioPath = Join-Path $PSScriptRoot "$folder/$Scenario.ps1"
@@ -432,7 +443,7 @@ function Read-ShotPixels {
     # A shot's pixels, read through a BMP of it - sips's on a Mac, System.Drawing's on Windows: what Test-ShotHairline looks at.
     param([Parameter(Mandatory)] [string] $Png)
     $bmp = [System.IO.Path]::ChangeExtension($Png, ".bmp")
-    if ($IsWindows) {
+    if (-not $onMac) {
         Add-Type -AssemblyName System.Drawing
         $image = [System.Drawing.Bitmap]::new($Png)
         try { $image.Save($bmp, [System.Drawing.Imaging.ImageFormat]::Bmp) } finally { $image.Dispose() }

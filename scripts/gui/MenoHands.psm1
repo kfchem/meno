@@ -1,6 +1,7 @@
 # What both desktops' modules share of a run's hands, with no desktop in it:
-# the clipboard, which is one for the whole computer, and the words a menu
-# read by Get-MenoMenu is said in (tests/hands.tests.ps1).
+# the clipboard, which is one for the whole computer, the words a menu read
+# by Get-MenoMenu is said in, and the signs in Meno's labels a keyboard has
+# no key for (tests/hands.tests.ps1).
 #
 # The clipboard: a run pastes only what it put there itself. Every paste and
 # copy holds one lock, so that two runs at once each read their own text,
@@ -22,6 +23,16 @@ $script:RealHands = $false
 
 function Set-MenoRealHands { param([Parameter(Mandatory)] [bool] $On) $script:RealHands = $On }
 function Test-MenoRealHands { return $script:RealHands }
+
+function Get-MenoSigns {
+    # The signs in Meno's labels that are not ASCII, by name ($Sign in a script): the scripts hold ASCII alone, as Windows PowerShell reads one without a mark
+    # at its head in the computer's own code page.
+    return [pscustomobject]@{
+        Ellipsis = [string][char]0x2026  # ends a label that opens something more
+        Dot = [string][char]0x00B7       # the raised dot between two parts of a label
+        EnDash = [string][char]0x2013
+    }
+}
 
 function Assert-RealHands {
     # Stop before anything that needs the person's own pointer, keyboard or the front of the screen, unless the run was told it may.
@@ -217,6 +228,6 @@ function Format-MenoMenu {
     [pscustomobject]@{ Name = $Name; Heading = $heading; Rows = @($rows); Text = ($lines -join "`n") }
 }
 
-Export-ModuleMember -Function Set-MenoRealHands, Test-MenoRealHands, Assert-RealHands, Get-RealHandsWords,
+Export-ModuleMember -Function Set-MenoRealHands, Test-MenoRealHands, Assert-RealHands, Get-RealHandsWords, Get-MenoSigns,
     Set-MenoClipboardKeeper, Save-PersonClipboard, Restore-PersonClipboard, Get-MenoClipboardLockPath, Use-MenoClipboard, Set-MenoClipboardMine, Assert-MenoClipboardMine, Wait-MenoClipboardChange,
     Write-MenoClipboard, Invoke-MenoClipboardPaste, Invoke-MenoClipboardCopy, Format-MenoMenu

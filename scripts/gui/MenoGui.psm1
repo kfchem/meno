@@ -324,20 +324,26 @@ function Assert-MenoCanStart {
       .SYNOPSIS
       Before a start, with nothing started yet: no other Meno open here, and
       a program started in the run's home is given its folders there by
-      Windows itself - asked of a pwsh started the way Meno will be, as Meno
-      asks (SHGetKnownFolderPath, which .NET's folders come from too).
+      Windows itself - asked of another PowerShell started the way Meno will
+      be, whose folders come from where Meno's do (Windows' known folders).
     #>
     param([Parameter(Mandatory)] [string] $HomeFolder)
     Assert-NoOtherMeno -Open (Get-OpenMeno)
     Assert-NotAccountHome -HomeFolder $HomeFolder
     $ask = New-HomeStart (Get-Process -Id $PID).Path $HomeFolder
-    foreach ($a in "-NoProfile", "-NonInteractive", "-Command", '[Environment]::GetFolderPath("ApplicationData"); [Environment]::GetFolderPath("LocalApplicationData")') { $ask.ArgumentList.Add($a) }
+    # (said as base64 of UTF-8: a home's name may hold characters the console's code page does not)
+    $say = 'foreach ($f in "ApplicationData", "LocalApplicationData") { [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([Environment]::GetFolderPath($f))) }'
+    $ask.Arguments = ConvertTo-ArgumentLine "-NoProfile", "-NonInteractive", "-Command", $say
     $ask.RedirectStandardOutput = $true
+    # (no window of its own on the person's screen; and nothing to read, or a Windows PowerShell may wait for this run's own input to end)
+    $ask.CreateNoWindow = $true
+    $ask.RedirectStandardInput = $true
     $p = [System.Diagnostics.Process]::Start($ask)
+    $p.StandardInput.Close()
     $said = $p.StandardOutput.ReadToEndAsync()
     if (-not $p.WaitForExit(30000)) { $p.Kill(); throw "Windows did not say in 30 s where a program started in the run's home keeps its data: Meno was not started" }
-    $lines = @($said.GetAwaiter().GetResult() -split "\r?\n")
-    Assert-HomeTaken -HomeFolder $HomeFolder -Roaming $lines[0] -Local $(if ($lines.Count -gt 1) { $lines[1] })
+    $told = @($said.GetAwaiter().GetResult() -split "\r?\n" | Where-Object { $_ } | ForEach-Object { try { [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($_)) } catch { "" } })
+    Assert-HomeTaken -HomeFolder $HomeFolder -Roaming $(if ($told.Count) { $told[0] }) -Local $(if ($told.Count -gt 1) { $told[1] })
 }
 
 function Start-MenoProcess {
@@ -446,6 +452,13 @@ function Complete-SaveDialog {
     $null = Complete-FileDialog -Path $Path -TimeoutMs $TimeoutMs
 }
 
+# What every start of Meno makes in its folders, by which a run sees that they are the ones in its home: Meno's log in the roaming one, begun
+# before its window (src-tauri/src/logfile.rs), and the web view's own folder in the local one, in Meno's folder there or one in that.
+$script:HomeSigns = [ordered]@{
+    "its log" = @("AppData/Roaming/*/logs/meno.log")
+    "its web view's folder" = @("AppData/Local/*/EBWebView", "AppData/Local/*/*/EBWebView")
+}
+
 function Get-WindowClass([IntPtr] $Handle) { return [NativeGui]::WindowOf($Handle).Class }
 
 function Get-MenoWindow {
@@ -471,6 +484,7 @@ function Get-MenoWindow {
         if ($p.MainWindowHandle -ne 0 -and (Get-WindowClass $p.MainWindowHandle) -ne "Tao Thread Event Target") {
             $script:Window = $p.MainWindowHandle
             $script:MenoPid = $p.Id
+            Assert-HomeUsed -HomeFolder $script:StartedIn -Signs $script:HomeSigns
             if (-not (Test-MenoRealHands)) { Connect-OwnPage }
             return $script:Window
         }

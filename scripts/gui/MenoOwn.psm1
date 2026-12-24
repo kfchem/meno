@@ -11,7 +11,9 @@
 # says so and ends, with nothing started.
 #
 # The home: each run's Meno finds its folders - settings, workspaces kept,
-# plugins, logs - in a folder of the run's, never the person's.
+# plugins, logs - in a folder of the run's, never the person's: asked of
+# the system before the start (Assert-HomeTaken), and looked for in it once
+# Meno runs (Assert-HomeUsed).
 #
 # The system's file dialog: typed into only where the dialog is the started
 # process's.
@@ -118,6 +120,41 @@ function Assert-HomeTaken {
     }
 }
 
+function Test-InHome([string] $HomeFolder, [string] $Place) {
+    # Whether a place is there in a home: its parts apart by /, * a folder of any name. (Walked by hand: a home's own name may hold what a wildcard is made of.)
+    $at = @($HomeFolder)
+    foreach ($part in $Place -split "/") {
+        $at = @(foreach ($d in $at) {
+            # (a folder may go while it is looked in)
+            if ($part -eq "*") { try { [System.IO.Directory]::GetDirectories($d) } catch { } } else { [System.IO.Path]::Combine($d, $part) }
+        })
+        $at = @($at | Where-Object { [System.IO.Directory]::Exists($_) -or [System.IO.File]::Exists($_) })
+    }
+    return $at.Count -gt 0
+}
+
+function Assert-HomeUsed {
+    <#
+      .SYNOPSIS
+      Stop unless the started Meno made in the run's home what every start
+      makes. -Signs: each a name and the places it may be at in the home, *
+      for a folder of any name, the first one there being enough; each is
+      waited for up to -TimeoutSec. A build whose settings name other
+      folders for its data would make them there instead.
+    #>
+    param([Parameter(Mandatory)] [string] $HomeFolder, [Parameter(Mandatory)] [System.Collections.IDictionary] $Signs, [double] $TimeoutSec = 15, [int] $StepMs = 200)
+    foreach ($what in $Signs.Keys) {
+        $until = [DateTime]::UtcNow.AddSeconds($TimeoutSec)
+        while (-not @($Signs[$what] | Where-Object { Test-InHome $HomeFolder $_ }).Count) {
+            if ([DateTime]::UtcNow -ge $until) {
+                throw ("the Meno this run started has not made $what in the run's home ('$HomeFolder') in $TimeoutSec s: it may keep its data elsewhere, " +
+                    "the person's among it, so nothing was done with it.")
+            }
+            Start-Sleep -Milliseconds $StepMs
+        }
+    }
+}
+
 function New-RunHome {
     <#
       .SYNOPSIS
@@ -144,6 +181,31 @@ function New-RunHome {
         [System.IO.File]::WriteAllText($file, (ConvertTo-Json ([ordered]@{ format = 1; plugins = [ordered]@{ firstSetUp = "no" }; updates = [ordered]@{ asked = $true } }) -Depth 4) + "`n")
     }
     return $dir
+}
+
+# --- starting a program ----------------------------------------------------------
+
+function ConvertTo-ArgumentLine {
+    <#
+      .SYNOPSIS
+      A program's arguments as the one line Windows hands it: each put in
+      quotes where it is empty or holds a blank or a quote, so that the
+      program reads back what was given. (Windows PowerShell's
+      ProcessStartInfo takes a line only, no list.)
+
+      .DESCRIPTION
+      As Windows' own reading of a line has it (CommandLineToArgvW, and the
+      C runtime's): a backslash is a backslash, but where backslashes come
+      before a quote each two of them are one, and one left over makes the
+      quote a character. So those before a quote in an argument are doubled
+      and the quote given one more, and those at the end of one put in
+      quotes are doubled, the closing quote coming next.
+    #>
+    param([AllowEmptyCollection()] [AllowEmptyString()] [string[]] $Arguments = @())
+    return @($Arguments | ForEach-Object {
+        if ($_ -and $_ -notmatch '[\s"]') { $_ }
+        else { '"' + ($_ -replace '(\\*)"', '$1$1\"' -replace '(\\+)\z', '$1$1') + '"' }
+    }) -join " "
 }
 
 # --- the system's file dialog (Windows) -------------------------------------------
@@ -185,4 +247,4 @@ function Wait-OwnDialog {
 }
 
 Export-ModuleMember -Function Set-OwnMeno, Get-OwnMeno, Get-OwnMenoId, Close-OwnMeno, Assert-NoOtherMeno, Wait-StartedMeno,
-    Assert-NotAccountHome, Assert-HomeTaken, New-RunHome, Find-OwnDialog, Wait-OwnDialog
+    Assert-NotAccountHome, Assert-HomeTaken, Assert-HomeUsed, New-RunHome, ConvertTo-ArgumentLine, Find-OwnDialog, Wait-OwnDialog

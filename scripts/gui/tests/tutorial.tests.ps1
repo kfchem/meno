@@ -2,12 +2,14 @@
 # step keeps for the page to mark, and a drag's way point by point. (The
 # guard that keeps a run from answering a question about the network yes is
 # the platform modules', checked by consent.tests.ps1.)
-# Run by hand on either desktop (it loads that module, nothing else; no app
-# is started):
+# Run by hand on a Mac (it loads that module, nothing else; no app is
+# started):
 #   pwsh -NoProfile -File scripts/gui/tests/tutorial.tests.ps1
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
-$tutorial = Import-Module (Join-Path $PSScriptRoot ".." "MenoTutorial.psm1") -Force -PassThru
+# (the recorder is for a Mac, its module loaded only there)
+if ($env:OS -eq "Windows_NT") { Write-Host "tutorial.tests.ps1 checks the recorder, which is for a Mac: skipped on this system"; exit 0 }
+$tutorial = Import-Module (Join-Path $PSScriptRoot "../MenoTutorial.psm1") -Force -PassThru
 
 $failed = 0
 function Check([string] $what, $got, $want) {
@@ -303,7 +305,7 @@ try {
     $env:MENO_TUTORIAL_HOME = $null
     Check "neither: none" (& $tutorial { Resolve-ReadyHome -Given "" }) ""
 } finally { $env:MENO_TUTORIAL_HOME = $was }
-$ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot ".." "run.ps1"), [ref] $null, [ref] $null)
+$ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot "../run.ps1"), [ref] $null, [ref] $null)
 $calls = $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true)
 $start = @($calls | Where-Object { $_.GetCommandName() -eq "Start-Tutorial" })[0].Extent.Text
 Check "run.ps1 hands Start-Tutorial -ReadyHome, else MENO_TUTORIAL_HOME" ($start -like '*-Ready (Resolve-ReadyHome -Given $ReadyHome)*') $true

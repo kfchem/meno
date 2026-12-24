@@ -77,12 +77,13 @@ Import-Module $win -DisableNameChecking
 function Within([scriptblock] $do) { & $win $do }
 
 $script:page = @()
-Set-PageCall -Call {
+$standIn = {
     param($method, $given)
     if ($method -eq "Runtime.evaluate") { return [pscustomobject]@{ result = [pscustomobject]@{ result = [pscustomobject]@{ value = 1 } } } }
     $script:page += "$($given.type)"
     [pscustomobject]@{ result = [pscustomobject]@{} }
 }
+Set-PageCall -Call $standIn
 function Real { @([NativeGui]::Did | Where-Object { $_ -like "REAL*" }).Count }
 function Clear-All { [NativeGui]::Did.Clear(); $script:page = @() }
 
@@ -177,12 +178,27 @@ try {
     Check "in the person's own home: nothing started" ((Stops { Start-MenoProcess -Path $marker -HomeFolder $HOME }) -like "*own home*Nothing was started.") $true
     # (a system is asked where a program started so keeps its data: off Windows USERPROFILE moves nothing, which is what this must catch)
     $said = Stops { Assert-MenoCanStart -HomeFolder $h }
-    if ($IsWindows) { Check "Windows gives a program started so its folders in the run's home" $said "" }
-    else { Check "where the system gives the person's own folders all the same: nothing started" ($said -like "*Meno would use the person's own*not started.") $true }
+    if ($env:OS -eq "Windows_NT") { Check "Windows gives a program started so its folders in the run's home" $said "" }
+    else { Check "where the system gives the person's own folders all the same: nothing started" ($said -like "*Meno would use the person's own*not started.") $true
+        Check "and it is said which folder that is" ($said -like "*applications' data is '$([Environment]::GetFolderPath("ApplicationData"))'*") $true }
     Check "and no process is the run's" (Get-OwnMenoId) 0
     $s = & $win { param($at) New-HomeStart "C:\Meno.exe" $at } $h
     Check "every folder of the person's it could be told of is the run's" (@("USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP" | Where-Object { -not $s.Environment[$_].StartsWith($h) }) -join ",") ""
     Check "its settings are read from there" (& $win { param($at) $script:StartedIn = $at; Get-MenoProfile } $h) (Join-Path $h "AppData/Roaming/Meno")
+
+    # (its window up: a stand-in for its process, and its folders looked for no longer than a moment)
+    Within {
+        $script:PSDefaultParameterValues = @{ "Assert-HomeUsed:TimeoutSec" = 0.1 }
+        function script:Get-OwnMeno { return ([pscustomobject]@{ Id = 40; MainWindowHandle = [IntPtr] 1 } | Add-Member -MemberType ScriptMethod -Name Refresh -Value { } -PassThru) }
+    }
+    # (the starts above let the page go)
+    Set-PageCall -Call $standIn
+    Clear-All
+    Check "started, but its log made elsewhere: the run stops" ((Stops { Get-MenoWindow -TimeoutSec 1 }) -like "*has not made its log in the run's home*nothing was done with it.") $true
+    Check "with nothing sent to it" "$([NativeGui]::Did.Count) $($script:page.Count)" "0 0"
+    foreach ($d in "AppData/Roaming/Meno/logs", "AppData/Local/Meno/data/EBWebView") { [System.IO.Directory]::CreateDirectory((Join-Path $h $d)) | Out-Null }
+    [System.IO.File]::WriteAllText((Join-Path $h "AppData/Roaming/Meno/logs/meno.log"), "")
+    Check "both its folders in the run's home: its window is the run's" (Stops { Get-MenoWindow -TimeoutSec 1 }) ""
 
     # (PowerShell's names go by any case: a module's own "Home" is its $HOME too)
     $hidden = foreach ($f in Get-ChildItem $gui -Filter *.psm1) {

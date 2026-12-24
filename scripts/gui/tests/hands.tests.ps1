@@ -9,6 +9,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 $gui = Join-Path $PSScriptRoot ".."
 Import-Module (Join-Path $gui "MenoHands.psm1") -Force
+Import-Module (Join-Path $gui "MenoOwn.psm1") -Force
 
 $failed = 0
 function Check([string] $what, $got, $want) {
@@ -64,6 +65,10 @@ try {
     Restore-PersonClipboard -Read $read 6>$null
     Check "an empty one is empty again" $script:board ""
 
+    Write-Host "the signs in Meno's labels"
+    $sign = Get-MenoSigns
+    Check "by name, as the app writes them" (($sign.PSObject.Properties | ForEach-Object { "$($_.Name) {0:X4} $($_.Value.Length)" -f [int][char]$_.Value }) -join ", ") "Ellipsis 2026 1, Dot 00B7 1, EnDash 2013 1"
+
     Write-Host "a real hand only where the run was told"
     Check "not unless told" (Test-MenoRealHands) $false
     Check "so it stops, saying what for and how to allow it" ((Stops { Assert-RealHands -What "typing" }) -like "typing needs a real hand*Nothing was sent*-RealHands.") $true
@@ -77,20 +82,21 @@ try {
     Check "let go when what is done under it stops" (Stops { Use-MenoClipboard -Path $lock { throw "stopped" } }) "stopped"
     Check "so taken again" (Use-MenoClipboard -Path $lock -TimeoutSec 1 { "after" }) "after"
 
-    # (another run: a pwsh of its own holding the lock for a while)
+    # (another run: a PowerShell of its own holding the lock for a while)
     $held = Join-Path $dir "held"
     $script = Join-Path $dir "other.ps1"
-    Set-Content $script @"
+    # (a mark at its head: Windows PowerShell would read the folders' names in it in the computer's code page)
+    [System.IO.File]::WriteAllText($script, @"
 Import-Module '$(Join-Path $gui "MenoHands.psm1")'
 Use-MenoClipboard -Path '$lock' { Set-Content '$(Join-Path $dir "text")' 'theirs'; Set-Content '$held' 1; Start-Sleep -Seconds 4; Set-Content '$(Join-Path $dir "read")' (Get-Content '$(Join-Path $dir "text")') }
-"@
-    $child += Start-Process pwsh -ArgumentList "-NoProfile", "-NonInteractive", "-File", $script -PassThru
+"@, [System.Text.UTF8Encoding]::new($true))
+    $child += Start-Process (Get-Process -Id $PID).Path -ArgumentList (ConvertTo-ArgumentLine "-NoProfile", "-NonInteractive", "-File", $script) -NoNewWindow -PassThru
     $until = (Get-Date).AddSeconds(30)
     while (-not (Test-Path $held) -and (Get-Date) -lt $until) { Start-Sleep -Milliseconds 100 }
     Check "the other run took it" (Test-Path $held) $true
     Check "held by another: waited for no longer than asked" ((Stops { Use-MenoClipboard -Path $lock -TimeoutSec 0.5 { "no" } }) -like "*another run holds it*") $true
-    Use-MenoClipboard -Path $lock -TimeoutSec 30 { Set-Content (Join-Path $dir "text") "mine" }
-    Check "and this one's writing came after the other had read its own" (Get-Content (Join-Path $dir "read")) "theirs"
+    Use-MenoClipboard -Path $lock -TimeoutSec 30 { [System.IO.File]::WriteAllText((Join-Path $dir "text"), "mine") }
+    Check "and this one's writing came after the other had read its own" ([System.IO.File]::ReadAllText((Join-Path $dir "read")).Trim()) "theirs"
     Check "with nothing left holding it once that run is gone" (Use-MenoClipboard -Path $lock -TimeoutSec 1 { "free" }) "free"
 
     Write-Host "a menu read as text"
@@ -105,8 +111,8 @@ Use-MenoClipboard -Path '$lock' { Set-Content '$(Join-Path $dir "text")' 'theirs
     Check "an empty one" (Format-MenoMenu -Name "Atom").Text "menu: Atom"
 
     Write-Host "Quick Add's icons, as run.ps1 has them and as the app draws them"
-    $app = Get-Content -Raw (Join-Path $gui "../../src/ui/features/Workspace/QuickAdd.tsx")
-    $run = Get-Content -Raw (Join-Path $gui "run.ps1")
+    $app = [System.IO.File]::ReadAllText((Join-Path $gui "../../src/ui/features/Workspace/QuickAdd.tsx"))
+    $run = [System.IO.File]::ReadAllText((Join-Path $gui "run.ps1"))
     function Drawn([string] $const) {
         $block = [regex]::Match($app, "(?ms)^const $const\b.*?^\];").Value
         ([regex]::Matches($block, '(?m)^    name: "([^"]+)",') | ForEach-Object { $_.Groups[1].Value }) -join "|"
@@ -125,7 +131,7 @@ Use-MenoClipboard -Path '$lock' { Set-Content '$(Join-Path $dir "text")' 'theirs
     Check "and every one of them can be asked for" (@($all | Where-Object { $asked -notcontains $_ }) -join ",") ""
 
     Write-Host "the part finders never ask"
-    if ($IsMacOS) {
+    if ($env:OS -ne "Windows_NT") {
         Import-Module (Join-Path $gui "MenoGui.macOS.psm1") -Force
         Check "Find-MenoPart without -Role stops at once" ((Stops { Find-MenoPart -Name "x" }) -like "Find-MenoPart needs -Role and -Name*") $true
         Check "without -Name too" ((Stops { Find-MenoPart -Role Button }) -like "Find-MenoPart needs -Role and -Name*") $true
@@ -150,7 +156,7 @@ Use-MenoClipboard -Path '$lock' { Set-Content '$(Join-Path $dir "text")' 'theirs
 
     Write-Host "both desktops say the same verbs"
     function Verbs([string] $file) {
-        $text = Get-Content -Raw (Join-Path $gui $file)
+        $text = [System.IO.File]::ReadAllText((Join-Path $gui $file))
         foreach ($v in "Invoke-MenoHeldPress", "Get-MenoMenu", "Get-MenoPartAt", "Set-MenoClipboard", "Invoke-MenoPaste", "Invoke-MenoCopy") {
             [int]($text -match "(?m)^function $v\b" -and $text -match "(?ms)^Export-ModuleMember.*\b$v\b")
         }
