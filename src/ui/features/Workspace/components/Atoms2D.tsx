@@ -515,7 +515,8 @@ export function Atoms2D() {
         letGo();
         // a drag is not the first click of a double-click
         forgetPresses();
-        if (copies) {
+        // (at the press, or pressed since: before the pointer went as far as a drag begins)
+        if (copies || copiesOnDrag(ev)) {
           cand.current.started = true;
           suppressDoubleClick?.(600);
           const copied = dragCopy(store, toWorld, { x: cx, y: cy }, { kind: "atom", id: a.id }, (up) => {

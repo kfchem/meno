@@ -20,8 +20,11 @@ import { quickAddLeaves, typedIntoQuickAdd } from "./quickAddLeave";
 import type { CoordinateStructure } from "../../../lib/io/coordinates";
 import { pastedAs } from "./quickAddPaste";
 import { answersSaid, chemistryLine, faultInField, offerDone, enterDoes, fieldReadings, fieldRows, notDrawnSaid, quickAddAsk, quickAddClosed, readingParts, readingSaid, readSmiles, sendLookUp, type FieldReading, type GroupTyped, type LookUpUnderWay, type QuickAddAsk, type Refused, type TemplateTyped } from "./quickAddSmiles";
-import { useDownloads } from "../../../lib/pyEnv";
-import { calcMadeWith, toggledPanel, type QuickPanel } from "./quickAddPanel";
+import { useDownloads, useFetched } from "../../../lib/pyEnv";
+import { calcMadeWith, panelShows, toggledPanel, type QuickPanel } from "./quickAddPanel";
+import { ATOM_ORBITALS, BOND_ORBITALS, type OrbitalForm } from "../../../lib/chem/orbitals";
+import { orbitalName } from "./utils/orbitals";
+import { ORBITAL_ICONS, ORBITALS_ICON } from "./orbitalIcons";
 import { FormulaText } from "../../abbreviations/FormulaText";
 import { rolePlugin } from "../../../lib/roles/worker";
 import { useNetwork } from "../../../lib/net/network";
@@ -53,9 +56,9 @@ const SHAPE_ICONS: Record<ShapeKind, ReactNode> = {
  * SMILES - then a scheme's words and its arrow; then two that open a row of
  * their own below it (the maintainer, 2026-10-29, layout A): *Scheme* - a
  * "+", an electron-pushing arrow, begun at the first atom or bond pressed,
- * a catalytic cycle and a slide of what is seen (docs/PRESENTING.md) - and
- * *Marks on the page* - the shapes and the pen, which draw on the page and
- * say nothing chemical.
+ * a catalytic cycle, an orbital, whose kinds are a row of their own, and a
+ * slide of what is seen (docs/PRESENTING.md) - and *Marks on the page* - the
+ * shapes and the pen, which draw on the page and say nothing chemical.
  */
 const ROW: { id: QuickAddChoice | "chain" | "smiles" | "scheme" | "marks" | "projections"; name: string; icon: ReactNode; tip?: string }[] = [
   {
@@ -132,7 +135,7 @@ const ROW: { id: QuickAddChoice | "chain" | "smiles" | "scheme" | "marks" | "pro
 ];
 
 /** What *Scheme* opens below the row, in order. */
-const SCHEME: typeof ROW = [
+const SCHEME: (Omit<(typeof ROW)[number], "id"> & { id: QuickAddChoice | "orbitals" })[] = [
   {
     id: "plus",
     name: "Plus",
@@ -160,6 +163,11 @@ const SCHEME: typeof ROW = [
         <path d="M3.8 10.8 L4.5 14 L6.4 11.3" />
       </g>
     ),
+  },
+  {
+    id: "orbitals",
+    name: "Orbital",
+    icon: ORBITALS_ICON,
   },
   {
     id: "cycle",
@@ -270,6 +278,7 @@ export default function QuickAdd({
   onChain,
   onArrow,
   onShape,
+  onOrbital,
   onSmiles,
   onNamed,
   onFound,
@@ -309,6 +318,8 @@ export default function QuickAdd({
   onArrow?: (press: React.PointerEvent) => void;
   /** A shape begun where Quick Add was opened, by a press on its icon (docs/PRESENTING.md, *Shapes*). */
   onShape?: (kind: ShapeKind, press: React.PointerEvent) => void;
+  /** An orbital taken from the orbitals' row by a press on its icon: it goes with the pointer to the atom or the bond it is put on (docs/EDITOR-2D.md, *Orbital lobes*). */
+  onOrbital?: (form: OrbitalForm, press: React.PointerEvent) => void;
   /** A SMILES drawn where Quick Add was opened: done, or failing with what to say. */
   onSmiles: (smiles: string) => Promise<void>;
   /** A molecule the dictionary has, typed in the SMILES field and drawn as the dictionary's (chem/resolve): by its label. */
@@ -422,7 +433,7 @@ export default function QuickAdd({
               key={c.id}
               aria-label={rowName(c)}
               data-tip={rowName(c)}
-              aria-expanded={opens(c.id) ? open === c.id : undefined}
+              aria-expanded={opens(c.id) ? panelShows(open, c.id) : undefined}
               onPointerDown={c.id === "chain" ? (e) => e.button === 0 && onChain(e) : c.id === "arrow" && onArrow ? (e) => e.button === 0 && onArrow(e) : undefined}
               onClick={
                 c.id === "chain" || (c.id === "arrow" && onArrow)
@@ -431,18 +442,13 @@ export default function QuickAdd({
                     ? (e) => togglesOn(e.detail) && setOpen((o) => toggledPanel(o, c.id as QuickPanel))
                     : () => onChoose(c.id as QuickAddChoice)
               }
-              className={`meno-press relative rounded-md flex items-center justify-center text-gh-black transition-colors duration-150 ease-meno ${opens(c.id) && open === c.id ? "bg-gh-base" : "hover:bg-gh-base"}`}
+              className={`meno-press relative rounded-md flex items-center justify-center text-gh-black transition-colors duration-150 ease-meno ${opens(c.id) && panelShows(open, c.id) ? "bg-gh-base" : "hover:bg-gh-base"}`}
               style={{ width: SIZE, height: SIZE }}
             >
               <svg viewBox="0 0 20 20" width={20} height={20} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 {c.icon}
               </svg>
-              {/* (a group's corner mark: it opens a row of its own) */}
-              {(c.id === "scheme" || c.id === "marks" || c.id === "projections") && (
-                <svg viewBox="0 0 6 4" width={6} height={4} aria-hidden className="absolute right-1 bottom-1 text-gh-gray">
-                  <path d="M0 0 H6 L3 4 Z" fill="currentColor" />
-                </svg>
-              )}
+              {(c.id === "scheme" || c.id === "marks" || c.id === "projections") && <OpensRow />}
             </button>
           ))}
           <div className="mx-1 h-6 border-l border-gh-line" role="separator" />
@@ -471,12 +477,26 @@ export default function QuickAdd({
       )}
       {/* (a scheme's row, likewise: each put down where Quick Add was opened, as the row's own are) */}
       {!wired && !typed && (
-        <div className="grid transition-[grid-template-rows,opacity] duration-200 ease-meno" style={{ gridTemplateRows: open === "scheme" ? "1fr" : "0fr", opacity: open === "scheme" ? 1 : 0 }}>
-          <div className="overflow-hidden" inert={open !== "scheme"}>
+        <div className="grid transition-[grid-template-rows,opacity] duration-200 ease-meno" style={{ gridTemplateRows: panelShows(open, "scheme") ? "1fr" : "0fr", opacity: panelShows(open, "scheme") ? 1 : 0 }}>
+          <div className="overflow-hidden" inert={!panelShows(open, "scheme")}>
             <div role="group" aria-label="Scheme" className="mt-1 pt-1 border-t border-gh-line flex items-center gap-0.5" style={{ width: width - 8 }}>
-              {SCHEME.map((c) => (
-                <RowIcon key={c.id} name={c.name} icon={c.icon} onClick={() => onChoose(c.id as QuickAddChoice)} />
-              ))}
+              {SCHEME.map((c) =>
+                c.id === "orbitals" ? (
+                  <RowIcon key={c.id} name={c.name} icon={c.icon} shown={open === "orbitals"} onClick={(e) => togglesOn(e.detail) && setOpen((o) => toggledPanel(o, "orbitals"))} />
+                ) : (
+                  <RowIcon key={c.id} name={c.name} icon={c.icon} onClick={() => onChoose(c.id as QuickAddChoice)} />
+                ),
+              )}
+            </div>
+            {/* (the orbitals, in a row under it, each the orbital itself: taken by a press, as a shape is - an atom's, then a bond's) */}
+            <div className="grid transition-[grid-template-rows,opacity] duration-200 ease-meno" style={{ gridTemplateRows: open === "orbitals" ? "1fr" : "0fr", opacity: open === "orbitals" ? 1 : 0 }}>
+              <div className="overflow-hidden" inert={open !== "orbitals"}>
+                <div role="group" aria-label="Orbital" className="mt-1 pt-1 border-t border-gh-line flex items-center gap-0.5" style={{ width: width - 8 }}>
+                  {[...ATOM_ORBITALS, ...BOND_ORBITALS].map((form) => (
+                    <RowIcon key={form} name={orbitalName(form)} icon={ORBITAL_ICONS[form]} onPointerDown={(e) => e.button === 0 && onOrbital?.(form, e)} />
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -583,8 +603,10 @@ function SmilesField({
   const chem = useChem();
   // (the first start's card, where it sets chemistry up: said here too, as the card says it)
   const card = useFirstSetUp();
-  // (its files' share as they download: the worker's set-up's, or the card's plugin's while the card sets it up)
-  const share = useDownloads((d) => (chem.state === "setting-up" ? d[chem.id] : card.phase === "going" && card.plugin ? d[card.plugin.id] : undefined));
+  // (how far what it downloads has come: the worker's set-up's, or the card's plugin's while the card sets it up)
+  const comingFor = chem.state === "setting-up" ? chem.id : card.phase === "going" ? card.plugin?.id : undefined;
+  const share = useDownloads((d) => (comingFor ? d[comingFor] : undefined));
+  const fetched = useFetched((d) => (comingFor ? d[comingFor] : undefined));
   // (what the text reads as - offered only where the dictionary has it: a SMILES alone is drawn as it was - and which is chosen)
   const named = onNamed != null;
   // (a group - a ring's size, a group the dictionary has, a SMILES with its "*" - read by the same reader, named and offered as the
@@ -726,7 +748,7 @@ function SmilesField({
   const said = answers ? answersSaid(answers) : null;
   const nothingFound = said?.none ?? null;
   const lookupErrors = said?.errors ?? [];
-  const standing = !error && !needs ? chemistryLine(chem, share, card) : null;
+  const standing = !error && !needs ? chemistryLine(chem, share, card, fetched) : null;
   // (nothing here takes it as a name, and nothing reads it: the plugins online that look names up offered)
   const offerName = !!error && !needs && !!onFound && !fit.length && !readings.length;
   return (
@@ -1108,19 +1130,45 @@ export function Under({ shown, children }: { shown: boolean; children: ReactNode
 }
 
 /** An icon of a row Quick Add opens below its own: as the row's icons are, named as the pointer rests on it. */
-function RowIcon({ name, tip, icon, onClick, onPointerDown }: { name: string; tip?: string; icon: ReactNode; onClick?: () => void; onPointerDown?: (e: React.PointerEvent) => void }) {
+function RowIcon({
+  name,
+  tip,
+  icon,
+  shown,
+  onClick,
+  onPointerDown,
+}: {
+  name: string;
+  tip?: string;
+  icon: ReactNode;
+  /** It opens a row of its own under this one, and whether that shows. */
+  shown?: boolean;
+  onClick?: (e: React.MouseEvent) => void;
+  onPointerDown?: (e: React.PointerEvent) => void;
+}) {
   return (
     <button
       aria-label={name}
       data-tip={tip ?? name}
+      aria-expanded={shown}
       onClick={onClick}
       onPointerDown={onPointerDown}
-      className="meno-press rounded-md flex items-center justify-center text-gh-black hover:bg-gh-base transition-colors duration-150 ease-meno"
+      className={`meno-press relative rounded-md flex items-center justify-center text-gh-black transition-colors duration-150 ease-meno ${shown ? "bg-gh-base" : "hover:bg-gh-base"}`}
       style={{ width: SIZE, height: SIZE }}
     >
       <svg viewBox="0 0 20 20" width={20} height={20} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         {icon}
       </svg>
+      {shown != null && <OpensRow />}
     </button>
+  );
+}
+
+/** A group's corner mark: it opens a row of its own. */
+function OpensRow() {
+  return (
+    <svg viewBox="0 0 6 4" width={6} height={4} aria-hidden className="absolute right-1 bottom-1 text-gh-gray">
+      <path d="M0 0 H6 L3 4 Z" fill="currentColor" />
+    </svg>
   );
 }
