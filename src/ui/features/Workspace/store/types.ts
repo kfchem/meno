@@ -18,7 +18,7 @@ import type { Ref } from "../../../../lib/chem/reference";
 import type { OrbitalForm } from "../../../../lib/chem/orbitals";
 import type { OrbitalDraft, OrbitalPatch, OrbitalPut } from "../utils/orbitals";
 import type { LinkPatch, PushPatch } from "../utils/relations";
-import type { CyclePatch, ImportedScheme, LabelDrawnOut, MarkOf, MarkPlaces, Relayout, StructureEdit, WorkspaceDocument, WrittenAsLabel } from "../document";
+import type { CyclePatch, ImportedScheme, LaidAnew, MarkOf, MarkPlaces, StructureEdit, WorkspaceDocument } from "../document";
 import type { SetHolds, SetKind, StepKind } from "../workflow/kinds";
 import type { OptionValues } from "../../../../lib/options";
 import type { Bound } from "../../../../lib/boundOptions";
@@ -2523,7 +2523,7 @@ export type EditorState = {
    * labels, where it writes them, then atoms moved, and wedges changed
    * where the layout needs them.
    */
-  relayout: (change: Relayout, labels?: readonly WrittenAsLabel[], drawnOut?: readonly LabelDrawnOut[]) => void;
+  relayout: (laid: LaidAnew) => void;
   /**
    * The atoms the last edit drew out of an abbreviation - a run of them,
    * where the edits before it did too - which Clean-up leaves drawn out;
