@@ -16,7 +16,7 @@ import { namedDrawn } from "../utils/quickAddSmiles";
 import { bondsAmong } from "../utils/selection";
 import { arrangementsMarked } from "./arrangementsMarked";
 import { cipAnswersOf, cipJobsOf, cipMarksFrom } from "./cipMarks";
-import { cleanUp, partSelected, selectionAdded } from "./cleanUp";
+import { cleanUp, drawnAfresh, partSelected, selectionAdded } from "./cleanUp";
 import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
 import bench from "../../../../../scripts/layout/molecules.json";
 import heldout from "../../../../../scripts/layout/heldout.json";
@@ -318,7 +318,7 @@ describe("Clean-up of what is cleaned up already", () => {
       const moved = middle();
       expect(moved[0] - at[0]).toBeCloseTo((5 + 0.2 / drawn.atoms.length) * L, 6);
       expect(moved[1]).toBeCloseTo(at[1], 6);
-    });
+    }, measured(1_500));
   }
 
   it("moves an H it draws with the rest, where an end atom is set out for its label: a cis-fused decalinol, O-D", async () => {
@@ -367,6 +367,56 @@ describe("Clean-up of what is cleaned up already", () => {
         expect(p.steps()).toBe(steps);
         expect(p.model()).toBe(drawn);
       }
+    });
+  }
+
+  it("moves nothing where an allyl is laid out straight, however the drawing was turned: chloro(cinnamyl)(trimethylphosphine)palladium", async () => {
+    const drawings: { x: number; y: number }[][] = [];
+    for (const degrees of [0, 25, 40]) {
+      const p = await page("[CH]1(c3ccccc3)[CH]2[CH2][Pd]12(Cl)P(C)(C)C");
+      const [c, s] = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)];
+      p.doc.edit("turn", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => ({ ...a, x: a.x * c - a.y * s, y: a.x * s + a.y * c })) } }));
+      p.selectAll();
+      await p.clean();
+      const [steps, drawn] = [p.steps(), p.model()];
+      await p.clean();
+      expect(p.steps()).toBe(steps);
+      expect(p.model()).toBe(drawn);
+      const [first] = drawn.atoms;
+      drawings.push(drawn.atoms.map((a) => ({ x: a.x - first.x, y: a.y - first.y })));
+    }
+    // (one drawing, whichever way it was turned)
+    for (const other of drawings.slice(1)) other.forEach((q, i) => expect(Math.hypot(q.x - drawings[0][i].x, q.y - drawings[0][i].y)).toBeLessThan(1e-6));
+  });
+
+  // (a chemist's own drawing: a bond from the metal to each atom of the ligand, and no star - Clean-up makes them one bond to its centre)
+  for (const [name, smiles, bonds, others, ligands] of [
+    ["chloro(allyl)(trimethylphosphine)palladium", "[CH2]1[CH]2[CH2][Pd]12(Cl)P(C)(C)C", 3, 2, 1],
+    ["(benzene)Cr(CO)3", "[CH]12[CH]3[CH]4[CH]5[CH]6[CH]1[Cr]23456([C-]#[O+])([C-]#[O+])[C-]#[O+]", 6, 3, 1],
+    ["ferrocene", "[CH]12[CH]3[CH]4[CH]5[CH]1[Fe]23451678[CH]2[CH]1[CH]6[CH]7[CH]28", 10, 0, 2],
+  ] as const) {
+    it(`moves nothing and makes no undo step where a ligand was drawn with a bond from each of its atoms: ${name}`, async () => {
+      const p = await page(smiles);
+      p.doc.edit("draw", (d) => {
+        const toCentre = d.model.bonds.filter((b) => b.endpoints);
+        const metalOf = (b: (typeof toCentre)[number]) => (d.model.atoms.find((a) => a.id === b.a)!.el === "*" ? b.b : b.a);
+        const drawn = toCentre.flatMap((b) => b.endpoints!.map((to) => ({ a: metalOf(b), b: to }))).map((b, i) => ({ ...b, id: d.nextId + i, order: 1 as const }));
+        return { ...d, nextId: d.nextId + drawn.length, model: { atoms: d.model.atoms.filter((a) => a.el !== "*"), bonds: [...d.model.bonds.filter((b) => !b.endpoints), ...drawn] } };
+      });
+      const metal = p.model().atoms.find((a) => ["Pd", "Cr", "Fe"].includes(a.el))!.id;
+      expect(p.model().bonds.filter((b) => b.a === metal || b.b === metal)).toHaveLength(bonds + others);
+      const { change } = await drawnAfresh(p.model(), { kind: "drawn", ids: { next: p.doc.getState().nextId } }, CLEAN_UP_DEFAULTS, styleOf(p.doc.getState().style));
+      p.selectAll();
+      await p.clean();
+      // (each centre handed on where the page has it: moved with the rest)
+      const stars = p.model().atoms.filter((a) => a.el === "*");
+      expect(change.eta?.map((e, i) => Math.hypot(e.x - stars[i].x, e.y - stars[i].y) < 1e-6)).toEqual(stars.map(() => true));
+      expect(p.model().bonds.filter((b) => b.endpoints)).toHaveLength(ligands);
+      p.selectAll();
+      const [steps, drawn] = [p.steps(), p.model()];
+      for (let i = 0; i < 2; i++) await p.clean();
+      expect(p.steps()).toBe(steps);
+      expect(p.model()).toBe(drawn);
     });
   }
 

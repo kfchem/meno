@@ -1282,15 +1282,15 @@ they hang from.
   whichever its bonds lie nearer to, for every metal (`LayoutAtom.fourForm`):
   drawn upright, it is held upright; drawn as an X, it is never turned
   upright, held to the X only where it would be anyway and otherwise left
-  as drawn. One bound to a pi system's centre or to another metal is laid
-  out with its cross on any step of the lattice, and so is read by those
-  steps, 30 degrees apart, and by its donors other than that centre:
-  Zeise's anion and (butadiene)Fe(CO)3 cleaned up twice are the drawing
-  the first Clean-up made. A drawing nobody made - a step's structure, a molecule in 3D
-  drawn as a formula, a SMILES's - is laid out as new: its metal by the
-  rule above, not in whichever form its coordinates happen to have, nor
-  with its donors opposite each other as they happen to lie there
-  (`laidOut`'s `asNew`) - but at a metal whose arrangement the SMILES
+  as drawn. One bound to a pi system's centre or to another metal is
+  laid out with its cross on any step of the lattice, and so is read by
+  those steps, 30 degrees apart: Zeise's anion and (butadiene)Fe(CO)3
+  cleaned up twice are the drawing the first Clean-up made. A drawing
+  nobody made - a step's structure, a molecule in 3D drawn as a formula,
+  a SMILES's - is laid out as new: its metal by the rule above, not in
+  whichever form its coordinates happen to have, nor with its donors
+  opposite each other as they happen to lie there (`laidOut`'s
+  `asNew`) - but at a metal whose arrangement the SMILES
   gives, a mark at the metal's own atom (@SP1 to @SP3 on four neighbours,
   @OH1 to @OH30 on six, a bare @ or @@ on six read as @OH1 or @OH2; any
   other mark states no pairs, and the metal is not given - a bare @ at
@@ -2722,7 +2722,9 @@ round, as elements either).
   each bonded to the metal, an allyl, but not two, a three-membered ring
   with the metal being how a metallacyclopropane is drawn as well; an
   η3-allyl, once laid out, posed with its middle carbon away from the
-  metal and its delocalisation curve inside it, EDITOR-2D.md *An η3-allyl*): the metal on its axis, a bond
+  metal and its delocalisation curve inside it, one whose three carbons
+  came out in a line posed square to them, EDITOR-2D.md *An η3-allyl*):
+  the metal on its axis, a bond
   from its centre, the ring seen from a little above its plane (about 24
   degrees), so that it is drawn as deep as 0.4 of its width - a flattened
   polygon. Its lower half on the page is nearer - whichever side of it the

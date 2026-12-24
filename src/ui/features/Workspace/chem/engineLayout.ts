@@ -307,13 +307,11 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), u
     }
     if (donors.slice(1).some((d) => reached.has(d))) return;
     // (bound to a pi system's centre or to another metal, it is laid out with its cross on any step of the lattice, 30 degrees apart, as
-    //  `relayoutFrom` lets it be: read by those steps, by its other donors - the centre lies where its pi system is - so that the
-    //  drawing Clean-up made is read as the form it was made in, and made the same again)
-    const star = (d: number) => readAs(part.atoms[d]) === "*";
-    const onSteps = donors.some((d) => star(d) || drawnRoundMetal.has(readAs(part.atoms[d])));
+    //  `relayoutFrom` lets it be: read by those steps, so that the drawing Clean-up made is read as the form it was made in, and made
+    //  the same again)
+    const onSteps = donors.some((d) => readAs(part.atoms[d]) === "*" || drawnRoundMetal.has(readAs(part.atoms[d])));
     const off = (offset: number, step: number) =>
       donors.reduce((sum, d) => {
-        if (star(d)) return sum;
         const o = part.atoms[d];
         const t = (ownMath.atan2(o.y - a.y, o.x - a.x) * 180) / Math.PI - offset;
         return sum + Math.abs(t - step * Math.round(t / step));
@@ -747,14 +745,16 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   const eta: NonNullable<Relayout["eta"]> = [];
   if (job.bound?.length) {
     const placedAt = new Map(atoms.map((a) => [a.id, a]));
-    for (const sys of job.bound) {
+    for (const [i, sys] of job.bound.entries()) {
       const inSys = new Set(sys.atoms);
       const drop = part.bonds.filter((b) => (b.a === sys.metal && inSys.has(b.b)) || (b.b === sys.metal && inSys.has(b.a))).map((b) => b.id);
       const at = sys.atoms.map((id) => placedAt.get(id)!);
       const chain = allylChain({ endpoints: sys.atoms }, part.bonds);
       const metal = placedAt.get(sys.metal);
       const centre = chain && metal ? allylCurve(placedAt.get(chain[0])!, placedAt.get(chain[1])!, placedAt.get(chain[2])!).middle : { x: mid(at.map((a) => a.x)), y: mid(at.map((a) => a.y)) };
-      eta.push({ metal: sys.metal, atoms: sys.atoms, bonds: drop, ...centre });
+      // (in depth with its ring, as the engine's star is: Clean-up done again would else give it one, an undo step for nothing moved)
+      const depth = laid.depth[n + i];
+      eta.push({ metal: sys.metal, atoms: sys.atoms, bonds: drop, ...centre, ...(depth != null ? { z: depth * k } : {}) });
     }
   }
   const dropped = new Set(eta.flatMap((e) => e.bonds));
@@ -951,7 +951,13 @@ function poseAllyls(
     const d = ownMath.hypot(cx, cy);
     if (d < 1e-9) continue;
     const u = { x: cx / d, y: cy / d };
-    const theta = ownMath.atan2(u.y, u.x) - ownMath.atan2(m.y - c.y, m.x - c.x);
+    // (a chain laid out straight - cinnamyl's, its phenyl beside it - points no way by its middle carbon, which lies between its ends but
+    //  for rounding: square to the chain then, on the side away from the metal, so that it is posed the same each time)
+    const square = { x: (e1.y - e2.y) / chord, y: (e2.x - e1.x) / chord };
+    const straight = ownMath.hypot(m.x - c.x, m.y - c.y) < 1e-6 * bond;
+    const side = square.x * u.x + square.y * u.y < -1e-6 ? -1 : 1;
+    const points = straight ? { x: side * square.x, y: side * square.y } : { x: m.x - c.x, y: m.y - c.y };
+    const theta = ownMath.atan2(u.y, u.x) - ownMath.atan2(points.y, points.x);
     const cos = ownMath.cos(theta);
     const sin = ownMath.sin(theta);
     // (turned about the end carbons' middle; then moved so that the metal's line is seen LINE_SEEN of a bond long between

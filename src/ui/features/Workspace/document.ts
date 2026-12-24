@@ -776,7 +776,7 @@ export type Relayout = {
    * the metal to a new star at (`x`, `y`), its endpoints `atoms`, for the
    * bonds `bonds` (chem/eta).
    */
-  eta?: { metal: number; atoms: number[]; bonds: number[]; x: number; y: number }[];
+  eta?: { metal: number; atoms: number[]; bonds: number[]; x: number; y: number; z?: number }[];
   /** Which bond passes behind where two of the bonds laid out cross, from the configuration (chem/crossings `gapsLaid`); none given, those there stay. */
   gaps?: LaidGaps;
 };
@@ -894,7 +894,7 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
   }
   for (const e of change.eta ?? []) {
     const star = nextId++;
-    atoms.push({ id: star, x: e.x, y: e.y, r: 0.9, el: "*" });
+    atoms.push({ id: star, x: e.x, y: e.y, r: 0.9, el: "*", ...(e.z != null ? { z: e.z } : {}) });
     bonds.push({ id: nextId++, a: e.metal, b: star, order: 1, coordination: true, endpoints: [...e.atoms], attach: "all", stereo: "none" });
   }
   // (a valence a file states there counts the bonds as they were drawn - ferrocene's iron ten, each CH of its rings five: it goes down with
