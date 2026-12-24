@@ -286,8 +286,8 @@ they hang from.
 - **A macrocycle gives to its small rings where its drawing has a fault,
   and only there**: a macrocycle on the lattice has 120 degrees at every
   atom, and a small ring on it is fitted to that - a tetrahydrofuran it
-  runs through is 12 degrees out of shape there (halichondrin B's,
-  ivermectin's), up to 19 on an odd ring of thirteen. A reader takes that
+  runs through is 12 degrees out of shape there (ivermectin's), up to 19
+  on an odd ring of thirteen. A reader takes that
   for a regular ring, and the drawing stands upright, so it is kept. Where
   the finished drawing has a fault a reader cannot miss (`engine.ts`
   `ringFaults`) - a ring of five or six that has lost its shape, more than
@@ -299,9 +299,7 @@ they hang from.
   (`LayoutInput.largeRingGives`), and that drawing is kept only where it
   takes such a fault away and is no worse on any other (`givenWay`).
   Two pyrans two atoms apart on a ring of fifteen are one of them bent in
-  by 58 degrees on the lattice, and both regular so; a relative of
-  halichondrin B whose run is two atoms longer has an atom of its cage on
-  another, and none so. How it gives:
+  by 58 degrees on the lattice, and both regular so. How it gives:
   - *Its ways* (`ringSystem.ts` `smallRegular`): the macrocycle takes the
     angle a small ring sets (`ringClasses.ts` `anglesOwn`) - at the middle
     atom of three it runs through, the ring's own, 108 degrees in a
@@ -336,11 +334,51 @@ they hang from.
     closed exactly on both. It costs what any outline costs, with each
     atom of the block it would go round. The most rings carried on a six
     fused on a side of the run stand point up, as the block's own six
-    does, unless the run would be bent much further for it (`ASKEW`). A
+    does - and where there is no such row, a six the run goes through,
+    eribulin's tetrahydropyran - unless the run would be bent much further
+    for it (`ASKEW`). A
     way that leaves a stereocentre of four bonds at either end with them
     all on one side of a line through it, where no wedge on it would read,
     is never taken. Where no chain closes so, the run is searched as it is
     without.
+- **A cage in a macrocycle is drawn as the cage is alone, where the
+  drawing has a fault otherwise** (`cageInRing.ts`; `engine.ts`
+  `cageAsAlone`): halichondrin B's ketal of four rings with the pyran
+  fused on it, a trichothecene's rings in verrucarin A. Drawn as one
+  system with its macrocycle, such a cage had to follow the macrocycle's
+  outline: a bond of it 2.9 long across the drawing, atoms of it on top
+  of others' labels. Alone it has a drawing of its own - laid flat with
+  its bridges inside its outline, or from its solid (both below) - and a
+  reader knows it by that one. So where the
+  finished drawing has a fault (`faultsSeen`: what `ringFaults` counts,
+  and a label on a label or on a bond), the molecule is laid out once more
+  this way, and that drawing kept only where it is no worse on any count
+  and better on one (`clearlyBetter`). Sorangicin A's and pectenotoxin 2's
+  cages, flat with no fault, stay so. How it goes:
+  - *The block* (`cageBlock`): the system's one macrocycle is cut open at
+    a single bond as far from its small rings as there is, between two
+    atoms neither of which is a stereocentre or in a small ring; the cage
+    and the small rings joined to it are then a system of their own. A
+    system of two macrocycles, or one with no such bond, is drawn as
+    before.
+  - *Its drawing* is what `layoutSystem` gives that system, by the rules
+    every cage is drawn by, its marks and its depth with it; and the
+    macrocycle is closed round it as a run from a block of rings is
+    (above). The whole system is then turned and turned over as a flat one
+    is, by what hangs from it: halichondrin B's cage lies on the left, its
+    long chain running to the right. One with its cage laid flat is not
+    turned over, that cage having a side to be seen from, and stands as
+    the cage's fused rings do, on the lattice.
+  - *Its side*, where it is drawn as its solid (`clearerSides`): where two
+    bonds of the cage or more pass
+    behind others as it is drawn alone, the other sides of its solid
+    (`cage.ts` `cageSides`) with every centre as given are looked at, and
+    those with the fewest such bonds offered, the measure of the whole
+    drawing choosing. So two such cages that differ by a group, each seen
+    from another side for it alone, are seen from the same.
+  - *Its forms* (cageForms) are not looked for where one of its rings has
+    seven or eight atoms: such a ring takes none, and the search took
+    longer than all the rest.
 - **Two small rings and a macrocycle at one atom**: where an atom is in
   a macrocycle and in two small rings that share a side - a
   cytochalasan's isoindolone, its six on a side of the ring of eleven,
@@ -903,6 +941,13 @@ they hang from.
   wedges right for a reader that reads them flat, the perspective showing
   the epoxide on the other face. The cage seen from its other side, for a
   mirrored frame, is kept only so too.
+- **A cage laid flat, its bridges inside its outline** (`cageFlat.ts`; `engine.ts` `cageLaidFlat`): halichondrin B's ketal of four rings, eribulin's. Seen as its solid, such a cage shows its stereocentres by depth alone, none with a mark, and a reader has to turn it in the mind to tell one isomer from another. So where a cage would be drawn as its solid, and can be laid flat this way, it is.
+  - *Its form*. One ring of five or six of the cage is the base: regular, on the lattice, and every ring fused beside it regular with it. The rest of the cage is one larger ring laid against one or two bonds of the base, the outline; and every atom left over is a one-atom bridge between two atoms of that outline, inside it. Of the rings that can be the base, and the outlines round it, the one that comes nearest to what a reader needs is taken.
+  - *Its measure* (`costOf`). The base stays where it is; the outline's own atoms and the bridges stand where the sum of these is least: bonds near one length, the outline's corners even, two bonds at one atom 42 degrees apart or more, atoms and letters clear of each other and of the bonds not theirs, a corner of the base that points into the outline sending its bridge straight on, and bonds crossing square to each other and clear of the atoms, the letters most.
+  - *Its marks*. A centre at an end of a bridge has its wedge or hashes on its bond into the bridge, where no other centre is; one with no H - the ketal's carbon - on the two bonds beside each other, one each way; a centre where the outline leaves the base, on the outline's bond if that goes to no centre; any other an H drawn, as a flat ring's has. So every centre given has a mark, and each reads as given from the marks alone.
+  - *Its side*. Where two bonds cross, the one in front is broken nowhere, the other where it passes behind (each atom's depth is its height over the base's plane in the solid). Its places go by its shape alone, never by the order of its atoms (`oneWayRound`): the cage is the same alone, in a large ring, and in every molecule that has it. The cage is seen from the side where the bond in front carries a wedge: from the other side both are hashed and the one behind is lost among the strokes. This settles which side of the whole molecule is seen (`TURNED_AWAY`).
+  - *Which cages*. A system with one cage in it that has a centre given, no metal, where one or two bridges are left inside, each written as its letter with nothing on it - an O, an S: the H of an NH runs into the bonds beside it, and a bare carbon there reads as a bend in one bond; where one bond at the most passes over another, and nothing else is at fault. Cubane, adamantane, norbornane, a tropane or tetrodotoxin's cage cannot be laid so and are drawn as before; so is a cage whose flat drawing has no fault, and one of a structure that gives no configuration.
+  - *Its solid instead*. Where the whole drawing has a fault with the cage flat - a label on a bond, a centre that does not read as given - it is drawn as its solid, and that kept where it has fewer.
 - **A structure typed with no configuration** (`openSolid.ts`): a system with a stereocentre in it, of a structure that gives no configuration anywhere - no centre marked, no axis - is drawn flat, its centres plain: never projected whole, never a cage in perspective with rings fused onto it, never chairs or its forms. Each of those shows every centre in it by depth, so the centres the text leaves open would read as one stereoisomer (aconitine, gelsemine, tetrodotoxin, paeoniflorin typed without their centres; before, each was drawn as the solid of one of its isomers). It is the same on every path into the page: placed from a SMILES, the Clean-up key, a conversation. A lone cage keeps its solid whatever is given (camphor, a tropane, adamantane): its shape is what the drawing is for. A structure with any configuration given keeps its solid as before, a centre it leaves unmarked read from the solid as the rest are; another piece typed beside it, a salt's ion or a second molecule, is a structure of its own. Its flat drawing is chosen with what hangs from it: where the system is bridged, each flat drawing the flat layout weighs - eased, laid from each of its rings in turn, its bridge across the face of a ring - is offered (each once: one turned or mirrored is the same), and the whole drawing with each is judged by the faults the drawings by forms are judged by (`formFaults`): first the fewest faults - a label on a bond, an atom on a bond, labels on each other - then the fewest bonds crossing. A crossing is no fault here but is counted, and stays plain: a flat drawing carries no depth, so no bond is broken behind another, and the bridge across a ring's face is drawn flat too. Aconitine typed without its centres has no label on a bond and no atom on a bond, three bonds crossing; gelsemine two, paeoniflorin three, huperzine A and picrotoxinin one each. Tetrodotoxin's system has no flat drawing among these without an atom on a bond: it keeps the first, with four bonds crossing.
 - **What a solid shows by its shape.** A stereocentre of a solid drawn in
   perspective shows its configuration by the drawing, and carries no
