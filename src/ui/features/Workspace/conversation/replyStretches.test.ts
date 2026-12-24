@@ -20,11 +20,11 @@ describe("a reply in stretches", () => {
       "The energy is   -76.4 there.\nThat is all.",
       "  a line set in\n  another",
       "| or a bar | in words",
-      // (lists by letter, and in brackets; a sentence in bold ended; a full stop, a question mark and a closing bracket as Japanese writes them)
+      // (lists by letter, and in brackets; a sentence in bold ended; each stop as Japanese writes it, and what closes behind one)
       "a)  first\nb)  second",
       "(1)  first\n(2)  second",
       "**Step 1.**  Add the acid.\n**Step 2:**  Stir for one hour.",
-      "\u3042\u3044\u3002  \u3046\u3048\uff1f  \u304a\n\u300c\u304b\u304d\u3002\u300d  \u304f\uff0e  \u3051",
+      ...["\u3002", "\uff0e", "\uff01", "\uff1f", "\uff1a", "\u3002\u300d", "\u3002\u300f", "\u3002\uff09"].map((stop) => `\u3042${stop}  \u3044\n\u3046${stop}  \u3048`),
     ])
       expect(replyStretches(t)).toEqual([prose(t)]);
     expect(replyStretches("")).toEqual([]);
@@ -103,8 +103,8 @@ describe("a reply in stretches", () => {
     it("keeps the last line in the form of the line above it till it has come, and judges it by itself then", () => {
       expect(replyStretches(`${BARS}\nTh`, true)).toEqual([lined(`${BARS}\nTh`)]);
       expect(replyStretches(`${BARS}\nThat is all.`)).toEqual([lined(`${BARS}\n`), prose("That is all.")]);
-      // (what a file's lines between backticks were set in says nothing of the line after them)
-      expect(replyStretches("```\na\n```\nTh", true)).toEqual([held("a\n"), prose("Th")]);
+      // (a file's lines between backticks, and a table above them, say nothing of the line after them)
+      expect(replyStretches(`${BARS}\n\`\`\`\na\n\`\`\`\nTh`, true)).toEqual([lined(`${BARS}\n`), held("a\n"), prose("Th")]);
       // (one or two backticks alone may begin a line of three: not shown till it is known)
       for (const t of ["So:\n`", "So:\n``", "So:\n```"]) expect(replyStretches(t, true)).toEqual([prose("So:\n")]);
       expect(replyStretches("So:\n`C", true)).toEqual([prose("So:\n`C")]);
