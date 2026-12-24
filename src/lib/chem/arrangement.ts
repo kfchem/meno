@@ -2,7 +2,9 @@
  * Which of a metal's four or six donors are across from each other
  * (lib/layout/perceive `Arranged`), read from a drawing or from places in 3D:
  * one reading for Clean-up, which keeps a drawing's pairs across, and for
- * identity, which tells cisplatin from transplatin by them.
+ * identity, which tells cisplatin from transplatin by them - and the same of
+ * a main-group atom's six bonds (`arrangedCentre`: cis- and trans-SF4Cl2),
+ * whose bonded atoms are called donors here too.
  *
  * In a drawing (Brecher 2006, ST-2.6 and ST-2.11) the pairing is the one
  * nearest straight lines through the metal, however far from straight the
@@ -20,20 +22,13 @@ import { identityKey, type IdentityAtom } from "./identity";
 import { AROMATIC_BOND, kekuleOrders } from "./kekulize";
 import { isMetal, type Arranged } from "../layout/perceive";
 import { lonePairsIn3d } from "./lonePairsIn3d";
+import { arrangedCentre, cagesCorner } from "./perception/elements";
+import { fiveEndsAlike } from "./perception/fold";
 import { cisAt, senseAt } from "./perception/stereo/from3d";
 import * as ownMath from "../ownMath";
 
-/** The elements that are no metal and stand at the middle of six bonds as an octahedron (SF6, PF6-, TeCl6, IF6+): `arrangedCentre`. */
-const SIX_BOND_ELEMENTS = new Set(["Si", "Ge", "P", "As", "Sb", "S", "Se", "Te", "Cl", "Br", "I", "Xe"]);
-
-/**
- * Whether an atom of element `el` with `donors` bonds is a centre whose bonds' arrangement - which lie across from each other -
- * says which compound it is: a metal of four or six donors, or a main-group atom of six bonds (`SIX_BOND_ELEMENTS`: trans- and
- * cis-SF4Cl2 are two compounds). A carbon or a boron of six neighbours is a cage's, and none.
- */
-export function arrangedCentre(el: string, donors: number): boolean {
-  return isMetal(el) ? donors === 4 || donors === 6 : donors === 6 && SIX_BOND_ELEMENTS.has(el);
-}
+// (whether an atom is a centre whose arrangement says which compound it is: the core's one test, under the name its importers use)
+export { arrangedCentre };
 
 /** How near, in degrees, the next pairing's pairs may each come to the straightest's before a drawing says neither (`pairingDrawn`). */
 export const DRAWN_TIE = 20;
@@ -162,17 +157,18 @@ type AtomIn3d = { el: string; charge?: number; isotope?: number };
 type BondIn3d = { a1: number; a2: number; order: number };
 
 /**
- * Which of each metal's four or six donors are across from each other in a
- * molecule in 3D (`pairingIn3d`), by atom number from 0: the metals whose
- * places give a pairing. A metal whose places give none - a tetrahedral
- * one, a trigonal prism - is not among them.
+ * Which of each metal's four or six donors, or of a main-group atom's six
+ * bonds (`arrangedCentre`), are across from each other in a molecule in 3D
+ * (`pairingIn3d`), by atom number from 0: the centres whose places give a
+ * pairing. One whose places give none - a tetrahedral metal, a trigonal
+ * prism - is not among them. A hydrogen on it is a donor as any other.
  */
 export function arrangementsIn3d(atoms: readonly AtomIn3d[], bonds: readonly BondIn3d[], xyz: readonly number[]): Arranged[] {
   const around = aroundOf(atoms.length, bonds);
   const at = (i: number) => [xyz[3 * i], xyz[3 * i + 1], xyz[3 * i + 2]];
   return atoms.flatMap((a, m): Arranged[] => {
     const donors = around[m];
-    if (!isMetal(a.el) || (donors.length !== 4 && donors.length !== 6)) return [];
+    if (!arrangedCentre(a.el, donors.length) || (!isMetal(a.el) && cagesCorner(donors, (i) => around[i]))) return [];
     const partner = pairingIn3d(at(m), donors.map(at));
     return partner ? [{ metal: m, pairs: pairsOf(donors, partner) }] : [];
   });
@@ -186,11 +182,13 @@ export function arrangementsIn3d(atoms: readonly AtomIn3d[], bonds: readonly Bon
  * molecule with those pairs and those configurations, a metal whose places give none filled
  * in where every pairing would write it the same (NiCl4 2- tetrahedral and
  * planar), and left open where they would not. None for a molecule with no
- * metal of four or six donors.
+ * such centre: no metal of four or six donors, and no main-group atom of six
+ * bonds but those one compound however they lie (`fiveEndsAlike`).
  */
 export function arrangementKey(atoms: readonly AtomIn3d[], bonds: readonly BondIn3d[], xyz: readonly number[]): string | null {
   const around = aroundOf(atoms.length, bonds);
-  if (!atoms.some((a, m) => isMetal(a.el) && (around[m].length === 4 || around[m].length === 6))) return null;
+  const near = (i: number) => around[i];
+  if (!atoms.some((a, m) => arrangedCentre(a.el, around[m].length) && (isMetal(a.el) || !(cagesCorner(around[m], near) || fiveEndsAlike(atoms, near, m))))) return null;
   const arrangements = arrangementsIn3d(atoms, bonds, xyz);
   // (bonds marked aromatic written out as a Kekulé structure first, as lib/chem/lonePairsIn3d does: identity takes the
   //  aromatic form of any one)

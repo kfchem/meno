@@ -17,8 +17,11 @@
  *   element's: a phosphinic acid's =O and O-H are alike - its P no centre, as its anion's is - while a thio acid drawn P(=S)(O-H)
  *   and drawn P(=O)(S-H) stay two tautomers as drawn (IUPAC 2008 GR-10). Meno's own reading of P-93.2.4's one example of an acid
  *   whose oxygens differ only by isotope (the chemistry check's ruling): an isotope or an unpaired electron keeps an end apart.
+ * An iodine or a xenon of six bonds shares its ends so too (a perxenate's six oxygens, two of them drawn =O and four O-), and at any
+ * main-group atom of six bonds the ends are not numbered: which lies across from which is part of what the structure is.
  * Se and Te are named by the text (P-93.2.5); As and Sb are Meno's own extension, from P-93.2.2's "treated in the same manner".
  */
+import { arrangedCentre, drawnRoundMetal } from "./elements";
 import type { ChemAtom, ChemBond } from "./graph";
 
 /** The centres whose end chalcogens are alike, by the most bonds each has room for. */
@@ -30,6 +33,8 @@ const CENTRES: ReadonlyMap<string, number> = new Map([
   ["Se", 6],
   ["Te", 6],
 ]);
+/** The others whose end chalcogens share where they have six bonds. */
+const SIX_CENTRES: ReadonlySet<string> = new Set(["I", "Xe"]);
 const CHALCOGENS: ReadonlySet<string> = new Set(["O", "S", "Se", "Te"]);
 
 /** The bond of an end chalcogen whose double bonds and charges its centre's ends share (`chalcogenEnds`): no other bond's. */
@@ -137,13 +142,17 @@ export function unchargedEnds<A extends ChemAtom, B extends ChemBond, G extends 
   return changed ? { ...g, atoms, bonds } : g;
 }
 
-/** Each centre's end chalcogens sharing their double bonds and charges, and within one element their hydrogens (see the file's header). */
-export function endsShared<A extends ChemAtom, B extends ChemBond, G extends Graph<A, B>>(g: G): G {
+/**
+ * Each centre's end chalcogens sharing their double bonds and charges, and within one element their hydrogens (see the file's header);
+ * with `before`, an atom of six bonds as any other, as an older file's structures were compared (lib/chem/identity `identityBefore`).
+ */
+export function endsShared<A extends ChemAtom, B extends ChemBond, G extends Graph<A, B>>(g: G, before = false): G {
   const { atoms, bonds, around, el, shared, charge, hs } = opened<A, B>(g);
   let changed = false;
   // (each centre's ends: double bonds and charges shared by all of them, hydrogens within one element)
   for (let x = 0; x < atoms.length; x++) {
-    if (!CENTRES.has(el(x)) || shared(x)) continue;
+    const six = !before && arrangedCentre(el(x), around[x].length) && !drawnRoundMetal.has(el(x));
+    if (!(CENTRES.has(el(x)) || (six && SIX_CENTRES.has(el(x)))) || shared(x)) continue;
     const kept = around[x].filter(({ to: y, bond }) => sharingEnd(atoms[y], bonds[bond].order, around[y].length));
     if (kept.length < 2) continue;
     const said = (y: number, bond: number) => `${atoms[y].el}|${bonds[bond].order}|${charge(y)}|${hs(y)}`;
@@ -163,9 +172,10 @@ export function endsShared<A extends ChemAtom, B extends ChemBond, G extends Gra
     //  numbered here in the order they come (`^#1`, `^#2`), so that the canonical search need not find their swaps, one centre
     //  after another - a phytic acid's six phosphates, an oligonucleotide's backbone - each order writing one text, since every
     //  numbering of them is the same structure (found in review). A configuration at such a centre sets nothing - its two alike
-    //  ends swapped turn it over and leave all else - so it is written with none)
+    //  ends swapped turn it over and leave all else - so it is written with none. Not at a centre of six bonds: which of its ends
+    //  lies across from which is told by the pairs, and a number would tell them apart)
     const alike = new Map<string, number[]>();
-    for (const { to } of kept) alike.set(atoms[to].el, [...(alike.get(atoms[to].el) ?? []), to]);
+    if (!six) for (const { to } of kept) alike.set(atoms[to].el, [...(alike.get(atoms[to].el) ?? []), to]);
     let numbered = false;
     for (const ends of alike.values()) {
       if (ends.length < 2) continue;

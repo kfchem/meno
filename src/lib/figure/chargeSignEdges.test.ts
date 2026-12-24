@@ -1,7 +1,7 @@
 // Held beside read.test.ts: a charge's sign set alone by a label - its count, a second sign on the same label, the nearer of two labels, a circled plus, the edges of its place, and the sign no longer a word left over.
 import { describe, expect, it } from "vitest";
 import type { Box, FigureDrawn, FigureLetter, FigurePath, PathStep } from "./drawn";
-import { readFigure } from "./read";
+import { readFigure, SIGN_LEFT } from "./read";
 import { readDrawnLabel, structureOf, type LabelReader } from "./structure";
 
 const L = 14.4;
@@ -59,6 +59,17 @@ describe("a charge's sign set alone by a label, at its edges", () => {
 
   it("is a sign over the label only a letter's height off at most, its box not across the label's", () => {
     expect(chargeOf(figure([right], [...word("O", c), ...word(EN, [c[0], c[1] - 2])]), "O")).toBe(0);
+  });
+
+  it("is over the label's corner where it is set close, its middle past the letters: not half a letter's height off", () => {
+    expect(chargeOf(figure([right], [...word("O", c), ...word(`3${EN}`, [c[0] + 7, c[1] - 8])]), "O")).toBe(-3);
+    expect(chargeOf(figure([right], [...word("O", c), ...word(`3${EN}`, [c[0] + 7, c[1] - 12])]), "O")).toBe(0);
+  });
+
+  it("is said at the label it stands by where it is no atom's: a minus joining it to a word, not one a letter's height off", () => {
+    const said = (dash: P) => read(figure([right], [...word("Qz", [c[0] - 31, c[1]]), ...word(EN, dash), ...word("O", c)])).atoms.find((a) => a.el === "O")!.unsure?.includes(SIGN_LEFT) ?? false;
+    expect(said([c[0] - 11, c[1]])).toBe(true);
+    expect(said([c[0], c[1] - 24])).toBe(false);
   });
 
   it("is no word left over once it is a charge", () => {

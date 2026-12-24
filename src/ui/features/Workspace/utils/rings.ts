@@ -132,3 +132,16 @@ export function ringsRenumbered<T>(rings: Readonly<Record<string, T>> | undefine
 
 /** Whether a ring's key reads, as a file gives it: three atoms or more, each one of `ids`. */
 export const ringKeyReads = (key: string, ids: ReadonlySet<unknown>): boolean => /^\d+(-\d+){2,}$/.test(key) && key.split("-").every((id) => ids.has(Number(id)));
+
+/**
+ * Of what is kept of each ring (`fills`: its fill, whether its circle is drawn), that of the rings that are no more once the atoms
+ * `atoms` and the bonds `bonds` are gone, by key: a ring goes with any one of its atoms or bonds.
+ */
+export function fillsBroken<T = RingFills[string]>(fills: Readonly<Record<string, T>> | undefined, atoms: ReadonlySet<number>, bonds: readonly { a: number; b: number }[]): Record<string, T> {
+  return Object.fromEntries(
+    Object.entries(fills ?? {}).filter(([key, kept]) => {
+      const ring = new Set(key.split("-").map(Number));
+      return kept && ([...ring].some((id) => atoms.has(id)) || bonds.some((b) => ring.has(b.a) && ring.has(b.b)));
+    }),
+  );
+}

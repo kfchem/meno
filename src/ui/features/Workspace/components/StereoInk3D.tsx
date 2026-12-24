@@ -3,9 +3,10 @@ import { createPortal, useThree } from "@react-three/fiber";
 import { useMemo, useRef, type Ref } from "react";
 import * as THREE from "three";
 import { labelSetOf, placeLabel, type LayoutOptions } from "../../../../lib/chem/layout2d";
-import { needsFallback, useLabelFontUrl } from "../../../fonts/typefaces";
+import { needsFallback, useCutUrls, useLabelFontUrl, useTypefaces } from "../../../fonts/typefaces";
 import { COLORS } from "../../../theme/colors";
 import { stereoTextItem } from "../chem/marks";
+import { cutsIn, cutsKnown, drawnLetters } from "./letterCuts";
 import { ITALIC_SLANT } from "./textBatch";
 import { fadeLetters } from "./labelFade";
 
@@ -32,8 +33,13 @@ export default function StereoInk3D({ text, opts, ink }: { text: string; opts: L
   const set = labelSetOf(opts);
   const font = useLabelFontUrl(set.fontFamily ?? "Arial", needsFallback([text]));
   const group = useRef<THREE.Group>(null);
-  // (set at a size of 1, about its middle: moved and sized as a whole)
-  const runs = useMemo(() => placeLabel(stereoTextItem({ x: 0, y: 0, text }, 1, opts), 1, set), [text, opts, set]);
+  // (set at a size of 1, about its middle: moved and sized as a whole - in the typeface's own italic, set again as its letters come in)
+  const family = set.fontFamily ?? "Arial";
+  const known = useTypefaces(family, needsFallback([text]));
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- known: how wide its letters are
+  const item = useMemo(() => stereoTextItem({ x: 0, y: 0, text }, 1, opts), [text, opts, known]);
+  const cuts = useCutUrls(useMemo(() => cutsIn([item], family), [item, family]));
+  const runs = placeLabel(item, 1, set);
   const v = useMemo(() => new THREE.Vector3(), []);
   const handle = useMemo<StereoInk>(
     () => ({
@@ -53,15 +59,16 @@ export default function StereoInk3D({ text, opts, ink }: { text: string; opts: L
   );
   if (typeof ink === "function") ink(handle);
   else if (ink) (ink as { current: StereoInk | null }).current = handle;
-  if (font === null) return null;
+  if (font === null || !cutsKnown(item, family, cuts)) return null;
   return createPortal(
     <group ref={group} visible={false} renderOrder={ORDER}>
       {runs
         .filter((r) => !r.mark)
+        .flatMap((r) => drawnLetters(r, set, cuts).map((l) => ({ ...l, y: r.y, size: r.size })))
         .map((r, k) => (
           <group key={k} position={[r.x, r.y, 0]} matrixAutoUpdate={!r.italic} matrix={r.italic ? slanted(r.x, r.y) : undefined}>
             <Text
-              font={font}
+              font={r.font ?? font}
               fontSize={r.size}
               color={COLORS.stereo3d}
               fillOpacity={0}
@@ -83,7 +90,7 @@ export default function StereoInk3D({ text, opts, ink }: { text: string; opts: L
   );
 }
 
-/** A run at (x, y), its baseline, leaning to the right above it: as Labels2D leans an italic run. */
+/** Letters at (x, y), their baseline, leaning to the right above it: as Labels2D leans those that stand in for an italic. */
 function slanted(x: number, y: number): THREE.Matrix4 {
   return new THREE.Matrix4().set(1, ITALIC_SLANT, 0, x, 0, 1, 0, y, 0, 0, 1, 0, 0, 0, 0, 1);
 }

@@ -4,7 +4,8 @@
  * ids, never those. Asked by *Draw flat*, Clean up, Clean up of a part, a label drawn out and a conversation's `clean_up`: every atom,
  * bond and arrow of the other structures is what it was and where it was, and the structure drawn anew is the compound it was. Each
  * structure here is drawn as the one door draws it, so Clean up of a part of one finds the part back at its place and leaves the whole
- * page exactly as it is, with no undo step: that way is marked so.
+ * page exactly as it is, with no undo step: that way is marked so. For the part to be drawn anew, it is asked of a page on which it is
+ * drawn crooked.
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { CLEAN_UP_DEFAULTS, CLEAN_UP_ROWS } from "../../../../lib/chem/cleanUpOptions";
@@ -40,9 +41,10 @@ const FRAME = { x0: -20, y0: -20, x1: 160, y1: 60 };
 /**
  * Six structures side by side, each numbered on from the one before: 1-methyl-4-phenylpiperidine, its phenyl a label and its ring a chair;
  * phenol, with an electron-pushing arrow from its O where `arrow` asks; 4-OTBS-anisole, its OTBS a label; ethyl acetate;
- * 4-phenyl-1-tosylpiperidine, drawn as the first; and toluene. The key draws each of the three labels out.
+ * 4-phenyl-1-tosylpiperidine, drawn as the first; and toluene. The key draws each of the three labels out. Where `crooked` asks, the
+ * OTBS stands bent aside, and the ring's corner beside the carbon it is on is pushed toward the methoxy's, by more than half a bond.
  */
-function page(arrow: boolean) {
+function page(arrow: boolean, crooked = false) {
   const parts: Model[] = [];
   const add = (smiles: string, label: string | null, x: number) => parts.push(numbered(smiles, label, x, 20, parts.length ? nextFree(parts[parts.length - 1]) : 1));
   add("CC1CCN(C)CC1", "Ph", 10);
@@ -51,7 +53,13 @@ function page(arrow: boolean) {
   add("CCOC(C)=O", null, 85);
   add("CC1CCN(S(=O)(=O)c2ccc(C)cc2)CC1", "Ph", 110);
   add("Cc1ccccc1", null, 140);
-  const [, phenol] = parts;
+  const [, phenol, anisole] = parts;
+  if (crooked) {
+    const [label, at, corner, , across] = anisole.atoms;
+    const [out, up] = [label.x - at.x, label.y - at.y];
+    Object.assign(corner, { x: corner.x + 0.35 * (across.x - corner.x), y: corner.y + 0.35 * (across.y - corner.y) });
+    Object.assign(label, { x: at.x + 0.5 * out - 0.9 * up, y: at.y + 0.9 * out + 0.5 * up });
+  }
   const [o, c] = [phenol.atoms[0].id, phenol.atoms[1].id];
   const relations: Relation[] = arrow ? [{ id: 1, kind: "electrons", ends: [{ atom: o }, { bond: phenol.bonds.find((b) => b.a === o || b.b === o)!.id }] }, { id: 2, kind: "link", ends: [{ atom: c }, { atom: phenol.atoms[4].id }] }] : [];
   const model: Model = { atoms: parts.flatMap((p) => p.atoms), bonds: parts.flatMap((p) => p.bonds) };
@@ -75,11 +83,14 @@ const clean = (p: Page, ...a: Parameters<typeof cleanUp> extends [unknown, ...in
   });
 const LABELS = CLEAN_UP_ROWS.find((r) => r.field === "labels")!.choices.map((c) => c.value as (typeof CLEAN_UP_DEFAULTS)["labels"]);
 
+/** Clean up of a part of 4-OTBS-anisole: its label and two carbons of its ring. */
+const cleanPart = (p: Page) => clean(p, [...p.ids[2]].slice(0, 3), CLEAN_UP_DEFAULTS, { part: { atoms: [...p.ids[2]].slice(0, 3), bonds: [] } });
+
 /**
  * Each way of drawing a structure of the page anew: the structures it is asked of, by their place, how, and - where the way leaves the
- * page exactly as it is - that it does.
+ * page exactly as it is - that it does (`asDrawn`), or that it is asked of the page with a part drawn crooked (`crooked`).
  */
-const WAYS: readonly [string, readonly number[], (p: Page) => Promise<void> | void, true?][] = [
+const WAYS: readonly [string, readonly number[], (p: Page) => Promise<void> | void, ("asDrawn" | "crooked")?][] = [
   ["Draw flat, on one chair", [0], async (p) => expect(await drawnFlatOn(p.store, [p.chairs[0]])).toBeNull()],
   ["Draw flat, on two chairs at once", [0, 4], async (p) => expect(await drawnFlatOn(p.store, p.chairs)).toBeNull()],
   ["Clean up with Draw flat, of one chair", [0], (p) => clean(p, [p.chairs[0][0]], DRAWN_FLAT)],
@@ -87,7 +98,8 @@ const WAYS: readonly [string, readonly number[], (p: Page) => Promise<void> | vo
   ...LABELS.map((labels): [string, readonly number[], (p: Page) => Promise<void>] => [`Clean up of two structures at once, Labels "${labels}"`, [0, 2], (p) => clean(p, [[...p.ids[0]][0], [...p.ids[2]][0]], { ...CLEAN_UP_DEFAULTS, labels })]),
   // (nothing moves: the page's structures are drawn as the one door draws them, so the part comes back to its place and is left
   //  exactly as drawn - a clean part is never made worse, `partCleaned`)
-  ["Clean up of a part, the label in it", [2], (p) => clean(p, [...p.ids[2]].slice(0, 3), CLEAN_UP_DEFAULTS, { part: { atoms: [...p.ids[2]].slice(0, 3), bonds: [] } }), true],
+  ["Clean up of a part drawn so already, the label in it", [2], (p) => cleanPart(p), "asDrawn"],
+  ["Clean up of a part, the label in it", [2], (p) => cleanPart(p), "crooked"],
   ["the label drawn out", [2], (p) => p.store.getState().expandAbbreviation([...p.ids[2]][0])],
   ...[undefined, ...LABELS].map((labels): [string, readonly number[], (p: Page) => Promise<void>] => [
     `a conversation's clean_up, ${labels ? `"labels" "${labels}"` : "no option"}`,
@@ -113,8 +125,8 @@ describe.each([
 ])("a structure drawn anew among others, %s", (_what, arrow) => {
   it.each(WAYS)(
     "%s: nothing else on the page changes",
-    async (_way, asked, run, asDrawn) => {
-      const p = page(arrow);
+    async (_way, asked, run, drawn) => {
+      const p = page(arrow, drawn === "crooked");
       const was = p.model();
       const relations = p.doc.getState().relations;
       const steps = p.doc.history().undoDepth;
@@ -124,7 +136,7 @@ describe.each([
       await run(p);
       const now = p.model();
       // (a way that leaves the page exactly as it is: not one atom of it moved, and no undo step made)
-      if (asDrawn) {
+      if (drawn === "asDrawn") {
         expect(now).toBe(was);
         expect(p.doc.history().undoDepth).toBe(steps);
         return;
@@ -138,6 +150,19 @@ describe.each([
       expect(new Set(all).size).toBe(all.length);
       expect(p.doc.getState().nextId).toBeGreaterThan(Math.max(...all));
       expect(anew(now)).toBe(anew(was));
+      // (the part drawn crooked laid out: its ring's sides of one length again, its label still that label, and the methoxy beside it where it was)
+      if (drawn === "crooked") {
+        const [label, , , , , o, me] = p.ids[2];
+        const at = new Map(now.atoms.map((a) => [a.id, a]));
+        const ring = new Set(ringsOf(now).find((r) => r.ids.includes([...p.ids[2]][1]))!.ids);
+        const sides = (m: Model) => m.bonds.filter((b) => ring.has(b.a) && ring.has(b.b)).map((b) => Math.hypot(...(["x", "y"] as const).map((k) => m.atoms.find((a) => a.id === b.a)![k] - m.atoms.find((a) => a.id === b.b)![k])));
+        const spread = (m: Model) => Math.max(...sides(m)) - Math.min(...sides(m));
+        expect(sides(now).length).toBe(6);
+        expect(spread(was)).toBeGreaterThan(0.5);
+        expect(spread(now)).toBeLessThan(1e-6);
+        expect(at.get(label)!.el).toBe("OTBS");
+        for (const id of [o, me]) expect(at.get(id)).toEqual(was.atoms.find((a) => a.id === id));
+      }
       p.doc.undo();
       expect(p.model()).toEqual(was);
     },

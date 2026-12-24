@@ -252,6 +252,22 @@ export const PAGES: PageSpec[] = [
     },
   },
   {
+    id: "words-cuts",
+    name: "Bold, italic and bold italic words, of Meno's typeface and the system's; bold Japanese",
+    build: async () => {
+      const text = "Yield 82%, VAWa fjord, tert-butyl; ";
+      const three = [{ bold: true }, { italic: true }, { bold: true, italic: true }];
+      const marks = three.map((as, i) => ({ from: i * text.length, to: (i + 1) * text.length, ...as }));
+      const line = (y: number, more: object) => words(0, y, text.repeat(3).trimEnd(), { size: 9, marks, ...more });
+      return only({
+        captions: [
+          line(5, {}), line(3, { font: "Arial" }), line(1, { font: "Times New Roman" }), line(-1, { font: "Helvetica" }),
+          words(0, -3, "Compound 12 in \u6c34 at pH 7", { marks: [{ from: 0, to: 25, bold: true }] }),
+        ],
+      });
+    },
+  },
+  {
     id: "words-own",
     name: "Words of their own size and typeface, Japanese",
     build: async () => only({
@@ -261,6 +277,30 @@ export const PAGES: PageSpec[] = [
         words(0, -4.5, "\u5408\u6210\u7d4c\u8def\u306e\u691c\u8a0e (\u53ce\u7387 82%)", {}),
       ],
     }),
+  },
+  {
+    id: "words-japanese",
+    name: "Japanese words beside typefaces that have none, bold and italic",
+    build: async () => {
+      const text = "\u53ce\u7387 82% \u5ba4\u6e29, \u6c34 (aq.)";
+      return only({
+        captions: [
+          words(0, 4, text, { size: 12 }), words(0, 2, text, { font: "Times New Roman", size: 12 }), words(0, 0, text, { font: "Arial", size: 12 }),
+          words(0, -2, text, { size: 12, marks: [{ from: 0, to: 6, bold: true }, { from: 7, to: 10, italic: true }] }),
+        ],
+      });
+    },
+  },
+  {
+    id: "magnified",
+    name: "Structures shown at 200 %, 100 % and 50 %, with numbers, a wedge, a charge",
+    build: async () => {
+      const at = async (x: number, k: number) => {
+        const m = await mol("C[C@H](N)C(=O)[O-]", x, 0);
+        return { ...m, atoms: (m.atoms as any[]).map((a) => ({ ...a, x: x + (a.x - x) * k, y: a.y * k, ...(k === 1 ? {} : { magnified: k }), numberShown: "order" })) };
+      };
+      return join(await at(-9, 2), await at(1, 1), await at(6, 0.5));
+    },
   },
   {
     id: "shapes",
