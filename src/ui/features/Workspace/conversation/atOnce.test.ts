@@ -15,6 +15,7 @@ import { entryOf, type Args, type Entry } from "./table";
 import { readNotSent, stoppedBefore, type ModelReply, type ModelRequest } from "./turn";
 import type { ToolCall } from "./tools";
 import type { Conversation, Said } from "./types";
+import { readWorkspace, workspaceText } from "../utils/workspace";
 
 const ASK: ToolCall = { tool: "ask", args: { id: "structure:1", question: "Which atom is the oxygen?" } };
 const READ: ToolCall = { tool: "read", args: { id: "structure:1" } };
@@ -386,18 +387,105 @@ describe("May read switched off after something was read", () => {
   });
 });
 
+/** What each row of a conversation's tools is marked as: sent, or not. */
+const marks = (said: readonly Said[]) => said.flatMap((s) => (s.by === "tool" ? [!!s.sent] : []));
+/** The structures moved `by` across the page: out of the frame, or back into it. */
+const shift = (p: ReturnType<typeof page>, by: number) => p.doc.edit("move", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => ({ ...a, x: a.x + by })) } }));
+
 describe("what was read and is not sent yet", () => {
   const tool = (name: string, at: number, more: object = {}) => ({ by: "tool", tool: name, answer: { n: at }, ok: true, at, ...more }) as Said;
   const model = (at: number, more: object = {}) => ({ by: "model", text: "", at, ...more }) as Said;
-  const of = (said: Said[]) => [...readNotSent({ said } as unknown as Conversation)].map((s) => s.at);
+  const of = (said: Said[]) => readNotSent({ said } as unknown as Conversation).map((s) => s.at);
 
-  it("the readings no reply of the model follows, given or refused; never a change, nor what a session outside Meno read", () => {
+  it("the readings not marked as sent, given or refused, whatever was said after them; never a change, nor what a session outside Meno read", () => {
     expect(of([])).toEqual([]);
-    expect(of([tool("read", 1)])).toEqual([1]);
-    expect(of([model(1), tool("read", 2), model(3), tool("list", 4), tool("put", 5), tool("ask", 6, { ok: false }), { by: "meno", text: "Stopped, as asked.", at: 7 }])).toEqual([4, 6]);
-    // (a session's call and its answer: no reply of the model, and nothing of the model's)
+    expect(of([tool("read", 1), tool("list", 2, { sent: true })])).toEqual([1]);
+    expect(of([model(1), tool("read", 2, { sent: true }), model(3), tool("list", 4), tool("put", 5), tool("ask", 6, { ok: false }), { by: "meno", text: "Stopped, as asked.", at: 7 }])).toEqual([4, 6]);
+    // (a reply after it says nothing of whether it went)
+    expect(of([model(1), tool("read", 2), model(3)])).toEqual([2]);
     expect(of([model(1), tool("read", 2), model(3, { outside: true }), tool("read", 4, { outside: true })])).toEqual([2]);
-    expect(of([model(1), tool("read", 2), model(3)])).toEqual([]);
+    expect(of([tool("read", 1, { ok: false, answer: NOT_READ })])).toEqual([]);
+  });
+
+  it("each answer is marked as it goes out whole, and the marks are not sent", async () => {
+    const p = page();
+    await p.send([{ text: "", calls: [READ, PUT] }, { text: "", calls: [READ] }, { text: "I see." }]);
+    expect(marks(p.said())).toEqual([true, true, true]);
+    expect(JSON.stringify(p.requests[2].said)).not.toContain('"sent"');
+    // (read, and its turn at its limit before the next request: not sent)
+    const q = page();
+    const done = q.send([{ text: "", calls: [READ, ASK] }]);
+    await vi.waitFor(() => expect(q.store.getState().asked).not.toBeNull());
+    q.stop();
+    await done;
+    expect(marks(q.said())).toEqual([false, false]);
+  });
+});
+
+describe("a reading its request withheld, as its structure lay outside the frame", () => {
+  const read = (r: ModelRequest) => JSON.stringify(r.said).includes("mappedSmiles");
+
+  it("is not sent though the model replied since: with May read off, the structure back or the whole page seen, it does not go", async () => {
+    for (const how of ["the structure moved back", "the whole page seen", "switched off before it is moved back"]) {
+      const p = page();
+      const done = p.send([{ text: "", calls: [READ, ASK] }, { text: "I see." }]);
+      await vi.waitFor(() => expect(p.store.getState().asked).not.toBeNull());
+      shift(p, 5000);
+      p.store.getState().answerAsk(null);
+      await done;
+      expect(p.requests.map(read)).toEqual([false, false]);
+      expect(marks(p.said())).toEqual([false, true]);
+      if (how.startsWith("switched")) allow(p, { read: false });
+      if (how === "the whole page seen") p.store.getState().updateConversation(1, { wholePage: true });
+      else shift(p, -5000);
+      allow(p, { read: false });
+      await p.send([{ text: "Yes." }]);
+      expect(read(p.requests[2]), how).toBe(false);
+      expect(answersIn(p.requests[2])[0]).toEqual(["read", NOT_READ]);
+      expect(p.lines()[0]).toBe(`Not done: ${NOT_READ}`);
+    }
+  });
+
+  it("goes with the first request after it is back, where May read is on - and from then on it is sent", async () => {
+    const p = page();
+    const done = p.send([{ text: "", calls: [READ, ASK] }, { text: "I see." }]);
+    await vi.waitFor(() => expect(p.store.getState().asked).not.toBeNull());
+    shift(p, 5000);
+    p.store.getState().answerAsk(null);
+    await done;
+    shift(p, -5000);
+    await p.send([{ text: "Yes." }]);
+    expect(read(p.requests[2])).toBe(true);
+    expect(marks(p.said())).toEqual([true, true]);
+    allow(p, { read: false });
+    await p.send([{ text: "Yes." }]);
+    expect(read(p.requests[3])).toBe(true);
+    expect(p.lines()[0]).not.toContain("Not done");
+  });
+});
+
+describe("what was sent, kept with the file", () => {
+  /** The page saved, its text changed as `as` says, and opened again: its one conversation, in a page of its own. */
+  function reopened(p: ReturnType<typeof page>, as: (text: string) => string = (t) => t) {
+    const back = readWorkspace(as(workspaceText(p.store.getState())))!;
+    const q = page();
+    q.doc.edit("open", (d) => ({ ...d, conversations: [{ ...back.conversations![0], id: 1 }] }));
+    return q;
+  }
+
+  it("the mark is saved, and holds as before; a file without it holds back what was read, May read off", async () => {
+    const p = page();
+    await p.send([{ text: "", calls: [READ] }, { text: "Methanol." }]);
+    const as = reopened(p);
+    expect(marks(as.said())).toEqual([true]);
+    allow(as, { read: false });
+    await as.send([{ text: "Yes." }]);
+    expect(answersIn(as.requests[0])).toEqual([["read", "given"]]);
+    const older = reopened(p, (t) => t.replace(/,\s*"sent":\s*true/g, ""));
+    expect(marks(older.said())).toEqual([false]);
+    allow(older, { read: false });
+    await older.send([{ text: "Yes." }]);
+    expect(answersIn(older.requests[0])).toEqual([["read", NOT_READ]]);
   });
 });
 

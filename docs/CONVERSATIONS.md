@@ -360,11 +360,17 @@ propose changes* was switched off is not made; the model is told that it
 may not, and no more. A question of the conversation's own before the
 person (`ask`) goes from the page as *May read* is switched off.
 What was read and has not gone to the model yet does not go: as its next
-request goes out with *May read* off, each reading no reply of the model
-follows (`turn` `readNotSent`) is answered as a reading refused is, in the
+request goes out with *May read* off, each reading not marked as sent
+(`turn` `readNotSent`) is answered as a reading refused is, in the
 conversation, on its card and to the model, and the send log names nothing
 of it. That is so for a reading a stopped turn left behind too. What was
 sent before is in the conversation and goes with it as before.
+One mark tells the two apart: a tool's answer is marked as sent (`sent`,
+conversation/types) as a request that holds it whole goes out, there and
+nowhere else - never by when it was read, nor by what the model said
+after. An answer its request withheld, its structure outside the frame
+then, is not marked, and does not go once the structure is back. The mark
+is kept in the file; what was read in a file without it counts as not sent.
 What it may do is what the person lets it, no part of the page's history:
 switching a right adds no step and clears no redo, no undo and no *Discard*
 takes it back, and a turn it is switched in is one step still. A file keeps

@@ -34,8 +34,10 @@ export type Said =
    * A tool's answer, and the things of the page it gave, by their ids (`things`): not sent again once one lies outside the frame.
    * `picture`: what `look` drew, sent with the answer to a model that is given pictures - kept while the conversation is open, never
    * saved (utils/workspace): a picture of the page is made again by looking again.
+   * `sent`: this answer, whole, was in a request that went to the model (conversation/turn, where the request is made) - the one mark
+   * by which what the model has been given is told from what it has not. Kept in the file; a row without it was not sent.
    */
-  | { by: "tool"; tool: string; answer: unknown; ok: boolean; things?: string[]; picture?: Picture; at: number; outside?: true }
+  | { by: "tool"; tool: string; answer: unknown; ok: boolean; things?: string[]; picture?: Picture; sent?: true; at: number; outside?: true }
   | { by: "meno"; text: string; at: number };
 
 /** A picture a tool gave (`look`): a PNG, as base64, and its size in pixels. */

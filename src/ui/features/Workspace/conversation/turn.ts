@@ -19,7 +19,7 @@ import { noteTurns } from "../store/turnJournal";
 import { noteFrames } from "../store/frameJournal";
 import type { Turn3D } from "../store/types";
 import type { View3D } from "./tools";
-import { addSaid, refusedInstead } from "./ops";
+import { addSaid, saidInstead } from "./ops";
 import { leftRoom, OUTSIDE_TOO, PAST_THE_FRAME, reachedPast } from "./reach";
 import { inScope, SEEN_KINDS, seenId, type Scope, type Selected } from "./scope";
 import { argsRefusal, entryOf, pageMoved, rightOf, toolsFor as tableTools, type Context, type Offered } from "./table";
@@ -101,25 +101,33 @@ export const WITHHELD = "What this gave lies outside the frame now: it is not se
 /** What a look's answer is sent as where its picture is not kept: the conversation reopened from its file, which never keeps one. */
 export const LOOK_AGAIN = "The picture this gave is not kept with the file: look again to see it.";
 
+/** A thing said, and what the model is sent of it: itself - `whole` - or that what it gave is withheld. */
+type Going = { row: Said; sent: Said; whole: boolean };
+
 /**
  * What the model is sent of what was said: all of it, but each tool's answer
  * that gave a thing no longer in the frame - moved out, taken away - told
  * as withheld, its picture with it. The person's rows keep it; what was sent
  * before is gone. A picture is sent only to a model given pictures
- * (`pictures`); a look whose picture is not kept is said to be so.
+ * (`pictures`); a look whose picture is not kept is said to be so. An answer
+ * sent as withheld, or without its picture, is not sent whole: its row is
+ * not marked as sent.
  */
-export function saidToSend(d: WorkspaceDocument, c: Conversation, pictures = false): Said[] {
+function going(d: WorkspaceDocument, c: Conversation, pictures = false): Going[] {
   const s = inScope(d, scopeOf(c));
   const seen = new Set(SEEN_KINDS.flatMap((k) => s[k].map((id) => seenId(k, id) as string)));
   // (never what a session outside Meno called and was answered here: a model sent those would take them for its own - conversation/outside)
   return c.said.flatMap((x) => (("outside" in x && x.outside) ? [] : [x])).map((x) => {
-    if (x.by !== "tool") return x;
-    const { picture, ...rest } = x;
-    if (x.things?.some((t) => !seen.has(t))) return { ...rest, answer: WITHHELD };
-    if (x.tool === "look" && x.ok && !picture) return { ...rest, answer: LOOK_AGAIN };
-    return picture && pictures ? x : rest;
+    if (x.by !== "tool") return { row: x, sent: x, whole: true };
+    const { picture, sent: _sent, ...rest } = x;
+    if (x.things?.some((t) => !seen.has(t))) return { row: x, sent: { ...rest, answer: WITHHELD }, whole: false };
+    if (x.tool === "look" && x.ok && !picture) return { row: x, sent: { ...rest, answer: LOOK_AGAIN }, whole: false };
+    return { row: x, sent: picture && pictures ? { ...rest, picture } : rest, whole: !picture || pictures };
   });
 }
+
+/** What the model is sent of what was said (`going`): the rows alone. */
+export const saidToSend = (d: WorkspaceDocument, c: Conversation, pictures = false): Said[] => going(d, c, pictures).map((x) => x.sent);
 
 /** What was said, without its pictures: what a send's characters are counted of (*The send log*), a picture said apart. */
 const withoutPictures = (said: readonly Said[]) => said.map((x) => (x.by === "tool" && x.picture ? (({ picture: _picture, ...rest }) => rest)(x) : x));
@@ -151,12 +159,11 @@ export const stoppedBefore = (tool: string): string => `Stopped before ${NOT_YET
 const MAY_NOT_READ = "This conversation may not read the page";
 
 /**
- * What the conversation read that was not sent to its model: the answers of its reading tools, given or refused, that no reply of the
- * model follows. A session outside Meno's are neither: they were answered as they were made, and are never sent to a model.
+ * What the conversation read that was not sent to its model: the answers of its reading tools, given or refused, that are not marked
+ * as sent (types `sent`). A session outside Meno's are not among them: they were answered as they were made, and are never sent to a model.
  */
-export function readNotSent(c: Conversation): ReadonlySet<Said> {
-  const last = c.said.reduce((at, x, i) => (x.by === "model" && !x.outside ? i : at), -1);
-  return new Set(c.said.slice(last + 1).filter((x) => x.by === "tool" && !x.outside && rightOf(x.tool) === "read" && x.answer !== MAY_NOT_READ));
+export function readNotSent(c: Conversation): Extract<Said, { by: "tool" }>[] {
+  return c.said.flatMap((x) => (x.by === "tool" && !x.outside && !x.sent && rightOf(x.tool) === "read" && x.answer !== MAY_NOT_READ ? [x] : []));
 }
 
 /** Why a conversation with `rights` may not make a call that takes `right`; null, where it may. */
@@ -414,16 +421,21 @@ export async function runTurn(o: {
       //  not in it, and one stopped or not allowed till then went nowhere)
       const request = (): ModelRequest => {
         const was = conversation();
+        if (!was) throw new Error("There is no such conversation");
         // (what was read and has not gone to the model yet does not go: it is told that it may not read, as of any reading refused)
-        if (was && !was.rights.read) {
-          const held = readNotSent(was);
-          doc.amend((d) => refusedInstead(d, id, held, MAY_NOT_READ), { unsaved: true });
+        const held = was.rights.read ? [] : readNotSent(was);
+        if (held.length) {
+          const refusedInstead = new Map<Said, Said>(held.map((x) => [x, { by: "tool", tool: x.tool, answer: MAY_NOT_READ, ok: false, at: x.at }]));
+          doc.amend((d) => saidInstead(d, id, refusedInstead), { unsaved: true });
           gave = [];
           pictured = [];
         }
-        const c = conversation();
-        if (!c) throw new Error("There is no such conversation");
-        const made = { told: toldFor(scopeOf(c)), said: saidToSend(doc.getState(), c, !!connection.pictures), tools: toolsFor(c, looks) };
+        const c = conversation()!;
+        const rows = going(doc.getState(), c, !!connection.pictures);
+        const made = { told: toldFor(scopeOf(c)), said: rows.map((x) => x.sent), tools: toolsFor(c, looks) };
+        // (each answer that goes whole marked as sent, here alone: what the model has been given is what a request held)
+        const marked = new Map<Said, Said>(rows.flatMap(({ row, whole }) => (whole && row.by === "tool" && !row.sent ? [[row, { ...row, sent: true as const }]] : [])));
+        doc.amend((d) => saidInstead(d, id, marked), { unsaved: true });
         keep([], [{ at: now(), to: connection.to, things: gave, ...(pictured.length ? { pictures: pictured } : {}), chars: chars(withoutPictures(made.said)) + made.told.length }]);
         gave = [];
         pictured = [];

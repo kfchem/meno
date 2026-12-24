@@ -48,7 +48,7 @@ function saidOf(v: unknown): Said | null {
   if (s.by === "tool") {
     const things = s.things == null ? [] : Array.isArray(s.things) && s.things.length <= MOST_SAID && s.things.every((t) => text(t, 40)) ? (s.things as string[]) : null;
     const size = JSON.stringify(s.answer ?? null)?.length ?? 0;
-    return text(s.tool, 100) && typeof s.ok === "boolean" && "answer" in s && things && size <= MOST_ANSWER ? { by: "tool", tool: s.tool, answer: s.answer, ok: s.ok, ...(things.length ? { things } : {}), at: s.at, ...outsideOf(s) } : null;
+    return text(s.tool, 100) && typeof s.ok === "boolean" && "answer" in s && things && size <= MOST_ANSWER ? { by: "tool", tool: s.tool, answer: s.answer, ok: s.ok, ...(things.length ? { things } : {}), ...(s.sent === true ? { sent: true as const } : {}), at: s.at, ...outsideOf(s) } : null;
   }
   return null;
 }

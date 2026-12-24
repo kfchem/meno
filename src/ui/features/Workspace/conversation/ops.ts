@@ -24,11 +24,10 @@ export function addConversation(doc: WorkspaceDocument, frame: { x0: number; y0:
   return { ...doc, conversations: [...(doc.conversations ?? []), made], nextConversationId: id + 1 };
 }
 
-/** `doc` with each of `rows` said in the conversation `id` - tools' answers - refused instead, as `why`: what it held is in the conversation no more. */
-export function refusedInstead(doc: WorkspaceDocument, id: number, rows: ReadonlySet<Said>, why: string): WorkspaceDocument {
-  if (!rows.size || !doc.conversations?.some((c) => c.id === id)) return doc;
-  const refused = (x: Said): Said => (x.by === "tool" && rows.has(x) ? { by: "tool", tool: x.tool, answer: why, ok: false, at: x.at } : x);
-  return { ...doc, conversations: doc.conversations.map((c) => (c.id === id ? { ...c, said: c.said.map(refused) } : c)) };
+/** `doc` with rows of what was said in the conversation `id` each another instead, as `instead` gives it: a reading held back refused, an answer that went marked as sent. */
+export function saidInstead(doc: WorkspaceDocument, id: number, instead: ReadonlyMap<Said, Said>): WorkspaceDocument {
+  if (!instead.size || !doc.conversations?.some((c) => c.id === id)) return doc;
+  return { ...doc, conversations: doc.conversations.map((c) => (c.id === id ? { ...c, said: c.said.map((x) => instead.get(x) ?? x) } : c)) };
 }
 
 /** What may be changed of a conversation: its frame (made as large as its card needs), whether it sees the whole page, its rights, its connection (null: none). */
