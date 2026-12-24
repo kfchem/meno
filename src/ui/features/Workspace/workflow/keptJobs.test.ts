@@ -371,7 +371,7 @@ describe("what a save keeps of the steps' jobs", () => {
     const steps = [step(1, [J1]), step(2, [J1]), step(3, [J2])];
     const first = await jobsToKeep(steps, async () => null);
     expect(first.notFound).toEqual([{ steps: ["Optimise 1", "Optimise 2"] }, { steps: ["Optimise 3"] }]);
-    expect(jobsNotFoundSaid(first.notFound)).toBe("Saved, but the files of 2 jobs of Optimise 1, Optimise 2 and Optimise 3 are not in the file: their folders were not found.");
+    expect(jobsNotFoundSaid(first.notFound)).toBe("Saved, but the files of 2 jobs of Optimise 1, Optimise 2 and Optimise 3 are not in the file: their folders were not found or could not be read.");
     // (each with a record of no files, in the file too, and none of them taken for a file not had, or for one whose folder may go)
     expect([...first.records]).toEqual([J1, J2].map((job) => [job, { job, files: [] }]));
     expect([first.notHad, first.lost, clearableJobs(first)]).toEqual([0, [], []]);
@@ -387,10 +387,10 @@ describe("what a save keeps of the steps' jobs", () => {
     expect(back.records.get(J1)).toEqual({ job: J1, files: [{ name: "log.txt", sha256: sha("1"), size: 1, role: "log" }] });
   });
 
-  it("says a job whose folder could not be looked in as that, never as one not found - and nothing of one kept before", async () => {
+  it("says a job whose folder could not be looked in as one not found, or not to be read - and nothing of one kept before", async () => {
     const no = async () => Promise.reject(new Error("no leave to"));
     const kept = await jobsToKeep([step(1, [J1])], no);
-    expect(jobsNotFoundSaid(kept.notFound)).toBe("Saved, but the files of 1 job of Optimise are not in the file: its folder could not be read.");
+    expect(jobsNotFoundSaid(kept.notFound)).toBe("Saved, but the files of 1 job of Optimise are not in the file: its folder was not found or could not be read.");
     const opened = step(1, [J3]);
     opened.ran!.kept = [{ job: J3, files: [{ name: "work/job.out", sha256: sha("1"), size: 3, role: "read" }] }];
     expect((await jobsToKeep([opened], no)).notFound).toEqual([]);

@@ -43,8 +43,8 @@ export type JobsKept = {
   earlier: number;
   /** Those, each by its SHA-256. */
   earlierOf: string[];
-  /** The jobs it keeps nothing of: no folder of theirs found, or read (`unread`), and none of their files kept before - each with the names of the steps that have it, and said (`jobsNotFoundSaid`). Each has a record of no files, by which a later save knows that it was said. */
-  notFound: { steps: string[]; unread?: true }[];
+  /** The jobs it keeps nothing of: no folder of theirs found that can be read, and none of their files kept before - each with the names of the steps that have it, and said (`jobsNotFoundSaid`). Each has a record of no files, by which a later save knows that it was said. */
+  notFound: { steps: string[] }[];
   /** Those it could have from nowhere, each by its SHA-256: so that the file last saved to, where it may still hold one, is kept beside the new one (utils/workspace `workspaceFile`'s `lastHolds`). */
   lost: string[];
   /** About how much each step's jobs add to the file, deflated, largest first, and how many files. */
@@ -578,16 +578,12 @@ export async function jobsToKeep(
       const files: KeptJobEntry[] = [];
       const left: LeftJobEntry[] = [];
       const was = keptTogether(saved.get(job), recordOf(step, job));
-      let unlooked = false;
-      const here = await read(job, [...(was?.files ?? []), ...(was?.left ?? [])].map((f) => f.name)).catch(() => {
-        unlooked = true;
-        return null;
-      });
+      const here = await read(job, [...(was?.files ?? []), ...(was?.left ?? [])].map((f) => f.name)).catch(() => null);
       const given = new Map(here?.files.map((f) => [f.name, f.sha256]));
       out.given.set(job, { files: here?.files ?? [], raw });
       if (!here && !was) {
         out.records.set(job, { job, files: [] });
-        out.notFound.push({ steps: steps.filter((s) => jobsOfStep(s).includes(job)).map((s) => nameAmong(steps, s)), ...(unlooked ? { unread: true as const } : {}) });
+        out.notFound.push({ steps: steps.filter((s) => jobsOfStep(s).includes(job)).map((s) => nameAmong(steps, s)) });
         continue;
       }
       // (what the file it was last saved to has of it, else the one opened)
@@ -749,8 +745,7 @@ export function jobsNotFoundSaid(jobs: JobsKept["notFound"]): string | null {
   const names = [...new Set(jobs.flatMap((j) => j.steps))];
   const listed = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
   const one = jobs.length === 1;
-  const why = jobs.some((j) => j.unread) ? "could not be read" : one ? "was not found" : "were not found";
-  return `Saved, but the files of ${one ? "1 job" : `${jobs.length.toLocaleString("en")} jobs`} of ${listed} are not in the file: ${one ? "its folder" : "their folders"} ${why}.`;
+  return `Saved, but the files of ${one ? "1 job" : `${jobs.length.toLocaleString("en")} jobs`} of ${listed} are not in the file: ${one ? "its folder was" : "their folders were"} not found or could not be read.`;
 }
 
 /** The size a save past which says the workspace is large, by default (docs/WORKFLOWS-FOUNDATION.md, answer Q), in MB. */

@@ -1615,8 +1615,8 @@ left out, with its size.
   was first saved, say - and no file has a record of it. There is nothing to
   keep, and the first save that finds it so says it, by the names of the
   steps that have the job: "Saved, but the files of 1 job of Optimise 2 are
-  not in the file: its folder was not found." - or that it could not be read,
-  where Meno could not look. The job's record then lists no files, so that
+  not in the file: its folder was not found or could not be read." - one Meno
+  has no leave to look in is not told from one that is gone. The job's record then lists no files, so that
   neither the saves after it nor the workspace opened again say it once
   more; its folder there again, a save keeps the job as any other.
 - **The file a save replaces is asked what goes with it.** It alone knows

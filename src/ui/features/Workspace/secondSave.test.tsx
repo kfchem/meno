@@ -695,7 +695,7 @@ describe("a workspace saved again and again in one session", () => {
         };
       };
       const save = await open([step]);
-      expect(await save()).toBe("Saved, but the files of 1 job of Optimise are not in the file: its folder was not found.");
+      expect(await save()).toBe("Saved, but the files of 1 job of Optimise are not in the file: its folder was not found or could not be read.");
       expect(await save()).toBeNull();
       const steps = () => (JSON.parse(readMenoFile(io.disk.get(SAVED)!.bytes).workspace) as { steps: WorkflowStep[] }).steps;
       expect(steps()[0].ran!.kept).toEqual([{ job: LATE, files: [] }]);
@@ -1042,7 +1042,7 @@ describe("a workspace saved again and again in one session", () => {
       };
       const beside = "The file as it was is kept beside it as other.meno.bak: it may have files of steps' jobs that this one does not.";
       // (its job's folder gone, and this workspace with no record of the job)
-      const NOTHING_OF_IT = "Saved, but the files of 1 job of Optimise are not in the file: its folder was not found.";
+      const NOTHING_OF_IT = "Saved, but the files of 1 job of Optimise are not in the file: its folder was not found or could not be read.";
 
       it("finds them there again where they could not be read as this one was made, their file held by another program then", async () => {
         const there = await whole(other);
