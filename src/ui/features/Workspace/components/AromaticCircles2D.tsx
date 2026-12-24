@@ -201,7 +201,8 @@ export default function AromaticCircles2D() {
       }
     };
     const onPointerDownCapture = (e: PointerEvent) => {
-      if (circleAt(e) && dwelt()) {
+      // (the right button's opens the menu or moves the view, here as elsewhere)
+      if (e.button === 0 && circleAt(e) && dwelt()) {
         pendingToggleRef.current = true; // mark for click to handle once
         e.stopPropagation();
         e.preventDefault();

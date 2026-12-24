@@ -287,6 +287,7 @@ import { chainRows } from "./utils/chainRows";
 import { atomsSelected, completedFrom, menuOn3d, wholeOn3d } from "./utils/menuOn3d";
 import { viewPanning } from "./components/viewGoal";
 import { gestureUnderWay, letLostGesturesGo, wordsUnderWay } from "./store/gesture";
+import { watchPressSteps } from "./store/pressStep";
 import { sendEscape, shutColumnOnceHeard } from "./columnEscape";
 import { useTiedSaying } from "./utils/tiedSaying";
 import { afterPaint, beforeLanding, undoEndsMaking } from "./utils/making3d";
@@ -1463,6 +1464,8 @@ function WorkspaceContent({
     const escape = () => {
       if (!store.getState().presenting) sendEscape();
     };
+    // (the step a press on the page makes: taken back by Escape and undo in the drag, and none left where it changed nothing - store/pressStep)
+    const press = watchPressSteps(doc, { quiet: () => !!store.getState().presenting });
     const held = holdSteps(doc, (n) => {
       const s = store.getState();
       // (asked from elsewhere while words are typed on the page - their field's undo is theirs: nothing, never the document's
@@ -1470,8 +1473,11 @@ function WorkspaceContent({
       const words = wordsUnderWay(s);
       if (words || gestureUnderWay(s) || viewPanning()) {
         if (!words) escape();
+        press.letGo();
         return true;
       }
+      // (nor a drag that says nothing of itself to the store: a set's, a step's, a conversation's)
+      if (press.letGo()) return true;
       // (a 3D structure being made, none of it on the page yet: an undo ends the making - what was drawn is not taken away for it)
       if (undoEndsMaking(n, landing3d.current)) return true;
       return s.holdUndo(n);
@@ -1481,6 +1487,7 @@ function WorkspaceContent({
     return () => {
       held();
       lost();
+      press.off();
     };
   }, [active, store]);
   const closeQuickAdd = useCallback(() => store.getState().setQuickAdd(null), [store]);
@@ -1845,7 +1852,7 @@ function WorkspaceContent({
       for (const type of ["pointerdown", "pointermove", "pointerup"] as const) window.removeEventListener(type, note, true);
     };
   }, []);
-  // (any other press starts afresh - a Ctrl-click on a Mac that draws no arrow too, its menu opened as the system asks for it)
+  // (any other press starts afresh; a Mac's Ctrl-press comes here as the right press it is: utils/ctrlPress)
   const onRightDown = (e: React.PointerEvent<HTMLDivElement>) => {
     rightPress.current = rightPressDown<MenuTarget>(e, store.getState(), e.target === domRef.current, IS_MAC);
   };
@@ -1877,7 +1884,7 @@ function WorkspaceContent({
     const open = (target: MenuTarget | (() => MenuTarget)) => {
       const made = typeof target === "function" ? target : () => target;
       if (r?.down) r.pending = made; // macOS: open on the way up
-      else if (!r?.moved) setMenu(made()); // Windows, or a Ctrl-click on a Mac
+      else if (!r?.moved) setMenu(made()); // Windows: asked for as the button comes up
     };
     // (the menu of the thing right-clicked, always its kind's; not in the selection, it is selected alone first - whatever was
     //  selected let go, as a file browser does - so that the menu acts on it and says so (the maintainer, 2026-11-14:
