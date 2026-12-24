@@ -126,6 +126,9 @@ export function pageEvent(type: string, fields: Record<string, unknown> = {}): P
   return e;
 }
 
+/** How a mouse is pressed: its main button, its right one, or - on a Mac - its main one with Ctrl held, the system's right-click there. */
+export type PressedAs = "main" | "right" | "ctrl";
+
 /** The window, its timers and its frames, and the pointers captured on it. */
 export class PointerPage extends Heard {
   readonly captured = new Map<number, Part>();
@@ -240,5 +243,41 @@ export class PointerPage extends Heard {
     // (the button up, the pointer's capture goes)
     if (type === "pointerup" || type === "pointercancel") this.captured.get(id)?.releasePointerCapture(id);
     return e;
+  }
+  /**
+   * A whole press of the mouse on `on` at (x, y) - let go there, or dragged
+   * to `to` - with every event a Mac's web view gives of it, in its order, as
+   * measured there: pointerdown and mousedown; for the right button and for
+   * Ctrl and the main one, contextmenu at once; the moves; pointerup and
+   * mouseup; and at the end auxclick for the right button, but `click` for
+   * the main one - with Ctrl held too, whose events all say button 0 and
+   * Ctrl. `keys` are said by each event besides; `letCtrlGo`: Ctrl is let go
+   * of before the button. Told: every event, as it was after it was heard.
+   */
+  press(on: Part, x: number, y: number, as: PressedAs = "main", more: { to?: { x: number; y: number }; keys?: Record<string, unknown>; letCtrlGo?: boolean } = {}): PageEvent[] {
+    const button = as === "right" ? 2 : 0;
+    const held = as === "right" ? 2 : 1;
+    const end = more.to ?? { x, y };
+    const all: PageEvent[] = [];
+    const at = (type: string, px: number, py: number, fields: Record<string, unknown>, ctrlKey: boolean) => {
+      const f = { ...fields, ctrlKey, offsetX: px, offsetY: py, ...more.keys };
+      if (type.startsWith("pointer")) return void all.push(this.pointer(type, on, px, py, f));
+      const e = pageEvent(type, { pointerId: 1, pointerType: "mouse", clientX: px, clientY: py, screenX: px, screenY: py, shiftKey: false, altKey: false, metaKey: false, timeStamp: this.now, ...f });
+      on.dispatchEvent(e);
+      all.push(e);
+    };
+    const ctrl = as === "ctrl";
+    for (const type of ["pointerdown", "mousedown"]) at(type, x, y, { button, buttons: held }, ctrl);
+    if (as !== "main") at("contextmenu", x, y, { button, buttons: held }, ctrl);
+    const after = ctrl && !more.letCtrlGo;
+    if (more.to)
+      for (let k = 1; k <= 6; k++) {
+        const [px, py] = [x + ((end.x - x) * k) / 6, y + ((end.y - y) * k) / 6];
+        at("pointermove", px, py, { button: -1, buttons: held }, after);
+        at("mousemove", px, py, { button, buttons: held }, after);
+      }
+    for (const type of ["pointerup", "mouseup"]) at(type, end.x, end.y, { button, buttons: 0 }, after);
+    at(as === "right" ? "auxclick" : "click", end.x, end.y, { button, buttons: 0 }, after);
+    return all;
   }
 }

@@ -21,17 +21,17 @@ import type { Drawn } from "./types";
 /** The names said as they are, begun with a capital: "Undo Add arrow". */
 const AS_THEY_ARE = new Set([
   "... ...", "add Haworth ring", "add Newman projection", "add PDF", "add PDFs", "add arrow", "add arrow between atoms", "add atom", "add bond",
-  "add chair", "add conversation", "add cycle", "add electron arrow", "add files", "add film", "add hydrogens", "add picture", "add pictures",
+  "add chair", "add conversation", "add cycle", "add electron arrow", "add files", "add film", "add hydrogens", "add orbital", "add picture", "add pictures",
   "add plus", "add print frame", "add results", "add set", "add shape", "add slide", "add step", "add structure", "add table", "add text",
   "add unpaired electron", "add wire", "align text", "bind ring", "bring shapes to front", "change ... atoms to ...", "change 3D style",
   "change aromatic circle", "change aromatic circles", "change arrow", "change arrow between atoms", "change arrow style", "change atom",
   "change atom numbering", "change atom to ...", "change bond order", "change bonds' kind", "change calculation", "change charge",
   "change conversation", "change cycle", "change cycle's arrows", "change double bond", "change drawing style", "change electron arrow",
-  "change line spacing", "change magnification", "change options", "change radical", "change ring junction", "change shape", "change shapes' lines",
+  "change line spacing", "change magnification", "change options", "change orbital", "change radical", "change ring junction", "change shape", "change shapes' lines",
   "change stereo", "change typeface", "choose atoms", "close results", "close text", "colour", "colour shapes' lines", "colour text",
   "colour writing", "complete without hydrogens", "compounds as a set", "conversation", "cut", "delete PDF", "delete arrow",
   "delete arrow between atoms", "delete atom", "delete bond", "delete conversation", "delete cycle", "delete electron arrow", "delete measurement",
-  "delete molecule", "delete picture", "delete plus", "delete print frame", "delete set", "delete sets", "delete shape", "delete slide",
+  "delete molecule", "delete orbital", "delete picture", "delete plus", "delete print frame", "delete set", "delete sets", "delete shape", "delete slide",
   "delete step", "delete text", "delete texts", "delete wire", "delete writing", "detach text", "draw as chair", "draw as formula", "draw bond",
   "draw chain", "draw flat", "draw group", "draw ring", "draw template", "edit text", "expand PDF", "expand abbreviation", "expand text",
   "fill ring", "fill shapes", "fit frames", "flip chair", "fuse chair", "gather into a stack", "gather pages", "give an option its own value",
@@ -52,7 +52,7 @@ const AS_THEY_ARE = new Set([
 
 /** The moves, all said as "Move": what was moved is seen. */
 const MOVES = new Set([
-  "move PDF", "move arrow", "move atom", "move conversation", "move mark", "move molecule", "move molecules", "move page", "move picture",
+  "move PDF", "move arrow", "move atom", "move conversation", "move mark", "move molecule", "move molecules", "move orbital", "move page", "move picture",
   "move plus", "move set", "move slide", "move step", "move text",
 ]);
 
@@ -266,7 +266,7 @@ const WAYS: readonly [string, (p: Page) => unknown, string][] = [
     p.st().deleteDrawn({ ...p.st().model });
   }, "Cut"],
   // cleaning up
-  ["Clean-up", (p) => p.st().relayout({ atoms: p.ring(0).slice(0, 1).map((id) => ({ id, x: 9, y: 9 })), bonds: [] }), "Clean-up"],
+  ["Clean-up", (p) => p.st().relayout({ change: { atoms: p.ring(0).slice(0, 1).map((id) => ({ id, x: 9, y: 9 })), bonds: [] }, labels: [], drawnOut: [] }), "Clean-up"],
   // setting
   ["an arrow's kind", (p) => p.st().setArrowForm([p.st().addArrow(0, 0)], { kind: "equilibrium" }), "Change arrow"],
   ["a charge", (p) => p.st().stepCharge(p.ring(0)[0], 1), "Change charge"],

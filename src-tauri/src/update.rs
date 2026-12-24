@@ -8,8 +8,9 @@
 //! to the hosts its consent named alone, so that each connection is shown
 //! as it is made and kept on the record.
 //! The download is checked against the signing key in tauri.conf.json
-//! before anything is installed. A development build, and a Meno Windows
-//! started for Office, neither look nor install.
+//! before anything is installed. A development build, one made to be tried
+//! before a release (`made_to_try`), and a Meno Windows started for Office
+//! neither look nor install.
 //!
 //! On Windows an update waits for Meno's jobs: installing ends every process
 //! of Meno's executable, the jobs' runners among them, so while any job
@@ -52,6 +53,8 @@ pub struct UpdateState {
 
 /// The updater's state, managed by the app.
 pub struct Updates {
+    /// Whether this Meno updates itself (`updates_itself`).
+    itself: bool,
     state: Mutex<UpdateState>,
     /// A newer Meno, downloaded and checked, waiting to be installed.
     ready: Mutex<Option<(Update, Vec<u8>)>>,
@@ -64,8 +67,10 @@ pub struct Updates {
 
 impl Updates {
     pub fn new(current: String) -> Self {
-        let phase = if updates_itself() { "idle" } else { "unavailable" };
+        let itself = updates_itself(&current);
+        let phase = if itself { "idle" } else { "unavailable" };
         Self {
+            itself,
             state: Mutex::new(UpdateState { current, phase, version: None, notes: None, checked: None, error: None, held: 0 }),
             ready: Mutex::new(None),
             busy: AtomicBool::new(false),
@@ -74,14 +79,25 @@ impl Updates {
     }
 }
 
-/// Whether this Meno updates itself: not a development build, and not one
-/// Windows started for Office (it goes again as the document is done).
-fn updates_itself() -> bool {
+/// Whether this Meno, of `version`, updates itself: not a development build,
+/// not one made to be tried, and not one Windows started for Office (it goes
+/// again as the document is done).
+fn updates_itself(version: &str) -> bool {
     #[cfg(windows)]
     if crate::ole::started_for_office() {
         return false;
     }
-    !cfg!(debug_assertions)
+    !cfg!(debug_assertions) && !made_to_try(version)
+}
+
+/// Whether `version` is that of a Meno made to be tried before a release,
+/// from any branch: its last number is 99, which no release has
+/// (docs/RELEASING.md). It stays the Meno it was made as while it is tried,
+/// and asks nothing about keeping itself up to date.
+fn made_to_try(version: &str) -> bool {
+    // (what follows a hyphen or a plus is no part of its three numbers)
+    let numbers = version.split(['-', '+']).next().unwrap_or(version);
+    numbers.split('.').nth(2) == Some("99")
 }
 
 /// Whether installing an update stops Meno's jobs. On Windows the installer
@@ -141,7 +157,7 @@ pub fn update_state(app: AppHandle) -> UpdateState {
 #[tauri::command]
 pub async fn update_check(app: AppHandle, hosts: Option<Vec<String>>) -> UpdateState {
     let updates = app.state::<Updates>();
-    if !updates_itself() || updates.ready.lock().unwrap().is_some() || updates.busy.swap(true, Ordering::SeqCst) {
+    if !updates.itself || updates.ready.lock().unwrap().is_some() || updates.busy.swap(true, Ordering::SeqCst) {
         return updates.state.lock().unwrap().clone();
     }
     let state = look(&app, hosts).await;
@@ -262,10 +278,10 @@ fn at_quit(ready: bool, held: impl FnOnce() -> u32, restart: bool) -> AtQuit {
 /// quietly. Starting Meno again, where the user restarts into it, is the
 /// quit's own (`update_restart`).
 pub fn install_on_exit(app: &AppHandle) {
-    if !updates_itself() {
+    let updates = app.state::<Updates>();
+    if !updates.itself {
         return;
     }
-    let updates = app.state::<Updates>();
     let ready = updates.ready.lock().unwrap().is_some();
     let AtQuit::Install { started_again } = at_quit(ready, || held_now(app), updates.restart.load(Ordering::SeqCst)) else { return };
     let Some((update, bytes)) = updates.ready.lock().unwrap().take() else { return };
@@ -284,7 +300,7 @@ pub fn install_on_exit(app: &AppHandle) {
 /// they are some minutes old.
 #[cfg(windows)]
 pub fn tidy_after_updates(app: &AppHandle) {
-    if !updates_itself() {
+    if !app.state::<Updates>().itself {
         return;
     }
     let name = app.package_info().name.clone();
@@ -351,6 +367,20 @@ mod tests {
         let state = updates.state.lock().unwrap();
         assert_eq!((state.phase, state.current.as_str(), state.held), ("unavailable", "0.1.0", 0));
         assert!(updates.ready.lock().unwrap().is_none());
+    }
+
+    #[test]
+    fn a_meno_made_to_be_tried_is_told_by_its_last_number_and_no_release_is() {
+        for tried in ["0.1.99", "0.2.99", "1.0.99", "0.1.99-rc.1", "0.1.99+4"] {
+            assert!(made_to_try(tried), "{tried}");
+            // (whatever it is built as)
+            assert!(!updates_itself(tried), "{tried}");
+        }
+        for released in ["0.1.37", "0.1.9", "0.1.199", "0.1.990", "0.99.0", "99.0.1", "0.2.0", "0.1.37-rc.99", "0.99", "99", ""] {
+            assert!(!made_to_try(released), "{released}");
+        }
+        // (the version this Meno is built as is one that is released)
+        assert!(!made_to_try(env!("CARGO_PKG_VERSION")));
     }
 
     #[test]

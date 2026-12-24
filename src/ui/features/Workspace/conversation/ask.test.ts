@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { createWorkspaceDocument } from "../document";
+import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { addConversation, updateConversation } from "./ops";
 import { scriptedModel } from "./scripted";
 import { runTurn, scopeOf, toolsFor, type ModelReply } from "./turn";
 import { callTool, NO_SUCH } from "./tools";
-import { BUSY, escapeOnAsk, NO_ONE, NOT_A_QUESTION, NOT_A_STRUCTURE, pickAnswered, questionOf, QUESTION_MOST, structureBox } from "./ask";
+import { GONE_SINCE, BUSY, escapeOnAsk, NO_ONE, NOT_A_QUESTION, NOT_A_STRUCTURE, pickAnswered, questionOf, QUESTION_MOST, structureBox } from "./ask";
 import { answerLine, callSaid } from "./said";
 import { askCardDrawn, PICK_AN_ATOM } from "../pageGl/askCard";
 import { pagePx } from "../pageGl/units";
@@ -188,7 +188,33 @@ describe("a question answered by a pick", () => {
     expect(pickAnswered(doc.getState(), scope, q.asked, "busy")).toMatchObject({ ok: false, answer: BUSY });
     expect(pickAnswered(doc.getState(), scope, q.asked, undefined)).toMatchObject({ ok: false, answer: NO_ONE });
     const moved = { ...doc.getState(), model: { ...doc.getState().model, atoms: doc.getState().model.atoms.map((a) => (a.id <= 2 ? { ...a, x: a.x + 500 } : a)) } };
-    expect(pickAnswered(moved, scope, q.asked, 2)).toMatchObject({ ok: false, answer: NO_SUCH });
+    expect(pickAnswered(moved, scope, q.asked, 2)).toMatchObject({ ok: false, answer: GONE_SINCE });
+    // (an atom that was not asked about: no answer either, in the words of anything it does not reach)
+    expect(pickAnswered(doc.getState(), scope, q.asked, 10)).toMatchObject({ ok: false, answer: NO_SUCH });
+  });
+
+  it("answers a pick made after the person changed the page by the page as it is then: moved out of the frame, the frame moved off it, its element set", async () => {
+    type P = ReturnType<typeof page>;
+    /** The answer of a turn that asks about methanol, its O picked once `since` has been done to the page. */
+    const answered = async (since: (p: P) => void) => {
+      const p = page();
+      const done = p.turn([askOf("structure:1"), { text: "." }]);
+      await p.asked();
+      since(p);
+      p.store.getState().answerAsk(2);
+      await done;
+      return p.tools()[0];
+    };
+    const atoms = (p: P, change: (a: WorkspaceDocument["model"]["atoms"][number]) => WorkspaceDocument["model"]["atoms"][number]) => p.doc.edit("change", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map(change) } }));
+    // (methanol 500 to the right, out of the frame: no atom of it is told, nor the structure said to be given)
+    const movedOut = await answered((p) => atoms(p, (a) => (a.id <= 2 ? { ...a, x: a.x + 500 } : a)));
+    expect(movedOut).toMatchObject({ ok: false, answer: GONE_SINCE });
+    expect(movedOut.things).toBeUndefined();
+    // (methanol where it was, the conversation's frame moved off it)
+    expect(await answered((p) => p.doc.edit("move the frame", (d) => updateConversation(d, 1, { frame: { x0: 100, y0: -5, x1: 160, y1: 40 } })))).toMatchObject({ ok: false, answer: GONE_SINCE });
+    // (moved within the frame: answered; its O made S meanwhile: S)
+    expect(await answered((p) => atoms(p, (a) => (a.id <= 2 ? { ...a, x: a.x + 3 } : a)))).toMatchObject({ ok: true, answer: { atom: "atom:2", el: "O" }, things: ["structure:1"] });
+    expect(await answered((p) => atoms(p, (a) => (a.id === 2 ? { ...a, el: "S" } : a)))).toMatchObject({ ok: true, answer: { atom: "atom:2", el: "S" } });
   });
 
   it("is said in the exchange as what it is on the page", () => {
