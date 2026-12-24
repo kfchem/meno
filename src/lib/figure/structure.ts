@@ -5,6 +5,7 @@
  */
 import { NOMINAL_BOND_LENGTH } from "../chem/acs";
 import { abbreviationStructure, bondedAbbreviationStructure, reversedLabel } from "../chem/abbreviations";
+import { turnedRound } from "../chem/labelTurned";
 import { ELEMENTS } from "../chem/elements";
 import { AROMATIC_BOND, kekuleOrders } from "../chem/kekulize";
 import { chargeText, implicitHydrogens, mostBonds, valenceOrder, type Radical } from "../chem/molecule";
@@ -43,7 +44,7 @@ export function readDrawnLabel(drawn: string, reads: LabelReader, fromRight = fa
   const split = reversedLabel(drawn) !== drawn && !reads(reversedLabel(drawn));
   const symbols =
     fromRight && (!(named && named.attach.length) || split) && /^(?:[A-Z][a-z]?\d*)+$/.test(drawn) ? drawn.match(/[A-Z][a-z]?\d*/g)!.reverse().join("") : null;
-  const turned = [...new Set([reversedLabel(drawn), ...(symbols ? [symbols] : [])])].filter((t) => t !== drawn);
+  const turned = [...new Set([...turnedRound(drawn), ...(symbols ? [symbols] : [])])].filter((t) => t !== drawn);
   const tries = fromRight ? [...turned, drawn] : [drawn, ...turned];
   // (a charge written last stays last, turned round or not: H3N+ as NH3+)
   const charged = /^(.+?)(\d*[+-]+\d*)$/.exec(drawn);

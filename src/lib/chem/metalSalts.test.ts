@@ -90,6 +90,25 @@ describe("a metal's salt of an oxoanion", () => {
   });
 });
 
+describe("a metal's oxo groups and the O's of a sulfinate, a sulfonate or a phosphinate", () => {
+  it("are not told apart in no brackets on a metal of oxo groups: MoO2SPh, ReO3SPh, MoO2PPh2 and MoO2SO3Me are not read", () => {
+    for (const label of ["MoO2SPh", "VO2SMe", "ReO3SPh", "MoO3SMe", "MoO2PPh2", "MoO2SO3Me", "MoO2SO2Me"]) expect(abbreviationOf(label), label).toBeUndefined();
+  });
+
+  it("are in brackets, on a metal of none, and where nothing but the oxo groups takes the O's: MoO2(O2SPh)2, PdO2SPh, MoO2Cl2, MoO2(SPh)2", () => {
+    const bondsOf = (label: string, el: string) => {
+      const { atoms, bonds } = abbreviationStructure(label)!;
+      const m = atoms.findIndex((a) => a.el === el);
+      return bonds.filter((b) => b.a1 === m || b.a2 === m).map((b) => `${atoms[b.a1 === m ? b.a2 : b.a1].el}${b.order}`).sort().join();
+    };
+    expect(bondsOf("MoO2(O2SPh)2", "Mo")).toBe("O2,O2,S1,S1");
+    expect(bondsOf("MoO2(SPh)2", "Mo")).toBe("O2,O2,S1,S1");
+    expect(bondsOf("MoO2Cl2", "Mo")).toBe("Cl1,Cl1,O2,O2");
+    expect(bondsOf("PdO2SPh", "Pd")).toBe("S1");
+    expect(bondsOf("CuO3SCF3", "Cu")).toBe("O1");
+  });
+});
+
 describe("a formula read as two O bonded that it does not write together", () => {
   it("is not read, and says why: MoO2NO3 and VO2NO3 - no compounds - would be three O-O-N=O", () => {
     for (const label of ["MoO2NO3", "VO2NO3"]) {

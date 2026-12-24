@@ -257,10 +257,17 @@ What is put together from them is read by rule, not listed:
   chain's atom, comes after every other reading - what reads otherwise is
   read so - and is no part of a formula: BPh4 is still an anion. (On an
   atom that has bonds it comes before a whole molecule's: below, *A label
-  on its bonds*.) An O or an S right after a P or an As, in no brackets, is
-  its =O or =S, as it is with one group more (POPh2): POPh is P(=O)Ph and
-  PONMe2 P(=O)NMe2, P(OPh) the ester - and the ester too before a name
-  written with its O, a protecting group's or an acyl's (POTBS, POAc);
+  on its bonds*.) A group that begins with a prefix is one here too: NiPr
+  is N and iPr, PtBu P and tBu, BiPr B and iPr, for an atom written with a
+  group has one group and a metal with one alkyl on it is written by
+  nobody - NiMe, PtPh and PtMe2 stay the metals', and NiPr2 is N(iPr)2. An
+  O or an S right after a P or an As is its =O or =S in brackets, P(O)Ph,
+  before a group in brackets, PO(Me), and in no brackets before an N or an
+  O, PONMe2, POOMe; and so is an O between a P and an aryl, POPh. Before an
+  alkyl it is the ester's, POMe, POEt, POBn, PSMe, as it has been read all
+  along, the alkyl named or written out, POCH3; and so it is in PSPh and
+  AsOPh, and before a name written with its O, a protecting group's or an
+  acyl's: POTBS, POAc;
 - an O or an S with an alkali metal on it - ONa, OK, SLi - an ion pair, as
   NaOMe's sodium is bound;
 - a substituted aryl group (`src/lib/chem/substitutedAryl.ts`): positions,
@@ -289,7 +296,10 @@ What is put together from them is read by rule, not listed:
   may be (C(O)NMe2, C(O)OMe, C(O)NiPr2), a group alone in them as it is
   unbracketed (N(iPr)2), a group with a hyphen in its own name too
   (N(t-Bu)2, N(i-Pr)2: a hyphen between a letter and the rest of a name
-  is no charge). O's with H's written after them are an acid's:
+  is no charge). SiPr and SiBu that end the label, or what parentheses
+  hold, are an S and iPr or iBu, as SiPr alone is: COSiPr is a
+  thioester; SiPr3 is the silicon's. O's with H's written after them are
+  an acid's:
   each H on an O of its own, the rest =O (CO2H, SO3H, SO2H S(=O)OH, PO3H2
   P(=O)(OH)2), never on the atom they hang on (the maintainer,
   2026-10-17). D is deuterium wherever an H could stand, an atom of its
@@ -305,7 +315,9 @@ What is put together from them is read by rule, not listed:
   with one O, is what it says, O bonded, a sulfenate; the sulfoxide is
   SOPh.) Two O written one after the other on an S are its =O and the
   chain's next atom, as on a C: SOOMe is S(=O)OMe, COOMe C(=O)OMe. An =O
-  is read so on C, N, P, As, S and Se, on no Si, Sn or B. CO and CH2 are
+  is read so on C, N, P, As, S and Se, on no Si, Sn or B; an S or an Se
+  takes it right after itself (SO2Me, no SMeO2), and has more bonds than
+  two only for it, or all to halogens (SF5). CO and CH2 are
   none, nor anything with a charge; Cp is in none. A reagent this reads as the same molecule leaves the
   dictionary: (COCl)2, oxalyl chloride, is read so now.
 
@@ -505,8 +517,10 @@ Read by rule, besides, as whole molecules:
   one of these readers would read as two O bonded, where the label does
   not write them together (OO, or O2 as a peroxo ligand in brackets), is
   not read: MoO2NO3 is no compound, and read across it would be three
-  O-O-N=O. A peroxide or a peracid from the tables (H2O2, mCPBA, TBHP) is
-  never such a reading. An oxo formula that would take its metal past its
+  O-O-N=O. Nor is a metal of oxo groups with an O2 or O3 and then an S, an
+  Se or a P in no brackets: MoO2SPh is as well the dioxido's thiolate as
+  the sulfinate's, and MoO2(O2SPh)2 says which. A peroxide or a peracid
+  from the tables (H2O2, mCPBA, TBHP) is never such a reading. An oxo formula that would take its metal past its
   highest oxidation state, two for each oxo and one for each other group
   by a single bond (Ti, Zr, Hf +4; V, Nb, Ta +5; Cr, Mo, W +6; Mn, Tc, Re
   +7; Ru, Os +8: MoO3Cl2 would be Mo +8), is not read either. CrO5 is a

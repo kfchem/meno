@@ -30,6 +30,7 @@ import { isMarkdown } from "../../../../lib/text/markdown";
 import { readRef, refText } from "../../../../lib/chem/reference";
 import { labelRefused } from "../../../../lib/chem/abbreviations";
 import { hydrogensKept } from "../../../../lib/chem/labelOnBonds";
+import { twoWays } from "../../../../lib/chem/labelTurned";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { bondKindOf, bondKindPatchOn, patchChangesNothing, type BondKindName } from "../utils/bondKinds";
 import { readLabel } from "../utils/labelTyping";
@@ -443,6 +444,9 @@ export function planSet(page: WorkspaceDocument, scope: Scope, args: Record<stri
     if (what === "label") {
       const label = (args.label as string).normalize("NFKC").trim();
       if (!label) return { ok: false, why: `Give ${name}'s label, as the person types one: {"command": "set", "id": "${name}", "label": "OH"}` };
+      // (a label that is two compounds, each as usual - Ph2PO, (EtO)2PO -: the one meant is asked for)
+      const both = twoWays(label);
+      if (both) return { ok: false, why: `${label} may be ${both[0]} or ${both[1]}: write the one meant` };
       // (a label that would be kept as words - letters Meno reads as nothing, a formula it refuses: never written by a tool, the atom's chemistry lost)
       const bonded = page.model.bonds.some((b) => b.a === atom.id || b.b === atom.id);
       const written = readLabel(label, isElementSymbol).kind === "text" || hydrogensKept(label, bonded) ? { ...page.model, atoms: page.model.atoms.map((a) => (a.id === atom.id ? { id: a.id, x: a.x, y: a.y, r: a.r, el: label } : a)) } : null;

@@ -156,6 +156,32 @@ describe("O to O and S to S are bonded only where the label says so", () => {
     expect(smiles("OSPh")).toBe("*[O][S]c1ccccc1");
   });
 
+  it("an S after an N further on is no =S: ONS is no O-N=S, and typed so it is SNO; NS is N=S", () => {
+    expect(smiles("ONS")).toBeUndefined();
+    expect(smiles("SNO")).toBe("*[S][N]=[O]");
+    expect(smiles("NS")).toBe("*[N]=[S]");
+  });
+
+  it("takes no group's name out of an element's symbol or a tBu: CH2POMe2 holds no POM, OBtBu2 no Bt; a thiocyanate at the end is one group, with its count", () => {
+    expect(smiles("CH2POMe2")).toBe("*[CH2][P](C)(C)=[O]");
+    expect(smiles("OBtBu2")).toBe("*[O][B](C(C)(C)C)C(C)(C)C");
+    expect(smiles("PSCN2")).toBe("*[P](SC#N)SC#N");
+    expect(smiles("CHSCN2")).toBe("*[CH](SC#N)SC#N");
+  });
+
+  it("SiPr and SiBu at a label's end, or a bracket's, are an S with an isopropyl or an isobutyl, as SiPr alone is: COSiPr a thioester, no silicon", () => {
+    expect(smiles("COSiPr")).toBe("*[C](=[O])[S]C(C)C");
+    expect(smiles("CSSiPr")).toBe("*[C](=[S])[S]C(C)C");
+    expect(smiles("CSiPr")).toBe("*[C](C(C)C)=[S]");
+    expect(smiles("COSiBu")).toBe("*[C](=[O])[S]CC(C)C");
+    expect(smiles("C(O)SiPr")).toBe("*[C](=[O])[S]C(C)C");
+    expect(smiles("CH(SiPr)2")).toBe("*[CH]([S]C(C)C)[S]C(C)C");
+    // (a silicon with three groups is one, with one or two propyls and nothing else no group)
+    expect(smiles("COSiPr3")).toBe("*[C](=[O])[Si](CCC)(CCC)CCC");
+    expect(smiles("CH2SiPrMe2")).toBe("*[CH2][Si](CCC)(C)C");
+    expect(smiles("OSiPr2")).toBeUndefined();
+  });
+
   it("two O written one after the other on an S are its =O and the next atom, as on a C: SOOMe a sulfinate, SOSMe a thiosulfinate", () => {
     expect(smiles("SOOMe")).toBe("*[S](=[O])[O]C");
     expect(smiles("COOMe")).toBe("*[C](=[O])[O]C");
@@ -165,18 +191,36 @@ describe("O to O and S to S are bonded only where the label says so", () => {
     expect(smiles("SSO2Ph")).toBe("*[S][S](c1ccccc1)(=[O])=[O]");
   });
 
+  it("an =O is written right after its S, before what else is on it, and an S has more than two bonds only by it, or all to halogens", () => {
+    expect(smiles("CH2SF5")).toBe("*[CH2][S]([F])([F])([F])([F])[F]");
+    expect(smiles("SO2NMe2")).toBe("*[S](N(C)C)(=[O])=[O]");
+    for (const l of ["SMeO2", "SPhO", "SMe3", "S(O)Me3", "SMe2Cl"]) expect(smiles(l), l).toBeUndefined();
+  });
+
   it("an =O is read on no Si, Ge, Sn or B: SiOMe, SnOMe and BO are none", () => {
     for (const l of ["SiOMe", "GeOMe", "SnOMe", "BO", "BS"]) expect(smiles(l), l).toBeUndefined();
     expect(smiles("SiMe2OMe")).toBe("*[Si](C)(C)[O]C");
   });
 
-  it("an O or an S right after a P with two bonds more is its =O or =S, as with one more: POPh, PONMe2, PSPh; in brackets the ester", () => {
+  it("an O or an S right after a P with two bonds more is its =O or =S before an N or an O, PONMe2, and an O before an aryl, POPh; before an alkyl it is the ester's, POMe as POCH3, as in PSPh and AsOPh; in brackets each is itself", () => {
     expect(smiles("POPh2")).toBe("*[P](c1ccccc1)(c1ccccc1)=[O]");
-    expect(smiles("POPh")).toBe("*P(=O)(c1ccccc1)");
     expect(smiles("PONMe2")).toBe("*P(=O)(N(C)C)");
-    expect(smiles("PSPh")).toBe("*P(=S)(c1ccccc1)");
-    expect(smiles("AsOPh")).toBe("*[As](=O)(c1ccccc1)");
-    expect(abbreviationOf("POPh")?.name).toBe("phenyl and oxo on phosphorus");
+    expect(smiles("POOMe")).toBe("*P(=O)(OC)");
+    expect(smiles("POPh")).toBe("*P(=O)(c1ccccc1)");
+    expect(smiles("PSPh")).toBe("*P(Sc1ccccc1)");
+    expect(smiles("AsOPh")).toBe("*[As](Oc1ccccc1)");
+    for (const l of ["POMe", "POCH3", "P(OMe)", "P(OCH3)"]) expect(smiles(l), l).toBe("*P(OC)");
+    for (const l of ["POEt", "POCH2CH3", "POC2H5"]) expect(smiles(l), l).toBe("*P(OCC)");
+    for (const l of ["POBn", "POCH2Ph"]) expect(smiles(l), l).toBe("*P(OCc1ccccc1)");
+    expect(smiles("POiPr")).toBe("*P(OC(C)C)");
+    expect(smiles("POCy")).toBe("*P(OC1CCCCC1)");
+    for (const l of ["PSMe", "PSCH3"]) expect(smiles(l), l).toBe("*P(SC)");
+    // (a group in brackets is on the P, as in PO(OEt)2)
+    for (const l of ["PO(Me)", "PO(CH3)", "P(O)Me", "P(O)CH3"]) expect(smiles(l), l).toBe("*P(=O)(C)");
+    expect(smiles("P(O)Ph")).toBe("*P(=O)(c1ccccc1)");
+    expect(smiles("P(S)Ph")).toBe("*P(=S)(c1ccccc1)");
+    expect(smiles("As(O)Ph")).toBe("*[As](=O)(c1ccccc1)");
+    expect(abbreviationOf("P(O)Ph")?.name).toBe("phenyl and oxo on phosphorus");
     expect(smiles("P(OPh)")).toBe("*P(Oc1ccccc1)");
     // (and before a name written with its O, a silyl's or an acyl's: the ester)
     expect(smiles("POTBS")).toBe("*P(O[Si](C)(C)C(C)(C)C)");

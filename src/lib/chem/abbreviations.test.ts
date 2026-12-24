@@ -468,6 +468,16 @@ describe("an atom with a group on it, its other bonds the drawing's", () => {
     expect(reversedLabel("MOMN")).toBe("NMOM");
   });
 
+  it("reads an N, a P or a B with one branched group as that, no metal with the straight one: NiPr, PtBu, BiPr; NiMe and PtPh are the metals'", () => {
+    expect(abbreviationOf("NiPr")?.smiles).toBe("*N(C(C)C)");
+    expect(abbreviationOf("PtBu")?.smiles).toBe("*P(C(C)(C)C)");
+    expect(abbreviationOf("Pt-Bu")?.smiles).toBe("*P(C(C)(C)C)");
+    expect(abbreviationOf("BiPr")?.smiles).toBe("*B(C(C)C)");
+    expect(abbreviationOf("NiPr2")?.smiles).toBe("*[N](C(C)C)C(C)C");
+    expect(abbreviationOf("CHiPr")?.smiles).toBe("*[CH](C(C)C)");
+    for (const l of ["NiMe", "PtPh", "PtMe2"]) expect(abbreviationOf(l)?.kind, l).toBe("complex");
+  });
+
   it("reads an O or an S with an alkali metal on it as an ion pair, as NaOMe's is: ONa, OK", () => {
     expect(abbreviationOf("ONa")?.smiles).toBe("*[O-].[Na+]");
     expect(abbreviationOf("OK")?.smiles).toBe("*[O-].[K+]");

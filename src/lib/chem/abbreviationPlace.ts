@@ -1,11 +1,12 @@
 import { layout2D, type Layout2D } from "../layout/engine";
 import type { LayoutInput } from "../layout/perceive";
 import { bondsFromRight } from "../layout/names";
-import { abbreviationStructure, reversedLabel } from "./abbreviations";
+import { abbreviationStructure } from "./abbreviations";
 import { contractGraph, contractionTrials, hiddenIn, type Contraction } from "./contract";
 import type { GroupStructure, StructureBond } from "./ligands";
 import { kekuleOrders } from "./kekulize";
 import { bondsWantedAlone, readOnBonds, type BondOut, type Labelled, type OnBonds } from "./labelOnBonds";
+import { turnedRound } from "./labelTurned";
 import { metal, takesPairGroup13 } from "./perception/elements";
 import { implicitHydrogens, setValenceOrder, valenceOrder, type AbbreviationStructure, type AtomChem } from "./molecule";
 import { LABEL_VALENCES, type ValenceBond } from "./perception/hydrogens";
@@ -64,7 +65,14 @@ export function labelRead(label: Labelled, ways: readonly WayOut[]): GroupStruct
 export function labelOnBonds(label: Labelled, ways: readonly WayOut[]): OnBonds | null {
   if (!ways.length) return null;
   // (the one test of a label's side, the page's names' and the figure reader's)
-  return readOnBonds(label, ways) ?? (bondsFromRight(ways) ? readOnBonds(typeof label === "string" ? reversedLabel(label) : { ...label, el: reversedLabel(label.el) }, ways) : null);
+  const read = readOnBonds(label, ways);
+  if (read || !bondsFromRight(ways)) return read;
+  // (turned round only into the same group: ./labelTurned)
+  for (const el of turnedRound(typeof label === "string" ? label : label.el)) {
+    const turned = readOnBonds(typeof label === "string" ? el : { ...label, el }, ways);
+    if (turned) return turned;
+  }
+  return null;
 }
 
 /** The ways out of a label, one, several or none. */
