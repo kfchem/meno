@@ -6,7 +6,8 @@
 #   and a paste from the empty space's menu brings it back there.
 # - A SMILES another program put on the clipboard as plain text pastes as
 #   the structure it says (Meno reads it, as for Quick Add's SMILES).
-# - The last copy is left on the clipboard, for a look at what it holds.
+# - The last copy made is another structure's; as the run ends, the
+#   clipboard is as it was before it.
 #
 # The pointer is put over empty space by coordinates read off a Mac's shots
 # (2560x1720); the keys need none.
@@ -38,7 +39,7 @@ Invoke-MenoClick -X 346 -Y 1046     # Paste, its first icon
 Wait-MenoSettled | Out-Null
 Save-Step "pasted-from-menu"
 
-Set-Clipboard -Value "Oc1ccccc1"
+Set-MenoClipboard -Text "Oc1ccccc1"
 Send-MenoKey Escape
 Move-MenoPointer -X 1900 -Y 400
 Send-MenoShortcut V
