@@ -2008,8 +2008,9 @@ is not held to one.
   app menu's Quit, the Dock's Quit and the system's own request to quit (a
   log out or restart, which then stops at the question) close the window,
   so they ask what the close button asks - Cancel keeps Meno open. With
-  nothing unsaved they quit at once (`src-tauri/src/quitask.rs`; the page
-  says whether anything is unsaved, `lib/doc/unsavedWork.ts`).
+  nothing unsaved, and no file being written, they quit at once
+  (`src-tauri/src/quitask.rs`; the page says whether there is either,
+  `lib/doc/unsavedWork.ts`).
 - **Jobs go on** (decided). Closing with jobs waiting or running says how
   many will go on, and asks nothing else; those waiting start in turn,
   without Meno.
@@ -2030,7 +2031,8 @@ is not held to one.
   finished)*.
 - A workspace never saved keeps its jobs with the unsaved workspace Meno
   reopens; closed without saving, its jobs are stopped - said in the
-  dialog that asks about saving.
+  dialog that asks about saving, and none that it did not count
+  (FILE-IO.md, *Not closed on a file being written*).
 - **A render asked for with Render…** is no step's (RENDER.md): nothing
   picks it up again, so its workspace's tab closing stops it, saved or
   not, and asks nothing more. Render as a step's jobs are a step's.

@@ -13,11 +13,12 @@ import { cameToMore, clearSavedJobs, dropNotedSources, findJobFiles, jobFilesEar
 import { truePath } from "../../../lib/io/truePath";
 import { turnsOf } from "../../../lib/doc/saveTurns";
 import { heldElsewhere, writingTo } from "../../../lib/doc/savers";
-import { savingTab, type Asking } from "../../../lib/doc/saving";
+import { beingWritten, tabWrites, type Asking } from "../../../lib/doc/beingWritten";
+import { savingTab } from "../../../lib/doc/saving";
 import { whileSaving } from "../../../lib/pageBack";
 import { exportOf, mappedPairSdf } from "./chem/atomMap";
 import { pageSchemes, pairedSdf, schemeOfMap } from "./chem/structureMaps";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import { asBonds, bondLinePtOf, fillOutline, flattenedCurve, lineWidthOf, outlineCurve, shapeBounds, strokePieces } from "../../../lib/chem/shapes";
 import { inkColour, inkWidth, markerColour, MARKER_OPACITY, strokeOutline, strokesBounds } from "../../../lib/chem/ink";
@@ -1027,6 +1028,16 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
 
   // (the size warning, while it is asked: what it says, and how it is answered)
   const [sizeAsked, setSizeAsked] = useState<(SizeAsk & { answer: (a: SizeAnswer) => void }) | null>(null);
+  // (its tab closed, nobody is left to answer: as cancelled - its save over, not asking for ever, which Meno's closing would stop at: lib/doc/closing)
+  const unanswered = useRef<{ closed: boolean; answer?: (a: SizeAnswer) => void }>({ closed: false });
+  useEffect(() => {
+    const at = unanswered.current;
+    at.closed = false;
+    return () => {
+      at.closed = true;
+      at.answer?.("cancel");
+    };
+  }, []);
 
   // (whether it was saved: not, where the size warning was cancelled)
   const saveTo = useCallback(
@@ -1040,6 +1051,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
       const made = async () => {
         // (saved as it was as its writing began: what changes while it is written - typed on, a job's results - is still unsaved)
         const written = store.getState().writing();
+        tabWrites(tabId, written);
         // (a file it has, held nowhere, taken from where it was saved before - read before this one takes its place, Save As's too)
         const { savedPath, jobsSaved } = store.getState();
         // (its job files their folders do not give: each taken by Meno from wherever it finds it whole - only one found nowhere sent, alone)
@@ -1072,7 +1084,13 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
             const threshold = useAppSettings.getState().calculations.largeWorkspaceMB ?? LARGE_WORKSPACE_MB;
             const asked = roomAsk(steps, at.jobs, at.file.whole, threshold, agreed) ?? (sizeSaid ? null : sizeAsk(steps, at.jobs, at.file.bytes.length + at.file.adds, before, threshold));
             if (!asked) return true;
-            const answer = await asking(new Promise<SizeAnswer>((answer) => setSizeAsked({ ...asked, answer })));
+            const answer = await asking(
+              new Promise<SizeAnswer>((answer) => {
+                unanswered.current.answer = answer;
+                if (unanswered.current.closed) answer("cancel");
+                else setSizeAsked({ ...asked, answer });
+              }),
+            );
             setSizeAsked(null);
             if (answer === "cancel") return false;
             sizeSaid = true;
@@ -1171,6 +1189,13 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
     [store, tabId],
   );
 
+  // (one save, to `path`, from its beginning: its file noted as being written, which Meno's closing waits for, its tab saying "Saving…",
+  //  and the app told of it, should the page stop meanwhile (lib/pageBack) - and while it asks, neither being written nor said to be)
+  const written = useCallback(
+    (path: string) => beingWritten(path, (asking) => whileSaving(path, () => savingTab(tabId, (quiet) => saveTo(path, (answered) => asking(quiet(answered))))), tabId),
+    [saveTo, tabId],
+  );
+
   /** The canvas saved as a workspace, where the chemist says; whether it was. */
   const saveAsNow = useCallback(
     async () =>
@@ -1183,18 +1208,17 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         if (!picked) return false;
         // (a workspace, whatever it was called)
         const path = isWorkspaceFile(picked) ? picked : `${picked}.meno`;
-        // (the app told of it, should the page stop meanwhile: lib/pageBack)
-        return whileSaving(path, () => savingTab(tabId, (asking) => saveTo(path, asking)));
+        return written(path);
       })) === true,
-    [attempt, saveTo, store, tabId],
+    [attempt, store, written],
   );
 
   /** The canvas saved where it was saved last, or else where the chemist says; whether it was. */
   const saveNow = useCallback(async () => {
     const { savedPath: path } = store.getState();
-    if (path && isWorkspaceFile(path)) return (await attempt("Save", () => whileSaving(path, () => savingTab(tabId, (asking) => saveTo(path, asking))))) === true;
+    if (path && isWorkspaceFile(path)) return (await attempt("Save", () => written(path))) === true;
     return saveAsNow();
-  }, [attempt, saveAsNow, saveTo, store, tabId]);
+  }, [attempt, saveAsNow, store, written]);
 
   // (each in its turn: where it is last saved read as it begins, the workspace written as it is then)
   const saveAs = useCallback(() => turnsOf(store)("saveAs", saveAsNow), [saveAsNow, store]);
