@@ -3,7 +3,7 @@ import { parse } from "opentype.js/dist/opentype.mjs";
 import { describe, expect, it } from "vitest";
 import { readKerning } from "./kerning";
 import { readGlyphs, registerGlyphs } from "./labelFonts";
-import { drawnAsNothing, faceParts, lineAscent } from "./readerFaces";
+import { drawnAsNothing, facesAmong, lineAscent } from "./readerFaces";
 
 const read = (file: string) => {
   const b = readFileSync(new URL(`../../assets/fonts/${file}`, import.meta.url));
@@ -23,6 +23,8 @@ const S = "Microsoft YaHei 134";
 const T = "Microsoft JhengHei 136";
 const SIGNS = "Segoe UI Symbol 1";
 const EMOJI = "Segoe UI Emoji 1";
+/** The parts of `text` alone, or of `whole` from its `at`-th code unit on. */
+const faceParts = (text: string, family: string, whole = text, at = 0) => facesAmong(whole, family)(text, at);
 /** The parts of `text`, where it first stands in `whole`. */
 const named = (text: string, family = "Latin Sans", whole = text) => faceParts(text, family, whole, whole.indexOf(text)).map((p) => [p.text, p.as ? `${p.as.face} ${p.as.charset}` : "own"]);
 

@@ -441,6 +441,24 @@ describe("the letters a metafile's typeface has not, as its records say them", (
     expect(labelFont("Latin Sans").has("α")).toBe(true);
   });
 
+  it("words are read once, however many of their letters are marked", () => {
+    // (counted by how often the typeface is asked for a letter: once a letter in all, and not once a letter for each run)
+    let asked = 0;
+    const plain = read("IBMPlexSans-Regular.ttf");
+    registerGlyphs("Counting Sans", { ...plain, has: (ch) => { if (ch > "\u3000") asked++; return plain.has(ch); } });
+    const text = "反応温度を25℃に保ち加熱還流".repeat(40);
+    const count = (marks: Partial<Words>) => {
+      const { layout, opts } = drawingLayout({ atoms: [], bonds: [], captions: [{ id: 1, x: 0, y: 0, text, ...marks }] }, NONE, { ...style, fontFamily: "Counting Sans" });
+      asked = 0;
+      layoutEmf(layout, opts);
+      return asked;
+    };
+    const once = count({});
+    const marked = count({ marks: Array.from({ length: 100 }, (_, i) => ({ from: 4 * i, to: 4 * i + 2, bold: true })) });
+    expect(once).toBeGreaterThan(0);
+    expect(marked).toBeLessThan(3 * once);
+  });
+
   it("an emoji's string format is not lost to a font, however many sizes and typefaces a drawing has", () => {
     const { layout, opts } = drawn({ text: "🔥 収 a" });
     const texts = Array.from({ length: 80 }, (_, i) => ({ ...layout.texts[0], fontPx: layout.texts[0].fontPx * (1 + i / 20) }));

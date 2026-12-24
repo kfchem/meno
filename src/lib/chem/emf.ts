@@ -24,7 +24,7 @@
  */
 import { letterPlaces } from "./labelFonts";
 import { greatest, least } from "./lists";
-import { ANY_CHARSET, drawnAsNothing, faceParts, halfALetter, inkReach, lineAscent, markLift, SIGN_MARKS, takesRoom, type ReaderFace } from "./readerFaces";
+import { ANY_CHARSET, drawnAsNothing, facesAmong, halfALetter, inkReach, lineAscent, markLift, SIGN_MARKS, takesRoom, type ReaderFace } from "./readerFaces";
 import {
   circlePoints,
   labelSetOf,
@@ -250,6 +250,15 @@ export function layoutEmf(
   type SetPart = { text: string; places: number[]; up: number; as?: ReaderFace };
   /** A run as it is written. */
   type SetRun = { x: number; y: number; size: number; italic?: boolean; bold?: boolean; text: string; height: number; color: number; family: string; parts: SetPart[] };
+  /** The words read already, by typeface: their lines and runs ask for them one by one. */
+  const read = new Map<string, Map<string, ReturnType<typeof facesAmong>>>();
+  const readAmong = (among: string, own: string) => {
+    let of = read.get(own);
+    if (!of) read.set(own, (of = new Map()));
+    let faces = of.get(among);
+    if (!faces) of.set(among, (faces = facesAmong(among, own)));
+    return faces;
+  };
   type Run = { x: number; y: number; size: number; italic?: boolean; bold?: boolean; text: string };
   /**
    * A run's letters, in the typeface `own`, `among` the words it is a part
@@ -261,7 +270,7 @@ export function layoutEmf(
    */
   const lettersOf = (run: Run, own: string, among: string, at: number) => {
     const font = runFont({ ...run, family: own }, set);
-    const parts = faceParts(run.text, own, among, at);
+    const parts = readAmong(among, own)(run.text, at);
     const page = letterPlaces(font, run.text);
     let more = 0;
     const further = new Array<number>(page.length).fill(0);

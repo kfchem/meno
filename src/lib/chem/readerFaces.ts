@@ -160,16 +160,15 @@ function faceFor(ch: string, next: string | undefined, family: string, writing: 
 export type FacePart = { text: string; from: number; as?: ReaderFace };
 
 /**
- * `text`, set in the typeface `family`, by what a metafile names each of its
- * letters: the parts it is written in, white space and accents with the
- * letter before them. `whole` is the words it is a part of, from the
- * `at`-th code unit on: they tell the writing it is in, and a word of East
- * Asian letters has one typeface, however it is marked. One part of its own
- * typeface where that has every letter.
+ * A reader of the words `whole`, set in the typeface `family`, by what a
+ * metafile names each of their letters: of a `text` in them, from their
+ * `at`-th code unit on, the parts it is written in, white space and accents
+ * with the letter before them. The whole tells the writing it is in, and a
+ * word of East Asian letters has one typeface, however it is marked: they are
+ * read once, however many texts are asked for. One part of its own typeface
+ * where that has every letter.
  */
-export function faceParts(text: string, family: string, whole = text, at = 0): FacePart[] {
-  // (Latin-1: any typeface's own)
-  if (!/[^\0-\xFF]/.test(text)) return [{ text, from: 0 }];
+export function facesAmong(whole: string, family: string): (text: string, at: number) => FacePart[] {
   let known: { writing: Writing | undefined } | undefined;
   const writing = () => (known ??= { writing: writingOf(whole) }).writing;
   let runs: Map<number, ReaderFace | undefined> | undefined; // (of each East Asian letter, by its place in `whole`)
@@ -180,27 +179,31 @@ export function faceParts(text: string, family: string, whole = text, at = 0): F
     }
     return runs.get(place);
   };
-  const letters = [...text];
-  const out: FacePart[] = [];
-  let place = at;
-  let open = false; // (whether the last part holds a letter yet, and so has its typeface)
-  for (const [i, ch] of letters.entries()) {
-    const last = out[out.length - 1];
-    if (A_SIGN_MARK.test(ch) && open && (!last.as || last.as === SIGN_MARKS) && lacksLetter(family, ch)) out.push({ text: ch, from: i, as: SIGN_MARKS });
-    else if (WITH_A_LETTER.test(ch)) {
-      if (last && last.as !== SIGN_MARKS) last.text += ch;
-      else out.push({ text: ch, from: i });
-    } else {
-      const as = ch <= "\xFF" ? undefined : !IS_EAST_ASIAN.test(ch) ? faceFor(ch, letters[i + 1], family, writing) : ch.length === 2 ? RARE : inRun(place);
-      if (last && (!open || last.as === as)) {
-        last.text += ch;
-        if (as) last.as = as;
-      } else out.push({ text: ch, from: i, ...(as ? { as } : {}) });
-      open = true;
+  return (text, at) => {
+    // (Latin-1: any typeface's own)
+    if (!/[^\0-\xFF]/.test(text)) return [{ text, from: 0 }];
+    const letters = [...text];
+    const out: FacePart[] = [];
+    let place = at;
+    let open = false; // (whether the last part holds a letter yet, and so has its typeface)
+    for (const [i, ch] of letters.entries()) {
+      const last = out[out.length - 1];
+      if (A_SIGN_MARK.test(ch) && open && (!last.as || last.as === SIGN_MARKS) && lacksLetter(family, ch)) out.push({ text: ch, from: i, as: SIGN_MARKS });
+      else if (WITH_A_LETTER.test(ch)) {
+        if (last && last.as !== SIGN_MARKS) last.text += ch;
+        else out.push({ text: ch, from: i });
+      } else {
+        const as = ch <= "\xFF" ? undefined : !IS_EAST_ASIAN.test(ch) ? faceFor(ch, letters[i + 1], family, writing) : ch.length === 2 ? RARE : inRun(place);
+        if (last && (!open || last.as === as)) {
+          last.text += ch;
+          if (as) last.as = as;
+        } else out.push({ text: ch, from: i, ...(as ? { as } : {}) });
+        open = true;
+      }
+      place += ch.length;
     }
-    place += ch.length;
-  }
-  return out;
+    return out;
+  };
 }
 
 /** Whether a character is no letter but one half of a pair of code units, left by a cut through it: every reader draws a box for it, so no record has it. */
