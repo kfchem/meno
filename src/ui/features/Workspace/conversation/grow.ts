@@ -7,9 +7,10 @@
 import { readRef, refText } from "../../../../lib/chem/reference";
 import type { WorkspaceDocument } from "../document";
 import { grow, ONLY_RINGS_FUSE, putGrown, type GrowEdit, type GrowOn } from "../utils/grow";
-import { readsOtherwise, readHolding, type Changed, type PageCalls, type Planned } from "./change";
-import { no, withArrowsGone } from "./deleteMoveTurn";
-import { inScope, seenId, structureHolding, type Scope } from "./scope";
+import { no, readsOtherwise, readHolding, type Changed, type PageCalls, type Planned } from "./change";
+import { withArrowsGone } from "./deleteMoveTurn";
+import { asSentence } from "./said";
+import { inScope, NOT_A_NAME, seenId, structureHolding, type Scope } from "./scope";
 import { NO_SUCH, structureRead } from "./tools";
 import { triedNow } from "../../../tried";
 
@@ -30,7 +31,7 @@ export type GrowPlan = { name: string; on: GrowOn; at: number; edit: GrowEdit };
 export function planGrow(page: WorkspaceDocument, scope: Scope, args: Record<string, unknown>): Planned<GrowPlan> {
   const name = String(args.id);
   const asked = readRef(name);
-  if ("problem" in asked) return { ok: false, why: `Not a name: ${asked.problem}` };
+  if ("problem" in asked) return no(NOT_A_NAME, asSentence(asked.problem), GROW_EXAMPLE);
   const r = asked.ref;
   const s = inScope(page, scope);
   const held = (atom: number) => structureHolding(s, atom) !== undefined;

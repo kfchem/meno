@@ -25,7 +25,7 @@ import { turned } from "../utils/selection";
 import { stepBox } from "../utils/frameAlone";
 import type { Box } from "../utils/extent";
 import { holdsOwn, inside, setMembers } from "../workflow/entries";
-import { readsOtherwise, type Changed, type Lit, type PageCalls, type Planned, type ReadNow } from "./change";
+import { no, readsOtherwise, type Changed, type Lit, type PageCalls, type Planned, type ReadNow } from "./change";
 import { inScope, placingFrameOf, SEEN_KINDS, seenId, structureHolding, wordsSeen, type InScope, type Scope } from "./scope";
 import { NO_SUCH, RELATION_KIND, structureRead } from "./tools";
 import { triedNow } from "../../../tried";
@@ -43,9 +43,6 @@ const MOVE_EXAMPLE = '{"command": "move", "ids": ["structure:12"], "by": {"x": 4
 const PLACES_EXAMPLE = '{"command": "move", "places": {"atom:3": {"x": 12.5, "y": 8}}}';
 const TURN_EXAMPLE = '{"command": "turn", "id": "structure:12", "angle": 90}';
 const OVER_EXAMPLE = '{"command": "turn", "id": "structure:12", "over": "left to right"}';
-
-/** A refusal: the person's words first, a sentence; then, where there is any, what of it is the model's, and the form that works. */
-export const no = <P>(said: string, more: string, example: string): Planned<P> => ({ ok: false, why: more ? `${said}. ${more}: ${example}` : `${said}: ${example}` });
 
 /** What a name not in scope - or not on the page - is answered: the same words either way, the name given back to the model. */
 export const notThere = <P>(name: string, example: string): Planned<P> => no(NO_SUCH, `Not in the frame: ${name}`, example);
