@@ -248,6 +248,18 @@ export function drawnBlocksOf(model: Model, atoms: Iterable<number>): Block[] {
 }
 
 /**
+ * The parts of a structure drawn as they are counted, with nothing written: what *Check structures* reads. Each is one of `asDrawn`'s, or
+ * one structure of several pieces with no bond in any (*Make one structure*: Na+ and Cl-, two waters) where a piece is one of them. A ring
+ * or chain bound to a metal through all its atoms is one multi-centre bond (etaBound), as in the block.
+ */
+export function partsAsked(model: Model, atoms: Iterable<number>): Model[] {
+  const pieces = (part: Model) => structuresIn({ ...part, atoms: part.atoms.map(({ joined: _, ...a }) => a) }, part.atoms.map((a) => a.id));
+  return structuresIn(model, atoms)
+    .filter((part) => asDrawn(part) || (part.atoms.length > 1 && !notStatedIn(part).length && pieces(part).some(asDrawn)))
+    .map(etaBound);
+}
+
+/**
  * What a structure leaves open: its stereocentres and double bonds drawn without a configuration, by id - only where the choice changes
  * the compound (chem/menoIsomers `leftByMeno`) - its runs of cumulated double bonds among those bonds (`runs`, each one place), the AND
  * and OR groups whose halves are made (by name: "and1"), and how many stereoisomers there are - past the ways Meno's count tries, at
