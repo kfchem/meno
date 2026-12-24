@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { byLengths } from "../../testing/byLengths";
-import { bondAt, metalCost, sitesOf, type Written } from "./metalSites";
+import { bondAt, metalCost, oxidesAt, oxideTold, shortestOf, sitesOf, type Written } from "./metalSites";
 import { COORDINATION_BOND } from "./molecule";
 import { NO_BOND, ordersFromSmiles, type OrdersAtom } from "./ordersFromSmiles";
 
@@ -140,13 +140,35 @@ describe("which of the SMILES's atoms alike stands at the metal", () => {
     expect(order.map((_, i) => cost(i, 1))).toEqual(order.map(() => 0));
     expect(cost(1, 2) - cost(0, 2)).toBeGreaterThan(cost(1, 0) - cost(0, 0));
   });
+  /** Oxygens far from one another, each at metals so far away, along x: "Zn 1.9", "Fe 2.0 Fe 2.0"; none, "". */
+  const oxygens = (each: readonly string[]) => each.map((_, k) => ({ el: "O", x: 0, y: 10 * k, z: 0 }));
+  const metalsAt = (each: readonly string[]) => {
+    const q: Record<string, number> = { K: 1, Cs: 1, Mg: 2, Ca: 2, Zn: 2, Cu: 2, Fe: 3, La: 3, V: 4, Zr: 4, W: 6 };
+    return each.flatMap((text, atom) => [...text.matchAll(/(\w+) ([\d.]+)/g)].map(([, el, d]) => ({ atom, metal: { el, x: Number(d), y: 10 * atom, z: 0 }, charge: q[el] })));
+  };
+
+  it("an oxide by its bond: at one kind of metal shorter by 0.35 angstroms than a water's; at others by as much, each measured by its own single bond", () => {
+    const told = (...each: [string, string]) => oxideTold(shortestOf(oxygens(each), metalsAt(each)), 0, 1);
+    expect([told("V 1.60", "V 2.05"), told("V 1.60", "V 1.95"), told("V 1.60", "V 1.94"), told("Fe 1.79 Fe 1.79", "Fe 2.10"), told("V 1.60", "Zr 2.40"), told("V 1.60", ""), told("V 2.05", "V 1.60")]).toEqual([true, true, false, false, false, false, false]);
+    // (an oxide between a vanadium and a zirconium: by the bond that is the shorter for its metal)
+    expect([told("V 1.65 Zr 2.3", "V 2.05"), told("V 1.65 Zr 2.3", "Zr 2.3")]).toEqual([true, false]);
+    const marked = (oxides: number, hydroxides: number, ...each: string[]) => [...oxidesAt(shortestOf(oxygens(each), metalsAt(each)), each.map((_, k) => k), oxides, hydroxides)];
+    // (V-O of 1.60 beside W-O of 2.2 and 2.0, which are single bonds or longer; of 1.75, not so short; one of two)
+    expect(marked(1, 0, "W 2.2", "V 1.60", "W 2.0")).toEqual([1]);
+    expect(marked(1, 0, "W 2.2", "V 1.75", "W 2.0")).toEqual([]);
+    expect(marked(2, 0, "W 2.2", "V 1.60", "W 1.75", "V 2.0")).toEqual([1]);
+    // (a lanthanum's bonds are long, a water's of 2.5 a single one: V-O of 1.75 is not so much shorter for its metal)
+    expect([marked(1, 0, "La 2.5", "V 1.75"), marked(1, 0, "La 2.5", "V 1.60")]).toEqual([[], [1]]);
+    // (a hydroxide's bond between is no water's; with no water, or none at a metal, nothing to hold it against)
+    expect([marked(1, 1, "W 1.9", "V 1.60", "W 2.2"), marked(1, 0, "W 1.9", "V 1.60", "W 2.2"), marked(1, 1, "W 1.9", "V 1.60"), marked(1, 0, "V 1.60", "")]).toEqual([[1], [], [], []]);
+    expect(marked(0, 0, "V 1.60", "V 2.05")).toEqual([]);
+    // (one so marked comes first, whatever the metals' charges)
+    const s = sitesOf(oxygens(["V 1.60", "W 2.2"]), metalsAt(["V 1.60", "W 2.2"]), [0, 0], new Set([0])) as number[];
+    expect(s[0]).toBeGreaterThan(s[1]);
+  });
+
   it("which of the sites of atoms alike is one for a charge: at metals of one kind by the bonds' lengths and how many they are, at others by the metals", () => {
-    /** The sites of oxygens alike, each at metals so far away: "Zn 1.9", "Fe 2.0 Fe 2.0"; none, "". */
-    const sites = (...each: string[]) => {
-      const q: Record<string, number> = { K: 1, Cs: 1, Mg: 2, Ca: 2, Zn: 2, Cu: 2, Fe: 3 };
-      const bonds = each.flatMap((text, atom) => [...text.matchAll(/(\w+) ([\d.]+)/g)].map(([, el, d]) => ({ atom, metal: { el, x: Number(d), y: 10 * atom, z: 0 }, charge: q[el] })));
-      return sitesOf(each.map((_, k) => ({ el: "O", x: 0, y: 10 * k, z: 0 })), bonds, each.map(() => 0));
-    };
+    const sites = (...each: string[]) => sitesOf(oxygens(each), metalsAt(each), each.map(() => 0));
     const first = (...each: string[]) => {
       const s = sites(...each) as number[];
       return each.map((text, k) => [s[k], text] as const).sort((p, r) => r[0] - p[0]).map(([, text]) => text);
@@ -163,12 +185,13 @@ describe("which of the SMILES's atoms alike stands at the metal", () => {
     // (a bond far too long is an error of the file, and counts no more than one so weak)
     const [short, long, longer] = sites("Zn 1.9", "Zn 5", "Zn 9");
     expect([short! - long!, short! - longer!]).toEqual([4, 4]);
-    // (an atom at two, by the one that comes first, the other's bond besides counting for nothing; two kinds alike in charge are not told apart by lengths, but the one at both has more)
+    // (an atom at two, by the one that comes first, the other's bond besides counting for nothing; two metals alike in charge and kind, each bond measured by its own single bond, and the one at both has more)
     expect(first("K 2.6 K 2.6 K 2.6", "K 2.9 Zn 2.4")).toEqual(["K 2.9 Zn 2.4", "K 2.6 K 2.6 K 2.6"]);
     expect(first("Zn 2.1 K 2.6", "Zn 2.0")).toEqual(["Zn 2.0", "Zn 2.1 K 2.6"]);
     const [zn, cu, both] = sites("Zn 2.0", "Cu 1.9", "Zn 2.0 Cu 1.9");
-    expect(zn).toBe(cu);
-    expect(both).toBeGreaterThan(zn!);
+    expect(cu! - zn!).toBeCloseTo((0.19 - 0.15) / 0.37, 6);
+    expect(first("Cu 1.9", "Zn 1.9")).toEqual(["Zn 1.9", "Cu 1.9"]);
+    expect(both).toBeGreaterThan(cu!);
     // (another kind of metal is less than the lengths of a group's own bonds, where they are plain)
     const [k, fe] = sites("K 2.65", "Fe 2.0");
     expect(fe! - k!).toBeGreaterThan(0.2);

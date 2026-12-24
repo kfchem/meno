@@ -51,7 +51,7 @@ import { clearSenseAt, clearTurnAt, leaningSenseAt } from "./perception/stereo/f
 import { LEANS } from "./perception/stereo/geometry";
 import { COORDINATION_BOND } from "./molecule";
 import { lengthsOff, type Lengths } from "./lengthsOff";
-import { bondAt, metalCost, sitesOf, type Written } from "./metalSites";
+import { bondAt, metalCost, oxidesAt, oxideTold, shortestOf, sitesOf, type Shortest, type Written } from "./metalSites";
 import { orderFromLength } from "./ordersFromGeometry";
 import { hydrogensOf } from "./protonation";
 import { readSmiles, type SmilesRead } from "./smiles";
@@ -100,7 +100,7 @@ export type SmilesOrders = {
 /** The order of a bond the molecule was given by its atoms' distance, and has not. */
 export const NO_BOND = 0;
 
-/** Charges alike (`has`: 1, -2), or unpaired electrons, on one kind of group: the atoms they are put on (`on`), and those of the groups alike that could as well have them (`or`). With `metals`, bonded to the atoms that have them, these metals decided it, the others being at metals too; or, `against`, though the lengths speak for the others. */
+/** Charges alike (`has`: 1, -2), or unpaired electrons, on one kind of group: the atoms they are put on (`on`), and those of the groups alike that could as well have them (`or`). With `metals`, these decided it, the others being at metals too, or, `against`, though the lengths speak for the others; `on` is then those of the atoms that are bonded to them. */
 export type Elsewhere = { has: number | Radical; on: number[]; or: number[]; metals?: number[]; against?: boolean };
 
 /** Like metals of different charges, by their atoms, each with the charge it is given; `byAnions`, whether the anions bonded to them say which has which. */
@@ -294,11 +294,12 @@ export function ordersFromSmiles(atoms: readonly OrdersAtom[], bonds: readonly O
     const each = written.flatMap((w) => (w.el === el ? [w.charge] : []));
     return each.reduce((sum, q) => sum + q, 0) / each.length;
   };
-  const sites = sitesOf(
-    m.of.map((i) => atoms[i]),
-    toMetal.map((b) => ({ atom: b.atom, metal: atoms[m.of[b.ion]], charge: ionCharge(m.el[b.ion]) })),
-    classesIn({ kinds: m.el, bonds: mBonds.map((k) => m.joined[k]) }),
-  );
+  const places = m.of.map((i) => atoms[i]);
+  const metalBonds = toMetal.map((b) => ({ atom: b.atom, metal: atoms[m.of[b.ion]], charge: ionCharge(m.el[b.ion]) }));
+  const shortest = shortestOf(places, metalBonds);
+  const joined = new Set(mBonds.flatMap((k) => [m.joined[k].a1, m.joined[k].a2]));
+  const alone = m.el.flatMap((el, k) => (el === "O" && !joined.has(k) ? [k] : []));
+  const sites = sitesOf(places, metalBonds, classesIn({ kinds: m.el, bonds: mBonds.map((k) => m.joined[k]) }), oxidesAt(shortest, alone, written.filter(isOxide).length, written.filter((w) => w.el === "O" && w.charge === -1 && w.hs === 1).length));
   const atMetal = metalCost(written, sites);
   // (the same, whatever the metal and its bond: only whether there is one)
   const atAny = metalCost(written, sites.map((site) => (site == null ? null : 0)));
@@ -358,7 +359,7 @@ export function ordersFromSmiles(atoms: readonly OrdersAtom[], bonds: readonly O
   });
 
   const again = (besides: Cost) => laidAs(told, said, (i, k) => both(i, k) + besides(i, k)).match;
-  const others = elsewhereAsWell({ written, s, m, match, off, weight, atMetal, atAny, held: toMetal }, again);
+  const others = elsewhereAsWell({ written, s, m, match, off, weight, atMetal, atAny, held: toMetal, shortest }, again);
   const { on: laidOn, states } = statesLaid(read, s, m, match.atoms, apartIn);
   const charges = atoms.map(() => 0);
   laidOn.forEach((k, i) => (charges[m.of[k]] = read.atoms[s.of[i]].charge ?? 0));
@@ -514,6 +515,8 @@ type Cost = (i: number, k: number) => number;
 const MOST_AGAIN = 200_000;
 /** What it costs that a charge, or an unpaired electron, goes from an atom at a metal to one at none, at the least (`metalCost`, ./metalSites, whatever the metal): more than a hydrogen more or less there. */
 const LEAVES_METAL = 2;
+/** An oxygen written with both its charges, an oxide's. */
+const isOxide = (w: Written) => w.el === "O" && w.charge === -2;
 /** What it costs to lay an atom where it is not to be: more than hydrogens too many or too few (`HYDROGEN_OFF`) of any molecule can, less than a configuration not kept. */
 const NOT_HERE = 1e5;
 
@@ -525,12 +528,14 @@ const NOT_HERE = 1e5;
  * whichever of its atoms fits best: of an acid held to a metal by its C=O, that oxygen, not its OH's. The file tells the two apart where the
  * SMILES laid with the charge there (`laid`, at a cost besides) fits it plainly worse (`weight`, `LENGTHS_TELL`): by the hydrogens it has
  * (`off`, what an atom costs on another by them), the lengths of its bonds, or the configurations the SMILES writes. So does a metal, where
- * the group with the charge is at one (`held`, the atoms bonded to them) and the other at none (`atAny`); that is given back only where the
- * lengths would have the charge on the other (`against`, `LENGTHS_AGAINST`). Where both are at metals, which has it is by what the metals are
- * and how near (`atMetal`), and the other is given back whatever they say: with the metals, where these decided (`METALS_TELL`).
+ * the charge goes from an atom at one (`held`, the atoms bonded to them; `atAny`) to a group at none; that is given back only where the
+ * lengths would have the charge on the other (`against`, `LENGTHS_AGAINST`). Where both groups are at metals, by however many atoms each,
+ * which has it is by what the metals are and how near (`atMetal`), and the other is given back whatever they say: with the metals, where
+ * these decided (`METALS_TELL`), and then of the atoms with the charges those bonded to them. An oxide alone is told from a water at the
+ * same kind of metal by its bond (`oxideTold`, by `shortest`).
  */
 function elsewhereAsWell(
-  { written, s, m, match, off, weight, atMetal, atAny, held }: { written: readonly Written[]; s: Folded; m: Folded; match: Match; off: Cost; weight: (x: Match) => number; atMetal: Cost; atAny: Cost; held: readonly { atom: number; ion: number }[] },
+  { written, s, m, match, off, weight, atMetal, atAny, held, shortest }: { written: readonly Written[]; s: Folded; m: Folded; match: Match; off: Cost; weight: (x: Match) => number; atMetal: Cost; atAny: Cost; held: readonly { atom: number; ion: number }[]; shortest: Shortest },
   laid: (besides: Cost) => Match | null,
 ): Elsewhere[] {
   const { atoms: on } = match;
@@ -545,6 +550,7 @@ function elsewhereAsWell(
   // (the group an atom is of, by the atom that bears it: a carboxylate's or a phosphate's oxygens', their C or P; else the atom itself)
   const group = (i: number) => (beside[i].length === 1 && beside[beside[i][0]].filter((j) => alike[j] === alike[i]).length > 1 ? beside[i][0] : i);
   const best = weight(match);
+  const atOne = new Set(held.map((b) => b.atom));
   const by = new Map<string, { has: number | Radical; is: number[] }>();
   for (const { i, has } of says) {
     const key = `${alike[i]} ${has}`;
@@ -557,12 +563,12 @@ function elsewhereAsWell(
   return [...by.values()].flatMap(({ has, is }): Elsewhere[] => {
     const its = (i: number) => (typeof has === "number" ? written[i].charge === has : written[i].radical === has);
     // (of two charges of one sign, the smaller of the two is no other place for itself: it is said of the larger)
-    const less = (w: Written) => (typeof has === "number" ? w.charge * Math.sign(has) < Math.abs(has) : !w.radical);
+    const less = (w: Written) => (typeof has === "number" ? w.charge * Math.sign(has) < Math.abs(has) : !w.radical || (has === "triplet" && w.radical === "doublet"));
     const [as, decided, against] = [0, 1, 2].map(() => ({ here: new Set<number>(), there: new Set<number>() }));
-    // (another place, by how much worse the lengths fit it, and what it costs by the metals, by `atAny` and by `atMetal`: where it is said, if it is)
-    const place = (worse: number, any: number, by: number) => {
+    // (another place, by how much worse the lengths fit it, and what it costs by the metals, by `atAny` and by `atMetal`, `both` groups being at one or not: where it is said, if it is)
+    const place = (worse: number, any: number, by: number, both: boolean) => {
       if (worse > LENGTHS_TELL) return null;
-      if (any > LEAVES_METAL) return worse < -LENGTHS_AGAINST ? against : null;
+      if (any > LEAVES_METAL && !both) return worse < -LENGTHS_AGAINST ? against : null;
       if (by <= METALS_TELL) return as;
       return worse < -LENGTHS_AGAINST ? against : decided;
     };
@@ -570,6 +576,15 @@ function elsewhereAsWell(
     const members = (g: number) => written.flatMap((_, i) => (alike[i] === alike[is[0]] && group(i) === g ? [i] : []));
     // (how many of these charges each group has)
     const load = written.map((_, g) => is.filter((i) => group(i) === g).length);
+    const isHeld = (g: number) => members(g).some((i) => atOne.has(on[i]));
+    // (the places that lose their charges and those that have them then; where metals decided, those at a metal)
+    const say = (said: typeof as | null, here: readonly number[], there: readonly number[]) => {
+      if (!said) return;
+      const those = said === as ? here : here.filter((k) => atOne.has(k));
+      const to = those.length ? said : as;
+      (those.length ? those : here).forEach((k) => to.here.add(k));
+      there.forEach((k) => to.there.add(k));
+    };
     const tried = new Set<string>();
     for (const c of is) {
       for (const o of others) {
@@ -579,34 +594,33 @@ function elsewhereAsWell(
         // (another group, once: one that has as many of these charges is no other place for them)
         if (from !== to && (load[to] >= load[from] || tried.has(`${from} ${to}`))) continue;
         tried.add(`${from} ${to}`);
+        if (isOxide(written[c]) && written[o].hs === 2 && !written[o].charge && oxideTold(shortest, on[c], on[o])) continue;
+        const both = from === to ? atOne.has(on[c]) && atOne.has(on[o]) : isHeld(from) && isHeld(to);
         // (two atoms by themselves have nothing else to tell them apart)
         const alone = !beside[c].length && !beside[o].length;
         if (alone || (again += on.length ** 2) > MOST_AGAIN) {
-          const both = (i: number) => changed(off, c, i) + changed(atMetal, c, i);
-          const near = (from === to ? [o] : members(to)).filter((i) => !its(i)).sort((p, q) => both(p) - both(q))[0];
-          const said = place(changed(off, c, near), changed(atAny, c, near), changed(atMetal, c, near));
-          said?.here.add(on[c]);
-          said?.there.add(on[near]);
+          const costs = (i: number) => changed(off, c, i) + changed(atMetal, c, i);
+          const near = (from === to ? [o] : members(to)).filter((i) => !its(i)).sort((p, q) => costs(p) - costs(q))[0];
+          say(place(changed(off, c, near), changed(atAny, c, near), changed(atMetal, c, near), both), [on[c]], [on[near]]);
           continue;
         }
         // (none of these charges where this one is, and one of them where it could be; of two groups, one with as many as this has there, and none such here)
         const besides: Cost = from === to ? (i, k) => ((k === on[c] && its(i)) || (k === on[o] && !its(i)) ? NOT_HERE : 0) : (i, k) => ((k === on[from] && load[i] === load[from]) || (k === on[to] && load[i] !== load[from]) ? NOT_HERE : 0);
         const other = laid(besides);
         if (!other || other.atoms.some((k, i) => besides(i, k) === NOT_HERE)) continue;
-        const said = place(weight(other) - best, moved(atAny, other), moved(atMetal, other));
-        if (!said) continue;
+        const said = place(weight(other) - best, moved(atAny, other), moved(atMetal, other), both);
         if (from === to) {
-          said.here.add(on[c]);
-          said.there.add(on[o]);
+          say(said, [on[c]], [on[o]]);
           continue;
         }
         // (the places of the one group that lose their charges, those at a metal first, and those of the other that have them then)
         const [was, now] = [members(from).filter(its).map((i) => on[i]), members(other.atoms.indexOf(on[to])).filter(its).map((i) => other.atoms[i])];
         const [before, after] = [is.map((i) => on[i]), is.map((i) => other.atoms[i])];
-        const free = (k: number) => (held.some((b) => b.atom === k) ? 0 : 1);
+        const free = (k: number) => (atOne.has(k) ? 0 : 1);
         const changing = (ks: readonly number[], kept: readonly number[]) => ks.filter((k) => !kept.includes(k)).sort((p, q) => free(p) - free(q) || m.of[p] - m.of[q]).slice(0, load[from] - load[to]);
-        changing(was, after).forEach((k) => said.here.add(k));
-        changing(now, before).forEach((k) => said.there.add(k));
+        // (a third group may have come where the first was, with charges on the same atoms: then those that are lost anywhere)
+        const lost = changing(was, after);
+        say(said, lost.length ? lost : changing(before, after), changing(now, before));
       }
     }
     const atoms = (ks: Iterable<number>) => [...new Set(ks)].map((k) => m.of[k]).sort((p, q) => p - q);

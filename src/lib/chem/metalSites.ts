@@ -6,9 +6,10 @@
  *   electron, then a pair and no charge, then a pi bond or an empty orbital, last nothing to lend and nothing to take with -
  *   phenylpyridine's carbanion on its iridium, a carboxylate's O- on its zinc, an allyl cation's C+ on its palladium and not the methyl
  *   beside it. Of atoms alike that all stand at metals (`sitesOf`), the larger minus charge at the metal of the higher charge, then at one
- *   that is no alkali or alkaline earth metal: a hydroxide is on the zinc and the water on the potassium. At metals of one kind, where the
- *   bonds are the shorter or the more: vanadyl's oxide is the oxygen at 1.6 angstroms, not a water's at 2.0; a bridging one, that between
- *   the two irons. The bond lengths of one metal are never held against another's.
+ *   that is no alkali or alkaline earth metal: a hydroxide is on the zinc and the water on the potassium. At metals alike in both, where the
+ *   bonds are the shorter or the more, each measured by the single bond of its two elements: vanadyl's oxide is the oxygen at 1.6
+ *   angstroms, not a water's at 2.0; a bridging one, that between the two irons. An oxide's bond is so short that it is known by it
+ *   whatever the metals' charges (`oxidesAt`).
  * - **What the bond is** (`bondAt`). An atom with a lone pair lends it, and so does one of a C=C that the metal stands over, or that is held
  *   beside the other. An atom that has none, but a pi bond or an empty orbital that faces the metal, is bonded too where the atom beside it
  *   is held: the C of a C=N in a pyridine that lies flat on its metal, a tropylium's C+, the C of a side-on C=O. The carbon between a
@@ -37,32 +38,62 @@ const apart = (p: Place, q: Place) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z
 /** The length of a single bond between two elements, in angstroms. */
 const single = (a: string, b: string) => ((elementOf(a)?.radii[0] ?? 150) + (elementOf(b)?.radii[0] ?? 150)) / 100;
 
+/** By how much an oxide's bond to a metal is shorter than a water's to be told from it by that alone, in angstroms, each measured by the single bond of its two elements. */
+const OXIDE_SHORTER = 0.35;
+
 /** A bond of an atom, by its place, to a metal; `charge`, that of the metal's ions in the SMILES: of its element, where they differ, their mean. */
 export type MetalBond = { atom: number; metal: At; charge: number };
 
+/** Of each atom bonded to metals, the shortest of these bonds: to which element, and by how much it is shorter than a single bond of the two. */
+export type Shortest = ReadonlyMap<number, { el: string; by: number }>;
+
+export function shortestOf(atoms: readonly At[], bonds: readonly MetalBond[]): Shortest {
+  const of = new Map<number, { el: string; by: number }>();
+  for (const { atom, metal } of bonds) {
+    const by = single(atoms[atom].el, metal.el) - apart(atoms[atom], metal);
+    if (by > (of.get(atom)?.by ?? -Infinity)) of.set(atom, { el: metal.el, by });
+  }
+  return of;
+}
+
+/** Whether a bond is so much shorter than another that it is an oxide's, and the other a water's. */
+const oxideBy = (short: number, long: number) => short - long >= OXIDE_SHORTER - 1e-6;
+
+/** Whether an oxide and a water at one kind of metal are told apart by their bonds alone: as vanadyl's are, and those of an oxide between two irons are not. */
+export function oxideTold(shortest: Shortest, oxide: number, water: number): boolean {
+  const [o, w] = [shortest.get(oxide), shortest.get(water)];
+  return !!o && !!w && o.el === w.el && oxideBy(o.by, w.by);
+}
+
+/** Of oxygens with no neighbour but metals (`alone`), those whose bonds mark them as the oxides the SMILES writes, so many (`oxides`): the shortest, held against the first that is a water's, after so many `hydroxides`. */
+export function oxidesAt(shortest: Shortest, alone: readonly number[], oxides: number, hydroxides: number): Set<number> {
+  const by = (k: number) => shortest.get(k)!.by;
+  const held = alone.filter((k) => shortest.has(k)).sort((p, q) => by(q) - by(p));
+  const water = held[oxides + hydroxides];
+  return new Set(water == null ? [] : held.slice(0, oxides).filter((k) => oxideBy(by(k), by(water))));
+}
+
 /**
  * How much each atom's place at the metals it is bonded to (`bonds`) is one for the larger minus charge, among the atoms alike
- * (`alike`, a number for each kind): from 0 up, null where it is bonded to none. By the charge of its metal, then by whether that is an
- * alkali or alkaline earth metal; and among those at metals alike in both by the strength of the bonds to them, all of an atom's together:
- * the logarithm of their sum, each measured by the shortest bond of the same two elements.
+ * (`alike`, a number for each kind): from 0 up, null where it is bonded to none. First those known as oxides (`oxides`); then by the charge
+ * of its metal, then by whether that is an alkali or alkaline earth metal; and among those at metals alike in both by the strength of the
+ * bonds to them, all of an atom's together: the logarithm of their sum, a single bond's length of the same two elements counting one.
  */
-export function sitesOf(atoms: readonly At[], bonds: readonly MetalBond[], alike: readonly number[]): (number | null)[] {
+export function sitesOf(atoms: readonly At[], bonds: readonly MetalBond[], alike: readonly number[], oxides: ReadonlySet<number> = new Set()): (number | null)[] {
   const kindOf = ({ metal, charge }: MetalBond) => charge + (ionic.has(metal.el) ? 0 : 0.001);
-  const pair = ({ atom, metal }: MetalBond) => `${alike[atom]} ${metal.el}`;
-  const shortest = new Map<string, number>();
-  for (const b of bonds) shortest.set(pair(b), Math.min(shortest.get(pair(b)) ?? Infinity, apart(atoms[b.atom], b.metal)));
   const kind = atoms.map(() => -Infinity);
   for (const b of bonds) kind[b.atom] = Math.max(kind[b.atom], kindOf(b));
   const strength = atoms.map(() => 0);
-  for (const b of bonds) if (kindOf(b) === kind[b.atom]) strength[b.atom] += Math.exp((shortest.get(pair(b))! - apart(atoms[b.atom], b.metal)) / FALLS);
-  const sites = strength.map((v): number | null => (v ? Math.max(-MOST_SITE, Math.log(v)) : null));
+  for (const b of bonds) if (kindOf(b) === kind[b.atom]) strength[b.atom] += Math.exp((single(atoms[b.atom].el, b.metal.el) - apart(atoms[b.atom], b.metal)) / FALLS);
+  const sites = strength.map((v): number | null => (v ? Math.log(v) : null));
+  for (const k of oxides) kind[k] = Infinity;
   for (const of of new Set(alike)) {
     const held = atoms.flatMap((_, k) => (alike[k] === of && sites[k] != null ? [k] : []));
     let from = 0;
     for (const at of [...new Set(held.map((k) => kind[k]))].sort((p, q) => p - q)) {
       const ks = held.filter((k) => kind[k] === at);
-      const least = Math.min(...ks.map((k) => sites[k]!));
-      for (const k of ks) sites[k] = sites[k]! - least + from;
+      const least = Math.max(Math.min(...ks.map((k) => sites[k]!)), Math.max(...ks.map((k) => sites[k]!)) - MOST_SITE);
+      for (const k of ks) sites[k] = Math.max(sites[k]! - least, 0) + from;
       from = Math.max(...ks.map((k) => sites[k]!)) + NEXT_KIND;
     }
   }

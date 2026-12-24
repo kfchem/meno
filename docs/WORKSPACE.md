@@ -2999,9 +2999,13 @@ that draws a molecule in 3D as a formula). Pure logic in
     nearly (`elsewhereAsWell`, `LENGTHS_TELL`). Where metals hold both
     groups, a malonate's two ends on one copper, a hydroxide on a zinc
     beside a water on a potassium, which has the charge goes by the metals
-    and their bonds (*Metals*, below), and the other is always said, unless
-    the lengths within the groups, their C-O, P-O or S-O, tell the two
-    apart. Where a metal holds one group alone, that has the charge; and
+    and their bonds (*Metals*, below), and the other is always said, however
+    many of a group's atoms are at metals, unless the lengths within the
+    groups, their C-O, P-O or S-O, tell the two apart. One pair is told by
+    the bonds to the metal alone, an oxide and a water at the same kind of
+    metal, the oxide's the shorter by 0.35 angstroms or more
+    (`oxideTold`): vanadyl's among its waters, not an oxide between two
+    irons, and never a hydroxide and a water. Where a metal holds one group alone, that has the charge; and
     where the lengths are plainly those of the other choice - a C=O and a
     C-OH at the metal, two C-O alike on the group that is free - the card
     names both (`LENGTHS_AGAINST`).
@@ -3094,11 +3098,18 @@ that draws a molecule in 3D as a formula). Pure logic in
     palladium and not the CH3 beside it. Of several alike at metals
     (`sitesOf`), the one at the metal of the higher charge in the SMILES
     has the larger minus charge; at metals of one charge, the one whose
-    metal is no alkali or alkaline earth metal. How long two bonds are says
-    this only of one kind of metal, a K-O of 2.65 angstroms nothing beside
-    a Zn-O of 2.1: there the larger charge has the shorter bonds, or more
-    of them, as vanadyl's oxide among its waters, an oxide between two
-    irons.
+    metal is no alkali or alkaline earth metal; a K-O of 2.65 angstroms
+    says nothing beside a Zn-O of 2.1. At metals alike in both the larger
+    charge has the shorter bonds, or more of them, as vanadyl's oxide among
+    its waters, an oxide between two irons; at a zinc and a copper each
+    bond is measured by the single bond of its own two elements. An oxide
+    whose bond, so measured, is shorter than the waters' by 0.35 angstroms
+    or more goes before the rule of the higher charge (`oxidesAt`):
+    vanadyl's beside a tungsten with waters. Before all this, as many
+    charged atoms as can be are at metals: of two groups, one at two
+    potassiums and one at a zinc, the first is the carbonate and the second
+    the hydrogencarbonate, where the other way round would leave a charge
+    at no metal.
     What the bond is, `bondAt` says. An atom lends the metal a lone pair,
     or the pair of a double or triple bond between carbons, or of the bond
     of H2, that the metal stands over, or whose two ends it holds; one that
