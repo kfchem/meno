@@ -86,8 +86,8 @@ export async function smilesDrawing(text: string, style?: DrawingStyle, after: A
   } catch (e) {
     return said(await asItCame(smiles, style, e));
   }
-  // (a drawing that leaves out what the text gives - a sulfinate's S, a ring sulfoxide's, whose configuration the engine does not yet draw - is not laid
-  //  out: drawn as it came where the plugin is at hand, as Meno's engine failing is, else refused - never put down short of it unsaid)
+  // (a drawing that leaves out what the text gives - a centre with a lone pair it states no configuration at - is not laid out: drawn as it came where
+  //  the plugin is at hand, as Meno's engine failing is, else refused - never put down short of it unsaid)
   if (placed.lost) return said(await asItCame(smiles, style, new Error(`the drawing could not be laid out keeping its stereochemistry: ${JSON.stringify(placed.lost)}`)));
   return said(placed.model);
 }
@@ -287,7 +287,7 @@ async function ownLaidOut(smiles: string, style?: DrawingStyle): Promise<{ model
   });
   const kept = marksKept(laid, marks);
   // (a centre with a lone pair the text gives that the drawing states no configuration at - the door laying a drawing out with what of
-  //  the text's given it can keep: alpha-amanitin's ring sulfoxide)
+  //  the text's given it can keep)
   const lonePairs = centres.filter((c) => c.neighbours.length === 3 && !(input.atoms[c.atom].hs ?? 0)).map((c) => ids[c.atom]);
   return { model: kept, lost: lonePairsUnshown(kept, lonePairs) };
 }

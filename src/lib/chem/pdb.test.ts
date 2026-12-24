@@ -153,6 +153,32 @@ describe("a PDB file, read", () => {
     expect(entry).toMatchObject({ idCode: "9ZZZ", classification: "TEST STRUCTURE", title: "A SMALL MOLECULE, WRITTEN BY HAND" });
   });
 
+  it("reads the residues not located, and each chain's sequence, and counts every other remark as unread", () => {
+    const entry = readPdb(
+      [
+        "REMARK   2 RESOLUTION. 1.50 ANGSTROMS.",
+        "REMARK 465",
+        "REMARK 465 MISSING RESIDUES",
+        "REMARK 465 THE FOLLOWING RESIDUES WERE NOT LOCATED IN THE",
+        // (words, one of them where the table has a residue's name)
+        "REMARK 465 THE GLY A    12 IS IN TWO PLACES",
+        "REMARK 465   M RES C SSSEQI",
+        "REMARK 465     GLY A    -1",
+        "REMARK 465   2 SER B    52A",
+        "SEQRES   1 A   14  GLY ALA SER GLY ALA SER GLY ALA SER GLY ALA SER GLY",
+        "SEQRES   2 A   14  LYS",
+        "SEQRES   1 B    2   DA   U",
+        atomLine({ serial: 1, name: " C", x: 0, y: 0, z: 0, element: "C" }),
+      ].join("\n"),
+    );
+    expect(entry.missing).toEqual([
+      { resName: "GLY", chainID: "A", seqNum: -1, iCode: "" },
+      { resName: "SER", chainID: "B", seqNum: 52, iCode: "A" },
+    ]);
+    expect([entry.sequences.A.length, entry.sequences.A[12], entry.sequences.A[13], entry.sequences.B]).toEqual([14, "GLY", "LYS", ["DA", "U"]]);
+    expect(entry.unread).toEqual({ REMARK: 1 });
+  });
+
   it("counts the records it does not read yet, and the lines that are none, and stops at END", () => {
     const entry = readPdb(
       [

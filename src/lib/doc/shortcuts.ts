@@ -45,8 +45,9 @@ export const IS_MAC =
 /**
  * Whether a press asks for the menu rather than for the thing under it: the
  * secondary button, or on a Mac a click with Ctrl held - the system's own
- * right-click. Such a press chooses, selects, turns and drags nothing; the
- * menu it opens acts.
+ * right-click, which the page hears as the secondary button's (Workspace
+ * utils/ctrlPress). Such a press chooses, selects, turns and drags nothing;
+ * the menu it opens acts.
  */
 export function asksForMenu(event: { button: number; ctrlKey?: boolean }, mac = IS_MAC): boolean {
   return event.button === 2 || (mac && event.button === 0 && event.ctrlKey === true);

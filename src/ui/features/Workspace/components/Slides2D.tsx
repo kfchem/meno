@@ -14,8 +14,9 @@
  *   Ctrl (Cmd on a Mac) and a click adds it to the selection or takes it
  *   out. Selected, a drag on its edge moves the selection.
  * - Its number dragged onto another slide puts it there in the talk's
- *   order, the others moving up or down one; held still and let go, it
- *   selects it as the edge does.
+ *   order, the others moving up or down one, Escape before it is let go
+ *   leaving the order as it was; held still and let go, it selects it as
+ *   the edge does.
  * - Selected, a handle at each corner makes it larger or smaller, its
  *   proportions kept and the opposite corner where it was.
  * - Lit while the pointer is on its edge or its number.
@@ -29,13 +30,14 @@ import { longPressMs } from "../longPress";
 import * as THREE from "three";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Text } from "@react-three/drei";
+import Text from "./PageText";
 import { useEditor, useEditorStore } from "../store";
 import type { Slide } from "../store/types";
 import { COLORS } from "../../../theme/colors";
 import { TAU, follow } from "../../../theme/motion";
 import { setCursor } from "../../../theme/cursors";
 import { pressWithKeys } from "../utils/dragCopy";
+import { swallowRelease } from "../utils/press";
 import { waitsToSee } from "../utils/pressKeys";
 import { pageAt } from "../utils/page";
 import { guideScale } from "../utils/guiding";
@@ -136,13 +138,26 @@ export default function Slides2D() {
       setCarried({ id, at, over: slideAt(at, id) });
       invalidate();
     };
-    const onUp = (u: PointerEvent) => {
+    const end = (pointerId: number) => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp, true);
+      window.removeEventListener("keydown", onKey, true);
       const s = store.getState();
-      s.endPanHold(u.pointerId);
+      s.endPanHold(pointerId);
       s.suppressDoubleClick(DOUBLE_CLICK_MS);
       setCarried(null);
+    };
+    // Escape - or undo, which sends it - lets the number go: the talk's order as it was
+    const onKey = (k: KeyboardEvent) => {
+      if (k.key !== "Escape") return;
+      k.preventDefault();
+      k.stopPropagation();
+      end(ev.pointerId);
+      swallowRelease();
+    };
+    const onUp = (u: PointerEvent) => {
+      end(u.pointerId);
+      const s = store.getState();
       if (!moved) {
         s.clearSel();
         s.selectSlides([id]);
@@ -154,6 +169,7 @@ export default function Slides2D() {
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, true);
+    window.addEventListener("keydown", onKey, true);
   };
 
   // (the talk's slides - numbered, and joined each to the next - without the print frames)

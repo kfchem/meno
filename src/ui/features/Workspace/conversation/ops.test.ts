@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { acceptOptions, type Option } from "../../../../lib/options";
 import { createWorkspaceDocument, emptyWorkspaceDocument } from "../document";
-import { optionsChecked, settable, clearSpot } from "./change";
+import { optionsChecked, settable, clearSpot, frameOf, placeIn } from "./change";
 import { addConversation, addSaid, clearSaid, removeConversations, scrolledConversation, updateConversation } from "./ops";
 import { readConversations } from "./saved";
 import { NEW_RIGHTS } from "./types";
@@ -151,5 +151,46 @@ describe("where a thing is put down", () => {
     expect(spot.clear).toBe(true);
     expect(Math.abs(spot.at.x - 2) > 2 + 1.5 || Math.abs(spot.at.y - 2) > 1 + 1.5).toBe(true);
     expect(clearSpot(d, { x0: 0, y0: 0, x1: 4, y1: 4 }, 4, 4)).toEqual({ at: { x: 2, y: 2 }, clear: false });
+  });
+
+  // (a page of 120 by 80 points: 15 by 10 on the page, from 0, 0 to 15, 10)
+  const withPdf = { ...emptyWorkspaceDocument(), pdfs: [{ id: 1, name: "made-up.pdf", sha256: "a".repeat(64), pages: [[120, 80]] as [number, number][], x: 7.5, y: 5, page: 0 }] };
+
+  it("is clear of all a PDF covers: beside it, a gap of 1.5 between them, where the frame has room there", () => {
+    // (4 by 2: the first place of the row is at 3.5, over the PDF; the first clear of it from 15 + 1.5, its middle 2 further)
+    expect(clearSpot(withPdf, { x0: 0, y0: 0, x1: 30, y1: 10 }, 4, 2)).toEqual({ at: { x: 18.5, y: 2.5 }, clear: true });
+    // (no room beside it: past it, from 10 + 1.5)
+    expect(clearSpot(withPdf, { x0: 0, y0: 0, x1: 18, y1: 20 }, 4, 2)).toEqual({ at: { x: 3.5, y: 12.5 }, clear: true });
+    // (neither: none)
+    expect(clearSpot(withPdf, { x0: 0, y0: 0, x1: 18, y1: 13 }, 4, 2).clear).toBe(false);
+    // (just before it: 8 wide between an atom at -11.5 and the PDF at 0, whatever the steps from the frame's edge are)
+    const atom = { ...withPdf, model: { atoms: [{ id: 2, el: "O", x: -11.5, y: 2.5, r: 0.3 }], bonds: [] } };
+    expect(clearSpot(atom, { x0: -17.2, y0: 0, x1: 12, y1: 5 }, 8, 2)).toEqual({ at: { x: -5.5, y: 2.5 }, clear: true });
+  });
+
+  it("is between two pages of a PDF spread out, where one was put in a place of its own", () => {
+    // (two pages of 15 by 10, the second put 60 to the right of the first and 40 up: nothing between them)
+    const spread = { ...withPdf, pdfs: [{ ...withPdf.pdfs[0], pages: [[120, 80], [120, 80]] as [number, number][], spread: true as const, placed: [{ page: 1, x: 60, y: 40 }] }] };
+    expect(clearSpot(spread, { x0: 20, y0: 0, x1: 50, y1: 30 }, 4, 2)).toEqual({ at: { x: 23.5, y: 2.5 }, clear: true });
+    // (on the second page, 60 to 75 by 40 to 50: none)
+    expect(clearSpot(spread, { x0: 61, y0: 41, x1: 74, y1: 49 }, 4, 2).clear).toBe(false);
+  });
+
+  it("is found between the steps of the search, where the room lies there", () => {
+    // (a column of points at x = 7.1 and one at 13.6: 3.5 wide between them, their gaps kept - the steps, 5 apart, stand at 3.5 and 8.5)
+    const d = { ...emptyWorkspaceDocument(), model: { atoms: [0, 7.1, 13.8].flatMap((x, i) => [0, 2, 4, 6, 8, 10].map((y, k) => ({ id: 10 * i + k + 1, el: "C", x, y, r: 0.3 }))), bonds: [] } };
+    const spot = clearSpot(d, { x0: 0, y0: 0, x1: 14, y1: 10 }, 3, 2);
+    expect(spot.clear).toBe(true);
+    expect(spot.at.x).toBeCloseTo(10.5, 6);
+  });
+
+  it("is not a scheme's next place where a PDF lies there", () => {
+    const frame = { x0: 0, y0: 0, x1: 30, y1: 10 };
+    expect(placeIn(withPdf, frame, { x: 14, y: 5 }, 4, 2)).toEqual({ at: { x: 18.5, y: 2.5 }, clear: true });
+    expect(placeIn(withPdf, frame, { x: 18, y: 5 }, 4, 2)).toEqual({ at: { x: 18, y: 5 }, clear: true });
+  });
+
+  it("in a conversation of the whole page is past its PDFs too", () => {
+    expect(frameOf(withPdf, { page: true })).toMatchObject({ x0: 0, y0: 14 });
   });
 });
