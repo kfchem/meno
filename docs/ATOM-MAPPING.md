@@ -462,17 +462,25 @@ A reaction drawn on the page is mapped from its arrow's right-click menu,
     nothing, the nearest first unless that leaves ions over (an ammonium
     chloride beside sodium hydroxide). A salt written over the arrow as its
     ions is the reagent whole, the ion that stands past the arrow's end too:
-    it is on no arrow's side. A line with no head has no reagents and takes
-    nothing.
+    it is on no arrow's side. An ion over an arrow goes first with another
+    over the same arrow, and one in a row with another in that row; an ion
+    that is an arrow's own starting material or product is never the
+    counter-ion of one over another row's arrow. A line with no head has no
+    reagents and takes nothing.
   - Arrows between the same structures - the reaction under other
     conditions, one crossed out - are not two rows: each has them all. An
     arrow and its reverse, an equilibrium drawn as two arrows, have the same
     two sides.
   - Two arrows into one structure, one along the row and one from above or
     below, have the same products: what the one along the row made, by the
-    next step's atoms where a step goes on from there. Where none does, one
-    of several products may stand too far to the side of an arrow: it is
-    left out of that one's, and named.
+    next step's atoms where a step goes on from there. But the arrow from
+    above may make what that step takes in: in A -> B + C -> D, with an
+    arrow down to C, it is C's own. So what an arrow points at is asked
+    first, and it has the row's product only where its own atoms fit that at
+    least as well; where they do not tell the two apart, Meno names the
+    row's product as one it could have made. Where no step goes on from
+    there, one of several products may stand too far to the side of an
+    arrow: it is left out of that one's, and named.
   - Two arrows out of one structure both have what a "+" joins to it. With
     no "+", one going on along the row and one turned off it: the arrow
     along the row has the structure the step before made and what stands
@@ -520,6 +528,14 @@ A reaction drawn on the page is mapped from its arrow's right-click menu,
       stands in its line. Neither is said.
     - A structure beside a product that no arrow goes on from is read as made
       with it: nothing drawn says that a step to come would take it in.
+    - Where arrows from above and below come into a product and what stands
+      beside it, pointing midway or at the second, an arrow may have one of
+      the two alone (220 of 44,604 arrows of such pages); and in B + C -> D
+      with a "+", no step before it and an arrow from above to C, the step
+      along the row may lose B (14 of 384 pages). Neither is said.
+    - An ion of a salt that stands more than a bond off the next arrow's
+      line, drawn uneven by hand, may be left out of the step before without
+      a word (1 of 36,972 arrows drawn up to 0.3 bond uneven).
   - Known limitation: opening one arrow's menu reads the arrows beside it
     too, and theirs. 100 one-line reactions on a page take about 0.08 s, 60
     arrows drawn over one another 0.16 s, and 160 arrows with 640 structures

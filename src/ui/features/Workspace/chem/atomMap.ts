@@ -9,7 +9,7 @@ import { symmetryOrbits } from "../../../../lib/chem/identity";
 import { cipIn3d } from "../../../../lib/chem/cip/in3d";
 import { locants } from "../../../../lib/chem/perception/locants";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
-import { goesOn, heavyAtoms, shareOf, stepsOf, together, type HeavyAtoms, type Steps } from "./betweenSteps";
+import { alike as sameAtoms, goesOn, heavyAtoms, LIKE, shareOf, stepsOf, together, type HeavyAtoms, type Steps } from "./betweenSteps";
 import { partFormula } from "./cleanUp";
 import { aloneNumbers, schemeNumbers } from "./schemeNumbers";
 
@@ -51,6 +51,8 @@ const CORNER_TURN = Math.PI / 4;
 const SALT_BONDS = 1;
 /** An ion nearer an arrow than this, over or under it, is of its reagent, whatever other arrow's line goes through it. */
 const CLOSE_BONDS = 1.5;
+/** How near its counter-ion over an arrow an ion past the arrow's end stands, to be drawn beside it: in bonds. */
+const BESIDE_BONDS = 3;
 /** So many pairs of ions near each other are paired otherwise than by the nearest, where that leaves ions over: a row's, not a page's. */
 const PAIRS_TRIED = 24;
 
@@ -254,6 +256,8 @@ class ArrowSides {
   private readonly into = new Map<Arrow, { alone?: WentIn; told?: WentIn }>();
   private givers: Map<number, Arrow[]> | null = null;
   private strays: Map<Box, Arrow> | null = null;
+  /** Whether two ions may be of one salt, by the arrows they are written over and the rows they stand in (`strayIons`); null where any may. */
+  private ofOneSalt: ((s: Placed, t: Placed) => boolean) | null = null;
   private structures: ReturnType<typeof structuresBoxed> | null = null;
   private byId: ReturnType<ArrowSides["drawn"]> | null = null;
 
@@ -451,6 +455,10 @@ class ArrowSides {
    * The ions of a salt written over or under an arrow, where one of them stands past its end, off its line - the counter-ion of a
    * coupling reagent, the sodium of a base: that one and those over the arrow, each with the arrow (the nearest, where they are
    * several). They are its reagent, and stand on no arrow's side. One arrow alone on the page is read as `reactionRoles` has it.
+   *
+   * An ion over an arrow is first of one salt with another over that arrow, as high above it; and one in an arrow's row, with another in
+   * the row. What is left goes together where nothing says otherwise: never an ion over an arrow with one over another, or in another's
+   * row (`ofOneSalt`).
    */
   private strayIons(): ReadonlyMap<Box, Arrow> {
     if (this.strays) return this.strays;
@@ -459,9 +467,34 @@ class ArrowSides {
     const { all, charges } = this.page();
     const ions = steps.length > 1 ? all.filter((_, i) => charges[i]) : [];
     if (!ions.some((s) => this.oversOf(s.box).length)) return this.strays;
-    for (const salt of this.salted(null, ions)) {
-      // (one in the row above or below, near the arrow as it is, is not written over it: only one close by it, where it stands in another's line)
-      const written = (s: Placed) => this.oversOf(s.box).filter(({ b, off }) => off < CLOSE_BONDS * NOMINAL_BOND_LENGTH || !this.linesBy(s.box).some((line) => line.b !== b && line.off < off));
+    const bond = NOMINAL_BOND_LENGTH;
+    // (one in the row above or below, near the arrow as it is, is not written over it: only one close by it, where it stands in another's line)
+    const written = (s: Placed) => this.oversOf(s.box).filter(({ b, off }) => off < CLOSE_BONDS * bond || !this.linesBy(s.box).some((line) => line.b !== b && line.off < off));
+    const overOf = new Map(ions.map((s) => [s, written(s).sort((p, q) => p.off - q.off)[0]?.b]));
+    const across = (b: Arrow, { box }: Placed) => (middleOf(box).x - b.x) * Math.sin(b.angle) - (middleOf(box).y - b.y) * Math.cos(b.angle);
+    // (close beside a counter-ion over an arrow, and level with it: past the arrow's end, that reagent's, though it stands in a row's line)
+    const endsReagent = (s: Placed) =>
+      ions.some((t) => {
+        const b = overOf.get(t);
+        if (!b || this.chargeOf(s) * this.chargeOf(t) > 0 || gap(s.box, t.box) >= BESIDE_BONDS * bond) return false;
+        return Math.abs(across(b, s) - across(b, t)) <= NEARER_BONDS * bond;
+      });
+    // (the arrows in whose own row an ion stands, no other arrow between: their starting material or product)
+    const endOf = (b: Arrow, name: SideName) => boxAround([arrowEnds(b)[name === "reactants" ? "from" : "to"]].map(({ x, y }) => ({ x0: x, y0: y, x1: x, y1: y })));
+    const inRowOf = (s: Placed) => this.linesBy(s.box).flatMap(({ b, name, off }) => (off <= NEARER_BONDS * bond && !this.arrows.some((c) => c !== b && !headless(c) && standsBetween(c, s.box, endOf(b, name))) ? [b] : []));
+    const rows = new Map(ions.map((s) => [s, overOf.get(s) || endsReagent(s) ? [] : inRowOf(s)]));
+    const first = (s: Placed, t: Placed) => {
+      const [p, q] = [overOf.get(s), overOf.get(t)];
+      return p && q ? p === q && Math.abs(across(p, s) - across(p, t)) <= CLOSE_BONDS * bond : !p && !q && rows.get(s)!.some((b) => rows.get(t)!.includes(b));
+    };
+    this.ofOneSalt = (s, t) => {
+      const [p, q] = [overOf.get(s), overOf.get(t)];
+      if (!p === !q) return p === q;
+      const by = rows.get(p ? t : s)!;
+      return !by.length || by.includes((p ?? q)!);
+    };
+    const paired = new Set(this.salted(null, ions, first).filter((of) => of.length > 1).flat());
+    for (const salt of this.salted(null, ions.filter((s) => !paired.has(s)))) {
       const over = salt.flatMap(written).sort((p, q) => p.off - q.off);
       for (const s of salt) {
         if (this.oversOf(s.box).length) continue;
@@ -746,12 +779,15 @@ class ArrowSides {
   /**
    * Structures by the salts they are: ions of opposite charges drawn near each other, no plus or arrow between, whose charges add up to
    * nothing; any other by itself. The nearest are of one salt, but where that leaves more ions over than there need be: of an ammonium
-   * chloride and a sodium hydroxide in a row, the ammonium may stand nearest the hydroxide.
+   * chloride and a sodium hydroxide in a row, the ammonium may stand nearest the hydroxide. Only those that `may` be of one: where they
+   * are written says which (`strayIons`).
    */
-  private salted(arrow: Arrow | null, of: readonly Placed[]): Placed[][] {
+  private salted(arrow: Arrow | null, of: readonly Placed[], may?: (s: Placed, t: Placed) => boolean): Placed[][] {
     const charge = (some: readonly Placed[]) => this.chargeOf(...some);
     const charged = of.filter((s) => charge([s]));
-    const pairs = charged.flatMap((s, i) => charged.slice(i + 1).flatMap((t) => (charge([s]) * charge([t]) < 0 ? [{ s, t, off: gap(s.box, t.box) }] : [])));
+    if (charged.length > 1) this.strayIons();
+    const canBe = may ?? this.ofOneSalt ?? (() => true);
+    const pairs = charged.flatMap((s, i) => charged.slice(i + 1).flatMap((t) => (charge([s]) * charge([t]) < 0 && canBe(s, t) ? [{ s, t, off: gap(s.box, t.box) }] : [])));
     const arrows = arrow ? this.others(arrow) : this.arrows;
     const near = pairs.filter(({ s, t, off }) => off < NEAR_BONDS * NOMINAL_BOND_LENGTH && !plusJoins(s.box, t.box, this.pluses, this.page().all) && !arrows.some((b) => standsBetween(b, s.box, t.box))).sort((p, q) => p.off - q.off);
     const read = (by: typeof near) => {
@@ -797,20 +833,19 @@ class ArrowSides {
     const nearer = new Set(near);
     const standing = before.filter((s) => nearer.has(s) || (this.pluses.length > 0 && near.some((t) => this.oneOverOther(arrow, "products", s.box, t.box) && joined(s, t))));
     const row = new Set(from);
-    // (another row's: given by an arrow that does not come into this row too)
+    // (two arrows into one row, and a step on from it: the one in line with that step may tell what this one made too)
     const into = from.length ? this.giversOf(from[0]) : [];
-    const others = (s: Placed) => this.giversOf(s).some((b) => b !== next && b.id !== arrow.id && !into.includes(b));
+    const teller = corner ? into.filter((b) => this.next(b).includes(next)).sort((p, q) => Number(cornerBetween(p, next)) - Number(cornerBetween(q, next)))[0] : undefined;
+    const told = teller && teller !== arrow ? this.asTold(arrow, teller, next, standing, alone) : null;
+    // (another row's: given by an arrow that does not come into this row too, or that made something else of it)
+    const others = (s: Placed) => this.giversOf(s).some((b) => b !== next && b.id !== arrow.id && !((!told || told.goes) && into.includes(b)));
     // (round a corner, one over or under the row's last stands in the next arrow's line)
     const group = standing.filter((s) => row.has(s) || (corner && from.length > 0 && !others(s) && this.oneOverOther(arrow, "products", s.box, from[0].box)));
     // (another row's, that its own arrow gives)
     for (const s of standing) if (!row.has(s) && others(s)) held.set(s.ids[0], "starts");
-    // (two arrows into one row, and a step on from it: both made the same of what stands there, as told of the one in line with that step)
-    const teller = corner ? into.filter((b) => this.next(b).includes(next)).sort((p, q) => Number(cornerBetween(p, next)) - Number(cornerBetween(q, next)))[0] : undefined;
-    if (teller && teller !== arrow) {
-      const told = this.between(teller, next, alone);
-      for (const [id, of] of told) held.set(id, of);
-      const goes = this.inRow(teller).products.find((s) => told.get(s.ids[0]) === "both");
-      if (goes && !alone) this.onward.set(arrow, goes);
+    if (told?.goes) {
+      for (const [id, of] of told.steps) held.set(id, of);
+      if (!alone) this.onward.set(arrow, told.goes);
     } else if (group.length) {
       const lead = from[0];
       const gives = this.inRow(next).products;
@@ -872,9 +907,59 @@ class ArrowSides {
         }
       });
     }
+    // (what the other arrow made may be this one's as well: said)
+    if (told?.unsure.length) {
+      for (const id of told.unsure) held.set(id, "either");
+      if (!alone) {
+        this.looksNext.set(arrow, new Set([...(this.looksNext.get(arrow) ?? []), ...told.unsure]));
+        if (!this.onward.has(arrow)) this.onward.set(arrow, from[0]);
+      }
+    }
     if (!steps.has(arrow)) steps.set(arrow, new Map());
     steps.get(arrow)!.set(next, held);
     return held;
+  }
+
+  /**
+   * What an arrow that comes into the row round a corner has of what `teller` made there, the arrow in line with the `next` step: two
+   * ways to one product, or each its own of what that step takes in. What this one points at is asked first. The other's answer - what
+   * `goes` on, and whose the rest is (`steps`) - is this one's too where its own atoms bear it out: made of the same starting materials;
+   * or what goes on takes in more of them than what it points at, and as much of itself comes of them; or it looks like what they give
+   * (`LIKE`) and what this one points at does not, or that is a by-product of the other's. Else this arrow is read by itself, and what
+   * went on is `unsure`, to be said, where it comes of them as well as what it points at does.
+   */
+  private asTold(arrow: Arrow, teller: Arrow, next: Arrow, standing: readonly Placed[], alone: boolean): { goes: Placed | null; steps: ReadonlyMap<number, OfStep>; unsure: number[] } {
+    const steps = this.between(teller, next, alone);
+    const goes = this.inRow(teller).products.find((s) => steps.get(s.ids[0]) === "both") ?? null;
+    if (!goes) return { goes, steps, unsure: [] };
+    const salts = this.salted(arrow, standing);
+    const saltOf = (s: Placed) => salts.find((of) => of.includes(s)) ?? [s];
+    const [its, points] = [saltOf(goes), saltOf(this.inRow(arrow).products[0])];
+    const [mine, others] = [this.wentInto(arrow, alone), this.wentInto(teller, alone)];
+    const [over, othersOver] = [this.reagents(arrow), this.reagents(teller)];
+    const same = mine.from.length > 0 && sameAtoms(together(...mine.from), together(...others.from)) && (!over.length || !othersOver.length || sameAtoms(together(...over), together(...othersOver)));
+    const gives = this.inRow(next).products;
+    const atoms: Steps = { ...mine, over, overNext: this.reagents(next), gives: gives.length ? this.atomsOf(...(this.next(next).length ? gives.slice(0, 1) : gives)) : null };
+    if (its !== points) {
+      const had = together(...mine.from, ...mine.unsure, ...over);
+      const [toIts, toPoints] = [its, points].map((of) => this.atomsOf(...of));
+      const [fits, pointsFits] = [shareOf(toIts, had), shareOf(toPoints, had)];
+      const more = goesOn([toPoints, toIts], atoms).at === 1;
+      const as = steps.get(points[0].ids[0]);
+      const bearsOut = (same && (more || as === "either")) || (more && fits >= pointsFits) || (fits >= LIKE && (pointsFits < LIKE || as === "made"));
+      if ((!toPoints.size && !same) || !bearsOut) return { goes: null, steps, unsure: fits >= pointsFits ? its.map((s) => s.ids[0]) : [] };
+    }
+    if (same) return { goes, steps, unsure: [] };
+    // (what stands beside it, by this arrow's own atoms: said where they and the other's do not agree)
+    const mySteps = new Map(steps);
+    const rest = salts.filter((of) => of !== its && steps.has(of[0].ids[0]));
+    const says = stepsOf(this.atomsOf(...its), rest.map((of) => this.atomsOf(...of)), atoms);
+    rest.forEach((of, i) => {
+      const as = steps.get(of[0].ids[0])!;
+      const step: OfStep = as === "starts" ? (says[i] === "made" ? "either" : "starts") : says[i] === "starts" ? "starts" : as === "made" && says[i] === "made" ? "made" : "either";
+      for (const s of of) mySteps.set(s.ids[0], step);
+    });
+    return { goes, steps: mySteps, unsure: [] };
   }
 
   /** What went into an arrow's step: not what the step before gave beside it, and `unsure`, what that one may have given - unless read `alone`, without it. */

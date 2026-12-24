@@ -97,7 +97,7 @@ const TRIED = 6;
 /** How much of a structure goes into what the next step gives, for it to be plainly that step's: MeI's C, the aryl of a boronic acid. */
 const GOES_IN = 0.4;
 /** How much of a structure what went in must hold, for it to look like what that step gives though another stands nearer the arrow. */
-const LIKE = 0.6;
+export const LIKE = 0.6;
 
 const combinations = <T,>(of: readonly T[]): T[][] => of.slice(0, TRIED).reduce<T[][]>((all, one) => [...all, ...all.map((some) => [...some, one])], [[]]);
 

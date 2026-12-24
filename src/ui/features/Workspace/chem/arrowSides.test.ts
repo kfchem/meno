@@ -641,6 +641,112 @@ describe("two arrows into one group, one along the row and one from above, and a
   });
 });
 
+describe("two ways to one product, the arrow from above pointing at what stands beside it", () => {
+  // (each page's last arrow comes from above; its own starting materials tell that it makes the row's product)
+  const PAGES: Record<string, { row: [string, number, number][]; arrows: [number, number, number, number][]; pluses: [number, number][]; reads: string[]; says: string[] }> = {
+    "one isocyanate made twice over, water beside it for the next step": {
+      row: [["OC(=O)CCc1ccccc1", 2.6, 0], ["O=C=NCCc1ccccc1", 13.6, 0], ["O", 18.2, 0], ["NCCc1ccccc1", 25.7, 0], ["OC(=O)CCc1ccccc1", 18.2, 6.9]],
+      arrows: [[5.9, 0, 9.9, 0], [18.9, 0, 22.9, 0], [18.2, 4.7, 18.2, 0.7]],
+      pluses: [[17.4, 0]],
+      reads: ["A > B", "B + C > D", "E > B"],
+      says: ["either C", "", "either C"],
+    },
+    "one ring closed twice over, hydrogen beside it for the next step": {
+      row: [["C=CCc1ccccc1CC=C", 2.2, 0], ["C1C=CCc2ccccc12", 12.1, 0], ["[H][H]", 16.3, 0], ["C1CCCc2ccccc12", 24.5, 0], ["C=CCc1ccccc1CC=C", 16.3, 7]],
+      arrows: [[5.3, 0, 9.3, 0], [17.8, 0, 21.8, 0], [16.3, 5, 16.3, 1]],
+      pluses: [[14.8, 0]],
+      reads: ["A > B", "B + C > D", "E > B"],
+      says: ["either C", "", "either C"],
+    },
+    "one amide made twice over, triethylamine beside it for the next step": {
+      row: [["OC(=O)c1ccccc1", 1.7, 0], ["NCCO", 6.8, 0], ["CCN=C=NCCCN(C)C", 11.1, 2], ["OCCNC(=O)c1ccccc1", 17.1, 0], ["CCN(CC)CC", 23.9, 0], ["CS(=O)(=O)Cl", 28.6, 2], ["CS(=O)(=O)OCCNC(=O)c1ccccc1", 35.6, 0], ["OC(=O)c1ccccc1", 23.9, 8.5], ["NCCO", 28.9, 8.5], ["CCN=C=NCCCN(C)C", 28.3, 4]],
+      arrows: [[9.1, 0, 13.1, 0], [26.6, 0, 30.6, 0], [23.9, 6, 23.9, 2]],
+      pluses: [[4.5, 0], [21.1, 0], [26.6, 8.5]],
+      reads: ["A + B > D", "D + E > G", "H + I > D"],
+      says: ["either E", "", "either E"],
+    },
+    "an alcohol from its ether, and from an aldehyde and a Grignard reagent; acetone beside it to oxidise it": {
+      row: [["CC(OCc1ccccc1)c1ccccc1", 3.5, 0], ["CC(O)c1ccccc1", 14.7, 0], ["CC(C)=O", 19.3, 0], ["CC(=O)c1ccccc1", 27.9, 0], ["O=Cc1ccccc1", 19.3, 7.8], ["C[Mg]Br", 23.9, 7.8]],
+      arrows: [[7.9, 0, 11.9, 0], [21.1, 0, 25.1, 0], [19.3, 5.8, 19.3, 1.8]],
+      pluses: [[17.4, 0], [22, 7.8]],
+      reads: ["A > B", "B + C > D", "E + F > B"],
+      says: ["", "", ""],
+    },
+    "benzyl bromide from toluene, and from the alcohol; the first way's succinimide beside it": {
+      row: [["Cc1ccccc1", 1.3, 0], ["O=C1CCC(=O)N1Br", 5.6, 2.3], ["BrCc1ccccc1", 10.3, 0], ["O=C1CCC(=O)N1", 15.8, 0], ["CN", 20.6, 1], ["CNCc1ccccc1", 25.7, 0], ["OCc1ccccc1", 15.8, 7.8]],
+      arrows: [[3.6, 0, 7.6, 0], [18.6, 0, 22.6, 0], [15.8, 5.8, 15.8, 1.8]],
+      pluses: [[13.1, 0]],
+      reads: ["A > C + D", "C > F", "G > C"],
+      says: ["", "", "either D"],
+    },
+    "benzyl bromide from the alcohol, and from toluene; the first way's phosphine oxide beside it": {
+      row: [["OCc1ccccc1", 1.7, 0], ["BrCc1ccccc1", 11.2, 0], ["O=P(c1ccccc1)(c1ccccc1)c1ccccc1", 17.5, 0], ["N#CCc1ccccc1", 28.3, 0], ["Cc1ccccc1", 14.8, 9.3]],
+      arrows: [[4.5, 0, 8.5, 0], [21.1, 0, 25.1, 0], [14.8, 7.3, 14.8, 3.3]],
+      pluses: [[13.9, 0]],
+      reads: ["A > B", "B + C > D", "E > B"],
+      says: ["either C", "", "either C"],
+    },
+  };
+
+  for (const [name, { row, arrows, pluses, reads, says }] of Object.entries(PAGES))
+    it(name, () => {
+      for (const [x, y] of SIDES) {
+        const p = turnedOver(row, arrows, pluses, x, y);
+        expect([taken(p), saidOf(p)], `${x}, ${y}`).toEqual([reads, says]);
+      }
+    });
+
+  it("the same made from above and from below, no step before in the row: both made the by-product too", () => {
+    // (an ether of an alcohol and methyl iodide, sodium iodide beside it)
+    const [ALCOHOL_ESTER, ETHER] = ["OCc1ccc(cc1)C(=O)OC", "COCc1ccc(cc1)C(=O)OC"];
+    for (const [x, y] of SIDES) {
+      const p = turnedOver([[ETHER, 13.3, 0], ["[Na]I", 17.6, 0], ["COCc1ccc(cc1)C(=O)O", 25.4, 0], [ALCOHOL_ESTER, 17.6, 8.5], ["CI", 21.4, 8.5], [ALCOHOL_ESTER, 17.6, -8.5], ["CI", 21.4, -8.5]], [[19.1, 0, 23.1, 0], [17.6, 5, 17.6, 1], [17.6, -5, 17.6, -1]], [[16.1, 0], [19.9, 8.5], [19.9, -8.5]], x, y);
+      expect([taken(p).slice(1), saidOf(p)], `${x}, ${y}`).toEqual([["D + E > A + B", "F + G > A + B"], ["", "", ""]]);
+    }
+  });
+
+  it("where its atoms do not tell the two apart, it has what it points at and the row's product is named", () => {
+    // (hydrogen of an acid and sodium, pointing at the hydrogen that the row's alkene takes up)
+    const row: [string, number, number][] = [["C=CCc1ccccc1CC=C", 2.2, 0], ["C1C=CCc2ccccc12", 12.1, 0], ["[H][H]", 16.3, 0], ["C1CCCc2ccccc12", 24.5, 0], [ACID, 16.3, 7.5], ["[Na]", 20, 7.5]];
+    for (const [x, y] of SIDES) {
+      const p = turnedOver(row, [[5.3, 0, 9.3, 0], [17.8, 0, 21.8, 0], [16.3, 5, 16.3, 1]], [[14.8, 0], [19, 7.5]], x, y);
+      expect([taken(p), saidOf(p)], `${x}, ${y}`).toEqual([["A > B", "B + C > D", "E + F > C"], ["either C", "", "either B"]]);
+    }
+  });
+});
+
+describe("a row, and an arrow from above that makes what the row's product goes on with", () => {
+  const PAGES: Record<string, { row: [string, number, number][]; arrows: [number, number, number, number][]; pluses: [number, number][]; charges: Record<string, number>; reads: string[]; says: string[] }> = {
+    // (sodium benzoate from the acid, benzyl bromide from the alcohol above it, and the ester of the two)
+    "an ester of a salt and a bromide": {
+      row: [[ACID, 1.7, 0], ["[Na]", 5.5, 0], ["[O-]C(=O)c1ccccc1", 13.8, 0], ["[Na+]", 16.9, 0], ["BrCc1ccccc1", 21.1, 0], ["O=C(OCc1ccccc1)c1ccccc1", 32.3, 0], ["[Na+]", 38.6, 0], ["[Br-]", 40, 0], ["OCc1ccccc1", 21.1, 8]],
+      arrows: [[6.5, 0, 10.5, 0], [23.8, 0, 27.8, 0], [21.1, 6, 21.1, 2]],
+      pluses: [[4.5, 0], [18.3, 0], [36.7, 0]],
+      charges: { C: -1, D: 1, G: 1, H: -1 },
+      reads: ["A + B > C + D", "C + D + E > F + G + H", "I > E"],
+      says: ["", "", ""],
+    },
+    // (benzaldehyde from the alcohol, the ylide from the phosphine above it, and the alkene of the two)
+    "an alkene of an aldehyde and an ylide": {
+      row: [["OCc1ccccc1", 1.7, 0], ["O=Cc1ccccc1", 11, 0], ["C=P(c1ccccc1)(c1ccccc1)c1ccccc1", 17.8, 0], ["C=Cc1ccccc1", 28.8, 0], ["c1ccc(cc1)P(c1ccccc1)c1ccccc1", 17.8, 9.5]],
+      arrows: [[4.4, 0, 8.4, 0], [21.7, 0, 25.7, 0], [17.8, 6.6, 17.8, 2.6]],
+      pluses: [[14, 0]],
+      charges: {},
+      reads: ["A > B", "B + C > D", "E > C"],
+      says: ["either C", "", ""],
+    },
+  };
+
+  for (const [name, { row, arrows, pluses, charges, reads, says }] of Object.entries(PAGES))
+    it(`${name}: the arrow from above has what it points at, and the row's arrow its own product`, () => {
+      for (const [x, y] of SIDES)
+        for (const plus of [true, false]) {
+          const p = charged(turnedOver(row, arrows, plus ? pluses : [], x, y), charges);
+          expect([taken(p), saidOf(p)], `${x}, ${y}, ${plus}`).toEqual([reads, says]);
+        }
+    });
+});
+
 describe("a salt written over an arrow as its ions, the counter-ion past the arrow's end", () => {
   // (an azide made with sodium azide, then its reduction with a phosphine)
   const [BROMIDE, AZIDE, PHOSPHINE, AMINE] = ["BrCc1ccccc1", "[N-]=[N+]=NCc1ccccc1", "c1ccc(cc1)P(c1ccccc1)c1ccccc1", "NCc1ccccc1"];
@@ -664,6 +770,52 @@ describe("a salt written over an arrow as its ions, the counter-ion past the arr
     for (const on of [0, 7]) {
       const p = charged(drawn([...coupling(0, 0), ...coupling(on, -6)], [[0, 0], [on, -6]].flatMap(([x, y]): [number, number, number, number][] => [[x + 12.5, y, x + 16.5, y], [x + 30.8, y, x + 34.8, y]])), { C: 1, D: -1, K: 1, L: -1 });
       expect([taken(p)[1], saidOf(p)[1], taken(p)[3], saidOf(p)[3]], `${on}`).toEqual(["F + G > H", "", "N + O > P", ""]);
+    }
+  });
+});
+
+describe("salts written over arrows as their ions, others near: which ions are of one", () => {
+  const PAGES: Record<string, { row: [string, number, number][]; arrows: [number, number, number, number][]; pluses: [number, number][]; charges: Record<string, number>; reads: string[] }> = {
+    "a silyl ether cleaved twice over, the fluoride past each arrow's end beside its cation": {
+      row: [["CC(C)(C)[Si](C)(C)OCc1ccccc1", -2.2, 0], ["CCCC[N+](CCCC)(CCCC)CCCC", -7.9, 2.5], ["[F-]", -3.2, 2.5], ["OCc1ccccc1", -11.5, 0], ["CC(C)(C)[Si](C)(C)F", -16.2, 0], ["O=Cc1ccccc1", -24.8, 0], ["CCCC[N+](CCCC)(CCCC)CCCC", -7.9, 4.6], ["[F-]", -3.2, 4.6], ["OCc1ccccc1", -2.2, 8.3], ["CC(C)(C)[Si](C)(C)F", -6.9, 8.3]],
+      arrows: [[-5, 0, -9, 0], [-18.4, 0, -22.4, 0], [-2.2, 2.6, -2.2, 6.6]],
+      pluses: [[-13.9, 0], [-4.6, 8.3]],
+      charges: { B: 1, C: -1, G: 1, H: -1 },
+      reads: ["A > D + E", "D > F", "A > I + J"],
+    },
+    "an azide made twice over, the sodium of the one three bonds above the azide of the other": {
+      row: [["BrCc1ccccc1", 1.7, 0], ["[Na+]", 8.7, 1], ["[N-]=[N+]=[N-]", 5.3, 1], ["[N-]=[N+]=NCc1ccccc1", 11.2, 0], ["c1ccc(cc1)P(c1ccccc1)c1ccccc1", 17.5, 0], ["NCc1ccccc1", 27.9, 0], ["[Na+]", 7.1, 4], ["[N-]=[N+]=[N-]", 3.7, 4], ["[N-]=[N+]=NCc1ccccc1", 1.7, 8.3], ["c1ccc(cc1)P(c1ccccc1)c1ccccc1", 8.1, 8.3], ["NCc1ccccc1", 18.4, 8.3]],
+      arrows: [[4.5, 0, 8.5, 0], [21.1, 0, 25.1, 0], [1.7, 2, 1.7, 6], [11.7, 8.3, 15.7, 8.3]],
+      pluses: [[13.9, 0], [4.5, 8.3]],
+      charges: { B: 1, C: -1, G: 1, H: -1 },
+      reads: ["A > D", "D + E > F", "A > I", "I + J > K"],
+    },
+    "sodium hydroxide in the row, sodium ethoxide over the arrow that comes down beside it": {
+      row: [["CCOC(=O)CC(=O)OCC", 3.5, 0], ["CCCCBr", 10.7, 0], ["[Na+]", 16.7, 1], ["[O-]CC", 15, 1.3], ["CCOC(=O)C(CCCC)C(=O)OCC", 21.9, 0], ["[Na+]", 27.3, 0], ["[OH-]", 28.1, 0], ["OC(=O)C(CCCC)C(=O)O", 36.7, 0], ["CCOC(=O)CC(=O)OCC", 27.7, 6.8], ["CCCCBr", 34.9, 6.8], ["[Na+]", 31.3, 2.8], ["[O-]CC", 29.6, 3]],
+      arrows: [[13.4, 0, 17.4, 0], [29.1, 0, 33.1, 0], [27.7, 5, 27.7, 1]],
+      pluses: [[7.9, 0], [26.3, 0], [32.2, 6.8]],
+      charges: { C: 1, D: -1, F: 1, G: -1, K: 1, L: -1 },
+      reads: ["A + B > E", "E + FG > H", "I + J > E"],
+    },
+  };
+
+  for (const [name, { row, arrows, pluses, charges, reads }] of Object.entries(PAGES))
+    it(name, () => {
+      for (const [x, y] of SIDES) {
+        const p = charged(turnedOver(row, arrows, pluses, x, y), charges);
+        expect([taken(p), saidOf(p)], `${x}, ${y}`).toEqual([reads, reads.map(() => "")]);
+      }
+    });
+});
+
+describe("a row whose ions stand over the arrow of the row below, eight bonds off", () => {
+  it("each ion is of its own row's salt, and the reagent over the arrow of its own", () => {
+    // (sodium benzoate from the acid, and its ester; under it a coupling with its reagent's two ions over the arrow)
+    const upper: [string, number, number][] = [[ACID, 5.7, 8], ["[Na]", 9.5, 8], ["[O-]C(=O)c1ccccc1", 17.2, 8], ["[Na+]", 20.3, 8], ["BrCc1ccccc1", 25.1, 8], ["O=C(OCc1ccccc1)c1ccccc1", 36.3, 8], ["[Na+]", 42.6, 8], ["[Br-]", 44, 8]];
+    const lower: [string, number, number][] = [["OC(=O)CNC(=O)OC(C)(C)C", 3, 0], ["NCc1ccccc1", 9.8, 0], ["CN(C)C(On1nnc2cccnc12)=[N+](C)C", 12.8, 3.3], ["F[P-](F)(F)(F)(F)F", 18.2, 3.3], ["O=C(NCc1ccccc1)CNC(=O)OC(C)(C)C", 21.4, 0], ["OC(=O)C(F)(F)F", 28.6, 0], ["NCC(=O)NCc1ccccc1", 38.4, 0]];
+    for (const [x, y] of SIDES) {
+      const p = charged(turnedOver([...upper, ...lower], [[10.5, 8, 14.5, 8], [27.8, 8, 31.8, 8], [12.5, 0, 16.5, 0], [30.8, 0, 34.8, 0]], [[8.5, 8], [22.3, 8], [40.7, 8]], x, y), { C: -1, D: 1, G: 1, H: -1, K: 1, L: -1 });
+      expect([taken(p), saidOf(p)], `${x}, ${y}`).toEqual([["A + B > C + D", "C + D + E > F + G + H", "I + J > M", "M + N > O"], ["", "", "either N", ""]]);
     }
   });
 });
