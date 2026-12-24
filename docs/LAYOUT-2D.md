@@ -3126,6 +3126,15 @@ open the same way for both kinds.
   so one choice is one drawing whichever way it was asked. The door
   never asks who called.
 
+- **The rest of the page is as it was.** What is drawn out of a label takes
+  ids free on the whole page (`From.ids`, chem/cleanUp `freeIdsOf`), one
+  run of them for all the structures laid out in one step: the first id
+  free in the structure alone may be an atom of the one beside it, which
+  would be moved with it, its arrows laid again. A structure on the page
+  cannot be given to the door without them. And each way of asking hands
+  the page the labels that were drawn out with the layout, so that *Draw
+  flat* and a conversation's `clean_up` draw what the key draws.
+
 - **What its drawing is held to.** The stereochemistry as it was drawn or
   given (`chem/engineLayout.ts`, `relayoutFrom`), and the atoms: as many of
   each element and of each isotope as before, an H drawn or not, a label as

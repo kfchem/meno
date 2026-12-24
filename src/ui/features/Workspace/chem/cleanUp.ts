@@ -554,6 +554,12 @@ async function partTurned(model: Model, piece: Model, chosen: readonly number[],
 /** A part that could not be cleaned up alone, and why: said as it is, a sentence of its own. */
 class PartRefused extends Error {}
 
+/** The ids free on a page, from the next on: one for all the structures drawn anew in one step, moved on past each id one of them takes. */
+export type FreeIds = { next: number };
+
+/** The ids free on `page`, for what is drawn out of the labels of the structures drawn anew there in one step (`From.ids`). */
+export const freeIdsOf = (page: { nextId: number }): FreeIds => ({ next: page.nextId });
+
 /**
  * Where a structure laid out afresh comes from (docs/LAYOUT-2D.md, *One door*) - what there is to read of it, and nothing else. A
  * drawing on the page (`kind` "drawn"): what *Expand abbreviation* has just drawn out of a label (`expanded`) is left drawn out. One
@@ -561,17 +567,16 @@ class PartRefused extends Error {}
  * its size): what its source gives of its configuration (`given`), the double bonds its text leaves open (`open`), whether its forms
  * are a drawing nobody made (`asNew`: a four-bond metal's cross or X is not kept - docs/LAYOUT-2D.md, *A metal with four bonds* - but
  * laid out as from a SMILES), and of such a drawing the metals, by id, whose arrangement its input gave (`arranged`: their donors kept
- * opposite each other as it has them, and not marked as not given). `ids`: where the ids of what it draws out of the drawing's labels
- * begin - the page's first free one, shared by the structures of one Clean-up, so that none takes another's; else the structure's own.
+ * opposite each other as it has them, and not marked as not given). A structure on the page never goes without the page's free ids (`ids`,
+ * `freeIdsOf`): what is drawn out of its labels takes them, for its own first free one may be an atom of the structure beside it. One not
+ * on the page yet has its own alone.
  */
-export type From = {
-  kind: "drawn" | "new";
+export type From = ({ kind: "drawn"; ids: FreeIds } | { kind: "new"; ids?: undefined }) & {
   expanded?: ReadonlySet<number>;
   given?: Given;
   open?: OpenDoubles;
   asNew?: boolean;
   arranged?: ReadonlySet<number>;
-  ids?: { next: number };
   /** Not drawn yet: Meno's own reading of a SMILES, its atoms where nothing has put them, all it states given (engineLayout `layoutJob`'s `unplaced`). */
   unplaced?: boolean;
   /**
@@ -753,7 +758,7 @@ async function laidAfresh(part: Model, from: From, options: CleanUpOptions, styl
   //  written again only where the rules write it - but where every label is to be kept as written)
   // (one an atom map standing on the page was made of, left as it is: drawn out, the map would stand no more)
   const stays = marked.model.atoms.filter((a) => from.tied?.mapped.has(a.id) && labelJudged(a)).map((a) => a.id);
-  const page = options.labels === "kept" ? { model: marked.model, out: [] } : await labelsOut(marked.model, from.ids ?? { next: nextFree(marked.model) }, style, new Set(stays));
+  const page = options.labels === "kept" ? { model: marked.model, out: [] } : await labelsOut(marked.model, from.kind === "drawn" ? from.ids : freeIdsOf({ nextId: nextFree(marked.model) }), style, new Set(stays));
   const m = page.model;
   // (a label written again as it was - its group, in its words, where it stood - is that label as it was, nothing of it changed; but
   //  where every group is to be drawn out)
@@ -872,7 +877,7 @@ function groupsHeld(m: Model, held: ReturnType<typeof heldDrawn>, free: readonly
  * abbreviation* draws one out (document `expandAbbreviation`), its new atoms and bonds taking their ids on from `ids` - which it moves
  * on past them - and each label so drawn out. A label Meno cannot draw out stays.
  */
-async function labelsOut(m: Model, ids: { next: number }, style: DrawingStyle | undefined, stays: ReadonlySet<number>): Promise<{ model: Model; out: LabelOut[] }> {
+async function labelsOut(m: Model, ids: FreeIds, style: DrawingStyle | undefined, stays: ReadonlySet<number>): Promise<{ model: Model; out: LabelOut[] }> {
   let doc: WorkspaceDocument = { ...emptyWorkspaceDocument(), model: m, nextId: ids.next };
   const out: LabelOut[] = [];
   for (const a of m.atoms) {
@@ -1389,8 +1394,7 @@ export async function cleanUp(
   const bondNamed = typeof options.wayRound === "object" ? options.wayRound : null;
   const ofBond = (part: Model) => (bondNamed && part.bonds.some((b) => b.id === bondNamed.bond) ? bondNamed : null);
   if (bondNamed && !parts.some(ofBond)) throw new Error(BOND_NOT_CLEANED);
-  // (the ids of what is drawn out of labels, from the page's first free one: each structure's its own)
-  const ids = { next: store.getState().nextId };
+  const ids = freeIdsOf(store.getState());
   // (and each H something on the page refers to drawn again, the same atom: what refers to it still does - and no group written that
   //  would take away what an arrow, an orbital, a ring's fill or an atom map names)
   const { referred, tied } = tiesOf(store.getState());
@@ -1693,7 +1697,8 @@ export async function laidOut(
   const whole = drawnModel(await drawnAfresh(model, { kind: "new", given, open, asNew, arranged, ...(unplaced ? { unplaced } : {}) }, PLACED, style));
   if (piecesOf(whole).length < 2) return whole;
   // (each piece read from the drawing just made, as the key reads it - what was given is drawn there)
-  const pieces = await Promise.all(fragmentsOf(whole, false).map((ids) => drawnAfresh(partOf(whole, ids), { kind: "drawn" }, PLACED, style)));
+  const ids = freeIdsOf({ nextId: nextFree(whole) });
+  const pieces = await Promise.all(fragmentsOf(whole, false).map((atoms) => drawnAfresh(partOf(whole, atoms), { kind: "drawn", ids }, PLACED, style)));
   return relayout({ ...emptyWorkspaceDocument(), model: whole, nextId: nextFree(whole) }, allOf(pieces.map((p) => p.change))).model;
 }
 

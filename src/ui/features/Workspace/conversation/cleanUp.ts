@@ -20,7 +20,7 @@ import { mappedSteps, stepsHolding } from "../chem/alikeAcross";
 import { cleanUp, CleanUpRefused, failureSaid, fragmentsHolding, NotAllAsAsked, partSelected, type CleanUpPage } from "../chem/cleanUp";
 import { cleanUpRowsAt } from "../chem/cleanUpRows";
 import { listSaid } from "../chem/nameLookup";
-import type { Relayout, WorkspaceDocument, WrittenAsLabel } from "../document";
+import type { LabelDrawnOut, Relayout, WorkspaceDocument, WrittenAsLabel } from "../document";
 import { readsOtherwise, type Changed, type PageCalls, type Planned } from "./change";
 import { no, notThere, readsOf } from "./deleteMoveTurn";
 import { inScope, structureHolding, type InScope, type Scope } from "./scope";
@@ -41,10 +41,11 @@ export const CLEAN_UP_OPTIONS_SAID = (() => {
 export const CLEAN_UP_FIELDS = CLEAN_UP_ROWS.map((r) => `"${r.field}"`).join(", ");
 
 /**
- * What `clean_up` will do, planned: the one page call Clean-up ends in, as it would make it; the atoms of every structure it lays
- * out, and of those it lays out by a part; and what it left as drawn, in its own words.
+ * What `clean_up` will do, planned: the one page call Clean-up ends in, as it would make it - the layout, the groups written by
+ * name, and the labels drawn out to judge them; the atoms of every structure it lays out, and of those it lays out by a part; and what
+ * it left as drawn, in its own words.
  */
-export type CleanUpPlan = { change: Relayout; labels: readonly WrittenAsLabel[]; atoms: number[]; byPart: number[]; left?: { said: string; atoms: readonly number[] } };
+export type CleanUpPlan = { change: Relayout; labels: readonly WrittenAsLabel[]; drawnOut: readonly LabelDrawnOut[]; atoms: number[]; byPart: number[]; left?: { said: string; atoms: readonly number[] } };
 
 /** A Clean-up's words without the full stop that ends them: a refusal's first sentence. */
 const sentence = (said: string) => said.replace(/\.$/, "");
@@ -107,7 +108,7 @@ export async function planCleanUp(page: WorkspaceDocument, scope: Scope, args: R
   //  reaching past it is: conversation/reach)
   const reaction = options.reaction === "alike" ? stepsHolding(mappedSteps(page.model, page.arrows, page.pluses), structures.flatMap((f) => [...f])).flatMap((st) => [...st.before, ...st.after].flat()) : [];
   // (Clean-up itself, as the person's runs: on the page as it is, its one page call kept to be made in the change set)
-  let kept: { change: Relayout; labels: readonly WrittenAsLabel[] } | null = null;
+  let kept: Pick<CleanUpPlan, "change" | "labels" | "drawnOut"> | null = null;
   const onPage: CleanUpPage = {
     getState: () => ({
       model: page.model,
@@ -119,8 +120,8 @@ export async function planCleanUp(page: WorkspaceDocument, scope: Scope, args: R
       relations: page.relations ?? [],
       structureMaps: page.structureMaps ?? [],
       ringFills: page.ringFills ?? {},
-      relayout: (change, labels = []) => {
-        kept = { change, labels };
+      relayout: (change, labels = [], drawnOut = []) => {
+        kept = { change, labels, drawnOut };
       },
     }),
   };
@@ -133,7 +134,7 @@ export async function planCleanUp(page: WorkspaceDocument, scope: Scope, args: R
     else if (!(e instanceof CleanUpRefused)) return no(sentence(failureSaid(e) ?? "The structure changed while it was being cleaned up, so nothing was moved"), "", CLEAN_UP_EXAMPLE);
     else left = { said: e.message, atoms: e.atoms };
   }
-  const made = kept as { change: Relayout; labels: readonly WrittenAsLabel[] } | null;
+  const made = kept as Pick<CleanUpPlan, "change" | "labels" | "drawnOut"> | null;
   if (!made) {
     if (left) return nothingMoved(s, structures.flatMap((f) => [...f]), left);
     return structures.some((f) => page.model.bonds.some((b) => f.has(b.a) && f.has(b.b)))
@@ -142,7 +143,7 @@ export async function planCleanUp(page: WorkspaceDocument, scope: Scope, args: R
   }
   // (and, drawn alike across the arrow, every structure of the reaction, cleaned up with them)
   const all = [...new Set([...structures.flatMap((f) => [...f]), ...(reaction.length ? fragmentsHolding(page.model, reaction, false).flatMap((f) => [...f]) : [])])];
-  return { ok: true, plan: { change: made.change, labels: made.labels, atoms: all, byPart: byPart.flatMap((f) => [...f]), ...(left ? { left } : {}) } };
+  return { ok: true, plan: { ...made, atoms: all, byPart: byPart.flatMap((f) => [...f]), ...(left ? { left } : {}) } };
 }
 
 /**
@@ -154,7 +155,7 @@ export async function planCleanUp(page: WorkspaceDocument, scope: Scope, args: R
 export function makeCleanUp(d: () => WorkspaceDocument, calls: PageCalls, scope: Scope, p: CleanUpPlan): Changed {
   const before = d();
   const readBefore = readsOf(before, inScope(before, scope), p.atoms);
-  calls.relayout(p.change, p.labels);
+  calls.relayout(p.change, p.labels, p.drawnOut);
   const after = d();
   const s = inScope(after, scope);
   if (after.model === before.model) return p.left ? nothingMoved(s, p.atoms, p.left) : { ok: false, why: "It is drawn so already: nothing was moved" };
