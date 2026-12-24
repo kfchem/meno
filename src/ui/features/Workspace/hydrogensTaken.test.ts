@@ -382,6 +382,10 @@ describe("which H goes along with the atom it is on", () => {
     const held = page({ atoms: [...bridged.atoms, atom(7, "O", 1.6, -1.2)], bonds: [...bridged.bonds, bond(16, 6, 7, { hydrogen: true } as never)] });
     held.pick([1, 5]);
     expect(taken(held).copied).toEqual([1, 5, 6]);
+    // (nor is an alcohol's H, held to the centre by one, the centre's)
+    const holding = page({ atoms: [...bridged.atoms, atom(7, "O", 1.6, -1.2), atom(8, "H", 1.1, -0.8)], bonds: [...bridged.bonds, bond(16, 7, 8), bond(17, 8, 1, { hydrogen: true } as never)] });
+    holding.pick([1, 5]);
+    expect(taken(holding)).toEqual({ copied: [1, 5, 6], cut: [1, 5, 6], moved: [1, 5, 6] });
   });
 
   it("not the H of a metal, nor the other H of H2", () => {
