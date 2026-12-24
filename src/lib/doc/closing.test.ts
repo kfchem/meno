@@ -223,6 +223,22 @@ describe("closing Meno's window", () => {
     expect(did.slice(-3)).toEqual(["stops the jobs of a", "shows nothing", "left: discarded"]);
   });
 
+  it("asks nothing more about a tab it has saved whose jobs alone went on while the next was being saved", async () => {
+    const { w, closing, did, askedAbout, jobWentOn, change } = windowWith("a", "b");
+    const saves = w.save;
+    w.save = async (id) => {
+      if (id === "b") {
+        change("a");
+        jobWentOn.add("a");
+      }
+      return saves(id);
+    };
+    closing.asked();
+    await closing.save();
+    expect(askedAbout).toEqual([["a", "b"]]);
+    expect(did.slice(-4)).toEqual(["saves a", "saves b", "shows nothing", "left: saved"]);
+  });
+
   it("stops no job of a tab let go of that was saved after all: its file names them", async () => {
     const { closing, did, jobWentOn, change } = windowWith("b");
     const save = saveOf("C:/w/figure.png");
