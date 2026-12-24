@@ -579,8 +579,152 @@ describe("a group bonded out by several of its atoms", () => {
     }
   });
 
+  // (how long the longest bond of the group under the label is, set beside what it was)
+  const larger = (now: Model, was: Model, label: number) => {
+    const longest = (m: Model) => {
+      const g = m.atoms.find((a) => a.id === label)!.abbrev!;
+      return Math.max(...g.bonds.map((b) => Math.hypot(g.atoms[b.a1].x - g.atoms[b.a2].x, g.atoms[b.a1].y - g.atoms[b.a2].y)));
+    };
+    return longest(now) / longest(was);
+  };
+  const around = (steps: number) => Array.from({ length: steps }, (_, k) => (2 * Math.PI * k) / steps).map((t) => [Math.cos(t), Math.sin(t)] as const);
+
+  it.each([
+    ...SEVERAL,
+    { smiles: "C/C=C/C=C/C", known: "E E", inside: [2, 3], points: [2, 3] },
+    { smiles: "CC[C@H](C)OC", known: "", inside: [2, 3], points: [2, 2] },
+    { smiles: "CC[C@H](C)OC", known: "", inside: [2, 3, 4], points: [2, 4] },
+    { smiles: "C[C@H](F)[C@H](Cl)CC", known: "", inside: [1, 2, 3, 4], points: [1, 3] },
+    { smiles: "C[C@H](F)[C@H](Cl)CC", known: "", inside: [1, 3], points: [1, 1, 3, 3] },
+    { smiles: "CC[C@](C)(F)OC", known: "", inside: [2, 3], points: [2, 2, 2] },
+  ])("$smiles, atoms $inside: carried over what is beside it and back, in one drag or in two, all is as it was", async (s) => {
+    const { held, label } = await heldIn(s);
+    const beside = held.bonds.flatMap((b) => (b.a === label.id ? [b.b] : b.b === label.id ? [b.a] : []));
+    for (const who of held.atoms.filter((a) => a === label || beside.includes(a.id))) {
+      for (const [dx, dy] of around(12)) {
+        const at = (part: number) => ({ id: who.id, x: who.x + dx * LENGTH * part, y: who.y + dy * LENGTH * part });
+        const [there, back] = [Array.from({ length: 12 }, (_, k) => (k + 1) / 12), Array.from({ length: 12 }, (_, k) => (11 - k) / 12)];
+        const what = `${who.el} (${dx.toFixed(2)}, ${dy.toFixed(2)})`;
+        const p = page(held);
+        for (const part of [...there, ...back]) p.g().moveAtoms([at(part)], "drag");
+        expect(p.model(), what).toEqual(held);
+        const q = page(held);
+        for (const part of there) q.g().moveAtoms([at(part)], "there");
+        const away = q.model();
+        for (const part of back) q.g().moveAtoms([at(part)], "back");
+        expect(q.model(), `${what}, in two drags`).toEqual(held);
+        // (undone and gone back anew, by the atom's own move)
+        q.doc.undo();
+        expect(q.model()).toBe(away);
+        q.g().moveAtom(who.id, who.x, who.y);
+        expect(q.model(), `${what}, undone and gone back again`).toEqual(held);
+      }
+    }
+  });
+
+  it("read from where the last thing done to it left it, once a Clean-up or a call has come between", async () => {
+    const { drawn, held, label } = await heldIn(SEVERAL[0]);
+    for (const between of ["Clean-up", "call"]) {
+      const p = page(held);
+      p.g().moveAtoms([{ id: label.id, x: label.x + 0.4 * LENGTH, y: label.y }], "first");
+      if (between === "Clean-up") await cleanUp(p.store, undefined, { ...CLEAN_UP_DEFAULTS, labels: "kept" });
+      else p.g().moveDrawn(new Set([label.id]), { x: 0, y: 0.4 * LENGTH });
+      const from = p.model();
+      const l = from.atoms.find((a) => a.id === label.id)!;
+      expect(saidOf(from), between).toEqual(asKnown("E", drawn));
+      for (const [dx, dy] of around(12)) {
+        for (const part of [0.5, 1, 0.5, 0]) p.g().moveAtoms([{ id: l.id, x: l.x + dx * LENGTH * part, y: l.y + dy * LENGTH * part }], `drag ${dx} ${dy}`);
+        expect(p.model(), between).toEqual(from);
+      }
+    }
+  });
+
+  it("what a drag settles as it ends is no other act: the next one is read with it still. A move a call makes is read by itself", async () => {
+    const { held, label } = await heldIn(SEVERAL[0]);
+    // (two bonds beside it, one said to go behind the other, which it does not cross: said no more once a move ends)
+    const [atom, bond] = [held.atoms.find((a) => !a.abbrev)!, held.bonds[0]];
+    const by = (id: number, x: number) => ({ ...atom, id, el: "C", x, y: 12 });
+    const m: Model = {
+      atoms: [...held.atoms, by(90, 0), by(91, 1.8), by(92, 5), by(93, 6.8)],
+      bonds: [...held.bonds, { ...bond, id: 90, a: 90, b: 91, behind: [91] }, { ...bond, id: 91, a: 92, b: 93 }],
+    };
+    for (const [dx, dy] of around(12)) {
+      const p = page(m);
+      for (let k = 1; k <= 12; k++) p.g().moveAtoms([{ id: label.id, x: label.x + (dx * LENGTH * k) / 12, y: label.y + (dy * LENGTH * k) / 12 }], "there");
+      const gone = p.model();
+      p.g().settleMove("there", new Set(m.atoms.map((a) => a.id)));
+      const away = p.model();
+      expect(away).not.toBe(gone);
+      p.g().moveAtoms([{ id: label.id, x: label.x, y: label.y }], "back");
+      expect(p.model().atoms, `(${dx.toFixed(2)}, ${dy.toFixed(2)})`).toEqual(m.atoms);
+      p.doc.undo();
+      expect(p.model()).toBe(away);
+      const alone = page(structuredClone(away));
+      for (const q of [p, alone]) q.g().moveDrawn(new Set([label.id]), { x: -dx * LENGTH, y: -dy * LENGTH });
+      expect(p.model(), `(${dx.toFixed(2)}, ${dy.toFixed(2)}), by a call`).toEqual(alone.model());
+    }
+  });
+
+  it.each([
+    { smiles: "C/C=N\\N=C/C=C\\C=N\\OC", inside: [3, 4, 5, 6, 7], points: [3, 7] },
+    { smiles: "C/C(Cl)=C(/C)CC(F)Cl", inside: [3, 4, 5, 6], points: [3, 6, 6] },
+  ])("$smiles: two atoms beside its label that come near each other, or were: the group is not flung off the page", async (s) => {
+    const { drawn, held, label } = await heldIn({ ...s, known: "" });
+    const known = saidByNumbers(blockOf(drawn));
+    expect(saidOf(held)).toEqual(asKnown(known, drawn));
+    const seen = async (m: Model, what: string) => {
+      expect(larger(m, held, label.id), what).toBeLessThan(4.01);
+      expect(larger(m, held, label.id), what).toBeGreaterThan(0.124);
+      const file = writeMolfile(m, { version: "V2000" });
+      expect(saidByNumbers(writeMolfile(await opened(file))), what).toBe(saidByNumbers(file));
+    };
+    // (none of them ends on another atom, where nothing tells a side)
+    for (const who of held.atoms) for (const [dx, dy] of around(24)) for (const far of [0.65, 0.85, 0.95, 1.35]) {
+      const p = page(held);
+      p.g().moveAtoms([{ id: who.id, x: who.x + dx * far * LENGTH, y: who.y + dy * far * LENGTH }], "drag");
+      await seen(p.model(), `${who.el}${who.id} (${dx.toFixed(2)}, ${dy.toFixed(2)}) by ${far}`);
+    }
+    for (let some = 1; some < 2 ** held.atoms.length - 1; some++) {
+      const p = page(held);
+      p.g().turnOver(new Set(held.atoms.filter((_, k) => some & (1 << k)).map((a) => a.id)), "vertical");
+      await seen(p.model(), `${some} turned over`);
+    }
+    const p = page(held);
+    await cleanUp(p.store, undefined, { ...CLEAN_UP_DEFAULTS, labels: "kept" });
+    await seen(p.model(), "cleaned up");
+    expect(saidOf(p.model())).toEqual(asKnown(known, drawn));
+  });
+
+  it("an atom beside its label is not put where only a group many times smaller would say what it said: nothing moves", async () => {
+    const { held, label } = await heldIn({ smiles: "CC/C(C)=N\\OC", known: "Z", inside: [2, 3], points: [2, 2] });
+    const [n] = held.atoms.filter((a) => a.el === "N");
+    const c = held.atoms.find((a) => a !== n && a.id !== label.id && held.bonds.some((b) => (b.a === label.id && b.b === a.id) || (b.b === label.id && b.a === a.id)))!;
+    let stayed = 0;
+    for (const [dx, dy] of around(24)) {
+      const to = [{ id: n.id, x: c.x + 0.05 * dx, y: c.y + 0.05 * dy }];
+      const p = page(held);
+      const words = p.g().addCaption("words", 0, 9);
+      const before = p.doc.getState();
+      p.g().moveAtoms(to, "drag", { captions: [{ id: words, x: 5, y: 5 }] });
+      const now = p.model();
+      expect(larger(now, held, label.id)).toBeGreaterThan(0.124);
+      const [q, r] = [page(held), page(held)];
+      q.g().moveAtom(n.id, to[0].x, to[0].y);
+      r.g().turnMolecules3d([], "turn", to);
+      expect(q.model()).toEqual(now);
+      expect(r.model()).toEqual(now);
+      if (now !== held) continue;
+      stayed++;
+      expect(p.doc.getState()).toBe(before);
+      // (and the drag goes on from there)
+      p.g().moveAtoms([{ id: n.id, x: n.x + 0.2, y: n.y }], "drag");
+      expect(saidByNumbers(writeMolfile(p.model()))).toBe("Z");
+    }
+    expect(stayed).toBeGreaterThan(0);
+  });
+
   it("a group drawn beside it carried across the label's double bond makes the other isomer, as with atoms drawn", async () => {
-    for (const [s, other] of [[SEVERAL[0], "Z"], [SEVERAL[1], "E"], [SEVERAL[3], "Z"]] as const) {
+    for (const [s, other] of [[SEVERAL[0], "Z"], [SEVERAL[1], "E"]] as const) {
       const { held, label } = await heldIn(s);
       const [methyl, carbon] = [0, 1].map((k) => held.atoms.find((a) => a.id === held.atoms[k].id)!);
       const [ux, uy] = [label.x - carbon.x, label.y - carbon.y];
@@ -591,6 +735,15 @@ describe("a group bonded out by several of its atoms", () => {
       expect(saidByNumbers(blockOf(expanded(p.model()))), s.smiles).toBe(other);
       expect(keyOf(p.model()), s.smiles).toBe(keyOf(expanded(p.model())));
     }
+    // (with the double bond itself under the label, nothing on the page shows which side of it the group is on)
+    const { drawn, held, label } = await heldIn(SEVERAL[3]);
+    const [methyl, oxygen] = [held.atoms.find((a) => a.el === "C" && a !== label && held.bonds.some((b) => [b.a, b.b].includes(a.id) && [b.a, b.b].includes(label.id)))!, held.atoms.find((a) => a.el === "O")!];
+    const [ux, uy] = [oxygen.x - label.x, oxygen.y - label.y];
+    const along = ((methyl.x - label.x) * ux + (methyl.y - label.y) * uy) / (ux * ux + uy * uy);
+    const p = page(held);
+    p.g().moveAtoms([{ id: methyl.id, x: 2 * (label.x + along * ux) - methyl.x, y: 2 * (label.y + along * uy) - methyl.y }], "drag");
+    expect(p.model()).not.toEqual(held);
+    expect(saidOf(p.model())).toEqual(asKnown("E", drawn));
   });
 
   it.each(SEVERAL)("$smiles: Clean-up with labels kept as written says what it said", async (s) => {

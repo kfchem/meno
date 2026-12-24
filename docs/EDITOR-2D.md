@@ -5403,9 +5403,11 @@ lipids each have their own way of being drawn, which it should know.
        stated its centre was laid elsewhere. A group with two ways out or
        more, or one whose label stands at another of its atoms than the
        bond leaves by, is fixed by all the atoms beside its label: turned
-       with another of its bonds, or as long as they are apart now, and
-       where two of its ends ask for two things, a part of it turned over
-       about one of its bonds. A way that says it but is read poorly - at
+       with another of its bonds, or as long as they are apart now - less
+       than four times its size and more than an eighth of it, two of them
+       that nearly coincide being no measure of it - and where two of its
+       ends ask for two things, a part of it turned over about one of its
+       bonds. A way that says it but is read poorly - at
        an end of a double bond another bond in line with it, or two to one
        side of it; an atom of the group on one beside the label - is taken
        only where the next few give no better. A label bonded to such a
@@ -5431,7 +5433,15 @@ lipids each have their own way of being drawn, which it should know.
        bond and each centre says what it said. Where the label stands at
        another atom of the group than the bond leaves by, the page does
        not show on which side of that bond a thing lies, and what was said
-       holds.
+       holds. Moves by hand one after another - the frames of a drag, a
+       drag and the next - are read as one, from the drawing the first of
+       them began from, for as long as nothing else is done to the drawing
+       (`store/handMoves.ts`): on the way an end of a double bond may go
+       straight on, where nothing is said, and a label dragged away and
+       back is as it was. A move a conversation makes is read by itself.
+       Atoms that only a group of a size it is never made could follow -
+       one put within about a third of a bond of another, both beside the
+       label - stay where they are.
      - *Expand abbreviation* looks for room by turning the group about its
        bond, and takes a place only where the group still says what it
        said. The groups of the labels beside it stay as they lie

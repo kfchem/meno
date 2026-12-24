@@ -457,7 +457,7 @@ export function makeMove(d: () => WorkspaceDocument, calls: PageCalls, scope: Sc
     if (flow) calls.settleFrames(before);
   } else {
     const gesture = `conversation-move-${++moves}`;
-    calls.moveAtoms(p.places!, gesture);
+    calls.moveAtoms(p.places!, gesture, undefined, true);
     calls.settleMove(gesture, moving);
   }
   const after = d();
