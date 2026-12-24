@@ -239,11 +239,14 @@ export function linkOf(m: Pick<Molecule3D, "drawnFrom" | "drawnAs">, model: Mode
  * A molecule in 3D pasted with its drawing - all of it, or some - tied to
  * the pasted drawing's atoms, which `idOf` renames: still its drawing's if it
  * was in what was copied (`part`), or changed if only some of that came;
- * tied to nothing where none of its drawing came with it.
+ * tied to nothing where none of its drawing came with it. What its drawing
+ * says is read from the drawing as it lies `pasted`, with all a bond names
+ * renamed: a metal's bond to a ring names the ring's atoms.
  */
 export function relinked<M extends Pick<Molecule3D, "drawnFrom" | "drawnAs">>(
   m: M,
   part: Model,
+  pasted: Model,
   idOf: (id: number) => number | undefined,
 ): M {
   if (!m.drawnFrom) return m;
@@ -253,9 +256,5 @@ export function relinked<M extends Pick<Molecule3D, "drawnFrom" | "drawnAs">>(
     return rest as M;
   }
   if (linkOf(m, part) !== "live") return { ...m, drawnFrom };
-  const renamed: Model = {
-    atoms: part.atoms.map((a) => ({ ...a, id: idOf(a.id) ?? a.id })),
-    bonds: part.bonds.map((b) => ({ ...b, a: idOf(b.a) ?? b.a, b: idOf(b.b) ?? b.b })),
-  };
-  return { ...m, drawnFrom, drawnAs: signatureOf(renamed, drawnFrom.filter((id): id is number => id != null)) };
+  return { ...m, drawnFrom, drawnAs: signatureOf(pasted, drawnFrom.filter((id): id is number => id != null)) };
 }
