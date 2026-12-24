@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { KeptJobFile } from "../../../../lib/jobs";
-import { JOB_FILE_MEDIA, menoFileBytes, MOST_FILE, MOST_WORKSPACE_FILE, readMenoFile } from "../../../../lib/doc/menoFile";
-import type { WorkflowStep } from "../store/types";
+import type { JobFolderFiles, KeptJobFile, UnreadJobFile } from "../../../../lib/jobs";
+import { JOB_FILE_MEDIA, menoFileBytes, MOST_WORKSPACE_FILE, readMenoFile } from "../../../../lib/doc/menoFile";
+import type { KeptJob, WorkflowStep } from "../store/types";
 import { readFileSync } from "node:fs";
-import { heldJobFile, heldJobSource, holdJobFilesOf, jobsOfStep, jobsToKeep, sendPieces, showFilesSaid, sizeAsk, takesPast, withKeptJobs } from "./keptJobs";
+import { clearableJobs, heldJobFile, heldJobSource, holdJobFilesOf, jobFilesEarlierSaid, jobsNamedBy, jobsOfStep, jobsToKeep, sendPieces, showFilesSaid, sizeAsk, takesPast, withKeptJobs, type JobsKept } from "./keptJobs";
 
 const J1 = "0b6f5c1e-0000-4000-8000-000000000001";
 const J2 = "0b6f5c1e-0000-4000-8000-000000000002";
@@ -17,6 +17,8 @@ const folder = (tag: "a" | "b"): KeptJobFile[] => [
   { name: "work/job.tmp", size: 5000, sha256: sha(tag), deflated: 4000, role: "raw" },
   { name: "log.txt", size: 10, sha256: sha("f"), deflated: 8, role: "log" },
 ];
+/** A job's folder on this computer, giving `files` - and `unread`, there but not to be read. */
+const here = (files: KeptJobFile[], unread: UnreadJobFile[] = []): JobFolderFiles => ({ files, unread });
 
 const step = (id: number, jobs: string[], more: Partial<WorkflowStep> = {}): WorkflowStep => ({
   id,
@@ -30,7 +32,7 @@ const step = (id: number, jobs: string[], more: Partial<WorkflowStep> = {}): Wor
 describe("what a save keeps of the steps' jobs", () => {
   it("keeps every file of a job on this computer, each once however many jobs share it, and says about how much each step adds", async () => {
     const steps = [step(1, [J1]), step(2, [J2])];
-    const kept = await jobsToKeep(steps, async (j) => folder(j === J1 ? "a" : "b"));
+    const kept = await jobsToKeep(steps, async (j) => here(folder(j === J1 ? "a" : "b")));
     expect(kept.records.get(J1)).toEqual({ job: J1, files: folder("a").map(({ deflated: _, ...f }) => f) });
     // (the output and the log alike in both jobs: listed and added once)
     expect(kept.appended.map((a) => [a.job, a.name])).toEqual([
@@ -43,16 +45,15 @@ describe("what a save keeps of the steps' jobs", () => {
     ]);
     expect(kept.listed.every((f) => f.media === JOB_FILE_MEDIA)).toBe(true);
     expect(kept.steps).toEqual([
-      { step: 1, bytes: 60 + 200 + 4000 + 8 },
-      { step: 2, bytes: 60 + 4000 },
+      { step: 1, bytes: 60 + 200 + 4000 + 8, files: 4 },
+      { step: 2, bytes: 60 + 4000, files: 2 },
     ]);
     expect(kept.bytes).toBe(4268 + 4060);
     expect(kept.adds).toBe(4268 + 4060);
-    expect(kept.largest).toBe(5000);
   });
 
   it("with Don't keep raw outputs, keeps what a job was given, what was read back and its logs, and names each file left out with its size", async () => {
-    const kept = await jobsToKeep([step(1, [J1], { keepRaw: false })], async () => folder("a"));
+    const kept = await jobsToKeep([step(1, [J1], { keepRaw: false })], async () => here(folder("a")));
     expect(kept.records.get(J1)!.files.map((f) => f.name)).toEqual(["work/job.inp", "work/job.out", "log.txt"]);
     expect(kept.records.get(J1)!.left).toEqual([{ name: "work/job.tmp", size: 5000, why: "raw" }]);
     expect(kept.appended.map((a) => a.name)).not.toContain("work/job.tmp");
@@ -61,7 +62,11 @@ describe("what a save keeps of the steps' jobs", () => {
   it("keeps the jobs of the runs a step keeps as well as its last, whatever was kept of their results", async () => {
     const s = step(1, [J1], { runs: [{ at: 0, ok: true, said: "done", input: "in", kind: "optimise", jobs: [J2] }] });
     expect(jobsOfStep(s)).toEqual([J1, J2]);
-    const kept = await jobsToKeep([s], async () => folder("a"));
+    // (and every other place a step names one: its run under way, one held for Adopt, and those said of there)
+    const run = (...ids: string[]) => ({ at: 1, input: "in", options: {}, jobs: ids.map((id) => ({ id, entries: [0], reads: [] })) });
+    expect(jobsNamedBy(s)).toEqual([J1, J2]);
+    expect(jobsNamedBy({ ...s, running: { ...run("a"), adopted: { b: 1 } }, ran: { ...s.ran!, held: run("c", J1), unaccounted: ["d"], adopted: { e: 1 } } }).sort()).toEqual([J1, J2, "a", "b", "c", "d", "e"].sort());
+    const kept = await jobsToKeep([s], async () => here(folder("a")));
     expect([...kept.records.keys()]).toEqual([J1, J2]);
   });
 
@@ -87,7 +92,7 @@ describe("what a save keeps of the steps' jobs", () => {
       job: J3,
       files: [{ name: "work/job.out", sha256: sha("1"), size: 3, role: "read" }],
       left: [
-        { name: "work/gone.bin", size: 7, why: "not had" },
+        { name: "work/gone.bin", size: 7, why: "not had", gone: true, sha256: sha("2"), role: "raw" },
         { name: "work/big.tmp", size: 9, why: "raw" },
       ],
     });
@@ -95,6 +100,233 @@ describe("what a save keeps of the steps' jobs", () => {
     expect(sent).toEqual([{ save: kept.staged, sha256: sha("1"), bytes: new Uint8Array([1, 2, 3]) }]);
     expect(kept.appended).toEqual([{ sha256: sha("1"), job: J3, name: "work/job.out", staged: kept.staged }]);
     expect(kept.listed.map((f) => [f.sha256, f.media])).toEqual([[sha("1"), JOB_FILE_MEDIA]]);
+  });
+
+  describe("where a job's folder is here, but does not give all of what the file opened kept of it", () => {
+    const [input, output, scratch, log] = folder("a").map(({ deflated: _, ...f }) => f);
+    const opened = (more: Partial<WorkflowStep> = {}): WorkflowStep => {
+      const s = step(1, [J1], more);
+      s.ran!.kept = [{ job: J1, files: [input, output, scratch, log] }];
+      return s;
+    };
+    const without = (...names: string[]) => folder("a").filter((f) => !names.includes(f.name));
+    /** Found by Meno in the file opened, every one; and what was asked for, by name. */
+    const inTheFile = () => {
+      const names: string[] = [];
+      return { names, where: async (asked: readonly { name: string }[]): Promise<({ from: string } | null)[]> => (names.push(...asked.map((a) => a.name)), asked.map(() => ({ from: "/work/opened.meno" }))) };
+    };
+    const save = (s: WorkflowStep, there: JobFolderFiles | null, where = inTheFile().where, saved?: ReadonlyMap<string, KeptJob>) => jobsToKeep([s], async () => there, () => null, where, undefined, saved);
+    const names = (k: JobsKept) => k.records.get(J1)!.files.map((f) => f.name).sort();
+    const every = ["log.txt", "work/job.inp", "work/job.out", "work/job.tmp"];
+
+    it("keeps an output thrown away in the folder, or that could not be read there, from that file - as it does where the folder is gone, and where the folder is empty", async () => {
+      const cannot: UnreadJobFile = { name: "work/job.out", size: 1000, role: "read" };
+      for (const [there, taken] of [
+        [here(folder("a")), []],
+        [here(without("work/job.out")), ["work/job.out"]],
+        [here(without("work/job.out"), [cannot]), ["work/job.out"]],
+        [here([]), ["work/job.inp", "work/job.out", "work/job.tmp", "log.txt"]],
+        [null, ["work/job.inp", "work/job.out", "work/job.tmp", "log.txt"]],
+      ] as const) {
+        const asked = inTheFile();
+        const k = await save(opened(), there, asked.where);
+        expect(names(k)).toEqual(every);
+        expect(k.records.get(J1)!.left).toBeUndefined();
+        expect(asked.names).toEqual(taken);
+        expect(k.appended.filter((a) => a.from).map((a) => [a.name, a.sha256, a.from])).toEqual(taken.map((n) => [n, folder("a").find((f) => f.name === n)!.sha256, "/work/opened.meno"]));
+        expect([k.notHad, k.lost]).toEqual([0, []]);
+        // (each listed and added once)
+        expect(k.listed).toHaveLength(4);
+        expect(k.appended).toHaveLength(4);
+      }
+    });
+
+    it("takes one its folder has no more from another job's folder that gives the same, looked for nowhere else, and kept once", async () => {
+      const asked = inTheFile();
+      const k = await jobsToKeep([opened(), step(2, [J2])], async (j) => here(j === J1 ? without("work/job.out") : folder("b")), () => null, asked.where);
+      expect(asked.names).toEqual([]);
+      expect(names(k)).toEqual(every);
+      expect(k.appended.filter((a) => a.sha256 === output.sha256)).toEqual([{ sha256: output.sha256, job: J2, name: "work/job.out" }]);
+      expect(k.listed.filter((f) => f.sha256 === output.sha256)).toHaveLength(1);
+      expect(k.notHad).toBe(0);
+      expect(clearableJobs(k)).toEqual([J2]);
+    });
+
+    it("takes a file changed in the folder since, and one new in it, from the folder", async () => {
+      const changed = folder("a").map((f) => (f.name === "work/job.out" ? { ...f, sha256: sha("9"), size: 7 } : f));
+      const asked = inTheFile();
+      const k = await save(opened(), here([...changed, { name: "work/new.out", size: 5, sha256: sha("8"), deflated: 5, role: "raw" }]), asked.where);
+      // (the one before asked for too, to be kept where the file has no room for the one there now)
+      expect(asked.names).toEqual(["work/job.out"]);
+      expect(names(k)).toEqual([...every, "work/new.out"].sort());
+      expect(k.records.get(J1)!.files.find((f) => f.name === "work/job.out")).toMatchObject({ sha256: sha("9"), size: 7 });
+    });
+
+    it("counts, and says, one kept as it was last kept while the folder's, changed since, could not be read - never where it is as large, or how large it is is not known", async () => {
+      const at = (size: number | null, more: Partial<WorkflowStep> = {}, where?: (asked: readonly { name: string }[]) => Promise<({ from: string } | null)[]>) =>
+        save(opened(more), here(without("work/job.out", "work/job.tmp"), [{ name: "work/job.out", size, role: "read" }, { name: "work/job.tmp", size: 1, role: "raw" }]), where);
+      const both = await at(9000);
+      expect(names(both)).toEqual(every);
+      expect([both.earlier, both.notHad]).toEqual([2, 0]);
+      expect(jobFilesEarlierSaid(both.earlier)).toBe("Saved, but 2 files of steps' jobs, changed since, could not be read: the workspace keeps the earlier ones.");
+      // (the scratch file alone: the output as large as it was, or its size not known - and an empty one is a size)
+      expect((await at(1000)).earlier).toBe(1);
+      expect((await at(null)).earlier).toBe(1);
+      expect((await at(0)).earlier).toBe(2);
+      // (left out by Don't keep raw outputs: not kept, so nothing earlier of it - the output's own said)
+      expect((await at(9000, { keepRaw: false })).earlier).toBe(1);
+      // (found nowhere: not had, and said so alone)
+      const nowhere = await at(9000, {}, async (asked) => asked.map(() => null));
+      expect([nowhere.earlier, nowhere.notHad]).toEqual([0, 2]);
+      expect((await save(opened(), here(folder("a")))).earlier).toBe(0);
+      expect(jobFilesEarlierSaid(0)).toBeNull();
+      expect(jobFilesEarlierSaid(1)).toBe("Saved, but 1 file of a step's job, changed since, could not be read: the workspace keeps the earlier one.");
+    });
+
+    it("names, and counts, one that could not be read and that no file ever kept - and one kept but found nowhere: never left out without a word", async () => {
+      const cannot: UnreadJobFile = { name: "work/other.out", size: 12, role: "read" };
+      const never = await save(step(1, [J1]), here(folder("a"), [cannot]));
+      expect(names(never)).toEqual(every);
+      expect(never.records.get(J1)!.left).toEqual([{ name: "work/other.out", size: 12, why: "not had" }]);
+      expect([never.notHad, never.lost]).toEqual([1, []]);
+      const nowhere = await save(opened(), here(without("work/job.out")), async (asked) => asked.map(() => null));
+      expect(names(nowhere)).toEqual(every.filter((n) => n !== "work/job.out"));
+      expect(nowhere.records.get(J1)!.left).toEqual([{ name: "work/job.out", size: 1000, why: "not had", gone: true, sha256: sha("e"), role: "read" }]);
+      expect([nowhere.notHad, nowhere.lost]).toEqual([1, [sha("e")]]);
+    });
+
+    it("keeps what the file kept of a folder that could not be looked through, and says one it kept nothing of", async () => {
+      const s = step(1, [J1]);
+      s.ran!.kept = [{ job: J1, files: [input, { name: "work/deep/a.out", sha256: sha("5"), size: 3, role: "read" }] }];
+      const folders: UnreadJobFile[] = [{ name: "work/deep", size: null, role: "raw", folder: true }, { name: "work/de", size: null, role: "raw", folder: true }];
+      const k = await save(s, here([folder("a")[0]], folders));
+      expect(names(k)).toEqual(["work/deep/a.out", "work/job.inp"]);
+      expect(k.records.get(J1)!.left).toEqual([{ name: "work/de", size: 0, why: "not had" }]);
+      expect(k.notHad).toBe(1);
+    });
+
+    describe("a folder in a job's folder that could not be looked through", () => {
+      const shut = (name: string): UnreadJobFile => ({ name, size: null, role: "raw", folder: true });
+      const sub: KeptJobFile[] = [
+        { name: "work/sub/run.out", size: 7, sha256: sha("7"), deflated: 5, role: "read" },
+        { name: "work/sub/run.tmp", size: 9, sha256: sha("9"), deflated: 6, role: "raw" },
+      ];
+      const all = [...folder("a"), ...sub];
+      const notHad = { name: "work/sub", size: 0, why: "not had" as const };
+      const leftOf = (k: Awaited<ReturnType<typeof save>>) => k.records.get(J1)!.left;
+
+      it("is had once it is: no longer named as left out, by that save or any after it, and its job's folder may go", async () => {
+        const ran = step(1, [J1]);
+        const denied = await save(ran, here(folder("a"), [shut("work/sub")]));
+        expect([leftOf(denied), denied.notHad, clearableJobs(denied)]).toEqual([[notHad], 1, []]);
+        const given = await save(ran, here(all), undefined, denied.records);
+        expect(names(given)).toEqual(all.map((f) => f.name).sort());
+        expect([leftOf(given), given.notHad, clearableJobs(given)]).toEqual([undefined, 0, [J1]]);
+        // (the same of a workspace opened, its file saying so - and once its job's folder has gone)
+        const opened = step(1, [J1]);
+        opened.ran!.kept = [denied.records.get(J1)!];
+        const again = await save(opened, here(all));
+        expect([leftOf(again), clearableJobs(again)]).toEqual([undefined, [J1]]);
+        const gone = await save(opened, null, undefined, again.records);
+        expect([leftOf(gone), names(gone)]).toEqual([undefined, names(again)]);
+        // (one of its files not to be read now: that one named, not the folder)
+        const one = await save(opened, here([...folder("a"), sub[0]], [{ name: "work/sub/run.tmp", size: 9, role: "raw" }]));
+        expect(leftOf(one)).toEqual([{ name: "work/sub/run.tmp", size: 9, why: "not had" }]);
+        const none = await save(opened, here(folder("a"), [{ name: "work/sub/run.out", size: 7, role: "read" }]));
+        expect(leftOf(none)).toEqual([{ name: "work/sub/run.out", size: 7, why: "not had" }]);
+      });
+
+      it("is still not had where only some of it was looked through, or nothing is in it now", async () => {
+        const opened = step(1, [J1]);
+        opened.ran!.kept = [{ job: J1, files: [], left: [notHad] }];
+        // (it, a folder in it, or the one it is in - more in it than is looked at - not looked through, though a file of it is listed)
+        for (const u of ["work/sub", "work/sub/deep", "work"]) {
+          const k = await save(opened, here(all, [shut(u)]));
+          expect(leftOf(k), u).toContainEqual(notHad);
+          expect(clearableJobs(k), u).toEqual([]);
+          // (nor by the save after it, its job's folder gone)
+          expect(leftOf(await save(opened, null, undefined, k.records)), u).toContainEqual(notHad);
+        }
+        // (looked through in part, the file opened keeping something of it)
+        const some = step(1, [J1]);
+        some.ran!.kept = [{ job: J1, files: [{ name: "work/sub/run.out", size: 7, sha256: sha("7"), role: "read" }], left: [notHad] }];
+        expect(leftOf(await save(some, here([...folder("a"), sub[1]], [shut("work/sub")])))).toEqual([notHad]);
+        // (gone, or emptied: what was in it is not known; one named alike is another)
+        expect(leftOf(await save(opened, here(folder("a"))))).toEqual([notHad]);
+        expect(leftOf(await save(opened, here([...folder("a"), { ...sub[0], name: "work/sub2/run.out" }])))).toEqual([notHad]);
+        // (another not looked through says nothing of it)
+        expect(leftOf(await save(opened, here(all, [shut("work/su")])))).toEqual([{ ...notHad, name: "work/su" }]);
+      });
+
+      it("is never left out by choice with Don't keep raw outputs: said, and named as not had - but where all in it was left out so before", async () => {
+        const s = step(1, [J1], { keepRaw: false });
+        const k = await save(s, here(folder("a"), [shut("work/sub"), { name: "work/other.tmp", size: 9, role: "raw" }]));
+        expect(leftOf(k)).toEqual([{ name: "work/job.tmp", size: 5000, why: "raw" }, notHad, { name: "work/other.tmp", size: 9, why: "raw" }]);
+        expect(k.notHad).toBe(1);
+        // (looked through by the save before, which left its one file out by that choice: nothing of it not had)
+        const first = await save(s, here([...folder("a"), sub[1]]));
+        const then = await save(s, here(folder("a"), [shut("work/sub")]), undefined, first.records);
+        expect([leftOf(then), then.notHad]).toEqual([leftOf(first), 0]);
+        // (one of its files not had then: that says nothing of the rest)
+        const lacked = new Map([[J1, { job: J1, files: [], left: [{ name: "work/sub/run.out", size: 7, why: "not had" as const }] }]]);
+        const still = await save(s, here(folder("a"), [shut("work/sub")]), undefined, lacked);
+        expect([leftOf(still), still.notHad]).toEqual([[{ name: "work/job.tmp", size: 5000, why: "raw" }, notHad, { name: "work/sub/run.out", size: 7, why: "not had" }], 1]);
+        // (more in it than is looked at, by every save: said by every one)
+        const many = await save(s, here(folder("a"), [shut("work")]));
+        expect([many.notHad, (await save(s, here(folder("a"), [shut("work")]), undefined, many.records)).notHad]).toEqual([1, 1]);
+        // (raw outputs kept from then on: that file is not had)
+        const raw = await save(step(1, [J1]), here(folder("a"), [shut("work/sub")]), undefined, first.records);
+        expect([leftOf(raw)![0], raw.notHad]).toEqual([notHad, 1]);
+      });
+    });
+
+    it("with Don't keep raw outputs, leaves the raw ones out by that choice, wherever they are, and still keeps the rest", async () => {
+      const s = opened({ keepRaw: false });
+      const cannot: UnreadJobFile[] = [{ name: "work/other.tmp", size: 9, role: "raw" }];
+      const asked = inTheFile();
+      const k = await save(s, here(without("work/job.out", "work/job.tmp"), cannot), asked.where);
+      expect(asked.names).toEqual(["work/job.out"]);
+      expect(names(k)).toEqual(["log.txt", "work/job.inp", "work/job.out"]);
+      expect(k.records.get(J1)!.left).toEqual([
+        { name: "work/job.tmp", size: 5000, why: "raw" },
+        { name: "work/other.tmp", size: 9, why: "raw" },
+      ]);
+      expect(k.notHad).toBe(0);
+    });
+
+    it("never takes such a folder for one the file holds whole", async () => {
+      expect(clearableJobs(await save(opened(), here(folder("a"))))).toEqual([J1]);
+      expect(clearableJobs(await save(opened(), here(without("work/job.out"))))).toEqual([]);
+      expect(clearableJobs(await save(opened(), here(without("work/job.out"), [{ name: "work/job.out", size: 1000, role: "read" }])))).toEqual([]);
+      // (the bytes it lacks given by another file of the folder: every byte from the folder, yet not that file)
+      const twice = [...folder("a"), { ...folder("a")[1], name: "work/copy.out" }];
+      const s = opened();
+      s.ran!.kept![0].files.push({ ...output, name: "work/copy.out" });
+      expect(clearableJobs(await save(s, here(twice)))).toEqual([J1]);
+      expect(clearableJobs(await save(s, here(twice.slice(0, 4))))).toEqual([]);
+    });
+
+    it("keeps what the last save of this session kept, and what that one could not have still from the file opened", async () => {
+      // (run here, saved, and its output thrown away since: nothing of it in the step, only in the last save)
+      const ran = step(1, [J1]);
+      const first = await save(ran, here(folder("a")));
+      const again = await save(ran, here(without("work/job.out")), undefined, first.records);
+      expect(names(again)).toEqual(every);
+      expect(again.appended.filter((a) => a.from).map((a) => a.name)).toEqual(["work/job.out"]);
+      // (the whole folder thrown away)
+      expect(names(await save(ran, null, undefined, first.records))).toEqual(every);
+      // (nothing saved this session: none to keep it from, and none that held it)
+      expect(names(await save(ran, here(without("work/job.out"))))).toEqual(every.filter((n) => n !== "work/job.out"));
+      // (not had by the last save, and there again: kept, no longer named as left out)
+      const lacked = await save(opened(), here(without("work/job.out")), async (asked) => asked.map(() => null));
+      expect(names(lacked)).not.toContain("work/job.out");
+      const back = await save(opened(), here(without("work/job.out")), undefined, lacked.records);
+      expect(names(back)).toEqual(every);
+      expect(back.records.get(J1)!.left).toBeUndefined();
+      // (one the last save has another version of: that one, never the older)
+      const newer = new Map([[J1, { job: J1, files: [{ ...output, sha256: sha("9") }] }]]);
+      expect((await save(opened(), here(without("work/job.out")), undefined, newer)).records.get(J1)!.files.filter((f) => f.name === "work/job.out").map((f) => f.sha256)).toEqual([sha("9")]);
+    });
   });
 
   it("has Meno read a job's files again from the file it was opened from, where that is as it was - never through the page", async () => {
@@ -184,17 +416,6 @@ describe("the size warning", () => {
     expect(takesPast(T + T / 2 + 9, T + 10, T)).toBe(false);
   });
 
-  it("refuses, offering only to keep no raw outputs, a workspace past what a workspace file may come to - however large it was before", () => {
-    const MB = 2 ** 20;
-    const steps = [step(1, [J1])];
-    const jobs = { steps: [{ step: 1, bytes: 1200 * MB }], adds: 1200 * MB, largest: 600 * MB };
-    expect(sizeAsk(steps, jobs, 10 * MB, 1100 * MB, 500)).toMatchObject({ bytes: 1210 * MB, most: MOST_WORKSPACE_FILE });
-    // (under it: no `most`, a warning only)
-    expect(sizeAsk(steps, { ...jobs, adds: 600 * MB }, 10 * MB, null, 500)!.most).toBeUndefined();
-    // (one job file past what a workspace's file keeps of one - deflating well, or not yet written to be measured: refused all the same)
-    expect(sizeAsk(steps, { ...jobs, adds: 300 * MB, largest: MOST_FILE + 1 }, 0, 2 * MB, 500)).toMatchObject({ most: MOST_WORKSPACE_FILE });
-  });
-
   it("holds the same most as the save that refuses one past it (src-tauri keptjobs.rs)", () => {
     const rust = readFileSync(new URL("../../../../../src-tauri/src/keptjobs.rs", import.meta.url), "utf8");
     const most = /pub const MOST_WORKSPACE_FILE: u64 = 1 << (\d+);/.exec(rust);
@@ -204,20 +425,20 @@ describe("the size warning", () => {
   it("names the largest steps, numbered where several are of a kind, with the file the page wrote and the job files added from the disk", () => {
     const MB = 2 ** 20;
     const steps = [step(1, [J1]), step(2, [J2]), step(3, [J3], { kind: "conformers" })];
-    const jobs = { steps: [{ step: 2, bytes: 400 * MB }, { step: 3, bytes: 90 * MB }, { step: 1, bytes: 20 * MB }], adds: 510 * MB, largest: 300 * MB };
+    const jobs = { steps: [{ step: 2, bytes: 400 * MB, files: 40 }, { step: 3, bytes: 90 * MB, files: 9 }, { step: 1, bytes: 20 * MB, files: 2 }], adds: 510 * MB };
     expect(sizeAsk(steps, jobs, 10 * MB, null, 500)).toEqual({
       bytes: 520 * MB,
       threshold: 500 * MB,
       steps: [
-        { id: 2, name: "Optimise 2", bytes: 400 * MB },
-        { id: 3, name: "Conformers", bytes: 90 * MB },
-        { id: 1, name: "Optimise 1", bytes: 20 * MB },
+        { id: 2, name: "Optimise 2", bytes: 400 * MB, files: 40 },
+        { id: 3, name: "Conformers", bytes: 90 * MB, files: 9 },
+        { id: 1, name: "Optimise 1", bytes: 20 * MB, files: 2 },
       ],
     });
     // (the file there past it already; or under the threshold Settings says; or no job files to leave out: nothing asked)
     expect(sizeAsk(steps, jobs, 10 * MB, 600 * MB, 500)).toBeNull();
     expect(sizeAsk(steps, jobs, 10 * MB, null, 1000)).toBeNull();
-    expect(sizeAsk(steps, { steps: [], adds: 0, largest: 0 }, 900 * MB, null, 500)).toBeNull();
+    expect(sizeAsk(steps, { steps: [], adds: 0 }, 900 * MB, null, 500)).toBeNull();
   });
 });
 

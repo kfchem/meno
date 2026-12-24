@@ -66,9 +66,34 @@ function compares(a: number | string | boolean, c: Comparison, b: number | strin
   return c === "=" ? a === b : c === "≠" ? a !== b : false;
 }
 
-/** A condition written as a chemist reads it: "relative energy ≤ 3 kcal/mol". */
+/** Whether `text`, read as typed conditions are (`conditionsIn`), is the one condition of a text `c` and no other. */
+function readsAsText(text: string, c: { property: string; compare: Comparison; value: string }): boolean {
+  const read = conditionsIn(text);
+  if ("why" in read || read.conditions.length !== 1) return false;
+  const [r] = read.conditions;
+  return !("its" in r) && r.property === c.property && r.compare === c.compare && r.value === c.value;
+}
+
+/**
+ * A condition written as a chemist reads it: "relative energy ≤ 3 kcal/mol".
+ * What it writes, typed, is that condition again (`conditionsIn`): a text
+ * stands in double quotes where it would be read as something else without
+ * them - one holding a semicolon or a line's end, one that begins with
+ * "its ", one that is a number's or true's word, an empty one - and bare
+ * otherwise ("state = finished"). The reader itself says which, so that the
+ * two cannot come apart. A text no typing gives - with an odd number of
+ * double quotes in it, or a semicolon inside double quotes of its own - is
+ * written bare.
+ */
 export function conditionText(c: Condition): string {
   if ("its" in c) return `${c.property} ${c.compare} its ${c.its}`;
+  if (typeof c.value === "string") {
+    const { property, compare, value } = c;
+    const bare = `${property} ${compare} ${value}`;
+    if (readsAsText(bare, { property, compare, value })) return bare;
+    const quoted = `${property} ${compare} "${value}"`;
+    return readsAsText(quoted, { property, compare, value }) ? quoted : bare;
+  }
   const unit = typeof c.value === "number" && c.unit && c.unit !== "none" ? ` ${unitLabel(c.unit)}` : "";
   return `${c.property} ${c.compare} ${c.value}${unit}`;
 }

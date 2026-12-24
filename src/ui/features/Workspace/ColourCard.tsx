@@ -7,14 +7,15 @@ import { forFillsOnly, setInUse } from "../../../lib/chem/palette";
 import { useEditor, useEditorStore } from "./store";
 import { colourTargetGone } from "./utils/menuTarget";
 import { stylesOf } from "../../../lib/chem/captions";
+import { twoPhased } from "../../../lib/chem/orbitals";
 import { isBox, tintOf } from "../../../lib/chem/shapes";
 import { markerColour } from "../../../lib/chem/ink";
 
 /** What a colour card is for: the atoms and bonds it colours or highlights, the rings it fills, by key, the electron-pushing arrows, arrows, words on the page, writing by hand and catalytic cycles it colours, and the shapes whose line it colours and which it fills. */
 export type ColourTarget = { atoms: number[]; bonds: number[]; rings: string[]; pushes?: number[]; arrows?: number[]; captions?: number[]; shapes?: number[]; inks?: number[]; cycles?: number[] };
 
-type Row = "color" | "highlight" | "ring" | "line" | "fill" | "tint";
-const ROW_NAME: Record<Row, string> = { color: "Colour", highlight: "Highlight", ring: "Fill ring", line: "Line", fill: "Fill", tint: "Light fill" };
+type Row = "color" | "highlight" | "ring" | "line" | "fill" | "tint" | "phase" | "other";
+const ROW_NAME: Record<Row, string> = { color: "Colour", highlight: "Highlight", ring: "Fill ring", line: "Line", fill: "Fill", tint: "Light fill", phase: "Filled", other: "Open" };
 /** The rows that colour lines and letters, where a colour for fills alone is not offered (palette `fillsOnly`). */
 const INK_ROWS: readonly Row[] = ["color", "line"];
 /** A swatch struck through: a colour not offered here. */
@@ -106,7 +107,10 @@ export default function ColourCard({
   const inks = useEditor((s) => s.inks).filter((k) => inkIds.includes(k.id));
   // (writing in a marker alone: given none, it is in its own colour - the set's first - so none is shown as that, and it is not listed twice, as in the pen's card)
   const markerOwn = inks.length > 0 && inks.every((k) => k.pen === "marker") && !parts && !arrows.length && !lines.length && !words.length && !cycles.length ? markerColour(set) : null;
-  const rows: Row[] = [
+  // (orbitals alone: a colour to fill the phase drawn filled, and one for the other, where they have two - docs/EDITOR-2D.md, *Orbital lobes*)
+  const orbitals = !parts && arrows.length ? pushes.filter((p) => p.kind === "orbital" && arrows.includes(p.id)) : [];
+  const phases = orbitals.length > 0 && orbitals.length === arrows.length;
+  const rows: Row[] = phases ? (orbitals.some((p) => twoPhased(p.shape!.form!)) ? ["phase", "other"] : ["phase"]) : [
     ...(parts ? (["color", "highlight"] as const) : arrows.length || lines.length || words.length || inks.length || cycles.length ? (["color"] as const) : []),
     ...(target.rings.length ? (["ring"] as const) : []),
     ...(shapes.length ? (["line"] as const) : []),
@@ -120,6 +124,10 @@ export default function ColourCard({
       const had = row === "line" ? shapes.map((x) => (x.stroke === "none" ? null : (x.stroke ?? ""))) : boxes.map((x) => x.fill ?? null);
       return had.every((c) => c === had[0]) ? had[0] : undefined;
     }
+    if (row === "phase" || row === "other") {
+      const had = orbitals.map((p) => (row === "phase" ? p.color : p.shape?.other) ?? null);
+      return had.every((c) => c === had[0]) ? had[0] : undefined;
+    }
     const had =
       row === "ring"
         ? target.rings.map((k) => ringFills[k] ?? null)
@@ -130,7 +138,7 @@ export default function ColourCard({
             ...(row === "color" ? drawnArrows.filter((a) => lines.includes(a.id)) : []),
             ...(row === "color" ? cycles : []),
           ]
-            .map((p) => (p as { color?: string; highlight?: string })[row] ?? null)
+            .map((p) => (p as { color?: string; highlight?: string })[row as "color" | "highlight"] ?? null)
             .concat(row === "color" ? captions.filter((c) => words.includes(c.id)).flatMap((c) => stylesOf(c.text.length, c.marks).map((st) => st?.color ?? null)) : [])
             .concat(row === "color" ? inks.map((k) => k.color ?? null) : []);
     return had.every((c) => c === had[0]) ? had[0] : undefined;
@@ -142,6 +150,7 @@ export default function ColourCard({
     if (row === "ring") s.fillRings(target.rings, color, gesture);
     else if (row === "line") s.colourShapes(shapes.map((x) => x.id), "stroke", color ?? "none", gesture);
     else if (row === "fill" || row === "tint") s.colourShapes(boxes.map((x) => x.id), "fill", color, gesture);
+    else if (row === "phase" || row === "other") s.updateOrbitals(orbitals.map((p) => p.id), row === "phase" ? { color } : { other: color }, gesture);
     else if (row === "highlight") s.colourParts({ atoms: target.atoms, bonds: target.bonds, pushes: arrows }, row, color, gesture);
     // (all of it, one step)
     else s.colourTogether({ atoms: target.atoms, bonds: target.bonds, pushes: arrows, words, arrows: lines, inks: inks.map((k) => k.id), cycles: cycles.map((c) => c.id) }, color, gesture);
