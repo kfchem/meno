@@ -19,7 +19,7 @@
  *   share of the same residues says so without the shuffles, and what is alike by the repeat itself is said to be ("repeats"). In chains
  *   too short to be shuffled, and in strands, of four letters, such residues are put aside, and what is left must be more alike than chance.
  * - **Nor by a tag**: a stretch in common at an end of both chains, or one at each end, is put aside as well (`taggedAlike`), and what is
- *   left, where it does not repeat and is too short between two tags to be shuffled, is asked place by place; and where one stretch
+ *   left, too short beside them to be shuffled, is asked place by place; and where one stretch
  *   anywhere gives half of the score or more, of `STRETCH_FROM` residues to `STRETCH`, and is less than half of the shorter chain, the rest
  *   must be more alike than chance too. Of two peptides nearly throughout the same none is taken for a tag (`ANALOGUES`).
  * - **One chain in two entries**, a few of its residues changed or unseen (`NEARLY`): more of the same than places of one phase have by
@@ -322,7 +322,8 @@ function taggedAlike(a: readonly string[], b: readonly string[], pairs: Alignmen
       }
     }
     const least = out.length && !outside(out[0]) ? CLEFT : STRETCH_FROM;
-    return out.length >= least && out.length < STRETCH ? out : [];
+    // (of a longer one its outer part: with chains of few kinds of residue behind it a tag of 32 is alike for a few more by chance, and up to 20 in 100 such pairs were sure where one of 35 was no tag)
+    return out.length >= least ? out.slice(0, STRETCH - 1) : [];
   };
   // (each pair once: of short chains the one stretch is near both ends)
   const tags = new Map([...atEnd(1), ...atEnd(-1)]);
@@ -406,12 +407,15 @@ function alike(kind: ChainKind, { a, b, pairs, score: reached }: Aligned, among:
         return (ownFirst && its) || (it.period > 1 ? it : (its ?? { period: 0, place: 0 }));
       });
     });
-  const inParts = (some: Repeated[]) => (i: number) => {
+  const inParts = (some: Repeated[], elsewhere: (i: number) => number) => (i: number) => {
     const { period, place } = some[i];
-    return period ? some.length * period + Math.floor(i / withinOf(period)) * period + place : byWindow(i);
+    return period ? some.length * period + Math.floor(i / withinOf(period)) * period + place : elsewhere(i);
   };
   const byMarks = parts(false);
-  const partly = [...(byMarks.flat().some(({ period }) => period) ? [byMarks] : []), ...(own.flat().length ? [parts(true)] : [])].map((two) => two.map(inParts));
+  // (a heptad helix of two or three turns before a short collagen is too short to be marked: beside other repeats, the rest is asked by its sevens too)
+  const partly = [...(byMarks.flat().some(({ period }) => period) ? [byMarks] : []), ...(own.flat().length ? [parts(true)] : [])].flatMap((two) =>
+    [byWindow, ...(short && two.flat().some(({ period }) => period && period !== 7) ? [inPhase(7)] : [])].map((elsewhere) => two.map((some) => inParts(some, elsewhere))),
+  );
   // (what is greasy stays greasy: where in a chain its membrane's helices are, and the side of a helix it buries)
   const greasy = [x, y].map(({ letters }) => (i: number) => 2 * Math.floor(i / HOLDS) + (GREASY.has(letters[i]) ? 1 : 0));
   const always = plain || kind === "nucleic" ? PERIODS : [...PERIODS, ELEVENS];
@@ -427,6 +431,21 @@ function alike(kind: ChainKind, { a, b, pairs, score: reached }: Aligned, among:
   if (!rarer(most, [[byWindow, byWindow], ...(kind === "protein" ? [greasy] : []), ...always.map((p) => [inPhase(p), inPhase(p)]), [() => 0, () => 0]].map(inOrder))) return null;
   if (kind === "nucleic" && !rarer(most, [inRuns])) return null;
   return rarer(kind === "protein" && own.some(([period]) => period >= LONG_REPEAT) ? BY_ITS_DOMAINS : most, [...periods.map((p) => [inPhase(p), inPhase(p)]), ...partly].map(inOrder)) ? "sure" : "repeats";
+}
+
+/**
+ * How often two residues paired are the same by chance in that part of the pairing where it is most, about so many pairs each: a collagen's threes
+ * behind a tag and ten other residues are alike more often than the whole tells. Asked of the whole, 2 to 13 in 100 pairs of unrelated halves
+ * behind one tag (a coil, a collagen, a linker; the other half another's) are sure; so, at most 2.
+ */
+const PART = 9;
+function sameInAPart(kind: ChainKind, a: readonly string[], b: readonly string[], pairs: Alignment["pairs"]): number {
+  const parts = Math.max(1, Math.round(pairs.length / PART));
+  const from = (k: number) => Math.floor((k * pairs.length) / parts);
+  return Math.max(...Array.from({ length: parts }, (_, k) => {
+    const part = pairs.slice(from(k), from(k + 1));
+    return sameInPhase(kind, part.map(([i]) => a[i]), part.map(([, j]) => b[j]));
+  }));
 }
 
 /** In how many ways the gaps in a pairing can be set: each at any pair, as long as it is or less, in either chain. */
@@ -499,9 +518,10 @@ export function akin(kind: ChainKind, first: readonly string[], second: readonly
   // (two peptides nearly throughout the same: what they have in common at an end is no tag)
   const analogues = kind === "protein" && shorter < SHUFFLED_FROM && n >= NEARLY * shorter && by.identical >= ANALOGUES * n;
   if (analogues && alikeWithout(repeats.map((x) => x.map(({ period }) => period > 0)), false) === "sure") return "sure";
-  // (what lies between two ends that are alike and does not repeat has one place to be laid at, but for gaps)
-  const between = pairs.filter(([i, j]) => !tags[0][i] && !repeats[0][i].period && !repeats[1][j].period);
-  if (tags[0].includes(true) && waysOfGaps(between) * chanceAtPlaces(a, b, between, Math.max(AT_A_PLACE, sameInPhase(kind, a, b))) * compared <= BY_CHANCE) return "sure";
+  // (what lies beside ends that are alike has one place to be laid at, but for gaps; where it repeats, more of it is the same by chance)
+  const between = pairs.filter(([i]) => !tags[0][i]);
+  const often = Math.max(AT_A_PLACE, sameInPhase(kind, a, b), sameInAPart(kind, a, b, between));
+  if (tags[0].includes(true) && waysOfGaps(between) * chanceAtPlaces(a, b, between, often) * compared <= BY_CHANCE) return "sure";
   if (beside === "repeats" || (pairs.some(([i, j]) => repeats[0][i].period || repeats[1][j].period) && (whole || alikeWithout(tags, true)))) return "repeats";
   if (whole || (kind === "nucleic" && shorter < NUCLEOTIDES_SHUFFLED_FROM && strandsByChance(a, b) * compared <= BY_CHANCE)) return "short";
   if (kind === "nucleic") return null;
