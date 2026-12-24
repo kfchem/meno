@@ -484,6 +484,15 @@ describe("Alike across the arrow: the skeleton both structures share held where 
     expect(r3(offAlike(alike.model, ids[2], ids[1], 12))).toBe(0);
   });
 
+  it("a large group put on beside a chain leaves the ring and the chain at their places", async () => {
+    const { model, arrows, ids } = schemeOf(["CCCCc1ccccc1", "CCCCc1ccccc1C(C)(C)C"], [10]);
+    const own = await cleaned(model, arrows, OWN);
+    const alike = await cleaned(model, arrows, ALIKE);
+    expect(liesAsBefore(own.model, ids[1], ids[0], 10)).toBe(3);
+    expect(r3(offAlike(alike.model, ids[1], ids[0], 10))).toBe(0);
+    expect(identityOf(alike.model, 101)).toBe(identityOf(own.model, 101));
+  });
+
   it("a ring made another size is laid out as the layout lays it, turned alone: too little beside it to hold", async () => {
     const { model, arrows, ids } = schemeOf(WIDENED, [9]);
     const own = await cleaned(model, arrows, OWN);
@@ -585,10 +594,16 @@ describe("Alike across the arrow: the skeleton held whatever else the two struct
       await cleanUp(store, null, options);
       return { model: store.getState().model, lie: liesAsBefore(store.getState().model, ids[1], ids[0], n) };
     };
-    // (an arrow whose head ends a bond short of the product as it was: a third of a bond from it drawn without, a seventh with)
+    // (an arrow whose head ends a bond short of the product as it was points between its two alcohols: it stays held)
     const epoxide = schemeOf(EPOXIDE, [11]);
-    expect((await heldBeside(epoxide, 11, {})).lie).toBe(10);
-    expect((await heldBeside(epoxide, 11, { arrow: epoxide.arrows[0] })).lie).toBe(9);
+    const opened = await heldBeside(epoxide, 11, {});
+    expect(opened.lie).toBe(10);
+    expect((await heldBeside(epoxide, 11, { arrow: epoxide.arrows[0] })).lie).toBe(10);
+    // (one level with the new alcohol, its head half a bond short of its O: on the letters OH with the skeleton held, clear of the methyl that stands there without)
+    const o = opened.model.atoms.find((a) => a.id === epoxide.ids[1][11])!;
+    const [from, to] = [epoxide.arrows[0].x - epoxide.arrows[0].length / 2, o.x - 0.5 * k];
+    const level = { ...epoxide.arrows[0], x: (from + to) / 2, y: o.y, length: to - from };
+    expect((await heldBeside(epoxide, 11, { arrow: level })).lie).toBe(9);
 
     // (a plus, and words, where the nitrile's N stands with the skeleton held, and no atom without)
     const scheme = schemeOf(INVERSION, [8]);
@@ -614,14 +629,18 @@ describe("Alike across the arrow: where the skeleton is not held, the product is
   };
   // what decides in each, the shared atoms written first: measured with that rule left out, when more of them lie as before the arrow
   it.each([
-    // (held, the chain and the tert-butyl beside it would open the ring's angles)
-    ["angles between bonds would be less regular", "CCCCc1ccccc1", "CCCCc1ccccc1C(C)(C)C", 10],
+    // (held, the malonate's middle carbon would keep its three bonds as they were and have the new one put between two of them, no cross)
+    ["angles between bonds would be less regular", "CCOC(=O)C(CC)C(=O)OCC", "CCOC(=O)C(CC)(C(=O)OCC)Cc9ccccc9", 13],
+    // (held, the benzoyl would stand turned aside, 15 degrees off its place, to keep clear of the chains)
+    ["a bond in a chain would be turned aside to keep clear", "CCCC(CCC)C(C(CC)CC)", "CCCC(CCC)C(C(CC)CC)C(=O)c9ccccc9", 13],
     // (held, the alcohol's O would stand as the ester's does beside the bicycle)
     ["an angle in a chain would be squeezed", "CC(C)CCc1ccc(cc1)COC(=O)C2CC3CCC2C3", "CC(C)CCc1ccc(cc1)CO", 13],
     // (held, the methyl on the ring fusion would stand as it did beside the alcohol, 30 degrees off its place)
     ["a ring fusion's methyl would stay pushed aside", "CC12CCCCC1CCC3C24CCCC3.O4", "CC12CCCCC1CCC3C2CCCC3", 15],
     // (held, one atom would be put into a chain at half a bond from each end)
     ["a bond would be stretched or squeezed", "CCCCCCCC", "CCCC8.C9CCC.S89", 8],
+    // (held, the tert-butyl would stand a quarter further off than a bond is long, to keep clear of the three ethyls)
+    ["a bond would be drawn longer to keep clear", "CCC(CC)(CC)C(C)", "CCC(CC)(CC)C(C)C(C)(C)C", 9],
     // (held, the double bond would read as it did)
     ["a double bond would read the other way", "c1ccccc1/C=C/c2ccc(OC)cc2", "c1ccccc1/C=C\\c2ccc(OC)cc2", 16],
     // (a benzene with none of its atoms mapped, its five propyls held)

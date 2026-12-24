@@ -303,8 +303,8 @@ const FAULTS = ["overlaps", "crossings", "clashes", "wrongDoubles", "misshapenRi
 
 /**
  * How far off its place each atom of `input` that has one has a bond, in degrees, drawn at `at`: a ring's bond out off its line, an acyl's or
- * an alkene's off 120 (lib/layout/metrics), and a ring fusion's one bond out, a steroid's methyl, off the middle of the two ring bonds it
- * stands between.
+ * an alkene's off 120 (lib/layout/metrics), a ring fusion's one bond out, a steroid's methyl, off the middle of the two ring bonds it
+ * stands between, and a chain's off 120 - a group turned aside to keep clear, as Clean-up of a part turns one where no way is free.
  */
 function bondsOff(input: LayoutInput, at: readonly Pt[]): Map<number, number> {
   const g = { x: at.map((p) => p.x), y: at.map((p) => p.y), edges: input.bonds.map((b) => [b.a, b.b] as const), orders: input.bonds.map((b) => b.order), elements: input.atoms.map((a) => a.el) };
@@ -319,6 +319,15 @@ function bondsOff(input: LayoutInput, at: readonly Pt[]): Map<number, number> {
     const turns = [...inside].map((b) => (way(b) - way(outside[0]) + 4 * Math.PI) % (2 * Math.PI));
     misses.set(a, (Math.abs(Math.min(...turns) + Math.max(...turns) - 2 * Math.PI) * 90) / Math.PI);
   }
+  const doubles = input.atoms.map((_, a) => input.bonds.reduce((n, b) => (b.a === a || b.b === a ? n + b.order - 1 : n), 0));
+  facts.around.forEach((next, a) => {
+    const out = next.filter((b) => input.atoms[b].el !== "H");
+    // (not one in a ring or trigonal, read above, nor a linear one, nor one of four bonds, drawn as a cross)
+    if (misses.has(a) || inRing.has(a) || doubles[a] > 1 || out.length < 2 || out.length > 3) return;
+    const ways = out.map((b) => ownMath.atan2(at[b].y - at[a].y, at[b].x - at[a].x)).sort((p, q) => p - q);
+    const gaps = ways.map((w, i) => (((i + 1 < ways.length ? ways[i + 1] : ways[0] + 2 * Math.PI) - w) * 180) / Math.PI);
+    misses.set(a, out.length === 3 ? Math.max(...gaps.map((g) => Math.abs(g - 120))) : Math.abs(Math.min(...gaps) - 120));
+  });
   return misses;
 }
 
@@ -536,7 +545,8 @@ function mirroredAcross(p: Pt, a: Pt, b: Pt): Pt {
 /**
  * Where each atom of `input` comes to stand, in bonds, with `pieces` where their partners stand and every other laid out between them, a
  * joined part at a time - or, not `held`, each piece carried on its new bond. None where a part has too many bonds to what is held
- * (`MOST_JOINS`), or cannot be laid out so whatever else is set down first (`MOST_TRIES`), or only by a bond stretched to reach.
+ * (`MOST_JOINS`), or cannot be laid out so whatever else is set down first (`MOST_TRIES`), or only by a bond stretched to reach or drawn
+ * longer to keep clear.
  */
 async function laidRound(
   input: LayoutInput,
@@ -585,7 +595,9 @@ async function laidRound(
     if (next.seen === down || next.tries === MOST_TRIES) return null; // (nothing set down since it was refused: it would be again)
     const { piece, joins } = next;
     const r = await layOutAround({ ...input, bonds }, piece, { at: places, stereo, unit: 1, ...(held ? { held } : {}) });
-    if ("refused" in r) {
+    // (a bond to what is held drawn longer to keep clear, as Clean-up of a part draws one where no way is free: a bond stretched too)
+    const stretched = !("refused" in r) && held && joins.some(({ a, b }) => Math.abs(ownMath.hypot(r.layout.x[a] - r.layout.x[b], r.layout.y[a] - r.layout.y[b]) - 1) > AT_STANDARD_LENGTH);
+    if ("refused" in r || stretched) {
       queue.push({ ...next, tries: next.tries + 1, seen: down });
       continue;
     }

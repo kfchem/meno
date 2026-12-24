@@ -46,6 +46,8 @@ const READ_ALREADY_VALENCE: Record<string, number> = {
 // In the files that give their readers `readAs(...)`, a drawing atom's `el` put into a reader's input as it is (`el: a.el`) is listed with
 // what it is for: one more is a reader given the label as an element.
 const LABEL_AS_TEXT: Record<string, number> = {
+  // (a layout's input, made by layoutJob through readAs: drawnThere)
+  "ui/features/Workspace/chem/alikeAcross.ts": 1,
   // (the label as the canvas draws it, its group carried by `chemistry(a)`: showsLabel, drawnAs, labelsDrawn)
   "ui/features/Workspace/chem/engineLayout.ts": 3,
   // (the atoms of a label's group, each an element: the label drawn out - labelsAsAtoms)
