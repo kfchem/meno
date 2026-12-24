@@ -162,6 +162,17 @@ describe("the donors of a delocalised ligand", () => {
     expect(same(beside("CC(=[O+]%13)C=C(C)N%14C"), beside("CC(O%13)=CC(C)=[N+]%14C"))).toBe(false);
   });
 
+  it("say how many of them there are, how many were drawn single and what charge they carry", () => {
+    // (one charge more is another compound; and the same oxygens may be drawn single two or four at a time, two electrons apart)
+    expect(same("CC1=[O+][Zn-](Cl)OC(C)=C1", "CC1=O[Zn-](Cl)OC(C)=C1")).toBe(false);
+    const said = (smiles: string) => {
+      const g = fromSmiles(smiles);
+      return [...new Set(donorsShared(g, g).atoms.flatMap((a) => (a.el.startsWith("O~") ? [a.el] : [])))];
+    };
+    expect(said("CC1=[O+][Zn-](Cl)OC(C)=C1")).toEqual(["O~d2s1q1"]);
+    expect(said("C1(=O[Zn]Cl)C(O[Zn]Cl)=C(O[Zn]Cl)C(O[Zn]Cl)=C1O[Zn]Cl")).toEqual(["O~d5s4q0"]);
+  });
+
   it("are none where the ligand is on no metal: its tautomers are two structures, and with the metal one", () => {
     expect(same("CC(=O)C=C(CC)O", "CC(O)=CC(=O)CC")).toBe(false);
     expect(same("CC1=O[Zn](Cl)(Cl)OC(CC)=C1", "CC=1O[Zn](Cl)(Cl)O=C(CC)C=1")).toBe(true);
