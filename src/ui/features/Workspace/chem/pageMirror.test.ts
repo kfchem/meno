@@ -481,6 +481,15 @@ describe("the page's mirror images", () => {
       for (const c of await make(refusing(() => false).chem, diol(), "all")) expect(text(c)).not.toContain("cannot be made in 3D");
     });
 
+    it.each(ways)("is followed by the next alone, where one is asked for and more are left: %s", async (_way, make) => {
+      let first: string | undefined;
+      const senses = (iso: Centres) => iso.centres.map((c) => c.sense).join();
+      const made = await make(refusing((iso) => senses(iso) === (first ??= senses(iso))).chem, diol(), "one");
+      expect(made).toHaveLength(1);
+      expect(isomers.filter((iso) => hasConfiguration(made[0], diol().part, iso)).map(senses)).not.toEqual([first]);
+      expect(text(made[0])).toContain("1 stereoisomer cannot be made in 3D");
+    });
+
     it.each(ways.slice(1))("is asked for once, each search a stereoisomer's own: %s", async (_way, make) => {
       const meso = refusing(agree);
       await make(meso.chem, diol(), "all");
