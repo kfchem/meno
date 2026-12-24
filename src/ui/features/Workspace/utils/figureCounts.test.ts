@@ -414,3 +414,21 @@ describe("a salt whose bonds are all cut short at their labels", () => {
     expect(identityOfDrawn(readOf(figure).model).text).toBe(identityOfDrawn(model).text);
   });
 });
+
+describe("a hash to an H cut where a ring's wedge passes in front of it", () => {
+  // (methylcyclopentane as a cage holds it, seen from the side: the H stands across the ring, 1.6 bonds off, and the ring's wedge cuts its hash short)
+  const at: [string, number, number][] = [["H", 4.13, 1.3], ["C", 1.71, -0.26], ["C", 3.11, -1.38], ["C", 1.86, 1.48], ["C", 0.09, -0.77], ["C", 1.88, -1.69], ["C", 3.14, -0.07]];
+  const bonds: [number, number, string?, number?][] = [[1, 2, "down", 2], [2, 3, "up", 2], [2, 4], [2, 5], [5, 6], [6, 7], [4, 7, "up", 4]];
+  const model = {
+    atoms: at.map(([el, x, y], i) => ({ id: i + 1, el, x, y, r: 0.9 })),
+    bonds: bonds.map(([a, b, stereo, narrow], i) => ({ id: 100 + i, a, b, order: 1, ...(stereo ? { stereo, narrow } : {}), ...(i ? {} : { behind: [106], behindLaid: [106] }) })),
+  } as unknown as Model;
+  for (const preset of ["acs1996", "wiley", "nature"])
+    it(`is one bond, to the H, with no carbon where it is cut: ${preset}`, () => {
+      const read = readOf(figureOfSvg(drawingSvg(model, aromatic, styleOf({ preset, changes: {} } as unknown as Parameters<typeof styleOf>[0]), false)));
+      expect(read.formula).toBe("C6H12");
+      const h = read.model.atoms.filter((a) => a.el === "H");
+      expect(h).toHaveLength(1);
+      expect(read.model.bonds.filter((b) => b.a === h[0].id || b.b === h[0].id)).toMatchObject([{ stereo: "down" }]);
+    });
+});

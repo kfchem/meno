@@ -236,3 +236,35 @@ describe("a chart's lines", () => {
     expect(read([...benzene, curve])).toMatchObject({ formula: "C6H6", said: [] });
   });
 });
+
+/** An even ring of `n` atoms, `label` naming those written, its lines cut back by `cut` at each letter. */
+function ringOf([x, y]: P, n: number, label: (i: number) => string, cut: number, size = 10): [FigurePath[], FigureLetter[]] {
+  const at = round([x, y], L / (2 * Math.sin(Math.PI / n)), n);
+  const sides = at.slice(1).map((q, i) => stroke(along(at[i], q, label(i) ? cut / L : 0), along(at[i], q, label((i + 1) % n) ? 1 - cut / L : 1)));
+  return [sides, at.slice(0, n).flatMap((p, i) => (label(i) ? word(label(i), p, size) : []))];
+}
+
+describe("a ring of atoms with its letters is no circle", () => {
+  const crown = (i: number) => (i % 3 ? "" : "O");
+  it("a crown ether drawn even beside a structure: both, every atom", () => {
+    for (const [n, formula] of [[24, "C23H40O8"], [30, "C27H48O10"]] as const) {
+      const [sides, letters] = ringOf([400, 200], n, crown, 5);
+      expect({ n, ...read([...toluene, ...sides], letters) }).toMatchObject({ n, formula, said: [] });
+    }
+  });
+  it("alone: the crown ether", () => {
+    for (const [n, formula] of [[24, "C16H32O8"], [30, "C20H40O10"]] as const) expect({ n, ...read(...ringOf([400, 200], n, crown, 5)) }).toMatchObject({ n, formula, said: [] });
+  });
+  it("large letters, the lines short between them: twelve and eighteen atoms beside a structure", () => {
+    for (const [n, formula] of [[12, "C15H24O4"], [18, "C19H32O6"]] as const) {
+      const [sides, letters] = ringOf([400, 200], n, crown, 7.5, 13);
+      expect({ n, ...read([...toluene, ...sides], letters) }).toMatchObject({ n, formula, said: [] });
+    }
+  });
+  it("a dashed circle with a letter in one of its gaps is a circle still", () => {
+    const at = round([400, 200], 20, 48);
+    const dashes = at.slice(1).flatMap((q, i) => (i % 2 ? [] : [stroke(at[i], q)]));
+    const gap: P = [(at[1][0] + at[2][0]) / 2, (at[1][1] + at[2][1]) / 2];
+    expect(read([...toluene, ...dashes], word("a", gap, 4)).formula).toBe("C7H8");
+  });
+});

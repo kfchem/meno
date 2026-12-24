@@ -249,6 +249,8 @@ function hashesOf(short: Stroke[], bond: number, filled: ReadonlySet<Stroke>): {
 
 /** How long a hash may be, in bonds, before it is looked at as two drawn end to end: a hash is one bond, drawn no longer than the rest. */
 const HASH_LONGEST = 1.4;
+/** How long the part of a hash before the bond that cuts it is at most, in the figure's bonds: a hash as long as a bond ends at an atom of its own. */
+const CUT_HASH = 0.75;
 
 /**
  * Two hashes drawn end to end at an atom - the one's wide end where the next one's narrow end starts, their bars near enough one way
@@ -371,7 +373,7 @@ export function sizedOutlines(shapes: Shapes, letters: readonly FigureLetter[] =
   const lined = usual ? { ...ends, strokes: ends.strokes.filter((s) => s.w <= BAND * usual) } : ends;
   const { shapes: drawn, charts } = withoutCharts(outlineChains(lined, barBond(lined, letters)), letters);
   const curved = withCurves(drawn);
-  return { ...withRounds(curved, (s) => bondOf(s, letters), jointPieces(curved)), ...(charts ? { charts } : {}) };
+  return { ...withRounds(curved, (s) => bondOf(s, letters), jointPieces(curved), letters), ...(charts ? { charts } : {}) };
 }
 
 /**
@@ -2303,6 +2305,13 @@ function readOnce(given: FigureDrawn, reads: (label: string) => boolean, known: 
     if (!best) return;
     const found: { i: number; across: Stroke[] } = best;
     const h = by(atoms[found.i]);
+    // (the atom is the open end of a hash that runs on to the label, cut where another bond passes in front of it: one bond, to the label)
+    const own = bonds.filter((b) => b.a === found.i || b.b === found.i);
+    if (own.length === 1 && own[0].stereo === "down" && own[0].b === found.i && dist(atoms[own[0].a], atoms[found.i]) < CUT_HASH * bond && dot(unit(atoms[own[0].a], atoms[found.i]), unit(atoms[own[0].a], h)) > 0.98) {
+      atomOfWord.set(k, found.i);
+      atoms[found.i] = { ...atoms[found.i], x: h.x, y: h.y, ...labelOf(w, reads), box: w.box };
+      return;
+    }
     // (its narrow end where its lines are shorter; alike, either)
     const far = (s: Stroke) => dist(mid(s.a, s.b), atoms[found.i]);
     const ls = [...found.across].sort((p, q) => far(p) - far(q)).map(len);

@@ -5,7 +5,7 @@
  */
 import { circleThrough } from "./charges";
 import { cornersOf, joinedRuns } from "./charts";
-import type { Blob, Curve, Point, Shapes, Stroke, Wedge } from "./drawn";
+import type { Blob, Curve, FigureLetter, Point, Shapes, Stroke, Wedge } from "./drawn";
 
 /** How few sides a polygon has at the least to be a circle's: eight, as the coarsest drawings have them. */
 const LEAST_SIDES = 8;
@@ -14,6 +14,9 @@ const SIDE = 0.6;
 /** How many sides make a circle where they are a little shorter than the bonds, `NEARLY` of one at the most, or no structure says how long a bond is. */
 const MANY = 24;
 const NEARLY = 0.8;
+/** How far off a letter's box, in the letter's size, the middle of a gap between two lines is at most, for the letter to stand in the gap. */
+const BY_LETTER = 0.2;
+type Lettered = Pick<FigureLetter, "c" | "box" | "size">;
 /** How far one side's end is from the next's at most, in the shorter of the two: they meet. Or, as a dash's gap is, two of them and a little, the two about as long. */
 const MEETS = 0.15;
 const GAP = 2.2;
@@ -166,8 +169,9 @@ const THICKER = 3;
  * The shapes with each circle drawn in pieces made one closed curve. `bondOf` says how long the figure's bonds are drawn, given shapes: asked of
  * those left when every such round is out, for a circle's many sides would be counted as bonds. `pieces`: the filled pieces that round off the
  * figure's joints. A round alone with one at most of its corners is drawn bond by bond, a ring of atoms however many it has; a circle's go with it.
+ * `letters`: a round of lines cut back to labels, a letter in most of its gaps, is a ring of atoms too (a crown ether, a cyclic peptide).
  */
-export function withRounds(shapes: Shapes, bondOf: (s: Shapes) => number, pieces: ReadonlySet<Wedge> = new Set()): Shapes {
+export function withRounds(shapes: Shapes, bondOf: (s: Shapes) => number, pieces: ReadonlySet<Wedge> = new Set(), letters: readonly Lettered[] = []): Shapes {
   const lines = shapes.strokes.filter((s) => !s.outline).map(lineOf);
   const arcs = shapes.curves.filter((c) => !c.closed).map(arcOf).filter((p): p is Piece => !!p && p.long > 0);
   const loops = shakenRounds(lines);
@@ -194,7 +198,14 @@ export function withRounds(shapes: Shapes, bondOf: (s: Shapes) => number, pieces
   };
   const jointed = (r: readonly Piece[]) => r.filter((p) => at(p).length > 0).length > r.length / 2;
   const whole = (r: readonly Piece[]) => r.every((p, i) => dist(p.b, r[(i + 1) % r.length].a) <= MEETS * p.long);
-  const rounds = found.filter((r) => (middle(r.map((p) => p.long)) < SIDE * bond || (r.length >= MANY && (bond ? middle(r.map((p) => p.long)) < NEARLY * bond : !jointed(r))) || r.every((p) => p.turn) ? even(r) || (whole(r) && r.length < MANY) : false));
+  // (a dashed circle run by a label has a letter in a gap or two of its many)
+  const labelled = (r: readonly Piece[]) => {
+    if (r.some((p) => p.turn)) return false;
+    const gaps = r.flatMap((p, i) => (dist(p.b, r[(i + 1) % r.length].a) > MEETS * p.long ? [{ x: (p.b.x + r[(i + 1) % r.length].a.x) / 2, y: (p.b.y + r[(i + 1) % r.length].a.y) / 2 }] : []));
+    const held = gaps.filter((m) => letters.some((l) => /[A-Za-z]/.test(l.c) && Math.hypot(Math.max(l.box[0] - m.x, 0, m.x - l.box[2]), Math.max(l.box[1] - m.y, 0, m.y - l.box[3])) < BY_LETTER * l.size));
+    return held.length * 2 > gaps.length;
+  };
+  const rounds = found.filter((r) => !labelled(r) && (middle(r.map((p) => p.long)) < SIDE * bond || (r.length >= MANY && (bond ? middle(r.map((p) => p.long)) < NEARLY * bond : !jointed(r))) || r.every((p) => p.turn) ? even(r) || (whole(r) && r.length < MANY) : false));
   if (!rounds.length) return shapes;
   const made = rounds.map((r): Curve => ({
     pts: loops.includes(r) ? onCircle(r.map((p) => p.a)) : r.flatMap((p) => ("pts" in p.of ? (dist(p.of.pts[0], p.a) < 1e-9 ? p.of.pts : [...p.of.pts].reverse()) : [p.a])),

@@ -1678,7 +1678,9 @@ it where it lies out of view.
   chain or a ring of atoms. The small filled pieces that round off a
   circle's joints go with it. But a round with such a piece at most of its
   corners and no structure beside it is drawn bond by bond: a ring of
-  atoms, however many, and said to be perhaps a circle.
+  atoms, however many, and said to be perhaps a circle. And a round of
+  lines with a letter in most of its gaps, cut back to its labels, is a
+  ring of atoms wherever it stands: a crown ether, a cyclic peptide.
 - **How long its bonds are drawn**: the length most of its lines that
   meet another share; a ring's inner lines and a hash's strokes, which
   meet none, do not count, nor a line shorter than its letters are tall,
@@ -1831,7 +1833,10 @@ it where it lies out of view.
     hash through its carbon, the ring at that carbon lost, with nothing
     said); a long hash with no such fall is read as it is. Where the two go
     off at an angle, the dot the second starts from goes with its lines: a
-    hash has its dots at its narrow end, never past its wide one. A disc
+    hash has its dots at its narrow end, never past its wide one. A hash
+    to an H, or to another label, cut by a wedge or a bond in front of it
+    is one bond to the label: its part before the cut, under three quarters
+    of a bond long, ends at no carbon. A disc
     over a line's end, up to 1.3 of the line's width across - a joint, or a
     round end, as many programs write one - is part of the line: taken for
     a hash's first line, it made a carbon more. In a picture, a
