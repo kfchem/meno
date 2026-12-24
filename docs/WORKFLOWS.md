@@ -4432,7 +4432,7 @@ name as it reads a structure drawn's record.
   and runs it again.
 - **What its line says**: how many were given values of how many came in,
   and how many were set aside by kind, the most first - *6 of 7 with
-  values - 1 set aside (1: its bond orders are not known)*.
+  values · 1 set aside (1: its bond orders are not known)*.
 
 ### Filter (2026-10-22)
 
