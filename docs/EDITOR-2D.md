@@ -3224,8 +3224,10 @@ All hover-based, as above.
   or a donor, it is the ligand with all its H, elsewhere words. Typed on
   an atom with no bond it is that element, and becomes the ligand's label
   when a single bond is drawn from it to a metal (document `ligandsKept`):
-  NH3 stays an ammine, no amide. An O put there with nothing typed is the
-  hydroxide or the oxide its bond makes it. A label typed for a bond on
+  NH3 stays an ammine, no amide. Only with all its H's typed: HO or H2N is
+  the hydroxide or the amide it says, whichever way round it was typed. An
+  O put there with nothing typed is the hydroxide or the oxide its bond
+  makes it. A label typed for a bond on
   its right that reads only turned round - NaO2C, D3C - is kept as it
   reads from the bond, CO2Na, CD3, and drawn as it was typed
   (`typedOutward`). *Clean up* leaves a salt's label on a bond as it is

@@ -6,10 +6,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { useNotices } from "../../../notices";
 import { CLEAN_UP_DEFAULTS } from "../../../../lib/chem/cleanUpOptions";
+import { keptLabel } from "../../../../lib/chem/smartLabel";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { partToCopy, readRecord, recordText } from "../utils/copyPaste";
+import { labelReading } from "../utils/labelTyping";
 import { cleanUp } from "./cleanUp";
 import { drawnSmiles } from "./drawnSmiles";
 import { blocksOf } from "./make3d";
@@ -476,6 +478,35 @@ describe("typed on an atom", () => {
     s().connectAtoms(1, 2, 1);
     s().setBondOrder(s().model.bonds[0].id, 2);
     expect(formulaOf(s().model)).toBe("OV");
+  });
+
+  it("typed alone and then bonded to a metal, a label is what its H's say in every spelling: all of them the ligand, one fewer the hydroxide or the amide", () => {
+    // (each by hand, with the metal it is on: the formula has the H that were typed)
+    const TYPED: [string[], (on: "Pd" | "Na") => string][] = [
+      [["NH3", "H3N"], (on) => (on === "Pd" ? "H3NPd" : "H3NNa")],
+      [["OH2", "H2O"], (on) => (on === "Pd" ? "H2OPd" : "H2NaO")],
+      [["PH3", "H3P"], (on) => (on === "Pd" ? "H3PPd" : "H3NaP")],
+      [["SH2", "H2S"], (on) => (on === "Pd" ? "H2PdS" : "H2NaS")],
+      [["NH2", "H2N"], (on) => (on === "Pd" ? "H2NPd" : "H2NNa")],
+      [["OH", "HO"], (on) => (on === "Pd" ? "HOPd" : "HNaO")],
+      [["PH2", "H2P"], (on) => (on === "Pd" ? "H2PPd" : "H2NaP")],
+      [["SH", "HS"], (on) => (on === "Pd" ? "HPdS" : "HNaS")],
+    ];
+    for (const [labels, formula] of TYPED)
+      for (const label of labels)
+        for (const on of ["Pd", "Na"] as const)
+          for (const x of [3, -3])
+            for (const ends of [[1, 2], [2, 1]] as const) {
+              const { s } = page({ atoms: [atom(1, on, 0, 0), atom(2, "C", x, 0)], bonds: [] });
+              s().beginLabelEdit(2, "");
+              s().setLabelEditValue(keptLabel(label, labelReading));
+              s().commitLabelEdit(label);
+              // (an NH2 alone is drawn NH3, which is said: what the bond says is asked here)
+              useNotices.setState({ notices: [] });
+              s().connectAtoms(ends[0], ends[1], 1);
+              expect(formulaOf(s().model), `${label} ${x > 0 ? "right" : "left"} of ${on}, drawn from ${ends[0]}`).toBe(formula(on));
+              expect(said(), label).toEqual([]);
+            }
   });
 
   it("a salt or a deuterated group typed on a bond's left reads on its right too, turned and turned over", () => {

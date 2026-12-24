@@ -384,8 +384,14 @@ describe("a label with fewer bonds than it takes", () => {
     for (const el of ["NHMe", "NHBoc", "CHPh2", "CH2Ph", "CHO", "OMe"]) expect(short(on(el, [[1, "C"]])), el).toBeNull();
     expect(short(on("CHPh", [[1, "C"]], { radical: "doublet" }))).toBeNull();
     for (const charge of [1, -1]) expect(short(on("CHPh", [[1, "C"]], { charge }))).toBeNull();
-    expect(short(on("CHPh", [[1, "Pd"]]))).toBeNull();
+    for (const metal of ["Pd", "M", "[M]", "[Pd]", "LnPd", "L2Pd", "PdL2", "MLn"]) expect(short(on("CHPh", [[1, metal]])), metal).toBeNull();
     // (a bond to a place of attachment is a bond)
     expect(short(on("CHPh", [[1, "C"], [1, "*"]]))).toBeNull();
+  });
+
+  it("a hydrogen bond is not its second bond, nor is a sign for a group a metal", () => {
+    const m = on("NMe", [[1, "C"], [1, "O"]]);
+    expect(short({ ...m, bonds: m.bonds.map((b, i) => (i ? { ...b, hydrogen: true as const } : b)) })).toEqual({ takes: 2, has: 1 });
+    for (const el of ["L", "Ln", "X", "Nu", "PG"]) expect(short(on("CHPh", [[1, el]])), el).toEqual({ takes: 2, has: 1 });
   });
 });

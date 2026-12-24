@@ -214,11 +214,11 @@ export function misfit(read: OnBonds | null, bonds: readonly BondOut[]): { el: s
 
 /**
  * How many bonds a label's first atom takes beside what it writes, and how many it has, where it has fewer: NMe or CHPh at the end of a
- * chain, which no reader takes for the NHMe or the CH2Ph it does not write. Null for any other, one on a metal or on a pair lent among
- * them, and one with a charge, which counts for a bond.
+ * chain, which no reader takes for the NHMe or the CH2Ph it does not write. Null for any other, one on a metal, on a sign for one or on a
+ * pair lent among them, and one with a charge, which counts for a bond; a hydrogen bond counts for none.
  */
 export function shortOfBonds(label: Labelled, read: OnBonds | null, bonds: readonly BondOut[]): { takes: number; has: number } | null {
-  if (read?.takes == null || read.takes < 2 || chargeOf(label) || bonds.some((b) => toMetal(b) || drawnLent(b))) return null;
+  if (read?.takes == null || read.takes < 2 || chargeOf(label) || bonds.some((b) => toMetal(b) || toMetalSign(b) || b.dative || b.coordination)) return null;
   const has = ordersOf(bonds);
   return has < read.takes ? { takes: read.takes, has } : null;
 }
@@ -242,10 +242,14 @@ export function bondsWantedAlone(label: string): number | null {
   return /^CH[A-Z(]/.test(text) && abbreviationOf(text)?.kind === "reagent" && !reagentOf(text) ? (atomWritten(text)?.takes ?? null) : null;
 }
 
-/** An N, P, As, O, S or Se typed with all its H, alone - NH3, OH2 - as a bond to a metal has it: the ligand, not an amide or a hydroxide. Null for any other. */
+/**
+ * An N, P, As, O, S or Se typed with all its H, alone - NH3, H3N, OH2 - as a bond to a metal has it: the ligand, not an amide or a
+ * hydroxide. Null for any other, one typed with fewer of them - HO, H2N - among them: the hydroxide or the amide it is.
+ */
 export function ligandTyped(atom: { el: string; typed?: string; charge?: number; radical?: unknown }, to: NonNullable<BondOut["to"]>): string | null {
   const hs = implicitHydrogens(atom.el, 0);
-  if (!atom.typed || atom.charge || atom.radical || !LENDS.has(atom.el) || !/H/.test(atom.typed) || !toMetal({ to })) return null;
+  const typed = /H(\d*)/.exec(atom.typed ?? "");
+  if (!typed || Number(typed[1] || 1) !== hs || atom.charge || atom.radical || !LENDS.has(atom.el) || !toMetal({ to })) return null;
   return `${atom.el}H${hs}`;
 }
 
@@ -268,6 +272,12 @@ const ordersOf = (bonds: readonly BondOut[]) => bonds.reduce((sum, b) => sum + (
 export const drawnLent = (b: BondOut) => !!(b.dative || b.coordination || b.hydrogen);
 
 const toMetal = (b: BondOut) => metal.has(elementAt(b) ?? "");
+
+/** Whether a bond goes to a sign for a metal, its ligands not said: M, [M], LnPd, PdL2. */
+const toMetalSign = (b: BondOut) => {
+  const bare = b.to?.el.replace(/L(?![a-z])\d*|Ln|[[\]]/g, "");
+  return bare != null && (bare === "M" || metal.has(bare));
+};
 
 /**
  * A group as its bonds have it: with more than it takes, its first atom keeps the H it is written with, and is given none - too many
