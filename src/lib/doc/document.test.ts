@@ -706,6 +706,24 @@ describe("a step that may turn out never to have been", () => {
     }
   });
 
+  it("made twice, one after the other, gives back what was there to redo and the step put out, once both are taken out, whichever first - unless an edit came between or since", () => {
+    for (const first of [0, 1])
+      for (const between of ["", "between", "since"]) {
+        const doc = createDocument(start, { limit: 3 });
+        for (const item of ["a", "b", "c", "d"]) add(doc, item);
+        doc.undo();
+        const [was, back] = [doc.getState(), doc.steps()];
+        const outs = [doc.trial("leave out", off, on)];
+        if (between === "between") add(doc, "e");
+        outs.push(doc.trial("leave out too", (d) => ({ ...d, items: [...d.items, "too"] }), (d) => ({ ...d, items: d.items.filter((x) => x !== "too") })));
+        if (between === "since") add(doc, "e");
+        outs[first]();
+        outs[1 - first]();
+        if (between) expect([doc.getState(), doc.steps().forward, doc.steps().back[0]]).toEqual([{ items: ["a", "b", "c", "e"], off: false }, [], { label: "add e" }]);
+        else expect([doc.getState(), doc.steps(), doc.peek("redo")]).toEqual([was, back, { items: ["a", "b", "c", "d"], off: false }]);
+      }
+  });
+
   it("takes back no count that undo does not", () => {
     const doc = createDocument({ off: false, next: 1 }, { onward: { of: (s) => s.next, to: (s, next) => ({ ...s, next }) } });
     const out = doc.trial("leave out", (d) => ({ ...d, off: true }), (d) => ({ ...d, off: false }));

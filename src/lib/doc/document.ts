@@ -424,7 +424,8 @@ export function createDocument<T>(
 
       travelled = false;
       last = "edit";
-      if (present.trial) Object.assign(present.trial, { dropped: [], redo: [] });
+      // (what a trial put out of the history comes back with it only till an edit that is none: another trial leaves it be, as it may turn out never to have been too)
+      if (!trying) for (const e of [...past, present]) if (e.trial) Object.assign(e.trial, { dropped: [], redo: [] });
       if (joins) {
         // The step on top stays what it is - its label, key and time - and takes the new end point.
         present = { ...present, state: next, cost: undefined };
