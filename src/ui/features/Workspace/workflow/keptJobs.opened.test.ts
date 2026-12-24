@@ -195,6 +195,27 @@ describe("the job files of a workspace opened, once Meno has a copy of its file"
     expect(await jobFileBack(JOB, plot)).toEqual({ work: "/data/jobs-kept/j/work", differs: false });
   });
 
+  it("are held by the page still where one alone is new to it, listed as a PDF, and no copy is made for it", async () => {
+    // (a second file with the same job files as the first, but for a PDF the job made that is on the page too, listed once)
+    const first = saved("/w/first.meno");
+    expect(workspaceOfFile(first.bytes, "first.meno", first.was)).toBe("{}");
+    await vi.waitFor(() => expect(heldJobFile(first.sha256)).toBeNull());
+    const pdf = new TextEncoder().encode("a made-up PDF a job made");
+    const plot = { name: "work/plot.pdf", sha256: sha256Hex(pdf), size: pdf.length, role: "raw" as const };
+    const bytes = menoFileBytes("{}", [{ sha256: plot.sha256, name: "plot.pdf", media: "application/pdf", data: pdf }, { sha256: first.sha256, name: "work/job.out", media: JOB_FILE_MEDIA, data: first.data }]);
+    const was = { path: "/w/second.meno", size: bytes.length, mtime: 1 };
+    disk.set(was.path, { size: was.size, mtime: 1, holds: [plot.sha256, first.sha256] });
+    expect(workspaceOfFile(bytes, "second.meno", was)).toBe("{}");
+    await new Promise((r) => setTimeout(r, 20));
+    expect(calls.filter((c) => c.cmd === "opened_kept")).toHaveLength(1);
+    // (both files thrown away: the PDF from the page, the rest from the copy of the first)
+    disk.delete(first.was.path);
+    disk.delete(was.path);
+    expect([heldJobFile(plot.sha256), heldJobFile(first.sha256)]).toEqual([pdf, null]);
+    expect(await jobFileBack(JOB, plot)).toEqual({ work: "/data/jobs-kept/j/work", differs: false });
+    expect(await jobFileBack(JOB, first.entry)).toEqual({ work: "/data/jobs-kept/j/work", differs: false });
+  });
+
   it("stay with the page where the file copied is not the one opened, as large and as old", async () => {
     const f = saved("/w/swapped.meno");
     disk.get("/w/swapped.meno")!.holds = ["0".repeat(64)];

@@ -394,6 +394,9 @@ export const heldJobPacked = (sha256: string): number | undefined => held.get(sh
 /** A job file a workspace's file opened this session keeps, as its bytes, where the page holds it; none where it does not, or it does not read. */
 export const heldJobFile = (sha256: string): Uint8Array | null => held.get(sha256)?.read?.() ?? null;
 
+/** Whether the page itself still has one from a workspace's file opened this session, no copy being known to hold it. */
+export const heldJobByPage = (sha256: string): boolean => !!held.get(sha256)?.read;
+
 /** Where Meno has a copy of a workspace's file opened this session that a job file is in; none where it has none. */
 export const heldJobCopy = (sha256: string): string | null => held.get(sha256)?.copy ?? null;
 

@@ -1780,7 +1780,9 @@ left out, with its size.
   the page read it, its size and when it was written the same before and
   after, and each file the page lets go for it in the copy, by its name and
   size. The page then lets the file go, and holds only what its outputs
-  and pictures came to in it. The jobs' files - an output the molecules
+  and pictures came to in it - and a PDF, which may be a job's file too,
+  where no copy is made of the file as the page has every other job file of
+  it already. The jobs' files - an output the molecules
   were read from among them, or a picture put on the page, which the file
   lists once - are had from the file opened
   while it is as it was, and else from the copy - so a file moved, thrown
