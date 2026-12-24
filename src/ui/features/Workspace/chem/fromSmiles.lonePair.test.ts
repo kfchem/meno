@@ -2,8 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import { readSmiles } from "../../../../lib/chem/smiles";
 import { MENO } from "../../../../lib/chem/style";
 import { readStereo } from "../../../../lib/layout/drawn";
+import { createWorkspaceDocument } from "../document";
+import { connectStoreToDocument, createEditorStore } from "../store";
+import type { Model } from "../store/types";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
+import { cleanUp } from "./cleanUp";
 import { drawingOf } from "./drawing";
+import { nextFree } from "./engineLayout";
 import { identity } from "../../../../lib/chem/identity";
 import { identityInputOf, identityOfDrawn, labelsDrawnOut } from "./identityOf";
 import { smilesInput } from "../../../../lib/layout/smilesInput";
@@ -60,6 +65,16 @@ function handSense(drawn: Awaited<ReturnType<typeof paste>>, centre = N, order: 
   const [a, b1, c1, d1] = order.map((k) => (k === "lp" ? lp : place(k)));
   const [u, v, w] = [sub(b1, a), sub(c1, a), sub(d1, a)];
   return Math.sign(u[0] * (v[1] * w[2] - v[2] * w[1]) - u[1] * (v[0] * w[2] - v[2] * w[0]) + u[2] * (v[0] * w[1] - v[1] * w[0]));
+}
+
+/** A drawing on a page of its own, cleaned up. */
+async function cleanedUp(model: Model): Promise<Model> {
+  const doc = createWorkspaceDocument();
+  doc.reset({ ...doc.getState(), model, nextId: nextFree(model) });
+  const store = createEditorStore(doc);
+  connectStoreToDocument(store, doc);
+  await cleanUp(store, null);
+  return store.getState().model;
 }
 
 async function paste(smi: string) {
@@ -153,17 +168,92 @@ describe("an N-aryl oxaziridine's N, pasted as a SMILES", () => {
     });
 });
 
-describe("a sulfinate ester's S, and a ring sulfoxide's, pasted as a SMILES, no plugin at hand", () => {
+describe("a sulfur, a phosphorus or a selenium centre as a SMILES, no plugin at hand", () => {
   /**
-   * Methyl p-toluenesulfinate and 2-methylthiolane 1-oxide, each hand: the S's configuration is given with its lone pair. Meno's engine
-   * does not yet draw it (configuration/corpus: "known"), and the door refuses that drawing or lays it out without it; neither is put
-   * down short of what the text gives - it is drawn with its S's configuration, read back as the text, or refused, "It could not be
-   * laid out.", the plugin not being at hand.
+   * Each SMILES, `#` the centre's mark, and its atoms round that centre in the order OpenSMILES takes them (the atom written before it, its
+   * lone pair, then the rest as written, a ring-closure digit's atom where the digit stands), counted by hand. `@` is anticlockwise seen
+   * from the first, -1 by `handSense`; `@@` clockwise, +1. A centre with four groups and no lone pair (a sulfoximine's S) has two marks.
    */
-  for (const s of ["CO[S@](=O)c1ccc(C)cc1", "CO[S@@](=O)c1ccc(C)cc1", "O=[S@@]1CCCC1C", "O=[S@]1CCCC1C"])
-    it(`${s} is drawn with its S's configuration, or not at all`, async () => {
-      const { NOT_LAID_OUT } = await import("./fromSmiles");
-      const drawn = await paste(s).catch((e: unknown) => (e instanceof Error && e.message === NOT_LAID_OUT ? null : Promise.reject(e)));
-      if (drawn) expect(identityOfDrawn(labelsDrawnOut(drawn)).text).toBe(identity(smilesInput(s)).text);
-    });
+  const LP = "lp" as const;
+  const CENTRES: { name: string; smiles: string; at: number; round: (number | "lp")[]; marks?: number }[] = [
+    { name: "ethyl phenyl sulfoxide", smiles: "CC[S#](=O)c1ccccc1", at: 2, round: [1, LP, 3, 4] },
+    { name: "isopropyl phenyl sulfoxide", smiles: "CC(C)[S#](=O)c1ccccc1", at: 3, round: [1, LP, 4, 5] },
+    { name: "tert-butyl phenyl sulfoxide", smiles: "CC(C)(C)[S#](=O)c1ccccc1", at: 4, round: [1, LP, 5, 6] },
+    { name: "phenyl p-tolyl sulfoxide", smiles: "Cc1ccc(cc1)[S#](=O)c1ccccc1", at: 7, round: [4, LP, 8, 9] },
+    { name: "omeprazole", smiles: "COc1ccc2[nH]c(nc2c1)[S#](=O)Cc1ncc(C)c(OC)c1C", at: 11, round: [7, LP, 12, 13] },
+    { name: "modafinil", smiles: "NC(=O)C[S#](=O)C(c1ccccc1)c1ccccc1", at: 4, round: [3, LP, 5, 6] },
+    { name: "an N-tert-butanesulfinyl imine, E", smiles: "CC(C)(C)[S#](=O)/N=C/c1ccccc1", at: 4, round: [1, LP, 5, 6] },
+    { name: "an N-tert-butanesulfinyl imine, Z", smiles: "CC(C)(C)[S#](=O)/N=C\\c1ccccc1", at: 4, round: [1, LP, 5, 6] },
+    { name: "an N-tert-butanesulfinyl ketimine, E", smiles: "CC(C)(C)[S#](=O)/N=C(C)/c1ccccc1", at: 4, round: [1, LP, 5, 6] },
+    { name: "tert-butanesulfinamide", smiles: "CC(C)(C)[S#](N)=O", at: 4, round: [1, LP, 5, 6] },
+    { name: "an N-benzyl tert-butanesulfinamide", smiles: "CC(C)(C)[S#](=O)NCc1ccccc1", at: 4, round: [1, LP, 5, 6] },
+    { name: "an N-(1-phenylethyl) tert-butanesulfinamide", smiles: "CC(C)(C)[S#](=O)N[C@@H](C)c1ccccc1", at: 4, round: [1, LP, 5, 6] },
+    { name: "methyl p-toluenesulfinate", smiles: "CO[S#](=O)c1ccc(C)cc1", at: 2, round: [1, LP, 3, 4] },
+    { name: "isopropyl benzenesulfinate", smiles: "CC(C)O[S#](=O)c1ccccc1", at: 4, round: [3, LP, 5, 6] },
+    { name: "allicin's thiosulfinate", smiles: "C=CCS[S#](=O)CC=C", at: 4, round: [3, LP, 5, 6] },
+    { name: "a sulfilimine", smiles: "CC[S#](=Nc1ccccc1)c1ccccc1", at: 2, round: [1, LP, 3, 10] },
+    { name: "an N-tosyl sulfilimine", smiles: "CC(C)[S#](=NS(=O)(=O)c1ccc(C)cc1)c1ccccc1", at: 3, round: [1, LP, 4, 15] },
+    { name: "a sulfoximine with its NH", smiles: "C[S#](=N)(=O)c1ccccc1", at: 1, round: [0, 2, 3, 4], marks: 2 },
+    { name: "an N-methyl S-isopropyl sulfoximine", smiles: "CC(C)[S#](=O)(=NC)c1ccccc1", at: 3, round: [1, 4, 5, 7], marks: 2 },
+    { name: "2-methylthiolane 1-oxide", smiles: "O=[S#]1CCC[C@H]1C", at: 1, round: [0, LP, 5, 2] },
+    { name: "2-methylthiolane 1-oxide, its carbon left open", smiles: "O=[S#]1CCCC1C", at: 1, round: [0, LP, 5, 2] },
+    { name: "4-methylthiane 1-oxide", smiles: "O=[S#]1CC[C@H](C)CC1", at: 1, round: [0, LP, 7, 2] },
+    { name: "an S+-O- sulfoxide", smiles: "CC(C)[S#+]([O-])c1ccccc1", at: 3, round: [1, LP, 4, 5] },
+    { name: "a sulfonium", smiles: "CC(C)[S#+](CC)c1ccccc1", at: 3, round: [1, LP, 4, 6] },
+    { name: "a phosphine", smiles: "CC(C)[P#](CC)c1ccccc1", at: 3, round: [1, LP, 4, 6] },
+    { name: "isopropyl phenyl selenoxide", smiles: "CC(C)[Se#](=O)c1ccccc1", at: 3, round: [1, LP, 4, 5] },
+  ];
+
+  it.each(CENTRES)("$name is drawn with its configuration on a single bond, each hand its own, the same typed, pasted, in a conversation and cleaned up", async ({ smiles, at, round, marks: many = 1 }) => {
+    const { smilesDrawing, ownSmilesPlaced, withoutStereoOpen } = await import("./fromSmiles");
+    const said: string[] = [];
+    for (const [mark, sense] of [["@", -1], ["@@", 1]] as const) {
+      const text = smiles.replace("#", mark);
+      const pasted = withoutStereoOpen(await paste(text));
+      const marks = pasted.bonds.filter((b) => (b.stereo === "up" || b.stereo === "down") && b.narrow === pasted.atoms[at].id);
+      expect(marks, text).toHaveLength(many);
+      for (const b of marks) expect(b.order, `${text}: no double bond wedged`).toBe(1);
+      expect(handSense(pasted, at, round), text).toBe(sense);
+      const read = identityOfDrawn(labelsDrawnOut(pasted)).text;
+      expect(read, text).toBe(identity(smilesInput(text)).text);
+      said.push(read);
+      // (the drawing itself: its atoms' places and its marks)
+      const drawing = (m: Pick<Model, "atoms" | "bonds">) => ({ atoms: m.atoms.map((a) => [a.el, a.x.toFixed(6), a.y.toFixed(6)]), marks: m.bonds.map((b) => [b.order, b.stereo ?? "none"]) });
+      expect(drawing(withoutStereoOpen(await smilesDrawing(text, MENO))), `${text}, typed`).toEqual(drawing(pasted));
+      expect(drawing(await ownSmilesPlaced(text, MENO)), `${text}, in a conversation`).toEqual(drawing(pasted));
+      const cleaned = await cleanedUp(pasted);
+      expect(identityOfDrawn(labelsDrawnOut(cleaned)).text, `${text}, cleaned up`).toBe(read);
+      const again = cleaned.bonds.filter((b) => (b.stereo === "up" || b.stereo === "down") && b.narrow === pasted.atoms[at].id);
+      expect(again.map((b) => [b.id, b.stereo]), `${text}, cleaned up`).toEqual(marks.map((b) => [b.id, b.stereo]));
+    }
+    expect(said[0]).not.toBe(said[1]);
+  });
+
+  it("keeps a sulfinyl imine's E and Z beside its S: four isomers, the S and the phenyl drawn on the sides of N=C the text gives", async () => {
+    const { withoutStereoOpen } = await import("./fromSmiles");
+    const ids = new Set<string>();
+    for (const mark of ["@", "@@"])
+      for (const [slash, together] of [["/", false], ["\\", true]] as const) {
+        // (C0 C1 C2 C3 S4 O5 N6 C7 c8: S/N=C/c trans, E; S/N=C\c cis, Z)
+        const text = `CC(C)(C)[S${mark}](=O)/N=C${slash}c1ccccc1`;
+        const drawn = withoutStereoOpen(await paste(text));
+        const [s, n, c, ph] = [4, 6, 7, 8].map((i) => drawn.atoms[i]);
+        const side = (p: { x: number; y: number }) => Math.sign((c.x - n.x) * (p.y - n.y) - (c.y - n.y) * (p.x - n.x));
+        expect(side(s) * side(ph), text).toBe(together ? 1 : -1);
+        ids.add(identityOfDrawn(labelsDrawnOut(drawn)).text);
+      }
+    expect(ids.size).toBe(4);
+  });
+
+  it("says an imine's E or Z is left open where the text gives only the S, and still draws the S", async () => {
+    const { structureFromSmiles } = await import("./fromSmiles");
+    const drawn = await structureFromSmiles("CC(C)(C)[S@](=O)N=Cc1ccccc1", MENO);
+    expect(drawn.stereoOpen).toMatchObject({ centres: 0, bonds: 1 });
+    expect(handSense(drawn, 4, [1, LP, 5, 6])).toBe(-1);
+  });
+
+  it("adds no mark at any other atom: tert-butyl phenyl sulfoxide has the one, with no centre but its S", async () => {
+    const drawn = await paste("CC(C)(C)[S@@](=O)c1ccccc1");
+    expect(drawn.bonds.filter((b) => b.stereo && b.stereo !== "none")).toHaveLength(1);
+  });
 });

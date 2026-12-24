@@ -7,7 +7,6 @@
  * one step; let go anywhere else, it goes back. One not read whole says why,
  * and nothing is taken.
  */
-import { crossingsRemapped } from "../chem/crossings";
 import { styleOf } from "../../../../lib/chem/style";
 import { DURATION } from "../../../theme/motion";
 import type { EditorStore } from "../store";
@@ -15,6 +14,7 @@ import type { Model, PdfItem, PdfStructurePick } from "../store/types";
 import { addsToSelection } from "../../../../lib/doc/shortcuts";
 import { drawingSvg, exportPxPerWorld } from "../fileActions";
 import type { PageStructure } from "../utils/pageStructures";
+import { movedBy, numberedApart } from "../utils/renumbered";
 import { overCanvasAt, putDownAt, type OnScreen } from "./wordsDrag";
 
 /** How a store says why something could not be done: Workspace's notice, told as it comes. */
@@ -48,7 +48,7 @@ export function picksAfter(was: readonly PdfStructurePick[], pick: PdfStructureP
 
 /** `model` moved so that its middle - where a structure read has naught - is at `at`. */
 export function movedTo(model: Model, at: { x: number; y: number }): Model {
-  return { ...model, atoms: model.atoms.map((a) => ({ ...a, x: a.x + at.x, y: a.y + at.y })) };
+  return movedBy(model, at.x, at.y);
 }
 
 /** How long a structure put down is drawn over itself on the page, and how long one let go elsewhere takes to go back, in ms. */
@@ -110,22 +110,17 @@ export function dragStructure(store: EditorStore, pdf: Pick<PdfItem, "id" | "sha
 
 /** Structures read, in a row - left to right, a bond apart - as one, each its atoms and bonds numbered on from the last's: the middle of all of them at naught. */
 export function inRow(models: readonly Model[], gap: number): Model {
-  const atoms: Model["atoms"] = [];
-  const bonds: Model["bonds"] = [];
   let x = 0;
-  let next = 1;
-  for (const m of models) {
-    if (!m.atoms.length) continue;
-    const x0 = Math.min(...m.atoms.map((a) => a.x));
-    const x1 = Math.max(...m.atoms.map((a) => a.x));
-    const ids = new Map<number, number>();
-    for (const a of m.atoms) ids.set(a.id, next++);
-    for (const b of m.bonds) ids.set(-b.id - 1, next++);
-    atoms.push(...m.atoms.map((a) => ({ ...a, id: ids.get(a.id)!, x: a.x - x0 + x })));
-    bonds.push(...m.bonds.map((b) => crossingsRemapped({ ...b, id: ids.get(-b.id - 1)!, a: ids.get(b.a)!, b: ids.get(b.b)!, ...(b.narrow != null ? { narrow: ids.get(b.narrow)! } : {}) }, (id) => ids.get(-id - 1))));
-    x += x1 - x0 + gap;
-  }
-  const xs = atoms.map((a) => a.x);
-  const mid = xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : 0;
-  return { atoms: atoms.map((a) => ({ ...a, x: a.x - mid })), bonds };
+  const row = numberedApart(
+    models
+      .filter((m) => m.atoms.length)
+      .map((m) => {
+        const [x0, x1] = [Math.min(...m.atoms.map((a) => a.x)), Math.max(...m.atoms.map((a) => a.x))];
+        const at = movedBy(m, x - x0, 0);
+        x += x1 - x0 + gap;
+        return at;
+      }),
+  );
+  const xs = row.atoms.map((a) => a.x);
+  return xs.length ? movedBy(row, -(Math.min(...xs) + Math.max(...xs)) / 2, 0) : row;
 }

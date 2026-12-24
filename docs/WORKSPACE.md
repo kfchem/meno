@@ -524,8 +524,8 @@ Taken on 2026-10-07:
   - the column slides open and shut as the panels beside the canvas do,
     and is as wide as its left edge is dragged;
   - since 2026-10-09 it lies over the canvas's right side, the view
-    following it, and the PDFs read there are named among its texts
-    (docs/PDF.md, step 2).
+    moving with it and what was seen whole kept whole, and the PDFs read
+    there are named among its texts (docs/PDF.md, step 2).
   - **it fills the workspace** (the maintainer, 2026-10-17): *Fill the
     workspace*, the column's button beside *Hide texts*, or Ctrl/Cmd+Shift+F,
     has the PDF or text it shows cover the whole canvas, easing out to it as
@@ -534,6 +534,13 @@ Taken on 2026-10-07:
     closed) eases it back to the width it had. It is the tab's while it is
     open, not saved; hiding the column ends it, and another PDF or text
     shown in it keeps it.
+  - **it is searched** as a PDF read there is: Ctrl/Cmd+F while the column
+    has the keys opens the same field over the text's top (the words
+    selected in it already there), with the same keys and count. A
+    Markdown text read formatted is searched as it reads, its source where
+    that is shown; case does not count, and a space finds a line's end as
+    well. The places are marked on the text, the one gone to more strongly,
+    and found again as the text changes. Esc closes it.
   The small previews on the page, decided on 2026-10-04, are made: each
   text has a sheet on the page with its first lines and its name under it,
   coming as an icon (docs/PDF.md, *A text*).
@@ -2645,6 +2652,166 @@ reading in Meno is.
   sticks along each ribbon.
   NMR models and trajectories: the ribbon follows each frame.
 
+## Superposition
+
+One structure in 3D laid on another: which atoms of the two correspond,
+the one rigid move - a turn and a shift - that brings them nearest, and
+how near that is. The reckoning is built and its answers are checked
+(`lib/chem/superpose.ts`, pure); the page does not offer it yet.
+
+- **The move.** The least sum of squared distances between the atoms
+  paired, by the quaternion method (`lib/chem/rigidFit.ts`, the sources
+  there), every atom weighing alike. It never reflects and never changes
+  a shape, and the structures' own coordinates are left as their files
+  have them. Fewer than three atoms, or atoms in a line, fix no turn:
+  there is no superposition, and the reason is given - each its own: too
+  few atoms in common, too few chosen, those chosen not in the other, a
+  ligand chosen together with a residue or two, atoms in a line, a
+  coordinate that is no number, chains whose sequences are unlike. Where
+  nothing was found and not all could be looked through - a piece of more
+  than 400 atoms, more chains than are aligned -, that is the reason given.
+- **The same compound** (`lib/chem/pairing.ts`): the same elements,
+  hydrogens and bonds, and the same charge. Atoms are paired by their
+  bonds, whatever order each file lists them in, hydrogens left out
+  unless one is chosen, or unless the other atoms alone fix no turn, as
+  methanol's or acetonitrile's do not. Where its double bonds are drawn does not count -
+  a ring's, a carboxylate's, an acetylacetonate's on its metal -, and
+  hydrogens a file does not have at all are not missed. Where the
+  molecule's symmetry allows several ways - a phenyl turned over, a
+  tert-butyl's methyls round, a carboxylate's two O either way - the one
+  of least RMSD is taken. Up to 1000 ways are all tried; past that the
+  best found from several starts, within a number of steps, is taken, and
+  said not to be sure. Two that differ only in where hydrogens and double
+  bonds are - tautomers - are paired whole too, and it is said that they
+  share the skeleton.
+- **What the two hold otherwise** (`lib/chem/pairedUnits.ts`), by Meno's
+  own reading of places: a centre's configuration, a double bond cis in
+  the one and trans in the other, an allene's axis, the arrangement of a
+  metal's donors. Atoms are paired so that as little as can be is
+  otherwise - an isopropyl's two methyls are not exchanged to make the
+  number smaller - and what is left is named.
+- **A metal's donors** (`lib/chem/donorShape.ts`), whichever metal it is,
+  and those of a P, S, Si or the like with five or six: up to six, which stand opposite one another in the ideal
+  shape they are nearest to - of a trigonal bipyramid the two on its axis,
+  of a square pyramid the two pairs of its base and the one on top -, so
+  that cis on trans and fac on mer are named. Where they stand about as near
+  to another shape, the metal is named as one whose arrangement was not
+  compared. More than six donors are not.
+- **Hands that are not read** (`lib/chem/unreadHands.ts`): a crowded
+  biaryl's, a helicene's, a trans double bond's in a ring of eight or nine.
+  Meno gives these no name and does not keep them apart. They are found by
+  their shape, and where two such stand on one another turned opposite
+  ways, or one is too flat to say, the answer names them as not compared.
+  What is not looked for: the axis of a crowded amide, anilide or styrene;
+  the plane of a cyclophane or of a bridged ring.
+- **Mirror images.** Two compounds that are each other's mirror image as
+  they stand (within 0.1 Å), a centre or an axis the other way round, are
+  refused, and that is the reason given. In other shapes they are laid as
+  near as they go, and what differs is named. Where nothing Meno reads is
+  the other way round, they are laid too and said to be mirror images,
+  no more: that may be two conformers, or two hands that are not read.
+- **Different compounds.** The largest connected part they share: the
+  same elements, bonds of the same order, ring atoms on ring atoms, three
+  atoms at the least. The part, the number and what is named are the same
+  whichever of the two moves. Finding the largest is a search that can
+  grow without end, so it is cut short at a number of steps, and then said
+  not to be sure. It is a part by bonds, not by shape: two molecules alike
+  in shape alone share nothing.
+- **Water** that stands by itself takes no part, in an entry or about a
+  molecule, unless it is all there is or all that is chosen.
+  An O with one hydrogen is a hydroxide, and takes part.
+- **Chains of PDB entries** (`lib/chem/chainsOnto.ts`). Residues are paired
+  by their sequences (`lib/chem/align.ts`: a global alignment, BLOSUM62),
+  and the fit is over their alpha carbons, a nucleic acid's phosphorus.
+  Every two chains are looked at first for the best stretch they share,
+  and those with the best are aligned; of many, those that share no more
+  than chance gives are not. The two taken are those that align best - of
+  chains as much alike, the one of the same name, then the one that lies
+  nearest -; the rest of each entry goes with its chain. How many residues
+  were paired and how many of them are the same is always given.
+- **What two chains are paired on** is one of these, the first there is:
+  - *Their sequences* (`lib/chem/kinship.ts`), where they are more alike
+    than chance makes two such sequences: as good an alignment comes up at
+    most once in a hundred times when the residues of either are put in
+    another order - all of them, those of each window of ten, those at each
+    seventh, each third and each second place within 28 residues, the
+    greasy ones and the others there. So two membrane proteins or two
+    disordered chains are not taken for relatives because they are made of
+    the same few residues. At least half of the shorter chain is paired, or
+    35 residues that are plainly the same.
+  - *What repeats* (`lib/chem/repeatedStretches.ts`) - heptads, collagen's
+    threes and other repeats of up to fifteen residues, runs and linkers,
+    strands of guanine runs, a row of small domains - is asked more: the
+    residues also change places only with those at the same place of the
+    chain's own repeat, each part of the chain by the repeat it has, and as
+    good an alignment may come up three times in a thousand (once in a
+    thousand by the order of a repeat of 20 residues and more, as a row
+    of small domains has; once in a hundred in chains of under 56
+    residues). Two coiled coils are not relatives by being coiled coils;
+    two tropomyosins are, by what they have in common beyond that. No
+    share of the same residues is enough without this. In strands, and in
+    chains of under 30 residues, what repeats is left out of the count.
+  - *Tags*: a stretch at an end of both chains, which may be a purification
+    tag, is left out of the count, of a longer one its outer 34 residues, and
+    so are residues the entry marks as an expression tag's (SEQADV). What is
+    left is often too short to be put in another order, so it is asked place
+    by place too, by the chance of the part where that gives most. One chain in two
+    entries - nine in ten of it paired and nine in ten of that the same -
+    counts as related even so, and in two peptides of under 30 residues,
+    four in five of them the same, no stretch is taken for a tag.
+  - *Alike, and not shown to be related* (`chains.doubt`): laid, and it is
+    said why that is no proof. `repeats`: alike where the sequences repeat,
+    and no more than any two coiled coils, collagens or rows of ankyrin
+    repeats may be. `ends`: two chains alike only at their ends, as by
+    a tag. `short`: a strand or a peptide so short that chance makes as
+    much alike - of a strand, one time in a hundred or more, of four
+    letters and all the places it could begin at; of a peptide, as two
+    turns of unrelated coiled coils are.
+  - Chains of under 30 residues are too short to be put in another order.
+    They need more of the same residues, place by place, than chance gives
+    over all the ways of laying one along the other and of setting a gap; where
+    both may be a part of a coiled coil, more than two of these have. Of
+    strands of under 20 nucleotides, a run of the same ones too long for
+    chance, or as many the same place by place.
+  - *Their fold* (`lib/chem/foldFit.ts`), where the sequences do not show
+    it and the alignment by them still brings the two together: a
+    TM-score of 0.5 or more over the shorter chain, with at least two
+    helices or strands not along one line. This is said, with the share of
+    the same residues, and no more than that: alike in fold does not mean
+    related. Nucleic acids do not go by this, since any strand of a duplex
+    lies on any other.
+  - *Their residues' numbers*, for strands and for peptides of under ten
+    residues: numbered alike, with more of the same at the same numbers
+    than chance gives, and where such chains are the greater part of both
+    entries. This is said too.
+
+  Chains alike only where they repeat come before those alike in fold;
+  those alike only at their ends, or by being short, after all others.
+  Otherwise there is no superposition, and the sequences are said to be
+  unlike. A residue whose kind the entry does not know is never counted as
+  the same as another.
+- **Chains of repeats** go on each other in more ways than one, one repeat
+  along or more. Each is tried and the nearest taken; where others lie as
+  well, it is said in how many.
+- **A part of a chain that moved** (`lib/chem/stillPart.ts`). Pairs further
+  than 2.0 Å apart are left out: a loose tail or a turned domain, so that
+  the larger part lies on its like. Which part that is does not depend on
+  how all of them would fit: it is grown from short runs of neighbours all
+  along the chain and from pairs of such runs, and the largest set found
+  that comes within 2.0 Å at once is kept. Both numbers are given: over the pairs kept, and
+  over all of them. Where no more than twelve come so near at once, and
+  fewer than half, two chains of any shape would do as much: the fit is
+  over all, and how many do come near is said.
+- **Atoms chosen** in the structure that stays: the fit is over those and
+  their partners alone, nothing left out, and the rest is carried along.
+  A ligand's are paired by its bonds; a residue's by their names, where
+  the residue is the same in both, and otherwise by its backbone atom. With
+  atoms chosen in several chains each chain goes on a partner of its own,
+  and all of them count.
+- **The RMSD** is always over exactly the pairs the fit is of, and given
+  with their number. It is not the number by which two conformers are one
+  (every atom, in the file's order: docs/WORKFLOWS.md), and never feeds it.
+
 ## Under the pointer in 3D
 
 What a chemist sees in front under the pointer is what the pointer takes:
@@ -3284,11 +3451,136 @@ that draws a molecule in 3D as a formula). Pure logic in
     as the chemist chose them and sees them (the maintainer, 2026-11-25). One undo step. Not for a molecule with other frames (an NMR
     entry's models, a trajectory), which would be left without them; nor,
     yet, for a set of many in a workflow, which waits for the pH model.
-- **Not done: protonating a protein.** A chain's hydrogens depend on each
-  residue's protonation state - histidine's tautomer, the pH, what is
-  near - which is a calculation of its own, not a completion of the file.
-  Only ligands are given hydrogens; a plugin for proteins could come
-  later.
+- **A protein's hydrogens.** *Add hydrogens to chains…*, on a PDB entry's
+  menu and on that of an atom of its chains, where the chains have none
+  (`ChainHydrogensCard`, `chem/chainProtonation.ts`,
+  `lib/chem/chainHydrogens.ts`). Meno works out no protonation: it does not
+  know the pH, and does not guess what a residue's surroundings make of it.
+  The chemist chooses, kind of residue by kind of residue, and only then
+  are the hydrogens put. Nothing is run and nothing leaves Meno.
+  - **What is asked.** A row for each kind the entry has, with how many of
+    it there are and how they stand; pressed, it opens in place to the ways
+    that kind can be, and *One by one* shows its residues under it, each a
+    row of its own. Aspartic and glutamic acid, lysine and arginine stand
+    charged, a cysteine as its thiol, a chain's start and its end charged;
+    any of them can be chosen otherwise. A histidine stands no way: H on
+    Nδ, on Nε or on both is chosen, for all of them or one by one, and *Add
+    hydrogens* waits for it. The residues of the row under the pointer are
+    lit on the molecule; the card stands at the canvas's side, so that they
+    are seen. Under the rows are the hydrogens and the charge that the
+    choice gives.
+  - **What is not asked, as the bonds say it.** Two cysteines bonded by
+    their sulfurs have no hydrogen on them. A bond to a metal is made by a
+    lone pair and takes no hydrogen's place: a cysteine on a metal is its
+    thiolate and a carboxylate stays one, a histidine on a metal has its
+    hydrogen on its other nitrogen, and one between two metals has none and
+    is charged 1−; a lysine or a chain's start on a metal is an amine. An
+    OH on a metal is asked, as either is found: a serine's and a
+    threonine's stand with their hydrogen, a tyrosine's without. An atom
+    bonded to another residue beside the chain - a sugar's asparagine, a
+    lysine's amide - has one hydrogen fewer, and the card names both
+    residues of the pair. Water is bonded to no residue, however near the
+    entry has it; a bond to it in a molecule opened before Meno knew that
+    goes as the hydrogens are put.
+  - **A chain's ends.** A chain's first residue is its start, and is asked,
+    unless the entry says that its chain has residues before it that are
+    not there (`lib/chem/chainEnds.ts`). The chain's sequence (SEQRES) says
+    so first: where the first residues with atoms, as far as their numbers
+    run on, stand in one place of it alone, they are the chain's start if
+    that is its beginning and are not if it is further on, whatever their
+    numbers - a protein made of two has the numbers of each. Else the list
+    of residues not located (REMARK 465) does, by number: one of the chain
+    before the first with atoms, or none. Residues of one number are told
+    apart by a letter, which may go up along the chain or down (1C, 1B, 1A,
+    1): as two of them stand in the chain, or else in the list. An end cut
+    so is left as one (below), and so is a last nucleotide's. An entry that
+    has neither record, or whose chain is not its sequence, does not say;
+    nor does one whose list has a residue of the first one's number where
+    no two show which way the letters go; and neither does a workspace
+    saved before Meno kept it: the first
+    residue is asked as a start all the same, and the card says *Not known
+    whether this is the chain's start*, by name, so that a cut one can be
+    chosen neutral; likewise a nucleotide without its 5′ phosphate, and a
+    last nucleotide's end, each with its hydroxyl's hydrogen and nothing to
+    choose. A protein's end is
+    known by its last oxygen. A cap - an acetyl or a formyl on the first
+    nitrogen, an amide's NH2 or an N-methylamide on the last carbonyl (the
+    CCD's ACE, FOR, NH2 and NME) - is a residue of the chain it closes: it
+    has its own hydrogens, and the residue it is on is no end.
+  - **What is left as it is, and said.** Nothing of a residue is made up.
+    One with an atom missing is given no hydrogens, and the card names it
+    and the atom; so is a residue Meno has no table of (it knows the twenty
+    amino acids, selenomethionine, the nucleotides of DNA and RNA, and the
+    four caps, `lib/chem/chainResidues.ts`), two residues in one place, and
+    one whose atoms or bonds are not its kind's. The residues either side
+    of two in one place have all of theirs: whichever of the two is there,
+    each is bonded once. The nitrogen after a gap in a chain, or at a start
+    the entry says is none, and the carbon of an end whose last oxygen is
+    not in the entry, are given nothing where the next residue would be.
+    Whatever is odd about one residue, the others are given theirs: one
+    whose hydrogens cannot be worked out is left and named like these.
+    Water, ligands and ions are not touched: a ligand has its own card
+    (above). Atoms in two places are read in the first, as the whole entry
+    is.
+  - **What still has none.** While anything that should carry hydrogens has
+    none, the entry's mark says what (*3 residues, 2 cut chain ends, 58
+    waters without hydrogens*, `stillBareMark`), and it is still a skeleton
+    (below). Only what is certain to lack one is counted (`bareOf`), so that
+    an entry that came with its hydrogens is whole: a residue or a water
+    with none at all; a carbon that its residue's kind gives one, with
+    nothing in its place; a chain's end with neither a hydrogen nor a
+    neighbour, and no residue within 2.5 Å that its link, too long to be
+    found, would be to; an atom by itself that is no ion. An ion is not
+    counted, in whichever record a program writes it. A file may list its
+    hydrogens after all its other atoms: each is then the residue's whose
+    atom it is bonded to, or else the residue's that has its name and
+    number - and where one is bonded to nothing, nothing else is said of
+    that residue. An entry so refused that the card can do no more for can
+    be said to be whole by the chemist (*Complete without hydrogens*,
+    below).
+  - **Bonds.** An entry gives no bonds for its standard residues, and they
+    are found from distances. Where two atoms of a residue that are bonded
+    stand too far apart to be found so - in an old entry - the bond is
+    known all the same, as is one residue's to the next, up to 2.5 Å; it is
+    given with the hydrogens. With them too go the bonds' orders and the
+    atoms' charges, so that the chains no longer say their orders are
+    unknown (`chainOrders` *chosen*); the dictionary, asked afterwards,
+    leaves a residue so given as it was chosen.
+  - **Where a hydrogen stands** (`lib/chem/placeHydrogens.ts`). At the
+    length between the nuclei, by its atom's element and shape: C-H 1.09 Å,
+    on a flat carbon 1.08; N-H 1.01, on a flat nitrogen of a charged group
+    (a charged arginine's, a histidine's with both hydrogens) 1.02; O-H
+    0.97; S-H 1.34. They were checked against the ideal shapes the wwPDB's
+    Chemical Component Dictionary gives the twenty amino acids and nine
+    nucleotides of RNA and DNA. The median of each kind agrees to 0.01 Å,
+    but for a flat nitrogen of an uncharged group: most of the
+    dictionary's are near 0.97 Å and the others near 1.02, by the
+    component and not by its chemistry. Meno's is an amine's there, 1.01:
+    these hydrogens go on into calculations, and 0.97 is short for the
+    distance between the two nuclei.
+    An atom with two neighbours or three has its hydrogens in the
+    room they leave: opposite two in their plane, or a tetrahedron's angle
+    apart across them; of three, at one angle to all of them, on the side
+    the atom stands out to. So where an old entry has the three nearly in a
+    plane with their atom, the hydrogen stands at right angles to it, over
+    none of them, and turns there little by little as the atom flattens. An
+    amino acid's alpha carbon that stands out by less than a tenth of what
+    a tetrahedron's does has its hydrogen on the side that makes it L, as
+    its residue's name says; further out, the coordinates say. One at the
+    end of a chain has them at its own angle to the bond -
+    109.47°, 120° on a flat atom, 96.5° on a sulfur - and staggered. A
+    hydroxyl's, a thiol's and an uncharged amine's could stand in more than
+    one staggered place: the one with the most room is taken, the first of
+    them where all have it. They are not turned towards what they could
+    hydrogen-bond to. No atom of the entry is moved, so where two stand too
+    near each other their hydrogens do as well: an optimisation moves them.
+  - **Named as entries name them**, by the CCD's names: the two hydrogens
+    of a CH2 are told apart by the rule of IUPAC and IUB (1970) - a side
+    chain's HB2 is the one next clockwise after CG, looking from CA to CB.
+    One undo step. The entry is drawn about the middle of its atoms, which
+    its hydrogens move: its place on the page is set for it, so that what
+    was there is seen where it was. Not for an entry with more than one
+    frame, nor for one whose chains have a hydrogen.
 - **From the Chemical Component Dictionary** (the maintainer's ruling,
   2026-10-11: asked for, from the menu, not on opening; standard residues
   too). A PDB entry's right-click menu has *Bond orders from the CCD*:
@@ -3342,7 +3634,10 @@ that draws a molecule in 3D as a formula). Pure logic in
   SO2, SO3, NO2 and N2O (their orders not estimated as they are);
   these, and any other that is whole without hydrogens, are said so by the
   chemist - *Complete without hydrogens* on its menu (`wholeWithoutH`,
-  one undo step; never a PDB entry's). A skeleton is given no charge or
+  one undo step). A PDB entry has it, on its own menu and on that of any
+  of its atoms but a ligand's, where its chains cannot be given
+  hydrogens: they have some already, and a residue or its waters have none;
+  it has frames; or no residue of it is whole. A skeleton is given no charge or
   spin (`lib/io/writers` `speciesOf` gives none: before, H-less
   methylamine's 13 electrons made it a neutral doublet, and ethane's
   heavy atoms were C2); a step whose plugin needs the whole molecule -
@@ -3367,7 +3662,14 @@ that draws a molecule in 3D as a formula). Pure logic in
   over it, their formal charges only those its heavy atoms set (a nitro
   group's, an azide's). The way on is its hydrogens added, the chemist
   choosing how it is protonated - or, for a PDB ligand, the CCD's (*How it
-  is protonated*, above): a molecule with hydrogens is no skeleton.
+  is protonated*, above). A molecule with hydrogens is no skeleton, but
+  for a PDB entry, whose file or chemist may give some of it hydrogens and
+  the rest none: it stays one while a residue of its chains has none, or
+  none on a carbon that should; while a chain is cut, neither the next
+  residue nor a hydrogen on the atom it would be bonded to; and while a
+  water, or an atom by itself that is no ion, is bare (`bareOf`,
+  `lib/chem/chainHydrogens.ts`). Its charge, spin and formula are not
+  stated until then.
 
 ## Risks
 
@@ -3396,7 +3698,11 @@ margin; only where that is not enough, out as little as needed, it in the
 middle of what can be seen - never in. What is seen whole already leaves
 the view as it is. Molecules made in 3D from a drawing that come out of
 view are shown with the drawing they were made from: the view eases to
-take both in, along or out as little as needed. Such a molecule is seen
+take both in, along or out as little as needed. And a Clean-up that draws a
+structure wider never leaves it cut: what was seen whole as it was asked
+for is shown whole after it (`components/cleanedInView`) - not what was
+partly out of view before, nor where the chemist has pressed or typed
+anything meanwhile. A molecule put down in 3D is seen
 whole only with its chip under it and its notice's mark beside it
 (utils/fitExtent, `madeRoom`): where it is put down, which side it goes
 to, and whether the view moves, all count them. Opened onto an empty page,

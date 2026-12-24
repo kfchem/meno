@@ -19,7 +19,8 @@
 import { canonicalRanks, reordered, restored, symmetryOrbits, walkOrder } from "./canonical";
 import { notAsGiven } from "./readBack";
 import { layout2D, measureLaidOut, type Layout2D } from "./engine";
-import { angleOf, cross, dist, dot, rotate, sub, wrap, type Point } from "./geometry";
+import { angleOf, cross, dist, rotate, sub, wrap, type Point } from "./geometry";
+import { nearest, waysHeld } from "./heldRest";
 import { isMetal, key, perceive, type LayoutAtom, type LayoutBond, type LayoutInput, type Molecule } from "./perceive";
 import { placeStereo, type Stereo, type Tetrahedral, type Wedge } from "./stereo";
 import * as ownMath from "../ownMath";
@@ -39,6 +40,8 @@ export type FixedDrawing = {
    * configuration (Clean-up of a part: the maintainer, 2026-12-02, nothing outside the part moves).
    */
   held?: true;
+  /** Of a rest held, the atoms drawn in perspective - a chair's, a solid's: a bond from one to the part keeps the way it was drawn, which says where its group stands. */
+  deep?: readonly number[];
 };
 
 /**
@@ -104,10 +107,68 @@ export function layoutAround(input: LayoutInput, part: readonly number[], fixed:
   };
   // (and read back against the structure as given, so that what it says of an atom is said of it as given)
   const readBack = (layout: Layout2D) => notAsGiven(input, restored(layout, to));
-  const r = inOwnOrder(own, new Set(part.map((a) => to[a])), at, stereo, fixed.unit, !!fixed.held, (a) => back[a], readBack);
+  const asked = new Set(part.map((a) => to[a]));
+  const given = (a: number) => back[a];
+  const r = fixed.held
+    ? inPieces(own, asked, at, stereo, fixed.unit, given, readBack, new Set((fixed.deep ?? []).map((a) => to[a])))
+    : inOwnOrder(own, asked, at, stereo, fixed.unit, given, readBack);
   if ("refused" in r) return r;
   const named = (atoms: readonly number[]) => atoms.map((a) => back[a]).sort((p, q) => p - q);
   return { ...r, layout: restored(r.layout, to), part: named(r.part), taken: named(r.taken), moved: r.moved.map(named), flipped: named(r.flipped) };
+}
+
+/**
+ * The part drawn onto the rest as it is held (`FixedDrawing.held`), each of its pieces in turn (`piecesOf`) - two groups selected at
+ * once: each drawn as if those after it were not there yet, and those before it drawn as they now are. `inOwnOrder` for the
+ * rest of what it takes.
+ */
+function inPieces(
+  input: LayoutInput,
+  asked: Set<number>,
+  at: (Point | null)[],
+  stereo: Stereo | undefined,
+  unitGiven: number | undefined,
+  given: (a: number) => number,
+  readBack: (layout: Layout2D) => string[],
+  deep: ReadonlySet<number>,
+): Around {
+  const mol = perceive(input);
+  const part = widenedIn(input, mol, asked);
+  // (a ligand bound by its pi system: the metal's bond ends at the middle of that system, which would move with it)
+  if (input.atoms.some((atom) => atom.pi?.some((a) => part.has(a)))) return { refused: "it is bound to a metal, whose surroundings are drawn as a whole" };
+  const pieces = piecesOf(mol, part);
+  if (pieces.length < 2) return inOwnOrder(input, asked, at, stereo, unitGiven, given, readBack, { mol, pending: new Set(), part, deep });
+  let [places, shown] = [at, stereo];
+  let last: Exclude<Around, { refused: string }> | null = null;
+  const crowded: string[] = [];
+  for (const [k, piece] of pieces.entries()) {
+    const pending = new Set(pieces.slice(k + 1).flat());
+    // (read back whole once the last is drawn: until then a centre beside two of them may lie between how it was and how it will be)
+    const r = inOwnOrder(input, new Set(piece), places, shown, unitGiven, given, pending.size ? () => [] : readBack, { mol, pending, part, deep });
+    if ("refused" in r) return r;
+    places = r.layout.x.map((x, a) => ({ x, y: r.layout.y[a] }));
+    shown = { wedges: r.layout.wedges, hydrogens: r.layout.hydrogens };
+    crowded.push(...r.crowded);
+    last = r;
+  }
+  const atoms = [...part].sort((p, q) => p - q);
+  return { ...last!, part: atoms, taken: atoms.filter((a) => !asked.has(a)), crowded: [...new Set(crowded)] };
+}
+
+/** `atoms` by the pieces their own bonds make of them, each sorted: those between two atoms of the rest or more first, which have the fewest ways to lie, then the largest, then by their first atom. */
+function piecesOf(mol: Molecule, atoms: ReadonlySet<number>): number[][] {
+  const left = new Set([...atoms].sort((p, q) => p - q));
+  const out: number[][] = [];
+  for (const first of left) {
+    const piece = [first];
+    left.delete(first);
+    for (let h = 0; h < piece.length; h++) {
+      for (const m of mol.neighbours[piece[h]]) if (left.delete(m)) piece.push(m);
+    }
+    out.push(piece.sort((p, q) => p - q));
+  }
+  const between = (piece: readonly number[]) => (piece.flatMap((a) => mol.neighbours[a].filter((m) => !atoms.has(m))).length > 1 ? 1 : 0);
+  return out.sort((p, q) => between(q) - between(p) || q.length - p.length || p[0] - q[0]);
 }
 
 /**
@@ -116,11 +177,23 @@ export function layoutAround(input: LayoutInput, part: readonly number[], fixed:
  * does);
  * `readBack`, what a drawing does not show as given (readBack.ts
  * `notAsGiven`, against the structure as given). `given`'s unit, where the
- * caller says it (`FixedDrawing.unit`).
+ * caller says it (`FixedDrawing.unit`). `held`, the rest held as it is
+ * drawn: the molecule as read, the atoms of the part's other pieces not
+ * drawn yet, those of all its pieces, and the rest's drawn in
+ * perspective (`inPieces`).
  */
-function inOwnOrder(input: LayoutInput, asked: Set<number>, at: (Point | null)[], stereo: Stereo | undefined, unitGiven: number | undefined, held: boolean, given: (a: number) => number, readBack: (layout: Layout2D) => string[]): Around {
+function inOwnOrder(
+  input: LayoutInput,
+  asked: Set<number>,
+  at: (Point | null)[],
+  stereo: Stereo | undefined,
+  unitGiven: number | undefined,
+  given: (a: number) => number,
+  readBack: (layout: Layout2D) => string[],
+  held?: { mol: Molecule; pending: ReadonlySet<number>; part: ReadonlySet<number>; deep: ReadonlySet<number> },
+): Around {
   const n = input.atoms.length;
-  const mol = perceive(input);
+  const mol = held?.mol ?? perceive(input);
   // (a cut through a ring system would leave half its rings to bend: the system is taken whole)
   const part = widenedIn(input, mol, asked);
   const inPart = [...part].sort((p, q) => p - q);
@@ -133,7 +206,7 @@ function inOwnOrder(input: LayoutInput, asked: Set<number>, at: (Point | null)[]
   const multiple = joins.find((b) => b.order !== 1);
   if (multiple) return { refused: `it is joined to the rest by a ${multiple.order === 2 ? "double" : multiple.order === 3 ? "triple" : "multiple"} bond` };
   if (!joins.length) return { refused: "it is not bonded to the rest" };
-  if (!connected(mol, inPart)) return { refused: "it is in pieces, not bonded together" };
+  if (piecesOf(mol, part).length > 1) return { refused: "it is in pieces, not bonded together" };
   if (input.atoms.some((_, a) => !part.has(a) && !at[a])) return { refused: "the rest of the structure is not all drawn" };
 
   // (worked at the engine's unit, a bond of length 1: the caller's, or the rest's bonds' middle length)
@@ -145,7 +218,8 @@ function inOwnOrder(input: LayoutInput, asked: Set<number>, at: (Point | null)[]
   const attachments = joins.map((b) => (part.has(b.a) ? { a: b.a, f: b.b } : { a: b.b, f: b.a })).sort((p, q) => p.f - q.f);
   const branches = attachments.map(({ a, f }) => branchOf(mol, f, a, part));
 
-  // the part on its own, each bond to the rest a stub: the rest's atom, alone
+  // the part on its own, each bond to the rest a stub: the rest's atom, standing for all the rest holds past it - a tert-butyl on it a
+  // group on a skeleton, a chain through the part straight on from one stub to the other
   const sub2 = new Map(inPart.map((a, k) => [a, k]));
   attachments.forEach(({ f }, k) => sub2.set(f, inPart.length + k));
   const subAtoms: LayoutAtom[] = [
@@ -154,7 +228,11 @@ function inOwnOrder(input: LayoutInput, asked: Set<number>, at: (Point | null)[]
       if (!atom.tetra) return atom;
       return { ...atom, tetra: { neighbours: atom.tetra.neighbours.map((m) => (m < 0 ? m : sub2.get(m)!)), volume: atom.tetra.volume } };
     }),
-    ...attachments.map(({ f }) => ({ el: input.atoms[f].el, ...(input.atoms[f].hs != null ? { hs: input.atoms[f].hs } : {}) })),
+    ...attachments.map(({ f }, k): LayoutAtom => ({
+      el: input.atoms[f].el,
+      ...(input.atoms[f].hs != null ? { hs: input.atoms[f].hs } : {}),
+      ...(branches[k].length > 1 ? { onward: true, beyond: branches[k].length - 1 } : {}),
+    })),
   ];
   const subBonds: LayoutBond[] = input.bonds
     .filter((b) => part.has(b.a) || part.has(b.b))
@@ -173,30 +251,77 @@ function inOwnOrder(input: LayoutInput, asked: Set<number>, at: (Point | null)[]
     const p = subAtoms.map((_, k) => ({ x: laid.x[g[k]], y: laid.y[g[k]] }));
     drawings.push(p, p.map((q) => ({ x: -q.x, y: q.y })));
   }
-  const kept = keptStereo(input, stereo, part, attachments, held);
-  const candidates: { layout: Layout2D; moved: number[][]; flipped: number[]; mismatch: number; exact: number; misfit: number; turn: number; score: number; seen: string }[] = [];
-  // (how far a placement turns the part from how it lay, where the caller gave its atoms' places: none where it did not)
-  const turnFrom = (placed: readonly Point[]) => {
-    if (inPart.some((a) => !rest[a])) return 0;
-    const [was, now] = [inPart.map((a) => rest[a]!), placed];
-    const mid = (ps: readonly Point[]) => ({ x: ps.reduce((t, q) => t + q.x, 0) / ps.length, y: ps.reduce((t, q) => t + q.y, 0) / ps.length });
-    const [wc, nc] = [mid(was), mid(now)];
-    let [c, s] = [0, 0];
-    was.forEach((q, k) => {
-      const [u, v] = [sub(q, wc), sub(now[k], nc)];
-      c += dot(u, v);
-      s += cross(u, v);
-    });
-    return Math.abs(ownMath.atan2(s, c));
-  };
+  const kept = keptStereo(input, stereo, part, attachments, !!held);
+  const candidates = held
+    ? onHeld(input, mol, perceive(subInput), inPart, attachments, rest, held.pending, held.deep, kept, drawings)
+    : withBranches(input, mol, part, inPart, attachments, branches, rest, kept, drawings);
+  if (!candidates.length) {
+    return { refused: "drawn as it should be, it does not fit between the atoms it is bonded to" };
+  }
+  // (a wedge kept at a centre beside the part on its bond to the part: as drawn, or turned to hashes and back where the bond's new
+  //  direction turns what it says - each way tried, the fewest turned first)
+  const edge = kept.wedges.flatMap((w, k) => (w.to >= 0 && (held?.part ?? part).has(w.to) ? [k] : []));
+  const turned = Array.from({ length: 1 << Math.min(edge.length, 4) }, (_, m) => m).sort((p, q) => bits(p) - bits(q) || p - q);
+  for (const drawnBy of candidates) {
+    const c = drawnBy();
+    for (const m of turned) {
+      const flip = new Set(edge.filter((_, j) => m & (1 << j)).map((k) => kept.wedges[k]));
+      const wedges = c.layout.wedges.map((w) => (flip.has(w) || [...flip].some((f) => f.from === w.from && f.to === w.to) ? { ...w, stereo: w.stereo === "up" ? ("down" as const) : ("up" as const) } : w));
+      const drawn = m ? { ...c.layout, wedges } : c.layout;
+      if (readBack(drawn).length) continue;
+      const layout = inUnit(drawn, unit, at, part, c.moved);
+      return { layout, part: inPart, taken, moved: c.moved, flipped: c.flipped, mismatch: c.mismatch, crowded: crowding(input, drawn, part, c.moved, given) };
+    }
+  }
+  return { refused: "drawn alone, it would not show the structure's stereochemistry as it is" };
+}
+
+/** A way the part may be drawn: the whole drawing, the branches of the rest moved and flipped, and how far the part's stubs were from the rest's atoms - made when it is asked for. */
+type Candidate = () => { layout: Layout2D; moved: number[][]; flipped: number[]; mismatch: number };
+
+/** The ways of the part on a rest held as it is drawn (heldRest.ts `waysHeld`), the best first. */
+function onHeld(
+  input: LayoutInput,
+  mol: Molecule,
+  own: Molecule,
+  inPart: readonly number[],
+  attachments: readonly { a: number; f: number }[],
+  rest: readonly (Point | null)[],
+  pending: ReadonlySet<number>,
+  deep: ReadonlySet<number>,
+  kept: Stereo,
+  drawings: readonly Point[][],
+): Candidate[] {
+  const ways = waysHeld({ mol, sub: own, atoms: inPart, joins: attachments, at: rest, pending, deep, hydrogens: kept.hydrogens }, drawings, MISMATCH_LIMIT);
+  return ways.map(({ places, mismatch }) => () => {
+    const pos = new Map(rest.flatMap((p, a): [number, Point][] => (p ? [[a, p]] : [])));
+    inPart.forEach((a, k) => pos.set(a, places[k]));
+    return { layout: drawingOf(input, mol, pos, kept, new Map(), new Set()), moved: [], flipped: [], mismatch };
+  });
+}
+
+/** The ways of the part with each branch of the rest moved onto its new bond, the best first. */
+function withBranches(
+  input: LayoutInput,
+  mol: Molecule,
+  part: ReadonlySet<number>,
+  inPart: readonly number[],
+  attachments: readonly { a: number; f: number }[],
+  branches: readonly number[][],
+  rest: readonly (Point | null)[],
+  kept: Stereo,
+  drawings: readonly Point[][],
+): Candidate[] {
+  const n = input.atoms.length;
+  const candidates: { layout: Layout2D; moved: number[][]; flipped: number[]; mismatch: number; exact: number; misfit: number; score: number; seen: string }[] = [];
   for (const p of drawings) {
-    for (const placed of setDown(mol, p, attachments, attachments.map(({ a }) => sub2.get(a)!), inPart.length, rest, part)) {
+    for (const placed of setDown(mol, p, attachments, attachments.map(({ a }) => inPart.indexOf(a)), inPart.length, rest, part)) {
       if (placed.mismatch > MISMATCH_LIMIT + 1e-9) continue;
       const base = new Map<number, Point>();
       for (let a = 0; a < n; a++) if (!part.has(a)) base.set(a, rest[a]!);
       inPart.forEach((a, k) => base.set(a, placed.move(p[k])));
       // (each branch of the rest, on two bonds or more: turned about its atom only as far as its new bond needs, its own direction kept as near as that allows)
-      const turns = attachments.length > 1 && !held ? attachments.map(({ a, f }, k) => branchTurn(mol, f, a, rest, placed.move(p[inPart.length + k]), base.get(a)!, part)) : [];
+      const turns = attachments.length > 1 ? attachments.map(({ a, f }, k) => branchTurn(mol, f, a, rest, placed.move(p[inPart.length + k]), base.get(a)!, part)) : [];
       const build = (flips: readonly boolean[]) => {
         const pos = new Map(base);
         const motions = new Map<number, (q: Point) => Point>();
@@ -237,52 +362,19 @@ function inOwnOrder(input: LayoutInput, asked: Set<number>, at: (Point | null)[]
       //  benzene's double bonds where they are, which its symmetries as perceived may not tell apart)
       const where = (i: number) => `${layout.x[i].toFixed(6)},${layout.y[i].toFixed(6)}`;
       const seen = [...input.atoms.map((atom, i) => `${atom.el}@${where(i)}`).sort(), ...input.bonds.map((b) => `${[where(b.a), where(b.b)].sort().join("-")}:${b.order}`).sort()].join(" ");
-      candidates.push({ layout, moved, flipped, mismatch: placed.mismatch, exact: placed.exact, misfit: placed.misfit, turn: turnFrom(inPart.map((_, k) => placed.move(p[k]))), score, seen });
+      candidates.push({ layout, moved, flipped, mismatch: placed.mismatch, exact: placed.exact, misfit: placed.misfit, score, seen });
     }
   }
-  if (!candidates.length) {
-    return { refused: "drawn as it should be, it does not fit between the atoms it is bonded to" };
-  }
-  // (then nearest the rest's atoms, then the drawing that reads best - each to a millionth, so that sums taken in another order do not part them - then by each element where it is: never by the order the atoms came in)
+  // (most bonds to the rest at the standard first, then the least misfit of the others, then nearest the rest's atoms, then the drawing
+  //  that reads best - each to a millionth, so that sums taken in another order do not part them - then by each element where it is: never
+  //  by the order the atoms came in)
   const cut = (v: number) => Math.round(v * 1e6);
-  // (on two bonds or more: most bonds to the rest at the standard first, then the least misfit of the others, then the least turn from how
-  //  the part lay - so that a part already drawn so is put back as it was)
-  candidates.sort((p, q) => q.exact - p.exact || cut(p.misfit) - cut(q.misfit) || cut(p.turn) - cut(q.turn) || cut(p.mismatch) - cut(q.mismatch) || cut(p.score) - cut(q.score) || (p.seen < q.seen ? -1 : p.seen > q.seen ? 1 : 0));
-  // (a wedge kept at a centre beside the part on its bond to the part: as drawn, or turned to hashes and back where the bond's new
-  //  direction turns what it says - each way tried, the fewest turned first)
-  const edge = kept.wedges.flatMap((w, k) => (w.to >= 0 && part.has(w.to) ? [k] : []));
-  const turned = Array.from({ length: 1 << Math.min(edge.length, 4) }, (_, m) => m).sort((p, q) => bits(p) - bits(q) || p - q);
-  for (const c of candidates) {
-    for (const m of turned) {
-      const flip = new Set(edge.filter((_, j) => m & (1 << j)).map((k) => kept.wedges[k]));
-      const wedges = c.layout.wedges.map((w) => (flip.has(w) || [...flip].some((f) => f.from === w.from && f.to === w.to) ? { ...w, stereo: w.stereo === "up" ? ("down" as const) : ("up" as const) } : w));
-      const drawn = m ? { ...c.layout, wedges } : c.layout;
-      if (readBack(drawn).length) continue;
-      const layout = inUnit(drawn, unit, at, part, c.moved);
-      return { layout, part: inPart, taken, moved: c.moved, flipped: c.flipped, mismatch: c.mismatch, crowded: crowding(input, drawn, part, c.moved, given) };
-    }
-  }
-  return { refused: "drawn alone, it would not show the structure's stereochemistry as it is" };
+  candidates.sort((p, q) => q.exact - p.exact || cut(p.misfit) - cut(q.misfit) || cut(p.mismatch) - cut(q.mismatch) || cut(p.score) - cut(q.score) || (p.seen < q.seen ? -1 : p.seen > q.seen ? 1 : 0));
+  return candidates.map((c) => () => c);
 }
 
 /** How many bits of `m` are set. */
 const bits = (m: number): number => (m ? (m & 1) + bits(m >> 1) : 0);
-
-/** Whether `atoms` are one piece by their own bonds. */
-function connected(mol: Molecule, atoms: readonly number[]): boolean {
-  const inside = new Set(atoms);
-  const seen = new Set([atoms[0]]);
-  const todo = [atoms[0]];
-  while (todo.length) {
-    for (const m of mol.neighbours[todo.pop()!]) {
-      if (inside.has(m) && !seen.has(m)) {
-        seen.add(m);
-        todo.push(m);
-      }
-    }
-  }
-  return seen.size === atoms.length;
-}
 
 /** The rest's atoms reached from `f` without going through the part (its atom `a` among them). */
 function branchOf(mol: Molecule, f: number, a: number, part: ReadonlySet<number>): number[] {
@@ -388,18 +480,8 @@ function setDown(
   }
   const from = attachments.map((_, k) => p[stubs + k]);
   const onto = attachments.map(({ f }) => rest[f]!);
-  const mid = (ps: readonly Point[]) => ({ x: ps.reduce((s, q) => s + q.x, 0) / ps.length, y: ps.reduce((s, q) => s + q.y, 0) / ps.length });
   // (the turn and shift that put the stubs `ks` nearest their atoms)
-  const fit = (ks: readonly number[]) => {
-    const [pc, qc] = [mid(ks.map((k) => from[k])), mid(ks.map((k) => onto[k]))];
-    let [c, s] = [0, 0];
-    for (const k of ks) {
-      const [u, v] = [sub(from[k], pc), sub(onto[k], qc)];
-      c += dot(u, v);
-      s += cross(u, v);
-    }
-    return motion(ownMath.atan2(s, c), pc, qc);
-  };
+  const fit = (ks: readonly number[]) => nearest(ks.map((k) => from[k]), ks.map((k) => onto[k]));
   // (a bond at the standard: from its part atom, as long as a bond and along the way the part's own drawing has it)
   const judged = (move: (q: Point) => Point): SetDown => {
     let [exact, misfit, mismatch] = [0, 0, 0];

@@ -12,7 +12,8 @@ import { lacksHydrogens as lacking } from "../../../../lib/chem/skeleton";
 import type { Unmarked } from "../../../../lib/calc/output";
 import { writeMolfile3d } from "../../../../lib/chem/molWriter";
 import { readMolfile } from "../../../../lib/chem/ctfile";
-import { chainRuns, isWater } from "../../../../lib/chem/biopolymer";
+import { chainRuns, isWater, type Biopolymer } from "../../../../lib/chem/biopolymer";
+import { bareOf, chainResidues, chainsHaveHydrogens, isCap, type Bare } from "../../../../lib/chem/chainHydrogens";
 import { metal } from "../../../../lib/chem/perception/elements";
 import type { Component } from "../../../../lib/chem/ccd";
 import { NO_BOND } from "../../../../lib/chem/ordersFromSmiles";
@@ -76,6 +77,8 @@ export function ligandGroups(m: Pick<Molecule3D, "atoms" | "bonds" | "biopolymer
   if (!bp) return [];
   const inRun = new Uint8Array(bp.residues.length);
   for (const run of chainRuns(bp, m.atoms)) for (const r of run.residues) inRun[r] = 1;
+  // (a cap on a chain's end is the chain's: its hydrogens and its orders come with the chain's)
+  for (const r of chainResidues({ atoms: m.atoms, biopolymer: bp })) if (isCap(bp.residues[r].name)) inRun[r] = 1;
   const bound = (i: number) => !inRun[bp.residueOf[i]] && !isWater(bp.residues[bp.residueOf[i]]);
   const near: number[][] = m.atoms.map(() => []);
   for (const b of m.bonds) {
@@ -108,8 +111,8 @@ export function ligandGroups(m: Pick<Molecule3D, "atoms" | "bonds" | "biopolymer
 /**
  * What an action on a molecule acts on (its bond orders found or given,
  * its hydrogens added): the ligand `atom` is part of, for a PDB entry -
- * its chains' own are not Meno's to complete (protonating a protein is not
- * done) - or else, the molecule's every atom. Null where `atom` is in a
+ * its chains' hydrogens are chosen on a card of their own
+ * (chem/chainProtonation) - or else, the molecule's every atom. Null where `atom` is in a
  * chain.
  */
 export function partOf(m: Pick<Molecule3D, "atoms" | "bonds" | "biopolymer">, atom: number | null): number[] | null {
@@ -126,22 +129,22 @@ export function partOf(m: Pick<Molecule3D, "atoms" | "bonds" | "biopolymer">, at
  * is given is the ligand's group as any other atom of it gives it (`ligandGroups`).
  */
 export function ligandOf(m: Pick<Molecule3D, "atoms" | "bonds" | "biopolymer">, atoms: readonly number[]): number[] | null {
-  if (!atoms.length) return null;
+  if (!atoms.length || !m.biopolymer) return null;
+  const { residueOf } = m.biopolymer;
   const groups = ligandGroups(m);
-  const [first, ...rest] = atoms.map((i) => (metal.has(m.atoms[i]?.el ?? "") ? ligandOfMetal(m, groups, i) : (groups.find((g) => g.includes(i)) ?? null)));
+  const [first, ...rest] = atoms.map((i) => (metal.has(m.atoms[i]?.el ?? "") ? ligandOfMetal(m.bonds, residueOf, groups, i) : (groups.find((g) => g.includes(i)) ?? null)));
   return rest.every((g) => g === first) ? first : null;
 }
 
 /** The one ligand a metal belongs to (`ligandOf`): its residue's, or else the one it is bonded to - the group it joins, less itself, in one piece. */
-function ligandOfMetal(m: Pick<Molecule3D, "atoms" | "bonds" | "biopolymer">, groups: readonly number[][], i: number): number[] | null {
-  const residueOf = m.biopolymer!.residueOf;
+function ligandOfMetal(bonds: Molecule3D["bonds"], residueOf: readonly number[], groups: readonly number[][], i: number): number[] | null {
   const ofResidue = groups.filter((g) => g.some((j) => j !== i && residueOf[j] === residueOf[i]));
   if (ofResidue.length) return ofResidue.length === 1 ? ofResidue[0] : null;
   const joined = groups.find((g) => g.includes(i));
   if (!joined) return null;
   const others = joined.filter((j) => j !== i);
   const near = new Map(others.map((j) => [j, [] as number[]]));
-  for (const b of m.bonds) {
+  for (const b of bonds) {
     near.get(b.a1)?.push(b.a2);
     near.get(b.a2)?.push(b.a1);
   }
@@ -159,16 +162,18 @@ export function stillUnknown(m: Known): number[] {
   return m.unknownOrders ?? ligandGroups(m).flat();
 }
 
-/** Whether a molecule's bond orders are unknown as a look draws it: its file gave none and none were found or given - for a PDB entry, a ligand's - or its chains are drawn as atoms, whose own were not given from the dictionary. */
+/** Whether a molecule's bond orders are unknown as a look draws it: its file gave none and none were found or given - for a PDB entry, a ligand's - or its chains are drawn as atoms, whose own were not given. */
 export function ordersUnknown(m: Known, chainsAsAtoms: boolean): boolean {
-  return stillUnknown(m).length > 0 || (!!m.biopolymer && chainsAsAtoms && m.chainOrders !== "dictionary");
+  return stillUnknown(m).length > 0 || (!!m.biopolymer && chainsAsAtoms && !m.chainOrders);
 }
 
 /**
  * Whether a molecule's file leaves out its hydrogens, as a look draws it:
  * some of it is a skeleton (lib/chem/skeleton `lacksHydrogens`) - all of
- * it; for a PDB entry, its chains, where they are drawn as atoms, or a
- * ligand - unless the chemist has said it is whole without any.
+ * it; for a PDB entry, its chains, where they are drawn as atoms and none
+ * of their hydrogens is listed elsewhere (lib/chem/chainHydrogens
+ * `chainsHaveHydrogens`), or a ligand - unless the chemist has said it is
+ * whole without any.
  */
 export function noHydrogensInFile(m: Known & Pick<Molecule3D, "wholeWithoutH">, chainsAsAtoms = true): boolean {
   if (m.wholeWithoutH) return false;
@@ -176,7 +181,7 @@ export function noHydrogensInFile(m: Known & Pick<Molecule3D, "wholeWithoutH">, 
   if (!bp) return lacksHydrogens(m, m.atoms.map((_, i) => i), m.bondOrders === "unknown");
   const open = new Set(stillUnknown(m));
   const chains = m.atoms.flatMap((_, i) => (bp.residues[bp.residueOf[i]]?.standard ? [i] : []));
-  if (chainsAsAtoms && chains.length && lacksHydrogens(m, chains, true)) return true;
+  if (chainsAsAtoms && chains.length && lacksHydrogens(m, chains, true) && !bareIn({ atoms: m.atoms, bonds: m.bonds, biopolymer: bp }).some) return true;
   return ligandGroups(m).some((g) => lacksHydrogens(m, g, open.has(g[0])));
 }
 
@@ -190,7 +195,47 @@ const lacksHydrogens = (m: Pick<Molecule3D, "atoms" | "bonds">, atoms: readonly 
  * spin, no calculation is run on it and it is not drawn as a formula
  * (lib/chem/skeleton).
  */
-export const isSkeleton = (m: Known & Pick<Molecule3D, "wholeWithoutH">): boolean => noHydrogensInFile(m, true);
+export const isSkeleton = (m: Known & Pick<Molecule3D, "wholeWithoutH">): boolean => noHydrogensInFile(m, true) || (!m.wholeWithoutH && Object.values(stillBare(m)).some((n) => n > 0));
+
+const counted = (n: number, one: string) => (n ? [`${n.toLocaleString("en")} ${one}${n === 1 ? "" : "s"}`] : []);
+/** What an entry says whose chains have hydrogens and some of it none (`stillBare`): "1 residue without hydrogens", "3 residues, 2 cut chain ends, 58 waters without hydrogens"; null where all of it has them. */
+export function withoutHMark(b: Bare): string | null {
+  const what = [...counted(b.residues, "residue"), ...counted(b.ends, "cut chain end"), ...counted(b.waters, "water"), ...counted(b.others, "other atom")];
+  return what.length ? `${what.join(", ")} without hydrogens` : null;
+}
+
+const NONE: Bare = { residues: 0, ends: 0, waters: 0, others: 0 };
+const bare = new WeakMap<object, { atoms: unknown; biopolymer: unknown; v: { bare: Bare; some: boolean } }>();
+
+/** What of an entry is bare (`bareOf`), and whether some of its chains have hydrogens: worked out once for a molecule as it is. */
+function bareIn(m: Pick<Molecule3D, "atoms" | "bonds"> & { biopolymer: Biopolymer }): { bare: Bare; some: boolean } {
+  const { atoms, bonds, biopolymer } = m;
+  const was = bare.get(bonds);
+  if (was && was.atoms === atoms && was.biopolymer === biopolymer) return was.v;
+  const of = { atoms, bonds, biopolymer };
+  const v = { bare: bareOf(of), some: chainsHaveHydrogens(of) };
+  bare.set(bonds, { atoms, biopolymer, v });
+  return v;
+}
+
+/**
+ * What of a PDB entry should carry hydrogens and has none
+ * (lib/chem/chainHydrogens `bareOf`), its ligands aside: residues of its
+ * chains, their ends cut short, its waters. Nought for a molecule that is
+ * no entry.
+ */
+export function stillBare(m: Pick<Molecule3D, "atoms" | "bonds" | "biopolymer">): Bare {
+  const { atoms, bonds, biopolymer } = m;
+  return biopolymer ? bareIn({ atoms, bonds, biopolymer }).bare : NONE;
+}
+
+/** What an entry's mark says of what is still without hydrogens: where some of its chains have them - else none has, and that is said (`NO_H_MARK`); null, nothing, or the chemist has said it is whole without. */
+export function stillBareMark(m: Pick<Molecule3D, "atoms" | "bonds" | "biopolymer" | "wholeWithoutH">): string | null {
+  const { atoms, bonds, biopolymer } = m;
+  if (!biopolymer || m.wholeWithoutH) return null;
+  const { bare, some } = bareIn({ atoms, bonds, biopolymer });
+  return some ? withoutHMark(bare) : null;
+}
 
 /** Whether some of the molecule, or of `atoms`, has hydrogens: bond orders are sought from its shape only then. */
 export function hasHydrogens(m: Pick<Molecule3D, "atoms">, atoms?: readonly number[]): boolean {
@@ -343,7 +388,9 @@ const pairOf = (a: string, b: string) => (a < b ? `${a}\n${b}` : `${b}\n${a}`);
  * Chemical Component Dictionary defines each residue (`components`, by
  * residue name): a residue whose every atom the component names, with its
  * element, and whose every bond within it the component has - single,
- * double or triple - takes the component's; any other is left as it was.
+ * double or triple - takes the component's; any other is left as it was,
+ * and so is one given its hydrogens as the chemist chose: its orders and
+ * charges are the ones chosen with them.
  * Bonds between residues (a peptide's, a disulfide, a ligand's link) stay
  * as they are. Its ligands so given are known; its chains, where every
  * residue of them was given. Null where it is no PDB entry; `given`, the
@@ -361,9 +408,10 @@ export function withComponents(m: Molecule3D, components: ReadonlyMap<string, Co
   const orders = new Map<number, number>();
   const charges = new Map<number, number>();
   const given: number[] = [];
+  const chosen = new Set((m.hydrogensAdded ?? []).flatMap((g) => (g.by === "chosen" ? g.atoms.map((i) => bp.residueOf[i]) : [])));
   bp.residues.forEach((residue, r) => {
     const c = components.get(residue.name);
-    if (!c || isWater(residue) || !members[r].length) return;
+    if (!c || chosen.has(r) || isWater(residue) || !members[r].length) return;
     const atomOf = new Map(c.atoms.map((a) => [a.name, a]));
     const named = members[r].map((i) => atomOf.get(bp.names[i]));
     if (named.some((a, k) => !a || a.element.toUpperCase() !== m.atoms[members[r][k]].el.toUpperCase())) return;
@@ -391,16 +439,14 @@ export function withComponents(m: Molecule3D, components: ReadonlyMap<string, Co
   });
   const done = new Set(given);
   const left = stillUnknown(m).filter((i) => !done.has(bp.residueOf[i]));
-  const inRun = new Uint8Array(bp.residues.length);
-  for (const run of chainRuns(bp, m.atoms)) for (const r of run.residues) inRun[r] = 1;
-  const chains = bp.residues.flatMap((residue, r) => ((residue.standard || inRun[r]) && !isWater(residue) ? [r] : []));
+  const chains = chainResidues({ atoms: m.atoms, biopolymer: bp });
   const { unknownOrders: _was, ...rest } = m;
   const molecule: Molecule3D = {
     ...rest,
     atoms,
     bonds,
     ...(m.bondOrders === "unknown" ? (left.length ? { bondOrders: "unknown" as const, unknownOrders: left } : { bondOrders: "dictionary" as const }) : {}),
-    ...(chains.length && chains.every((r) => done.has(r)) ? { chainOrders: "dictionary" as const } : {}),
+    ...(chains.length && chains.every((r) => done.has(r) || chosen.has(r)) && chains.some((r) => done.has(r)) ? { chainOrders: "dictionary" as const } : {}),
   };
   return { molecule, given };
 }

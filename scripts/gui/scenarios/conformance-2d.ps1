@@ -28,9 +28,8 @@
 # atoms O 1066,998 (HO, its H about 1036,998); C1 1156,948; C2 1238,996;
 # ipso 1321,948; the ring 1321,851, 1404,804, 1487,851, 1487,948, 1404,996.
 #
-# FRESH set in the environment: the run starts from an emptied settings.json
-# (whoever runs it empties it, and puts it back after), which first asks
-# about keeping Meno up to date.
+# FRESH set in the environment: the run starts in an empty home, as at a
+# first start, which first asks about keeping Meno up to date.
 
 # a press held still for so long and let go where it was: a click as a hand
 # gives it (Invoke-MenoClick's is quicker than a hand's, too quick for what
@@ -41,9 +40,9 @@ function Hand([int] $X, [int] $Y, [int] $Ms = 110, [switch] $Right) {
 function Calm { Send-MenoKey Escape; Start-Sleep -Milliseconds 250; Hand 1800 560; Start-Sleep -Milliseconds 700; Move-MenoPointer -X 1850 -Y 600; Start-Sleep -Milliseconds 300 }
 function Undo([int] $Times = 1) { foreach ($i in 1..$Times) { Send-MenoShortcut Z; Start-Sleep -Milliseconds 400 } }
 
-Start-Meno
+Start-Meno -Fresh:([bool]$env:FRESH)
 Start-Sleep -Milliseconds 800
-# from a fresh profile (settings.json emptied for the run): "Not now" to keeping Meno up to date
+# from an empty home: "Not now" to keeping Meno up to date
 if ($env:FRESH) { Invoke-MenoClick -X 1257 -Y 1126; Start-Sleep -Milliseconds 800 }
 Add-MenoSmiles "OCCc1ccccc1"
 Wait-MenoSettled | Out-Null

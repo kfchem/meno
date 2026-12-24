@@ -176,6 +176,32 @@ describe("molecules in 3D, chosen and selected", () => {
     expect(doc.history().undoLabel).toBe("measure angle");
   });
 
+  it("are moved, turned together and set to a value each in one step, however long the hand rests in the drag", () => {
+    const { doc, state } = editor();
+    state().chooseAtom3d(1, 1);
+    state().chooseAtom3d(1, 0);
+    state().chooseAtom3d(1, 2);
+    state().measureChosen3d();
+    const drags: Record<string, (k: number, gesture: string) => void> = {
+      move: (k, g) => state().moveMolecules3d([{ id: 1, at: { x: k, y: 0 } }], g),
+      turn: (k, g) => state().turnMolecules3d([{ id: 2, at: { x: 6, y: k, z: 0 }, turn: [0, 1, 0, 0] }], g),
+      value: (k, g) => void state().setMeasure3d(1, 1, 100 + 5 * k, g),
+    };
+    vi.useFakeTimers({ toFake: ["Date", "performance"] });
+    try {
+      for (const [name, drag] of Object.entries(drags)) {
+        const depth = doc.history().undoDepth;
+        for (const k of [1, 2, 3]) {
+          drag(k, name);
+          vi.advanceTimersByTime(60_000);
+        }
+        expect([name, doc.history().undoDepth - depth]).toEqual([name, 1]);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("measure a bond chosen as its length, and two bonds as the angle between them", () => {
     const { state } = editor();
     state().chooseBond3d(1, 1);
@@ -323,6 +349,23 @@ describe("molecules in 3D and their drawings", () => {
     doc.undo();
     expect(state().model.atoms).toEqual([]);
     expect(state().molecules3d[0].drawnFrom).toBeUndefined();
+  });
+
+  it("are left tied as they were by a formula none of whose atoms is known to be theirs, put down all the same", () => {
+    const { doc, state } = editor();
+    const formula = { atoms: [{ id: 7, x: -5, y: 0, r: 0.9, el: "O" }], bonds: [] };
+    state().drawFormula3d(1, formula, [null, null, null, null, null]);
+    expect(state().model.atoms.map((a) => a.el)).toEqual(["O"]);
+    expect(linkOf(state().molecules3d[0], state().model)).toBeNull();
+    // (and one tied to a drawing still stands to that one as it did)
+    state().drawFormula3d(1, formula, [7, null, null, null, null]);
+    const tied = state().molecules3d[0];
+    state().drawFormula3d(1, formula, [null, null, null, null, null]);
+    expect(state().model.atoms).toHaveLength(3);
+    expect(state().molecules3d[0].drawnFrom).toEqual(tied.drawnFrom);
+    expect(linkOf(state().molecules3d[0], state().model)).toBe("live");
+    doc.undo();
+    expect(state().model.atoms).toHaveLength(2);
   });
 
   it("pasted with their drawing, are tied to the pasted drawing; pasted alone, to none", () => {
