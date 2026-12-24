@@ -4,11 +4,8 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useMemo, useRef, useState, useEffect } from "react";
 import { useEditor, useEditorStore } from "../store";
 import { ringRested, ringUnder } from "./ringUnder";
-import {
-  circlePoints,
-  ringCircles,
-  type LayoutOptions,
-} from "../../../../lib/chem/layout2d";
+import { circlePoints, type LayoutOptions } from "../../../../lib/chem/layout2d";
+import { circlesToGive } from "../utils/rings";
 import CapJoinLine from "./CapJoinLine";
 import { drawnInk } from "./drawnInk";
 import { thinLine } from "../pageGl/units";
@@ -28,8 +25,7 @@ function circleAtoms(c: { c: { x: number; y: number }; key?: string }, atoms: re
 export default function AromaticCircles2D() {
   const { camera, invalidate } = useThree();
   const style = useDrawingStyle();
-  const { toggleAromatic, toggleRing, aromaticEnabled, aromaticRings } =
-    useEditor();
+  const { toggleRing } = useEditor();
   // the rings' circles come with the rest of the drawing
   const { atoms, bonds, opts, layout } = useDrawnLayout();
   const [now, setNow] = useState(0);
@@ -87,16 +83,12 @@ export default function AromaticCircles2D() {
   // nothing here again)
   const zoom = useDrawnZoom((z) => (hoverCenter || circleSeen.current.size || ((layout as any).circles ?? []).length ? z : 0));
 
-  // Every ring's circle, as it would be drawn turned on, to discover ring
-  // centers even when enabled=false: the circles alone, not the drawing
+  // Every ring's circle that can be turned on, as it would be drawn, to
+  // discover ring centers even when enabled=false: the circles alone, not the drawing
   // laid out again with them, and the same at any zoom - worked out when
   // the pointer looks for one, for the drawing as it stands then, rather
   // than at every frame the drawing moves (a drag, a glide)
-  const prevOpts: LayoutOptions = useMemo(
-    () =>
-      editorLayoutOptions(style, { aromaticCircle: true }),
-    [style]
-  );
+  const prevOpts: LayoutOptions = useMemo(() => editorLayoutOptions(style), [style]);
   const drawing = useRef({ atoms, bonds, prevOpts });
   drawing.current = { atoms, bonds, prevOpts };
   const ringsFound = useRef<{
@@ -110,9 +102,7 @@ export default function AromaticCircles2D() {
     if (was && was.of.atoms === now.atoms && was.of.bonds === now.bonds && was.of.prevOpts === now.prevOpts) {
       return was.centers;
     }
-    const cs: Array<{ x: number; y: number; r: number; key?: string }> = [];
-    for (const c of ringCircles(now.atoms, now.bonds, now.prevOpts).circles)
-      if (c) cs.push({ x: c.c.x, y: c.c.y, r: c.r, key: c.key });
+    const cs = circlesToGive(now.atoms, now.bonds, now.prevOpts).map((c) => ({ x: c.c.x, y: c.c.y, r: c.r, key: c.key }));
     ringsFound.current = { of: now, centers: cs };
     return cs;
   };
@@ -133,7 +123,9 @@ export default function AromaticCircles2D() {
   }, [hoverCenter]);
   useEffect(() => {
     hoverStartRef.current = hoverStart;
-  }, [hoverStart]);
+    // (a frame as a ring is come to and as it is left: the canvas draws on demand, and the frames of the preview's coming and going follow from it)
+    invalidate();
+  }, [hoverStart, invalidate]);
 
   // The drawing changing under a pointer that has not moved (an undo or
   // redo, a ring taken away or moved): the ring it rests on is looked for
@@ -206,6 +198,8 @@ export default function AromaticCircles2D() {
     };
     const onLeave = () => {
       pointerAt.current = null;
+      setHoverCenter(null);
+      setHoverStart(null);
     };
     el.addEventListener("pointerleave", onLeave);
     const onClick = (e: MouseEvent) => {
@@ -213,14 +207,14 @@ export default function AromaticCircles2D() {
       const found = circleAt(e);
       if ((pendingToggleRef.current && found) || (found && dwelt())) {
         if (found?.key) toggleRing(found.key);
-        else toggleAromatic();
         pendingToggleRef.current = false;
         e.stopPropagation();
         e.preventDefault();
       }
     };
     const onPointerDownCapture = (e: PointerEvent) => {
-      if (circleAt(e) && dwelt()) {
+      // (the right button's opens the menu or moves the view, here as elsewhere)
+      if (e.button === 0 && circleAt(e) && dwelt()) {
         pendingToggleRef.current = true; // mark for click to handle once
         e.stopPropagation();
         e.preventDefault();
@@ -240,7 +234,7 @@ export default function AromaticCircles2D() {
         capture: true,
       } as any);
     };
-  }, [gl, camera, store, toggleRing, toggleAromatic]);
+  }, [gl, camera, store, toggleRing]);
 
   // Each circle comes into view as it is turned on - opening out a little
   // as it fades in - and goes out of it as it is turned off; the preview of
@@ -268,8 +262,7 @@ export default function AromaticCircles2D() {
     const outer = Math.max(thicknessWorld * 1.2, targetR * (0.7 + 0.3 * ease));
     const inner = Math.max(0, outer - thicknessWorld);
     // (none for a ring whose circle is already on)
-    const alreadyOn = (hoverCenter as any).key ? !!aromaticRings[(hoverCenter as any).key] : aromaticEnabled;
-    if (alreadyOn) return null;
+    if (circlesNow.some((c) => c.key === (hoverCenter as any).key)) return null;
     return { x: hoverCenter.x, y: hoverCenter.y, inner, outer };
   })();
   if (preview) previewSeen.current.last = preview;

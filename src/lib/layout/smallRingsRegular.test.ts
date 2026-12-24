@@ -280,13 +280,6 @@ describe("when a large ring gives", () => {
       return s.replace(was, is);
     }, smilesOf("Halichondrin B"));
   };
-  /** How far the one five that the large ring runs through is out of shape. */
-  const furanOff = (it: ReturnType<typeof drawn>) => {
-    const furans = it.small.filter(({ atoms }) => atoms.length === 5 && atoms.filter((a) => it.big.atoms.includes(a)).length === 3 && !it.small.some((r) => r.atoms !== atoms && r.atoms.some((a) => atoms.includes(a))));
-    expect(furans.length).toBe(1);
-    return mostOff({ ...it, small: furans });
-  };
-
   it("where it takes away a centre misread: three more atoms to the cage, one fewer between the furans, one more to the ester", () => {
     const input = fromSmiles(relative(5, 1, 2));
     const it = drawn(input);
@@ -294,35 +287,21 @@ describe("when a large ring gives", () => {
     expect(it.faults).toMatchObject({ overlaps: 0, wrongDoubles: 0, misshapenRings: 0 });
   }, measured(9000));
 
-  it("where it takes away an atom on another, a crossing with it: one more atom to the cage, one fewer between the furans, two more to the ester", () => {
-    const input = fromSmiles(relative(3, 1, 3));
+  // (halichondrin B and those of its relatives whose cage can be drawn as it is alone with no fault made are drawn so: cageInRing.test.ts)
+
+  it("not where the fault stays all the same: peloruside A, two crossings either way", () => {
+    const smiles = "CC[C@H](CO)/C=C(/C)\\[C@H]1C[C@@H](C[C@H](C([C@]2([C@H]([C@H](C[C@H](O2)C[C@@H]([C@H](C(=O)O1)O)OC)OC)O)O)(C)C)O)OC";
+    const [input, given] = [fromSmiles(smiles), giving(smiles)];
     const it = drawn(input);
-    // (the crossing left is the cage's own)
-    expect(it.faults).toMatchObject({ overlaps: 0, crossings: 1, wrongDoubles: 0, misshapenRings: 0 });
-    expect(notAsGiven(input, it.d)).toEqual([]);
+    expect(it.faults.crossings).toBe(2);
+    expect(drawn(given).faults).toEqual(it.faults);
   }, measured(9000));
 
-  it("not where the fault stays all the same: one fewer atom between the furans, one more to the ester, an atom of the cage on another either way", () => {
-    const smiles = relative(2, 1, 2);
-    const [it, given] = [drawn(fromSmiles(smiles)), drawn(giving(smiles))];
-    expect(it.faults.overlaps).toBe(1);
-    expect(given.faults.overlaps).toBe(1);
-    expect(furanOff(given)).toBeLessThan(1);
-    expect(furanOff(it)).toBeCloseTo(12, 1);
-  }, measured(12000));
-
-  it("not where it would trade one fault for another - a crossing for an atom on an atom: one more atom between the furans, two more to the ester", () => {
-    const smiles = relative(2, 3, 3);
-    // (one of the two crossings is the cage's own)
-    expect(drawn(fromSmiles(smiles)).faults).toMatchObject({ overlaps: 0, crossings: 2 });
-    expect(drawn(giving(smiles)).faults.overlaps).toBe(1);
-  }, measured(12000));
-
-  it("not where only its cage's own bonds cross, as halichondrin B's do: its tetrahydrofuran 12 degrees out, its ring on the lattice", () => {
-    const it = drawn(fromSmiles(smilesOf("Halichondrin B")));
-    expect(it.faults).toMatchObject({ overlaps: 0, crossings: 1 });
-    expect(furanOff(it)).toBeCloseTo(12, 1);
-  }, measured(4500));
+  it("not where it would trade one fault for another, an atom on an atom for a crossing: two fives and a six fused side by side on eighteen", () => {
+    const smiles = "C1(C)CC%12C(CCC%12)C%13C(CCC%13)C%14C(CCCC%14)CC(=O)CCCCCCCC1";
+    expect(drawn(fromSmiles(smiles)).faults).toMatchObject({ overlaps: 1, crossings: 0 });
+    expect(drawn(giving(smiles)).faults).toMatchObject({ overlaps: 0, crossings: 1 });
+  }, measured(6000));
 });
 
 describe("the ways a large ring is tried in", () => {

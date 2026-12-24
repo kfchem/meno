@@ -19,6 +19,7 @@ import { groupSelection } from "../../utils/smartSelect";
 import type { ShowBox } from "../../utils/viewShow";
 import { hiddenInStacks } from "../../utils/stacks";
 import { middleOf } from "../../../../../lib/chem/shapes";
+import { freeOrbitals } from "../../../../../lib/chem/relation";
 
 type SetState = StoreApi<EditorState>["setState"];
 type GetState = StoreApi<EditorState>["getState"];
@@ -92,6 +93,8 @@ export function createSlidesSlice(doc: DocumentStore<WorkspaceDocument>, set: Se
       st.selectCaptions(st.captions.filter((c) => within(c)).map((c) => c.id));
       // (and the shapes whose middles lie in it)
       st.selectShapes(st.shapes.filter((x) => within(middleOf(x))).map((x) => x.id));
+      // (and the orbitals free on the page whose middles do: one on an atom goes with it)
+      st.selectPushes(freeOrbitals(st.relations).filter((r) => within(r.at)).map((r) => r.id));
       st.selectFlow(flowIn(st, "box", box));
       // (the drawing's last: a molecule in 3D selected alone lets it go)
       st.setSel(inBox(st.model, box[0], box[1]));

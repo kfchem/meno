@@ -162,7 +162,7 @@ const stepCorners = (s: WorkflowStep): Pt[] => [...corners(partsBounds({ sets: [
 /** A text's sheet, by its corners: its place is its top left. */
 const sheetCorners = (at: Pt, s: { w: number; h: number }): Pt[] => [at, { x: at.x + s.w, y: at.y - s.h }];
 
-/** Whether an arrow between atoms or an electron arrow made, or one whose ends or whose atoms moved, is laid even partly outside the room. */
+/** Whether an arrow between atoms, an electron arrow or an orbital made, or one whose ends, whose place or whose atoms moved, is laid even partly outside the room. */
 function relationsLeft(before: WorkspaceDocument, after: WorkspaceDocument, atomsWere: Map<number, Pt>, atomsNow: Map<number, Pt>, out: (pts: readonly Pt[]) => boolean): boolean {
   if (!after.relations?.length || (before.relations === after.relations && before.model === after.model)) return false;
   const was = new Map((before.relations ?? []).map((r) => [r.id, r]));
@@ -174,14 +174,14 @@ function relationsLeft(before: WorkspaceDocument, after: WorkspaceDocument, atom
   };
   const judged = after.relations.filter((r) => {
     const w = was.get(r.id);
-    return !w || !same(w.ends, r.ends) || (relationAtoms(r, at) ?? []).some(moved);
+    return !w || !same(w.ends, r.ends) || !same(w.at, r.at) || (relationAtoms(r, at) ?? []).some(moved);
   });
   if (!judged.length) return false;
   const laid = laidRelations(after);
   return judged.some((r) => out(laid.get(r.id) ?? []));
 }
 
-/** Whether an arrow between atoms or an electron arrow not seen whole would change, go, or be stretched - an atom it ends on moved or gone. */
+/** Whether an arrow between atoms, an electron arrow or an orbital not seen whole would change, go, or be stretched - an atom it ends on moved or gone. */
 function relationsPast(before: WorkspaceDocument, after: WorkspaceDocument, s: InScope, atomsNow: Map<number, { x: number; y: number }>): boolean {
   if (!before.relations?.length) return false;
   const seen = seenRelations(before, s);

@@ -479,8 +479,8 @@ export const KINDS: readonly KindInfo[] = [
     ],
     how: (v) => (v.which === "number" ? `Number ${v.number}` : "Lowest in energy"),
   },
-  // (structures drawn looked over as they are, each kept as drawn or set aside saying why: never one changed - Meno's, on what the plugin
-  //  that does the checks makes of each: workflow/checkStructures)
+  // (structures drawn looked over as they are, each kept as drawn or set aside saying why: never one changed - Meno's own reading of
+  //  each: workflow/checkStructures)
   {
     kind: "check-structures",
     name: "Check structures",

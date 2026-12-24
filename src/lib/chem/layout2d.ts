@@ -1,7 +1,7 @@
 import "./fonts";
 import { allylCurve } from "./allylArc";
 import { ARIAL } from "./arial";
-import { labelFont, type LabelFont } from "./labelFonts";
+import { labelFont, letterPlaces, type LabelFont } from "./labelFonts";
 import { doubleBondSides } from "./doubleSides";
 import {
   chargeText,
@@ -17,6 +17,8 @@ import { italicUnits, labelRuns, labelUnits, namesRingFirst, readsAsNothing, rev
 import { unitsAtBond } from "./ligandsNotStated";
 import { ELEMENTS } from "./elements";
 import { NOMINAL_BOND_LENGTH } from "./acs";
+import { countNearer } from "./countGap";
+import { insidePolygon } from "../layout/geometry";
 import { metal, notMetal } from "./perception/elements";
 import { readUnits } from "./abbreviations";
 import { factsOf } from "./perception/facts";
@@ -809,9 +811,8 @@ export function pxToWorld(px: number, zoom: number): number {
 }
 
 function runWidth(font: LabelFont, text: string, size: number): number {
-  let w = 0;
-  for (const ch of text) w += font.advance(ch) * size;
-  return w;
+  const places = letterPlaces(font, text);
+  return places[places.length - 1] * size;
 }
 
 /** The typeface a run is set in: its own (`TextRun.family`), or the label's, `font`. */
@@ -819,12 +820,18 @@ function runFont(run: { family?: string }, font: LabelFont): LabelFont {
   return run.family ? labelFont(run.family) : font;
 }
 
-/** How wide `runs` come to set side by side at `fontSize`, as `placeLabel` sets them: each at its own size, a mark at its own width. */
+/** How much nearer to the run before it than that one's width has it run `i` is set, in ems of the label: a count after its bracket (./countGap), both in one typeface. */
+function nearerBy(runs: readonly TextRun[], i: number, font: LabelFont, set: LabelSet): number {
+  return runs[i]?.sub && runs[i].family === runs[i - 1]?.family ? countNearer(runFont(runs[i], font), runs[i - 1], runs[i], set) : 0;
+}
+
+/** How wide `runs` come to set side by side at `fontSize`, as `placeLabel` sets them: each at its own size, a mark at its own width, a count nearer to its bracket (`nearerBy`). */
 export function runsWidth(runs: readonly TextRun[], fontSize: number, set: LabelSet = ACS_LABEL_SET): number {
   const font = labelFont(set.fontFamily);
   let w = 0;
-  for (const r of runs) {
+  for (const [i, r] of runs.entries()) {
     const size = fontSize * (r.sub || r.sup || r.mark ? set.subscriptSize : 1);
+    w -= nearerBy(runs, i, font, set) * fontSize;
     w += r.mark ? size * MARK_WIDTH : runWidth(runFont(r, font), r.text, size);
   }
   return w;
@@ -841,7 +848,8 @@ export function runsPlaces(runs: readonly TextRun[], fontSize: number, set: Labe
   const out = [0];
   // (the runs before, added up as runsWidth adds them, and the one cut, as runWidth adds its letters: the same sums, so the same numbers)
   let done = 0;
-  for (const r of runs) {
+  for (const [i, r] of runs.entries()) {
+    done -= nearerBy(runs, i, font, set) * fontSize;
     const size = fontSize * (r.sub || r.sup || r.mark ? set.subscriptSize : 1);
     let w = 0;
     if (r.mark) {
@@ -849,14 +857,15 @@ export function runsPlaces(runs: readonly TextRun[], fontSize: number, set: Labe
       for (let k = 1; k < r.text.length; k++) out.push(done + w);
     } else {
       const face = runFont(r, font);
+      const places = letterPlaces(face, r.text);
       let k = 0;
       for (const ch of r.text) {
-        if (k > 0) out.push(done + w);
+        if (k > 0) out.push(done + places[k] * size);
         // (cut between the halves of a letter of two code units: the first half, as runWidth reads it)
-        if (ch.length === 2) out.push(done + (w + face.advance(ch[0]) * size));
-        w += face.advance(ch) * size;
-        k += ch.length;
+        if (ch.length === 2) out.push(done + (places[k] + face.advance(ch[0])) * size);
+        k++;
       }
+      w = places[places.length - 1] * size;
     }
     done += w;
     if (r.text.length) out.push(done);
@@ -896,7 +905,8 @@ export function placeLabel(
   const anchor = Math.min(t.anchorRun ?? 0, runs.length - 1);
   const small = (r: TextRun) => r.sub || r.sup || r.mark;
   const sizes = runs.map((r) => fontSize * (small(r) ? set.subscriptSize : 1));
-  const widths = runs.map((r, i) => (r.mark ? sizes[i] * MARK_WIDTH : runWidth(runFont(r, font), r.text, sizes[i])));
+  // (how far on from each the next one starts)
+  const widths = runs.map((r, i) => (r.mark ? sizes[i] * MARK_WIDTH : runWidth(runFont(r, font), r.text, sizes[i])) - nearerBy(runs, i + 1, font, set) * fontSize);
   /** Where a run starts so that its first letter (or its mark) is centred on the atom. */
   const centredOn = (i: number) =>
     t.x - (runs[i].mark ? widths[i] : runFont(runs[i], font).advance([...runs[i].text][0] ?? " ") * sizes[i]) / 2;
@@ -997,15 +1007,15 @@ export function unpairedDots(t: TextItem, fontSize: number, set: LabelSet, lineW
   const run = placeLabel(t, fontSize, set)[t.anchorRun ?? 0];
   if (!run || run.mark) return [];
   const font = labelFont(set.fontFamily);
-  let pen = run.x;
+  const places = letterPlaces(font, run.text);
   const xs: number[] = [];
   const ys: number[] = [];
-  for (const ch of run.text) {
+  for (const [k, ch] of [...run.text].entries()) {
+    const pen = run.x + places[k] * run.size;
     for (const p of font.hull(ch)) {
       xs.push(pen + p.x * run.size);
       ys.push(run.y + p.y * run.size);
     }
-    pen += font.advance(ch) * run.size;
   }
   if (!xs.length) return [];
   const r = Math.max(lineWorld * 1.25, fontSize * set.subscriptSize * 0.075);
@@ -1095,7 +1105,6 @@ export function labelHulls(
     // (its charge and a radical's dots, which a bond is kept clear of by
     // where they are put, not by stopping short of them)
     if (!tail && isTail(runs, k, anchor)) continue;
-    let pen = run.x - t.x;
     if (run.mark) {
       const { c, r } = markCircle(run);
       out.push(
@@ -1107,13 +1116,14 @@ export function labelHulls(
       continue;
     }
     const face = runFont(run, font);
-    for (const ch of run.text) {
+    const places = letterPlaces(face, run.text);
+    for (const [i, ch] of [...run.text].entries()) {
+      const pen = run.x - t.x + places[i] * run.size;
       const hull = face.hull(ch).map((p) => ({
         x: pen + p.x * run.size,
         y: run.y - t.y + p.y * run.size,
       }));
       if (hull.length > 0) out.push(hull);
-      pen += face.advance(ch) * run.size;
     }
   }
   // (two electrons of the atom's own round its symbol, as a charge's circle is: a bond is kept clear of them by where they are put)
@@ -2721,34 +2731,47 @@ function besideVertex(
    * is not enough to tell: a way that covers fewer goes before any that covers more, whatever its angle.
    */
   covers?: (dir: Vec2, out: number) => number,
+  /** How much farther out it may go, nearest first, where close by it would cover something - as long as it is nearer this atom than those bonded to it: a clear place there goes before a covered one, after any clear one close by. */
+  farther: readonly number[] = [],
 ): TextItem {
   const deg = Math.PI / 180;
   let best = prefer * deg;
+  let bestMore = 0;
   let bestScore = -Infinity;
+  /** The angle between two ways, 0 to pi. */
+  const apart = (p: number, q: number) => Math.abs(p - q - 2 * Math.PI * Math.round((p - q) / (2 * Math.PI)));
+  const angles = ways.map((w) => ownMath.atan2(w.dir.y, w.dir.x));
   for (let k = 0; k < 24; k++) {
     const t = k * 15 * deg;
-    let room = 90 * deg;
-    for (const w of ways) {
-      const d = Math.abs(ownMath.atan2(ownMath.sin(t - ownMath.atan2(w.dir.y, w.dir.x)), ownMath.cos(t - ownMath.atan2(w.dir.y, w.dir.x))));
-      room = Math.min(room, d);
-    }
-    const off = Math.abs(ownMath.atan2(ownMath.sin(t - prefer * deg), ownMath.cos(t - prefer * deg)));
+    const room = angles.reduce((least, u) => Math.min(least, apart(t, u)), 90 * deg);
+    const off = apart(t, prefer * deg);
     // (each thing covered outweighs every angle: those score under 2)
     let covered = 0;
+    let more = 0;
     if (covers) {
       const d = { x: ownMath.cos(t), y: ownMath.sin(t) };
-      covered = covers(d, reach ? reach(d) : 0);
+      const close = reach ? reach(d) : 0;
+      covered = covers(d, close);
+      for (const m of covered >= 1 ? farther : []) {
+        // (nearer the atom at a bond's other end, it would read as that one's)
+        if (ways.some((w) => 2 * (close + m) * (d.x * w.dir.x + d.y * w.dir.y) > w.len)) break;
+        const c = covers(d, close + m);
+        if (c > covered - 1) continue;
+        covered = c;
+        more = m;
+      }
     }
-    const score = Math.min(room, 70 * deg) - 0.15 * off - 10 * covered;
+    const score = Math.min(room, 70 * deg) - 0.15 * off - 10 * covered - (more ? 2 : 0);
     if (score > bestScore + 1e-9) {
       bestScore = score;
       best = t;
+      bestMore = more;
     }
   }
   const lens = ways.map((w) => w.len).sort((p, q) => p - q);
   const dir = { x: ownMath.cos(best), y: ownMath.sin(best) };
   // (beside a label, clear of its letters: `reach` says how far they go that way)
-  const out = reach ? reach(dir) : 0.42 * (lens[lens.length >> 1] ?? 1);
+  const out = reach ? reach(dir) + bestMore : 0.42 * (lens[lens.length >> 1] ?? 1);
   return {
     x: a.x + out * ownMath.cos(best),
     y: a.y + out * ownMath.sin(best),
@@ -5398,6 +5421,8 @@ function textBox(t: TextItem, halfW: number, halfH: number): Box2 {
 
 /** Whether the line from `p` to `q` meets the box `b` (Liang-Barsky clipping). */
 export function segmentMeetsBox(p: Vec2, q: Vec2, b: Box2): boolean {
+  // (most lie wholly to one side of it)
+  if (Math.max(p.x, q.x) < b.minX || Math.min(p.x, q.x) > b.maxX || Math.max(p.y, q.y) < b.minY || Math.min(p.y, q.y) > b.maxY) return false;
   const dx = q.x - p.x;
   const dy = q.y - p.y;
   let t0 = 0;
@@ -5519,26 +5544,11 @@ function atomNotes(
     });
     return { segs: [...segs], boxes: [...boxes] };
   };
-  // (the rings an atom is on, as the way to each ring's middle and how near to it the ring's own bonds point: a way nearer is inside)
+  // (the rings an atom is on, by the outlines they are drawn with)
   let facts: ReturnType<typeof factsOf> | null = null;
-  const ringsInward = (i: number): { x: number; y: number; least: number }[] => {
+  const ringsRound = (i: number): Vec2[][] => {
     facts ??= factsOf({ atoms: atoms.map((x) => ({ el: x.el })), bonds: bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })) });
-    return facts.ringsAt[i].flatMap((k) => {
-      const ring = facts!.rings[k];
-      const mx = ring.reduce((t, j) => t + atoms[j].x, 0) / ring.length - atoms[i].x;
-      const my = ring.reduce((t, j) => t + atoms[j].y, 0) / ring.length - atoms[i].y;
-      const len = ownMath.hypot(mx, my);
-      if (len < 1e-9) return [];
-      const c = { x: mx / len, y: my / len };
-      const at = ring.indexOf(i);
-      const near = [ring[(at + 1) % ring.length], ring[(at - 1 + ring.length) % ring.length]].map((j) => {
-        const dx = atoms[j].x - atoms[i].x;
-        const dy = atoms[j].y - atoms[i].y;
-        const d = ownMath.hypot(dx, dy) || 1;
-        return (dx * c.x + dy * c.y) / d;
-      });
-      return [{ ...c, least: Math.min(...near) }];
-    });
+    return facts.ringsAt[i].map((k) => facts!.rings[k].map((j) => atoms[j]));
   };
   // (each atom's own label, found once)
   const labelOf = new Map<number, TextItem>();
@@ -5557,20 +5567,21 @@ function atomNotes(
     const label = labelOf.get(i);
     // (its own letters' half width and half height, near enough to place it by)
     const size = font * ANNOTATION_SIZE * set.subscriptSize;
-    const halfW = size * 0.3 * text.length;
+    const halfW = size * 0.3 * (text.length + (supOf?.length ?? 0) * set.subscriptSize);
     const halfH = size * 0.4;
     // (as far as its box can reach from its atom, whichever way it goes: its label's letters, the gap, and its own letters twice over)
+    const letters = label ? labelHulls(label, font, set, true).flat() : [];
     const lb = label ? labelBox(label, font, set) : null;
-    const reachMost = (lb ? ownMath.hypot(Math.max(lb.left, lb.right), Math.max(lb.top, lb.bottom)) : 0) + font * 0.35 + 2 * (halfW + halfH + pad);
+    const reachMost = (lb ? ownMath.hypot(Math.max(lb.left, lb.right), Math.max(lb.top, lb.bottom)) : 0) + font * 0.65 + 2 * (halfW + halfH + pad);
     const around = near(a, reachMost);
-    // (a group's label - and1, or1 - reads as the ring's where it stands inside the ring its centre is on, beside another centre's R
-    //  or S: a way pointing into such a ring costs half a thing covered, so that it goes inside only where nothing outside is clear -
-    //  the maintainer's call, 2026-11-17)
     // (with a superscript: the rest set at the size a note's letters have, the superscript after the locant's own letters)
     const runs: TextRun[] = supOf
       ? [{ text: parts[0] }, { text: supOf, sup: true }, ...(parts.length > 1 ? [{ text: ` ${parts.slice(1).join(" ")}` }] : [])]
       : [{ text, sup: true }];
-    const insideRings = groupsAt.has(i) && a.stereoGroup ? ringsInward(i) : [];
+    // (what stands inside a ring its atom is on reads as the ring's, or as that of the atom across from it: a place in there costs half
+    //  a thing covered, so that a number, and1 or inv goes inside only where nothing outside is clear - the maintainer's call for a
+    //  group's label, 2026-11-17; a ring's numbers go round it the same way)
+    const rings = ringsRound(i);
     const item = besideVertex(
       a,
       ways.get(i) ?? [],
@@ -5579,9 +5590,7 @@ function atomNotes(
       (dir) => {
         // clear of its label's letters, or of the bare vertex, by half a capital
         let far = 0;
-        if (label) {
-          for (const hull of labelHulls(label, font, set, true)) for (const p of hull) far = Math.max(far, p.x * dir.x + p.y * dir.y);
-        }
+        for (const p of letters) far = Math.max(far, p.x * dir.x + p.y * dir.y);
         // and of its own letters: half their extent that way
         return far + font * 0.25 + Math.abs(dir.x) * halfW + Math.abs(dir.y) * halfH;
       },
@@ -5595,13 +5604,15 @@ function atomNotes(
         const box = { minX: c.x - halfW - pad, maxX: c.x + halfW + pad, minY: c.y - halfH - pad, maxY: c.y + halfH + pad };
         let n = 0;
         for (const k of around.segs) if (segmentMeetsBox(segments[k][0], segments[k][1], box)) n++;
-        if (insideRings.some((r) => dir.x * r.x + dir.y * r.y > r.least)) n += 0.5;
+        if (rings.some((r) => insidePolygon(c, r))) n += 0.5;
         for (const k of around.boxes) {
           const r = taken[k];
           if (r.of !== i && r.minX < box.maxX && box.minX < r.maxX && r.minY < box.maxY && box.minY < r.maxY) n++;
         }
         return n;
       },
+      // (between two bonds of rings that share one, 4a needs a little more room than close by)
+      [font * 0.15, font * 0.3],
     );
     taken.push(textBox(item, halfW, halfH));
     fileBox(taken.length - 1);

@@ -6,8 +6,10 @@
  */
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import type * as THREE from "three";
+import { relationAtoms, type Relation } from "../../../../lib/chem/relation";
 import { useEditorStoreIfAny } from "../store";
-import type { EditorState } from "../store/types";
+import type { EditorState, Model } from "../store/types";
+import { refPageOf } from "../utils/relations";
 import { structureNames } from "./slideSteps";
 import { sameAway, type Away } from "./talkMotion";
 
@@ -106,6 +108,9 @@ export function useAway(apply: (now: AwayNow) => void): void {
   });
   useLayoutEffect(() => away?.on((now) => latest.current(now)), [away]);
 }
+
+/** Whether an arrow between atoms, or an orbital, is not there in a talk: itself, or a structure it is drawn on. */
+export const relationAway = (now: AwayNow, r: Relation, model: Model): boolean => now.any && (now.has(`relation:${r.id}`) || now.anyOf(relationAtoms(r, refPageOf(model)) ?? []));
 
 /** For the group a drawing holds what is `away` in: not drawn while it says so of what is not there in a talk. */
 export function useAwayRef(away: (now: AwayNow) => boolean): RefObject<THREE.Group | null> {

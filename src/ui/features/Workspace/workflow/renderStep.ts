@@ -15,7 +15,7 @@ import { BETWEEN, SET_PAD, SET_TOP } from "./look";
 import { addSet, holdMembers, markMade, resizeSet } from "./model";
 import { LEAST_W, ROW_MOST } from "./run";
 import { placeAgain, placeFor, roomMadeFor } from "./place";
-import { entryMark } from "./sameEntry";
+import { placesMark } from "./sameEntry";
 
 /**
  * An entry as a render takes it: its atoms and bonds at its own geometry -
@@ -55,7 +55,7 @@ export function picturesOfEntries(doc: WorkspaceDocument): WorkspaceDocument {
     const entries = renderEntries(doc, step.id);
     for (const p of bare) {
       const entry = entries[Number(/^Render \d+\.(\d+)\.png$/.exec(p.name)?.[1]) - 1];
-      if (entry) marks.set(p.id, entryMark(entry));
+      if (entry) marks.set(p.id, placesMark(entry));
     }
   }
   return marks.size ? { ...doc, pictures: doc.pictures!.map((p) => (marks.has(p.id) ? { ...p, entry: marks.get(p.id)! } : p)) } : doc;

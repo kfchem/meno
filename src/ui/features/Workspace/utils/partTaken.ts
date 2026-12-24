@@ -9,6 +9,7 @@ import { carriedOf } from "./workspace";
 import { setMembers, structuresOf } from "../workflow/entries";
 import { partsOf } from "../workflow/parts";
 import { relationAtoms } from "../../../../lib/chem/relation";
+import { freeSelected } from "./orbitals";
 import { refPageOf } from "./relations";
 import { slideCarried, stepsWithout, thingAt } from "../presenting/slideSteps";
 
@@ -55,6 +56,8 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
   // (and the arrows on the atoms selected for themselves - electron-pushing arrows, arrows between atoms - with the atoms they are drawn
   //  on: copied, not cut, as a bond's two ends)
   const pushes = only != null ? [] : (state.relations ?? []).filter((r) => state.selPushes?.has(r.id));
+  // (an orbital free on the page is drawn on no atom: it goes by itself)
+  const orbitals = only != null ? [] : freeSelected(state);
   const pushAtoms = new Set(pushes.flatMap((r) => relationAtoms(r, refPageOf(model)) ?? []));
   const others = pictures.length + words.length + pdfs.length + sheets.length + slides.length + shapes.length + lone.length + lonePluses.length + inks.length + cycles.length + pushes.length > 0;
   const heldAtoms = new Set([...held.flatMap((h) => h.structures.flat()), ...onCycles.flatMap((o) => o.atoms)]);
@@ -100,6 +103,7 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
     ...(shapes.length ? { shapes } : {}),
     ...(inks.length ? { inks } : {}),
     ...(cycles.length ? { cycles } : {}),
+    ...(orbitals.length ? { relations: [...(drawn?.relations ?? []), ...orbitals] } : {}),
   };
   // (a slide's steps go with it, on what goes with it; and where they show more, the copy says which taking of them it is, and of which
   //  page: cut by it, and pasted there, it has them all again)

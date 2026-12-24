@@ -30,6 +30,7 @@ import Pdfs2D from "./Pdfs2D";
 import { PdfPictures } from "./pdfPictures";
 import Pictures2D from "./Pictures2D";
 import Pluses2D from "./Pluses2D";
+import Lobes2D from "./Lobes2D";
 import PushArrows2D from "./PushArrows2D";
 import Shapes2D from "./Shapes2D";
 import Wedges2D from "./Wedges2D";
@@ -250,6 +251,8 @@ describe("another thing not there in a talk", () => {
       relations: [
         { id: 1, kind: "link", ends: [{ atom: 1 }, { atom: 13 }] },
         { id: 2, kind: "link", ends: [{ atom: 3 }, { atom: 4 }] },
+        { id: 3, kind: "orbital", ends: [{ atom: 14 }], shape: { form: "p" } },
+        { id: 4, kind: "orbital", ends: [], at: { x: 60, y: 60 }, shape: { form: "s" } },
       ],
       captions: [1, 2].map((id) => ({ id, x: 10 * id, y: 60, text: `words ${id}` })),
       pictures: [1, 2].map((id) => ({ id, name: `${id}.png`, sha256: `${id}`.repeat(64), media: "image/png", px: [10, 10], x: 10 * id, y: 70, w: 4, h: 4 })),
@@ -268,6 +271,7 @@ describe("another thing not there in a talk", () => {
               <Shapes2D />
               <Inks2D />
               <PushArrows2D />
+              <Lobes2D />
               <Captions2D />
               <Pictures2D />
               <PdfPictures>
@@ -319,7 +323,7 @@ describe("another thing not there in a talk", () => {
     expect(less(drawnNow(), whole).size).toBeGreaterThan(0);
   });
 
-  it("is not drawn, an arrow between atoms, while it is away or a structure it stands on is - each by itself in a talk with steps", async () => {
+  it("is not drawn, an arrow between atoms or an orbital, while it is away or a structure it stands on is - each by itself in a talk with steps", async () => {
     const { store, away, drawnNow, frame } = await everything();
     await act(async () => store.getState().present(0));
     await frame();
@@ -332,8 +336,13 @@ describe("another thing not there in a talk", () => {
     const second = goes("relation:2");
     expect([first.size, second.size]).toEqual([1, 1]);
     expect(first).not.toEqual(second);
+    // (an orbital on an atom of the second, and one free on the page)
+    const [lobes, free] = [goes("relation:3"), goes("relation:4")];
+    expect(lobes.size).toBeGreaterThan(0);
+    expect(free.size).toBeGreaterThan(0);
+    expect(less(free, lobes)).toEqual(free);
     // (the first joins the two structures, the second is the first one's own)
-    expect(goes("structure:11")).toEqual(first);
+    expect(goes("structure:11")).toEqual(new Set([...first, ...lobes]));
     expect(goes("structure:1")).toEqual(new Set([...first, ...second]));
   });
 

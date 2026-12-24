@@ -18,6 +18,7 @@ import { movingFor, placesOf, valueOf } from "../utils/edit3d";
 import { kindOf, type MeasureKind } from "../utils/measure3d";
 import { frontOf } from "./frontPart";
 import { pointerOver } from "../utils/pageEvents";
+import { swallowRelease } from "../utils/press";
 import { movedUnderPointer, pressMovedUnder, setViewGoal } from "./viewGoal";
 import { hiddenInStacks, placeInStack, STACK_SWAP_MS } from "../utils/stacks";
 import { stepTurnsOnce, stopTurnsOnce, turningOnce } from "../utils/turnOnce";
@@ -98,6 +99,8 @@ type Gesture =
       y: number;
       t: number;
       axis: THREE.Vector3;
+      /** How it was turned as the press came down: how Escape leaves it. */
+      was: Turn3D | undefined;
       /** The latest moves: when, how far each turned, and in how long. */
       recent: { t: number; angle: number; dt: number }[];
     })
@@ -130,7 +133,8 @@ type Going = Exclude<Gesture, { kind: "press" }>;
  * The molecules in 3D standing on the page: drawn, lit, and worked with the
  * pointer.
  * - Hovered, a molecule's outline lights up, faintly. A drag on it turns it
- *   about its centre, and let go it turns on a little.
+ *   about its centre, and let go it turns on a little; Escape in the drag
+ *   turns it back to how it was.
  * - Held still (longPressMs()), a press selects it, the selection's outline
  *   spreading out from the atom pressed on as it is held; a drag on a
  *   molecule selected moves it - and all that is selected with it - on the
@@ -518,7 +522,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
     // a press that travels: on a molecule not selected, it turns it
     const turnFrom = (g: Press, e: PointerEvent): Going => {
       spins.current.delete(g.id);
-      return { ...g, group: [g.id], kind: "turn", x: g.sx, y: g.sy, t: e.timeStamp, axis: new THREE.Vector3(0, 1, 0), recent: [] };
+      return { ...g, group: [g.id], kind: "turn", x: g.sx, y: g.sy, t: e.timeStamp, axis: new THREE.Vector3(0, 1, 0), was: store.getState().turns3d[g.id], recent: [] };
     };
     // ...and on one selected, it moves it and all that is selected with it -
     // the drawing selected, and the arrows and pluses among it, too
@@ -718,6 +722,20 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
     //  the copy key, a copy of what is selected dragged on instead, what it is of gliding back - a selection drag from here on: utils/dragCopy)
     const onKey = (k: KeyboardEvent) => {
       const g = gesture.current;
+      // (Escape - or undo, which sends it - turns one being turned back to how it was: no step of the document's, so none to take back)
+      if (g?.kind === "turn" && k.key === "Escape" && k.type === "keydown") {
+        k.preventDefault();
+        k.stopPropagation();
+        gesture.current = null;
+        setActive(null);
+        // (one never turned: as it stood - no turn is no turn at all)
+        store.getState().setTurn3d(g.id, g.was ?? [0, 0, 0, 1]);
+        store.getState().endPanHold(g.pointerId);
+        swallowRelease();
+        movedUnderPointer(camera);
+        invalidate();
+        return;
+      }
       if (!g || g.kind !== "move" || !last || k.key === "Escape") return;
       if (copiesOnDrag(k, IS_MAC)) {
         const r = dom.getBoundingClientRect();

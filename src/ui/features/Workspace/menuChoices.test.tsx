@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import MenuChoice, { ChoicesOpen, type ChoiceSet } from "./MenuChoice";
-import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice, stepChoice, wordsFontChoices } from "./menuChoices";
+import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, orbitalChoices, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice, stepChoice, wordsFontChoices } from "./menuChoices";
 import { MagnificationChoices } from "./components/MagnifiedMark";
 import { SystemTypefaces, TypefaceRow } from "../TextEditor/TextMenuHost";
 import { typefaceChoice } from "../TextEditor/textMenu";
@@ -77,6 +77,29 @@ describe("a reaction arrow's choices", () => {
     const s = spies();
     pick(arrowChoices({ kind: null, heads: 1, full: false, longer: "even", weight: "regular", ...s })[0], "Dipole");
     expect(calls(s)).toEqual({ setKind: [["dipole"]] });
+  });
+});
+
+describe("an orbital's choices", () => {
+  it("say which it is and its size, each choice setting that alone; a bond's are the bond's two", () => {
+    const s = { setForm: vi.fn(), setSize: vi.fn() };
+    const [form, size] = orbitalChoices({ form: "sp3", onBond: false, size: 1, ...s });
+    expect([read(form), read(size)]).toEqual([
+      { now: "sp\u00b3", on: ["sp\u00b3"], names: ["s", "p", "sp", "sp\u00b2", "sp\u00b3"] },
+      { now: "Regular", on: ["Regular"], names: ["Small", "Regular", "Large"] },
+    ]);
+    pick(form, "p");
+    expect(calls(s)).toEqual({ setForm: [["p"]] });
+    s.setForm.mockClear();
+    pick(size, "Small");
+    expect(calls(s)).toEqual({ setSize: [[0.65]] });
+    expect(read(orbitalChoices({ form: "pi", onBond: true, size: 1, ...s })[0])).toEqual({ now: "\u03c0", on: ["\u03c0"], names: ["\u03c3", "\u03c0"] });
+  });
+
+  it("say a size drawn by hand as it is, and nothing where several differ", () => {
+    const s = { setForm: vi.fn(), setSize: vi.fn() };
+    expect(orbitalChoices({ form: null, onBond: false, size: 1.2, ...s }).map((c) => c.now)).toEqual(["", "120 %"]);
+    expect(orbitalChoices({ form: "p", onBond: false, size: null, ...s }).map((c) => c.now)).toEqual(["p", ""]);
   });
 });
 

@@ -42,15 +42,15 @@ export const moleculeTold = (m: Omit<Molecule3D, "id" | "at">): Told => told({ .
 /** Where a molecule's atoms are in each of its frames, as text. */
 export const framePlaces = (m: Pick<Molecule3D, "atoms" | "frames">): string[] => Array.from({ length: framesOf(m) }, (_, f) => placesText(frameXyz(m, f)));
 
+const toldOf = (e: SetEntry): Told => told({ atoms: [...e.atoms], bonds: [...e.bonds], name: e.name, madeOf: e.madeOf }, e.xyz, () => placesText(e.xyz));
+const short = (text: string) => sha256Hex(new TextEncoder().encode(text)).slice(0, 32);
+
 /** What a picture rendered of an entry keeps of it: how it is told, each short; and the molecule on the page it is a frame of, by its id - on this page, while it is open, so never saved. */
 export function entryMark(e: SetEntry): EntryMark {
-  const t = told({ atoms: [...e.atoms], bonds: [...e.bonds], name: e.name, madeOf: e.madeOf }, e.xyz, () => placesText(e.xyz));
-  const short = (text: string) => sha256Hex(new TextEncoder().encode(text)).slice(0, 32);
+  const t = toldOf(e);
   const [made, is] = [t.made(), t.is()];
-  return {
-    at: short(t.at()),
-    ...(e.from != null && e.from > 0 ? { from: short(`${e.from}#${e.frame ?? 0}|${t.of}`) } : {}),
-    ...(made ? { made: short(made) } : {}),
-    ...(is ? { is: short(is) } : {}),
-  };
+  return { ...placesMark(e, t), ...(made ? { made: short(made) } : {}), ...(is ? { is: short(is) } : {}) };
 }
+
+/** That of it which costs nothing to tell, so that a file opens without waiting for it: where its atoms are, and which molecule on the page it is of. */
+export const placesMark = (e: SetEntry, t: Told = toldOf(e)): EntryMark => ({ at: short(t.at()), ...(e.from != null && e.from > 0 ? { from: short(`${e.from}#${e.frame ?? 0}|${t.of}`) } : {}) });

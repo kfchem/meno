@@ -8,10 +8,12 @@ import { arrowsWithWords } from "../../../../lib/chem/captions";
 import { labelFont } from "../../../../lib/chem/labelFonts";
 import { labelSetOf } from "../../../../lib/chem/layout2d";
 import { refAtoms } from "../../../../lib/chem/reference";
+import { isFree } from "../../../../lib/chem/relation";
 import { editorLayoutOptions } from "../layoutOptions";
 import type { EditorState, Slide, SlideStep, Thing, ThingKind } from "../store/types";
 import { selectedBox, type Box } from "../utils/extent";
 import { noneSelected } from "../utils/guiding";
+import { freeOrbitalBox } from "../utils/orbitals";
 import { refPageOf } from "../utils/relations";
 import { joined, structures, type Group, type GroupPage } from "../utils/smartSelect";
 import { atomsTaken } from "../utils/selection";
@@ -141,8 +143,9 @@ function boxOfStructure(st: EditorState, atom: number, style: DrawingStyle): Box
 export function boxOfThing(st: EditorState, t: Thing, style: DrawingStyle = styleOf(st.docStyle)): Box | null {
   if ("structure" in t) return boxOfStructure(st, t.structure, style);
   if (t.thing === "relation") {
-    // (an arrow on the atoms: round the atoms it is drawn on)
+    // (an arrow or an orbital on the atoms: round the atoms it is drawn on - an orbital free on the page, round its lobes)
     const r = st.relations.find((x) => x.id === t.id);
+    if (r && isFree(r)) return freeOrbitalBox(r);
     const ends = new Set(r?.ends.flatMap((e) => refAtoms(e, refPageOf(st.model)) ?? []));
     const at = st.model.atoms.filter((a) => ends.has(a.id));
     return at.length ? { x0: Math.min(...at.map((a) => a.x)), y0: Math.min(...at.map((a) => a.y)), x1: Math.max(...at.map((a) => a.x)), y1: Math.max(...at.map((a) => a.y)) } : null;

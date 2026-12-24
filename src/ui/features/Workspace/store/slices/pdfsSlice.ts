@@ -67,7 +67,9 @@ export function createPdfsSlice(doc: DocumentStore<WorkspaceDocument>, set: SetS
       doc.amend((d) => (d.pdfs?.find((p) => p.id === id)?.page === from ? ops.updatePdf(d, id, { page: to }) : d)),
     endPdfFlight: () => set({ pdfFlight: null }),
     setPdfFind: (find: EditorState["pdfFind"]) => set({ pdfFind: find }),
+    setTextFind: (find: EditorState["textFind"]) => set({ textFind: find }),
     askPdfMenu: (ask: EditorState["menuAsk"]) => set({ menuAsk: ask }),
+    askExport: (ask: EditorState["exportAsk"]) => set({ exportAsk: ask }),
     setFigureChecked: (atoms: readonly number[], checked: boolean) =>
       doc.edit(checked ? "mark as checked" : "mark as not checked", (d) => ops.setFigureChecked(d, atoms, checked)),
     setPdfFlash: (flash: EditorState["pdfFlash"]) => set({ pdfFlash: flash }),

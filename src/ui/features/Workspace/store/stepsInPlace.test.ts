@@ -229,6 +229,12 @@ describe("a step on what a workflow's step gave", () => {
     e.run(molecules([row("CO", "b")]));
     andBack(e, e.was, [[e.gave()[0]]]);
     expect(said).toEqual([ONE]);
+    // (one where the first was, by the second's name: the first's, and so not the second's too)
+    const poses = ran(molecules([bent("a", 0.1), bent("b", 0.2)]));
+    poses.run(molecules([bent("b", 0.1)]));
+    andBack(poses, poses.was, [[poses.gave()[0]]]);
+    expect(poses.state().slides[0].steps!.map((s) => s.id)).toEqual([1]);
+    expect(said).toEqual([ONE, ONE]);
   });
 
   it("never by its place: another compound there, or the same atoms and bonds by another name, takes no step over", () => {
@@ -248,6 +254,11 @@ describe("a step on what a workflow's step gave", () => {
     e.run(molecules([poses[2], poses[1], poses[3]], [poses[0]]));
     const [c, b, d, a] = e.gave();
     andBack(e, e.was, [[a], [b], [c], [d]]);
+    expect(said).toEqual([]);
+    // (each with a value of its own come since, as a calculation at one geometry gives: where its atoms are is what tells it)
+    const now = e.named();
+    e.run(molecules([...poses].reverse().map((p, i) => ({ ...p, properties: [{ energy: { value: -i, unit: "Eh" as const, status: "computed" as const } }] }))));
+    andBack(e, now, [...e.gave()].reverse().map((t) => [t]));
     expect(said).toEqual([]);
   });
 
@@ -330,6 +341,30 @@ describe("a step on what a workflow's step gave", () => {
     andBack(e, was, [[a], [b]]);
     expect(e.was).not.toEqual([[a], [b]]);
     expect(said).toEqual([]);
+  });
+
+  it("one structure drawn twice, one of the two given again: on neither, said - its number among what was given says nothing", () => {
+    const e = ran(structures([drawn("CCO"), drawn("CCO"), drawn("CCN")]));
+    e.run(structures([drawn("CCO"), drawn("CCN")]));
+    andBack(e, e.was, [[e.gave()[1]]]);
+    expect(said).toEqual([TWO]);
+  });
+
+  it("two that fit, one of them held off the page for the step after: on neither, said", () => {
+    const e = editor();
+    e.doc.edit("add step", (d) => addStep(addStep(d, "filter", 0, 0), "filter", 90, 0));
+    const run = (at: number, ...r: Parameters<typeof molecules>) =>
+      e.doc.edit("run step", (d) => setRan(placeResults(keepRun(d, d.steps![0]), d.steps![0], molecules(...r), W), 1, { at, ok: true, said: "", input: `${at}`, kind: "filter" }));
+    run(1, [bent("ligand", 0.1)], [bent("ligand", 0.2)]);
+    const rest = e.state().sets.find((b) => b.made?.exit !== "out")!.id;
+    e.doc.edit("connect", (d) => connect(d, { set: rest }, d.steps![1].id));
+    expect(e.state().sets.find((b) => b.id === rest)!.collection).toHaveLength(1);
+    const [one] = e.state().molecules3d;
+    e.put({ things: [mol(one.id)] });
+    run(2, [bent("ligand", 0.15)], [bent("ligand", 0.25)]);
+    expect(e.state().molecules3d).toHaveLength(1);
+    andBack(e, [[mol(one.id)]], []);
+    expect(said).toEqual([ONE]);
   });
 
   it("goes, said, where a step after it takes its results off the page", () => {

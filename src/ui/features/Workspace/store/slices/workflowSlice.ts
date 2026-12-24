@@ -18,17 +18,18 @@ import type { Bound } from "../../../../../lib/boundOptions";
 import * as wf from "../../workflow/model";
 import { heldSets } from "../../workflow/onPage";
 import { appendParts, partsBounds, type FlowParts } from "../../workflow/parts";
+import { GAP } from "../../workflow/look";
 import { placeCard } from "../../workflow/place";
 import { proceduresSaved } from "../../workflow/procedures";
 import { fitResultSets, placeAsSet, type RunWith } from "../../workflow/run";
 import { framesSettled, setSized } from "../../workflow/fitFrames";
 import type { Side } from "../../pageGl/hits";
 import { holdsOwn, type Frame } from "../../workflow/entries";
-import type { EditorState, Molecule3D, WireEnd, WorkflowView } from "../types";
+import type { DrawnRecord, EditorState, Molecule3D, WireEnd, WorkflowView } from "../types";
 import { createStepRuns } from "./stepRuns";
 import { positionIds } from "../../workflow/substituents";
 import type { CompoundRow } from "../../utils/compoundSet";
-import { compoundsFilled, compoundSetAdded, compoundSetOf, compoundsName } from "../../utils/compoundSetPage";
+import { chosenAsSet, compoundsFilled, compoundSetAdded, compoundSetOf, compoundsThere } from "../../utils/compoundSetPage";
 
 type SetState = StoreApi<EditorState>["setState"];
 type GetState = StoreApi<EditorState>["getState"];
@@ -67,6 +68,16 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
         placeAsSet(d, ms, at, { extentOf: (m, turn) => reachOverFrames({ ...m, id: 0 }, style3dOf(get()), turn) }, (width, height) =>
           freePlace(pageBoxes(get(), styleOf(get().docStyle)), { x0: -width / 2, x1: width / 2, y0: -height / 2, y1: height / 2 }, at, NOMINAL_BOND_LENGTH),
           name,
+        ),
+      );
+      return made ? id : undefined;
+    },
+    placeChosen: (from: { x1: number; y1: number }, chosen: readonly { ids: readonly number[]; record?: DrawnRecord }[], name: string) => {
+      const st = get();
+      const id = doc.getState().nextWorkflowId ?? 1;
+      const made = doc.edit("place structures", (d) =>
+        chosenAsSet(d, { ...st.model, relations: d.relations, ringFills: d.ringFills }, chosen, name, (w, h) =>
+          freePlace(pageBoxes(st, styleOf(st.docStyle)), { x0: 0, x1: w, y0: -h, y1: 0 }, { x: from.x1 + GAP, y: from.y1 }, NOMINAL_BOND_LENGTH),
         ),
       );
       return made ? id : undefined;
@@ -134,8 +145,10 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
       const p = get().pdfs.find((x) => x.id === pdf);
       if (!p || !rows.length) return null;
       const had = compoundSetOf(doc.getState(), p.sha256);
+      if (had != null && compoundsThere(doc.getState(), had, rows)) return null;
       const id = had ?? doc.getState().nextWorkflowId ?? 1;
-      const made = doc.edit("compounds as a set", (d) => compoundsFilled(had != null ? d : compoundSetAdded(d, at, compoundsName(p.name)), id, rows, new Set()));
+      // (asked for by their numbers: put where they were taken out before, too)
+      const made = doc.edit("compounds as a set", (d) => compoundsFilled(had != null ? d : compoundSetAdded(d, at, p), id, rows, { again: true }));
       return made ? id : null;
     },
     removeSet: (id: number | readonly number[], asked = false) => {

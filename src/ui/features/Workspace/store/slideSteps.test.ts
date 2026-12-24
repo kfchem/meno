@@ -13,7 +13,9 @@ import { centredAt, readRecord, recordText } from "../utils/copyPaste";
 import { partTaken } from "../utils/partTaken";
 import { leftOutSaid } from "../utils/readNotes";
 import { readWorkspace, workspaceText } from "../utils/workspace";
+import { styleOf } from "../../../../lib/chem/style";
 import { thingsNamed } from "../presenting/slideSteps";
+import { smallPicture, thingName } from "../presenting/stepPicture";
 import type { Atom, Bond, Drawn, Slide, SlideStep, Thing, ThingKind } from "./types";
 
 const C = (id: number, x: number, y = 0): Atom => ({ id, el: "C", x, y, r: 0.3 });
@@ -480,6 +482,32 @@ describe("the steps in a copy", () => {
     const part = cut(e);
     other.state().pasteModel(centredAt(part, away));
     expect(other.state().slides.map((s) => s.steps)).toEqual([undefined, undefined]);
+  });
+
+  it("an orbital, on an atom or free on the page, is given a step, goes with its slide's copy, and is let go of as it is deleted", () => {
+    const e = editor();
+    e.doc.edit("page", (d) => ({ ...d, relations: [{ id: 1, kind: "orbital", ends: [{ atom: 1 }], shape: { form: "p" } }, { id: 2, kind: "orbital", ends: [], at: { x: 5, y: 5 }, shape: { form: "s" } }], nextRelationId: 3 }));
+    const orbital = (id: number): Thing => ({ thing: "relation", id });
+    for (const id of [1, 2]) {
+      e.state().clearSel();
+      e.state().selectPushes([id]);
+      expect(e.state().addStepsForSelection("in", null)).toBe(true);
+      // (a small drawing of its own in the list; by name, an orbital)
+      expect(smallPicture(e.state(), orbital(id), styleOf(e.state().docStyle))).toContain("<svg");
+      expect(thingName(e.state(), orbital(id))).toBe("Orbital");
+    }
+    expect(e.named(0)).toEqual([[orbital(1)], [orbital(2)]]);
+    e.state().clearSel();
+    e.state().selectSlides([1]);
+    e.state().selectPushes([1, 2]);
+    const part = copied(e);
+    e.state().pasteModel(centredAt(part, away));
+    expect(e.named(e.state().slides.length - 1)).toEqual([[orbital(3)], [orbital(4)]]);
+    e.doc.undo();
+    e.state().removePush(2);
+    expect(e.named(0)).toEqual([[orbital(1)]]);
+    e.doc.undo();
+    expect(e.named(0)).toEqual([[orbital(1)], [orbital(2)]]);
   });
 
   it("a copy made after a cut was undone is of the slide as copied, not as cut", () => {

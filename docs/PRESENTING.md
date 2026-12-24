@@ -174,9 +174,9 @@ click, and how.
   *Later*).
 - **Things a step can name**: a structure, a molecule in 3D, a picture or a
   film, a PDF, a text's sheet, an arrow, a "+", words, a shape, writing by
-  hand, a catalytic cycle, an arrow between atoms - so that a mechanism is
-  shown an arrow at a time. A structure is named by an atom of it and is
-  the whole of it, however it is drawn on; the rest are named by
+  hand, a catalytic cycle, an arrow between atoms, an orbital - so that a
+  mechanism is shown an arrow at a time. A structure is named by an atom of
+  it and is the whole of it, however it is drawn on; the rest are named by
   themselves. Workflows and conversations are not named.
 - **When it starts**: *On click*, *With the one before* - as that one
   starts - or *After the one before* - once all that its click brought
@@ -193,8 +193,8 @@ click, and how.
   elsewhere as the nearest slide before left it.
 - **Not there, a thing is not there at all** in the talk: not drawn, with no
   light on it and no shadow of it, and under no press. A hydrogen bond
-  between two structures, and an arrow between atoms, are there only while
-  the structures of their atoms are.
+  between two structures, an arrow between atoms, and an orbital on one, are
+  there only while the structures of their atoms are.
 - **A fade changes the thing alone, evenly**, whatever it lies over: at half
   of a fade in, all of it - its lines, its letters, its light and its shadow -
   is seen half. Nothing on the way flashes or jumps. Words beside a structure
@@ -570,7 +570,9 @@ size: a figure for a paper, a page of a handout, a poster's panel.
 - **A rendered picture keeps what tells its entry** (`PictureItem.entry`,
   written by the run). In a file it is written only where slides have steps;
   of pictures without it, one whose step's input has not changed since is
-  given it as the file is opened (`renderStep.ts` `picturesOfEntries`).
+  given, as the file is opened, what costs nothing to tell: where its atoms
+  are and which molecule on the page it is of (`renderStep.ts`
+  `picturesOfEntries`).
 - `presenting/stepsOnStacks.ts`: a step on one of a stack, as the talk, the
   numbers on the page and the list take it: what the stack shows.
 - **A slide cut** is remembered with its steps by the page it was cut from

@@ -4,6 +4,7 @@
  */
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { refAtoms } from "../../../../lib/chem/reference";
+import { isFree } from "../../../../lib/chem/relation";
 import { partOf } from "../chem/cleanUp";
 import { drawingSvg } from "../fileActions";
 import type { Drawn, EditorState, Thing } from "../store/types";
@@ -40,8 +41,9 @@ function drawnOfThing(page: Page, t: Thing): { part: Drawn; key: string } | null
     case "cycle":
       return one(page.cycles, (c) => ({ cycles: [c] }));
     case "relation": {
-      // (an arrow on the atoms: with the structures it is drawn on)
+      // (an arrow or an orbital on the atoms: with the structures it is drawn on - an orbital free on the page, alone)
       const r = page.relations.find((x) => x.id === t.id);
+      if (r && isFree(r)) return { part: { atoms: [], bonds: [], relations: [r] }, key: `relation|${JSON.stringify(r)}` };
       const on = r?.ends.flatMap((e) => refAtoms(e, refPageOf(page.model)) ?? []) ?? [];
       const ids = groupOfThings(page, on.map((structure) => ({ structure }))).atoms;
       return r && ids.length ? { part: { ...partOf(page.model, new Set(ids)), relations: [r] }, key: `relation|${drawingKey(page.model, ids)}|${JSON.stringify(r)}` } : null;
@@ -92,8 +94,9 @@ export function thingName(page: Page, t: Thing): string {
     case "text":
       return named(page.texts, "Text");
     case "arrow":
-    case "relation":
       return "Arrow";
+    case "relation":
+      return page.relations.find((x) => x.id === t.id)?.kind === "orbital" ? "Orbital" : "Arrow";
     case "plus":
       return "+";
     case "caption":
