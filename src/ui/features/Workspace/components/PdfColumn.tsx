@@ -25,8 +25,8 @@ import { useEditor, useEditorStore } from "../store";
 import type { EditorState, PdfFlight, PdfItem, PictureFlight as PictureFlightState, WordsFlight as WordsFlightState, WorkspaceText } from "../store/types";
 import { pdfRoom, pointOf, scaleOf, shownSheet, topSheet } from "../../../../lib/pdf/layout";
 import { columnWidthFor } from "../utils/texts";
-import { viewBesideColumn } from "./coverLayer";
-import { setViewGoal, viewGoalOf } from "./viewGoal";
+import { allKeptBeside, viewBesideColumn } from "./coverLayer";
+import { besideColumn, setViewGoal, viewGoalOf } from "./viewGoal";
 import { pagesInView } from "../../../../lib/pdf/column";
 import { readForgotten, readWhenIdle } from "./pageReads";
 import { BASE, levelFor, MOVING_ASK_MS, MOVING_KEEP_MS, Page, QUICK, TILE, usePictures } from "./pdfPictures";
@@ -103,9 +103,11 @@ export default function PdfColumn() {
     const cam = camera as THREE.OrthographicCamera;
     const goal = viewGoalOf(cam);
     const view = { zoom: goal?.zoom ?? cam.zoom, x: goal?.x ?? cam.position.x, y: goal?.y ?? cam.position.y };
-    const to = viewBesideColumn(view, size, { now: st.cover, final: columnWidthFor(size.width, false, null) }, body);
+    const final = columnWidthFor(size.width, false, null);
+    if (allKeptBeside(st, view, size, final, body)) return;
+    const to = viewBesideColumn(view, size, { now: st.cover, final }, body);
     if (!to) return;
-    setViewGoal(cam, to);
+    setViewGoal(cam, Math.abs(final - st.cover) > 0.5 ? besideColumn(to) : to);
     invalidate();
     // (as the text sets off, once)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -131,9 +133,11 @@ export default function PdfColumn() {
     const cam = camera as THREE.OrthographicCamera;
     const goal = viewGoalOf(cam);
     const view = { zoom: goal?.zoom ?? cam.zoom, x: goal?.x ?? cam.position.x, y: goal?.y ?? cam.position.y };
-    const to = viewBesideColumn(view, size, { now: st.cover, final: columnWidthFor(size.width, true, st.pdfColumnWidth) }, pdfRoom(p));
+    const final = columnWidthFor(size.width, true, st.pdfColumnWidth);
+    if (allKeptBeside(st, view, size, final, pdfRoom(p))) return;
+    const to = viewBesideColumn(view, size, { now: st.cover, final }, pdfRoom(p));
     if (!to) return;
-    setViewGoal(cam, to);
+    setViewGoal(cam, Math.abs(final - st.cover) > 0.5 ? besideColumn(to) : to);
     invalidate();
     // (as the flight sets off, once)
     // eslint-disable-next-line react-hooks/exhaustive-deps

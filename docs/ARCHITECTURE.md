@@ -20,6 +20,22 @@ Rule of thumb: parsing and geometry are pure TypeScript (testable with Vitest),
 rendering is React + react-three-fiber, and anything touching processes goes
 through a Tauri command.
 
+### Meno in a browser page
+
+The same page opens in a browser, without the desktop shell (the dev server, or
+a build served as files): drawing and editing work there, and what needs the
+shell - files and their dialogs, the system's clipboard, plugins, programs -
+does not. Two checks keep it so:
+
+- The files that import `@tauri-apps` are listed, each with how many places it
+  has, in `src/lib/platform/shellTies.json`. The lint rule refuses such an
+  import in any other file, and `shellTies.test.ts` holds each count as a
+  ceiling, so the list can only shrink. A listed file brought down has its
+  count lowered; one with none left leaves the list. Tests are exempt.
+- `npm run browser-page` (`scripts/browser/README.md`) builds the page and, in
+  a browser without a window, draws, edits, undoes and writes an SVG; any error
+  in the console fails it. The repository's checks run it on Linux and Windows.
+
 ## Directory map
 
 ```
@@ -31,6 +47,7 @@ src/
                           letters stand together, from its file), ctfile.ts (molfiles,
                           SDfiles and Rxnfiles read as CTfile Formats has them: docs/CTFILE.md),
                           pdb.ts (PDB files read and written as the wwPDB's format v3.3 has them)
+  lib/platform/           shellTies.json: the files that reach the desktop shell (*Meno in a browser page*)
   lib/net/                network.ts: the network's record, consent, offline mode
   lib/io/                 kinds.ts: every kind of file Meno takes in, and what a file is - one
                           decision, by content, for Open, a drop and pasted text (docs/FILE-IO.md);
@@ -369,9 +386,9 @@ Nothing a part shows lives in the part, so a part made again shows the same:
   held, as soon as its button is found up: a mouse or a pen back with no
   button down, the same pointer pressed again, its capture lost with no
   release, or the window left (`watchReleases` in store/gesture, heard on
-  the window before every other listener but the touches': releasesFirst,
-  imported second in main.tsx). Every drag ends by its own release that
-  way, in one place; the view's pan (PanZoom2D) also ends a press on a move
+  the window before every other listener but the touches' and a Mac's
+  Ctrl-press's: releasesFirst, imported third in main.tsx). Every drag ends
+  by its own release that way, in one place; the view's pan (PanZoom2D) also ends a press on a move
   with no button down and on a release heard anywhere on the window, and
   does not glide on after a release Meno sent. Meno's own moves - the view moved under a
   still pointer - are marked (`madeByMeno`) and never taken for a sign.
@@ -420,13 +437,17 @@ The page itself can stop under Meno: the system takes its process away
   kept before anything said after it, a file that could not be read among
   them, till OK: "Meno's window stopped working and was started again. What
   was not saved is lost.", then "The files that were open are open again,
-  as they were last saved." where every one of them is; a file gone or
-  that cannot be read since is named instead, as Meno names a file it
+  as they were last saved." - by the page, once it has opened every one of
+  them (`Back`; `allOpen` in `lib/pageBack.ts`), never before: "The other
+  files ..." while one is held back for its save, below. A file gone, or
+  that does not read, is named instead, once, as Meno names a file it
   could not open ("b.meno could not be read: it is no longer where it
-  was."). What came back is what the back end holds till the page started
-  again tells its own, so a second stop before it does opens the same
-  again.
-- **A save under way.** The page tells the back end the name of the
+  was."), by the back end where it is not to be opened at all, else by the
+  page as it finds it damaged. What came back the back end holds till the
+  page started again has tried to open it (`Held.coming`; `tried`, told
+  with its files), so a second stop before it has opens the same again; a
+  file it was only opening for the chemist is not among them.
+- **A save under way.** The page tells the back end the name of each
   workspace file it saves as the save begins - and is given a token for
   that save, which its write is sent with - and that it ended as it ends
   (`page_saving`, `page_saved`, round `saveTo` in `fileActions.ts`;
@@ -463,8 +484,17 @@ The page itself can stop under Meno: the system takes its process away
     (`page_came_back_later`, told by `page-came-back`): finished, did not
     happen, or, where its write ended without saying how, "Meno cannot tell
     whether that save was finished: look at Route.meno before saving over
-    it." Past the limit it is not opened, and it is said: "that save has not
+    it."; then "Route.meno is open again.", once it is. Past the limit it is
+    not opened, and it is said: "that save has not
     ended yet: open Route.meno again later, to see what it holds."
+  - A page may stop again while the save an earlier one left is still being
+    written: that save is waited for on, from the stop it was under way at,
+    its file held back from the next page as from the last and opened in
+    the page there is once it has ended. So with every save under way at a
+    stop, whichever page it was of (`Held.saves`, `Held.waiting`): each is
+    waited for its ten minutes, none forgotten for a later one, a save's end not told to a page before it
+    stopped is told to the next, and a file saved again meanwhile is opened
+    after the last of its saves.
 - **Never a loop.** A page that stops again within two minutes of being
   started again (`SOON`: long enough to read the files opened again, so
   that one that stops the page as it opens is caught) is not started a
@@ -475,7 +505,8 @@ The page itself can stop under Meno: the system takes its process away
   "Meno's window stopped working.", what was not saved, the save, "Meno
   will close."), and Meno closes as a quit closes it once it is
   dismissed (`RunEvent::Exit`: its sidecars ended; a running job goes on
-  apart from Meno, as after any quit). A save being written is waited for
+  apart from Meno, as after any quit). A save being written - the save of an
+  earlier page too - is waited for
   first, at most `CLOSE_WAIT`, half a minute, as the window shows nothing
   meanwhile; past it the message says "that save had not ended: once Meno is
   started again, open Route.meno to see what it holds." Stops after Meno has
@@ -572,7 +603,9 @@ moves together, in the same time and the same way.
   (quick 0.12 s for colours and highlights, base 0.16 s for things coming
   and going, move 0.22 s for the drawing and the view), one easing (CSS's
   `--ease-meno`) - save a panel sliding beside the canvas, which moves the
-  drawing and so starts as gently as it ends (`EASE_SLIDE`), and anything
+  drawing and so starts as gently as it ends (`EASE_SLIDE`; the page drawn
+  at each of its steps before the screen shows it, `followRoom` in
+  `components/coverLayer.tsx`), and anything
   going out of view, which starts as gently too (`EASE_LEAVE`, CSS's
   `--ease-meno-leave`: quick out of the start, a closing menu was half
   gone in its first frame and read as gone at once) - `TAU` for following
@@ -736,8 +769,10 @@ What is left before the editor counts as finished, and in what order, is in
   own typeface: `lib/chem/labelFonts.ts` holds each typeface's advance
   widths and the outline of each letter (Arimo's for Arial, brought to
   Arial's capital height and x-height), so
-  `placeLabel` places every run and bonds stop the label margin clear of
-  the letters without measuring anything at run time. The canvas draws the
+  `placeLabel` places every run - a count after a closing bracket nearer to
+  it than the bracket's width has it, `lib/chem/countGap.ts` - and bonds
+  stop the label margin clear of the letters without measuring anything at
+  run time. The canvas draws the
   runs where `placeLabel` puts them, in that typeface's own font file - the
   one the layout measures - and draws nothing until it is in
   (`Labels2D`, `useLabelFontUrl`). The SVG names the typeface and, for the
@@ -1491,7 +1526,15 @@ environments, caches and Pythons, the tools (`tools.rs`), jobs and what plugins
 download. On Windows it is in the local application data folder, not the
 roaming `%APPDATA%` one, which a domain may copy to a server and back at each
 sign-in and keep within a quota; the settings and the network log stay in the
-roaming one. It is a folder of its own in `%LOCALAPPDATA%\Meno`, where Meno is
+roaming one. A Meno started from inside a packaged app - a terminal in it,
+say - has folders it makes there kept by Windows in that app's own
+(`...\Packages\<app>\LocalCache`), under the usual names: other settings and
+plugins than those of a Meno started from the Start menu, and a set-up that
+can fail at a link leading out of it. Meno makes a file in each of its two
+folders as the page starts, asks the system where it truly lies, and takes it
+away (`apart.rs`); where that is another app's, the page says so
+(`ui/keptApart`). The app's identity is not asked: a program further down has
+its folders kept so with none. The local data folder is a folder of its own in `%LOCALAPPDATA%\Meno`, where Meno is
 installed for one user: the page may write in its local data folder (the file
 scopes in `capabilities/main.json`), and never over Meno itself, its PDF
 library or the plugins' scripts it runs. The installer writes only its own
@@ -1758,6 +1801,7 @@ closing quits Meno once they have been asked to stop.
 | `pdf_objects` | `lib/pdf/figures.ts` | What a page is made of - words, paths, pictures, shadings, forms - each with its box. |
 | `pdf_figure` | `ui/features/Workspace/utils/figures.ts` | What a figure within a box is drawn with: its paths' steps, its letters, its pictures' boxes. |
 | `pdf_figure_raw` | `ui/features/Workspace/utils/pdfStructures.ts` | The same as `pdf_figure`, as its JSON in bytes: a worker unpacks it (`structuresRead`), so that megabytes of paths are never parsed on the drawing's thread. |
+| `kept_apart` | `lib/defaultApps.ts` | Whether what this Meno writes in its folders is kept in another app's, which it was started from (Windows; `apart.rs`). |
 | `write_document` | `lib/io/writeDocument.ts` | A document the chemist chose where to put - saved, exported, a picture, a PDF - written whole or not at all: beside it first, then put in its place, the file there left as it was where anything fails, and what it had besides its bytes kept; with `keep-old`, the file there kept beside it first as `<name>.bak`; only where the fs plugin's scope lets the page write (`savefile.rs`; docs/FILE-IO.md, *Save and Export*). |
 | `write_app_file` | `lib/io/writeDocument.ts` | One of Meno's own files - its settings, its environments' notes - written whole or not at all, as a document is; only a path inside Meno's data folder or its local one, and in none of the folders whose contents Meno or a plugin runs (`savefile.rs`; `folders.rs` `RUN`). |
 | `font_families` | `ui/fonts/typefaces.ts` | Every typeface installed (fontdb), for the label typeface picker. |
@@ -2172,7 +2216,8 @@ to be able to work with nothing going out at all.
   the one notice of the network that can be; the record keeps it either
   way. The
   update is checked against the updater's public key (`tauri.conf.json`)
-  before it is installed, which is as Meno quits; a development build, and
+  before it is installed, which is as Meno quits; a development build, one
+  made to be tried before a release (version 0.1.99: docs/RELEASING.md), and
   a Meno Windows started for Office, neither look nor install. On Windows
   it waits while jobs wait or run (`held`, `INSTALL_STOPS_JOBS`): the
   installer ends every process of Meno's executable, the jobs' runners
