@@ -18,12 +18,13 @@ import { useLocked } from "../../../lib/doc/locked";
 import LockedPdf from "./LockedPdf";
 import type { LostText, PdfFind, PdfItem, PdfLens, PdfStructurePick, WordPlace, WorkflowSet, WorkspaceText } from "./store/types";
 import SetTableBody from "./workflow/SetTableBody";
+import ValueTableBody from "./workflow/ValueTableBody";
 import Select from "../../controls/Select";
 import StructuresTableBody from "./workflow/StructuresTableBody";
 import CompoundSetTableBody from "./workflow/CompoundSetTableBody";
 import { fillOf, isFilling, useCompoundFills } from "./utils/compoundFills";
 import { holdsCompounds } from "./utils/compoundSetPage";
-import { readAsTable } from "./workflow/entries";
+import { holdsMolecules, readAsTable } from "./workflow/entries";
 import { setName } from "./workflow/doers";
 import { COLUMN_NARROWEST, COLUMN_WIDEST, columnWidthFor, jobStateSaid, lostSaid, textExportPath } from "./utils/texts";
 import { takenBeside } from "../../../lib/io/beside";
@@ -400,7 +401,9 @@ function Column({
         {talk && <ConversationBody key={`talk-${talk.id}`} conversation={talk} />}
         {pdf && (locked.has(pdf.sha256) ? <LockedPdf key={`locked-${pdf.id}`} pdf={pdf} /> : <PdfBody key={`pdf-${pdf.id}`} pdf={pdf} />)}
         {table &&
-          (table.collection ? (
+          (table.table ? (
+            <ValueTableBody key={`set-${table.id}`} set={table} table={table.table} />
+          ) : holdsMolecules(store.getState(), table) ? (
             <SetTableBody key={`set-${table.id}`} set={table} />
           ) : holdsCompounds(table) || isFilling(documentOf(store), table.id) ? (
             // (a PDF's compounds: their numbers as the PDF prints them, and where each is drawn - docs/PDF.md, *A PDF's compounds as a set*)

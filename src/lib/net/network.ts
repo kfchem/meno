@@ -37,6 +37,8 @@ export type NetConnection = {
   label?: string | null;
   host: string;
   port: number;
+  /** The proxy of this computer's settings it goes by, `host:port`; none, straight there. */
+  via?: string | null;
   started: number;
   ended?: number | null;
   sent: number;

@@ -1819,8 +1819,10 @@ left out, with its size.
   workspace was opened from or saved to this session, the file it is saved
   over as it is now - whoever wrote it, a copy of it put there from outside
   too - a copy a save kept beside any of them (`aspirin.meno.bak` and on,
-  the latest hundred of them), and its
-  job's folder - beside the file a link of any of them reaches, too. A
+  the latest hundred of them), the copy Meno has of one opened (below), and
+  its job's folder, or the one *Show files* wrote it back out to
+  (`jobs-kept/<id>/`: read whole first, as the chemist may have changed it
+  there) - beside the file a link of any of them reaches, too. A
   save takes a file from a place Meno may read, or from a copy kept beside
   one or beside the file one reaches through links, and from nothing else:
   what the lookup may name, the write takes. Each is known by
@@ -1876,14 +1878,47 @@ left out, with its size.
   part: only what a workspace's file has no room for at all is left out
   unless the user says so, and that is asked and said as above (*Room for
   them*).
-- **Opened on another computer**, a workspace holds its jobs' files for
-  the session, each read from it only when wanted. *Show files* on a step
+- **The file opened is not held by the page.** The jobs' files can make a
+  workspace's file hundreds of megabytes, and the page reads it whole to
+  open it. Where it keeps any that the page does not have from elsewhere
+  already, Meno makes a copy of it on the disk
+  (`src-tauri/src/openedcopy.rs`, in its local data folder, `opened/`),
+  once the workspace is open and apart from the page: only of the file as
+  the page read it, its size and when it was written the same before and
+  after, and each file the page lets go for it in the copy, by its name and
+  size. The page then lets the file go, and holds only what its outputs
+  and pictures came to in it - and a PDF, which may be a job's file too,
+  where no copy is made of the file as the page has every other job file of
+  it already. The jobs' files - an output the molecules
+  were read from among them, or a picture put on the page, which the file
+  lists once - are had from the file opened
+  while it is as it was, and else from the copy - so a file moved, thrown
+  away or written over from outside meanwhile loses none of them, and none
+  is sent through the page, written once as it is sent and again as it is
+  added; one looked for just before the copy was there is looked for again
+  in it. The copies of a session are taken away as Meno ends, those of a
+  Meno that stopped otherwise - ended by the system, say - only as the next
+  starts, so that they stay for good where Meno is uninstalled then and its
+  data kept (a session's folder has
+  a lock file, held while its Meno runs): only files named as Meno names a
+  copy or a lock file, whatever is in them, and the folder where nothing
+  else is in it, never anything
+  through a link; one another program holds open stays till a later
+  start. No copy is made where it would leave less than 5 GB free on the
+  disk, or that cannot be told; past 4 GB of them in a session; or of a
+  file whose place the page is not told: the page then holds the whole
+  file for the session, as it does till the copy is there.
+- **Opened on another computer**, a workspace's jobs' files are read from
+  its file only when wanted. *Show files* on a step
   whose job's folder is not there writes the files kept of it back out, in
-  Meno's local data folder (`jobs-kept/<id>/`), and shows them. A file
-  there already is never written over: one changed since is left as it is,
-  and named, as is each file the workspace's file does not hold. Saved
-  again there, the workspace keeps them again from the file it was opened
-  from.
+  Meno's local data folder (`jobs-kept/<id>/`), and shows them; *Show log*
+  has its log the same way. Each is taken from the file it was opened from
+  or the copy of it, or else from wherever a save would find it, above;
+  written back out before, it is had from there though it is nowhere else.
+  A file there already is never written over: one changed since is left as
+  it is, and named - a log's words are then not shown - as is each file
+  found nowhere. Saved again there, the
+  workspace keeps them again from the file it was opened from.
 
 ### What a .meno holds
 
@@ -2288,7 +2323,11 @@ As step 7 was built - decided with the maintainer on 2026-10-06:
   - HELIX and SHEET records (Secondary Structure Section, since
     2026-10-10), every field kept, and with them each atom's name and
     residue on the molecule in 3D: its chains drawn as ribbons
-    (docs/WORKSPACE.md, *Ribbons*).
+    (docs/WORKSPACE.md, *Ribbons*);
+  - of the SEQADV records, those that say a residue is an expression
+    tag's, kept with that residue: such residues take no part in laying
+    one entry's chain on another's (docs/WORKSPACE.md, *Superposition*).
+    The other SEQADV records are counted as not read.
   mmCIF later. A big structure is read quickly: a 58,870-atom
   entry in about 0.2 s, its bonds found cube by cube
   (`bondsByDistance`).

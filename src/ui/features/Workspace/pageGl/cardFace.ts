@@ -148,7 +148,7 @@ export function listLines(text: string, sizePx: number, maxPx: number): string[]
   return lines;
 }
 
-/** The most lines a step's setting takes on its card: past them - long numbers, a long text typed into an option - the last is cut with an ellipsis; opened, its options say each value whole. */
+/** The most lines a step's setting takes on its shut card: past them - long numbers, a long text typed into an option - the last is cut with an ellipsis; opened, the card says it whole (`settingWhole`). */
 export const SETTING_MOST = 4;
 
 /**
@@ -157,6 +157,9 @@ export const SETTING_MOST = 4;
  * that part alone is wider than a line. A setting past `SETTING_MOST` lines is cut.
  */
 export const settingLines = (text: string, maxPx: number): string[] => clamped(text, 11, maxPx, SETTING_MOST, (t, size, max) => partLines(t, size, max, listLines));
+
+/** A step's setting on all the lines it needs, broken as `settingLines` breaks it: the opened card's. */
+export const settingWhole = (text: string, maxPx: number): string[] => partLines(text, 11, maxPx, listLines);
 
 /** How a card's words lie: each block's lines and the card's height, in page px (`cardFace`). */
 export function cardLines(c: Pick<CardFaceOf, "summary" | "state" | "said" | "progress" | "high">): { summary: string[]; state: string[]; height: number; words: number } {

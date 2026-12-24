@@ -19,7 +19,7 @@ import { boltzmann } from "../../../../lib/boltzmann";
 import { factor } from "../../../../lib/units";
 
 const KCAL_PER_HARTREE = factor("Eh", "kcal/mol");
-import { rmsd } from "./rmsd";
+import { rmsd } from "../../../../lib/chem/rigidFit";
 import { addSet, addStep, connect, moveSet, removeSet, removeStep, removeWire, updateStep } from "./model";
 import { frameAround, framesFitted, framesSettled, structureBox } from "./fitFrames";
 import { energiesBy, laidOver, placeResults, resultsOf, runStep, type RunWith } from "./run";
@@ -980,7 +980,7 @@ describe("Quick Add's calculations", () => {
       ["Meno", ["energy-window", "duplicates", "populations", "filter", "rank", "take-frames", "choose", "check-structures", "stereoisomers", "enumerate", "chart", "energy-diagram", "tag", "species", "combine", "measure", "mode-on-atoms", "merge", "fewer-side", "rebond", "compare-bonding", "join", "onto-structures", "barrier", "restraints", "torsion-restraints", "compare-torsions", "number", "add", "atom-map", "displace", "ensemble", "repeat"]],
     ]);
     expect(offered(doc, { set: 1 })).toEqual([
-      ["Sketchkit", ["conformers", "minimise"]],
+      ["Sketchkit", ["conformers", "minimise", "descriptors"]],
       ["Tightbind", ["optimise", "energy", "frequencies"]],
       ["Meno", ["energy-window", "duplicates", "filter", "rank", "take-frames", "as-conformers", "chart", "energy-diagram", "tag", "species", "combine", "measure", "mode-on-atoms", "merge", "fewer-side", "rebond", "compare-bonding", "join", "onto-structures", "barrier", "restraints", "torsion-restraints", "compare-torsions", "add", "atom-map", "displace", "ensemble"]],
     ]);

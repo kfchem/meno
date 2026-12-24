@@ -26,11 +26,12 @@ vi.mock("@tauri-apps/api/core", () => ({
     if (cmd === "write_app_file") return void files.set(decodeURIComponent(options!.headers!.rel), new TextDecoder().decode(args as unknown as Uint8Array));
     commands.push({ cmd, args });
     if (cmd === "py_env_python_path_uv") return "/data/venv/bin/python";
-    if (cmd === "py_env_setup_uv") {
+    if (cmd === "py_env_setup_uv" || cmd === "py_env_setup_uv_here") {
       // (its interpreter there from its first moments on, its packages not)
       files.set(PYTHON, "");
       backend.begun = true;
-      return new Promise<void>((ok, no) => (ends = { ok, no }));
+      // (`true`, of what is here already: it did)
+      return new Promise<boolean>((ok, no) => (ends = { ok: () => ok(true), no }));
     }
     if (cmd === "py_env_setup_stop") {
       // (one only just asked for: not there to be stopped yet)
@@ -130,6 +131,18 @@ describe("a plugin's set-up, its size, how far it has come, and stopped", () => 
     ends!.ok();
     await again;
     expect(await pyEnvReady("plugin-sketchkit")).toBe(true);
+  });
+
+  it("stopped while it is made of what is on this computer already: the same - never set up as ever then, nor taken for whole", async () => {
+    files.set(STAMP, JSON.stringify({ lockSha: await sha(LOCK), py: "3.12" }));
+    const going = ensurePyEnv("plugin-sketchkit", { fromHere: true }).catch((e: unknown) => e);
+    await till(() => backend.begun);
+    await stopSetUp("plugin-sketchkit");
+    expect(await going).toBeInstanceOf(SetUpStopped);
+    expect(asked).toEqual([]);
+    expect(commands.map((c) => c.cmd).filter((c) => c.startsWith("py_env_setup_uv"))).toEqual(["py_env_setup_uv_here"]);
+    expect(files.has(PYTHON)).toBe(true);
+    expect(await pyEnvReady("plugin-sketchkit")).toBe(false);
   });
 
   it("stopped while it is still asked of: nothing is begun", async () => {

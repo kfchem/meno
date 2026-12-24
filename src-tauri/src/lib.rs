@@ -34,6 +34,7 @@ mod net;
 mod editmenu;
 mod quitask;
 mod opened;
+mod openedcopy;
 mod pagestop;
 mod pinch;
 mod pixienv;
@@ -42,6 +43,7 @@ mod present;
 mod roaming;
 mod savefile;
 mod setupstop;
+mod sysproxy;
 mod tools;
 mod truepath;
 mod update;
@@ -553,6 +555,47 @@ async fn run_set_up(app: &AppHandle, going: &setupstop::UnderWay, cmd: &mut Comm
     match said {
         Some(said) if !ended.success() => Err(failed_saying(&format!("{what} failed"), said)),
         _ => Ok(()),
+    }
+}
+
+/// `uv venv` for a setup out of what is here alone: uv told to use no network at all.
+fn uv_venv_here_command(uv: &Path, data: &Path, venv_dir: &Path, python: &str) -> Command {
+    let mut cmd = uv_venv_command(uv, data, venv_dir, python);
+    cmd.arg("--offline");
+    cmd
+}
+
+/// Whether a lock names a package: a line that starts with a name, comments and options apart.
+fn lock_names_a_package(lock: &str) -> bool {
+    lock.lines().any(|l| l.starts_with(|c: char| c.is_ascii_alphanumeric()))
+}
+
+/// Sets an environment up out of what is on this computer already, and says whether it did: one whose lock names no
+/// package needs uv and Python alone, and either may be here from another's. Nothing is fetched, so nothing is asked
+/// and no task on the network is begun. Not done - no uv, no Python of its version, or a package to install - and
+/// nothing is touched: it is set up as ever then, with the person's leave (`py_env_setup_uv`).
+#[tauri::command]
+async fn py_env_setup_uv_here(app: AppHandle, payload: PyEnvInfo, setups: State<'_, setupstop::SetUps>) -> Result<bool, String> {
+    let env = validate_env_info(&payload)?;
+    let data = local_data_dir(&app)?;
+    let lock = plugin_path(&data, &env.lock)?;
+    let lock_text = std::fs::read_to_string(&lock).map_err(|e| format!("read lock: {e}"))?;
+    if env.pixi || lock_names_a_package(&lock_text) || !tools::python_here(&data, &payload.python_version, cfg!(windows)) {
+        return Ok(false);
+    }
+    let Some(uv) = tools::here(&data, tools::Tool::Uv) else { return Ok(false) };
+    let venv_dir = data.join(&env.venv_home);
+    std::fs::create_dir_all(&venv_dir).map_err(|e| e.to_string())?;
+    let mut cmd = uv_venv_here_command(&uv, &data, &venv_dir, &payload.python_version);
+    cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
+    no_window(&mut cmd);
+    // (under way until this returns, as one that fetches is: *Stop* ends it where it is, setupstop.rs)
+    let going = setups.begin(&payload.purpose);
+    match run_set_up(&app, &going, &mut cmd, "uv venv, from what is here,").await {
+        Ok(()) => Ok(true),
+        Err(why) if why == setupstop::STOPPED => Err(why),
+        // (what is here does not do, a Python fetched by halves say: it is in the log, and set up as ever)
+        Err(_) => Ok(false),
     }
 }
 
@@ -1341,6 +1384,7 @@ pub fn run() {
         .manage(pdf::PdfState::default())
         .manage(update::Updates::new(version))
         .manage(opened::Opened::default())
+        .manage(openedcopy::OpenedCopies::default())
         .manage(windowstate::Kept::default())
         .manage(windowseen::Told::default())
         // (the main window's size and place kept as it moves, resizes and closes: windowstate.rs; and the page told whether it can be seen: windowseen.rs)
@@ -1373,6 +1417,8 @@ pub fn run() {
             //  untouched for some minutes, so that a save another Meno on the same folder has under way keeps its own)
             if let Ok(local) = local_data_dir(app.handle()) {
                 keptjobs::sweep_staged(&local.join(keptjobs::STAGED), keptjobs::UNTOUCHED_STAGED, std::time::SystemTime::now());
+                // (and the copies of files opened in a Meno that stopped: openedcopy.rs - large ones, not waited for)
+                std::thread::spawn(move || openedcopy::sweep(&local.join(openedcopy::OPENED)));
             }
             // the main window, made here rather than from tauri.conf.json (its "create" is
             // false): on Windows its pinch is let through before its page first loads (pinch.rs) -
@@ -1507,6 +1553,7 @@ pub fn run() {
             // uv + env
             py_env_python_path_uv,
             py_env_setup_uv,
+            py_env_setup_uv_here,
             setupstop::py_env_setup_stop,
             py_env_setup_pixi,
             py_env_remove,
@@ -1592,6 +1639,7 @@ pub fn run() {
             keptjobs::job_file_staged,
             keptjobs::job_files_unstaged,
             keptjobs::job_write_back,
+            openedcopy::opened_kept,
             keptjobs::job_clear_saved
         ])
         .build(context)
@@ -1605,6 +1653,8 @@ pub fn run() {
             // Don't leave Python sidecars running after the window closes.
             if let RunEvent::Exit = event {
                 app.state::<ProcState>().kill_all();
+                // the copies of the files opened this session (openedcopy.rs)
+                app.state::<openedcopy::OpenedCopies>().quit();
                 // every pair of a session outside Meno ended, and the socket taken away (entrance.rs)
                 if let Some(outside) = app.try_state::<entrance::Entrance>() {
                     outside.quit();
@@ -1694,6 +1744,17 @@ mod tests {
         let cmd = uv_venv_command(Path::new("/app/uv"), Path::new("/data/Meno"), venv, "3.12");
         let args: Vec<_> = cmd.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
         assert_eq!(args, ["venv", "/data/Meno/uv/chem/venv", "--python", "3.12", "--clear"]);
+    }
+
+    #[test]
+    fn a_setup_out_of_what_is_here_uses_no_network_and_installs_nothing() {
+        let cmd = uv_venv_here_command(Path::new("/app/uv"), Path::new("/data/Meno"), Path::new("/data/Meno/uv/plugin-a/venv"), "3.12");
+        let args: Vec<_> = cmd.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
+        assert_eq!(args, ["venv", "/data/Meno/uv/plugin-a/venv", "--python", "3.12", "--clear", "--offline"]);
+        assert!(!lock_names_a_package("# Python alone\n\n"));
+        assert!(!lock_names_a_package("--index-url https://pypi.org/simple\n    # via nothing\n"));
+        assert!(lock_names_a_package("# via\nnumpy==2.3.2 \\\n    --hash=sha256:00\n"));
+        assert!(lock_names_a_package("lumen @ https://example.org/lumen.zip\n"));
     }
 
     fn env_info(lock: &str, venv: &str, py: &str) -> PyEnvInfo {

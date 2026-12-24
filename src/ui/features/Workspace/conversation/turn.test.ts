@@ -3,7 +3,9 @@ import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { addConversation, updateConversation } from "./ops";
 import { scriptedModel } from "./scripted";
+import { silentSaid } from "./modelConnection";
 import { LIMITS, NO_CONNECTION, runTurn, toolsFor, WITHHELD } from "./turn";
+import { callLine, exchangeRows, PART_WAY } from "./said";
 import { NO_SUCH } from "./tools";
 import { inkBox, NO_ROOM } from "./change";
 import { styleOf } from "../../../../lib/chem/style";
@@ -321,7 +323,104 @@ describe("a turn of a conversation", () => {
     expect(last(said())).toMatchObject({ by: "meno", text: "Stopped at the limit of 3 replies for one message." });
     const p = page();
     expect(await p.turn("Go on.", () => ({ text: "", calls: [{ tool: "list" }, { tool: "list" }, { tool: "list" }] }), { limits: { replies: 99, calls: 4 } }).done).toEqual({ sent: true, stopped: "limit" });
-    expect(p.said().filter((s) => s.by === "tool")).toHaveLength(4);
+    expect(p.said().flatMap((s) => (s.by === "tool" ? [s.ok] : []))).toEqual([true, true, true, true, false, false]);
+  });
+
+  it("at its limit of tool calls, each call left is said not to have been made, on the page and to the model with the next message", async () => {
+    const { doc, turn, said } = page(true);
+    const put = { tool: "put", args: { what: "structure", smiles: "CCO" } };
+    const atoms = () => doc.getState().model.atoms.length;
+    const before = atoms();
+    const lines = () => exchangeRows(said()).flatMap((r) => (r.kind === "call" ? [callLine(r.call, r.answer)] : []));
+    expect(await turn("Go on.", [{ text: "", calls: [put, put, { tool: "read", args: { id: "structure:1" } }, { tool: "change", args: { command: "delete", ids: ["structure:1"] } }] }], { limits: { replies: 9, calls: 1 } }).done).toMatchObject({ stopped: "limit" });
+    expect(atoms()).toBe(before + 3);
+    expect(lines()).toEqual(["Put down CCO · Done", "Not done: Stopped before this was put on the page", "Not done: Stopped before this was read", "Not done: Stopped before this change was made"]);
+    expect(last(said())).toMatchObject({ by: "meno", text: "Stopped at the limit of 1 tool calls for one message." });
+    const { model, done } = turn("And now?", [{ text: "I see." }]);
+    await done;
+    expect(model.asked[0].said.flatMap((s) => (s.by === "tool" ? [s.ok] : []))).toEqual([true, false, false, false]);
+    // (as many as the limit, and none left: nothing to say of them)
+    const p = page();
+    await p.turn("Go on.", [{ text: "", calls: [{ tool: "list" }, { tool: "list" }] }, { text: "." }], { limits: { replies: 9, calls: 2 } }).done;
+    expect(p.said().flatMap((s) => (s.by === "tool" ? [s.ok] : []))).toEqual([true, true]);
+    expect(last(p.said())).toMatchObject({ by: "model", text: "." });
+  });
+
+  it("where a call fails and the page is as it was, it and each call left are said not to have been made", async () => {
+    const { doc, store, said } = page(true);
+    const put = { tool: "put", args: { what: "structure", smiles: "CCO" } };
+    const calls = { ...store.getState(), pasteModel: () => { throw new Error("no room for it in memory"); } };
+    const model = scriptedModel([{ text: "", calls: [{ tool: "list" }, put, { tool: "list" }] }]);
+    await runTurn({ doc, calls, id: 1, words: "Go on.", connection: model, turn: "t1" });
+    expect(said().flatMap((s) => (s.by === "tool" ? [s.ok ? "done" : s.answer] : []))).toEqual(["done", "Stopped before this was put on the page", "Stopped before this was read"]);
+    expect(last(said())).toMatchObject({ by: "meno", text: "The turn stopped: no room for it in memory" });
+  });
+
+  it("a failure after a reply whose calls are all answered answers none of them again", async () => {
+    const { doc, store, said } = page(true);
+    const model = scriptedModel((_r, n) => {
+      if (n === 0) return { text: "", calls: [{ tool: "list" }, { tool: "put", args: { what: "structure", smiles: "CCO" } }] };
+      // (a reply that is not as one is: taking it in fails, no call of it there yet)
+      return { text: "", get calls(): never { throw new Error("not read"); } } as unknown as ModelReply;
+    });
+    await runTurn({ doc, calls: store.getState(), id: 1, words: "Go on.", connection: model, turn: "t1" });
+    expect(said().flatMap((s) => (s.by === "tool" ? [s.ok] : []))).toEqual([true, true]);
+    expect(last(said())).toMatchObject({ by: "meno", text: "The turn stopped: not read" });
+  });
+
+  it("where a call fails once it has changed the page, it is said to have stopped part way, on the card and to the model - its change counted, kept or discarded", async () => {
+    // (failing in the page's own call once it is made, or in what hears of the page's change)
+    for (const how of ["call", "heard"] as const) {
+      const { doc, store, said, turn } = page(true);
+      const put = { tool: "put", args: { what: "structure", smiles: "CCO" } };
+      const before = doc.getState().model;
+      const paste = store.getState().pasteModel;
+      const calls = {
+        ...store.getState(),
+        pasteModel: ((...a: Parameters<typeof paste>) => {
+          const made = paste(...a);
+          if (how === "call") throw new Error("no room for it in memory");
+          return made;
+        }) as typeof paste,
+      };
+      let deaf = how !== "heard";
+      const off = doc.subscribe(() => {
+        if (deaf || doc.getState().model === before) return;
+        deaf = true;
+        throw new Error("no room for it in memory");
+      });
+      const seen: number[] = [];
+      const model = scriptedModel([{ text: "", calls: [{ tool: "list" }, put, { tool: "list" }] }]);
+      // (the whole page, so that nothing is tried on a copy first, and the change itself is what fails)
+      doc.edit("whole page", (d) => updateConversation(d, 1, { wholePage: true }));
+      const got = await runTurn({ doc, calls, id: 1, words: "Go on.", connection: model, turn: "t8", made: (s) => seen.push(s.pages!.now.model.atoms.length - s.pages!.was.model.atoms.length) });
+      off();
+      expect(doc.getState().model.atoms.length, how).toBe(before.atoms.length + 3);
+      expect(got, how).toMatchObject({ sent: true, changed: "conversation:1:t8" });
+      expect(seen, how).toEqual([3]);
+      const lines = exchangeRows(said()).flatMap((r) => (r.kind === "call" ? [callLine(r.call, r.answer)] : []));
+      expect(lines.slice(1), how).toEqual([PART_WAY, "Not done: Stopped before this was read"]);
+      expect(last(said()), how).toMatchObject({ by: "meno", text: "The turn stopped: no room for it in memory" });
+      // (told to the model with the next message, whether it may read or not)
+      doc.edit("may not read", (d) => updateConversation(d, 1, { rights: { read: false, propose: true } }));
+      const next = turn("And now?", [{ text: "I see." }]);
+      await next.done;
+      expect(next.model.asked[0].said.flatMap((s) => (s.by === "tool" && s.tool === "put" ? [s.answer] : [])), how).toEqual([PART_WAY]);
+    }
+  });
+
+  it("a change that fails part way is one step with those before it, which Discard takes back", async () => {
+    const { doc, store } = page(true);
+    doc.edit("whole page", (d) => updateConversation(d, 1, { wholePage: true }));
+    const before = doc.getState().model;
+    const paste = store.getState().pasteModel;
+    let n = 0;
+    const calls = { ...store.getState(), pasteModel: ((...a: Parameters<typeof paste>) => { const made = paste(...a); if (++n === 2) throw new Error("no room"); return made; }) as typeof paste };
+    const put = { tool: "put", args: { what: "structure", smiles: "CCO" } };
+    const got = await runTurn({ doc, calls, id: 1, words: "Go on.", connection: scriptedModel([{ text: "", calls: [put, put] }]), turn: "t8" });
+    expect(got.pages!.now.model.atoms.length - got.pages!.was.model.atoms.length).toBe(6);
+    expect(doc.drop(got.changed!)).toBe(true);
+    expect(doc.getState().model).toBe(before);
   });
 
   it("stops when the person asks it to", async () => {
@@ -368,6 +467,24 @@ describe("a turn of a conversation", () => {
     expect(await runTurn({ doc, calls: store.getState(), id: 1, words: "What is here?", connection: broken, turn: "t1", heard: (s) => shown.push(s) })).toEqual({ sent: true });
     expect(shown).toEqual(["Glycine ", "Glycine is the ", ""]);
     expect(said().slice(-2)).toMatchObject([{ by: "model", text: "Glycine is the " }, { by: "meno", text: "The reply broke off: the line to Plumtree went quiet" }]);
+  });
+
+  it("given up on once the model says nothing more, ends by itself: its words and what it changed kept, said in words a chemist reads", async () => {
+    const { doc, store, said } = page(true);
+    // (its first reply adds the words "ethanol", its second never comes whole: the connection gives it up)
+    let n = 0;
+    const silent = { id: "silent", to: "this computer", send: async (_r: unknown, heard?: (t: string) => void): Promise<ModelReply> => {
+      if (++n === 1) return { text: "", calls: [{ tool: "put", args: { what: "text", text: "ethanol" } }] };
+      heard?.("Next I ");
+      throw new Error(silentSaid("Talker"));
+    } };
+    const turn = await runTurn({ doc, calls: store.getState(), id: 1, words: "Go on.", connection: silent, turn: "t1" });
+    expect(turn.sent).toBe(true);
+    expect(JSON.stringify({ ...doc.getState(), conversations: undefined })).toContain("ethanol");
+    expect(said().slice(-2)).toMatchObject([
+      { by: "model", text: "Next I " },
+      { by: "meno", text: "The reply broke off: Talker said nothing for 10 minutes, so Meno stopped waiting. What was done before that is kept: send a message to go on." },
+    ]);
   });
 
   it("through a connection that sends no words as they come, shows the reply whole, nothing heard before it", async () => {

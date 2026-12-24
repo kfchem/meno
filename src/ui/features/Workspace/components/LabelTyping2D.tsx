@@ -23,7 +23,7 @@
 import * as THREE from "three";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { CAPTION_LINE, captionPlaces } from "../../../../lib/chem/captions";
+import { CAPTION_LINE, type CaptionPlaces } from "../../../../lib/chem/captions";
 import { fontStack, labelSetOf, sameTexts, type TextItem } from "../../../../lib/chem/layout2d";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { easeInOut, easeOut, frameClock } from "../../../theme/motion";
@@ -208,10 +208,11 @@ function Typing({ session }: { session: Session }) {
   const text = ed.text;
   const shownText = c ? text.slice(0, c.from) + c.text + text.slice(c.to) : text;
   // (its first letter on the atom - a two-letter symbol's middle - as the drawing sets a label: utils/writtenLetters, as its bonds make room for it)
-  const { laid, dx } = writtenLetters(shownText, fs, set);
+  const { laid, dx, places: shownPlaces } = writtenLetters(shownText, fs, set);
   const mid = { x: at.x + dx, y: at.y };
-  const places = captionPlaces(text, mid.x, mid.y, fs, set);
-  const shown = c ? captionPlaces(shownText, mid.x, mid.y, fs, set) : places;
+  const onAtom = (p: CaptionPlaces): CaptionPlaces => ({ at: p.at.map((q) => ({ ...q, x: at.x + q.x })), lines: p.lines.map((l) => ({ y: at.y + l.y, x0: at.x + l.x0, x1: at.x + l.x1 })) });
+  const shown = onAtom(shownPlaces);
+  const places = c ? onAtom(writtenLetters(text, fs, set).places) : shown;
   // where a click is among its letters
   const room = (() => {
     const pad = PAD * fs;
