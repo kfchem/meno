@@ -23,7 +23,8 @@
  *   halogens on it (CF3, CCl3, CHF2, SF5) and a nitro group, NO2 - is
  *   written so, but where the rest of the molecule is one atom or none
  *   (CF3I). CO2H, CN, SO2Cl, SO3H and PO3H2 are drawn.
- * - A group the user has just drawn out (`keep`) is left drawn out.
+ * - A group the user has just drawn out (`keep`) is left drawn out, and so
+ *   is one that holds a bond to stay drawn (`ContractGraph`'s `kept`).
  * - A whole ion - one centre with four or more atoms of one element on it,
  *   nothing else, charged - is written as its formula: PF6-, BF4-, SbF6-,
  *   ClO4-, where Meno reads that formula as the same atoms (`wholeIon`).
@@ -57,10 +58,13 @@ import { isMetal, type LayoutInput } from "../layout/perceive";
 /** Under this share of a molecule's atoms, a named group on a heteroatom or a metal is written by name. */
 export const SHARE = 0.15;
 
-/** A structure as contraction reads it: its atoms - elements, or labels - each with the H it carries that are not drawn, and its bonds, by index. */
+/**
+ * A structure as contraction reads it: its atoms - elements, or labels - each with the H it carries that are not drawn, and its bonds, by
+ * index. A bond `kept` stays drawn: no label takes in both its atoms.
+ */
 export type ContractGraph = {
   atoms: { el: string; charge?: number; hs: number }[];
-  bonds: ({ a: number; b: number } & ValenceBond)[];
+  bonds: ({ a: number; b: number; kept?: true } & ValenceBond)[];
 };
 
 /**
@@ -72,7 +76,7 @@ export type ContractGraph = {
  */
 export function contractGraph(
   atoms: readonly { el: string; charge?: number; hs?: number; radical?: Radical }[],
-  bonds: readonly ({ a1: number; a2: number; endpoints?: readonly number[] } & Partial<ValenceBond>)[],
+  bonds: readonly ({ a1: number; a2: number; endpoints?: readonly number[]; kept?: true } & Partial<ValenceBond>)[],
 ): ContractGraph {
   const drawn = bonds.map((b) => ({
     a: b.a1,
@@ -81,6 +85,7 @@ export function contractGraph(
     ...(b.dative ? { dative: true } : {}),
     ...(b.coordination ? { coordination: true } : {}),
     ...(b.hydrogen ? { hydrogen: true } : {}),
+    ...(b.kept ? { kept: true as const } : {}),
   }));
   const hs = hydrogenCounts(atoms, drawn);
   return {
@@ -350,6 +355,11 @@ function weightOf(el: string): number {
   return abbreviationStructure(el)?.atoms.filter((a) => a.el !== "H" && a.el !== "*").length ?? 1;
 }
 
+/** Whether these atoms hold both atoms of a bond of `g` that is to stay drawn (`ContractGraph`): in no label then. */
+function holdsKept(g: ContractGraph, atoms: readonly number[]): boolean {
+  return g.bonds.some((b) => b.kept && atoms.includes(b.a) && atoms.includes(b.b));
+}
+
 /** Whether `f` is a protecting, activating or leaving group doing its work: on a heteroatom or a metal, or by an atom not carbon. */
 function doingItsWork(g: ContractGraph, f: Found): boolean {
   return f.group.role === "protecting" && (g.atoms[f.p].el !== "C" || g.atoms[f.c].el !== "C");
@@ -365,7 +375,7 @@ export function contractions(g: ContractGraph, keep: ReadonlySet<number> = new S
   const total = g.atoms.reduce((s, a) => s + weightOf(a.el), 0);
   const taken = new Set<number>();
   const chosen: Found[] = [];
-  const free = (f: Found) => f.atoms.every((a) => !taken.has(a) && !keep.has(a)) && !taken.has(f.p);
+  const free = (f: Found) => f.atoms.every((a) => !taken.has(a) && !keep.has(a)) && !taken.has(f.p) && !holdsKept(g, f.atoms);
   const take = (f: Found) => {
     chosen.push(f);
     f.atoms.forEach((a) => taken.add(a));
@@ -468,7 +478,7 @@ export function* labelTrials(
  */
 export function wholeIon(g: ContractGraph, keep: ReadonlySet<number> = new Set()): Contraction | null {
   const n = g.atoms.length;
-  if (n < 5 || g.atoms.some((_, i) => keep.has(i))) return null;
+  if (n < 5 || g.atoms.some((_, i) => keep.has(i)) || g.bonds.some((b) => b.kept)) return null;
   const charge = g.atoms.reduce((t, a) => t + (a.charge ?? 0), 0);
   if (Math.abs(charge) !== 1) return null;
   const bonds = g.bonds.filter((b) => b.order > 0);
@@ -544,7 +554,7 @@ export function namedContractions(
   const apart = new Set(keep);
   for (const f of all) {
     const taken = new Set(chosen.flatMap((c) => c.atoms));
-    if (taken.has(f.p) || f.atoms.some((a) => taken.has(a) || keep.has(a))) continue;
+    if (taken.has(f.p) || f.atoms.some((a) => taken.has(a) || keep.has(a)) || holdsKept(g, f.atoms)) continue;
     const next = [...chosen, f];
     if (left(merged(g, P, next, apart)) >= 2) chosen = next;
     else if (left(merged(g, P, next, new Set([...apart, f.p]))) >= 2) {
@@ -564,7 +574,7 @@ function crowdedContractions(g: ContractGraph, keep: ReadonlySet<number>, alread
   const P = prepared(g);
   const taken = new Set(already.flatMap((c) => c.atoms));
   const left = found(g, P).filter(
-    (f) => f.heavy >= 3 && f.atoms.every((a) => !taken.has(a) && !keep.has(a)) && !taken.has(f.p),
+    (f) => f.heavy >= 3 && f.atoms.every((a) => !taken.has(a) && !keep.has(a)) && !taken.has(f.p) && !holdsKept(g, f.atoms),
   );
   if (!left.length) return [];
   const label = left[0].group.label;
@@ -594,7 +604,7 @@ function merged(g: ContractGraph, P: Prepared, chosen: Found[], keep: ReadonlySe
     const ownH = drawnH.every((h) => !keep.has(h) && P.next[h].length === 1);
     if (own && ownH && !keep.has(p) && others.length === 1 && labels.size === 1 && !inRing) {
       const atoms = [p, ...drawnH, ...fs.flatMap((f) => f.atoms)];
-      const label = atomWithGroups(atom.el, P.hydrogens[p], fs[0].group.label, fs.length, shapeOf(g, atoms), bondOut(g, p, others[0]));
+      const label = holdsKept(g, atoms) ? null : atomWithGroups(atom.el, P.hydrogens[p], fs[0].group.label, fs.length, shapeOf(g, atoms), bondOut(g, p, others[0]));
       if (label) {
         out.push({ atoms, at: p, label });
         continue;

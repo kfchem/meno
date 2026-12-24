@@ -1194,6 +1194,9 @@ person's draws, atom for atom.
   nothing is laid out, the call is refused in those words. One drawn so
   already is refused as that, nothing made; where some are left and the
   rest is drawn so already, the refusal says both, and names the rest.
+  Asked for every group by its name, how many stayed drawn for what is tied
+  to them or put on part of them, and why, is said in `left` too, in the
+  words the screen shows (LAYOUT-2D.md, *What a group is left drawn for*).
 - **Planned, then made.** The plan runs Clean-up on the page as it is,
   off the drawing's thread as the person's runs, and keeps the one page
   call it ends in (store `relayout`) without making it; the making is that
@@ -1207,11 +1210,12 @@ person's draws, atom for atom.
   As for every change in a frame, it is tried on a copy first: a structure
   that would grow past the frame or under its card is refused, nothing
   made. Its answer names the structures cleaned up by their names now
-  (`cleaned`), those cleaned up by a part (`parts`), the atoms `added` and
+  (`cleaned`), those cleaned up by a part (`parts`), those drawn so already,
+  of which nothing changed (`unchanged`: not lit), the atoms `added` and
   `deleted`, the labels still written though *Drawn out* was asked, as they
-  could not be drawn out - an R - (`labelsLeft`), what was `left` as drawn,
-  and what reads otherwise: the labels drawn out and the groups written,
-  and nothing else.
+  could not be drawn out - an R - (`labelsLeft`, each as a read gives it),
+  what was `left` as drawn, and what reads otherwise: the labels drawn out
+  and the groups written, and nothing else.
 
 How it is used: the chemist asks for the TBS ether drawn by hand to be
 tidied with its groups drawn out. The conversation calls `clean_up` with

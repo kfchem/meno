@@ -3370,8 +3370,14 @@ All hover-based, as above.
   redo or any other edit made while Clean-up is still working ends it
   quietly: nothing of it is applied and nothing is said. A drawing
   Clean-up lays out just as it is - cleaned up already - is left as it
-  is, with no undo step: a place within a millionth of a bond of the
-  atom's own is the same place, document `relayout`. What it draws anew
+  is, with no undo step: a structure whose every atom lies within a ten
+  thousandth of a bond of where it is laid out - one cleaned up, its places
+  then written with four decimals, as a molfile has them - is drawn so
+  already, and where one of its atoms lies further off, every one is laid
+  out exactly (document `relayout`). The middle of its atoms is put back
+  where it was after all else the layout moves - a metal's bond to a double
+  bond or an allyl, an end atom set out for its label (Mg-Br, O-D) -
+  chem/engineLayout `relayoutFrom`. What it draws anew
   on a structure selected whole - an H to carry a wedge, the atoms of a
   label drawn out - is selected with it, so it is whole still. Of a
   structure whose bonds are not all selected - its atoms Ctrl/Cmd-clicked
@@ -3453,6 +3459,10 @@ All hover-based, as above.
       label already on the page kept, with its words, no other written,
       the rest laid out round them). A label Meno cannot draw out - R, X,
       words it has no group for, NH4+ - stays as it is in every choice.
+      Asked for by name, a group left drawn for an arrow, an orbital, an
+      atom map, or a colour, a number or a mark on part of it, and, where
+      every one was to be drawn out, a label kept for an atom map or for the
+      mark on it, are said in one line: how many, and why.
       Listed for whole structures, and for a label alone on the page that
       Meno can draw out.
     - *Chairs*: *Auto* (the key's: each sugar a chair where it is known
@@ -5199,6 +5209,8 @@ All hover-based, as above.
   - **How the number is kept true.** It is saved with the workspace. A
     number left on one piece only, after a delete or as read from a file, is
     dropped.
+    A label drawn out gives it to all its atoms, and a group written by
+    name to its label: a salt's PF6-, drawn out, stays a part of the salt.
 
 ### 4a. A layout engine of Meno's own
 
@@ -5961,6 +5973,10 @@ lipids each have their own way of being drawn, which it should know.
        SMILES's structure has on every Si) says nothing more, and leaves
        TMS and OTBS written by name; any other set valence keeps it drawn.
        So is what holds a bond that is a query or a reacting centre;
+     - a group whose atoms something on the page is tied to or put on - an
+       arrow, an orbital, an atom map that stands, a colour, a number or a
+       mark on part of it - is drawn, that group alone
+       ([LAYOUT-2D.md](LAYOUT-2D.md), *What a group is left drawn for*);
      - an H drawn as an atom that has something of its own goes into no
        label, its atom's neither: a deuterium or a tritium (Boc on N-D is
        Boc, N and D), an H with a map number, one an arrow points to, one
@@ -6136,7 +6152,15 @@ lipids each have their own way of being drawn, which it should know.
        bond leaves the line, is made another kind of bond or loses its
        label, and it keeps within it a mark the bond had from a figure
        (`inLineSettled`). A centre two of whose bonds come in line says
-       neither R nor S, and goes on from there in the same way.
+       neither R nor S, and goes on from there in the same way. An odd
+       run of cumulated double bonds (a butatriene's) with an end under a
+       label says what it said until an atom at it is moved, or a part of
+       it turned over, and neither from then on, wherever its bonds are,
+       marked on the double bond of one end (`lib/chem/openAtLabel.ts`
+       `doublesAcross`). An allene's R or S goes by the side the page has
+       the bond of the label's end on. Marked is every double bond a
+       drawing can be read to say E or Z of: that of an imine with its H
+       drawn too, whose E and Z are no two compounds.
      - A label with two ways out, or an atom beside it, carried 100
        degrees or more round the other is read as the page then shows it,
        which can be the other isomer than the same move gives with the

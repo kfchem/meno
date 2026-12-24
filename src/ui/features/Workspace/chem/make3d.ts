@@ -49,6 +49,7 @@ import { shownConformers } from "./shownConformers";
 import { isomersToMake, withChosen, withOwnCip, type OpenStereo, type ToMake } from "./openStereo";
 import { axesSent, blocksRead, type BlocksRead, type StereoAsked } from "./menoIsomers";
 import { bySense, hasConfiguration, madeAs, mirroredConfiguration, mirroredPart, notKept, reflectedConformers } from "./pageMirror";
+import { placesSaid } from "./placesSaid";
 import { MOST_ISOMERS, type Configuration, type IsomerConfiguration } from "../../../../lib/chem/stereoOpen";
 import { groupName, sentOf, type ConfiguredAxis } from "../../../../lib/chem/perception/stereo/configuration";
 import { keptMade, madeChecksOf, metalHoldsOf } from "../../../../lib/chem/metalHolds";
@@ -673,7 +674,7 @@ export function stereoRows(made: Pick<ToMake, "halves" | "said">, i: number): { 
  */
 export function notKeptRows(c: Pick<Conformers, "frames">, part: Model, isomer: IsomerConfiguration): { label: string; text: string }[] {
   const missed = notKept(c, part, isomer) ?? [];
-  return missed.length ? [{ label: STEREO_ROW, text: `configuration at ${missed.join(", ")} not kept in 3D` }] : [];
+  return missed.length ? [{ label: STEREO_ROW, text: `configuration at ${placesSaid(missed, part)} not kept in 3D` }] : [];
 }
 
 /**

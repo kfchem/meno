@@ -45,3 +45,25 @@ export function readMarks(model: Pick<Model, "atoms" | "bonds">): { atoms: Map<n
   }
   return { atoms, bonds };
 }
+
+/**
+ * The marks of parts read from a figure (`readMarks`) as they are drawn: only
+ * on what is not said to be checked - an atom not checked, a bond with an end
+ * not checked - as they are counted in its note. Said checked, they go with
+ * the note, eased; said not to be, they come back: they stay in the drawing
+ * all the while, never drawn while checked.
+ */
+export function readMarksShown(model: Pick<Model, "atoms" | "bonds">, marks: ReturnType<typeof readMarks>): ReturnType<typeof readMarks> {
+  const checked = new Set(model.atoms.flatMap((a) => (a.seen?.checked ? [a.id] : [])));
+  if (!checked.size) return marks;
+  const ends = new Map(model.bonds.map((b) => [b.id, b] as const));
+  return {
+    atoms: new Map([...marks.atoms].filter(([id]) => !checked.has(id))),
+    bonds: new Map(
+      [...marks.bonds].filter(([id]) => {
+        const b = ends.get(id);
+        return !b || !checked.has(b.a) || !checked.has(b.b);
+      }),
+    ),
+  };
+}

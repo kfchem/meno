@@ -1509,6 +1509,16 @@ describe("the mark of a double bond a move left in line", () => {
     const p = page(model);
     p.g().moveAtoms([home], "home");
     expect(markOf(p.model(), bond.id)).toEqual(read);
+    // (another structure cleaned up, which puts the marks that stood on what is laid out anew: both stay as they were)
+    const beside = page({
+      atoms: [...model.atoms, { id: 900, el: "C", x: 60, y: 60, r: 0 }, { id: 901, el: "C", x: 61, y: 60, r: 0 }, { id: 902, el: "C", x: 62, y: 60.1, r: 0 }] as Model["atoms"],
+      bonds: [...model.bonds, { id: 910, a: 900, b: 901, order: 1 }, { id: 911, a: 901, b: 902, order: 1 }] as Model["bonds"],
+    });
+    const before = beside.model();
+    await cleanUp(beside.store, [900, 901, 902], CLEAN_UP_DEFAULTS);
+    expect(beside.model()).not.toBe(before);
+    expect(markOf(beside.model(), bond.id)).toEqual(markOf(model, bond.id));
+    saysNeither({ atoms: beside.model().atoms.filter((a) => a.id < 900), bonds: beside.model().bonds.filter((b) => b.id < 900) }, bond.id, "another cleaned up");
   });
 
   it("goes with a copy and with the page's own file, which it leaves readable as before, and into no file of another program", async () => {
@@ -1531,6 +1541,130 @@ describe("the mark of a double bond a move left in line", () => {
     // (a reader that knows no such mark takes it for a note of a figure that no longer stands, and shows nothing)
     expect(readMarks(model).bonds.size).toBe(0);
     expect(mark.as).not.toBe(bondAs(model.bonds.find((b) => b.id === bond)!));
+  });
+});
+
+/**
+ * A neighbour of a label at the end of a double bond, of a run of cumulated ones or of an allene, taken slowly over the line: at every place
+ * all who read the page say the one thing - Copy's key, the group drawn out, the files read again - and it is what the sides say.
+ */
+describe("a neighbour of a label taken over the line of what is told across it, place by place", () => {
+  /** What a key says of the one double bond, run or axis there is: its last word. */
+  const wordOf = (m: Model) => /:(c|t|-1|1)$/.exec(keyOf(m))?.[1] ?? "neither";
+  const other: Record<string, string> = { c: "t", t: "c", "1": "-1", "-1": "1" };
+  /** The page of `smiles`, its atoms `inside` under a label, and where its atom `w` stands turned `by` degrees off the line from `far` through `end`: + on the side it is drawn on. */
+  const atEnd = async (smiles: string, inside: number[], [w, end, far]: [number, number, number]) => {
+    const drawn = drawnOf({ smiles });
+    const [W, E, F] = [w, end, far].map((i) => drawn.atoms[i]);
+    const held = await opened(blockOf(drawn, [{ inside, label: "Aa", points: [end, end] }], { v3: true }));
+    const id = held.atoms.find((a) => Math.hypot(a.x - W.x, a.y - W.y) < 0.02)!.id;
+    const line = Math.atan2(E.y - F.y, E.x - F.x);
+    const side = Math.sign((E.x - F.x) * (W.y - E.y) - (E.y - F.y) * (W.x - E.x));
+    const long = Math.hypot(W.x - E.x, W.y - E.y);
+    const to = (by: number) => ({ id, x: E.x + long * Math.cos(line + (side * by * Math.PI) / 180), y: E.y + long * Math.sin(line + (side * by * Math.PI) / 180) });
+    return { held, to };
+  };
+  const readers = async (m: Model) => {
+    const files = await Promise.all((["V2000", "V3000"] as const).map(async (version) => wordOf(await opened(writeMolfile(m, { version })))));
+    return [...new Set([wordOf(m), wordOf(expanded(m)), ...files])];
+  };
+
+  it.each<[string, string, number[], [number, number, number]]>([
+    ["its one end", "CCC(C)=C=C=C(C)CC", [6, 7], [8, 6, 2]],
+    ["its other end", "CCC(C)=C=C=C(C)CC", [2, 3], [1, 2, 6]],
+    ["its end and more", "CCC(C)=C=C=C(C)CC", [0, 1, 2], [3, 2, 6]],
+  ])("a butatriene, %s under the label: cis until an atom at it is moved, neither and marked from then on", async (_, smiles, inside, at) => {
+    const { held, to } = await atEnd(smiles, inside, at);
+    const said = wordOf(held);
+    expect(other[said]).toBeDefined();
+    const marked = (m: Model) => m.bonds.filter((b) => b.unsure?.said.includes(EITHER_SAID)).length;
+    const whole = page(held);
+    whole.g().moveAtoms(held.atoms.map((a) => ({ id: a.id, x: a.x + 3, y: a.y - 2 })), "whole");
+    whole.g().turnOver(new Set(held.atoms.map((a) => a.id)), "vertical");
+    expect([await readers(whole.model()), marked(whole.model())]).toEqual([[said], 0]);
+    // (put at its mirror image by a move, not turned over: moved)
+    const mirrored = page(held);
+    mirrored.g().moveAtoms(held.atoms.map((a) => ({ id: a.id, x: a.x, y: -a.y })), "mirrored");
+    expect([await readers(mirrored.model()), marked(mirrored.model())]).toEqual([["neither"], 1]);
+    for (const way of [[5, -3, -38], [5, -3, -60, 60], [-60], [-120, 60]]) {
+      const p = page(held);
+      for (const [k, by] of way.entries()) {
+        p.g().moveAtoms([to(by)], `${way}-${k}`);
+        expect([way, by, await readers(p.model()), marked(p.model())]).toEqual([way, by, ["neither"], 1]);
+      }
+    }
+  });
+
+  it("a butatriene with one end whole under a label, that end turned over in its place: neither, though no atom on the page went anywhere", async () => {
+    const drawn = drawnOf({ smiles: "CCC(C)=C=C=C(C)CC" });
+    const held = await opened(blockOf(drawn, [{ inside: [0, 1, 2, 3], label: "Aa", points: [2] }], { v3: true }));
+    expect(await readers(held)).toEqual(["c"]);
+    const idOf = (i: number) => held.atoms.find((a) => Math.hypot(a.x - drawn.atoms[i].x, a.y - drawn.atoms[i].y) < 0.02)!.id;
+    const p = page(held);
+    p.g().turnOver(new Set([2, 4, 5, 6].map(idOf)), "horizontal");
+    const places = (m: Model) => m.atoms.map((a) => [a.x.toFixed(6), a.y.toFixed(6)]);
+    expect(places(p.model())).toEqual(places(held));
+    expect(await readers(p.model())).toEqual(["neither"]);
+    expect(p.model().bonds.filter((x) => x.unsure?.said.includes(EITHER_SAID))).toHaveLength(1);
+  });
+
+  it("a butatriene with a label beside its end is read as with atoms drawn", async () => {
+    const drawn = drawnOf({ smiles: "CCC(C)=C=C=C(C)CC" });
+    const held = await opened(blockOf(drawn, [{ inside: [8, 9], label: "Aa", points: [8] }], { v3: true }));
+    const id = held.atoms.find((a) => a.el === "Aa")!.id;
+    const E = drawn.atoms[6];
+    for (const turn of [60, 30, -30, -60]) {
+      const p = page(held);
+      const at = { x: E.x + 1.8 * Math.cos(Math.PI - (turn * Math.PI) / 180), y: E.y + 1.8 * Math.sin(Math.PI - (turn * Math.PI) / 180) };
+      p.g().moveAtoms([{ id, ...at }], "one");
+      const atoms = wordOf({ ...drawn, atoms: drawn.atoms.map((a, i) => (i === 8 ? { ...a, ...at } : a)) });
+      expect([turn, await readers(p.model())]).toEqual([turn, [atoms]]);
+    }
+  });
+
+  it.each<[string, string, number[], [number, number, number]]>([
+    ["its wedge at the drawn end", "CCC(C)=[C@]=C(C)CC", [5, 6], [7, 5, 2]],
+    ["its wedge at the drawn end, the other hand", "CCC(C)=[C@@]=C(C)CC", [5, 6], [7, 5, 2]],
+  ])("an allene, %s: one hand up to the line, the other past it, and home again", async (_, smiles, inside, at) => {
+    const { held, to } = await atEnd(smiles, inside, at);
+    const said = wordOf(held);
+    expect(other[said]).toBeDefined();
+    for (const way of [[5, -3, -38], [4, -4, -60, 60], [8, 2, -2, 2, 60], [-30, 30]]) {
+      const p = page(held);
+      for (const [k, by] of way.entries()) {
+        p.g().moveAtoms([to(by)], `${way}-${k}`);
+        expect([way, by, await readers(p.model())]).toEqual([way, by, [by > 0 ? said : other[said]]]);
+      }
+    }
+  });
+
+  it("an allene whose wedge is at the label's end keeps its hand: a bond out of the page has no side of the line", async () => {
+    const { held, to } = await atEnd("CCC(C)=[C@@]=C(C)CC", [2, 3], [1, 2, 5]);
+    const p = page(held);
+    for (const by of [5, -3, -38, 60]) {
+      p.g().moveAtoms([to(by)], `${by}`);
+      expect([by, await readers(p.model())]).toEqual([by, [wordOf(held)]]);
+    }
+  });
+
+  it("an imine with its H drawn, whose E and Z the key tells none of: in line it goes into files and SMILES as neither, and off the line as the page shows", async () => {
+    const { held, to } = await atEnd("c1ccccc1/C(C)=N/[H]", [0, 1, 2, 3, 4, 5, 6], [7, 6, 8]);
+    const ways = (m: Model) => [saidOf(m).v2000, saidOf(m).v3000, saidOf(m).expanded];
+    const home = ways(held);
+    expect(["E", "Z"]).toContain(home[0]);
+    expect(home).toEqual([home[0], home[0], home[0]]);
+    const past = home[0] === "E" ? "Z" : "E";
+    for (const by of [9, 4, 0, -4, -9]) {
+      const p = page(held);
+      p.g().moveAtoms([to(by)], "one");
+      saysNeither(p.model(), doubleOf(held), `${by} degrees`);
+      p.g().moveAtoms([to(-30)], "two");
+      expect([by, ...ways(p.model())]).toEqual([by, past, past, past]);
+      expect(drawnSmiles(p.model())).toMatch(/[/\\]/);
+      p.g().moveAtoms([to(60)], "three");
+      expect([by, ...ways(p.model())]).toEqual([by, ...home]);
+      expect(p.model().bonds.some((b) => b.unsure)).toBe(false);
+    }
   });
 });
 

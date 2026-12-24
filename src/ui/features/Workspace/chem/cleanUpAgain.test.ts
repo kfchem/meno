@@ -3,7 +3,7 @@
  * and never refused as a part; a part picked is the same atoms after as before; and a drawing cleaned up already is left as it is, with no undo step (docs/EDITOR-2D.md, *Clean-up*).
  */
 import { describe, expect, it, vi } from "vitest";
-import { createWorkspaceDocument, relayout } from "../document";
+import { bindRing, createWorkspaceDocument, relayout } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { styleOf } from "../../../../lib/chem/style";
@@ -12,10 +12,11 @@ import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../../lib/chem/cle
 import { ARRANGEMENT_SAID } from "../utils/arrangement";
 import { bondKindMenu } from "../utils/bondKinds";
 import { menuScope } from "../utils/menuScope";
+import { namedDrawn } from "../utils/quickAddSmiles";
 import { bondsAmong } from "../utils/selection";
 import { arrangementsMarked } from "./arrangementsMarked";
 import { cipAnswersOf, cipJobsOf, cipMarksFrom } from "./cipMarks";
-import { cleanUp, partSelected, selectionAdded } from "./cleanUp";
+import { cleanUp, drawnAfresh, partSelected, selectionAdded } from "./cleanUp";
 import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
 import bench from "../../../../../scripts/layout/molecules.json";
 import heldout from "../../../../../scripts/layout/heldout.json";
@@ -293,6 +294,152 @@ describe("Clean-up of what is cleaned up already", () => {
     });
   }
 
+  // (known answers: the whole lay so much of a bond further at every Clean-up, its star at another place than the layout's, its allyl posed,
+  //  or its end atom set out for its label)
+  for (const [name, smiles, by] of [["Pd2(dba)3", null, 0.066], ["[Pd(allyl)Cl]2", null, 0.136], ["Karstedt's catalyst", null, 0.044], ["methylmagnesium bromide", "C[Mg]Br", 0.11], ["methanol-d", "CO[2H]", 0.061], ["heavy water", "[2H]O[2H]", 0.061]] as const) {
+    it(`moves nothing and makes no undo step, where it moved ${by} of a bond: ${name}`, async () => {
+      const p = await page(smiles ?? "C");
+      if (!smiles) {
+        p.selectAll();
+        p.store.getState().deleteSelection();
+        p.store.getState().pasteModel(namedDrawn(name)!);
+      }
+      const middle = () => (["x", "y"] as const).map((k) => p.model().atoms.reduce((t, a) => t + a[k], 0) / p.model().atoms.length);
+      p.selectAll();
+      await p.clean();
+      const [steps, drawn, at] = [p.steps(), p.model(), middle()];
+      for (let i = 0; i < 2; i++) await p.clean();
+      expect(p.steps()).toBe(steps);
+      expect(p.model()).toBe(drawn);
+      // (moved by hand, it is cleaned up where it was put)
+      p.doc.edit("move", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a, i) => ({ ...a, x: a.x + (i ? 5 : 5.2) * L })) } }));
+      p.selectAll();
+      await p.clean();
+      const moved = middle();
+      expect(moved[0] - at[0]).toBeCloseTo((5 + 0.2 / drawn.atoms.length) * L, 6);
+      expect(moved[1]).toBeCloseTo(at[1], 6);
+    }, measured(1_500));
+  }
+
+  // (a molfile keeps four decimals of each place: read again, a drawing cleaned up is drawn so already)
+  for (const [name, smiles] of [["morphine", MORPHINE], ["romidepsin", ROMIDEPSIN], ["ferrocene", null], ["Karstedt's catalyst", null], ["methylmagnesium bromide", "C[Mg]Br"]] as const)
+    it(`makes no undo step of a drawing it cleaned up, its places written with four decimals since: ${name}`, async () => {
+      const p = await page(smiles ?? "C");
+      if (!smiles) {
+        p.selectAll();
+        p.store.getState().deleteSelection();
+        p.store.getState().pasteModel(namedDrawn(name)!);
+      }
+      p.selectAll();
+      await p.clean();
+      const four = (v: number) => Math.round(v * 1e4) / 1e4;
+      p.doc.edit("read", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => ({ ...a, x: four(a.x), y: four(a.y), ...(a.z != null ? { z: four(a.z) } : {}) })) } }));
+      const [steps, drawn] = [p.steps(), p.model()];
+      p.selectAll();
+      await p.clean();
+      expect(p.steps()).toBe(steps);
+      expect(p.model()).toBe(drawn);
+    }, measured(1_500));
+
+  it("moves an H it draws with the rest, where an end atom is set out for its label: a cis-fused decalinol, O-D", async () => {
+    const p = await page("[2H]O[C@H]1CC[C@H]2CCCC[C@H]2C1");
+    p.selectAll();
+    // (drawn with no H first, so that the next Clean-up draws them)
+    await p.clean({ hydrogens: "none" });
+    expect(p.model().atoms.filter((a) => a.el === "H" && !a.isotope)).toEqual([]);
+    p.selectAll();
+    await p.clean();
+    const { atoms, bonds } = p.model();
+    const at = new Map(atoms.map((a) => [a.id, a]));
+    // (its two H's at the ring fusion, each a bond's length from its carbon; the D is the end atom set out)
+    const hs = bonds.map((b) => [at.get(b.a)!, at.get(b.b)!]).filter((ends) => ends.some((a) => a.el === "H" && !a.isotope));
+    expect(hs.map(([a, b]) => +(Math.hypot(a.x - b.x, a.y - b.y) / L).toFixed(9))).toEqual([1, 1]);
+    const [steps, drawn] = [p.steps(), p.model()];
+    await p.clean();
+    expect(p.steps()).toBe(steps);
+    expect(p.model()).toBe(drawn);
+  });
+
+  // (known answers, each ligand drawn beside its metal and bound to it by hand: the first two drawn another way at the second Clean-up,
+  //  the metal's cross, laid out 30 degrees round, read as an X; the nickel further along the page at every one, its allyls' centres left
+  //  behind as they were set)
+  for (const [name, core, ligand, on, times] of [
+    ["Zeise's anion", "Cl[Pt-](Cl)Cl", "C=C", [0, 1], 1],
+    ["(butadiene)Fe(CO)3", "[O+]#[C-][Fe]([C-]#[O+])[C-]#[O+]", "C=CC=C", [0, 1, 2, 3], 1],
+    ["bis(allyl)nickel", "[Ni]", "C=C[CH2]", [0, 1, 2], 2],
+  ] as const) {
+    it(`moves nothing and makes no undo step where a ligand was bound by hand: ${name}, in three orders of its atoms`, async () => {
+      for (const order of [0, 1, 2]) {
+        const p = await page(core);
+        const metal = p.model().atoms.find((a) => ["Pt", "Fe", "Ni"].includes(a.el))!.id;
+        for (let i = 0; i < times; i++) {
+          const was = new Set(p.model().atoms.map((a) => a.id));
+          p.store.getState().pasteModel(withoutStereoOpen(await structureFromSmiles(ligand, styleOf(p.doc.getState().style))));
+          const put = p.model().atoms.filter((a) => !was.has(a.id)).map((a) => a.id);
+          p.doc.edit("bind", (d) => bindRing({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => (put.includes(a.id) ? { ...a, x: a.x + (i ? -7 : 7) * L } : a)) } }, metal, on.map((k) => put[k])));
+        }
+        p.doc.edit("order", (d) => ({ ...d, model: { atoms: d.model.atoms.map((_, i, all) => all[(i * [1, all.length - 1, 1][order] + [0, 0, 3][order]) % all.length]), bonds: d.model.bonds } }));
+        expect(p.model().bonds.filter((b) => b.endpoints)).toHaveLength(times);
+        p.selectAll();
+        await p.clean();
+        const [steps, drawn] = [p.steps(), p.model()];
+        for (let i = 0; i < 2; i++) await p.clean();
+        expect(p.steps()).toBe(steps);
+        expect(p.model()).toBe(drawn);
+      }
+    });
+  }
+
+  it("moves nothing where an allyl is laid out straight, however the drawing was turned: chloro(cinnamyl)(trimethylphosphine)palladium", async () => {
+    const drawings: { x: number; y: number }[][] = [];
+    for (const degrees of [0, 25, 40]) {
+      const p = await page("[CH]1(c3ccccc3)[CH]2[CH2][Pd]12(Cl)P(C)(C)C");
+      const [c, s] = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)];
+      p.doc.edit("turn", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => ({ ...a, x: a.x * c - a.y * s, y: a.x * s + a.y * c })) } }));
+      p.selectAll();
+      await p.clean();
+      const [steps, drawn] = [p.steps(), p.model()];
+      await p.clean();
+      expect(p.steps()).toBe(steps);
+      expect(p.model()).toBe(drawn);
+      const [first] = drawn.atoms;
+      drawings.push(drawn.atoms.map((a) => ({ x: a.x - first.x, y: a.y - first.y })));
+    }
+    // (one drawing, whichever way it was turned)
+    for (const other of drawings.slice(1)) other.forEach((q, i) => expect(Math.hypot(q.x - drawings[0][i].x, q.y - drawings[0][i].y)).toBeLessThan(1e-6));
+  });
+
+  // (a chemist's own drawing: a bond from the metal to each atom of the ligand, and no star - Clean-up makes them one bond to its centre)
+  for (const [name, smiles, bonds, others, ligands] of [
+    ["chloro(allyl)(trimethylphosphine)palladium", "[CH2]1[CH]2[CH2][Pd]12(Cl)P(C)(C)C", 3, 2, 1],
+    ["(benzene)Cr(CO)3", "[CH]12[CH]3[CH]4[CH]5[CH]6[CH]1[Cr]23456([C-]#[O+])([C-]#[O+])[C-]#[O+]", 6, 3, 1],
+    ["ferrocene", "[CH]12[CH]3[CH]4[CH]5[CH]1[Fe]23451678[CH]2[CH]1[CH]6[CH]7[CH]28", 10, 0, 2],
+  ] as const) {
+    it(`moves nothing and makes no undo step where a ligand was drawn with a bond from each of its atoms: ${name}`, async () => {
+      const p = await page(smiles);
+      p.doc.edit("draw", (d) => {
+        const toCentre = d.model.bonds.filter((b) => b.endpoints);
+        const metalOf = (b: (typeof toCentre)[number]) => (d.model.atoms.find((a) => a.id === b.a)!.el === "*" ? b.b : b.a);
+        const drawn = toCentre.flatMap((b) => b.endpoints!.map((to) => ({ a: metalOf(b), b: to }))).map((b, i) => ({ ...b, id: d.nextId + i, order: 1 as const }));
+        return { ...d, nextId: d.nextId + drawn.length, model: { atoms: d.model.atoms.filter((a) => a.el !== "*"), bonds: [...d.model.bonds.filter((b) => !b.endpoints), ...drawn] } };
+      });
+      const metal = p.model().atoms.find((a) => ["Pd", "Cr", "Fe"].includes(a.el))!.id;
+      expect(p.model().bonds.filter((b) => b.a === metal || b.b === metal)).toHaveLength(bonds + others);
+      const { change } = await drawnAfresh(p.model(), { kind: "drawn", ids: { next: p.doc.getState().nextId } }, CLEAN_UP_DEFAULTS, styleOf(p.doc.getState().style));
+      p.selectAll();
+      await p.clean();
+      // (each centre handed on where the page has it: moved with the rest)
+      const stars = p.model().atoms.filter((a) => a.el === "*");
+      expect(change.eta?.map((e, i) => Math.hypot(e.x - stars[i].x, e.y - stars[i].y) < 1e-6)).toEqual(stars.map(() => true));
+      expect(p.model().bonds.filter((b) => b.endpoints)).toHaveLength(ligands);
+      p.selectAll();
+      const [steps, drawn] = [p.steps(), p.model()];
+      for (let i = 0; i < 2; i++) await p.clean();
+      expect(p.steps()).toBe(steps);
+      expect(p.model()).toBe(drawn);
+    });
+  }
+
   it("nor of morphine shown twice as large", async () => {
     const p = await page(MORPHINE);
     p.selectAll();
@@ -373,7 +520,18 @@ describe("a new layout", () => {
     expect(relayout(d, { atoms: places.map((p) => ({ ...p, x: p.x + 1e-14, y: p.y - 1e-14 })), bonds: [] })).toBe(d);
     const moved = relayout(d, { atoms: places.map((p, i) => ({ ...p, x: p.x + (i === 3 ? 1e-3 * L : 1e-14) })), bonds: [] });
     expect(moved.model.atoms.flatMap((a, i) => (a === d.model.atoms[i] ? [] : [i]))).toEqual([3]);
+    // (by the structure: morphine off by less than is seen is drawn so already, beside another that is not)
+    const two = { ...d, model: { atoms: [...d.model.atoms, { ...d.model.atoms[0], id: 9001, x: 90, y: 0 }], bonds: d.model.bonds } };
+    const both = relayout(two, { atoms: [...places.map((p) => ({ ...p, x: p.x + 5e-5 * L })), { id: 9001, x: 91, y: 0 }], bonds: [] });
+    expect(both.model.atoms.flatMap((a, i) => (a === two.model.atoms[i] ? [] : [a.id]))).toEqual([9001]);
     // (a depth given, though the place is the same, is a change)
     expect(relayout(d, { atoms: places.map((p, i) => (i === 3 ? { ...p, z: 0 } : p)), bonds: [] })).not.toBe(d);
+  });
+
+  it("of a drawing whose places were given to a few digits is laid out exactly, every atom: none stays a little off beside the others", async () => {
+    const { d, places } = await laid();
+    // (each off by less than a millionth of a bond, one by a tenth)
+    const off = { ...d, model: { ...d.model, atoms: d.model.atoms.map((a, i) => ({ ...a, x: a.x + (i === 3 ? 0.1 : (i % 5) * 2e-7) * L, y: a.y - (i % 3) * 3e-7 * L })) } };
+    expect(relayout(off, { atoms: places, bonds: [] }).model.atoms.map((a) => [a.id, a.x, a.y])).toEqual(places.map((p) => [p.id, p.x, p.y]));
   });
 });
