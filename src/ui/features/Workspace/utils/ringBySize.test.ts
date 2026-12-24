@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import type { Model } from "../store/types";
-import { ringAtPoint, ringOnAtom, ringOnBond, ringRadius, joinRefused, type RingJoined } from "./ringBySize";
+import { ringAtPoint, ringOnAtom, ringOnBond, ringRadius, joinRefused, waysOut, type RingJoined } from "./ringBySize";
 import { ringSizeTyped } from "../chem/resolve";
 
 type Pt = { x: number; y: number };
@@ -141,6 +141,106 @@ describe("a ring fused on a bond", () => {
     three.atoms.forEach((p, i) => three.atoms.slice(i + 1).forEach((q) => expect(dist(p, q)).toBeGreaterThan(0.5 * L)));
   });
 
+  /** Regular sixes sharing sides, their middles at the places `cells` of a honeycomb (a step along x, a step at 60 degrees), turned by `turn` about the origin: one atom at each corner. */
+  function sheet(cells: readonly (readonly [number, number])[], turn = 0): Model {
+    const atoms: Model["atoms"] = [];
+    const bonds: Model["bonds"] = [];
+    const step = Math.sqrt(3) * L;
+    for (const [q, r] of cells) {
+      const ids = ringAtPoint(6, { x: step * (q + r / 2), y: step * (Math.sqrt(3) / 2) * r }).map((c) => {
+        const p = { x: c.x * Math.cos(turn) - c.y * Math.sin(turn), y: c.x * Math.sin(turn) + c.y * Math.cos(turn) };
+        const had = atoms.find((a) => dist(a, p) < 1e-6);
+        if (!had) atoms.push({ id: atoms.length + 1, x: p.x, y: p.y, r: 0.9, el: "C" });
+        return had?.id ?? atoms.length;
+      });
+      ids.forEach((id, k) => {
+        const next = ids[(k + 1) % 6];
+        if (!bonds.some((b) => [b.a, b.b].includes(id) && [b.a, b.b].includes(next))) bonds.push({ id: 101 + bonds.length, a: id, b: next, order: 1, stereo: "none" });
+      });
+    }
+    return { atoms, bonds };
+  }
+
+  it("on the middle bond of a bay, goes into the bay and closes on both its sides, however the sheet is turned and wherever the pointer is", () => {
+    // (three sixes round a corner, as phenanthrene's, the middle one at the origin and the others to its left and at 60 degrees: the
+    //  bay between them faces 120 degrees, its middle bond the middle ring's side there)
+    for (let k = 0; k < 12; k++) {
+      const turn = (k * Math.PI) / 6;
+      const three = sheet([[-1, 0], [0, 0], [0, 1]], turn);
+      expect([three.atoms.length, three.bonds.length]).toEqual([14, 16]);
+      const mid = { x: (Math.sqrt(3) / 2) * L * Math.cos((2 * Math.PI) / 3 + turn), y: (Math.sqrt(3) / 2) * L * Math.sin((2 * Math.PI) / 3 + turn) };
+      const bay = three.bonds.find((b) => dist(middleOf([b.a, b.b].map((id) => three.atoms.find((x) => x.id === id)!)), mid) < 1e-6)!;
+      for (const at of [undefined, { x: 1.1 * mid.x, y: 1.1 * mid.y }, { x: 0.9 * mid.x, y: 0.9 * mid.y }]) {
+        const made = ringOnBond(three, bay.id, 6, at)!;
+        expect([made.atoms.length, made.bonds.length]).toEqual([2, 3]);
+        // (pyrene's sixteen carbons and nineteen bonds, every two atoms a bond apart or more)
+        const four = joinedModel(three, made);
+        expect([four.atoms.length, four.bonds.length]).toEqual([16, 19]);
+        four.atoms.forEach((p, i) => four.atoms.slice(i + 1).forEach((q) => expect(dist(p, q)).toBeGreaterThan(0.99 * L)));
+      }
+    }
+  });
+
+  it("goes into a bay whose atom stands just where a corner comes, not inside the ring there, whose atoms stand a little off theirs", () => {
+    // (the same three sixes; the bay's middle bond goes from the lower left to the top of the ring at the origin. The bay's atom on its
+    //  left is drawn in from 120 degrees to the 108 of a five: the five's corner is on it, and 0.21 of a bond from the ring's own atoms)
+    const three = sheet([[-1, 0], [0, 0], [0, 1]]);
+    const atomAt = (x: number, y: number) => three.atoms.find((a) => dist(a, { x: x * L, y: y * L }) < 1e-6)!;
+    const h = Math.sqrt(3) / 2;
+    const [end, left, top] = [atomAt(-2 * h, 1), atomAt(-h, 0.5), atomAt(0, 1)];
+    const bay = three.bonds.find((b) => [b.a, b.b].includes(left.id) && [b.a, b.b].includes(top.id))!;
+    const five = ringOnBond(three, bay.id, 5)!;
+    expect(five.atoms).toHaveLength(1);
+    const pulled: Model = { ...three, atoms: three.atoms.map((a) => (a.id === end.id ? { ...a, x: left.x + L * Math.cos((138 * Math.PI) / 180), y: left.y + L * Math.sin((138 * Math.PI) / 180) } : a)) };
+    const made = ringOnBond(pulled, bay.id, 5)!;
+    expect(made.bonds).toEqual(five.bonds);
+    expect(dist(made.atoms[0], five.atoms[0])).toBeLessThan(1e-6);
+  });
+
+  it("closes a ring of rings on both the last one's neighbours: kekulene's forty-eight carbons and sixty bonds", () => {
+    // (the twelve places two steps from the middle one, in order round; the last left out)
+    const round = [[2, 0], [1, 1], [0, 2], [-1, 2], [-2, 2], [-2, 1], [-2, 0], [-1, -1], [0, -2], [1, -2], [2, -2], [2, -1]] as const;
+    const eleven = sheet(round.slice(0, 11));
+    expect([eleven.atoms.length, eleven.bonds.length]).toEqual([46, 56]);
+    const whole = sheet(round);
+    // (the two bonds the twelfth shares with its neighbours: those of the eleven whose ring of six brings two atoms and closes the round)
+    const closing = eleven.bonds.filter((b) => {
+      const made = ringOnBond(eleven, b.id, 6)!;
+      const all = joinedModel(eleven, made);
+      return all.atoms.length === 48 && all.bonds.length === 60 && all.atoms.every((p) => whole.atoms.some((a) => dist(a, p) < 1e-6));
+    });
+    expect(closing.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("goes to the free side of a chain bent back over the bond, and does not close on the chain's end", () => {
+    // (1-2, on by 3 and 4 back over it to 5, where the apex of a three on 1-2 would be; 6 on 1, down)
+    const h = Math.sqrt(3) / 2;
+    const points = [[0, 0], [1, 0], [2, 0], [1.5, h], [0.5, h], [-0.5, -h]];
+    const chain: Model = {
+      atoms: points.map(([x, y], i) => ({ id: i + 1, x: x * L, y: y * L, r: 0.9, el: "C" })),
+      bonds: [[1, 2], [2, 3], [3, 4], [4, 5], [1, 6]].map(([a, b], i) => ({ id: 101 + i, a, b, order: 1, stereo: "none" })),
+    };
+    const made = ringOnBond(chain, 101, 3)!;
+    expect(made.bonds).toEqual([{ a: { id: 2 }, b: { new: 0 } }, { a: { new: 0 }, b: { id: 1 } }]);
+    expect(made.atoms).toHaveLength(1);
+    expect(dist(made.atoms[0], { x: 0.5 * L, y: -h * L })).toBeLessThan(1e-9);
+  });
+
+  it("closes on an atom a metal's bond to a ring's middle ties in, and not on the same atom untied", () => {
+    // (a six, 1 to 6; the three on its bond 1-2 has its apex where 7 stands, which a metal, 8, holds: tied to the six by its middle, or not)
+    const six = ring(6);
+    const [a, b] = six.atoms;
+    const out = middleOf([a, b]);
+    const far = Math.hypot(out.x, out.y);
+    const apex = { x: out.x * (1 + ((Math.sqrt(3) / 2) * L) / far), y: out.y * (1 + ((Math.sqrt(3) / 2) * L) / far) };
+    const held = (endpoints?: number[]): Model => ({
+      atoms: [...six.atoms, { id: 7, ...apex, r: 0.9, el: "C" }, { id: 8, x: 20, y: 20, r: 0.9, el: "Fe" }],
+      bonds: [...six.bonds, { id: 107, a: 8, b: 7, order: 1, stereo: "none" }, ...(endpoints ? [{ id: 108, a: 8, b: endpoints[0], endpoints, order: 1 as const, stereo: "none" as const }] : [])],
+    });
+    expect(ringOnBond(held([1, 2, 3, 4, 5, 6]), six.bonds[0].id, 3)).toEqual({ atoms: [], bonds: [{ a: { id: 2 }, b: { id: 7 } }, { a: { id: 7 }, b: { id: 1 } }] });
+    expect(ringOnBond(held(), six.bonds[0].id, 3)).toBeNull();
+  });
+
   it("on a bond alone, goes to the side the pointer is on; with no pointer, up", () => {
     const bond: Model = {
       atoms: [
@@ -208,6 +308,116 @@ describe("a ring joined to an atom", () => {
     const alone = ringOnAtom({ atoms: [line.atoms[0]], bonds: [] }, 1, 5)!.atoms[0];
     expect(Math.abs(alone.x - L * Math.cos(Math.PI / 6))).toBeLessThan(1e-9);
     expect(Math.abs(alone.y - L * Math.sin(Math.PI / 6))).toBeLessThan(1e-9);
+  });
+});
+
+describe("a ring joined to an atom, other atoms round it", () => {
+  /** Cyclohexane, its atom 1 at the top, and atoms at `places` beside it, bonded to nothing. */
+  const with6 = (places: readonly Pt[]): Model => {
+    const six = ring(6);
+    return { atoms: [...six.atoms, ...places.map((p, i) => ({ id: 50 + i, x: p.x, y: p.y, r: 0.9, el: "C" }))], bonds: six.bonds };
+  };
+  const top = ring(6).atoms[0];
+  /** How far, in degrees, the new bond out of the top atom is turned from straight up. */
+  const turned = (made: RingJoined) => (Math.atan2(made.atoms[0].x - top.x, made.atoms[0].y - top.y) * 180) / Math.PI;
+  /** How near `made` comes to `p`, a corner or a side of it, in bond lengths. */
+  const near = (made: RingJoined, p: Pt) =>
+    Math.min(
+      ...[[top, made.atoms[0]], ...made.atoms.map((a, k) => [a, made.atoms[(k + 1) % made.atoms.length]])].map(([a, b]) => {
+        const t = Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / dist(a, b) ** 2));
+        return dist(p, { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) }) / L;
+      }),
+    );
+
+  it("stays straight out where what is there is half a bond away or more", () => {
+    // (a six hung straight up: its sides at sqrt(3)/2 of a bond from the line up, one and a half to two and a half bonds over the atom)
+    const beside = { x: top.x + (Math.sqrt(3) / 2 + 0.51) * L, y: top.y + 2 * L };
+    expect(ringOnAtom(with6([beside]), 1, 6)).toEqual(ringOnAtom(ring(6), 1, 6));
+  });
+
+  it("is turned clear of an atom it would lie on, by the least that clears it, and closes on nothing", () => {
+    for (const n of [3, 5, 6, 8, 12]) {
+      for (const k of [1, 2]) {
+        const at = ringOnAtom(ring(6), 1, n)!.atoms[k];
+        const page = with6([at]);
+        const made = ringOnAtom(page, 1, n)!;
+        expect(made.atoms).toHaveLength(n);
+        expect(made.bonds).toHaveLength(n + 1);
+        expect(made.bonds.flatMap((b) => [b.a, b.b]).filter((e) => "id" in e)).toEqual([{ id: 1 }]);
+        expectRegular(cornersOf(page, made, 1), L);
+        expect(near(made, at)).toBeGreaterThanOrEqual(0.5 - 1e-9);
+        // (by five degrees at a time; and turned five less, or as far the other way, it is nearer than half a bond)
+        const by = Math.abs(turned(made));
+        expect(Math.abs(by / 5 - Math.round(by / 5))).toBeLessThan(1e-6);
+        const less = (d: number): RingJoined => {
+          const t = (-d * Math.PI) / 180;
+          const straight = ringOnAtom(ring(6), 1, n)!;
+          return { ...straight, atoms: straight.atoms.map((p) => ({ x: top.x + (p.x - top.x) * Math.cos(t) - (p.y - top.y) * Math.sin(t), y: top.y + (p.x - top.x) * Math.sin(t) + (p.y - top.y) * Math.cos(t) })) };
+        };
+        const sides = [by - 5, 5 - by].map((d) => near(less(d), at));
+        const inside = (made0: RingJoined) => dist(middleOf(made0.atoms), at) < ringRadius(n, L) * Math.cos(Math.PI / n);
+        expect(sides.every((d, i) => d < 0.5 || inside(less(i ? 5 - by : by - 5)))).toBe(true);
+      }
+    }
+  });
+
+  it("is turned from an atom that would lie inside it, and from a bond that would cross its own bond, neither within half a bond of it", () => {
+    const straight = ringOnAtom(ring(6), 1, 12)!;
+    const middle = middleOf(straight.atoms);
+    const round = ringOnAtom(with6([middle]), 1, 12)!;
+    expect(dist(middleOf(round.atoms), middle)).toBeGreaterThan(ringRadius(12, L) + 0.4 * L);
+    // (a bond level across the way up, 0.55 of a bond over the atom, its ends 0.51 to either side)
+    const six = ring(6);
+    const across: Model = {
+      atoms: [...six.atoms, ...[-0.51, 0.51].map((x, i) => ({ id: 50 + i, x: top.x + x * L, y: top.y + 0.55 * L, r: 0.9, el: "C" }))],
+      bonds: [...six.bonds, { id: 200, a: 50, b: 51, order: 1, stereo: "none" }],
+    };
+    expect(turned(ringOnAtom(six, 1, 3)!)).toBeCloseTo(0, 9);
+    expect(Math.abs(turned(ringOnAtom(across, 1, 3)!))).toBeGreaterThan(45);
+  });
+
+  it("goes no nearer than 45 degrees to a bond of the atom's, straight out first", () => {
+    // (a six's top atom: its bonds go down at 210 and 330 degrees)
+    const { ways } = waysOut(ring(6), 1)!;
+    const off = (way: number, degrees: number) => (Math.acos(Math.cos(way - (degrees * Math.PI) / 180)) * 180) / Math.PI;
+    expect(off(ways[0], 90)).toBeLessThan(1e-6);
+    for (const way of ways) for (const bond of [210, 330]) expect(off(way, bond)).toBeGreaterThanOrEqual(45 - 1e-6);
+    expect(Math.min(...ways.map((way) => off(way, 330)))).toBeCloseTo(45, 6);
+  });
+
+  it("does not close on its own molecule bent round to it", () => {
+    // (a chain of eight round a six's place and on: 1 at the open end, the ring's second atom where 7 stands)
+    const alone = ringOnAtom({ atoms: [{ id: 1, x: 0, y: 0 }, { id: 2, x: -L, y: 0 }], bonds: [{ id: 9, a: 1, b: 2 }] }, 1, 6)!;
+    const at = alone.atoms[1];
+    const points: Pt[] = [{ x: 0, y: 0 }, { x: -L, y: 0 }, { x: -L, y: L }, { x: -L, y: 2 * L }, { x: 0, y: 2 * L }, { x: L, y: 2 * L }, at];
+    const chain = { atoms: points.map((p, i) => ({ id: i + 1, ...p, el: "C" })), bonds: points.slice(1).map((_, i) => ({ id: 101 + i, a: i + 1, b: i + 2, order: 1 })) };
+    const made = ringOnAtom(chain, 1, 6)!;
+    expect(made.atoms).toHaveLength(6);
+    expect(made.bonds.flatMap((b) => [b.a, b.b]).filter((e) => "id" in e)).toEqual([{ id: 1 }]);
+    for (const p of made.atoms) for (const q of points) expect(dist(p, q)).toBeGreaterThan(0.3 * L);
+  });
+
+  it("goes where it is freest, where nothing clears it by half a bond", () => {
+    // (a three's far corners come 1.93 bonds from the atom: others all round at 2.3 bonds, and at 2.4 between straight up and the left)
+    const round = Array.from({ length: 36 }, (_, k) => {
+      const t = (k * Math.PI) / 18;
+      const far = k >= 9 && k <= 18 ? 2.4 : 2.3;
+      return { id: 2 + k, x: far * L * Math.cos(t), y: far * L * Math.sin(t), el: "C" };
+    });
+    const made = ringOnAtom({ atoms: [{ id: 1, x: 0, y: 0, el: "C" }, ...round], bonds: [] }, 1, 3)!;
+    expect(made.atoms[0].x).toBeLessThan(0);
+    expect(made.atoms[0].y).toBeGreaterThan(0);
+  });
+
+  it("is not put down where it would lie on an atom whichever way it went", () => {
+    // (an atom alone, others at every ten degrees round it a bond away, on each of which the new bond would end)
+    const fence = Array.from({ length: 36 }, (_, k) => ({ id: 2 + k, x: L * Math.cos((k * Math.PI) / 18), y: L * Math.sin((k * Math.PI) / 18), el: "C" }));
+    expect(ringOnAtom({ atoms: [{ id: 1, x: 0, y: 0, el: "C" }, ...fence], bonds: [] }, 1, 6)).toBeNull();
+    // (the same, open a quarter of the way round: it goes out there)
+    const open = fence.filter((p) => p.y < 0.1 || p.x > 0.1);
+    const made = ringOnAtom({ atoms: [{ id: 1, x: 0, y: 0, el: "C" }, ...open], bonds: [] }, 1, 3)!;
+    expect(made.atoms[0].x).toBeLessThan(0);
+    expect(made.atoms[0].y).toBeGreaterThan(0);
   });
 });
 

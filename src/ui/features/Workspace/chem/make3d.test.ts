@@ -357,7 +357,7 @@ describe("a molecule in 3D drawn as a formula", () => {
   it("is not drawn of a skeleton - its hydrogens not there - and nothing is asked", async () => {
     const asked = worker(true);
     const { wholeWithoutH: _said, ...skeleton } = chain(2);
-    await expect(formulaOf(asked.chem, skeleton, 0)).rejects.toThrow(/no hydrogens, so its charge and spin are not known/);
+    await expect(formulaOf(asked.chem, skeleton, 0)).rejects.toThrow(/no hydrogens, or lacks some, so its charge and spin are not known/);
     expect(asked.asked).toEqual([]);
   });
 

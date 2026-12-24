@@ -16,6 +16,7 @@ import { addPlugin } from "../../lib/calc/workers";
 import { addOnline } from "../../lib/calc/addOnline";
 import type { OpenedText } from "./texts";
 import { isMarkdown } from "../../lib/text/markdown";
+import { colouringFor, SHELL_NAMES } from "../../lib/text/colouring";
 
 /** What a file opens as: a tab of `kind`, named for the file, holding `data`. */
 export type Opened = { kind: TabKind; label: string; data: Record<string, unknown> };
@@ -26,17 +27,28 @@ const EXT_TEXT = new Set([
 ]);
 
 /**
+ * Whether a file opened as a text is shown as what it is, so that nothing is
+ * said of it: a plain text (a note, a table, code) and any text Meno colours
+ * - by its name, or its first line (lib/text/colouring). A calculation's log
+ * or output never is: a plugin may read it.
+ */
+function shownAsItIs(name: string, head: string): boolean {
+  if (/\.(log|out)$/i.test(name)) return false;
+  return EXT_TEXT.has(name.split(".").pop()?.toLowerCase() ?? "") || colouringFor(name, head) !== null;
+}
+
+/**
  * Files nothing told, opened as texts while the plugins online are not
  * listed (lib/plugins/online): one of them may read them. Said in the
  * corner, once for those opened together, with the button that lists them
  * - nothing fetched without it. Once they are listed, the same notice says,
  * in its place, what each now told is and which plugin reads it, with Add:
  * the plugin added - got first, where it is on offer online - and the file
- * read again as what it is (`again`). A text of a plain kind - a note, a
- * table, code - is not said; a log is.
+ * read again as what it is (`again`). One shown as what it is
+ * (`shownAsItIs`, by its name and its start, `headOf`) is not said.
  */
-export function sayNoneTold(names: readonly string[], again: (told: string[]) => void, tell: (name: string) => Promise<Kind | null>): void {
-  const said = names.filter((n) => !EXT_TEXT.has(n.split(".").pop()?.toLowerCase() ?? "") || /\.log$/i.test(n));
+export function sayNoneTold(names: readonly string[], again: (told: string[]) => void, tell: (name: string) => Promise<Kind | null>, headOf: (name: string) => string = () => ""): void {
+  const said = names.filter((n) => !shownAsItIs(n, headOf(n)));
   if (!said.length || useOnline.getState().state === "listed") return;
   const notices = useNotices.getState();
   const id = "none-told";
@@ -114,6 +126,7 @@ export function openable(): string[] {
       ...cataloguedKinds().flatMap((k) => k.extensions),
       ...textKinds().flatMap((k) => k.extensions),
       ...[...EXT_TEXT].map((ext) => `.${ext}`),
+      ...SHELL_NAMES,
       // (a PDF goes on the page: docs/PDF.md - and a picture)
       ".pdf",
       ".png",

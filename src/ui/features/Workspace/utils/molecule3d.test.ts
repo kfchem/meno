@@ -506,6 +506,46 @@ describe("a biopolymer's molecule in 3D, its chains as ribbons", () => {
     expect(inFront(m, STYLE_3D, 0, 0)).toMatchObject({ atom: 1, residue: 1 });
   });
 
+  it("draws the atoms with its ribbon, or without it, as was chosen for the look it is in - the other look as it was", () => {
+    const m: Molecule3D = { ...chain(), chainsDrawn: { primary: { atoms: "shown" } } };
+    const s = solidOf(m, STYLE_3D);
+    expect(s.ribbons).toEqual({ primary: true, secondary: false });
+    expect(s.radii.primary.every((r) => r > 0)).toBe(true);
+    expect(s.radii.primary).toEqual(solidOf({ ...m, biopolymer: undefined }, STYLE_3D).radii.primary);
+    expect(solidOf({ ...m, chainsDrawn: { primary: { atoms: "shown", ribbon: false } } }, STYLE_3D).bands.primary.runs).toEqual([]);
+    // (a ribbon over the other look's atoms, and none of it said of this one)
+    const over = solidOf({ ...m, chainsDrawn: { secondary: { ribbon: true } } }, STYLE_3D);
+    expect(over.ribbons).toEqual({ primary: true, secondary: true });
+    expect([...over.radii.primary]).toEqual([0, 0, 0]);
+    expect(over.radii.secondary).toEqual(s.radii.secondary);
+  });
+
+  it("holds two copies of an entry apart, one of them with its atoms shown: neither worked out anew at each look at the other", () => {
+    const m = chain();
+    const other: Molecule3D = { ...m, id: 2, chainsDrawn: { primary: { atoms: "shown" } } };
+    const [a, b] = [solidOf(m, STYLE_3D), solidOf(other, STYLE_3D)];
+    expect(a.radii.primary).not.toEqual(b.radii.primary);
+    expect(solidOf(m, STYLE_3D)).toBe(a);
+    expect(solidOf(other, STYLE_3D)).toBe(b);
+    expect(solidOf({ ...other }, STYLE_3D)).toBe(b);
+  });
+
+  it("says of a backbone atom under its ribbon that it is seen, there; of any other it leaves out, that it is not", () => {
+    const m = chain();
+    m.atoms = [...m.atoms, { el: "O", x: 0, y: 1.2, z: 0 }];
+    m.biopolymer = { ...m.biopolymer!, names: ["CA", "CA", "CA", "O"], residueOf: [0, 1, 2, 0] };
+    const s = solidOf(m, STYLE_3D);
+    expect([...s.hidden.primary]).toEqual([1, 1, 1, 1]);
+    expect([...s.unseen.primary]).toEqual([0, 0, 0, 1]);
+    // (what is written of a distance between two of them: all there; to the oxygen, not)
+    expect(seenShare(s.unseen, [0, 2], 0)).toBe(1);
+    expect(seenShare(s.unseen, [0, 3], 0)).toBe(0);
+    expect(seenShare(s.unseen, [0, 3], 1)).toBe(1);
+    // its ribbon hidden, the ligand's atoms alone drawn: nothing of the chain is seen (here, all of it drawn as atoms)
+    const none = solidOf({ ...m, chainsDrawn: { primary: { ribbon: false, atoms: "shown" } } }, STYLE_3D);
+    expect([...none.unseen.primary]).toEqual([0, 0, 0, 0]);
+  });
+
   it("counts every atom its ribbons stand for toward a very large drawing - a protein of 22 000 atoms in ribbons is one", () => {
     // (2 200 residues of ten atoms each, their alpha carbons 3.8 A apart in a line)
     const atoms: Molecule3D["atoms"] = [];

@@ -139,6 +139,68 @@ describe("a macrocycle's class", () => {
   });
 });
 
+describe("a cyclic peptide's odd ring", () => {
+  /** A made-up cyclic peptide's large ring, each outline offered for it with what points in: its pairs side by side, its C=O, its side chains. */
+  const offered = (smiles: string) => {
+    const mol = perceive(fromSmiles(smiles));
+    const ring = mol.rings.find((r) => r.length >= 9)!;
+    const n = ring.length;
+    const off = (a: number) => mol.neighbours[a].filter((b) => !ring.includes(b) && mol.el[b] !== "H");
+    return outlinesByClass(mol, ring, mol.rings, [])!.map((pts) => {
+      const at = (i: number) => pts[(i + n) % n];
+      const area = pts.reduce((s, p, i) => s + p.x * at(i + 1).y - at(i + 1).x * p.y, 0);
+      const out = pts.map((p, i) => Math.sign((p.x - at(i - 1).x) * (at(i + 1).y - p.y) - (p.y - at(i - 1).y) * (at(i + 1).x - p.x)) === Math.sign(area));
+      const inward = ring.filter((_, i) => !out[i]);
+      return {
+        n,
+        pairs: out.filter((c, i) => !c && !out[(i + 1) % n]).length,
+        carbonyls: inward.filter((a) => off(a).some((b) => mol.el[b] === "O")).length,
+        groups: inward.filter((a) => off(a).some((b) => mol.el[b] === "C")).length,
+      };
+    });
+  };
+  const ala = "N[C@@H](C)C(=O)";
+  /** Residues joined head to tail into a ring, the first one's N closing on the last one's C=O. */
+  const cyclo = (...residues: string[]) => residues.join("").replace(/^([NO])/, "$11").replace(/C\(=O\)$/, "C1=O");
+
+  it("has no two corners side by side pointing in and no side chain in, a tail on it or none", { timeout: measured(8_000) }, () => {
+    const rings: [string, number][] = [
+      [cyclo(ala, ala, ala, ala, ala), 15],
+      [cyclo(ala, ala, "NCCC(=O)", ala, "NCCC(=O)"), 17],
+      [cyclo("O[C@@H](C)C(=O)", "N7CCC[C@H]7C(=O)", ala, "N(C)[C@@H](C)C(=O)", ala, "NCCC(=O)"), 19],
+      [cyclo(ala, ala, ala, ala, ala, ala, ala), 21],
+      [`CC(=O)${ala}${ala}N[C@@H](CCN1)C(=O)${ala}${ala}${ala}${ala}${ala}N[C@@H](C)C1=O`, 23],
+    ];
+    for (const [smiles, size] of rings) {
+      const found = offered(smiles);
+      expect(found.length, smiles).toBeGreaterThan(0);
+      for (const o of found) expect(o, smiles).toMatchObject({ n: size, pairs: 0, groups: 0 });
+    }
+  });
+
+  it("of fifteen atoms points every C=O out where one of its five residues is a glycine", { timeout: measured(500) }, () => {
+    const found = offered(cyclo("NCC(=O)", ala, ala, ala, ala));
+    expect(found.length).toBeGreaterThan(0);
+    for (const o of found) expect(o).toMatchObject({ n: 15, pairs: 0, groups: 0, carbonyls: 0 });
+  });
+
+  it("of thirteen atoms is closed as any odd ring, its C=O following the shape", { timeout: measured(500) }, () => {
+    const found = offered(cyclo(ala, ala, ala, "NCCC(=O)"));
+    expect(found.length).toBeGreaterThan(0);
+    for (const o of found) expect(o.n).toBe(13);
+    expect(found.some((o) => o.carbonyls > 0)).toBe(true);
+  });
+
+  it("is closed as any odd ring where its side chains leave none without a pair: eleven residues, each with one", { timeout: measured(8_000) }, () => {
+    const found = offered(cyclo(...new Array<string>(11).fill(ala)));
+    expect(found.length).toBeGreaterThan(0);
+    for (const o of found) {
+      expect(o).toMatchObject({ n: 33, groups: 0 });
+      expect(o.pairs).toBeGreaterThan(0);
+    }
+  });
+});
+
 describe("a cyclic peptide drawn by its class", () => {
   // (measured: about 10 s for the eight drawings, the first time)
   it(
@@ -227,10 +289,11 @@ describe("a cyclic peptide drawn by its class", () => {
     }
   });
 
-  it("closes an odd ring bending at four atoms, or at five each within 108 to 135 where four close it only pressed, the rest at 120", { timeout: measured(10_000) }, () => {
-    // (microcystin-LR's four bends close only with one pressed to 100 degrees: a fifth eases them; teixobactin's are as pressed, but
-    // its five would turn two C=O into the ring, so it keeps four)
-    const five = ["Microcystin-LR"];
+  it("closes an odd ring bending at four atoms, or at five where four close it only past what they may, the rest at 120", { timeout: measured(10_000) }, () => {
+    // (microcystin-LR's four bends close only with one pressed to 100 degrees: a fifth eases them to 108 to 135; teixobactin's are as
+    // pressed, but its five would turn two C=O into the ring, so it keeps four. With no two corners side by side pointing in,
+    // bacitracin A's and polymyxin B1's four bends open past 143 degrees, and five keep within 100 to that)
+    const five: Record<string, [number, number]> = { "Microcystin-LR": [108, 135], "Bacitracin A": [100, 143], "Polymyxin B1": [100, 143] };
     for (const name of ["Ciclosporin", "Bacitracin A", "Polymyxin B1", "Teixobactin", "Microcystin-LR", "Daptomycin"]) {
       const d = drawn(name);
       const odd = peptideRings(d.mol).filter((r) => r.length % 2);
@@ -238,12 +301,39 @@ describe("a cyclic peptide drawn by its class", () => {
       for (const ring of odd) {
         const angles = ring.map((a, k) => angleAt(d, a, ring[(k + ring.length - 1) % ring.length], ring[(k + 1) % ring.length]));
         const bent = angles.filter((a) => Math.abs(a - 120) > 1);
-        if (!five.includes(name)) expect(bent.length, `${name}: ${bent.join(",")}`).toBeLessThanOrEqual(4);
+        if (!five[name]) expect(bent.length, `${name}: ${bent.join(",")}`).toBeLessThanOrEqual(4);
         else {
           expect(bent.length, `${name}: ${bent.join(",")}`).toBe(5);
-          bent.forEach((a) => expect(a >= 107.5 && a <= 135.5, `${name}: ${a}`).toBe(true));
+          const [least, most] = five[name];
+          bent.forEach((a) => expect(a >= least - 0.5 && a <= most + 0.5, `${name}: ${a}`).toBe(true));
         }
       }
+    }
+  });
+
+  it("draws polymyxin B1's, bacitracin A's and daptomycin's rings with no dent: no two corners side by side pointing in", { timeout: measured(8_000) }, () => {
+    // (each ring's size, and how many of its C=O point in)
+    const cards: Record<string, [number, number]> = { "Polymyxin B1": [23, 1], "Bacitracin A": [25, 1], Daptomycin: [31, 5] };
+    for (const [name, [size, carbonylsIn]] of Object.entries(cards)) {
+      const d = drawn(name);
+      const [ring, ...more] = peptideRings(d.mol);
+      expect(more, name).toEqual([]);
+      expect(ring, name).toHaveLength(size);
+      const pts = ring.map(d.at);
+      const turn = (i: number) => {
+        const [p, q, r] = [pts[(i + size - 1) % size], pts[i], pts[(i + 1) % size]];
+        return (q.x - p.x) * (r.y - q.y) - (q.y - p.y) * (r.x - q.x);
+      };
+      const way = Math.sign(pts.reduce((t, p, i) => t + p.x * pts[(i + 1) % size].y - pts[(i + 1) % size].x * p.y, 0));
+      const pointsIn = pts.map((_, i) => Math.sign(turn(i)) === -way);
+      expect(pointsIn.filter((v, i) => v && pointsIn[(i + 1) % size]), name).toEqual([]);
+      const inward = ring.filter((_, i) => pointsIn[i]);
+      expect(inward.filter((a) => carbonylO(d.mol, ring, a) != null), name).toHaveLength(carbonylsIn);
+      // (what else points in holds nothing but its H)
+      for (const a of inward.filter((x) => carbonylO(d.mol, ring, x) == null)) {
+        expect(d.mol.neighbours[a].filter((b) => !ring.includes(b) && d.mol.el[b] !== "H"), `${name}: at ${a}`).toEqual([]);
+      }
+      expect(notAsGiven(fromSmiles(smilesOf(name)), d.out), name).toEqual([]);
     }
   });
 

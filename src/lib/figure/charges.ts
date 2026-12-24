@@ -24,6 +24,8 @@ const RING = [0.05, 0.5] as const;
 const NEAREST = 3;
 /** How much of a ring may be missing, at most, in radians (a box drawn across one may cut some off). */
 const OPEN = (2 * Math.PI) / 3;
+/** How long a minus drawn as one stroke is at least, for its width. */
+const SLIM = 3;
 
 /**
  * A ring drawn as one filled outline is a charge's only where all of these hold - what no letter has (an O, a Q, a zero, a D, an o: nothing
@@ -166,6 +168,8 @@ export function chargeMarks(shapes: Shapes, bond: number): ChargeMark[] {
     // its sign: one stroke across its middle, and another square to it for a "+" (however the page is turned)
     const inside = shapes.strokes.filter((s) => !s.outline && !taken.has(s) && dist(s.a, at) < 0.95 * r && dist(s.b, at) < 0.95 * r && dist(s.a, s.b) > 0.5 * r);
     if (inside.length < 1 || inside.length > 2 || inside.some((s) => dist(mid(s.a, s.b), at) > 0.3 * r)) continue;
+    // (a minus is a slim bar: one as thick as this is a sign not read, a "+" run together in a small picture)
+    if (inside.length === 1 && dist(inside[0].a, inside[0].b) < SLIM * inside[0].w) continue;
     if (inside.length === 2) {
       const [s, t] = inside;
       const cos = ((s.b.x - s.a.x) * (t.b.x - t.a.x) + (s.b.y - s.a.y) * (t.b.y - t.a.y)) / (dist(s.a, s.b) * dist(t.a, t.b));

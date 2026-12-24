@@ -21,6 +21,7 @@ import { holdJobFilesOf } from "./workflow/keptJobs";
 import { JOB_FILE_MEDIA, menoFileBytes, readMenoFile, type KeptData, type MenoFile } from "../../../lib/doc/menoFile";
 import { sha256Hex } from "../../../lib/binary/sha256";
 import type { Appended } from "../../../lib/io/writeDocument";
+import { SAVING_SAID_AFTER_MS, SAVING_SAID_FOR_MS, savingSaid } from "../../../lib/doc/saving";
 import type { KeptJob, WorkflowStep } from "./store/types";
 
 // (the disk, as the backend has it: each file's bytes, and when it was written; and every byte counted)
@@ -542,6 +543,9 @@ describe("a workspace saved again and again in one session", () => {
         await act(async () => void (saving = files().save()));
         for (let i = 0; i < 100 && !files().sizeAsked; i++) await act(async () => void (await new Promise((r) => setTimeout(r, 5))));
         expect(files().sizeAsked).not.toBeNull();
+        // (the tab not said to be saving while the question waits, however long)
+        await act(async () => void (await new Promise((r) => setTimeout(r, SAVING_SAID_AFTER_MS + SAVING_SAID_FOR_MS + 50))));
+        expect(savingSaid("t")).toBe(false);
         // (asked before any piece is set down, or any file read whole to be found)
         expect(io.pieces).toEqual([]);
         expect(io.staged.size).toBe(0);
@@ -696,7 +700,8 @@ describe("a workspace saved again and again in one session", () => {
   describe("with no room in the file for every file of its steps' jobs", () => {
     const A = "0b6f5c1e-0000-4000-8000-0000000003a1";
     const B = "0b6f5c1e-0000-4000-8000-0000000003b1";
-    const MB = 2 ** 20;
+    /** The room a file has where two outputs do not fit it: small, as every save hashes and compares them. */
+    const ROOM = 64 * 1024;
     type Folder = Map<string, { data: Uint8Array; held?: boolean; role?: "raw" }>;
     /** A folder of `n` small files of a job, all raw outputs. */
     const small = (n: number): Folder => new Map(Array.from({ length: n }, (_, i) => [`work/${String(i).padStart(3, "0")}.tmp`, { data: new TextEncoder().encode(`made up ${++made}`), role: "raw" as const }]));
@@ -738,9 +743,9 @@ describe("a workspace saved again and again in one session", () => {
     };
 
     it("saves an output thrown away in its folder, another as large there now, where the two do not fit: the file's kept, the folder's said - and saves again, to it and to another", async () => {
-      io.most = { files: 10_000, bytes: 2 * MB };
-      io.refusedPast = 2 * MB;
-      const [a, b] = [madeUpOutput(++made * 1000, 1.5 * MB), madeUpOutput(++made * 1000, 1.5 * MB)];
+      io.most = { files: 10_000, bytes: ROOM };
+      io.refusedPast = ROOM;
+      const [a, b] = [madeUpOutput(++made * 1000, 0.75 * ROOM), madeUpOutput(++made * 1000, 0.75 * ROOM)];
       const folder: Folder = new Map([["work/a.out", { data: a }]]);
       io.folders.set(A, folder);
       const { save } = await workspaceOf([A], SAVED);
@@ -757,11 +762,11 @@ describe("a workspace saved again and again in one session", () => {
       expect((await save([], "saveAs")).said).toBe(why);
       for (const path of [SAVED, io.picked]) expect(inFile(path)).toEqual({ data: [a], names: ["work/a.out"], left: [{ name: "work/b.out", size: b.length, why: "no room" }] });
       expect([...io.disk.keys()].filter((p) => p.endsWith(".bak"))).toEqual([]);
-    }, 20_000);
+    });
 
     it("keeps an output as it was last saved, where it changed since and finds no room as it is now, and says so", async () => {
-      io.most = { files: 10_000, bytes: 2 * MB };
-      const [a, b] = [madeUpOutput(++made * 1000, MB), madeUpOutput(++made * 1000, 3 * MB)];
+      io.most = { files: 10_000, bytes: ROOM };
+      const [a, b] = [madeUpOutput(++made * 1000, 0.5 * ROOM), madeUpOutput(++made * 1000, 1.5 * ROOM)];
       const folder: Folder = new Map([["work/run.out", { data: a }]]);
       io.folders.set(A, folder);
       const { save } = await workspaceOf([A], SAVED);
@@ -772,7 +777,7 @@ describe("a workspace saved again and again in one session", () => {
       expect(inFile(SAVED)).toEqual({ data: [a], names: ["work/run.out"], left: [{ name: "work/run.out", size: b.length, why: "no room" }] });
       expect((await save()).said).toBe(said);
       expect(inFile(SAVED).data).toEqual([a]);
-    }, 20_000);
+    });
 
     it("asks before the first save that leaves any out - to a new file as to its own: nothing written if cancelled, no raw outputs kept if so answered", async () => {
       io.most = { files: 100, bytes: Infinity };
@@ -823,7 +828,7 @@ describe("a workspace saved again and again in one session", () => {
       io.most = { files: 20, bytes: Infinity };
       await save(["no raw", "all"]);
       expect([keptRaw(), inFile(SAVED).names]).toEqual([[false, false], ["work/run.out"]]);
-    }, 20_000);
+    });
 
     it("asks the first time one goes that only the file has, and keeps the file as it was beside the new one - each time after too, unasked and said, never over a copy kept before", async () => {
       io.folders.set(A, small(60));
