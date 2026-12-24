@@ -312,6 +312,13 @@ describe("which H goes along with the atom it is on", () => {
     }
   });
 
+  it("a bond alone changed is read anew, the atoms the same: a wedge put on makes the centre, taken off it is none", () => {
+    const plain = butanol({}, {});
+    const wedged = { atoms: plain.atoms, bonds: stating(plain).bonds };
+    const taken = (m: Drawn) => sorted(atomsTaken(m, { atoms: new Set([1, 5]), bonds: new Set() }));
+    expect([plain, wedged, plain].map(taken)).toEqual([[1, 5], [1, 5, 6], [1, 5]]);
+  });
+
   it("a wavy bond to another group leaves the centre unknown, and its H goes with it", () => {
     const p = page({ ...butanol({}, {}), bonds: butanol({}, {}).bonds.map((b) => (b.id === 13 ? { ...b, stereo: "wavy" as const } : b)) });
     p.pick([1, 5]);
@@ -382,6 +389,10 @@ describe("which H goes along with the atom it is on", () => {
     const held = page({ atoms: [...bridged.atoms, atom(7, "O", 1.6, -1.2)], bonds: [...bridged.bonds, bond(16, 6, 7, { hydrogen: true } as never)] });
     held.pick([1, 5]);
     expect(taken(held).copied).toEqual([1, 5, 6]);
+    // (nor is an alcohol's H, held to the centre by one, the centre's)
+    const holding = page({ atoms: [...bridged.atoms, atom(7, "O", 1.6, -1.2), atom(8, "H", 1.1, -0.8)], bonds: [...bridged.bonds, bond(16, 7, 8), bond(17, 8, 1, { hydrogen: true } as never)] });
+    holding.pick([1, 5]);
+    expect(taken(holding)).toEqual({ copied: [1, 5, 6], cut: [1, 5, 6], moved: [1, 5, 6] });
   });
 
   it("not the H of a metal, nor the other H of H2", () => {
