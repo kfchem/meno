@@ -52,6 +52,7 @@ import { affineFit, axialOut, cageSides, flatCost, idealPolyhedron, keepsConfigu
 import { bridgedRings, cageCore, isCage, solidSized, WHOLE_SOLID_MOST_ATOMS } from "../chem/perception/cages";
 import { sharesThreeAtoms } from "../chem/perception/rings";
 import { markedInCages } from "../chem/perception/projection/cageMarks";
+import { crossedBehind, crossingsDrawn } from "../chem/perception/projection/crossed";
 import { formFaults, formsView, LABEL_MARGIN, LABELS_NEAR, planarRingIn, seenFormsView, type FormFault, type FormsInfo } from "./cageForms";
 import { distinctFlats, openFlatFaults, solidStatesOpen } from "./openSolid";
 import { turnedApart, type JoinedSide, type Seen } from "./joinedCages";
@@ -916,7 +917,7 @@ export type NotFlat = "unshown" | "crossed" | "covered";
 /**
  * How a finished drawing with a ring system laid flat reads, worst first: centres and double bonds that do not read as given; bonds of the
  * system that cross with nothing to say which is in front (`crossedUnbroken`); an atom, a label or a group's bond of the system on
- * something not its own; labels too near each other; bonds that cross, the one behind broken there; and the drawing's score.
+ * something not its own, or any other two bonds of the drawing that cross so (`acrossUnbroken`); labels too near each other; bonds that cross, the one behind broken there; and the drawing's score.
  */
 function flatRead(input: LayoutInput, mol: Molecule, sys: RingSystem, out: Layout2D): number[] {
   const { faults, crossings } = faultsWith(mol, sys, out);
@@ -924,7 +925,7 @@ function flatRead(input: LayoutInput, mol: Molecule, sys: RingSystem, out: Layou
   // (a label on a bond by its letters where the page sets them: `lettersOnBonds`)
   const here = faults.filter((f) => f.atoms.some((a) => own.has(a)) && !(f.atoms.length === 3 && f.kind.startsWith("label on a")));
   const near = here.filter((f) => f.kind === LABELS_NEAR).length;
-  return [unread(input, out), crossedUnbroken(mol, sys, out), here.length - near + lettersOnBonds(input, mol, out, own), near, crossings, drawingScore(input, mol, out)];
+  return [unread(input, out), crossedUnbroken(mol, sys, out), here.length - near + lettersOnBonds(input, mol, out, own) + acrossUnbroken(input, mol, out), near, crossings, drawingScore(input, mol, out)];
 }
 
 /**
@@ -968,6 +969,36 @@ function crossedUnbroken(mol: Molecule, sys: RingSystem, out: Layout2D): number 
   const bonds = sys.atoms.flatMap((a) => mol.neighbours[a].filter((b) => a < b && own.has(b) && mol.ringBonds.has(key(a, b))).map((b) => [a, b]));
   const cross = (p: readonly number[], q: readonly number[]) => !p.some((a) => q.includes(a)) && height(p) === height(q) && segmentsCross(at(p[0]), at(p[1]), at(q[0]), at(q[1]));
   return bonds.reduce((n, p, i) => n + bonds.slice(i + 1).filter((q) => cross(p, q)).length, 0);
+}
+
+/**
+ * How many times two bonds of a finished drawing cross with no break in either, other than two of one ring system (`crossedUnbroken`): a
+ * group's bond or a drawn H's over a ring bond, or over another's. Which is in front is said as the page says it, in turn: by the depth of
+ * the four atoms, a group's worked out from the ring's (chem/layout2d `passesBehind`), and by the configuration, where one of them has none
+ * (engineLayout `gapsOf`) - camphor's methyls and albiflorin's sugar have a break, tiotropium's methyls none.
+ */
+function acrossUnbroken(input: LayoutInput, mol: Molecule, out: Layout2D): number {
+  const { atoms, bonds } = drawnOf(input, out);
+  const own = input.bonds.length; // (after them the drawn H's: `drawnOf`)
+  const ofOneSystem = (k: number) => (k < own && mol.systemOf[bonds[k].a] === mol.systemOf[bonds[k].b] ? mol.systemOf[bonds[k].a] : -1);
+  // (a bond to a pi system's centre goes into its ring, over no edge of it)
+  const intoRing = (k: number) => k < own && [bonds[k].a, bonds[k].b].some((a) => input.atoms[a].pi?.length);
+  const crossed = crossingsDrawn(bonds, atoms).filter(({ p, q }) => !(ofOneSystem(p) >= 0 && ofOneSystem(p) === ofOneSystem(q)) && !intoRing(p) && !intoRing(q));
+  if (!crossed.length) return 0;
+  const worked = drawnGroupDepths(atoms, bonds);
+  /** How near a bond is where it is crossed, `t` along it; none where an end has no depth. */
+  const depthAt = (k: number, t: number) => {
+    const [from, to] = [bonds[k].a, bonds[k].b].map((a) => atoms[a].z ?? worked.get(a));
+    return from == null || to == null ? null : from + (to - from) * t;
+  };
+  const apart = crossed.map(({ p, q, t, u }) => {
+    const [z, w] = [depthAt(p, t), depthAt(q, u)];
+    return z == null || w == null ? null : Math.abs(z - w);
+  });
+  const level = apart.filter((d) => d != null && d <= 1e-6);
+  const unsaid = crossed.filter((_, i) => apart[i] == null);
+  const said = crossedBehind(mol, atoms, out.wedges.filter((w) => w.to >= 0), byStructure(mol), unsaid.filter(({ p, q }) => p < own && q < own));
+  return level.length + unsaid.length - said.length;
 }
 
 /** Whether a drawing reads better than another by the first of their counts (`flatRead`) that differs. */

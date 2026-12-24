@@ -704,7 +704,8 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
       //  flat (*Draw flat*): plain, since it stated only the depth that is gone, and wedge-shaped on a flat ring would read as a
       //  configuration. A look the chemist gave a flat bond stays)
       // (only where the structure is laid out flat - Draw flat: a projection Clean-up keeps keeps its depth and its looks)
-      const deep = (id: number) => byId.get(id)?.z != null;
+      // (or drawn by hand with none, and read as drawn in perspective by those bold bonds: `LayoutJob.recognised`)
+      const deep = (id: number) => byId.get(id)?.z != null || !!job.recognised?.has(indexOf.get(id)!);
       return laidFlat(u) && laidFlat(v) && (b.display === "bold" || b.display === "wedge") && deep(b.a) && deep(b.b) ? { display: undefined } : null;
     }
     const key = pairKey(b.a, b.b);

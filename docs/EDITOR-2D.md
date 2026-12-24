@@ -3408,7 +3408,8 @@ All hover-based, as above.
       by hand, no R or S shown; the structure eases into place as for any
       Clean-up. Listed only where a turn can change something: never for a
       structure that holds a ring system in perspective - a chair, a cage,
-      a ring the chemist drew so - which is never turned. Where the drawing Clean-up
+      a ring the chemist drew so - which is never turned (a flat drawing with
+      a bridge across it, morphine's, is none of these). Where the drawing Clean-up
       makes holds one all the same (a sugar laid out as a chair, *Chairs*
       *Auto*), or the turn would have a ring read as drawn in perspective
       that is not read so where it lies (*Reaction*, below), nothing of

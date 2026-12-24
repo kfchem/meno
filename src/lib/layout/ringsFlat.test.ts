@@ -95,6 +95,24 @@ describe("every ring system drawn flat because asked", () => {
     }, 120000);
 });
 
+describe("a group's bond over a ring bond, one of the two drawn broken there, is no fault", () => {
+  const broken: [string, string][] = [
+    // (by the depth of the four atoms, the chain's worked out from its N's)
+    ["ioflupane, its fluoropropyl chain", "COC(=O)[C@@H]1[C@H]2CC[C@H](N2CCCF)C[C@@H]1c1ccc([123I])cc1"],
+    // (by the configuration, some of the four with no depth)
+    ["alpine-borane, its B across the ring from its pinanyl", "C[C@@H]1[C@H]2C[C@H](C2(C)C)C[C@H]1B3C4CCCC3CCC4"],
+  ];
+  for (const [name, smiles] of broken)
+    it(`${name}: drawn flat`, () => {
+      const { input, out } = flat(smiles);
+      const at = (a: number) => ({ x: out.x[a], y: out.y[a] });
+      const over = input.bonds.flatMap((b, i) => input.bonds.slice(i + 1).filter((c) => ![b.a, b.b].some((a) => a === c.a || a === c.b) && segmentsCross(at(b.a), at(b.b), at(c.a), at(c.b))));
+      expect(over.length).toBeGreaterThan(0);
+      expect(out.notFlat).toBeUndefined();
+      expect(out.solid.some(Boolean)).toBe(false);
+    }, 120000);
+});
+
 describe("a structure with no flat drawing that reads says why", () => {
   const refused: [string, string, NotFlat][] = [
     ["adamantane", "C1C2CC3CC1CC(C2)C3", "crossed"],
@@ -106,6 +124,10 @@ describe("a structure with no flat drawing that reads says why", () => {
     ["cocaine protonated", "C[NH+]1[C@H]2CC[C@@H]1[C@H]([C@H](C2)OC(=O)C3=CC=CC=C3)C(=O)OC", "covered"],
     // (no two of its ring bonds need cross; its groups fall across its rings)
     ["tetrodotoxin", "C([C@@]1([C@H]2[C@@H]3[C@H](N=C(N[C@@]34[C@@H]([C@@H]1O[C@]([C@H]4O)(O2)O)O)N)O)O)O", "covered"],
+    // (a group's bond over a ring bond, with no break in either: its N's two methyls; its ethyl, and a ring bond over a drawn H's)
+    ["tiotropium", "C[N+]1([C@@H]2CC(C[C@H]1[C@H]3[C@@H]2O3)OC(=O)C(C4=CC=CS4)(C5=CC=CS5)O)C", "covered"],
+    ["ibogaine", "CC[C@H]1C[C@@H]2C[C@@H]3[C@H]1N(C2)CCC4=C3NC5=C4C=C(C=C5)OC", "covered"],
+    ["butropium", "CCCCOc1ccc(C[N+]2(C)[C@@H]3CC[C@H]2CC(C3)OC(=O)[C@H](CO)c2ccccc2)cc1", "covered"],
   ];
   for (const [name, smiles, why] of refused)
     it(`${name}: ${why}`, () => {

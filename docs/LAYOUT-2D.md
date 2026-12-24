@@ -605,7 +605,7 @@ they hang from.
   group of its own: huperzine A's three-atom bridge laid round its
   ethylidene carbon left the ethylidene on the bridge; laid across the
   face of the ring, it leaves it room.
-- **A one-atom bridge inside its ring**: where one atom bridges a ring of five or six, and the system has a ring more fused onto that bicycle (solanoeclepin A's [2.2.1] bicycle and its oxa-[3.2.1] bicycle, benzonorbornene, tricyclo[5.2.1.0(1,6)]decane), the ring round the bridge, the cycle of the bicycle that leaves the bridge out, is drawn as a regular polygon, the base the rest of the system is fused onto, and the bridge sits inside it, 0.3 of a bond off the line between its bridgeheads, toward the ring's middle (for a ring whose bridgeheads stand across from each other, a 1,4 bridge of a hexagon, toward the side with more room). Of two one-atom bridges across one ring, the barer, the one with fewer bonds of its own, goes inside; the other is on the ring. A bicycle on its own and a cage are drawn as before (norbornane, camphor, adamantane). The bridge is a layer in front of the ring or behind it, as its stereocentres have it, its bridgeheads wedged on their bonds into it, no H drawn at them; a bond behind is drawn broken where a bond in front crosses it. A bridge with one group, a ketone's O, sends it straight away from the bridgeheads across the middle of the ring's far bond, on the bridge's side of the ring (in front of that bond with a bridge in front, behind it with a bridge behind), its bond 1.3 long, so that the group stands 0.6 of a bond or more clear of that bond: 0.65 past a pentagon's, 0.73 past a hexagon's. A drawing with a bridge inside that has more faults, or reads fewer stereocentres, than the drawing without one is not kept: the drawing without it is.
+- **A one-atom bridge inside its ring**: where one atom bridges a ring of five or six, and the system has a ring more fused onto that bicycle (solanoeclepin A's [2.2.1] bicycle and its oxa-[3.2.1] bicycle, benzonorbornene, tricyclo[5.2.1.0(1,6)]decane), the ring round the bridge, the cycle of the bicycle that leaves the bridge out, is drawn as a regular polygon, the base the rest of the system is fused onto, and the bridge sits inside it, 0.3 of a bond off the line between its bridgeheads, toward the ring's middle (for a ring whose bridgeheads stand across from each other, a 1,4 bridge of a hexagon, toward the side with more room). Of two one-atom bridges across one ring, the barer, the one with fewer bonds of its own, goes inside; the other is on the ring. A bicycle on its own and a cage are drawn as before (norbornane, camphor, adamantane). The bridge is a layer in front of the ring or behind it, as its stereocentres have it, its bridgeheads wedged on their bonds into it, no H drawn at them (but where *Flat* is asked, below: cocaine and scopolamine have one); a bond behind is drawn broken where a bond in front crosses it. A bridge with one group, a ketone's O, sends it straight away from the bridgeheads across the middle of the ring's far bond, on the bridge's side of the ring (in front of that bond with a bridge in front, behind it with a bridge behind), its bond 1.3 long, so that the group stands 0.6 of a bond or more clear of that bond: 0.65 past a pentagon's, 0.73 past a hexagon's. A drawing with a bridge inside that has more faults, or reads fewer stereocentres, than the drawing without one is not kept: the drawing without it is.
 - **A macrocycle bridged across a small ring** - a tetrahydropyran bridged
   2,5 by a long chain, a paracyclophane: the small ring regular, the
   macrocycle round it taking the strain (GR-3.3.4). Where its shape, placed
@@ -2723,11 +2723,19 @@ row is offered for a whole structure holding a bridged ring system.
   double bonds that do not read as given, more of them than in the
   drawing as it was; bonds of the rings that cross with nothing to say
   which is in front; an atom, a label (its letters where the page sets
-  them) or a group's bond on something not its own; labels too near each
+  them) or a group's bond on something not its own, or any other two
+  bonds, a group's over a ring's, that cross with no break in either
+  (`acrossUnbroken`, by what the page breaks a bond by: the depth of the
+  four atoms, else the configuration); labels too near each
   other; crossings with the bond behind broken; the drawing's score.
 - Every centre of a system so laid is marked, and the marks alone read it
   as given: a depth left in it says only which of two crossing bonds
-  passes in front, and with every depth taken out it reads the same.
+  passes in front, and with every depth taken out it reads the same. Such
+  a drawing, morphine's too, is not one in perspective (`wayRound.ts`
+  `atomsInDepth`): it is turned as any flat one, and turned over its
+  bridge in front is behind.
+- A bond the chemist drew bold as a near edge of the cage is plain in the
+  flat drawing, as it said only the depth that is gone.
 - **Where the best of them has any of the first three, it is refused**
   and nothing moves (`Layout2D.notFlat`), in the words of what is wrong
   with it: "This structure cannot be drawn flat: a stereocentre or a
@@ -2738,8 +2746,9 @@ row is offered for a whole structure holding a bridged ring system.
   one in front, and so has 1-(1-adamantyl)ethanol, whose one centre lies
   outside the cage; tetrodotoxin's groups fall across its rings, and
   inside the ring of seven of a protonated tropane there is no room for
-  both the N's methyl and the letters NH+. A crossing with the bond
-  behind broken is no fault: morphine has one.
+  both the N's methyl and the letters NH+; tiotropium's N-methyls and
+  ibogaine's ethyl fall across ring bonds with no break in either. A crossing with the bond behind broken is no fault: morphine has
+  one, and so have camphor's methyls and ioflupane's chain.
 - The conversation's `clean_up` takes the same choice by name
   (`"perspective": "auto" | "flat"`), refused in the same words.
 
