@@ -1066,6 +1066,16 @@ describe("a thing's menu holds only its own rows (docs/EDITOR-2D.md, *What a rig
     expect(menu(target({ kind: "push", id: 1 }), { ...selection, onColour: none, link: { ...link, onUnside: none } }).listed).toEqual(["Heads", "Head", "Dashed", "Lay as Meno does"]);
   });
 
+  it("an orbital's: its phases swapped, its colour, deleted; which it is and its size, each one row; laid again where it was turned by hand", () => {
+    const orbital = { form: "p" as const, setForm: none, onBond: false, size: 1, setSize: none, onSwap: none, onLay: none };
+    const m = menu(target({ kind: "push", id: 1 }), { ...selection, onColour: none, orbital });
+    expect(m.icons).toEqual(["Swap phases", "Colour\u2026", "Delete orbital"]);
+    expect(m.listed).toEqual(["Orbital", "Size", "Lay as Meno does"]);
+    // (an s has one phase, and points no way)
+    const s = menu(target({ kind: "push", id: 1 }), { ...selection, onColour: none, orbital: { ...orbital, form: "s", onSwap: undefined, onLay: undefined } });
+    expect([s.icons, s.listed]).toEqual([["Colour\u2026", "Delete orbital"], ["Orbital", "Size"]]);
+  });
+
   it("an electron-pushing arrow from a negative charge: where it leaves from, one row", () => {
     const push = { half: false, setHalf: none, source: { fromPair: true, set: none }, pair: { shown: true, set: none } };
     const m = menu(target({ kind: "push", id: 1 }), { ...selection, onColour: none, push });

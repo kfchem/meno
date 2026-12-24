@@ -17,6 +17,7 @@ import { ringSizeTyped } from "../chem/resolve";
 import { drawnOf } from "../fileActions";
 import type { Drawn, EditorState, Model } from "../store/types";
 import { partToCopy, readRecord, recordText } from "./copyPaste";
+import { freeSelected, orbitalNamed } from "./orbitals";
 import { atomsTaken } from "./selection";
 
 /** What of the page a template is made of: the atoms, and the arrows, "+" signs and words selected with them, by their ids. */
@@ -25,12 +26,12 @@ export type TemplateOf = { atoms: readonly number[]; arrows: readonly number[]; 
 /** The state a template is taken from. */
 type Page = Pick<EditorState, "model" | "relations" | "ringFills" | "aromaticEnabled" | "aromaticRings" | "arrows" | "pluses" | "captions" | "docStyle">;
 
-/** What the selection gives a template (`TemplateOf`) - and whether anything selected is not of the drawing, and so is not kept (`more`: a molecule in 3D, a picture, a step). */
+/** What the selection gives a template (`TemplateOf`) - and whether anything selected is not of the drawing, and so is not kept (`more`: a molecule in 3D, a picture, a step, an orbital free on the page). */
 export function templateSelected(st: EditorState): { of: TemplateOf; more: boolean } {
   const others = [st.sel3d, st.selPictures, st.selPdfs, st.selSlides, st.selShapes, st.selInks, st.selCycles, st.selTexts, st.selFlow.sets, st.selFlow.steps];
   return {
     of: { atoms: [...atomsTaken(st.model, st.sel)], arrows: [...st.selArrows], pluses: [...st.selPluses], captions: [...st.selCaptions] },
-    more: others.some((s) => s.size > 0),
+    more: others.some((s) => s.size > 0) || freeSelected(st).length > 0,
   };
 }
 
@@ -128,9 +129,9 @@ export function templateNamed(text: string, templates: readonly SavedTemplate[] 
 /**
  * Why a template cannot have this name, or null if it can: it must not mean
  * something already, as an abbreviation's label must not
- * (lib/chem/abbreviations `labelTaken`), nor be a ring's size, nor another
- * template's name. `except`, the id of the one being renamed, may keep its
- * own.
+ * (lib/chem/abbreviations `labelTaken`), nor be a ring's size, an orbital's
+ * name or another template's. `except`, the id of the one being renamed,
+ * may keep its own.
  */
 export function templateNameProblem(name: string, except?: string): string | null {
   const n = nameKept(name);
@@ -138,6 +139,7 @@ export function templateNameProblem(name: string, except?: string): string | nul
   if (!n) return "Give it a name.";
   if (n.length > TEMPLATE_NAME_MOST) return `A name is at most ${TEMPLATE_NAME_MOST} characters.`;
   if (ringSizeTyped(said) != null) return `${n} is a ring's size.`;
+  if (orbitalNamed(said)) return `${n} is an orbital's name.`;
   const other = templateNamed(said, useAppSettings.getState().templates.filter((t) => t.id !== except));
   if (other) return `${other.template.name} is already one of your templates.`;
   return labelTaken(said);

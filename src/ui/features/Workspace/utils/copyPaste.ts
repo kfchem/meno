@@ -11,7 +11,8 @@ import { propertiesIn } from "../../../../lib/entry";
 import type { ClipItem } from "../../../../lib/clipboard";
 import { MARK_REACH } from "../document";
 import { refPageOf, relationsWithin } from "./relations";
-import { relationAtoms, relationRead } from "../../../../lib/chem/relation";
+import { freeOrbitals, isFree, relationAtoms, relationRead } from "../../../../lib/chem/relation";
+import { freeOrbitalBox } from "./orbitals";
 import { withLinkGroups } from "../../../../lib/chem/linkSgroups";
 import { currentForm, inCurrentForm, RECORD } from "../../../../lib/fileForms";
 import { circlesOn, fillsAmong, ringKeyReads } from "./rings";
@@ -189,7 +190,7 @@ export function clipItems(part: Drawn): ClipItem[] {
   if (!part.atoms.length) {
     const ms = part.molecules3d ?? [];
     // (a workflow's parts, pictures, PDFs, texts' sheets or slides, alone: Meno's record, which no other program reads)
-    if (!ms.length) return hasFlow(part) || part.pictures?.length || part.captions?.length || part.pdfs?.length || part.sheets?.length || part.slides?.length || part.shapes?.length || part.inks?.length || part.cycles?.length ? [{ flavor: "meno", text: recordText(part) }] : [];
+    if (!ms.length) return hasFlow(part) || part.pictures?.length || part.captions?.length || part.pdfs?.length || part.sheets?.length || part.slides?.length || part.shapes?.length || part.inks?.length || part.cycles?.length || freeOrbitals(part.relations ?? []).length ? [{ flavor: "meno", text: recordText(part) }] : [];
     const placed = ms.length > 1;
     // (a skeleton - its hydrogens not there - written as one: its atoms' valences set, so that no reader adds any)
     // (each with the bonds the frame it shows has, and each ring bound to a metal through all its atoms as a file holds one - lib/chem/molWriter)
@@ -1156,6 +1157,10 @@ function boundingPoints(drawn: Drawn): Pt[] {
     ...drawn.atoms,
     ...(drawn.arrows ?? []).flatMap((a) => arrowPoints(a)),
     ...(drawn.pluses ?? []),
+    ...freeOrbitals(drawn.relations ?? []).flatMap((r) => {
+      const b = freeOrbitalBox(r);
+      return [{ x: b.x0, y: b.y0 }, { x: b.x1, y: b.y1 }];
+    }),
     ...(drawn.captions ?? []),
     ...(drawn.molecules3d ?? []).map((m) => m.at),
     ...(flow ? [{ x: flow.x0, y: flow.y0 }, { x: flow.x1, y: flow.y1 }] : []),
@@ -1204,6 +1209,7 @@ export function restyledDrawn(drawn: Drawn, k: number, style3d?: Style3D): Drawn
       ...(drawn.shapes ? { shapes: drawn.shapes } : {}),
       ...(drawn.inks ? { inks: drawn.inks } : {}),
       ...(drawn.cycles ? { cycles: drawn.cycles } : {}),
+      ...(drawn.relations ? { relations: drawn.relations } : {}),
       ...(drawn.flow ? { sets: drawn.flow.sets, steps: drawn.flow.steps } : {}),
     },
     k,
@@ -1225,6 +1231,7 @@ export function restyledDrawn(drawn: Drawn, k: number, style3d?: Style3D): Drawn
     ...(parts.shapes ? { shapes: parts.shapes } : {}),
     ...(parts.inks ? { inks: parts.inks } : {}),
     ...(parts.cycles ? { cycles: parts.cycles } : {}),
+    ...(parts.relations ? { relations: parts.relations } : {}),
     ...(drawn.flow ? { flow: { ...drawn.flow, sets: parts.sets ?? drawn.flow.sets, steps: parts.steps ?? drawn.flow.steps } } : {}),
   };
 }
@@ -1247,6 +1254,7 @@ export function centredAt<D extends Drawn>(drawn: D, p: Pt): D {
     ...(drawn.shapes ? { shapes: drawn.shapes.map((x) => shapeMoved(x, { x: dx, y: dy })) } : {}),
     ...(drawn.inks ? { inks: drawn.inks.map((k) => ({ ...k, strokes: k.strokes.map((s) => strokeMoved(s, { x: dx, y: dy })) })) } : {}),
     ...(drawn.cycles ? { cycles: drawn.cycles.map(moved) } : {}),
+    ...(drawn.relations ? { relations: drawn.relations.map((r) => (isFree(r) ? { ...r, at: moved(r.at) } : r)) } : {}),
     ...(drawn.pdfs ? { pdfs: drawn.pdfs.map(moved) } : {}),
     ...(drawn.sheets ? { sheets: drawn.sheets.map((t) => (t.at ? { ...t, at: moved(t.at) } : t)) } : {}),
     ...(drawn.flow
