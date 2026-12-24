@@ -24,7 +24,7 @@ import { leftRoom, OUTSIDE_TOO, PAST_THE_FRAME, reachedPast } from "./reach";
 import { exchangeRows } from "./said";
 import { inScope, SEEN_KINDS, seenId, type Scope, type Selected } from "./scope";
 import { argsRefusal, entryOf, pageMoved, rightOf, toolsFor as tableTools, type Context, type Offered } from "./table";
-import { pictureBytes, type Conversation, type Look, type Picture, type Said, type Sent, type Rights, type SentPicture, type ToolCall, type Write } from "./types";
+import { pictureBytes, type Conversation, type Look, type Picture, type Rights, type Said, type Sent, type SentPicture, type ToolCall, type Write } from "./types";
 import { withoutReading } from "./unread";
 
 /** What is sent to a model, a turn's each go: what Meno tells it, all that was said, and its tools. */
@@ -130,7 +130,7 @@ function going(d: WorkspaceDocument, c: Conversation, pictures = false): Going[]
     if (x.things?.some((t) => !seen.has(t))) return { row: x, sent: { ...rest, answer: WITHHELD }, whole: false };
     if (x.tool === "look" && x.ok && !picture) return { row: x, sent: { ...rest, answer: LOOK_AGAIN }, whole: false };
     const told = x.sent ? x.answer : toldOf(calls.get(x) ?? { tool: x.tool }, x, c.rights);
-    if (JSON.stringify(told) !== JSON.stringify(x.answer)) return { row: x, sent: { ...rest, answer: told }, whole: false };
+    if (told !== x.answer && JSON.stringify(told) !== JSON.stringify(x.answer)) return { row: x, sent: { ...rest, answer: told }, whole: false };
     return { row: x, sent: picture && pictures ? { ...rest, picture } : rest, whole: !picture || pictures };
   });
 }

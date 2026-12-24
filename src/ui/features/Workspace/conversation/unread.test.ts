@@ -64,6 +64,13 @@ describe("a change refused, to one who may not read", () => {
     expect(refused(REWRITE, stoppedBefore("change"), (why) => why === stoppedBefore("change"))).toBe(stoppedBefore("change"));
     expect(refused({ tool: "put", args: { what: "structure", smiles: "C(" } }, "That SMILES is not read")).toBe("That SMILES is not read");
   });
+
+  it("the turn's own words, as they are: a call it stopped, before or part way, and one it may not make", () => {
+    const rights = { read: false, propose: true };
+    for (const why of [stoppedBefore("change"), "Stopped part way: some of it may have been made", "This conversation may not propose changes: the person has not let it"])
+      expect(toldOf(REWRITE, { ok: false, answer: why }, rights)).toBe(why);
+    expect(toldOf(REWRITE, { ok: false, answer: "The Br at atom:4 would be lost" }, rights)).toBe(NOT_SAID);
+  });
 });
 
 /** 1-bromopropan-2-ol in the frame of a conversation that may propose, and read as `read` says. */
