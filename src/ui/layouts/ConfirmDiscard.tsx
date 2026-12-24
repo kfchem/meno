@@ -30,8 +30,8 @@ export default function ConfirmDiscard({
 }) {
   const cancelRef = useRef<HTMLButtonElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
-  // (going, it does nothing more as it fades; come, it takes no click for a moment - one meant for what was there before is no answer: theme/leaving)
-  const { held } = useLeaving(QUESTION_ARRIVING_MS);
+  // (going, it does nothing more as it fades; come, or come to say something else, it takes no click for a moment - one meant for what was there before is no answer: theme/leaving)
+  const { held } = useLeaving(QUESTION_ARRIVING_MS, `${title} ${message}`);
   useEffect(() => {
     // Keeping is the safe answer, so it is the one a stray Enter gives.
     cancelRef.current?.focus();

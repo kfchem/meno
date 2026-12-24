@@ -5,11 +5,15 @@
  * goes, in the chemist's words.
  */
 import type { WorkspaceDocument } from "../document";
+import { selectedOf } from "../store/slices/selectionSlice";
 import type { EditorState, WorkflowStep } from "../store/types";
 import { gaveOf, namesOf } from "./earlierRuns";
 import { heldOwn, holdsOwn } from "./entries";
 import { kindInfo } from "./kinds";
-import { runsKept } from "./leaves";
+import { flowLeaves, runningSteps, runsKept, type FlowIds } from "./leaves";
+
+/** The question's words. */
+export type DeleteQuestion = { title: string; message: string; label: string };
 
 const several = (n: number, one: string, many: string) => (n === 1 ? one : `${n.toLocaleString("en-US")} ${many}`);
 const listed = (xs: readonly string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : (xs[0] ?? ""));
@@ -28,16 +32,21 @@ function runsGoing(s: WorkflowStep, now: number): string[] {
   ];
 }
 
-/** The question asked before what a Delete does not take at once (`flowLeaves`) is deleted: what runs, or goes with it and is not seen on the page. None where nothing of it is there any more. */
-export function deleteAsked(page: Parameters<typeof heldOwn>[0] & Pick<WorkspaceDocument, "sets" | "steps">, ask: NonNullable<EditorState["askDelete"]>, now = Date.now()): { title: string; message: string; label: string } | null {
+/** The question asked before what a Delete does not take at once (`flowLeaves`) is deleted: what runs, or goes with it and is not seen on the page; `more`, with other things selected. None where nothing of it is there any more. */
+export function deleteAsked(page: Parameters<typeof heldOwn>[0] & Parameters<typeof flowLeaves>[0], ask: FlowIds & { more?: boolean }, now = Date.now()): DeleteQuestion | null {
   const steps = (page.steps ?? []).filter((s) => ask.steps.includes(s.id));
   const sets = (page.sets ?? []).filter((b) => ask.sets.includes(b.id));
   if (!steps.length && !sets.length) return null;
-  const [running, keeping, holding] = [steps.filter((s) => s.running), steps.filter((s) => runsKept(s).length), sets.filter(holdsOwn)];
-  const rest = ask.selection === "more" ? "Everything else selected is deleted too." : "";
+  const going = runningSteps(page);
+  const [running, keeping, holding] = [steps.filter((s) => going.has(s.id)), steps.filter((s) => runsKept(s).length), sets.filter(holdsOwn)];
+  const rest = ask.more ? "Everything else selected is deleted too." : "";
   const undo = (one: boolean) => `Undo brings ${one && !rest ? "it" : "them"} back until the workspace is closed.`;
   const words = (...xs: string[]) => xs.filter(Boolean).join(" ");
-  const stopped = (n: number) => (n === 1 ? "its jobs are stopped, and their files go with it." : "their jobs are stopped, and their files go with them.");
+  const stopped = (n: number) => {
+    if (running.some((s) => s.running)) return n === 1 ? "its jobs are stopped, and their files go with it." : "their jobs are stopped, and their files go with them.";
+    // (no job of its own: a Repeat going round, or a step it holds between two of its runs)
+    return running.some((s) => page.repeatPasses?.[s.id]) ? "the Repeat's passes stop." : `the Repeat that holds ${n === 1 ? "it" : "them"} is going round.`;
+  };
   if (!steps.length)
     return {
       title: sets.length === 1 ? `Delete the set and the ${heldOwn(page, sets[0]) ?? "molecules"} it holds?` : `Delete ${sets.length} sets and the molecules they hold?`,
@@ -63,3 +72,18 @@ export function deleteAsked(page: Parameters<typeof heldOwn>[0] & Pick<Workspace
 }
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/**
+ * The question the page asks now (`askDelete`), none where it asks none. In a selection it is of what was asked about and of what a
+ * Delete has come not to take at once since - a step that began to run while the question stood.
+ */
+export function questionNow(st: EditorState, now = Date.now()): DeleteQuestion | null {
+  const ask = st.askDelete;
+  if (!ask?.selected) return ask && deleteAsked(st, ask, now);
+  const { selFlow } = ask.selected;
+  const { stays } = flowLeaves(st, selFlow, "delete");
+  const [sets, steps] = [new Set([...ask.sets, ...stays.sets]), new Set([...ask.steps, ...stays.steps])];
+  const without = (ids: ReadonlySet<number>, asked: ReadonlySet<number>) => new Set([...ids].filter((id) => !asked.has(id)));
+  const more = selectedOf({ ...ask.selected, selFlow: { ...selFlow, sets: without(selFlow.sets, sets), steps: without(selFlow.steps, steps) } }).any;
+  return deleteAsked(st, { sets: [...sets], steps: [...steps], more }, now);
+}

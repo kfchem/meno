@@ -5,7 +5,8 @@
  * menu, a selection of many things, and a conversation's delete.
  *
  * - A step that is running is never cut: its results would come to
- *   nothing. Deleted, it is asked about first - its jobs are stopped.
+ *   nothing. Deleted, it is asked about first - its jobs are stopped. A
+ *   Repeat going round runs, and so do the steps it holds (`runningSteps`).
  * - A step with a run the chemist keeps (*Earlier runs*) is cut like any
  *   other: a copy carries its runs. Deleted, it is asked about first - a
  *   run kept is never dropped unasked.
@@ -16,23 +17,29 @@
  *   yes, all of it goes, in one step of the history. A cut takes the rest.
  */
 import type { WorkspaceDocument } from "../document";
-import type { StepRan, StepRunKept, WorkflowSet, WorkflowStep } from "../store/types";
+import type { EditorState, StepRan, StepRunKept, WorkflowSet, WorkflowStep } from "../store/types";
 import { holdsOwn } from "./entries";
 
-type Flow = Pick<WorkspaceDocument, "sets" | "steps">;
+/** A page's sets and steps, and the passes its Repeats are going through, where the page's own state is asked. */
+type Flow = Pick<WorkspaceDocument, "sets" | "steps"> & Partial<Pick<EditorState, "repeatPasses">>;
 /** Sets and steps of a page, by id. */
 export type FlowIds = { sets: number[]; steps: number[] };
 
 /** The runs of a step the chemist keeps: what it last did, and earlier ones. */
 export const runsKept = (s: Pick<WorkflowStep, "ran" | "runs">): (StepRan | StepRunKept)[] => [...(s.ran ? [s.ran] : []), ...(s.runs ?? [])].filter((r) => r.keep);
 
+/** The steps that run, by id: those whose jobs run, and a Repeat going round (`repeatPasses`) with the steps it holds, between two of their runs too. */
+export function runningSteps({ steps = [], repeatPasses = {} }: Pick<Flow, "steps" | "repeatPasses">): ReadonlySet<number> {
+  return new Set(steps.flatMap((s) => (s.running || repeatPasses[s.id] ? [s.id, ...(s.holds ?? [])] : [])));
+}
+
 /** What of `given` leaves the page at once (`goes`), and what does not (`stays`): left where it is by a cut, asked about by a Delete. */
-export function flowLeaves(flow: Flow, given: { sets: Iterable<number>; steps: Iterable<number> }, by: "cut" | "delete"): { goes: FlowIds; stays: FlowIds } {
+export function flowLeaves(flow: Flow, given: { sets: Iterable<number>; steps: Iterable<number> }, by: "cut" | "delete", running = runningSteps(flow)): { goes: FlowIds; stays: FlowIds } {
   const [setIds, stepIds] = [new Set(given.sets), new Set(given.steps)];
   const cut = by === "cut";
   const steps = (flow.steps ?? []).filter((s) => stepIds.has(s.id));
   const sets = (flow.sets ?? []).filter((b) => setIds.has(b.id));
-  const stepStays = (s: WorkflowStep) => !!s.running || (!cut && runsKept(s).length > 0);
+  const stepStays = (s: WorkflowStep) => running.has(s.id) || (!cut && runsKept(s).length > 0);
   const setStays = (b: WorkflowSet) => (cut ? !!b.collection?.length : holdsOwn(b));
   const ids = (xs: readonly { id: number }[]) => xs.map((x) => x.id);
   return {

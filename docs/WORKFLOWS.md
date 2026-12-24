@@ -1985,6 +1985,17 @@ is not held to one.
     five, the rest are counted), and says that everything else selected is
     deleted too. Told no, the page is as it was. Told yes, all of it goes, and
     one undo brings it back.
+  - The question is of what was selected when Delete was pressed. What is
+    selected while it stands - a paste that lands, a conversation's structure -
+    stays on the page, and what has left the page meanwhile is left out; where
+    nothing asked about is left, the question goes, and an undo that brings it
+    back does not ask again. A step of the selection
+    that begins to run while it stands is added to its words, and a yes counts
+    for the words shown: as they change, the question takes no click for a
+    moment, as when it came.
+  - A Repeat going round runs, and so do the steps it holds, between two of
+    their runs too (`runningSteps`). Deleted, it makes no pass after the one
+    under way.
   - A cut that would take nothing - a running step alone - says why, and
     leaves the clipboard as it was.
   - A conversation is refused what a Delete asks about: that is the person's

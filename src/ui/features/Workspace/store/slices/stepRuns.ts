@@ -2542,6 +2542,8 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       waiters.delete(step.id);
       waiting.forEach((f) => f());
       for (const j of step.running?.jobs ?? []) if (!j.reused) void stopJob(j.id).catch(() => {});
+      // (a Repeat going round: no next pass of what it held)
+      if (get().repeatPasses[step.id]) menoStops.add(step.id);
     },
   };
 }

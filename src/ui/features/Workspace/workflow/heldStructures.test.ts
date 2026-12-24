@@ -67,7 +67,7 @@ describe("a set holding structures drawn it does not show", () => {
     const { store, st, id } = page120();
     store.setState({ selFlow: { sets: new Set([id]), steps: new Set() } });
     st().deleteSelection();
-    expect([st().askDelete, st().sets.some((b) => b.id === id)]).toEqual([{ sets: [id], steps: [], selection: "all" }, true]);
+    expect([st().askDelete, st().sets.some((b) => b.id === id)]).toMatchObject([{ sets: [id], steps: [] }, true]);
   });
 
   it("cut and pasted, holds all 120 again - those it shows, the rest held - none left behind, none lost", () => {

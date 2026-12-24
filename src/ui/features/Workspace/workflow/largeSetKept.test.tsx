@@ -99,13 +99,13 @@ describe("a large set its step leaves", () => {
     // (a selection holding it alone: asked, not nothing)
     st.setState({ selFlow: { sets: new Set([rest]), steps: new Set() } });
     st.getState().deleteSelection();
-    expect([st.getState().askDelete, st.getState().sets.some((b) => b.id === rest)]).toEqual([{ sets: [rest], steps: [], selection: "all" }, true]);
+    expect([st.getState().askDelete, st.getState().sets.some((b) => b.id === rest)]).toMatchObject([{ sets: [rest], steps: [] }, true]);
     st.getState().letDelete(false);
     // (a selection holding it and more: asked before any of it goes; told yes, all of it goes, and one undo brings it back)
     const there = () => [rest, kept].map((id) => st.getState().sets.some((b) => b.id === id));
     st.setState({ selFlow: { sets: new Set([rest, kept]), steps: new Set() } });
     st.getState().deleteSelection();
-    expect([there(), st.getState().askDelete]).toEqual([[true, true], { sets: [rest], steps: [], selection: "more" }]);
+    expect([there(), st.getState().askDelete]).toMatchObject([[true, true], { sets: [rest], steps: [] }]);
     st.getState().letDelete(true);
     expect([there(), st.getState().askDelete]).toEqual([[false, false], null]);
     page.undo();

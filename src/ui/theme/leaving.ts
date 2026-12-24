@@ -81,11 +81,12 @@ export function arrival(arrivingMs: number) {
  * up as it begins to (`giveUpKeys`) - and the handlers that keep presses and clicks on it to itself meanwhile (`heldWhile`) -
  * and, given `arriving` (ms), for that long after it is seen to come: put
  * in front, or its window back in front (`arrival`) - a question that must
- * be seen to be answered (ConsentDialog). What it listens for on the
+ * be seen to be answered (ConsentDialog); where what it asks changes while
+ * it stands (`says`), it has come anew. What it listens for on the
  * window it is to stop listening for as it goes: a press elsewhere as it
  * fades is the next thing done, not one to close it.
  */
-export function useLeaving(arriving = 0) {
+export function useLeaving(arriving = 0, says?: string) {
   const leaving = !useIsPresent();
   // (before any key can come: the focus let go as the part is drawn as going)
   useLayoutEffect(() => {
@@ -106,7 +107,7 @@ export function useLeaving(arriving = 0) {
       window.removeEventListener("blur", look);
       document.removeEventListener("visibilitychange", look);
     };
-  }, []);
+  }, [says]);
   const held: HeldHandlers = { ...heldWhile(() => leaving || (clock.current?.tooSoon(inFront(), performance.now()) ?? false)), [LEAVING]: leaving || undefined };
   return { leaving, held };
 }

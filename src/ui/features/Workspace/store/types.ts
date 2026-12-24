@@ -1,4 +1,5 @@
 import type { Appeared, Left } from "../utils/appear";
+import type { DeleteQuestion } from "../workflow/deleteAsked";
 import type { Conversation } from "../conversation/types";
 import type { SelectionHeld } from "./oneSelection";
 import type { Asked, Picked } from "../conversation/ask";
@@ -2255,12 +2256,16 @@ export type EditorState = {
   /** A set deleted, or several in one step - one that holds its molecules itself, on no page, which go with it, only once asked about (`askDelete`), `asked`. */
   removeSet: (id: number | readonly number[], asked?: boolean) => void;
   /**
-   * Sets and steps asked to be deleted that are asked about before anything is (workflow/leaves) - by a menu, or in a selection that holds
-   * them alone (`all`) or other things besides (`more`): the question asked (Workspace, workflow/deleteAsked).
+   * Sets and steps asked to be deleted that are asked about before anything is (workflow/leaves) - by a menu, or in a selection: all of
+   * that as it was when Delete was pressed (`selected`). The question asked (Workspace, workflow/deleteAsked `questionNow`) is of these,
+   * whatever is selected since; what of them leaves the page meanwhile leaves the question.
    */
-  askDelete: { sets: number[]; steps: number[]; selection?: "all" | "more" } | null;
-  /** What was asked about (`askDelete`) deleted, and the whole selection it was in, in one step - or, `go` false, all left as it is. */
-  letDelete: (go: boolean) => void;
+  askDelete: { sets: number[]; steps: number[]; selected?: SelectionHeld } | null;
+  /**
+   * What was asked about (`askDelete`) deleted, and the whole selection it was in, in one step - or, `go` false, all left as it is. A yes
+   * is to the question as it was `shown`: where it says something else by now - a step has begun to run - nothing goes, and it still asks.
+   */
+  letDelete: (go: boolean, shown?: DeleteQuestion) => void;
   /**
    * A step of `kind`, done by `by` - Meno, or a plugin - put down, its
    * card's top left at (x, y), with the defaults Settings has for its kind
@@ -2642,7 +2647,8 @@ export type EditorState = {
   /** Before a turn of the selection: the depth worked out for a ring in perspective drawn with none stored on its atoms, in the turn's own step (chem/depthHeld), so that the turn keeps the compound. */
   holdRecognisedDepth: (atoms: ReadonlySet<number>, gesture: string) => void;
   /** The selection deleted, as one undo step. */
-  deleteSelection: (asked?: boolean) => void;
+  /** All that is selected deleted, in one step, asked about first where it holds what a Delete does not take at once (`askDelete`) - or, given `asked`, what was asked about, whatever is selected now. */
+  deleteSelection: (asked?: SelectionHeld) => void;
   /** A structure from the clipboard added where it already stands, selected, as one undo step. */
   /**
    * What was copied, or read, put down - one step to undo, named `step` where it is not a paste ("Add aspirin (CID 2244)"); with

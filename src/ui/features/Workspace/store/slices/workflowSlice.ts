@@ -18,6 +18,7 @@ import type { Bound } from "../../../../../lib/boundOptions";
 import * as wf from "../../workflow/model";
 import { heldSets } from "../../workflow/onPage";
 import { flowLeaves } from "../../workflow/leaves";
+import { questionNow, type DeleteQuestion } from "../../workflow/deleteAsked";
 import { appendParts, partsBounds, type FlowParts } from "../../workflow/parts";
 import { GAP } from "../../workflow/look";
 import { placeCard } from "../../workflow/place";
@@ -156,7 +157,7 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
     removeSet: (id: number | readonly number[], asked = false) => {
       const ids = typeof id === "number" ? [id] : [...id];
       // (one that holds its molecules itself, on no page, is asked about first: they go with it)
-      if (!asked && flowLeaves(doc.getState(), { sets: ids, steps: [] }, "delete").stays.sets.length) return set({ askDelete: { sets: ids, steps: [] } });
+      if (!asked && flowLeaves(get(), { sets: ids, steps: [] }, "delete").stays.sets.length) return set({ askDelete: { sets: ids, steps: [] } });
       if (doc.edit(ids.length > 1 ? "delete sets" : "delete set", (d) => ids.reduce((n, x) => wf.removeSet(n, x), d)))
         set((prev: EditorState) => ({
           ...prev,
@@ -239,7 +240,7 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
       const step = doc.getState().steps?.find((s) => s.id === id);
       if (!step) return;
       // (one running, or with a run the chemist keeps, is asked about first: workflow/leaves)
-      if (!asked && flowLeaves(doc.getState(), { sets: [], steps: [id] }, "delete").stays.steps.length) return set({ askDelete: { sets: [], steps: [id] } });
+      if (!asked && flowLeaves(get(), { sets: [], steps: [id] }, "delete").stays.steps.length) return set({ askDelete: { sets: [], steps: [id] } });
       if (doc.edit("delete step", (d) => wf.removeStep(d, id))) {
         forgetJobs(step);
         set((prev: EditorState) => ({
@@ -250,11 +251,14 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
         }));
       }
     },
-    letDelete: (go: boolean) => {
+    letDelete: (go: boolean, shown?: DeleteQuestion) => {
       const asked = get().askDelete;
+      // (a yes to words that no longer hold is none: the question stands, as it is now)
+      const now = go && shown ? questionNow(get()) : null;
+      if (shown && now && (now.title !== shown.title || now.message !== shown.message)) return;
       set({ askDelete: null });
       if (!asked || !go) return;
-      if (asked.selection) return get().deleteSelection(true);
+      if (asked.selected) return get().deleteSelection(asked.selected);
       // (asked of a card's or a set's own menu: one step, or sets)
       asked.steps.forEach((id) => get().removeStep(id, true));
       if (asked.sets.length) get().removeSet(asked.sets, true);

@@ -304,7 +304,7 @@ import { titled } from "../../../lib/calc/sources";
 import { byOf, MENO, missingFor } from "./workflow/doers";
 import { tableOfText } from "../../../lib/table";
 import { TABLE_SET } from "./workflow/model";
-import { deleteAsked } from "./workflow/deleteAsked";
+import { questionNow } from "./workflow/deleteAsked";
 import { heldOwn, holdsOf, holdsOwn } from "./workflow/entries";
 import { setStructures } from "./workflow/run";
 import { openSettingsAt } from "../SettingsPanel/section";
@@ -1461,7 +1461,8 @@ function WorkspaceContent({
   const askDelete = useEditor((s) => s.askDelete);
   useEditor((s) => (s.askDelete ? s.sets : null));
   useEditor((s) => (s.askDelete ? s.steps : null));
-  const asked = askDelete && deleteAsked(store.getState(), askDelete);
+  useEditor((s) => (s.askDelete ? s.repeatPasses : null));
+  const asked = askDelete && questionNow(store.getState());
   // Steps back or forward asked of this page's document - by the keys, Edit > Undo, the title bar's
   // Undo or its history, all one way (lib/doc/takeSteps) - are held first where they should be: an undo
   // or a redo that would take away a running step asks first what deleting it asks
@@ -2692,7 +2693,7 @@ function WorkspaceContent({
         )}
       </AnimatePresence>
       <AnimatePresence>
-        {asked && <ConfirmDiscard title={asked.title} message={asked.message} discardLabel={asked.label} onCancel={() => store.getState().letDelete(false)} onDiscard={() => store.getState().letDelete(true)} />}
+        {asked && <ConfirmDiscard title={asked.title} message={asked.message} discardLabel={asked.label} onCancel={() => store.getState().letDelete(false)} onDiscard={() => store.getState().letDelete(true, asked)} />}
       </AnimatePresence>
       <AnimatePresence>
         {askUndo != null && (

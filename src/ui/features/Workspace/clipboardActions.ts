@@ -25,7 +25,7 @@ import { partTaken } from "./utils/partTaken";
 import { selects } from "./utils/pdfSelection";
 import { centredAt, clipItems, drawsPicture, hasFlow, holdsAnything, pastePlace, type PastesAt } from "./utils/copyPaste";
 import { pictureOnClipboard, picturePng, pictureToAdd } from "./utils/pictures";
-import { flowLeaves } from "./workflow/leaves";
+import { flowLeaves, runningSteps } from "./workflow/leaves";
 
 type Pt = { x: number; y: number };
 
@@ -239,7 +239,7 @@ export function useClipboardActions(
     landings.push([before, now]);
     // (what a cut leaves where it was, said where it is on the page still: a set that holds its molecules itself, on no page, and a
     //  conversation, neither of which a copy carries; a step that was running; and a wire or a mark selected with none of what it is of)
-    const running = new Set(was.steps.filter((s) => s.running && taken.part.flow?.steps.some((x) => x.id === s.id)).map((s) => s.id));
+    const running = new Set([...runningSteps(was)].filter((id) => taken.part.flow?.steps.some((x) => x.id === id)));
     const apart = only == null ? selectedApart(was, taken) : { wires: [], marks: [] };
     const said = [
       stay ? changedNotCut(stay) : "",
