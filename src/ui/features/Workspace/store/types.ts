@@ -461,11 +461,19 @@ export type PictureItem = {
   turn?: number;
   /** Where it was cut out of a PDF, if it was (docs/PDF.md, *Taking things out*). */
   from?: PictureFrom;
+  /** A Render step's: the entry it is of, as its run knew it (workflow/sameEntry), so that the slides' steps on it are on the picture of the same entry when it is rendered again. */
+  entry?: EntryMark;
   /** A film on a transparent background (docs/RENDER.md): where its alpha lies in each frame of its video (lib/picture/matte). */
   matte?: Matte;
   /** A film on a transparent background: its film with transparency, by its SHA-256 - a QuickTime file, its alpha kept - held and kept beside it. */
   forSlides?: string;
 };
+
+/**
+ * What tells one entry of a step from another (workflow/sameEntry), each a short key: where its atoms are; what it was made from, and
+ * is; what it is, by its name and which stereoisomer - and, while the page is open, which frame of which of its molecules (`from`).
+ */
+export type EntryMark = { at: string; from?: string; made?: string; is?: string };
 
 /** Where a picture was cut out of a PDF: the PDF, by its SHA-256, the page, and the box, in points from the page's top left. */
 export type PictureFrom = { sha256: string; page: number; box: [number, number, number, number] };
@@ -1336,8 +1344,12 @@ export type Drawn = Model & {
   sheets?: WorkspaceText[];
   /** Slides carried, in their order (docs/PRESENTING.md), their steps' things by their places among those carried. */
   slides?: SlideCarried[];
-  /** The page they are of (`EditorState.pageKey`), where their steps show things that are not carried: pasted there again after a cut, they are on those too. */
-  page?: string;
+  /**
+   * Where their steps show things that are not carried: what this one taking of them is known by, the page they are of
+   * (`EditorState.pageKey`), and of each such slide how many of its steps do. The slides cut by it, and pasted there again, have their
+   * steps on those too; pasted where they are not, the steps left without are said (store/slices/modelSlice `pasteModel`).
+   */
+  apart?: { taken: string; page: string; slides: { slide: number; steps: number }[] };
   /** Shapes carried, from the back (docs/PRESENTING.md, *Shapes*). */
   shapes?: Shape[];
   /** Writing by hand carried, each piece whole (docs/PRESENTING.md, *Handwriting*). */

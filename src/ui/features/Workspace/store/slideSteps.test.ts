@@ -2,11 +2,12 @@
  * The steps of a slide in the workspace (docs/PRESENTING.md, *Steps*): what is selected given one, what an edit of the page leaves of
  * them, and how a file, a copy and a paste carry them.
  */
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from ".";
+import { useNotices } from "../../../notices";
 import { CLEAN_UP_DEFAULTS } from "../../../../lib/chem/cleanUpOptions";
 import { cleanUp } from "../chem/cleanUp";
-import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
+import { addPicture, createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { holdPicture } from "../../../../lib/picture/held";
 import { centredAt, readRecord, recordText } from "../utils/copyPaste";
 import { partTaken } from "../utils/partTaken";
@@ -29,6 +30,9 @@ beforeAll(async () => {
 });
 const picture = (id: number, x: number, y = 0) => ({ id, name: `p${id}.png`, sha256: P, media: "image/png" as const, px: [10, 10] as [number, number], x, y, w: 2, h: 2 });
 const SLIDE = { w: 32, h: 18 };
+/** What the page says of steps a slide is left without. */
+const lost = () => useNotices.getState().notices.filter((n) => n.id === "slide-steps-lost").map((n) => n.text);
+beforeEach(() => useNotices.setState({ notices: [] }));
 
 /** Two slides, side by side: on the first a propane (atoms 1-3), an ethane (11, 12) and picture 1; on the second picture 2 and an arrow. */
 function editor(more: Partial<WorkspaceDocument> = {}) {
@@ -476,6 +480,89 @@ describe("the steps in a copy", () => {
     const part = cut(e);
     other.state().pasteModel(centredAt(part, away));
     expect(other.state().slides.map((s) => s.steps)).toEqual([undefined, undefined]);
+  });
+
+  it("a copy made after a cut was undone is of the slide as copied, not as cut", () => {
+    const e = editor();
+    e.put(0, { things: [{ structure: 1 }] });
+    e.state().selectSlides([1]);
+    cut(e);
+    e.doc.undo();
+    e.put(0, { things: [{ structure: 1 }] }, { things: [pic(1)] });
+    e.state().selectSlides([1]);
+    const part = copied(e);
+    e.state().selectSlides([1]);
+    e.state().deleteSelection();
+    expect(e.state().slides.map((s) => s.id)).toEqual([2]);
+    e.state().pasteModel(centredAt(part, away));
+    // (its things did not come with it, and the slide that is on them is gone: said)
+    expect(e.state().slides[1].steps).toBeUndefined();
+    expect(lost()).toEqual(["2 steps of what was pasted showed things that did not come with it and are not on this page."]);
+  });
+
+  it("cut and pasted, both undone, and pasted: a copy of the slide that is there again, with no step on its things", () => {
+    const e = editor();
+    e.put(0, { things: [{ structure: 1 }, pic(1)] });
+    e.state().selectSlides([1]);
+    const part = cut(e);
+    e.state().pasteModel(centredAt(part, away));
+    expect(e.named(1)).toEqual([[{ structure: 1 }, pic(1)]]);
+    e.doc.undo();
+    e.doc.undo();
+    expect(e.named(0)).toEqual([[{ structure: 1 }, pic(1)]]);
+    e.state().pasteModel(centredAt(part, away));
+    expect(e.state().slides.map((s) => s.steps?.length ?? 0)).toEqual([1, 0, 0]);
+    expect(lost()).toEqual([]);
+    // (both redone: cut again, and pasted - the same)
+    e.doc.undo();
+    e.doc.redo();
+    expect(e.state().slides).toHaveLength(3);
+  });
+
+  it("cut alone, its structure's naming atom deleted since: the slide pasted has its step on the structure still - and one on a thing gone since is said", () => {
+    const e = editor();
+    e.put(0, { things: [{ structure: 1 }] }, { things: [pic(1)] }, { things: [{ structure: 1 }], motion: "morph", into: { structure: 11 } });
+    e.state().selectSlides([1]);
+    const part = cut(e);
+    e.state().deleteAtom(1);
+    e.state().removePicture(1);
+    e.state().pasteModel(centredAt(part, away));
+    expect(e.named(1)).toEqual([[{ structure: 2 }], [{ structure: 2 }, { structure: 11 }]]);
+    expect(lost()).toEqual(["A step of the slide pasted showed something that did not come with it and is not on this page."]);
+    e.doc.undo();
+    e.doc.redo();
+    expect(e.named(1)).toEqual([[{ structure: 2 }], [{ structure: 2 }, { structure: 11 }]]);
+  });
+
+  it("cut, its page put away by another file and had back by an undo, a slide pasted has its steps; pasted in another window, or once its cut is undone and its things' names given again, it has none, said", () => {
+    const e = editor();
+    e.put(0, { things: [{ structure: 1 }] }, { things: [pic(1)] });
+    e.state().selectSlides([1]);
+    const part = cut(e);
+    e.state().openWorkspace(readWorkspace(workspaceText(e.state()))!);
+    e.doc.undo();
+    e.state().pasteModel(centredAt(part, away));
+    expect(e.named(1)).toEqual([[{ structure: 1 }], [pic(1)]]);
+    expect(lost()).toEqual([]);
+    const other = editor();
+    other.state().pasteModel(centredAt(part, away));
+    expect(other.state().slides[2].steps).toBeUndefined();
+    expect(lost()).toEqual(["2 steps of what was pasted showed things that did not come with it and are not on this page."]);
+    // (a picture put, a step on it, the slide cut: all undone, and another picture put, which is given the same number)
+    useNotices.setState({ notices: [] });
+    const f = editor();
+    const put = (name: string) => f.doc.edit("add picture", (d) => addPicture(d, { ...picture(0, 5), name }));
+    put("one.png");
+    f.put(0, { things: [pic(3)] });
+    f.state().selectSlides([1]);
+    const slide = cut(f);
+    for (let k = 0; k < 3; k++) f.doc.undo();
+    put("another.png");
+    f.state().removeSlide(1);
+    expect(f.state().pictures[2]).toMatchObject({ id: 3, name: "another.png" });
+    f.state().pasteModel(centredAt(slide, away));
+    expect(f.state().slides[1].steps).toBeUndefined();
+    expect(lost()).toEqual(["A step of the slide pasted showed something that did not come with it and is not on this page."]);
   });
 
   it("cut alone and pasted once another file is open in the page's place, a slide has no step on what has the same names there", () => {

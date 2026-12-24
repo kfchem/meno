@@ -1300,7 +1300,10 @@ work.meno (zip)
   `pictures`, each by its image's SHA-256 with its place, size and turn
   (docs/PDF.md, step 4a); one cut out of a PDF keeps where it came from
   (`pictures[].from`: the PDF's SHA-256, its page and the box on it;
-  step 4b). Slides are listed in `slides`, in the order a talk shows
+  step 4b); one a workflow's step rendered says, where a slide of the
+  workspace has steps, which entry it is of (`pictures[].entry`: hashes of
+  its atoms with their places, and of its name with its stereoisomer;
+  docs/PRESENTING.md, *Steps*). Slides are listed in `slides`, in the order a talk shows
   them, each by its middle and its size, `around: true` where the page
   about it is shown while it is (docs/PRESENTING.md). A print frame is
   listed among them with its `paper` - its `size`, `a4` or `letter`, and
@@ -1546,7 +1549,8 @@ opens: it is converted to the form this build saves as it is read, once.
   or one before the first, is not read: "it is not a workspace Meno reads".
 - **A field a file may hold or not keeps the form's number**, where a file
   without it means what it always did and is written as it always was: a
-  print frame's `paper`, a slide's `steps` and `change`. There is nothing to
+  print frame's `paper`, a slide's `steps` and `change`, a rendered
+  picture's `entry`. There is nothing to
   convert. An earlier build of the same form opens the file and passes over
   the field; one that knows only an older form does not open it, with the
   field or without, as it opens no file of a newer form.

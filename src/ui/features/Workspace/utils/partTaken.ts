@@ -10,7 +10,7 @@ import { setMembers, structuresOf } from "../workflow/entries";
 import { partsOf } from "../workflow/parts";
 import { relationAtoms } from "../../../../lib/chem/relation";
 import { refPageOf } from "./relations";
-import { namedOn, slideCarried, thingAt } from "../presenting/slideSteps";
+import { slideCarried, stepsWithout, thingAt } from "../presenting/slideSteps";
 
 /** `part` holding the arrows on the atoms `relations`, and no others. */
 function withRelations(part: Drawn, relations: NonNullable<Drawn["relations"]>): Drawn {
@@ -101,12 +101,13 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
     ...(inks.length ? { inks } : {}),
     ...(cycles.length ? { cycles } : {}),
   };
-  // (a slide's steps go with it, on what goes with it; and where they show more, the copy says whose page that is on: pasted there after
-  //  a cut, it has them all again)
+  // (a slide's steps go with it, on what goes with it; and where they show more, the copy says which taking of them it is, and of which
+  //  page: cut by it, and pasted there, it has them all again)
   if (slides.length) {
     const on = placesIn(part, copied3d, state);
     part.slides = slides.map((s) => slideCarried(s, on));
-    if (slides.some((s) => namedOn(s).some((t) => !on(t)))) part.page = state.pageKey;
+    const apart = slides.map((s) => ({ slide: s.id, steps: stepsWithout(s, (t) => !!on(t)) })).filter((x) => x.steps);
+    if (apart.length) part.apart = { taken: crypto.randomUUID(), page: state.pageKey, slides: apart };
   }
   // (a bond between two such ends goes only where it is selected itself; one to an atom that goes, with that atom; an arrow on the atoms
   //  where it is selected itself, or with the atoms it is drawn on)

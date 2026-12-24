@@ -280,6 +280,19 @@ export const stepsLostSaid = (n: number): { title: string; text: string } => ({
       : `${n} steps on slides showed things that are no longer on the page, and nothing has taken their place. Undo brings them back.`,
 });
 
+/** How the page says the steps a slide pasted is without: what they showed did not come with it, and is not where it is pasted. */
+export const stepsNotPastedSaid = (n: number): { title: string; text: string } => ({
+  title: "Slide steps",
+  text:
+    n === 1
+      ? "A step of the slide pasted showed something that did not come with it and is not on this page."
+      : `${n} steps of what was pasted showed things that did not come with it and are not on this page.`,
+});
+
+/** How many of a slide's steps, and of the pairs of its change of slide, name something `has` does not have. */
+export const stepsWithout = (slide: Slide, has: (t: Thing) => boolean): number =>
+  (slide.steps ?? []).filter((s) => !thingsNamed(s).every(has)).length + (slide.change?.pairs ?? []).filter((p) => !(has(p.from) && has(p.into))).length;
+
 /** Of some things of the page `before`, those that `now`, an edit of it, no longer has: a structure, with every atom of it gone. */
 function goneOf(things: readonly Thing[], now: StepPage, before: StepPage): Thing[] {
   const [stood, stands] = [standsOn(before), standsOn(now)];
@@ -510,14 +523,25 @@ export const thingOpened =
 
 /**
  * How a slide cut and pasted on the page it was cut from has its steps: `slide`, as it was on the page, with each thing cut with it by
- * its place among those `copied` (`thingAt`) that `were` pasted, and each left on the page by its own name - which `pasted` then reads:
- * the one that came with it, or the one there still.
+ * its place among those `copied` (`thingAt`) that `were` pasted, and each left on the page by its name there now (`left`) - which
+ * `pasted` then reads: the one that came with it, or the one there still.
  */
-export const slideCut = (slide: Slide, copied: (t: Thing) => ThingAt | null, were: (t: ThingAt) => ThingAt | null): SlideNaming<ThingAt | Thing> =>
+export const slideCut = (slide: Slide, copied: (t: Thing) => ThingAt | null, were: (t: ThingAt) => ThingAt | null, left: (t: Thing) => Thing): SlideNaming<ThingAt | Thing> =>
   slideCarried<ThingAt | Thing>(slide, (t) => {
     const at = copied(t);
-    return (at && were(at)) ?? t;
+    return (at && were(at)) ?? left(t);
   });
+
+/** What a thing of `model` is named by once an atom it was named by is gone: a structure, by the first of the atoms it had there that `has` still has. */
+export function leftNamed(model: Drawing): (t: Thing, has: (t: Thing) => boolean) => Thing {
+  const nameOf = structureNames(model);
+  const atoms = model.atoms.map((a) => a.id);
+  return (t, has) => {
+    if (!("structure" in t) || has(t)) return t;
+    const left = atoms.find((id) => nameOf.get(id) === nameOf.get(t.structure) && has({ structure: id }));
+    return left === undefined ? t : { structure: left };
+  };
+}
 
 /** How the page names what `slideCut` names: what was `pasted` (`thingOpened`), and else by its own name - what is not there any more leaves the steps as they settle. */
 export const thingBack =

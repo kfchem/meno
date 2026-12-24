@@ -261,11 +261,19 @@ list, and are never in a talk, a picture of the page or a print.
   workflow's step run again, or of another of its runs shown; a molecule
   in 3D made again - each stereoisomer, where one becomes several; a
   molecule joined to another as conformers; a ring put again; a label drawn
-  out, or drawn in. A result is told by what it is - the same
-  entry, the same structure - and one no longer the same by its place, where
-  there are as many as before. What nothing stands for - fewer results, or
+  out, or drawn in. What nothing stands for - fewer results, or
   results no longer on the page - leaves the steps, and one notice says how
   many lost something; undo brings them back.
+- **A step is never put on another result than its own.** A result is told
+  by what it is, never by its place among the others, whichever exit of the
+  step it comes out of now: by where its atoms are, as a step that chooses
+  among molecules passes them through; a structure drawn, by the one it came
+  from; else by its name with what it is made of and which stereoisomer it
+  is - R or S, E or Z, an axis, the arrangement round a metal. A rendered
+  picture is told by the molecule it is of. Alike in every respect, results
+  are taken in their order while there are as many as before. Where two fit
+  equally - two poses of one compound, both worked out anew - or nothing
+  does, the step leaves the slide, and the notice says so.
 - **A stack is one thing in a step**, whichever of it is shown: molecules in
   3D, or records drawn flat, that stand in one place. Its step brings what
   is seen there, and nothing of the stack is seen before - turned to another
@@ -280,7 +288,11 @@ list, and are never in a talk, a picture of the page or a print.
   slide copied takes only those of its steps' things that are copied too.
 - A slide cut without what is on it, and pasted on the same page, has all
   its steps again: on the things it left there, and on those pasted with it.
-  Pasted once more, or in another workspace, it is a copy.
+  Pasted once more, or once its cut is undone, it is a copy.
+- Pasted where what its steps showed is not - in another window, on another
+  file opened over the page, or once those things or their slide are
+  deleted - a slide goes without those steps, and the same notice says how
+  many.
 
 ## Text boxes
 
@@ -548,14 +560,26 @@ size: a figure for a paper, a page of a handout, a poster's panel.
   for which, or that nothing does; the steps go over, and those that lost
   something are counted for the notice (`stepsLost`, read as the edit is
   made, never at an undo or a file opened). A step's results are matched in
-  the settling, whichever tool ran it (`workflow/inPlace.ts`).
+  the settling, whichever tool ran it (`workflow/inPlace.ts`): at one level
+  after another, the surest first, each asking that one alone says a thing
+  before and one alone now, among all the step gave, on the page and held
+  off it. What a molecule says is in `workflow/sameEntry.ts`; which
+  stereoisomer it is, from its places, in `lib/chem/configurationIn3d.ts` -
+  not said past 400 atoms, nor where the rules leave a centre undecided, so
+  that such a molecule is told by its places alone.
+- **A rendered picture keeps what tells its entry** (`PictureItem.entry`,
+  written by the run). In a file it is written only where slides have steps;
+  of pictures without it, one whose step's input has not changed since is
+  given it as the file is opened (`renderStep.ts` `picturesOfEntries`).
 - `presenting/stepsOnStacks.ts`: a step on one of a stack, as the talk, the
   numbers on the page and the list take it: what the stack shows.
 - **A slide cut** is remembered with its steps by the page it was cut from
-  (`store/slices/modelSlice.ts` `slidesCut`); its copy says which page that
-  is (`Drawn.page`), and a paste there gives them back (`slideCut`,
-  `thingBack`). The page's name is this window's, and is another once a file
-  is opened in its place.
+  (`store/slices/modelSlice.ts` `slidesCut`); its copy says which taking it
+  is of and from which page (`Drawn.apart`), and a paste there gives them
+  back (`slideCut`, `thingBack`). The document names the taking that last cut
+  slides (`WorkspaceDocument.slidesCut`), so that an undone cut gives nothing
+  back. The page's name is this window's, and is another once a file is
+  opened in its place.
 - **Named by the page's ids in memory, by place in a file** and in a copy:
   a structure by an atom's place, any other by its place in its list
   (`ThingAt`; docs/FILE-IO.md). So a paste names what it pasted.

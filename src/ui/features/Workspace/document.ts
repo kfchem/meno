@@ -114,6 +114,11 @@ export type WorkspaceDocument = {
    * going over to another. Never saved.
    */
   pageId?: number;
+  /**
+   * Which taking of its slides last cut any from it (`Drawn.apart`), so that they have their steps again where they are pasted: its
+   * things have the names they had then, as long as that cut is not undone, and no file's drawing has come in the page's place.
+   */
+  slidesCut?: string;
   style: StyleChoice;
   /**
    * Its styles in 3D, as its drawing style: its primary and its secondary,
@@ -1281,9 +1286,11 @@ export function replaceModel(
   // (the arrows between atoms a MOL or SD file wrote as data on its atoms: arrows again - utils/relations `linksRead`)
   const next = linksRead(given);
   const maxId = idsOf(next).reduce((most, id) => Math.max(most, id || 0), 0);
+  // (nor has a slide cut from it steps on what comes)
+  const { slidesCut: _, ...page } = withoutDrawing(doc);
   return {
     // (the page's slides stay, without the steps of what the file takes the place of: its atoms and arrows may have the same ids)
-    ...withoutDrawing(doc),
+    ...page,
     // (which record each stack of drawings shows is the view's, not the document's)
     // (a structure of several parts whose number holds one piece only - read so from a file - is that piece alone: utils/joinedParts)
     model: joinsSettled({ atoms: unmarked(next.atoms), bonds: next.bonds.slice() }),
@@ -3277,8 +3284,9 @@ export function addTexts(
   const come = held.slice((doc.texts ?? []).length);
   const { left, had } = doc.textsLost?.length ? lostNotHad(doc.textsLost, come) : { left: doc.textsLost, had: [] };
   const out = { ...doc, texts: held, nextTextId: next, ...(left !== doc.textsLost ? { textsLost: left } : {}) };
-  // (a slide's steps on one had again: on the text come)
-  return { doc: putInPlace(out, () => had.map(([was, now]) => ({ was: [{ thing: "text", id: was }], now: [{ thing: "text", id: now }] }))), last };
+  // (a slide's steps on one had again: on the text come, where it lies on the page - come to the column alone, no talk shows it)
+  const lies = new Set(come.flatMap((t) => (t.at ? [t.id] : [])));
+  return { doc: putInPlace(out, () => had.map(([was, now]) => ({ was: [{ thing: "text", id: was }], now: lies.has(now) ? [{ thing: "text", id: now }] : [] }))), last };
 }
 
 /** Of the texts that could not be read, those whose words none of `come` is, `left`: one it is, `had` again, gone - its id, and that of the text come. */

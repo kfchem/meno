@@ -25,7 +25,8 @@ import { collectionHash, setMembers } from "../workflow/entries";
 import { shownIn } from "../workflow/heldView";
 import { pdfBytes } from "../../../../lib/pdf/reader";
 import { readPdfsAt } from "./pdfItems";
-import { placedAgain, slideCarried, slideReplaced, thingAt } from "../presenting/slideSteps";
+import { hasSteps, placedAgain, slideCarried, slideReplaced, thingAt } from "../presenting/slideSteps";
+import { picturesSaved } from "./entryMarks";
 import { anyLeftOut, leftOut, noting, type LeftOut } from "./readNotes";
 import { readStructureMaps, type StructureMap } from "../chem/structureMaps";
 import { pictureBytes, pictureBytesNow } from "../../../../lib/picture/held";
@@ -223,7 +224,8 @@ export function workspaceText(given: Saved, kept: ReadonlySet<string> = new Set(
       ...(shown >= 0 ? { textShown: shown } : {}),
       ...(state.pdfs?.length ? { pdfs: state.pdfs.map(({ id: _id, ...p }) => p) } : {}),
       ...(pdfShown >= 0 ? { pdfShown } : {}),
-      ...(state.pictures?.length ? { pictures: state.pictures } : {}),
+      // (which entry each rendered one is of, only where the slides have steps, which may be on it: utils/entryMarks)
+      ...(state.pictures?.length ? { pictures: picturesSaved(state.pictures, !!state.slides?.some(hasSteps)) } : {}),
       // (the slides, in the talk's order: docs/PRESENTING.md)
       ...(state.slides?.length ? { slides: state.slides.map((s) => slideCarried(s, stepOn)) } : {}),
       // (the shapes, from the back: docs/PRESENTING.md, *Shapes*)

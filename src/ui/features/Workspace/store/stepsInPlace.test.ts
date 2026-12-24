@@ -13,9 +13,10 @@ import { wordsMadeLabel } from "../chem/wordsAsLabel";
 import { addTexts, createWorkspaceDocument, joinMolecules3d, type WorkspaceDocument } from "../document";
 import { shownAt, thingKeys, thingsNamed } from "../presenting/slideSteps";
 import { joined } from "../utils/asConformers";
-import { setMembers } from "../workflow/entries";
+import { setEntries, setMembers } from "../workflow/entries";
 import { addStep, connect, setRan } from "../workflow/model";
 import { placePictures } from "../workflow/renderStep";
+import { entryMark } from "../workflow/sameEntry";
 import { placeResults, ranEmpty, showRun, keepRun, type RunResults, type RunWith } from "../workflow/run";
 import type { DrawnModel, DrawnRecord, Molecule3D, SlideStep, Thing, ThingKind } from "./types";
 
@@ -25,11 +26,20 @@ const of = (thing: ThingKind) => (id: number): Thing => ({ thing, id });
 const mol = of("molecule");
 const pic = of("picture");
 
+const png = { media: "image/png" as const, px: [1, 1] as [number, number] };
+
 /** A molecule of these atoms in a row, each bonded to the next. */
 const row = (els: string, name?: string): Omit<Molecule3D, "id" | "at"> => ({
   atoms: [...els].map((el, i) => ({ el, x: i, y: 0, z: 0 })),
   bonds: [...els].slice(1).map((_, i) => ({ a1: i, a2: i + 1, order: 1 as const })),
   ...(name ? { name } : {}),
+});
+/** Hypofluorous acid of a name, one of its atoms `z` off the others' line: the same atoms and bonds in another shape. */
+const bent = (name: string, z: number) => ({ ...row("HOF", name), atoms: row("HOF").atoms.map((a, i) => (i === 2 ? { ...a, z } : a)) });
+/** Bromochlorofluoromethane without a name, of one hand or the other, its H `off` from where it would be. */
+const hand = (side: 1 | -1, off = 0) => ({
+  atoms: ([["C", 0, 0, 0], ["F", 1, 0, -0.3 * side], ["Cl", -0.5, 1, -0.3 * side], ["Br", -0.5, -1, -0.3 * side], ["H", off, 0, side]] as const).map(([el, x, y, z]) => ({ el, x, y, z })),
+  bonds: [1, 2, 3, 4].map((a2) => ({ a1: 0, a2, order: 1 as const })),
 });
 /** A chain of these atoms drawn, numbered from 1 as a step gives it. */
 const drawn = (els: string, record?: DrawnRecord): DrawnModel =>
@@ -67,6 +77,7 @@ afterEach(() => {
   stop();
   useNotices.setState({ notices: [] });
 });
+const TWO = "2 steps on slides showed things that are no longer on the page, and nothing has taken their place. Undo brings them back.";
 const ONE = "A step on a slide showed something that is no longer on the page, and nothing has taken its place. Undo brings it back.";
 
 /** What every such edit keeps: one undo gives the steps back as they were, a redo as the edit left them, nothing said at either. */
@@ -144,6 +155,11 @@ describe("a step on a thing made again", () => {
     e.doc.edit("add text", (d) => addTexts(d, [{ name: "notes.txt", text: words, at: { x: 0, y: 0 } }] as never).doc);
     andBack(e, [[of("text")(7)]], [[of("text")(8)]]);
     expect(said).toEqual([]);
+    // (its words come to the column alone, on no page: its step goes, said)
+    e.doc.undo();
+    e.doc.edit("add text", (d) => addTexts(d, [{ name: "notes.txt", text: words }]).doc);
+    andBack(e, [[of("text")(7)]], []);
+    expect(said).toEqual([ONE]);
   });
 
   it("goes with the drawing a file's takes the place of, said; what stays on the page keeps its own", () => {
@@ -153,7 +169,7 @@ describe("a step on a thing made again", () => {
     e.put(...steps.map((things) => ({ things })));
     e.state().replaceModel(drawn("NN"));
     andBack(e, steps, [[pic(1)], [of("cycle")(1)]]);
-    expect(said).toEqual(["2 steps on slides showed things that are no longer on the page, and nothing has taken their place. Undo brings them back."]);
+    expect(said).toEqual([TWO]);
   });
 });
 
@@ -193,32 +209,96 @@ describe("a step on what a workflow's step gave", () => {
     expect(said).toEqual([]);
   });
 
-  it("two of one compound: the first on the first, the second on the second", () => {
+  it("two alike in every respect: the first on the first, the second on the second - and on neither, said, once there are more or fewer", () => {
     const e = ran(molecules([row("CO"), row("CO")]));
+    e.run(molecules([row("CO")], [row("CO")]));
+    const now = e.gave().map((t) => [t]);
+    andBack(e, e.was, now);
+    expect(said).toEqual([]);
     e.run(molecules([row("CO"), row("CO"), row("CO")]));
-    const [first, second] = e.gave();
-    andBack(e, e.was, [[first], [second]]);
+    andBack(e, now, []);
+    expect(said).toEqual([TWO]);
+    e.doc.undo();
+    e.run(molecules([row("CO")]));
+    andBack(e, now, []);
+    expect(said).toEqual([TWO, TWO]);
   });
 
-  it("one given stands for one alone: of two alike, one comes again - the other's step goes, said", () => {
+  it("one given stands for one alone: of two by their names, one comes again - the other's step goes, said", () => {
     const e = ran(molecules([row("CO", "a"), row("CO", "b")]));
-    e.run(molecules([row("CO", "a")]));
+    e.run(molecules([row("CO", "b")]));
     andBack(e, e.was, [[e.gave()[0]]]);
     expect(said).toEqual([ONE]);
   });
 
-  it("is on the one at its place, where as many came as before and it is of another compound: its input corrected", () => {
+  it("never by its place: another compound there, or the same atoms and bonds by another name, takes no step over", () => {
     const e = ran(molecules([row("CO", "a"), row("CN", "b")]));
     e.run(molecules([row("CS", "a"), row("CN", "b")]));
-    andBack(e, e.was, e.gave().map((t) => [t]));
+    andBack(e, e.was, [[e.gave()[1]]]);
+    expect(said).toEqual([ONE]);
+    const isomers = ran(molecules([bent("A", 0.1), bent("B", 0.2), bent("C", 0.3)]));
+    isomers.run(molecules([bent("B", 0.2), bent("C", 0.3), bent("D", 0.4), bent("E", 0.5)]));
+    andBack(isomers, isomers.was, isomers.gave().slice(0, 2).map((t) => [t]));
+    expect(said).toEqual([ONE, ONE]);
+  });
+
+  it("as many given in another order, and out of the other exit: each step on its own, by where its atoms are", () => {
+    const poses = [0.1, 0.2, 0.3, 0.4].map((z) => bent("ligand", z));
+    const e = ran(molecules(poses.slice(0, 2), poses.slice(2)));
+    e.run(molecules([poses[2], poses[1], poses[3]], [poses[0]]));
+    const [c, b, d, a] = e.gave();
+    andBack(e, e.was, [[a], [b], [c], [d]]);
     expect(said).toEqual([]);
+  });
+
+  it("worked out anew, its atoms elsewhere: by its name and which stereoisomer it is, where one alone is that - of two poses, neither, said", () => {
+    const e = ran(molecules([hand(1), hand(-1)]));
+    e.run(molecules([hand(-1, 0.05), hand(1, 0.03)]));
+    const [s, r] = e.gave();
+    andBack(e, e.was, [[r], [s]]);
+    expect(said).toEqual([]);
+    const poses = ran(molecules([bent("ligand", 0.1), bent("ligand", 0.2), bent("other", 0.3)]));
+    poses.run(molecules([bent("ligand", 0.15), bent("ligand", 0.25), bent("other", 0.35)]));
+    andBack(poses, poses.was, [[poses.gave()[2]]]);
+    expect(said).toEqual([TWO]);
+    // (one of them where it was: the other's place is no more known than before)
+    const one = ran(molecules([bent("ligand", 0.1), bent("ligand", 0.2)]));
+    one.run(molecules([bent("ligand", 0.25), bent("ligand", 0.1)]));
+    andBack(one, one.was, [[one.gave()[1]]]);
+    expect(said).toEqual([TWO, ONE]);
+  });
+
+  it("two of one name and stereoisomer, each made from a structure of its own: by what it was made from", () => {
+    const from = (id: string, z: number) => ({ ...bent("ligand", z), madeOf: [`structure:${id}`] });
+    const e = ran(molecules([from("x", 0.1), from("y", 0.2)]));
+    e.run(molecules([from("y", 0.25), from("x", 0.15)]));
+    const [y, x] = e.gave();
+    andBack(e, e.was, [[x], [y]]);
+    expect(said).toEqual([]);
+  });
+
+  it("one compound's conformers split between the exits: on those out of the same exit, while they have one in common", () => {
+    /** A compound, its conformers told by a bend each. */
+    const of = (...zs: number[]) => ({ ...bent("ligand", zs[0]), conformerSet: true, frames: zs.slice(1).map((z) => bent("ligand", z).atoms.flatMap((a) => [a.x, a.y, a.z])) });
+    const e = ran(molecules([of(0.1, 0.2, 0.3)]));
+    e.run(molecules([of(0.1)], [of(0.2, 0.3)]));
+    andBack(e, e.was, [[e.gave()[0]]]);
+    e.put({ things: [e.gave()[0]] }, { things: [e.gave()[1]] });
+    const was = e.named();
+    e.run(molecules([of(0.1, 0.2)], [of(0.3)]));
+    andBack(e, was, e.gave().map((t) => [t]));
+    expect(said).toEqual([]);
+    // (none in common: worked out anew, which of the two is which is not known)
+    e.run(molecules([of(0.6, 0.7)], [of(0.8)]));
+    expect(e.named()).toEqual([]);
+    expect(said).toEqual([TWO]);
   });
 
   it("goes where nothing given stands for it, said once; and nothing is said where the chemist takes a result away", () => {
     const e = ran(molecules([row("CO", "a"), row("CN", "b"), row("CS", "c")]));
     e.run(molecules([row("CN", "b")]));
     andBack(e, e.was, [[e.gave()[0]]]);
-    expect(said).toEqual(["2 steps on slides showed things that are no longer on the page, and nothing has taken their place. Undo brings them back."]);
+    expect(said).toEqual([TWO]);
     e.state().removeMolecule3d((e.gave()[0] as { id: number }).id);
     expect(e.named()).toEqual([]);
     expect(said.length).toBe(1);
@@ -263,20 +343,35 @@ describe("a step on what a workflow's step gave", () => {
     expect(said).toEqual([ONE]);
   });
 
-  it("is on the picture of the same entry, rendered again", () => {
+  it("is on the picture of the same entry, rendered again: one taken out, another order, its molecule moved - never by the picture's place", () => {
+    const [a, b, c] = [hand(1), hand(-1), row("CO", "c")].map((m, i) => ({ ...m, id: i + 1, at: { x: 0, y: 0 } }));
     const e = editor();
     e.doc.edit("add step", (d) => addStep(d, "render", 0, 0));
     let k = 0;
-    const render = (n: number) =>
-      e.doc.edit("render picture", (d) => setRan(placePictures(d, d.steps![0], Array.from({ length: n }, (_, i) => ({ picture: { name: `Render 1.${i + 1}.png`, sha256: `${++k}`.padStart(64, "0"), media: "image/png" as const, px: [4, 4] as [number, number] }, size: [4, 4] as const }))), 1, { at: k, ok: true, said: "", input: "", kind: "render" }));
-    render(2);
-    const was: Thing[][] = [[pic(1)], [pic(2)]];
+    /** The entries of these rendered, a picture of each, named as the step names them. */
+    const render = (...ms: Molecule3D[]) =>
+      e.doc.edit("render picture", (d) => setRan(placePictures(d, d.steps![0], setEntries(ms, "molecules").map((entry, i) => ({ picture: { ...png, name: `Render 1.${i + 1}.png`, sha256: `${++k}`.padStart(64, "0"), entry: entryMark(entry) }, size: [2, 2] }))), 1, { at: k, ok: true, said: "", input: `${k}`, kind: "render" }));
+    render(a, b, c);
+    const was: Thing[][] = [[pic(1)], [pic(2)], [pic(3)]];
     e.put(...was.map((things) => ({ things })));
-    render(3);
-    andBack(e, was, [[pic(3)], [pic(4)]]);
-    render(1);
-    andBack(e, [[pic(3)], [pic(4)]], [[pic(6)]]);
+    render(b, c);
+    andBack(e, was, [[pic(4)], [pic(5)]]);
     expect(said).toEqual([ONE]);
+    render(c, { ...b, id: 9, atoms: hand(-1, 0.05).atoms }, a);
+    andBack(e, [[pic(4)], [pic(5)]], [[pic(7)], [pic(6)]]);
+    // (two poses of one compound, both moved: each is of the molecule on the page it was of)
+    const [p, q] = [bent("ligand", 0.1), bent("ligand", 0.2)].map((m, i) => ({ ...m, id: 20 + i, at: { x: 0, y: 0 } }));
+    render(p, q);
+    expect(said).toEqual([ONE, TWO]);
+    e.put({ things: [pic(9)] }, { things: [pic(10)] });
+    render({ ...q, atoms: bent("", 0.3).atoms }, { ...p, atoms: bent("", 0.4).atoms });
+    andBack(e, [[pic(9)], [pic(10)]], [[pic(12)], [pic(11)]]);
+    expect(said).toEqual([ONE, TWO]);
+    // (one that does not say what it is of: on none, said)
+    e.doc.edit("page", (d) => ({ ...d, pictures: d.pictures!.map(({ entry: _, ...x }) => x) }));
+    render(p, q);
+    expect(e.named()).toEqual([]);
+    expect(said).toEqual([ONE, TWO, TWO]);
   });
 
   it("a talk brings the result given again at the click that brought the one before", () => {
@@ -325,5 +420,78 @@ describe("Enumerate, run again from its card", () => {
     expect(made().length).toBe(2);
     expect(shown()).toEqual(compounds.slice(0, 2));
     expect(said.length).toBe(1);
+  }, 60000);
+});
+
+describe("a Filter, run again from its card", () => {
+  const score = (value: number) => ({ score: { value, unit: "none" as const, status: "computed" as const } });
+  /** A page with these molecules and drawings in a set, a Filter of it run with `conditions`, and a slide's step on each of what it gave. */
+  async function filtered(page: Partial<WorkspaceDocument>, conditions: string) {
+    vi.useRealTimers();
+    const e = editor(page);
+    const set = e.state().addSet({ x0: -60, y0: -30, x1: 60, y1: 30 });
+    const step = e.state().addStep("filter", "meno", 150, 0);
+    const run = async (now: string) => {
+      e.state().updateStep(step, { options: { conditions: now, match: "all" } } as never);
+      await e.state().runStep(step);
+    };
+    e.state().connect({ set }, step);
+    await run(conditions);
+    const gave = (exit?: string) =>
+      e.state().sets.filter((b) => b.made?.step === step && (!exit || b.made.exit === exit)).flatMap((b) => {
+        const own = setMembers(e.doc.getState(), b);
+        return [...own.structures.map((s): Thing => ({ structure: s[0] })), ...own.molecules.map(mol)];
+      });
+    e.put(...gave().map((t) => ({ things: [t] })));
+    return { ...e, run, gave };
+  }
+  const on = (ms: Omit<Molecule3D, "id" | "at">[]) => ({ molecules3d: ms.map((m, i) => ({ ...m, id: i + 1, at: { x: 20 * i - 30, y: 0 } })), nextMolecule3dId: ms.length + 1 });
+  /** What each step is on, as `of` tells a molecule. */
+  const shown = (e: Editor, of: (m: Molecule3D) => unknown) => e.named().map(([t]) => of(e.state().molecules3d.find((m) => m.id === (t as { id: number }).id)!));
+
+  it("two hands without names: one taken out of what comes in, the other keeps its own step", async () => {
+    const e = await filtered(on([{ ...hand(1), properties: [score(1)] }, { ...hand(-1), properties: [score(2)] }]), "score \u2265 1");
+    const side = (m: Molecule3D) => m.atoms[4].z;
+    expect(shown(e, side)).toEqual([1, -1]);
+    // (the condition turned round: they change exits)
+    await e.run("score \u2264 1");
+    await e.run("score \u2265 2");
+    expect(shown(e, side)).toEqual([1, -1]);
+    expect(said).toEqual([]);
+    const was = e.named();
+    e.state().removeMolecule3d(1);
+    await e.run("score \u2265 1");
+    andBack(e, was, [e.gave()]);
+    expect(shown(e, side)).toEqual([-1]);
+    expect(said).toEqual([ONE]);
+  }, 60000);
+
+  it("three poses of one name: another condition, and each step is on its own pose, whichever exit that is in", async () => {
+    const zs = [0.1, 0.2, 0.3];
+    const e = await filtered(on(zs.map((z, i) => ({ ...bent("ligand", z), properties: [score(i + 1)] }))), "score \u2265 1");
+    const was = e.named();
+    const pose = (m: Molecule3D) => m.atoms[2].z;
+    expect(shown(e, pose)).toEqual(zs);
+    await e.run("score \u2265 2");
+    expect(e.gave("out").length).toBe(2);
+    const [b, c, a] = e.gave();
+    andBack(e, was, [[a], [b], [c]]);
+    expect(shown(e, pose)).toEqual(zs);
+    expect(said).toEqual([]);
+  }, 60000);
+
+  it("one compound drawn twice: one of the two taken out, the other keeps its own step", async () => {
+    const twice = [drawn("CCO"), drawn("CCO")].map((m, k) => ({ atoms: m.atoms.map((a) => ({ ...a, id: a.id + 10 * k, x: a.x + 20 * k - 10 })), bonds: m.bonds.map((b) => ({ ...b, id: b.id + 10 * k, a: b.a + 10 * k, b: b.b + 10 * k })) }));
+    const e = await filtered({ model: { atoms: twice.flatMap((m) => m.atoms), bonds: twice.flatMap((m) => m.bonds) } }, "score \u2265 1");
+    const was = e.named();
+    expect(was.length).toBe(2);
+    e.state().setSel({ atoms: new Set([1, 2, 3]), bonds: new Set() });
+    e.state().deleteSelection();
+    await e.run("score \u2265 1");
+    expect(e.gave().length).toBe(1);
+    andBack(e, was, [e.gave()]);
+    // (the second step's: the first was on the one taken out)
+    expect(e.state().slides[0].steps!.map((s) => s.id)).toEqual([2]);
+    expect(said).toEqual([ONE]);
   }, 60000);
 });

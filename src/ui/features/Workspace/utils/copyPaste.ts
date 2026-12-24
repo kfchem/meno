@@ -40,6 +40,7 @@ import { readWorkflow } from "../workflow/saved";
 import { partsBounds } from "../workflow/parts";
 import { readPdfsAt } from "./pdfItems";
 import { placedAgain, slideReplaced, slideStepsRead } from "../presenting/slideSteps";
+import { entryMarkOf } from "./entryMarks";
 import { pdfBounds, POINT, pointFor } from "../../../../lib/pdf/layout";
 import { drawnSheetBox } from "./textSheets";
 import { greatest, least } from "../../../../lib/chem/lists";
@@ -237,7 +238,7 @@ export function recordText(part: Drawn): string {
     ...(part.molecules3d?.length ? { molecules3d: part.molecules3d } : {}),
     ...(hasFlow(part) ? { flow: part.flow } : {}),
     ...(part.pictures?.length ? { pictures: part.pictures } : {}),
-    ...(part.slides?.length ? { slides: part.slides, ...(part.page ? { page: part.page } : {}) } : {}),
+    ...(part.slides?.length ? { slides: part.slides, ...(part.apart ? { apart: part.apart } : {}) } : {}),
     ...(part.shapes?.length ? { shapes: part.shapes } : {}),
     ...(part.inks?.length ? { inks: part.inks } : {}),
     ...(part.cycles?.length ? { cycles: part.cycles } : {}),
@@ -376,7 +377,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     flow?: unknown;
     pictures?: unknown;
     slides?: unknown;
-    page?: unknown;
+    apart?: unknown;
     shapes?: unknown;
     inks?: unknown;
     cycles?: unknown;
@@ -481,6 +482,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     const read = relationRead(v);
     return read && relationAtoms(read, page) ? read : null;
   }, "push", at.relation);
+  const apart = apartOf(r.apart);
   // (slides where their place and size read, in their order; a print frame with its paper, where that reads as one - its size
   //  the paper's, as it was written; and a slide's steps, on the things that read - those on a PDF or a text by its place in the
   //  file's list yet, which is read apart)
@@ -587,7 +589,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     ...(molecules3d.length ? { molecules3d } : {}),
     ...(flow ? { flow } : {}),
     ...(pictures.length ? { pictures } : {}),
-    ...(slides.length ? { slides, ...(typeof r.page === "string" ? { page: r.page } : {}) } : {}),
+    ...(slides.length ? { slides, ...(apart ? { apart } : {}) } : {}),
     ...(shapes.length ? { shapes } : {}),
     ...(cycles.length ? { cycles } : {}),
     ...(inks.length ? { inks } : {}),
@@ -676,6 +678,17 @@ function marksRead(v: unknown, length: number): WordsMark[] {
   return marksOf(stylesOf(length, read));
 }
 
+/** Which taking of a page's slides a copy is, where their steps show things it does not carry (`Drawn.apart`), as far as it reads. */
+function apartOf(v: unknown): Drawn["apart"] | null {
+  const a = v as { taken?: unknown; page?: unknown; slides?: unknown } | null | undefined;
+  if (!a || typeof a.taken !== "string" || typeof a.page !== "string" || !Array.isArray(a.slides)) return null;
+  const slides = a.slides.flatMap((x) => {
+    const s = x as { slide?: unknown; steps?: unknown } | null;
+    return Number.isInteger(s?.slide) && Number.isInteger(s?.steps) && (s!.steps as number) > 0 ? [{ slide: s!.slide as number, steps: s!.steps as number }] : [];
+  });
+  return slides.length ? { taken: a.taken, page: a.page, slides } : null;
+}
+
 /** A picture as a record or a workspace carries it, as far as it reads: what it is known by, what it is, its size in pixels, where it lies, how large and how turned. */
 function readPicture(v: unknown): PictureItem | null {
   const p = v as Partial<PictureItem> | null;
@@ -684,6 +697,7 @@ function readPicture(v: unknown): PictureItem | null {
   if (!Array.isArray(p.px) || p.px.length !== 2 || !p.px.every((n) => isNum(n) && n > 0)) return null;
   if (!isNum(p.x) || !isNum(p.y) || !isNum(p.w) || !isNum(p.h) || p.w <= 0 || p.h <= 0) return null;
   const from = pictureFromOf(p.from);
+  const entry = entryMarkOf(p.entry);
   return {
     id: p.id,
     name: p.name.slice(0, 260),
@@ -696,6 +710,7 @@ function readPicture(v: unknown): PictureItem | null {
     h: p.h,
     ...(isNum(p.turn) && p.turn ? { turn: p.turn } : {}),
     ...(from ? { from } : {}),
+    ...(entry ? { entry } : {}),
     // (a film on a transparent background: where its alpha lies, and its film with transparency)
     ...(p.media === "video/mp4" && isMatte(p.matte) ? { matte: p.matte } : {}),
     ...(p.media === "video/mp4" && typeof p.forSlides === "string" && /^[0-9a-f]{64}$/.test(p.forSlides) ? { forSlides: p.forSlides } : {}),

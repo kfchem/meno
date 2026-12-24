@@ -41,6 +41,7 @@ import { partOf } from "../../chem/cleanUp";
 import { entryOfSet, compoundLetter, numberingOf, frameXyz, framesOf, madeFrom, recordNumber, setEntries, structureLineage, TAKEN_AT_THE_EDIT, skeletonEntries, skeletonsRefused, whenDrawnKnown, type DrawnEntry, type SetEntry } from "../../workflow/entries";
 import { convergedOf, heldWhy } from "../../workflow/converged";
 import { runTook } from "../../workflow/runTime";
+import { entryMark } from "../../workflow/sameEntry";
 import { skeletonWhy } from "../../../../../lib/chem/skeleton";
 import { conformersSought, conformersSoughtOf, roundsAsked, soughtNumber, soughtRefusalOf } from "../../../../../lib/chem/conformersSought";
 import type { Conformers } from "../../../../../lib/roles/client";
@@ -73,7 +74,7 @@ import { progressOf, SCENE } from "../../render/renders";
 import { renderScene } from "../../render/renderScene";
 import { style3dOf } from "../../style3dOf";
 import { holdPicture } from "../../../../../lib/picture/held";
-import { entryCarried, picturesSaid, placePictures, type Rendered } from "../../workflow/renderStep";
+import { entryCarried, picturesSaid, placePictures, renderEntries, type Rendered } from "../../workflow/renderStep";
 import { NOMINAL_BOND_LENGTH } from "../../../../../lib/chem/acs";
 
 type SetState = StoreApi<EditorState>["setState"];
@@ -1754,7 +1755,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     const step = stepOf(d, id)!;
     const key = inputKey(d, step, plugin.id);
     const input = inputOf(d, id)!;
-    const entries = input.holds === "structures" ? [] : setEntries(input.molecules, input.holds);
+    const entries = renderEntries(d, id);
     if (!entries.length) return void fail(id, "Nothing came in", at, key);
     const options: OptionValues = stepValues(step, plugin.id);
     // (a look or studio set that no plugin added brings now is refused before anything runs: never the first in its place, unsaid)
@@ -1805,6 +1806,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       return void fail(id, `It could not be started: ${message(e)}`, at, key);
     }
     if (gone(id)) return forgetStarted(jobs);
+    taken.set(id, { at, entries, holds: input.holds });
     doc.amend((x) => setRunning(x, id, { at, input: key, options, jobs, kind: step.kind }), { unsaved: true });
     set((prev) => ({ ...prev, jobsSeen: { ...prev.jobsSeen, ...Object.fromEntries(jobs.map((j): [string, JobSeen] => [j.id, { state: "waiting", created: at }])) } }));
     void lookAtJobs();
@@ -1815,9 +1817,10 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
    * A Render step's jobs ended: the picture each made read, and - where
    * any was made - put in the step's result set, a set of pictures, in
    * place of those it held, with what it did, as one edit; why not, where
-   * none was.
+   * none was. Each keeps which of the entries that came in (`came`) it is of
+   * (workflow/sameEntry).
    */
-  async function finishRender(id: number, run: StepRunning, records: readonly (Job | null)[], by: string, plugin: PythonPlugin | undefined, ran: Omit<StepRan, "ok" | "said">) {
+  async function finishRender(id: number, run: StepRunning, records: readonly (Job | null)[], by: string, plugin: PythonPlugin | undefined, came: readonly SetEntry[], ran: Omit<StepRan, "ok" | "said">) {
     const client = plugin ? await pluginClient(plugin).catch(() => null) : null;
     const { theirs } = renderChoices("render", run.options);
     const made: Rendered[] = [];
@@ -1848,6 +1851,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
           continue;
         }
         const name = `Render ${id}.${k + 1}.png`;
+        const entry = came[j.entries[0]];
         // (held as it is: a render's PNG, no camera's turn to read)
         const held = await holdPicture(await readFile(await join(await jobFolder(j.id), file)));
         if (!held) {
@@ -1856,7 +1860,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
         }
         // (as large as its molecules are drawn; where that was not kept, its pixels' shape, ten bonds wide)
         const size = j.size ?? [10 * NOMINAL_BOND_LENGTH, (10 * NOMINAL_BOND_LENGTH * held.height) / held.width];
-        made.push({ picture: { name, sha256: held.sha256, media: held.media, px: [held.width, held.height] }, size });
+        made.push({ picture: { name, sha256: held.sha256, media: held.media, px: [held.width, held.height], ...(entry ? { entry: entryMark(entry) } : {}) }, size });
       } catch (e) {
         whys.push(message(e));
       }
@@ -2037,7 +2041,11 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       }
       // (Render's: pictures, beside the step - no set)
       if (kind === "render") {
-        await finishRender(id, run, records, by, plugin, { at: run.at, input: run.input, took, jobs: ids, ...as });
+        // (what came in when it started; opened again, what comes in now, where it is still that)
+        const snap = taken.get(id)?.at === run.at ? taken.get(id)!.entries : null;
+        taken.delete(id);
+        const came = snap ?? (inputKey(d, { ...step, options: run.options }, by) === run.input ? renderEntries(d, id) : []);
+        await finishRender(id, run, records, by, plugin, came, { at: run.at, input: run.input, took, jobs: ids, ...as });
         return close();
       }
       // (what came in when it started, as it was taken then; opened again, what comes in now, where it is still what came in - its options aside, which may change as it runs)

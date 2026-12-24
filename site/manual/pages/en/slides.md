@@ -22,9 +22,9 @@ What is on a slide can come one thing after another. A step says what comes or g
 - Click a step to choose what it is on. What is chosen on the page lights its steps in the list.
 - *Add a step for what is selected*, at the foot of the list, does what *Add a step* on the right-click menu does.
 - While the list is open, each thing with a step has the number of its click beside it on the page: on a disc where it comes, in a ring where it goes. The numbers show neither in the talk nor in any picture of the page.
-- Delete a thing and it leaves its steps; undo brings both back. A thing made again - a 3D structure, or a workflow step's results - keeps its steps. If nothing takes its place, such as when a workflow step gives fewer results than before, a mark at the top right says how many steps lost something.
+- Delete a thing and it leaves its steps; undo brings both back. A thing made again - a 3D structure, or a workflow step's results - keeps its steps. If nothing takes its place, such as when a workflow step gives fewer results than before, or results that cannot be told apart, a mark at the top right says how many steps lost something.
 - Molecules in one stack count as one thing in a step: the step brings whichever of them the stack shows.
-- A slide copied together with what is on it keeps its steps in the copy. A slide cut by itself has its steps again when you paste it on the same page.
+- A slide copied together with what is on it keeps its steps in the copy. A slide cut by itself has its steps again when you paste it on the same page. Where what a step showed is not on the page you paste on, the slide comes without that step, and the same mark says so.
 
 ## Presenting {#presenting}
 

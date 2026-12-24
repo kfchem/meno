@@ -52,7 +52,7 @@ function changedKeys(before: Readonly<Record<string, unknown>> | undefined, afte
 
 /** What of a page is judged below, kind by kind; and what is not the drawing's at all - the conversations, what is not saved, the counters of ids. */
 const JUDGED = new Set(["model", "arrows", "pluses", "relations", "captions", "sets", "steps", "wires", "molecules3d", "pictures", "texts", "pdfs", "aromaticRings", "ringFills", "slides"]);
-const NOT_THE_PAGE = new Set(["conversations", "expanded", "pageId"]);
+const NOT_THE_PAGE = new Set(["conversations", "expanded", "pageId", "slidesCut"]);
 
 /**
  * Whether going from `before` to `after` changes anything outside the reach of `scope` (as `before` holds it): an atom or bond not of
