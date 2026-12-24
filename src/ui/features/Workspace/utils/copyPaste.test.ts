@@ -189,6 +189,29 @@ describe("molecules in 3D on the clipboard", () => {
     expect(back?.molecules3d).toEqual([water3d]);
   });
 
+  it("keep what is chosen to be seen of a PDB entry's chains, in each look; what does not read of it is as the look has it, and said", () => {
+    const entry = {
+      ...water3d,
+      atoms: [0, 1, 2].map((k) => ({ el: "C", x: 3.8 * k, y: 0, z: 0 })),
+      bonds: [],
+      frames: undefined,
+      frame: undefined,
+      measures: undefined,
+      biopolymer: { names: ["CA", "CA", "CA"], residueOf: [0, 1, 2], residues: [1, 2, 3].map((seq) => ({ name: "ALA", chain: "A", seq, iCode: "", standard: true })), structure: [null, null, null] },
+    };
+    const back = (chainsDrawn?: unknown) => readRecord(recordText({ atoms: [], bonds: [], molecules3d: [{ ...entry, ...(chainsDrawn ? { chainsDrawn } : {}) } as never] }))!;
+    const said = { primary: { ribbon: false, residues: { shown: [1] } }, secondary: { ribbon: true } };
+    expect(back(said).molecules3d![0].chainsDrawn).toEqual(said);
+    expect(back(said).leftOut).toBeUndefined();
+    // (an entry saved before any could be chosen: as it was, and nothing said)
+    expect("chainsDrawn" in back().molecules3d![0]).toBe(false);
+    expect(back().leftOut).toBeUndefined();
+    const some = back({ primary: { ribbon: "no" }, secondary: { ribbon: true } });
+    expect(some.molecules3d![0].chainsDrawn).toEqual({ secondary: { ribbon: true } });
+    expect(some.leftOut).toEqual({ chainsDrawn: 1 });
+    expect("chainsDrawn" in back("all").molecules3d![0]).toBe(false);
+  });
+
   it("are left out of a record where they do not read, not the rest", () => {
     const text = JSON.stringify({
       ...JSON.parse(recordText({ atoms: [], bonds: [], molecules3d: [water3d] })),
@@ -315,18 +338,22 @@ describe("pastePlace", () => {
 });
 
 describe("an arrow in a record", () => {
-  it("keeps its kind, heads, dashes, weight, corners and colour - only what Meno knows of each", () => {
+  it("keeps its kind, heads, longer line, dashes, weight, corners and colour - only what Meno knows of each", () => {
     const record = recordText({
       atoms: [{ id: 1, x: 0, y: 0, r: 0.9, el: "C" }],
       bonds: [],
       arrows: [
         { id: 1, x: 3, y: 0, angle: 0, length: 4, kind: "retrosynthetic", heads: 2, dash: true, weight: "thin", corners: [{ along: 0.3, across: 1 }], color: "#c44848" },
-        { id: 2, x: 3, y: 5, angle: 0, length: 4, kind: "sideways" as never, heads: 3 as never, weight: "heavy" as never, corners: [{ along: "x" } as never], color: "red" },
+        { id: 2, x: 3, y: 5, angle: 0, length: 4, kind: "sideways" as never, heads: 3 as never, longer: "sideways" as never, weight: "heavy" as never, corners: [{ along: "x" } as never], color: "red" },
+        { id: 3, x: 3, y: 8, angle: 0, length: 4, kind: "equilibrium", full: true, longer: "backward" },
+        { id: 4, x: 3, y: 9, angle: 0, length: 4, kind: "dipole" },
       ],
     });
     const read = readRecord(record)!;
     expect(read.arrows![0]).toMatchObject({ kind: "retrosynthetic", heads: 2, dash: true, weight: "thin", corners: [{ along: 0.3, across: 1 }], color: "#c44848" });
     expect(read.arrows![1]).toEqual({ id: 2, x: 3, y: 5, angle: 0, length: 4 });
+    expect(read.arrows![2]).toEqual({ id: 3, x: 3, y: 8, angle: 0, length: 4, kind: "equilibrium", full: true, longer: "backward" });
+    expect(read.arrows![3]).toEqual({ id: 4, x: 3, y: 9, angle: 0, length: 4, kind: "dipole" });
   });
 });
 
@@ -336,7 +363,7 @@ describe("an arrow in a record", () => {
 describe("a record with what is no entry in its lists", () => {
   const STRAYS: unknown[] = [null, 0, 7, "", "C", [], [1, 2], true];
   const ink = { pen: "pen", strokes: [{ points: [0, 0, 0.5, 1, 1, 0.5] }] };
-  // (a cyclopropane, its ring filled, an electron-pushing arrow on it - and one of everything else a record carries)
+  // (a cyclopropane, its ring filled and with a circle, an electron-pushing arrow on it - and one of everything else a record carries)
   const WHOLE = {
     format: "meno-structure",
     version: 2,
@@ -352,6 +379,7 @@ describe("a record with what is no entry in its lists", () => {
     ],
     relations: [{ id: 1, kind: "electrons", ends: [{ atom: 1 }, { bond: 12 }] }],
     ringFills: { "1-2-3": "#ff0000" },
+    aromaticRings: { "1-2-3": true },
     arrows: [{ id: 1, x: 6, y: 0, angle: 0, length: 2, corners: [{ along: 0.5, across: 0.2 }] }],
     pluses: [{ id: 1, x: -3, y: 0 }],
     captions: [{ id: 1, x: 6, y: 1, text: "heat", marks: [{ from: 0, to: 2, bold: true }] }],
@@ -409,6 +437,7 @@ describe("a record with what is no entry in its lists", () => {
     expect([d.molecules3d, d.molecules3d![0].measures, d.molecules3d![0].made?.how, d.pictures, d.slides, d.shapes, d.inks].map((l) => l?.length)).toEqual([1, 1, 1, 1, 1, 1, 1]);
     expect([d.flow?.sets, d.flow?.steps, d.flow?.wires, d.pdfs, d.pdfs?.[0].placed, d.pdfs?.[0].inks, d.sheets].map((l) => l?.length)).toEqual([1, 1, 1, 1, 1, 1, 1]);
     expect(d.ringFills).toEqual({ "1-2-3": "#ff0000" });
+    expect(d.aromaticRings).toEqual({ "1-2-3": true });
   });
 
   it("reads round it in any list of entries: it is left out, and what reads is read as before", () => {

@@ -307,9 +307,35 @@ describe("look at one thing", () => {
     expect(inScope(store.getState(), scope())).toMatchObject({ set: [set], step: [step] });
     expect(rows.shows).toEqual([`set:${set}`, "structure:30"]);
     expect(rows.svg).toBe(await pointedAt(store, 30));
-    expect(await lookSvg(store.getState(), scope(), { names: false, id: `step:${step}` })).toEqual({ why: `step:${step} is not drawn in a picture: read it` });
+    expect(await lookSvg(store.getState(), scope(), { names: false, id: `step:${step}` })).toEqual({ why: "A step is not drawn in a picture: read it" });
     const link = store.getState().addLink({ atom: 3 }, { atom: 6 });
-    expect(await lookSvg(store.getState(), scope(), { names: false, id: `relation:${link}` })).toEqual({ why: "An arrow between atoms is drawn with its structure: ask for structure:1" });
+    expect(await lookSvg(store.getState(), scope(), { names: false, id: `relation:${link}` })).toEqual({ why: 'An arrow between atoms is drawn with its structure. Ask for the structure: {"id": "structure:1"}' });
+    const [on] = store.getState().addOrbitals("p", [{ atom: 3 }]);
+    expect(await lookSvg(store.getState(), scope(), { names: false, id: `relation:${on}` })).toEqual({ why: 'An orbital on an atom or a bond is drawn with its structure. Ask for the structure: {"id": "structure:1"}' });
+  });
+
+  it("draws an orbital on no atom or bond: with what lies in the frame, alone in it, and by its name - one outside the frame never", async () => {
+    const { doc, store, scope } = crowded();
+    const near = store.getState().putOrbital("p", { at: { x: 30, y: 20 } })!;
+    const far = store.getState().putOrbital("p", { at: { x: 300, y: 20 } })!;
+    // (a selection of the person's own is no part of it: neither drawn nor said)
+    store.getState().selectPushes([far]);
+    const whole = await lookSvg(store.getState(), scope(), { names: false });
+    if ("why" in whole) throw new Error(whole.why);
+    expect(whole.shows).toContain(`relation:${near}`);
+    expect(whole.shows).not.toContain(`relation:${far}`);
+    const one = await lookSvg(store.getState(), scope(), { names: false, id: `relation:${near}` });
+    if ("why" in one) throw new Error(one.why);
+    expect(one.shows).toEqual([`relation:${near}`]);
+    store.getState().selectPushes([near]);
+    expect(one.svg).toBe(await seenDrawingSvg(partTaken({ ...store.getState(), hovered: { atomId: null, bondId: null } })!.part, store.getState(), styleOf(store.getState().docStyle), true));
+    expect(await lookSvg(store.getState(), scope(), { names: false, id: `relation:${far}` })).toEqual({ why: NO_SUCH });
+    // (the frame holding nothing else)
+    doc.edit("the rest away", (d) => ({ ...d, model: { atoms: [], bonds: [] }, arrows: [], pluses: [], captions: [], sets: [], steps: [], relations: d.relations!.filter((r) => r.id === near) }));
+    const alone = await lookSvg(store.getState(), scope(), { names: false });
+    if ("why" in alone) throw new Error(alone.why);
+    expect(alone.shows).toEqual([`relation:${near}`]);
+    expect(alone.svg).toBe(one.svg);
   });
 
   it("names the atoms of the one thing alone, and says what it is a picture of", async () => {

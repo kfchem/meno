@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { stepsOf } from "../../testing/steps";
 import { ABBREVIATIONS } from "./abbreviations";
 import { aromaticRefusal, kekulized } from "./kekulize";
 import { COUNTER_IONS, LIGANDS } from "./ligands";
@@ -141,13 +142,18 @@ describe("a biaryl written with no bond symbol between its rings", () => {
     expect(between("c1ccc2c(c1)C=C2", 6, 7)).toBe(2);
   });
 
-  it("reads a long chain of rings joined so in time that grows with its length, not faster", () => {
+  it("reads a long chain of rings joined so in work that grows with its length, not faster", () => {
     // (poly(p-phenylene), 60 rings - 360 atoms, two such chains in one text: each ring its own)
-    const chain = "c1ccc(cc1)" + "c1ccc(cc1)".repeat(58) + "c1ccccc1";
-    const t = performance.now();
-    const r = readSmiles(`${chain}.${chain}`);
-    expect(performance.now() - t).toBeLessThan(200);
+    const chains = (n: number) => {
+      const chain = "c1ccc(cc1)".repeat(n - 1) + "c1ccccc1";
+      return `${chain}.${chain}`;
+    };
+    const r = readSmiles(chains(60));
     expect(r.bonds.filter((b) => b.order === 1)).toHaveLength(2 * 59);
+    // (counted, not timed - the reader's look-ups and array calls: 58 065 steps, and 116 145 at twice the rings; seen to fail with the
+    //  rings looked for again at each bond between two)
+    const steps = (n: number) => stepsOf(() => void readSmiles(chains(n)));
+    expect(steps(120) / steps(60)).toBeLessThan(2.2);
   });
 
   it("keeps each ring its own where the bond between them closes a ring that is not aromatic - fluorene's, through its CH2", () => {

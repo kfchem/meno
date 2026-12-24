@@ -242,6 +242,17 @@ export function tiedCaptionsSettled<T extends Page>(next: T, before: Page | unde
   return changed ? { ...next, captions: out } : next;
 }
 
+/**
+ * `next` - `before` with what a cut took gone - with the words that would go with their structure, though the cut did not take them, left
+ * where they stand, free: of a structure cut in part whose rest goes too, a methanol's O, the number is not on the clipboard.
+ */
+export function wordsNotCutFreed<T extends Page>(next: T, before: Page): T {
+  const settled = tiedCaptionsSettled(next, before).captions;
+  if (!next.captions || settled?.length === next.captions.length) return next;
+  const kept = new Set(settled?.map((c) => c.id));
+  return { ...next, captions: next.captions.map((c) => (kept.has(c.id) ? c : (({ of: _of, number: _number, ...free }) => free)(c))) };
+}
+
 /** Where the words `c` go as their structure goes from the atoms `wasIds` of `before` to the atoms `nowIds` of `next`. */
 function placeKept(c: Caption, before: Page, next: Page, wasIds: ReadonlySet<number>, nowIds: ReadonlySet<number>, atomsWere: ReadonlyMap<number, Atom>, atomsNow: ReadonlyMap<number, Atom>): Pt {
   // (the same atoms, drawn alike, each moved the same way - a move: the words with them, by just as much)

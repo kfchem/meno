@@ -239,6 +239,7 @@ function listed(t: MenuTarget, extra: Partial<Parameters<typeof PartMenu>[0]>) {
       onRunStep={none}
       onStepOptions={none}
       onSaveAbbreviation={none}
+      onSaveTemplate={none}
       clipboard={{ onCut: none, onCopy: none, onCopySmiles: none, onPaste: none, onSelectAll: none }}
       onClose={none}
       {...extra}

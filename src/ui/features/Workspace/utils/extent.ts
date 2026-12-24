@@ -14,7 +14,7 @@ import { inkWidth, strokesBounds } from "../../../../lib/chem/ink";
 import { arrowPoints } from "../../../../lib/chem/reactionScheme";
 
 /** The box round an arrow's line: its ends and the corners it turns at. */
-function arrowBox(a: Parameters<typeof arrowPoints>[0]): { x0: number; y0: number; x1: number; y1: number } {
+export function arrowBox(a: Parameters<typeof arrowPoints>[0]): { x0: number; y0: number; x1: number; y1: number } {
   const pts = arrowPoints(a);
   const xs = pts.map((p) => p.x);
   const ys = pts.map((p) => p.y);
@@ -31,6 +31,8 @@ import { sheetRoom } from "./textSheets";
 import { selectionScheme } from "./selectionScheme";
 import { boxOf } from "../presenting/slides";
 import { layoutByStructure, structureLayouts } from "../../../../lib/chem/layoutStructures";
+import { freeOrbitals, type FreeOrbital } from "../../../../lib/chem/relation";
+import { freeOrbitalBox } from "./orbitals";
 
 export type Box = { x0: number; y0: number; x1: number; y1: number };
 
@@ -38,7 +40,14 @@ type Selected = Pick<
   EditorState,
   "model" | "sel" | "sel3d" | "selCaptions" | "selArrows" | "selPluses" | "selPictures" | "selPdfs" | "selTexts" | "selSlides" | "selShapes" | "selInks" | "arrows" | "pluses" | "captions" | "molecules3d" | "turns3d" | "frames3d" | "pictures" | "pdfs" | "texts" | "slides" | "shapes" | "inks"
 > &
-  Partial<Pick<EditorState, "selCycles" | "cycles" | "docStyle3d" | "selPdfPage">>;
+  Partial<Pick<EditorState, "selCycles" | "cycles" | "docStyle3d" | "selPdfPage" | "relations" | "selPushes">>;
+
+/** The box round an orbital free on the page as it is drawn, half its lines' width with it. */
+const orbitalBox = (r: FreeOrbital, opts: LayoutOptions): Box => {
+  const b = freeOrbitalBox(r);
+  const h = opts.lineWidthPx / 2;
+  return { x0: b.x0 - h, y0: b.y0 - h, x1: b.x1 + h, y1: b.y1 + h };
+};
 
 /** The box round what is selected, as it is drawn - or null with nothing selected. `zoom`: the view's (labels' sizes do not depend on it). */
 export function selectedBox(st: Selected, style: DrawingStyle, zoom = 1, eyeHeight?: number, frames = false): Box | null {
@@ -105,6 +114,10 @@ export function selectedBox(st: Selected, style: DrawingStyle, zoom = 1, eyeHeig
   for (const s of st.shapes) if (st.selShapes.has(s.id)) {
     // (for guides, its frame: what lines up and is sized)
     const r = frames ? shapeFrame(s) : shapeBounds(asBonds(s, bondLinePtOf(opts)), opts.pointPx ?? 0);
+    take(r.x0, r.y0, r.x1, r.y1);
+  }
+  for (const o of freeOrbitals(st.relations ?? [])) if (st.selPushes?.has(o.id)) {
+    const r = orbitalBox(o, opts);
     take(r.x0, r.y0, r.x1, r.y1);
   }
   for (const k of st.inks) if (st.selInks.has(k.id)) {
@@ -206,6 +219,8 @@ export function besidesBoxes(st: Selected, style: DrawingStyle, eyeHeight?: numb
   for (const s of st.slides) if (!st.selSlides.has(s.id)) out.push(boxOf(s));
   // and the shapes, all each draws (docs/PRESENTING.md, *Shapes*)
   for (const s of st.shapes) if (!st.selShapes.has(s.id)) out.push(shapeFrame(s));
+  // and the orbitals free on the page
+  for (const o of freeOrbitals(st.relations ?? [])) if (!st.selPushes?.has(o.id)) out.push(orbitalBox(o, opts));
   // and writing by hand, each piece
   for (const k of st.inks) {
     if (st.selInks.has(k.id)) continue;
