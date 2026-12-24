@@ -414,8 +414,12 @@ describe("closing Meno's window", () => {
         void closing[way]();
         await settle();
         closing.cancel();
+        const was = did.length;
+        expect(did[was - 1]).toBe("left: cancelled");
+        await settle();
+        // (what was given up as Meno was to go at once, no longer)
+        expect(did.slice(was), way).toEqual(way === "atOnce" ? ["gives nothing up"] : []);
         const till = did.length;
-        expect(did[till - 1]).toBe("left: cancelled");
         held.done(ok);
         await aWhile();
         expect(did.slice(till), `${way} ${ok}`).toEqual([]);
@@ -462,10 +466,12 @@ describe("closing Meno's window", () => {
       closing.cancel();
       await settle();
       expect(did.filter((d) => d.startsWith("gives")), way).toEqual(["gives up", "gives nothing up"]);
+      expect(new Set(did.filter((d) => d.startsWith("left"))), way).toEqual(new Set(["left: cancelled"]));
+      const till = did.length;
       stopped.done();
       await save.ended();
       await aWhile();
-      expect(did[did.length - 1]).toBe("left: cancelled");
+      expect(did.slice(till), way).toEqual([]);
     }
   });
 
