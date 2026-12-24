@@ -194,16 +194,14 @@ export function makeCleanUp(d: () => WorkspaceDocument, calls: PageCalls, scope:
   };
 }
 
-/** The atoms of every structure of `after` (`s`) in which an atom, a bond or a look is other than it was, or something was added or taken away. */
+/** The atoms of every structure of `after` (`s`) in which an atom, a bond or a look is other than it was, or one was added. (What it takes away leaves such a mark: the label an atom is written as, the wedge an H no longer carries.) */
 function structuresChanged(before: Model, after: Model, s: InScope): Set<number> {
   const other = (x: object | undefined, y: object | undefined) => x !== y && JSON.stringify(x) !== JSON.stringify(y);
   const [atoms, bonds] = [new Map(before.atoms.map((a) => [a.id, a])), new Map(before.bonds.map((b) => [b.id, b]))];
-  const bondsNow = new Set(after.bonds.map((b) => b.id));
   const ends = (b: Bond) => [b.a, b.b, ...(b.endpoints ?? [])];
   const touched = new Set([
     ...after.atoms.flatMap((a) => (other(a, atoms.get(a.id)) ? [a.id] : [])),
     ...after.bonds.flatMap((b) => (other(b, bonds.get(b.id)) ? ends(b) : [])),
-    ...before.bonds.flatMap((b) => (bondsNow.has(b.id) ? [] : ends(b))),
   ]);
   return new Set([...s.structureAtoms].flatMap(([, ids]) => (ids.some((id) => touched.has(id)) ? ids : [])));
 }

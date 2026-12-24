@@ -282,6 +282,11 @@ describe("clean_up: what it keeps, what it takes by a part, and what it refuses"
     await q.cleanUpCalled({ ids: ["structure:1", "structure:101"] });
     expect(q.answers()).toEqual([{ ok: true, answer: { cleaned: ["structure:1", "structure:101"] } }]);
     expect(q.doc.getState().model.atoms.filter((a) => a.id < 100)).toEqual(drawn.atoms);
+    // (two atoms of a hexanol drawn so already, a part laid out as it lies: unchanged, and no part of it said to be cleaned up)
+    const lies = await screen(hexanol(), (store) => cleanUp(store, 1));
+    const part = page({ atoms: [...lies.atoms, ...h.atoms.map((a) => ({ ...a, id: a.id + 100, y: a.y - 20 }))], bonds: [...lies.bonds, ...h.bonds.map((b) => ({ ...b, id: b.id + 100, a: b.a + 100, b: b.b + 100 }))] });
+    await part.cleanUpCalled({ ids: ["atom:3", "atom:4", "structure:101"] });
+    expect(part.answers()).toEqual([{ ok: true, answer: { cleaned: ["structure:101"], unchanged: ["structure:1"] } }]);
   });
 
   it("by a part: two atoms of hexanol's chain clean up that part alone, as the Clean-up key does with them selected; one atom, all of it", async () => {
