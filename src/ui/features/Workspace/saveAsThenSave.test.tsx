@@ -115,7 +115,7 @@ describe("Save with a structure that lies nowhere on the page", () => {
     const tab = await tabOf(doc);
     store.getState().addAtom(0, 0, "C");
     const lost = store.getState().addAtom(8, 0, "N");
-    io.picked = "C:\\Users\\me\\Documents\\run.meno";
+    io.picked = "D:\\runs\\run.meno";
     const was = store.getState().model;
     const model = { ...was, atoms: was.atoms.map((a) => (a.id === lost ? { ...a, x: NaN } : a)) };
     for (const way of ["saveAs", "save"] as const) {
