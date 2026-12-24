@@ -1188,24 +1188,33 @@ they hang from.
     where a wedge on its bonds would say nothing, an H drawn and wedged: in
     aconitine those H's, at C7 and C10, stand nearer the atoms round them
     than a bond's length, there being no wider gap.
-- **Room for a cage's groups and labels** (`engine.ts` `widerForLabels`,
+- **Room for a cage's groups and labels** (`engine.ts` `groupsTurnedOff`,
   `byWiderReading`). A cage's bonds are set by its solid or its forms, not
-  by what is written at them, and a label is wider than it is high. Two
-  rules give the labels their room.
-  - *A cage drawn in space with a fault is drawn wider.* Where a label
-    lies on a bond, or anything else that hangs from the cage makes a
-    fault (`formFaults`), the cage alone is drawn 1.05 to 1.4 times as
-    wide sideways, in steps of 0.05, its upright bonds as long as they
-    were, each group moved whole with the atom it hangs from: as wide as
-    leaves the fewest faults, no wider, and only where every centre still
-    reads. Tetrodotoxin is usually drawn so, its level bonds the longer
-    ones; its OH and NH then stand off the bonds beside them, the OH's H
-    by a hair, less than the room the page keeps round a label. A system
-    holding a planar ring is not widened: that ring stays regular.
-  - *The forms are read more widely, where that leaves fewer faults.*
-    A cage's drawing is finished as it always was. Only where that
-    drawing has a fault is the molecule laid out once more with its forms
-    read more widely, in four ways:
+  by what is written at them, and a label is wider than it is high. A
+  label in the way is met by moving the label, a fault of the cage itself
+  by another drawing of the cage.
+  - *A group whose label lies on a bond is turned off it.* In a cage
+    drawn in space, a group whose label touches a bond not its own, or
+    another label, is turned about the atom of the cage it hangs from, by
+    the least angle, up to 30 degrees either way, that leaves the room the
+    page keeps round a label on every side of it - its bond as long as it
+    was, or 0.95 of that where it needs less of a turn so. Where there is
+    no such place, it goes to where it has the most room; where there is
+    none that touches nothing, it stays. The groups behind go first, each
+    whole with what it carries. The cage stays as it is, to the last
+    digit, no mark is added, and every centre must read as before.
+    Tetrodotoxin's OH in the middle of the cage, on the ring bond in front
+    of it, is turned 21 degrees so, away from that bond. A cage drawn by
+    its forms is left out: its groups were set as it was laid out. An H
+    on a ring's own N is no group to turn: 4,9-anhydrotetrodotoxin's HN
+    still touches a ring bond.
+  - *The forms are read more widely, where the cage is drawn with a
+    fault.* A cage's drawing is finished as it always was. Only where a
+    centre or a double bond of that drawing is not shown as given, or the
+    cage itself is at fault - bonds of it crossing with neither behind, a
+    group's bond lost behind the ring, an atom on a bond - is the molecule
+    laid out once more with its forms read more widely, in four ways. A
+    label alone never asks for it: tetrodotoxin keeps its cage.
     - a bridgehead with no group and no chair fused on, which none of the
       ways above shows, counts as shown where the bridgehead across the
       bridges from it is: in a small bicycle (at most eight atoms round
@@ -1217,11 +1226,15 @@ they hang from.
     - a group on an atom where a chair is fused on, which has one place
       free, may be turned about that atom, 15 degrees at a time, where it
       is in the way there - methyllycaconitine's OH on C7, by the ethyl
-      on its N, and its OH on C8. It goes where it has the most room, 0.75 of a bond or more
-      from every atom that it is not joined to, on the side of the atom
-      that its other three bonds leave open, so that the centre still
-      reads by its place;
-    - a system in its forms is drawn wider as a solid is, above.
+      on its N, and its OH on C8. It goes where it has the most room, 0.75
+      of a bond or more from every atom that it is not joined to, on the
+      side of the atom that its other three bonds leave open, so that the
+      centre still reads by its place;
+    - a system in its forms that has a fault left is drawn 1.05 to 1.4
+      times as wide sideways, in steps of 0.05, its upright bonds as long
+      as they were, each group moved whole with the atom it hangs from: as
+      wide as leaves the fewest faults, no wider. A system holding a
+      planar ring is not widened: that ring stays regular.
 
     The new drawing is kept only where it has fewer faults than the old,
     and no centre and no double bond is less well shown; with as many, the

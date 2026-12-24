@@ -2,26 +2,28 @@ import { describe, expect, it } from "vitest";
 import { measured } from "../../testing/timeouts";
 import molecules from "../../../scripts/layout/molecules.json";
 import { bridgeheadsWith, formFaults, widerReading } from "./cageForms";
-import { faultsWritten, layout2D, layout2DWithoutWiderReading, type Layout2D } from "./engine";
-import { LABEL_CLEARANCE, landingOf } from "./labelsRead";
+import { faultsWritten, layout2D, layout2DWithoutTurningOff, layout2DWithoutWiderReading, type Layout2D } from "./engine";
+import { LABEL_CLEARANCE, landingOf, LANDS_WITHIN } from "./labelsRead";
 import { perceive, type LayoutInput } from "./perceive";
 import { misreadCentres } from "./readBack";
 import { fromSmiles } from "./testdata/fromSmiles";
 
-// The room a cage gives what hangs from it (docs/LAYOUT-2D.md, *Room for a cage's groups and labels*): a cage in space drawn wider for its
-// labels; and its forms read more widely - a bridgehead shown by its partner, labels one above the other, a group turned to stand clear -
-// only where the finished drawing then has fewer faults.
+// The room a cage gives what hangs from it (docs/LAYOUT-2D.md, *Room for a cage's groups and labels*): a group whose label lies on a bond
+// turned off it, the cage as it was; and where the cage itself is drawn with a fault, its forms read more widely - a bridgehead shown by
+// its partner, labels one above the other, a group turned to stand clear - only where the finished drawing then has fewer faults.
 
 const TETRODOTOXIN = molecules.molecules.find((m) => m.name === "Tetrodotoxin")!.smiles;
 const METHYLLYCACONITINE =
   "CCN1C[C@@]2(CC[C@@H]([C@@]34[C@@H]2[C@@H]([C@@]([C@H]31)([C@]5(C[C@@H]([C@H]6C[C@@H]4[C@@H]5[C@H]6OC)OC)O)O)OC)OC)COC(=O)c7ccccc7N8C(=O)C[C@H](C)C8=O";
+// (tetrodotoxin's lactone form)
+const LACTONE = "C([C@@]1([C@H](O)[C@@H]3[C@H](N=C(N[C@@]34[C@@H]([C@@H]1OC(=O)[C@H]4O)O)N)O)O)O";
 // (aconine, C17 with no configuration given, its CH2OMe written as a label: "At" stands for it)
 const ACONINE = "CCN1C[C@@]2([C@@H](C[C@@H]([C@@]34[C@@H]2[C@H]([C@@H](C31)[C@@]5([C@@H]6[C@H]4C[C@@]([C@@H]6O)([C@H]([C@@H]5O)OC)O)O)OC)OC)O)[At]";
 // (hederacine A, its H on the bridgehead written on it)
 const HEDERACINE = "[C@H]12C/C(=C(\\C)C(=O)O)[C@](O)(C[C@]3(C)[C@H](N)CC[C@@]31C)N2C";
 
-/** The labels of a drawing a bond comes too near to, or another label, as the page writes them, each by its atom. */
-const tight = (input: LayoutInput, out: Layout2D): string[] => {
+/** The labels of a drawing a bond comes nearer to than `within`, or another label, as the page writes them, each by its atom. */
+const tight = (input: LayoutInput, out: Layout2D, within = LABEL_CLEARANCE): string[] => {
   const mol = perceive(input);
   const lengths = input.bonds.map(({ a, b }) => Math.hypot(out.x[a] - out.x[b], out.y[a] - out.y[b])).sort((p, q) => p - q);
   const L = lengths[lengths.length >> 1];
@@ -32,9 +34,9 @@ const tight = (input: LayoutInput, out: Layout2D): string[] => {
       (i) => ({ x: out.x[i] / L, y: out.y[i] / L }),
       { wedges: out.wedges, hydrogens: out.hydrogens.map((h) => ({ on: h.on, at: { x: h.at.x / L, y: h.at.y / L } })) },
       out.reads,
-      LABEL_CLEARANCE,
+      within,
       undefined,
-      LABEL_CLEARANCE,
+      within,
     ),
   ].sort();
 };
@@ -112,31 +114,46 @@ describe("the faults of a finished drawing, as it is written", () => {
         (i) => ({ x: facing(d).x[i], y: 0 }),
         { wedges: [], hydrogens: [] },
       ).size;
-    expect(faultsWritten(input, facing(2))).toEqual([0, 0]);
+    expect(faultsWritten(input, facing(2))).toEqual({ unread: 0, skeleton: 0, labels: 0 });
     expect(touching(1.42)).toBe(0);
-    expect(faultsWritten(input, facing(1.42))).toEqual([0, 1]);
+    expect(faultsWritten(input, facing(1.42))).toEqual({ unread: 0, skeleton: 0, labels: 1 });
   });
 });
 
-describe("a cage drawn wider for its labels", () => {
-  it("tetrodotoxin: no letter on a bond, its level bonds longer than its upright ones, C4's OH plain and C9's on a wedge", () => {
+describe("a group off a cage whose label lies on a bond", () => {
+  /** The atoms not where they stand with no group turned, each with how far its bond was turned, in degrees, and its length by what it was. */
+  const turned = (input: LayoutInput, out: Layout2D, was: Layout2D) =>
+    input.atoms.flatMap((_, a) => {
+      if (out.x[a] === was.x[a] && out.y[a] === was.y[a]) return [];
+      const about = input.bonds.flatMap((b) => (b.a === a ? [b.b] : b.b === a ? [b.a] : []))[0];
+      const bond = (d: Layout2D) => ({ x: d.x[a] - d.x[about], y: d.y[a] - d.y[about] });
+      const [p, q] = [bond(was), bond(out)];
+      return [{ a, by: Math.round((Math.atan2(p.x * q.y - p.y * q.x, p.x * q.x + p.y * q.y) * 180) / Math.PI), long: Math.round((100 * Math.hypot(q.x, q.y)) / Math.hypot(p.x, p.y)) / 100 }];
+    });
+
+  it("tetrodotoxin: its OH behind is turned off the ring bond in front, a label's room on either side; the cage and its marks as they were", () => {
     const input = fromSmiles(TETRODOTOXIN);
-    const out = layout2D(input);
-    const mol = perceive(input);
-    const lengths = input.bonds.map(({ a, b }) => Math.hypot(out.x[a] - out.x[b], out.y[a] - out.y[b])).sort((p, q) => p - q);
-    const L = lengths[lengths.length >> 1];
-    const letters = landingOf(
-      input.atoms.map((a, i) => ({ el: a.el, hs: mol.hs[i] })),
-      input.bonds.map(({ a, b, order }) => ({ a, b, order })),
-      (i) => ({ x: out.x[i] / L, y: out.y[i] / L }),
-      { wedges: out.wedges, hydrogens: out.hydrogens },
-      out.reads,
-    );
-    expect([...letters]).toEqual([]);
+    const [was, out] = [layout2DWithoutTurningOff(input), layout2D(input)];
+    expect(tight(input, was, LANDS_WITHIN)).toEqual(["17/13-8"]);
+    expect(turned(input, out, was)).toEqual([{ a: 17, by: 21, long: 0.95 }]);
+    expect(tight(input, out)).toEqual([]);
     expect(out.wedges.map((w) => `${w.from} ${w.stereo}`)).toEqual(["13 up"]);
     expect(out.hydrogens).toEqual([]);
     expect(misreadCentres(input, out)).toEqual([]);
-  }, measured(4000));
+  }, measured(6000));
+
+  it("its lactone: two OH one on the other each turned off, the one behind first; the one in front, with less room than a label's, to where it has the most", () => {
+    const input = fromSmiles(LACTONE);
+    const [was, out] = [layout2DWithoutTurningOff(input), layout2D(input)];
+    expect(tight(input, was, LANDS_WITHIN)).toEqual(["17/15-9", "17~3", "3/10-17"]);
+    expect(turned(input, out, was)).toEqual([
+      { a: 3, by: -15, long: 1 },
+      { a: 17, by: 15, long: 1 },
+    ]);
+    expect(tight(input, out, LANDS_WITHIN)).toEqual([]);
+    expect(tight(input, out)).toEqual(["17/15-9"]);
+    expect(misreadCentres(input, out)).toEqual([]);
+  }, measured(6000));
 });
 
 describe("a cage's forms read more widely", () => {
