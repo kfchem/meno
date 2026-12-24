@@ -393,6 +393,27 @@ describe("a bridged system drawn bond by bond, a bold bond its near edge (norbor
     expect(got[0]).not.toBe(got[1]);
   });
 
+  it("reads it beside another structure as it reads it alone, whichever was drawn first", () => {
+    type Drawing = { atoms: DrawnAtom[]; bonds: DrawnBond[] };
+    const both = (p: Drawing, q: Drawing): Drawing => {
+      const right = Math.max(...p.atoms.map((a) => a.x)) - Math.min(...q.atoms.map((a) => a.x)) + 3;
+      const n = p.atoms.length;
+      return { atoms: [...p.atoms, ...q.atoms.map((a) => ({ ...a, x: a.x + right }))], bonds: [...p.bonds, ...q.bonds.map((b) => ({ ...b, a: b.a + n, b: b.b + n }))] };
+    };
+    // (glycine, cyclohexane, and 1,1'-bi-2-naphthol with no configuration given)
+    const others = ["NCC(=O)O", "C1CCCCC1", "Oc1ccc2ccccc2c1-c1c(O)ccc2ccccc12"];
+    for (const smi of [exo, endo]) {
+      const d = engineDrawn(smi);
+      const cage = marked(stripped(d), nearest(d));
+      for (const other of others) {
+        const flat = stripped(engineDrawn(other));
+        const want = smiles(`${smi}.${other}`);
+        expect(identityOfDrawing(both(cage, flat)), `${smi} beside ${other}`).toBe(want);
+        expect(identityOfDrawing(both(flat, cage)), `${other} beside ${smi}`).toBe(want);
+      }
+    }
+  });
+
   it("reads the mirror picture, marked the same, as the mirror compound", () => {
     const d = engineDrawn(exo);
     const mirror = { atoms: d.atoms.map((a) => ({ ...a, x: -a.x })), bonds: d.bonds };

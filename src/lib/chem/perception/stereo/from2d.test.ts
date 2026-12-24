@@ -1612,3 +1612,15 @@ describe("an amide's N-C(=O) bond, drawn: an axis only where a wedge and hashes 
     expect(axes.map((x) => [...x.atoms].sort((p, q) => p - q))).toEqual([[3, 5]]);
   });
 });
+
+describe("a drawing of very many atoms", () => {
+  it("one chain of 20,000 atoms is read as any other, its one centre by its wedge", () => {
+    // (a zigzag of CH2s, its bonds listed along it; a chlorine on a wedge at its middle atom, 10,000)
+    const n = 20_000;
+    const atoms: DrawnAtom[] = Array.from({ length: n }, (_, i) => ({ x: i * 0.87, y: i % 2 ? 0.5 : 0, el: "C", hs: i === 10_000 ? 1 : 2 }));
+    const bonds: DrawnBond[] = Array.from({ length: n - 1 }, (_, i) => ({ a: i, b: i + 1, order: 1 }));
+    atoms.push({ x: 8_700, y: -1, el: "Cl", hs: 0 });
+    bonds.push({ a: 10_000, b: n, order: 1, wedge: { narrow: 10_000, stereo: "up" } });
+    expect([...readStereo(atoms, bonds).tetra.keys()]).toEqual([10_000]);
+  }, measured(4_000));
+});

@@ -1617,7 +1617,8 @@ on a page), and the **Newman projection** (`newman`).
   the one the drawing is read by, the nearest seen to the way the bond is led - beside a group already there, the two of them the way that fits
   both - and about half way between two (12 degrees either side) nothing is said. The solid is the core's own (`projection/cageFit`), the one
   the layout's reader fits, kept so by a test; each structure of a drawing has its own found from it alone, so that a cage reads the
-  same whatever is drawn beside it. It is found in a worker (`projections/cageTip`, `cageTipWorker`), for the solid of a cage
+  same whatever is drawn beside it. So it is with a cage drawn without depth, its near edge bold: the views it is compared with are found
+  from its own structure alone (`lib/layout/recognised`). The solid is found in a worker (`projections/cageTip`, `cageTipWorker`), for the solid of a cage
   of twenty atoms can take a fifth of a second: the tip is empty until then, once for each drawing. R and S are not said: they are shown
   when asked for.
 - **Fusing** (a ring bond of a chair that stands alone right-clicked; `projections/fuse`): three ways, never two - *Fuse a chair, trans*,

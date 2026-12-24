@@ -1022,18 +1022,10 @@ export type CageFitter = (atoms: readonly DrawnAtom[], bonds: readonly DrawnBond
  */
 function eachOnItsOwn(fit: CageFitter): CageFitter {
   return (atoms, bonds, held = new Map()) => {
-    const piece = atoms.map((_, i) => i);
-    const of = (i: number): number => (piece[i] === i ? i : (piece[i] = of(piece[i])));
-    for (const b of bonds) piece[of(b.a)] = of(b.b);
-    const own = new Map<number, number[]>();
-    atoms.forEach((_, i) => {
-      const mine = own.get(of(i));
-      if (mine) mine.push(i);
-      else own.set(of(i), [i]);
-    });
-    if (own.size < 2) return fit(atoms, bonds, held);
+    const own = structuresOf(atoms, bonds);
+    if (own.length < 2) return fit(atoms, bonds, held);
     const out = new Map<number, CageFit>();
-    for (const ids of own.values()) {
+    for (const ids of own) {
       if (!ids.some((i) => atoms[i].z != null)) continue;
       const at = new Map(ids.map((i, k) => [i, k]));
       const inside = (n: number) => at.get(n) ?? -1;
@@ -1052,6 +1044,10 @@ function eachOnItsOwn(fit: CageFitter): CageFitter {
     return out;
   };
 }
+
+/** The structures of a drawing (../facts `pieces`: the atoms its bonds join), each its atoms' indices in their order in the drawing. */
+const structuresOf = (atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): number[][] =>
+  factsOf({ atoms: atoms.map((a) => ({ el: a.el ?? "C" })), bonds }).pieces.map((piece) => [...piece].sort((p, q) => p - q));
 
 /** The linear part of the affine map that best takes `from` to `to`, or null where `from` is flat. */
 export function fitLinear(from: readonly V3[], to: readonly V3[]): ((v: V3) => V3) | null {
@@ -1246,11 +1242,13 @@ function groupDepthsOf(drawnAtoms: readonly DrawnAtom[], bonds: readonly DrawnBo
   const anchors = (c: number) => deep(c) && near[c].some((n) => !deep(n)) && (near[c].filter(deep).length >= 2 || near[c].some((n) => deep(n) && endOn(c, n)));
   if (!drawnAtoms.some((_, c) => anchors(c))) return out;
   const atoms = drawnAtoms;
+  // (asked of each structure on its own: one with no such atom has nothing to work out, whatever is beside it)
+  const asked = new Set(structuresOf(atoms, bonds).filter((own) => own.some(anchors)).flat());
   const { neighbours, bondOf, lift, fits } = readCentres(atoms, bonds, fit);
   const first = new Map<number, number>();
   const twice = new Set<number>();
   atoms.forEach((atom, c) => {
-    if (!deep(c)) return;
+    if (!deep(c) || !asked.has(c)) return;
     const around = neighbours[c];
     if (around.length > 4 || around.length + atom.hs > 4 || around.some((n) => bondOf.get(key(c, n))!.either)) return;
     const groups = around.filter((n) => !deep(n) && !lift(c, n));

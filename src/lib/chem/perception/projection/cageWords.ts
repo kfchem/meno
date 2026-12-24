@@ -22,6 +22,7 @@
  * or where they are seen close together, no word: the picture does not say which.
  */
 import { factsOf } from "../facts";
+import { ofTheStructure } from "../graph";
 import { freeCorners } from "../stereo/senses";
 import { fitsRead, type CageFit, type DrawnAtom, type DrawnBond } from "../stereo/from2d";
 import { cageFits } from "./cageFit";
@@ -71,15 +72,17 @@ function axisOf(ring: readonly Vec3[]): Vec3 {
  */
 export function freeOfCage(
   atoms: readonly DrawnAtom[],
-  bonds: readonly DrawnBond[],
-  fits: ReadonlyMap<number, CageFit> = fitsRead(atoms, bonds, cageFits),
+  drawn: readonly DrawnBond[],
+  fits: ReadonlyMap<number, CageFit> = fitsRead(atoms, drawn, cageFits),
 ): Map<number, FreeOfCage> {
   const out = new Map<number, FreeOfCage>();
+  // (a hydrogen bond drawn closes no ring: two between two cages make them no one system)
+  const bonds = drawn.filter(ofTheStructure);
   const facts = factsOf({ atoms: atoms.map((a) => ({ el: a.el ?? "C", hs: a.hs })), bonds });
   const neighbours = facts.around;
   const orderOf = (a: number, b: number) => bonds[facts.bondBetween(a, b)].order;
   const bondIndex = new Map(bonds.map(({ a, b }): [string, number] => [a < b ? `${a},${b}` : `${b},${a}`, facts.bondBetween(a, b)]));
-  const drawn = (a: number): Vec3 => [atoms[a].x, atoms[a].y, atoms[a].z!];
+  const placed = (a: number): Vec3 => [atoms[a].x, atoms[a].y, atoms[a].z!];
   for (const fit of new Set(fits.values())) {
     const at = (a: number) => fit.solid.get(a)!;
     const system = facts.ringSystems.findIndex((sys) => fit.solid.has(sys.atoms[0]));
@@ -90,7 +93,7 @@ export function freeOfCage(
       return {
         ring,
         chair: ringShape({ bonds, bondIndex }, ring, at).kind === "chair",
-        asDrawn: heights(ring.map(drawn)).every((h, i) => h * seen[i] > 0),
+        asDrawn: heights(ring.map(placed)).every((h, i) => h * seen[i] > 0),
         known: sixRingDrawn(ring.map((a) => atoms[a])) === "lying chair",
         axis: axisOf(ring.map(at)),
       };
