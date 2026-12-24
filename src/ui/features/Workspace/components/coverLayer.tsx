@@ -46,6 +46,8 @@ export function pageHtmlLayerStyle(cover: number): { isolation: "isolate"; clipP
 
 /** The layer's class: its overflow clipped (App.css). */
 export const PAGE_HTML_LAYER = "meno-page-html-layer";
+/** The canvas's own box, clipped likewise (App.css): the field a label or words are typed through, laid at their caret, scrolls no page as they go past its edge. */
+export const PAGE_CANVAS = "meno-page-canvas";
 
 /** The layer, as drei's Html takes a place to go in. */
 export function usePageHtmlLayer(): RefObject<HTMLElement> | null {

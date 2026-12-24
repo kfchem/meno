@@ -11,7 +11,7 @@ import { scriptedModel } from "./scripted";
 import { LOOK_AGAIN, runTurn, saidToSend, scopeOf, toolsFor, WITHHELD } from "./turn";
 import { callTool, NO_SUCH } from "./tools";
 import { inScope, NOT_A_THING } from "./scope";
-import { LOOK_SIDE, lookAt, lookDpi, lookSvg, NOT_DRAWN } from "./look";
+import { LOOK_SIDE, lookAt, lookDpi, lookSvg } from "./look";
 import { answerLine, callSaid, foundRows, pictureSentLine } from "./said";
 import { savedSaid } from "./saved";
 import type { ModelReply } from "./turn";
@@ -143,7 +143,7 @@ describe("look: the picture the person sees", () => {
     if (!seen.ok) throw new Error(seen.why);
     expect(seen.things).toEqual(["structure:1"]);
     expect(seen.answer.shows).toEqual(["structure:1"]);
-    expect(seen.answer.notShown).toEqual({ ids: ["text:40"], why: NOT_DRAWN });
+    expect(seen.answer.notShown).toEqual({ ids: ["text:40"], why: "Lies in the frame, not drawn in a picture: read it" });
     expect(seen.answer.picture).toBe(`A picture of the frame, ${seen.picture.width} by ${seen.picture.height} pixels, as Export draws it`);
     expect(seen.answer.names).toMatch(/12 is atom:12/);
     expect(seen.picture.type).toBe("image/png");
@@ -159,6 +159,21 @@ describe("look: the picture the person sees", () => {
 
 describe("look in a turn", () => {
   const replies: ModelReply[] = [{ text: "", calls: [{ tool: "look", args: { names: true } }] }, { text: "A secondary alcohol." }];
+
+  it("speaks of the page to a conversation of the whole page, never of a frame", async () => {
+    const { store, doc } = page();
+    const whole = { page: true } as const;
+    expect(await lookAt(store.getState(), whole, { names: false }, drawn)).toMatchObject({ ok: true, answer: { picture: expect.stringMatching(/^A picture of the page, \d+ by \d+ pixels, as Export draws it$/) } });
+    // (a text beside the drawing: not drawn, and said to lie on the page)
+    store.getState().addTexts([{ name: "notes", text: "x" }], { x: 0, y: 0 });
+    expect(await lookAt(store.getState(), whole, { names: false }, drawn)).toMatchObject({ ok: true, answer: { notShown: { why: "Lies on the page, not drawn in a picture: read it" } } });
+    doc.undo();
+    // (nothing but words on it, then nothing at all)
+    doc.edit("clear", (d) => ({ ...d, model: { atoms: [], bonds: [] }, captions: [] }));
+    expect(await lookAt(store.getState(), whole, { names: false }, drawn)).toEqual({ ok: false, why: "Nothing lies on the page" });
+    store.getState().addTexts([{ name: "notes", text: "x" }], { x: 0, y: 0 });
+    expect(await lookAt(store.getState(), whole, { names: false }, drawn)).toEqual({ ok: false, why: "Nothing on the page is drawn in a picture: read what lies there" });
+  });
 
   it("is offered only where the conversation may read and its model is given pictures", () => {
     const names = (c: Parameters<typeof toolsFor>[0], looks: boolean) => toolsFor(c, looks).map((t) => t.name);
@@ -307,11 +322,11 @@ describe("look at one thing", () => {
     expect(inScope(store.getState(), scope())).toMatchObject({ set: [set], step: [step] });
     expect(rows.shows).toEqual([`set:${set}`, "structure:30"]);
     expect(rows.svg).toBe(await pointedAt(store, 30));
-    expect(await lookSvg(store.getState(), scope(), { names: false, id: `step:${step}` })).toEqual({ why: `step:${step} is not drawn in a picture: read it` });
+    expect(await lookSvg(store.getState(), scope(), { names: false, id: `step:${step}` })).toEqual({ why: "A step is not drawn in a picture: read it" });
     const link = store.getState().addLink({ atom: 3 }, { atom: 6 });
-    expect(await lookSvg(store.getState(), scope(), { names: false, id: `relation:${link}` })).toEqual({ why: "An arrow between atoms is drawn with its structure: ask for structure:1" });
+    expect(await lookSvg(store.getState(), scope(), { names: false, id: `relation:${link}` })).toEqual({ why: 'An arrow between atoms is drawn with its structure. Ask for the structure: {"id": "structure:1"}' });
     const [on] = store.getState().addOrbitals("p", [{ atom: 3 }]);
-    expect(await lookSvg(store.getState(), scope(), { names: false, id: `relation:${on}` })).toEqual({ why: "An orbital on an atom or a bond is drawn with its structure: ask for structure:1" });
+    expect(await lookSvg(store.getState(), scope(), { names: false, id: `relation:${on}` })).toEqual({ why: 'An orbital on an atom or a bond is drawn with its structure. Ask for the structure: {"id": "structure:1"}' });
   });
 
   it("draws an orbital on no atom or bond: with what lies in the frame, alone in it, and by its name - one outside the frame never", async () => {

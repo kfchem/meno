@@ -14,9 +14,11 @@ Everything on a workspace's page is kept in one file, a .meno: its drawings and 
 
 ## A large workspace {#large}
 
-A workspace that keeps calculations' raw outputs can grow large. Past a size - 500 MB at first, set in Settings, *General*, *Say a workspace is large past* - Meno asks as it saves: *Save it all*, *Don't keep their raw outputs*, or *Cancel*. Past 1 GB a workspace would be too large to open again, and *Save it all* is not offered.
+A workspace that keeps calculations' raw outputs can grow large. Past a size - 500 MB at first, set in Settings, *General*, *Say a workspace is large past* - Meno asks as it saves: *Save it all*, *Don't keep their raw outputs*, or *Cancel*.
 
-To leave raw outputs out ahead of that, choose *Don't keep raw outputs* on a step's right-click menu, or *Don't keep in the file* on a set's.
+A workspace file holds at most 1 GB, and at most 10,000 files. Where a job wrote more than there is room for, Meno asks the first time, and *Save what fits* saves the workspace with as many of its jobs' files as fit: what a job was given, what Meno read back and the logs first, raw outputs last. The results on the page are always kept. Each save then says how many files are not in the workspace; they are in their jobs' folders, which *Show files* opens, and which Meno does not move to the Trash. Clearing finished jobs' files in Settings deletes them.
+
+To leave raw outputs out ahead of that, choose *Don't keep raw outputs* on a step's right-click menu, or *Don't keep in the file* on a set's. Deleting an output from the folder *Show files* opens does not take it out of the workspace: once saved in the file, it stays there.
 
 ## Opening other files {#opening}
 

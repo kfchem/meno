@@ -23,7 +23,7 @@ Wait-MenoSettled | Out-Null
 Save-Step "opened"
 
 # Left ethane's upper carbon: a double-click that drags a bond straight up,
-# 120° from the one there.
+# 120 degrees from the one there.
 Invoke-MenoClick -X 747 -Y 877
 Invoke-MenoDrag -FromX 747 -FromY 877 -ToX 750 -ToY 768 -Steps 12 -Count 2 -AtStep {
     param($i) if ($i -eq 12) { Start-Sleep -Milliseconds 250; Save-Step "bond-at-120" }

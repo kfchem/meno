@@ -1,0 +1,55 @@
+/**
+ * What a step of the history is called where it is undone or done again - in
+ * the app menu's Edit > Undo and Redo, the title bar's tip and its history:
+ * one table for all, in the words the menus use for doing the thing. A step
+ * is kept under the name its edit was made with (`edit(label, ...)`); where
+ * the menus say it otherwise, the table says it their way.
+ */
+
+/** The names the menus say otherwise. */
+const SAID: Readonly<Record<string, string>> = {
+  "clean up": "Clean-up",
+  "delete selection": "delete",
+  "separate structures": "separate",
+  "make 3D structure": "3D structure",
+  "make 3D structures": "3D structures",
+  "make 3D structure again": "3D structure",
+  configuration: "keep configuration",
+  "extend bond": "draw bond",
+  "turn selection": "turn",
+  "size text": "change text size",
+  "label side": "change label side",
+  "paper of print frame": "change paper",
+};
+
+/** What a gesture that puts the selection anywhere made, by the word its name begins with ("copy-123"): any other moved it. */
+const MADE_BY: Readonly<Record<string, string>> = { copy: "copy", turn: "turn", newman: "turn", line: "line up", cycle: "resize cycle" };
+
+/** The name of the step a gesture of moves makes: a copy dragged is a copy, a turn a turn - each frame of it, and its end, under the one name. */
+export function gestureLabel(gesture: string): string {
+  const by = gesture.split("-")[0];
+  return Object.prototype.hasOwnProperty.call(MADE_BY, by) ? MADE_BY[by] : "move atoms";
+}
+
+/** The most a name takes of a menu's line. */
+const LONGEST = 40;
+
+const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
+const inTable = (label: string) => (label.startsWith("move ") ? "move" : Object.prototype.hasOwnProperty.call(SAID, label) ? SAID[label] : label);
+
+/** A step's name as it is read, begun with a capital; what it notes after ": " (a configuration it changed) with it. */
+export function stepWords(label: string): string {
+  const at = label.indexOf(": ");
+  return capital(at < 0 ? inTable(label) : `${inTable(label.slice(0, at))}${label.slice(at)}`);
+}
+
+/**
+ * A step's name in a menu's line, after "Undo" or "Redo": short - its note
+ * left out - and, made by a conversation, said as that conversation's; none
+ * for a step with no name, where the line says only "Undo".
+ */
+export function menuWords(label: string | undefined, by?: string): string | undefined {
+  const said = by ?? stepWords((label ?? "").split(": ")[0]);
+  if (!said.trim()) return undefined;
+  return capital(said.length > LONGEST ? `${said.slice(0, LONGEST - 3).trimEnd()}...` : said);
+}

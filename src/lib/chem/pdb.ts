@@ -122,6 +122,8 @@ export type PdbEntry = {
   /** HELIX and SHEET: its helices, and its sheets' strands, as listed. */
   helices: PdbHelix[];
   strands: PdbStrand[];
+  /** SEQADV: the residues it says are an expression tag's, put on the molecule to be made and purified by. */
+  tags: PdbResidue[];
   /** REMARK 465: the residues its chains have that were not located, and so have no atoms here, as listed. */
   missing: PdbResidue[];
   /** SEQRES: each chain's residues in order, by name, those with no atoms here among them. */
@@ -307,6 +309,12 @@ const RECORDS: Record<string, Handler> = {
     }
   },
   END: () => "end",
+  // how an entry's sequence differs from its database's: of what it gives for that, the tags alone
+  SEQADV: (line, r) => {
+    const tag = /^EXPRESSION TAG\b/i.test(text(line, 50, 70)) ? residueAt(line, 13, 17, 19, 23) : undefined;
+    if (tag) r.tags.push(tag);
+    else r.unread.SEQADV = (r.unread.SEQADV ?? 0) + 1;
+  },
   // (thirteen residues to a line: 20-22, 24-26... - Primary Structure Section)
   SEQRES: (line, r) => {
     const names = Array.from({ length: 13 }, (_, k) => text(line, 20 + 4 * k, 22 + 4 * k)).filter(Boolean);
@@ -370,7 +378,7 @@ function residueAt(line: string, name: number, chain: number, seq: number, code:
 
 /** A PDB file's records, as far as Meno reads them; the rest counted. */
 export function readPdb(content: string): PdbEntry {
-  const r: Reading = { models: [], conect: [], helices: [], strands: [], missing: [], sequences: {}, unread: {}, unreadable: 0, unreadableAtoms: [], model: null, titleParts: [], bonds: new Set(), at: 0 };
+  const r: Reading = { models: [], conect: [], helices: [], strands: [], tags: [], missing: [], sequences: {}, unread: {}, unreadable: 0, unreadableAtoms: [], model: null, titleParts: [], bonds: new Set(), at: 0 };
   for (const raw of content.split("\n")) {
     r.at++;
     const line = raw.replace(/\r$/, "");
@@ -392,6 +400,7 @@ export function readPdb(content: string): PdbEntry {
     conect: [...r.bonds].map((k) => k.split(" ").map(Number) as [number, number]).sort((p, q) => p[0] - q[0] || p[1] - q[1]),
     helices: r.helices,
     strands: r.strands,
+    tags: r.tags,
     missing: r.missing,
     sequences: r.sequences,
     unread: r.unread,
