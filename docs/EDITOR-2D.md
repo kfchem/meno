@@ -3470,8 +3470,8 @@ All hover-based, as above.
     named, *Way round*'s two choices of a bond.
   - **A four- or six-bond metal keeps its donors opposite each other as
     drawn** (`oppositesKept`), and so does a main-group atom of six bonds
-    (S, Se, Te, P, As, Sb, Si, Ge, a halogen or Xe: lib/chem/arrangement
-    `arrangedCentre`): which pairs stand opposite is its isomer -
+    (S, Se, Te, P, As, Sb, Bi, Si, Ge, Sn, Pb, Al, Ga, In, Tl, a halogen
+    or Xe: lib/chem/perception/elements `arrangedCentre`): which pairs stand opposite is its isomer -
     transplatin and cisplatin are two compounds, as are trans- and
     cis-[CoCl2(NH3)4]+ and trans- and cis-SF4Cl2. A hydrogen bond drawn to
     the metal is none of its donors, as identity reads them: where the
@@ -3584,7 +3584,16 @@ All hover-based, as above.
     next to which - takes the mark away; one the chemist drew carries none.
     A metal of six donors from such an input is marked the same where its
     donors could be set round it with other pairs across (cis or trans, fac
-    or mer); one whose SMILES marks its arrangement at the metal (@SP1 to
+    or mer), and so is a main-group atom of six bonds, SF4Cl2's S, in its
+    own words, "Which of its bonded atoms are next to each other is not
+    given."; a hydride counted in the metal's label (PtH) is at no place,
+    and such a metal is marked wherever the others lie. A label drawn out
+    is marked the same where it could be more than one isomer - SF4Cl,
+    PtCl2(NH3)2 - since it does not say which; a group folded under a label
+    and drawn out again has the arrangement, or the mark, it was folded
+    with. So Clean-up writes such a group by its name only where its
+    arrangement is not given: trans-PhSF4Cl, typed or drawn, stays drawn
+    out, whatever is asked of labels. One whose SMILES marks its arrangement at the centre (@SP1 to
     @SP3, @OH1 to @OH30) is drawn as given, unmarked, where the drawing has
     the pairs the mark states - and marked as above where it has others,
     or where the SMILES's marks cannot be read.

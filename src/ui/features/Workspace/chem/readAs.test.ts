@@ -23,6 +23,8 @@ const READ_ALREADY: Record<string, number> = {
   "ui/features/Workspace/chem/openStereo.ts": 1,
   // (the centre an arrangement mark is put on, a metal or a six-bond main-group atom - an element's symbol, no label: arrangementSaid)
   "ui/features/Workspace/utils/arrangement.ts": 1,
+  // (identity's input, `structureInputOf`, made through readAs: which of its arrangements an older file's key was made with - keysOf)
+  "ui/features/Workspace/utils/arrangementsSettled.ts": 1,
 };
 
 // The other readers of an element's symbol - a valence (`canTakeBond`, `implicitHydrogens`, `valencesAt`) or a halogen (`HALOGEN.has`) - asked
@@ -32,9 +34,8 @@ const READ_ALREADY_VALENCE: Record<string, number> = {
   "ui/features/Workspace/chem/arrangementsMarked.ts": 1,
   // (whether an atom's valence set by a file says more than its element's own: a held group carries none - its label no valence table's)
   "ui/features/Workspace/chem/cleanUp.ts": 1,
-  // (a callback handed the drawing read's element, `drawingOf`, made through readAs; and the element read out of a label of one element
-  //  and its H - OH's O - asked the H its bonds leave: labelsDrawnOut)
-  "ui/features/Workspace/chem/identityOf.ts": 2,
+  // (the element read out of a label of one element and its H - OH's O - asked the H its bonds leave: labelsDrawnOut)
+  "ui/features/Workspace/chem/identityOf.ts": 1,
   // (a carbon, by its symbol)
   "ui/features/Workspace/store/slices/uiSlice.ts": 1,
   // (a figure's label read as an element, `read.kind === "element"`)

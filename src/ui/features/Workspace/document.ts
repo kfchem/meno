@@ -20,7 +20,8 @@ import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import { DEFAULT_STYLE_CHOICE, styleOf, type DrawingStyle, type StyleChoice } from "../../../lib/chem/style";
 import { groupTurn } from "./utils/expandPlace";
 import { onAnAtom, waysOut } from "./utils/ringBySize";
-import { arrangementAs, arrangementSaid } from "./utils/arrangement";
+import { arrangementAs, arrangementMarked, arrangementSaid } from "./utils/arrangement";
+import { labelsMarked } from "./chem/arrangementsMarked";
 import { atomAs } from "./utils/atomAs";
 import { H_KEPT, hKeptMark, onAnotherMark, unwedgedMark } from "./utils/layoutMarks";
 import { mayBecome } from "./utils/dropMerge";
@@ -933,10 +934,12 @@ function oneAtom(a: Atom): boolean {
  * dictionary's are: what Enumerate joins each R group by
  * (workflow/enumerate), one function for both. Set down clear of the
  * labels as `style` draws them: the page's own, unless given (a structure
- * placed, drawn out in the style it is placed in - chem/cleanUp). A double
- * bond into the label that could have an E and a Z is marked open, as the
- * label showed neither (chem/openAtLabel) - but where the group lies as it
- * was drawn (`abbrev`).
+ * placed, drawn out in the style it is placed in - chem/cleanUp). A centre
+ * whose arrangement the label does not say (SF4Cl's S) is marked "not
+ * given" (chem/arrangementsMarked `labelsMarked`), and a double bond into
+ * the label that could have an E and a Z is marked open, as the label
+ * showed neither (chem/openAtLabel) - but where the group lies as it was
+ * drawn (`abbrev`).
  */
 export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: GroupStructure, style: DrawingStyle = styleOf(doc.style)): WorkspaceDocument {
   const atoms = doc.model.atoms;
@@ -992,7 +995,7 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
     });
   })();
   const atomOf = (k: number): Atom => {
-    const { x: _x, y: _y, z, stereoCentre, ...chem } = s.atoms[k];
+    const { x: _x, y: _y, z, stereoCentre, arrangementOpen: _open, ...chem } = s.atoms[k];
     return {
       id: ids[k],
       x: placed[k].x,
@@ -1034,8 +1037,10 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
       ...(b.endpoints ? { endpoints: b.endpoints.map((e) => ids[e]) } : {}),
     });
   }
+  const untold = new Set(ids.filter((_, k) => !a.abbrev || group || a.abbrev.atoms[k].arrangementOpen));
   const drawn: Model = { atoms: nextAtoms, bonds: nextBonds };
-  return { ...doc, nextId, model: a.abbrev && !group ? drawn : openAtLabel(drawn, touching.map((b) => b.id)), expanded: ids };
+  const opened = a.abbrev && !group ? drawn : openAtLabel(drawn, touching.map((b) => b.id));
+  return { ...doc, nextId, model: labelsMarked(opened, untold), expanded: ids };
 }
 
 /**
@@ -1180,7 +1185,8 @@ export function contractToAbbreviation(
   const abbrev = {
     atoms: inside.map((a) => {
       const { abbrev: _abbrev, ...chem } = chemistry(a);
-      return { el: a.el, ...chem, x: a.x - att.x, y: a.y - att.y };
+      const open = arrangementMarked(a, doc.model.atoms, doc.model.bonds);
+      return { el: a.el, ...chem, x: a.x - att.x, y: a.y - att.y, ...(open ? { arrangementOpen: true as const } : {}) };
     }),
     bonds: inner.map((b) => ({
       a1: index.get(b.a)!,
