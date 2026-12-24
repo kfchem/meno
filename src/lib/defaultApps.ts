@@ -68,6 +68,25 @@ export async function makeDefaultAgain(
   return { before: rest };
 }
 
+/**
+ * macOS: *Use Meno* pressed for `f`. The app it opens with is recorded in
+ * `before` first and kept (`keep`), to be offered back: the system may ask
+ * the user, and Meno may be closed while that question waits. Then Meno made
+ * the default.
+ */
+export async function pressUseMeno(
+  f: FormatDefault,
+  before: Readonly<Record<string, Before>> | undefined,
+  keep: (before: Record<string, Before>) => void,
+  make: (ext: string) => Promise<void> = makeDefault,
+): Promise<void> {
+  if (f.app && f.path && !f.meno) keep({ ...before, [f.ext]: { name: f.app, path: f.path } });
+  await make(f.ext);
+}
+
+/** What a format's row says in place of what opens it while the system is asked: after *Use Meno* or *Use ... again*, on macOS. */
+export const WAITING = "Waiting for the system";
+
 /** What a format's row says, and the buttons it has. */
 export type Row = {
   /** What opens it now, in words. */

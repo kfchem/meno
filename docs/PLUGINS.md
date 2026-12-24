@@ -1057,7 +1057,7 @@ fills.
 
   The stop is no one's error: nothing waits on the worker, and nothing
   says it stopped. Settings, *Chemistry* says again that the plugin is
-  set up and starts when a structure is drawn, as before its first start.
+  set up and starts when something needs it, as before its first start.
   The next request waits for the worker to start, as a session's first
   request does: a role says "Starting RDKit…" meanwhile, and a file's
   reading or a step waits as on its first use.
@@ -1161,9 +1161,9 @@ no plugin is kept running ahead of need):
   2026-10-13), when it is taken away, or when Meno quits.
 
 RDKit is an ordinary plugin. It is in use all day only because, by
-default, it fills the core roles, and so it is asked for as soon as a
-structure is drawn. A core role with no plugin installed says what to
-add, as reading an output with no reader does today.
+default, it fills the core roles, structures in 3D among them. A core role
+with no plugin installed says what to add, as reading an output with no
+reader does today.
 
 ## Two faces of a role
 
@@ -2066,7 +2066,7 @@ starts with none in place. As it first starts, it offers to get those again
 
 ### First start
 
-Where no plugin here reads and writes SMILES, nothing was set up here
+Where no plugin here makes structures in 3D, nothing was set up here
 before (that is *Plugins used before*), the card was never answered and
 Meno is online, a card at the edge of the window asks once: *Set up
 chemistry?*, with *Set up* and *Not now* (`lib/plugins/firstSetUp`,
