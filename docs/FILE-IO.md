@@ -1610,6 +1610,15 @@ left out, with its size.
   file smaller: *Don't keep raw outputs* does. The folder of a job of which
   any file was not had stays where it is, until the user removes it (*Show
   files* opens it) or clears finished jobs' files in Settings.
+- **A job of which nothing can be kept.** A step names a job whose folder is
+  not on this computer - its files cleared in Settings before the workspace
+  was first saved, say - and no file has a record of it. There is nothing to
+  keep, and the first save that finds it so says it, by the names of the
+  steps that have the job: "Saved, but the files of 1 job of Optimise 2 are
+  not in the file: its folder was not found." - or that it could not be read,
+  where Meno could not look. The job's record then lists no files, so that
+  neither the saves after it nor the workspace opened again say it once
+  more; its folder there again, a save keeps the job as any other.
 - **The file a save replaces is asked what goes with it.** It alone knows
   what it has: this workspace's own record may say nothing of a file that a
   save before left out - an earlier Meno drops the entry - or of a whole

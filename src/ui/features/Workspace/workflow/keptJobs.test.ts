@@ -3,7 +3,7 @@ import type { JobFolderFiles, KeptJobFile, UnreadJobFile } from "../../../../lib
 import { JOB_FILE_MEDIA, menoFileBytes, MOST_WORKSPACE_FILE, readMenoFile } from "../../../../lib/doc/menoFile";
 import type { KeptJob, WorkflowStep } from "../store/types";
 import { readFileSync } from "node:fs";
-import { clearableJobs, heldJobFile, heldJobSource, holdJobFilesOf, jobFilesEarlierSaid, jobsNamedBy, jobsOfStep, jobsToKeep, sendPieces, showFilesSaid, sizeAsk, takesPast, withKeptJobs, type JobsKept } from "./keptJobs";
+import { clearableJobs, heldJobFile, heldJobSource, holdJobFilesOf, jobFilesEarlierSaid, jobsNamedBy, jobsNotFoundSaid, jobsOfStep, jobsToKeep, sendPieces, showFilesSaid, sizeAsk, takesPast, withKeptJobs, type JobsKept } from "./keptJobs";
 
 const J1 = "0b6f5c1e-0000-4000-8000-000000000001";
 const J2 = "0b6f5c1e-0000-4000-8000-000000000002";
@@ -367,10 +367,34 @@ describe("what a save keeps of the steps' jobs", () => {
     expect(await heldJobSource(sha("7"), async () => ({ size: 10, mtime: 5 }))).toBeNull();
   });
 
-  it("keeps nothing, and says nothing, of a job neither on this computer nor kept before", async () => {
-    const kept = await jobsToKeep([step(1, [J1])], async () => null);
-    expect(kept.records.size).toBe(0);
-    expect(withKeptJobs([step(1, [J1])], kept.records)[0].ran).toEqual(step(1, [J1]).ran);
+  it("says a job neither on this computer nor kept before, by the names of the steps that have it, and that no later save says it again", async () => {
+    const steps = [step(1, [J1]), step(2, [J1]), step(3, [J2])];
+    const first = await jobsToKeep(steps, async () => null);
+    expect(first.notFound).toEqual([{ steps: ["Optimise 1", "Optimise 2"] }, { steps: ["Optimise 3"] }]);
+    expect(jobsNotFoundSaid(first.notFound)).toBe("Saved, but the files of 2 jobs of Optimise 1, Optimise 2 and Optimise 3 are not in the file: their folders were not found.");
+    // (each with a record of no files, in the file too, and none of them taken for a file not had, or for one whose folder may go)
+    expect([...first.records]).toEqual([J1, J2].map((job) => [job, { job, files: [] }]));
+    expect([first.notHad, first.lost, clearableJobs(first)]).toEqual([0, [], []]);
+    const written = withKeptJobs(steps, first.records);
+    expect(written[0].ran!.kept).toEqual([{ job: J1, files: [] }]);
+    // (the next save of the session, and one of the workspace opened again)
+    for (const next of [await jobsToKeep(steps, async () => null, undefined, undefined, undefined, first.records), await jobsToKeep(written, async () => null)]) {
+      expect(next.notFound).toEqual([]);
+      expect(next.records).toEqual(first.records);
+    }
+    // (its folder found after all: kept as any other's)
+    const back = await jobsToKeep(steps, async (job) => (job === J1 ? here([{ name: "log.txt", sha256: sha("1"), size: 1, deflated: 1, role: "log" }]) : null), undefined, undefined, undefined, first.records);
+    expect(back.records.get(J1)).toEqual({ job: J1, files: [{ name: "log.txt", sha256: sha("1"), size: 1, role: "log" }] });
+  });
+
+  it("says a job whose folder could not be looked in as that, never as one not found - and nothing of one kept before", async () => {
+    const no = async () => Promise.reject(new Error("no leave to"));
+    const kept = await jobsToKeep([step(1, [J1])], no);
+    expect(jobsNotFoundSaid(kept.notFound)).toBe("Saved, but the files of 1 job of Optimise are not in the file: its folder could not be read.");
+    const opened = step(1, [J3]);
+    opened.ran!.kept = [{ job: J3, files: [{ name: "work/job.out", sha256: sha("1"), size: 3, role: "read" }] }];
+    expect((await jobsToKeep([opened], no)).notFound).toEqual([]);
+    expect(jobsNotFoundSaid([])).toBeNull();
   });
 
   it("writes each run's record afresh: an old one, of a file opened, is not written where this save keeps none", () => {

@@ -155,8 +155,8 @@ vi.mock("./utils/workspace", async (real) => {
     }
   };
   const where: NonNullable<Parameters<typeof all.workspaceFile>[2]>["where"] = async (target, saved, _p, asked, _w, lost = []) => {
-    if (io.shutFor-- <= 0) io.shut.clear();
     const [there, beside, last] = [target, `${target}.bak`, saved].map(inIt);
+    if (--io.shutFor <= 0) io.shut.clear();
     const found = asked.map(({ sha256: sha }) => (there?.has(`files/${sha}`) ? { from: target, size: 1, packed: 1 } : beside?.has(`files/${sha}`) ? { from: `${target}.bak`, via: target, size: 1, packed: 1 } : null));
     const missing = [...asked.filter((a, k) => !found[k] && !a.of).map((a) => a.sha256), ...lost];
     // (what it has of the steps' jobs asked of, as its own records name it, and each job's file none of them names: `named_in`)
@@ -676,6 +676,33 @@ describe("a workspace saved again and again in one session", () => {
         });
       });
 
+    it("says a job whose folder is gone and that no file has anything of, once, by its step's name - and no more in the workspace opened again", async () => {
+      const LATE = "0b6f5c1e-0000-4000-8000-0000000002a2";
+      const step: WorkflowStep = { id: 1, kind: "optimise", x: 0, y: 0, ran: { at: 1, ok: true, said: "done", input: "in", jobs: [LATE] } };
+      io.folders.delete(LATE);
+      io.disk.delete(SAVED);
+      let atoms = 0;
+      const open = async (steps: WorkflowStep[]) => {
+        const doc = createWorkspaceDocument();
+        const store = storeOf(doc);
+        doc.edit("opened", (d) => ({ ...d, steps }));
+        store.getState().markSavedAs(SAVED, store.getState().writing());
+        const files = await tabOf(doc);
+        return async () => {
+          store.getState().addAtom(1.5 * atoms++, 0, "C");
+          await act(async () => void (await files().save()));
+          return files().error;
+        };
+      };
+      const save = await open([step]);
+      expect(await save()).toBe("Saved, but the files of 1 job of Optimise are not in the file: its folder was not found.");
+      expect(await save()).toBeNull();
+      const steps = () => (JSON.parse(readMenoFile(io.disk.get(SAVED)!.bytes).workspace) as { steps: WorkflowStep[] }).steps;
+      expect(steps()[0].ran!.kept).toEqual([{ job: LATE, files: [] }]);
+      const again = await open(steps());
+      expect(await again()).toBeNull();
+    });
+
     it("says one it can have from nowhere", async () => {
       const { folder, save, inFile } = await savedOnce(false);
       folder.delete(OUT);
@@ -739,7 +766,7 @@ describe("a workspace saved again and again in one session", () => {
     /** The job files the file at `path` holds, by name; and what its record of `job` leaves out. */
     const inFile = (path: string, job = A) => {
       const file = readMenoFile(io.disk.get(path)!.bytes);
-      const kept = (JSON.parse(file.workspace) as { steps: WorkflowStep[] }).steps.flatMap((s) => s.ran!.kept ?? []).find((k) => k.job === job);
+      const kept = (JSON.parse(file.workspace) as { steps: WorkflowStep[] }).steps.flatMap((s) => s.ran?.kept ?? []).find((k) => k.job === job);
       return { data: file.files.map((f) => file.data(f.sha256)!), names: kept?.files.map((f) => f.name) ?? [], left: kept?.left ?? [] };
     };
 
@@ -1014,6 +1041,8 @@ describe("a workspace saved again and again in one session", () => {
         return { bytes: io.disk.get(path)!.bytes, kept: (JSON.parse(file.workspace) as { steps: WorkflowStep[] }).steps[0].ran!.kept![0] };
       };
       const beside = "The file as it was is kept beside it as other.meno.bak: it may have files of steps' jobs that this one does not.";
+      // (its job's folder gone, and this workspace with no record of the job)
+      const NOTHING_OF_IT = "Saved, but the files of 1 job of Optimise are not in the file: its folder was not found.";
 
       it("finds them there again where they could not be read as this one was made, their file held by another program then", async () => {
         const there = await whole(other);
@@ -1080,7 +1109,7 @@ describe("a workspace saved again and again in one session", () => {
         if (shut) io.shut.add(other);
         const { said } = await save([], "saveAs");
         expect(io.disk.get(`${other}.bak`)?.bytes).toBe(keeps ? there.bytes : undefined);
-        if (!shut) expect(said).toBe(keeps ? `Saved. ${beside}` : null);
+        if (!shut) expect(said).toBe(keeps ? `${kept ? "" : `${NOTHING_OF_IT} `}Saved. ${beside}` : null);
       });
 
       it.each<[string, (kept: KeptJob[] | undefined) => KeptJob[] | undefined]>([
@@ -1133,11 +1162,11 @@ describe("a workspace saved again and again in one session", () => {
         const { save, doc } = await workspaceOf([A], SAVED);
         doc.amend((d) => ({ ...d, steps: d.steps?.map((x) => ({ ...x, keepRaw: false })) }));
         io.picked = other;
-        expect((await save([], "saveAs")).said).toBeNull();
+        expect((await save([], "saveAs")).said).toBe(NOTHING_OF_IT);
         expect(io.disk.has(`${other}.bak`)).toBe(false);
         // (another's workspace: replaced, as the system's own question asked)
         io.disk.set(other, { bytes: there.bytes, mtime: ++io.clock });
-        expect((await (await workspaceOf([B], SAVED)).save([], "saveAs")).said).toBeNull();
+        expect((await (await workspaceOf([B], SAVED)).save([], "saveAs")).said).toBe(NOTHING_OF_IT);
         expect(io.disk.has(`${other}.bak`)).toBe(false);
       });
     });
