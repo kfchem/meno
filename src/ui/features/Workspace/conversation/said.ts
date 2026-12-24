@@ -146,7 +146,10 @@ export const SAID: Readonly<Record<string, (a: Args, page?: boolean) => string>>
 };
 
 /** What a tool call did, said as what it is on the page - never how Meno does it: its call itself folded below. */
-export function callSaid(c: ToolCall, page?: boolean): string {
+export const callSaid = (c: ToolCall): string => callSaidOf(c, false);
+
+/** The same, of a conversation of the whole page (`page`) or of one in its frame. */
+function callSaidOf(c: ToolCall, page?: boolean): string {
   const name = entryName(c);
   return name && Object.prototype.hasOwnProperty.call(SAID, name) ? SAID[name](c.args ?? {}, page) : "Asked for something Meno does not do";
 }
@@ -180,8 +183,8 @@ export const NOT_DONE = "Not done";
  * `page`, of a conversation of the whole page: here and in what follows, it is said to lie on the page, never in a frame.
  */
 export function callLine(c: ToolCall, answer?: Extract<Said, { by: "tool" }>, page?: boolean): string {
-  if (!answer) return callSaid(c, page);
-  return answer.ok ? `${callSaid(c, page)} · ${answerLine(answer, page)}` : answerLine(answer, page);
+  if (!answer) return callSaidOf(c, page);
+  return answer.ok ? `${callSaidOf(c, page)} · ${answerLine(answer, page)}` : answerLine(answer, page);
 }
 
 /** How a tool's answer is shown in the exchange: what came of it, in a line - its data folded below; refused, that it was not done and why. */
