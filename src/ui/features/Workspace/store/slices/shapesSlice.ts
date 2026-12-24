@@ -16,6 +16,7 @@ export function createShapesSlice(doc: DocumentStore<WorkspaceDocument>, set: Se
   return {
     setHoveredShape: (id: number | null) => set((prev: EditorState) => (prev.hoveredShape === id ? prev : { ...prev, hoveredShape: id })),
     setShapeDraft: (draft: EditorState["shapeDraft"]) => set({ shapeDraft: draft }),
+    setOrbitalDraft: (draft: EditorState["orbitalDraft"]) => set({ orbitalDraft: draft }),
     setArrowDraft: (draft: EditorState["arrowDraft"]) => set({ arrowDraft: draft }),
     // (only those on the page, as pictures)
     selectShapes: (ids: Iterable<number>, add = false) =>

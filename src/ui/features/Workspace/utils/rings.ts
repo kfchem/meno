@@ -1,6 +1,9 @@
 import { smallestRings } from "../../../../lib/layout/rings";
+import { ringCircles, type Atom as LAtom, type Bond as LBond, type Circle, type LayoutOptions } from "../../../../lib/chem/layout2d";
+import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { ringStands } from "../../../../lib/chem/reference";
-import type { Model, RingFills } from "../store/types";
+import { editorLayoutOptions, layoutAtomOf, layoutBonds } from "../layoutOptions";
+import type { EditorState, Model, RingCircles, RingFills } from "../store/types";
 
 /**
  * The rings of what is drawn, as a colour fills them (docs/EDITOR-2D.md,
@@ -88,3 +91,44 @@ export function ringsAmong(model: Model, ids: ReadonlySet<number>): string[] {
 export function fillsAmong<T = RingFills[string]>(fills: Readonly<Record<string, T>> | undefined, ids: ReadonlySet<number>): Record<string, T> {
   return Object.fromEntries(Object.entries(fills ?? {}).filter(([key]) => key.split("-").every((id) => ids.has(Number(id)))));
 }
+
+/** Of `rings` - each said to have its circle or not - those that have one. */
+export function circlesOn(rings: Readonly<Record<string, boolean>> | undefined): RingCircles {
+  return Object.fromEntries(Object.entries(rings ?? {}).flatMap(([key, on]) => (on ? [[key, true as const]] : [])));
+}
+
+/**
+ * The circles a drawing's aromatic rings can be given, one ring at a time, each with its ring's key (layout2d `ringCircles`; `opts` as
+ * the canvas lays it out): not a ring bound to a metal through all its atoms, whose circle is its bonds' and always there.
+ */
+export function circlesToGive(atoms: LAtom[], bonds: LBond[], opts: LayoutOptions): (Circle & { key: string })[] {
+  const { circles } = ringCircles(atoms, bonds, { ...opts, aromaticCircle: true });
+  const always = circles.filter((c) => !c.key);
+  return circles.filter((c): c is Circle & { key: string } => !!c.key && !always.some((b) => Math.hypot(b.c.x - c.c.x, b.c.y - c.c.y) < 1e-6));
+}
+
+/**
+ * The aromatic rings a page draws with a circle, by key: each given one - or, on a page that gives every aromatic ring one
+ * (`aromaticEnabled`, as a saved workspace can say), all of them, each named, so that a copy has its own wherever it goes.
+ */
+export function circlesOf(state: Pick<EditorState, "model"> & Partial<Pick<EditorState, "fullModel" | "aromaticEnabled" | "aromaticRings">>): RingCircles {
+  const on = circlesOn(state.aromaticRings);
+  if (!state.aromaticEnabled || Object.keys(on).length) return on;
+  const { atoms, bonds } = state.fullModel ?? state.model;
+  // (which rings, whatever the style)
+  const all = circlesToGive(atoms.map((a) => layoutAtomOf(a)), layoutBonds(bonds, new Map(atoms.map((a, i) => [a.id, i]))), editorLayoutOptions(styleOf(DEFAULT_STYLE_CHOICE)));
+  return Object.fromEntries(all.map((c) => [c.key, true as const]));
+}
+
+/** What is kept of rings by key, on their atoms' new ids (`idOf`): a ring not all of whose atoms have one, or two of them one, left out. */
+export function ringsRenumbered<T>(rings: Readonly<Record<string, T>> | undefined, idOf: (id: number) => number | undefined): Record<string, T> {
+  return Object.fromEntries(
+    Object.entries(rings ?? {}).flatMap(([key, kept]) => {
+      const ids = key.split("-").map((id) => idOf(Number(id)));
+      return ids.every((id): id is number => id != null) && new Set(ids).size === ids.length ? [[ringKeyOf(ids), kept] as const] : [];
+    }),
+  );
+}
+
+/** Whether a ring's key reads, as a file gives it: three atoms or more, each one of `ids`. */
+export const ringKeyReads = (key: string, ids: ReadonlySet<unknown>): boolean => /^\d+(-\d+){2,}$/.test(key) && key.split("-").every((id) => ids.has(Number(id)));

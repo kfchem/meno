@@ -422,6 +422,19 @@ describe("createDocument", () => {
     expect(doc.getState().atoms).toEqual(["C"]);
   });
 
+  it("says whose gesture the step on top is, if any's", () => {
+    const { doc } = withClock();
+    expect(doc.gestureOnTop()).toBeUndefined();
+    doc.edit("drag", addAtom("C"), gestureStep("drag:1"));
+    expect(doc.gestureOnTop()).toBe("drag:1");
+    doc.edit("add O", addAtom("O"));
+    expect(doc.gestureOnTop()).toBeUndefined();
+    doc.undo();
+    expect(doc.gestureOnTop()).toBe("drag:1");
+    doc.undo();
+    expect(doc.gestureOnTop()).toBeUndefined();
+  });
+
   it("says what an undo or a redo would come to, without coming to it", () => {
     const { doc } = withClock();
     expect(doc.peek("undo")).toBeUndefined();
