@@ -18,6 +18,8 @@ The other files in a release are what Meno downloads when it updates itself; you
 3. The installer asks nothing. A small window shows while it installs Meno for your account alone, so it needs no administrator's password, and Meno opens when it is done.
 4. Afterwards, open Meno from the Start menu or the desktop.
 
+If Meno says that it was started from inside another app, such as a terminal in that app, close it and open it from the Start menu: Windows keeps the settings and plugins of a Meno started that way in the other app's folder, apart from your usual ones.
+
 > Edge and Windows warn about the installer because it is not signed with a certificate they know.
 
 ## The first time on a Mac {#mac}

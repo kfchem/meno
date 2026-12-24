@@ -57,12 +57,13 @@ describe("a thing in hand, before it is on the page", () => {
     expect(thingInHand({ ...st(), extend: { ...st().extend, active: true } })).toBe(true);
     expect(thingInHand({ ...st(), extend: { ...st().extend, stroke: {} as never } })).toBe(true);
   });
-  it("is a text being written, an arrow or a shape being dragged out, a curved arrow begun, the pen's card open", () => {
+  it("is a text being written, an arrow or a shape being dragged out, an orbital carried, a curved arrow begun, the pen's card open", () => {
     const { st } = page();
     const at = { x: 0, y: 0 };
     expect(thingInHand({ ...st(), captionEdit: { id: null, at } })).toBe(true);
     expect(thingInHand({ ...st(), arrowDraft: { from: at, to: at } })).toBe(true);
     expect(thingInHand({ ...st(), shapeDraft: {} as never })).toBe(true);
+    expect(thingInHand({ ...st(), orbitalDraft: {} as never })).toBe(true);
     expect(thingInHand({ ...st(), pushDraw: { from: null, half: false, pointer: null, to: null } })).toBe(true);
     expect(thingInHand({ ...st(), inkMode: { tool: "pen", color: null, width: 0 } })).toBe(true);
   });

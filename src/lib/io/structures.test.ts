@@ -212,6 +212,19 @@ describe("a PDB file, as Meno's own reader gives it", () => {
     expect(m.bonds.map((b) => [b.a1, b.a2])).toEqual([[0, 1], [0, 3], [1, 2]]);
   });
 
+  it("bonds water by distance to nothing but a metal and its own hydrogens, and no two atoms of different alternate locations; a CONECT record's bond stays", () => {
+    // (columns 17 the alternate location, 18-20 the residue's name, 23-26 its number)
+    const as = (line: string, alt: string, name: string, seq: number) => `${line.slice(0, 16)}${alt}${name.padStart(3)} A${String(seq).padStart(4)}${line.slice(26)}`;
+    const bonds = (...lines: string[]) => readStructures("pdb", "x.pdb", lines.join("\n")).molecules3d![0].bonds.map((b) => [b.a1, b.a2]);
+    const [c, o] = [as(het(1, "C", 0, 0, 0), " ", "LIG", 1), as(het(2, "O", 1.4, 0, 0), " ", "HOH", 2)];
+    expect(bonds(c, o)).toEqual([]);
+    expect(bonds(c, o, conect(1, 2))).toEqual([[0, 1]]);
+    expect(bonds(as(het(1, "O", 0, 0, 0), " ", "HOH", 1), as(het(2, "H", 0.96, 0, 0), " ", "HOH", 1))).toEqual([[0, 1]]);
+    expect(bonds(as(het(1, "ZN", 0, 0, 0), " ", " ZN", 1), as(het(2, "O", 1.95, 0, 0), " ", "HOH", 2))).toEqual([[0, 1]]);
+    const two = (a: string, b: string) => bonds(as(het(1, "C", 0, 0, 0), a, "LIG", 1), as(het(2, "C", 1.5, 0, 0), b, "LIG", 2));
+    expect([two("A", "B"), two("A", "A"), two(" ", "B")]).toEqual([[], [[0, 1]], [[0, 1]]]);
+  });
+
   it("takes no CONECT record's bond to a serial number two atoms carry, as a file past the format's 99,999 atoms numbers them over again; their bonds are by distance", () => {
     const text = [
       // (three carbons numbered 1 to 3: by distance, the first bonded to the second, the second to the third)
