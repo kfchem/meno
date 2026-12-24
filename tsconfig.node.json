@@ -2,6 +2,8 @@
   "compilerOptions": {
     "composite": true,
     "outDir": ".cache/tsc/node",
+    /* `process` in vite.config.ts is Node's. */
+    "types": ["node"],
     "skipLibCheck": true,
     "module": "ESNext",
     "moduleResolution": "bundler",

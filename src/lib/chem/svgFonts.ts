@@ -1,4 +1,5 @@
 import { openFont, type OpenFont } from "./fontSubset";
+import { lacksLetter } from "./labelFonts";
 
 /**
  * The letters a picture carries. A picture's text is set by the advance
@@ -8,7 +9,9 @@ import { openFont, type OpenFont } from "./fontSubset";
  * `@font-face` rule, the letters its text uses: a subset of each face
  * (./fontSubset), as a `data:` URL. The text stays text. A typeface Meno does
  * not ship - one the chemist picked from the computer's own - is only
- * named, as its licence is not Meno's to judge.
+ * named, as its licence is not Meno's to judge; the letters it has not -
+ * Japanese ones, in Times New Roman - are carried, being drawn in one Meno
+ * ships.
  *
  * The faces are handed in: the app from its own files, the scripts from the
  * files of the same folders (`registerEmbeddableFace`). With none handed in,
@@ -43,13 +46,15 @@ export function hasEmbeddableFace(family: string): boolean {
 /** The characters of a picture's text, by the typeface it is set in and how: bold, italic. */
 export type TextUse = Map<string, { family: string; bold: boolean; italic: boolean; codes: Set<number> }>;
 
-/** Notes that `text` is set in `family`, bold or italic. */
+/** Notes that `text` is set in `family`, bold or italic: its letters - of a typeface that is only named, those it has not. */
 export function noteText(use: TextUse, family: string, bold: boolean, italic: boolean, text: string): void {
-  if (!hasEmbeddableFace(family)) return;
-  const k = `${key(family)}|${bold ? 1 : 0}${italic ? 1 : 0}`;
+  const carried = hasEmbeddableFace(family) ? family : EMBED_FALLBACK_FAMILY;
+  const letters = carried === family ? [...text] : [...text].filter((ch) => lacksLetter(family, ch));
+  if (!letters.length || !hasEmbeddableFace(carried)) return;
+  const k = `${key(carried)}|${bold ? 1 : 0}${italic ? 1 : 0}`;
   let entry = use.get(k);
-  if (!entry) use.set(k, (entry = { family, bold, italic, codes: new Set() }));
-  for (const ch of text) entry.codes.add(ch.codePointAt(0)!);
+  if (!entry) use.set(k, (entry = { family: carried, bold, italic, codes: new Set() }));
+  for (const ch of letters) entry.codes.add(ch.codePointAt(0)!);
 }
 
 /** The face of `family` for a weight and a slant: that one, else its upright one. */

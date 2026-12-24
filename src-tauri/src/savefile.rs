@@ -620,24 +620,37 @@ fn may_be_written(target: &Path) -> io::Result<()> {
 }
 
 /// Whether the file at `target` may be written (Windows): as elsewhere, and
-/// tried again while it is held a moment by another (`opened_while_held`) -
+/// tried again while it is held a moment by another (`while_held`) -
 /// as putting the new file in place is (`placed_over`). Still held, the
 /// save fails, and the file is as it was.
 #[cfg(windows)]
 fn may_be_written(target: &Path) -> io::Result<()> {
-    let mut last: Option<io::Error> = None;
-    let done = opened_while_held(
+    while_held(|| OpenOptions::new().write(true).open(target).map(|_| ()))
+}
+
+/// What `open` opens, tried again over a second while another program holds
+/// the file so that no one else can open it (`opened_while_held`): what it
+/// came to in the end.
+#[cfg(windows)]
+pub(crate) fn while_held<T>(mut open: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+    let mut last = None;
+    let _ = opened_while_held(
         &mut last,
         |last| {
-            OpenOptions::new().write(true).open(target).map(|_| ()).map_err(|e| {
-                let code = e.raw_os_error().map_or(u32::MAX, |c| c as u32);
-                *last = Some(e);
-                code
-            })
+            let now = open();
+            let done = now.as_ref().map(|_| ()).map_err(|e| e.raw_os_error().map_or(u32::MAX, |c| c as u32));
+            *last = Some(now);
+            done
         },
         |_, wait| std::thread::sleep(wait),
     );
-    done.map_err(|_| last.take().unwrap_or_else(|| io::Error::other("the file could not be opened")))
+    last.unwrap_or_else(|| Err(io::Error::other("the file could not be opened")))
+}
+
+/// What `open` opens: no program holds a file so that no one else can open it on these systems.
+#[cfg(not(windows))]
+pub(crate) fn while_held<T>(mut open: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+    open()
 }
 
 /// The steps of putting a new file in place over an old one on Windows,
@@ -1333,6 +1346,23 @@ mod tests {
         // (asked where there is no file yet: nothing to keep)
         assert_eq!(replace_keeping(&dir.join("new.meno"), true, |f| f.write_all(b"x")).unwrap(), None);
         assert!(!dir.join("new.meno.bak").exists());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// (On Windows a file that may not be read may not be written over either: the save fails, the file as it was.)
+    #[cfg(unix)]
+    #[test]
+    fn a_file_that_cannot_be_read_is_kept_beside_all_the_same() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = scratch();
+        let path = dir.join("shut.meno");
+        fs::write(&path, b"old").unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o200)).unwrap();
+        let kept = replace_keeping(&path, true, |f| f.write_all(b"new")).unwrap().unwrap();
+        for p in [&path, &kept] {
+            fs::set_permissions(p, fs::Permissions::from_mode(0o600)).unwrap();
+        }
+        assert_eq!((fs::read(&path).unwrap(), fs::read(&kept).unwrap()), (b"new".to_vec(), b"old".to_vec()));
         fs::remove_dir_all(&dir).unwrap();
     }
 

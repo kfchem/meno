@@ -27,7 +27,7 @@ import type { Molecule3D } from "../store/types";
 import { addSet, addStep, connect } from "./model";
 import { kindInfo } from "./kinds";
 import { runMenoPair } from "./meno";
-import { rebondKeysAsked, rebondKeysKnown, REBOND_WORKING_AFTER_MS } from "./structureSteps";
+import { rebondKeysAsked, rebondKeysKnown, ASK_WORKING_AFTER_MS } from "./structureSteps";
 import { runStep, type RunWith } from "./run";
 import type { SetEntry } from "./entries";
 
@@ -188,7 +188,7 @@ describe("Re-bond run on the page, with workers", () => {
     // (asked of the worker, not yet answered: not yet shown working - a short wait flashes nothing - and nothing shown as made)
     expect(st().menoWorking[step]).toBeUndefined();
     expect(ranOf(st, step)).toBeUndefined();
-    await tick(REBOND_WORKING_AFTER_MS + 50);
+    await tick(ASK_WORKING_AFTER_MS + 50);
     // (longer: working, how many known of how many)
     expect(st().menoWorking[step]).toMatchObject({ done: 0, total: 1 });
     answer();
@@ -218,7 +218,7 @@ describe("Re-bond run on the page, with workers", () => {
     const { doc, st } = opened(d, step);
     const sets = doc.getState().sets!.length;
     const run = st().runStep(step);
-    await tick(REBOND_WORKING_AFTER_MS + 50);
+    await tick(ASK_WORKING_AFTER_MS + 50);
     expect(st().menoWorking[step]).toBeDefined();
     // (no answer yet: the Stop alone ends the wait)
     st().stopStep(step);

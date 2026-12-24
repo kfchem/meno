@@ -41,6 +41,8 @@ export type LayoutAtom = ChemAtom & {
    * though bonded to nothing else (a CF3 on it is a group on a skeleton, its trident fanned).
    */
   onward?: true;
+  /** How many atoms that structure holds past it (an `onward` atom's): a branch weighs what the whole structure's does (assemble `sidesOf`). */
+  beyond?: number;
   /**
    * The side its label runs to, where the chemist set it (lib/layout/names `LabelSide`): its H, or its name, put there, and room
    * left for them there.
@@ -67,6 +69,13 @@ export type LayoutInput = Omit<ChemGraph, "atoms"> & {
    * the layout itself, for a drawing that has a fault without (engine `layoutInOrder`): an instruction to the layout.
    */
   largeRingGives?: true;
+  /**
+   * A cage a large ring runs through is drawn, with the small rings joined to it, as it is alone, and the large ring closed round from it
+   * (engine `cageAsAlone`). Set by the layout itself, for a drawing with a fault without (engine `givenWay`): an instruction to the layout.
+   */
+  cageAsAlone?: true;
+  /** Whether no cage is laid flat, each drawn as its solid (engine `cageLaidFlat`): set by the layout itself, where a drawing with its cage flat has a fault. */
+  cagesAsSolids?: true;
   /**
    * How few of its stereocentres' own H's are drawn as atoms (*Clean up with options*, *Hydrogens*; docs/LAYOUT-2D.md, *Fewer H's, or
    * none*): "fewer", an H only at a ring atom whose every bond is in a ring, every other centre stated by a wedge on a bond out of its
@@ -123,6 +132,8 @@ export type Molecule = {
   fourForm: Map<number, "x" | "cross">;
   /** The atoms that stand for the structure a group goes on into (`LayoutAtom.onward`). */
   onward: Set<number>;
+  /** How many atoms lie past each of those that hold any (`LayoutAtom.beyond`). */
+  beyond: Map<number, number>;
   /**
    * The rings bound face-on to a metal through all their atoms (η⁵-Cp,
    * η⁶-arene): each one's star - at its centre, a member of its ring
@@ -435,6 +446,7 @@ export function perceive(input: LayoutInput): Molecule {
     straight: new Set(input.atoms.flatMap((a, i) => (a.linear && neighbours[i].length === 2 ? [i] : []))),
     fourForm: new Map(input.atoms.flatMap((a, i): [number, "x" | "cross"][] => (a.fourForm && neighbours[i].length === 4 ? [[i, a.fourForm]] : []))),
     onward: new Set(input.atoms.flatMap((a, i) => (a.onward ? [i] : []))),
+    beyond: new Map(input.atoms.flatMap((a, i): [number, number][] => (a.onward && a.beyond ? [[i, a.beyond]] : []))),
     ...(input.cumulated?.length ? { cumulated: input.cumulated } : {}),
     eta,
     units,

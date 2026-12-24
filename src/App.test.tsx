@@ -26,8 +26,12 @@ const app = vi.hoisted(() => ({
   closeRequested: null as null | ((e: { preventDefault: () => void }) => void),
   left: [] as string[],
 }));
-// (Meno's back end has nothing to say: no file opened, no plugin set up)
-vi.mock("@tauri-apps/api/core", async (real) => ({ ...(await real<object>()), isTauri: () => true, invoke: async () => [] }));
+// (Meno's back end has nothing to say: no page before this one that stopped, Meno not started from inside another app, no file opened, no plugin set up)
+vi.mock("@tauri-apps/api/core", async (real) => ({
+  ...(await real<object>()),
+  isTauri: () => true,
+  invoke: async (what: string) => (what.startsWith("page_came_back") ? null : what === "kept_apart" ? false : []),
+}));
 vi.mock("./lib/net/network", async (real) => ({ ...(await real<object>()), startNetwork: async () => undefined, applyNetworkSettings: async () => undefined }));
 vi.mock("@tauri-apps/api/event", async (real) => ({ ...(await real<object>()), listen: async () => () => undefined }));
 vi.mock("@tauri-apps/api/window", async (real) => ({

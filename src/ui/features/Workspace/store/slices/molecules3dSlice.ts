@@ -2,6 +2,7 @@ import { appearedNow } from "../../utils/appear";
 import type { StoreApi } from "zustand";
 import { setsOnPage } from "../../workflow/onPage";
 import type { DocumentStore } from "../../../../../lib/doc";
+import { gestureStep } from "../../../../../lib/doc/document";
 import * as ops from "../../document";
 import type { WorkspaceDocument } from "../../document";
 import type { ChainsChange } from "../../../../../lib/chem/biopolymer";
@@ -167,14 +168,14 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
         return { ...prev, overlayByShare3d: on ? { ...rest, [id]: true as const } : rest };
       }),
     drawFormula3d: (id: number, model: Model, link: (number | null)[]) => {
-      // (the drawing's atoms are numbered on from here, in their order)
       const start = doc.getState().nextId;
-      const newId = new Map(model.atoms.map((a, k) => [a.id, start + k]));
-      const drawnFrom = link.map((a) => (a == null ? null : (newId.get(a) ?? null)));
       // (come into view, as every structure put down does - marked first, in the same render: utils/appear)
       set((prev) => ({ ...prev, appeared: appearedNow(prev.appeared, start, model.atoms.length, performance.now()) }));
       doc.edit("draw as formula", (d) => {
-        const drawn = ops.appendModel(d, model);
+        const { doc: drawn, to } = ops.modelAppended(d, model);
+        const drawnFrom = link.map((a) => (a == null ? null : (to.atoms.get(a) ?? null)));
+        // (a drawing whose atoms are not known to be the molecule's, `lib/chem/tiedAtoms`: put down beside it, what the molecule is tied to left)
+        if (!drawnFrom.some((a) => a != null)) return drawn;
         return ops.linkMolecule3d(drawn, id, drawnFrom, signatureOf(drawn.model, drawnFrom.filter((a): a is number => a != null)));
       });
     },
@@ -294,7 +295,7 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       const places = moves.map(({ id, at }) => ({ id, at }));
       // (one step however long the hand pauses in it: the turns go with the
       // whole step, and with nothing less)
-      const meta = { coalesceKey: gesture, coalesceWithinMs: Infinity };
+      const meta = gestureStep(gesture);
       if (drawing?.length || marks)
         whileMoving(() => doc.edit("turn selection", (d) => ops.placeMarks(ops.placeAtoms(d, drawing ?? []), { ...marks, molecules3d: places }), meta));
       else doc.edit("turn molecules", (d) => ops.moveMolecules3d(d, places), meta);
@@ -330,13 +331,13 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       noteFrames(doc, before, doc.getState(), framesBefore, framesAfter);
     },
     moveMolecule3d: (id: number, at: { x: number; y: number }, gesture?: string) => {
-      doc.edit("move molecule", (d) => ops.moveMolecule3d(d, id, at), gesture ? { coalesceKey: gesture } : undefined);
+      doc.edit("move molecule", (d) => ops.moveMolecule3d(d, id, at), gesture ? gestureStep(gesture) : undefined);
     },
     moveMolecules3d: (moves: { id: number; at: { x: number; y: number; z?: number } }[], gesture?: string) => {
       doc.edit(
         moves.length > 1 ? "move molecules" : "move molecule",
         (d) => ops.moveMolecules3d(d, moves),
-        gesture ? { coalesceKey: gesture } : undefined,
+        gesture ? gestureStep(gesture) : undefined,
       );
     },
     removeMolecule3d: (id: number) => {
@@ -419,16 +420,18 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       // (what was selected may have changed while it was asked: joined only as they still are)
       const ms = get().molecules3d.filter((m) => ids.includes(m.id));
       if (!joinable(ms)) return null;
+      const made = joined(ms);
+      if ("why" in made) return made.why;
       const before = doc.getState();
       const shownBefore = Object.fromEntries(ms.map((x) => [x.id, get().frames3d[x.id]]));
-      doc.edit("join as conformers", (d) => ops.joinMolecules3d(d, ids, joined));
+      doc.edit("join as conformers", (d) => ops.joinMolecules3d(d, ids, () => made.set));
       const m = get().molecules3d.find((x) => x.id === ms[0].id);
       get().selectMolecules3d([ms[0].id]);
       const lowest = m ? lowestFrame(m) : null;
       get().setFrame3d(ms[0].id, lowest ?? 0);
       // (undone, each molecule shows again the frame it showed; redone, the joined one its lowest - ../frameJournal)
       noteFrames(doc, before, doc.getState(), shownBefore, { [ms[0].id]: get().frames3d[ms[0].id] });
-      return null;
+      return made.said;
     },
     switchTalkLook3d: (id: number) =>
       set((prev) => {
@@ -552,7 +555,7 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       const stereo = stereoAfter({ ...m, bonds }, before, after);
       const kind = kindOf(x.atoms);
       const label = `set ${kind === "torsion" ? "torsion angle" : kind}`;
-      const meta = gesture ? { coalesceKey: gesture } : undefined;
+      const meta = gesture ? gestureStep(gesture) : undefined;
       if (!isResult(m)) {
         doc.edit(label, (d) => ops.setPlaces3d(d, id, frame, after, stereo), meta);
         return id;

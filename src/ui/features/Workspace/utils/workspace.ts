@@ -30,9 +30,10 @@ import { readStructureMaps, type StructureMap } from "../chem/structureMaps";
 import { pictureBytes, pictureBytesNow } from "../../../../lib/picture/held";
 import { FILM_FOR_SLIDES } from "../../../../lib/picture/image";
 import { placesRead, readDrawn } from "./copyPaste";
+import { arrangementsSettled } from "./arrangementsSettled";
 import { calcShowing, heldOutput, outputBytes, sha256Of } from "../../../../lib/calc/asks";
 import { writeMenoFile } from "../../../../lib/doc/menoFileWriter";
-import type { KeptFile, KeptName } from "../../../../lib/doc/menoFile";
+import { ENTRY_BYTES, MOST_FILES, MOST_WORKSPACE_FILE, type KeptFile, type KeptName } from "../../../../lib/doc/menoFile";
 import { isTauri } from "@tauri-apps/api/core";
 import { keptFilesWhere, type AskedKeptFile } from "../../../../lib/jobs";
 import type { Appended } from "../../../../lib/io/writeDocument";
@@ -40,7 +41,7 @@ import { markNotHad } from "../../../../lib/doc/notHad";
 import { sha256Hex } from "../../../../lib/binary/sha256";
 import type { CalcSource } from "../../../../lib/calc/output";
 import { JOB, readWorkflow, type SavedWorkflow } from "../workflow/saved";
-import { jobFilesNamed, jobFilesNotHadSaid, withKeptJobs, type JobsKept, type Piece } from "../workflow/keptJobs";
+import { inRoom, jobFilesNamed, jobFilesNotHadSaid, goneOf, withKeptJobs, type JobsKept, type Piece } from "../workflow/keptJobs";
 import { withEnding } from "../../../../lib/io/beside";
 import { currentForm, inCurrentForm, WORKSPACE } from "../../../../lib/fileForms";
 
@@ -244,11 +245,22 @@ function outputKept<M extends Pick<Molecule3D, "calc">>(m: M, kept: ReadonlySet<
  * name; and whether the file it was last saved to may hold something the
  * save could not carry into the new one - a file of its own, or of a
  * step's job (`JobsKept`'s `lost`) - still (`lastHolds`): it has one of
- * them in it, damaged, or it does not read as a whole workspace - cut
- * short, or none at all - so that, saved over, it is kept beside the new
- * one (fileActions).
+ * them in it, damaged, or it cannot be looked in, held by another program,
+ * or it does not read as a whole workspace - cut short, or none at all -
+ * so that, saved over, it is kept beside the new one (fileActions); and
+ * whether the file it is saved over, whichever that is - another
+ * workspace's too - has something of one of them in it, or a file of these
+ * steps' jobs that will be nowhere once it is replaced (workflow/keptJobs
+ * `goneOf`), or may have, what it holds not to be known (`overHolds`):
+ * kept beside it then too; and whether either is said only for a file that
+ * could not be looked in (`shut`).
  */
-export type SavedFile = { bytes: Uint8Array; notKept: string[]; lastHolds: boolean; appended: Appended[]; staged: string | null; pending: Piece[]; adds: number };
+export type SavedFile = { bytes: Uint8Array; notKept: string[]; lastHolds: boolean; overHolds: boolean; shut: boolean; appended: Appended[]; staged: string | null; pending: Piece[]; adds: number } & {
+  /** What it keeps of its steps' jobs: all it was given, or - where the file has no room for all - what finds it (workflow/keptJobs `inRoom`). None where it was given none. */
+  jobs?: JobsKept;
+  /** How many files it would hold, and about how many bytes, with every file of its steps' jobs. */
+  whole: { files: number; bytes: number };
+};
 
 /** How a save finds and sends the files a workspace keeps, each part given apart where tests give their own. */
 export type KeptWays = {
@@ -257,7 +269,14 @@ export type KeptWays = {
   /** Whether each place is read whole for each file, and checked (`keptFilesWhere`) - a save made again once one changed as it was written. */
   whole?: boolean;
   where?: typeof keptFilesWhere;
+  /** Where the file, written, came to more than was counted: about what its job files were counted at then (`JobsKept`'s `adds`) - fewer of them kept now, each from elsewhere taken to come to more than is known of it. */
+  over?: number;
+  /** How much the file may hold (`MOST_COUNTED`, unsaid). */
+  most?: { files: number; bytes: number };
 };
+
+/** How many files, and about how many bytes, a save lets a workspace's file come to: a little less than one may (`MOST_WORKSPACE_FILE`), what its job files come to being only about known before it is written. */
+export const MOST_COUNTED = { files: MOST_FILES, bytes: MOST_WORKSPACE_FILE - 2 ** 20 };
 
 /** A file a workspace keeps, as a save asks for it: what the file lists of it, where it may be, and how the page has its bytes - read only where Meno finds it nowhere. */
 type Wanted = KeptName & { asked: AskedKeptFile; bytes: () => Promise<Uint8Array | null> };
@@ -283,10 +302,11 @@ const NOWHERE: typeof keptFilesWhere = async (_t, _s, _p, asked) => ({ found: as
  * does not hold - so that, opened again, it is named again, never taken for
  * one that is there. Given what a save keeps of its steps' jobs (`jobs`,
  * workflow/keptJobs): a list of their files, whose bytes Meno adds from the
- * disk as it is written too.
+ * disk as it is written too - as many as there is room for besides its own
+ * (`inRoom`), given back as `jobs`.
  */
 export async function workspaceFile(state: Saved & { savedPath?: string | null }, jobs?: JobsKept, ways: KeptWays = {}): Promise<SavedFile> {
-  const { whole = false, where = isTauri() ? keptFilesWhere : NOWHERE } = ways;
+  const { whole = false, over, where = isTauri() ? keptFilesWhere : NOWHERE, most = MOST_COUNTED } = ways;
   const savedPath = state.savedPath ?? null;
   const target = ways.target ?? savedPath;
   // (the outputs they were read from, and the wavefunctions kept with them)
@@ -316,10 +336,11 @@ export async function workspaceFile(state: Saved & { savedPath?: string | null }
   const places = savedPath && isWorkspaceFile(savedPath) ? [savedPath] : [];
   // (the steps' job files it has from nowhere: asked of too, so that the file last saved to is looked at where they alone are not carried)
   const lost = jobs?.lost ?? [];
-  const { found, holds } = (all.length || lost.length) && target ? await where(target, savedPath && isWorkspaceFile(savedPath) ? savedPath : null, places, all.map((w) => w.asked), whole, lost) : await NOWHERE("", null, [], all.map((w) => w.asked), whole);
+  const { found, holds, shut } = (all.length || lost.length) && target ? await where(target, savedPath && isWorkspaceFile(savedPath) ? savedPath : null, places, all.map((w) => w.asked), whole, lost) : await NOWHERE("", null, [], all.map((w) => w.asked), whole);
   const listed: KeptFile[] = [];
   const appended: Appended[] = [];
   const notKept: string[] = [];
+  const notHad: string[] = [];
   const pending: Piece[] = [];
   let staged: string | null = null;
   let adds = 0;
@@ -337,6 +358,7 @@ export async function workspaceFile(state: Saved & { savedPath?: string | null }
     const size = (await read())?.length;
     if (size == null) {
       notKept.push(w.name);
+      notHad.push(w.sha256);
       continue;
     }
     staged ??= crypto.randomUUID();
@@ -348,9 +370,41 @@ export async function workspaceFile(state: Saved & { savedPath?: string | null }
   // (an output kept is said to be nowhere else)
   const keptShas = new Set(appended.map((a) => a.sha256));
   const keptOutputs = new Set(sources.map((s) => s.sha256).filter((h) => keptShas.has(h)));
-  const bytes = await writeMenoFile(workspaceText(state, keptOutputs, texts, jobs?.records), [], [...listed, ...(jobs?.listed ?? [])]);
+  const written = (of: JobsKept | undefined) => writeMenoFile(workspaceText(state, keptOutputs, texts, of?.records), [], [...listed, ...(of?.listed ?? [])]);
+  // (its own files first, then its steps' jobs', as many as find room: a workspace is never not saved for a job's file)
+  const own = new Set(listed.map((f) => f.sha256));
+  const files = most.files - own.size;
+  let kept = jobs && inRoom(jobs, own, { files, bytes: Infinity });
+  let bytes = await written(kept);
+  // (one that is a file of its own too is in it once)
+  const theirs = (of: JobsKept | undefined) => (of?.listed ?? []).filter((f) => !own.has(f.sha256));
+  const comesTo = (of: JobsKept | undefined) => theirs(of).reduce((n, f) => n + (of!.packed.get(f.sha256) ?? f.size) + ENTRY_BYTES, bytes.length + adds + own.size * ENTRY_BYTES);
+  const asWhole = { files: own.size + theirs(jobs).length, bytes: comesTo(jobs) };
+  const room = most.bytes - comesTo(undefined);
+  // (past it with none of theirs either: none left out, which would not help - the save says why it cannot be)
+  if (jobs && room >= 0 && (over !== undefined || comesTo(kept) > most.bytes)) {
+    // (come to more than was counted: its own files taken from elsewhere may have too)
+    kept = inRoom(jobs, own, { files, bytes: over === undefined ? room : Math.max(0, Math.min(room - adds / 2, over * 0.9)), over: over !== undefined });
+    bytes = await written(kept);
+  }
+  // (what is found nowhere, or finds no room and no job's folder has it, looked for in the file this one takes the place of,
+  //  whichever that is, by its SHA-256: damaged there, it is something of it still. And that file asked what it has of these
+  //  steps' jobs, by its own records - this workspace's may say nothing of one that a save before left out. Where it cannot
+  //  be looked in - held by another program, no workspace at all - what is found nowhere is taken to be there)
+  const inNew = new Set([...own, ...(kept?.listed ?? []).map((f) => f.sha256)]);
+  const lacks = [...new Set([...notHad, ...(kept?.onlyOut ?? []).map((f) => f.sha256)])];
+  const asks = [...lacks.map((sha256) => ({ sha256 })), ...[...(kept?.given.keys() ?? [])].map((of) => ({ sha256: "", of }))];
+  const replaced = target && asks.length ? await where(target, target, [], asks, false) : null;
+  const inIt = new Set(lacks.filter((_, k) => (replaced?.found[k] ? replaced.found[k].from && !replaced.found[k].via : replaced?.holds)));
+  const goes = kept && replaced?.named ? await goneOf(replaced.named, kept.given, inNew, target === savedPath) : [];
+  if (kept?.noRoom) {
+    const going = kept.onlyOut.reduce((n, f) => n + (inIt.has(f.sha256) ? f.files : 0), 0);
+    // (asked the first time any goes from the file it has been saved to: of another file, not asked before)
+    kept = { ...kept, noRoom: { ...kept.noRoom, going }, wasGone: kept.wasGone && target === savedPath };
+  }
   // (whatever it could not carry - a file of its own, or of a step's job - the file it replaces kept where it may hold it still)
-  return { bytes, notKept, lastHolds: (notKept.length > 0 || lost.length > 0) && holds, appended, staged, pending, adds };
+  const lastHolds = (notKept.length > 0 || lost.length > 0) && holds;
+  return { bytes, notKept, lastHolds, shut: (lastHolds && !!shut) || !!replaced?.shut, overHolds: inIt.size > 0 || !!replaced?.holds || goes.length > 0, appended, staged, pending, adds, whole: asWhole, ...(kept ? { jobs: kept } : {}) };
 }
 
 /** A PDF as Meno holds it (lib/pdf/reader), where it is what its SHA-256 says; one held damaged marked not had. */
@@ -461,7 +515,8 @@ function readWorkspaceNoting(text: string): Workspace | null {
   // (one saved in an earlier form brought to the form this Meno writes, before anything of it is read: lib/fileForms)
   const current = inCurrentForm(parsed, WORKSPACE);
   if ("problem" in current) return null;
-  const { data } = current;
+  // (and what an earlier form left unsaid of its centres' arrangements settled, by the chemistry it was drawn with: utils/arrangementsSettled)
+  const data = arrangementsSettled(current.data, readDrawn);
   const r = data as {
     nextId?: unknown;
     style?: unknown;

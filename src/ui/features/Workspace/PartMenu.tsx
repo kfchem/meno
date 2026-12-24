@@ -12,10 +12,12 @@ import { ICONS_WIDEST, MENU_ICON, iconLines, iconsWidth, oneLineWidth } from "./
 import { BOND_KIND_KEYS, BOND_KIND_NAMES, COMMON_BOND_KINDS, OTHER_BOND_KINDS, type BondKindName } from "./utils/bondKinds";
 import { swallowPress } from "./utils/press";
 import { guideNotice } from "../../../lib/guide/guide";
+import type { OrbitalForm } from "../../../lib/chem/orbitals";
+import { orbitalName } from "./utils/orbitals";
 import MenuChoice, { ChoicesOpen, type ChoiceSet } from "./MenuChoice";
 import CleanUpWithOptions, { CLEAN_UP_WITH_OPTIONS } from "./CleanUpWithOptions";
 import type { CleanUpOptions, CleanUpRow } from "../../../lib/chem/cleanUpOptions";
-import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice } from "./menuChoices";
+import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, orbitalChoices, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice } from "./menuChoices";
 import type { LabelSide } from "../../../lib/layout/names";
 import type { LineUpWay } from "./utils/lineUp";
 import { arrowMovesMenu, enterGives, wheelClosesMenu } from "./utils/menuKeys";
@@ -155,11 +157,13 @@ export type MenuMolecule3D = {
   onEstimateOrders?: () => void;
   /** The hydrogens its file leaves out - its ligand's - added, the chemist choosing how it is protonated (ProtonationCard): unset, where it has them or its bond orders are not known. */
   onAddHydrogens?: () => void;
+  /** The hydrogens its file leaves out of its chains - a PDB entry's - added, the chemist choosing how each kind of residue is protonated (ChainHydrogensCard): unset, where they have them, or a ligand is pointed at. */
+  onAddToChains?: () => void;
   /** Its hydrogens wait for its bond orders - its ligand's - which are not known: said so in the place of *Add hydrogens…*, not to be pressed. */
   hydrogensWait?: boolean;
   /** Its bond orders and its hydrogens are its ligand's - a PDB entry's - and their rows say so: a chain's are not among them. */
   ofLigand?: boolean;
-  /** Said to be whole without hydrogens - it has none to add (lib/chem/skeleton): unset, where it is no skeleton, or a PDB entry. */
+  /** Said to be whole without hydrogens - it has none to add (lib/chem/skeleton): unset, where it is no skeleton; of a PDB entry, also where its chains can be given theirs, or a ligand is pointed at. */
   onWholeWithoutH?: () => void;
   /** What is seen of a PDB entry's chains - their ribbon, their atoms: rows of the whole entry, or of the residues and the chains the atoms selected are of (utils/chainRows); unset, where it has none. */
   chains?: ChoiceSet[];
@@ -328,6 +332,7 @@ export default function PartMenu({
   keepInFile,
   shownOnPage,
   onOpenAsTable,
+  setCleanUp,
   setHoldsOwn,
   onUseAsInput,
   onJoinConformers,
@@ -339,6 +344,7 @@ export default function PartMenu({
   push,
   onLink,
   link,
+  orbital,
   arrow,
   pageMap,
   parts,
@@ -527,6 +533,8 @@ export default function PartMenu({
   shownOnPage?: { shown: boolean; set: (show: boolean) => void };
   /** A large result set right-clicked (`WorkflowSet.collection`): read as a table in the column. */
   onOpenAsTable?: () => void;
+  /** A set right-clicked that holds structures drawn on the page: they, and no others, cleaned up; and whether the Clean-up key does the same there (chem/cleanUpAsked `keyCleansSet`). */
+  setCleanUp?: { run: () => void; key: boolean };
   /** A set right-clicked that holds its molecules itself, on no page (a large set's `collection`): what it holds, said ("118 molecules"), since they go with it when it is deleted. */
   setHoldsOwn?: string;
   /** The selection made a set, a workflow's input; unset, where it holds no whole structure or molecule in 3D. */
@@ -570,6 +578,19 @@ export default function PartMenu({
     dash: boolean;
     setDash: (dash: boolean) => void;
     onUnside?: () => void;
+  };
+  /**
+   * What the orbitals right-clicked can be (docs/EDITOR-2D.md, *Orbital lobes*): their two phases swapped, where they have two; which
+   * orbital each is, and how large; and, turned by hand, laid again as Meno lays them.
+   */
+  orbital?: {
+    form: OrbitalForm | null;
+    setForm: (form: OrbitalForm) => void;
+    onBond: boolean;
+    size: number | null;
+    setSize: (size: number) => void;
+    onSwap?: () => void;
+    onLay?: () => void;
   };
   /**
    * What an arrow right-clicked can be (docs/EDITOR-2D.md, *Arrows*): its
@@ -915,7 +936,8 @@ export default function PartMenu({
   // (the molecule's own, in groups, each a line above it where something is over it: what is shown on it; how it is turned; what
   //  it is made of; its conformers; what its calculations gave; and what is made of it - each row where it applies, as before)
   const group = (items: Item[]): Item[] => items.map((item, k) => (k === 0 ? { ...item, divider: true } : item));
-  // (its bond orders given and its hydrogens added - of a PDB entry, its ligand's, and said to be: the same rows on the ligand's atoms)
+  // (its bond orders given and its hydrogens added, or it said to be whole without - of a PDB entry, its ligand's, and said to be: the
+  //  same rows on the ligand's atoms; and its chains', on theirs)
   const ligand = molecule3d?.ofLigand;
   const completing: Item[] = molecule3d
     ? [
@@ -926,6 +948,8 @@ export default function PartMenu({
           : molecule3d.hydrogensWait
             ? [{ name: ligand ? "Add hydrogens to ligand… (needs its bond orders)" : "Add hydrogens… (needs its bond orders)", keys: "", run: () => {}, disabled: true }]
             : []),
+        ...(molecule3d.onAddToChains ? [{ name: "Add hydrogens to chains…", keys: "", run: molecule3d.onAddToChains }] : []),
+        ...(molecule3d.onWholeWithoutH ? [{ name: "Complete without hydrogens", keys: "", run: molecule3d.onWholeWithoutH }] : []),
       ]
     : [];
   const moleculeOwn: Item[] = molecule3d
@@ -960,7 +984,6 @@ export default function PartMenu({
           ...(molecule3d.onDrawFormula ? [{ name: "Draw as formula", keys: "", run: molecule3d.onDrawFormula }] : []),
           ...(molecule3d.onOrdersFromDictionary ? [{ name: "Bond orders from the CCD", keys: "", run: molecule3d.onOrdersFromDictionary }] : []),
           ...completing,
-          ...(molecule3d.onWholeWithoutH ? [{ name: "Complete without hydrogens", keys: "", run: molecule3d.onWholeWithoutH }] : []),
         ]),
         ...group([
           ...(molecule3d.onJoinConformers ? [joinItem(molecule3d.onJoinConformers)] : []),
@@ -1065,10 +1088,8 @@ export default function PartMenu({
   const chairItems: Item[] = asChair
     ? "run" in asChair
       ? [{ name: "Draw as chair", keys: "", run: asChair.run }]
-      : [
-          { name: "Draw as chair", keys: "", run: () => {}, disabled: true },
-          { name: asChair.why, keys: "", run: () => {}, disabled: true },
-        ]
+      : // (one row, why in its tip: as Make atom label's)
+        [{ name: "Draw as chair", keys: "", run: () => {}, disabled: true, tip: asChair.why }]
     : [];
   const ringRows: Item[] = [
     ...chairItems,
@@ -1122,8 +1143,8 @@ export default function PartMenu({
           // an atom or a bond of it right-clicked: what acts on the atoms and bonds selected in it, and nothing of the molecule's -
           // its own menu is had off its atoms, on its mark, or on it selected whole by a long press (the maintainer, 2026-12-02 and
           // 2026-12-11): measured and set; R and S, and their numbers, shown or hidden on them - the kind of number is the molecule's;
-          // and, where they are a ligand's of a PDB entry, that ligand completed: which of them, only its atoms can say; where they
-          // are a chain's, what is seen of their residues and their chain
+          // and, of a PDB entry, where they are a chain's, what is seen of their residues and their chain; and what is under them
+          // completed: their ligand - which of them, only its atoms can say - or the chains
           ...measureItems,
           ...(stereo ? [{ name: stereo.name, keys: "", run: stereo.run, divider: true }] : []),
           ...(numbers?.items ?? []).map((it, k) => ({ name: it.name, keys: "", run: it.run, ...(k === 0 && !stereo ? { divider: true } : {}) })),
@@ -1371,6 +1392,7 @@ export default function PartMenu({
       : target.kind === "set"
       ? [
           ...(shownOnPage ? [{ name: "Show on the page", keys: "", run: () => shownOnPage.set(!shownOnPage.shown), checked: shownOnPage.shown }] : []),
+          ...(setCleanUp ? [{ name: "Clean up its structures", keys: setCleanUp.key ? cleanUpKey : "", run: setCleanUp.run }] : []),
           ...(onOpenAsTable ? [{ name: "Open as a table", keys: "", run: onOpenAsTable }] : []),
           ...(setHoldsOwn ? [] : [{ ...del("Delete set"), divider: !!onOpenAsTable }]),
           ...(onSaveProcedure ? [{ name: "Save as procedure…", keys: "", run: onSaveProcedure }] : []),
@@ -1404,6 +1426,15 @@ export default function PartMenu({
           ...(target.copy ? [{ name: "Copy", keys: "", run: () => void copyText(target.copy!.all) }] : []),
           ...(target.copy?.energies ? [{ name: "Copy energies", keys: "", run: () => void copyText(target.copy!.energies!) }] : []),
         ]
+      : target.kind === "push" && orbital
+        ? [
+            ...(orbital.onSwap ? [{ name: "Swap phases", keys: "", run: orbital.onSwap, icon: MENU_ICONS.swapPhases }] : []),
+            ...colour,
+            del("Delete orbital", keys),
+            // (which it is and how large: each one row the choices ease open under)
+            ...orbitalChoices(orbital).map((set) => choiceItem(set)),
+            ...(orbital.onLay ? [{ name: "Lay as Meno does", keys: "", run: orbital.onLay, divider: true }] : []),
+          ]
       : target.kind === "push" && link
         ? [
             // (where its heads are and how they are drawn: each one row the choices ease open under; dashed or not)
@@ -1635,7 +1666,11 @@ export default function PartMenu({
                     : target.kind === "measure3d"
                       ? "Measurement"
                     : target.kind === "push"
-                      ? link
+                      ? orbital
+                        ? orbital.form
+                          ? orbitalName(orbital.form)
+                          : "Orbitals"
+                      : link
                         ? "Arrow between atoms"
                         : "Electron-pushing arrow"
                     : target.kind === "ring"

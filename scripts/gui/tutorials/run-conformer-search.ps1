@@ -97,7 +97,7 @@ Step wire-out Drag -At (Point 635 $portY) -Path @(@(800, $portY), @(965, $portY)
 Start-Sleep -Seconds 1
 Step rdkit-group Click -At (Part Button "RDKit 2")
 Start-Sleep -Seconds 1
-Step conformers Click -At (Part Button "Conformers · RDKit")
+Step conformers Click -At (Part Button "Conformers $($Sign.Dot) RDKit")
 Start-Sleep -Seconds 2
 Rest-Pointer
 # the new card opens with its options; the search asks for a window of its own (Meno sets none)
@@ -109,7 +109,7 @@ Start-Sleep -Seconds 1
 Rest-Pointer
 function Open-Meno-Step([string] $name) {
     # the list opens with the last group left open: open Meno's if its steps are not there
-    if (-not (Get-MenoPartsLike -Role Button -Like "$name · Meno").Count) {
+    if (-not (Get-MenoPartsLike -Role Button -Like "$name $($Sign.Dot) Meno").Count) {
         $mg = @(Get-MenoPartsLike -Role Button -Like "Meno *")[0]
         Step meno-group Click -At (Point ([int]$mg.X + 20) ([int]$mg.Y + 20))
         Start-Sleep -Seconds 1
@@ -121,7 +121,7 @@ Move-MenoPointer -X $ex -Y $ey; Start-Sleep -Milliseconds 300
 Step wire-duplicates Drag -At (Point $ex $ey) -Path @(@(1500, 650), @(1500, 800))
 Start-Sleep -Seconds 1
 Open-Meno-Step "Remove duplicates"
-Step duplicates Click -At (Part Button "Remove duplicates · Meno")
+Step duplicates Click -At (Part Button "Remove duplicates $($Sign.Dot) Meno")
 Start-Sleep -Seconds 2
 Rest-Pointer
 # Remove duplicates is to ask for nothing: a card that asks for a value is the reader's to read, not made up here
@@ -132,7 +132,7 @@ Move-MenoPointer -X $kx -Y $ky; Start-Sleep -Milliseconds 300
 Step wire-on Drag -At (Point $kx $ky) -Path @(@(1730, 400), @(1700, 640))
 Start-Sleep -Seconds 1
 Open-Meno-Step "Energy window"
-Step energy-window Click -At (Part Button "Energy window · Meno")
+Step energy-window Click -At (Part Button "Energy window $($Sign.Dot) Meno")
 Start-Sleep -Seconds 2
 Rest-Pointer
 # this card opens with its options too and asks for its own window

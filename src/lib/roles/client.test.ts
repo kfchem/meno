@@ -48,6 +48,19 @@ describe("the chemistry client", () => {
     await expect(b).resolves.toEqual({ molblock: "B" });
   });
 
+  it("carries what a plugin is always told in every request of that op, whoever asks, and in no other", async () => {
+    const w = fakeWorker();
+    const c = new ChemClient(w.transport, undefined, undefined, undefined, undefined, { conformers: { free: 0.5 } });
+    void c.request("conformers", { molblock: "A", count: 100, draw: 1 });
+    void c.asking({ ms: 5 }).request("conformers", { molblock: "B", count: 20 }).catch(() => {});
+    void c.request("to_smiles", { molblock: "A" });
+    expect(w.sent).toEqual([
+      { id: 1, op: "conformers", free: 0.5, molblock: "A", count: 100, draw: 1 },
+      { id: 2, op: "conformers", free: 0.5, molblock: "B", count: 20 },
+      { id: 3, op: "to_smiles", molblock: "A" },
+    ]);
+  });
+
   it("fails a request Sketchkit could not answer, saying why", async () => {
     const w = fakeWorker();
     const c = new ChemClient(w.transport);

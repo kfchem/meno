@@ -2,7 +2,7 @@
 // inner circle, the sign another filled shape in its hole - read as the charge of the atom it is by, and never as a letter O.
 import { describe, expect, it } from "vitest";
 import type { FigureDrawn, FigureLetter, FigurePath, PathStep, Point } from "./drawn";
-import { chargeMarks } from "./charges";
+import { chargeMarks, withoutMarks } from "./charges";
 import { shapesOf } from "./drawn";
 import { glyphShape, type GlyphShape } from "./glyphs";
 import { readFigure, sizedOutlines } from "./read";
@@ -148,6 +148,13 @@ describe("a charge drawn in a ring as filled outlines", () => {
     const empty = figure([...three, ring(beside, R)]);
     expect(chargeMarks(sizedOutlines(shapesOf(empty)), L)).toEqual([]);
     expect(summary(empty)).toEqual(EMPTY_RING_AS_READ);
+  });
+
+  it("taken out, leaves what else is known of the figure: how many charts' lines were left out of it", () => {
+    const shapes = { ...sizedOutlines(shapesOf(figure([...three, ring(beside, R), plus(beside, 0.8 * R)]))), charts: 2 };
+    const marks = chargeMarks(shapes, L);
+    expect(marks).toHaveLength(1);
+    expect(withoutMarks(shapes, marks).charts).toBe(2);
   });
 
   it("takes no sign outside the hole: a plus by the ring, over its edge or beside it, makes no mark", () => {
