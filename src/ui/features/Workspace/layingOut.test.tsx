@@ -84,7 +84,7 @@ describe("what is being laid out", () => {
   });
 
   it("is said under Quick Add's field since it began, after the same moment", async () => {
-    const field = await running((busy: boolean) => useSinceAMoment(busy), false);
+    const field = await running<boolean, number | null>((busy) => useSinceAMoment(busy), false);
     expect(field.now()).toBeNull();
     const began = Date.now();
     await field.again(true);
