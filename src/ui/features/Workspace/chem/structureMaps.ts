@@ -377,6 +377,10 @@ export function readMap(v: unknown): ArrowAtomMap | null {
   if (!all.every((k) => Array.isArray(k) && k.length === product.atoms.length && k.every((r) => isIndex(r, reactant.atoms.length) || (!complete && r === -1)))) return null;
   if (!isIndex(m.chosen, Math.max(1, all.length))) return null;
   const numbered = numbersRead(m.numbers, reactant.atoms.length);
+  // (the structures left out as it was made, none of its own atoms; and those taken in with a doubt, each of its own: another's, as a paste once left them, are none)
+  const own = new Set([...reactant.drawnFrom, ...product.drawnFrom]);
+  const idsRead = (v: unknown, its: boolean) => (Array.isArray(v) ? (v as unknown[]).filter((id): id is number => Number.isInteger(id) && own.has(id as number) === its) : []);
+  const [left, doubted] = [idsRead(m.left, false), idsRead(m.doubted, true)];
   return {
     drawnAs: m.drawnAs,
     reactant,
@@ -391,6 +395,8 @@ export function readMap(v: unknown): ArrowAtomMap | null {
     ...(numbered && ownRead(m.own, reactant.atoms.length) ? { own: m.own as number[] } : {}),
     // (its conformers paired, by frame: kept where each is a frame's number, a frame not there said so when it is written)
     ...(pairsRead(m.pairs) ? { pairs: m.pairs as { before: number[]; after: number[] } } : {}),
+    ...(left.length ? { left } : {}),
+    ...(doubted.length ? { doubted } : {}),
   };
 }
 

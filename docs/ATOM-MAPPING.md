@@ -499,7 +499,8 @@ A reaction drawn on the page is mapped from its arrow's right-click menu,
     guessed. What was left out is kept with the map (`left`), and what was
     taken in that the step before may have made (`doubted`): once the arrow
     takes the one in, or no longer has the other, its menu offers *Atom map*
-    again.
+    again. Both are kept in a file and a copy, a copy's being the copied
+    structures.
   - One arrow alone on a page takes what it took before these rules. A map
     made before them is kept as it was made, whatever structures it holds,
     until one of them is changed: *Atom map* is offered again then.

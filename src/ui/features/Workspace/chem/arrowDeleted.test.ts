@@ -11,7 +11,9 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { ArrowAtomMap, Drawn, Molecule3D } from "../store/types";
 import { mapRelinked, signatureOf } from "../utils/drawnLink";
 import { partTaken } from "../utils/partTaken";
+import { readWorkspace, workspaceText } from "../utils/workspace";
 import { exportOf, mapAtoms, mapStanding } from "./atomMap";
+import { readMap } from "./structureMaps";
 import { schemeOf } from "./testdata/reactionStep";
 
 /** Cyclohexanone reduced to cyclohexanol, and that oxidised to the ketone again: both steps mapped and shown, the first two structures in 3D too. */
@@ -235,5 +237,19 @@ describe("a mapped reaction pasted has the map of the copy", () => {
     expect(mapStanding({ atomMap: { ...copied, doubted: reactant } }, put, sides)).toBe("changed");
     const none = mapRelinked({ ...map, left: [9600] }, d.model, put, (id) => all.get(id))!;
     expect("left" in none || "doubted" in none).toBe(false);
+  });
+
+  it("what it was made without, and with a doubt, is read again from a file and a copy: another map's, or what is no atom's number, is not", () => {
+    const { d } = mapped();
+    const map = d.arrows[0].atomMap!;
+    const own = map.reactant.drawnFrom as number[];
+    const read = (m: object) => readMap(JSON.parse(JSON.stringify(m)))!;
+    const kept = { ...map, left: [9500], doubted: own };
+    expect(read(kept)).toEqual(kept);
+    expect(read({ ...map, left: [own[0], "9500", 9500.5, null], doubted: [9500] })).toEqual(map);
+    expect(read({ ...map, left: 7, doubted: {} })).toEqual(map);
+    const page = { ...d, arrows: d.arrows.map((a, i) => (i ? a : { ...a, atomMap: kept })) };
+    const saved = readWorkspace(workspaceText(editing(page).st()))!;
+    expect([saved.drawn.arrows![0].atomMap!.left, saved.drawn.arrows![0].atomMap!.doubted]).toEqual([[9500], own]);
   });
 });
