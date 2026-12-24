@@ -306,7 +306,7 @@ import { titled } from "../../../lib/calc/sources";
 import { byOf, MENO, missingFor } from "./workflow/doers";
 import { tableOfText } from "../../../lib/table";
 import { TABLE_SET } from "./workflow/model";
-import { heldOwn, holdsOf, holdsOwn } from "./workflow/entries";
+import { heldOwn, holdsMolecules, holdsOf, holdsOwn } from "./workflow/entries";
 import { setStructures } from "./workflow/run";
 import { openSettingsAt } from "../SettingsPanel/section";
 import Slides2D from "./components/Slides2D";
@@ -2894,8 +2894,8 @@ function WorkspaceContent({
             if (menu.kind !== "set" || menu.id == null) return undefined;
             const st = store.getState();
             const set = st.sets.find((b) => b.id === menu.id);
-            // (molecules in 3D it holds off the page; or structures drawn, any - on the page and off it, all read)
-            return set && (set.collection || (holdsOf(st, set) === "structures" && setStructures(st, set).length)) ? () => st.readSetTable(set.id) : undefined;
+            // (a table it holds; molecules in 3D or structures drawn, any - on the page and off it, all read)
+            return set && (set.table || holdsMolecules(st, set) || (holdsOf(st, set) === "structures" && setStructures(st, set).length)) ? () => st.readSetTable(set.id) : undefined;
           })()}
           setHoldsOwn={(() => {
             if (menu.kind !== "set" || menu.id == null) return undefined;
