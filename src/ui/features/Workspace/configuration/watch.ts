@@ -18,7 +18,8 @@
  *   its label shows it; the step keeps the action's own name where nothing else is said.
  * - Nothing said of a change the chemist's own gesture makes on purpose (`OWN_TURNS`: a chair pair's junction changed by a drop, a projection's two groups changed places).
  * - A change made by one of Meno's own moves (Clean-up, Turn over, Rotate...) is no change the move should make: it is said as that
- *   move's, and logged for a bug report.
+ *   move's, and logged for a bug report. But a ring drawn with no depth is read by the way it lies on the page, so any turn, the chemist's
+ *   or Turn over, may have it read as drawn in perspective: said in one line (./ringsTurned), no fault, and the step keeps its name.
  */
 import type { DocumentStore } from "../../../../lib/doc";
 import type { WorkspaceDocument } from "../document";
@@ -84,9 +85,11 @@ export async function notesOf(
   by: string | undefined,
   ask: typeof cipMarksAsked = cipMarksAsked,
   name: typeof atomNamesAsked = atomNamesAsked,
-): Promise<{ text: string; atoms: number[] }[]> {
-  const named = changes.some((c) => c.how !== "mirror");
-  const ids = [...new Set(changes.flatMap((c) => (c.how === "mirror" ? [] : unitAtoms(c.unit))))].filter((id) => after.atoms.some((a) => a.id === id));
+): Promise<{ text: string; atoms: number[]; rings?: true }[]> {
+  // (a mirror image, and a ring read by the way it lies, are said with no atom's name and no descriptor)
+  const byName = changes.filter((c) => c.how !== "mirror" && !c.rings);
+  const named = byName.length > 0;
+  const ids = [...new Set(byName.flatMap((c) => unitAtoms(c.unit)))].filter((id) => after.atoms.some((a) => a.id === id));
   // (each drawing's descriptors as its marks say them, what it keeps set aside: a note says what the marks turned to, against what was
   //  kept, and the CIP, given a drawing that keeps, takes what is kept - chem/identityOf)
   const [was, now, names] = named
@@ -97,7 +100,7 @@ export async function notesOf(
     const atoms = unitAtoms(c.unit);
     if (!atoms.every((id) => present.has(id))) return [];
     const label = { was: was ? descriptor(was, before, c) : undefined, now: now ? descriptor(now, after, c) : undefined };
-    return [{ text: changeWords(after, c, label, by, names), atoms }];
+    return [{ text: changeWords(after, c, label, by, names), atoms, ...(c.rings ? { rings: true as const } : {}) }];
   });
 }
 
@@ -194,14 +197,15 @@ export function watchConfiguration(store: EditorStore, doc: DocumentStore<Worksp
       if (!changes.length) return;
       const by = step.label ? MENO_MOVES[step.label] : undefined;
       // (one of Meno's moves changed what the drawing states: never silent - said, and logged: ui/lib log `KNOWN`)
-      if (by) console.warn(`Meno: ${by} changed a configuration`);
+      if (by && changes.some((c) => !c.rings)) console.warn(`Meno: ${by} changed a configuration`);
       void notesOf(step.before, step.after, changes, by, ask).then(
         (notes) => {
           // (the drawing changed again meanwhile: what they say is gone with it)
           if (!notes.length || doc.getState().model !== now) return;
           // (the chemist's step named with what it did - "move atoms: C3: R, now S" - where it is still the step undo would take back; a
           //  move of Meno's keeps its own name)
-          if (!by && step.label) doc.named(`${step.label}: ${notes.map((n) => n.text).join("; ")}`, step.state);
+          const naming = notes.filter((n) => !n.rings);
+          if (!by && step.label && naming.length) doc.named(`${step.label}: ${naming.map((n) => n.text).join("; ")}`, step.state);
           // (each tied to its structure as its step left it: said by that structure's mark while it is so - not where a later step of
           //  the same look edited it again, until an undo of that one gives it back)
           const tied = tiedToStructures(notes, step.after).map((n) => ({ ...n, id: nextNote++ }));

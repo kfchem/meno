@@ -1,10 +1,9 @@
 /**
  * Axial and equatorial at the atoms of a cage drawn in perspective: which word, if either, is right for a group at each place an atom of it
- * leaves free, told by the forms its rings take in the core's own solid (./embed, ./ringShape) and by whether one of them is drawn as a chair.
+ * leaves free, told by the forms its rings take in the solid the drawing shows (./drawnSolid, ./ringShape) and by whether one of them is drawn as a chair.
  *
  * - The words belong to a chair (Pure Appl. Chem. 1996, 68, 2193: the bonds of the chair form of cyclohexane and of other saturated six-membered
- *   rings). So a word is given only where every six-membered ring through the atom (../facts `everyRing`) is a chair in the solid, and is
- *   drawn as that same chair, each atom above or below its ring as the solid has it. One ring a boat (its places are bowsprit and flagpole at
+ *   rings). So a word is given only where every six-membered ring through the atom (../facts `everyRing`) is a chair in the solid. One ring a boat (its places are bowsprit and flagpole at
  *   two atoms, and have no name at the other four), a twist-boat, flat or otherwise puckered: no word at any atom of it. An atom in no such
  *   ring has none either: norbornane's rings are of five, and the boat they make between them is no chair; cubane's are of four.
  * - A word is said of a ring the reader of the page sees to be a chair: one ring through the atom at least is drawn lying, as a chair a
@@ -24,10 +23,10 @@
 import { factsOf } from "../facts";
 import { ofTheStructure } from "../graph";
 import { freeCorners } from "../stereo/senses";
-import { fitsRead, type CageFit, type DrawnAtom, type DrawnBond } from "../stereo/from2d";
+import { fitsRead, type CageRead, type DrawnAtom, type DrawnBond } from "../stereo/from2d";
 import { cageFits } from "./cageFit";
 import { sixRingDrawn } from "./recognise";
-import { heights, ringShape } from "./ringShape";
+import { ringShape } from "./ringShape";
 import * as ownMath from "../../../ownMath";
 
 type Vec3 = [number, number, number];
@@ -67,13 +66,14 @@ function axisOf(ring: readonly Vec3[]): Vec3 {
 }
 
 /**
- * What each atom of a cage in perspective leaves free (this file's header), by atom, `fits` the solid each is read against (../stereo/from2d
- * `fitsRead`). None for an atom in no such cage, nor for one whose chairs the drawing shows otherwise than the solid has them.
+ * What each atom of a cage in perspective leaves free (this file's header), by atom, in the solid the drawing shows, the one it is read by
+ * (../stereo/from2d `fitsRead`). None for an atom in no such cage, nor where the drawing shows no solid: the reader takes nothing from a place
+ * there.
  */
 export function freeOfCage(
   atoms: readonly DrawnAtom[],
   bonds: readonly DrawnBond[],
-  fits: ReadonlyMap<number, CageFit> = fitsRead(atoms, bonds, cageFits),
+  fits: ReadonlyMap<number, CageRead> = fitsRead(atoms, bonds, cageFits),
 ): Map<number, FreeOfCage> {
   const out = new Map<number, FreeOfCage>();
   // (a hydrogen bond drawn is no bond of a cage: two between two cages make them no one system)
@@ -82,22 +82,17 @@ export function freeOfCage(
   const neighbours = facts.around;
   const orderOf = (a: number, b: number) => bonds[facts.bondBetween(a, b)].order;
   const bondIndex = new Map(bonds.map(({ a, b }): [string, number] => [a < b ? `${a},${b}` : `${b},${a}`, facts.bondBetween(a, b)]));
-  const drawn = (a: number): Vec3 => [atoms[a].x, atoms[a].y, atoms[a].z!];
-  for (const fit of new Set(fits.values())) {
+  for (const { drawn: fit } of new Set(fits.values())) {
+    if (!fit) continue;
     const at = (a: number) => fit.solid.get(a)!;
-    const system = facts.ringSystems.findIndex((sys) => fit.solid.has(sys.atoms[0]));
-    const rings = facts.everyRing(system).filter((ring) => ring.length === 6).map((ring) => {
-      // (the chair the solid has is the chair drawn: each atom on the same side of the ring in the drawing as in the solid seen the way it is
-      //  drawn - mirrored, where that is the nearer picture of a solid that is its own mirror image)
-      const seen = heights(ring.map((a) => fit.map(at(a))));
-      return {
-        ring,
-        chair: ringShape({ bonds, bondIndex }, ring, at).kind === "chair",
-        asDrawn: heights(ring.map(drawn)).every((h, i) => h * seen[i] > 0),
-        known: sixRingDrawn(ring.map((a) => atoms[a])) === "lying chair",
-        axis: axisOf(ring.map(at)),
-      };
-    });
+    // (a ring closed by hand over the cage has atoms with no depth, which are none of its solid: its own rings alone are asked)
+    const system = facts.ringSystems.findIndex((sys) => sys.atoms.some((a) => fit.solid.has(a)));
+    const rings = facts.everyRing(system).filter((ring) => ring.length === 6 && ring.every((a) => fit.solid.has(a))).map((ring) => ({
+      ring,
+      chair: ringShape({ bonds, bondIndex }, ring, at).kind === "chair",
+      known: sixRingDrawn(ring.map((a) => atoms[a])) === "lying chair",
+      axis: axisOf(ring.map(at)),
+    }));
     for (const c of fit.solid.keys()) {
       const inCage = neighbours[c].filter((n) => fit.solid.has(n));
       const others = neighbours[c].filter((n) => !fit.solid.has(n));
@@ -106,8 +101,6 @@ export function freeOfCage(
       const wedged = bonds.some((b) => b.wedge?.narrow === c);
       const open = saturated && !wedged && inCage.length >= 2 && inCage.length + others.length <= 3;
       const chairs = open && mine.length > 0 && mine.every((r) => r.chair);
-      // (every ring a chair, and one of them not drawn so: this solid is not what is drawn there, and says nothing of it)
-      if (chairs && !mine.every((r) => r.asDrawn)) continue;
       // (chairs all, and none of them drawn as one a chemist knows at sight: places, and no word for them)
       const told = chairs && mine.some((r) => r.known);
       const places = (open ? freeCorners(inCage.map((n) => unit(sub(at(n), at(c))))) : []).map((way) => {
@@ -140,4 +133,28 @@ export function wordToward({ places, groups }: FreeOfCage, to: { x: number; y: n
   const apart = (k: number) => off(to, k) + (groups.length ? off(groups[0], 1 - k) : 0);
   if (Math.abs(apart(0) - apart(1)) < 2 * HALF_WAY) return null;
   return places[turned(0) >= turned(1) ? 0 : 1].word;
+}
+
+/** Where the groups at a cage's atom stand: at its one free place (`only`), at one of its two that has a word (`named`), or at neither such (`unnamed`). */
+export type GroupPlace = "only" | "named" | "unnamed";
+
+/**
+ * At what place the groups at an atom of a drawing stand, by the rule of the word at the pointer (`wordToward`), as if the bond of one of them
+ * were led there now: an atom with three bonds in its cage has one place free, no choice; one with two has two. Null for one in no cage the
+ * drawing shows a solid of: a chair's, whose places are its ring's own.
+ */
+export function groupPlaces(atoms: readonly DrawnAtom[], drawn: readonly DrawnBond[]): (atom: number) => GroupPlace | null {
+  // (nor is a hydrogen bond to a group of the cage a group at the atom)
+  const bonds = drawn.filter(ofTheStructure);
+  const facts = factsOf({ atoms: atoms.map((a) => ({ el: a.el ?? "C", hs: a.hs })), bonds });
+  return (c) => {
+    const inCage = facts.around[c].filter((n) => atoms[n].z != null && facts.sizeThrough(facts.bondBetween(c, n)) > 0);
+    if (inCage.length > 2) return "only";
+    const words = facts.around[c].flatMap((n) => {
+      if (inCage.includes(n)) return [];
+      const free = freeOfCage(atoms, bonds.filter((b) => !((b.a === c && b.b === n) || (b.a === n && b.b === c)))).get(c);
+      return free ? [wordToward(free, { x: atoms[n].x - atoms[c].x, y: atoms[n].y - atoms[c].y })] : [];
+    });
+    return !words.length ? null : words.some((w) => w != null) ? "named" : "unnamed";
+  };
 }

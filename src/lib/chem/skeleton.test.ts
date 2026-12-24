@@ -58,6 +58,15 @@ describe("a skeleton: a molecule in 3D whose hydrogens are not there", () => {
     }
   });
 
+  it("is not phosphoryl fluoride, its P-O a pair the P lends; and is trimethylamine N-oxide's heavy atoms", () => {
+    const at = (el: string, x: number, y: number, z = 0) => ({ el, x, y, z });
+    const lent = (n: number) => Array.from({ length: n }, (_, k) => ({ a1: 0, a2: k + 1, order: k ? 1 : 9 }));
+    expect(lacksHydrogens([at("P", 0, 0), at("O", 1.44, 0), at("F", -0.5, 1.45), at("F", -0.5, -0.72, 1.25), at("F", -0.5, -0.72, -1.25)], lent(4), false)).toBe(false);
+    expect(lacksHydrogens([at("N", 0, 0), at("O", 1.36, 0), at("C", -0.5, 1.4), at("C", -0.5, -0.7, 1.21), at("C", -0.5, -0.7, -1.21)], lent(4), false)).toBe(true);
+    // (ethene's carbons on platinum lend it theirs, and lack their hydrogens)
+    expect(lacksHydrogens([at("C", 0.7, 0), at("C", -0.7, 0), at("Pt", 0, 2)], [{ a1: 0, a2: 1, order: 2 }, { a1: 0, a2: 2, order: 9 }, { a1: 1, a2: 2, order: 9 }], false)).toBe(true);
+  });
+
   it("is methylamine's, ethane's and benzene's heavy atoms - from coordinates, or with their orders given", () => {
     const skeletons: Record<string, [string, number, number, number][]> = {
       methylamine: [["C", 0, 0, 0], ["N", 1.47, 0, 0]],

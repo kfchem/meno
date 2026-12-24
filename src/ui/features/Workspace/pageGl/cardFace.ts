@@ -7,7 +7,7 @@
  * (workflow/StepCard), so that the one opened over it - HTML still - takes
  * its place unseen.
  */
-import { COLORS } from "../../../theme/colors";
+import { colourHex, colourMix, COLORS, rgbOf } from "../../../theme/colors";
 import { CARD_H, CARD_W, PORT_STEP, portDown, PX } from "../workflow/look";
 import type { Region } from "./hits";
 import type { PageIcon } from "./icons";
@@ -47,6 +47,13 @@ export const WORDS_COL = CARD.w - 2 * CARD.hair - 2 * CARD.side - CARD.icon - CA
 export type CardTone = "quiet" | "base" | "attention";
 export const TONE: Record<CardTone, string> = { quiet: COLORS.quiet, base: COLORS.base, attention: COLORS.attention };
 
+/** A colour's channels as shares (0..1), as a card's eased values take them: a share a whole unit of time, so that a change of colour takes one. */
+export const shares = (hex: string): [number, number, number] => rgbOf(hex).map((v) => v / 255) as [number, number, number];
+/** The colour of channels given as shares. */
+export const ofShares = (r: number, g: number, b: number) => colourHex(r * 255, g * 255, b * 255);
+/** A card's edge, `chosen` of the way (0..1) from its hairline to the accent. */
+export const edgeColour = (chosen: number) => colourMix(COLORS.hairline, COLORS.base, chosen);
+
 /** What a card says, shut, and how it stands (Workflow2D, from what StepCard is told). */
 export type CardFaceOf = {
   key: string;
@@ -68,6 +75,8 @@ export type CardFaceOf = {
   progress?: number;
   /** Its state's colour as it eases from one tone to the next (Workflow2D): its tone's, where none is given. */
   toneColour?: string;
+  /** Its edge's colour as it eases as the card is chosen or let go (Workflow2D): the accent where chosen, the hairline else, where none is given. */
+  lineColour?: string;
   /** Its full words, said in the tip as its state is pointed at: the state's, and the run's name. */
   stateTip?: string;
   selected: boolean;
@@ -188,7 +197,7 @@ export function cardFace(c: CardFaceOf, statePointed = false): CardDrawn {
   const h = laid.height;
   const box = { x0: c.x, y0: c.y - P(h), x1: c.x + P(CARD.w), y1: c.y };
   const shapes: Shape[] = [
-    { kind: "box", key: c.key, ...box, radiusPx: CARD.radius, fill: COLORS.background, line: { widthPx: CARD.hair, color: c.selected ? COLORS.base : COLORS.hairline }, shadow: CARD.shadow, opacity: o, z },
+    { kind: "box", key: c.key, ...box, radiusPx: CARD.radius, fill: COLORS.background, line: { widthPx: CARD.hair, color: c.lineColour ?? (c.selected ? COLORS.base : COLORS.hairline) }, shadow: CARD.shadow, opacity: o, z },
   ];
   const texts: PageText[] = [];
   const icons: PageIcon[] = [];

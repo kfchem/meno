@@ -4,11 +4,13 @@
  * Meno draws a bond, the page's y turned up as the drawing's is.
  */
 import { NOMINAL_BOND_LENGTH } from "../chem/acs";
-import { abbreviationStructure, bondedAbbreviationStructure, reversedLabel } from "../chem/abbreviations";
+import { abbreviationOf, abbreviationStructure, bondedAbbreviationStructure, reversedLabel } from "../chem/abbreviations";
 import { ELEMENTS } from "../chem/elements";
 import { AROMATIC_BOND, kekuleOrders } from "../chem/kekulize";
+import { isotopeMass } from "../chem/isotopes";
 import { nearEdgeSides } from "./nearEdge";
 import { chargeText, implicitHydrogens, mostBonds, valenceOrder, type Radical } from "../chem/molecule";
+import { notMetal, takesLentPair } from "../chem/perception/elements";
 import { hydrogenCounts, type CountedAtom, type CountedBond } from "../chem/perception/hydrogens";
 import { overBonded } from "../chem/perception/overBonded";
 import { bondsFromRight } from "../layout/names";
@@ -17,7 +19,7 @@ import { drawingOf, type DrawingModel } from "../layout/drawingOf";
 import { linesOpen, readStereo, type DrawnAtom, type DrawnBond, type DrawnStereo } from "../layout/drawn";
 import { placesOpen, type IdentityInput } from "../chem/identity";
 import type { Places } from "../chem/perception/stereo/open";
-import { bondLength, type FigureRead } from "./read";
+import { bondLength, SUPERSCRIPTS, type FigureRead } from "./read";
 
 /** What a stereocentre drawn as a cross of plain bonds on the page's axes says: a Fischer projection's, read so only when the chemist asks. */
 export const FISCHER_CROSS = "Drawn as a cross of plain bonds: no configuration is read. Read as Fischer projection, if it is one.";
@@ -25,7 +27,28 @@ export const FISCHER_CROSS = "Drawn as a cross of plain bonds: no configuration 
 export const NOT_DRAWN = "A stereocentre whose configuration is not drawn: none is read.";
 
 /** What a label reads as - an element, with its charge, or a label Meno keeps as a group's name - or null, where it reads as nothing. */
-export type LabelReader = (label: string) => { el: string; charge?: number; isotope?: number } | null;
+export type LabelReader = (label: string) => { el: string; charge?: number; isotope?: number; /** How many D it writes on its atom, each an atom of its own. */ deuterium?: number } | null;
+
+/** The elements whose hydrogens a label writes one by one, some of them D. */
+const HOLDS_HYDROGEN = new Set(["B", "C", "N", "O", "Al", "Si", "P", "S", "Ge", "As", "Se", "Sn"]);
+
+/**
+ * A label of one atom with its hydrogens, some of them deuterium, or with its mass number between them and its symbol - CD2, CHD, D2C, 13CD3,
+ * ND+ - or a D alone: which element, how many H and how many D, its mass number and its charge. Null for a label with no D and
+ * no mass number inside it: any other reader's.
+ */
+export function heavyLabel(label: string): { el: string; charge?: number; isotope?: number; hydrogens: number; deuterium: number } | null {
+  if (label === "D") return { el: "H", isotope: 2, hydrogens: 0, deuterium: 0 };
+  const m = new RegExp(`^((?:[HD]\\d*)*)((?:\\d{1,3})|[${SUPERSCRIPTS}]{1,3})?([A-Z][a-z]?)((?:[HD]\\d*)*)([+-]?)$`).exec(label);
+  if (!m || !HOLDS_HYDROGEN.has(m[3])) return null;
+  const count = (c: string) => [...(m[1] + m[4]).matchAll(new RegExp(`${c}(\\d*)`, "g"))].reduce((t, x) => t + (x[1] ? Number(x[1]) : 1), 0);
+  const [hydrogens, deuterium] = [count("H"), count("D")];
+  const isotope = m[2] ? Number([...m[2]].map((c) => (SUPERSCRIPTS.includes(c) ? SUPERSCRIPTS.indexOf(c) : c)).join("")) : 0;
+  if (!deuterium && !(m[1] && isotope)) return null;
+  // (no more than an atom holds: a count of ten is another thing's)
+  if (hydrogens + deuterium > 4) return null;
+  return { el: m[3], hydrogens, deuterium, ...(isotope ? { isotope } : {}), ...(m[5] ? { charge: m[5] === "+" ? 1 : -1 } : {}) };
+}
 
 /**
  * What no label says, so that a letter drawn as a shape was read as another: a count that begins with a naught (0H, Ph02S; not an R0, a group's
@@ -41,7 +64,13 @@ const MISREAD = /(?:^|[^\dR])0|SD[2-9]|(?:^|[^\dBCNi])D[2-9]S|TlPS/;
  * round first. `shaped`: its letters read from shapes, not written as text -
  * then none that no label says (`MISREAD`), as it is drawn or turned.
  */
-export function readDrawnLabel(drawn: string, reads: LabelReader, fromRight = false, shaped = false): { el: string; charge?: number; isotope?: number; read: boolean } {
+export function readDrawnLabel(drawn: string, reads: LabelReader, fromRight = false, shaped = false): { el: string; charge?: number; isotope?: number; deuterium?: number; read: boolean } {
+  if (shaped && MISREAD.test(drawn)) return { el: drawn, read: false };
+  // (a mass number is its element's whichever way the label is read: 3N is never N3, an azide)
+  if (/^\d{1,3}[A-Z][a-z]?(?:H\d*)?[+-]*$/.test(drawn)) {
+    const r = reads(drawn);
+    return r ? { ...r, read: true } : { el: drawn, read: false };
+  }
   // (text read off a picture is the label as shown: where its bond comes in from the right, read outward from it first - NCO
   //  there is a cyanate, O bonded (IUPAC GR-2.1.6); elsewhere as it is first - NCO an isocyanate)
   // (a label of elements alone is turned element by element too, left of its bond: NCS, one unit of the table - the reagent's
@@ -58,13 +87,15 @@ export function readDrawnLabel(drawn: string, reads: LabelReader, fromRight = fa
   if (charged) tries.push(`${reversedLabel(charged[1])}${charged[2]}`);
   const hn = /^H(\d*)([A-Z][a-z]?)(?=[A-Z(]|$)/.exec(drawn);
   if (hn && hn[2] !== "H") tries.push(`${hn[2]}H${hn[1]}${drawn.slice(hn[0].length)}`);
-  if (shaped && MISREAD.test(drawn)) return { el: drawn, read: false };
-  // (nor as it is turned round: a PhD2NHSH2C, a CH2NHSD2Ph)
+  // (a group's label before one atom's with its D written out: CD3 is the group, whichever way it is read first)
+  let atom: ReturnType<LabelReader> = null;
+  // (nor, of letters read from shapes, as what no label says when it is turned round: a PhD2NHSH2C, a CH2NHSD2Ph)
   for (const t of tries.filter((t) => !shaped || !MISREAD.test(t))) {
     const r = reads(t);
-    if (r) return { ...r, read: true };
+    if (r && !r.deuterium) return { ...r, read: true };
+    atom ??= r;
   }
-  return { el: drawn, read: false };
+  return atom ? { ...atom, read: true } : { el: drawn, read: false };
 }
 
 /**
@@ -100,15 +131,23 @@ export type StructureBond = {
   dative?: true;
 };
 
-/** How many hydrogens a label as drawn writes on its atom: OH 1, NH2 2, HN 1, N none. */
-function drawnHydrogens(label: string): number | null {
-  const m = /^(?:H(\d*))?([A-Z][a-z]?)(?:H(\d*))?[+-]*$/.exec(label);
+/**
+ * How many hydrogens a label as drawn writes on its atom: OH 1, NH2 2, HN 1, N none, 13CH3 3; and CHD 1, its D an atom of its own
+ * (`deuterium`: the label was read so). None for a carbon with its mass number alone (13C): it marks a corner, its hydrogens not written.
+ */
+function drawnHydrogens(label: string, deuterium = false): number | null {
+  if (/^\d+C$/.test(label)) return null;
+  const heavy = label === "D" ? null : heavyLabel(label);
+  if (heavy && (deuterium || !heavy.deuterium)) return heavy.hydrogens;
+  const m = /^(?:H(\d*))?([A-Z][a-z]?)(?:H(\d*))?[+-]*$/.exec(label.replace(/^\d{1,3}(?=[A-Z])/, ""));
   if (!m) return null;
   const n = (s: string | undefined) => (s == null ? 0 : s === "" ? 1 : Number.parseInt(s));
   return n(m[1]) + n(m[3]);
 }
 
 const NAMES = new Map(ELEMENTS.map((e) => [e.symbol, e.name]));
+/** The masses compounds are labelled with, of the elements most often numbered in a drawing: the stable ones, and the radioactive ones used as tracers. */
+const LABELLED: Record<string, readonly number[]> = { H: [1, 2, 3], B: [10, 11], C: [11, 12, 13, 14], N: [13, 14, 15], O: [15, 16, 17, 18], F: [18, 19] };
 /**
  * An atom read as `el`, with its charge and unpaired electrons, as the core's rule for too many bonds counts it (perception/overBonded):
  * an element's; or a group's - one bonded by one atom, OMe - its atom, the group's own bonds to it and its hydrogens counted as hydrogens
@@ -133,6 +172,14 @@ const calledAs = (el: string) => (el === "C" ? "a carbon" : (NAMES.get(el) ?? `"
 
 /** How short a bond's open end may be drawn, for the figure's bond, before it is taken to have been drawn to something not read. */
 const SHORT_END = 0.72;
+/** What is said of an open end drawn longer than `LONG_END`. */
+export const LONG_OPEN = "Its bond is drawn far longer than the figure's others, with no label at its end: it may be a line beside the structure.";
+/** The longest a bond's open end with no label is drawn, in the figure's bonds: a longer line may be a pointer, an axis or a bar that touches the structure. */
+const LONG_END = 2.2;
+/** What is said of a bond drawn as a bar or a frame's side is: bold and longer than `LONG_BOLD`, or thicker still (`ReadBond.bar`) with nothing at one end. */
+export const BOLD_BAR = "It is drawn far thicker than the figure's other bonds: it may be a bar or a frame's side beside the structure.";
+/** The longest a bold bond is drawn, in the figure's bonds: a Haworth ring's front edge. */
+const LONG_BOLD = 1.6;
 /**
  * How short its line may be drawn from the edge of a label read from shapes, for the figure's bond, before it is taken for a dash or a sign by the
  * label: a half; or a quarter where its end lies a bond off the label's atom, as a carbon's does (from nine tenths of one to 1.15).
@@ -197,6 +244,39 @@ export function diazoRead(given: FigureRead): { read: FigureRead; parent: Map<nu
 }
 
 /**
+ * The figure with each D a label writes on its atom an atom of its own, hydrogen of mass 2, bonded to it (docs/CTFILE.md): the CD2 of a chain,
+ * its two set in the widest room its bonds leave. A group's label that holds them (CD3, OCD3) stays the group. `parent`: the atom each was
+ * written from.
+ */
+export function deuteriumRead(given: FigureRead, reads: LabelReader): { read: FigureRead; parent: Map<number, number> } {
+  const parent = new Map<number, number>();
+  const atoms = [...given.atoms];
+  const bonds = [...given.bonds];
+  const length = given.bond || drawnBond(given);
+  given.atoms.forEach((a, i) => {
+    if (a.el || !a.label) return;
+    const others = given.bonds.flatMap((b) => (b.a === i ? [b.b] : b.b === i ? [b.a] : [])).map((j) => ({ x: given.atoms[j].x - a.x, y: given.atoms[j].y - a.y }));
+    const fromRight = bondsFromRight(others);
+    // (as `structureOf` reads them: its letters written as text, or read from shapes, as every other reading of them is)
+    const n = [a.label, ...(a.alts ?? [])].map((t, k) => readDrawnLabel(t, reads, fromRight, k > 0 || a.shaped)).find((r) => r.read)?.deuterium ?? 0;
+    if (!n) return;
+    const ways = others.map((d) => Math.atan2(d.y, d.x)).sort((p, q) => p - q);
+    let [from, room] = [0, 2 * Math.PI];
+    ways.forEach((w, k) => {
+      const gap = (ways[k + 1] ?? ways[0] + 2 * Math.PI) - w;
+      if (!k || gap > room) [from, room] = [w, gap];
+    });
+    for (let k = 1; k <= n; k++) {
+      const way = from + (room * k) / (ways.length ? n + 1 : n);
+      parent.set(atoms.length, i);
+      bonds.push({ a: i, b: atoms.length, order: 1 });
+      atoms.push({ x: a.x + Math.cos(way) * length, y: a.y + Math.sin(way) * length, el: "H", isotope: 2, ...(a.repeat ? { repeat: a.repeat } : {}) });
+    }
+  });
+  return { read: { ...given, atoms, bonds }, parent };
+}
+
+/**
  * A structure read as the drawing a reader of its stereochemistry takes (lib/layout/drawingOf `DrawingModel`), each atom by its index
  * plus one, as it is put on the page (the page's figures `modelOf`): a wedge narrow at its first atom, a bold bond drawn bold, a ring's near
  * edge its shapes, hashes drawn even a hashed line, a dative bond's arrow from its donor.
@@ -252,9 +332,14 @@ export type StructureBondDrawn = {
 export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: number; y: number }): { atoms: StructureAtom[]; bonds: StructureBond[] } {
   // (each repeat unit drawn in brackets with a whole count read that many times, before anything is worked out of its atoms; an N2 by its bonds)
   const diazo = diazoRead(given);
-  const { read, of, multiple } = repeatsExpanded(diazo.read);
-  // (an atom written out of an N2 stands for the figure's atom it was written from, as a repeat unit's copy does)
-  for (const [added, from] of diazo.parent) of[added] = of[from];
+  // (and each D a label writes on its atom an atom of its own)
+  const heavy = deuteriumRead(diazo.read, reads);
+  const { read, of, multiple } = repeatsExpanded(heavy.read);
+  // (an atom written out of an N2, or a D out of its label, stands for the figure's atom it was written from, as a repeat unit's copy does)
+  const written = new Map([...diazo.parent, ...heavy.parent]);
+  of.forEach((o, i) => {
+    if (written.has(o)) of[i] = written.get(o)!;
+  });
   const drawn = drawnBond(given);
   const k = drawn ? NOMINAL_BOND_LENGTH / drawn : 1;
   const xs = read.atoms.map((a) => a.x);
@@ -268,8 +353,10 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
     bondsFromRight(read.bonds.flatMap((b) => (b.a === i ? [b.b] : b.b === i ? [b.a] : [])).map((j) => ({ x: read.atoms[j].x - a.x, y: read.atoms[j].y - a.y }))),
   );
   const labels = read.atoms.map((a, i) => {
-    if (a.el) return { el: a.el, ...(a.charge ? { charge: a.charge } : {}), read: true };
+    if (a.el) return { el: a.el, ...(a.charge ? { charge: a.charge } : {}), ...(a.isotope ? { isotope: a.isotope } : {}), read: true };
     if (!a.label) return null;
+    // (a D with two bonds or more is no deuterium: a letter that stands for something else, not read)
+    if (a.label === "D" && read.bonds.filter((b) => b.a === i || b.b === i).length !== 1) return { el: a.label, read: false };
     const fromRight = fromRightAt[i];
     const first = readDrawnLabel(a.label, reads, fromRight, a.shaped);
     // (He or Ne with a bond to it is no reading: an M is as near to an N drawn as a shape)
@@ -349,7 +436,7 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
       if (!label.read) unsure.push(`"${a.label}" was not read as an element or a group.`);
       else if (as !== a.label) unsure.splice(0, unsure.length, `Its letters are drawn as shapes: read as "${as}".`);
       else if ("or" in label) unsure.push(`Its letters are drawn as shapes: read as "${as}", as near to "${label.or}".`);
-      const drawn = drawnHydrogens(as);
+      const drawn = drawnHydrogens(as, !!label.deuterium);
       if (label.read && drawn != null && els[i] !== "H") {
         const left = counted[i];
         // (where a P's or an S's higher valence decides it - a P of four bonds, an S of three - it may as well be a phosphonium's or a
@@ -368,9 +455,20 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
     if (!a.el && label?.read && text === "NC" && !fromRightAt[i]) unsure.push("Read as a nitrile (CN), but NC written here may be an isocyanide, bonded at its N.");
     // (ONO2 left of its bond, read outward from it, is O-O-N=O; a nitrate ester is written so only on a bond's right - O2NO on its left)
     if (!a.el && label?.read && text === "ONO2" && fromRightAt[i]) unsure.push("Read as O-O-N=O; a nitrate on this side of its bond is written O2NO, so this may be a nitrate.");
+    // (a whole molecule's name with a bond to it, to no metal - an Me and its number 2, read as Me2 - names no group: DMF on a palladium is its ligand)
+    const bondedTo = read.bonds.flatMap((b) => (b.dative ? [] : b.a === i ? [b.b] : b.b === i ? [b.a] : []));
+    if (!a.el && label?.read && !NAMES.has(els[i]) && abbreviationOf(els[i])?.kind === "reagent" && bondedTo.some((j) => notMetal.has(els[j]) && !takesLentPair(els[j])))
+      unsure.push(`"${text}" is a whole molecule's name, or a group and its number: what is bonded here is not read.`);
     const over = tooMany[i];
     if (over) unsure.push(over);
-    const isotope = label && "isotope" in label ? label.isotope : undefined;
+    const written = label && "isotope" in label ? label.isotope : undefined;
+    // (a mass number no isotope of it has is none: a small number set high before a label, the atom's own as like as not)
+    const isotope = written && isotopeMass(els[i], written) == null ? undefined : written;
+    if (written && !a.el) {
+      const name = NAMES.get(els[i]) ?? els[i];
+      if (!isotope) unsure.push(`${name[0].toUpperCase()}${name.slice(1)} has no isotope of mass ${written}: the number by it is left out.`);
+      else if (LABELLED[els[i]] && !LABELLED[els[i]].includes(isotope)) unsure.push(`Read as ${name}-${isotope}, a mass few compounds are labelled with: the number may be the atom's own.`);
+    }
     if (radicals[i] === "singlet") unsure.push("Two dots: read as a pair of electrons (a singlet); a triplet is drawn the same.");
     return {
       x: (a.x - cx) * k,
@@ -416,7 +514,8 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
     return out;
   });
   // (the wedge-shaped bonds beside the bold front of a ring in perspective: how near it is, and no configuration)
-  for (const i of nearEdgeSides(bonds)) {
+  const sides = nearEdgeSides(bonds);
+  for (const i of sides) {
     delete bonds[i].stereo;
     bonds[i].side = true;
   }
@@ -469,15 +568,29 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
     }
   }
   // a bond's open end - an atom of one bond, with no label - drawn short, as a bond to a label is: a letter there not read (an
-  // I, set alone), or a wavy line across it, the point a group is attached at - never a methyl, sure
+  // I, set alone), or a wavy line across it, the point a group is attached at - never a methyl, sure; nor one drawn far longer than the others
   read.atoms.forEach((a, i) => {
     if (a.label || a.el || degree[i] !== 1) return;
     const b = read.bonds.find((x) => x.a === i || x.b === i)!;
     const other = read.atoms[b.a === i ? b.b : b.a];
-    // (from a label read from shapes: as far as its line is drawn, from the label's edge - a dash or a sign by the label read as a bond)
-    const long = Math.hypot(a.x - other.x, a.y - other.y) / read.bond;
-    const line = other.shaped && other.box ? Math.hypot(Math.max(other.box[0] - a.x, 0, a.x - other.box[2]), Math.max(other.box[1] - a.y, 0, a.y - other.box[3])) / read.bond : Infinity;
-    if (read.bond && (long < SHORT_END || line < (long > STUB.from && long < STUB.to ? STUB.atBond : STUB.line))) (atoms[i].unsure ??= []).push("Its bond is drawn short, as one to a label is, but no label is read at its end.");
+    const long = read.bond ? Math.hypot(a.x - other.x, a.y - other.y) / read.bond : 1;
+    // (from a label: as far as its line is drawn, from the label's edge)
+    const drawn = read.bond && other.box ? Math.hypot(Math.max(other.box[0] - a.x, 0, a.x - other.box[2]), Math.max(other.box[1] - a.y, 0, a.y - other.box[3])) / read.bond : Infinity;
+    // (one read from shapes: a dash or a sign by the label may have been read as a bond)
+    const line = other.shaped ? drawn : Infinity;
+    if (long < SHORT_END || line < (long > STUB.from && long < STUB.to ? STUB.atBond : STUB.line)) (atoms[i].unsure ??= []).push("Its bond is drawn short, as one to a label is, but no label is read at its end.");
+    // (far off a wide label's atom, its line from the label's edge no longer than a bond: it is not long)
+    if (long > LONG_END && drawn > STUB.to) (atoms[i].unsure ??= []).push(LONG_OPEN);
+  });
+  // (the bold front of a ring in perspective, between the broad ends of the two bonds beside it, is no bar, however thick or long it is drawn)
+  const broad = new Set([...sides].map((i) => bonds[i].b));
+  read.bonds.forEach((b, k) => {
+    const [p, q] = [read.atoms[b.a], read.atoms[b.b]];
+    if (bonds[k].bold && broad.has(b.a) && broad.has(b.b)) return;
+    if ([b.a, b.b].some((i) => atoms[i].unsure?.includes(LONG_OPEN))) return;
+    const bare = [b.a, b.b].some((i) => degree[i] === 1 && !read.atoms[i].label && !read.atoms[i].el);
+    const long = read.bond && Math.hypot(p.x - q.x, p.y - q.y) > LONG_BOLD * read.bond;
+    if (b.thicker === "far" || (b.thicker === "coloured" && bare) || (b.thicker && long)) (bonds[k].unsure ??= []).push(BOLD_BAR);
   });
   return { atoms, bonds };
 }
