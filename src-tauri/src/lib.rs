@@ -10,6 +10,7 @@ use std::{
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
 use uuid::Uuid;
 
+mod apart;
 mod awake;
 mod catalogue;
 mod ccd;
@@ -1479,6 +1480,8 @@ pub fn run() {
             savefile::write_app_file,
             // a workspace file's one true path, however it was written
             truepath::true_path_of,
+            // whether another app's folder has what this Meno writes
+            apart::kept_apart,
             // the system clipboard, for structures
             clipboard::clipboard_write,
             clipboard::clipboard_read,

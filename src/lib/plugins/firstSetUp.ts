@@ -1,6 +1,6 @@
 /**
  * Chemistry set up from one card as Meno first starts (docs/PLUGINS.md,
- * *First start*). Where no plugin here reads and writes SMILES, none was set
+ * *First start*). Where no plugin here makes structures in 3D, none was set
  * up here before (lib/plugins/usedBefore has its own flow), the card was never
  * answered and Meno is not offline, a card at the edge of the window asks once:
  * *Set up* or *Not now*. It holds up nothing: the page works whether or not it
@@ -42,8 +42,8 @@ import { firstSetUpWait } from "../roles/worker";
 import { pypi, UV } from "./setUpSources";
 import type { RoleId } from "./roles";
 
-/** The role the card sets up a plugin for: the plugin that fills it makes Meno's 3D structures, and draws a SMILES Meno's own layout cannot. */
-export const FIRST_ROLE: RoleId = "smiles";
+/** The role the card sets up a plugin for: the one that makes Meno's 3D structures - what a first use needs a plugin for, a SMILES being read by Meno itself. */
+export const FIRST_ROLE: RoleId = "conformers";
 
 /** What the card names before the click, line by line: the only sources its yes covers. */
 export const CARD_SOURCES: readonly string[] = [...CATALOGUE_REQUEST.sources, UV.line, pypi("the plugin's packages").line];
