@@ -371,6 +371,19 @@ nowhere else - never by when it was read, nor by what the model said
 after. An answer its request withheld, its structure outside the frame
 then, is not marked, and does not go once the structure is back. The mark
 is kept in the file; what was read in a file without it counts as not sent.
+A conversation may propose changes and not read. A change it makes then
+answers with what was done, and with nothing of the page that the model did
+not write itself: the names of what it put there, so that it can go on with
+them, and what its call asked for, in the call's own words - never a SMILES
+of the page, what went or was left, or how a thing stands now. Of a change
+not made it says why only where the call alone says it, as a SMILES that is
+not read, or the words name nothing of the page, as that there is no room;
+else, that it was not done, and to ask the person. A turn that failed says
+to the model that it stopped, not over what. One place says it for every
+change of the table (`conversation/unread`), to a conversation's own model
+and to a session outside Meno. The person's card keeps the whole answer. An
+answer that went whole while *May read* was on goes with the conversation
+as before; one that did not goes whole once *May read* is on.
 What it may do is what the person lets it, no part of the page's history:
 switching a right adds no step and clears no redo, no undo and no *Discard*
 takes it back, and a turn it is switched in is one step still. A file keeps

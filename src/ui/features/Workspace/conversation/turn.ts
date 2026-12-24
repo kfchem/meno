@@ -21,9 +21,11 @@ import type { Turn3D } from "../store/types";
 import type { View3D } from "./tools";
 import { addSaid, saidInstead } from "./ops";
 import { leftRoom, OUTSIDE_TOO, PAST_THE_FRAME, reachedPast } from "./reach";
+import { exchangeRows } from "./said";
 import { inScope, SEEN_KINDS, seenId, type Scope, type Selected } from "./scope";
 import { argsRefusal, entryOf, pageMoved, rightOf, toolsFor as tableTools, type Context, type Offered } from "./table";
-import { pictureBytes, type Conversation, type Look, type Picture, type Said, type Sent, type SentPicture, type ToolCall, type Write } from "./types";
+import { pictureBytes, type Conversation, type Look, type Picture, type Said, type Sent, type Rights, type SentPicture, type ToolCall, type Write } from "./types";
+import { withoutReading } from "./unread";
 
 /** What is sent to a model, a turn's each go: what Meno tells it, all that was said, and its tools. */
 export type ModelRequest = { told: string; said: readonly Said[]; tools: readonly Offered[] };
@@ -111,17 +113,24 @@ type Going = { row: Said; sent: Said; whole: boolean };
  * before is gone. A picture is sent only to a model given pictures
  * (`pictures`); a look whose picture is not kept is said to be so. An answer
  * sent as withheld, or without its picture, is not sent whole: its row is
- * not marked as sent.
+ * not marked as sent. Where the conversation may not read, a change's answer
+ * that has not been sent whole says what was done, and nothing more of the
+ * page (`toldOf`); nor is why a turn failed said, which may name what it was on.
  */
 function going(d: WorkspaceDocument, c: Conversation, pictures = false): Going[] {
   const s = inScope(d, scopeOf(c));
   const seen = new Set(SEEN_KINDS.flatMap((k) => s[k].map((id) => seenId(k, id) as string)));
+  // (each answer's call: what it says without the page is said of the call)
+  const calls = new Map(c.rights.read ? [] : exchangeRows(c.said).flatMap((r) => (r.kind === "call" && r.answer ? [[r.answer as Said, r.call] as const] : [])));
   // (never what a session outside Meno called and was answered here: a model sent those would take them for its own - conversation/outside)
   return c.said.flatMap((x) => (("outside" in x && x.outside) ? [] : [x])).map((x) => {
+    if (x.by === "meno" && !c.rights.read && x.text.startsWith(FAILED)) return { row: x, sent: { ...x, text: FAILED }, whole: false };
     if (x.by !== "tool") return { row: x, sent: x, whole: true };
     const { picture, sent: _sent, ...rest } = x;
     if (x.things?.some((t) => !seen.has(t))) return { row: x, sent: { ...rest, answer: WITHHELD }, whole: false };
     if (x.tool === "look" && x.ok && !picture) return { row: x, sent: { ...rest, answer: LOOK_AGAIN }, whole: false };
+    const told = x.sent ? x.answer : toldOf(calls.get(x) ?? { tool: x.tool }, x, c.rights);
+    if (JSON.stringify(told) !== JSON.stringify(x.answer)) return { row: x, sent: { ...rest, answer: told }, whole: false };
     return { row: x, sent: picture && pictures ? { ...rest, picture } : rest, whole: !picture || pictures };
   });
 }
@@ -174,6 +183,9 @@ const NOT_YET: ReadonlyMap<string, string> = new Map([
 /** Why a call was not done where the person's Stop came first - before it, or while it waited. */
 export const stoppedBefore = (tool: string): string => `Stopped before ${NOT_YET.get(tool) ?? "this was done"}`;
 
+/** What is said of a turn that failed part way, before why. */
+const FAILED = "The turn stopped";
+
 /** What a reading is answered where the conversation may not read - and what one is sent as, where *May read* was switched off before it was sent. */
 const MAY_NOT_READ = "This conversation may not read the page";
 
@@ -185,12 +197,24 @@ export function readNotSent(c: Conversation): Extract<Said, { by: "tool" }>[] {
   return c.said.flatMap((x) => (x.by === "tool" && !x.outside && !x.sent && rightOf(x.tool) === "read" && x.answer !== MAY_NOT_READ ? [x] : []));
 }
 
+/** Why a change is refused where the conversation may not propose any. */
+const MAY_NOT_PROPOSE = "This conversation may not propose changes: the person has not let it";
+
+/** Refusals of a turn's own that say nothing of the page: said to one who may not read it too. */
+const OF_THE_TURN: ReadonlySet<string> = new Set([MAY_NOT_PROPOSE, ...[...NOT_YET.keys()].map(stoppedBefore)]);
+
+/**
+ * What the one who called is told of the answer `got`, by what the conversation may do as it is told: all of it - but of a change,
+ * where it may not read, what was done and nothing of the page that it did not write itself (./unread).
+ */
+export const toldOf = (call: ToolCall, got: { ok: boolean; answer: unknown }, rights: Rights): unknown => (rights.read || rightOf(call.tool) !== "propose" ? got.answer : withoutReading(call, got, OF_THE_TURN));
+
 /** Why a conversation with `rights` may not make a call that takes `right`; null, where it may. */
 const notLet = (right: ReturnType<typeof rightOf>, rights: Conversation["rights"] | undefined): string | null =>
   right === "read" && !rights?.read
     ? MAY_NOT_READ
     : right === "propose" && !rights?.propose
-      ? "This conversation may not propose changes: the person has not let it"
+      ? MAY_NOT_PROPOSE
       : null;
 
 /**
@@ -515,7 +539,7 @@ export async function runTurn(o: {
       }
     }
   } catch (e) {
-    keep([{ by: "meno", text: `The turn stopped: ${e instanceof Error ? e.message : String(e)}`, at: now() }]);
+    keep([{ by: "meno", text: `${FAILED}: ${e instanceof Error ? e.message : String(e)}`, at: now() }]);
     return { sent: true, ...madeSoFar() };
   }
 }

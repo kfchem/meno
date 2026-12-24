@@ -19,6 +19,7 @@ import { SEES, saidToSend, scopeOf, TOLD_REST, toldFor } from "./turn";
 import { readConversations } from "./saved";
 import { conversationTabs, statusOf } from "./tabs";
 import { entryOf, TOOL_NAMES, toolsFor, type Args } from "./table";
+import { NOT_SAID } from "./unread";
 import {
   cancelSession,
   callScope,
@@ -207,6 +208,25 @@ describe("a session joined to a conversation", () => {
     r.store.getState().discardConversationChanges(r.A);
     expect(r.page()).toBe(was);
     expect(r.conv(r.A).rights).toEqual({ read: false, propose: false });
+  });
+
+  it("4c. with May read off, a change tells the session what was done and nothing of the page it did not write; the card keeps all of it", async () => {
+    const r = await rig();
+    const p = await r.join(r.A);
+    const id = r.structureOf(r.A);
+    r.store.getState().updateConversation(r.A, { rights: { read: false } });
+    const got = await r.call(p, r.A, "change", { command: "rewrite", id, smiles: TO_MESYLATE });
+    expect(got?.ok).toBe(true);
+    expect(got?.text).toContain(`"rewritten":"${id}"`);
+    expect(got?.text).not.toMatch(/smiles|CH3/i);
+    const row = r.conv(r.A).said.filter((s) => s.by === "tool").at(-1) as { answer: unknown };
+    expect(JSON.stringify(row.answer)).toMatch(/smiles/i);
+    // (refused over what stands there: that it was not done, and no more)
+    const no = await r.call(p, r.A, "change", { command: "set", id: "arrow:1", order: "double" });
+    expect(no?.ok).toBe(false);
+    expect(no?.text).toContain(NOT_SAID);
+    r.store.getState().updateConversation(r.A, { rights: { read: true } });
+    expect((await r.call(p, r.A, "change", { command: "delete", ids: ["arrow:1"] }))?.text).not.toContain(NOT_SAID);
   });
 
   it("5. ask gives the atom the person picks by its name; look's picture is handed on as it was given", async () => {

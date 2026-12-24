@@ -1,0 +1,140 @@
+/**
+ * What a change's answer says where the conversation may not read (docs/CONVERSATIONS.md, *Rights*): what was done, and nothing of
+ * the page that the model did not write itself - for every change of the table, in a turn and to a session outside Meno. The
+ * person's card keeps the whole answer.
+ */
+import { afterEach, describe, expect, it } from "vitest";
+import { createWorkspaceDocument } from "../document";
+import { connectStoreToDocument, createEditorStore } from "../store";
+import { NO_ROOM } from "./change";
+import { setConnectionMaker } from "./connections";
+import { addConversation, updateConversation } from "./ops";
+import { exchangeRows } from "./said";
+import { scriptedModel } from "./scripted";
+import { entryNameOf, TABLE } from "./table";
+import { NO_SUCH } from "./tools";
+import { stoppedBefore, toldOf, type ModelReply, type ModelRequest } from "./turn";
+import type { ToolCall } from "./types";
+import { NOT_SAID, SAYS, withoutReading } from "./unread";
+
+const CHANGES = TABLE.filter((e) => e.right === "propose");
+const NONE: ReadonlySet<string> = new Set();
+const callOf = (e: (typeof TABLE)[number]): ToolCall => ({ tool: e.tool, args: JSON.parse(e.example) as Record<string, unknown> });
+
+afterEach(() => setConnectionMaker(() => null));
+
+describe("each change of the table, answered to one who may not read", () => {
+  it("has what it says of itself, and nothing is there for a change there is not", () => {
+    expect(Object.keys(SAYS).sort()).toEqual(CHANGES.map(entryNameOf).sort());
+  });
+
+  it.each(CHANGES.map((e) => [entryNameOf(e), e] as const))("%s: names of what it put, and its call - no word of the page's, in whatever field", (_name, e) => {
+    const SECRET = "CC(Br)N of the page";
+    const thing = { id: "structure:90", ref: SECRET, smiles: SECRET, line: SECRET, structure: "structure:91", number: SECRET };
+    const names = ["atom:90", SECRET, thing];
+    // (every field an answer has, each holding a name and words of the page)
+    const answer = Object.fromEntries(
+      ["atoms", "added", "steps", "sets", "molecules", "structures", "compounds", "gone", "left", "changed", "smiles", "mappedSmiles", "was", "now", "line", "of", "from", "group", "name", "copyOf", "kept", "readsOtherwise", "value"].map((k) => [k, names]),
+    );
+    const said = withoutReading(callOf(e), { ok: true, answer: { ...answer, id: "structure:90" } }, NONE);
+    expect(JSON.stringify(said)).not.toContain(SECRET);
+    expect(JSON.stringify(said)).not.toBe("{}");
+    // (nor where the answer's own id is not a name, or it has no answer at all)
+    expect(JSON.stringify(withoutReading(callOf(e), { ok: true, answer: { ...answer, id: SECRET } }, NONE))).not.toContain(SECRET);
+    for (const bare of [null, undefined, SECRET, 7]) expect(JSON.stringify(withoutReading(callOf(e), { ok: true, answer: bare }, NONE)) ?? "").not.toContain(SECRET);
+  });
+
+  it("a command it does not know: that it was done", () => {
+    expect(withoutReading({ tool: "change", args: { command: "constructor" } }, { ok: true, answer: { smiles: "CCO" } }, NONE)).toEqual({ done: true });
+  });
+});
+
+describe("a change refused, to one who may not read", () => {
+  const refused = (call: ToolCall, why: string, also = NONE) => withoutReading(call, { ok: false, answer: why }, also);
+  const REWRITE: ToolCall = { tool: "change", args: { command: "rewrite", id: "structure:1", smiles: "[CH3:1]C" } };
+
+  it("why, where the call alone says it or it names nothing of the page; else that it is not said", () => {
+    expect(refused(REWRITE, "The Br at atom:4 would be lost")).toBe(NOT_SAID);
+    expect(refused(REWRITE, NO_ROOM)).toBe(NO_ROOM);
+    expect(refused(REWRITE, `${NO_SUCH}. Not in the frame: structure:1: {"command": "rewrite"}`)).toBe(NO_SUCH);
+    expect(refused(REWRITE, stoppedBefore("change"))).toBe(NOT_SAID);
+    expect(refused(REWRITE, stoppedBefore("change"), new Set([stoppedBefore("change")]))).toBe(stoppedBefore("change"));
+    expect(refused({ tool: "put", args: { what: "structure", smiles: "C(" } }, "That SMILES is not read")).toBe("That SMILES is not read");
+  });
+});
+
+/** 1-bromopropan-2-ol in the frame of a conversation that may propose, and read as `read` says. */
+function page(read: boolean) {
+  const doc = createWorkspaceDocument();
+  const store = createEditorStore(doc);
+  connectStoreToDocument(store, doc);
+  doc.edit("draw", (d) => ({
+    ...d,
+    model: {
+      atoms: [
+        { id: 1, el: "C", x: 0, y: 0, r: 0.3 },
+        { id: 2, el: "C", x: 1.3, y: 0.75, r: 0.3 },
+        { id: 3, el: "O", x: 1.3, y: 2.25, r: 0.3 },
+        { id: 4, el: "C", x: 2.6, y: 0, r: 0.3 },
+        { id: 5, el: "Br", x: 3.9, y: 0.75, r: 0.3 },
+      ],
+      bonds: [
+        { id: 6, a: 1, b: 2, order: 1 as const },
+        { id: 7, a: 2, b: 3, order: 1 as const },
+        { id: 8, a: 2, b: 4, order: 1 as const },
+        { id: 9, a: 4, b: 5, order: 1 as const },
+      ],
+    },
+    nextId: 30,
+  }));
+  doc.edit("conversation", (d) => addConversation(d, { x0: -20, y0: -20, x1: 60, y1: 40 }));
+  doc.edit("rights", (d) => updateConversation(d, 1, { rights: { read, propose: true } }));
+  const requests: ModelRequest[] = [];
+  const send = (replies: readonly ModelReply[]) => {
+    let k = 0;
+    setConnectionMaker(() => scriptedModel((r) => (requests.push(r), replies[k++])));
+    return store.getState().sendToConversation(1, "Go on.");
+  };
+  const rows = () => exchangeRows(doc.getState().conversations![0].said).flatMap((r) => (r.kind === "call" && r.answer?.by === "tool" ? [r.answer] : []));
+  const told = (k: number) => requests[k].said.flatMap((s) => (s.by === "tool" ? [s.answer] : []));
+  return { doc, store, requests, send, rows, told };
+}
+
+describe("changes in a turn, May read off", () => {
+  const CALLS: ToolCall[] = [
+    { tool: "change", args: { command: "grow", id: "atom:1", group: "Me" } },
+    { tool: "change", args: { command: "rewrite", id: "structure:1", smiles: "[CH3:1]C" } },
+    { tool: "change", args: { command: "delete", ids: ["bond:8"] } },
+  ];
+
+  it.each(CALLS.map((c) => [String(c.args!.command), c] as const))("%s: the model is told what was done and nothing it did not write, now and later; the card has all of it", async (_n, call) => {
+    const p = page(false);
+    await p.send([{ text: "", calls: [call] }, { text: "Done." }]);
+    await p.send([{ text: "Yes." }]);
+    const [row] = p.rows();
+    for (const k of [1, 2]) {
+      expect(p.told(k)).toEqual([toldOf(call, row, { read: false, propose: true })]);
+      expect(JSON.stringify(p.requests[k].said)).not.toMatch(/Br|mappedSmiles/);
+    }
+    // (the person's: as it is with May read on)
+    const q = page(true);
+    await q.send([{ text: "", calls: [call] }, { text: "Done." }]);
+    expect(row.answer).toEqual(q.rows()[0].answer);
+    expect(q.told(1)).toEqual([q.rows()[0].answer]);
+  });
+
+  it("an answer that went whole while May read was on goes on as it was; one that did not is told whole once it is on", async () => {
+    const p = page(true);
+    await p.send([{ text: "", calls: [CALLS[0]] }, { text: "Done." }]);
+    const whole = p.rows()[0].answer;
+    expect(JSON.stringify(whole)).toContain("Br");
+    p.store.getState().updateConversation(1, { rights: { read: false } });
+    await p.send([{ text: "Yes." }]);
+    expect(p.told(2)).toEqual([whole]);
+    const q = page(false);
+    await q.send([{ text: "", calls: [CALLS[0]] }, { text: "Done." }]);
+    q.store.getState().updateConversation(1, { rights: { read: true } });
+    await q.send([{ text: "Yes." }]);
+    expect(q.told(2)).toEqual([q.rows()[0].answer]);
+  });
+});
