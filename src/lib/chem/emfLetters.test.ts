@@ -218,6 +218,43 @@ describe("the letters a metafile's typeface has not, as its records say them", (
     expect(widthOf(drawn({ text: "収率" }).emf)).toBeLessThan(widthOf(drawn({ text: "収率 80%" }).emf));
   });
 
+  it("a spread line's words go on after its emoji as an even line's do: none over another, and the next line from its own start", () => {
+    let pairs = 0;
+    for (const text of ["heat with 🔥🔥 until dry and then cool the flask down to room temperature", "🧪🧪🧪 mix well 🔥 加熱 and stir for two hours 🔥🔥 then wait for it", "add 🧪 stir 🔥 cool ⚠ wash and dry"])
+      for (const width of [5, 7.25, 9.5, 14, 20]) {
+        const r = drawn({ text, align: "justify", width });
+        const set = labelSetOf(r.opts);
+        // (each word's place on the page, by its line, and how far on it is in the metafile)
+        const page = r.layout.texts.map((t) => ({ y: t.y, x: placeLabel(t, r.opts.fontPx, set)[0].x * r.layout.zoom, emoji: [...t.text].filter((c) => /[🔥🧪]/u.test(c)).length }));
+        const words = r.layout.texts.map((t) => t.text);
+        let k = 0;
+        const starts = words.map((word) => {
+          const g = r.gdi[k];
+          for (let n = 0; n < word.length; k++) n += r.gdi[k].text.length;
+          expect(word.startsWith(g.text)).toBe(true);
+          return g.x / 20;
+        });
+        const zero = starts[0] - page[0].x;
+        let more = 0;
+        page.forEach((p, i) => {
+          if (i && page[i - 1].y !== p.y) more = 0;
+          expect(Math.abs(starts[i] - zero - p.x - more), `${width} ${words[i]}`).toBeLessThan(0.12);
+          more += p.emoji * (2812 / 2048 - 1) * (-r.gdi[0].height / 20);
+        });
+        for (const a of r.gdi) for (const b of r.gdi) if (a !== b && a.y === b.y && b.x > a.x) {
+          pairs++;
+          expect(b.x, `${width} ${a.text} ${b.text}`).toBeGreaterThanOrEqual(a.x + a.dx.reduce((n, d) => n + d, 0) - 1);
+        }
+        expect(Math.max(...standing(r).map((l) => l.end))).toBeLessThanOrEqual(widthOf(r.emf));
+      }
+    expect(pairs).toBeGreaterThan(100);
+    // (the same words twice, side by side: the second from its own start)
+    const two = { id: 2, x: 12, y: 0, text: "🔥 a b c d e f g h i", align: "justify" as const, width: 3 };
+    const both = drawn({ ...two, x: 0 }, style, { captions: [{ ...two, id: 1, x: 0 }, two] });
+    const n = both.gdi.length / 2;
+    both.gdi.slice(0, n).forEach((g, i) => expect(Math.abs(both.gdi[n + i].x - g.x - (both.gdi[n].x - both.gdi[0].x))).toBeLessThanOrEqual(1));
+  });
+
   it("the picture holds the whole of each letter of another typeface, however large the words", () => {
     // (the reach of each typeface's ink over the baseline and under it, and its width there, in ems: an emoji's by the typeface's own line, 2210 and 514 of 2048)
     for (const [text, up, down, wide] of [["🔥", 2210 / 2048, 514 / 2048, 2812 / 2048], ["試料 ㎍", 0.87, 0.2, 1], ["x ⚖", 0.7, 0.01, 0.89], ["H ⇌", 0.56, 0, 0.79], ["産＿", 0.85, 0.2, 1]] as const) {

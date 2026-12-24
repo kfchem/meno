@@ -286,22 +286,27 @@ export function layoutEmf(
     return { run: { ...run, height: L(run.size), color, family: own, parts, places }, next };
   };
   /** Texts' runs, one after another; `ink` the colour of a text with none of its own, its runs' own before either. */
-  const setTexts = (texts: readonly TextItem[]): SetRun[] =>
-    texts.flatMap((t) => {
+  const setTexts = (texts: readonly TextItem[]): SetRun[] => {
+    // (the text before, where it is a part of more words: a spread line's words are a text each, one after another on one baseline, and each goes on from the one before)
+    let before: { text: string; at: number; y: number; next: number } | undefined;
+    return texts.flatMap((t) => {
       // (words in a typeface of their own: in it)
       const runs = placeLabel(t, textSize(t, opts, zoom), t.family ? { ...set, fontFamily: t.family } : set).filter((r) => !r.mark && r.text); // (a mark is drawn with the lines and shapes)
       const own = runs.map((r) => r.text).join("");
       // (a line of several, or a word of a spread one: among them all)
       const { text: words, at: start } = t.among && own.length === t.text.length ? t.among : { text: own, at: 0 };
       let at = start;
-      let on = 0;
-      return runs.map((r) => {
+      let on = before && t.among && before.text === words && before.y === t.y && before.at < start ? before.next : 0;
+      const done = runs.map((r) => {
         const { run, next } = setRun(r, r.color ? colorRef(r.color) : t.color ? colorRef(t.color) : ink, r.family ?? t.family, words, at, on);
         on = t.stack ? 0 : next; // (one on two lines: each run where it is)
         at += r.text.length;
         return run;
       });
+      before = t.among && { text: words, at: start, y: t.y, next: on };
+      return done;
     });
+  };
   const labels = setTexts(layout.texts);
   // (what is said over the molecules in 3D, each on its white ground: their measurements' values are in the molecules' bitmap)
   const measures = (layout.measures ?? [])
