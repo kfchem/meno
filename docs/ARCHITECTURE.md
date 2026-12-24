@@ -66,7 +66,8 @@ src/
   lib/entry.ts            the entry record a workflow's molecule is (docs/WORKFLOWS-FOUNDATION.md, PR 1)
   lib/chem/identity.ts    a structure's identity (its canonical text, Kekulé-free) and symmetry: orbits from the
                           automorphisms Clean-up's canonical search finds, and the group they generate, capped
-  lib/doc/                documents and undo; savers.ts; saving.ts: which tabs say "Saving…"; menoFile.ts: the workspace file, a zip
+  lib/doc/                documents and undo; savers.ts; saving.ts: which tabs say "Saving…"; beingWritten.ts, closing.ts:
+                          the files being written, and the window's closing, which waits for them; menoFile.ts: the workspace file, a zip
                           (mimetype, workspace.json, files kept by SHA-256), written off the page
                           (menoFileWorker.ts) - docs/FILE-IO.md, *The workspace file*
   lib/roles/              the roles' workers (RDKit's, for now): client, sidecar, the MOL blocks they are asked about
@@ -152,6 +153,8 @@ src/
   ui/network/             consent dialog, activity cards, Settings › Network
   ui/views/registry       TabKind -> { Component, create } table
   ui/views/Deck           renders every open tab, hides inactive ones with CSS
+  ui/views/leaving        a tab, or the window, closing: what would go with it,
+                          what is asked, and what each answer does
   ui/views/openFile       a file to the tab it opens in: Open (Ctrl/Cmd+O)
   ui/features/
     Workspace/            the workspace: 2D editor, molecules in 3D, texts, PDFs, workflows (see below)
@@ -539,9 +542,10 @@ The page itself can stop under Meno: the system takes its process away
   window stopped working again, soon after it was started again." or
   "Meno's window stopped working.", what was not saved, the save, "Meno
   will close."), and Meno closes as a quit closes it once it is
-  dismissed (`RunEvent::Exit`: its sidecars ended; a running job goes on
-  apart from Meno, as after any quit). A save being written - the save of an
-  earlier page too - is waited for
+  dismissed (`RunEvent::Exit`: its sidecars ended, a file still being
+  written given a moment and else given up - `underway.rs`; a running job
+  goes on apart from Meno, as after any quit). A save being written - the
+  save of an earlier page too - is waited for
   first, at most `CLOSE_WAIT`, half a minute, as the window shows nothing
   meanwhile; past it the message says "that save had not ended: once Meno is
   started again, open Route.meno to see what it holds." Stops after Meno has
@@ -1870,6 +1874,7 @@ closing quits Meno once they have been asked to stop.
 | `kept_apart` | `lib/defaultApps.ts` | Whether what this Meno writes in its folders is kept in another app's, which it was started from (Windows; `apart.rs`). |
 | `write_document` | `lib/io/writeDocument.ts` | A document the chemist chose where to put - saved, exported, a picture, a PDF - written whole or not at all: beside it first, then put in its place, the file there left as it was where anything fails, and what it had besides its bytes kept; with `keep-old`, the file there kept beside it first as `<name>.bak`; only where the fs plugin's scope lets the page write (`savefile.rs`; docs/FILE-IO.md, *Save and Export*). |
 | `write_app_file` | `lib/io/writeDocument.ts` | One of Meno's own files - its settings, its environments' notes - written whole or not at all, as a document is; only a path inside Meno's data folder or its local one, and in none of the folders whose contents Meno or a plugin runs (`savefile.rs`; `folders.rs` `RUN`). |
+| `leave_at_once` | `lib/doc/unsavedWork.ts` | `yes`: *Leave at once* pressed as Meno closes: the documents still being written are given up as it goes, not waited for; else that was called off (`underway.rs`; docs/FILE-IO.md, *Not closed on a file being written*). |
 | `opened_kept` | `lib/jobs.ts` | A copy of a workspace file that keeps steps' job files, made for the session as it is opened, so that the page need not hold the file (`openedcopy.rs`; docs/FILE-IO.md, *A step's jobs*). |
 | `font_families` | `ui/fonts/typefaces.ts` | Every typeface installed (fontdb), for the label typeface picker. |
 | `font_file` | `ui/fonts/typefaces.ts` | One family's regular face - or its own bold, italic or bold italic, refused where it has none - as a font file of its own: out of its collection, its character map made plain (`fonts.rs`). |
@@ -2353,7 +2358,8 @@ to be able to work with nothing going out at all.
   now* closes the window, so that unsaved work is asked about first; the
   restart is kept by the page alone till the window is left for good
   (`windowLeft`, lib/update.ts: *Cancel*, or a save that does not happen,
-  forgets it), then asked of Meno (`update_restart`), which quits - the
+  forgets it; a file still being written is waited for first, as at any
+  closing), then asked of Meno (`update_restart`), which quits - the
   update installed as it does (`install_on_exit`) - and is started again by
   the quit itself, whatever the install came to. On Windows
   the installer is left in a folder of the temporary directory

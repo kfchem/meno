@@ -9,6 +9,7 @@ vi.mock("../calc/workers", () => ({ readerClient: () => Promise.reject(new Error
 import { currentForm, inCurrentForm, RECORD, WORKSPACE, type SavedData } from "./index";
 import { electronsAsRelations } from "./electronsAsRelations";
 import { conversationToolsAsOneTable } from "./conversationToolsAsOneTable";
+import { mapsOfEarlierForm } from "./mapsOfEarlierForm";
 import { numbersAsKinds } from "./numbersAsKinds";
 import { callSaid } from "../../ui/features/Workspace/conversation/said";
 import { connectStoreToDocument, createEditorStore } from "../../ui/features/Workspace/store";
@@ -250,6 +251,33 @@ describe("the converter of atom numbers to kinds", () => {
       structureMaps: [{ map: { maps: [] } }, { map: 5 }, null],
     });
     expect(numbersAsKinds({ format: RECORD })).toEqual({ format: RECORD });
+  });
+});
+
+describe("the converter of a mapped arrow to one with its own map", () => {
+  // (a double bond with the configuration it keeps and its label, in a structure no map is of, on the page of a mapped arrow)
+  const saved = {
+    format: WORKSPACE,
+    version: 7,
+    atoms: [{ id: 1, el: "C", x: 0, y: 0, map: 1 }, { id: 2, el: "C", x: 9, y: 0 }, { id: 3, el: "C", x: 10, y: 1, label: "R" }, { id: 4, el: "C", x: 11, y: 0 }, { id: 5, el: "C", x: 12, y: 1 }],
+    bonds: [{ id: 6, a: 2, b: 3, order: 1 }, { id: 7, a: 3, b: 4, order: 2, config: { set: { refs: [2, 5], cis: false } } }, { id: 8, a: 4, b: 5, order: 1 }],
+    arrows: [null, 7, { id: 1, x: 0, y: 0 }, { id: 2, atomMap: { maps: [] } }],
+  };
+
+  it("marks a page and a copy that have one for the page to go through, and touches nothing else", () => {
+    for (const [kind, version] of [[WORKSPACE, 7], [RECORD, 5]] as const) {
+      const given = { ...saved, format: kind, version };
+      const before = structuredClone(given);
+      expect(converted(given, kind)).toEqual({ ...before, version: currentForm(kind), mapsOfEarlierForm: true });
+      expect(given).toEqual(before);
+    }
+  });
+
+  it("leaves one with no mapped arrow as it is, a map between structures and one of the form written now too", () => {
+    for (const arrows of [undefined, [], [{ id: 1 }, { id: 2, atomMap: null }], "x"]) expect(mapsOfEarlierForm({ ...saved, arrows })).toEqual({ ...saved, arrows });
+    expect(mapsOfEarlierForm({ format: RECORD, structureMaps: [{ map: { maps: [] } }] })).toEqual({ format: RECORD, structureMaps: [{ map: { maps: [] } }] });
+    const now = { ...saved, version: currentForm(WORKSPACE) };
+    expect(converted(now, WORKSPACE)).toBe(now);
   });
 });
 

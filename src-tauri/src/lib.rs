@@ -46,6 +46,7 @@ mod setupstop;
 mod sysproxy;
 mod tools;
 mod truepath;
+mod underway;
 mod update;
 mod windowseen;
 mod windowstate;
@@ -1640,7 +1641,8 @@ pub fn run() {
             keptjobs::job_files_unstaged,
             keptjobs::job_write_back,
             openedcopy::opened_kept,
-            keptjobs::job_clear_saved
+            keptjobs::job_clear_saved,
+            underway::leave_at_once
         ])
         .build(context)
         .expect("error while building tauri application")
@@ -1653,8 +1655,6 @@ pub fn run() {
             // Don't leave Python sidecars running after the window closes.
             if let RunEvent::Exit = event {
                 app.state::<ProcState>().kill_all();
-                // the copies of the files opened this session (openedcopy.rs)
-                app.state::<openedcopy::OpenedCopies>().quit();
                 // every pair of a session outside Meno ended, and the socket taken away (entrance.rs)
                 if let Some(outside) = app.try_state::<entrance::Entrance>() {
                     outside.quit();
@@ -1666,6 +1666,10 @@ pub fn run() {
                     ole::shutdown();
                     ole::flush_clipboard();
                 }
+                // a file still being written: a moment to end, else given up, nothing of it left (underway.rs)
+                underway::leave();
+                // the copies of the files opened this session: after that, as a file still being written may be made from them (openedcopy.rs)
+                app.state::<openedcopy::OpenedCopies>().quit();
                 // a newer Meno, downloaded, goes in as this one quits
                 update::install_on_exit(app);
             }
@@ -1676,6 +1680,18 @@ pub fn run() {
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn a_file_being_written_has_its_moment_before_what_it_may_be_made_from_goes() {
+        // (as Meno goes: `run` itself, read here - the copies of the files opened, where Meno makes them, may hold what is being written)
+        let run = include_str!("lib.rs").split("mod tests {").next().unwrap();
+        let goes = &run[run.find("if let RunEvent::Exit = event").unwrap()..];
+        let moment = goes.find("underway::leave();").unwrap();
+        assert!(goes.find("update::install_on_exit(app);").unwrap() > moment, "a newer Meno goes in before it");
+        if let Some(copies) = goes.find("OpenedCopies>().quit();") {
+            assert!(copies > moment, "the copies of the files opened go before it");
+        }
+    }
 
     #[test]
     fn a_set_up_that_fails_says_the_last_its_program_said() {
