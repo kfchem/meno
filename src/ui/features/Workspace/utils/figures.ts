@@ -30,6 +30,7 @@ import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { implicitHydrogens } from "../../../../lib/chem/molecule";
 import { atomAs } from "./atomAs";
 import { bondAs } from "./readMarks";
+import { renumbered } from "./renumbered";
 import { overBondedDrawn } from "../../../../lib/chem/molWriter";
 import { structuresOf } from "../../../../lib/chem/magnified2d";
 import { ELEMENTS } from "../../../../lib/chem/elements";
@@ -348,23 +349,8 @@ export function withoutOverBonded(model: Model): { kept: Model; left: number } {
   const drop = new Set(bad.flat().map((i) => model.atoms[i].id));
   const atoms = model.atoms.filter((a) => !drop.has(a.id));
   const bonds = model.bonds.filter((b) => !drop.has(b.a) && !drop.has(b.b));
-  // (numbered again, from 1: atoms, then bonds, then the multiple groups' ids, as `modelOf` numbers them)
-  const to = new Map(atoms.map((a, i) => [a.id, i + 1]));
-  const groupIds = [...new Set(atoms.flatMap((a) => (a.sgroups ?? []).map((g) => g.id)))].sort((p, q) => p - q);
-  const groupId = (id: number) => atoms.length + bonds.length + groupIds.indexOf(id) + 1;
-  const kept: Model = {
-    ...model,
-    atoms: atoms.map((a, i) => ({ ...a, id: i + 1, ...(a.sgroups ? { sgroups: a.sgroups.map((g) => ({ ...g, id: groupId(g.id), ...(g.parent != null && groupIds.includes(g.parent) ? { parent: groupId(g.parent) } : {}) })) } : {}) })),
-    bonds: bonds.map((b, i) => ({
-      ...b,
-      id: atoms.length + i + 1,
-      a: to.get(b.a)!,
-      b: to.get(b.b)!,
-      ...(b.narrow ? { narrow: to.get(b.narrow) } : {}),
-      // (a haptic bond's atoms, by id)
-      ...(b.endpoints ? { endpoints: b.endpoints.flatMap((e) => (to.has(e) ? [to.get(e)!] : [])) } : {}),
-    })),
-  };
+  // (numbered again, from 1)
+  const kept: Model = { ...model, ...renumbered({ atoms, bonds }, { id: 1, joined: 1, stack: 1 }).model };
   return { kept, left: bad.length };
 }
 
