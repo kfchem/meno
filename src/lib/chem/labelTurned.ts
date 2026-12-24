@@ -25,7 +25,7 @@ export function turnedRound(label: string): string[] {
   if (!meant) {
     const units = labelUnits(label);
     const sulfone = units.some((u, i) => u === "O2" && /^Se?$/.test(units[i - 1] ?? "") && /^C(?![a-z])/.test(units[i + 1] ?? ""));
-    return sulfone || (/^Se?(?![a-z\d])/.test(label) && units.length > 2) ? [] : [back];
+    return sulfone || (/^Se?$/.test(units[0]) && units.length > 2) ? [] : [back];
   }
   return [...new Set([back, writtenFromBond(turnedByAtom(label))])].filter((text) => {
     const g = abbreviationOf(text);
