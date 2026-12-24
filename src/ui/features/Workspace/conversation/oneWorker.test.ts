@@ -12,6 +12,8 @@ const emit = (name: string, payload: unknown) => listeners.get(name)?.forEach((f
 const handed: { worker: string; q: { id: number; said: { by: string; text?: string; tool?: string; answer?: unknown }[]; tools: { name: string }[] } }[] = [];
 const killed: string[] = [];
 let started = 0;
+/** Why the backend refuses to hand a converse request over, where it does: no key kept. */
+let refuses: string | null = null;
 
 vi.mock("@tauri-apps/api/event", () => ({
   listen: async (name: string, f: Heard) => {
@@ -27,6 +29,7 @@ vi.mock("@tauri-apps/api/core", () => ({
       setTimeout(() => emit("ext:stdout", { id, line: JSON.stringify({ event: "ready", version: "1" }) }), 0);
       return id;
     }
+    if (cmd === "ext_converse" && refuses) throw refuses;
     if (cmd === "ext_converse") handed.push({ worker: args.id, q: JSON.parse(args.request) });
     if (cmd === "ext_kill") {
       killed.push(args.id);
@@ -39,11 +42,12 @@ vi.mock("@tauri-apps/api/path", () => ({ appLocalDataDir: async () => "/data", j
 vi.mock("../../../../lib/pyEnv", () => ({ pyEnvReady: async () => true, ensurePyEnv: async () => "/env/bin/python", pluginFilesFolder: async () => null }));
 
 import type { PythonPlugin } from "../../../../lib/calc/catalog";
+import { useNetwork, type NetConnection } from "../../../../lib/net/network";
 import { stopWorker, workerOf, workerRunning } from "../../../../lib/plugins/process";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { setConnectionMaker } from "./connections";
-import { modelConnection } from "./modelConnection";
+import { modelConnection, modelPurpose } from "./modelConnection";
 import { addConversation, updateConversation } from "./ops";
 import { callLine, exchangeRows } from "./said";
 
@@ -58,7 +62,7 @@ function page() {
   doc.edit("draw", (d) => ({ ...d, model: { atoms: [{ id: 1, el: "C", x: 0, y: 0, r: 0.3 }, { id: 2, el: "O", x: 1.5, y: 0, r: 0.3 }], bonds: [{ id: 3, a: 1, b: 2, order: 1 as const }] }, nextId: 30 }));
   doc.edit("conversations", (d) => addConversation(addConversation(d, { x0: 1000, y0: 0, x1: 1060, y1: 40 }), { x0: -5, y0: -5, x1: 60, y1: 40 }));
   doc.edit("rights", (d) => updateConversation(d, 2, { rights: { read: true, propose: true } }));
-  setConnectionMaker(() => modelConnection(plugin, { ask: async () => true, allowed: () => true, worker: workerOf, running: workerRunning, stop: stopWorker, options: () => ({}) }));
+  setConnectionMaker(() => modelConnection(plugin, { ask: async () => true, allowed: () => true, worker: workerOf, running: workerRunning, stop: stopWorker, options: () => ({}), connections: () => [] }));
   const of = (id: number) => doc.getState().conversations!.find((c) => c.id === id)!;
   return {
     doc,
@@ -92,6 +96,7 @@ afterEach(async () => {
   await stopWorker("talker");
   handed.length = 0;
   killed.length = 0;
+  refuses = null;
 });
 
 describe("a request that waits behind another conversation of the same plugin", () => {
@@ -157,5 +162,33 @@ describe("a request that waits behind another conversation of the same plugin", 
     answer(2, { text: "Methanol." });
     await p.second;
     expect(p.rows(2)).toEqual(["What is here?", "Read a structure in the frame · Done", "Methanol."]);
+  });
+});
+
+describe("a request that surely never left, through Meno's own steps", () => {
+  const purpose = modelPurpose("talker", ["api.example.com"]);
+  const tried = (id: number, more: Partial<NetConnection> = {}): NetConnection => ({ id, purpose, host: "api.example.com", port: 443, started: id, ended: id, sent: 0, received: 0, outcome: "failed", reason: "no address", ...more });
+  afterEach(() => useNetwork.setState({ available: false, granted: [], connections: [] }));
+
+  it.each(["no key kept", "no such host", "a host that answered, and broke off"] as const)("%s: what was read is said to have been sent only where a byte of it went", async (how) => {
+    // (another purpose's connection beside it says nothing of this one)
+    useNetwork.setState({ available: true, granted: [purpose], connections: [tried(1, { purpose: "ccd", sent: 80, outcome: "open", ended: null })] });
+    const p = page();
+    setConnectionMaker(() => modelConnection(plugin));
+    const done = p.send(2, "What is here?");
+    await until(1);
+    const why = how === "no key kept" ? "No key is kept for talker: add it in Settings, Conversations" : "Talker could not reach api.example.com";
+    if (how === "no key kept") refuses = why;
+    answer(0, { text: "", calls: [{ tool: "read", args: { id: "structure:1" } }] });
+    if (how !== "no key kept") {
+      await until(2);
+      useNetwork.setState((s) => ({ connections: [...s.connections, tried(2, how === "no such host" ? {} : { sent: 700, outcome: "done" })] }));
+      emit("ext:stdout", { id: handed[1].worker, line: JSON.stringify({ id: handed[1].q.id, ok: false, error: why }) });
+    }
+    await done;
+    const went = how.startsWith("a host");
+    expect(p.rows(2)).toEqual(["What is here?", "Read a structure in the frame · Done", `The model could not be reached${went ? "" : ", and nothing was sent"}: ${why}`]);
+    expect(p.of(2).sent.map((s) => s.things.map((t) => t.id))).toEqual(went ? [[], ["structure:1"]] : [[]]);
+    expect(p.of(2).said.flatMap((s) => (s.by === "tool" ? [s.sent] : []))).toEqual([went ? [{ id: "talker", to: "api.example.com" }] : undefined]);
   });
 });

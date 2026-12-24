@@ -111,6 +111,7 @@ describe("a message stopped before it went out", () => {
       running: () => false,
       stop: async () => undefined,
       options: () => ({}),
+      connections: () => [],
     };
     const connection = modelConnection(plugin, s);
     setConnectionMaker(() => connection);

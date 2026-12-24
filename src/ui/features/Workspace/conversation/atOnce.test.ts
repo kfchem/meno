@@ -472,12 +472,13 @@ const shift = (p: ReturnType<typeof page>, by: number) => p.doc.edit("move", (d)
 describe("what was read and is not sent yet", () => {
   const tool = (name: string, at: number, more: object = {}) => ({ by: "tool", tool: name, answer: { n: at }, ok: true, at, ...more }) as Said;
   const model = (at: number, more: object = {}) => ({ by: "model", text: "", at, ...more }) as Said;
-  const of = (said: Said[]) => readNotSent({ said } as unknown as Conversation).map((s) => s.at);
+  const HAD = { sent: [{ id: "x", to: "h", had: true }] };
+  const of = (said: Said[]) => readNotSent({ said } as unknown as Conversation, { id: "x", to: "h" }).map((s) => s.at);
 
   it("the readings not marked as sent, given or refused, whatever was said after them; never a change, nor what a session outside Meno read", () => {
     expect(of([])).toEqual([]);
-    expect(of([tool("read", 1), tool("list", 2, { sent: true })])).toEqual([1]);
-    expect(of([model(1), tool("read", 2, { sent: true }), model(3), tool("list", 4), tool("put", 5), tool("ask", 6, { ok: false }), { by: "meno", text: "Stopped, as asked.", at: 7 }])).toEqual([4, 6]);
+    expect(of([tool("read", 1), tool("list", 2, HAD)])).toEqual([1]);
+    expect(of([model(1), tool("read", 2, HAD), model(3), tool("list", 4), tool("put", 5), tool("ask", 6, { ok: false }), { by: "meno", text: "Stopped, as asked.", at: 7 }])).toEqual([4, 6]);
     // (a reply after it says nothing of whether it went)
     expect(of([model(1), tool("read", 2), model(3)])).toEqual([2]);
     expect(of([model(1), tool("read", 2), model(3, { outside: true }), tool("read", 4, { outside: true })])).toEqual([2]);
@@ -559,7 +560,7 @@ describe("a reading that went, and no reply came", () => {
     }));
   }
 
-  it.each([["Stop", ""], ["Stop", "I see an al"], ["failure", ""], ["failure", "I see an al"]] as const)("is not said to have been held back: after %s, with the words %j", async (how, words) => {
+  it.each([["Stop", ""], ["Stop", "I see an al"], ["failure", ""], ["failure", "I see an al"]] as const)("is said to have been read and sent, and goes again where a word of its reply came: after %s, with the words %j", async (how, words) => {
     const p = page();
     const went: ModelRequest[] = [];
     lost(how, words, went);
@@ -570,10 +571,12 @@ describe("a reading that went, and no reply came", () => {
     await done;
     expect(answersIn(went[1])).toEqual([["read", "given"]]);
     allow(p, { read: false });
-    await p.send([{ text: "Yes." }]);
-    // (it went: the card says it was read, and it goes again with what was said)
+    // (the next message, to the same model)
+    setConnectionMaker(() => ({ id: "lost", to: "api.example.com", send: async (request) => (went.push(request()), { text: "Yes." }) }));
+    await p.store.getState().sendToConversation(1, "And now?");
+    // (it was handed over: the card says it was read. With no word of a reply it is not known to have come, and does not go again: sentTo.test.ts)
     expect(p.lines()).toEqual(["Read a structure in the frame · Done"]);
-    expect(answersIn(p.requests[0])).toEqual([["read", "given"]]);
+    expect(answersIn(went[2])).toEqual([["read", words ? "given" : NOT_READ]]);
     expect(p.doc.getState().conversations![0].sent.map((s) => s.things.map((t) => t.id))).toEqual([[], ["structure:1"], []]);
   });
 });
@@ -647,11 +650,18 @@ describe("what was sent, kept with the file", () => {
     allow(as, { read: false });
     await as.send([{ text: "Yes." }]);
     expect(answersIn(as.requests[0])).toEqual([["read", "given"]]);
-    const older = reopened(p, (t) => t.replace(/,\s*"sent":\s*true/g, ""));
-    expect(marks(older.said())).toEqual([false]);
-    allow(older, { read: false });
-    await older.send([{ text: "Yes." }]);
-    expect(answersIn(older.requests[0])).toEqual([["read", NOT_READ]]);
+    // (none; or one that does not say to whom, or that it came)
+    for (const mark of [undefined, true, [{ id: "scripted-test-model" }], [{ id: "scripted-test-model", to: "this computer" }]]) {
+      const older = reopened(p, (t) => {
+        const file = JSON.parse(t) as { conversations: { said: { by: string; sent?: unknown }[] }[] };
+        for (const s of file.conversations[0].said) if (s.by === "tool") s.sent = mark;
+        return JSON.stringify(file);
+      });
+      expect(marks(older.said())).toEqual([Array.isArray(mark) && "to" in mark[0]]);
+      allow(older, { read: false });
+      await older.send([{ text: "Yes." }]);
+      expect(answersIn(older.requests[0])).toEqual([["read", NOT_READ]]);
+    }
   });
 });
 

@@ -22,13 +22,13 @@ import { noteFrames } from "../store/frameJournal";
 import { PART_WAY } from "./said";
 import type { Turn3D } from "../store/types";
 import type { View3D } from "./tools";
-import { addSaid, saidInstead } from "./ops";
+import { addSaid, notSent, saidInstead } from "./ops";
 import { leftRoom, OUTSIDE_TOO, PAST_THE_FRAME, reachedPast } from "./reach";
 import { exchangeRows } from "./said";
 import { inScope, SEEN_KINDS, seenId, type Scope, type Selected } from "./scope";
 import { argsRefusal, entryOf, pageMoved, rightOf, toolsFor as tableTools, type Context, type Offered } from "./table";
 import { doesOverPage, refusalOver } from "./wholePage";
-import { pictureBytes, type Conversation, type Look, type Picture, type Rights, type Said, type Sent, type SentPicture, type ToolCall, type Write } from "./types";
+import { pictureBytes, type Conversation, type Look, type Picture, type Rights, type Said, type Sent, type SentPicture, type SentTo, type ToolCall, type Write } from "./types";
 import { withoutReading } from "./unread";
 
 /** What is sent to a model, a turn's each go: what Meno tells it, all that was said, and its tools. */
@@ -54,7 +54,8 @@ export type Connection = {
   /**
    * The request sent; its reply, whole - with `heard`, given each part of its words as it comes, where the connection can. `request`
    * is asked for once, as it goes out - after whatever the connection waits for first: the person's yes, its program's start, the
-   * requests of other conversations its program is on - and holds what may go then. One that failed, or was stopped, without asking for it sent nothing.
+   * requests of other conversations its program is on - and holds what may go then. One that failed, or was stopped, without asking for it
+   * sent nothing; nor did one that fails as `NeverLeft` after.
    */
   send(request: () => ModelRequest, heard?: (text: string) => void): Promise<ModelReply>;
   /** What is under way ended where it is - failing at once, in `why`; not gone out yet, it never goes - where the connection can end it. */
@@ -65,6 +66,15 @@ export type Connection = {
    */
   pictures?: boolean;
 };
+
+/**
+ * Why a request that was handed over surely never left this computer, as its connection knows it: no key is kept for it, its host is not
+ * found, it was refused before a byte of it went. In doubt, a connection fails as anything does, and the request counts as sent.
+ */
+export class NeverLeft extends Error {}
+
+/** One that a request goes to: a connection, by its plugin's id and where it sends. Another plugin, or another host, is another. */
+export type Receiver = Pick<Connection, "id" | "to">;
 
 /** A connection's `to` where what it is sent stays here: Meno's scripted test model's alone - a model plugin's `to` is the hosts its manifest names (modelConnection). */
 export const THIS_COMPUTER = "this computer";
@@ -112,6 +122,22 @@ export const WITHHELD_OF_PAGE = "What this gave is no longer on the page: it is 
 /** What a look's answer is sent as where its picture is not kept: the conversation reopened from its file, which never keeps one. */
 export const LOOK_AGAIN = "The picture this gave is not kept with the file: look again to see it.";
 
+/** A tool's answer, as a row of what was said. */
+type Answered = Extract<Said, { by: "tool" }>;
+
+/** Whether `s` is `to`: the same plugin, sending to the same host. */
+const isTo = (s: SentTo, to: Receiver) => s.id === to.id && s.to === to.to;
+
+/** Whether an answer was handed over to `to`, whatever came of it: what the send log names it by, once for each it went to. */
+const goneTo = (x: Answered, to: Receiver) => !!x.sent?.some((s) => isTo(s, to));
+
+/** Whether `to` has shown that it had an answer: only then does it go to it again where the conversation may not read. None (null) had any. */
+const hadBy = (x: Answered, to: Receiver | null) => !!to && !!x.sent?.some((s) => s.had && isTo(s, to));
+
+/** An answer marked as handed over to `to`, and as had by it. */
+const handedTo = (x: Answered, { id, to }: Receiver): Answered => ({ ...x, sent: [...(x.sent ?? []), { id, to }] });
+const hadNow = (x: Answered, to: Receiver): Answered => ({ ...x, sent: x.sent?.map((s) => (isTo(s, to) ? { ...s, had: true as const } : s)) });
+
 /** A thing said, and what the model is sent of it: itself - `whole` - or that what it gave is withheld. */
 type Going = { row: Said; sent: Said; whole: boolean };
 
@@ -122,13 +148,15 @@ type Going = { row: Said; sent: Said; whole: boolean };
  * before is gone. A picture is sent only to a model given pictures
  * (`pictures`); a look whose picture is not kept is said to be so. An answer
  * sent as withheld, or without its picture, is not sent whole: its row is
- * not marked as sent. Where the conversation may not read, a change's answer
- * that has not been sent whole says what was done, and nothing more of the
+ * not marked as sent. Where the conversation may not read, what `to` is not
+ * known to have had whole does not go to it: a reading is answered as one
+ * refused is, and a change's answer says what was done, and nothing more of the
  * page (`toldOf`); nor is why a turn failed said, which may name what it was on.
  */
-function going(d: WorkspaceDocument, c: Conversation, pictures = false): Going[] {
+function going(d: WorkspaceDocument, c: Conversation, to: Receiver | null, pictures = false): Going[] {
   // (each answer's call: what it says without the page is said of the call)
   const calls = new Map(c.rights.read ? [] : exchangeRows(c.said).flatMap((r) => (r.kind === "call" && r.answer ? [[r.answer as Said, r.call] as const] : [])));
+  const held = new Set<Said>(c.rights.read ? [] : readNotSent(c, to));
   const s = inScope(d, scopeOf(c));
   // (an arrow on atoms and an orbital by their own names too: each read by it, and an orbital on no atom listed by it)
   const seen = new Set([...SEEN_KINDS.flatMap((k) => s[k].map((id) => seenId(k, id) as string)), ...[...seenRelations(d, s).keys()].map((id) => refText({ thing: "relation", id }))]);
@@ -137,16 +165,17 @@ function going(d: WorkspaceDocument, c: Conversation, pictures = false): Going[]
     if (x.by === "meno" && !c.rights.read && x.text.startsWith(FAILED)) return { row: x, sent: { ...x, text: FAILED }, whole: false };
     if (x.by !== "tool") return { row: x, sent: x, whole: true };
     const { picture, sent: _sent, ...rest } = x;
+    if (held.has(x)) return { row: x, sent: notRead(x), whole: false };
     if (x.things?.some((t) => !seen.has(t))) return { row: x, sent: { ...rest, answer: c.wholePage ? WITHHELD_OF_PAGE : WITHHELD }, whole: false };
     if (x.tool === "look" && x.ok && !picture) return { row: x, sent: { ...rest, answer: LOOK_AGAIN }, whole: false };
-    const told = x.sent ? x.answer : toldOf(calls.get(x) ?? { tool: x.tool }, x, c.rights);
+    const told = hadBy(x, to) ? x.answer : toldOf(calls.get(x) ?? { tool: x.tool }, x, c.rights);
     if (told !== x.answer && JSON.stringify(told) !== JSON.stringify(x.answer)) return { row: x, sent: { ...rest, answer: told }, whole: false };
     return { row: x, sent: picture && pictures ? { ...rest, picture } : rest, whole: !picture || pictures };
   });
 }
 
-/** What the model is sent of what was said (`going`): the rows alone. */
-export const saidToSend = (d: WorkspaceDocument, c: Conversation, pictures = false): Said[] => going(d, c, pictures).map((x) => x.sent);
+/** What the model is sent of what was said (`going`): the rows alone. `to`: whom it goes to; none given, one that was sent nothing before. */
+export const saidToSend = (d: WorkspaceDocument, c: Conversation, pictures = false, to: Receiver | null = null): Said[] => going(d, c, to, pictures).map((x) => x.sent);
 
 /** What was said, without its pictures: what a send's characters are counted of (*The send log*), a picture said apart. */
 const withoutPictures = (said: readonly Said[]) => said.map((x) => (x.by === "tool" && x.picture ? (({ picture: _picture, ...rest }) => rest)(x) : x));
@@ -196,12 +225,16 @@ export const stoppedBefore = (tool: string): string => `Stopped before ${NOT_YET
 /** What a reading is answered where the conversation may not read - and what one is sent as, where *May read* was switched off before it was sent. */
 const MAY_NOT_READ = "This conversation may not read the page";
 
+/** A reading's answer as it is where the conversation may not read: refused, and nothing of the page in it. */
+const notRead = (x: Answered): Answered => ({ by: "tool", tool: x.tool, answer: MAY_NOT_READ, ok: false, at: x.at });
+
 /**
- * What the conversation read that was not sent to its model: the answers of its reading tools, given or refused, that are not marked
- * as sent (types `sent`). A session outside Meno's are not among them: they were answered as they were made, and are never sent to a model.
+ * What the conversation read that `to` is not known to have had: the answers of its reading tools, given or refused, that are not marked
+ * as had by it (types `sent`) - sent to no one, to another alone, or to it with no sign that they came. A session outside Meno's are not
+ * among them: they were answered as they were made, and are never sent to a model.
  */
-export function readNotSent(c: Conversation): Extract<Said, { by: "tool" }>[] {
-  return c.said.flatMap((x) => (x.by === "tool" && !x.outside && !x.sent && rightOf(x.tool) === "read" && x.answer !== MAY_NOT_READ ? [x] : []));
+export function readNotSent(c: Conversation, to: Receiver | null): Answered[] {
+  return c.said.flatMap((x) => (x.by === "tool" && !x.outside && !hadBy(x, to) && rightOf(x.tool) === "read" && x.answer !== MAY_NOT_READ ? [x] : []));
 }
 
 /** Why a change is refused where the conversation may not propose any. */
@@ -220,7 +253,7 @@ const FAILED = "The turn stopped";
 export const toldOf = (call: ToolCall, got: { ok: boolean; answer: unknown }, rights: Rights): unknown => (rights.read || rightOf(call.tool) !== "propose" ? got.answer : withoutReading(call, got, ofTheTurn));
 
 /** Why a conversation with `rights` may not make a call that takes `right`; null, where it may. */
-const notLet = (right: ReturnType<typeof rightOf>, rights: Conversation["rights"] | undefined): string | null =>
+export const notLet = (right: ReturnType<typeof rightOf>, rights: Conversation["rights"] | undefined): string | null =>
   right === "read" && !rights?.read
     ? MAY_NOT_READ
     : right === "propose" && !rights?.propose
@@ -514,29 +547,51 @@ export async function runTurn(o: {
         keep([{ by: "meno", text: `Stopped at the limit of ${limits.replies} replies for one message.`, at: now() }]);
         return { sent: true, stopped: "limit", ...madeSoFar() };
       }
+      // (what the request under way holds whole of the tools' answers, each marked as handed over; those marked by it first, each with its
+      //  row before; and its entry in the send log. None, where it was not made)
+      let over: { whole: Answered[]; first: Map<Said, Said>; entry: Sent } | null = null;
       // (made as it goes out, and in the send log then: what was moved out of the frame or switched off while the connection waited is
       //  not in it, and one stopped or not allowed till then went nowhere)
       const request = (): ModelRequest => {
         const was = conversation();
         if (!was) throw new Error("There is no such conversation");
-        // (what was read and has not gone to the model yet does not go: it is told that it may not read, as of any reading refused)
-        const held = was.rights.read ? [] : readNotSent(was);
-        if (held.length) {
-          const refusedInstead = new Map<Said, Said>(held.map((x) => [x, { by: "tool", tool: x.tool, answer: MAY_NOT_READ, ok: false, at: x.at }]));
+        // (what was read and this model is not known to have had does not go: it is told that it may not read, as of any reading refused.
+        //  What was sent to no one is refused in the conversation, its card with it; what went to another, or with no sign that it came,
+        //  stays there as read - `going`)
+        const nowhere = was.rights.read ? [] : readNotSent(was, connection).filter((x) => !x.sent?.length);
+        if (nowhere.length) {
+          const refusedInstead = new Map<Said, Said>(nowhere.map((x) => [x, notRead(x)]));
           doc.amend((d) => saidInstead(d, id, refusedInstead), { unsaved: true });
         }
         const c = conversation()!;
-        const rows = going(doc.getState(), c, !!connection.pictures);
+        const rows = going(doc.getState(), c, connection, !!connection.pictures);
         const made = { told: toldFor(scopeOf(c)), said: rows.map((x) => x.sent), tools: toolsFor(c, looks) };
-        // (each answer that goes whole marked as sent, here alone: what the model has been given is what a request held)
-        const first = rows.filter((x) => x.whole && x.row.by === "tool" && !x.row.sent);
-        const marked = new Map<Said, Said>(first.map(({ row }) => [row, { ...row, sent: true } as Said]));
+        // (each answer that goes whole marked as handed over to this model, here alone: what it has been given is what a request held)
+        const whole = rows.flatMap((x) => (x.whole && x.row.by === "tool" ? [{ row: x.row, sent: x.sent }] : []));
+        const first = whole.filter((x) => !goneTo(x.row, connection));
+        const marked = new Map<Said, Answered>(first.map(({ row }) => [row, handedTo(row, connection)]));
         doc.amend((d) => saidInstead(d, id, marked), { unsaved: true });
-        // (and the log's entry from the same answers: what of the page this request holds that none before it did - a reading a stopped
-        //  turn left behind too, and nothing that is withheld)
+        // (and the log's entry from the same answers: what of the page this request holds that none before it held for this model - a
+        //  reading a stopped turn left behind too, and nothing that is withheld)
         const pictured = first.flatMap((x) => pictureIn(x.sent));
-        keep([], [{ at: now(), to: connection.to, things: first.flatMap((x) => thingsIn(x.sent)), ...(pictured.length ? { pictures: pictured } : {}), chars: chars(withoutPictures(made.said)) + made.told.length }]);
+        const entry: Sent = { at: now(), to: connection.to, things: first.flatMap((x) => thingsIn(x.sent)), ...(pictured.length ? { pictures: pictured } : {}), chars: chars(withoutPictures(made.said)) + made.told.length };
+        keep([], [entry]);
+        over = { whole: whole.map(({ row }) => marked.get(row) ?? row), first: new Map([...marked].map(([row, now_]) => [now_, row])), entry };
         return made;
+      };
+      // (the model has shown that it had the request - a word of its reply, or a tool it calls: each answer in it is marked as had by it)
+      const came = () => {
+        if (!over) return;
+        const had = new Map<Said, Said>(over.whole.map((x) => [x, hadNow(x, connection)]));
+        over = null;
+        doc.amend((d) => saidInstead(d, id, had), { unsaved: true });
+      };
+      // (it surely never left: nothing in it is said to have been sent, on the card or in the log)
+      const neverLeft = () => {
+        if (!over) return;
+        const { first, entry } = over;
+        over = null;
+        doc.amend((d) => notSent(saidInstead(d, id, first), id, entry), { unsaved: true });
       };
       let reply: ModelReply;
       // (its words as they come: shown till the reply is whole)
@@ -544,6 +599,7 @@ export async function runTurn(o: {
       try {
         const hear = (text: string) => {
           soFar += text;
+          if (soFar.trim()) came();
           o.heard?.(soFar);
         };
         reply = await connection.send(request, hear);
@@ -556,7 +612,9 @@ export async function runTurn(o: {
         }
         // (an error or a broken connection as it came: what it had said so far kept as its words, then that it broke off, and why)
         const why = e instanceof Error ? e.message : String(e);
-        keep([...(soFar ? [{ by: "model" as const, text: soFar, at: now() }] : []), { by: "meno", text: soFar ? `The reply broke off: ${why}` : `The model could not be reached: ${why}`, at: now() }]);
+        const never = e instanceof NeverLeft && !soFar;
+        if (never) neverLeft();
+        keep([...(soFar ? [{ by: "model" as const, text: soFar, at: now() }] : []), { by: "meno", text: soFar ? `The reply broke off: ${why}` : `The model could not be reached${never ? ", and nothing was sent" : ""}: ${why}`, at: now() }]);
         return { sent: true, ...madeSoFar() };
       } finally {
         o.heard?.("");
@@ -564,6 +622,7 @@ export async function runTurn(o: {
       // (its words, as words: plain text - never drawn as a page, nothing fetched for them)
       const text = typeof reply?.text === "string" ? reply.text : "";
       const asked = Array.isArray(reply?.calls) ? reply.calls.filter((k): k is ToolCall => typeof k?.tool === "string") : [];
+      if (text.trim() || asked.length) came();
       keep([{ by: "model", text, ...(asked.length ? { calls: asked } : {}), ...(reply?.keep !== undefined ? { keep: reply.keep } : {}), at: now() }]);
       if (!asked.length) return { sent: true, ...madeSoFar() };
       for (const [k, call] of asked.entries()) {

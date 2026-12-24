@@ -271,6 +271,9 @@ export class ChemError extends Error {}
 /** No answer in the time a request was given from its hand-over: the worker held on it is started afresh (lib/plugins/queue). */
 export class ChemTimeout extends ChemError {}
 
+/** A request its worker was never handed after all: the backend refused to, as a `converse` with no key kept, in the backend's words. */
+export class ChemNotAsked extends ChemError {}
+
 /** A request let go of by whoever asked it (`Ask.signal`): Stop on a 3D structure being made, say. */
 export class ChemStopped extends ChemError {}
 
@@ -420,7 +423,7 @@ export class ChemClient {
             if (this.pending.get(id) !== p) return;
             this.drop(id, p);
             this.watch?.settled(id);
-            reject(new ChemError(e instanceof Error ? e.message : String(e)));
+            reject(new ChemNotAsked(e instanceof Error ? e.message : String(e)));
           });
       };
       const signal = o.signal;

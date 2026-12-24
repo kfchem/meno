@@ -34,11 +34,17 @@ export type Said =
    * A tool's answer, and the things of the page it gave, by their ids (`things`): not sent again once one lies outside the frame.
    * `picture`: what `look` drew, sent with the answer to a model that is given pictures - kept while the conversation is open, never
    * saved (utils/workspace): a picture of the page is made again by looking again.
-   * `sent`: this answer, whole, was in a request that went to the model (conversation/turn, where the request is made) - the one mark
-   * by which what the model has been given is told from what it has not. Kept in the file; a row without it was not sent.
+   * `sent`: the models that this answer, whole, was handed over to in a request (conversation/turn, where the request is made), each
+   * once - the one mark by which what a model has been given is told from what it has not. Kept in the file; a row without it was not sent.
    */
-  | { by: "tool"; tool: string; answer: unknown; ok: boolean; things?: string[]; picture?: Picture; sent?: true; at: number; outside?: true }
+  | { by: "tool"; tool: string; answer: unknown; ok: boolean; things?: string[]; picture?: Picture; sent?: SentTo[]; at: number; outside?: true }
   | { by: "meno"; text: string; at: number };
+
+/**
+ * One that a tool's answer was handed over to: a conversation's connection, by its plugin's id and where it sends (turn `Connection`).
+ * `had`: it has shown that it had the request - a word of its reply came, or a tool it called.
+ */
+export type SentTo = { id: string; to: string; had?: true };
 
 /** A picture a tool gave (`look`): a PNG, as base64, and its size in pixels. */
 export type Picture = { type: "image/png"; data: string; width: number; height: number };

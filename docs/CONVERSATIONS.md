@@ -393,17 +393,30 @@ propose changes* was switched off is not made; the model is told that it
 may not, and no more. A question of the conversation's own before the
 person (`ask`) goes from the page as *May read* is switched off.
 What was read and has not gone to the model yet does not go: as its next
-request goes out with *May read* off, each reading not marked as sent
-(`turn` `readNotSent`) is answered as a reading refused is, in the
-conversation, on its card and to the model, and the send log names nothing
-of it. That is so for a reading a stopped turn left behind too. What was
-sent before is in the conversation and goes with it as before.
-One mark tells the two apart: a tool's answer is marked as sent (`sent`,
-conversation/types) as a request that holds it whole goes out, there and
-nowhere else - never by when it was read, nor by what the model said
-after. An answer its request withheld, its structure outside the frame
-then, is not marked, and does not go once the structure is back. The mark
-is kept in the file; what was read in a file without it counts as not sent.
+request goes out with *May read* off, each reading that this model is not
+known to have had (`turn` `readNotSent`) is answered as a reading refused
+is, and the send log names nothing of it. That is so for a reading a
+stopped turn left behind too. What the model had before is in the
+conversation and goes to it again with it.
+One mark tells the two apart: a tool's answer is marked (`sent`,
+conversation/types) as a request that holds it whole is handed over, there
+and nowhere else - never by when it was read. An answer its request
+withheld, its structure outside the frame then, is not marked, and does not
+go once the structure is back. The mark says to whom: the plugin, by its
+id, and where it sends. Another plugin chosen in Settings, or the same one
+naming other hosts, is another model, and has had nothing. The mark is kept
+in the file; what was read in a file without it counts as not sent.
+Two questions are asked of it, and in doubt each is answered on the safe
+side:
+- **May it go again, *May read* off?** Only where that model has shown that
+  it had the request: a word of its reply came, or a tool it called (`had`).
+  A request that was stopped or lost before that may never have come, and
+  what it held is not sent again.
+- **Was it sent?** From the hand-over on: the card goes on saying that it
+  was read, and the send log names it, whatever came of the request. Only
+  what was handed over to no model is refused on the card as well. A
+  request that surely never left was not sent (*The send log*).
+
 A conversation may propose changes and not read. A change it makes then
 answers with what was done, and with nothing of the page that the model did
 not write itself: the names of what it put there, so that it can go on with
@@ -415,8 +428,8 @@ else, that it was not done, and to ask the person. A turn that failed says
 to the model that it stopped, not over what. One place says it for every
 change of the table (`conversation/unread`), to a conversation's own model
 and to a session outside Meno. The person's card keeps the whole answer. An
-answer that went whole while *May read* was on goes with the conversation
-as before; one that did not goes whole once *May read* is on.
+answer that the model had whole while *May read* was on goes to it again
+with the conversation; one that it did not goes whole once *May read* is on.
 What it may do is what the person lets it, no part of the page's history:
 switching a right adds no step and clears no redo, no undo and no *Discard*
 takes it back, and a turn it is switched in is one step still. A file keeps
@@ -445,7 +458,14 @@ reply says that it was not made.
   An entry is made with its request, from the answers in it: it names each
   thing with the first request that holds it - what a stopped reply had
   read, with the next message - and nothing that a request withheld. What
-  goes again with what was said is not named again. The log also records
+  goes again with what was said is not named again; where another model is
+  given it, it is named for that one too. A request that surely never left
+  has no entry, and the conversation says that nothing was sent: no key is
+  kept for the plugin, or the network's record shows that it tried to
+  connect and that no connection was made and no byte went, as where the
+  host is not found or Meno was set to work offline meanwhile
+  (conversation/modelConnection `nothingWent`). In doubt it counts as sent.
+  The log also records
   where it went (the connection and its host, or the outside program) and
   when. The words sent are in the exchange, not the log; *Clear* empties both
   together. A picture sent has a line of its own under its request: its

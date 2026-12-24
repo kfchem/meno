@@ -1,16 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PythonPlugin } from "../../../../lib/calc/catalog";
+import type { NetConnection } from "../../../../lib/net/network";
 import type { PluginWorker } from "../../../../lib/plugins/process";
 import { WorkerQueue } from "../../../../lib/plugins/queue";
 import { ChemClient, ChemStopped } from "../../../../lib/roles/client";
-import { consentOf, modelConnection, NOT_READ, REPLY_MS, replyOf, silentSaid, type ModelSteps } from "./modelConnection";
+import { consentOf, modelConnection, nothingWent, NOT_READ, REPLY_MS, replyOf, silentSaid, type ModelSteps } from "./modelConnection";
+import { NeverLeft } from "./turn";
 
 const plugin = { id: "talker", name: "Talker", roleHosts: { "language-model": ["api.example.com", "files.example.com"] }, roleOptions: {} } as unknown as PythonPlugin;
 
 const request = { told: "Meno's words", said: [{ by: "person" as const, text: "What is this?", at: 1 }], tools: [{ name: "look" as const, does: "looks at the page", takes: { type: "object" as const, properties: { names: { type: "boolean" as const } }, additionalProperties: false as const } }] };
 
 /** Meno's steps as the test has them: whether the person says yes, whether it was allowed before, the worker's answer - and what was done. */
-function steps(o: { yes?: boolean; before?: boolean; running?: boolean; answer?: unknown; parts?: string[]; held?: Promise<void> } = {}) {
+function steps(o: { yes?: boolean; before?: boolean; running?: boolean; answer?: unknown; parts?: string[]; held?: Promise<void>; connections?: () => NetConnection[] } = {}) {
   const done: string[] = [];
   const conversed: unknown[] = [];
   const worker = {
@@ -40,6 +42,7 @@ function steps(o: { yes?: boolean; before?: boolean; running?: boolean; answer?:
     running: () => o.running ?? false,
     stop: async (p) => void done.push(`stop ${p}`),
     options: () => ({ model: "small" }),
+    connections: () => o.connections?.() ?? [],
   };
   return { s, done, conversed };
 }
@@ -158,6 +161,7 @@ describe("a request stopped before it went out", () => {
       running: () => false,
       stop: async () => void seen.stopped++,
       options: () => ({}),
+      connections: () => [],
     };
     return { c: modelConnection(plugin, s), go, out, seen };
   }
@@ -248,17 +252,17 @@ describe("a model's plugin's answer, read strictly", () => {
 
 describe("a model's plugin's worker, a request under way", () => {
   /** Talker as Meno keeps a plugin: its questions on the host's queue, each handed to a worker the test speaks for. */
-  function talker() {
+  function talker(o: { refuses?: string; connections?: () => NetConnection[] } = {}) {
     const lines = new Set<(line: string) => void>();
     /** Each worker started: the requests handed to it, and how it was stopped - for a fault of its own, or as taken back. */
     const workers: { asked: { id: number; said: { text: string }[] }[]; stopped?: "at fault" | "taken back" }[] = [];
     const queue = new WorkerQueue(async () => {
       const w: (typeof workers)[number] = { asked: [] };
       workers.push(w);
-      return { send: (line: string) => void w.asked.push(JSON.parse(line)), stop: (takenBack?: boolean) => void (w.stopped = takenBack ? "taken back" : "at fault") };
+      return { send: (line: string) => (o.refuses ? Promise.reject(new Error(o.refuses)) : void w.asked.push(JSON.parse(line))), stop: (takenBack?: boolean) => void (w.stopped = takenBack ? "taken back" : "at fault") };
     });
     const chem = new ChemClient({ send: () => undefined, listen: (f) => (lines.add(f), () => void lines.delete(f)) }, undefined, "Talker", undefined, queue);
-    const s: ModelSteps = { ...steps({ before: true }).s, worker: async () => (await queue.up(), { chem } as unknown as PluginWorker) };
+    const s: ModelSteps = { ...steps({ before: true, connections: o.connections }).s, worker: async () => (await queue.up(), { chem } as unknown as PluginWorker) };
     return { workers, say: (m: object) => lines.forEach((f) => f(JSON.stringify(m))), connection: () => modelConnection(plugin, s) };
   }
   const saying = (text: string) => () => ({ ...request, said: [{ by: "person" as const, text, at: 1 }] });
@@ -328,6 +332,43 @@ describe("a model's plugin's worker, a request under way", () => {
     await expect(next).resolves.toEqual({ text: "It is ethanol." });
     c.stop!("Stopped, as asked");
     expect(t.workers[1].stopped).toBeUndefined();
+  });
+
+  const PURPOSE = "model:talker@api.example.com,files.example.com";
+  /** A connection of Talker's on the network's record: refused or failed as it was opened, unless `more` says otherwise. */
+  const tried = (id: number, more: Partial<NetConnection> = {}): NetConnection => ({ id, purpose: PURPOSE, host: "api.example.com", port: 443, started: id, ended: id, sent: 0, received: 0, outcome: "failed", reason: "no address", ...more });
+
+  it("refused by the backend as it is handed over, no key kept: it surely never left, said in the backend's words", async () => {
+    const t = talker({ refuses: "No key is kept for talker: add it in Settings, Conversations" });
+    const got = await t.connection().send(() => request).catch((e: Error) => e);
+    expect(got).toBeInstanceOf(NeverLeft);
+    expect((got as Error).message).toBe("No key is kept for talker: add it in Settings, Conversations");
+  });
+
+  it("surely never left where its plugin tried to connect and no connection was made: no such host, or Meno offline. In doubt, it may have gone", async () => {
+    const [failed, blocked, open] = [tried(2), tried(3, { outcome: "blocked", reason: "Meno is set to work offline" }), { outcome: "open", ended: null } as const];
+    for (const [what, before, after, never] of [
+      ["no such host", [], [failed], true],
+      ["Meno offline, tried twice", [], [failed, blocked], true],
+      ["after one that went well", [tried(1, { sent: 900, outcome: "done" })], [failed], true],
+      ["a byte went", [], [tried(2, { sent: 1 })], false],
+      ["it went, and was tried again", [], [tried(2, { sent: 900, outcome: "done" }), blocked], false],
+      ["one still open", [], [failed, tried(3, open)], false],
+      ["one open from before, which it may have gone by", [tried(1, open)], [failed], false],
+      ["none tried", [], [], false],
+      ["one of before alone", [failed], [], false],
+      ["one made, and closed with nothing on it", [], [tried(2, { outcome: "done" })], false],
+    ] as const) {
+      let on: NetConnection[] = [...before];
+      const t = talker({ connections: () => on });
+      const sent = t.connection().send(() => request).catch((e: Error) => e);
+      await vi.waitFor(() => expect(t.workers[0]?.asked).toHaveLength(1));
+      on = [...before, ...after];
+      t.say({ id: t.workers[0].asked[0].id, ok: false, error: "Talker could not reach api.example.com" });
+      const got = await sent;
+      expect([what, got instanceof NeverLeft, (got as Error).message]).toEqual([what, never, "Talker could not reach api.example.com"]);
+      expect(nothingWent(before, on)).toBe(never);
+    }
   });
 
   it("stopped, leaves another conversation's request waiting behind it to be answered", async () => {

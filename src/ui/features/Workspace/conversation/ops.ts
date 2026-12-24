@@ -30,6 +30,12 @@ export function saidInstead(doc: WorkspaceDocument, id: number, instead: Readonl
   return { ...doc, conversations: doc.conversations.map((c) => (c.id === id ? { ...c, said: c.said.map((x) => instead.get(x) ?? x) } : c)) };
 }
 
+/** `doc` with `entry` taken out of the send log of the conversation `id`: a request that never left after all. */
+export function notSent(doc: WorkspaceDocument, id: number, entry: Sent): WorkspaceDocument {
+  if (!doc.conversations?.some((c) => c.id === id && c.sent.includes(entry))) return doc;
+  return { ...doc, conversations: doc.conversations.map((c) => (c.id === id ? { ...c, sent: c.sent.filter((x) => x !== entry) } : c)) };
+}
+
 /** What may be changed of a conversation: its frame (made as large as its card needs), whether it sees the whole page, its rights, its connection (null: none). */
 export type ConversationPatch = { frame?: { x0: number; y0: number; x1: number; y1: number }; wholePage?: boolean; rights?: Partial<Rights>; connection?: string | null };
 

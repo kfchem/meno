@@ -8,13 +8,13 @@
  * plugin's worker (src-tauri/src/model.rs).
  */
 import type { PythonPlugin } from "../../../../lib/calc/catalog";
-import { askToConnect, useNetwork, type ConsentRequest } from "../../../../lib/net/network";
+import { askToConnect, useNetwork, type ConsentRequest, type NetConnection } from "../../../../lib/net/network";
 import { stopWorker, workerOf, workerRunning, type PluginWorker } from "../../../../lib/plugins/process";
 import { roleOptionsRole } from "../../../../lib/plugins/roles";
-import { ChemTimeout } from "../../../../lib/roles/client";
+import { ChemNotAsked, ChemTimeout } from "../../../../lib/roles/client";
 import { valuesOf, type OptionValues } from "../../../../lib/options";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
-import type { Connection, ModelReply, ModelRequest } from "./turn";
+import { NeverLeft, type Connection, type ModelReply, type ModelRequest } from "./turn";
 import type { ToolCall } from "./types";
 
 /** Names in words: "a", "a and b", "a, b and c". */
@@ -101,7 +101,20 @@ export type ModelSteps = {
   running: (plugin: string) => boolean;
   stop: (plugin: string, why: string) => Promise<void>;
   options: (p: PythonPlugin) => OptionValues;
+  /** The connections a purpose has made or been refused, as the network's record has them (lib/net/network). */
+  connections: (purpose: string) => readonly NetConnection[];
 };
+
+/**
+ * Whether what went out under a purpose since `before` - its connections then - surely took nothing with it, by the network's record as it
+ * is `now`: it tried to connect, none of its connections was made or let through, and no byte went on any. One still open, then or now,
+ * or none tried, and it is not known.
+ */
+export function nothingWent(before: readonly NetConnection[], now: readonly NetConnection[]): boolean {
+  const was = new Set(before.map((c) => c.id));
+  const since = now.filter((c) => !was.has(c.id));
+  return ![...before, ...now].some((c) => c.outcome === "open") && since.some((c) => c.outcome === "failed" || c.outcome === "blocked") && since.every((c) => c.sent === 0);
+}
 
 /** The plugin's options for the role, as the person set them in Settings, Conversations. */
 const rememberedOptions = (p: PythonPlugin): OptionValues => valuesOf(p.roleOptions[MODEL_ROLE] ?? [], useAppSettings.getState().options[roleOptionsRole(MODEL_ROLE)]);
@@ -140,6 +153,9 @@ export function modelConnection(p: PythonPlugin, steps: ModelSteps = MENO_STEPS)
     async send(request: () => ModelRequest, heard?: (text: string) => void): Promise<ModelReply> {
       const end = new AbortController();
       let stopped = "";
+      const purpose = modelPurpose(p.id, hosts);
+      // (its plugin's connections as the request is handed over: what comes after them is this request's)
+      let before: readonly NetConnection[] | null = null;
       stopIt = (why) => {
         stopped = why;
         end.abort();
@@ -151,12 +167,15 @@ export function modelConnection(p: PythonPlugin, steps: ModelSteps = MENO_STEPS)
         //  `stream`: its words may be sent as they come, each part a line of its own - docs/PLUGINS.md, *converse*)
         const converse = () => {
           const { told, said, tools } = request();
+          before = steps.connections(purpose);
           return { told, said, tools, options: steps.options(p), stream: true as const };
         };
         const raw = await worker.chem.request("converse", converse, { ms: REPLY_MS, signal: end.signal }, heard);
         return replyOf(raw);
       } catch (e) {
         if (end.signal.aborted) throw new Error(stopped);
+        // (surely never gone: not handed over after all, as where no key is kept - or no connection of it made, as where its host is not found)
+        if (e instanceof ChemNotAsked || (before && nothingWent(before, steps.connections(purpose)))) throw new NeverLeft(e instanceof Error ? e.message : String(e));
         throw e instanceof ChemTimeout ? new Error(silentSaid(p.name)) : e;
       } finally {
         stopIt = null;
@@ -179,4 +198,5 @@ const MENO_STEPS: ModelSteps = {
   running: workerRunning,
   stop: stopWorker,
   options: rememberedOptions,
+  connections: (purpose) => useNetwork.getState().connections.filter((c) => c.purpose === purpose),
 };
