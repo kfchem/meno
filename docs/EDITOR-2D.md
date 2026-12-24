@@ -3352,6 +3352,10 @@ All hover-based, as above.
       label already on the page kept, with its words, no other written,
       the rest laid out round them). A label Meno cannot draw out - R, X,
       words it has no group for, NH4+ - stays as it is in every choice.
+      Asked for by name, a group left drawn for an arrow, an orbital, an
+      atom map, or a colour, a number or a mark on part of it, and, where
+      every one was to be drawn out, a label kept for an atom map or for the
+      mark on it, are said in one line: how many, and why.
       Listed for whole structures, and for a label alone on the page that
       Meno can draw out.
     - *Chairs*: *Auto* (the key's: each sugar a chair where it is known
@@ -5029,6 +5033,8 @@ All hover-based, as above.
   - **How the number is kept true.** It is saved with the workspace. A
     number left on one piece only, after a delete or as read from a file, is
     dropped.
+    A label drawn out gives it to all its atoms, and a group written by
+    name to its label: a salt's PF6-, drawn out, stays a part of the salt.
 
 ### 4a. A layout engine of Meno's own
 
@@ -5687,6 +5693,10 @@ lipids each have their own way of being drawn, which it should know.
        SMILES's structure has on every Si) says nothing more, and leaves
        TMS and OTBS written by name; any other set valence keeps it drawn.
        So is what holds a bond that is a query or a reacting centre;
+     - a group whose atoms something on the page is tied to or put on - an
+       arrow, an orbital, an atom map that stands, a colour, a number or a
+       mark on part of it - is drawn, that group alone
+       ([LAYOUT-2D.md](LAYOUT-2D.md), *What a group is left drawn for*);
      - an H drawn as an atom that has something of its own goes into no
        label, its atom's neither: a deuterium or a tritium (Boc on N-D is
        Boc, N and D), an H with a map number, one an arrow points to, one
