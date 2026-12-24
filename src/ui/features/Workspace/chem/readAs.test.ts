@@ -48,6 +48,8 @@ const READ_ALREADY_VALENCE: Record<string, number> = {
 const LABEL_AS_TEXT: Record<string, number> = {
   // (the label as the canvas draws it, its group carried by `chemistry(a)`: showsLabel, drawnAs, labelsDrawn)
   "ui/features/Workspace/chem/engineLayout.ts": 3,
+  // (the atoms of a label's group, each an element: the label drawn out - labelsAsAtoms)
+  "ui/features/Workspace/chem/atomsHeld.ts": 1,
   // (a formula written for a person, the label as it reads - partFormula; the drawing read, `drawingOf`, made through readAs - runsOpenOf)
   "ui/features/Workspace/chem/cleanUp.ts": 2,
   // (the element read out of a label of one element and its H - OH as O - in place of the label: labelsDrawnOut)

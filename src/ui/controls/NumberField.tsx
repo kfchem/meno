@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
 import { DURATION, EASE } from "../theme/motion";
+import { KEPT_ON_LEAVING } from "./keptOnLeaving";
 import { askedFocus, escapeTakes, numberDraft, numberField, rangeOf, rangeSaid, setAsItGoes, type NumberEvent } from "./number";
 
 /** How long a refused number's field is marked, the number it went back to fading in. */
@@ -90,6 +91,7 @@ export default function NumberField({
       aria-label={label}
       aria-invalid={draft.refused || undefined}
       data-asked={autoFocus || undefined}
+      {...KEPT_ON_LEAVING}
       title={rangeSaid(range) || undefined}
       value={draft.text}
       placeholder={draft.text === "" ? placeholder : undefined}

@@ -814,6 +814,9 @@ describe("a workspace that left something out as it opened, saved", () => {
     expect(keepsOld("/w/a.meno", "/w/a.meno", false, null)).toBe(false);
     // (as before: a file it last saved still holding one it cannot keep)
     expect(keepsOld("/w/a.meno", "/w/a.meno", true, null)).toBe(true);
+    expect(keepsOld("/w/b.meno", "/w/a.meno", true, null)).toBe(false);
+    // (whichever file it is that has one the new one has not, and no job's folder)
+    expect([keepsOld("/w/b.meno", "/w/a.meno", false, null, true), keepsOld("/w/b.meno", null, false, null, true)]).toEqual([true, true]);
   });
 });
 
