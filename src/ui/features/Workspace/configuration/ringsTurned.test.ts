@@ -27,6 +27,8 @@ const idsOf = (m: Model) => new Set(m.atoms.map((a) => a.id));
 const glucose = (lean: number, from?: number, right?: number) => plain(haworth([true, false, true, false, true]), lean, from, right);
 /** 2-Methylcyclohexanol as a chair: two centres; and cyclohexanol, whose C-OH is read but sets nothing. */
 const methylcyclohexanol = (lean: number) => plain(chair({ 0: { place: "equatorial", el: "O", hs: 1 }, 1: "equatorial" }), lean);
+/** 4-Methylcyclohexanol, cis: two centres, each of which sets something only while the other is stated. */
+const fourMethylcyclohexanol = (lean: number) => plain(chair({ 0: { place: "equatorial", el: "O", hs: 1 }, 3: "axial" }), lean);
 const cyclohexanol = (lean: number) => plain(chair({ 0: { place: "equatorial", el: "O", hs: 1 } }), lean);
 
 function page(model: Model) {
@@ -77,7 +79,7 @@ describe("a turn that changes what a ring drawn in perspective says is said", ()
     q.byHandle(idsOf(q.st().model), -25);
     expect(await q.said()).toEqual([HAWORTH]);
     expect(q.centres()).toBe(5);
-    expect(q.doc.history().undoLabel).toBe("move atoms");
+    expect(q.doc.history().undoLabel).toBe("turn");
     expect(warned).not.toHaveBeenCalled();
     // (undone, the ring says nothing again, nor does the mark; redone, both do)
     q.doc.undo();
@@ -107,6 +109,17 @@ describe("a turn that changes what a ring drawn in perspective says is said", ()
     q.stop();
   });
 
+  it("says it of two centres each of which sets something only by the other, and says it where that reading is lost", async () => {
+    const q = page(fourMethylcyclohexanol(40));
+    expect(q.centres()).toBe(0);
+    q.byHandle(idsOf(q.st().model), -40);
+    expect(await q.said()).toEqual(["This ring is now read as drawn in perspective: 2 stereocentres are given by it."]);
+    expect(q.centres()).toBe(2);
+    q.stop();
+    const rings = { rings: 1, haworth: false, centres: 2 };
+    expect(configurationChanges(fourMethylcyclohexanol(0), fourMethylcyclohexanol(40)).map((c) => [c.how, c.rings])).toEqual([["ringsUnread", rings]]);
+  });
+
   it.each(["vertical", "horizontal"] as const)("says it of Turn over (%s), as no fault of that move's", async (axis) => {
     // (the chair leaning 30 degrees and drawn a third higher than it is: read as no projection there, and read once turned over)
     const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -127,6 +140,8 @@ describe("a turn that changes what a ring drawn in perspective says is said", ()
       [glucose(0), 180, 5],
       [glucose(25), 20, 0],
       [cyclohexanol(40), -40, 1],
+      [fourMethylcyclohexanol(0), 30, 2],
+      [fourMethylcyclohexanol(40), 5, 0],
     ] as const) {
       const q = page(m);
       q.byHandle(idsOf(m), deg);

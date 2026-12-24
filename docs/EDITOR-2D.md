@@ -3774,7 +3774,9 @@ All hover-based, as above.
     ring's atoms turned, or turned over, as one, its shape as it was - and
     only where a centre that can carry a configuration came or went: a
     ring read before the turn as after it, one read neither time, and one
-    whose groups set nothing (cyclohexanol) have no line.
+    whose groups set nothing (cyclohexanol) have no line. Centres that set
+    something only by each other count, though neither does while the ring
+    is not read (the two of 4-methylcyclohexanol).
   An atom is named by its element and its number in its own molecule,
   never by its place among all the page's atoms (`configuration/names`,
   worked out off the drawing's thread with the CIP): the number the page

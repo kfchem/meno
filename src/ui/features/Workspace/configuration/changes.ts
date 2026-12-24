@@ -241,11 +241,13 @@ function changesBetween(was: Reading, now: Reading, parts: { was: Model; now: Mo
   for (const d of compared(was.said, now.said, took, undefined, "configuration changed")) {
     const { how: _how, ...unit } = d;
     if (answered?.(unit)) continue;
+    // (a centre a turn's reading gives need set something only where it is stated: one of 4-methylcyclohexanol's two sets something only
+    //  while the other is stated too, so that neither does before the ring is read, nor once it is read no longer)
+    if (unit.kind === "centre" && d.how === "closed" && after(unit)) come.add(unit.at);
+    if (unit.kind === "centre" && d.how === "opened" && kept(unit) && before(unit)) gone.add(unit.at);
     // (a place that sets nothing before the edit or after it - a Newman's atom with two like groups, a ring's C with two methyls -
     //  states nothing to change: its marks or its depth said what is no configuration)
     if (!before(unit) || !after(unit)) continue;
-    if (unit.kind === "centre" && d.how === "closed") come.add(unit.at);
-    if (unit.kind === "centre" && d.how === "opened" && kept(unit)) gone.add(unit.at);
     if (d.how === "inverted") out.push({ unit, how: "inverted" });
     else if (d.how === "opened" && kept(unit)) {
       const why = unitAtoms(unit)
