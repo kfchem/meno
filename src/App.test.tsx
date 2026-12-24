@@ -41,16 +41,15 @@ vi.mock("./ui/views", async (real) => ({ ...(await real<object>()), Deck: (deck:
 vi.mock("./ui/layouts/QuestionLayer", () => ({ default: ({ children }: { children: unknown }) => children }));
 vi.mock("./ui/layouts/ConfirmDiscard", async () => {
   const { useEffect } = await import("react");
-  return {
-    default: (asked: unknown) => {
-      useEffect(() => void app.came++, []);
-      useEffect(() => {
-        app.drawn = asked;
-        return () => void (app.drawn = null);
-      });
-      return null;
-    },
-  };
+  function Asked(asked: object) {
+    useEffect(() => void app.came++, []);
+    useEffect(() => {
+      app.drawn = asked;
+      return () => void (app.drawn = null);
+    });
+    return null;
+  }
+  return { default: Asked };
 });
 vi.mock("./ui/network/NetworkToasts", none);
 vi.mock("./ui/network/ConsentDialog", none);
