@@ -452,7 +452,7 @@ async function partCleaned(model: Model, piece: Model, chosen: readonly number[]
     const h = hs.find((id) => referred.has(id));
     if (h != null && !hydrogens.some((x) => x.on === c)) hydrogens.push({ on: c, at: { x: byId.get(h)!.x / k, y: byId.get(h)!.y / k } });
   }
-  const fixed: FixedDrawing = { at, stereo: { wedges, hydrogens }, unit: 1, held: true };
+  const fixed: FixedDrawing = { at, stereo: { wedges, hydrogens }, unit: 1, held: true, deep: input.atoms.flatMap((_, i) => (deep(i) ? [i] : [])) };
   const r = await layOutAround(input, part, fixed);
   if ("refused" in r) throw new PartRefused(`${PART_NOT_ALONE}${r.refused}`);
   // (a part that comes back where it was is left exactly as drawn: no bond's look, no drawn H changed - a clean part is never made worse)
