@@ -11,6 +11,7 @@ import { groupBend } from "./extend";
 import { fusedOn, type FuseHow } from "./fuse";
 import { junctionAfter, junctionChanged, pairAt } from "./junction";
 import { projectionsIn } from "./rings";
+import { measured } from "../../../../testing/timeouts";
 
 // The junction of a pair of chairs the tool fused, changed by dragging the group at a ring-fusion atom onto the place the other ring's bond
 // holds (docs/EDITOR-2D.md, *Projections*), asked of utils/dropOutcome as the page asks it and applied as the page applies it. The known
@@ -208,7 +209,7 @@ describe("a group at a ring-fusion atom of a pair of chairs, let go on the place
       }
     }
     expect(tried).toBe(144 * 4);
-  }, 600_000);
+  }, measured(38_000));
 
   it("turns a chain of 2 and of 4 atoms at the ring-fusion atom with its place: every centre in it reads as before", () => {
     for (const c of PAIRS.filter((_, n) => n % 5 === 0)) {
