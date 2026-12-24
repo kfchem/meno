@@ -497,6 +497,33 @@ describe("closing Meno's window", () => {
     expect(did.slice(-2)).toEqual(["left: unsaved", "kept: a.meno of a"]);
   });
 
+  it("stays where a save whose question stood as its tab was let go of is answered to be made after all, and fails - and goes where it is called off", async () => {
+    for (const answer of ["save", "cancel"]) {
+      const { closing, did } = windowWith("a");
+      const [answered, large] = [later<boolean>(), later<boolean>()];
+      const save = beingWritten(
+        "C:/w/a.meno",
+        async (asking) => {
+          if (!(await asking(answered.promise))) return false;
+          throw new Error("made up: the disk is full");
+        },
+        "a",
+      ).catch(() => undefined);
+      const other = beingWritten("C:/w/Large.meno", () => large.promise);
+      closing.asked();
+      void closing.discard();
+      await aWhile();
+      expect(did[did.length - 1]).toBe("shows wait");
+      answered.done(answer === "save");
+      await save;
+      await settle();
+      large.done(true);
+      await other;
+      await settle();
+      expect(did.slice(-2)).toEqual(answer === "save" ? ["left: unsaved", "kept: a.meno of a"] : ["shows nothing", "left: discarded"]);
+    }
+  });
+
   it("goes on to close where a file that was not written is written after all: saved again, or once more within its save", async () => {
     for (const how of ["again", "within"]) {
       const { closing, did } = windowWith();
