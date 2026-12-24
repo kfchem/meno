@@ -1752,6 +1752,66 @@ describe("a neighbour of a label taken over the line of what is told across it, 
     r.g().moveAtoms([{ id: end.id, x: end.x - 0.3, y: end.y + 0.4 }], "elsewhere");
     expect(ways(r.model())).toEqual([has]);
   });
+
+  // (pages as a file may have them, the group lying against the page: [id, element, x, y], the group's second atom, which of its atoms each
+  //  bond of the label is on, and [atom, atom, order, wedge from the first])
+  type Drawn = [atoms: [number, string, number, number][], second: [number, number], attach: number[], bonds: [number, number, number, ("up" | "down")?][]];
+  const asAFileHas = ([atoms, [x, y], attach, bonds]: Drawn): Model => ({
+    atoms: atoms.map(([id, el, ax, ay]) => ({
+      id, el, x: ax, y: ay, r: 0.4,
+      ...(el === "Aa" ? { abbrev: { atoms: [{ el: "C", x: 0, y: 0 }, { el: "C", x, y }], bonds: [{ a1: 0, a2: 1, order: 1 as const, stereo: "none" as const }], attach } } : {}),
+    })),
+    bonds: bonds.map(([a, b, order, wedge], i) => ({ id: 101 + i, a, b, order: order as 1 | 2, stereo: wedge ?? ("none" as const), ...(wedge ? { narrow: a } : {}) })),
+  });
+  /** The atom `id` moved by next to nothing. */
+  const nudged = (m: Model, id: number) => {
+    const p = page(m);
+    const a = m.atoms.find((x) => x.id === id)!;
+    p.g().moveAtoms([{ id, x: a.x + 0.02, y: a.y + 0.01 }], "nudge");
+    return p;
+  };
+
+  it.each<[string, number, string, Drawn]>([
+    ["with an H", 7, "E Z", [
+      [[1, "C", -4.82, 2.62], [2, "O", -3.26, 1.72], [3, "N", -3.26, -0.08], [4, "Aa", -1.7, -0.98], [5, "C", -1.6, 1.43], [7, "Cl", -6.52, -2.34], [8, "C", -4.12, -2.29], [9, "N", -5.92, -2.23], [10, "O", -6.77, -0.64], [11, "C", -8.57, -0.58]],
+      [-0.5019, -1.7286], [0, 0, 1, 1],
+      [[1, 2, 1], [2, 3, 1], [3, 4, 2], [4, 5, 1], [4, 7, 1, "down"], [4, 8, 1], [8, 9, 2], [9, 10, 1], [10, 11, 1]],
+    ]],
+    ["with four atoms on it", 5, "E Z", [
+      [[1, "C", -4.81, 2.52], [2, "O", -3.25, 1.62], [3, "N", -3.25, -0.18], [4, "Aa", -1.69, -1.08], [5, "C", -3.71, -1.77], [7, "F", 1.54, -1.04], [8, "Cl", -2.37, -6.46], [9, "C", 0.21, 0.55], [10, "N", -1.38, -0.3], [11, "O", -2.91, 0.65], [12, "C", -4.5, -0.2]],
+      [-0.1106, 1.7966], [0, 0, 1, 1, 1],
+      [[1, 2, 1], [2, 3, 1], [3, 4, 2], [4, 5, 1], [4, 7, 1, "up"], [4, 8, 1, "down"], [4, 9, 1], [9, 10, 2], [10, 11, 1], [11, 12, 1]],
+    ]],
+  ])("a group laid as the page shows gives no hand to a centre in it that said neither: one %s", (_, moved, now, drawn) => {
+    const has = asAFileHas(drawn);
+    expect(drawnSmiles(has)).not.toContain("@");
+    expect(saidByNumbers(writeMolfile(has, { version: "V2000" }))).not.toMatch(/[RS]/);
+    const after = nudged(has, moved).model();
+    const { key, ...files } = saidOf(after);
+    expect(files).toEqual({ v2000: now, v3000: now, sd: now, expanded: now });
+    expect(key).not.toMatch(/@-?\d/);
+    expect(drawnSmiles(after)).not.toContain("@");
+  });
+
+  it("a double bond at which the group cannot be laid as the page shows is marked, and every reader says neither of it", () => {
+    const has = asAFileHas([
+      [[1, "C", 4.12, 2.12], [2, "O", 2.56, 1.22], [3, "N", 1, 2.12], [4, "Aa", -0.56, 1.22], [5, "C", -1.92, 3.31], [7, "C", 1.39, 0.42], [8, "N", 3.19, 0.34], [9, "O", 4.16, 1.85], [10, "C", 5.96, 1.77], [11, "C", -1.05, 3.28], [12, "N", -2.13, 4.72], [13, "O", -1.42, 6.37], [14, "C", -2.5, 7.81]],
+      [1.75, 0.41], [0, 0, 1, 1],
+      [[1, 2, 1], [2, 3, 1], [3, 4, 2], [4, 5, 1], [4, 7, 1], [7, 8, 2], [8, 9, 1], [9, 10, 1], [4, 11, 1], [11, 12, 2], [12, 13, 1], [13, 14, 1]],
+    ]);
+    expect(saidByNumbers(writeMolfile(has, { version: "V2000" }))).toBe("Z Z Z");
+    for (const moved of [5, 7, 11]) {
+      const p = nudged(has, moved);
+      const { key, ...files } = saidOf(p.model());
+      expect(files, `${moved}`).toEqual({ v2000: "Z Z", v3000: "Z Z", sd: "Z Z", expanded: "Z Z" });
+      const marked = has.bonds.find((b) => b.a === 11 && b.b === 12)!.id;
+      expect([...unsureOf(p.model()).bonds], `${moved}`).toEqual([marked]);
+      expect(key, `${moved}`).toBe(keyOf({ ...p.model(), bonds: p.model().bonds.map((b) => (b.id === marked ? { ...b, stereo: "either" as const } : b)) }));
+      expect(drawnSmiles(p.model()), `${moved}`).toBe("CO/N=C(/C)C(/C=N\\OC)C=NOC");
+      p.doc.undo();
+      expect(p.model(), `${moved}`).toEqual(has);
+    }
+  });
 });
 
 describe("what goes by a structure's key", () => {

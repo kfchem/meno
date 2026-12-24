@@ -498,7 +498,8 @@ function withMark(b: Bond, mark: Bond["unsure"]): Bond {
  * whose surroundings the move left as they were keeps what its file says.
  *
  * And under all that a move carries, a net: where the page shows both ends of a double bond clear of the line and the group says other than
- * that, or neither, the group is laid as the page shows; where it cannot be, the bond is marked as one in line is. So nothing carried
+ * that, or neither, the group is laid as the page shows, with no hand given to a centre that said neither; where it cannot be, the bond is
+ * marked as one in line is. So nothing carried
  * wrongly comes out as another isomer than the one to be seen. What a file has so stays while nothing at it is moved.
  */
 function inLineMarked<M extends Model>(parts: readonly Redrawn[], after: M, over?: ReadonlySet<number>): M {
@@ -515,7 +516,7 @@ function inLineMarked<M extends Model>(parts: readonly Redrawn[], after: M, over
     if (other.length) {
       const [own, wedges] = [new Map<number, AbbreviationStructure>(), new Map<number, WedgeChange>()];
       const wanted: Wanted = (says) => ({ ...says, doubles: new Map([...says.doubles, ...other.map(({ ends: [p, q], other: say }) => [`${p.at},${q.at}`, { refs: [p.others[0], q.others[0]] as [number, number], cis: say > 0 }] as const)]) });
-      if (heldPut({ was: part, now: part, ids }, own, wedges, { wanted })) {
+      if (heldPut({ was: part, now: part, ids }, own, wedges, { wanted, silent: () => true })) {
         own.forEach((g, id) => groups.set(id, g));
         wedges.forEach((w, id) => outer.set(id, w));
         part = withGroupsPut(part, own, wedges);
