@@ -7,6 +7,12 @@
   "homepage": "https://example.org/fragswap",
   "environment": "uv",
   "setUpBytes": 150000000,
+  "packageBytes": [
+    {
+      "system": "macos",
+      "bytes": 60000000
+    }
+  ],
   "steps": [
     {
       "kinds": [
