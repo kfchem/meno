@@ -379,9 +379,11 @@ export class ChemClient {
    * if given, for what takes long; or let go of by `signal`. With `heard`,
    * each part of the answer the worker sends as it comes (`{id, partial}`,
    * its words so far said on) is given to it, and the answer is waited for
-   * `ms` again from each.
+   * `ms` again from each. `args` may be how they are made: made once, as the
+   * request is handed over to the worker - after those it waits behind - so
+   * that they are as they are then; not to be made any more, it fails, saying why.
    */
-  request<Op extends ChemOp>(op: Op, args: ChemRequests[Op]["args"], ask: number | Ask = {}, heard?: (text: string) => void): Promise<ChemRequests[Op]["result"]> {
+  request<Op extends ChemOp>(op: Op, args: ChemRequests[Op]["args"] | (() => ChemRequests[Op]["args"]), ask: number | Ask = {}, heard?: (text: string) => void): Promise<ChemRequests[Op]["result"]> {
     const o: Ask = { ...this.more, ...(typeof ask === "number" ? { ms: ask } : ask) };
     const ms = o.ms ?? this.timeoutMs;
     // (its worker gone: asked of no one, so failing at once - not after its time, nor stopping the worker that runs now)
@@ -399,7 +401,8 @@ export class ChemClient {
       const p: Pending = { resolve: resolve as (v: unknown) => void, reject, ...(heard ? { heard, again: wait } : {}) };
       this.pending.set(id, p);
       const watch = this.watch;
-      const line = JSON.stringify({ id, op, ...args });
+      let made: string | undefined;
+      const line = typeof args === "function" ? () => (made ??= JSON.stringify({ id, op, ...args() })) : JSON.stringify({ id, op, ...args });
       // (handed over: its time runs from now - and a sending refused, a converse with no key kept, fails it at once, in the backend's words)
       const begun = (sent: unknown) => {
         if (this.pending.get(id) !== p) return;
@@ -445,7 +448,13 @@ export class ChemClient {
         return;
       }
       watch?.sent(id);
-      begun(this.transport.send(line));
+      try {
+        begun(this.transport.send(typeof line === "string" ? line : line()));
+      } catch (e) {
+        this.drop(id, p);
+        watch?.settled(id);
+        reject(new ChemError(e instanceof Error ? e.message : String(e)));
+      }
     });
   }
 

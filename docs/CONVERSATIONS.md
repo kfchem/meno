@@ -1523,8 +1523,8 @@ and takes the model's replies in turn (`conversation/turn`):
 - **The send log** has an entry for each go: what of the page it carried
   - each thing by its id and characters - how many characters in all, and
   where it went. The request is made as it goes out (`Connection` `send`
-  asks for it then), after the person's yes and its plugin's start, and
-  the entry with it: what was moved out of the frame or switched off till
+  asks for it then), after the person's yes, its plugin's start and the
+  requests of other conversations that plugin is on, and the entry with it: what was moved out of the frame or switched off till
   then is not in it, and one that was stopped or not allowed before that
   has no entry.
 
@@ -1606,7 +1606,11 @@ other requests go: to a model plugin's worker, that way takes only whole
 lines, each a JSON object, none of them a `converse`. Meno asks for the
 reply's words as they come (`stream`), and a plugin that can sends them so,
 a part a line, before its answer (PLUGINS.md, *converse*); a plugin that
-does not gives its reply whole, and it is shown whole. Meno waits up to 10 minutes - as
+does not gives its reply whole, and it is shown whole. A plugin's worker is
+on one request at a time: where two conversations talk through one plugin,
+the second's waits, and is made as it is handed over (lib/plugins/queue
+`Asked.line`), so that what is switched off or moved out of the frame while
+it waits is not in it. Meno waits up to 10 minutes - as
 long as a model service's own SDK waits for one request by default - for
 the reply whole, or from the last part of it that came; a plugin gives up
 within that, in words (`REPLY_MS`). The words so far are shown as they

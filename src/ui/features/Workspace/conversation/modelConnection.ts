@@ -142,9 +142,13 @@ export function modelConnection(p: PythonPlugin, steps: ModelSteps = MENO_STEPS)
         const worker = await unlessStopped(ready(end.signal), end.signal, () => stopped);
         if (!worker || end.signal.aborted) throw new Error(stopped);
         stopIt = (why) => void steps.stop(p.id, why);
-        const { told, said, tools } = request();
-        // (`stream`: its words may be sent as they come, each part a line of its own - docs/PLUGINS.md, *converse*)
-        const raw = await worker.chem.request("converse", { told, said, tools, options: steps.options(p), stream: true }, REPLY_MS, heard);
+        // (the request made as it is handed over to the worker, after those of other conversations it waits behind: what may go then.
+        //  `stream`: its words may be sent as they come, each part a line of its own - docs/PLUGINS.md, *converse*)
+        const converse = () => {
+          const { told, said, tools } = request();
+          return { told, said, tools, options: steps.options(p), stream: true as const };
+        };
+        const raw = await worker.chem.request("converse", converse, REPLY_MS, heard);
         return replyOf(raw);
       } finally {
         stopIt = null;

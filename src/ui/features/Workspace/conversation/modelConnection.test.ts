@@ -13,9 +13,10 @@ function steps(o: { yes?: boolean; before?: boolean; running?: boolean; answer?:
   const conversed: unknown[] = [];
   const worker = {
     chem: {
-      request: vi.fn(async (op: string, args: unknown, ms: number, heard?: (t: string) => void) => {
+      // (as the client does: the request made as it is handed over)
+      request: vi.fn(async (op: string, args: () => unknown, ms: number, heard?: (t: string) => void) => {
+        conversed.push(args());
         done.push(`ask ${op} ${ms}`);
-        conversed.push(args);
         for (const part of o.parts ?? []) heard?.(part);
         if (o.held) await o.held;
         return o.answer ?? { text: "It is ethanol." };
@@ -130,9 +131,10 @@ describe("a request stopped before it went out", () => {
     let granted = at === "start";
     const worker = {
       chem: {
-        request: async (_op: string, args: { said: { text: string }[] }) => {
-          out.push(args.said[0].text);
-          return { text: `To: ${args.said[0].text}` };
+        request: async (_op: string, args: () => { said: { text: string }[] }) => {
+          const { said } = args();
+          out.push(said[0].text);
+          return { text: `To: ${said[0].text}` };
         },
       },
     } as unknown as PluginWorker;

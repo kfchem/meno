@@ -47,8 +47,8 @@ export type Connection = {
   to: string;
   /**
    * The request sent; its reply, whole - with `heard`, given each part of its words as it comes, where the connection can. `request`
-   * is asked for once, as it goes out - after whatever the connection waits for first: the person's yes, its program's start - and
-   * holds what may go then. One that failed, or was stopped, without asking for it sent nothing.
+   * is asked for once, as it goes out - after whatever the connection waits for first: the person's yes, its program's start, the
+   * requests of other conversations its program is on - and holds what may go then. One that failed, or was stopped, without asking for it sent nothing.
    */
   send(request: () => ModelRequest, heard?: (text: string) => void): Promise<ModelReply>;
   /** What is under way ended where it is - failing at once, in `why`; not gone out yet, it never goes - where the connection can end it. */
