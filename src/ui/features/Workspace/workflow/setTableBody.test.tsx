@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 import { renderToString } from "react-dom/server";
 import { connectStoreToDocument, EditorProvider, storeOf } from "../store";
 import { createWorkspaceDocument } from "../document";
-import type { Molecule3D } from "../store/types";
+import type { Molecule3D, WorkflowSet } from "../store/types";
+import type { Property } from "../../../../lib/entry";
 import { addStep } from "./model";
 import { placeResults, type RunWith } from "./run";
 import SetTableBody from "./SetTableBody";
 import { chosenMolecules, tableRows } from "./setTable";
-import { countOf, setMolecules } from "./entries";
+import { countOf, readAsTable, setMolecules } from "./entries";
 
 // Vitest runs in Node, with no page to mount on: the server's renderer
 // draws the table, and what it shows is read off that.
@@ -29,6 +30,11 @@ const conformers = (n: number): Omit<Molecule3D, "id" | "at"> => ({
   conformerSet: true,
   made: { how: [], energies: "Field X" },
 });
+
+/** The names of a drawn table's columns: a name's chevron before it where it is set to the right, read past. */
+const headsOf = (html: string) => [...html.matchAll(/role="columnheader"[^>]*><button[^>]*>(?:<svg.*?<\/svg>)?<span[^>]*>([^<]*)</g)].map((m) => m[1]);
+/** Each drawn row's cells, as they are shown. */
+const rowsOf = (html: string) => html.split(/<div role="row" aria-rowindex/).slice(1).map((r) => [...r.matchAll(/role="gridcell"[^>]*><span[^>]*>([^<]*)</g)].map((m) => m[1]));
 
 /** Compounds of one geometry each after the first: with it, more molecules than a result set lays out on the page (`LARGE_SET` counts molecules, never frames). */
 const FILL = 50;
@@ -53,8 +59,7 @@ describe("a set's table in the column", () => {
         <SetTableBody set={set} />
       </EditorProvider>,
     );
-    const names = [...html.matchAll(/role="columnheader"[^>]*>(?:<button[^>]*>)?<span[^>]*>([^<]*)</g)].map((m) => m[1]);
-    expect(names).toEqual(["#", "Compound", "Conformer", "E (Eh)", "ΔE (kcal/mol)", "From"]);
+    expect(headsOf(html)).toEqual(["#", "Compound", "Conformer", "E (Eh)", "ΔE (kcal/mol)", "From"]);
     // (each energy says what worked it out; nothing chosen, nothing to put on the page)
     expect(html).toContain("Field X");
     expect(html).toContain(`${60 + FILL} conformers`);
@@ -73,6 +78,34 @@ describe("a set's table in the column", () => {
     expect(drawn.length).toBeGreaterThan(0);
     expect(drawn.length).toBeLessThan(20);
     expect(html).toContain(`aria-rowcount="${1000 + FILL + 1}"`);
+  });
+
+  it("reads a small set laid out on the page too - every molecule of it, a property of any of them a column, nothing to put on the page", () => {
+    const doc = createWorkspaceDocument();
+    const rmsd = (v: number): Property => ({ value: v, unit: "Å", status: "computed" });
+    const water = { ...conformers(1), conformerSet: undefined, energies: [-76.4] };
+    doc.edit("run", (d) => {
+      const s = addStep(d, "optimise", 0, 0, {}, "tightbind");
+      return placeResults(s, s.steps![0], { molecules: [{ ...water, name: "first", properties: [{ rmsd: rmsd(0.125) }] }, { ...water, name: "second" }], rest: [], holds: "molecules" }, { extentOf });
+    });
+    // (its store made once it is run: what is drawn here is the store as it began)
+    const set = doc.getState().sets![0];
+    expect([set.collection, readAsTable(doc.getState(), set)]).toEqual([undefined, true]);
+    const html = renderToString(
+      <EditorProvider tabId="t" document={doc}>
+        <SetTableBody set={set} />
+      </EditorProvider>,
+    );
+    expect(headsOf(html)).toEqual(["#", "Name", "E (Eh)", "From", "rmsd (Å)"]);
+    // (as Meno writes numbers: a true minus, an energy in hartrees with six decimals; an empty cell where it has none)
+    expect(rowsOf(html)).toEqual([
+      ["1", "first", "−76.400000", "Field X", "0.125"],
+      ["2", "second", "−76.400000", "Field X", ""],
+    ]);
+    expect(html).toContain("2 molecules");
+    expect(html).not.toContain("Put on the page");
+    // (a set with nothing in it has nothing to read)
+    expect(readAsTable(doc.getState(), { id: 99, x0: 900, y0: 900, x1: 901, y1: 901 } as WorkflowSet)).toBe(false);
   });
 
   it("puts rows chosen on the page as a set of their own, named for the set they are from", () => {

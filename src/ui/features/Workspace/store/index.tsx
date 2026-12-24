@@ -377,6 +377,7 @@ export function createEditorStore(
     pdfFlight: null,
     pdfSel: null,
     pdfFind: null,
+    textFind: null,
     menuAsk: null,
     exportAsk: null,
     pdfFlash: null,
@@ -508,6 +509,7 @@ export function createEditorStore(
     panHold: { active: false, pointerId: null },
     suppressDblClickUntil: 0,
     savedPath: null,
+    jobsSaved: new Map(),
     leftOnOpen: null,
     openedName: null,
 

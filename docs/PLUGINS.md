@@ -79,11 +79,13 @@ new plugin for an existing role needs no change to Meno.
 
 A conversation on the page asks a role only as the person's own menu does:
 its *3D structure* asks the plugins for a structure in 3D and for
-stereoisomers, with the options chosen in Settings, and its *structure
-from a figure* asks the one chosen to read pictures only where asked again
-for it, as the person's offer is clicked (CONVERSATIONS.md, *3D structures
-and figures read*). The same requests, the same workers: a plugin cannot
-tell whose they are, and needs nothing new for them.
+stereoisomers - the second only of a drawing that leaves a configuration
+open, which Meno reads itself (`chem/asked3d`) - with the options chosen in
+Settings, and its *structure from a figure* asks the one chosen to read
+pictures only where asked again for it, as the person's offer is clicked
+(CONVERSATIONS.md, *3D structures and figures read*). The same requests,
+the same workers: a plugin cannot tell whose they are, and needs nothing
+new for them.
 
 ### Configurations
 
@@ -280,6 +282,7 @@ them by the same rules (`src-tauri/src/jobs.rs`, `lib.rs`).
 | `name`, `version`, `description`, `licence`, `homepage` | text | What it is called; the plugin's own version (*Versions*, below); one line on what it is; the licence of what it brings, as its version is that one's - the program's or package's, or its own code's (*Licences*); its home. A result keeps the version its worker says it runs (*The contract*). |
 | `uses` | list of `{name, version}` | The programs and libraries it wraps, each with the version its lock or pin fixes (*Versions*): said beside its own version in Settings › Plugins. |
 | `setUpBytes` | number | About how much room its environment takes once set up, in bytes, as measured: asking to set it up says it beside the packages it fetches ("about 1.0 GB once set up"), for a plugin whose environment is large. Unsaid, where none was measured. |
+| `packageBytes` | list of `{system, arch?, bytes}` | About how much its packages are to download on each system, in bytes: the sizes, added up, of the files its lock's set-up fetches there, at least 1, `arch` (`aarch64`, `x86_64`) where they differ by processor. Asking to set it up says it ("about 62 MB to download"), and while its packages come Meno says the share of it that has come; unsaid for a system, the question says no size and Meno says how much has come. One that is wrong is left out. Only for a plugin with an `environment`. |
 | `environment` | `"uv"` or `"pixi"` | What makes its environment, from its `requirements.lock` (uv, PyPI) or its `pixi.toml` and `pixi.lock` (pixi, conda-forge), into `plugin-<id>`; its worker is its `worker.py` - or, for the outside entrance, which runs no worker, the Python its `bridge.py` is started with. None, and it runs nothing: `reads`, `writes`, `roles` and `steps` are then left out. |
 | `systems` | `["macos", "windows", "linux"]`, some | The systems it can be added on; none said, every one. |
 | `kinds` | list of `{id, name, program?, writtenBy?, extensions, marks?, lines?, probe?, grammar?}` | Every kind of file it knows. A kind it reads is told by its `marks` - text a file's start holds, at least six letters, anywhere or at a line's start (`at: "line-start"`), in any case (`anyCase`) - each tried on Meno's own sample files as the kind is registered (`lib/io/kinds.ts`), and not taken where one holds it; or, where it says `probe`, by asking it, for files of its `extensions`. A kind it only colours - a program's input, written by hand - is told by its files' names, and among those that share them by what its lines begin with (`lines`, as short as a letter: they claim no file). `program` names the program that writes it, as a molecule read from it names it. `writtenBy` (2026-10-31) says which of the plugin's own programs writes it - one its `steps` or `roles` run, by that name, else it is left out: the kind is that program's output, and the plugin is its own reader, which reads it unless the chemist chooses another (*Several plugins, one role*). Its `grammar` colours the kind's texts, before another plugin's of the same kind. `grammar` is `{file, tones}`: a grammar in its folder, and the tone of each of its parts. |
@@ -334,7 +337,7 @@ A plugin brings no guide, suggests no plugin and names no other plugin's kinds o
 
 Which plugins to suggest for a file no plugin added reads is worked out from what each plugin Meno knows of says it reads - its kinds, each told by its own marks, as a kind of a plugin added is (`lib/io/kinds` `offeredKinds`). Such a file is told as that kind, and Meno says which plugins would read it ("water.out (ORCA output): ORCA interface or cclib would read it."), each with Add, the file read again once one is added. The plugin whose program writes the kind (its `writtenBy`) is named first, the others in Meno's order. None of them is started or asked: only what its manifest says is looked at.
 
-The plugins on offer online that are not here count too (*Plugins online*), by the kinds their catalogue entries say they read (`fileKinds`) - only those made for this system and this Meno, the plugins here first. Add then gets one first, asking first, and adds it as any plugin is (`lib/calc/workers` `addOnline`). The list kept from before is read as Meno starts, nothing fetched, so these are told from the start. Where no list is here at all - the network never allowed for it - a file nothing tells opens as text, as it would; unless it is a plain text (a note, a table, code), Meno says in the corner that no plugin added reads it, with *List the plugins online*. Nothing is fetched until the chemist clicks it. Once the list is here, the same notice says, in its place, what the file is and which plugin reads it ("water.out is xTB output: the xTB plugin reads it."), with Add: the plugin got and added, and the file then read as what it is.
+The plugins on offer online that are not here count too (*Plugins online*), by the kinds their catalogue entries say they read (`fileKinds`) - only those made for this system and this Meno, the plugins here first. Add then gets one first, asking first, and adds it as any plugin is (`lib/calc/workers` `addOnline`). The list kept from before is read as Meno starts, nothing fetched, so these are told from the start. Where no list is here at all - the network never allowed for it - a file nothing tells opens as text, as it would; unless Meno shows it as what it is (a note, a table, code, a shell or job script: any text it colours - a log or an output is not one), Meno says in the corner that no plugin added reads it, with *List the plugins online*. Nothing is fetched until the chemist clicks it. Once the list is here, the same notice says, in its place, what the file is and which plugin reads it ("water.out is xTB output: the xTB plugin reads it."), with Add: the plugin got and added, and the file then read as what it is.
 
 The plugins Meno knows of are those in place - got from the signed list of plugins online - so their manifests are read whether added or not (the maintainer, 2026-10-31, when Meno carried them in its own folder); this replaces the rule of 2026-10-10 that only the catalogues of the plugins added were looked at.
 
@@ -762,7 +765,7 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   drawn. Every op reads a drawn adduct so (`read`, `drawing_of_parts`):
   *Check structures* keeps it as drawn - Meno's own rule marks no atom
   of it as having too many bonds, an arrow or a plain line alike
-  (EDITOR-2D.md) - and *Descriptors* works it out. What
+  (EDITOR-2D.md) - and *Descriptors* works it out, drawn or in 3D. What
   the plugin writes of the molecule is of that form, the same molecule
   written as RDKit holds it: its SMILES and the keys made from it
   ([NH3+][BH3-] for H3N→BH3), the SMILES of its stereoisomers, and
@@ -1057,7 +1060,7 @@ fills.
 
   The stop is no one's error: nothing waits on the worker, and nothing
   says it stopped. Settings, *Chemistry* says again that the plugin is
-  set up and starts when a structure is drawn, as before its first start.
+  set up and starts when something needs it, as before its first start.
   The next request waits for the worker to start, as a session's first
   request does: a role says "Starting RDKit…" meanwhile, and a file's
   reading or a step waits as on its first use.
@@ -1161,9 +1164,9 @@ no plugin is kept running ahead of need):
   2026-10-13), when it is taken away, or when Meno quits.
 
 RDKit is an ordinary plugin. It is in use all day only because, by
-default, it fills the core roles, and so it is asked for as soon as a
-structure is drawn. A core role with no plugin installed says what to
-add, as reading an output with no reader does today.
+default, it fills the core roles, structures in 3D among them. A core role
+with no plugin installed says what to add, as reading an output with no
+reader does today.
 
 ## Two faces of a role
 
@@ -1479,8 +1482,29 @@ The same for every plugin and for Meno's own parts:
     once, in its worker, with no job: the entries it kept, by their
     place. `holds` says whether they came as a conformer set or a
     compound set, and an entry given carries its `degeneracy`, where it
-    has one. None of the bundled plugins does such a step, and none may
-    fill one of Meno's judgements (the manifest's `steps`);
+    has one. None may fill one of Meno's judgements (the manifest's
+    `steps`);
+  - **values worked out of each entry** (`run` with `holds` "molecules" or
+    "conformers", of a kind Meno marks so - `workflow/kinds`
+    `givesValues`: RDKit's *Descriptors*): each entry as any step's, its
+    molecule in Meno's plain data, and the answer is `{"entries": [...]}`,
+    one for each entry it was given, in their order: `{"properties":
+    {...}}`, each `{value, unit, method}` as a step on structures drawn
+    gives them - its unit from Meno's units table or "none" - kept among
+    the entry's own properties as `computed` by the plugin, its version,
+    the program and the method, which *Filter* and a set's table read by
+    name; or `{"aside": why, "kind": kind}`, set aside, why in a few plain
+    words and a short kind to count it by, out of the step's second exit
+    with its why on itself. An answer that is not one for each, or a value
+    of no unit Meno knows, is taken as none: nothing is taken in part. The
+    step gives back the kind of set that came in, every entry as it came -
+    the plugin changes no atom, bond or place of one. Meno does not send
+    an entry whose bond orders are not known or were estimated from where
+    its atoms stand, or whose hydrogens are not in its file (WORKFLOWS.md,
+    *Descriptors from a molecule in 3D*), and a plugin that works values
+    out of a molecule's bonds may count on their being stated. It reads
+    every mark an atom is given with - its isotope as its charge and its
+    radical - as they are what the molecule is;
   - **steps on structures drawn** (`run` with `holds` "structures":
     RDKit's *Descriptors*): each entry is a
     structure as `{molblocks}`, a MOL block for each of its parts - a
@@ -2016,7 +2040,10 @@ comes in its own pull request.
   a structure made in 3D, a name looked up - and no plugin here fills it,
   the line that says so ("Needs a plugin: Structures in 3D, and their
   conformers.") offers the plugins online that fill it, each to
-  add: got, then set up as any plugin is, asking first. Where the list is
+  add: got, then set up as any plugin is, asking first. (The plugin for
+  stereoisomers is named only for a drawing that leaves a configuration
+  open: ethanol, or a drawing with its wedges, needs the one that makes
+  structures in 3D alone.) Where the list is
   not here yet, it offers to list them, asking first too; offline, it says
   the list needs the network. The list is fetched only with the
   chemist's consent - asked first, or already given for the list, when it
@@ -2066,7 +2093,7 @@ starts with none in place. As it first starts, it offers to get those again
 
 ### First start
 
-Where no plugin here reads and writes SMILES, nothing was set up here
+Where no plugin here makes structures in 3D, nothing was set up here
 before (that is *Plugins used before*), the card was never answered and
 Meno is online, a card at the edge of the window asks once: *Set up
 chemistry?*, with *Set up* and *Not now* (`lib/plugins/firstSetUp`,
@@ -2104,9 +2131,17 @@ page works whether or not it is answered.
   shows what the list offers to add instead. A plugin the chemist took away
   in Settings counts as their answer: the card is not offered. While the
   card sets chemistry up, the line under the SMILES field says its step in
-  the card's words, with its share as the files download.
-  *Stop* ends it for good. A step under way (a download, uv building the
-  environment) runs to its end, as nothing can cut it short today.
+  the card's words, with how far the download has come: a share, where the
+  plugin says how much its packages are (`packageBytes`), else how much has
+  come.
+- **Stop** ends it for good. While the environment is set up - the most of
+  it - the set-up ends at once: a download is let go of, and uv or pixi is
+  ended with everything it started (`src-tauri/src/setupstop.rs`). The
+  list, and the plugin's own few files, come to their end first; an archive
+  being unpacked does too. Packages fetched whole are kept, and used where
+  the plugin is added later. An environment left half made is never taken
+  for a whole one: its record of being set up is taken back before it is
+  made (`lib/pyEnv`).
 
 ## Decided
 

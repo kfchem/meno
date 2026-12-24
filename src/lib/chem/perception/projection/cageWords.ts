@@ -22,6 +22,7 @@
  * or where they are seen close together, no word: the picture does not say which.
  */
 import { factsOf } from "../facts";
+import { ofTheStructure } from "../graph";
 import { freeCorners } from "../stereo/senses";
 import { fitsRead, type CageFit, type DrawnAtom, type DrawnBond } from "../stereo/from2d";
 import { cageFits } from "./cageFit";
@@ -75,6 +76,8 @@ export function freeOfCage(
   fits: ReadonlyMap<number, CageFit> = fitsRead(atoms, bonds, cageFits),
 ): Map<number, FreeOfCage> {
   const out = new Map<number, FreeOfCage>();
+  // (a hydrogen bond drawn is no bond of a cage: two between two cages make them no one system)
+  if (!bonds.every(ofTheStructure)) return freeOfCage(atoms, bonds.filter(ofTheStructure), fits);
   const facts = factsOf({ atoms: atoms.map((a) => ({ el: a.el ?? "C", hs: a.hs })), bonds });
   const neighbours = facts.around;
   const orderOf = (a: number, b: number) => bonds[facts.bondBetween(a, b)].order;
