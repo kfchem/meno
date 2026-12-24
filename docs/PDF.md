@@ -1808,10 +1808,14 @@ it where it lies out of view.
     its middle, over half its length, the bond's own ink in another colour,
     a thin line or a wedge, or a hashed bond's lines across it. It hid the
     first lines of a hashed bond at its end, and the bond's carbon was lost
-    with nothing said. A bold bond's own middle line is of the bond's
-    colour, and the bond stays bold; and a line that meets at its end
-    another as wide, of its colour, with no bond's ink on it - a frame's
-    side that lies along a bond by chance - is kept as a line;
+    with nothing said. A highlight in pieces end to end, as wide as each
+    other and in one line - a bond's two halves in its atoms' colours - is
+    one, measured whole: under the half at a label the bond stops short,
+    and that half was read as a bond and the label lost. A bold bond's own
+    middle line is of the bond's colour, and the bond stays bold; and a
+    line that meets at its end another as wide, of its colour, with no
+    bond's ink on it - a frame's side that lies along a bond by chance - is
+    kept as a line;
   - a line that lies along another is that one drawn again only where it is
     no more than twice as wide: under a wider bar the bonds are kept, which
     it hides (`drawnOver`). They were left out as drawn again, and a ring's

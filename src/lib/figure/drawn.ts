@@ -662,16 +662,25 @@ const HIGHLIGHT = 4;
 const HIGHLIGHT_ASIDE = 0.25;
 const HIGHLIGHT_LEVEL = 0.1;
 
+/** ... in how many pieces one highlight is drawn at the most, and how far apart, in its width, the ends of two of them may lie. */
+const PIECES = 8;
+const PIECES_APART = 0.1;
+/** Whether two lines are as wide as each other, as the pieces of one are; whether they run the same way; and whether an end of one lies by an end of the other. */
+const sameWidth = (s: Stroke, t: Stroke) => Math.abs(t.w - s.w) <= 0.1 * s.w;
+const level = (s: Stroke, t: Stroke) => Math.abs((t.b.x - t.a.x) * (s.b.y - s.a.y) - (t.b.y - t.a.y) * (s.b.x - s.a.x)) <= HIGHLIGHT_LEVEL * dist(s.a, s.b) * dist(t.a, t.b);
+const meet = (s: Stroke, t: Stroke, near: number) => [s.a, s.b].some((p) => [t.a, t.b].some((q) => dist(p, q) <= near));
+
 /**
  * Lines without the highlights: a wide line with a bond's own ink, of another colour, along its middle - a line or a wedge over half its length, a
  * hashed bond's lines across it over a third - is no bond. Read as one it would hide the bond under it, and the first lines of a hashed bond at its
- * end. A wide line with no such ink on it stays: it may be the bond's only line. So does one that lies along a bond by chance: a frame's side, a
- * bar's part, an arrow's shaft, meeting at its end another line as wide, of its colour, that marks no bond.
+ * end. A highlight in pieces end to end, whatever the colour of each, is one, measured whole. A wide line with no such ink on it stays: it may be the
+ * bond's only line. So does one that lies along a bond by chance: a frame's side, a bar's part, an arrow's shaft, meeting at its end another line as
+ * wide, of its colour, that marks no bond.
  */
 function withoutHighlights({ strokes, wedges, blobs }: Shapes): Stroke[] {
   const thin = strokes.reduce((m, s) => Math.min(m, s.w), Infinity);
-  const marks = (s: Stroke) => {
-    if (s.w < HIGHLIGHT * thin) return false;
+  const wide = strokes.filter((s) => s.w >= HIGHLIGHT * thin);
+  const marks = (s: Stroke, inks = [s.ink ?? ""]) => {
     const l = dist(s.a, s.b);
     const u = { x: (s.b.x - s.a.x) / l, y: (s.b.y - s.a.y) / l };
     const along = (p: Point) => (p.x - s.a.x) * u.x + (p.y - s.a.y) * u.y;
@@ -683,7 +692,7 @@ function withoutHighlights({ strokes, wedges, blobs }: Shapes): Stroke[] {
       return ps.every(middle) && Math.max(...at) - Math.min(...at) >= share * l;
     };
     // (ink that is seen on it, of another colour: a bold bond's own middle line is of its colour)
-    const seen = (t: { ink?: string }) => (t.ink ?? "") !== (s.ink ?? "");
+    const seen = (t: { ink?: string }) => !inks.includes(t.ink ?? "");
     const bond = (p: Point, q: Point) => Math.abs((q.x - p.x) * u.y - (q.y - p.y) * u.x) <= HIGHLIGHT_LEVEL * dist(p, q) && over([p, q], 0.5);
     const own = strokes.filter((t) => t.w * HIGHLIGHT <= s.w && seen(t));
     if (own.some((t) => bond(t.a, t.b)) || wedges.some((w) => seen(w) && bond(w.tip, w.base))) return true;
@@ -693,8 +702,22 @@ function withoutHighlights({ strokes, wedges, blobs }: Shapes): Stroke[] {
     const hash = [...across, ...pieces].filter(middle);
     return across.length > 1 && hash.length > 2 && over(hash, 0.3);
   };
-  const found = new Set(strokes.filter(marks));
-  const next = (s: Stroke, t: Stroke) => (t.ink ?? "") === (s.ink ?? "") && Math.abs(t.w - s.w) <= 0.1 * s.w && [s.a, s.b].some((p) => [t.a, t.b].some((q) => dist(p, q) <= s.w / 2));
+  // (one in pieces end to end, a colour each - a bond's two halves in its atoms' colours - is one: the piece at a label has little of the bond on it)
+  const whole = (s: Stroke): Stroke[] => {
+    const line = [s];
+    for (let k = 0; k < line.length && line.length <= PIECES; k++) line.push(...wide.filter((t) => !line.includes(t) && sameWidth(s, t) && level(s, t) && meet(line[k], t, PIECES_APART * s.w)));
+    return line;
+  };
+  const marked = (s: Stroke) => {
+    if (marks(s)) return true;
+    const line = whole(s);
+    if (line.length < 2 || line.length > PIECES) return false;
+    const at = line.flatMap((t) => [t.a, t.b]);
+    const [a, b] = at.flatMap((p) => at.map((q) => [p, q])).reduce((m, x) => (dist(x[0], x[1]) > dist(m[0], m[1]) ? x : m));
+    return marks({ ...s, a, b }, line.map((t) => t.ink ?? ""));
+  };
+  const found = new Set(wide.filter(marked));
+  const next = (s: Stroke, t: Stroke) => (t.ink ?? "") === (s.ink ?? "") && sameWidth(s, t) && meet(s, t, s.w / 2);
   // (one that goes may be the next one's reason to go)
   for (let more = found.size > 0; more; ) {
     more = false;

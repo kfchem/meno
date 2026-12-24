@@ -19,6 +19,7 @@ import { drawnFromSmiles } from "./smilesDrawn";
 const doc = emptyWorkspaceDocument();
 const aromatic = { aromaticEnabled: doc.aromaticEnabled, aromaticRings: doc.aromaticRings } as unknown as Parameters<typeof drawingSvg>[1];
 const YELLOW = "#ffe066ff";
+const BLUE = "#80d0ffff";
 
 const pointsOf = (p: FigurePath): Point[] => p.d.flatMap((s: PathStep) => (s[0] === "Z" ? [] : [{ x: s[1], y: s[2] }]));
 const apart = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y);
@@ -93,6 +94,22 @@ describe("a highlight behind a bond is no bond, and hides none", () => {
     }
   });
 
+  it("reads a bond as it is on a highlight in two halves of two colours, though it stops short of the label the second half runs on to", { timeout: measured(3000) }, () => {
+    for (const [smiles, formula] of [["C[C@H](F)Cl", "C2H4ClF"], ["CC#N", "C2H3N"], ["O[C@@H]1CCCC[C@@H]1Cl", "C6H11ClO"], ["CCO", "C2H6O"]] as const)
+      for (const { id } of STYLE_PRESETS) {
+        const { model, figure } = drawn(smiles, id);
+        const { at, bond } = placed(model, figure);
+        const labelled = model.bonds.filter((b) => [b.a, b.b].some((i) => model.atoms.find((x) => x.id === i)!.el !== "C"));
+        for (const o of labelled)
+          for (const [wide, share] of [[0.64, 0.25], [0.8, 0.4], [0.5, 0.5], [0.8, 0.75]] as const) {
+            const [p, q] = [at(o.a), at(o.b)];
+            const m = { x: p.x + (q.x - p.x) * share, y: p.y + (q.y - p.y) * share };
+            const half = (from: Point, to: Point, stroke: string): FigurePath => ({ fill: null, stroke, width: wide * bond, d: [["M", from.x, from.y], ["L", to.x, to.y]] });
+            expect([id, o.id, wide, ...told(under(figure, half(p, m, YELLOW), half(m, q, BLUE)), model)]).toEqual([id, o.id, wide, formula, [], true]);
+          }
+      }
+  });
+
   const [a, b]: Point[] = [{ x: 100, y: 100 }, { x: 114.4, y: 100 }];
   const line = (p: Point, q: Point, width: number, stroke: string): FigurePath => ({ fill: null, stroke, width, d: [["M", p.x, p.y], ["L", q.x, q.y]] });
   const widths = (...paths: FigurePath[]) => shapesOf({ paths, letters: [], pictures: [] }).strokes.map((s) => s.w);
@@ -102,6 +119,31 @@ describe("a highlight behind a bond is no bond, and hides none", () => {
     expect(widths(line(a, b, 4, YELLOW), short(100))).toContain(4);
     expect(widths(line(a, b, 4, YELLOW), short(100), short(108))).toContain(4);
     expect(widths(line(a, b, 4, YELLOW), line(a, b, 0.6, "#000000ff"))).toEqual([0.6]);
+  });
+
+  it("takes a highlight in pieces end to end for one, and no line that is not of it", () => {
+    // (the bond's line goes on for a quarter of the second piece, past the first one's end: over half of the whole)
+    const thin = line(a, { x: 107.4, y: 100 }, 0.6, "#000000ff");
+    const on = (x: number, y = 100): Point => ({ x, y });
+    const first = line(a, on(105), 4, YELLOW);
+    expect(widths(first, line(on(105), b, 4, BLUE), thin)).toEqual([0.6]);
+    // (in three, in either order, and each drawn twice)
+    const three = [line(a, on(103), 4, YELLOW), line(on(103), on(107), 4, BLUE), line(on(107), b, 4, YELLOW)];
+    expect(widths(...three, thin)).toEqual([0.6]);
+    expect(widths(thin, ...[...three].reverse(), ...three)).toEqual([0.6]);
+    // (another way, another width, a gap between them: two lines, and one of them may be the bond's own)
+    const stays = (...paths: FigurePath[]) => expect(Math.max(...widths(...paths, thin))).toBeGreaterThanOrEqual(4);
+    stays(first, line(on(105), on(113.4, 101.1), 4, BLUE));
+    stays(first, line(on(105), b, 5, BLUE));
+    stays(first, line(on(106), b, 4, BLUE));
+    // (the line on it of a piece's own colour: a bold bond in halves, its middle line drawn on it)
+    const bold = shapesOf({ paths: [first, line(on(105), b, 4, "#000000ff"), thin], letters: [], pictures: [] }).strokes;
+    expect(bold.some((x) => x.w === 4 && Math.min(x.a.x, x.b.x) === 100)).toBe(true);
+    // (the bond under less than half of the whole)
+    stays(first, line(on(105), on(125), 4, BLUE));
+    // (in more pieces than a highlight has: a scale of colours)
+    const scale = Array.from({ length: 9 }, (_, i) => line(on(100 + 10 * i), on(110 + 10 * i), 4, i % 2 ? YELLOW : BLUE));
+    expect(Math.max(...widths(...scale, line(a, on(155), 0.6, "#000000ff")))).toBe(4);
   });
 
   it("keeps a wide line that only crosses a bond, and a frame whose one side lies along a bond by chance", () => {
