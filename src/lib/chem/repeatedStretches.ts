@@ -42,10 +42,7 @@ function stretches(n: number, value: (place: number) => number, least: number, m
     }
     sum += value(i);
     if (sum > best) [best, to] = [sum, i + 1];
-    else if (sum <= best - least) {
-      close();
-      i = Math.max(i, to);
-    }
+    else if (sum <= best - least) close();
   }
   close();
 }

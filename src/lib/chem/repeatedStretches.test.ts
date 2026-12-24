@@ -64,6 +64,9 @@ describe("the stretches of a sequence that repeat themselves or are of few kinds
     expect(share(`GGGTGGGAGGGTGGGGAGGG`, "nucleic")).toBe(1);
     expect(marked("ACTATCGGGTTAGGGACGGGTTCAGGGACTTACTA", "nucleic")).toBe("......GGGTTAGGGACGGGTTCAGGG........");
     expect(share("CCCTAACCCACCCTACCC", "nucleic")).toBe(1);
+    // (what lies between two long stretches is of neither)
+    const between = repeatedIn("nucleic", [..."TTAGGG".repeat(16) + drawn(numbers(4), 60, "ACGT") + "TTAGGG".repeat(16)]).map((x) => x.period > 0);
+    expect([between.slice(0, 96), between.slice(110, 142), between.slice(156)].map((x) => x.filter(Boolean).length)).toEqual([96, 0, 96]);
     expect(share("ACTATCGGGTTAGGGACGGGTTCAGACTTACTA", "nucleic")).toBe(0);
     expect(share(drawn(numbers(9), 200, "ACGT"), "nucleic")).toBeLessThan(0.1);
   });

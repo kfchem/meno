@@ -189,15 +189,22 @@ function partOf(kind: ChainKind, letters: readonly string[], period: number): [n
   return out;
 }
 
+/** A score to be told from chance, of so many times the residues that change places. */
+type Asked = { reached: number; scale: number };
+
 /** How often chance gives a score as good, by scores drawn from it: `scale`, how many times as long the chains are as those drawn. */
-function chanceOf(reached: number, scale: number, draw: () => number): number {
+function chanceOf(asked: readonly Asked[], draw: () => number): number {
   const drawn: number[] = [];
   for (;;) {
     for (const until = drawn.length ? DRAWS : FIRST_DRAWS; drawn.length < until; ) drawn.push(draw());
     const mean = drawn.reduce((s, x) => s + x, 0) / drawn.length;
     const off = Math.sqrt(drawn.reduce((s, x) => s + (x - mean) ** 2, 0) / (drawn.length - 1));
-    const lambda = Math.PI / (Math.sqrt(6 * scale) * Math.max(off, 0.5));
-    const p = -Math.expm1(-Math.exp(-lambda * (reached - mean * scale) - EULER));
+    const p = Math.max(
+      ...asked.map(({ reached, scale }) => {
+        const lambda = Math.PI / (Math.sqrt(6 * scale) * Math.max(off, 0.5));
+        return -Math.expm1(-Math.exp(-lambda * (reached - mean * scale) - EULER));
+      }),
+    );
     if (drawn.length === DRAWS || p < PLAINLY || p > PLAINLY_NOT) return p;
   }
 }
@@ -348,7 +355,7 @@ function alike(kind: ChainKind, { a, b, pairs, score: reached }: Aligned, among:
     const rest = (letters: readonly string[], side: 0 | 1) => letters.filter((_, i) => i < pairs[from][side] || i > pairs[to - 1][side]).slice(0, 2 * PIECE);
     const [x, y] = [rest(a, 0), rest(b, 1)];
     const every = [x.map((_, i) => i)];
-    if (chanceOf(alignedScore(kind, x, y), 1, () => drawn(shuffled(x, every, next), y)) > BY_CHANCE) return null;
+    if (chanceOf([{ reached: alignedScore(kind, x, y), scale: 1 }], () => drawn(shuffled(x, every, next), y)) > BY_CHANCE) return null;
   }
   if (kind === "protein") {
     if (shorter < SHUFFLED_FROM) return sureIf(ofA === a.length && ofB === b.length && shortByChance(a, b, pairs) * compared <= BY_CHANCE);
@@ -358,6 +365,8 @@ function alike(kind: ChainKind, { a, b, pairs, score: reached }: Aligned, among:
   // (the longer one's further length: so many more places to begin at)
   const [scale, other] = [ofA / x.told, ofB / y.told];
   const further = Math.log(Math.max(1, other / scale)) / lambda;
+  // (repeats behind repeats: how a piece of them scores tells too little of what 800 residues do, so the piece is asked by itself too)
+  const asked = [{ reached: reached - further, scale }, ...(plain || Math.max(scale, other) === 1 ? [] : [{ reached: alignedScore(kind, x.letters, y.letters), scale: 1 }])];
   const short = shorter < 2 * HOLDS;
   const byWindow = (i: number) => Math.floor(i / WINDOW);
   const withinOf = (p: number) => (short ? PIECE : Math.max(HOLDS, 4 * p));
@@ -391,7 +400,7 @@ function alike(kind: ChainKind, { a, b, pairs, score: reached }: Aligned, among:
   };
   const inRuns = [() => runsShuffled(x.letters, next), () => runsShuffled(y.letters, next)];
   const rarer = (than: number, orders: (() => string[])[][]) =>
-    orders.every(([one, two]) => chanceOf(reached - further, scale, () => (next() < 0.5 ? drawn(one(), y.letters) : drawn(x.letters, two()))) * compared <= than);
+    orders.every(([one, two]) => chanceOf(asked, () => (next() < 0.5 ? drawn(one(), y.letters) : drawn(x.letters, two()))) * compared <= than);
   const most = plain || short ? BY_CHANCE : BY_ITS_REPEATS;
   if (!rarer(most, [[byWindow, byWindow], ...(kind === "protein" ? [greasy] : []), ...always.map((p) => [inPhase(p), inPhase(p)]), [() => 0, () => 0]].map(inOrder))) return null;
   if (kind === "nucleic" && !rarer(most, [inRuns])) return null;
@@ -464,7 +473,7 @@ export function akin(kind: ChainKind, first: readonly string[], second: readonly
   // (a short chain has too few residues for its order to say what it repeats: those that do are put aside)
   const either = shorter < SHUFFLED_FROM || kind === "nucleic" ? tags.map((some, side) => some.map((x, i) => x || repeats[side][i].period > 0)) : tags;
   const beside = alikeWithout(either, !repeating);
-  if (beside === "sure" && (either === tags || !repeating || alikeWithout(none, false) === "sure")) return "sure";
+  if (beside === "sure") return "sure";
   // (what lies between two ends that are alike and does not repeat has one place to be laid at, but for gaps)
   const between = pairs.filter(([i, j]) => !tags[0][i] && !repeats[0][i].period && !repeats[1][j].period);
   if (tags[0].includes(true) && waysOfGaps(between) * chanceAtPlaces(a, b, between, Math.max(AT_A_PLACE, sameInPhase(kind, a, b))) * compared <= BY_CHANCE) return "sure";

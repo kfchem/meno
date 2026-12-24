@@ -113,6 +113,10 @@ describe("whether two sequences are more alike than chance makes them", () => {
       ["four blades of a propeller", "protein", 107, like("GHTGPVTSVAFSPDGKLLASGSDDGTIKLWDLSTGKCLRTLK", 0.4, 4), "repeats"],
       ["a barrel, strands and helices by turns", "protein", 118, barrel, "repeats"],
       ["a linker between two others", "protein", 109, (next) => drawn(next, 40, LETTERS) + drawn(next, 60, "GGGGS") + drawn(next, 40, LETTERS), "repeats"],
+      ["a coil whose sevens begin anew, each time after another length", "protein", 134, (next) => times(4, () => drawn(next, 30 + Math.floor(next() * 9), ...HEPTAD)), "repeats"],
+      ["the same, told by its parts' sevens and not by its own longer period", "protein", 212, (next) => times(4, () => drawn(next, 30 + Math.floor(next() * 9), ...HEPTAD)), "repeats"],
+      ["a collagen behind a hundred others, its end no tag", "protein", 114, (next) => drawn(next, 100, LETTERS) + drawn(next, 90, "G", "PPPPPPPPAAEK", "PPPPPPPPAAEK"), "repeats"],
+      ["a coil in elevens", "protein", 129, (next) => drawn(next, 34, "LLLA", "EKA", "EKA", "LLA", "EKA", "EKR", "KEA", "LLA", "EKA", "KEA", "EKR"), "repeats"],
       ["ten residues of four kinds", "protein", 148, (next) => drawn(next, 10, "LLLA", "EKA", "EKA", "LLLA", "EEK", "KEA", "KKE"), "short"],
     ];
     for (const [name, kind, seed, one, is] of said) {
@@ -129,6 +133,12 @@ describe("whether two sequences are more alike than chance makes them", () => {
     const kindred = numbers(101);
     const head = drawn(kindred, 60, LETTERS);
     expect(asked("protein", head + drawn(kindred, 60, ...HEPTAD), kin(kindred, head, 0.4) + drawn(kindred, 60, ...HEPTAD))).toBe("sure");
+    // (a short coil and its relative: few of its residues can change places, and of so few no more is asked than of any chain)
+    for (const [seed, kept] of [[120, 0.7], [115, 0.55]] as const) {
+      const coiled = numbers(seed);
+      const coil = drawn(coiled, 36, ...HEPTAD);
+      expect(asked("protein", coil, [...coil].map((x, k) => (coiled() < kept ? x : drawn(coiled, 1, HEPTAD[k % 7]))).join("")), `${seed}`).toBe("sure");
+    }
     // (and what lies between two tags, a relative's: enough to say so, or too little)
     for (const [seed, n, kept, is] of [[102, 28, 0.8, "sure"], [130, 30, 0.6, "ends"]] as const) {
       const tagged = numbers(seed);
