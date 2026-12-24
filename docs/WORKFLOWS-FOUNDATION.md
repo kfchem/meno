@@ -1137,9 +1137,13 @@ drawn, aromatic rings as one form.* What that means, plainly:
   ferrocene, so a CH between two of them whose other rings carry centres
   of opposite hand is one of two structures. A chelate's two
   ends, joined by a ring of seven atoms or fewer with the metal, are
-  never taken as across; and two donors a third holds flat - the third in
-  a ring of five or six off the metal, it and its two ring neighbours
-  trigonal, each led to its donor by trigonal atoms in a chelate ring of
+  never taken as across. The ring is counted by bonds, each atom of a pi
+  ligand bonded to its metal: a 1,1'-bis(phosphino)ferrocene's is of six
+  (the metal, P, C, Fe, C, P), and cyclooctadiene's or norbornadiene's two
+  C=C are next to each other, so PtCl2(cod) is one structure, given or
+  not; two phosphines each on a ferrocene of its own may be across. And
+  two donors a third holds flat - the third in a ring of five or six off
+  the metal, it and its two ring neighbours trigonal, each led to its donor by trigonal atoms in a chelate ring of
   five or six - always are: a porphyrin's opposite N, terpyridine's outer
   two, dipicolinate's two O, so such a complex has one arrangement. A path
   of CH2 holds nothing flat: cyclam, dien and salen stay open. A complex whose arrangement can be more than
@@ -1147,7 +1151,14 @@ drawn, aromatic rings as one form.* What that means, plainly:
   matching neither isomer until it is given. Two metals held by bridges,
   whose cis and trans dimers differ only together ([Pt2Cl4(NH3)2]), are
   each taken as not given alike, not only the one the canonical order
-  fills last (`arrangementOpen`);
+  fills last (`arrangementOpen`). A cage two of whose bridges are alike has
+  no sense at its bridgeheads, held by a metal or not: norbornadiene on
+  PdCl2 or Mo(CO)4, triptycene with a Cr(CO)3 on two of its rings. It has
+  one where what the metal holds tells its two ways round apart: a
+  bicyclo[2.2.2]octadiene with a methyl on each C=C, both next to one
+  bridgehead, on a palladium with a Cl across from one C=C and a Br across
+  from the other. A bridge of four atoms or more keeps bridgeheads in and
+  out apart, with a metal on it as without;
 - **what identity joins** - the one list of two compounds that identity,
   for now, writes as one structure (each a known limit, to be cured):
   - the hand of an octahedral centre: the two enantiomers of
@@ -1159,7 +1170,13 @@ drawn, aromatic rings as one form.* What that means, plainly:
   - the arrangement of a main-group atom of six bonds: cis- and
     trans-SF4Cl2, fac- and mer-SF3Cl3 are one structure each pair;
   - a metal's hydride counted in its label or bracket, not drawn as an
-    atom (above): its cis and trans forms are one structure.
+    atom (above): its cis and trans forms are one structure;
+  - a plane of chirality: which face of a ring a metal is on is not in what
+    identity reads, so the two hands of a ferrocene with two unlike groups
+    on one ring, or of an arene-Cr(CO)3 with two unlike groups next to each
+    other, are one structure. With a centre beside it (a
+    1-(diphenylphosphino)-2-(1-phosphinoethyl)ferrocene) the centre is read
+    and the plane is not: the two diastereomers are one structure.
 
   For a step that judges structures drawn by identity - *Remove duplicates* on
   structures drawn, *Same as* - two such compounds are counted as one:
