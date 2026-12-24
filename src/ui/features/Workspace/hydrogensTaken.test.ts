@@ -348,6 +348,29 @@ describe("which H goes along with the atom it is on", () => {
     expect([copied(methylene({ isotope: 2 }, ...wedges)), copied(methylene({ isotope: 2 }, ...lines))]).toEqual([[1, 2, 3, 4, 5], [1, 2, 3]]);
   });
 
+  it("at an atom that is no stereocentre: a plain H on any marked bond goes along, one that says more than an H is an atom of its own, but on a wavy bond", () => {
+    // (methanol's O with its H drawn, and propene with one H of its double bond's CH drawn)
+    const hydroxyl = (h: Partial<Atom>, on: Partial<Bond>): Drawn => ({ atoms: [atom(1, "O", 0, 0), atom(2, "C", -0.87, 0.5), atom(3, "H", 0.87, 0.5, h)], bonds: [bond(11, 1, 2), bond(12, 1, 3, on)] });
+    const propene = (h: Partial<Atom>, on: Partial<Bond>): Drawn => ({
+      atoms: [atom(1, "C", 0, 0), atom(2, "C", -0.87, 0.5), atom(3, "H", 0, -0.8, h), atom(4, "C", 0.87, 0.5)],
+      bonds: [bond(11, 1, 2, { order: 2 }), bond(12, 1, 3, on), bond(13, 1, 4)],
+    });
+    for (const [made, whole] of [[hydroxyl, [1, 2, 3]], [propene, [1, 2, 3, 4]]] as const) {
+      const copied = (h: Partial<Atom>, on: Partial<Bond>) => {
+        const p = page(made(h, on));
+        p.pick(whole.filter((id) => id !== 3));
+        return taken(p).copied;
+      };
+      const without = whole.filter((id) => id !== 3);
+      for (const [, on] of [...BONDS, ["a wavy bond drawn from the H", { stereo: "wavy", narrow: 3 }] as const]) {
+        expect(copied({}, on), JSON.stringify(on)).toEqual(Object.keys(on).length ? whole : without);
+        // (a wavy bond from an atom says that how it lies is not known: any H on it goes along)
+        const unknown = on.stereo === "wavy" && !on.narrow;
+        if (made === hydroxyl) for (const more of [{ isotope: 2 }, { charge: 1 }, { charge: -1 }, { radical: 1 }, { map: 6 }] as Partial<Atom>[]) expect(copied(more, on), JSON.stringify([more, on])).toEqual(unknown ? whole : without);
+      }
+    }
+  });
+
   it("not an H between two atoms, nor one told off its centre by a hydrogen bond", () => {
     const bridged = stating(butanol({}, { stereo: "up" }));
     const p = page({ atoms: [...bridged.atoms, atom(7, "B", 1.6, -1.2)], bonds: [...bridged.bonds, bond(16, 6, 7)] });
