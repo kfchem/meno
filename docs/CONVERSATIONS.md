@@ -708,8 +708,8 @@ person's click: no tool picks one, and `ask` only asks.
 - **Refused**: a structure outside the frame (`There is no such object`),
   a thing that is not a structure, a question empty or over 300
   characters, and a conversation that may not read. An atom picked is read
-  on the page as it is then: one moved out of the frame since is no
-  answer.
+  on the page as it is then: one whose structure is in the frame no more is
+  no answer (*The structure asked about is no longer in the frame*).
 - The turn waits on the person: their pick is its next tool answer, sent
   with the next request.
 - **A program outside Meno** reaches `ask` through the *outside entrance*
