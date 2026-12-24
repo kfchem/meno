@@ -321,6 +321,25 @@ describe("Clean-up of what is cleaned up already", () => {
     });
   }
 
+  it("moves an H it draws with the rest, where an end atom is set out for its label: a cis-fused decalinol, O-D", async () => {
+    const p = await page("[2H]O[C@H]1CC[C@H]2CCCC[C@H]2C1");
+    p.selectAll();
+    // (drawn with no H first, so that the next Clean-up draws them)
+    await p.clean({ hydrogens: "none" });
+    expect(p.model().atoms.filter((a) => a.el === "H" && !a.isotope)).toEqual([]);
+    p.selectAll();
+    await p.clean();
+    const { atoms, bonds } = p.model();
+    const at = new Map(atoms.map((a) => [a.id, a]));
+    // (its two H's at the ring fusion, each a bond's length from its carbon; the D is the end atom set out)
+    const hs = bonds.map((b) => [at.get(b.a)!, at.get(b.b)!]).filter((ends) => ends.some((a) => a.el === "H" && !a.isotope));
+    expect(hs.map(([a, b]) => +(Math.hypot(a.x - b.x, a.y - b.y) / L).toFixed(9))).toEqual([1, 1]);
+    const [steps, drawn] = [p.steps(), p.model()];
+    await p.clean();
+    expect(p.steps()).toBe(steps);
+    expect(p.model()).toBe(drawn);
+  });
+
   // (known answers, each ligand drawn beside its metal and bound to it by hand: the first two drawn another way at the second Clean-up,
   //  the metal's cross, laid out 30 degrees round, read as an X; the nickel further along the page at every one, its allyls' centres left
   //  behind as they were set)
