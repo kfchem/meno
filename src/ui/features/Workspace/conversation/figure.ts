@@ -17,8 +17,7 @@ import type { ImportedScheme, WorkspaceDocument } from "../document";
 import { takenOnPage } from "../chem/make3d";
 import { pictureRegion, type FigureSource } from "../components/readStructure";
 import { placedBeside, regionOf, type FigureResult } from "../utils/figures";
-import { frameOf, NO_ROOM, type Changed, type PageCalls, type Planned } from "./change";
-import { no } from "./deleteMoveTurn";
+import { frameOf, no, NO_ROOM, type Changed, type PageCalls, type Planned } from "./change";
 import { programsNow } from "./programs";
 import { inScope, nameRead, seenId, type Scope } from "./scope";
 import { NO_SUCH } from "./tools";
@@ -51,13 +50,13 @@ function sourceOf(page: WorkspaceDocument, scope: Scope, from: string): Source |
     if (!("pdf" in r)) return { why: NO_SUCH };
     const pdf = (page.pdfs ?? []).find((p) => p.sha256 === r.pdf && s.pdf.includes(p.id));
     if (!pdf) return { why: NO_SUCH };
-    if (r.page < 0 || r.page >= pdf.pages.length) return { why: `That PDF has ${pdf.pages.length} pages: ${REGION_EXAMPLE}` };
+    if (r.page < 0 || r.page >= pdf.pages.length) return { why: `That PDF has ${pdf.pages.length === 1 ? "one page" : `${pdf.pages.length} pages`}: ${REGION_EXAMPLE}` };
     return { source: { sha256: pdf.sha256, page: r.page, box: [r.box[0], r.box[1], r.box[2], r.box[3]] }, region: pdfRoom(pdf) };
   }
-  const named = nameRead(from);
+  const named = nameRead(from, FIGURE_EXAMPLE);
   if (!named) return { why: NO_SUCH };
-  if ("why" in named) return { why: `${named.why}: ${FIGURE_EXAMPLE}` };
-  if (named.kind === "pdf") return { why: `Name a region of one of its pages, as read gives its compounds' figures: ${REGION_EXAMPLE}` };
+  if ("why" in named) return { why: named.why };
+  if (named.kind === "pdf") return { why: `A structure is read from a region of a PDF's page, not from the whole PDF. Name one as read gives its compounds' figures: ${REGION_EXAMPLE}` };
   if (named.kind !== "picture") return { why: `Only a picture or a region of a PDF's page is read as a structure: ${FIGURE_EXAMPLE}` };
   const pic = s.picture.includes(named.id) ? (page.pictures ?? []).find((p) => p.id === named.id) : undefined;
   if (!pic) return { why: NO_SUCH };
@@ -141,7 +140,7 @@ export async function planFigure(page: WorkspaceDocument, scope: Scope, args: Re
     const read = await (await programsNow()).read(found.source, by);
     if ("none" in read) {
       // (the plugin chosen to read pictures, by name: read by it only where asked - as the person's offer is clicked)
-      return { ok: false, why: read.plugin && !by ? `${read.none} The plugin chosen to read pictures, ${read.plugin}, may read it: ask again with "by": "plugin"` : read.none };
+      return { ok: false, why: read.plugin && !by ? `${read.none} The plugin chosen to read pictures, ${read.plugin}, may read it. Ask for it by that: {"what": "structure from a figure", "from": ${JSON.stringify(from)}, "by": "plugin"}` : read.none };
     }
     if (!read.model.atoms.length) return { ok: false, why: "No structure was read from it" };
     const style = styleOf(page.style);

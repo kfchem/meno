@@ -42,7 +42,7 @@ export function oneNamed(state: Pick<EditorState, "model" | "relations">, s: InS
     if (r && isFree(r)) return s.orbitals.includes(r.id) ? { kind: "orbital", id: r.id, ref: refText(ref) } : { why: NO_SUCH };
     const on = (r ? relationAtoms(r, refPageOf(state.model)) : null) ?? [];
     const holding = on.length && on.every((a) => structureHolding(s, a) !== undefined) ? structureHolding(s, on[0]) : undefined;
-    return holding === undefined ? { why: NO_SUCH } : { why: `${r!.kind === "orbital" ? "An orbital on an atom or a bond" : "An arrow between atoms"} is drawn with its structure: ask for ${seenId("structure", holding)}` };
+    return holding === undefined ? { why: NO_SUCH } : { why: `${r!.kind === "orbital" ? "An orbital on an atom or a bond" : "An arrow between atoms"} is drawn with its structure. Ask for the structure: {"id": "${seenId("structure", holding)}"}` };
   }
   const named = nameRead(name);
   if (named && "why" in named) return named;
