@@ -44,6 +44,7 @@ import {
   Wedges2D,
   PushArrows2D,
   PushDraw2D,
+  Lobes2D,
   Fills2D,
   Labels2D,
   LabelTyping2D,
@@ -76,6 +77,8 @@ import { xyzLeavesOut } from "../../../lib/chem/xyzWriter";
 import OrdersCard from "./OrdersCard";
 import ProtonationCard from "./ProtonationCard";
 import { addHydrogensAsChosen, addHydrogensFromDictionary, keptAsDictionary, protonationOf, useProtonationMark, type Protonation } from "./chem/protonate";
+import { addChainHydrogens, canAddToChains, canBeWholeWithoutH, chainsAsked, type ChainsAsked } from "./chem/chainProtonation";
+import ChainHydrogensCard from "./ChainHydrogensCard";
 import { canAddHydrogens, canAskDictionary, canGiveOrders, estimateOrders, hydrogensWaitForOrders, ordersFromDictionary, ordersFromSmiles, useBondOrders } from "./chem/bondOrders";
 import { isSkeleton } from "./utils/completeness";
 import { labelTextOf } from "./utils/labelTyping";
@@ -276,6 +279,8 @@ import { flatsGivenBack } from "./projections/flatAgain";
 import { addedName, notDrawnWhy } from "./chem/nameLookup";
 import { addedBox } from "./store/slices/modelSlice";
 import type { SelectableKind } from "./store/slices/selectionSlice";
+import { onBond, twoPhased, type OrbitalForm } from "../../../lib/chem/orbitals";
+import { orbitalsTurned, orbitalsWith, type OrbitalPatch } from "./utils/orbitals";
 import { isScopedKind, menuScope, pageScope, partsScope, reachedOf, structuresSelected, unselectedScope } from "./utils/menuScope";
 import { chainRows } from "./utils/chainRows";
 import { atomsSelected, completedFrom, menuOn3d, wholeOn3d } from "./utils/menuOn3d";
@@ -313,6 +318,7 @@ import Shapes2D from "./components/Shapes2D";
 import Inks2D from "./components/Inks2D";
 import InkWriting from "./components/InkWriting";
 import PenCard from "./PenCard";
+import { orbitalFrom } from "./components/orbitalFrom";
 import { shapeFrom } from "./components/shapeFrom";
 import { arrowFrom } from "./components/arrowFrom";
 import { roundedOfBondPt, roundedPt, roundestOf } from "../../../lib/chem/shapes";
@@ -682,6 +688,11 @@ function WorkspaceContent({
     adding.current = addingHydrogens;
   }, [addingHydrogens]);
   const markProtonated = useCallback((atoms: number[] | null) => useProtonationMark.getState().mark(atoms && protonating ? { id: protonating.id, atoms } : null), [protonating]);
+  // a PDB entry's chains' hydrogens, added as the chemist chooses, kind of residue by kind of residue - as one undo step
+  const [askingChains, setAskingChains] = useState<ChainsAsked | null>(null);
+  // (one function always: the card listens for Escape by it, and one made anew as that key also lets go of what is selected would miss it)
+  const shutChains = useCallback(() => setAskingChains(null), []);
+  const markChains = useCallback((atoms: number[] | null) => useProtonationMark.getState().mark(atoms && askingChains ? { id: askingChains.id, atoms } : null), [askingChains]);
   // a PDB entry's residues given their orders from the wwPDB's dictionary - as one undo step
   const lookUpComponents = useCallback(
     async (id: number) => {
@@ -1422,6 +1433,7 @@ function WorkspaceContent({
     setCornersCard(null);
     setNaming(null);
     setGivingOrders(null);
+    setAskingChains(null);
     // (not while its hydrogens are being added: they would be added after it had gone)
     if (!adding.current) setProtonating(null);
   }, [talking]);
@@ -1729,12 +1741,22 @@ function WorkspaceContent({
           ? {
               onAddHydrogens: () => {
                 setProtonatingTurn((n) => n + 1);
+                setAskingChains(null);
                 setProtonating(protonationOf(menuMolecule, menuAtom3d));
               },
             }
           : {}),
-        // (a skeleton that has no hydrogens to add - carbon dioxide's atoms, say, where Meno could not tell: whole, as the chemist says; never a PDB entry's chains)
-        ...(!menuMolecule.biopolymer && isSkeleton(menuMolecule)
+        // (its chains' own, on any atom of it but a ligand's)
+        ...(!menuPart && !addingHydrogens && canAddToChains(menuMolecule)
+          ? {
+              onAddToChains: () => {
+                setProtonating(null);
+                setAskingChains(chainsAsked(menuMolecule));
+              },
+            }
+          : {}),
+        // (a skeleton that has no hydrogens to add - carbon dioxide's atoms, say, where Meno could not tell: whole, as the chemist says; a PDB entry's chains, where they cannot be given theirs, and on any atom of it but a ligand's)
+        ...(!(menuMolecule.biopolymer && menuPart) && canBeWholeWithoutH(menuMolecule)
           ? { onWholeWithoutH: () => store.getState().changeMolecule3d("complete without hydrogens", menuMolecule.id, (m) => ({ ...m, wholeWithoutH: true })) }
           : {}),
         ...(resultsOn(menuMolecule.calc?.results, "list").length
@@ -2013,7 +2035,7 @@ function WorkspaceContent({
           : m.kind === "bond" && m.id != null
             ? { atoms: [], bonds: [m.id], rings: [] }
             : m.kind === "push" && m.id != null
-            ? { atoms: [], bonds: [], rings: [], pushes: [m.id] }
+            ? { atoms: [], bonds: [], rings: [], pushes: orbitalsWith(st.relations, st.selPushes, m.id) }
             : m.kind === "arrow" && m.id != null
             ? { atoms: [], bonds: [], rings: [], arrows: [m.id] }
             : m.kind === "cycle" && m.id != null
@@ -2111,7 +2133,7 @@ function WorkspaceContent({
   // Export: the kind and its options asked in a card over the canvas, then the file's name
   const [exporting, setExporting] = useState<{ writers: Writer[]; from?: string; what: Holds; selected: number[]; part: { part: Drawn; ids3d: number[] } } | null>(null);
   // (a card a menu's row opens holds the view where the menu had it, as the menu did: it goes back once the last of them has shut - menuRoom)
-  const cardOpen = holdingCardOpen({ ask3d, colourCard, coords, cornersCard, exporting, givingOrders, naming, pdfCard, protonating, rendering, inkMode, menu });
+  const cardOpen = holdingCardOpen({ ask3d, askingChains, colourCard, coords, cornersCard, exporting, givingOrders, naming, pdfCard, protonating, rendering, inkMode, menu });
   useEffect(() => (cardOpen ? menuAnchor.hold() : undefined), [cardOpen, menuAnchor]);
   // (a talk begun shuts Export's card and Render's: nothing over a talk, its keys the talk's)
   useEffect(() => {
@@ -2426,6 +2448,20 @@ function WorkspaceContent({
         )}
       </AnimatePresence>
       <AnimatePresence>
+        {askingChains && (
+          <ChainHydrogensCard
+            key={`chains-${askingChains.id}`}
+            asked={askingChains}
+            onCancel={shutChains}
+            onMark={markChains}
+            onAdd={(chosen) => {
+              addChainHydrogens(store, askingChains, chosen);
+              setAskingChains(null);
+            }}
+          />
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
         {givingOrders && (
           <OrdersCard
             key="orders"
@@ -2535,6 +2571,10 @@ function WorkspaceContent({
               const { at } = quickAdd;
               store.getState().setQuickAdd(null);
               shapeFrom(store, press, at, kind, clientToWorld);
+            }}
+            onOrbital={(form, press) => {
+              store.getState().setQuickAdd(null);
+              orbitalFrom(store, press, form, clientToWorld);
             }}
             onSmiles={async (smiles) => {
               // (read by Meno's own reader and drawn by its engine - there, selected, as a paste is; nothing, should this Quick Add
@@ -3627,6 +3667,27 @@ function WorkspaceContent({
                 : {}),
             };
           })()}
+          // (an orbital, with those selected with it: what each choice is given to, as one step)
+          orbital={(() => {
+            if (menu.kind !== "push" || menu.id == null) return undefined;
+            const st = store.getState();
+            const at = st.relations.find((x) => x.id === menu.id && x.kind === "orbital");
+            if (!at) return undefined;
+            const taken = new Set(orbitalsWith(st.relations, st.selPushes, at.id));
+            const them = st.relations.filter((x) => x.kind === "orbital" && taken.has(x.id));
+            const same = <T,>(of: (r: (typeof them)[number]) => T): T | null => (them.every((r) => of(r) === of(at)) ? of(at) : null);
+            const set = (patch: OrbitalPatch | ((r: (typeof them)[number]) => OrbitalPatch)) => store.getState().updateOrbitals(them.map((r) => r.id), patch);
+            const form = at.shape!.form!;
+            return {
+              form: same((r) => r.shape!.form!),
+              setForm: (f: OrbitalForm) => set({ form: f }),
+              onBond: onBond(form),
+              size: same((r) => r.shape?.size ?? 1),
+              setSize: (size: number) => set({ size }),
+              ...(them.some((r) => twoPhased(r.shape!.form!)) ? { onSwap: () => set((r) => ({ swapped: !r.shape?.swapped })) } : {}),
+              ...(orbitalsTurned(st, them) ? { onLay: () => set({ way: null }) } : {}),
+            };
+          })()}
           push={(() => {
             if (menu.kind !== "push" || menu.id == null) return undefined;
             const st = store.getState();
@@ -3705,6 +3766,8 @@ function WorkspaceContent({
           <Pictures2D />
           {/* Shapes, over the pictures and under the drawing (docs/PRESENTING.md, *Shapes*) */}
           <Shapes2D />
+          {/* Orbitals' lobes, over the shapes and under the drawing they are on (docs/EDITOR-2D.md, *Orbital lobes*) */}
+          <Lobes2D />
           {/* Writing by hand: a marker's under the drawing, a pen's over it (docs/PRESENTING.md, *Handwriting*) */}
           <Inks2D />
           <InkWriting />

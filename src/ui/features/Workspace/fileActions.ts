@@ -32,6 +32,7 @@ import { reactionArrows, reactionFileText } from "./chem/reactionFile";
 import { styleOf, type DrawingStyle } from "../../../lib/chem/style";
 import { keepsJobFolders, useAppSettings } from "../../../lib/settings/appSettings";
 import { editorLayoutOptions, layoutBonds } from "./layoutOptions";
+import { circlesOf, circlesOn } from "./utils/rings";
 import { useEditorStore } from "./store";
 import type { Carried3D, Drawn, DrawnRecord, EditorState, Model } from "./store/types";
 import type { Property } from "../../../lib/entry";
@@ -64,6 +65,7 @@ import { writtenAtoms, writtenOf } from "./utils/written";
 import { writePdb } from "../../../lib/chem/pdb";
 import { writeXyz, xyzComment } from "../../../lib/chem/xyzWriter";
 import { firstFreeBeside, takenBeside, withEnding } from "../../../lib/io/beside";
+import { lobeFill, orbitalShapes } from "./utils/orbitals";
 import { greatest, least } from "../../../lib/chem/lists";
 import { layoutByStructure, structureLayouts } from "../../../lib/chem/layoutStructures";
 import { STYLE_3D, type Style3D } from "../../../lib/chem/style3d";
@@ -692,13 +694,13 @@ export function drawingLayout(
   }));
   const index = new Map(model.atoms.map((a, i) => [a.id, i]));
   const bonds = layoutBonds(model.bonds, index);
-  const enabled = Object.keys(aromatic.aromaticRings || {}).filter(
-    (k) => aromatic.aromaticRings[k],
-  );
+  // (the rings the page has a circle in, and those the drawing brings with it: a copy's, a record's)
+  const onPage = Object.keys(circlesOn(aromatic.aromaticRings));
+  const own = Object.keys(circlesOn(model.aromaticRings));
   const aromaticCircle =
-    enabled.length > 0
-      ? { enabled: new Set(enabled) }
-      : !!aromatic.aromaticEnabled;
+    !onPage.length && aromatic.aromaticEnabled
+      ? true
+      : onPage.length + own.length > 0 && { enabled: new Set([...onPage, ...own]) };
   const opts = editorLayoutOptions(style, {
     aromaticCircle,
     ...(model.ringFills ? { ringFills: model.ringFills } : {}),
@@ -775,12 +777,13 @@ export function drawingLayout(
       points.map((p) => p.y),
     );
   }
+  // (what has no colour of its own is drawn in the bonds')
+  const ink = opts.bondColor ?? "#000000";
   // and the shapes, under all of it, as the canvas draws them (docs/PRESENTING.md, *Shapes*)
   // (each line as wide as the bonds', where it has no width of its own)
   const shapes = (model.shapes ?? []).map((s) => asBonds(s, bondLinePtOf(opts)));
   if (shapes.length) {
     const pointPx = opts.pointPx ?? 0;
-    const ink = opts.bondColor ?? "#000000";
     layout.shapes = shapes.map((s) => {
       const area = s.fill ? fillOutline(s, pointPx) : null;
       const lined = s.stroke !== "none";
@@ -801,11 +804,23 @@ export function drawingLayout(
       boxes.flatMap((b) => [b.y0, b.y1]),
     );
   }
+  // (the orbitals, over the shapes and under the drawing, each lobe the curve it is: utils/orbitals)
+  const orbitals = orbitalShapes(model.relations ?? [], atoms, model.bonds, layout, opts, opts.fontPx, NOMINAL_BOND_LENGTH);
+  for (const { orbital, lobes } of orbitals) {
+    for (const lobe of lobes) {
+      const fill = lobeFill(orbital, lobe);
+      const edge = flattenedCurve(lobe.curve);
+      (layout.shapes ??= []).push({ ...(fill ? { fill: { points: edge, color: fill, curve: lobe.curve } } : {}), lines: [], curve: { points: lobe.curve, width: opts.lineWidthPx, color: ink } });
+      take(
+        edge.map((p) => p.x),
+        edge.map((p) => p.y),
+      );
+    }
+  }
   // and writing by hand, as the canvas draws it: a marker's under the drawing, a pen's over it (docs/PRESENTING.md, *Handwriting*)
   const inks = model.inks ?? [];
   if (inks.length) {
     const pointPx = opts.pointPx ?? 0;
-    const ink = opts.bondColor ?? "#000000";
     const marker = markerColour(setInUse(useAppSettings.getState().colours));
     layout.inks = inks.flatMap((k) =>
       k.strokes.map((s) => ({
@@ -1270,15 +1285,17 @@ export type FileActions = ReturnType<typeof useFileActions>;
 
 const NO_RECORDS: Record<number, number> = {};
 
-/** Everything the canvas draws: its structures - their electron-pushing arrows and their rings' fills with them - arrows and "+" signs, words, and shapes. */
-export function drawnOf(state: Pick<EditorState, "model" | "arrows" | "pluses" | "captions"> & Partial<Pick<EditorState, "relations" | "ringFills" | "shapes" | "inks" | "cycles" | "fullModel" | "recordsShown" | "structureMaps">>): Drawn {
+/** Everything the canvas draws: its structures - their electron-pushing arrows and their rings' fills and circles with them - arrows and "+" signs, words, and shapes. */
+export function drawnOf(state: Pick<EditorState, "model" | "arrows" | "pluses" | "captions"> & Partial<Pick<EditorState, "relations" | "ringFills" | "aromaticEnabled" | "aromaticRings" | "shapes" | "inks" | "cycles" | "fullModel" | "recordsShown" | "structureMaps">>): Drawn {
   const mapNumbers = schemeFileNumbers(state);
+  const circles = circlesOf(state);
   return {
     ...(mapNumbers ? { mapNumbers } : {}),
     // (every record of each stack of drawings, the one it shows marked: utils/stacks)
     ...carriedDrawing(state.fullModel ?? state.model, state.recordsShown ?? NO_RECORDS),
     ...(state.relations?.length ? { relations: state.relations } : {}),
     ...(state.ringFills && Object.keys(state.ringFills).length ? { ringFills: state.ringFills } : {}),
+    ...(Object.keys(circles).length ? { aromaticRings: circles } : {}),
     arrows: state.arrows,
     pluses: state.pluses,
     captions: state.captions,

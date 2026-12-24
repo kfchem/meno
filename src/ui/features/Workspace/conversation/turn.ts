@@ -11,6 +11,8 @@
  * with the conversation; undo does not take them back.
  */
 import type { DocumentStore } from "../../../../lib/doc";
+import { refText } from "../../../../lib/chem/reference";
+import { seenRelations } from "./deleteMoveTurn";
 import type { AskCalls } from "./ask";
 import { changeSet, goneOn } from "../../../../lib/doc/document";
 import type { WorkspaceDocument } from "../document";
@@ -106,7 +108,8 @@ export const LOOK_AGAIN = "The picture this gave is not kept with the file: look
  */
 export function saidToSend(d: WorkspaceDocument, c: Conversation, pictures = false): Said[] {
   const s = inScope(d, scopeOf(c));
-  const seen = new Set(SEEN_KINDS.flatMap((k) => s[k].map((id) => seenId(k, id) as string)));
+  // (an arrow on atoms and an orbital by their own names too: each read by it, and an orbital on no atom listed by it)
+  const seen = new Set([...SEEN_KINDS.flatMap((k) => s[k].map((id) => seenId(k, id) as string)), ...[...seenRelations(d, s).keys()].map((id) => refText({ thing: "relation", id }))]);
   // (never what a session outside Meno called and was answered here: a model sent those would take them for its own - conversation/outside)
   return c.said.flatMap((x) => (("outside" in x && x.outside) ? [] : [x])).map((x) => {
     if (x.by !== "tool") return x;
@@ -129,6 +132,28 @@ const chars = (v: unknown) => JSON.stringify(v ?? null).length;
 
 const refused = (why: string): Answer => ({ ok: false, answer: why, gave: [] });
 
+/** What a call of a tool had not come to where the person's Stop came first: said to the model, and on the card after "Not done". */
+const NOT_YET: ReadonlyMap<string, string> = new Map([
+  ["list", "this was read"],
+  ["read", "this was read"],
+  ["search", "this was read"],
+  ["look", "this was read"],
+  ["ask", "this was answered"],
+  ["put", "this was put on the page"],
+  ["change", "this change was made"],
+]);
+
+/** Why a call was not done where the person's Stop came first - before it, or while it waited. */
+export const stoppedBefore = (tool: string): string => `Stopped before ${NOT_YET.get(tool) ?? "this was done"}`;
+
+/** Why a conversation with `rights` may not make a call that takes `right`; null, where it may. */
+const notLet = (right: ReturnType<typeof rightOf>, rights: Conversation["rights"] | undefined): string | null =>
+  right === "read" && !rights?.read
+    ? "This conversation may not read the page"
+    : right === "propose" && !rights?.propose
+      ? "This conversation may not propose changes: the person has not let it"
+      : null;
+
 /**
  * A copy of the page a change is tried on before it is made (conversation/reach): the page as it is, made as it was made, with calls
  * of its own - the page's own calls, on the copy. Nothing done to it reaches the page, its history or anything seen: the making is
@@ -139,7 +164,9 @@ export type Trial = { page: () => WorkspaceDocument; calls: PageCalls; run: <T>(
 /**
  * A tool called, as the table has it (conversation/table), and as the conversation's rights and scope allow: its right checked, its
  * arguments checked against its form, then its plan - which may wait - and, for a change, its making through the page's own calls,
- * at once, in the turn's change set (`act`), refused where the page changed while it was planned. In a frame, the change is made
+ * at once, in the turn's change set (`act`), refused where the page changed while it was planned. What the person has switched off
+ * (*May read*, *May propose changes*) or stopped (Context `stopped`) holds at once: it is asked here before every call and after every
+ * wait, and then nothing is found, given or made. In a frame, the change is made
  * first on a copy of the page (`tryOn`): where it would change anything outside the conversation's reach there, or take anything it
  * moves, turns or makes outside the frame, nothing is made. `tryOn` is asked of every caller, never left out by forgetting: a model's
  * turn and a session outside Meno (conversation/outside) give the page's own; null only where no copy can be made - and then a change
@@ -155,16 +182,25 @@ export async function answer(
   tryOn: (() => Trial) | null,
 ): Promise<Answer> {
   const right = rightOf(call.tool);
-  if (right === "read" && !conversation.rights.read) return refused("This conversation may not read the page");
-  if (right === "propose" && !conversation.rights.propose) return refused("This conversation may not propose changes: the person has not let it");
+  const not = notLet(right, conversation.rights) ?? (c.stopped?.() ? stoppedBefore(call.tool) : null);
+  if (not) return refused(not);
   const found = entryOf(call, looks);
   if ("why" in found) return refused(found.why);
   const e = found.entry;
   const args = call.args ?? {};
   const bad = argsRefusal(e, args);
   if (bad) return refused(bad);
+  // (every plan is waited for here, a reading's and a change's alike, and what the person lets it do asked again once the wait is over:
+  //  its right first - then nothing of what came of it is said, only that it may not. Stopped, all that came of it is held back, found
+  //  or refused, but for the answer its entry marks as none: a question left unanswered)
+  const waited = async <T extends { ok: true } | { ok: false; why: string }>(plan: T | Promise<T>): Promise<T | { ok: false; why: string }> => {
+    const got = await plan;
+    const since = notLet(right, c.page().conversations?.find((x) => x.id === c.conversation)?.rights);
+    if (since) return { ok: false, why: since };
+    return c.stopped?.() && !(got.ok && "none" in got && got.none) ? { ok: false, why: stoppedBefore(call.tool) } : got;
+  };
   if (e.right === "read") {
-    const a = await e.plan(c, args);
+    const a = await waited(e.plan(c, args));
     return a.ok ? { ok: true, answer: a.answer, gave: a.gave ?? [], ...(a.things ? { things: a.things } : {}), ...(a.picture ? { picture: a.picture } : {}) } : refused(a.why);
   }
   // (never its frame: that is the person's - what it puts down goes inside it)
@@ -174,7 +210,7 @@ export async function answer(
   if (doing) working?.(doing);
   let planned;
   try {
-    planned = await e.plan(c, args);
+    planned = await waited(e.plan(c, args));
   } finally {
     if (doing) working?.(null);
   }
@@ -296,9 +332,10 @@ export function changeSetOf(
 
 /**
  * A turn: `words` sent through `connection`, and the replies taken in, as
- * above. `stop` is asked before each go: the person's *Stop*. Each reply's
- * changes are made at once, as it comes - one change set for the whole
- * turn, gone on with reply by reply.
+ * above. `stop` is asked before each go, and by each call of a reply
+ * (`answer`): the person's *Stop*, after which no call of it is made, and
+ * each says so. Each reply's changes are made at once, as it comes - one
+ * change set for the whole turn, gone on with reply by reply.
  */
 export async function runTurn(o: {
   doc: DocumentStore<WorkspaceDocument>;
@@ -346,13 +383,14 @@ export async function runTurn(o: {
   let gave: { id: string; chars: number }[] = [];
   let pictured: SentPicture[] = [];
   const looks = !!o.look && !!connection.pictures;
+  const stopped = () => !!o.stop?.() || !!o.signal?.aborted;
   let calls = 0;
   // (a turn that fails part way - a tool that throws, a reply not as one is - ends there, saying why: its changes kept to keep or discard)
   try {
     for (let replies = 0; ; replies++) {
       const c = conversation();
       if (!c) return { sent: true, stopped: "gone", ...madeSoFar() };
-      if (o.stop?.()) {
+      if (stopped()) {
         keep([{ by: "meno", text: "Stopped, as asked.", at: now() }]);
         return { sent: true, stopped: "asked", ...madeSoFar() };
       }
@@ -374,7 +412,7 @@ export async function runTurn(o: {
         });
       } catch (e) {
         // (ended by Stop as it came: what it had said so far kept as its words, and said to have stopped)
-        if (o.stop?.()) {
+        if (stopped()) {
           keep([...(soFar ? [{ by: "model" as const, text: soFar, at: now() }] : []), { by: "meno", text: "Stopped, as asked.", at: now() }]);
           return { sent: true, stopped: "asked", ...madeSoFar() };
         }
@@ -391,7 +429,8 @@ export async function runTurn(o: {
       keep([{ by: "model", text, ...(asked.length ? { calls: asked } : {}), ...(reply?.keep !== undefined ? { keep: reply.keep } : {}), at: now() }]);
       if (!asked.length) return { sent: true, ...madeSoFar() };
       for (const call of asked) {
-        if (calls >= limits.calls) {
+        // (stopped, each call left is answered so below - none made - and the turn ends before its next go)
+        if (calls >= limits.calls && !stopped()) {
           keep([{ by: "meno", text: `Stopped at the limit of ${limits.calls} tool calls for one message.`, at: now() }]);
           return { sent: true, stopped: "limit", ...madeSoFar() };
         }
@@ -404,6 +443,7 @@ export async function runTurn(o: {
           scope: () => scopeOf(conversation() ?? now_),
           conversation: id,
           calls: o.calls,
+          stopped,
           ...(looks ? { look: o.look } : {}),
           ...(o.write ? { write: o.write } : {}),
           ...(o.selected ? { selected: o.selected } : {}),
