@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alkaliOnCarbon, atOnePlace, besidePieces, besideReach, BESIDE_PIECE, ionApartSaid, openLabels, OVER_SAID, valenceUnread, wordsApart, inLineCarbons, lostLabelEnds, LOST_LABEL_REACH, ONE_PLACE, pictureDpi, tinyPieces, TINY_PIECE } from "./tracedRead";
+import { alkaliOnCarbon, atOnePlace, besidePieces, besideReach, BESIDE_PIECE, ionApartSaid, openLabels, OVER_SAID, valenceUnread, wordsApart, inLineCarbons, loneBold, lostLabelEnds, LOST_LABEL_REACH, ONE_PLACE, pictureDpi, tinyPieces, TINY_PIECE } from "./tracedRead";
 import type { ReadAtom, ReadBond } from "./read";
 
 describe("how finely a box holding pictures is drawn to be traced", () => {
@@ -125,6 +125,19 @@ describe("a carbon between two single bonds in line, in a picture read", () => {
     expect(inLineCarbons(row([[0, 0], [1, 0], [2, 0]], [1, 3], [undefined, undefined, "N"]))).toEqual([]);
     expect(inLineCarbons(row([[0, 0], [1, 0], [2, 0]], [2, 2]))).toEqual([]);
     expect(inLineCarbons(row([[0, 0], [1, 0], [2, 0], [3, 0]], [2, 2, 2]))).toEqual([]);
+  });
+});
+
+describe("one bond alone read as drawn bold", () => {
+  const read = (...bonds: Partial<ReadBond>[]) => ({ bonds: bonds.map((b, a): ReadBond => ({ a, b: a + 1, order: 1, ...b })) });
+  it("is said at its first atom: two lines run together, a wedge or a hash traced as one thick line", () => {
+    expect(loneBold(read({}, { bold: true }, {}))).toEqual([1]);
+    expect(loneBold(read({ stereo: "up" }, {}, { bold: true }))).toEqual([2]);
+  });
+  it("is not where a ring's front is drawn so: more bold bonds than one, or a wedge that runs on into it", () => {
+    expect(loneBold(read({ bold: true }, { bold: true }))).toEqual([]);
+    expect(loneBold(read({ stereo: "up" }, { bold: true }, { stereo: "up" }))).toEqual([]);
+    expect(loneBold(read({}, {}))).toEqual([]);
   });
 });
 

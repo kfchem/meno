@@ -36,3 +36,23 @@ describe("how a run's jobs ended, as a file keeps them", () => {
     expect(statesOf(["done"], [job(1)])).toBeUndefined();
   });
 });
+
+describe("the files kept of a run's jobs, as a file keeps them", () => {
+  const JOB = "00000000-0000-4000-8000-000000000001";
+  const namesOf = (names: string[]) =>
+    readWorkflow({
+      sets: [],
+      wires: [],
+      steps: [{ id: 1, kind: "optimise", by: "tightbind", x: 0, y: 0, ran: { at: 1, ok: true, said: "", input: "", jobs: [JOB], kept: [{ job: JOB, files: names.map((name) => ({ name, sha256: "a".repeat(64), size: 1, role: "raw" })) }] } }],
+    })!.steps[0].ran!.kept![0].files.map((f) => f.name);
+
+  it("are read back whatever their names, as long as a path may be: none dropped from the record, and so from the next save", () => {
+    // (folders of long names one in another, past what Windows took once; a name of two lines, as Linux and macOS allow; three dots)
+    const names = ["log.txt", "work/run.out", `work/${"a scan of a dihedral angle/".repeat(9)}run.out`, `work/${"a".repeat(4096)}`, "work/two\nlines.out", "work/two\u2028lines.out", "work/...", "work/a..b/.hidden"];
+    expect(namesOf(names)).toEqual(names);
+  });
+
+  it("are none outside the job's folder, nor by another way of writing it", () => {
+    expect(namesOf(["job.json", "work/", "work/../job.json", "work/a/../../job.json", "work/two\nlines/../../job.json", "work/a\\..\\..\\job.json", "work/..", "work/a/.", "work//etc/passwd", "work/c:run.out", `work/${"a".repeat(4097)}`])).toEqual([]);
+  });
+});

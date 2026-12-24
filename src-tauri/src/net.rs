@@ -426,6 +426,14 @@ impl Net {
         }
     }
 
+    /// Ends a task under way as the person stopped it: done, saying so (`TAKEN_BACK`), its way out with it.
+    fn end_stopped(&self, token: &str) {
+        let mut tasks = self.0.tasks.lock().unwrap();
+        let Some(mut task) = tasks.remove(token) else { return };
+        task.stopped = Some(TAKEN_BACK.0.into());
+        self.ended(task, "done", Some(TAKEN_BACK.1), None);
+    }
+
     /// `failed`: what its program says went wrong, where the card says something else - in the file, beside the task.
     fn ended(&self, mut task: Task, outcome: &str, reason: Option<&str>, failed: Option<&str>) {
         task.ended = Some(now_ms());
@@ -803,6 +811,12 @@ impl TaskHandle {
     /// Ended as failed, saying why: kept in the network's record, where it is found again.
     pub fn fail(mut self, why: &str) {
         self.net.end(&self.token, "failed", Some(why));
+        self.ended = true;
+    }
+
+    /// Ended as the person stopped it (`Task::stopped`): a set-up they took back, what it ran ended for it.
+    pub fn stopped(mut self) {
+        self.net.end_stopped(&self.token);
         self.ended = true;
     }
 
@@ -3068,6 +3082,23 @@ mod tests {
             let conn = net.0.recent.lock().unwrap()[0].clone();
             assert_eq!((conn.task_id.as_deref(), conn.received), (spells[0]["id"].as_str(), 5));
         });
+    }
+
+    #[test]
+    fn a_set_up_the_person_stopped_ends_stopped_by_them_and_nothing_more_goes_on_its_way_out() {
+        let net = Net::default();
+        let told = net.told();
+        net.0.granted.lock().unwrap().insert("python-env:plugin-a".into());
+        let begin = || net.begin("python-env:plugin-a", "Setting up A", Some(vec!["packages.example.org".into()])).unwrap();
+        let last = || spells_told(&told).last().cloned().unwrap();
+        let task = begin();
+        let token = task.token.clone();
+        task.stopped();
+        assert_eq!((last()["outcome"].as_str(), last()["stopped"].as_str(), last()["reason"].as_str()), (Some("done"), Some("person"), Some("stopped by you")));
+        assert!(!net.0.tasks.lock().unwrap().contains_key(&token));
+        // (one that failed of itself: failed, and no word of a stop)
+        drop(begin());
+        assert_eq!((last()["outcome"].as_str(), last()["stopped"].is_null()), (Some("failed"), true));
     }
 
     #[test]
