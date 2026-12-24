@@ -468,7 +468,7 @@ describe("a workspace saved again and again in one session", () => {
       await act(async () => void (saving = files().save()));
       for (let i = 0; i < 100 && !files().sizeAsked; i++) await act(async () => void (await new Promise((r) => setTimeout(r, 5))));
       expect(files().sizeAsked).not.toBeNull();
-      expect(await allWritten()).toEqual({ how: "asks" });
+      expect(await allWritten()).toEqual({ how: "asks", tab: "t" });
       await unmount();
       expect(await saving).toBe(false);
       // (closed before it asks: the same)
