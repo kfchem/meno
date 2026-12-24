@@ -397,7 +397,8 @@ impl Net {
     /// Ends a task, its way out with it: the window told, where it was
     /// under way - one at rest had its end told as it came to rest. A spell
     /// something in which went wrong ends failed, saying why, however its
-    /// worker ended.
+    /// worker ended. What its program says went wrong once the chemist had
+    /// stopped it is kept in the record's file alone.
     fn end(&self, token: &str, outcome: &str, reason: Option<&str>) {
         // (the window told under the tasks' lock: each task's beginning and end told in turn - `hold`, `release`)
         let mut tasks = self.0.tasks.lock().unwrap();
@@ -410,27 +411,32 @@ impl Net {
             return;
         };
         match &spell {
-            Some(s) if s.failed => self.ended(task, "failed", s.why.as_deref().or(reason)),
+            Some(s) if s.failed => self.ended(task, "failed", s.why.as_deref().or(reason), None),
             Some(Spell { stopped: Some((kind, why)), .. }) => {
                 let mut task = task;
                 task.stopped = Some((*kind).into());
-                self.ended(task, "done", Some(why));
+                self.ended(task, "done", Some(why), None);
             }
             // (begun under way, and nothing came of it once the chemist had stopped it: `stop`)
             None if outcome == "failed" && task.stopped.is_some() => {
                 let why = task.reason.clone();
-                self.ended(task, "done", why.as_deref());
+                self.ended(task, "done", why.as_deref(), reason);
             }
-            _ => self.ended(Task { stopped: None, ..task }, outcome, reason),
+            _ => self.ended(Task { stopped: None, ..task }, outcome, reason, None),
         }
     }
 
-    fn ended(&self, mut task: Task, outcome: &str, reason: Option<&str>) {
+    /// `failed`: what its program says went wrong, where the card says something else - in the file, beside the task.
+    fn ended(&self, mut task: Task, outcome: &str, reason: Option<&str>, failed: Option<&str>) {
         task.ended = Some(now_ms());
         task.outcome = Some(outcome.into());
         task.reason = reason.map(str::to_string);
         self.emit("net:task", &task);
-        self.write_log(&serde_json::json!({ "task": task }));
+        let mut entry = serde_json::json!({ "task": task });
+        if let Some(failed) = failed {
+            entry["failed"] = failed.into();
+        }
+        self.write_log(&entry);
     }
 
     /// One more hold on a task begun at rest (`Spell`): where it was at
@@ -2562,6 +2568,8 @@ mod tests {
                     let (net, port, _) = proxy_and_echo().await;
                     let to = echoes().await;
                     let told = net.told();
+                    let path = std::env::temp_dir().join(format!("meno-net-stopped-{}.jsonl", uuid::Uuid::new_v4()));
+                    let _ = net.0.log.set(path.clone());
                     let allow = |yes: bool| {
                         net.0.offline.store(offline && !yes, Ordering::SeqCst);
                         if yes { net.allow("python-env:test") } else if !offline { net.revoke("python-env:test") }
@@ -2589,6 +2597,11 @@ mod tests {
                     if failed { task.fail("no room left") } else { task.finish(true) }
                     let last = spells_told(&told).last().cloned().unwrap();
                     assert_eq!((last["outcome"].as_str().unwrap(), last["reason"].as_str(), last["stopped"].as_str()), ends, "{case}");
+                    // (the file has the task as the window was told of it, and beside it what its program said went wrong, where that is not in it)
+                    let log = std::fs::read_to_string(&path).unwrap();
+                    let _ = std::fs::remove_file(&path);
+                    let kept = log.lines().map(|l| serde_json::from_str::<serde_json::Value>(l).unwrap()).rfind(|l| l.get("task").is_some()).unwrap();
+                    assert_eq!((&kept["task"], kept.get("failed").and_then(|f| f.as_str())), (&last, (failed && !goes_on).then_some("no room left")), "{case}");
                 }
             }
         });

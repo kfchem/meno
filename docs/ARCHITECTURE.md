@@ -2126,7 +2126,9 @@ to be able to work with nothing going out at all.
   task begun under way is cut by the same two switches, offline and a yes
   withdrawn, at the next bytes either way; its task's own end does not cut it.
   Such a task, failing after, ends done, saying what stopped it, as a spell
-  does (`Net::stop`), and what it asks for meanwhile is on the record as cut by
+  does (`Net::stop`); why its program says it failed is in the file beside it
+  (`failed`). It is told no only once what stopped it is known (`Net::refuse`),
+  and what it asks for meanwhile is on the record as cut by
   the same switch. Where one of its connections has opened again since, or it did
   what it was for all the same, it ends as it says itself.
   The proxy is bound, and offline mode and the purposes allowed are read
