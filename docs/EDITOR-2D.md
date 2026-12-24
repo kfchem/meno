@@ -499,8 +499,9 @@ of its own with an H in that group's place. Known answers:
 hydrogensTaken.test.ts. Delete, the menu's Delete and Cut
 take the bond alone - a bare carbon end left with no bond goes with it, as
 a carbon on its own is nothing drawn (`deleteParts`); one that says
-anything of its own, a charge, a mass number, a colour, a number, its H's
-written out, stays (deletedCarbons.test.ts) - Cut copying the bond
+anything of its own, a charge, a mass number, its H's written out, stays,
+but not for a colour, a highlight, a number shown or a map number, which a
+whole structure is given at once (deletedCarbons.test.ts) - Cut copying the bond
 with its two atoms, as a bond is nothing without them. A colour goes to
 the bond alone (`atomsTaken`, utils/selection). A double-click on a bond
 makes it double, its second line on the side Meno chooses for it
