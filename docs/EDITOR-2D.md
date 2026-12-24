@@ -3974,6 +3974,19 @@ All hover-based, as above.
       B, a nitro group's N, an amine oxide's N, a metal and a carbon of
       four bonds have none, and an arrow from one of them leaves the atom
       itself, with no dots;
+    - a label's lone pairs are those of the atom that carries its bonds:
+      the label's group is drawn out as the abbreviations have it and that
+      atom asked as any other, its bonds within the label counted with those
+      drawn - two at the O of OEt, OTs or OAc and the S of SPh, one at the N
+      of NMe2, NHBoc or N3 and the P of PPh2, none at NO2, SO2Ph, CN or Ph.
+      One rule, no list of labels (`utils/pushes` `lonePairsOn`,
+      `chem/atomsHeld` `labelsAsAtoms`). The dots stand by that atom's
+      letter, clear of the rest of the label, EtO and Me2N on a bond's left
+      alike. A label of no known group (R, X), a reagent's that is bonded by
+      no atom of its own (NEt3) and a name that writes no letter of that atom
+      (THF, DMAP) have none. Nothing of it is kept: a label changed so that
+      the pair is gone leaves its arrow leaving the atom itself, as an O
+      changed to a carbon does;
     - from an atom with a negative charge - O-, N-, a carbanion, a halide,
       HO- - it leaves from the charge's mark, out of its circle and away
       from the label, with no lone pair's dots, wherever the charge is

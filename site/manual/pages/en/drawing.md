@@ -136,7 +136,7 @@ An arrow begun from empty space is put down with a full head; *Fishhook (half he
 3. Move the pointer with the button up: the arrow follows it to the atom or the bond under it, or to the gap between two atoms where a bond forms.
 4. Click there to put it down. Or, at step 2, press on the atom or bond and drag to where the arrow goes, and let go there.
 
-A click on nothing, or Escape, lets it go. The arrow stays with its atoms as they are moved or cleaned up. Drag its line to bend it; right-click it for *Full head*, *Fishhook (half head)*, *Colour…* and *Delete arrow*, and, where it was bent by hand, *Bend as Meno does*. An arrow from a negative charge has *From*: *The charge* or *A lone pair*. Reaction arrows are on the page on [slides](slides#arrows).
+A click on nothing, or Escape, lets it go. The arrow stays with its atoms as they are moved or cleaned up. Where it leaves a lone pair, the pair is drawn as two dots beside the atom's letter: an O or an N, and the O of a label such as OEt or OAc, the N of NMe2, the S of SPh. Drag its line to bend it; right-click it for *Full head*, *Fishhook (half head)*, *Colour…* and *Delete arrow*, and, where it was bent by hand, *Bend as Meno does*. An arrow from a negative charge has *From*: *The charge* or *A lone pair*. Reaction arrows are on the page on [slides](slides#arrows).
 
 ## Orbitals {#orbitals}
 
