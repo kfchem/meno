@@ -2711,18 +2711,21 @@ All hover-based, as above.
   bridging carbonyl's (three bonds) stay bare vertices.
 - **Labels typed in place** (the maintainer, 2026-10-10: no HTML box;
   2026-10-18, as it is now). A label is written where it stands, drawn by
-  Meno as words on the page are (*Text*, below; `LabelTyping2D`): set as a
-  label is set, in the drawing's typeface at its size, its first letter on
-  the atom - a two-letter symbol's middle (utils/writtenLetters) - with the
-  caret, what is selected and what an input method composes drawn over it,
-  and nothing under it: no light. The drawing draws no label for the atom
-  meanwhile - the label it had, its charge too, fading out in
-  DURATION.quick - and its bonds stop short of what is written as they
-  would of a label (lib/chem/layout2d `Writing`). Typed through the field
-  words on the page are typed through (`pageField`), laid at the caret so
-  that an input method's candidates show there - an input method's
-  full-width letters are taken as the ordinary ones once it gives them;
-  Cut, Copy, Paste and Select All work on its letters as on words.
+  Meno as words on the page are (*Text*, below; `LabelTyping2D`), but set by
+  the label's own rule (utils/writtenLetters): as the drawing sets it once
+  it is kept, so that no letter changes at Enter - an azide's N₃ with its 3
+  low, R¹ with its 1 raised, Sn-Bu, butyl on sulfur on an atom, with its n
+  in italics, where words on the page name tin's bond. In the drawing's
+  typeface at its size, its first letter on the atom - a two-letter symbol's
+  middle - with the caret, what is selected and what an input method
+  composes drawn over it, and nothing under it: no light. The drawing draws
+  no label for the atom meanwhile - the label it had, its charge too, fading
+  out in DURATION.quick - and its bonds stop short of what is written as
+  they would of a label (lib/chem/layout2d `Writing`). Typed through the
+  field words on the page are typed through (`pageField`), laid at the caret
+  so that an input method's candidates show there - an input method's
+  full-width letters are taken as the ordinary ones once it gives them; Cut,
+  Copy, Paste and Select All work on its letters as on words.
   - **A letter typed goes to the atom under the pointer when it is not
     among those selected, and to a whole structure's atom alone; several
     atoms picked take it together** (the maintainer, 2026-12-02; until then
@@ -4271,11 +4274,18 @@ All hover-based, as above.
     three frames (`textBatch`, the maintainer's rule against jumps).
   - Set as a label is set, word by word: a formula's counts low (K₂CO₃,
     Pd₂(dba)₃, Pd(PPh₃)₄), a prefix's t- in italics at a word's start
-    (*t*-BuOK, not the o of co-solvent; Sn-Bu, Si-Pr and Pt-Bu₂, an
-    element and a group bonded to it, upright: `captionUnits`), a sign at
-    a formula's end its charge (NH₄⁺); what has no letter in it - 60 °C,
-    12 h, (1:1), + - as typed. A word is a formula only where it reads as one
-    (`lib/chem/captions` `formulaUnits`):
+    (*t*-BuOK, not the o of co-solvent), a sign at a formula's end its
+    charge (NH₄⁺); what has no letter in it - 60 °C, 12 h, (1:1), + - as
+    typed.
+  - A prefix's letter can be read as an element's: Os-Bu, Ni-Pr₂, Pt-Bu₃.
+    Such a word is set as Meno reads it (`captionUnits`): O, N, P and B
+    with *s*-Bu, *i*-Pr, *p*-Tol, *t*-Bu, in Pd(Pt-Bu₃)₂ and KOs-Bu too.
+    Tin and silicon stand for themselves, Sn-Bu₃ and Si-Pr₃ upright:
+    S-*n*-Bu and S-*i*-Pr have a hyphen of their own. A platinum or a
+    nickel meant so is written Pt–Bu, with an en dash, or PtBu₂. A word
+    Meno does not read whole ([HPt-Bu₃]BF₄) is set by its letters, upright.
+  - A word is a formula only where it reads as one (`lib/chem/captions`
+    `formulaUnits`):
     - each of its parts that has a count after it, or begins with a
       capital, is an element's symbol (D too), R or X, or a group, ligand
       or reagent Meno knows - the chemist's own abbreviations with them;

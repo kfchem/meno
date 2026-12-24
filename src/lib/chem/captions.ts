@@ -7,7 +7,7 @@
  * made, where it is given a width; and, put near an arrow, set over it or
  * under it, clear of it, to go where it goes.
  */
-import { abbreviationOf, italicUnits, labelRuns, labelUnitNames, labelUnits, longestUnits, unitRuns } from "./abbreviations";
+import { italicUnits, labelRuns, labelUnitNames, labelUnits, longestUnits, unitRuns } from "./abbreviations";
 import { ELEMENTS } from "./elements";
 import { metal } from "./perception/elements";
 import { ACS_LABEL_SET, labelBox, runsPlaces, runsWidth, type LabelSet, type TextItem, type TextRun } from "./layout2d";
@@ -104,18 +104,21 @@ function wordRuns(word: string): TextRun[] {
 }
 
 /**
- * Whether a caption's word names a bond: an element of two letters, a hyphen and a group by itself - Sn-Bu, Si-Pr, Pt-Bu2 - as a chemist writes a
- * tin-butyl bond there. On an atom the same letters are a group, butyl on sulfur, whose n is a prefix (`labelUnits`).
+ * A caption's word split into its units, as Meno reads it (lib/chem/abbreviations `labelUnits`), a whole molecule too: Os-Bu is O and s-Bu, Pt-Bu3
+ * P and t-Bu3. But tin and silicon before a hyphen stand for themselves - Sn-Bu3, Si-Pr - since butyl on sulfur is written S-n-Bu, with a hyphen
+ * of its own. What stands before it is split apart from it, R=Os-Bu and cis- (whose s is no prefix), and what ends a sentence or a bracket begun
+ * words before is no part of it: Os-Bu).
  */
-function namesBond(word: string): boolean {
-  const bond = /^(\p{Lu}\p{Ll})-(\p{Lu}.*?)\d*$/u.exec(word);
-  return !!bond && SYMBOLS.has(bond[1]) && !!abbreviationOf(bond[2]);
+function captionUnits(word: string): string[] {
+  const apart = /^(?:(?:cis|trans)-|.*=)/i.exec(word)?.[0];
+  if (apart) return [...longestUnits(apart), ...captionUnits(word.slice(apart.length))];
+  const end = (word.includes("(") ? /[.:!?]+$/ : /[.:!?)]+$/).exec(word)?.[0] ?? "";
+  const body = word.slice(0, word.length - end.length);
+  return [...(/S[ni]-[\p{Lu}(]/u.test(body) ? longestUnits(body) : labelUnits(body, true)), ...end];
 }
 
-/** A caption's word split into its units: one that names a bond by its letters alone. */
-const captionUnits = (word: string): string[] => (namesBond(word) ? longestUnits(word) : labelUnits(word));
-/** ... and how what its brackets hold is set. */
-const heldRuns = (word: string): TextRun[] => (namesBond(word) ? unitRuns(longestUnits(word)) : labelRuns(word));
+/** What a caption's brackets hold as it is set: split as its words are, in brackets within them too. */
+const heldRuns = (held: string): TextRun[] => labelRuns(held, captionUnits, heldRuns);
 
 /**
  * Words written as a formula would be that are none: the names of

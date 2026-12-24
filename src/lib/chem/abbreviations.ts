@@ -1017,6 +1017,7 @@ function setUnits(): void {
     else UNITS_AT.set(u[0], [u]);
   }
   UNITS_READ.clear();
+  WHOLE_READ.clear();
   NAME_ATOMS.clear();
 }
 
@@ -1090,12 +1091,13 @@ const counted = (text: string, i: number, unit: string): string => unit + (/[A-Z
  * Meno does not know whole, and any other character on its own. Each the
  * longest name that stands there - but in a label Meno reads as a group,
  * never one whose atoms are not the group's: the NHS of NHSO2Me is an N, an
- * H and an S, no N-hydroxysuccinimide (`unitsRead`).
+ * H and an S, no N-hydroxysuccinimide (`unitsRead`). `whole`, a molecule
+ * read whole is split by its atoms too: Pt-Bu3 as P and t-Bu3.
  */
-export function labelUnits(text: string): string[] {
+export function labelUnits(text: string, whole = false): string[] {
   const out = longestUnits(text);
   // (a name alone is its own unit; else a list of its own each time: a caller turns it round in place)
-  return out.length < 2 && !/\d$/.test(text) ? out : [...(unitsRead(text, out) ?? out)];
+  return out.length < 2 && !/\d$/.test(text) ? out : [...(unitsRead(text, out, whole) ?? out)];
 }
 
 /** A label split by its letters alone, each unit the longest name that stands there: NiPr2 is Ni and Pr2, as an eye may take it. */
@@ -1166,13 +1168,15 @@ function atomsOfAll(units: readonly string[]): Atoms | null {
  * longest name tried first at each place, then the shorter ones, then an
  * element, whose units' atoms are the group's. NHSO2CF3 is N, H, S, O2, C,
  * F3, no NHS; COsBu is C, O, sBu, no osmium. Null for any other label, and
- * where there is no such split (SCN3, read as three CN on an S).
+ * where there is no such split (SCN3, read as three CN on an S). `whole`,
+ * of anything Meno reads, not of a group alone.
  */
-function unitsRead(text: string, longest: readonly string[]): string[] | null {
-  if (!UNITS_READ.has(text)) UNITS_READ.set(text, read());
-  return UNITS_READ.get(text)!;
+function unitsRead(text: string, longest: readonly string[], whole: boolean): string[] | null {
+  const seen = whole ? WHOLE_READ : UNITS_READ;
+  if (!seen.has(text)) seen.set(text, read());
+  return seen.get(text)!;
   function read(): string[] | null {
-    const s = isGroup(text) ? abbreviationStructure(text) : null;
+    const s = whole || isGroup(text) ? abbreviationStructure(text) : null;
     if (!s) return null;
     const holds = atomsIn(s);
     const has = atomsOfAll(longest);
@@ -1199,8 +1203,9 @@ function unitsRead(text: string, longest: readonly string[]): string[] | null {
     return from(0, holds);
   }
 }
-/** What `unitsRead` and `atomsOf` have answered (forgotten as the user's own change: `setUnits`). */
+/** What `unitsRead`, of a group and of anything read, and `atomsOf` have answered (forgotten as the user's own change: `setUnits`). */
 const UNITS_READ = new Map<string, string[] | null>();
+const WHOLE_READ = new Map<string, string[] | null>();
 const NAME_ATOMS = new Map<string, Atoms | null>();
 setUnits();
 
@@ -1432,13 +1437,14 @@ export function italicUnits(units: readonly string[]): boolean[] {
  * A label's runs for the drawing: the counts after an element, a group or a
  * parenthesis set as subscripts (CO2Me, CH(CH3)2), a prefix such as the t
  * of t-Bu and a stereodescriptor's R and S in italics, and a sign at its
- * end as a superscript charge (NMe3+: the 3 is the methyls' count).
+ * end as a superscript charge (NMe3+: the 3 is the methyls' count). Split
+ * into its units by `split`, what a parenthesis holds set by `held`.
  */
-export function labelRuns(text: string): TextRun[] {
+export function labelRuns(text: string, split: (text: string) => string[] = labelUnits, held: (text: string) => TextRun[] = labelRuns): TextRun[] {
   const charge = /[+−-]$/.exec(text);
   const body = charge && text.length > charge[0].length ? text.slice(0, -charge[0].length) : text;
-  const units = labelUnits(body);
-  const runs = unitRuns(units, italicUnits(units));
+  const units = split(body);
+  const runs = unitRuns(units, italicUnits(units), held);
   if (charge && body !== text) runs.push({ text: charge[0].replace("-", "−"), sup: true });
   return runs;
 }

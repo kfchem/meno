@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ARROW_CLEAR, ARROW_PAST_WORDS, arrowsWithWords, inArrowReach, captionLines, captionPlace, captionPlaceAt, captionPlaces, captionRuns, captionSet, captionWords, CAPTION_LINE, faceOf, keptWords, LIST_INDENT, listItem, marksAll, marksOf, MIDDLE_SHARE, oneFace, onArrowMiddle, restyled, stylesOf, withWordsNeed, wordsNeed, wordSpace } from "./captions";
+import { setCustomAbbreviations } from "./abbreviations";
 import { ACS_LABEL_SET, labelBox, placeLabel, runsPlaces, runsWidth } from "./layout2d";
 import { advanceIn } from "./labelFonts";
 import { ARIAL } from "./arial";
@@ -27,16 +28,51 @@ describe("a caption's words", () => {
     expect(shown("BF4-")).toBe("BF|_4|^−");
   });
 
-  it("set the bond of a metal and a group upright, whose letters a group's prefix would be: Sn-Bu", () => {
-    // (an element's symbol, a hyphen, a group by itself: the n of Sn, the i of Si, the s of Os and the t of Pt are the element's)
-    for (const word of ["Sn-Bu", "Si-Pr", "Os-Bu", "Pt-Bu", "Zn-Bu", "Ni-Pr", "Ti-Pr", "Sn-Ph", "Pd-Me"]) expect(shown(word)).toBe(word);
-    expect(shown("Pt-Bu2")).toBe("Pt-Bu|_2");
-    expect(shown("a Sn-Bu bond, (Sn-Bu)")).toBe("a Sn-Bu bond, (Sn-Bu)");
-    expect(shown("(Sn-Bu)2, (Pt-Bu2)Cl")).toBe("(Sn-Bu)|_2|, (Pt-Bu|_2|)Cl");
-    // (a group's own prefix, and an atom of one letter with a group after it, as ever)
+  it("set tin and silicon with a group upright, whatever stands behind and in whatever brackets: Sn-Bu3, Si-Pr", () => {
+    for (const word of ["Sn-Bu", "Si-Pr", "Sn-Ph", "(Sn-Bu)", "[Sn-Bu]", "(Sn-Bu+)", "(Si-Pr+)"]) expect(shown(word)).toBe(word);
+    expect(shown("Sn-Bu3, Si-Pr3")).toBe("Sn-Bu|_3|, Si-Pr|_3");
+    expect(shown("Sn-Bu2Cl2, Sn-Bu3Cl, Si-Pr3Cl")).toBe("Sn-Bu|_2|Cl|_2|, Sn-Bu|_3|Cl, Si-Pr|_3|Cl");
+    expect(shown("Sn-Bu2(OMe)2")).toBe("Sn-Bu|_2|(OMe)|_2");
+    expect(shown("[Sn-Bu2Cl2], (Sn-Bu2)Cl2")).toBe("[Sn-Bu|_2|Cl|_2|], (Sn-Bu|_2|)Cl|_2");
+    expect(shown("(Sn-Bu)2O, ((Sn-Bu)2O)2")).toBe("(Sn-Bu)|_2|O, ((Sn-Bu)|_2|O)|_2");
+    expect(shown("Sn-Bu+, (Sn-Bu)+")).toBe("Sn-Bu|^+|, (Sn-Bu)|^+");
+    // (behind another atom too: a stannane's or a silane's, no thiol's)
+    expect(shown("HSn-Bu3, HSi-Pr3, LiSi-Pr, KSi-Pr")).toBe("HSn-Bu|_3|, HSi-Pr|_3|, LiSi-Pr, KSi-Pr");
+    // (butyl on sulfur, isopropyl on oxygen, with a hyphen of their own; and a prefix behind tin or silicon)
+    expect(shown("S-n-Bu, S-i-Pr, O-i-Pr")).toBe("S-|/n/|-Bu, S-|/i/|-Pr, O-|/i/|-Pr");
+    expect(shown("Sn-n-Bu, Si-iPr3")).toBe("Sn-|/n/|-Bu, Si-iPr|_3");
+  });
+
+  it("set O, N, P and B with a prefixed group by the group: Os-Bu, Ni-Pr2, Np-Tol2, Bi-Pr2, Pt-Bu3", () => {
+    expect(shown("R = OMe, Ot-Bu, Os-Bu, Oi-Pr")).toBe("R = OMe, O|/t/|-Bu, O|/s/|-Bu, O|/i/|-Pr");
+    expect(shown("Ni-Pr2, Np-Tol2, Bi-Pr2, Pt-Bu2")).toBe("N|/i/|-Pr|_2|, N|/p/|-Tol|_2|, B|/i/|-Pr|_2|, P|/t/|-Bu|_2");
+    expect(shown("CONi-Pr2, COOs-Bu, CH2Os-Bu")).toBe("CON|/i/|-Pr|_2|, COO|/s/|-Bu, CH|_2|O|/s/|-Bu");
+    // (a molecule read whole: a phosphine, an amine, an alkoxide)
+    expect(shown("Pt-Bu3, HNi-Pr2, KOs-Bu")).toBe("P|/t/|-Bu|_3|, HN|/i/|-Pr|_2|, KO|/s/|-Bu");
+    // (in brackets, and in brackets within them)
+    expect(shown("Pd(Pt-Bu3)2, (Pt-Bu2)Cl")).toBe("Pd(P|/t/|-Bu|_3|)|_2|, (P|/t/|-Bu|_2|)Cl");
+    expect(shown("[Pd(Pt-Bu3)Br]2")).toBe("[Pd(P|/t/|-Bu|_3|)Br]|_2");
+    expect(shown("(Pd(Os-Bu)2)2")).toBe("(Pd(O|/s/|-Bu)|_2|)|_2");
+    // (what ends a sentence, or a bracket begun words before, is no part of the word)
+    expect(shown("(R = Os-Bu)")).toBe("(R = O|/s/|-Bu)");
+    expect(shown("R=Os-Bu, (X=Ni-Pr2)")).toBe("R=O|/s/|-Bu, (X=N|/i/|-Pr|_2|)");
+    expect(shown("with Ni-Pr2.")).toBe("with N|/i/|-Pr|_2|.");
+    // (a platinum or a nickel meant so: an en dash, or no hyphen)
+    expect(shown("Pt\u2013Bu, PtBu2, Ni\u2013Pr, NiPr2")).toBe("Pt\u2013Bu, PtBu|_2|, Ni\u2013Pr, NiPr|_2");
+    // (an element no prefix is read in, as ever; a group's own prefix; a prefix's letter that ends a word is none)
+    for (const word of ["Zn-Bu", "Mn-Bu", "In-Bu", "Co-Bu", "Cs-Bu", "Pd-Me", "N-Boc", "cis-Bu", "Trans-Bu"]) expect(shown(word)).toBe(word);
+    expect(shown("cis-PtCl2, Trans-PtCl2")).toBe("cis-PtCl|_2|, Trans-PtCl|_2");
+    expect(shown("As-Bu3, Bi-Pr3")).toBe("As-Bu|_3|, Bi-Pr|_3");
     expect(shown("n-Bu, i-Pr, s-Bu, t-Bu")).toBe("/n/|-Bu, |/i/|-Pr, |/s/|-Bu, |/t/|-Bu");
-    expect(shown("N-Boc")).toBe("N-Boc");
-    expect(shown("S-n-Bu, O-i-Pr")).toBe("S-|/n/|-Bu, O-|/i/|-Pr");
+  });
+
+  it("set tin with a group of the user's own upright, known only with its prefix", () => {
+    setCustomAbbreviations([{ label: "n-Xyl", smiles: "*CCCCCCCCCCC", name: "undecyl" }]);
+    try {
+      expect(["Sn-Xyl", "n-Xyl"].map(shown)).toEqual(["Sn-Xyl", "/n/|-Xyl"]);
+    } finally {
+      setCustomAbbreviations([]);
+    }
   });
 
   it("keep a name's digits as typed: only a word of element symbols and groups Meno knows is a formula", () => {
