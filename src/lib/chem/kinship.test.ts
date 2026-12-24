@@ -115,6 +115,7 @@ describe("whether two sequences are more alike than chance makes them", () => {
       ["a linker between two others", "protein", 109, (next) => drawn(next, 40, LETTERS) + drawn(next, 60, "GGGGS") + drawn(next, 40, LETTERS), "repeats"],
       ["a coil whose sevens begin anew, each time after another length", "protein", 134, (next) => times(4, () => drawn(next, 30 + Math.floor(next() * 9), ...HEPTAD)), "repeats"],
       ["the same, told by its parts' sevens and not by its own longer period", "protein", 212, (next) => times(4, () => drawn(next, 30 + Math.floor(next() * 9), ...HEPTAD)), "repeats"],
+      ["a coil of 700, of which 300 are put in other orders", "protein", 270, (next) => drawn(next, 700, ...HEPTAD), "repeats"],
       ["a collagen behind a hundred others, its end no tag", "protein", 114, (next) => drawn(next, 100, LETTERS) + drawn(next, 90, "G", "PPPPPPPPAAEK", "PPPPPPPPAAEK"), "repeats"],
       ["a coil in elevens", "protein", 129, (next) => drawn(next, 34, "LLLA", "EKA", "EKA", "LLA", "EKA", "EKR", "KEA", "LLA", "EKA", "KEA", "EKR"), "repeats"],
       ["ten residues of four kinds", "protein", 148, (next) => drawn(next, 10, "LLLA", "EKA", "EKA", "LLLA", "EEK", "KEA", "KKE"), "short"],
