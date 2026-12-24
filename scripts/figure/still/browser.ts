@@ -129,8 +129,16 @@ export function foundBrowser(
 /** What to say where no browser is found. */
 export const NO_BROWSER = `No Chromium-family browser was found: set ${BROWSER_VARIABLE} to the path of one (Google Chrome, Chromium, Microsoft Edge).`;
 
-/** A page in the browser: an expression evaluated in it, its value given back. */
-export type Page = { evaluate<T>(expression: string): Promise<T> };
+/**
+ * A page in the browser: an expression evaluated in it, its value given
+ * back; a command of the DevTools protocol sent to it (`send`: a key, the
+ * pointer); and its events heard (`on`: what it says in its console).
+ */
+export type Page = {
+  evaluate<T>(expression: string): Promise<T>;
+  send<T>(method: string, params?: object): Promise<T>;
+  on(method: string, heard: (params: unknown) => void): void;
+};
 
 /**
  * `withPage` given a page of the browser at `path` opened at `url`, once
@@ -163,6 +171,8 @@ export async function withBrowserPage<T>(path: string, url: string, ready: strin
           if (r.exceptionDetails) throw new Error(`the page: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`);
           return r.result.value as V;
         },
+        send: <V>(method: string, params: object = {}) => cdp.send<V>(method, params, sessionId),
+        on: (method, heard) => cdp.on(method, sessionId, heard),
       };
       // (the page loaded and its module run)
       const until = Date.now() + 60_000;
@@ -287,8 +297,10 @@ function devtools(child: ChildProcess): Promise<WebSocket> {
 function protocol(socket: WebSocket) {
   let next = 1;
   const waiting = new Map<number, { done: (v: unknown) => void; failed: (e: Error) => void }>();
+  const hearing: { method: string; sessionId: string; heard: (params: unknown) => void }[] = [];
   socket.onmessage = (e) => {
-    const m = JSON.parse(String(e.data)) as { id?: number; result?: unknown; error?: { message: string } };
+    const m = JSON.parse(String(e.data)) as { id?: number; result?: unknown; error?: { message: string }; method?: string; params?: unknown; sessionId?: string };
+    if (m.method) for (const h of hearing) if (h.method === m.method && h.sessionId === m.sessionId) h.heard(m.params);
     const w = m.id != null ? waiting.get(m.id) : undefined;
     if (!w) return;
     waiting.delete(m.id!);
@@ -300,6 +312,9 @@ function protocol(socket: WebSocket) {
     waiting.clear();
   };
   return {
+    on(method: string, sessionId: string, heard: (params: unknown) => void): void {
+      hearing.push({ method, sessionId, heard });
+    },
     send<T>(method: string, params: object, sessionId?: string): Promise<T> {
       const id = next++;
       socket.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));

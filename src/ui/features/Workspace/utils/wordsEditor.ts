@@ -109,6 +109,20 @@ export class WordsEditor implements FieldHost {
     this.sel = caretAt(text.length);
   }
 
+  /** These words again, to be written on elsewhere: as they are, with their caret and what can be undone of them. */
+  again(): WordsEditor {
+    const on = new WordsEditor(this.text);
+    on.styles = this.styles;
+    on.sel = this.sel;
+    on.pending = this.pending;
+    on.declined = this.declined;
+    on.undone = [...this.undone];
+    on.redone = [...this.redone];
+    // (the word last typed not ended yet)
+    on.typedTo = this.typedTo;
+    return on;
+  }
+
   /** The letters' marks, as a caption keeps them. */
   marks(): WordsMark[] {
     return marksOf(this.styles);

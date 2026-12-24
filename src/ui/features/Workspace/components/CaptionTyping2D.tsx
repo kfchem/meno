@@ -90,7 +90,8 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
   const [, setTick] = useState(0);
   // (its words as they were, or none: written in their own editor until they are kept)
   const [ed] = useState(() => {
-    const e = new WordsEditor(caption?.text ?? "", caption?.marks);
+    // (saved as they were being written: written on as they were)
+    const e = edit.words ?? new WordsEditor(caption?.text ?? "", caption?.marks);
     e.smart = () => useAppSettings.getState().words.smart;
     return e;
   });
@@ -226,6 +227,18 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
   };
   const finishing = useRef(finish);
   finishing.current = finish;
+  /** The workspace saved with the keys in them (./pageField `saved`): kept as leaving them keeps them, and written on as they were - nothing of them, not even a space at their end, taken from under the caret. */
+  const saved = () => {
+    // (new ones, none typed yet: nothing to keep)
+    if (edit.id == null && !ed.text.trim()) return;
+    const on = ed.again();
+    finish(true);
+    const s = store.getState();
+    const c = s.captionEdit ? undefined : s.captions.find((o) => o.id === s.captionLeft?.id && s.captionLeft.n === n);
+    if (c) s.setCaptionEdit({ id: c.id, at: { x: c.x, y: c.y }, words: on });
+  };
+  const saving = useRef(saved);
+  saving.current = saved;
   // a size larger or smaller, through the steps a size goes up and down by - from the labels' where it has none of its own
   const resize = (dir: 1 | -1) => {
     const label = opts.pointPx ? opts.fontPx / opts.pointPx : 10;
@@ -269,7 +282,7 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
   // the field: made as the words are written, given the keys, laid at the caret - gone with them
   useLayoutEffect(() => {
     if (left) return;
-    const { field: f, dispose } = pageField(gl.domElement, ed, { label: "Text", lines: true, keep: () => finishing.current(true), letGo: () => finishing.current(false), key: (e) => keyed.current(e) });
+    const { field: f, dispose } = pageField(gl.domElement, ed, { label: "Text", lines: true, keep: () => finishing.current(true), letGo: () => finishing.current(false), saved: () => saving.current(), key: (e) => keyed.current(e) });
     field.current = f;
     // (opened by a press among the words: the caret there - or, the press dragged on, what it selects)
     const press = edit.press;
@@ -346,7 +359,7 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
       {/* lit round, as words under the pointer are */}
       <mesh position={[at.x, at.y, 0.04]} renderOrder={5}>
         <planeGeometry args={[2 * (lit.halfW + margin), 2 * (lit.halfH + margin)]} />
-        <meshBasicMaterial ref={light} color={COLORS.highlight} transparent opacity={0} depthTest={false} depthWrite={false} toneMapped={false} />
+        <meshBasicMaterial ref={light} color={COLORS.highlight} transparent opacity={edit.words ? LIT : 0} depthTest={false} depthWrite={false} toneMapped={false} />
       </mesh>
       {/* (the type, made as it is first needed, waited for by what draws it: not by the field, which would be taken away meanwhile, and the keys with it) */}
       <group position={[at.x, at.y, 0]}>

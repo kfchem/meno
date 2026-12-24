@@ -9,7 +9,6 @@ import type { WorkspaceDocument } from "../document";
 import { grow, ONLY_RINGS_FUSE, putGrown, type GrowEdit, type GrowOn } from "../utils/grow";
 import { readsOtherwise, readHolding, type Changed, type PageCalls, type Planned } from "./change";
 import { no, withArrowsGone } from "./deleteMoveTurn";
-import { OUTSIDE_TOO } from "./reach";
 import { inScope, seenId, structureHolding, type Scope } from "./scope";
 import { NO_SUCH, structureRead } from "./tools";
 import { triedNow } from "../../../tried";
@@ -26,7 +25,7 @@ export type GrowPlan = { name: string; on: GrowOn; at: number; edit: GrowEdit };
 /**
  * `grow` checked against the page and the scope as they are now: an atom or a bond of a structure in scope - an atom's drawn H's
  * are none - and what grows on it, as the field reads it typed there (utils/grow `grow`). Refused in the field's own words where the
- * field refuses it; and where a ring fused would close on an atom outside the conversation's reach.
+ * field refuses it. (It is joined to that structure alone, so to nothing outside the conversation's reach.)
  */
 export function planGrow(page: WorkspaceDocument, scope: Scope, args: Record<string, unknown>): Planned<GrowPlan> {
   const name = String(args.id);
@@ -59,16 +58,14 @@ export function planGrow(page: WorkspaceDocument, scope: Scope, args: Record<str
     if (!grown.reading) return no(grown.why.replace(/\.$/, ""), `Give ${GROUP_KINDS}`, GROW_EXAMPLE);
     return { ok: false, why: `${grown.why}: nothing was changed` };
   }
-  // (a ring that closes on an atom drawn already - one of another structure - outside the conversation's reach: never)
-  if ("ring" in grown.edit && grown.edit.ring.bonds.some((b) => [b.a, b.b].some((end) => "id" in end && !held(end.id)))) return { ok: false, why: OUTSIDE_TOO };
   return { ok: true, plan: { name, on, at, edit: grown.edit } };
 }
 
 /**
- * The group or ring grown through the page's own calls, as the field grows it: the structure by name as it is now - its name kept,
- * or the name it has now where the ring joined it to another - its SMILES and its mapped SMILES, ready for the next; the new atoms'
- * names; what reads otherwise of the atoms that were there; and the arrows between atoms that went with an H it took the place of.
- * Lit till kept or discarded: the new atoms and bonds, and the atoms drawn already that they are bonded to.
+ * The group or ring grown through the page's own calls, as the field grows it: the structure by its name, which it keeps - its
+ * SMILES and its mapped SMILES as they are now, ready for the next; the new atoms' names; what reads otherwise of the atoms that were
+ * there; and the arrows between atoms that went with an H it took the place of. Lit till kept or discarded: the new atoms and bonds,
+ * and the atoms drawn already that they are bonded to.
  */
 export function makeGrow(d: () => WorkspaceDocument, calls: PageCalls, scope: Scope, p: GrowPlan): Changed {
   const before = d();
@@ -86,12 +83,11 @@ export function makeGrow(d: () => WorkspaceDocument, calls: PageCalls, scope: Sc
   if (triedNow()) return { ok: true, value: {}, lit };
   const s1 = inScope(after, scope);
   const id = structureHolding(s1, p.at);
-  const was = read0?.ref;
   const now = id === undefined ? null : structureRead(after, id, s1.structureAtoms.get(id)!, s1);
   return withArrowsGone(before, after, scope, {
     ok: true,
     value: {
-      ...(now ? { id: seenId("structure", id!), ...(was && was !== now.ref ? { was } : {}), smiles: now.smiles, mappedSmiles: now.mappedSmiles } : {}),
+      ...(now ? { id: seenId("structure", id!), smiles: now.smiles, mappedSmiles: now.mappedSmiles } : {}),
       added: atoms.map((a) => refText({ atom: a })),
       ...readsOtherwise(read0, now),
     },
