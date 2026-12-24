@@ -120,6 +120,81 @@ describe("a conversation's connection through a model's plugin", () => {
   });
 });
 
+describe("a request stopped before it went out", () => {
+  /** A connection held at `at` - the person's answer, or its worker's start - till `go`; what went out by it, and how often its worker was stopped. */
+  function heldAt(at: "consent" | "start") {
+    let go!: () => void;
+    const gate = new Promise<void>((r) => (go = r));
+    const out: string[] = [];
+    const seen = { asked: 0, taken: 0, stopped: 0 };
+    let granted = at === "start";
+    const worker = {
+      chem: {
+        request: async (_op: string, args: { said: { text: string }[] }) => {
+          out.push(args.said[0].text);
+          return { text: `To: ${args.said[0].text}` };
+        },
+      },
+    } as unknown as PluginWorker;
+    const s: ModelSteps = {
+      ask: async (_r, signal) => {
+        if (granted) return true;
+        seen.asked++;
+        signal.addEventListener("abort", () => seen.taken++);
+        await gate;
+        return (granted = true);
+      },
+      allowed: () => granted,
+      worker: async () => {
+        if (at === "start") await gate;
+        return worker;
+      },
+      running: () => false,
+      stop: async () => void seen.stopped++,
+      options: () => ({}),
+    };
+    return { c: modelConnection(plugin, s), go, out, seen };
+  }
+  const saying = (text: string) => ({ ...request, said: [{ by: "person" as const, text, at: 1 }] });
+
+  it.each(["consent", "start"] as const)("ends at once in the words given, and never goes out - held at the %s", async (at) => {
+    const t = heldAt(at);
+    const went = vi.fn();
+    const sent = t.c.send(saying("first"), undefined, went);
+    await Promise.resolve();
+    t.c.stop!("Stopped, as asked");
+    // (at once: the yes, or the worker, not waited for)
+    await expect(sent).rejects.toThrow("Stopped, as asked");
+    t.go();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(t.out).toEqual([]);
+    expect(went).not.toHaveBeenCalled();
+    // (its question taken back; its worker, starting or never asked for, left as it is)
+    expect(t.seen).toEqual({ asked: at === "consent" ? 1 : 0, taken: at === "consent" ? 1 : 0, stopped: 0 });
+  });
+
+  it.each(["consent", "start"] as const)("lets the next message go at once, as its own and once - held at the %s", async (at) => {
+    const t = heldAt(at);
+    const first = t.c.send(saying("first")).catch((e: Error) => e.message);
+    await Promise.resolve();
+    t.c.stop!("Stopped, as asked");
+    expect(await first).toBe("Stopped, as asked");
+    const second = t.c.send(saying("second"));
+    t.go();
+    expect(await second).toEqual({ text: "To: second" });
+    expect(t.out).toEqual(["second"]);
+  });
+
+  it("says it went as it goes: after the yes and the start, before the reply", async () => {
+    const t = steps({ yes: true });
+    await modelConnection(plugin, t.s).send(request, undefined, () => t.done.push("went"));
+    expect(t.done.slice(-3)).toEqual(["worker", "went", `ask converse ${REPLY_MS}`]);
+    const no = steps({ yes: false });
+    await modelConnection(plugin, no.s).send(request, undefined, () => no.done.push("went")).catch(() => undefined);
+    expect(no.done).not.toContain("went");
+  });
+});
+
 describe("a model's plugin's answer, read strictly", () => {
   it("takes its words as they are - HTML or a picture's markdown left as text - and its calls, each with its arguments as an object", () => {
     expect(replyOf({ text: "<img src=x onerror=alert(1)> ![a](http://x/y.png)" })).toEqual({ text: "<img src=x onerror=alert(1)> ![a](http://x/y.png)" });

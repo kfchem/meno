@@ -8,13 +8,21 @@ import { create } from "zustand";
 
 /**
  * How a set of a PDF's compounds stands as it fills: its PDF; how many pages have been read, of how many, and whether they are being
- * read now; how many numbered structures could not be read, and on which pages.
+ * read now; how many numbered structures could not be read, and on which pages; and the page of each figure read that is a picture,
+ * whose structures are not taken.
  */
-export type CompoundFill = { sha256: string; pdf: number; read: number; of: number; reading: boolean; unread: { label: string; page: number }[] };
+export type CompoundFill = { sha256: string; pdf: number; read: number; of: number; reading: boolean; unread: { label: string; page: number }[]; pictures: number[] };
 
 /** What a set's table head says of its PDF being read: the page it is on, while its pages are being read - nothing once none is left to read, a page that could not be read included. */
 export const fillReading = (fill: CompoundFill | undefined): string | null =>
   fill?.reading && fill.read < fill.of ? `reading p. ${Math.min(fill.read + 1, fill.of)} of ${fill.of}` : null;
+
+/** What a set's table head says of the figures that are pictures, which gives none of their structures - and, resting on it, their pages: nothing where there is none. */
+export function fillPictures(fill: CompoundFill | undefined): { said: string; pages: string } | null {
+  const n = fill?.pictures.length ?? 0;
+  if (!n) return null;
+  return { said: `${n.toLocaleString("en-US")} ${n === 1 ? "figure is a picture" : "figures are pictures"}`, pages: [...new Set(fill!.pictures.map((p) => `p. ${p + 1}`))].join(", ") };
+}
 
 /** Each set of a PDF's compounds filling - or filled - this session, by its workspace and id (`fillKey`). */
 export const useCompoundFills = create<{ fills: Record<string, CompoundFill> }>(() => ({ fills: {} }));

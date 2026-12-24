@@ -176,7 +176,7 @@ describe("turned by a conversation", () => {
       set({ id: "molecule:1", turn: { first: "yes" } }),
     );
     const form = '{"x": 0, "y": 90, "z": 0} - degrees about the page\'s axes - or {"first": true}: {"command": "set", "id": "molecule:3", "turn": {"y": 90}}';
-    expect(answers(p)).toEqual([`Say how far to turn it: ${form}`, `"y" is a number of degrees from -360 to 360: ${form}`, `"turn" takes "x", "y", "z" and "first": ${form}`, "molecule:1 is turned so already: nothing was changed", `"first" is true or false: ${form}`]);
+    expect(answers(p)).toEqual([`Say how far to turn it: ${form}`, `"y" is a number of degrees from -360 to 360: ${form}`, `"turn" takes "x", "y", "z" and "first": ${form}`, "The molecule is turned so already: nothing was changed", `"first" is true or false: ${form}`]);
     expect(pageOf(p.doc.getState())).toEqual(pageOf(was));
     expect(p.view().turns3d[1]).toBeUndefined();
   });
@@ -213,9 +213,9 @@ describe("another frame shown by a conversation", () => {
     const p = page();
     await sent(p, set({ id: "molecule:2", show: 4 }), set({ id: "molecule:1", show: 2 }), set({ id: "molecule:2", show: 1 }), set({ id: "molecule:2", show: 0 }));
     expect(answers(p)).toEqual([
-      'molecule:2 has 3 frames: give one from 1 to 3, as {"command": "set", "id": "molecule:3", "show": 2}',
-      "molecule:1 has one frame: there is no other to show",
-      "molecule:2 shows frame 1 already: nothing was changed",
+      'The molecule has 3 frames: give one from 1 to 3, as {"command": "set", "id": "molecule:3", "show": 2}',
+      "The molecule has one frame: there is no other to show",
+      "The molecule shows frame 1 already: nothing was changed",
       expect.stringMatching(/^"show" is/),
     ]);
   });
@@ -316,14 +316,14 @@ describe("measured by a conversation", () => {
       set({ id: "molecule:1", measure: [1] }),
     );
     expect(answers(p)).toEqual([
-      "molecule:1 has 4 atoms: number them from 1 to 4, as read lists them",
+      'The molecule has 4 atoms. Number them from 1 to 4, as read lists them: {"command": "set", "id": "molecule:3", "measure": [1, 2, 3, 4], "value": 180}',
       'Name each atom once: {"command": "set", "id": "molecule:3", "measure": [1, 2, 3, 4], "value": 180}',
-      "That distance of molecule:1 is measured already: nothing was changed",
+      "That distance is measured already: nothing was changed",
       "A distance is set from 0.5 to 20 angstroms",
       "An angle is set from 1 to 179 degrees",
       'That torsion angle cannot be set: the bond it turns about is in a ring. It can be measured: leave "value" out',
       'That torsion angle cannot be set: its middle two atoms are not bonded. It can be measured: leave "value" out',
-      "That distance of molecule:1 is 1.5 already: nothing was changed",
+      "That distance is 1.5 already: nothing was changed",
       'Only a measurement is set to a value: give its atoms with it, {"command": "set", "id": "molecule:3", "measure": [1, 2], "value": 1.5}',
       '"measure" is a list of at most 4, each a whole number - Its atoms by number from 1, in the order read lists them: {"command": "set", "id": "molecule:3", "measure": [1, 2, 3, 4], "value": 180}',
     ]);
@@ -353,6 +353,6 @@ describe("what is not the conversation's", () => {
   it("a turn or a frame is set on a molecule in 3D only", async () => {
     const p = page();
     await sent(p, set({ id: "step:1", turn: { y: 90 } }), set({ id: "atom:1", show: 2 }));
-    expect(answers(p)).toEqual(['"turn" is set on a molecule in 3D: name one, as molecule:3', expect.any(String)]);
+    expect(answers(p)).toEqual(['"turn" is set on a molecule in 3D. Name one as list names it: {"command": "set", "id": "molecule:3", "turn": {"y": 90}}', expect.any(String)]);
   });
 });

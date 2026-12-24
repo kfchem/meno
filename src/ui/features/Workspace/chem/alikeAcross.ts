@@ -18,7 +18,7 @@ import type { Arrow, Model, Plus } from "../store/types";
 import { mapShows, mapStanding, reactionOf } from "./atomMap";
 import { readAs, wedgesExchanged } from "./drawing";
 import { nextFree } from "./engineLayout";
-import { heldInDepth, middleOf, nearestWay, placesAfter, relayoutTurned } from "./wayRound";
+import { heldInDepth, middleOf, nearestWay, placesAfter, relayoutTurned, whereItLay } from "./wayRound";
 
 type Pt = { x: number; y: number };
 
@@ -226,7 +226,7 @@ export function drawnAlike(steps: readonly MappedStep[], laid: readonly Laid[], 
         continue;
       }
       const over = way.over ? relayoutTurnedOver(done.part, changes[i]!) : changes[i]!;
-      changes[i] = way.angle ? relayoutTurned(done.part, over, way.angle) : over;
+      changes[i] = whereItLay(done.part, way.angle ? relayoutTurned(done.part, over, way.angle) : over);
     }
   }
   return { changes, notAlike: said.size ? { said: [...said].join(" "), atoms: [...about] } : null };
