@@ -680,7 +680,7 @@ export type Molecule3D = {
   wholeWithoutH?: true;
   /**
    * The hydrogens its file left out, added - each part's (all of it; for a
-   * PDB entry, a ligand's), by its atoms then: as the chemist chose how it
+   * PDB entry, a ligand's, or its chains'), by its atoms then: as the chemist chose how it
    * is protonated ("chosen"), or as the CCD defines them ("dictionary").
    * Said over it, as they were not in its file (utils/completeness).
    */
@@ -689,8 +689,8 @@ export type Molecule3D = {
   ligandOrders?: Record<number, "assigned" | "dictionary" | "estimated">;
   /** The atoms of a PDB entry's ligands whose bonds' orders are still unknown, where others' were found. */
   unknownOrders?: number[];
-  /** A PDB entry's chains' bond orders, given residue by residue from the Chemical Component Dictionary: every residue of its chains'. */
-  chainOrders?: "dictionary";
+  /** A PDB entry's chains' bond orders, given residue by residue - every residue of its chains': from the Chemical Component Dictionary, or with their hydrogens as the chemist chose them (chem/chainProtonation). */
+  chainOrders?: "dictionary" | "chosen";
   /** How many of its file's frames were left out as it was read - cut short, or with an atom whose place does not read: said over it (utils/completeness `leftOutMark`). */
   framesLeftOut?: number;
   /** How many of its atoms stood in one place with another as it was read - a damaged file, or none of a molecule's: said over it (utils/completeness `TOGETHER_MARK`). */

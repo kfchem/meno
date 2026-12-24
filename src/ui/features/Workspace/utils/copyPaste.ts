@@ -927,7 +927,7 @@ export function readCarried3D(given: unknown): Carried3D | null {
     ...(biopolymer ? { biopolymer } : {}),
     ...(Object.keys(chainsDrawn).length ? { chainsDrawn } : {}),
     ...(bondOrders ? { bondOrders } : {}),
-    ...(m.chainOrders === "dictionary" ? { chainOrders: "dictionary" as const } : {}),
+    ...(m.chainOrders === "dictionary" || m.chainOrders === "chosen" ? { chainOrders: m.chainOrders } : {}),
     ...(m.wholeWithoutH === true ? { wholeWithoutH: true as const } : {}),
     ...(unknownOrders.length ? { unknownOrders } : {}),
     ...(hydrogensAddedOf(m.hydrogensAdded, n) ? { hydrogensAdded: hydrogensAddedOf(m.hydrogensAdded, n) } : {}),
