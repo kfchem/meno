@@ -78,41 +78,6 @@ async function tabOf(doc: ReturnType<typeof createWorkspaceDocument>): Promise<{
   return { files: () => held.files!, named };
 }
 
-describe("Save after Save As", () => {
-  it("writes in place, the dialog not asked again, for a workspace opened through the file input", async () => {
-    const doc = createWorkspaceDocument();
-    const store = storeOf(doc);
-    const tab = await tabOf(doc);
-    // (opened through the page's file input: its name, and no path)
-    store.getState().markOpenedOver("run.meno");
-    store.getState().addAtom(0, 0, "C");
-    io.picked = "C:\\Users\\me\\Documents\\run.meno";
-    await act(async () => void (await tab.files().saveAs()));
-    expect(io.asked).toEqual(["run.meno"]);
-    expect(io.written).toEqual([io.picked]);
-    expect(store.getState().savedPath).toBe(io.picked);
-    expect(tab.named).toEqual(["run.meno"]);
-    // (changed, and saved: where Save As saved it, nothing asked)
-    store.getState().addAtom(1.5, 0, "C");
-    await act(async () => void (await tab.files().save()));
-    expect(io.asked).toHaveLength(1);
-    expect(io.written).toEqual([io.picked, io.picked]);
-  });
-
-  it("writes in place where the name was given without its extension", async () => {
-    const doc = createWorkspaceDocument();
-    const store = storeOf(doc);
-    const tab = await tabOf(doc);
-    store.getState().markOpenedOver("scan.meno");
-    store.getState().addAtom(0, 0, "C");
-    io.picked = "C:\\Users\\me\\Documents\\run";
-    await act(async () => void (await tab.files().saveAs()));
-    await act(async () => void (await tab.files().save()));
-    expect(io.asked).toHaveLength(1);
-    expect(io.written).toEqual(["C:\\Users\\me\\Documents\\run.meno", "C:\\Users\\me\\Documents\\run.meno"]);
-  });
-});
-
 describe("a workspace's save, as Meno's closing knows of it", () => {
   it("is being written, its tab's, from before it is packed until it is over - not while the chemist says where", async () => {
     const doc = createWorkspaceDocument();
@@ -163,5 +128,40 @@ describe("a workspace's save, as Meno's closing knows of it", () => {
     await act(async () => void (await tab.files().saveAs()));
     expect(await ended).toEqual({ how: "lost", name: "run.meno", tab: "t" });
     expect(tab.files().error).toBe("Save failed: the disk is full");
+  });
+});
+
+describe("Save after Save As", () => {
+  it("writes in place, the dialog not asked again, for a workspace opened through the file input", async () => {
+    const doc = createWorkspaceDocument();
+    const store = storeOf(doc);
+    const tab = await tabOf(doc);
+    // (opened through the page's file input: its name, and no path)
+    store.getState().markOpenedOver("run.meno");
+    store.getState().addAtom(0, 0, "C");
+    io.picked = "C:\\Users\\me\\Documents\\run.meno";
+    await act(async () => void (await tab.files().saveAs()));
+    expect(io.asked).toEqual(["run.meno"]);
+    expect(io.written).toEqual([io.picked]);
+    expect(store.getState().savedPath).toBe(io.picked);
+    expect(tab.named).toEqual(["run.meno"]);
+    // (changed, and saved: where Save As saved it, nothing asked)
+    store.getState().addAtom(1.5, 0, "C");
+    await act(async () => void (await tab.files().save()));
+    expect(io.asked).toHaveLength(1);
+    expect(io.written).toEqual([io.picked, io.picked]);
+  });
+
+  it("writes in place where the name was given without its extension", async () => {
+    const doc = createWorkspaceDocument();
+    const store = storeOf(doc);
+    const tab = await tabOf(doc);
+    store.getState().markOpenedOver("scan.meno");
+    store.getState().addAtom(0, 0, "C");
+    io.picked = "C:\\Users\\me\\Documents\\run";
+    await act(async () => void (await tab.files().saveAs()));
+    await act(async () => void (await tab.files().save()));
+    expect(io.asked).toHaveLength(1);
+    expect(io.written).toEqual(["C:\\Users\\me\\Documents\\run.meno", "C:\\Users\\me\\Documents\\run.meno"]);
   });
 });
