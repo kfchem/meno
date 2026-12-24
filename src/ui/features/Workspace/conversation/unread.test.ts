@@ -140,4 +140,20 @@ describe("changes in a turn, May read off", () => {
     await q.send([{ text: "Yes." }]);
     expect(q.told(2)).toEqual([q.rows()[0].answer]);
   });
+
+  it("a turn that failed is told to have stopped, not over what, which may name what is there; the card says it", async () => {
+    const p = page(false);
+    // (the page's own call failing, in words of what is there)
+    const { addPlus } = p.store.getState();
+    p.store.setState({ addPlus: () => { throw new Error("no room beside the Br"); } });
+    await p.send([{ text: "", calls: [{ tool: "put", args: { what: "plus" } }] }]);
+    p.store.setState({ addPlus });
+    const words = (k: number) => p.requests[k].said.flatMap((s) => (s.by === "meno" ? [s.text] : []));
+    expect(p.doc.getState().conversations![0].said.flatMap((s) => (s.by === "meno" ? [s.text] : []))).toEqual(["The turn stopped: no room beside the Br"]);
+    await p.send([{ text: "Yes." }]);
+    expect(words(1)).toEqual(["The turn stopped"]);
+    p.store.getState().updateConversation(1, { rights: { read: true } });
+    await p.send([{ text: "Yes." }]);
+    expect(words(2)).toEqual(["The turn stopped: no room beside the Br"]);
+  });
 });
