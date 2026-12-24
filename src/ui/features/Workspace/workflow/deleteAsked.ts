@@ -4,7 +4,6 @@
  * molecules a set holds itself (./leaves: which are asked about): what
  * goes, in the chemist's words.
  */
-import type { WorkspaceDocument } from "../document";
 import { selectedOf } from "../store/slices/selectionSlice";
 import type { EditorState, WorkflowStep } from "../store/types";
 import { gaveOf, namesOf } from "./earlierRuns";

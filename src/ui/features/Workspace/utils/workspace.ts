@@ -20,7 +20,7 @@ import { fillsAmong } from "./rings";
 import { styleOf, type StyleChoice } from "../../../../lib/chem/style";
 import { POINT, pointFor } from "../../../../lib/pdf/layout";
 import { acceptWorkspace3d, type Workspace3D } from "../../../../lib/chem/workspaceStyle3d";
-import type { Carried3D, Drawn, EditorState, Member, Molecule3D, PdfItem, PictureItem, TextOf } from "../store/types";
+import type { Carried3D, Drawn, EditorState, Member, Molecule3D, PdfItem, PictureItem, PictureKept, TextOf, WorkflowStep } from "../store/types";
 import { collectionHash, setMembers } from "../workflow/entries";
 import { shownIn } from "../workflow/heldView";
 import { pdfBytes } from "../../../../lib/pdf/reader";
@@ -39,6 +39,7 @@ import type { Appended } from "../../../../lib/io/writeDocument";
 import { markNotHad } from "../../../../lib/doc/notHad";
 import { sha256Hex } from "../../../../lib/binary/sha256";
 import type { CalcSource } from "../../../../lib/calc/output";
+import { picturesKept } from "../workflow/runGave";
 import { JOB, readWorkflow, type SavedWorkflow } from "../workflow/saved";
 import { jobFilesNamed, jobFilesNotHadSaid, withKeptJobs, type JobsKept, type Piece } from "../workflow/keptJobs";
 import { withEnding } from "../../../../lib/io/beside";
@@ -262,6 +263,9 @@ export type KeptWays = {
 /** A file a workspace keeps, as a save asks for it: what the file lists of it, where it may be, and how the page has its bytes - read only where Meno finds it nowhere. */
 type Wanted = KeptName & { asked: AskedKeptFile; bytes: () => Promise<Uint8Array | null> };
 
+/** The pictures a workspace has: those on its page, and those an earlier run a step keeps gave (workflow/runGave), which *Show* puts back there. */
+const picturesIn = (onPage: readonly PictureItem[] | undefined, steps: readonly WorkflowStep[] | undefined): PictureKept[] => [...(onPage ?? []), ...picturesKept(steps)];
+
 /** Where nothing finds the files: outside Meno's app, as in a test given none. */
 const NOWHERE: typeof keptFilesWhere = async (_t, _s, _p, asked) => ({ found: asked.map(() => null), holds: false });
 
@@ -307,7 +311,7 @@ export async function workspaceFile(state: Saved & { savedPath?: string | null }
   }
   for (const t of state.textsLost ?? []) want({ sha256: t.sha256, name: t.name, media: "text/plain", asked: { sha256: t.sha256 }, bytes: () => outputBytes(t) });
   for (const p of state.pdfs ?? []) want({ sha256: p.sha256, name: p.name, media: "application/pdf", asked: { sha256: p.sha256, pdf: true }, bytes: () => pdfHeld(p.sha256) });
-  for (const p of state.pictures ?? []) {
+  for (const p of picturesIn(state.pictures, state.steps)) {
     want({ sha256: p.sha256, name: p.name, media: p.media, asked: { sha256: p.sha256 }, bytes: async () => pictureBytesNow(p.sha256) });
     // (a film on a transparent background: its film with transparency beside it, once)
     if (p.forSlides) want({ sha256: p.forSlides, name: withEnding(p.name, "mov"), media: FILM_FOR_SLIDES, asked: { sha256: p.forSlides }, bytes: async () => pictureBytesNow(p.forSlides!) });
@@ -393,7 +397,7 @@ export async function readKept(ws: Workspace): Promise<{ ws: Workspace; missing:
   const read = await Promise.all(ws.texts.map(async (t) => ({ ...t, text: t.text ?? (await heldOutput(t.sha256))?.text })));
   return {
     ws: { ...ws, texts: read },
-    missing: [...read.filter((t) => t.text == null).map((t) => t.name), ...picturesNotHad(ws.drawn.pictures ?? [])],
+    missing: [...read.filter((t) => t.text == null).map((t) => t.name), ...picturesNotHad(picturesIn(ws.drawn.pictures, ws.workflow?.steps))],
   };
 }
 
@@ -423,12 +427,13 @@ export function keptNamedIn(text: string): KeptName[] {
   const ws = readWorkspace(text);
   if (!ws) return [];
   const sources = (ws.drawn.molecules3d ?? []).flatMap((m) => [m.calc?.source, m.calc?.wavefunction].filter((s): s is CalcSource => !!s));
+  const pictures = picturesIn(ws.drawn.pictures, ws.workflow?.steps);
   return [
     ...sources.map((s) => ({ sha256: s.sha256, name: s.name, ...(s.kind ? { kind: s.kind } : {}), media: "text/plain" })),
     ...ws.texts.map((t) => ({ sha256: t.sha256, name: t.name, media: "text/plain" })),
     ...ws.pdfs.map((p) => ({ sha256: p.sha256, name: p.name, media: "application/pdf" })),
-    ...(ws.drawn.pictures ?? []).map((p) => ({ sha256: p.sha256, name: p.name, media: p.media })),
-    ...(ws.drawn.pictures ?? []).flatMap((p) => (p.forSlides ? [{ sha256: p.forSlides, name: withEnding(p.name, "mov"), media: FILM_FOR_SLIDES }] : [])),
+    ...pictures.map((p) => ({ sha256: p.sha256, name: p.name, media: p.media })),
+    ...pictures.flatMap((p) => (p.forSlides ? [{ sha256: p.forSlides, name: withEnding(p.name, "mov"), media: FILM_FOR_SLIDES }] : [])),
   ];
 }
 

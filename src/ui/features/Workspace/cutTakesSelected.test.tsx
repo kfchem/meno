@@ -15,8 +15,9 @@ import { cutLands } from "./utils/cutLands";
 import { linkOf } from "./utils/drawnLink";
 import { partTaken } from "./utils/partTaken";
 import { setMolecules } from "./workflow/entries";
-import { withStepRuns } from "./workflow/model";
+import { setRan, withStepRuns } from "./workflow/model";
 import { partsOf } from "./workflow/parts";
+import { keepRun } from "./workflow/run";
 import { runRows } from "./workflow/runRows";
 
 // Copy and Cut take what is selected - what is under the pointer only where nothing is - and what a cut takes is on the clipboard
@@ -489,10 +490,10 @@ describe("a step that has run three times, copied and cut", () => {
 
   it("that last did nothing - refused before it began - carries its earlier runs alone", async () => {
     const p = await ranPage();
-    p.doc.edit("refused", (d) => ({ ...d, steps: d.steps!.map((x) => ({ ...x, ran: { at: at(15, 0), ok: false, said: "Nothing comes into it", input: "" } })) }) as never);
+    p.doc.edit("refused", (d) => setRan(keepRun(d, d.steps!.find((x) => x.id === p.id)!, false), p.id, { at: at(15, 0), ok: false, said: "Nothing comes into it", input: "" }));
     p.st().selectFlow({ sets: [], steps: [p.id] });
     await act(async () => void (await p.clip.copy()));
-    expect(counted(((await board()) as Drawn).flow!.steps[0].runs)).toEqual(ALL.slice(1));
+    expect(counted(((await board()) as Drawn).flow!.steps[0].runs)).toEqual(ALL);
   });
 
   it("that came to its end while the cut was written stays: that run is not on the clipboard", async () => {

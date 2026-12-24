@@ -5,12 +5,13 @@
  * again. Plain data over the document; the store makes each one edit.
  */
 import type { WorkspaceDocument } from "../document";
-import type { DrawnModel, StepRunKept, Wire, WorkflowSet, WorkflowStep } from "../store/types";
+import type { DrawnModel, PictureKept, StepRunKept, Wire, WorkflowSet, WorkflowStep } from "../store/types";
 import { insidePolygon } from "../utils/selection";
 import { cardHighOf } from "./kinds";
 import { CARD_W } from "./look";
 import { removeSet, removeStep, withExits } from "./model";
 import { unseenSets } from "./onPage";
+import { keptAs, type RunMolecule } from "./runGave";
 import { greatest, least } from "../../../../lib/chem/lists";
 
 type Pt = { x: number; y: number };
@@ -49,7 +50,7 @@ export function partsOf(doc: Flow, sets: ReadonlySet<number>, steps: ReadonlySet
     sets: (doc.sets ?? [])
       .filter((b) => sets.has(b.id))
       // (a step's exit without its step is a set like the chemist's; with it, empty until that step runs again)
-      .map(({ members, keep: _k, notKept: _n, put: _p, collection: _c, drawnCollection, unread: _u, carried: _r, core: _co, heldIds: _h, ...b }) => {
+      .map(({ members, keep: _k, notKept: _n, put, collection: _c, drawnCollection, unread: _u, carried: _r, core: _co, heldIds: _h, ...b }) => {
         // (the records of its structures drawn, by their atoms' ids: taken up by them again, put down - each without its lasting id, a copy
         //  being another structure that is given its own, and none where that and what it is of are all it says)
         const carried = (members ?? []).flatMap((m) => {
@@ -61,7 +62,8 @@ export function partsOf(doc: Flow, sets: ReadonlySet<number>, steps: ReadonlySet
         // (and those it holds off the page: never a copy of the shown alone - and, with its step, what it holds said, as it was)
         const held = drawnCollection?.length ? { drawnCollection } : {};
         const set = b.made && !withStep ? (({ made: _m, ...rest }) => rest)(b) : b.made ? { ...b, made: { step: b.made.step, exit: b.made.exit, ...(drawnCollection?.length && b.made.holds ? { holds: b.made.holds } : {}) } } : b;
-        return { ...set, ...held, ...(carried.length ? { carried } : {}) };
+        // (and which of them its step put down, with its step: what the pasted step takes away as another result takes their place)
+        return { ...set, ...held, ...(withStep && put?.length ? { put } : {}), ...(carried.length ? { carried } : {}) };
       }),
     steps: (doc.steps ?? [])
       .filter((s) => steps.has(s.id))
@@ -74,9 +76,14 @@ export function partsOf(doc: Flow, sets: ReadonlySet<number>, steps: ReadonlySet
   };
 }
 
-/** Parts whose sets carry records (`WorkflowSet.carried`) as their structures are pasted: each by its atoms' new ids (`idOf`) - one not pasted whole, none. */
+/**
+ * Parts whose sets carry records (`WorkflowSet.carried`) as their structures are pasted: each by its atoms' new ids (`idOf`) - one not
+ * pasted whole, none - and the atoms its step put down (`WorkflowSet.put`), those pasted.
+ */
 export function carriedRenumbered(parts: FlowParts, idOf: (id: number) => number | undefined): FlowParts {
-  const sets = parts.sets.map(({ carried, ...b }) => {
+  const sets = parts.sets.map(({ carried, put, ...rest }) => {
+    const puts = (put ?? []).flatMap((id) => idOf(id) ?? []);
+    const b = puts.length ? { ...rest, put: puts } : rest;
     const kept = (carried ?? []).flatMap((c) => {
       const ids = c.structure.map(idOf);
       return ids.every((id) => id != null) ? [{ ...c, structure: ids as number[] }] : [];
@@ -89,19 +96,19 @@ export function carriedRenumbered(parts: FlowParts, idOf: (id: number) => number
 /** Parts without the runs their steps carry: what a picture's record holds of a workflow. */
 export const withoutRuns = (parts: FlowParts): FlowParts => (parts.steps.some((s) => s.runs) ? { ...parts, steps: parts.steps.map(({ runs: _r, ...s }) => s) } : parts);
 
-type RunMolecule = NonNullable<StepRunKept["results"]>["molecules"][number];
 /**
  * Parts whose steps carry runs, as they are pasted: what each run gave tied to the drawings pasted with it (`relink`: utils/drawnLink), or
- * to none; and each structure drawn it gave without its lasting id, as a copy's is given its own.
+ * to none; each structure drawn it gave without its lasting id, as a copy's is given its own; and of its pictures those there are here
+ * (`had`), as of the pictures pasted - the others counted with what did not read.
  */
-export function runsRelinked(parts: FlowParts, relink: (m: RunMolecule) => RunMolecule): FlowParts {
+export function runsRelinked(parts: FlowParts, relink: (m: RunMolecule) => RunMolecule, had: (p: PictureKept) => boolean = () => true): FlowParts {
   if (!parts.steps.some((s) => s.runs?.length)) return parts;
-  const drawn = (ms: readonly DrawnModel[]) => ms.map((m): DrawnModel => (m.record?.id ? { ...m, record: (({ id: _id, ...r }) => r)(m.record) } : m));
-  const run = (r: StepRunKept): StepRunKept => {
-    if (!r.results) return r;
-    const { molecules, rest, drawn: made } = r.results;
-    return { ...r, results: { ...r.results, molecules: molecules.map(relink), rest: rest.map(relink), ...(made ? { drawn: { ...made, made: drawn(made.made), rest: drawn(made.rest) } } : {}) } };
+  const to = {
+    molecule: relink,
+    drawn: (m: DrawnModel): DrawnModel => (m.record?.id ? { ...m, record: (({ id: _id, ...r }) => r)(m.record) } : m),
+    picture: (p: PictureKept) => (had(p) ? p : null),
   };
+  const run = (r: StepRunKept): StepRunKept => (r.results ? { ...r, results: keptAs(r.results, to) } : r);
   return { ...parts, steps: parts.steps.map((s) => (s.runs ? { ...s, runs: s.runs.map(run) } : s)) };
 }
 
@@ -250,7 +257,7 @@ export function procedureParts(doc: Flow, flow: { sets: ReadonlySet<number>; ste
   const at = partsBounds(parts);
   if (!at) return parts;
   return {
-    sets: parts.sets.map((b) => ({ ...b, x0: b.x0 - at.x0, x1: b.x1 - at.x0, y0: b.y0 - at.y1, y1: b.y1 - at.y1 })),
+    sets: parts.sets.map(({ put: _p, ...b }) => ({ ...b, x0: b.x0 - at.x0, x1: b.x1 - at.x0, y0: b.y0 - at.y1, y1: b.y1 - at.y1 })),
     steps: parts.steps.map((s) => ({ ...s, x: s.x - at.x0, y: s.y - at.y1 })),
     wires: parts.wires,
   };

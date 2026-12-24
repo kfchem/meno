@@ -57,7 +57,6 @@ import { namesFound, namesRenumbered } from "../../workflow/atomsNamed";
 import { appendParts, carriedRenumbered, NO_PARTS, removeParts, runsRelinked } from "../../workflow/parts";
 import { flowLeaves, runningSteps } from "../../workflow/leaves";
 import { selectionHeld, type SelectionHeld } from "../oneSelection";
-import { selectedOf } from "./selectionSlice";
 import { recordsShownAdded, recordsShownOf, shownModel } from "../../utils/stacks";
 import { editAtTrueSize } from "../../utils/trueSize";
 import { extentIn, style3dOf } from "../../style3dOf";
@@ -1083,7 +1082,7 @@ export const createModelSlice = (
       sheetIds = sheetsAdded;
       if (!flow.sets.length && !flow.steps.length) return drawn;
       // (the records a set's structures carried, by their atoms' ids as pasted)
-      const added = appendParts(drawn, runsRelinked(namesRenumbered(carriedRenumbered(flow, atomOf), atomOf, d.model), tie));
+      const added = appendParts(drawn, runsRelinked(namesRenumbered(carriedRenumbered(flow, atomOf), atomOf, d.model), tie, (p) => !!pictureBytes(p.sha256)));
       pastedFlow = added;
       return added.doc;
     }, gesture != null ? gestureStep(`move-atoms:${gesture}`) : undefined);

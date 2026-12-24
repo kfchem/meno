@@ -760,6 +760,10 @@ export function setMolecules(page: Page, set: Frame & Pick<WorkflowSet, "members
  * made 3D here: a step after it does that, as everywhere else.
  */
 export type DrawnEntry = { place: number; drawn: Model; record?: DrawnRecord };
+/** The structures drawn that come into a step, as its entries: each as it is drawn, with its record where it has one, in the set's order. */
+export function drawnEntries(model: Model, structures: readonly (readonly number[])[], records: readonly (DrawnRecord | undefined)[] = []): DrawnEntry[] {
+  return structures.map((ids, place) => ({ place, drawn: partOf(model, new Set(ids)), ...(records[place] ? { record: records[place] } : {}) }));
+}
 
 /** One entry of a set of molecules in 3D, as a step takes it: its compound by its place among the set's, its number among that compound's conformers, its atoms and bonds, its geometry, its energy. */
 export type SetEntry = {
@@ -959,7 +963,7 @@ export function keptRenumbered(k: Kept, order: readonly number[], now: readonly 
 }
 
 /** `v` as JSON with every object's keys in order: two values equal as data give the one text. */
-function stableJson(v: unknown): string {
+export function stableJson(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(stableJson).join(",")}]`;
   if (v && typeof v === "object") {
     const o = v as Record<string, unknown>;

@@ -59,7 +59,7 @@ Right-click a step and choose *Run*: it runs, after any step before it that has 
 
 - A step whose options, or what comes into it, changed since it ran says *Changed · run again*, and keeps its results until it runs again.
 - *Show log* and *Show files* are on a step's menu once it has run.
-- Once a step has run more than once, its card, opened, lists its runs under *Runs*. *Show* brings back what an earlier one gave, and one marked *Keep* stays however often the step runs again.
+- Once a step has run more than once, its card, opened, lists its runs under *Runs*. *Show* brings back what an earlier one gave, and one marked *Keep* stays however often the step runs again. What you changed in a result by hand - a molecule renamed, an atom moved - is kept as a run of its own, *changed since*, when another run takes its place.
 - A step's results come in as one step to undo.
 
 ## Repeating steps {#repeat}

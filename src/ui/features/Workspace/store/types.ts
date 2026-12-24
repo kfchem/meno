@@ -1005,7 +1005,8 @@ export type WorkflowSet = {
    * A result set of structures drawn: the atoms, by id, its step put on the
    * page as it last ran - all it takes away when the step runs again. A
    * structure the chemist joined to one of them by a bond keeps its own
-   * atoms.
+   * atoms. A copy of the set with its step says which of its own they are
+   * (workflow/parts `carriedRenumbered`).
    */
   put?: number[];
   /** A result set of a series made from one template: the core its structures share, by their atoms' places (`SeriesCore`). */
@@ -1176,22 +1177,36 @@ export type KeptJob = { job: string; files: KeptJobEntry[]; left?: LeftJobEntry[
 export type StepRunKept = StepRan & { kind: StepKind; options?: OptionValues; results?: RunKeptResults };
 /**
  * What a run gave, as its exits' sets hold it and an earlier run kept
- * keeps it: the molecules its first exit held, those its second held, and
- * what kind of set they make - with how many of each did not read from a
- * file, and were left out (`unread`, `restUnread`). Where they are
- * structures drawn, `drawn` holds them instead, each as drawn - its atoms,
- * its bonds and where they lie - and the two lists of molecules are empty.
+ * keeps it (workflow/runGave, the one place that reads and writes it). What
+ * its first exit held and what it set aside, where its first exit holds
+ * entries: the molecules of both, and what kind of set the first make -
+ * with how many of each did not read from a file, and were left out
+ * (`unread`, `restUnread`). Where they are structures drawn, `drawn` holds
+ * them instead, each as drawn - its atoms, its bonds and where they lie -
+ * and the two lists of molecules are empty. All else an exit held is in
+ * `more`, by exit: a chart, a table, a number, pictures, and what a later
+ * exit gave that is not what the step set aside.
  */
 export type RunKeptResults = {
   molecules: Omit<Molecule3D, "id" | "at">[];
   rest: Omit<Molecule3D, "id" | "at">[];
-  holds: SetKind;
+  /** What kind of set its first exit's entries make; none, where it holds no entries (a chart, a number, a table, pictures: `more`). */
+  holds?: SetKind;
   unread?: number;
   restUnread?: number;
   drawn?: { made: DrawnModel[]; rest: DrawnModel[]; core?: SeriesCore };
-  /** The tables its later exits hold, by exit (an Atom map's bond changes). */
-  tables?: Record<string, Table>;
+  more?: Record<string, ExitKept>;
 };
+/** A picture a run gave, as a run kept keeps it: as the page's, without its place on it - its bytes by their SHA-256, held as the page's are. */
+export type PictureKept = Omit<PictureItem, "id" | "x" | "y">;
+/** What one exit of a step held, as a run kept keeps it: what kind of thing, and the thing - none, where it held none of it. */
+export type ExitKept =
+  | { holds: Exclude<SetKind, "structures">; molecules: Omit<Molecule3D, "id" | "at">[]; unread?: number }
+  | { holds: "structures"; drawn: DrawnModel[]; core?: SeriesCore; unread?: number }
+  | { holds: "table"; table?: Table }
+  | { holds: "number"; number?: NumberValue }
+  | { holds: "chart"; chart?: ChartValue | DiagramValue }
+  | { holds: "pictures"; pictures: PictureKept[]; unread?: number };
 /**
  * A job a step's run started (lib/jobs): its id; the entries it is for, by
  * their place among those that came in; and the files of its folder its

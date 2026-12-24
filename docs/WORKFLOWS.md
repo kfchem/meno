@@ -1580,7 +1580,7 @@ in the file*, only their count and hash. Opened from a file, a molecule
 of theirs that does not read is left out and counted, and the frame says
 how many ("51 compounds · 2 not read") until the step runs again; saved
 again, the file says so too. So does a step's earlier run kept with the
-file, on its row of the step's card - what both its exits held - and in
+file, on its row of the step's card - what all its exits held - and in
 each exit's set once it is shown again. Its molecules are on no page,
 so deleting the set deletes them: its menu says so, in words, last
 ("Delete set and the 118 molecules it holds"), before it happens
@@ -2478,13 +2478,26 @@ Decided while building it, for the maintainer to confirm:
     the warning before a save takes it past a size, and the most a file
     may hold, 1 GB (FILE-IO.md, *A step's jobs*: *A size warning*).
 
+  What a run gave is what every one of its exits' sets held, whatever kind
+  of thing that is: molecules in 3D and conformers, structures drawn, a
+  table, a number, a chart, an energy diagram, pictures. One place says so
+  for all of them - how each is read off the page, counted and named, and
+  compared (`workflow/runGave`), put back (`workflow/run` `placeResults`)
+  and read from a file (`workflow/saved`) - each a table over every kind of
+  thing a set may hold, so that a kind added later is one the type check
+  asks for. A picture is kept by its SHA-256, its bytes once in the file
+  with the page's (FILE-IO.md). A run a file kept before its charts, tables,
+  numbers and pictures were kept with it says what it did, as before.
+
   Running the step again drops the others from the workspace, and so
   from its file when it is next saved. Meno says which, and what they gave, before
   the run, never after. Under the icons of the step's menu, a note reads
   *Running drops the run from 14:02 (120 molecules) from this workspace.*
   It names a run by its time, with its day where that was not today and
   its seconds where two of the step's runs were in one minute, and
-  says what it gave: so many molecules, conformers, or no results. The
+  says what it gave: so many molecules, conformers, structures, pictures, a
+  chart, a table, a number, or no results - of a Repeat what left by *Out*,
+  not the pass it ended on. The
   note covers every step the click runs: those before it that run first,
   being changed or not run, and, for *Run from here*, those after it
   (*Running from here also drops ...*). *Run all* gets the same note, and
@@ -2508,6 +2521,15 @@ Decided while building it, for the maintainer to confirm:
   it what the step last did - one step to undo - and keeps what was shown
   among the runs in its place. The step's options stay as they are: where
   they differ from the run shown, its card says *Changed*.
+- **What the chemist changed in a result is kept**, whichever way another
+  takes its place. What a run is kept with is what its sets hold as the
+  next one takes over: a molecule renamed, a structure's atom moved, are in
+  it. A step pasted with its result sets has not run, and what it holds is
+  what the first of its runs gave; so has a step whose last run was refused.
+  Where something there was changed since, *Show* and *Run* keep it as a run
+  of its own, first among the others, its words ending *changed since*, and
+  drop none (`workflow/run` `changedSince`). Where nothing was, no run is
+  added: a set moved with what lies in it is no change.
 - **Each run records the kind and options it ran with**, so that a run
   kept says how it was set even after the step's are changed.
 - ***Run all* leaves out a step with nothing coming into it**, which
@@ -2804,7 +2826,10 @@ Decided while building it, for the maintainer to confirm:
   lists the runs of the step it was copied from, what that last did first,
   each kept or not as it was there, and *Show* brings back what any of them
   gave (`workflow/run` `runsCarried`). So a step cut and pasted loses none,
-  and a step cut and not pasted has them on the clipboard.
+  and a step cut and not pasted has them on the clipboard. That is all they
+  gave: a chart, a table, a number and pictures as well as molecules and
+  structures (*Earlier runs*). A picture whose bytes this Meno does not have
+  is left out, and counted on the run's row.
   - What a run gave is tied to the drawing pasted with the step where that
     was copied too, else to none (`utils/drawnLink` `relinked`).
   - Each run names its jobs as before: a job is then named by two steps, and
@@ -4968,8 +4993,8 @@ for each structure).
   on the page takes it yet.
 - Run again, it charts what comes in now, in the set it made before; it
   says it has changed when the table - its columns and rows - its options
-  or what comes into it has. An earlier run's chart is not kept among its
-  runs: shown again, the set holds the chart it holds now.
+  or what comes into it has. An earlier run's chart is kept with it, and
+  shown again as it was (*Earlier runs*).
 - Seen as a table, molecules are each read as they are - a conformer
   set's frames as its conformers, another molecule's frames each an entry
   of its own - so a set mixing the two goes into Chart, which a step that

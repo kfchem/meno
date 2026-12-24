@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { blocksOf, drawnBlocksOf } from "../chem/make3d";
 import type { Atom, Bond, Model } from "../store/types";
-import { drawnHash, setMembers, structuresOf } from "./entries";
+import { drawnEntries, drawnHash, setMembers, structuresOf } from "./entries";
 import { runMenoDrawn } from "./meno";
 import { clearOf } from "./place";
 import { framesSettled } from "./fitFrames";
@@ -10,7 +10,6 @@ import { addMolecule3d, createWorkspaceDocument, emptyWorkspaceDocument } from "
 import { addSet } from "./model";
 import { cycleThings } from "../utils/cycles";
 import { MENO } from "../../../../lib/chem/style";
-import { drawnEntries } from "./run";
 
 /**
  * (Z)-4-hydroxypent-3-en-2-one (ids 1-8), its own O-H...O=C hydrogen bond drawn (18) when `own`; with `water`, a water (9) its

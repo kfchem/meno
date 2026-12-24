@@ -78,6 +78,25 @@ describe("a Repeat run pass by pass", () => {
     ]);
   });
 
+  it("run again, keeps the run before with what each of its exits held, This pass as it was before the passes - all of it back where that run is shown", async () => {
+    const { st, r, exit } = page({ repeat: "until", most: 10 });
+    const names = ["out", "reached"].map((id) => exit(r, id));
+    const held = () => names.map((id) => setMolecules(st(), st().sets.find((b) => b.id === id)!).map((m) => m.properties?.[0]));
+    await st().runStep(r);
+    const was = held();
+    expect(was.map((x) => x.length)).toEqual([2, 2]);
+    st().updateStep(r, { options: { repeat: "times", times: 2 } });
+    await st().runStep(r);
+    const now = held();
+    expect(now).not.toEqual(was);
+    const step = () => st().steps.find((s) => s.id === r)!;
+    expect(step().runs!.map((x) => x.said)).toEqual(["3 passes \u00b7 2 done"]);
+    st().showRun(r, 0);
+    expect(held()).toEqual(was);
+    st().showRun(r, 0);
+    expect(held()).toEqual(now);
+  });
+
   it("reads as run, not changed, once it has run: what its passes fill on Again and Done is not what it ran on (found in the GUI check)", async () => {
     const { st, r } = page({ repeat: "until", most: 10 });
     await st().runStep(r);

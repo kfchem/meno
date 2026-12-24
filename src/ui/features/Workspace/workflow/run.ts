@@ -6,36 +6,38 @@
  * takes the run's results away.
  */
 import { addMolecules3d, appendModel, moveMolecules3d, removeMolecules3d, removePictures, withoutAtoms, type WorkspaceDocument } from "../document";
-import type { DrawnModel, DrawnRecord, Member, Model, Molecule3D, SeriesCore, StepRan, StepRunKept, Turn3D, WorkflowSet, WorkflowStep } from "../store/types";
+import type { DrawnModel, DrawnRecord, ExitKept, Member, Model, Molecule3D, SeriesCore, StepRan, StepRunKept, Turn3D, WorkflowSet, WorkflowStep } from "../store/types";
 import { boxOf } from "../chem/make3d";
-import { partOf } from "../chem/cleanUp";
 import { levelOf } from "../../../../lib/calc/output";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { turnAfter, turnOver } from "../utils/align3d";
 import { firstTurn } from "../utils/firstTurn";
 import { movedBy, numberedApart } from "../utils/renumbered";
-import { calcProperties, compoundLetter, entryOfSet, holdsOf, numberShown, setMembers, setMolecules, setEntries, frameXyz, framesOf, keptOf, keptAlike, imaginaryOf, marksOf, unlikeMade, structureMember, recordNumber, drawingKey, placedRecord, structureIdAt, LARGE_SET, plainAmong, keptKnown, type DrawnEntry, type Frame, type SetEntry } from "./entries";
+import { calcProperties, compoundLetter, drawnEntries, entryOfSet, holdsOf, numberShown, setMembers, setMolecules, setEntries, frameXyz, framesOf, keptOf, keptAlike, imaginaryOf, marksOf, unlikeMade, structureMember, recordNumber, drawingKey, placedRecord, structureIdAt, LARGE_SET, plainAmong, keptKnown, type DrawnEntry, type Frame, type SetEntry } from "./entries";
 import { chipWide, hasChip } from "./selectionSet";
 export { chipWide };
 import { isHeld } from "./onPage";
 import { allWiresInto, emptyAt, findSet, givesOf, inputKey, inputOf, landing, moleculesSeen, repeatHolding, resultOf, setsAside, sourcesInto, stateOf, stepOf, stepsBefore, tableInto, tableWired, tablesJoined, wiresInto } from "./flow";
 import { chartOfTable, chartSaid, type ChartValue } from "../../../../lib/chart";
 import { diagramOf, diagramSaid, levelNamer, propertiesTyped, type DiagramValue, type RowCompound } from "../../../../lib/energyDiagram";
-import { asideExit, comeTogether, exitsOf, inputsOf, kindInfo, modeRead, laterPortsNeed, MENO_DOES, ONE_INPUT, readsAsTable, RESTRAINTS_INPUT, severalInputs, takenBy, restHolds, type Holds3D, type SetHolds, type SetKind, type StepKind, type StepPort, type ValueKind, isSetKind } from "./kinds";
+import { ONE_EXIT, comeTogether, exitsOf, inputsOf, kindInfo, modeRead, laterPortsNeed, MENO_DOES, ONE_INPUT, readsAsTable, RESTRAINTS_INPUT, severalInputs, takenBy, restHolds, type Holds3D, type SetHolds, type SetKind, type StepKind, type StepPort, type ValueKind } from "./kinds";
 import { MENO_ONLY, VALUE_KINDS } from "../../../../lib/plugins/steps";
 import { byOf, doerName, inputsFor, MENO, stepValues, takesBy, takesNothingBy } from "./doers";
 import { pluginById } from "../../../../lib/calc/catalog";
 import { chipRows, HELD_LEAST_W, heldFrame } from "./heldView";
-import { BETWEEN, SET_PAD, SET_TOP, CHIP, drawnShown, PX, SUMMARY_PX } from "./look";
+import { BETWEEN, SET_PAD, SET_TOP, CHIP, drawnShown, LEAST_W, PX, ROW_MOST, SUMMARY_PX } from "./look";
 import { clearOf, columnWidth, frameAt, placeAgain, placeBelow, placeFor, roomMadeFor } from "./place";
 
 export { frameAt, placeFor } from "./place";
+export { LEAST_W, ROW_MOST } from "./look";
 import { keptNames, takeFrames, type Which } from "./takeFrames";
 import { DRAWN_AND_3D, notResults, PAIRED, pushTo, runMeno, runMenoDrawn, runMenoPair, type CalcLevel, type Outcome, type Outcome3D } from "./meno";
 import { ontoStructures } from "./ontoStructures";
 import { measuredSet, modeOnAtomsSet, torsionsSet } from "./structureSteps";
 import { addSet, CHART_SET, heldPut, holdChart, holdNumber, NUMBER_SET, holdCollection, holdTable, TABLE_SET, holdMembers, holdNothing, holdRest, moveSet, resizeSet, markMade, setRan, setForExit, withStepRuns } from "./model";
 import { rmsd } from "./rmsd";
+import { countIn, drawnModel, heldByExit, keptByExit, resultsByExit, runHolds } from "./runGave";
+import { placePictures } from "./renderStep";
 import { recordsWithRoles } from "./schemeRoles";
 import { notFinishedRows, structuresAsTable } from "./structuresTable";
 import { diagramNeeds } from "./diagramOptions";
@@ -120,7 +122,7 @@ export function runStep(doc: WorkspaceDocument, id: number, w: RunWith, depth = 
   if (step.kind === "number") {
     const n = numberOf(values);
     if ("why" in n) return fail(n.why);
-    return setRan(placeNumber(keepRun(doc, step), step, { ...n, by: { ...n.by, step: String(step.id) } }), id, { at: w.now, ok: true, said: numberShown(n), input: key, ...as });
+    return setRan(placeNumber(keepRun(doc, step), step, n), id, { at: w.now, ok: true, said: numberShown(n), input: key, ...as });
   }
   // (a sum on each entry of what comes into Molecules - and the number into Number, where one is wired)
   if (step.kind === "add") {
@@ -479,35 +481,32 @@ function rowCompounds(table: Table, entries: readonly SetEntry[]): RowCompound[]
   });
 }
 
-/** `doc` with a chart a step made in its result set: the set it made before - emptied of what it held - or one made to the right of it, as large as a chart is drawn. */
-/** `doc` with a Number step's number in its result set (`holdNumber`), placed as a chart's is: where it was, else beside the step. */
-function placeNumber(doc: WorkspaceDocument, step: WorkflowStep, number: NumberValue): WorkspaceDocument {
-  const exit = exitsOf(step.kind)[0].id;
-  const madeBy = { step: step.id, exit, holds: "number" as const };
+/**
+ * `doc` with an exit's set holding a value its step gave - a chart, a table,
+ * a number (`hold`) - as large as such a set is made (`size`): the set that
+ * exit made before, emptied of what it held, where it was, or one made now,
+ * beside the step.
+ */
+function placeValue(doc: WorkspaceDocument, step: WorkflowStep, exit: string, holds: "chart" | "table" | "number", size: { w: number; h: number }, hold: (doc: WorkspaceDocument, id: number) => WorkspaceDocument): WorkspaceDocument {
+  const madeBy = { step: step.id, exit, holds };
   const was = resultOf(doc, step.id, exit);
+  // (what it held before - a frame of a step not run yet holds nothing - gone)
+  if (was) doc = removeMolecules3d(doc, setMembers(doc, was).molecules);
   // (held off the page - its exit wired on: workflow/held - its frame as it was, drawn nowhere)
-  if (was && isHeld(doc, was)) return holdNumber(markMade(doc, was.id, madeBy), was.id, number);
+  if (was && isHeld(doc, was)) return hold(markMade(doc, was.id, madeBy), was.id);
   // (frames not run yet in the way of it, grown, where it was: pushed down just clear - workflow/place `roomMadeFor`)
-  if (was) doc = roomMadeFor(doc, step, was, NUMBER_SET.w, NUMBER_SET.h);
-  const frame = was ? placeAgain(doc, step, was, NUMBER_SET.w, NUMBER_SET.h) : placeFor(doc, step, exit, NUMBER_SET.w, NUMBER_SET.h);
-  if (was) return holdNumber(markMade(resizeSet(doc, was.id, frame), was.id, madeBy), was.id, number);
+  if (was) doc = roomMadeFor(doc, step, was, size.w, size.h);
+  const frame = was ? placeAgain(doc, step, was, size.w, size.h) : placeFor(doc, step, exit, size.w, size.h);
+  if (was) return hold(markMade(resizeSet(doc, was.id, frame), was.id, madeBy), was.id);
   const id = doc.nextWorkflowId ?? 1;
-  return holdNumber(markMade(addSet(doc, frame, madeBy), id, madeBy), id, number);
+  return hold(markMade(addSet(doc, frame, madeBy), id, madeBy), id);
 }
 
-function placeChart(doc: WorkspaceDocument, step: WorkflowStep, chart: ChartValue | DiagramValue): WorkspaceDocument {
-  const exit = exitsOf(step.kind)[0].id;
-  const madeBy = { step: step.id, exit, holds: "chart" as const };
-  const was = resultOf(doc, step.id, exit);
-  // (what it held before - a frame of a step not run yet holds nothing - gone; the frame as large as a chart is drawn)
-  if (was) doc = removeMolecules3d(doc, setMembers(doc, was).molecules);
-  // (frames not run yet in the way of it, grown, where it was: pushed down just clear - workflow/place `roomMadeFor`)
-  if (was) doc = roomMadeFor(doc, step, was, CHART_SET.w, CHART_SET.h);
-  const frame = was ? placeAgain(doc, step, was, CHART_SET.w, CHART_SET.h) : placeFor(doc, step, exit, CHART_SET.w, CHART_SET.h);
-  if (was) return holdChart(markMade(resizeSet(doc, was.id, frame), was.id, madeBy), was.id, chart);
-  const id = doc.nextWorkflowId ?? 1;
-  return holdChart(markMade(addSet(doc, frame, madeBy), id, madeBy), id, chart);
-}
+/** `doc` with a number a step gave in an exit's set, saying it is this step's (`By.step`). */
+const placeNumber = (doc: WorkspaceDocument, step: WorkflowStep, number: NumberValue, exit = ONE_EXIT) =>
+  placeValue(doc, step, exit, "number", NUMBER_SET, (d, id) => holdNumber(d, id, { ...number, by: { ...number.by, step: String(step.id) } }));
+const placeChart = (doc: WorkspaceDocument, step: WorkflowStep, chart: ChartValue | DiagramValue, exit = ONE_EXIT) => placeValue(doc, step, exit, "chart", CHART_SET, (d, id) => holdChart(d, id, chart));
+const placeTable = (doc: WorkspaceDocument, step: WorkflowStep, table: Table, exit: string) => placeValue(doc, step, exit, "table", TABLE_SET, (d, id) => holdTable(d, id, table));
 
 /**
  * What the energies of molecules in 3D are, where a calculation worked them
@@ -533,14 +532,6 @@ export function energyLevels(molecules: readonly Pick<Molecule3D, "id" | "calc">
 /** What a run gave, exit by exit: the molecules its first exit holds, those its second holds - what it set aside - and what kind of set they make; with how many of each did not read from a file. */
 export type RunResults = NonNullable<StepRunKept["results"]>;
 
-/** The structures drawn that come into a step, as its entries: each as it is drawn, with its record where it has one, in the set's order. */
-export function drawnEntries(model: Model, structures: readonly (readonly number[])[], records: readonly (DrawnRecord | undefined)[] = []): DrawnEntry[] {
-  return structures.map((ids, place) => ({ place, drawn: partOf(model, new Set(ids)), ...(records[place] ? { record: records[place] } : {}) }));
-}
-
-/** A structure drawn as a run gives it and keeps it: the drawing, with its record where it has one. */
-const drawnModel = (e: DrawnEntry): DrawnModel => ({ ...e.drawn, ...(e.record ? { record: e.record } : {}) });
-
 /** The structures drawn that come into a step (flow `inputOf`), as its entries, in order: those on the page as they are drawn now, then those a result set holds off the page, as it holds them - each with its record. */
 export function inputEntries(model: Model, input: { structures: readonly (readonly number[])[]; records?: readonly (DrawnRecord | undefined)[]; held?: readonly DrawnModel[] }): DrawnEntry[] {
   const shown = drawnEntries(model, input.structures, input.records);
@@ -558,40 +549,11 @@ export function setStructuresTable(doc: Pick<WorkspaceDocument, "model" | "molec
   return structuresAsTable(setStructures(doc, set), (k) => `structure:${set.id}#${k}`, constitutionOf);
 }
 
-/** What a step's result set holds now, as a run kept keeps it; none, where it has made none - or made pictures, which a run kept does not keep. */
-export function resultsNow(doc: WorkspaceDocument, step: WorkflowStep): RunResults | undefined {
-  const set = resultOf(doc, step.id);
-  if (!set?.made?.holds || !isSetKind(set.made.holds)) return undefined;
-  const second = asideExit(step.kind);
-  if (set.made.holds === "structures") {
-    // (each structure as it is drawn now: moved, or an atom changed by hand since, as it is)
-    const drawn = (b: WorkflowSet | undefined): DrawnModel[] => {
-      if (!b) return [];
-      // (those on the page, then those it holds off the page, as it holds them)
-      const on = setMembers(doc, b);
-      return [...drawnEntries(doc.model, on.structures, on.records).map(drawnModel), ...(b.drawnCollection ?? [])];
-    };
-    const restSet = second ? resultOf(doc, step.id, second.id) : undefined;
-    return {
-      molecules: [],
-      rest: [],
-      holds: "structures",
-      drawn: { made: drawn(set), rest: drawn(restSet), ...(set.core ? { core: set.core } : {}) },
-      ...(set.unread ? { unread: set.unread } : {}),
-      ...(restSet?.unread ? { restUnread: restSet.unread } : {}),
-    };
-  }
-  // (each exit's set: its collection, where it holds one, else its molecules on the page)
-  const held = (b: WorkflowSet | undefined) => (b ? (b.collection ?? setMolecules(doc, b).map(({ id: _id, at: _at, ...m }) => m)) : []);
-  const restSet = second ? resultOf(doc, step.id, second.id) : undefined;
-  return {
-    molecules: held(set),
-    rest: held(restSet),
-    holds: set.made.holds,
-    ...(set.unread ? { unread: set.unread } : {}),
-    ...(restSet?.unread ? { restUnread: restSet.unread } : {}),
-  };
-}
+/** What a step's result sets hold now, every one of its exits', as a run kept keeps it (runGave `heldByExit`); none, where they hold nothing it made. */
+export const resultsNow = (doc: WorkspaceDocument, step: WorkflowStep, was?: PassesOver): RunResults | undefined => resultsByExit(step.kind, heldByExit(doc, step, was));
+
+/** What some of a step's exits held before its run wrote over them - a Repeat's *This pass*, which each pass fills anew - by exit. */
+type PassesOver = Readonly<Record<string, ExitKept | undefined>>;
 
 /**
  * `doc` with what a step last did kept among its earlier runs, its results
@@ -601,27 +563,60 @@ export function resultsNow(doc: WorkspaceDocument, step: WorkflowStep): RunResul
  * as the step's menu said before it ran - but only where the new run
  * starts (`starts`): one refused before it began drops nothing, what the
  * step last did kept with the rest. One that did nothing is not kept
- * itself, and then none is dropped.
+ * itself, and then none is dropped - but what the chemist changed in the
+ * results since the run that gave them is (`changedSince`). `was`: what
+ * exits the run has written over already held before it.
  */
-export function keepRun(doc: WorkspaceDocument, step: WorkflowStep, starts = true): WorkspaceDocument {
-  if (!didAnything(step.ran)) return doc;
-  return withStepRuns(doc, step.id, [lastRun(doc, step, step.ran), ...(step.runs ?? []).filter((r) => !starts || r.keep)]);
+export function keepRun(doc: WorkspaceDocument, step: WorkflowStep, starts = true, was?: PassesOver): WorkspaceDocument {
+  if (didAnything(step.ran)) return withStepRuns(doc, step.id, [lastRun(doc, step, step.ran, was), ...(step.runs ?? []).filter((r) => !starts || r.keep)]);
+  const changed = starts ? changedSince(doc, step, was) : undefined;
+  return changed ? withStepRuns(doc, step.id, [changed, ...(step.runs ?? [])]) : doc;
 }
 
 /** Whether a run did anything there is to keep: one refused before it began did not. */
 const didAnything = (ran: StepRan | undefined): ran is StepRan => !!ran && (ran.ok || ran.took != null);
 
-/** What a step last did (`ran`) as an earlier run is kept: its kind and options then, and what its result set holds now. */
-function lastRun(doc: WorkspaceDocument, step: WorkflowStep, ran: StepRan): StepRunKept {
-  const results = resultsNow(doc, step);
+/** What a step last did (`ran`) as an earlier run is kept: its kind and options then, and what its result sets hold now. */
+function lastRun(doc: WorkspaceDocument, step: WorkflowStep, ran: StepRan, was?: PassesOver): StepRunKept {
+  const results = resultsNow(doc, step, was);
   return { ...ran, kind: ran.kind ?? step.kind, ...((ran.options ?? step.options) ? { options: ran.options ?? step.options } : {}), ...(results ? { results } : {}) };
 }
+
+/** What a run's line says besides, where the chemist changed what it gave before another took its place. */
+const CHANGED = " \u00b7 changed since";
+
+/**
+ * What a step's result sets hold that none of its runs does, as a run of its
+ * own - where what it last did did nothing, or it was pasted and has not run
+ * (docs/WORKFLOWS.md, *Copying*): its sets hold what the first of its runs
+ * gave, and what the chemist changed there is on the page alone. That run
+ * again, saying so, with what the sets hold now - and, of an exit whose set
+ * was pasted holding nothing, what it gave then. None where nothing would be
+ * lost with the sets.
+ */
+function changedSince(doc: WorkspaceDocument, step: WorkflowStep, was?: PassesOver): StepRunKept | undefined {
+  const [of] = step.runs ?? [];
+  const now = heldByExit(doc, step, was);
+  if (!of || !now.some(([, k]) => countIn(k)) || step.runs!.some((r) => runHolds(r, step.kind, now))) return undefined;
+  const held = new Map(now);
+  const had = new Map(keptByExit(step.kind, of.results));
+  const results = resultsByExit(step.kind, exitsOf(step.kind).flatMap(({ id }) => {
+    // (a set opened from a file that did not keep it holds what that run gave, and shows none of it)
+    const kept = (resultOf(doc, step.id, id)?.notKept ? had.get(id) : undefined) ?? held.get(id) ?? had.get(id);
+    return kept ? [[id, kept] as const] : [];
+  }));
+  // (a run whose results its file did not have: they may be what it gave, and nothing says they were changed)
+  return { ...of, said: !of.results || of.said.endsWith(CHANGED) ? of.said : `${of.said}${CHANGED}`, ...(results ? { results } : {}) };
+}
+
+/** What a step's sets hold as a run of it: what it last did, where that did anything - else what was changed there since (`changedSince`). */
+const runNow = (doc: WorkspaceDocument, step: WorkflowStep): StepRunKept | undefined => (didAnything(step.ran) ? lastRun(doc, step, step.ran) : changedSince(doc, step));
 
 /**
  * A step's runs as a copy of it carries them (docs/WORKFLOWS.md, *Copying*): what it last did, with what that gave, first among those it
  * keeps from before - every one of them, whether the chemist keeps it or not. A copy of a step has not run, and can show each again.
  */
-export const runsCarried = (doc: WorkspaceDocument, step: WorkflowStep): StepRunKept[] => [...(didAnything(step.ran) ? [lastRun(doc, step, step.ran)] : []), ...(step.runs ?? [])];
+export const runsCarried = (doc: WorkspaceDocument, step: WorkflowStep): StepRunKept[] => [...[runNow(doc, step)].flatMap((r) => r ?? []), ...(step.runs ?? [])];
 
 /** `doc` with a step's run kept, or no longer (`keep`): what it last did at -1, an earlier run by its place among them. */
 export function keptRun(doc: WorkspaceDocument, id: number, index: number, keep: boolean): WorkspaceDocument {
@@ -643,7 +638,8 @@ export function dropsOnRun(step: WorkflowStep): StepRunKept[] {
 /**
  * `doc` with an earlier run of a step shown again: its results in the
  * step's result set and it as what the step last did - and what the step
- * showed till then kept among its runs in its place.
+ * showed till then kept among its runs in its place, with what the chemist
+ * changed in it: of a step pasted, too, which has not run (`changedSince`).
  */
 export function showRun(
   doc: WorkspaceDocument,
@@ -657,15 +653,14 @@ export function showRun(
   if (!step || !shown) return doc;
   const { results, ...ran } = shown;
   const others = step.runs!.filter((_, i) => i !== index);
-  doc = withStepRuns(doc, id, [...(step.ran ? [lastRun(doc, step, step.ran)] : []), ...others]);
+  const before = step.ran ? lastRun(doc, step, step.ran) : changedSince(doc, step);
+  doc = withStepRuns(doc, id, [...(before ? [before] : []), ...others]);
   if (results) doc = placeResults(doc, stepOf(doc, id)!, results, w, lay?.(results, ran.kind ?? step.kind));
   return setRan(doc, id, ran);
 }
 
 /** A frame `w` wide and `h` tall, its top left at (x, y). */
 
-/** The most a row of molecules in a result set spans before the next row begins - of a few; of many, as wide as `SET_ASPECT` makes it (`rowMost`). */
-export const ROW_MOST = 12 * NOMINAL_BOND_LENGTH;
 /**
  * How wide a result set of many molecules is laid out against how tall:
  * about a window's, 3 : 2, so that fitted to the view it reads as a grid -
@@ -679,8 +674,6 @@ export function rowMost(rooms: readonly (Frame & { chip: number })[]): number {
   for (const r of rooms) area += (r.x1 - r.x0 + BETWEEN) * (r.y1 - r.y0 + r.chip + BETWEEN);
   return Math.max(ROW_MOST, Math.sqrt(area * SET_ASPECT));
 }
-/** The least a result set's inside is wide: its name and count read whole. */
-export const LEAST_W = 120 * PX;
 /** The room a numbered structure's number takes under it (Workflow2D `numbered`): half a bond, and a line of 16 px. */
 export const NUMBER_ROOM = NOMINAL_BOND_LENGTH / 2 + 16 * PX;
 
@@ -730,7 +723,7 @@ export function resultsOf(outcome: Extract<Outcome, { ok: true }>, kind: StepKin
   const rest = outcome.aside.length ? moleculesOf({ ...outcome, holds: asideHolds, kept: outcome.aside, shares: undefined }) : [];
   // (structures drawn it could not make in 3D - Conformers' - in its aside exit's set as they came: there to be followed, and wired on)
   const asideDrawn = "asideDrawn" in outcome && outcome.asideDrawn?.length ? { drawn: { made: [], rest: outcome.asideDrawn.map(drawnModel) } } : {};
-  return { molecules: moleculesOf(outcome, kind === "conformers"), rest, holds: outcome.holds, ...asideDrawn, ...(outcome.tables ? { tables: { ...outcome.tables } } : {}) };
+  return { molecules: moleculesOf(outcome, kind === "conformers"), rest, holds: outcome.holds, ...asideDrawn, ...(outcome.tables ? { more: Object.fromEntries(Object.entries(outcome.tables).map(([exit, table]) => [exit, { holds: "table" as const, table }])) } : {}) };
 }
 
 /** `doc` with what a step gave as the entries of its result set: made to the right of it, or the one it made before, emptied of what it held - each molecule given room as `turns` turns it. */
@@ -833,11 +826,35 @@ function keptFrom(molecules: readonly Pick<Molecule3D, "atoms" | "frames">[], en
   });
 }
 
+/** What an exit held put back in its set: laid out with room for each molecule as it will be turned (`turns`). */
+type Put = (doc: WorkspaceDocument, step: WorkflowStep, exit: string, kept: ExitKept, w: Pick<RunWith, "extentOf">, turns?: readonly (Turn3D | undefined)[]) => WorkspaceDocument;
+
+const put3D: Put = (doc, step, exit, kept, w, turns) => ("molecules" in kept ? fillExit(doc, step, exit, kept.molecules, kept.holds, kept.unread, w, turns) : doc);
+/** An exit's set as it stands, holding nothing any more of what `holds` says it holds. */
+const putNothing = (doc: WorkspaceDocument, step: WorkflowStep, exit: string, holds: SetHolds): WorkspaceDocument => {
+  const { doc: d, id } = setForExit(doc, step, exit);
+  const set = findSet(d, id)!;
+  return holdNothing(markMade(removePictures(emptied(d, set), setMembers(d, set).pictures), id, { step: step.id, exit, holds }), id);
+};
+
+/** How each kind of thing an exit gives is put in its set (runGave `READ` reads it back). */
+const PUT: Record<SetHolds, Put> = {
+  molecules: put3D,
+  conformers: put3D,
+  structures: (doc, step, exit, kept) => ("drawn" in kept ? fillDrawn(doc, step, exit, kept.drawn, kept.core, kept.unread) : doc),
+  table: (doc, step, exit, kept) => ("table" in kept && kept.table ? placeTable(doc, step, kept.table, exit) : putNothing(doc, step, exit, "table")),
+  number: (doc, step, exit, kept) => ("number" in kept && kept.number ? placeNumber(doc, step, kept.number, exit) : putNothing(doc, step, exit, "number")),
+  chart: (doc, step, exit, kept) => ("chart" in kept && kept.chart ? placeChart(doc, step, kept.chart, exit) : putNothing(doc, step, exit, "chart")),
+  pictures: (doc, step, exit, kept) =>
+    "pictures" in kept && kept.pictures.length ? placePictures(doc, step, kept.pictures.map(({ w, h, ...picture }) => ({ picture, size: [w, h] as const }))) : putNothing(doc, step, exit, "pictures"),
+};
+
 /**
- * `doc` with a step's results - its molecules in 3D, those it set aside,
- * and what kind of set they make - as the entries of its result set: made
- * to the right of it, or the one it made before, emptied of what it held.
- * Each molecule is given room as it will be turned (`turns`), where it is.
+ * `doc` with a step's results - all that every one of its exits gave
+ * (runGave `keptByExit`) - in its result sets: each made to the right of
+ * the step, under the one before it, or the one its exit made before,
+ * emptied of what it held. Each molecule is given room as it will be turned
+ * (`turns`, in the order runGave `moleculesKept` gives them), where it is.
  */
 export function placeResults(
   doc: WorkspaceDocument,
@@ -846,42 +863,17 @@ export function placeResults(
   w: Pick<RunWith, "extentOf">,
   turns?: readonly (Turn3D | undefined)[],
 ): WorkspaceDocument {
-  const { molecules: made, rest, holds, unread, restUnread } = results;
-  const first = exitsOf(step.kind)[0];
-  const aside = asideExit(step.kind);
-  if (holds === "structures") {
-    // (with how many of each did not read from a file, said in its frame as molecules' are)
-    doc = keepExitsUnder(fillDrawn(doc, step, first.id, results.drawn?.made ?? [], results.drawn?.core, unread), step);
-    return aside ? fillDrawn(doc, step, aside.id, results.drawn?.rest ?? [], results.drawn?.core, restUnread) : doc;
-  }
-  doc = keepExitsUnder(fillExit(doc, step, first.id, made, holds, unread, w, turns), step);
-  // (what it set aside, in its aside exit's set: counted and in plain view, and it can be wired on - structures drawn it could not make in 3D as they came)
-  if (aside && results.drawn?.rest.length) doc = fillDrawn(doc, step, aside.id, results.drawn.rest, undefined, restUnread);
-  // (`turns` are of its molecules and then of those it set aside, in turn: each set's room made for them turned - found in review)
-  else if (aside) doc = fillExit(doc, step, aside.id, rest, restHolds(step.kind, holds) ?? holds, restUnread, w, turns?.slice(made.length));
-  // (a table it gave at a later exit - an Atom map's bond changes - in that exit's set: under the others as they have grown)
-  const tables = Object.entries(results.tables ?? {});
-  for (const [exit, table] of tables) doc = fillTable(doc, step, exit, table);
-  return tables.length ? keepExitsUnder(doc, step) : doc;
-}
-
-/**
- * `doc` with an exit's set holding `table`, a step's (an Atom map's bond
- * changes): the set that exit made, what it held gone, as large as a table
- * set is put down - in its place, or made now.
- */
-function fillTable(doc: WorkspaceDocument, step: WorkflowStep, exit: string, table: Table): WorkspaceDocument {
-  const madeBy = { step: step.id, exit, holds: "table" as const };
-  const was = resultOf(doc, step.id, exit);
-  if (was) doc = removeMolecules3d(doc, setMembers(doc, was).molecules);
-  // (held off the page - its exit wired on: workflow/held - its frame as it was, drawn nowhere)
-  if (was && isHeld(doc, was)) return holdTable(markMade(doc, was.id, madeBy), was.id, table);
-  // (frames not run yet in the way of it, grown, where it was: pushed down just clear - workflow/place `roomMadeFor`)
-  if (was) doc = roomMadeFor(doc, step, was, TABLE_SET.w, TABLE_SET.h);
-  const frame = was ? placeAgain(doc, step, was, TABLE_SET.w, TABLE_SET.h) : placeFor(doc, step, exit, TABLE_SET.w, TABLE_SET.h);
-  if (was) return holdTable(markMade(resizeSet(doc, was.id, frame), was.id, madeBy), was.id, table);
-  const id = doc.nextWorkflowId ?? 1;
-  return holdTable(markMade(addSet(doc, frame, madeBy), id, madeBy), id, table);
+  const exits = new Set(exitsOf(step.kind).map((e) => e.id));
+  let at = 0;
+  keptByExit(step.kind, results).forEach(([exit, kept], k) => {
+    const n = "molecules" in kept ? kept.molecules.length : 0;
+    if (exits.has(exit)) doc = PUT[kept.holds](doc, step, exit, kept, w, turns?.slice(at, at + n));
+    at += n;
+    // (the exits after its first kept under it, as it has grown)
+    if (k === 0) doc = keepExitsUnder(doc, step);
+  });
+  // (and those after the one for what it set aside, under the others as they have grown)
+  return results.more ? keepExitsUnder(doc, step) : doc;
 }
 
 /**

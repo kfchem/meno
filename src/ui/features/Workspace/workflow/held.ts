@@ -16,9 +16,10 @@
  */
 import { removeMolecules3d, withoutAtoms, type WorkspaceDocument } from "../document";
 import type { DrawnModel, Molecule3D, WorkflowSet } from "../store/types";
-import { setMembers, setMolecules, LARGE_SET } from "./entries";
+import { drawnEntries, setMembers, setMolecules, LARGE_SET } from "./entries";
 import { heldSets } from "./onPage";
-import { drawnEntries, laidOutAgain, type RunWith } from "./run";
+import { laidOutAgain, type RunWith } from "./run";
+import { drawnModel } from "./runGave";
 
 /**
  * `doc` with set `id` held off the page: what it holds on the page - its
@@ -42,7 +43,7 @@ export function heldOff(doc: WorkspaceDocument, id: number): WorkspaceDocument {
   const otherMolecules = new Set(others.flatMap((m) => m.molecules));
   const otherAtoms = new Set(others.flatMap((m) => m.structures.flat()));
   const molecules: Molecule3D[] = own.molecules.length && !set.collection ? setMolecules(doc, set) : [];
-  const drawn: DrawnModel[] = drawnEntries(doc.model, own.structures, own.records).map((e) => ({ ...e.drawn, ...(e.record ? { record: e.record } : {}) }));
+  const drawn: DrawnModel[] = drawnEntries(doc.model, own.structures, own.records).map(drawnModel);
   let out = removeMolecules3d(doc, molecules.map((m) => m.id).filter((m) => !otherMolecules.has(m)));
   const atoms = own.structures.flat().filter((a) => !otherAtoms.has(a));
   if (atoms.length) out = withoutAtoms(out, atoms);

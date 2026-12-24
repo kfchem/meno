@@ -686,7 +686,7 @@ function marksRead(v: unknown, length: number): WordsMark[] {
 }
 
 /** A picture as a record or a workspace carries it, as far as it reads: what it is known by, what it is, its size in pixels, where it lies, how large and how turned. */
-function readPicture(v: unknown): PictureItem | null {
+export function readPicture(v: unknown): PictureItem | null {
   const p = v as Partial<PictureItem> | null;
   if (!p || !isNum(p.id) || typeof p.name !== "string" || typeof p.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(p.sha256)) return null;
   if (!p.media || !PICTURE_MEDIA.includes(p.media as PictureMedia)) return null;
