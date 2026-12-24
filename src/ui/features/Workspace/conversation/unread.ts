@@ -5,7 +5,7 @@
  * and a session outside Meno's answer (conversation/outside). The person's card keeps the whole answer.
  *
  * What is said is given for each command by its name (`SAYS`): the names of what it put there itself, so that it can go on with them,
- * and what the call asked for, in the call's own words. A command that is not there says only that it was done.
+ * and what the call asked for, in the call's own words. One that is not there says the name of the thing it put, or only that it was done.
  */
 import { CHANGED_SINCE, NO_ROOM } from "./change";
 import { OUTSIDE_TOO, PAST_THE_FRAME } from "./reach";
@@ -26,22 +26,15 @@ const names = (xs: unknown): string[] =>
 type Value = Readonly<Record<string, unknown>>;
 type Says = (args: Args, value: Value) => Record<string, unknown>;
 
-/** The thing put there, by its name. */
-const itsName: Says = (_a, v) => ({ id: names([v.id])[0] });
+/** The one thing put there, by its name: what a command says that is not among `SAYS`. */
+const itsName: Says = (_a, v) => (names([v.id]).length ? { id: names([v.id])[0] } : { done: true });
 /** The atoms it added, by name, where it added any. */
 const added = (v: Value) => (names(v.added).length ? { added: names(v.added) } : {});
 
-/** What each change says of itself, by its entry's name: of its answer (`value`) only names of what it put there, the rest of its call (`args`). */
+/** What each change says of itself that does more than put one thing there, by its entry's name: of its answer (`value`) only names of what it put there, the rest of its call (`args`). */
 export const SAYS: Readonly<Record<string, Says>> = {
   // (what its own SMILES marks that the drawing does not show, too: of the SMILES the model wrote)
   "put structure": (_a, v) => ({ id: names([v.id])[0], atoms: names(v.atoms), ...(v.notShown ? { notShown: v.notShown } : {}) }),
-  "put arrow": itsName,
-  "put plus": itsName,
-  "put text": itsName,
-  "put step": itsName,
-  "put words": itsName,
-  "put arrow between atoms": itsName,
-  "put electron arrow": itsName,
   "put wire": () => ({ wired: true }),
   "put procedure": (a, v) => ({ put: a.name, steps: names(v.steps), sets: names(v.sets) }),
   "put 3D structure": (a, v) => ({ of: a.of, molecules: names(v.molecules) }),
@@ -80,6 +73,5 @@ export function withoutReading(call: ToolCall, got: { ok: boolean; answer: unkno
     return why.startsWith(NO_SUCH) ? NO_SUCH : NOT_SAID;
   }
   const name = "why" in found ? "" : entryNameOf(found.entry);
-  if (!Object.prototype.hasOwnProperty.call(SAYS, name)) return { done: true };
-  return SAYS[name](args, (got.answer && typeof got.answer === "object" ? got.answer : {}) as Value);
+  return (Object.prototype.hasOwnProperty.call(SAYS, name) ? SAYS[name] : itsName)(args, (got.answer && typeof got.answer === "object" ? got.answer : {}) as Value);
 }

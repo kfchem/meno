@@ -118,10 +118,10 @@ type Going = { row: Said; sent: Said; whole: boolean };
  * page (`toldOf`); nor is why a turn failed said, which may name what it was on.
  */
 function going(d: WorkspaceDocument, c: Conversation, pictures = false): Going[] {
-  const s = inScope(d, scopeOf(c));
-  const seen = new Set(SEEN_KINDS.flatMap((k) => s[k].map((id) => seenId(k, id) as string)));
   // (each answer's call: what it says without the page is said of the call)
   const calls = new Map(c.rights.read ? [] : exchangeRows(c.said).flatMap((r) => (r.kind === "call" && r.answer ? [[r.answer as Said, r.call] as const] : [])));
+  const s = inScope(d, scopeOf(c));
+  const seen = new Set(SEEN_KINDS.flatMap((k) => s[k].map((id) => seenId(k, id) as string)));
   // (never what a session outside Meno called and was answered here: a model sent those would take them for its own - conversation/outside)
   return c.said.flatMap((x) => (("outside" in x && x.outside) ? [] : [x])).map((x) => {
     if (x.by === "meno" && !c.rights.read && x.text.startsWith(FAILED)) return { row: x, sent: { ...x, text: FAILED }, whole: false };
@@ -181,13 +181,7 @@ const NOT_YET: ReadonlyMap<string, string> = new Map([
 ]);
 
 /** Why a call was not done where the person's Stop came first - before it, or while it waited. */
-export const stoppedBefore = (tool: string): string => `${STOPPED}before ${NOT_YET.get(tool) ?? "this was done"}`;
-
-/** How each word of a turn's own on a call it stopped begins: they name nothing of the page. */
-const STOPPED = "Stopped ";
-
-/** What is said of a turn that failed part way, before why. */
-const FAILED = "The turn stopped";
+export const stoppedBefore = (tool: string): string => `Stopped before ${NOT_YET.get(tool) ?? "this was done"}`;
 
 /** What a reading is answered where the conversation may not read - and what one is sent as, where *May read* was switched off before it was sent. */
 const MAY_NOT_READ = "This conversation may not read the page";
@@ -203,8 +197,11 @@ export function readNotSent(c: Conversation): Extract<Said, { by: "tool" }>[] {
 /** Why a change is refused where the conversation may not propose any. */
 const MAY_NOT_PROPOSE = "This conversation may not propose changes: the person has not let it";
 
-/** Whether a refusal is a turn's own, which says nothing of the page: said to one who may not read it too. */
-const ofTheTurn = (why: string) => why === MAY_NOT_PROPOSE || why.startsWith(STOPPED);
+/** Whether a refusal is a turn's own, which says nothing of the page: said to one who may not read it too. Each of a call it stopped begins so (`stoppedBefore`). */
+const ofTheTurn = (why: string) => why === MAY_NOT_PROPOSE || why.startsWith("Stopped ");
+
+/** How a turn that failed says so, before why. */
+const FAILED = "The turn stopped";
 
 /**
  * What the one who called is told of the answer `got`, by what the conversation may do as it is told: all of it - but of a change,
@@ -556,7 +553,7 @@ export async function runTurn(o: {
       }
     }
   } catch (e) {
-    keep([{ by: "meno", text: `${FAILED}: ${e instanceof Error ? e.message : String(e)}`, at: now() }]);
+    keep([{ by: "meno", text: `The turn stopped: ${e instanceof Error ? e.message : String(e)}`, at: now() }]);
     return { sent: true, ...madeSoFar() };
   }
 }

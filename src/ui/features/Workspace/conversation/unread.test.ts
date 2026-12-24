@@ -24,8 +24,11 @@ const callOf = (e: (typeof TABLE)[number]): ToolCall => ({ tool: e.tool, args: J
 afterEach(() => setConnectionMaker(() => null));
 
 describe("each change of the table, answered to one who may not read", () => {
-  it("has what it says of itself, and nothing is there for a change there is not", () => {
-    expect(Object.keys(SAYS).sort()).toEqual(CHANGES.map(entryNameOf).sort());
+  it("has what it says of itself, or is one that puts one thing there; and nothing is there for a change there is not", () => {
+    const of = CHANGES.map(entryNameOf);
+    expect(Object.keys(SAYS).filter((n) => !of.includes(n))).toEqual([]);
+    expect(of.filter((n) => n.startsWith("change ") && !(n in SAYS))).toEqual([]);
+    for (const e of CHANGES.filter((x) => !(entryNameOf(x) in SAYS))) expect(withoutReading(callOf(e), { ok: true, answer: { id: "arrow:5", line: "CCO" } }, NONE)).toEqual({ id: "arrow:5" });
   });
 
   it.each(CHANGES.map((e) => [entryNameOf(e), e] as const))("%s: names of what it put, and its call - no word of the page's, in whatever field", (_name, e) => {
