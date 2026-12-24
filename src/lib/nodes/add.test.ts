@@ -37,7 +37,7 @@ describe("Add", () => {
     expect(g.by?.treatment).toBe(
       "sum: energy (wB97X-D/6-311+G(d,p), Orbitron, SMD(chloroform)) + thermo.g-correction (wB97X-D/6-31G(d), Orbitron, solvation not stated, 298.15 K, 1 atm, quasi-RRHO) + standard state (" + standardStateBy(298.15).treatment + ")",
     );
-    expect(out.said).toBe("1 of 1 entry given G-DFT = energy + thermo.g-correction + standard state");
+    expect(out.said).toBe("1 of 1 entry given G-DFT = energy + thermal correction to G + standard state");
     // (a number wired in, of no geometry, has no solvation to state - one that says nothing of itself, nothing at all)
     const bare = add([e], { parts: ["energy", "thermo.g-correction"], given: [{ name: "the number", value: 1, unit: "kcal/mol" }], as: "G-DFT" });
     if (!bare.ok) throw new Error(bare.said);
@@ -60,20 +60,20 @@ describe("Add", () => {
     const out = add([other, none], { parts: ["energy", "thermo.g-correction"], as: "G" });
     if (!out.ok) throw new Error(out.said);
     expect(out.exits.rest.map((e) => (e.status as { aside: string }).aside)).toEqual([
-      "its thermo.g-correction was worked out at another geometry than its own",
-      "its thermo.g-correction is of no geometry: only values of its own geometry are summed",
+      "its thermal correction to G was worked out at another geometry than its own",
+      "its thermal correction to G is of no geometry: only values of its own geometry are summed",
     ]);
   });
 
   it("sets aside one whose parts are of different temperatures - the standard-state term's among them", () => {
     const e = entry("x", { energy: sp(-1), "thermo.g-correction": gcorr(0.1, 298.15) });
     const out = add([e], { parts: ["energy", "thermo.g-correction"], given: [term(310)], as: "G" });
-    expect(out.ok && (out.exits.rest[0].status as { aside: string }).aside).toBe("its parts are of different temperatures: thermo.g-correction at 298.15 K and standard state at 310 K");
+    expect(out.ok && (out.exits.rest[0].status as { aside: string }).aside).toBe("its parts are of different temperatures: thermal correction to G at 298.15 K and standard state at 310 K");
   });
 
   it("sets aside one missing a part, or with its own value under the name, and refuses a number that does not convert", () => {
     const out = add([entry("a", { energy: sp(-1) }), entry("b", { energy: sp(-1), "thermo.g-correction": gcorr(0.1), G: sp(0) })], { parts: ["energy", "thermo.g-correction"], as: "G" });
-    expect(out.ok && out.exits.rest.map((e) => (e.status as { aside: string }).aside)).toEqual(["it has no thermo.g-correction", "it has its own G already"]);
+    expect(out.ok && out.exits.rest.map((e) => (e.status as { aside: string }).aside)).toEqual(["it has no thermal correction to G", "it has its own G already"]);
     const bad = add([entry("c", { energy: sp(-1), "thermo.g-correction": gcorr(0.1) })], { parts: ["energy", "thermo.g-correction"], given: [{ name: "length", value: 1, unit: "Å" }], as: "G" });
     expect(bad).toEqual({ ok: false, said: "length is in Å, which does not convert to Eh" });
   });

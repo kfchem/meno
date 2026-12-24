@@ -128,7 +128,7 @@ Step open-quick-add DoubleClick -At (Point $first[0] $first[1])
 Step type-smiles Type -Text "CC(=O)Oc1ccccc1C(=O)O"
 Start-Sleep -Seconds 1
 Step put-down-smiles Key -Text "Enter"
-# (the first time, the chemistry plugin starts - "Starting RDKit…" - before the structure is put down)
+# (the first time, the chemistry plugin starts - "Starting RDKit..." - before the structure is put down)
 function Test-Starting {
     foreach ($role in "Button", "StaticText") { if ((Get-MenoPartsLike -Role $role -Like "Starting RDKit*").Count) { return $true } }
     return $false
