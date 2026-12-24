@@ -62,7 +62,7 @@ import { rightPressDown, rightPressMoved, rightPressUp, type RightPress } from "
 import WarmShaders2D from "./components/WarmShaders2D";
 import { labelReachOf } from "./utils/labelHits";
 import { AnimatePresence, motion } from "motion/react";
-import { CANVAS_RESIZE, DURATION, EASE_SLIDE, FADE, LEAVE, RISE } from "../../theme/motion";
+import { DURATION, EASE_SLIDE, FADE, LEAVE, RISE } from "../../theme/motion";
 import { pageEvents } from "./utils/pageEvents";
 import DocumentStylePanel from "./DocumentStylePanel";
 import ArrowStylePanel from "./ArrowStylePanel";
@@ -217,13 +217,14 @@ import PdfColumn from "./components/PdfColumn";
 import { followLink, goBack, isBackKey, linkOnPdf, linkRow, readerOf } from "./components/pdfColumnReader";
 import { boxedPlaced, ordered, selectedPlaced, selectedText, selectedWords, selects } from "./utils/pdfSelection";
 import { runFind } from "./components/pdfFind";
+import { closeTextFind } from "./components/textFinding";
 import { setCanvasPlace } from "./components/wordsDrag";
 import { copyBox, putBox } from "./components/boxDrag";
 import { marksBetween, textOf } from "../../../lib/pdf/text";
 import { pdfRoom } from "../../../lib/pdf/layout";
 import { copying, readClipboard, writeClipboard } from "../../../lib/clipboard";
 import { PdfPictures } from "./components/pdfPictures";
-import { FollowCover, PAGE_HTML_LAYER, PageHtmlLayer, pageHtmlLayerStyle } from "./components/coverLayer";
+import { FollowCover, PAGE_HTML_LAYER, PAGE_RESIZE, PageHtmlLayer, pageHtmlLayerStyle } from "./components/coverLayer";
 import { useKeepUnselected } from "./hooks/useKeepUnselected";
 import { FollowStyle } from "./components/FollowStyle";
 import { pointOfStyle } from "./restyle";
@@ -289,6 +290,7 @@ import { chainRows } from "./utils/chainRows";
 import { atomsSelected, completedFrom, menuOn3d, wholeOn3d } from "./utils/menuOn3d";
 import { viewPanning } from "./components/viewGoal";
 import { gestureUnderWay, letLostGesturesGo, wordsUnderWay } from "./store/gesture";
+import { watchPressSteps } from "./store/pressStep";
 import { sendEscape, shutColumnOnceHeard } from "./columnEscape";
 import { useTiedSaying } from "./utils/tiedSaying";
 import { afterPaint, beforeLanding, undoEndsMaking } from "./utils/making3d";
@@ -346,6 +348,7 @@ import { drawnStructureBox, framesChipRoom, tiedCaptionOf } from "./utils/tiedCa
 import { numberedFrom, schemeArrows } from "./utils/compoundNumbers";
 import type { CaptionOf } from "./store/types";
 import { shownWith } from "./utils/viewShow";
+import { cleanedInView } from "./components/cleanedInView";
 
 function WorkspaceContent({
   active,
@@ -565,6 +568,7 @@ function WorkspaceContent({
       if (cleaningNow.current) return;
       cleaningNow.current = true;
       setChemError(null);
+      const shown = cleanedInView(store, camRef.current, domRef.current);
       cleanUp(store, aroundAtom, options, { ...asked, stop: beginCleaning() })
         .catch((e: unknown) => {
           // (what it left as drawn, named - the rest laid out: its own words, about those structures; a structure changed under it
@@ -576,9 +580,10 @@ function WorkspaceContent({
         .finally(() => {
           cleaningNow.current = false;
           endCleaning();
+          shown();
         });
     },
-    [store, sayAbout, beginCleaning, endCleaning],
+    [store, sayAbout, camRef, domRef, beginCleaning, endCleaning],
   );
   // *Draw flat* on some rings: a structure each of whose rings asked keeps the flat drawing it was drawn as a chair from, the structure
   // the same since, given that drawing back - one step (projections/flatAgain); of the rest, a structure that keeps no other projection
@@ -1415,6 +1420,9 @@ function WorkspaceContent({
       } else if (isDeselectKey(e) && st.pdfFind && !menu) {
         // (Esc closes the search of PDFs, wherever the keys are)
         st.setPdfFind(null);
+      } else if (isDeselectKey(e) && st.textFind && !menu) {
+        // (and the search of the text shown, the same way)
+        closeTextFind(store);
       } else if (isDeselectKey(e) && st.columnFilled && !menu) {
         // (then Esc takes the column filling the workspace back beside the canvas)
         st.setColumnFilled(false);
@@ -1469,6 +1477,8 @@ function WorkspaceContent({
     const escape = () => {
       if (!store.getState().presenting) sendEscape();
     };
+    // (the step a press on the page makes: taken back by Escape and undo in the drag, and none left where it changed nothing - store/pressStep)
+    const press = watchPressSteps(doc, { quiet: () => !!store.getState().presenting });
     const held = holdSteps(doc, (n) => {
       const s = store.getState();
       // (asked from elsewhere while words are typed on the page - their field's undo is theirs: nothing, never the document's
@@ -1476,8 +1486,11 @@ function WorkspaceContent({
       const words = wordsUnderWay(s);
       if (words || gestureUnderWay(s) || viewPanning()) {
         if (!words) escape();
+        press.letGo();
         return true;
       }
+      // (nor a drag that says nothing of itself to the store: a set's, a step's, a conversation's)
+      if (press.letGo()) return true;
       // (a 3D structure being made, none of it on the page yet: an undo ends the making - what was drawn is not taken away for it)
       if (undoEndsMaking(n, landing3d.current)) return true;
       return s.holdUndo(n);
@@ -1487,6 +1500,7 @@ function WorkspaceContent({
     return () => {
       held();
       lost();
+      press.off();
     };
   }, [active, store]);
   const closeQuickAdd = useCallback(() => store.getState().setQuickAdd(null), [store]);
@@ -1851,7 +1865,7 @@ function WorkspaceContent({
       for (const type of ["pointerdown", "pointermove", "pointerup"] as const) window.removeEventListener(type, note, true);
     };
   }, []);
-  // (any other press starts afresh - a Ctrl-click on a Mac that draws no arrow too, its menu opened as the system asks for it)
+  // (any other press starts afresh; a Mac's Ctrl-press comes here as the right press it is: utils/ctrlPress)
   const onRightDown = (e: React.PointerEvent<HTMLDivElement>) => {
     rightPress.current = rightPressDown<MenuTarget>(e, store.getState(), e.target === domRef.current, IS_MAC);
   };
@@ -1883,7 +1897,7 @@ function WorkspaceContent({
     const open = (target: MenuTarget | (() => MenuTarget)) => {
       const made = typeof target === "function" ? target : () => target;
       if (r?.down) r.pending = made; // macOS: open on the way up
-      else if (!r?.moved) setMenu(made()); // Windows, or a Ctrl-click on a Mac
+      else if (!r?.moved) setMenu(made()); // Windows: asked for as the button comes up
     };
     // (the menu of the thing right-clicked, always its kind's; not in the selection, it is selected alone first - whatever was
     //  selected let go, as a file browser does - so that the menu acts on it and says so (the maintainer, 2026-11-14:
@@ -3768,7 +3782,7 @@ function WorkspaceContent({
         // instead of redrawing continuously while nothing changes.
         frameloop={active ? "demand" : "never"}
         // (following its box as the panel beside it slides)
-        resize={CANVAS_RESIZE}
+        resize={PAGE_RESIZE}
         dpr={canvasRatio}
         // (where the pointer is, from the screen: the same for a move of no distance Meno makes as for the system's - utils/pageEvents)
         events={pageEvents}
@@ -3895,7 +3909,7 @@ function WorkspaceContent({
         <PanZoom2D />
         {/* a talk given from the slides: the view, the molecules turned in it, the keys (docs/PRESENTING.md) */}
         <Presenter />
-        {/* (the view following the column over the canvas's right side) */}
+        {/* (the page in step with the column over the canvas's right side, and with a panel beside it) */}
         <FollowCover />
         <FollowStyle />
         </PagePlaced>

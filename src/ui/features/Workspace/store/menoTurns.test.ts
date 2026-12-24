@@ -2,7 +2,7 @@
  * Meno's Duplicates run from the page in turns (workflow/meno
  * `runMenoInTurns`): its card says it is running, and how far, while it
  * works; its results go in at the end as one edit; Run pressed again
- * meanwhile starts nothing more.
+ * meanwhile starts nothing more. Check structures the same (`inTurns`).
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,14 +10,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const gate = { shut: false, waiting: [] as (() => void)[] };
 vi.mock("../workflow/meno", async (actual) => {
   const meno = await actual<typeof import("../workflow/meno")>();
+  const held = { slice: 0, tell: 0, pause: () => (gate.shut ? new Promise<void>((go) => gate.waiting.push(go)) : Promise.resolve()) };
   return {
     ...meno,
+    inTurns: (...[make, how]: Parameters<typeof meno.inTurns>) => meno.inTurns(make, { ...how, ...held }),
     runMenoInTurns: (...args: Parameters<typeof meno.runMenoInTurns>) =>
       meno.runMenoInTurns(args[0], args[1], args[2], args[3], args[4], {
         ...args[5],
-        slice: 0,
-        tell: 0,
-        pause: () => (gate.shut ? new Promise<void>((go) => gate.waiting.push(go)) : Promise.resolve()),
+        ...held,
       }),
   };
 });
@@ -144,5 +144,61 @@ describe("Meno's Duplicates, run from the page", () => {
     expect(after.ran).toMatchObject({ ok: true, said: "0:00 \u00b7 2 of 3 kept" });
     expect(st().sets.filter((b) => b.made?.step === step && b.made.holds)).toHaveLength(2);
     expect(doc.history().undoLabel).toBe("run step");
+  });
+});
+
+describe("Check structures, run from the page", () => {
+  beforeEach(() => {
+    gate.shut = false;
+    gate.waiting.length = 0;
+  });
+
+  /** Three structures drawn, a methanol each, in a set wired to the step. */
+  function drawn() {
+    const doc = createWorkspaceDocument();
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    const st = () => store.getState();
+    const at = [0, 10, 20];
+    doc.edit("draw", (d) => ({
+      ...d,
+      model: {
+        atoms: at.flatMap((x, i) => [{ id: 10 * i + 1, el: "C", x, y: 0, r: 0.9 }, { id: 10 * i + 2, el: "O", x: x + 1.5, y: 0, r: 0.9 }]),
+        bonds: at.map((_, i) => ({ id: 100 + i, a: 10 * i + 1, b: 10 * i + 2, order: 1 as const })),
+      },
+      nextId: 1000,
+    }));
+    const set = st().addSet({ x0: -5, y0: -5, x1: 25, y1: 5 });
+    const step = st().addStep("check-structures", "meno", 40, 0);
+    st().connect({ set }, step);
+    return { st, step, ran: () => st().steps.find((s) => s.id === step)!.ran };
+  }
+  const made = (st: ReturnType<typeof drawn>["st"], step: number) => st().sets.filter((b) => b.made?.step === step && b.made.holds);
+
+  it("lets the page go on between two structures, its card saying how far it is; stopped there, nothing is put in, and run again it is done", async () => {
+    const { st, step, ran } = drawn();
+    gate.shut = true;
+    const going = st().runStep(step);
+    // (held between the first structure and the second)
+    await vi.waitFor(() => expect(gate.waiting).toHaveLength(1));
+    expect(st().menoWorking[step]).toMatchObject({ done: 1, total: 3 });
+    st().stopStep(step);
+    open();
+    await going;
+    expect(st().menoWorking[step]).toBeUndefined();
+    expect(ran()).toMatchObject({ ok: false, stopped: true, said: expect.stringMatching(/^Stopped after \d+:\d\d$/) });
+    expect(made(st, step)).toHaveLength(0);
+    // (run again, and Run pressed once more while it works: one run)
+    gate.shut = true;
+    const anew = st().runStep(step);
+    await vi.waitFor(() => expect(gate.waiting).toHaveLength(1));
+    const more = st().runStep(step);
+    expect(gate.waiting).toHaveLength(1);
+    open();
+    await Promise.all([anew, more]);
+    expect(st().menoWorking[step]).toBeUndefined();
+    expect(ran()).toMatchObject({ ok: true, said: "3 of 3 kept" });
+    // (both its exits' sets)
+    expect(made(st, step)).toHaveLength(2);
   });
 });

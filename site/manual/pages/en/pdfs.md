@@ -25,14 +25,19 @@ Double-click a PDF, or choose *Read* on its right-click menu. It opens in a colu
 - Click the page number to go to a page; double-click it to fit the pages to the column's width.
 - A link in a PDF opens only from its right-click menu, in the column and on the page alike: right-click the link and choose *Open link* for a web or mail address, or *Go to page 3* (with its own page number) for a place in the PDF. A click on a link does what a click elsewhere on the PDF does. To come back from a place gone to, press ⌘[ (Alt+← on Windows) or the mouse's back button.
 - *Fill the workspace* (⇧⌘F, or Ctrl+Shift+F) gives the column the whole window; *Back beside the canvas* puts it back.
+- As the column opens, or its left edge is dragged, the page moves with it: what you saw whole stays whole beside it, made smaller only where it must be. Close the column and the page is back as it was.
 - On a touch screen, a finger drags the pages up and down.
 - *Hide texts* closes the column, and the PDF stays on the page. *Show texts*, on the right-click menu of empty space, opens it again.
 
 A text file or a Markdown text (.txt, .md) dropped on the window is read the same way, under a tab of its own beside the PDFs. Click a tab to show what it holds, and the × on it to stop reading it. A Markdown text is shown formatted. A link in it opens only from its right-click menu, as a PDF's does: right-click the link and choose *Open link* for a web or mail address, or *Go to “Results”* (with the heading's own name) for a heading in the text. A click on a link does what a click elsewhere on the words does. While its tab is chosen, the top of the column has a button marked `</>`, its tip *Show source*: a click shows what the text is written in, and a second click, its tip now *Show formatted*, goes back.
 
+A shell script (.sh, .bash, .slurm, .pbs, .sge, or a text whose first line begins `#!` and names a shell) is shown in colour, with the lines a queue reads (`#SBATCH`, `#PBS`, `#$`) set apart from comments. In a Markdown text a footnote (`[^1]`) is shown as a small raised number, and its note at the foot of the text: right-click the number and choose *Go to note*, and to come back right-click the arrow after the note and choose *Back to the text*.
+
 ## Finding words {#find}
 
 While a PDF is on the page, right-click empty space and choose *Find in PDF…* (⌘F, or Ctrl+F). A field opens at the top of the column: type what to find, and choose *This PDF* or *All PDFs*. Enter goes to the next place it is found, Shift+Enter to the one before, and Escape closes the field.
+
+A text in the column is searched with the same field. Click in the text, then press ⌘F (Ctrl+F); words selected there are put in the field. Case does not count. The places found are marked in the text, and Enter, Shift+Enter and Escape work as for a PDF. A Markdown text shown formatted is searched as it reads.
 
 ## Taking structures out {#structures}
 

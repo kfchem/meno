@@ -63,6 +63,7 @@ import {
   startNetwork,
   useNetwork,
 } from "./lib/net/network";
+import { sayKeptApart } from "./ui/keptApart";
 import { sayFailedSetUps, sayUsedBefore } from "./ui/setUpSaid";
 import { getUsedBefore } from "./lib/plugins/usedBefore";
 import { DEPS as FIRST_SET_UP, offerFirstSetUp } from "./lib/plugins/firstSetUp";
@@ -147,6 +148,9 @@ export default function App() {
   // A plugin's set-up that ends without its being added, said wherever the chemist is, until dismissed (ui/setUpSaid).
   useEffect(() => sayFailedSetUps(), []);
 
+  // A Meno started from inside another app, its settings and plugins kept in that app's folder by Windows: said as it starts (ui/keptApart).
+  useEffect(() => void sayKeptApart(), []);
+
   // What this computer's jobs may use, as Settings says, told to its runner
   // as Meno starts and whenever Settings changes it: those waiting take it
   // up at once (lib/jobs `limitsOf`) - and whether it keeps the computer
@@ -183,7 +187,7 @@ export default function App() {
       if (!gone) stopUpdates = startUpdates();
       // the plugins set up here before they came online, asked about once (lib/plugins/usedBefore)
       if (!gone && isTauri()) void getUsedBefore(sayUsedBefore);
-      // chemistry set up from one card, where nothing here reads SMILES yet (lib/plugins/firstSetUp)
+      // chemistry set up from one card, where nothing here makes structures in 3D yet (lib/plugins/firstSetUp)
       if (!gone && isTauri()) void offerFirstSetUp(FIRST_SET_UP);
     })();
     const unwatch = useNetwork.subscribe((s, prev) => {
@@ -598,6 +602,11 @@ export default function App() {
       async (name) => {
         const u = untold.find((x) => x.name === name);
         return u ? kindOfFile(name, textOf(u.bytes)) : null;
+      },
+      // (its first line may say what reads it: a script with no extension)
+      (name) => {
+        const u = untold.find((x) => x.name === name);
+        return u ? textOf(u.bytes.subarray(0, 4096)) : "";
       },
     );
   // Closing with unsaved changes: the tabs that hold them, and whether
