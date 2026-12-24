@@ -18,7 +18,8 @@ import { cornerAt } from "../../../../lib/chem/reactionArrow";
 import { arrowPoints } from "../../../../lib/chem/reactionScheme";
 import type { ImportedScheme } from "../document";
 import { setAtomLabel } from "../../../../lib/pdf/figures";
-import { drawingModelOf, drawnBond, readDrawnLabel, saysChargeTooMuch, structureOf, type LabelReader } from "../../../../lib/figure/structure";
+import { inFormsDrawn } from "../../../../lib/figure/fourBonds";
+import { drawingModelOf, drawnBond, heavyLabel, readDrawnLabel, saysChargeTooMuch, structureOf, type LabelReader } from "../../../../lib/figure/structure";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { abbreviationOf } from "../../../../lib/chem/abbreviations";
 import { placedAbbreviation } from "../../../../lib/chem/abbreviationPlace";
@@ -29,6 +30,7 @@ import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { implicitHydrogens } from "../../../../lib/chem/molecule";
 import { atomAs } from "./atomAs";
 import { bondAs } from "./readMarks";
+import { renumbered } from "./renumbered";
 import { overBondedDrawn } from "../../../../lib/chem/molWriter";
 import { structuresOf } from "../../../../lib/chem/magnified2d";
 import { ELEMENTS } from "../../../../lib/chem/elements";
@@ -61,7 +63,13 @@ export function wholeLabel(label: string): boolean {
 export const figureLabels: LabelReader = (label) => {
   // (a metal with its ligands not stated - LnPd, MgX - read as written: the metal, in that state - lib/chem/ligandsNotStated)
   if (metalNotStated(label)) return { el: label };
-  if (!labelReading(label)) return null;
+  if (!labelReading(label)) {
+    // (a label of one atom that writes a D on it, CD2, or its mass number after its H, or a D alone)
+    const heavy = heavyLabel(label);
+    if (!heavy) return null;
+    const { el, charge, isotope, deuterium } = heavy;
+    return { el, ...(charge ? { charge } : {}), ...(isotope ? { isotope } : {}), ...(deuterium ? { deuterium } : {}) };
+  }
   const r = readLabel(label, isElementSymbol);
   // (a group's label that is also an element's symbol - Pr, Ac, Ts, Fm, At - is the group, as it is typed: read on as its name, never
   //  as the element, and held as the group where the structure is made, `modelOf` - foundation part 3, B2)
@@ -108,6 +116,8 @@ export type Unread = { none: string; plugin?: string };
 
 /** What is said where marks drawn over a figure's pictures were left out. */
 export const MARKS_OVER = "Marks drawn over a picture: not read.";
+/** What is said of a chart's lines in a figure: its axes and what is drawn between them, left out. */
+export const CHART_OUT = "A chart is drawn there: its lines are read as no bonds.";
 
 /** What a figure gives: its structure, and - a scheme - its arrows, "+" signs and words, in Meno's units, where they stand to it as the figure has them. */
 export type FigureResult = { model: Model; scheme?: ImportedScheme; /** Where structures of the figure were left out - an atom with more bonds than it takes, a line alone - what to say of them. */ left?: string };
@@ -193,6 +203,7 @@ export function figureFrom(given: FigureDrawn, sha256: string, page: number, kno
     if (loneSaid) return { none: loneSaid };
     // (all of it marks over its picture: said so, not that it holds no lines)
     if (read.figure.left.marks) return { none: `This figure is a picture with marks drawn over it, no structure. ${MARKS_OVER}` };
+    if (read.figure.left.charts) return { none: CHART_OUT };
     return { none: drawn.pictures.length ? "This figure is a picture, not a drawing: there are no lines to read." : "No structure is drawn there." };
   }
   // (one middle and one scale for all of it)
@@ -205,7 +216,7 @@ export function figureFrom(given: FigureDrawn, sha256: string, page: number, kno
   const scheme = schemeOf(read, about);
   const over = left ? `${left === 1 ? "A structure of this figure was" : `${left} structures of this figure were`} left out: as read, ${left === 1 ? "an atom has" : "atoms have"} more bonds than ${left === 1 ? "it takes" : "they take"}.` : null;
   // (what is drawn over its pictures - a 3D model's distances, its numbers - left out: said)
-  const said = [over, read.figure.left.marks ? MARKS_OVER : null, loneSaid].filter((x) => x).join(" ") || null;
+  const said = [over, read.figure.left.marks ? MARKS_OVER : null, read.figure.left.charts ? CHART_OUT : null, loneSaid].filter((x) => x).join(" ") || null;
   return { model: kept, ...(scheme ? { scheme } : {}), ...(said ? { left: said } : {}) };
 }
 
@@ -273,14 +284,23 @@ export function modelOf(read: FigureRead, spot: (x: number, y: number) => Figure
   // (made regular, its arrangement kept - its rings and chains where and as they go, at the style's bond and angles: lib/layout/
   // regularise - where that shows the stereochemistry it is drawn with, and moves nothing far; else as drawn)
   const drawn = { atoms: atoms.map((a) => ({ ...a })), bonds };
+  const lines = s.bonds.map((b) => ({ a: b.a, b: b.b, order: b.order, ...(b.stereo === "up" || b.stereo === "down" ? { stereo: true } : {}) }));
   const regular = regularised(
     s.atoms.map((a) => ({ x: a.x, y: a.y, el: a.el, ...(a.charge ? { charge: a.charge } : {}), ...(a.unsure ? { unsure: true } : {}) })),
-    s.bonds.map((b) => ({ a: b.a, b: b.b, order: b.order, ...(b.stereo === "up" || b.stereo === "down" ? { stereo: true } : {}) })),
+    lines,
     NOMINAL_BOND_LENGTH,
   );
-  if (regular) {
-    const made = { atoms: atoms.map((a, i) => ({ ...a, x: regular[i].x, y: regular[i].y })), bonds };
-    if (sameStereo(drawn, made)) made.atoms.forEach((a, i) => (atoms[i] = a));
+  // (a molecule with a ring in perspective, its near edge marked - a Haworth ring - is kept as drawn, as one with a chair is: made a regular
+  //  hexagon, its groups would be up and down of nothing)
+  const inView = new Set(bonds.filter((b) => b.display === "wedge").map((b) => b.a));
+  for (const i of inView) for (const b of bonds) if (b.a === i || b.b === i) inView.add(b.a === i ? b.b : b.a);
+  regular?.forEach((_, i) => inView.has(i + 1) && (regular[i] = { x: s.atoms[i].x, y: s.atoms[i].y }));
+  // (its atoms of four bonds in the form each is drawn in - a fan is never made a cross: lib/figure/fourBonds)
+  for (const places of regular ? [inFormsDrawn(regular, s.atoms, lines, NOMINAL_BOND_LENGTH), regular] : []) {
+    const made = { atoms: atoms.map((a, i) => ({ ...a, x: places[i].x, y: places[i].y })), bonds };
+    if (!sameStereo(drawn, made)) continue;
+    made.atoms.forEach((a, i) => (atoms[i] = a));
+    break;
   }
   // (a group's label read as its name - Pr, propyl's - made the group it is, held as a typed one is: document `groupHeldAt`)
   atoms.forEach((a, i) => {
@@ -338,23 +358,8 @@ export function withoutOverBonded(model: Model): { kept: Model; left: number } {
   const drop = new Set(bad.flat().map((i) => model.atoms[i].id));
   const atoms = model.atoms.filter((a) => !drop.has(a.id));
   const bonds = model.bonds.filter((b) => !drop.has(b.a) && !drop.has(b.b));
-  // (numbered again, from 1: atoms, then bonds, then the multiple groups' ids, as `modelOf` numbers them)
-  const to = new Map(atoms.map((a, i) => [a.id, i + 1]));
-  const groupIds = [...new Set(atoms.flatMap((a) => (a.sgroups ?? []).map((g) => g.id)))].sort((p, q) => p - q);
-  const groupId = (id: number) => atoms.length + bonds.length + groupIds.indexOf(id) + 1;
-  const kept: Model = {
-    ...model,
-    atoms: atoms.map((a, i) => ({ ...a, id: i + 1, ...(a.sgroups ? { sgroups: a.sgroups.map((g) => ({ ...g, id: groupId(g.id), ...(g.parent != null && groupIds.includes(g.parent) ? { parent: groupId(g.parent) } : {}) })) } : {}) })),
-    bonds: bonds.map((b, i) => ({
-      ...b,
-      id: atoms.length + i + 1,
-      a: to.get(b.a)!,
-      b: to.get(b.b)!,
-      ...(b.narrow ? { narrow: to.get(b.narrow) } : {}),
-      // (a haptic bond's atoms, by id)
-      ...(b.endpoints ? { endpoints: b.endpoints.flatMap((e) => (to.has(e) ? [to.get(e)!] : [])) } : {}),
-    })),
-  };
+  // (numbered again, from 1)
+  const kept: Model = { ...model, ...renumbered({ atoms, bonds }, { id: 1, joined: 1, stack: 1 }).model };
   return { kept, left: bad.length };
 }
 

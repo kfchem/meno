@@ -10,7 +10,7 @@ import { isMetal } from "../layout/perceive";
 import { elementOf } from "./elements";
 import { lonePairCentres } from "./lonePairCentres";
 import { implicitHydrogens } from "./molecule";
-import { metal } from "./perception/elements";
+import { arrangedCentre, metal } from "./perception/elements";
 import { NORMAL_VALENCES, valenceOrder } from "./perception/hydrogens";
 import { kekulized, kekulizedBySystem, outsideRingRefused, outsideRingSaid, systemLeft } from "./perception/kekule";
 import { symmetryClasses } from "./perception/symmetry";
@@ -398,9 +398,9 @@ function stereoRead(g: Graph, hydrogens: readonly number[]): { axes: Axial[]; cu
     const neighbours = around[at];
     const count = (needs: number) => new SmilesError("mark-count", `${said.written} has ${neighboursSaid(neighbours.length)}; its mark needs ${needs}`, said.place, at);
     try {
-      // (the class a bare @ or @@ stands for: AL on an allene's middle atom, TB on an atom of five neighbours and OH at a metal of six -
+      // (the class a bare @ or @@ stands for: AL on an allene's middle atom, TB on an atom of five neighbours and OH at a metal, or a main-group atom that takes six, of six -
       //  the specification's own examples write S[As@@](F)(Cl)(Br)N for @TB2 and [Co@] among the octahedral marks - else TH)
-      const cls = written.class ?? (runs!.middle(at) ? "AL" : neighbours.length === 5 ? "TB" : isMetal(atoms[at].el) && neighbours.length === 6 ? "OH" : "TH");
+      const cls = written.class ?? (runs!.middle(at) ? "AL" : neighbours.length === 5 ? "TB" : neighbours.length === 6 && arrangedCentre(atoms[at].el, 6) ? "OH" : "TH");
       const turn = written.number === 1 ? "@" : "@@";
       const keep = (n: readonly number[]) => marks.push({ atom: at, class: cls, number: written.number, neighbours: [...n], ...said.place });
       if (cls === "TH") {
@@ -430,8 +430,10 @@ function stereoRead(g: Graph, hydrogens: readonly number[]): { axes: Axial[]; cu
         notShown.push({ atom: at, said: notShownSaid({ atom: at, class: cls }, said.written)!, ...said.place });
         continue;
       }
-      // (a metal's @SP or @OH: its neighbours across, from the order they are written in - none of them its own H)
-      if (!isMetal(atoms[at].el)) throw new SmilesError("mark-unknown", `${said.written} has a mark Meno reads only on a metal`, said.place, at);
+      // (a metal's @SP or @OH, or the @OH of a main-group atom that takes six bonds - SF4Cl2's: its neighbours across, from the order they
+      //  are written in - none of them its own H)
+      if (!isMetal(atoms[at].el) && !(cls === "OH" && arrangedCentre(atoms[at].el, CLASS_NEIGHBOURS.OH)))
+        throw new SmilesError("mark-unknown", `${said.written} has a mark Meno reads only on a metal${cls === "OH" ? " or a main-group atom that takes six bonds" : ""}`, said.place, at);
       if (own) throw ownH();
       if (neighbours.length !== CLASS_NEIGHBOURS[cls]) throw count(CLASS_NEIGHBOURS[cls]);
       const pairs = pairsMarked(`${cls}${written.number}`, neighbours)!;

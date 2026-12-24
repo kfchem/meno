@@ -43,6 +43,19 @@ describe("two groups alike at a centre: the structure maps one onto the other an
     }
   });
 
+  it("two SF4Cl groups on one carbon: alike where both are trans, not where one is cis", () => {
+    // (C0 with an OH, an H and two S, each S with a Cl and four F: the Cl across from the carbon, or beside it - two groups, and C0 a centre)
+    const f4cl = (first: number) => ["Cl", "F", "F", "F", "F"].map((el, k) => ({ el, to: first, at: first + 1 + k }));
+    const round = [...f4cl(2), ...f4cl(8)];
+    const atoms = [{ el: "C", hs: 1 }, { el: "O", hs: 1 }, { el: "S", hs: 0 }, ...round.slice(0, 5).map((x) => ({ el: x.el, hs: 0 })), { el: "S", hs: 0 }, ...round.slice(5).map((x) => ({ el: x.el, hs: 0 }))];
+    const bonds = [{ a: 0, b: 1, order: 1 }, { a: 0, b: 2, order: 1 }, { a: 0, b: 8, order: 1 }, ...round.map((x) => ({ a: x.to, b: x.at, order: 1 }))];
+    const at = (s: number, trans: boolean) => ({ metal: s, pairs: (trans ? [[0, s + 1], [s + 2, s + 3], [s + 4, s + 5]] : [[0, s + 2], [s + 1, s + 3], [s + 4, s + 5]]) as [number, number][] });
+    const both = (one: boolean, other: boolean) => alikeIn({ atoms, bonds, arrangements: [at(2, one), at(8, other)] })(0);
+    expect([both(true, true), both(false, false), both(true, false), both(false, true)]).toEqual([true, true, false, false]);
+    // (with none given, they are alike)
+    expect(alikeIn({ atoms, bonds })(0)).toBe(true);
+  });
+
   it("two cuneanyl groups on one carbon, joined at atoms of two orbits of the cage: not alike", () => {
     // (cuneane's eight carbons are three orbits: a group joined at one of them is no image of one joined at another)
     const cu = smilesInput("C12C3C4C3C2C5C4C51");

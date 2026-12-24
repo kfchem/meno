@@ -30,9 +30,10 @@ import type { PictureToAdd } from "./ui/features/Workspace/store/types";
 import { textTakerOf, type OpenedText } from "./ui/views/texts";
 import type { Action, State, TabInstance } from "./lib/core";
 import type { DocumentStore } from "./lib/doc";
-import { IS_MAC, keepClipboard, keepPageUnselected, keepSystemMenuShut, openIntent, undoIntent } from "./lib/doc/shortcuts";
+import { IS_MAC, keepClipboard, keepPageUnselected, keepSystemMenuShut, undoIntent } from "./lib/doc/shortcuts";
 import { anyUnsavedTab, tellUnsavedWork } from "./lib/doc/unsavedWork";
-import { editFromMenu, editMenuState, fieldStep, tellEditMenu, watchEditMenu } from "./lib/doc/editMenu";
+import { useNamesBeingWritten } from "./lib/doc/beingWritten";
+import { editFromMenu, editMenuState, fieldStep, tellEditMenu, watchEditMenu, watchFocus } from "./lib/doc/editMenu";
 import { takeSteps } from "./lib/doc/takeSteps";
 import { chosenFromMenu } from "./ui/features/Workspace/components/pressHeld";
 import { openEachOnce, saverAsOf, saverOf, setTabsListed } from "./lib/doc/savers";
@@ -50,10 +51,10 @@ import { addedReaders } from "./lib/calc/workers";
 import { ALL_PLUGINS, READERS } from "./lib/calc/catalog";
 import { useGuide } from "./lib/guide/guide";
 import GuideCard from "./ui/guide/GuideCard";
-import { computerResources, fileNow, limitsOf, stopJob, writeJobLimits } from "./lib/jobs";
-import { jobsUnderWay } from "./ui/features/Workspace/workflow/flow";
+import { computerResources, fileNow, limitsOf, writeJobLimits } from "./lib/jobs";
 import { madeStoreOf } from "./ui/features/Workspace/store";
 import { stopRenders } from "./ui/features/Workspace/render/renders";
+import { hearOpenKey } from "./ui/features/Workspace/saveKey";
 import ConfirmDiscard from "./ui/layouts/ConfirmDiscard";
 import { ErrorBoundary, StoppedCard } from "./ui/layouts/ErrorBoundary";
 import { loadAppSettings, useAppSettings } from "./lib/settings/appSettings";
@@ -63,6 +64,7 @@ import {
   startNetwork,
   useNetwork,
 } from "./lib/net/network";
+import { sayKeptApart } from "./ui/keptApart";
 import { sayFailedSetUps, sayUsedBefore } from "./ui/setUpSaid";
 import { getUsedBefore } from "./lib/plugins/usedBefore";
 import { DEPS as FIRST_SET_UP, offerFirstSetUp } from "./lib/plugins/firstSetUp";
@@ -71,22 +73,19 @@ import FirstSetUpCard from "./ui/network/FirstSetUpCard";
 import NetworkToasts from "./ui/network/NetworkToasts";
 import UpdateNotice from "./ui/network/UpdateNotice";
 import TextMenuHost from "./ui/features/TextEditor/TextMenuHost";
-import { startUpdates, windowLeft } from "./lib/update";
+import { startUpdates } from "./lib/update";
 import { showSettingsSection, useSettingsAsked } from "./ui/features/SettingsPanel/section";
 import { letOfficeGo, officeInUse, startedForOffice, takeOfficeStructures, watchOffice } from "./lib/ole";
 import { watchOpenedFiles } from "./lib/openedFiles";
 import { openUnlessHeld, sayCameBack, tellOpenFiles } from "./lib/pageBack";
 import { onItsWay } from "./ui/views/onItsWay";
+import { leavingOf, officeIdOf, questionKey, type Leave, type LeavingShell } from "./ui/views/leaving";
 
 /** Meno started by the system: every page waits, not empty, until it is known whether a file was opened with it (ui/views/onItsWay). */
 const startKnown = isTauri() ? onItsWay(null) : () => {};
 
 /** How long a Meno started for Office waits for Office to ask it for something. */
 const OFFICE_GRACE_MS = 1500;
-
-/** The object in an Office document a tab was opened from, if it was (lib/ole). */
-const officeIdOf = (tab: TabInstance | undefined) =>
-  (tab?.content.data as { officeId?: number } | undefined)?.officeId;
 
 export default function App() {
   const [state, dispatch] = useReducer(reducer, undefined, createInitialState);
@@ -100,15 +99,19 @@ export default function App() {
   };
   // Shown when an action is refused, e.g. the WebGL canvas budget is full.
   const [notice, setNotice] = useState<string | null>(null);
-  // What came of the work, where this page is the one started again after the page stopped under Meno: kept
-  // above any notice said after it, till dismissed (lib/pageBack).
+  // What came of the work, where this page is the one started again after the page stopped under Meno, and each
+  // file given to it from outside that could not be read: kept above any notice said after it, till dismissed
+  // (lib/pageBack).
   const [backSaid, setBackSaid] = useState<string[]>([]);
   // (a talk given in the window: the title bar makes way for it)
   const presenting = usePresentingWindow((s) => s.on);
   // Something with unsaved changes, waiting on a yes or a no.
-  const [pendingClose, setPendingClose] = useState<
-    { kind: "tab"; id: string } | { kind: "window" } | null
-  >(null);
+  // (`wait`: the window asked to close, a file still being written - ui/views/leaving)
+  const [pendingClose, setPendingClose] = useState<Leave | null>(null);
+  const writing = useNamesBeingWritten();
+  // (what is said of them stays as it was while that goes, the last of them written)
+  const writingShown = useRef(writing);
+  if (writing.length) writingShown.current = writing;
   // The style files opened, each asking in turn whether its styles are to be added (docs/FILE-IO.md, *What a .meno holds*).
   const [stylesAsked, setStylesAsked] = useState<OpenedStyles[]>([]);
   const askStyles = (styles: OpenedStyles) => setStylesAsked((was) => withAsked(was, styles));
@@ -146,6 +149,9 @@ export default function App() {
   // A plugin's set-up that ends without its being added, said wherever the chemist is, until dismissed (ui/setUpSaid).
   useEffect(() => sayFailedSetUps(), []);
 
+  // A Meno started from inside another app, its settings and plugins kept in that app's folder by Windows: said as it starts (ui/keptApart).
+  useEffect(() => void sayKeptApart(), []);
+
   // What this computer's jobs may use, as Settings says, told to its runner
   // as Meno starts and whenever Settings changes it: those waiting take it
   // up at once (lib/jobs `limitsOf`) - and whether it keeps the computer
@@ -182,7 +188,7 @@ export default function App() {
       if (!gone) stopUpdates = startUpdates();
       // the plugins set up here before they came online, asked about once (lib/plugins/usedBefore)
       if (!gone && isTauri()) void getUsedBefore(sayUsedBefore);
-      // chemistry set up from one card, where nothing here reads SMILES yet (lib/plugins/firstSetUp)
+      // chemistry set up from one card, where nothing here makes structures in 3D yet (lib/plugins/firstSetUp)
       if (!gone && isTauri()) void offerFirstSetUp(FIRST_SET_UP);
     })();
     const unwatch = useNetwork.subscribe((s, prev) => {
@@ -264,19 +270,16 @@ export default function App() {
     let told = "";
     const tell = () => {
       const now = editMenuState(doc ? doc.history() : null, document.activeElement);
-      const key = `${now.undo}|${now.redo}`;
+      const key = JSON.stringify(now);
       if (key === told) return;
       told = key;
       tellEditMenu(now);
     };
-    tell();
     const stop = doc?.subscribe(tell);
-    window.addEventListener("focusin", tell);
-    window.addEventListener("focusout", tell);
+    const unwatch = watchFocus(tell);
     return () => {
       stop?.();
-      window.removeEventListener("focusin", tell);
-      window.removeEventListener("focusout", tell);
+      unwatch();
     };
   }, [state.activeId]);
 
@@ -482,12 +485,22 @@ export default function App() {
       if (paths.length) firstActionDone();
     }
   };
-  const openPathsAlone = async (paths: readonly string[], outside = false) => {
+  /** Each of `paths` opened, but for those that could not be read, each named, and workspaces there is no room for: which are open. */
+  const openPathsAlone = async (paths: readonly string[], outside = false): Promise<Set<string>> => {
+    const open = new Set(paths);
+    const unread: string[] = [];
+    const couldNot = (path: string, said: string) => {
+      open.delete(path);
+      unread.push(said);
+      if (outside) setBackSaid((was) => [...was, said]);
+      else setNotice(unread.join(" "));
+    };
     // (where what is not a workspace file goes: the workspace in front as
     // Open was pressed - not the tab of a workspace file opened with it,
     // which opens as it was saved, untouched: the maintainer, 2026-10-13)
     const front = stateRef.current.activeId;
-    const workspaces: { name: string; workspace: string; path: string }[] = [];
+    // (`from`: its path as it was given; `path`, its one true path once it is opened)
+    const workspaces: { name: string; workspace: string; path: string; from: string }[] = [];
     const texts: OpenedText[] = [];
     const structures: OpenedFile[] = [];
     const untold: OpenedFile[] = [];
@@ -502,7 +515,7 @@ export default function App() {
           if (!picture) throw new Error("It is not a PNG or JPEG picture Meno can show.");
           pictures.push(picture);
         } catch (e) {
-          setNotice(`${name} could not be read: ${e instanceof Error ? e.message : String(e)}`);
+          couldNot(path, `${name} could not be read: ${e instanceof Error ? e.message : String(e)}`);
         }
         continue;
       }
@@ -511,7 +524,7 @@ export default function App() {
         try {
           pdfs.push({ name, ...(await holdPdfPath(path)) });
         } catch (e) {
-          setNotice(`${name} could not be read: ${e instanceof Error ? e.message : String(e)}`);
+          couldNot(path, `${name} could not be read: ${e instanceof Error ? e.message : String(e)}`);
         }
         continue;
       }
@@ -528,17 +541,17 @@ export default function App() {
         // (a workspace file: its workspace, and the outputs it keeps held)
         const workspace = workspaceOfFile(bytes, name, was);
         if (workspace != null) {
-          workspaces.push({ name, workspace, path });
+          workspaces.push({ name, workspace, path, from: path });
           continue;
         }
         const text = textOf(bytes);
         // (what it is: told by what it holds - or, where nothing tells it, by a plugin asked)
         const kind = await kindOfFile(name, text);
         // (told to be a workspace but none that reads - not a Meno file, cut short: said, not dropped unseen)
-        const unread = unreadWorkspaceSaid(name, text, kind);
-        if (unread) {
+        const problem = unreadWorkspaceSaid(name, text, kind);
+        if (problem) {
           console.warn("a workspace file could not be read");
-          setNotice(unread);
+          couldNot(path, problem);
           continue;
         }
         const opened = openedAs(name, text, path, kind);
@@ -547,7 +560,7 @@ export default function App() {
         else structures.push({ name, bytes, path });
         if (asText && !kind) untold.push({ name, bytes, path });
       } catch (e) {
-        setNotice(`${name} could not be read: ${e instanceof Error ? e.message : String(e)}`);
+        couldNot(path, `${name} could not be read: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
     // (a workspace file in a tab of its own - in place of a blank one in
@@ -560,7 +573,9 @@ export default function App() {
       workspaces,
       tabs,
       (id) => act({ type: "SELECT_TAB", id }),
-      (w) => openWorkspaceTab(w.name, w.workspace, w.path, !rest),
+      (w) => {
+        if (!openWorkspaceTab(w.name, w.workspace, w.path, !rest, (said) => couldNot(w.from, said))) open.delete(w.from);
+      },
     );
     if (rest && workspaces.length && front && stateRef.current.tabsById[front]) act({ type: "SELECT_TAB", id: front });
     if (texts.length) openTexts(texts, front);
@@ -573,6 +588,7 @@ export default function App() {
     if (pictures.length) openPictures(pictures, front);
     if (structures.length) openStructureFiles(structures, front);
     sayUntold(untold);
+    return open;
   };
   // Texts nothing told, opened as texts while the plugins online are not
   // listed: said, with the button that lists them - and those a plugin on
@@ -585,41 +601,34 @@ export default function App() {
         const u = untold.find((x) => x.name === name);
         return u ? kindOfFile(name, textOf(u.bytes)) : null;
       },
+      // (its first line may say what reads it: a script with no extension)
+      (name) => {
+        const u = untold.find((x) => x.name === name);
+        return u ? textOf(u.bytes.subarray(0, 4096)) : "";
+      },
     );
-  // Closing with unsaved changes: the tabs that hold them, and whether
-  // each can be saved (lib/doc/savers).
-  const unsavedOf = (p: { kind: "tab"; id: string } | { kind: "window" }): string[] =>
-    p.kind === "tab"
-      ? [p.id]
-      : Object.values(stateRef.current.tabsById)
-          .filter((t) => t.meta.dirty && officeIdOf(t) == null)
-          .map((t) => t.meta.id);
-  const savable = (p: { kind: "tab"; id: string } | { kind: "window" }) => unsavedOf(p).every((id) => saverOf(id));
-  // The jobs the workspaces of these tabs have waiting or running
-  // (docs/WORKFLOWS.md, *When Meno closes*): they go on without Meno - but
-  // a workspace closed without being saved will not pick them up, so they
-  // are stopped with it.
-  const jobsIn = (ids: readonly string[]): string[] =>
-    ids.flatMap((id) => {
-      const held = documentsRef.current.get(id);
-      return held?.kind === "workspace" ? jobsUnderWay((held.doc as DocumentStore<WorkspaceDocument>).getState()) : [];
-    });
-  const jobsSaid = (n: number, they: string) => (n ? `, and stops the ${n === 1 ? "job" : `${n} jobs`} ${they} running - saved first, ${n === 1 ? "it goes" : "they go"} on` : "");
-  // Each saved in turn - its tab brought forward, so that it is seen which
-  // is being saved - and then closed; kept open if one is not saved. (The
-  // window, either way, as every closing of it ends: lib/update `windowLeft`.)
-  const saveThenClose = async (p: { kind: "tab"; id: string } | { kind: "window" }) => {
-    setPendingClose(null);
-    for (const id of unsavedOf(p)) {
-      dispatch({ type: "SELECT_TAB", id });
-      if (!(await saverOf(id)?.())) {
-        if (p.kind === "window") void windowLeft("unsaved");
-        return;
-      }
-    }
-    if (p.kind === "tab") closeTab(p.id);
-    else void windowLeft("saved");
+  // Leaving a tab, or the window: what is asked about, and what each answer
+  // does (ui/views/leaving) - one, all the while; what it has of the shell
+  // is this render's.
+  const shellNow = useRef<LeavingShell | null>(null);
+  shellNow.current = {
+    tabs: () => stateRef.current,
+    documentOf: (id) => documentsRef.current.get(id),
+    select: (id) => dispatch({ type: "SELECT_TAB", id }),
+    close: closeTab,
+    show: setPendingClose,
+    say: setNotice,
   };
+  const [leaving] = useState(() =>
+    leavingOf({
+      tabs: () => shellNow.current!.tabs(),
+      documentOf: (id) => shellNow.current!.documentOf(id),
+      select: (id) => shellNow.current!.select(id),
+      close: (id) => shellNow.current!.close(id),
+      show: (what) => shellNow.current!.show(what),
+      say: (notice) => shellNow.current!.say(notice),
+    }),
+  );
   const openFiles = async (files: File[]) => {
     const arrived = onItsWay(null);
     try {
@@ -674,35 +683,25 @@ export default function App() {
   };
   // A workspace file's workspace in a tab of its own - where it opens: one
   // that does not - saved by a newer Meno, say - is said so, and leaves no
-  // empty tab named after it.
-  const openWorkspaceTab = (name: string, workspace: string, path?: string, inPlace = true) => {
+  // empty tab named after it. Whether it is open.
+  const openWorkspaceTab = (name: string, workspace: string, path?: string, inPlace = true, say: (said: string) => void = setNotice): boolean => {
     const problem = workspaceProblem(workspace);
-    if (problem) setNotice(`${name} could not be read: ${problem}.`);
-    else openTab(openedAs(name, workspace, path, MENO_KINDS.workspace), inPlace);
+    if (problem) say(`${name} could not be read: ${problem}.`);
+    return !problem && openTab(openedAs(name, workspace, path, MENO_KINDS.workspace), inPlace);
   };
   // (the key listened for once; what it does is this render's)
   const pickRef = useRef(pickFiles);
   pickRef.current = pickFiles;
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (!openIntent(e)) return;
-      e.preventDefault();
-      void pickRef.current();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  useEffect(() => hearOpenKey(document, () => void pickRef.current()), []);
 
   // Closing the window - its own button, Alt+F4, a restart into an update -
   // asks first when a tab holds unsaved changes (a structure from a document
-  // has none: its document has them already); with nothing to ask, it ends
-  // at once, as every closing of it ends (lib/update `windowLeft`). The
-  // listener reads the tabs through a ref, so it is registered once and
-  // still sees the latest ones.
-  const tabsRef = useRef(state.tabsById);
-  tabsRef.current = state.tabsById;
-  // The app is told whether any tab has unsaved work, as it changes (macOS: a quit from the system asks only then; lib/doc/unsavedWork)
-  const anyUnsaved = anyUnsavedTab(Object.values(state.tabsById).map((t) => ({ dirty: t.meta.dirty, office: officeIdOf(t) != null })));
+  // has none: its document has them already), and waits for a file still
+  // being written (ui/views/leaving); with neither, it ends at once, as every
+  // closing of it ends (lib/update `windowLeft`). The listener is registered
+  // once, and still sees the latest tabs.
+  // The app is told whether any tab has unsaved work, or a file is being written, as it changes (macOS: a quit from the system asks only then; lib/doc/unsavedWork)
+  const anyUnsaved = writing.length > 0 || anyUnsavedTab(Object.values(state.tabsById).map((t) => ({ dirty: t.meta.dirty, office: officeIdOf(t) != null })));
   useEffect(() => {
     if (isTauri() && IS_MAC) tellUnsavedWork(anyUnsaved);
   }, [anyUnsaved]);
@@ -714,8 +713,7 @@ export default function App() {
     getCurrentWindow()
       .onCloseRequested((e) => {
         e.preventDefault();
-        if (Object.values(tabsRef.current).some((t) => t.meta.dirty && officeIdOf(t) == null)) setPendingClose({ kind: "window" });
-        else void windowLeft("none");
+        leaving.closing.asked();
       })
       .then((u) => (gone ? u() : (unlisten = u)))
       .catch(() => {});
@@ -723,7 +721,7 @@ export default function App() {
       gone = true;
       unlisten?.();
     };
-  }, []);
+  }, [leaving]);
 
   // Structures from Office documents (Windows, a double-click on one): each
   // opens in a tab of its own - or brings its tab forward if it is open -
@@ -813,20 +811,15 @@ export default function App() {
     reorder: (order) => dispatch({ type: "REORDER", order }),
     select: (id) => dispatch({ type: "SELECT_TAB", id }),
     close: (id) => {
+      // the last tab, Meno going with it: as the window closes, where a file is still being written
+      if (leaving.lastAsWritten(id)) return;
       // a structure from a document: its changes are in the document already
       const officeId = officeIdOf(state.tabsById[id]);
       if (officeId != null) {
         void letOfficeGo(officeId);
         closeTab(id);
         leaveIfOnlyForOffice(id);
-      } else if (state.tabsById[id]?.meta.dirty) setPendingClose({ kind: "tab", id });
-      else {
-        // (its jobs go on, as its saved workspace says: opened again, it picks them up)
-        const going = jobsIn([id]).length;
-        const label = state.tabsById[id]?.meta.label ?? "this workspace";
-        closeTab(id);
-        if (going) setNotice(`${going === 1 ? "A job" : `${going} jobs`} of "${label}" ${going === 1 ? "goes" : "go"} on. Open it again to see what ${going === 1 ? "it gives" : "they give"}.`);
-      }
+      } else leaving.closeTab(id);
     },
     // "+": a canvas, the page everything else is opened from
     add: () => {
@@ -1011,34 +1004,8 @@ export default function App() {
       )}
       {pendingClose && (
         // (a question about the whole window: asked in the window's own layer, over all else - layouts/QuestionLayer)
-        <QuestionLayer key="confirm-discard">
-        <ConfirmDiscard
-          title={
-            pendingClose.kind === "tab"
-              ? `Close "${state.tabsById[pendingClose.id]?.meta.label ?? "this tab"}"?`
-              : "Close Meno?"
-          }
-          message={
-            pendingClose.kind === "tab"
-              ? `Its changes have not been saved. Closing it throws them away${jobsSaid(jobsIn([pendingClose.id]).length, "it is")}.`
-              : `Some tabs have changes that have not been saved. Closing the window throws them away${jobsSaid(jobsIn(unsavedOf(pendingClose)).length, "they are")}.`
-          }
-          discardLabel="Close without saving"
-          onCancel={() => {
-            const p = pendingClose;
-            setPendingClose(null);
-            if (p.kind === "window") void windowLeft("cancelled");
-          }}
-          onDiscard={async () => {
-            const p = pendingClose;
-            setPendingClose(null);
-            await Promise.all(jobsIn(unsavedOf(p)).map((j) => stopJob(j).catch(() => {})));
-            if (p.kind === "tab") closeTab(p.id);
-            // (destroyed, not closed - close would only ask again - or restarted into the update)
-            else void windowLeft("discarded");
-          }}
-          onSave={savable(pendingClose) ? () => void saveThenClose(pendingClose) : undefined}
-        />
+        <QuestionLayer key={questionKey(pendingClose)}>
+          <ConfirmDiscard {...leaving.question(pendingClose, pendingClose.kind === "wait" ? writingShown.current : writing)} />
         </QuestionLayer>
       )}
       </AnimatePresence>

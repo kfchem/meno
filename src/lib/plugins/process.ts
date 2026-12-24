@@ -37,6 +37,7 @@ import { ensurePyEnv, pluginFilesFolder, pyEnvReady } from "../pyEnv";
 import type { PythonPlugin } from "../calc/catalog";
 import { counter, ReaderClient, type Queue, type Watch } from "../calc/client";
 import { WorkerQueue, type QueueWorker } from "./queue";
+import { searchFree } from "./searchFree";
 import { idleWatch, watchAll, type IdleWatch } from "./idle";
 import { longOf, twoKinds } from "./long";
 import { awake, type AwakeWatch } from "./awake";
@@ -136,7 +137,7 @@ function poolOf(p: PythonPlugin): Pool {
     where.delete(id);
     return slot;
   };
-  const pool: Pool = { p, lines, reader: new ReaderClient(p.name, transport, undefined, ids, queue), chem: new ChemClient(transport, undefined, p.name, ids, queue), first: slotOf(() => pool, false) };
+  const pool: Pool = { p, lines, reader: new ReaderClient(p.name, transport, undefined, ids, queue), chem: new ChemClient(transport, undefined, p.name, ids, queue, { conformers: searchFree(p) }), first: slotOf(() => pool, false) };
   pools.set(p.id, pool);
   return pool;
 }

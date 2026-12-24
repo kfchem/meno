@@ -10,7 +10,9 @@ import { labelBox, labelSetOf, labelWritten, pxToWorld, type LabelBox, type Labe
 import type { Model, Molecule3D, Turn3D } from "../store/types";
 import { chipMarks, lookOf, poseOf, seenBounds, sharesOf, solidOf } from "../utils/molecule3d";
 import { framesOf, inside, placesOf, refinedFrame, structuresOf, type Frame, type Page } from "./entries";
-import { SET_PAD, SET_TOP, CHIP, CHIP_CHAR, CHIP_SIDES } from "./look";
+import { SET_PAD, SET_TOP, CHIP, CHIP_CHAR, CHIP_ROW, CHIP_SIDES } from "./look";
+import { laidWith } from "../utils/superposition3d";
+import { superposedFacts } from "../utils/superposedSaid";
 import { greatest, least } from "../../../../lib/chem/lists";
 import { aboveSaid, barsAbove } from "../utils/barsAbove";
 
@@ -53,6 +55,19 @@ export function chipWide(m: Pick<Molecule3D, "frames" | "energies" | "shares" | 
   return (`${numbered}${n} / ${n}${shares}`.length + said) * CHIP_CHAR + named + CHIP_SIDES;
 }
 
+
+/**
+ * The chips that hang below a molecule in 3D: how high they stand together, how wide the widest is, and about where across they are
+ * centred, on the page. Its own, where it has one; superposed, that of all its superposition (`molecules`, in the frames `frames` shows),
+ * which says their names, and in a column under it those of the ones with frames (a single geometry's is seen only while it is pointed at).
+ */
+export function chipsUnder(m: Molecule3D, molecules: readonly Molecule3D[], frames: Readonly<Record<number, number>>): { x: number; high: number; wide: number } {
+  const laid = laidWith(molecules, m);
+  if (laid.length < 2) return { x: m.at.x, high: hasChip(m) ? CHIP : 0, wide: chipWide(m) };
+  const own = laid.filter(setShown);
+  const said = (superposedFacts(laid, frames).title ?? "").length * CHIP_CHAR + CHIP_SIDES;
+  return { x: laid[0].at.x, high: CHIP + own.length * CHIP_ROW, wide: Math.max(said, ...own.map(chipWide)) };
+}
 
 /**
  * How far each labelled atom's label reaches on the page, by the atom's id,
@@ -131,10 +146,10 @@ export function selectionFrame(
     const b = seenBounds(poseOf(m, solidOf(m, style), lookOf(m), turns[m.id], frames[m.id]));
     // (and its frames chip below it, where it has one - as wide as it is, centred under it: "4 / 4 · 0.00 kcal/mol" is
     //  wider than an HCN, as a result set makes room for it: run `roomOf`)
-    const chip = hasChip(m) ? CHIP : 0;
-    const half = chipWide(m) / 2;
-    xs.push(Math.min(b.minX, m.at.x - half) - SET_PAD, Math.max(b.maxX, m.at.x + half) + SET_PAD);
-    ys.push(b.minY - SET_PAD - chip, b.maxY + SET_PAD);
+    const chips = chipsUnder(m, molecules, frames);
+    const half = chips.wide / 2;
+    xs.push(Math.min(b.minX, chips.x - half) - SET_PAD, Math.max(b.maxX, chips.x + half) + SET_PAD);
+    ys.push(b.minY - SET_PAD - chips.high, b.maxY + SET_PAD);
   }
   if (!xs.length) return null;
   return { x0: least(xs), x1: greatest(xs), y0: least(ys), y1: greatest(ys) + SET_TOP - SET_PAD };

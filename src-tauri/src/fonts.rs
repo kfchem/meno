@@ -1,7 +1,7 @@
 //! The system's fonts, for atom labels set in whatever typeface the user
 //! picks: the names of the families installed, and one family's regular face
-//! as a font file the canvas can read. Nothing is fetched; fonts are read
-//! from where the system keeps them.
+//! - or its own bold, italic or bold italic - as a font file the canvas can
+//! read. Nothing is fetched; fonts are read from where the system keeps them.
 
 use fontdb::{Database, Family, Query, Stretch, Style, Weight};
 use std::sync::OnceLock;
@@ -38,24 +38,50 @@ fn families(db: &Database) -> Vec<String> {
     names
 }
 
-/// The regular face of `family`, as a font file of its own.
+/// The regular face of `family`, as a font file of its own - or its bold,
+/// italic or bold italic one, where it has it: never another in its place.
 #[tauri::command]
-pub async fn font_file(family: String) -> Result<tauri::ipc::Response, String> {
-    tauri::async_runtime::spawn_blocking(move || regular_face(system(), &family))
+pub async fn font_file(
+    family: String,
+    bold: Option<bool>,
+    italic: Option<bool>,
+) -> Result<tauri::ipc::Response, String> {
+    let (bold, italic) = (bold.unwrap_or(false), italic.unwrap_or(false));
+    tauri::async_runtime::spawn_blocking(move || face_file(system(), &family, bold, italic))
         .await
         .map_err(|e| e.to_string())?
         .map(tauri::ipc::Response::new)
 }
 
-fn regular_face(db: &Database, family: &str) -> Result<Vec<u8>, String> {
-    let id = db
-        .query(&Query {
+fn face_file(db: &Database, family: &str, bold: bool, italic: bool) -> Result<Vec<u8>, String> {
+    let nearest = |weight, style| {
+        db.query(&Query {
             families: &[Family::Name(family)],
-            weight: Weight::NORMAL,
+            weight,
             stretch: Stretch::Normal,
-            style: Style::Normal,
+            style,
         })
+    };
+    let mut id = nearest(Weight::NORMAL, Style::Normal)
         .ok_or_else(|| format!("there is no font named {family} on this system"))?;
+    if bold || italic {
+        let stretch = db.face(id).map(|face| face.stretch);
+        // (the nearest it has: taken only where it is what was asked for - as
+        // bold as a semibold at least, leaning or upright, and as wide as the
+        // regular face)
+        id = nearest(
+            if bold { Weight::BOLD } else { Weight::NORMAL },
+            if italic { Style::Italic } else { Style::Normal },
+        )
+        .filter(|&id| {
+            db.face(id).is_some_and(|face| {
+                (face.weight >= Weight::SEMIBOLD) == bold
+                    && (face.style != Style::Normal) == italic
+                    && Some(face.stretch) == stretch
+            })
+        })
+        .ok_or_else(|| format!("the font {family} has no such face"))?;
+    }
     db.with_face_data(id, |data, index| single_face(data, index).map(with_plain_cmap))
         .flatten()
         .ok_or_else(|| format!("the font {family} could not be read"))
@@ -197,8 +223,56 @@ fn cmap_format12(map: &std::collections::BTreeMap<u32, u32>) -> Vec<u8> {
 
 #[cfg(test)]
 mod tests {
-    use super::{cmap_format12, single_face, with_plain_cmap};
+    use super::{cmap_format12, face_file, single_face, with_plain_cmap};
+    use fontdb::{Database, Style, Weight};
     use std::collections::BTreeMap;
+
+    /// A typeface with the faces named, of the files Meno ships.
+    fn plex(faces: &[&str]) -> Database {
+        let mut db = Database::new();
+        for face in faces {
+            db.load_font_file(format!(
+                "{}/resources/fonts/IBMPlexSans-{face}.ttf",
+                env!("CARGO_MANIFEST_DIR")
+            ))
+            .unwrap();
+        }
+        db
+    }
+
+    /// The weight and the slant of the face a font file holds.
+    fn cut_of(font: Vec<u8>) -> (Weight, Style) {
+        let mut db = Database::new();
+        db.load_font_data(font);
+        let face = db.faces().next().unwrap();
+        (face.weight, face.style)
+    }
+
+    #[test]
+    fn gives_the_typefaces_own_bold_and_italic() {
+        let db = plex(&["Regular", "Bold", "Italic", "BoldItalic"]);
+        for (bold, italic, cut) in [
+            (false, false, (Weight::NORMAL, Style::Normal)),
+            (true, false, (Weight::BOLD, Style::Normal)),
+            (false, true, (Weight::NORMAL, Style::Italic)),
+            (true, true, (Weight::BOLD, Style::Italic)),
+        ] {
+            let file = face_file(&db, "IBM Plex Sans", bold, italic).unwrap();
+            assert_eq!(cut_of(file), cut);
+        }
+    }
+
+    #[test]
+    fn gives_no_other_face_for_one_a_typeface_lacks() {
+        let db = plex(&["Regular", "Bold"]);
+        assert!(face_file(&db, "IBM Plex Sans", true, false).is_ok());
+        assert!(face_file(&db, "IBM Plex Sans", false, true).is_err());
+        assert!(face_file(&db, "IBM Plex Sans", true, true).is_err());
+        // (the regular face is still the nearest there is, as it was)
+        let db = plex(&["Bold"]);
+        assert!(face_file(&db, "IBM Plex Sans", false, false).is_ok());
+        assert!(face_file(&db, "No Such Typeface", true, false).is_err());
+    }
 
     #[test]
     fn writes_a_character_map_a_reader_follows_in_runs() {
