@@ -180,7 +180,10 @@ in 3D, arrows, text - and is made of three things:
   edge and gives on its right.
 - **Wires.** Curves from port to port, leaving and arriving level; while
   a step runs, the wire into it moves (a slow dash),
-  and goes still when it is done.
+  and goes still when it is done. Pointed at or selected, it goes on moving,
+  in the highlight, as any wire takes it; it comes to be dashed, and solid
+  again, softly. A card's edge takes the accent and gives it back as softly
+  as the card is selected or let go, and so does a selected text sheet's.
 - **Running, unseen.** A running step's icon turns and its wire's dashes
   move only while the page can be seen. With Meno's window minimised or
   hidden (as the window itself says), the page's document hidden, or the
