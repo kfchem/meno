@@ -6026,22 +6026,23 @@ lipids each have their own way of being drawn, which it should know.
        it says what it said. A part of a drawing turned over is such a move
        (`heldTurnedSaying`): a double bond says what the page shows of it,
        a centre and an axis what they said, and turned over once more all
-       is as it was. Where the page has a label's bond straight on
-       from a double bond, or both groups of an end on one side of it, the
-       page shows no side. Another atom of the group at that end tells it
-       still, and what was said stays, but that a group carried over the
-       double bond's other end by the same move makes the other isomer: a
-       place says the same reached in one step and in many. Where there is
-       no such atom, neither E nor Z is said, by any reader. The group lies
-       a few degrees off the page's line meanwhile, on the side it was left
-       on: the way back gives back what was said, the way on to the other
-       side makes the other isomer. A centre two of whose bonds come in line says neither
-       R nor S, and goes on from there in the same way. A label that a
-       file puts elsewhere than at the atom a bond leaves by may stand
-       straight on from a double bond whose E or Z the file states: that
-       holds until a move takes it out of the line, and off it on either
-       side. Dragged back there it says neither, unless another atom of
-       the group tells it.
+       is as it was.
+     - Where a move leaves the page showing no side of a double bond at
+       a label's group - a bond in line with it, within 10 degrees, or
+       both groups of an end on one side of it - every reader has it as
+       neither E nor Z, by whatever way it came there, and the page marks
+       it, also exactly in line. The side the group last told clearly is
+       carried on for the next move alone: a drag that only passes the
+       line loses nothing, and off the line the bond is E or Z by the
+       side it has left to. A page that a file itself has in line keeps
+       the file's word until the first move of what is at that bond.
+       The mark (`Bond.unsure`, `utils/layoutMarks.ts` `inLineMark`) goes
+       with a copy and with Meno's own files, and into no other: there
+       the bond is written as cis or trans, not known. It goes when the
+       bond leaves the line, is made another kind of bond or loses its
+       label, and it keeps within it a mark the bond had from a figure
+       (`inLineSettled`). A centre two of whose bonds come in line says
+       neither R nor S, and goes on from there in the same way.
      - A label with two ways out, or an atom beside it, carried 100
        degrees or more round the other is read as the page then shows it,
        which can be the other isomer than the same move gives with the

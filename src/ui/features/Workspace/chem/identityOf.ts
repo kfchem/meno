@@ -31,6 +31,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { lentForm } from "../../../../lib/chem/perception/lentBond";
 import * as ownMath from "../../../../lib/ownMath";
+import { inLineOpen } from "../../../../lib/chem/openAtLabel";
 
 /**
  * `part` as identity's input, its atoms in `part`'s order - and the atoms,
@@ -187,7 +188,8 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before =
   if (!part.atoms.some((a) => a.abbrev || !isElementSymbol(a.el))) return part;
   let next = -1;
   const atoms: Model["atoms"] = [];
-  const bonds: Model["bonds"] = [...part.bonds];
+  // (a double bond a move left in line: neither E nor Z, whatever the group still carries - lib/chem/openAtLabel)
+  const bonds: Model["bonds"] = [...inLineOpen(part).bonds];
   const untold = new Set<number>();
   // (the atoms a label Meno has the group of was drawn out at)
   const laidOut = new Set<number>();

@@ -39,7 +39,7 @@ import { besideOn, renumbered, type NamedBeside } from "./utils/renumbered";
 import type { Numbers } from "../../../utils/renumbered";
 import { etaHeld } from "./chem/eta";
 import { wedgesHeld } from "./chem/drawing";
-import { heldBesideKept, heldMoved, heldSaying, heldWaysKept, openWhereInLine, saySame } from "./chem/heldGroup";
+import { heldBesideKept, heldMoved, heldSaying, heldWaysKept, inLineSettled, openWhereInLine, saySame } from "./chem/heldGroup";
 import { pickedSidesTurned } from "./chem/pickedSides";
 import { crossingsHeld, gapsLaid, movingNow, orderedCrossing, withMarks, type LaidGaps } from "./chem/crossings";
 import { labelSidesKept } from "./utils/labelSide";
@@ -266,7 +266,8 @@ export function createWorkspaceDocument(
   const made = createDocument<WorkspaceDocument>(doc, {
     settle: (edited, before) => {
       // (each bond out of a group under its label by the atom it left by, as the label's bonds come and go: chem/heldGroup)
-      const model = before ? heldWaysKept(before.model, edited.model) : edited.model;
+      // (and the marks of double bonds a move left in line there, as the drawing now is)
+      const model = inLineSettled(before?.model, before ? heldWaysKept(before.model, edited.model) : edited.model);
       const next = model === edited.model ? edited : { ...edited, model };
       const extentOf = extentIn?.(next);
       const held = heldSettled(next, before, extentOf);

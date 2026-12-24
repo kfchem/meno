@@ -18,8 +18,12 @@ import { editorModelOf, processFileContent } from "../utils/io";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { compoundNumbers } from "../utils/compoundNumbers";
+import { bondAs, readMarks } from "../utils/figures";
+import { EITHER_SAID } from "../utils/layoutMarks";
 import { drawnHash } from "../workflow/entries";
 import { cleanUp, partOf } from "./cleanUp";
+import { unsureOf } from "./drawing";
+import { drawnSmiles } from "./drawnSmiles";
 import { heldSaying, heldSaysOther } from "./heldGroup";
 import { identityOfDrawn, labelsDrawnOut } from "./identityOf";
 import { bondedByNumbers, blockOf, numbersOf, saidByNumbers, type FileGroup } from "./testdata/contractedBlock";
@@ -60,6 +64,31 @@ const saidOf = (m: Model) => ({
   key: keyOf(m),
 });
 const asKnown = (known: string, drawn: Model) => ({ v2000: known, v3000: known, sd: known, expanded: known, key: keyOf(drawn) });
+
+/** What every reader says of `m` where a move left the double bond `bond` in line: neither, the bond marked on the page, and written so. */
+const saysNeither = (m: Model, bond: number, what: string) => {
+  const files = [writeMolfile(m, { version: "V2000" }), writeMolfile(m, { version: "V3000" }), blockOf(expanded(m))];
+  expect([...files, writeSdf(m)].map(saidByNumbers), what).toEqual(["", "", "", ""]);
+  expect(files.map((f) => numbersOf(f).bonds.filter((b) => b.neither).length), what).toEqual([1, 1, 1]);
+  expect(drawnSmiles(m), what).not.toMatch(/[/\\]/);
+  expect(keyOf(m), what).toBe(keyOf({ ...m, bonds: m.bonds.map((b) => (b.id === bond ? { ...b, stereo: "either" as const } : b)) }));
+  expect([...unsureOf(m).bonds], what).toEqual([bond]);
+};
+const doubleOf = (m: Model) => m.bonds.find((b) => b.order === 2)!.id;
+
+/** `held` with the one other neighbour an end of its double bond has on the page dragged into line with that bond, `off` degrees beside it. */
+function leftInLineOf(held: Model, off: number): { model: Model; bond: number; home: { id: number; x: number; y: number } } {
+  const at = (id: number) => held.atoms.find((a) => a.id === id)!;
+  const bond = held.bonds.find((b) => b.order === 2)!;
+  const beside = (e: number, f: number) => held.bonds.flatMap((b) => (b === bond ? [] : b.a === e ? [b.b] : b.b === e ? [b.a] : [])).map((w) => ({ e, f, w }));
+  const { e, f, w } = [beside(bond.a, bond.b), beside(bond.b, bond.a)].find((x) => x.length === 1)![0];
+  const [end, other, who] = [at(e), at(f), at(w)];
+  const angle = Math.atan2(end.y - other.y, end.x - other.x) + (off * Math.PI) / 180;
+  const far = Math.hypot(who.x - end.x, who.y - end.y);
+  const p = page(held);
+  p.g().moveAtoms([{ id: w, x: end.x + far * Math.cos(angle), y: end.y + far * Math.sin(angle) }], "drag");
+  return { model: p.model(), bond: bond.id, home: { id: w, x: who.x, y: who.y } };
+}
 
 /** A structure, what it is known to say, the atoms of it put under the label (by their places), and the label. */
 type Held = { name: string; smiles: string; known: string; inside: number[]; label: string };
@@ -899,7 +928,6 @@ describe("a group bonded out by several of its atoms", () => {
     { smiles: "CC(=O)N[C@@H](C)C(=O)N[C@@H](CO)C(=O)OC", inside: [6, 7, 8, 9], points: [9, 9, 6], moves: "the label", at: 4, degrees: 150, known: "R S" },
     { smiles: "CC/C(C)=N/OC", inside: [4, 5], points: [4, 5], moves: "the neighbour", at: 2, degrees: -100, known: "" },
     { smiles: "CO/N=C(C)/C=C/CF", inside: [1, 2], points: [1, 2], also: { inside: [3, 4, 5], points: [3, 5] }, moves: "the label", at: 0, degrees: -100, known: "E E" },
-    { smiles: "CO/N=C(/C)CCO", inside: [3, 4], points: [3, 3], also: { inside: [0, 1, 2], points: [2] }, moves: "the label", at: 5, degrees: -150, known: "Z" },
     { smiles: "CCC(=NOC)/C=C/CF", inside: [3, 4], points: [3, 4], also: { inside: [6, 7], points: [6, 7] }, moves: "the neighbour", at: 2, degrees: 100, known: "E" },
   ];
   it.each(FAR)("$smiles, atoms $inside: $moves moved by hand, $degrees degrees round the other, says what the atoms drawn do moved so", async (s) => {
@@ -964,7 +992,7 @@ describe("a group bonded out by several of its atoms", () => {
     }
   });
 
-  it("on a line where an atom of the group tells the side still: as it was, until the page tells it, and home again", async () => {
+  it("in line with its double bond no reader says E or Z, by whatever way it came there, and the page marks it; off the line it says so again, and home as it was", async () => {
     const { held, label } = await heldIn(OXIME);
     const c = held.atoms.find((a) => a.el === "C" && held.bonds.some((b) => [b.a, b.b].includes(label.id) && [b.a, b.b].includes(a.id)))!;
     const turned = (degrees: number) => {
@@ -976,14 +1004,16 @@ describe("a group bonded out by several of its atoms", () => {
       const p = page(held);
       for (const degrees of line) {
         p.g().moveAtoms(turned(degrees), "drag");
-        expect(saidOf(p.model()).v3000, `${degrees}`).toBe("Z");
+        saysNeither(p.model(), doubleOf(held), `${degrees}`);
       }
       p.g().moveAtoms(turned(-180), "drag");
       expect(saidOf(p.model()).v3000).toBe("E");
+      expect(unsureOf(p.model()).bonds.size).toBe(0);
       for (const degrees of [...line].reverse()) p.g().moveAtoms(turned(degrees), "drag");
-      expect(saidOf(p.model()).v3000).toBe("E");
+      saysNeither(p.model(), doubleOf(held), "on the way back");
       p.g().moveAtoms(turned(0), "drag");
       expect(saidOf(p.model())).toEqual(saidOf(held));
+      expect(p.model().bonds).toEqual(held.bonds);
     }
   });
 
@@ -994,7 +1024,7 @@ describe("a group bonded out by several of its atoms", () => {
     { smiles: "CC/C(C)=N/OC", moves: "the neighbour", degrees: 60 },
     { smiles: "CC/C(C)=C/CC", moves: "the neighbour", degrees: 60 },
     { smiles: "CC/C(C)=N/OC", moves: "the label", degrees: -150 },
-  ])("$smiles, C and CH3 under one label: $moves turned $degrees degrees round the other says the same by one step and by many", async ({ smiles, moves, degrees }) => {
+  ])("$smiles, C and CH3 under one label: $moves turned $degrees degrees round the other says neither by one step and by many, and E or Z by the side it goes on to", async ({ smiles, moves, degrees }) => {
     const { drawn, held, label } = await heldIn({ smiles, known: "E", inside: [2, 3], points: [2, 2] });
     expect(saidOf(held).v3000).toBe("E");
     const far = held.atoms.find((a) => Math.hypot(a.x - drawn.atoms[4].x, a.y - drawn.atoms[4].y) < 0.02)!;
@@ -1010,8 +1040,15 @@ describe("a group bonded out by several of its atoms", () => {
       const p = page(held);
       for (const k of steps) p.g().moveAtoms([{ id: who.id, ...turned(degrees * k) }], "drag");
       expect(placedAt(p.model(), who.id, to), `${steps.length} steps`).toBe(true);
-      const { v3000, sd, expanded: drawnOut } = saidOf(p.model());
-      expect([v3000, sd, drawnOut], `${steps.length} steps`).toEqual(["Z", "Z", "Z"]);
+      saysNeither(p.model(), doubleOf(held), `${steps.length} steps`);
+      // (over the line, both ends have changed sides: the isomer it was - the same gone there straight)
+      for (const on of [1.3, 0]) {
+        const [q, straight] = [page(structuredClone(p.model())), page(held)];
+        for (const r of [q, straight]) r.g().moveAtoms([{ id: who.id, ...turned(degrees * on) }], "drag");
+        expect(saidOf(q.model()).v3000, `${steps.length} steps, on to ${on}`).toBe("E");
+        expect(saidOf(q.model())).toEqual(saidOf(straight.model()));
+        expect(unsureOf(q.model()).bonds.size).toBe(0);
+      }
       p.g().moveAtoms([{ id: who.id, x: who.x, y: who.y }], "back");
       expect(saidOf(p.model())).toEqual(saidOf(held));
     }
@@ -1326,9 +1363,18 @@ describe("an act and its opposite, on every kind of page with labels", () => {
     const neat = page(file);
     await cleaned(neat);
     const known = says(file);
-    let made = 0;
+    let [made, refused] = [0, 0];
     expect(known).toEqual([keyOf(drawn), saidByNumbers(blockOf(drawn))]);
-    for (const [at, held] of [["as opened", file], ["cleaned up", neat.model()]] as const) {
+    const pages: [string, Model, string[]][] = [["as opened", file, known], ["cleaned up", neat.model(), known]];
+    if (file.bonds.some((b) => b.order === 2)) {
+      const { model, bond } = leftInLineOf(file, 4);
+      // (the chain's double bonds go into other atoms than the labels stand at: the page shows nothing of where, and they say what they said)
+      const goesElsewhere = smiles === "OCC/C=N/N=C/CCF";
+      expect([...unsureOf(model).bonds]).toEqual(goesElsewhere ? [] : [bond]);
+      expect(saidByNumbers(writeMolfile(model))).toBe(goesElsewhere ? known[1] : known[1].split(" ").filter((x) => x === "R" || x === "S").join(" "));
+      pages.push(["left in line by a drag", model, says(model)]);
+    }
+    for (const [at, held, known] of pages) {
       for (const [name, act] of WHOLE) {
         const p = page(held);
         const made = await act(p);
@@ -1349,6 +1395,11 @@ describe("an act and its opposite, on every kind of page with labels", () => {
           if (once === held) continue;
           made++;
           opposite(p, atoms, by, held);
+          // (from a page in line the way back may be one a group could say it in no place: refused, and the page as it was)
+          if (p.model() === once && at === "left in line by a drag") {
+            refused++;
+            continue;
+          }
           expect(says(p.model()), `${what}, and back`).toEqual(known);
           p.doc.undo();
           expect(p.model(), `${what}, and back undone`).toEqual(once);
@@ -1358,6 +1409,124 @@ describe("an act and its opposite, on every kind of page with labels", () => {
       }
     }
     expect(made).toBeGreaterThan(140);
+    expect(refused).toBeLessThan(made / 10);
+  });
+});
+
+/** What a move leaves on a double bond in line with a neighbour (./heldGroup `inLineMarked`): how long it stays, what it says and to whom. */
+describe("the mark of a double bond a move left in line", () => {
+  const oxime = async (): Promise<Model> => {
+    const drawn = drawnOf({ smiles: "CCO/N=C(/C)CC" });
+    const held = await opened(blockOf(drawn, [{ inside: [4, 5], label: "Aa", points: [4, 4] }], { v3: true }));
+    expect(["E", "Z"]).toContain(saidOf(held).v3000);
+    return held;
+  };
+  const markOf = (m: Model, bond: number) => m.bonds.find((b) => b.id === bond)?.unsure;
+  const labelOf = (m: Model) => m.atoms.find((a) => a.abbrev)!.id;
+
+  it("goes when what it speaks of goes, by whatever act; undone it is there again, and done again it is gone", async () => {
+    const held = await oxime();
+    for (const off of [0, 4, -8]) {
+      const { model, bond, home } = leftInLineOf(held, off);
+      expect(markOf(model, bond)).toBeDefined();
+      const acts: [string, (p: Page) => unknown][] = [
+        ["moved home", (p) => p.g().moveAtoms([home], "home")],
+        ["made single", (p) => p.g().setBondOrder(bond, 1)],
+        ["set to neither by hand", (p) => p.g().setBondStereo(bond, "either")],
+        ["the bond deleted", (p) => p.g().deleteBond(bond)],
+        ["the label deleted", (p) => p.g().deleteAtom(labelOf(p.model()))],
+        ["the neighbour in line deleted", (p) => p.g().deleteAtom(home.id)],
+        ["the label drawn out", (p) => p.g().expandAbbreviation(labelOf(p.model()))],
+        ["the label retyped", (p) => p.g().writeLabel([labelOf(p.model())], "NH")],
+        ["cleaned up", (p) => cleanUp(p.store, p.model().atoms[0].id, CLEAN_UP_DEFAULTS)],
+      ];
+      for (const [name, act] of acts) {
+        const p = page(model);
+        await act(p);
+        const after = p.model();
+        expect(after, `${off}, ${name}`).not.toBe(model);
+        expect(after.bonds.filter((b) => b.unsure), `${off}, ${name}`).toEqual([]);
+        p.doc.undo();
+        expect(p.model(), `${off}, ${name}, undone`).toEqual(model);
+        p.doc.redo();
+        expect(p.model(), `${off}, ${name}, redone`).toEqual(after);
+      }
+    }
+  });
+
+  it("comes with an act that leaves the bond in line as a move does: made single and double again, or marked by hand as of neither and no more", async () => {
+    const held = await oxime();
+    const { model, bond } = leftInLineOf(held, 4);
+    for (const [there, back] of [
+      [(p: Page) => p.g().setBondOrder(bond, 1), (p: Page) => p.g().setBondOrder(bond, 2)],
+      [(p: Page) => p.g().setBondStereo(bond, "either"), (p: Page) => p.g().setBondStereo(bond, "none")],
+    ]) {
+      const p = page(model);
+      there(p);
+      expect(markOf(p.model(), bond)).toBeUndefined();
+      back(p);
+      expect(markOf(p.model(), bond)).toEqual(markOf(model, bond));
+      saysNeither(p.model(), bond, "again");
+    }
+  });
+
+  it("is not put on a page in line as its file has it, nor by what is done elsewhere, by moving it whole or by putting an end under a label", async () => {
+    const held = await oxime();
+    const { model: moved, bond } = leftInLineOf(held, 4);
+    const inFile: Model = { ...moved, bonds: moved.bonds.map(({ unsure: _u, ...b }) => b) };
+    const said = saidOf(inFile);
+    const ids = everyId(inFile);
+    const end = inFile.atoms.find((a) => !a.abbrev && inFile.bonds.filter((b) => b.a === a.id || b.b === a.id).length === 1)!.id;
+    const acts: [string, (p: Page) => unknown][] = [
+      ["moved whole", (p) => p.g().moveDrawn(ids, { x: 3, y: -2 })],
+      ["turned whole", (p) => p.g().turnDrawn(ids, 0.7)],
+      ["turned over whole", (p) => p.g().turnOver(ids, "vertical")],
+      ["an atom drawn elsewhere", (p) => p.g().addAtom(40, 40, "O", 0.9)],
+      ["an end put under a label", (p) => p.g().contractToAbbreviation(new Set([end]), "L9")],
+    ];
+    for (const [name, act] of acts) {
+      const p = page(inFile);
+      act(p);
+      expect(p.model(), name).not.toBe(inFile);
+      expect(markOf(p.model(), bond), name).toBeUndefined();
+      expect(saidOf({ atoms: p.model().atoms.filter((a) => ids.has(a.id)), bonds: p.model().bonds }).v3000, name).toBe(said.v3000);
+    }
+  });
+
+  it("leaves a mark the bond had from elsewhere as it was: within it in line, and alone again off the line", async () => {
+    const held = await oxime();
+    const bond = held.bonds.find((b) => b.order === 2)!;
+    const read = { said: ["The figure is not clear here."], as: bondAs(bond) };
+    const noted: Model = { ...held, bonds: held.bonds.map((b) => (b === bond ? { ...b, unsure: read } : b)) };
+    const { model, home } = leftInLineOf(noted, 4);
+    expect(markOf(model, bond.id)!.said).toEqual(read.said);
+    expect(readMarks(model).bonds.get(bond.id)).toBe(read.said[0]);
+    saysNeither(model, bond.id, "with another mark");
+    const p = page(model);
+    p.g().moveAtoms([home], "home");
+    expect(markOf(p.model(), bond.id)).toEqual(read);
+  });
+
+  it("goes with a copy and with the page's own file, which it leaves readable as before, and into no file of another program", async () => {
+    const held = await oxime();
+    const { model, bond, home } = leftInLineOf(held, 4);
+    const mark = markOf(model, bond)!;
+    const again = page({ atoms: [], bonds: [] });
+    again.g().openWorkspace(readWorkspace(workspaceText(page(model).g()))!, true);
+    for (const [name, p] of [["copied", page(readDrawn(JSON.parse(recordText(model)))! as Model)], ["saved", again]] as const) {
+      const kept = p.model().bonds.find((b) => b.order === 2)!;
+      expect(kept.unsure, name).toEqual(mark);
+      saysNeither(p.model(), kept.id, name);
+    }
+    // (the side it carries goes with it: off the line the bond says what it says on the page it came from)
+    again.g().moveAtoms([home], "home");
+    expect(saidOf(again.model())).toEqual(saidOf(held));
+    for (const text of [writeMolfile(model, { version: "V2000" }), writeMolfile(model, { version: "V3000" }), writeSdf(model)]) for (const words of [mark.as, ...mark.said]) expect(text).not.toContain(words);
+    // (its words are the page's for such a bond, and what tells it from a mark of another kind is in none of them)
+    expect(mark.said).toEqual([EITHER_SAID]);
+    // (a reader that knows no such mark takes it for a note of a figure that no longer stands, and shows nothing)
+    expect(readMarks(model).bonds.size).toBe(0);
+    expect(mark.as).not.toBe(bondAs(model.bonds.find((b) => b.id === bond)!));
   });
 });
 
