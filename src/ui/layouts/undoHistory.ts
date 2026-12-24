@@ -6,6 +6,7 @@
 import type { DocumentStore, HistoryStep } from "../../lib/doc/document";
 import { editFromMenu, editMenuState, fieldHasUndo, type EditCommand, type EditDone } from "../../lib/doc/editMenu";
 import { takeSteps } from "../../lib/doc/takeSteps";
+import { stepWords } from "../../lib/doc/stepWords";
 import { shortcutLabel } from "../../lib/doc/shortcuts";
 
 /** What the button needs of the tab in front's document. */
@@ -38,10 +39,9 @@ export function hasHistory(doc: UndoDoc | undefined): boolean {
   return !!h && h.undoDepth + h.redoDepth > 0;
 }
 
-/** A step as the chemist reads it: its label begun with a capital - or, made by a conversation, said as that conversation's. */
+/** A step as the chemist reads it (lib/doc/stepWords) - or, made by a conversation, said as that conversation's. */
 export function stepText(step: HistoryStep): string {
-  const said = step.by ?? step.label;
-  return said.charAt(0).toUpperCase() + said.slice(1);
+  return step.by != null ? step.by.charAt(0).toUpperCase() + step.by.slice(1) : stepWords(step.label);
 }
 
 /**
@@ -55,7 +55,7 @@ export function undoTip(doc: UndoDoc | undefined, active: unknown, mac?: boolean
   // (in a field that keeps its own undo, the click is the field's: its step is not known here)
   const next = fieldHasUndo(active) ? undefined : doc?.steps().back[0];
   const keys = shortcutLabel("Z", false, mac);
-  return `${next ? `Undo ${stepText(next)}` : "Undo"} (${keys})${held}`;
+  return `${next && stepText(next) ? `Undo ${stepText(next)}` : "Undo"} (${keys})${held}`;
 }
 
 /** A line of the history list: a step, `offset` from now (back below 0, forward above), or the mark of now (0). */

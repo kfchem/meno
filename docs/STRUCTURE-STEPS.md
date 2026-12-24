@@ -562,9 +562,19 @@ conformers, case F, F2).
   restraints, its stereo elements, and a measure's name - `distance 1-2`
   of a hydrogen and its oxygen, the oxygen now atom 1, is `distance 2-1`.
   A value worked out at its geometry
-  still names that geometry, in the new order. An entry keeps its place in
-  its set - its compound and its number - and with every map, each entry
-  is a compound of its own, its maps numbered from 1. A side of several
+  still names that geometry, in the new order. Where no bond changes, equivalent atoms - a CH2's two
+  hydrogens, a ring's faces - are the reference's by where they stand. An
+  entry keeps its place in its set - its compound and its number - and with every map, each entry
+  is a compound of its own, its maps numbered from 1. A conformer set's
+  entries are to be frames of one molecule: the first of a compound mapped is
+  matched with the reference (where no bond changes), and each other of its
+  conformers with that first one, equivalent atoms by where they stand
+  (docs/ATOM-MAPPING.md, *One compound, its atoms in another order*), so that
+  the hydrogen a reaction moves is the same one in every frame. Where that is
+  not certain the entry is not mapped, and why is said. Maps of one compound
+  that bond its atoms otherwise - every map of a conformer - cannot be frames
+  of one molecule: each other bonding is a compound after the last, counted
+  in the step's line. A side of several
   entries comes out as one entry, in the places the map set them in, with
   none of its parts' own values.
 - **Bond changes**, a table (`bondChangesTable`): a row a bond each map

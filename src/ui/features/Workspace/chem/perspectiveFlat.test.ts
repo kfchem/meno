@@ -4,16 +4,20 @@
  * whose flat drawing would not read is left as it is, saying why; Auto draws it in space again. One Undo. Known answers.
  */
 import { describe, expect, it, vi } from "vitest";
+import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { CLEAN_UP_DEFAULTS } from "../../../../lib/chem/cleanUpOptions";
 import { compared } from "../../../../lib/chem/perception/stereo/compare";
 import { styleOf } from "../../../../lib/chem/style";
+import { layout2D } from "../../../../lib/layout/engine";
+import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
-import type { Model } from "../store/types";
-import { cleanUp, CleanUpRefused } from "./cleanUp";
+import type { Arrow, Model } from "../store/types";
+import { cleanUp, CleanUpRefused, NotDrawnAlike } from "./cleanUp";
 import { layoutJob, nextFree, stereoOf } from "./engineLayout";
 import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
 import { NOT_DRAWN_FLAT, ringsAskedFlat, withRingsAsAsked } from "./perspectiveAsked";
+import { schemeOf } from "./testdata/reactionStep";
 
 // (no plugin at hand: a SMILES is Meno's own to read and draw)
 vi.mock("../../../../lib/roles/worker", () => ({
@@ -27,9 +31,9 @@ const style = styleOf(createWorkspaceDocument().getState().style);
 const placed = async (smiles: string) => withoutStereoOpen(await structureFromSmiles(smiles, style)) as Model;
 
 /** A canvas holding `m`, as a workspace tab is put together. */
-function canvas(m: Model) {
+function canvas(m: Model, arrows: Arrow[] = []) {
   const doc = createWorkspaceDocument();
-  doc.reset({ ...doc.getState(), model: m, nextId: nextFree(m) + 10 });
+  doc.reset({ ...doc.getState(), model: m, arrows, nextId: Math.max(nextFree(m), ...arrows.map((a) => a.id + 1)) + 10 });
   const store = createEditorStore(doc);
   connectStoreToDocument(store, doc);
   return { doc, store };
@@ -78,6 +82,42 @@ describe("Perspective Flat: a ring system seen in space laid flat, its centres m
     expect(inSolid(flat)).toBe(0);
     expect(compared(stereoOf(wide), stereoOf(marksAlone(flat)))).toEqual([]);
   }, 120000);
+});
+
+describe("Perspective Flat, with Reaction Alike across the arrow", () => {
+  // an acid esterified with tropine: the product's cage is in the part the reaction changes, laid out anew beside the skeleton held
+  const TROPINE = "OC3C[C@H]4CC[C@@H](C3)N4C";
+  const steps: [string, string, number, number][] = [
+    ["naproxen", "COc1ccc2cc(ccc2c1)[C@H](C)C(=O)", 17, 3],
+    ["phenylalanine", "N[C@@H](Cc1ccccc1)C(=O)", 12, 3],
+  ];
+  for (const [name, acyl, mapped, centres] of steps)
+    it(`${name}'s ester with tropine: no atom of its cage left in space, its ${centres} centres read from its marks alone`, async () => {
+      const scheme = schemeOf([`${acyl}O`, acyl + TROPINE], [mapped]);
+      // (the cage in space, its depth and the centres that shows with it, as Clean-up leaves it on a page)
+      const input = fromSmiles(acyl + TROPINE);
+      const laid = layout2D(input);
+      const atoms = scheme.model.atoms.map((a) => {
+        const i = a.id - 101;
+        if (!(i >= 0 && i < input.atoms.length) || laid.depth[i] == null) return a;
+        return { ...a, z: laid.depth[i]! * NOMINAL_BOND_LENGTH, ...(laid.solid[i] && input.atoms[i].tetra ? { stereoCentre: true } : {}) };
+      });
+      const model: Model = { ...scheme.model, atoms };
+      const product = (m: Model): Model => {
+        const ids = new Set([101]);
+        for (const id of ids) for (const b of m.bonds) if (b.a === id || b.b === id) ids.add(b.a).add(b.b);
+        return { atoms: m.atoms.filter((a) => ids.has(a.id)), bonds: m.bonds.filter((b) => ids.has(b.a)) };
+      };
+      expect(stereoOf(product(model)).centres.size).toBe(centres);
+      const { doc, store } = canvas(model, scheme.arrows);
+      await cleanUp(store, null, { ...CLEAN_UP_DEFAULTS, reaction: "alike" }).catch((e: unknown) => expect(e).toBeInstanceOf(NotDrawnAlike));
+      expect(inSolid(product(doc.getState().model))).toBeGreaterThan(0);
+      await cleanUp(store, null, { ...FLAT, reaction: "alike" }).catch((e: unknown) => expect(e).toBeInstanceOf(NotDrawnAlike));
+      const flat = product(doc.getState().model);
+      expect(inSolid(flat)).toBe(0);
+      expect(stereoOf(marksAlone(flat)).centres.size).toBe(centres);
+      expect(compared(stereoOf(product(model)), stereoOf(marksAlone(flat)))).toEqual([]);
+    }, 120000);
 });
 
 describe("Perspective Flat, where no flat drawing reads: nothing moves, and why", () => {

@@ -1,8 +1,12 @@
 import { labelBox, labelSetOf, markCircle, markExtent, placeLabel, type Layout, type LayoutOptions, type TextItem } from "../../../../lib/chem/layout2d";
 import { pointAt, pushShape, type PushEndAt, type PushMeasures, type PushScene, type PushShape } from "../../../../lib/chem/pushArrow";
 import { electronsBonded, lonePairsAt, unpairedOf } from "../../../../lib/chem/perception/lonePairs";
+import { abbreviationStructure, bondedAbbreviationStructure, customAbbreviations, labelUnits, readUnits, reversedLabel } from "../../../../lib/chem/abbreviations";
 import type { AtomChem } from "../../../../lib/chem/molecule";
 import { undrawnHydrogens } from "../../../../lib/layout/drawingOf";
+import { bondsFromRight } from "../../../../lib/layout/names";
+import { isElementSymbol } from "../../../../lib/roles/molblock";
+import { labelsAsAtoms } from "../chem/atomsHeld";
 import type { Bond } from "../store/types";
 import { electronArrows, type Relation } from "../../../../lib/chem/relation";
 import type { Ref } from "../../../../lib/chem/reference";
@@ -28,48 +32,106 @@ type BondAt = Pick<Bond, "id" | "a" | "b" | "order" | "dative" | "coordination" 
 /** Whether a bond is drawn as a wedge or a hash: wide ink, which an arrow crosses only where it must (lib/chem/pushArrow `PushScene`). */
 const wedged = (b: Pick<Bond, "stereo">): boolean => b.stereo === "up" || b.stereo === "down";
 
-/** Whether two atoms are the same to the count of lone pairs (`bondedOf`): the same atom, element, charge, unpaired electrons, valence a file sets and label. */
-const countedAlike = (p: AtomAt, q: AtomAt): boolean =>
-  p === q || (p.id === q.id && p.el === q.el && (p.charge ?? 0) === (q.charge ?? 0) && p.radical === q.radical && p.valence === q.valence && !p.abbrev === !q.abbrev);
+/** Whether an atom is a label for more than an element: OEt, NMe2, a Pr held as propyl. */
+const labelled = (a: Pick<AtomAt, "el" | "abbrev">): boolean => !!a.abbrev || !isElementSymbol(a.el);
 
-/** The count of each drawing's bonds (`bondedOf`), with the atoms it was counted of. */
-const bondedKept = new WeakMap<readonly BondAt[], { atoms: readonly AtomAt[]; bonded: ReadonlyMap<number, number> }>();
+/** Whether a label, read from its bond outward, begins with the letter of atom `el`: OEt with its O, PPh3 with its P - no THF with its O. */
+const begins = (label: string, el: string): boolean => {
+  const first = (readUnits(label) ?? labelUnits(label))[0] ?? "";
+  return first.startsWith(el) && !/^[a-z]/.test(first.slice(el.length));
+};
 
 /**
- * The valence each atom's bonds and hydrogens take, by id, as its lone pairs are counted (lib/chem/perception/lonePairs
- * `electronsBonded`; its hydrogens as the page counts them, lib/layout/drawingOf `undrawnHydrogens`): the drawing's one count, made
- * once for its bonds and kept while its atoms are the same to it - moved, gliding, drawn at each frame of a zoom - so that an
+ * Label `a` as it reads from its bonds outward - as it stands, or, where they come in from its right (`right`), turned round: EtO there is
+ * OEt - where the atom its group is bonded by, as the dictionary draws the group out, is the one whose letter stands at the bond. None for
+ * a label of no known group, one bonded by no one atom of its own (a reagent), or one that writes no such letter (THF).
+ */
+function readFromBond(a: Pick<AtomAt, "el" | "abbrev">, bonded: boolean, right: boolean): string | undefined {
+  return [a.el, ...(right ? [reversedLabel(a.el)] : [])].find((label) => {
+    const group = a.abbrev ?? (bonded ? bondedAbbreviationStructure(label) : null) ?? abbreviationStructure(label);
+    const at = group?.attach.length ? group.atoms[group.attach[0]] : undefined;
+    return !!at && begins(label, at.el);
+  });
+}
+
+/** Whether two atoms are the same to the count of lone pairs (`pairsOf`): the same atom, element, charge, unpaired electrons, valence a file sets and label. */
+const countedAlike = (p: AtomAt, q: AtomAt): boolean =>
+  p === q || (p.id === q.id && p.el === q.el && (p.charge ?? 0) === (q.charge ?? 0) && p.radical === q.radical && p.valence === q.valence && p.abbrev === q.abbrev);
+const sameSpot = (p: P, q: P): boolean => p.x === q.x && p.y === q.y;
+
+/** The count of each drawing's bonds (`pairsOf`), with the atoms it was counted of, the user's own abbreviations then, and whether it goes by which side a label's bonds are. */
+const pairsKept = new WeakMap<readonly BondAt[], { atoms: readonly AtomAt[]; own: ReturnType<typeof customAbbreviations>; sided: boolean; pairs: ReadonlyMap<number, number> }>();
+
+/**
+ * Each atom's lone pairs, by id (lib/chem/perception/lonePairs `lonePairsAt`): its bonds and hydrogens by the one count
+ * (`electronsBonded`; its hydrogens as the page counts them, lib/layout/drawingOf `undrawnHydrogens`), a label's of the atom that
+ * carries its bonds, its group drawn out as the dictionary has it (chem/atomsHeld `labelsAsAtoms`, `readFromBond`). The drawing's one
+ * count, made once for its bonds and kept while its atoms are the same to it - moved, gliding, drawn at each frame of a zoom - so that an
  * arrow laid out at each redraw asks it, and never walks the drawing for itself.
  */
-function bondedOf(atoms: readonly AtomAt[], bonds: readonly BondAt[]): ReadonlyMap<number, number> {
-  const kept = bondedKept.get(bonds);
-  if (kept && kept.atoms.length === atoms.length && kept.atoms.every((a, i) => countedAlike(a, atoms[i]))) {
+function pairsOf(atoms: readonly AtomAt[], bonds: readonly BondAt[]): ReadonlyMap<number, number> {
+  const kept = pairsKept.get(bonds);
+  const own = customAbbreviations();
+  if (kept && kept.own === own && kept.atoms.length === atoms.length && kept.atoms.every((a, i) => countedAlike(a, atoms[i]) && (!kept.sided || sameSpot(a, atoms[i])))) {
     kept.atoms = atoms;
-    return kept.bonded;
+    return kept.pairs;
   }
-  const hs = undrawnHydrogens({ atoms, bonds });
-  const index = new Map(atoms.map((a, i) => [a.id, i]));
+  // (which way each label's bonds leave it, and the label as it reads from them - the same words the same way read once)
+  const ways = new Map<number, P[]>(atoms.flatMap((a) => (labelled(a) ? [[a.id, []] as const] : [])));
+  const at = new Map(ways.size ? atoms.map((a) => [a.id, a]) : []);
+  for (const b of ways.size ? bonds : []) {
+    const [p, q] = [at.get(b.a), at.get(b.b)];
+    if (!p || !q) continue;
+    ways.get(b.a)?.push({ x: q.x - p.x, y: q.y - p.y });
+    ways.get(b.b)?.push({ x: p.x - q.x, y: p.y - q.y });
+  }
+  const reads = new Map<number, string>();
+  const asked = new Map<string, string | undefined>();
+  const read = (a: AtomAt, bonded: boolean, right: boolean) => {
+    if (a.abbrev) return readFromBond(a, bonded, right);
+    const key = `${bonded} ${right} ${a.el}`;
+    if (!asked.has(key)) asked.set(key, readFromBond(a, bonded, right));
+    return asked.get(key);
+  };
+  let sided = false;
+  for (const [id, out] of ways) {
+    const a = at.get(id)!;
+    const [as, turned] = [read(a, out.length > 0, false), read(a, out.length > 0, true)];
+    // (one that reads only turned round: by which side its bonds are on, and counted again as that changes)
+    if (as == null && turned != null) sided = true;
+    const label = as ?? (bondsFromRight(out) ? turned : undefined);
+    if (label != null) reads.set(id, label);
+  }
+  const { drawing, heads } = labelsAsAtoms({ atoms: reads.size ? atoms.map((a) => (!a.abbrev && reads.has(a.id) ? { ...a, el: reads.get(a.id)! } : a)) : atoms, bonds });
+  // (a charge given to a label, on the atom that carries its bonds)
+  const charges = new Map(atoms.flatMap((a) => (a.charge && heads.has(a.id) ? [[heads.get(a.id)!, a.charge] as const] : [])));
+  const counted = { bonds: drawing.bonds, atoms: charges.size ? drawing.atoms.map((a) => (charges.has(a.id) ? { ...a, charge: (a.charge ?? 0) + charges.get(a.id)! } : a)) : drawing.atoms };
+  const hs = undrawnHydrogens(counted);
+  const index = new Map(counted.atoms.map((a, i) => [a.id, i]));
   const taken = electronsBonded(
-    atoms.map((a) => ({ el: a.el, hs: hs.get(a.id) ?? 0, ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}) })),
-    bonds.flatMap((b) => {
+    counted.atoms.map((a) => ({ el: a.el, hs: hs.get(a.id) ?? 0, ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}) })),
+    counted.bonds.flatMap((b) => {
       const [p, q] = [index.get(b.a), index.get(b.b)];
       return p == null || q == null ? [] : [{ ...b, a: p, b: q }];
     }),
   );
-  const bonded = new Map(atoms.map((a, i) => [a.id, taken[i]]));
-  bondedKept.set(bonds, { atoms, bonded });
-  return bonded;
+  const pairs = new Map(
+    atoms.map((a) => {
+      const i = labelled(a) ? (reads.has(a.id) ? index.get(heads.get(a.id) ?? -1) : undefined) : index.get(a.id);
+      const x = i == null ? undefined : counted.atoms[i];
+      return [a.id, x ? lonePairsAt(x.el, x.charge ?? 0, taken[i!], unpairedOf(x.radical)) : 0];
+    }),
+  );
+  pairsKept.set(bonds, { atoms, own, sided, pairs });
+  return pairs;
 }
 
-/** An atom's lone pairs by the valence the drawing's count (`bondedOf`) gives its bonds and hydrogens. */
-const pairsBy = (a: AtomAt, bonded: ReadonlyMap<number, number>): number => lonePairsAt(a.el, a.charge ?? 0, bonded.get(a.id) ?? 0, unpairedOf(a.radical));
-
 /**
- * How many lone pairs atom `a` of a drawing has to leave an arrow from (lib/chem/perception/lonePairs `lonePairsAt`): none at NH4+,
- * BH4- or a metal, one at AsPh3, two at TeMe2 - its bonds and hydrogens by the drawing's one count (`bondedOf`).
+ * How many lone pairs atom `a` of a drawing has to leave an arrow from (`pairsOf`): none at NH4+, BH4- or a metal, one at AsPh3, two at
+ * TeMe2; and a label's of the atom that carries its bonds - two at OEt, one at NMe2, none at NO2.
  */
-export function lonePairsOn(a: AtomAt, atoms: readonly AtomAt[], bonds: readonly BondAt[]): number {
-  return pairsBy(a, bondedOf(atoms, bonds));
+export function lonePairsOn(a: Pick<AtomAt, "id">, atoms: readonly AtomAt[], bonds: readonly BondAt[]): number {
+  return pairsOf(atoms, bonds).get(a.id) ?? 0;
 }
 
 /**
@@ -199,8 +261,6 @@ export function pushShapes(
     }
     return out;
   };
-  // (the valence each atom's bonds take, for its lone pairs: the drawing's one count, asked once a tail leaves from one)
-  let bonded: ReadonlyMap<number, number> | undefined;
   const endAt = (e: Ref, tail: boolean, push: Pick<Relation, "shape">): PushEndAt | null => {
     if ("atom" in e) {
       const a = atomAt(e.atom);
@@ -226,7 +286,7 @@ export function pushShapes(
       return {
         atom: a,
         clear: clearOf(labelOf.get(index.get(e.atom)!), fontSize, opts, m.bondLength),
-        pair: tail && !mark && !push.shape?.noPair && pairsBy(a, (bonded ??= bondedOf(atoms, bonds))) > 0,
+        pair: tail && !mark && !push.shape?.noPair && lonePairsOn(a, atoms, bonds) > 0,
         ...(mark ? { mark } : {}),
         bonds: [...out.map((w) => w.u), ...written],
         ...(losing.length ? { losing } : {}),

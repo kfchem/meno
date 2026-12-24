@@ -51,6 +51,16 @@ import { valenceOrders } from "./kekule";
  */
 export type Radical = "doublet" | "singlet" | "triplet";
 
+/**
+ * The unpaired electrons a SMILES writes on an atom: `stated`, the hydrogens its bracket says it has, against those its bonds leave room
+ * for (`counted`). One fewer is a radical's electron; two, a carbene's or a nitrene's, taken as a triplet's: the text does not say
+ * whether they are paired. None on an atom out of brackets, nor on a metal, which is counted no hydrogens.
+ */
+export function radicalWritten(stated: number | undefined, counted: number): Radical | undefined {
+  const short = stated == null ? 0 : counted - stated;
+  return short === 1 ? "doublet" : short === 2 ? "triplet" : undefined;
+}
+
 /** A bond as a valence counts it: its order, and whether it lends a pair (dative), coordinates or is a hydrogen bond. */
 export type ValenceBond = { order: number; dative?: boolean; coordination?: boolean; hydrogen?: boolean };
 

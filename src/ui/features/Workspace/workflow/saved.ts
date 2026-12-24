@@ -127,6 +127,12 @@ function readSet(v: unknown): WorkflowSet | null {
       if (b.chart != null && !chart) leftOut("chart");
       return { ...(table ? { table } : {}), ...(number ? { number } : {}), ...(chart ? { chart } : {}) };
     })(),
+    // (a set of PDFs' compounds: the PDFs it is filled from, and the places its rows were put from - each that is no text left out)
+    ...(() => {
+      const c = b.compounds as { pdfs?: unknown; put?: unknown } | null | undefined;
+      const texts = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && !!x) : []);
+      return c && typeof c === "object" ? { compounds: { pdfs: texts(c.pdfs), put: texts(c.put) } } : {};
+    })(),
     // (a result set kept out of its file, and what it held when it was saved)
     ...(b.keep === false && made ? { keep: false as const } : {}),
     // (which of its molecules a large set showed, one at a time: its place in its collection - what the view is kept in range by)
@@ -146,8 +152,8 @@ function readSet(v: unknown): WorkflowSet | null {
 const JOB_STATES: readonly JobState[] = ["waiting", "running", "done", "failed", "stopped", "gone"];
 /** A job's id, as jobs are named (lib/jobs): what a file may name one by. */
 export const JOB = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*-[0-9a-f]{8}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
-/** A file's name in a job's folder: inside it. */
-const IN_FOLDER = /^(?!\/)(?![A-Za-z]:)(?!.*(?:^|[\\/])\.\.?(?:[\\/]|$)).{1,200}$/;
+/** A file's name in a job's folder: inside it, whatever else it is, and as long as a path may be (src-tauri jobs.rs `as_text`). */
+const IN_FOLDER = /^(?!\/)(?![A-Za-z]:)(?!(?:[^]*[\\/])?\.\.?(?:[\\/]|$))[^]{1,4096}$/;
 
 function optionsIn(v: unknown): OptionValues {
   const options: OptionValues = {};
@@ -198,6 +204,7 @@ function readRan(v: unknown): StepRan | undefined {
 
 const SHA = /^[0-9a-f]{64}$/;
 const ROLES: readonly KeptRole[] = ["input", "read", "log", "raw"];
+const WHY_LEFT: readonly unknown[] = ["raw", "not had", "no room"] satisfies LeftJobEntry["why"][];
 const sizeOk = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0;
 
 /** What a file kept of a run's jobs - each one of its own (`jobs`) - each file read as written, or left out of the list where it does not read. */
@@ -211,7 +218,7 @@ function readKeptJobs(v: unknown, jobs: ReadonlySet<string>): KeptJob[] {
         : [],
     );
     const left = (Array.isArray(k.left) ? k.left : []).flatMap((f: Partial<Record<keyof LeftJobEntry, unknown>> | null): LeftJobEntry[] =>
-      typeof f?.name === "string" && keptName(f.name) && sizeOk(f.size) && (f.why === "raw" || f.why === "not had") ? [{ name: f.name, size: f.size, why: f.why }] : [],
+      typeof f?.name === "string" && keptName(f.name) && sizeOk(f.size) && WHY_LEFT.includes(f.why) ? [{ name: f.name, size: f.size, why: f.why as LeftJobEntry["why"], ...(f.gone === true ? { gone: true as const, ...(typeof f.sha256 === "string" && SHA.test(f.sha256) && ROLES.includes(f.role as KeptRole) ? { sha256: f.sha256, role: f.role as KeptRole } : {}) } : {}) }] : [],
     );
     return [{ job: k.job, files, ...(left.length ? { left } : {}) }];
   });
@@ -363,6 +370,7 @@ function readStep(v: unknown): WorkflowStep | null {
   // (a Repeat's frame and the steps it holds: settled again by where the cards stand - workflow/model `repeatsSettled`)
   const frame = s.kind === "repeat" && s.frame && typeof s.frame === "object" && isNum((s.frame as { w?: unknown }).w) && isNum((s.frame as { h?: unknown }).h) && (s.frame as { w: number }).w > 0 && (s.frame as { h: number }).h > 0 ? { w: (s.frame as { w: number }).w, h: (s.frame as { h: number }).h } : undefined;
   const holds = s.kind === "repeat" && Array.isArray(s.holds) ? [...new Set(s.holds.filter(isId))] : [];
+  const names = s.names as { atoms?: unknown; as?: unknown } | null | undefined;
   const ran = readRan(s.ran);
   const running = readRunning(s.running);
   const runs = readEach(s.runs, readKept, "run");
@@ -380,6 +388,8 @@ function readStep(v: unknown): WorkflowStep | null {
     ...(s.keepRaw === false ? { keepRaw: false as const } : {}),
     ...(frame ? { frame } : {}),
     ...(holds.length ? { holds } : {}),
+    // (a step copied: the structures its options name atoms of, to be known again as it is put down)
+    ...(names && Array.isArray(names.atoms) && names.atoms.length && names.atoms.every((id) => isId(id)) && typeof names.as === "string" ? { names: { atoms: names.atoms as number[], as: names.as } } : {}),
   };
 }
 

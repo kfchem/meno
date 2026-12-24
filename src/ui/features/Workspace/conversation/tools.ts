@@ -34,7 +34,7 @@ import type { Arrow, Caption, EditorState, Model, Molecule3D, Turn3D } from "../
 import { placesOf, valueOf } from "../utils/edit3d";
 import { kindOf } from "../utils/measure3d";
 import { stylesOf } from "../../../../lib/chem/captions";
-import { arrowEnds, betweenStructures, stepSides } from "../../../../lib/chem/reactionScheme";
+import { arrowEnds, betweenStructures } from "../../../../lib/chem/reactionScheme";
 import type { ArrowKind, ArrowLonger } from "../../../../lib/chem/reactionArrow";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { readRef } from "../../../../lib/chem/reference";
@@ -45,17 +45,19 @@ import { inputsFor, setName } from "../workflow/doers";
 import { stepBox } from "../utils/frameAlone";
 import { degrees, narrowEnd, undrawnHydrogens } from "../chem/drawing";
 import { drawnSmiles, drawnWritten } from "../chem/drawnSmiles";
+import { reactionOf } from "../chem/atomMap";
 import { cipAnswersOf, cipJobsOf, cipMarksFrom, cipSaid } from "../chem/cipMarks";
 import { labelTextOf } from "../utils/labelTyping";
 import { indexGoing, indexWhole, numbersRead } from "../utils/compoundIndex";
 import { inScope, nameRead, seenId, selectedIn, structureHolding, wordsSeen, type InScope, type Scope, type Selected, type SeenId, type SeenKind } from "./scope";
-import { linkHeads, relationAtoms, type Relation } from "../../../../lib/chem/relation";
+import { isFree, linkHeads, relationAtoms, type Relation } from "../../../../lib/chem/relation";
 import { refPageOf } from "../utils/relations";
 import { layoutByStructure, structureLayouts } from "../../../../lib/chem/layoutStructures";
 import { pointAt, pushMeasures } from "../../../../lib/chem/pushArrow";
 import { linkMeasures } from "../../../../lib/chem/relationArrow";
 import { pushShapes } from "../utils/pushes";
 import { drawnHydrogenEnds, linkShapes } from "../utils/links";
+import { orbitalPoints, orbitalShapes } from "../utils/orbitals";
 import { hydrogenJobsOf, hydrogensSaidFrom } from "../chem/hydrogensSaid";
 import { mappedSmiles } from "./mapped";
 
@@ -77,8 +79,8 @@ export const LIST_MOST = 500;
 /** How many of a PDF's compounds `read` gives; past that, how many more there are. */
 export const COMPOUNDS_MOST = 200;
 
-/** A line of what a thing is, as `list` gives it. */
-export type Listed = { id: SeenId; kind: SeenKind; line: string };
+/** A line of what a thing is, as `list` gives it: a thing by its kind; an orbital free on the page by its name as a relation. */
+export type Listed = { id: SeenId | `relation:${number}`; kind: SeenKind | "orbital"; line: string };
 
 /** A structure drawn alone: its atoms, and the bonds between them. */
 function structureModel(d: WorkspaceDocument, ids: readonly number[]): Model {
@@ -116,6 +118,8 @@ export function listed(d: WorkspaceDocument, s: InScope): Listed[] {
     const t = d.steps!.find((x) => x.id === id)!;
     add("step", id, [`a step: ${kindInfo(t.kind).name}`, `by ${t.by ?? "meno"}`, t.ran ? (t.ran.ok ? "done" : "failed") : "not run"].join(" · "));
   }
+  // (an orbital on an atom or a bond is read with its structure: one free on the page is on none)
+  for (const id of s.orbitals) out.push({ id: `relation:${id}`, kind: "orbital", line: `an orbital: ${d.relations!.find((r) => r.id === id)!.shape?.form} · on no atom or bond` });
   return out;
 }
 
@@ -218,7 +222,7 @@ export function structureRead(d: WorkspaceDocument, id: number, ids: readonly nu
 }
 
 /** A relation's kind, in the page's own words. */
-export const RELATION_KIND: Readonly<Record<Relation["kind"], string>> = { link: "arrow between atoms", electrons: "electron arrow" };
+export const RELATION_KIND: Readonly<Record<Relation["kind"], string>> = { link: "arrow between atoms", electrons: "electron arrow", orbital: "orbital" };
 
 /** Which ends of an arrow between atoms have a head, in words: none where both do, as an arrow between atoms is first drawn. */
 function headsSaid(r: Relation): { heads?: string } {
@@ -228,8 +232,9 @@ function headsSaid(r: Relation): { heads?: string } {
 }
 
 /**
- * Each arrow between atoms and electron arrow of the page as it is laid on the drawing - as the canvas lays them - by id: the points
- * its curve runs through, tail to tip. What words are kept off, and where `read` says an arrow's middle lies.
+ * Each arrow between atoms, electron arrow and orbital of the page as it is laid on the drawing - as the canvas lays them - by id: the
+ * points its curve runs through, tail to tip; an orbital's, what it is on between the points round its lobes. What words are kept off,
+ * and where `read` says an arrow's middle lies.
  */
 export function laidRelations(d: WorkspaceDocument): Map<number, { x: number; y: number }[]> {
   const relations = d.relations ?? [];
@@ -243,7 +248,10 @@ export function laidRelations(d: WorkspaceDocument): Map<number, { x: number; y:
     ...pushShapes(relations, atoms, d.model.bonds, layout, opts, opts.fontPx, pushMeasures(style, NOMINAL_BOND_LENGTH)),
     ...linkShapes(relations, atoms, d.model.bonds, layout, opts, opts.fontPx, linkMeasures(style, NOMINAL_BOND_LENGTH)),
   ];
-  return new Map(laid.map(({ push, shape }) => [push.id, Array.from({ length: 21 }, (_, k) => pointAt(shape, k / 20))]));
+  return new Map([
+    ...laid.map(({ push, shape }) => [push.id, Array.from({ length: 21 }, (_, k) => pointAt(shape, k / 20))] as const),
+    ...orbitalShapes(relations, atoms, d.model.bonds, layout, opts, opts.fontPx, NOMINAL_BOND_LENGTH).map((o) => [o.orbital.id, orbitalPoints(o)] as const),
+  ]);
 }
 
 /** Where an arrow between atoms or an electron arrow is laid at its middle, to two places: none where it is not laid. */
@@ -257,10 +265,24 @@ export function relationMiddle(d: WorkspaceDocument, id: number): { x: number; y
 /**
  * A relation as `read` gives it: by name, its kind in the page's words, its two ends by name, which ends of an arrow between atoms have
  * a head, how they are drawn where not as first drawn - an arrow between atoms' filled, an electron arrow's a fishhook - its line in
- * dashes, its colour; and `which` H a drawn H it ends on is, where said. Nothing of what it means: it holds none.
+ * dashes, its colour; and `which` H a drawn H it ends on is, where said. An orbital's: what it is on - or, free on the page, where its
+ * middle lies (`at`) - what it is (`orbital`), the way its first lobe points, its size where not the regular one, whether its phases are
+ * swapped, and the colours its two phases are filled with, where given. Nothing of what it means: it holds none.
  */
 export function relationSaid(r: Relation, which?: Record<string, string>) {
   const s = r.shape ?? {};
+  if (r.kind === "orbital")
+    return {
+      ref: refText({ thing: "relation", id: r.id }),
+      kind: RELATION_KIND[r.kind],
+      ...(isFree(r) ? { at: { x: placed(r.at.x), y: placed(r.at.y) } } : { on: refText(r.ends[0]) }),
+      orbital: s.form,
+      ...(s.way != null ? { way: Math.round(s.way) } : {}),
+      ...(s.size != null ? { size: Math.round(s.size * 100) / 100 } : {}),
+      ...(s.swapped ? { swapped: true } : {}),
+      ...(r.color ? { colour: r.color } : {}),
+      ...(s.other ? { otherColour: s.other } : {}),
+    };
   return {
     ref: refText({ thing: "relation", id: r.id }),
     kind: RELATION_KIND[r.kind],
@@ -375,13 +397,14 @@ function wordsRead(s: InScope, c: Caption) {
 
 /**
  * A reaction arrow in full: its kind, heads, lengths, line and colour where not as first drawn; where its tail and its point lie; its words, by
- * name; and the structures in scope that lie at its tail and past its point, as Meno reads them from where things lie now (lib/chem/
- * reactionScheme `stepSides`) - none for a dipole arrow, which stands by a molecule - nothing kept on the arrow.
+ * name; and the structures in scope that lie at its tail and past its point, as Meno reads them from where things lie now, those its
+ * menu's *Atom map* takes (chem/atomMap `reactionOf`), with those it leaves out as the drawing does not say whose they are - none for a
+ * dipole arrow, which stands by a molecule - nothing kept on the arrow.
  */
 function arrowRead(d: WorkspaceDocument, s: InScope, id: number) {
   const a = d.arrows.find((x) => x.id === id)!;
   const { from, to } = arrowEnds(a);
-  const sides = betweenStructures(a) ? stepSides(d.model, a, d.pluses, NOMINAL_BOND_LENGTH) : { reactants: [], products: [] };
+  const sides = betweenStructures(a) ? reactionOf(d.model, a, d.pluses, d.arrows) : { reactants: [], products: [], left: [], either: [] };
   const named = (side: number[][]) => [...new Set(side.flatMap((ids) => ids.flatMap((at) => structureHolding(s, at) ?? [])))].map((n) => seenId("structure", n));
   return {
     ref: refText({ thing: "arrow", id }),
@@ -391,6 +414,10 @@ function arrowRead(d: WorkspaceDocument, s: InScope, id: number) {
     words: (d.captions ?? []).filter((c) => c.arrow === id).map((c) => ({ ref: refText({ thing: "caption", id: c.id }), text: c.text })),
     atTail: named(sides.reactants),
     pastPoint: named(sides.products),
+    // (no arrow's, the drawing not saying whose: said, so that it is not taken for one that is not there)
+    ...(sides.left.length ? { thisArrowsOrAnothers: named(sides.left) } : {}),
+    // (the next arrow's, before whose tail they stand; this one's product perhaps)
+    ...(sides.either.length ? { nextArrowsPerhapsMadeHere: named(sides.either) } : {}),
   };
 }
 
@@ -522,11 +549,12 @@ function stepRead(d: WorkspaceDocument, s: InScope, id: number) {
 }
 
 /**
- * An arrow between atoms or an electron arrow in full (`relation:5`), as a structure's read gives it - where all its ends lie in
- * structures in scope; else none. `read` gives it with where its middle is laid: where words beside it go.
+ * An arrow between atoms, an electron arrow or an orbital in full (`relation:5`), as a structure's read gives it - where all its ends
+ * lie in structures in scope; an orbital free on the page, where it lies in scope; else none. `read` gives it with where its middle is laid: where words beside it go.
  */
 function relationRead(d: WorkspaceDocument, s: InScope, id: number): unknown {
   const r = d.relations?.find((x) => x.id === id);
+  if (r && isFree(r)) return s.orbitals.includes(id) ? relationSaid(r) : undefined;
   const on = r ? relationAtoms(r, refPageOf(d.model)) : null;
   if (!on?.length || on.some((a) => structureHolding(s, a) === undefined)) return undefined;
   const holding = structureHolding(s, on[0])!;
@@ -549,7 +577,8 @@ export function callTool(d: WorkspaceDocument, scope: Scope, call: ToolCall, sel
       const asked = typeof call.args?.id === "string" ? readRef(call.args.id) : null;
       if (asked && "ref" in asked && "thing" in asked.ref && asked.ref.thing === "relation") {
         const r = relationRead(d, s, asked.ref.id);
-        const middle = r === undefined ? undefined : relationMiddle(d, asked.ref.id);
+        // (where an orbital free on the page lies is said by its place)
+        const middle = r === undefined || "at" in (r as object) ? undefined : relationMiddle(d, asked.ref.id);
         return r === undefined ? { ok: false, why: NO_SUCH } : { ok: true, value: { ...r, ...(middle ? { middle } : {}) } };
       }
       const named = nameRead(call.args?.id);

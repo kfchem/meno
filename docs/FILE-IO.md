@@ -40,7 +40,7 @@ built* below.
 | Way in | Kind decided by | Read by, where | Becomes |
 | --- | --- | --- | --- |
 | **Open** (Cmd/Ctrl+O; `<input type=file>`, `App.tsx`) | `openedAs` (`ui/views/openFile.ts`) tells a kind from text, from the extension, `detectFormat` and `outputKindOf`; the canvas then decides again (`processFileContent`, `Workspace/utils/io.ts`) | see the formats below | added to the workspace in front as a drop adds it (`ui/views/files.ts`, `openFilesAt`), in free space near the middle of the view (`utils/freePlace.ts`: clear of all on the page, a workflow's sets and steps' cards too, and each molecule in 3D's frames chip under it and notes over it, `shownBeside`), one step to undo. A molecule in 3D a file brings is first seen along its principal axes (2026-10-24, `utils/align3d` `principalTurn`, set as it is added: modelSlice `shownTurns`, by the one rule of `utils/firstTurn` that a workflow's results are first seen by too) in the frame it is first shown at (`firstFrame`: a calculation's output at its last geometry, the one on screen as it opens; a file of several geometries that names no such frame at its first) - its longest extent across the screen, its least towards the viewer: HCN side-on, not end-on as one ball, a planar molecule face-on - its coordinates as the file has them, only the view turned; one tied to a drawing as the drawing lies. The same molecule is always seen the same way, whatever noise its coordinates carry: each axis pointing the way the lowest-numbered atom off it lies, and a symmetric top's axes (benzene, methane: their spread alike two or three ways, within 2%) taken through the lowest-numbered atoms off the rest. *Reset turn* goes back to that first view - for an output of several geometries, for now, along its converged geometry where it has a single entry, else along its first, not the frame it opened at (the frame a file opened at is the view's, not kept in the workspace). An undo of a file opened over the canvas puts the molecules it replaced back turned as they were - by hand, or as first seen - and a redo the file's own (the turns go with the step: store/turnJournal) - only a `.meno` opens a tab of its own (the maintainer, 2026-10-13), untouched, beside the workspace in front where other files are opened with it; one that cannot be read says so there, and no tab is made; text, a text in its column (`ui/views/texts.ts`). With no workspace in front (Settings, say), the one last in front is brought forward; with none at all, a canvas is opened for it |
-| **A file dropped** on the canvas (`dropAppend`, `useStructureEvents.ts`) | the extension first (`STRUCTURE_FILE`), to know whether to look at the drag's clipboard flavours; then as Open | as Open; a `.meno` opened as Open opens it, in a tab of its own (the maintainer, 2026-10-12) | added to the page; a `.meno`, a tab; text (`opensAsText`), to the column. Several files dropped or pasted: each read, one beside the other; molecules in 3D of the same atoms in the same order asked about, every time - each on its own, or as one molecule's frames (`utils/framesOfFiles.ts`; the maintainer, 2026-12-02). While it is read, a small mark turns where it was dropped - coming after a moment, so that a quick one shows none - and fades as what it brings is placed, or as the card saying why not takes its place |
+| **A file dropped** on the canvas (`dropAppend`, `useStructureEvents.ts`) | the extension first (`STRUCTURE_FILE`), to know whether to look at the drag's clipboard flavours; then as Open | as Open; a `.meno` opened as Open opens it, in a tab of its own (the maintainer, 2026-10-12) | added to the page; a `.meno`, a tab; text (`opensAsText`), to the column. Several files dropped or pasted: each read, one beside the other; molecules in 3D of the same atoms in the same order asked about, every time - each on its own, or as one molecule's frames, the files whose atoms are bonded otherwise named (`utils/framesOfFiles.ts`; the maintainer, 2026-12-02). While it is read, a small mark turns where it was dropped - coming after a moment, so that a quick one shows none - and fades as what it brings is placed, or as the card saying why not takes its place |
 | **An Office picture or object dragged** in | the drag's flavours, in order: Meno record or embedded object, Mac Office object, GVML, PNG, RXN, MOL (`fromClipboard.ts`); read by Rust (`drag_read`; on Windows an overlay window, `drop.rs`) | the record Meno put in it (EMF comment, PNG text chunk, OLE stream) | pasted |
 | **Paste** (`clipboardActions.ts`) | the clipboard's flavours, in the order above, then plain text that looks like a molfile, then SMILES (`fromClipboard.ts`; Rust `clipboard_read`) | the record; CTfiles in TS; SMILES by Meno's own reader (`lib/chem/smiles.ts`), text after a space ignored | pasted |
 | **Office re-edit** (Windows OLE: Word or PowerPoint opens Meno) | always a record; named `office.meno` to reach it (`App.tsx`) | `readRecord` | a tab linked to the object |
@@ -59,7 +59,7 @@ built* below.
 | RXN (V2000/V3000) | `readRxnfile` via `buildEditorModelFromRXN` | Save, Copy a molecule with no coordinates laid out, the same, before the scheme is |
 | XYZ, many frames | `xyzFrames` (`utils/structureParsers.ts`) via `readStructures`; bonds from covalent radii (their single-bond radii together and a fifth over - a tenth before 2026-10-22, which left out every peroxide's O-O - or 0.15 Å over where that is more, as for H2; none between atoms within 0.1 Å), the first frame's (frame by frame where drawn) | Export: molecules in 3D only (`writeXyz`, `lib/chem/xyzWriter.ts`; *XYZ written*, below); it holds elements and positions only, so the Export card says, with counts, the charges, radicals, isotopes and bonds not written (`xyzLeavesOut`, 2026-10-22) | each frame's energy from its comment line, where it gives one - Meno's own `E = <n> Eh`, with no plugin, and the patterns of the plugins added (`utils/xyzEnergies.ts`; *XYZ written*, below); each frame's name, its comment line less Meno's own energy (`xyzFrameName`); an element in any case or as its atomic number; a frame cut short or with a place that does not read as a number (not Fortran's D, "nan", "Infinity" or hexadecimal) left out, with its energy, and the molecule says how many (`wholeXyzFrames`); blank lines between frames, and a line that is ">" alone (as in ORCA's .allxyz), passed over; a line after the frames that is no count of atoms (a separator, text at the end) ends the reading, and what follows is said as a frame left out (2026-10-14); a file a plugin knows as an optimisation's steps (`xyzSteps`: by its name - xtb's `xtbopt.log`, ORCA's `*_trj.xyz` - or, renamed, by its frames' comment lines) gives no entry, "No frame is an entry (convergence not stated in this file)" (docs/WORKFLOWS.md); none whole, the file refused, saying why of its first frame ("w.xyz could not be read: its first frame ends before its atoms do (it says 3, and gives 2).", "w.xyz could not be read: line 4 gives C a place that is not a number: …"); atoms in one place said too |
 | SMILES | Meno's own `lib/chem/smiles.ts`, every SMILES: typed, pasted, a step's, a name service's, an abbreviation's | Copy as SMILES (Meno's own `lib/chem/smiles.ts`, the text the structures table writes: `chem/drawnSmiles.ts`) | |
-| `.meno` | `readWorkspace` (`workspace.ts`) | Save | version 6: in a cage drawn in perspective, a stereocentre on a ring that looks flat shown by a wedge or hashes, not by the drawing alone (docs/EDITOR-2D.md, *Drawn in perspective*). Version 5 gave each drawn atom its kind of number shown (`numberShown`: `order`, `map` or `locant`; docs/WORKSPACE.md, *Atom numbers*), the number itself written again as it opens; a map's numbers plain numbers. Version 4 said a conversation's calls and answers by its seven tools (CONVERSATIONS.md, *Saved with the workspace*). Version 3 held electron-pushing arrows as relations (docs/REFERENCES.md) and kept the page's counter of ids (`nextId`). Version 2 added each set's members - a structure by its atoms' ids, a molecule in 3D or a picture by its place in its list - and a result set kept out of the file by its count and collection hash (`notKept`). Version 1, whose sets kept no members, is read once: each set holds what lies inside its frame as it opens. Files of versions 1 to 5 are converted as they open (*Files saved by earlier builds*). A file of a version does not open in a Meno before it |
+| `.meno` | `readWorkspace` (`workspace.ts`) | Save | version 6: in a cage drawn in perspective, a stereocentre on a ring that looks flat shown by a wedge or hashes, not by the drawing alone (docs/EDITOR-2D.md, *Drawn in perspective*). Version 5 gave each drawn atom its kind of number shown (`numberShown`: `order`, `map` or `locant`; docs/WORKSPACE.md, *Atom numbers*), the number itself written again as it opens; a map's numbers plain numbers. An orbital, on an atom or a bond or by itself, is one of the page's relations, of the kind `orbital` (docs/EDITOR-2D.md, *Orbital lobes*), written since version 6 too: a Meno that reads up to version 5 refuses the file and says that a newer one saved it, so none opens it without its orbitals and saves it so. Version 4 said a conversation's calls and answers by its seven tools (CONVERSATIONS.md, *Saved with the workspace*). Version 3 held electron-pushing arrows as relations (docs/REFERENCES.md) and kept the page's counter of ids (`nextId`). Version 2 added each set's members - a structure by its atoms' ids, a molecule in 3D or a picture by its place in its list - and a result set kept out of the file by its count and collection hash (`notKept`). Version 1, whose sets kept no members, is read once: each set holds what lies inside its frame as it opens. Files of versions 1 to 5 are converted as they open (*Files saved by earlier builds*). A file of a version does not open in a Meno before it |
 | Meno record | `readRecord` (`utils/copyPaste.ts`) | Copy, Office | in the clipboard's own flavour, an EMF comment, a PNG text chunk, OLE streams; version 4: its electron-pushing arrows held as relations, its atoms' numbers of their kinds, its cages' centres marked as a workspace's - a record of versions 1 to 3, made by an earlier build, converted as it is read (*Files saved by earlier builds*) |
 | PDB | `readPdb` (`lib/chem/pdb.ts`) via `readStructures`, in Meno's worker: every atom, MODELs as frames, bonds from CONECT and distances | Export: molecules in 3D only (`writePdb`); a mass number but hydrogen's D and T, and a charge past 9 either way, are left out, and the Export card says so before it is written, with how many atoms lose each (`pdbLeavesOut`, 2026-10-22) | wwPDB Format v3.3; see *As step 7 was built* |
 | KET | not read | never | Open does not offer it; one dropped says "not supported yet" |
@@ -108,8 +108,10 @@ specification writes it, except at these places, each by one rule:
 11. A `/` or `\` at one end of a double bond only is read as stating no
     configuration. The specification counts it invalid unless the reader is
     asked to relax its rules.
-12. `@SP` and `@OH` are read only at a metal. The specification allows them
-    on any atom.
+12. `@SP` is read only at a metal, and `@OH` at a metal or at a main-group
+    atom that takes six bonds (S, Se, Te, P, As, Sb, Bi, Si, Ge, Sn, Pb,
+    Al, Ga, In, Tl, Cl, Br, I, Xe: `octahedralMainGroup`). The
+    specification allows them on any atom.
 13. A tetrahedral mark on an atom of three neighbours and no H, which the
     specification does not describe, is read with the atom's lone pair in
     an H's place where the atom keeps a configuration, as a sulfoxide's S
@@ -352,16 +354,103 @@ GPOS table, and the older `kern` table only in a file without one, so that
 Times New Roman is not kerned, though a browser would). One function gives
 the places (`letterPlaces`): the EMF's letters all have theirs, and an SVG
 gives its own to each letter that does not follow from the widths of those
-before it - so to every bold or italic one, whose face has other widths
-than the upright letters the page leans or thickens - and tells its reader
-not to kern besides (`font-kerning`). How wide a run is taken to be, for
+before it, and tells its reader not to kern besides (`font-kerning`).
+*Bold and italic letters* are the typeface's own on the page as in a
+picture (docs/ARCHITECTURE.md, *Bold and italic*), so they follow from
+their own widths; where the page thickens or leans the upright letter for
+want of its own, every such letter is given its place. How wide a run is taken to be, for
 what is set after it or for a line's middle or end, is still its letters'
 own widths, on the page and in every picture alike. *An
 aromatic circle* has the plain bond's pen, in both the EMF's drawings.
 *A text's size* is the one the layout gives it (`textSize`), on the page
 and in every picture: an atom number, inv and ret, and1 and or1, a query
 bond's S/D and a bracket's n are 0.8 of the labels' size, words given a
-size of their own at theirs.
+size of their own at theirs. *A structure shown magnified* is written as
+large as it is shown, its lines and letters with it (docs/WORKSPACE.md,
+*Magnified display*): a picture hands each atom to the layout as the page
+does (`layoutAtomOf`). *A copy's PNG* is drawn by the web view from an SVG
+in which the letters are shapes, not text (`createSVG`'s "drawn",
+`lib/chem/svgOutlines.ts`): the page's own letters, from the same files, a
+bold or italic one with no letter of its own thickened or leaned as there.
+Text would not do: the web view gives an image only the typefaces that come
+with the computer, not those installed since, and one the image carries is
+read only once a letter needs it. For a letter the typeface before it lacks,
+a Japanese one beside Arial, that is after the image has said it is
+ready, and the first copy of such words had none of them, or none of their
+line. With no typeface in it, there is nothing to wait for. The files are
+read before the picture is laid out (`utils/withLetters`). Words with a
+letter no file has a shape for - an emoji - or whose letters join, take
+marks or run from the right are left as text, the whole run of them, in the
+computer's own typefaces, which are there at once. So are the words a file
+of Meno's was to draw that is missing or refused, or that has not come in
+ten seconds (`ui/fonts/fileWait.ts`): a slow file is waited for, and no
+picture waits for ever, or leaves a letter's place empty. A Chinese,
+Japanese or Korean letter or an emoji left as text is given an em, so that
+the picture is as wide as the words. An SVG that is exported waits for its
+files in the same way. The picture a conversation is shown is made as a
+copy's PNG is.
+
+**The letters an EMF's typeface has not** - Japanese ones in Arial, an
+emoji. An EMF carries no typeface: its text is characters, never numbers of
+a typeface's glyphs, with the name of the typeface each is looked up in, so
+it stays text and is set in the reader's own typefaces. It has every word
+twice, for GDI and for EMF+. GDI finds a letter its typeface has not in
+another; EMF+ looks in the one named alone, and draws an empty box. So
+`lib/chem/readerFaces.ts` divides a run where its typeface has not the
+letters, and names those one that every Windows has, with the character set
+of their writing:
+
+| Letters | Typeface | Character set |
+| --- | --- | --- |
+| Japanese | Yu Gothic | SHIFTJIS_CHARSET |
+| simplified Chinese; the newer elements' names and other characters no code page has | Microsoft YaHei | GB2312_CHARSET |
+| traditional Chinese | Microsoft JhengHei | CHINESEBIG5_CHARSET |
+| Korean | Malgun Gothic | HANGUL_CHARSET |
+| signs, Greek, raised and lowered letters, a vector's arrow and a key's cap | Segoe UI Symbol | DEFAULT_CHARSET |
+| emoji | Segoe UI Emoji | DEFAULT_CHARSET |
+| Chinese characters beyond the Basic Multilingual Plane | SimSun-ExtB | DEFAULT_CHARSET |
+
+A word - East Asian letters with nothing between them - has one typeface,
+however it is marked: the drawing's own where that has every letter of it,
+or else the first that has them all. Korean is asked for words with Hangul
+alone; then the writing the text is in, which kana tells to be Japanese and
+characters alone the writing whose code page has the most of them; then
+Japanese, simplified and traditional Chinese in turn. Where two have as many
+it is Japanese, as the page draws them (a word such as "temperature", 温度, is
+the same in both). The text is the whole of the words typed together: each of
+its lines, and each word of a spread one, is told what it is among
+(`TextItem.among`), so that a word broken over two lines has one typeface
+too. Only a word that no typeface has whole is divided: at its Hangul, and
+then letter by letter. IBM Plex Sans JP does not count as having
+them: it comes with Meno, and a reader has it not.
+
+Each letter is told the place it has on the page, so nothing beside it moves,
+whatever the reader's typeface has for its width. Emoji are the exception:
+Segoe UI Emoji has every one of them 2812 units of 2048 wide, and the page
+keeps an em for one. In an EMF an emoji has the room it takes there, and what
+follows it in its line stands after that; so a line with an emoji can be a
+little wider in a slide than on the page, and the picture is made as wide as
+that line. In an atom's label the letter on the atom stays there, off its
+bonds, and what is before it stands further back. The page and the other
+written forms do not change by it.
+
+The picture's frame is the page's where the ink of such letters stays within
+it, and larger, to any side, where theirs would be cut off: an emoji is taller
+than a capital, a squared unit an em wide where the page gave it the room of
+a white square. How far each typeface's letters reach is `inkReach`'s, at the
+most. The words are therefore set before anything is written, and a larger
+frame moves the whole drawing in it alike, at its own size: the records say
+the frame's size, and so does what goes beside the picture on the clipboard.
+
+EMF+ looks up a letter by one code unit, which most emoji are not; an emoji,
+and any letter beyond the Basic Multilingual Plane, is therefore a string of
+its own ([MS-EMFPLUS] 2.3.4.14), set by the top of its line. Half of such a
+letter, left in words by a cut through it, is in no record. Two emoji joined
+into one are drawn there side by side. A mark an EMF's typeface
+has not - the arrow over a vector, the cap round a key's digit - is written
+apart from its letter, which keeps the drawing's typeface, about the middle of
+it, and higher over a tall letter. Letters of other scripts an EMF's
+typeface has not - Thai, say - are still named it.
 
 Every file a chemist chooses where to put - a workspace saved, an export,
 a text, a style, a procedure, a picture or film, a PDF - is written by one
@@ -602,12 +691,10 @@ Each point is resolved by the plan below (see *Every point resolved*).
       (TEMPO's `[O]`, `[CH3]`), two a triplet (`[CH2]`), as a MOL file's
       RAD gives them; more, none (`[C]`). The plugin that reads SMILES
       draws one only where Meno's engine cannot lay it out - or where
-      its drawing would leave out what the text gives, as a sulfinate
-      ester's S or a ring sulfoxide's, whose configuration the engine
-      does not yet draw - and that plugin is at hand already,
-      said "Drawn as it came"; nothing is set up or asked for it, and
-      with none "It could not be laid out." stands where the drawing
-      would be: never a drawing short of its text, unsaid. It reads
+      its drawing would leave out what the text gives - and that plugin
+      is at hand already, said "Drawn as it came"; nothing is set up or
+      asked for it, and with none "It could not be laid out." stands where
+      the drawing would be: never a drawing short of its text, unsaid. It reads
       OpenSMILES whole:
       - the organic subset, each atom's H by the specification's rule;
         atoms in brackets with isotope, H, charge (-15 to +15) and class;
@@ -627,7 +714,8 @@ Each point is resolved by the plan below (see *Every point resolved*).
       - every stereo mark, each kept with its neighbours in the order
         written: `@` and `@@`, `@TH1-2`, `@AL1-2` on an allene's middle
         atom, `/` and `\`, `@SP1-3`, `@OH1-30` and `@TB1-20`. A bare `@`
-        on a metal of six neighbours is `@OH1`, as the specification's own
+        on a metal, or on such a main-group atom, of six neighbours is
+        `@OH1`, as the specification's own
         table writes it. A centre's own H is placed only by a tetrahedral
         mark; at `@TB`, `@SP` or `@OH` it is written as an atom, `[H]`.
     - A SMILES ends at a space, a tab or a line break. In a field a person
@@ -940,7 +1028,8 @@ How these behave:
   takes the old one's place, which is left as it was, and the failure says
   how large it would have been. This holds whatever the workspace keeps:
   before #555 nothing held its total, and several files of up to 1 GB each
-  could add up past it.
+  could add up past it. Its steps' jobs' files never bring it there: as many
+  are kept as there is room for (*A step's jobs*, *Room for them*).
   - The file keeps what it had besides its bytes - it is the chemist's too
     - as far as the system lets it be kept: a new file takes the old one's
     place, and would else have the folder's defaults. Its permissions; on
@@ -1022,6 +1111,38 @@ How these behave:
   workspace as it is when it begins; one that fails does not stop the next.
   Ctrl/Cmd+S held down saves once, as it is pressed. What changes while a
   save writes is still unsaved after it, as before.
+- **The save keys, from wherever the keys are** (`saveKey.ts`,
+  `ui/controls/keptOnLeaving.ts`). Ctrl/Cmd+S and Ctrl/Cmd+Shift+S are heard
+  in every field too. A field typed in on the page - a question's, a set's
+  name, a style's name, a SMILES for bond orders - keeps its keys from the
+  page behind it, and these were lost with them: the workspace stayed
+  unsaved, and nothing said so. They are heard now as the key goes down to
+  its field, on the document; Ctrl/Cmd+O likewise (`App.tsx`).
+  - What is typed and not yet kept is kept first, by the field's own way of
+    keeping it as it is left, so that the file has what the screen shows: a
+    set's or a style's name, an atom's label, a number in a card or in
+    Styles - one past its most as the most it may be. A field still there
+    has the keys again, its caret where it was.
+  - Words being written on the page are kept as leaving them keeps them, and
+    written on: their caret, the space just typed at their end and what can
+    be undone of them as they were. Escape after a save goes back to the
+    words saved.
+  - What its field does not keep on leaving is not put in the workspace: a
+    question not sent, a SMILES not given yet, a page's number, a distance or
+    an angle not entered with Enter. It stays in its field.
+  - Nothing is saved while an input method composes a word, while a question
+    over the window waits for its answer, while a save asks about the file's
+    size (it was asked a second time after *Cancel*), or while a talk is
+    given.
+- **A tab says that it is being saved** (`lib/doc/saving.ts`, `Tabs.tsx`): the
+  word "Saving…" between its name and its ×, in the tab's grey, easing in and
+  out with its room, and on the tab's tip. Said from 0.4 s after the save
+  begins, so that a save of a moment shows nothing, and for 0.4 s at least,
+  so that it does not flicker. It is each tab's own, and gone however the save
+  ends: written, failed, refused. While the chemist is asked - where to save,
+  or whether a large workspace is to be saved whole - nothing is being
+  written, and it is not said. A tab narrower than 112 px, in a full bar,
+  keeps its name and says it on its tip alone.
 - **One file, one tab** (2026-10-21; `true_path`, `src-tauri/src/truepath.rs`,
   and `lib/io/truePath.ts`). A workspace is known by its file's one true
   path: the path the file system itself has for it - every link followed,
@@ -1167,6 +1288,19 @@ As this part of step 5 was built (#155, from main beside step 3):
     no records: what a set holds off the page is not written there, and
     Export says so ("N structures this set holds off the page were not
     written; export the set as SD to write them all").
+  - **An SD file of a PDF's compounds** (docs/PDF.md, *A PDF's compounds
+    as a set*) - rows chosen in their table, in the table's order, or
+    their set selected - has a record for each, as drawn, titled with the
+    numbers the PDF gives it ("1, 1'"), and where it gives none, with that
+    and the page ("no number, p. 3"): never a number Meno counts. Its data
+    items, before those of its record: `Number`, its numbers, none where
+    it has none; `Pages`, the pages that draw it ("3, 7"), a line for each
+    PDF; `PDF`, those PDFs' names in the same order, where any of them is
+    on the page; and `To check`, why it is still to check, only where it
+    is. A property of such a compound's under one of these four names is
+    written with "(property)" after it, as for Meno's other items; of any
+    other structure they are plain names, written as they are. A family's
+    generic drawing is written as drawn, its R group an atom named `R`.
   - **SVG** takes no options yet. Whatever a document gives it as text -
     labels, words, a typeface's name, a colour - is escaped, in elements
     and in attributes alike, and a character outside the range XML takes
@@ -1189,7 +1323,9 @@ As this part of step 5 was built (#155, from main beside step 3):
     adds a few kilobytes to a picture (about 2 KB for one face and a
     dozen letters). A typeface picked from the computer's own is not
     carried - its licence is not Meno's to judge - and is only named, as
-    Arial is (a reader has it).
+    Arial is (a reader has it); a letter it has not - a Japanese one in
+    Times New Roman - is carried, in IBM Plex Sans JP, as the page draws
+    it.
 - **What a writer takes** is said by it (step 7): Meno's own take what is
   selected on the page; a plugin's, one molecule - the molecules in 3D
   selected, several as one system. A plugin's writer is offered only where
@@ -1407,18 +1543,27 @@ work.meno (zip)
   save could not carry something into the new file - a file of the
   workspace's own, or a file of a step's job - and the file saved over is
   the one it was last saved to, and that still has something of one in
-  it, damaged, or does not read as a whole workspace - cut short, or none
-  at all - so that what it holds is not known, it may be the only copy,
-  and partly to be had: it is first kept beside the new one, as it is, and
-  Save says so: "... The file as it was is kept beside it as
+  it, damaged, or cannot be looked in - held by another program (a backup,
+  a virus scan) for longer than the five tries over a second it is given
+  (`looked_in`, `while_held`), or not to be read - or does not read as a
+  whole workspace - cut short, or none at all - so that what it holds is
+  not known, it may be the only copy, and to be had whole or in part: it
+  is first kept beside the new one, as it is, and Save says so: "... The file as it was is kept beside it as
   aspirin.meno.bak." - with job files alone too: "Saved, but 2 files of
   steps' jobs are not in the file: they could not be read. The file as it
   was is kept beside it as aspirin.meno.bak." (`lastHolds`, `workspaceFile`,
   with the job files' `lost`; `kept_files_where`; `write_document` asked
-  with `keep-old`). Never over a copy kept before,
-  which may hold more: `aspirin.meno.bak`, else `aspirin.meno.1.bak`,
+  with `keep-old`). So is another workspace's file saved over with Save As,
+  where that has something of one in it, or what it has is not known
+  (`overHolds`) - or has a file of these steps' jobs that would be nowhere
+  once it is replaced (*A step's jobs*, below). Either, where it could not
+  be looked in, is looked in once more as the new one is to be written
+  (`shut`; `saveTo`): let go by then, what it holds is known, and taken
+  from it. One of no bytes at all holds nothing. Never over a copy
+  kept before, which may hold more: `aspirin.meno.bak`, else `aspirin.meno.1.bak`,
   `aspirin.meno.2.bak` and on. The same file under a second name where the
-  file system has them (a hard link: everything it had with it), else a
+  file system has them (a hard link: everything it had with it, and
+  nothing read of it), else a
   copy of its bytes; where it cannot be kept, the file is not saved over,
   and why is said. Kept once: the file saved then holds nothing of it, so
   the next save keeps no copy. A save that can keep everything keeps no
@@ -1542,9 +1687,40 @@ opens: it is converted to the form this build saves as it is read, once.
   | Workspace | 3 | 4 | a conversation's calls and answers said by its seven tools, each call moved as it was |
   | Workspace | 4 | 5 | each drawn atom with a map number shows it (`numberShown: "map"`), as the drawing showed it; what an atom, a molecule in 3D or a renumbered map held in a number's place - a locant, 4a (`mapText`, `mapTexts`, `texts`) - leaves: a map's numbers are plain numbers, the locants a kind of their own |
   | Workspace | 5 | 6 | in a cage, each stereocentre on a ring that looks flat, saved with a plain bond and said to be shown by the drawing (`stereoCentre`), gets the wedge or hashes that state the configuration it keeps (`config`), and is no longer said so; in a flat drawing kept under a chair (`flatKept`) as well |
+  | Workspace | 6 | 7 | what the form left unsaid of the arrangement round a main-group atom of six bonds, and round a square-planar metal with an H drawn on it unless its bonds lay as an X, is said to be unsaid (`arrangementUntold`, `ofUntold`), and settled as the file opens (below); a group folded under a label says so of its own atom (`arrangementOpen`) |
   | Record | 1 | 2 | the same as workspace 2 to 3, for the arrows a copy carries |
   | Record | 2 | 3 | the same as workspace 4 to 5, for the atoms, molecules and maps a copy carries |
   | Record | 3 | 4 | the same as workspace 5 to 6, for the structures a copy carries |
+  | Record | 4 | 5 | the same as workspace 6 to 7, for the structures a copy carries |
+
+  Forms up to 6 come from a Meno that did not read these arrangements from
+  a drawing, and so did not mark every one it drew with none given. The
+  drawing alone does not say which it was, so as such a file opens
+  (`utils/arrangementsSettled`), before anything else reads it:
+
+  - a platinum, palladium, gold, rhodium or iridium of four bonds with an
+    H drawn on it, not on the X, and an aluminium, gallium, indium, tin,
+    thallium, lead or bismuth of six bonds, that could be arranged another
+    way, is marked "not given" (docs/EDITOR-2D.md, *An arrangement not
+    given*), whoever drew it: one compound, neither isomer, as that Meno
+    had it. Moving the atoms round states the isomer;
+  - any other main-group atom of six bonds (SF4Cl2) is marked so too in a
+    workspace of form 1 or 2, or a record of form 1: a Meno that wrote them
+    did not yet mark those it drew;
+  - in a later form it is, unmarked, as the chemist drew it, and is read as
+    drawn - but for a sulfur or a selenium with five halogens and one
+    other group of two atoms or more, which that Meno drew out of its
+    formula (SF4Cl) unmarked: that one is marked;
+  - such an atom in a group folded under its label is said to be not given
+    (`arrangementOpen`): the group did not keep the mark;
+  - a step's record says which structure its values are of (`of`), made by
+    that Meno with the arrangement of a main-group atom left out, a
+    chelate's two like ends told apart by which was drawn with the double
+    bond, and a label read as the isomer it happened to be laid out as.
+    Where the structure has a metal, such an atom or such a label and has
+    not changed since, that is written as this Meno has it: a step finished
+    then shows its result, its values and what it said as it did. Run
+    again, it gives the result of now.
 
   A workspace of form 3 also keeps the page's counter of ids (`nextId`),
   so an id is never given twice (docs/REFERENCES.md, *Ids*). A file of
@@ -1561,6 +1737,11 @@ opens: it is converted to the form this build saves as it is read, once.
   before it holds none, and is read as it is - its chairs keep nothing,
   as a chair put down by the tool keeps nothing, and *Draw flat* lays
   them out as it lays out any such chair.
+
+  A record's aromatic circles (`aromaticRings`, by the ring's atoms, as its
+  fills are) are such a field too: a copy or a picture made before a record
+  held them is read as it is, without. A circle of a ring the record does
+  not hold is let go as it is read.
 
   Workspace 5 to 6 judges a cage as it lies on its saved page, turned or
   not, moves no atom and adds none. A centre of a cage drawn by hand with its
@@ -1602,8 +1783,14 @@ left out, with its size.
   `steps[].runs[].kept`), every file kept - its name in the job's folder,
   its SHA-256, size and what it is to the job (`input`, `read`, `log` or
   `raw`) - and every file left out, with its name, its size and why (`raw`,
-  under *Don't keep raw outputs*; `not had`, where a job's folder is not on
-  this computer and the file it was opened from did not hold it).
+  under *Don't keep raw outputs*; `not had`, where neither its job's folder
+  nor any file Meno looks in gives it; `no room`, where the file had no room
+  for it; with `gone` where its job's folder did not give it either - then
+  with its SHA-256 and what it is to the job too, so that a later save finds
+  it again, and says of it what was said before). A Meno before `no room`
+  was written reads past such an entry, and drops it from the record as it
+  saves, and the SHA-256 of any other: nothing kept is lost by that, only
+  what was said of what is not.
 - **Written from the disk, not through the page.** A study's outputs come
   to hundreds of megabytes. The page writes the workspace and lists the
   jobs' files in `files.json`; Meno then adds their bytes from the jobs'
@@ -1612,14 +1799,153 @@ left out, with its size.
   changed since it was listed fails the save, and the file saved before
   stays as it was. Only a plain file inside its job's folder is read: never
   through a link, whatever the page's list says.
+- **What the file has stays in it.** No file of a job that the workspace's
+  file keeps is left out of the next save, but by *Don't keep raw outputs*,
+  or for want of room, asked or said (*Room for them*, below): of a job
+  whose folder is on this computer, each file is taken from there, as it is
+  there now - one changed since, and one new - and each that the folder no
+  longer has, or that could not be read there, from the file last saved or
+  opened, as where the folder is gone. A file another program holds as the
+  workspace is saved is never taken for one thrown away (`kept_files` names
+  it, with what it could not read), nor is a folder in a job's folder that
+  could not be looked through, or one deeper than Meno looks: what the file
+  kept of it is kept, until a save can read it. Where the one in the folder
+  is another by its size - changed after its job ended, which only a person
+  or another program does: a job's files are kept once its run is over -
+  Save says how many it kept as they were: "Saved, but 1 file of a step's
+  job, changed since, could not be read: the workspace keeps the earlier
+  one." One changed and as large as before cannot be told while it cannot
+  be read. One that no file keeps yet is recorded as not had, and said - a
+  folder under *Don't keep raw outputs* too, for what is in it is not
+  known, an output read back perhaps - until a save looks through that
+  folder whole. So deleting an output from a job's folder does not make the
+  file smaller: *Don't keep raw outputs* does. The folder of a job of which
+  any file was not had stays where it is, until the user removes it (*Show
+  files* opens it) or clears finished jobs' files in Settings.
+- **A job of which nothing can be kept.** A step names a job whose folder is
+  not on this computer - its files cleared in Settings before the workspace
+  was first saved, say - and no file has a record of it. There is nothing to
+  keep, and the first save that finds it so says it, by the names of the
+  steps that have the job: "Saved, but the files of 1 job of Optimise 2 are
+  not in the file: its folder was not found or could not be read." - one Meno
+  has no leave to look in is not told from one that is gone; of more than
+  three steps the first three are named, and how many more. The job's record then lists no files, so that
+  neither the saves after it nor the workspace opened again say it once
+  more; its folder there again, a save keeps the job as any other.
+- **The file a save replaces is asked what goes with it.** It alone knows
+  what it has: this workspace's own record may say nothing of a file that a
+  save before left out - an earlier Meno drops the entry - or of a whole
+  job. So at every save the file about to be replaced, the workspace's own
+  as another's, is asked which files it has of the jobs this workspace's
+  steps name, by its own records of them: each one's job, name, SHA-256 and
+  what it is to the job (`named_in`). The jobs are all a step names: its
+  last run's, its earlier runs', those of a run under way (`jobsNamedBy`).
+  Each of those files that is not in the new file, nor in its job's folder
+  under its name, by its SHA-256, would be nowhere (`goneOf`): that file is
+  then kept beside the new one (`overHolds`), and Save says so: "Saved. The
+  file as it was is kept beside it as route.meno.bak: it may have files of
+  steps' jobs that this one does not." So is one that cannot be looked in,
+  and one with a job's file in it that none of its records names. An output
+  that has grown or changed in its folder since the workspace was last
+  saved is not gone with its own file, for the new one has the same output,
+  later: else every such save would leave a copy beside. One that is
+  shorter now, emptied or cut short perhaps, is: the new file has the
+  folder's, the one beside it the one before. In another workspace's file,
+  saved over with Save As, each version counts for itself. Not asked for: raw outputs left out by
+  choice now, under *Don't keep raw outputs*, and the jobs of steps that
+  this workspace does not have, which go with the file replaced.
+- **A job of two steps.** A step run on what another was run on, alike in
+  all, takes the other's job up again: the two have one job. Its raw outputs
+  are left out only where both steps say *Don't keep raw outputs*, and are
+  counted to one that keeps them. So the question a save asks (*Asked, and
+  said*; *A size warning*, below) names such steps together, as one of its
+  largest, and *Don't keep their raw outputs* is answered for each of them
+  (`stepsNamed`).
+- **A name Windows does not open as it is.** A program may name a file or a
+  folder in a way Windows takes for another - it leaves out the dot or the
+  space a name ends in, so that `run.out.` would be read as `run.out` - or
+  for a device (`nul`). Such a file is never read under the other's name
+  (jobs.rs `taken_for_another`): it is recorded as not had, and said, and
+  its job's folder stays; nor is a folder of such a name looked through.
+- **A name that is not text.** A file's name may be none that text can give:
+  half of a surrogate pair on Windows, bytes that are not UTF-8 on Linux. A
+  workspace's record names a file by text, and so does the page as it asks
+  for one, so such a file cannot be kept. It is recorded as not had under
+  the nearest text to its name, and said, and its job's folder stays, as
+  above (jobs.rs `as_text`, `Told.unnamed`). So is one the record could not
+  tell from a path of another kind: a name with a backslash in it on Linux
+  or macOS, or one that begins as a drive's does (`c:run.out`). Any other
+  name is kept and read back, up to 4,096 characters with the folders it is
+  in (`workflow/saved.ts` `keptName`). Renamed in the folder, the file is
+  kept by the next save.
+- **Room for them.** A workspace's file keeps at most 10,000 files, and
+  comes to 1 GB at most (above). A job may write more, and a job's file
+  never keeps a workspace from being saved: the page's own files find room
+  first - its texts, PDFs and pictures, and the outputs its results were
+  read from, which stay for good - and then the jobs' files, as many as
+  there is room for (`workflow/keptJobs.ts` `inRoom`):
+  1. those no job's folder has any more, which only a workspace's file has;
+  2. those that the file last saved has too, or one of their name;
+  3. the rest.
+
+  Among each of these the files the job was given, those Meno read back and
+  its logs go before its raw outputs. So one is left out only where its
+  job's folder has it still, for as long as there is any such, and a second
+  save leaves out what the first did. What is counted is what each comes to
+  in the file, a file two jobs have or a result was read from once. One
+  taken from another file is known only as it was packed there, so 1 MB is
+  left free, and where the file still comes to more than it may, it is made
+  once more with fewer.
+  - **A file changed in its folder** since it was last saved takes the place
+    of the one before. Where it finds no room, the one before stays in the
+    file, and Save says so: never neither.
+  - **Asked, and said.** The first time any is left out, Save asks: how many
+    files there would be, or how large it would come to, the steps that add
+    most, and *Save what fits*, *Don't keep their raw outputs* or *Cancel*.
+    After that it says how many are not in the file, why, and where they
+    are, with each save that leaves any out. It asks once more the first
+    time one is left out that no job's folder has, and that the file saved
+    over has. That file is then kept beside the new one (`route.meno.bak`),
+    that time and each time after - under a name of its own, never over a
+    copy kept before (`savefile.rs` `kept_beside`) - so that what goes from
+    the one is still in the other. It is the file as it stands where this
+    one is saved that is looked in (`workspaceFile`, `overHolds`), not only
+    the one saved to last: Save As over another workspace's file asks, and
+    keeps that file, where it has any of them; Save As to a new file, which
+    takes nothing from the one before, does neither.
+  - **A save not written leaves no choice behind.** *Don't keep their raw
+    outputs* turns the raw outputs of the steps named off as it is pressed.
+    Where that save is then not written - cancelled at a question after it,
+    or failed, the disk full or no leave to write - they are turned on again
+    as they were, as if never asked (`leaveRawOut`): else the next save
+    would leave them out unasked, though only the file had them. What was
+    done on the page meanwhile stays, and no Undo or Redo of it comes to a
+    page with them off (`DocumentStore.trial`); where nothing was done, what
+    was there to redo before the save is there again.
+  - **Kept again once there is room.** One left out that no job's folder has
+    is looked for with every save where all a workspace's files are (below),
+    the copy kept beside it among them: it is back in the file as soon as it
+    finds room, and is said to be left out till then.
+  - **Its job's folder stays**, whatever *Keep job folders once saved*
+    says: only a job the file holds whole has its folder moved to the Trash.
+    Clearing finished jobs' files in Settings looks at no workspace, and
+    takes the folder, and with it what no file holds.
+  - **A folder of very many files.** Meno looks at 50,000 files and folders
+    of a job's (`KEPT_MOST`). Where there are more, the files the job was
+    given, those read back of it, and those the workspace's file has already
+    are looked for by their names, so that none is taken for gone that is
+    there; Save says "more than" so many, and the folder stays.
 - **Kept again from wherever they are.** A workspace opened on another
   computer has its jobs' files in the `.meno` it was opened from. Saved
   again, Meno takes each from wherever it finds it whole
   (`src-tauri/src/keptjobs.rs`, `job_files_where`): the files the
   workspace was opened from or saved to this session, the file it is saved
   over as it is now - whoever wrote it, a copy of it put there from outside
-  too - a copy a save kept beside any of them (`aspirin.meno.bak`), and its
-  job's folder - beside the file a link of any of them reaches, too. A
+  too - a copy a save kept beside any of them (`aspirin.meno.bak` and on,
+  the latest hundred of them), the copy Meno has of one opened (below), and
+  its job's folder, or the one *Show files* wrote it back out to
+  (`jobs-kept/<id>/`: read whole first, as the chemist may have changed it
+  there) - beside the file a link of any of them reaches, too. A
   save takes a file from a place Meno may read, or from a copy kept beside
   one or beside the file one reaches through links, and from nothing else:
   what the lookup may name, the write takes. Each is known by
@@ -1645,9 +1971,13 @@ left out, with its size.
   jobs are not in the file: they could not be read." A save that takes
   every job file from the disk and one that sends some through the page
   count them by the one rule, and say the same words: a file a job's
-  record names is counted each time no save can put it into the file -
-  in no place Meno looks, and held of nothing by the page - and only
-  then; a file left out under *Don't keep raw outputs* is never counted.
+  record names, or one in its folder that could not be read, is counted
+  each time no save can put it into the file - in no place Meno looks, and
+  held of nothing by the page - and only then; a file left out under
+  *Don't keep raw outputs* is never counted. Of a job run since the
+  workspace was opened, only the first such save counts it; the saves after
+  it, and those of the workspace opened again, look for it still, and have
+  it back once it is found, but say nothing more of it.
   One whose only copy was in the file saved over - its job's folder moved
   to the Trash by an earlier save (WORKFLOWS.md, *A job's folder*) - is counted once
   that file is written over from outside by one without it, and not
@@ -1667,18 +1997,51 @@ left out, with its size.
   it is kept from again holds it - never its size unpacked), says that raw
   outputs can name this computer, and offers *Don't keep their raw
   outputs* for those steps, *Save it all*, or *Cancel*, which saves
-  nothing. Meno never leaves anything out on its own. Past what a
-  workspace's file may hold at all (1 GB, above), the card says it cannot
-  be saved as it is, and offers only *Don't keep their raw outputs*, or
-  *Cancel*.
-- **Opened on another computer**, a workspace holds its jobs' files for
-  the session, each read from it only when wanted. *Show files* on a step
+  nothing. A workspace is never made smaller than it need be on Meno's own
+  part: only what a workspace's file has no room for at all is left out
+  unless the user says so, and that is asked and said as above (*Room for
+  them*).
+- **The file opened is not held by the page.** The jobs' files can make a
+  workspace's file hundreds of megabytes, and the page reads it whole to
+  open it. Where it keeps any that the page does not have from elsewhere
+  already, Meno makes a copy of it on the disk
+  (`src-tauri/src/openedcopy.rs`, in its local data folder, `opened/`),
+  once the workspace is open and apart from the page: only of the file as
+  the page read it, its size and when it was written the same before and
+  after, and each file the page lets go for it in the copy, by its name and
+  size. The page then lets the file go, and holds only what its outputs
+  and pictures came to in it - and a PDF, which may be a job's file too,
+  where no copy is made of the file as the page has every other job file of
+  it already. The jobs' files - an output the molecules
+  were read from among them, or a picture put on the page, which the file
+  lists once - are had from the file opened
+  while it is as it was, and else from the copy - so a file moved, thrown
+  away or written over from outside meanwhile loses none of them, and none
+  is sent through the page, written once as it is sent and again as it is
+  added; one looked for just before the copy was there is looked for again
+  in it. The copies of a session are taken away as Meno ends, those of a
+  Meno that stopped otherwise - ended by the system, say - only as the next
+  starts, so that they stay for good where Meno is uninstalled then and its
+  data kept (a session's folder has
+  a lock file, held while its Meno runs): only files named as Meno names a
+  copy or a lock file, whatever is in them, and the folder where nothing
+  else is in it, never anything
+  through a link; one another program holds open stays till a later
+  start. No copy is made where it would leave less than 5 GB free on the
+  disk, or that cannot be told; past 4 GB of them in a session; or of a
+  file whose place the page is not told: the page then holds the whole
+  file for the session, as it does till the copy is there.
+- **Opened on another computer**, a workspace's jobs' files are read from
+  its file only when wanted. *Show files* on a step
   whose job's folder is not there writes the files kept of it back out, in
-  Meno's local data folder (`jobs-kept/<id>/`), and shows them. A file
-  there already is never written over: one changed since is left as it is,
-  and named, as is each file the workspace's file does not hold. Saved
-  again there, the workspace keeps them again from the file it was opened
-  from.
+  Meno's local data folder (`jobs-kept/<id>/`), and shows them; *Show log*
+  has its log the same way. Each is taken from the file it was opened from
+  or the copy of it, or else from wherever a save would find it, above;
+  written back out before, it is had from there though it is nowhere else.
+  A file there already is never written over: one changed since is left as
+  it is, and named - a log's words are then not shown - as is each file
+  found nowhere. Saved again there, the
+  workspace keeps them again from the file it was opened from.
 
 ### What a .meno holds
 
@@ -1813,8 +2176,11 @@ so a workspace file double-clicked opens in Meno, with an icon of its own.
     (`NSWorkspace setDefaultApplicationAtURL:toOpenContentType:
     completionHandler:`, macOS 12; "If a change requires user consent, the
     system asks the user for consent", Apple's page for it). The app it
-    replaced is kept by name and path (`files.before` in the settings), and
-    offered back: *Use Some Viewer again*. Where that app is no longer
+    replaced is kept by name and path (`files.before` in the settings) as
+    the button is pressed, before the system answers - Meno may be closed
+    while its question waits - and offered back: *Use Some Viewer again*.
+    Until the answer the format's row says *Waiting for the system*. Where
+    that app is no longer
     there (moved to the Trash since), its record goes and the page says so;
     the format still opens with Meno. The call came with macOS 12; before
     it, the page says to choose in the Finder instead (Get Info, Open
@@ -2066,17 +2432,30 @@ As step 7 was built - decided with the maintainer on 2026-10-06:
     in five columns (ATOM, serial: 7-11) and so holds at most 99,999 of
     them (MODEL, *Details*), and a file of more - a molecular dynamics
     frame in its water - numbers them over again, or past the columns in
-    a count of its own, or with stars. Those atoms' bonds are by distance;
+    a count of its own, or with stars. Those atoms' bonds are by distance.
+    By distance, water is bonded to nothing but a metal and its own
+    hydrogens - of those a file lists after its other atoms, the ones
+    nearer to it than to any other atom - and two atoms of different alternate locations are not
+    bonded, but for one residue's link to the next in its chain;
+  - REMARK 465's residues not located and SEQRES's sequences, for whether a
+    chain's first and last residue with atoms are its ends
+    (docs/WORKSPACE.md, *A protein's hydrogens*): marked on the residue
+    (`BioResidue` `unseen` where the chain goes on, `tip` where it does
+    not, neither where the entry does not say), and not kept otherwise;
   - HEADER's ID code and TITLE, kept for later;
   - HELIX and SHEET records (Secondary Structure Section, since
     2026-10-10), every field kept, and with them each atom's name and
     residue on the molecule in 3D: its chains drawn as ribbons
-    (docs/WORKSPACE.md, *Ribbons*).
+    (docs/WORKSPACE.md, *Ribbons*);
+  - of the SEQADV records, those that say a residue is an expression
+    tag's, kept with that residue: such residues take no part in laying
+    one entry's chain on another's (docs/WORKSPACE.md, *Superposition*).
+    The other SEQADV records are counted as not read.
   mmCIF later. A big structure is read quickly: a 58,870-atom
   entry in about 0.2 s, its bonds found cube by cube
   (`bondsByDistance`).
 - **What is read can grow.** Each record read has a handler of its own;
-  every other record is counted by name. Reading one more - SEQRES, LINK
+  every other record is counted by name. Reading one more - LINK
   and SSBOND - is a handler more, and what the atoms already keep is there
   for it.
 - **What is written** (Export, molecules in 3D only): HETATM records, each
@@ -2268,6 +2647,6 @@ As step 4 was built:
   well as Open, a drop and a paste.
 - **The worker knows the label typefaces' ASCII tables only**, not the
   fonts the page reads. An RXN file's reaction laid out round a label of
-  other letters is spaced by a capital's box for them. Nothing else it
-  reads depends on letters.
+  other letters is spaced by a capital's box for them, a full-width one's
+  an em wide. Nothing else it reads depends on letters.
 

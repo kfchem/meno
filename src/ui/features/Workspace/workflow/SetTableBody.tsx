@@ -1,111 +1,117 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import clsx from "clsx";
-import { ChevronDownIcon, ChevronUpIcon } from "@heroicons/react/24/outline";
+import { useMemo, useRef } from "react";
+import { DIGITS, ABOVE_DECIMALS, numberText } from "../../../../lib/calc/results";
 import { useEditor, useEditorStore } from "../store";
-import type { WorkflowSet } from "../store/types";
+import type { Molecule3D, WorkflowSet } from "../store/types";
+import ColumnTable, { type ShownColumn } from "./ColumnTable";
 import { setName } from "./doers";
-import { setMolecules } from "./entries";
-import { aboveSaid, chooseRows, chosenMolecules, sortRows, tableRows, type SortKey, type TableRow } from "./setTable";
+import { holdsOf, setMolecules } from "./entries";
+import { aboveSaid, chosenMolecules, foundColumns, tableRows, type FoundColumn, type TableRow } from "./setTable";
+import { cellText, decimalsInFull, headOf, numbersWidth, textWidth } from "./tableText";
 
-/** How tall a row is, in px: the column's text, one line. */
-export const ROW_PX = 24;
-/** How many rows are drawn beyond those in view, each way: none blank as it scrolls. */
-const BEYOND = 8;
+/** The share of a compound a conformer is, as its molecule's chip writes one: "61.2", in per cent. */
+const SHARE_DECIMALS = 1;
 
-type Column = {
-  /** What it is sorted by; none, a column not sorted by. */
-  key: SortKey | null;
-  name: string;
-  /** Said where the pointer rests on its name. */
-  title: string;
-  width: string;
-  /** A number, set to the right. */
-  numeric?: boolean;
-  text: (row: TableRow) => string;
-};
+const numberOf = (v: number | undefined, decimals: number) => (v == null ? "" : numberText(v, decimals));
+/** A number worked out for the table, copied as it is shown, its minus a hyphen. */
+const asShown = (v: number | undefined, decimals: number) => (v == null ? "" : v.toFixed(decimals));
 
-const fixed = (digits: number) => (v: number | undefined) => (v == null ? "" : v.toFixed(digits));
 
 /**
- * A set's columns, as its rows have them: its place; in a conformer set its
- * compound and conformer; its name; its energy, in hartrees, with what
- * worked it out, and its energy above its compound's lowest, in kcal/mol;
- * and how many forms of it were found alike.
+ * A set's columns after its place, as its rows have them: in a conformer
+ * set its compound and conformer; its name; its energy, in hartrees, and
+ * above its compound's lowest, in kcal/mol; its share, where the set was
+ * given one; why it did not finish; how many forms of it were found alike;
+ * what worked its energy out; and each property found of it (setTable
+ * `foundColumns`).
  */
-function columnsOf(rows: readonly TableRow[]): Column[] {
+function columnsOf(rows: readonly TableRow[], found: readonly FoundColumn[]): ShownColumn<TableRow>[] {
   const has = (k: keyof TableRow) => rows.some((r) => r[k] != null);
+  const above = aboveSaid(rows);
+  const from = (r: TableRow) => (r.energy != null ? r.from || "not stated" : "");
+  const own: (ShownColumn<TableRow> | false)[] = [
+    has("compound") && { key: "compound", name: "Compound", title: "Its compound, by its letter in the set", width: "6rem", value: (r) => r.compound ?? null, text: (r) => r.compound ?? "" },
+    has("number") && { key: "number", name: "Conformer", title: "Its number among its compound's conformers", width: "6rem", numeric: true, value: (r) => r.number ?? null, text: (r) => (r.number != null ? String(r.number) : "") },
+    has("name") && { key: "name", name: "Name", title: "Its name", width: textWidth("Name", rows.map((r) => r.name ?? "")), value: (r) => r.name ?? null, text: (r) => r.name ?? "" },
+    has("energy") && { key: "energy", name: "E (Eh)", title: "Its energy, in hartrees", width: "7rem", numeric: true, value: (r) => r.energy ?? null, text: (r) => numberOf(r.energy, DIGITS.energy) },
+    has("above") && {
+      key: "above",
+      name: above ? "ΔE (kcal/mol)*" : "ΔE (kcal/mol)",
+      title: `Its energy above its compound's lowest, in kcal/mol, among energies worked out the same way${above ? ` - ${above}` : ""}`,
+      width: "8rem",
+      numeric: true,
+      value: (r) => r.above ?? null,
+      text: (r) => numberOf(r.above, ABOVE_DECIMALS),
+      copied: (r) => asShown(r.above, ABOVE_DECIMALS),
+    },
+    has("share") && {
+      key: "share",
+      name: "Share (%)",
+      title: "Its share of its compound's conformers, as the step that made the set gave it",
+      width: "6rem",
+      numeric: true,
+      value: (r) => r.share ?? null,
+      text: (r) => (r.share != null ? numberText(r.share * 100, SHARE_DECIMALS) : ""),
+      copied: (r) => (r.share != null ? asShown(r.share * 100, SHARE_DECIMALS) : ""),
+    },
+    has("failed") && { key: "failed", name: "Failed", title: "Where it did not finish: why, in words - its energy no result", width: textWidth("Failed", rows.map((r) => r.failed ?? "")), quiet: true, value: (r) => r.failed ?? null, text: (r) => r.failed ?? "" },
+    has("degeneracy") && { key: "degeneracy", name: "Alike", title: "How many forms of it the search found alike", width: "5rem", numeric: true, value: (r) => r.degeneracy ?? null, text: (r) => (r.degeneracy != null ? String(r.degeneracy) : "") },
+    has("energy") && { key: "from", name: "From", title: "What worked its energy out", width: textWidth("From", rows.map(from)), quiet: true, value: (r) => from(r) || null, text: from },
+  ];
   return [
-    { key: "at", name: "#", title: "Its place in the set, in the step's order", width: "3rem", numeric: true, text: (r) => String(r.at + 1) },
-    ...(has("compound") ? [{ key: "compound", name: "Compound", title: "Its compound, by its letter in the set", width: "4.75rem", text: (r: TableRow) => r.compound ?? "" } as Column] : []),
-    ...(has("number") ? [{ key: "number", name: "Conformer", title: "Its number among its compound's conformers", width: "5rem", numeric: true, text: (r: TableRow) => (r.number != null ? String(r.number) : "") } as Column] : []),
-    ...(has("name") ? [{ key: "name", name: "Name", title: "Its name", width: "minmax(6rem, 1fr)", text: (r: TableRow) => r.name ?? "" } as Column] : []),
-    ...(has("energy") ? [{ key: "energy", name: "E (Eh)", title: "Its energy, in hartrees", width: "7rem", numeric: true, text: (r: TableRow) => fixed(6)(r.energy) } as Column] : []),
-    ...(has("above")
-      ? [
-          {
-            key: "above",
-            name: aboveSaid(rows) ? "ΔE (kcal/mol)*" : "ΔE (kcal/mol)",
-            title: `Its energy above its compound's lowest, in kcal/mol, among energies worked out the same way${aboveSaid(rows) ? ` - ${aboveSaid(rows)}` : ""}`,
-            width: "7rem",
-            numeric: true,
-            text: (r: TableRow) => fixed(2)(r.above),
-          } as Column,
-        ]
-      : []),
-    ...(has("failed") ? [{ key: null, name: "Failed", title: "Where it did not finish: why, in words - its energy no result", width: "minmax(6rem, 1fr)", text: (r: TableRow) => r.failed ?? "" } as Column] : []),
-    ...(has("degeneracy") ? [{ key: "degeneracy", name: "Alike", title: "How many forms of it the search found alike", width: "4rem", numeric: true, text: (r: TableRow) => (r.degeneracy != null ? String(r.degeneracy) : "") } as Column] : []),
-    ...(has("energy") ? [{ key: null, name: "From", title: "What worked its energy out", width: "minmax(7rem, 2fr)", text: (r: TableRow) => (r.energy != null ? r.from || "not stated" : "") } as Column] : []),
+    ...own.filter((c) => c !== false),
+    ...found.map(({ key, column, title, values }): ShownColumn<TableRow> => {
+      const decimals = decimalsInFull(column, values);
+      const numeric = column.kind === "number";
+      const name = headOf(column);
+      return { key: `found ${key}`, name, title, width: numeric ? numbersWidth(name) : textWidth(name, values.map((v) => cellText(v))), numeric, value: (r) => values[r.at], text: (r) => cellText(values[r.at], decimals) };
+    }),
   ];
 }
 
+/** Whether two lists hold the same molecules, but for where they stand on the page: what a table reads of them is the same. */
+const sameHeld = (a: readonly Molecule3D[], b: readonly Molecule3D[]) =>
+  a.length === b.length &&
+  a.every((m, k) => {
+    const o = b[k];
+    if (m === o) return true;
+    const keys = new Set([...Object.keys(m), ...Object.keys(o)] as (keyof Molecule3D)[]);
+    return [...keys].every((x) => x === "at" || m[x] === o[x]);
+  });
+
+/** The molecules in 3D a set holds, on the page or off it: the same list while they are the same - not another as one is moved. */
+function useHeld(set: WorkflowSet): readonly Molecule3D[] {
+  const store = useEditorStore();
+  const molecules3d = useEditor((s) => s.molecules3d);
+  const model = useEditor((s) => s.model);
+  const last = useRef<readonly Molecule3D[]>([]);
+  return useMemo(() => {
+    const now = setMolecules({ ...store.getState(), molecules3d, model }, set);
+    if (now !== last.current && !sameHeld(now, last.current)) last.current = now;
+    return last.current;
+  }, [store, molecules3d, model, set]);
+}
+
 /**
- * A set read as a table in the column (docs/WORKFLOWS-FOUNDATION.md, *What
- * a set shows*): a row for each entry, in the step's order, sorted by any
- * column - its name pressed, once up and again down - and as many rows as
- * there are drawn only where they are seen. Rows are chosen as in a list -
- * a click, ⌘ or Ctrl with it to add or take one, Shift to take those
- * between - and *Put on the page* puts those chosen there, each a molecule
- * of its own, as a set of their own beside it.
+ * A set of molecules in 3D read as a table in the column
+ * (docs/WORKFLOWS-FOUNDATION.md, *What a set shows*), whether they lie on
+ * the page or are held off it: a row for each entry, in the step's order,
+ * with what was found of it (./ColumnTable: sorted, chosen, copied) - and,
+ * of a set held off the page, *Put on the page* puts the rows chosen there,
+ * each a molecule of its own, as a set of their own beside it.
  */
 export default function SetTableBody({ set }: { set: WorkflowSet }) {
   const store = useEditorStore();
   const steps = useEditor((s) => s.steps);
-  const holds = set.made?.holds === "conformers" ? "conformers" : "molecules";
-  // (worked out again only as what it holds changes - not as its frame is moved)
-  const collection = set.collection;
-  const rows = useMemo(() => (collection ? tableRows(setMolecules(store.getState(), { x0: 0, x1: 0, y0: 0, y1: 0, collection }), holds) : []), [store, collection, holds]);
-  const columns = useMemo(() => columnsOf(rows), [rows]);
-  const [sort, setSort] = useState<{ key: SortKey; down: boolean }>({ key: "at", down: false });
-  const sorted = useMemo(() => (sort.key === "at" && !sort.down ? rows : sortRows(rows, sort.key, sort.down)), [rows, sort]);
-  const [chosen, setChosen] = useState<ReadonlySet<number>>(new Set());
-  const anchor = useRef<number | null>(null);
-  // (what it held changed - the step run again: nothing chosen of what it was)
-  useEffect(() => {
-    setChosen(new Set());
-    anchor.current = null;
-  }, [rows]);
-  const [body, setBody] = useState<HTMLDivElement | null>(null);
-  const [view, setView] = useState({ top: 0, height: 0 });
-  useEffect(() => {
-    if (!body) return;
-    const seen = new ResizeObserver(() => setView({ top: body.scrollTop, height: body.clientHeight }));
-    seen.observe(body);
-    setView({ top: body.scrollTop, height: body.clientHeight });
-    return () => seen.disconnect();
-  }, [body]);
-  // (the rows in view, under the row of names)
-  const first = Math.max(0, Math.floor(view.top / ROW_PX) - 1 - BEYOND);
-  const last = Math.min(sorted.length, Math.ceil((view.top + view.height) / ROW_PX) + BEYOND);
-  const grid = columns.map((c) => c.width).join(" ");
+  const held = useHeld(set);
+  const conformers = holdsOf(store.getState(), set) === "conformers";
+  const rows = useMemo(() => tableRows(held, conformers ? "conformers" : "molecules"), [held, conformers]);
+  const found = useMemo(() => foundColumns(rows), [rows]);
+  const columns = useMemo(() => columnsOf(rows, found.columns), [rows, found]);
   const name = setName(set, steps);
+  const above = aboveSaid(rows);
+  const n = rows.length;
 
-  const choose = (row: TableRow, e: React.MouseEvent) => {
-    const next = chooseRows(sorted, chosen, anchor.current, row.at, { add: e.metaKey || e.ctrlKey, range: e.shiftKey });
-    anchor.current = next.anchor;
-    setChosen(next.chosen);
-  };
-
-  const putOnPage = () => {
+  const putOnPage = (chosen: ReadonlySet<number>) => {
     const ms = chosenMolecules(rows, chosen);
     const id = store.getState().placeAsSet(ms, { x: set.x1 + (set.x1 - set.x0) / 2, y: (set.y0 + set.y1) / 2 }, `From ${name}`);
     const made = id != null ? store.getState().sets.find((b) => b.id === id) : undefined;
@@ -113,69 +119,24 @@ export default function SetTableBody({ set }: { set: WorkflowSet }) {
   };
 
   return (
-    <div className="absolute inset-0 flex flex-col bg-white text-xs text-gh-black">
-      <div className="h-9 shrink-0 flex items-center gap-2 px-3 border-b border-gh-line">
-        <span className="flex-1 min-w-0 truncate text-gh-gray" title={name}>
-          {chosen.size ? `${chosen.size.toLocaleString("en-US")} of ${rows.length.toLocaleString("en-US")} chosen` : `${rows.length.toLocaleString("en-US")} ${holds === "conformers" ? "conformers" : rows.length === 1 ? "molecule" : "molecules"}`}
-          {aboveSaid(rows) ? ` · ΔE ${aboveSaid(rows)}` : ""}
-        </span>
-        <button
-          onClick={putOnPage}
-          disabled={!chosen.size}
-          className="h-7 shrink-0 rounded-md px-2 transition-colors duration-150 ease-meno enabled:hover:bg-gh-base disabled:text-gh-gray"
-        >
-          Put on the page
-        </button>
-      </div>
-      {/* (one scroll for its names and its rows: they stay in line as it goes sideways, its names at the top as it goes down) */}
-      <div ref={setBody} onScroll={(e) => setView({ top: e.currentTarget.scrollTop, height: e.currentTarget.clientHeight })} className="flex-1 min-h-0 overflow-auto">
-        <div role="grid" aria-label={name} aria-rowcount={rows.length + 1} className="w-max min-w-full">
-          <div role="row" className="sticky top-0 z-10 grid bg-white border-b border-gh-line text-gh-gray" style={{ gridTemplateColumns: grid, height: ROW_PX }}>
-            {columns.map((c) => {
-              const on = c.key != null && sort.key === c.key;
-              return (
-                <div key={c.name} role="columnheader" aria-sort={on ? (sort.down ? "descending" : "ascending") : "none"} className="min-w-0">
-                  {c.key ? (
-                    <button
-                      title={c.title}
-                      onClick={() => setSort(on ? { key: c.key!, down: !sort.down } : { key: c.key!, down: false })}
-                      className={clsx("w-full h-full px-2 flex items-center gap-0.5 whitespace-nowrap hover:text-gh-black transition-colors duration-150 ease-meno", c.numeric && "justify-end", on && "text-gh-black")}
-                    >
-                      <span>{c.name}</span>
-                      {on && (sort.down ? <ChevronDownIcon className="h-3 w-3 shrink-0" /> : <ChevronUpIcon className="h-3 w-3 shrink-0" />)}
-                    </button>
-                  ) : (
-                    <span title={c.title} className="h-full px-2 flex items-center whitespace-nowrap">
-                      {c.name}
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-          <div className="relative" style={{ height: sorted.length * ROW_PX }}>
-            {sorted.slice(first, last).map((r, k) => (
-              <div
-                key={r.at}
-                role="row"
-                aria-rowindex={first + k + 2}
-                aria-selected={chosen.has(r.at)}
-                onClick={(e) => choose(r, e)}
-                className={clsx("absolute inset-x-0 grid tabular-nums cursor-default select-none", chosen.has(r.at) ? "bg-gh-base" : "hover:bg-gh-base/60")}
-                style={{ gridTemplateColumns: grid, height: ROW_PX, top: (first + k) * ROW_PX }}
-              >
-                {columns.map((c) => (
-                  <div key={c.name} role="gridcell" className={clsx("min-w-0 px-2 flex items-center", c.numeric && "justify-end", c.key == null && "text-gh-gray")}>
-                    <span className="truncate" title={c.key == null ? c.text(r) : undefined}>
-                      {c.text(r)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
+    <ColumnTable
+      name={name}
+      rows={rows}
+      columns={columns}
+      place={set.made ? "Its place in the set, in the step's order" : "Its place in the set"}
+      said={`${n.toLocaleString("en-US")} ${conformers ? "conformer" : "molecule"}${n === 1 ? "" : "s"}`}
+      note={[above ? `ΔE ${above}` : "", found.left.length ? `${found.left.length} not a column` : ""].filter(Boolean).join(" · ")}
+      tip={found.left.map((l) => `${l.column}: ${l.why}`).join("\n")}
+      of={rows}
+      actions={
+        set.collection
+          ? (chosen) => (
+              <button onClick={() => putOnPage(chosen)} disabled={!chosen.size} className="h-7 shrink-0 rounded-md px-2 transition-colors duration-150 ease-meno enabled:hover:bg-gh-base disabled:text-gh-gray">
+                Put on the page
+              </button>
+            )
+          : undefined
+      }
+    />
   );
 }

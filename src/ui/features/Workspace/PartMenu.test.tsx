@@ -422,9 +422,15 @@ describe("the menu of a molecule in 3D, and of a measurement on one", () => {
     const known = onParts("This bond", 2, { bond: 0 }, { molecule3d: molecule3d({ chosen: 2, ofLigand: true, onAddHydrogens: none }) });
     expect(known.listed).toEqual(["Measure distance", "Add hydrogens to ligand…"]);
     expect(known.html).not.toContain('disabled=""');
+    // (on a chain's atom, its chains' hydrogens - as on the entry's own menu)
+    expect(onParts("This atom", 1, { atom: 2 }, { molecule3d: molecule3d({ chosen: 1, ofLigand: true, onAddToChains: none }) }).listed).toEqual(["Add hydrogens to chains…"]);
+    expect(onMolecule({ molecule3d: molecule3d({ ofLigand: true, onOrdersFromDictionary: none, onAddToChains: none }) }).listed).toEqual(["Reset orientation", "Bond orders from the CCD", "Add hydrogens to chains…"]);
+    // (or that it is whole without, where they cannot be given theirs - in the same place on both)
+    expect(onParts("This atom", 1, { atom: 2 }, { molecule3d: molecule3d({ chosen: 1, ofLigand: true, onWholeWithoutH: none }) }).listed).toEqual(["Complete without hydrogens"]);
+    expect(onMolecule({ molecule3d: molecule3d({ ofLigand: true, onOrdersFromDictionary: none, onWholeWithoutH: none }) }).listed).toEqual(["Reset orientation", "Bond orders from the CCD", "Complete without hydrogens"]);
     // (what is the whole entry's stays on its own menu; and of a molecule that is no entry, all of it does)
     expect(onParts("This atom", 1, { atom: 2 }, { molecule3d: molecule3d({ chosen: 1, ofLigand: true, onOrdersFromDictionary: none, onDrawFormula: none }) }).listed).toEqual([]);
-    expect(onParts("This atom", 1, { atom: 2 }, { molecule3d: molecule3d({ chosen: 1, ...orders }) }).listed).toEqual([]);
+    expect(onParts("This atom", 1, { atom: 2 }, { molecule3d: molecule3d({ chosen: 1, ...orders, onWholeWithoutH: none }) }).listed).toEqual([]);
   });
 
   it("on a PDB entry: its ribbon and its atoms, each a row whose choices open in place - on the entry's own menu, and by name on its atoms'", () => {
@@ -737,6 +743,16 @@ describe("a set's menu", () => {
     expect(menu(set).listed).not.toContain("Show on the page");
   });
 
+  it("cleans up a set's structures, above its table - with the key where the key does the same, and only where it holds any", () => {
+    const set = target({ kind: "set", id: 4 });
+    const own = menu(set, { setCleanUp: { run: none, key: true }, onOpenAsTable: none, onSaveProcedure: none });
+    expect(own.listed).toEqual(["Clean up its structures", "Open as a table", "Save as procedure…"]);
+    expect(own.html).toMatch(/Clean up its structures<\/span><kbd[^>]*>(⇧⌘K|Ctrl\+Shift\+K)</);
+    // (something else selected: the key acts on that)
+    expect(menu(set, { setCleanUp: { run: none, key: false } }).html).not.toMatch(/⇧⌘K|Ctrl\+Shift\+K/);
+    expect(menu(set, { onOpenAsTable: none }).listed).not.toContain("Clean up its structures");
+  });
+
   it("offers on a wire from a result set held off the page to show its results, and Delete wire still", () => {
     const wire = target({ kind: "wire", id: 9 });
     const held = menu(wire, { shownOnPage: { shown: false, set: none } });
@@ -964,7 +980,9 @@ describe("a thing's menu holds only its own rows (docs/EDITOR-2D.md, *What a rig
       const ring = { ...target({ kind: "ring", id: 1, selection: selected }), ring: "1-2-3-4-5-6" };
       const m = menu(ring, { ...selection, onColour: none, asChair: { run: none } });
       expect([m.icons, m.selIcons, m.listed]).toEqual([["Colour…"], [], ["Draw as chair"]]);
-      expect(menu(ring, { ...selection, onColour: none, asChair: { why: "A ring of six with a group on it" } }).listed).toEqual(["Draw as chair", "A ring of six with a group on it"]);
+      const refused = menu(ring, { ...selection, onColour: none, asChair: { why: "A ring of six with a group on it" } });
+      expect(refused.listed).toEqual(["Draw as chair"]);
+      expect(refused.html).toContain('data-tip="A ring of six with a group on it"');
       expect(menu(ring, { ...selection, onColour: none }).listed).toEqual([]);
     }
   });
@@ -1066,6 +1084,16 @@ describe("a thing's menu holds only its own rows (docs/EDITOR-2D.md, *What a rig
     expect(menu(target({ kind: "push", id: 1 }), { ...selection, onColour: none, link: { ...link, onUnside: none } }).listed).toEqual(["Heads", "Head", "Dashed", "Lay as Meno does"]);
   });
 
+  it("an orbital's: its phases swapped, its colour, deleted; which it is and its size, each one row; laid again where it was turned by hand", () => {
+    const orbital = { form: "p" as const, setForm: none, onBond: false, size: 1, setSize: none, onSwap: none, onLay: none };
+    const m = menu(target({ kind: "push", id: 1 }), { ...selection, onColour: none, orbital });
+    expect(m.icons).toEqual(["Swap phases", "Colour\u2026", "Delete orbital"]);
+    expect(m.listed).toEqual(["Orbital", "Size", "Lay as Meno does"]);
+    // (an s has one phase, and points no way)
+    const s = menu(target({ kind: "push", id: 1 }), { ...selection, onColour: none, orbital: { ...orbital, form: "s", onSwap: undefined, onLay: undefined } });
+    expect([s.icons, s.listed]).toEqual([["Colour\u2026", "Delete orbital"], ["Orbital", "Size"]]);
+  });
+
   it("an electron-pushing arrow from a negative charge: where it leaves from, one row", () => {
     const push = { half: false, setHalf: none, source: { fromPair: true, set: none }, pair: { shown: true, set: none } };
     const m = menu(target({ kind: "push", id: 1 }), { ...selection, onColour: none, push });
@@ -1112,7 +1140,7 @@ describe("a thing's menu holds only its own rows (docs/EDITOR-2D.md, *What a rig
     const at = target({ kind: "atom", id: 1, selection: "here", drawing: true });
     expect(menu(at, extra).listed).toEqual(["Unpaired electron"]);
     expect(menu(at, { ...extra, asChair: { run: none }, projection: { flat: none, flip: none } }).listed).toEqual(["Unpaired electron", "Draw as chair", "Flip chair", "Draw flat"]);
-    expect(menu(at, { ...extra, asChair: { why: "A ring of six with a group on it" } }).listed).toEqual(["Unpaired electron", "Draw as chair", "A ring of six with a group on it"]);
+    expect(menu(at, { ...extra, asChair: { why: "A ring of six with a group on it" } }).listed).toEqual(["Unpaired electron", "Draw as chair"]);
     // (one group, set apart from the rows above it)
     const html = menu(at, { ...extra, projection: { flat: none, flip: none } }).html;
     expect(html.indexOf("Flip chair")).toBeGreaterThan(html.lastIndexOf('role="separator"'));

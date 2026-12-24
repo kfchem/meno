@@ -183,7 +183,8 @@ describe("Labels: every choice", () => {
     const both = { ...m, atoms: m.atoms.map((a, i) => (i === 5 ? { id: a.id, x: a.x, y: a.y, r: a.r, el: "OTBS" } : a)) };
     for (const l of CHOICES) {
       const r = await run(both, asked(l));
-      expect([r.steps, r.again], l).toEqual([1, true]);
+      // (its labels kept, it is drawn so already: no step)
+      expect([r.steps, r.again], l).toEqual([l === "kept" ? 0 : 1, true]);
       expect(identity(r.after), l).toBe(identity(both));
     }
   }, 240000);
@@ -218,7 +219,8 @@ describe("Labels: Written by name, alkyls drawn", () => {
         ["byNameAlkylsDrawn", alkylsDrawn, alkylsDrawnAtoms],
       ] as const) {
         const r = await run(P, asked(l));
-        expect([labels(r.after), r.after.atoms.length, r.steps, r.again], `${name} ${l}`).toEqual([want, atoms, 1, true]);
+        // (no group written: drawn as it was placed, no step)
+        expect([labels(r.after), r.after.atoms.length, r.steps, r.again], `${name} ${l}`).toEqual([want, atoms, want.length ? 1 : 0, true]);
         expect(identity(r.after), `${name} ${l}`).toBe(identity(P));
       }
     }
@@ -241,7 +243,8 @@ describe("Labels: Written by name, alkyls drawn", () => {
         ["byNameAlkylsDrawn", alkylsDrawn, alkylsDrawnAtoms],
       ] as const) {
         const r = await run(P, asked(l));
-        expect([labels(r.after), r.after.atoms.length, r.steps, r.again], `${name} ${l}`).toEqual([want, atoms, 1, true]);
+        // (no group written: drawn as it was placed, no step)
+        expect([labels(r.after), r.after.atoms.length, r.steps, r.again], `${name} ${l}`).toEqual([want, atoms, want.length ? 1 : 0, true]);
         expect(identity(r.after), `${name} ${l}`).toBe(identity(P));
       }
     }

@@ -5,7 +5,6 @@
  * the one it made before, in place of what that held. One edit: an undo
  * takes the run's results away.
  */
-import { crossingsRemapped } from "../chem/crossings";
 import { addMolecules3d, appendModel, moveMolecules3d, removeMolecules3d, removePictures, withoutAtoms, type WorkspaceDocument } from "../document";
 import type { DrawnModel, DrawnRecord, Member, Model, Molecule3D, SeriesCore, StepRunKept, Turn3D, WorkflowSet, WorkflowStep } from "../store/types";
 import { boxOf } from "../chem/make3d";
@@ -14,6 +13,7 @@ import { levelOf } from "../../../../lib/calc/output";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { turnAfter, turnOver } from "../utils/align3d";
 import { firstTurn } from "../utils/firstTurn";
+import { movedBy, numberedApart } from "../utils/renumbered";
 import { calcProperties, compoundLetter, entryOfSet, holdsOf, numberShown, setMembers, setMolecules, setEntries, frameXyz, framesOf, keptOf, keptAlike, imaginaryOf, marksOf, unlikeMade, structureMember, recordNumber, drawingKey, placedRecord, structureIdAt, LARGE_SET, plainAmong, keptKnown, type DrawnEntry, type Frame, type SetEntry } from "./entries";
 import { chipWide, hasChip } from "./selectionSet";
 export { chipWide };
@@ -35,7 +35,7 @@ import { DRAWN_AND_3D, notResults, PAIRED, pushTo, runMeno, runMenoDrawn, runMen
 import { ontoStructures } from "./ontoStructures";
 import { measuredSet, modeOnAtomsSet, torsionsSet } from "./structureSteps";
 import { addSet, CHART_SET, heldPut, holdChart, holdNumber, NUMBER_SET, holdCollection, holdTable, TABLE_SET, holdMembers, holdNothing, holdRest, moveSet, resizeSet, markMade, setRan, setForExit, withStepRuns } from "./model";
-import { rmsd } from "./rmsd";
+import { rmsd } from "../../../../lib/chem/rigidFit";
 import { recordsWithRoles } from "./schemeRoles";
 import { notFinishedRows, structuresAsTable } from "./structuresTable";
 import { diagramNeeds } from "./diagramOptions";
@@ -818,9 +818,29 @@ export function viewKeptOrFirst(
 function keptFrom(molecules: readonly Pick<Molecule3D, "atoms" | "frames">[], entries: readonly SetEntry[]): number[] {
   // (each entry taken once, in order: copies of one molecule, its atoms where the other's are, each turned as its own was - found in review)
   const taken = new Set<number>();
+  // (one whose atoms a step put in another order - Atom map, As conformers - has them where they were too: told by the middle of them,
+  //  the same whatever their order, and then atom by atom)
+  const middles = new Map<ArrayLike<number>, number[]>();
+  const middle = (at: ArrayLike<number>) => {
+    const known = middles.get(at);
+    if (known) return known;
+    const sum = [0, 0, 0];
+    for (let j = 0; j < at.length; j++) sum[j % 3] += (3 * at[j]) / at.length;
+    middles.set(at, sum);
+    return sum;
+  };
+  const reordered = (e: SetEntry, m: Pick<Molecule3D, "atoms">, xyz: ArrayLike<number>) => {
+    if (e.atoms.length !== m.atoms.length || middle(e.xyz).some((v, j) => Math.abs(v - middle(xyz)[j]) > KEPT_AT)) return false;
+    const left = new Set(e.atoms.keys());
+    return m.atoms.every((a, j) => {
+      const same = [...left].find((i) => e.atoms[i].el === a.el && [0, 1, 2].every((d) => Math.abs(e.xyz[3 * i + d] - xyz[3 * j + d]) <= KEPT_AT));
+      return same != null && left.delete(same);
+    });
+  };
   return molecules.map((m) => {
     const xyz = frameXyz(m, framesOf(m) - 1);
-    const k = entries.findIndex((e, i) => !taken.has(i) && e.atoms.length === m.atoms.length && e.atoms.every((a, j) => a.el === m.atoms[j].el) && e.xyz.every((v, j) => Math.abs(v - xyz[j]) <= KEPT_AT));
+    const asItIs = entries.findIndex((e, i) => !taken.has(i) && e.atoms.length === m.atoms.length && e.atoms.every((a, j) => a.el === m.atoms[j].el) && e.xyz.every((v, j) => Math.abs(v - xyz[j]) <= KEPT_AT));
+    const k = asItIs >= 0 ? asItIs : entries.findIndex((e, i) => !taken.has(i) && reordered(e, m, xyz));
     if (k >= 0) taken.add(k);
     return k;
   });
@@ -1159,48 +1179,6 @@ function emptied(doc: WorkspaceDocument, set: WorkflowSet): WorkspaceDocument {
 /** `doc` with a result set holding the core its series shares (`WorkflowSet.core`) - or none. */
 function withCore(doc: WorkspaceDocument, id: number, core: SeriesCore | undefined): WorkspaceDocument {
   return { ...doc, sets: (doc.sets ?? []).map((b) => (b.id !== id ? b : core ? { ...b, core } : (({ core: _was, ...rest }) => rest)(b))) };
-}
-
-/** A structure drawn moved whole by (dx, dy): its atoms, and the marks put by hand that go with them. */
-function movedBy(m: Model, dx: number, dy: number): Model {
-  const at = <P extends { x: number; y: number } | undefined>(p: P): P => (p ? { ...p, x: p.x + dx, y: p.y + dy } : p);
-  return {
-    atoms: m.atoms.map((a) => ({ ...a, x: a.x + dx, y: a.y + dy, ...(a.chargeAt ? { chargeAt: at(a.chargeAt) } : {}), ...(a.stereoAt ? { stereoAt: at(a.stereoAt) } : {}) })),
-    bonds: m.bonds.map((b) => (b.stereoAt ? { ...b, stereoAt: at(b.stereoAt) } : b)),
-  };
-}
-
-/**
- * Structures drawn as one model, each's atoms, bonds and groups given ids
- * of their own apart from the others' - as `appendModel` renumbers what it
- * adds by id - and none of them a record of a stack (utils/stacks): each a
- * structure in its own right.
- */
-export function numberedApart(models: readonly Model[]): Model {
-  const out: Model = { atoms: [], bonds: [] };
-  let next = 1;
-  for (const m of models) {
-    const ids = new Map<number, number>();
-    const groups = new Map<number, number>();
-    for (const a of m.atoms) ids.set(a.id, next++);
-    const group = (g: number) => {
-      if (!groups.has(g)) groups.set(g, next++);
-      return groups.get(g)!;
-    };
-    for (const { stack: _stack, ...a } of m.atoms) {
-      out.atoms.push({
-        ...a,
-        id: ids.get(a.id)!,
-        ...(a.sgroups ? { sgroups: a.sgroups.map((g) => ({ ...g, id: group(g.id), ...(g.parent != null ? { parent: group(g.parent) } : {}) })) } : {}),
-      });
-    }
-    const bondIds = new Map(m.bonds.map((b, k) => [b.id, next + k]));
-    next += m.bonds.length;
-    for (const b of m.bonds) {
-      out.bonds.push(crossingsRemapped({ ...b, id: bondIds.get(b.id)!, a: ids.get(b.a)!, b: ids.get(b.b)!, ...(b.narrow != null ? { narrow: ids.get(b.narrow)! } : {}), ...(b.endpoints ? { endpoints: b.endpoints.map((e) => ids.get(e)!) } : {}) }, (id) => bondIds.get(id)));
-    }
-  }
-  return out;
 }
 
 /**

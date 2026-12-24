@@ -7,7 +7,7 @@
  * made, where it is given a width; and, put near an arrow, set over it or
  * under it, clear of it, to go where it goes.
  */
-import { italicUnits, labelUnitNames, labelUnits, unitRuns } from "./abbreviations";
+import { italicUnits, labelRuns, labelUnitNames, labelUnits, longestUnits, unitRuns } from "./abbreviations";
 import { ELEMENTS } from "./elements";
 import { metal } from "./perception/elements";
 import { ACS_LABEL_SET, labelBox, runsPlaces, runsWidth, type LabelSet, type TextItem, type TextRun } from "./layout2d";
@@ -76,7 +76,7 @@ function wordRuns(word: string): TextRun[] {
   if (electron) return [{ text: electron[1] }, { text: "−", sup: true }];
   const signed = /[a-zA-Z0-9)\]][+−-]$/.test(word);
   let body = signed ? word.slice(0, -1) : word;
-  const units = labelUnits(body);
+  const units = captionUnits(body);
   const formula = formulaUnits(units);
   const lone = /^(\p{Lu}\p{Ll}?)(\d+)$/u.exec(body);
   // (a sign at its end is a charge only on a formula, or an element's symbol: H+, Cl-, NH4+ - never ortho-, TS1-)
@@ -94,14 +94,31 @@ function wordRuns(word: string): TextRun[] {
     body = body.slice(0, body.length - digits.length);
     charge = digits + sign;
   }
-  const parts = charge && body !== word.slice(0, -1) ? labelUnits(body) : units;
+  const parts = charge && body !== word.slice(0, -1) ? captionUnits(body) : units;
   const italic = italicUnits(parts).map((it, k) => it && (k === 0 || /[([,]$/.test(parts[k - 1])));
-  let runs = unitRuns(parts, italic);
+  let runs = unitRuns(parts, italic, heldRuns);
   // (a name - AB1_CD002, TS1, Fig2 - is no formula: its digits stay as typed)
   if (!formula) runs = runs.map(({ sub: _, ...r }) => r);
   if (charge) runs.push({ text: charge, sup: true });
   return runs;
 }
+
+/**
+ * A caption's word split into its units, as Meno reads it (lib/chem/abbreviations `labelUnits`), a whole molecule too: Os-Bu is O and s-Bu, Pt-Bu3
+ * P and t-Bu3. But tin and silicon before a hyphen stand for themselves - Sn-Bu3, Si-Pr - since butyl on sulfur is written S-n-Bu, with a hyphen
+ * of its own. What stands before it is split apart from it, R=Os-Bu and cis- (whose s is no prefix), and what ends a sentence or a bracket begun
+ * words before is no part of it: Os-Bu).
+ */
+function captionUnits(word: string): string[] {
+  const apart = /^(?:(?:cis|trans)-|.*=)/i.exec(word)?.[0];
+  if (apart) return [...longestUnits(apart), ...captionUnits(word.slice(apart.length))];
+  const end = (word.includes("(") ? /[.:!?]+$/ : /[.:!?)]+$/).exec(word)?.[0] ?? "";
+  const body = word.slice(0, word.length - end.length);
+  return [...(/S[ni]-[\p{Lu}(]/u.test(body) ? longestUnits(body) : labelUnits(body, true)), ...end];
+}
+
+/** What a caption's brackets hold as it is set: split as its words are, in brackets within them too. */
+const heldRuns = (held: string): TextRun[] => labelRuns(held, captionUnits, heldRuns);
 
 /**
  * Words written as a formula would be that are none: the names of
@@ -756,6 +773,8 @@ function setWords(
   let halfH = fontSize / 2 + top;
   const items: TextItem[] = [];
   const words: { x: number; y: number; w: number }[] = [];
+  // (from Hangul on: the East Asian letters, emoji and signs a typeface may not have)
+  const rare = /[\u1100-\uFFFF]/.test(text);
   const put = (l: Laid, from: number, to: number, start: number, lineY: number) => {
     const t = l.text.slice(from, to);
     const runs = captionRuns(t, l.src.slice(from, to).map((i) => styles[i]), cutOf(l, from, to));
@@ -763,7 +782,7 @@ function setWords(
     words.push({ x: start, y: lineY, w: runsWidth(runs, fontSize, set) });
     // (placeLabel centres the first letter on x: the start, and half of it)
     const first = runsWidth([{ ...runs[0], text: [...runs[0].text][0] ?? " " }], fontSize, set);
-    const item: TextItem = { x: start + first / 2, y: lineY, text: t, fontPx: fontSize, runs, anchorRun: 0 };
+    const item: TextItem = { x: start + first / 2, y: lineY, text: t, fontPx: fontSize, runs, anchorRun: 0, ...(rare && t.length < text.length ? { among: { text, at: l.src[from] } } : {}) };
     const ink = labelBox(item, fontSize, set);
     halfW = Math.max(halfW, x - (item.x - ink.left), item.x + ink.right - x);
     halfH = Math.max(halfH, item.y + ink.top - y, y - (item.y - ink.bottom));

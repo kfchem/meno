@@ -4,6 +4,7 @@ import { cleanUp } from "./cleanUp";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import type { Model } from "../store/types";
 import heldOut from "../../../../../scripts/layout/heldout.json";
+import { measured } from "../../../../testing/timeouts";
 
 // A bridged ring system drawn ring by ring in its forms (lib/layout/cageForms), turned and turned over on the page and cleaned up: the
 // same compound at every centre, the same drawing as Clean-up makes of the drawing put down, and nothing moved by Clean-up pressed again.
@@ -59,7 +60,7 @@ describe("a cage drawn in its forms, turned and turned over, then cleaned up", (
   it.each([
     ["aconitine", ACONITINE],
     ["mesaconitine", MESACONITINE],
-  ])("%s: the same compound, the same drawing, and Clean-up again moves nothing", { timeout: 240_000 }, async (_, smiles) => {
+  ])("%s: the same compound, the same drawing, and Clean-up again moves nothing", { timeout: measured(15_000) }, async (_, smiles) => {
     const c = expected(smiles);
     const put = drawnFromSmiles(smiles);
     const { first: asPut } = await cleaned(put, 0, false);

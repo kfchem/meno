@@ -35,6 +35,11 @@ export function arrangementAs(a: Pick<Atom, "id" | "el" | "charge" | "x" | "y">,
   return `${ARRANGED}${atomAs(a, bonds)}|${[...new Set(pairs)].sort().join(",")}`;
 }
 
+/** Whether atom `a` still carries the mark Meno puts on an arrangement nobody gave: moved round since, it is the chemist's. */
+export function arrangementMarked(a: Pick<Atom, "id" | "el" | "charge" | "x" | "y" | "unsure"> | undefined, atoms: readonly Pick<Atom, "id" | "x" | "y">[], bonds: readonly Bond[]): boolean {
+  return !!a?.unsure && a.unsure.as.startsWith(ARRANGED) && a.unsure.as === arrangementAs(a, atoms, bonds);
+}
+
 /**
  * An arrangement mark's `as` (`arrangementAs`) with its atoms numbered anew (`idOf`: old id to new) - a structure pasted onto a page
  * takes the next free numbers: its pairs said by the new ids, so the mark stays while its neighbours lie as they did. Any other
