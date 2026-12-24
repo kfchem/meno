@@ -21,6 +21,7 @@ import { holdJobFilesOf } from "./workflow/keptJobs";
 import { JOB_FILE_MEDIA, menoFileBytes, readMenoFile, type KeptData, type MenoFile } from "../../../lib/doc/menoFile";
 import { sha256Hex } from "../../../lib/binary/sha256";
 import type { Appended } from "../../../lib/io/writeDocument";
+import { SAVING_SAID_AFTER_MS, SAVING_SAID_FOR_MS, savingSaid } from "../../../lib/doc/saving";
 import type { KeptJob, WorkflowStep } from "./store/types";
 
 // (the disk, as the backend has it: each file's bytes, and when it was written; and every byte counted)
@@ -542,6 +543,9 @@ describe("a workspace saved again and again in one session", () => {
         await act(async () => void (saving = files().save()));
         for (let i = 0; i < 100 && !files().sizeAsked; i++) await act(async () => void (await new Promise((r) => setTimeout(r, 5))));
         expect(files().sizeAsked).not.toBeNull();
+        // (the tab not said to be saving while the question waits, however long)
+        await act(async () => void (await new Promise((r) => setTimeout(r, SAVING_SAID_AFTER_MS + SAVING_SAID_FOR_MS + 50))));
+        expect(savingSaid("t")).toBe(false);
         // (asked before any piece is set down, or any file read whole to be found)
         expect(io.pieces).toEqual([]);
         expect(io.staged.size).toBe(0);

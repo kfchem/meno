@@ -1,4 +1,5 @@
 import { inkHull, type GlyphCommand, type GlyphPoint } from "./glyphHull";
+import type { Kerning } from "./kerning";
 
 /**
  * The typefaces a label can be set in, by what it is placed and cleared by:
@@ -38,6 +39,8 @@ export interface GlyphSource {
   has(ch: string): boolean;
   advance(ch: string): number;
   hull(ch: string): GlyphPoint[];
+  /** How much nearer (below 0) or farther a letter is drawn for coming after another, both its own, in ems; unset where that is not known, as of a table written ahead of time. */
+  kern?(left: string, right: string): number;
   /** The height of a capital letter. */
   readonly capHeight: number;
 }
@@ -49,6 +52,8 @@ export interface LabelFont {
   /** Whether any of its sources, the fallbacks among them, has the character. */
   has(ch: string): boolean;
   advance(ch: string): number;
+  /** Where the canvas draws each letter of a text set in one run, and its end: see `letterPlaces`. Unset until the typeface's file has been read. */
+  places?(text: string): number[];
   hull(ch: string): GlyphPoint[];
   /** A text as it is drawn: each letter none of its sources has as `STAND_IN`, the marks and joiners that come with one left out - as it is measured. */
   shown(text: string): string;
@@ -135,8 +140,8 @@ export type ReadFont = {
   };
 };
 
-/** A font file as a source: every character it has, worked out when first asked for. */
-export function readGlyphs(font: ReadFont): GlyphSource {
+/** A font file as a source: every character it has, worked out when first asked for - and, with the file's kerning (./kerning), how its letters stand together. */
+export function readGlyphs(font: ReadFont, kerning?: Kerning): GlyphSource {
   const upem = font.unitsPerEm;
   const cache = new Map<string, { advance: number; hull: GlyphPoint[] }>();
   const glyph = (ch: string) => {
@@ -156,6 +161,7 @@ export function readGlyphs(font: ReadFont): GlyphSource {
     has: (ch) => font.charToGlyphIndex(ch) > 0,
     advance: (ch) => glyph(ch).advance,
     hull: (ch) => glyph(ch).hull,
+    ...(kerning ? { kern: (left: string, right: string) => kerning(font.charToGlyphIndex(left), font.charToGlyphIndex(right)) / upem } : {}),
   };
 }
 
@@ -218,6 +224,33 @@ export function labelFont(family: string | undefined): LabelFont {
   // (a letter as it is drawn: itself, the stand-in, or nothing)
   const standing = has(STAND_IN);
   const as = (ch: string) => (!standing || !ch.trim() || has(ch) ? ch : WITH_A_LETTER.test(ch) ? "" : STAND_IN);
+  // (the file a letter is drawn from: the typeface's own, or a fallback's for one it lacks)
+  const file = (own.length ? own : byDefault).find((s) => s.kern);
+  const drawnFrom = (ch: string) => (file?.has(ch) ? file : fallbacks.find((s) => s.has(ch)));
+  // (as the text renderer sets a run: each letter from the first file that has it, white space from the file of the
+  // letter before it - a Japanese word's from the Japanese one - and letters of one file, next to one another, kerned)
+  const places = (text: string) => {
+    const out = [0];
+    let at = 0;
+    let before = "";
+    let from: GlyphSource | undefined;
+    for (const ch of text) {
+      const c = as(ch);
+      if (c) {
+        const white = !c.trim();
+        const source = white && before ? from : drawnFrom(c);
+        if (before && source === from) {
+          at += source?.kern?.(before, c) ?? 0;
+          out[out.length - 1] = at;
+        }
+        at += (white && source !== file && source?.has(c) ? source : pick(c)).advance(c);
+        before = c;
+        from = source;
+      }
+      out.push(at);
+    }
+    return out;
+  };
   const font: LabelFont = {
     family: own.length ? name : DEFAULT_LABEL_FAMILY,
     capHeight: first.capHeight,
@@ -231,7 +264,22 @@ export function labelFont(family: string | undefined): LabelFont {
       return c ? pick(c).hull(c) : [];
     },
     shown: (text) => (standing ? [...text].map(as).join("") : text),
+    ...(file ? { places } : {}),
   };
   fonts.set(k, font);
   return font;
+}
+
+/**
+ * Where each letter of a text set in one run stands, and where the run ends,
+ * in ems of its size from its start: as the canvas draws them, kerned, once
+ * the typeface's file has been read - one bare advance after another until
+ * then. The one measure every form of a run is set by, and how wide the run
+ * is for what is set after it (`placeLabel`).
+ */
+export function letterPlaces(font: Pick<LabelFont, "advance" | "places">, text: string): number[] {
+  if (font.places) return font.places(text);
+  const out = [0];
+  for (const ch of text) out.push(out[out.length - 1] + font.advance(ch));
+  return out;
 }

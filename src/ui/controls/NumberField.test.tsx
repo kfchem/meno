@@ -68,6 +68,9 @@ describe("an unset number's field", () => {
 });
 
 describe("Meno's own number field", () => {
+  it("is kept as the workspace is saved with the keys in it: marked as one that keeps what is typed as it is left", () => {
+    expect(renderToString(<NumberField label="Cores" value={4} onChange={() => undefined} />)).toContain("data-kept-on-leaving");
+  });
   it("holds what is typed, nothing too: the first digit of 25 taken out and 3 typed gives 35", () => {
     const typed = after(25, [
       { kind: "typed", text: "5" },

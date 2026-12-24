@@ -314,11 +314,11 @@ describe("drawingSvg", () => {
       at: { x: 6 * L, y: 0 },
       stereo: { atoms: { 0: "R" }, bonds: {}, chosen: { atoms: [0], bonds: [] } },
     };
-    const { layout } = drawingLayout({ ...model, molecules3d: [centre] } as unknown as Parameters<typeof drawingLayout>[0], aromatic, ACS_1996);
+    const { layout, opts: at } = drawingLayout({ ...model, molecules3d: [centre] } as unknown as Parameters<typeof drawingLayout>[0], aromatic, ACS_1996);
     // (in parentheses, as the style writes R and S)
     expect(layout.solidsTexts?.map((t) => t.text)).toEqual(["(R)"]);
     const r = layout.solidsTexts![0];
-    expect(r).toMatchObject({ color: "#1d4ed8", halo: "#ffffff", ownSize: true });
+    expect(r).toMatchObject({ color: "#1d4ed8", halo: "#ffffff", fontPx: at.fontPx * MARK_SCALE });
     // (above its atom's ball, and the picture reaching to take it in)
     const c = layout.solids!.filter((m) => m.kind === "ball").reduce((best, m) => (m.kind === "ball" && best.kind === "ball" && m.c.y > best.c.y ? m : best));
     expect(c.kind === "ball" && r.y > c.c.y + c.r).toBe(true);

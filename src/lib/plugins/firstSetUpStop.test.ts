@@ -7,7 +7,7 @@ import { filledOtherwise, setUpChemistry, stopFirstSetUp, useFirstSetUp, type Fi
 
 const HEX = "a".repeat(64);
 const ENTRY: CatalogueEntry = {
-  id: "chem", version: "1.0.0", name: "chem plugin", licence: "BSD-3-Clause", contract: 1, systems: [], roles: ["smiles", "checks"], kinds: [], reads: [], fileKinds: [],
+  id: "chem", version: "1.0.0", name: "chem plugin", licence: "BSD-3-Clause", contract: 1, systems: [], roles: ["smiles", "checks", "conformers"], kinds: [], reads: [], fileKinds: [],
   quotedTables: [], source: { url: "https://github.com/example/plugins/releases/download/chem-v1.0.0/chem-1.0.0.tar.gz", sha256: HEX, bytes: 52_000 }, manifestSha256: HEX,
 };
 const CATALOGUE: Catalogue = { schema: 1, issued: "2026-11-14T00:00:00Z", plugins: [ENTRY] };

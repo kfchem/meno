@@ -44,10 +44,10 @@ describe("the page for agents", () => {
       { name: "search", properties: ["smiles", "how", "key"], required: ["smiles", "how", "key"] },
       { name: "look", properties: ["names", "id", "key"], required: ["key"] },
       { name: "ask", properties: ["id", "question", "key"], required: ["id", "question", "key"] },
-      { name: "put", properties: ["what", "smiles", "name", "text", "kind", "by", "from", "to", "port", "head", "at", "over", "under", "of", "stereoisomers", "numbers", "key"], required: ["what", "key"] },
+      { name: "put", properties: ["what", "smiles", "name", "text", "kind", "by", "from", "to", "port", "head", "orbital", "on", "at", "way", "size", "swapped", "over", "under", "of", "stereoisomers", "numbers", "key"], required: ["what", "key"] },
       {
         name: "change",
-        properties: ["command", "id", "drawn", "narrow", "order", "label", "charge", "radical", "options", "colour", "highlight", "kind", "heads", "head", "line", "dash", "text", "turn", "show", "measure", "value", "ids", "by", "places", "angle", "over", "smiles", "from", "group", "key"],
+        properties: ["command", "id", "drawn", "narrow", "order", "label", "charge", "radical", "options", "colour", "highlight", "kind", "heads", "head", "line", "lengths", "dash", "text", "turn", "show", "measure", "value", "ids", "by", "places", "angle", "over", "smiles", "from", "group", "key"],
         required: ["command", "key"],
       },
     ]);

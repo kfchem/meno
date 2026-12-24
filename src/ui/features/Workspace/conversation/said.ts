@@ -24,16 +24,23 @@ const DRAWN_SAID: Record<string, string> = { plain: "a plain line", wedge: "a we
 const chargeSaid = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
 /** A thing a `set` is set on, by its name's kind, as the exchange says it. */
-const THING_SAID: Record<string, string> = { atom: "an atom", bond: "a bond", structure: "a structure", arrow: "an arrow", relation: "an arrow", caption: "words" };
+const THING_SAID: Record<string, string> = { atom: "an atom", bond: "a bond", structure: "a structure", arrow: "an arrow", relation: "an arrow", orbital: "an orbital", caption: "words" };
+
+/** The names, of those a call names, that are orbitals': one is named as an arrow on atoms is, `relation:6`, and its answer tells which it is. */
+type Orbitals = ReadonlySet<string>;
+const NONE: Orbitals = new Set();
+
+/** The kind of thing a name is of, by which it is worded. */
+const nameKind = (name: string, orbitals: Orbitals) => (orbitals.has(name) ? "orbital" : name.split(":")[0]);
 
 /** A measurement by how many atoms it is of, as the exchange says it. */
 const MEASURE_SAID: Record<number, string> = { 2: "a distance", 3: "an angle", 4: "a torsion angle" };
 
 /** A reaction arrow's kind, as the exchange says what one was made. */
-const KIND_SAID: Record<string, string> = { "reaction arrow": "a reaction arrow", equilibrium: "an equilibrium arrow", retrosynthetic: "a retrosynthetic arrow", "no reaction": "a no-reaction arrow" };
+const KIND_SAID: Record<string, string> = { "reaction arrow": "a reaction arrow", equilibrium: "an equilibrium arrow", retrosynthetic: "a retrosynthetic arrow", "no reaction": "a no-reaction arrow", dipole: "a dipole arrow" };
 
 /** What a `set` did, said: what it is on the page, never its name. */
-function setSaid(a: Args): string {
+function setSaid(a: Args, orbitals: Orbitals = NONE): string {
   const own = (k: string) => a[k] !== undefined;
   if (own("label") && textOf(a, "label")) return `Labelled an atom ${textOf(a, "label")}`;
   if (own("order") && ["single", "double", "triple"].includes(textOf(a, "order"))) return `Made a bond ${textOf(a, "order")}`;
@@ -45,12 +52,13 @@ function setSaid(a: Args): string {
   if (own("turn")) return "Turned a 3D structure";
   if (own("show")) return "Showed another frame of a 3D structure";
   if (Array.isArray(a.measure) && MEASURE_SAID[a.measure.length]) return own("value") ? `Set ${MEASURE_SAID[a.measure.length]} in a 3D structure` : `Measured ${MEASURE_SAID[a.measure.length]} in a 3D structure`;
-  const thing = THING_SAID[textOf(a, "id").split(":")[0]] ?? "a thing";
+  const thing = THING_SAID[nameKind(textOf(a, "id"), orbitals)] ?? "a thing";
   const its = thing === "words" ? "the words'" : `${thing.replace(/^an? /, "the ")}'s`;
   if (own("colour")) return textOf(a, "colour").toLowerCase() === "none" ? `Took ${its} colour away` : `Coloured ${thing}`;
   if (own("highlight")) return textOf(a, "highlight").toLowerCase() === "none" ? `Took ${its} highlight away` : `Highlighted ${thing}`;
   if (own("kind") && Object.prototype.hasOwnProperty.call(KIND_SAID, textOf(a, "kind"))) return `Made an arrow ${KIND_SAID[textOf(a, "kind")]}`;
   if (own("heads")) return "Changed an arrow's heads";
+  if (own("lengths")) return "Changed the lengths of an equilibrium's lines";
   if (own("head")) return a.head === "fishhook" ? "Gave an arrow a fishhook" : "Changed an arrow's head";
   if (own("line") && textOf(a, "line")) return `Made an arrow's line ${textOf(a, "line")}`;
   if (a.dash === true) return "Dashed an arrow's line";
@@ -66,6 +74,7 @@ const NOUN: Record<string, readonly [string, string]> = {
   structure: ["structure", "structures"],
   arrow: ["arrow", "arrows"],
   relation: ["arrow", "arrows"],
+  orbital: ["orbital", "orbitals"],
   plus: ['"+"', '"+" signs'],
   caption: ["set of words", "sets of words"],
   step: ["step", "steps"],
@@ -74,12 +83,12 @@ const NOUN: Record<string, readonly [string, string]> = {
 };
 
 /** Names counted by kind, in words, joined as a sentence: "2 atoms and an arrow". None where it names none it counts. */
-function namesCounted(v: unknown): string {
+function namesCounted(v: unknown, orbitals: Orbitals = NONE): string {
   const names = Array.isArray(v) ? v : v && typeof v === "object" ? Object.keys(v) : [];
   const byKind = new Map<string, number>();
   for (const n of names) {
     if (typeof n !== "string") continue;
-    const noun = NOUN[n.split(":")[0]];
+    const noun = NOUN[nameKind(n, orbitals)];
     if (noun) byKind.set(noun[0], (byKind.get(noun[0]) ?? 0) + 1);
   }
   const parts = [...byKind].map(([one, n]) => {
@@ -108,11 +117,12 @@ function turnSaid(a: Args): string {
  * What each entry of the table did, as the exchange says it (the table's `said`, conversation/table): what it is on the page - never
  * how Meno does it, nor a tool's or a thing's name. Its call itself is folded below.
  */
-export const SAID: Readonly<Record<string, (a: Args) => string>> = {
+export const SAID: Readonly<Record<string, (a: Args, orbitals?: Orbitals) => string>> = {
   list: () => "Listed what lies in the frame",
-  read: (a) => `Read ${READ_KIND[textOf(a, "id").split(":")[0]] ?? "a thing"} in the frame${Object.prototype.hasOwnProperty.call(FORM_SAID, textOf(a, "as")) ? ` as ${FORM_SAID[textOf(a, "as")]}` : ""}`,
+  read: (a, orbitals = NONE) => `Read ${READ_KIND[nameKind(textOf(a, "id"), orbitals)] ?? "a thing"} in the frame${Object.prototype.hasOwnProperty.call(FORM_SAID, textOf(a, "as")) ? ` as ${FORM_SAID[textOf(a, "as")]}` : ""}`,
   search: (a) => (a.how === "holds" ? `Looked for structures holding ${textOf(a, "smiles")}` : `Looked for ${textOf(a, "smiles")}`),
-  look: (a) => `Looked at ${a.id === undefined ? "the frame" : `${READ_KIND[textOf(a, "id").split(":")[0]] ?? "a thing"} in the frame`}${a.names === true ? ", each atom named" : ""}`,
+  // (of what is named as an arrow on atoms is, an orbital free on the page alone is looked at by itself)
+  look: (a) => `Looked at ${a.id === undefined ? "the frame" : `${READ_KIND[textOf(a, "id").replace(/^relation:.*/, "orbital").split(":")[0]] ?? "a thing"} in the frame`}${a.names === true ? ", each atom named" : ""}`,
   ask: (a) => `Asked you to pick an atom: ${textOf(a, "question")}`,
   "put structure": (a) => `Put down ${textOf(a, "smiles")}`,
   "put arrow": () => "Put down an arrow",
@@ -123,13 +133,14 @@ export const SAID: Readonly<Record<string, (a: Args) => string>> = {
   "put procedure": (a) => `Put down a procedure${textOf(a, "name") ? `: ${textOf(a, "name")}` : ""}`,
   "put arrow between atoms": () => "Drew an arrow between atoms",
   "put electron arrow": (a) => (a.head === "fishhook" ? "Drew an electron arrow, a fishhook" : "Drew an electron arrow"),
+  "put orbital": (a) => (textOf(a, "orbital") ? `Drew ${/^s(p\d?)?$/.test(textOf(a, "orbital")) ? "an" : "a"} ${textOf(a, "orbital")} orbital` : "Drew an orbital"),
   "put words": (a) => (textOf(a, "text") ? `Wrote words: ${textOf(a, "text")}` : "Wrote words"),
   "put 3D structure": (a) => (a.stereoisomers === "all" ? "Made each stereoisomer of a structure in 3D" : "Made a structure in 3D"),
   "put compounds as a set": (a) => (Array.isArray(a.numbers) && a.numbers.length === 1 ? "Put a compound of a PDF in a set" : "Put compounds of a PDF in a set"),
   "put structure from a figure": (a) => (textOf(a, "from").startsWith("picture:") ? "Read a structure from a picture" : "Read a structure from a figure in a PDF"),
   "change set": setSaid,
-  "change delete": (a) => (namesCounted(a.ids) ? `Deleted ${namesCounted(a.ids)}` : "Deleted things in the frame"),
-  "change move": (a) => (namesCounted(a.ids ?? a.places) ? `Moved ${namesCounted(a.ids ?? a.places)}` : "Moved things in the frame"),
+  "change delete": (a, orbitals = NONE) => (namesCounted(a.ids, orbitals) ? `Deleted ${namesCounted(a.ids, orbitals)}` : "Deleted things in the frame"),
+  "change move": (a) => (namesCounted(a.ids ?? a.places, relationsOf(a.ids)) ? `Moved ${namesCounted(a.ids ?? a.places, relationsOf(a.ids))}` : "Moved things in the frame"),
   "change turn": turnSaid,
   "change rewrite": () => "Rewrote a structure",
   "change clean_up": (a) => {
@@ -141,16 +152,26 @@ export const SAID: Readonly<Record<string, (a: Args) => string>> = {
   "change grow": growSaid,
 };
 
+/** The names a move names that only an orbital's can be: one free on the page alone is moved by its name. */
+const relationsOf = (ids: unknown): Orbitals => new Set(Array.isArray(ids) ? ids.filter((n): n is string => typeof n === "string" && n.startsWith("relation:")) : []);
+
+/** Which of the names a call names are orbitals', as its answer tells: the one read or set, or those deleted. */
+function orbitalsOf(c: ToolCall, answer: unknown): Orbitals {
+  const a = answer && typeof answer === "object" ? (answer as { kind?: unknown; orbitals?: unknown }) : null;
+  if (a?.kind === "orbital" && typeof c.args?.id === "string") return new Set([c.args.id]);
+  return Array.isArray(a?.orbitals) ? new Set(a.orbitals.filter((n): n is string => typeof n === "string")) : NONE;
+}
+
 /** What a tool call did, said as what it is on the page - never how Meno does it: its call itself folded below. */
-export function callSaid(c: ToolCall): string {
+export function callSaid(c: ToolCall, answer?: unknown): string {
   const name = entryName(c);
-  return name && Object.prototype.hasOwnProperty.call(SAID, name) ? SAID[name](c.args ?? {}) : "Asked for something Meno does not do";
+  return name && Object.prototype.hasOwnProperty.call(SAID, name) ? SAID[name](c.args ?? {}, orbitalsOf(c, answer)) : "Asked for something Meno does not do";
 }
 
 /** A file's form, as the exchange says what a thing was read as (`read` in a form, conversation/written). */
 const FORM_SAID: Record<string, string> = { molfile: "a molfile", sdf: "an SD file", xyz: "an XYZ file", svg: "an SVG picture" };
 
-export const READ_KIND: Record<string, string> = { structure: "a structure", molecule: "a molecule", picture: "a picture", text: "a text", pdf: "a PDF", arrow: "an arrow", relation: "an arrow", plus: 'a "+"', caption: "words", set: "a set", step: "a step" };
+export const READ_KIND: Record<string, string> = { structure: "a structure", molecule: "a molecule", picture: "a picture", text: "a text", pdf: "a PDF", arrow: "an arrow", relation: "an arrow", orbital: "an orbital", plus: 'a "+"', caption: "words", set: "a set", step: "a step" };
 
 
 /**
@@ -176,7 +197,7 @@ export const NOT_DONE = "Not done";
  */
 export function callLine(c: ToolCall, answer?: Extract<Said, { by: "tool" }>): string {
   if (!answer) return callSaid(c);
-  return answer.ok ? `${callSaid(c)} · ${answerLine(answer)}` : answerLine(answer);
+  return answer.ok ? `${callSaid(c, answer.answer)} · ${answerLine(answer)}` : answerLine(answer);
 }
 
 /** How a tool's answer is shown in the exchange: what came of it, in a line - its data folded below; refused, that it was not done and why. */
@@ -235,6 +256,7 @@ function goneCounted(xs: readonly unknown[]): string {
   const NOUNS: Record<string, readonly [string, string]> = {
     "arrow between atoms": ["an arrow between atoms", "arrows between atoms"],
     "electron arrow": ["an electron arrow", "electron arrows"],
+    orbital: ["an orbital", "orbitals"],
     number: ["a compound number", "compound numbers"],
     words: ["words", "words"],
     "an arrow to an atom outside the frame went with it": ["an arrow to an atom outside the frame", "arrows to atoms outside the frame"],
@@ -347,7 +369,8 @@ export function foundRows(s: Extract<Said, { by: "tool" }> | undefined): string[
     // (what the picture shows, by kind; what in the frame it does not; and the picture itself where it is kept)
     const notShown = (o.notShown as { ids?: unknown } | undefined)?.ids;
     return [
-      `Shows ${kindsCounted(o.shows)}`,
+      // (an orbital free on the page, the one thing named as an arrow on atoms is that a picture shows by itself)
+      `Shows ${kindsCounted(o.shows.map((n) => (typeof n === "string" ? n.replace(/^relation:/, "orbital:") : n)))}`,
       ...(Array.isArray(notShown) && notShown.length ? [`Not drawn in it: ${kindsCounted(notShown)}`] : []),
       ...(typeof o.names === "string" ? ["Each atom's name drawn beside it as its number"] : []),
       ...(s.picture ? [] : ["The picture is not kept with the file"]),
