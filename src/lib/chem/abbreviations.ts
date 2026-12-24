@@ -20,8 +20,8 @@ import { metalNotStated } from "./ligandsNotStated";
 import { readSmiles, type Smiles, type SmilesRead } from "./smiles";
 import { substitutedAryl } from "./substitutedAryl";
 import { anionStructure, condensedStructure, metalSaltStructure } from "./condensed";
-import { chainGroup } from "./chain";
-import { complexStructure, DONOR_TEXT_METAL, forgetComplexReadings, LIGAND_UNITS, ligandStructure, namedLigand, type GroupStructure } from "./ligands";
+import { chainGroup, chainsInward, type GroupsAt } from "./chain";
+import { complexStructure, DONOR_TEXT_METAL, forgetComplexReadings, LIGAND_UNITS, ligandStructure, namedLigand, takesTert, type GroupStructure } from "./ligands";
 import { precatalystPicture, precatalystStructure, REAGENT_UNITS, reagentOf, reagentStructure } from "./reagents";
 import { kekuleOrders } from "./kekulize";
 import type { TextRun } from "./layout2d";
@@ -383,9 +383,12 @@ export function bondsUnwrittenOO(label: string, s: GroupStructure): boolean {
   return !/OO|\((?:[μη]2?-)?O2\)/.test(label);
 }
 
-/** Whether a reading bonds two O its label does not write together: so, it is recorded as refused. */
+/**
+ * Whether a reading bonds two O its label does not write together, or reads across the end of its oxides and of its nitrate, as so many
+ * nitrates (MoO2NO3 is no Mo(O2NO)3): so, it is recorded as refused.
+ */
 function refusedForOO(label: string, s: GroupStructure): boolean {
-  if (!bondsUnwrittenOO(label, s)) return false;
+  if (!/O2NO[2-9]/.test(label) && !bondsUnwrittenOO(label, s)) return false;
   REFUSED.set(label, { why: "two O bonded" });
   return true;
 }
@@ -597,7 +600,7 @@ function carriedGroupOf(label: string): Abbreviation | undefined {
 }
 
 /** Atoms that take more than one bond and may carry one group besides, their other bonds the drawing's: each one's name as a diyl. */
-const CARRYING: Record<string, string> = { N: "azanediyl", P: "phosphanediyl" };
+const CARRYING: Record<string, string> = { N: "azanediyl", P: "phosphanediyl", B: "boranediyl" };
 /** The alkali metals, bound to an O or an S as ions (as NaOMe's sodium is: ./condensed). */
 const ALKALI: Record<string, string> = { Li: "lithium", Na: "sodium", K: "potassium", Rb: "rubidium", Cs: "caesium" };
 
@@ -610,7 +613,9 @@ const ALKALI: Record<string, string> = { Li: "lithium", Na: "sodium", K: "potass
  * any label is. None for any other label.
  */
 function carryingGroupOf(label: string): Abbreviation | undefined {
-  const m = /^([A-Z][a-z]?)([A-Z].*)$/.exec(label);
+  // (an N, a P or a B and an isopropyl or a butyl written with its prefix is that, not the metal or the group its letters are too: NiPr is
+  //  N(iPr), no Ni and Pr, PtBu P(tBu), as NiPr2 and PtBu2 are N(iPr)2 and P(tBu)2 - a label stands for what hangs at its place)
+  const m = /^([NPB])((?:[inst]|sec|tert)-?[A-Z][a-z]+)$/.exec(label) ?? /^([A-Z][a-z]?)([A-Z].*)$/.exec(label);
   if (!m) return undefined;
   if ((m[1] === "O" || m[1] === "S") && ALKALI[m[2]]) {
     return { label, smiles: `*[${m[1]}-].[${m[2]}+]`, name: `${ALKALI[m[2]]} ${m[1] === "O" ? "oxido" : "sulfido"}`, carrying: true };
@@ -651,13 +656,57 @@ function groupBy(label: string): Abbreviation | undefined {
     const g = composedGroupOf(turned);
     return g && !g.carrying ? { ...g, also: [label] } : undefined;
   }
-  // (last, a condensed formula: OCH3, CH2OH, COMe, SO2Me, NO - ./chain; Cp in none, only on a metal)
-  const chain = chainGroup(label, {
-    at: (text, i) => groupLabels().find((l) => l.length > 1 && l !== "Cp" && text.startsWith(l, i)),
-    smiles: (l) => (BY_LABEL.get(l) ?? custom.get(l))?.smiles,
-  });
+  // (last, a condensed formula: OCH3, CH2OH, COMe, SO2Me, NO - ./chain)
+  const chain = chainGroup(label, GROUPS_IN_CHAINS);
   if (chain) return { label, smiles: chain, name: label };
   return undefined;
+}
+
+/** The groups a condensed formula is read with (./chain): each by its name, whole - no Cp, which is only on a metal. */
+const GROUPS_IN_CHAINS: GroupsAt = {
+  // (a thiocyanate at a group's end is one group, with its count: PSCN2 is P(SCN)2, no P with an =S and two CN)
+  at: (text, i) => (i > 0 ? /^(?:SCN|SeCN)(?=\d|\)|$)/.exec(text.slice(i))?.[0] : undefined) ?? groupLabels().find((l) => l.length > 1 && l !== "Cp" && nameAt(text, i, l)),
+  smiles: (l) => (BY_LABEL.get(l) ?? custom.get(l) ?? prefixedGroupOf(l))?.smiles,
+};
+
+/** Whether a name stands at `i` in a text: its letters, its last one no capital of an element's symbol - ClZn is Cl and Zn, no ClZ (a protecting group) and n; POMe no POM. */
+function nameAt(text: string, i: number, name: string): boolean {
+  if (!text.startsWith(name, i)) return false;
+  const end = text.slice(i + name.length - 1, i + name.length + 1);
+  return !takesTert(name, text.slice(i + name.length)) && !(/^[A-Z][a-z]$/.test(end) && (ELEMENTS.has(end) || BY_LABEL.has(end)));
+}
+
+/** The groups written the other way round on a bond's left, each by its letters there: NCO is N-C-O to the bond, a cyanate, as OCN is an isocyanate. CN so is an isocyanide, and what it is typed for as often a cyanide: read as neither. */
+export const LEFT_OF_BOND: Readonly<Record<string, string>> = { NCSe: "SeCN", SeCN: "NCSe", NCO: "OCN", OCN: "NCO", NCS: "SCN", SCN: "NCS", NC: "CN" };
+const GROUPS_INWARD: GroupsAt = {
+  // (the N and C of H2NCH2 and H2NC(O) are an amine's and its carbon, no cyanide)
+  at: (text, i) => Object.keys(LEFT_OF_BOND).find((l) => l.length > 2 && text.startsWith(l, i)) ?? (/^NC(?![H(])/.test(text.slice(i)) ? "NC" : /^(?:CN|NC)/.test(text.slice(i)) ? undefined : GROUPS_IN_CHAINS.at(text, i)),
+  smiles: (l) => (LEFT_OF_BOND[l] ? (BONDED.get(LEFT_OF_BOND[l]) ?? abbreviationOf(LEFT_OF_BOND[l]))?.smiles : GROUPS_IN_CHAINS.smiles(l)),
+};
+
+/**
+ * What a label is written as on a bond's left, read as the groups it may be, the likeliest first: the SMILES of each, "*" first
+ * (./chain `chainsInward`). A group before the rest may itself be written as it is there - the MeO2C of MeO2CNH, the O2N of O2NCH2 -
+ * where the whole reads as none otherwise; and the OOC of MeOOC is an ester's, no peroxide.
+ */
+export function readsInward(label: string): string[] {
+  const read = /OOC(?![Ha-z])/.test(label) ? [] : chainsInward(label, GROUPS_INWARD);
+  if (read.length) return read;
+  const units = labelUnits(label);
+  for (let k = 1; k < units.length; k++) {
+    const head = units.slice(0, k).join("");
+    if (head === "CN" || chainsInward(head, GROUPS_INWARD).length) continue;
+    const g = abbreviationOf(writtenFromBond(reversedLabel(head)));
+    const rest = g && !g.kind && g.smiles.startsWith("*") && !g.smiles.includes(".") ? chainsInward(units.slice(k).join(""), GROUPS_INWARD, g.smiles) : [];
+    if (rest.length) return rest;
+  }
+  return [];
+}
+
+/** A label with its O's first (`turnedOxo`) as it is written from its bond - SO2Ph for O2SPh, ONO2 for O2NO -, where that is what it reads as; else the label. */
+export function writtenFromBond(label: string): string {
+  const turned = BY_LABEL.has(label) || custom.has(label) ? null : turnedOxo(label);
+  return turned && abbreviationOf(label)?.smiles && abbreviationOf(label)?.smiles === abbreviationOf(turned)?.smiles ? turned : label;
 }
 
 /**
@@ -705,6 +754,12 @@ function carriesOf(el: string): number | null {
   return v - 2;
 }
 
+const ALKYL: Record<string, string> = { CH3: "Me", CH2CH3: "Et", C2H5: "Et", CH2Ph: "Bn" };
+
+/** A label with its alkyls written out given by their names: PO(CH3)2 is PO(Me)2, POCH3 POMe. */
+export const alkylsNamed = (label: string): string =>
+  label.replace(/\((CH3|CH2CH3|C2H5|CH2Ph)\)(?!\d)|(CH3|CH2CH3|C2H5|CH2Ph)(?!\d)/g, (_, held: string, bare: string) => (held ? `(${ALKYL[held]})` : ALKYL[bare]));
+
 /**
  * An atom written with its H, if it has any, and then the groups it
  * carries, one or more, each a group Meno reads of two letters or more -
@@ -720,7 +775,8 @@ function carriesOf(el: string): number | null {
  * first - and no part of a formula (`groupStructure`: BPh4 is an anion).
  */
 function atomCarryingGroups(label: string): Abbreviation | undefined {
-  const m = /^([A-Z][a-z]?)(?:H(\d*))?([A-Z(].*)$/.exec(label);
+  // (a group's prefix after the H as well: CHiPr, CHt-Bu)
+  const m = /^([A-Z][a-z]?)H(\d*)((?:[inst]|sec|tert)-?[A-Z].*)$/.exec(label) ?? /^([A-Z][a-z]?)(?:H(\d*))?([A-Z(].*)$/.exec(label);
   const carries = m ? carriesOf(m[1]) : null;
   if (!m || carries == null) return undefined;
   const hs = m[2] == null ? 0 : m[2] === "" ? 1 : Number(m[2]);
@@ -751,16 +807,19 @@ function atomCarryingGroups(label: string): Abbreviation | undefined {
   };
   const element = TABLE.find((x) => x.symbol === m[1])!.name;
   const plain = (g: Abbreviation) => g.name.replace(/ \(.*\)$/, "");
-  // (an O or an S written right after a P or an As, in no brackets, is its =O or =S, as it is with one bond more on it (POPh2): POPh is
-  //  P(=O)Ph, PONMe2 P(=O)NMe2, PSPh P(=S)Ph. In brackets it is the ester, P(OPh); and so it is unbracketed before what is written by one
-  //  name with its O, a protecting group or an acyl: POTBS, POAc)
-  const oxo = hs === 0 && (m[1] === "P" || m[1] === "As") ? /^([OS])([A-Z(].*)$/.exec(m[3]) : null;
-  const on = oxo && split(oxo[2], 1)?.[0];
-  if (on && !on.role && /^\*(?!C(?:\([^()]*\))?=O|C\(=O\)|C#N|S\()[cCNOS]/.test(on.smiles)) {
+  // (an O or an S in brackets right after a P or an As is its =O or =S: P(O)Ph; and so is one before a group in brackets, PO(Me), as in
+  //  PO(OEt)2. So is one before an N, an O or an S, which nobody writes bonded to it - PONMe2 is P(=O)NMe2, POOMe P(=O)OMe - and before
+  //  an aryl, POPh, as in POPh2. Before an alkyl it is the ester's, OMe on P - POMe, POCH3, PSEt - as before what is written by one name
+  //  with its O, a protecting group or an acyl: POTBS, POAc)
+  const onP = hs === 0 && (m[1] === "P" || m[1] === "As") && /^\(?[OS]/.test(m[3]);
+  const carried = onP ? alkylsNamed(m[3]) : m[3];
+  const oxo = onP ? /^(?:\(([OS])\)|([OS]))(.+)$/.exec(carried) : null;
+  const on = oxo && split(oxo[3], 1)?.[0];
+  if (oxo && on && (oxo[1] || oxo[3].startsWith("(") || (!on.role && /^\*(?:\[?[NOS]|c)/.test(on.smiles)))) {
     const atom = m[1] === "P" ? "P" : `[${m[1]}]`;
-    return { label, smiles: `*${atom}(=${oxo[1]})(${on.smiles.slice(1)})`, name: `${plain(on)} and ${oxo[1] === "O" ? "oxo" : "thioxo"} on ${element}`, carrying: true };
+    return { label, smiles: `*${atom}(=${oxo[1] ?? oxo[2]})(${on.smiles.slice(1)})`, name: `${plain(on)} and ${(oxo[1] ?? oxo[2]) === "O" ? "oxo" : "thioxo"} on ${element}`, carrying: true };
   }
-  const groups = split(m[3], 3);
+  const groups = split(carried, 3);
   if (!groups?.length) return undefined;
   // (exactly as many as fill its valence with two bonds of the drawing's - a ring's: BH2Ph, CH2CO2Me read as they were, whole)
   if (hs + groups.length !== carries) return undefined;
@@ -1130,7 +1189,7 @@ export function labelUnits(text: string): string[] {
       // (a symbol for a kind of group only where its word ends: NHallyl is
       // NH and allyl, PGe P and Ge)
       unit =
-        UNITS_AT.get(text[i])?.find((u) => text.startsWith(u, i) && !(GENERIC_SYMBOLS.has(u) && /[a-z]/.test(text[i + u.length] ?? ""))) ??
+        UNITS_AT.get(text[i])?.find((u) => nameAt(text, i, u) && !(GENERIC_SYMBOLS.has(u) && /[a-z]/.test(text[i + u.length] ?? ""))) ??
         letters(text, i);
     }
     i += unit.length;

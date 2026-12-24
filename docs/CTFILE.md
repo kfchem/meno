@@ -254,11 +254,16 @@ What is put together from them is read by rule, not listed:
   valence but two bonds: an Si's or a C's two, an N's or a P's one; BH2Ph
   and CH2CO2Me are read as they were, whole. It is read the same on a
   chain's atom, comes after every other reading - what reads otherwise is
-  read so - and is no part of a formula: BPh4 is still an anion. An O or an
-  S right after a P or an As, in no brackets, is its =O or =S, as it is with
-  one group more (POPh2): POPh is P(=O)Ph and PONMe2 P(=O)NMe2, P(OPh) the
-  ester - and the ester too before a name written with its O, a protecting
-  group's or an acyl's (POTBS, POAc);
+  read so - and is no part of a formula: BPh4 is still an anion. A group
+  that begins with a prefix is one here too: NiPr is N and iPr, PtBu P and
+  tBu, BiPr B and iPr, for an atom written with a group has one group and a
+  metal with one alkyl on it is written by nobody - NiMe, PtPh, NiPr2 and
+  PtMe2 stay the metals'. An O or an S right after a P or an As is its =O
+  or =S in brackets, P(O)Ph, before a group in brackets, PO(Me), and in
+  no brackets before an N, an O or an aryl: PONMe2, POOMe, POPh. Before an
+  alkyl it is the ester's, POMe, POEt, POBn, PSMe, as it has been read all
+  along, the alkyl named or written out, POCH3; and so it is before a name
+  written with its O, a protecting group's or an acyl's: POTBS, POAc;
 - an O or an S with an alkali metal on it - ONa, OK, SLi - an ion pair, as
   NaOMe's sodium is bound;
 - a substituted aryl group (`src/lib/chem/substitutedAryl.ts`): positions,
@@ -303,7 +308,9 @@ What is put together from them is read by rule, not listed:
   with one O, is what it says, O bonded, a sulfenate; the sulfoxide is
   SOPh.) Two O written one after the other on an S are its =O and the
   chain's next atom, as on a C: SOOMe is S(=O)OMe, COOMe C(=O)OMe. An =O
-  is read so on C, N, P, As, S and Se, on no Si, Sn or B. CO and CH2 are
+  is read so on C, N, P, As, S and Se, on no Si, Sn or B; an S or an Se
+  takes it right after itself (SO2Me, no SMeO2), and has more bonds than
+  two only for it, or all to halogens (SF5). CO and CH2 are
   none, nor anything with a charge; Cp is in none. A reagent this reads as the same molecule leaves the
   dictionary: (COCl)2, oxalyl chloride, is read so now.
 
@@ -465,8 +472,10 @@ Read by rule, besides, as whole molecules:
   one of these readers would read as two O bonded, where the label does
   not write them together (OO, or O2 as a peroxo ligand in brackets), is
   not read: MoO2NO3 is no compound, and read across it would be three
-  O-O-N=O. A peroxide or a peracid from the tables (H2O2, mCPBA, TBHP) is
-  never such a reading. An oxo formula that would take its metal past its
+  O-O-N=O. Nor is a metal of oxo groups with an O2 or O3 and then an S, an
+  Se or a P in no brackets: MoO2SPh is as well the dioxido's thiolate as
+  the sulfinate's, and MoO2(O2SPh)2 says which. A peroxide or a peracid
+  from the tables (H2O2, mCPBA, TBHP) is never such a reading. An oxo formula that would take its metal past its
   highest oxidation state, two for each oxo and one for each other group
   by a single bond (Ti, Zr, Hf +4; V, Nb, Ta +5; Cr, Mo, W +6; Mn, Tc, Re
   +7; Ru, Os +8: MoO3Cl2 would be Mo +8), is not read either. CrO5 is a

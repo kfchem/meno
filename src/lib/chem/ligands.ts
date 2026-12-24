@@ -565,9 +565,12 @@ function kept(seen: Map<string, Item | null> | undefined, t: string, read: () =>
  */
 function itemsOf(text: string, names: Names): Item[] | null {
   const out: Item[] = [];
+  // (O2SPh, O3SMe, O2PPh2 in no brackets; MoO2NO3 is refused by ./abbreviations `refusedForOO`)
+  let countedO = false;
   let i = 0;
   while (i < text.length) {
     let item: Item | null = null;
+    const at = i;
     if (text[i] === "[" || text[i] === "(") {
       const j = closing(text, i);
       if (j < 0) return null;
@@ -584,31 +587,69 @@ function itemsOf(text: string, names: Names): Item[] | null {
     } else {
       // the longest token from here, up to the next bracket - but an O counted, or before a halide, a bracket or the end, is an oxo
       // (MoO2Cl2, WOCl4, VO(acac)2), as an inorganic formula writes each element with its count: never a group read across it, O2Cl
+      // (F3C first is CF3 as drawn on a bond's left, no three F and a C of what follows)
+      const turned = i === 0 ? /^(F|Cl|Br|I)3C(?![a-z])/.exec(text) : null;
+      if (turned) {
+        item = token(`C${turned[1]}3`, names);
+        if (!item) return null;
+        i = turned[0].length;
+      }
       const stop = text.slice(i).search(/[[(]/);
       const rest = stop < 0 ? text.slice(i) : text.slice(i, i + stop);
-      if (OXO.test(text.slice(i))) {
+      if (!item && OXO.test(text.slice(i))) {
         item = token("O", names);
         if (item) i += 1;
       }
       for (let len = Math.min(rest.length, LONGEST_PART); len > 0 && !item; len--) {
+        // (never a Cbz's name across Zn or Zr: ClZn is Cl and Zn, no ClZ - a protecting group - and an n)
+        if ((len > 1 && /^Z[nr]/.test(rest.slice(len - 1, len + 1))) || takesTert(rest.slice(0, len), rest.slice(len))) continue;
         const t = token(rest.slice(0, len), names);
         if (t) {
+          countedO ||= /^O\d(?:Se?|P)(?![a-z])/.test(rest.slice(0, len));
           item = t;
           i += len;
         }
       }
     }
     if (!item) return null;
+    // (a group, an O and a metal after it is the metal's alkoxide or carboxylate as drawn on a bond's left - AcOHg, MeOZn -: no oxo. Not a
+    //  cyanate's or its like's, whose other end is the O's so)
+    if (item.kind === "x" && !/^(?:NC|CN|OCN|SCN|SeCN)/.test(item.label) && text[i] === "O" && names.groupOf(`O${item.label}`) && metalAt(text, i + 1, names)) {
+      item = { ...item, label: `O${item.label}` };
+      i += 1;
+    }
     const count = /^\d+/.exec(text.slice(i));
+    // (CO2 in no brackets is a carboxylate's or carbon dioxide, never two carbon monoxides; nor is the CO right before a metal one, first
+    //  or behind a group - MeCOCu, an acyl -, nor one with an H at the end, a formyl's: none is read)
+    if (item.kind === "ligand" && item.ligand.label === "CO" && text[i - 1] === "O" && (count?.[0] === "2" || text.slice(i) === "H" || (!count && (!out.length || out.at(-1)?.kind === "x") && metalAt(text, i, names)))) return null;
     if (count) {
       // (a copy counted: what a text was read as is kept as it was read)
       item = { ...item, n: Number(count[0]) };
       i += count[0].length;
     }
+    const last = out.at(-1);
+    if (item.kind === "x" && /^(?:Se?|P)(?![a-z])/.test(item.label) && last?.kind === "x" && last.label === "O" && last.n > 1 && text[at] !== "(") countedO = true;
     out.push(item);
   }
+  // (MoO2SPh, ReO3SPh, MoO2PPh2: a dioxido's thiolate or the sulfinate's O2S, and nothing says which)
+  if (countedO && out.some((it) => it.kind === "metal" && TAKES_OXO.has(it.el))) return null;
   return out;
 }
+
+/** The metals whose MO2 and MO3 are parts of their own, each O by a double bond: the O2 written after one is as well its two oxo as the O2 of a sulfinate. */
+const TAKES_OXO = new Set(["Ti", "V", "Nb", "Ta", "Cr", "Mo", "W", "Mn", "Tc", "Re", "Fe", "Ru", "Os", "Ir", "U", "Np", "Pu"]);
+
+/** Whether a name would take the t of a tBu written after it: Bt of BtBu2, Clt of BCltBu - a tert-butyl on a boron, and beside a chlorine. */
+export const takesTert = (name: string, after: string): boolean => /^(?:B|Cl)t$/.test(name) && after.startsWith("Bu");
+
+/** Whether a metal's symbol stands at `i` in a formula. */
+const metalAt = (text: string, i: number, names: Names): boolean => [1, 2].some((k) => names.metals.has(text.slice(i, i + k)) && !/[a-z]/.test(text[i + k] ?? ""));
+
+/** The metals no oxo is on beside a group or a halide: O-Hg-CF3 is no Hg=O. */
+const NO_OXO = new Set(["Mg", "Ni", "Pd", "Pt", "Cu", "Ag", "Au", "Zn", "Cd", "Hg"]);
+
+/** The metals no carbon monoxide is on. */
+const NO_CARBONYL = new Set(["Mg", "Zn", "Cd", "Hg"]);
 
 /**
  * An oxo where a formula's text has an O with its count - MoO2Cl2, UO2Cl2, MeReO3, ReO3Me - but for the O2C of a carboxylate, an O2N or
@@ -643,7 +684,8 @@ function plainToken(t: string, names: Names): Item | null {
   if (own) return { kind: "ligand", ligand: { ...own, enantiomers: own.enantiomers ?? { as: [], mirror: [], plain: true } }, descriptor: null, n: 1 };
   const ligand = namedLigand(t, true);
   if (ligand) return { kind: "ligand", ...ligand, n: 1 };
-  if (["F", "Cl", "Br", "I", "H"].includes(t) || names.groupOf(t)) return { kind: "x", label: t, n: 1 };
+  // (no PO alone on a metal: the phosphorus and the oxygen of what stands before it, Ph2POHg)
+  if (["F", "Cl", "Br", "I", "H"].includes(t) || (t !== "PO" && names.groupOf(t))) return { kind: "x", label: t, n: 1 };
   // (an O alone: an oxo, by a double bond to its metal - or, marked μ, a single bond to each it bridges)
   if (t === "O") return { kind: "x", label: "O", n: 1 };
   return null;
@@ -736,6 +778,9 @@ export function complexStructure(
     // (an oxo not marked μ in a part of several metals: which metal holds it and which O bridge, the formula does not say - Re2O7 is
     //  O3Re-O-ReO3 - and shared in turn they would give a metal more double bonds than it has: not read)
     if (metals.length > 1 && unit.some((it) => it.kind === "x" && it.label === "O" && !it.bridging)) return -1;
+    // (nor a carbon monoxide on one with none known: TsZnCO is an acyl's)
+    if (unit.some((it) => it.kind === "metal" && NO_CARBONYL.has(it.el)) && unit.some((it) => it.kind === "ligand" && it.ligand.label === "CO")) return -1;
+    if (unit.some((it) => it.kind === "metal" && NO_OXO.has(it.el)) && unit.some((it) => it.kind === "x" && it.label === "O" && !it.bridging) && unit.some((it) => it.kind === "x" && it.label !== "O")) return -1;
     let turn = 0;
     for (const it of unit) {
       if (it.kind === "ligand" || it.kind === "x") {

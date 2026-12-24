@@ -93,18 +93,22 @@ type Atom = { el: string; hs: number; used: number };
 /** What is read so far: the atoms, the bonds between them (`order` 1 or 2; `counted`, to an O or an S a count makes), what hangs on each - a group's SMILES - and which atom the chain is at. */
 type Read = { atoms: Atom[]; bonds: { a: number; b: number; order: number; counted?: boolean }[]; groups: { on: number; smiles: string }[]; at: number };
 
+/** How a label is read: `open`, its last atom has a bond to come, as typed on a bond's left (PhSO2); `end`, whether a reading may stand. */
+type Way = { open: boolean; end: (r: Read) => boolean };
+const FROM_BOND: Way = { open: false, end: () => true };
+
 const copy = (r: Read): Read => ({ atoms: r.atoms.map((a) => ({ ...a })), bonds: [...r.bonds], groups: [...r.groups], at: r.at });
 
 /** Each way the items from `k` on read onto `r` - the first that leaves every atom at a valence it has, or null. */
-function readOn(items: Item[], k: number, r: Read): Read | null {
-  if (k === items.length) return r;
+function readOn(items: Item[], k: number, r: Read, way = FROM_BOND): Read | null {
+  if (k === items.length) return way.end(r) ? r : null;
   const it = items[k];
   const cur = r.atoms[r.at];
   if (it.kind === "group") {
     const n = copy(r);
     n.atoms[n.at].used += 1;
     n.groups.push({ on: n.at, smiles: it.smiles });
-    return readOn(items, k + 1, n);
+    return readOn(items, k + 1, n, way);
   }
   if (it.kind === "branch") {
     // (what parentheses hold, bound to the atom before them by its first atom)
@@ -116,7 +120,7 @@ function readOn(items: Item[], k: number, r: Read): Read | null {
       n.atoms[n.at].used += 2;
       n.atoms.push({ el: first.el, hs: 0, used: 2 });
       n.bonds.push({ a: n.at, b: n.atoms.length - 1, order: 2 });
-      const done = readOn(items, k + 1, n);
+      const done = readOn(items, k + 1, n, way);
       if (done) return done;
     }
     const n = copy(r);
@@ -125,21 +129,21 @@ function readOn(items: Item[], k: number, r: Read): Read | null {
     n.bonds.push({ a: n.at, b: n.atoms.length - 1, order: 1, counted: first.of > 1 });
     const inner = readOn(it.items, 1, { ...n, at: n.atoms.length - 1 });
     if (!inner || !closed(inner, n.atoms.length - 1)) return null;
-    return readOn(items, k + 1, { ...inner, at: r.at });
+    return readOn(items, k + 1, { ...inner, at: r.at }, way);
   }
   const el = it.el;
   if (el === "H") {
     const n = copy(r);
     n.atoms[n.at].hs += 1;
     n.atoms[n.at].used += 1;
-    return readOn(items, k + 1, n);
+    return readOn(items, k + 1, n, way);
   }
   if (HANGING.has(el)) {
     const n = copy(r);
     n.atoms[n.at].used += 1;
     n.atoms.push({ el, hs: 0, used: 1 });
     n.bonds.push({ a: n.at, b: n.atoms.length - 1, order: 1 });
-    return readOn(items, k + 1, n);
+    return readOn(items, k + 1, n, way);
   }
   // an =O on the atom before - tried first - while it can take one; never one an H is written right after, which is
   // that O's own (the OH of SO2H, as of CO2H)
@@ -147,13 +151,16 @@ function readOn(items: Item[], k: number, r: Read): Read | null {
   const hAfter = next?.kind === "element" && next.el === "H";
   // (nor a second O written out after an =O, with more to come: the O of the OMe of SOOMe, as of COOMe)
   const last = items[k - 1];
-  const written = el === "O" && it.of === 1 && k + 1 < items.length && last?.kind === "element" && last.el === "O" && last.of === 1 && cur.el !== "O";
-  if (oxoOn(cur.el, el) && !hAfter && !written && cur.used + 2 <= Math.max(...VALENCES[cur.el])) {
+  const written = el === "O" && it.of === 1 && (way.open || k + 1 < items.length) && last?.kind === "element" && last.el === "O" && last.of === 1 && cur.el !== "O";
+  // (an =O of an S is written right after it, before the groups on it: SO2Me, no SMeO2)
+  const late = (cur.el === "S" || cur.el === "Se") && !way.open && r.groups.some((g) => g.on === r.at);
+  // (nor an =S on an N further on: ONS is no thionitrite)
+  if (oxoOn(cur.el, el) && !(cur.el === "N" && el === "S" && r.at > 0) && !late && !hAfter && !written && cur.used + 2 <= Math.max(...VALENCES[cur.el])) {
     const n = copy(r);
     n.atoms[n.at].used += 2;
     n.atoms.push({ el, hs: 0, used: 2 });
     n.bonds.push({ a: n.at, b: n.atoms.length - 1, order: 2 });
-    const done = readOn(items, k + 1, n);
+    const done = readOn(items, k + 1, n, way);
     if (done) return done;
   }
   // the chain's next atom: the one before it done with
@@ -162,15 +169,20 @@ function readOn(items: Item[], k: number, r: Read): Read | null {
   n.atoms[n.at].used += 1;
   n.atoms.push({ el, hs: 0, used: 1 });
   n.bonds.push({ a: n.at, b: n.atoms.length - 1, order: 1, counted: it.of > 1 });
-  return readOn(items, k + 1, { ...n, at: n.atoms.length - 1 });
+  return readOn(items, k + 1, { ...n, at: n.atoms.length - 1 }, way);
 }
 
 /**
  * Whether each O bonded to an O, and each S to an S, is so because the label says it: written out (OOH, OOtBu, SSMe, SSSMe), or
  * counted behind a carbon, which takes no more of them otherwise (CO3H, CH2O2H, CH2S2Me). Never three O in a row, nor an O-O on an S or
  * an Se with no =O or a P with none: no such compound is meant (OOSPh, the letters of PhSOO the other way round).
+ * And an S or an Se takes more bonds than two only by its =O, or all to halogens (SF5): S(Ns)Br2 is nothing's, nor is S(=O)PhMe2.
  */
 function linkedAsWritten(r: Read): boolean {
+  const many = (i: number) => r.bonds.filter((b) => b.a === i || b.b === i);
+  const single = (a: Atom, i: number) => a.used - 2 * many(i).filter((b) => b.order === 2).length;
+  const halogens = (i: number) => (r.groups.some((g) => g.on === i) ? 0 : many(i).filter((b) => HANGING.has(r.atoms[b.a === i ? b.b : b.a].el)).length);
+  if (r.atoms.some((a, i) => (a.el === "S" || a.el === "Se") && single(a, i) > 2 && halogens(i) < 3)) return false;
   const near = (i: number) => r.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, b }] : b.b === i ? [{ to: b.a, b }] : []));
   return r.bonds.every((b) => {
     const el = r.atoms[b.a].el;
@@ -213,6 +225,8 @@ function acids(items: Item[]): Item[] {
 /** Whether an atom's valence, with `more` yet to come, is one it has. */
 function closed(r: Read, i: number, more = 0): boolean {
   const a = r.atoms[i];
+  // (an S or an Se with an H on it is an SH: no more bonds than two)
+  if (a.hs > 0 && (a.el === "S" || a.el === "Se") && a.used + more > 2) return false;
   return VALENCES[a.el].includes(a.used + more);
 }
 
@@ -234,6 +248,54 @@ export function chainGroup(label: string, groups: GroupsAt): string | null {
   const read = readOn(acids(items), 1, start);
   if (!read || !read.atoms.every((_, i) => closed(read, i)) || !linkedAsWritten(read)) return null;
   return "*" + smilesOf(read, 0, -1);
+}
+
+/**
+ * A condensed formula written as on a bond's left, its last atom at the bond - PhSO2, MeSO3, (EtO)2P, MeOCO -, as the groups it may
+ * be, their SMILES, the likeliest first: what comes first, groups, H and halogens, hangs on the first atom after it (or it is that atom: CH3O) - and so does
+ * `head`, a group's SMILES, where one stands before the text. An =O is tried before an O of the chain, so PhSO is a sulfoxide first
+ * and a sulfenate after. None where it reads as none so: MeO2C, its O2 no peroxide, is written turned round, unit by unit.
+ */
+export function chainsInward(label: string, groups: GroupsAt, head?: string): string[] {
+  if (/[+\u2212\u00b7\s]/.test(label) || /(?<![A-Za-z])-|-(?![A-Za-z(])/.test(label)) return [];
+  const heads: string[] = head ? [head] : [];
+  let at = 0;
+  // (what parentheses hold before the first atom is written so too: the (EtO)2 of (EtO)2P)
+  while (label[at] === "(") {
+    const m = /^\(([^()]+)\)(\d?)/.exec(label.slice(at));
+    const alone = m && (groups.at(m[1], 0) === m[1] ? groups.smiles(m[1]) : chainsInward(m[1], groups)[0]);
+    if (!m || !alone) return [];
+    for (let n = 0; n < Number(m[2] || 1); n++) heads.push(alone);
+    at += m[0].length;
+  }
+  const items = itemsOf(label.slice(at), groups);
+  if (!items) return [];
+  // (one group and nothing else is that group: SCN on a bond's left, an isothiocyanate)
+  if (items.length === 1 && items[0].kind === "group" && !heads.length) return [items[0].smiles];
+  const r: Read = { atoms: [], bonds: [], groups: [], at: 0 };
+  const hangs = (it: Item): it is Extract<Item, { kind: "element" }> => it.kind === "element" && (it.el === "H" || HANGING.has(it.el));
+  const first = items.findIndex((it) => it.kind !== "group" && !hangs(it));
+  const start = items[first];
+  if (start?.kind !== "element") return [];
+  // (a count of O or of S before anything else is on what follows it: O2N)
+  if (OXO.has(start.el) && start.of > 1) return [];
+  r.atoms.push({ el: start.el, hs: 0, used: heads.length });
+  heads.forEach((smiles) => r.groups.push({ on: 0, smiles }));
+  for (const it of items.slice(0, first)) {
+    r.atoms[0].used += 1;
+    if (it.kind === "group") r.groups.push({ on: 0, smiles: it.smiles });
+    else if (hangs(it) && it.el === "H") r.atoms[0].hs += 1;
+    else if (hangs(it)) r.bonds.push({ a: 0, b: r.atoms.push({ el: it.el, hs: 0, used: 1 }) - 1, order: 1 });
+  }
+  const out = new Set<string>();
+  readOn(items, first + 1, r, {
+    open: true,
+    end: (read) => {
+      if (read.atoms.every((_, i) => closed(read, i, i === read.at ? 1 : 0)) && linkedAsWritten(read)) out.add("*" + smilesOf(read, read.at, -1));
+      return false;
+    },
+  });
+  return [...out];
 }
 
 /** The SMILES of the chain from atom `i`, come to from `from`: bracket atoms with their H, groups as branches. */
