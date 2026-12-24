@@ -18,7 +18,10 @@ import { tubeAlong, unitCylinder, unitRing, unitSphere, type Shape as Solid } fr
 import type { Mesh } from "../utils/isosurface";
 import { bentPieces } from "../utils/stickBend";
 import { ribbonMesh } from "../utils/ribbon";
-import { withCentres, bondLines, bondsAt, frameBondsOf, frameOf, heightOf, linesOf, lookOf, magnifiedOf, solidOf, WORLD_PER_ANGSTROM } from "../utils/molecule3d";
+import { memberStyle, paled, paledPoints } from "../utils/memberLook";
+import { framesThrough, laidWith, placesAmong } from "../utils/superposition3d";
+import { ALIKE } from "../utils/together3d";
+import { withCentres, bondLines, bondsAt, frameBondsOf, frameOf, heightOf, linesOf, lookOf, magnifiedOf, placesOf, solidOf, WORLD_PER_ANGSTROM } from "../utils/molecule3d";
 import { VIBRATION_PERIOD, vibrationOffsets } from "../utils/vibration3d";
 import { MEASURE_FAN_OPACITY, MEASURE_RADIUS, measureMarks, piecesOf } from "../utils/measure3d";
 import { COLORS } from "../../../theme/colors";
@@ -122,7 +125,23 @@ const RATIOS: Record<Exclude<Shape, "fit">, number> = { "16:9": 16 / 9, "4:3": 4
  * one into the next (or, of a conformer set, one after another), or
  * swinging in its vibration - and its turn.
  */
-type Sample = { places: Float32Array; turn: THREE.Quaternion; presence: Float32Array | null };
+type Sample = { places: Float32Array; turn: THREE.Quaternion; presence: Float32Array | null; /** Where its centre is, where that moves too: one of several superposed, turning about the first of them, or laid on it anew at each moment. */ at?: Vec3 };
+
+/** Which two of its `of` frames a molecule is between at frame `s` of a film of `count` through them, and how far from the one to the other. Conformers are shown one after another: none is a step on the way to the next. */
+function framesAt(m: Pick<Carried3D, "conformerSet">, of: number, s: number, count: number): { from: number; to: number; w: number } {
+  if (m.conformerSet) {
+    const f = Math.min(of - 1, Math.floor((s * of) / count));
+    return { from: f, to: f, w: 0 };
+  }
+  const at = (count > 1 ? s / (count - 1) : 0) * (of - 1);
+  const from = Math.floor(at);
+  return { from, to: Math.min(of - 1, from + 1), w: at - from };
+}
+
+/** One of `frames` blended into another, as `framesAt` says; the very frame, at one. */
+function blended<F extends { [i: number]: number; map(by: (x: number, i: number) => number): F }>(frames: readonly F[], { from, to, w }: ReturnType<typeof framesAt>): F {
+  return w === 0 ? frames[from] : frames[from].map((x, i) => x + (frames[to][i] - x) * w);
+}
 
 /** Whether a see-through look's sticks stop at the balls' surfaces: where the look - or the choice - says so. */
 export function sticksStopped(ask: Pick<RenderAsk, "finish">): boolean {
@@ -239,11 +258,28 @@ export function renderScene(shown: readonly Shown3D[], style: Style3D, ask: Rend
 
   // (the fewest frames a moving ribbon is written at: every one, or every so many)
   let ribbonEvery = 1;
+  const carried = shown.map((x) => x.m);
+  // superposed structures in a film through their frames: laid on the first anew at each moment, by where their atoms are then, as the
+  // page lays them in each frame shown. Each one's frames, of a superposition any of which has several; and where each stands, by moment
+  const through = carried.map((m) => (film && motion === "frames" && laidWith(carried, m).some((x) => x.frames?.length) ? framesThrough(m) : null));
+  const laidAt = !through.some(Boolean)
+    ? null
+    : Array.from({ length: count }, (_, s) =>
+        placesAmong(
+          carried.map((m, i) => (through[i] ? { ...m, frames: [blended(through[i], framesAt(m, through[i].length, s, count))] } : m)),
+          through.map(() => 1),
+        ),
+      );
   for (const [mi, { m, surfaces, move }] of shown.entries()) {
     const molecule = { ...m, id: 0 } as Molecule3D;
     const solid = solidOf(molecule, style);
     const look = lookOf(molecule);
-    const drawn = style[look];
+    // (one of several superposed: in its own colour - or, told apart from the first by paleness, in its colours paler)
+    const own = memberStyle(style, m);
+    const drawn = own[look];
+    const laid = laidWith(carried, m);
+    const pale = !!m.superposed?.pale && laid.length > 0 && laid[0] !== m;
+    const inked = (colour: string) => (pale ? paled(colour, ALIKE) : colour);
     const radii = solid.radii[look];
     const left = solid.hidden[look];
     const n = m.atoms.length;
@@ -251,6 +287,11 @@ export function renderScene(shown: readonly Shown3D[], style: Style3D, ask: Rend
     // where it stands: on the page, as high as it stands, turned as it is
     const centre: Vec3 = [m.at.x / k, m.at.y / k, heightOf(molecule, solid, look) / k];
     const turned = m.turn ? new THREE.Quaternion(...m.turn) : new THREE.Quaternion();
+    // what a film turns it about: its centre - superposed, the first's, all of them one body
+    const from = (laid[0] ?? m).at;
+    const pivot: Vec3 = laid.length ? [from.x / k, from.y / k, (from.z ?? 0) / k] : centre;
+    const off = new THREE.Vector3(centre[0] - pivot[0], centre[1] - pivot[1], centre[2] - pivot[2]);
+    const goesRound = film && motion === "turn" && off.lengthSq() > 1e-12;
     // its bonds: those any frame has, where they come and go frame by frame (each frame's say which), less those to an atom left out
     const fb = frameBondsOf(molecule);
     // (and its sticks to ring centres, after them: withCentres)
@@ -259,38 +300,39 @@ export function renderScene(shown: readonly Shown3D[], style: Style3D, ask: Rend
     const bonds = all.filter((_, i) => keep[i]);
     const presenceAt = (f: number) => (fb ? Float32Array.from(fb.present[f].filter((_, i) => keep[i])) : null);
     const bondR = bondRadiusOf(drawn);
-    const frames = solid.frames.map((f) => Float32Array.from(f, (x) => x / k));
+    const frames = (through[mi]?.map((f) => placesOf(f, n)) ?? solid.frames).map((f) => Float32Array.from(f, (x) => x / k));
+    // (laid on the first: where that goes, and its own atoms do, there and so turned)
+    const follows = !!laidAt && laid.length > 0 && laid[0] !== m;
+    const stands = (s: number): Pick<Sample, "turn" | "at"> => {
+      if (!follows) return { turn: turned };
+      const { at, turn } = laidAt[s].get(mi)!;
+      return { turn: new THREE.Quaternion(...turn), at: [at.x / k, at.y / k, (at.z ?? 0) / k] };
+    };
     const moving = film && motion === "frames" && frames.length > 1;
     const swinging = film && motion === "vibration" && move?.length === 3 * n;
     const turning = film && motion === "turn";
 
     const sampleAt = (s: number): Sample => {
-      const u = count > 1 ? s / (count - 1) : 0;
       if (turning) {
         const spin = new THREE.Quaternion().setFromAxisAngle(up, turnAt(s, count, ask.mode));
-        return { places: frames[shownFrame], turn: spin.multiply(turned), presence: presenceAt(shownFrame) };
+        const at = goesRound ? off.clone().applyQuaternion(spin) : null;
+        return {
+          places: frames[shownFrame],
+          turn: spin.multiply(turned),
+          presence: presenceAt(shownFrame),
+          ...(at ? { at: [pivot[0] + at.x, pivot[1] + at.y, pivot[2] + at.z] as Vec3 } : {}),
+        };
       }
       if (moving) {
-        const last = frames.length - 1;
-        if (m.conformerSet) {
-          // (conformers one after another: none is a step on the way to the next)
-          const f = Math.min(last, Math.floor((s * frames.length) / count));
-          return { places: frames[f], turn: turned, presence: presenceAt(f) };
-        }
-        const at = u * last;
-        const f0 = Math.floor(at);
-        const f1 = Math.min(last, f0 + 1);
-        const w = at - f0;
-        const places = frames[f0].map((x, i) => x + (frames[f1][i] - x) * w);
-        const p0 = presenceAt(f0);
-        const p1 = presenceAt(f1);
-        return { places, turn: turned, presence: p0 && p1 ? p0.map((x, i) => x + (p1[i] - x) * w) : null };
+        const now = framesAt(m, frames.length, s, count);
+        const [p0, p1] = [presenceAt(now.from), presenceAt(now.to)];
+        return { places: blended(frames, now), ...stands(s), presence: p0 && p1 ? blended([p0, p1], { from: 0, to: 1, w: now.w }) : null };
       }
       if (swinging) {
         const offsets = vibrationOffsets(move!, Math.sin((2 * Math.PI * s * (1 / fps)) / VIBRATION_PERIOD));
         return { places: frames[shownFrame].map((x, i) => x + offsets[i] / k), turn: turned, presence: presenceAt(shownFrame) };
       }
-      return { places: frames[shownFrame], turn: turned, presence: presenceAt(shownFrame) };
+      return { places: frames[shownFrame], ...stands(s), presence: presenceAt(shownFrame) };
     };
     const samples = Array.from({ length: count }, (_, s) => sampleAt(s));
     const animated = moving || swinging;
@@ -301,10 +343,19 @@ export function renderScene(shown: readonly Shown3D[], style: Style3D, ask: Rend
     // (tagged, as its atoms and bonds are below, so that a renderer finds Meno's molecule in the scene as drawn: which molecule,
     // and its bonds - the atoms at their ends, their order, and a stick to a ring's centre the ring's atoms - docs/RENDER.md)
     const tagged = bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order, ...(b.endpoints?.length ? { centre: [...b.endpoints] } : {}) }));
-    nodes.push({ name: m.name ?? "Molecule", translation: centre, rotation: quat(samples[0].turn), ...(mag !== 1 ? { scale: [mag, mag, mag] as Vec3 } : {}), children: [], extras: { meno: { molecule: mi, bonds: tagged } } });
+    nodes.push({ name: m.name ?? "Molecule", translation: samples[0].at ?? centre, rotation: quat(samples[0].turn), ...(mag !== 1 ? { scale: [mag, mag, mag] as Vec3 } : {}), children: [], extras: { meno: { molecule: mi, bonds: tagged } } });
     roots.push(root);
     const children = nodes[root].children!;
-    if (turning) channels.push({ node: root, path: "rotation", values: continuous(samples.map((x) => x.turn)) });
+    if (turning || follows) channels.push({ node: root, path: "rotation", values: continuous(samples.map((x) => x.turn)) });
+    if (goesRound || follows) channels.push({ node: root, path: "translation", values: Float32Array.from(samples.flatMap((x) => x.at ?? centre)) });
+
+    /** Counts what moves with the molecule as one, given by its points: as far as it reaches from the centre, whichever way that is turned, wherever that goes. */
+    const reachMoved = (positions: ArrayLike<number>) => {
+      let most = 0;
+      for (let i = 0; i < positions.length; i += 3) most = Math.max(most, Math.hypot(positions[i], positions[i + 1], positions[i + 2]));
+      if (turning) reach(pivot[0], pivot[1], pivot[2], off.length() + most * mag);
+      else for (const [x, y, z] of samples.map((s) => s.at ?? centre)) reach(x, y, z, most * mag);
+    };
 
     // each atom drawn: a ball of its radius, placed
     for (let i = 0; i < n; i++) {
@@ -312,12 +363,13 @@ export function renderScene(shown: readonly Shown3D[], style: Style3D, ask: Rend
       const r = radii[i] / k;
       const node = nodes.length;
       const p0 = samples[0].places;
-      nodes.push({ mesh: shapeIn("ball", material(atomColour(m.atoms[i].el, drawn), drawn)), translation: [p0[3 * i], p0[3 * i + 1], p0[3 * i + 2]], scale: [r, r, r], extras: { meno: { atom: i, element: m.atoms[i].el } } });
+      nodes.push({ mesh: shapeIn("ball", material(inked(atomColour(m.atoms[i].el, drawn)), drawn)), translation: [p0[3 * i], p0[3 * i + 1], p0[3 * i + 2]], scale: [r, r, r], extras: { meno: { atom: i, element: m.atoms[i].el } } });
       children.push(node);
       if (animated) channels.push({ node, path: "translation", values: Float32Array.from(samples.flatMap((x) => [x.places[3 * i], x.places[3 * i + 1], x.places[3 * i + 2]])) });
       for (const x of samples) {
         v.set(x.places[3 * i], x.places[3 * i + 1], x.places[3 * i + 2]).applyQuaternion(x.turn).multiplyScalar(mag);
-        reach(centre[0] + v.x, centre[1] + v.y, centre[2] + v.z, r * mag);
+        const c = x.at ?? centre;
+        reach(c[0] + v.x, c[1] + v.y, c[2] + v.z, r * mag);
       }
     }
 
@@ -400,7 +452,7 @@ export function renderScene(shown: readonly Shown3D[], style: Style3D, ask: Rend
         });
       const strands0 = strandsIn(samples[0]);
       // (each strand's material: the bond colour, or its atom's)
-      const strandMat = strands0.map((st) => material(st.atom < 0 ? drawn.bondColor : atomColour(m.atoms[st.atom].el, drawn), drawn));
+      const strandMat = strands0.map((st) => material(inked(st.atom < 0 ? drawn.bondColor : atomColour(m.atoms[st.atom].el, drawn)), drawn));
       const piecesAt = (x: Sample) =>
         strandsIn(x).flatMap((st) =>
           st.pieces.map((l) => {
@@ -463,19 +515,19 @@ export function renderScene(shown: readonly Shown3D[], style: Style3D, ask: Rend
       const mat = kept(`ribbon ${made} ${drawn.roughness} ${drawn.metalness}`, () => ({ ...moleculeMaterial("#ffffff", drawn, made), name: `ribbon ${made}` }));
       const ribbonOf = (x: Sample) => {
         // (ribbonMesh sizes the ribbon in its places' units to the ångström: here ångströms)
-        const r = ribbonMesh(x.places, runs, bp, style.ribbonColours, 1, 1, through);
+        const r = ribbonMesh(x.places, runs, bp, own.ribbonColours, 1, 1, through);
+        if (pale) paledPoints(r.colours, ALIKE);
         const at = meshes.length;
         meshes.push({ name: `ribbon ${materials[mat].name}`, positions: r.positions, normals: r.normals, indices: r.indices, ...(plain ? {} : { colours: rgba(r.colours) }), material: mat });
         // (as far as it reaches: turning, from the molecule's centre whichever way it is turned; else turned as it is)
-        if (turning) {
-          let most = 0;
-          for (let i = 0; i < r.positions.length; i += 3) most = Math.max(most, Math.hypot(r.positions[i], r.positions[i + 1], r.positions[i + 2]));
-          reach(centre[0], centre[1], centre[2], most * mag);
-        } else
+        if (turning || (follows && !animated)) reachMoved(r.positions);
+        else {
+          const c = x.at ?? centre;
           for (let i = 0; i < r.positions.length; i += 3) {
             v.set(r.positions[i], r.positions[i + 1], r.positions[i + 2]).applyQuaternion(x.turn).multiplyScalar(mag);
-            reach(centre[0] + v.x, centre[1] + v.y, centre[2] + v.z, 0);
+            reach(c[0] + v.x, c[1] + v.y, c[2] + v.z, 0);
           }
+        }
         return { mesh: at, points: r.positions.length / 3 };
       };
       if (!animated) {
@@ -526,7 +578,8 @@ export function renderScene(shown: readonly Shown3D[], style: Style3D, ask: Rend
         meshes.push({ name, positions: shape.positions, normals: shape.normals, indices: shape.indices, material: mat });
         for (let i = 0; i < shape.positions.length; i += 3) {
           v.set(shape.positions[i], shape.positions[i + 1], shape.positions[i + 2]).applyQuaternion(x.turn).multiplyScalar(mag);
-          reach(centre[0] + v.x, centre[1] + v.y, centre[2] + v.z, 0);
+          const c = x.at ?? centre;
+          reach(c[0] + v.x, c[1] + v.y, c[2] + v.z, 0);
         }
         return at;
       };
@@ -564,11 +617,8 @@ export function renderScene(shown: readonly Shown3D[], style: Style3D, ask: Rend
         nodes.push({ mesh: meshes.length - 1 });
         children.push(node);
         // (turning, as far as it reaches from the molecule's centre, whichever way it is turned)
-        if (turning) {
-          let most = 0;
-          for (let i = 0; i < positions.length; i += 3) most = Math.max(most, Math.hypot(positions[i], positions[i + 1], positions[i + 2]));
-          reach(centre[0], centre[1], centre[2], most * mag);
-        } else
+        if (turning || follows) reachMoved(positions);
+        else
           for (let i = 0; i < positions.length; i += 3) {
             v.set(positions[i], positions[i + 1], positions[i + 2]).applyQuaternion(samples[0].turn).multiplyScalar(mag);
             reach(centre[0] + v.x, centre[1] + v.y, centre[2] + v.z, 0);

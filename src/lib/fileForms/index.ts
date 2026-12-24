@@ -12,6 +12,7 @@ import { arrangementsUntold, savedUnmarked } from "./arrangementsUntold";
 import { cageCentresMarked } from "./cageCentresMarked";
 import { conversationToolsAsOneTable } from "./conversationToolsAsOneTable";
 import { electronsAsRelations } from "./electronsAsRelations";
+import { mapsOfEarlierForm } from "./mapsOfEarlierForm";
 import { numbersAsKinds } from "./numbersAsKinds";
 import { setsFoundFromFrames } from "./setsFoundFromFrames";
 
@@ -38,12 +39,14 @@ const FORMS: Record<SavedKind, { first: number; converters: readonly Converter[]
     // 3 to 4: a conversation's tools as one table of seven; 4 to 5: atom numbers as kinds - a drawn atom's map number shown, a map
     // number a plain number; 5 to 6: a cage's stereocentre on a ring that looks flat, with its wedge or hashes;
     // 6 to 7: what the file leaves unsaid of the arrangement round a main-group atom of six bonds, and round a square-planar metal with an H
-    // drawn on it, said to be so (a file of form 2 or before marked none of those it drew: said as it leaves that form)
-    converters: [setsFoundFromFrames, electronsMarked, conversationToolsAsOneTable, numbersAsKinds, cageCentresMarked, arrangementsUntold],
+    // drawn on it, said to be so (a file of form 2 or before marked none of those it drew: said as it leaves that form); 7 to 8: each
+    // arrow's atom map of its own structures
+    converters: [setsFoundFromFrames, electronsMarked, conversationToolsAsOneTable, numbersAsKinds, cageCentresMarked, arrangementsUntold, mapsOfEarlierForm],
   },
   // 1 to 2: electron-pushing arrows as relations; 2 to 3: atom numbers as kinds; 3 to 4: a cage's stereocentre on a ring that looks flat,
-  // with its wedge or hashes; 4 to 5: what it leaves unsaid of the arrangement round such a centre
-  [RECORD]: { first: 1, converters: [electronsMarked, numbersAsKinds, cageCentresMarked, arrangementsUntold] },
+  // with its wedge or hashes; 4 to 5: what it leaves unsaid of the arrangement round such a centre; 5 to 6: each arrow's atom map of its
+  // own structures
+  [RECORD]: { first: 1, converters: [electronsMarked, numbersAsKinds, cageCentresMarked, arrangementsUntold, mapsOfEarlierForm] },
 };
 
 /** The electron-pushing arrows as relations, and what no Meno of that form marked said so. */

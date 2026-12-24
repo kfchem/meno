@@ -1,0 +1,218 @@
+/**
+ * The app's shell (App) and how a tab, and the window, are left
+ * (ui/views/leaving): what the window's own closing, a tab's × and the
+ * question itself hand over to that, and what of it is drawn. All the shell
+ * draws besides is left out here.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as THREE from "three";
+import { act } from "react";
+import { createRoot, extend } from "@react-three/fiber";
+import App from "./App";
+import type { DocumentStore } from "./lib/doc";
+import { beingWritten } from "./lib/doc/beingWritten";
+import type { TabsController } from "./ui/layouts/TopBar";
+import type { LeavingAsked } from "./ui/views/leaving";
+
+// (the shell as its parts have it: the tabs' controller, the tabs and their documents, the question drawn; the window's own closing; and how it came out)
+const app = vi.hoisted(() => ({
+  ctl: null as unknown,
+  deck: null as null | { tabs: Record<string, unknown>; getDocument: (tab: unknown) => unknown },
+  drawn: null as unknown,
+  /** How many questions came, each of its own. */
+  came: 0,
+  /** What is said at the window's edge. */
+  said: null as unknown,
+  closeRequested: null as null | ((e: { preventDefault: () => void }) => void),
+  left: [] as string[],
+}));
+// (Meno's back end has nothing to say: no page before this one that stopped, Meno not started from inside another app, no file opened, no plugin set up)
+vi.mock("@tauri-apps/api/core", async (real) => ({
+  ...(await real<object>()),
+  isTauri: () => true,
+  invoke: async (what: string) => (what.startsWith("page_came_back") ? null : what === "kept_apart" ? false : []),
+}));
+vi.mock("./lib/net/network", async (real) => ({ ...(await real<object>()), startNetwork: async () => undefined, applyNetworkSettings: async () => undefined }));
+vi.mock("@tauri-apps/api/event", async (real) => ({ ...(await real<object>()), listen: async () => () => undefined }));
+vi.mock("@tauri-apps/api/window", async (real) => ({
+  ...(await real<object>()),
+  getCurrentWindow: () => ({ onCloseRequested: async (asked: typeof app.closeRequested) => ((app.closeRequested = asked), () => undefined), close: async () => undefined }),
+}));
+vi.mock("./lib/update", async (real) => ({ ...(await real<object>()), windowLeft: async (how: string) => void app.left.push(how), startUpdates: () => () => undefined }));
+// (nothing eases away here: gone as it is gone)
+vi.mock("motion/react", async (real) => {
+  const { useEffect } = await import("react");
+  type Drawn = { key?: string; props: { children: [{ props: { children: unknown } }] } } | null | false;
+  function AnimatePresence({ children }: { children: Drawn | Drawn[] }) {
+    const notice = [children].flat().find((c) => c && c.key === "notice");
+    const said = notice ? notice.props.children[0].props.children : null;
+    useEffect(() => {
+      if (!said) return;
+      app.said = said;
+      return () => void (app.said = null);
+    }, [said]);
+    return children;
+  }
+  return { ...(await real<object>()), AnimatePresence };
+});
+const none = vi.hoisted(() => async () => ({ default: () => null }));
+vi.mock("./ui/layouts/TopBar", () => ({ default: ({ ctl }: { ctl: unknown }) => ((app.ctl = ctl), null) }));
+vi.mock("./ui/views", async (real) => ({ ...(await real<object>()), Deck: (deck: NonNullable<typeof app.deck>) => ((app.deck = deck), null) }));
+vi.mock("./ui/layouts/QuestionLayer", () => ({ default: ({ children }: { children: unknown }) => children }));
+vi.mock("./ui/layouts/ConfirmDiscard", async () => {
+  const { useEffect } = await import("react");
+  function Asked(asked: object) {
+    useEffect(() => void app.came++, []);
+    useEffect(() => {
+      app.drawn = asked;
+      return () => void (app.drawn = null);
+    });
+    return null;
+  }
+  return { default: Asked };
+});
+vi.mock("./ui/network/NetworkToasts", none);
+vi.mock("./ui/network/ConsentDialog", none);
+vi.mock("./ui/network/FirstSetUpCard", none);
+vi.mock("./ui/network/UpdateNotice", none);
+vi.mock("./ui/guide/GuideCard", none);
+vi.mock("./ui/features/TextEditor/TextMenuHost", none);
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+// (what the shell itself draws besides: its own boxes, and what it says at the window's edge)
+extend({ Div: THREE.Group, Input: THREE.Group, Span: THREE.Group, Button: THREE.Group } as never);
+
+const canvas = () => ({ style: {}, width: 800, height: 600, addEventListener: () => undefined, removeEventListener: () => undefined }) as unknown as HTMLCanvasElement;
+const nothing = { render: () => {}, setPixelRatio: () => {}, setSize: () => {}, getPixelRatio: () => 1, shadowMap: {}, xr: { addEventListener: () => {}, removeEventListener: () => {}, setAnimationLoop: () => {} } };
+
+/** Meno's window, as the chemist has it. */
+async function shell() {
+  const at = canvas();
+  const root = createRoot(at);
+  await act(async () => {
+    await root.configure({ gl: { ...nothing, domElement: at } as never, size: { width: 800, height: 600, top: 0, left: 0 }, frameloop: "never" });
+    root.render(<App />);
+  });
+  unmount = () => act(async () => root.unmount());
+  const ctl = () => app.ctl as TabsController;
+  const docOf = (id: string) => app.deck!.getDocument(app.deck!.tabs[id]) as DocumentStore<Record<string, unknown>>;
+  return {
+    ctl,
+    docOf,
+    asked: () => app.drawn as LeavingAsked | null,
+    /** The window asked to close, by any way there is: whether it was kept from closing by itself. */
+    closes: async () => {
+      let kept = false;
+      await act(async () => app.closeRequested!({ preventDefault: () => void (kept = true) }));
+      return kept;
+    },
+    changes: (id: string) => act(async () => void docOf(id).edit("draw", (d) => ({ ...d, captions: [{}] }))),
+    does: (what: () => unknown) => act(async () => void what()),
+    waits: (ms: number) => act(async () => void (await new Promise((r) => setTimeout(r, ms)))),
+  };
+}
+
+/** A file being written, till told how it ends. */
+async function writing(path: string, tab?: string) {
+  let end!: (ok: boolean) => void;
+  let over: Promise<unknown> = Promise.resolve();
+  await act(async () => void (over = beingWritten(path, () => new Promise<boolean>((y, n) => (end = (ok) => (ok ? y(true) : n(new Error("made up: the disk is full"))))), tab).catch(() => false)));
+  return (ok = true) => act(async () => (end(ok), void (await over)));
+}
+
+let unmount: () => Promise<void>;
+beforeEach(() => {
+  vi.stubGlobal("window", Object.assign(new EventTarget(), { setTimeout, clearTimeout }));
+  vi.stubGlobal("document", Object.assign(new EventTarget(), { visibilityState: "visible", body: {}, documentElement: { style: {} } }));
+});
+afterEach(async () => {
+  await unmount();
+  app.left.length = 0;
+  vi.unstubAllGlobals();
+});
+
+describe("the app's shell, left", () => {
+  it("has the window's closing asked about, waited for and ended as ui/views/leaving has it, what is asked drawn as it stands", async () => {
+    const w = await shell();
+    expect([await w.closes(), app.left, w.asked()]).toEqual([true, ["none"], null]);
+    const [id] = w.ctl().tabOrder;
+    await w.changes(id);
+    const ended = await writing("C:/w/Large.meno");
+    await w.closes();
+    expect(app.left).toEqual(["none"]);
+    expect([w.asked()!.title, w.asked()!.message]).toEqual([
+      "Close Meno?",
+      "Some tabs have changes that have not been saved. Closing the window throws them away. Large.meno is still being saved: Meno closes once it is.",
+    ]);
+    // (what is being written, as it changes; and, not written, a question of its own)
+    const [figure, came] = [await writing("C:/w/figure.png"), app.came];
+    expect(w.asked()!.message).toMatch(/2 files are still being saved: Meno closes once they are\.$/);
+    expect(app.came).toBe(came);
+    await figure(false);
+    expect([app.came, w.asked()!.message]).toEqual([came + 1, expect.stringMatching(/^figure\.png was not saved\. Some tabs have changes .* Large\.meno is still being saved: Meno closes once it is\.$/)]);
+    await w.does(w.asked()!.onCancel);
+    expect([w.asked(), app.left]).toEqual([null, ["none", "cancelled"]]);
+    await w.closes();
+    await w.does(w.asked()!.onDiscard);
+    await w.waits(450);
+    expect(w.asked()!.title).toBe("Closing once Large.meno is saved");
+    await ended(false);
+    await w.waits(20);
+    // (not one of a tab's: said at the window's edge)
+    expect([w.asked(), app.left, app.said]).toEqual([null, ["none", "cancelled", "unsaved"], expect.stringMatching(/Meno is still open: Large\.meno was not saved\.$/)]);
+  });
+
+  it("asks once more about what is changed while Meno waits for a file, and about nothing else", async () => {
+    const w = await shell();
+    const [id] = w.ctl().tabOrder;
+    await w.changes(id);
+    let ended = await writing("C:/w/Large.meno");
+    await w.closes();
+    await w.does(w.asked()!.onDiscard);
+    await w.changes(id);
+    await ended();
+    await w.waits(20);
+    expect([w.asked()?.title, app.left]).toEqual(["Close Meno?", []]);
+    ended = await writing("C:/w/Large.meno");
+    await w.does(w.asked()!.onDiscard);
+    await ended();
+    await w.waits(20);
+    expect([w.asked(), app.left]).toEqual([null, ["discarded"]]);
+  });
+
+  it("has a tab's × as ui/views/leaving has it: its changes asked about, and the last tab's the window's where a file is being written", async () => {
+    const w = await shell();
+    const [first] = w.ctl().tabOrder;
+    await w.does(() => w.ctl().add());
+    const second = w.ctl().tabOrder.find((id) => id !== first)!;
+    await w.changes(second);
+    await w.does(() => w.ctl().select(first));
+    await w.does(() => w.ctl().close(second));
+    expect(w.asked()!.title).toMatch(/^Close "/);
+    await w.does(w.asked()!.onCancel);
+    expect([w.asked(), w.ctl().tabOrder.length, app.left]).toEqual([null, 2, []]);
+    await w.does(() => w.ctl().close(second));
+    await w.does(w.asked()!.onDiscard);
+    expect([w.asked(), w.ctl().tabOrder]).toEqual([null, [first]]);
+    const ended = await writing("C:/w/Large.meno");
+    await w.does(() => w.ctl().close(first));
+    await w.waits(450);
+    expect([w.asked()!.title, w.ctl().tabOrder, app.left]).toEqual(["Closing once Large.meno is saved", [first], []]);
+    await ended();
+    await w.waits(20);
+    expect([w.asked(), app.left]).toEqual([null, ["none"]]);
+  });
+
+  it("brings in front the tab whose save was not written", async () => {
+    const w = await shell();
+    const [first] = w.ctl().tabOrder;
+    await w.does(() => w.ctl().add());
+    expect(w.ctl().activeId).not.toBe(first);
+    const ended = await writing("C:/w/Large.meno", first);
+    await w.closes();
+    await ended(false);
+    await w.waits(20);
+    expect([w.ctl().activeId, app.left]).toEqual([first, ["unsaved"]]);
+  });
+});

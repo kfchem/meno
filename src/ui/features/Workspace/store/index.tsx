@@ -21,6 +21,7 @@ import type { StructureMap } from "../chem/structureMaps";
 import { createModelSlice } from "./slices/modelSlice";
 import { createSelectionSlice } from "./slices/selectionSlice";
 import { oneSelection } from "./oneSelection";
+import { superposedAsOne } from "./superposedAsOne";
 import { markOfKey } from "../utils/markPlaces";
 import { selectionFollowed } from "../utils/selection";
 import { createHoverSlice } from "./slices/hoverSlice";
@@ -356,8 +357,8 @@ function trialOf(doc: DocumentStore<WorkspaceDocument>, view: View3D): Trial {
 export function createEditorStore(
   doc: DocumentStore<WorkspaceDocument>,
 ): EditorStore {
-  // (one selection on the page, whatever changes it: ./oneSelection)
-  const store = create<EditorState>()(oneSelection((set, get) => ({
+  // (one selection on the page, whatever changes it: ./oneSelection; and structures laid on each other standing as one: ./superposedAsOne)
+  const store = create<EditorState>()(superposedAsOne(oneSelection((set, get) => ({
     // Document state, mirrored. Never written directly: the slices edit the
     // document and the subscription below brings the change back here.
     ...mirrorOf(doc.getState(), NO_RECORDS),
@@ -530,7 +531,7 @@ export function createEditorStore(
     ...createConversationsSlice(doc, set, get, trialOf),
     ...createInksSlice(doc, set),
     ...createRecordsSlice(doc, set, get),
-  })));
+  }))));
 
   return store;
 }

@@ -125,8 +125,11 @@ export type Scene3D = {
   /** A surface's colours (an orbital's, a density's): an orbital's positive phase - a density's one - and its negative one. */
   surfacePlus: string;
   surfaceMinus: string;
-  /** A ribbon's colours: by its helices and strands, by its chain, or along its sequence from start to end. */
-  ribbonColours: "structure" | "chain" | "sequence";
+  /**
+   * A ribbon's colours: by its helices and strands, by its chain, or along its sequence from start to end - or one colour, as a structure
+   * is drawn that is told by it from those it is superposed with (utils/memberLook): never chosen of a style, nor saved with one.
+   */
+  ribbonColours: "structure" | "chain" | "sequence" | `#${string}`;
 };
 
 /** Which of its two styles a molecule is drawn in. */

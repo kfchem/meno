@@ -1506,6 +1506,16 @@ describe("the mark of a double bond a move left in line", () => {
     const p = page(model);
     p.g().moveAtoms([home], "home");
     expect(markOf(p.model(), bond.id)).toEqual(read);
+    // (another structure cleaned up, which puts the marks that stood on what is laid out anew: both stay as they were)
+    const beside = page({
+      atoms: [...model.atoms, { id: 900, el: "C", x: 60, y: 60, r: 0 }, { id: 901, el: "C", x: 61, y: 60, r: 0 }, { id: 902, el: "C", x: 62, y: 60.1, r: 0 }] as Model["atoms"],
+      bonds: [...model.bonds, { id: 910, a: 900, b: 901, order: 1 }, { id: 911, a: 901, b: 902, order: 1 }] as Model["bonds"],
+    });
+    const before = beside.model();
+    await cleanUp(beside.store, [900, 901, 902], CLEAN_UP_DEFAULTS);
+    expect(beside.model()).not.toBe(before);
+    expect(markOf(beside.model(), bond.id)).toEqual(markOf(model, bond.id));
+    saysNeither({ atoms: beside.model().atoms.filter((a) => a.id < 900), bonds: beside.model().bonds.filter((b) => b.id < 900) }, bond.id, "another cleaned up");
   });
 
   it("goes with a copy and with the page's own file, which it leaves readable as before, and into no file of another program", async () => {

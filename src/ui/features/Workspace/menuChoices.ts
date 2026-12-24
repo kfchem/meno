@@ -172,6 +172,15 @@ export function cycleGapChoice(cycle: { gap: number; setGap: (gap: number) => vo
   return { name: "Arrows", now: nowOf(options, ""), options };
 }
 
+/** What superposed structures are told apart by, besides the first of them, which is as it is by itself (docs/WORKSPACE.md, *Superposition*): each its own colour, or all but the first paler. */
+export function toldApartChoice(superposition: { pale: boolean; onPale: (pale: boolean) => void }): ChoiceSet {
+  const options = [
+    { name: "Colour", on: !superposition.pale, pick: () => superposition.onPale(false) },
+    { name: "Paleness", on: superposition.pale, pick: () => superposition.onPale(true) },
+  ];
+  return { name: "Told apart by", now: nowOf(options, ""), options };
+}
+
 /** How large what was right-clicked is shown, its true size among the choices (docs/WORKSPACE.md, *Magnified display*). */
 export function magnifyChoice(magnify: { now: number; set: (k: number) => void }): ChoiceSet {
   const options = [...MAGNIFICATIONS, 1]

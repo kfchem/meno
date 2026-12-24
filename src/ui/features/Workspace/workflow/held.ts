@@ -50,7 +50,7 @@ export function heldOff(doc: WorkspaceDocument, id: number): WorkspaceDocument {
   const held: WorkflowSet = {
     ...rest,
     members: [],
-    ...(molecules.length ? { collection: molecules.map(({ id: _i, at: _a, ...m }) => m), heldIds: molecules.map((m) => m.id) } : {}),
+    ...(molecules.length ? { collection: molecules.map(({ id: _i, at: _a, superposed: _with, ...m }) => m), heldIds: molecules.map((m) => m.id) } : {}),
     ...(drawn.length ? { drawnCollection: [...drawn, ...(set.drawnCollection ?? [])] } : {}),
   };
   return { ...out, sets: (out.sets ?? []).map((b) => (b.id === id ? held : b)) };

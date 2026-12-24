@@ -7,6 +7,7 @@
  * its folders - its settings - through `writeAppFile`, the same way.
  */
 import { invoke } from "@tauri-apps/api/core";
+import { beingWritten } from "../doc/beingWritten";
 import { saveTokenFor } from "../pageBack";
 
 /** A file to be added to a workspace's file from the disk as it is written (src-tauri keptjobs.rs `Appended`) - a job's, or the workspace's own (`media`): from its job's folder, from a workspace's file that holds it (`from`), from an output's own file (`at`), from the PDFs Meno holds (`pdf`), or from where Meno set it down as the page sent it for this save (`staged`). */
@@ -63,7 +64,8 @@ export async function writeDocumentNow(path: string, content: Uint8Array | strin
     headers.appended = String(bytes.length);
     bytes = both;
   }
-  const written = await invoke<{ kept?: string | null; now?: FileNow | null } | null>("write_document", bytes, { headers });
+  // (noted as being written, so that Meno is not closed on it unsaid: lib/doc/closing)
+  const written = await beingWritten(path, () => invoke<{ kept?: string | null; now?: FileNow | null } | null>("write_document", bytes, { headers }));
   return { kept: written?.kept ?? null, now: written?.now ?? null };
 }
 

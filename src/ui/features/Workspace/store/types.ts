@@ -13,6 +13,7 @@ import type { ShowBox } from "../utils/viewShow";
 import type { ChemMarks } from "../chem/marks";
 import type { AtomNumberKind, AtomNumbersShown, NumberText } from "../utils/atomNumbers";
 import type { StructureMap } from "../chem/structureMaps";
+import type { MapsLeft } from "../utils/mapsCopied";
 import type { Relation } from "../../../../lib/chem/relation";
 import type { Ref } from "../../../../lib/chem/reference";
 import type { OrbitalForm } from "../../../../lib/chem/orbitals";
@@ -38,6 +39,8 @@ import type { StyleChoice } from "../../../../lib/chem/style";
 import type { Workspace3D } from "../../../../lib/chem/workspaceStyle3d";
 import type { Role3D } from "../../../../lib/chem/style3d";
 import type { Biopolymer, ChainsChange, ChainsDrawn } from "../../../../lib/chem/biopolymer";
+import type { RigidMove } from "../../../../lib/chem/rigidFit";
+import type { Basis, Superposition } from "../../../../lib/chem/superpose";
 import type { BondChem, ParsedAtom, ParsedBond } from "../../../../lib/chem/molecule";
 import type { Workspace } from "../utils/workspace";
 import type { CalcInfo, Unmarked } from "../../../../lib/calc/output";
@@ -598,6 +601,42 @@ export type Growing3D = { grown: Grown3D; key: string; base: Pick<Molecule3D, "a
  */
 export type Measure3D = { id: number; atoms: number[] };
 /**
+ * What a structure of a superposition holds of it (docs/WORKSPACE.md,
+ * *Superposition*; utils/superposition3d). The structures stay molecules of
+ * their own, and stand and turn as one: where the first of them stands and
+ * how it is turned says where every other does. The RMSD is not kept, being
+ * worked out from the pairs as the structures now are.
+ */
+export type Superposed3D = {
+  /** The superposition, by an id the structures of one share. */
+  id: number;
+  /** Which of its structures this is, counted from 1: the least, the first. */
+  n: number;
+  /** The colour its carbons and its ribbon are drawn in. */
+  colour: string;
+  /** Told apart by strength, not by colour: each in its elements' colours, the first at full strength and the others paler. The same of all of them. */
+  pale?: true;
+  /** What it was laid by; unset, of the one the others were laid on. */
+  fit?: SuperposedFit;
+  /** Without a fit, its move from its own coordinates into those the structures share; unset, none. With one, worked out from its pairs in the frames shown. */
+  move?: RigidMove;
+};
+/** How a structure is laid on another of its superposition (lib/chem/superpose `Superposition`). */
+export type SuperposedFit = {
+  /** The one it is laid on, by its number (`n`). */
+  onto: number;
+  basis: Basis;
+  /** The atoms the RMSD is over: each of this one, and its partner in the other. */
+  pairs: [number, number][];
+  /** Atoms that correspond, but that it is not over. */
+  rest?: [number, number][];
+  /** There were more ways to pair the atoms than were tried. */
+  searched?: false;
+  /** The frames, this one's and the other's, in which the one is the other's mirror image. */
+  mirror?: [number, number];
+  chains?: Omit<NonNullable<Superposition["chains"]>, "all">;
+};
+/**
  * A molecule in 3D, standing on the page: its atoms where its file put
  * them, in ångströms, and its bonds by atom index. How it is turned, and
  * which frame is shown, are the view's (`turns3d`, `frames3d`), not the
@@ -720,6 +759,8 @@ export type Molecule3D = {
    * stack's id; laid out as a grid instead (`spread`), each where it stands.
    */
   stack?: { id: number; spread?: true };
+  /** Laid on others, or having others laid on it: one of the structures of a superposition (`Superposed3D`). */
+  superposed?: Superposed3D;
   /**
    * The drawing it was made from: the drawing's atom each of its atoms is,
    * by id; null, a hydrogen made for it or an atom written out of an
@@ -1343,6 +1384,10 @@ export type Drawn = Model & {
    * (chem/schemeNumbers `file`): its scheme's, worked out on the whole page. Never kept or pasted; where none is given, the map's own alone.
    */
   mapNumbers?: Record<number, number[]>;
+  /** Atom maps between structures carried, each with every structure of it (chem/structureMaps). */
+  structureMaps?: StructureMap[];
+  /** Of what is copied from the page, what atom maps that do not go whole with it put on it (utils/mapsCopied): shown in a picture of it, never kept or pasted. */
+  mapsLeft?: MapsLeft;
   /** Of what is exported, the names of the PDFs on the page, by SHA-256: written with the compounds that came from them (utils/compoundItems). Never kept or pasted. */
   pdfNames?: Record<string, string>;
 };
@@ -1795,6 +1840,15 @@ export type EditorState = {
    * order, a nearer order that could be missed; null, nothing.
    */
   joinAsConformers: (ids: readonly number[], asker?: Asker) => Promise<string | null>;
+  /**
+   * Lays molecules in 3D (`ids`) on one that stays, as one step to undo: worked out off the thread the drawing runs on, and done once
+   * that is, if they are still as they were asked of. Answers why any of them could not be laid, in words, or null.
+   */
+  superpose3d: (stays: number, ids: readonly number[]) => Promise<string | null>;
+  /** Undoes the superposition a molecule is one of: its first where it is, the others beside it, each turned as it is. */
+  separate3d: (id: number) => void;
+  /** Has the structures of the superposition a molecule is one of told apart by strength (`pale`), or by colour. */
+  tellApart3d: (id: number, pale: boolean) => void;
   /** A molecule in 3D switched to its other look - the secondary, or back to the primary - and those selected with it to the same. */
   switchLook3d: (id: number) => void;
   /** A measurement of the atoms and bonds selected in 3D, which are then let go. */
@@ -2823,7 +2877,7 @@ export type EditorState = {
   ) => void;
   endMoveDrag: () => void;
   /** The structure a tab opens with: where its document starts, not an edit. */
-  openModel: (next: Model & Pick<Drawn, "inks" | "slides" | "molecules3d">, scheme?: ImportedScheme) => void;
+  openModel: (next: Model & Pick<Drawn, "inks" | "slides" | "molecules3d" | "structureMaps">, scheme?: ImportedScheme) => void;
   /** Joins what readers reading an output as well have found to each molecule read from it (lib/calc/readings): learnt of the document, not done to it - nothing to undo. */
   joinReadings: () => void;
   /** A file opened over the canvas's contents, as one undo step. */

@@ -11,6 +11,8 @@ import { hasConfiguration, notKept } from "./pageMirror";
 import { drawnFromSmiles } from "./testdata/identityCases";
 
 const NONE = { centres: [], doubles: [] };
+/** Troeger's base's two N, by their place in its drawing below. */
+const BOTH_N = [8, 17].map((i) => ({ of: "atom", atoms: [i] }));
 
 /** Troeger's base drawn, each N's bond to its own ring's CH2 (atoms 8-7 and 17-16, by place) a wedge narrow at the N. */
 function troeger(): Model {
@@ -46,13 +48,16 @@ describe("a configuration asked for or drawn, read back from 3D", () => {
   it("names each N whose sense the 3D does not keep; none where both are kept", () => {
     expect(notKept({ frames: [frame(m, 1)] }, m, NONE)).toEqual([]);
     expect(hasConfiguration({ frames: [frame(m, 1)] }, m, NONE)).toBe(true);
-    expect(notKept({ frames: [frame(m, -1)] }, m, NONE)).toEqual(["N9", "N18"]);
+    expect(notKept({ frames: [frame(m, -1)] }, m, NONE)).toEqual(BOTH_N);
     // (one frame of several that turns them: said all the same)
-    expect(notKept({ frames: [frame(m, 1), frame(m, -1)] }, m, NONE)).toEqual(["N9", "N18"]);
+    expect(notKept({ frames: [frame(m, 1), frame(m, -1)] }, m, NONE)).toEqual(BOTH_N);
   });
 
   it("says it on the structure made, in its Stereo row", () => {
-    expect(notKeptRows({ frames: [frame(m, -1)] }, m, NONE)).toEqual([{ label: "Stereo", text: "configuration at N9, N18 not kept in 3D" }]);
+    expect(notKeptRows({ frames: [frame(m, -1)] }, m, NONE)).toEqual([{ label: "Stereo", text: "configuration at atoms 9 and 18 (atom order) not kept in 3D" }]);
     expect(notKeptRows({ frames: [frame(m, 1)] }, m, NONE)).toEqual([]);
+    // (its map numbers shown on the drawing: the same, the kind of number it is said)
+    const mapped: Model = { ...m, atoms: m.atoms.map((a, i) => ({ ...a, map: 40 - i, numberShown: "map" as const, numberText: { base: String(40 - i) } })) };
+    expect(notKeptRows({ frames: [frame(m, -1)] }, mapped, NONE)[0].text).toBe("configuration at atoms 9 and 18 (atom order) not kept in 3D");
   });
 });

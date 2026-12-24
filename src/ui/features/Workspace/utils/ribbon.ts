@@ -23,8 +23,8 @@ export const RIBBON_SIZE = {
   arrow: 2.6,
 };
 
-/** A ribbon's colours: by its secondary structure, its chain, or along its sequence. */
-export type RibbonColours = "structure" | "chain" | "sequence";
+/** A ribbon's colours: by its secondary structure, its chain, or along its sequence - or one colour (lib/chem/style3d). */
+export type RibbonColours = "structure" | "chain" | "sequence" | `#${string}`;
 
 /** Each kind's colour: muted, as the surfaces' are (lib/chem/style3d). */
 export const STRUCTURE_COLOURS: Record<Structure | "coil", string> = { helix: "#c75a6b", strand: "#e2b04a", coil: "#a8adb3" };
@@ -44,7 +44,7 @@ function coloursOf(bp: Biopolymer, run: ChainRun, by: RibbonColours, chainIndex:
     if (by === "chain") return new THREE.Color(CHAIN_COLOURS[(chainIndex.get(bp.residues[r].chain) ?? 0) % CHAIN_COLOURS.length]);
     // (from blue at its start to red at its end)
     if (by === "sequence") return new THREE.Color().setHSL((2 / 3) * (1 - i / Math.max(1, run.residues.length - 1)), 0.45, 0.55);
-    return new THREE.Color(STRUCTURE_COLOURS[bp.structure[r] ?? "coil"]);
+    return new THREE.Color(by === "structure" ? STRUCTURE_COLOURS[bp.structure[r] ?? "coil"] : by);
   });
 }
 

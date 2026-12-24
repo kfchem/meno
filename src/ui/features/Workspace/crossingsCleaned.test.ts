@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { relayoutTurnedOver } from "./chem/alikeAcross";
-import { cleanUp, drawnAfresh, DRAWN_FLAT } from "./chem/cleanUp";
+import { cleanUp, drawnAfresh, DRAWN_FLAT, freeIdsOf } from "./chem/cleanUp";
 import { structureFromSmiles, withoutStereoOpen } from "./chem/fromSmiles";
 import { structureOnClipboard } from "./chem/fromClipboard";
 import { crossingMenu, orderBetween } from "./chem/crossings";
@@ -209,7 +209,7 @@ describe("the gaps Clean-up lays in ginkgolide B", () => {
     if ("refused" in made) throw new Error(made.refused);
     chairs.store.getState().drawAsChair(made);
     const part = chairs.model();
-    const { change } = await drawnAfresh(part, { kind: "drawn" }, { ...DRAWN_FLAT, labels: "drawnOut" });
+    const { change } = await drawnAfresh(part, { kind: "drawn", ids: freeIdsOf(chairs.store.getState()) }, { ...DRAWN_FLAT, labels: "drawnOut" });
     const of = (r: readonly number[]) => part.bonds.filter((b) => r.includes(b.a) && r.includes(b.b)).map((b) => b.id);
     const [first, last] = [of(rings[0]), of(rings[2])];
     const within = { back: first[0], front: first[3] };

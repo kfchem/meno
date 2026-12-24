@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { createWorkspaceDocument, emptyWorkspaceDocument, withoutAtoms, type WorkspaceDocument } from "../document";
+import { createWorkspaceDocument, emptyWorkspaceDocument, superposeMolecules3d, withoutAtoms, type WorkspaceDocument } from "../document";
 import { createEditorStore, connectStoreToDocument } from "../store";
 import type { DrawnModel, DrawnRecord, Molecule3D } from "../store/types";
 import { readWorkspace, workspaceText } from "../utils/workspace";
+import { superposedPairs } from "../../../../lib/chem/superpose";
 import { setMembers, setMolecules } from "./entries";
 import { inputKey, resultOf } from "./flow";
 import { heldOff, heldSettled } from "./held";
@@ -10,7 +11,7 @@ import { heldSets, isHeld, setsOnPage } from "./onPage";
 import { addSet, addStep, connect, moveSet, removeStep, removeWire } from "./model";
 import { flowIn } from "./parts";
 import { clearOf, wireStart } from "./place";
-import { placeResults, type RunResults, type RunWith } from "./run";
+import { placeResults, resultsNow, type RunResults, type RunWith } from "./run";
 import { exitPlace } from "./kinds";
 import { BETWEEN, setGives, stepGives } from "./look";
 
@@ -93,6 +94,21 @@ describe("a step's result set held off the page (docs/WORKFLOWS.md, *Held result
     expect([isHeld(doc, setOf(doc, KEPT)), isHeld(doc, setOf(doc, chemist))]).toEqual([true, false]);
     doc = { ...doc, sets: doc.sets!.map((b) => (b.id === KEPT ? { ...b, opened: true as const } : b)) };
     expect(isHeld(doc, setOf(doc, KEPT))).toBe(false);
+  });
+
+  it("holds molecules that were superposed on the page each by itself, and so does what a run keeps", () => {
+    const plain = page();
+    const [first, second] = setMembers(plain, setOf(plain, KEPT)).molecules;
+    const laid = superposedPairs(water(3), water(0), [[0, 0], [1, 1], [2, 2]]);
+    if ("none" in laid) throw new Error("not laid");
+    const doc = superposeMolecules3d(plain, first, new Map([[second, laid]]));
+    expect(doc.molecules3d!.filter((m) => m.superposed).map((m) => m.id)).toEqual([first, second]);
+    const held = setOf(heldOff(doc, KEPT), KEPT).collection!;
+    const kept = resultsNow(doc, doc.steps![0])!.molecules;
+    for (const ms of [held, kept]) {
+      expect(ms.map((m) => m.energies)).toEqual([[-76.4], [-76.3]]);
+      expect(ms.some((m) => "superposed" in m)).toBe(false);
+    }
   });
 
   it("is held as its wire is drawn, in that one step of the history: its molecules off the page, in its order, kept by their ids - and laid out again on the same ids as the wire goes", () => {

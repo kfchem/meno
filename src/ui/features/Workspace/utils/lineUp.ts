@@ -12,6 +12,7 @@ import { selectionCarried } from "./dragSelection";
 import { around, movedBox, noneSelected } from "./guiding";
 import { atomsTaken } from "./selection";
 import { hiddenInStacks } from "./stacks";
+import { laidWith } from "./superposition3d";
 import { freeSelected } from "./orbitals";
 
 type Pt = { x: number; y: number };
@@ -145,9 +146,9 @@ export function thingsSelected(st: EditorState, style: DrawingStyle): Thing[] {
   const hidden = hiddenInStacks(st.molecules3d, st.stacksShown);
   for (const m of st.molecules3d) {
     if (!st.sel3d.has(m.id) || gone.molecules3d.has(m.id)) continue;
-    // (a stack, all in one place, is one thing: as large as the one of it seen)
+    // (a stack, all in one place, is one thing: as large as the one of it seen; and so is a superposition, all of it seen)
     const stack = m.stack && !m.stack.spread ? m.stack.id : null;
-    const members = stack == null ? [m] : st.molecules3d.filter((x) => st.sel3d.has(x.id) && x.stack?.id === stack);
+    const members = m.superposed ? laidWith(st.molecules3d, m) : stack == null ? [m] : st.molecules3d.filter((x) => st.sel3d.has(x.id) && x.stack?.id === stack);
     const seen = members.filter((x) => !hidden.has(x.id));
     const words = st.captions.filter((c) => c.of && "molecule" in c.of && members.some((x) => x.id === (c.of as { molecule: number }).molecule));
     const drawn = { sel3d: ids((seen.length ? seen : members).map((x) => x.id)) };
