@@ -269,6 +269,22 @@ describe("closing the window while a workspace is being saved", () => {
     expect([w.seen.shown, app.told]).toEqual([null, ["left: cancelled"]]);
   });
 
+  it("saves the tabs that were asked about, and asks about another changed after the question was drawn", async () => {
+    const w = windowOf({ Route: [], Other: [] });
+    w.draws("Route");
+    w.leaving.closing.asked();
+    const drawn = w.asked()!;
+    w.draws("Other");
+    drawn.onSave!();
+    await settle();
+    expect(w.saves.Route).toHaveLength(1);
+    await w.saves.Route[0].end();
+    await settle();
+    expect([w.saves.Other.length, app.told]).toEqual([0, []]);
+    expect(w.asked()!.message).toMatch(/^Other\.meno has changed since you were asked/);
+    w.asked()!.onCancel();
+  });
+
   it("brings the tab whose save asks something in front, and one whose save failed; says so of one closed meanwhile", async () => {
     const w = windowOf({ Route: [], Other: [] });
     w.draws("Route");
