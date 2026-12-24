@@ -10,11 +10,16 @@ import { styleOf } from "../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
 import { ARRANGEMENT_SAID } from "../utils/arrangement";
+import { bondKindMenu } from "../utils/bondKinds";
+import { menuScope } from "../utils/menuScope";
+import { bondsAmong } from "../utils/selection";
 import { arrangementsMarked } from "./arrangementsMarked";
+import { cipAnswersOf, cipJobsOf, cipMarksFrom } from "./cipMarks";
 import { cleanUp, partSelected, selectionAdded } from "./cleanUp";
 import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
 import bench from "../../../../../scripts/layout/molecules.json";
 import heldout from "../../../../../scripts/layout/heldout.json";
+import { measured } from "../../../../testing/timeouts";
 
 vi.mock("../../../../lib/roles/worker", () => ({
   chemAtHand: async () => false,
@@ -69,7 +74,7 @@ describe("a structure selected whole, cleaned up again", () => {
     await p.clean();
     expect(p.steps()).toBe(steps);
     expect(p.model()).toBe(drawn);
-  });
+  }, measured(650));
 
   it("is cleaned whole after an undo and a redo too, its H's back and not selected", async () => {
     const p = await page(ROMIDEPSIN);
@@ -102,8 +107,9 @@ describe("what Clean-up adds to a selection", () => {
   // (1-2-3-4, then an H 10 on atom 2, and two atoms 11 and 12 in a row on atom 3)
   const before: Model = { atoms: [1, 2, 3, 4].map((i) => atom(i)), bonds: [bond(21, 1, 2), bond(22, 2, 3), bond(23, 3, 4)] };
   const after: Model = { atoms: [...before.atoms, atom(10, "H"), atom(11), atom(12)], bonds: [...before.bonds, bond(30, 2, 10), bond(31, 3, 11), bond(32, 11, 12)] };
-  const added = (atoms: number[], [was, is]: [Model, Model] = [before, after]) => {
-    const s = selectionAdded(was, { atoms: new Set(atoms) }, is);
+  /** What is added to `atoms` and `bonds` - unless said, the bonds between them. */
+  const added = (atoms: number[], [was, is]: [Model, Model] = [before, after], bonds: Iterable<number> = bondsAmong(was, new Set(atoms))) => {
+    const s = selectionAdded(was, { atoms: new Set(atoms), bonds: new Set(bonds) }, is);
     return [[...s.atoms], [...s.bonds]];
   };
 
@@ -119,6 +125,18 @@ describe("what Clean-up adds to a selection", () => {
     const moved = (m: Model): Model => ({ atoms: m.atoms.map((a) => ({ ...a, id: a.id + 100, y: 9 * L })), bonds: m.bonds.map((b) => ({ ...b, id: b.id + 100, a: b.a + 100, b: b.b + 100 })) });
     const beside = (m: Model): Model => ({ atoms: [...m.atoms, ...moved(m).atoms], bonds: [...m.bonds, ...moved(m).bonds] });
     expect(added([1, 2, 101, 102, 103, 104], [beside(before), beside(after)])).toEqual([[110, 111, 112], [130, 131, 132]]);
+    // (the atoms of the first picked one by one, no bond with them; the second selected with its bonds)
+    expect(added([1, 2, 3, 4, 101, 102, 103, 104], [beside(before), beside(after)], [121, 122, 123])).toEqual([[10, 11, 12, 110, 111, 112], [130, 131, 132]]);
+  });
+
+  it("is the atoms alone, no bond, where the structure's bonds are not all selected with its atoms", () => {
+    for (const bonds of [[], [21], [21, 22], [22, 23]]) expect([bonds, added([1, 2, 3, 4], undefined, bonds)]).toEqual([bonds, [[10, 11, 12], []]]);
+  });
+
+  it("is a label drawn out, atoms and bonds, of one atom by itself: with others picked without their bonds, its atoms alone", () => {
+    const [was, is] = [before, after].map((m, i): Model => ({ atoms: [...m.atoms, atom(5), ...(i ? [atom(13)] : [])], bonds: [...m.bonds, ...(i ? [bond(33, 5, 13)] : [])] }));
+    expect(added([5], [was, is])).toEqual([[13], [33]]);
+    expect(added([1, 2, 3, 4, 5], [was, is], [])).toEqual([[10, 11, 12, 13], []]);
   });
 
   it("is nothing joined to an atom of another structure as well", () => {
@@ -162,20 +180,20 @@ describe("a part picked", () => {
       await cleanUp(p.store, before.atoms.map((a) => a.id), CLEAN_UP_DEFAULTS);
       const after = p.model();
       drawn.push(after.atoms.length - before.atoms.length);
-      const grown = before.bonds.filter((b) => selectionAdded(before, { atoms: new Set([b.a, b.b]) }, after).atoms.size);
+      const grown = before.bonds.filter((b) => selectionAdded(before, { atoms: new Set([b.a, b.b]), bonds: new Set([b.id]) }, after).atoms.size);
       expect([name, grown]).toEqual([name, []]);
       const whole = new Set(before.atoms.map((a) => a.id));
-      expect(selectionAdded(before, { atoms: whole }, after).atoms.size).toBe(after.atoms.length - before.atoms.length);
+      expect(selectionAdded(before, { atoms: whole, bonds: new Set() }, after).atoms.size).toBe(after.atoms.length - before.atoms.length);
       // (H's drawn already, not picked with the rest: the structure is whole without them, as for its Clean-up)
       const [last, ...others] = after.atoms.filter((a) => a.el === "H" && !whole.has(a.id)).reverse();
       if (others.length) {
         const without: Model = { atoms: after.atoms.filter((a) => a !== last), bonds: after.bonds.filter((b) => b.a !== last.id && b.b !== last.id) };
-        expect([name, [...selectionAdded(without, { atoms: whole }, after).atoms]]).toEqual([name, [last.id]]);
+        expect([name, [...selectionAdded(without, { atoms: whole, bonds: new Set() }, after).atoms]]).toEqual([name, [last.id]]);
       }
     }
     // (H's were drawn on them, so that there was something to add)
     expect(drawn.filter((n) => n > 0).length).toBeGreaterThan(4);
-  });
+  }, measured(2_300));
 
   it("estradiol, two bonded carbons of a ring picked, the Clean-up key, then N: the two become N, and no H does", async () => {
     const p = await awry(WITH_CENTRES[0][1]);
@@ -196,7 +214,57 @@ describe("a part picked", () => {
       expect(p.model().atoms.filter((a) => a.el === "N").map((a) => a.id).sort((x, y) => x - y)).toEqual([b.a, b.b].sort((x, y) => x - y));
     }
     expect(drewOn).toBeGreaterThan(0);
-  });
+  }, measured(950));
+});
+
+describe("a wedge chosen for one new C-H bond", () => {
+  /** The R or S of each centre of `m`, by its atom. */
+  const centres = (m: Model) => {
+    const jobs = cipJobsOf(m, { atoms: m.atoms.map((a) => a.id), bonds: [] });
+    return cipMarksFrom(jobs, jobs.map(cipAnswersOf)).centres;
+  };
+
+  it.each(WITH_CENTRES.filter(([name]) => ["estradiol", "testosterone", "cholesterol", "romidepsin"].includes(name)))(
+    "is drawn on that bond alone, every other centre staying as it is, however %s was selected for its Clean-up",
+    async (_, smiles) => {
+      const p = await page(smiles);
+      p.selectAll();
+      await p.clean({ hydrogens: "none" });
+      const start = p.doc.getState();
+      const { atoms, bonds } = p.all();
+      const ways: { how: string; atoms: number[]; bonds: number[]; menu: "own" | "structure" }[] = [
+        { how: "its atoms, no bond", atoms, bonds: [], menu: "own" },
+        { how: "its atoms and its bonds", atoms, bonds, menu: "structure" },
+        { how: "its atoms and all its bonds but one", atoms, bonds: bonds.slice(1), menu: "own" },
+        { how: "its bonds, no atom", atoms: [], bonds, menu: "own" },
+      ];
+      for (const { how, menu, ...picked } of ways) {
+        p.doc.reset(start);
+        p.select(picked.atoms, picked.bonds);
+        await p.clean();
+        const [st, page, h] = [p.store.getState, p.model(), new Set(p.hydrogens())];
+        const drawn = page.bonds.filter((b) => (h.has(b.a) || h.has(b.b)) && !bonds.includes(b.id));
+        expect(drawn.length).toBeGreaterThan(1);
+        const said = centres(page);
+        const sel = st().sel;
+        for (const b of drawn) {
+          // (as a right-click: a bond that is not selected is selected alone first)
+          if (!sel.bonds.has(b.id)) st().selectAlone("bond", b.id);
+          else st().setSel(sel);
+          const scope = menuScope(st(), "bond", b.id);
+          // (whole structures' menu has no kind of bond in it)
+          expect([how, scope.menu]).toEqual([how, menu === "structure" ? "structure" : "thing"]);
+          if (menu === "structure") continue;
+          bondKindMenu(st(), b.id)!.choose(b.stereo === "up" ? "hashed-wedge" : "wedge");
+          expect(p.model().bonds.filter((x) => page.bonds.find((y) => y.id === x.id)!.stereo !== x.stereo).map((x) => x.id)).toEqual([b.id]);
+          const [on, is] = [h.has(b.a) ? b.b : b.a, centres(p.model())];
+          expect(page.atoms.map((x) => x.id).filter((id) => said.get(id) !== is.get(id))).toEqual([on]);
+          p.doc.undo();
+        }
+      }
+    },
+    measured(1_500),
+  );
 });
 
 describe("a part selected", () => {

@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import type { ChainRun } from "../../../../lib/chem/biopolymer";
 import type { Style3D } from "../../../../lib/chem/style3d";
 import type { Molecule3D } from "../store/types";
 import { bentLinesOf, linesOf, WORLD_PER_ANGSTROM, type FrameBonds, type Look, type Solid } from "../utils/molecule3d";
@@ -48,7 +47,6 @@ export type Shown = {
   style: Style3D;
   look: Look;
   fb: FrameBonds | null;
-  runs: readonly ChainRun[];
   weights?: readonly number[];
   /** Whether each is as strong as its share (utils/together3d `strengthsOf`). */
   byShare: boolean;
@@ -162,7 +160,7 @@ class Kind {
 type Block = { id: string; key: string; frame: number; strength: number; usual: number; share: number; drawn?: number; leaving?: true };
 
 /** Frames being laid out: those to be drawn, and what of them has been laid. */
-type Plan = Pick<Shown, "solid" | "drawn" | "style" | "look" | "fb" | "runs" | "weights"> & { parts: Parts; lineBond: number[]; blocks: Block[]; laid: Laid[]; next: number; first: boolean };
+type Plan = Pick<Shown, "solid" | "drawn" | "style" | "look" | "fb" | "weights"> & { parts: Parts; lineBond: number[]; blocks: Block[]; laid: Laid[]; next: number; first: boolean };
 
 const KINDS = ["balls", "straight", "bent"] as const;
 
@@ -310,7 +308,7 @@ export default class TogetherLayer {
     const { solid, drawn, look } = o;
     const lineBond = drawn.bonds.flatMap((b, i) => Array.from({ length: linesOf(b.order) }, () => i));
     const parts = partsOf(solid, drawn.bonds, lineBond, bentLinesOf(drawn, solid), look, this.sameAtoms(drawn) ? this.parts : null);
-    this.ribbonTriangles = solid.ribbons[look] ? RESIDUE_TRIANGLES * o.runs.reduce((s, r) => s + r.residues.length, 0) : 0;
+    this.ribbonTriangles = RESIDUE_TRIANGLES * solid.bands[look].runs.reduce((s, r) => s + r.residues.length, 0);
     const most = framesMost(parts, o.like.outlined, this.ribbonTriangles);
     const usual = strengthsOf(solid.frames.length, o.weights);
     const shares = strengthsOf(solid.frames.length, o.weights, true);
@@ -322,7 +320,7 @@ export default class TogetherLayer {
       return { frame, key, id: `${key}#${nth}`, strength: (o.byShare ? shares : usual)[frame], usual: usual[frame], share: shares[frame] };
     });
     this.away = false;
-    this.asked = this.plan = { solid, drawn, style: o.style, look, fb: o.fb, runs: o.runs, weights: o.weights, parts, lineBond, blocks, laid: [], next: 0, first: !this.blocks.length };
+    this.asked = this.plan = { solid, drawn, style: o.style, look, fb: o.fb, weights: o.weights, parts, lineBond, blocks, laid: [], next: 0, first: !this.blocks.length };
   }
 
   /** Whether a molecule has the atoms and the bonds of the one its instances are for. */
@@ -438,8 +436,9 @@ export default class TogetherLayer {
   private ribbon(b: Block, plan: Plan) {
     const known = this.ribbons.get(b.id);
     if (known) this.dropRibbon(b.id, known);
-    if (!plan.solid.ribbons[plan.look] || !plan.runs.length || !plan.drawn.biopolymer) return;
-    const made = ribbonMesh(plan.solid.frames[b.frame], plan.runs, plan.drawn.biopolymer, plan.style.ribbonColours, 1, WORLD_PER_ANGSTROM);
+    const { runs, through } = plan.solid.bands[plan.look];
+    if (!runs.length || !plan.drawn.biopolymer) return;
+    const made = ribbonMesh(plan.solid.frames[b.frame], runs, plan.drawn.biopolymer, plan.style.ribbonColours, 1, WORLD_PER_ANGSTROM, through);
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(made.positions, 3));
     g.setAttribute("normal", new THREE.BufferAttribute(made.normals, 3));

@@ -300,15 +300,27 @@ export function partSelected(model: Model, structure: ReadonlySet<number>, atoms
  * through other new ones, to their selected atoms alone, and each new bond between two of them. So what was selected whole is so still,
  * and what is done next is done to all of it. Where a part of a structure is selected, those atoms are what was picked, and they stay
  * the ones selected, whatever is drawn on them: the next key is for them alone.
+ *
+ * Of a structure whose bonds are not all selected - its atoms picked one by one, no bond with them - the new atoms alone, no new bond:
+ * a bond's right-click menu acts on every bond selected, and a wedge chosen there for one new C-H would be drawn on all of them.
  */
-export function selectionAdded(before: Model, sel: Pick<Sel, "atoms">, after: Model): Sel {
+export function selectionAdded(before: Model, sel: Pick<Sel, "atoms" | "bonds">, after: Model): Sel {
   const was = new Set(before.atoms.map((a) => a.id));
   const fresh = after.atoms.filter((a) => !was.has(a.id)).map((a) => a.id);
   const [atoms, bonds] = [new Set<number>(), new Set<number>()];
   if (!sel.atoms.size) return { atoms, bonds };
-  const growing = new Set<number>();
+  // (the atoms of the structures selected whole; and of those, the atoms of the ones whose bonds are selected with them - one atom by
+  //  itself has none, and is so where no bond between two selected atoms is left out anywhere)
+  const [growing, bonded] = [new Set<number>(), new Set<number>()];
+  const left = before.bonds.filter((b) => sel.atoms.has(b.a) && sel.atoms.has(b.b) && !sel.bonds.has(b.id));
   for (const ids of fragmentsHolding(before, sel.atoms, false)) {
-    if (wholeWithout(before, ids, [...ids].filter((id) => !sel.atoms.has(id)))) for (const id of ids) if (sel.atoms.has(id)) growing.add(id);
+    if (!wholeWithout(before, ids, [...ids].filter((id) => !sel.atoms.has(id)))) continue;
+    const withBonds = !(ids.size > 1 ? left.some((b) => ids.has(b.a)) : left.length);
+    for (const id of ids) {
+      if (!sel.atoms.has(id)) continue;
+      growing.add(id);
+      if (withBonds) bonded.add(id);
+    }
   }
   const next = neighboursIn(after, false);
   const done = new Set<number>();
@@ -318,11 +330,12 @@ export function selectionAdded(before: Model, sel: Pick<Sel, "atoms">, after: Mo
     const [group, on] = [new Set([id]), new Set<number>()];
     for (const u of group) for (const v of next.get(u) ?? []) (was.has(v) ? on : group).add(v);
     for (const u of group) done.add(u);
-    if (on.size && [...on].every((v) => growing.has(v))) for (const u of group) atoms.add(u);
+    if (!on.size || ![...on].every((v) => growing.has(v))) continue;
+    for (const u of group) atoms.add(u);
+    if ([...on].every((v) => bonded.has(v))) for (const u of group) bonded.add(u);
   }
   const had = new Set(before.bonds.map((b) => b.id));
-  const chosen = (id: number) => growing.has(id) || atoms.has(id);
-  for (const b of after.bonds) if (!had.has(b.id) && chosen(b.a) && chosen(b.b)) bonds.add(b.id);
+  for (const b of after.bonds) if (!had.has(b.id) && bonded.has(b.a) && bonded.has(b.b)) bonds.add(b.id);
   return { atoms, bonds };
 }
 

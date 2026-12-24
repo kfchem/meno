@@ -26,8 +26,8 @@ export type SkeletonBond = { a1: number; a2: number; order: number };
  */
 export function skeletonWhy(count = 1): string {
   return count === 1
-    ? "This molecule has no hydrogens, so its charge and spin are not known. Add its hydrogens, choosing how it is protonated - or, if it has none, mark it complete without hydrogens."
-    : `${count.toLocaleString("en")} of these molecules have no hydrogens, so their charge and spin are not known. Add their hydrogens, choosing how each is protonated - or, where one has none, mark it complete without hydrogens.`;
+    ? "This molecule has no hydrogens, or lacks some, so its charge and spin are not known. Add its hydrogens, choosing how it is protonated - or, if it has none, mark it complete without hydrogens."
+    : `${count.toLocaleString("en")} of these molecules have no hydrogens, or lack some, so their charge and spin are not known. Add their hydrogens, choosing how each is protonated - or, where one has none, mark it complete without hydrogens.`;
 }
 
 /** Two of a carbon's neighbours further round it than this, in degrees, stand in a line with it. */

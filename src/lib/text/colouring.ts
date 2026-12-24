@@ -4,7 +4,8 @@
  * code in Python, JSON or XML by theirs too; a calculation's input or
  * output by its plugin's (lib/plugins/manifest `GrammarDecl`), made into a
  * parser as it is first wanted (./grammars). Each is parsed as far as it is
- * read, and from where it was changed, the rest kept. Meno knows no
+ * read, and from where it was changed, the rest kept. A shell script's by
+ * a small reader of Meno's own (./shell). Meno knows no
  * program's format of itself: its plugins' grammars say it.
  *
  * Each line's colours come as spans of it, each a tone (./tones); Meno
@@ -23,6 +24,7 @@ import { grammarText } from "../plugins/known";
 import { extensionOf, kindOf, kinds, textKinds, type Kind, type PluginGrammar, type TextKind } from "../io/kinds";
 import { grammarParser } from "./grammars";
 import { isNumber, TONE_NAMES, type Tone } from "./tones";
+import { SHELL_START, shellLine, type ShellState } from "./shell";
 import type { Lines } from "./editing";
 
 export type { Tone };
@@ -201,7 +203,49 @@ class GrammarColouring implements Colouring {
   }
 }
 
+/** A shell script's colouring (./shell): read as far as its lines are asked for, and again from the line that changed. */
+class ShellColouring implements Colouring {
+  readonly ready = Promise.resolve();
+  private text: string | null = null;
+  /** What each line begins in, as far as it has been read. */
+  private states: ShellState[] = [SHELL_START];
+
+  spans(lines: Lines, line: number): Span[] {
+    const text = lines.text;
+    if (text !== this.text) {
+      const was = this.text ?? "";
+      let same = 0;
+      while (same < was.length && was.charCodeAt(same) === text.charCodeAt(same)) same++;
+      this.states.length = Math.min(this.states.length, lines.at(same) + 1);
+      this.text = text;
+    }
+    while (this.states.length <= line) {
+      const i = this.states.length - 1;
+      this.states.push(shellLine(lines.line(i), this.states[i]).state);
+    }
+    return shellLine(lines.line(line), this.states[line]).spans;
+  }
+
+  wrong(): Wrong[] {
+    return [];
+  }
+}
+
 // --- which ------------------------------------------------------------------
+
+/** The names a shell or job script goes by: coloured as one, and offered by Open (ui/views/openFile). */
+export const SHELL_NAMES: ReadonlySet<string> = new Set([".sh", ".bash", ".slurm", ".pbs", ".sge"]);
+
+/** What a text's first line, `#!`, says reads it: a shell, Python - or none Meno colours. */
+function shebang(text: string): "shell" | "python" | null {
+  const m = /^#![ \t]*(\S+)([^\r\n]*)/.exec(text);
+  if (!m) return null;
+  const named = (path: string) => path.slice(path.lastIndexOf("/") + 1);
+  let program = named(m[1]);
+  // (`env`: the first word after it that is no setting of its own)
+  if (program === "env") program = named(m[2].split(/\s+/).find((w) => w && !w.startsWith("-") && !w.includes("=")) ?? "");
+  return /^(sh|bash|zsh|ksh|dash|ash)$/.test(program) ? "shell" : /^python[\d.]*$/.test(program) ? "python" : null;
+}
 
 /** Lezer's grammars, by the names their files go by. */
 const GRAMMARS: Record<string, { parser: Parser; highlighter: Highlighter; inner?: true }> = {
@@ -228,10 +272,12 @@ function pluginColouring(g: PluginGrammar, grammarOf: (plugin: string, file: str
 
 /**
  * How a text is coloured: by Lezer's grammar, where its name says it is
- * Python, JSON or XML; else by the grammar of the kind it is told to be,
+ * Python, JSON or XML; as a shell script, where its name says it is one;
+ * else by the grammar of the kind it is told to be,
  * where a plugin added brings one - by what it holds (lib/io/kinds), as a
  * file is; or, a kind of text a plugin knows by name, by its name and what
- * its first lines begin with; else not at all. `onReady`, once a plugin's
+ * its first lines begin with; else by what its first line, `#!`, says reads
+ * it; else not at all. `onReady`, once a plugin's
  * grammar has been made into a parser.
  */
 export function colouringFor(
@@ -245,10 +291,13 @@ export function colouringFor(
   const ext = extensionOf(name);
   const lezer = GRAMMARS[ext];
   if (lezer) return new GrammarColouring(lezer.parser, lezer.highlighter, undefined, lezer.inner);
+  if (SHELL_NAMES.has(ext)) return new ShellColouring();
   const kind = kindOf(name, text, among);
   if (kind?.grammar) return pluginColouring(kind.grammar, grammarOf, onReady);
-  if (!ext) return null;
   const head = folded(text.slice(0, HEAD).replace(/\r\n?/g, "\n"));
-  const known = texts.find((k) => k.extensions.includes(ext) && (!k.marks.length || k.marks.some((m) => holdsMark(head, m))));
-  return known ? pluginColouring(known.grammar, grammarOf, onReady) : null;
+  const known = ext ? texts.find((k) => k.extensions.includes(ext) && (!k.marks.length || k.marks.some((m) => holdsMark(head, m)))) : undefined;
+  if (known) return pluginColouring(known.grammar, grammarOf, onReady);
+  const said = shebang(text);
+  if (said === "shell") return new ShellColouring();
+  return said === "python" ? new GrammarColouring(pythonParser, PYTHON) : null;
 }

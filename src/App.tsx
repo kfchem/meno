@@ -63,6 +63,7 @@ import {
   startNetwork,
   useNetwork,
 } from "./lib/net/network";
+import { sayKeptApart } from "./ui/keptApart";
 import { sayFailedSetUps, sayUsedBefore } from "./ui/setUpSaid";
 import { getUsedBefore } from "./lib/plugins/usedBefore";
 import { DEPS as FIRST_SET_UP, offerFirstSetUp } from "./lib/plugins/firstSetUp";
@@ -100,8 +101,9 @@ export default function App() {
   };
   // Shown when an action is refused, e.g. the WebGL canvas budget is full.
   const [notice, setNotice] = useState<string | null>(null);
-  // What came of the work, where this page is the one started again after the page stopped under Meno: kept
-  // above any notice said after it, till dismissed (lib/pageBack).
+  // What came of the work, where this page is the one started again after the page stopped under Meno, and each
+  // file given to it from outside that could not be read: kept above any notice said after it, till dismissed
+  // (lib/pageBack).
   const [backSaid, setBackSaid] = useState<string[]>([]);
   // (a talk given in the window: the title bar makes way for it)
   const presenting = usePresentingWindow((s) => s.on);
@@ -146,6 +148,9 @@ export default function App() {
   // A plugin's set-up that ends without its being added, said wherever the chemist is, until dismissed (ui/setUpSaid).
   useEffect(() => sayFailedSetUps(), []);
 
+  // A Meno started from inside another app, its settings and plugins kept in that app's folder by Windows: said as it starts (ui/keptApart).
+  useEffect(() => void sayKeptApart(), []);
+
   // What this computer's jobs may use, as Settings says, told to its runner
   // as Meno starts and whenever Settings changes it: those waiting take it
   // up at once (lib/jobs `limitsOf`) - and whether it keeps the computer
@@ -182,7 +187,7 @@ export default function App() {
       if (!gone) stopUpdates = startUpdates();
       // the plugins set up here before they came online, asked about once (lib/plugins/usedBefore)
       if (!gone && isTauri()) void getUsedBefore(sayUsedBefore);
-      // chemistry set up from one card, where nothing here reads SMILES yet (lib/plugins/firstSetUp)
+      // chemistry set up from one card, where nothing here makes structures in 3D yet (lib/plugins/firstSetUp)
       if (!gone && isTauri()) void offerFirstSetUp(FIRST_SET_UP);
     })();
     const unwatch = useNetwork.subscribe((s, prev) => {
@@ -482,12 +487,22 @@ export default function App() {
       if (paths.length) firstActionDone();
     }
   };
-  const openPathsAlone = async (paths: readonly string[], outside = false) => {
+  /** Each of `paths` opened, but for those that could not be read, each named, and workspaces there is no room for: which are open. */
+  const openPathsAlone = async (paths: readonly string[], outside = false): Promise<Set<string>> => {
+    const open = new Set(paths);
+    const unread: string[] = [];
+    const couldNot = (path: string, said: string) => {
+      open.delete(path);
+      unread.push(said);
+      if (outside) setBackSaid((was) => [...was, said]);
+      else setNotice(unread.join(" "));
+    };
     // (where what is not a workspace file goes: the workspace in front as
     // Open was pressed - not the tab of a workspace file opened with it,
     // which opens as it was saved, untouched: the maintainer, 2026-10-13)
     const front = stateRef.current.activeId;
-    const workspaces: { name: string; workspace: string; path: string }[] = [];
+    // (`from`: its path as it was given; `path`, its one true path once it is opened)
+    const workspaces: { name: string; workspace: string; path: string; from: string }[] = [];
     const texts: OpenedText[] = [];
     const structures: OpenedFile[] = [];
     const untold: OpenedFile[] = [];
@@ -502,7 +517,7 @@ export default function App() {
           if (!picture) throw new Error("It is not a PNG or JPEG picture Meno can show.");
           pictures.push(picture);
         } catch (e) {
-          setNotice(`${name} could not be read: ${e instanceof Error ? e.message : String(e)}`);
+          couldNot(path, `${name} could not be read: ${e instanceof Error ? e.message : String(e)}`);
         }
         continue;
       }
@@ -511,7 +526,7 @@ export default function App() {
         try {
           pdfs.push({ name, ...(await holdPdfPath(path)) });
         } catch (e) {
-          setNotice(`${name} could not be read: ${e instanceof Error ? e.message : String(e)}`);
+          couldNot(path, `${name} could not be read: ${e instanceof Error ? e.message : String(e)}`);
         }
         continue;
       }
@@ -528,17 +543,17 @@ export default function App() {
         // (a workspace file: its workspace, and the outputs it keeps held)
         const workspace = workspaceOfFile(bytes, name, was);
         if (workspace != null) {
-          workspaces.push({ name, workspace, path });
+          workspaces.push({ name, workspace, path, from: path });
           continue;
         }
         const text = textOf(bytes);
         // (what it is: told by what it holds - or, where nothing tells it, by a plugin asked)
         const kind = await kindOfFile(name, text);
         // (told to be a workspace but none that reads - not a Meno file, cut short: said, not dropped unseen)
-        const unread = unreadWorkspaceSaid(name, text, kind);
-        if (unread) {
+        const problem = unreadWorkspaceSaid(name, text, kind);
+        if (problem) {
           console.warn("a workspace file could not be read");
-          setNotice(unread);
+          couldNot(path, problem);
           continue;
         }
         const opened = openedAs(name, text, path, kind);
@@ -547,7 +562,7 @@ export default function App() {
         else structures.push({ name, bytes, path });
         if (asText && !kind) untold.push({ name, bytes, path });
       } catch (e) {
-        setNotice(`${name} could not be read: ${e instanceof Error ? e.message : String(e)}`);
+        couldNot(path, `${name} could not be read: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
     // (a workspace file in a tab of its own - in place of a blank one in
@@ -560,7 +575,9 @@ export default function App() {
       workspaces,
       tabs,
       (id) => act({ type: "SELECT_TAB", id }),
-      (w) => openWorkspaceTab(w.name, w.workspace, w.path, !rest),
+      (w) => {
+        if (!openWorkspaceTab(w.name, w.workspace, w.path, !rest, (said) => couldNot(w.from, said))) open.delete(w.from);
+      },
     );
     if (rest && workspaces.length && front && stateRef.current.tabsById[front]) act({ type: "SELECT_TAB", id: front });
     if (texts.length) openTexts(texts, front);
@@ -573,6 +590,7 @@ export default function App() {
     if (pictures.length) openPictures(pictures, front);
     if (structures.length) openStructureFiles(structures, front);
     sayUntold(untold);
+    return open;
   };
   // Texts nothing told, opened as texts while the plugins online are not
   // listed: said, with the button that lists them - and those a plugin on
@@ -584,6 +602,11 @@ export default function App() {
       async (name) => {
         const u = untold.find((x) => x.name === name);
         return u ? kindOfFile(name, textOf(u.bytes)) : null;
+      },
+      // (its first line may say what reads it: a script with no extension)
+      (name) => {
+        const u = untold.find((x) => x.name === name);
+        return u ? textOf(u.bytes.subarray(0, 4096)) : "";
       },
     );
   // Closing with unsaved changes: the tabs that hold them, and whether
@@ -674,11 +697,11 @@ export default function App() {
   };
   // A workspace file's workspace in a tab of its own - where it opens: one
   // that does not - saved by a newer Meno, say - is said so, and leaves no
-  // empty tab named after it.
-  const openWorkspaceTab = (name: string, workspace: string, path?: string, inPlace = true) => {
+  // empty tab named after it. Whether it is open.
+  const openWorkspaceTab = (name: string, workspace: string, path?: string, inPlace = true, say: (said: string) => void = setNotice): boolean => {
     const problem = workspaceProblem(workspace);
-    if (problem) setNotice(`${name} could not be read: ${problem}.`);
-    else openTab(openedAs(name, workspace, path, MENO_KINDS.workspace), inPlace);
+    if (problem) say(`${name} could not be read: ${problem}.`);
+    return !problem && openTab(openedAs(name, workspace, path, MENO_KINDS.workspace), inPlace);
   };
   // (the key listened for once; what it does is this render's)
   const pickRef = useRef(pickFiles);

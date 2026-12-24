@@ -39,8 +39,8 @@ export type Picked = number | null | "busy";
 /** How the page puts a question to the person (the store's `askPerson`): answered as they answer it. */
 export type AskCalls = { askPerson: (q: Asked) => Promise<Picked> };
 
-/** A tool's answer, and the things of the page it gave, each by its id and its characters (for the send log). */
-export type AskAnswer = { ok: boolean; answer: unknown; gave: { id: string; chars: number }[] };
+/** A tool's answer, and the things of the page it gave, each by its id and its characters (for the send log); `none`: the person picked none. */
+export type AskAnswer = { ok: boolean; answer: unknown; gave: { id: string; chars: number }[]; none?: true };
 
 /** A question as Meno puts it: by a structure in `scope` - named by any of its atoms, as read takes one - with its words; or why it is not put. */
 export function questionOf(d: WorkspaceDocument, scope: Scope, conversation: number, args: Record<string, unknown> | undefined): { asked: Asked } | { why: string } {
@@ -64,7 +64,7 @@ export function questionOf(d: WorkspaceDocument, scope: Scope, conversation: num
 export function pickAnswered(d: WorkspaceDocument, scope: Scope, q: Asked, picked: Picked | undefined): AskAnswer {
   if (picked === undefined) return { ok: false, answer: NO_ONE, gave: [] };
   if (picked === "busy") return { ok: false, answer: BUSY, gave: [] };
-  if (picked === null) return { ok: true, answer: { atom: null }, gave: [] };
+  if (picked === null) return { ok: true, answer: { atom: null }, gave: [], none: true };
   // (the atom as the page is now: in a structure in scope - one moved out since is not the conversation's to be told of)
   const holder = structureHolding(inScope(d, scope), picked);
   const atom = d.model.atoms.find((a) => a.id === picked);

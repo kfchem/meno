@@ -14,7 +14,7 @@ import { rowNumbers, type CompoundRow } from "../utils/compoundSet";
 import { compoundRowsNow, compoundSetPlace, readCompounds } from "../utils/compoundRowsNow";
 import { indexGoing, indexProgress, numbersRead, type LabelPlace } from "../utils/compoundIndex";
 import { familyOf } from "../utils/pageStructures";
-import { compoundsFilled, compoundSetAdded, compoundSetOf, compoundsName } from "../utils/compoundSetPage";
+import { compoundsFilled, compoundSetAdded, compoundSetOf, compoundsThere } from "../utils/compoundSetPage";
 import { findSet } from "../workflow/flow";
 import { frameOf, NO_ROOM, type Changed, type PageCalls, type Planned } from "./change";
 import { boxesIn, roomIn, within } from "./figure";
@@ -105,7 +105,7 @@ export async function planCompounds(page: WorkspaceDocument, scope: Scope, args:
   // (the set of its compounds there is: theirs to go in - where it lies in the frame, and where they are not in it already)
   const had = compoundSetOf(page, pdf.sha256);
   if (had != null && !seen.set.includes(had)) return { ok: false, why: `The set of ${name}'s compounds lies outside the frame, and they go in it: ask the person to bring it into the frame` };
-  if (had != null && compoundsFilled(page, had, mine, new Set()) === page) return { ok: false, why: `Those compounds are in ${seenId("set", had)} already: nothing was changed` };
+  if (had != null && compoundsThere(page, had, mine)) return { ok: false, why: `Those compounds are in ${seenId("set", had)} already: nothing was changed` };
   const at = placeOf(page, scope, pdf, mine, boxes?.() ?? boxesIn(page));
   if (!at) return { ok: false, why: NO_ROOM };
   return { ok: true, plan: { pdf: pdf.id, rows: mine, at, unread: notRead } };
@@ -120,7 +120,7 @@ function placeOf(page: WorkspaceDocument, scope: Scope, pdf: PdfItem, rows: Comp
   const at = compoundSetPlace(taken, pdf);
   if (compoundSetOf(page, pdf.sha256) != null) return at;
   const id = page.nextWorkflowId ?? 1;
-  const set = findSet(compoundsFilled(compoundSetAdded(page, at, compoundsName(pdf.name)), id, rows, new Set()), id);
+  const set = findSet(compoundsFilled(compoundSetAdded(page, at, pdf), id, rows), id);
   if (!set) return at;
   const there = boxOfSet(set);
   const frame = frameOf(page, scope);

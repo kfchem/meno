@@ -43,6 +43,8 @@ describe("what a tool call did, as the exchange says it", () => {
     expect(set({ id: "bond:7", highlight: "#ffe082" })).toBe("Highlighted a bond");
     expect(set({ id: "arrow:2", kind: "equilibrium" })).toBe("Made an arrow an equilibrium arrow");
     expect(set({ id: "arrow:2", kind: "no reaction" })).toBe("Made an arrow a no-reaction arrow");
+    expect(set({ id: "arrow:2", kind: "dipole" })).toBe("Made an arrow a dipole arrow");
+    expect(set({ id: "arrow:2", lengths: "forward longer" })).toBe("Changed the lengths of an equilibrium's lines");
     expect(set({ id: "arrow:2", kind: "toString" })).toBe("Changed a thing where it is");
     expect(set({ id: "arrow:2", line: "thick" })).toBe("Made an arrow's line thick");
     expect(set({ id: "relation:5", heads: "at the second end" })).toBe("Changed an arrow's heads");
@@ -51,6 +53,8 @@ describe("what a tool call did, as the exchange says it", () => {
     expect(set({ id: "caption:4", text: "LDA, THF" })).toBe("Wrote the words anew: LDA, THF");
     expect(callSaid({ tool: "put", args: { what: "arrow between atoms", from: "atom:3", to: "atom:7" } })).toBe("Drew an arrow between atoms");
     expect(callSaid({ tool: "put", args: { what: "electron arrow", from: "bond:5", to: "atom:3", head: "fishhook" } })).toBe("Drew an electron arrow, a fishhook");
+    expect(callSaid({ tool: "put", args: { what: "orbital", orbital: "p", on: "atom:3" } })).toBe("Drew a p orbital");
+    expect(callSaid({ tool: "put", args: { what: "orbital", orbital: "sp3", at: { x: 1, y: 2 } } })).toBe("Drew an sp3 orbital");
     expect(callSaid({ tool: "put", args: { what: "words", text: "attack", at: { x: 1, y: 2 } } })).toBe("Wrote words: attack");
     expect(callSaid({ tool: "change", args: { command: "number", id: "arrow:2" } })).toBe("Numbered the compounds");
     expect(callSaid({ tool: "change", args: { command: "rewrite", id: "structure:1", smiles: "[CH3:1][CH2:2][O:3]C(C)=O" } })).toBe("Rewrote a structure");
@@ -72,7 +76,7 @@ describe("what a tool call did, as the exchange says it", () => {
       ["search", { smiles: "C", how: "same" }],
       ["look", { names: true }],
       ["ask", { id: "structure:3", question: "Which?" }],
-      ...["structure", "arrow", "plus", "text", "step", "wire", "arrow between atoms", "electron arrow", "words"].map((what): [string, Record<string, unknown>] => ["put", { what, id: "step:3" }]),
+      ...["structure", "arrow", "plus", "text", "step", "wire", "arrow between atoms", "electron arrow", "orbital", "words"].map((what): [string, Record<string, unknown>] => ["put", { what, id: "step:3" }]),
       ["change", { command: "set", id: "step:3", order: "double" }],
       ["change", { command: "delete", ids: ["step:3", "atom:3"] }],
       ["change", { command: "move", ids: ["step:3"], by: { x: 1, y: 0 } }],

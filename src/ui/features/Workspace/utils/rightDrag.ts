@@ -13,8 +13,8 @@
  * time was tiresome).
  *
  * A right press is the other button's - a trackpad's two-finger press - or,
- * on a Mac, the main button's with Ctrl held, the system's own right-click
- * (lib/doc/shortcuts `asksForMenu`), where it would draw an arrow.
+ * on a Mac, the main button's with Ctrl held, the system's own right-click,
+ * which comes here told as the other button's (./ctrlPress).
  */
 import { asksForMenu, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { unpairedOf } from "../../../../lib/chem/perception/lonePairs";
