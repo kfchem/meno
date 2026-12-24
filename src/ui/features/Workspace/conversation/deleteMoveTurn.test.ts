@@ -251,6 +251,24 @@ describe("a conversation moves", () => {
     expect(p.talking().changes).toBe("Moved a structure, as one undo step.");
   });
 
+  it("moves two atoms of a structure, and the H's drawn at the one that says how they lie, though not named; lit with them", async () => {
+    // (the CH2 with its O, by a bond: its H's on a wedge and a hash with it, its methyl left)
+    const p = page(prochiral());
+    await p.turn({ command: "move", ids: ["bond:12"], by: { x: 5, y: -2 } });
+    expect(p.answers()[0]).toMatchObject({ ok: true, answer: { moved: ["bond:12"], by: { x: 5, y: -2 } } });
+    expect(p.doc.getState().model.atoms.filter((a, i) => a.x !== prochiral().atoms[i].x).map((a) => a.id)).toEqual([1, 3, 4, 5]);
+    expect(p.talking().lit!.atoms).toEqual([1, 3, 4, 5]);
+  });
+
+  it("refuses to move an atom's H out of the frame with it, though its own place is inside", async () => {
+    // (the frame's top at 40: the CH2 would come to just under it, the H above it a little over)
+    const p = page(prochiral());
+    const before = p.doc.getState();
+    await p.turn({ command: "move", ids: ["bond:12"], by: { x: 0, y: 40 - AT.y - L + 1 } });
+    expect(p.answers().map((x) => [x.ok, refusalSaid(String(x.answer))])).toEqual([[false, "It would reach outside the frame, or under its card: nothing was moved"]]);
+    expect(pageOf(p.doc.getState())).toEqual(pageOf(before));
+  });
+
   it("moves a structure's number with it", async () => {
     const p = page(ethanol(), { captions: [{ id: 1, x: 12, y: 8, text: "1", of: { atom: 2 }, number: true }], nextCaptionId: 2 });
     await p.turn({ command: "move", ids: ["structure:1"], by: { x: 5, y: -2 } });

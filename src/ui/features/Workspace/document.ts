@@ -56,6 +56,7 @@ import { GAP_MOST, sameBranch, type Cycle, type CycleBranch } from "../../../lib
 import type { InkStroke } from "../../../lib/chem/ink";
 import type { LabelSide } from "../../../lib/layout/names";
 import { ICON_NAME_WIDTH, pdfRoom, POINT, scaleOf } from "../../../lib/pdf/layout";
+import { withTheirHydrogens } from "./utils/selection";
 import { sheetOf, sheetRoom } from "./utils/textSheets";
 import { tiedCaptionsSettled } from "./utils/tiedCaptions";
 import { PICTURE_MEDIA, printedSize } from "../../../lib/picture/image";
@@ -640,19 +641,31 @@ export function addStrokeAt(
 }
 
 /**
+ * What makes a carbon more than the meeting of its bonds: what is said of it by itself. Not what a whole structure is given at once - a
+ * colour, a highlight, its numbers shown, an atom map: kept for those, each methyl of a coloured or mapped structure would stay behind as CH4.
+ */
+const CARBON_SAYS = ["charge", "radical", "isotope", "invRet", "exactChange", "shown", "typed"] as const satisfies readonly (keyof Atom)[];
+export const bareCarbon = (a: Atom): boolean => a.el === "C" && a.valence == null && a.hCount == null && CARBON_SAYS.every((k) => !a[k]);
+
+/**
  * Atoms and bonds taken out, in one edit: an atom goes with its bonds, and a
- * carbon those left with no bonds at all goes too - a carbon is only there
- * as the meeting of its bonds, and on its own would be drawn as CH4. A
- * labelled atom, an O or an N, stays where it was.
+ * bare carbon those left with no bonds at all goes too - it is only there
+ * as the meeting of its bonds, and on its own would be drawn as CH4. An
+ * atom with a label, an O or an N, stays where it was, and so does a carbon
+ * that says anything of its own (`CARBON_SAYS`): a charge, a mass number,
+ * its H's written out - not a colour or a map number. The H's drawn at a stereocentre
+ * taken out, and those on a wedge from an atom taken out, go with it
+ * (utils/selection `withTheirHydrogens`).
  */
 export function deleteParts(
   doc: WorkspaceDocument,
   atomIds: Iterable<number>,
   bondIds: Iterable<number>,
 ): WorkspaceDocument {
-  const atomsGone = new Set(atomIds);
-  const bondsGone = new Set(bondIds);
   const { atoms, bonds } = doc.model;
+  // (the H's at a stereocentre deleted say its configuration, and go with it, as an H on a wedge does)
+  const atomsGone = new Set(withTheirHydrogens(doc.model, { atoms: new Set(atomIds), bonds: new Set() }).atoms);
+  const bondsGone = new Set(bondIds);
   for (const b of bonds) {
     if (atomsGone.has(b.a) || atomsGone.has(b.b)) bondsGone.add(b.id);
   }
@@ -665,7 +678,7 @@ export function deleteParts(
     if (!bondsGone.has(b.id)) continue;
     for (const end of [b.a, b.b]) {
       const atom = byId.get(end);
-      if (atom && atom.el === "C" && !stillBonded.has(end)) atomsGone.add(end);
+      if (atom && !stillBonded.has(end) && bareCarbon(atom)) atomsGone.add(end);
     }
   }
   const kept = atoms.filter((a) => !atomsGone.has(a.id));
