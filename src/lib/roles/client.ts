@@ -99,7 +99,7 @@ export type ChemRequests = {
    */
   configurations: { args: { molblocks: string[] }; result: { molecules: Configured[] } };
   /**
-   * Conformers of a structure, made in 3D (ETKDG, then MMFF94): of each
+   * Conformers of a structure, made in 3D (embedded, then minimised by a force field): of each
    * stereoisomer `isomers` names - its configuration of what the drawing
    * leaves open, which Meno chose (Workspace/chem/openStereo) - or, none
    * named, of the structure as drawn; a molecule with metals held as `holds`
@@ -118,9 +118,12 @@ export type ChemRequests = {
      * from its wedges (chem/menoIsomers `axesSent`: a biaryl's, an
      * allene's), each stereoisomer's alike - the only ones the plugin
      * holds, none of its toolkit's own reading of a wedge; none sent where
-     * it states none.
+     * it states none. `free`: the share of its tries, 0 to 1, free of any
+     * rule of the plugin's own that keeps a torsion from a form it can have,
+     * an amide's cis say. No one asking says it: the client itself puts it in
+     * every search of a plugin whose role takes it (lib/plugins/searchFree).
      */
-    args: { molblock: string; isomers?: IsomerConfiguration[]; axes?: ConfiguredAxis[]; count?: number; draw?: number; holds?: MetalHolds; options?: OptionValues };
+    args: { molblock: string; isomers?: IsomerConfiguration[]; axes?: ConfiguredAxis[]; count?: number; draw?: number; free?: number; holds?: MetalHolds; options?: OptionValues };
     result: { isomers: Omit<Conformers, "chosen">[] };
   };
   /**
@@ -321,6 +324,8 @@ export class ChemClient {
     private ids: () => number = counter(),
     /** What hears each question asked, answered and given up on - or the worker's queue, which hands each over in turn (lib/calc/client `Queue`). */
     private watch?: Watch | Queue,
+    /** What each request of an op carries besides what it asks, always the same for this plugin: a conformer search's `free`, say. */
+    private always: { [Op in ChemOp]?: Partial<ChemRequests[Op]["args"]> } = {},
   ) {
     let markReady!: (v: string) => void;
     this.ready = new Promise((resolve, reject) => {
@@ -400,7 +405,7 @@ export class ChemClient {
       const p: Pending = { resolve: resolve as (v: unknown) => void, reject, ...(heard ? { heard, again: wait } : {}) };
       this.pending.set(id, p);
       const watch = this.watch;
-      const line = JSON.stringify({ id, op, ...args });
+      const line = JSON.stringify({ id, op, ...this.always[op], ...args });
       // (handed over: its time runs from now - and a sending refused, a converse with no key kept, fails it at once, in the backend's words)
       const begun = (sent: unknown) => {
         if (this.pending.get(id) !== p) return;

@@ -545,7 +545,9 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   search's: the force field (MMFF94, MMFF94s, UFF), the steps an
   optimisation may take, the random seed - and its *Conformers* step takes
   the same, said once. It also says that its search takes a number of
-  tries (`tries: true`, on the conformers role), which Meno sends (below).
+  tries (`tries: true`, on the conformers role), which Meno sends, that it
+  takes a share of them free of its own rules for torsions (`free: true`),
+  and that it starts from geometries given (`starts: true`; all below).
   When two conformers are the same is no option (below).
 - **How many conformers are tried is Meno's to say** (the plugin
   boundary, 2026-10-31; `lib/chem/conformersSought`). A fixed number is
@@ -695,6 +697,63 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
     tell a new low one by. A *Conformers* step on molecules in 3D, run
     as jobs, asks each once with its own count, and says so.
   - Each stereoisomer is asked for alone, in rounds of its own.
+- **No rule of the plugin's leaves a conformer out.** A program that makes
+  conformers may hold some torsions one way as it makes them: RDKit's
+  ETKDG v3 holds an amide, an ester and an acid trans, does so across a
+  bond of a larger ring too, and prefers for the rest the torsions common
+  in crystals. A form it holds away from is then never made, however many
+  tries it is given - the cis amide of N-methylacetamide, the E form of
+  methyl acetate, butadiene's gauche form, the cis amide of a lactam of
+  nine, which is the lowest that one has. So where a plugin's conformers
+  role says `free` (with `tries`), Meno asks in every search for half its
+  tries free of such rules (`free: 0.5`, a share from 0 to 1, beside
+  `count`): on the page, for an atom map, for a conversation, and on a
+  *Conformers* step, with each molecule where it runs as jobs
+  (`lib/plugins/searchFree`: said once where the plugin's client is made,
+  and in the step's jobs). It is no option of the chemist's: each
+  form is then minimised with nothing held, and which are minima, and how
+  high each stands, the force field says. RDKit makes the free half by its
+  KDG, its amides let go and each double bond laid flat before it is
+  minimised (KDG alone leaves it twisted, by as much as 70 degrees), and its
+  rows say so (*Embedded*: "ETKDG v3; 50%
+  of the tries KDG, amides cis or trans"). A plugin that does not say it is
+  asked as it was, and its rows say what it embedded with: nothing more is
+  told of it.
+  Half, and not all: the rules also find what free tries seldom come to.
+  Measured over 43 small molecules (amides, esters, acids, dienes, biaryls,
+  chains, rings of 6 to 14, lactams and a cyclic tetrapeptide), by how
+  often a try of each kind met each conformer within 5 kcal/mol of the
+  lowest: tries held to the rules never came to a secondary amide's cis
+  form, nor to butadiene's gauche one; free ones never came to 25 of the 64
+  of a lactam of eleven, nor to the lowest one of the cyclic tetrapeptide.
+  Half of each, at as many tries in all, comes to both, and to as many as
+  the better kind alone does, or nearly.
+- **Each conformer is the stereoisomer asked for.** A force field can take
+  a try over to another: MMFF94 has no minimum for the Z form of
+  1-phenyl-3,3-dimethyltriazene, and turns every try to E. So the RDKit
+  plugin looks at each conformer once it is minimised, however it was
+  embedded - its centres, double bonds and axes, by its coordinates - and
+  leaves out those of another stereoisomer. How many is said: as `setAside`
+  in the answer, on the row that counts them (*Kept*: "27 of 50 embedded
+  (50 sought); 23 came out as another stereoisomer: set aside"), and in a
+  workflow among the job's results (*Set aside, another stereoisomer*).
+  Where none is left the search is refused, in words ("all 50 structures
+  made of it came out of MMFF94 as another stereoisomer than the one asked
+  for"): never an empty list, and never the other one. On the page the
+  refusal stands as it is where the drawing states that stereoisomer. Where
+  the drawing leaves several open, the others are made without it, and each
+  says that one cannot be made in 3D (chem/make3d `madeWithoutRefused`). A
+  double bond a restraint turns is not looked at.
+- **A search from geometries given** (`starts`, where the role says it):
+  in place of tries, Meno may send geometries of the molecule - each the
+  coordinates of all its atoms, in the order the role's `frames` come
+  back in - and each is minimised as a try is, nothing of its shape held,
+  and comes back in its place: one that is no minimum falls to the one it
+  leads to, and is then the same conformer as one found, by Meno's
+  measure. They are those of one stereoisomer, so of one at a time: one
+  that is another's, or comes out as another's, is refused, saying which. The
+  rows say *Started from* where they would say *Embedded*. Meno asks for
+  none yet.
 - **Which conformers are the same is Meno's** (the plugin boundary,
   2026-10-31; WORKFLOWS.md, *The same conformer*). RDKit's conformers come
   back every one, as RDKit made them (below): Meno's own page keeps each
@@ -1353,13 +1412,16 @@ The same for every plugin and for Meno's own parts:
     configuration of the `open` elements, its SMILES and, with `drawings`,
     a drawing of it - or why it cannot be one - and `free` where none
     holds in 3D); `conformers {molblock, isomers?, axes?, count,
-    draw?, holds?, options}` (structures in 3D and their conformers - of
+    draw?, free?, starts?, holds?, options}` (structures in 3D and their conformers - of
     each configuration `isomers` gives, which Meno chose, or of the
     structure as drawn; its axes held as `axes` gives, and no others (below);
     a metal complex held as `holds` says, lib/chem/
     metalHolds - `count`
     tried - Meno's number, where the role says `tries`; `draw`, which
-    set of tries, where it also says `draws` - with the role's
+    set of tries, where it also says `draws`; `free`, the share of them
+    free of the plugin's own rules for torsions, where it says `free`;
+    `starts`, geometries to minimise in place of any tries, where it says
+    `starts` - with the role's
     options, and `options.threads`, how many threads it may use: the
     cores Settings, *Calculations*, gives a job - for a search made on
     the page (a 3D structure made from a drawing, an atom map's), where

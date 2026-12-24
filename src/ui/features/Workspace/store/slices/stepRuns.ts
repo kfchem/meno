@@ -16,6 +16,7 @@ import { valuesOf, type OptionValues } from "../../../../../lib/options";
 import { lookFor, programKey, tooOld, useInstalled } from "../../../../../lib/plugins/installed";
 import { jobKey, reusable } from "../../../../../lib/jobKeys";
 import { stopWorker } from "../../../../../lib/plugins/process";
+import { searchFree } from "../../../../../lib/plugins/searchFree";
 import { chemAtHand, chemWorker, pluginWorker, rolePlugin } from "../../../../../lib/roles/worker";
 import type { By, Property } from "../../../../../lib/entry";
 import { madeDrawn, smilesMadeDrawn, withoutStereoOpen, stereoOpenOf, stereoOpenSaid, type StereoOpen } from "../../chem/fromSmiles";
@@ -1703,7 +1704,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       let failedWhy: string | null = null;
       for (const g of groups) {
         const ks = g.entries.map((e) => place.get(e)!);
-        const sent = ks.map((k) => ({ ...pluginEntry(sending[k], rowsWired(wired, sendIdx[k])), ...(given[k].length ? { files: given[k] } : {}), ...(tries ? { count: triesOf(sending[k], g.values), ...holdsOf(sending[k]) } : {}) }));
+        const sent = ks.map((k) => ({ ...pluginEntry(sending[k], rowsWired(wired, sendIdx[k])), ...(given[k].length ? { files: given[k] } : {}), ...(tries ? { count: triesOf(sending[k], g.values), ...searchFree(plugin), ...holdsOf(sending[k]) } : {}) }));
         const raw = await client.prepare(step.kind, sent, holdAsked(g.values, plugin, step.kind, wired), cores, Object.fromEntries(paths));
         first ??= raw;
         const p = readPrepared(raw, sent.length);

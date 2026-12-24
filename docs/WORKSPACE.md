@@ -613,7 +613,9 @@ Taken on 2026-10-13:
   only for a place not yet shown to decide, so finding them does not
   need every stereoisomer; the stereoisomers are counted only where their
   number is asked for. Each is
-  made as a conformer set (RDKit's ETKDG, then MMFF94, MMFF94s or UFF as
+  made as a conformer set (RDKit's ETKDG, half the tries free of its rules
+  for torsions - PLUGINS.md, *No rule of the plugin's leaves a conformer
+  out* - then MMFF94, MMFF94s or UFF as
   chosen - where MMFF has no parameters for the molecule, UFF in its place,
   said in how it was made, or the molecule refused, as Settings' *Where
   MMFF has no parameters* says: UFF unless chosen otherwise) and comes
@@ -871,7 +873,7 @@ Taken on 2026-10-13:
   covalent lengths, an eta ring at its distance over its metal, two rings
   apart, a square-planar metal's angles - never a shape it is expected to
   have. How it was made is said in one line with it, in the plugin's
-  words (`method`: "ETKDG v3 + UFF; restrained: eta rings: metal-ring
+  words (`method`: "ETKDG v3 and KDG + UFF; restrained: eta rings: metal-ring
   atom distances, rings ≥ 2.9 Å apart"), first under *How it was made*
   where it is pointed at, and kept with it in a workspace. Shut, *How it
   was made* takes no room: the card it is on is as wide as what it shows,
