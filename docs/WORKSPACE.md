@@ -2737,7 +2737,7 @@ how near that is. The reckoning is built and its answers are checked
     strands of guanine runs, a row of small domains - is asked more: the
     residues also change places only with those at the same place of the
     chain's own repeat, each part of the chain by the repeat it has, and as
-    good an alignment may come up once in a thousand times (in chains of
+    good an alignment may come up three times in a thousand (in chains of
     under 56 residues, once in a hundred). Two coiled coils are not
     relatives by being coiled coils; two tropomyosins are, by what they
     have in common beyond that. No share of the same residues is enough

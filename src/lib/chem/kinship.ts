@@ -66,14 +66,13 @@ const PERIODS = [HEPTAD, 3, 2];
 const ELEVENS = 11;
 const HOLDS = 28;
 /**
- * Where a chain repeats itself, a tenth as often as `BY_CHANCE`; by heptads alone, a third as often: a repeat leaves fewer residues to change
- * places, and what they give is less sure to be all that chance does. By one in a hundred 5 of 96 unrelated pairs of chains with an elastin's fives behind
- * another part pass, by a third of that 3 of 236 and by a tenth 1 of 200; of coils, 1 of 60, none and none. Of relatives of 70 residues, seven in ten of them
- * kept, a coil's pass in 95 of 100, 95 and 83. Not for chains under two windows, few of whose relatives would.
+ * Where a chain repeats itself, a third as often as `BY_CHANCE`: a repeat leaves fewer residues to change places, and what they give is less sure to be
+ * all that chance does. By one in a hundred 5 of 96 unrelated pairs of chains with an elastin's fives behind another part pass, and 5 of 200 with a
+ * row of small domains there; by a third of that 1 of 307 and none. Of relatives of 70 residues, seven in ten of them kept, a coil's pass in 95
+ * of 100 by either, and by a tenth in 83. Not for chains under two windows, few of whose relatives would.
  */
-const BY_ITS_REPEATS = BY_CHANCE / 10;
-const BY_ITS_HEPTADS = BY_CHANCE / 3;
-/** So long is a small domain that repeats: the shortest in common, a leucine-rich one, has 20 residues and more. */
+const BY_ITS_REPEATS = BY_CHANCE / 3;
+/** So long is a small domain that repeats: the shortest in common, a leucine-rich one, has 20 residues and more. It is not marked (./repeatedStretches), and in short chains is held to the same. */
 const LONG_REPEAT = 20;
 /** How often chance may give a chain its own repeat, at the most. One missed makes two chains of it kin, and one too many costs little. */
 const REPEATS_BY_CHANCE = 0.1;
@@ -393,8 +392,7 @@ function alike(kind: ChainKind, { a, b, pairs, score: reached }: Aligned, among:
   const inRuns = [() => runsShuffled(x.letters, next), () => runsShuffled(y.letters, next)];
   const rarer = (than: number, orders: (() => string[])[][]) =>
     orders.every(([one, two]) => chanceOf(reached - further, scale, () => (next() < 0.5 ? drawn(one(), y.letters) : drawn(x.letters, two()))) * compared <= than);
-  const heptads = byMarks.flat().every(({ period }) => !period || period === HEPTAD);
-  const most = plain || short ? BY_CHANCE : heptads ? BY_ITS_HEPTADS : BY_ITS_REPEATS;
+  const most = plain || short ? BY_CHANCE : BY_ITS_REPEATS;
   if (!rarer(most, [[byWindow, byWindow], ...(kind === "protein" ? [greasy] : []), ...always.map((p) => [inPhase(p), inPhase(p)]), [() => 0, () => 0]].map(inOrder))) return null;
   if (kind === "nucleic" && !rarer(most, [inRuns])) return null;
   return rarer(kind === "protein" && own.some(([period]) => period >= LONG_REPEAT) ? BY_ITS_REPEATS : most, [...periods.map((p) => [inPhase(p), inPhase(p)]), ...partly].map(inOrder)) ? "sure" : "repeats";
