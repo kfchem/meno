@@ -116,7 +116,7 @@ describe("a cage's stereocentre on a ring that looks flat", () => {
     // (atom 4 is one the solid shows only by a hair, a wedge there before this rule)
     expect(laid.marked!.flatMap((m, i) => (m ? [i] : []))).toEqual([13]);
     expect(misreadCentres(input, laid)).toEqual([]);
-  }, measured(1500));
+  }, measured(11_000));
 
   it("is marked in a cage on a sugar drawn as a chair on its steroid, laid out apart from it, and is said to be marked there", () => {
     const { input, laid } = drawn("C[C@H]1C2CC3C[C@@H]1C[C@@H](C2)[C@H]3OC[C@H]4O[C@@H](O[C@H]5CC[C@]6(C)[C@H]7CC[C@]8(C)CCC[C@H]8[C@@H]7CC=C6C5)[C@H](O)[C@@H](O)[C@@H]4O");

@@ -21,8 +21,9 @@
  * or where they are seen close together, no word: the picture does not say which.
  */
 import { factsOf } from "../facts";
+import { ofTheStructure } from "../graph";
 import { freeCorners } from "../stereo/senses";
-import { fitsRead, type DrawnAtom, type DrawnBond } from "../stereo/from2d";
+import { fitsRead, type CageRead, type DrawnAtom, type DrawnBond } from "../stereo/from2d";
 import { cageFits } from "./cageFit";
 import { sixRingDrawn } from "./recognise";
 import { ringShape } from "./ringShape";
@@ -69,13 +70,19 @@ function axisOf(ring: readonly Vec3[]): Vec3 {
  * (../stereo/from2d `fitsRead`). None for an atom in no such cage, nor where the drawing shows no solid: the reader takes nothing from a place
  * there.
  */
-export function freeOfCage(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): Map<number, FreeOfCage> {
+export function freeOfCage(
+  atoms: readonly DrawnAtom[],
+  bonds: readonly DrawnBond[],
+  fits: ReadonlyMap<number, CageRead> = fitsRead(atoms, bonds, cageFits),
+): Map<number, FreeOfCage> {
   const out = new Map<number, FreeOfCage>();
+  // (a hydrogen bond drawn is no bond of a cage: two between two cages make them no one system)
+  if (!bonds.every(ofTheStructure)) return freeOfCage(atoms, bonds.filter(ofTheStructure), fits);
   const facts = factsOf({ atoms: atoms.map((a) => ({ el: a.el ?? "C", hs: a.hs })), bonds });
   const neighbours = facts.around;
   const orderOf = (a: number, b: number) => bonds[facts.bondBetween(a, b)].order;
   const bondIndex = new Map(bonds.map(({ a, b }): [string, number] => [a < b ? `${a},${b}` : `${b},${a}`, facts.bondBetween(a, b)]));
-  for (const { drawn: fit } of new Set(fitsRead(atoms, bonds, cageFits).values())) {
+  for (const { drawn: fit } of new Set(fits.values())) {
     if (!fit) continue;
     const at = (a: number) => fit.solid.get(a)!;
     // (a ring closed by hand over the cage has atoms with no depth, which are none of its solid: its own rings alone are asked)
@@ -136,7 +143,9 @@ export type GroupPlace = "only" | "named" | "unnamed";
  * were led there now: an atom with three bonds in its cage has one place free, no choice; one with two has two. Null for one in no cage the
  * drawing shows a solid of: a chair's, whose places are its ring's own.
  */
-export function groupPlaces(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): (atom: number) => GroupPlace | null {
+export function groupPlaces(atoms: readonly DrawnAtom[], drawn: readonly DrawnBond[]): (atom: number) => GroupPlace | null {
+  // (nor is a hydrogen bond to a group of the cage a group at the atom)
+  const bonds = drawn.filter(ofTheStructure);
   const facts = factsOf({ atoms: atoms.map((a) => ({ el: a.el ?? "C", hs: a.hs })), bonds });
   return (c) => {
     const inCage = facts.around[c].filter((n) => atoms[n].z != null && facts.sizeThrough(facts.bondBetween(c, n)) > 0);

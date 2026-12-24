@@ -1269,6 +1269,32 @@ describe("the core's reader on its own: the cage's fit handed in, and the drawn 
     expect(fitsRead(deep.atoms, deep.bonds, fitter(2)).get(0)!.whole.miss).toBe(1);
   });
 
+  it.each([0.04, -0.04])("asks the solid of each structure of a drawing on its own, in that structure's own numbers, and reads each as it is read alone (depth %f)", (depth) => {
+    // (the centre with a group on its cage, out of the page by a wedge; the bonds listed from the last atom on, which changes no atom's number)
+    const { atoms, bonds } = drawing(depth);
+    const one: ReturnType<typeof drawing> = { atoms: [...atoms, { x: 2, y: 0.5, hs: 3 }], bonds: [{ a: 1, b: 4, order: 1, wedge: { narrow: 1, stereo: "up" } }, ...[...bonds].reverse()] };
+    // (the same twice, the second's atoms after the first's, and a flat structure between them)
+    const second = one.atoms.length + 2;
+    const beside = {
+      atoms: [...one.atoms, { x: 20, y: 0, hs: 3 }, { x: 21, y: 0, hs: 3 }, ...one.atoms.map((p) => ({ ...p, x: p.x + 40 }))],
+      bonds: [
+        ...one.bonds,
+        { a: second - 2, b: second - 1, order: 1 },
+        ...one.bonds.map((b) => ({ ...b, a: b.a + second, b: b.b + second, ...(b.wedge ? { wedge: { ...b.wedge, narrow: b.wedge.narrow + second } } : {}) })),
+      ],
+    };
+    const read = (d: typeof one) => {
+      const asked: unknown[] = [];
+      const { tetra } = core(d.atoms, d.bonds, (atoms, bonds, held) => (asked.push({ depths: atoms.map((p) => p.z), bonds, held: [...(held ?? [])] }), fit(atoms, bonds, held)));
+      return { asked, tetra };
+    };
+    const [alone, both] = [read(one), read(beside)];
+    expect(both.asked).toEqual(alone.asked.flatMap((x) => [x, x]));
+    const centre = alone.tetra.get(0);
+    expect(both.tetra.get(0)).toEqual(centre);
+    expect(both.tetra.get(second)).toEqual(centre && { ...centre, neighbours: centre.neighbours.map((n) => (n < 0 ? n : n + second)) });
+  });
+
   it("reads no centre drawn as a T - two plain bonds within IN_LINE of a line, the wedge between them - and reads one bent further", () => {
     const at = (deg: number): { atoms: DrawnAtom[]; bonds: DrawnBond[] } => ({
       atoms: [
@@ -1672,5 +1698,88 @@ describe("an amide's N-C(=O) bond, drawn: an axis only where a wedge and hashes 
     );
     const axes = core(atoms, bonds).axes;
     expect(axes.map((x) => [...x.atoms].sort((p, q) => p - q))).toEqual([[3, 5]]);
+  });
+});
+
+describe("a drawing of very many atoms", () => {
+  it("one chain of 20,000 atoms is read as any other, its one centre by its wedge", () => {
+    // (a zigzag of CH2s, its bonds listed along it; a chlorine on a wedge at its middle atom, 10,000)
+    const n = 20_000;
+    const atoms: DrawnAtom[] = Array.from({ length: n }, (_, i) => ({ x: i * 0.87, y: i % 2 ? 0.5 : 0, el: "C", hs: i === 10_000 ? 1 : 2 }));
+    const bonds: DrawnBond[] = Array.from({ length: n - 1 }, (_, i) => ({ a: i, b: i + 1, order: 1 }));
+    atoms.push({ x: 8_700, y: -1, el: "Cl", hs: 0 });
+    bonds.push({ a: 10_000, b: n, order: 1, wedge: { narrow: 10_000, stereo: "up" } });
+    expect([...readStereo(atoms, bonds).tetra.keys()]).toEqual([10_000]);
+  }, measured(4_000));
+});
+
+describe("a corner at the limit of in line: 170 degrees is read, as a file writes it", () => {
+  // (a large ring's corner of `corner` degrees: a file's four decimals, the whole turned by `turned` and its bonds `length` long)
+  const four = (v: number) => Math.round(v * 1e4) / 1e4;
+  const spot = (deg: number, length: number, from: { x: number; y: number } = { x: 0, y: 0 }) => ({
+    x: four(from.x + length * Math.cos((deg * Math.PI) / 180)),
+    y: four(from.y + length * Math.sin((deg * Math.PI) / 180)),
+  });
+  /** A centre with two plain ring bonds `corner` degrees apart and its O on a wedge outside them, its H left out. */
+  const ringCentre = (corner: number, turned: number, length: number) => {
+    const atoms: DrawnAtom[] = [
+      { x: 0, y: 0, hs: 1, el: "C" },
+      { ...spot(turned, length), hs: 3 },
+      { ...spot(turned + corner, length), hs: 2, el: "C" },
+      { ...spot(turned + corner / 2 + 180, length), hs: 1, el: "O" },
+      { ...spot(turned + corner, 2 * length), hs: 3 },
+    ];
+    const bonds: DrawnBond[] = [
+      { a: 0, b: 1, order: 1 },
+      { a: 0, b: 2, order: 1 },
+      { a: 0, b: 3, order: 1, wedge: { narrow: 0, stereo: "up" } },
+      { a: 2, b: 4, order: 1 },
+    ];
+    return core(atoms, bonds).tetra.get(0);
+  };
+  /** But-2-ene, the corner at C2 `corner` degrees and the one at C3 120, both methyls on one side: its bond's cis. */
+  const butene = (corner: number, turned: number, length: number) => {
+    const c3 = spot(turned, length);
+    const atoms: DrawnAtom[] = [
+      { ...spot(turned + corner, length), hs: 3 },
+      { x: 0, y: 0, hs: 1 },
+      { ...c3, hs: 1 },
+      { ...spot(turned + 60, length, c3), hs: 3 },
+    ];
+    const bonds: DrawnBond[] = [
+      { a: 0, b: 1, order: 1 },
+      { a: 1, b: 2, order: 2 },
+      { a: 2, b: 3, order: 1 },
+    ];
+    return { cis: core(atoms, bonds).cisTrans.get(1)?.cis, straight: [...straightEnds(atoms, bonds)] };
+  };
+  const turns = Array.from({ length: 120 }, (_, k) => 3 * k + 0.37 * (k % 7));
+  // (bond lengths as files have them)
+  const lengths = [0.825, 1, 1.3, 1.5];
+  const everywhere = <T,>(f: (turned: number, length: number) => T) => new Set(lengths.flatMap((l) => turns.map((t) => JSON.stringify(f(t, l)))));
+
+  it("rounds a corner of 170.0 to either side of it, as a file does", () => {
+    const corner = (turned: number, length: number) => {
+      const [p, q] = [spot(turned, length), spot(turned + 170, length)];
+      return (Math.acos((p.x * q.x + p.y * q.y) / (Math.hypot(p.x, p.y) * Math.hypot(q.x, q.y))) * 180) / Math.PI;
+    };
+    const all = lengths.flatMap((l) => turns.map((t) => corner(t, l) - 170));
+    expect(all.filter((d) => d > 1e-4).length).toBeGreaterThan(100);
+    expect(all.filter((d) => d < -1e-4).length).toBeGreaterThan(100);
+    expect(Math.max(...all.map(Math.abs))).toBeLessThan(0.01);
+  });
+
+  it("reads a centre and a double bond there at 169.9, at 170.0 and by the rounding under and over it, one way at every turn", () => {
+    for (const corner of [160, 169.9, 169.99, 170, 170.01]) {
+      expect([corner, ...everywhere((t, l) => ringCentre(corner, t, l) ?? null)]).toEqual([corner, JSON.stringify(ringCentre(160, 0, 1.5))]);
+      expect([corner, ...everywhere((t, l) => butene(corner, t, l))]).toEqual([corner, JSON.stringify({ cis: true, straight: [] })]);
+    }
+  });
+
+  it("reads neither at 170.1, at any turn", () => {
+    for (const corner of [170.1, 175, 180]) {
+      expect([corner, ...everywhere((t, l) => ringCentre(corner, t, l) ?? null)]).toEqual([corner, "null"]);
+      expect([corner, ...everywhere((t, l) => butene(corner, t, l))]).toEqual([corner, JSON.stringify({ straight: [1] })]);
+    }
   });
 });

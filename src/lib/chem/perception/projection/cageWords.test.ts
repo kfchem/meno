@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { measured } from "../../../../testing/timeouts";
 import { fitsRead, type DrawnAtom, type DrawnBond } from "../stereo/from2d";
 import { cageFits } from "./cageFit";
-import { freeOfCage, wordToward, type FreeOfCage } from "./cageWords";
+import { freeOfCage, groupPlaces, wordToward, type FreeOfCage } from "./cageWords";
 import { ringShape } from "./ringShape";
 
 // Known answers, from the forms of the rings as every textbook of organic chemistry gives them: adamantane is four chairs, bicyclo[2.2.2]octane
@@ -86,6 +86,32 @@ describe("axial and equatorial at the atoms of a cage in perspective", () => {
     for (const ch2 of [1, 3, 5, 7, 8, 9]) expect(words(d, ch2)).toEqual(["-", "-"]);
     // (the fourth CH, over the chair that lies: its three rings are chairs too, and none of them lies)
     expect(words(d, 6)).toEqual(["-"]);
+  });
+
+  it("two adamantanes held together by two hydrogen bonds: each has the places it has alone", () => {
+    const d = cage(10, ADAMANTANE, { lying: [0, 1, 2, 3, 4, 5] });
+    const n = d.atoms.length;
+    const two = {
+      atoms: [...d.atoms, ...d.atoms.map((a) => ({ ...a, x: a.x + 8 }))],
+      bonds: [
+        ...d.bonds,
+        ...d.bonds.map((b) => ({ ...b, a: b.a + n, b: b.b + n })),
+        { a: 0, b: n + 2, order: 1, hydrogen: true },
+        { a: 4, b: n + 6, order: 1, hydrogen: true },
+      ],
+    };
+    expect(every(two)).toEqual([...every(d), ...every(d)]);
+    // (read against the solids it is given, where it is given some: with none, nothing is free)
+    expect(freeOfCage(two.atoms, two.bonds, new Map()).size).toBe(0);
+  });
+
+  it("a hydrogen bond drawn to an atom of a cage from another atom of it is no bond of the cage, and no group: a methyl stands at the place it has without one", () => {
+    const d = cage(8, BICYCLO321, { lying: CHAIR321 });
+    const led = freeOfCage(d.atoms, d.bonds).get(2)!.places.find((p) => p.word === "equatorial")!.way;
+    const methyl = { atoms: [...d.atoms, { x: d.atoms[2].x + led.x, y: d.atoms[2].y + led.y, hs: 3 }], bonds: [...d.bonds, { a: 2, b: 8, order: 1 }] };
+    expect(groupPlaces(methyl.atoms, methyl.bonds)(2)).toBe("named");
+    const held = [...methyl.bonds, { a: 2, b: 5, order: 1, hydrogen: true }, { a: 2, b: 6, order: 1, hydrogen: true }];
+    expect(groupPlaces(methyl.atoms, held)(2)).toBe("named");
   });
 
   it("says nothing of a chair not drawn as one a chemist knows at sight: the same cages turned so that no chair of theirs lies", () => {

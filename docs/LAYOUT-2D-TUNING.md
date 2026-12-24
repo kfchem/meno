@@ -379,13 +379,47 @@ measured against the checkout it started from as "Measuring a change" in
     (`closedRound`) is settled at every try, from its best angles: on which
     side a cytochalasin's phenyl lies hangs on the last digits, and closed
     the quicker way cytochalasin B's went to the worse one.
+- **A cage in a macrocycle.** Over the same lists 61 systems have a cage
+  that a macrocycle runs through. The 52 with a fault that this way takes
+  away are drawn by it, the other nine as before: five came out as good
+  either way, four worse this way - judged by the counts
+  (`clearlyBetter`), never by the cage. `CAGE_RING_MOST` (`cageInRing.ts`),
+  8: the largest ring that is one of a cage's own. One bond of a cage
+  behind another is what a bridge is, so other sides are looked at from
+  two on (`engine.ts` `clearerSides`): from one, halichondrin B's is
+  weighed against others for nothing.
 - **A run must be judged whole.** Closed for its own angles alone, the run
   of halichondrin B's kind went round its cage and shut it in, every angle
   good: the atoms gone round are weighed with it. And what the run carries
   turns with it, so the row of rings on it is held level - worth so much
-  and no more (`ASKEW`, `ringSystem.ts`, 10): held level at any price, in
+  and no more (`ASKEW`, `ringSystem.ts`, 15): held level at any price, in
   relatives with an atom fewer in the run, or one or two more, the drawing
-  taken for it had two atoms of the cage on each other.
+  taken for it had two atoms of the cage on each other. At 10, with the
+  cage laid flat, halichondrin B's row ran up the page at 30 degrees,
+  level costing 12.5 more; at 15 it is level, and no drawing of the lists
+  has a fault for it.
+- **A cage laid flat** (`cageFlat.ts`). Its numbers are what a reader
+  needs, set by eye on the ketal of four rings and then left alone: the
+  relatives, a longer outline, bridges of S and the mirror image came out
+  by them unchanged. Two bonds 42 degrees apart (`NARROW`) leave room for a
+  wedge and an O between them; a letter 0.85 of a bond from the crossing
+  (`LETTER_OFF_CROSSING`) leaves the wedge under it seen on both sides of
+  the bond in front. The crossing itself costs little (1.8) between two
+  bridges and much (18) with the outline: with none allowed, a bridge of
+  this cage has to pass outside, and the outline is no longer one ring.
+  The depth of the bridges is taken as height over the base's plane in the
+  solid; laid on the drawing as a tilted plane instead, it put the wrong
+  bond in front. Its longest bond, 2.1, is the one that passes over.
+- **A cage opened round its epoxide** (`cageFlat.ts` `cageRoundRing`). The
+  ring of six is regular and the five opened, its bonds 1.66 to 1.84 long.
+  The other way about, the five regular and the six opened, the bonds are
+  shorter (1.4), but the ring fused on the six is off the lattice and its
+  own ring no longer a hexagon, which is what these skeletons are known by;
+  in baccharin's large ring that way found no drawing without a fault. The
+  epoxide's sides are 0.8 (`STANDING`): at 1 the five would be 2 long. Its
+  atoms are kept nearer the bonds round them than others are (0.47,
+  `STANDING_OFF_BOND`): held off as a letter is, the longest of them is 1.98,
+  for nothing a reader sees.
 - **Speed.** One measure takes 0.1 to 0.3 ms; the calls multiply by frames,
   shapes and passes. The sheet takes about 8 s; ciclosporin, at about 1 s,
   is the slowest.

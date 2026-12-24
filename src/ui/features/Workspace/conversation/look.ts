@@ -8,8 +8,10 @@ import { embeddableFacesReady } from "../../../fonts/embeddableFaces";
 import { styleOf } from "../../../../lib/chem/style";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { toBase64 } from "../../../../lib/chem/svgFonts";
+import { refText } from "../../../../lib/chem/reference";
 import { inScope, seenId, type InScope, type Scope, type SeenKind } from "./scope";
 import { DRAWN_ALONE, keptInScope, oneNamed, oneTaken, selecting } from "./oneThing";
+import { READ_KIND, asSentence, theSaid } from "./said";
 import type { LookAsked, Looked } from "./types";
 
 
@@ -27,8 +29,8 @@ const NOT_PICTURED: readonly SeenKind[] = ["picture", "text", "pdf", "set", "ste
 /** The most pixels along a picture's longer side: past it, its resolution is lowered to fit - what a model is given stays a size it takes whole. */
 export const LOOK_SIDE = 1600;
 
-/** What `look` says of the things in the frame a picture does not draw. */
-export const NOT_DRAWN = "Lies in the frame, not drawn in a picture: read it";
+/** What `look` says of the things in its scope a picture does not draw. */
+const notDrawn = (scope: Scope) => `Lies ${"page" in scope ? "on the page" : "in the frame"}, not drawn in a picture: read it`;
 
 /** The page with exactly what lies in the scope selected, and nothing pointed at: what Export takes of a selection (utils/partTaken). */
 function selectingScope(state: EditorState, scope: Scope): { state: EditorState; s: InScope; shows: string[]; notShown: string[] } {
@@ -38,12 +40,18 @@ function selectingScope(state: EditorState, scope: Scope): { state: EditorState;
   // (an arrow's words with it: two things, each selected)
   const captions = new Set([...s.caption, ...state.captions.filter((c) => c.arrow != null && arrows.has(c.arrow)).map((c) => c.id)]);
   return {
-    state: selecting(state, { sel: { atoms, bonds: bondsAmong(state.model, atoms) }, sel3d: new Set(s.molecule), selArrows: arrows, selPluses: new Set(s.plus), selCaptions: captions }),
+    state: selecting(state, { sel: { atoms, bonds: bondsAmong(state.model, atoms) }, sel3d: new Set(s.molecule), selArrows: arrows, selPluses: new Set(s.plus), selCaptions: captions, selPushes: new Set(s.orbitals) }),
     s,
-    shows: PICTURED.flatMap((k) => s[k].map((id) => seenId(k, id))),
+    shows: [...PICTURED.flatMap((k) => s[k].map((id) => seenId(k, id))), ...s.orbitals.map((id) => refText({ thing: "relation", id }))],
     notShown: NOT_PICTURED.flatMap((k) => s[k].map((id) => seenId(k, id))),
   };
 }
+
+/** Said where a look has nothing to draw: what lies there is read, not seen (`more`), or nothing lies there. */
+const nothingDrawn = (scope: Scope, more: boolean) =>
+  "page" in scope
+    ? more ? "Nothing on the page is drawn in a picture: read what lies there" : "Nothing lies on the page"
+    : more ? "Nothing in the frame is drawn in a picture: read what lies there" : "Nothing lies inside the frame";
 
 /** What a look draws: the part Export takes, the things it shows, and those of the frame - or of the one thing - it does not draw; or why there is none. */
 function lookPart(state: EditorState, scope: Scope, id: string | undefined): { part: Drawn; shows: string[]; notShown: string[] } | { why: string } {
@@ -51,15 +59,15 @@ function lookPart(state: EditorState, scope: Scope, id: string | undefined): { p
     const { state: chosen, s, shows, notShown } = selectingScope(state, scope);
     const taken = shows.length ? partTaken(chosen) : null;
     // (of what Export takes along with it - a "+" beside a structure, words of a structure's own - only what lies in the frame)
-    return taken ? { part: keptInScope(taken.part, state, s), shows, notShown } : { why: notShown.length ? "Nothing in the frame is drawn in a picture: read what lies there" : "Nothing lies inside the frame" };
+    return taken ? { part: keptInScope(taken.part, state, s), shows, notShown } : { why: nothingDrawn(scope, notShown.length > 0) };
   }
   // (one thing alone: what Export takes of it, and of what goes with it what lies in the frame)
   const s = inScope(state, scope);
   const named = oneNamed(state, s, id);
   if ("why" in named) return named;
-  if (!DRAWN_ALONE.includes(named.kind)) return { why: `${named.ref} is not drawn in a picture: read it` };
+  if (!DRAWN_ALONE.includes(named.kind)) return { why: `${asSentence(READ_KIND[named.kind])} is not drawn in a picture: read it` };
   const one = oneTaken(state, s, named);
-  return one ?? { why: `${named.ref} holds nothing drawn in a picture: read it` };
+  return one ?? { why: `${asSentence(theSaid(named.kind))} holds nothing drawn in a picture: read it` };
 }
 
 /**
@@ -114,9 +122,9 @@ export async function lookAt(state: EditorState, scope: Scope, asked: LookAsked,
     ok: true,
     answer: {
       // (of one thing: by its own name, the first it shows)
-      picture: `A picture of ${asked.id === undefined ? "the frame" : made.shows[0]}, ${width} by ${height} pixels, as Export draws it`,
+      picture: `A picture of ${asked.id === undefined ? ("page" in scope ? "the page" : "the frame") : made.shows[0]}, ${width} by ${height} pixels, as Export draws it`,
       shows: made.shows,
-      ...(made.notShown.length ? { notShown: { ids: made.notShown, why: NOT_DRAWN } } : {}),
+      ...(made.notShown.length ? { notShown: { ids: made.notShown, why: notDrawn(scope) } } : {}),
       ...(asked.names ? { names: "Each atom's name is drawn beside it as its number, in blue-green: 12 is atom:12" } : {}),
     },
     picture: { type: "image/png", data: toBase64(png.png), width, height },

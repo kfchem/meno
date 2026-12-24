@@ -70,12 +70,13 @@ function withoutStaleValence(m: Model): Model {
 
 function etaBoundAsDrawn(part: Model): Model {
   const byId = new Map(part.atoms.map((a) => [a.id, a]));
-  const bondsOf = (id: number) => part.bonds.filter((b) => b.a === id || b.b === id);
+  const bondsAt = new Map<number, Bond[]>(part.atoms.map((a) => [a.id, []]));
+  for (const b of part.bonds) for (const id of new Set([b.a, b.b])) bondsAt.get(id)?.push(b);
   // (a donor's bond to its metal written from the donor, as a coordination bond is read: from the atom that lends its pair)
   const fromDonor = new Map<number, number>();
   let atoms = part.atoms.map((a) => {
     if (a.abbrev || isMetal(a.el)) return a;
-    const touching = bondsOf(a.id);
+    const touching = bondsAt.get(a.id)!;
     if (touching.length !== 1) return a;
     const other = byId.get(touching[0].a === a.id ? touching[0].b : touching[0].a);
     if (!other || !isMetal(readAs(other))) return a;

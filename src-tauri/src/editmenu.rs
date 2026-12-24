@@ -4,8 +4,8 @@
 //! history in the page (Cmd+Z and Cmd+Shift+Z reach it as keys). So the two
 //! items are Meno's: choosing one tells the page (`edit-menu`, "undo" or
 //! "redo"), which does what the key does (src/lib/doc/editMenu.ts), and the
-//! page tells the menu which of them has anything to do (`edit_menu_state`),
-//! the other greyed. Every other item is Tauri's default menu as it is.
+//! page tells the menu which of them has anything to do and what it would
+//! take back or do again (`edit_menu_state`), the other greyed. Every other item is Tauri's default menu as it is.
 //!
 //! Windows and Linux show no app menu: there is nothing here for them, and
 //! the command only accepts what the page tells it.
@@ -30,6 +30,15 @@ pub fn command_of(id: &str) -> Option<&'static str> {
         UNDO_ID => Some("undo"),
         REDO_ID => Some("redo"),
         _ => None,
+    }
+}
+
+/// An item's words: "Undo" or "Redo" alone, or with the step's name after it. An "&" is doubled, a menu's mark for a letter's underline.
+#[cfg(any(target_os = "macos", test))]
+pub fn item_text(verb: &str, step: Option<&str>) -> String {
+    match step.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(step) => format!("{verb} {}", step.replace('&', "&&")),
+        None => verb.to_string(),
     }
 }
 
@@ -74,22 +83,45 @@ pub fn chosen(app: &AppHandle, id: &str) {
     }
 }
 
-/// Which of Undo and Redo can do anything, as the page says: the other is greyed. No menu of this kind (not macOS, or Tauri's menu was not as expected): nothing to do.
+/// Which of Undo and Redo can do anything, and the name of the step each would take, as the page says: the other is greyed. No menu of this kind (not macOS, or Tauri's menu was not as expected): nothing to do.
 #[tauri::command]
-pub fn edit_menu_state(app: AppHandle, undo: bool, redo: bool) -> Result<(), String> {
+pub fn edit_menu_state(
+    app: AppHandle,
+    undo: bool,
+    redo: bool,
+    undo_name: Option<String>,
+    redo_name: Option<String>,
+) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     if let Some(items) = app.try_state::<EditItems>() {
+        items
+            .undo
+            .set_text(item_text("Undo", undo_name.as_deref()))
+            .map_err(|e| e.to_string())?;
+        items
+            .redo
+            .set_text(item_text("Redo", redo_name.as_deref()))
+            .map_err(|e| e.to_string())?;
         items.undo.set_enabled(undo).map_err(|e| e.to_string())?;
         items.redo.set_enabled(redo).map_err(|e| e.to_string())?;
     }
     #[cfg(not(target_os = "macos"))]
-    let _ = (&app, undo, redo);
+    let _ = (&app, undo, redo, undo_name, redo_name);
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn says_the_step_after_the_verb() {
+        assert_eq!(item_text("Undo", Some("Move")), "Undo Move");
+        assert_eq!(item_text("Redo", Some("Clean-up")), "Redo Clean-up");
+        assert_eq!(item_text("Undo", Some("A & B")), "Undo A && B");
+        assert_eq!(item_text("Undo", None), "Undo");
+        assert_eq!(item_text("Redo", Some("  ")), "Redo");
+    }
 
     #[test]
     fn names_the_two_items_commands_and_no_other() {
