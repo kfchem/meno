@@ -3371,8 +3371,8 @@ export function setTextOf(doc: WorkspaceDocument, id: number, of: TextOf): Works
 
 /**
  * Texts' sheets pasted: each a text of its own, even where the workspace
- * holds the same, its sheet where it says, not read in the column - its
- * id, as it is added, among `ids`.
+ * holds the same, its sheet where it says and as large as it says (`point`),
+ * not read in the column - its id, as it is added, among `ids`.
  */
 export function addSheets(doc: WorkspaceDocument, sheets: readonly Omit<WorkspaceText, "id">[]): { doc: WorkspaceDocument; ids: number[] } {
   const held = (doc.texts ?? []).slice();
@@ -3380,7 +3380,7 @@ export function addSheets(doc: WorkspaceDocument, sheets: readonly Omit<Workspac
   const ids: number[] = [];
   for (const t of sheets) {
     if (!t.at) continue;
-    held.push({ id: next, name: t.name || newTextName(held), text: heldText(t.text), ...(t.markdown ? { markdown: true as const } : {}), at: t.at, reading: false, ...(t.icon ? { icon: true as const } : {}) });
+    held.push({ id: next, name: t.name || newTextName(held), text: heldText(t.text), ...(t.markdown ? { markdown: true as const } : {}), at: t.at, ...(t.point != null ? { point: t.point } : {}), reading: false, ...(t.icon ? { icon: true as const } : {}) });
     ids.push(next++);
   }
   return ids.length ? { doc: { ...doc, texts: held, nextTextId: next }, ids } : { doc, ids };
