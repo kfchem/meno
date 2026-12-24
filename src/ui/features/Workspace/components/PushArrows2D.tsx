@@ -9,7 +9,7 @@ import { DURATION, EASE, TAU, eased, follow } from "../../../theme/motion";
 import { ATOM_HOVER_RING_RADIUS_RATIO, ATOM_PICK_RADIUS_RATIO, DOUBLE_CLICK_MS, MOV_PX } from "../constants";
 import { addsToSelection } from "../../../../lib/doc/shortcuts";
 import { useEditor, useEditorStore, type Relation } from "../store";
-import { linkHeads } from "../../../../lib/chem/relation";
+import { arrowsOf, linkHeads } from "../../../../lib/chem/relation";
 import type { Ref } from "../../../../lib/chem/reference";
 import { pageAt } from "../utils/page";
 import { handleTakes } from "../utils/pushHandle";
@@ -75,8 +75,9 @@ function shapesGeometry(polys: readonly P[][], dots: readonly { c: P; r: number 
  *
  * The arrows between atoms (docs/EDITOR-2D.md, *Arrows between atoms*) are drawn and held here too, as these are: lit under the
  * pointer, a menu of their own, their ends dragged onto another atom; their middle dragged sets the side their arc stands on, and two
- * clicks on one lay it as Meno does again. An arc laid again otherwise than it was - its ends moved past where another way round is
- * better, its side changed - eases there from where it was, carried with its ends: it never jumps.
+ * clicks on one lay it as Meno does again. An arrow of either kind laid again otherwise than it was - its ends moved past where another
+ * way round is better by a Clean-up, an undo or a turn, its side changed, its bend let go - eases there from where it was, carried with its
+ * ends: it never jumps.
  */
 /** `value` as it was when `key` was last other than it is: the same object while what it is said to be stays the same. */
 function useKept<T>(value: T, key: string): T {
@@ -113,8 +114,8 @@ function settledShape(a: PushShape, b: PushShape, u: number): PushShape {
 }
 
 export default function PushArrows2D() {
-  // (the page's arrows: its electron-pushing arrows and its arrows between atoms - its relations, the same list while they are the same)
-  const pushes = useEditor((s) => s.relations);
+  // (the page's arrows: its electron-pushing arrows and its arrows between atoms, of its relations: the same list while those are the same)
+  const pushes = arrowsOf(useEditor((s) => s.relations));
   const hoveredPush = useEditor((s) => s.hoveredPush);
   const model = useEditor((s) => s.model);
   const bonds = model.bonds;
@@ -152,13 +153,14 @@ export default function PushArrows2D() {
       settle.current = { t0: now, from: new Map(shownLast.current.map((x) => [x.push.id, { shape: x.shape, ends: endsOf(x) }])) };
       return out;
     }
-    // (an arrow between atoms laid again otherwise than it was, beyond where its ends took it - its side, or the way round it
-    // is laid: from where it was shown, carried with its ends, eased to where it is now laid; those settling already, from
-    // where they are shown now)
+    // (an arrow laid again otherwise than it was, beyond where its ends took it - its side, its bend, or the way round it is laid,
+    // by a Clean-up, an undo, a turn: from where it was shown, carried with its ends, eased to where it is now laid; those
+    // settling already, from where they are shown now. An electron-pushing arrow under a press held - it bent, an end's atom
+    // dragged - follows the pointer as it is, eased once that is let go)
     const before = new Map((was?.shapes ?? []).map((x) => [x.push.id, x]));
     const jumped = out.filter((x) => {
       const b = before.get(x.push.id);
-      return x.push.kind === "link" && !moving && b && curvesApart(carriedTo(b.shape, endsOf(b), endsOf(x)), x.shape) > 0.2 * NOMINAL_BOND_LENGTH;
+      return (x.push.kind === "link" || !held) && !moving && b && curvesApart(carriedTo(b.shape, endsOf(b), endsOf(x)), x.shape) > 0.2 * NOMINAL_BOND_LENGTH;
     });
     if (jumped.length) {
       const shown = new Map(shownLast.current.map((x) => [x.push.id, x]));
@@ -177,9 +179,11 @@ export default function PushArrows2D() {
   useFrame(() => {
     const st = settle.current;
     if (!st) return;
-    if (performance.now() - st.t0 >= DURATION.move * 1000) settle.current = null;
+    const there = performance.now() - st.t0 >= DURATION.move * 1000;
+    if (there) settle.current = null;
     setSettleTick((t) => t + 1);
-    invalidate();
+    // (there: drawn where it is laid, by what this draws again - no frame asked for after it)
+    if (!there) invalidate();
   });
   const shown = useMemo(() => {
     const st = settle.current;

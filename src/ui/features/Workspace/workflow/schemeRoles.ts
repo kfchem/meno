@@ -10,9 +10,9 @@
  * (lib/chem/reactionScheme `reactionMeant`).
  */
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { arrowEnds, reactionMeant, reactionRoles, wordsLine } from "../../../../lib/chem/reactionScheme";
+import { arrowEnds, betweenStructures, reactionMeant, reactionRoles, wordsLine } from "../../../../lib/chem/reactionScheme";
 import type { Property } from "../../../../lib/entry";
-import { reactionOf } from "../chem/atomMap";
+import { boxFromLine, type HowTaken, NEARER_BONDS, REAGENT_BONDS, reactionOf } from "../chem/atomMap";
 import type { Arrow, DrawnRecord, Model, Plus, WorkflowSet } from "../store/types";
 import { inside, readingOrder, setMembers, type Frame } from "./entries";
 
@@ -24,41 +24,6 @@ export type SchemeRead = { roles: (SchemeRole | null)[]; said: string[] };
 
 type SchemePage = { model: Model; arrows?: readonly Arrow[]; pluses?: readonly Plus[] };
 
-/** How near an arrow's words a reagent must stand: in bonds - as near as a reactant must be to the tail (the RXN-file reading rule, `chem/atomMap` `NEAR_BONDS`). */
-const REAGENT_BONDS = 5;
-
-type Box = { x0: number; y0: number; x1: number; y1: number };
-
-/** How far a box is from the straight line between `p` and `q`: 0 where the line crosses it. */
-function boxFromLine(b: Box, p: { x: number; y: number }, q: { x: number; y: number }): number {
-  // (Liang-Barsky: the part of the line inside the box, where there is one)
-  let t0 = 0;
-  let t1 = 1;
-  const clip = (d: number, to: number) => {
-    if (d === 0) return to >= 0;
-    const t = to / d;
-    if (d < 0) t0 = Math.max(t0, t);
-    else t1 = Math.min(t1, t);
-    return t0 <= t1;
-  };
-  const dx = q.x - p.x;
-  const dy = q.y - p.y;
-  if (clip(-dx, p.x - b.x0) && clip(dx, b.x1 - p.x) && clip(-dy, p.y - b.y0) && clip(dy, b.y1 - p.y)) return 0;
-  const toBox = (r: { x: number; y: number }) => Math.hypot(Math.max(0, b.x0 - r.x, r.x - b.x1), Math.max(0, b.y0 - r.y, r.y - b.y1));
-  const len2 = dx * dx + dy * dy;
-  const toLine = (r: { x: number; y: number }) => {
-    const t = len2 > 0 ? Math.min(1, Math.max(0, ((r.x - p.x) * dx + (r.y - p.y) * dy) / len2)) : 0;
-    return Math.hypot(r.x - (p.x + t * dx), r.y - (p.y + t * dy));
-  };
-  const corners = [
-    { x: b.x0, y: b.y0 },
-    { x: b.x1, y: b.y0 },
-    { x: b.x1, y: b.y1 },
-    { x: b.x0, y: b.y1 },
-  ];
-  return Math.min(toBox(p), toBox(q), ...corners.map(toLine));
-}
-
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** How an arrow that means no reaction is said, by how many: "1 arrow crossed out: no reaction". */
@@ -69,14 +34,25 @@ function refusedSaid(arrow: Pick<Arrow, "kind" | "heads">, n: number): string {
   return `${plural(n, "two-headed arrow")}: resonance forms, no reaction`;
 }
 
+/** What to draw where the arrow before made what the next one has (`HowTaken`): in words where all are drawn alike, else where they are said; nothing where no drawing says it. */
+function madeBefore(how: readonly (HowTaken | null)[]): string {
+  const it = how.length === 1 ? "it" : "each";
+  if (how.every((h) => !h)) return "";
+  if (how.some((h) => !h || h.instead || h.place !== how[0]!.place || h.gap !== how[0]!.gap)) return `: if so, that one's Atom map says how to draw ${it}`;
+  return `: if so, draw ${it} ${how[0]!.place} that one's product with a plus${how[0]!.gap ? ", and close the gap it leaves" : ""}`;
+}
+
 /**
  * What a set's drawn reaction gives each of its `structures` (each its atoms'
- * ids, in the set's order), where `frame` holds an arrow: none where it holds
- * none - the set as it always was, nothing added, nothing said.
+ * ids, in the set's order), where `frame` holds an arrow between structures: none where it holds
+ * none, or a dipole arrow alone - the set as it always was, nothing added, nothing said.
  * - an arrow that means a reaction (`reactionMeant`; an equilibrium as drawn)
  *   has its reactants and products as the page's Atom map takes them
- *   (`reactionOf`, only of the set's structures), and the reagents alongside
- *   its words (within `REAGENT_BONDS`);
+ *   (`reactionOf`, only of the set's structures, beside the page's other
+ *   arrows), and the reagents alongside its words (within `REAGENT_BONDS`)
+ *   that are on no arrow's side and stand no nearer another arrow's words;
+ * - a structure that could be one arrow's or another's, which neither has, is said; and one between two steps that the next has and the
+ *   first may have made;
  * - arrows are numbered from 1 in the order they lie: top to bottom, left to
  *   right;
  * - a structure of two arrows has no role, nor one of none: said;
@@ -84,7 +60,7 @@ function refusedSaid(arrow: Pick<Arrow, "kind" | "heads">, n: number): string {
  *   count line counts one.
  */
 export function schemeRoles(page: SchemePage, frame: Frame, structures: readonly (readonly number[])[]): SchemeRead | null {
-  const arrows = (page.arrows ?? []).filter((a) => inside(frame, a)).sort(readingOrder);
+  const arrows = (page.arrows ?? []).filter((a) => betweenStructures(a) && inside(frame, a)).sort(readingOrder);
   if (!arrows.length) return null;
   const mine = new Set(structures.flat());
   // (the set's structures alone: a structure outside the frame is no part of its reaction)
@@ -92,12 +68,22 @@ export function schemeRoles(page: SchemePage, frame: Frame, structures: readonly
   const pluses = (page.pluses ?? []).filter((p) => inside(frame, p));
   type Claim = { arrow: number; role: SchemeRole["role"]; group: string };
   const claims = structures.map(() => [] as Claim[]);
-  const near = (arrow: Arrow, ids: readonly number[]) => {
+  const fromWords = (arrow: Arrow, ids: readonly number[]) => {
     const atoms = model.atoms.filter((a) => ids.includes(a.id));
     const box = { x0: Math.min(...atoms.map((a) => a.x)), x1: Math.max(...atoms.map((a) => a.x)), y0: Math.min(...atoms.map((a) => a.y)), y1: Math.max(...atoms.map((a) => a.y)) };
     const { from, to } = arrowEnds(wordsLine(arrow));
-    return boxFromLine(box, from, to) < REAGENT_BONDS * NOMINAL_BOND_LENGTH;
+    return boxFromLine(box, from, to) / NOMINAL_BOND_LENGTH;
   };
+  const sides = arrows.map((arrow) => reactionOf(model, arrow, pluses, page.arrows ?? []));
+  const onASide = new Set(sides.flatMap((s) => [...s.reactants, ...s.products]).flat());
+  // (what is written over or under each arrow; of two rows near each other, what stands between them is the nearer arrow's)
+  const alongside = arrows.map((arrow) =>
+    reactionRoles(model, arrow, pluses, NOMINAL_BOND_LENGTH)
+      .reagents.filter((ids) => !ids.some((id) => onASide.has(id)))
+      .map((ids) => ({ ids, off: fromWords(arrow, ids) }))
+      .filter((r) => r.off < REAGENT_BONDS),
+  );
+  const nearerElsewhere = (k: number, r: { ids: number[]; off: number }) => alongside.some((of, j) => j !== k && of.some((q) => q.off < r.off - NEARER_BONDS && q.ids.some((id) => r.ids.includes(id))));
   const refused = new Map<string, { arrow: Arrow; n: number }>();
   let equilibria = 0;
   let reactions = 0;
@@ -106,7 +92,7 @@ export function schemeRoles(page: SchemePage, frame: Frame, structures: readonly
   const reactionOfArrow = new Map<number, number>();
   arrows.forEach((arrow, k) => {
     const meant = reactionMeant(arrow);
-    const { reactants, products } = reactionOf(model, arrow, pluses);
+    const { reactants, products } = sides[k];
     const group = (ids: readonly number[]) => structures.findIndex((s) => s.some((id) => ids.includes(id)));
     if (meant !== true) {
       for (const ids of [...reactants, ...products]) {
@@ -120,7 +106,7 @@ export function schemeRoles(page: SchemePage, frame: Frame, structures: readonly
     const number = ++reactions;
     reactionOfArrow.set(k, number);
     if (arrow.kind === "equilibrium") equilibria++;
-    const reagents = reactionRoles(model, arrow, pluses, NOMINAL_BOND_LENGTH).reagents.filter((ids) => near(arrow, ids));
+    const reagents = alongside[k].filter((r) => !nearerElsewhere(k, r)).map((r) => r.ids);
     const taken: [number[][], SchemeRole["role"]][] = [
       [reactants, "reactant"],
       [products, "product"],
@@ -140,7 +126,10 @@ export function schemeRoles(page: SchemePage, frame: Frame, structures: readonly
     return { role: c[0].role, reaction: reactionOfArrow.get(c[0].arrow)! };
   });
   const twice = claims.filter((c) => new Set(c.map((x) => x.arrow)).size > 1).length;
-  const none = claims.filter((c, i) => !c.length && !onRefused.has(i)).length;
+  const left = new Set(sides.flatMap((s) => s.left).flat());
+  const isLeft = structures.map((s) => s.some((id) => left.has(id)));
+  const between = claims.filter((c, i) => !c.length && isLeft[i]).length;
+  const none = claims.filter((c, i) => !c.length && !isLeft[i] && !onRefused.has(i)).length;
   // (the molecules by role: a salt's ions one)
   const molecules: Record<SchemeRole["role"], Set<string>> = { reactant: new Set(), product: new Set(), reagent: new Set() };
   const ions: Record<SchemeRole["role"], number> = { reactant: 0, product: 0, reagent: 0 };
@@ -160,6 +149,10 @@ export function schemeRoles(page: SchemePage, frame: Frame, structures: readonly
   if (equilibria) said.push(equilibria === 1 ? "an equilibrium, read as drawn" : `${equilibria} equilibria, read as drawn`);
   for (const { arrow, n } of refused.values()) said.push(refusedSaid(arrow, n));
   if (twice) said.push(`${plural(twice, "structure")} on two arrows: draw ${twice === 1 ? "it" : "each"} once for each`);
+  const perhapsMade = sides.flatMap((s) => (s.either.length ? s.how().map((how, k) => ({ ids: s.either[k], how })) : []));
+  const doubted = structures.flatMap((s, i) => (claims[i].length ? perhapsMade.filter(({ ids }) => ids.some((id) => s.includes(id))).slice(0, 1) : []));
+  if (doubted.length) said.push(`${plural(doubted.length, "structure")} read as the next arrow's that the one before may have made${madeBefore(doubted.map(({ how }) => how))}`);
+  if (between) said.push(`${plural(between, "structure")} that could be one arrow's or another's: join ${between === 1 ? "it" : "each"} to its own with a plus`);
   if (none) said.push(`${plural(none, "structure")} on no arrow`);
   return { roles, said };
 }

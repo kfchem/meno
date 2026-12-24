@@ -243,3 +243,60 @@ describe("Filter, a property against another of the same entry", () => {
     expect(order.ok && order.exits.rest[0].status).toEqual({ aside: "a < its a: a text or true/false is compared by = or ≠ alone" });
   });
 });
+
+describe("a condition's words, typed again", () => {
+  /** What typed text reads as, or a test that fails saying why it does not. */
+  const read = (text: string) => {
+    const r = conditionsIn(text);
+    if ("why" in r) throw new Error(`${text}: ${r.why}`);
+    return r.conditions;
+  };
+
+  it("puts a text in quotes where it would read as something else without them, and leaves any other bare", () => {
+    // (a semicolon ends a condition; "its " names a property; 3 is a number, 3-pentanone no unit; true is no text; nothing is nothing to compare with)
+    for (const value of ["a;b", "its own", "3", "3-pentanone", "-1", "true", "false", "", " a", "a ", "one\ntwo", '"a"']) {
+      expect(conditionText({ property: "name", compare: "=", value }), JSON.stringify(value)).toBe(`name = "${value}"`);
+    }
+    for (const value of ["finished", "not converged", "its", "itself", "trueness", "N,N-dimethylformamide", 'the "a" form', "a < b", "R1"]) {
+      expect(conditionText({ property: "name", compare: "≠", value }), JSON.stringify(value)).toBe(`name ≠ ${value}`);
+    }
+  });
+
+  it("is the condition it was, for 200 of them: typed, read, written and read again", () => {
+    const texts = ["finished", "a;b", "its own", "its", "3", "3-pentanone", "1e5", "-2 kcal/mol", "true", "false", "", " ", " a ", "one\ntwo", '"a"', 'the "a" form', "a = b", "=", "≤ 3", ";", ";;", "its a;b", "α-pinene"];
+    const typed: string[] = [];
+    // (each text by = and by ≠, of two properties: 92)
+    for (const property of ["name", "last end"]) for (const op of ["=", "!="]) for (const t of texts) typed.push(`${property} ${op} "${t}"`);
+    // (numbers, each by the six comparisons, with a unit and without: 84)
+    for (const op of ["<", "<=", ">", ">=", "=", "!="])
+      for (const v of ["0", "-1e-3", "−1.5", ".5", "1e21", "1e-9", "298.15"]) typed.push(`x ${op} ${v}`, `energy ${op} ${v} kcal/mol`);
+    // (true and false, another property of the entry, texts typed bare, quotes in the property's own name: 24)
+    for (const op of ["=", "!="])
+      typed.push(`aromatic ${op} true`, `aromatic ${op} false`, `last end ${op} its product`, `last end ${op} its   made_from.nll`, `state ${op} finished`, `state ${op} not converged`, `state ${op} its`, `a "b;c" d ${op} e`, `a "b;c" d ${op} "e;f"`, `a"b ${op} c"d`, `x ${op} its "a;b"`, `x ${op} "a" or "b"`);
+    expect(typed.length).toBe(200);
+    for (const text of typed) {
+      const once = read(text);
+      expect(once.length, text).toBe(1);
+      expect(read(conditionText(once[0])), text).toEqual(once);
+    }
+    // (and all of them in one text, a condition to a line)
+    const all = typed.flatMap(read);
+    expect(read(all.map(conditionText).join("\n"))).toEqual(all);
+    expect(read(all.map(conditionText).join("; "))).toEqual(all);
+  });
+
+  it("writes bare a text no typing gives: an odd number of double quotes in it, or a semicolon inside its own", () => {
+    for (const value of ['a 3" pipe', '"a;b"']) {
+      expect(conditionText({ property: "name", compare: "=", value })).toBe(`name = ${value}`);
+      // (nor would quotes round it read as it)
+      const quoted = conditionsIn(`name = "${value}"`);
+      expect("why" in quoted).toBe(true);
+    }
+  });
+
+  it("says of an entry set aside the condition as it can be typed", () => {
+    const out = filter([entry("s1", { name: { value: "a", unit: "none", status: "computed" } })], { conditions: read('name = "a;b"'), match: "all" });
+    if (!out.ok) throw new Error(out.said);
+    expect(out.exits.rest[0].status).toEqual({ aside: 'not name = "a;b" (a)' });
+  });
+});

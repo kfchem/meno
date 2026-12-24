@@ -2,13 +2,15 @@ import { describe, expect, it, vi } from "vitest";
 import { writeMolfile3d } from "../../../../lib/chem/molWriter";
 import { readMolfile } from "../../../../lib/chem/ctfile";
 import { readComponent, type Component } from "../../../../lib/chem/ccd";
-import { hydrogensOf } from "../../../../lib/chem/protonation";
+import { hydrogensOf, protonated } from "../../../../lib/chem/protonation";
+import { byLengths } from "../../../../testing/byLengths";
 import type { ChemClient } from "../../../../lib/roles/client";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { addMolecule3d, createWorkspaceDocument } from "../document";
 import type { Molecule3D } from "../store/types";
 import { isSkeleton } from "../utils/completeness";
 import { readCarried3D } from "../utils/copyPaste";
+import { ordersFromSmiles } from "./bondOrders";
 import { addHydrogensAsChosen, addHydrogensFromDictionary, keptAsDictionary, protonatedSpecies, protonationOf } from "./protonate";
 
 /** How many hydrogens the plugin leaves off, as these tests have it answer: 0, every one it is asked for - or, asked for none, its valence leaves room for - as Sketchkit adds them. */
@@ -241,6 +243,76 @@ describe("a molecule bonded to a metal", () => {
     expect([on(0), on(1), on(2)]).toEqual([0, 2, 3]);
   });
 
+  it("an amine that lends it a pair: covalent chosen, a single bond and an amido's hydrogens - one undo step", async () => {
+    const lent = onMetal("Zn", "N");
+    lent.bonds[0] = { a1: 1, a2: 0, order: 9 };
+    for (const [form, order, hs] of [[0, 1, 1], [1, 9, 2]] as const) {
+      const { doc, store, molecule } = editor(lent);
+      short = 0;
+      const before = JSON.stringify(molecule());
+      const p = protonationOf(molecule(), null)!;
+      expect([p.start, p.sites[0].now]).toEqual([[null], 1]);
+      await addHydrogensAsChosen(store, p, { forms: [form], charges: new Map() });
+      const m = molecule();
+      expect(m.bonds.find((b) => [b.a1, b.a2].every((i) => i < 2))!.order).toBe(order);
+      expect(m.bonds.filter((b) => [b.a1, b.a2].includes(1) && [b.a1, b.a2].some((i) => m.atoms[i].el === "H")).length).toBe(hs);
+      doc.undo();
+      expect(JSON.stringify(molecule())).toBe(before);
+    }
+  });
+
+  it("carbons that lend it a pair, however their orders were given: a double bond's and a ring's with their hydrogens, carbon monoxide's, a carbene's and a phenyl's with none", () => {
+    const hydrogens = (m: Omit<Molecule3D, "id">) => {
+      const p = protonationOf(editor(m).molecule(), null)!;
+      const r = protonated(p.part.atoms, p.part.bonds, p.sites, { forms: p.sites.map((s) => s.now), charges: new Map() });
+      return "why" in r ? r.why : r.hydrogens.join(" ");
+    };
+    const mol = (atoms: string, bonds: string, orders: readonly number[]): Omit<Molecule3D, "id"> => {
+      const f = byLengths(atoms, bonds);
+      return { atoms: f.atoms, bonds: f.bonds.map((b, k) => ({ ...b, order: orders[k] })), at: { x: 0, y: 0 }, bondOrders: "estimated" };
+    };
+    expect(hydrogens(mol("C C Pt", "1-2:1.40 1-3:2.15 2-3:2.15", [2, 9, 9]))).toBe("2 2 0");
+    // (benzene by two of its carbons, neither beside the other by a double bond; phenyl by its one, its bonds aromatic or not)
+    const benzene = "1-2:1.40 2-3:1.40 3-4:1.40 4-5:1.40 5-6:1.40 6-1:1.40";
+    expect(hydrogens(mol("C C C C C C Pt", `${benzene} 1-7:2.15 2-7:2.15`, [1, 2, 1, 2, 1, 2, 9, 9]))).toBe("1 1 1 1 1 1 0");
+    expect(hydrogens(mol("C C C C C C Pt", `${benzene} 1-7:2.0`, [1, 2, 1, 2, 1, 2, 9]))).toBe("0 1 1 1 1 1 0");
+    expect(hydrogens(mol("C C C C C C Pt", `${benzene} 1-7:2.0`, [4, 4, 4, 4, 4, 4, 9]))).toBe("0 1 1 1 1 1 0");
+    expect(hydrogens(mol("C O Fe", "1-2:1.15 1-3:1.80", [2, 9]))).toBe("0 0 0");
+    expect(hydrogens(mol("C O Fe", "1-2:1.15 1-3:1.80", [3, 9]))).toBe("0 0 0");
+    expect(hydrogens(mol("C N C C N Ag", "1-2:1.36 2-3:1.39 3-4:1.34 4-5:1.39 5-1:1.36 1-6:2.08", [1, 1, 2, 1, 1, 9]))).toBe("0 1 1 1 1 0");
+    expect(hydrogens(mol("C O Ni", "1-2:1.32 1-3:1.95 2-3:1.90", [2, 9, 9]))).toBe("2 0 0");
+    // (the metal's bond written from the metal)
+    const from = (f: Omit<Molecule3D, "id">) => ({ ...f, bonds: f.bonds.map((b) => (b.order === 9 ? { ...b, a1: b.a2, a2: b.a1 } : b)) });
+    expect(hydrogens(from(mol("C O Fe", "1-2:1.15 1-3:1.80", [2, 9])))).toBe("0 0 0");
+    expect(hydrogens(from(mol("C C Pt", "1-2:1.40 1-3:2.15 2-3:2.15", [2, 9, 9])))).toBe("2 2 0");
+    // (a methyl whose charge, or unpaired electron, is written: what that leaves it)
+    const methyl = mol("C Zn", "1-2:1.95", [9]);
+    for (const has of [{ charge: -1 }, { radical: "doublet" as const }]) expect(hydrogens({ ...methyl, atoms: methyl.atoms.map((a, i) => (i ? a : { ...a, ...has })) }), JSON.stringify(has)).toBe("3 0");
+  });
+
+  it("phenylpyridine on iridium, its orders from a SMILES: eight hydrogens, none on the carbon that the metal holds", async () => {
+    // (the phenyl's C1-C6, C2 on the metal and C6 as near the pyridine; the pyridine's C7, N8 and C9-C12)
+    const six = Array.from({ length: 6 }, (_, k) => ({ x: 1.39 * Math.cos((k * Math.PI) / 3), y: 1.39 * Math.sin((k * Math.PI) / 3), z: 0 }));
+    const round = [0, 1, 2, 3, 4, 5].map((k) => [k, (k + 1) % 6]);
+    const phenylpyridine: Omit<Molecule3D, "id"> = {
+      atoms: [...six.map((p) => ({ el: "C", ...p })), ...six.map((p, k) => ({ el: k === 1 ? "N" : "C", ...p, x: 4.25 - p.x })), { el: "Ir", x: 2.05, y: 2.6, z: 0 }],
+      bonds: [...round, ...round.map(([a, b]) => [a + 6, b + 6]), [0, 6], [1, 12], [7, 12]].map(([a1, a2]) => ({ a1, a2, order: 1 })),
+      at: { x: 0, y: 0 },
+      bondOrders: "unknown",
+    };
+    for (const smiles of ["[Ir+3].[c-]1ccccc1-c1ccccn1", "c1ccc(nc1)-c1cccc[c-]1.[Ir+3]"]) {
+      const { store, molecule } = editor(phenylpyridine);
+      short = 0;
+      expect(await ordersFromSmiles(store, molecule().id, null, smiles), smiles).toBeNull();
+      const p = protonationOf(molecule(), null)!;
+      await addHydrogensAsChosen(store, p, { forms: p.start, charges: new Map() });
+      const m = molecule();
+      const on = (i: number) => m.bonds.filter((b) => [b.a1, b.a2].includes(i) && [b.a1, b.a2].some((k) => m.atoms[k].el === "H")).length;
+      expect(Array.from({ length: 13 }, (_, i) => on(i)), smiles).toEqual([0, 0, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 0]);
+      expect(m.atoms.map((a) => a.charge ?? 0).filter(Boolean), smiles).toEqual([-1, 3]);
+    }
+  });
+
   it("an atom charged as its bonds leave no room for: its own charge still among those offered, as the card shows it", () => {
     // (an ether's oxygen drawn with a charge of -1, as a file may give it)
     const { molecule } = editor({
@@ -396,6 +468,239 @@ ZN ZN ZN 2 N 0.000 0.000 0.000
     const p = protonationOf(molecule(), 0)!;
     await addHydrogensFromDictionary(store, p);
     expect(molecule().biopolymer!.names.slice(6)).toEqual(["H", "H2", "HA2", "HA3", "HXT"]);
+  });
+
+  it("carbon monoxide on an iron, its orders from the CCD or a SMILES: no hydrogen, as the CCD has it, fits the carbon that lends its pair", async () => {
+    const component = (id: string, atoms: string[], bonds = "") =>
+      readComponent(`data_${id}
+_chem_comp.id ${id}
+loop_
+_chem_comp_atom.comp_id
+_chem_comp_atom.atom_id
+_chem_comp_atom.type_symbol
+_chem_comp_atom.charge
+_chem_comp_atom.pdbx_leaving_atom_flag
+_chem_comp_atom.pdbx_model_Cartn_x_ideal
+_chem_comp_atom.pdbx_model_Cartn_y_ideal
+_chem_comp_atom.pdbx_model_Cartn_z_ideal
+${atoms.map((a) => `${id} ${a}\n`).join("")}${bonds}`)!;
+    looked = {
+      components: new Map([
+        ["ZZM", component("ZZM", ["C C 0 N 0.000 0.000 0.000", "O O 0 N 1.150 0.000 0.000"], "loop_\n_chem_comp_bond.comp_id\n_chem_comp_bond.atom_id_1\n_chem_comp_bond.atom_id_2\n_chem_comp_bond.value_order\nZZM C O DOUB\n")],
+        ["FE", component("FE", ["FE FE 2 N 0.000 0.000 0.000"])],
+      ]),
+      absent: [],
+    };
+    const residue = (name: string, seq: number) => ({ name, chain: "A", seq, iCode: "", standard: false });
+    for (const from of ["dictionary", "assigned"] as const) {
+      const { doc, store, molecule } = editor({
+        atoms: [{ el: "C", x: 0, y: 0, z: 0, ...(from === "assigned" ? { valence: 2 } : {}) }, { el: "O", x: 1.15, y: 0, z: 0 }, { el: "Fe", x: -1.8, y: 0, z: 0, charge: 2 }],
+        bonds: [{ a1: 0, a2: 1, order: 2 }, { a1: 0, a2: 2, order: 9 }],
+        at: { x: 0, y: 0 },
+        bondOrders: from,
+        ligandOrders: { 0: from, 1: from },
+        biopolymer: { names: ["C", "O", "FE"], residueOf: [0, 0, 1], residues: [residue("ZZM", 1), residue("FE", 2)], structure: [null, null] },
+      });
+      const p = protonationOf(molecule(), 0)!;
+      expect(p.by, from).toBe(from);
+      await addHydrogensFromDictionary(store, p);
+      expect([molecule().atoms.length, doc.history().undoLabel], from).toEqual([3, "add hydrogens"]);
+    }
+  });
+});
+
+/**
+ * A PDB entry of a chain of two residues and a ligand bonded to the second's side chain: `side`, the side chain, and `ligand`, each
+ * atom's name (its element its first letter, or as given), place and bonds back to atoms named before it ("C1=1.5" by name and order).
+ */
+function boundEntry(side: [string, [number, number, number], string][], ligand: [string, [number, number, number], string][], el: Record<string, string> = {}): Omit<Molecule3D, "id"> {
+  const rows = [["CA", [0, 0, 0], ""], ["CA", [3.8, 0, 0], ""], ...side, ...ligand] as [string, [number, number, number], string][];
+  const names = rows.map(([name]) => name);
+  return {
+    atoms: rows.map(([name, [x, y, z]]) => ({ el: el[name] ?? name[0], x, y, z })),
+    bonds: rows.flatMap(([, , to], i) => to.split(" ").filter(Boolean).map((t) => ({ a1: names.lastIndexOf(t.replace(/[=:]$/, ""), i - 1), a2: i, order: t.endsWith("=") ? 2 : t.endsWith(":") ? 4 : 1 }))),
+    at: { x: 0, y: 0 },
+    bondOrders: "assigned",
+    biopolymer: {
+      names,
+      residueOf: rows.map((_, i) => (i < 2 ? i : i < 2 + side.length ? 1 : 2)),
+      residues: [
+        { name: "GLY", chain: "A", seq: 1, iCode: "", standard: true },
+        { name: "ASN", chain: "A", seq: 2, iCode: "", standard: true },
+        { name: "LIG", chain: "A", seq: 101, iCode: "", standard: false },
+      ],
+      structure: [null, null, null],
+    },
+  };
+}
+/** An asparagine's side chain, its amide's nitrogen at the origin's height: C=O 1.23 angstroms, as the entry gives it - no orders. */
+const asparagine: [string, [number, number, number], string][] = [["CB", [4.3, 1.45, 0], "CA"], ["CG", [5.8, 1.5, 0], "CB"], ["OD1", [6.45, 0.46, 0], "CG"], ["ND2", [6.4, 2.7, 0], "CG"]];
+
+describe("a PDB entry's ligand bonded to a residue of a chain", () => {
+  /** What the card would add to it: each of its atoms' hydrogens, by name, those with none left out; its sites; its charge and spin. */
+  const adds = async (m: Omit<Molecule3D, "id">, atom = "C1") => {
+    const { store, molecule } = editor(m);
+    const p = protonationOf(molecule(), m.biopolymer!.names.indexOf(atom))!;
+    const chosen = { forms: p.sites.map((s, k) => p.start[k] ?? s.now ?? 0), charges: new Map<number, number>() };
+    const species = protonatedSpecies(p, chosen);
+    if ("why" in species) return { p, why: species.why, refused: await addHydrogensAsChosen(store, p, chosen).then(() => null, (e: Error) => e.message), same: molecule().atoms.length === m.atoms.length };
+    await addHydrogensAsChosen(store, p, chosen);
+    const now = molecule();
+    const hydrogens: Record<string, number> = {};
+    for (const b of now.bonds) if (now.atoms[b.a2].el === "H") hydrogens[now.biopolymer!.names[b.a1]] = (hydrogens[now.biopolymer!.names[b.a1]] ?? 0) + 1;
+    return { p, species, hydrogens, sites: p.sites.map((s) => `${s.kind} ${s.changing.map((k) => p.labels[k]).join(" ")}`), now };
+  };
+  /** A sugar's ring (its C1 to C5 and O5 alone: 2-aminotetrahydropyran's) on an asparagine's nitrogen. */
+  const sugar = (side = asparagine) =>
+    boundEntry(side, [["C1", [7.8, 2.9, 0], "ND2"], ["C2", [8.4, 4.2, 0.4], "C1"], ["C3", [9.9, 4.2, 0.1], "C2"], ["C4", [10.5, 2.9, 0.5], "C3"], ["C5", [9.8, 1.8, -0.2], "C4"], ["O5", [8.4, 1.8, 0.1], "C5 C1"]]);
+
+  it("a sugar on an asparagine: one hydrogen on the carbon that holds the bond, none on the chain's atoms, no unpaired electron", async () => {
+    const entry = sugar();
+    const got = await adds(entry);
+    expect(got.hydrogens).toEqual({ C1: 1, C2: 2, C3: 2, C4: 2, C5: 2 });
+    expect(got.species).toEqual({ charge: 0, multiplicity: 1 });
+    // (the chain as it was: its atoms, its bonds and their orders)
+    expect(got.now!.atoms.slice(0, 6)).toEqual(entry.atoms.slice(0, 6));
+    expect(got.now!.bonds.slice(0, entry.bonds.length)).toEqual(entry.bonds);
+  });
+
+  it("the plugin is given the atoms the ligand is bonded to, so that a hydrogen is not put where one stands - and told they take none", async () => {
+    const asked: { molblock: string; hydrogens?: number[] }[] = [];
+    const request = fake.request;
+    (fake as { request: unknown }).request = (op: Parameters<typeof request>[0], args: { molblock: string; hydrogens?: number[] }) => (asked.push(args), request(op, args, 0));
+    try {
+      await adds(sugar());
+    } finally {
+      (fake as { request: unknown }).request = request;
+    }
+    const sent = readMolfile(asked[0].molblock)!;
+    expect(sent.atoms.map((a) => a.symbol).join("")).toBe("CCCCCONC");
+    expect(asked[0].hydrogens).toEqual([1, 2, 2, 2, 2, 0, 0, 0]);
+    expect(sent.bonds).toHaveLength(8);
+  });
+
+  it("an ester's oxygen on a residue's carbon: no hydrogen, and no alcohol; an acid's bonded there no acid any more", async () => {
+    // (methanol's oxygen on a carbonyl: a methyl ester)
+    const got = await adds(boundEntry([["CB", [4.3, 1.45, 0], "CA"], ["CG", [5.8, 1.5, 0], "CB"], ["OD1", [6.45, 0.46, 0], "CG"]], [["O1", [6.4, 2.7, 0], "CG"], ["C1", [7.8, 2.8, 0], "O1"]]));
+    expect(got.hydrogens).toEqual({ C1: 3 });
+    // (acetate on a serine's CB: its other oxygen alone is left, and it is C=O)
+    const acid = await adds(boundEntry([["CB", [4.3, 1.45, 0], "CA"]], [["O1", [5.7, 1.6, 0], "CB"], ["C1", [6.4, 2.8, 0], "O1"], ["O2", [5.8, 3.9, 0], "C1="], ["C2", [7.9, 2.7, 0], "C1"]]));
+    expect(acid.sites).toEqual([]);
+    expect(acid.hydrogens).toEqual({ C2: 3 });
+  });
+
+  it("a nitrogen on a chain's carbonyl is an amide's, one on a chain's CH2 an amine's", async () => {
+    // (methylamine on CG, whose C=O the entry gives no order; and on CB, no oxygen there)
+    const amide = await adds(boundEntry(asparagine.slice(0, 3), [["N1", [6.4, 2.7, 0], "CG"], ["C1", [7.8, 2.8, 0], "N1"]]));
+    expect(amide.sites).toEqual([]);
+    expect(amide.hydrogens).toEqual({ N1: 1, C1: 3 });
+    const amine = await adds(boundEntry(asparagine.slice(0, 1), [["N1", [5.8, 1.5, 0], "CB"], ["C1", [6.4, 2.8, 0], "N1"]]));
+    expect(amine.sites).toEqual(["amine N1"]);
+    expect(amine.hydrogens).toEqual({ N1: 1, C1: 3 });
+    // (a long C-O there, an alcohol's 1.43 angstroms: no amide)
+    const long = boundEntry(asparagine.slice(0, 3), [["N1", [6.4, 2.7, 0], "CG"], ["C1", [7.8, 2.8, 0], "N1"]]);
+    long.atoms[4] = { ...long.atoms[4], x: 5.8, y: 0.07 };
+    expect((await adds(long)).sites).toEqual(["amine N1"]);
+    // (a short one of a carbon with four neighbours, and an ether's: neither is a C=O)
+    const held = (more: [string, [number, number, number], string]) => boundEntry([...asparagine.slice(0, 3), more], [["N1", [6.4, 2.7, 0], "CG"], ["C1", [7.8, 2.8, 0], "N1"]]);
+    for (const more of [["CD", [5.9, 1.4, 1.5], "CG"], ["CE", [7.8, 0.4, 0], "OD1"]] as [string, [number, number, number], string][]) expect((await adds(held(more))).sites, more[0]).toEqual(["amine N1"]);
+    // (the chain keeps the orders it had: the C=O is for the count alone)
+    expect(amide.now!.bonds.slice(0, 3).map((b) => b.order)).toEqual([1, 1, 1]);
+  });
+
+  it("a chain's orders that are known are gone by: an acid's one C=O, whatever the length of its other C-O", async () => {
+    const sent: string[] = [];
+    const request = fake.request;
+    (fake as { request: unknown }).request = (op: Parameters<typeof request>[0], args: { molblock: string; hydrogens?: number[] }) => (sent.push(args.molblock), request(op, args, 0));
+    try {
+      // (methylamine on a carboxylate's carbon, both its C-O 1.25 angstroms or so, the second given as the double one)
+      const { p } = await adds(boundEntry([["CB", [4.3, 1.45, 0], "CA"], ["CG", [5.8, 1.5, 0], "CB"], ["OD1", [6.45, 0.46, 0], "CG"]], [["N1", [6.4, 2.7, 0], "CG"], ["C1", [7.8, 2.8, 0], "N1"]]));
+      expect(p.sites).toEqual([]);
+      const two = boundEntry([["CG", [5.8, 1.5, 0], ""], ["OD1", [6.45, 0.46, 0], "CG"], ["OD2", [4.6, 1.3, 0], "CG="]], [["N1", [6.4, 2.7, 0], "CG"], ["C1", [7.8, 2.8, 0], "N1"]]);
+      expect((await adds(two)).sites).toEqual([]);
+    } finally {
+      (fake as { request: unknown }).request = request;
+    }
+    expect(sent.map((block) => readMolfile(block)!.bonds.filter((b) => b.type === 2).length)).toEqual([1, 1]);
+  });
+
+  it("a hydrogen bond to the chain takes no hydrogen's place", async () => {
+    const entry = boundEntry([["CB", [4.3, 1.45, 0], "CA"], ["OG", [5.7, 1.6, 0], "CB"]], [["O1", [8.4, 1.7, 0], ""], ["C1", [9.1, 2.9, 0], "O1"]]);
+    entry.bonds.push({ a1: 3, a2: 4, order: 10 });
+    const got = await adds(entry);
+    expect(got.hydrogens).toEqual({ O1: 1, C1: 3 });
+    expect(got.p.out).toEqual([]);
+  });
+
+  it("is not given hydrogens where the atom that holds it moved while they were being placed", async () => {
+    const { store, molecule } = editor(sugar());
+    const p = protonationOf(molecule(), 6)!;
+    meanwhile = () => store.getState().changeMolecule3d("meanwhile", molecule().id, (m) => ({ ...m, atoms: m.atoms.map((a, i) => (i === 5 ? { ...a, z: a.z + 0.4 } : a)) }));
+    try {
+      await expect(addHydrogensAsChosen(store, p, { forms: [], charges: new Map() })).rejects.toThrow(/changed while this was open/);
+    } finally {
+      meanwhile = null;
+    }
+    expect(molecule().atoms.some((a) => a.el === "H")).toBe(false);
+  });
+
+  it("a carbon that would have five bonds with the one to the chain: said, by its name and the residue's, and nothing added", async () => {
+    // (acetaldehyde drawn as it was before a residue's CB took hold of its carbon)
+    const entry = boundEntry([["CB", [4.3, 1.45, 0], "CA"], ["OG", [5.7, 1.6, 0], "CB"]], [["C1", [6.4, 2.8, 0], "OG"], ["O1", [5.8, 3.9, 0], "C1="], ["C2", [7.9, 2.7, 0], "C1"], ["C3", [8.4, 4.1, 0], "C2 C1"]]);
+    const why = "C1 has 5 bonds with the one to OG of ASN 2 (A), and can have 4 with no charge. Its bond orders or its charge must be those of the bound ligand.";
+    expect(await adds(entry)).toMatchObject({ why, refused: why, same: true });
+    // (a hemiketal, as it is when bound)
+    const bound = { ...entry, bonds: entry.bonds.map((b) => ({ ...b, order: 1 })) };
+    expect((await adds(bound)).hydrogens).toEqual({ O1: 1, C2: 2, C3: 2 });
+  });
+
+  it("a nitrogen with four bonds, one of them to the chain: once it is charged", async () => {
+    const { store, molecule } = editor(boundEntry([["CB", [4.3, 1.45, 0], "CA"]], [["N1", [5.8, 1.5, 0], "CB"], ["C1", [6.4, 2.8, 0], "N1"], ["C2", [6.4, 0.8, 1.1], "N1"], ["C3", [6.4, 0.8, -1.1], "N1"]]));
+    const p = protonationOf(molecule(), 3)!;
+    expect(protonatedSpecies(p, { forms: [], charges: new Map() })).toMatchObject({ why: expect.stringMatching(/^N1 has 4 bonds with the one to CB of ASN 2 \(A\), and can have 3 with no charge\./) });
+    expect(p.others).toEqual([{ atom: 0, label: "N1", charges: [0, 1], now: 0 }]);
+    const charged = { forms: [], charges: new Map([[0, 1]]) };
+    expect(protonatedSpecies(p, charged)).toEqual({ charge: 1, multiplicity: 1 });
+    await addHydrogensAsChosen(store, p, charged);
+    expect(molecule().atoms.filter((a) => a.el === "H")).toHaveLength(9);
+  });
+
+  it("a ring aromatic in its file, one of its atoms on the chain", async () => {
+    // (benzene on an oxygen of the chain: five hydrogens)
+    const ring = [0, 1, 2, 3, 4, 5].map((k): [string, [number, number, number], string] => [`C${k + 1}`, [7.1 + 1.39 * Math.cos((k * Math.PI) / 3 + Math.PI), 1.6 + 1.39 * Math.sin((k * Math.PI) / 3 + Math.PI), 0], [k ? `C${k}:` : "OG", k === 5 ? "C1:" : ""].join(" ")]);
+    const got = await adds(boundEntry([["CB", [4.3, 1.45, 0], "CA"], ["OG", [4.4, 1.6, 1.3], "CB"]], ring));
+    expect(got.hydrogens).toEqual({ C2: 1, C3: 1, C4: 1, C5: 1, C6: 1 });
+    expect(got.species).toEqual({ charge: 0, multiplicity: 1 });
+    // (and an ethyl on a ring of the chain's, aromatic there: that ring is not drawn anew)
+    const chain: [string, [number, number, number], string][] = [["CG", [4.3, 1.45, 0], "CA"], ["CD1", [5.0, 2.6, 0], "CG:"], ["NE1", [6.3, 2.2, 0], "CD1:"], ["CE2", [6.3, 0.9, 0], "NE1:"], ["CD2", [5.0, 0.4, 0], "CE2: CG:"]];
+    const ethyl = await adds(boundEntry(chain, [["C1", [7.5, 3.0, 0], "NE1"], ["C2", [8.8, 2.2, 0], "C1"]]));
+    expect(ethyl.hydrogens).toEqual({ C1: 2, C2: 3 });
+    expect(ethyl.p.aromatic).toBe(false);
+  });
+
+  it("a metal of the ligand held by the chain: a lent pair, no hydrogen's place and no unpaired electron", async () => {
+    // (ammonia on a zinc that a histidine's nitrogen holds)
+    const entry = boundEntry([["CB", [4.3, 1.45, 0], "CA"], ["NE2", [5.8, 1.5, 0], "CB"]], [["ZN", [7.8, 1.6, 0], "NE2"], ["N1", [9.8, 1.7, 0], "ZN"]], { ZN: "Zn" });
+    entry.atoms[4] = { ...entry.atoms[4], charge: 2 };
+    entry.bonds = entry.bonds.map((b) => (b.a2 === 5 ? { a1: 5, a2: 4, order: 9 } : b));
+    const { molecule } = editor(entry);
+    const p = protonationOf(molecule(), 5)!;
+    expect(protonatedSpecies(p, { forms: p.sites.map((s) => s.forms.findIndex((f) => f.name.startsWith("Dative"))), charges: new Map() })).toEqual({ charge: 2, multiplicity: 1 });
+  });
+
+  it("is not changed where its bond to the chain went while the card was open", async () => {
+    for (const change of [
+      (m: Molecule3D) => ({ ...m, bonds: m.bonds.filter((b) => !(b.a1 === 5 && b.a2 === 6)) }),
+      (m: Molecule3D) => ({ ...m, bonds: [...m.bonds, { a1: 2, a2: 8, order: 1 }] }),
+      (m: Molecule3D) => ({ ...m, bonds: m.bonds.map((b) => (b.a1 === 5 && b.a2 === 6 ? { ...b, order: 2 } : b)) }),
+    ]) {
+      const { store, molecule } = editor(sugar());
+      const p = protonationOf(molecule(), 6)!;
+      store.getState().changeMolecule3d("meanwhile", molecule().id, change);
+      const before = molecule();
+      await expect(addHydrogensAsChosen(store, p, { forms: [], charges: new Map() })).rejects.toThrow(/changed while this was open/);
+      expect(molecule()).toBe(before);
+    }
   });
 });
 

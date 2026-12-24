@@ -29,7 +29,7 @@ import { crossedBehind, crossingsDrawn, type DrawnWedge } from "../../../../lib/
 import { drawnRoundMetal } from "../../../../lib/chem/perception/elements";
 import { plainHydrogenAtoms } from "../../../../lib/chem/perception/fold";
 import { alikeIn } from "./alikeGroups";
-import { ARRANGED, arrangementAs } from "../utils/arrangement";
+import { arrangementMarked } from "../utils/arrangement";
 import { arrangementNotGiven } from "./arrangementsMarked";
 import { allylCurve } from "../../../../lib/chem/allylArc";
 import { allylChain } from "./eta";
@@ -547,7 +547,7 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   }
   const open = (i: number) => {
     const was = byId.get(ids[i]);
-    const marked = !!was?.unsure && was.unsure.as.startsWith(ARRANGED) && was.unsure.as === arrangementAs(was, model.atoms, model.bonds);
+    const marked = arrangementMarked(was, model.atoms, model.bonds);
     // (a metal as the chemist drew it - four donors in their form, six on a chemist's spokes - or whose arrangement the input gave:
     // never marked, but where it was marked already and is still as it was)
     // (a chelated square-planar centre has no form of its own to keep: drawn so where it was not laid out anew, as six donors are)
@@ -570,7 +570,8 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
         }
       return false;
     });
-    const drawnSo = nbOf[i].length === 6 || chelated ? !job.asNew : !!input.atoms[i].fourForm;
+    // (and one with a hydrogen counted on it, not drawn: no drawing of it says where that hydrogen is)
+    const drawnSo = !input.atoms[i].hs && (nbOf[i].length === 6 || chelated ? !job.asNew : !!input.atoms[i].fourForm);
     if ((drawnSo && !marked) || job.arranged?.has(ids[i])) return false;
     return arrangementNotGiven(input, view, i);
   };
@@ -609,6 +610,8 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
     k,
   );
   for (const [i, spot] of kept.places) {
+    // (a part drawn between the rest's atoms lies where it was put, the ring in perspective held with the rest)
+    if (placed && !kept.projected.has(i)) continue;
     const stored = !recognised.has(i);
     atoms[i] = { id: ids[i], x: spot.x, y: spot.y, ...(stored && spot.z != null ? { z: spot.z } : {}), ...(stored && spot.stereoCentre ? { stereoCentre: true } : {}) };
   }
@@ -769,7 +772,7 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   }
   const differs = stereoDiffers(part, change, job);
   if (differs === "gained") {
-    throw new Error("laid out, the structure would show a configuration its drawing does not state - a double bond drawn straight on, say - so nothing was moved");
+    throw new Error("laid out, the structure would show a configuration its drawing does not state - a double bond drawn straight on, or with both groups of one end on one side of it, say - so nothing was moved");
   }
   if (differs) {
     throw new Error("the structure could not be laid out keeping its stereochemistry, so nothing was moved");
@@ -893,7 +896,7 @@ function poseAllyls(
   const posed: Posed[] = [];
   if (!systems.length) return posed;
   // (where the metal's line starts, past its label, and where it stops, short of the curve: as the drawing will have them)
-  const opts = style ? editorLayoutOptions(style, { minLinePx: 0 }) : null;
+  const opts = style ? editorLayoutOptions(style, { minLinePx: 0, ownCuts: false }) : null;
   const zoom = style ? (style.bondLengthPt * 96) / 72 / NOMINAL_BOND_LENGTH : 1;
   const past = (metalEl: string, u: { x: number; y: number }) =>
     opts
@@ -986,7 +989,7 @@ type Posed = { metal: number; chain: number[]; ligand: number[]; u: { x: number;
 function allylLinesSeen(part: Model, change: Relayout, style: DrawingStyle, posed: readonly Posed[]): void {
   const after = relayout({ ...emptyWorkspaceDocument(), model: part, nextId: nextFree(part) }, change).model;
   const lay = drawnAs(after, style);
-  const opts = editorLayoutOptions(style, { minLinePx: 0 });
+  const opts = editorLayoutOptions(style, { minLinePx: 0, ownCuts: false });
   const margin = opts.labelMarginPx ?? opts.fontPx * 0.16;
   const at = new Map(after.atoms.map((a) => [a.id, a]));
   const placed = new Map(change.atoms.map((a, i) => [a.id, i]));
@@ -1020,7 +1023,7 @@ function allylLinesSeen(part: Model, change: Relayout, style: DrawingStyle, pose
  */
 function roomForLabels(part: Model, change: Relayout, style: DrawingStyle): void {
   // (none drawn out unless a label at a terminal atom has a label beside it: most structures have none)
-  const opts = editorLayoutOptions(style, { minLinePx: 0 });
+  const opts = editorLayoutOptions(style, { minLinePx: 0, ownCuts: false });
   const labelled = new Set(part.atoms.filter((a) => showsLabel({ el: a.el, ...chemistry(a) }, opts)).map((a) => a.id));
   const ends = degrees(part.bonds);
   if (!part.bonds.some((b) => labelled.has(b.a) && labelled.has(b.b) && (ends.get(b.a) === 1 || ends.get(b.b) === 1))) return;
@@ -1059,7 +1062,7 @@ function drawnAs(m: Model, style: DrawingStyle) {
   }));
   const bonds = layoutBonds(m.bonds, new Map(m.atoms.map((a, i) => [a.id, i])));
   // (at the style's own size on the page, as a picture of it is made)
-  return layoutMolecule(atoms, bonds, editorLayoutOptions(style, { minLinePx: 0 }), (style.bondLengthPt * 96) / 72 / NOMINAL_BOND_LENGTH);
+  return layoutMolecule(atoms, bonds, editorLayoutOptions(style, { minLinePx: 0, ownCuts: false }), (style.bondLengthPt * 96) / 72 / NOMINAL_BOND_LENGTH);
 }
 
 /**
@@ -1345,7 +1348,7 @@ export function labelsDrawn(model: Model, ids: readonly number[], style: Drawing
     model.bonds.filter((b) => index.has(b.a) && index.has(b.b)),
     index,
   );
-  const opts = editorLayoutOptions(style);
+  const opts = editorLayoutOptions(style, { ownCuts: false });
   const set = labelSetOf(opts);
   const k = NOMINAL_BOND_LENGTH;
   return (x, y) => {

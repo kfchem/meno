@@ -214,7 +214,7 @@ const side = (molecule: Molecule, ids: number[]): Side3D => ({ molecule, drawnFr
 
 /** The reaction mapped as the page maps an arrow's (chem/useAtomMaps `makeAtomMap`), its sides in 3D in the order the arrow takes them, and put on the drawing. */
 function mappedOn(d: WorkspaceDocument, in3d: Map<number, Side3D>): { doc: WorkspaceDocument; kept: ArrowAtomMap } {
-  const { reactants, products } = reactionOf(d.model, d.arrows[0], d.pluses);
+  const { reactants, products } = reactionOf(d.model, d.arrows[0], d.pluses, d.arrows);
   const of = (pieces: number[][]) => pieces.map((ids) => in3d.get(Math.min(...ids))!);
   const [rs, ps] = [of(reactants), of(products)];
   const result = mapReaction({ reactants: rs.map((s) => s.molecule), products: ps.map((s) => s.molecule) });

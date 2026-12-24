@@ -16,6 +16,7 @@ import { NO_SUCH } from "./tools";
 import { stoppedBefore, toldOf, type ModelReply, type ModelRequest } from "./turn";
 import type { ToolCall } from "./types";
 import { NOT_SAID, SAYS, withoutReading } from "./unread";
+import { refusalOver } from "./wholePage";
 
 const CHANGES = TABLE.filter((e) => e.right === "propose");
 const NONE = () => false;
@@ -37,7 +38,7 @@ describe("each change of the table, answered to one who may not read", () => {
     const names = ["atom:90", SECRET, thing];
     // (every field an answer has, each holding a name and words of the page)
     const answer = Object.fromEntries(
-      ["atoms", "added", "steps", "sets", "molecules", "structures", "compounds", "gone", "left", "changed", "smiles", "mappedSmiles", "was", "now", "line", "of", "from", "group", "name", "copyOf", "kept", "readsOtherwise", "value"].map((k) => [k, names]),
+      ["atoms", "added", "steps", "sets", "molecules", "structures", "compounds", "gone", "left", "changed", "smiles", "mappedSmiles", "was", "now", "line", "of", "from", "group", "name", "copyOf", "kept", "readsOtherwise", "value", "cleaned", "parts", "deleted", "labels", "labelsLeft", "alsoDeleted", "removed", "retied", "leftSet", "joinedSet", "emptied", "movedAside", "notes", "leftToPerson", "relation", "orbital", "on"].map((k) => [k, names]),
     );
     const said = withoutReading(callOf(e), { ok: true, answer: { ...answer, id: "structure:90" } }, NONE);
     expect(JSON.stringify(said)).not.toContain(SECRET);
@@ -53,12 +54,16 @@ describe("each change of the table, answered to one who may not read", () => {
 });
 
 describe("a change refused, to one who may not read", () => {
-  const refused = (call: ToolCall, why: string, also = NONE) => withoutReading(call, { ok: false, answer: why }, also);
+  const refused = (call: ToolCall, why: string, also: (why: string) => boolean = NONE) => withoutReading(call, { ok: false, answer: why }, also);
   const REWRITE: ToolCall = { tool: "change", args: { command: "rewrite", id: "structure:1", smiles: "[CH3:1]C" } };
 
   it("why, where the call alone says it or it names nothing of the page; else that it is not said", () => {
     expect(refused(REWRITE, "The Br at atom:4 would be lost")).toBe(NOT_SAID);
     expect(refused(REWRITE, NO_ROOM)).toBe(NO_ROOM);
+    // (and as one of the whole page is told it)
+    const ofPage = refusalOver({ page: true }, NO_ROOM);
+    expect(ofPage).not.toBe(NO_ROOM);
+    expect(refused(REWRITE, ofPage)).toBe(ofPage);
     expect(refused(REWRITE, `${NO_SUCH}. Not in the frame: structure:1: {"command": "rewrite"}`)).toBe(NO_SUCH);
     expect(refused(REWRITE, stoppedBefore("change"))).toBe(NOT_SAID);
     expect(refused(REWRITE, stoppedBefore("change"), (why) => why === stoppedBefore("change"))).toBe(stoppedBefore("change"));
@@ -131,6 +136,40 @@ describe("changes in a turn, May read off", () => {
     await q.send([{ text: "", calls: [call] }, { text: "Done." }]);
     expect(row.answer).toEqual(q.rows()[0].answer);
     expect(q.told(1)).toEqual([q.rows()[0].answer]);
+  });
+
+  // (what each says of the page beyond its call: the card's answer has `more`, and what the model is told has not)
+  it.each([
+    ["a structure cleaned up, its labels drawn out", { command: "clean_up", ids: ["structure:1"], options: { labels: "drawnOut" } }, "added", { cleaned: ["structure:1"] }],
+    ["a part of one cleaned up", { command: "clean_up", ids: ["atom:1", "atom:2", "atom:3"] }, "parts", { cleaned: ["atom:1", "atom:2", "atom:3"] }],
+    ["one moved out of its set", { command: "move", ids: ["structure:1"], by: { x: 30, y: 0 } }, "leftSet", { moved: ["structure:1"], by: { x: 30, y: 0 } }],
+    ["one deleted out of its set", { command: "delete", ids: ["structure:1"] }, "emptied", { deleted: ["structure:1"] }],
+  ])("%s: told that it was done, and nothing of where it lies or what it holds", async (_n, args, more, said) => {
+    const p = page(false);
+    // (drawn awry, its Br an OMe by its label, in a set of its own)
+    p.doc.edit("set", (d) => ({
+      ...d,
+      model: { ...d.model, atoms: d.model.atoms.map((a) => (a.id === 5 ? { ...a, el: "OMe", y: 1.6 } : a.id === 3 ? { ...a, x: 2.4 } : a)) },
+      sets: [{ id: 1, name: "Mine", x0: -4, y0: -4, x1: 8, y1: 6, members: [{ structure: [1, 2, 3, 4, 5] }] }],
+      nextWorkflowId: 2,
+    }) as never);
+    const call: ToolCall = { tool: "change", args };
+    await p.send([{ text: "", calls: [call] }, { text: "Done." }]);
+    const [row] = p.rows();
+    expect(row.ok, JSON.stringify(row.answer)).toBe(true);
+    expect(Object.keys(row.answer as object)).toContain(more);
+    expect(p.told(1)).toEqual([said]);
+    expect(JSON.stringify(p.requests[1].said.filter((s) => s.by !== "model"))).not.toMatch(/OMe|Mine|set:1/);
+  });
+
+  it("an orbital put, and one asked for where there is no such atom: by its own name; not why", async () => {
+    const p = page(false);
+    const put = (on: string): ToolCall => ({ tool: "put", args: { what: "orbital", orbital: "p", on } });
+    await p.send([{ text: "", calls: [put("atom:3"), put("bond:7")] }, { text: "Done." }]);
+    const id = p.doc.getState().relations![0].id;
+    expect(p.told(1)).toEqual([{ id: `relation:${id}` }, NOT_SAID]);
+    // (the card says why: a p orbital goes on an atom)
+    expect(p.rows()[1].answer).not.toBe(NOT_SAID);
   });
 
   it("an answer that went whole while May read was on goes on as it was; one that did not is told whole once it is on", async () => {

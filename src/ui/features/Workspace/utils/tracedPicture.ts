@@ -20,5 +20,5 @@ export type PicturePngJob = Omit<PictureJob, "width" | "height" | "data"> & { pn
 /** A picture read: its figure, or why none (and, drawn too small to read, where its lines lie). */
 export function pictureRead(job: PictureJob): FigureRead | PictureUnread {
   const pixels = { width: job.width, height: job.height, data: new Uint8ClampedArray(job.data) };
-  return readTracedPicture(pixels, job.at, job.known, (l) => readDrawnLabel(l, figureLabels).read, job.letters);
+  return readTracedPicture(pixels, job.at, job.known, (l) => readDrawnLabel(l, figureLabels, false, true).read, job.letters);
 }

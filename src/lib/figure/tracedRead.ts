@@ -110,6 +110,8 @@ function readOnce(
   // (a carbon between two single bonds in line: a skeleton draws carbons in line only on a triple bond or cumulated double bonds - one
   //  bond traced broken in two reads so)
   for (const i of inLineCarbons(read)) read.atoms[i].unsure = [...(read.atoms[i].unsure ?? []), IN_LINE_SAID];
+  // (one bond alone drawn bold: a wedge, a hash or a double bond's two lines traced as one thick line)
+  for (const i of loneBold(read)) read.atoms[i].unsure = [...(read.atoms[i].unsure ?? []), BOLD_SAID];
   // (bonds stopping short of one point where nothing was read: a label lost - its ink faint, or never traced - said, never taken for carbons)
   for (const i of lostLabelEnds(read)) read.atoms[i].unsure = [...(read.atoms[i].unsure ?? []), LOST_LABEL_SAID];
   // (a small piece beside a larger one, labels and all; an alkali metal on a carbon; two atoms at one place: each said, never read silently)
@@ -281,6 +283,16 @@ export function lostLabelEnds(read: Pick<FigureRead, "atoms" | "bonds" | "bond">
       lost.add(e.i).add(f.i);
     }
   return [...lost];
+}
+
+export const BOLD_SAID = "One bond alone is read as drawn bold: it may be a wedge, a hash or two lines run together.";
+
+/** The atoms of a read's bold bond where it is the only one, and no wedge or hash runs on from it as at a ring's front edge: at its first atom. */
+export function loneBold(read: Pick<FigureRead, "bonds">): number[] {
+  const bold = read.bonds.filter((b) => b.bold);
+  if (bold.length !== 1) return [];
+  const [b] = bold;
+  return read.bonds.some((o) => o !== b && o.stereo && [o.a, o.b].some((e) => e === b.a || e === b.b)) ? [] : [b.a];
 }
 
 /** How near straight two single bonds at a carbon may be before it is said (`inLineCarbons`): within ten degrees of a line. */

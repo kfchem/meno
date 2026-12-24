@@ -176,6 +176,14 @@ describe("a plugin's manifest", () => {
     ]);
     for (const role of [{ role: "conformers", draws: true }, { role: "conformers", tries: true, draws: "yes" }])
       expect(acceptManifest({ ...good, reads: [], kinds: [], roles: [role] })?.roles?.[0]).not.toHaveProperty("draws");
+    // (one whose tries can be free of its own rules for torsions: said with tries, on the conformers role alone, as true - Meno always asks it so)
+    const free = [{ role: "conformers", tries: true, free: true }, { role: "smiles", tries: true, free: true }];
+    expect(acceptManifest({ ...good, reads: [], kinds: [], roles: free })?.roles).toEqual([
+      { role: "conformers", programs: [], options: [], tries: true, free: true },
+      { role: "smiles", programs: [], options: [] },
+    ]);
+    for (const role of [{ role: "conformers", free: true }, { role: "conformers", tries: true, free: "yes" }])
+      expect(acceptManifest({ ...good, reads: [], kinds: [], roles: [role] })?.roles?.[0]).not.toHaveProperty("free");
     // (a role it does by running a program: the program by name - never a path - each once)
     const render = [{ role: "render", programs: ["lumen", "../bin/sh", "/usr/bin/lumen", "lumen"] }];
     expect(acceptManifest({ ...good, reads: [], kinds: [], roles: render })?.roles).toEqual([{ role: "render", programs: ["lumen"], options: [] }]);
@@ -696,6 +704,19 @@ describe("a plugin's manifest", () => {
     // (a kind many programs write names no one program)
     const { program: _, ...anyProgram } = good.kinds[0];
     expect(acceptManifest({ ...good, kinds: [anyProgram] })?.kinds).toEqual([anyProgram]);
+  });
+
+  it("says how much its packages are to download by system, and processor where they differ - one that is wrong unsaid, and none of a plugin with no environment", () => {
+    const of = (packageBytes: unknown, over = {}) => acceptManifest({ ...good, environment: "uv", ...over, packageBytes })?.packageBytes;
+    const right = [
+      { system: "macos", arch: "aarch64", bytes: 61_000_000 },
+      { system: "windows", bytes: 62_000_000 },
+    ];
+    expect(of(right)).toEqual(right);
+    for (const wrong of [{ system: "beos", bytes: 1 }, { system: "linux", bytes: 0 }, { system: "linux", bytes: 1.5 }, { system: "linux", bytes: "62" }, { system: "linux", bytes: 1e12 }, { system: "linux", arch: 64, bytes: 1 }, null, 7])
+      expect(of([wrong, right[1]]), JSON.stringify(wrong)).toEqual([right[1]]);
+    for (const none of [undefined, [], 62_000_000, "62 MB", [null]]) expect(of(none), String(none)).toBeUndefined();
+    expect(of(right, { environment: undefined })).toBeUndefined();
   });
 
   it("brings no guide and names no other plugin: a guide, plugins suggested and a catalogue of files are not read - and are no plugin alone", () => {

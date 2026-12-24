@@ -17,6 +17,7 @@ import type { Reading } from "../../../../lib/chem/smartLabel";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { EditorState } from "../store/types";
 import { wholeStructures } from "./menuScope";
+import { withTheirHydrogens } from "./selection";
 
 type KeyLike = { key: string; code?: string; keyCode?: number; isComposing?: boolean };
 
@@ -147,6 +148,7 @@ export function labelBegunOn(
  * whole structures are the menu's own (`wholeStructures`, utils/menuScope), more than one atom or bond selected - an atom
  * selected by itself is one atom. A bond selected never gives its two atoms the label: the atoms selected take it, and with
  * bonds alone selected it is the atom under the pointer's, as with nothing selected - and nobody's with the pointer on none.
+ * A structure with all of it selected but H's drawn at its stereocentres is whole here too (utils/selection `withTheirHydrogens`).
  */
 export function labelBegunOnSelection(
   st: Pick<EditorState, "model" | "sel" | "selAnchor">,
@@ -154,6 +156,6 @@ export function labelBegunOnSelection(
   at: { x: number; y: number } | null,
 ): { id: number; atoms?: number[] } | null {
   const selected = st.model.atoms.filter((a) => st.sel.atoms.has(a.id));
-  const whole = st.sel.atoms.size + st.sel.bonds.size > 1 && wholeStructures(st);
+  const whole = st.sel.atoms.size + st.sel.bonds.size > 1 && wholeStructures({ model: st.model, sel: withTheirHydrogens(st.model, st.sel) });
   return labelBegunOn(selected, hovered, at, st.selAnchor, whole);
 }

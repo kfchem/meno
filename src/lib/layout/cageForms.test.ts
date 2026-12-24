@@ -9,6 +9,7 @@ import { markFaults } from "./marksRead";
 import { smilesWritten } from "../chem/smiles";
 import heldOut from "../../../scripts/layout/heldout.json";
 import molecules from "../../../scripts/layout/molecules.json";
+import { measured } from "../../testing/timeouts";
 
 // A bridged ring system with a chair in it drawn ring by ring in clean forms (cageForms): aconitine and mesaconitine as a chemist
 // draws them - ring A a lying chair, the rings on it each in a form a reader knows - and a molecule the rule does not take as before.
@@ -78,7 +79,7 @@ for (const [name, smiles, a, g] of [
     const input = fromSmiles(smiles);
     const out = layout2D(input);
 
-    it("is drawn ring by ring in its forms: ring A a lying chair, an envelope from the side, an upright chair, two flat six-rings, an envelope from the front", { timeout: 60_000 }, () => {
+    it("is drawn ring by ring in its forms: ring A a lying chair, an envelope from the side, an upright chair, two flat six-rings, an envelope from the front", { timeout: measured(12_000) }, () => {
       const forms = Object.fromEntries(Object.entries(RINGS(a)).map(([k, ring]) => [k, formOf(out, ring)]));
       expect(forms).toEqual({
         "ring A": "lying chair",
@@ -276,7 +277,7 @@ describe("aconitine's kin", () => {
     ["hypaconitine", HYPACONITINE],
     ["jesaconitine", JESACONITINE],
   ] as const) {
-    it(`draws ${name} by its forms, every centre read back as given`, { timeout: 60_000 }, () => {
+    it(`draws ${name} by its forms, every centre read back as given`, { timeout: measured(11_000) }, () => {
       const input = fromSmiles(smiles);
       const out = layout2D(input);
       expect(out).not.toEqual(layout2DWithoutForms(input));
@@ -285,7 +286,7 @@ describe("aconitine's kin", () => {
     });
   }
 
-  it("draws aconitine with an acetate for its benzoate by its forms too: the system's solid is the same whatever hangs from it", { timeout: 60_000 }, () => {
+  it("draws aconitine with an acetate for its benzoate by its forms too: the system's solid is the same whatever hangs from it", { timeout: measured(14_000) }, () => {
     const input = fromSmiles(ACONITINE.replace("OC(=O)C7=CC=CC=C7", "OC(=O)C"));
     const out = layout2D(input);
     expect(out).not.toEqual(layout2DWithoutForms(input));
@@ -326,7 +327,7 @@ describe("a wedge or hashes added by hand to a drawing in perspective", () => {
     ["aconitine", ACONITINE, null, false],
   ] as const;
   for (const [name, smiles, marked, hashed] of cases) {
-    it(`reads as given: ${name}`, { timeout: 60_000 }, () => {
+    it(`reads as given: ${name}`, { timeout: measured(9_000) }, () => {
       const input = fromSmiles(smiles);
       const out = layout2DWithoutForms(input);
       const atoms: DrawnAtom[] = input.atoms.map((at, i) => ({ x: out.x[i], y: out.y[i], el: at.el, hs: at.hs ?? 0, ...(out.depth[i] != null && out.solid[i] ? { z: out.depth[i]! } : {}), ...(out.solid[i] && at.tetra ? { centre: true } : {}) }));

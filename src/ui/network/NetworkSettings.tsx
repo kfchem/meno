@@ -98,7 +98,7 @@ export default function NetworkSettings() {
   );
 }
 
-function Row({ c }: { c: NetConnection }) {
+export function Row({ c }: { c: NetConnection }) {
   const what = c.label ?? (c.purpose ? purposeName(c.purpose) : "Unknown");
   const result = endedSaid(c);
   return (
@@ -110,6 +110,9 @@ function Row({ c }: { c: NetConnection }) {
       <td className="px-3 py-1.5 whitespace-nowrap">
         {c.host}
         {c.port && c.port !== 443 ? `:${c.port}` : ""}
+        {c.via && (
+          <span className="block text-gh-gray">through {c.via}</span>
+        )}
       </td>
       <td className="px-3 py-1.5 text-right tabular-nums whitespace-nowrap">
         {formatBytes(c.received)}

@@ -12,6 +12,7 @@ import { OUTSIDE_TOO, PAST_THE_FRAME } from "./reach";
 import { argsRefusal, entryNameOf, entryOf, type Args } from "./table";
 import { NO_SUCH } from "./tools";
 import type { ToolCall } from "./types";
+import { refusalOver } from "./wholePage";
 
 /** What is said of a change not made, where why may tell of the page. */
 export const NOT_SAID = "Not done as asked. Why is not said, as it may tell of the page, which this conversation may not read: ask the person";
@@ -55,8 +56,8 @@ export const SAYS: Readonly<Record<string, Says>> = {
 /** The changes whose refusals rest on the call alone - a SMILES not read, a kind of step there is not - and on whether there is room. */
 const OF_THE_CALL: ReadonlySet<string> = new Set(["put structure", "put arrow", "put plus", "put text", "put step"]);
 
-/** Refusals that name nothing of the page, in the words every change has them. */
-const NAMES_NOTHING: readonly string[] = [NO_ROOM, CHANGED_SINCE, OUTSIDE_TOO, PAST_THE_FRAME];
+/** Refusals that name nothing of the page, in the words every change has them - and as one of the whole page is told them. */
+const NAMES_NOTHING: readonly string[] = [NO_ROOM, refusalOver({ page: true }, NO_ROOM), CHANGED_SINCE, OUTSIDE_TOO, PAST_THE_FRAME];
 
 /**
  * What of the answer `got` to `call`, a change, is said to one who may not read the page. Of a refusal, why, where the call alone says

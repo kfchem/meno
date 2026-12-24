@@ -94,8 +94,9 @@ describe("a message stopped before it went out", () => {
     const out: string[][] = [];
     const worker = {
       chem: {
-        request: async (_op: string, args: { said: { by: string; text: string }[] }) => {
-          out.push(args.said.filter((s) => s.by === "person").map((s) => s.text));
+        // (as the client does: the request made as it is handed over)
+        request: async (_op: string, args: () => { said: { by: string; text: string }[] }) => {
+          out.push(args().said.filter((s) => s.by === "person").map((s) => s.text));
           return { text: "It is ethanol." };
         },
       },

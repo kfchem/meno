@@ -14,6 +14,8 @@ import { createStore } from "zustand/vanilla";
 import type { DocumentStore } from "../../../../lib/doc";
 import type { WorkspaceDocument } from "../document";
 import type { EditorState } from "../store/types";
+import type { PythonPlugin } from "../../../../lib/calc/catalog";
+import { ensurePyEnv } from "../../../../lib/pyEnv";
 import { rolePlugin } from "../../../../lib/roles/worker";
 import { styleOf } from "../../../../lib/chem/style";
 import { pageBoxes } from "../utils/freePlace";
@@ -419,6 +421,7 @@ const selectedOf = (st: EditorState) => ({
   molecules: st.sel3d,
   sets: st.selFlow.sets,
   steps: st.selFlow.steps,
+  relations: st.selPushes,
 });
 
 /**
@@ -600,6 +603,13 @@ export async function entranceCommand(): Promise<{ bridge: string; root: string 
   if (!plugin) throw new Error("No plugin for a program outside Meno is added");
   const got = (await ask("entrance_command", { plugin, tools: outsideTools() })) as { bridge: string; root: string };
   return { bridge: String(got.bridge), root: String(got.root) };
+}
+
+/** The command as *Copy the command* gives it, its Python set up first: nothing asked where uv and Python are here already, from another plugin's environment - nothing is downloaded then - and asked as ever where they are not. */
+export async function commandToCopy(plugin: PythonPlugin): Promise<string> {
+  const python = await ensurePyEnv(plugin.profile, { fromHere: true });
+  const { bridge, root } = await entranceCommand();
+  return commandLine(python, bridge, root);
 }
 
 /** The last part of a folder's path. */

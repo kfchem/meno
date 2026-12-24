@@ -12,7 +12,7 @@ import { addConversation, updateConversation } from "./ops";
 import { callLine, exchangeRows } from "./said";
 import { scriptedModel } from "./scripted";
 import { entryOf, type Args, type Entry } from "./table";
-import { readNotSent, stoppedBefore, thingsIn, type ModelReply, type ModelRequest } from "./turn";
+import { readNotSent, stoppedBefore, thingsIn, WITHHELD_OF_PAGE, type ModelReply, type ModelRequest } from "./turn";
 import type { ToolCall } from "./tools";
 import type { Conversation, Said } from "./types";
 import { readWorkspace, workspaceText } from "../utils/workspace";
@@ -216,6 +216,31 @@ describe("Stop, with calls of the reply still to come", () => {
   });
 });
 
+describe("the conversation gone, with calls of the reply still to come", () => {
+  it("none of them is made, and brought back, each says so - on the card and to the model with the next message", async () => {
+    // (taken away by undo, or by the person's own delete, as it waits on the person; brought back by redo, or by undo)
+    for (const how of ["undone", "deleted"]) {
+      const p = page();
+      const atoms = p.atoms();
+      const done = p.send([{ text: "", calls: [ASK, PUT, DELETE] }]);
+      await vi.waitFor(() => expect(p.store.getState().asked).not.toBeNull());
+      let undone = 0;
+      if (how === "undone") while (p.doc.undo()) undone++;
+      else p.doc.edit("take it away", (d) => ({ ...d, conversations: [] }));
+      p.store.getState().answerAsk(null);
+      await done;
+      if (how === "undone") while (undone-- > 0) p.doc.redo();
+      else p.doc.undo();
+      expect(p.atoms(), how).toBe(atoms);
+      expect(p.lines().slice(1), how).toEqual(["Not done: Stopped before this was put on the page", "Not done: Stopped before this change was made"]);
+      expect(exchangeRows(p.said()).every((r) => r.kind !== "call" || !!r.answer), how).toBe(true);
+      await p.send([{ text: "I see." }]);
+      const { said } = p.requests[p.requests.length - 1];
+      expect(said.filter((s) => s.by === "tool"), how).toHaveLength(3);
+    }
+  });
+});
+
 describe("a right switched off while a call waits", () => {
   it("May read, as a question waits: the atom picked is not given, and goes to no one", async () => {
     const p = page();
@@ -376,6 +401,52 @@ describe("May read switched off after something was read", () => {
       expect(c.said.filter((s) => s.by === "meno")).toEqual([]);
       expect(marks(c.said)).toEqual([false]);
     }
+  });
+
+  it("an orbital, a structure as a file's text, what is selected and what is found: every reading there is, held back alike, and named in the send log where it goes", async () => {
+    const DRAWN = [
+      { id: 20, kind: "orbital" as const, ends: [], at: { x: 10, y: 10 }, shape: { form: "p" as const, way: 45 } },
+      { id: 21, kind: "orbital" as const, ends: [{ atom: 2 }], shape: { form: "sp3" as const } },
+    ];
+    const relation = (id: number): ToolCall => ({ tool: "read", args: { id: `relation:${id}` } });
+    const calls: ToolCall[] = [{ tool: "list" }, READ, relation(20), relation(21), { tool: "read", args: { id: "structure:1", as: "molfile" } }, { tool: "search", args: { smiles: "CO", how: "same" } }, ASK];
+    const asked = async (read: boolean) => {
+      const p = page();
+      p.doc.edit("orbitals", (d) => ({ ...d, relations: DRAWN }) as never);
+      p.store.setState({ sel: { atoms: new Set([1, 2]), bonds: new Set([3]) } } as never);
+      const done = p.send([{ text: "", calls }, { text: "I see." }]);
+      // (a search is waited for: longer where the machine is busy)
+      await vi.waitFor(() => expect(p.store.getState().asked).not.toBeNull(), 20_000);
+      allow(p, { read });
+      p.store.getState().answerAsk(2);
+      await done;
+      return p;
+    };
+    const names = (p: ReturnType<typeof page>) => p.doc.getState().conversations![0].sent.flatMap((s) => s.things.map((t) => t.id));
+    const OF_THE_PAGE = /relation:|orbital|V2000|selected|atom:\d|structure:\d|"CO"/;
+    const p = await asked(false);
+    expect(answersIn(p.requests[1]).map((a) => a[1])).toEqual(calls.map(() => NOT_READ));
+    // (the calls are the model's own words, and go: no answer does)
+    expect(JSON.stringify(p.requests[1].said.filter((s) => s.by !== "model"))).not.toMatch(OF_THE_PAGE);
+    expect(names(p)).toEqual([]);
+    const q = await asked(true);
+    expect(answersIn(q.requests[1]).map((a) => a[1])).toEqual(calls.map(() => "given"));
+    expect(q.requests[1].said.flatMap((s) => (s.by === "tool" ? [OF_THE_PAGE.test(JSON.stringify(s.answer))] : []))).toEqual(calls.map(() => true));
+    expect(JSON.stringify(q.requests[1].said)).toContain('"selected"');
+    expect(names(q)).toEqual(["structure:1", "relation:20", "structure:1", "relation:20", "relation:21", "structure:1", "structure:1", "structure:1"]);
+  }, 60_000);
+
+  it("of the whole page: a thing taken off it is said to be there no more, once it is read and before it goes", async () => {
+    const p = page();
+    p.doc.edit("whole", (d) => updateConversation(d, 1, { wholePage: true }));
+    const done = p.send([{ text: "", calls: [READ, ASK] }, { text: "I see." }]);
+    await vi.waitFor(() => expect(p.store.getState().asked).not.toBeNull());
+    p.doc.edit("cut", (d) => ({ ...d, model: { atoms: [], bonds: [] } }));
+    p.store.getState().answerAsk(null);
+    await done;
+    expect(p.requests[1].said.flatMap((s) => (s.by === "tool" ? [s.answer] : []))[0]).toBe(WITHHELD_OF_PAGE);
+    expect(marks(p.said())[0]).toBe(false);
+    expect(p.doc.getState().conversations![0].sent.flatMap((s) => s.things)).toEqual([]);
   });
 
   it("the question before the person goes from the page at once - this conversation's alone", async () => {

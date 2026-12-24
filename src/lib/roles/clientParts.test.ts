@@ -71,3 +71,17 @@ describe("the parts of an answer", () => {
     expect(parts).toEqual(["Gly", "cine ", "is "]);
   });
 });
+
+describe("a request given as how it is made", () => {
+  it("is made once, as it is handed over, and carries what its plugin's every request of that name carries, as one given whole does", async () => {
+    const w = fakeWorker();
+    const c = new ChemClient(w.transport, 1000, "Talker", undefined, undefined, { conformers: { free: 0.5 } });
+    let made = 0;
+    const asked = { molblock: "M", count: 3 };
+    const answers = [c.request("conformers", asked), c.request("conformers", () => (made++, asked))];
+    expect(made).toBe(1);
+    expect(w.sent).toEqual([1, 2].map((id) => ({ id, op: "conformers", free: 0.5, ...asked })));
+    for (const id of [1, 2]) w.say({ id, ok: true, result: { isomers: [] } });
+    await expect(Promise.all(answers)).resolves.toEqual([{ isomers: [] }, { isomers: [] }]);
+  });
+});

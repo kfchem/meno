@@ -6,7 +6,7 @@
 #   biotin, in 86 waters) drawn as ribbons, its ligand and the side chains
 #   round it as atoms, and no water at all.
 # - "frames-kcal": a set of conformers read from an XYZ file with energies:
-#   the chip under it says "1 / 9 · 0.00 kcal/mol".
+#   the chip under it says "1 / 9 - 0.00 kcal/mol".
 # - "chip-pointed": the pointer on the chip: it stays as it was, closed.
 #   "chip-clicked": clicked, it opens (the bars and the slider).
 #   "chip-chosen": a right-click on the molecule (which chooses it) leaves
@@ -23,9 +23,9 @@
 #   shown, its chip "1 / 60" and the record's title. "stack-next": the
 #   chip clicked open and its slider dragged: another record, its title with
 #   it. "stack-grid": "Lay out as a grid" (right-click) lays them all out.
-# - "set-torsion": four atoms chosen in a row, "Set torsion angle…", 270
-#   typed: -90°, gone round. "set-angle": three, 200 typed: 179°, the most.
-#   "set-distance": two, 0.1 typed: 0.50 Å, the least.
+# - "set-torsion": four atoms chosen in a row, "Set torsion angle...", 270
+#   typed: -90 deg, gone round. "set-angle": three, 200 typed: 179 deg, the most.
+#   "set-distance": two, 0.1 typed: 0.50 A, the least.
 # - "made-3d": a drawing's right-click "3D structure": conformers beside it,
 #   their chip in kcal/mol with each one's share. "make-again": the drawing
 #   changed - an atom added - the molecule says so and offers "Make again";
@@ -34,7 +34,7 @@
 #   the strong question first ("Hide hydrogens? This 3D picture will be
 #   wrong.", "Keep hydrogens" the default, "Hide hydrogens anyway" only once
 #   the box is ticked). "hide-h-enter": Enter keeps them (Shown still
-#   chosen). "hide-h-marked": hidden, a molecule in that style says "C–H
+#   chosen). "hide-h-marked": hidden, a molecule in that style says "C-H
 #   hidden". "hide-h-export": its picture exported as SVG carries the mark
 #   too: checked in the file, said as PASS or FAIL in the run's log.
 # - "lone-ch4": a lone carbon (CH4) made 3D: methane. "lone-thf": a lone
@@ -42,9 +42,9 @@
 #   message in words, no 3D.
 #
 # Places are read off a Mac's 2560x1720 shot of the 1280x860 window (2026-10-13;
-# Windows wants its own). FRESH set in the environment: the run starts from an
-# emptied settings.json (whoever runs it empties it, and puts it back after),
-# which first asks about keeping Meno up to date - answered Not now.
+# Windows wants its own). FRESH set in the environment: the run starts in an
+# empty home, as at a first start, which first asks about keeping Meno up to
+# date - answered Not now.
 
 $D = Join-Path (Resolve-Path "$PSScriptRoot/../../..") "dev-samples"
 
@@ -80,7 +80,7 @@ function SetTo([int] $X, [int] $Y, [string] $Value) {
   Away
 }
 
-Start-Meno
+Start-Meno -Fresh:([bool]$env:FRESH)
 Start-Sleep -Milliseconds 800
 if ($env:FRESH) { Save-Step "fresh-first"; Invoke-MenoClick -X 1257 -Y 1126; Start-Sleep -Milliseconds 800 }
 
@@ -215,12 +215,12 @@ $svg = Join-Path $Out "c-h-hidden.svg"
 Invoke-MenoClick -X 1552 -Y 306
 try {
   Complete-SaveDialog -Path $svg
-  Get-MenoWindow -ProcessName Meno -TimeoutSec 10 | Out-Null
+  Get-MenoWindow -TimeoutSec 10 | Out-Null
   Set-MenoWindow -Width $Width -Height $Height
   Wait-MenoSettled -TimeoutMs 8000 | Out-Null
 } catch { Write-Host "  hide-h-export: no save panel came ($_)" }
 Start-Sleep -Milliseconds 1500
-if ((Test-Path $svg) -and ((Get-Content -Raw $svg) -match "C–H hidden")) { Write-Host "  hide-h-export: PASS - the SVG says C-H hidden" }
+if ((Test-Path $svg) -and ([System.IO.File]::ReadAllText($svg).Contains("C$($Sign.EnDash)H hidden"))) { Write-Host "  hide-h-export: PASS - the SVG says C-H hidden" }
 else { Write-Host "  hide-h-export: FAIL - $(if (Test-Path $svg) { 'the SVG has no C-H hidden mark' } else { 'no SVG written' })" }
 Calm
 
