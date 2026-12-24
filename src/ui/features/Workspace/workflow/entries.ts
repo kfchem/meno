@@ -19,7 +19,8 @@ import { partOf } from "../chem/cleanUp";
 import { stereoKnown } from "./configurations";
 import { NUMBERING, OWN_NUMBERING } from "../../../../lib/steps/restraints";
 import { speciesOf } from "../../../../lib/io/writers";
-import { isSkeleton } from "../utils/completeness";
+import { isSkeleton, ordersUnknown } from "../utils/completeness";
+import { chainResidues } from "../../../../lib/chem/chainHydrogens";
 import { groupLetter } from "../../../../lib/nodes/base";
 import { aboveText, numberText, resultsRenumbered } from "../../../../lib/calc/results";
 import type { Arrow, CompoundSource, DrawnRecord, Member, Model, Molecule3D, PictureItem, Plus, WorkflowSet } from "../store/types";
@@ -867,6 +868,37 @@ export function skeletonsRefused(kind: StepKind, entries: readonly SetEntry[]): 
   if (!kindInfo(kind).whole) return null;
   const skeletons = new Set(entries.flatMap((e, i) => (e.skeleton ? [e.from ?? `#${i}`] : [])));
   return skeletons.size ? skeletonWhy(skeletons.size) : null;
+}
+
+/**
+ * Why a molecule's bond orders are not to be counted on, for values worked
+ * out of every bond it has (kinds `givesValues`): they are not known, as its
+ * own mark says it (utils/completeness `ordersUnknown`) - its file gave none
+ * and none have been found; for a PDB entry, a ligand's, or its chains', which
+ * no plugin finds and are given from the dictionary or with their hydrogens,
+ * whatever was found of its ligands - or some were estimated from where its
+ * atoms stand, which is a guess. None, where they are known: its file's,
+ * found from its shape, given from a SMILES or from the dictionary.
+ */
+export function ordersNotKnownWhy(m: Molecule3D): string | null {
+  if (ordersUnknown(m, false)) return "its bond orders are not known";
+  if (m.biopolymer && ordersUnknown(m, chainResidues({ atoms: m.atoms, biopolymer: m.biopolymer }).length > 0)) return "the bond orders of its chains are not known";
+  const estimated = m.bondOrders === "estimated" || Object.values(m.ligandOrders ?? {}).includes("estimated");
+  return estimated ? "its bond orders are estimated from where its atoms stand" : null;
+}
+
+/**
+ * Why a step that works values out of whole molecules (kinds `givesValues`)
+ * works none out of this one: its bond orders are not to be counted on
+ * (`ordersNotKnownWhy`), or its hydrogens, or some of them, are not in its
+ * file (lib/chem/skeleton) - or both, said together, so that the chemist
+ * mends both at once. Such an entry is set aside by name before anything is
+ * sent, never counted as the molecule it is not, and the rest are worked out.
+ */
+export function notDescribedWhy(m: Molecule3D): string | null {
+  const orders = ordersNotKnownWhy(m);
+  const hydrogens = isSkeleton(m) ? "its hydrogens are not in its file" : null;
+  return orders && hydrogens ? `${orders} and ${hydrogens}` : (orders ?? hydrogens);
 }
 
 /** What an entry's molecule knew of its bonds' orders and its hydrogens, as a molecule a step gives back keeps it: "Bond orders unknown" stays said over it. */
