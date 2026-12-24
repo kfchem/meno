@@ -18,6 +18,7 @@ import { DrawnLayoutProvider } from "./DrawnLayout";
 import { useDrawnLayout, type DrawnLayout } from "./drawnLayoutContext";
 import DrawingMarks2D from "./DrawingMarks2D";
 import Selection2D from "./Selection2D";
+import { heardOnMac } from "../../../../test/macCtrl";
 
 // (how often the stereochemistry is read from the drawing: counted, and read as it is)
 const reading = vi.hoisted(() => ({ times: 0 }));
@@ -97,6 +98,8 @@ afterEach(async () => {
 });
 
 type Handlers = { onPointerDown?: (e: unknown) => void };
+/** A press as the page hears it, on the system it is on. */
+const pressed = (e: Record<string, unknown>) => (platform.mac ? heardOnMac()("pointerdown", e)! : e);
 
 /** A page with a peptide of `n` residues, all of it selected, and the handle that turns it. */
 async function page(n: number) {
@@ -164,7 +167,7 @@ async function page(n: number) {
     m,
     seen,
     frame,
-    hold: (keys: { ctrlKey?: boolean } = {}) => act(async () => press!({ nativeEvent: { ...nativeEvent(at(0)), ...keys }, stopPropagation: () => undefined })),
+    hold: (keys: { ctrlKey?: boolean } = {}) => act(async () => press!({ nativeEvent: pressed({ ...nativeEvent(at(0)), ...keys }), stopPropagation: () => undefined })),
     turnTo: (degrees: number) => act(async () => fire("pointermove", at(degrees).x, at(degrees).y, 1)),
     letGo: (degrees: number) => act(async () => fire("pointerup", at(degrees).x, at(degrees).y, 0)),
   };

@@ -157,10 +157,9 @@ describe("an arrow's kinds, heads, dashes, weight and corners", () => {
 
   it("draws an equilibrium as two lines either side, each with a half head on its outer side, pointing either way", () => {
     const pieces = arrowPieces(from, to, { kind: "equilibrium" }, plain);
-    const lines = pieces.filter((o) => o.length === 4);
-    const halves = pieces.filter((o) => o.length === 3);
-    expect(lines).toHaveLength(2);
-    expect(halves).toHaveLength(2);
+    expect(pieces).toHaveLength(4);
+    // (each line, then each head)
+    const [lines, halves] = [pieces.slice(0, 2), pieces.slice(2)];
     // the upper (to the left of the way it points) reaches its point; the lower its tail
     const upper = halves.find((o) => Math.min(...ys(o)) > 0)!;
     const lower = halves.find((o) => Math.max(...ys(o)) < 0)!;
@@ -258,11 +257,12 @@ describe("an equilibrium's lines of two lengths", () => {
   it("points either way still: forward at the arrow's point, back toward its tail", () => {
     for (const longer of ["forward", "backward"] as const) {
       const pieces = arrowPieces(from, to, { kind: "equilibrium", longer }, plain);
-      // (a half head is a triangle of its tip and two behind it)
-      const [up] = above(pieces).filter((o) => o.length === 3);
-      const [down] = below(pieces).filter((o) => o.length === 3);
-      expect(up[0].x).toBeGreaterThan(up[1].x);
-      expect(down[0].x).toBeLessThan(down[1].x);
+      // (a half head is its point and three behind it)
+      const [up, down] = pieces.slice(-2);
+      expect(meanY(up)).toBeGreaterThan(0);
+      expect(meanY(down)).toBeLessThan(0);
+      for (const p of up.slice(1)) expect(up[0].x).toBeGreaterThan(p.x);
+      for (const p of down.slice(1)) expect(down[0].x).toBeLessThan(p.x);
     }
   });
 
@@ -271,9 +271,11 @@ describe("an equilibrium's lines of two lengths", () => {
     const corners = [{ along: 0.5, across: 4 }];
     const back = (longer?: "forward") => {
       const pieces = arrowPieces(from, to, { kind: "equilibrium", corners, longer }, plain);
-      // (its far end's two corners, the line's middle between them)
+      // (its far end's two corners, the line's middle between them; its point half a line's width off its end's middle, on the
+      //  line's upper edge, up and to the left of the way back)
       const [, , p, q] = pieces[1];
-      return { tip: pieces[pieces.length - 1][0].x, far: (p.x + q.x) / 2, turns: Math.max(...pieces[1].map((p) => p.y)) };
+      const u = { x: 5 / Math.hypot(5, 4), y: 4 / Math.hypot(5, 4) };
+      return { tip: pieces[pieces.length - 1][0].x + (plain.thickness / 2) * u.y, far: (p.x + q.x) / 2, turns: Math.max(...pieces[1].map((p) => p.y)) };
     };
     const [even, short] = [back(), back("forward")];
     // (its stretches are straight and alike either side of the corner, so that it is three fifths as far from the corner each way)
@@ -282,16 +284,15 @@ describe("an equilibrium's lines of two lengths", () => {
     expect(short.turns).toBeCloseTo(even.turns, 9);
     const thick = arrowPieces(from, to, { kind: "equilibrium", longer: "backward", weight: "thick" }, plain);
     expect([across(above(thick)), across(below(thick))]).toEqual([[2, 8], [0, 10]]);
-    // (the longer's last dash ends where its dashes come to)
+    // (dashed, a dash at either end of each)
     const dashed = arrowPieces(from, to, { kind: "equilibrium", longer: "backward", dash: true }, plain);
-    expect([across(above(dashed)), across(below(dashed))[0]]).toEqual([[2, 8], 0]);
+    expect([across(above(dashed)), across(below(dashed))]).toEqual([[2, 8], [0, 10]]);
     expect(dashed.length).toBeGreaterThan(8);
   });
 
   it("keeps the heads alike, none longer than the shorter line, on a short arrow", () => {
     const pieces = arrowPieces(from, { x: 2, y: 0 }, { kind: "equilibrium", longer: "forward" }, plain);
-    const long = pieces.filter((o) => o.length === 3).map((o) => span(o));
-    expect(long).toEqual([[0.8, 2], [0.4, 1.6]]);
+    expect(pieces.slice(-2).map((o) => span(o))).toEqual([[0.8, 2], [0.4, 1.6]]);
   });
 
   it("are an equilibrium's alone: any other arrow is drawn the same with one said", () => {
@@ -388,8 +389,13 @@ describe("where a reaction arrow's line meets its head", () => {
     return { t, h, w: Math.max((m.headWidth * grow) / 2, t), d: Math.min(m.inset, 0.9) * h };
   };
   type Sizes = ReturnType<typeof sizes>;
-  /** A head: its point, the way it points, whether it is a half head - on its left, as an equilibrium's are. */
+  /**
+   * A head: the middle of the line's end it is at, the way it points,
+   * whether it is a half head - on its left, as an equilibrium's are, its
+   * point then on the line's right edge.
+   */
   type Head = { tip: P; u: P; half: boolean };
+  const pointOf = (head: Head, s: Sizes): P => (head.half ? { x: head.tip.x + head.u.y * s.t, y: head.tip.y - head.u.x * s.t } : head.tip);
   /** The heads of an arrow along `path`, as its form puts them. */
   const headsOf = (form: ArrowForm, path: P[], s: Sizes): Head[] => {
     const n = path.length;
@@ -410,19 +416,20 @@ describe("where a reaction arrow's line meets its head", () => {
   const near = (p: P, q: P) => Math.hypot(p.x - q.x, p.y - q.y) < 1e-9;
   const inked = (pieces: P[][], p: P) => pieces.some((o) => inside(o, p));
 
+  /** How far back from a head's point its edge is, `c` to the left of the line's middle: a half head's from the line's right edge out to its barb. */
+  const edgeAt = (head: Head, s: Sizes, c: number) => (head.half ? (s.h * (c + s.t)) / (s.w + s.t) : (s.h * Math.abs(c)) / s.w);
+
   /**
    * Of the line's width behind a head, from twice the head's length back
-   * up to the head's sides - or on a half head's other side up to where
-   * the line ends, halfway along the head - the points not inked: the
-   * seam between line and head, where there is one.
+   * up to the head's sides, the points not inked: the seam between line
+   * and head, where there is one.
    */
   const bare = (pieces: P[][], head: Head, s: Sizes): P[] => {
     const n = { x: -head.u.y, y: head.u.x };
     const missed: P[] = [];
     for (let i = -10; i <= 10; i++) {
       const c = ((0.98 * i) / 10) * s.t;
-      const under = !head.half || c > 0;
-      const stop = (under ? (s.h * Math.abs(c)) / s.w : s.h - Math.max(s.h / 2, s.d)) + 1e-6 * s.h;
+      const stop = edgeAt(head, s, c) + 1e-6 * s.h;
       for (let k = 0; k <= 400; k++) {
         const back = stop + ((2 * s.h - stop) * k) / 400;
         const p = { x: head.tip.x - head.u.x * back + n.x * c, y: head.tip.y - head.u.y * back + n.y * c };
@@ -435,14 +442,15 @@ describe("where a reaction arrow's line meets its head", () => {
   /** The corners of the line running into a head that lie beside the head, outside it: where the line's end would show. */
   const showing = (pieces: P[][], head: Head, s: Sizes): P[] => {
     const n = { x: -head.u.y, y: head.u.x };
-    const lines = pieces.filter((o) => !o.some((p) => near(p, head.tip)));
+    const lines = pieces.filter((o) => !o.some((p) => near(p, pointOf(head, s))));
+    expect(lines).toHaveLength(pieces.length - 1);
     return lines.flatMap((o) =>
       o.filter((p) => {
         const back = (head.tip.x - p.x) * head.u.x + (head.tip.y - p.y) * head.u.y;
         const c = (p.x - head.tip.x) * n.x + (p.y - head.tip.y) * n.y;
-        // (this line's own, along the head's span, on a side the head covers)
-        if (Math.abs(c) > s.t + 1e-9 || back >= s.h - 1e-9 || (head.half && c <= 0)) return false;
-        return Math.abs(c) > (s.w * back) / s.h + 1e-9;
+        // (this line's own, along the head's span)
+        if (Math.abs(c) > s.t + 1e-9 || back >= s.h - 1e-9) return false;
+        return back < edgeAt(head, s, c) - 1e-9;
       }),
     );
   };
@@ -495,6 +503,129 @@ describe("where a reaction arrow's line meets its head", () => {
     const total = pathLength(path);
     const missed = Array.from({ length: 2001 }, (_, i) => pointAlong(path, 1e-6 + ((total - 2e-6) * i) / 2000).at).filter((p) => !inked(pieces, p));
     expect(missed).toEqual([]);
+  });
+
+  // Half heads: the inner edge of the line - away from the barb - runs on to the point as one straight edge.
+  // (lines from thin to nearly as wide as the head; long arrows and one shorter than its heads; every length of the two)
+  const halfForms: ArrowForm[] = (["thin", undefined, "thick"] as const).flatMap((weight) => ([undefined, "forward", "backward"] as const).map((longer) => ({ kind: "equilibrium" as const, weight, longer })));
+  const wide: ArrowMeasures[] = [0.5, 0.8, 0.99].flatMap((share) => [0, meno.inset, 0.9].map((inset) => ({ ...meno, inset, thickness: share * meno.headWidth })));
+  /** The two halves of an equilibrium level from (0, 0) to (`long`, 0): each its line's pieces and its head, as seen from its point - how far back along it, and how far to the barb's side of its line's middle. */
+  const halvesSeen = (form: ArrowForm, m: ArrowMeasures, long: number) => {
+    const s = sizes(form, m, long);
+    const g = Math.max(1.3 * s.w, 5 * s.t);
+    const pieces = arrowPieces(tail, { x: long, y: 0 }, form, m);
+    const lines = pieces.slice(0, -2);
+    const seen = (up: boolean, share: number) => (o: P[]): P[] => o.map((p) => ({ x: up ? (long * (1 + share)) / 2 - p.x : p.x - (long * (1 - share)) / 2, y: (up ? 1 : -1) * p.y - g / 2 }));
+    const [above, below] = halvesOf(form);
+    return [true, false].map((up) => {
+      const see = seen(up, up ? above : below);
+      const own = lines.filter((o) => (up ? 1 : -1) * o.reduce((sum, p) => sum + p.y, 0) > 0);
+      const head = see(pieces[pieces.length - (up ? 2 : 1)]);
+      return { s: { ...s, h: Math.max(...head.map((p) => p.x)) }, line: own.map(see), head, long: long * (up ? above : below) };
+    });
+  };
+  /** How much of the straight edge `y` = -`t` from the point back to `long` no piece has as an edge of its own, and the widest hole in it. */
+  const holes = (pieces: P[][], t: number, long: number) => {
+    const on = pieces
+      .flatMap((o) => o.map((p, i) => [p, o[(i + 1) % o.length]]))
+      .filter(([p, q]) => Math.abs(p.y + t) < 1e-9 && Math.abs(q.y + t) < 1e-9)
+      .map(([p, q]) => [Math.min(p.x, q.x), Math.max(p.x, q.x)])
+      .sort((a, b) => a[0] - b[0]);
+    const out: [number, number][] = [];
+    let to = 0;
+    for (const [a, b] of on) {
+      if (a > to + 1e-9) out.push([to, a]);
+      to = Math.max(to, b);
+    }
+    return to < long - 1e-9 ? [...out, [to, long] as [number, number]] : out;
+  };
+
+  it("runs a half-headed line's inner edge on to the point as one straight edge, with no corner on that side", () => {
+    let tried = 0;
+    for (const form of halfForms)
+      for (const m of [...measures, ...wide])
+        for (const long of [L, 1.2 * m.headLength, 0.5 * m.headLength])
+          for (const { s, line, head, long: own } of halvesSeen(form, m, long)) {
+            tried++;
+            // (the point on the edge, at the arrow's end)
+            expect(Math.hypot(head[0].x, head[0].y + s.t)).toBeLessThan(1e-9);
+            // (nothing of line or head further in than the edge, and no corner of either anywhere between it and the line's middle)
+            for (const p of [...line, head].flat()) if (p.y < 0) expect(Math.abs(p.y + s.t)).toBeLessThan(1e-9);
+            // (and the edge whole, from the point to the line's other end)
+            expect(holes([...line, head], s.t, own)).toEqual([]);
+          }
+    expect(tried).toBe(9 * (64 + 9) * 3 * 2);
+  });
+
+  it("has a half head's barb on the outer side only, as long and as far out as a whole head's", () => {
+    for (const { s, head } of halvesSeen({ kind: "equilibrium" }, meno, L)) {
+      expect(head[0].y).toBeCloseTo(-s.t, 9);
+      const barb = head.find((p) => Math.abs(p.y - s.w) < 1e-9)!;
+      expect(barb.x).toBeCloseTo(meno.headLength, 9);
+      expect(s.w).toBeCloseTo(meno.headWidth / 2, 9);
+    }
+  });
+
+  it("dashes a half-headed line from its head to its other end: a dash at either, none ending beside the head, its gaps alike", () => {
+    for (const form of halfForms.map((f) => ({ ...f, dash: true as const })))
+      for (const m of measures)
+        for (const { s, line, head, long } of halvesSeen(form, m, L)) {
+          const gaps = holes([...line, head], s.t, long);
+          // (a line too short for two dashes is whole)
+          if (line.length === 1) {
+            expect(gaps).toEqual([]);
+            continue;
+          }
+          expect(gaps).toHaveLength(line.length - 1);
+          // (the first a good way behind the head)
+          expect(gaps[0][0]).toBeGreaterThan(s.h + 3 * s.t);
+          expect(gaps[gaps.length - 1][1]).toBeLessThan(long - 3 * s.t);
+          for (const [a, b] of gaps) expect(b - a).toBeCloseTo(gaps[0][1] - gaps[0][0], 9);
+        }
+  });
+
+  it("keeps a half-headed line on to its point where a corner of it lies within the head", () => {
+    // (each line's last stretch from a tenth to all of its head's length, turned either way)
+    let tried = 0;
+    for (const [weight, inset] of [["thin", 0.2], [undefined, 0], [undefined, 0.2], [undefined, 0.5], ["thick", 0.2]] as const)
+      for (let share = 0.1; share < 1.3; share += 0.05)
+        for (const side of [1, -1]) {
+          const m = { ...meno, inset };
+          const s = sizes({ weight }, m, L);
+          const form: ArrowForm = { kind: "equilibrium", weight, corners: [{ along: 1, across: side * share * s.h }] };
+          const path = arrowPath(tail, point, form.corners);
+          const pieces = arrowPieces(tail, point, form, m);
+          const [upper] = pieces.slice(-2);
+          const u = unit(path[1], path[2]);
+          // (the point: off its line's middle by half the line, to the right of the way it goes)
+          const g = Math.max(1.3 * s.w, 5 * s.t);
+          const end = { x: point.x - (u.y * g) / 2, y: point.y + (u.x * g) / 2 };
+          // (the last stretch longer by half the gap between the lines on the turn's outer side, shorter on its inner)
+          const turn = Math.tan((Math.PI / 2 + Math.atan2(share * s.h, L)) / 2);
+          const leg = share * s.h + side * (g / 2) * turn;
+          const head: Head = { tip: end, u, half: true };
+          // (none left of it, or it lies in the sharp of the head, narrower than the line: a turn no line fits)
+          if (leg - side * s.t * turn < edgeAt(head, s, s.t)) continue;
+          tried++;
+          expect(near(upper[0], { x: end.x + u.y * s.t, y: end.y - u.x * s.t })).toBe(true);
+          // (all of the line's width from the head's edge back to the corner, and a head's length on before it, ink)
+          const corner = { x: end.x - u.x * leg, y: end.y - u.y * leg };
+          const into = unit(path[0], path[1]);
+          for (let k = -9; k <= 9; k += 3) {
+            const c = (k / 10) * s.t;
+            const from = edgeAt(head, s, c) + 1e-6;
+            for (let i = 0; i <= 100; i++) {
+              const back = from + ((leg + s.h - from) * i) / 100;
+              // (on the turn's outer side as far as its sharp corner, on its inner side as far as its inner one)
+              const own = leg + side * c * turn;
+              const [at, v] = back <= own ? [end, u] : [corner, into];
+              const d = back <= own ? back : back - own - side * c * turn;
+              const p = { x: at.x - v.x * d - v.y * c, y: at.y - v.y * d + v.x * c };
+              expect(inked(pieces, p), JSON.stringify({ weight, inset, share, side, c: k / 10, back: back / s.h })).toBe(true);
+            }
+          }
+        }
+    expect(tried).toBeGreaterThan(150);
   });
 });
 

@@ -51,7 +51,6 @@
 // G3, G5 (from 3D every centre is given). Paclitaxel has its own line, both ways. The bench's metals (organometallics.json): each drawn
 // from its label as Quick Add draws one (utils/quickAddSmiles `namedDrawn`, a group drawn out - not through the door), then placed as a
 // structure through the door: G2 and G3; one the layout refuses is left as it came, as placement leaves it, and named.
-// Left out: halichondrin B - the seed's flat drawing puts two of its atoms 0.03 of a bond apart, which no placement is asked to mend.
 //
 // Not through the door, each for its reason (docs/LAYOUT-2D.md, *A structure from a plugin*): Clean-up of part of a structure (it
 // lays out what is selected, the rest held); a conversation's rewrite of a structure (its atoms kept where they were); a file read
@@ -74,7 +73,7 @@ import type { Arrow, Model } from "../store/types";
 import { layRing, namedDrawn } from "../utils/quickAddSmiles";
 import { cleanUp, CleanUpRefused, fragmentsOf, laidOut } from "./cleanUp";
 import { cleanUpRowsAt, sugarRingAtoms } from "./cleanUpRows";
-import { crossingsRemapped } from "./crossings";
+import { onNumbers } from "../utils/renumbered";
 import { nextFree, stereoOf } from "./engineLayout";
 import { compared } from "../../../../lib/chem/perception/stereo/compare";
 import { hKeptStands } from "../utils/layoutMarks";
@@ -95,8 +94,7 @@ vi.mock("../../../../lib/roles/worker", () => ({
 
 const root = fileURLToPath(new URL("../../../../../", import.meta.url));
 const read = (f: string) => JSON.parse(readFileSync(resolve(root, "scripts/layout", f), "utf8")).molecules as { name: string; smiles?: string; label?: string }[];
-const LEFT_OUT = new Map([["Halichondrin B", "the seed's flat drawing puts two of its atoms 0.03 of a bond apart"]]);
-const bench = [...read("molecules.json"), ...read("heldout.json")].filter((m) => m.smiles && !LEFT_OUT.has(m.name)) as { name: string; smiles: string }[];
+const bench = [...read("molecules.json"), ...read("heldout.json")].filter((m) => m.smiles) as { name: string; smiles: string }[];
 const open = [...bench.filter((m) => m.name === "Aconitine"), ...bench.filter((m) => m.name !== "Aconitine")]
   .filter((m) => m.smiles.includes("@"))
   .map((m) => ({ name: m.name, smiles: m.smiles.replace(/@+/g, "") }));
@@ -249,14 +247,10 @@ function offLying(m: Model, id: number, lies: "level" | "upright"): number {
   return Math.abs(t - Math.PI * Math.round(t / Math.PI));
 }
 
-/** `m` with every id moved on by `by`: its atoms', its bonds', and each atom and bond a bond names. */
+/** `m` with every id moved on by `by`: its atoms', its bonds' and its groups', and whatever in it names one. */
 function idsMoved(m: Model, by: number): Model {
-  return {
-    atoms: m.atoms.map((a) => ({ ...a, id: a.id + by })),
-    bonds: m.bonds.map((b) =>
-      crossingsRemapped({ ...b, id: b.id + by, a: b.a + by, b: b.b + by, ...(b.narrow != null ? { narrow: b.narrow + by } : {}), ...(b.endpoints ? { endpoints: b.endpoints.map((e) => e + by) } : {}) }, (id) => id + by),
-    ),
-  };
+  const on = (ids: readonly number[]) => new Map(ids.map((id) => [id, id + by]));
+  return onNumbers(m, { atoms: on(m.atoms.map((a) => a.id)), bonds: on(m.bonds.map((b) => b.id)), groups: on(m.atoms.flatMap((a) => (a.sgroups ?? []).map((g) => g.id))) });
 }
 
 /** R1 of one bench structure, placed (`P`). */
@@ -430,7 +424,6 @@ describe("one door: a structure placed is drawn as the Clean-up key draws it", (
       `G8 given: ${sugared.length} with a sugar unit (${sugared.join(", ")})`,
       ...Object.entries(unturned).map(([w, names]) => `${w} given: not offered for ${names.length}, ${w === "H1" ? "no stereocentre carrying an H" : "a ring system in perspective"} (${names.join(", ")})`),
       `H2 given: ${hKept.length} drawn with an H kept, none asked (${hKept.join(", ")})`,
-      ...[...LEFT_OUT].map(([name, why]) => `left out: ${name} - ${why}`),
       ...asCame.map((s) => `metal left as it came, the layout refusing it: ${s}`),
       ...Object.values(fails).flat(),
     ];

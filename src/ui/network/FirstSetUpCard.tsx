@@ -6,7 +6,7 @@ import { Leaving } from "../theme/leaving";
 import { pluginsFilling } from "../../lib/calc/catalog";
 import { useReaders } from "../../lib/calc/workers";
 import { CARD_DETAIL, CARD_SOURCES, CARD_TITLE, DEPS, filledOtherwise, FIRST_ROLE, firstSetUpSaid, notNow, setUpChemistry, stopFirstSetUp, useFirstSetUp, type FirstSetUpCard as FirstSetUpCardState } from "../../lib/plugins/firstSetUp";
-import { useDownloads } from "../../lib/pyEnv";
+import { useDownloads, useFetched } from "../../lib/pyEnv";
 import RoleOffer from "../features/Workspace/RoleOffer";
 import { Sources } from "./ConsentDialog";
 import { answerUpdateQuestion, UPDATE_CONSENT, useUpdateQuestion } from "../../lib/update";
@@ -45,8 +45,9 @@ export default function FirstSetUpCard() {
       }),
     [],
   );
-  // (the plugin's files, as they download: a share where the backend reports one)
+  // (how far what the plugin downloads has come: a share where one is known, else how much has)
   const share = useDownloads((s) => (card.phase === "going" && card.plugin ? s[card.plugin.id] : undefined));
+  const fetched = useFetched((s) => (card.phase === "going" && card.plugin ? s[card.plugin.id] : undefined));
   // (Meno's question about keeping itself up to date, on the same card once the first start's is done: never two)
   const update = useUpdateQuestion((s) => s.asking);
   const shown = (card.phase !== "none" || update) && !talking;
@@ -61,7 +62,7 @@ export default function FirstSetUpCard() {
               role="status"
               className="fixed bottom-3 left-3 z-50 w-80 max-w-[calc(100vw-1.5rem)] rounded-md border border-gh-line bg-white/95 shadow-sm px-3 py-2.5 text-xs text-gh-black"
             >
-              {card.phase !== "none" ? <CardBody card={card} share={share} /> : <UpdateBody />}
+              {card.phase !== "none" ? <CardBody card={card} share={share} fetched={fetched} /> : <UpdateBody />}
             </motion.div>
           )}
         </Leaving>
@@ -71,7 +72,7 @@ export default function FirstSetUpCard() {
 }
 
 /** What the card says and offers as it stands (`useFirstSetUp`): drawn on its own for the card's tests. */
-export function CardBody({ card, share }: { card: FirstSetUpCardState; share?: number }) {
+export function CardBody({ card, share, fetched }: { card: FirstSetUpCardState; share?: number; fetched?: number }) {
   return (
     <>
     {card.phase === "offered" && (
@@ -91,10 +92,10 @@ export function CardBody({ card, share }: { card: FirstSetUpCardState; share?: n
     )}
     {card.phase === "going" && (
       <>
-        <p className="font-semibold">{card.stopping ? "Stopping once this step ends." : firstSetUpSaid(card.step, card.plugin?.name, share)}</p>
+        <p className="font-semibold">{card.stopping ? (card.step === "environment" ? "Stopping." : "Stopping once this step ends.") : firstSetUpSaid(card.step, card.plugin?.name, share, fetched)}</p>
         {card.plugin && (
           <p className="mt-1 text-gh-gray">
-            {card.plugin.name} · {card.plugin.licence} · {card.plugin.size}
+            {[card.plugin.name, card.plugin.licence, card.plugin.size].filter(Boolean).join(" · ")}
           </p>
         )}
         {!card.stopping && (

@@ -19,6 +19,10 @@ import { fieldTarget, useTextMenu, wordsTarget, type TextTypeface } from "../../
 import type { WordsEditor } from "../utils/wordsEditor";
 import type { CaptionPress } from "../store/types";
 import { pageLength } from "../utils/pageScale";
+import { viewToWriteIn } from "../utils/writingRoom";
+import { roomAsked, roomFreed, type MenuRoom } from "../menuRoom";
+import { useEditorStore } from "../store";
+import { setViewGoal, viewGoalOf, viewStopOf } from "./viewGoal";
 
 type Pt = { x: number; y: number };
 
@@ -148,6 +152,57 @@ export function useWriting(ed: WordsEditor, field: RefObject<TypingField | null>
     if (caretRef.current) caretRef.current.visible = ed.focused && (since < BLINK_MS || Math.floor(since / BLINK_MS) % 2 === 0);
   });
   return caretRef;
+}
+
+/**
+ * The view eased along so that the caret of words written in place is seen
+ * as they are typed, or it is moved by the keys (docs/EDITOR-2D.md, *Labels
+ * typed in place*): a label or words begun near the canvas's edge can be
+ * written to their end. Not for a press among them, its caret under the
+ * pointer; `begun`, for the caret as they open too - a letter typed began
+ * them. `back`, called as they are let go of: the view back where it stood,
+ * where it is still where they sent it, as a menu's is (menuRoom). `slid`:
+ * how far on the page the view now is from where it stood, while it is -
+ * for what a pointer that has not moved was at.
+ */
+export function useRoomToWrite(ed: WordsEditor, writing: boolean, begun = false): { back: () => void; slid: () => Pt | null } {
+  const store = useEditorStore();
+  const { camera, size, invalidate } = useThree();
+  const cam = camera as THREE.OrthographicCamera;
+  const room = useRef<MenuRoom>(null);
+  const now = () => ({ at: { x: cam.position.x, y: cam.position.y, zoom: cam.zoom || 1 }, goal: viewGoalOf(cam), stopped: viewStopOf(cam) });
+  const { sel, composing } = ed;
+  const opening = useRef(!begun);
+  useEffect(() => {
+    const opened = opening.current;
+    opening.current = false;
+    if (opened || !writing || !ed.layout || (ed.byPress && !composing)) return;
+    const box = composing ? ed.composedBoxAt(composing.sel[1]) : ed.boxAt(sel.head);
+    const { at, goal, stopped } = now();
+    const caret = { x: at.x + (box.x - size.width / 2) / at.zoom, y: at.y - (box.top + box.height / 2 - size.height / 2) / at.zoom, half: box.height / 2 / at.zoom };
+    const to = viewToWriteIn(caret, goal ?? at, size, store.getState().cover);
+    if (!to) return;
+    room.current = roomAsked(room.current, { at, goal, stopped }, to);
+    setViewGoal(cam, to);
+    invalidate();
+    // (as the caret is somewhere else: what is typed gives another `sel`)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ed, writing, sel, composing]);
+  const hands = useRef({
+    back: () => {
+      const to = roomFreed(room.current, now());
+      room.current = null;
+      if (!to) return;
+      setViewGoal(cam, to);
+      invalidate();
+    },
+    slid: () => {
+      const { at, goal, stopped } = now();
+      const from = roomFreed(room.current, { at, goal, stopped });
+      return from ? { x: at.x - from.x, y: at.y - from.y } : null;
+    },
+  });
+  return hands.current;
 }
 
 /**

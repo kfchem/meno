@@ -811,6 +811,8 @@ pub trait Place: Send + Sync {
     fn root(&self) -> String;
     /// Listening begun: each connection taken handed to `e`. Listening ends as what it gives is dropped.
     fn open(&self, e: &Entrance) -> Result<Box<dyn Open>, String>;
+    /// Meno quitting, its listening dropped: no listening begun before is taken up again.
+    fn quit(&self) {}
     /// At start: what a Meno that ended left, where no other Meno holds the place, taken away.
     fn sweep(&self);
 }
@@ -875,7 +877,8 @@ struct Inner {
 
 /// The entrance: its state, where it listens, and how it tells the page. A clone shares them.
 ///
-/// Locks: `open` before `state`, `ticking` before `state`, never the other way; `writers` alone. The page is told
+/// Locks: `open` before `state`, `ticking` before `state`, never the other way; `writers` alone. The place's own are taken
+/// after `open`, and none of these while one of them is held (`Pipe`). The page is told
 /// of a change while `state` is held; lines are written to connections after it is let go.
 #[derive(Clone)]
 pub struct Entrance(Arc<Inner>);
@@ -1110,7 +1113,9 @@ impl Entrance {
     pub fn quit(&self) {
         let ((), written) = self.change(|s, out| s.quit(out));
         self.write(written);
-        *lock(&self.0.open) = None;
+        let mut open = lock(&self.0.open);
+        *open = None;
+        self.0.place.quit();
     }
 
     /// A program's connection taken at `now`, shut by `shut`: its number, and the queue its writer takes its
@@ -1675,8 +1680,8 @@ mod pipe {
     use std::os::windows::fs::MetadataExt;
     use std::path::Path;
     use std::ptr::{null, null_mut};
-    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, Mutex};
+    use std::thread::JoinHandle;
     use std::time::Duration;
 
     use windows_sys::Win32::Foundation::{
@@ -1949,6 +1954,9 @@ mod pipe {
     /// to them alone (`descriptor`), remote clients refused. The first instance is made only where no pipe of that name
     /// is there - another Meno's, or anyone's - so one Meno listens at a time. Only a program of the person's own
     /// (`peers`) is taken.
+    ///
+    /// Locks, in this order, each after the entrance's `open` where that is held: `last`, the listening's `turn`, `held`.
+    /// Under them an instance is made, looked up or closed, and nothing is waited for.
     pub struct Pipe {
         name: String,
         /// This Meno's user, and in its standard form.
@@ -1957,6 +1965,11 @@ mod pipe {
         /// How many instances of the pipe this Meno holds - listening or connected: while it holds one, the pipe is
         /// its own, and the next is made as another of it.
         held: Arc<Mutex<usize>>,
+        /// The listening begun last, and its thread: taken up again where that is not over yet (`open`).
+        last: Mutex<Option<(Arc<Going>, JoinHandle<()>)>>,
+        /// Where a test holds the thread that listens.
+        #[cfg(test)]
+        gate: Arc<Gate>,
     }
 
     impl Pipe {
@@ -1964,7 +1977,15 @@ mod pipe {
             let me = me();
             let text = me.as_ref().and_then(Sid::text);
             let name = text.as_ref().map(|t| format!("{ROOT}{t}")).unwrap_or_default();
-            Pipe { name, peers: me.clone(), me: me.zip(text), held: Arc::default() }
+            Pipe {
+                name,
+                peers: me.clone(),
+                me: me.zip(text),
+                held: Arc::default(),
+                last: Mutex::default(),
+                #[cfg(test)]
+                gate: Arc::default(),
+            }
         }
 
         /// A pipe named `name`, made by this user, taking connections of user `peers`'s alone.
@@ -1972,7 +1993,13 @@ mod pipe {
         pub fn at(name: String, peers: Sid) -> Self {
             let me = me().unwrap();
             let text = me.text().unwrap();
-            Pipe { name, me: Some((me, text)), peers: Some(peers), held: Arc::default() }
+            Pipe { name, me: Some((me, text)), peers: Some(peers), held: Arc::default(), last: Mutex::default(), gate: Arc::default() }
+        }
+
+        /// The gate of its listening's thread, and the count of the instances held.
+        #[cfg(test)]
+        pub fn watched(&self) -> (Arc<Gate>, Arc<Mutex<usize>>) {
+            (self.gate.clone(), self.held.clone())
         }
     }
 
@@ -1985,8 +2012,15 @@ mod pipe {
             self.name.clone()
         }
 
+        /// Where the thread of the listening before has been told to stop but is not over, that listening goes on, with
+        /// the instance it waits with: were another made beside it, a program could connect to the old one still, and be
+        /// closed with it unanswered.
         fn open(&self, e: &Entrance) -> Result<Box<dyn Open>, String> {
             let (Some((_, me)), Some(peers)) = (&self.me, &self.peers) else { return Err(NO_USER.into()) };
+            let mut last = lock(&self.last);
+            if let Some((going, _)) = last.as_ref().filter(|(going, thread)| !thread.is_finished() && going.again()) {
+                return Ok(Box::new(Listening(going.clone())));
+            }
             let at = Path::new(&self.name);
             let descriptor = Arc::new(Descriptor::new(&descriptor(me)).map_err(|e| said(at, e))?);
             let name = Arc::new(wide(&self.name));
@@ -1997,15 +2031,24 @@ mod pipe {
                     said(at, io::Error::from_raw_os_error(error as i32))
                 }
             })?;
-            let stop = Arc::new(event().map_err(|e| e.to_string())?);
-            let stopped = Arc::new(AtomicBool::new(false));
-            let listening = Listening { stop: stop.clone(), stopped: stopped.clone() };
-            let (e, peers, held) = (e.clone(), peers.clone(), self.held.clone());
-            std::thread::Builder::new()
+            let connecting = event().map_err(|e| e.to_string())?;
+            let going = Arc::new(Going {
+                stop: event().map_err(|e| e.to_string())?,
+                turn: Mutex::default(),
+                #[cfg(test)]
+                gate: self.gate.clone(),
+            });
+            let (e, peers, held, its) = (e.clone(), peers.clone(), self.held.clone(), going.clone());
+            let thread = std::thread::Builder::new()
                 .name("entrance-listen".into())
-                .spawn(move || listen(waiting, &name, &descriptor, &held, &e, &peers, &stop, &stopped))
+                .spawn(move || listen(waiting, &connecting, &name, &descriptor, &held, &e, &peers, &its))
                 .map_err(|e| e.to_string())?;
-            Ok(Box::new(listening))
+            *last = Some((going.clone(), thread));
+            Ok(Box::new(Listening(going)))
+        }
+
+        fn quit(&self) {
+            *lock(&self.last) = None;
         }
 
         /// Nothing to take away: a pipe is gone as its last handle closes, Meno's ending included.
@@ -2022,6 +2065,16 @@ mod pipe {
     unsafe impl Send for Instance {}
     unsafe impl Sync for Instance {}
 
+    /// How an instance's wait for a program ended.
+    enum Wait {
+        /// A program is connected - or, `false`, one came and went.
+        Came(bool),
+        /// Told to stop before one was.
+        Told,
+        /// The wait itself failed: the system's error.
+        Failed(io::Error),
+    }
+
     impl Instance {
         /// The next instance: the first of its name - refused where a pipe of that name is there - where this Meno holds
         /// none, another of its own pipe where it does. The count held while it is made, so that none of Meno's own
@@ -2034,31 +2087,44 @@ mod pipe {
             Ok(Instance { h, held: held.clone() })
         }
 
-        /// Waits for a program to connect, or for `stop`: whether one is connected; None where told to stop.
-        fn connect(&self, connecting: &Handle, stop: &Handle) -> Option<bool> {
+        /// Waits for a program to connect, or for `going` to be told to stop.
+        fn connect(&self, connecting: &Handle, going: &Going) -> Wait {
+            #[cfg(test)]
+            going.gate.at(Step::Waits);
             // SAFETY: an OVERLAPPED may be all zeros; its event set below.
             let mut ov: OVERLAPPED = unsafe { std::mem::zeroed() };
             ov.hEvent = connecting.0;
             // SAFETY: the event of this listening's own; `ov` outlives the operation, waited for below whichever way.
             unsafe { ResetEvent(connecting.0) };
             if unsafe { ConnectNamedPipe(self.h, &mut ov) } != 0 {
-                return Some(true);
+                return Wait::Came(true);
             }
             match unsafe { GetLastError() } {
                 // (one connected between the instance's making and this)
-                ERROR_PIPE_CONNECTED => Some(true),
+                ERROR_PIPE_CONNECTED => Wait::Came(true),
                 ERROR_IO_PENDING => {
-                    let both = [connecting.0, stop.0];
+                    let both = [connecting.0, going.stop.0];
+                    #[cfg(test)]
+                    let both = if going.gate.fails() { [null_mut(); 2] } else { both };
                     let woke = unsafe { WaitForMultipleObjects(2, both.as_ptr(), 0, INFINITE) };
+                    // (its error, read before anything else is asked of the system)
+                    let failed = (woke != WAIT_OBJECT_0 && woke != WAIT_OBJECT_0 + 1).then(io::Error::last_os_error);
                     if woke != WAIT_OBJECT_0 {
+                        #[cfg(test)]
+                        going.gate.at(Step::Told);
                         unsafe { CancelIoEx(self.h, &ov) };
                     }
                     let mut n = 0;
                     let connected = unsafe { GetOverlappedResult(self.h, &ov, &mut n, 1) } != 0;
-                    (woke == WAIT_OBJECT_0).then_some(connected)
+                    // (one that connected before the wait was cancelled is connected, whatever ended the wait)
+                    if woke == WAIT_OBJECT_0 || connected {
+                        Wait::Came(connected)
+                    } else {
+                        failed.map_or(Wait::Told, Wait::Failed)
+                    }
                 }
                 // (one came and went)
-                _ => Some(false),
+                _ => Wait::Came(false),
             }
         }
 
@@ -2101,42 +2167,186 @@ mod pipe {
 
     /// Listening: told to stop as it drops - the thread that waits for programs then closes the instance it waited
     /// with, and so the pipe, where Meno holds no other; never waited for here (this may be the window's own thread).
-    struct Listening {
-        stop: Arc<Handle>,
-        stopped: Arc<AtomicBool>,
+    struct Listening(Arc<Going>);
+
+    /// What a listening shares with its thread.
+    struct Going {
+        /// Set while it is told to stop: what wakes the thread.
+        stop: Handle,
+        turn: Mutex<Turn>,
+        #[cfg(test)]
+        gate: Arc<Gate>,
+    }
+
+    /// Whether a listening is told to stop, and whether its thread is over: no instance of its own waiting, and none made
+    /// any more. The thread is over only by what it finds under this lock, where `again` takes the word to stop back - so
+    /// that a listening goes on, or is closed before the next begins, and never both.
+    #[derive(Default)]
+    struct Turn {
+        stopped: bool,
+        over: bool,
+    }
+
+    impl Going {
+        /// Listening begun again before the thread is over: whether it goes on.
+        fn again(&self) -> bool {
+            let mut turn = lock(&self.turn);
+            if !turn.over {
+                turn.stopped = false;
+                // SAFETY: the event this listening shares with its thread.
+                unsafe { ResetEvent(self.stop.0) };
+            }
+            !turn.over
+        }
     }
 
     impl Open for Listening {}
 
     impl Drop for Listening {
         fn drop(&mut self) {
-            self.stopped.store(true, Ordering::SeqCst);
+            let mut turn = lock(&self.0.turn);
+            turn.stopped = true;
             // SAFETY: the event this listening shares with its thread.
-            unsafe { SetEvent(self.stop.0) };
+            unsafe { SetEvent(self.0.stop.0) };
         }
     }
 
     /// Programs taken till `stop`, one instance waiting at a time: as one connects, the next instance is made while it
     /// is still held - so that the pipe is never let go of in between - and then it is handed on, or closed before a
     /// line of it is read where its program is another user's. One that connected as listening was told to stop is
-    /// still taken, the last.
+    /// still taken, the last; one that comes after that, as the instance closes, is closed with it - unless listening
+    /// has begun again by then (`Going::again`): the instance then waits on, and that program is taken.
     #[allow(clippy::too_many_arguments)]
-    fn listen(first: Instance, name: &[u16], descriptor: &Descriptor, held: &Arc<Mutex<usize>>, e: &Entrance, peers: &Sid, stop: &Handle, stopped: &AtomicBool) {
-        let Ok(connecting) = event() else { return };
+    fn listen(first: Instance, connecting: &Handle, name: &[u16], descriptor: &Descriptor, held: &Arc<Mutex<usize>>, e: &Entrance, peers: &Sid, going: &Going) {
         let mut waiting = Some(first);
         while let Some(this) = waiting.take() {
-            let Some(came) = this.connect(&connecting, stop) else { return };
-            if !stopped.load(Ordering::SeqCst) {
-                match Instance::make(name, descriptor, held) {
-                    Ok(next) => waiting = Some(next),
-                    Err((error, _)) => crate::logfile::line("meno", &format!("outside entrance: listening ended: {}", io::Error::from_raw_os_error(error as i32))),
+            let came = match this.connect(connecting, going) {
+                Wait::Came(came) => came,
+                Wait::Told => {
+                    #[cfg(test)]
+                    going.gate.at(Step::Cancelled);
+                    let mut turn = lock(&going.turn);
+                    if turn.stopped {
+                        drop(this);
+                        turn.over = true;
+                    } else {
+                        waiting = Some(this);
+                    }
+                    drop(turn);
+                    #[cfg(test)]
+                    if waiting.is_none() {
+                        going.gate.at(Step::Closed);
+                    }
+                    continue;
                 }
+                Wait::Failed(error) => {
+                    let mut turn = lock(&going.turn);
+                    drop(this);
+                    turn.over = true;
+                    drop(turn);
+                    ended(error);
+                    return;
+                }
+            };
+            let mut turn = lock(&going.turn);
+            let next = (!turn.stopped).then(|| Instance::make(name, descriptor, held));
+            turn.over = !matches!(next, Some(Ok(_)));
+            drop(turn);
+            match next {
+                Some(Ok(next)) => waiting = Some(next),
+                Some(Err((error, _))) => ended(io::Error::from_raw_os_error(error as i32)),
+                None => {}
             }
             if came && this.client().is_some_and(|c| c.is(peers)) {
                 connected(e, this);
             } else if !came {
                 drop(this);
                 std::thread::sleep(Duration::from_millis(50));
+            }
+        }
+    }
+
+    /// Said in the log: listening is over though nobody told it to stop. It is begun anew by the first code asked for once no
+    /// code lives and no pair is left.
+    fn ended(error: io::Error) {
+        crate::logfile::line("meno", &format!("outside entrance: listening ended: {error}"));
+    }
+
+    /// Where the thread that listens may be held by a test (`Gate`).
+    #[cfg(test)]
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    pub enum Step {
+        /// About to wait for a program with an instance.
+        Waits,
+        /// Woken to stop, the wait not yet cancelled.
+        Told,
+        /// The wait cancelled, no program connected; nothing decided yet.
+        Cancelled,
+        /// The instance closed, the thread over.
+        Closed,
+    }
+
+    /// Holds the thread that listens at one step, till the test lets it go on - 10 s at most, so that no test waits for ever.
+    #[cfg(test)]
+    #[derive(Default)]
+    pub struct Gate {
+        /// The step to hold at, and whether the thread stands there.
+        held: Mutex<(Option<Step>, bool)>,
+        moved: std::sync::Condvar,
+        /// How many waits are still to fail, and how many have.
+        fails: Mutex<(usize, usize)>,
+    }
+
+    #[cfg(test)]
+    impl Gate {
+        const MOST: Duration = Duration::from_secs(10);
+
+        /// The thread to be held as it next comes to `step`, and let go on from any other.
+        pub fn hold(&self, step: Step) {
+            *lock(&self.held) = (Some(step), false);
+            self.moved.notify_all();
+        }
+
+        /// Waits till the thread stands where it is to be held: whether it does.
+        pub fn stands(&self) -> bool {
+            self.stands_within(Self::MOST)
+        }
+
+        pub fn stands_within(&self, most: Duration) -> bool {
+            self.moved.wait_timeout_while(lock(&self.held), most, |(_, there)| !*there).unwrap().0 .1
+        }
+
+        /// The thread let go on.
+        pub fn let_go(&self) {
+            *lock(&self.held) = (None, false);
+            self.moved.notify_all();
+        }
+
+        /// The next `n` waits to fail.
+        pub fn fail(&self, n: usize) {
+            lock(&self.fails).0 = n;
+        }
+
+        /// How many waits have failed so.
+        pub fn failed(&self) -> usize {
+            lock(&self.fails).1
+        }
+
+        /// Whether the wait about to begin is to fail.
+        fn fails(&self) -> bool {
+            let mut fails = lock(&self.fails);
+            let now = fails.0 > 0;
+            *fails = (fails.0 - usize::from(now), fails.1 + usize::from(now));
+            now
+        }
+
+        /// The thread at `step`: held there where a test asked so.
+        fn at(&self, step: Step) {
+            let mut held = lock(&self.held);
+            if held.0 == Some(step) {
+                held.1 = true;
+                self.moved.notify_all();
+                drop(self.moved.wait_timeout_while(held, Self::MOST, |(at, _)| *at == Some(step)).unwrap());
             }
         }
     }
@@ -3713,6 +3923,7 @@ mod tests {
 
     #[cfg(windows)]
     mod pipe_place {
+        use super::pipe::Step;
         use super::*;
         use std::fs;
         use std::os::windows::fs::{symlink_dir, symlink_file, OpenOptionsExt};
@@ -4021,6 +4232,200 @@ mod tests {
             p.say(json!({"op": "join", "n": 1, "code": second}));
             assert!(p.hear().unwrap()["text"].as_str().unwrap().starts_with("Joined with the code"));
             assert_eq!(e.connections(), 2);
+        }
+
+        /// An entrance at a pipe of its own for user `peers`'s connections, its first code given and its listening's thread
+        /// held at `step` as that code is cancelled: the pipe's name, the entrance, what the page was told, the gate, the
+        /// count of the instances held, and the cancelled code.
+        #[allow(clippy::type_complexity)]
+        fn stopping(step: Step, peers: pipe::Sid) -> (String, Entrance, Arc<Mutex<Vec<Told>>>, Arc<pipe::Gate>, Arc<Mutex<usize>>, String) {
+            let name = fresh();
+            let at = Pipe::at(name.clone(), peers);
+            let (gate, held) = at.watched();
+            let (tell, told) = recorder();
+            let e = Entrance::new(Box::new(at), tell, false);
+            gate.hold(step);
+            let first = code(&e, 1).unwrap();
+            // (about to wait: it stands there before the code is cancelled)
+            assert!(step != Step::Waits || gate.stands());
+            e.cancel("main", "ws", 1).unwrap();
+            assert!(gate.stands(), "{step:?}");
+            (name, e, told, gate, held, first)
+        }
+
+        fn joins(p: &mut Program, code: &str) -> bool {
+            p.say(json!({"op": "join", "n": 1, "code": code}));
+            p.hear().is_some_and(|a| a["text"].as_str().unwrap().starts_with("Joined with the code"))
+        }
+
+        #[test]
+        fn a_new_code_as_the_last_ones_listening_ends_loses_no_program() {
+            for step in [Step::Waits, Step::Told, Step::Cancelled, Step::Closed] {
+                let (name, e, _, gate, held, first) = stopping(step, me());
+                let closed = step == Step::Closed;
+                assert_eq!((gone(&name), *held.lock().unwrap()), (closed, usize::from(!closed)), "{step:?}");
+                let second = code(&e, 2).unwrap();
+                // (one instance waits: the old one, or - that closed - a new one, never both)
+                assert_eq!(*held.lock().unwrap(), 1, "{step:?}");
+                // (a program connects before the thread goes on, one after)
+                let mut before = Program::connect(&name);
+                gate.let_go();
+                assert!(joins(&mut before, &second), "{step:?}");
+                let mut after = Program::connect(&name);
+                // (the cancelled code: refused)
+                assert!(!joins(&mut after, &first), "{step:?}");
+                assert!(soon(|| e.connections() == 2), "{step:?}");
+                // (two connected, one waiting)
+                assert!(soon(|| *held.lock().unwrap() == 3), "{step:?}");
+                drop((before, after));
+                assert!(soon(|| gone(&name) && *held.lock().unwrap() == 0), "{step:?}");
+            }
+        }
+
+        #[test]
+        fn a_program_connected_as_the_old_listening_ends_joins_with_the_new_code_alone() {
+            // (the program there before the new code is given)
+            for step in [Step::Waits, Step::Told, Step::Cancelled] {
+                let (name, e, _, gate, _, first) = stopping(step, me());
+                let mut p = Program::connect(&name);
+                p.say(json!({"op": "hello", "v": 1}));
+                let second = code(&e, 2).unwrap();
+                gate.let_go();
+                assert!(!joins(&mut p, &first), "{step:?}");
+                assert!(joins(&mut p, &second), "{step:?}");
+                // (a second code beside it: the same listening)
+                let third = code(&e, 3).unwrap();
+                assert!(joins(&mut Program::connect(&name), &third), "{step:?}");
+            }
+        }
+
+        #[test]
+        fn the_listening_ends_where_no_new_code_is_asked_for() {
+            for step in [Step::Waits, Step::Told, Step::Cancelled, Step::Closed] {
+                let (name, e, _, gate, held, _) = stopping(step, me());
+                gate.let_go();
+                assert!(soon(|| gone(&name)), "{step:?}");
+                assert_eq!((*held.lock().unwrap(), e.connections()), (0, 0), "{step:?}");
+                // (begun again after: the first of its name, refused where another program holds a pipe of that name)
+                let theirs = made(&name, None, true);
+                assert_eq!(code(&e, 2).unwrap_err(), ANOTHER_MENO, "{step:?}");
+                assert_eq!(*held.lock().unwrap(), 0, "{step:?}");
+                drop(theirs);
+                let second = code(&e, 2).unwrap();
+                assert!(joins(&mut Program::connect(&name), &second), "{step:?}");
+            }
+        }
+
+        #[test]
+        fn a_program_there_as_listening_stops_is_taken_the_last() {
+            for step in [Step::Waits, Step::Told, Step::Cancelled] {
+                let (name, e, _, gate, _, first) = stopping(step, me());
+                let mut p = Program::connect(&name);
+                gate.let_go();
+                p.say(json!({"op": "join", "n": 1, "code": first}));
+                // (the cancelled code: refused in words - or, come after the wait was given up, closed with the instance)
+                let heard = p.hear();
+                assert_eq!(heard.is_some(), step != Step::Cancelled, "{step:?}");
+                assert!(heard.is_none_or(|a| a["ok"] == json!(false)), "{step:?}");
+                assert!(e.rows().is_empty(), "{step:?}");
+                drop(p);
+                assert!(soon(|| gone(&name)), "{step:?}");
+            }
+        }
+
+        #[test]
+        fn a_listening_taken_up_again_waits_and_is_not_woken_to_stop() {
+            let (_, e, _, gate, _, _) = stopping(Step::Cancelled, me());
+            code(&e, 2).unwrap();
+            gate.hold(Step::Told);
+            assert!(!gate.stands_within(Duration::from_millis(200)));
+            e.cancel("main", "ws", 2).unwrap();
+            assert!(gate.stands());
+            gate.let_go();
+        }
+
+        #[test]
+        fn a_wait_that_fails_ends_the_listening_and_is_not_tried_again() {
+            let name = fresh();
+            let at = Pipe::at(name.clone(), me());
+            let (gate, held) = at.watched();
+            let e = Entrance::new(Box::new(at), recorder().0, false);
+            gate.fail(3);
+            code(&e, 1).unwrap();
+            assert!(soon(|| gone(&name) && *held.lock().unwrap() == 0));
+            assert_eq!(gate.failed(), 1);
+            // (begun anew by a code after it)
+            gate.fail(0);
+            e.cancel("main", "ws", 1).unwrap();
+            let second = code(&e, 2).unwrap();
+            assert!(joins(&mut Program::connect(&name), &second));
+        }
+
+        #[test]
+        fn begun_and_ended_many_times_as_the_thread_stands_the_last_word_holds() {
+            for step in [Step::Waits, Step::Told, Step::Cancelled] {
+                for ends in [true, false] {
+                    let (name, e, _, gate, held, _) = stopping(step, me());
+                    for _ in 0..3 {
+                        code(&e, 2).unwrap();
+                        e.cancel("main", "ws", 2).unwrap();
+                    }
+                    let last = if ends { None } else { Some(code(&e, 2).unwrap()) };
+                    assert_eq!(*held.lock().unwrap(), 1, "{step:?}");
+                    gate.let_go();
+                    if let Some(last) = last {
+                        assert!(joins(&mut Program::connect(&name), &last), "{step:?}");
+                        assert!(!gone(&name), "{step:?}");
+                    } else {
+                        assert!(soon(|| gone(&name) && *held.lock().unwrap() == 0), "{step:?}");
+                    }
+                }
+            }
+        }
+
+        #[test]
+        fn a_listening_that_was_quit_is_not_taken_up_again() {
+            for step in [Step::Told, Step::Cancelled] {
+                let (name, e, _, gate, held, _) = stopping(step, me());
+                e.quit();
+                // (a code after it: a listening of its own, beside the one that ends)
+                code(&e, 2).unwrap();
+                assert_eq!(*held.lock().unwrap(), 2, "{step:?}");
+                gate.let_go();
+                assert!(soon(|| *held.lock().unwrap() == 1), "{step:?}");
+                e.quit();
+                assert!(soon(|| gone(&name) && *held.lock().unwrap() == 0), "{step:?}");
+            }
+        }
+
+        #[test]
+        fn another_users_program_is_closed_unread_by_a_listening_taken_up_again() {
+            for step in [Step::Waits, Step::Told, Step::Cancelled] {
+                // (Meno told to take the system account's connections alone)
+                let (name, e, told, gate, _, _) = stopping(step, pipe::Sid::parse("S-1-5-18").unwrap());
+                let mut p = Program::connect(&name);
+                let second = code(&e, 2).unwrap();
+                p.say(json!({"op": "join", "n": 1, "code": second}));
+                gate.let_go();
+                assert_eq!(p.hear(), None, "{step:?}");
+                assert_eq!(e.connections(), 0, "{step:?}");
+                assert!(e.rows().is_empty() && told.lock().unwrap().iter().all(|t| t.event != JOINED), "{step:?}");
+            }
+        }
+
+        #[test]
+        fn a_program_that_says_nothing_to_a_listening_taken_up_again_is_closed_after_its_time() {
+            for step in [Step::Waits, Step::Told, Step::Cancelled] {
+                let (name, e, _, gate, _, _) = stopping(step, me());
+                let mut p = Program::connect(&name);
+                code(&e, 2).unwrap();
+                gate.let_go();
+                assert!(soon(|| e.connections() == 1), "{step:?}");
+                let now = Now::system();
+                e.tick(Now { at: now.at + UNJOINED, ..now });
+                assert_eq!(p.hear(), None, "{step:?}");
+                assert!(soon(|| e.connections() == 0), "{step:?}");
+            }
         }
 
         // 14, on Windows

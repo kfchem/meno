@@ -33,7 +33,8 @@ const ref = (atom: number) => ({ atom });
 /**
  * A page with one thing of each kind far outside a conversation's frame (x at 400, ids from 400), and one in it (ids from 200): ethanolate,
  * atoms 1-3, and propanolate, atoms 10-13, in the frame; propane, atoms 40-42, outside it; an electron arrow on each of the three, an arrow
- * between atoms from one structure to the other in the frame, and one outside it; words of each structure's own. `in3d`: a molecule in 3D
+ * between atoms from one structure to the other in the frame, and one outside it; an orbital free on the page outside it, and one in it;
+ * words of each structure's own. `in3d`: a molecule in 3D
  * in the frame too, which no picture is made of here.
  */
 function page(in3d = false) {
@@ -67,6 +68,7 @@ function page(in3d = false) {
       { id: 140, kind: "electrons", ends: [ref(40), ref(42)] },
       { id: 150, kind: "link", ends: [ref(2), ref(11)] },
       { id: 160, kind: "link", ends: [ref(40), ref(41)] },
+      ...[170, 171].map((id) => ({ id, kind: "orbital" as const, ends: [], at: { x: id === 170 ? 400 : 25, y: 36 }, shape: { form: "p" as const, way: 90 } })),
     ],
     molecules3d: [...(in3d ? [water(230, 10, 25)] : []), water(430, 400, 40)],
     nextId: 900,
@@ -106,6 +108,8 @@ const SELECTED: Record<SelectionKind, (p: Page) => Record<string, Partial<Editor
     "an arrow between atoms outside": { selPushes: of(160) },
     "an arrow between atoms, from the structure to another": { selPushes: of(150) },
     "each arrow on the atoms": { selPushes: of(101, 110, 140, 150, 160) },
+    "an orbital free on the page outside": { selPushes: of(170) },
+    "one in the frame": { selPushes: of(171) },
   }),
   selMarks: () => ({ "a mark outside": { selMarks: new Set(["stereo:41"]) }, "another structure's charge": { selMarks: new Set(["charge:13"]) }, "the structure's charge": { selMarks: new Set(["charge:3"]) } }),
   selCaptions: () => ({ "words outside": { selCaptions: of(402, 340) }, "another structure's words, and words in the frame": { selCaptions: of(202, 310) }, "the structure's words": { selCaptions: of(301) } }),
@@ -163,7 +167,7 @@ describe("a conversation is given what it asked for, whatever is selected on the
     expect((got.molfile as { answer: { text: string } }).answer.text.split("\n")[3]).toMatch(/^ {2}3 {2}2 /);
     if ("why" in got.look || "why" in got.frame) throw new Error("no picture");
     expect(got.look.shows).toEqual(["structure:1", "caption:301"]);
-    expect([...got.frame.shows].sort()).toEqual(["arrow:200", "caption:202", "caption:301", "caption:310", "plus:201", "structure:1", "structure:10"]);
+    expect([...got.frame.shows].sort()).toEqual(["arrow:200", "caption:202", "caption:301", "caption:310", "plus:201", "relation:171", "structure:1", "structure:10"]);
   }, measured(600));
 
   it.each(KINDS)("the same SMILES, file in each form, picture of it and of the frame: %s", async (kind) => {
@@ -182,16 +186,15 @@ describe("a conversation is given what it asked for, whatever is selected on the
     await withEach(p, kind, ask, (answer, selected) => expect(answer, selected).toEqual(plain));
   });
 
-  it("nor is the selection changed where nothing is given: a structure outside the frame, and a picture that is not made", async () => {
+  it.each(KINDS)("nor is the selection changed where nothing is given: a structure outside the frame, and a picture that is not made: %s", async (kind) => {
     const p = page(true);
-    for (const kind of KINDS)
-      await withEach(
-        p,
-        kind,
-        async () => [await p.write("structure:40", "molfile"), await p.look("structure:40"), p.read("structure:40"), await p.look().catch((e: unknown) => String(e))],
-        (answer, selected) => expect(answer, selected).toEqual([{ ok: false, why: NO_SUCH }, { why: NO_SUCH }, { ok: false, why: NO_SUCH }, expect.stringContaining("were not drawn")]),
-      );
-  }, measured(4_200));
+    await withEach(
+      p,
+      kind,
+      async () => [await p.write("structure:40", "molfile"), await p.look("structure:40"), p.read("structure:40"), await p.look().catch((e: unknown) => String(e))],
+      (answer, selected) => expect(answer, selected).toEqual([{ ok: false, why: NO_SUCH }, { why: NO_SUCH }, { ok: false, why: NO_SUCH }, expect.stringContaining("were not drawn")]),
+    );
+  });
 });
 
 describe("a print frame prints what lies in it", () => {
