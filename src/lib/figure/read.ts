@@ -7,7 +7,7 @@
  * What cannot be read for certain is not guessed at silently: it is read
  * the likeliest way, and said (`unsure`).
  */
-import { shapeLetters, sureEnough, type GlyphShape, type ShapeLetter } from "./glyphs";
+import { areaOf, shapeLetters, sureEnough, type GlyphShape, type ShapeLetter } from "./glyphs";
 import { chargeMarks, withoutMarks } from "./charges";
 import { ELEMENTS } from "../chem/elements";
 import { abbreviationStructure, VARIABLE_NAMES } from "../chem/abbreviations";
@@ -23,6 +23,10 @@ export type ReadAtom = {
   y: number;
   label?: string;
   alts?: string[];
+  /** Those of `alts` as near to the shapes as `label` is: which of them was drawn cannot be told. */
+  near?: string[];
+  /** Its label read from shapes, not written as text. */
+  shaped?: true;
   /** Read as an element, with its charge, rather than a label as drawn: as a picture's reader gives it. */
   el?: string;
   charge?: number;
@@ -660,12 +664,35 @@ function boxOfBoxes(bs: readonly Box[]): Box {
   return bs.reduce((p, b) => [Math.min(p[0], b[0]), Math.min(p[1], b[1]), Math.max(p[2], b[2]), Math.max(p[3], b[3])]);
 }
 
+/** How much of its box a round dot fills at the least. */
+const DISC = 0.65;
+
+/** How little less like a letter's shape its next reading is, at most, for the two not to be told apart. */
+const TIE = 0.03;
+/** The letters no taller than an x. */
+const LOW = /[acemnorsuvwxz]/;
+/**
+ * Letters drawn far less often than others of their shapes: a deuterium than an O; an osmium than a sulfonyl's S by its O, a cobalt than a carbonyl's O;
+ * a carbon with an iodine than a chlorine; a lead than a phenyl, a moscovium than a methyl, a phosphorus with a fluorine than a propyl. (`^`: at the
+ * label's beginning - a sO there is an Os turned round, after a T it is a tosylate's.)
+ */
+const RARER = [["D", "O"], ["Os", "OS"], ["^sO", "^SO"], ["Co", "CO"], ["oC", "OC"], ["CI", "Cl"], ["Pb", "Ph"], ["Mc", "Me"], ["PF", "Pr"]] as const;
+/** Whether a word's letter by its place, taken as `c`, is one of those, and taken as `than` the commoner one: by the letters beside it, its counts aside. */
+const rarer = (w: Word, i: number, c: string, than: string) => {
+  const letters = w.letters.filter((l, j) => j === i || !/\d/.test(l.c));
+  const at = letters.indexOf(w.letters[i]);
+  return RARER.some(([rare, common]) => {
+    const k = [...rare].findIndex((q, j) => q !== common[j]);
+    return rare[k] === c && common[k] === than && [...rare].every((q, j) => j === k || (letters[at - k + j]?.c ?? "^") === q);
+  });
+};
+
 /**
  * A word as an atom's label: as it is written, and - its letters drawn as
  * shapes - what else it might read as, one or two letters read as the
  * next likeliest; unsure where one of them matched its letter weakly.
  */
-function labelOf(w: Word, reads: LabelReads = () => true): Pick<ReadAtom, "label" | "alts" | "unsure"> {
+function labelOf(w: Word, reads: LabelReads = () => true): Pick<ReadAtom, "label" | "alts" | "near" | "shaped" | "unsure"> {
   const { text: label, taken } = labelParts(w, reads);
   const said = w.cut ? [w.cut] : [];
   // (a level number cut from the end of the label: its place cannot tell a count from an atom's number, so the atom says so)
@@ -682,10 +709,23 @@ function labelOf(w: Word, reads: LabelReads = () => true): Pick<ReadAtom, "label
   for (const o of open) for (const c of o.alts) alts.push(as(new Map([[o.i, c]])));
   for (let a = 0; a < open.length; a++) for (let b = a + 1; b < open.length; b++) alts.push(as(new Map([[open[a].i, open[a].alts[0]], [open[b].i, open[b].alts[0]]])));
   const others = [...new Set(alts)].filter((x) => x !== label).slice(0, 12);
-  const weak = shaped.some((l) => !sureEnough(l));
+  // (a letter told from its next reading by next to nothing: the label may as well be written with that - never a capital as a low letter, which its
+  //  height tells, nor a count as a letter; and one that has a commoner reading at all, `rarer`)
+  const tied = open.flatMap((o) => {
+    const l = w.letters[o.i].c;
+    const like = o.alts.filter((c) => !rarer(w, o.i, c, l) && (rarer(w, o.i, l, c) || (o.apart < TIE && c.toUpperCase() === o.alts[0].toUpperCase() && !(/[A-Z]/.test(l) && LOW.test(c)) && !/\d/.test(l))));
+    return like.map((c) => as(new Map([[o.i, c]])));
+  });
+  const near = [...new Set(tied)].filter((x) => x !== label);
+  // (one that has a commoner reading is unsure whatever that reads as - but a D: a CD3's is no CO3)
+  const rare = open.some((o) => w.letters[o.i].c !== "D" && o.alts.some((c) => rarer(w, o.i, w.letters[o.i].c, c)));
+  const weak = rare || shaped.some((l) => !sureEnough(l));
   const unsure = [...cut, ...(weak ? [`Its letters are drawn as shapes: read as "${label}".`] : [])];
-  return { label, ...(others.length ? { alts: others } : {}), ...(unsure.length ? { unsure } : {}) };
+  return { label, shaped: true, ...(others.length ? { alts: others } : {}), ...(near.length ? { near } : {}), ...(unsure.length ? { unsure } : {}) };
 }
+
+/** What an atom says of a sign by its label told weakly from its shape. */
+const SIGN_SHAPED = (sign: string) => `The mark by it is drawn as a shape: read as "${sign}".`;
 
 /** The middle of a box. */
 const centre = (b: Box): Point => ({ x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2 });
@@ -1944,7 +1984,9 @@ function readOnce(drawn: FigureDrawn, reads: (label: string) => boolean, known: 
     if (best < 0) return;
     const charge = (sign[1] ? Number(sign[1]) : 1) * (plus ? 1 : -1);
     signed.set(k, best);
-    atoms[best] = { ...atoms[best], marked: (atoms[best].marked ?? 0) + charge };
+    // (a sign drawn as a shape no letter's is like enough: an asterisk is as near to a "+")
+    const weak = w.letters.some((l) => "sure" in l && !sureEnough(l as ShapeLetter));
+    atoms[best] = { ...atoms[best], marked: (atoms[best].marked ?? 0) + charge, ...(weak ? { unsure: [...(atoms[best].unsure ?? []), SIGN_SHAPED(sign[2])] } : {}) };
   });
   const left: FigureLetter[] = [];
   words.forEach((w, k) => {
@@ -1968,7 +2010,9 @@ function readOnce(drawn: FigureDrawn, reads: (label: string) => boolean, known: 
   const lineWidth = lineWidths.length ? lineWidths[Math.floor(lineWidths.length / 2)] : 0;
   const lineEnds = shapes.strokes.flatMap((s) => [s.a, s.b]);
   const ofHashes = new Set([...inHashes].map((s) => blobOf.get(s)));
-  const round = (b: Blob) => b.curved || b.pts.filter((p, i) => !b.pts.slice(0, i).some((q) => dist(p, q) < 1e-3)).length >= 12;
+  // (and filled as a disc is, 0.785 of its box: a star or a cross that small fills about half of it)
+  const disc = (b: Blob) => Math.abs(b.parts.reduce((t, p) => t + areaOf(p), 0)) >= DISC * (b.box[2] - b.box[0]) * (b.box[3] - b.box[1]);
+  const round = (b: Blob) => disc(b) && (b.curved || b.pts.filter((p, i) => !b.pts.slice(0, i).some((q) => dist(p, q) < 1e-3)).length >= 12);
   const dots = shapes.blobs.filter((b) => {
     const [w, h] = [b.box[2] - b.box[0], b.box[3] - b.box[1]];
     const size = Math.max(w, h);
