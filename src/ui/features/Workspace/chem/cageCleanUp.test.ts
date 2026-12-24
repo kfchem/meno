@@ -16,6 +16,8 @@ const ACONITINE = (heldOut as { molecules: { name: string; smiles: string }[] })
 const MESACONITINE =
   "CN1C[C@@]2([C@@H](C[C@@H]([C@@]34[C@@H]2[C@H]([C@@H](C31)[C@@]5([C@@H]6[C@H]4C[C@@]([C@@H]6OC(=O)C7=CC=CC=C7)([C@H]([C@@H]5O)OC)O)OC(=O)C)OC)OC)O)COC";
 
+const BIELSCHOWSKYSIN = "CC1=C[C@]23[C@H]4[C@H]5[C@]2([C@@H](C[C@@H]6[C@@H]([C@]1(O3)O)O[C@@H](C6=C)O)OC(=O)C)C(=O)O[C@H]5C[C@]4(C)O";
+
 /** Each atom's place and depth about the middle of the atoms, and each bond, by id: the drawing wherever it stands. */
 function shape(m: Model) {
   const mid = m.atoms.reduce((p, a) => ({ x: p.x + a.x / m.atoms.length, y: p.y + a.y / m.atoms.length }), { x: 0, y: 0 });
@@ -81,5 +83,36 @@ describe("a cage drawn in its forms, turned and turned over, then cleaned up", (
         expect(shape(first), `${said}: drawn as Clean-up draws it put down`).toEqual(shape(asPut));
         expect(shape(again), `${said}: Clean-up again`).toEqual(shape(first));
       }
+  });
+});
+
+// (its acetate written AcO by Clean-up: a label near the lactone's O, which the drawing from the SMILES does not have)
+describe("a system with a ring of eight, laid flat by Clean-up as from its SMILES", () => {
+  it.each([
+    ["bielschowskysin", BIELSCHOWSKYSIN],
+    ["its mirror image", BIELSCHOWSKYSIN.replace(/@+/g, (m) => (m === "@" ? "@@" : "@"))],
+  ])("%s: no atom with a depth, the same compound, the same drawing however it was turned, and Clean-up again moves nothing", { timeout: 240_000 }, async (_, smiles) => {
+    const c = expected(smiles);
+    const put = drawnFromSmiles(smiles);
+    const { first: asPut } = await cleaned(put, 0, false);
+    for (const m of [put, asPut]) {
+      expect(m.atoms.filter((a) => a.z != null)).toEqual([]);
+      expect(m.bonds.filter((b) => b.stereo === "up" || b.stereo === "down").length).toBeGreaterThanOrEqual(11);
+      expect(read(m)).toBe(c);
+    }
+    expect(asPut.atoms.some((a) => a.el === "OAc" || a.el === "AcO")).toBe(true);
+    for (const [turn, over] of [[37, false], [250, true]] as const) {
+      const { first, again } = await cleaned(put, turn, over);
+      expect(read(first)).toBe(c);
+      expect(shape(first)).toEqual(shape(asPut));
+      expect(shape(again)).toEqual(shape(first));
+    }
+  });
+
+  // (from its SMILES two OH of the flat drawing stand too near each other; cleaned up, two atoms of it do: its solid has neither)
+  it("brachialactone, a ring of eight in it, stays a solid on both paths: its flat drawing has a fault that its solid has not", { timeout: 60_000 }, async () => {
+    const put = drawnFromSmiles("[H][C@]12C[C@@]3(C)CC[C@H](C(C)C)[C@]3([H])C/C=C3/C(=O)O[C@]([H])(C[C@]31[H])[C@]2(O)CO");
+    const { first } = await cleaned(put, 0, false);
+    for (const m of [put, first]) expect(m.atoms.filter((a) => a.z != null).length).toBeGreaterThan(0);
   });
 });
