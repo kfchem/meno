@@ -1,4 +1,5 @@
 import type { Bond, Drawn, EditorState, Model } from "../store/types";
+import { bareCarbon } from "../document";
 import { relationAtoms } from "../../../../lib/chem/relation";
 import { styleOf } from "../../../../lib/chem/style";
 import { setMembers, structuresOf } from "../workflow/entries";
@@ -88,11 +89,9 @@ function structureByAtom(model: Model): Map<number, number> {
   return new Map(structuresOf(model, true).flatMap((ids, i) => ids.map((id) => [id, i] as const)));
 }
 
-/** The atom maps of a page, an arrow's and those between structures, that hold one of `atoms`: as they were made, shown or not. */
+/** The atom maps of a page, an arrow's and those between structures, that hold one of `atoms`. */
 const mapsOn = (s: EditorState, atoms: ReadonlySet<number>) =>
-  [...s.arrows.flatMap((a) => a.atomMap ?? []), ...(s.structureMaps ?? []).map((m) => m.map)]
-    .filter((m) => [m.reactant, m.product].some((side) => side.drawnFrom.some((id) => id != null && atoms.has(id))))
-    .map(({ shown: _s, ...map }) => map);
+  [...s.arrows.flatMap((a) => a.atomMap ?? []), ...(s.structureMaps ?? []).map((m) => m.map)].filter((m) => [m.reactant, m.product].some((side) => side.drawnFrom.some((id) => id != null && atoms.has(id))));
 
 /** What a cut takes, a thing at a time: how each is seen on a page (null where nothing the cut takes of it is there), by its key. */
 function thingsCut({ part, ids3d, ...taken }: Taken, was: EditorState, structureOf: ReadonlyMap<number, number>): Map<string, (s: EditorState) => Seen | null> {
@@ -286,6 +285,11 @@ export function cutLands(
     if (after === page) return { part: flowCut(page, part, running).left.length ? part : null, ids3d: [], stay: count() };
     const rest = { ...now, ...tiedCaptionsSettled(after, page), fullModel: after.model } as unknown as EditorState;
     const stayed = new Set(stays);
+    // (an atom the clipboard was not given never goes, changed since or not - an H that was between two atoms, say, and is on one of them
+    //  now: but a bare carbon left with no bond, which is only the meeting of its bonds)
+    const given = new Set(part.atoms.map((a) => a.id));
+    const kept = new Set(after.model.atoms.map((a) => a.id));
+    for (const a of page.model.atoms) if (!kept.has(a.id) && !given.has(a.id) && !bareCarbon(a)) takenBy("atoms", a.id).forEach(keep);
     for (const k of Object.keys(KINDS) as Kind[]) {
       if (KINDS[k].of(rest) === KINDS[k].of(now)) continue;
       const named = new Set(k === "molecules3d" ? ids3d : k === "sets" || k === "steps" ? part.flow?.[k].map((x) => x.id) : k === "wires" ? [] : ((part[k === "texts" ? "sheets" : k] ?? []) as readonly Thing[]).map((x) => x.id));

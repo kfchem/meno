@@ -11,6 +11,8 @@ import { dragsSelection } from "./store/slices/selectionSlice";
 import { selectionMover } from "./utils/dragSelection";
 import { partTaken } from "./utils/partTaken";
 import { atomsTaken } from "./utils/selection";
+import { readingOf } from "./configuration/changes";
+import { chair, haworth } from "../../../lib/layout/testdata/projections";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../lib/chem/cleanUpOptions";
 import { NOMINAL_BOND_LENGTH as L } from "../../../lib/chem/acs";
 import { styleOf } from "../../../lib/chem/style";
@@ -18,9 +20,9 @@ import bench from "../../../../scripts/layout/molecules.json";
 import heldout from "../../../../scripts/layout/heldout.json";
 import { measured } from "../../../testing/timeouts";
 
-// An H drawn on a wedge says the configuration of the atom it is on, and goes where that atom goes, selected or not: in a copy, a cut,
-// a drag, a turn, a delete (docs/EDITOR-2D.md, *Selecting*). Known answers: the stereocentres a copy states against those the page
-// states, and the atoms taken, picked by hand.
+// An H drawn at a stereocentre goes where the centre goes, selected or not: in a copy, a cut, a drag, a turn, a delete - whatever its bond
+// and whichever side it is on - and a plain H on a wedge goes with any atom (docs/EDITOR-2D.md, *Selecting*). Known answers: the
+// stereocentres a copy states against those the page states, and the atoms taken, picked by hand.
 
 vi.mock("../../../lib/roles/worker", () => ({
   chemAtHand: async () => false,
@@ -169,6 +171,105 @@ const butanol = (h: Partial<Atom> = {}, on: Partial<Bond> = { stereo: "up" }): D
   bonds: [bond(11, 1, 2), bond(12, 2, 3), bond(13, 1, 4), bond(14, 1, 5), bond(15, 1, 6, on)],
 });
 
+/** What atom 1 of a drawing states, by the reader the page has: the sense its neighbours turn, by their elements; "?" where its marks cannot be read. */
+function said(m: Drawn): string {
+  const { said: s, unread } = readingOf(m as Model);
+  if (unread.has(1)) return "?";
+  const t = s.centres.get(1);
+  if (!t) return "none";
+  const el = t.neighbours.map((id) => (id < 0 ? "H" : m.atoms.find((a) => a.id === id)!.el));
+  const order = [...el.keys()].sort((p, q) => (el[p] < el[q] ? -1 : 1));
+  const turns = order.reduce((n, p, i) => n + order.slice(i + 1).filter((q) => q < p).length, 0);
+  return `${order.map((i) => el[i]).join()} ${turns % 2 ? -t.volume : t.volume}`;
+}
+
+describe("a centre says in a copy what it says on the page, wherever its H is drawn and on whatever bond", () => {
+  const MARKS: Partial<Bond>[] = [{}, { stereo: "up" }, { stereo: "down" }, { stereo: "wavy" }, { display: "bold" }, { display: "hashed" }];
+  const PLACES = { "three round it and one opposite the first": [90, 330, 210, 270], "a cross": [90, 0, 180, 270], "two up and two down": [120, 60, 330, 210], "two by two": [300, 240, 90, 180] };
+
+  it.each(Object.entries(PLACES))("%s", (_, places) => {
+    const els = ["H", "F", "Cl", "Br"];
+    let [stated, needed] = [0, 0];
+    for (let turn = 0; turn < 4; turn++)
+      for (const h of MARKS)
+        for (const [k, mark] of [[0, {}] as const, ...[1, 2, 3].flatMap((i) => MARKS.slice(1).map((m) => [i, m] as const))]) {
+          const m: Drawn = {
+            atoms: [atom(1, "C", 0, 0), ...els.map((el, i) => { const at = (places[(i + turn) % 4] * Math.PI) / 180; return atom(2 + i, el, Math.cos(at), Math.sin(at)); })],
+            bonds: els.map((_el, i) => bond(11 + i, 1, 2 + i, i === 0 ? h : i === k ? mark : {})),
+          };
+          const p = page(m);
+          p.pick([1, 3, 4, 5]);
+          const copy = partTaken(p.st())!.part;
+          expect([said(copy), JSON.stringify([h, k, mark, turn])]).toEqual([said(m), JSON.stringify([h, k, mark, turn])]);
+          if (said(m) !== "none") stated++;
+          if (said({ atoms: m.atoms.filter((a) => a.el !== "H"), bonds: m.bonds.slice(1) }) !== said(m)) needed++;
+        }
+    // (the check has something to check: centres that state, and centres that would say something else without their H)
+    expect(stated).toBeGreaterThan(200);
+    expect(needed).toBeGreaterThan(100);
+  }, measured(4_000));
+});
+
+describe("a ring drawn in space, its H's on plain bonds", () => {
+  type Space = ReturnType<typeof chair>;
+  /** A drawing as a chemist leaves it: no depth, no mark - and the H's of `hs` drawn beside its groups, a little shorter. */
+  const flat = (d: Space, hs: Space, ring: number): Drawn => {
+    const at = (a: { x: number; y: number }) => ({ x: a.x / 1.5, y: a.y / 1.5 });
+    const h = hs.bonds.filter((b) => b.a < ring && b.b >= ring);
+    const own = d.atoms.length;
+    return {
+      atoms: [
+        ...d.atoms.map((a, i) => atom(i + 1, a.el ?? "C", at(a).x, at(a).y)),
+        ...h.map((b, i) => { const [c, to] = [at(hs.atoms[b.a]), at(hs.atoms[b.b])]; return atom(own + 1 + i, "H", c.x + 0.8 * (to.x - c.x), c.y + 0.8 * (to.y - c.y)); }),
+      ],
+      bonds: [...d.bonds.map((b, i) => bond(100 + i, b.a + 1, b.b + 1)), ...h.map((b, i) => bond(200 + i, b.a + 1, own + 1 + i))],
+    };
+  };
+  const menthol = flat(chair({ 0: { place: "equatorial", el: "O" }, 1: { place: "equatorial", branches: 2 }, 4: "equatorial" }), chair({ 0: "axial", 1: "axial", 4: "axial" }), 6);
+  const glucose = flat(haworth([true, false, true, false, true]), haworth([false, true, false, true, false]), 6);
+
+  it.each<[string, Drawn, number, number]>([["menthol's chair", menthol, 3, 3], ["glucose in Haworth's ring", glucose, 5, 5]])("%s: every atom picked but its H's, copied, dragged, turned, deleted", (_, m, count, hs) => {
+    const p = page(m);
+    expect([centres(p.model()).size, m.atoms.filter((a) => a.el === "H").length]).toEqual([count, hs]);
+    const was = p.model();
+    p.pick(was.atoms.flatMap((a) => (a.el === "H" ? [] : [a.id])));
+    const copy = partTaken(p.st())!.part;
+    expect([ids(copy.atoms), centres(copy)]).toEqual([ids(was.atoms), centres(was)]);
+    selectionMover(p.store, "drag").to(3 * L, 2 * L);
+    expect(centres(p.model())).toEqual(centres(was));
+    p.st().turnSelectionOver("vertical");
+    expect(centres(p.model())).toEqual(centres(was));
+    p.st().deleteSelection();
+    expect(p.model().atoms).toEqual([]);
+  }, measured(300));
+});
+
+describe("a conversation's move and turn take them too", () => {
+  const model: Drawn = { atoms: butanol().atoms, bonds: butanol().bonds };
+  const at = (p: Page, id: number) => p.model().atoms.find((a) => a.id === id)!;
+
+  it("moved: the H with its centre", () => {
+    const p = page(model);
+    p.st().moveDrawn(new Set([1, 5]), { x: L, y: 0 });
+    expect([at(p, 6).x, at(p, 4).x]).toEqual([expect.closeTo(1.7 * L, 6), expect.closeTo(-0.87 * L, 6)]);
+  });
+
+  it("one atom moved: it alone, as a drag of it", () => {
+    const p = page(model);
+    p.st().moveDrawn(new Set([1]), { x: L, y: 0 });
+    expect(at(p, 6).x).toBeCloseTo(0.7 * L, 6);
+  });
+
+  it("turned, and turned over: the H with its centre, the same distance from it", () => {
+    for (const turn of [(p: Page) => p.st().turnDrawn(new Set([1, 5]), Math.PI / 2), (p: Page) => p.st().turnOver(new Set([1, 5]), "vertical")]) {
+      const p = page(model);
+      turn(p);
+      expect(at(p, 6)).not.toMatchObject({ x: 0.7 * L, y: -0.7 * L });
+      expect(Math.hypot(at(p, 6).x - at(p, 1).x, at(p, 6).y - at(p, 1).y)).toBeCloseTo(Math.hypot(0.7, 0.7) * L, 6);
+    }
+  });
+});
+
 describe("which H goes along with the atom it is on", () => {
   const taken = (p: Page) => {
     const t = partTaken(p.st())!;
@@ -183,19 +284,81 @@ describe("which H goes along with the atom it is on", () => {
     expect(taken(p)).toEqual({ copied: [1, 2, 3, 4, 5, 6], cut: [1, 2, 3, 4, 5, 6], moved: [1, 2, 3, 4, 5, 6] });
   });
 
+  const KINDS: [string, Partial<Atom>][] = [
+    ["an H", {}],
+    ["a deuterium", { isotope: 2 }],
+    ["a tritium", { isotope: 3 }],
+    ["a hydride", { charge: -1 }],
+    ["an H with a map number", { map: 6 }],
+  ];
+  const BONDS: [string, Partial<Bond>][] = [["a wedge", { stereo: "up" }], ["hashes", { stereo: "down" }], ["a wavy bond", { stereo: "wavy" }], ["a bold line", { display: "bold" }], ["a hashed line", { display: "hashed" }], ["a plain bond", {}]];
+  /** `m` with a wedge from C1 to its O: a stereocentre whatever the H's bond. */
+  const stating = (m: Drawn): Drawn => ({ ...m, bonds: m.bonds.map((b) => (b.id === 14 ? { ...b, stereo: "up", narrow: 1 } : b)) });
+
+  it.each(KINDS.flatMap(([kind, h]) => BONDS.map(([bond, on]) => [kind, bond, h, on] as const)))("%s on %s at a stereocentre", (_, _bond, h, on) => {
+    const p = page(stating(butanol(h, on)));
+    p.pick([1, 5]);
+    expect(taken(p)).toEqual({ copied: [1, 5, 6], cut: [1, 5, 6], moved: [1, 5, 6] });
+    p.st().deleteSelection();
+    expect(ids(p.model().atoms)).toEqual([2, 3]);
+  });
+
+  it("the centre's own word is taken where it keeps one: an atom that keeps a configuration, or that it is unknown, is a stereocentre", () => {
+    for (const config of [{ set: { neighbours: [2, 4, 5, 6], sense: 1 } }, "open"] as Atom["config"][]) {
+      const plain = butanol({}, {});
+      const p = page({ ...plain, atoms: plain.atoms.map((a) => (a.id === 1 ? { ...a, config } : a)) });
+      p.pick([1, 5]);
+      expect(taken(p).copied).toEqual([1, 5, 6]);
+    }
+  });
+
+  it("a wavy bond to another group leaves the centre unknown, and its H goes with it", () => {
+    const p = page({ ...butanol({}, {}), bonds: butanol({}, {}).bonds.map((b) => (b.id === 13 ? { ...b, stereo: "wavy" as const } : b)) });
+    p.pick([1, 5]);
+    expect(taken(p).copied).toEqual([1, 5, 6]);
+    p.pick([4, 5]);
+    expect(taken(p).copied).toEqual([4, 5]);
+  });
+
   it.each<[string, Partial<Atom>, Partial<Bond>]>([
-    ["a deuterium", { isotope: 2 }, { stereo: "up" }],
-    ["a tritium", { isotope: 3 }, { stereo: "down" }],
-    ["a hydride", { charge: -1 }, { stereo: "up" }],
-    ["an H with a map number", { map: 6 }, { stereo: "up" }],
-    ["an H on a plain bond", {}, {}],
-    ["an H on a hydrogen bond", {}, { hydrogen: true } as never],
-  ])("not %s, left out: it is an atom of its own", (_, h, on) => {
+    ["a plain bond", {}, {}],
+    ["a deuterium on a plain bond", { isotope: 2 }, {}],
+    ["a hydrogen bond", {}, { hydrogen: true } as never],
+  ])("not one on %s at an atom that is no stereocentre: it is an atom of its own", (_, h, on) => {
     const p = page(butanol(h, on));
     p.pick([1, 5]);
     expect(taken(p)).toEqual({ copied: [1, 5], cut: [1, 5], moved: [1, 5] });
     p.st().deleteSelection();
     expect(ids(p.model().atoms)).toContain(6);
+  });
+
+  it("the two H's of a CH2 are never left loose, on wedges and hashes or on two bold lines, which say nothing", () => {
+    const methylene = (h: Partial<Atom>, one: Partial<Bond>, other: Partial<Bond>): Drawn => ({
+      atoms: [atom(1, "C", 0, 0), atom(2, "O", 0.87, 0.5), atom(3, "O", -0.87, 0.5), atom(4, "H", 0.4, -0.9, h), atom(5, "H", -0.4, -0.9, h)],
+      bonds: [bond(11, 1, 2), bond(12, 1, 3), bond(13, 1, 4, one), bond(14, 1, 5, other)],
+    });
+    const copied = (m: Drawn) => {
+      const p = page(m);
+      p.pick([1, 2, 3]);
+      return taken(p).copied;
+    };
+    const [wedges, lines] = [[{ stereo: "up" }, { stereo: "down" }], [{ display: "bold" }, { display: "bold" }]] as [Partial<Bond>, Partial<Bond>][];
+    expect([copied(methylene({}, ...wedges)), copied(methylene({}, ...lines))]).toEqual([[1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]);
+    // (two deuteriums: with their carbon where its marks say how they lie, atoms of their own where they say nothing)
+    expect([copied(methylene({ isotope: 2 }, ...wedges)), copied(methylene({ isotope: 2 }, ...lines))]).toEqual([[1, 2, 3, 4, 5], [1, 2, 3]]);
+  });
+
+  it("not an H between two atoms, nor one told off its centre by a hydrogen bond", () => {
+    const bridged = stating(butanol({}, { stereo: "up" }));
+    const p = page({ atoms: [...bridged.atoms, atom(7, "B", 1.6, -1.2)], bonds: [...bridged.bonds, bond(16, 6, 7)] });
+    p.pick([1, 5]);
+    expect(taken(p)).toEqual({ copied: [1, 5], cut: [1, 5], moved: [1, 5] });
+    p.st().deleteSelection();
+    expect(ids(p.model().atoms)).toEqual([2, 3, 6, 7]);
+    // (a hydrogen bond from it is no second bond: it is the centre's own still)
+    const held = page({ atoms: [...bridged.atoms, atom(7, "O", 1.6, -1.2)], bonds: [...bridged.bonds, bond(16, 6, 7, { hydrogen: true } as never)] });
+    held.pick([1, 5]);
+    expect(taken(held).copied).toEqual([1, 5, 6]);
   });
 
   it("not the H of a metal, nor the other H of H2", () => {
