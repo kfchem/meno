@@ -8,6 +8,7 @@
  */
 export const cardsHoldView = {
   ask3d: true,
+  askingChains: true,
   colourCard: true,
   coords: true,
   cornersCard: true,

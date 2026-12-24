@@ -63,7 +63,7 @@ export const UV: Source = { line: "uv the first time, and Python itself, from As
 const PYPI_HOSTS = ["pypi.org", "files.pythonhosted.org"];
 export const pypi = (what: string): Source => ({ line: `${what}, from the Python Package Index (${PYPI_HOSTS.join(", ")})`, hosts: PYPI_HOSTS });
 /** pixi: its makers' releases on GitHub, which hand the file on. */
-const PIXI: Source = {
+export const PIXI: Source = {
   line: "pixi the first time, from its makers' releases (github.com, which hands it on to release-assets.githubusercontent.com)",
   hosts: ["github.com", "release-assets.githubusercontent.com"],
 };

@@ -122,6 +122,12 @@ export type PdbEntry = {
   /** HELIX and SHEET: its helices, and its sheets' strands, as listed. */
   helices: PdbHelix[];
   strands: PdbStrand[];
+  /** SEQADV: the residues it says are an expression tag's, put on the molecule to be made and purified by. */
+  tags: PdbResidue[];
+  /** REMARK 465: the residues its chains have that were not located, and so have no atoms here, as listed. */
+  missing: PdbResidue[];
+  /** SEQRES: each chain's residues in order, by name, those with no atoms here among them. */
+  sequences: Record<string, string[]>;
   /** The records not read, by name, and how many lines of each. */
   unread: Record<string, number>;
   /** Lines that are no record the format names, or a record's that does not read. */
@@ -303,6 +309,24 @@ const RECORDS: Record<string, Handler> = {
     }
   },
   END: () => "end",
+  // how an entry's sequence differs from its database's: of what it gives for that, the tags alone
+  SEQADV: (line, r) => {
+    const tag = /^EXPRESSION TAG\b/i.test(text(line, 50, 70)) ? residueAt(line, 13, 17, 19, 23) : undefined;
+    if (tag) r.tags.push(tag);
+    else r.unread.SEQADV = (r.unread.SEQADV ?? 0) + 1;
+  },
+  // (thirteen residues to a line: 20-22, 24-26... - Primary Structure Section)
+  SEQRES: (line, r) => {
+    const names = Array.from({ length: 13 }, (_, k) => text(line, 20 + 4 * k, 22 + 4 * k)).filter(Boolean);
+    (r.sequences[text(line, 12, 12)] ??= []).push(...names);
+  },
+  // (of the remarks, 465 alone: its table's columns as its own heading has them, "M RES C SSSEQI", under words that explain it)
+  REMARK: (line, r) => {
+    if (integer(line, 8, 10) !== 465) return void (r.unread.REMARK = (r.unread.REMARK ?? 0) + 1);
+    const resName = text(line, 16, 18);
+    const seqNum = integer(line, 22, 26);
+    if (resName && seqNum !== undefined && /^\s*\d*\s*$/.test(cols(line, 11, 15))) r.missing.push({ resName, chainID: text(line, 20, 20), seqNum, iCode: text(line, 27, 27) });
+  },
   // the Secondary Structure Section: a helix's or a strand's first and last residues
   HELIX: (line, r) => {
     const init = residueAt(line, 16, 20, 22, 26);
@@ -354,7 +378,7 @@ function residueAt(line: string, name: number, chain: number, seq: number, code:
 
 /** A PDB file's records, as far as Meno reads them; the rest counted. */
 export function readPdb(content: string): PdbEntry {
-  const r: Reading = { models: [], conect: [], helices: [], strands: [], unread: {}, unreadable: 0, unreadableAtoms: [], model: null, titleParts: [], bonds: new Set(), at: 0 };
+  const r: Reading = { models: [], conect: [], helices: [], strands: [], tags: [], missing: [], sequences: {}, unread: {}, unreadable: 0, unreadableAtoms: [], model: null, titleParts: [], bonds: new Set(), at: 0 };
   for (const raw of content.split("\n")) {
     r.at++;
     const line = raw.replace(/\r$/, "");
@@ -376,6 +400,9 @@ export function readPdb(content: string): PdbEntry {
     conect: [...r.bonds].map((k) => k.split(" ").map(Number) as [number, number]).sort((p, q) => p[0] - q[0] || p[1] - q[1]),
     helices: r.helices,
     strands: r.strands,
+    tags: r.tags,
+    missing: r.missing,
+    sequences: r.sequences,
     unread: r.unread,
     unreadable: r.unreadable,
     unreadableAtoms: r.unreadableAtoms,

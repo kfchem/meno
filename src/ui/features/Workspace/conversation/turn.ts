@@ -11,18 +11,22 @@
  * with the conversation; undo does not take them back.
  */
 import type { DocumentStore } from "../../../../lib/doc";
+import { refText } from "../../../../lib/chem/reference";
+import { seenRelations } from "./deleteMoveTurn";
 import type { AskCalls } from "./ask";
 import { changeSet, goneOn } from "../../../../lib/doc/document";
 import type { WorkspaceDocument } from "../document";
 import { CHANGED_SINCE, type Changed, type Lit, type PageCalls, type Shown3D } from "./change";
 import { noteTurns } from "../store/turnJournal";
 import { noteFrames } from "../store/frameJournal";
+import { PART_WAY } from "./said";
 import type { Turn3D } from "../store/types";
 import type { View3D } from "./tools";
 import { addSaid } from "./ops";
 import { leftRoom, OUTSIDE_TOO, PAST_THE_FRAME, reachedPast } from "./reach";
 import { inScope, SEEN_KINDS, seenId, type Scope, type Selected } from "./scope";
 import { argsRefusal, entryOf, pageMoved, rightOf, toolsFor as tableTools, type Context, type Offered } from "./table";
+import { doesOverPage, refusalOver } from "./wholePage";
 import { pictureBytes, type Conversation, type Look, type Picture, type Said, type Sent, type SentPicture, type ToolCall, type Write } from "./types";
 
 /** What is sent to a model, a turn's each go: what Meno tells it, all that was said, and its tools. */
@@ -45,9 +49,13 @@ export type ModelReply = { text: string; calls?: ToolCall[]; keep?: unknown };
 export type Connection = {
   id: string;
   to: string;
-  /** The request sent; its reply, whole - with `heard`, given each part of its words as it comes, where the connection can. */
-  send(request: ModelRequest, heard?: (text: string) => void): Promise<ModelReply>;
-  /** A reply under way ended where it is - its request failing at once, in `why` - where the connection can end one. */
+  /**
+   * The request sent; its reply, whole - with `heard`, given each part of its words as it comes, where the connection can. `went`:
+   * called as the request goes out, by a connection that waits for anything first - the person's yes, its program's start. One that
+   * failed, or was stopped, without calling it sent nothing.
+   */
+  send(request: ModelRequest, heard?: (text: string) => void, went?: () => void): Promise<ModelReply>;
+  /** What is under way ended where it is - failing at once, in `why`; not gone out yet, it never goes - where the connection can end it. */
   stop?(why: string): void;
   /**
    * Its model is given a picture as a picture - a tool's answer with one (`look`) is sent with it, as an image - where its plugin
@@ -89,10 +97,15 @@ export const TOLD = toldFor({ frame: { x0: 0, y0: 0, x1: 0, y1: 0 } });
  * The tools a conversation is given, by its rights: to read, search and ask where it may read - and to look, where it may read and its
  * model is given pictures (`looks`) - and to put and change where it may propose. Each with what it takes (conversation/table).
  */
-export const toolsFor = (c: Pick<Conversation, "rights">, looks = false): Offered[] => tableTools(c, looks);
+export const toolsFor = (c: Pick<Conversation, "rights" | "wholePage">, looks = false): Offered[] =>
+  // (of the whole page: never told of a frame - conversation/wholePage)
+  tableTools(c, looks).map((t) => (c.wholePage ? { ...t, does: doesOverPage(t.does) } : t));
 
 /** What a tool's answer is sent as, once a thing it gave lies outside the frame: it is not sent again. */
 export const WITHHELD = "What this gave lies outside the frame now: it is not sent again.";
+
+/** The same, said in a conversation of the whole page: the thing is on the page no more. */
+export const WITHHELD_OF_PAGE = "What this gave is no longer on the page: it is not sent again.";
 
 /** What a look's answer is sent as where its picture is not kept: the conversation reopened from its file, which never keeps one. */
 export const LOOK_AGAIN = "The picture this gave is not kept with the file: look again to see it.";
@@ -106,12 +119,13 @@ export const LOOK_AGAIN = "The picture this gave is not kept with the file: look
  */
 export function saidToSend(d: WorkspaceDocument, c: Conversation, pictures = false): Said[] {
   const s = inScope(d, scopeOf(c));
-  const seen = new Set(SEEN_KINDS.flatMap((k) => s[k].map((id) => seenId(k, id) as string)));
+  // (an arrow on atoms and an orbital by their own names too: each read by it, and an orbital on no atom listed by it)
+  const seen = new Set([...SEEN_KINDS.flatMap((k) => s[k].map((id) => seenId(k, id) as string)), ...[...seenRelations(d, s).keys()].map((id) => refText({ thing: "relation", id }))]);
   // (never what a session outside Meno called and was answered here: a model sent those would take them for its own - conversation/outside)
   return c.said.flatMap((x) => (("outside" in x && x.outside) ? [] : [x])).map((x) => {
     if (x.by !== "tool") return x;
     const { picture, ...rest } = x;
-    if (x.things?.some((t) => !seen.has(t))) return { ...rest, answer: WITHHELD };
+    if (x.things?.some((t) => !seen.has(t))) return { ...rest, answer: c.wholePage ? WITHHELD_OF_PAGE : WITHHELD };
     if (x.tool === "look" && x.ok && !picture) return { ...rest, answer: LOOK_AGAIN };
     return picture && pictures ? x : rest;
   });
@@ -129,6 +143,28 @@ const chars = (v: unknown) => JSON.stringify(v ?? null).length;
 
 const refused = (why: string): Answer => ({ ok: false, answer: why, gave: [] });
 
+/** What a call of a tool had not come to where the turn stopped first: said to the model, and on the card after "Not done". */
+const NOT_YET: ReadonlyMap<string, string> = new Map([
+  ["list", "this was read"],
+  ["read", "this was read"],
+  ["search", "this was read"],
+  ["look", "this was read"],
+  ["ask", "this was answered"],
+  ["put", "this was put on the page"],
+  ["change", "this change was made"],
+]);
+
+/** Why a call was not done where the turn stopped first - before it, or while it waited: the person's *Stop*, the limit, a call that failed. */
+export const stoppedBefore = (tool: string): string => `Stopped before ${NOT_YET.get(tool) ?? "this was done"}`;
+
+/** Why a conversation with `rights` may not make a call that takes `right`; null, where it may. */
+const notLet = (right: ReturnType<typeof rightOf>, rights: Conversation["rights"] | undefined): string | null =>
+  right === "read" && !rights?.read
+    ? "This conversation may not read the page"
+    : right === "propose" && !rights?.propose
+      ? "This conversation may not propose changes: the person has not let it"
+      : null;
+
 /**
  * A copy of the page a change is tried on before it is made (conversation/reach): the page as it is, made as it was made, with calls
  * of its own - the page's own calls, on the copy. Nothing done to it reaches the page, its history or anything seen: the making is
@@ -139,7 +175,9 @@ export type Trial = { page: () => WorkspaceDocument; calls: PageCalls; run: <T>(
 /**
  * A tool called, as the table has it (conversation/table), and as the conversation's rights and scope allow: its right checked, its
  * arguments checked against its form, then its plan - which may wait - and, for a change, its making through the page's own calls,
- * at once, in the turn's change set (`act`), refused where the page changed while it was planned. In a frame, the change is made
+ * at once, in the turn's change set (`act`), refused where the page changed while it was planned. What the person has switched off
+ * (*May read*, *May propose changes*) or stopped (Context `stopped`) holds at once: it is asked here before every call and after every
+ * wait, and then nothing is found, given or made. In a frame, the change is made
  * first on a copy of the page (`tryOn`): where it would change anything outside the conversation's reach there, or take anything it
  * moves, turns or makes outside the frame, nothing is made. `tryOn` is asked of every caller, never left out by forgetting: a model's
  * turn and a session outside Meno (conversation/outside) give the page's own; null only where no copy can be made - and then a change
@@ -155,17 +193,26 @@ export async function answer(
   tryOn: (() => Trial) | null,
 ): Promise<Answer> {
   const right = rightOf(call.tool);
-  if (right === "read" && !conversation.rights.read) return refused("This conversation may not read the page");
-  if (right === "propose" && !conversation.rights.propose) return refused("This conversation may not propose changes: the person has not let it");
+  const not = notLet(right, conversation.rights) ?? (c.stopped?.() ? stoppedBefore(call.tool) : null);
+  if (not) return refused(not);
   const found = entryOf(call, looks);
   if ("why" in found) return refused(found.why);
   const e = found.entry;
   const args = call.args ?? {};
   const bad = argsRefusal(e, args);
   if (bad) return refused(bad);
+  // (every plan is waited for here, a reading's and a change's alike, and what the person lets it do asked again once the wait is over:
+  //  its right first - then nothing of what came of it is said, only that it may not. Stopped, all that came of it is held back, found
+  //  or refused, but for the answer its entry marks as none: a question left unanswered)
+  const waited = async <T extends { ok: true } | { ok: false; why: string }>(plan: T | Promise<T>): Promise<T | { ok: false; why: string }> => {
+    const got = await plan;
+    const since = notLet(right, c.page().conversations?.find((x) => x.id === c.conversation)?.rights);
+    if (since) return { ok: false, why: since };
+    return c.stopped?.() && !(got.ok && "none" in got && got.none) ? { ok: false, why: stoppedBefore(call.tool) } : got;
+  };
   if (e.right === "read") {
-    const a = await e.plan(c, args);
-    return a.ok ? { ok: true, answer: a.answer, gave: a.gave ?? [], ...(a.things ? { things: a.things } : {}), ...(a.picture ? { picture: a.picture } : {}) } : refused(a.why);
+    const a = await waited(e.plan(c, args));
+    return a.ok ? { ok: true, answer: a.answer, gave: a.gave ?? [], ...(a.things ? { things: a.things } : {}), ...(a.picture ? { picture: a.picture } : {}) } : refused(refusalOver(c.scope(), a.why));
   }
   // (never its frame: that is the person's - what it puts down goes inside it)
   const on = c.page();
@@ -174,11 +221,11 @@ export async function answer(
   if (doing) working?.(doing);
   let planned;
   try {
-    planned = await e.plan(c, args);
+    planned = await waited(e.plan(c, args));
   } finally {
     if (doing) working?.(null);
   }
-  if (!planned.ok) return refused(planned.why);
+  if (!planned.ok) return refused(refusalOver(c.scope(), planned.why));
   if (pageMoved(on, c.page(), c.conversation)) return refused(CHANGED_SINCE);
   // (tried first on a copy of the page: whatever the page's own rules would take, move or stretch with it outside the frame - words tied
   //  to a structure, an arrow drawn to an atom outside, an arrow or "+" a move carries - and nothing is made; never, for the whole page)
@@ -291,14 +338,44 @@ export function changeSetOf(
     }
     return out;
   };
-  return { act, shownSoFar, madeSoFar };
+  // (a change that fails once the page is other than it was is a change of the set all the same: counted, and kept or discarded with it -
+  //  and whoever asked for it is told that it stopped part way, never that it was not made)
+  const actOrPartWay = (make: () => Changed): Changed => {
+    const before = doc.getState();
+    let failed: PartWay | null = null;
+    let out: Changed;
+    try {
+      out = act(() => {
+        try {
+          return make();
+        } catch (e) {
+          if (doc.getState() === before) throw e;
+          failed = new PartWay(e);
+          return { ok: true, value: null };
+        }
+      });
+    } catch (e) {
+      throw doc.getState() === before ? e : new PartWay(e);
+    }
+    if (failed) throw failed;
+    return out;
+  };
+  return { act: actOrPartWay, shownSoFar, madeSoFar };
+}
+
+/** A change that failed once it had changed the page: `why` it failed, in the words of what failed. */
+class PartWay extends Error {
+  constructor(why: unknown) {
+    super(why instanceof Error ? why.message : String(why));
+  }
 }
 
 /**
  * A turn: `words` sent through `connection`, and the replies taken in, as
- * above. `stop` is asked before each go: the person's *Stop*. Each reply's
- * changes are made at once, as it comes - one change set for the whole
- * turn, gone on with reply by reply.
+ * above. `stop` is asked before each go, and by each call of a reply
+ * (`answer`): the person's *Stop*, after which no call of it is made, and
+ * each says so. Each reply's changes are made at once, as it comes - one
+ * change set for the whole turn, gone on with reply by reply.
  */
 export async function runTurn(o: {
   doc: DocumentStore<WorkspaceDocument>;
@@ -346,13 +423,18 @@ export async function runTurn(o: {
   let gave: { id: string; chars: number }[] = [];
   let pictured: SentPicture[] = [];
   const looks = !!o.look && !!connection.pictures;
+  const stopped = () => !!o.stop?.() || !!o.signal?.aborted;
   let calls = 0;
+  // (the calls of the last reply that are not answered yet: where the turn ends with some left, each is said not to have been made - but
+  //  for the first of them where it failed once it had changed the page, `partWay`)
+  let left: readonly ToolCall[] = [];
+  const notMade = (partWay = false): Said[] => left.map((k, n) => ({ by: "tool", tool: k.tool.slice(0, 40), answer: partWay && n === 0 ? PART_WAY : stoppedBefore(k.tool), ok: false, at: now() }));
   // (a turn that fails part way - a tool that throws, a reply not as one is - ends there, saying why: its changes kept to keep or discard)
   try {
     for (let replies = 0; ; replies++) {
       const c = conversation();
       if (!c) return { sent: true, stopped: "gone", ...madeSoFar() };
-      if (o.stop?.()) {
+      if (stopped()) {
         keep([{ by: "meno", text: "Stopped, as asked.", at: now() }]);
         return { sent: true, stopped: "asked", ...madeSoFar() };
       }
@@ -361,20 +443,28 @@ export async function runTurn(o: {
         return { sent: true, stopped: "limit", ...madeSoFar() };
       }
       const request: ModelRequest = { told: toldFor(scopeOf(c)), said: saidToSend(doc.getState(), c, !!connection.pictures), tools: toolsFor(c, looks) };
-      keep([], [{ at: now(), to: connection.to, things: gave, ...(pictured.length ? { pictures: pictured } : {}), chars: chars(withoutPictures(request.said)) + request.told.length }]);
+      // (in the send log as it goes out, not before: one stopped or not allowed till then went nowhere)
+      const carried = { to: connection.to, things: gave, ...(pictured.length ? { pictures: pictured } : {}), chars: chars(withoutPictures(request.said)) + request.told.length };
+      let logged = false;
+      const went = () => {
+        if (!logged) keep([], [{ at: now(), ...carried }]);
+        logged = true;
+      };
       gave = [];
       pictured = [];
       let reply: ModelReply;
       // (its words as they come: shown till the reply is whole)
       let soFar = "";
       try {
-        reply = await connection.send(request, (text) => {
+        const hear = (text: string) => {
           soFar += text;
           o.heard?.(soFar);
-        });
+        };
+        reply = await connection.send(request, hear, went);
+        went();
       } catch (e) {
         // (ended by Stop as it came: what it had said so far kept as its words, and said to have stopped)
-        if (o.stop?.()) {
+        if (stopped()) {
           keep([...(soFar ? [{ by: "model" as const, text: soFar, at: now() }] : []), { by: "meno", text: "Stopped, as asked.", at: now() }]);
           return { sent: true, stopped: "asked", ...madeSoFar() };
         }
@@ -390,20 +480,28 @@ export async function runTurn(o: {
       const asked = Array.isArray(reply?.calls) ? reply.calls.filter((k): k is ToolCall => typeof k?.tool === "string") : [];
       keep([{ by: "model", text, ...(asked.length ? { calls: asked } : {}), ...(reply?.keep !== undefined ? { keep: reply.keep } : {}), at: now() }]);
       if (!asked.length) return { sent: true, ...madeSoFar() };
-      for (const call of asked) {
-        if (calls >= limits.calls) {
-          keep([{ by: "meno", text: `Stopped at the limit of ${limits.calls} tool calls for one message.`, at: now() }]);
+      for (const [k, call] of asked.entries()) {
+        left = asked.slice(k);
+        // (stopped, each call left is answered so below - none made - and the turn ends before its next go)
+        if (calls >= limits.calls && !stopped()) {
+          keep([...notMade(), { by: "meno", text: `Stopped at the limit of ${limits.calls} tool calls for one message.`, at: now() }]);
           return { sent: true, stopped: "limit", ...madeSoFar() };
         }
         calls++;
         const now_ = conversation();
-        if (!now_) return { sent: true, stopped: "gone", ...madeSoFar() };
+        // (taken away, by an undo or by the person: none of the calls left is made, and each says so where it is brought back - kept in every
+        //  state of the page's history that holds it, those a redo goes to among them)
+        if (!now_) {
+          keep(notMade());
+          return { sent: true, stopped: "gone", ...madeSoFar() };
+        }
         // (the scope worked out anew at each moment it is asked for: a question's pick, a look's picture, are read on the page as it is then)
         const ctx: Context = {
           page: () => doc.getState(),
           scope: () => scopeOf(conversation() ?? now_),
           conversation: id,
           calls: o.calls,
+          stopped,
           ...(looks ? { look: o.look } : {}),
           ...(o.write ? { write: o.write } : {}),
           ...(o.selected ? { selected: o.selected } : {}),
@@ -418,9 +516,10 @@ export async function runTurn(o: {
         const things = got.things ?? [...new Set(got.gave.map((g) => g.id))];
         keep([{ by: "tool", tool: call.tool.slice(0, 40), answer: got.answer, ok: got.ok, ...(things.length ? { things } : {}), ...(got.picture ? { picture: got.picture } : {}), at: now() }]);
       }
+      left = [];
     }
   } catch (e) {
-    keep([{ by: "meno", text: `The turn stopped: ${e instanceof Error ? e.message : String(e)}`, at: now() }]);
+    keep([...notMade(e instanceof PartWay), { by: "meno", text: `The turn stopped: ${e instanceof Error ? e.message : String(e)}`, at: now() }]);
     return { sent: true, ...madeSoFar() };
   }
 }

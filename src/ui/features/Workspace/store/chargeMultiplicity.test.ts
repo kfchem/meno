@@ -376,8 +376,10 @@ function worker(plugin: string) {
         })),
       };
     },
-    run: async (_step: string, entries: PluginEntry[]) => {
+    run: async (step: string, entries: PluginEntry[]) => {
       asked.ran.push(entries);
+      // (a kind that works values out of each entry gives one answer for each, in their order - the rest keep some of them)
+      if (kindInfo(step as StepKind).givesValues) return { entries: entries.map(() => ({ properties: { mw: { value: 18.015, unit: "g/mol", method: "a stand-in" } } })) };
       // (some kept, at random - at least one)
       const kept = entries.map((_, i) => i).filter(() => rngNow() < 0.6);
       return { kept: kept.length ? kept : [0] };
@@ -524,7 +526,7 @@ describe("a step keeps each entry's charge and multiplicity", () => {
   it("for every kind of step the catalogue has, and every plugin that fills one - and Meno's own", () => {
     // (each kind Meno defines filled by something - left out here Render, Chart and Energy diagram, which give pictures and charts, Restraints, which gives a table of restraints, Generate, given nothing, and those that take structures drawn alone, whose atoms are as drawn; Species and Combine change them by design, each tested on its own; the kinds of two inputs - Merge, Pass the side with fewer (which passes its entries as they came), Re-bond, Compare bonding, Join, 3D results onto structures, Barrier - by their own tests; Number, given nothing; Add and Ensemble energy, which need values named, by their own tests, and change no atom; Reaction, which takes a reaction's two ends, tested on its own too; Displace, which needs vibrations, tested on its own too; Repeat, a frame round steps whose passes are its steps' runs)
     const kinds = new Set(DOERS.map(([k]) => k));
-    expect(KINDS.filter((k) => !kinds.has(k.kind)).map((k) => k.kind)).toEqual(["generate", "path-search", "reaction-path", "render", "check-structures", "stereoisomers", "descriptors", "enumerate", "chart", "energy-diagram", "species", "combine", "mode-on-atoms", "merge", "fewer-side", "rebond", "compare-bonding", "join", "onto-structures", "barrier", "restraints", "torsion-restraints", "compare-torsions", "number", "add", "atom-map", "displace", "ensemble", "repeat"]);
+    expect(KINDS.filter((k) => !kinds.has(k.kind)).map((k) => k.kind)).toEqual(["generate", "path-search", "reaction-path", "render", "check-structures", "stereoisomers", "enumerate", "chart", "energy-diagram", "species", "combine", "mode-on-atoms", "merge", "fewer-side", "rebond", "compare-bonding", "join", "onto-structures", "barrier", "restraints", "torsion-restraints", "compare-torsions", "number", "add", "atom-map", "displace", "ensemble", "repeat"]);
     expect(DOERS.length).toBeGreaterThanOrEqual(19);
   });
 

@@ -396,7 +396,6 @@ describe("Clean-up of a selected part", () => {
 
   for (const [what, smiles, part, words] of [
     ["joined to the rest by a double bond", "CC=C1CCCCC1", [3, 4, 5, 6, 7, 8], "it is joined to the rest by a double bond"],
-    ["in pieces", "CCCCCCCC", [2, 6], "it is in pieces, not bonded together"],
     ["holding a metal", "CC[Zn]CC", [2, 3], "it holds a metal, whose surroundings are drawn as a whole"],
   ] as const) {
     it(`moves nothing where the part is ${what}, and says why`, async () => {
@@ -406,6 +405,34 @@ describe("Clean-up of a selected part", () => {
       expect(store.getState().model).toEqual(before);
     });
   }
+
+  it("cleans two groups of a structure selected at once, in one step, nothing between them moved", async () => {
+    // (4-tert-butylbenzotrifluoride: both groups fans, as in the whole structure's drawing)
+    const input = fromSmiles("CC(C)(C)c1ccc(C(F)(F)F)cc1");
+    const groups = [1, 2, 3, 4, 9, 10, 11, 12];
+    const before = tangled(drawn(input), groups);
+    const { doc, after } = await cleanedPart(before, groups);
+    expect(doc.history().undoDepth).toBe(1);
+    expectRestHeld(before, after, groups);
+    for (const [centre, ends] of [[2, [1, 3, 4, 5]], [9, [8, 10, 11, 12]]] as const) {
+      const ways = ends.map((e) => (angle(after, centre, e) * 180) / Math.PI).sort((p, q) => p - q);
+      expect(ways.map((t, i) => Math.round((((ways[(i + 1) % 4] - t) % 360) + 360) % 360)).sort((p, q) => p - q)).toEqual([60, 60, 120, 120]);
+    }
+  });
+
+  it("cleans a chain on a centre whose two phenyls are drawn in perspective, which stay as they lie", async () => {
+    const input = fromSmiles("CCC(=O)C(CC(C)N(C)C)(c1ccccc1)c1ccccc1");
+    const store = canvas(drawn(input)).store;
+    await cleanUp(store, null);
+    const model = store.getState().model;
+    const deep = model.atoms.filter((a) => a.z != null).map((a) => a.id);
+    expect(deep).toHaveLength(12);
+    const chain = [6, 7, 8, 9, 10, 11];
+    const before = tangled(model, chain);
+    const { after } = await cleanedPart(before, chain);
+    expectRestHeld(before, after, chain);
+    for (const b of after.bonds) if (chain.includes(b.a) || chain.includes(b.b)) expect(length(after, b.a, b.b)).toBeCloseTo(k, 6);
+  });
 
   it("draws the same part the same whatever order its atoms come in", async () => {
     const input = fromSmiles("CCCc1ccc(CCC)cc1");

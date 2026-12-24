@@ -9,7 +9,7 @@
  * Drawn in the column's last pass, in the canvas's pixels (PdfColumn).
  */
 import { useEffect, useRef } from "react";
-import { Text } from "@react-three/drei";
+import Text from "./PageText";
 import { GUTTER_PX } from "../../TextEditor/editor";
 import { COLUMN_SETTING, type Rect, type Setting } from "./textFlightSetting";
 import { DEFAULT_LABEL_FAMILY, labelFont } from "../../../../lib/chem/labelFonts";

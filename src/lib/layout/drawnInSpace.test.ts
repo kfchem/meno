@@ -607,6 +607,21 @@ describe("point 8: a group's depth, worked out from the way its centre is read t
     expect(groupDepths(deep.atoms, deep.bonds).size).toBe(0);
   });
 
+  it("works out for each structure what it does for it alone: a drawing with nothing to work out has nothing beside one that has", () => {
+    // (a chair with CH(OH)CH3 on it, the CH given its depth too, its OH on a wedge: no atom has a group to place by two bonds with depth)
+    const d = conventionChair([{ at: 0, kind: "equatorial" }]);
+    const g = d.atoms[6];
+    d.atoms[6] = { ...g, hs: 1, z: groupDepths(d.atoms, d.bonds).get(6)!, centre: true };
+    d.atoms.push({ x: g.x + 0.8, y: g.y + 0.6, el: "O", hs: 1 }, { x: g.x + 0.2, y: g.y - 1, el: "C", hs: 3 });
+    d.bonds.push({ a: 6, b: 7, order: 1, wedge: { narrow: 6, stereo: "up" } }, { a: 6, b: 8, order: 1 });
+    expect(groupDepths(d.atoms, d.bonds).size).toBe(0);
+    const other = conventionChair([{ at: 0, kind: "equatorial" }]);
+    const n = d.atoms.length;
+    const both = groupDepths([...d.atoms, ...other.atoms.map((a) => ({ ...a, x: a.x + 12 }))], [...d.bonds, ...other.bonds.map((b) => ({ ...b, a: b.a + n, b: b.b + n }))]);
+    expect([...both.keys()]).toEqual([n + 6]);
+    expect(both.get(n + 6)).toBeCloseTo(groupDepths(other.atoms, other.bonds).get(6)!, 9);
+  });
+
   it("leaves the reading as it was (known answers 1 to 6): the groups given their worked-out depth read the same", () => {
     const cases: [string, { atoms: DrawnAtom[]; bonds: DrawnBond[] }][] = [
       ["trans eq", chair({ 0: "equatorial", 1: "equatorial" })],

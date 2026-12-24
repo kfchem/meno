@@ -35,6 +35,7 @@
  * Places are in the picture's pixels from its top left, a pixel's middle
  * half a pixel in (`onPage` takes them to a page's points).
  */
+import { chargeMarks } from "./charges";
 import { distances, type Pixels } from "./inkFit";
 import { boxOf, type Blob, type Box, type Curve, type Point, type Shapes, type Stroke, type Wedge } from "./drawn";
 import { shapeLetters, sureEnough, type GlyphShape } from "./glyphs";
@@ -1282,6 +1283,43 @@ export function onPage(s: Shapes, k: number, dx: number, dy: number): Shapes {
 const UNREAD_NEAR = 0.6;
 /** ... and a letter read but in no label, this near: a label whose bond was not read stands a bond off the atom it was drawn on. */
 export const LEFT_NEAR = 1.2;
+/**
+ * A dot or a short line - no longer than a label's letter is tall - set beside that letter within this share of its height, or as far over or
+ * under it, read as no letter, no bond and no part of one, leaves the label's atom unsure: an i's dot, its stem, a sign, a radical's electron.
+ */
+const MARK_BY = 0.4;
+/** How long a kink of a traced line is at most, for its width; and how much wider than the lines a dot drawn by itself is at least. */
+const KINK = 1.5;
+/** How far off a hashed bond's line the middle of one of its own lines lies at most, for the bond: a letter's stem, an i's dot by it, is none. */
+const HASH_ASIDE = 0.1;
+const DOT_WIDE = 1.4;
+
+/** Whether ink, by its box, lies beside a letter's box in a label `h` tall, as a letter of its word or a sign by it does (`MARK_BY`). */
+const beside = (ink: Box, b: Box, h: number) => ink[0] - b[2] < MARK_BY * h && b[0] - ink[2] < MARK_BY * h && b[1] - ink[3] < MARK_BY * h && ink[1] - b[3] < MARK_BY * h;
+/** The box of a dot or a line, as wide as it is drawn. */
+const boxOfLine = (s: Stroke): Box => [Math.min(s.a.x, s.b.x) - s.w / 2, Math.min(s.a.y, s.b.y) - s.w / 2, Math.max(s.a.x, s.b.x) + s.w / 2, Math.max(s.a.y, s.b.y) + s.w / 2];
+
+/** How near a carbon drawn as a joint such a line's end lies, for the bond, to be ink run into the bonds there. */
+const TOUCH = 0.15;
+
+/** How far a point is from a box; naught in it. */
+const fromBox = (p: Point, b: Box) => Math.hypot(Math.max(b[0] - p.x, 0, p.x - b[2]), Math.max(b[1] - p.y, 0, p.y - b[3]));
+
+/** Whether a line from one point to another ends by a box and, carried on as far as it is from it, comes to it. */
+function pointsAt(from: Point, to: Point, b: Box, bond: number): boolean {
+  const [far, long] = [fromBox(to, b), dist(from, to)];
+  if (far >= 0.35 * bond || !long) return false;
+  return far < 0.1 * bond || fromBox({ x: to.x + ((to.x - from.x) / long) * far, y: to.y + ((to.y - from.y) / long) * far }, b) < 0.5 * far;
+}
+
+/** What is said of an atom with such ink beside it. */
+const INK_SAID = "Ink beside it in the picture was read as no letter.";
+
+/** Whether a letter's box has its middle in a label's. */
+const within = (b: Box, of: Box) => {
+  const [x, y] = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
+  return x >= of[0] && x <= of[2] && y >= of[1] && y <= of[3];
+};
 
 /**
  * Ink a picture holds that was read as nothing, beside the structure read from it: a letter-sized patch of its traced shapes that no
@@ -1290,10 +1328,24 @@ export const LEFT_NEAR = 1.2;
  * the atom nearest each such patch is said instead. By the atoms' places in `read.atoms`, each with what to say. (`letters`: those the
  * matcher read from `shapes`, where they are known already.)
  */
-export function unreadInk(read: FigureRead, shapes: Shapes, known: readonly GlyphShape[], letters?: readonly { from: object[] }[]): Map<number, string> {
+export function unreadInk(read: FigureRead, shapes: Shapes, known: readonly GlyphShape[], letters?: readonly { from: object[]; box?: Box; c?: string }[]): Map<number, string> {
   const out = new Map<number, string>();
   if (!read.bond || !read.atoms.length) return out;
-  const used = new Set<object>((letters ?? shapeLetters(shapes, read.bond, known)).flatMap((l) => l.from));
+  const matched = letters ?? shapeLetters(shapes, read.bond, known);
+  const used = new Set<object>(matched.flatMap((l) => l.from));
+  // (the sign of a charge drawn in a ring, and its ring, are read)
+  const charged = new Set<object>(chargeMarks(shapes, read.bond).flatMap((m) => m.of));
+  // (each label's letters, by their boxes, and how tall the tallest is: ink lies by a label where it lies by a letter of it, however far off the label's atom is)
+  const written = read.atoms.map((a) => (a.label && a.box ? matched.flatMap((l) => (l.box && within(l.box, a.box!) ? [l.box] : [])) : []));
+  const tall = written.map((ls) => Math.max(0, ...ls.map((b) => b[3] - b[1])));
+  // (as high and as low as the letters of its line: a sign after a small count stands over it)
+  const lines = written.map((ls) => ls.map((b): Box => {
+    const row = ls.filter((o) => o[1] < b[3] && o[3] > b[1]);
+    return [b[0], Math.min(...row.map((o) => o[1])), b[2], Math.max(...row.map((o) => o[3]))];
+  }));
+  const byLabel = (ink: Box, i: number) => lines[i].some((b) => beside(ink, b, tall[i]));
+  const widths = shapes.strokes.filter((s) => dist(s.a, s.b) > 0).map((s) => s.w).sort((a, b) => a - b);
+  const line = widths[Math.floor(widths.length / 2)] ?? 0;
   for (const b of shapes.blobs) {
     if (used.has(b)) continue;
     const m = { x: (b.box[0] + b.box[2]) / 2, y: (b.box[1] + b.box[3]) / 2 };
@@ -1302,7 +1354,55 @@ export function unreadInk(read: FigureRead, shapes: Shapes, known: readonly Glyp
       const d = dist(a, m);
       if (d < best) [best, at] = [d, i];
     });
-    if (at >= 0 && best <= UNREAD_NEAR * read.bond) out.set(at, "Ink beside it in the picture was read as no letter.");
+    if (at >= 0 && best <= UNREAD_NEAR * read.bond) out.set(at, INK_SAID);
+    else if (!charged.has(b) && Math.max(b.box[2] - b.box[0], b.box[3] - b.box[1]) >= line) read.atoms.forEach((_, i) => byLabel(b.box, i) && out.set(i, INK_SAID));
+  }
+  // (a dot or a short line by a label's letter: every line a bond was read from runs along it, a hash's across it)
+  const inBond = (s: Stroke) =>
+    read.bonds.some((b) => {
+      const [p, q] = [read.atoms[b.a], read.atoms[b.b]];
+      // (from one atom to a label's edge, wherever in a wide label its atom is)
+      for (const [o, l] of [[p, q], [q, p]] as const) for (const [e, f] of [[s.a, s.b], [s.b, s.a]] as const) if (l.label && l.box && dist(e, o) < 0.12 * read.bond && pointsAt(e, f, l.box, read.bond)) return true;
+      const l = dist(p, q) || 1;
+      const u = { x: (q.x - p.x) / l, y: (q.y - p.y) / l };
+      const aside = (e: Point) => (e.x - p.x) * u.y - (e.y - p.y) * u.x;
+      // (a double bond's second line by its own length: among labels the figure's bond comes out short)
+      const wide = 0.25 * (b.order > 1 ? Math.max(l, read.bond) : read.bond);
+      const by = [s.a, s.b].every((e) => {
+        const t = (e.x - p.x) * u.x + (e.y - p.y) * u.y;
+        return t > -0.1 * l && t < 1.1 * l && Math.abs(aside(e)) < wide;
+      });
+      if (b.stereo === "down" && Math.abs(aside(s.a) + aside(s.b)) / 2 > HASH_ASIDE * read.bond) return false;
+      const long = dist(s.a, s.b);
+      return by && (b.stereo === "down" || b.stereo === "wavy" || (long > 0 && Math.abs((s.b.x - s.a.x) * u.y - (s.b.y - s.a.y) * u.x) < 0.35 * long));
+    });
+  // (nor a kink of a line: a stroke hardly longer than it is wide, from another's end)
+  const kink = (s: Stroke) => dist(s.a, s.b) > 0 && dist(s.a, s.b) <= KINK * s.w && shapes.strokes.some((t) => t !== s && dist(t.a, t.b) > dist(s.a, s.b) && [t.a, t.b].some((q) => [s.a, s.b].some((p) => dist(p, q) < s.w)));
+  const marks = shapes.strokes.filter((s) => !used.has(s) && !charged.has(s) && dist(s.a, s.b) < read.bond && !inBond(s) && !kink(s));
+  const ends = read.atoms.map(() => 0);
+  for (const b of read.bonds) for (const i of [b.a, b.b]) ends[i]++;
+  // (a letter of more than one piece - an i with its dot - in no atom's label and not left over: its strokes were taken for a bond's)
+  const lost = matched.flatMap((l) => (l.from.length > 1 && !l.from.some((f) => charged.has(f)) && l.box && /[A-Za-z]/.test(l.c ?? "") && !read.atoms.some((a) => a.box && within(l.box!, a.box)) && !read.left.letters.some((k) => within(l.box!, k.box)) ? [l.box] : []));
+  read.atoms.forEach((_, i) => lost.some((b) => byLabel(b, i)) && out.set(i, INK_SAID));
+  if (marks.length)
+    read.atoms.forEach((a, i) => {
+      if (a.el || a.dots || out.has(i)) return;
+      // (at a bare carbon, a line that touches it and is no part of its bonds: a letter drawn as one stroke, an I or an l, or one run into the bond)
+      if (!a.label) {
+        if (marks.some((s) => dist(s.a, s.b) > 0 && [s.a, s.b].some((e) => dist(e, a) < (ends[i] === 1 ? 0.1 : TOUCH) * read.bond))) out.set(i, INK_SAID);
+        return;
+      }
+      if (marks.some((s) => dist(s.a, s.b) <= 1.1 * tall[i] && byLabel(boxOfLine(s), i))) out.set(i, INK_SAID);
+    });
+  // (a round dot by an atom, wider than the lines are and at no line's end: a radical's electron, which no picture's dot is read as)
+  for (const s of marks) {
+    if (dist(s.a, s.b) > 0 || s.w < DOT_WIDE * line || shapes.strokes.some((t) => t !== s && [t.a, t.b].some((q) => dist(q, s.a) < s.w))) continue;
+    let [best, at] = [UNREAD_NEAR * read.bond, -1];
+    read.atoms.forEach((a, i) => {
+      const d = dist(a, s.a);
+      if (d < best) [best, at] = [d, i];
+    });
+    if (at >= 0 && !read.atoms[at].dots) out.set(at, INK_SAID);
   }
   // (letters read, but in no atom's label: a label whose bond was not read)
   for (const l of read.left.letters) {
@@ -1312,7 +1412,9 @@ export function unreadInk(read: FigureRead, shapes: Shapes, known: readonly Glyp
       const d = dist(a, m);
       if (d < best) [best, at] = [d, i];
     });
-    if (at >= 0 && best <= LEFT_NEAR * read.bond && !out.has(at)) out.set(at, `A letter or sign beside it in the picture, read as "${l.c}", belongs to no atom: a letter of an atom's symbol, or a charge's sign, was not read.`);
+    // (or by a letter of a label, however far the label's atom is)
+    if (best > LEFT_NEAR * read.bond) at = read.atoms.findIndex((_, i) => byLabel(l.box, i));
+    if (at >= 0 && !out.has(at)) out.set(at, `A letter or sign beside it in the picture, read as "${l.c}", belongs to no atom: a letter of an atom's symbol, or a charge's sign, was not read.`);
   }
   return out;
 }

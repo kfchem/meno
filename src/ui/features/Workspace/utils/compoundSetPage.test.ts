@@ -7,7 +7,7 @@ import { addStep, connect } from "../workflow/model";
 import { readWorkflow } from "../workflow/saved";
 import { noting } from "./readNotes";
 import { regionText, type CompoundRow } from "./compoundSet";
-import { compoundSetAdded, compoundSetOf, compoundsFilled, compoundsName, holdsCompounds } from "./compoundSetPage";
+import { compoundsAnew, compoundSetAdded, compoundSetOf, compoundsFilled, compoundsThere, holdsCompounds } from "./compoundSetPage";
 import { partOf } from "../chem/cleanUp";
 import { drawnSmiles } from "../chem/drawnSmiles";
 import { drawnOut, keyOf } from "../chem/testdata/labelPlaces";
@@ -49,7 +49,7 @@ const row = (key: string, model: Model, sources: CompoundSource[]): CompoundRow 
 function made(): { doc: WorkspaceDocument; id: number } {
   const before = emptyWorkspaceDocument();
   const id = before.nextWorkflowId ?? 1;
-  return { doc: compoundSetAdded(before, { x: 20, y: 0 }, compoundsName("paper.pdf")), id };
+  return { doc: compoundSetAdded(before, { x: 20, y: 0 }, { name: "paper.pdf", sha256: sha }), id };
 }
 const setOf = (doc: WorkspaceDocument, id: number): WorkflowSet => findSet(doc, id)!;
 const held = (doc: WorkspaceDocument, id: number) => setMembers(doc, setOf(doc, id));
@@ -63,8 +63,9 @@ describe("the set of a PDF's compounds, on the page", () => {
     expect([set.x0, set.y1]).toEqual([20, 0]);
     expect(set.members ?? []).toEqual([]);
     expect(holdsCompounds(set)).toBe(false);
-    expect(compoundSetOf(doc, sha)).toBeNull();
-    const filled = compoundsFilled(doc, id, [row("ethanol", ethanol(), [source(0, "1")])], new Set());
+    // (the PDF's from the first, still empty)
+    expect(compoundSetOf(doc, sha)).toBe(id);
+    const filled = compoundsFilled(doc, id, [row("ethanol", ethanol(), [source(0, "1")])]);
     expect(holdsCompounds(setOf(filled, id))).toBe(true);
     expect(compoundSetOf(filled, sha)).toBe(id);
     expect(compoundSetOf(filled, other)).toBeNull();
@@ -73,7 +74,7 @@ describe("the set of a PDF's compounds, on the page", () => {
   it("puts each row as a structure drawn as it was read, its record holding its sources, inside the set's frame fitted round them", () => {
     const { doc, id } = made();
     const rows = [row("ethanol", ethanol(), [source(0, "1"), source(1, "1")]), row("amine", methylamine(), [source(1, "2")])];
-    const filled = compoundsFilled(doc, id, rows, new Set());
+    const filled = compoundsFilled(doc, id, rows);
     const { structures, records } = held(filled, id);
     expect(structures.map((ids) => ids.map((a) => filled.model.atoms.find((x) => x.id === a)!.el).join(""))).toEqual(["CCO", "CN"]);
     expect(records.map((r) => r?.sources)).toEqual(rows.map((r) => r.sources));
@@ -90,12 +91,12 @@ describe("the set of a PDF's compounds, on the page", () => {
   it("filled again with the same rows, is as it was; a row's sources grown or marked to check are its member's, its drawing kept", () => {
     const { doc, id } = made();
     const first = [row("ethanol", ethanol(), [source(0, "1")])];
-    const filled = compoundsFilled(doc, id, first, new Set());
-    expect(compoundsFilled(filled, id, first, new Set(["ethanol"]))).toBe(filled);
+    const filled = compoundsFilled(doc, id, first);
+    expect(compoundsFilled(filled, id, first)).toBe(filled);
     // (the chemist's edit of the drawing: kept, the sources brought up to date)
     const edited = { ...filled, model: { ...filled.model, atoms: filled.model.atoms.map((a) => (a.el === "O" ? { ...a, el: "N" } : a)) } };
     const grown = [row("ethanol", ethanol(), [source(0, "1", { unsure: "1 also numbers a different structure (p. 3)" }), source(2, "1")])];
-    const again = compoundsFilled(edited, id, grown, new Set(["ethanol"]));
+    const again = compoundsFilled(edited, id, grown);
     const { structures, records } = held(again, id);
     expect(structures).toHaveLength(1);
     expect(again.model.atoms.map((a) => a.el)).toEqual(["C", "C", "N"]);
@@ -104,17 +105,63 @@ describe("the set of a PDF's compounds, on the page", () => {
 
   it("puts a row the chemist took out never again, and new rows below what it holds", () => {
     const { doc, id } = made();
-    const filled = compoundsFilled(doc, id, [row("ethanol", ethanol(), [source(0, "1")]), row("amine", methylamine(), [source(0, "2")])], new Set());
+    const filled = compoundsFilled(doc, id, [row("ethanol", ethanol(), [source(0, "1")]), row("amine", methylamine(), [source(0, "2")])]);
     // (the amine taken out of the set)
     const set = setOf(filled, id);
     const out = { ...filled, sets: filled.sets!.map((b) => (b.id === id ? { ...b, members: set.members!.slice(0, 1) } : b)) };
     const third = row("propanol", { ...ethanol(), atoms: [...ethanol().atoms, { id: 4, el: "C", x: 2, y: 0.5, r: 0.3 }], bonds: [...ethanol().bonds, { id: 3, a: 3, b: 4, order: 1 }] }, [source(2, "3")]);
-    const next = compoundsFilled(out, id, [row("ethanol", ethanol(), [source(0, "1")]), row("amine", methylamine(), [source(0, "2")]), third], new Set(["ethanol", "amine"]));
+    const next = compoundsFilled(out, id, [row("ethanol", ethanol(), [source(0, "1")]), row("amine", methylamine(), [source(0, "2")]), third]);
     const { structures, records } = held(next, id);
     expect(records.map((r) => r?.sources?.[0].label)).toEqual(["1", "3"]);
     const top = (ids: readonly number[]) => Math.max(...ids.map((a) => next.model.atoms.find((x) => x.id === a)!.y));
     const bottom = (ids: readonly number[]) => Math.min(...ids.map((a) => next.model.atoms.find((x) => x.id === a)!.y));
     expect(top(structures[1])).toBeLessThan(bottom(structures[0]));
+  });
+
+  it("keeps a row taken out out once saved and opened again; one asked for by its number is put again, and an emptied set is filled anew", () => {
+    const { doc, id } = made();
+    const rows = [row("ethanol", ethanol(), [source(0, "1"), source(3, "1")]), row("amine", methylamine(), [source(0, "2")])];
+    const filled = compoundsFilled(doc, id, rows);
+    expect(setOf(filled, id).compounds).toEqual({ pdfs: [sha], put: rows.flatMap((r) => r.sources).map((s) => `${s.at}|${s.label}|`) });
+    const without = (d: WorkspaceDocument, keep: (label: string) => boolean): WorkspaceDocument => ({ ...d, sets: d.sets!.map((b) => (b.id === id ? { ...b, members: b.members!.filter((m) => "structure" in m && keep(m.record!.sources![0].label!)) } : b)) });
+    const out = without(filled, (l) => l === "1");
+    // (saved and opened: a workspace's sets as its file holds them)
+    const opened: WorkspaceDocument = { ...out, sets: readWorkflow(JSON.parse(JSON.stringify({ sets: out.sets, steps: [], wires: [] })))!.sets };
+    expect(setOf(opened, id).compounds).toEqual(setOf(filled, id).compounds);
+    expect(compoundSetOf(opened, sha)).toBe(id);
+    expect(compoundsFilled(opened, id, rows)).toBe(opened);
+    // (the same structure found on one more page since: still out - and found with no number now, too)
+    const more = [rows[0], row("amine", methylamine(), [source(0, "2"), source(5, "2")])];
+    expect(held(compoundsFilled(opened, id, more), id).structures).toHaveLength(1);
+    const { label: _l, caption: _c, ...bare } = source(0, "2");
+    expect(held(compoundsFilled(opened, id, [rows[0], row("amine", methylamine(), [bare])]), id).structures).toHaveLength(1);
+    // (asked for by its number: put; then all there, and nothing more to do)
+    expect(compoundsThere(opened, id, rows)).toBe(false);
+    const again = compoundsFilled(opened, id, rows, { again: true });
+    expect(held(again, id).records.map((r) => r?.sources?.[0].label)).toEqual(["1", "2"]);
+    expect(compoundsThere(again, id, rows)).toBe(true);
+    // (one emptied, asked for again: filled anew - and one holding a row, as it was)
+    expect(compoundsAnew(opened, id)).toBe(opened);
+    const emptied = without(filled, () => false);
+    expect(compoundsFilled(emptied, id, rows)).toBe(emptied);
+    expect(held(compoundsFilled(compoundsAnew(emptied, id), id, rows), id).structures).toHaveLength(2);
+  });
+
+  it("opens a file saved before sets said which PDF they are of as it was: told by its members' sources, and what it holds kept from then on", () => {
+    const { doc, id } = made();
+    const rows = [row("ethanol", ethanol(), [source(0, "1")]), row("amine", methylamine(), [source(0, "2")])];
+    const filled = compoundsFilled(doc, id, rows);
+    const old: WorkspaceDocument = { ...filled, sets: filled.sets!.map(({ compounds: _c, ...b }) => b) };
+    expect(compoundSetOf(old, sha)).toBe(id);
+    expect(compoundSetOf(old, other)).toBeNull();
+    // (its members all there: nothing said to have changed, and the field gained as it is filled)
+    expect(compoundsThere(old, id, rows)).toBe(true);
+    const now = compoundsFilled(old, id, rows);
+    expect(setOf(now, id).members).toBe(setOf(old, id).members);
+    expect(setOf(now, id).compounds).toEqual(setOf(filled, id).compounds);
+    // (a set that says it is of no PDF is not taken for one, whatever it holds)
+    const chosen: WorkspaceDocument = { ...old, sets: old.sets!.map((b) => ({ ...b, compounds: { pdfs: [], put: [] } })) };
+    expect(compoundSetOf(chosen, sha)).toBeNull();
   });
 
   it("puts rows read with parts unsure as it puts any; each one's mark at its top right clear of the set's name, of the rows beside and above, and inside the frame's right edge", () => {
@@ -128,8 +175,8 @@ describe("the set of a PDF's compounds, on the page", () => {
     };
     // (more than a row's width of them: rows above and below, and rows beside)
     const numbers = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"];
-    const filled = compoundsFilled(doc, id, numbers.map((n, k) => row(`read ${n}`, read(), [source(k, n)])), new Set());
-    const plain = compoundsFilled(doc, id, numbers.map((n, k) => row(`read ${n}`, ethanol(), [source(k, n)])), new Set());
+    const filled = compoundsFilled(doc, id, numbers.map((n, k) => row(`read ${n}`, read(), [source(k, n)])));
+    const plain = compoundsFilled(doc, id, numbers.map((n, k) => row(`read ${n}`, ethanol(), [source(k, n)])));
     // (laid out just as rows with no notes are: none made room for)
     expect(figureNotesOf(filled.model).filter(figureNoteShown)).toHaveLength(numbers.length);
     expect(filled.model.atoms.map((a) => [a.x, a.y])).toEqual(plain.model.atoms.map((a) => [a.x, a.y]));
@@ -157,7 +204,7 @@ describe("the set of a PDF's compounds, on the page", () => {
 
   it("keeps its sources when saved and read back; a source whose region does not read is left out and counted", () => {
     const { doc, id } = made();
-    const filled = compoundsFilled(doc, id, [row("ethanol", ethanol(), [source(0, "1"), source(4, "1", { named: regionText(sha, 4, [1, 2, 3, 4]) })])], new Set());
+    const filled = compoundsFilled(doc, id, [row("ethanol", ethanol(), [source(0, "1"), source(4, "1", { named: regionText(sha, 4, [1, 2, 3, 4]) })])]);
     const saved = readWorkflow(JSON.parse(JSON.stringify({ sets: filled.sets, steps: filled.steps, wires: filled.wires })))!;
     expect(saved.sets.find((b) => b.id === id)!.members).toEqual(setOf(filled, id).members);
     const { value, left } = noting(() => readDrawnRecord({ sources: [{ at: "pdf:short/1/0,0,1,1", label: "1" }, { label: "2" }, { at: regionText(sha, 0, [1, 2, 3, 4]), caption: 7, label: "3" }] }));
@@ -178,7 +225,7 @@ describe("the set of a PDF's compounds, on the page", () => {
       [labelled("C", "OPO3Na2"), "COP(=O)([O-])[O-].[Na+].[Na+]"],
     ] as const;
     const { doc, id } = made();
-    const filled = compoundsFilled(doc, id, rows.map(([m], k) => row(`row ${k}`, m, [source(k, `${k + 1}`)])), new Set());
+    const filled = compoundsFilled(doc, id, rows.map(([m], k) => row(`row ${k}`, m, [source(k, `${k + 1}`)])));
     const parts = held(filled, id).structures.map((ids) => partOf(filled.model, new Set(ids)));
     expect(parts).toHaveLength(rows.length);
     for (const [k, [, smiles]] of rows.entries()) {
@@ -190,7 +237,7 @@ describe("the set of a PDF's compounds, on the page", () => {
 
   it("is wired into Conformers as any set of structures is: its rows the step's input, each with its sources", () => {
     const { doc, id } = made();
-    let filled = compoundsFilled(doc, id, [row("ethanol", ethanol(), [source(0, "1")]), row("amine", methylamine(), [source(1, "2")])], new Set());
+    let filled = compoundsFilled(doc, id, [row("ethanol", ethanol(), [source(0, "1")]), row("amine", methylamine(), [source(1, "2")])]);
     filled = addStep(filled, "conformers", 60, 0);
     const step = filled.steps!.find((s) => s.kind === "conformers")!.id;
     expect(canWire(filled, { set: id }, step)).toBe(true);
