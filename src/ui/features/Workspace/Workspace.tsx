@@ -2425,7 +2425,8 @@ function WorkspaceContent({
             bytes={files.sizeAsked.bytes}
             threshold={files.sizeAsked.threshold}
             steps={files.sizeAsked.steps}
-            most={files.sizeAsked.most}
+            files={files.sizeAsked.files}
+            noRoom={files.sizeAsked.noRoom}
             onKeepNoRaw={() => files.sizeAsked?.answer("no raw")}
             onSaveAll={() => files.sizeAsked?.answer("all")}
             onCancel={() => files.sizeAsked?.answer("cancel")}

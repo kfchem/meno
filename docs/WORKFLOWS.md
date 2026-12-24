@@ -2025,7 +2025,8 @@ is not held to one.
   is on. It is off unless changed: the maintainer's choice (2026-11-06),
   the default one constant (`JOB_FOLDERS_KEPT`). A folder goes only where the save holds every
   file of the job from that folder (none left out by *Don't keep raw
-  outputs*, none kept again from another file), and only after the save
+  outputs* or for want of room, none that could not be read, none kept again from another file:
+  a folder an output was thrown away from stays), and only after the save
   is complete: Meno reads the file saved back, every file of the job's
   record to its size and SHA-256, checks that the job has finished and
   that its folder holds nothing the record does not, and that the file
@@ -2439,7 +2440,8 @@ Decided while building it, for the maintainer to confirm:
     holds it, *Kept* lets it go again. A run kept is never dropped, however
     many there are: what bounds them is the workspace file's own size -
     the warning before a save takes it past a size, and the most a file
-    may hold, 1 GB (FILE-IO.md, *A step's jobs*: *A size warning*).
+    may hold, 1 GB (FILE-IO.md, *A step's jobs*: *A size warning*, *Room
+    for them*).
 
   Running the step again drops the others from the workspace, and so
   from its file when it is next saved. Meno says which, and what they gave, before
