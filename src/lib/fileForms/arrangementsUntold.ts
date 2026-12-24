@@ -61,7 +61,7 @@ export function arrangementsUntold(saved: SavedData): SavedData {
       }
       const near = around.get(a.id) ?? [];
       const marked = isObject(a.unsure) && typeof a.unsure.as === "string" && a.unsure.as.startsWith("arrangement|");
-      if ((near.length === 6 && SIX.has(a.el)) || (near.length && METALS.has(a.el))) keyed.add(a.id);
+      if ((near.length === 6 && (SIX.has(a.el) || SIX_UNMARKED.has(a.el))) || (near.length && METALS.has(a.el))) keyed.add(a.id);
       const untold =
         near.length === 6
           ? SIX_UNMARKED.has(a.el) || (SIX.has(a.el) && (marked ? gave(a.id) : unmarked === true || byFormula(a, near)))

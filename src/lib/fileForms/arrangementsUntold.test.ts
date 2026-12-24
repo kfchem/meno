@@ -2,12 +2,14 @@
  * Files saved in the form before Meno read which groups are across from each other at a main-group atom of six bonds, and at a
  * square-planar metal with a hydrogen drawn on it unless its bonds lay as an X (docs/FILE-IO.md, *Files saved by earlier builds*). The
  * workspace opened here was saved by such a Meno (form 5): nine structures in a set, each with its number, and Remove duplicates run on it.
- * That Meno took cis- and trans-SF4Cl2 for one compound.
+ * That Meno took cis- and trans-SF4Cl2 for one compound. A second was saved by one that still told a chelate's two like ends apart by
+ * which was drawn with the double bond, and read a label as the isomer it happened to be laid out as (form 6): thirteen structures.
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../calc/workers", () => ({ readerClient: () => Promise.reject(new Error("no workers in tests")) }));
+import { drawnRoundMetal } from "../chem/perception/elements";
 import { arrangementsUntold } from "./arrangementsUntold";
 import { currentForm, inCurrentForm, RECORD, WORKSPACE, type SavedData } from "./index";
 import { createWorkspaceDocument, type WorkspaceDocument } from "../../ui/features/Workspace/document";
@@ -111,6 +113,34 @@ describe("a workspace with a finished Remove duplicates step, saved before a six
   });
 });
 
+describe("a workspace with a finished Remove duplicates step, saved before a chelate's like ends were alike and a label said no arrangement", () => {
+  const FORM6 = readFileSync(new URL("./testdata/duplicatesOfForm6.json", import.meta.url), "utf8");
+  // (1 and 2, Al(acac)3 drawn two ways; 3 and 4, Co(acac)3 the same; 5 and 6, SF4Cl on a carbon; 7 and 8, the label PtCl2(NH3)2, and 9,
+  //  cisplatin drawn; 10 and 11, one side chain with its wedge under a label, the structure turned by half a circle; 12, PhSF4Cl typed with
+  //  no arrangement given, and 13, the same with its SF4Cl folded under a label)
+  const said = (doc: WorkspaceDocument, id: number) =>
+    held(doc, id)
+      .map(([n, mark, aside, stale]) => [n, [mark, aside, stale].filter(Boolean).join(", ")] as [number, string])
+      .sort((a, b) => a[0] - b[0]);
+
+  it("opens with its result as it was, each structure with its number and which one it was set aside as", () => {
+    const { doc, saved: text } = opened(FORM6);
+    expect(JSON.parse(FORM6).version).toBe(6);
+    expect(stateOf(doc, stepOf(doc, STEP)!, "meno")).toBe("done");
+    expect(said(doc, OUT)).toEqual([[1, ""], [3, ""], [4, ""], [5, ""], [9, ""], [10, ""], [11, ""], [12, "not given"]]);
+    expect(said(doc, REST)).toEqual([[2, "Same as 1"], [6, "Same as 5"], [7, "Same as 9"], [8, "Same as 9"], [13, "Same as 12"]]);
+    const again = opened(text);
+    for (const id of [GIVEN, OUT, REST]) expect(held(again.doc, id)).toEqual(held(doc, id));
+    expect(text).not.toMatch(/Untold/);
+  });
+
+  it("run again, joins the cobalt's two drawings and the side chain turned, and takes the label for neither isomer", () => {
+    const doc = runStep(opened(FORM6).doc, STEP, W);
+    expect(stepOf(doc, STEP)!.ran!.said).toBe("7 of 13 entries kept · rest 6");
+    expect(said(doc, REST)).toEqual([[2, "Same as 1"], [4, "Same as 3"], [6, "Same as 5"], [8, "Same as 7"], [11, "Same as 10"], [13, "Same as 12"]]);
+  });
+});
+
 /** Data read in the form written now, and settled. */
 function settled(data: Json, kind: typeof WORKSPACE | typeof RECORD = WORKSPACE): SavedData {
   const r = inCurrentForm(data, kind);
@@ -123,6 +153,11 @@ const centre = (el: string, round: [el: string, x: number, y: number, more?: Jso
   // (a phosphorus gives its pair to the metal: the bond written with its charges)
   atoms: [{ id: 1, el, x: 0, y: 0, charge: -round.filter(([e]) => e === "P").length }, ...round.map(([e, x, y], i) => ({ id: i + 2, el: e, x, y, ...(e === "P" ? { charge: 1 } : {}) }))],
   bonds: round.map(([, , , more], i) => ({ id: i + 20, a: 1, b: i + 2, order: 1, ...more })),
+});
+/** `drawn` with an atom more on its atom `id`. */
+const withMore = (drawn: Json, id: number, el: string): Json => ({
+  atoms: [...drawn.atoms, { id: 90, el, x: 3, y: 0.5 }],
+  bonds: [...drawn.bonds, { id: 91, a: id, b: 90, order: 1 }],
 });
 const CROSS: [number, number][] = [[1.5, 0], [0, 1.5], [-1.5, 0], [0, -1.5]];
 const X: [number, number][] = [[1.3, 0.75], [-1.3, 0.75], [-1.3, -0.75], [1.3, -0.75]];
@@ -143,8 +178,41 @@ describe("what an earlier form leaves unsaid of a centre's arrangement", () => {
     ["a tin of six bonds", centre("Sn", at(["Br", "Cl", "Cl", "Br", "Cl", "Cl"], SPOKES)), true],
     ["a tin of six bonds of one kind", centre("Sn", at(["Cl", "Cl", "Cl", "Cl", "Cl", "Cl"], SPOKES)), false],
     ["a sulfur of six bonds, which the chemist drew: that Meno marked its own", centre("S", at(["Cl", "F", "F", "Cl", "F", "F"], SPOKES)), false],
+    ["a sulfur of five halogens and an ethyl, which it drew from the formula SF4Cl unmarked", withMore(centre("S", at(["C", "F", "F", "Cl", "F", "F"], SPOKES)), 2, "C"), true],
+    ["a selenium of the same", withMore(centre("Se", at(["C", "F", "F", "Cl", "F", "F"], SPOKES)), 2, "C"), true],
+    ["the same with a methyl, which it marked", centre("S", at(["C", "F", "F", "Cl", "F", "F"], SPOKES)), false],
+    ["the same with a CF3, which it marked", withMore(centre("S", at(["C", "F", "F", "Cl", "F", "F"], SPOKES)), 2, "F"), false],
+    ["the same with a phosphorus in its place, which it marked", withMore(centre("P", at(["C", "F", "F", "Cl", "F", "F"], SPOKES)), 2, "C"), false],
+    ["an ethyl on SF5, one way only", withMore(centre("S", at(["C", "F", "F", "F", "F", "F"], SPOKES)), 2, "C"), false],
   ])("%s", (_, drawn, now) => {
     expect(marked(drawn)).toBe(now);
+  });
+
+  it("is all of it in a file of form 1 or 2, and a copy of form 1: no such centre was marked then", () => {
+    const sulfur = centre("S", at(["Cl", "F", "F", "Cl", "F", "F"], SPOKES));
+    const of = (kind: typeof WORKSPACE | typeof RECORD, version: number) => readMarks(readDrawn(settled({ format: kind, version, ...sulfur }, kind))!).atoms.has(1);
+    expect([1, 2, 3, 4, 5, 6].map((v) => of(WORKSPACE, v))).toEqual([true, true, false, false, false, false]);
+    expect([1, 2, 3, 4].map((v) => of(RECORD, v))).toEqual([true, false, false, false]);
+  });
+
+  it("is said of the atom itself in a group folded under a label, and of none that has one way", () => {
+    const group = (els: string[], attach = [0]) => ({
+      atoms: [{ el: "S", x: 0, y: 0 }, ...els.map((el, i) => ({ el, x: SPOKES[i][0], y: SPOKES[i][1] }))],
+      bonds: els.map((_, i) => ({ a1: 0, a2: i + 1, order: 1 })),
+      attach,
+    });
+    const open = (abbrev: Json) => (settled({ format: WORKSPACE, version: 6, atoms: [{ id: 1, el: "X", x: 0, y: 0, abbrev }], bonds: [] }) as Json).atoms[0].abbrev.atoms.map((a: Json) => a.arrangementOpen);
+    expect(open(group(["F", "F", "Cl", "F", "F"]))).toEqual([true, undefined, undefined, undefined, undefined, undefined]);
+    expect(open(group(["F", "F", "F", "F"]))).toEqual(Array(5).fill(undefined));
+  });
+
+  it("asks of the metals ligands are drawn round, each of them written out for this form", () => {
+    const keyed = (el: string) => {
+      const m = arrangementsUntold({ sets: [{ members: [{ structure: [1], record: { of: "k" } }] }], ...centre(el, at(["Cl"], CROSS)) } as unknown as SavedData) as Json;
+      return m.sets[0].members[0].record.ofUntold === true;
+    };
+    expect([...drawnRoundMetal].filter((el) => !keyed(el))).toEqual([]);
+    expect(["C", "S", "Sn", "Al", "Na", "Mg", "Rf"].filter(keyed)).toEqual([]);
   });
 
   it("is settled in a copy pasted as in a file opened", () => {

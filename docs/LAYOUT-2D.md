@@ -2998,7 +2998,10 @@ open the same way for both kinds.
   drawn out, and moves no other atom. So the key, pressed on a structure
   just placed, writes its labels and moves nothing else; pressed again,
   nothing moves; and the same structure placed by any of the ways above
-  is drawn the same.
+  is drawn the same. A group that holds a main-group atom of six bonds
+  whose arrangement is drawn or given is written by neither: its name
+  (SF4Cl) would not say which isomer it is. Where none is given it is
+  written, and marked where it is drawn out.
 - **Where a group cannot be drawn out clear** - onto another atom or a
   bond, or across a bond - the placement lays the whole structure out
   with every group drawn out instead, as the engine lays it out; the key

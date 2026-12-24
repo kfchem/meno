@@ -3378,7 +3378,13 @@ All hover-based, as above.
     or mer), and so is a main-group atom of six bonds, SF4Cl2's S, in its
     own words, "Which of its bonded atoms are next to each other is not
     given."; a hydride counted in the metal's label (PtH) is at no place,
-    and such a metal is marked wherever the others lie. One whose SMILES marks its arrangement at the centre (@SP1 to
+    and such a metal is marked wherever the others lie. A label drawn out
+    is marked the same where it could be more than one isomer - SF4Cl,
+    PtCl2(NH3)2 - since it does not say which; a group folded under a label
+    and drawn out again has the arrangement, or the mark, it was folded
+    with. So Clean-up writes such a group by its name only where its
+    arrangement is not given: trans-PhSF4Cl, typed or drawn, stays drawn
+    out, whatever is asked of labels. One whose SMILES marks its arrangement at the centre (@SP1 to
     @SP3, @OH1 to @OH30) is drawn as given, unmarked, where the drawing has
     the pairs the mark states - and marked as above where it has others,
     or where the SMILES's marks cannot be read.

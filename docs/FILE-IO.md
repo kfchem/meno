@@ -1545,7 +1545,7 @@ opens: it is converted to the form this build saves as it is read, once.
   | Workspace | 3 | 4 | a conversation's calls and answers said by its seven tools, each call moved as it was |
   | Workspace | 4 | 5 | each drawn atom with a map number shows it (`numberShown: "map"`), as the drawing showed it; what an atom, a molecule in 3D or a renumbered map held in a number's place - a locant, 4a (`mapText`, `mapTexts`, `texts`) - leaves: a map's numbers are plain numbers, the locants a kind of their own |
   | Workspace | 5 | 6 | in a cage, each stereocentre on a ring that looks flat, saved with a plain bond and said to be shown by the drawing (`stereoCentre`), gets the wedge or hashes that state the configuration it keeps (`config`), and is no longer said so; in a flat drawing kept under a chair (`flatKept`) as well |
-  | Workspace | 6 | 7 | what the form left unsaid of the arrangement round a main-group atom of six bonds, and round a square-planar metal with an H drawn on it unless its bonds lay as an X, is said to be unsaid (`arrangementUntold`, `ofUntold`), and settled as the file opens (below) |
+  | Workspace | 6 | 7 | what the form left unsaid of the arrangement round a main-group atom of six bonds, and round a square-planar metal with an H drawn on it unless its bonds lay as an X, is said to be unsaid (`arrangementUntold`, `ofUntold`), and settled as the file opens (below); a group folded under a label says so of its own atom (`arrangementOpen`) |
   | Record | 1 | 2 | the same as workspace 2 to 3, for the arrows a copy carries |
   | Record | 2 | 3 | the same as workspace 4 to 5, for the atoms, molecules and maps a copy carries |
   | Record | 3 | 4 | the same as workspace 5 to 6, for the structures a copy carries |
@@ -1562,13 +1562,23 @@ opens: it is converted to the form this build saves as it is read, once.
     way, is marked "not given" (docs/EDITOR-2D.md, *An arrangement not
     given*), whoever drew it: one compound, neither isomer, as that Meno
     had it. Moving the atoms round states the isomer;
-  - any other main-group atom of six bonds (SF4Cl2) unmarked is as the
-    chemist drew it: that Meno marked those it drew. It is read as drawn;
-  - a step's record says which structure its values are of (`of`), and
-    where the structure has such a centre and has not changed since, that
-    is written as this Meno has it: a step finished then shows its result,
-    its values and what it said as it did. Run again, it gives the result
-    of now.
+  - any other main-group atom of six bonds (SF4Cl2) is marked so too in a
+    workspace of form 1 or 2, or a record of form 1: a Meno that wrote them
+    did not yet mark those it drew;
+  - in a later form it is, unmarked, as the chemist drew it, and is read as
+    drawn - but for a sulfur or a selenium with five halogens and one
+    other group of two atoms or more, which that Meno drew out of its
+    formula (SF4Cl) unmarked: that one is marked;
+  - such an atom in a group folded under its label is said to be not given
+    (`arrangementOpen`): the group did not keep the mark;
+  - a step's record says which structure its values are of (`of`), made by
+    that Meno with the arrangement of a main-group atom left out, a
+    chelate's two like ends told apart by which was drawn with the double
+    bond, and a label read as the isomer it happened to be laid out as.
+    Where the structure has a metal, such an atom or such a label and has
+    not changed since, that is written as this Meno has it: a step finished
+    then shows its result, its values and what it said as it did. Run
+    again, it gives the result of now.
 
   A workspace of form 3 also keeps the page's counter of ids (`nextId`),
   so an id is never given twice (docs/REFERENCES.md, *Ids*). A file of

@@ -1067,7 +1067,25 @@ drawn, aromatic rings as one form.* What that means, plainly:
   phosphinate ester, a phosphonate with two unlike esters, a sulfoxide
   and a sulfinate ester keep theirs. Se and Te are the text's; As and Sb
   are Meno's own extension of it (P-93.2.2: "treated in the same
-  manner");
+  manner"). An iodine's or a xenon's ends share so too where it has six
+  bonds: a perxenate's six oxygens are alike, whichever two are drawn =O;
+- **the two like donors of a delocalised ligand are alike, whichever is
+  drawn with the double bond** (`src/lib/chem/perception/donorEnds.ts`):
+  an acetylacetonate is drawn with one C-O and one C=O, and either oxygen
+  may be the one drawn double. Two donors of one element on a metal, or
+  on a main-group atom of six bonds, are compared as one kind where an
+  unbroken run of single and double bonds in turn leads from the one drawn
+  single to the one drawn double. So Co(acac)3, Al(acac)3,
+  Fe(S2CNMe2)3 and a tris(tropolonate) are one structure each, SnCl2(acac)2
+  and TiCl2(acac)2 two, cis and trans, and a chelate whose ends differ -
+  a trifluoroacetylacetonate, a salicylaldehydate - keeps them apart: fac-
+  and mer-Al(tfac)3 are two. A chelating or bridging carboxylate, an
+  amidinate and a porphyrin's four N read so too. Three kinds stay as
+  drawn, on the safe side: donors of two elements (an O and an N: a
+  ketoiminate drawn the other way is a second structure), a run through a
+  double bond outside a ring of seven or fewer, which can be cis or trans,
+  and an oxygen of the ligand on no metal (a carbonate's third). On no
+  metal - an enol and its ketone - the two are tautomers, two structures;
 - **a racemate, "one or the other" and the drawn absolute are three
   structures** (CTfile enhanced stereo: AND, OR and ABS groups, which
   Meno reads from a V3000 molfile and draws as *and1*, *or1*, *abs*;
@@ -1131,7 +1149,11 @@ drawn, aromatic rings as one form.* What that means, plainly:
   trans-PtHCl(PMe3)2, fac- and mer-IrH3(PMe3)3 are two structures each
   pair. Counted in the metal's label, or written inside its bracket
   (`[PtH]`), it has none: the arrangement is not given, wherever the other
-  donors lie, and the structure is neither isomer. As for a centre, an arrangement that sets
+  donors lie, and the structure is neither isomer. So is one written as a
+  label, or in one: PtCl2(NH3)2, or SF4Cl on a phenyl, says what is there
+  and not which lies across from which, so it is read as not given, and
+  marked so where it is drawn out (`labelsMarked`); a group folded under a
+  label from a drawing keeps the arrangement it was drawn with. As for a centre, an arrangement that sets
   nothing is filled in: PtCl4 2-, PtCl3(NH3)-, [Co(NH3)6]3+, Pt(en)Cl2
   and [Co(en)3]3+ are one structure each, given or not. A metal all of
   whose donors, or all but one, are groups alike as wholes (each hanging
@@ -1157,7 +1179,10 @@ drawn, aromatic rings as one form.* What that means, plainly:
     another place that is set, structures that differ by a hand are
     joined though they are not mirror images: two metals of six donors
     sharing an edge, their axial donors on one side of the bridges' plane
-    or on opposite sides, are one structure where they are two compounds.
+    or on opposite sides, are one structure where they are two compounds;
+  - the places round an atom of five bonds, a main-group one or a metal's:
+    PF3Cl2 with its two Cl on the axis, or one of them round the middle,
+    is one structure.
 
   For a step that judges structures drawn by identity - *Remove duplicates* on
   structures drawn, *Same as* - two such compounds are counted as one:

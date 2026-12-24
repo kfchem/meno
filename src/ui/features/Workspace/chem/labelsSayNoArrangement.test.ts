@@ -66,17 +66,15 @@ describe("a label read", () => {
     ["SF4Cl", true, "CS(F)(F)(F)(F)Cl", ["C[S@OH1](F)(F)(F)(F)Cl", "C[S@OH1](F)(F)(F)(Cl)F"]],
     ["SeF4Cl", true, "C[Se](F)(F)(F)(F)Cl", ["C[Se@OH1](F)(F)(F)(F)Cl", "C[Se@OH1](F)(F)(F)(Cl)F"]],
     ["SF4CF3", true, "CS(F)(F)(F)(F)C(F)(F)F", ["C[S@OH1](F)(F)(F)(F)C(F)(F)F", "C[S@OH1](F)(F)(F)(C(F)(F)F)F"]],
-    ["PtCl2(NH3)2", false, "[NH3+][Pt-2](Cl)(Cl)[NH3+]", ["[NH3+][Pt@SP1-2](Cl)(Cl)[NH3+]", "[NH3+][Pt@SP2-2](Cl)(Cl)[NH3+]"]],
-    ["CoCl3(NH3)3", false, "[NH3+][Co-3](Cl)(Cl)(Cl)([NH3+])[NH3+]", []],
+    ["PtCl2(NH3)2", false, "[NH3][Pt](Cl)(Cl)[NH3]", ["[NH3][Pt@SP1](Cl)(Cl)[NH3]", "[NH3][Pt@SP3](Cl)(Cl)[NH3]"]],
+    ["CoCl3(NH3)3", false, "[NH3][Co](Cl)(Cl)(Cl)([NH3])[NH3]", ["[NH3][Co@OH1](Cl)(Cl)(Cl)([NH3])[NH3]", "[NH3][Co@OH1](Cl)([NH3])(Cl)([NH3])Cl"]],
   ])("%s says no arrangement: none of the isomers, and marked where it is drawn out", (el, onCarbon, none, isomers) => {
     const m = label(el, onCarbon);
     const out = expandAbbreviation(page(m), 1).model;
     expect(marks(out)).toBe(1);
     expect(drawn(m)).toBe(drawn(out));
-    if (isomers.length) {
-      expect(drawn(m)).toBe(typed(none));
-      expect(new Set([drawn(m), ...isomers.map(typed)]).size).toBe(3);
-    }
+    expect(drawn(m)).toBe(typed(none));
+    expect(new Set([drawn(m), ...isomers.map(typed)]).size).toBe(3);
   });
 
   it.each([

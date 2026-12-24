@@ -4363,13 +4363,17 @@ in.
     made alike that is not drawn alike;
   - but a few pairs of compounds Meno cannot yet tell apart are counted as
     one, the second set aside as a copy of the first: the two mirror-image
-    forms of an octahedral centre ([Co(en)3]3+), and two metals sharing an
-    edge with their axial groups on one side or on opposite sides
+    forms of an octahedral centre ([Co(en)3]3+), two metals sharing an
+    edge with their axial groups on one side or on opposite sides, and the
+    isomers of an atom of five bonds (PF3Cl2, a Cl on its axis or not)
     (WORKFLOWS-FOUNDATION.md, *what identity joins*);
   - cis and trans, fac and mer are two, at a metal and at a main-group
     atom of six bonds such as SF4Cl2's; with none given, a third. A
     hydride written in the metal's label (PtH) rather than drawn as its
-    own atom does not say where it is, so it is that third one.
+    own atom does not say where it is, so it is that third one; so is a
+    complex or a group written as a label (PtCl2(NH3)2, SF4Cl);
+  - a chelate drawn with its double bond at one of its two like ends or at
+    the other (Co(acac)3's) is one.
 - **The first of each is kept**, in the order they came; the rest go out
   of the second exit, *Alike*, each saying which it is the same as ("Same
   as 3"): by the number their records carry where every one carries one
