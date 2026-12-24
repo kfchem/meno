@@ -323,7 +323,7 @@ describe("the letters a metafile's typeface has not, as its records say them", (
       const r = label(`${ch}H2`, `${ch}H2O`);
       expect(r.gdi.filter((g) => g.face === face).map((g) => g.text), ch).toEqual([ch, ch]);
       expect(r.plus.filter((p) => p.kind === "string").map((p) => [p.face, p.letters[0].ch]), ch).toEqual([[face, ch], [face, ch]]);
-      expect(r.gdi.every((g) => g.text.isWellFormed()), ch).toBe(true);
+      expect(r.gdi.some((g) => /\p{Cs}/u.test(g.text)), ch).toBe(false);
       expect(r.plus.filter((p) => p.kind === "looked up").flatMap((p) => p.letters.map((l) => l.ch)).join("")).toMatch(/^[H2O]+$/);
     }
   });
@@ -336,7 +336,7 @@ describe("the letters a metafile's typeface has not, as its records say them", (
       const plain = drawn({ text: text.replace(/[\uFE0F\u20D7\u20E3]/g, "") });
       const mark = r.gdi.find((g) => g.face === "Segoe UI Symbol")!;
       const em = -mark.height / 20;
-      expect([mark.text, mark.dx]).toEqual([text.at(-5), [0]]);
+      expect([mark.text, mark.dx]).toEqual([text[text.length - 5], [0]]);
       const middle = r.gdi[0].x / 20 + (font.advance(letter) * em) / 2;
       expect(Math.abs(mark.x / 20 - middle), text).toBeLessThan(0.08);
       expect((r.gdi[0].y - mark.y) / 20, text).toBeCloseTo(lift * em, 1);
