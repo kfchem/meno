@@ -43,6 +43,7 @@ mod present;
 mod roaming;
 mod savefile;
 mod setupstop;
+mod sysproxy;
 mod tools;
 mod truepath;
 mod update;

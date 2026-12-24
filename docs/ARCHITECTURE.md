@@ -157,6 +157,7 @@ src-tauri/
   src/lib.rs              Tauri commands (see table below)
   src/fonts.rs            the system's typefaces
   src/net.rs              the network: tasks, the proxy, the record
+  src/sysproxy.rs         the proxy this computer's own settings name, which a connection goes by
   src/catalogue.rs        the plugins online: the catalogue checked by its signature and kept; a plugin's
                           files fetched, checked, staged and taken into use (see *The plugins online*)
   src/setupstop.rs        a plugin's set-up under way, and stopped: its downloads and its programs
@@ -2189,9 +2190,68 @@ to be able to work with nothing going out at all.
   What comes back is read up to a bound: a tool's archive 256 MiB, a
   chemical component's file 4 MiB (`tools.rs` `body_within`); a plugin's
   downloads, the `bytes` its manifest gives.
+  Whether a connection may go is one decision (`Net::refused`), asked as it
+  is requested and again at each step of its being opened (`step`): before
+  this computer's proxy settings are read, a name looked up, a host or a
+  proxy reached, the proxy asked for the host - and, as each is done, before
+  anything comes of it, the last time right before the client is told that it
+  is open. While a step waits, it is looked at every 50 ms (`LOOK`): once Meno
+  is offline, the yes withdrawn, the task ended or what it was asked for taken
+  back, the step is given up, what was being opened is closed, and the
+  connection is on the record as refused, saying why - or, where its task had
+  ended, as done, "its task had ended": nobody refused it, and its card does not
+  name the host, which was not reached. An open connection of a
+  task begun under way is cut by the same two switches, offline and a yes
+  withdrawn, at the next bytes either way; its task's own end does not cut it.
+  Such a task, failing after, ends done, saying what stopped it, as a spell
+  does (`Net::stop`); why its program says it failed is in the file beside it
+  (`failed`). It is told no only once what stopped it is known (`Net::refuse`),
+  and what it asks for meanwhile is on the record as cut by
+  the same switch. Where one of its connections has opened again since, or it did
+  what it was for all the same, it ends as it says itself.
   The proxy is bound, and offline mode and the purposes allowed are read
   from the saved settings, as the app starts: before the window has loaded,
   nothing can be started that would go out on its own.
+- **On by the computer's own proxy** (`src-tauri/src/sysproxy.rs`). Where
+  the settings of the computer name a proxy, as an institute's network asks
+  for, the app's proxy opens each connection by it (`CONNECT`), and
+  straight to its host where they name none. They are read as each
+  connection is made: `HTTPS_PROXY`, else `ALL_PROXY`, where Meno was started
+  with one (in capitals or small letters; one set to nothing is as one not
+  set); else, on Windows, the person's proxy settings (the proxy for `https`,
+  else the one for all, the first where there are several, and what they
+  except - an exception for `http://` alone says nothing of Meno's
+  connections, which are all of `https`), on a Mac those of the network in
+  use (`scutil --proxy`, its own keys alone: not those it lists in braces for
+  each network). A setting that names a proxy
+  and cannot be read as one - of another kind than one spoken to in plain
+  HTTP (`socks5://`, `https://`), or not written so that its host stands apart
+  from a name and a password, as where one of them holds a `/`, a `?` or a `#`
+  not written as `%2F`, `%3F` or `%23`, or as where the one taken of Windows'
+  list has no `@` and any part after it has (`a:80;http=ann:pw@b:81`: what
+  parts the list may stand in a password, and `a:80` be the beginning of one),
+  or where several stand in it with no kind before any and an `@` among them -
+  is not gone round: the connection
+  fails, and the record says "this computer's proxy setting could not be read"
+  (`NotRead`), never what the setting is, which may hold a password. It says
+  the same where the system names a SOCKS proxy and none for `https`, and
+  where the settings cannot be had from it, or not within 5 s. No other proxy
+  that is set somewhere is taken in its place. What `NO_PROXY` names goes
+  straight to its host with a variable's proxy and with the system's, at one
+  port alone where one is said with it. What may go out at all is decided
+  first and as ever, so a connection refused never reaches that proxy. A connection to this computer itself (`localhost`, a loopback
+  address) never goes by it, nor does anything by Meno's own; one to another
+  computer of the same network does, as any other, unless the settings except
+  it. The proxy is asked for the host by its name, and looks it up - but for
+  a plugin's role that goes out, whose host is looked up and checked
+  here, and which it is asked for by the address checked. The record has
+  the proxy with the connection (`Connection.via`) from when it is gone to,
+  not where the connection was refused, or its host not found, before that;
+  Settings, Network says *through* it. The token of Meno's task stays in Meno. A proxy that
+  asks for a sign-in the settings do not hold, or refuses, is said in words
+  on the record. One a script finds is not read - reading the script would
+  be a connection of its own - and a connection that fails straight there
+  says so.
 - **The proxy holds what honours proxy variables** - uv, pip, Python's
   `urllib`, `requests`; what opens a socket of its own, or ignores those
   variables, is not held by it. The Python Console, which ran the user's

@@ -177,7 +177,7 @@ export function NetworkCard({ card, held, onOpen, onDismiss }: { card: CornerCar
             <span>{conns[0].reason ?? "refused"}</span>
           ) : (
             <>
-              <span>{conns.length === 0 ? (waits ? "Waiting…" : running ? "Starting…" : "No connections") : hosts.length === 0 ? "" : `${formatBytes(received)} from ${hosts.join(", ")}`}</span>
+              <span>{hosts.length + refused.length === 0 ? (waits ? "Waiting…" : running ? "Starting…" : "No connections") : hosts.length === 0 ? "" : `${formatBytes(received)} from ${hosts.join(", ")}`}</span>
               {refused.length > 0 && (
                 <span className="text-accel-accent">
                   {hosts.length > 0 ? " · " : ""}
