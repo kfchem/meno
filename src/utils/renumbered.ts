@@ -77,8 +77,8 @@ export const EDITOR_BOND: Carried<EditorBond> = {
   attach: SAME,
 };
 
-/** An atom or a bond on new numbers, as its table has each field. */
-function carrying<T extends object>(table: Carried<T>): (it: T, to: Numbers) => T {
+/** An atom, a bond or whatever else a table is of, on new numbers, as its table has each field. */
+export function carrying<T extends object>(table: Carried<T>): (it: T, to: Numbers) => T {
   type Key = keyof T;
   const named = (Object.keys(table) as Key[]).filter((k) => typeof table[k] === "function");
   return (it, to) => {

@@ -1,6 +1,7 @@
 /**
  * A press on a molecule in 3D that asks for the menu (Molecules3D): on a Mac
- * a Ctrl-click is the system's own right-click, so it leaves the atoms
+ * a Ctrl-click is the system's own right-click, heard here as one
+ * (utils/ctrlPress, test/macCtrl), so it leaves the atoms
  * selected in the molecule as they are and turns nothing - the menu it opens
  * measures them - and notes the atom it is on, what the menu is about.
  * Elsewhere a Ctrl-click takes the molecule into the selection, as before.
@@ -21,6 +22,7 @@ import { measured } from "../../../../testing/timeouts";
 import type { Molecule3D } from "../store/types";
 import type { FrontPart } from "./frontPart";
 import Molecules3D from "./Molecules3D";
+import { heardOnMac } from "../../../../test/macCtrl";
 
 const platform = vi.hoisted(() => ({ mac: true }));
 vi.mock("../../../../lib/doc/shortcuts", async (actual) => {
@@ -89,7 +91,8 @@ const CHAIN: Omit<Molecule3D, "id"> = {
 /** The chain above in 3D (or `molecules`), the first one's three atoms selected (or `chosen`). */
 async function chainChosen(chosen: number[] = [0, 1, 2], molecules = [CHAIN]) {
   const frame = { requestAnimationFrame: () => 0, cancelAnimationFrame: () => undefined };
-  vi.stubGlobal("window", { addEventListener: () => undefined, removeEventListener: () => undefined, setTimeout, clearTimeout, ...frame });
+  const onWindow = new Map<string, Listener[]>();
+  vi.stubGlobal("window", { addEventListener: (type: string, f: Listener) => onWindow.set(type, [...(onWindow.get(type) ?? []), f]), removeEventListener: () => undefined, setTimeout, clearTimeout, ...frame });
   for (const [k, f] of Object.entries(frame)) vi.stubGlobal(k, f);
   const doc = createWorkspaceDocument();
   for (const m of molecules) doc.edit("add", (d) => addMolecule3d(d, m));
@@ -111,16 +114,24 @@ async function chainChosen(chosen: number[] = [0, 1, 2], molecules = [CHAIN]) {
   });
   mounted.push(() => act(async () => void root.unmount()));
   /** A press on the middle atom (or at `how.x`, `how.y`, px from the canvas's middle) - of the main button, Ctrl held or not, or of the secondary - dragged `by` px and let go. */
-  const press = (by = 0, how: { ctrl?: boolean; button?: number; x?: number; y?: number } = {}) => {
+  const press = (by = 0, how: { ctrl?: boolean; button?: number; x?: number; y?: number; before?: () => void } = {}) => {
     const [x0, y0] = [400 + (how.x ?? 0), 300 + (how.y ?? 0)];
     const button = how.button ?? 0;
     const at = (type: string, x: number) => ({ type, button, buttons: type === "pointerup" ? 0 : button === 2 ? 2 : 1, ctrlKey: !!how.ctrl, metaKey: false, shiftKey: false, altKey: false, clientX: x, clientY: y0, pointerId: 1, pointerType: "mouse", timeStamp: 1, stopPropagation: () => undefined, preventDefault: () => undefined });
-    const fire = (type: string, x: number) => act(() => void (listeners.get(type) ?? []).forEach((f) => f(at(type, x))));
+    // (as the page hears it, on the system the press is on)
+    const told = heardOnMac();
+    const fire = (type: string, x: number) => {
+      const e = platform.mac && how.ctrl ? told(type, at(type, x)) : at(type, x);
+      act(() => void (listeners.get(type) ?? []).forEach((f) => e && f(e)));
+    };
     fire("pointerdown", x0);
     // (a drag: the first move takes the press up, the next turns or moves)
     if (by) fire("pointermove", x0 + by / 2);
     if (by) fire("pointermove", x0 + by);
+    how.before?.();
+    if (by && how.before) fire("pointermove", x0 + 2 * by);
     fire("pointerup", x0 + by);
+    if (button === 0 && !by) fire("click", x0);
   };
   /** What the light under the pointer finds there: the first of the scene the pointer's ray meets. */
   const lit = (x: number, y: number) => {
@@ -132,7 +143,13 @@ async function chainChosen(chosen: number[] = [0, 1, 2], molecules = [CHAIN]) {
   const ctrlClick = (by = 0) => press(by, { ctrl: true });
   /** The page's double-click, on the middle atom, after its two clicks. */
   const dblclick = () => act(() => void (listeners.get("dblclick") ?? []).forEach((f) => f({ type: "dblclick", button: 0, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, clientX: 400, clientY: 300, stopPropagation: () => undefined })));
-  return { store, st: () => store.getState(), id, ctrlClick, press, dblclick, lit };
+  /** Escape pressed: whether it was taken by what is held. */
+  const escape = () => {
+    let taken = false;
+    act(() => void (onWindow.get("keydown") ?? []).forEach((f) => f({ type: "keydown", key: "Escape", code: "Escape", preventDefault: () => void (taken = true), stopPropagation: () => undefined })));
+    return taken;
+  };
+  return { store, st: () => store.getState(), id, escape, ctrlClick, press, dblclick, lit };
 }
 
 describe("a press that asks for the menu", () => {
@@ -197,6 +214,29 @@ describe("the clicks on a molecule in 3D, as they were", () => {
     press(60);
     expect(st().turns3d[id]).toBeDefined();
     expect(st().chosen3d).toEqual({ id, atoms: [0, 2], bonds: [] });
+  });
+
+  it.each([
+    ["never turned", undefined],
+    ["turned already", [0, 0, Math.SQRT1_2, Math.SQRT1_2] as const],
+  ])("Escape in a drag that turns one %s turns it back to how it was, and it follows the pointer no more", async (_, was) => {
+    const { st, id, press, escape } = await chainChosen([]);
+    if (was) st().setTurn3d(id, [...was]);
+    let turned: unknown;
+    let taken = false;
+    press(60, {
+      before: () => {
+        turned = st().turns3d[id];
+        taken = escape();
+      },
+    });
+    expect(turned).not.toEqual(was ?? [0, 0, 0, 1]);
+    expect(taken).toBe(true);
+    expect(st().turns3d[id]).toEqual(was ?? [0, 0, 0, 1]);
+    // (its release selects nothing, and with nothing held Escape is not its)
+    expect(st().chosen3d).toBeNull();
+    expect(st().sel3d.size).toBe(0);
+    expect(escape()).toBe(false);
   });
 
   it("a double-click switches its look and puts the selection back as it was before its first click - the drawing's too", async () => {
