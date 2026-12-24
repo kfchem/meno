@@ -11,6 +11,7 @@ import { listed, shuffled } from "./atomOrder.fixtures";
 import { standing, turned } from "./geometries.fixtures";
 import { COORDINATION_BOND, type Molecule } from "./molecule";
 import { AROMATIC_BOND } from "./perception/kekule";
+import { overBonded } from "./perception/overBonded";
 import { writtenApart, writtenOf } from "./writtenForms";
 import { ACID_LENGTHS, ACIDS, asLong, hydrogensOn, ION_LENGTHS, LISTED, MOVED, TWO, writtenAs } from "./writtenForms.fixtures";
 
@@ -172,6 +173,57 @@ describe("a hydrogen that is not listed, or a charge that is not written", () =>
   ])("%s: an ion whatever its lengths, its charge not written, every hydrogen listed", (_, one, other) => {
     const m = standing(one);
     expect(orderedAs(bare(m))(bare(writtenAs(m, other)))).toEqual({ order: own(m.atoms.length) });
+  });
+
+  describe("a bond too many, as the core's rule has it (./perception/overBonded)", () => {
+    const over = (m: Molecule) => [...overBonded(m.atoms, m.bonds.map((b) => (b.order === COORDINATION_BOND ? { a: b.a1, b: b.a2, order: 1, coordination: true } : { a: b.a1, b: b.a2, order: b.order }))).keys()].map((i) => m.atoms[i].el);
+    const past = (m: Molecule) => writtenOf(m).past.flatMap((p, i) => (p ? [m.atoms[i].el] : []));
+
+    it("the same atoms, of ions and acids whose charge is written or not", () => {
+      for (const smiles of [...MOVED.flatMap(([, one, other]) => [one, other]), ...ACIDS.map(([, x]) => x), "C[O+](C)C", "CN=[N+]=[N-]", "F[B-](F)(F)F", "F[P-](F)(F)(F)(F)F", "CC(C)=[Br+]", "C[I+]C"])
+        for (const m of [standing(smiles), bare(standing(smiles))]) expect([smiles, past(m)]).toEqual([smiles, over(m)]);
+      expect(past(bare(standing("CC(N)=[NH2+]")))).toEqual(["N"]);
+    });
+
+    it("but for an N and a B that share the N's pair: none too many there, and N(+)-B(-) here, a plain line or a coordination bond", () => {
+      const m = bare(standing("C[N+](C)(C)[BH3-]"));
+      const lent = { ...m, bonds: m.bonds.map((b) => (m.atoms[b.a2].el === "B" ? { ...b, order: COORDINATION_BOND } : b)) };
+      expect(lent.bonds.filter((b) => b.order === COORDINATION_BOND)).toHaveLength(1);
+      for (const x of [m, lent]) expect([over(x), past(x)]).toEqual([[], ["N", "B"]]);
+    });
+
+    it("hydrogens a file states are among them, by a count or by a valence set, and no pair lent is", () => {
+      const m = hydrogensOn(standing("CC(N)=[NH2+]"), () => false);
+      expect(past(bare(m))).toEqual([]);
+      const stated = (by: (order: number) => object): Molecule => ({ ...m, atoms: bare(m).atoms.map((a, i) => (a.el === "N" ? { ...a, ...by(m.bonds.find((b) => b.a2 === i)!.order) } : a)) });
+      expect(writtenOf(stated(() => ({ hCount: 2 }))).past).toEqual([false, false, false, true]);
+      expect(writtenOf(stated((order) => ({ valence: order + 2 }))).past).toEqual([false, false, false, true]);
+      // (dimethylamine on a borane by a coordination bond, a valence of three set on its N: its two carbons and an H, and the pair)
+      const amine = hydrogensOn(bare(standing("C[NH+](C)[BH3-]")), () => false);
+      const set = { atoms: amine.atoms.map((a) => (a.el === "N" ? { ...a, valence: 3 } : a)), bonds: amine.bonds.map((b) => (amine.atoms[b.a2].el === "B" ? { ...b, order: COORDINATION_BOND } : b)) };
+      expect([past({ ...set, atoms: amine.atoms }), past(set)]).toEqual([[], ["N"]]);
+    });
+
+    const unpairedN = (m: Molecule): Molecule => ({ ...m, atoms: m.atoms.map((a) => (a.el === "N" ? { ...a, radical: "doublet" as const } : a)) });
+    it.each([
+      ["an amidine with a borane on one N, the charge at that N or at the other", "C[N+]([BH3-])=CN(C)C", "CN([BH3-])C=[N+](C)C"],
+      ["an aminoborane, its N-B written single or double", "CN(C)B(C)C", "C[N+](C)=[B-](C)C"],
+      ["a carbon cation with a Br on it, or its C=Br", "C[C+](C)Br", "CC(C)=[Br+]"],
+      ["a radical cation, its unpaired electron at its N and its charge there or at the carbon", "CC(C)=[N+]C", "C[C+](C)[N]C"],
+    ])("%s: one, no charge written, whatever its lengths", (name, one, other) => {
+      const m = standing(one);
+      const [f, o] = [m, writtenAs(m, other)].map((x) => bare(name.includes("radical") ? unpairedN(x) : x));
+      expect(otherwise(f, o, own(m.atoms.length)).length).toBeGreaterThan(0);
+      for (const [x, y] of [[f, o], [o, f]]) expect(orderedAs(x)(y)).toEqual({ order: own(m.atoms.length) });
+    });
+
+    it("acetamidinium, its hydrogens not listed but stated, no charge written, in a rough geometry: an ion for sure", () => {
+      const m = hydrogensOn(standing("CC(N)=[NH2+]"), () => false);
+      const [f, o] = [m, writtenAs(m, "[C]C(=[N+])[N]")].map((x) => bare(x));
+      const stated = (x: Molecule): Molecule => ({ ...x, atoms: x.atoms.map((a) => (a.el === "N" ? { ...a, hCount: 2 } : a)) });
+      expect(orderedAs(stated(f))(stated(o))).toEqual({ order: [0, 1, 2, 3] });
+      expect(orderedAs(f)(o)).toEqual({ order: [0, 1, 3, 2] });
+    });
   });
 
   it("as much charge in both, written or not: a diamine and its diiminium, two electrons apart, are two", () => {

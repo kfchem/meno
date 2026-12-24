@@ -935,9 +935,11 @@ docs/STRUCTURE-STEPS.md, *Atom map*), and what the page calls for the same:
   and more apart, so its C=O stays on the C=O, an amide is not its imidic acid,
   and 2-pyridone not 2-hydroxypyridine. Where the lengths do not say - a rough
   geometry, a C=O as long as a C-OH - the bonds stay as they are written. An N
-  of four bonds or an O of three, and a carbon that lacks one bond where the
-  carbons' hydrogens are listed, has a charge for sure, and is asked for no
-  length. As much charge is in both, written or not: a quinone is not its
+  of four bonds or an O of three - any atom with a bond too many, by the rule
+  that marks one on the page (`perception/overBonded.ts`), hydrogens and
+  unpaired electrons a file states counted -, and a carbon that lacks one bond
+  where the carbons' hydrogens are listed, has a charge for sure, and is asked
+  for no length. As much charge is in both, written or not: a quinone is not its
   hydroquinone. (What nothing in the record tells is not known: an acid whose
   O-H hydrogen is not listed and whose two C-O are both of an ion's length, as
   a disordered crystal gives them, is taken for the ion.)

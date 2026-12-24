@@ -10,7 +10,8 @@
  *   nitro group's, a sulfonate's, an amidinium's nitrogens, the two ends of
  *   an allyl anion or of acetylacetonate change so.
  * - **A charge that is not written**: an atom with a bond too many for the
- *   charge it is written with has one (an amidinium's N of four bonds), and
+ *   charge it is written with has one (an amidinium's N of four bonds; the
+ *   core says which, ./perception/overBonded), and
  *   so has a carbon that lacks a bond where the carbons' hydrogens are
  *   listed. Any other that lacks a bond has a charge that is not written or
  *   a hydrogen that is not listed, and its bonds are the same: acetate, every
@@ -38,11 +39,12 @@
  * A metal's bonds, and those of the atoms on it, are written in many ways
  * that say nothing of its electrons: they are not asked.
  */
-import { COORDINATION_BOND, implicitHydrogens, valencesAt, type Molecule } from "./molecule";
+import { COORDINATION_BOND, implicitHydrogens, mostBonds, setValenceOrder, valencesAt, type Molecule } from "./molecule";
 import { orderFromLength } from "./ordersFromGeometry";
 import { huckelBonds } from "./perception/aromatic";
 import { metal } from "./perception/elements";
 import { AROMATIC_BOND, valenceOrders } from "./perception/kekule";
+import { overBonded } from "./perception/overBonded";
 
 /** A bond of a large ring is another bond, and not the same written otherwise, where it is longer or shorter by more than this, in angstroms. */
 const ANOTHER_BOND = 0.08;
@@ -61,6 +63,8 @@ export type Written = {
   sum: number[];
   /** How many bonds it lacks for the charge it is written with: hydrogens that are not listed, or a charge that is not written. */
   lacks: number[];
+  /** Which atoms have a bond too many for the charge they are written with (`pastValence`): a charge that is not written. */
+  past: boolean[];
   near: Map<number, number>[];
   /** A metal, or an atom on one: not asked. */
   onMetal: boolean[];
@@ -98,6 +102,7 @@ export function writtenOf(m: Pick<Molecule, "atoms" | "bonds">): Written {
     unpaired: m.atoms.map((a) => (a.radical ? UNPAIRED[a.radical] : 0)),
     sum,
     lacks,
+    past: pastValence(m, bonds, sum),
     near,
     onMetal: near.map((x, i) => metal.has(el[i]) || [...x.keys()].some((y) => metal.has(el[y]))),
     whole,
@@ -107,11 +112,24 @@ export function writtenOf(m: Pick<Molecule, "atoms" | "bonds">): Written {
   };
 }
 
-/** Whether an atom written so has one bond too many for its charge. */
-const tooMany = (w: Written, i: number): boolean => (w.el[i] === "N" && w.sum[i] > 3 + w.charge[i]) || (w.el[i] === "O" && w.sum[i] > 2 + w.charge[i]);
+/**
+ * Which atoms have more bonds than they take at the charge and the unpaired electrons they are written with, hydrogens a file states among
+ * them: the core's rule (./perception/overBonded) - and besides, by the same table, an N and a B that have as many by the pair the one
+ * lends the other. That rule rightly marks neither of an amine-borane's; their bonds, counted, say N(+)-B(-) all the same, and an
+ * amidine's N with a borane on it gives its charge up as its double bond goes to the other N.
+ */
+function pastValence(m: Pick<Molecule, "atoms" | "bonds">, bonds: readonly { a: number; b: number; order: number }[], sum: readonly number[]): boolean[] {
+  const drawn = bonds.map((b, i) => (m.bonds[i].order === COORDINATION_BOND ? { ...b, coordination: true } : b));
+  // (a valence a file sets: the hydrogens are what its bonds leave of it)
+  const left = m.atoms.map((a) => a.valence ?? 0);
+  for (const b of drawn) for (const end of [b.a, b.b]) left[end] -= setValenceOrder(b, m.atoms[end].el);
+  const atoms = m.atoms.map((a, i) => ({ el: a.el, charge: a.charge, radical: a.radical, hs: a.hCount ?? Math.max(0, left[i]) }));
+  const over = overBonded(atoms, drawn);
+  return atoms.map((a, i) => over.has(i) || sum[i] + a.hs > (mostBonds(a.el, a.charge, a.radical) ?? Infinity));
+}
 
 /** Whether an atom written with this sum of bonds' orders lacks one, or has one too many, for its charge. */
-const offValence = (w: Written, i: number): boolean => w.lacks[i] > 0 || tooMany(w, i);
+const offValence = (w: Written, i: number): boolean => w.lacks[i] > 0 || w.past[i];
 
 /** Whether `f`'s atom `a` and `o`'s atom `x`, one atom, can be written so in two forms of one structure: `said`, its charge or unpaired electrons change with its bonds; `unsaid`, a charge that is not written does - or a hydrogen that is not listed (`open`). */
 function changeAt(f: Written, o: Written, a: number, x: number): "none" | "said" | "unsaid" | "another" {
@@ -124,7 +142,7 @@ function changeAt(f: Written, o: Written, a: number, x: number): "none" | "said"
 }
 
 /** Whether an atom that changes `unsaid` may have a hydrogen that is not listed, and not a charge: none where it has a bond too many in one of the two, nor a carbon where the carbons' hydrogens are listed. */
-const open = (f: Written, o: Written, a: number, x: number): boolean => !tooMany(f, a) && !tooMany(o, x) && !(f.el[a] === "C" && f.whole && o.whole);
+const open = (f: Written, o: Written, a: number, x: number): boolean => !f.past[a] && !o.past[x] && !(f.el[a] === "C" && f.whole && o.whole);
 
 /** Whether `f`'s atom `a` can be `o`'s atom `x` as each is written, their neighbours not asked. */
 export const oneAtom = (f: Written, o: Written, a: number, x: number): boolean => changeAt(f, o, a, x) !== "another";
@@ -208,9 +226,9 @@ function asMuch(f: Written, o: Written, order: readonly number[], how: readonly 
     const more = o.sum[x] - f.sum[a];
     const [valence] = valencesAt(f.el[a]);
     // (a bond more is a charge more, at an O, an N, a sulfide's S; past the element's own valence and one, a charge less - a
-    //  sulfoxide's S=O of its S(+)-O(-); at a carbon, a cation's or an anion's, either, and the same at all)
+    //  sulfoxide's S=O of its S(+)-O(-) -, and at a B; at a carbon, a cation's or an anion's, either, and the same at all)
     if (valence === 4) carbons += more;
-    else charge += Math.max(f.sum[a], o.sum[x]) > valence + 1 ? -more : more;
+    else charge += f.el[a] === "B" || Math.max(f.sum[a], o.sum[x]) > valence + 1 ? -more : more;
   }
   return !unpaired && Math.abs(charge) === Math.abs(carbons);
 }
