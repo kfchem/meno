@@ -42,11 +42,17 @@ The same holds for the exchange as it is saved and opened again.
   (`conversation/replyStretches`). They matter between two lines of three
   backticks, neither of which is shown, and in two lines or more, one
   under the other, whose words stand two spaces or more apart, or a tab,
-  or which are a table's rows drawn with bars. Two spaces after a
-  sentence, or after a list item's mark, are none of a column's, and prose
-  is set as ever. In the column a line too long for it is read by moving
-  it sideways, never broken, and what is copied has its spaces; the card,
-  which is not moved sideways, starts such a line anew.
+  or which are a table's rows drawn with bars. A line that begins with
+  three backticks and holds more of them is words in code, shown as any
+  line, and says nothing of those after it. Two spaces after a sentence,
+  or after a list item's mark, are none of a column's, and prose is set as
+  ever. While a reply comes, its last line keeps the form of the line above
+  it till it is whole, and one begun with a bar is taken for a table's row,
+  so that no line goes to and fro between the two: a table's first line
+  alone is set anew, as its second begins. In the column a line too long
+  for it is read by moving it sideways, never broken, and what is copied
+  has its spaces; the card, which is not moved sideways, starts such a line
+  anew.
 - **Its card is scrolled without the wheel**, which on the page always
   zooms and moves the view, over the card as anywhere:
   - a track on its right edge, as thin as a hairline at rest and wider
@@ -152,8 +158,9 @@ The same holds for the exchange as it is saved and opened again.
   the card in Meno's warning colour. The person sets it, and it is never
   set for them. Its model is told of the page wherever a frame's is told
   of its frame: what each tool does, a refusal, an answer no longer sent
-  again, a look and the column's own words (`conversation/wholePage`). It
-  has no edge to keep inside, and is not told that it has.
+  again and a look (`conversation/wholePage`). It has no edge to keep
+  inside, and is not told that it has. The column's own words, of what it
+  read and looked at, say the page as well (`conversation/said`).
 - **Notes for a conversation are text sheets inside its frame**, under the
   same rule. Stage 1 keeps nothing across conversations or workspaces.
 
@@ -1598,11 +1605,16 @@ gliding to its end as it grows - so that a long reply never holds up the
 drawing, and nothing jumps. Should the plugin fail, or its connection
 break, as the words come, what came is kept as its words and the
 conversation says plainly that the reply broke off, and why. Its tools and what the plugin keeps come with its answer, and
-nothing it says is kept till then. *Stop* lets go of the request there and
-then, however long it has been silent: the worker on it is stopped as
-taken back by the person, so that its notice at the window's foot goes at
-once, as no failure, and another conversation's request waiting behind it
-is still answered, by a worker started afresh. What the plugin answers is read strictly:
+nothing it says is kept till then. *Stop* lets go of a request that has
+gone to the worker, however long the model has been silent: the worker on
+it is stopped as taken back by the person, so that its notice at the
+window's foot goes at once, as no failure, and another conversation's
+request waiting behind it is still answered, by a worker started afresh.
+Pressed at another moment it ends the turn before its next request, and no
+sooner: while the plugin still starts, the message goes out all the same,
+and what its reply calls is carried out; and while the calls of a reply are
+carried out, those left of them are too, but that one waiting on a program
+lets it go. What the plugin answers is read strictly:
 its words, plain text, and the tools it calls, each by name with its
 arguments - or its error; anything else is refused, never guessed at
 (conversation/modelConnection `replyOf`). With them, what the plugin keeps
