@@ -197,8 +197,8 @@ export function measurePictureMarks(m: Carried3D, style: Style3D, eye?: Eye): Me
   };
   const n = m.atoms.length;
   // (none of an atom its look leaves out - hydrogens on carbon, where it
-  // hides them - as the canvas draws none: Molecule3DView)
-  const hidden = solid.hidden[look];
+  // hides them - as the canvas draws none: Molecule3DView. A backbone atom its ribbon goes along is seen on it)
+  const hidden = solid.unseen[look];
   // (the screen's way round: y down)
   const down = (p: { x: number; y: number }) => ({ x: p.x, y: -p.y });
   const made = measures

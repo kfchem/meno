@@ -1,9 +1,9 @@
 /**
  * What a conversation puts and sets of the marks on a drawing (docs/CONVERSATIONS.md, *Arrows, words, numbers and colours*): an arrow
- * between atoms and an electron arrow put between things named; words put on the page, over or under a reaction arrow, or under a
+ * between atoms and an electron arrow put between things named; an orbital put on an atom or a bond, or at a place; words put on the page, over or under a reaction arrow, or under a
  * structure as its own; a scheme's compounds numbered; and, set where it is, a colour, a highlight, a reaction arrow's form, an
  * arrow's heads and line, words written anew. Each ends in the call a person's own gesture, menu or card ends in - `addLink`,
- * `addPush`, `addCaption`, `numberCompounds`, `colourTogether`, `colourParts`, `setArrowForm`, `updateLink`, `updatePush`,
+ * `addPush`, `putOrbital`, `addCaption`, `numberCompounds`, `colourTogether`, `colourParts`, `setArrowForm`, `updateLink`, `updatePush`,
  * `updateCaption` - so that it holds no drawing rule of its own.
  *
  * An arrow between atoms holds no meaning, and none is given or taken: what it says is in the chemist's words, if anywhere. Words
@@ -18,16 +18,18 @@ import { labelSetOf } from "../../../../lib/chem/layout2d";
 import { arrowPoints } from "../../../../lib/chem/reactionScheme";
 import type { ArrowKind } from "../../../../lib/chem/reactionArrow";
 import { readRef, refAtoms, refText, type Ref } from "../../../../lib/chem/reference";
-import { endsTaken, type Relation } from "../../../../lib/chem/relation";
+import { endsTaken, isFree, type Relation } from "../../../../lib/chem/relation";
+import { onBond, turnable, type OrbitalForm } from "../../../../lib/chem/orbitals";
 import { styleOf } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
 import { compoundsNumbered, numberedFrom, schemeArrows } from "../utils/compoundNumbers";
 import { captionBox, type Box } from "../utils/extent";
+import { DRAFT_ORBITAL, freeOrbitalBox, newOrbital, orbitalPut, type OrbitalPut } from "../utils/orbitals";
 import { freePlace, labelBoxes, labelledPart } from "../utils/freePlace";
 import { refPageOf, updateLink as linkUpdated, type LinkPatch } from "../utils/relations";
 import { drawnStructureBox, tiedCaptionOf } from "../utils/tiedCaptions";
 import { clearSpot, frameOf, makeSet, NO_ROOM, planSet, SET_WHAT, taken, type Changed, type Lit, type PageCalls, type Planned, type SetPlan } from "./change";
-import { no, notThere, seenRelations } from "./deleteMoveTurn";
+import { no, notThere, outOfRoom, seenRelations, withArrowsGone } from "./deleteMoveTurn";
 import { inScope, placingFrameOf, seenId, structureHolding, wordsSeen, type InScope, type Scope } from "./scope";
 import { arrowFormSaid, laidRelations, NO_SUCH, relationMiddle, relationSaid, structureRead, wordsColour, type View3D } from "./tools";
 import { makeView3d, planView3d, VIEW_KEYS, type View3DPlan, type ViewKey } from "./view3d";
@@ -35,6 +37,8 @@ import { makeView3d, planView3d, VIEW_KEYS, type View3DPlan, type ViewKey } from
 const LINK_EXAMPLE = '{"what": "arrow between atoms", "from": "atom:3", "to": "atom:11"}';
 const PUSH_EXAMPLE = '{"what": "electron arrow", "from": "bond:7", "to": "atom:3"}';
 const WORDS_EXAMPLE = '{"what": "words", "text": "attack", "at": {"x": 12, "y": 8}}';
+const ORBITAL_EXAMPLE = '{"what": "orbital", "orbital": "p", "on": "atom:3"}';
+const PI_EXAMPLE = '{"what": "orbital", "orbital": "pi", "on": "bond:7"}';
 const NUMBER_EXAMPLE = '{"command": "number", "id": "arrow:2"}';
 
 /** The most letters words put by a conversation hold. */
@@ -116,11 +120,73 @@ export function planPush(page: WorkspaceDocument, scope: Scope, args: Record<str
 /** The arrow put down, as the person draws one: its name, kind and ends, and where its middle is laid. Lit till kept or discarded. */
 export function makeRelation(d: () => WorkspaceDocument, calls: PageCalls, p: RelationPlan): Changed {
   const id = p.kind === "link" ? calls.addLink(p.from, p.to) : calls.addPush(p.from, p.to, !!p.half);
-  const r = d().relations?.find((x) => x.id === id);
-  if (!r) return { ok: false, why: "It could not be drawn" };
+  return drawnNow(d(), id);
+}
+
+/** What a relation just put on the page answers: what it is, by its name, and where its middle is laid - one free on the page, by its place alone. Lit till kept or discarded. */
+function drawnNow(d: WorkspaceDocument, id: number | null): Changed {
+  const r = d.relations?.find((x) => x.id === id);
+  if (id == null || !r) return { ok: false, why: "It could not be drawn" };
   const { ref, ...said } = relationSaid(r);
-  const middle = relationMiddle(d(), id);
+  const middle = isFree(r) ? undefined : relationMiddle(d, id);
   return { ok: true, value: { id: ref, ...said, ...(middle ? { middle } : {}) }, lit: { atoms: [], bonds: [], relations: [id] } };
+}
+
+// ---- put: an orbital ----
+
+/** An orbital put down, planned: which, and where - on an atom or a bond, or at a place of the page. */
+export type OrbitalPlan = { form: OrbitalForm; to: OrbitalPut };
+
+/**
+ * `put` an orbital planned: on an atom or a bond of a structure in scope, as Quick Add's lets it go there - an atom's on an atom, a
+ * bond's on a bond, turned as Meno lays it; at a place given, by itself, exactly there; or, neither given, where there is room. The
+ * way it points, its size and its phases swapped, where they are given. Free on the page, always whole inside the frame - else
+ * refused, nothing put; one on an atom or a bond is held to it as all a change draws is (conversation/reach `leftRoom`).
+ */
+export function planOrbital(page: WorkspaceDocument, scope: Scope, args: Record<string, unknown>): Planned<OrbitalPlan> {
+  const form = args.orbital as OrbitalForm;
+  if (args.on !== undefined && args.at !== undefined) return no("Say one place for the orbital", 'Give "on", an atom or a bond, or "at", a place - or neither, and it goes where there is room', ORBITAL_EXAMPLE);
+  if (args.way !== undefined && !turnable(form, args.on === undefined))
+    return no(form === "s" ? "An s orbital is round: it points no way" : "An orbital on a bond lies along it", 'Leave "way" out', form === "s" ? '{"what": "orbital", "orbital": "s", "on": "atom:3"}' : PI_EXAMPLE);
+  const how = {
+    ...(args.way !== undefined ? { way: args.way as number } : {}),
+    ...(args.size !== undefined ? { size: args.size as number } : {}),
+    ...(args.swapped !== undefined ? { swapped: args.swapped as boolean } : {}),
+  };
+  if (args.on !== undefined) {
+    const example = onBond(form) ? PI_EXAMPLE : ORBITAL_EXAMPLE;
+    const name = str(args.on);
+    const read = readRef(name);
+    if ("problem" in read) return no("Not a name", read.problem, example);
+    const r = read.ref;
+    if (!(onBond(form) ? "bond" in r : "atom" in r && !r.h)) return no(`${/^s(p\d?)?$/.test(form) ? "An" : "A"} ${form} orbital goes on ${onBond(form) ? "a bond" : "an atom"}`, `Name one - not ${name.slice(0, 40)}`, example);
+    const s = inScope(page, scope);
+    const atoms = refAtoms(r, refPageOf(page.model));
+    if (!atoms?.length || atoms.some((a) => structureHolding(s, a) === undefined)) return notThere(name.slice(0, 60), example);
+    return { ok: true, plan: { form, to: { on: r, ...how } } };
+  }
+  /** The box it is drawn in, its middle at a point. */
+  const boxAt = (at: { x: number; y: number }): Box => {
+    const { orbital } = orbitalPut({ model: page.model, relations: page.relations ?? [] }, newOrbital(form, DRAFT_ORBITAL), { at, ...how })!;
+    return isFree(orbital) ? freeOrbitalBox(orbital) : { x0: at.x, y0: at.y, x1: at.x, y1: at.y };
+  };
+  if (args.at === undefined) {
+    const b = boxAt({ x: 0, y: 0 });
+    const spot = clearSpot(page, frameOf(page, scope), b.x1 - b.x0, b.y1 - b.y0);
+    if (!spot.clear) return { ok: false, why: NO_ROOM };
+    return { ok: true, plan: { form, to: { at: { x: spot.at.x - (b.x0 + b.x1) / 2, y: spot.at.y - (b.y0 + b.y1) / 2 }, ...how } } };
+  }
+  const { x, y } = args.at as Record<string, unknown>;
+  const example = '{"what": "orbital", "orbital": "p", "at": {"x": 12, "y": 8}}';
+  if (typeof x !== "number" || typeof y !== "number" || !Number.isFinite(x) || !Number.isFinite(y)) return no("Give the place as two numbers", 'Say "x" and "y" as read gives places', example);
+  const b = boxAt({ x, y });
+  return outOfRoom<OrbitalPlan>(scope, [{ x: b.x0, y: b.y0 }, { x: b.x1, y: b.y1 }], example, "put down") ?? { ok: true, plan: { form, to: { at: { x, y }, ...how } } };
+}
+
+/** The orbital put down, as Quick Add's icon puts one: its name, what it is on or where it lies, and how. Lit till kept or discarded. */
+export function makeOrbital(d: () => WorkspaceDocument, calls: PageCalls, p: OrbitalPlan): Changed {
+  const id = calls.putOrbital(p.form, p.to);
+  return drawnNow(d(), id);
 }
 
 // ---- put: words ----
@@ -329,15 +395,17 @@ export function makeNumber(d: () => WorkspaceDocument, calls: PageCalls, scope: 
 /**
  * What `set` sets of a mark, besides what it sets of an atom, bond or step (conversation/change `SET_WHAT`), and on what: a colour on
  * an atom, a bond, a whole structure, an arrow of any kind and words; a highlight on an atom, a bond or a structure; a reaction
- * arrow's kind and line; an arrow's heads and how they are drawn, and whether its line is dashed; words written anew.
+ * arrow's kind and line; an equilibrium's lengths; an arrow's heads and how they are drawn, and whether its line is dashed; words
+ * written anew.
  */
 export const MARK_ON = {
-  colour: "an atom, a bond, a structure, an arrow or words",
+  colour: "an atom, a bond, a structure, an arrow, an orbital or words",
   highlight: "an atom, a bond or a structure",
   kind: "a reaction arrow",
   heads: "a reaction arrow or an arrow between atoms",
   head: "an arrow between atoms or an electron arrow",
   line: "a reaction arrow",
+  lengths: "an equilibrium arrow",
   dash: "a reaction arrow or an arrow between atoms",
   text: "words",
 } as const;
@@ -345,7 +413,7 @@ export type MarkKey = keyof typeof MARK_ON;
 export const MARK_KEYS = Object.keys(MARK_ON) as MarkKey[];
 
 /** A reaction arrow's kinds, by the words its menu names them in (lowercase): the kind each is - a plain reaction arrow none. */
-export const ARROW_KINDS: Readonly<Record<string, ArrowKind | null>> = { "reaction arrow": null, equilibrium: "equilibrium", retrosynthetic: "retrosynthetic", "no reaction": "noReaction" };
+export const ARROW_KINDS: Readonly<Record<string, ArrowKind | null>> = { "reaction arrow": null, equilibrium: "equilibrium", retrosynthetic: "retrosynthetic", "no reaction": "noReaction", dipole: "dipole" };
 
 /** Which ends of an arrow between atoms have a head, by the words its menu names them in. */
 export const LINK_HEADS: Readonly<Record<string, readonly [boolean, boolean]>> = { "at both ends": [true, true], "at the first end": [true, false], "at the second end": [false, true], none: [false, false] };
@@ -358,6 +426,9 @@ export const HEADS_WORDS = [...new Set([...Object.keys(ARROW_HEADS), ...Object.k
 
 /** How an arrow's head may be drawn: an arrow between atoms' open or filled, an electron arrow's full or a fishhook. */
 export const HEAD_WORDS = ["open", "filled", "full", "fishhook"] as const;
+
+/** Which of an equilibrium's two lines is the longer, by its menu's words. */
+export const ARROW_LENGTHS: Readonly<Record<string, NonNullable<ArrowFormPatch["longer"]>>> = { even: "even", "forward longer": "forward", "backward longer": "backward" };
 
 /** How heavy a reaction arrow's line may be. */
 export const LINE_WORDS = ["thin", "regular", "thick"] as const;
@@ -412,7 +483,7 @@ function namedIn(page: WorkspaceDocument, s: InScope, name: string, example: str
     const caption = wordsSeen(page, s, r.id) ? page.captions?.find((c) => c.id === r.id) : undefined;
     return caption ? { kind: "caption", id: r.id, caption } : gone;
   }
-  return { refused: no("Only an atom, a bond, a structure, an arrow or words are set so", "Name one as read gives it", example) };
+  return { refused: no("Only an atom, a bond, a structure, an arrow, an orbital or words are set so", "Name one as read gives it", example) };
 }
 
 /** A call that works for each key: what a refusal about it ends with. */
@@ -423,13 +494,14 @@ export const MARK_EXAMPLES: Readonly<Record<MarkKey, string>> = {
   heads: '{"command": "set", "id": "relation:5", "heads": "at the second end"}',
   head: '{"command": "set", "id": "relation:5", "head": "filled"}',
   line: '{"command": "set", "id": "arrow:2", "line": "thick"}',
+  lengths: '{"command": "set", "id": "arrow:2", "lengths": "forward longer"}',
   dash: '{"command": "set", "id": "arrow:2", "dash": true}',
   text: '{"command": "set", "id": "caption:4", "text": "NaH, THF"}',
 };
 
 /**
  * A mark's `set` planned: the thing named, in scope, and the one thing set of it, checked as its menu or card offers it - a colour as
- * #rrggbb or "none"; a reaction arrow's kind, heads and line by its menu's words; an arrow between atoms' heads and head; an electron
+ * #rrggbb or "none"; a reaction arrow's kind, heads, lengths and line by its menu's words; an arrow between atoms' heads and head; an electron
  * arrow's head - and refused where it would change nothing.
  */
 export function planMark(page: WorkspaceDocument, scope: Scope, args: Record<string, unknown>, key: MarkKey): Planned<MarkPlan> {
@@ -438,7 +510,7 @@ export function planMark(page: WorkspaceDocument, scope: Scope, args: Record<str
   const s = inScope(page, scope);
   const n = namedIn(page, s, name, example);
   if ("refused" in n) return n.refused;
-  const wrong = () => no<never>(`"${key}" is set on ${MARK_ON[key]}, not on ${KIND_SAID[n.kind]}`, "Name one as read gives it", example);
+  const wrong = () => no<never>(`"${key}" is set on ${MARK_ON[key]}, not on ${n.kind === "relation" && n.relation.kind === "orbital" ? "an orbital" : KIND_SAID[n.kind]}`, "Name one as read gives it", example);
   const already = { ok: false as const, why: `${name.slice(0, 60)} is so already: nothing was changed` };
   if (key === "colour" || key === "highlight") {
     const v = str(args[key]).trim().toLowerCase();
@@ -481,10 +553,14 @@ export function planMark(page: WorkspaceDocument, scope: Scope, args: Record<str
       patch = { kind: ARROW_KINDS[str(v)] };
     } else if (key === "heads") {
       const kind = a.kind ?? null;
-      const offered = kind === "equilibrium" ? ["half", "full"] : kind === "retrosynthetic" ? [] : ["at the end", "at both ends"];
-      if (!offered.length) return no("A retrosynthetic arrow has no heads to choose", "", example);
+      const offered = kind === "equilibrium" ? ["half", "full"] : kind === "retrosynthetic" || kind === "dipole" ? [] : ["at the end", "at both ends"];
+      if (!offered.length) return no(`A ${kind} arrow has no heads to choose`, "", example);
       if (!offered.includes(str(v))) return no(`This arrow's heads are ${offered.map((k) => `"${k}"`).join(" or ")}`, "", `{"command": "set", "id": "${name.slice(0, 40)}", "heads": "${offered[offered.length - 1]}"}`);
       patch = ARROW_HEADS[str(v)];
+    } else if (key === "lengths") {
+      if (a.kind !== "equilibrium") return no("Only an equilibrium's lines have lengths to choose", "", example);
+      if (!Object.prototype.hasOwnProperty.call(ARROW_LENGTHS, str(v))) return no(`An equilibrium's lengths are ${Object.keys(ARROW_LENGTHS).map((k) => `"${k}"`).join(", ")}`, "", example);
+      patch = { longer: ARROW_LENGTHS[str(v)] };
     } else if (key === "line") {
       if (!(LINE_WORDS as readonly string[]).includes(str(v))) return no("A line is thin, regular or thick", "", example);
       patch = { weight: str(v) as (typeof LINE_WORDS)[number] };
@@ -508,7 +584,7 @@ export function planMark(page: WorkspaceDocument, scope: Scope, args: Record<str
     if (linkUpdated(page, n.id, patch) === page) return already;
     return { ok: true, plan: { key: "link", name, id: n.id, patch } };
   }
-  if (n.kind === "relation" && key === "head") {
+  if (n.kind === "relation" && n.relation.kind === "electrons" && key === "head") {
     if (v !== "full" && v !== "fishhook") return no('An electron arrow\'s head is "full" or "fishhook"', "", '{"command": "set", "id": "relation:5", "head": "fishhook"}');
     const half = v === "fishhook";
     if (!!n.relation.shape?.half === half) return already;
@@ -526,7 +602,9 @@ export function makeMark(d: () => WorkspaceDocument, calls: PageCalls, p: MarkPl
       calls.colourTogether(p.parts, p.color);
       if (d() === before) return { ok: false, why: "It could not be coloured" };
       const lit: Lit = { atoms: p.parts.atoms, bonds: p.parts.bonds, ...(p.parts.pushes.length ? { relations: p.parts.pushes } : {}), ...(p.parts.words.length ? { captions: p.parts.words } : {}), ...(p.parts.arrows.length ? { arrows: p.parts.arrows } : {}) };
-      return { ok: true, value: { id: p.name, colour: p.color ?? "none" }, lit };
+      // (an orbital's name is as an arrow's on atoms: which it is, said)
+      const orbital = p.parts.pushes.some((id) => d().relations?.some((r) => r.id === id && r.kind === "orbital"));
+      return { ok: true, value: { id: p.name, ...(orbital ? { kind: "orbital" } : {}), colour: p.color ?? "none" }, lit };
     }
     case "highlight": {
       calls.colourParts({ atoms: p.atoms, bonds: p.bonds }, "highlight", p.color);
@@ -584,7 +662,11 @@ export function planAnySet(page: WorkspaceDocument, scope: Scope, args: Record<s
   return planned.ok ? { ok: true, plan: { what: "mark", mark: planned.plan } } : planned;
 }
 
-/** `set` made: of a mark, or of an atom, bond or step. */
+/** `set` made: of a mark, or of an atom, bond or step - and, of these, the arrows between atoms that went with an H it left written nowhere. */
 export function makeAnySet(d: () => WorkspaceDocument, calls: PageCalls, scope: Scope, p: AnySetPlan): Changed {
-  return p.what === "mark" ? makeMark(d, calls, p.mark) : p.what === "3d" ? makeView3d(d, calls, p.plan) : makeSet(d, calls, scope, p);
+  if (p.what === "mark") return makeMark(d, calls, p.mark);
+  if (p.what === "3d") return makeView3d(d, calls, p.plan);
+  const before = d();
+  const made = makeSet(d, calls, scope, p);
+  return withArrowsGone(before, d(), scope, made);
 }

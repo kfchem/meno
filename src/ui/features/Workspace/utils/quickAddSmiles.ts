@@ -1,4 +1,4 @@
-import type { EditorState, Model } from "../store/types";
+import type { Drawn, EditorState, Model } from "../store/types";
 import { centredAt } from "./copyPaste";
 import { styleOf } from "../../../../lib/chem/style";
 import { cycleThings, snapToCycles } from "./cycles";
@@ -9,10 +9,12 @@ import { selectedOf } from "../store/slices/selectionSlice";
 import { ringAtPoint } from "./ringBySize";
 import { grownBy, putGrown, RING_STEP } from "./grow";
 import { drawnAfresh, drawnModel, PLACED } from "../chem/cleanUp";
-import type { GroupTyped } from "../quickAddSmiles";
-import type { Reading } from "../chem/resolve";
+import type { GroupReading, GroupTyped, TemplateReading, TemplateTyped } from "../quickAddSmiles";
+import { orbitalEnds } from "./orbitals";
 import type { GroupStructure } from "../../../../lib/chem/ligands";
 import type { FieldAim } from "./fieldAim";
+import { useAppSettings } from "../../../../lib/settings/appSettings";
+import { templateDrawing, templateFormula, templateNamed } from "./templates";
 
 /**
  * A SMILES read put down where Quick Add was opened (`asked`, the Quick Add
@@ -98,7 +100,7 @@ function placedAt(st: EditorState, at: { x: number; y: number }, drawn: Model, s
 }
 
 /** Where `drawn` goes, put down centred at `at` (`placedAt`), and the box it goes to where that is not `at` - nothing put down. */
-function placeFor(st: EditorState, at: { x: number; y: number }, drawn: Model): { placed: Model; shown: { x0: number; y0: number; x1: number; y1: number } | null } {
+function placeFor<D extends Drawn>(st: EditorState, at: { x: number; y: number }, drawn: D): { placed: D; shown: { x0: number; y0: number; x1: number; y1: number } | null } {
   const style = styleOf(st.docStyle);
   let placed = centredAt(drawn, at);
   const [thing] = st.cycles.length ? cycleThings(placed, [], style) : [];
@@ -155,6 +157,9 @@ export function layRing(n: number, docStyle: EditorState["docStyle"]): Promise<M
   return laying;
 }
 
+/** Why a bond's orbital typed is not put on the atom the field is aimed at. */
+const ON_A_BOND = "goes on a bond: point at one, or select it";
+
 /** What Quick Add's field is aimed at (./fieldAim): as Space pressed twice found it, else the point Quick Add was opened at. */
 function aimOf(asked: NonNullable<EditorState["quickAdd"]>): FieldAim {
   return asked.aim ?? { at: asked.at };
@@ -166,8 +171,9 @@ function aimOf(asked: NonNullable<EditorState["quickAdd"]>): FieldAim {
  * (`ONLY_RINGS_FUSE`); on an atom, or a ring on a bond, an atom drawn already that a new bond of it goes to with no room for it
  * (./ringBySize `joinRefused`). Nothing is refused at a point: it is drawn on its own.
  */
-export function groupRefused(st: EditorState, asked: NonNullable<EditorState["quickAdd"]>, r: Reading): string | null {
+export function groupRefused(st: EditorState, asked: NonNullable<EditorState["quickAdd"]>, r: GroupReading): string | null {
   const aim = aimOf(asked);
+  if (r.as === "orbital") return orbitalEnds(st, aim, r.form).length || "at" in aim ? null : ON_A_BOND;
   if ("at" in aim) return null;
   const grown = grownBy(st.model, aim, r);
   return grown && !grown.ok ? grown.why : null;
@@ -182,10 +188,22 @@ export function groupRefused(st: EditorState, asked: NonNullable<EditorState["qu
  * off, as a SMILES read is. Unless that Quick Add has gone, as a SMILES read is (`putDownSmiles`), or it is refused: then nothing is
  * drawn, and the field stays, its chip saying why (`groupRefused`). Whether it was drawn, or will be.
  */
-export function putDownGroup(store: { getState(): EditorState }, asked: EditorState["quickAdd"], r: Reading): boolean {
+export function putDownGroup(store: { getState(): EditorState }, asked: EditorState["quickAdd"], r: GroupReading): boolean {
   const st = store.getState();
   if (!asked || st.quickAdd !== asked || r.as === "element") return false;
   const aim = aimOf(asked);
+  if (r.as === "orbital") {
+    const on = orbitalEnds(st, aim, r.form);
+    if (!on.length && !("at" in aim)) return false;
+    st.setQuickAdd(null);
+    // (at a point, with nothing selected to go on: there, free on the page - selected, as any other thing put down)
+    if (on.length || !("at" in aim)) st.addOrbitals(r.form, on);
+    else {
+      const id = st.putOrbital(r.form, { at: aim.at });
+      if (id != null) st.selectAlone("push", id);
+    }
+    return true;
+  }
   if ("at" in aim) {
     st.setQuickAdd(null);
     // (put down as a SMILES read is: at the point aimed at, else where Quick Add puts what it draws, never over what is there)
@@ -225,6 +243,43 @@ export function groupTyped(store: { getState(): EditorState }, asked: NonNullabl
     on: "atom" in aim ? "atom" : "bond" in aim ? "bond" : "point",
     draw: (r) => void putDownGroup(store, asked, r),
     refused: (r) => groupRefused(store.getState(), asked, r),
+  };
+}
+
+/** The name of the step to undo a template put down makes. */
+export const TEMPLATE_STEP = "draw template";
+
+/**
+ * The template `r` typed by its name in Quick Add's field put down exactly as it was laid (./templates `templateDrawing`), selected, as
+ * one step to undo: whole, on its own, whatever the field is aimed at - at the point aimed at, else where Quick Add puts what it
+ * draws - never over what is there, and brought into view where it went further off, as a SMILES read is. Unless that Quick Add has
+ * gone (`putDownSmiles`), or the template has. Whether it was put down.
+ */
+export function putDownTemplate(store: { getState(): EditorState }, asked: EditorState["quickAdd"], r: TemplateReading): boolean {
+  const st = store.getState();
+  if (!asked || st.quickAdd !== asked) return false;
+  const kept = useAppSettings.getState().templates.find((t) => t.id === r.id);
+  const drawing = kept ? templateDrawing(kept) : null;
+  if (!drawing) return false;
+  const aim = aimOf(asked);
+  st.setQuickAdd(null);
+  const { placed, shown } = placeFor(st, "at" in aim ? aim.at : asked.at, drawing);
+  // (converted to this page's style where it was saved in another, as a paste is)
+  st.pasteModel(placed, TEMPLATE_STEP);
+  if (shown) st.requestShow(shown);
+  return true;
+}
+
+/** What Quick Add's field does with a template's name typed in it (../quickAddSmiles `TemplateTyped`), for the Quick Add it is typed in (`asked`): read among those Settings keeps that read, and put down on Enter (`putDownTemplate`). */
+export function templateTyped(store: { getState(): EditorState }, asked: NonNullable<EditorState["quickAdd"]>): TemplateTyped {
+  return {
+    read: (text) => {
+      const named = templateNamed(text);
+      const drawing = named ? templateDrawing(named.template) : null;
+      if (!named || !drawing) return null;
+      return { reading: { typed: text, as: "template", id: named.template.id, name: named.template.name, formula: templateFormula(drawing) }, exact: named.exact };
+    },
+    draw: (r) => void putDownTemplate(store, asked, r),
   };
 }
 

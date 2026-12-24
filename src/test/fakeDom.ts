@@ -91,6 +91,8 @@ export class FakeNode {
   }
   addEventListener(): void {}
   removeEventListener(): void {}
+  // (a field given the focus as it is put in: nothing here has it)
+  focus(): void {}
   contains(other: FakeNode | null): boolean {
     for (let n = other; n; n = n.parentNode) if (n === this) return true;
     return false;
