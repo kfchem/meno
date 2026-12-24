@@ -158,6 +158,20 @@ describe("whether two sequences are more alike than chance makes them", () => {
   });
 
   it("not by a tag both carry, unless it is most of the one; and by a part alike in a longer chain", () => {
+    // (one stretch near both ends of short chains; what a protease leaves, and a tag at the other end; tags of which one residue differs)
+    const behind = (seed: number, n: number, one: string, other = one, end = "") => {
+      const next = numbers(seed);
+      return asked("protein", one + drawn(next, n, LETTERS) + end, other + drawn(next, n, LETTERS) + end);
+    };
+    expect([behind(22, 10, TAG), behind(23, 10, TAG)]).toEqual(["ends", "ends"]);
+    for (const seed of [10, 41]) expect(behind(seed, 12, "GPLGS", "GPLGS", "WSHPQFEK"), `${seed}`).toBeNull();
+    for (const seed of [10, 100]) expect(behind(seed, 15, TAG, TAG.replace("SSGL", "SAGL")), `${seed}`).toBe("ends");
+    // (but analogues, a few residues of which differ, are related all the same)
+    for (const [seed, n, kept] of [[2, 20, 0.8], [7, 20, 0.8], [6, 14, 0.9], [8, 36, 0.85], [23, 36, 0.85]] as const) {
+      const next = numbers(seed);
+      const a = drawn(next, n, LETTERS);
+      expect(asked("protein", a, kin(next, a, kept)), `${seed} ${n}`).toBe("sure");
+    }
     for (const n of [30, 60]) expect(share(20, (next) => answered("protein", TAG + drawn(next, n, LETTERS), TAG + drawn(next, n, LETTERS)), "sure", "repeats"), `${n}`).toBeLessThanOrEqual(0.05);
     // (nor by one at each end)
     for (const n of [10, 30, 60]) expect(share(20, (next) => answered("protein", `MDYKDDDDKGS${drawn(next, n, LETTERS)}LEVLFQGPLEHHHHHH`, `MDYKDDDDKGS${drawn(next, n, LETTERS)}LEVLFQGPLEHHHHHH`), "sure", "repeats"), `${n}`).toBeLessThanOrEqual(0.05);

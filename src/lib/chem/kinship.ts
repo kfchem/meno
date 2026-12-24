@@ -21,7 +21,7 @@
  * - **Nor by a tag**: a stretch in common at an end of both chains, or one at each end, is put aside as well (`taggedAlike`), and what is
  *   left, where it does not repeat and is too short between two tags to be shuffled, is asked place by place; and where one stretch
  *   anywhere gives half of the score or more, of `STRETCH_FROM` residues to `STRETCH`, and is less than half of the shorter chain, the rest
- *   must be more alike than chance too.
+ *   must be more alike than chance too. Of two peptides nearly throughout the same none is taken for a tag (`ANALOGUES`).
  * - **One chain in two entries**, a few of its residues changed or unseen (`NEARLY`): more of the same than places of one phase have by
  *   chance. That goes for a repeat as well: a coiled coil on its own mutant is one.
  * - **Short chains** have too few residues to shuffle: of those there must be more the same, place by place, than two unrelated chains have,
@@ -49,8 +49,22 @@ const NUCLEOTIDES_SHUFFLED_FROM = 20;
 /** The lengths from which, and under which, one stretch in common cannot alone make two chains alike, unless it is half of the shorter: a purification tag is six histidines at the least, and with a protease's site and a linker up to about thirty residues. */
 const STRETCH_FROM = 6;
 const STRETCH = 35;
+/** At the very end of both, five are enough: what a protease leaves of its site (GPLGS). With a tag of eight at the other end 9.7 in 100 pairs of unrelated peptides of twelve are sure without this, 0.1 with it. */
+const CLEFT = 5;
+/**
+ * Peptides of which so much is the same are analogues of each other, and none of it is taken for a tag. Of peptides of 12 to 29 residues with 85 in 100
+ * kept, 86 to 96 in 100 pairs are sure so, and 66 to 71 without. A tag of eight and its like at the other end, eleven, leave 1.8 in 100
+ * unrelated pairs of eight residues sure, any one tag of 6 to 13 at most 0.3.
+ */
+const ANALOGUES = 0.8;
 /** Such a stretch is at an end with so few residues before it, or after. */
 const NEAR_AN_END = 10;
+/**
+ * A residue that differs ends such a stretch, unless more than so many are the same on either side of it. By three, relatives of 36 residues are taken for
+ * tags too often: with 85 in 100 of these the same 74 in 100 are sure of each other, by six 83. By eight, tags of 21 to 32 residues that differ
+ * in one leave up to 4.4 in 100 pairs of unrelated peptides behind them sure, by six 1.0.
+ */
+const ANOTHER = 6;
 /** Tags at both ends together: the most an expression vector in common use gives is 34 residues before a protein and 13 after it. */
 const BOTH_ENDS = 50;
 /** How many orders are drawn of each kind; and the first so many, after which what is plain either way is not drawn further. */
@@ -67,12 +81,18 @@ const ELEVENS = 11;
 const HOLDS = 28;
 /**
  * Where a chain repeats itself, a third as often as `BY_CHANCE`: a repeat leaves fewer residues to change places, and what they give is less sure to be
- * all that chance does. By one in a hundred 5 of 96 unrelated pairs of chains with an elastin's fives behind another part pass, and 5 of 200 with a
- * row of small domains there; by a third of that 1 of 307 and none. Of relatives of 70 residues, seven in ten of them kept, a coil's pass in 95
- * of 100 by either, and by a tenth in 83. Not for chains under two windows, few of whose relatives would.
+ * all that chance does. By one in a hundred 5 of 96 unrelated pairs of chains with an elastin's fives behind another part pass, by a third of that
+ * 2 of 342. Of a coil of 70 residues, relatives of which seven in ten are kept pass 92, 90 and, by a tenth, 83 times in 100. Not for chains under
+ * two windows, few of whose relatives would.
  */
 const BY_ITS_REPEATS = BY_CHANCE / 3;
-/** So long is a small domain that repeats: the shortest in common, a leucine-rich one, has 20 residues and more. It is not marked (./repeatedStretches), and in short chains is held to the same. */
+/**
+ * A tenth as often, where what repeats is a small domain: the shortest in common, a leucine-rich one, has 20 residues and more. Of so long a
+ * repeat there are few in a chain, and fewer residues yet to change places. Of pairs of propellers' rows, 42 residues each, behind another part
+ * 6 of 613 pass by a third, and 2 of 500 by a tenth; relatives, four in ten of their residues kept, 97 to 100 and 95 to 99 times in 100. Such a
+ * repeat is not marked (./repeatedStretches), and in short chains is held to the same.
+ */
+const BY_ITS_DOMAINS = BY_CHANCE / 10;
 const LONG_REPEAT = 20;
 /** How often chance may give a chain its own repeat, at the most. One missed makes two chains of it kin, and one too many costs little. */
 const REPEATS_BY_CHANCE = 0.1;
@@ -292,20 +312,22 @@ function denseStretch(a: readonly string[], b: readonly string[], pairs: Alignme
 function taggedAlike(a: readonly string[], b: readonly string[], pairs: Alignment["pairs"]): [boolean[], boolean[]] {
   // (from each pair near the end, as far as the stretch holds the more of the same residues, without a gap)
   const atEnd = (step: 1 | -1): Alignment["pairs"] => {
-    const [those, last] = step === 1 ? [pairs, null] : [[...pairs].reverse(), [a.length - 1, b.length - 1]];
-    const inside = ([i, j]: readonly [number, number]) => Math.max(last ? last[0] - i : i, last ? last[1] - j : j);
+    const those = step === 1 ? pairs : [...pairs].reverse();
+    const outside = ([i, j]: readonly [number, number]) => (step === 1 ? Math.max(i, j) : Math.max(a.length - 1 - i, b.length - 1 - j));
     let [most, out]: [number, Alignment["pairs"]] = [0, []];
-    for (let k = 0; k < those.length && inside(those[k]) < NEAR_AN_END; k++) {
+    for (let k = 0; k < those.length && outside(those[k]) < NEAR_AN_END; k++) {
       for (let [to, sum] = [k, 0]; to < those.length && (to === k || (sum > 0 && those[to][0] === those[to - 1][0] + step && those[to][1] === those[to - 1][1] + step)); to++) {
-        sum += a[those[to][0]] === b[those[to][1]] ? 1 : -3;
+        sum += a[those[to][0]] === b[those[to][1]] ? 1 : -ANOTHER;
         if (sum > most) [most, out] = [sum, those.slice(k, to + 1)];
       }
     }
-    return out.length >= STRETCH_FROM && out.length < STRETCH ? out : [];
+    const least = out.length && !outside(out[0]) ? CLEFT : STRETCH_FROM;
+    return out.length >= least && out.length < STRETCH ? out : [];
   };
-  const tags = [...atEnd(1), ...atEnd(-1)];
+  // (each pair once: of short chains the one stretch is near both ends)
+  const tags = new Map([...atEnd(1), ...atEnd(-1)]);
   const out: [boolean[], boolean[]] = [a.map(() => false), b.map(() => false)];
-  if (tags.length < BOTH_ENDS && tags.length <= Math.min(a.length, b.length) - WHOLE) for (const [i, j] of tags) out[0][i] = out[1][j] = true;
+  if (tags.size < BOTH_ENDS && tags.size <= Math.min(a.length, b.length) - WHOLE) for (const [i, j] of tags) out[0][i] = out[1][j] = true;
   return out;
 }
 
@@ -404,7 +426,7 @@ function alike(kind: ChainKind, { a, b, pairs, score: reached }: Aligned, among:
   const most = plain || short ? BY_CHANCE : BY_ITS_REPEATS;
   if (!rarer(most, [[byWindow, byWindow], ...(kind === "protein" ? [greasy] : []), ...always.map((p) => [inPhase(p), inPhase(p)]), [() => 0, () => 0]].map(inOrder))) return null;
   if (kind === "nucleic" && !rarer(most, [inRuns])) return null;
-  return rarer(kind === "protein" && own.some(([period]) => period >= LONG_REPEAT) ? BY_ITS_REPEATS : most, [...periods.map((p) => [inPhase(p), inPhase(p)]), ...partly].map(inOrder)) ? "sure" : "repeats";
+  return rarer(kind === "protein" && own.some(([period]) => period >= LONG_REPEAT) ? BY_ITS_DOMAINS : most, [...periods.map((p) => [inPhase(p), inPhase(p)]), ...partly].map(inOrder)) ? "sure" : "repeats";
 }
 
 /** In how many ways the gaps in a pairing can be set: each at any pair, as long as it is or less, in either chain. */
@@ -474,6 +496,9 @@ export function akin(kind: ChainKind, first: readonly string[], second: readonly
   const either = shorter < SHUFFLED_FROM || kind === "nucleic" ? tags.map((some, side) => some.map((x, i) => x || repeats[side][i].period > 0)) : tags;
   const beside = alikeWithout(either, !repeating);
   if (beside === "sure") return "sure";
+  // (two peptides nearly throughout the same: what they have in common at an end is no tag)
+  const analogues = kind === "protein" && shorter < SHUFFLED_FROM && n >= NEARLY * shorter && by.identical >= ANALOGUES * n;
+  if (analogues && alikeWithout(repeats.map((x) => x.map(({ period }) => period > 0)), false) === "sure") return "sure";
   // (what lies between two ends that are alike and does not repeat has one place to be laid at, but for gaps)
   const between = pairs.filter(([i, j]) => !tags[0][i] && !repeats[0][i].period && !repeats[1][j].period);
   if (tags[0].includes(true) && waysOfGaps(between) * chanceAtPlaces(a, b, between, Math.max(AT_A_PLACE, sameInPhase(kind, a, b))) * compared <= BY_CHANCE) return "sure";
