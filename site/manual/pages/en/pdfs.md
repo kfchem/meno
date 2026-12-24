@@ -25,14 +25,19 @@ Double-click a PDF, or choose *Read* on its right-click menu. It opens in a colu
 - Click the page number to go to a page; double-click it to fit the pages to the column's width.
 - A link in a PDF opens only from its right-click menu, in the column and on the page alike: right-click the link and choose *Open link* for a web or mail address, or *Go to page 3* (with its own page number) for a place in the PDF. A click on a link does what a click elsewhere on the PDF does. To come back from a place gone to, press ⌘[ (Alt+← on Windows) or the mouse's back button.
 - *Fill the workspace* (⇧⌘F, or Ctrl+Shift+F) gives the column the whole window; *Back beside the canvas* puts it back.
+- As the column opens, or its left edge is dragged, the page moves with it: what you saw whole stays whole beside it, made smaller only where it must be. Close the column and the page is back as it was.
 - On a touch screen, a finger drags the pages up and down.
 - *Hide texts* closes the column, and the PDF stays on the page. *Show texts*, on the right-click menu of empty space, opens it again.
 
 A text file or a Markdown text (.txt, .md) dropped on the window is read the same way, under a tab of its own beside the PDFs. Click a tab to show what it holds, and the × on it to stop reading it. A Markdown text is shown formatted. A link in it opens only from its right-click menu, as a PDF's does: right-click the link and choose *Open link* for a web or mail address, or *Go to “Results”* (with the heading's own name) for a heading in the text. A click on a link does what a click elsewhere on the words does. While its tab is chosen, the top of the column has a button marked `</>`, its tip *Show source*: a click shows what the text is written in, and a second click, its tip now *Show formatted*, goes back.
 
+A shell script (.sh, .bash, .slurm, .pbs, .sge, or a text whose first line begins `#!` and names a shell) is shown in colour, with the lines a queue reads (`#SBATCH`, `#PBS`, `#$`) set apart from comments. In a Markdown text a footnote (`[^1]`) is shown as a small raised number, and its note at the foot of the text: right-click the number and choose *Go to note*, and to come back right-click the arrow after the note and choose *Back to the text*.
+
 ## Finding words {#find}
 
 While a PDF is on the page, right-click empty space and choose *Find in PDF…* (⌘F, or Ctrl+F). A field opens at the top of the column: type what to find, and choose *This PDF* or *All PDFs*. Enter goes to the next place it is found, Shift+Enter to the one before, and Escape closes the field.
+
+A text in the column is searched with the same field. Click in the text, then press ⌘F (Ctrl+F); words selected there are put in the field. Case does not count. The places found are marked in the text, and Enter, Shift+Enter and Escape work as for a PDF. A Markdown text shown formatted is searched as it reads.
 
 ## Taking structures out {#structures}
 
@@ -56,6 +61,21 @@ A paper names its compounds by numbers. Rest the pointer on one in the text - a 
 - While Meno reads a PDF’s pages for their numbers, a card in the bottom-right corner of the window says so, as "Reading paper.pdf" and "Page 12 of 40". When it is done, the card says so for a few seconds, with any pages that could not be read, and goes. Right-click the card to close it.
 
 The card comes in the reading column, and on a PDF shown full size on the page once its words are large enough to read.
+
+## All its compounds in one table {#compound-set}
+
+Right-click a PDF and choose *Compounds as a set*. Every structure Meno reads from its figures is put in a set beside the PDF, and the set opens as a table in the reading column: a row for each compound, with its numbers as the PDF prints them, its structure, its SMILES and the pages that draw it. The rows come as the pages are read.
+
+- Click a number or a page to see that place in the PDF.
+- A warning sign before a number says the row is to be checked; rest the pointer on it to see why. Compare the structure with the figure. When it is right, right-click one of its atoms or bonds on the page and choose *Checked against the figure*.
+- Figures that are pictures give no structures. The top of the table says how many there are, as "3 figures are pictures"; rest the pointer on it to see their pages.
+- To take a compound out, delete its structure on the page. It is not put back.
+
+Click rows to choose them (Shift and a click for a run of them, ⌘ or Ctrl and a click for one more). Then, at the top of the table:
+
+- *Put on the page* copies the rows chosen to a set of their own beside this one, in the table's order.
+- *Export…* writes the rows chosen, and *Export all…*, when none is chosen, every row. An *SD file* has a record for each compound, with its structure as it is drawn, its number, its pages, the PDF's name, and why it is still to be checked, if it is.
+- *Copy*, or *Copy all*, puts their numbers, SMILES and pages on the clipboard as text, to paste into a spreadsheet.
 
 ## Figures as pictures {#figures}
 

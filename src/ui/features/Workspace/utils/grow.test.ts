@@ -9,7 +9,7 @@ import { createWorkspaceDocument, GROUP_STEP } from "../document";
 import type { EditorState, Model } from "../store/types";
 import { groupTyped } from "./quickAddSmiles";
 import { enterDoes, fieldReadings, fieldRows } from "../quickAddSmiles";
-import { grow, grownBy, NO_ATOM, NO_BOND, ONLY_RINGS_FUSE, putGrown, RING_STEP, type GrowOn } from "./grow";
+import { grow, grownBy, NO_ATOM, NO_BOND, NO_PLACE, ONLY_RINGS_FUSE, putGrown, RING_STEP, type GrowOn } from "./grow";
 import { ringAtPoint } from "./ringBySize";
 import { identityOfDrawn } from "../chem/identityOf";
 import { drawnFromSmiles } from "./smilesDrawn";
@@ -60,15 +60,15 @@ const isStructure = (drawn: Model, smiles: string) => identityOfDrawn(drawn).tex
  * opened by Space pressed twice there and Enter pressed (`groupTyped`, `fieldReadings`, `enterDoes`); and given to `grow`, its edit
  * made by `putGrown`. Each page after, and its last step's name.
  */
-function bothWays(drawn: (st: St) => GrowOn, text: string) {
-  const field = editor();
+function bothWays(drawn: (st: St) => GrowOn, text: string, page = editor) {
+  const field = page();
   const on = drawn(field.st);
   field.st().setQuickAdd({ at: { x: 10, y: 5 }, x: 100, y: 100, within: { width: 800, height: 600 }, typed: true, aim: on });
   const typed = groupTyped(field.store, field.st().quickAdd!);
   const read = fieldReadings(text, true, typed);
   const does = enterDoes(fieldRows(read.readings, false, read.group), 0, false, read.group);
   if (!read.refused && does === "group") typed.draw(read.group!);
-  const call = editor();
+  const call = page();
   const callOn = drawn(call.st);
   const grown = grow(call.st().model, callOn, text);
   if (grown.ok) putGrown(call.st(), grown.edit);
@@ -157,6 +157,109 @@ describe("grow gives the field's own edit: on a bond, a ring fused on it", () =>
     const grownDown = grow(down.st().model, downOn, "6");
     if (!grownDown.ok || !("ring" in grownDown.edit)) throw new Error("not grown");
     for (const p of grownDown.edit.ring.atoms) expect(p.y).toBeLessThan(0);
+  });
+});
+
+/** A page holding `model` as drawn. */
+function pageHolding(model: Model) {
+  const page = editor();
+  page.doc.reset({ ...page.doc.getState(), model, nextId: 1000 });
+  return page;
+}
+
+/** The atoms of `m` that a path of bonds leads to from `id`, and their bonds: one structure, as drawn. */
+function structureOf(m: Model, id: number): Model {
+  const ids = new Set([id]);
+  for (const a of ids) for (const b of m.bonds) if (b.a === a || b.b === a) ids.add(b.a === a ? b.b : b.a);
+  return { atoms: m.atoms.filter((a) => ids.has(a.id)), bonds: m.bonds.filter((b) => ids.has(b.a)) };
+}
+
+/** How near the two nearest atoms of `m` are, in bond lengths. */
+const nearest = (m: Model) => Math.min(...m.atoms.flatMap((p, i) => m.atoms.slice(i + 1).map((q) => Math.hypot(p.x - q.x, p.y - q.y)))) / L;
+
+describe("a ring fused on the bond of a bay closes on the bay's own atoms, as the sheet of rings goes on", () => {
+  // (each a known answer written by hand: the arene, a ring of six on each of its bonds in turn; how many of them make the compound
+  //  named - the bonds round its bays, or beside its fusion atoms - and by how many new carbons)
+  it.each([
+    ["naphthalene, on a bond next to the middle one: 2,3-dihydro-1H-phenalene", "c1ccc2ccccc2c1", 4, 3, "C1Cc2cccc3cccc(C1)c23"],
+    ["phenanthrene's bay: 4,5-dihydropyrene", "c1ccc2c(c1)ccc1ccccc12", 3, 2, "C1Cc2cccc3ccc4cccc1c4c23"],
+    ["chrysene's two and the bonds beside them: 4,5-dihydrobenzo[a]pyrene", "c1ccc2c(c1)ccc1c2ccc2ccccc21", 6, 2, "C1Cc2cccc3ccc4c5ccccc5cc1c4c23"],
+    ["benzo[c]phenanthrene's, one carbon wide: 6H-benzo[cd]pyrene", "c1ccc2c(c1)ccc1ccc3ccccc3c12", 4, 1, "C1c2cccc3ccc4ccc5cccc1c5c4c23"],
+    ["perylene's: 1,2-dihydrobenzo[ghi]perylene", "c1cc2cccc3c4cccc5cccc(c(c1)c23)c45", 6, 2, "C1Cc2ccc3cccc4c5cccc6ccc1c(c2c34)c65"],
+    ["triphenylene's: 4,5-dihydrobenzo[e]pyrene", "c1ccc2c(c1)c1ccccc1c1ccccc21", 9, 2, "C1Cc2cccc3c4ccccc4c4cccc1c4c23"],
+    ["biphenyl's bond between the rings and those beside it: 9,10-dihydrophenanthrene", "c1ccc(-c2ccccc2)cc1", 5, 2, "C1Cc2ccccc2-c2ccccc12"],
+  ])("%s", (_name, smiles, bonds, fresh, product) => {
+    const m = drawnFromSmiles(smiles);
+    const made = m.bonds.filter((b) => {
+      const { st } = pageHolding(m);
+      const grown = grow(m, { bond: b.id }, "6");
+      if (!grown.ok || !("ring" in grown.edit) || grown.edit.ring.atoms.length !== fresh) return false;
+      putGrown(st(), grown.edit);
+      return isStructure(st().model, product);
+    });
+    expect(made).toHaveLength(bonds);
+  });
+});
+
+describe("what is put on a molecule is joined to that one alone, whatever stands beside it", () => {
+  const h = Math.cos(Math.PI / 6);
+  /** Atoms at `points`, in bond lengths, named 1, 2.. in order, and the single bonds between them. */
+  const drawn = (points: [number, number][], bonds: [number, number][]): Model => ({
+    atoms: points.map(([x, y], i) => ({ id: i + 1, x: x * L, y: y * L, r: 0.9, el: "C" })),
+    bonds: bonds.map(([a, b], i) => ({ id: 100 + i, a, b, order: 1, stereo: "none" })),
+  });
+  const six: [number, number][] = ringAtPoint(6, { x: 0, y: 0 }, 1).map((p) => [p.x, p.y]);
+  const round: [number, number][] = [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 1]];
+  const [top] = six;
+
+  // (cyclohexane, and an ethane whose one carbon stands where the group's or the ring's second atom would: over the six's top atom)
+  const beside = (x: number, y: number): Model => drawn([...six, [x, y], [x + 1, y]], [...round, [7, 8]]);
+  it.each([
+    ["5", "C1CCC(CC1)C1CCCC1", [top[0] + 0.6, top[1] + 1.8]],
+    ["6", "C1CCC(CC1)C1CCCCC1", [top[0] + h, top[1] + 1.5]],
+    ["8", "C1CCC(CC1)C1CCCCCCC1", [top[0] + 1, top[1] + 1.5]],
+    ["Ph", "C1CCC(CC1)c1ccccc1", [top[0] + h, top[1] + 1.5]],
+    ["OMe", "C1CCC(CC1)OC", [top[0], top[1] + 1]],
+    ["*C(=O)C", "C1CCC(CC1)C(C)=O", [top[0], top[1] + 1]],
+  ] as [string, string, [number, number]][])("%s on cyclohexane's atom, ethane's carbon where it would go: %s, clear of the ethane", (text, smiles, at) => {
+    const page = beside(...at);
+    const both = bothWays(() => ({ atom: 1 }), text, () => pageHolding(page));
+    expect(both.field.does).toBe("group");
+    expect(both.call.model).toEqual(both.field.model);
+    expect(isStructure(structureOf(both.call.model, 1), smiles)).toBe(true);
+    expect(isStructure(structureOf(both.call.model, 7), "CC")).toBe(true);
+    expect(nearest(both.call.model)).toBeGreaterThan(0.3);
+  });
+
+  it("a six on butane's middle bond, ethane's carbon where it would go: the bond's other side, methylcyclohexane either way", () => {
+    // (a zigzag chain, 1 to 4; over its middle bond, 2-3, the corner of the six furthest from it)
+    const zigzag: [number, number][] = [[0, 0], [h, 0.5], [2 * h, 0], [3 * h, 0.5]];
+    const alone = drawn(zigzag, [[1, 2], [2, 3], [3, 4]]);
+    const free = grow(alone, { bond: 101 }, "6");
+    if (!free.ok || !("ring" in free.edit)) throw new Error("not grown");
+    const there = free.edit.ring.atoms[1];
+    const page = drawn([...zigzag, [there.x / L, there.y / L], [there.x / L, there.y / L + 3]], [[1, 2], [2, 3], [3, 4], [5, 6]]);
+    const both = bothWays(() => ({ bond: 101 }), "6", () => pageHolding(page));
+    expect(both.call.model).toEqual(both.field.model);
+    expect(isStructure(structureOf(both.call.model, 1), "CC1CCCCC1")).toBe(true);
+    expect(isStructure(structureOf(both.call.model, 5), "CC")).toBe(true);
+  });
+
+  it("a ring on cyclohexane's bond, ethane's carbon where it would go: refused, for the bond's other side is inside the ring", () => {
+    // (the bond between the six's first two corners: outside it, the apex of a three and the far corners of a six)
+    const out = { x: (six[0][0] + six[1][0]) / 2, y: (six[0][1] + six[1][1]) / 2 };
+    const away = (d: number): [number, number] => [out.x * (1 + d / Math.hypot(out.x, out.y)), out.y * (1 + d / Math.hypot(out.x, out.y))];
+    for (const [text, d] of [["3", h], ["6", 2 * h]] as const) {
+      const [x, y] = away(d);
+      // (the six's far side: half a bond along from the middle of it)
+      const at: [number, number] = text === "3" ? [x, y] : [x - (0.5 * out.y) / Math.hypot(out.x, out.y), y + (0.5 * out.x) / Math.hypot(out.x, out.y)];
+      const page = beside(...at);
+      const both = bothWays(() => ({ bond: 100 }), text, () => pageHolding(page));
+      expect(both.field.refused?.why).toBe(NO_PLACE);
+      expect(both.grown).toMatchObject({ ok: false, why: NO_PLACE });
+      expect(both.call.model).toEqual(page);
+      expect(both.field.model).toEqual(page);
+    }
   });
 });
 

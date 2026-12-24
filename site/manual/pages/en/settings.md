@@ -31,13 +31,13 @@ The drawing style and the 3D styles in Settings are the ones new workspaces star
 ## Chemistry {#chemistry}
 
 - *Point out atoms with too many bonds*: a mark, on the page only, on an atom drawn with more bonds than it takes.
-- Which plugin does each thing for Meno - from *Structures from SMILES, and SMILES from structures* to *Pictures and films of molecules in 3D, rendered* - and, where two plugins can, which of them; its options stand under it. Names are looked up at every plugin that takes them: under *A structure found by its name, in a database outside Meno*, each plugin that looks names up is listed with the names it takes, such as *Names in Latin letters, Greek letters and digits*, and *Not added* where it is not added.
+- Which plugin does each thing for Meno - from *Structures from SMILES Meno cannot lay out* to *Pictures and films of molecules in 3D, rendered* - and, where two plugins can, which of them; its options stand under it. Names are looked up at every plugin that takes them: under *A structure found by its name, in a database outside Meno*, each plugin that looks names up is listed with the names it takes, such as *Names in Latin letters, Greek letters and digits*, and *Not added* where it is not added.
 - *Keep conformers within*: when a structure is made in 3D on the page, conformers further than this above its lowest are set aside as they are made. A workflow's *Conformers* step keeps every one.
 
 ## Files {#files}
 
 - A table of the kinds of file Meno opens, with what reads and writes each.
-- *Opening files*: the formats Meno can be the app for, and *Use Meno*.
+- *Opening files*: the formats Meno can be the app for, and *Use Meno*. While the system is asked, the row says *Waiting for the system*.
 - *Copied pictures*: *Resolution*.
 
 ## Calculations {#calculations}
@@ -59,6 +59,7 @@ Every plugin Meno offers, with *Add* and *Remove*: the manual's Plugins page say
 What each label stands for - Boc, DMP, XPhos, Grubbs II - drawn.
 
 - *Yours*: labels of your own. *Add a label* asks for the label, how else it is written, its name, and its structure as SMILES, with `*` where it is attached. Or select a group on the page and choose *Save as abbreviation…* on its menu.
+- *Templates*, under them: drawings you kept with [*Save as template…*](drawing#templates), each as it was laid, with its name and formula. *Rename* gives one another name, and *Remove* takes it out. They are kept with your settings.
 - Then Meno's own: *Groups*, *Reagents*, *Ligands*, *Buchwald precatalysts* and *Counter-anions*.
 - *Find a label, name or SMILES* looks through them all.
 
