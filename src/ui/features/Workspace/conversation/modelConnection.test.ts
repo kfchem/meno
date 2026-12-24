@@ -233,7 +233,7 @@ describe("a model's plugin's answer, read strictly", () => {
     c.stop!("Stopped, as asked");
     // (at once, the reply not waited for)
     await expect(sent).rejects.toThrow("Stopped, as asked");
-    expect(t.done.at(-1)).toBe("let go of");
+    expect(t.done[t.done.length - 1]).toBe("let go of");
     go();
     // (nothing under way to stop)
     c.stop!("Stopped, as asked");

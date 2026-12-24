@@ -219,7 +219,7 @@ describe("a session joined to a conversation", () => {
     expect(got?.ok).toBe(true);
     expect(got?.text).toContain(`"rewritten":"${id}"`);
     expect(got?.text).not.toMatch(/smiles|CH3/i);
-    const row = r.conv(r.A).said.filter((s) => s.by === "tool").at(-1) as { answer: unknown };
+    const row = r.conv(r.A).said.filter((s) => s.by === "tool").pop() as { answer: unknown };
     expect(JSON.stringify(row.answer)).toMatch(/smiles/i);
     // (refused over what stands there: that it was not done, and no more)
     const no = await r.call(p, r.A, "change", { command: "set", id: "arrow:1", order: "double" });
