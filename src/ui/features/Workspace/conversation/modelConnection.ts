@@ -116,7 +116,7 @@ function unlessStopped<T>(wait: Promise<T>, signal: AbortSignal, why: () => stri
  */
 export function modelConnection(p: PythonPlugin, steps: ModelSteps = MENO_STEPS): Connection {
   const hosts = p.roleHosts?.[MODEL_ROLE] ?? [];
-  // (how the request of this connection's under way is stopped: given up, before it goes out; after, its worker stopped - none, nothing to stop)
+  // (how the request of this connection's under way is stopped - none, nothing to stop)
   let stopIt: ((why: string) => void) | null = null;
   const ready = async (signal: AbortSignal): Promise<PluginWorker | null> => {
     const purpose = modelPurpose(p.id, hosts);
@@ -141,21 +141,22 @@ export function modelConnection(p: PythonPlugin, steps: ModelSteps = MENO_STEPS)
       try {
         const worker = await unlessStopped(ready(end.signal), end.signal, () => stopped);
         if (!worker || end.signal.aborted) throw new Error(stopped);
-        stopIt = (why) => void steps.stop(p.id, why);
         // (the request made as it is handed over to the worker, after those of other conversations it waits behind: what may go then.
         //  `stream`: its words may be sent as they come, each part a line of its own - docs/PLUGINS.md, *converse*)
         const converse = () => {
           const { told, said, tools } = request();
           return { told, said, tools, options: steps.options(p), stream: true as const };
         };
-        const raw = await worker.chem.request("converse", converse, REPLY_MS, heard);
+        // (stopped, it alone is let go of: waiting its turn, it is taken out; on the worker, that worker is stopped, and what other
+        //  conversations wait for goes to one started afresh - lib/plugins/queue `cancel`)
+        const raw = await unlessStopped(worker.chem.request("converse", converse, { ms: REPLY_MS, signal: end.signal }, heard), end.signal, () => stopped);
         return replyOf(raw);
       } finally {
         stopIt = null;
       }
     },
-    // (a request not gone out yet is given up at once: its question goes, a worker starting is left to start, for the next. A reply is
-    //  ended where it is: its worker stopped - its request failing at once - and started afresh for the next)
+    // (its request is given up at once, wherever it is: its question goes; a worker starting is left to start, for the next; waiting behind
+    //  another conversation's, it is taken out, and the other's goes on; its reply under way ends where it is)
     stop(why: string) {
       stopIt?.(why);
     },

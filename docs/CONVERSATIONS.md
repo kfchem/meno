@@ -1563,8 +1563,9 @@ which its card and its column are built:
   sent, and why is kept to say), the person's words and the replies kept
   outside the page's history. While it talks it is marked so, the words of
   a reply shown as they come, and *Stop* ends the turn: a reply under way
-  where it is (its plugin's worker stopped, and started afresh for the
-  next), else where it is in the reply's calls.
+  where it is, else where it is in the reply's calls. It ends that
+  conversation's turn and no other's, where another talks through the same
+  plugin (*Talking through a plugin*, *Stopped*).
 - **After *Stop*, nothing more of that reply is done**: no call left in it
   is made, and one that waits - on a program, a PDF being read, the person -
   gives nothing and makes nothing once its wait is over. Each says so on
@@ -1576,7 +1577,11 @@ which its card and its column are built:
 - **A turn's changes** are one step, marked: *Keep* lets the mark go;
   *Discard* undoes that step - refused, and why, where a step it added is
   running, or where the page has changed since: then undo is the
-  person's, step by step. The steps done before whose options it changed
+  person's, step by step. Where the page changes otherwise between two of
+  a turn's changes - *Sees the whole page* is switched, the person draws -
+  the changes after it are a step of their own: they are what the card
+  counts, what is lit and what *Discard* takes back; those before it are
+  taken as kept, and are undo's. The steps done before whose options it changed
   are named, as those that will run again when next run.
 - **What was said, as rows** (`conversation/said`): each person's and
   model's words, each tool called with what came of it on its line - what
@@ -1613,6 +1618,11 @@ its turn behind another, unless something else waits for the same answer
 the next message, which can be sent at once and goes out as its own. The
 person's words stay in the exchange with *Stopped, as asked.* after them,
 as they do when a reply under way is stopped.
+
+**Stopped.** *Stop* lets go of that conversation's request alone. Waiting
+behind another conversation's, it is taken out of the queue, and the
+other's reply comes as it would. Under way, its reply ends where it is: the
+worker it is on is stopped, and what waits goes to one started afresh.
 
 **A turn, sent.** A request goes to the worker as `converse` - Meno's
 words to the model, what has been said, the tools and the plugin's

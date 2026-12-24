@@ -40,7 +40,7 @@ describe("the parts of an answer", () => {
       // (waiting longer than its time, never handed over: not given up on)
       await vi.advanceTimersByTimeAsync(5000);
       expect(w.sent).toEqual([]);
-      handed!.begun(w.transport.send(handed!.line));
+      handed!.begun(w.transport.send(handed!.line as string));
       w.say({ id: 1, partial: "Methanol " });
       w.say({ id: 1, ok: true, result: { text: "Methanol" } });
       await expect(r).resolves.toEqual({ text: "Methanol" });

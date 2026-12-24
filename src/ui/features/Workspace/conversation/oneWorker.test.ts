@@ -131,4 +131,31 @@ describe("a request that waits behind another conversation of the same plugin", 
     expect(p.store.getState().talking[2]).toMatchObject({ running: false });
     expect(killed).toEqual([]);
   });
+
+  it("stopped while it waits, it alone ends: the other's reply comes as it would, by the worker it was asked of", async () => {
+    const p = await waitingBehind();
+    p.store.getState().stopConversation(2);
+    await p.second;
+    expect(p.rows(2)).toEqual(["What is here?", "Read a structure in the frame · Done", "Stopped, as asked."]);
+    expect(p.store.getState().talking[1]).toMatchObject({ running: true });
+    answer(1, { text: "A long answer" });
+    await p.first;
+    expect(p.rows(1)).toEqual(["A long question", "A long answer"]);
+    expect([handed.length, killed.length]).toEqual([2, 0]);
+    // (nothing read had gone: May read switched off now, it does not)
+    expect(p.of(2).said.flatMap((s) => (s.by === "tool" ? [!!s.sent] : []))).toEqual([false]);
+  });
+
+  it("the other stopped, its reply under way: what waits goes to a worker started afresh, and is answered", async () => {
+    const p = await waitingBehind();
+    p.store.getState().stopConversation(1);
+    await p.first;
+    expect(p.rows(1)).toEqual(["A long question", "Stopped, as asked."]);
+    await until(3);
+    expect(killed).toEqual([handed[1].worker]);
+    expect(handed[2].worker).not.toBe(handed[1].worker);
+    answer(2, { text: "Methanol." });
+    await p.second;
+    expect(p.rows(2)).toEqual(["What is here?", "Read a structure in the frame · Done", "Methanol."]);
+  });
 });

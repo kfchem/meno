@@ -623,6 +623,45 @@ describe("what a conversation may do is no part of the page's history", () => {
     expect(rights(p)).toEqual({ read: false, propose: true });
   });
 
+  it("the page changed otherwise between two of a turn's changes - what it sees switched, an edit of the person's: the card counts what Discard takes, the change after it", async () => {
+    const between = {
+      "what it sees": (p: ReturnType<typeof page>) => p.store.getState().updateConversation(1, { wholePage: true }),
+      "an edit": (p: ReturnType<typeof page>) => shift(p, 0.5),
+      "undone": (p: ReturnType<typeof page>) => p.doc.undo(),
+    };
+    for (const [what, change] of Object.entries(between)) {
+      const p = page();
+      const done = p.send([{ text: "", calls: [PUT, ASK] }, { text: "", calls: [PUT, PUT] }, { text: "There." }]);
+      await vi.waitFor(() => expect(p.store.getState().asked).not.toBeNull());
+      change(p);
+      const [was, atoms] = [p.doc.getState().model, p.atoms()];
+      p.store.getState().answerAsk(null);
+      await done;
+      expect(p.atoms(), what).toBe(atoms + 6);
+      const { changes, lit } = p.store.getState().talking[1];
+      expect(changes, what).toBe("Put down 2 structures, as one undo step.");
+      expect(lit!.atoms, what).toHaveLength(6);
+      expect(p.store.getState().discardConversationChanges(1), what).toBe("dropped");
+      expect(p.doc.getState().model, what).toBe(was);
+      // (and no more: what it put before is kept, and undo's)
+      expect(p.store.getState().discardConversationChanges(1), what).toBe("none");
+    }
+  });
+
+  it("the step it made last undone, and the one between: Discard takes nothing the card does not count", async () => {
+    const p = page();
+    const done = p.send([{ text: "", calls: [PUT, ASK] }, { text: "", calls: [PUT] }, { text: "There." }]);
+    await vi.waitFor(() => expect(p.store.getState().asked).not.toBeNull());
+    p.store.getState().updateConversation(1, { wholePage: true });
+    p.store.getState().answerAsk(null);
+    await done;
+    p.doc.undo();
+    p.doc.undo();
+    expect(p.atoms()).toBe(5);
+    expect(p.store.getState().discardConversationChanges(1)).toBe("since");
+    expect(p.atoms()).toBe(5);
+  });
+
   it("switched between Discard's changes and Discard: it still takes them back", async () => {
     const p = page();
     const before = p.doc.getState().model;

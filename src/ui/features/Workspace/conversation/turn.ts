@@ -12,7 +12,7 @@
  */
 import type { DocumentStore } from "../../../../lib/doc";
 import type { AskCalls } from "./ask";
-import { changeSet, goneOn } from "../../../../lib/doc/document";
+import { amendedState, changeSet, goneOn } from "../../../../lib/doc/document";
 import type { WorkspaceDocument } from "../document";
 import { CHANGED_SINCE, type Changed, type Lit, type PageCalls, type Shown3D } from "./change";
 import { noteTurns } from "../store/turnJournal";
@@ -316,8 +316,10 @@ export type Turn = {
 /**
  * One change set (lib/doc `changeSet`, `goneOn`): its first change made as one step, keyed `key` and made `by`, each after gone on
  * with it - and what it has changed so far: what of a drawing it changed in place, each once (lit till it is kept or discarded), and
- * the page before its first change and after its last (what it deleted, drawn faint, and what its card counts). `made` is told after
- * each change it makes. A model's turn makes one (`runTurn`); so does a session outside Meno, for each of its sets (conversation/outside).
+ * the page before its first change and after its last (what it deleted, drawn faint, and what its card counts). Where the page has
+ * changed otherwise since its last - *Sees the whole page* turned, an edit of the person's - the next change is a step of its own, and
+ * the set begins anew with it: what is counted and lit is what *Discard* takes, one step, and what was made before is taken as kept.
+ * `made` is told after each change it makes. A model's turn makes one (`runTurn`); so does a session outside Meno, for each of its sets (conversation/outside).
  */
 export function changeSetOf(
   doc: DocumentStore<WorkspaceDocument>,
@@ -326,6 +328,9 @@ export function changeSetOf(
   made?: (soFar: Pick<Turn, "lit" | "pages" | "shown">) => void,
 ): { act: (make: () => Changed) => Changed; shownSoFar: () => Pick<Turn, "lit" | "pages" | "shown">; madeSoFar: () => Pick<Turn, "changed" | "lit" | "pages" | "shown"> } {
   let madeAny = false;
+  // (its step's key: another where it begins anew, so that Discard never takes a step it began with before)
+  let own = key;
+  let begun = 0;
   // (what of a drawing its changes changed in place, each once)
   const lit = { atoms: new Set<number>(), bonds: new Set<number>(), relations: new Set<number>(), captions: new Set<number>(), arrows: new Set<number>(), molecules3d: new Set<number>() };
   // (the page before its first change, and after its last)
@@ -351,7 +356,7 @@ export function changeSetOf(
     ...(was && after ? { pages: { was, now: after } } : {}),
     ...(Object.keys(turns).length || Object.keys(frames).length ? { shown: { ...(Object.keys(turns).length ? { turns: { ...turns } } : {}), ...(Object.keys(frames).length ? { frames: { ...frames } } : {}) } } : {}),
   });
-  const madeSoFar = (): Pick<Turn, "changed" | "lit" | "pages" | "shown"> => (!madeAny ? {} : { changed: key, ...shownSoFar() });
+  const madeSoFar = (): Pick<Turn, "changed" | "lit" | "pages" | "shown"> => (!madeAny ? {} : { changed: own, ...shownSoFar() });
   // (how they were turned and which frame they showed, put back by an undo or a redo across the whole set - Discard's, or the person's
   //  after Keep - as one turn's by the handle is: store/turnJournal, store/frameJournal. Noted afresh after each change, the set's end moved)
   const noteShown = (out: Changed & { ok: true }) => {
@@ -371,12 +376,21 @@ export function changeSetOf(
   const act = (make: () => Changed) => {
     let out!: Changed;
     const before = doc.getState();
-    doc.actAs("conversation", madeAny ? goneOn(changeSet(key, by)) : changeSet(key, by), () => {
+    // (gone on with only where the page is as its last change left it: else this one is a step of its own - `was` below)
+    const goesOn = madeAny && after !== null && amendedState(after) === before;
+    const step = goesOn || !madeAny ? own : `${key}:${begun + 1}`;
+    doc.actAs("conversation", goesOn ? goneOn(changeSet(step, by)) : changeSet(step, by), () => {
       out = make();
       return undefined;
     });
     if (out.ok) {
-      if (!madeAny) was = before;
+      if (!goesOn) {
+        if (madeAny) begun++;
+        own = step;
+        was = before;
+        for (const set of Object.values(lit)) set.clear();
+        for (const r of [turns, frames]) for (const id of Object.keys(r)) delete (r as Record<string, unknown>)[id];
+      }
       madeAny = true;
       after = doc.getState();
       for (const a of out.lit?.atoms ?? []) lit.atoms.add(a);

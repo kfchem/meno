@@ -14,7 +14,8 @@ function steps(o: { yes?: boolean; before?: boolean; running?: boolean; answer?:
   const worker = {
     chem: {
       // (as the client does: the request made as it is handed over)
-      request: vi.fn(async (op: string, args: () => unknown, ms: number, heard?: (t: string) => void) => {
+      request: vi.fn(async (op: string, args: () => unknown, { ms, signal }: { ms: number; signal: AbortSignal }, heard?: (t: string) => void) => {
+        signal.addEventListener("abort", () => done.push("let go of"));
         conversed.push(args());
         done.push(`ask ${op} ${ms}`);
         for (const part of o.parts ?? []) heard?.(part);
@@ -221,7 +222,7 @@ describe("a model's plugin's answer, read strictly", () => {
     expect(parts).toEqual(["It is ", "ethanol."]);
   });
 
-  it("ends a reply under way on Stop - its worker stopped - and stops nothing where none is under way", async () => {
+  it("ends a reply under way on Stop - its request let go of, never the plugin's worker with others' on it - and stops nothing where none is under way", async () => {
     let go!: () => void;
     const t = steps({ before: true, held: new Promise<void>((r) => (go = r)) });
     const c = modelConnection(plugin, t.s);
@@ -230,11 +231,14 @@ describe("a model's plugin's answer, read strictly", () => {
     const sent = c.send(() => request);
     await vi.waitFor(() => expect(t.done).toContain(`ask converse ${REPLY_MS}`));
     c.stop!("Stopped, as asked");
-    expect(t.done).toContain("stop talker");
+    // (at once, the reply not waited for)
+    await expect(sent).rejects.toThrow("Stopped, as asked");
+    expect(t.done.at(-1)).toBe("let go of");
     go();
-    await sent;
-    // (its reply come: nothing under way to stop)
+    // (nothing under way to stop)
     c.stop!("Stopped, as asked");
-    expect(t.done.filter((d) => d === "stop talker")).toHaveLength(1);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(t.done.filter((d) => d === "let go of")).toHaveLength(1);
+    expect(t.done).not.toContain("stop talker");
   });
 });
