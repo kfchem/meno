@@ -241,7 +241,7 @@ $script:Window = [IntPtr]::Zero
 # (Meno's process, for the guard's reading of its windows' buttons)
 $script:MenoPid = 0
 # (the home this run's Meno was started in, and its page's debugging port)
-$script:Home = ""
+$script:StartedIn = ""
 $script:Port = 0
 # (the modifier keys Set-MenoHeldKeys left down)
 $script:HeldDown = @()
@@ -288,8 +288,8 @@ function Get-MenoProfileIn {
 
 function Get-MenoProfile {
     # The folder of the Meno under test's settings, in the run's own home: never the person's.
-    if (-not $script:Home) { throw "no Meno was started by this run: Start-Meno first" }
-    return Get-MenoProfileIn -HomeFolder $script:Home
+    if (-not $script:StartedIn) { throw "no Meno was started by this run: Start-Meno first" }
+    return Get-MenoProfileIn -HomeFolder $script:StartedIn
 }
 
 function New-MenoHome {
@@ -356,7 +356,7 @@ function Start-MenoProcess {
         $script:Port = Get-FreePort
         $start.Environment["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--remote-debugging-port=$($script:Port) --disable-backgrounding-occluded-windows"
     }
-    $script:Home = $HomeFolder
+    $script:StartedIn = $HomeFolder
     $script:Window = [IntPtr]::Zero
     $script:MenoPid = 0
     Set-OwnMeno -Process ([System.Diagnostics.Process]::Start($start))

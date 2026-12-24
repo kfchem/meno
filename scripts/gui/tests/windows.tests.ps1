@@ -182,7 +182,14 @@ try {
     Check "and no process is the run's" (Get-OwnMenoId) 0
     $s = & $win { param($at) New-HomeStart "C:\Meno.exe" $at } $h
     Check "every folder of the person's it could be told of is the run's" (@("USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP" | Where-Object { -not $s.Environment[$_].StartsWith($h) }) -join ",") ""
-    Check "its settings are read from there" (& $win { param($at) $script:Home = $at; Get-MenoProfile } $h) (Join-Path $h "AppData/Roaming/Meno")
+    Check "its settings are read from there" (& $win { param($at) $script:StartedIn = $at; Get-MenoProfile } $h) (Join-Path $h "AppData/Roaming/Meno")
+
+    # (PowerShell's names go by any case: a module's own "Home" is its $HOME too)
+    $hidden = foreach ($f in Get-ChildItem $gui -Filter *.psm1) {
+        $t = [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$null)
+        foreach ($v in $t.FindAll({ param($n) $n -is [System.Management.Automation.Language.VariableExpressionAst] -and $n.VariablePath.UserPath -eq "script:Home" }, $true)) { "$($f.Name) line $($v.Extent.StartLineNumber)" }
+    }
+    Check "no module hides the account's home from itself" (@($hidden) -join ", ") ""
 
     Write-Host "nothing goes past the switch"
     $inputs = "MoveTo", "LeftDown", "LeftUp", "RightDown", "RightUp", "Wheel", "Swipe", "TypeChar", "Chord", "Hold", "TapKey", "Raise", "SetForegroundWindow"

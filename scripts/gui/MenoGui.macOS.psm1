@@ -736,7 +736,7 @@ $script:PageRead = $false
 # real shot rather than assumed; see Get-ShotScale.
 $script:Scale = 0.0
 # (the home this run's Meno was started in)
-$script:Home = ""
+$script:StartedIn = ""
 # (the modifier keys Set-MenoHeldKeys left down)
 $script:HeldDown = @()
 
@@ -750,8 +750,8 @@ function Get-MenoBuild {
 
 function Get-MenoProfile {
     # The folder of the Meno under test's settings, its settings.json in it (src-tauri/src/folders.rs, data_dir), in the run's own home: never the person's.
-    if (-not $script:Home) { throw "no Meno was started by this run: Start-Meno first" }
-    return Join-Path $script:Home "Library/Application Support/Meno"
+    if (-not $script:StartedIn) { throw "no Meno was started by this run: Start-Meno first" }
+    return Join-Path $script:StartedIn "Library/Application Support/Meno"
 }
 
 function New-MenoHome {
@@ -796,7 +796,7 @@ function Start-MenoProcess {
     #>
     param([Parameter(Mandatory)] [string] $Path, [Parameter(Mandatory)] [string] $HomeFolder)
     Assert-MenoCanStart -HomeFolder $HomeFolder
-    $script:Home = $HomeFolder
+    $script:StartedIn = $HomeFolder
     $script:Window = [uint32] 0
     $script:MenoPid = 0
     if ((Test-Path -PathType Container $Path) -and $Path.TrimEnd("/").EndsWith(".app")) {
