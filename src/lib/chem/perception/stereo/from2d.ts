@@ -575,7 +575,8 @@ function straightEndsOf(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]
  * solid fitted to it (`fit`, the layout's: asked once, and again with the centres the first reading fixed held). `readStereo` and
  * `groupDepths` both read from this, so a group's depth is the very choice that read its centre.
  */
-function readCentres(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], fit: CageFitter) {
+function readCentres(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], fitter: CageFitter) {
+  const fit = eachOnItsOwn(fitter);
   const neighbours: number[][] = atoms.map(() => []);
   const bondOf = new Map<string, DrawnBond>();
   bonds.forEach((b) => {
@@ -1111,6 +1112,40 @@ export type CageFit = {
 /** How a cage's solid is fitted to a drawing, atom by atom (the layout's `cageFits`): the atoms, the bonds, and the centres it holds as read. */
 export type CageFitter = (atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], held?: ReadonlyMap<number, Tetrahedral>) => Map<number, CageFit>;
 
+/**
+ * `fit` asked of each structure of a drawing - its atoms joined by bonds - on its own, those with no depth not at all: the solid of a cage
+ * is found in the order of all it is given (projection/embed), so that asked of two structures at once, one could be read by another solid
+ * than it is alone.
+ */
+function eachOnItsOwn(fit: CageFitter): CageFitter {
+  return (atoms, bonds, held = new Map()) => {
+    const own = structuresOf(atoms, bonds);
+    if (own.length < 2) return fit(atoms, bonds, held);
+    const out = new Map<number, CageFit>();
+    for (const ids of own) {
+      if (!ids.some((i) => atoms[i].z != null)) continue;
+      const at = new Map(ids.map((i, k) => [i, k]));
+      const inside = (n: number) => at.get(n) ?? -1;
+      const found = fit(
+        ids.map((i) => atoms[i]),
+        bonds.flatMap((b) => (at.has(b.a) ? [{ ...b, a: inside(b.a), b: inside(b.b), ...(b.wedge ? { wedge: { ...b.wedge, narrow: inside(b.wedge.narrow) } } : {}) }] : [])),
+        new Map([...held].flatMap(([c, t]) => (at.has(c) ? [[at.get(c)!, { ...t, neighbours: t.neighbours.map(inside) }] as const] : []))),
+      );
+      // (one fit for all the atoms of a solid, as `fit` gives it)
+      const back = new Map<CageFit, CageFit>();
+      for (const [k, one] of found) {
+        if (!back.has(one)) back.set(one, { ...one, solid: new Map([...one.solid].map(([a, p]) => [ids[a], p])) });
+        out.set(ids[k], back.get(one)!);
+      }
+    }
+    return out;
+  };
+}
+
+/** The structures of a drawing (../facts `pieces`: the atoms its bonds join), each its atoms' indices in their order in the drawing. */
+const structuresOf = (atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): number[][] =>
+  factsOf({ atoms: atoms.map((a) => ({ el: a.el ?? "C" })), bonds }).pieces.map((piece) => [...piece].sort((p, q) => p - q));
+
 /** The linear part of the affine map that best takes `from` to `to`, or null where `from` is flat. */
 export function fitLinear(from: readonly V3[], to: readonly V3[]): ((v: V3) => V3) | null {
   const n = from.length;
@@ -1304,11 +1339,13 @@ function groupDepthsOf(drawnAtoms: readonly DrawnAtom[], bonds: readonly DrawnBo
   const anchors = (c: number) => deep(c) && near[c].some((n) => !deep(n)) && (near[c].filter(deep).length >= 2 || near[c].some((n) => deep(n) && endOn(c, n)));
   if (!drawnAtoms.some((_, c) => anchors(c))) return out;
   const atoms = drawnAtoms;
+  // (asked of each structure on its own: one with no such atom has nothing to work out, whatever is beside it)
+  const asked = new Set(structuresOf(atoms, bonds).filter((own) => own.some(anchors)).flat());
   const { neighbours, bondOf, lift, fits } = readCentres(atoms, bonds, fit);
   const first = new Map<number, number>();
   const twice = new Set<number>();
   atoms.forEach((atom, c) => {
-    if (!deep(c)) return;
+    if (!deep(c) || !asked.has(c)) return;
     const around = neighbours[c];
     if (around.length > 4 || around.length + atom.hs > 4 || around.some((n) => bondOf.get(key(c, n))!.either)) return;
     const groups = around.filter((n) => !deep(n) && !lift(c, n));
