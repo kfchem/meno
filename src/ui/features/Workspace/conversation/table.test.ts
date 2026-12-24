@@ -159,6 +159,13 @@ const wired = (p: Page) => {
   s.connect({ set: p.ids.setIn }, p.ids.stepIn);
   s.connect({ set: p.ids.setOut }, p.ids.stepOut);
 };
+/** The person's p orbitals on no atom, one in the frame and one outside it. */
+const orbitals = (p: Page) => {
+  const s = p.store.getState();
+  s.putOrbital("p", { at: { x: 20, y: 14 } });
+  s.putOrbital("p", { at: { x: 300, y: 60 } });
+};
+const orbitalAt = (p: Page, k: 0 | 1) => p.doc.getState().relations!.filter((r) => r.kind === "orbital")[k];
 const wireFrom = (p: Page, set: number) => `wire:${p.doc.getState().wires!.find((w) => w.from.set === set)!.id}`;
 
 /** A procedure the person saved: an empty set into Meno's filter, its conditions theirs, its match set to any. */
@@ -283,6 +290,14 @@ const CASES: readonly Case[] = [
     named: true,
     person: (s) => void s.addPush({ bond: 5 }, { atom: 3 }, true),
   },
+  {
+    entry: "put orbital",
+    args: () => put("orbital", { orbital: "p", on: "atom:3" }),
+    outside: () => put("orbital", { orbital: "p", on: "atom:33" }),
+    named: true,
+    person: (s) => void s.putOrbital("p", { on: { atom: 3 } }),
+  },
+  { entry: "put orbital", args: () => put("orbital", { orbital: "pi", at: { x: 20, y: 14 }, swapped: true }), person: (s) => void s.putOrbital("pi", { at: { x: 20, y: 14 }, swapped: true }) },
   {
     entry: "put words",
     args: () => put("words", { text: "attack", at: { x: 12, y: 8 } }),
@@ -416,6 +431,21 @@ const CASES: readonly Case[] = [
     args: (p) => ({ command: "delete", ids: [wireFrom(p, p.ids.setIn)] }),
     outside: (p) => ({ command: "delete", ids: [wireFrom(p, p.ids.setOut)] }),
     person: (s, p) => s.removeWire(Number(wireFrom(p, p.ids.setIn).slice(5))),
+  },
+  // (an orbital on no atom: by its menu; and dragged)
+  {
+    entry: "change delete",
+    setup: orbitals,
+    args: (p) => ({ command: "delete", ids: [`relation:${orbitalAt(p, 0).id}`] }),
+    outside: (p) => ({ command: "delete", ids: [`relation:${orbitalAt(p, 1).id}`] }),
+    person: (s, p) => s.removePush(orbitalAt(p, 0).id),
+  },
+  {
+    entry: "change move",
+    setup: orbitals,
+    args: (p) => ({ command: "move", ids: [`relation:${orbitalAt(p, 0).id}`], by: { x: 4, y: -2 } }),
+    outside: (p) => ({ command: "move", ids: [`relation:${orbitalAt(p, 1).id}`], by: { x: 4, y: -2 } }),
+    person: (s, p) => s.moveAtoms([], "drag", { orbitals: [{ id: orbitalAt(p, 0).id, x: 24, y: 12 }] }),
   },
   {
     entry: "change move",
@@ -563,7 +593,7 @@ describe("the one table of commands, swept", () => {
     // (`put` and `change` given as one tool each, what it puts or how it changes one of its commands')
     const given = toolsFor({ rights: { read: true, propose: true } }, true);
     expect(given.map((t) => t.name)).toEqual(["list", "read", "search", "look", "ask", "put", "change"]);
-    expect(given.find((t) => t.name === "put")!.takes).toMatchObject({ required: ["what"], properties: { what: { enum: ["structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "words", "3D structure", "structure from a figure", "compounds as a set"] } } });
+    expect(given.find((t) => t.name === "put")!.takes).toMatchObject({ required: ["what"], properties: { what: { enum: ["structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "orbital", "words", "3D structure", "structure from a figure", "compounds as a set"] } } });
     expect(given.find((t) => t.name === "change")!.takes).toMatchObject({ required: ["command"], properties: { command: { enum: ["set", "delete", "move", "turn", "rewrite", "clean_up", "number", "grow"] } } });
     // (what Meno tells the model each go: still short, and now that its changes wait, names last, and to read first)
     expect(TOLD.split("\n")).toHaveLength(4);
@@ -739,8 +769,8 @@ describe("the one table of commands, swept", () => {
     setConnectionMaker(() => scriptedModel([{ text: "", calls }, { text: "." }]));
     await p.store.getState().sendToConversation(p.id, "Go.");
     expect(p.tools().map((t) => [t.ok, t.answer])).toEqual([
-      [false, 'Say what to put: "what" is one of "structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "words", "3D structure", "structure from a figure", "compounds as a set"'],
-      [false, '"what" is one of "structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "words", "3D structure", "structure from a figure", "compounds as a set": {"what": "structure", "smiles": "CCO"}'],
+      [false, 'Say what to put: "what" is one of "structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "orbital", "words", "3D structure", "structure from a figure", "compounds as a set"'],
+      [false, '"what" is one of "structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "orbital", "words", "3D structure", "structure from a figure", "compounds as a set": {"what": "structure", "smiles": "CCO"}'],
       [false, 'It takes no "at": only "what", "smiles", as {"what": "structure", "smiles": "CCO"}'],
       [false, 'Say what to change: "command" is one of "set", "delete", "move", "turn", "rewrite", "clean_up", "number", "grow"'],
       [false, '"charge" is a whole number from -15 to 15: {"command": "set", "id": "atom:3", "charge": -1}'],

@@ -17,13 +17,14 @@ import type { Model } from "../store/types";
 import { cardBlocks, cardRect } from "../pageGl/conversationCard";
 import { NO_ROOM } from "./change";
 import { setConnectionMaker } from "./connections";
-import { MAKING_3D, STOPPED_MAKING } from "./made3d";
+import { MAKING_3D } from "./made3d";
 import { setPrograms } from "./programs";
 import { scriptedModel } from "./scripted";
 import { placingFrameOf } from "./scope";
 import { NO_SUCH } from "./tools";
 import { pdfRoom } from "../../../../lib/pdf/layout";
 import { entryOf, pageMoved, toolsFor } from "./table";
+import { stoppedBefore } from "./turn";
 import type { Said, ToolCall } from "./types";
 
 const c = L * Math.cos(Math.PI / 6);
@@ -150,7 +151,7 @@ describe("a conversation's 3D structure", () => {
     await vi.waitFor(() => expect(p.store.getState().talking[p.id]?.working).toBe(MAKING_3D));
     p.store.getState().stopConversation(p.id);
     await turn;
-    expect(p.tools().map((t) => [t.ok, t.answer])).toEqual([[false, STOPPED_MAKING]]);
+    expect(p.tools().map((t) => [t.ok, t.answer])).toEqual([[false, stoppedBefore("put")]]);
     expect(pageOf(p.doc.getState())).toEqual(pageOf(was));
     expect(p.store.getState().talking[p.id]).toMatchObject({ running: false, changed: undefined });
   });
@@ -326,7 +327,7 @@ describe("a step's Run", () => {
     expect(p.tools().map((t) => [t.ok, String(t.answer).split(":")[0]])).toEqual([
       [false, "Running is the person's click"],
       [false, '"command" is one of "set", "delete", "move", "turn", "rewrite", "clean_up", "number", "grow"'],
-      [false, '"what" is one of "structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "words", "3D structure", "structure from a figure", "compounds as a set"'],
+      [false, '"what" is one of "structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "orbital", "words", "3D structure", "structure from a figure", "compounds as a set"'],
     ]);
     expect(p.doc.getState().steps!.find((s) => s.id === p.step)).toEqual(before);
     expect(invoked).not.toHaveBeenCalled();

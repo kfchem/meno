@@ -18,7 +18,7 @@ The frame is what the conversation sees. Drag a structure, a molecule in 3D, a t
 - Double-click the tab or the card to read the conversation in the column on the right. A click on the tab chooses the conversation, as a click on the card does; a click on it again does nothing more.
 - Click the card to choose the conversation, as you choose anything else on the page; ⌘-click (Ctrl-click on Windows) the card or the tab to add it to what is chosen or take it out. Chosen, it moves with the rest of what is chosen - dragged, or with the arrow keys - just as dragging its tab moves it; dragged, all that is chosen lines up with what is near as one. Delete deletes it with the rest, unless it is talking. What you type in the card keeps its keys.
 
-In the column, three switches say what it may do: *May read what lies inside its frame*, on for a new one; *May propose changes there*, off until you turn it on; and *Sees the whole page*, off unless you turn it on. Turned on, the conversation sees everything on the page: the frame and its card go, and only the tab stays, saying *Sees the whole page*.
+In the column, three switches say what it may do: *May read what lies inside its frame*, on for a new one; *May propose changes there*, off until you turn it on; and *Sees the whole page*, off unless you turn it on. Turned off, either of the first two holds at once, in the middle of a reply too: nothing more is read, or nothing more is changed. What the conversation read before that stays in it and still goes to the model. With *Sees the whole page* on, the conversation sees everything on the page: the frame and its card go, and only the tab stays, saying *Sees the whole page*.
 
 ## Asking {#asking}
 
@@ -26,7 +26,7 @@ Click the field at the foot of the card and type your question.
 
 - Enter asks. Shift+Enter starts another line. Escape leaves the field. Without a model plugin, Enter sends nothing and *Send* is greyed; the column says *Nothing is sent: no plugin for talking to a model is added. Add one in Settings, Plugins.*
 - The column has a field of its own at its foot, with *Send*.
-- While the model works, the field says *Working…*, the card says *Talking…*, and *Stop* is beside the field. *Stop* ends the turn; what it said so far is kept.
+- While the model works, the field says *Working…*, the card says *Talking…*, and *Stop* is beside the field. *Stop* ends the turn: nothing more of the reply is done, and each thing not done says so, as *Not done: Stopped before this was put on the page*. What it said and changed before *Stop* is kept.
 - The card shows what was said in turn: your questions on the right, the replies under them, and each thing it looked at or did as a quiet line. A thing it asked for that was not done says so, in the colour of attention: *Not done:* and why, as *Not done: There is no such object*. Where it holds more than it shows, *Earlier* and *Latest* at its top and foot scroll it.
 - It may read a structure in the frame as the text *Export* writes of it, to hand it to another program: a structure as a *MOL file*, *SD file* or *SVG picture*, a molecule in 3D as an *SD file*, *XYZ file* or *SVG picture*. Its line says so, as *Read a structure in the frame as a molfile*, and how many characters the text has. Where its model is given pictures, it may look at the frame, or at one structure, arrow or set in it alone, drawn as *Export* draws it.
 - Each question has its limit, said in the column: *At most 8 replies and 24 tool calls for each message*.
@@ -39,7 +39,7 @@ A procedure it puts down is one you saved with *Save as procedure…*, by its na
 
 It may also rewrite a structure in the frame in one step: swap a group, add a ring, invert a centre. The structure stays where it is: each atom it keeps stays in its place, and a wedge stays as drawn wherever its centre keeps its configuration. What it changed is highlighted until you choose *Keep* or *Discard*.
 
-It may also tidy structures in the frame as *Clean up this structure* does, with the options of *Clean up with options* - *Labels* set to *Drawn out*, for example - or only part of one, as *Clean up this part* does ([Tidying a drawing](drawing#clean-up)). Each is drawn just as those menu items draw it. An option is taken only where the menu offers it: for a structure tidied whole, and *Chairs* only for one with a sugar ring. A structure it cannot tidy is left as drawn, and the answer says why. What it tidied is highlighted until you choose *Keep* or *Discard*.
+It may also tidy structures in the frame as *Clean up this structure* does, with the options of *Clean up with options* - *Labels* set to *Drawn out*, for example - or only part of one, as *Clean up this part* does ([Tidying a drawing](drawing#clean-up)). Each is drawn just as those menu items draw it. An option is taken only where the menu offers it: for a structure tidied whole, and *Chairs* only for one with a sugar ring. A structure it cannot tidy is left as drawn, and the answer says why; a label it cannot draw out stays written, and the answer says which. What it tidied is highlighted until you choose *Keep* or *Discard*.
 
 It may also add a group or a ring at one atom or bond in the frame, as the field that opens when you press Space twice adds one typed there: a label such as Ph or OMe, an element's symbol, a SMILES with one `*` where the group is attached, or a ring's size from 3 to 20. On an atom, the group is joined by a new bond; on a bond, only a ring, fused on it, on the side its neighbouring bonds crowd less. The same text on the same atom or bond draws what you would draw by typing it, and where the field would refuse it, it is refused in the same words. What it added is highlighted until you choose *Keep* or *Discard*.
 
@@ -65,7 +65,7 @@ The tab of a conversation's frame says where what lies inside may go:
 
 The first time you ask, Meno asks before anything goes: *Send this conversation to* the plugin's hosts, *for* the plugin, and what goes there. *Not now* sends nothing; *Allow* lets it go. Settings, *Network*, lists what you allowed, with *Withdraw* ([Settings](settings#network)).
 
-In the column, the fold under the field counts the requests sent, and lists each one: when, how many characters, and where to. What was sent cannot be recalled: a thing moved out of the frame is not sent again, but what went is gone.
+In the column, the fold under the field counts the requests sent, and lists each one: when, how many characters, and where to. *Stop* pressed before a request goes, while the plugin is still starting, say, sends nothing, and nothing is listed for it. What was sent cannot be recalled: a thing moved out of the frame is not sent again, but what went is gone.
 
 ## The plugin and its key {#key}
 

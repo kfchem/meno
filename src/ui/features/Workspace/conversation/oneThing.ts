@@ -10,13 +10,13 @@ import { partTaken } from "../utils/partTaken";
 import { bondsAmong } from "../utils/selection";
 import { refPageOf } from "../utils/relations";
 import { setMembers } from "../workflow/entries";
-import { readRef } from "../../../../lib/chem/reference";
-import { relationAtoms } from "../../../../lib/chem/relation";
+import { readRef, refText } from "../../../../lib/chem/reference";
+import { isFree, relationAtoms } from "../../../../lib/chem/relation";
 import { nameRead, seenId, structureHolding, wordsSeen, type InScope, type SeenKind } from "./scope";
 import { NO_SUCH } from "./tools";
 
 /** What the page has selected, by kind - the rest nothing. */
-type Chosen = Partial<Pick<EditorState, "sel" | "sel3d" | "selArrows" | "selPluses" | "selCaptions">>;
+type Chosen = Partial<Pick<EditorState, "sel" | "sel3d" | "selArrows" | "selPluses" | "selCaptions" | "selPushes">>;
 
 /**
  * The page with exactly `chosen` selected, and nothing pointed at - or the atom `pointed` at: what Export then takes (utils/partTaken).
@@ -26,21 +26,23 @@ export function selecting(state: EditorState, chosen: Chosen, pointed: number | 
   return { ...withNothingSelected(state), ...chosen, hovered: { atomId: pointed, bondId: null } };
 }
 
-/** One thing in the scope, by kind and id, and by its own name as `read` gives it - a structure by its lowest atom's. */
-export type OneNamed = { kind: SeenKind; id: number; ref: string };
+/** One thing in the scope, by kind and id, and by its own name as `read` gives it - a structure by its lowest atom's; an orbital free on the page by its name as a relation. */
+export type OneNamed = { kind: SeenKind | "orbital"; id: number; ref: string };
 
 /**
  * The thing a name names in the scope (`s`): a structure by any of its atoms; or why there is none - as `read` says it, a thing outside
- * the scope as one not there. An arrow between atoms or an electron arrow is drawn and written with its structure: that is said, by name.
+ * the scope as one not there. An arrow between atoms, an electron arrow or an orbital on an atom or a bond is drawn and written with its
+ * structure: that is said, by name.
  */
 export function oneNamed(state: Pick<EditorState, "model" | "relations">, s: InScope, name: unknown): OneNamed | { why: string } {
   const asked = typeof name === "string" ? readRef(name) : null;
   const ref = asked && "ref" in asked ? asked.ref : null;
   if (ref && "thing" in ref && ref.thing === "relation") {
     const r = state.relations.find((x) => x.id === ref.id);
+    if (r && isFree(r)) return s.orbitals.includes(r.id) ? { kind: "orbital", id: r.id, ref: refText(ref) } : { why: NO_SUCH };
     const on = (r ? relationAtoms(r, refPageOf(state.model)) : null) ?? [];
     const holding = on.length && on.every((a) => structureHolding(s, a) !== undefined) ? structureHolding(s, on[0]) : undefined;
-    return holding === undefined ? { why: NO_SUCH } : { why: `An arrow between atoms is drawn with its structure. Ask for the structure: {"id": "${seenId("structure", holding)}"}` };
+    return holding === undefined ? { why: NO_SUCH } : { why: `${r!.kind === "orbital" ? "An orbital on an atom or a bond" : "An arrow between atoms"} is drawn with its structure. Ask for the structure: {"id": "${seenId("structure", holding)}"}` };
   }
   const named = nameRead(name);
   if (named && "why" in named) return named;
@@ -62,7 +64,7 @@ export function keptInScope(p: Drawn, state: Pick<EditorState, "captions">, s: I
 }
 
 /** The kinds of thing Export draws, alone: the rest are read, not seen. */
-export const DRAWN_ALONE: readonly SeenKind[] = ["structure", "molecule", "arrow", "plus", "caption", "set"];
+export const DRAWN_ALONE: readonly OneNamed["kind"][] = ["structure", "molecule", "arrow", "plus", "caption", "set", "orbital"];
 
 /**
  * What Export takes of one thing in the scope (`named`, in `s`), and of what goes with it only what lies in the scope; the things it
@@ -95,6 +97,9 @@ export function oneTaken(state: EditorState, s: InScope, named: OneNamed): { par
       break;
     case "caption":
       taken = partTaken(selecting(state, { selCaptions: only([named.id]) }));
+      break;
+    case "orbital":
+      taken = partTaken(selecting(state, { selPushes: only([named.id]) }));
       break;
     case "set": {
       // (its rows in the scope, selected: its structures and molecules in 3D - its pictures are not drawn)
