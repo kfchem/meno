@@ -19,7 +19,7 @@
  *   share of the same residues says so without the shuffles, and what is alike by the repeat itself is said to be ("repeats"). In chains
  *   too short to be shuffled, and in strands, of four letters, such residues are put aside, and what is left must be more alike than chance.
  * - **Nor by a tag**: a stretch in common at an end of both chains, or one at each end, is put aside as well (`taggedAlike`), and what is
- *   left, too short beside them to be shuffled, is asked place by place; and where one stretch
+ *   left, often too short to be shuffled, is asked place by place too; and where one stretch
  *   anywhere gives half of the score or more, of `STRETCH_FROM` residues to `STRETCH`, and is less than half of the shorter chain, the rest
  *   must be more alike than chance too. Of two peptides nearly throughout the same none is taken for a tag (`ANALOGUES`).
  * - **One chain in two entries**, a few of its residues changed or unseen (`NEARLY`): more of the same than places of one phase have by

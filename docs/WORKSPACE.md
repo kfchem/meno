@@ -2754,8 +2754,8 @@ how near that is. The reckoning is built and its answers are checked
   - *Tags*: a stretch at an end of both chains, which may be a purification
     tag, is left out of the count, of a longer one its outer 34 residues, and
     so are residues the entry marks as an expression tag's (SEQADV). What is
-    left, too short to be put in another order, is asked place by place, by
-    the chance of the part where most is the same. One chain in two
+    left is often too short to be put in another order, so it is asked place
+    by place too, by the chance of the part where that gives most. One chain in two
     entries - nine in ten of it paired and nine in ten of that the same -
     counts as related even so, and in two peptides of under 30 residues,
     four in five of them the same, no stretch is taken for a tag.
