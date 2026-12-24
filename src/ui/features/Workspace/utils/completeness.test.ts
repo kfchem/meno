@@ -72,6 +72,9 @@ describe("what a molecule's file leaves out", () => {
     expect(ligandOf(m, [])).toBeNull();
     // (no PDB entry: none, never the whole molecule)
     expect(ligandOf(acetic(), [0])).toBeNull();
+    // (nor a metal's there, alone or with an atom beside it)
+    const zinc = { ...acetic(), atoms: [{ el: "Zn", x: 0, y: 0, z: 0 }, ...acetic().atoms.slice(1)] };
+    expect([ligandOf(zinc, [0]), ligandOf(zinc, [1, 0])]).toEqual([null, null]);
   });
 
   describe("a metal's ligand", () => {

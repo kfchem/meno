@@ -66,7 +66,7 @@ describe("openedAs", () => {
 
   it("offers chemical files, calculations' output - of the plugins added, and those only plugins not added read - and text to Open, and no kind nothing reads", () => {
     registerKinds([]);
-    for (const ext of [".meno", ".mol", ".sdf", ".rxn", ".xyz", ".pdb", ".cube", ".log", ".txt", ".py"]) expect(openable()).toContain(ext);
+    for (const ext of [".meno", ".mol", ".sdf", ".rxn", ".xyz", ".pdb", ".cube", ".log", ".txt", ".py", ".sh", ".bash", ".slurm", ".pbs", ".sge"]) expect(openable()).toContain(ext);
     // (nothing added or offered that reads or writes them: no calculation's files)
     expect(openable()).not.toContain(".out");
     expect(openable()).not.toContain(".orb");
@@ -117,6 +117,39 @@ describe("texts nothing told, opened while the plugins online are not listed", (
     useOnline.setState({ state: "listed", catalogue: { schema: 1, issued: "", plugins: [] } });
     sayNoneTold(["water.out"], () => {}, none);
     expect(useNotices.getState().notices).toEqual([]);
+  });
+
+  it("are not said of a file shown as what it is: a plain text, and any text Meno colours - a log or an output still is", () => {
+    const bash = "#!/bin/bash\n#SBATCH -n 4\n";
+    const known: [string, string, boolean][] = [
+      ["job.sh", "", false],
+      ["setup.bash", "", false],
+      ["run.slurm", "", false],
+      ["run.pbs", "#PBS -N water\n", false],
+      ["run.sge", "#$ -cwd\n", false],
+      ["submit", bash, false],
+      ["fit", "#!/usr/bin/env python3\n", false],
+      ["notes.md", "", false],
+      ["notes.markdown", "", false],
+      ["notes.txt", "", false],
+      ["TABLE.CSV", "", false],
+      ["set.json", "", false],
+      ["set.xml", "", false],
+      ["fit.py", "", false],
+      ["water.log", "", true],
+      ["water.out", "", true],
+      ["run.OUT", bash, true],
+      ["run.log", bash, true],
+      ["water.gjf", "", true],
+      ["water.inp", "", true],
+      ["README", "plain words\n", true],
+      ["submit", "#!/usr/bin/perl\n", true],
+    ];
+    for (const [name, head, said] of known) {
+      useNotices.setState({ notices: [] });
+      sayNoneTold([name], () => {}, none, () => head);
+      expect([name, head, useNotices.getState().notices.length === 1]).toEqual([name, head, said]);
+    }
   });
 
   it("listed, say in the notice's place what each is and the plugin that reads it, with Add - added, the file read again", async () => {

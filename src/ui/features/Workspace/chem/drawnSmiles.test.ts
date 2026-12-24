@@ -5,6 +5,7 @@ import { identityInputOf, lentFormDrawn } from "./identityOf";
 import { undrawnHydrogens } from "./drawing";
 import { readSmiles } from "../../../../lib/chem/smiles";
 import { identity } from "../../../../lib/chem/identity";
+import { measured } from "../../../../testing/timeouts";
 import { implicitHydrogens } from "../../../../lib/chem/molecule";
 
 // Drawings in a structure's own coordinates, y up, bonds about 1.5 long.
@@ -32,6 +33,36 @@ describe("a structure drawn, as Meno writes it as SMILES (drawnWritten)", () => 
     expect(drawnSmiles(ethylWith("R"))).toBe("CC*");
     expect(drawnSmiles(ethylWith("Xyz"))).toBe("CC*");
   });
+
+  it("writes a cage in perspective the same with another structure beside it as alone", () => {
+    // (gelsemine, its ring drawn in depth, one ring atom dragged nearly onto the next: which of the solids it could be drawn from it is read
+    //  by is a matter of the cage alone. Glycine beside it)
+    const deep = (z: number): Partial<Atom> => ({ z });
+    const centre = (z: number): Partial<Atom> => ({ z, stereoCentre: true });
+    const atoms = [
+      at(1, "C", -3.47, 3.67, deep(1.91)), at(2, "N", -2.85, 1.98, deep(1.91)), at(3, "C", -4.18, 0.76, deep(0.72)), at(4, "C", -2.75, -0.32, centre(-0.18)),
+      at(5, "C", -1.85, 1.24, centre(-1.29)), at(6, "C", -0.11, 0.77, deep(-2.14)), at(7, "C", 1.63, 1.24, centre(-0.96)), at(8, "C", 0.73, -0.32, deep(0.54)),
+      at(9, "C", -1.01, 0.14, centre(1.13)), at(10, "C", -1.23, 0.25, centre(1.47)), at(11, "C", -1.85, 3.11, centre(-0.19)), at(12, "C", -0.1, 3.55, deep(-0.51)),
+      at(13, "O", 1.63, 3.04, deep(-0.62)), at(14, "C", 2.48, -0.74, deep(0.54)), at(15, "C", 3.96, 0.28, deep(0.54)), at(16, "C", 5.59, -0.5, deep(0.54)),
+      at(17, "C", 5.73, -2.29, deep(0.54)), at(18, "C", 4.24, -3.31, deep(0.54)), at(19, "C", 2.62, -2.54, deep(0.54)), at(20, "N", 0.96, -3.23, deep(0.54)),
+      at(21, "C", -0.21, -1.86, deep(0.54)), at(22, "O", -2.01, -2, deep(0.54)), at(23, "C", -3.21, -2.06, deep(-0.18)), at(24, "C", -4.95, -2.53),
+    ];
+    const pairs: [number, number, 2?][] = [
+      [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 9], [4, 9], [9, 10], [2, 10], [10, 11], [5, 11], [11, 12],
+      [12, 13], [7, 13], [8, 14], [14, 15, 2], [15, 16], [16, 17, 2], [17, 18], [18, 19, 2], [14, 19], [19, 20], [20, 21], [8, 21], [21, 22, 2], [4, 23],
+      [23, 24, 2],
+    ];
+    const wedged = new Map<string, Partial<Bond>>([["8-14", { stereo: "up", narrow: 8 }], ["8-21", { stereo: "down", narrow: 8 }]]);
+    const cage: Model = { atoms, bonds: pairs.map(([p, q, order], k) => bond(100 + k, p, q, order ?? 1, wedged.get(`${p}-${q}`) ?? {})) };
+    const glycine: Model = {
+      atoms: [at(201, "N", 58.4, 0.9), at(202, "C", 60, 0), at(203, "C", 61.6, 0.9), at(204, "O", 61.6, 2.7), at(205, "O", 63.1, 0)],
+      bonds: [bond(301, 201, 202), bond(302, 202, 203), bond(303, 203, 204, 2), bond(304, 203, 205)],
+    };
+    const gelsemine = "CN1C[C@]2([C@@H]3C[C@@H]4[C@]5([C@H]2[C@H]1[C@H]3CO4)C1=CC=CC=C1NC5=O)C=C";
+    expect(drawnSmiles(cage)).toBe(gelsemine);
+    expect(drawnSmiles({ atoms: [...cage.atoms, ...glycine.atoms], bonds: [...cage.bonds, ...glycine.bonds] })!.split(".")).toEqual([gelsemine, drawnSmiles(glycine)]);
+    expect(drawnSmiles({ atoms: [...glycine.atoms, ...cage.atoms], bonds: [...glycine.bonds, ...cage.bonds] })!.split(".")).toContain(gelsemine);
+  }, measured(300));
 
   it("writes an atom mapped to a reaction's atom with its map number in its bracket, with its hydrogens", () => {
     // (ethanol, its CH3 mapped 1 and its OH 2: [CH3:1] and [OH:2], the CH2 between plain)

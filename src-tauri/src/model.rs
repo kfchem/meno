@@ -769,6 +769,33 @@ mod tests {
     }
 
     #[test]
+    fn a_models_reply_stopped_by_the_person_ends_its_network_task_as_theirs_and_one_never_come_as_failed() {
+        let net = crate::net::Net::default();
+        let told = net.told();
+        let hosts = vec!["models.example.org".to_string()];
+        net.allow(&Hosted::Model.purpose("talker", &hosts));
+        let m = models();
+        // (how the last task told ended: its outcome, and who stopped it - its notice goes at once where the person did, and a failure's a few seconds after)
+        let ended = |sidecar: &str, taken_back: bool| {
+            let task = net.begin_resting(&Hosted::Model.purpose("talker", &hosts), &Hosted::Model.label("talker"), Some(hosts.clone())).unwrap();
+            m.started(sidecar, "talker", Hosted::Model, Some(task));
+            m.asking(sidecar, "{\"id\":1,\"op\":\"converse\"}\n");
+            m.heard(sidecar, r#"{"id":1,"partial":"Glycine "}"#);
+            assert_eq!(net.running(), 1);
+            if taken_back {
+                m.taken_back(sidecar);
+            }
+            m.ended(sidecar);
+            assert_eq!((net.running(), net.tasks_resting().len()), (0, 0));
+            let told = told.lock().unwrap();
+            let last = &told.iter().rfind(|(event, _)| event == "net:task").unwrap().1;
+            (last["outcome"].clone(), last["stopped"].clone(), last["ended"].is_null())
+        };
+        assert_eq!(ended("w1", true), (json!("done"), json!("person"), false));
+        assert_eq!(ended("w2", false), (json!("failed"), json!(null), false));
+    }
+
+    #[test]
     fn a_worker_ended_ends_its_network_task_and_is_given_no_other() {
         let net = crate::net::Net::default();
         net.allow(&Hosted::Model.purpose("talker", &["api.example.com".to_string()]));

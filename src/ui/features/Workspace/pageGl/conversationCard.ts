@@ -13,6 +13,7 @@
  */
 import { COLORS } from "../../../theme/colors";
 import { callLine, exchangeRows } from "../conversation/said";
+import { replyStretches, tabsOut } from "../conversation/replyStretches";
 import type { Said } from "../conversation/types";
 import { baselineIn, textWidth, wrapRuns, type Run } from "./texts";
 import { pagePx } from "./units";
@@ -85,13 +86,13 @@ export function heardShown(text: string): string {
 const BULLET = /^\s*(?:[-*•])\s+(.*)$/;
 const NUMBERED = /^\s*(\d+[.)])\s+(.*)$/;
 
-/** `text` as inline code and the words between it: a pair of backticks makes code of what is between them; one alone is a letter like any. */
+/** `text` as inline code and the words between it: a pair of backticks, or of as many together, makes code of what is between them; one alone is a letter like any. */
 export function spansOf(text: string): Span[] {
   const spans: Span[] = [];
   let at = 0;
-  for (const m of text.matchAll(/`([^`\n]+)`/g)) {
+  for (const m of text.matchAll(/(`+)([^`\n]+)\1/g)) {
     if (m.index > at) spans.push({ text: text.slice(at, m.index) });
-    spans.push({ text: m[1], code: true });
+    spans.push({ text: m[2], code: true });
     at = m.index + m[0].length;
   }
   if (at < text.length) spans.push({ text: text.slice(at) });
@@ -100,42 +101,39 @@ export function spansOf(text: string): Span[] {
 
 /**
  * A model's words as blocks: each line a line of its own (as the column shows them), a blank line the gap between paragraphs, a line that
- * starts "- ", "* " or "1. " a list item (its marker kept as written, "-" and "*" a bullet), and a line between two lines of three
- * backticks in code, as it was written. Nothing else is read as a mark.
+ * starts "- ", "* " or "1. " a list item (its marker kept as written, "-" and "*" a bullet), and a line whose columns matter
+ * (conversation/replyStretches) in code, as it was written. Nothing else is read as a mark. `coming`, more of them is to come.
  */
-export function replyBlocks(text: string): CardBlock[] {
+export function replyBlocks(text: string, coming = false): CardBlock[] {
   const blocks: CardBlock[] = [];
   let paragraph = false;
-  let fenced = false;
   let before: CardBlock["kind"] | null = null;
-  for (const line of text.replace(/\r\n?/g, "\n").split("\n")) {
-    if (/^\s*```/.test(line)) {
-      fenced = !fenced;
+  for (const stretch of replyStretches(text, coming)) {
+    const lines = stretch.text.replace(/\n$/, "").split("\n");
+    if (stretch.fenced) {
+      lines.forEach((line, k) => blocks.push({ kind: "reply", spans: [{ text: tabsOut(line), code: true }], ...(k > 0 ? { gap: 0 } : {}) }));
       before = null;
       paragraph = false;
       continue;
     }
-    if (!fenced && !line.trim()) {
-      paragraph = false;
-      before = null;
-      continue;
-    }
-    if (fenced) {
-      blocks.push({ kind: "reply", spans: [{ text: line, code: true }], ...(before === "reply" ? { gap: 0 } : {}) });
+    for (const line of lines) {
+      if (!line.trim()) {
+        paragraph = false;
+        before = null;
+        continue;
+      }
+      const bullet = stretch.columns ? null : BULLET.exec(line);
+      const numbered = stretch.columns || bullet ? null : NUMBERED.exec(line);
+      if (bullet || numbered) {
+        blocks.push({ kind: "item", marker: bullet ? "•" : numbered![1], spans: spansOf(bullet ? bullet[1] : numbered![2]), ...(before === "item" ? { gap: CARD.itemGap } : {}) });
+        before = "item";
+        paragraph = true;
+        continue;
+      }
+      blocks.push({ kind: "reply", spans: stretch.columns ? [{ text: tabsOut(line), code: true }] : spansOf(line.trim()), ...(paragraph && before === "reply" ? { gap: 0 } : {}) });
       before = "reply";
-      continue;
-    }
-    const bullet = BULLET.exec(line);
-    const numbered = bullet ? null : NUMBERED.exec(line);
-    if (bullet || numbered) {
-      blocks.push({ kind: "item", marker: bullet ? "•" : numbered![1], spans: spansOf(bullet ? bullet[1] : numbered![2]), ...(before === "item" ? { gap: CARD.itemGap } : {}) });
-      before = "item";
       paragraph = true;
-      continue;
     }
-    blocks.push({ kind: "reply", spans: spansOf(line.trim()), ...(paragraph && before === "reply" ? { gap: 0 } : {}) });
-    before = "reply";
-    paragraph = true;
   }
   return blocks;
 }
@@ -158,7 +156,7 @@ export function cardBlocks(said: readonly Said[], state: CardState = {}): CardBl
     else if (s.by === "meno") blocks.push({ kind: "note", text: s.text });
   }
   // (a reply coming in: its words so far, as it will be laid once whole - then that it is working)
-  if (state.running && state.heard) blocks.push(...replyBlocks(heardShown(state.heard)));
+  if (state.running && state.heard) blocks.push(...replyBlocks(heardShown(state.heard), true));
   if (state.running) blocks.push({ kind: "note", text: runningSaid(state.working) });
   if (state.changed) blocks.push({ kind: "changes", ...(state.changes ? { said: state.changes } : {}), ...(state.notes?.length ? { notes: state.notes } : {}) });
   return blocks;

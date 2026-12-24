@@ -3,6 +3,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // Plugins added one after another: each set-up held until the test ends it, done or failed.
 const asked: string[] = [];
 const ends = new Map<string, { done: () => void; fail: (why: unknown) => void }>();
+/** The set-ups stopped, as lib/pyEnv is asked to: each under way refused, as it is there - and nothing where none is. */
+const stops: string[] = [];
+class SetUpStopped extends Error {
+  constructor() {
+    super("its set-up was stopped.");
+  }
+}
+/** What was told of as it failed. */
+const told: string[] = [];
 vi.mock("../plugins/process", () => ({ stopWorker: async () => undefined, workerOf: async () => ({}) }));
 vi.mock("../pyEnv", () => ({
   ensurePyEnv: (profile: string) =>
@@ -13,9 +22,17 @@ vi.mock("../pyEnv", () => ({
     }),
   pyEnvReady: async () => false,
   removePyEnv: async () => undefined,
+  SetUpStopped,
+  stopSetUp: async (profile: string) => {
+    const under = ends.get(profile);
+    if (!under) return;
+    ends.delete(profile);
+    stops.push(profile);
+    under.fail(new SetUpStopped());
+  },
 }));
 
-const { addPlugin, addedReaders, settingUp, skipSetUp, useReaders } = await import("./workers");
+const { addPlugin, addedReaders, onSetUpFailed, settingUp, skipSetUp, stopAdding, useReaders } = await import("./workers");
 const { PLUGINS } = await import("./catalog");
 
 /** Lets what is due run: a set-up's end, and the next one's start. */
@@ -25,7 +42,7 @@ const states = () => [a, b, c].map((p) => useReaders.getState().state[p.id]);
 
 describe("plugins added one after another", () => {
   beforeEach(() => {
-    asked.length = 0;
+    asked.length = stops.length = told.length = 0;
     ends.clear();
     useReaders.setState({ state: {}, problem: {} });
   });
@@ -108,6 +125,32 @@ describe("plugins added one after another", () => {
     ends.get(b.profile)!.done();
     await again;
     expect(useReaders.getState().state[b.id]).toBe("added");
+  });
+
+  it("stops the one being set up, and takes one waiting out of the line: neither is added, and the rest go on", async () => {
+    const untold = onSetUpFailed((p) => void told.push(p.id));
+    const added = [a, b, c].map((p) => addPlugin(p).catch((e: Error) => e.message));
+    await settle();
+    await stopAdding(b);
+    expect([stops, states()]).toEqual([[], ["adding", "absent", "waiting"]]);
+    await stopAdding(a);
+    await settle();
+    expect(stops).toEqual([a.profile]);
+    expect(states()).toEqual(["absent", "absent", "adding"]);
+    // (said on it as what it is: stopped, not failed)
+    expect(useReaders.getState().problem[a.id]).toBe(`${a.name} was not added: its set-up was stopped.`);
+    ends.get(c.profile)!.done();
+    expect(await Promise.all(added)).toEqual(["its set-up was stopped.", `${b.name}'s set-up was skipped.`, undefined]);
+    // (one that failed of itself is told of, one stopped is not)
+    const failing = addPlugin(b).catch(() => "failed");
+    await settle();
+    ends.get(b.profile)!.fail("uv pip install failed");
+    await failing;
+    expect(told).toEqual([b.id]);
+    untold();
+    // (nothing under way, nothing waiting: nothing to stop)
+    await stopAdding(a);
+    expect(stops).toEqual([a.profile]);
   });
 
   it("ends one skipped at once - asked for again, it waits anew - while the set-up before it still holds the line", async () => {

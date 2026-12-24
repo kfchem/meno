@@ -5,8 +5,8 @@ import { measured } from "../../../../testing/timeouts";
 import { cipMarksOf } from "../chem/cipMarks";
 import { drawnWritten } from "../chem/drawnSmiles";
 import { sameStereo } from "../chem/engineLayout";
-import { identityOfDrawn } from "../chem/identityOf";
-import { partOf } from "../chem/cleanUp";
+import { identityOfDrawn, labelsDrawnOut } from "../chem/identityOf";
+import { cleanUp, DRAWN_FLAT, partOf } from "../chem/cleanUp";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
@@ -795,6 +795,44 @@ describe("Draw flat on some rings: those alone laid flat, every other ring keepi
 });
 
 describe("R and S asked for stay through each, and none shows that was not", () => {
+  it("rings of two structures at once: one laid out flat whole beside one that keeps a chair has its label drawn out, as Draw flat on it alone", async () => {
+    const withLabel = (smiles: string, label: string) => {
+      const m = drawnFromSmiles(smiles);
+      return { ...m, atoms: m.atoms.map((a, i) => (i === 0 ? { ...a, el: label } : a)) };
+    };
+    // (4'-X-bi(cyclohexan)-4-ol, X its label; 4-X-cyclohexane-1-carboxylic acid, out to its right; every ring a chair)
+    for (const [label, drawn] of [["OMe", "O O O"], ["NHAc", "N O O O"], ["OTs", "O O OTs"]] as const) {
+      const [two, alone] = [0, 1].map((k) => {
+        const doc = createWorkspaceDocument();
+        const store = createEditorStore(doc);
+        connectStoreToDocument(store, doc);
+        const acid = withLabel("C[C@H]1CC[C@@H](CC1)C(=O)O", label);
+        const rest = withLabel("C[C@H]1CC[C@@H](CC1)[C@H]1CC[C@@H](O)CC1", label);
+        const right = { atoms: acid.atoms.map((a) => ({ ...a, id: a.id + 5000, x: a.x + 40 })), bonds: acid.bonds.map((b) => ({ ...b, id: b.id + 5000, a: b.a + 5000, b: b.b + 5000, ...(b.narrow != null ? { narrow: b.narrow + 5000 } : {}) })) };
+        const model = k ? right : { atoms: [...rest.atoms, ...right.atoms], bonds: [...rest.bonds, ...right.bonds] };
+        doc.reset({ ...doc.getState(), model, nextId: 20000 });
+        const p = { doc, store, st: () => store.getState(), model: () => doc.getState().model, rings: ringsOf(model).map((r) => r.ids) };
+        asChairs(p, p.rings);
+        return p;
+      });
+      const acidOf = (m: Model) => partOf(m, new Set(m.atoms.filter((a) => a.x > 25).map((a) => a.id)));
+      const compoundOf = (m: Model) => identityOfDrawn(labelsDrawnOut(m)).text;
+      const was = two.model();
+      const ring = (p: { rings: readonly (readonly number[])[] }) => p.rings.find((r) => Math.min(...r) > 5000)!;
+      const other = two.rings.find((r) => Math.min(...r) < 5000)!;
+      const split = flatSplit(was, [other, ring(two)]);
+      expect([split.whole.length, split.beside.length], label).toEqual([1, 1]);
+      await flat(two, [other, ring(two)]);
+      await cleanUp(alone.store, Math.min(...ring(alone)), DRAWN_FLAT);
+      const heavy = (m: Model) => m.atoms.map((a) => a.el).filter((el) => el !== "C" && el !== "H").sort().join(" ");
+      expect(heavy(acidOf(two.model())), label).toBe(drawn);
+      expect(acidOf(two.model()), label).toEqual(alone.model());
+      expect(compoundOf(two.model()), label).toBe(compoundOf(was));
+      two.doc.undo();
+      expect(two.model(), label).toEqual(was);
+    }
+  });
+
   it("lactose: the letters asked for on both units stay through Flip chair, Draw flat and Draw as chair on one", async () => {
     const p = page(LACTOSE, "chairs");
     const centres = p.model().atoms.filter((a) => a.stereoCentre).map((a) => a.id);

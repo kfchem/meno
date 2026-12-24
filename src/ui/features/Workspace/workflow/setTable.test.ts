@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Molecule3D } from "../store/types";
-import { aboveSaid, chooseRows, chosenMolecules, MARKS_NOT_READ, rowMolecule, sortRows, tableRows } from "./setTable";
+import { geometryKey, type Property } from "../../../../lib/entry";
+import { convergedAt } from "./converged";
+import { entryOfSet, foundOf, frameXyz, setEntries } from "./entries";
+import { aboveSaid, chooseRows, chosenMolecules, foundColumns, MARKS_NOT_READ, rowMolecule, sortedBy, sortRows, tableRows } from "./setTable";
+import { headOf } from "./tableText";
 
 /** A water, its oxygen at `x`, with `frames` more geometries - each its oxygen further along - and energies where given. */
 function water(id: number, x: number, more = 0, energies?: number[], extra: Partial<Molecule3D> = {}): Molecule3D {
@@ -148,5 +152,121 @@ describe("a set as a table", () => {
     const part = { ...water(3, 0, 1, [-76.2, -76.1]), ...ms[0], id: 3, at: { x: 0, y: 0 } };
     expect(chosenMolecules(tableRows([part], "conformers"), new Set([0, 1, 2]))[0].partOf).toBe(true);
     expect(tableRows([part], "conformers").map((r) => r.above)).toEqual([undefined, undefined, undefined]);
+  });
+});
+
+/** The columns found of a set's molecules: each one's head, and its values. */
+const foundIn = (ms: Molecule3D[], holds: "molecules" | "conformers" = "molecules") => {
+  const found = foundColumns(tableRows(ms, holds));
+  return { columns: found.columns.map((c): [string, ...unknown[]] => [headOf(c.column), ...c.values]), left: found.left };
+};
+const value = (v: Property["value"], unit: Property["unit"] = "none", more: Partial<Property> = {}): Property => ({ value: v, unit, status: "computed", ...more });
+
+describe("what a set's table shows of its entries' properties", () => {
+  it("is a column for each property any of them has, with its unit - none for one no entry has, a cell with none where an entry has none", () => {
+    const { columns, left } = foundIn([
+      water(1, 0, 0, undefined, { properties: [{ rmsd: value(0.25, "\u00c5"), tag: value("lead") }] }),
+      water(2, 5),
+      water(3, 9, 0, undefined, { properties: [{ rmsd: value(1.5, "\u00c5"), charges: value({ list: [0, 0, 0], per: "atom" }) }] }),
+    ]);
+    expect(columns).toEqual([
+      ["rmsd (\u00c5)", 0.25, null, 1.5],
+      ["tag", "lead", null, null],
+    ]);
+    // (a list for each atom is no column: said, never dropped unsaid)
+    expect(left).toEqual([{ column: "charges", why: "a list, not a column" }]);
+    expect(foundIn([water(1, 0), water(2, 5)])).toEqual({ columns: [], left: [] });
+  });
+
+  it("says how a run converged and what it held - of the geometry it ended at alone, and of none that failed", () => {
+    const at = (m: Molecule3D) => frameXyz(m, 0);
+    const [a, b, c, d] = [water(1, 0), water(2, 5), water(3, 9), water(4, 12)];
+    const held = convergedAt("optimisation with restraints held", at(a), [2], [{ kind: "distance", atoms: [0, 1], value: 1.5, exact: true }]);
+    const { columns } = foundIn([
+      { ...a, converged: [held] },
+      { ...b, converged: [convergedAt("optimisation", at(b))] },
+      // (its record of another geometry; and one whose run failed)
+      { ...c, converged: [convergedAt("optimisation", at(a))] },
+      { ...d, converged: [convergedAt("optimisation", at(d))], failed: [{ kind: "not-converged", why: "stopped" }] },
+    ]);
+    expect(columns).toEqual([
+      ["Converged", "optimisation with restraints held", "optimisation", null, null],
+      ["Held", "distance 1-2 at 1.5 \u00c5; atom 3", null, null, null],
+    ]);
+  });
+
+  it("says the restraints an entry carries, in words, its atoms from 1 - that a minimisation held some where it left none with it, and that they are of another numbering where they are", () => {
+    const rows = [
+      { kind: "distance" as const, atoms: [0, 1], value: 2.1, strength: 10 },
+      { kind: "dihedral" as const, atoms: [0, 1, 2, 3], value: -60, strength: 5 },
+      { kind: "fixed" as const, atoms: [0, 2] },
+    ];
+    const restraints = (r: typeof rows, more = {}) => [{ restraints: value({ restraints: r, ...more }) }];
+    const { columns, left } = foundIn([
+      water(1, 0, 0, undefined, { properties: restraints(rows, { numbering: "its own (k1)" }) }),
+      water(2, 5, 0, undefined, { properties: restraints([], { start: [0, 0, 0] }) }),
+      water(3, 9, 0, undefined, { properties: restraints(rows, { numbering: "mapped (k2)" }) }),
+      water(4, 12, 0, undefined, { properties: restraints([]) }),
+    ]);
+    expect(columns).toEqual([["Restraints", "distance 1-2 at 2.1 \u00c5; torsion 1-2-3-4 at \u221260\u00b0; atoms fixed 1, 3", "minimised with restraints", "made before Atom map numbered it anew", null]]);
+    expect(left).toEqual([]);
+  });
+
+  it("names Meno's own as chemists do, before any other - a free energy of its temperature apart from one of another", () => {
+    const key = (m: Molecule3D) => geometryKey(frameXyz(m, 0));
+    const [a, b] = [water(1, 0), water(2, 5)];
+    const G = (m: Molecule3D, v: number, kelvin: number) => value(v, "Eh", { at: { geometry: key(m), kelvin } });
+    const one = foundIn([
+      { ...a, properties: [{ score: value(2), "thermo.free-energy": G(a, -76.1, 298.15) }] },
+      { ...b, properties: [{ "thermo.free-energy": G(b, -76.2, 298.15) }] },
+    ]);
+    expect(one.columns).toEqual([
+      ["G (Eh)", -76.1, -76.2],
+      ["score", 2, null],
+    ]);
+    const two = foundIn([
+      { ...a, properties: [{ "thermo.free-energy": G(a, -76.1, 298.15) }] },
+      { ...b, properties: [{ "thermo.free-energy": G(b, -76.2, 350) }] },
+    ]);
+    expect(two.columns).toEqual([
+      ["G \u00b7 298.15 K (Eh)", -76.1, null],
+      ["G \u00b7 350 K (Eh)", null, -76.2],
+    ]);
+  });
+
+  it("reads of an entry what its entry record holds: the same properties, with the same values, but for what the table's own columns say", () => {
+    const results = [
+      { id: "thermo.free-energy", group: "Thermochemistry", label: "G", on: "molecule" as const, value: -76.35, quantity: "energy" as const },
+      { id: "thermo.temperature", group: "Thermochemistry", label: "T", on: "molecule" as const, value: 298.15 },
+      { id: "vibrations", group: "Vibrations", label: "Vibrations", on: "list" as const, columns: [{ label: "Frequency", quantity: "wavenumber" as const }], rows: [{ cells: [-412.5] }, { cells: [1600] }] },
+    ];
+    const m = water(1, 0, 0, [-76.4], { calc: { readers: ["reader 1"], program: "P", method: "M", imaginary: [-412.5], results } as never, properties: [{ rmsd: value(0.5, "\u00c5"), number: value(7), state: value("as it was") }] });
+    // (a name of Meno's own a file gave: what Meno found of the entry, never the file's - the table's own columns say it)
+    const record = entryOfSet(setEntries([m], "molecules")[0], "x").properties;
+    const found = foundOf(m, 0, () => geometryKey(frameXyz(m, 0)));
+    expect(Object.keys(found).sort()).toEqual(["imaginary", "imaginary.first", "rmsd", "thermo.free-energy"]);
+    for (const k of Object.keys(found)) expect(found[k]).toEqual(record[k]);
+    expect(foundIn([m]).columns).toEqual([
+      ["G (Eh)", -76.35],
+      ["Imaginary", 1],
+      ["Largest imaginary (cm\u207b\u00b9)", 412.5],
+      ["rmsd (\u00c5)", 0.5],
+    ]);
+  });
+
+  it("gives a share only where the set was given one, and none where a conformer is no minimum", () => {
+    const energies = [-76, -76.001];
+    const given = water(1, 0, 1, energies, { conformerSet: true, shares: [0.25, 0.75] });
+    expect(tableRows([given], "conformers").map((r) => r.share)).toEqual([0.25, 0.75]);
+    expect(tableRows([water(1, 0, 1, energies, { conformerSet: true })], "conformers").map((r) => r.share)).toEqual([undefined, undefined]);
+    expect(tableRows([{ ...given, imaginary: [null, [-200]] }], "conformers").map((r) => r.share)).toEqual([undefined, undefined]);
+  });
+
+  it("sorts by any value - numbers as numbers, text as a reader does, those with none last either way", () => {
+    const rows = [{ v: "b10" }, { v: null }, { v: "b9" }, { v: "a" }].map((r, at) => ({ ...r, at }));
+    expect(sortedBy(rows, (r) => r.v).map((r) => r.at)).toEqual([3, 2, 0, 1]);
+    expect(sortedBy(rows, (r) => r.v, true).map((r) => r.at)).toEqual([0, 2, 3, 1]);
+    const numbers = [10, 9, null, -1].map((v, at) => ({ v, at }));
+    expect(sortedBy(numbers, (r) => r.v).map((r) => r.v)).toEqual([-1, 9, 10, null]);
   });
 });

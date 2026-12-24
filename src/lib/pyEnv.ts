@@ -6,12 +6,13 @@ import {
 } from "@tauri-apps/plugin-fs";
 import { writeAppFile } from "./io/writeDocument";
 import { CarriesBackEnd } from "./plugins/failureSaid";
-import { filesSetUp, pixiSetUp, uvSetUp, type SetUpReach } from "./plugins/setUpSources";
+import { filesSetUp, PIXI, pixiSetUp, UV, uvSetUp, type SetUpReach } from "./plugins/setUpSources";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { create } from "zustand";
 import { arch, platform } from "@tauri-apps/plugin-os";
 import { pixiDownload, pixiPlatform } from "./pixiLock";
+import { watchComing } from "./net/coming";
 import { askToConnect, type ConsentRequest } from "./net/network";
 import { PLUGINS, type PythonPlugin } from "./calc/catalog";
 import { systemHere } from "./plugins/here";
@@ -73,8 +74,14 @@ async function filesOf(plugin: PythonPlugin, hosts?: readonly string[], through 
   }
 }
 
-/** How far each plugin's files have come as they download, by the plugin's id: a share, naught to one. */
+/** How far what each plugin downloads has come - its packages, then its files - by the plugin's id: a share, naught to one. */
 export const useDownloads = create<Record<string, number>>(() => ({}));
+
+/** How much of each plugin's packages has come, by the plugin's id, in bytes: where how much there is in all is not known, and so no share is (`useDownloads`). */
+export const useFetched = create<Record<string, number>>(() => ({}));
+
+/** A plugin's entry in one of those taken away - the rest put back as they are, not merged: a merge would keep the one left out. */
+const forget = (store: typeof useDownloads, id: string) => store.setState((s) => Object.fromEntries(Object.entries(s).filter(([k]) => k !== id)), true);
 
 /**
  * What a plugin downloads as it is set up: what is for this computer - its
@@ -97,8 +104,17 @@ export const sizeOf = (bytes: number) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixe
 /** What a plugin's own program is under, as asking to set it up says it - beside its files' licences - where its manifest says. */
 const licenceOf = (plugin: Pick<PythonPlugin, "name" | "licence">) => (plugin.licence ? ` ${plugin.name} is under the ${plugin.licence} licence.` : "");
 
-/** About how much room its environment takes once set up, where its manifest says (`setUpBytes`, as measured). */
-const roomOf = (plugin: Pick<PythonPlugin, "setUpBytes">) => (plugin.setUpBytes ? ` (about ${sizeOf(plugin.setUpBytes)} once set up)` : "");
+/** About how much its packages are to download on this computer, in bytes, where its manifest says (`packageBytes`). */
+export function packagesToFetch(plugin: Pick<PythonPlugin, "packageBytes">, system = systemHere(), processor: string = arch()): number | undefined {
+  return plugin.packageBytes?.find((d) => d.system === system && (!d.arch || d.arch === processor))?.bytes;
+}
+
+/** About how much its packages are to download, and how much room its environment takes once set up, where its manifest says (`packageBytes`, `setUpBytes`). */
+function sizesOf(plugin: Pick<PythonPlugin, "setUpBytes" | "packageBytes">): string {
+  const fetched = packagesToFetch(plugin);
+  const said = [fetched && `${sizeOf(fetched)} to download`, plugin.setUpBytes && `${sizeOf(plugin.setUpBytes)} once set up`].filter(Boolean);
+  return said.length ? ` (about ${said.join(", ")})` : "";
+}
 
 /** A file a plugin downloads, as asking to set it up says it: its name, licence and size - unpacked too, where it is unpacked - and how its makers ask to be cited. */
 export const fileSaid = (f: PythonPlugin["downloads"][number]) =>
@@ -123,8 +139,32 @@ async function fetchFiles(plugin: PythonPlugin, hosts: readonly string[]): Promi
     await filesOf(plugin, hosts);
   } finally {
     stop();
-    // (replaced, not merged: a merge would keep the plugin's share it leaves out)
-    useDownloads.setState((s) => Object.fromEntries(Object.entries(s).filter(([id]) => id !== plugin.id)), true);
+    forget(useDownloads, plugin.id);
+  }
+}
+
+/** What is said as it comes, where how much there is in all is not known: from the first megabyte on. */
+const SAID_FROM = 1e6;
+
+/**
+ * `made` - a plugin's packages fetched and put in place by the backend - run to its end, how far they have come said
+ * meanwhile: a share of `total`, where that is known (`useDownloads`), none once all have come and only their putting in
+ * place is left; else how much has come (`useFetched`). What the tool that fetches them is itself (`tool`, its hosts) is
+ * not counted.
+ */
+async function sayingHowFar<T>(plugin: PythonPlugin, purpose: string, tool: readonly string[], total: number | undefined, made: () => Promise<T>): Promise<T> {
+  const stop = watchComing(purpose, tool, (bytes) => {
+    if (!total) {
+      if (bytes >= SAID_FROM) useFetched.setState({ [plugin.id]: bytes });
+    } else if (bytes < total) useDownloads.setState({ [plugin.id]: bytes / total });
+    else forget(useDownloads, plugin.id);
+  });
+  try {
+    return await made();
+  } finally {
+    stop();
+    forget(useDownloads, plugin.id);
+    forget(useFetched, plugin.id);
   }
 }
 
@@ -252,6 +292,11 @@ type EnvOptions = {
   asked?: readonly ConsentRequest[];
   /** Its questions only gathered here, nothing set up or fetched (`setUpQuestions`). */
   gather?: ConsentRequest[];
+  /**
+   * Set up out of what is on this computer already, where that is all it needs - nothing asked then, as nothing is
+   * downloaded (src-tauri/src/lib.rs `py_env_setup_uv_here`); asked and set up as ever, where it is not.
+   */
+  fromHere?: boolean;
 };
 
 /** Where a profile's environment stands, and whether it needs setting up. */
@@ -300,7 +345,7 @@ async function envState(profile: PyProfile, opts?: EnvOptions) {
   // (one the user was not told of as it was set up - a plugin that has come to need more since: asked again, even where it was allowed)
   const untold = files.some((f) => !stamp.files?.includes(f.sha256));
 
-  return { info, lockText, lockSha, venvPy, needSetup, needFiles, changed, unreadable, untold, told: files.map((f) => f.sha256) };
+  return { info, stamp, lockText, lockSha, venvPy, needSetup, needFiles, changed, unreadable, untold, told: files.map((f) => f.sha256) };
 }
 
 /**
@@ -331,11 +376,55 @@ export function changedSaid(changed: readonly string[]): string {
 const consentTitle = (plugin: { name: string; installed?: readonly unknown[] }) =>
   plugin.installed?.length ? `Set up the ${plugin.name}?` : `Download ${plugin.name}?`;
 
-export async function ensurePyEnv(
-  profile: PyProfile,
-  opts?: EnvOptions
-): Promise<string> {
-  const { info, lockText, lockSha, venvPy, needSetup, needFiles, changed, unreadable, untold, told } = await envState(
+/** A set-up the person stopped (`stopSetUp`): in Meno's words, as any plugin not added says why. */
+export class SetUpStopped extends Error {
+  constructor() {
+    super("its set-up was stopped.");
+  }
+}
+
+/** The set-ups under way, each with whether it has been stopped. */
+const underWay = new Set<{ profile: PyProfile; stopped: boolean }>();
+
+/** How long between two asks of the backend to stop a set-up still under way (`stopSetUp`). */
+const ASKED_AGAIN_MS = 200;
+
+/**
+ * Stops the set-up under way for a profile, where there is one: what is being
+ * fetched for it is let go of, the program that sets it up ended with
+ * everything it started (src-tauri/src/setupstop.rs), and nothing more is
+ * begun. What came whole is kept, and used where it is set up again. Done
+ * once the set-up has ended.
+ */
+export async function stopSetUp(profile: PyProfile): Promise<void> {
+  const mine = [...underWay].filter((g) => g.profile === profile);
+  for (const g of mine) g.stopped = true;
+  // (asked until it has ended: a step the backend was only just given may not be there yet to be stopped)
+  while (mine.some((g) => underWay.has(g))) {
+    await invoke("py_env_setup_stop", { purpose: `python-env:${profile}` });
+    await new Promise((r) => setTimeout(r, ASKED_AGAIN_MS));
+  }
+}
+
+/** A profile's environment, set up first where it needs to be - the user asked whether it may download (`EnvOptions`) - with what its plugin downloads besides: its Python's path. */
+export async function ensurePyEnv(profile: PyProfile, opts?: EnvOptions): Promise<string> {
+  const going = { profile, stopped: false };
+  underWay.add(going);
+  try {
+    return await madeReady(profile, opts, () => {
+      if (going.stopped) throw new SetUpStopped();
+    });
+  } catch (e) {
+    // (what the backend said of a step stopped, or of one that failed as it was: stopped)
+    throw going.stopped ? new SetUpStopped() : e;
+  } finally {
+    underWay.delete(going);
+  }
+}
+
+/** `ensurePyEnv`, `goOn` asked before each step: it throws once the set-up has been stopped. */
+async function madeReady(profile: PyProfile, opts: EnvOptions | undefined, goOn: () => void): Promise<string> {
+  const { info, stamp, lockText, lockSha, venvPy, needSetup, needFiles, changed, unreadable, untold, told } = await envState(
     profile,
     opts
   );
@@ -356,11 +445,23 @@ export async function ensurePyEnv(
   // (carrying the system's words and its files' names: never shown as it is - lib/plugins/failureSaid)
   if (unreadable.length) throw new CarriesBackEnd(`${unreadable.join("; ")} - ${unreadable.length === 1 ? "it" : "they"} could not be read, so ${pluginOf(profile)?.name ?? profile} cannot run. Meno reads ${unreadable.length === 1 ? "it" : "them"} again the next time.`);
   // (set up, with the files besides the user was told of)
+  // (taken back before it is made anew: one stopped, or failed, part of the way is never taken for whole)
+  const unmade = async () => (stamp.lockSha ? writeJsonSafe(info.stampPath, { ...stamp, lockSha: undefined }) : undefined);
   const stampNow = () => writeJsonSafe(info.stampPath, { lockSha, py: info.pythonVersion, ...(told.length ? { files: told } : {}) });
   const extra = besides(pluginOf(profile));
   // (who downloads what: the packages' maker, and Meno the plugin's files besides)
   const downloads = (maker: string) => `${maker}, fetched the first time it is needed, downloads ${extra.need ? "the packages, and Meno the rest" : "them"} - once`;
   await ensureDir(info.stampPath.replace(/\/[^/]*$/, ""), BaseDirectory.AppLocalData);
+
+  // (Python alone, and uv and that Python here from another plugin's: made of them, with nothing to ask)
+  if (needSetup && opts?.fromHere && !gather && info.host === "uv" && !told.length) {
+    await unmade();
+    if (await invoke<boolean>("py_env_setup_uv_here", { payload: info })) {
+      goOn();
+      await stampNow();
+      return venvPy as string;
+    }
+  }
 
   if (needSetup && info.host === "pixi") {
     // (a conda-forge environment: what pixi downloads on this computer, from its lock)
@@ -385,7 +486,9 @@ export async function ensurePyEnv(
       throw new Error(`${info.label} needs the network, and was not allowed it (Meno is offline, or the download was declined).`);
     }
     if (gather) return venvPy as string;
-    await invoke("py_env_setup_pixi", { payload: { ...info, hosts: setUp.hosts } });
+    await unmade();
+    goOn();
+    await sayingHowFar(plugin, info.purpose, PIXI.hosts, download.bytes, () => invoke("py_env_setup_pixi", { payload: { ...info, hosts: setUp.hosts } }));
     await stampNow();
   } else if (needSetup) {
     // The first time, the user says whether it may download at all.
@@ -403,7 +506,7 @@ export async function ensurePyEnv(
         `${plugin.description}${licenceOf(plugin)} It runs in a Python ${info.pythonVersion} of its own, ` +
         // (a plugin that needs Python alone: no packages to fetch)
         (packages
-          ? `with the ${packages} packages it needs${roomOf(plugin)}, in its data folder${extra.need}. ` +
+          ? `with the ${packages} packages it needs${sizesOf(plugin)}, in its data folder${extra.need}. ` +
             `${downloads("Astral's uv")}` +
             (hashed ? ", every file checked against the fingerprint Meno carries for it:" : ":")
           : extra.need
@@ -421,7 +524,9 @@ export async function ensurePyEnv(
       );
     }
     if (gather) return venvPy as string;
-    await invoke("py_env_setup_uv", { payload: { ...info, hosts: setUp.hosts } });
+    await unmade();
+    goOn();
+    await sayingHowFar(plugin, info.purpose, UV.hosts, packagesToFetch(plugin, systemHere(), arch()), () => invoke("py_env_setup_uv", { payload: { ...info, hosts: setUp.hosts } }));
     await stampNow();
   }
   if (needFiles) {
@@ -442,6 +547,7 @@ export async function ensurePyEnv(
     if (!allowed) throw new Error(`${unlike}${info.label} needs the network, and was not allowed it (Meno is offline, or the download was declined).`);
     if (gather) return venvPy as string;
     if (untold && !needSetup) await stampNow();
+    goOn();
     await fetchFiles(plugin, extra.hosts);
   }
 

@@ -2983,6 +2983,26 @@ describe("a cage in perspective", () => {
       expect(lines(false)).toBe(5);
     }
   });
+
+  it("draws ethanol whole over a chair one of whose groups it is hydrogen bonded to: a hydrogen bond gives no depth on", () => {
+    const { atoms: chairs, bonds: joined } = axialChair(true);
+    // (the methyl on its farthest ring atom an O; ethanol's C-C across the ring bond of the nearest)
+    const [p, q] = [chairs[3], chairs[4]];
+    const long = Math.hypot(p.x - q.x, p.y - q.y);
+    const across = (way: number) => ({ x: (p.x + q.x) / 2 + (way * (p.y - q.y)) / long, y: (p.y + q.y) / 2 + (way * (q.x - p.x)) / long });
+    const [near, far] = [across(0.45), across(-0.65)];
+    const atoms: Atom[] = [
+      ...chairs.map((a, i) => (i === 7 ? { ...a, el: "O" } : a)),
+      { id: 12, ...near, el: "C" },
+      { id: 13, ...far, el: "C" },
+      { id: 14, x: far.x, y: far.y - 1, el: "O" },
+    ];
+    const bonds: Bond[] = [...joined, { a1: 12, a2: 13, order: 1 }, { a1: 13, a2: 14, order: 1 }];
+    const whole = buildAllPrimitives(atoms, bonds, opts(), 40).lines;
+    // (ten whole in the chair, as above, and ethanol's two)
+    expect(whole).toHaveLength(12);
+    expect(buildAllPrimitives(atoms, [...bonds, { a1: 7, a2: 14, order: 1, hydrogen: true }], opts(), 40).lines).toEqual(whole);
+  });
 });
 
 describe("charges, radicals and isotopes", () => {
