@@ -636,8 +636,11 @@ export function addStrokeAt(
   return addStroke(d, d.nextId - 1, nodes);
 }
 
-/** What makes a carbon more than the meeting of its bonds: anything said of it by itself, and any look of its own. */
-const CARBON_SAYS = ["charge", "radical", "isotope", "map", "invRet", "exactChange", "shown", "typed", "numberShown", "color", "highlight"] as const satisfies readonly (keyof Atom)[];
+/**
+ * What makes a carbon more than the meeting of its bonds: what is said of it by itself. Not what a whole structure is given at once - a
+ * colour, a highlight, its numbers shown, an atom map: kept for those, each methyl of a coloured or mapped structure would stay behind as CH4.
+ */
+const CARBON_SAYS = ["charge", "radical", "isotope", "invRet", "exactChange", "shown", "typed"] as const satisfies readonly (keyof Atom)[];
 export const bareCarbon = (a: Atom): boolean => a.el === "C" && a.valence == null && a.hCount == null && CARBON_SAYS.every((k) => !a[k]);
 
 /**
@@ -645,8 +648,8 @@ export const bareCarbon = (a: Atom): boolean => a.el === "C" && a.valence == nul
  * bare carbon those left with no bonds at all goes too - it is only there
  * as the meeting of its bonds, and on its own would be drawn as CH4. An
  * atom with a label, an O or an N, stays where it was, and so does a carbon
- * that says anything of its own (`CARBON_SAYS`): a charge, a mass number, a
- * colour, a map number, its H's written out. The H's drawn at a stereocentre
+ * that says anything of its own (`CARBON_SAYS`): a charge, a mass number,
+ * its H's written out - not a colour or a map number. The H's drawn at a stereocentre
  * taken out, and those on a wedge from an atom taken out, go with it
  * (utils/selection `withTheirHydrogens`).
  */
