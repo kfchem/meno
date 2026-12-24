@@ -274,9 +274,8 @@ export function labelFont(family: string | undefined): LabelFont {
  * Where each letter of a text set in one run stands, and where the run ends,
  * in ems of its size from its start: as the canvas draws them, kerned, once
  * the typeface's file has been read - one bare advance after another until
- * then. The one measure every written form of a run is set by. (How wide a
- * run is taken to be, for what is set after it, is its bare advances:
- * `placeLabel`.)
+ * then. The one measure every form of a run is set by, and how wide the run
+ * is for what is set after it (`placeLabel`).
  */
 export function letterPlaces(font: Pick<LabelFont, "advance" | "places">, text: string): number[] {
   if (font.places) return font.places(text);

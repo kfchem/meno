@@ -20,6 +20,7 @@ import { selectedBox, type Box } from "../utils/extent";
 import { bondsAmong } from "../utils/selection";
 import { hiddenInStacks } from "../utils/stacks";
 import { paperPt } from "./printFrames";
+import { freeOrbitals } from "../../../../lib/chem/relation";
 
 /** How far past a print frame's edge an atom may lie and still be printed - its bonds, its label reaching in - in the page's units: two bonds. */
 const REACH = 2 * NOMINAL_BOND_LENGTH;
@@ -64,12 +65,14 @@ export function frameContents(st: EditorState, f: Pick<Slide, "x" | "y" | "w" | 
     selShapes: ids(st.shapes, "selShapes"),
     selInks: ids(st.inks, "selInks"),
     selCycles: ids(st.cycles ?? [], "selCycles"),
+    // (the orbitals free on the page; those on its atoms go with them)
+    selPushes: ids(freeOrbitals(st.relations), "selPushes"),
   };
   const taken = partTaken(picked)?.part ?? null;
   // (the pictures and PDFs drawn apart from the drawing, under it: not in its part)
   const part = taken ? { ...taken, pictures: undefined, pdfs: undefined } : null;
   return {
-    part: part && (part.atoms.length || part.arrows?.length || part.pluses?.length || part.captions?.length || part.molecules3d?.length || part.shapes?.length || part.inks?.length || part.cycles?.length) ? part : null,
+    part: part && (part.atoms.length || part.arrows?.length || part.pluses?.length || part.captions?.length || part.molecules3d?.length || part.shapes?.length || part.inks?.length || part.cycles?.length || part.relations?.length) ? part : null,
     pictures: st.pictures.filter((p) => meets({ selPictures: new Set([p.id]) })),
     pdfs: st.pdfs.filter((p) => meets({ selPdfs: new Set([p.id]) })),
   };

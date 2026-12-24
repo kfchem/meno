@@ -358,7 +358,7 @@ export function createUiSlice(
 
     toggleRing: (key: string) => {
       doc.edit("change aromatic circle", (d) =>
-        ops.setRingEnabled(d, key, !d.aromaticRings[key]),
+        ops.ringToggled(d, key),
       );
     },
 
