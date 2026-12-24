@@ -1,15 +1,16 @@
 /**
  * An arrow on the page laid again otherwise than it was (PushArrows2D), drawn into a scene without WebGL: an electron-pushing arrow
  * glides to its new place as an arrow between atoms does, in the same time and past the same threshold, comes to it exactly, and asks for
- * no frame after that; under a press held it follows the pointer as it is.
+ * no frame after that; under a press held it follows the pointer as it is. Its clock is the drawing's (drawnLayoutContext `DrawnClock`),
+ * brought on by the frames as components/DrawnLayout brings it.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { act } from "react";
-import { _roots, advance, createRoot, extend } from "@react-three/fiber";
+import { _roots, advance, createRoot, extend, flushSync, useFrame, useThree } from "@react-three/fiber";
 import { EditorProvider, storeOf } from "../store";
 import { createWorkspaceDocument } from "../document";
-import { DrawnLayoutContext, DrawnZoomContext, drawnZoomOf, type DrawnLayout } from "./drawnLayoutContext";
+import { DrawnClock, DrawnClockContext, DrawnLayoutContext, DrawnZoomContext, drawnZoomOf, type DrawnLayout } from "./drawnLayoutContext";
 import { editorLayoutOptions } from "../layoutOptions";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
@@ -46,6 +47,19 @@ const MOVE = DURATION.move * 1000;
 type P = { x: number; y: number };
 const KEYS = ["start", "c1", "c2", "end"] as const;
 
+/** The drawing's clock a step on in each frame drawn, and all that hears it with it, as components/DrawnLayout has it. */
+function ClockOn({ clock }: { clock: DrawnClock }) {
+  const invalidate = useThree((s) => s.invalidate);
+  useFrame((_, dt) => {
+    if (!clock.tick(dt, false)) return;
+    flushSync(() => clock.tell());
+    if (clock.busy()) invalidate();
+  });
+  return null;
+}
+/** The longest frame of these, in ms: shorter than the first step of a move, so that each counts whole. */
+const FRAME = 12;
+
 /** A chain of three carbons, an arrow of `kind` from its first to its last, on the page at a clock of the test's own. */
 async function drawn(kind: "electrons" | "link") {
   let now = 10_000;
@@ -69,6 +83,7 @@ async function drawn(kind: "electrons" | "link") {
     return { atoms, bonds, opts, layout: { texts: [], lines }, laidAt: 1 } as unknown as DrawnLayout;
   };
   const zoom = drawnZoomOf(1);
+  const clock = new DrawnClock();
   const canvas = { style: {}, width: 800, height: 600, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
   const root = createRoot(canvas);
   const draw = (layout: DrawnLayout) =>
@@ -76,13 +91,15 @@ async function drawn(kind: "electrons" | "link") {
       <EditorProvider tabId="t" document={doc}>
         <DrawnLayoutContext.Provider value={layout}>
           <DrawnZoomContext.Provider value={zoom}>
-            <PushArrows2D />
+            <DrawnClockContext.Provider value={clock}>
+              <ClockOn clock={clock} />
+              <PushArrows2D />
+            </DrawnClockContext.Provider>
           </DrawnZoomContext.Provider>
         </DrawnLayoutContext.Provider>
       </EditorProvider>,
     );
   const asked = vi.fn();
-  let byIt = 0;
   await act(async () => {
     await root.configure({ gl: nothingDrawn() as never, size: { width: 800, height: 600, top: 0, left: 0 }, frameloop: "never", orthographic: true });
     (_roots as unknown as Map<HTMLCanvasElement, { store: { setState(s: object): void } }>).get(canvas)!.store.setState({ invalidate: asked });
@@ -94,20 +111,24 @@ async function drawn(kind: "electrons" | "link") {
     st,
     id,
     shape,
-    /** How many frames were asked for: by the last frame's own work, and by all since it began - what it drew again asks for the one that shows it. */
-    asked: () => ({ byIt, all: asked.mock.calls.length }),
+    /** How many frames the last one asked for. */
+    asked: () => asked.mock.calls.length,
+    /** Whether it is still on its way: each frame asks for the next while it is. */
+    onItsWay: () => clock.busy(),
     /** Something done, and what is drawn of it at once. */
     does: async (what: () => void) => (await act(async () => what()), shape()),
     /** The drawing laid out with its atoms elsewhere. */
     moves: async (at: (p: P) => P) => (await act(async () => void draw(laid(at))), shape()),
-    /** A frame, `ms` after the last. */
+    /** Frames for `ms` more, none longer than `FRAME`; what was asked for, by the last of them. */
     frame: async (ms: number) => {
-      now += ms;
-      asked.mockClear();
-      await act(async () => {
-        advance(now, true);
-        byIt = asked.mock.calls.length;
-      });
+      const n = Math.ceil(ms / FRAME);
+      for (let i = 0; i < n; i++) {
+        now += ms / n;
+        asked.mockClear();
+        await act(async () => {
+          advance(now / 1000, true);
+        });
+      }
       return shape();
     },
   };
@@ -133,16 +154,16 @@ describe("an arrow laid again otherwise than it was", () => {
       expect(apart(await d.does(() => otherwise[kind](d, true)), was)).toBeCloseTo(0, 9);
       const [quarter, half] = [await d.frame(MOVE / 4), await d.frame(MOVE / 4)];
       const nearly = await d.frame(MOVE / 2 - 1);
-      expect(d.asked().byIt).toBeGreaterThan(0);
-      const there = await d.frame(1);
+      expect(d.onItsWay()).toBe(true);
+      const there = await d.frame(1.5);
       expect(apart(there, was)).toBeGreaterThan(0.2 * B);
       expect(apart(quarter, between(was, there, eased(EASE, 0.25)))).toBeCloseTo(0, 9);
       expect(apart(half, between(was, there, eased(EASE, 0.5)))).toBeCloseTo(0, 9);
       expect(apart(nearly, there)).toBeGreaterThan(0);
-      // (there: it asks for no frame after it, and the next, if one comes, changes nothing and asks for none)
-      expect(d.asked().byIt).toBe(0);
-      expect(await d.frame(100)).toEqual(there);
-      expect(d.asked()).toEqual({ byIt: 0, all: 0 });
+      // (there: no longer on its way, and the next frame - what it drew again asks for that one - changes nothing and asks for none)
+      expect(d.onItsWay()).toBe(false);
+      expect(await d.frame(FRAME)).toEqual(there);
+      expect(d.asked()).toBe(0);
       // (exactly where a page drawn fresh lays it)
       const fresh = await drawn(kind);
       await fresh.does(() => otherwise[kind](fresh, true));

@@ -42,16 +42,18 @@ export function selectedParts(
   sizes?: ReadonlyMap<number, number>,
   gone?: ReadonlySet<number>,
   held?: ReadonlySet<number>,
+  faded?: ReadonlySet<number>,
 ): Map<string, ShadedPart> {
   const at = new Map(shown.atoms.map((a) => [a.id, a]));
   const parts = new Map<string, ShadedPart>();
   // (a structure coming into view, or leaving the page - one of `gone` - shaded as small as it is drawn: each part the size of its atom)
-  // (and as strong as its structure is drawn: the one rule for all of it - utils/appear)
+  // (and as strong as its structure is drawn: the one rule for all of it - utils/appear; at its size where its structure is, one of `faded`)
   const sized = (id: number): { k?: number; left?: boolean; strength?: number } => {
     const k = sizes?.get(id);
     const strength = strengthOf(id, sizes, held);
     const strong = strength < 1 ? { strength } : {};
-    return k != null && k < 1 ? (gone?.has(id) ? { k, left: true, ...strong } : { k, ...strong }) : strong;
+    const small = k != null && k < 1 && !faded?.has(id) ? { k } : {};
+    return k != null && k < 1 && gone?.has(id) ? { ...small, left: true, ...strong } : { ...small, ...strong };
   };
   // (a haptic bond's star no disc of its own: its bond is shaded to it - chem/eta)
   const stars = hapticStars(shown);
@@ -83,13 +85,14 @@ export function selectedParts(
 export function selectionShadeOf(
   shown: Model,
   sel: { atoms: ReadonlySet<number>; bonds: ReadonlySet<number> },
-  drawn: { atoms: readonly { id: number; x: number; y: number }[]; growing?: ReadonlyMap<number, number>; leaving?: ReadonlySet<number>; held?: ReadonlySet<number> },
+  drawn: { atoms: readonly { id: number; x: number; y: number }[]; growing?: ReadonlyMap<number, number>; leaving?: ReadonlySet<number>; faded?: ReadonlySet<number>; held?: ReadonlySet<number> },
   leaving: readonly Left<Atom, Bond>[],
-): { shown: Model; atoms: ReadonlySet<number>; bonds: ReadonlySet<number>; sizes?: ReadonlyMap<number, number>; gone?: ReadonlySet<number>; held?: ReadonlySet<number> } {
+): { shown: Model; atoms: ReadonlySet<number>; bonds: ReadonlySet<number>; sizes?: ReadonlyMap<number, number>; gone?: ReadonlySet<number>; held?: ReadonlySet<number>; faded?: ReadonlySet<number> } {
   const going = drawn.leaving;
   const sizes = drawn.growing?.size ? drawn.growing : undefined;
   const held = drawn.held?.size ? drawn.held : undefined;
-  if (!going?.size) return { shown, atoms: sel.atoms, bonds: sel.bonds, sizes, gone: undefined, held };
+  const faded = drawn.faded?.size ? drawn.faded : undefined;
+  if (!going?.size) return { shown, atoms: sel.atoms, bonds: sel.bonds, sizes, gone: undefined, held, faded };
   const at = new Map(drawn.atoms.filter((a) => going.has(a.id)).map((a) => [a.id, a]));
   const atoms = [...shown.atoms];
   const bonds = [...shown.bonds];
@@ -110,5 +113,5 @@ export function selectionShadeOf(
     }
     for (const id of l.selected.atoms) ids.add(id);
   }
-  return { shown: { atoms, bonds }, atoms: ids, bonds: joined, sizes, gone: going, held };
+  return { shown: { atoms, bonds }, atoms: ids, bonds: joined, sizes, gone: going, held, faded };
 }

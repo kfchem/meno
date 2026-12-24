@@ -1,10 +1,12 @@
-import { createContext, useContext, useSyncExternalStore } from "react";
+import { createContext, useContext, useEffect, useSyncExternalStore } from "react";
+import { useThree } from "@react-three/fiber";
 import type {
   Atom as LAtom,
   Bond as LBond,
   Layout,
   LayoutOptions,
 } from "../../../../lib/chem/layout2d";
+import { frameClock } from "../../../theme/motion";
 
 /**
  * The drawing as it stands, laid out, what it was laid out from, and the
@@ -22,6 +24,8 @@ export type DrawnLayout = {
   growing?: ReadonlyMap<number, number>;
   /** The atoms of the structures leaving the page (utils/appear `shrunkOut`), whose sizes `growing` gives. */
   leaving?: ReadonlySet<number>;
+  /** Of the atoms `growing` gives a size, those of a structure too large to be laid out at each size: drawn at its own, and as strong as one of that size (utils/appear `Faded`). */
+  faded?: ReadonlySet<number>;
   /** The atoms of the structures put down and held till their letters are drawn (utils/appear `appearedOnClock`): drawn at no strength, not started. */
   held?: ReadonlySet<number>;
   /** The atoms whose letters are asked for and not drawn yet (`LettersWaiting`): a structure coming into view is held for them. */
@@ -56,6 +60,60 @@ export class LettersWaiting {
     this.heard.add(f);
     return () => void this.heard.delete(f);
   }
+}
+
+/** The longest step a move takes in one frame, in seconds: a drawing slow to lay out gets where it goes in a few frames, not in as many as a light one. */
+const MOVE_STEP = 1 / 15;
+
+/**
+ * The clock what moves on the page is drawn by - the atoms going to where a Clean-up or an undo put them, and what goes with them: the
+ * words tied to a structure, R and S, the arrows, the gap where two bonds cross. It goes on by the frames drawn, only while something
+ * moves (`hear`), so that a move sets off as its first frame is drawn, however long the new drawing took to work out, and every part of
+ * it is as far along in each frame: each that hears is told of the frame's step at once, before the frame is drawn (components/DrawnLayout).
+ */
+export class DrawnClock {
+  private readonly clock = frameClock(MOVE_STEP);
+  private readonly heard = new Set<() => void>();
+  private going = false;
+  /** Its time, in ms. */
+  now(): number {
+    return this.clock.now();
+  }
+  /** `step` told of each frame's step from now on; what stops it. */
+  hear(step: () => void): () => void {
+    this.heard.add(step);
+    return () => void this.heard.delete(step);
+  }
+  /** On by a frame `dt` seconds after the last, where anything moves (`own`: the drawing itself): whether it went on. The first frame of a move is one step, whatever time went by before it. */
+  tick(dt: number, own: boolean): boolean {
+    const go = own || this.heard.size > 0;
+    if (go) this.clock.tick(this.going ? dt : Math.min(dt, 1 / 60));
+    this.going = go;
+    return go;
+  }
+  /** Whether any that hears is still on its way. */
+  busy(): boolean {
+    return this.heard.size > 0;
+  }
+  /** Each that hears told of the step. */
+  tell(): void {
+    for (const f of [...this.heard]) f();
+  }
+}
+
+export const DrawnClockContext = createContext(new DrawnClock());
+
+/** The clock the page's moves are drawn by; `step` called at each frame, before it is drawn, while `moving`. */
+export function useDrawnClock(moving: boolean, step: () => void): DrawnClock {
+  const clock = useContext(DrawnClockContext);
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    if (!moving) return;
+    const stop = clock.hear(step);
+    invalidate();
+    return stop;
+  }, [clock, moving, step, invalidate]);
+  return clock;
 }
 
 export const DrawnLayoutContext = createContext<DrawnLayout | null>(null);

@@ -5,6 +5,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { TAU, follow } from "../../../theme/motion";
 import { BAND_OF_DISC, clickSpread, DISC_OF_BOND, DRAW_BACK_MS, END_OF_DISC, SELECTION_DEPTH, SELECTION_SHADE, SPREAD_MS } from "./selectionShade";
 import type { Model } from "../store/types";
+import { FIRST_STRENGTH } from "../utils/appear";
 import { roomFor, selectedParts, type ShadedPart } from "./selectionParts";
 
 /** A part of the drawing shaded as selected, how far into view, and where it was last. */
@@ -38,7 +39,8 @@ function shadings(geometry: THREE.BufferGeometry, room: number): THREE.Instanced
  * disc as wide as the band there, `END_OF_DISC`). Each part comes into
  * view and goes out of it rather than appear and vanish (TAU.quick), the
  * page's white going over to the shade, so that where parts overlap it
- * stays even. A drawing of tens of thousands of atoms selected whole is
+ * stays even - and those of a structure put down selected, as it is drawn
+ * and no other way. A drawing of tens of thousands of atoms selected whole is
  * two meshes, its parts instances of them, coloured as they come and go
  * without drawing the canvas's components again.
  */
@@ -52,6 +54,7 @@ export default function SelectionShade2D({
   sizes,
   gone,
   held,
+  faded,
 }: {
   shown: Model;
   atoms: ReadonlySet<number>;
@@ -68,6 +71,8 @@ export default function SelectionShade2D({
   gone?: ReadonlySet<number>;
   /** The atoms of those put down and held till their letters are drawn (`DrawnLayout`'s `held`): no shade yet. */
   held?: ReadonlySet<number>;
+  /** The atoms of those coming or going at their size, by their strength alone (`DrawnLayout`'s `faded`): their shade at its size too. */
+  faded?: ReadonlySet<number>;
 }) {
   const clicked = useRef(click);
   clicked.current = click;
@@ -90,14 +95,16 @@ export default function SelectionShade2D({
   const group = useRef<THREE.Group>(null!);
 
   // each part as it is now, and where it stands; those let go kept till they are out of view
-  const now = useMemo(() => selectedParts(shown, atoms, bonds, sizes, gone, held), [shown, atoms, bonds, sizes, gone, held]);
+  const now = useMemo(() => selectedParts(shown, atoms, bonds, sizes, gone, held, faded), [shown, atoms, bonds, sizes, gone, held, faded]);
   // (written in the same commit as the layout they stand by, as the drawing's lines are: a frame drawn between would show the
   // shade where the structure was, and as large as it was)
   useLayoutEffect(() => {
     // (a part of a structure that has left the page is gone with it, at its last size, in the frame its lines go: not shown
     // again as it fades, nor a frame on its own)
     for (const [k, e] of parts.current) if (e.left && !now.has(k)) parts.current.delete(k);
-    for (const [k, p] of now) parts.current.set(k, { ...parts.current.get(k), level: parts.current.get(k)?.level ?? 0, k: undefined, left: undefined, ...p });
+    // (there from the first of a structure coming into view: with it, not on a fade of its own)
+    const first = (p: ShadedPart) => (p.strength != null && p.strength <= FIRST_STRENGTH ? 1 : 0);
+    for (const [k, p] of now) parts.current.set(k, { ...parts.current.get(k), level: parts.current.get(k)?.level ?? first(p), k: undefined, left: undefined, ...p });
     chosen.current = new Set(now.keys());
     paint();
     invalidate();

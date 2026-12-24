@@ -340,6 +340,7 @@ import { styleOf } from "../../../lib/chem/style";
 import Presenter from "./presenting/Presenter";
 import EmptyPageLine from "./components/EmptyPageLine";
 import { emptyPageLineShown, pageHoldsNothing, thingInHand } from "./utils/emptyPage";
+import { pageComing } from "./utils/pageComing";
 import { useWaitedFor, whileOnItsWay } from "../../views/onItsWay";
 import PresentLayer from "./presenting/PresentLayer";
 import { isStandard, reshaped, slideAround, slideInView, slideOfView, STANDARD, WIDE } from "./presenting/slides";
@@ -468,6 +469,7 @@ function WorkspaceContent({
   const talking = useEditor((s) => s.presenting != null);
   // (a page that holds nothing at all: its one quiet line - components/EmptyPageLine)
   const pageEmpty = useEditor(pageHoldsNothing);
+  const comingOnto = useMemo(() => pageComing(store), [store]);
   // (and nothing chosen from Quick Add or begun on it is in hand: the page's line waits for it)
   const inHand = useEditor(thingInHand);
   // (nor anything on its way to it - a file opened, given or pasted being read: ui/views/onItsWay)
@@ -2364,7 +2366,7 @@ function WorkspaceContent({
       {/* an empty page: one quiet line in the middle of what is seen - not while anything is on its way to it, a card
           says what could not be read, Quick Add or a menu is open, something is dragged over, a talk is given, or something is in hand
           (docs/WORKSPACE.md, *First steps*) */}
-      <EmptyPageLine show={emptyPageLineShown({ active, empty: pageEmpty, waiting: !opened || !!dropping || onItsWayHere, card: !!importError, quickAdd: !!quickAdd, menu: !!menu, draggedOver, talking, inHand })} right={cover} />
+      <EmptyPageLine show={emptyPageLineShown({ active, empty: pageEmpty, waiting: !opened || !!dropping || onItsWayHere, card: !!importError, quickAdd: !!quickAdd, menu: !!menu, draggedOver, talking, inHand })} right={cover} page={comingOnto} />
       {/* a file dropped being read: a quiet mark where it was dropped - come after a moment, so that a quick one shows
           none - until what it brings is placed, or the card saying why not takes its place */}
       <AnimatePresence>
