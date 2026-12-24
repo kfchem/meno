@@ -194,5 +194,31 @@ export function faceParts(text: string, family: string, whole = text, at = 0): F
 /** Whether a character is one a reader draws nothing for - a joiner, a variation selector - so that a record that looks each up by itself leaves it out. */
 export const drawnAsNothing = (ch: string) => /^\p{Default_Ignorable_Code_Point}$/u.test(ch);
 
+/** How far a letter leans to the right that a reader slants for want of an italic of its own, for each step up: as Windows slants it. */
+const LEANED = 0.36;
+/** The widest of the signs in `SIGNS` up to each code point, in ems. */
+const SIGN_WIDTHS: readonly (readonly [upTo: number, width: number])[] = [[0x1fff, 0.9], [0x206f, 1.6], [0x20ff, 0.5], [0x214f, 1.1], [0x21ff, 0.9], [0x22ff, 1.1], [0x23ff, 1.25], [0x24ff, 0.85], [0x27ef, 1.1], [0x27ff, 1.4], [0x28ff, 0.6], [0x10ffff, 1.4]];
+/** Letters that keep to their em's square; squared units and full-width forms go over and under it. */
+const IN_ITS_SQUARE = /^[\p{Script=Han}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}\p{M}]$/u;
+const A_MARK = /^\p{M}$/u;
+
+/**
+ * How far the ink of a letter reaches in the typeface it is named, at the
+ * most, in ems: from where it stands to the left and to the right, over its
+ * baseline and under it. The page measures such a letter by another
+ * typeface, or by a white square, and leaves less room for some.
+ */
+export function inkReach(ch: string, as: ReaderFace, italic = false): { left: number; right: number; up: number; down: number } {
+  const code = ch.codePointAt(0)!;
+  const [right, up, down] =
+    as.face === EMOJI.face
+      ? [as.room ?? 1, 1.08, 0.26]
+      : as === SIGNS
+        ? [SIGN_WIDTHS.find(([upTo]) => code <= upTo)![1], ...(code < 0x2e00 ? [0.95, 0.25] : [1.15, 0.44])]
+        : // (a kana's voicing mark: over the kana it stands after)
+          [A_MARK.test(ch) ? 0 : 1, ...(IN_ITS_SQUARE.test(ch) ? [0.91, 0.15] : [1.03, 0.25])];
+  return { left: italic ? LEANED * down : 0, right: right + (italic ? LEANED * up : 0), up, down };
+}
+
 /** How far the top of a line in `face` is over its baseline, in ems, of the typefaces letters beyond the Basic Multilingual Plane are named. */
 export const lineAscent = (face: string) => [SIGNS, EMOJI, RARE].find((f) => f.face === face)?.ascent ?? 1;

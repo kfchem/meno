@@ -430,6 +430,14 @@ follows it in its line stands after that; so a line with an emoji can be a
 little wider in a slide than on the page, and the picture is made as wide as
 that line. The page and the other written forms do not change by it.
 
+The picture's frame is the page's where the ink of such letters stays within
+it, and larger, to any side, where theirs would be cut off: an emoji is taller
+than a capital, a squared unit an em wide where the page gave it the room of
+a white square. How far each typeface's letters reach is `inkReach`'s, at the
+most. The words are therefore set before anything is written, and a larger
+frame moves the whole drawing in it alike, at its own size: the records say
+the frame's size, and so does what goes beside the picture on the clipboard.
+
 EMF+ looks up a letter by one code unit, which most emoji are not; an emoji,
 and any letter beyond the Basic Multilingual Plane, is therefore a string of
 its own ([MS-EMFPLUS] 2.3.4.14), set by the top of its line. Two emoji joined

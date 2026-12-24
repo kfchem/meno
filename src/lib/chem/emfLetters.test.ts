@@ -81,8 +81,8 @@ function textRecords(emf: Uint8Array): { gdi: Gdi[]; plus: Plus[] } {
 type Words = NonNullable<Drawn["captions"]>[number];
 const NONE = { aromaticEnabled: false, aromaticRings: {} };
 const style: DrawingStyle = { ...MENO, fontFamily: "Latin Sans" };
-const drawn = (words: Partial<Words>, as = style) => {
-  const part: Drawn = { atoms: [], bonds: [], captions: [{ id: 1, x: 0, y: 0, text: "", ...words }] };
+const drawn = (words: Partial<Words>, as = style, beside: Partial<Drawn> = {}) => {
+  const part: Drawn = { atoms: [], bonds: [], captions: [{ id: 1, x: 0, y: 0, text: "", ...words }], ...beside };
   const { layout, opts } = drawingLayout(part, NONE, as);
   const { emf } = layoutEmf(layout, opts);
   return { layout, opts, emf, ...textRecords(emf) };
@@ -167,6 +167,7 @@ describe("the letters a metafile's typeface has not, as its records say them", (
       });
     });
   const widthOf = (emf: Uint8Array) => (new DataView(emf.buffer, emf.byteOffset).getInt32(32, true) * 96) / 2540;
+  const heightOf = (emf: Uint8Array) => (new DataView(emf.buffer, emf.byteOffset).getInt32(36, true) * 96) / 2540;
 
   it("an emoji has the room it takes in its typeface, 2812 of 2048 to the em; what follows in its line stands after it, as far from it as on the page, and what is before it where it was", () => {
     for (const [text, emoji] of [["|🔥| Heat 🧪 now", 2], ["|⚡|", 1], ["⚗\uFE0F!", 1]] as const) {
@@ -217,6 +218,58 @@ describe("the letters a metafile's typeface has not, as its records say them", (
     expect(widthOf(drawn({ text: "収率" }).emf)).toBeLessThan(widthOf(drawn({ text: "収率 80%" }).emf));
   });
 
+  it("the picture holds the whole of each letter of another typeface, however large the words", () => {
+    // (the reach of each typeface's ink over the baseline and under it, and its width there, in ems: an emoji's by the typeface's own line, 2210 and 514 of 2048)
+    for (const [text, up, down, wide] of [["🔥", 2210 / 2048, 514 / 2048, 2812 / 2048], ["試料 ㎍", 0.87, 0.2, 1], ["x ⚖", 0.7, 0.01, 0.89], ["H ⇌", 0.56, 0, 0.79], ["産＿", 0.85, 0.2, 1]] as const) {
+      const r = drawn({ text, size: 36 });
+      const last = standing(r).pop()!;
+      const y = r.gdi[r.gdi.length - 1].y / 20;
+      expect(last.em).toBeCloseTo(48, 0);
+      expect(y - up * last.em, `${text} over`).toBeGreaterThanOrEqual(0);
+      expect(y + down * last.em, `${text} under`).toBeLessThanOrEqual(heightOf(r.emf));
+      expect(last.x + wide * last.em, `${text} right`).toBeLessThanOrEqual(widthOf(r.emf));
+      if (r.gdi[0].face !== "Latin Sans") expect(standing(r)[0].x, `${text} left`).toBeGreaterThanOrEqual(0);
+      // (and no larger than a letter's own room over that)
+      expect(widthOf(r.emf)).toBeLessThan(last.x + (wide + 0.5) * last.em);
+    }
+    // (slanted for want of an italic: its top further right)
+    const upright = drawn({ text: "加熱", size: 36 });
+    const slanted = drawn({ text: "加熱", size: 36, marks: [{ from: 0, to: 2, italic: true }] });
+    expect(widthOf(slanted.emf) - widthOf(upright.emf)).toBeGreaterThan(0.2 * 48);
+  });
+
+  it("the picture is the page's where such letters stay within its edge, and as tall and wide as it says for a slide", () => {
+    for (const text of ["収率 82%", "加熱", "수율", "产率 α", "CO₂", "yield 82%"]) {
+      const { layout, opts, emf } = drawn({ text });
+      const page = (k: "x" | "y") => (layout.bounds.max[k] - layout.bounds.min[k]) * layout.zoom + 2 * opts.paddingPx;
+      expect(Math.abs(widthOf(emf) - page("x")), text).toBeLessThan(0.02);
+      expect(Math.abs(heightOf(emf) - page("y")), text).toBeLessThan(0.02);
+    }
+    for (const text of ["🔥", "x ⚖"]) {
+      const { layout, opts } = drawn({ text, size: 36 });
+      const { emf, widthPt, heightPt } = layoutEmf(layout, opts);
+      expect((widthPt * 96) / 72).toBeCloseTo(widthOf(emf), 1);
+      expect((heightPt * 96) / 72).toBeCloseTo(heightOf(emf), 1);
+    }
+  });
+
+  it("a larger picture moves the whole drawing alike: its lines and its words stand to one another as on the page", () => {
+    const bond = { atoms: [{ id: 1, el: "C", x: 0, y: 2, r: 0.9 }, { id: 2, el: "C", x: 1.5, y: 2, r: 0.9 }], bonds: [{ id: 1, a: 1, b: 2, order: 1, stereo: "none" }] } as unknown as Partial<Drawn>;
+    const r = drawn({ text: "🔥", size: 36, y: 2 }, style, bond);
+    const [l] = r.layout.lines;
+    const [run] = r.layout.texts.flatMap((t) => placeLabel(t, t.fontPx, labelSetOf(r.opts)));
+    const v = new DataView(r.emf.buffer, r.emf.byteOffset, r.emf.byteLength);
+    let line: number[] = [];
+    // (EMR_POLYLINE: Bounds, Count, aPoints)
+    for (let at = 0; at < r.emf.length; at += v.getUint32(at + 4, true)) if (v.getUint32(at, true) === 4) line = [28, 32, 36, 40].map((o) => v.getInt32(at + o, true) / 20);
+    const zoom = r.layout.zoom;
+    expect(line[0] - r.gdi[0].x / 20).toBeCloseTo((l.x1 - run.x) * zoom, 0);
+    expect(line[1] - r.gdi[0].y / 20).toBeCloseTo((run.y - l.y1) * zoom, 0);
+    expect(line[2] - line[0]).toBeCloseTo((l.x2 - l.x1) * zoom, 0);
+    // (higher than the page's picture, over the drawing and under it)
+    expect(heightOf(r.emf)).toBeGreaterThan((r.layout.bounds.max.y - r.layout.bounds.min.y) * zoom + 2 * r.opts.paddingPx + 10);
+  });
+
   it("bold and italic ones asked for so, in the typeface that has them", () => {
     const r = drawn({ text: "a 収率 b", marks: [{ from: 2, to: 3, bold: true }, { from: 3, to: 4, italic: true }] });
     expect(r.gdi.filter((g) => g.face === "Yu Gothic").map((g) => [g.text, g.weight, g.italic])).toEqual([["収", 700, 0], ["率", 400, 1]]);
@@ -257,13 +310,14 @@ describe("the letters a metafile's typeface has not, as its records say them", (
     // (a mark's own advance none; GDI's and EMF+'s letters alike)
     const letters = (r: typeof apart) => standing(r).filter((l) => !/\p{M}/u.test(l.ch)).map((l) => Math.round(20 * l.x) - r.gdi[0].x);
     expect(letters(apart)).toEqual(letters(whole));
-    const plus = (r: typeof apart) => r.plus.flatMap((p) => p.letters).filter((l) => !/\p{M}/u.test(l.ch)).map((l) => l.x);
+    const plus = (r: typeof apart) => r.plus.flatMap((p) => p.letters).filter((l) => !/\p{M}/u.test(l.ch)).map((l) => Math.round(20 * l.x) - r.gdi[0].x);
     expect(plus(apart)).toEqual(plus(whole));
     // (EMF+ draws each mark where its kana ends: it has its ink to the left of that)
     const [ka, mark, su] = apart.plus[0].letters;
     expect([mark.ch, mark.x]).toEqual(["\u3099", su.x]);
     expect(su.x - ka.x).toBeCloseTo(apart.plus[0].em, 1);
-    expect(widthOf(apart.emf)).toBeCloseTo(widthOf(whole.emf), 1);
+    // (no em more; the ink of the last kana with its mark in it is a little wider)
+    expect(Math.abs(widthOf(apart.emf) - widthOf(whole.emf))).toBeLessThan(2);
   });
 
   it("one record a run, in its own typeface, where that has every letter", () => {
