@@ -240,7 +240,7 @@ function arrangementsStated(m: Model, from: Pick<From, "asNew" | "arranged">): n
   const bonded = new Map<number, number>();
   for (const b of m.bonds) for (const id of [b.a, b.b]) bonded.set(id, (bonded.get(id) ?? 0) + 1);
   const stated = m.atoms.filter(
-    (a) => !isMetal(a.el) && arrangedCentre(a.el, bonded.get(a.id) ?? 0) && (from.arranged?.has(a.id) || (!from.asNew && !arrangementMarked(a, m.atoms, m.bonds))),
+    (a) => !isMetal(readAs(a)) && arrangedCentre(readAs(a), bonded.get(a.id) ?? 0) && (from.arranged?.has(a.id) || (!from.asNew && !arrangementMarked(a, m.atoms, m.bonds))),
   );
   if (!stated.length) return [];
   const ids = new Set(stated.map((a) => a.id));
