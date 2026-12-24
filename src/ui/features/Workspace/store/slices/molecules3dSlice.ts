@@ -168,14 +168,12 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
         return { ...prev, overlayByShare3d: on ? { ...rest, [id]: true as const } : rest };
       }),
     drawFormula3d: (id: number, model: Model, link: (number | null)[]) => {
-      // (the drawing's atoms are numbered on from here, in their order)
       const start = doc.getState().nextId;
-      const newId = new Map(model.atoms.map((a, k) => [a.id, start + k]));
-      const drawnFrom = link.map((a) => (a == null ? null : (newId.get(a) ?? null)));
       // (come into view, as every structure put down does - marked first, in the same render: utils/appear)
       set((prev) => ({ ...prev, appeared: appearedNow(prev.appeared, start, model.atoms.length, performance.now()) }));
       doc.edit("draw as formula", (d) => {
-        const drawn = ops.appendModel(d, model);
+        const { doc: drawn, to } = ops.modelAppended(d, model);
+        const drawnFrom = link.map((a) => (a == null ? null : (to.atoms.get(a) ?? null)));
         // (a drawing whose atoms are not known to be the molecule's, `lib/chem/tiedAtoms`: put down beside it, what the molecule is tied to left)
         if (!drawnFrom.some((a) => a != null)) return drawn;
         return ops.linkMolecule3d(drawn, id, drawnFrom, signatureOf(drawn.model, drawnFrom.filter((a): a is number => a != null)));

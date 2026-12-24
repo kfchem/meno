@@ -280,6 +280,7 @@ them by the same rules (`src-tauri/src/jobs.rs`, `lib.rs`).
 | `name`, `version`, `description`, `licence`, `homepage` | text | What it is called; the plugin's own version (*Versions*, below); one line on what it is; the licence of what it brings, as its version is that one's - the program's or package's, or its own code's (*Licences*); its home. A result keeps the version its worker says it runs (*The contract*). |
 | `uses` | list of `{name, version}` | The programs and libraries it wraps, each with the version its lock or pin fixes (*Versions*): said beside its own version in Settings › Plugins. |
 | `setUpBytes` | number | About how much room its environment takes once set up, in bytes, as measured: asking to set it up says it beside the packages it fetches ("about 1.0 GB once set up"), for a plugin whose environment is large. Unsaid, where none was measured. |
+| `packageBytes` | list of `{system, arch?, bytes}` | About how much its packages are to download on each system, in bytes: the sizes, added up, of the files its lock's set-up fetches there, at least 1, `arch` (`aarch64`, `x86_64`) where they differ by processor. Asking to set it up says it ("about 62 MB to download"), and while its packages come Meno says the share of it that has come; unsaid for a system, the question says no size and Meno says how much has come. One that is wrong is left out. Only for a plugin with an `environment`. |
 | `environment` | `"uv"` or `"pixi"` | What makes its environment, from its `requirements.lock` (uv, PyPI) or its `pixi.toml` and `pixi.lock` (pixi, conda-forge), into `plugin-<id>`; its worker is its `worker.py` - or, for the outside entrance, which runs no worker, the Python its `bridge.py` is started with. None, and it runs nothing: `reads`, `writes`, `roles` and `steps` are then left out. |
 | `systems` | `["macos", "windows", "linux"]`, some | The systems it can be added on; none said, every one. |
 | `kinds` | list of `{id, name, program?, writtenBy?, extensions, marks?, lines?, probe?, grammar?}` | Every kind of file it knows. A kind it reads is told by its `marks` - text a file's start holds, at least six letters, anywhere or at a line's start (`at: "line-start"`), in any case (`anyCase`) - each tried on Meno's own sample files as the kind is registered (`lib/io/kinds.ts`), and not taken where one holds it; or, where it says `probe`, by asking it, for files of its `extensions`. A kind it only colours - a program's input, written by hand - is told by its files' names, and among those that share them by what its lines begin with (`lines`, as short as a letter: they claim no file). `program` names the program that writes it, as a molecule read from it names it. `writtenBy` (2026-10-31) says which of the plugin's own programs writes it - one its `steps` or `roles` run, by that name, else it is left out: the kind is that program's output, and the plugin is its own reader, which reads it unless the chemist chooses another (*Several plugins, one role*). Its `grammar` colours the kind's texts, before another plugin's of the same kind. `grammar` is `{file, tones}`: a grammar in its folder, and the tone of each of its parts. |
@@ -2104,9 +2105,17 @@ page works whether or not it is answered.
   shows what the list offers to add instead. A plugin the chemist took away
   in Settings counts as their answer: the card is not offered. While the
   card sets chemistry up, the line under the SMILES field says its step in
-  the card's words, with its share as the files download.
-  *Stop* ends it for good. A step under way (a download, uv building the
-  environment) runs to its end, as nothing can cut it short today.
+  the card's words, with how far the download has come: a share, where the
+  plugin says how much its packages are (`packageBytes`), else how much has
+  come.
+- **Stop** ends it for good. While the environment is set up - the most of
+  it - the set-up ends at once: a download is let go of, and uv or pixi is
+  ended with everything it started (`src-tauri/src/setupstop.rs`). The
+  list, and the plugin's own few files, come to their end first; an archive
+  being unpacked does too. Packages fetched whole are kept, and used where
+  the plugin is added later. An environment left half made is never taken
+  for a whole one: its record of being set up is taken back before it is
+  made (`lib/pyEnv`).
 
 ## Decided
 

@@ -17,6 +17,8 @@ describe("what a tool call did, as the exchange says it", () => {
     expect(callSaid({ tool: "put" })).toBe("Asked for something Meno does not do");
     expect(callSaid({ tool: "run" })).toBe("Asked for something Meno does not do");
     expect(callSaid({ tool: "toString" })).toBe("Asked for something Meno does not do");
+    // (a session outside Meno, of its own place here)
+    expect(callSaid({ tool: "joined" })).toBe("Asked what it may do here");
     const set = (args: Record<string, unknown>) => callSaid({ tool: "change", args: { command: "set", ...args } });
     expect(set({ id: "bond:8", drawn: "hashed wedge", narrow: "atom:1" })).toBe("Drew a bond as a hashed wedge");
     expect(set({ id: "bond:8", drawn: "plain" })).toBe("Drew a bond as a plain line");
@@ -131,6 +133,9 @@ describe("a refusal, as the person reads it", () => {
     expect(refusalSaid('Give atom:9\'s label, as the person types one: {"id": "atom:9", "label": "OH"}')).toBe("Give atom:9's label, as the person types one");
     // (none to leave out: as it is)
     expect(refusalSaid("There is no such object")).toBe("There is no such object");
+    // (what is quoted is no form and no sentence's end)
+    expect(refusalSaid('Meno reads "{x}. y" as neither an element nor a group it knows: {"id": "atom:9", "label": "OH"}')).toBe('Meno reads "{x}. y" as neither an element nor a group it knows');
+    expect(refusalSaid('"wayRound" is one of "standard", "asItLies", or {"bond": "bond:7"}')).toBe('"wayRound" is one of "standard", "asItLies"');
     expect(answerLine({ by: "tool", tool: "change", answer: '"radical" is true or false: {"command": "set", "id": "atom:3", "radical": true}', ok: false, at: 1 })).toBe('Not done: "radical" is true or false');
   });
 });

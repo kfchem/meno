@@ -698,6 +698,19 @@ describe("a plugin's manifest", () => {
     expect(acceptManifest({ ...good, kinds: [anyProgram] })?.kinds).toEqual([anyProgram]);
   });
 
+  it("says how much its packages are to download by system, and processor where they differ - one that is wrong unsaid, and none of a plugin with no environment", () => {
+    const of = (packageBytes: unknown, over = {}) => acceptManifest({ ...good, environment: "uv", ...over, packageBytes })?.packageBytes;
+    const right = [
+      { system: "macos", arch: "aarch64", bytes: 61_000_000 },
+      { system: "windows", bytes: 62_000_000 },
+    ];
+    expect(of(right)).toEqual(right);
+    for (const wrong of [{ system: "beos", bytes: 1 }, { system: "linux", bytes: 0 }, { system: "linux", bytes: 1.5 }, { system: "linux", bytes: "62" }, { system: "linux", bytes: 1e12 }, { system: "linux", arch: 64, bytes: 1 }, null, 7])
+      expect(of([wrong, right[1]]), JSON.stringify(wrong)).toEqual([right[1]]);
+    for (const none of [undefined, [], 62_000_000, "62 MB", [null]]) expect(of(none), String(none)).toBeUndefined();
+    expect(of(right, { environment: undefined })).toBeUndefined();
+  });
+
   it("brings no guide and names no other plugin: a guide, plugins suggested and a catalogue of files are not read - and are no plugin alone", () => {
     const extra = { guide: [{ title: "Welcome", text: "Hi." }], suggests: [{ plugin: "manyread", for: "Reads outputs" }], files: [{ id: "quanta", name: "Quanta output", extensions: [".out"], marks: [{ text: "Q   U   A   N   T   A" }], suggest: ["manyread"] }] };
     const read = acceptManifest({ ...good, ...extra })!;
