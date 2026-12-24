@@ -704,7 +704,7 @@ type AtIsomer = { place: number | null };
  * words it came in, where none is left - the one a drawing states - and for
  * a group's halves.
  */
-async function madeWithoutRefused<T>(stereo: ChemClient, block: Block, which: "one" | "all", make: (made: ToMake, at: AtIsomer) => Promise<T>): Promise<T> {
+async function madeWithoutRefused<T>(stereo: StereoAsked, block: Block, which: "one" | "all", make: (made: ToMake, at: AtIsomer) => Promise<T>): Promise<T> {
   let all = await isomersToMake(stereo, block.molblock, block.like, which, CONFORMERS_MS);
   const refused = new Set<number>();
   let first: ChemRefusal | undefined;
