@@ -34,6 +34,7 @@ mod net;
 mod editmenu;
 mod quitask;
 mod opened;
+mod openedcopy;
 mod pagestop;
 mod pinch;
 mod pixienv;
@@ -1341,6 +1342,7 @@ pub fn run() {
         .manage(pdf::PdfState::default())
         .manage(update::Updates::new(version))
         .manage(opened::Opened::default())
+        .manage(openedcopy::OpenedCopies::default())
         .manage(windowstate::Kept::default())
         .manage(windowseen::Told::default())
         // (the main window's size and place kept as it moves, resizes and closes: windowstate.rs; and the page told whether it can be seen: windowseen.rs)
@@ -1373,6 +1375,8 @@ pub fn run() {
             //  untouched for some minutes, so that a save another Meno on the same folder has under way keeps its own)
             if let Ok(local) = local_data_dir(app.handle()) {
                 keptjobs::sweep_staged(&local.join(keptjobs::STAGED), keptjobs::UNTOUCHED_STAGED, std::time::SystemTime::now());
+                // (and the copies of files opened in a Meno that stopped: openedcopy.rs - large ones, not waited for)
+                std::thread::spawn(move || openedcopy::sweep(&local.join(openedcopy::OPENED)));
             }
             // the main window, made here rather than from tauri.conf.json (its "create" is
             // false): on Windows its pinch is let through before its page first loads (pinch.rs) -
@@ -1592,6 +1596,7 @@ pub fn run() {
             keptjobs::job_file_staged,
             keptjobs::job_files_unstaged,
             keptjobs::job_write_back,
+            openedcopy::opened_kept,
             keptjobs::job_clear_saved
         ])
         .build(context)
@@ -1605,6 +1610,8 @@ pub fn run() {
             // Don't leave Python sidecars running after the window closes.
             if let RunEvent::Exit = event {
                 app.state::<ProcState>().kill_all();
+                // the copies of the files opened this session (openedcopy.rs)
+                app.state::<openedcopy::OpenedCopies>().quit();
                 // every pair of a session outside Meno ended, and the socket taken away (entrance.rs)
                 if let Some(outside) = app.try_state::<entrance::Entrance>() {
                     outside.quit();

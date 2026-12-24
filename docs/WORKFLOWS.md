@@ -2040,7 +2040,7 @@ is not held to one.
   whose folder went, and what *Show log* and *Show files* show, Meno
   reads from the file saved, as it does from a file opened (FILE-IO.md,
   *A step's jobs*). Where that file is moved or written since, within
-  the session, a later save says those files are not to be had - they
+  the session, and not opened again, a later save says those files are not to be had - they
   are in the file as it was, and in the Trash; Meno takes them from
   neither on its own. A job whose folder went is run again where it
   would have been taken up (*Job keys*).
