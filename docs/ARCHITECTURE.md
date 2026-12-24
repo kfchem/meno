@@ -1523,7 +1523,15 @@ environments, caches and Pythons, the tools (`tools.rs`), jobs and what plugins
 download. On Windows it is in the local application data folder, not the
 roaming `%APPDATA%` one, which a domain may copy to a server and back at each
 sign-in and keep within a quota; the settings and the network log stay in the
-roaming one. It is a folder of its own in `%LOCALAPPDATA%\Meno`, where Meno is
+roaming one. A Meno started from inside a packaged app - a terminal in it,
+say - has folders it makes there kept by Windows in that app's own
+(`...\Packages\<app>\LocalCache`), under the usual names: other settings and
+plugins than those of a Meno started from the Start menu, and a set-up that
+can fail at a link leading out of it. Meno makes a file in each of its two
+folders as the page starts, asks the system where it truly lies, and takes it
+away (`apart.rs`); where that is another app's, the page says so
+(`ui/keptApart`). The app's identity is not asked: a program further down has
+its folders kept so with none. The local data folder is a folder of its own in `%LOCALAPPDATA%\Meno`, where Meno is
 installed for one user: the page may write in its local data folder (the file
 scopes in `capabilities/main.json`), and never over Meno itself, its PDF
 library or the plugins' scripts it runs. The installer writes only its own
@@ -1790,6 +1798,7 @@ closing quits Meno once they have been asked to stop.
 | `pdf_objects` | `lib/pdf/figures.ts` | What a page is made of - words, paths, pictures, shadings, forms - each with its box. |
 | `pdf_figure` | `ui/features/Workspace/utils/figures.ts` | What a figure within a box is drawn with: its paths' steps, its letters, its pictures' boxes. |
 | `pdf_figure_raw` | `ui/features/Workspace/utils/pdfStructures.ts` | The same as `pdf_figure`, as its JSON in bytes: a worker unpacks it (`structuresRead`), so that megabytes of paths are never parsed on the drawing's thread. |
+| `kept_apart` | `lib/defaultApps.ts` | Whether what this Meno writes in its folders is kept in another app's, which it was started from (Windows; `apart.rs`). |
 | `write_document` | `lib/io/writeDocument.ts` | A document the chemist chose where to put - saved, exported, a picture, a PDF - written whole or not at all: beside it first, then put in its place, the file there left as it was where anything fails, and what it had besides its bytes kept; with `keep-old`, the file there kept beside it first as `<name>.bak`; only where the fs plugin's scope lets the page write (`savefile.rs`; docs/FILE-IO.md, *Save and Export*). |
 | `write_app_file` | `lib/io/writeDocument.ts` | One of Meno's own files - its settings, its environments' notes - written whole or not at all, as a document is; only a path inside Meno's data folder or its local one, and in none of the folders whose contents Meno or a plugin runs (`savefile.rs`; `folders.rs` `RUN`). |
 | `font_families` | `ui/fonts/typefaces.ts` | Every typeface installed (fontdb), for the label typeface picker. |

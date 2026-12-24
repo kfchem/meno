@@ -63,6 +63,7 @@ import {
   startNetwork,
   useNetwork,
 } from "./lib/net/network";
+import { sayKeptApart } from "./ui/keptApart";
 import { sayFailedSetUps, sayUsedBefore } from "./ui/setUpSaid";
 import { getUsedBefore } from "./lib/plugins/usedBefore";
 import { DEPS as FIRST_SET_UP, offerFirstSetUp } from "./lib/plugins/firstSetUp";
@@ -146,6 +147,9 @@ export default function App() {
 
   // A plugin's set-up that ends without its being added, said wherever the chemist is, until dismissed (ui/setUpSaid).
   useEffect(() => sayFailedSetUps(), []);
+
+  // A Meno started from inside another app, its settings and plugins kept in that app's folder by Windows: said as it starts (ui/keptApart).
+  useEffect(() => void sayKeptApart(), []);
 
   // What this computer's jobs may use, as Settings says, told to its runner
   // as Meno starts and whenever Settings changes it: those waiting take it
