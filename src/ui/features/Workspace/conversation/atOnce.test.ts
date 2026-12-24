@@ -464,6 +464,43 @@ describe("a reading its request withheld, as its structure lay outside the frame
   });
 });
 
+describe("a reading that went, and no reply came", () => {
+  /** A model that asks for a reading, then takes the next request and gives no reply to it: hanging till Stop, or failing - after some words, or none. */
+  function lost(how: "Stop" | "failure", words: string, went: ModelRequest[]) {
+    let end: ((e: Error) => void) | null = null;
+    setConnectionMaker(() => ({
+      id: "lost",
+      to: "api.example.com",
+      stop: (why) => end?.(new Error(why)),
+      send: async (request, heard) => {
+        went.push(request());
+        if (went.length === 1) return { text: "", calls: [READ] };
+        if (words) heard?.(words);
+        if (how === "failure") throw new Error("the connection was lost");
+        return new Promise<ModelReply>((_reply, fail) => (end = fail));
+      },
+    }));
+  }
+
+  it.each([["Stop", ""], ["Stop", "I see an al"], ["failure", ""], ["failure", "I see an al"]] as const)("is not said to have been held back: after %s, with the words %j", async (how, words) => {
+    const p = page();
+    const went: ModelRequest[] = [];
+    lost(how, words, went);
+    const done = p.store.getState().sendToConversation(1, "Go on.");
+    await vi.waitFor(() => expect(went).toHaveLength(2));
+    await new Promise((r) => setTimeout(r, 0));
+    if (how === "Stop") p.stop();
+    await done;
+    expect(answersIn(went[1])).toEqual([["read", "given"]]);
+    allow(p, { read: false });
+    await p.send([{ text: "Yes." }]);
+    // (it went: the card says it was read, and it goes again with what was said)
+    expect(p.lines()).toEqual(["Read a structure in the frame · Done"]);
+    expect(answersIn(p.requests[0])).toEqual([["read", "given"]]);
+    expect(p.doc.getState().conversations![0].sent.map((s) => s.things.map((t) => t.id))).toEqual([[], ["structure:1"], []]);
+  });
+});
+
 describe("what was sent, kept with the file", () => {
   /** The page saved, its text changed as `as` says, and opened again: its one conversation, in a page of its own. */
   function reopened(p: ReturnType<typeof page>, as: (text: string) => string = (t) => t) {
