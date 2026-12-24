@@ -2837,6 +2837,23 @@ Decided while building it, for the maintainer to confirm:
   Either way it goes without the molecules a large set holds itself -
   with its step, it is empty until the step runs again; alone, an empty
   frame - so they are never copied twice (2026-10-22).
+- **A pasted step names the pasted atoms** (`workflow/atomsNamed`).
+  Enumerate's *Positions* are atoms of a drawing, kept by their ids, and an id
+  is another atom on another page. Pasted with its drawing, the step names the
+  pasted atoms. Pasted without, it names the atoms it named only where their
+  structure is on the page and says what it said when the step was copied (the
+  copy carries that: `WorkflowStep.names`, by `signatureOf`, as a molecule in
+  3D knows its drawing). Otherwise - in another workspace, or with only some of
+  those atoms copied - it names none, its card says *No positions yet*, and it
+  does not run until they are chosen: never fewer atoms than were chosen, nor
+  others. A procedure names none.
+  - A file opened names them where every one is in its drawing, or in a
+    structure one of its sets holds off the page; else none. A procedure
+    shared as a file by an earlier version named atoms of the page it was made
+    on, and the first structure put on its empty page would have been given
+    those ids.
+  - A run keeps the options it ran with as they were: they say what was done
+    then, and set nothing.
 - **A running step is left out** when a selection is deleted or cut; it
   is asked about on its own, as before. A cut says that it was left in
   place.
@@ -4380,6 +4397,8 @@ the card shows only that way's options (`Option.when`).
   new bond with no pointer to follow; a drawn H is made the R in place.
 - **Positions are an `atoms` option**: the chosen atoms' ids, never
   remembered for another step (`rememberable`), and not shown in Settings.
+  Copied and pasted, a step names the pasted atoms, and a procedure none
+  (*A pasted step names the pasted atoms*, step 7).
 - **The valence checks** ask about each group as they ask about each R
   option (`valenceFlagged`, by way).
 
