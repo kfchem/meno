@@ -74,6 +74,11 @@ on a computer with little of it (about 2 GB where there are 8 or fewer):
    ```bash
    git diff --name-status --diff-filter=DR "$(git describe --tags --abbrev=0)" -- src-tauri/resources
    ```
+   Never a version whose last number is 99: that is a Meno made to be
+   tried before a release, from any branch (`0.1.99`), and it does not
+   update itself - it neither looks for a newer Meno nor asks to
+   (`src-tauri/src/update.rs` `made_to_try`). To make one, give the build
+   its version: `npx tauri build --config '{"version":"0.1.99"}'`.
 2. Tag `main` with the version, prefixed `v`, and push the tag:
 
    ```bash
