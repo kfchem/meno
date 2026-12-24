@@ -1254,7 +1254,11 @@ they hang from.
     that are not a label's; for a cage drawn flat with a fault, those and
     each two of its bonds that cross with neither behind; and each label
     with a bond, a bond's end or another label nearer to one of its
-    letters than the room the page keeps round a label. So hederacine A
+    letters than the room the page keeps round a label. A double bond
+    given cis or trans is shown as given only where the drawing reads so
+    (`readBack.ts` `turnedDoubleBonds`): with both groups of an end on one
+    side of its line it says neither, though the group the configuration
+    is given by is on its own side. So hederacine A
     keeps its drawing: by its forms the OH would stand tight by the methyl
     on its N, one fault for one.
 - **When a flat drawing gives way.** A flat drawing whose only faults are
