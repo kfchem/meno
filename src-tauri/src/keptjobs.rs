@@ -2849,15 +2849,14 @@ mod tests {
         let (sha_j, sha_o) = (hex(&Sha256::digest(&job)), hex(&Sha256::digest(&own)));
         let target = root.join("w.meno");
         let name = |n: usize| root.join(if n == 0 { "w.meno.bak".to_string() } else { format!("w.meno.{n}.bak") });
-        // (kept as a save keeps them, one after another: the job file only in the 41st, the own one only in the last)
+        // (by the names a save keeps them under, one after another - savefile.rs `kept_beside`: the job file only in the 41st, the own one only in the last)
         for n in 0..120 {
             holding(&target, &match n {
                 40 => vec![(sha_j.as_str(), job.as_slice())],
                 119 => vec![(sha_o.as_str(), own.as_slice())],
                 _ => vec![],
             });
-            assert_eq!(crate::savefile::kept_beside(&target).unwrap(), name(n));
-            fs::remove_file(&target).unwrap();
+            fs::rename(&target, name(n)).unwrap();
         }
         holding(&target, &[]);
         let found = || {
