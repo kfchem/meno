@@ -127,7 +127,8 @@ describe("a hydrogen that is not listed, or a charge that is not written", () =>
 
     it.each(N_H)("%s, twelve conformers in other orders: its N-H's N never on its =N, whatever the lengths", (_, smiles) => {
       const m = hydrogensOn(standing(smiles, 3), on);
-      for (const lengths of [{ CN2: 1.32, CN1: 1.345, NN2: 1.32, NN1: 1.345, CC2: 1.36, CC1: 1.4 }, { CN2: 1.33, CN1: 1.34, NN2: 1.33, NN1: 1.34, CC2: 1.38, CC1: 1.39 }, {}]) {
+      const LENGTHS: Record<string, number>[] = [{ CN2: 1.32, CN1: 1.345, NN2: 1.32, NN1: 1.345, CC2: 1.36, CC1: 1.4 }, { CN2: 1.33, CN1: 1.34, NN2: 1.33, NN1: 1.34, CC2: 1.38, CC1: 1.39 }, {}];
+      for (const lengths of LENGTHS) {
         const one = allAsLong(m, lengths);
         for (let seed = 1; seed <= 12; seed++) {
           const other = listed(turned(one, seed), shuffled(m.atoms.length, seed));
