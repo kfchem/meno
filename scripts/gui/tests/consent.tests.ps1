@@ -8,7 +8,7 @@
 #   pwsh -NoProfile -File scripts/gui/tests/consent.tests.ps1
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
-Import-Module (Join-Path $PSScriptRoot ".." "MenoConsent.psm1") -Force
+Import-Module (Join-Path $PSScriptRoot "../MenoConsent.psm1") -Force
 
 $failed = 0
 function Check([string] $what, $got, $want) {
@@ -81,9 +81,9 @@ Check "saying so" ($said -like "typing could not be told from the yes*(AXError -
 Check "nothing given stops it" (Stops { Assert-NotNetworkYes -Look (Read-Part { $null }) -What "a click" }) $true
 Check "a reading with no chain at all stops it" (Stops { Assert-NotNetworkYes -Look (Read-Part { [pscustomobject]@{ Other = 1 } }) -What "a click" }) $true
 
-if ($IsMacOS) {
+if ($env:OS -ne "Windows_NT") {
     Write-Host "the Mac's lookups"
-    $mac = Import-Module (Join-Path $PSScriptRoot ".." "MenoGui.macOS.psm1") -Force -PassThru
+    $mac = Import-Module (Join-Path $PSScriptRoot "../MenoGui.macOS.psm1") -Force -PassThru
     Check "no error: none" ([MacGui]::LookupError(0, $false, "asking")) ""
     Check "nothing focused (kAXErrorNoValue) is no failure" ([MacGui]::LookupError(-25212, $true, "asking")) ""
     Check "but no value at a point is" ([MacGui]::LookupError(-25212, $false, "asking what is at the point")) "AXError -25212 asking what is at the point"
@@ -189,7 +189,7 @@ Check "but never a press on another process's window" (Stops { Assert-OnMeno -Me
 Remove-Item Env:MENO_GUI_ANSWER_NETWORK_YES -ErrorAction SilentlyContinue
 
 Write-Host "nothing in the repository sets the override"
-$root = Join-Path $PSScriptRoot ".." ".." ".."
+$root = (Resolve-Path (Join-Path $PSScriptRoot "../../..")).Path
 $setters = @(Get-ChildItem $root -Recurse -File -Include *.ps1, *.psm1, *.sh, *.yml, *.ts, *.mjs, *.json -ErrorAction SilentlyContinue |
     Where-Object { $_.FullName -notmatch "[\\/](node_modules|target|\.git)[\\/]" -and $_.Name -notin @("MenoConsent.psm1", "consent.tests.ps1") } |
     Select-String -Pattern "MENO_GUI_ANSWER_NETWORK_YES" -SimpleMatch -List | ForEach-Object { $_.Path })

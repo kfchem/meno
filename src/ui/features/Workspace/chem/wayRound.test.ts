@@ -9,7 +9,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { bondGiven, CLEAN_UP_DEFAULTS, optionsRead, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
 import { layout2D, type LayoutInput } from "../../../../lib/layout/engine";
 import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
-import { chair } from "../../../../lib/layout/testdata/projections";
+import { chair, haworth } from "../../../../lib/layout/testdata/projections";
 import { askedOf, rowSet } from "../cleanUpChoices";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
@@ -17,6 +17,8 @@ import type { Bond, Model } from "../store/types";
 import { BOND_NOT_CLEANED, cleanUp, CleanUpRefused, partSelected } from "./cleanUp";
 import { cleanUpRowsAt } from "./cleanUpRows";
 import { sameStereo } from "./engineLayout";
+import { identityOfDrawn } from "./identityOf";
+import { SLANTWISE, slantwise, type Slantwise } from "./testdata/slantwiseRings";
 import { inPerspective, LATTICE_STEP, nearestLatticeTurn, NOT_TURNED, principalPart } from "./wayRound";
 
 const k = NOMINAL_BOND_LENGTH;
@@ -498,6 +500,105 @@ describe("what is never turned", () => {
     // (and not offered)
     expect(cleanUpRowsAt(C, null, { bond }).find((r) => r.field === "wayRound")).toBeUndefined();
   });
+
+  it("a chair with no depth, as one drawn bond by bond or read from a file or a figure has none: refused so too, every centre kept", async () => {
+    // (phenyl beta-D-glucopyranoside, its chair's depth left out by `drawn`)
+    const G = drawn(fromSmiles("c1ccccc1O[C@@H]2O[C@H](CO)[C@@H](O)[C@H](O)[C@H]2O"));
+    expect(G.atoms.some((a) => a.z != null)).toBe(false);
+    expect(inPerspective(G)).toBe(true);
+    const was = identityOfDrawn(G).text;
+    expect(was.match(/@+/g)).toHaveLength(5);
+    const bond = G.bonds.find((b) => b.a === 7 || b.b === 7)!.id;
+    for (const wayRound of ["asItLies", { bond, lies: "level" }, { bond, lies: "upright" }] as const) {
+      const { doc, store } = canvas(G);
+      await expect(cleanUp(store, null, { ...CLEAN_UP_DEFAULTS, wayRound })).rejects.toThrow(NOT_TURNED);
+      expect(store.getState().model).toEqual(G);
+      expect(identityOfDrawn(store.getState().model).text).toBe(was);
+      expect(doc.history().undoDepth).toBe(0);
+    }
+  }, 60_000);
+
+  it.each(Object.keys(SLANTWISE) as Slantwise[])("a ring with its near edge bold, read as no projection where it lies: refused where the turn would have it read as one, turned where not: %s", async (name) => {
+    // (none of its five centres is read; laid out it is a flat ring, that edge bold still, read as a Haworth ring with the edge level)
+    const S = slantwise(name);
+    const was = identityOfDrawn(S).text;
+    expect(was).not.toMatch(/@/);
+    const bond = S.bonds.find((b) => b.display === "bold")!.id;
+    // (offered, as some turns of it change nothing)
+    expect(cleanUpRowsAt(S, null, { bond }).find((r) => r.field === "wayRound")).toBeDefined();
+    const level = canvas(S);
+    await expect(cleanUp(level.store, null, { ...CLEAN_UP_DEFAULTS, wayRound: { bond, lies: "level" } })).rejects.toThrow(NOT_TURNED);
+    expect(level.store.getState().model).toEqual(S);
+    expect(level.doc.history().undoDepth).toBe(0);
+    const upright = canvas(S);
+    await cleanUp(upright.store, null, { ...CLEAN_UP_DEFAULTS, wayRound: { bond, lies: "upright" } });
+    expect(offLying(upright.store.getState().model, bond, "upright")).toBeLessThan(1e-6);
+    expect(identityOfDrawn(upright.store.getState().model).text).toBe(was);
+  }, 60_000);
+
+  it("a part of a structure with such a ring: refused where the structure turned as one, or turned again once the part is drawn, would have the ring read as a projection", async () => {
+    // (the chair, its isopropyl swung 40 degrees about its O: the part. The bond from the O laid level, the first turn has the ring read;
+    //  a methyl's laid level, the first does not, and the second, the part drawn afresh, does)
+    const C = slantwise("a chair seen from high above");
+    const o = C.atoms[3];
+    const [cos, sin] = [Math.cos(40 * DEG), Math.sin(40 * DEG)];
+    const P: Model = { ...C, atoms: C.atoms.map((a, i) => (i < 3 ? { ...a, x: o.x + (a.x - o.x) * cos - (a.y - o.y) * sin, y: o.y + (a.x - o.x) * sin + (a.y - o.y) * cos } : a)) };
+    expect(inPerspective(P)).toBe(false);
+    const part = [1, 2, 3];
+    const was = identityOfDrawn(P).text;
+    for (const [a, b, lies, held] of [
+      [2, 4, "level", true],
+      [2, 3, "level", true],
+      [2, 3, "upright", false],
+    ] as const) {
+      const { doc, store } = canvas(P);
+      const bond = bondOf(P, a, b);
+      const said = await cleanUp(store, part, { ...CLEAN_UP_DEFAULTS, wayRound: { bond, lies } }, { part: { atoms: part, bonds: [] } }).then(
+        () => null,
+        (e: unknown) => e as Error,
+      );
+      const got = store.getState().model;
+      expect(identityOfDrawn(got).text, `${a}-${b} ${lies}`).toBe(was);
+      if (held) {
+        expect(said).toBeInstanceOf(CleanUpRefused);
+        expect(said!.message).toContain(NOT_TURNED.replace(/^it /, ""));
+        expect(got).toEqual(P);
+        expect(doc.history().undoDepth).toBe(0);
+      } else {
+        expect(said).toBeNull();
+        expect(offLying(got, bond, lies)).toBeLessThan(1e-6);
+      }
+    }
+  }, 60_000);
+
+  it("a part of a Haworth ring's structure, with no depth: refused though the ring, once turned a quarter turn, would be read as no projection", async () => {
+    // (beta-D-glucopyranose drawn by hand: its CH2OH the part, the upright bond that joins it to the ring named to lie level)
+    const d = haworth([true, false, true, false, true]);
+    const H: Model = {
+      atoms: d.atoms.map((a, i) => atom(i + 1, a.x * (k / 1.5), a.y * (k / 1.5), a.el ?? "C")),
+      bonds: d.bonds.map((b, i) => ({ id: 100 + i, a: b.a + 1, b: b.b + 1, order: b.order as 1 | 2 | 3 })),
+    };
+    expect(identityOfDrawn(H).text.match(/@+/g)).toHaveLength(5);
+    const { doc, store } = canvas(H);
+    const asked = cleanUp(store, [11, 12], { ...CLEAN_UP_DEFAULTS, wayRound: { bond: bondOf(H, 6, 11), lies: "level" } }, { part: { atoms: [11, 12], bonds: [] } });
+    await expect(asked).rejects.toThrow(NOT_TURNED.replace(/^it /, ""));
+    expect(store.getState().model).toEqual(H);
+    expect(doc.history().undoDepth).toBe(0);
+  }, 60_000);
+
+  it("a cage laid out flat, with wedges, is turned: nothing of it is drawn in perspective", async () => {
+    // (strychnine, a cage by its rings, which the layout draws flat)
+    const S = drawn(fromSmiles("O=C1C[C@@H]2OCC=C3CN4CC[C@]56[C@@H]4C[C@@H]3[C@@H]2[C@@H]5N1c1ccccc16"));
+    const was = identityOfDrawn(S).text;
+    const bond = S.bonds[0].id;
+    for (const lies of ["level", "upright"] as const) {
+      const { store } = canvas(S);
+      await cleanUp(store, null, { ...CLEAN_UP_DEFAULTS, wayRound: { bond, lies } });
+      const got = store.getState().model;
+      expect(offLying(got, bond, lies), lies).toBeLessThan(1e-6);
+      expect(identityOfDrawn(got).text).toBe(was);
+    }
+  }, 60_000);
 
   it("a part of such a structure, a bond of it named: refused, saying why, nothing moved", async () => {
     // (the chair's methyl drawn on to a propyl, flat: the chain's two new atoms the part, the bond between them named)

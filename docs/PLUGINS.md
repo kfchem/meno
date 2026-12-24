@@ -79,11 +79,13 @@ new plugin for an existing role needs no change to Meno.
 
 A conversation on the page asks a role only as the person's own menu does:
 its *3D structure* asks the plugins for a structure in 3D and for
-stereoisomers, with the options chosen in Settings, and its *structure
-from a figure* asks the one chosen to read pictures only where asked again
-for it, as the person's offer is clicked (CONVERSATIONS.md, *3D structures
-and figures read*). The same requests, the same workers: a plugin cannot
-tell whose they are, and needs nothing new for them.
+stereoisomers - the second only of a drawing that leaves a configuration
+open, which Meno reads itself (`chem/asked3d`) - with the options chosen in
+Settings, and its *structure from a figure* asks the one chosen to read
+pictures only where asked again for it, as the person's offer is clicked
+(CONVERSATIONS.md, *3D structures and figures read*). The same requests,
+the same workers: a plugin cannot tell whose they are, and needs nothing
+new for them.
 
 ### Configurations
 
@@ -763,7 +765,7 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   drawn. Every op reads a drawn adduct so (`read`, `drawing_of_parts`):
   *Check structures* keeps it as drawn - Meno's own rule marks no atom
   of it as having too many bonds, an arrow or a plain line alike
-  (EDITOR-2D.md) - and *Descriptors* works it out. What
+  (EDITOR-2D.md) - and *Descriptors* works it out, drawn or in 3D. What
   the plugin writes of the molecule is of that form, the same molecule
   written as RDKit holds it: its SMILES and the keys made from it
   ([NH3+][BH3-] for H3N→BH3), the SMILES of its stereoisomers, and
@@ -1480,8 +1482,29 @@ The same for every plugin and for Meno's own parts:
     once, in its worker, with no job: the entries it kept, by their
     place. `holds` says whether they came as a conformer set or a
     compound set, and an entry given carries its `degeneracy`, where it
-    has one. None of the bundled plugins does such a step, and none may
-    fill one of Meno's judgements (the manifest's `steps`);
+    has one. None may fill one of Meno's judgements (the manifest's
+    `steps`);
+  - **values worked out of each entry** (`run` with `holds` "molecules" or
+    "conformers", of a kind Meno marks so - `workflow/kinds`
+    `givesValues`: RDKit's *Descriptors*): each entry as any step's, its
+    molecule in Meno's plain data, and the answer is `{"entries": [...]}`,
+    one for each entry it was given, in their order: `{"properties":
+    {...}}`, each `{value, unit, method}` as a step on structures drawn
+    gives them - its unit from Meno's units table or "none" - kept among
+    the entry's own properties as `computed` by the plugin, its version,
+    the program and the method, which *Filter* and a set's table read by
+    name; or `{"aside": why, "kind": kind}`, set aside, why in a few plain
+    words and a short kind to count it by, out of the step's second exit
+    with its why on itself. An answer that is not one for each, or a value
+    of no unit Meno knows, is taken as none: nothing is taken in part. The
+    step gives back the kind of set that came in, every entry as it came -
+    the plugin changes no atom, bond or place of one. Meno does not send
+    an entry whose bond orders are not known or were estimated from where
+    its atoms stand, or whose hydrogens are not in its file (WORKFLOWS.md,
+    *Descriptors from a molecule in 3D*), and a plugin that works values
+    out of a molecule's bonds may count on their being stated. It reads
+    every mark an atom is given with - its isotope as its charge and its
+    radical - as they are what the molecule is;
   - **steps on structures drawn** (`run` with `holds` "structures":
     RDKit's *Descriptors*): each entry is a
     structure as `{molblocks}`, a MOL block for each of its parts - a
@@ -2017,7 +2040,10 @@ comes in its own pull request.
   a structure made in 3D, a name looked up - and no plugin here fills it,
   the line that says so ("Needs a plugin: Structures in 3D, and their
   conformers.") offers the plugins online that fill it, each to
-  add: got, then set up as any plugin is, asking first. Where the list is
+  add: got, then set up as any plugin is, asking first. (The plugin for
+  stereoisomers is named only for a drawing that leaves a configuration
+  open: ethanol, or a drawing with its wedges, needs the one that makes
+  structures in 3D alone.) Where the list is
   not here yet, it offers to list them, asking first too; offline, it says
   the list needs the network. The list is fetched only with the
   chemist's consent - asked first, or already given for the list, when it

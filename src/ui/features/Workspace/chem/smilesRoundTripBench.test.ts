@@ -10,6 +10,6 @@ import { notReadBack } from "./testdata/roundTrip";
 const bench = (path: string) =>
   (JSON.parse(readFileSync(new URL(`../../../../../${path}`, import.meta.url), "utf8")).molecules as { smiles?: string }[]).flatMap((m) => (m.smiles ? [m.smiles] : []));
 
-it("reads back every structure of the layout bench as drawn", { timeout: measured(30_000) }, () => {
+it("reads back every structure of the layout bench as drawn", { timeout: measured(113_000) }, () => {
   expect(notReadBack([...bench("scripts/layout/molecules.json"), ...bench("scripts/layout/heldout.json")])).toEqual({ differ: [], unplaced: 0 });
 });

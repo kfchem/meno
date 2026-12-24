@@ -44,7 +44,7 @@
  * drawn at a left end as (t-Bu)3P (IUPAC, Brecher 2008, GR-2.2, GR-2.3.5,
  * GR-2.3.7; `atomWithGroups`).
  */
-import { GROUPS, abbreviationStructure, labelUnits, type Abbreviation } from "./abbreviations";
+import { GROUPS, abbreviationStructure, longestUnits, type Abbreviation } from "./abbreviations";
 import type { CleanUpOptions } from "./cleanUpOptions";
 import type { GroupStructure } from "./ligands";
 import { kekuleOrders } from "./kekulize";
@@ -610,7 +610,7 @@ function merged(g: ContractGraph, P: Prepared, chosen: Found[], keep: ReadonlySe
  * as Clean-up writes it - or null where Meno would not read it back as
  * `replaced` (`shapeOf`, the atoms it stands for). Written run together - PPh3,
  * NHBoc, PiPr3 - where it reads, unit by unit, as the atom, its H and the
- * groups (`labelUnits`, the label reader's own split, by the element
+ * groups (`longestUnits`, the split by letters alone, by the element
  * table); otherwise with the group in parentheses, its count outside -
  * P(t-Bu)3, not Pt-Bu3; N(iPr)2, not NiPr2; O(s-Bu), not Os-Bu; NH(Su), not
  * NHSu - as IUPAC sets a branch apart (Brecher 2008, GR-2.3.5), no label
@@ -622,8 +622,8 @@ export function atomWithGroups(el: string, hs: number, name: string, count: numb
   const head = `${el}${hs ? `H${hs > 1 ? hs : ""}` : ""}`;
   const times = count > 1 ? String(count) : "";
   for (const label of [`${head}${name}${times}`, `${head}(${name})${times}`]) {
-    const units = labelUnits(label);
-    const meant = [...labelUnits(head), ...labelUnits(label.slice(head.length))];
+    const units = longestUnits(label);
+    const meant = [...longestUnits(head), ...longestUnits(label.slice(head.length))];
     if (units.length !== meant.length || units.some((u, i) => u !== meant[i])) continue;
     const read = abbreviationStructure(label);
     if (read && shapeOfStructure(read, out) === replaced) return label;

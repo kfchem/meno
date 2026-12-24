@@ -3,15 +3,17 @@
 # on the card. Where Meno asks, the first time, whether the conversation may be sent, that question is a step with its picture, and it is
 # not answered here: the script waits with no input of any kind until a person at the computer has answered it.
 #
-# Unlike the other pages this one starts Meno WITHOUT a prepared home (no -HomeFolder, no New-TutorialHome). A conversation needs a key
-# that is kept in the system's keychain, and the keychain is reached only from the account's own data, so the run uses the account's own
-# Meno, with its plugin for talking to a model added and its key kept already. The script never opens Settings, never touches the key, and
-# never presses the question's Allow.
+# It cannot be recorded now, and stops before Meno is started. A conversation needs a key that is kept in the system's keychain, and the
+# keychain is reached only from the account's own home - while a run's Meno is started in a home of its own, never the person's
+# (MenoOwn.psm1). What follows the stop is the page's steps, for when a run's Meno can be given a key of its own. The script never opens
+# Settings, never touches the key, and never presses the question's Allow.
 #
 # MENO_ASK_FINAL=1 asks for the run whose page is kept: it stops, with nothing completed, if the question does not come. Without it the
 # question may be absent (a yes given earlier is remembered) and the page then has one step fewer.
 
 Set-Tutorial -Needs "RDKit", "Claude"
+throw ("this page needs the key kept in the account's keychain, which only a Meno in the account's own home reaches, " +
+    "and a run never uses the person's own home. Nothing was started.")
 
 $QuestionMarker = $env:MENO_ASK_QUESTION_MARKER
 $Final = ($env:MENO_ASK_FINAL -eq "1")
