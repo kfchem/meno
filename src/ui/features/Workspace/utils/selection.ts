@@ -21,6 +21,7 @@ import { middleOfPoints } from "../../../../lib/chem/lists";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { drawnRoundMetal } from "../../../../lib/chem/perception/elements";
 import { stereocentresAmong } from "../configuration/centres";
+import { readAs } from "../chem/drawing";
 import { withTheirStars } from "../chem/eta";
 
 type Pt = { x: number; y: number };
@@ -167,7 +168,7 @@ export function withTheirHydrogens(model: Pick<Model, "atoms" | "bonds">, sel: P
   const held: Sel = { atoms: new Set(sel.atoms), bonds: new Set(sel.bonds) };
   for (const { bond, on, h } of ends) {
     const marked = isWedge(bond) || bond.stereo === "wavy" || bond.display === "bold" || bond.display === "hashed";
-    const plain = !h.charge && !h.isotope && !h.radical && !h.map && on.el !== "H" && !drawnRoundMetal.has(on.el);
+    const plain = !h.charge && !h.isotope && !h.radical && !h.map && on.el !== "H" && !drawnRoundMetal.has(readAs(on));
     if (!centres.has(on.id) && !(marked && plain)) continue;
     held.atoms.add(h.id);
     held.bonds.add(bond.id);

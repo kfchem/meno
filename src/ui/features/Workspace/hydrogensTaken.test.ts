@@ -13,6 +13,7 @@ import { partTaken } from "./utils/partTaken";
 import { atomsTaken } from "./utils/selection";
 import { readingOf } from "./configuration/changes";
 import { chair, haworth } from "../../../lib/layout/testdata/projections";
+import { placedAbbreviation } from "../../../lib/chem/abbreviationPlace";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../lib/chem/cleanUpOptions";
 import { NOMINAL_BOND_LENGTH as L } from "../../../lib/chem/acs";
 import { styleOf } from "../../../lib/chem/style";
@@ -393,6 +394,14 @@ describe("which H goes along with the atom it is on", () => {
     const holding = page({ atoms: [...bridged.atoms, atom(7, "O", 1.6, -1.2), atom(8, "H", 1.1, -0.8)], bonds: [...bridged.bonds, bond(16, 7, 8), bond(17, 8, 1, { hydrogen: true } as never)] });
     holding.pick([1, 5]);
     expect(taken(holding)).toEqual({ copied: [1, 5, 6], cut: [1, 5, 6], moved: [1, 5, 6] });
+  });
+
+  it("the H on a wedge at a group whose label is spelled as a metal's symbol: a propyl typed as Pr is no praseodymium", () => {
+    const propyl = placedAbbreviation("Pr", { x: -L, y: 0 }, L)!;
+    const with_ = (el: Partial<Atom>) => page({ atoms: [atom(1, "Pr", 0, 0, el), atom(2, "Cl", 1, 0), atom(3, "H", 0, 1)], bonds: [bond(11, 1, 2), bond(12, 1, 3, { stereo: "up" })] });
+    const [group, metal] = [with_({ abbrev: propyl }), with_({})];
+    for (const p of [group, metal]) p.pick([1, 2]);
+    expect([taken(group).copied, taken(metal).copied]).toEqual([[1, 2, 3], [1, 2]]);
   });
 
   it("not the H of a metal, nor the other H of H2", () => {
