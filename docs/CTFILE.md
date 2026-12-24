@@ -257,8 +257,8 @@ What is put together from them is read by rule, not listed:
   read so - and is no part of a formula: BPh4 is still an anion. A group
   that begins with a prefix is one here too: NiPr is N and iPr, PtBu P and
   tBu, BiPr B and iPr, for an atom written with a group has one group and a
-  metal with one alkyl on it is written by nobody - NiMe, PtPh, NiPr2 and
-  PtMe2 stay the metals'. An O or an S right after a P or an As is its =O
+  metal with one alkyl on it is written by nobody - NiMe, PtPh and PtMe2
+  stay the metals', and NiPr2 is N(iPr)2. An O or an S right after a P or an As is its =O
   or =S in brackets, P(O)Ph, before a group in brackets, PO(Me), and in
   no brackets before an N or an O, PONMe2, POOMe; and so is an O between a
   P and an aryl, POPh. Before an alkyl it is the ester's, POMe, POEt,

@@ -473,6 +473,8 @@ describe("an atom with a group on it, its other bonds the drawing's", () => {
     expect(abbreviationOf("PtBu")?.smiles).toBe("*P(C(C)(C)C)");
     expect(abbreviationOf("Pt-Bu")?.smiles).toBe("*P(C(C)(C)C)");
     expect(abbreviationOf("BiPr")?.smiles).toBe("*B(C(C)C)");
+    expect(abbreviationOf("NiPr2")?.smiles).toBe("*[N](C(C)C)C(C)C");
+    expect(abbreviationOf("CHiPr")?.smiles).toBe("*[CH](C(C)C)");
     for (const l of ["NiMe", "PtPh", "PtMe2"]) expect(abbreviationOf(l)?.kind, l).toBe("complex");
   });
 
