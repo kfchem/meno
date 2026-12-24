@@ -382,7 +382,7 @@ describe("a label turned round by its groups, and letters that are a metal's or 
     for (const [typed, label] of [
       ["PhSO2", "SO2Ph"], ["phso2", "SO2Ph"], ["MeSO3", "OSO2Me"], ["meso3", "OSO2Me"], ["PhSO", "SOPh"], ["phso", "SOPh"],
       ["O2NO", "ONO2"], ["o2no", "ONO2"], ["MeSS", "SSMe"], ["mess", "SSMe"], ["meso", "SOMe"], ["SStBu", "SSt-Bu"], ["sstbu", "SSt-Bu"],
-      ["tsnh", "NHTs"], ["me2nss", "SSNMe2"],
+      ["tsnh", "NHTs"], ["me2nss", "SSNMe2"], ["ONS", "SNO"],
       // (what it was, as before)
       ["PhO2S", "SO2Ph"], ["TsO", "OTs"], ["O2N", "NO2"], ["MeS", "SMe"], ["MeO2C", "CO2Me"], ["SO2Ph", "SO2Ph"],
     ]) expect(kept(typed), typed).toBe(label);

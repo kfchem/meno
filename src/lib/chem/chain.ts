@@ -72,7 +72,9 @@ function itemsOf(text: string, groups: GroupsAt): Item[] | null {
         next = i + g.length;
       } else {
         const m = /^[A-Z][a-z]?/.exec(text.slice(i));
-        const el = m && (VALENCES[m[0]] ? m[0] : VALENCES[m[0][0]] ? m[0][0] : null);
+        // (an S and an isopropyl, or an isobutyl, at a label's end or a bracket's: COSiPr is a thioester, no Si with one propyl)
+        const branched = /^Si(?:Pr|Bu)(?=\)|$)/.test(text.slice(i));
+        const el = m && (VALENCES[m[0]] && !branched ? m[0] : VALENCES[m[0][0]] ? m[0][0] : null);
         if (!el) return null;
         found = [{ kind: "element", el, of: 1 }];
         next = i + el.length;

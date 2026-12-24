@@ -156,6 +156,25 @@ describe("O to O and S to S are bonded only where the label says so", () => {
     expect(smiles("OSPh")).toBe("*[O][S]c1ccccc1");
   });
 
+  it("an S after an N further on is no =S: ONS is no O-N=S, and typed so it is SNO; NS is N=S", () => {
+    expect(smiles("ONS")).toBeUndefined();
+    expect(smiles("SNO")).toBe("*[S][N]=[O]");
+    expect(smiles("NS")).toBe("*[N]=[S]");
+  });
+
+  it("SiPr and SiBu at a label's end, or a bracket's, are an S with an isopropyl or an isobutyl, as SiPr alone is: COSiPr a thioester, no silicon", () => {
+    expect(smiles("COSiPr")).toBe("*[C](=[O])[S]C(C)C");
+    expect(smiles("CSSiPr")).toBe("*[C](=[S])[S]C(C)C");
+    expect(smiles("CSiPr")).toBe("*[C](C(C)C)=[S]");
+    expect(smiles("COSiBu")).toBe("*[C](=[O])[S]CC(C)C");
+    expect(smiles("C(O)SiPr")).toBe("*[C](=[O])[S]C(C)C");
+    expect(smiles("CH(SiPr)2")).toBe("*[CH]([S]C(C)C)[S]C(C)C");
+    // (a silicon with three groups is one, with one or two propyls and nothing else no group)
+    expect(smiles("COSiPr3")).toBe("*[C](=[O])[Si](CCC)(CCC)CCC");
+    expect(smiles("CH2SiPrMe2")).toBe("*[CH2][Si](CCC)(C)C");
+    expect(smiles("OSiPr2")).toBeUndefined();
+  });
+
   it("two O written one after the other on an S are its =O and the next atom, as on a C: SOOMe a sulfinate, SOSMe a thiosulfinate", () => {
     expect(smiles("SOOMe")).toBe("*[S](=[O])[O]C");
     expect(smiles("COOMe")).toBe("*[C](=[O])[O]C");
@@ -166,7 +185,7 @@ describe("O to O and S to S are bonded only where the label says so", () => {
   });
 
   it("an =O is written right after its S, before what else is on it, and an S has more than two bonds only by it, or all to halogens", () => {
-    expect(smiles("SF5")).toBeDefined();
+    expect(smiles("CH2SF5")).toBe("*[CH2][S]([F])([F])([F])([F])[F]");
     expect(smiles("SO2NMe2")).toBe("*[S](N(C)C)(=[O])=[O]");
     for (const l of ["SMeO2", "SPhO", "SMe3", "S(O)Me3", "SMe2Cl"]) expect(smiles(l), l).toBeUndefined();
   });
