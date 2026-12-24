@@ -285,13 +285,6 @@ export function crossingsApart(model: Model, moved?: ReadonlySet<number>): Model
   return changed ? { ...model, bonds } : model;
 }
 
-/** A bond with its marks on new ids (`to`: old bond id to new), those whose bond did not come with it dropped. */
-export function crossingsRemapped<T extends CrossingMarks>(b: T, to: (id: number) => number | undefined): T {
-  if (!isMarked(b)) return b;
-  const on = (list: readonly number[] | undefined) => (list ?? []).map(to).filter((id): id is number => id != null);
-  return withMarks(b, { behind: on(b.behind), behindLaid: on(b.behindLaid), noGap: on(b.noGap) });
-}
-
 /** Which bonds a bond passes behind once turned over, and which of these Clean-up laid (`turnedOverCrossings`). */
 export type TurnedMarks = { behind: number[]; behindLaid: number[] };
 

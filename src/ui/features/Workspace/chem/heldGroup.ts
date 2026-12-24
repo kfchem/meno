@@ -9,7 +9,7 @@
  */
 import { heldAsItLies, standingBeside } from "../../../../lib/chem/abbreviationPlace";
 import { structuresOf } from "../../../../lib/chem/magnified2d";
-import { openInLine } from "../../../../lib/chem/openAtLabel";
+import { endReadAt, inSomeRing, openInLine } from "../../../../lib/chem/openAtLabel";
 import type { AbbreviationStructure } from "../../../../lib/chem/molecule";
 import { compared, lowestOthers, type Difference, type Said, type SaidCentre } from "../../../../lib/chem/perception/stereo/compare";
 import { IN_LINE } from "../../../../lib/chem/perception/stereo/from2d";
@@ -378,6 +378,16 @@ export function heldSaysOther(before: Model, after: Model): boolean {
   });
 }
 
+/** Whether `after` says a configuration at an atom of a group held under a label that `before` said none of, the groups drawn out in both. */
+export function heldSaysMore(before: Model, after: Model): boolean {
+  return redrawn(before, after).some((part) => {
+    const [was, now] = [part.was, part.now].map((m) => heldDrawnOut(m, part.ids));
+    const own = new Set([...now.groups.values()].flatMap((g) => g.atoms));
+    const gained = compared(stereoOf(was.model), stereoOf(now.model), new Map(), { was: alikeIn(was.model), now: alikeIn(now.model) }, "configuration changed").filter((d) => d.how === "closed");
+    return those(gained, own).length > 0;
+  });
+}
+
 /**
  * `after` - `before` drawn anew, all of it or some, or turned over in part - with each group a label holds in both saying the configuration
  * it said: nothing on the page shows where such a group lies, so nothing would tell that it says another. A group is turned over about its
@@ -429,10 +439,10 @@ function turnAt(p: Point, u: Point, w: Point): number {
   return ownMath.atan2(ux * wy - uy * wx, ux * wx + uy * wy);
 }
 
-/** On which side of the line from `p` on to `u` the point `w` is: +1, -1, or 0 where it goes straight on from it (perception/stereo/from2d `IN_LINE`) or lies along it. */
-function sideOf(p: Point, u: Point, w: Point, along = TOLD): 1 | -1 | 0 {
+/** On which side of the line from `p` on to `u` the point `w` is: +1, -1, or 0 where it goes straight on from it or back along it (perception/stereo/from2d `IN_LINE`). */
+function sideOf(p: Point, u: Point, w: Point): 1 | -1 | 0 {
   const turn = turnAt(p, u, w);
-  return Math.abs(turn) < IN_LINE || Math.abs(turn) > Math.PI - along ? 0 : turn > 0 ? 1 : -1;
+  return Math.min(Math.abs(turn), Math.PI - Math.abs(turn)) < IN_LINE ? 0 : turn > 0 ? 1 : -1;
 }
 
 /** What a move is to leave a structure's groups saying (`sightOf`). */
@@ -468,9 +478,10 @@ type End = { was: 1 | -1 | 0; now: 1 | -1 | 0; along: boolean };
  * bond has its other bonds on. An end drawn beside a label tells its side on the page, its bond going to the label. So does the atom the
  * label stands at (`standing`) by the label's other bonds; and where it has none, the group tells it, and a move leaves it. A move that
  * changes sides on the page changes E to Z, as with atoms drawn. A double bond into another atom of the group than the label stands at goes
- * elsewhere than the page shows: it says what it said. Where the page has an end in line with its bond nothing is said, and the group keeps
- * the side of its own end - so that the page and the group say it again by themselves once the end is off that line. A centre or an axis
- * beside a label, or where it stands, goes by the page alone in the same way (`followed`): the page has all its bonds.
+ * elsewhere than the page shows: it says what it said. Where the page has an end in line with its bond, or both its other bonds to one side
+ * of it (lib/chem/openAtLabel `endReadAt`), nothing is said, and the group keeps the side of its own end - so that the page and the group
+ * say it again by themselves once the end is told. A centre or an axis beside a label, or where it stands, goes by the page alone in the
+ * same way (`followed`): the page has all its bonds.
  */
 function sightOf(part: Redrawn): Sight {
   const from = heldDrawnOut(part.was, part.ids);
@@ -491,13 +502,10 @@ function sightOf(part: Redrawn): Sight {
   const together = (p: number, q: number) => labelOf.has(p) && labelOf.get(p) === labelOf.get(q);
   // (an atom of a group with another of the group bonded to it, but a hydrogen: nothing on the page shows how the bonds lie round it)
   const hidden = (p: number) => near.get(p)!.some((q) => together(p, q) && wasDrawn.get(q)!.el !== "H");
-  /** The first of the bonds from `e` to `others` that is not in line with the one to `f`, as a drawing is read (perception/stereo/from2d), and its side. */
-  const first = (place: (p: number) => Point, e: number, f: number, others: readonly number[]) => {
-    for (const w of others) {
-      const side = sideOf(place(e), place(f), place(w));
-      if (side) return { w, side };
-    }
-    return null;
+  /** The one of the bonds from `e` to `others` that the side of the one to `f` is read by there (lib/chem/openAtLabel `endReadAt`), and its side. */
+  const readAt = (place: (p: number) => Point, e: number, f: number, others: readonly number[]): { w: number; side: 1 | -1 } | null => {
+    const w = endReadAt(place, e, f, others, () => inSomeRing(from.model.bonds, e, others));
+    return w == null ? null : { w, side: turnAt(place(e), place(f), place(w)) > 0 ? 1 : -1 };
   };
   // (a run of cumulated double bonds' ends are not bonded to each other: its refs are the bonds they are told by)
   const othersOf = (e: number, f: number, ref?: number) => (near.get(e)!.includes(f) ? near.get(e)!.filter((w) => w !== f) : ref != null ? [ref] : []);
@@ -505,8 +513,8 @@ function sightOf(part: Redrawn): Sight {
     const others = othersOf(e, f, ref);
     const [within, beside] = together(e, f) ? [others, []] : [others.filter((w) => together(e, w)), others.filter((w) => !together(e, w))];
     const signed = (r: { w: number; side: 1 | -1 | 0 } | null): 1 | -1 | 0 => (!r ? 0 : r.w === others[0] ? r.side : ((-r.side) as 1 | -1));
-    const kept = first(drawnAt(wasDrawn), e, f, within);
-    const [was, is] = [wasPage, isPage].map((m) => signed(first(shownAt(m), e, f, beside)));
+    const kept = readAt(drawnAt(wasDrawn), e, f, within);
+    const [was, is] = [wasPage, isPage].map((m) => signed(readAt(shownAt(m), e, f, beside)));
     const before = was || signed(kept);
     const along = !before && others.some((w) => Math.abs(turnAt(wasDrawn.get(e)!, wasDrawn.get(f)!, wasDrawn.get(w)!)) > Math.PI - TOLD);
     return { was: before, now: is || (within.length ? before : 0), along };
@@ -610,15 +618,17 @@ function sightOf(part: Redrawn): Sight {
     if (standing(waysOf(g), place, g.at) !== stands.get(id)) return false;
     for (const s of sides) {
       if (!mine.has(s.at)) continue;
-      const r = first(place, s.at, s.to, s.others.filter((w) => together(s.at, w)));
+      const r = readAt(place, s.at, s.to, s.others.filter((w) => together(s.at, w)));
       if (!r || (r.w === s.others[0] ? r.side : -r.side) !== s.side) return false;
     }
     for (const { at: e, to: f, others } of inLine) {
       if (![f, ...others].some((w) => mine.has(w))) continue;
       for (const w of others) {
         const [page, drawn] = [shownAt(isPage), place].map((where) => turnAt(where(e), where(f), where(w)));
-        if (Math.abs(page) > Math.PI - TOLD ? Math.abs(drawn) <= Math.PI - IN_LINE : Math.abs(drawn) >= IN_LINE || (Math.abs(page) > TOLD && page * drawn < 0)) return false;
+        const near = (t: number) => (Math.abs(t) < IN_LINE ? "on" : Math.abs(t) > Math.PI - IN_LINE ? "back" : "off");
+        if (near(drawn) !== near(page) || (near(page) !== "back" && Math.abs(page) > TOLD && page * drawn < 0)) return false;
       }
+      if (readAt(place, e, f, others)) return false;
     }
     return true;
   };
@@ -631,17 +641,18 @@ function sightOf(part: Redrawn): Sight {
     for (const b of from.model.bonds) if ((b.stereo === "up" || b.stereo === "down") && b.narrow != null) wedges.set(b.narrow, (wedges.get(b.narrow) ?? 0) + 1);
     return [...near].every(([p, all]) => {
       if (!labelOf.has(p) && !all.some((q) => labelOf.has(q))) return true;
+      // (which of two bonds to one side an end is read by hangs on how far off the line each is: perception/stereo/from2d `groupRead`)
+      if (ends.has(p) && unclear(p)) return false;
       // (a centre of four bonds, or of two wedges, is read by how far apart they are as well: perception/stereo/from2d)
       const byAngles = wedges.has(p) && (all.length > 3 || wedges.get(p)! > 1);
       return all.every((u, i) =>
         all.slice(i + 1).every((w) => {
           if (byAngles && [[wasDrawn, isDrawn].map(drawnAt), [wasPage, isPage].map(shownAt)].some(([one, other]) => Math.abs(turnAt(one(p), one(u), one(w)) - turnAt(other(p), other(u), other(w))) > 1e-9)) return false;
           // (of two bonds on top of each other a centre is told no more: perception/stereo/from2d)
-          const along = ends.has(p) ? TOLD : IN_LINE;
-          const [was, is] = [wasDrawn, isDrawn].map((m) => sideOf(m.get(p)!, m.get(u)!, m.get(w)!, along));
+          const [was, is] = [wasDrawn, isDrawn].map((m) => sideOf(m.get(p)!, m.get(u)!, m.get(w)!));
           if (was !== is || (!was && ends.has(p))) return false;
           if (together(p, u) || together(p, w) || together(u, w)) return true;
-          const [before, after] = [wasPage, isPage].map((m) => sideOf(shownAt(m)(p), shownAt(m)(u), shownAt(m)(w), along));
+          const [before, after] = [wasPage, isPage].map((m) => sideOf(shownAt(m)(p), shownAt(m)(u), shownAt(m)(w)));
           return before === after && (!!before || !ends.has(p));
         }),
       );

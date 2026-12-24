@@ -133,7 +133,8 @@ function stepsOut(b: Block, from: number, to: number): string {
 
 /**
  * What a molfile says of configuration by its own numbers - R or S of each centre with a wedge narrow at it, E or Z of each double bond of
- * C and N with a neighbour at both ends, but one marked as of neither - as one text, sorted: read from its coordinates and marks alone.
+ * C and N with a neighbour at both ends, but one marked as of neither, or with both groups of an end to one side of it and neither of them
+ * alone near its line - as one text, sorted: read from its coordinates and marks alone.
  */
 export function saidByNumbers(text: string): string {
   const b = numbersOf(text);
@@ -169,12 +170,19 @@ export function saidByNumbers(text: string): string {
       const [ux, uy, vx, vy] = [q.x - p.x, q.y - p.y, b.atoms[n].x - from.x, b.atoms[n].y - from.y];
       return (ux * vy - uy * vx) / (Math.hypot(ux, uy) * Math.hypot(vx, vy));
     };
-    // (an end's first group straight on from the bond: on the side its second is not)
+    // (an end's first group straight on from the bond: on the side its second is not; both to one side, the one within 20 degrees of the
+    //  line and 10 nearer to it than the other is taken for the one across it, and else neither side is told)
     const sideAt = (from: { x: number; y: number }, [first, second]: { n: number }[]) => {
       const s = side(from, first.n);
-      return Math.abs(s) < 0.05 && second ? -side(from, second.n) : s;
+      if (!second) return s;
+      const t = side(from, second.n);
+      if (Math.abs(s) < 0.05) return -t;
+      if (Math.abs(t) < 0.05 || s > 0 !== t > 0) return s;
+      const [f, g] = [s, t].map((x) => (Math.asin(Math.min(1, Math.abs(x))) * 180) / Math.PI);
+      return Math.min(f, g) < 20 && Math.abs(f - g) >= 10 ? (f < g ? -t : s) : null;
     };
     const [s, t] = [sideAt(p, ends[0]), sideAt(q, ends[1])];
+    if (s == null || t == null) continue;
     out.push(Math.min(Math.abs(s), Math.abs(t)) < 0.05 ? "?" : s > 0 === t > 0 ? "Z" : "E");
   }
   return out.sort().join(" ");

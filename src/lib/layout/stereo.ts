@@ -224,6 +224,11 @@ export function placeStereo(
    * bridge before anything else, its H not drawn.
    */
   insideHeads: ReadonlySet<number> = new Set(),
+  /**
+   * The centres of a cage laid flat (cageFlat.ts), each with the bond its mark goes on before anything else - into its bridge, or out of
+   * the regular rings - and, at one with no H, the bond beside it that takes the opposite mark.
+   */
+  into: ReadonlyMap<number, readonly number[]> = new Map(),
 ): Stereo {
   const wedges: Wedge[] = [];
   const hydrogens: { on: number; at: Point }[] = [];
@@ -251,6 +256,9 @@ export function placeStereo(
     return here.length !== 4 || !fourBondsSayNothing(at, here.map((i) => drawn[i]!), here.map((i) => lift[i]));
   };
   const ringBond = (a: number, b: number) => mol.ringBonds.has(key(a, b));
+  // (a wedge goes on a single bond only: a sulfoxide's S=O, a phosphine oxide's P=O stay plain, one of the centre's other bonds marked -
+  //  Brecher 2006, ST-1.5, ST-2.5; the page takes no other: chem/engineLayout)
+  const single = (c: number, n: number) => (mol.bonds[mol.bondIndex.get(key(c, n)) ?? -1]?.order ?? 1) === 1;
   // (an atom with a double bond, or an aromatic one: sp2)
   const unsaturated = (n: number) => mol.neighbours[n].some((m) => (mol.bonds[mol.bondIndex.get(key(n, m)) ?? -1]?.order ?? 1) >= 2);
   // (a ring bond of centre `c` into a bridge drawn across its flat rings: +1 for a bridge in front, -1 for one behind, else 0)
@@ -308,9 +316,7 @@ export function placeStereo(
     const nb = mol.neighbours[c];
     const at = pos.get(c)!;
     if (nb.length !== 4 || nb.some((n) => !pos.has(n))) return [];
-    // (and never a double bond: a phosphine oxide's P=O stays plain - ST-1.5)
-    const single = (n: number) => (mol.bonds[mol.bondIndex.get(key(c, n)) ?? -1]?.order ?? 1) === 1;
-    const free = (n: number) => !used.has(key(c, n)) && !isCentre(n) && single(n);
+    const free = (n: number) => !used.has(key(c, n)) && !isCentre(n) && single(c, n);
     const toward = (n: number) => angleOf(sub(pos.get(n)!, at));
     const ccw = (u: number, v: number) => (((toward(v) - toward(u)) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
     let pairs: { pair: [number, number]; size: number; gap: number }[] = [];
@@ -450,17 +456,17 @@ export function placeStereo(
     // (the bonds to an acyl carbon put after the drawn H)
     const afterTheH = new Set<number>();
     for (const n of mol.neighbours[c]) {
-      if (used.has(key(c, n))) continue;
+      if (used.has(key(c, n)) || !single(c, n)) continue;
       const inRing = ringBond(c, n);
       const end = mol.neighbours[n].length === 1;
       const centre = isCentre(n);
-      const side = !centre && pos.has(n) ? bridgeSide(c, n) : 0;
+      const side = !centre && !into.has(c) && pos.has(n) ? bridgeSide(c, n) : 0;
       const ringed = inRing && !sideInMacrocycle(c, n);
       const acyl = !ringed && mol.acyls.has(n);
       if (acyl && hasH && mol.systemOf[c] >= 0) afterTheH.add(n);
       // (a bridgehead of a bridge drawn inside its ring: on that bond first of all, before an H the core would have drawn - the bridge
       //  in front or behind shows the centre, as a bridged bicycle's bridge does - the maintainer's ruling)
-      const rank = side && insideHeads.has(c) ? INTO_INSIDE_BRIDGE :
+      const rank = (side && insideHeads.has(c)) || into.get(c)?.[0] === n ? INTO_INSIDE_BRIDGE :
         (ringed ? (ringFirst ? 1 : 100) + (side ? -0.5 - (0.5 * room(n)) / Math.PI : !centre && unsaturated(n) ? 1 : 0) : 0) +
         (ringed && oneRingBond && !side && ringsOn(n) > 1 ? RING_BOND_SHARED : 0) +
         (end ? 0 : 2) +
@@ -497,10 +503,14 @@ export function placeStereo(
       const u = angleOf(sub(pos.get(n)!, at)) - ownMath.atan2(-y, -x);
       return Math.abs(ownMath.atan2(ownMath.sin(u), ownMath.cos(u)));
     };
+    // (at a sulfoxide's S in no ring, and any centre with a double bond, the smaller of two groups as wanted: ST-1.2.1)
+    const doubled = mol.systemOf[c] < 0 && mol.neighbours[c].some((n) => !single(c, n));
     let byAtoms: ((p: number, q: number) => number) | null = null;
     const byWant = (p: Choice, q: Choice) => {
       if (Math.abs(p.rank - q.rank) > 1e-9) return p.rank - q.rank;
       if (p.to < 0 || q.to < 0) return p.to < 0 ? 1 : -1;
+      const larger = doubled ? beyond(mol, c, p.to) - beyond(mol, c, q.to) : 0;
+      if (larger) return larger;
       const off = offBisector(p.to) - offBisector(q.to);
       return Math.abs(off) > TIE_BY_DRAWING ? off : (byAtoms ??= byPiece(mol))(p.to, q.to);
     };
@@ -651,7 +661,8 @@ export function placeStereo(
     // an acyclic centre's, drawn as the layout draws one (ST-1.1.1), and a
     // spiro atom's two bonds of one ring (ST-1.3.4) - each way round, as
     // its configuration reads.
-    for (const pair of hasH ? [] : wedgePairs(c)) {
+    const beside = into.get(c) ?? [];
+    for (const pair of beside.length > 1 ? [[beside[0], beside[1]]] : hasH ? [] : wedgePairs(c)) {
       for (const strict of [true, false]) {
         for (const stereo of ["up", "down"] as const) {
           const lift = t.neighbours.map((n) => (n === pair[0] ? (stereo === "up" ? 1 : -1) : n === pair[1] ? (stereo === "up" ? -1 : 1) : 0));
@@ -741,6 +752,7 @@ export function placeStereo(
             out.includes(choice.to) &&
             other != null &&
             !used.has(key(c, other)) &&
+            single(c, other) &&
             simple(choice.to) &&
             simple(other) &&
             readsAs(
@@ -899,6 +911,13 @@ const ROOM_FOR_AN_H_BESIDE_AN_ACYL = 0.5;
 
 /** How much nearer the bisector of a centre's other bonds one of two bonds as wanted must be drawn to be taken first. */
 const TIE_BY_DRAWING = (2 * Math.PI) / 180;
+
+/** How many atoms the group of centre `c` that starts at `n` has, `c` in no ring. */
+function beyond(mol: Molecule, c: number, n: number): number {
+  const seen = new Set([c, n]);
+  for (const u of seen) if (u !== c) for (const v of mol.linked[u]) seen.add(v);
+  return seen.size - 1;
+}
 
 /** `p` turned about `c` by `t`. */
 function turnAbout(p: Point, c: Point, t: number): Point {

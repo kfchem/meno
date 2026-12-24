@@ -157,7 +157,7 @@ leaves it its drawing's.
 | An alias (A line) | The atom is drawn as - and taken to be - its alias, its letters' case as written: CO is carbon monoxide, Co cobalt, HO a hydroxy. One in small letters only is read as an element's symbol where it is one (co is Co), as a label typed so is. | |
 | A contracted abbreviation (SUP not expanded, or the old G line) | One atom, labelled, where the group's first attachment is, holding the atoms and bonds it stands for (`abbrev`); its bonds out leave from it, each by the atom of the group the file's own bond is at - not by the order the group lists its bonds or its attachment points in. A group bonded twice to one atom is drawn out, and so is a metal's ring whose bond to the metal names a ring atom that is bonded out itself. *Expand abbreviation*, in its menu, draws them out, turned with its bond (docs/EDITOR-2D.md, *A group held under its label*). | |
 | An expanded abbreviation | Its atoms. | |
-| Any other label - an abbreviation, a class (Nu, Alk), a reserved type (A, Q, X, M, R, *) | Its counts subscript (CO2Me), a sign at its end its charge; read outward from its bond when that comes in from the right - or from its bonds, all of them from the right and none to the left, as a ring's atom on its left side has them: TBSO, MeO2C, BocHN, F3C - a symbol for a kind of group (PG, LG, EWG, EDG, Nu, E, Hal, Het: docs/EDITOR-2D.md) as the name it is, PGO, and a word read as nothing else whole, a capital and its small letters, AlkO. A label that reads as nothing at all (CH2CH2, xyz) is never turned round: drawn in the order typed on either side. No hydrogens of its own. | GR-2.3.3; reversed when bonded on its right, GR-2.1.6. |
+| Any other label - an abbreviation, a class (Nu, Alk), a reserved type (A, Q, X, M, R, *) | Its counts subscript (CO2Me) - one after a closing bracket set as near to it as the same count stands to an h, P(OMe)3's 3 as PPh3's (`lib/chem/countGap.ts`): the bracket bends away from it - and a sign at its end its charge; read outward from its bond when that comes in from the right - or from its bonds, all of them from the right and none to the left, as a ring's atom on its left side has them: TBSO, MeO2C, BocHN, F3C - a symbol for a kind of group (PG, LG, EWG, EDG, Nu, E, Hal, Het: docs/EDITOR-2D.md) as the name it is, PGO, and a word read as nothing else whole, a capital and its small letters, AlkO. A label that reads as nothing at all (CH2CH2, xyz) is never turned round: drawn in the order typed on either side. No hydrogens of its own. | GR-2.3.3; reversed when bonded on its right, GR-2.1.6. |
 | The prefixes n-, s-, t-, sec-, tert-, i- (hyphenated) and o-, m-, p- | In italics: *t*-Bu, *s*-Bu, *p*-Ts; iPr and iBu upright, unhyphenated. The canvas leans the label's own letters; an SVG or EMF asks for the typeface's italic. | Table II sets them so, and prefers it (upright is acceptable); the names have them so (isopropyl, *tert*-butyl). |
 | A substituted aryl group named ring last (2,6-diMeBz, 4-MeOC6H4) | As written on either side of its bond - it is not read outward - the ring's group, or a formula's C6, at the bond when that comes in from the right. Positions are no counts: not subscript. | Meno's own: such labels name the ring last. |
 | An atom with no valence set and no H count | The hydrogens its element's bonding number leaves (docs/EDITOR-2D.md, *The hydrogens an atom carries that are not drawn*): B, C, Si, Ge, N, P, As, Sb, O, S, Se, Te, the halogens; Sn, Pb, Al, Ga, In, Tl, Bi none. Written back with them, so a file of an arsine written "As" with three bonds to carbon is trimethylarsine, and "As" alone AsH3. | P-14.1.2's standard bonding numbers. |
@@ -175,10 +175,15 @@ inside a ring where a note would otherwise go - every label and what was
 said before it: of the ways out from its
 atom, one where its letters cover nothing goes first, then the most open, so
 a word as long as "and1" at a ring's centre goes outside the ring, not across
-it. A group's label stands outside the ring its centre is on wherever a
-clear place outside is - inside, it would read as the ring's, beside
-another centre's R or S (the maintainer, 2026-11-17). R, S, E and Z keep
-off it in turn.
+it. All of it - an atom number as a group's label - stands outside the rings
+its atom is on wherever a clear place outside is: inside, it would read as
+the ring's, or as that of the atom across from it (1-tetralone's 4 stands
+outside beside its 4a, as its 5 does). Where nothing close by is clear, as
+at a 4a between two rings' bonds, it may stand a little farther out, up to
+0.3 of a label's size, as long as it is nearer its own atom than those bonded
+to it; and where the outside is taken - a steroid's 10, with its methyl and
+two rings - it goes to the freest place there is. R, S, E and Z keep off it
+in turn.
 
 | What | How | Why |
 |---|---|---|
@@ -405,7 +410,13 @@ each label is, drawn as it comes near the view of the page it scrolls in,
 those in view first, each in a box of its size from the first; a picture
 once drawn is kept while Meno runs, so the page opened again shows each as
 it was, drawing none and moving nothing; how labels are read is
-documented here, not there.
+documented here, not there. Its search narrows the user's own as it does
+Meno's, by one rule (`SettingsPanel/dictionarySearch` `finds`): what is
+typed within a label, another way it is written, its name or its SMILES,
+capitals or not. One being changed stays while it is, whatever is typed,
+and one saved that the search does not find lets the search go, so that it
+is seen. The templates under them (docs/EDITOR-2D.md, *Templates*) are
+narrowed alike, by their names.
 
 Read by rule, besides, as whole molecules:
 
@@ -662,7 +673,8 @@ chain, an NBoc in a ring - has its own bonds there in the widest opening
 between those, on its bisector, as a drawn substituent's are (IUPAC
 GR-4.1.2): an NMe's methyl 120 degrees from each carbon. Where a label that
 holds its group as it was drawn leaves a double bond with the next bond
-straight on from it, within 10 degrees, that double bond is written as cis
+straight on from it, within 10 degrees, or back along it, or with both
+groups of an end to one side of it, that double bond is written as cis
 or trans, not known (V2000's 3, V3000's CFG=2): the page says neither there
 (docs/EDITOR-2D.md, *What a label does not say*), and the places alone would
 name one. A

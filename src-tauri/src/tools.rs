@@ -167,6 +167,23 @@ pub fn program_path(data: &Path, pin: &Pin) -> PathBuf {
     data.join("tools").join(pin.tool.name()).join(pin.version).join(pin.program())
 }
 
+/// A tool's program where it is here already, at the version pinned: none where it would have to be fetched.
+pub fn here(data: &Path, tool: Tool) -> Option<PathBuf> {
+    pin(tool).ok().map(|pin| program_path(data, pin)).filter(|p| p.is_file())
+}
+
+/// Whether a Python of `version` ("3.12") that uv fetched before is here, in the app's data folder `data`, as uv keeps
+/// it: `uv/python/cpython-3.12.14-<computer>`, its interpreter in it - `python.exe`, or `bin/python3.12`.
+pub fn python_here(data: &Path, version: &str, windows: bool) -> bool {
+    let Ok(kept) = std::fs::read_dir(data.join("uv").join("python")) else { return false };
+    kept.flatten().any(|e| {
+        let name = e.file_name().to_string_lossy().into_owned();
+        // (3.12 is no 3.1, nor 3.120)
+        let its = name.strip_prefix("cpython-").and_then(|n| n.strip_prefix(version)).is_some_and(|rest| rest.starts_with(['.', '-']));
+        its && if windows { e.path().join("python.exe") } else { e.path().join("bin").join(format!("python{version}")) }.is_file()
+    })
+}
+
 /// A tool's program, fetched first if it is not here: through `proxy` (the
 /// network task's), checked against its hash, unpacked, and made runnable.
 pub async fn ensure(data: &Path, tool: Tool, proxy: Option<String>) -> Result<PathBuf, String> {
@@ -406,6 +423,37 @@ mod tests {
     fn a_tool_is_kept_in_the_data_folder_by_its_version() {
         let p = pin_for(Tool::Pixi, "x86_64-pc-windows-msvc").unwrap();
         assert_eq!(program_path(Path::new("data"), p), Path::new("data").join("tools").join("pixi").join("0.81.0").join("pixi.exe"));
+    }
+
+    #[test]
+    fn what_is_here_already_is_found_as_each_system_keeps_it() {
+        let data = std::env::temp_dir().join(format!("meno-tools-{}", uuid::Uuid::new_v4()));
+        let put = |rel: &str| {
+            let at = data.join(rel);
+            std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+            std::fs::write(at, b"").unwrap();
+        };
+        // nothing here: neither
+        assert!(here(&data, Tool::Uv).is_none());
+        assert!(!python_here(&data, "3.12", false) && !python_here(&data, "3.12", true));
+        // uv at another version than the pinned is not it; at the pinned version it is
+        put("uv/python/.lock");
+        put("tools/uv/0.0.1/uv");
+        assert!(here(&data, Tool::Uv).is_none());
+        let program = program_path(&data, pin(Tool::Uv).unwrap());
+        put(program.strip_prefix(&data).unwrap().to_str().unwrap());
+        assert_eq!(here(&data, Tool::Uv), Some(program));
+        // a Python of another version, or one with no interpreter in it (a fetch cut short), is not it
+        put("uv/python/cpython-3.120.1-macos-aarch64-none/bin/python3.12");
+        put("uv/python/cpython-3.11.9-windows-x86_64-none/python.exe");
+        put("uv/python/cpython-3.12.14-macos-aarch64-none/BUILD");
+        assert!(!python_here(&data, "3.12", false) && !python_here(&data, "3.12", true));
+        // macOS (and Linux): in bin; Windows: in the folder itself
+        put("uv/python/cpython-3.12.14-macos-aarch64-none/bin/python3.12");
+        assert!(python_here(&data, "3.12", false) && !python_here(&data, "3.12", true));
+        put("uv/python/cpython-3.12.14-windows-x86_64-none/python.exe");
+        assert!(python_here(&data, "3.12", true));
+        std::fs::remove_dir_all(&data).unwrap();
     }
 
     #[test]

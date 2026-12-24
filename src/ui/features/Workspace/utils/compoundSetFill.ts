@@ -12,36 +12,37 @@
 import { styleOf } from "../../../../lib/chem/style";
 import { documentOf, type EditorStore } from "../store";
 import type { PdfItem } from "../store/types";
-import { indexGoing, indexProgress, onIndexGrown } from "./compoundIndex";
-import { compoundSetAdded, compoundSetOf, compoundsFilled, compoundsName } from "./compoundSetPage";
+import { figuresRead, indexGoing, indexProgress, onIndexGrown } from "./compoundIndex";
+import { compoundsAnew, compoundSetAdded, compoundSetOf, compoundsFilled } from "./compoundSetPage";
 import { compoundRowsNow, compoundSetPlace, forgetNamed, readCompounds } from "./compoundRowsNow";
-import { fillKey, fillOf, useCompoundFills, type CompoundFill } from "./compoundFills";
+import { fillKey, useCompoundFills, type CompoundFill } from "./compoundFills";
 import { pageBoxes } from "./freePlace";
 
 /** The sets filling now, by workspace and id (./compoundFills `fillKey`): what stops each listening to its PDF's index, and what reads it on. */
 const filling = new Map<string, { stop: () => void; readOn: (name: string) => void }>();
-/** The rows put in each set this session, by key: one taken out by the chemist is not put again (./compoundSetPage `compoundsFilled`). */
-const placedIn = new Map<string, Set<string>>();
 
 /**
  * The set of PDF `pdfId`'s compounds (docs/PDF.md, *A PDF's compounds as a
  * set*): the one there is, where it has been made, or one made now beside
  * the PDF, to its right and level with its top, where that is clear - one
  * step; opened as a table in the column, and filled as the PDF's pages are
- * read. Its id; none where there is no such PDF.
+ * read. One the chemist emptied is filled anew (./compoundSetPage
+ * `compoundsAnew`). Its id; none where there is no such PDF.
  */
 export function compoundsAsSet(store: EditorStore, pdfId: number): number | null {
   const st = store.getState();
   const p = st.pdfs.find((x) => x.id === pdfId);
   const doc = documentOf(store);
   if (!p || !doc) return null;
-  // (one made for it before - holding its rows, or this session's, still empty)
-  const fills = useCompoundFills.getState().fills;
-  let id = compoundSetOf(doc.getState(), p.sha256) ?? (doc.getState().sets ?? []).find((b) => fillOf(fills, doc, b.id)?.sha256 === p.sha256)?.id ?? null;
-  if (id == null) {
+  // (one made for it before, in this session or in the one that saved the file)
+  let id = compoundSetOf(doc.getState(), p.sha256);
+  if (id != null) {
+    const had = id;
+    doc.amend((d) => compoundsAnew(d, had), { unsaved: true });
+  } else {
     const at = compoundSetPlace(pageBoxes(st, styleOf(st.docStyle)), p);
     const made = doc.getState().nextWorkflowId ?? 1;
-    if (!doc.edit("compounds as a set", (d) => compoundSetAdded(d, at, compoundsName(p.name)))) return null;
+    if (!doc.edit("compounds as a set", (d) => compoundSetAdded(d, at, p))) return null;
     id = made;
   }
   store.getState().readSetTable(id);
@@ -65,11 +66,9 @@ function fillFrom(store: EditorStore, id: number, p: PdfItem): void {
   const key = fillKey(of, id);
   const had = filling.get(key);
   if (had) return had.readOn(p.name);
-  if (!placedIn.has(key)) placedIn.set(key, new Set());
-  const placed = placedIn.get(key)!;
   const say = (unread: CompoundFill["unread"]) => {
     const progress = indexProgress(sha256) ?? { read: 0, of: pages };
-    const fill: CompoundFill = { sha256, pdf: p.id, read: progress.read, of: progress.of, reading: indexGoing(sha256), unread };
+    const fill: CompoundFill = { sha256, pdf: p.id, read: progress.read, of: progress.of, reading: indexGoing(sha256), unread, pictures: figuresRead(sha256).flatMap((f) => (f.picture ? [f.page] : [])) };
     useCompoundFills.setState((s) => ({ fills: { ...s.fills, [key]: fill } }));
   };
   let busy = false;
@@ -87,8 +86,7 @@ function fillFrom(store: EditorStore, id: number, p: PdfItem): void {
         if (doc !== of) break;
         const { rows, unread } = await compoundRowsNow(sha256, pages);
         // (into every state of the history that holds the set - its making undone, a redo brings it back filled)
-        doc.amend((d) => compoundsFilled(d, id, rows, placed), { unsaved: true });
-        for (const r of rows) placed.add(r.key);
+        doc.amend((d) => compoundsFilled(d, id, rows), { unsaved: true });
         say(unread);
       } while (again);
     } finally {
@@ -110,7 +108,6 @@ function fillFrom(store: EditorStore, id: number, p: PdfItem): void {
 export function forgetCompoundFills(): void {
   for (const { stop } of filling.values()) stop();
   filling.clear();
-  placedIn.clear();
   forgetNamed();
   useCompoundFills.setState({ fills: {} });
 }

@@ -286,8 +286,8 @@ they hang from.
 - **A macrocycle gives to its small rings where its drawing has a fault,
   and only there**: a macrocycle on the lattice has 120 degrees at every
   atom, and a small ring on it is fitted to that - a tetrahydrofuran it
-  runs through is 12 degrees out of shape there (halichondrin B's,
-  ivermectin's), up to 19 on an odd ring of thirteen. A reader takes that
+  runs through is 12 degrees out of shape there (ivermectin's), up to 19
+  on an odd ring of thirteen. A reader takes that
   for a regular ring, and the drawing stands upright, so it is kept. Where
   the finished drawing has a fault a reader cannot miss (`engine.ts`
   `ringFaults`) - a ring of five or six that has lost its shape, more than
@@ -299,9 +299,7 @@ they hang from.
   (`LayoutInput.largeRingGives`), and that drawing is kept only where it
   takes such a fault away and is no worse on any other (`givenWay`).
   Two pyrans two atoms apart on a ring of fifteen are one of them bent in
-  by 58 degrees on the lattice, and both regular so; a relative of
-  halichondrin B whose run is two atoms longer has an atom of its cage on
-  another, and none so. How it gives:
+  by 58 degrees on the lattice, and both regular so. How it gives:
   - *Its ways* (`ringSystem.ts` `smallRegular`): the macrocycle takes the
     angle a small ring sets (`ringClasses.ts` `anglesOwn`) - at the middle
     atom of three it runs through, the ring's own, 108 degrees in a
@@ -336,11 +334,51 @@ they hang from.
     closed exactly on both. It costs what any outline costs, with each
     atom of the block it would go round. The most rings carried on a six
     fused on a side of the run stand point up, as the block's own six
-    does, unless the run would be bent much further for it (`ASKEW`). A
+    does - and where there is no such row, a six the run goes through,
+    eribulin's tetrahydropyran - unless the run would be bent much further
+    for it (`ASKEW`). A
     way that leaves a stereocentre of four bonds at either end with them
     all on one side of a line through it, where no wedge on it would read,
     is never taken. Where no chain closes so, the run is searched as it is
     without.
+- **A cage in a macrocycle is drawn as the cage is alone, where the
+  drawing has a fault otherwise** (`cageInRing.ts`; `engine.ts`
+  `cageAsAlone`): halichondrin B's ketal of four rings with the pyran
+  fused on it, a trichothecene's rings in verrucarin A. Drawn as one
+  system with its macrocycle, such a cage had to follow the macrocycle's
+  outline: a bond of it 2.9 long across the drawing, atoms of it on top
+  of others' labels. Alone it has a drawing of its own - laid flat with
+  its bridges inside its outline, or from its solid (both below) - and a
+  reader knows it by that one. So where the
+  finished drawing has a fault (`faultsSeen`: what `ringFaults` counts,
+  and a label on a label or on a bond), the molecule is laid out once more
+  this way, and that drawing kept only where it is no worse on any count
+  and better on one (`clearlyBetter`). Sorangicin A's and pectenotoxin 2's
+  cages, flat with no fault, stay so. How it goes:
+  - *The block* (`cageBlock`): the system's one macrocycle is cut open at
+    a single bond as far from its small rings as there is, between two
+    atoms neither of which is a stereocentre or in a small ring; the cage
+    and the small rings joined to it are then a system of their own. A
+    system of two macrocycles, or one with no such bond, is drawn as
+    before.
+  - *Its drawing* is what `layoutSystem` gives that system, by the rules
+    every cage is drawn by, its marks and its depth with it; and the
+    macrocycle is closed round it as a run from a block of rings is
+    (above). The whole system is then turned and turned over as a flat one
+    is, by what hangs from it: halichondrin B's cage lies on the left, its
+    long chain running to the right. One with its cage laid flat is not
+    turned over, that cage having a side to be seen from, and stands as
+    the cage's fused rings do, on the lattice.
+  - *Its side*, where it is drawn as its solid (`clearerSides`): where two
+    bonds of the cage or more pass
+    behind others as it is drawn alone, the other sides of its solid
+    (`cage.ts` `cageSides`) with every centre as given are looked at, and
+    those with the fewest such bonds offered, the measure of the whole
+    drawing choosing. So two such cages that differ by a group, each seen
+    from another side for it alone, are seen from the same.
+  - *Its forms* (cageForms) are not looked for where one of its rings has
+    seven or eight atoms: such a ring takes none, and the search took
+    longer than all the rest.
 - **Two small rings and a macrocycle at one atom**: where an atom is in
   a macrocycle and in two small rings that share a side - a
   cytochalasan's isoindolone, its six on a side of the ring of eleven,
@@ -409,7 +447,9 @@ they hang from.
   the ring's groups and C=O pointing out as well (microcystin-LR: five
   bends, from 127 to 135 degrees). Rings that four bends close short of
   that keep their four, and so does one whose five bends would turn a
-  group into the ring (teixobactin: two of its C=O).
+  group into the ring (teixobactin: two of its C=O). One of fifteen atoms
+  or more is first asked for with no dent (*An odd ring's pair out*,
+  below), and closed so only where it has none such.
   An atom a tail leaves from is kept off the bends, its ring bonds on the
   lattice, and outlines that send the tail out sideways, not up or down,
   are offered first. The three best outlines are each grown and the
@@ -418,6 +458,35 @@ they hang from.
   below); any other ring sharing three atoms or more with another of nine
   or more keeps the shapes it has and the steps every ring has, as do
   macrolides and the rest but those below.
+- **An odd ring's pair out**: an odd ring cannot turn out and in by turns
+  all the way round; somewhere two corners side by side point the same
+  way. Pointing in, they dent it, and push what they carry at the far
+  side. A cyclic peptide's odd ring of fifteen atoms or more has those two
+  point out (`oddOutlines`, `pairOut`), and is chosen in a plain order,
+  each thing only among the rings alike in all before it: a ring fused on
+  a side and a double bond's cis or trans kept; every group but a C=O out;
+  no two corners side by side pointing in; the atom a tail leaves from on
+  the lattice; each bend within 100 to 143 degrees; the fewest C=O whose O
+  would stand nearer than 0.95 of a bond to an atom of the ring
+  (`O_NEAR`); the fewest C=O pointing in; and last its bends, the bonds
+  they leave off the grid, its amides' zigzag and its area, weighed as for
+  any odd ring. It is read as closed, since closing it can turn over an
+  atom beside the one left out, and that atom is tried at every place in
+  the ring, for it decides where the two can stand. Four atoms bend, and
+  five only where no four keep within 100 to 143 (polymyxin B1, bacitracin
+  A). So destruxin A has four of its six C=O in where it had five, isariin
+  none, polymyxin B1 one, its chain running straight on into the ring.
+  - Where the groups leave no such ring it is closed as any odd ring:
+    ciclosporin's eleven residues, each with a side chain and seven with
+    an N-methyl, and microcystin-LR's. One of thirteen atoms always is: in
+    so small a ring the N-H's then pointing in all face each other.
+  - Virginiamycin S1's has one bend of 156 degrees: no four or five keep
+    its groups out and the two corners out within less.
+  - An O written into an N-H across the ring is a fault whatever the count
+    of C=O in: a ring of fifteen atoms with two N-methyls has one or two
+    more of them in, each O clear. It is read on the outline, each O a bond
+    out on its carbon's bisector; clearing labels afterwards can still
+    bring one nearer.
 - **A crown, and a bare ring of twelve or fourteen**: a crown (three O, N
   or S or more on its ring, each bare and three bonds or more from the
   next) is drawn from one outline, its units read by those atoms alone:
@@ -903,6 +972,24 @@ they hang from.
   wedges right for a reader that reads them flat, the perspective showing
   the epoxide on the other face. The cage seen from its other side, for a
   mirrored frame, is kept only so too.
+- **A cage laid flat, its bridges inside its outline** (`cageFlat.ts`; `engine.ts` `cageLaidFlat`): halichondrin B's ketal of four rings, eribulin's. Seen as its solid, such a cage shows its stereocentres by depth alone, none with a mark, and a reader has to turn it in the mind to tell one isomer from another. So where a cage would be drawn as its solid, and can be laid flat this way, it is.
+  - *Its form*. One ring of five or six of the cage is the base: regular, on the lattice, and every ring fused beside it regular with it. The rest of the cage is one larger ring laid against one or two bonds of the base, the outline; and every atom left over is a one-atom bridge between two atoms of that outline, inside it. Of the rings that can be the base, and the outlines round it, the one that comes nearest to what a reader needs is taken.
+  - *Its measure* (`costOf`). The base stays where it is; the outline's own atoms and the bridges stand where the sum of these is least: bonds near one length, the outline's corners even, two bonds at one atom 42 degrees apart or more, atoms and letters clear of each other and of the bonds not theirs, a corner of the base that points into the outline sending its bridge straight on, and bonds crossing square to each other and clear of the atoms, the letters most.
+  - *Its marks*. A centre at an end of a bridge has its wedge or hashes on its bond into the bridge, where no other centre is; one with no H - the ketal's carbon - on the two bonds beside each other, one each way; a centre where the outline leaves the base, on the outline's bond if that goes to no centre; any other an H drawn, as a flat ring's has. So every centre given has a mark, and each reads as given from the marks alone.
+  - *Its side*. Where two bonds cross, the one in front is broken nowhere, the other where it passes behind (each atom's depth is its height over the base's plane in the solid). Its places go by its shape alone, never by the order of its atoms (`oneWayRound`): the cage is the same alone, in a large ring, and in every molecule that has it. The cage is seen from the side where the bond in front carries a wedge: from the other side both are hashed and the one behind is lost among the strokes. This settles which side of the whole molecule is seen (`TURNED_AWAY`).
+  - *Which cages*. A system with one cage in it that has a centre given, no metal, where one or two bridges are left inside, each written as its letter with nothing on it - an O, an S: the H of an NH runs into the bonds beside it, and a bare carbon there reads as a bend in one bond; where one bond at the most passes over another, and nothing else is at fault. Cubane, adamantane, norbornane, a tropane or tetrodotoxin's cage cannot be laid so and are drawn as before; so is a cage whose flat drawing has no fault, and one of a structure that gives no configuration.
+  - *Its solid instead*. Where the whole drawing has a fault with the cage flat - a label on a bond, a centre that does not read as given - it is drawn as its solid, and that kept where it has fewer.
+- **A cage opened round its epoxide** (`cageFlat.ts` `cageRoundRing`; `engine.ts` `ringLaidClear`): the trichothecenes - verrucarin A, T-2 toxin, deoxynivalenol. Such a cage is a ring of six and one of five with a one-atom bridge, and the epoxide stands on the bridge. Laid flat by its rings alone, the epoxide falls inside the angle of the two ring bonds of the atom it stands on: that atom's four bonds are then all on one side of it (`onOneSide`), and no wedge on any of them can say which way the epoxide goes.
+  - *Its form*. The larger of the cage's two rings is regular, on the lattice, and the rings fused beside it regular with it. The epoxide is turned out of it, straight away from its middle, a little smaller than a ring alone (0.8 of a bond a side), and the cage's other ring is opened to go round it: its own bonds as short as leave the epoxide clear, its corners even. The atom's four bonds then point all round it, one of the epoxide's carries a wedge and the other hashes, and the epoxide's letter stands on the side away from the ring's own.
+  - *Which cages*. One cage in the system, where the flat drawing has an atom with its four ring bonds on one side of it, that atom the one-atom bridge, and on it a three-membered ring with nothing but H on its two other atoms - an epoxide, an aziridine, a thiirane, a cyclopropane. It is the same with no configuration given. In a large ring it is the cage's drawing as alone (`cageAsAlone`), taken where the drawing before had a fault, a centre given that it does not show among them.
+  - *Where it finds no room*. A group on the epoxide has no place in the ring opened round it. A centre given that has its four ring bonds on one side of it counts among the faults of a flat drawing (`CENTRE_NOT_SHOWN`), so such a cage is drawn as its solid where that shows it.
+- **A system read flat, laid flat** (`engine.ts` `solidsOpened`): bielschowskysin, aphidicolin, berkeleydione, anisatin. A solid is read in space by the shapes a reader knows - a ring of five an envelope, one of six a chair or a boat, one of seven a chair, and the cages made of them. Two kinds of system are not read so (`readFlat`), and one drawn in space shows its centres by depth alone, with nothing to tell the reader which bond comes forward. Such a system, with a centre given in it, is drawn flat instead, each of its centres marked as a flat ring's are, where the flat drawing is a good one.
+  - *With a ring of eight or more*. Such a ring has several shapes and none that is its own: bielschowskysin.
+  - *With a ring fused by a side beside its cage* (`cageSeen` `ringsFusedOn`). A cage alone is one shape, known as a whole, whatever hangs from it: camphor, cocaine, quinine's quinuclidine, adamantane, santalol. So is a cage whose rings all share more than a side with the rest: aconitine, paeoniflorin. With rings fused on beside it, it is part of a skeleton whose other rings are read flat, and drawn in space each of those is seen from a side: aphidicolin's two rings of six beside its bicyclooctane, berkeleydione's lactone and ring of seven. A spiro ring is not fused by a side.
+  - *Where it is kept*. The finished drawing is asked, with everything that hangs from the rings: no bond crossing another there, nothing lying on anything else (`formFaults`: a label on a bond or on a label, an atom on an atom or on a bond, a group's bond across another), every centre and double bond reading as given, and no more overlaps or crossings in the whole drawing than before. Otherwise the drawing stays as it was, and most do: gelsemine, ibogaine, nodusmicin and nargenicin A1 have no flat drawing whose rings alone are clear; in tetrodotoxin's and hederacine B's, finished, a bond crosses another; in brachialactone's two OH stand too near each other, where its solid has nothing at fault; in glaucarubinone's an OH lies on another, and it keeps its drawing with a bridge passing behind.
+  - *Labels near each other* are the one fault weighed beside the solid's: no more of them than the solid has faults. Clean-up writes bielschowskysin's acetate as AcO, and that label stands near the lactone's O, apart from it; in its solid an O lies on a bond. Drawn from its SMILES, the acetate written out, the flat drawing has nothing at fault. It is laid flat both ways.
+  - *Why the finished drawing*. A system's own measure counts the room that the bonds out of it have (`flatCost`), before what hangs from them is laid out. Bielschowskysin's rings lie flat with nothing at fault and no bond crossing; only the methyl on its dihydrofuran, inside the ring of eight, seems to have no place, and in the finished drawing it has one. So the flat drawing taken is the first whose rings alone have no fault and no bond crossing (`clearFlat`), of those a structure typed with no configuration is offered (next), and the finished drawing says whether it is kept.
+  - *What it leaves*. A lone cage, a polyhedron and a sugar drawn as a chair are never asked; nor is a cage drawn as it is alone in a large ring (`cageAsAlone`).
 - **A structure typed with no configuration** (`openSolid.ts`): a system with a stereocentre in it, of a structure that gives no configuration anywhere - no centre marked, no axis - is drawn flat, its centres plain: never projected whole, never a cage in perspective with rings fused onto it, never chairs or its forms. Each of those shows every centre in it by depth, so the centres the text leaves open would read as one stereoisomer (aconitine, gelsemine, tetrodotoxin, paeoniflorin typed without their centres; before, each was drawn as the solid of one of its isomers). It is the same on every path into the page: placed from a SMILES, the Clean-up key, a conversation. A lone cage keeps its solid whatever is given (camphor, a tropane, adamantane): its shape is what the drawing is for. A structure with any configuration given keeps its solid as before, a centre it leaves unmarked read from the solid as the rest are; another piece typed beside it, a salt's ion or a second molecule, is a structure of its own. Its flat drawing is chosen with what hangs from it: where the system is bridged, each flat drawing the flat layout weighs - eased, laid from each of its rings in turn, its bridge across the face of a ring - is offered (each once: one turned or mirrored is the same), and the whole drawing with each is judged by the faults the drawings by forms are judged by (`formFaults`): first the fewest faults - a label on a bond, an atom on a bond, labels on each other - then the fewest bonds crossing. A crossing is no fault here but is counted, and stays plain: a flat drawing carries no depth, so no bond is broken behind another, and the bridge across a ring's face is drawn flat too. Aconitine typed without its centres has no label on a bond and no atom on a bond, three bonds crossing; gelsemine two, paeoniflorin three, huperzine A and picrotoxinin one each. Tetrodotoxin's system has no flat drawing among these without an atom on a bond: it keeps the first, with four bonds crossing.
 - **What a solid shows by its shape.** A stereocentre of a solid drawn in
   perspective shows its configuration by the drawing, and carries no
@@ -2000,8 +2087,8 @@ label's symbol, on its row, an H wants a word's space: 0.8 of a bond
 between the H and that symbol's middle, or OH N reads as one word
 (tacrolimus's hemiketal OH, 0.69 short of its piperidine's N). Two labels'
 H's want the same of each other, each with its count after it
-(`hydrogensMeet`): bacitracin A's peptide NH and its histidine's
-imidazole HN, 0.65 of a bond apart side by side, read as NHHN. Before,
+(`hydrogensMeet`): a peptide's NH and a histidine's imidazole HN, 0.65 of
+a bond apart side by side, read as NHHN. Before,
 two H's met only nearer than 0.6 across, and room was made for an H only
 from other labels' symbols, atoms and bonds, never from another H. Where
 an H - or its count, NH2's 2 after it and set lower - would run into
@@ -2011,12 +2098,12 @@ to what it runs into, a C=O's O or a small branch (taxol's benzoate,
 clear of its C1 OH). A small ring or group hung on one bond, with the
 label's atom or the atom it runs into among its atoms, may also be moved
 whole about the bond's outer atom: turned, or turned over about the bond,
-its atoms the other way round it. Bacitracin A's imidazole is turned
-over, its NH to the ring's far side; an acid's COOH, its carbon on no ring,
-is turned over to put its OH where its C=O was. Both the peptide's N and
-the imidazole's are ring atoms, so before this no move was offered for
-them. Such a ring or group keeps the bond it hangs from as it is, and is
-moved only where that adds no fault. It is the smaller side of that bond,
+its atoms the other way round it. An imidazole beside a peptide's ring is
+turned over so where its NH runs into one there; an acid's COOH, its
+carbon on no ring, is turned over to put its OH where its C=O was. A cyclic
+peptide's N and an imidazole's are both ring atoms, so before this no move
+was offered for them. Such a ring or group keeps the bond it hangs from as
+it is, and is moved only where that adds no fault. It is the smaller side of that bond,
 never the rest of the piece turned about the atom beyond: Co(dien)Cl3's
 chelate rings and Co, turned so about a Cl, would be the whole drawing
 turned, off the three lines through the metal.
@@ -2030,9 +2117,9 @@ shapes it, with the H's drawn on the stereocentres and the wedges drawn.
 Where a glyph of any label then lies on a bond - within 0.02 of a bond
 past the line's half width, a bond of its own atom apart - or on another
 label's glyph, and does not without those moves, the drawing without them
-is kept. They are judged on the drawing they leave, not one by one:
-bacitracin A's imidazole, turned over, puts its other NH by the
-phenylalanine's ring, which the next move clears. Gramicidin S's
+is kept. They are judged on the drawing they leave, not one by one: an
+imidazole turned over can put its NH by the ring next to it, which the
+next move then clears. Gramicidin S's
 ornithine H2N, cleared of the H of the H2N beside it, would put its 2 on a
 hashed bond; the two are left crowding each other as before. Only these
 moves are judged so, and the measure itself still takes no account of an
@@ -2069,12 +2156,11 @@ another label where the best move leaves none: romidepsin's stacked NH,
 which the best move clears by bending an angle drawn by rule, stayed on a
 side chain's bond after a move that bent only a chain atom's angle, ink
 the measure counts as no fault.
-Bacitracin A's NHHN is cleared so, with no angle drawn by rule bent for
-it: the imidazole is turned over about its bond in;
-its NH, then beside the phenylalanine's ring, is cleared by turning that
-ring 20 degrees about its CH2, the angle there opened to 130 degrees and
-the bond into the ring drawn 0.45 of a bond longer; the aspartate beside it
-is not moved, its CH2 and its acid's carbon at 120 degrees. A move that
+Bacitracin A needs no move for two H's that meet: its ring drawn with no
+dent, its peptide NH and its histidine's imidazole NH are 2.6 bonds apart.
+Its imidazole, its phenylalanine's ring and its aspartate's acid stand
+square on their CH2's, 120 degrees there and each bond of one length; only
+its asparagine's CH2 is opened, to 130 degrees. A move that
 clears no label and only eases the crowding round them is taken by its
 score alone, as before: ordered by kind as well, the moves after it went
 otherwise, and vinblastine ended with a 10-degree trigonal bend it never
@@ -2509,11 +2595,20 @@ quarter of a bond: with less, taxol's AcO sat on its OBz.
   groups and a wedge is a stereocentre instead for an S, Se, Te, P, As or
   Sb, its fourth group a lone pair (a sulfoxide's S, a phosphine's P).
 - A stereocentre whose fourth group is a lone pair - a sulfoxide's or a
-  sulfonium's S, a phosphine's P, an arsine's As - is drawn as one with its
-  H left out: one wedge, the lone pair the fourth, undrawn group, and read
-  back from it so (`readStereo`). A selenoxide's Se, a telluride's Te or a
-  stibine's Sb is not read from its wedge, so Clean-up leaves such a
-  drawing as it is (2026-10-29).
+  sulfonium's S, a phosphine's P, an arsine's As, a selenoxide's Se - is
+  drawn as one with its H left out: one wedge, the lone pair the fourth,
+  undrawn group, and read back from it so (`readStereo`). The wedge goes on
+  a single bond only: a sulfoxide's S=O and a sulfilimine's S=N are drawn
+  plain (IUPAC 2006 ST-1.5, ST-2.5), and the page takes a wedge on no other
+  bond. In no ring, it goes to an end atom first (a methyl, an NH2), then,
+  at a centre with a double bond, to the smaller of the two groups that go
+  on (ST-1.2.1) - an ethyl phenyl sulfoxide's ethyl, a tert-butanesulfinyl
+  imine's tert-butyl; in a ring, to the ring bond away from another
+  centre. Where each of its single bonds goes to a centre (a sulfoxide
+  between two of them, 7-thianorbornene 7-oxide), it goes on one of those
+  bonds, as ST-2.5 has it. A sulfilimine's S=N and a sulfonium ylide's S=C
+  hold no cis or trans, the S being no trigonal-planar end (`trigonalEnd`),
+  so neither is opened with a wavy bond (`openDoubleBonds`).
 - A cage drawn in perspective shows its stereochemistry by the drawing
   itself, with no wedges; what it shows is read back from the solid the
   cage is drawn from, fitted to where its atoms are and how deep, and the
@@ -3318,11 +3413,16 @@ worker). The rules below are the maintainer's rulings of 2026-10-23.
   says which atoms were taken (`taken`). A part joined to the rest by a
   double or triple bond is refused.
 - **The part as the engine draws it.** The part is laid out on its own by
-  `layout2D`, each bond to the rest a stub (the rest's atom, alone), and
-  set down onto the rest without being bent: its rings stay regular, its
-  bonds of one length - the caller's (`FixedDrawing.unit`: Clean-up gives
-  the style's bond length, so a part is never drawn smaller), else the
-  rest's own, the middle of its bonds.
+  `layout2D`, each bond to the rest a stub: the rest's atom, standing for
+  all the rest holds past it (`perceive.ts` `LayoutAtom.onward`, `beyond`:
+  how many atoms). So a tert-butyl or a CF3 is a group on a skeleton, its
+  three ends a fan, and a chain runs through the part from one stub to the
+  other - a C(CH3)2 or a silyl ether's Si in it at four right angles - as
+  in the whole structure's drawing. It is set down onto the rest without
+  being bent: its rings stay regular, its bonds of one length - the
+  caller's (`FixedDrawing.unit`: Clean-up gives the style's bond length, so
+  a part is never drawn smaller), else the rest's own, the middle of its
+  bonds.
   - **On one bond**, exactly. The stub lies on the rest's atom and the
     bond along the room the rest leaves there: the middle of the widest
     gap between its bonds, or, on an atom with one other bond, either way
@@ -3336,7 +3436,7 @@ worker). The rules below are the maintainer's rulings of 2026-10-23.
     both be, nearest), and the one that puts all the stubs nearest the
     rest's atoms. Taken: the most bonds at the standard (`AT_STANDARD_LENGTH`,
     `AT_STANDARD_ANGLE`), then the least misfit of the others, then the
-    least turn from how the part lay. The part's drawing or its mirror
+    nearest to the rest's atoms. The part's drawing or its mirror
     image, its stubs alike (a gem-dimethyl's two methyls) paired with the
     rest's atoms each way its symmetries allow. On one bond, of two ways
     as good, the one nearer how the part lay.
@@ -3357,8 +3457,8 @@ worker). The rules below are the maintainer's rulings of 2026-10-23.
   rest's atoms (`MISMATCH_LIMIT`: a 1,2-substituted ring swapped for a
   part with its substituents far apart); a metal complex or an axis of
   chirality in the part; a part that holds a cage, drawn in perspective;
-  a part that is the whole structure, in pieces, or not bonded to the
-  rest; a part whose bonds to the rest alike could be paired with the
+  a part that is the whole structure, in pieces where the rest is not
+  held, or not bonded to the rest; a part whose bonds to the rest alike could be paired with the
   rest's atoms more ways than are compared (96), or whose symmetries the
   search cannot all find - a few of the ways would go by the order of the
   atoms; one that would not read back as the structure given.
@@ -3389,12 +3489,53 @@ worker). The rules below are the maintainer's rulings of 2026-10-23.
   a symmetric one too, its atoms alike given the rest's places one way or
   another.
 - **The rest held** (`FixedDrawing.held`, Clean-up of a part: nothing
-  outside the part moves). No branch is moved onto a new bond: the part,
-  on two bonds or more, is set down by the turn and shift alone (as many
-  of its bonds to the rest at the standard as can be), its bonds
-  to the rest ending within `MISMATCH_LIMIT` of the standard length. A
-  centre beside the part keeps its own wedges, one on its bond to the
-  part turned to hashes and back where only that keeps its configuration
+  outside the part moves). No branch is moved onto a new bond; what is
+  open is how the part goes on (`heldRest.ts` `waysHeld`), and the ways
+  are compared by what each runs into:
+  - *The bond to the rest* leaves the rest's atom as the engine would draw
+    one there (`openingsAt`): straight out of a ring, a ring atom's pair
+    60 degrees apart, on along a chain or to its other side, the place an
+    atom's form leaves. Where the rest is drawn at odd angles, by hand,
+    the direction is turned with the rest's own bonds - the middle of a
+    ring's outside by its two bonds as they are - and is the middle of the
+    widest gap where they are as no form has them. From an atom drawn in
+    perspective (`FixedDrawing.deep`: a chair, a solid) it is the way the
+    bond was drawn, which says where the group stands.
+  - *The part's own ways*: its drawing or the mirror image, each of its
+    single bonds in no ring turned over - a chain's other side - and the
+    branches about an atom of four right angles changed over, the fewest
+    changes first, 1,024 at most.
+  - *What a way costs*: what it runs into - an atom on an atom, on a
+    bond, bonds crossing, two labels too near - weighed as the engine
+    weighs a whole drawing (`metrics.ts` `SCORE_WEIGHTS`), of the rest and
+    of itself; and less than any of those, a chain turned back on itself
+    where the engine would carry it on as a zigzag. The part is so kept off the rest
+    wherever a way round it is free. Where none is, its bond to the rest
+    is also tried turned by 15 or 30 degrees and drawn a quarter or half
+    longer, and the way that runs into least is taken.
+  - *Between two atoms of the rest or more*, the part is put down by the
+    turn and shift that put its stubs nearest the rest's atoms, all of them
+    or two by two, and each bond to the rest off its length or its angle
+    costs.
+    Where no more than one of them can be at the standard, the part gives:
+    what is wanting is shared by all its angles, its rings kept regular
+    and its bonds their length, or taken up by the bonds a little too
+    where that is less.
+  - *As good as each other* are ways that differ by less than a chain's
+    turn: of those the one nearest how the part lay is taken. A part
+    already drawn as the engine draws one is put back as it was, one turn
+    of a chain in it or none, and a part cleaned up a second time does not
+    move.
+  - *A part in pieces* - two groups selected at once - is cleaned piece by
+    piece, those between two atoms of the rest first, then the largest,
+    each kept clear of those before it.
+  - A part that holds an atom of a double bond or ring bound to a metal by
+    its pi system is refused: the metal's bond ends at the middle of that
+    system, which would move with it.
+
+  Its bonds to the rest end within `MISMATCH_LIMIT` of the standard
+  length. A centre beside the part keeps its own wedges, one on its bond to
+  the part turned to hashes and back where only that keeps its configuration
   as the read-back finds it; never a new wedge on a bond of the rest.
   A part that comes back where it was - every atom of it within
   `AT_STANDARD_LENGTH` of its place - is left exactly as drawn: no atom
@@ -3404,7 +3545,8 @@ worker). The rules below are the maintainer's rulings of 2026-10-23.
   perspective keeps its depth only as the caller keeps it. Clean-up keeps
   it: a ring system drawn in perspective in the part (a chair, a cage's
   solid) is held with the rest, as Clean-up of a whole structure keeps a
-  projection, and the flat rest of the part is laid onto it; a part that
+  projection, and the flat rest of the part is laid onto it, or between
+  two of them, where `layoutAround` puts it; a part that
   is only such a ring system moves nothing ("This part is drawn in
   perspective and stays as it is"). A branch carried keeps its depth.
 

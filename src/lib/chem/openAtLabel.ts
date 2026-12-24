@@ -3,13 +3,12 @@
  * side of that bond, so nobody has stated its E or Z, and the group drawn out lies on one side only because it has to lie somewhere:
  * the bond is marked open, as the page marks every double bond whose E or Z is not stated (docs/EDITOR-2D.md, *What a label does not
  * say*). A group that a label holds as it was drawn (its atom's `abbrev`) lies as it was drawn, and keeps the side it had - but where the
- * label stands in line with the double bond, on neither side of it (`openInLine`).
+ * label stands in line with the double bond, or both groups of an end come to one side of it (`openInLine`).
  */
 import { openDoubleBonds } from "../layout/drawn";
 import { drawingOf, type DrawingModel } from "../layout/drawingOf";
-import * as ownMath from "../ownMath";
 import { structuresOf } from "./magnified2d";
-import { IN_LINE } from "./perception/stereo/from2d";
+import { groupRead } from "./perception/stereo/from2d";
 
 /**
  * `model` with those of its double bonds `ids` that could have an E and a Z (lib/layout/drawn `openDoubleBonds`) marked as of neither: a
@@ -23,9 +22,9 @@ export function openAtLabel<M extends DrawingModel & { bonds: readonly (DrawingM
 
 /**
  * `model`, the groups held under labels in it drawn out as the atoms `own`, with each double bond at one of them that such a label leaves
- * in line marked as of neither E nor Z: at an end of it the one other bond goes straight on from it (perception/stereo/from2d `IN_LINE`),
- * so that the drawing says neither, while a file's places alone would still lie to one side of it by a hair. `model` itself where there
- * is none, as mostly.
+ * saying neither marked as of neither E nor Z: at an end of it the one other bond goes straight on from it or back along it, or both go to
+ * one side of it (perception/stereo/from2d `groupRead`), so that the drawing says neither, while a file's places alone, read by another
+ * program, would name one. `model` itself where there is none, as mostly.
  */
 export function openInLine<M extends DrawingModel>(model: M, own: ReadonlySet<number>): M {
   if (!own.size) return model;
@@ -36,19 +35,37 @@ export function openInLine<M extends DrawingModel>(model: M, own: ReadonlySet<nu
     ends.get(b.b)?.push(b.a);
   }
   const at = new Map(model.atoms.map((a) => [a.id, a]));
-  const straightOn = (e: number, f: number): boolean => {
+  const saysNeither = (e: number, f: number): boolean => {
     const others = ends.get(e)!.filter((w) => w !== f);
-    const [p, u] = [at.get(e)!, at.get(f)!];
-    return (
-      others.length > 0 &&
-      [e, f, ...others].some((w) => own.has(w)) &&
-      others.every((w) => {
-        const [ux, uy, wx, wy] = [p.x - u.x, p.y - u.y, at.get(w)!.x - p.x, at.get(w)!.y - p.y];
-        return Math.abs(ownMath.atan2(ux * wy - uy * wx, ux * wx + uy * wy)) < IN_LINE;
-      })
-    );
+    return others.length > 0 && [e, f, ...others].some((w) => own.has(w)) && endReadAt((x) => at.get(x)!, e, f, others, () => inSomeRing(model.bonds, e, others)) == null;
   };
-  return openOf(model, doubles.filter((b) => straightOn(b.a, b.b) || straightOn(b.b, b.a)));
+  return openOf(model, doubles.filter((b) => saysNeither(b.a, b.b) || saysNeither(b.b, b.a)));
+}
+
+/**
+ * The one of the bonds from the double bond's end `e` to `others` that E or Z is read by there, the double bond's other end `f`, each atom at
+ * `place`: none where the drawing says neither (perception/stereo/from2d `groupRead`). `ringed`: whether a ring holds one of those bonds,
+ * asked where it matters.
+ */
+export function endReadAt(place: (id: number) => { x: number; y: number }, e: number, f: number, others: readonly number[], ringed: () => boolean): number | undefined {
+  const at = [e, f, ...others].map(place);
+  const groups = others.map((_, k) => k + 2);
+  const [open, held] = [false, true].map((h) => groupRead(at, 0, 1, groups, h));
+  return others[(open === held || !ringed() ? open : held) - 2];
+}
+
+/** Whether a ring holds the bond from `e` to one of `others`, of `bonds`. */
+export function inSomeRing(bonds: readonly { a: number; b: number }[], e: number, others: readonly number[]): boolean {
+  const near = new Map<number, number[]>();
+  for (const { a, b } of bonds) {
+    near.set(a, [...(near.get(a) ?? []), b]);
+    near.set(b, [...(near.get(b) ?? []), a]);
+  }
+  return others.some((w) => {
+    const seen = new Set([w]);
+    for (const x of seen) for (const y of near.get(x)!) if (x !== w || y !== e) seen.add(y);
+    return seen.has(e);
+  });
 }
 
 /** `model` with those of the bonds `among` that could have an E and a Z marked as of neither. */

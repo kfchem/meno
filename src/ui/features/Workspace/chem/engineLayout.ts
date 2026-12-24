@@ -38,7 +38,7 @@ import { lying, onEachOther } from "../utils/onEachOther";
 import type { LaidGaps } from "./crossings";
 import type { Bond, Model } from "../store/types";
 import { degrees, drawingOf, linesStating, readAs } from "./drawing";
-import { atLabelOfSeveral, heldSaysOther } from "./heldGroup";
+import { atLabelOfSeveral, heldSaysMore, heldSaysOther } from "./heldGroup";
 import { plainHydrogensOf, stereoOf } from "./stereoOf";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { factsOf } from "../../../../lib/chem/perception/facts";
@@ -587,6 +587,8 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
     k,
   );
   for (const [i, spot] of kept.places) {
+    // (a part drawn between the rest's atoms lies where it was put, the ring in perspective held with the rest)
+    if (placed && !kept.projected.has(i)) continue;
     const stored = !recognised.has(i);
     atoms[i] = { id: ids[i], x: spot.x, y: spot.y, ...(stored && spot.z != null ? { z: spot.z } : {}), ...(stored && spot.stereoCentre ? { stereoCentre: true } : {}) };
   }
@@ -747,7 +749,7 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   }
   const differs = stereoDiffers(part, change, job);
   if (differs === "gained") {
-    throw new Error("laid out, the structure would show a configuration its drawing does not state - a double bond drawn straight on, say - so nothing was moved");
+    throw new Error("laid out, the structure would show a configuration its drawing does not state - a double bond drawn straight on, or with both groups of one end on one side of it, say - so nothing was moved");
   }
   if (differs) {
     throw new Error("the structure could not be laid out keeping its stereochemistry, so nothing was moved");
@@ -1129,16 +1131,16 @@ function stereoChange(question: Question, was: Model, after: Model, asked?: { ce
   const key = (d: Difference) => (d.kind === "centre" ? "" : `${Math.min(...d.at)},${Math.max(...d.at)}`);
   // (an odd cumulene's cis or trans, an axis, the structure's own text gives: what its drawing said of it is not kept)
   const givenHere = (d: Difference) => (d.kind === "double" ? given?.doubles.has(key(d)) : d.kind === "axis" ? given?.axes.has(key(d)) : false);
-  // (nor of a label read as an atom where its bonds leave its group by several: heldSaysOther asks of that group itself)
+  // (nor of a label read as an atom where its bonds leave its group by several: heldSaysOther asks of that group itself, and heldSaysMore)
   const atSuch = atLabelOfSeveral(was);
   if (differences.some((d) => d.how !== "closed" && !givenHere(d) && !atSuch(d))) return "changed";
   const gained = differences.some((d) => {
-    if (d.how !== "closed") return false;
+    if (d.how !== "closed" || atSuch(d)) return false;
     if (d.kind === "centre") return !asked?.centres.has(d.at) && place.has(d.at) && drawnApart(d.at, ...now.centres.get(d.at)!.neighbours.filter((n) => place.has(n)));
     const ends = d.at.filter((id) => place.has(id));
     return !(d.kind === "double" ? asked?.doubles : asked?.axes)?.has(key(d)) && drawnApart(...ends);
   });
-  return gained ? "gained" : null;
+  return gained || (differences.some((d) => d.how === "closed" && atSuch(d)) && heldSaysMore(was, after)) ? "gained" : null;
 }
 
 export { stereoOf } from "./stereoOf";
