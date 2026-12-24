@@ -336,7 +336,8 @@ const WINDOWS_KINDS: [&str; 5] = ["http", "https", "ftp", "gopher", "socks"];
 /// one for every kind that has none of its own (`a:80`) - the first, where there are several. Parted by semicolons or
 /// blanks, blanks round the `=` too. What parts the list, a kind and its `=` too, may stand in a password as well: where
 /// the one chosen has no `@` and any part after it has, it may be the beginning of a name and a password, and is not read
-/// (`a:80;http=ann:pw@b:81`, as `ann:2024;http=pw@b:81`).
+/// (`a:80;http=ann:pw@b:81`, as `ann:2024;http=pw@b:81`). Nor is any of several without a kind where an `@` stands among
+/// them (`a:80;ann:pw@b:81`): one proxy with a password that has a semicolon or a blank in it cannot be told from them.
 fn from_windows_list(list: &str) -> Option<Result<Via, NotRead>> {
     let of_kind = |entry: &str| -> Option<&'static str> {
         let (kind, _) = entry.split_once('=')?;
@@ -353,9 +354,8 @@ fn from_windows_list(list: &str) -> Option<Result<Via, NotRead>> {
             }
         }
     }
-    if list.contains('@') && each.iter().all(|e| of_kind(e).is_none()) {
-        // (one for all, with a name and a password: a semicolon, a blank or a `=` may stand in them)
-        return named(list);
+    if each.len() > 1 && list.contains('@') && each.iter().all(|e| of_kind(e).is_none()) {
+        return Some(Err(NotRead));
     }
     each.retain(|e| !e.strip_suffix('=').is_some_and(alone));
     let at = |kind: Option<&str>| each.iter().position(|e| of_kind(e) == kind);
@@ -661,7 +661,9 @@ mod tests {
             // (as a variable, as Windows has it for all kinds of address or for one, as a Mac has it: said alike, and nothing of the secret)
             let one = from_variables(|n| (n == "HTTPS_PROXY").then(|| text.clone())).unwrap();
             assert_eq!(one.via("pypi.org", 443), is.as_ref().map(Some).ok_or(NotRead), "{text}");
-            assert_eq!(from_windows(text, "", "").via("pypi.org", 443), one.via("pypi.org", 443), "{text}");
+            // (Windows' list is parted by semicolons and blanks: one with such a sign in its password is not read there)
+            let parted = text.trim().contains(|c: char| c == ';' || c.is_whitespace());
+            assert_eq!(from_windows(text, "", "").via("pypi.org", 443), if parted { Err(NotRead) } else { one.via("pypi.org", 443) }, "{text}");
             let mac = format!("<dictionary> {{\n  HTTPSEnable : 1\n  HTTPSPort : 9\n  HTTPSProxy : {}\n}}\n", text.trim());
             let at = text.trim();
             for rules in [one, from_windows(&format!("http=a.example.org:80;https={at}"), "", ""), from_windows(&format!("https={at};http=a.example.org:80"), "", ""), from_scutil(&mac)] {
@@ -738,7 +740,7 @@ mod tests {
             ("http=https://a.example.org other.example.org", "other.example.org:80"),
             ("https=;http=a.example.org:80;other.example.org", "other.example.org:80"),
             ("socks=c.example.org:1080;https=b.example.org:81", "b.example.org:81"),
-            ("http://jqx:Zq;v 7=x@b.example.org:81", "b.example.org:81"),
+            (" ;http://jqx:Zqv7=x@b.example.org:81; ", "b.example.org:81"),
         ] {
             assert_eq!(by_it(list), Ok(Some(at.to_string())), "{list}");
         }
@@ -769,6 +771,12 @@ mod tests {
             "http=http://jqx:Zqv;pZw;24@a.example.org:80",
             "jqx:Zqv;http=24@b.example.org:81",
             "a.example.org:80;jqx:Zqv@c.example.org:82;http=b.example.org:81",
+            // (none with its kind, and an `@` among them: neither the first, nor the last with all before it for a name and a password)
+            "a.example.org:80;ann:pw@b.example.org:81",
+            "a.example.org:80 ann:pw@b.example.org:81",
+            "ann:pw@a.example.org:80;bob:pz@b.example.org:81",
+            "ann:pw@a.example.org:80;b.example.org:81",
+            "http://jqx:Zq;v 7=x@b.example.org:81",
             // (and by what looks like the next with its kind: a port may be the beginning of a password)
             "ann:2024;http=pw@b.example.org:81",
             "https=ann:2024;http=pw@b.example.org:81",

@@ -2149,7 +2149,8 @@ to be able to work with nothing going out at all.
   from a name and a password, as where one of them holds a `/`, a `?` or a `#`
   not written as `%2F`, `%3F` or `%23`, or as where the one taken of Windows'
   list has no `@` and any part after it has (`a:80;http=ann:pw@b:81`: what
-  parts the list may stand in a password, and `a:80` be the beginning of one) -
+  parts the list may stand in a password, and `a:80` be the beginning of one),
+  or where several stand in it with no kind before any and an `@` among them -
   is not gone round: the connection
   fails, and the record says "this computer's proxy setting could not be read"
   (`NotRead`), never what the setting is, which may hold a password. It says
