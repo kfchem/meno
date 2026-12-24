@@ -14,7 +14,6 @@ import { leftOut, readEach } from "../utils/readNotes";
 import { pageIndex, signatureOf } from "../utils/drawnLink";
 import { identityInputOf, labelsDrawnOut, withGroups } from "../chem/identityOf";
 import { identitiesAsked, identityKnown } from "../chem/identityOff";
-import { identity } from "../../../../lib/chem/identity";
 import { partOf } from "../chem/cleanUp";
 import { stereoKnown } from "./configurations";
 import { NUMBERING, OWN_NUMBERING } from "../../../../lib/steps/restraints";
@@ -240,38 +239,42 @@ export function membersOf(found: {
  * Its identity is worked out off the drawing thread (chem/identityOff): not
  * yet answered, and too large to work out here, it is pending - undefined -
  * until the answer lands; a caller that may wait asks first
- * (`drawnHashesAsked`).
+ * (`drawnHashesAsked`). Undefined too where none came.
  */
 export function drawnHash(model: Model, ids: readonly number[]): string | undefined {
   // (worked out once for each structure as drawn: an edit elsewhere on the page leaves its drawing's key, and so this, as it was)
   const drawn = drawingKey(model, ids);
   const had = identities.get(drawn);
-  if (had != null) return had;
+  if (had != null || noneCame.has(drawn)) return had;
   // (wedges identity cannot read - crossed, or at an atom of three bonds that keeps no configuration, lib/chem/lonePairCentres - or a search it could not finish: its configuration
   // not in the identity, so the drawing itself is, and any change to it - Clean-up's too - is taken for a change of structure)
   // (a hydrogen bond in it - an enol's own - no bond of the structure, nor of its identity: `structureInputOf`)
   const { input, unread } = structureInputOf(partOf(model, new Set(ids)));
   const found = identityKnown(input);
-  if (!found) return undefined;
-  const key = hash(found.complete && !unread.length ? found.text : `${found.text}|as drawn|${drawn}`).toString(36);
   if (identities.size >= IDENTITIES_KEPT) identities.clear();
+  if (noneCame.size >= IDENTITIES_KEPT) noneCame.clear();
+  if (found?.late) noneCame.add(drawn);
+  if (!found || found.late) return undefined;
+  const key = hash(found.complete && !unread.length ? found.text : `${found.text}|as drawn|${drawn}`).toString(36);
   identities.set(drawn, key);
   return key;
 }
 
-/** `drawnHash`, worked out here where it is pending: only where a caller could not ask first (`drawnHashesAsked`). */
-function drawnHashNow(model: Model, ids: readonly number[]): string {
-  const { input, unread } = structureInputOf(partOf(model, new Set(ids)));
-  const found = identity(input);
-  const key = hash(found.complete && !unread.length ? found.text : `${found.text}|as drawn|${drawingKey(model, ids)}`).toString(36);
-  identities.set(drawingKey(model, ids), key);
-  return key;
-}
+/** What a record is of where its structure's identity did not come: the drawing as it is, any change to it another structure. */
+const asDrawn = (model: Model, ids: readonly number[]): string => `${DRAWN}${hash(drawingKey(model, ids)).toString(36)}`;
+const DRAWN = "drawn:";
+
+/**
+ * Whether the structure `ids`, whose identity is not known, is known all the same not to be the one a record is `of`: that was kept by
+ * its drawing, and is drawn otherwise; or no identity of this one came, though that one's did, for another drawing.
+ */
+const knownAnother = (of: string, model: Model, ids: readonly number[]): boolean =>
+  of.startsWith(DRAWN) || (noneCame.has(drawingKey(model, ids)) && [...identities.values()].includes(of));
 
 /**
  * `go`, once the identity of each of `models` - the drawings a step gives, each with its record - is known (`drawnHash`,
  * `placedRecord`): at once where each is, or is small enough to work out here; else once the worker has answered, so that the
- * drawing thread never works one out. Asked and failed, `go` all the same.
+ * drawing thread never works one out. Where none came, `go` all the same.
  */
 export function whenDrawnKnown(models: readonly Model[], go: () => void): void {
   const inputs = models.map((m) => structureInputOf(m).input);
@@ -296,6 +299,8 @@ export function structureInputOf(part: Model): ReturnType<typeof identityInputOf
 }
 const identities = new Map<string, string>();
 const IDENTITIES_KEPT = 4096;
+/** The drawings no identity came for (chem/identityOff `late`). */
+const noneCame = new Set<string>();
 
 /** A structure's drawing as one key (`drawnKey`), with what each of its labels holds: what its identity is kept by (`drawnHash`), and worked out at a fraction of its cost. */
 export function drawingKey(model: Model, ids: readonly number[]): string {
@@ -333,10 +338,10 @@ function joined(a: DrawnRecord | undefined, b: DrawnRecord): DrawnRecord | undef
 /** A record as its structure stands now: as it is, where that is the structure it was given for (or it does not say); else its properties and status taken away (`joined`) - and its lasting id, the structure being another. */
 export function recordNow(record: DrawnRecord | undefined, model: Model, ids: readonly number[]): DrawnRecord | undefined {
   if (!record?.of) return record;
-  // (its identity pending: kept as it stands - not known to be another is never taken for one)
   const now = drawnHash(model, ids);
-  if (now == null || record.of === now) return record;
-  return joined(undefined, record);
+  if (record.of === now || record.of === asDrawn(model, ids)) return record;
+  // (its identity pending, or none came: kept as it stands - not known to be another is never taken for one)
+  return now == null && !knownAnother(record.of, model, ids) ? record : joined(undefined, record);
 }
 
 /** How what is made of a structure drawn names it in its lineage (`SetEntry.madeOf`): by its lasting id (`DrawnRecord.id`). */
@@ -379,9 +384,8 @@ export function memberRecord(record: DrawnRecord | undefined, model: Model, ids:
  * (`structureIdAt`, at the step's exit and its place).
  */
 export function placedRecord(record: DrawnRecord, model: Model, ids: readonly number[], given: (now: string) => string): DrawnRecord {
-  // (asked before the step puts its structures down - workflow/run `madePut`'s caller - so known here; worked out in place only
-  //  where it was not)
-  const now = drawnHash(model, ids) ?? drawnHashNow(model, ids);
+  // (asked before the step puts its structures down - workflow/run `madePut`'s caller - so known here)
+  const now = drawnHash(model, ids) ?? asDrawn(model, ids);
   const id = record.id && (!record.of || record.of === now) ? record.id : given(now);
   return { ...record, id, of: now };
 }

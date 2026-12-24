@@ -8,6 +8,7 @@ import { freeCorners } from "../../../../lib/chem/perception/stereo/senses";
 import { fitsRead, groupDepths as groupDepthsBy, readStereo } from "../../../../lib/chem/perception/stereo/from2d";
 import { drawingOf } from "../../../../lib/layout/drawingOf";
 import { groupDepths, readStereo as readStereoOfLayout } from "../../../../lib/layout/drawn";
+import { AGAIN_MS } from "../../../../lib/work/keptWorker";
 import { measured } from "../../../../testing/timeouts";
 import type { Model } from "../store/types";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
@@ -210,15 +211,17 @@ describe("the solid found off the pointer's thread", () => {
       // (as a worker is given it, and gives it back: copied, or the call throws)
       this.posted.push(structuredClone(message));
     }
-    answer(k: number) {
+    terminate() {}
+    async answer(k: number) {
       const { id, atoms, bonds } = this.posted[k];
       this.onmessage?.({ data: structuredClone({ id, ok: true, free: freeOfCage(atoms, bonds) }) } as MessageEvent);
+      await Promise.resolve();
     }
   }
   afterEach(() => vi.unstubAllGlobals());
   const word = (m: Model, id: number) => cageWord(m, id, toward(30, withAt(m, id)));
 
-  it("is asked once for a structure as it is drawn, the tip empty until it is found; then every atom of it has its word", () => {
+  it("is asked once for a structure as it is drawn, the tip empty until it is found; then every atom of it has its word", async () => {
     vi.stubGlobal("Worker", FakeWorker);
     const m = drawnFromSmiles(ADAMANTANE);
     for (let frame = 0; frame < 3; frame++) expect(word(m, 2)).toBe("");
@@ -226,7 +229,7 @@ describe("the solid found off the pointer's thread", () => {
     expect(made).toHaveLength(1);
     expect(made[0].url.pathname).toMatch(/cageTipWorker\.ts$/);
     expect(made[0].posted).toHaveLength(1);
-    made[0].answer(0);
+    await made[0].answer(0);
     expect(word(m, 2)).toBe("equatorial");
     expect(word(m, 6)).toBe("equatorial");
     expect(word(m, 1)).toBe("");
@@ -235,20 +238,35 @@ describe("the solid found off the pointer's thread", () => {
     expect(word(more, 2)).toBe("");
     expect(made).toHaveLength(1);
     expect(made[0].posted).toHaveLength(2);
+    await made[0].answer(1);
+    expect(word(more, 2)).toBe("equatorial");
   });
 
-  it("stays unsaid where the worker fails, and the next drawing is asked of another", () => {
+  it("stays unsaid where the worker fails, and the next drawing is asked of another", async () => {
     vi.stubGlobal("Worker", FakeWorker);
     const m = drawnFromSmiles(ADAMANTANE);
     expect(word(m, 2)).toBe("");
     const failing = made[made.length - 1];
+    const sent = failing.posted.length;
     failing.onerror?.({ message: "no" } as ErrorEvent);
+    await Promise.resolve();
     expect(word(m, 2)).toBe("");
+    expect([made[made.length - 1], failing.posted.length]).toEqual([failing, sent]);
+    // (a minute after, the pointer there again asks anew)
+    const later = Date.now() + AGAIN_MS;
+    vi.spyOn(Date, "now").mockImplementation(() => later);
+    expect(word(m, 2)).toBe("");
+    vi.mocked(Date.now).mockRestore();
+    const second = made[made.length - 1];
+    expect(second).not.toBe(failing);
+    await second.answer(0);
+    expect(word(m, 2)).toBe("equatorial");
+    second.onerror?.({ message: "no" } as ErrorEvent);
     const again = drawnFromSmiles("C1CC2CCC(C1)C2");
     expect(word(again, 3)).toBe("");
     const next = made[made.length - 1];
     expect(next).not.toBe(failing);
-    next.answer(next.posted.length - 1);
+    await next.answer(next.posted.length - 1);
     expect(word(again, 3)).toBe("equatorial");
   });
 });

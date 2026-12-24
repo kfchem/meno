@@ -652,7 +652,7 @@ export const TABLE: readonly Entry[] = [
       'The answer gives the structure by its name now with its mapped SMILES, the atoms "added" and "deleted", the centres whose marks were drawn anew ("marked"), what went with it ("removed"), and what reads otherwise.',
     ].join(" "),
     example: REWRITE_EXAMPLE,
-    plan: (c, args) => planRewriteOffThread(c.page(), c.scope(), args),
+    plan: (c, args) => planRewriteOffThread(c.page(), c.scope(), args, c.signal),
     make: (c, p) => makeRewrite(c.page, c.calls, c.scope(), p),
     said: SAID["change rewrite"],
   }),

@@ -392,9 +392,9 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       // (each entry's constitution's key - a large structure's takes several frames - asked off the drawing thread first: workflow/meno `compoundKey`)
       const keys = step.kind === "as-conformers";
       const { molecules, holds } = input3d;
-      const asked = async () => {
+      const asked = async (_known: (n: number) => void, left: AbortSignal) => {
         if (stereo) await perceiveStereo(setEntries(molecules, holds), askerFor());
-        if (keys) await compoundKeysAsked(setEntries(molecules, holds));
+        if (keys) await compoundKeysAsked(setEntries(molecules, holds), left);
       };
       if ((stereo || keys) && !(await askedFirst(id, at, 0, asked))) return;
     }
@@ -803,10 +803,11 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
    * What a step of Meno's asks before it runs (`ask`): a plugin which stereoisomer each entry is, a worker the keys of large
    * structures. Shown working - how many are known of how many (`total`), where it counts them - only once that has taken
    * `ASK_WORKING_AFTER_MS`, so that a short wait flashes nothing. Stopped meanwhile (`menoKills`), the wait ends at once: it is
-   * said stopped, nothing is made, and the answers that land later are only kept for the next run. Whether the step goes on:
-   * not where it was stopped or deleted, nor where it waits already, Run pressed again.
+   * said stopped, nothing is made, the keys not known yet are no longer worked out (`left`), and an answer that lands later all the
+   * same is only kept for the next run. Whether the step goes on: not where it was stopped or deleted, nor where it waits already,
+   * Run pressed again.
    */
-  async function askedFirst(id: number, at: number, total: number, ask: (known: (n: number) => void) => Promise<void>): Promise<boolean> {
+  async function askedFirst(id: number, at: number, total: number, ask: (known: (n: number) => void, left: AbortSignal) => Promise<void>): Promise<boolean> {
     if (get().menoWorking[id] || waiting.has(id)) return false;
     const d = doc.getState();
     const key = inputKey(d, stepOf(d, id)!, "meno");
@@ -827,7 +828,8 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     // (a key landing after a Stop shows nothing)
     let asking = true;
     let stop: () => void = () => {};
-    const stopped = new Promise<"stopped">((end) => (stop = () => end("stopped")));
+    const left = new AbortController();
+    const stopped = new Promise<"stopped">((end) => (stop = () => (end("stopped"), left.abort())));
     waiting.add(id);
     menoKills.set(id, stop);
     let ended: "stopped" | void;
@@ -836,7 +838,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
         ask((n) => {
           done = n;
           if (asking && shown) working({ done });
-        }),
+        }, left.signal),
         stopped,
       ]);
     } finally {
@@ -864,7 +866,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     if (get().menoWorking[id] || waiting.has(id)) return;
     const bonding = inputOf(doc.getState(), id, "bonding");
     const entries = bonding ? setEntries(bonding.molecules, bonding.holds as Holds3D) : [];
-    if (!rebondKeysKnown(entries) && !(await askedFirst(id, at, entries.length, (known) => rebondKeysAsked(entries, known)))) return;
+    if (!rebondKeysKnown(entries) && !(await askedFirst(id, at, entries.length, (known, left) => rebondKeysAsked(entries, known, left)))) return;
     const d0 = doc.getState();
     const before = new Set((d0.molecules3d ?? []).map((m) => m.id));
     doc.edit("run step", (x) => runMenoStep(x, id, { ...w, byOf, now: at, turnsOf: turnsFor }));

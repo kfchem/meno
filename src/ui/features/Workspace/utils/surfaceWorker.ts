@@ -31,7 +31,7 @@ self.onmessage = (e: MessageEvent<Question>) => {
   const grid = grids.get(q.grid);
   const by = q.colour ? grids.get(q.colour.grid) : undefined;
   if (!grid || (q.colour && !by)) {
-    self.postMessage({ id: q.id, lost: true });
+    self.postMessage({ id: q.id, ok: true, lost: true });
     return;
   }
   const plus = isosurface(grid, q.iso, 1);
@@ -39,5 +39,5 @@ self.onmessage = (e: MessageEvent<Question>) => {
   // (a surface coloured by another grid is one surface, whatever the sign of its own)
   const minus = q.signed && !by ? isosurface(grid, q.iso, -1) : null;
   const buffers = [plus.positions.buffer, plus.normals.buffer, ...(plus.colours ? [plus.colours.buffer] : []), ...(minus ? [minus.positions.buffer, minus.normals.buffer] : [])];
-  (self as unknown as Worker).postMessage({ id: q.id, plus, minus }, buffers as Transferable[]);
+  (self as unknown as Worker).postMessage({ id: q.id, ok: true, plus, minus }, buffers as Transferable[]);
 };

@@ -5,6 +5,7 @@
  */
 import { decidingWaited } from "../../../../lib/chem/isomers";
 import type { IdentityInput } from "../../../../lib/chem/identity";
+import { NotInTime } from "../../../../lib/work/keptWorker";
 
 // (the app is typed against the DOM's window, not a worker's scope)
 const scope = self as unknown as {
@@ -12,18 +13,15 @@ const scope = self as unknown as {
   postMessage: (message: unknown) => void;
 };
 
-/** Thrown where the time is past: answered as late, not as a failure. */
-const LATE = new Error("late");
-
 scope.onmessage = async (e) => {
   const { id, input, until } = e.data;
   try {
     // (the time looked at after every identity written: nothing else waits on this thread)
     const late = async () => {
-      if (Date.now() > until) throw LATE;
+      if (Date.now() > until) throw new NotInTime();
     };
     scope.postMessage({ id, ok: true, deciding: await decidingWaited(input, late, undefined, 0) });
   } catch (err) {
-    scope.postMessage(err === LATE ? { id, ok: false, late: true } : { id, ok: false, error: err instanceof Error ? err.message : String(err) });
+    scope.postMessage({ id, ok: false, error: err instanceof Error ? err.message : String(err) });
   }
 };

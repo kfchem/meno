@@ -1,3 +1,4 @@
+import { LIKE_ARMS } from "../../../../lib/chem/testdata/likeArms";
 import { describe, expect, it } from "vitest";
 import { drawnFromSmiles } from "../chem/testdata/identityCases";
 import type { DrawnRecord, Model } from "../store/types";
@@ -184,9 +185,8 @@ describe("Duplicates on structures drawn", () => {
   });
 
   it("never sets aside one whose identity it could not work out in full: kept, counted, with why", () => {
-    // (forty methanes apart in one drawing, alike in every way: the identity search runs out of steps)
-    const many = Array(40).fill("C").join(".");
-    const out = run(came([many, many]));
+    // (so many arms alike within arms alike: the identity search runs out of steps)
+    const out = run(came([LIKE_ARMS, LIKE_ARMS]));
     expect(out.aside).toEqual([]);
     expect(out.said).toBe("2 of 2 entries kept · 2 not compared (2: its identity not worked out in full)");
   });
