@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { EDIT_MENU_EVENT, editFromMenu, editMenuState, fieldHasUndo, tellEditMenu, watchEditMenu } from "./editMenu";
+import { EDIT_MENU_EVENT, editFromMenu, editMenuState, fieldHasUndo, tellEditMenu, watchEditMenu, watchFocus } from "./editMenu";
 
 const input = { tagName: "INPUT" };
 const textarea = { tagName: "TEXTAREA" };
@@ -120,6 +120,82 @@ describe("the page and the app menu, between them", () => {
   });
 });
 
+describe("the menu told as the keys go to a field and leave it", () => {
+  /** A page whose focus is `active`; `parts()` is a part of it put in or taken out. */
+  function page() {
+    const events = new EventTarget();
+    let watching = 0;
+    let changed: (() => void) | undefined;
+    const at = {
+      active: body as unknown,
+      told: [] as unknown[],
+      watching: () => watching,
+      parts: () => changed?.(),
+      focus: (to: unknown, event: "focusin" | "focusout" | null) => {
+        at.active = to;
+        if (event) events.dispatchEvent(new Event(event));
+      },
+    };
+    const stop = watchFocus(() => at.told.push(editMenuState({ undoDepth: 1, redoDepth: 0, undoLabel: "change atom to N" }, at.active as never)), {
+      events: events as never,
+      active: () => at.active as never,
+      parts: (f) => {
+        watching++;
+        changed = f;
+        return () => {
+          watching--;
+          changed = undefined;
+        };
+      },
+    });
+    return { at, stop };
+  }
+  const label = { tagName: "TEXTAREA", dataset: { nativeUndo: "" } };
+  const own = { undo: true, redo: true };
+  const named = { undo: true, redo: false, undoName: "Change atom to N" };
+
+  it("a field taken from the page with the keys in it - a label kept - tells it too, though the web view says nothing of that", () => {
+    const { at } = page();
+    at.focus(label, "focusin");
+    expect(at.told[at.told.length - 1]).toEqual(own);
+    // (other parts come and go as it is typed in: nothing new to tell)
+    const n = at.told.length;
+    at.parts();
+    expect(at.told).toHaveLength(n);
+    at.focus(body, null);
+    at.parts();
+    expect(at.told[at.told.length - 1]).toEqual(named);
+    expect(at.told).toHaveLength(n + 1);
+  });
+
+  it("the page's parts are watched only while such a field has the keys", () => {
+    const { at, stop } = page();
+    expect(at.watching()).toBe(0);
+    at.focus(label, "focusin");
+    at.focus(input, "focusin");
+    expect(at.watching()).toBe(1);
+    at.focus(body, "focusout");
+    expect([at.watching(), at.told[at.told.length - 1]]).toEqual([0, named]);
+    // (a text box the document backs: its undo is the document's)
+    at.focus(textarea, "focusin");
+    expect(at.watching()).toBe(0);
+    at.focus(label, "focusin");
+    stop();
+    expect(at.watching()).toBe(0);
+    const n = at.told.length;
+    at.focus(body, "focusout");
+    expect(at.told).toHaveLength(n);
+  });
+
+  it("is how both the menu and the title bar's Undo hear it", () => {
+    for (const file of ["src/App.tsx", "src/ui/layouts/UndoButton.tsx"]) {
+      const source = readFileSync(join(process.cwd(), file), "utf8");
+      expect(source).toContain("watchFocus(");
+      expect(source).not.toMatch(/addEventListener\("focus(in|out)"/);
+    }
+  });
+});
+
 /** Whether a rejection the code under test was given goes unhandled, once the queue has been let run. */
 async function unhandledAfter(run: () => void): Promise<unknown[]> {
   const seen: unknown[] = [];
@@ -163,7 +239,8 @@ describe("the names the page and the app share with the menu's Rust side (src-ta
   it("the command the page tells the menu its state by is one the app registers, with the arguments the page sends", () => {
     const name = [...tellSource().matchAll(/send\("([^"]+)"/g)].map((m) => m[1]);
     expect(name).toEqual(["edit_menu_state"]);
-    expect(rust).toMatch(/pub fn edit_menu_state\(app: AppHandle, undo: bool, redo: bool\)/);
+    // (the page's `undoName` and `redoName` are the command's `undo_name` and `redo_name`)
+    expect(rust).toMatch(/pub fn edit_menu_state\(\s*app: AppHandle,\s*undo: bool,\s*redo: bool,\s*undo_name: Option<String>,\s*redo_name: Option<String>,\s*\)/);
     expect(lib).toContain("editmenu::edit_menu_state");
   });
 });

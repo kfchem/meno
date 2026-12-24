@@ -50,7 +50,8 @@ describe("the stack at the page's bottom right", () => {
     // (and what a workspace says is under way goes into it)
     const page = all.find(([p]) => p.endsWith("/Workspace/Workspace.tsx"))![1];
     const inCorner = /<InCorner>([\s\S]*?)<\/InCorner>/.exec(page)![1];
-    expect(inCorner.match(/<CornerPill\b/g)).toHaveLength(2);
-    expect(page.match(/<CornerPill\b/g)).toHaveLength(2);
+    // (each by its key: the atom map being made, a Clean up that takes long, and the rest)
+    expect([...inCorner.matchAll(/<CornerPill\s+key="([^"]+)"/g)].map((m) => m[1])).toEqual(["mapping", "cleaning", "working"]);
+    expect(page.match(/<CornerPill\b/g)).toHaveLength(3);
   });
 });

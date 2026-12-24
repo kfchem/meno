@@ -5,6 +5,7 @@ import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
 import { GUIDE_HOLD_PX, GUIDE_PX, guided, nearOf, sidesLike, sizedLike, widthLike, type Box, type GuideMarks } from "../presenting/guides";
 import { arrowBoxOf, besidesBoxes, selectedBox } from "./extent";
 import { frameAlone, framesBesides, framesSelected, type FrameAlone } from "./frameAlone";
+import { wholesSelected } from "./superposition3d";
 
 type Pt = { x: number; y: number };
 /** The keys held at a step of a move: Alt (⌘ on a Mac) holds the guides off; Shift keeps the move across or up and down. */
@@ -22,11 +23,11 @@ const NONE = new Set<number>();
  * the words (its own too: an arrow and its words are two things), the molecules in 3D, the pictures and the rest.
  */
 export function noneSelected(st: EditorState): EditorState {
-  return { ...st, sel: { atoms: NONE, bonds: NONE }, sel3d: NONE, selCaptions: NONE, selArrows: NONE, selPluses: NONE, selPictures: NONE, selPdfs: NONE, selPdfPage: null, selTexts: NONE, selSlides: NONE, selShapes: NONE, selInks: NONE, selCycles: NONE, selConversations: NONE };
+  return { ...st, sel: { atoms: NONE, bonds: NONE }, sel3d: NONE, selCaptions: NONE, selArrows: NONE, selPluses: NONE, selPictures: NONE, selPdfs: NONE, selPdfPage: null, selTexts: NONE, selSlides: NONE, selShapes: NONE, selInks: NONE, selCycles: NONE, selConversations: NONE, selPushes: NONE };
 }
 
-/** One thing moved by itself (`guideMove`): an arrow, a "+" or a PDF; or a step, a set or a conversation (./frameAlone). */
-export type Alone = { arrow: number } | { plus: number } | { pdf: number } | FrameAlone;
+/** One thing moved by itself (`guideMove`): an arrow, a "+", a PDF or an orbital free on the page; or a step, a set or a conversation (./frameAlone). */
+export type Alone = { arrow: number } | { plus: number } | { pdf: number } | { orbital: number } | FrameAlone;
 
 /**
  * A step, a set or a conversation moved by itself (./frameAlone): its own
@@ -63,7 +64,8 @@ export function movedBox(st: EditorState, style: DrawingStyle, zoom = 1): Box | 
  * sets selected hold, moving with them, left out; and the steps, sets and
  * conversations that do not move, a frame round it left out.
  */
-function selectionMove(st: EditorState, style: DrawingStyle, px: number): { moving: Box | null; besides: Box[] } {
+function selectionMove(seen: EditorState, style: DrawingStyle, px: number): { moving: Box | null; besides: Box[] } {
+  const st = wholesSelected(seen);
   const { moving: m } = framesSelected(st);
   const moving = movedBox(st, style, 1 / px);
   const c = m.carried;
@@ -71,9 +73,10 @@ function selectionMove(st: EditorState, style: DrawingStyle, px: number): { movi
   return { moving, besides: [...besidesBoxes(page, style), ...framesBesides(st, moving, m)] };
 }
 
-/** The page `st` as if only this "+" or PDF were selected. */
-function onlySelected(st: EditorState, alone: { plus: number } | { pdf: number }): EditorState {
+/** The page `st` as if only this "+", PDF or orbital were selected. */
+function onlySelected(st: EditorState, alone: { plus: number } | { pdf: number } | { orbital: number }): EditorState {
   const none = noneSelected(st);
+  if ("orbital" in alone) return { ...none, selPushes: new Set([alone.orbital]) };
   return "plus" in alone ? { ...none, selPluses: new Set([alone.plus]) } : { ...none, selPdfs: new Set([alone.pdf]) };
 }
 
@@ -92,8 +95,8 @@ function movedAndBesides(st: EditorState, style: DrawingStyle, px: number, alone
     const moving = arrowBoxOf(st, alone.arrow);
     return { moving, besides: [...besidesBoxes(noneSelected(st), style, undefined, alone), ...framesBesides(st, moving)] };
   }
-  // (a "+" or a PDF alone: the page as if it alone were selected - its box as the selection's, all else to line up with)
-  if ("plus" in alone || "pdf" in alone) {
+  // (a "+", a PDF or an orbital alone: the page as if it alone were selected - its box as the selection's, all else to line up with)
+  if ("plus" in alone || "pdf" in alone || "orbital" in alone) {
     const only = onlySelected(st, alone);
     const moving = selectedBox(only, style, 1 / px, undefined, true);
     return { moving, besides: [...besidesBoxes(only, style), ...framesBesides(st, moving)] };

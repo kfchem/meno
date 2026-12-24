@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { relayoutTurnedOver } from "./chem/alikeAcross";
-import { cleanUp, drawnAfresh, DRAWN_FLAT } from "./chem/cleanUp";
+import { cleanUp, drawnAfresh, DRAWN_FLAT, freeIdsOf } from "./chem/cleanUp";
 import { structureFromSmiles, withoutStereoOpen } from "./chem/fromSmiles";
 import { structureOnClipboard } from "./chem/fromClipboard";
 import { crossingMenu, orderBetween } from "./chem/crossings";
@@ -59,6 +59,8 @@ function page(model: Model) {
 const bondAt = (m: Model, a: number, b: number): Bond => m.bonds.find((x) => (x.a === a + 1 && x.b === b + 1) || (x.a === b + 1 && x.b === a + 1))!;
 const gaps = (m: Model) => m.bonds.flatMap((b) => (b.behind ?? []).map((id) => [b, m.bonds.find((o) => o.id === id)!].map((o) => [o.a - 1, o.b - 1].sort((p, q) => p - q).join("-")).join(" behind "))).sort();
 const TWO = ["12-15 behind 8-10", "15-26 behind 8-9"];
+/** PubChem's structure. */
+const PINNATOXIN_A = "C[C@H]1C[C@]23CCC(=C[C@@H]2[C@H]4[C@H]5[C@@H]([C@@H](C[C@@](O4)(O5)C[C@H]6CCC[C@]7(O6)CC[C@@]8(O7)[C@](CC[C@H](O8)CC(=C)CCCC3=NC[C@@H]1C)(C)O)C)O)C(=O)O";
 
 describe("the gaps Clean-up lays in ginkgolide B", () => {
   it("are there as soon as it is typed into Quick Add, pasted as a SMILES or placed by a conversation, the page watched; a copy of it keeps them", async () => {
@@ -173,14 +175,15 @@ describe("the gaps Clean-up lays in ginkgolide B", () => {
   }, 60000);
 
   it("where a part alone is cleaned up, away from a crossing of the rest: left as it is drawn, with its gap or without", async () => {
-    const whole = drawnFromSmiles(smilesOf("Halichondrin B"));
-    const gap = ["15-16 behind 14-23"];
+    // (pinnatoxin A: a crossing where its large ring meets the six beside it, nothing in it drawn in perspective)
+    const whole = drawnFromSmiles(PINNATOXIN_A);
+    const gap = ["4-5 behind 1-2"];
     expect(gaps(whole)).toEqual(gap);
-    // (the end of its chain, CH(OH)CH2OH, pulled out of place)
+    // (its acid, CO2H, pulled out of place)
     const on = (id: number) => whole.bonds.flatMap((b) => (b.a === id ? [b.b] : b.b === id ? [b.a] : []));
-    const o = whole.atoms.find((a) => a.el === "O" && on(a.id).length === 1 && on(on(a.id)[0]).length === 2)!.id;
+    const o = whole.atoms.find((a) => a.el === "O" && on(a.id).length === 1 && on(on(a.id)[0]).filter((id) => whole.atoms.find((x) => x.id === id)!.el === "O").length === 2)!.id;
     const [c] = on(o);
-    const part = [o, c, on(c).find((id) => id !== o)!];
+    const part = [c, ...on(c).filter((id) => whole.atoms.find((x) => x.id === id)!.el === "O")];
     const bonds = whole.bonds.filter((b) => part.includes(b.a) && part.includes(b.b)).map((b) => b.id);
     const pulled = { ...whole, atoms: whole.atoms.map((a) => (a.id === o || a.id === c ? { ...a, x: a.x + 0.5, y: a.y + 0.7 } : a)) };
     for (const [drawn, now] of [[pulled, gap], [{ ...pulled, bonds: pulled.bonds.map(({ behind: _b, behindLaid: _l, ...b }) => b) }, []]] as const) {
@@ -206,7 +209,7 @@ describe("the gaps Clean-up lays in ginkgolide B", () => {
     if ("refused" in made) throw new Error(made.refused);
     chairs.store.getState().drawAsChair(made);
     const part = chairs.model();
-    const { change } = await drawnAfresh(part, { kind: "drawn" }, { ...DRAWN_FLAT, labels: "drawnOut" });
+    const { change } = await drawnAfresh(part, { kind: "drawn", ids: freeIdsOf(chairs.store.getState()) }, { ...DRAWN_FLAT, labels: "drawnOut" });
     const of = (r: readonly number[]) => part.bonds.filter((b) => r.includes(b.a) && r.includes(b.b)).map((b) => b.id);
     const [first, last] = [of(rings[0]), of(rings[2])];
     const within = { back: first[0], front: first[3] };

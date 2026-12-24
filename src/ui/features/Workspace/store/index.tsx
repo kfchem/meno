@@ -16,12 +16,14 @@ import { createWorkspaceDocument, opensReadingFilled, type WorkspaceDocument } f
 import { extentIn } from "../style3dOf";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { DEFAULT_WORKSPACE_3D, workspace3dOf } from "../../../../lib/chem/workspaceStyle3d";
-import type { Caption, Cycle, EditorState, Growing3D, Model, Relation, PdfItem, PictureItem, RingFills, Sel, SelFlow, Shape, Ink, Slide, Wire, WireEnd, WorkflowSet, WorkflowStep, WorkspaceText, LostText } from "./types";
+import type { Caption, Cycle, EditorState, Growing3D, Relation, PdfItem, PictureItem, RingFills, SelFlow, Shape, Ink, Slide, Wire, WireEnd, WorkflowSet, WorkflowStep, WorkspaceText, LostText } from "./types";
 import type { StructureMap } from "../chem/structureMaps";
 import { createModelSlice } from "./slices/modelSlice";
 import { createSelectionSlice } from "./slices/selectionSlice";
 import { oneSelection } from "./oneSelection";
+import { superposedAsOne } from "./superposedAsOne";
 import { markOfKey } from "../utils/markPlaces";
+import { selectionFollowed } from "../utils/selection";
 import { createHoverSlice } from "./slices/hoverSlice";
 import { createInteractionSlice, ended as noStroke, noMoveDrag } from "./slices/interactionSlice";
 import { createUiSlice } from "./slices/uiSlice";
@@ -96,25 +98,6 @@ function mirrorOf(doc: WorkspaceDocument, recordsShown: Readonly<Record<number, 
     cycles: doc.cycles ?? NO_CYCLES,
     conversations: doc.conversations ?? NO_CONVERSATIONS,
   };
-}
-
-/**
- * The atoms and bonds selected, kept to those the drawing still has: an undo
- * that takes back what was pasted, say, takes it out of the selection too -
- * else nothing would be seen selected and the keys and the menu would still
- * act on a selection.
- */
-function drawingHeld(sel: Sel, model: Pick<Model, "atoms" | "bonds">): Sel {
-  if (!sel.atoms.size && !sel.bonds.size) return sel;
-  // (counted, not gathered: this runs at every frame of a move of what is selected)
-  let heldAtoms = 0;
-  let heldBonds = 0;
-  for (const a of model.atoms) if (sel.atoms.has(a.id)) heldAtoms++;
-  for (const b of model.bonds) if (sel.bonds.has(b.id)) heldBonds++;
-  if (heldAtoms === sel.atoms.size && heldBonds === sel.bonds.size) return sel;
-  const atoms = new Set(model.atoms.map((a) => a.id));
-  const bonds = new Set(model.bonds.map((b) => b.id));
-  return { atoms: new Set([...sel.atoms].filter((id) => atoms.has(id))), bonds: new Set([...sel.bonds].filter((id) => bonds.has(id))) };
 }
 
 /** The sets, steps and wires selected, kept to those the document still has. */
@@ -248,6 +231,7 @@ export function connectStoreToDocument(
   doc: DocumentStore<WorkspaceDocument>,
 ): () => void {
   let was = doc.getState();
+  const follow = selectionFollowed();
   const sync = () =>
     store.setState((prev) => {
       const now = doc.getState();
@@ -270,7 +254,8 @@ export function connectStoreToDocument(
         leaving,
         ...(appeared !== prev.appeared ? { appeared } : {}),
         ...heldOf(prev, mirrored.molecules3d),
-        sel: drawingHeld(prev.sel, mirrored.model),
+        // (a structure selected whole is so still, with what an edit, an undo or a redo - the person's or a conversation's - draws on it; not where a file is opened)
+        sel: follow(prev.model, prev.sel, mirrored.model, change === "edit" || change === "travel"),
         selAnchor: prev.selAnchor != null && !mirrored.model.atoms.some((a) => a.id === prev.selAnchor) ? null : prev.selAnchor,
         ...hoversHeld(prev, mirrored, doc.travelled()),
         // (a bond or a chain being drawn out of an atom, or an atom being dragged, that an undo
@@ -372,8 +357,8 @@ function trialOf(doc: DocumentStore<WorkspaceDocument>, view: View3D): Trial {
 export function createEditorStore(
   doc: DocumentStore<WorkspaceDocument>,
 ): EditorStore {
-  // (one selection on the page, whatever changes it: ./oneSelection)
-  const store = create<EditorState>()(oneSelection((set, get) => ({
+  // (one selection on the page, whatever changes it: ./oneSelection; and structures laid on each other standing as one: ./superposedAsOne)
+  const store = create<EditorState>()(superposedAsOne(oneSelection((set, get) => ({
     // Document state, mirrored. Never written directly: the slices edit the
     // document and the subscription below brings the change back here.
     ...mirrorOf(doc.getState(), NO_RECORDS),
@@ -393,7 +378,9 @@ export function createEditorStore(
     pdfFlight: null,
     pdfSel: null,
     pdfFind: null,
+    textFind: null,
     menuAsk: null,
+    exportAsk: null,
     pdfFlash: null,
     pdfWords: null,
     pdfBox: null,
@@ -468,6 +455,7 @@ export function createEditorStore(
     selPluses: new Set<number>(),
     hoveredShape: null,
     shapeDraft: null,
+    orbitalDraft: null,
     selInks: new Set<number>(),
     hoveredInk: null,
     inkMode: null,
@@ -522,6 +510,7 @@ export function createEditorStore(
     panHold: { active: false, pointerId: null },
     suppressDblClickUntil: 0,
     savedPath: null,
+    jobsSaved: new Map(),
     leftOnOpen: null,
     openedName: null,
 
@@ -542,7 +531,7 @@ export function createEditorStore(
     ...createConversationsSlice(doc, set, get, trialOf),
     ...createInksSlice(doc, set),
     ...createRecordsSlice(doc, set, get),
-  })));
+  }))));
 
   return store;
 }

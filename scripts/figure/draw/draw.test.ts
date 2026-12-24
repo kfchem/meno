@@ -118,6 +118,19 @@ describe("one bond length", () => {
   });
 });
 
+describe("the same structure twice in a row", () => {
+  it("has its wedge the same way round both times, narrow at the centre the file names", async () => {
+    // (2-methylbutane-2,3-diol: its wedge from its CH, with three bonds drawn, to the carbon with four - the narrow end is not
+    //  the one with more bonds, which is all that is left to go by where the narrow end's number is not the structure's own)
+    const diol = mol("diol", [["C", 0, 0], ["C", 1.5, 0], ["O", -0.75, 1.3], ["C", -0.75, -1.3], ["O", 3, 0], ["C", 1.5, 1.5], ["C", 1.5, -1.5]], [[1, 2, 1, 1], [1, 3], [1, 4], [2, 5], [2, 6], [2, 7]]);
+    const { svg } = await drawFigures({ figures: [{ name: "f", items: [{ file: "d.mol", keepLayout: true }, { file: "d.mol", keepLayout: true }] }] }, () => diol).then((all) => all[0]);
+    const wedges = [...svg.matchAll(/<path d="([^"]+)"/g)].map((m) => (m[1].match(/-?[\d.]+/g) ?? []).map(Number)).filter((n) => n.length >= 6);
+    expect(wedges).toHaveLength(2);
+    const [one, two] = wedges.map((n) => n.map((v, i) => (v - n[i % 2]).toFixed(3)));
+    expect(two).toEqual(one);
+  });
+});
+
 describe("keepLayout", () => {
   const points = (segs: Seg[]) => segs.flatMap((s) => [[s.x1, s.y1], [s.x2, s.y2]]);
   it("draws the file's coordinates, scaled and shifted and nothing else", async () => {

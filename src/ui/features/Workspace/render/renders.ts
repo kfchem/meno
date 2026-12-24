@@ -182,19 +182,16 @@ export function renderWords(film: boolean, frames: number | undefined, progress:
  */
 export async function shownOf(store: EditorStore, ids: readonly number[]): Promise<Shown3D[]> {
   const st = store.getState();
-  const carried = carriedOf(st);
+  const carried = carriedOf(st, ids);
   const asks = useAsks.getState().state;
   const out: Shown3D[] = [];
-  for (let i = 0; i < st.molecules3d.length; i++) {
-    const id = st.molecules3d[i].id;
-    if (!ids.includes(id)) continue;
+  for (const [i, { id, calc }] of st.molecules3d.filter((x) => ids.includes(x.id)).entries()) {
     const m = carried[i];
     const open = st.lists3d[id];
-    const list = open ? resultsOn(st.molecules3d[i].calc?.results, "list").find((r) => resultKey(r) === open.list) : undefined;
+    const list = open ? resultsOn(calc?.results, "list").find((r) => resultKey(r) === open.list) : undefined;
     const row = list && open?.row != null ? list.rows[open.row] : undefined;
     const given = <T>(v: unknown, read: (x: unknown) => T | undefined): T | undefined => {
       if (!isAsk(v)) return read(v);
-      const calc = st.molecules3d[i].calc;
       if (!calc || asks[askKey(calc.source, list?.from, v.ask)] !== "given") return undefined;
       return read(givenValue(calc.source, list?.from, v.ask));
     };

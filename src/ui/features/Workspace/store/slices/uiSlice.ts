@@ -47,8 +47,8 @@ export function createUiSlice(
     setShownMarks: (marks: EditorState["shownMarks"]) => {
       if (get().shownMarks !== marks) set({ shownMarks: marks });
     },
-    markSavedAs: (path: string, written?: WorkspaceDocument) => {
-      set((prev: EditorState) => ({ ...prev, savedPath: path }));
+    markSavedAs: (path: string, written?: WorkspaceDocument, jobsSaved: EditorState["jobsSaved"] = new Map()) => {
+      set((prev: EditorState) => ({ ...prev, savedPath: path, jobsSaved }));
       doc.markSaved(written);
     },
     writing: () => doc.getState(),
@@ -157,7 +157,7 @@ export function createUiSlice(
         }, d);
         // (the labels inside the Haworth ring an atom labelled belongs to, set clear of each other and of the ring's bonds, in the
         //  same step: projections/haworthLabels)
-        const steps = haworthLabelsStepped(labelled.model, editorLayoutOptions(styleOf(labelled.style)), new Set(ids));
+        const steps = haworthLabelsStepped(labelled.model, editorLayoutOptions(styleOf(labelled.style), { ownCuts: false }), new Set(ids));
         // (and each label's bond inside the ring stops close to it, so that its stem shows as the figures draw it)
         const close = haworthStemsClose(labelled.model);
         return steps.length || close.length ? ops.placeAtoms(labelled, steps, close) : labelled;
@@ -358,7 +358,7 @@ export function createUiSlice(
 
     toggleRing: (key: string) => {
       doc.edit("change aromatic circle", (d) =>
-        ops.setRingEnabled(d, key, !d.aromaticRings[key]),
+        ops.ringToggled(d, key),
       );
     },
 

@@ -7,9 +7,13 @@
  * What cannot be read for certain is not guessed at silently: it is read
  * the likeliest way, and said (`unsure`).
  */
-import { shapeLetters, sureEnough, type GlyphShape, type ShapeLetter } from "./glyphs";
-import { chargeMarks, withoutMarks } from "./charges";
+import { areaOf, shapeLetters, sureEnough, type GlyphShape, type ShapeLetter } from "./glyphs";
+import { chargeMarks, circledSigns, withoutMarks } from "./charges";
+import { withCurves, withoutCharts } from "./charts";
+import { endingNear } from "./near";
+import { bandsOf, withRounds } from "./rounds";
 import { ELEMENTS } from "../chem/elements";
+import { isotopeMass } from "../chem/isotopes";
 import { abbreviationStructure, VARIABLE_NAMES } from "../chem/abbreviations";
 import { narrowestBox, shapesOf, type Blob, type Box, type Curve, type FigureDrawn, type FigureLetter, type Point, type Shapes, type Stroke, type Wedge } from "./drawn";
 
@@ -23,9 +27,15 @@ export type ReadAtom = {
   y: number;
   label?: string;
   alts?: string[];
+  /** Those of `alts` as near to the shapes as `label` is: which of them was drawn cannot be told. */
+  near?: string[];
+  /** Its label read from shapes, not written as text. */
+  shaped?: true;
   /** Read as an element, with its charge, rather than a label as drawn: as a picture's reader gives it. */
   el?: string;
   charge?: number;
+  /** Its mass number, where `el` says its element: a D written out of a label (lib/figure/structure `deuteriumRead`). */
+  isotope?: number;
   /** A charge drawn by it in a ring (lib/figure/charges), beside what its label says. */
   marked?: number;
   /** A radical's dots drawn by it: one, or two for a pair. */
@@ -49,6 +59,8 @@ export type ReadBond = {
   /** In a ring drawn with a circle in it: its order is the ring's to work out. */
   aromatic?: true;
   bold?: boolean;
+  /** How it is drawn beside the thinnest lines it hangs together with: as a bold bond is, so and in a colour none of those has, or far thicker, as a bar or a frame's side (`BAR_TIMES`). */
+  thicker?: "bold" | "coloured" | "far";
   unsure?: string[];
   /** A bond one of a repeat unit's brackets crosses, by the number of its pair of brackets (`ReadAtom.repeat`). */
   repeat?: { group: number };
@@ -59,7 +71,7 @@ export type ReadBond = {
 /** A figure read: its atoms and bonds, how long its bonds are drawn, in points, and the letters in it not read as labels. */
 /** A figure read: its atoms and bonds, how long its bonds are drawn, the letters no atom took - and the cells of a table drawn in it (`tableLines`), where one is. */
 /** `left.lines`, `left.triples`: lone single and triple lines about a bond long, not read as ethane or ethyne (`withoutStrays`); `left.marks`: the pieces and words drawn over its pictures, left out (lib/figure/scheme `marksOver`). */
-export type FigureRead = { atoms: ReadAtom[]; bonds: ReadBond[]; bond: number; left: { letters: FigureLetter[]; lines?: number; triples?: number; marks?: number }; table?: Box[] };
+export type FigureRead = { atoms: ReadAtom[]; bonds: ReadBond[]; bond: number; left: { letters: FigureLetter[]; lines?: number; triples?: number; marks?: number; charts?: number }; table?: Box[] };
 
 const dist = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y);
 const len = (s: { a: Point; b: Point }) => dist(s.a, s.b);
@@ -91,7 +103,7 @@ export function bondLength(lengths: readonly number[], least = 0): number {
 }
 
 /** A bond as drawn, before its ends are atoms: its ends, what kind it is, and how sure. */
-type Drawn = { a: Point; b: Point; order: 1 | 2 | 3; stereo?: "up" | "down" | "wavy"; either?: true; bold?: boolean; unsure?: string[] };
+type Drawn = { a: Point; b: Point; order: 1 | 2 | 3; stereo?: "up" | "down" | "wavy"; either?: true; bold?: boolean; line?: Stroke; unsure?: string[] };
 
 /**
  * Hashes: three or more short strokes side by side, each across the line
@@ -100,9 +112,12 @@ type Drawn = { a: Point; b: Point; order: 1 | 2 | 3; stereo?: "up" | "down" | "w
  * told by the strokes.
  */
 // (a hash's first strokes, at its narrow end, may be dots: no way of their own - a small filled
-// shape not twice as long as wide; a line stroked has its path's way, however short, unless it is
+// shape hardly longer than wide; a line stroked has its path's way, however short, unless it is
 // next to nothing long - a dot drawn as a line's round ends)
-const dotOf = (s: Stroke, filled: ReadonlySet<Stroke>) => len(s) < (filled.has(s) ? 2 : 0.5) * s.w;
+const dotOf = (s: Stroke, filled: ReadonlySet<Stroke>) => len(s) < (filled.has(s) ? 1.3 : 0.5) * s.w;
+
+/** How many times as thick as most of a hash's lines one is, at the least, to be no line of it. */
+const FAR_THICKER = 3;
 
 /** Two short strokes side by side as a hash's are: one way (or one a dot), near, the step from one to the next across them. */
 function sideBySide(s: Stroke, t: Stroke, bond: number, filled: ReadonlySet<Stroke>): boolean {
@@ -130,6 +145,7 @@ function hashesOf(short: Stroke[], bond: number, filled: ReadonlySet<Stroke>): {
   // (each in turn - those a group let go again at the end, to group anew)
   const queue = [...short];
   const letGo = new Set<Stroke>();
+  const heavy = new Set<Stroke>();
   for (let q = 0; q < queue.length; q++) {
     const s = queue[q];
     if (!left.has(s)) continue;
@@ -143,6 +159,16 @@ function hashesOf(short: Stroke[], bond: number, filled: ReadonlySet<Stroke>): {
         }
       }
     }
+    // (a hash's lines are of one thickness: one far thicker than most of them - of a curve of short lines laid by it - is another's,
+    // let go, to be grouped anew once)
+    const widths = group.filter((g) => !dot_(g) && g.w > 1e-3 * bond).map((g) => g.w).sort((x, y) => x - y);
+    const usual = widths[Math.floor((widths.length - 1) / 2)] ?? 0;
+    for (const g of group.filter((g) => widths.length >= 3 && g.w > FAR_THICKER * usual)) {
+      group.splice(group.indexOf(g), 1);
+      left.add(g);
+      if (!heavy.has(g)) queue.push(g);
+      heavy.add(g);
+    }
     // (its lines all one way, as thick as the rest: lines another way, reached through a dot - two hashes meeting at
     // an atom, joined by its joints' dots - are another's, let go)
     const widest = Math.max(0, ...group.filter((g) => !dot_(g)).map((g) => g.w));
@@ -150,18 +176,35 @@ function hashesOf(short: Stroke[], bond: number, filled: ReadonlySet<Stroke>): {
     const oneWay = (g: Stroke, h: Stroke) => Math.abs(cross(unit(g.a, g.b), unit(h.a, h.b))) < Math.sin((15 * Math.PI) / 180);
     const most = ways.reduce<Stroke | null>((p, g) => (!p || ways.filter((h) => oneWay(g, h)).length > ways.filter((h) => oneWay(p, h)).length ? g : p), null);
     if (most && ways.filter((h) => oneWay(most, h)).length * 2 > ways.length) {
-      for (const g of ways) {
-        if (oneWay(most, g)) continue;
+      const release = (g: Stroke) => {
         group.splice(group.indexOf(g), 1);
         left.add(g);
         queue.push(g);
         letGo.add(g);
+      };
+      const others = ways.filter((g) => !oneWay(most, g));
+      others.forEach(release);
+      // (and with them the dot they start from, past this one's wide end: a hash has its dots at its narrow end)
+      const own = group.filter((g) => !dot_(g));
+      if (others.length && own.length >= 2) {
+        const [narrow, wide] = [own.reduce((p, g) => (len(g) < len(p) ? g : p)), own.reduce((p, g) => (len(g) > len(p) ? g : p))].map((g) => mid(g.a, g.b));
+        const past = (g: Stroke) => dot(unit(narrow, wide), { x: mid(g.a, g.b).x - wide.x, y: mid(g.a, g.b).y - wide.y }) > 0;
+        const [short, long] = [Math.min(...own.map(len)), Math.max(...own.map(len))];
+        if (long > 1.25 * short) group.filter((g) => dot_(g) && past(g)).forEach(release);
       }
     }
     // (three at the least, one a line of some width: the dots of joints by a bond's end and a sliver of nothing - a
     // C=O's joints - are none)
     // (lines let go by another hash - its first dot kept there - may be two)
-    if (group.length < (group.every((g) => letGo.has(g)) ? 2 : 3) || !group.some((g) => !dot_(g) && g.w > 1e-3 * bond)) {
+    // (nor two lines with a joint's dot or sliver between them: a double bond's, set wide, at its atom)
+    const longestOf = Math.max(...group.map(len));
+    const pair = group.filter((g) => len(g) > 0.3 * longestOf);
+    const parted = pair.length === 2 && group.some((g) => {
+      const [p, q, m] = [pair[0], pair[1], g].map((t) => mid(t.a, t.b));
+      const t = dot(unit(p, q), { x: m.x - p.x, y: m.y - p.y }) / dist(p, q);
+      return !pair.includes(g) && t > 0.2 && t < 0.8;
+    });
+    if (parted || group.length < (group.every((g) => letGo.has(g)) ? 2 : 3) || !group.some((g) => !dot_(g) && g.w > 1e-3 * bond)) {
       for (const t of group) if (t !== s) left.add(t);
       continue;
     }
@@ -198,7 +241,7 @@ function hashesOf(short: Stroke[], bond: number, filled: ReadonlySet<Stroke>): {
     if (l0 > l1 * 1.25) [a, b] = [b, a];
     const either = l1 <= l0 * 1.25 && l0 <= l1 * 1.25;
     for (const o of order) used.add(o.g);
-    hashes.push({ a, b, order: 1, stereo: "down", ...(either ? { either: true } : {}) });
+    hashes.push({ a, b, order: 1, stereo: "down", ...(either ? { either: true } : {}), line: r0.g });
     groups.push(order.map((o) => o.g));
   }
   return { hashes, used, groups };
@@ -206,6 +249,8 @@ function hashesOf(short: Stroke[], bond: number, filled: ReadonlySet<Stroke>): {
 
 /** How long a hash may be, in bonds, before it is looked at as two drawn end to end: a hash is one bond, drawn no longer than the rest. */
 const HASH_LONGEST = 1.4;
+/** How long the part of a hash before the bond that cuts it is at most, in the figure's bonds: a hash as long as a bond ends at an atom of its own. */
+const CUT_HASH = 0.75;
 
 /**
  * Two hashes drawn end to end at an atom - the one's wide end where the next one's narrow end starts, their bars near enough one way
@@ -276,15 +321,59 @@ export function barBond(shapes: Shapes, letters: readonly FigureLetter[] = []): 
  */
 const BAND = 1.2;
 
+/** Shapes without the copies of a line, a wedge, a curve or a filled shape drawn again on itself: the same ink, seen once. */
+function withoutCopies(shapes: Shapes): Shapes {
+  const once = <T extends object>(all: T[], pts: (t: T) => Point[], of: (t: T) => string | null): T[] => {
+    const seen = new Set<string>();
+    const kept = all.filter((t) => {
+      const rest = of(t);
+      if (rest === null) return true;
+      const key = `${rest} ${pts(t).map((p) => `${p.x.toFixed(3)},${p.y.toFixed(3)}`).join(" ")}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    return kept.length < all.length ? kept : all;
+  };
+  const ways = (a: Point, b: Point) => (a.x < b.x || (a.x === b.x && a.y <= b.y) ? [a, b] : [b, a]);
+  const strokes = once(shapes.strokes, (s) => ways(s.a, s.b), (s) => (s.outline || s.chain != null ? null : `${s.w.toFixed(3)} ${s.ink ?? ""} ${s.dash ?? ""}`));
+  const wedges = once(shapes.wedges, (w) => [w.tip, w.base], (w) => `${w.w.toFixed(3)} ${w.ink ?? ""}`);
+  const curves = once(shapes.curves, (c) => c.pts, (c) => `${c.closed} ${c.ink ?? ""}`);
+  const blobs = once(shapes.blobs, (b) => b.pts, (b) => (b.chain != null ? null : `${b.parts.length} ${b.ink ?? ""}`));
+  return strokes === shapes.strokes && wedges === shapes.wedges && curves === shapes.curves && blobs === shapes.blobs ? shapes : { ...shapes, strokes, wedges, curves, blobs };
+}
+
+/** How wide the disc over a line's end is at most, in the line's widths: its round end, or a joint. */
+const JOINT_DISC = 1.3;
+
+/** Shapes without the discs drawn over the ends of lines, round ends and joints: no dots, and no part of a hash that begins there. */
+function withoutJoints(shapes: Shapes): Shapes {
+  const widest = shapes.strokes.reduce((m, s) => Math.max(m, s.w), 0);
+  const near = endingNear(shapes.strokes, (s) => [s.a, s.b], 0.3 * widest);
+  const joint = (b: Blob) => {
+    const [w, h] = [b.box[2] - b.box[0], b.box[3] - b.box[1]];
+    if (Math.max(w, h) > JOINT_DISC * widest || Math.min(w, h) < 0.8 * Math.max(w, h) || b.parts.length > 1 || !(b.curved || b.pts.length >= 8)) return false;
+    const at = centre(b.box);
+    return near(at).some((s) => Math.max(w, h) <= JOINT_DISC * s.w && Math.min(dist(s.a, at), dist(s.b, at)) < 0.3 * s.w);
+  };
+  const blobs = shapes.blobs.filter((b) => !joint(b));
+  return blobs.length < shapes.blobs.length ? { ...shapes, blobs } : shapes;
+}
+
 /**
  * Shapes with their chains of bars told by `barBond`: kept as bonds, or given up (`outlineChains`); and without the lines drawn as bands
- * (`BAND`), wider than the figure's usual letter size allows a bond's - by its letters, where it has any.
+ * (`BAND`), wider than the figure's usual letter size allows a bond's - by its letters, where it has any -, what is drawn again on
+ * itself (`withoutCopies`), the discs over lines' ends (`withoutJoints`) and a chart's lines (`withoutCharts`), and with its curves and circles drawn in pieces each one curve (`withCurves`,
+ * `withRounds`).
  */
 export function sizedOutlines(shapes: Shapes, letters: readonly FigureLetter[] = []): Shapes {
   const sizes = letters.map((l) => l.size).sort((a, b) => a - b);
   const usual = sizes.length ? sizes[Math.floor(sizes.length / 2)] : 0;
-  const lined = usual ? { ...shapes, strokes: shapes.strokes.filter((s) => s.w <= BAND * usual) } : shapes;
-  return outlineChains(lined, barBond(lined, letters));
+  const ends = withoutJoints(withoutCopies(shapes));
+  const lined = usual ? { ...ends, strokes: ends.strokes.filter((s) => s.w <= BAND * usual) } : ends;
+  const { shapes: drawn, charts } = withoutCharts(outlineChains(lined, barBond(lined, letters)), letters);
+  const curved = withCurves(drawn);
+  return { ...withRounds(curved, (s) => bondOf(s, letters), jointPieces(curved), letters), ...(charts ? { charts } : {}) };
 }
 
 /**
@@ -447,7 +536,7 @@ function multiples(lines: Stroke[], bond: number, bold: (s: Stroke) => boolean =
       const p1 = { x: s0.a.x + u.x * hi, y: s0.a.y + u.y * hi };
       ends = [f(p0), f(p1)];
     }
-    bonds.push({ a: ends[0], b: ends[1], order: group.length as 2 | 3, ...(group.some(bold) ? { bold: true } : {}) });
+    bonds.push({ a: ends[0], b: ends[1], order: group.length as 2 | 3, ...(group.some(bold) ? { bold: true } : {}), line: group.reduce((p, q) => (q.w > p.w ? q : p)) });
   }
   return { bonds, used };
 }
@@ -485,6 +574,46 @@ const THIN_MARK = 0.16;
 
 /** How many times the thin lines' width a line is, at the least, to be bold: a perspective drawing's near edge is a little over twice it. */
 const BOLD_TIMES = 1.8;
+/** How many times the thin lines' width a line is, at the least, to be thicker than a bold bond is drawn: that is three times and a half at the most. */
+const BAR_TIMES = 3.8;
+
+/**
+ * Says of each bond drawn thicker than others how much (`ReadBond.thicker`), for it may be a bar beside the structure: by the thinnest line it hangs
+ * together with - a chart's bars may be more than the bonds - or, where all of those are as thick, by the thinnest of another part of two bonds or
+ * more. (A rule or an arrow's thin line elsewhere on the page tells nothing of a structure drawn in thicker lines.) `lines`: what each was
+ * drawn with; `all`: every line read as a bond's, where no other part has a thinner one; `wedges`: the figure's, whose colour is the bonds' where
+ * no line is thinner - a frame round a molecule of wedges alone.
+ */
+function tellThicker(atoms: number, bonds: readonly ReadBond[], lines: ReadonlyMap<ReadBond, Stroke>, all: readonly Stroke[], wedges: readonly Wedge[], bond: number): void {
+  const root = Array.from({ length: atoms }, (_, i) => i);
+  const top = (i: number): number => (root[i] === i ? i : (root[i] = top(root[i])));
+  for (const b of bonds) root[top(b.a)] = top(b.b);
+  const parts = new Map<number, ReadBond[]>();
+  for (const b of bonds) parts.set(top(b.a), [...(parts.get(top(b.a)) ?? []), b]);
+  const drawn = (of: readonly ReadBond[]) => of.flatMap((b) => lines.get(b) ?? []);
+  const least = (of: readonly Stroke[]) => of.reduce((m, s) => Math.min(m, s.w), Infinity);
+  const others = [...parts.values()].flatMap((of) => (of.length > 1 ? drawn(of) : []));
+  const elsewhere = others.some((s) => s.w > BOLD_TIMES * least(others)) ? others : all;
+  for (const of of parts.values()) {
+    const own = drawn(of);
+    const alone = !own.some((s) => s.w > BOLD_TIMES * least(own));
+    const by = alone ? elsewhere : own;
+    const thinnest = least(by);
+    const inks = new Set(by.filter((s) => s.w <= BOLD_TIMES * thinnest).map((s) => s.ink));
+    for (const b of of) {
+      const s = lines.get(b);
+      // (a hashed bond's lines are as thick as they are: they tell how thick a line is here, and it is no bar)
+      if (!s || b.stereo === "down") continue;
+      if (s.w <= BOLD_TIMES * thinnest) {
+        if (s.w > 0.12 * bond && wedges.length && !wedges.some((w) => w.ink === s.ink)) b.thicker = "far";
+        continue;
+      }
+      const coloured = !inks.has(s.ink);
+      if (s.w > BAR_TIMES * thinnest || (coloured && alone)) b.thicker = "far";
+      else if (s.w > 0.12 * bond) b.thicker = coloured ? "coloured" : "bold";
+    }
+  }
+}
 
 const SYMBOLS = new Set(ELEMENTS.map((e) => e.symbol));
 /** Whether a label is an element's symbol alone, with its H and charge (N, OH, Cl-): no group's name (Me is one). */
@@ -547,6 +676,15 @@ export type LabelReads = (label: string) => boolean;
 /** How far a letter is raised, in the label's letter size, at the least, to be set high - a charge, a mass number, an atom's number: labelText's own constant. */
 const HIGH = 0.25;
 
+/** The digits set high, 0 to 9: a mass number inside a label as it is typed. */
+export const SUPERSCRIPTS = "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079";
+
+/** What an atom says whose D was read from a 2 set high after another letter. */
+export const HEAVY_OR_NUMBER = "The small 2 set high before its H is read as deuterium's mass number: it may be the number of the atom before it.";
+
+/** What a D says whose bond is drawn its full length and stops short of it, as one to a carbon with a letter beside it is. */
+export const D_PAST_BOND = "Its bond is drawn its full length and ends before it: read as deuterium, it may be a letter beside a carbon.";
+
 /** A run of small digits beside a label that may be an atom's number: its places in `w.letters`, and whether it is set clearly high. */
 type Run = { from: number; to: number; high: boolean };
 
@@ -604,27 +742,33 @@ function runsOf(w: Word, base: number): Run[] {
  * with it and reads without it (`reads`: no reader given, none is taken for
  * a locant - a count is kept); `taken` says the label was cut so, for the
  * atom to be marked - a place cannot tell a count from an atom's number.
+ * A mass number inside a label is never let run into a count (`massesOf`):
+ * a 2 before an H is written D, as deuterium is typed (OD, not the
+ * O2H of a hydroperoxide), any other keeps its digits set high; `heavy`
+ * says a D was read from a 2 after another letter, where it may as well be
+ * that atom's number.
  */
-export function labelParts(w: Word, reads: LabelReads = () => true): { text: string; taken: boolean } {
+export function labelParts(w: Word, reads: LabelReads = () => true): { text: string; taken: boolean; heavy?: true } {
   const main = w.letters.filter((l) => l.size >= 0.85 * w.size);
   const base = main.length ? main.map((l) => l.at?.[1] ?? l.box[3]).sort((a, b) => a - b)[Math.floor(main.length / 2)] : 0;
   const left = new Set<number>();
   const runs = runsOf(w, base);
   const places = (r: Run) => Array.from({ length: r.to - r.from + 1 }, (_, k) => r.from + k);
   for (const r of runs) if (r.high) for (const k of places(r)) left.add(k);
-  // (the others one at a time, as the label stands)
+  // (the others one at a time, as the label stands; one atom holds no ten hydrogens: the 7 of a CH3 numbered 7 is no part of its count, CH37)
+  const stands = (t: string) => reads(t) && !/^[A-Z][a-z]?H\d{2,}$/.test(t);
   let taken = false;
   for (const r of runs) {
     if (r.high) continue;
     const without = new Set([...left, ...places(r)]);
     // (an N2 or N2+ is read by its bonds, not by its letters or its place: a diazo or diazonium group where they say so, else an N and its number - `diazoRead`, ./structure)
     if (/^N2\+?$/.test(typed(w, base, left))) continue;
-    if (!reads(typed(w, base, left)) && reads(typed(w, base, without))) {
+    if (!stands(typed(w, base, left)) && stands(typed(w, base, without))) {
       for (const k of places(r)) left.add(k);
       taken = true;
     }
   }
-  return { text: typed(w, base, left), taken };
+  return { text: typed(w, base, left), taken, ...(massesOf(w, base, left).some((m) => m.deuterium && !m.first) ? { heavy: true as const } : {}) };
 }
 
 /** A word as a label is typed (`labelParts`). */
@@ -632,12 +776,50 @@ export function labelText(w: Word, reads: LabelReads = () => true): string {
   return labelParts(w, reads).text;
 }
 
+/** A mass number set high in a label: its digits' places in `w.letters`, whether it is a 2 before an H, and whether it comes before the label's first letter. */
+type Mass = { from: number; to: number; deuterium: boolean; first: boolean };
+
+/**
+ * The mass numbers of a label, those at `left` out: a run of small digits set clearly high with a letter of the label's own size, or a bracket,
+ * right after it. Not a variable's number (the 1 of an R1O), nor one with a charge's small sign after it (Ca2+).
+ */
+function massesOf(w: Word, base: number, left: ReadonlySet<number>): Mass[] {
+  const small = (l: FigureLetter) => l.size < 0.85 * w.size;
+  const digit = (k: number) => {
+    const l = w.letters[k];
+    return !!l && !left.has(k) && small(l) && /^\d$/.test(l.c) && (l.at?.[1] ?? l.box[3]) < base - HIGH * w.size;
+  };
+  const out: Mass[] = [];
+  for (let i = 0; i < w.letters.length; i++) {
+    if (!digit(i)) continue;
+    let j = i;
+    while (digit(j + 1)) j++;
+    const next = w.letters[j + 1];
+    const before = w.letters.slice(0, i).filter((l) => !small(l)).map((l) => l.c).join("");
+    const name = /[A-Z][a-z]*$/.exec(before.replace(/['\u2032\u2033]+$/, ""))?.[0];
+    if (next && !small(next) && !(name && VARIABLE_NAMES.has(name))) {
+      const alone = !/[a-z]/.test(w.letters[j + 2]?.c ?? "");
+      out.push({ from: i, to: j, deuterium: i === j && w.letters[i].c === "2" && next.c === "H" && alone, first: !/[A-Za-z]/.test(before) });
+    }
+    i = j;
+  }
+  return out;
+}
+
 /** A word's letters as a label is typed, those at `left` out (`labelText`). */
 function typed(w: Word, base: number, left: ReadonlySet<number>): string {
   let lead = true;
+  const masses = massesOf(w, base, left);
   return w.letters
     .map((l, k) => {
       if (left.has(k)) return "";
+      // (a mass number: a 2 and its H are the D typed for them; one inside the label set high still, never a count)
+      const mass = masses.find((m) => k >= m.from && k <= m.to + (m.deuterium ? 1 : 0));
+      if (mass?.deuterium) {
+        lead = false;
+        return k === mass.from ? "D" : "";
+      }
+      if (mass && !mass.first) return SUPERSCRIPTS[Number(l.c)];
       // (a letter the PDF gives no character for - a control code - drawn flat, more than twice as wide as tall, is a minus: a
       // hyphen printed so by WebKit)
       const code = l.c.length === 1 ? l.c.charCodeAt(0) : -1;
@@ -656,18 +838,115 @@ function typed(w: Word, base: number, left: ReadonlySet<number>): string {
     .replace(/\^/g, "");
 }
 
+/** What two labels say with small digits set as close to the one as to the other. */
+export const MASS_OR_NUMBER = "The small number beside it stands as close to the next label: it may be that atom's mass number.";
+
+/**
+ * Two labels set close, the second with its mass number - the 13C and the 15N of a labelled amide - share a line of small digits: those at the
+ * first one's end are the second's where they stand clearly high before its first letter, nearer to it than to the letter before them, and
+ * its element has an isotope of that mass. Not a count the first one reads with (CH2 beside an H). As near to both, the first with no mass
+ * number of its own: left as they are, and said. Digits that stand low before a label's first letter are no part of it (`labelParts`): the
+ * other's, where they stand so before its first letter - a 13CH2 right under an HO.
+ */
+function massesToTheirLetters(words: Word[], reads: LabelReads): void {
+  const [left, right] = [(l: FigureLetter) => l.loose?.[0] ?? l.box[0], (l: FigureLetter) => l.loose?.[2] ?? l.box[2]];
+  const line = (l: FigureLetter) => l.at?.[1] ?? l.box[3];
+  const joined = new Set<Word>();
+  // (a run of digits whose first ones stand right under the first label's last letter is two words, each a part of it: a 13C under an OH)
+  const before = (l: FigureLetter) =>
+    words.find((v) => {
+      const m = v.letters[v.letters.length - 1];
+      return !joined.has(v) && v.letters.every((d) => /^\d$/.test(d.c)) && m.size > 0.9 * l.size && m.size < 1.1 * l.size && Math.abs(line(m) - line(l)) < 0.1 * l.size && Math.abs(left(l) - right(m)) < 0.15 * l.size;
+    });
+  // (the label whose first letter these digits stand high before, and whether its element has an isotope of that mass)
+  const next = (last: FigureLetter, i: number) =>
+    words.findIndex((v, j) => {
+      const l = v.letters[0];
+      const raised = line(l) - line(last);
+      return j !== i && /[A-Z]/.test(l.c) && l.size > last.size / 0.85 && Math.abs(left(l) - right(last)) < 0.15 * l.size && raised > HIGH * l.size && raised < 0.8 * l.size;
+    });
+  const isotope = (k: number, digits: readonly FigureLetter[]) =>
+    isotopeMass(/^[A-Z][a-z]?/.exec(words[k].letters.map((l) => l.c).join(""))?.[0] ?? "", Number(digits.map((l) => l.c).join(""))) != null;
+  const give = (i: number, rest: FigureLetter[], k: number, digits: readonly FigureLetter[]) => {
+    const [w, v] = [words[i], words[k]];
+    words[i] = { ...w, letters: rest, box: boxOfBoxes(rest.map((l) => l.box)), size: Math.max(...rest.map((l) => l.size)) };
+    words[k] = { ...v, letters: [...digits, ...v.letters], box: boxOfBoxes([...digits, ...v.letters].map((l) => l.box)) };
+  };
+  words.forEach((w, i) => {
+    const to = w.letters.findIndex((l) => !(/^\d$/.test(l.c) && l.size < 0.85 * w.size));
+    if (to < 1 || to > 3) return;
+    const digits = w.letters.slice(0, to);
+    const k = next(digits[to - 1], i);
+    if (k >= 0 && isotope(k, digits)) give(i, w.letters.slice(to), k, digits);
+  });
+  words.forEach((w, i) => {
+    let from = w.letters.length;
+    while (from > 0 && /^\d$/.test(w.letters[from - 1].c) && w.letters[from - 1].size < 0.85 * w.size) from--;
+    const digits = w.letters.slice(from);
+    if (!from || !digits.length) return;
+    const more = before(digits[0]);
+    if (more) digits.unshift(...more.letters);
+    if (digits.length > 3) return;
+    const [first, last] = [digits[0], digits[digits.length - 1]];
+    const k = next(last, i);
+    if (k < 0) return;
+    const rest = w.letters.slice(0, from);
+    const own = Math.max(...rest.map((l) => l.size));
+    const low = line(first) - line(rest[rest.length - 1]) > -HIGH * own;
+    // (a count the first label reads with, every digit of it: of an HO's "13" the 1 alone would be left out, and an OH3 read)
+    const written = labelText(w, reads);
+    const kept = !more && written.replace(/\D/g, "").length >= w.letters.filter((l) => /\d/.test(l.c)).length;
+    if (!isotope(k, digits) || (low && kept && reads(written))) return;
+    const [toNext, toLast] = [Math.abs(left(words[k].letters[0]) - right(last)), Math.abs(left(first) - right(rest[rest.length - 1]))];
+    const nearer = toLast - toNext;
+    // (as near to both: the second one's where the first has a mass number of its own before its letter, the 13C of a 13C beside a 15N)
+    const symbol = rest.map((l) => /[A-Z]/.test(l.c)).lastIndexOf(true);
+    const massed = symbol > 0 && /\d/.test(rest[symbol - 1].c) && line(rest[symbol]) - line(rest[symbol - 1]) > HIGH * own;
+    if (nearer < (massed ? -0.03 : 0.03) * own) {
+      if (nearer > -0.03 * own) words[i] = { ...w, cut: MASS_OR_NUMBER };
+      return;
+    }
+    give(i, rest, k, digits);
+    if (more) joined.add(more);
+  });
+  if (joined.size) words.splice(0, words.length, ...words.filter((w) => !joined.has(w)));
+}
+
 function boxOfBoxes(bs: readonly Box[]): Box {
   return bs.reduce((p, b) => [Math.min(p[0], b[0]), Math.min(p[1], b[1]), Math.max(p[2], b[2]), Math.max(p[3], b[3])]);
 }
+
+/** How much of its box a round dot fills at the least. */
+const DISC = 0.65;
+
+/** How little less like a letter's shape its next reading is, at most, for the two not to be told apart. */
+const TIE = 0.03;
+/** The letters no taller than an x. */
+const LOW = /[acemnorsuvwxz]/;
+/**
+ * Letters drawn far less often than others of their shapes: a deuterium than an O; an osmium than a sulfonyl's S by its O, a cobalt than a carbonyl's O;
+ * a carbon with an iodine than a chlorine; a lead than a phenyl, a moscovium than a methyl, a phosphorus with a fluorine than a propyl. (`^`: at the
+ * label's beginning - a sO there is an Os turned round, after a T it is a tosylate's.)
+ */
+const RARER = [["D", "O"], ["Os", "OS"], ["^sO", "^SO"], ["Co", "CO"], ["oC", "OC"], ["CI", "Cl"], ["Pb", "Ph"], ["Mc", "Me"], ["PF", "Pr"]] as const;
+/** Whether a word's letter by its place, taken as `c`, is one of those, and taken as `than` the commoner one: by the letters beside it, its counts aside. */
+const rarer = (w: Word, i: number, c: string, than: string) => {
+  const letters = w.letters.filter((l, j) => j === i || !/\d/.test(l.c));
+  const at = letters.indexOf(w.letters[i]);
+  return RARER.some(([rare, common]) => {
+    const k = [...rare].findIndex((q, j) => q !== common[j]);
+    return rare[k] === c && common[k] === than && [...rare].every((q, j) => j === k || (letters[at - k + j]?.c ?? "^") === q);
+  });
+};
 
 /**
  * A word as an atom's label: as it is written, and - its letters drawn as
  * shapes - what else it might read as, one or two letters read as the
  * next likeliest; unsure where one of them matched its letter weakly.
  */
-function labelOf(w: Word, reads: LabelReads = () => true): Pick<ReadAtom, "label" | "alts" | "unsure"> {
-  const { text: label, taken } = labelParts(w, reads);
-  const said = w.cut ? [w.cut] : [];
+function labelOf(w: Word, reads: LabelReads = () => true): Pick<ReadAtom, "label" | "alts" | "near" | "shaped" | "unsure"> {
+  const { text: label, taken, heavy } = labelParts(w, reads);
+  const said = [...(w.cut ? [w.cut] : []), ...(heavy ? [HEAVY_OR_NUMBER] : [])];
   // (a level number cut from the end of the label: its place cannot tell a count from an atom's number, so the atom says so)
   const cut = [...said, ...(taken ? [`A small number by it was taken as the atom's number, not a count: read as "${label}".`] : [])];
   const shaped = w.letters.filter((l): l is ShapeLetter => "sure" in l);
@@ -682,10 +961,23 @@ function labelOf(w: Word, reads: LabelReads = () => true): Pick<ReadAtom, "label
   for (const o of open) for (const c of o.alts) alts.push(as(new Map([[o.i, c]])));
   for (let a = 0; a < open.length; a++) for (let b = a + 1; b < open.length; b++) alts.push(as(new Map([[open[a].i, open[a].alts[0]], [open[b].i, open[b].alts[0]]])));
   const others = [...new Set(alts)].filter((x) => x !== label).slice(0, 12);
-  const weak = shaped.some((l) => !sureEnough(l));
+  // (a letter told from its next reading by next to nothing: the label may as well be written with that - never a capital as a low letter, which its
+  //  height tells, nor a count as a letter; and one that has a commoner reading at all, `rarer`)
+  const tied = open.flatMap((o) => {
+    const l = w.letters[o.i].c;
+    const like = o.alts.filter((c) => !rarer(w, o.i, c, l) && (rarer(w, o.i, l, c) || (o.apart < TIE && c.toUpperCase() === o.alts[0].toUpperCase() && !(/[A-Z]/.test(l) && LOW.test(c)) && !/\d/.test(l))));
+    return like.map((c) => as(new Map([[o.i, c]])));
+  });
+  const near = [...new Set(tied)].filter((x) => x !== label);
+  // (one that has a commoner reading is unsure whatever that reads as - but a D: a CD3's is no CO3)
+  const rare = open.some((o) => w.letters[o.i].c !== "D" && o.alts.some((c) => rarer(w, o.i, w.letters[o.i].c, c)));
+  const weak = rare || shaped.some((l) => !sureEnough(l));
   const unsure = [...cut, ...(weak ? [`Its letters are drawn as shapes: read as "${label}".`] : [])];
-  return { label, ...(others.length ? { alts: others } : {}), ...(unsure.length ? { unsure } : {}) };
+  return { label, shaped: true, ...(others.length ? { alts: others } : {}), ...(near.length ? { near } : {}), ...(unsure.length ? { unsure } : {}) };
 }
+
+/** What an atom says of a sign by its label told weakly from its shape. */
+const SIGN_SHAPED = (sign: string) => `The mark by it is drawn as a shape: read as "${sign}".`;
 
 /** The middle of a box. */
 const centre = (b: Box): Point => ({ x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2 });
@@ -785,6 +1077,88 @@ function dashes(bits: readonly Stroke[], words: readonly Word[], bond: number, r
   return [...found.values()].map((f) => ({ a: f.a, b: f.b, order: Math.min(3, f.n) as 1 | 2 | 3 }));
 }
 
+/** How wide the figure's lines are drawn: the middle one's width. */
+function widthOf(strokes: readonly Stroke[]): number {
+  const ws = strokes.map((s) => s.w).sort((a, b) => a - b);
+  return ws.length ? ws[Math.floor(ws.length / 2)] : 0;
+}
+
+/**
+ * Wedges drawn with thick lines: a wedge's narrow end is a line's width across, and where that is near half as wide as its wide end its shape
+ * alone does not tell it from a bar (./drawn). Here the figure's lines do: a filled shape of four to six corners, none turning inward, one
+ * edge a line's width long and across it, the rest widening away from that to near twice as wide or more (one that widens less is a thick
+ * line already, ./drawn).
+ */
+function withBluntWedges(shapes: Shapes, bond: number): Shapes {
+  const width = widthOf(shapes.strokes);
+  const found = new Map<Blob, Wedge>();
+  for (const b of shapes.blobs) {
+    if (b.curved || b.parts.length !== 1) continue;
+    const pts = b.pts.filter((p, i) => dist(p, b.pts[(i + 1) % b.pts.length]) > 1e-3);
+    if (pts.length < 4 || pts.length > 6) continue;
+    const turns = pts.map((p, i) => cross(unit(p, pts[(i + 1) % pts.length]), unit(pts[(i + 1) % pts.length], pts[(i + 2) % pts.length])));
+    if (turns.some((t) => t > 0.02) && turns.some((t) => t < -0.02)) continue;
+    let best: Wedge | null = null;
+    pts.forEach((p, i) => {
+      const q = pts[(i + 1) % pts.length];
+      if (Math.abs(dist(p, q) - width) > 0.35 * width) return;
+      const tip = mid(p, q);
+      const far = pts.reduce((r, t) => (dist(t, tip) > dist(r, tip) ? t : r));
+      // (its way: from its narrow end's middle to the middle of the two outermost corners of its other end)
+      const along = unit(tip, far);
+      const off = (t: Point) => cross(along, { x: t.x - tip.x, y: t.y - tip.y });
+      const wideEnd = pts.filter((t) => dist(t, tip) > 0.6 * dist(far, tip));
+      const [lo, hi] = [wideEnd.reduce((r, t) => (off(t) < off(r) ? t : r)), wideEnd.reduce((r, t) => (off(t) > off(r) ? t : r))];
+      const base = mid(lo, hi);
+      const l = dist(tip, base);
+      const u = unit(tip, base);
+      const wide = Math.abs(cross(u, { x: hi.x - lo.x, y: hi.y - lo.y }));
+      if (l < 0.3 * bond || l > 1.6 * bond || Math.abs(dot(unit(p, q), u)) > 0.35 || wide < 1.5 * width || l < 1.2 * wide) return;
+      if (!best || l > dist(best.tip, best.base)) best = { tip, base, w: wide, outline: b.pts, ...(b.ink ? { ink: b.ink } : {}) };
+    });
+    if (best) found.set(b, best);
+  }
+  return found.size ? { ...shapes, blobs: shapes.blobs.filter((b) => !found.has(b)), wedges: [...shapes.wedges, ...found.values()] } : shapes;
+}
+
+/** A line cut back at a label ends within this of a letter of it, in the letter's size (`figureBond`). */
+const CUT_WITHIN = 0.5;
+/** A bond is drawn from corner to corner at most this many times as long as one cut back at its labels. */
+const CUT_MOST = 2.2;
+
+/** How long the filled piece that rounds off a joint is at most, in the widths of the lines it joins, however narrow their corner. */
+const JOINT_PIECE = 2;
+/** ... and in its own width, being about as wide as the lines - unless it is but a sliver, shorter than `SLIVER` of them, as at a corner nearly straight. */
+const PIECE_SHAPE = 2;
+const SLIVER = 0.6;
+/** At how many joints of a drawing such pieces lie at the least: at one alone they are no majority among its bonds, and may be wedges at a frame's corner. */
+const JOINTS_WITH_PIECES = 2;
+/** ... and at how many a drawing's pieces are its joints' though they are slimmer than that: so many wedges with a bent line at each are not drawn. */
+const JOINTS_WITH_SLIM = 5;
+
+/**
+ * The filled pieces that round off a figure's joints, which are no wedges: a ring drawn alone has more of them than bonds. Each lies where two lines
+ * end and is short beside their width and its own, and a drawing has them at joint after joint. A wedge with a thick line's end beside it - a bar, a
+ * band, a frame's corner, a bent bar - is a wedge.
+ */
+function jointPieces(shapes: Shapes): Set<Wedge> {
+  const found = shapes.wedges.flatMap((wedge) => {
+    const long = dist(wedge.tip, wedge.base);
+    const ends = shapes.strokes.flatMap((line) => {
+      const p = [line.a, line.b].find((q) => Math.min(dist(q, wedge.tip), dist(q, wedge.base)) <= line.w);
+      return p && long <= JOINT_PIECE * line.w ? [{ wedge, p, width: line.w, slim: long > PIECE_SHAPE * wedge.w && long > SLIVER * line.w }] : [];
+    });
+    return ends.length > 1 ? [ends[0]] : [];
+  });
+  const joints = (pieces: typeof found) => {
+    const apart: typeof found = [];
+    for (const f of pieces) if (!apart.some((j) => dist(j.p, f.p) <= f.width)) apart.push(f);
+    return apart.length;
+  };
+  const own = joints(found) >= JOINTS_WITH_SLIM ? found : found.filter((f) => !f.slim);
+  return new Set(joints(own) < JOINTS_WITH_PIECES ? [] : own.map((f) => f.wedge));
+}
+
 /**
  * How long a figure's bonds are drawn, from the shapes its paths make and
  * its letters: the length most of its lines that meet another share (a
@@ -816,7 +1190,8 @@ export function figureBond(shapes: Shapes, letters: readonly FigureLetter[]): nu
   // (lines meeting, every one of them square - a frame, a graph's axes - and no wedge: no structure is drawn, no bond; a cyclobutane
   // drawn alone, a square, is so too)
   if (joined.length && !angled.length && !shapes.wedges.length) return 0;
-  const lengths = [...(joined.length ? joined : shapes.strokes).map(len), ...shapes.wedges.map((w) => dist(w.tip, w.base))].filter((l) => l <= most);
+  const pieces = jointPieces(shapes);
+  const lengths = [...(joined.length ? joined : shapes.strokes).map(len), ...shapes.wedges.filter((w) => !pieces.has(w)).map((w) => dist(w.tip, w.base))].filter((l) => l <= most);
   let found = bondLength(lengths, least);
   // (where every line of the length found meets the others only square - a frame's sides, round a graph or a part of the figure - it is
   // none: the length of the rest)
@@ -827,16 +1202,37 @@ export function figureBond(shapes: Shapes, letters: readonly FigureLetter[]): nu
   };
   const ofFound = joined.filter((s) => Math.abs(len(s) - found) <= found / 8);
   if (found && ofFound.length && ofFound.every(squareOnly)) found = bondLength(lengths.filter((l) => Math.abs(l - found) > found / 8), least);
-  if (found) return found;
-  // (every line drawn short of a label at either end - a metal's bonds, Pt to N and Cl: each measured on to the middles of the letters it is cut short of)
+  // (most of the lines of the length found cut back at a label - a peptide's, a polyol's - are drawn shorter than their bonds: the bonds are as
+  // long as those drawn from corner to corner, two of them or more, no more than a label at both ends would cut away. Drawn as those are, that is:
+  // a bar of a chart or a frame's side, thicker or of another colour, is none)
+  const written = letters.filter((l) => /[A-Za-z]/.test(l.c));
+  const cutAt = (p: Point, own: object) => written.some((l) => fromBox(p, l.box) < CUT_WITHIN * l.size) && !tips.some((q) => q.of !== own && dist(p, q.p) < 0.12 * found);
+  const cuts = new Map<Stroke, boolean>();
+  const cut = (s: Stroke) => {
+    const had = cuts.get(s) ?? (cutAt(s.a, s) || cutAt(s.b, s));
+    cuts.set(s, had);
+    return had;
+  };
+  if (found && ofFound.filter(cut).length * 2 > ofFound.length) {
+    const alike = (s: Stroke) => ofFound.some((t) => s.w <= 1.5 * t.w && s.ink === t.ink);
+    const corners = [...joined.filter((s) => !cut(s) && alike(s)).map(len), ...shapes.wedges.filter((w) => !cutAt(w.tip, w) && !cutAt(w.base, w)).map((w) => dist(w.tip, w.base))];
+    const whole = bondLength(corners.filter((l) => l > found && l <= Math.min(most, CUT_MOST * found)));
+    if (corners.filter((l) => Math.abs(l - whole) <= whole / 8).length >= 2) found = Math.max(found, whole);
+  }
+  if (found && (joined.length || shapes.wedges.length)) return found;
+  // (every line drawn short of a label at either end - a metal's bonds, Pt to N and Cl, or a small molecule's with every atom written: no line meets
+  // another, and each is measured on to the middles of the letters it is cut short of)
   const by = (p: Point) => {
     const near = letters.filter((l) => /[A-Za-z]/.test(l.c) && fromBox(p, l.box) < 0.5 * l.size);
     return near.length ? Math.min(...near.map((l) => dist(p, centre(l.box)))) : 0;
   };
-  return bondLength(
+  // (a number alone by a line's end is no label - a chart's, by its tick: what the lines measure holds)
+  if (found && wordsOf(letters).some((w) => !w.letters.some((l) => /[A-Za-z]/.test(l.c)) && ends.some((p) => fromBox(p, w.box) < w.size))) return found;
+  const toLetters = bondLength(
     shapes.strokes.map((s) => len(s) + by(s.a) + by(s.b)).filter((l) => l <= most),
     least,
   );
+  return Math.max(found, toLetters);
 }
 
 /**
@@ -1053,11 +1449,55 @@ function variableName(w: Word): boolean {
   return VARIABLE_NAMES.has(own.map((l) => l.c).join("")) && rest.every((l) => /^[\d'\u2032\u2033]$/.test(l.c) || l.box[3] < own[0].box[3] - 0.4 * w.size);
 }
 
-/** How large a radical's dot is drawn at most, in bonds (at least half as wide again as a line). */
+/** How large a radical's dot is drawn at most, in bonds (at least half as wide again as a line); one larger, up to `LARGE_DOT`, is read as one and says so. */
 const DOT = 0.16;
+const LARGE_DOT = 0.32;
+/** How large a circle drawn on an atom is at most, in bonds from its middle, to stand for something there; a larger one is drawn round the atom, to point at it. */
+const SMALL_ROUND = 0.35;
+/** How far a charge's sign stands from the unlabelled atom it is written by at most, in bonds; a scheme's "+" stands further from a structure. */
+const SIGN_REACH = 0.65;
+/** What an atom with no label says with a sign by it, drawn in no ring. */
+export const SIGN_BY = "A plus or a minus stands by it: read as its charge.";
+/** What a labelled atom says with a minus by it that is read as no atom's charge. */
+export const SIGN_LEFT = "A minus stands by it: not read as a charge.";
+/** The unlabelled atom a sign at `at` is written by, the nearest within reach, or -1: none where a labelled one is nearer, or it lies on one. */
+export function signedCorner(at: Point, atoms: readonly ReadAtom[], bond: number): number {
+  let best = -1;
+  atoms.forEach((a, i) => {
+    if (dist(a, at) < SIGN_REACH * bond && (best < 0 || dist(a, at) < dist(atoms[best], at))) best = i;
+  });
+  return best >= 0 && !atoms[best].box && !atoms[best].label && !atoms.some((a) => a.box && fromBox(at, a.box) < dist(atoms[best], at)) ? best : -1;
+}
+/** How many short lines in a ring are no chance: a circle's dashes. */
+const DASHES = 6;
+/** What an atom says with a "+" close by it that may join its structure to what stands across it. */
+export const SIGN_BETWEEN = "A plus stands close by it: read as the reaction's plus sign, not as a charge.";
+/** How far past a "+", in bonds, something it may join a structure to stands. */
+const JOINED_BY = 4;
+/** Whether a "+" by an atom has something across it, on its line, that it may join the atom's structure to: an atom of another one, or a word (`boxes`). */
+export function joinsAcross(at: Point, by: number, atoms: readonly ReadAtom[], bonds: readonly ReadBond[], boxes: readonly Box[], bond: number): boolean {
+  const way = Math.sign(at.x - atoms[by].x);
+  const across = (p: Point) => (p.x - at.x) * way > 0 && Math.abs(p.x - at.x) < JOINED_BY * bond && Math.abs(p.y - at.y) < bond;
+  const own = new Set([by]);
+  for (let grown = true; grown; ) {
+    grown = false;
+    for (const b of bonds) if (own.has(b.a) !== own.has(b.b)) grown = !!own.add(b.a).add(b.b);
+  }
+  return atoms.some((a, i) => !own.has(i) && across(a)) || boxes.some((b) => across(centre(b)) && !atoms.some((a, i) => own.has(i) && a.box === b));
+}
+/** What an atom says with a short line by it that is no part of it. */
+export const MINUS_BY = "A short line stands by it that is not read: a minus, or a part of something else.";
+/** What an atom says with a dot by it larger than a radical's is drawn. */
+export const DOT_LARGE = "A large dot is drawn by it: read as an unpaired electron.";
+/** What an atom says with a circle or a dot on it, or at its bond's end, that is not read. */
+export const ROUND_UNREAD = "A circle or a dot is drawn at it that is not read: what it stands for is left out.";
+/** What a ring's bonds say with something round drawn in it that is not its aromatic circle. */
+export const MARK_IN_RING = "A circle or a mark drawn in the ring is not read: the ring may be aromatic, or bonded there.";
 
 /** How far an ion is set from the structure at most - or from the ion before it, in a row of them - in bonds, the gap between them. */
 const ION_BY = 2.5;
+/** How far a charge in a ring is drawn from the letters it is set by at most, in bonds. */
+const CHARGE_BY = 0.3;
 /** How short of the bond its labels' letters say the drawing's lines may measure, at the most, for a label's reach to be taken from the letters. */
 const CUT_SHORT = 0.7;
 const BOND_PER_SIZE = 1.4;
@@ -1302,18 +1742,21 @@ export function readFigure(drawn: FigureDrawn, reads: (label: string) => boolean
   return undone.length ? readOnce(drawn, reads, known, shapes, traced, new Set(undone.map((u) => u.key))) : first;
 }
 
-function readOnce(drawn: FigureDrawn, reads: (label: string) => boolean, known: readonly GlyphShape[], given: Shapes, traced: boolean, uncut: ReadonlySet<string>): FigureRead {
+function readOnce(given: FigureDrawn, reads: (label: string) => boolean, known: readonly GlyphShape[], all: Shapes, traced: boolean, uncut: ReadonlySet<string>): FigureRead {
   const cuts: { key: string; boxes: [Box, Box] }[] = [];
-  const all = given;
-  const bond = bondOf(all, drawn.letters);
-  const empty: FigureRead = { atoms: [], bonds: [], bond, left: { letters: [...drawn.letters] } };
+  const bond = bondOf(all, given.letters);
+  const empty: FigureRead = { atoms: [], bonds: [], bond, left: { letters: [...given.letters] } };
   if (!bond) return empty;
-  // (a charge drawn in a ring by an atom - its ring and the strokes in it - is that atom's, and nothing else: lib/figure/charges)
-  const marks = chargeMarks(all, bond);
+  // (a charge drawn in a ring by an atom - its ring and the strokes or the letter in it - is that atom's, and nothing else: lib/figure/charges)
+  const signs = circledSigns(all, given.letters, bond);
+  // (measured by the letters where the bonds are drawn shorter than those are set for: cut short at their labels, all of them)
+  const set = given.letters.map((l) => l.size).sort((a, b) => a - b);
+  const marks = [...chargeMarks(all, bond && Math.max(bond, BOND_PER_SIZE * (set[Math.floor(set.length / 2)] ?? 0))), ...signs.marks];
+  const drawn = signs.letters.size ? { ...given, letters: given.letters.filter((l) => !signs.letters.has(l)) } : given;
   const unmarked = withoutMarks(all, marks);
   // (a dative bond's arrow - its line, its head, its tail's dot - is read as one bond at the end, not as bonds and a wedge)
   const datives = dativeArrows(unmarked, bond);
-  const shapes = withoutArrows(unmarked, datives);
+  const shapes = withBluntWedges(withoutArrows(unmarked, datives), bond);
 
   // short strokes may be hashes; long ones bonds, side by side multiple -
   // and a short one between two labels a bond too, trimmed at both
@@ -1369,9 +1812,10 @@ function readOnce(drawn: FigureDrawn, reads: (label: string) => boolean, known: 
       if (!/[A-Z]/.test(w.letters[j].c)) continue;
       const [p, q] = [pieceOf(w.letters.slice(0, j)), pieceOf(w.letters.slice(j))];
       const [tp, tq] = [labelText(p, reads), labelText(q, reads)];
-      // (a group's name and an atom's label, each read on its own: neither a lone H, a charge, nor a number)
+      // (a group's name and an atom's label, each read on its own: neither hydrogens alone, some of them D or none - the D2 of a CD2 - a charge, nor a number)
       const group = (t: string) => abbreviationStructure(t) != null;
-      if (!reads(tp) || !reads(tq) || tp === "H" || tq === "H" || group(tp) === group(tq)) continue;
+      const hydrogens = (t: string) => /^(?:[HD]\d*)+$/.test(t);
+      if (!reads(tp) || !reads(tq) || hydrogens(tp) || hydrogens(tq) || group(tp) === group(tq)) continue;
       // (each bond end that comes to the word is counted for the one piece it is nearer, and the cut needs one end for each: a single end reaching both is
       // no cut - OPMB, OAc, OMe on their one bond - and a piece left with no bond of its own would be no atom)
       const mine = freeEnds.filter((e) => reaches(e.p, e.out, p.box, bond) || reaches(e.p, e.out, q.box, bond));
@@ -1399,6 +1843,7 @@ function readOnce(drawn: FigureDrawn, reads: (label: string) => boolean, known: 
     const [p, q] = [wordFrom(w.letters.slice(0, k + 1)), wordFrom(w.letters.slice(k + 1))];
     if (reads(labelText(p, reads)) && reads(labelText(q, reads))) words.splice(i, 1, p, q);
   }
+  massesToTheirLetters(words, reads);
   // (an H set right over or under an element's letter - an NH with its H stacked, as Meno sets one between two bonds - is
   // that label's: one word, NH, a bond to either part its atom's)
   for (let i = words.length - 1; i >= 0; i--) {
@@ -1406,8 +1851,9 @@ function readOnce(drawn: FigureDrawn, reads: (label: string) => boolean, known: 
     if (!/^H\d?$/.test(labelText(h, reads))) continue;
     const hc = centre(h.box);
     const k = words.findIndex((w, j) => {
-      if (j === i || !/^[NOSP]$/.test(labelText(w, reads))) return false;
-      const c = centre(w.box);
+      // (its mass number before it, or none: 15N)
+      if (j === i || !/^\d{0,3}[NOSP]$/.test(labelText(w, reads))) return false;
+      const c = centre((w.letters.find((l) => /[A-Z]/.test(l.c)) ?? w).box);
       const gap = Math.max(w.box[1] - h.box[3], h.box[1] - w.box[3]);
       return Math.abs(c.x - hc.x) < 0.3 * w.size && gap > -0.1 * w.size && gap < 0.3 * w.size;
     });
@@ -1533,10 +1979,12 @@ function readOnce(drawn: FigureDrawn, reads: (label: string) => boolean, known: 
   // the viewer, single or double - the double with a thin inner line, shorter, beside it - never one line of three)
   const widths = whole.map((s) => s.w).sort((a, b) => a - b);
   const thin = widths.length ? widths[Math.floor(widths.length / 2)] : 0;
-  const bold = (s: Stroke) => s.w > BOLD_TIMES * thin && s.w > 0.12 * bond;
+  // (however long it is drawn where its two ends are the broad ends of wedges - the front of a Haworth ring, drawn larger than the rest)
+  const front = (s: Stroke) => [s.a, s.b].every((e) => shapes.wedges.some((w) => dist(w.base, e) < s.w && dist(w.tip, w.base) > 0.3 * bond));
+  const bold = (s: Stroke) => s.w > BOLD_TIMES * thin && (s.w > 0.12 * bond || front(s));
   const { bonds: multi, used: inMulti } = multiples(whole, bond, bold);
   const drawnBonds: Drawn[] = [
-    ...whole.filter((s) => !inMulti.has(s)).map((s): Drawn => ({ a: s.a, b: s.b, order: 1, ...(bold(s) ? { bold: true } : {}) })),
+    ...whole.filter((s) => !inMulti.has(s)).map((s): Drawn => ({ a: s.a, b: s.b, order: 1, ...(bold(s) ? { bold: true } : {}), line: s })),
     ...multi,
     ...hashes,
     // (a short wedge too, where it points into a label - a stereocentre's H set close, the wedge cut back at it)
@@ -1567,7 +2015,21 @@ function readOnce(drawn: FigureDrawn, reads: (label: string) => boolean, known: 
       : others.filter((q) => dist(q, p) < 0.25 * bond);
     if (ahead.length) d[end] = ahead.reduce((r, q) => (dist(q, p) < dist(r, p) ? q : r));
   };
+  // (a plain line cut short right at its atom, a bond passing in front of it there: carried on across that bond to the atom, on its line)
+  // (an end carried on is within a gap of where it was drawn: looked for within two)
+  const endsBy = endingNear(drawnBonds, (o) => [o.a, o.b], 2 * GAP_ROUND * bond);
+  const carryUnder = (d: Drawn, end: "a" | "b") => {
+    const [p, from] = end === "a" ? [d.a, d.b] : [d.b, d.a];
+    const near = endsBy(p).flatMap((o) => (o === d ? [] : [o.a, o.b].filter((q) => dist(q, p) < GAP_ROUND * bond)));
+    if (!near.length || near.some((q) => dist(q, p) < 0.2 * bond) || words.some((w) => reaches(p, unit(from, p), w.box, bond))) return;
+    const way = unit(from, p);
+    const ahead = near
+      .filter((q) => dot(way, unit(p, q)) > 0 && Math.abs(cross(way, { x: q.x - p.x, y: q.y - p.y })) < 0.06 * bond)
+      .filter((q) => drawnBonds.some((o) => o !== d && dist(o.a, q) > 0.1 * bond && dist(o.b, q) > 0.1 * bond && segmentsCross(o.a, o.b, p, q, mid(p, q))));
+    if (ahead.length) d[end] = ahead.reduce((r, q) => (dist(q, p) < dist(r, p) ? q : r));
+  };
   for (const d of drawnBonds) {
+    if (d.order === 1 && !d.stereo) for (const end of ["a", "b"] as const) carryUnder(d, end);
     if (d.stereo === "down" && !d.either) carry(d, "a");
     else if (d.order > 1 && !d.stereo) for (const end of ["a", "b"] as const) carry(d, end);
   }
@@ -1726,7 +2188,12 @@ function readOnce(drawn: FigureDrawn, reads: (label: string) => boolean, known: 
       if (!atomOfWord.has(k)) {
         atomOfWord.set(k, atoms.length);
         const read = labelOf(words[k], reads);
-        const said = overFull.has(k) ? ["More bonds come to it than it takes: those nearest its letter kept."] : [];
+        const said = overFull.has(k) ? [BONDS_LET_GO] : [];
+        // (a part of the figure named D, or a compound's letter, by a methyl's end: a label's own bond is cut short of it, its letter a bond away.
+        // One whose bond is no longer than another, drawn short of its label, names no part - a CDCl3's, or each of two)
+        const line = drawnBonds[e.bond];
+        const asShort = () => ends.some((o) => (wordOf.get(o) ?? k) !== k && len(drawnBonds[o.bond]) > 0.95 * len(line));
+        if (read.label === "D" && !asShort() && len(line) > 0.9 * bond && dist(centre(words[k].box), e.side === 0 ? line.b : line.a) > 1.1 * bond) said.push(D_PAST_BOND);
         atoms.push({ x: 0, y: 0, ...read, ...(said.length || read.unsure ? { unsure: [...(read.unsure ?? []), ...said] } : {}), box: words[k].box });
       }
       atomOfEnd.set(e, atomOfWord.get(k)!);
@@ -1774,6 +2241,7 @@ function readOnce(drawn: FigureDrawn, reads: (label: string) => boolean, known: 
 
   // bonds between the atoms their ends are
   const bonds: ReadBond[] = [];
+  const drawnWith = new Map<ReadBond, Stroke>();
   drawnBonds.forEach((d, i) => {
     const a = atomOfEnd.get(ends[2 * i])!;
     const b = atomOfEnd.get(ends[2 * i + 1])!;
@@ -1784,51 +2252,90 @@ function readOnce(drawn: FigureDrawn, reads: (label: string) => boolean, known: 
       return;
     }
     bonds.push({ a, b, order: d.order, ...(d.stereo ? { stereo: d.stereo } : {}), ...(d.either ? { either: true } : {}), ...(d.bold ? { bold: true } : {}), ...(d.unsure ? { unsure: [...d.unsure] } : {}) });
+    if (d.line) drawnWith.set(bonds[bonds.length - 1], d.line);
   });
+  tellThicker(atoms.length, bonds, drawnWith, whole, shapes.wedges, bond);
 
   // a ring's circle: its bonds aromatic
-  for (const c of shapes.curves) {
-    const ring = circledRing(c, atoms, bonds, bond);
+  const bands = bandsOf(shapes.blobs.filter((b) => !inLetters.has(b)));
+  const inBands = new Set(bands.flatMap((b) => b.of));
+  const circles = [...shapes.curves.filter((c) => c.closed && !repeats.curves.has(c)), ...bands.map((b) => b.curve)];
+  const roundsLeft: { at: Point; r: number }[] = [];
+  let cycles: number[][] | null = null;
+  for (const c of circles) {
+    const ring = circledRing(c, atoms, bonds, bond) ?? circledRingSeen(c, atoms, bonds, (cycles ??= smallCycles(atoms.length, bonds)));
     for (const b of ring ?? []) b.aromatic = true;
+    const at = middleOf(c.pts);
+    if (!ring) roundsLeft.push({ at, r: Math.max(...c.pts.map((p) => dist(p, at))) });
   }
 
-  // (a lone H at no bond's end, a short hash to it - a line or two across the way from an atom by it, the rest hidden by
-  // the joint at the atom and the H itself: its bond, behind)
-  const spare = bitsLeft(short, inHashes, [...lines, ...used]);
+  // (a lone H, or a D, at no bond's end, a short hash to it - a line or two across the way from an atom by it, the rest hidden by
+  // the joint at the atom and the H itself: its bond, behind. So too any other label that reads, an OH or an NH2, its hash cut back
+  // to two lines, or drawn so far apart that one is left - said, then: too few to be told as a hash without the label)
+  const spare = bitsLeft(short, inHashes, [...lines, ...used]).filter((s) => !ofText(s));
+  const orders = (i: number) => bonds.reduce((n, b) => n + (b.a === i || b.b === i ? b.order : 0), 0);
   words.forEach((w, k) => {
-    if (atomOfWord.has(k) || labelText(w, reads) !== "H") return;
-    const h = centre(w.box);
+    const text = labelText(w, reads);
+    const lone = text === "H";
+    if (atomOfWord.has(k) || (!lone && (isNumber[k] || !reads(text)))) return;
+    const heads = w.letters.filter((l) => /[A-Z]/.test(l.c) && l.size >= 0.85 * w.size && (lone || l.c !== "H"));
+    if (!heads.length) return;
+    const by = (a: Point) => heads.map((l) => centre(l.box)).reduce((p, q) => (dist(q, a) < dist(p, a) ? q : p));
     let best: { i: number; across: Stroke[] } | null = null;
     atoms.forEach((a, i) => {
-      if (a.label || dist(a, h) > 1.3 * bond) return;
+      const h = by(a);
+      if (a.label || dist(a, h) > 1.3 * bond || (!lone && orders(i) > 3)) return;
       const u = unit(a, h);
       const span = dist(a, h);
+      const along = (s: Stroke) => dot(u, { x: (s.a.x + s.b.x) / 2 - a.x, y: (s.a.y + s.b.y) / 2 - a.y });
       const across = spare.filter((s) => {
         const m = { x: (s.a.x + s.b.x) / 2 - a.x, y: (s.a.y + s.b.y) / 2 - a.y };
         const t = dot(m, u);
-        return t > 0.2 * span && t < span && Math.abs(cross(u, m)) < 0.15 * bond && Math.abs(dot(unit(s.a, s.b), u)) < 0.5 && len(s) < 0.4 * bond;
+        return t > (lone ? 0.2 : 0.12) * span && t < span && Math.abs(cross(u, m)) < 0.15 * bond && Math.abs(dot(unit(s.a, s.b), u)) < 0.5 && len(s) < 0.4 * bond;
       });
-      if (across.length && (!best || across.length > best.across.length || (across.length === best.across.length && dist(a, h) < dist(atoms[best.i], h)))) best = { i, across };
+      if (!lone) {
+        // (one line alone: square across the way, middled on it; two or more: their first by the atom, as far off it as two of their
+        //  gaps at the most - an = drawn between the atom and a line of text begins further off)
+        const by = across.map(along).sort((p, q) => p - q);
+        if (across.length === 1 && (Math.abs(dot(unit(across[0].a, across[0].b), u)) > 0.26 || Math.abs(cross(u, { x: mid(across[0].a, across[0].b).x - a.x, y: mid(across[0].a, across[0].b).y - a.y })) > 0.07 * bond)) return;
+        if (across.length > 1 && by[0] > (2.2 * (by[by.length - 1] - by[0])) / (by.length - 1)) return;
+      }
+      if (across.length && (!best || across.length > best.across.length || (across.length === best.across.length && dist(a, h) < dist(atoms[best.i], by(atoms[best.i]))))) best = { i, across };
     });
     if (!best) return;
     const found: { i: number; across: Stroke[] } = best;
+    const h = by(atoms[found.i]);
+    // (the atom is the open end of a hash that runs on to the label, cut where another bond passes in front of it: one bond, to the label)
+    const own = bonds.filter((b) => b.a === found.i || b.b === found.i);
+    if (own.length === 1 && own[0].stereo === "down" && own[0].b === found.i && dist(atoms[own[0].a], atoms[found.i]) < CUT_HASH * bond && dot(unit(atoms[own[0].a], atoms[found.i]), unit(atoms[own[0].a], h)) > 0.98) {
+      atomOfWord.set(k, found.i);
+      atoms[found.i] = { ...atoms[found.i], x: h.x, y: h.y, ...labelOf(w, reads), box: w.box };
+      return;
+    }
+    // (its narrow end where its lines are shorter; alike, either)
+    const far = (s: Stroke) => dist(mid(s.a, s.b), atoms[found.i]);
+    const ls = [...found.across].sort((p, q) => far(p) - far(q)).map(len);
+    const [first, last] = [ls[0], ls[ls.length - 1]];
+    const even = !lone && first <= 1.25 * last && last <= 1.25 * first;
     atomOfWord.set(k, atoms.length);
     atoms.push({ x: h.x, y: h.y, ...labelOf(w, reads), box: w.box });
-    bonds.push({ a: found.i, b: atoms.length - 1, order: 1, stereo: "down" });
+    const [a, b] = !lone && first > 1.25 * last ? [atoms.length - 1, found.i] : [found.i, atoms.length - 1];
+    bonds.push({ a, b, order: 1, stereo: "down", ...(even ? { either: true } : {}), ...(!lone && found.across.length === 1 ? { unsure: [HASH_OF_ONE] } : {}) });
   });
   // words at no bond's end but by the structure, with a charge - written, or drawn in a ring beside them: ions,
   // standing alone; several set in a row (K+ K+ K+) each by the one before
   // (measured from their ink - their labels' boxes, not only their middles - as Meno sets a salt's pieces apart, ink to ink)
+  // (in bonds from atom to atom: all of them drawn short to labels, the lines are no measure)
+  const spans = bonds.map((b) => dist(atoms[b.a], atoms[b.b])).sort((a, b) => a - b);
+  const full = Math.max(bond, spans[Math.floor(spans.length / 2)] ?? 0);
   const placed = atoms.length ? boxOfBoxes(atoms.map((a): Box => a.box ?? [a.x, a.y, a.x, a.y])) : null;
   // (an H right by an atom's label - set under an N - is that label's, never an ion; an element's ion set close is still one)
   const labels = atoms.flatMap((a) => (a.box ? [a.box] : []));
   const byLabel = (w: Word) => /^H\d*[+-]/.test(labelText(w, reads)) && labels.some((b) => fromBox(centre(w.box), b) < 0.6 * bond);
+  const ionBy = ION_BY * full;
   // (or several, counted: (Cl-)2)
   const charged = (w: Word) =>
-    /^[A-Z][A-Za-z0-9]*[+-]$/.test(labelText(w, reads)) || /^\([A-Z][A-Za-z0-9]*[+-]\)\d$/.test(labelText(w, reads)) || (/^[A-Z][A-Za-z0-9]*$/.test(labelText(w, reads)) && marks.some((m) => fromBox(m.at, w.box) < m.r + 0.3 * bond));
-  // (measured by bonds - or, all of them drawn short to labels, by the labels' letters: a bond is drawn half as long again as they are set)
-  const sizes = drawn.letters.map((l) => l.size).sort((a, b) => a - b);
-  const ionBy = ION_BY * Math.max(bond, sizes.length ? BOND_PER_SIZE * sizes[Math.floor(sizes.length / 2)] : 0);
+    /^[A-Z][A-Za-z0-9]*[+-]$/.test(labelText(w, reads)) || /^\([A-Z][A-Za-z0-9]*[+-]\)\d$/.test(labelText(w, reads)) || (/^[A-Z][A-Za-z0-9]*$/.test(labelText(w, reads)) && marks.some((m) => fromBox(m.at, w.box) < m.r + CHARGE_BY * full));
   const ions = new Set<number>();
   for (let more = !!placed; more; ) {
     more = false;
@@ -1877,6 +2384,9 @@ function readOnce(drawn: FigureDrawn, reads: (label: string) => boolean, known: 
   // height; or beside it, level with it or set high, within four fifths of the label's height, nothing written on its other side - a dash between two
   // words is a bond's - and no bracket's side drawn between them: a sign at a bracket's corner is the whole ion's, left as words. A plus only
   // beside it and set high (Py+): one level with a word, over it or under it is a scheme's "+")
+  const says = (i: number, text: string) => {
+    if (!atoms[i].unsure?.includes(text)) atoms[i] = { ...atoms[i], unsure: [...(atoms[i].unsure ?? []), text] };
+  };
   const signed = new Map<number, number>();
   const besides = (k: number): Box[] => [...words.filter((_, j) => j !== k).map((v) => v.box), ...atoms.flatMap((a) => (a.box ? [a.box] : []))];
   words.forEach((w, k) => {
@@ -1889,7 +2399,9 @@ function readOnce(drawn: FigureDrawn, reads: (label: string) => boolean, known: 
     let off = Infinity;
     atoms.forEach((a, i) => {
       if (!a.box || !(a.el || (a.label && reads(a.label)))) return;
-      if (c.x >= a.box[0] && c.x <= a.box[2]) {
+      // (over or under it: its middle within the label's sides, or - a minus - set close over its corner)
+      const corner = !plus && Math.max(w.box[0] - a.box[2], a.box[0] - w.box[2]) < 0.2 * w.size && Math.abs(a.box[1] - w.box[3]) < 0.4 * w.size;
+      if ((c.x >= a.box[0] && c.x <= a.box[2]) || corner) {
         if (plus) return;
         const gap = Math.max(a.box[1] - w.box[3], w.box[1] - a.box[3]);
         if (gap > -0.2 * w.size && gap < w.size && gap < off) [best, off] = [i, gap];
@@ -1907,10 +2419,23 @@ function readOnce(drawn: FigureDrawn, reads: (label: string) => boolean, known: 
       const bracketed = shapes.strokes.some((t) => Math.abs(t.a.x - t.b.x) < 0.3 * Math.abs(t.a.y - t.b.y) && Math.min(t.a.x, t.b.x) > x0 - 0.1 * w.size && Math.max(t.a.x, t.b.x) < x1 + 0.1 * w.size && Math.min(t.a.y, t.b.y) < c.y && Math.max(t.a.y, t.b.y) > c.y);
       if (!far && !bracketed) [best, off] = [i, gap];
     });
+    // (or by an atom with no label, a carbanion's or a carbocation's carbon, where it stands by no other word: its charge, and said)
+    if (best < 0 && !besides(k).some((b) => fromBox(c, b) < w.size)) {
+      best = signedCorner(c, atoms, bond);
+      if (best >= 0 && plus && joinsAcross(c, best, atoms, bonds, besides(k), bond)) return says(best, SIGN_BETWEEN);
+      if (best >= 0) says(best, SIGN_BY);
+    }
+    // (a minus by a label that is given to no atom - a whole ion's, at its bracket, or one joining it to a word - is said there)
+    if (best < 0 && !plus) {
+      const by = atoms.findIndex((a) => a.box && a.label && fromBox(c, a.box) < w.size);
+      if (by >= 0) says(by, SIGN_LEFT);
+    }
     if (best < 0) return;
     const charge = (sign[1] ? Number(sign[1]) : 1) * (plus ? 1 : -1);
     signed.set(k, best);
-    atoms[best] = { ...atoms[best], marked: (atoms[best].marked ?? 0) + charge };
+    // (a sign drawn as a shape no letter's is like enough: an asterisk is as near to a "+")
+    const weak = w.letters.some((l) => "sure" in l && !sureEnough(l as ShapeLetter));
+    atoms[best] = { ...atoms[best], marked: (atoms[best].marked ?? 0) + charge, ...(weak ? { unsure: [...(atoms[best].unsure ?? []), SIGN_SHAPED(sign[2])] } : {}) };
   });
   const left: FigureLetter[] = [];
   words.forEach((w, k) => {
@@ -1924,28 +2449,77 @@ function readOnce(drawn: FigureDrawn, reads: (label: string) => boolean, known: 
   const from = (a: ReadAtom, p: Point) => (a.box ? fromBox(p, a.box) : dist(a, p));
   for (const m of marks) {
     let best = -1;
-    for (let i = 0; i < atoms.length; i++) if (from(atoms[i], m.at) < 1.2 * bond && (best < 0 || from(atoms[i], m.at) < from(atoms[best], m.at))) best = i;
+    for (let i = 0; i < atoms.length; i++) if (from(atoms[i], m.at) < 1.2 * full && (best < 0 || from(atoms[i], m.at) < from(atoms[best], m.at))) best = i;
     if (best >= 0) atoms[best] = { ...atoms[best], marked: (atoms[best].marked ?? 0) + m.charge };
   }
   // (a radical's electron: a small round dot by an atom, alone - two side by side for a pair - not a letter's, a hash's, nor a
   // line's round end or joint: a dot is drawn half as wide again as a line, or more, and lies at no line's end. Round: curved, or
   // a polygon of a dozen corners or more, as some drawings have one)
-  const lineWidths = shapes.strokes.map((s) => s.w).sort((a, b) => a - b);
-  const lineWidth = lineWidths.length ? lineWidths[Math.floor(lineWidths.length / 2)] : 0;
+  const lineWidth = widthOf(shapes.strokes);
   const lineEnds = shapes.strokes.flatMap((s) => [s.a, s.b]);
   const ofHashes = new Set([...inHashes].map((s) => blobOf.get(s)));
-  const round = (b: Blob) => b.curved || b.pts.filter((p, i) => !b.pts.slice(0, i).some((q) => dist(p, q) < 1e-3)).length >= 12;
+  // (and filled as a disc is, 0.785 of its box: a star or a cross that small fills about half of it)
+  const disc = (b: Blob) => Math.abs(b.parts.reduce((t, p) => t + areaOf(p), 0)) >= DISC * (b.box[2] - b.box[0]) * (b.box[3] - b.box[1]);
+  const round = (b: Blob) => !inBands.has(b) && disc(b) && (b.curved || b.pts.filter((p, i) => !b.pts.slice(0, i).some((q) => dist(p, q) < 1e-3)).length >= 12);
+  const onLine = (p: Point, r: number) => shapes.strokes.some((s) => len(s) > 0.5 * bond && Math.abs(cross(unit(s.a, s.b), { x: p.x - s.a.x, y: p.y - s.a.y })) < 0.5 * r && betweenEnds(p, s.a, s.b));
   const dots = shapes.blobs.filter((b) => {
     const [w, h] = [b.box[2] - b.box[0], b.box[3] - b.box[1]];
     const size = Math.max(w, h);
-    if (!round(b) || inLetters.has(b) || ofHashes.has(b) || size > DOT * bond || Math.min(w, h) < 0.7 * size || size < 1.4 * lineWidth) return false;
-    return !lineEnds.some((p) => dist(p, centre(b.box)) < size);
+    if (!round(b) || inLetters.has(b) || ofHashes.has(b) || size > LARGE_DOT * bond || Math.min(w, h) < 0.7 * size || size < 1.4 * lineWidth) return false;
+    return !lineEnds.some((p) => dist(p, centre(b.box)) < size) && !onLine(centre(b.box), size / 2);
   });
-  for (const d of dots) {
+  const byAtom = new Set<Blob>();
+  for (const [n, d] of dots.entries()) {
     const at = centre(d.box);
+    // (drawn twice over, one dot)
+    if (dots.slice(0, n).some((o) => dist(centre(o.box), at) < 0.25 * (d.box[2] - d.box[0]))) {
+      byAtom.add(d);
+      continue;
+    }
     let best = -1;
     for (let i = 0; i < atoms.length; i++) if (from(atoms[i], at) < 0.6 * bond && (best < 0 || from(atoms[i], at) < from(atoms[best], at))) best = i;
-    if (best >= 0) atoms[best] = { ...atoms[best], dots: (atoms[best].dots ?? 0) + 1 };
+    if (best < 0) continue;
+    byAtom.add(d);
+    atoms[best] = { ...atoms[best], dots: (atoms[best].dots ?? 0) + 1 };
+    // (larger than a radical's dot is drawn: read as one, and said)
+    if (Math.max(d.box[2] - d.box[0], d.box[3] - d.box[1]) > DOT * bond) says(best, DOT_LARGE);
+  }
+  // (and no round mark left out unsaid - a bead at a bond's end, a dot or a small circle on an atom, a disc or a circle in a ring that is not
+  // its aromatic circle: what it stands for is not in the structure read. A joint - a dot no wider than a line ending in it - is a line's end)
+  const roundsTold = new Set<Blob>([...byAtom, ...inBands]);
+  for (const b of shapes.blobs) {
+    const size = Math.max(b.box[2] - b.box[0], b.box[3] - b.box[1]);
+    if (byAtom.has(b) || inLetters.has(b) || ofHashes.has(b) || !round(b) || b.parts.length > 1 || size < 2 * lineWidth || Math.min(b.box[2] - b.box[0], b.box[3] - b.box[1]) < 0.7 * size) continue;
+    const at = centre(b.box);
+    if (!shapes.strokes.some((s) => size < 1.4 * s.w && Math.min(dist(s.a, at), dist(s.b, at)) < size)) {
+      roundsLeft.push({ at, r: size / 2 });
+      roundsTold.add(b);
+    }
+  }
+  // (nor many short lines in a ring, a circle's dashes too uneven to be told for one)
+  if (!traced) {
+    const bits = shapes.strokes.filter((s) => len(s) < 0.3 * bond && !inHashes.has(s) && !inRows.has(s) && !inLetters.has(s) && !repeats.strokes.has(s) && !table.has(s));
+    const arcs = shapes.curves.filter((c) => !c.closed && !repeats.curves.has(c));
+    if (bits.length >= DASHES || arcs.length)
+      for (const c of (cycles ??= smallCycles(atoms.length, bonds))) {
+        const ring = c.map((i) => atoms[i]);
+        if (bits.filter((s) => within(mid(s.a, s.b), ring)).length < DASHES && !arcs.some((a) => a.pts.every((p) => within(p, ring)))) continue;
+        for (const b of bonds) if (c.includes(b.a) && c.includes(b.b) && !b.unsure?.includes(MARK_IN_RING)) b.unsure = [...(b.unsure ?? []), MARK_IN_RING];
+      }
+  }
+  for (const { at, r } of roundsLeft) {
+    const on = atoms.flatMap((a, i) => {
+      const d = dist(a, at);
+      const ends = bonds.filter((b) => b.a === i || b.b === i).length;
+      return !a.box && (d < 0.1 * bond ? r < SMALL_ROUND * bond : ends === 1 && Math.abs(d - r) < 0.12 * bond) ? [i] : [];
+    });
+    for (const i of on) says(i, ROUND_UNREAD);
+    // (on a bond's line, between its ends)
+    const lying = on.length || r > SMALL_ROUND * bond ? undefined : bonds.find((b) => betweenEnds(at, atoms[b.a], atoms[b.b]) && Math.abs(cross(unit(atoms[b.a], atoms[b.b]), { x: at.x - atoms[b.a].x, y: at.y - atoms[b.a].y })) < 0.5 * r);
+    if (lying && !lying.unsure?.includes(ROUND_UNREAD)) lying.unsure = [...(lying.unsure ?? []), ROUND_UNREAD];
+    if (on.length || lying || r > bond) continue;
+    const ring = (cycles ??= smallCycles(atoms.length, bonds)).find((c) => within(at, c.map((i) => atoms[i])));
+    if (ring) for (const b of bonds) if (ring.includes(b.a) && ring.includes(b.b) && !b.unsure?.includes(MARK_IN_RING)) b.unsure = [...(b.unsure ?? []), MARK_IN_RING];
   }
   // (a row of dashes: the atom at each end of it, within a third of a bond, said to have one read as no bond)
   for (const row of rows) {
@@ -1973,14 +2547,305 @@ function readOnce(drawn: FigureDrawn, reads: (label: string) => boolean, known: 
     if (donor >= 0 && acceptor >= 0) continue;
     for (const i of [donor, acceptor]) if (i >= 0 && !atoms[i].unsure?.includes(DATIVE_UNREAD)) atoms[i] = { ...atoms[i], unsure: [...(atoms[i].unsure ?? []), DATIVE_UNREAD] };
   }
+  // (nor letters at a bond's open end: a label no bond took - its end a carbon, said; a traced picture's own reading says them,
+  //  lib/figure/tracedRead)
+  words.forEach((w, k) => {
+    if (traced || atomOfWord.has(k) || signed.has(k) || ions.has(k) || isNumber[k] || !/[A-Z]/.test(labelText(w, reads))) return;
+    atoms.forEach((a, i) => {
+      const off = fromBox(a, w.box);
+      if (a.box || a.label || off > LABEL_BY * bond || a.unsure?.includes(LETTERS_UNREAD)) return;
+      const own = bonds.filter((b) => b.a === i || b.b === i);
+      if (own.length !== 1) return;
+      // (a label that reads is looked for further off, ahead of the bond's end)
+      const other = atoms[own[0].a === i ? own[0].b : own[0].a];
+      if (off > UNREAD_BY * bond && !(reads(labelText(w, reads)) && dot(unit(other, a), unit(a, centre(w.box))) > 0.5)) return;
+      atoms[i] = { ...a, unsure: [...(a.unsure ?? []), LETTERS_UNREAD] };
+    });
+  });
+  // (and no ink at an atom left out unsaid: a line, a wedge or a short mark that nothing above took, on no bond read, beside a bond
+  //  or at an atom - a second line drawn too short or too far off, a bond's piece, a hash too short to be told: said there)
+  const taken = new Set<object>([...inHashes, ...inLetters, ...inRows, ...repeats.strokes, ...table]);
+  const least = Math.max(UNREAD_LEAST * bond, 2 * lineWidth);
+  const unclaimed = (s: Stroke) => !taken.has(s) && !ruled(s) && !framing(s) && !ofText(s);
+  const piece = (s: Stroke) => unclaimed(s) && len(s) > least;
+  const [dotted, lineOf] = [new Set(dots), new Set(blobOf.values())];
+  const told = (b: object) => dotted.has(b as Blob) || roundsTold.has(b as Blob);
+  const unread: { a: Point; b: Point; dash?: boolean }[] = traced ? [] : [
+    ...shapes.strokes.filter(piece),
+    ...bits.filter((s) => piece(s) && !taken.has(blobOf.get(s)!) && !told(blobOf.get(s)!)),
+    ...shapes.wedges.filter((w) => !taken.has(w) && dist(w.tip, w.base) > least).map((w) => ({ a: w.tip, b: w.base })),
+    ...shapes.blobs
+      .filter((b) => !inLetters.has(b) && !lineOf.has(b) && !told(b))
+      .map((b) => narrowestBox(b.pts))
+      .filter((n) => n.long > least && n.short < 0.5 * bond)
+      .map((n) => ({ a: { x: n.mid.x - (n.u.x * n.long) / 2, y: n.mid.y - (n.u.y * n.long) / 2 }, b: { x: n.mid.x + (n.u.x * n.long) / 2, y: n.mid.y + (n.u.y * n.long) / 2 } })),
+  ];
+  // (a line read as a bond of its own, bare at both its ends and joined to nothing, is no part of a structure: `withoutStrays` leaves it
+  //  out - so it is looked at here as one not read)
+  const bonded = atoms.map(() => 0);
+  for (const b of bonds) for (const i of [b.a, b.b]) bonded[i]++;
+  const nothing = (i: number) => bonded[i] === 1 && !atoms[i].label && !atoms[i].el && !atoms[i].marked && !atoms[i].dots;
+  // (two or three lines side by side, much shorter or longer than a bond, too: a C=O's, cut short at its O, that met no atom)
+  const alone = (b: ReadBond) => b.order === 1 || Math.abs(dist(atoms[b.a], atoms[b.b]) - bond) > ALONE_WITHIN * bond;
+  const stray = new Set(bonds.filter((b) => nothing(b.a) && nothing(b.b) && alone(b)));
+  const strayEnds = new Set([...stray].flatMap((b) => [b.a, b.b]));
+  const dashed = shapes.strokes.filter((s) => s.dash);
+  if (!traced)
+    for (const b of stray) {
+      const [p, q] = [atoms[b.a], atoms[b.b]];
+      unread.push({ a: p, b: q, dash: dashed.some((s) => Math.min(dist(s.a, p) + dist(s.b, q), dist(s.a, q) + dist(s.b, p)) < 0.2 * bond) });
+    }
+  // (one bond read lies along all of it: its other line, its edge, a joint's piece - or it is a hashed bond's line, across it and middled
+  //  on it, set by itself at a label. A bond as its lines are drawn, and as its atoms stand: a label's is within its letters)
+  const isStray = (d: { a: Point; b: Point }) =>
+    [...stray].some((b) => [[d.a, d.b], [d.b, d.a]].some(([p, q]) => dist(p, atoms[b.a]) < 0.1 * bond && dist(q, atoms[b.b]) < 0.1 * bond));
+  const bondsRead = [...drawnBonds.filter((d) => !isStray(d)), ...bonds.filter((b) => !stray.has(b)).map((b) => ({ a: atoms[b.a] as Point, b: atoms[b.b] as Point, order: b.order, stereo: b.stereo }))];
+  // (a point on a bond of two bonds' length at the most is within one of an end of it, and what lies by it a little further)
+  const usual = (d: { a: Point; b: Point }) => dist(d.a, d.b) < 2 * bond;
+  const longer = bondsRead.filter((d) => !usual(d));
+  const readBy = endingNear(bondsRead.filter(usual), (d) => [d.a, d.b], 1.4 * bond);
+  const covered = (s: { a: Point; b: Point }) =>
+    [...readBy(s.a), ...longer].some((d) => {
+      const [p, q] = [d.a, d.b];
+      const u = unit(p, q);
+      const on = (e: Point) => dot(u, { x: e.x - p.x, y: e.y - p.y });
+      const off = (e: Point) => Math.abs(cross(u, { x: e.x - p.x, y: e.y - p.y }));
+      const m = mid(s.a, s.b);
+      if (d.stereo && Math.abs(dot(u, unit(s.a, s.b))) < 0.26 && off(m) < 0.07 * bond && on(m) > 0 && on(m) < dist(p, q)) return true;
+      const beside = (d.order > 1 ? 0.4 : d.stereo ? 0.25 : 0.07) * bond;
+      // (a double bond's outer line runs on past its atom, to meet the next bond's edge)
+      const past = (d.order > 1 ? 0.3 : 0.12) * bond;
+      return [s.a, s.b].every((e) => on(e) > -past && on(e) < dist(p, q) + past && off(e) < beside);
+    });
+  /** The single or double bond a line runs beside, along it, both its ends on one side of it. */
+  const besideOf = (s: { a: Point; b: Point }) =>
+    bonds.findIndex((b) => {
+      if (b.order > 2 || b.dative || stray.has(b)) return false;
+      const [p, q] = [atoms[b.a], atoms[b.b]];
+      const u = unit(p, q);
+      const on = (e: Point) => dot(u, { x: e.x - p.x, y: e.y - p.y });
+      const off = (e: Point) => cross(u, { x: e.x - p.x, y: e.y - p.y });
+      const inside = [s.a, s.b].every((e) => on(e) > -0.12 * bond && on(e) < dist(p, q) + 0.12 * bond && Math.abs(off(e)) < BESIDE * bond);
+      return inside && off(s.a) * off(s.b) > 0 && Math.abs(dot(u, unit(s.a, s.b))) > 0.85;
+    });
+  const saysBeside = (k: number) => {
+    if (!bonds[k].unsure?.includes(BESIDE_UNREAD)) bonds[k] = { ...bonds[k], unsure: [...(bonds[k].unsure ?? []), BESIDE_UNREAD] };
+  };
+  // (a second line drawn in dashes, each too short to be looked at alone: together a third of a bond long beside one bond)
+  const inDashes = new Map<number, Stroke[]>();
+  const ofDashes = new Set<object>();
+  if (!traced)
+    for (const s of short) {
+      if (!unclaimed(s) || len(s) > 0.3 * bond || taken.has(blobOf.get(s)!) || covered(s)) continue;
+      const k = besideOf(s);
+      if (k >= 0) inDashes.set(k, [...(inDashes.get(k) ?? []), s]);
+    }
+  for (const [k, row] of inDashes) {
+    if (row.reduce((t, s) => t + len(s), 0) <= 0.33 * bond) continue;
+    saysBeside(k);
+    for (const s of row) ofDashes.add(s);
+  }
+  for (const s of unread) {
+    if (ofDashes.has(s) || covered(s)) continue;
+    // (beside a bond, along it: its second or third line, set too near, too far off or aslant to be told - the bond says so)
+    const beside = dist(s.a, s.b) > BESIDE_LEAST * bond ? besideOf(s) : -1;
+    if (beside >= 0) {
+      saysBeside(beside);
+      continue;
+    }
+    let best = -1;
+    let off = UNREAD_BY * bond;
+    atoms.forEach((a, i) => {
+      if (strayEnds.has(i)) return;
+      const d = Math.min(from(a, s.a), from(a, s.b));
+      if (d < off) [best, off] = [i, d];
+    });
+    // (one that says it let bonds go has said it of this line; a dashed one, half a bond long at the least, is said to be a weak bond's)
+    const says = s.dash && dist(s.a, s.b) >= 0.5 * bond ? DASHED_ROW : INK_UNREAD;
+    if (best >= 0 && ![says, BONDS_LET_GO].some((t) => atoms[best].unsure?.includes(t))) atoms[best] = { ...atoms[best], unsure: [...(atoms[best].unsure ?? []), says] };
+  }
+  // (nor a bond drawn dashed: a whole bond is not drawn so - it is read as one, and says it)
+  if (!traced)
+    for (const s of dashed) {
+      if (len(s) < 0.5 * bond) continue;
+      const k = bonds.findIndex((b) => {
+        const [p, q] = [atoms[b.a], atoms[b.b]];
+        const u = unit(p, q);
+        const on = (e: Point) => dot(u, { x: e.x - p.x, y: e.y - p.y });
+        return !b.dative && [s.a, s.b].every((e) => on(e) > -0.12 * bond && on(e) < dist(p, q) + 0.12 * bond && Math.abs(cross(u, { x: e.x - p.x, y: e.y - p.y })) < (b.order > 1 ? 0.4 : 0.07) * bond);
+      });
+      if (k >= 0 && !bonds[k].unsure?.includes(DASHED_BOND)) bonds[k] = { ...bonds[k], unsure: [...(bonds[k].unsure ?? []), DASHED_BOND] };
+    }
+  // (nor a bond that ends short of the middle of a double or triple bond, at nothing: a metal's bond to it, its end no carbon)
+  if (!traced) {
+    const multiple = bonds.filter((b) => b.order > 1);
+    if (multiple.length)
+      for (const b of bonds)
+        for (const [i, o] of [[b.a, b.b], [b.b, b.a]]) {
+          if (b.order !== 1 || !nothing(i) || stray.has(b)) continue;
+          const [e, way] = [atoms[i], unit(atoms[o], atoms[i])];
+          const to = { x: e.x + way.x * GAP_ROUND * bond, y: e.y + way.y * GAP_ROUND * bond };
+          const at = multiple.some((m) => m.a !== o && m.b !== o && segmentsCross(atoms[m.a], atoms[m.b], e, to, mid(atoms[m.a], atoms[m.b])) && acrossMiddle(e, to, atoms[m.a], atoms[m.b]));
+          if (at && !e.unsure?.includes(ENDS_AT_BOND)) atoms[i] = { ...e, unsure: [...(e.unsure ?? []), ENDS_AT_BOND] };
+        }
+  }
+  // (nor a hash to nothing: two short lines or marks or more one way from an atom, no bond read that way - a hash's lines, each wider than
+  //  long where the lines are thick - or one, with a label beyond it that no bond took)
+  if (!traced) {
+    const rungs = new Map<number, Point[]>();
+    const atomsBy = endingNear(atoms.map((a, i) => ({ a, i })), (t) => [t.a], bond);
+    const dashes = short.filter((s) => unclaimed(s) && !taken.has(blobOf.get(s)!) && Math.max(len(s), s.w) >= 0.04 * bond && Math.max(len(s), s.w) <= 0.4 * bond && !covered(s));
+    const marks = [
+      ...dashes.map((s) => ({ at: mid(s.a, s.b), across: unit(s.a, s.b) })),
+      ...shapes.blobs
+        .filter((b) => !inLetters.has(b) && !lineOf.has(b) && !told(b))
+        .map((b) => narrowestBox(b.pts))
+        .filter((n) => n.long >= 0.04 * bond && n.long <= 0.5 * bond && !covered({ a: n.mid, b: n.mid }))
+        .map((n) => ({ at: n.mid, across: null })),
+    ];
+    for (const m of marks)
+      for (const { a, i } of atomsBy(m.at)) {
+        const d = dist(a, m.at);
+        if (a.label || d < 0.15 * bond || d > 0.95 * bond || (m.across && Math.abs(dot(unit(a, m.at), m.across)) > 0.26)) continue;
+        rungs.set(i, [...(rungs.get(i) ?? []), m.at]);
+      }
+    const loose = words.filter((w, k) => !atomOfWord.has(k) && !signed.has(k) && !ions.has(k) && !isNumber[k] && reads(labelText(w, reads)));
+    for (const [i, ms] of rungs) {
+      const a = atoms[i];
+      const ways = bonds.flatMap((b) => (b.a === i ? [unit(a, atoms[b.b])] : b.b === i ? [unit(a, atoms[b.a])] : []));
+      const free = ms.filter((m) => !ways.some((w) => dot(w, unit(a, m)) > 0.95));
+      const row = free.some((m, k) => free.slice(k + 1).some((n) => dist(m, n) > 0.08 * bond && dot(unit(a, m), unit(a, n)) > 0.98));
+      const toLabel = () =>
+        free.some((m) => {
+          const u = unit(a, m);
+          return loose.some((w) => {
+            const off = fromBox(m, w.box);
+            return off < 0.8 * bond && off + dist(a, m) < 1.3 * bond && fromBox({ x: m.x + u.x * (off + 0.2 * bond), y: m.y + u.y * (off + 0.2 * bond) }, w.box) < 0.1 * bond;
+          });
+        });
+      if ((row || toLabel()) && !a.unsure?.includes(INK_UNREAD)) atoms[i] = { ...a, unsure: [...(a.unsure ?? []), INK_UNREAD] };
+    }
+  }
+  // (a short line standing free by an atom with no label: a minus, perhaps - said, where nothing else is of it, and no charge is given)
+  const pieces = [...shapes.strokes.map((s) => ({ of: s as object, a: s.a, b: s.b })), ...shapes.wedges.map((w) => ({ of: w as object, a: w.tip, b: w.base }))];
+  if (!traced)
+    for (const s of shapes.strokes) {
+      if (s.outline || len(s) < 0.12 * bond || len(s) > 0.6 * bond) continue;
+      if (inHashes.has(s) || inRows.has(s) || inLetters.has(s) || repeats.strokes.has(s) || table.has(s) || ofText(s) || inMulti.has(s) || ofDashes.has(s) || (len(s) > 0.4 * bond && inner(s))) continue;
+      // (a bond drawn short between two labels is that bond)
+      if (bonds.some((b) => offLine(mid(s.a, s.b), atoms[b.a], atoms[b.b]) < 0.15 * bond)) continue;
+      const i = signedCorner(mid(s.a, s.b), atoms, bond);
+      if (i >= 0 && !atoms[i].unsure?.includes(INK_UNREAD) && pieces.every((t) => t.of === s || [s.a, mid(s.a, s.b), s.b].every((p) => offLine(p, t.a, t.b) > 0.12 * bond))) says(i, MINUS_BY);
+    }
+  // (nor a bond to a bare end that runs all but along another from the same atom: no two bonds are drawn so - said on it)
+  if (!traced)
+    bonds.forEach((b, k) => {
+      if (b.order !== 1 || b.dative || stray.has(b) || nothing(b.a) === nothing(b.b)) return;
+      const [at, end] = nothing(b.b) ? [b.a, b.b] : [b.b, b.a];
+      const way = unit(atoms[at], atoms[end]);
+      const beside = bonds.some((o) => o !== b && (o.a === at || o.b === at) && dot(way, unit(atoms[at], atoms[o.a === at ? o.b : o.a])) > ALL_BUT_ALONG);
+      if (beside && !b.unsure?.includes(BESIDE_READ)) bonds[k] = { ...b, unsure: [...(b.unsure ?? []), BESIDE_READ] };
+    });
   // (each repeat unit in brackets: a whole count's unit marked to be read so many times, else the atoms its brackets cross saying why not)
   repeatsRead(repeats.pairs, atoms, bonds, bond, from);
   // (a picture traced from its pixels keeps what stands alone: its reading says each small piece - ink it may have read as bonds - rather
   //  than leave it out unsaid, lib/figure/tracedRead)
   const { lone, triples, ...kept } = traced ? { lone: 0, triples: 0, atoms, bonds } : withoutStrays(atoms, bonds, bond, drawn.pictures);
-  const result: FigureRead = { ...kept, bond, left: { letters: left, ...(lone ? { lines: lone } : {}), ...(triples ? { triples } : {}) }, ...(tableCells.length ? { table: tableCells } : {}) };
+  if (!traced) kept.atoms = crowdedRings(smallRounds(unevenRuns(kept.atoms, kept.bonds), kept.bonds), kept.bonds);
+  const result: FigureRead = { ...kept, bond, left: { letters: left, ...(lone ? { lines: lone } : {}), ...(triples ? { triples } : {}), ...(shapes.charts ? { charts: shapes.charts } : {}) }, ...(tableCells.length ? { table: tableCells } : {}) };
   CUTS.set(result, cuts);
   return result;
+}
+
+/** What an atom says to whose letter more bonds come than its element takes. */
+export const BONDS_LET_GO = "More bonds come to it than it takes: those nearest its letter kept.";
+/** What an atom says where ink drawn at it was read as nothing. */
+export const INK_UNREAD = "A line or a mark drawn at it is not read: a bond may be missing.";
+/** What a bond says that is drawn as a dashed line. */
+export const DASHED_BOND = "It is drawn as a dashed line: it may be a weak bond, or one forming or breaking.";
+/** What a bond says where a line drawn beside it was read as nothing, and how far off one is looked for, in bonds. */
+export const BESIDE_UNREAD = "A line drawn beside it is not read: it may be a bond of a higher order.";
+const BESIDE = 0.65;
+/** How long such a line is at the least. */
+const BESIDE_LEAST = 0.18;
+/** What a bond to a label says that was told as a hash by one line across it. */
+export const HASH_OF_ONE = "Only one line is drawn across its way: read as a hashed bond.";
+/** What a bond to a bare end says that runs all but along another from the same atom - within 17 degrees, by the angle's cosine. */
+export const BESIDE_READ = "It runs almost along another bond: it may be the second line of a double bond.";
+const ALL_BUT_ALONG = 0.956;
+/** What a bond's open end says that stops short of the middle of a double or triple bond. */
+export const ENDS_AT_BOND = "Its bond ends at the middle of another bond: read as a carbon there.";
+/** What a bond's open end says where letters stand at it that were read as no label. */
+export const LETTERS_UNREAD = "Letters stand at its end that are not read as its label: it is read as a carbon.";
+/** How long ink left unread is at the least to be said, and how near an atom, in bonds: a joint's dot is smaller. */
+const UNREAD_LEAST = 0.12;
+const UNREAD_BY = 0.35;
+/** How near a bond's open end a label that reads is looked for, in bonds, where none was taken. */
+const LABEL_BY = 0.6;
+
+/** What an atom of a small ring says with two double bonds of the ring at it. */
+export const TWO_IN_RING = "Two double bonds of a small ring meet at it: a line drawn beside the ring may be no bond.";
+/** The atoms, those with two double bonds in one ring of up to seven atoms - no carbon there takes them - said to be so. */
+function crowdedRings(atoms: readonly ReadAtom[], bonds: readonly ReadBond[]): ReadAtom[] {
+  const out = [...atoms];
+  for (const ring of smallCycles(atoms.length, bonds)) {
+    if (ring.length > 7) continue;
+    for (const i of ring) {
+      const twice = bonds.filter((b) => b.order === 2 && (b.a === i || b.b === i) && ring.includes(b.a) && ring.includes(b.b)).length > 1;
+      if (twice && !atoms[i].label && !out[i].unsure?.includes(TWO_IN_RING)) out[i] = { ...out[i], unsure: [...(out[i].unsure ?? []), TWO_IN_RING] };
+    }
+  }
+  return out;
+}
+
+/** What an atom of a chain with no label, drawn as no chain is, says. */
+export const UNEVEN_LINE = "A line of uneven pieces with no label on it: read as a chain, but it may be a line of a chart.";
+/** How many times as long as its shortest bond a plain chain's longest is at most, and between which angles most of its corners lie, in radians. */
+const PLAIN = 1.35;
+const PLAIN_ANGLES = [1.7, 2.5];
+/** And how many times as long as the other pieces' bonds its own are at most. */
+const OVERLONG = 1.8;
+
+/** The atoms, those of a piece with nothing but plain single bonds and no label, drawn as a chain uneven or bent as none is, or as one large even ring, said to be so. */
+function unevenRuns(atoms: readonly ReadAtom[], bonds: readonly ReadBond[]): ReadAtom[] {
+  const out = [...atoms];
+  const next = atoms.map((): ReadBond[] => []);
+  for (const b of bonds) {
+    next[b.a].push(b);
+    next[b.b].push(b);
+  }
+  const seen = new Set<number>();
+  atoms.forEach((_, i) => {
+    if (seen.has(i)) return;
+    const piece = [i];
+    seen.add(i);
+    for (const k of piece)
+      for (const b of next[k]) {
+        const j = b.a === k ? b.b : b.a;
+        if (!seen.has(j)) piece.push(j);
+        seen.add(j);
+      }
+    const own = new Set(piece.flatMap((k) => next[k]));
+    if (piece.length < 3 || own.size > piece.length || piece.some((k) => atoms[k].label || atoms[k].el || atoms[k].marked || atoms[k].dots || atoms[k].repeat)) return;
+    if ([...own].some((b) => b.order !== 1 || b.stereo)) return;
+    const lengths = [...own].map((b) => dist(atoms[b.a], atoms[b.b]));
+    const angles = piece.flatMap((k) => {
+      if (next[k].length !== 2) return [];
+      const [u, v] = next[k].map((b) => unit(atoms[k], atoms[b.a === k ? b.b : b.a]));
+      return [Math.acos(Math.max(-1, Math.min(1, dot(u, v))))];
+    });
+    if (own.size === piece.length) {
+      if (piece.length < MANY_SIDES || angles.length < piece.length || Math.max(...lengths) > 1.1 * Math.min(...lengths) || Math.max(...angles) - Math.min(...angles) > 0.2) return;
+      for (const k of piece) out[k] = { ...atoms[k], unsure: [...(atoms[k].unsure ?? []), EVEN_RING] };
+      return;
+    }
+    const plain = angles.filter((t) => t > PLAIN_ANGLES[0] && t < PLAIN_ANGLES[1]).length;
+    const others = bonds.filter((b) => !own.has(b)).map((b) => dist(atoms[b.a], atoms[b.b])).sort((p, q) => p - q);
+    const overlong = others.length > 0 && Math.min(...lengths) > OVERLONG * others[others.length >> 1];
+    if (Math.max(...lengths) <= PLAIN * Math.min(...lengths) && plain >= angles.length / 2 && !overlong) return;
+    for (const k of piece) out[k] = { ...atoms[k], unsure: [...(atoms[k].unsure ?? []), UNEVEN_LINE] };
+  });
+  return out;
 }
 
 /** What an atom at one end of a dative bond's arrow says, where the other end has no atom. */
@@ -2111,7 +2976,8 @@ function brokenAcross(s: Stroke, t: Stroke, all: readonly Stroke[], bond: number
   const [near0, far0, near1, far1] = pairs.reduce((p, q) => (dist(q[0], q[2]) < dist(p[0], p[2]) ? q : p));
   const gap = dist(near0, near1);
   // (near half a bond at most: a figure with many labels, more of its lines cut short of them than whole, has its bonds read short)
-  if (gap < 0.05 * bond || gap > 0.45 * bond) return null;
+  // (wider where a double or triple bond passes in front, the gap left round all its lines)
+  if (gap < 0.05 * bond || gap > GAP_ROUND_MULTIPLE * bond) return null;
   // (it must lie between them, not past one: the far ends further apart than the near ones)
   if (dist(far0, far1) < dist(near0, near1) + len(s) + len(t) - 0.01 * bond) return null;
   // (a line passing in front crosses the gap; a line that only ENDS at one of its ends - a bond meeting another at an atom - does not
@@ -2119,8 +2985,39 @@ function brokenAcross(s: Stroke, t: Stroke, all: readonly Stroke[], bond: number
   // Within a tenth of a bond is at that end: a couple of lines' widths, as near as bonds drawn to one atom meet)
   const m = mid(near0, near1);
   const endsAt = (o: { a: Point; b: Point }) => [near0, near1].some((p) => dist(o.a, p) < 0.1 * bond || dist(o.b, p) < 0.1 * bond);
-  return [...all.filter((o) => o !== s && o !== t), ...front].some((o) => !endsAt(o) && segmentsCross(o.a, o.b, near0, near1, m)) ? { a: far0, b: far1 } : null;
+  const crossed = [...all.filter((o) => o !== s && o !== t), ...front].filter((o) => !endsAt(o) && segmentsCross(o.a, o.b, near0, near1, m));
+  if (!crossed.length) return null;
+  if (gap <= GAP_ROUND * bond) return { a: far0, b: far1 };
+  // (a double bond's two lines in front, side by side, and the whole no longer than a bond is drawn in a cage: a triple bond between two
+  //  metals, or a metal's bond to a double bond's middle and a bond of another molecule past it, are no one line)
+  const along = (o: { a: Point; b: Point }, v: { a: Point; b: Point }) =>
+    Math.abs(cross(unit(o.a, o.b), unit(v.a, v.b))) < Math.sin((8 * Math.PI) / 180) && Math.abs(cross(unit(o.a, o.b), { x: v.a.x - o.a.x, y: v.a.y - o.a.y })) < 0.35 * bond;
+  const double = crossed.some((o) => crossed.filter((v) => along(o, v)).length === 2);
+  return double && dist(far0, far1) < 1.75 * bond ? { a: far0, b: far1 } : null;
 }
+
+/** The gap left in a line where a bond passes in front of it, at the most, in bonds: round one line, and round the lines of a double or triple bond. */
+const GAP_ROUND = 0.45;
+const GAP_ROUND_MULTIPLE = 0.75;
+
+/** Whether the line from `p` to `q` meets the one from `a` to `b` in the middle half of that. */
+function acrossMiddle(p: Point, q: Point, a: Point, b: Point): boolean {
+  const of = (e: Point) => cross(unit(p, q), { x: e.x - p.x, y: e.y - p.y });
+  const [da, db] = [of(a), of(b)];
+  return da * db < 0 && Math.abs(da) > 0.25 * Math.abs(da - db) && Math.abs(db) > 0.25 * Math.abs(da - db);
+}
+
+/** How far a point is from a line drawn between two others. */
+const offLine = (p: Point, a: Point, b: Point) => {
+  const on = Math.max(0, Math.min(dist(a, b), dot(unit(a, b), { x: p.x - a.x, y: p.y - a.y })));
+  return dist(p, { x: a.x + unit(a, b).x * on, y: a.y + unit(a, b).y * on });
+};
+
+/** Whether a point lies between a line's two ends, along it. */
+const betweenEnds = (p: Point, a: Point, b: Point) => {
+  const on = dot(unit(a, b), { x: p.x - a.x, y: p.y - a.y });
+  return on > 0 && on < dist(a, b);
+};
 
 /** Whether a line passes across the gap between two points, near its middle. */
 function segmentsCross(a: Point, b: Point, p: Point, q: Point, m: Point): boolean {
@@ -2129,6 +3026,85 @@ function segmentsCross(a: Point, b: Point, p: Point, q: Point, m: Point): boolea
   if (Math.sign(d1) === Math.sign(d2)) return false;
   const along = dot(unit(a, b), { x: m.x - a.x, y: m.y - a.y });
   return along > 0 && along < dist(a, b);
+}
+
+const middleOf = (pts: readonly Point[]): Point => pts.reduce((p, q) => ({ x: p.x + q.x / pts.length, y: p.y + q.y / pts.length }), { x: 0, y: 0 });
+
+/** Whether a point lies in a polygon. */
+function within(p: Point, corners: readonly Point[]): boolean {
+  let inside = false;
+  corners.forEach((a, i) => {
+    const b = corners[(i + 1) % corners.length];
+    if (a.y > p.y !== b.y > p.y && p.x < a.x + ((p.y - a.y) / (b.y - a.y)) * (b.x - a.x)) inside = !inside;
+  });
+  return inside;
+}
+
+/** What a ring's atoms say, drawn as a circle in pieces might be. */
+export const EVEN_RING = "An even ring with no label on it: read as a ring of atoms, but it may be a circle.";
+/** How many sides a ring standing alone has, all alike, to be perhaps a circle's however long they are. */
+const MANY_SIDES = 13;
+/** The atoms, those of a ring of seven sides or more, all plain and all alike, a good deal shorter than the figure's bonds, said to be perhaps a circle's. */
+function smallRounds(atoms: readonly ReadAtom[], bonds: readonly ReadBond[]): ReadAtom[] {
+  const out = [...atoms];
+  for (const ring of smallCycles(atoms.length, bonds)) {
+    if (ring.length < 7 || ring.some((i) => atoms[i].label || atoms[i].el)) continue;
+    const sides = bonds.filter((b) => ring.includes(b.a) && ring.includes(b.b));
+    if (sides.length !== ring.length || sides.some((b) => b.order !== 1 || b.stereo)) continue;
+    const lengths = sides.map((b) => dist(atoms[b.a], atoms[b.b]));
+    const others = bonds.filter((b) => !sides.includes(b)).map((b) => dist(atoms[b.a], atoms[b.b])).sort((p, q) => p - q);
+    if (!others.length || Math.max(...lengths) > 0.85 * others[others.length >> 1] || Math.max(...lengths) > 1.05 * Math.min(...lengths)) continue;
+    for (const i of ring) if (!out[i].unsure?.includes(EVEN_RING)) out[i] = { ...out[i], unsure: [...(out[i].unsure ?? []), EVEN_RING] };
+  }
+  return out;
+}
+
+/** The rings of three to eight atoms, each by its atoms in order: the smallest through each bond. */
+function smallCycles(n: number, bonds: readonly ReadBond[]): number[][] {
+  const to: number[][] = Array.from({ length: n }, () => []);
+  for (const b of bonds) {
+    to[b.a].push(b.b);
+    to[b.b].push(b.a);
+  }
+  const out = new Map<string, number[]>();
+  for (const b of bonds) {
+    const before = new Map<number, number>([[b.a, -1]]);
+    let edge = [b.a];
+    for (let far = 1; far < 8 && edge.length && !before.has(b.b); far++) {
+      const next: number[] = [];
+      for (const i of edge)
+        for (const j of to[i]) {
+          if (before.has(j) || (i === b.a && j === b.b)) continue;
+          before.set(j, i);
+          next.push(j);
+        }
+      edge = next;
+    }
+    if (!before.has(b.b)) continue;
+    const ring: number[] = [];
+    for (let i = b.b; i >= 0; i = before.get(i)!) ring.push(i);
+    out.set([...ring].sort((p, q) => p - q).join(","), ring);
+  }
+  return [...out.values()];
+}
+
+/**
+ * The ring a circle is drawn in where the ring is seen at a slant - a flat ring of a sandwich, its circle an ellipse - or drawn out of shape: five
+ * to seven atoms round the curve, which lies wholly within them, about their middle, and fills a tenth of their space at the least.
+ */
+function circledRingSeen(c: Curve, atoms: readonly ReadAtom[], bonds: readonly ReadBond[], cycles: readonly number[][]): ReadBond[] | null {
+  if (c.pts.length < 8) return null;
+  const area = (pts: readonly Point[]) => Math.abs(pts.reduce((t, p, i) => t + p.x * pts[(i + 1) % pts.length].y - pts[(i + 1) % pts.length].x * p.y, 0)) / 2;
+  const m = middleOf(c.pts);
+  for (const ring of cycles) {
+    if (ring.length < 5 || ring.length > 7) continue;
+    const corners = ring.map((i) => atoms[i]);
+    const at = middleOf(corners);
+    const across = Math.min(...corners.map((p) => dist(p, at)));
+    if (dist(m, at) > 0.3 * across || area(c.pts) < 0.1 * area(corners) || !c.pts.every((p) => within(p, corners))) continue;
+    return bonds.filter((b) => ring.includes(b.a) && ring.includes(b.b));
+  }
+  return null;
 }
 
 /**

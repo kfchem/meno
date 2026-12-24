@@ -485,6 +485,12 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- gapStep: a frame of the way
   }, [bonds, gapStep]);
+  // The typeface's own letters, and Japanese ones when a label has any, are
+  // read when first needed; the layout is redone as they come in, and all
+  // else that measures by its options - an arrow as long as the words over it, R and S - with it.
+  // (whether any label needs them: worked out as the atoms change, not at every render - every frame of a drag over a large drawing)
+  const anyJapanese = useMemo(() => needsFallback(model.atoms.map((a) => a.el)), [model.atoms]);
+  const fonts = useTypefaces(style.fontFamily, anyJapanese);
   const opts = useMemo(() => {
     const keys = Object.keys(aromaticRings || {}).filter(
       (k) => aromaticRings[k],
@@ -496,12 +502,8 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
           ? true
           : false;
     return editorLayoutOptions(style, { aromaticCircle, ringFills });
-  }, [style, aromaticEnabled, aromaticRings, ringFills]);
-  // The typeface's own letters, and Japanese ones when a label has any, are
-  // read when first needed; the layout is redone as they come in.
-  // (whether any label needs them: worked out as the atoms change, not at every render - every frame of a drag over a large drawing)
-  const anyJapanese = useMemo(() => needsFallback(model.atoms.map((a) => a.el)), [model.atoms]);
-  const fonts = useTypefaces(style.fontFamily, anyJapanese);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fonts: made anew as a typeface's letters come in
+  }, [style, aromaticEnabled, aromaticRings, ringFills, fonts]);
   // (a label is read by the abbreviations Meno knows, the user's among them)
   const abbreviations = useAppSettings((s) => s.abbreviations);
   // A label being written over an atom - or just kept or let go - its
