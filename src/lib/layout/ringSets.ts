@@ -85,14 +85,14 @@ type Flat = { pos: Map<number, Point>; depth?: Map<number, number>; hints?: Map<
  * The molecule with each of its ring systems that has more than one
  * smallest set of rings - and is no cage, drawn in perspective from its
  * solid whatever its set, nor a closed surface seen through a face, nor
- * bound face-on to a metal - given the set
+ * bound face-on to a metal, nor one laid out some other way (`apartFrom`) - given the set
  * its flat drawing (`layFlat`) reads best from. How well a drawing reads
  * is `flatCost` with the room for its bonds out, its rings' shapes and its
  * narrow gaps, as `layoutFlat` weighs them, each read the same whichever
  * set the drawing came from: the shapes by the set they fit best.
  */
-export function drawnRingSets(mol: Molecule, layFlat: (mol: Molecule, sys: RingSystem) => Flat): Molecule {
-  const apart = new Set([...mol.eta.map((e) => e.system), ...mol.dienes.map((d) => d.system), ...mol.units.map((u) => u.system)]);
+export function drawnRingSets(mol: Molecule, layFlat: (mol: Molecule, sys: RingSystem) => Flat, apartFrom: readonly number[] = []): Molecule {
+  const apart = new Set([...apartFrom, ...mol.eta.map((e) => e.system), ...mol.dienes.map((d) => d.system), ...mol.units.map((u) => u.system)]);
   let out = mol;
   mol.systems.forEach((sys, i) => {
     // (nor a closed surface, drawn seen through a face whatever its set: schlegel.ts)

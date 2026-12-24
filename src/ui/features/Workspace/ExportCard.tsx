@@ -7,6 +7,7 @@ import { useAppSettings } from "../../../lib/settings/appSettings";
 import OptionsForm from "../../options/OptionsForm";
 import { useInFront } from "../../layouts/inFront";
 import { skeletonWhy } from "../../../lib/chem/skeleton";
+import { EXPORT_CARD_W, type CardBeside } from "./components/cardBeside";
 
 /** Meno's writers that write molecules in 3D: their atoms as they are, with no hydrogens added. */
 const WRITES_3D = new Set(["sdf", "xyz", "pdb"]);
@@ -22,7 +23,7 @@ const WRITES_3D = new Set(["sdf", "xyz", "pdb"]);
  * 2026-10-10), and a plugin's writer is offered only where it holds some.
  * Options that start from what is written (lib/options `Known`) start from
  * those. A card over the canvas, as Ask3D is, so that what is written stays
- * in view.
+ * in view - or, asked for by a button outside it, under that button.
  */
 export default function ExportCard({
   writers,
@@ -32,6 +33,7 @@ export default function ExportCard({
   known,
   skeletons,
   said,
+  beside,
   onExport,
   onCancel,
 }: {
@@ -49,6 +51,8 @@ export default function ExportCard({
   skeletons: (ids: readonly number[]) => number;
   /** What a kind of file cannot hold of what is written, said in plain words over its options; none where it holds it all. */
   said?: (writerId: string) => string | null;
+  /** Where it stands beside the button that asked for it, over other words than the page's: solid there. None: over the middle of the canvas. */
+  beside?: CardBeside;
   onExport: (writer: Writer, values: OptionValues, molecules: number[]) => void;
   onCancel: () => void;
 }) {
@@ -104,7 +108,8 @@ export default function ExportCard({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -4 }}
       transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
-      className="absolute top-3 left-1/2 -translate-x-1/2 z-50 w-[380px] max-w-[90%] max-h-[calc(100%-1.5rem)] overflow-y-auto rounded-lg border border-gh-line bg-white/95 shadow-lg p-3 text-sm text-gh-black"
+      className={`absolute z-50 max-w-[90%] overflow-y-auto rounded-lg border border-gh-line shadow-lg p-3 text-sm text-gh-black ${beside ? "bg-white" : "top-3 left-1/2 -translate-x-1/2 max-h-[calc(100%-1.5rem)] bg-white/95"}`}
+      style={{ width: EXPORT_CARD_W, ...beside }}
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
     >
@@ -148,7 +153,7 @@ export default function ExportCard({
         </motion.div>
       )}
       {/* (kept in view at the card's foot, however many options there are above) */}
-      <div className="sticky -bottom-3 -mx-3 -mb-3 flex justify-end gap-2 bg-white/95 px-3 pb-3 pt-2">
+      <div className={`sticky -bottom-3 -mx-3 -mb-3 flex justify-end gap-2 px-3 pb-3 pt-2 ${beside ? "bg-white" : "bg-white/95"}`}>
         <button onClick={onCancel} className="rounded-md border border-gh-line px-3 py-1.5 hover:bg-gray-100">
           Cancel
         </button>

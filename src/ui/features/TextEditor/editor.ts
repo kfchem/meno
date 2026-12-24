@@ -80,6 +80,8 @@ export class Editor implements FieldHost {
   private goalX: number | null = null;
   scrollTop = 0;
   scrollLeft = 0;
+  /** How far above its first line it may be scrolled, in px: the room of a field over its top (the search's). */
+  headroom = 0;
   /** How large the view is, in CSS pixels. */
   viewW = 0;
   viewH = 0;
@@ -208,7 +210,7 @@ export class Editor implements FieldHost {
   }
 
   scrollTo(top: number, left = this.scrollLeft): void {
-    const t = Math.min(Math.max(0, top), this.mostTop);
+    const t = Math.min(Math.max(-this.headroom, top), this.mostTop);
     const l = Math.min(Math.max(0, left), this.mostLeft);
     if (t === this.scrollTop && l === this.scrollLeft) return;
     this.scrollTop = t;
