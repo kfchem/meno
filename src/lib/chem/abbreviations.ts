@@ -808,14 +808,15 @@ function atomCarryingGroups(label: string): Abbreviation | undefined {
   const element = TABLE.find((x) => x.symbol === m[1])!.name;
   const plain = (g: Abbreviation) => g.name.replace(/ \(.*\)$/, "");
   // (an O or an S in brackets right after a P or an As is its =O or =S: P(O)Ph; and so is one before a group in brackets, PO(Me), as in
-  //  PO(OEt)2. So is one before an N, an O or an S, which nobody writes bonded to it - PONMe2 is P(=O)NMe2, POOMe P(=O)OMe - and before
-  //  an aryl, POPh, as in POPh2. Before an alkyl it is the ester's, OMe on P - POMe, POCH3, PSEt - as before what is written by one name
-  //  with its O, a protecting group or an acyl: POTBS, POAc)
+  //  PO(OEt)2. So is one before an N, an O or an S, which nobody writes bonded to it - PONMe2 is P(=O)NMe2, POOMe P(=O)OMe - and an O
+  //  between a P and an aryl, POPh, as in POPh2. Before an alkyl it is the ester's, OMe on P - POMe, POCH3, PSEt - as before what is
+  //  written by one name with its O, a protecting group or an acyl - POTBS, POAc -, and as in PSPh and AsOPh)
   const onP = hs === 0 && (m[1] === "P" || m[1] === "As") && /^\(?[OS]/.test(m[3]);
   const carried = onP ? alkylsNamed(m[3]) : m[3];
   const oxo = onP ? /^(?:\(([OS])\)|([OS]))(.+)$/.exec(carried) : null;
   const on = oxo && split(oxo[3], 1)?.[0];
-  if (oxo && on && (oxo[1] || oxo[3].startsWith("(") || (!on.role && /^\*(?:\[?[NOS]|c)/.test(on.smiles)))) {
+  const ofItsOwn = (g: Abbreviation) => !g.role && (/^\*\[?[NOS]/.test(g.smiles) || (m[1] === "P" && oxo?.[2] === "O" && g.smiles.startsWith("*c")));
+  if (oxo && on && (oxo[1] || oxo[3].startsWith("(") || ofItsOwn(on))) {
     const atom = m[1] === "P" ? "P" : `[${m[1]}]`;
     return { label, smiles: `*${atom}(=${oxo[1] ?? oxo[2]})(${on.smiles.slice(1)})`, name: `${plain(on)} and ${(oxo[1] ?? oxo[2]) === "O" ? "oxo" : "thioxo"} on ${element}`, carrying: true };
   }

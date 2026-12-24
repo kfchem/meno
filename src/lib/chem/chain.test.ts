@@ -176,13 +176,13 @@ describe("O to O and S to S are bonded only where the label says so", () => {
     expect(smiles("SiMe2OMe")).toBe("*[Si](C)(C)[O]C");
   });
 
-  it("an O or an S right after a P with two bonds more is its =O or =S before an N, an O or an aryl: PONMe2, POPh; before an alkyl it is the ester's, POMe as POCH3; in brackets each is itself", () => {
+  it("an O or an S right after a P with two bonds more is its =O or =S before an N or an O, PONMe2, and an O before an aryl, POPh; before an alkyl it is the ester's, POMe as POCH3, as in PSPh and AsOPh; in brackets each is itself", () => {
     expect(smiles("POPh2")).toBe("*[P](c1ccccc1)(c1ccccc1)=[O]");
     expect(smiles("PONMe2")).toBe("*P(=O)(N(C)C)");
     expect(smiles("POOMe")).toBe("*P(=O)(OC)");
     expect(smiles("POPh")).toBe("*P(=O)(c1ccccc1)");
-    expect(smiles("PSPh")).toBe("*P(=S)(c1ccccc1)");
-    expect(smiles("AsOPh")).toBe("*[As](=O)(c1ccccc1)");
+    expect(smiles("PSPh")).toBe("*P(Sc1ccccc1)");
+    expect(smiles("AsOPh")).toBe("*[As](Oc1ccccc1)");
     for (const l of ["POMe", "POCH3", "P(OMe)", "P(OCH3)"]) expect(smiles(l), l).toBe("*P(OC)");
     for (const l of ["POEt", "POCH2CH3", "POC2H5"]) expect(smiles(l), l).toBe("*P(OCC)");
     for (const l of ["POBn", "POCH2Ph"]) expect(smiles(l), l).toBe("*P(OCc1ccccc1)");

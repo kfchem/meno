@@ -260,10 +260,11 @@ What is put together from them is read by rule, not listed:
   metal with one alkyl on it is written by nobody - NiMe, PtPh, NiPr2 and
   PtMe2 stay the metals'. An O or an S right after a P or an As is its =O
   or =S in brackets, P(O)Ph, before a group in brackets, PO(Me), and in
-  no brackets before an N, an O or an aryl: PONMe2, POOMe, POPh. Before an
-  alkyl it is the ester's, POMe, POEt, POBn, PSMe, as it has been read all
-  along, the alkyl named or written out, POCH3; and so it is before a name
-  written with its O, a protecting group's or an acyl's: POTBS, POAc;
+  no brackets before an N or an O, PONMe2, POOMe; and so is an O between a
+  P and an aryl, POPh. Before an alkyl it is the ester's, POMe, POEt,
+  POBn, PSMe, as it has been read all along, the alkyl named or written
+  out, POCH3; and so it is in PSPh and AsOPh, and before a name written
+  with its O, a protecting group's or an acyl's: POTBS, POAc;
 - an O or an S with an alkali metal on it - ONa, OK, SLi - an ion pair, as
   NaOMe's sodium is bound;
 - a substituted aryl group (`src/lib/chem/substitutedAryl.ts`): positions,
