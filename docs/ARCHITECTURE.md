@@ -1795,6 +1795,7 @@ closing quits Meno once they have been asked to stop.
 | `log_page` | `lib/log.ts` | A line of the page's errors or warnings into Meno's log (`logfile.rs`), cut at 4000 bytes. |
 | `py_env_python_path_uv` | `lib/pyEnv.ts` | Resolve the venv's Python path under app data. |
 | `py_env_setup_uv` | `lib/pyEnv.ts` | Create the venv and install the lock file with `uv`. |
+| `py_env_setup_uv_here` | `lib/pyEnv.ts` | Create the venv of a plugin whose lock names no package out of the `uv` and the Python already in the data folder, `uv` told to use no network; says whether it did, and touches nothing where either is missing. |
 | `py_env_setup_pixi` | `lib/pyEnv.ts` | Make a plugin's environment with pixi from its `pixi.toml` and `pixi.lock` - pixi itself first, where it is not here - and keep what activation sets (`pixienv.rs`). |
 | `py_env_setup_stop` | `lib/pyEnv.ts` | The set-up under way for a purpose ended: its download let go of, uv or pixi ended with what it started (`setupstop.rs`). |
 | `py_env_remove` | `lib/pyEnv.ts` | A plugin's environment and its record of being set up taken away as it is removed in Settings, *Plugins* - and, with the last pixi made, pixi's cache and home. |

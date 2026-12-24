@@ -2903,7 +2903,8 @@ certainty from the set's own port, those to check from its *To check*.
 - **Undoing it.** Making the set is one step: *Undo* takes it away,
   rows and all; *Redo* brings it back filled. What the reading finds is
   learnt of the PDF, not done by the chemist, and comes in as a step's
-  results do, with no undo step of its own. A row taken out of the set
+  results do, with no undo step of its own; each entry has its lasting id
+  as it comes in. A row taken out of the set
   (deleted, or dragged out) is not put back, the workspace saved and
   opened again included - until the set is emptied and asked for again,
   which fills it anew, or a conversation is asked for that number. An

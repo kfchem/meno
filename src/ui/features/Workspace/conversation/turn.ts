@@ -25,6 +25,7 @@ import { addSaid } from "./ops";
 import { leftRoom, OUTSIDE_TOO, PAST_THE_FRAME, reachedPast } from "./reach";
 import { inScope, SEEN_KINDS, seenId, type Scope, type Selected } from "./scope";
 import { argsRefusal, entryOf, pageMoved, rightOf, toolsFor as tableTools, type Context, type Offered } from "./table";
+import { doesOverPage, refusalOver } from "./wholePage";
 import { pictureBytes, type Conversation, type Look, type Picture, type Said, type Sent, type SentPicture, type ToolCall, type Write } from "./types";
 
 /** What is sent to a model, a turn's each go: what Meno tells it, all that was said, and its tools. */
@@ -95,10 +96,15 @@ export const TOLD = toldFor({ frame: { x0: 0, y0: 0, x1: 0, y1: 0 } });
  * The tools a conversation is given, by its rights: to read, search and ask where it may read - and to look, where it may read and its
  * model is given pictures (`looks`) - and to put and change where it may propose. Each with what it takes (conversation/table).
  */
-export const toolsFor = (c: Pick<Conversation, "rights">, looks = false): Offered[] => tableTools(c, looks);
+export const toolsFor = (c: Pick<Conversation, "rights" | "wholePage">, looks = false): Offered[] =>
+  // (of the whole page: never told of a frame - conversation/wholePage)
+  tableTools(c, looks).map((t) => (c.wholePage ? { ...t, does: doesOverPage(t.does) } : t));
 
 /** What a tool's answer is sent as, once a thing it gave lies outside the frame: it is not sent again. */
 export const WITHHELD = "What this gave lies outside the frame now: it is not sent again.";
+
+/** The same, said in a conversation of the whole page: the thing is on the page no more. */
+export const WITHHELD_OF_PAGE = "What this gave is no longer on the page: it is not sent again.";
 
 /** What a look's answer is sent as where its picture is not kept: the conversation reopened from its file, which never keeps one. */
 export const LOOK_AGAIN = "The picture this gave is not kept with the file: look again to see it.";
@@ -118,7 +124,7 @@ export function saidToSend(d: WorkspaceDocument, c: Conversation, pictures = fal
   return c.said.flatMap((x) => (("outside" in x && x.outside) ? [] : [x])).map((x) => {
     if (x.by !== "tool") return x;
     const { picture, ...rest } = x;
-    if (x.things?.some((t) => !seen.has(t))) return { ...rest, answer: WITHHELD };
+    if (x.things?.some((t) => !seen.has(t))) return { ...rest, answer: c.wholePage ? WITHHELD_OF_PAGE : WITHHELD };
     if (x.tool === "look" && x.ok && !picture) return { ...rest, answer: LOOK_AGAIN };
     return picture && pictures ? x : rest;
   });
@@ -205,7 +211,7 @@ export async function answer(
   };
   if (e.right === "read") {
     const a = await waited(e.plan(c, args));
-    return a.ok ? { ok: true, answer: a.answer, gave: a.gave ?? [], ...(a.things ? { things: a.things } : {}), ...(a.picture ? { picture: a.picture } : {}) } : refused(a.why);
+    return a.ok ? { ok: true, answer: a.answer, gave: a.gave ?? [], ...(a.things ? { things: a.things } : {}), ...(a.picture ? { picture: a.picture } : {}) } : refused(refusalOver(c.scope(), a.why));
   }
   // (never its frame: that is the person's - what it puts down goes inside it)
   const on = c.page();
@@ -218,7 +224,7 @@ export async function answer(
   } finally {
     if (doing) working?.(null);
   }
-  if (!planned.ok) return refused(planned.why);
+  if (!planned.ok) return refused(refusalOver(c.scope(), planned.why));
   if (pageMoved(on, c.page(), c.conversation)) return refused(CHANGED_SINCE);
   // (tried first on a copy of the page: whatever the page's own rules would take, move or stretch with it outside the frame - words tied
   //  to a structure, an arrow drawn to an atom outside, an arrow or "+" a move carries - and nothing is made; never, for the whole page)

@@ -3,6 +3,7 @@ import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { addConversation, updateConversation } from "./ops";
 import { scriptedModel } from "./scripted";
+import { silentSaid } from "./modelConnection";
 import { LIMITS, NO_CONNECTION, runTurn, toolsFor, WITHHELD } from "./turn";
 import { NO_SUCH } from "./tools";
 import { inkBox, NO_ROOM } from "./change";
@@ -368,6 +369,24 @@ describe("a turn of a conversation", () => {
     expect(await runTurn({ doc, calls: store.getState(), id: 1, words: "What is here?", connection: broken, turn: "t1", heard: (s) => shown.push(s) })).toEqual({ sent: true });
     expect(shown).toEqual(["Glycine ", "Glycine is the ", ""]);
     expect(said().slice(-2)).toMatchObject([{ by: "model", text: "Glycine is the " }, { by: "meno", text: "The reply broke off: the line to Plumtree went quiet" }]);
+  });
+
+  it("given up on once the model says nothing more, ends by itself: its words and what it changed kept, said in words a chemist reads", async () => {
+    const { doc, store, said } = page(true);
+    // (its first reply adds the words "ethanol", its second never comes whole: the connection gives it up)
+    let n = 0;
+    const silent = { id: "silent", to: "this computer", send: async (_r: unknown, heard?: (t: string) => void): Promise<ModelReply> => {
+      if (++n === 1) return { text: "", calls: [{ tool: "put", args: { what: "text", text: "ethanol" } }] };
+      heard?.("Next I ");
+      throw new Error(silentSaid("Talker"));
+    } };
+    const turn = await runTurn({ doc, calls: store.getState(), id: 1, words: "Go on.", connection: silent, turn: "t1" });
+    expect(turn.sent).toBe(true);
+    expect(JSON.stringify({ ...doc.getState(), conversations: undefined })).toContain("ethanol");
+    expect(said().slice(-2)).toMatchObject([
+      { by: "model", text: "Next I " },
+      { by: "meno", text: "The reply broke off: Talker said nothing for 10 minutes, so Meno stopped waiting. What was done before that is kept: send a message to go on." },
+    ]);
   });
 
   it("through a connection that sends no words as they come, shows the reply whole, nothing heard before it", async () => {
