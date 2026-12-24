@@ -134,12 +134,12 @@ describe("a cage's stereocentre on a ring that looks flat", () => {
     expect(misreadCentres(input, laid)).toEqual([]);
   });
 
-  it("is left shown by its depth where neither its group nor its H takes a mark on the side the solid has it", () => {
-    for (const [smiles, at] of [["C[C@H]1[C@@H]2CCC[C@@H]1C[C@@H](O)C2", 8], ["C[C@@H]1CC[C@H]2C[C@H]1NC[C@@H]2O", 9]] as const) {
+  it("takes its mark on the side the solid has it: its H's where its group's own would point against that side, else its group's", () => {
+    for (const [smiles, at, mark] of [["C[C@H]1[C@@H]2CCC[C@@H]1C[C@@H](O)C2", 8, "8>H down"], ["C[C@@H]1CC[C@H]2C[C@H]1NC[C@@H]2O", 9, "9>10 down"]] as const) {
       const { input, laid } = drawn(smiles);
       expect(markedInCages(input, (a) => ({ x: laid.x[a], y: laid.y[a] })).has(at), smiles).toBe(true);
-      expect(laid.wedges.map((w) => w.from), smiles).not.toContain(at);
-      expect(plain(input, laid), smiles).toContain(at);
+      expect(marks(laid).filter((m) => m.startsWith(`${at}>`)), smiles).toEqual([mark]);
+      expect(plain(input, laid), smiles).not.toContain(at);
       expect(misreadCentres(input, laid), smiles).toEqual([]);
     }
   }, measured(2500));

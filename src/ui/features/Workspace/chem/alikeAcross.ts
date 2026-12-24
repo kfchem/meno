@@ -130,7 +130,7 @@ export function relayoutTurnedOver(part: Model, change: Relayout): Relayout {
   const given = new Map(change.atoms.map((a) => [a.id, a]));
   const was = new Map(part.atoms.map((a) => [a.id, a]));
   const atoms = [...after].map(([id, p]) => {
-    const a = given.get(id) ?? { id, ...p, ...(was.get(id)!.z != null ? { z: was.get(id)!.z } : {}), ...(was.get(id)!.stereoCentre ? { stereoCentre: true } : {}), reads: was.get(id)!.reads };
+    const a = given.get(id) ?? { id, ...p, ...(was.get(id)!.z != null ? { z: was.get(id)!.z } : {}), ...(was.get(id)!.stereoCentre != null ? { stereoCentre: was.get(id)!.stereoCentre } : {}), reads: was.get(id)!.reads };
     const { reads, ...rest } = flipped(a);
     const r = other(reads);
     return { ...rest, ...(r ? { reads: r } : {}) };

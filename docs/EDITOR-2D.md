@@ -1676,7 +1676,7 @@ on a page), and the **Newman projection** (`newman`).
 - **Axial and equatorial at a cage's atoms.** The first bond led out of any atom of a cage or a bridged system in perspective (every ring atom of
   it with its depth) has the pointer's tip too, wherever one of the two words is right; the bond itself goes as it would without one. The words
   belong to a chair (Pure Appl. Chem. 1996, 68, 2193), so two things are asked (`lib/chem/perception/projection/cageWords`). Of the cage's
-  solid: every six-membered ring through the atom is a chair in it, the drawing shows it as that same chair, and all of them give the place
+  solid: every six-membered ring through the atom is a chair in it, and all of them give the place
   one word - axial within 40 degrees of the ring's axis, equatorial within 40 degrees of its middle plane. Of the picture: one of those rings at
   least is drawn as a chair a chemist knows at sight, for a word is said of a ring that is seen to be a chair.
   How a ring of six is drawn is told by its corners alone (`projection/recognise` `sixRingDrawn`, the one definition, which the layout names its
@@ -1691,11 +1691,11 @@ on a page), and the **Newman projection** (`newman`).
   and flagpole at two of them, and have no name at the other four), a twist-boat's (twistane), or those in no six-membered ring (cubane,
   the two-carbon bridge of a tropane); at an atom of a double bond; or where a wedge at the atom states its configuration. The place meant is
   the one the drawing is read by, the nearest seen to the way the bond is led - beside a group already there, the two of them the way that fits
-  both - and about half way between two (12 degrees either side) nothing is said. The solid is the core's own (`projection/cageFit`), the one
-  the layout's reader fits, kept so by a test; each structure of a drawing has its own found from it alone, so that a cage reads the
-  same whatever is drawn beside it. So it is with a cage drawn without depth, its near edge bold: the views it is compared with are found
-  from its own structure alone (`lib/layout/recognised`). The solid is found in a worker (`projections/cageTip`, `cageTipWorker`), for the solid of a cage
-  of twenty atoms can take a fifth of a second: the tip is empty until then, once for each drawing. R and S are not said: they are shown
+  both - and about half way between two (12 degrees either side) nothing is said. The solid is the one the drawing shows, the very one the
+  drawing is read by (`projection/drawnSolid`; *Drawn in perspective*, below); each structure of a drawing has its own found from it alone,
+  so that a cage reads the same whatever is drawn beside it. So it is with a cage drawn without depth, its near edge bold: the views it is
+  compared with are found from its own structure alone (`lib/layout/recognised`). The solid is found in a worker (`projections/cageTip`,
+  `cageTipWorker`), for reading a cage of twenty atoms can take a fifth of a second: the tip is empty until then, once for each drawing. R and S are not said: they are shown
   when asked for.
 - **Fusing** (a ring bond of a chair that stands alone right-clicked; `projections/fuse`): three ways, never two - *Fuse a chair, trans*,
   *Fuse a chair, cis on the upper face*, *Fuse a chair, cis on the lower face* - a second chair fused on the bond (`fused` of the solids), drawn on
@@ -5129,13 +5129,67 @@ lipids each have their own way of being drawn, which it should know.
        two groups without: each group takes the free direction it is drawn
        nearer to (a chair's axial or equatorial, a Haworth ring's up or
        down). Only a bridged system (two rings sharing three atoms or more) or
-       a cage is read against the engine's solid, fitted to the drawing; every
-       other ring system with depth - a chair, chairs fused (a decalin, a
+       a cage is read against a solid, and it is the one the drawing itself
+       shows (`projection/drawnSolid`): the places of the cage's own atoms,
+       depth among them, with the drawing's distortion undone - the one
+       measure of length in which its bonds are all one long and its angles
+       a carbon's. What form each ring has, and where an atom's two free
+       places are, is so what is drawn, and a group added to the cage
+       changes nothing of how the rest of it is read. (The solid worked out
+       from the structure was asked before, and with a methyl more could be
+       a boat where a chair was drawn.) A group on the very middle of its
+       two places, or straight across from it, 2 degrees either side, is not
+       read, so that one led round goes from one configuration to the other
+       through none; nor one led anywhere where the two places are seen less
+       than 12 degrees apart (a methyl on ibogaine's CH2 beside its N: 5),
+       nor any where the drawing shows no solid. Such a centre, one on a ring that looks flat,
+       and many a one with three or four bonds in the cage, says nothing by
+       its place alone: it is read by its wedge or hashes, and left open where
+       these are taken off. A known limit, by compound, each marked by
+       Clean-up: in aconitine the C-OH with three cage bonds, and the
+       carbons of the benzoate, of the methoxy group next to it and of the
+       OH beside that, on a ring that looks flat; in nargenicin A1 and in
+       nodusmicin the CH of the methyl, the CH-O and the CH-OCH3 of the
+       lactone, the carbon of the ether bridge and the ring fusion beside
+       it; in paeoniflorin the carbons of the methyl, of the OH, of the
+       sugar's O and of the benzoate's CH2; gelsemine's spiro carbon;
+       ibogaine's CH beside the indole. None of cocaine, scopolamine or
+       quinine.
+       A bridgehead with three bonds in the cage goes as they are drawn,
+       where the drawing would still say the same with it and its three
+       neighbours each moved by a twentieth of a bond, any way (by
+       convention: no text gives a number; of the sizes tried, on drawings
+       with their atoms moved at random, the one that read the fewest the
+       other way). Drawn flatter than that, all but in one plane, it is read
+       two ways only. The bridgehead of a bicycle whose three bridges have
+       six atoms between them at most, as norbornane's five and
+       bicyclo[2.2.2]octane's six, points away from the other bridgehead:
+       neither can point in. Any other is read where the drawing and that
+       worked-out solid, fitted to it, say the same. Else it is not read.
+       The solid alone never says it: it goes by the whole structure, so
+       that a group changed far off could turn the centre over with nothing
+       said.
+       Every other ring system with depth - a chair, chairs fused (a decalin, a
        steroid's rings), a Haworth ring - is read from its own ring bonds as
        drawn, which asks nothing of which solid was drawn (the engine's solid
        for a decalin is not two chairs, so it read about one group in four
        the other way). A system both bridged and carrying fused chairs is
-       read through the fit: no tool makes one.
+       read as a bridged one: no tool makes one.
+     - A ring closed by hand over such a drawing - two groups bonded, an O
+       bonded to two neighbours for an epoxide - has atoms with no depth. The
+       cage is read without them (`projection/cageFit` `cagesDrawn`), as it
+       was before the ring, so that closing it turns no centre that was
+       there. The two ends of the new ring are each read by their own place,
+       and can so come out as no molecule is. A ring of three is cis on the
+       ring it is closed on, but for a ring of eight atoms or more, which
+       holds a trans one; and a ring of four or five cannot join two bonds
+       that stand more than a quarter turn apart about the bond between them,
+       two axial ones, or two trans ones on norbornane's C2 and C3 (a ring of
+       four with its bonds alike never turns so far about one of them; one of
+       five would need angles well under a carbon's). Two equatorial ones,
+       trans, it can: trans-hydrindane. Where the two ends read so, neither
+       is read, and each is marked - but one with a wedge, which says its own
+       (`stereo/from2d` `endsNoRingJoins`).
      - A Newman projection's atom: the atom behind it, or before it, in the
        same place on the page, with less (or more) depth; its groups
        leave it away from that atom, each at the angle it is drawn at. The
@@ -5151,6 +5205,56 @@ lipids each have their own way of being drawn, which it should know.
        centre, never given the nearer by a hair; the unread centre says why
        (`unreadWhy`: its bond is drawn between its two free positions).
        Applies to a ring alone; a cage's near-hair test is the engine's.
+     - A stereocentre shown by its place alone, no wedge and no wavy bond at
+       it, and not read has the page's mark for what is drawn unsure, with
+       why: "No R or S:" and "its bond is drawn between its two free
+       positions", "its two free positions are seen in one direction, so a
+       plain bond says neither", "its bonds in the cage are drawn all but in
+       one plane", "its rings are not drawn as a solid seen from one side",
+       "the small ring at it is drawn joined to opposite sides",
+       "a plain bond at it does not show which of its two free positions it
+       takes" or
+       "its bonds as drawn say neither way round" (`unsureStereo`). An atom
+       that is no stereocentre, methylcyclohexane's C1, has none. Meno's own
+       drawings have none: where a place would not say it, there is a wedge.
+     - A bond drawn by hand on such a drawing says of each stereocentre it
+       makes that its place shows it (`projections/shownByPlace`), as
+       Clean-up says of the centres it is given: a methyl put on a CH2 of
+       tropane, or of a chair laid out from its flat structure, is axial or
+       equatorial by where it is drawn, and the bridgeheads that matter once
+       it is there are shown as they stand. A centre that was open before,
+       its two ways two compounds, stays open: the cage was put down without
+       it.
+     - On a cage or a bridged system, at an atom with two bonds in it, a bond
+       by hand says so only where it stands at a place with a word, the
+       "axial" or "equatorial" the pointer had as it was drawn
+       (`cageWords` `groupPlaces`; above, *Axial and equatorial at a cage's
+       atoms*). Anywhere else - on a boat or a ring of five, norbornane's
+       and bicyclo[2.2.2]octane's, on a ring that looks flat, or within 12
+       degrees of half way between the two words - the centre it makes is
+       said to be shown by nothing (`Atom.stereoCentre` false): it is open and
+       has the page's mark, "a plain bond at it does not show which of its
+       two free positions it takes". For Clean-up draws the compound with
+       such a group by a wedge at some of these atoms, or its cage a little
+       otherwise, and a plain bond drawn by hand just where Clean-up has the
+       group was read as the other epimer at 19 places, 9 of 64 in eleven
+       natural products and their mirror images and 10 of 130 in 39 small
+       cages and theirs, none of them at a place with a word; no wider stretch
+       without a reading caught them, for both epimers can have the group in
+       one direction. The price is 119 more, 37 and 82, that were read as
+       meant and are open too.
+       A wedge or hashes at such a centre say it, read flat, as Clean-up's
+       there are. Its group dragged to a place with a word is read there
+       (`centresMovedShown`, as the drag ends). Asked only of what a bond by
+       hand makes: a centre Clean-up shows by its place keeps saying so, its
+       group dragged too; and Clean-up, which draws the structure anew, leaves
+       none so marked.
+     - A group typed with such an atom selected goes out where there is room,
+       not to one of the two places, and a C=O made C-OH by its bond's order
+       has its O where the double bond held it, between the two. Neither
+       says a configuration, near a word or not: the centre is open and has
+       the same mark, until the group is dragged to a place, or a wedge says
+       it.
      - A wedge or hashes out of such a centre are read as before (out,
        behind), and where they contradict the direction drawn, the centre is
        unread (ST-3.3). A wavy bond out of such a centre leaves it open

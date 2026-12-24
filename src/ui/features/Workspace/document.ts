@@ -69,6 +69,7 @@ import type { RunWith } from "./workflow/run";
 import type { Conversation } from "./conversation/types";
 import { updateConversation } from "./conversation/ops";
 import { straightenedGroup } from "./projections/extend";
+import { centresMadeShown, centresMovedShown } from "./projections/shownByPlace";
 import { orbitalsDocSettled, placeFreeOrbitals } from "./utils/orbitals";
 import { freeOrbitals } from "../../../lib/chem/relation";
 import { laidAgainWhereMoved, linksRead, relationsAdded, relationsOn, relationsOpened, writtenHsSettled } from "./utils/relations";
@@ -467,7 +468,8 @@ export function addBond(
   return {
     ...doc,
     nextId: doc.nextId + 1,
-    model: { atoms: doc.model.atoms, bonds: [...doc.model.bonds, bond] },
+    // (on a drawing with depth, the stereocentres it makes are shown by their places: projections/shownByPlace)
+    model: centresMadeShown({ atoms: doc.model.atoms, bonds: [...doc.model.bonds, bond] }, doc.model, a, b),
   };
 }
 
@@ -528,7 +530,8 @@ export function moveAtom(
   if (atom.x === x && atom.y === y) return doc;
   const next = atoms.slice();
   next[index] = { ...atom, x, y };
-  return { ...doc, model: { atoms: next, bonds: doc.model.bonds } };
+  // (a group drawn on a cage where its place says nothing, led to one that does: projections/shownByPlace)
+  return { ...doc, model: centresMovedShown({ atoms: next, bonds: doc.model.bonds }, new Set([id])) };
 }
 
 /**
@@ -798,7 +801,7 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
     if (gone.has(a.id)) return [];
     const p = to.get(a.id);
     if (!p) return [a];
-    if (placedThere(a, p) && !!p.stereoCentre === !!a.stereoCentre && !a.chargeAt && !a.stereoAt && p.reads === a.reads) return [a];
+    if (placedThere(a, p) && p.stereoCentre === a.stereoCentre && !a.chargeAt && !a.stereoAt && p.reads === a.reads) return [a];
     changed = true;
     const { z: _z, stereoCentre: _c, chargeAt: _q, stereoAt: _s, reads: _r, ...rest } = a;
     return [
@@ -807,7 +810,7 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
         x: p.x,
         y: p.y,
         ...(p.z != null ? { z: p.z } : {}),
-        ...(p.stereoCentre ? { stereoCentre: true } : {}),
+        ...(p.stereoCentre != null ? { stereoCentre: p.stereoCentre } : {}),
         ...(p.reads ? { reads: p.reads } : {}),
       },
     ];
@@ -1101,7 +1104,9 @@ export function joinGroup(doc: WorkspaceDocument, atomId: number, group: GroupSt
   }
   // (no abbreviation was drawn out: what Clean-up leaves drawn out after one stays as it was - store `justExpanded`)
   const { expanded: _drawnOut, ...joined } = laid ?? first;
-  return doc.expanded ? { ...joined, expanded: doc.expanded } : joined;
+  // (on a drawing with depth it stands where there is room, at no place: projections/shownByPlace)
+  const model = centresMadeShown(joined.model, doc.model, atomId, id, false);
+  return { ...joined, model, ...(doc.expanded ? { expanded: doc.expanded } : {}) };
 }
 
 /** Atoms to show as one, labelled `label` where the atom `at` is (chem/cleanUp). */
@@ -1302,7 +1307,9 @@ export function updateBond(
       if (moved) atoms = atoms.map((a) => (moved.has(a.id) ? { ...a, ...moved.get(a.id)! } : a));
     }
   }
-  return { ...doc, model: { atoms, bonds: next } };
+  const model = { atoms, bonds: next };
+  // (a double bond out of a drawing with depth made single: the centre it makes has its group between its two places - projections/shownByPlace)
+  return { ...doc, model: merged.order === 1 && bond.order > 1 ? centresMadeShown(model, doc.model, bond.a, bond.b, false) : model };
 }
 
 /**

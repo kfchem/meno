@@ -208,7 +208,7 @@ export function relayoutTurned(part: Model, change: Relayout, angle: number): Re
       const g = given.get(id);
       if (g) return turn(g);
       const a = was.get(id)!;
-      return { id, ...turnedPoint(p, about, angle), ...(a.z != null ? { z: a.z } : {}), ...(a.stereoCentre ? { stereoCentre: true } : {}), ...(a.reads ? { reads: a.reads } : {}) };
+      return { id, ...turnedPoint(p, about, angle), ...(a.z != null ? { z: a.z } : {}), ...(a.stereoCentre != null ? { stereoCentre: a.stereoCentre } : {}), ...(a.reads ? { reads: a.reads } : {}) };
     }),
     ...(change.added ? { added: change.added.map(turn) } : {}),
     ...(change.eta ? { eta: change.eta.map(turn) } : {}),
