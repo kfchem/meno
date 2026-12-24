@@ -198,9 +198,7 @@ export function grow(
     const others = mol.neighbours[middle].filter((v) => !along.includes(v));
     const deg = mol.neighbours[middle].length;
     // (a cross, or the O between two, square to the page, the chain straight
-    // through it and a double-bonded O above; and straight through a carbon of
-    // four bonds where the chain goes on past what is laid out here, `beyond`:
-    // as it is reached along the chain in the whole structure)
+    // through it and a double-bonded O above)
     const cross = isCross(mol, middle);
     // (a main-group centre of four single bonds and two lone pairs, square planar - XeF4: the X, its bonds 45 degrees off the axes)
     const squareX = deg === 4 && squareXAt(mol, middle);
@@ -219,7 +217,7 @@ export function grow(
           ? [0, Math.PI, (2 * Math.PI) / 3, (4 * Math.PI) / 3]
           : between || linear
             ? [Math.PI, 0]
-            : (cross || (deg === 4 && mol.beyond.size > 0)) && along.length === 2
+            : cross && along.length === 2
               ? [Math.PI, 0, Math.PI / 2, -Math.PI / 2]
               : deg === 2
                 ? [(-150 * Math.PI) / 180, (-30 * Math.PI) / 180]

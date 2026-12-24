@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { layoutAround, type Around, type FixedDrawing } from "./around";
 import { layout2D } from "./engine";
-import { angleOf, centroid, deg, dir, dist, segmentsCross, sub, wrap, type Point } from "./geometry";
-import { type LayoutInput } from "./perceive";
+import { add, angleOf, centroid, deg, dir, dist, rad, rotate, segmentsCross, sub, wrap, type Point } from "./geometry";
+import { flippable, sidesOf } from "./assemble";
+import { perceive, type LayoutInput } from "./perceive";
 import { notAsGiven } from "./readBack";
 import { fromSmiles } from "./testdata/fromSmiles";
 
@@ -48,6 +49,10 @@ const furthest = (p: Drawn, q: Drawn) => Math.max(...p.map((x, a) => dist(x, q[a
 const furthestAlike = (g: LayoutInput, p: Drawn, q: Drawn) => Math.max(...p.map((x, a) => Math.min(...q.filter((_, b) => g.atoms[b].el === g.atoms[a].el).map((y) => dist(x, y)))));
 const lengths = (g: LayoutInput, at: Drawn, of: readonly number[]) => g.bonds.filter((b) => of.includes(b.a) || of.includes(b.b)).map((b) => dist(at[b.a], at[b.b]));
 
+/** The point `r` from the origin at `t` degrees; and the direction, whole degrees, of `a` from `b`. */
+const on = (t: number, r = 1): Point => ({ x: r * Math.cos(rad(t)), y: r * Math.sin(rad(t)) });
+const way = (at: Drawn, a: number, b: number) => Math.round(deg(angleOf(sub(at[a], at[b]))));
+
 const TBS = "C[Si](C)(C(C)(C)C)OC1CCCCC1";
 
 describe("a part cleaned up with the rest held where it is", () => {
@@ -66,6 +71,39 @@ describe("a part cleaned up with the rest held where it is", () => {
       for (const l of lengths(g, after, part)) expect(l).toBeCloseTo(1, 6);
     });
   }
+
+  it("draws a part knocked out of shape as the whole structure's drawing has it, whatever of the structure is outside it", () => {
+    for (const [smiles, part] of [
+      // (a stereocentre with its two chains, or with its ring: which of its bonds are in the page is by what lies past each)
+      ["CC[C@](C)(O)c1ccccc1", [0, 1, 2, 3, 4]],
+      ["CC[C@](C)(O)c1ccccc1", [2, 3, 4, 5, 6, 7, 8, 9, 10]],
+      // (the place a centre's form leaves, not the middle of the gap)
+      ["CC[C@](C)(O)c1ccccc1", [0, 1]],
+      ["CC(C)(C)c1ccccc1", [0]],
+      ["CC(C)(C)c1ccccc1", [2]],
+      ["CC(C)(C)c1ccccc1", [3]],
+      // (an O beside a sulfonyl's S, square to the page: its angle gives way)
+      ["CS(=O)(=O)OCCc1ccccc1", [4, 5, 6, 7, 8, 9, 10, 11, 12]],
+      // (a chain, each of its bonds turned to its own side)
+      ["C(OC)CCCC", [0, 1, 2, 3]],
+      ["C(OC)CCC=CC", [3, 4, 5, 6, 7]],
+    ] as const) {
+      const g = fromSmiles(smiles);
+      const { places, stereo } = whole(g);
+      expect([smiles, part, furthestAlike(g, cleaned(g, part, shaken(places, part), { stereo }), places) < 1e-6]).toEqual([smiles, part, true]);
+    }
+    // (a phosphonate, its O's angles as the whole has them: the one the chain runs on by gives way)
+    const g = fromSmiles("C(P(=O)(OC)OC)CCCC");
+    const { places } = whole(g);
+    const angles = (at: Drawn) => [3, 5].map((a) => gaps(g, at, a)[0]).sort();
+    expect(angles(cleaned(g, [1, 2, 3, 4, 5, 6], shaken(places, [1, 2, 3, 4, 5, 6])))).toEqual(angles(places));
+  });
+
+  it("does not turn over what stands for the rest alone: nothing of it is drawn", () => {
+    // (ethylbenzene's ethyl and what stands for its phenyl)
+    const mol = perceive({ atoms: [{ el: "C" }, { el: "C" }, { el: "C", onward: true, beyond: 5 }], bonds: [{ a: 0, b: 1, order: 1 }, { a: 1, b: 2, order: 1 }] });
+    expect(flippable(mol, sidesOf(mol))).toEqual([]);
+  });
 
   it("draws a chain's C(CH3)2, and a silyl ether's Si, at four right angles, the chain through it as the rest has its ends: turned there, or straight on", () => {
     // (a chain straight on through a C(CH3)2: its ends two bonds apart)
@@ -139,6 +177,14 @@ describe("a part cleaned up with the rest held where it is", () => {
     expect(deg(angleOf(sub(after[1], after[2])))).toBeCloseTo(52 - 180, 4);
   });
 
+  it("leaves by the middle of the widest gap where the rest's bonds are as no form has them", () => {
+    // (an ethyl on the middle of a chain drawn 70 degrees wide there)
+    const g = fromSmiles("CCC(CC)CC");
+    const at: Drawn = [{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }, dir(0), { x: 1.5, y: 0.8 }, dir((70 * Math.PI) / 180), { x: -0.9, y: 1.7 }];
+    const after = cleaned(g, [0, 1], shaken(at, [0, 1], 1));
+    expect(deg(angleOf(sub(after[1], after[2])))).toBeCloseTo(35 - 180, 4);
+  });
+
   it("cleans two groups selected at once, each as it is alone", () => {
     const g = fromSmiles("CC(C)(C)c1ccc(C(F)(F)F)cc1");
     const parts = [[0, 1, 2, 3], [8, 9, 10, 11]];
@@ -151,6 +197,14 @@ describe("a part cleaned up with the rest held where it is", () => {
     expect([gaps(g, both, 1), gaps(g, both, 8)]).toEqual([[60, 60, 120, 120], [60, 60, 120, 120]]);
   });
 
+  it("the first of two groups selected at once goes where it goes alone, the second lying there still or not", () => {
+    // (o-xylene, the second methyl lying where the first is to go)
+    const g = fromSmiles("Cc1ccccc1C");
+    const { places } = whole(g);
+    const after = cleaned(g, [0, 7], places.map((p, a) => (a === 0 || a === 7 ? places[0] : p)));
+    for (const a of [0, 7]) expect(dist(after[a], places[a])).toBeLessThan(1e-6);
+  });
+
   it("the second of two groups selected at once is kept off the first as it now lies", () => {
     // (two chains ortho to each other, both to be drawn)
     const g = fromSmiles("CCCCc1ccccc1CCCC");
@@ -159,6 +213,23 @@ describe("a part cleaned up with the rest held where it is", () => {
     const after = cleaned(g, part, shaken(places, part, 0.6));
     expect(runsInto(g, after)).toMatchObject({ crossings: 0 });
     expect(runsInto(g, after).apart).toBeGreaterThan(0.8);
+  });
+
+  it("of two groups that want one place, the larger has it; one between two atoms of the rest, before any on one", () => {
+    // (a methyl and an ethyl on a chain drawn by hand, bent so that the two meet: the ethyl as it goes alone, the methyl clear of it)
+    const bent = fromSmiles("CC(C)CCC(CC)C");
+    const at5 = { x: 1.4, y: 0.55 };
+    const lay = add(at5, on(160));
+    const after = cleaned(bent, [2, 6, 7], [on(210), { x: 0, y: 0 }, on(90), on(330), add(at5, on(280)), at5, lay, add(lay, on(100)), add(at5, on(40))]);
+    expect([way(after, 6, 5), dist(after[6], after[5])]).toEqual([160, expect.closeTo(1, 6)]);
+    expect(dist(after[2], after[6])).toBeGreaterThan(0.5);
+    // (a CH2 between two atoms, and an ethyl that would lie on it)
+    const g = fromSmiles("CCCCC(CC)C");
+    const at4 = { x: 1.3, y: 0.5 };
+    const first = add(at4, on(190));
+    const put = cleaned(g, [1, 5, 6], [on(210), { x: 0, y: 0 }, on(330), add(at4, on(310)), at4, first, add(first, on(130)), add(at4, on(70))]);
+    expect(put[1]).toEqual({ x: expect.closeTo(0, 6), y: expect.closeTo(0, 6) });
+    expect(dist(put[1], put[5])).toBeGreaterThan(0.5);
   });
 
   const several = [
@@ -184,11 +255,53 @@ describe("a part cleaned up with the rest held where it is", () => {
   it("where no way is free, clears the rest by its bond turned a little or drawn longer, the rest where it is", () => {
     // (a propyl's last two atoms on a CH2, a chloride ion where each of the two ways puts the first)
     const g = fromSmiles("CCC.[Cl-].[Cl-]");
-    const on = (t: number, r = 1): Point => ({ x: r * Math.cos((t * Math.PI) / 180), y: r * Math.sin((t * Math.PI) / 180) });
     const at: Drawn = [on(150), { x: 0, y: 0 }, on(30), on(150, 1.2), on(-90, 1.2)];
     const after = cleaned(g, [0], at);
     for (const ion of [3, 4]) expect(dist(after[0], after[ion])).toBeGreaterThan(0.5);
     expect(dist(after[0], after[1])).toBeLessThan(1.51);
+  });
+
+  it("draws the bond to the rest longer where neither a way nor a turn is free", () => {
+    // (beside the end of each way, on both sides, an atom of the rest)
+    const g = fromSmiles("CCC.C.C.C.C");
+    const beside = (t: number) => [1, -1].map((s) => add(on(t), on(t + 90, 0.45 * s)));
+    const after = cleaned(g, [0], [on(150), { x: 0, y: 0 }, on(30), ...beside(150), ...beside(-90)]);
+    expect([dist(after[0], after[1]), way(after, 0, 1)]).toEqual([expect.closeTo(1.25, 6), 150]);
+  });
+
+  it("keeps an atom written with a letter further from the rest than a carbon", () => {
+    // (an atom of the rest a little over half a bond past the end of the way nearest how it lay)
+    for (const [smiles, goes] of [["CCO.C", -90], ["CCC.C", 30]] as const) {
+      const at: Drawn = [on(150), { x: 0, y: 0 }, on(20), on(30, 1.53)];
+      expect([smiles, way(cleaned(fromSmiles(smiles), [2], at), 2, 1)]).toEqual([smiles, goes]);
+    }
+  });
+
+  it("goes between two atoms by the side that is free, though it lay on the other", () => {
+    const g = fromSmiles("CCC.C");
+    const [p, q] = [on(150), on(30)];
+    const far = { x: 5, y: 0 };
+    expect(cleaned(g, [1], [p, { x: 0.05, y: 0.1 }, q, far])[1]).toEqual({ x: expect.closeTo(0, 6), y: expect.closeTo(0, 6) });
+    expect(cleaned(g, [1], [p, { x: 0.05, y: 0.1 }, q, { x: 0.1, y: 0 }])[1]).toEqual({ x: expect.closeTo(0, 6), y: expect.closeTo(1, 6) });
+  });
+
+  it("gives each end alike the place nearest where it lay", () => {
+    const g = fromSmiles("CC(C)(C)c1ccccc1");
+    const { places } = whole(g);
+    for (const [a, b, c] of [[2, 0, 3], [3, 2, 0], [0, 3, 2], [2, 3, 0]]) {
+      const lay = places.map((p, i) => (i === 0 ? places[a] : i === 2 ? places[b] : i === 3 ? places[c] : p));
+      expect(furthest(cleaned(g, [0, 1, 2, 3], shaken(lay, [0, 1, 2, 3], 0.15)), lay)).toBeLessThan(1e-6);
+    }
+  });
+
+  it("leaves an O beside a sulfonyl's S at the angle it lies at, where that gives way", () => {
+    const g = fromSmiles("CS(=O)(=O)OCCC");
+    const { places } = whole(g);
+    const chain = [5, 6, 7];
+    const now = wrap(angleOf(sub(places[5], places[4])) - angleOf(sub(places[1], places[4])));
+    const by = Math.sign(now) * rad(165) - now;
+    const at = places.map((p, a) => (chain.includes(a) ? add(places[4], rotate(sub(p, places[4]), by)) : p));
+    expect(furthest(cleaned(g, [4, 5, 6, 7], at), at)).toBeLessThan(1e-6);
   });
 
   it("between two atoms a little nearer each other than its drawing has them, gives a little at every angle, its ring regular", () => {
@@ -204,6 +317,11 @@ describe("a part cleaned up with the rest held where it is", () => {
     for (const a of ring) expect(dist(after[a], middle)).toBeCloseTo(1, 6);
     // (both bonds to the rest share what is short, neither left to take it all)
     for (const [a, b] of [[2, 3], [6, 7]]) expect(Math.abs(dist(after[a], after[b]) - 1)).toBeLessThan(0.1);
+    // (two atoms in the middle of a chain: every bond gives as little as the next)
+    const chain = fromSmiles("CCCCCC");
+    const near = whole(chain).places.map((x, a) => (a > 3 ? { x: x.x - 0.2, y: x.y + 0.1 } : x));
+    const put = cleaned(chain, [2, 3], near);
+    for (const a of [1, 2, 3]) expect(Math.abs(dist(put[a], put[a + 1]) - 1)).toBeLessThan(0.02);
   });
 
   it("is refused, and says why, where the part is bound to a metal by its double bond", () => {
