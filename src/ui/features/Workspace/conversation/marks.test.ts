@@ -6,8 +6,12 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
+import { styleOf } from "../../../../lib/chem/style";
+import { editorLayoutOptions } from "../layoutOptions";
+import { captionBox } from "../utils/extent";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
+import { NO_ROOM } from "./change";
 import { changesCounted } from "./changesSaid";
 import { setConnectionMaker } from "./connections";
 import { OUTSIDE_TOO } from "./reach";
@@ -129,7 +133,7 @@ describe("an arrow between atoms, put by a conversation", () => {
     value(p.change("change", { command: "move", ids: ["structure:1"], by: { x: 0, y: -L } }));
     expect(relationOf(p.doc.getState(), id).ends).toEqual([{ atom: 1 }, { atom: 6 }]);
     // (laid anew as Clean-up lays it: acetaldehyde's methyl C moved)
-    p.store.getState().relayout({ atoms: [{ id: 6, x: 8, y: 0.4 }], bonds: [] });
+    p.store.getState().relayout({ change: { atoms: [{ id: 6, x: 8, y: 0.4 }], bonds: [] }, labels: [], drawnOut: [] });
     expect(relationOf(p.doc.getState(), id).ends).toEqual([{ atom: 1 }, { atom: 6 }]);
     const read = value(p.read(`relation:${id}`));
     expect(read).toMatchObject({ ref: `relation:${id}`, kind: "arrow between atoms", ends: ["atom:1", "atom:6"] });
@@ -234,7 +238,7 @@ describe("an arrow between atoms, put by a conversation", () => {
     expect(value(p.change("change", { command: "set", id: `relation:${id}`, dash: true }))).toMatchObject({ dash: true });
     expect(relationOf(p.doc.getState(), id).shape).toMatchObject({ heads: [false, true], head: "filled", dash: true });
     const before = p.doc.getState();
-    expect(refusalSaid(why(p.change("change", { command: "set", id: `relation:${id}`, dash: true })))).toBe(`relation:${id} is so already: nothing was changed`);
+    expect(refusalSaid(why(p.change("change", { command: "set", id: `relation:${id}`, dash: true })))).toBe("The arrow is so already: nothing was changed");
     expect(refusalSaid(why(p.change("change", { command: "set", id: `relation:${id}`, head: "fishhook" })))).toBe(`An arrow between atoms' head is "open" or "filled"`);
     expect(refusalSaid(why(p.change("change", { command: "set", id: `relation:${id}`, line: "thick" })))).toBe(`"line" is set on a reaction arrow, not on an arrow`);
     expect(p.doc.getState()).toBe(before);
@@ -484,6 +488,35 @@ describe("words, put by a conversation", () => {
   });
 });
 
+describe("a scheme by a PDF", () => {
+  /** The scheme with a page of 40 by 5 whose top is at `top` under it, or whose left edge is at `left` beside its arrow. */
+  const withPdf = (at: { top: number } | { left: number }) => {
+    const p = page();
+    const pages = ("top" in at ? [[320, 40]] : [[40, 40]]) as [number, number][];
+    p.doc.reset({ ...p.doc.getState(), pdfs: [{ id: 1, name: "made-up.pdf", sha256: "e".repeat(64), pages, page: 0, ...("top" in at ? { x: 14, y: at.top - 2.5 } : { x: at.left + 2.5, y: 0 }) }] });
+    return p;
+  };
+
+  it("is not numbered where the numbers would lie on the PDF, and is where they lie clear of it", () => {
+    const p = withPdf({ top: -1 });
+    expect(why(p.change("change", { command: "number", id: `arrow:${p.arrow}` }))).toBe(NO_ROOM);
+    expect((p.doc.getState().captions ?? []).filter((x) => x.number)).toEqual([]);
+    const q = withPdf({ top: -4 });
+    value(q.change("change", { command: "number", id: `arrow:${q.arrow}` }));
+  });
+
+  it("takes no words over its arrow that would lengthen the arrow onto the PDF", () => {
+    const p = page();
+    const words = { what: "words", text: "NaH, THF, 0 C", over: `arrow:${p.arrow}` };
+    value(p.change("put", words));
+    // (the same words, a PDF just past their end: clear of them, not of the arrow, which reaches past its words)
+    const end = captionBox(p.doc.getState().captions!.find((x) => x.text === words.text)!, editorLayoutOptions(styleOf(p.doc.getState().style))).x1;
+    const q = withPdf({ left: end + 0.05 });
+    expect(refusalSaid(why(q.change("put", words)))).toBe("There is no room by that arrow for those words");
+    value(q.change("put", { ...words, text: "H" }));
+  });
+});
+
 describe("a scheme numbered by a conversation", () => {
   it("numbers A + B, an arrow, C as 1, 2, 3 in reading order - each number its structure's own", () => {
     const p = page();
@@ -603,7 +636,7 @@ describe("colours, set by a conversation", () => {
     expect(p.doc.getState().model.bonds.find((b) => b.id === 11)!.highlight).toBe("#ffe082");
     expect(refusalSaid(why(p.change("change", { command: "set", id: `arrow:${p.arrow}`, highlight: "#ffe082" })))).toBe('"highlight" is set on an atom, a bond or a structure, not on a reaction arrow');
     expect(refusalSaid(why(p.change("change", { command: "set", id: "atom:8", colour: "blue" })))).toBe('A colour is given as #rrggbb, or "none"');
-    expect(refusalSaid(why(p.change("change", { command: "set", id: "bond:11", highlight: "#FFE082" })))).toBe("bond:11 is so already: nothing was changed");
+    expect(refusalSaid(why(p.change("change", { command: "set", id: "bond:11", highlight: "#FFE082" })))).toBe("The C-O bond is so already: nothing was changed");
     expect(refusalSaid(why(p.change("change", { command: "set", id: "atom:8", colour: "#123456", kind: "equilibrium" })))).toBe("Set one thing at a time, one of " + '"drawn", "order", "label", "charge", "radical", "options", "colour", "highlight", "kind", "heads", "head", "line", "lengths", "dash", "text", "turn", "show", "measure"');
   });
 });

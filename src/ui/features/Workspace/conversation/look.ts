@@ -11,6 +11,7 @@ import { toBase64 } from "../../../../lib/chem/svgFonts";
 import { refText } from "../../../../lib/chem/reference";
 import { inScope, seenId, type InScope, type Scope, type SeenKind } from "./scope";
 import { DRAWN_ALONE, keptInScope, oneNamed, oneTaken, selecting } from "./oneThing";
+import { READ_KIND, asSentence, theSaid } from "./said";
 import type { LookAsked, Looked } from "./types";
 
 
@@ -64,9 +65,9 @@ function lookPart(state: EditorState, scope: Scope, id: string | undefined): { p
   const s = inScope(state, scope);
   const named = oneNamed(state, s, id);
   if ("why" in named) return named;
-  if (!DRAWN_ALONE.includes(named.kind)) return { why: `${named.ref} is not drawn in a picture: read it` };
+  if (!DRAWN_ALONE.includes(named.kind)) return { why: `${asSentence(READ_KIND[named.kind])} is not drawn in a picture: read it` };
   const one = oneTaken(state, s, named);
-  return one ?? { why: `${named.ref} holds nothing drawn in a picture: read it` };
+  return one ?? { why: `${asSentence(theSaid(named.kind))} holds nothing drawn in a picture: read it` };
 }
 
 /**

@@ -7,6 +7,7 @@ import { isMetal } from "../layout/perceive";
 import { counterIonStructure, ligandPicture, namedLigand } from "./ligands";
 import { atomWithGroups, contractGraph, contractionTrials, contractions, labelTrials, namedContractions, shapeOf, shapeOfStructure, wholeIon, type ContractGraph } from "./contract";
 import { kekuleOrders } from "./kekulize";
+import { hydrogenCounts } from "./perception/hydrogens";
 import { readSmiles } from "./smiles";
 import { smilesStructure } from "./reagents";
 import { measured } from "../../testing/timeouts";
@@ -336,6 +337,102 @@ describe("an atom and its groups in one label, read as they are", () => {
     expect(atomWithGroups("Se", 0, "s-Bu", 1, shape)).toBe("Se(s-Bu)");
     expect(atomWithGroups("P", 0, "Ph", 3, shapeOfStructure(abbreviationStructure("PPh3")!))).toBe("PPh3");
     expect(atomWithGroups("P", 0, "Ph", 3, shape)).toBeNull();
+  });
+});
+
+describe("the H a label takes away are the H it says", () => {
+  type A = { el: string; charge?: number; hs?: number };
+  type B = { a1: number; a2: number; order: number };
+  /** A SMILES's atoms and bonds, each `[H]` in it an H drawn. */
+  const drawn = (smiles: string): { atoms: A[]; bonds: B[] } => {
+    const r = readSmiles(smiles.replace(/\[H\]/g, "[2H]"));
+    const orders = kekuleOrders(r.atoms, r.bonds);
+    return { atoms: r.atoms.map((a) => ({ el: a.el, charge: a.charge, hs: a.hs })), bonds: r.bonds.map((b, i) => ({ a1: b.a1, a2: b.a2, order: orders[i] })) };
+  };
+  const formula = (atoms: readonly A[], bonds: readonly B[]) => {
+    const hs = hydrogenCounts(atoms, bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })));
+    const n = new Map<string, number>();
+    atoms.forEach((a, i) => {
+      n.set(a.el, (n.get(a.el) ?? 0) + 1);
+      n.set("H", (n.get("H") ?? 0) + hs[i]);
+    });
+    return [...n]
+      .filter(([, k]) => k)
+      .sort(([p], [q]) => (p < q ? -1 : 1))
+      .map(([el, k]) => `${el}${k}`)
+      .join(" ");
+  };
+  /** The formula with each label of `cs` drawn out again on its bond, by the atom it is attached by, or its first. */
+  const drawnOut = (atoms: readonly A[], bonds: readonly B[], cs: ReturnType<typeof contractions>) => {
+    let all: (A | null)[] = [...atoms];
+    let on = [...bonds];
+    for (const c of cs) {
+      const read = abbreviationStructure(c.label)!;
+      const gone = new Set(c.atoms);
+      const from = all.length;
+      const end = (i: number) => (gone.has(i) ? from + (read.attach[0] ?? 0) : i);
+      all = [...all.map((a, i) => (gone.has(i) ? null : a)), ...read.atoms.map((a) => ({ el: a.el, charge: a.charge, hs: a.hs }))];
+      on = [...on.filter((b) => !(gone.has(b.a1) && gone.has(b.a2))).map((b) => ({ ...b, a1: end(b.a1), a2: end(b.a2) })), ...read.bonds.map((b) => ({ a1: b.a1 + from, a2: b.a2 + from, order: b.order }))];
+    }
+    const at = new Map(all.flatMap((a, i) => (a ? [i] : [])).map((i, k) => [i, k]));
+    return formula(all.flatMap((a) => a ?? []), on.map((b) => ({ ...b, a1: at.get(b.a1)!, a2: at.get(b.a2)! })));
+  };
+
+  it("on every element, with one group or two and one H drawn or two: the formula is the same with the labels drawn out again", () => {
+    const chain = "C".repeat(12);
+    let labels = 0;
+    let withH = 0;
+    for (const el of ["Al", "Ga", "In", "Tl", "Be", "Mg", "Zn", "B", "Si", "Ge", "Sn", "Pb", "N", "P", "As"])
+      for (const name of ["Me", "Et", "iBu", "t-Bu", "Ph", "Cy", "Boc", "Ts", "TBS"])
+        for (const n of [1, 2])
+          for (const h of [1, 2]) {
+            const { atoms, bonds } = drawn(`${chain}[${el}]${`(${GROUPS.find((g) => g.label === name)!.smiles.slice(1)})`.repeat(n)}`);
+            const all = [...atoms.map((a, i) => (i === chain.length ? { el: a.el } : a)), ...Array.from({ length: h }, () => ({ el: "H", hs: 0 }))];
+            const on = [...bonds, ...Array.from({ length: h }, (_, k) => ({ a1: chain.length, a2: atoms.length + k, order: 1 }))];
+            const g = contractGraph(all, on);
+            for (const cs of [contractions(g), namedContractions(g), namedContractions(g, new Set(), new Set(), true)]) {
+              labels += cs.length;
+              withH += cs.filter((c) => c.at === chain.length && c.label.includes("H")).length;
+              expect(drawnOut(all, on, cs), `${el} ${name} x${n} H${h}: ${cs.map((c) => c.label).join(" ")}`).toBe(formula(all, on));
+            }
+          }
+    expect(labels).toBeGreaterThan(1500);
+    // (and the H's written in the label with the atom, where it reads as the same atoms)
+    expect(withH).toBeGreaterThan(300);
+  }, 60_000);
+
+  /** The labels, every group written by name, an alkyl on a carbon drawn. */
+  const byName = (smiles: string) => {
+    const { atoms, bonds } = drawn(smiles);
+    return namedContractions(contractGraph(atoms, bonds), new Set(), new Set(), true)
+      .map((c) => c.label)
+      .sort();
+  };
+
+  it("an aluminium's H is written as a silicon's is: diisobutylaluminium hydride AlHiBu, triethylsilane SiHEt2, on the group left drawn", () => {
+    expect(byName("CC(C)C[Al]([H])CC(C)C")).toEqual(["AlHiBu"]);
+    expect(byName("CC[Si]([H])(CC)CC")).toEqual(["SiHEt2"]);
+  });
+
+  it("no label takes an H `keep` holds: the atom that carries it stays drawn, and a group that holds it", () => {
+    // N-butyl tert-butyl carbamate with an H drawn on its N and one on a methyl
+    const { atoms, bonds } = drawn("CC(C)(C[H])OC(=O)N([H])CCCC");
+    const g = contractGraph(atoms, bonds);
+    const [onC, onN] = atoms.flatMap((a, i) => (a.el === "H" ? [i] : []));
+    expect(written(g)).toEqual(["NHBoc"]);
+    expect(written(g, new Set([onN]))).toEqual(["Boc"]);
+    expect(written(g, new Set([onC]))).toEqual([]);
+  });
+
+  it("an H between two metals, and a hydride's charged centre, stay drawn", () => {
+    // tetraethyldialane, its two H's each on both aluminiums; a dialkoxyaluminium hydride's anion
+    expect(byName("CC[Al]1(CC)[H][Al](CC)(CC)[H]1").filter((l) => l.includes("Al"))).toEqual([]);
+    expect(byName("COCCO[Al-]([H])([H])OCCOC").filter((l) => l.includes("Al"))).toEqual([]);
+  });
+
+  it("a formula is read back by its H too: a nitro group is NO2, two OH's on an N are not", () => {
+    expect(written(fromSmiles("c1ccccc1[N+](=O)[O-]"))).toEqual(["NO2"]);
+    expect(written(fromSmiles("c1ccccc1N(O)O"))).toEqual([]);
   });
 });
 

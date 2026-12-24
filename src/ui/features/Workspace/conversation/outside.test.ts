@@ -15,6 +15,7 @@ import { setConnectionMaker } from "./connections";
 import { scriptedModel } from "./scripted";
 import { scriptedBackend } from "./scriptedBackend";
 import { callTool, NO_SUCH } from "./tools";
+import { callLine, exchangeRows } from "./said";
 import { SEES, saidToSend, scopeOf, TOLD_REST, toldFor } from "./turn";
 import { readConversations } from "./saved";
 import { conversationTabs, statusOf } from "./tabs";
@@ -227,6 +228,19 @@ describe("a session joined to a conversation", () => {
     const written = await r.call(p, r.A, "read", { id: ref, as: "molfile" });
     expect(written?.ok).toBe(true);
     expect(parsed(written?.text)).toMatchObject({ ref, as: "molfile", text: expect.stringContaining(" V2000\n") });
+  });
+
+  it("5b. an atom picked once its structure has left the frame is not given: the session is told the structure is there no more", async () => {
+    const r = await rig();
+    const p = await r.join(r.A);
+    const k = r.send(p, r.A, "ask", { id: r.structureOf(r.A), question: "Which atom is the oxygen?" });
+    await vi.waitFor(() => expect(r.store.getState().asked).not.toBeNull());
+    // (all that is drawn, 500 lower: out of A's frame)
+    r.doc.edit("move", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => ({ ...a, y: a.y - 500 })) } }));
+    r.store.getState().answerAsk(3);
+    await outsideIdle();
+    expect(r.b.answers().find((a) => a.n === k)).toMatchObject({ ok: false, text: "The structure asked about is no longer in the frame" });
+    expect(r.conv(r.A).sent.slice(-1)[0].things).toEqual([]);
   });
 
   it("6. a name outside its frame is no such object; a call without its right, or not of its form, is refused in a model's words", async () => {
@@ -551,6 +565,9 @@ describe("what a session reaches is read at each call", () => {
     r.store.getState().updateConversation(r.A, { rights: { propose: true } });
     expect((await r.call(p, r.A, "change", { command: "delete", ids: ["arrow:1"] }))?.ok).toBe(true);
     expect((await r.call(p, r.A, "joined"))?.text).toContain("may read and propose changes");
+    // (the line the card says of it)
+    const row = exchangeRows(r.conv(r.A).said).filter((x) => x.kind === "call").slice(-1)[0];
+    expect(row.kind === "call" && callLine(row.call, row.answer)).toBe("Asked what it may do here · Done");
   });
 
   it("21. joined again with changes waiting: the open set goes on where nothing came between", async () => {

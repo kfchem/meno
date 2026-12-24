@@ -18,10 +18,10 @@ export function entryName(c: ToolCall): string | null {
 const textOf = (a: Args, k: string) => (typeof a[k] === "string" ? (a[k] as string).slice(0, 80) : "");
 
 /** How a bond is drawn, as the exchange says it (`set`'s words, conversation/change). */
-const DRAWN_SAID: Record<string, string> = { plain: "a plain line", wedge: "a wedge", "hashed wedge": "a hashed wedge", wavy: "a wavy line", bold: "a bold line", hashed: "a hashed line", dashed: "a dashed line" };
+export const DRAWN_SAID: Readonly<Record<string, string>> = { plain: "a plain line", wedge: "a wedge", "hashed wedge": "a hashed wedge", wavy: "a wavy line", bold: "a bold line", hashed: "a hashed line", dashed: "a dashed line" };
 
 /** A charge as it is written: +1, -2. */
-const chargeSaid = (n: number) => (n > 0 ? `+${n}` : `${n}`);
+export const chargeSaid = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
 /** A thing a `set` is set on, by its name's kind, as the exchange says it. */
 const THING_SAID: Record<string, string> = { atom: "an atom", bond: "a bond", structure: "a structure", arrow: "an arrow", relation: "an arrow", orbital: "an orbital", caption: "words" };
@@ -153,6 +153,8 @@ export const SAID: Readonly<Record<string, (a: Args, orbitals?: Orbitals, page?:
   },
   "change number": () => "Numbered the compounds",
   "change grow": growSaid,
+  // (asked by a session outside Meno alone, of its own place here: conversation/outside `joinedSaid`)
+  joined: () => "Asked what it may do here",
 };
 
 /** The names a move names that only an orbital's can be: one free on the page alone is moved by its name. */
@@ -175,10 +177,16 @@ function callSaidOf(c: ToolCall, answer: unknown, page?: boolean): string {
 }
 
 /** A file's form, as the exchange says what a thing was read as (`read` in a form, conversation/written). */
-const FORM_SAID: Record<string, string> = { molfile: "a molfile", sdf: "an SD file", xyz: "an XYZ file", svg: "an SVG picture" };
+export const FORM_SAID: Readonly<Record<string, string>> = { molfile: "a molfile", sdf: "an SD file", xyz: "an XYZ file", svg: "an SVG picture" };
 
-export const READ_KIND: Record<string, string> = { structure: "a structure", molecule: "a molecule", picture: "a picture", text: "a text", pdf: "a PDF", arrow: "an arrow", relation: "an arrow", orbital: "an orbital", plus: 'a "+"', caption: "words", set: "a set", step: "a step" };
+/** A thing by its kind, as the exchange says it. */
+export const READ_KIND: Readonly<Record<string, string>> = { structure: "a structure", molecule: "a molecule", picture: "a picture", text: "a text", pdf: "a PDF", arrow: "an arrow", relation: "an arrow", orbital: "an orbital", plus: 'a "+"', caption: "words", set: "a set", step: "a step" };
 
+/** The thing a call named, by its kind, as a refusal says it to the person: "the structure", "the words" - never its name. */
+export const theSaid = (kind: string): string => `the ${(READ_KIND[kind] ?? "a thing").replace(/^an? /, "")}`;
+
+/** Words as a sentence begins them. */
+export const asSentence = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
 
 /**
  * A refusal as the person reads it: what was wrong, without the form that works after it - a call written out, which is the model's
@@ -186,11 +194,12 @@ export const READ_KIND: Record<string, string> = { structure: "a structure", mol
  * anew: {...}"), that sentence goes with it.
  */
 export function refusalSaid(why: string): string {
-  const at = why.indexOf("{");
+  // (what is quoted in it - a name, a label - is no part of its sentences: a "{" or a ". " in one is no form, nor a sentence's end)
+  const bare = why.replace(/"(?:[^"\\]|\\.)*"/g, (q) => "-".repeat(q.length));
+  const at = bare.indexOf("{");
   if (at < 0) return why;
-  const before = why.slice(0, at);
-  const sentence = before.lastIndexOf(". ");
-  const kept = (sentence >= 0 ? before.slice(0, sentence) : before).replace(/(?:\s*(?:[:,]|\bas\b))+\s*$/, "").trim();
+  const end = bare.slice(0, at).lastIndexOf(". ");
+  const kept = why.slice(0, end >= 0 ? end : at).replace(/(?:\s*(?:[:,]|\b(?:as|or)\b))+\s*$/, "").trim();
   return kept || "Refused";
 }
 

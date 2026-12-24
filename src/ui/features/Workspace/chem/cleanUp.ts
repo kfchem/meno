@@ -16,11 +16,12 @@ import type { EditorState, Model, Sel } from "../store/types";
 import type { Relation } from "../../../../lib/chem/relation";
 import { gapsOfAll, gapsWhereMoved } from "./crossings";
 import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
+import { sameAtomsHeld } from "./atomsHeld";
 import { layoutJob, nextFree, overlapsMade, OverlapsRefused, relayoutFrom, segmentsCross, statedOf, stereoOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
 import { givenKept } from "./givenKept";
 import { withHydrogensAsAsked } from "./hydrogensAsked";
 import { openDoubleBonds, openRuns, readStereo } from "../../../../lib/layout/drawn";
-import { compared } from "../../../../lib/chem/perception/stereo/compare";
+import { compared, type Said } from "../../../../lib/chem/perception/stereo/compare";
 import { aheadPossible, layOut, layOutAhead, layOutAround } from "./layOut";
 import { breath } from "../utils/breath";
 import { AT_STANDARD_LENGTH, partWidened, type FixedDrawing } from "../../../../lib/layout/around";
@@ -29,7 +30,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
 import type { Relayout } from "../document";
 import { cisTransOfGiven, givenAtoms, tetraOfGiven, type Given } from "./givenConfiguration";
-import type { ConfiguredCentre } from "../../../../lib/chem/stereoOpen";
+import { movingCN, type ConfiguredCentre } from "../../../../lib/chem/stereoOpen";
 import { lonePairCentres } from "../../../../lib/chem/lonePairCentres";
 import type { Cumulated } from "../../../../lib/layout/stereo";
 import { atTrueSize } from "../../../../lib/chem/magnified2d";
@@ -38,9 +39,10 @@ import { newmansIn } from "../projections/newman";
 import { sugarDepthLost } from "../projections/projection";
 import { factsOf } from "../../../../lib/chem/perception/facts";
 import { alikeIn } from "./alikeGroups";
+import { labelsDrawnOut } from "./identityOf";
 import * as ownMath from "../../../../lib/ownMath";
 import { CLEAN_UP_DEFAULTS, type BondLies, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
-import { bondTurn, heldInDepth, inPerspective, NOT_TURNED, placesAfter, relayoutTurned, turnAsked } from "./wayRound";
+import { bondTurn, heldInDepth, inPerspective, NOT_TURNED, placesAfter, relayoutTurned, turnAsked, whereItLay } from "./wayRound";
 import { drawnAlike, mappedSteps, stepsHolding } from "./alikeAcross";
 
 /**
@@ -216,16 +218,78 @@ export function structuresIn(model: Model, atoms: Iterable<number>): Model[] {
  * charge (an isotope, a radical, an atom map...), which a label would not
  * say. A valence set to its element's own at its charge says nothing more
  * (`saysMore`): a file's VAL=4 on every Si leaves TMS and OTBS to be
- * written by name.
+ * written by name. So are the two atoms of a bond that is a query or a
+ * reacting centre; and an H drawn as an atom that an arrow points to
+ * (`referred`), or that shows something the atom it is on does not
+ * (`ownLook`).
  */
-function keptDrawn(part: Model, expanded: ReadonlySet<number>): Set<number> {
-  const keep = new Set([...expanded].filter((id) => part.atoms.some((a) => a.id === id)));
+function keptDrawn(part: Model, expanded: ReadonlySet<number>, referred: ReadonlySet<number>): Set<number> {
+  const keep = new Set([...expanded, ...referred].filter((id) => part.atoms.some((a) => a.id === id)));
+  const at = new Map(part.atoms.map((a) => [a.id, a]));
+  for (const b of part.bonds) {
+    const [a, c] = [at.get(b.a)!, at.get(b.b)!];
+    if (b.query || b.reactingCentre) keep.add(a.id).add(c.id);
+    if (a.el === "H" && ownLook(a, b, c)) keep.add(a.id);
+    if (c.el === "H" && ownLook(c, b, a)) keep.add(c.id);
+  }
   for (const a of part.atoms) {
     if (a.stereoCentre || Object.keys(chemistry(a)).some((k) => saysMore(a, k))) keep.add(a.id);
   }
   const drawing = drawingOf(part);
   for (const b of drawing.bonds) if (b.wedge) keep.add(part.atoms[b.wedge.narrow].id);
   return keep;
+}
+
+/**
+ * The atoms of `part` that say its configuration, besides those `keptDrawn` holds: written into a label with their groups they would say
+ * it no more, so no label takes one in (docs/LAYOUT-2D.md, *What no label takes in*). Both atoms of a double bond that has an E and a Z -
+ * as the drawing or its source gives it (`given`), or open, marked so or not, for a label says neither that there are two nor which: the N
+ * of an imine, a hydrazone, an oxime ether and an azo compound, so that Boc is the label on it and never NBoc - the two ends of an axis,
+ * an allene's and a biaryl's, and of a longer run of double bonds, and each centre. A double bond with two groups alike at an end has
+ * neither, and its N goes into a label as any other. Read of the drawing as it came, before a label on it is drawn out: a double bond
+ * into one, NBoc on a C=N, has none that anybody stated.
+ */
+function sayingConfiguration(part: Model, given: Given | undefined, straight: ReadonlySet<number>): Set<number> {
+  const out = new Set<number>(straight);
+  const index = new Map(part.atoms.map((a, i) => [a.id, i]));
+  const atom = (i: number) => part.atoms[i]?.id;
+  const add = (...ids: (number | undefined)[]) => ids.forEach((id) => id != null && id >= 0 && index.has(id) && out.add(id));
+  const alike = alikeIn(part);
+  // (as the drawing says it)
+  const said = stereoOf(part);
+  for (const c of said.centres.keys()) if (!alike(c)) add(c);
+  add(...sidedDoubles(part, said).flat());
+  for (const key of said.axes.keys()) {
+    const [p, q] = key.split(",").map(Number);
+    if (!alike(p, q) && !alike(q, p)) add(p, q);
+  }
+  // (as its source gives it)
+  for (const d of given?.configuration?.doubles ?? []) add(part.bonds[d.bond]?.a, part.bonds[d.bond]?.b);
+  for (const x of [...(given?.axes ?? []), ...(given?.cumulated ?? []), ...(given?.configuration?.axes ?? []), ...(given?.configuration?.cumulated ?? [])]) add(...x.atoms.map(atom));
+  // (and each that could have one, stated or not - a C=N beside an N or O with an H among them, which the layout marks as open nowhere,
+  //  and a drawing puts on one side all the same: lib/chem/stereoOpen `movingCN`)
+  const { atoms, bonds } = elementsAndBonds(part);
+  if (!bonds.some((b) => b.order === 2)) return out;
+  const open = openDoubleBonds({ atoms, bonds });
+  add(...open.straight.map(atom), ...open.either.flatMap((k) => [atom(bonds[k].a), atom(bonds[k].b)]));
+  for (const k of movingCN(atoms, bonds).keys()) {
+    const [p, q] = [atom(bonds[k].a)!, atom(bonds[k].b)!];
+    const grouped = (id: number) => part.bonds.some((b) => !b.hydrogen && (b.a === id || b.b === id) && !((b.a === p && b.b === q) || (b.a === q && b.b === p)));
+    if (grouped(p) && grouped(q) && !alike(p, q) && !alike(q, p)) add(p, q);
+  }
+  return out;
+}
+
+/** The two atoms, by id, of each double bond of `m` that is E or Z as drawn: none with two groups alike at an end, which is neither. */
+function sidedDoubles(m: Model, said: Said = stereoOf(m)): [number, number][] {
+  const alike = alikeIn(m);
+  return [...said.doubles.keys()].map((key) => key.split(",").map(Number) as [number, number]).filter(([p, q]) => !alike(p, q) && !alike(q, p));
+}
+
+/** Whether an H drawn, or its bond, has a colour, a highlight or a kind of number that the atom it is on has not: written into that atom's label, it would be lost (of a structure all in one colour, nothing is). */
+function ownLook(h: Model["atoms"][number], bond: Model["bonds"][number], on: Model["atoms"][number]): boolean {
+  const own = (x: { color?: string; highlight?: string }) => (!!x.color && x.color !== on.color) || (!!x.highlight && x.highlight !== on.highlight);
+  return own(h) || own(bond) || (!!h.numberShown && h.numberShown !== on.numberShown);
 }
 
 /** Whether `key` of an atom's chemistry says what a label would not: its charge never; its valence where it is not its element's own at that charge (the hydrogens the same either way). */
@@ -487,9 +551,9 @@ export type Cleaned = { labels: WrittenAsLabel[]; drawnOut: LabelDrawnOut[]; par
 
 /**
  * A label on the drawing a Clean-up drew out to judge it: the label's atom as it was (`atom`), the first id its group's atoms and bonds
- * took (`from`), and its group's atoms, the label's own among them (`ids`).
+ * took (`from`), its group's atoms, the label's own among them (`ids`), and its bonds as they were (`bonds`).
  */
-type LabelOut = { atom: Model["atoms"][number]; from: number; ids: ReadonlySet<number> };
+type LabelOut = { atom: Model["atoms"][number]; from: number; ids: ReadonlySet<number>; bonds: Model["bonds"] };
 
 /**
  * Whether an atom is a label a Clean-up judges (docs/EDITOR-2D.md, *Clean up with options*): a group or formula's label - an
@@ -537,7 +601,13 @@ type Read = Pick<From, "given" | "asNew" | "arranged" | "unplaced" | "unwedged" 
  * (`layOut`); the trial that hides least put on the drawing (`relayoutFrom`). Placed (`labels` "drawnOut"), each of its groups is then
  * drawn out where its label stands, as *Expand abbreviation* lays one onto its bond, no other atom moved - or, where a group so drawn
  * out would lie on an atom or a bond or across a bond, the structure is laid out with every group drawn out. Throws where it cannot be
- * laid out - a `LayoutRefused` where the layout was made and could not be taken.
+ * laid out - a `LayoutRefused` where the layout was made and could not be taken: its stereochemistry not the one drawn, or its atoms
+ * (./atomsHeld: as many of each element and of each isotope after as before, H drawn or not).
+ *
+ * No label says less than its group (docs/LAYOUT-2D.md, *What no label takes in*): what says a configuration is kept out of every label
+ * (`sayingConfiguration`), a label that stands for other atoms than its group is not written (`labelsThatHold`), and the drawing made is
+ * compared with the structure as it was before its labels - its centres, each E or Z, its axes (`configurationStated`,
+ * `configurationKept`): laid out once more with no group written where a label lost one, and refused where that does not keep it either.
  *
  * How, `options` says: one record (lib/chem/cleanUpOptions), given by the entrance that asks - the key its first choices, every
  * placement `labels` "drawnOut", *Draw flat* `chairs` "flat", *Clean up with options* the chemist's picks - and kept nowhere. Nothing
@@ -556,6 +626,74 @@ type Read = Pick<From, "given" | "asNew" | "arranged" | "unplaced" | "unwedged" 
  * lib/chem/abbreviationPlace); *Draw as chair* is the chemist's own projection.
  */
 export async function drawnAfresh(part: Model, from: From, options: CleanUpOptions, style?: DrawingStyle): Promise<Cleaned> {
+  const was = configurationStated(part, from);
+  const kept = (done: Cleaned) => configurationKept(was, part, drawnModel(done));
+  let done = await laidAfresh(part, from, options, style);
+  // (a label that says less than its group: laid out with none written, whichever it was - what stood written on the page stays so)
+  if (!kept(done) && options.labels !== "kept") done = await laidAfresh(part, from, { ...options, labels: "kept" }, style);
+  if (!sameAtomsHeld(part, drawnModel(done))) throw new LayoutRefused(NOT_ITS_ATOMS, part);
+  if (!kept(done)) throw new LayoutRefused(NOT_ITS_CONFIGURATION, part);
+  return done;
+}
+
+/** Why a drawing laid out afresh is not taken where it would not show the structure's configuration. */
+export const NOT_ITS_CONFIGURATION = "the structure could not be laid out keeping its stereochemistry, so nothing was moved";
+
+/**
+ * What is stated of the configuration of a structure to be laid out afresh, before any of its groups is written or drawn out: what its
+ * source gives (`withGiven`), else what its drawing says - but of the double bonds its text leaves open, which are drawn open
+ * (`openMarked`).
+ */
+function configurationStated(part: Model, from: From): Said {
+  const { model, straight } = openMarked(part, from);
+  const given = from.given;
+  const job = given && layoutJob(model, givenAtoms(given), from.unplaced, from.unwedged, from.referred);
+  const said = job && givenFits(job, model) ? statedOf(withGiven(job, model, given), model) : stereoOf(model);
+  if (!straight.size) return said;
+  return { ...said, doubles: new Map([...said.doubles].filter(([key]) => !key.split(",").every((id) => straight.has(Number(id))))) };
+}
+
+/**
+ * Whether `now`, `part` laid out afresh, shows all of the configuration stated of it (`was`): each centre, each double bond's E or Z and
+ * each axis there as it was, by atom id - what a label stands for with it, or it would not be there (lib/chem/perception/stereo/compare
+ * `compared`). What ./engineLayout `relayoutFrom` asks of the structure with its labels written, asked here of the one before them.
+ */
+function configurationKept(was: Said, part: Model, now: Model): boolean {
+  return compared(was, stereoOf(now), new Map(), { was: alikeIn(part), now: alikeIn(now) }, "configuration changed").every((d) => d.how === "closed");
+}
+
+/**
+ * What of a trial's groups (`Contraction`, by `m`'s atoms) is written by name: each whose label stands for the atoms it is written in
+ * place of - as many of each element and isotope, H drawn or not (./atomsHeld), and their charge - and takes in none that says the
+ * structure's configuration (`saying`). One that does not is not written, and its group stays drawn; the others are written all the same.
+ */
+function labelsThatHold(m: Model, saying: ReadonlySet<number>): (cs: readonly Contraction[]) => WrittenAsLabel[] {
+  const known = new Map<string, boolean>();
+  const doc: WorkspaceDocument = { ...emptyWorkspaceDocument(), model: m };
+  let charge: number | null = null;
+  const holds = (labels: readonly WrittenAsLabel[]) => {
+    const written = writtenAsLabels(doc, labels).model;
+    return written === m || (sameAtomsHeld(m, written) && chargeHeld(written) === (charge ??= chargeHeld(m)));
+  };
+  return (cs) => {
+    const labels = cs.map((c) => ({ atoms: c.atoms.map((i) => m.atoms[i].id), at: m.atoms[c.at].id, label: c.label })).filter((l) => !l.atoms.some((id) => saying.has(id)));
+    if (!labels.length || holds(labels)) return labels;
+    return labels.filter((l) => {
+      const key = `${l.label} ${l.at} ${l.atoms.join()}`;
+      if (!known.has(key)) known.set(key, holds([l]));
+      return known.get(key)!;
+    });
+  };
+}
+
+/** The charge of a drawing, each label's group counted with the charges its atoms have. */
+const chargeHeld = (m: Model): number => labelsDrawnOut(m).atoms.reduce((t, a) => t + (a.charge ?? 0), 0);
+
+/** Why a drawing laid out afresh is not taken where it would hold other atoms than the structure. */
+export const NOT_ITS_ATOMS = "the structure could not be laid out keeping all its atoms, so nothing was moved";
+
+/** `drawnAfresh`, before its drawing is held to the structure's own atoms. */
+async function laidAfresh(part: Model, from: From, options: CleanUpOptions, style?: DrawingStyle): Promise<Cleaned> {
   // (a breath for the page between each step of its own - what asked, the reading, each trial, the layout taken, each group drawn out -
   //  so that its frames go on between them, none of them longer than a layout's own on its way to the engine)
   await breath();
@@ -571,19 +709,29 @@ export async function drawnAfresh(part: Model, from: From, options: CleanUpOptio
   const asWas = options.labels === "drawnOut" ? [] : page.out;
   const read: Read = { given: from.given, asNew: from.asNew, arranged: from.arranged, unplaced: from.unplaced, unwedged: from.unwedged, referred: from.referred, straight, hydrogens: options.hydrogens };
   const index = new Map(m.atoms.map((a, i) => [a.id, i]));
+  // (each atom's H not drawn as the page counts them, so that no label written loses or adds one)
+  const undrawn = undrawnHydrogens(m);
   const graph = contractGraph(
-    m.atoms.map((a) => ({ el: readAs(a), charge: a.charge })),
+    m.atoms.map((a) => ({ el: readAs(a), charge: a.charge, hs: undrawn.get(a.id) ?? 0 })),
     m.bonds.map((b) => ({
       a1: index.get(b.a)!,
       a2: index.get(b.b)!,
       order: b.order,
+      ...(b.dative ? { dative: true } : {}),
+      ...(b.coordination ? { coordination: true } : {}),
+      ...(b.hydrogen ? { hydrogen: true } : {}),
       ...(b.endpoints ? { endpoints: b.endpoints.flatMap((e) => (index.has(e) ? [index.get(e)!] : [])) } : {}),
     })),
   );
   // (and a centre whose configuration its source gives, kept drawn out as one wedged on the page is - no label hides it: the key, on
   //  the drawing placed, finds it wedged there)
-  const keep = new Set([...keptDrawn(m, from.expanded ?? new Set())].map((id) => index.get(id)!));
+  const keep = new Set([...keptDrawn(m, from.expanded ?? new Set(), from.referred ?? new Set())].map((id) => index.get(id)!));
   for (const i of givenAtoms(from.given)) keep.add(i);
+  // (nor an atom that says what the structure's configuration is, read before the labels on the drawing were drawn out)
+  // (and the E or Z that a group a label held as it was drawn - a file's NBoc, with its atoms' places - shows once it is drawn out)
+  const saying = sayingConfiguration(marked.model, from.given, straight);
+  if (m !== marked.model) for (const id of sidedDoubles(m).flat()) saying.add(id);
+  for (const id of saying) keep.add(index.get(id)!);
   // (and the bond named to lie level or upright, drawn: no label hides its two atoms)
   const named = typeof options.wayRound === "object" ? m.bonds.find((b) => b.id === (options.wayRound as BondLies).bond) : undefined;
   if (named) for (const id of [named.a, named.b]) keep.add(index.get(id)!);
@@ -591,7 +739,7 @@ export async function drawnAfresh(part: Model, from: From, options: CleanUpOptio
   // (the atoms of the labels on the drawing, drawn out: of two groups alike, the one written already written again)
   const written = new Set(page.out.flatMap((l) => [...l.ids].map((id) => index.get(id)!)));
   const trials = labelTrials(graph, keep, options.labels, written);
-  const labelsOf = (cs: readonly Contraction[]): WrittenAsLabel[] => cs.map((c) => ({ atoms: c.atoms.map((i) => m.atoms[i].id), at: m.atoms[c.at].id, label: c.label }));
+  const labelsOf = labelsThatHold(m, saying);
   let best: Trial | null = null;
   let bare: Trial | null = null;
   // (each trial's next, should it hide anything, laid out alongside it on a worker beside the drawing's - which groups that one writes
@@ -649,7 +797,7 @@ async function labelsOut(m: Model, ids: { next: number }, style: DrawingStyle | 
     const next = expandAbbreviation(before, a.id, undefined, style);
     if (next === before || !next.expanded) continue;
     ids.next = Math.max(ids.next, next.nextId);
-    out.push({ atom: a, from, ids: new Set(next.expanded) });
+    out.push({ atom: a, from, ids: new Set(next.expanded), bonds: m.bonds.filter((b) => b.a === a.id || b.b === a.id) });
     const { expanded: _drawnOut, ...rest } = next;
     doc = rest;
   }
@@ -675,7 +823,7 @@ function wayRoundOf(m: Model, done: Cleaned, wayRound: CleanUpOptions["wayRound"
   if (wayRound === "standard") return done;
   if (heldInDepth(done.part, done.change)) throw new Error(NOT_TURNED);
   const angle = turnAsked(m, done.part, done.change, wayRound);
-  return angle === 0 ? done : { ...done, change: relayoutTurned(done.part, done.change, angle) };
+  return { ...done, change: whereItLay(done.part, angle === 0 ? done.change : relayoutTurned(done.part, done.change, angle)) };
 }
 
 /** The structure a door's call lays out (`drawnAfresh`), as it is then: its labels written. */
@@ -736,8 +884,13 @@ function trialLaying(
 ): () => Promise<Trial> {
   const same = writtenBack(labels, asWas);
   const written0 = labels.length ? writtenAsLabels({ ...emptyWorkspaceDocument(), model: m }, labels).model : m;
-  const own = new Map(asWas.filter((l) => same.has(l.atom.id)).map((l) => [l.atom.id, l.atom]));
-  const written = own.size ? { ...written0, atoms: written0.atoms.map((a) => own.get(a.id) ?? a) } : written0;
+  const kept = asWas.filter((l) => same.has(l.atom.id));
+  const own = new Map(kept.map((l) => [l.atom.id, l.atom]));
+  // (and its bond marked as it was)
+  const marks = new Map(kept.flatMap((l) => l.bonds.map((b) => [b.id, b.stereo] as const)));
+  const written = own.size
+    ? { atoms: written0.atoms.map((a) => own.get(a.id) ?? a), bonds: written0.bonds.map((b) => (b.order === 2 && marks.has(b.id) && marks.get(b.id) !== b.stereo ? { ...b, stereo: marks.get(b.id) } : b)) }
+    : written0;
   const job = jobOf(written, m, read, flat);
   const laying = lay(job.input);
   let trial: Promise<Trial> | null = null;
@@ -1177,11 +1330,11 @@ export async function cleanUp(
     throw new CleanUpSuperseded();
   }
   if (cleaned.length || partChanges.length) {
-    store.getState().relayout(
-      allOf([...cleaned.map((c) => c.change), ...partChanges]),
-      cleaned.flatMap((c) => c.labels),
-      cleaned.flatMap((c) => c.drawnOut),
-    );
+    store.getState().relayout({
+      change: allOf([...cleaned.map((c) => c.change), ...partChanges]),
+      labels: cleaned.flatMap((c) => c.labels),
+      drawnOut: cleaned.flatMap((c) => c.drawnOut),
+    });
   }
   // (`from`, the part as it is on the page - what is named by its atoms; `part`, as it was laid out - what its formula is read from)
   const left: { part: Model; from: Model; why: string; said?: true }[] = [...unlaid.map((u) => ({ ...u, from: u.part })), ...refused];
@@ -1442,15 +1595,23 @@ export async function laidOut(
  */
 export type OpenDoubles = { straight: readonly number[]; either: readonly number[] };
 
+/** `model`'s atoms and bonds as lib/layout/drawn reads which double bonds and runs could have an E and a Z: each atom's element, H and charge, and each bond's order. */
+function elementsAndBonds(model: Model) {
+  const d = drawingOf(model);
+  return {
+    atoms: d.atoms.map((a) => ({ el: a.el ?? "C", hs: a.hs, ...(a.charge ? { charge: a.charge } : {}) })),
+    bonds: d.bonds.map(({ a, b, order }) => ({ a, b, order })),
+  };
+}
+
 /**
  * The odd cumulenes (a butatriene's) of a drawing nobody made that `given` - Meno's own reading of the structure's text - does not give,
  * open (layout/drawn `openRuns`), by the drawing's indices: none where there are none.
  */
 function runsOpenOf(model: Model, given: Pick<Given, "cumulated"> | undefined): OpenDoubles | null {
-  const d = drawingOf(model);
+  const d = elementsAndBonds(model);
   const o = openRuns({
-    atoms: d.atoms.map((a) => ({ el: a.el ?? "C", hs: a.hs, ...(a.charge ? { charge: a.charge } : {}) })),
-    bonds: d.bonds.map(({ a, b, order }) => ({ a, b, order })),
+    ...d,
     ...(given?.cumulated.length ? { cumulated: given.cumulated } : {}),
   });
   if (!o.straight.length && !o.either.length) return null;

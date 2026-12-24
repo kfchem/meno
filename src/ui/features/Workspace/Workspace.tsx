@@ -67,6 +67,7 @@ import { pageEvents } from "./utils/pageEvents";
 import DocumentStylePanel from "./DocumentStylePanel";
 import ArrowStylePanel from "./ArrowStylePanel";
 import SaveAbbreviationPanel from "./SaveAbbreviationPanel";
+import { useSaveKey } from "./saveKey";
 import SaveTemplatePanel from "./SaveTemplatePanel";
 import { templateSelected, type TemplateOf } from "./utils/templates";
 import { abbreviationFromSelection } from "./chem/abbreviationFromSelection";
@@ -165,11 +166,10 @@ import {
   isSelectAllKey,
   IS_MAC,
   presentIntent,
-  saveIntent,
   shortcutLabel,
 } from "../../../lib/doc/shortcuts";
 import { chemWorker, useChem } from "../../../lib/roles/worker";
-import { useCheckingFiles, useDownloads } from "../../../lib/pyEnv";
+import { useCheckingFiles, useDownloads, useFetched } from "../../../lib/pyEnv";
 import { chemistryStep } from "./quickAddSmiles";
 import { useAppSettings, WINDOW_3D } from "../../../lib/settings/appSettings";
 import { runStereoItem, stereoItemFor, type StereoItem } from "./utils/stereoShown";
@@ -222,7 +222,7 @@ import { marksBetween, textOf } from "../../../lib/pdf/text";
 import { pdfRoom } from "../../../lib/pdf/layout";
 import { copying, readClipboard, writeClipboard } from "../../../lib/clipboard";
 import { PdfPictures } from "./components/pdfPictures";
-import { FollowCover, PAGE_HTML_LAYER, PAGE_RESIZE, PageHtmlLayer, pageHtmlLayerStyle } from "./components/coverLayer";
+import { FollowCover, PAGE_CANVAS, PAGE_HTML_LAYER, PAGE_RESIZE, PageHtmlLayer, pageHtmlLayerStyle } from "./components/coverLayer";
 import { useKeepUnselected } from "./hooks/useKeepUnselected";
 import { FollowStyle } from "./components/FollowStyle";
 import { pointOfStyle } from "./restyle";
@@ -518,6 +518,7 @@ function WorkspaceContent({
   const chem = useChem();
   // (a plugin's files besides its packages, as they come while it is set up)
   const chemShare = useDownloads((s) => (chem.state === "setting-up" ? s[chem.id] : undefined));
+  const chemFetched = useFetched((s) => (chem.state === "setting-up" ? s[chem.id] : undefined));
   // (a plugin's kept files read through for their fingerprints, where that takes more than a moment: a model's weights - said, as setting up is)
   const checkingFiles = useCheckingFiles((s) => Object.values(s)[0]);
   const [chemError, setChemError] = useState<string | null>(null);
@@ -2354,7 +2355,7 @@ function WorkspaceContent({
                 <motion.span key={chem.state === "setting-up" || chem.state === "starting" ? chem.state : working3d ? "working" : copyingShown ? "copying" : "checking"} {...FADE} className="block">
                   {/* (where chemistry stands said as the line under Quick Add's SMILES field says it: one phrase, ./quickAddSmiles) */}
                   {chem.state === "setting-up" || chem.state === "starting"
-                    ? `${chemistryStep(chem, chemShare)}…`
+                    ? `${chemistryStep(chem, chemShare, undefined, chemFetched)}…`
                     : working3d || (copyingShown ? "Copying…" : `Checking ${checkingFiles}'s files…`)}
                 </motion.span>
               </AnimatePresence>
@@ -2425,7 +2426,8 @@ function WorkspaceContent({
             bytes={files.sizeAsked.bytes}
             threshold={files.sizeAsked.threshold}
             steps={files.sizeAsked.steps}
-            most={files.sizeAsked.most}
+            files={files.sizeAsked.files}
+            noRoom={files.sizeAsked.noRoom}
             onKeepNoRaw={() => files.sizeAsked?.answer("no raw")}
             onSaveAll={() => files.sizeAsked?.answer("all")}
             onCancel={() => files.sizeAsked?.answer("cancel")}
@@ -3749,6 +3751,8 @@ function WorkspaceContent({
       <PageHtmlLayer.Provider value={htmlLayer}>
       <Canvas
         key={tabId}
+        // (no box a caret past its edge can scroll: the pointer stays on what it is on)
+        className={PAGE_CANVAS}
         // The page is seen straight from above, orthographically: the drawing
         // as ever, and a molecule in 3D as a picture of it shows it, however
         // high it stands. (A view that is to show depth can have a camera in
@@ -3997,19 +4001,7 @@ function TabFiles({
   }, [ownTab, tabId, store]);
   // (where its workspace is saved, read as a file is opened: the same file opened again brings this tab forward)
   useEffect(() => (ownTab ? setSavedPathOf(tabId, () => store.getState().savedPath) : undefined), [ownTab, tabId, store]);
-  useEffect(() => {
-    if (!active) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      const intent = saveIntent(e);
-      // (the keys held: saved once, as they were pressed - and still not the webview's)
-      if (!intent && e.repeat && saveIntent({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey })) e.preventDefault();
-      if (!intent) return;
-      e.preventDefault();
-      void (intent === "save" ? save() : saveAs());
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [active, save, saveAs]);
+  useSaveKey(active, files);
   return <>{children(files)}</>;
 }
 

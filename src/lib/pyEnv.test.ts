@@ -64,6 +64,8 @@ vi.mock("./net/network", () => ({
     if (state.allowed) state.granted.add(r.purpose);
     return state.allowed;
   },
+  // (nothing comes: how far a set-up has come is pyEnvStop.test's)
+  useNetwork: { getState: () => ({ connections: [] }), subscribe: () => () => {} },
 }));
 
 const { ensurePyEnv, pyEnvReady, setUpFiles, setUpQuestions, useCheckingFiles } = await import("./pyEnv");

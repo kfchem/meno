@@ -18,9 +18,10 @@ import { framesFitted } from "../workflow/fitFrames";
 import { findSet } from "../workflow/flow";
 import { BETWEEN, CARD_H, CARD_W, SET_PAD, SET_TOP } from "../workflow/look";
 import { addSet } from "../workflow/model";
-import { laidOut, LEAST_W, numberedApart, ROW_MOST } from "../workflow/run";
+import { laidOut, LEAST_W, ROW_MOST } from "../workflow/run";
 import { regionOf, sameSources, type CompoundRow } from "./compoundSet";
 import { relationsWithin } from "./relations";
+import { movedBy, numberedApart } from "./renumbered";
 import { fillsAmong } from "./rings";
 
 /** What the set of a PDF's compounds is named: by its PDF. */
@@ -85,15 +86,6 @@ export function compoundsAnew(doc: WorkspaceDocument, id: number): WorkspaceDocu
 }
 
 export { holdsCompounds } from "./rowCheck";
-
-/** A structure drawn moved whole by (dx, dy): its atoms and the marks placed by hand on them. */
-function movedBy(m: Model, dx: number, dy: number): Model {
-  const at = <P extends { x: number; y: number } | undefined>(p: P): P => (p ? { ...p, x: p.x + dx, y: p.y + dy } : p);
-  return {
-    atoms: m.atoms.map((a) => ({ ...a, x: a.x + dx, y: a.y + dy, ...(a.chargeAt ? { chargeAt: at(a.chargeAt) } : {}), ...(a.stereoAt ? { stereoAt: at(a.stereoAt) } : {}) })),
-    bonds: m.bonds.map((b) => (b.stereoAt ? { ...b, stereoAt: at(b.stereoAt) } : b)),
-  };
-}
 
 /**
  * A member's sources with what a row says of the same places now: each it
