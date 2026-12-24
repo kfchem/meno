@@ -252,6 +252,29 @@ describe("closing Meno's window", () => {
     expect(did.slice(-3)).toEqual(["stops the jobs of none", "shows nothing", "left: discarded"]);
   });
 
+  it("stops no job of a tab let go of, changed, and saved when that was asked about: its file names them", async () => {
+    const { w, closing, did, jobWentOn, change } = windowWith("a");
+    jobWentOn.add("a");
+    closing.asked();
+    const save = saveOf("C:/w/figure.png");
+    void closing.discard();
+    await aWhile();
+    change("a");
+    jobWentOn.delete("a");
+    await save.ended();
+    await settle();
+    expect(did[did.length - 1]).toBe("shows ask");
+    const saves = w.save;
+    w.save = async (id) => {
+      const done = await saves(id);
+      change("a");
+      jobWentOn.add("a");
+      return done;
+    };
+    await closing.save();
+    expect(did.slice(-3)).toEqual(["saves a", "shows nothing", "left: saved"]);
+  });
+
   it("asks once more about what is changed while the jobs of the rest are being stopped", async () => {
     const { w, closing, did, askedAbout, change } = windowWith("a");
     w.stopJobs = async (ids) => {
@@ -413,6 +436,20 @@ describe("closing Meno's window", () => {
     closing.asked();
     await settle();
     expect(did[did.length - 1]).toBe("left: none");
+  });
+
+  it("asks about a tab let go of again, where that was called off and Meno is asked to close anew", async () => {
+    const { closing, did, askedAbout } = windowWith("a");
+    const save = saveOf("C:/w/figure.png");
+    closing.asked();
+    void closing.discard();
+    await aWhile();
+    closing.cancel();
+    closing.asked();
+    expect([did[did.length - 1], askedAbout]).toEqual(["shows ask", [["a"], ["a"]]]);
+    closing.cancel();
+    await save.ended();
+    expect(did[did.length - 1]).toBe("left: cancelled");
   });
 
   it("goes nowhere once called off while the jobs are being stopped, or a tab is being saved", async () => {
