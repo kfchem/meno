@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readComponent } from "./ccd";
-import { carried, fitted, hydrogensFromComponent, type ResidueAtom } from "./ccdHydrogens";
+import { hydrogensFromComponent, type ResidueAtom } from "./ccdHydrogens";
+import { carried, fitted } from "./rigidFit";
 
 // A component made up for the test, written as the dictionary's files are -
 // a glycine-like residue whose OXT, HXT and H2 leave as it bonds to

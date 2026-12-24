@@ -58,17 +58,29 @@ export function plusOutline(at: P, m: PlusMeasures): P[] {
  * target at the tail and its precursors at the point, the sides the other
  * way round; a line with no head does not say which way the reaction goes
  * (a connector, not a reaction); a two-headed one, not an equilibrium, joins
- * resonance forms of one species. One rule for everything that reads a drawn
+ * resonance forms of one species; a dipole arrow shows a direction by one
+ * molecule. One rule for everything that reads a drawn
  * reaction: an atom map, an RXN file, a set's roles. `use` is what it is read
  * for, said in the words of the reason ("map it", "export it").
  */
 export function reactionMeant(arrow: { kind?: ArrowKind | null; heads?: 0 | 1 | 2 }, use: "map" | "export" = "map"): true | { why: string } {
   if (arrow.kind === "noReaction") return { why: "a crossed-out arrow: no reaction" };
   if (arrow.kind === "retrosynthetic") return { why: `a retrosynthetic arrow: draw the reaction forward to ${use} it` };
+  if (arrow.kind === "dipole") return { why: "a dipole arrow: no reaction" };
   if (arrow.kind === "equilibrium") return true;
   if (arrow.heads === 0) return { why: "a line with no head: draw its head to say which way the reaction goes" };
   if (arrow.heads === 2) return { why: "a two-headed arrow joins resonance forms, not a reaction" };
   return true;
+}
+
+/**
+ * Whether an arrow stands between structures, as a scheme's arrows do -
+ * whatever it says of them. A dipole arrow does not: it is drawn by one
+ * molecule, and what reads a drawn reaction or scheme passes it over as if
+ * it were not there.
+ */
+export function betweenStructures(arrow: { kind?: ArrowKind | null }): boolean {
+  return arrow.kind !== "dipole";
 }
 
 /** An arrow's tail and point. */
@@ -343,9 +355,10 @@ export function compoundNumberTyped(text: string): number | null {
  * Whether the compounds on an arrow's sides are numbered as compounds of
  * a scheme: not where it joins resonance forms of one species (two heads,
  * not an equilibrium), nor where it is a line with no head, which says no
- * way to read.
+ * way to read, nor where it is a dipole's, by one molecule.
  */
 export function stepNumbered(arrow: { kind?: ArrowKind | null; heads?: 0 | 1 | 2 }): boolean {
+  if (!betweenStructures(arrow)) return false;
   if (arrow.kind === "equilibrium" || arrow.kind === "retrosynthetic" || arrow.kind === "noReaction") return true;
   return arrow.heads !== 0 && arrow.heads !== 2;
 }

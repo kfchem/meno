@@ -989,7 +989,8 @@ function segmentsCross(
   );
 }
 
-function pointToSegment(
+/** How far a point is from a segment. */
+export function pointToSegment(
   px: number, py: number, ax: number, ay: number, bx: number, by: number,
 ): number {
   const vx = bx - ax;

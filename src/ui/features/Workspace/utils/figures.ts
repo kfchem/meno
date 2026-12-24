@@ -18,6 +18,7 @@ import { cornerAt } from "../../../../lib/chem/reactionArrow";
 import { arrowPoints } from "../../../../lib/chem/reactionScheme";
 import type { ImportedScheme } from "../document";
 import { setAtomLabel } from "../../../../lib/pdf/figures";
+import { inFormsDrawn } from "../../../../lib/figure/fourBonds";
 import { drawingModelOf, drawnBond, heavyLabel, readDrawnLabel, saysChargeTooMuch, structureOf, type LabelReader } from "../../../../lib/figure/structure";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { abbreviationOf } from "../../../../lib/chem/abbreviations";
@@ -29,6 +30,7 @@ import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { implicitHydrogens } from "../../../../lib/chem/molecule";
 import { atomAs } from "./atomAs";
 import { bondAs } from "./readMarks";
+import { renumbered } from "./renumbered";
 import { overBondedDrawn } from "../../../../lib/chem/molWriter";
 import { structuresOf } from "../../../../lib/chem/magnified2d";
 import { ELEMENTS } from "../../../../lib/chem/elements";
@@ -282,14 +284,23 @@ export function modelOf(read: FigureRead, spot: (x: number, y: number) => Figure
   // (made regular, its arrangement kept - its rings and chains where and as they go, at the style's bond and angles: lib/layout/
   // regularise - where that shows the stereochemistry it is drawn with, and moves nothing far; else as drawn)
   const drawn = { atoms: atoms.map((a) => ({ ...a })), bonds };
+  const lines = s.bonds.map((b) => ({ a: b.a, b: b.b, order: b.order, ...(b.stereo === "up" || b.stereo === "down" ? { stereo: true } : {}) }));
   const regular = regularised(
     s.atoms.map((a) => ({ x: a.x, y: a.y, el: a.el, ...(a.charge ? { charge: a.charge } : {}), ...(a.unsure ? { unsure: true } : {}) })),
-    s.bonds.map((b) => ({ a: b.a, b: b.b, order: b.order, ...(b.stereo === "up" || b.stereo === "down" ? { stereo: true } : {}) })),
+    lines,
     NOMINAL_BOND_LENGTH,
   );
-  if (regular) {
-    const made = { atoms: atoms.map((a, i) => ({ ...a, x: regular[i].x, y: regular[i].y })), bonds };
-    if (sameStereo(drawn, made)) made.atoms.forEach((a, i) => (atoms[i] = a));
+  // (a molecule with a ring in perspective, its near edge marked - a Haworth ring - is kept as drawn, as one with a chair is: made a regular
+  //  hexagon, its groups would be up and down of nothing)
+  const inView = new Set(bonds.filter((b) => b.display === "wedge").map((b) => b.a));
+  for (const i of inView) for (const b of bonds) if (b.a === i || b.b === i) inView.add(b.a === i ? b.b : b.a);
+  regular?.forEach((_, i) => inView.has(i + 1) && (regular[i] = { x: s.atoms[i].x, y: s.atoms[i].y }));
+  // (its atoms of four bonds in the form each is drawn in - a fan is never made a cross: lib/figure/fourBonds)
+  for (const places of regular ? [inFormsDrawn(regular, s.atoms, lines, NOMINAL_BOND_LENGTH), regular] : []) {
+    const made = { atoms: atoms.map((a, i) => ({ ...a, x: places[i].x, y: places[i].y })), bonds };
+    if (!sameStereo(drawn, made)) continue;
+    made.atoms.forEach((a, i) => (atoms[i] = a));
+    break;
   }
   // (a group's label read as its name - Pr, propyl's - made the group it is, held as a typed one is: document `groupHeldAt`)
   atoms.forEach((a, i) => {
@@ -347,23 +358,8 @@ export function withoutOverBonded(model: Model): { kept: Model; left: number } {
   const drop = new Set(bad.flat().map((i) => model.atoms[i].id));
   const atoms = model.atoms.filter((a) => !drop.has(a.id));
   const bonds = model.bonds.filter((b) => !drop.has(b.a) && !drop.has(b.b));
-  // (numbered again, from 1: atoms, then bonds, then the multiple groups' ids, as `modelOf` numbers them)
-  const to = new Map(atoms.map((a, i) => [a.id, i + 1]));
-  const groupIds = [...new Set(atoms.flatMap((a) => (a.sgroups ?? []).map((g) => g.id)))].sort((p, q) => p - q);
-  const groupId = (id: number) => atoms.length + bonds.length + groupIds.indexOf(id) + 1;
-  const kept: Model = {
-    ...model,
-    atoms: atoms.map((a, i) => ({ ...a, id: i + 1, ...(a.sgroups ? { sgroups: a.sgroups.map((g) => ({ ...g, id: groupId(g.id), ...(g.parent != null && groupIds.includes(g.parent) ? { parent: groupId(g.parent) } : {}) })) } : {}) })),
-    bonds: bonds.map((b, i) => ({
-      ...b,
-      id: atoms.length + i + 1,
-      a: to.get(b.a)!,
-      b: to.get(b.b)!,
-      ...(b.narrow ? { narrow: to.get(b.narrow) } : {}),
-      // (a haptic bond's atoms, by id)
-      ...(b.endpoints ? { endpoints: b.endpoints.flatMap((e) => (to.has(e) ? [to.get(e)!] : [])) } : {}),
-    })),
-  };
+  // (numbered again, from 1)
+  const kept: Model = { ...model, ...renumbered({ atoms, bonds }, { id: 1, joined: 1, stack: 1 }).model };
   return { kept, left: bad.length };
 }
 

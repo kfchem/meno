@@ -800,6 +800,17 @@ export function labelProblem(label: string, except?: CustomAbbreviation): string
   if (/\s/.test(l)) return "A label has no spaces.";
   if (l.length > 24) return "A label is at most 24 characters.";
   if (/^[\d,]/.test(l) || /^[+−-]|[+−-]$/.test(l)) return "A label starts with a letter and ends without a charge.";
+  return labelTaken(l, except);
+}
+
+/**
+ * What a label means already, as why it cannot be given to anything else of
+ * the user's own - an abbreviation (`labelProblem`), or a template by its
+ * name (Workspace/utils/templates): an element's symbol, a generic one, one
+ * of the user's own abbreviations but `except`, or a label the dictionary or
+ * its grammar has. Null where it means nothing.
+ */
+export function labelTaken(l: string, except?: CustomAbbreviation): string | null {
   if (ELEMENTS.has(l)) return `${l} is an element's symbol.`;
   if (GENERIC_SYMBOLS.has(l)) return `${l} already means ${GENERIC_SYMBOLS.get(l)}.`;
   const own = custom.get(l);
@@ -1016,8 +1027,10 @@ function setUnits(): void {
     if (at) at.push(u);
     else UNITS_AT.set(u[0], [u]);
   }
+  UNITS_READ.clear();
+  WHOLE_READ.clear();
+  NAME_ATOMS.clear();
 }
-setUnits();
 
 /**
  * Whether a label reads as nothing - no element, no group, ligand, reagent or complex Meno knows (the dictionary, the label
@@ -1065,43 +1078,147 @@ function letters(text: string, i: number): string {
   return text.slice(i, j);
 }
 
+/** A parenthesis at `i` and what it holds. */
+function bracketed(text: string, i: number): string {
+  let depth = 0;
+  let j = i;
+  for (; j < text.length; j++) {
+    if (text[j] === "(") depth++;
+    if (text[j] === ")" && --depth === 0) break;
+  }
+  return text.slice(i, j + 1);
+}
+
+/** The names that may stand at `i`, longest first - a symbol for a kind of group only where its word ends: NHallyl is NH and allyl, PGe P and Ge. */
+const namesAt = (text: string, i: number): string[] =>
+  (UNITS_AT.get(text[i]) ?? []).filter((u) => text.startsWith(u, i) && !(GENERIC_SYMBOLS.has(u) && /[a-z]/.test(text[i + u.length] ?? "")));
+
+/** `unit`, which begins at `i`, with its count - after a letter or a bracket, not a ring's position (2,6-). */
+const counted = (text: string, i: number, unit: string): string => unit + (/[A-Za-z)\]*]$/.test(unit) ? (/^\d+/.exec(text.slice(i + unit.length))?.[0] ?? "") : "");
+
 /**
  * A label's units, as a chemist reads it: each element or group with its
  * count - CO2Me is C, O2, Me - parentheses with what they hold, a word
- * Meno does not know whole, and any other character on its own.
+ * Meno does not know whole, and any other character on its own. Each the
+ * longest name that stands there - but in a label Meno reads as a group,
+ * never one whose atoms are not the group's: the NHS of NHSO2Me is an N, an
+ * H and an S, no N-hydroxysuccinimide (`unitsRead`). `whole`, a molecule
+ * read whole is split by its atoms too: Pt-Bu3 as P and t-Bu3.
  */
-export function labelUnits(text: string): string[] {
+export function labelUnits(text: string, whole = false): string[] {
+  const out = longestUnits(text);
+  // (a name alone is its own unit; else a list of its own each time: a caller turns it round in place)
+  return out.length < 2 && !/\d$/.test(text) ? out : [...(unitsRead(text, out, whole) ?? out)];
+}
+
+/** A label split by its letters alone, each unit the longest name that stands there: NiPr2 is Ni and Pr2, as an eye may take it. */
+export function longestUnits(text: string): string[] {
   const out: string[] = [];
   let i = 0;
   while (i < text.length) {
-    let unit = "";
-    if (text[i] === "(") {
-      // a parenthesis and what it holds, and its count, as one unit
-      let depth = 0;
-      let j = i;
-      for (; j < text.length; j++) {
-        if (text[j] === "(") depth++;
-        if (text[j] === ")" && --depth === 0) break;
-      }
-      unit = text.slice(i, j + 1);
-    } else {
-      // (a symbol for a kind of group only where its word ends: NHallyl is
-      // NH and allyl, PGe P and Ge)
-      unit =
-        UNITS_AT.get(text[i])?.find((u) => text.startsWith(u, i) && !(GENERIC_SYMBOLS.has(u) && /[a-z]/.test(text[i + u.length] ?? ""))) ??
-        letters(text, i);
-    }
+    const unit = counted(text, i, text[i] === "(" ? bracketed(text, i) : (namesAt(text, i)[0] ?? letters(text, i)));
     i += unit.length;
-    // its count - after a letter or a bracket, not a ring's position (2,6-)
-    const count = /[A-Za-z)\]*]$/.test(unit) ? /^\d+/.exec(text.slice(i)) : null;
-    if (count) {
-      unit += count[0];
-      i += count[0].length;
-    }
     out.push(unit);
   }
   return out;
 }
+
+/** How many of each element, but H, something holds. */
+type Atoms = ReadonlyMap<string, number>;
+const sumOf = (all: readonly Atoms[]): Atoms => {
+  const sum = new Map<string, number>();
+  for (const atoms of all) for (const [el, n] of atoms) sum.set(el, (sum.get(el) ?? 0) + n);
+  return sum;
+};
+const atomsIn = (s: GroupStructure): Atoms => sumOf(s.atoms.filter((a) => a.el !== "H" && a.el !== "*").map((a) => new Map([[a.el, 1]])));
+const alike = (a: Atoms, b: Atoms) => a.size === b.size && [...a].every(([el, n]) => b.get(el) === n);
+
+/** The names bonded at two atoms, read within a label alone (Bpin, NPhth). */
+const HELD_AT_TWO: ReadonlyMap<string, string> = new Map([
+  ["pin", "*OC(C)(C)C(C)(C)O"],
+  ["Phth", "*C(=O)c1ccccc1C=O"],
+]);
+
+/** Whether Meno reads `text` as a group: no reagent, ligand or complex, and not nothing. */
+const isGroup = (text: string): boolean => {
+  const a = abbreviationOf(text);
+  return a != null && !a.kind;
+};
+
+/** Whether `unit` is an element's symbol, or deuterium's. */
+const isAtom = (unit: string) => ELEMENTS.has(unit) || unit === "D";
+
+/** The atoms of a unit without its count: a name's, an element's, a parenthesis's; none of a hyphen; null of anything else. */
+function atomsOf(unit: string): Atoms | null {
+  if (unit === "-") return new Map();
+  if (!NAME_ATOMS.has(unit)) NAME_ATOMS.set(unit, read());
+  return NAME_ATOMS.get(unit)!;
+  function read(): Atoms | null {
+    const two = HELD_AT_TWO.get(unit);
+    const s = two ? smilesGroup(two) : abbreviationStructure(unit);
+    if (s) return atomsIn(s);
+    if (isAtom(unit)) return /^[HD]$/.test(unit) ? new Map() : new Map([[unit, 1]]);
+    return unit[0] === "(" ? atomsOfAll(labelUnits(unit.slice(1, -1))) : null;
+  }
+}
+/** The atoms of units, each with its count; null where one of them has none to say. */
+function atomsOfAll(units: readonly string[]): Atoms | null {
+  const each = units.map((u) => {
+    // (a name's own digits kept: C6F5)
+    const whole = /\d$/.test(u) && UNITS.includes(u) ? atomsOf(u) : null;
+    const [, name, n] = /^(.*?)(\d*)$/.exec(u)!;
+    const one = whole ?? atomsOf(name);
+    return one && (whole || !n ? one : new Map([...one].map(([el, k]) => [el, k * Number(n)])));
+  });
+  return each.every((x) => x != null) ? sumOf(each) : null;
+}
+
+/**
+ * The units of a label Meno reads as a group, where `longest` - each the
+ * longest name that stands there - are not its atoms: the first split, the
+ * longest name tried first at each place, then the shorter ones, then an
+ * element, whose units' atoms are the group's. NHSO2CF3 is N, H, S, O2, C,
+ * F3, no NHS; COsBu is C, O, sBu, no osmium. Null for any other label, and
+ * where there is no such split (SCN3, read as three CN on an S). `whole`,
+ * of anything Meno reads, not of a group alone.
+ */
+function unitsRead(text: string, longest: readonly string[], whole: boolean): string[] | null {
+  const seen = whole ? WHOLE_READ : UNITS_READ;
+  if (!seen.has(text)) seen.set(text, read());
+  return seen.get(text)!;
+  function read(): string[] | null {
+    const s = whole || isGroup(text) ? abbreviationStructure(text) : null;
+    if (!s) return null;
+    const holds = atomsIn(s);
+    const has = atomsOfAll(longest);
+    if (has && alike(has, holds)) return null;
+    // (a place reached again with the same atoms left is not tried again)
+    const tried = new Set<string>();
+    const from = (i: number, left: Atoms): string[] | null => {
+      if (i === text.length) return [...left.values()].every((n) => n === 0) ? [] : null;
+      const key = `${i} ${[...left].join(" ")}`;
+      if (tried.has(key)) return null;
+      tried.add(key);
+      const names = text[i] === "(" ? [bracketed(text, i)] : [...namesAt(text, i), ...[2, 1].map((n) => text.slice(i, i + n)).filter((el) => isAtom(el) || el === "-")];
+      const here = names.map((name) => counted(text, i, name));
+      // (tried last, a count without its last digit, that one a ring's position: NH2-Naph is N, H and 2-Naph)
+      const short = here.filter((u, k) => u !== names[k]).map((u) => u.slice(0, -1));
+      for (const unit of [...here, ...short]) {
+        const atoms = atomsOfAll([unit]);
+        if (!atoms || [...atoms].some(([el, n]) => (left.get(el) ?? 0) < n)) continue;
+        const rest = from(i + unit.length, new Map([...left].map(([el, n]) => [el, n - (atoms.get(el) ?? 0)])));
+        if (rest) return [unit, ...rest];
+      }
+      return null;
+    };
+    return from(0, holds);
+  }
+}
+/** What `unitsRead`, of a group and of anything read, and `atomsOf` have answered (forgotten as the user's own change: `setUnits`). */
+const UNITS_READ = new Map<string, string[] | null>();
+const WHOLE_READ = new Map<string, string[] | null>();
+const NAME_ATOMS = new Map<string, Atoms | null>();
+setUnits();
 
 /**
  * A label as written when its bond comes in from the right: read outward
@@ -1124,8 +1241,9 @@ export function reversedLabel(text: string): string {
  * turned text, where SCN's N, C, S would be NCS, one name) - and a label
  * of element symbols alone that is one name read otherwise bonded
  * (`BONDED`: NCS, the isothiocyanato group) or whose units split a symbol
- * (NCSe as NCS and e) turned symbol by symbol: NCS as S, C, N, NCSe as
- * Se, C, N, so that the symbol bonded stands at the bond (IUPAC GR-2.1.6).
+ * (an NCS and an e; where Meno reads no group, an iPr too: NHSiPr2) turned
+ * symbol by symbol: NCS as S, C, N, so that the symbol bonded stands at
+ * the bond (IUPAC GR-2.1.6).
  */
 export function reversedUnits(text: string): string[] {
   const units = labelUnits(text);
@@ -1135,7 +1253,7 @@ export function reversedUnits(text: string): string[] {
     symbols.join("") === text &&
     symbols.length > 1 &&
     symbols.every((u) => ELEMENTS.has(u.replace(/\d+$/, ""))) &&
-    (BONDED.has(text) || units.some((u) => /^[a-z]/.test(u)));
+    (BONDED.has(text) || units.some((u) => /^[a-z]/.test(u) && !(UNITS.includes(u.replace(/\d+$/, "")) && isGroup(text))));
   if (bySymbol) return symbols.reverse();
   // (a prefix never turned away from its group: P(o-Tol)3 is (o-Tol)3P)
   return turnedUnits(units);
@@ -1264,11 +1382,13 @@ function atomAndGroupUnits(text: string): { units: string[]; atomLast: boolean }
       if (groups) return { units: [el, ...(h ? [h] : []), ...groups], atomLast: false };
     }
   }
-  // (typed with the atom last, as on a bond's left: Ph3P, tBu3P, and an H before it, tBuHN)
+  // (typed with the atom last, as on a bond's left: Ph3P, tBu3P, and an H before it, tBuHN - not where its element is the first
+  // too: NMeCN is bonded at its first N, not at the cyanide's)
   if (text.endsWith(el) && text.length > el.length) {
     const before = text.slice(0, -el.length);
+    const firstToo = labelUnits(text)[0] === el;
     const hs = /H\d*$/.exec(before)?.[0];
-    for (const h of [undefined, hs]) {
+    for (const h of firstToo ? [] : [undefined, hs]) {
       if (h === undefined && hs !== undefined && hs.length === before.length) continue;
       const rest = before.slice(0, before.length - (h?.length ?? 0));
       const groups = rest ? groupsOf(rest, true) : null;
@@ -1286,7 +1406,9 @@ function atomAndGroupUnits(text: string): { units: string[]; atomLast: boolean }
         else if (atom && ELEMENTS.has(atom[1]) && atom[1] !== "H") heavy += atom[2] ? Number(atom[2]) : 1;
         else return null;
       }
-      if (heavy === heavyAtoms(s)) return { units: [...formula, el], atomLast: true };
+      // (the same both ways, either atom may stand at the bond: OCHO)
+      const units = [...formula, el];
+      if (heavy === heavyAtoms(s) && (!firstToo || units.join(" ") === [...units].reverse().join(" "))) return { units, atomLast: true };
     }
   }
   return null;
@@ -1326,21 +1448,22 @@ export function italicUnits(units: readonly string[]): boolean[] {
  * A label's runs for the drawing: the counts after an element, a group or a
  * parenthesis set as subscripts (CO2Me, CH(CH3)2), a prefix such as the t
  * of t-Bu and a stereodescriptor's R and S in italics, and a sign at its
- * end as a superscript charge (NMe3+: the 3 is the methyls' count).
+ * end as a superscript charge (NMe3+: the 3 is the methyls' count). Split
+ * into its units by `split`, what a parenthesis holds set by `held`.
  */
-export function labelRuns(text: string): TextRun[] {
+export function labelRuns(text: string, split: (text: string) => string[] = labelUnits, held: (text: string) => TextRun[] = labelRuns): TextRun[] {
   const charge = /[+−-]$/.exec(text);
   const body = charge && text.length > charge[0].length ? text.slice(0, -charge[0].length) : text;
-  const units = labelUnits(body);
-  const runs = unitRuns(units, italicUnits(units));
+  const units = split(body);
+  const runs = unitRuns(units, italicUnits(units), held);
   if (charge && body !== text) runs.push({ text: charge[0].replace("-", "−"), sup: true });
   return runs;
 }
 
 const REAGENT_NAMES = new Set(REAGENT_UNITS);
 
-/** The runs `units` are set in, those `italic` marks in italics. */
-export function unitRuns(units: readonly string[], italic: readonly boolean[] = []): TextRun[] {
+/** The runs `units` are set in, those `italic` marks in italics, what a parenthesis holds as `held` sets it. */
+export function unitRuns(units: readonly string[], italic: readonly boolean[] = [], held: (text: string) => TextRun[] = labelRuns): TextRun[] {
   const runs: TextRun[] = [];
   const push = (t: string, sub = false, it = false) => {
     const last = runs[runs.length - 1];
@@ -1359,9 +1482,8 @@ export function unitRuns(units: readonly string[], italic: readonly boolean[] = 
     if (italic[k]) return push(unit, false, true);
     const group = /^\((.*)\)(\d*)$/.exec(unit);
     if (group) {
-      // what a parenthesis holds, set the same way
       push("(");
-      for (const r of labelRuns(group[1])) push(r.text, !!r.sub, !!r.italic);
+      for (const r of held(group[1])) push(r.text, !!r.sub, !!r.italic);
       push(")");
       if (group[2]) push(group[2], true);
       return;

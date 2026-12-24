@@ -3,7 +3,7 @@ import type { EditorState } from "./types";
 /**
  * Whether a gesture is under way on the page - a bond or a chain drawn,
  * dragged or traced; a shape, an arrow, an electron-pushing arrow or a
- * stroke of ink being drawn; atoms or the selection moved; a box or a
+ * stroke of ink being drawn; an orbital carried from Quick Add; atoms or the selection moved; a box or a
  * lasso drawn; a wire led; any press held in a drag - a handle's resize, a
  * molecule in 3D turned or moved, a measurement's value set. Undo then
  * lets the gesture go, as Escape does, and undoes nothing more (the
@@ -14,6 +14,7 @@ export function gestureUnderWay(s: EditorState): boolean {
   return (
     s.extend.active ||
     s.shapeDraft != null ||
+    s.orbitalDraft != null ||
     s.arrowDraft != null ||
     s.inkDraft != null ||
     (s.pushDraw != null && s.pushDraw.from != null) ||
@@ -156,8 +157,8 @@ export function releaseHeldPresses(): void {
  * nor one lost as what held it left the page) - once the turn it is lost in
  * is over, no other element taking it and the pointer not seen with the
  * button still down first. A `pointercancel` ends a press as its own.
- * Heard on the window in the capture phase, before any
- * other listener there but the one that says whose a touch is
+ * Heard on the window in the capture phase, before any other listener there
+ * but those that say whose a touch is and which button a press is
  * (releasesFirst): the sign reaches the page only once the press has ended.
  * What it gives takes the watch away.
  */

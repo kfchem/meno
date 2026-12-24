@@ -7,10 +7,10 @@ import * as THREE from "three";
 import { bentPieces } from "./stickBend";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { PAGE_PX } from "./pageScale";
-import { atomColour, atomRadius, bondRadiusOf, countedAtoms, hiddenAtoms, hidesCarbonHydrogens, HIDDEN_MARK, HIDDEN_MARK_COLOUR, ribbonsOf, type BondEnds, type MoleculeLook, type Role3D, type Style3D } from "../../../../lib/chem/style3d";
-import { chainRuns } from "../../../../lib/chem/biopolymer";
+import { atomColour, atomRadius, bondRadiusOf, countedAtoms, hiddenAtoms, hidesCarbonHydrogens, HIDDEN_MARK, HIDDEN_MARK_COLOUR, layersOf, ribbonsOf, type BondEnds, type MoleculeLook, type Role3D, type Style3D } from "../../../../lib/chem/style3d";
+import type { ChainRun } from "../../../../lib/chem/biopolymer";
 import { ribbonPoints } from "./ribbon";
-import { ADDED_MARK, atomsLeftOutMark, CCD_HYDROGENS_MARK, ESTIMATED_MARK, leftOutMark, NO_H_MARK, noHydrogensInFile, ORDERS_MARK, ordersUnknown, entriesMark, notConvergedMark, TOGETHER_MARK } from "./completeness";
+import { ADDED_MARK, atomsLeftOutMark, CCD_HYDROGENS_MARK, ESTIMATED_MARK, leftOutMark, NO_H_MARK, noHydrogensInFile, ORDERS_MARK, ordersUnknown, stillBareMark, entriesMark, notConvergedMark, TOGETHER_MARK } from "./completeness";
 import { measureLabelBox, type MeasureMark, type SolidMark } from "../../../../lib/chem/layout2d";
 import { seenAt, type Eye } from "./page";
 import { MARK_SCALE, stereoTextEms } from "../chem/marks";
@@ -364,14 +364,25 @@ export type Solid = {
   frames: Float32Array[];
   /** Each atom's radius as each look draws it: none, where the look leaves it out (`hidden`). */
   radii: Record<Look, Float32Array>;
+  /** Each atom's radius as each look has it, those it leaves out as well: what one shown or hidden grows to, or shrinks from. */
+  sizes: Record<Look, Float32Array>;
   /** The atoms each look leaves out - those its ribbons stand for, the hydrogens on carbon where it hides them: 1, left out. */
   hidden: Record<Look, Uint8Array>;
   /** Whether each look leaves out hydrogens on carbon it would draw: the molecule says so (`HIDDEN_MARK`). */
   hidesH: Record<Look, boolean>;
   /** How many atoms each look counts toward a very large drawing (utils/largeDrawing): lib/chem/style3d `countedAtoms`. */
   counted: Record<Look, number>;
-  /** Whether each look draws its chains as ribbons (Ribbon3D). */
+  /** Whether each look draws its chains as ribbons, all or some of them. */
   ribbons: Record<Look, boolean>;
+  /** The ribbons each look draws: the runs, and which residues' own atoms they go through (lib/chem/biopolymer `chainLayers`). */
+  bands: Record<Look, { runs: readonly ChainRun[]; through: Uint8Array | null }>;
+  /**
+   * The atoms nothing in each look shows: 1, left out (`hidden`), and no
+   * ribbon drawn goes along it. A ribbon shows the backbone atom of each of
+   * its residues - what a press on it takes - so that a measurement to one
+   * is drawn (`seenShare`).
+   */
+  unseen: Record<Look, Uint8Array>;
   /**
    * How far each atom reaches as each look draws it - its ball; or, a
    * chain's backbone atom where the chain is a ribbon, the ribbon's half
@@ -391,8 +402,11 @@ export type Solid = {
   ends: Record<Look, (BondEnds | null)[] | null>;
 };
 
-// (by its atoms, which a move, a new look or a measurement leave as they were)
-const solids = new WeakMap<object, WeakMap<Style3D, { frames: unknown; solid: Solid }>>();
+// (by its atoms, which a move, a new look or a measurement leave as they were; the style; and what is chosen of its chains -
+//  each apart, so that two copies of an entry shown otherwise are each worked out once)
+const solids = new WeakMap<object, WeakMap<Style3D, WeakMap<object, { frames: unknown; solid: Solid }>>>();
+/** What is chosen of the chains of a molecule nothing is chosen of. */
+const NOTHING_CHOSEN = {};
 
 /** Each atom's place in a frame, about the frame's centre, in world units. */
 function placesOf(xyz: ArrayLike<number>, n: number): Float32Array {
@@ -420,18 +434,21 @@ function placesOf(xyz: ArrayLike<number>, n: number): Float32Array {
 export function solidOf(m: Molecule3D, style: Style3D): Solid {
   let byStyle = solids.get(m.atoms);
   if (!byStyle) solids.set(m.atoms, (byStyle = new WeakMap()));
-  const known = byStyle.get(style);
+  let byChains = byStyle.get(style);
+  if (!byChains) byStyle.set(style, (byChains = new WeakMap()));
+  const known = byChains.get(m.chainsDrawn ?? NOTHING_CHOSEN);
   if (known && known.frames === m.frames) return known.solid;
   const n = m.atoms.length;
   const first = m.atoms.flatMap((a) => [a.x, a.y, a.z]);
   // (a frame that does not hold every atom is left out)
   const frames = [first, ...(m.frames ?? []).filter((f) => f.length === 3 * n)].map((f) => placesOf(f, n));
   const k = WORLD_PER_ANGSTROM;
-  const hidden = { primary: hiddenAtoms(m, style.primary), secondary: hiddenAtoms(m, style.secondary) };
+  // (what each look draws of its chains, as the chemist has chosen in it)
+  const layers = { primary: layersOf(m, style.primary, m.chainsDrawn?.primary), secondary: layersOf(m, style.secondary, m.chainsDrawn?.secondary) };
+  const hidden = { primary: hiddenAtoms(m, style.primary, layers.primary), secondary: hiddenAtoms(m, style.secondary, layers.secondary) };
   const ends = { primary: endsAt(m, style.primary), secondary: endsAt(m, style.secondary) };
-  const radiiOf = (look: Look) =>
+  const sizesOf = (look: Look) =>
     Float32Array.from(m.atoms, (a, i) => {
-      if (hidden[look][i]) return 0;
       const r = atomRadius(a.el, style[look]);
       const end = ends[look]?.[i];
       if (!end) return r * k;
@@ -441,15 +458,26 @@ export function solidOf(m: Molecule3D, style: Style3D): Solid {
       // (a joint as large as takes the lines' ends in; with a curve, no ball of its own: as thin as the lines, inside where they turn)
       return (end === "joint" ? Math.max(r, bondReach(order, bondR)) : end === "curve" ? BOND_LINE * bondR : r) * k;
     });
+  const sizes = { primary: sizesOf("primary"), secondary: sizesOf("secondary") };
+  const radiiOf = (look: Look) => sizes[look].map((r, i) => (hidden[look][i] ? 0 : r));
   const radii = { primary: radiiOf("primary"), secondary: radiiOf("secondary") };
-  const ribbons = { primary: ribbonsOf(m, style.primary), secondary: ribbonsOf(m, style.secondary) };
+  const bandOf = (look: Look) => ({ runs: layers[look]?.runs ?? [], through: layers[look]?.through ?? null });
+  const bands = { primary: bandOf("primary"), secondary: bandOf("secondary") };
+  const ribbons = { primary: ribbonsOf(m, style.primary, layers.primary), secondary: ribbonsOf(m, style.secondary, layers.secondary) };
   // (a ribbon's backbone atoms reach as far as the ribbon does about them)
-  const traces = m.biopolymer && (ribbons.primary || ribbons.secondary) ? chainRuns(m.biopolymer, m.atoms).flatMap((r) => r.trace) : [];
   const extentOf = (look: Look) => {
     const e = Float32Array.from(radii[look]);
-    if (ribbons[look]) for (const i of traces) e[i] = Math.max(e[i], RIBBON_REACH * k);
+    for (const run of bands[look].runs) for (const i of run.trace) e[i] = Math.max(e[i], RIBBON_REACH * k);
     return e;
   };
+  // (and are seen in it)
+  const unseenOf = (look: Look) => {
+    if (!ribbons[look]) return hidden[look];
+    const u = Uint8Array.from(hidden[look]);
+    for (const run of bands[look].runs) for (const i of run.trace) u[i] = 0;
+    return u;
+  };
+  const unseen = { primary: unseenOf("primary"), secondary: unseenOf("secondary") };
   const extent = { primary: extentOf("primary"), secondary: extentOf("secondary") };
   const reachOf = (r: Float32Array) => {
     let reach = 0;
@@ -458,25 +486,27 @@ export function solidOf(m: Molecule3D, style: Style3D): Solid {
     }
     return reach;
   };
-  const hidesH = { primary: hidesCarbonHydrogens(m, style.primary), secondary: hidesCarbonHydrogens(m, style.secondary) };
-  const counted = { primary: countedAtoms(m, style.primary, hidden.primary), secondary: countedAtoms(m, style.secondary, hidden.secondary) };
-  const solid = { frames, radii, hidden, hidesH, counted, ribbons, extent, reach: { primary: reachOf(extent.primary), secondary: reachOf(extent.secondary) }, ends };
-  byStyle.set(style, { frames: m.frames, solid });
+  const hidesH = { primary: hidesCarbonHydrogens(m, style.primary, layers.primary), secondary: hidesCarbonHydrogens(m, style.secondary, layers.secondary) };
+  const counted = { primary: countedAtoms(m, style.primary, layers.primary, hidden.primary), secondary: countedAtoms(m, style.secondary, layers.secondary, hidden.secondary) };
+  const solid = { frames, radii, sizes, hidden, unseen, hidesH, counted, ribbons, bands, extent, reach: { primary: reachOf(extent.primary), secondary: reachOf(extent.secondary) }, ends };
+  byChains.set(m.chainsDrawn ?? NOTHING_CHOSEN, { frames: m.frames, solid });
   return solid;
 }
 
 /**
- * How much of atoms `atoms` is drawn as a molecule goes over from its
- * primary look to its secondary (`fill`, 0 to 1): none of an atom either
- * look leaves out, while that look is shown - what is drawn of one of
+ * How much of atoms `atoms` is seen as a molecule goes over from its
+ * primary look to its secondary (`fill`, 0 to 1), from how much of each atom
+ * each look leaves out (`gone`: `Solid.unseen` or `Solid.hidden`, or on
+ * their way as one is shown or hidden - utils/layersShown): none of an atom
+ * a look leaves out, while that look is shown - what is drawn of one of
  * them, a chosen atom's ring or a measurement, goes with it, as a bond to
  * it does; the least of any of them.
  */
-export function seenShare(hidden: Solid["hidden"], atoms: readonly number[], fill: number): number {
+export function seenShare(gone: Record<Look, ArrayLike<number>>, atoms: readonly number[], fill: number): number {
   let least = 1;
   for (const i of atoms) {
-    const p = hidden.primary[i] ? 0 : 1;
-    least = Math.min(least, p + ((hidden.secondary[i] ? 0 : 1) - p) * fill);
+    const p = 1 - gone.primary[i];
+    least = Math.min(least, p + (1 - gone.secondary[i] - p) * fill);
   }
   return least;
 }
@@ -1248,8 +1278,9 @@ export function pictureMarks(m: Carried3D, style: Style3D, eye?: Eye): SolidMark
   if (solid.ribbons[look] && m.biopolymer) {
     const turned = new Float32Array(places.length);
     for (let i = 0; i < radii.length; i++) at(i).toArray(turned, 3 * i);
-    for (const run of chainRuns(m.biopolymer, m.atoms)) {
-      const line = ribbonPoints(turned, run, m.biopolymer, style.ribbonColours, 1, WORLD_PER_ANGSTROM, 2);
+    const { runs, through } = solid.bands[look];
+    for (const run of runs) {
+      const line = ribbonPoints(turned, run, m.biopolymer, style.ribbonColours, 1, WORLD_PER_ANGSTROM, 2, undefined, through);
       for (let j = 0; j + 1 < line.length; j++) {
         const a = seen(line[j].at);
         const b = seen(line[j + 1].at);
@@ -1457,6 +1488,7 @@ export function saidOf(m: Molecule3D, solid: Solid, look: Look): string[] {
     ...(noHydrogensInFile(m, chainsDrawn) ? [NO_H_MARK, ...(m.bondOrders === "estimated" ? [ESTIMATED_MARK] : [])] : []),
     ...(m.hydrogensAdded?.some((x) => x.by === "chosen") ? [ADDED_MARK] : []),
     ...(m.hydrogensAdded?.some((x) => x.by === "dictionary") ? [CCD_HYDROGENS_MARK] : []),
+    ...(chainsDrawn && stillBareMark(m) ? [stillBareMark(m)!] : []),
     ...(ordersUnknown(m, chainsDrawn) ? [ORDERS_MARK] : []),
     ...(m.framesLeftOut ? [leftOutMark(m.framesLeftOut)] : []),
     ...(m.together ? [TOGETHER_MARK] : []),

@@ -4,15 +4,17 @@ import type { DocumentStore } from "../../../../../lib/doc";
 import * as ops from "../../document";
 import type { WorkspaceDocument } from "../../document";
 import type { EditorState, Slide } from "../types";
-import { arrowsIn, inBox, molecules3dIn } from "../../utils/selection";
+import { arrowsIn, cyclesIn, inBox, molecules3dIn } from "../../utils/selection";
 import { sheetMiddle } from "../../utils/textSheets";
 import { pdfBounds, pointOf } from "../../../../../lib/pdf/layout";
 import { flowIn } from "../../workflow/parts";
+import { conversationsIn } from "../../conversation/selected";
 import { boxOf } from "../../presenting/slides";
 import { talkOf } from "../../presenting/printFrames";
 import { strokesBounds } from "../../../../../lib/chem/ink";
 import { hiddenInStacks } from "../../utils/stacks";
 import { middleOf } from "../../../../../lib/chem/shapes";
+import { freeOrbitals } from "../../../../../lib/chem/relation";
 
 type SetState = StoreApi<EditorState>["setState"];
 type GetState = StoreApi<EditorState>["getState"];
@@ -79,6 +81,8 @@ export function createSlidesSlice(doc: DocumentStore<WorkspaceDocument>, set: Se
       st.selectCaptions(st.captions.filter((c) => within(c)).map((c) => c.id));
       // (and the shapes whose middles lie in it)
       st.selectShapes(st.shapes.filter((x) => within(middleOf(x))).map((x) => x.id));
+      // (and the orbitals free on the page whose middles do: one on an atom goes with it)
+      st.selectPushes(freeOrbitals(st.relations).filter((r) => within(r.at)).map((r) => r.id));
       st.selectFlow(flowIn(st, "box", box));
       // (the drawing's last: a molecule in 3D selected alone lets it go)
       st.setSel(inBox(st.model, box[0], box[1]));
@@ -86,6 +90,9 @@ export function createSlidesSlice(doc: DocumentStore<WorkspaceDocument>, set: Se
       // (and the arrows standing wholly on it - each end and corner - and the "+" signs: those among its atoms carried with them, once)
       st.selectArrows(arrowsIn(st.arrows, "box", box));
       st.selectPluses(st.pluses.filter(within).map((p) => p.id));
+      // (and the catalytic cycles whose whole circle it holds, and the conversations whose card's middle it does, as a box takes them)
+      st.selectCycles(cyclesIn(st.cycles, "box", box));
+      st.selectConversations(conversationsIn(st.conversations, "box", box));
     },
     orderSlide: (id: number, to: number) => doc.edit("reorder slides", (d) => ops.orderSlide(d, id, to)),
     removeSlide: (id: number) => {
