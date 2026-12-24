@@ -448,6 +448,8 @@ function* carriedOn(text: string, el: string): Generator<string[]> {
   for (let k = text.length; k >= 1; k--) {
     const name = text.slice(0, k);
     const g = hanging(name);
+    // (what is written right after an O or an S is on it, which is no =O or =S then: CHNOMe is an oxime's ether, no NO and Me on one carbon)
+    if (g && /[OS]$/.test(name) && /=\[?[OS]\]?$/.test(g) && /^[A-Z(]/.test(text.slice(k))) continue;
     // (counted without brackets only where nothing else could be meant: Me2, Ph2, Cl2 - OMe2 is no two OMe)
     if (g) yield* after(g, text.slice(k), /^(?:[a-z]+-?)?[A-Z][a-z]*$/.test(name));
   }

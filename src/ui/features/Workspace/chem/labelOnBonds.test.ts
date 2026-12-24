@@ -210,6 +210,17 @@ describe("a whole molecule is hung on no bond", () => {
     words(s().model, "PbMe2");
   });
 
+  it("an oxime's ether or a sulfinyl imine written with no double bond is words, never a nitroso compound: what follows an O or an S is on it", () => {
+    for (const label of ["CHNOMe", "CHNOBn", "CHNOTBS", "CMeNOMe", "CNOMe", "CNOBn", "CNOAc", "CHNSOtBu", "CNSOtBu", "CHNSMe"])
+      for (const m of [chain("C", "C", label), chain("C", "C", label, "C")]) words(m, label);
+    const double = chain("C", "CNOMe");
+    words({ ...double, bonds: [{ ...double.bonds[0], order: 2 }] }, "CNOMe");
+    // (a nitroso with nothing behind it is one, and a silyl's S is a letter of its name)
+    is(chain("C", "C", "CHNO", "C"), "CCC(C)N=O", "C4H9NO");
+    is(chain("C", "C", "C(NO)Me", "C"), "CCC(C)(C)N=O", "C5H11NO");
+    is(chain("C", "C", "CTMSMe", "C"), "CCC(C)(C)[Si](C)(C)C", "C8H20Si");
+  });
+
   it("an atom that takes two bonds and has one is words until the other is drawn", () => {
     for (const label of ["CHOH", "CHOMe", "CHF", "CO", "SO2", "SiMe2"]) words(chain("C", "C", label), label);
   });

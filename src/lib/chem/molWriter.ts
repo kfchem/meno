@@ -1,3 +1,4 @@
+import * as ownMath from "../ownMath";
 import { NOMINAL_BOND_LENGTH } from "./acs";
 import { wedgeNarrowAtom } from "./layout2d";
 import { abbreviationStructure } from "./abbreviations";
@@ -433,7 +434,7 @@ function bracketsOf(model: WriterModel, g: Group, scale: number): { x1: number; 
     const p = byId.get(b.a);
     const q = byId.get(b.b);
     if (!p || !q) continue;
-    const len = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+    const len = ownMath.hypot(q.x - p.x, q.y - p.y) || 1;
     const n = { x: -(q.y - p.y) / len, y: (q.x - p.x) / len };
     const c = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
     const h = len * 0.35;
