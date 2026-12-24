@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { FigureDrawn, FigureLetter, FigurePath, PathStep } from "./drawn";
 import { arrowsOf, endingNear, MOST_LINES, readScheme, WRITTEN_AS_WORDS, type SchemeRead } from "./scheme";
 import { shapesOf } from "./drawn";
+import { arrowMeasures, arrowPieces, type ArrowForm } from "../chem/reactionArrow";
+import { MENO } from "../chem/style";
 import { measured } from "../../testing/timeouts";
+import { stepsOf } from "../../testing/steps";
 import aldol from "./fixtures/aldol-rdkitrxn.json";
 import dielsAlder from "./fixtures/diels-alder-rdkitrxn.json";
 import esterification from "./fixtures/esterification-rdkitrxn.json";
@@ -160,6 +163,25 @@ describe("a reaction scheme's arrows", () => {
     expect(back.arrows[0].point.x).toBeLessThan(back.arrows[0].tail.x);
     const full = read(scheme([stroke([[60, 92], [134, 92]]), head([140, 92], [1, 0]), stroke([[146, 98], [72, 98]]), head([66, 98], [-1, 0])]));
     expect(full.arrows[0].form).toEqual({ kind: "equilibrium", full: true });
+  });
+
+  it("reads Meno's own equilibria - half heads, each running on into its line - even, uneven, thin, thick and dashed, either way", () => {
+    const m = arrowMeasures(MENO, L);
+    for (const form of [{}, { weight: "thin" }, { weight: "thick" }, { dash: true }, { longer: "forward" }, { longer: "backward" }] as ArrowForm[])
+      for (const inset of [0, m.inset, 0.4])
+        for (const [from, to] of [[60, 140], [140, 60]]) {
+          // (y up in Meno, down on the page)
+          const pieces = arrowPieces({ x: from, y: -95 }, { x: to, y: -95 }, { kind: "equilibrium", ...form }, { ...m, inset });
+          const s = read(scheme(pieces.map((o) => filled(o.map((p): P => [p.x, -p.y])))));
+          const what = JSON.stringify({ form, inset, from });
+          expect(s.arrows, what).toHaveLength(1);
+          expect(s.arrows[0].form.kind, what).toBe("equilibrium");
+          expect(s.arrows[0].form.full, what).toBeUndefined();
+          expect(near(s.arrows[0].tail, [60, 95], 1.5), what).toBe(true);
+          expect(near(s.arrows[0].point, [140, 95], 1.5), what).toBe(true);
+          // (the two structures alone, no head a wedge)
+          expect(s.figure.bonds, what).toHaveLength(6);
+        }
   });
 
   it("reads two lines ending within an open head as a retrosynthesis's arrow", () => {
@@ -565,11 +587,14 @@ describe("a figure of a great many lines", () => {
   const dots = (n: number) => Array.from({ length: n }, (_, k) => ({ fill: null, stroke: "#000000ff", width: 0.3, d: [["M", 10 + (k % 400) * 0.6, 50 + Math.floor(k / 400) * 0.6], ["L", 10.05 + (k % 400) * 0.6, 50 + Math.floor(k / 400) * 0.6]] }) as FigurePath);
 
   it("is read as nothing past the most lines a structure has - quickly, a chart's or a spectrum's", () => {
-    const t = performance.now();
-    const read = readScheme({ paths: dots(MOST_LINES + 1000), letters: [], pictures: [] });
-    expect(read.tooMany).toBe(true);
-    expect(read.figure.atoms).toHaveLength(0);
-    expect(performance.now() - t).toBeLessThan(5000);
+    const paths = dots(MOST_LINES + 1000);
+    let read: SchemeRead | undefined;
+    const steps = stepsOf(() => (read = readScheme({ paths, letters: [], pictures: [] })));
+    expect(read!.tooMany).toBe(true);
+    expect(read!.figure.atoms).toHaveLength(0);
+    // (counted, not timed: a busy machine is slow, not wrong. Some 56 calls a line to find the lines and give up; the lines each
+    //  looked over against each other, to find the bond's length, take millions)
+    expect(steps).toBeLessThan(150 * (MOST_LINES + 1000));
   });
 
   it("is read as ever under it", () => {

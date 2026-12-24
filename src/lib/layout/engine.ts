@@ -37,6 +37,7 @@ import { LABEL_CLEARANCE, landingOf } from "./labelsRead";
 import { isMetal, key, METAL_BOND, orderOf, perceive, threeRingTip, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
 import { drawnAcross, extendRingSystem, isMacrocycle, largeRingHolds, MACROCYCLE, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants, roundFromSmall } from "./ringSystem";
 import { bridgeAcross } from "./bridge";
+import { cageFlat, cageRoundRing, onOneSide, offLatticeBy } from "./cageFlat";
 import { bridgesInside, insideBridges, insideDepth, insideExits, insideUnits, mainRingIndex, onMainRings, setInside, type BridgeInside, type HeldExit } from "./bridgeInside";
 import { drawnByClass, ringStood } from "./ringClasses";
 import { longSideChains, longSideChainsLaid } from "./longSideChain";
@@ -47,11 +48,11 @@ import { schlegel, schlegelFaces } from "./schlegel";
 import type { RingDrawnAsSugar } from "../chem/perception/sugars";
 import { onAglycone, sugarChairs } from "./sugarChairs";
 import { chairFaults, chairsPlaced } from "./chairTurns";
-import { affineFit, axialOut, flatCost, idealPolyhedron, keepsConfigurations, projectCage, solidOf, templateOnBond, tiedViews, type CageView } from "./cage";
+import { affineFit, axialOut, cageSides, flatCost, idealPolyhedron, keepsConfigurations, projectCage, solidOf, templateOnBond, tiedViews, type CageView } from "./cage";
 import { bridgedRings, cageCore, isCage, solidSized, WHOLE_SOLID_MOST_ATOMS } from "../chem/perception/cages";
 import { sharesThreeAtoms } from "../chem/perception/rings";
 import { markedInCages } from "../chem/perception/projection/cageMarks";
-import { formFaults, formsView, planarRingIn, seenFormsView, type FormFault, type FormsInfo } from "./cageForms";
+import { formFaults, formsView, LABELS_NEAR, planarRingIn, seenFormsView, type FormFault, type FormsInfo } from "./cageForms";
 import { distinctFlats, openFlatFaults, solidStatesOpen } from "./openSolid";
 import { turnedApart, type JoinedSide, type Seen } from "./joinedCages";
 import { ringShape } from "../chem/perception/projection/ringShape";
@@ -72,6 +73,7 @@ import { apexFrames, nucleosidesIn, nucleosidesLaid, stackedDinucleotides } from
 import { openedAt, roomWithin } from "./roomWithin";
 import { canonicalSearched, settingCisTrans } from "../chem/perception/symmetry";
 import { ringsFusedOn, systemCrossings } from "./cageSeen";
+import { cageBlock, cagesOf } from "./cageInRing";
 import * as ownMath from "../ownMath";
 
 export type { LayoutInput } from "./perceive";
@@ -158,7 +160,7 @@ export function layout2DFirst(input: LayoutInput): Layout2D | null {
   }
   laid = laidOutKeepingToday(own);
   if (formsFault(own, laid)) return null;
-  laid = cagesMarked(own, givenWay(own, laid, laidOutKeepingToday));
+  laid = cagesMarked(own, givenWay(own, laid, { asBefore: laidOutKeepingToday, byRules: laidOutByRules }));
   kept(key, laid);
   return finished(input, given, laid, to);
 }
@@ -169,18 +171,57 @@ function formsFault(own: LayoutInput, laid: Layout2D): boolean {
   return !!ruled && ruleFaults(own, laid, ruled).length > 0;
 }
 
+/** The two ways a molecule is laid out again (`givenWay`): as its drawing was, and by the rules alone. */
+type Again = { asBefore: (input: LayoutInput) => Layout2D; byRules: (input: LayoutInput) => Layout2D };
+
 /**
- * A molecule's finished drawing - and where it has a fault a macrocycle may have made round its small rings (`ringFaults`), the molecule
- * laid out again (`again`) with the macrocycle giving to them (`LayoutInput.largeRingGives`): that kept only where it takes such a
- * fault away and is no worse on anything a reader cannot miss, each count apart. A drawing with no such fault is kept as it is, its
- * macrocycle on the lattice and the small rings fitted to it - a tetrahydrofuran run through at a corner of it 12 degrees out of shape.
+ * A molecule's finished drawing - and where it has a fault, the molecule laid out again another way, that kept only where it takes a
+ * fault away and is no worse on anything a reader cannot miss, each count apart (`clearlyBetter`): a cage its large ring runs through
+ * drawn as it is alone (`LayoutInput.cageAsAlone`), else the macrocycle giving to its small rings (`givenRing`). A drawing with no fault
+ * is kept as it is.
  */
-function givenWay(own: LayoutInput, drawn: Layout2D, again: (input: LayoutInput) => Layout2D): Layout2D {
+function givenWay(own: LayoutInput, drawn: Layout2D, again: Again): Layout2D {
+  if (own.largeRingGives) return drawn;
   const mol = perceive(own);
-  if (own.largeRingGives || !largeRingHolds(mol)) return drawn;
+  if (!mol.systems.some((_, i) => cageBlock(mol, i))) return givenRing(own, mol, drawn, again);
+  const seen = faultsSeen(own, mol, drawn);
+  if (seen.every((c) => c === 0)) return drawn;
+  let caged = again.byRules({ ...own, largeRingGives: true, cageAsAlone: true });
+  let left = faultsSeen(own, mol, caged);
+  // (its cage laid flat, and the whole drawing with a fault: as its solid, where that has fewer)
+  if (left.some((c) => c > 0) && !caged.solid.some(Boolean)) {
+    const solid = again.byRules({ ...own, largeRingGives: true, cageAsAlone: true, cagesAsSolids: true });
+    const then = faultsSeen(own, mol, solid);
+    if (clearlyBetter(then, left)) [caged, left] = [solid, then];
+  }
+  const kept = !formsFault(own, caged) && clearlyBetter(left, seen);
+  // (with no fault left, nothing a macrocycle that gives could better)
+  if (kept && left.every((c) => c === 0)) return caged;
+  const given = givenRing(own, mol, drawn, again);
+  return kept && (given === drawn || clearlyBetter(left, faultsSeen(own, mol, given))) ? caged : given;
+}
+
+/** Everything a drawing is judged by where a molecule is laid out another way, each counted apart: `ringFaults` and `readerCounts`. */
+function faultsSeen(own: LayoutInput, mol: Molecule, out: Layout2D): number[] {
+  return [...ringFaults(own, mol, out), ...readerCounts(own, out)];
+}
+
+/** Whether a drawing's counts (`faultsSeen`) are no worse than another's on any, and better on one. */
+function clearlyBetter(counts: readonly number[], than: readonly number[]): boolean {
+  return counts.every((c, k) => c <= than[k]) && counts.some((c, k) => c < than[k]);
+}
+
+/**
+ * A molecule's drawing - and where it has a fault a macrocycle may have made round its small rings (`ringFaults`), the molecule laid out
+ * again with the macrocycle giving to them (`LayoutInput.largeRingGives`): that kept only where it takes such a fault away and is no
+ * worse on anything a reader cannot miss, each count apart. A drawing with no such fault is kept as it is, its macrocycle on the lattice
+ * and the small rings fitted to it - a tetrahydrofuran run through at a corner of it 12 degrees out of shape.
+ */
+function givenRing(own: LayoutInput, mol: Molecule, drawn: Layout2D, again: Again): Layout2D {
+  if (!largeRingHolds(mol)) return drawn;
   const faults = ringFaults(own, mol, drawn);
   if (!faults.some((c) => c > 0)) return drawn;
-  const giving = again({ ...own, largeRingGives: true });
+  const giving = again.asBefore({ ...own, largeRingGives: true });
   const then = ringFaults(own, mol, giving);
   const taken = then.every((c, k) => c <= faults[k]) && then.some((c, k) => c < faults[k]);
   if (!taken || formsFault(own, giving)) return drawn;
@@ -223,7 +264,11 @@ function withoutForms(own: LayoutInput, rulesOn: boolean): WithoutForms {
 export function layout2DAfterForms(input: LayoutInput, fresh: WithoutForms, today: Layout2D | null): Layout2D {
   const { to, own, key } = ownOrder(input);
   const chosen = (of: LayoutInput, { laid, engaged }: WithoutForms, before: Layout2D | null) => (engaged ? keptOrToday(of, laid, before ?? withoutForms(of, false).laid) : laid);
-  const laid = cagesMarked(own, givenWay(own, chosen(own, fresh, today), (giving) => chosen(giving, withoutForms(giving, true), null)));
+  const given = givenWay(own, chosen(own, fresh, today), {
+    asBefore: (giving) => chosen(giving, withoutForms(giving, true), null),
+    byRules: (caged) => withoutForms(caged, true).laid,
+  });
+  const laid = cagesMarked(own, given);
   kept(key, laid);
   return finished(input, JSON.stringify(input), laid, to);
 }
@@ -603,6 +648,18 @@ function laidOutKeepingToday(input: LayoutInput): Layout2D {
   }
 }
 
+/** `input` laid out by the rules, today's choices not weighed against them (`laidOutKeepingToday`). */
+function laidOutByRules(input: LayoutInput): Layout2D {
+  const was = { ...rules };
+  rules.on = true;
+  try {
+    return layoutInOrder(input);
+  } finally {
+    rules.on = was.on;
+    rules.engaged = was.engaged;
+  }
+}
+
 /** Of `input` laid out by the rules (`fresh`) and by today's choices (`today`), the one kept (`laidOutKeepingToday`). */
 function keptOrToday(input: LayoutInput, fresh: Layout2D, today: Layout2D): Layout2D {
   const [f, t] = [readerCounts(input, fresh), readerCounts(input, today)];
@@ -619,17 +676,6 @@ function readerCounts(input: LayoutInput, out: Layout2D): number[] {
   const turned = turnedDoubleBonds(input, out);
   const inRing = turned.filter((t) => / in a \d+-membered ring/.test(t)).length;
   return [misreadCentres(input, out).length, turned.length - inRing, faultsIn(measureLaidOut(input, out)), inRing];
-}
-
-/** A molecule's rings of eight or fewer in cages, each the rings bridged to one another - three atoms shared or more, one through the next -, by their bonds (`key`). */
-function cagesOf(mol: Molecule): Set<string>[] {
-  let cages: number[][][] = [];
-  for (const ring of mol.rings) {
-    if (ring.length > 8) continue;
-    const onto = cages.filter((cage) => cage.some((r) => sharesThreeAtoms(r, ring)));
-    cages = [...cages.filter((cage) => !onto.includes(cage)), [ring, ...onto.flat()]];
-  }
-  return cages.map((cage) => new Set(cage.flatMap((r) => r.map((a, i) => key(a, r[(i + 1) % r.length])))));
 }
 
 /**
@@ -732,39 +778,46 @@ function layoutKinds(input: LayoutInput, sugarsFlat: boolean): { out: Layout2D; 
   // is drawn as the solid too, and that kept where it reads better.
   const redo: Redo = { alone: new Set(), flat: new Set(), solid: new Set(), whole: new Set(), sugarsFlat };
   for (;;) {
-    const { out, mol, solidToo, wholeToo, chairs, chairFaults, ruled } = laidOut(input, redo);
+    const { out, mol, solidToo, wholeToo, chairs, chairFaults, ruled, laidFlat } = laidOut(input, redo);
     // (a unit's chair with a label on a label or on a bond (chairTurns) that its turns cannot clear: every unit flat)
     if (chairFaults > 0) {
       redo.sugarsFlat = true;
       continue;
     }
     // (a system drawn by its forms is never drawn again another way here: its drawing is kept or not as a whole, layout2D)
-    const wrong = [...misread(input, mol, out)].filter((i) => !redo.flat.has(i) && !ruled.has(i));
+    // (nor one with its cage drawn as alone in a large ring: kept or not as a whole too, `givenWay`)
+    const alone = (i: number) => !!input.cageAsAlone && !!cageBlock(mol, i);
+    const wrong = [...misread(input, mol, out)].filter((i) => !redo.flat.has(i) && !ruled.has(i) && !alone(i));
     // (a unit's chair that does not read as given: every unit flat)
     if (wrong.some((i) => chairs.includes(i))) {
       redo.sugarsFlat = true;
       continue;
     }
     if (wrong.length) {
-      for (const i of wrong) (redo.alone.has(i) ? redo.flat : redo.alone).add(i);
+      // (a cage laid flat, as its solid first)
+      for (const i of wrong) (laidFlat.has(i) ? redo.solid : redo.alone.has(i) ? redo.flat : redo.alone).add(i);
       continue;
     }
     let best = out;
     let bestScore = drawingScore(input, mol, out);
-    const chosen = mol.systems.flatMap((sys, i) => (!redo.flat.has(i) && !chairs.includes(i) && !ruled.has(i) && !drawnAsCage(mol, sys) && out.solid.some((s, a) => s && mol.systemOf[a] === i) ? [i] : []));
+    // (and how `best` was laid out)
+    let way = redo;
+    const chosen = mol.systems.flatMap((sys, i) => (!redo.flat.has(i) && !chairs.includes(i) && !ruled.has(i) && !alone(i) && !drawnAsCage(mol, sys) && out.solid.some((s, a) => s && mol.systemOf[a] === i) ? [i] : []));
     if (chosen.length) {
-      const flat = laidOut(input, { ...redo, flat: new Set([...redo.flat, ...chosen]) });
+      const again: Redo = { ...redo, flat: new Set([...redo.flat, ...chosen]) };
+      const flat = laidOut(input, again);
       const score = drawingScore(input, mol, flat.out);
-      if (score < bestScore - 1e-9) [best, bestScore] = [flat.out, score];
+      if (score < bestScore - 1e-9) [best, bestScore, way] = [flat.out, score, again];
     }
     // (only where the flat drawing has a fault a reader cannot miss - an
     // atom on another, bonds crossing: a solid reads better than that, but
     // not than a clean flat drawing, however the measure has them)
     const solids = solidToo.filter((i) => !redo.flat.has(i));
     if (solids.length && drawingFaults(input, mol, best) > 0) {
-      const solid = laidOut(input, { ...redo, solid: new Set(solids) });
+      const again: Redo = { ...redo, solid: new Set(solids) };
+      const solid = laidOut(input, again);
       const score = drawingScore(input, mol, solid.out);
-      if (!misread(input, solid.mol, solid.out).size && score < bestScore - 1e-9) [best, bestScore] = [solid.out, score];
+      if (!misread(input, solid.mol, solid.out).size && score < bestScore - 1e-9) [best, bestScore, way] = [solid.out, score, again];
       wholeToo.push(...solid.wholeToo.filter((i) => !wholeToo.includes(i)));
     }
     // And a cage with rings fused to it drawn as one whole solid, where its
@@ -779,12 +832,56 @@ function layoutKinds(input: LayoutInput, sugarsFlat: boolean): { out: Layout2D; 
     const wholes = [...wholeToo.filter((i) => !redo.flat.has(i)), ...[...redo.flat].filter((i) => redo.alone.has(i))];
     if (wholes.length) {
       const flat = new Set([...redo.flat].filter((i) => !wholes.includes(i)));
-      const whole = laidOut(input, { ...redo, flat, solid: new Set([...redo.solid, ...wholes]), whole: new Set(wholes) });
+      const again: Redo = { ...redo, flat, solid: new Set([...redo.solid, ...wholes]), whole: new Set(wholes) };
+      const whole = laidOut(input, again);
       const score = drawingScore(input, mol, whole.out);
-      if (!misread(input, whole.mol, whole.out).size && score < bestScore - 1e-9) [best, bestScore] = [whole.out, score];
+      if (!misread(input, whole.mol, whole.out).size && score < bestScore - 1e-9) [best, bestScore, way] = [whole.out, score, again];
     }
+    best = solidsOpened(input, mol, best, way, (i) => chairs.includes(i) || alone(i));
     return { out: best, mol, chairs: chairs.length > 0 };
   }
+}
+
+/**
+ * A finished drawing (`drawn`, laid out as `way` says), and each ring system in it drawn as a solid that a reader takes in flat (`readFlat`)
+ * laid flat instead, its centres marked - kept only where, finished, no bond of the system or of what hangs from it crosses another, nothing
+ * there lies on anything else (`faultsWith`: at most labels near each other, and no more of those than the solid has faults), the whole
+ * reads as given, and nothing is gained at fault anywhere. Else the drawing stays as it was: glaucarubinone laid flat has an OH on another.
+ * `held`: the systems never drawn another way here. Asked of the finished drawing, not of the system alone: bielschowskysin's rings lie flat
+ * with nothing at fault, and only the methyl on its dihydrofuran, inside the eight-membered ring, seems to have no room until what hangs
+ * from the rings is laid out. And asked beside the solid, not for a drawing with nothing at fault: with its acetate written AcO, that label
+ * stands near the lactone's O, where the solid has an O on a bond.
+ */
+function solidsOpened(input: LayoutInput, mol: Molecule, drawn: Layout2D, way: Redo, held: (i: number) => boolean): Layout2D {
+  let best = drawn;
+  const opened = new Map<number, SystemLayout>();
+  mol.systems.forEach((sys, i) => {
+    if (held(i) || !askedFlat(mol, sys) || !sys.atoms.some((a) => inPerspective(best, a))) return;
+    const flat = clearFlat(mol, sys);
+    if (!flat) return;
+    const next = laidOut(input, { ...way, opened: new Map([...opened, [i, flat]]) }).out;
+    if (!clearBeside(mol, sys, next, best)) return;
+    if (drawingFaults(input, mol, next) > drawingFaults(input, mol, best)) return;
+    if (misreadCentres(input, next).length || turnedDoubleBonds(input, next).length) return;
+    opened.set(i, flat);
+    best = next;
+  });
+  return best;
+}
+
+/**
+ * Whether a finished flat drawing of a system is one to keep in place of the drawing `best`: no bond of it crossing another, nothing at
+ * fault in it but labels near each other, and no more of those than `best` has faults (`faultsWith`).
+ */
+export function clearBeside(mol: Molecule, sys: RingSystem, flat: Pick<Layout2D, "x" | "y">, best: Pick<Layout2D, "x" | "y">): boolean {
+  const { faults, crossings } = faultsWith(mol, sys, flat);
+  return !crossings && faults.every((f) => f.kind === LABELS_NEAR) && faults.length <= faultsWith(mol, sys, best).faults.length;
+}
+
+/** What is at fault in a finished drawing of a ring system with what hangs from it, and how many of its bonds cross (cageForms `formFaults`). */
+function faultsWith(mol: Molecule, sys: RingSystem, out: Pick<Layout2D, "x" | "y">): ReturnType<typeof formFaults> {
+  const piece = mol.pieces.find((p) => p.includes(sys.atoms[0]))!;
+  return formFaults(mol, piece, new Map(out.x.map((x, a) => [a, { x, y: out.y[a] }])), sys.atoms);
 }
 
 /** Whether an atom of a drawing is of a cage drawn as the solid it is: by the solid alone, or with a mark (`Layout2D.marked`). */
@@ -921,6 +1018,9 @@ function drawingFaults(input: LayoutInput, mol: Molecule, out: Layout2D): number
 /** How much better another view of a cage must read than its best textbook view to be taken instead. */
 const CAGE_VIEW_MARGIN = 3;
 
+/** What a cage laid flat and seen from the side its crossing reads worse from (cageFlat.ts) adds to its drawing's score where its ways round are chosen between: more than any two of them differ by otherwise. */
+const TURNED_AWAY = 40;
+
 /** What each heavy atom pointing into a large ring closed round from two small ones adds to its drawing's score where its ways round are chosen between: more than any two of them differ by otherwise. */
 const INSIDE_MARGIN = 20;
 
@@ -930,7 +1030,15 @@ const INSIDE_MARGIN = 20;
  * a cage's core would be drawn in perspective with the rest flat onto it.
  */
 /** What is laid out again another way: systems drawn alone, flat, as a solid, as one whole solid; and the sugars flat (`sugarChairs`). */
-type Redo = { alone: Set<number>; flat: Set<number>; solid: Set<number>; whole: Set<number>; sugarsFlat?: boolean };
+type Redo = {
+  alone: Set<number>;
+  flat: Set<number>;
+  solid: Set<number>;
+  whole: Set<number>;
+  sugarsFlat?: boolean;
+  /** The systems laid flat in place of a solid (`readFlat`), each with its flat drawing (`clearFlat`). */
+  opened?: ReadonlyMap<number, SystemLayout>;
+};
 
 type LaidOut = {
   out: Layout2D;
@@ -940,6 +1048,8 @@ type LaidOut = {
   chairs: number[];
   chairFaults: number;
   ruled: Set<number>;
+  /** The systems whose cage is laid flat (cageFlat.ts). */
+  laidFlat: Set<number>;
   /** Ring atoms with one group out that rejoining or untangling opened past 150 degrees (`ringOpener`), where they were not held. */
   ringsOpened: number[];
   /** Each piece's drawing chosen, by its first atom: its place among the piece's finalists. */
@@ -973,7 +1083,10 @@ function laidOut(input: LayoutInput, redo: Redo): LaidOut {
 function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<number, number>): LaidOut {
   // (each bridged system with its rings the smallest set it lies flat from best, and with a one-atom bridge drawn inside its ring
   // the ring round it: bridgeInside.ts)
-  const mol = withBridgesInside(drawnRingSets(perceive(input), layoutFlat));
+  const whole = perceive(input);
+  // (a system drawn as its cage is alone is never laid flat)
+  const notFlat = input.cageAsAlone ? whole.systems.flatMap((_, i) => (cageBlock(whole, i) ? [i] : [])) : [];
+  const mol = withBridgesInside(drawnRingSets(whole, layoutFlat, notFlat));
   // (the ring atoms with one group out rejoining or untangling opened, where they are not held, and each piece's finalist drawn:
   // `laidOut`)
   const ringsOpened = new Set<number>();
@@ -985,6 +1098,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   const hints = new Map<number, Map<number, Point>>();
   // the cages drawn in perspective: kept upright, as drawn
   const upright = new Set<number>();
+  // (and the systems with a cage drawn as it is alone in a large ring: in perspective in part, turned and mirrored whole)
+  const asAlone = new Set<number>();
   const solid = new Array<boolean>(mol.n).fill(false);
   // and each seen from its other side, for a frame set down mirrored
   const others = new Map<number, Omit<CageView, "other">>();
@@ -1009,6 +1124,11 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   const wholeToo: number[] = [];
   // (the systems drawn flat with a bridge across them, in front or behind: bridge.ts)
   const bridgedFlat = new Set<number>();
+  // (and of a cage laid flat, the bonds its centres' marks go on: cageFlat.ts)
+  const marksInto = new Map<number, readonly number[]>();
+  const laidFlat = new Set<number>();
+  // (and the ring that shows which side of it is to be seen, where one side reads better)
+  const facing: (readonly number[])[] = [];
   // (the systems drawn ring by ring in their forms (cageForms), each with what its drawing as it stands says; their groups' first bonds
   // held as that drawing set them while what hangs from them grows - assemble `heldExits`)
   const ruled = new Set<number>();
@@ -1025,7 +1145,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   // well, as one shape more - chosen among the others by the drawing it
   // makes, not by its rings alone: fromSmallRings)
   const alsoFromSmallRings = (i: number) => {
-    if (!rules.on || etaOf.has(i) || unitOf.has(i) || cageViews.has(i)) return null;
+    if (!rules.on || etaOf.has(i) || unitOf.has(i) || cageViews.has(i) || asAlone.has(i)) return null;
     const sys = mol.systems[i];
     const rings = sys.rings.map((r) => mol.rings[r]);
     if (!rings.some((r) => r.length >= 9) || !bridgedRings(rings) || metalHub(mol, rings)) return null;
@@ -1038,7 +1158,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     const u = unitOf.get(i);
     const views = cageViews.get(i);
     const flats = openFlats.get(i);
-    return views ? views.length : flats ? flats.length : e ? etaSpins(mol, e) : u ? unitVariants(mol, u) : ringSystemVariants(mol, mol.systems[i]);
+    return views ? views.length : asAlone.has(i) ? 1 : flats ? flats.length : e ? etaSpins(mol, e) : u ? unitVariants(mol, u) : ringSystemVariants(mol, mol.systems[i]);
   };
   const variantsOf = (i: number) => shapesOf(i) + (alsoFromSmallRings(i) ? 1 : 0);
   const setVariant = (i: number, v: number) => {
@@ -1086,7 +1206,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       for (const a of sys.atoms) solid[a] = true;
       return;
     }
-    const laid = redo.flat.has(i) ? layoutFlat(mol, sys) : layoutSystem(mol, i, redo.solid.has(i), redo.whole.has(i));
+    const laid = redo.opened?.get(i) ?? (redo.flat.has(i) ? layoutFlat(mol, sys) : layoutSystem(mol, i, redo.solid.has(i), redo.whole.has(i)));
     if (laid.solidToo) solidToo.push(i);
     if (laid.wholeToo) wholeToo.push(i);
     if (laid.rule) {
@@ -1102,7 +1222,14 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       exitLengths.set(x.to, x.len);
     }
     if (laid.depth?.size && !laid.solid && !laid.solidAtoms) bridgedFlat.add(i);
-    if (laid.solid || laid.solidAtoms) {
+    if (laid.marks) laidFlat.add(i);
+    laid.marks?.forEach((to, a) => marksInto.set(a, to));
+    if (laid.facing) facing.push(laid.facing);
+    if (laid.asAlone) {
+      asAlone.add(i);
+      for (const a of laid.solidAtoms ?? []) solid[a] = true;
+      if (laid.views && laid.views.length > 1) cageViews.set(i, laid.views);
+    } else if (laid.solid || laid.solidAtoms) {
       upright.add(i);
       inPerspective.set(i, laid);
       for (const a of laid.solidAtoms ?? sys.atoms) solid[a] = true;
@@ -1204,7 +1331,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   const swaps: [number, number, number][] = [];
   for (let a = 0; a < mol.n; a++) {
     const s = mol.systemOf[a];
-    if (s < 0 || upright.has(s)) continue;
+    if (s < 0 || upright.has(s) || (asAlone.has(s) && solid[a])) continue;
     const out = mol.neighbours[a].filter((b) => mol.systemOf[b] !== s);
     if (out.length === 2) swaps.push([a, out[0], out[1]]);
   }
@@ -1496,7 +1623,10 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     // (on a peptide's main chain laid level, a ring or a label of a side chain crowding a proline's ring is weighed as an atom on a bond
     // is, in every measure: `crowdingProlines`)
     const crowding = level && crowdingProlines(mol, piece, level.chain);
-    const weighed = (score: Score) => kept(crowding ? (pos, under) => score(pos, under) + SCORE_WEIGHTS.clashes * crowding(pos) : score);
+    const sided = facing.filter((ring) => piece.includes(ring[0])).map((ring) => ({ ring, laid: local.get(mol.systemOf[ring[0]])! }));
+    const away = (pos: Grown) => sided.filter(({ ring, laid }) => turnedOver(ring, laid, (a) => pos.get(a)!)).length;
+    const faced: (score: Score) => Score = sided.length ? (score) => (pos, under) => score(pos, under) + TURNED_AWAY * away(pos) : (score) => score;
+    const weighed = (score: Score) => kept(faced(crowding ? (pos, under) => score(pos, under) + SCORE_WEIGHTS.clashes * crowding(pos) : score));
     // the measures, as the drawing has its depth - with blades turned as
     // a propeller's (below), as it has them too
     const measuresFor = (lift: Map<number, number> | null): Measures => {
@@ -1676,7 +1806,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       const squaredRings = sideRingsSquare(mol, piece, sugared.pos, sugared.score, scoreH);
       const apart = sideChainsApart(mol, piece, squaredRings.pos, squaredRings.score, scoreH);
       // (its wedges and drawn H's placed once for each drawing both its faults and its labels' landing are read of)
-      const marksAt = readOnce(marksOn(mol, piece, solid));
+      const marksAt = readOnce(marksOn(mol, piece, solid, marksInto));
       const finished = drawnFlaws(mol, piece, depth, solid, keepsAnti, marksAt);
       // (and a steroid's C-18 and C-19 kept straight up: a fault by one cleared by moving what crowds it - `roomAtAngular`)
       const roomed = steroidsHere.length ? roomAtAngular(mol, steroidsHere, apart.pos, scoreRoom, finished, holds, ringOpener(mol, piece)) : apart.pos;
@@ -1703,8 +1833,11 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
         const x = new Array<number>(mol.n).fill(0);
         const y = new Array<number>(mol.n).fill(0);
         for (const [a, q] of p) [x[a], y[a]] = [q.x, q.y];
+        // (a cage drawn as it is alone in a large ring, the whole turned over: nearer where it was further)
+        const over = mol.systemOf[c];
+        const sign = asAlone.has(over) && turnedOver(mol.systems[over].atoms.filter((a) => depth[a] != null), local.get(over)!, (a) => p.get(a)!) ? -1 : 1;
         const groups = groupDepths(mol, seen, solid);
-        const d = seen.map((z, a) => z ?? groups.get(a) ?? null);
+        const d = seen.map((z, a) => z ?? groups.get(a) ?? null).map((z) => (z == null ? null : sign * z));
         // (read as the drawing is read at the end: with every centre of the solid)
         const own = mol.systems[mol.systemOf[c]].atoms.filter((a) => solid[a] && input.atoms[a].tetra);
         return !byAHair(input, mol, x, y, d, own, groups, [c]).has(c);
@@ -1878,6 +2011,13 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     // a crown stood on a mirror line, and a bare ring of twelve or fourteen as its preferred outline stands (`ringStood`)
     const stood = lift || fixed(piece) ? null : ringStood(mol, piece, (a) => best.pos.get(a)!);
     if (stood && Math.abs(stood.turn) > 1e-9) turnSide(best.pos, piece, stood.centre, stood.turn);
+    // (a cage laid flat stands as its fused rings do: a large ring closed round it may leave them a little off the lattice, another
+    // ring of it on - the intricate part of the drawing is the one set straight)
+    if (sided.length && !lift && !fixed(piece)) {
+      const { ring } = sided[0];
+      const turn = ring.length === 6 ? offLatticeBy(ring, (a) => best.pos.get(a)!) : 0;
+      if (Math.abs(turn) > 1e-9) turnSide(best.pos, piece, best.pos.get(ring[0])!, turn);
+    }
     const xs = piece.map((a) => best.pos.get(a)!.x);
     const ys = piece.map((a) => best.pos.get(a)!.y);
     // a bond and a half of paper between one piece's ink and the next's:
@@ -1909,24 +2049,10 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   // drawing is the molecule turned round, not its mirror image. (A cage is
   // never mirrored: a mirrored frame has it seen from its other side.)
   mol.systems.forEach((sys, i) => {
-    if (depth[sys.atoms[0]] == null) return;
-    const L = used.get(i)!;
-    // the way round the widest triangle of its atoms goes, before and after
-    const [o, ...rest] = sys.atoms;
-    const turn = (p: (a: number) => Point, a: number, b: number) => {
-      const u = sub(p(a), p(o));
-      const v = sub(p(b), p(o));
-      return u.x * v.y - u.y * v.x;
-    };
-    let widest: [number, number] = [rest[0], rest[1]];
-    for (const a of rest) {
-      for (const b of rest) {
-        if (Math.abs(turn((v) => L.get(v)!, a, b)) > Math.abs(turn((v) => L.get(v)!, ...widest))) widest = [a, b];
-      }
-    }
-    const before = turn((v) => L.get(v)!, ...widest);
-    const after = turn((v) => ({ x: x[v], y: y[v] }), ...widest);
-    if (Math.sign(before) !== Math.sign(after)) for (const a of sys.atoms) depth[a] = -depth[a]!;
+    // (its cage alone, where only that is drawn with depth: `cageAsAlone`)
+    const atoms = asAlone.has(i) ? sys.atoms.filter((a) => depth[a] != null) : sys.atoms;
+    if (!atoms.length || depth[atoms[0]] == null) return;
+    if (turnedOver(atoms, used.get(i)!, (v) => ({ x: x[v], y: y[v] }))) for (const a of atoms) depth[a] = -depth[a]!;
   });
   // a ring bound face-on, seen from a little above: the half of it lower on
   // the page nearer - each atom as near as it is across the ring's axis
@@ -2053,7 +2179,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   // (placeStereo)
   const bridged = new Map<number, number>();
   for (const i of bridgedFlat) {
-    const atoms = mol.systems[i].atoms;
+    const atoms = asAlone.has(i) ? mol.systems[i].atoms.filter((a) => depth[a] != null) : mol.systems[i].atoms;
     if (atoms.some((a) => depth[a] == null || solid[a] || faceOn.has(a) || isMetal(mol.el[a]))) continue;
     for (const a of atoms) bridged.set(a, depth[a]!);
   }
@@ -2086,7 +2212,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   const drawnAtoms: DrawnAtom[] = input.atoms.map((a, i) => ({ x: x[i], y: y[i], el: a.el, hs: mol.hs[i], ...(a.charge ? { charge: a.charge } : {}) }));
   // (and of a bridge drawn inside its ring, the bridgeheads marked on their bonds into it first: bridgeInside.ts)
   const insideHeads = new Set([...bridgedFlat].flatMap((i) => (bridged.has(mol.systems[i].atoms[0]) ? insideUnits(mol, mol.systems[i]).flatMap((u) => u.heads) : [])));
-  const stereo = hydrogensWhereUnread(drawnAtoms, input.bonds.map(({ a, b, order }) => ({ a, b, order })), tetra, bridgeheadsMarked(input, mol, x, y, depth, solid, final, tetra, bridged, insideHeads), 1);
+  const stereo = hydrogensWhereUnread(drawnAtoms, input.bonds.map(({ a, b, order }) => ({ a, b, order })), tetra, bridgeheadsMarked(input, mol, x, y, depth, solid, final, tetra, bridged, insideHeads, marksInto), 1);
   // (none for an allene's axis that sets nothing - an end of two alike groups, 2-methylpenta-2,3-diene's, given by a SMILES or
   //  read from 3D: such a wedge states nothing, and Meno reads none there - chem/perception/symmetry `settingCisTrans`)
   for (const axis of settingAxes(input)) {
@@ -2115,7 +2241,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   const reads = chairReads.slice(0, input.atoms.length);
   const out: Layout2D = { x, y, depth, solid, bold, toward, dashed, ...stereo, ...(wavy.length ? { wavy } : {}), ...(reads.some((r) => r) ? { reads } : {}) };
   if (formsOf.size) drawnByForms.set(out, [...formsOf].map(([si, rule]) => ({ atoms: mol.systems[si].atoms, rule })));
-  return { out, mol, solidToo, wholeToo, chairs: chairs ? [...chairs.keys()] : [], chairFaults, ruled, ringsOpened: [...ringsOpened], picked };
+  return { out, mol, solidToo, wholeToo, chairs: chairs ? [...chairs.keys()] : [], chairFaults, ruled, laidFlat, ringsOpened: [...ringsOpened], picked };
 }
 
 /**
@@ -2135,9 +2261,10 @@ function bridgeheadsMarked(
   tetra: ReadonlyMap<number, Tetrahedral>,
   bridged: ReadonlyMap<number, number>,
   insideHeads: ReadonlySet<number> = new Set(),
+  into: ReadonlyMap<number, readonly number[]> = new Map(),
 ): Stereo {
   if (!bridged.size) return placeStereo(mol, pos, tetra);
-  const marked = placeStereo(mol, pos, tetra, undefined, undefined, bridged, insideHeads);
+  const marked = placeStereo(mol, pos, tetra, undefined, undefined, bridged, insideHeads, into);
   const intoBridge = marked.wedges.some((w) => w.to >= 0 && bridged.has(w.from) && bridged.has(w.to) && bridged.get(w.from) !== bridged.get(w.to));
   if (!intoBridge) return marked;
   const plain = placeStereo(mol, pos, tetra);
@@ -2159,6 +2286,23 @@ function settingAxes(input: LayoutInput): readonly NonNullable<LayoutInput["axes
   if (!axes.some((x) => !bonded(x.atoms[0], x.atoms[1]))) return axes;
   const kept = settingCisTrans(input).axes ?? [];
   return axes.filter((x) => kept.includes(x));
+}
+
+/** Whether a drawing, `at`, has a system's atoms the other way round than its own frame `L` has: by the way round the widest triangle of them goes in each. */
+function turnedOver(atoms: readonly number[], L: ReadonlyMap<number, Point>, at: (a: number) => Point): boolean {
+  const [o, ...rest] = atoms;
+  const turn = (p: (a: number) => Point, a: number, b: number) => {
+    const u = sub(p(a), p(o));
+    const v = sub(p(b), p(o));
+    return u.x * v.y - u.y * v.x;
+  };
+  let widest: [number, number] = [rest[0], rest[1]];
+  for (const a of rest) {
+    for (const b of rest) {
+      if (Math.abs(turn((v) => L.get(v)!, a, b)) > Math.abs(turn((v) => L.get(v)!, ...widest))) widest = [a, b];
+    }
+  }
+  return Math.sign(turn((v) => L.get(v)!, ...widest)) !== Math.sign(turn(at, ...widest));
 }
 
 /** Each group's first atom off a solid, at the mean depth of the solid's atoms it leaves (`laidOut`). */
@@ -2373,7 +2517,52 @@ type SystemLayout = {
   rule?: FormsInfo;
   /** Groups' first bonds held as the drawing set them, each its direction (`hints`) and length: on a one-atom bridge inside its ring (bridgeInside.ts). */
   exits?: HeldExit[];
+  /** A cage and the small rings joined to it drawn as they are alone, the system's large ring closed round from them (`cageAsAlone`): turned and mirrored as a flat system is, whole. */
+  asAlone?: true;
+  /** A cage laid flat (cageFlat.ts): the bonds its centres' marks go on. */
+  marks?: ReadonlyMap<number, readonly number[]>;
+  /** The atoms of one of its rings in order, where the system is to be seen from the side they run round from as laid. */
+  facing?: readonly number[];
 };
+
+/**
+ * A system with a cage in it that its one large ring runs through (cageInRing.ts `cageBlock`), the cage and the small rings joined to it
+ * laid out as they are with that ring cut open, by their own rule, and the rest of the system, the large ring last, closed round from
+ * them; null for any other.
+ */
+function cageAsAlone(mol: Molecule, i: number): SystemLayout | null {
+  const found = cageBlock(mol, i);
+  if (!found) return null;
+  const { block } = found;
+  const open = drawnRingSets(found.open, layoutFlat, found.open.systems.flatMap((_, s) => (s === block ? [] : [s])));
+  const onto = (pos: ReadonlyMap<number, Point>) => {
+    const all = new Map(pos);
+    extendRingSystem(mol, mol.systems[i], all);
+    return all;
+  };
+  const laid = layoutSystem(open, block);
+  const views = (clearerSides(open, open.systems[block], laid) ?? laid.views)?.map((v) => ({ ...v, pos: onto(v.pos), other: undefined }));
+  const { hints, depth } = views?.[0] ?? laid;
+  const solidAtoms = laid.solid ? open.systems[block].atoms : laid.solidAtoms;
+  return { pos: views?.[0].pos ?? onto(laid.pos), hints, depth, exits: laid.exits, rule: laid.rule, views, solidAtoms, marks: laid.marks, facing: laid.facing, asAlone: true };
+}
+
+/**
+ * The sides a cage is seen from with fewer bonds passing behind others than as it is drawn alone (`laid`), the best of each side of each
+ * of its solids (cage.ts `cageSides`) with the fewest: halichondrin C's, whose OH settles its solid as another shape than its family's,
+ * the pyran end-on across the cage. Null where none is clearer, and for a cage not drawn by the template.
+ */
+function clearerSides(mol: Molecule, sys: RingSystem, laid: SystemLayout): Omit<CageView, "other">[] | null {
+  if (!laid.solid || laid.views) return null;
+  const behind = (v: { pos: Map<number, Point> }) => systemCrossings(mol, sys, v.pos);
+  const now = behind(laid);
+  // (one bond behind another is what a bridge across a ring is: nothing clearer is looked for)
+  if (now < 2) return null;
+  const sides = cageSides(mol, sys).map((side) => side.filter((v) => behind(v) < now && keepsConfigurations(mol, sys.atoms, v.pos, v.depth)));
+  const fewest = Math.min(...sides.flat().map(behind));
+  const clearer = sides.flatMap((side) => side.find((v) => behind(v) === fewest) ?? []);
+  return clearer.length ? clearer : null;
+}
 
 /** A system drawn as a cage (`layoutSystem`): one the engine takes for a cage (`isCage`), or a polyhedron drawn as its ideal solid up to twenty atoms - dodecahedrane. */
 function drawnAsCage(mol: Molecule, sys: RingSystem): boolean {
@@ -2389,6 +2578,8 @@ function drawnAsCage(mol: Molecule, sys: RingSystem): boolean {
  * never comes here with a solid (`usualSystem` draws it flat first).
  */
 function layoutSystem(mol: Molecule, i: number, asSolid = false, asWhole = false): SystemLayout {
+  const held = mol.input.cageAsAlone ? cageAsAlone(mol, i) : null;
+  if (held) return held;
   const usual = usualSystem(mol, i, asSolid, asWhole);
   const sys = mol.systems[i];
   // (only where the system's first drawing is from its solid, no flat drawing kept: a flat drawing stays, and so does what is tried
@@ -2402,12 +2593,42 @@ function layoutSystem(mol: Molecule, i: number, asSolid = false, asWhole = false
   return seen ? { ...seen, solid: true } : usual;
 }
 
+/**
+ * A cage laid flat, its bridges inside its outline (cageFlat.ts): one with a stereocentre given, whose solid would show it by depth alone,
+ * where one bond at the most passes over another and nothing else is at fault; null for any other. To be tried as its solid too, where
+ * the whole drawing has a fault with it flat.
+ */
+function cageLaidFlat(mol: Molecule, sys: RingSystem): SystemLayout | null {
+  if (mol.input.cagesAsSolids || !sys.atoms.some((a) => mol.tetra.has(a)) || solidStatesOpen(mol, sys)) return null;
+  const laid = cageFlat(mol, sys);
+  if (!laid || laid.crossings > 1 || flatCost(mol, sys, laid.pos, laid.depth, true, true) >= 1) return null;
+  return { pos: laid.pos, depth: laid.depth, marks: laid.marks, ...(laid.facing ? { facing: laid.facing } : {}), solidToo: true };
+}
+
+/**
+ * A cage with a three-membered ring on its one-atom bridge laid flat with that ring clear of the cage (cageFlat.ts `cageRoundRing`) - a
+ * trichothecene's epoxide -, where nothing in it is at fault; null for any other. To be tried as its solid too, as `cageLaidFlat`.
+ */
+function ringLaidClear(mol: Molecule, sys: RingSystem): SystemLayout | null {
+  if (mol.input.cagesAsSolids) return null;
+  const laid = cageRoundRing(mol, sys);
+  if (!laid || laid.crossings || flatCost(mol, sys, laid.pos, undefined, true, true) >= 1) return null;
+  return { pos: laid.pos, marks: laid.marks, solidToo: true };
+}
+
+/** How much a centre that no mark can show weighs among a flat drawing's faults (`flatCost`): as an atom on a bond. */
+const CENTRE_NOT_SHOWN = 5;
+
 /** A ring system laid out flat, as a cage, by its forms, as its whole solid or as its cage in perspective with the rest flat onto it. */
 function usualSystem(mol: Molecule, i: number, asSolid = false, asWhole = false): SystemLayout {
   const sys = mol.systems[i];
+  // (a cage that would be seen as its solid laid flat instead where it can be, its centres marked: cageFlat.ts)
+  const laidFlat = () => (asSolid || asWhole ? null : cageLaidFlat(mol, sys));
   // a cage - norbornane, tropane, quinuclidine, adamantane, cubane - is drawn in
   // perspective, the way it always is; anything else flat
   if (drawnAsCage(mol, sys)) {
+    const laid = laidFlat();
+    if (laid) return laid;
     const cage = projectCage(mol, sys);
     // (and the next best of its textbook views, to try with what hangs from it)
     const views = [cage, ...[1, 2].flatMap((rank) => projectCage(mol, sys, rank) ?? [])];
@@ -2421,13 +2642,24 @@ function usualSystem(mol: Molecule, i: number, asSolid = false, asWhole = false)
   // in it by depth (openSolid.ts).
   if (solidStatesOpen(mol, sys)) return openFlat(mol, sys);
   const flat = layoutFlat(mol, sys);
+  // (an atom with its four bonds in the system all on one side of it - an epoxide drawn inside the angle of the two ring bonds it stands
+  // on: no mark says which way round it is, and the ring is turned out of that angle where the cage can be opened for it. In a large ring
+  // that is the cage's as drawn alone to do: `cageAsAlone`)
+  const oneSided = onOneSide(mol, sys, flat.pos);
+  if (oneSided.length && !asSolid && !asWhole) {
+    const clear = ringLaidClear(mol, sys);
+    if (clear) return clear;
+  }
+  const unshown = cageBlock(mol, i) ? 0 : oneSided.filter((a) => mol.tetra.has(a)).length;
   // (the room the system's bonds out of it have counted: a flat drawing that leaves a substituent none is not one without a fault)
-  const flatFaults = flatCost(mol, sys, flat.pos, flat.depth, true);
+  const flatFaults = flatCost(mol, sys, flat.pos, flat.depth, true) + CENTRE_NOT_SHOWN * unshown;
   // (and not where its bonds are only a little uneven and a bond or two
   // passes behind another where a bridge crosses a ring - no atom on
   // another or on a bond, no bond crossing one in front of it: how morphine
   // and strychnine are drawn, flat with their bridges across)
   if (flatFaults < 1 || (flatFaults < 3 && flatCost(mol, sys, flat.pos, flat.depth, true, true) < 1)) return flat;
+  const laid = laidFlat();
+  if (laid) return laid;
   // Where it will not lie flat without a fault, it is drawn as the solid it
   // is, by the cage's own way - its atoms set in space by how far apart the
   // bonds put them, seen from the side that reads best (cage.ts) - however
@@ -2443,7 +2675,10 @@ function usualSystem(mol: Molecule, i: number, asSolid = false, asWhole = false)
   // Such a system, with a chair in it and no planar ring, is drawn ring by ring in its forms where every ring of five and six takes one
   // (cageForms) - a chair lying, the rings on it each a chair lying or upright, a flat six-ring or an envelope - and kept so only where
   // the finished drawing has no fault (layout2D). Not a lone cage with three-rings fused on single bonds of it: drawn as the cage is.
-  if (byForms.on && wholeFits && !planarRingIn(mol, sys) && !loneCageWithThrees(mol, sys)) {
+  // Nor, where a large ring runs through it, one with a ring of seven or eight in it (`cageAsAlone`): such a ring takes no form of its
+  // own, and the forms of the others round it took longer to look for than all the rest of halichondrin B.
+  const noForms = !!mol.input.cageAsAlone && rings.some((r) => r.length > 6);
+  if (byForms.on && wholeFits && !noForms && !planarRingIn(mol, sys) && !loneCageWithThrees(mol, sys)) {
     const ruled = formsView(mol, sys);
     if (ruled) return { ...ruled, solid: true };
   }
@@ -2678,9 +2913,48 @@ function keepsDoubleBonds(mol: Molecule, pos: ReadonlyMap<number, Point>): boole
 function openFlat(mol: Molecule, sys: RingSystem): SystemLayout {
   const tried: Map<number, Point>[] = [];
   const laid = layoutFlat(mol, sys, undefined, tried);
+  const clear = onOneSide(mol, sys, laid.pos).length ? ringLaidClear(mol, sys) : null;
+  if (clear) return { pos: clear.pos };
   if (laid.hints || laid.exits) return laid;
   const flats = distinctFlats([laid.pos, ...tried], sys.atoms);
   return flats.length > 1 ? { pos: flats[0], flats } : { pos: laid.pos };
+}
+
+/**
+ * The atoms from which a ring has no shape a reader knows by sight. A ring of five is an envelope, one of six a chair or a boat, one of
+ * seven a chair, and a cage of such rings is read in space by them, its centres by where their bonds stand. A ring of eight or more has
+ * several shapes and none that is its own: drawn in space, nothing in it says which bond comes forward.
+ */
+const UNFAMILIAR_RING = 8;
+
+/**
+ * Whether a system is one a reader takes in flat, not as a solid: with a ring of `UNFAMILIAR_RING` atoms or more in it, or with a ring
+ * fused by a side beside its cage (cageSeen `ringsFusedOn`). A cage alone - camphor, cocaine, adamantane, whatever hangs from it - is one
+ * shape, known as a whole, as is one whose rings all share more than a side with the rest (aconitine); with rings fused on beside it, it is
+ * part of a skeleton whose other rings are read flat, and seen in space each of them is seen from a side.
+ */
+function readFlat(mol: Molecule, sys: RingSystem): boolean {
+  const rings = sys.rings.map((r) => mol.rings[r]);
+  return rings.some((r) => r.length >= UNFAMILIAR_RING) || ringsFusedOn(rings).length > 0;
+}
+
+/**
+ * Whether a system drawn as a solid is asked for its flat drawing at all (`solidsOpened`): one a reader takes in flat (`readFlat`), with a
+ * stereocentre given in it, and not one drawn as a cage (`drawnAsCage`), its every ring bridged - that one is left in space however clear
+ * its flat drawing would be.
+ */
+export function askedFlat(mol: Molecule, sys: RingSystem): boolean {
+  return !mol.input.cagesAsSolids && !drawnAsCage(mol, sys) && readFlat(mol, sys) && sys.atoms.some((a) => mol.tetra.has(a));
+}
+
+/**
+ * The first flat drawing (`openFlat`) of a system with nothing at fault and no bond crossing another; null where it has none. The room
+ * its bonds out of it have is not asked here: the finished drawing says (`solidsOpened`).
+ */
+function clearFlat(mol: Molecule, sys: RingSystem): SystemLayout | null {
+  const { flats, ...laid } = openFlat(mol, sys);
+  const pos = (flats ?? [laid.pos]).find((f) => flatCost(mol, sys, f, undefined, false, true) < 1);
+  return pos ? { ...laid, pos } : null;
 }
 
 export function layoutFlat(given: Molecule, sys: RingSystem, variant?: number, tried?: Map<number, Point>[]): SystemLayout {
@@ -5800,11 +6074,11 @@ export function drawnFlaws(mol: Molecule, piece: readonly number[], depth: reado
   return Object.assign(flaws, { rough });
 }
 
-/** The wedges and the H's a piece's flat stereocentres will be drawn with at `pos` (`placeStereo`). */
-function marksOn(mol: Molecule, piece: readonly number[], solid: readonly boolean[]): (pos: Grown) => Pick<ReturnType<typeof placeStereo>, "wedges" | "hydrogens"> {
+/** The wedges and the H's a piece's flat stereocentres will be drawn with at `pos` (`placeStereo`), a cage's laid flat on the bonds `into` has. */
+function marksOn(mol: Molecule, piece: readonly number[], solid: readonly boolean[], into?: ReadonlyMap<number, readonly number[]>): (pos: Grown) => Pick<ReturnType<typeof placeStereo>, "wedges" | "hydrogens"> {
   const here = new Set(piece);
   const tetra = new Map([...mol.tetra].filter(([a]) => here.has(a) && !solid[a]));
-  return (pos) => (tetra.size ? placeStereo(mol, pos as Map<number, Point>, tetra) : { wedges: [], hydrogens: [] });
+  return (pos) => (tetra.size ? placeStereo(mol, pos as Map<number, Point>, tetra, undefined, undefined, undefined, undefined, into) : { wedges: [], hydrogens: [] });
 }
 
 /**

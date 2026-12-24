@@ -1,16 +1,18 @@
 /**
  * *Check structures*, Meno's (docs/WORKFLOWS.md, *Check structures*): each
  * structure drawn kept as drawn - never one changed - or set aside, saying
- * why. Too many bonds is Meno's one rule on the structure drawn, as the
- * page marks it (chem/marks `marksOf`); the rest is by Meno's rules on what
- * the plugin that does the checks makes of it (the `checks` role's
- * `structure_facts`: each atom's element, charge, unpaired electrons and
- * part - and what its toolkit could not make sense of). The decisions, and
- * the words, are Meno's; only a failure the toolkit alone reports is said in
- * its words.
+ * why. All of it Meno's own reading of the drawing: its parts, as the page
+ * tells its structures apart; too many bonds, the one rule the page marks
+ * atoms by (chem/marks `marksOf`); and the electrons of each part, how many
+ * and which of them unpaired (lib/chem/electrons). What a drawing does not
+ * say - whether a carbene's two electrons are a pair, how a transition
+ * metal's own are paired, what an R stands for - is said to be so, never
+ * guessed.
  */
 import type { Option } from "../../../../lib/options";
-import type { FactAtom, StructureFacts } from "../../../../lib/roles/client";
+import { electronsOf } from "../../../../lib/chem/electrons";
+import { countedDrawn } from "../../../../lib/chem/molWriter";
+import { partsAsked } from "../chem/make3d";
 import { marksOf } from "../chem/marks";
 import type { Model } from "../store/types";
 
@@ -26,8 +28,13 @@ export const CHECK_OPTIONS: readonly Option[] = [
   { id: "radicals", label: "Radicals", type: "choice", choices: [{ value: "aside", label: "Set aside" }, { value: "keep", label: "Keep" }], default: "aside" },
 ];
 
-/** What is said of one structure: kept as drawn, or set aside with why and its kind. */
-export type Checked = { as: "drawn" } | { aside: string; kind: string };
+/**
+ * What is said of one structure: kept as drawn - with, where it could not
+ * be told whether it is a radical, the atoms that leave it open, by their
+ * elements or labels: `untold`, or `odd` where its electrons are an odd
+ * number all the same - or set aside with why and its kind.
+ */
+export type Checked = { as: "drawn"; untold?: string[]; odd?: string[] } | { aside: string; kind: string };
 
 /** Atoms said as a chemist reads them: their elements, each once, in the order met - "C, O". */
 export function described(atoms: readonly { el: string }[]): string {
@@ -43,35 +50,105 @@ export function partFormula(atoms: readonly { el: string; charge: number }[]): s
   return [...counts].map(([el, n]) => (n > 1 ? `${el}${n}` : el)).join("") + sign;
 }
 
+/** An atom as the step reads it: its element - or, of one that is no element's, what it is drawn as - and its charge. */
+export type ReadAtom = { el: string; charge: number };
+/**
+ * A connected piece of a structure as the step judges it (lib/chem/electrons
+ * `PieceElectrons`), its atoms themselves in place of their indices.
+ */
+export type ReadPiece = { atoms: ReadAtom[]; electrons: number | null; unpaired: ReadAtom[]; either: ReadAtom[]; beyond: ReadAtom[]; multiplicity: number | null };
+
+/** What Meno reads of a structure drawn, for `checked`: how many parts it has, its atoms with too many bonds, and its pieces' electrons; where it has no part, what is drawn in place of one (`alone`). */
+export type ReadStructure = { parts: number; over: { el: string }[]; pieces: ReadPiece[]; alone?: { el: string }[] };
+
+/** A structure drawn as the step reads it. A label that is no structure alone - an R, one Meno does not know - is none of its parts. */
+export function readOf(drawn: Model): ReadStructure {
+  const parts = partsAsked(drawn, drawn.atoms.map((a) => a.id));
+  const pieces = parts.flatMap((part) => {
+    const { atoms, bonds, unnamed, stars } = countedDrawn(part);
+    const said = (i: number): ReadAtom => ({ el: unnamed.get(i) ?? atoms[i].el, charge: atoms[i].charge ?? 0 });
+    return electronsOf(atoms, bonds, { unnamed: new Set(unnamed.keys()), stars }).map((p) => ({
+      atoms: p.atoms.map(said),
+      electrons: p.electrons,
+      unpaired: p.unpaired.map(said),
+      either: p.either.map(said),
+      beyond: p.beyond.map(said),
+      multiplicity: p.multiplicity,
+    }));
+  });
+  if (!parts.length) return { parts: 0, over: [], pieces, alone: [...countedDrawn(drawn).unnamed.values()].map((el) => ({ el })) };
+  return { parts: parts.length, over: overOf(drawn), pieces };
+}
+
 /**
  * One structure checked: the first finding not kept, in this order - more
- * than one part (as many as its blocks: a salt, a mixture); an atom with
- * more bonds than it can have (`over`: those Meno's rule marks in the
- * structure drawn, by their elements - the plugin's own valences are not
- * read), or else any the toolkit could not make sense of; a part with no
- * electrons (its atoms' atomic numbers no more than their charges: H+); a
- * radical - else kept as drawn. `program`: the toolkit that read it, named
- * where it alone failed.
+ * than one part (a salt, a mixture); an atom with more bonds than it can
+ * have (those Meno's rule marks in the structure drawn, by their elements);
+ * a part with no electrons (H+); a radical - an atom with an electron
+ * unpaired, or a part of an odd number of electrons; an atom with electrons
+ * in no bond that the drawing does not say are paired - else kept as drawn,
+ * the atoms that leave open whether it is a radical named with it. One with
+ * a transition metal and an odd number of electrons - Cu(II), Fe(III) - is
+ * kept too: an unpaired electron of the metal's own makes no radical
+ * (lib/chem/electrons), but that there is one is known, and is said.
+ * One with no part to check, a label alone, is set aside, saying so.
  */
-export function checked(facts: StructureFacts, parts: number, keep: ReadonlySet<Check>, program: string, over: readonly { el: string }[]): Checked {
-  if (!facts.read) return { aside: `${program} could not read it`, kind: "unreadable" };
+export function checked(read: ReadStructure, keep: ReadonlySet<Check>): Checked {
+  const { parts, over, pieces, alone } = read;
+  if (!parts) return { aside: alone?.length ? `no structure to check: ${described(alone)} alone` : "no structure to check", kind: "unreadable" };
   if (!keep.has("parts") && parts > 1) return { aside: `${parts} parts (a salt, or a mixture)`, kind: "parts" };
-  if (!keep.has("valence")) {
-    if (over.length) return { aside: `an atom with more bonds than it can have (${described(over)})`, kind: "valence" };
-    if (facts.problem) return { aside: `${program} could not read it (${facts.problem})`, kind: "valence" };
-  }
+  if (!keep.has("valence") && over.length) return { aside: `an atom with more bonds than it can have (${described(over)})`, kind: "valence" };
   if (!keep.has("electrons")) {
-    const byPart = new Map<number, FactAtom[]>();
-    for (const a of facts.atoms) byPart.set(a.part, [...(byPart.get(a.part) ?? []), a]);
-    for (const atoms of byPart.values())
-      if (atoms.reduce((n, a) => n + a.z - a.charge, 0) <= 0) return { aside: `a part with no electrons (${partFormula(atoms)})`, kind: "no electrons" };
+    const bare = pieces.find((p) => p.electrons != null && p.electrons <= 0);
+    if (bare) return { aside: `a part with no electrons (${partFormula(bare.atoms)})`, kind: "no electrons" };
   }
-  if (!keep.has("radicals")) {
-    const unpaired = facts.atoms.filter((a) => a.radicals > 0);
-    if (unpaired.length) return { aside: `a radical: unpaired electrons on ${described(unpaired)}`, kind: "radical" };
-  }
-  return { as: "drawn" };
+  if (keep.has("radicals")) return { as: "drawn" };
+  const unpaired = pieces.flatMap((p) => p.unpaired);
+  if (unpaired.length) return { aside: `a radical: unpaired electrons on ${described(unpaired)}`, kind: "radical" };
+  if (pieces.some((p) => p.multiplicity != null && p.multiplicity > 1)) return { aside: "a radical: an odd number of electrons, so at least one unpaired", kind: "radical" };
+  const either = pieces.flatMap((p) => p.either);
+  if (either.length) return { aside: `electrons in no bond on ${described(either)}: paired or not, the drawing does not say`, kind: "radical or not" };
+  const beyond = [...new Set(pieces.flatMap((p) => p.beyond.map((a) => a.el)))];
+  if (!beyond.length) return { as: "drawn" };
+  // (all its pieces' together: a label's two halves, Rh2(OAc)4's, written out with no bond between them, are one structure's)
+  const electrons = pieces.reduce<number | null>((n, p) => (n == null || p.electrons == null ? null : n + p.electrons), 0);
+  return electrons != null && electrons % 2 !== 0 ? { as: "drawn", odd: beyond } : { as: "drawn", untold: beyond };
 }
+
+/**
+ * Structures drawn read and checked one after another (`readOf`, `checked`),
+ * in turns that let the page go on between two of them where one is up
+ * (`due`; ./meno `inTurns`): how many are done, at each.
+ */
+export function* checkedInTurns(drawn: readonly Model[], keep: ReadonlySet<Check>, due: () => boolean): Generator<number, Checked[]> {
+  const answers: Checked[] = [];
+  for (const m of drawn) {
+    if (answers.length && due()) yield answers.length;
+    answers.push(checked(readOf(m), keep));
+  }
+  return answers;
+}
+
+/**
+ * What the step's line adds of those it kept whose electrons the drawing
+ * does not tell, each with the atoms that leave them open: how many could
+ * not be told to be radicals or not - "2 not checked for radicals (Fe, R)" -
+ * and how many have an odd number of them, so at least one unpaired - "1
+ * kept with an odd number of electrons (Cu)".
+ */
+export function untoldSaid(answers: readonly Checked[]): string | null {
+  const line = (of: "untold" | "odd", words: string) => {
+    const found = answers.flatMap((a) => ("as" in a && a[of] ? [a[of]] : []));
+    if (!found.length) return [];
+    const named = [...new Set(found.flat())];
+    const shown = named.length > UNTOLD_NAMED ? [...named.slice(0, UNTOLD_NAMED), "others"] : named;
+    return [`${found.length} ${words} (${shown.join(", ")})`];
+  };
+  return [...line("untold", "not checked for radicals"), ...line("odd", "kept with an odd number of electrons")].join(" \u00b7 ") || null;
+}
+
+/** How many of the atoms that leave it open the step's line names. */
+const UNTOLD_NAMED = 3;
 
 /** The atoms of a structure drawn with more bonds than they can have, by Meno's rule, each by its element - a label's by the atom that carries its bonds. */
 export function overOf(drawn: Model): { el: string }[] {

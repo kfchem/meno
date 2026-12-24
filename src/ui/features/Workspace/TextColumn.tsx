@@ -2,9 +2,10 @@ import ConversationBody from "./conversation/ConversationBody";
 import { COLUMN_TAB } from "./conversation/tabs";
 import type { Conversation } from "./conversation/types";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import clsx from "clsx";
-import { ArrowsPointingInIcon, ArrowsPointingOutIcon, ArrowUpTrayIcon, ChatBubbleLeftRightIcon, ChevronDoubleRightIcon, ChevronDownIcon, ChevronUpIcon, CodeBracketIcon, ExclamationTriangleIcon, MagnifyingGlassIcon, StopCircleIcon, XMarkIcon } from "@heroicons/react/24/outline";
+import { ArrowsPointingInIcon, ArrowsPointingOutIcon, ArrowUpTrayIcon, ChatBubbleLeftRightIcon, ChevronDoubleRightIcon, CodeBracketIcon, ExclamationTriangleIcon, StopCircleIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { exists } from "@tauri-apps/plugin-fs";
 import { writeDocument } from "../../../lib/io/writeDocument";
@@ -17,12 +18,13 @@ import { useLocked } from "../../../lib/doc/locked";
 import LockedPdf from "./LockedPdf";
 import type { LostText, PdfFind, PdfItem, PdfLens, PdfStructurePick, WordPlace, WorkflowSet, WorkspaceText } from "./store/types";
 import SetTableBody from "./workflow/SetTableBody";
+import ValueTableBody from "./workflow/ValueTableBody";
 import Select from "../../controls/Select";
 import StructuresTableBody from "./workflow/StructuresTableBody";
 import CompoundSetTableBody from "./workflow/CompoundSetTableBody";
 import { fillOf, isFilling, useCompoundFills } from "./utils/compoundFills";
 import { holdsCompounds } from "./utils/compoundSetPage";
-import { readAsTable } from "./workflow/entries";
+import { holdsMolecules, readAsTable } from "./workflow/entries";
 import { setName } from "./workflow/doers";
 import { COLUMN_NARROWEST, COLUMN_WIDEST, columnWidthFor, jobStateSaid, lostSaid, textExportPath } from "./utils/texts";
 import { takenBeside } from "../../../lib/io/beside";
@@ -43,6 +45,9 @@ import { pressOn } from "../../../lib/pdf/press";
 import { fingerScroll } from "./components/fingerScroll";
 import { goToFound, runFind, stepFound } from "./components/pdfFind";
 import { FOUND_COLOR } from "./components/pdfMarks";
+import FindField from "./components/FindField";
+import { foundSaid } from "../../../lib/text/find";
+import TextFind from "./components/TextFind";
 import { placeBefore, selects } from "./utils/pdfSelection";
 import { dragWords, onSelected } from "./components/wordsDrag";
 import { dragBox, inBox } from "./components/boxDrag";
@@ -147,7 +152,8 @@ export default function TextColumn({ slideIn = false }: { slideIn?: boolean }) {
     filledBefore.current = filled;
     if (showing) easing.current = true;
   }, [filled, showing]);
-  useEffect(() => {
+  // (before its first step is told: where the column is going, for what goes with it)
+  useLayoutEffect(() => {
     if (showing && !easing.current) store.getState().setColumnWidth(width);
   }, [showing, width, store]);
   const [el, setEl] = useState<HTMLDivElement | null>(null);
@@ -158,10 +164,12 @@ export default function TextColumn({ slideIn = false }: { slideIn?: boolean }) {
     }
     const seen = new ResizeObserver(() => {
       const now = el.getBoundingClientRect().width;
+      // (the canvas draws the page and its part of the column for it before the screen shows it - coverLayer `FollowCover` - and
+      //  what the column lays out at that width is laid out with it)
       store.getState().setCover(now);
       if (easing.current) {
-        setEased(now);
         store.getState().setColumnWidth(now);
+        flushSync(() => setEased(now));
       }
     });
     seen.observe(el);
@@ -393,7 +401,9 @@ function Column({
         {talk && <ConversationBody key={`talk-${talk.id}`} conversation={talk} />}
         {pdf && (locked.has(pdf.sha256) ? <LockedPdf key={`locked-${pdf.id}`} pdf={pdf} /> : <PdfBody key={`pdf-${pdf.id}`} pdf={pdf} />)}
         {table &&
-          (table.collection ? (
+          (table.table ? (
+            <ValueTableBody key={`set-${table.id}`} set={table} table={table.table} />
+          ) : holdsMolecules(store.getState(), table) ? (
             <SetTableBody key={`set-${table.id}`} set={table} />
           ) : holdsCompounds(table) || isFilling(documentOf(store), table.id) ? (
             // (a PDF's compounds: their numbers as the PDF prints them, and where each is drawn - docs/PDF.md, *A PDF's compounds as a set*)
@@ -409,6 +419,7 @@ function Column({
         )}
         {/* (over the top of what is read: what is read stays where the canvas draws it) */}
         <AnimatePresence initial={false}>{find && <FindRow key="find" />}</AnimatePresence>
+        <TextFind shown={shown} />
         <AnimatePresence initial={false}>{find?.all && find.q.trim() && <FoundList key="found" />}</AnimatePresence>
       </div>
     </aside>
@@ -447,7 +458,7 @@ function FindRow() {
     if (find.q && !find.found.length && !find.busy) void runFind(store, find.q, find.all);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const said = find.busy ? "…" : find.found.length ? `${find.now + 1} of ${find.found.length}` : q.trim() ? "None" : "";
+  const said = find.busy ? "…" : foundSaid(find.found.length, find.now, q);
   const choice = (all: boolean, name: string) => (
     <button
       onClick={() => void runFind(store, q, all)}
@@ -458,49 +469,23 @@ function FindRow() {
     </button>
   );
   return (
-    <motion.div {...FADE} role="search" className="absolute inset-x-0 top-0 z-20 flex items-center gap-1 pl-2.5 pr-1.5 h-10 border-b border-gh-line bg-white/95 backdrop-blur">
-      <MagnifyingGlassIcon className="h-4 w-4 shrink-0 text-gh-gray" />
-      <input
-        data-pdf-find
-        autoFocus
-        autoComplete="off"
-        autoCorrect="off"
-        autoCapitalize="off"
-        spellCheck={false}
-        aria-label="Find in PDF"
-        placeholder="Find"
-        value={q}
-        onChange={(e) => {
-          setQ(e.target.value);
-          look(e.target.value, find.all);
-        }}
-        onFocus={(e) => e.target.select()}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            stepFound(store, e.shiftKey ? -1 : 1);
-          } else if (e.key === "Escape") {
-            e.preventDefault();
-            store.getState().setPdfFind(null);
-          }
-        }}
-        className="flex-1 min-w-0 h-7 bg-transparent outline-none text-xs text-gh-black placeholder:text-gh-gray"
-      />
-      <span className="shrink-0 text-[11px] text-gh-gray tabular-nums">{said}</span>
+    <FindField
+      label="Find in PDF"
+      mark="data-pdf-find"
+      value={q}
+      said={said}
+      onType={(text) => {
+        setQ(text);
+        look(text, find.all);
+      }}
+      onStep={(by) => stepFound(store, by)}
+      onClose={() => store.getState().setPdfFind(null)}
+    >
       <div className="shrink-0 flex items-center rounded-md border border-gh-line p-px">
         {choice(false, "This PDF")}
         {choice(true, "All PDFs")}
       </div>
-      <button aria-label="Previous" title="Previous (Shift+Enter)" onClick={() => stepFound(store, -1)} className="h-7 w-7 shrink-0 rounded-md flex items-center justify-center hover:bg-gh-base">
-        <ChevronUpIcon className="h-4 w-4" />
-      </button>
-      <button aria-label="Next" title="Next (Enter)" onClick={() => stepFound(store, 1)} className="h-7 w-7 shrink-0 rounded-md flex items-center justify-center hover:bg-gh-base">
-        <ChevronDownIcon className="h-4 w-4" />
-      </button>
-      <button aria-label="Close" title="Close (Esc)" onClick={() => store.getState().setPdfFind(null)} className="h-7 w-7 shrink-0 rounded-md flex items-center justify-center hover:bg-gh-base">
-        <XMarkIcon className="h-4 w-4" />
-      </button>
-    </motion.div>
+    </FindField>
   );
 }
 

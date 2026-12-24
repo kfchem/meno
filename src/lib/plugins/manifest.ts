@@ -432,6 +432,8 @@ export type Manifest = {
   environment?: Maker;
   /** About how much room its environment takes once set up, in bytes, as measured - said as asking to set it up says what it fetches; unsaid, where none was measured. */
   setUpBytes?: number;
+  /** About how much the packages of its environment are to download, in bytes, by system - and processor, where they differ: said as asking to set it up says what it fetches, and what how far they have come is a share of; unsaid, where none is given for this computer. */
+  packageBytes?: PackageBytes[];
   /** Every kind of file it knows. */
   kinds: KindDecl[];
   /** The kinds it reads, by id: its own (`kinds`), or Meno's. */
@@ -1036,6 +1038,17 @@ const DOWNLOAD_FILE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 /** The most a file may be: a model's weights, a few gigabytes at most. */
 const DOWNLOAD_MOST = 20e9;
 
+/** How much the packages of an environment are to download on one system, in bytes; `arch` where that is one processor's alone. */
+export type PackageBytes = { system: System; arch?: string; bytes: number };
+
+function packageBytesOf(v: unknown): PackageBytes | null {
+  const d = v as Record<string, unknown> | null;
+  const system = SYSTEMS.find((s) => s === d?.system);
+  const arch = d?.arch === undefined ? undefined : text(d.arch, 20);
+  if (!system || arch === null || !Number.isInteger(d?.bytes) || (d!.bytes as number) <= 0 || (d!.bytes as number) > DOWNLOAD_MOST) return null;
+  return { system, ...(arch ? { arch } : {}), bytes: d!.bytes as number };
+}
+
 /** Whether a URL is one a file may be fetched from: HTTPS, with a host, and nothing in it that is not a URL's. The backend's rule (`url_ok`). */
 function downloadUrlOk(v: unknown): v is string {
   if (typeof v !== "string" || v.length > 500 || !v.startsWith("https://") || !/^[\x21-\x7e]+$/.test(v)) return false;
@@ -1233,6 +1246,11 @@ export function acceptManifest(raw: unknown): Manifest | null {
     homepage: text(m.homepage, 200) ?? "",
     ...(environment ? { environment } : {}),
     ...(Number.isInteger(m.setUpBytes) && (m.setUpBytes as number) > 0 && (m.setUpBytes as number) <= DOWNLOAD_MOST ? { setUpBytes: m.setUpBytes as number } : {}),
+    ...(() => {
+      // (one that is not as it must be: unsaid, as a size not measured is)
+      const packageBytes = environment ? list(m.packageBytes).map(packageBytesOf).filter((d) => d != null) : [];
+      return packageBytes.length ? { packageBytes } : {};
+    })(),
     // (written by one of its own programs - one its steps or roles run - or by none it says)
     kinds: kinds.map(({ writtenBy, ...k }) => (writtenBy && [...steps, ...roles].some((s) => s.programs.includes(writtenBy)) ? { ...k, writtenBy } : k)),
     reads: readable,

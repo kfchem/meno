@@ -36,6 +36,7 @@ import { groupShape } from "../utils/groupShape";
 import { bondsAt, lookOf, solidOf } from "../utils/molecule3d";
 import { laidOut, runsAsCame, structuresIn } from "./cleanUp";
 import { runsIn3dOf } from "../../../../lib/chem/cip/in3d";
+import { tiedAtoms } from "../../../../lib/chem/tiedAtoms";
 import { givenOf, type Given } from "./givenConfiguration";
 import { arrangementsMarked } from "./arrangementsMarked";
 import { forFlatReaders, undrawnHydrogens } from "./drawing";
@@ -45,7 +46,7 @@ import { etaBound } from "./etaBound";
 import { factor } from "../../../../lib/units";
 import { shownConformers } from "./shownConformers";
 import { isomersToMake, withChosen, withOwnCip, type OpenStereo, type ToMake } from "./openStereo";
-import { axesSent, blocksRead, type BlocksRead } from "./menoIsomers";
+import { axesSent, blocksRead, type BlocksRead, type StereoAsked } from "./menoIsomers";
 import { bySense, hasConfiguration, madeAs, mirroredConfiguration, mirroredPart, notKept, reflectedConformers } from "./pageMirror";
 import { MOST_ISOMERS, type Configuration, type IsomerConfiguration } from "../../../../lib/chem/stereoOpen";
 import { groupName, sentOf, type ConfiguredAxis } from "../../../../lib/chem/perception/stereo/configuration";
@@ -244,6 +245,18 @@ export function blockOf(part: Model): Block {
 /** The parts of a structure drawn, as a step on structures drawn is asked about them (`asDrawn`): a bare atom's too. */
 export function drawnBlocksOf(model: Model, atoms: Iterable<number>): Block[] {
   return blocksOf(model, atoms, asDrawn);
+}
+
+/**
+ * The parts of a structure drawn as they are counted, with nothing written: what *Check structures* reads. Each is one of `asDrawn`'s, or
+ * one structure of several pieces with no bond in any (*Make one structure*: Na+ and Cl-, two waters) where a piece is one of them. A ring
+ * or chain bound to a metal through all its atoms is one multi-centre bond (etaBound), as in the block.
+ */
+export function partsAsked(model: Model, atoms: Iterable<number>): Model[] {
+  const pieces = (part: Model) => structuresIn({ ...part, atoms: part.atoms.map(({ joined: _, ...a }) => a) }, part.atoms.map((a) => a.id));
+  return structuresIn(model, atoms)
+    .filter((part) => asDrawn(part) || (part.atoms.length > 1 && !notStatedIn(part).length && pieces(part).some(asDrawn)))
+    .map(etaBound);
 }
 
 /**
@@ -589,7 +602,7 @@ export function pageCount(block: Pick<Block, "molblock">, chosen: Pick<Chemistry
  */
 export function conformersOnPage(
   chem: ChemClient,
-  stereo: ChemClient,
+  stereo: StereoAsked,
   block: Block,
   which: "one" | "all",
   options: OptionValues,
@@ -734,7 +747,7 @@ async function madeWithoutRefused<T>(stereo: ChemClient, block: Block, which: "o
  */
 export async function conformersOf(
   chem: ChemClient,
-  stereo: ChemClient,
+  stereo: StereoAsked,
   block: Block,
   which: "one" | "all",
   options: OptionValues = {},
@@ -929,7 +942,7 @@ export function firstLookOf(molblock: string, threads: number, first: number): n
  */
 export async function conformersGrowing(
   chem: ChemClient,
-  stereo: ChemClient,
+  stereo: StereoAsked,
   block: Block,
   which: "one" | "all",
   options: OptionValues,
@@ -1219,16 +1232,15 @@ export function likeOf(block: Block, before: Pick<Molecule3D, "atoms" | "drawnFr
  * orders found where it has none (all single, as a file of coordinates
  * gives them) - laid out in the style of the drawing it goes into, where
  * one is given. And which of the formula's atoms each of its atoms is: none
- * for a hydrogen; and whether its orders, wanted, are still unknown - not
- * found, and so drawn single. A skeleton - its hydrogens not there - is not
- * drawn: a formula says how every atom is protonated, and a skeleton does
- * not (lib/chem/skeleton).
+ * for a hydrogen the formula leaves out (lib/chem/tiedAtoms); and whether
+ * its orders, wanted, are still unknown - not found, and so drawn single. A
+ * skeleton - its hydrogens not there - is not drawn: a formula says how
+ * every atom is protonated, and a skeleton does not (lib/chem/skeleton).
  */
 export async function formulaOf(chem: ChemClient, m: Molecule3D, frame: number, style?: DrawingStyle): Promise<{ model: Model; link: (number | null)[]; ordersUnknown: boolean }> {
   const { drawn, ordersUnknown, configuration } = await drawnOf(chem, m, frame);
-  // (its heavy atoms came back in their order)
-  let k = 0;
-  const at = m.atoms.map((a) => (a.el === "H" ? null : drawn.atoms[k] ? k++ : null));
+  // (its heavy atoms came back in their order, and among them the hydrogens a drawing keeps as atoms)
+  const at = tiedAtoms({ atoms: m.atoms, bonds: bondsAt(m, frame) }, drawn);
   const link = at.map((i) => (i == null ? null : drawn.atoms[i].id));
   // (its allenes' axes and odd cumulenes' cis or trans, which the plugin's block cannot carry, read from its places - and given to the
   //  layout as a SMILES's own reading gives them: else every such run would be drawn open, the molecule's own configuration lost)
@@ -1264,7 +1276,7 @@ export async function drawnOf(chem: ChemClient, m: Drawable, frame: number): Pro
 
 /**
  * A molecule in 3D's allene axes and odd cumulenes' cis or trans (cip/in3d `runsIn3dOf`), by the drawing's atoms - `at`, each 3D atom's
- * index in the drawing, none for an H, which the drawing leaves out. Its bonds' orders the drawing's, where the 3D molecule's are all
+ * index in the drawing, none for an H the drawing leaves out. Its bonds' orders the drawing's, where the 3D molecule's are all
  * single (as a file of coordinates gives them, its orders found by the plugin). A group at a run's end that is an H stands for the end's
  * other group, turned: the other side, so cis is trans and an axis's sense the other. None where none is read, or a run's end has no
  * group drawn.

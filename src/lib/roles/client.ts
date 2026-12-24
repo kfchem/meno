@@ -57,7 +57,7 @@ export type ChemRequests = {
   smiles_read: { args: { smiles: string }; result: SmilesFacts };
   /** Hydrogens, valence, aromaticity and stereo labels, per atom and bond. */
   analyse: { args: { molblock: string }; result: Analysis };
-  /** What the toolkit makes of each structure drawn, its parts as MOL blocks, as facts (`StructureFacts`) for Meno's *Check structures* to decide on. */
+  /** What the toolkit makes of each structure drawn, its parts as MOL blocks, as facts (`StructureFacts`). Kept in the contract; Meno asks it nothing now, *Check structures* its own reading of the drawing (workflow/checkStructures). */
   structure_facts: { args: { structures: { molblocks: string[] }[] }; result: { structures: StructureFacts[] } };
   /**
    * Every element of a structure that could be stereogenic, as the toolkit
