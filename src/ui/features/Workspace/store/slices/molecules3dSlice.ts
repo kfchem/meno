@@ -489,7 +489,7 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
     },
     tellApart3d: (id: number, pale: boolean) => {
       const m = get().molecules3d.find((x) => x.id === id);
-      if (m?.superposed && !!m.superposed.pale !== pale) doc.edit(pale ? "tell apart by strength" : "tell apart by colour", (d) => ops.tellSuperposedApart(d, m.superposed!.id, pale));
+      if (m?.superposed && !!m.superposed.pale !== pale) doc.edit(pale ? "tell apart by paleness" : "tell apart by colour", (d) => ops.tellSuperposedApart(d, m.superposed!.id, pale));
     },
     switchTalkLook3d: (id: number) =>
       set((prev) => {
