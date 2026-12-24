@@ -323,6 +323,10 @@ describe("reachedPast", () => {
     expect(reachedPast(d, { ...d, captions: [{ ...d.captions![0], x: 13 }] }, FRAMED)).toBe(true);
     expect(reachedPast(d, { ...d, relations: [] }, FRAMED)).toBe(true);
     expect(reachedPast(d, { ...d, slides: [] }, FRAMED)).toBe(true);
+    // (an orbital on no atom: outside the frame, moved or gone; in it, neither)
+    const lying = (x: number) => ({ ...d, relations: [{ id: 5, kind: "orbital" as const, ends: [], at: { x, y: 10 }, shape: { form: "p" as const, way: 90 } }] });
+    for (const [was, now] of [[lying(200), lying(201)], [lying(200), { ...d, relations: [] }]]) expect(reachedPast(was, now, FRAMED)).toBe(true);
+    for (const [was, now] of [[lying(20), lying(21)], [lying(20), { ...d, relations: [] }]]) expect(reachedPast(was, now, FRAMED)).toBe(false);
   });
 
   it("is never past the whole page", () => {
@@ -344,6 +348,8 @@ describe("leftRoom", () => {
 
   const FRAMED = { frame: FRAME };
   const base = (): WorkspaceDocument => ({ ...createWorkspaceDocument().getState(), model: ethanolAt(10, 10) });
+  /** A p orbital on no atom, lying rightward. */
+  const orbital = (d: WorkspaceDocument, x: number, color?: string) => ({ ...d, relations: [{ id: 5, kind: "orbital" as const, ends: [], at: { x, y: 20 }, ...(color ? { color } : {}), shape: { form: "p" as const, way: 0 } }] });
   const putAtom = (d: WorkspaceDocument, x: number, y: number) => ({ ...d, model: { ...d.model, atoms: [...d.model.atoms, { id: 9, el: "C", x, y, r: 0.3 }] } });
 
   it("is not past the frame for what is moved or put inside it, or set where it is", () => {
@@ -352,11 +358,16 @@ describe("leftRoom", () => {
     expect(leftRoom(d, { ...putAtom(d, 20, 20), pluses: [{ id: 1, x: 20, y: 25 }], arrows: [{ id: 1, x: 30, y: 20, angle: 0, length: 5 }] }, FRAMED)).toBe(false);
     const out = putAtom(d, 80, 10);
     expect(leftRoom(out, { ...out, model: { ...out.model, atoms: out.model.atoms.map((a) => (a.id === 9 ? { ...a, el: "N" } : a)) } }, FRAMED)).toBe(false);
+    expect(leftRoom(orbital(d, 20), orbital(d, 21), FRAMED)).toBe(false);
+    expect(leftRoom(orbital(d, 200), orbital(d, 200, "#317689"), FRAMED)).toBe(false);
   });
 
   it("is past it for an atom, a bond, a \"+\", an arrow, words, a text's sheet or a set put even partly outside it, or under its card", () => {
     const d = base();
     expect(leftRoom(d, putAtom(d, ROOM.x1 + 1, 10), FRAMED)).toBe(true);
+    // (an orbital on no atom, put or moved with a lobe past the edge)
+    expect(leftRoom(d, orbital(d, ROOM.x1 - 0.2), FRAMED)).toBe(true);
+    expect(leftRoom(orbital(d, 20), orbital(d, ROOM.x1 - 0.2), FRAMED)).toBe(true);
     const out = putAtom(d, 80, 10);
     expect(leftRoom(out, { ...out, model: { ...out.model, bonds: [...out.model.bonds, { id: 10, a: 3, b: 9, order: 1 }] } }, FRAMED)).toBe(true);
     expect(leftRoom(d, { ...d, pluses: [{ id: 1, x: -11, y: 20 }] }, FRAMED)).toBe(true);

@@ -3,7 +3,7 @@ import { askToConnect, useNetwork, type ConsentRequest } from "../net/network";
 import { DEFAULT_APP_SETTINGS, useAppSettings } from "../settings/appSettings";
 import { firstSetUpWait } from "../roles/worker";
 import { CATALOGUE_PURPOSE, type Catalogue, type CatalogueEntry } from "./catalogue";
-import { beyondCard, firstSetUpSaid, CARD_DETAIL, CARD_HOSTS, CARD_SOURCES, filledOtherwise, firstSetUpUnderWay, notNow, offerFirstSetUp, setUpChemistry, stopFirstSetUp, useFirstSetUp, type FirstSetUpDeps, type SetUpPlan } from "./firstSetUp";
+import { FIRST_ROLE, beyondCard, firstSetUpSaid, CARD_DETAIL, CARD_HOSTS, CARD_SOURCES, filledOtherwise, firstSetUpUnderWay, notNow, offerFirstSetUp, setUpChemistry, stopFirstSetUp, useFirstSetUp, type FirstSetUpDeps, type SetUpPlan } from "./firstSetUp";
 import { uvSetUp } from "./setUpSources";
 
 const HEX = "a".repeat(64);
@@ -15,7 +15,7 @@ const entry = (id: string, over: Partial<CatalogueEntry> = {}): CatalogueEntry =
   licence: "BSD-3-Clause",
   contract: 1,
   systems: [],
-  roles: ["smiles", "checks"],
+  roles: ["smiles", "checks", "conformers"],
   kinds: [],
   reads: [],
   fileKinds: [],
@@ -67,6 +67,10 @@ function deps(over: Partial<FirstSetUpDeps> & { planned?: SetUpPlan; offering?: 
 const answered = () => useAppSettings.getState().plugins.firstSetUp;
 
 describe("what the card says the plugin is for", () => {
+  it("sets up the plugin for structures in 3D: a SMILES needs none, Meno reading it itself", () => {
+    expect(FIRST_ROLE).toBe("conformers");
+  });
+
   it("is what the plugin still does here - 3D, conformers, stereoisomers, a SMILES Meno's own layout cannot draw - never reading or writing SMILES, which Meno does itself", () => {
     expect(CARD_DETAIL).toBe(
       "Meno makes structures in 3D, finds their conformers and stereoisomers, and draws a SMILES its own layout cannot, with a plugin it gets from the list of plugins online and sets up once. Nothing else is fetched without asking.",

@@ -1777,17 +1777,22 @@ function placeChainRun(
       if (Math.abs(dist(pts[i], pts[j]) - 1) < 0.05) bonds.push([pts[i], pts[j]]);
     }
   }
+  // (whether a point is nearer than 0.9: most are far off, and seen to be by one coordinate)
+  const within = (p: Point, q: Point) => Math.abs(p.x - q.x) < 0.901 && Math.abs(p.y - q.y) < 0.901 && dist(p, q) < 0.9;
   const crowd = (p: Point) => {
     let c = 0;
     for (const o of placed) {
+      if (!within(p, o)) continue;
       const d = dist(p, o);
-      if (d < 0.6) c += 50;
-      else if (d < 0.9) c += 10 * (0.9 - d);
+      c += d < 0.6 ? 50 : 10 * (0.9 - d);
     }
     return c;
   };
-  const crosses = (p: Point, q: Point) =>
-    bonds.reduce((c, [u, v]) => c + (segmentsCross(p, q, u, v) ? 1 : 0), 0);
+  const crosses = (p: Point, q: Point) => {
+    let c = 0;
+    for (const [u, v] of bonds) if (segmentsCross(p, q, u, v)) c++;
+    return c;
+  };
   // Where the rest of a hexagon the run enters will fall, once drawn round
   // from three of its atoms, u, v and w in order along the run: those of
   // its atoms neither on the run nor placed.
@@ -1813,7 +1818,7 @@ function placeChainRun(
     beam.push({ at: [p], t, turn: 0, ring: -1, ghosts: [], cost: crowd(p) + 5 * crosses(a, p) });
   }
   // (a point too near where a hexagon's rest will fall)
-  const onGhost = (p: Point, ghosts: Point[]) => ghosts.reduce((c, g) => c + (dist(p, g) < 0.9 ? 20 : 0), 0);
+  const onGhost = (p: Point, ghosts: Point[]) => ghosts.reduce((c, g) => c + (within(p, g) ? 20 : 0), 0);
   const WIDTH = 400;
   for (let step = 1; step < k - 1; step++) {
     const next: State[] = [];
@@ -1833,7 +1838,8 @@ function placeChainRun(
         let cost = st.cost + crowd(p) + 5 * crosses(last, p) + onGhost(p, st.ghosts);
         // (nor onto either end of the run, which the placed atoms' crowding
         // leaves out: the far end only while the run is still bonds from it)
-        for (const q of [a, ...st.at.slice(0, -1)]) if (dist(p, q) < 0.9) cost += 20;
+        if (within(p, a)) cost += 20;
+        for (let j = 0; j < st.at.length - 1; j++) if (within(p, st.at[j])) cost += 20;
         if (left >= 2 && dist(p, b) < 0.9) cost += 20;
         // a zigzag turns each way in turn; a corner is two turns alike
         if (turn === st.turn && ring < 0) cost += 0.3;
@@ -1853,7 +1859,7 @@ function placeChainRun(
             // (the run's two ends crowded as placed atoms are: the rest of a
             // hexagon is bonded to neither)
             cost += crowd(g) + (dist(g, a) < 0.6 ? 50 : 0) + (dist(g, b) < 0.6 ? 50 : 0);
-            for (const q of [a, ...st.at, p]) if (dist(q, g) < 0.9) cost += 20;
+            for (const q of [a, ...st.at, p]) if (within(q, g)) cost += 20;
           }
           ghosts = [...ghosts, ...fresh];
         }
@@ -1909,7 +1915,10 @@ function placeChainRun(
     for (const p of closes) {
       const at = [...st.at, p];
       let cost = st.cost + crowd(p) + 5 * (crosses(last, p) + crosses(p, b)) + onGhost(p, st.ghosts);
-      for (let j = 0; j < at.length - 2; j++) if (dist(p, at[j]) < 0.9) cost += 20;
+      for (let j = 0; j < at.length - 2; j++) if (within(p, at[j])) cost += 20;
+      // (away from what is placed: the one term that takes off, so a run already dearer than the best with it is done with)
+      const away = 0.3 * len(sub(centroid(at), middle));
+      if (cost - away > bestCost + 1e-6) continue;
       // the angles the closing bends, against 120 degrees
       const prev = at.length >= 3 ? at[at.length - 3] : a;
       for (const [u, v, w] of [
@@ -1929,8 +1938,8 @@ function placeChainRun(
           if (t < (100 * Math.PI) / 180) cost += 3 * ((100 * Math.PI) / 180 - t);
         }
       }
-      // away from what is placed
-      cost -= 0.3 * len(sub(centroid(at), middle));
+      cost -= away;
+      if (cost >= bestCost) continue;
       // (the groups on what is placed left outside the ring it closes, the
       // bigger the more: rifampicin's hydrazone and piperazine, not its OHs)
       const loop = [a, ...at, b];
@@ -2001,7 +2010,7 @@ function oneSided(end: number, first: Point, pos: ReadonlyMap<number, Point>, ru
 }
 
 /** What a row of rings standing askew on a macrocycle's run costs, against what the run is bent further for it to stand point up. */
-const ASKEW = 10;
+const ASKEW = 15;
 
 /**
  * A run of a macrocycle between two atoms already placed where smaller rings on it have corners held: walked on the lattice as an
@@ -2052,7 +2061,13 @@ function heldRun(from: number, to: number, run: number[], pos: ReadonlyMap<numbe
   });
   const most = sides.reduce<{ i: number; more: number } | undefined>((p, q) => (!p || q.more > p.more ? q : p), undefined);
   // (a six standing point up, as every ring system's first is laid - `squareStart` - has its sides at 30 degrees and sixties more)
-  const level = most && { i: most.i, way: 30 };
+  const levels = most
+    ? [{ i: most.i, way: 30 }]
+    : // (and with no such row, a six the run goes through at three atoms: its sides on the lattice, standing point up or on a side)
+      rings.flatMap((r) => {
+        const i = run.findIndex((v, j) => j + 2 < run.length && [v, run[j + 1], run[j + 2]].every((u) => r.includes(u)));
+        return r.length === 6 && i >= 0 && !r.some((v) => pos.has(v)) ? [30].map((way) => ({ i, way })) : [];
+      });
   let best: Point[] | null = null;
   let least = Infinity;
   const besides = (pts: readonly Point[]): number => {
@@ -2068,7 +2083,7 @@ function heldRun(from: number, to: number, run: number[], pos: ReadonlyMap<numbe
   // (the way that costs least as it comes; and one with that row standing point up instead, for no more than `ASKEW` beyond it)
   for (const side of [1, -1] as const) closing(side);
   least += ASKEW;
-  if (level) for (const side of [1, -1] as const) closing(side, level);
+  for (const level of levels) for (const side of [1, -1] as const) closing(side, level);
   return best;
 }
 

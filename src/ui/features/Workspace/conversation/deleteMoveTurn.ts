@@ -17,7 +17,8 @@
 import type { WorkspaceDocument } from "../document";
 import type { Caption, Member } from "../store/types";
 import { readRef, refText } from "../../../../lib/chem/reference";
-import { relationAtoms, type Relation } from "../../../../lib/chem/relation";
+import { isFree, relationAtoms, type FreeOrbital, type Relation } from "../../../../lib/chem/relation";
+import { freeOrbitalBox } from "../utils/orbitals";
 import { refPageOf } from "../utils/relations";
 import { atomsMiddle } from "../utils/turnBy";
 import { turned } from "../utils/selection";
@@ -25,7 +26,7 @@ import { stepBox } from "../utils/frameAlone";
 import type { Box } from "../utils/extent";
 import { holdsOwn, inside, setMembers } from "../workflow/entries";
 import { rowsChanged } from "./setRows";
-import { readsOtherwise, type Changed, type Lit, type PageCalls, type Planned, type ReadNow } from "./change";
+import { no, readsOtherwise, type Changed, type Lit, type PageCalls, type Planned, type ReadNow } from "./change";
 import { inScope, placingFrameOf, SEEN_KINDS, seenId, structureHolding, wordsSeen, type InScope, type Scope } from "./scope";
 import { NO_SUCH, RELATION_KIND, structureRead } from "./tools";
 import { triedNow } from "../../../tried";
@@ -44,19 +45,17 @@ const PLACES_EXAMPLE = '{"command": "move", "places": {"atom:3": {"x": 12.5, "y"
 const TURN_EXAMPLE = '{"command": "turn", "id": "structure:12", "angle": 90}';
 const OVER_EXAMPLE = '{"command": "turn", "id": "structure:12", "over": "left to right"}';
 
-/** A refusal: the person's words first, a sentence; then, where there is any, what of it is the model's, and the form that works. */
-export const no = <P>(said: string, more: string, example: string): Planned<P> => ({ ok: false, why: more ? `${said}. ${more}: ${example}` : `${said}: ${example}` });
-
 /** What a name not in scope - or not on the page - is answered: the same words either way, the name given back to the model. */
 export const notThere = <P>(name: string, example: string): Planned<P> => no(NO_SUCH, `Not in the frame: ${name}`, example);
 
-/** Each relation of the page whose ends all lie in a structure in scope: those a conversation sees (docs/CONVERSATIONS.md, *Seven tools, one table of commands*: `read`). */
+/** Each relation of the page whose ends all lie in a structure in scope, and each orbital free on the page in scope: those a conversation sees (docs/CONVERSATIONS.md, *Seven tools, one table of commands*: `read`). */
 export function seenRelations(page: WorkspaceDocument, s: InScope): Map<number, Relation> {
   const at = refPageOf(page.model);
   return new Map(
     (page.relations ?? []).flatMap((r) => {
+      if (isFree(r)) return s.orbitals.includes(r.id) ? [[r.id, r] as const] : [];
       const on = relationAtoms(r, at);
-      return on && on.every((a) => structureHolding(s, a) !== undefined) ? [[r.id, r] as const] : [];
+      return on?.length && on.every((a) => structureHolding(s, a) !== undefined) ? [[r.id, r] as const] : [];
     }),
   );
 }
@@ -87,7 +86,7 @@ export const roomSaid = (room: { x0: number; y0: number; x1: number; y1: number 
 };
 
 /** Why places do not fit the room: the person's words, then the room's bounds - none where they fit. */
-function outOfRoom<P>(scope: Scope, places: readonly Pt[], example: string, done = "moved"): Planned<P> | null {
+export function outOfRoom<P>(scope: Scope, places: readonly Pt[], example: string, done = "moved"): Planned<P> | null {
   const room = roomOf(scope);
   if (!room || places.every((p) => inside(room, p))) return null;
   return no(`It would reach outside the frame, or under its card: nothing was ${done}`, `Room in the frame: ${roomSaid(room)}`, example);
@@ -304,12 +303,15 @@ export function makeDelete(d: () => WorkspaceDocument, calls: PageCalls, scope: 
     return ("atom" in r && (!atomsNow.has(r.atom) || hydrogensLet.has(ref))) || ("bond" in r && !bondsNow.has(r.bond));
   };
   const reads = readsOtherwise(readBefore, readsOf(after, s1, touchedAtoms), { gone });
+  // (which of the names, all as an arrow on atoms is named, were orbitals')
+  const orbitals = (before.relations ?? []).filter((r) => r.kind === "orbital" && p.relations.includes(r.id)).map((r) => refText({ thing: "relation", id: r.id }));
   // (a set whose last row was deleted: a step that takes it has nothing to run on)
   const { emptied } = rowsMoved(before, after, scope);
   return {
     ok: true,
     value: {
       deleted: p.names,
+      ...(orbitals.length ? { orbitals } : {}),
       ...(alsoDeleted.length ? { alsoDeleted } : {}),
       ...(removed.length ? { removed } : {}),
       ...(retied.length ? { retied } : {}),
@@ -325,9 +327,9 @@ export function makeDelete(d: () => WorkspaceDocument, calls: PageCalls, scope: 
 /**
  * What `move` will do, planned: the atoms it moves, and by how much - or each to its place - and the names as given; and the steps and
  * sets of a workflow it moves by as much, each as its own drag moves it - but those a Repeat or a set named takes along already.
- * `carried`: the atoms of the structures those sets hold, that go with them.
+ * `carried`: the atoms of the structures those sets hold, that go with them. `orbitals`: the orbitals free on the page it moves by as much.
  */
-export type MovePlan = { atoms: number[]; by?: Pt; places?: { id: number; x: number; y: number }[]; steps?: number[]; sets?: number[]; carried?: number[]; names: string[] };
+export type MovePlan = { atoms: number[]; by?: Pt; places?: { id: number; x: number; y: number }[]; steps?: number[]; sets?: number[]; carried?: number[]; orbitals?: number[]; names: string[] };
 
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const pointOf = (v: unknown): Pt | null => {
@@ -340,8 +342,9 @@ const pointOf = (v: unknown): Pt | null => {
  * `move` planned: names - structures, atoms, bonds (their two atoms) of a drawing in scope, and a workflow's steps and sets - moved
  * together `by` so much; or atoms each to its own place (`places`), as `read` gives places. A step goes as its card is dragged - a
  * Repeat with the steps it holds and the sets they give - and a set as its tab is, with what it holds. Never out of the frame, nor
- * under its card: refused, saying the room there is. Not to tidy a structure: that is `clean_up`'s (conversation/cleanUp). Arrows, "+" signs and
- * words are not moved from here yet.
+ * under its card: refused, saying the room there is. An orbital free on the page moves as its drag moves it; one on an atom or a bond,
+ * and an arrow on atoms, with what it is on alone. Not to tidy a structure: that is `clean_up`'s (conversation/cleanUp). Reaction
+ * arrows, "+" signs and words are not moved from here yet.
  */
 export function planMove(page: WorkspaceDocument, scope: Scope, args: Record<string, unknown>): Planned<MovePlan> {
   const s = inScope(page, scope);
@@ -374,6 +377,8 @@ export function planMove(page: WorkspaceDocument, scope: Scope, args: Record<str
   const atoms = new Set<number>();
   const steps = new Set<number>();
   const sets = new Set<number>();
+  const orbitals = new Map<number, FreeOrbital>();
+  const relations = seenRelations(page, s);
   const names: string[] = [];
   for (const name of new Set(args.ids as string[])) {
     const read = readRef(name);
@@ -393,7 +398,12 @@ export function planMove(page: WorkspaceDocument, scope: Scope, args: Record<str
     } else if ("thing" in r && (r.thing === "step" || r.thing === "set")) {
       if (!s[r.thing].includes(r.id)) return notThere(name, MOVE_EXAMPLE);
       (r.thing === "step" ? steps : sets).add(r.id);
-    } else return no("Only a drawing's structures, atoms and bonds, and a workflow's steps and sets, are moved from here", `${name} is not one`, MOVE_EXAMPLE);
+    } else if ("thing" in r && r.thing === "relation") {
+      const relation = relations.get(r.id);
+      if (!relation) return notThere(name, MOVE_EXAMPLE);
+      if (!isFree(relation)) return no(relation.kind === "orbital" ? "An orbital goes with the atom or the bond it is on" : "An arrow on atoms goes with them", `Move the structure ${name} is on`, MOVE_EXAMPLE);
+      orbitals.set(r.id, relation);
+    } else return no("Only a drawing's structures, atoms and bonds, an orbital on none of them, and a workflow's steps and sets, are moved from here", `${name} is not one`, MOVE_EXAMPLE);
     names.push(name);
   }
   // (what goes along already, moved once: the steps a Repeat named holds, the sets they give, and the structures each set holds)
@@ -403,9 +413,9 @@ export function planMove(page: WorkspaceDocument, scope: Scope, args: Record<str
   const shift = (p: Pt) => ({ x: p.x + by.x, y: p.y + by.y });
   const to = [
     ...[...atoms, ...carried].map((id) => shift(at.get(id)!)),
-    ...flow.boxes.flatMap((b) => [shift({ x: b.x0, y: b.y0 }), shift({ x: b.x1, y: b.y1 })]),
+    ...[...flow.boxes, ...[...orbitals.values()].map(freeOrbitalBox)].flatMap((b) => [shift({ x: b.x0, y: b.y0 }), shift({ x: b.x1, y: b.y1 })]),
   ];
-  const plan: MovePlan = { atoms: moving, by, names, ...(flow.steps.length ? { steps: flow.steps } : {}), ...(flow.sets.length ? { sets: flow.sets } : {}), ...(carried.size ? { carried: [...carried] } : {}) };
+  const plan: MovePlan = { atoms: moving, by, names, ...(flow.steps.length ? { steps: flow.steps } : {}), ...(flow.sets.length ? { sets: flow.sets } : {}), ...(carried.size ? { carried: [...carried] } : {}), ...(orbitals.size ? { orbitals: [...orbitals.keys()] } : {}) };
   return outOfRoom(scope, to, MOVE_EXAMPLE) ?? { ok: true, plan };
 }
 
@@ -460,18 +470,21 @@ export function makeMove(d: () => WorkspaceDocument, calls: PageCalls, scope: Sc
       if (t) calls.moveStep(id, t.x + by.x, t.y + by.y, gesture);
     }
     if (moving.size) calls.moveDrawn(moving, by);
+    // (an orbital free on the page, as a drag of it with what is selected moves it)
+    const free = (d().relations ?? []).filter((r): r is FreeOrbital => isFree(r) && !!p.orbitals?.includes(r.id));
+    if (free.length) calls.moveAtoms([], gesture, { orbitals: free.map((r) => ({ id: r.id, x: r.at.x + by.x, y: r.at.y + by.y })) });
   } else {
     const gesture = `conversation-move-${++moves}`;
     calls.moveAtoms(p.places!, gesture);
     calls.settleMove(gesture, moving);
   }
   const put = d();
-  if (flow ? put === before : put.model.atoms === before.model.atoms) return { ok: false, why: "It could not be moved" };
+  if (flow || p.orbitals ? put === before : put.model.atoms === before.model.atoms) return { ok: false, why: "It could not be moved" };
   calls.settleFrames(before);
   const after = d();
   const aside = movedAside(put, after, scope);
   const reads = readsOtherwise(readBefore, readsOf(after, inScope(after, scope), all));
-  return { ok: true, value: { moved: p.names, ...(p.by ? { by: p.by } : {}), ...(aside.things.length ? { movedAside: aside.things } : {}), ...rowsMoved(before, after, scope), ...reads }, lit: litAround(after, new Set([...all, ...aside.atoms])) };
+  return { ok: true, value: { moved: p.names, ...(p.by ? { by: p.by } : {}), ...(aside.things.length ? { movedAside: aside.things } : {}), ...rowsMoved(before, after, scope), ...reads }, lit: { ...litAround(after, new Set([...all, ...aside.atoms])), ...(p.orbitals ? { relations: p.orbitals } : {}) } };
 }
 
 /**
