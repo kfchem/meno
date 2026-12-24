@@ -1619,7 +1619,10 @@ it where it lies out of view.
   or with no structure to say how long a bond is -, in one path or a path
   each, in dashes, or with a side or two hidden under a bond's end, are a
   circle. So is a round band filled between its two edges. Neither is a
-  chain or a ring of atoms.
+  chain or a ring of atoms. The small filled pieces that round off a
+  circle's joints go with it. But a round with such a piece at most of its
+  corners and no structure beside it is drawn bond by bond: a ring of
+  atoms, however many, and said to be perhaps a circle.
 - **How long its bonds are drawn**: the length most of its lines that
   meet another share; a ring's inner lines and a hash's strokes, which
   meet none, do not count, nor a line shorter than its letters are tall,

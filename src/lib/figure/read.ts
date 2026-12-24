@@ -366,7 +366,8 @@ export function sizedOutlines(shapes: Shapes, letters: readonly FigureLetter[] =
   const ends = withoutJoints(withoutCopies(shapes));
   const lined = usual ? { ...ends, strokes: ends.strokes.filter((s) => s.w <= BAND * usual) } : ends;
   const { shapes: drawn, charts } = withoutCharts(outlineChains(lined, barBond(lined, letters)), letters);
-  return { ...withRounds(withCurves(drawn), (s) => bondOf(s, letters)), ...(charts ? { charts } : {}) };
+  const curved = withCurves(drawn);
+  return { ...withRounds(curved, (s) => bondOf(s, letters), jointPieces(curved)), ...(charts ? { charts } : {}) };
 }
 
 /**

@@ -5,7 +5,7 @@
  */
 import { circleThrough } from "./charges";
 import { cornersOf, joinedRuns } from "./charts";
-import type { Blob, Curve, Point, Shapes, Stroke } from "./drawn";
+import type { Blob, Curve, Point, Shapes, Stroke, Wedge } from "./drawn";
 
 /** How few sides a polygon has at the least to be a circle's: eight, as the coarsest drawings have them. */
 const LEAST_SIDES = 8;
@@ -164,18 +164,20 @@ const THICKER = 3;
 
 /**
  * The shapes with each circle drawn in pieces made one closed curve. `bondOf` says how long the figure's bonds are drawn, given shapes: asked of
- * those left when every such round is out, for a circle's many sides would be counted as bonds.
+ * those left when every such round is out, for a circle's many sides would be counted as bonds. `pieces`: the filled pieces that round off the
+ * figure's joints. A round alone with one at most of its corners is drawn bond by bond, a ring of atoms however many it has; a circle's go with it.
  */
-export function withRounds(shapes: Shapes, bondOf: (s: Shapes) => number): Shapes {
+export function withRounds(shapes: Shapes, bondOf: (s: Shapes) => number, pieces: ReadonlySet<Wedge> = new Set()): Shapes {
   const lines = shapes.strokes.filter((s) => !s.outline).map(lineOf);
   const arcs = shapes.curves.filter((c) => !c.closed).map(arcOf).filter((p): p is Piece => !!p && p.long > 0);
   const loops = shakenRounds(lines);
   const inLoops = new Set(loops.flat().map((p) => p.of));
   const found = [...loops, ...closedRounds([...lines, ...arcs].filter((p) => !inLoops.has(p.of))).filter((r) => r.length >= LEAST_SIDES || r.some((p) => p.turn))];
   if (!found.length) return shapes;
+  const at = (p: Piece) => [...pieces].filter((w) => Math.min(dist(w.tip, p.a), dist(w.base, p.a)) <= p.of.w);
   const without = (rounds: readonly Piece[][]): Shapes => {
-    const gone = new Set<object>(rounds.flatMap((r) => r.map((p) => p.of)));
-    return { ...shapes, strokes: shapes.strokes.filter((s) => !gone.has(s)), curves: shapes.curves.filter((c) => !gone.has(c)) };
+    const gone = new Set<object>(rounds.flatMap((r) => r.flatMap((p) => [p.of, ...at(p)])));
+    return { ...shapes, strokes: shapes.strokes.filter((s) => !gone.has(s)), curves: shapes.curves.filter((c) => !gone.has(c)), wedges: shapes.wedges.filter((w) => !gone.has(w)) };
   };
   // (nor the lines far thicker than any such round's own: a frame's sides or a chart's bars beside a ring of atoms are no bonds)
   const others = without(found);
@@ -190,8 +192,9 @@ export function withRounds(shapes: Shapes, bondOf: (s: Shapes) => number): Shape
     const c = circleThrough(r.map((p) => p.a));
     return !!c && r.every((p) => Math.abs(dist(p.a, c.at) - c.r) < (loops.includes(r) ? SHAKEN : 0.03) * c.r);
   };
+  const jointed = (r: readonly Piece[]) => r.filter((p) => at(p).length > 0).length > r.length / 2;
   const whole = (r: readonly Piece[]) => r.every((p, i) => dist(p.b, r[(i + 1) % r.length].a) <= MEETS * p.long);
-  const rounds = found.filter((r) => (middle(r.map((p) => p.long)) < SIDE * bond || (r.length >= MANY && (!bond || middle(r.map((p) => p.long)) < NEARLY * bond)) || r.every((p) => p.turn) ? even(r) || (whole(r) && r.length < MANY) : false));
+  const rounds = found.filter((r) => (middle(r.map((p) => p.long)) < SIDE * bond || (r.length >= MANY && (bond ? middle(r.map((p) => p.long)) < NEARLY * bond : !jointed(r))) || r.every((p) => p.turn) ? even(r) || (whole(r) && r.length < MANY) : false));
   if (!rounds.length) return shapes;
   const made = rounds.map((r): Curve => ({
     pts: loops.includes(r) ? onCircle(r.map((p) => p.a)) : r.flatMap((p) => ("pts" in p.of ? (dist(p.of.pts[0], p.a) < 1e-9 ? p.of.pts : [...p.of.pts].reverse()) : [p.a])),

@@ -67,6 +67,14 @@ describe("a circle drawn in pieces is a circle, no ring of atoms", () => {
     });
   }
 
+  it("a circle in lines with a filled piece at each joint is taken out with its pieces: toluene beside it, never a ring of twelve or a propane at each piece", () => {
+    const pieces = (c: P, r: number, n: number) => {
+      const out = ([x, y]: P, k: number): P => [x + 0.3 * Math.cos((2 * Math.PI * k) / n), y + 0.3 * Math.sin((2 * Math.PI * k) / n)];
+      return round(c, r, n).slice(1).map((p, i): FigurePath => ({ fill: INK, stroke: null, width: 0, d: [...lines([p, out(p, i + 0.5), out(p, i + 1.5)]), ["Z"]] }));
+    };
+    for (const [n, r] of [[12, 3], [12, 7], [24, 7], [36, 10]]) expect({ n, r, ...read([...toluene, ...circles["a path for each line"]([270, 200], r, n), ...pieces([270, 200], r, n)]) }).toMatchObject({ n, r, formula: "C7H8", said: [] });
+  });
+
   it("a circle in dashes in a ring is benzene's too, one much too small is not read and said", () => {
     const six = [stroke(...hexagon(C), hexagon(C)[0])];
     const dashes = (r: number, n: number) => round(C, r, n).slice(0, -1).map((p, i) => stroke(p, along(p, round(C, r, n)[i + 1], 0.55)));

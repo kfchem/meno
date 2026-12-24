@@ -87,6 +87,15 @@ const RINGS: [string, string, string, Place?, string?][] = [
 describe("a structure with more joints than bonds, its corners' pieces no wedges", () => {
   for (const [name, smiles, formula, place, said] of RINGS)
     it(`reads ${name} as ${formula} in every style`, { timeout: measured(1500) }, () => readsInEveryStyle(smiles, formula, place, said));
+
+  it("reads an even ring of 24 or 30 as the ring where its corners have pieces, as the four styles draw it that round off each joint, and says it may be a circle; without them no structure is read", { timeout: measured(1500) }, () => {
+    for (const n of [24, 30])
+      for (const { id } of STYLE_PRESETS) {
+        const { figure } = drawn(`C1${"C".repeat(n - 1)}1`, id, 0, false, even(n));
+        if (!shapesOf(figure).wedges.length) expect([n, id, "none" in figureFrom(figure, "a".repeat(64), 0)]).toEqual([n, "meno", true]);
+        else expect([n, id, told(figure).formula, [...new Set(told(figure).said)]]).toEqual([n, id, `C${n}H${2 * n}`, [EVEN_RING]]);
+      }
+  });
 });
 
 describe("a ring among other bonds, read as before", () => {
