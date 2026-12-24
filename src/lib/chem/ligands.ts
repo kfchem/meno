@@ -621,13 +621,13 @@ function itemsOf(text: string, names: Names): Item[] | null {
     const count = /^\d+/.exec(text.slice(i));
     // (CO2 in no brackets is a carboxylate's or carbon dioxide, never two carbon monoxides; nor is the CO right before a metal one, first
     //  or behind a group - MeCOCu, an acyl -, nor one with an H at the end, a formyl's: none is read)
-    if (item.kind === "ligand" && item.ligand.label === "CO" && text[i - 1] === "O" && (count?.[0] === "2" || text.slice(i) === "H" || (!count && (!out.length || out.at(-1)?.kind === "x") && metalAt(text, i, names)))) return null;
+    if (item.kind === "ligand" && item.ligand.label === "CO" && text[i - 1] === "O" && (count?.[0] === "2" || text.slice(i) === "H" || (!count && (!out.length || out[out.length - 1]?.kind === "x") && metalAt(text, i, names)))) return null;
     if (count) {
       // (a copy counted: what a text was read as is kept as it was read)
       item = { ...item, n: Number(count[0]) };
       i += count[0].length;
     }
-    const last = out.at(-1);
+    const last = out[out.length - 1] as Item | undefined;
     if (item.kind === "x" && /^(?:Se?|P)(?![a-z])/.test(item.label) && last?.kind === "x" && last.label === "O" && last.n > 1 && text[at] !== "(") countedO = true;
     out.push(item);
   }
