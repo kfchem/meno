@@ -250,17 +250,18 @@ export function layoutEmf(
   type SetPart = { text: string; places: number[]; up: number; as?: ReaderFace };
   /** A run as it is written. */
   type SetRun = { x: number; y: number; size: number; italic?: boolean; bold?: boolean; text: string; height: number; color: number; family: string; parts: SetPart[] };
+  type Run = { x: number; y: number; size: number; italic?: boolean; bold?: boolean; text: string };
   /**
-   * A run, in the labels' typeface - or words' own, where they have one:
-   * `among` the words it is a part of, from their `at`-th code unit on. It
-   * starts `on` further on than on the page, for the emoji before it in its
-   * line; `next` is how far on what comes after it does.
+   * A run's letters, in the typeface `own`, `among` the words it is a part
+   * of, from their `at`-th code unit on: those it has not in one that has
+   * them. Each letter's way to the next is that between the places the
+   * canvas draws them at, the same in another typeface - but for an emoji,
+   * wider in the reader's typeface than on the page: what comes after it
+   * stands so much `further` on, in ems.
    */
-  const setRun = (run: { x: number; y: number; size: number; italic?: boolean; bold?: boolean; text: string }, color: number, own = family, among = run.text, at = 0, on = 0): { run: SetRun; next: number } => {
+  const lettersOf = (run: Run, own: string, among: string, at: number) => {
     const font = runFont({ ...run, family: own }, set);
-    // (letters the typeface has not, in one that has them)
     const parts = faceParts(run.text, own, among, at);
-    // (each letter's way to the next: between the places the canvas draws them at, the same in another typeface - but for an emoji, wider in the reader's typeface than on the page: what follows it stands after it)
     const page = letterPlaces(font, run.text);
     let more = 0;
     const further = new Array<number>(page.length).fill(0);
@@ -269,9 +270,20 @@ export function layoutEmf(
         if (as?.room && takesRoom(ch)) more += Math.max(0, as.room - (page[from + k + 1] - page[from + k]));
         further[from + k + 1] = more;
       });
+    return { font, parts, page, further };
+  };
+  /**
+   * A run, in the labels' typeface - or words' own, where they have one:
+   * `among` the words it is a part of, from their `at`-th code unit on. It
+   * starts `on` further on than on the page, for the emoji before it in its
+   * line; `next` is how far on what comes after it does.
+   */
+  const setRun = (run: Run, color: number, own = family, among = run.text, at = 0, on = 0): { run: SetRun; next: number } => {
+    const { font, parts, page, further } = lettersOf(run, own, among, at);
     const places = page.map((x, i) => L(x * run.size + on + further[i] * run.size));
-    const next = on + more * run.size;
-    // (what stands further on than on the page: with the room the page's words have at the edge)
+    const next = on + further[further.length - 1] * run.size;
+    // (what stands further on than on the page, or further back: with the room the page's words have at the edge)
+    if (on < 0) min.x = Math.min(min.x, run.x + places[0] / S / zoom - pad);
     if (next > 0) max.x = Math.max(max.x, run.x + places[places.length - 1] / S / zoom + pad);
     const letters = [...run.text];
     const written = parts.map(({ text, from, as }): SetPart => {
@@ -302,12 +314,19 @@ export function layoutEmf(
     let before: { text: string; at: number; y: number; next: number } | undefined;
     return texts.flatMap((t) => {
       // (words in a typeface of their own: in it)
-      const runs = placeLabel(t, textSize(t, opts, zoom), t.family ? { ...set, fontFamily: t.family } : set).filter((r) => !r.mark && r.text); // (a mark is drawn with the lines and shapes)
+      const placed = placeLabel(t, textSize(t, opts, zoom), t.family ? { ...set, fontFamily: t.family } : set);
+      const runs = placed.filter((r) => !r.mark && r.text); // (a mark is drawn with the lines and shapes)
       const own = runs.map((r) => r.text).join("");
       // (a line of several, or a word of a spread one: among them all)
       const { text: words, at: start } = t.among && own.length === t.text.length ? t.among : { text: own, at: 0 };
       let at = start;
       let on = before && t.among && before.text === words && before.y === t.y && before.at < start ? before.next : 0;
+      // (a label: the letter on its atom stays there, off its bonds - its middle, where it is wider itself - and those before it stand further back)
+      const onAtom = t.atom == null || t.stack ? -1 : runs.indexOf(placed[t.anchorRun ?? 0]);
+      for (let i = 0, from = at; i <= onAtom; from += runs[i++].text.length) {
+        const { further } = lettersOf(runs[i], runs[i].family ?? t.family ?? family, words, from);
+        on -= (i < onAtom ? further[further.length - 1] : further[1] / 2) * runs[i].size;
+      }
       const done = runs.map((r) => {
         const { run, next } = setRun(r, r.color ? colorRef(r.color) : t.color ? colorRef(t.color) : ink, r.family ?? t.family, words, at, on);
         on = t.stack ? 0 : next; // (one on two lines: each run where it is)

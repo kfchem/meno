@@ -346,6 +346,31 @@ describe("the letters a metafile's typeface has not, as its records say them", (
     expect(arrow.y / 20 - 0.82 * 48).toBeGreaterThanOrEqual(0);
   });
 
+  it("a label's letter stays on its atom, off the bond, whatever room an emoji beside it takes", () => {
+    /** The first line of a bond from an atom so labelled, and the label's letters, from the bond's far end, in pixels. */
+    const label = (el: string, x: number) => {
+      const part = { atoms: [{ id: 1, el, x, y: 0, r: 0.9 }, { id: 2, el: "C", x: 0, y: 0, r: 0.9 }], bonds: [{ id: 1, a: 1, b: 2, order: 1, stereo: "none" }] } as unknown as Partial<Drawn>;
+      const { layout, opts } = drawingLayout({ atoms: [], bonds: [], ...part }, NONE, style);
+      const { emf } = layoutEmf(layout, opts);
+      const v = new DataView(emf.buffer, emf.byteOffset, emf.byteLength);
+      let ends: number[] = [];
+      // (EMR_POLYLINE: Bounds, Count, aPoints)
+      for (let at = 0; at < emf.length; at += v.getUint32(at + 4, true)) if (v.getUint32(at, true) === 4) ends = [v.getInt32(at + 28, true) / 20, v.getInt32(at + 36, true) / 20];
+      const letters = standing(textRecords(emf));
+      return { bond: { from: Math.min(...ends), to: Math.max(...ends) }, letters, width: widthOf(emf), layout };
+    };
+    // (at the left end of its bond, the label ends before the bond begins; at the right end it begins after it - an emoji's ink is a tenth of an em within its room at each side, a letter's half of that)
+    for (const el of ["🔥H2", "🔥🔥H", "🔥", "H2🔥"]) {
+      const left = label(el, -1.5);
+      const em = left.letters[0].em;
+      expect(Math.max(...left.letters.map((l) => l.end - (l.ch === "🔥" ? 0.1 : 0.05) * em)), `${el} left`).toBeLessThanOrEqual(left.bond.from);
+      expect(Math.min(...left.letters.map((l) => l.x))).toBeGreaterThanOrEqual(0);
+      const right = label(el, 1.5);
+      expect(Math.min(...right.letters.map((l) => l.x + (l.ch === "🔥" ? 0.1 : 0.05) * em)), `${el} right`).toBeGreaterThanOrEqual(right.bond.to);
+      expect(Math.max(...right.letters.map((l) => l.end))).toBeLessThanOrEqual(right.width);
+    }
+  });
+
   it("half a letter in words is no box: no record has it, and what follows it stands as if it were not there", () => {
     for (const [cut, whole] of [["a\uD83Db", "ab"], ["a\uDE00b 収\uD83D", "ab 収"], ["🔥\uD83D b", "🔥 b"]]) {
       const [r, w] = [drawn({ text: cut }), drawn({ text: whole })];
