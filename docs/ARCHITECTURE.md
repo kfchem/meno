@@ -20,6 +20,22 @@ Rule of thumb: parsing and geometry are pure TypeScript (testable with Vitest),
 rendering is React + react-three-fiber, and anything touching processes goes
 through a Tauri command.
 
+### Meno in a browser page
+
+The same page opens in a browser, without the desktop shell (the dev server, or
+a build served as files): drawing and editing work there, and what needs the
+shell - files and their dialogs, the system's clipboard, plugins, programs -
+does not. Two checks keep it so:
+
+- The files that import `@tauri-apps` are listed, each with how many places it
+  has, in `src/lib/platform/shellTies.json`. The lint rule refuses such an
+  import in any other file, and `shellTies.test.ts` holds each count as a
+  ceiling, so the list can only shrink. A listed file brought down has its
+  count lowered; one with none left leaves the list. Tests are exempt.
+- `npm run browser-page` (`scripts/browser/README.md`) builds the page and, in
+  a browser without a window, draws, edits, undoes and writes an SVG; any error
+  in the console fails it. The repository's checks run it on Linux and Windows.
+
 ## Directory map
 
 ```
@@ -31,6 +47,7 @@ src/
                           letters stand together, from its file), ctfile.ts (molfiles,
                           SDfiles and Rxnfiles read as CTfile Formats has them: docs/CTFILE.md),
                           pdb.ts (PDB files read and written as the wwPDB's format v3.3 has them)
+  lib/platform/           shellTies.json: the files that reach the desktop shell (*Meno in a browser page*)
   lib/net/                network.ts: the network's record, consent, offline mode
   lib/io/                 kinds.ts: every kind of file Meno takes in, and what a file is - one
                           decision, by content, for Open, a drop and pasted text (docs/FILE-IO.md);
