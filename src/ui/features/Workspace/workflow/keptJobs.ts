@@ -739,11 +739,12 @@ export const keptBesideSaid = (kept: string): string => `Saved. The file as it w
 /** What Save says of the job files it kept as they were last kept, those in their folders others that could not be read (`JobsKept`'s `earlier`): none where there is none. */
 export const jobFilesEarlierSaid = (n: number): string | null => (n === 0 ? null : `Saved, but ${jobFilesNamed(n)}, changed since, could not be read: the workspace keeps the earlier ${n === 1 ? "one" : "ones"}.`);
 
-/** What Save says of the jobs it keeps nothing of (`JobsKept`'s `notFound`), by the steps that have them: none where there is none. */
+/** What Save says of the jobs it keeps nothing of (`JobsKept`'s `notFound`), by the steps that have them, the first three named: none where there is none. */
 export function jobsNotFoundSaid(jobs: JobsKept["notFound"]): string | null {
   if (!jobs.length) return null;
   const names = [...new Set(jobs.flatMap((j) => j.steps))];
-  const listed = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  const last = names.length > 3 ? `${names.splice(3).length} more` : names.pop()!;
+  const listed = names.length ? `${names.join(", ")} and ${last}` : last;
   const one = jobs.length === 1;
   return `Saved, but the files of ${one ? "1 job" : `${jobs.length.toLocaleString("en")} jobs`} of ${listed} are not in the file: ${one ? "its folder was" : "their folders were"} not found or could not be read.`;
 }

@@ -397,6 +397,16 @@ describe("what a save keeps of the steps' jobs", () => {
     expect(jobsNotFoundSaid([])).toBeNull();
   });
 
+  it("names the first three steps of such jobs, and how many more there are", async () => {
+    const said = async (n: number) => jobsNotFoundSaid((await jobsToKeep(Array.from({ length: n }, (_, i) => step(i + 1, [`0b6f5c1e-0000-4000-8000-${String(i + 1).padStart(12, "0")}`])), async () => null)).notFound);
+    const of = (jobs: string, steps: string) => `Saved, but the files of ${jobs} of ${steps} are not in the file: ${jobs === "1 job" ? "its folder was" : "their folders were"} not found or could not be read.`;
+    expect(await said(1)).toBe(of("1 job", "Optimise"));
+    expect(await said(2)).toBe(of("2 jobs", "Optimise 1 and Optimise 2"));
+    expect(await said(3)).toBe(of("3 jobs", "Optimise 1, Optimise 2 and Optimise 3"));
+    expect(await said(4)).toBe(of("4 jobs", "Optimise 1, Optimise 2, Optimise 3 and 1 more"));
+    expect(await said(60)).toBe(of("60 jobs", "Optimise 1, Optimise 2, Optimise 3 and 57 more"));
+  });
+
   it("writes each run's record afresh: an old one, of a file opened, is not written where this save keeps none", () => {
     const opened = step(1, [J1]);
     opened.ran!.kept = [{ job: J1, files: [{ name: "log.txt", sha256: sha("1"), size: 1, role: "log" }] }];
