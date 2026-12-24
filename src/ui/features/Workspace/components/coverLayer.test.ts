@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { CANVAS_RESIZE } from "../../../theme/motion";
-import { allKeptBeside, columnAhead, PAGE_HTML_LAYER, PAGE_RESIZE, pageHtmlLayerStyle, viewBesideColumn } from "./coverLayer";
+import { allKeptBeside, columnAhead, PAGE_CANVAS, PAGE_HTML_LAYER, PAGE_RESIZE, pageHtmlLayerStyle, viewBesideColumn } from "./coverLayer";
 import { createEditorStore } from "../store";
 import { createWorkspaceDocument } from "../document";
 import { COLUMN_NARROWEST, COLUMN_WIDTH, columnWidthFor, TABLE_COLUMN_WIDTH } from "../utils/texts";
@@ -72,6 +72,14 @@ describe("the page's HTML, under what is beside and over the page", () => {
     expect(rule.replace(/\s+/g, " ").trim()).toBe("overflow: hidden; overflow: clip;");
     // (and nothing laid on the layer itself overrides it)
     expect(JSON.stringify(pageHtmlLayerStyle(240))).not.toContain("overflow");
+  });
+
+  it("lies over a canvas whose own box is clipped too, not hidden: the caret of what is typed past its edge scrolls it nowhere", () => {
+    const css = readFileSync(join(__dirname, "..", "..", "..", "..", "App.css"), "utf8");
+    // (over the canvas's inline style, which hides what is past it)
+    expect(css.match(new RegExp(`\\.${PAGE_CANVAS}\\s*\\{([^}]*)\\}`))?.[1].trim()).toBe("overflow: clip !important;");
+    const workspace = readFileSync(join(__dirname, "..", "Workspace.tsx"), "utf8");
+    expect(workspace).toMatch(/<Canvas\s[^>]*className=\{PAGE_CANVAS\}/);
   });
 
   it("is put in that layer however it is drawn: drei's Html only through PageHtml, and PageHtml into the layer", () => {

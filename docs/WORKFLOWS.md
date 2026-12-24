@@ -2025,7 +2025,8 @@ is not held to one.
   is on. It is off unless changed: the maintainer's choice (2026-11-06),
   the default one constant (`JOB_FOLDERS_KEPT`). A folder goes only where the save holds every
   file of the job from that folder (none left out by *Don't keep raw
-  outputs*, none kept again from another file), and only after the save
+  outputs* or for want of room, none that could not be read, none kept again from another file:
+  a folder an output was thrown away from stays), and only after the save
   is complete: Meno reads the file saved back, every file of the job's
   record to its size and SHA-256, checks that the job has finished and
   that its folder holds nothing the record does not, and that the file
@@ -2439,7 +2440,8 @@ Decided while building it, for the maintainer to confirm:
     holds it, *Kept* lets it go again. A run kept is never dropped, however
     many there are: what bounds them is the workspace file's own size -
     the warning before a save takes it past a size, and the most a file
-    may hold, 1 GB (FILE-IO.md, *A step's jobs*: *A size warning*).
+    may hold, 1 GB (FILE-IO.md, *A step's jobs*: *A size warning*, *Room
+    for them*).
 
   Running the step again drops the others from the workspace, and so
   from its file when it is next saved. Meno says which, and what they gave, before
@@ -2766,7 +2768,8 @@ Decided while building it, for the maintainer to confirm:
   with its step, it is empty until the step runs again; alone, an empty
   frame - so they are never copied twice (2026-10-22).
 - **A running step is left out** when a selection is deleted or cut; it
-  is asked about on its own, as before.
+  is asked about on its own, as before. A cut says that it was left in
+  place.
 - **A procedure keeps the sets the chemist drew**, as empty frames for
   an input, **not those its steps made**: a wire from a result set is,
   in the procedure, from the step that made it. Put down, it is the
@@ -3766,12 +3769,16 @@ molecules in 3D. *Enumerate* (P3) is the first step to use it.
 - **Out.** Such a step's outcome holds structures drawn (`DrawnOutcome`):
   those it kept, and those it set aside. Each exit's set holds its own,
   on the page and in the step's order, each moved whole to its place in
-  the set, laid out as a run lays its results by its atoms' box. Each is a
-  structure of its own, its atoms, bonds and groups numbered afresh, as a
-  paste is. So a step may give many in one numbering, as Enumerate gives
-  its products in their template's, and they stay apart. Any of them
-  that is a record of a stack comes out a structure in its own right. The
-  set says it holds structures drawn, and wires on as a set of them does.
+  the set, laid out as a run lays its results by its atoms' box. Each is
+  a structure of its own, its atoms, bonds and groups numbered afresh,
+  as a paste is, and everything in it that names one of them with it:
+  the configuration it keeps, an arrangement said not to be given, the
+  bonds one passes behind (utils/renumbered). Its configuration, and
+  the values in its record, are thus those it was given. And a step may
+  give many in one numbering, as Enumerate gives its products in their
+  template's, and they stay apart. Any of them that is a record of a
+  stack comes out a structure in its own right. The set says it holds
+  structures drawn, and wires on as a set of them does.
 - **Run again**, the step takes away what it put in its sets, and
   nothing else, and the new ones take their place, the set's top left
   where it was. Each set keeps which atoms its step put on the page

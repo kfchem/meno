@@ -36,6 +36,7 @@ function run(over: { planned?: SetUpPlan; offering?: CatalogueEntry[] }) {
     get: async () => {},
     plan: async () => over.planned ?? PLAIN,
     add: async (e) => void added.push(e.id),
+    stop: async () => {},
   };
   return { d, allowed, added };
 }
