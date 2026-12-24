@@ -61,18 +61,6 @@ export function tiedOn(page: {
   return { atoms, bonds, mapped };
 }
 
-/**
- * Whether each atom and bond of `was` that `tied` names is still drawn in `now`, the structure as Clean-up made it: a bond from a metal to
- * one atom of a ring that Clean-up drew as one bond to the ring (`toRing`, by id) is, what was on it going over to that one (document
- * `relayout`).
- */
-export function tiesKept(tied: Tied | undefined, was: Pick<Model, "atoms" | "bonds">, now: Pick<Model, "atoms" | "bonds">, toRing: ReadonlySet<number> = new Set()): boolean {
-  if (!tied) return true;
-  const atoms = new Set(now.atoms.map((a) => a.id));
-  const bonds = new Set(now.bonds.map((b) => b.id));
-  return was.atoms.every((a) => atoms.has(a.id) || !(tied.atoms.has(a.id) || tied.mapped.has(a.id))) && was.bonds.every((b) => bonds.has(b.id) || toRing.has(b.id) || !tied.bonds.has(b.id));
-}
-
 /** What a group is left drawn out for, in the order one is named by where several hold it. */
 export const WHYS = ["arrow", "orbital", "map", "mark"] as const;
 

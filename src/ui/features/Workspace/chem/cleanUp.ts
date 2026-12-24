@@ -44,7 +44,7 @@ import * as ownMath from "../../../../lib/ownMath";
 import { CLEAN_UP_DEFAULTS, type BondLies, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
 import { bondTurn, heldInDepth, inPerspective, NOT_TURNED, placesAfter, relayoutTurned, turnAsked, whereItLay } from "./wayRound";
 import { drawnAlike, mappedSteps, stepsHolding } from "./alikeAcross";
-import { staySaid, tiedOn, tiesKept, WHYS, type Stayed, type Tied } from "./tiedTo";
+import { staySaid, tiedOn, WHYS, type Stayed, type Tied } from "./tiedTo";
 
 /**
  * An atom and every atom bonded to it, however far along - a haptic bond
@@ -656,7 +656,6 @@ type Read = Pick<From, "given" | "asNew" | "arranged" | "unplaced" | "unwedged" 
  * (`sayingConfiguration`), a label that stands for other atoms than its group is not written (`labelsThatHold`), and the drawing made is
  * compared with the structure as it was before its labels - its centres, each E or Z, its axes (`configurationStated`,
  * `configurationKept`): laid out once more with no group written where a label lost one, and refused where that does not keep it either.
- * So laid out once more too where an atom or a bond that something on the page names (`From.tied`) is no longer there.
  *
  * How, `options` says: one record (lib/chem/cleanUpOptions), given by the entrance that asks - the key its first choices, every
  * placement `labels` "drawnOut", *Draw flat* `chairs` "flat", *Clean up with options* the chemist's picks - and kept nowhere. Nothing
@@ -677,11 +676,9 @@ type Read = Pick<From, "given" | "asNew" | "arranged" | "unplaced" | "unwedged" 
 export async function drawnAfresh(part: Model, from: From, options: CleanUpOptions, style?: DrawingStyle): Promise<Cleaned> {
   const was = configurationStated(part, from);
   const kept = (done: Cleaned) => configurationKept(was, part, drawnModel(done));
-  const allThere = (done: Cleaned) => tiesKept(from.tied, part, drawnModel(done), new Set((done.change.eta ?? []).flatMap((e) => e.bonds)));
   let done = await laidAfresh(part, from, options, style);
-  // (a label that says less than its group, or that took in what something on the page names: laid out with none written, whichever it was -
-  //  what stood written on the page stays so)
-  if (options.labels !== "kept" && !(kept(done) && allThere(done))) done = await laidAfresh(part, from, { ...options, labels: "kept" }, style);
+  // (a label that says less than its group: laid out with none written, whichever it was - what stood written on the page stays so)
+  if (!kept(done) && options.labels !== "kept") done = await laidAfresh(part, from, { ...options, labels: "kept" }, style);
   if (!sameAtomsHeld(part, drawnModel(done))) throw new LayoutRefused(NOT_ITS_ATOMS, part);
   if (!kept(done)) throw new LayoutRefused(NOT_ITS_CONFIGURATION, part);
   return done;

@@ -2695,11 +2695,6 @@ because of arrows drawn to them.", "1 label was left written, because of a
 mark on it." (tiedTo `staySaid`). A group of which only one atom stays
 drawn - Boc written beside its N - is not counted.
 
-Beside the count of a structure's atoms, the atoms and bonds its arrows,
-orbitals, filled rings and maps name are looked for in what was laid out
-(tiedTo `tiesKept`); where one is gone the structure is laid out once more,
-the labels on the page kept and no other written.
-
 Words near an atom hold nothing: a caption names the structure, by one of
 its atoms, and is kept beside it whichever atoms are written by name - an
 atom a label takes in handing it on to the label's (document
