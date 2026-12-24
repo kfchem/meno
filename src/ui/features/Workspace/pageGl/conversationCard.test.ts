@@ -11,6 +11,8 @@ describe("a conversation's words as the card's blocks", () => {
     expect(spansOf("Use `xtb --opt` now")).toEqual([{ text: "Use " }, { text: "xtb --opt", code: true }, { text: " now" }]);
     expect(spansOf("`a` and `b`")).toEqual([{ text: "a", code: true }, { text: " and " }, { text: "b", code: true }]);
     expect(spansOf("it's a ` alone")).toEqual([{ text: "it's a ` alone" }]);
+    // (as many together at either end as one)
+    expect(spansOf("```CCO``` is ethanol")).toEqual([{ text: "CCO", code: true }, { text: " is ethanol" }]);
     expect(spansOf("")).toEqual([]);
   });
 
@@ -27,6 +29,24 @@ describe("a conversation's words as the card's blocks", () => {
       { kind: "reply", spans: [{ text: "  x = 1", code: true }] },
       { kind: "reply", spans: [{ text: "last" }] },
     ]);
+  });
+
+  it("keeps the columns of a file's lines: in the face whose letters are all as wide, every space where it was, one line close under the other", () => {
+    const rows = ["HETATM   12  CA  GLY A  10       1.560", "  ATOM    1  N   ALA A   1      11.104"];
+    const code = (text: string, gap?: number) => ({ kind: "reply" as const, spans: [{ text, code: true as const }], ...(gap === undefined ? {} : { gap }) });
+    // (between lines of backticks, and without)
+    expect(replyBlocks(`\`\`\`\n${rows.join("\n")}\n\`\`\``)).toEqual<CardBlock[]>([code(rows[0]), code(rows[1], 0)]);
+    expect(replyBlocks(`Two lines:\n${rows.join("\n")}\n\nThat is all.`)).toEqual<CardBlock[]>([{ kind: "reply", spans: [{ text: "Two lines:" }] }, code(rows[0], 0), code(rows[1], 0), { kind: "reply", spans: [{ text: "That is all." }] }]);
+    expect(replyBlocks("C\t1.0\nH\t2.0")).toEqual<CardBlock[]>([code("C       1.0"), code("H       2.0", 0)]);
+    // laid: each line one run in Plex Mono, its spaces and all
+    const laid = cardLayout(replyBlocks(rows.join("\n")), 900);
+    expect(laid.lines.map((l) => l.runs.map((r) => [r.text, r.mono]))).toEqual(rows.map((r) => [[r, true]]));
+    expect(laid.lines[1].y - laid.lines[0].y).toBe(CARD.line);
+  });
+
+  it("shows a line that begins with three backticks and holds more of them, and sets what follows it as ever", () => {
+    expect(replyBlocks("```CCO```\nIt boils at 78 degrees.")).toEqual<CardBlock[]>([{ kind: "reply", spans: [{ text: "CCO", code: true }] }, { kind: "reply", spans: [{ text: "It boils at 78 degrees." }], gap: 0 }]);
+    expect(replyBlocks("```CCO``` is ethanol.")).toEqual<CardBlock[]>([{ kind: "reply", spans: [{ text: "CCO", code: true }, { text: " is ethanol." }] }]);
   });
 
   it("reads \"1)\" as a list marker too, kept as written", () => {
@@ -74,6 +94,9 @@ describe("a conversation's words as the card's blocks", () => {
       { kind: "item", marker: "•", spans: [{ text: "methanol" }] },
       { kind: "note", text: "Talking…" },
     ]);
+    // (a table's row begun is a row from its first letters)
+    const row = (text: string, gap?: number) => ({ kind: "reply" as const, spans: [{ text, code: true as const }], ...(gap === undefined ? {} : { gap }) });
+    expect(cardBlocks([], { running: true, heard: "| A  | 10 |\n| B" }).slice(0, -1)).toEqual<CardBlock[]>([row("| A  | 10 |"), row("| B", 0)]);
     // (its words not running: none)
     expect(cardBlocks([], { heard: "It is" })).toEqual([]);
     const long = Array.from({ length: 400 }, (_, k) => `Line ${k} of what it says.`).join("\n");

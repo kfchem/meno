@@ -24,7 +24,7 @@ describe("a kind's exits, as a list", () => {
       choose: [first("Chosen", "molecules"), rest("The rest", "conformers")],
       "check-structures": [first("Checked", "structures"), rest("Set aside", "structures")],
       stereoisomers: [first("Stereoisomers", "structures"), rest("Set aside", "structures")],
-      descriptors: [first("With descriptors", "structures"), rest("Set aside", "structures")],
+      descriptors: [first("With descriptors", "same"), rest("Set aside", "same")],
       enumerate: [first("Made", "structures"), rest("Aside", "same")],
       chart: [first("Chart", "chart")],
       "energy-diagram": [first("Energy diagram", "chart")],

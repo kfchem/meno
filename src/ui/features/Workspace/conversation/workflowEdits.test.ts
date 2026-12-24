@@ -91,6 +91,28 @@ afterEach(() => {
   useReaders.setState({ state: {}, problem: {} });
 });
 
+describe("a set a step gives, its step wired on", () => {
+  it("is held off the page with what it holds, and never said to be left empty - nor to have lost a row", async () => {
+    // (the filter's first exit holds an ethanol, laid out on the page; the conversation wires it on to a second filter)
+    const p = page();
+    const [kept] = p.exits();
+    const next = p.store.getState().addStep("filter", "meno", 60, 6);
+    const b = p.doc.getState().sets!.find((x) => x.id === kept)!;
+    p.doc.edit("give", (d) => ({
+      ...d,
+      model: { atoms: [...d.model.atoms, ...ethanol().atoms.map((a) => ({ ...a, id: a.id + 50, x: a.x + b.x0, y: a.y + b.y0 }))], bonds: [...d.model.bonds, ...ethanol().bonds.map((x) => ({ ...x, id: x.id + 50, a: x.a + 50, b: x.b + 50 }))] },
+      sets: d.sets!.map((x) => (x.id === kept ? { ...x, members: [{ structure: [51, 52, 53] }] } : x)),
+    }));
+    p.store.getState().settleFrames(p.doc.getState());
+    await p.turn("put", { what: "wire", from: `set:${kept}`, to: `step:${next}` });
+    expect(p.answers()).toMatchObject([{ ok: true }]);
+    const now = p.doc.getState().sets!.find((x) => x.id === kept)!;
+    expect([now.members, now.drawnCollection?.length]).toEqual([[], 1]);
+    expect(p.talking().changes).not.toContain("empty");
+    expect(p.talking().changes).not.toContain("row");
+  });
+});
+
 describe("a conversation reads a workflow's wiring", () => {
   it("gives each step's inputs with the wires into them, its exits' sets, and each set's wires out - those from outside the frame not", () => {
     const p = page();
@@ -202,6 +224,18 @@ describe("a conversation moves a workflow's parts", () => {
     }
     // (fitted round the ethanol it holds, measured: from its atoms' place, with the frame's margin)
     expect([dragged.x0, dragged.y0, dragged.x1, dragged.y1].map((v) => Math.round(v * 1000) / 1000)).toEqual([3.995, -1.4, 10.295, 2.287]);
+  });
+
+  it("moves the only structure of a set out of it: the answer names the set that is empty now and the step that takes it, the card says so", async () => {
+    const p = page();
+    await p.turn("change", { command: "move", ids: ["structure:1"], by: { x: 0, y: 15 } });
+    expect(p.answers()[0]).toMatchObject({ ok: true, answer: { leftSet: [{ id: "structure:1", set: `set:${p.held}` }], emptied: [{ id: `set:${p.held}`, takenBy: [`step:${p.filter}`] }] } });
+    expect(p.doc.getState().wires!.map((w) => w.from.set)).toEqual([p.held, p.far]);
+    expect(p.talking().changes).toBe("Moved a structure out of a set and left it empty, though a step runs on it, as one undo step.");
+    // (moved back into it: its row again, and the step has it)
+    await p.turn("change", { command: "move", ids: ["structure:1"], by: { x: 0, y: -15 } });
+    expect(p.answers()[1]).toMatchObject({ ok: true, answer: { joinedSet: [{ id: "structure:1", set: `set:${p.held}` }] } });
+    expect(p.answers()[1].answer).not.toHaveProperty("emptied");
   });
 
   it("moves a Repeat with the steps it holds and the sets they give, each once", async () => {

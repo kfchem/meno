@@ -1,5 +1,5 @@
 import { vdwRadius } from "../../../../lib/chem/elements";
-import { bestTurn } from "../workflow/sameConformer";
+import { bestTurn } from "../../../../lib/chem/rigidFit";
 
 /**
  * The parts of a structure, largest first (by heavy atoms, then by first

@@ -37,7 +37,7 @@ import { LABEL_CLEARANCE, landingOf } from "./labelsRead";
 import { isMetal, key, METAL_BOND, orderOf, perceive, threeRingTip, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
 import { drawnAcross, extendRingSystem, isMacrocycle, largeRingHolds, MACROCYCLE, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants, roundFromSmall } from "./ringSystem";
 import { bridgeAcross } from "./bridge";
-import { cageFlat, offLatticeBy } from "./cageFlat";
+import { cageFlat, cageRoundRing, onOneSide, offLatticeBy } from "./cageFlat";
 import { bridgesInside, insideBridges, insideDepth, insideExits, insideUnits, mainRingIndex, onMainRings, setInside, type BridgeInside, type HeldExit } from "./bridgeInside";
 import { drawnByClass, ringStood } from "./ringClasses";
 import { longSideChains, longSideChainsLaid } from "./longSideChain";
@@ -52,7 +52,7 @@ import { affineFit, axialOut, cageSides, flatCost, idealPolyhedron, keepsConfigu
 import { bridgedRings, cageCore, isCage, solidSized, WHOLE_SOLID_MOST_ATOMS } from "../chem/perception/cages";
 import { sharesThreeAtoms } from "../chem/perception/rings";
 import { markedInCages } from "../chem/perception/projection/cageMarks";
-import { formFaults, formsView, planarRingIn, seenFormsView, type FormFault, type FormsInfo } from "./cageForms";
+import { formFaults, formsView, LABELS_NEAR, planarRingIn, seenFormsView, type FormFault, type FormsInfo } from "./cageForms";
 import { distinctFlats, openFlatFaults, solidStatesOpen } from "./openSolid";
 import { turnedApart, type JoinedSide, type Seen } from "./joinedCages";
 import { ringShape } from "../chem/perception/projection/ringShape";
@@ -800,20 +800,24 @@ function layoutKinds(input: LayoutInput, sugarsFlat: boolean): { out: Layout2D; 
     }
     let best = out;
     let bestScore = drawingScore(input, mol, out);
+    // (and how `best` was laid out)
+    let way = redo;
     const chosen = mol.systems.flatMap((sys, i) => (!redo.flat.has(i) && !chairs.includes(i) && !ruled.has(i) && !alone(i) && !drawnAsCage(mol, sys) && out.solid.some((s, a) => s && mol.systemOf[a] === i) ? [i] : []));
     if (chosen.length) {
-      const flat = laidOut(input, { ...redo, flat: new Set([...redo.flat, ...chosen]) });
+      const again: Redo = { ...redo, flat: new Set([...redo.flat, ...chosen]) };
+      const flat = laidOut(input, again);
       const score = drawingScore(input, mol, flat.out);
-      if (score < bestScore - 1e-9) [best, bestScore] = [flat.out, score];
+      if (score < bestScore - 1e-9) [best, bestScore, way] = [flat.out, score, again];
     }
     // (only where the flat drawing has a fault a reader cannot miss - an
     // atom on another, bonds crossing: a solid reads better than that, but
     // not than a clean flat drawing, however the measure has them)
     const solids = solidToo.filter((i) => !redo.flat.has(i));
     if (solids.length && drawingFaults(input, mol, best) > 0) {
-      const solid = laidOut(input, { ...redo, solid: new Set(solids) });
+      const again: Redo = { ...redo, solid: new Set(solids) };
+      const solid = laidOut(input, again);
       const score = drawingScore(input, mol, solid.out);
-      if (!misread(input, solid.mol, solid.out).size && score < bestScore - 1e-9) [best, bestScore] = [solid.out, score];
+      if (!misread(input, solid.mol, solid.out).size && score < bestScore - 1e-9) [best, bestScore, way] = [solid.out, score, again];
       wholeToo.push(...solid.wholeToo.filter((i) => !wholeToo.includes(i)));
     }
     // And a cage with rings fused to it drawn as one whole solid, where its
@@ -828,12 +832,56 @@ function layoutKinds(input: LayoutInput, sugarsFlat: boolean): { out: Layout2D; 
     const wholes = [...wholeToo.filter((i) => !redo.flat.has(i)), ...[...redo.flat].filter((i) => redo.alone.has(i))];
     if (wholes.length) {
       const flat = new Set([...redo.flat].filter((i) => !wholes.includes(i)));
-      const whole = laidOut(input, { ...redo, flat, solid: new Set([...redo.solid, ...wholes]), whole: new Set(wholes) });
+      const again: Redo = { ...redo, flat, solid: new Set([...redo.solid, ...wholes]), whole: new Set(wholes) };
+      const whole = laidOut(input, again);
       const score = drawingScore(input, mol, whole.out);
-      if (!misread(input, whole.mol, whole.out).size && score < bestScore - 1e-9) [best, bestScore] = [whole.out, score];
+      if (!misread(input, whole.mol, whole.out).size && score < bestScore - 1e-9) [best, bestScore, way] = [whole.out, score, again];
     }
+    best = solidsOpened(input, mol, best, way, (i) => chairs.includes(i) || alone(i));
     return { out: best, mol, chairs: chairs.length > 0 };
   }
+}
+
+/**
+ * A finished drawing (`drawn`, laid out as `way` says), and each ring system in it drawn as a solid that a reader takes in flat (`readFlat`)
+ * laid flat instead, its centres marked - kept only where, finished, no bond of the system or of what hangs from it crosses another, nothing
+ * there lies on anything else (`faultsWith`: at most labels near each other, and no more of those than the solid has faults), the whole
+ * reads as given, and nothing is gained at fault anywhere. Else the drawing stays as it was: glaucarubinone laid flat has an OH on another.
+ * `held`: the systems never drawn another way here. Asked of the finished drawing, not of the system alone: bielschowskysin's rings lie flat
+ * with nothing at fault, and only the methyl on its dihydrofuran, inside the eight-membered ring, seems to have no room until what hangs
+ * from the rings is laid out. And asked beside the solid, not for a drawing with nothing at fault: with its acetate written AcO, that label
+ * stands near the lactone's O, where the solid has an O on a bond.
+ */
+function solidsOpened(input: LayoutInput, mol: Molecule, drawn: Layout2D, way: Redo, held: (i: number) => boolean): Layout2D {
+  let best = drawn;
+  const opened = new Map<number, SystemLayout>();
+  mol.systems.forEach((sys, i) => {
+    if (held(i) || !askedFlat(mol, sys) || !sys.atoms.some((a) => inPerspective(best, a))) return;
+    const flat = clearFlat(mol, sys);
+    if (!flat) return;
+    const next = laidOut(input, { ...way, opened: new Map([...opened, [i, flat]]) }).out;
+    if (!clearBeside(mol, sys, next, best)) return;
+    if (drawingFaults(input, mol, next) > drawingFaults(input, mol, best)) return;
+    if (misreadCentres(input, next).length || turnedDoubleBonds(input, next).length) return;
+    opened.set(i, flat);
+    best = next;
+  });
+  return best;
+}
+
+/**
+ * Whether a finished flat drawing of a system is one to keep in place of the drawing `best`: no bond of it crossing another, nothing at
+ * fault in it but labels near each other, and no more of those than `best` has faults (`faultsWith`).
+ */
+export function clearBeside(mol: Molecule, sys: RingSystem, flat: Pick<Layout2D, "x" | "y">, best: Pick<Layout2D, "x" | "y">): boolean {
+  const { faults, crossings } = faultsWith(mol, sys, flat);
+  return !crossings && faults.every((f) => f.kind === LABELS_NEAR) && faults.length <= faultsWith(mol, sys, best).faults.length;
+}
+
+/** What is at fault in a finished drawing of a ring system with what hangs from it, and how many of its bonds cross (cageForms `formFaults`). */
+function faultsWith(mol: Molecule, sys: RingSystem, out: Pick<Layout2D, "x" | "y">): ReturnType<typeof formFaults> {
+  const piece = mol.pieces.find((p) => p.includes(sys.atoms[0]))!;
+  return formFaults(mol, piece, new Map(out.x.map((x, a) => [a, { x, y: out.y[a] }])), sys.atoms);
 }
 
 /** Whether an atom of a drawing is of a cage drawn as the solid it is: by the solid alone, or with a mark (`Layout2D.marked`). */
@@ -982,7 +1030,15 @@ const INSIDE_MARGIN = 20;
  * a cage's core would be drawn in perspective with the rest flat onto it.
  */
 /** What is laid out again another way: systems drawn alone, flat, as a solid, as one whole solid; and the sugars flat (`sugarChairs`). */
-type Redo = { alone: Set<number>; flat: Set<number>; solid: Set<number>; whole: Set<number>; sugarsFlat?: boolean };
+type Redo = {
+  alone: Set<number>;
+  flat: Set<number>;
+  solid: Set<number>;
+  whole: Set<number>;
+  sugarsFlat?: boolean;
+  /** The systems laid flat in place of a solid (`readFlat`), each with its flat drawing (`clearFlat`). */
+  opened?: ReadonlyMap<number, SystemLayout>;
+};
 
 type LaidOut = {
   out: Layout2D;
@@ -1150,7 +1206,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       for (const a of sys.atoms) solid[a] = true;
       return;
     }
-    const laid = redo.flat.has(i) ? layoutFlat(mol, sys) : layoutSystem(mol, i, redo.solid.has(i), redo.whole.has(i));
+    const laid = redo.opened?.get(i) ?? (redo.flat.has(i) ? layoutFlat(mol, sys) : layoutSystem(mol, i, redo.solid.has(i), redo.whole.has(i)));
     if (laid.solidToo) solidToo.push(i);
     if (laid.wholeToo) wholeToo.push(i);
     if (laid.rule) {
@@ -2549,6 +2605,20 @@ function cageLaidFlat(mol: Molecule, sys: RingSystem): SystemLayout | null {
   return { pos: laid.pos, depth: laid.depth, marks: laid.marks, ...(laid.facing ? { facing: laid.facing } : {}), solidToo: true };
 }
 
+/**
+ * A cage with a three-membered ring on its one-atom bridge laid flat with that ring clear of the cage (cageFlat.ts `cageRoundRing`) - a
+ * trichothecene's epoxide -, where nothing in it is at fault; null for any other. To be tried as its solid too, as `cageLaidFlat`.
+ */
+function ringLaidClear(mol: Molecule, sys: RingSystem): SystemLayout | null {
+  if (mol.input.cagesAsSolids) return null;
+  const laid = cageRoundRing(mol, sys);
+  if (!laid || laid.crossings || flatCost(mol, sys, laid.pos, undefined, true, true) >= 1) return null;
+  return { pos: laid.pos, marks: laid.marks, solidToo: true };
+}
+
+/** How much a centre that no mark can show weighs among a flat drawing's faults (`flatCost`): as an atom on a bond. */
+const CENTRE_NOT_SHOWN = 5;
+
 /** A ring system laid out flat, as a cage, by its forms, as its whole solid or as its cage in perspective with the rest flat onto it. */
 function usualSystem(mol: Molecule, i: number, asSolid = false, asWhole = false): SystemLayout {
   const sys = mol.systems[i];
@@ -2572,8 +2642,17 @@ function usualSystem(mol: Molecule, i: number, asSolid = false, asWhole = false)
   // in it by depth (openSolid.ts).
   if (solidStatesOpen(mol, sys)) return openFlat(mol, sys);
   const flat = layoutFlat(mol, sys);
+  // (an atom with its four bonds in the system all on one side of it - an epoxide drawn inside the angle of the two ring bonds it stands
+  // on: no mark says which way round it is, and the ring is turned out of that angle where the cage can be opened for it. In a large ring
+  // that is the cage's as drawn alone to do: `cageAsAlone`)
+  const oneSided = onOneSide(mol, sys, flat.pos);
+  if (oneSided.length && !asSolid && !asWhole) {
+    const clear = ringLaidClear(mol, sys);
+    if (clear) return clear;
+  }
+  const unshown = cageBlock(mol, i) ? 0 : oneSided.filter((a) => mol.tetra.has(a)).length;
   // (the room the system's bonds out of it have counted: a flat drawing that leaves a substituent none is not one without a fault)
-  const flatFaults = flatCost(mol, sys, flat.pos, flat.depth, true);
+  const flatFaults = flatCost(mol, sys, flat.pos, flat.depth, true) + CENTRE_NOT_SHOWN * unshown;
   // (and not where its bonds are only a little uneven and a bond or two
   // passes behind another where a bridge crosses a ring - no atom on
   // another or on a bond, no bond crossing one in front of it: how morphine
@@ -2834,9 +2913,48 @@ function keepsDoubleBonds(mol: Molecule, pos: ReadonlyMap<number, Point>): boole
 function openFlat(mol: Molecule, sys: RingSystem): SystemLayout {
   const tried: Map<number, Point>[] = [];
   const laid = layoutFlat(mol, sys, undefined, tried);
+  const clear = onOneSide(mol, sys, laid.pos).length ? ringLaidClear(mol, sys) : null;
+  if (clear) return { pos: clear.pos };
   if (laid.hints || laid.exits) return laid;
   const flats = distinctFlats([laid.pos, ...tried], sys.atoms);
   return flats.length > 1 ? { pos: flats[0], flats } : { pos: laid.pos };
+}
+
+/**
+ * The atoms from which a ring has no shape a reader knows by sight. A ring of five is an envelope, one of six a chair or a boat, one of
+ * seven a chair, and a cage of such rings is read in space by them, its centres by where their bonds stand. A ring of eight or more has
+ * several shapes and none that is its own: drawn in space, nothing in it says which bond comes forward.
+ */
+const UNFAMILIAR_RING = 8;
+
+/**
+ * Whether a system is one a reader takes in flat, not as a solid: with a ring of `UNFAMILIAR_RING` atoms or more in it, or with a ring
+ * fused by a side beside its cage (cageSeen `ringsFusedOn`). A cage alone - camphor, cocaine, adamantane, whatever hangs from it - is one
+ * shape, known as a whole, as is one whose rings all share more than a side with the rest (aconitine); with rings fused on beside it, it is
+ * part of a skeleton whose other rings are read flat, and seen in space each of them is seen from a side.
+ */
+function readFlat(mol: Molecule, sys: RingSystem): boolean {
+  const rings = sys.rings.map((r) => mol.rings[r]);
+  return rings.some((r) => r.length >= UNFAMILIAR_RING) || ringsFusedOn(rings).length > 0;
+}
+
+/**
+ * Whether a system drawn as a solid is asked for its flat drawing at all (`solidsOpened`): one a reader takes in flat (`readFlat`), with a
+ * stereocentre given in it, and not one drawn as a cage (`drawnAsCage`), its every ring bridged - that one is left in space however clear
+ * its flat drawing would be.
+ */
+export function askedFlat(mol: Molecule, sys: RingSystem): boolean {
+  return !mol.input.cagesAsSolids && !drawnAsCage(mol, sys) && readFlat(mol, sys) && sys.atoms.some((a) => mol.tetra.has(a));
+}
+
+/**
+ * The first flat drawing (`openFlat`) of a system with nothing at fault and no bond crossing another; null where it has none. The room
+ * its bonds out of it have is not asked here: the finished drawing says (`solidsOpened`).
+ */
+function clearFlat(mol: Molecule, sys: RingSystem): SystemLayout | null {
+  const { flats, ...laid } = openFlat(mol, sys);
+  const pos = (flats ?? [laid.pos]).find((f) => flatCost(mol, sys, f, undefined, false, true) < 1);
+  return pos ? { ...laid, pos } : null;
 }
 
 export function layoutFlat(given: Molecule, sys: RingSystem, variant?: number, tried?: Map<number, Point>[]): SystemLayout {

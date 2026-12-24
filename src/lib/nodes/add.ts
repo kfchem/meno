@@ -11,7 +11,7 @@
  */
 import { geometryKey, type By, type Entry, type Property, type PropertyPart } from "../entry";
 import { convert, sameDimension, type Unit } from "../units";
-import { entries as count, numberIn, setAside, tally, unitLabel, unreadable, workedOutAs, type NodeOutcome } from "./base";
+import { entries as count, numberIn, setAside, tally, unitLabel, unreadable, workedOutAs, type NodeOutcome, propertyWords } from "./base";
 
 /** A number given besides the entries' own values (a *Number*'s): no geometry, a temperature where it is of one. */
 export type GivenPart = { name: string; value: number; unit: Unit | "none"; by?: By; kelvin?: number };
@@ -69,7 +69,7 @@ export function add(entries: readonly Entry[], options: AddOptions): NodeOutcome
     const odd = given.find((g) => !convertible(g.unit, unit));
     if (odd) return { ok: false, said: `${odd.name} is in ${unitLabel(odd.unit)}, which does not convert to ${unitLabel(unit)}` };
   }
-  const shown = [...names, ...given.map((g) => g.name)].join(" + ");
+  const shown = [...names.map(propertyWords), ...given.map((g) => g.name)].join(" + ");
   const said = `${done.length} of ${count(entries.length)} given ${as} = ${shown}${rest.length ? ` · rest ${rest.length} (${tally(rest)})` : ""}`;
   return { ok: true, exits: { done, rest }, said };
 }
@@ -91,8 +91,8 @@ function sumOf(e: Entry, names: readonly string[], given: readonly GivenPart[], 
     const p = e.properties[name];
     const v = numberIn(e, name, unit);
     if ("why" in v) return v.why;
-    if (!p!.at?.geometry) return `its ${name} is of no geometry: only values of its own geometry are summed`;
-    if (p!.at.geometry !== geometry) return `its ${name} was worked out at another geometry than its own`;
+    if (!p!.at?.geometry) return `its ${propertyWords(name)} is of no geometry: only values of its own geometry are summed`;
+    if (p!.at.geometry !== geometry) return `its ${propertyWords(name)} was worked out at another geometry than its own`;
     sum += v.value;
     parts.push({ property: name, value: p!.value as number, unit: p!.unit, at: p!.at, ...(p!.by ? { by: p!.by } : {}) });
   }
@@ -107,10 +107,10 @@ function sumOf(e: Entry, names: readonly string[], given: readonly GivenPart[], 
     ...given.flatMap((g) => (g.kelvin != null ? [{ name: g.name, k: g.kelvin }] : [])),
   ];
   const otherK = kelvins.find((x) => x.k !== kelvins[0].k);
-  if (otherK) return `its parts are of different temperatures: ${kelvins[0].name} at ${kelvins[0].k} K and ${otherK.name} at ${otherK.k} K`;
+  if (otherK) return `its parts are of different temperatures: ${propertyWords(kelvins[0].name)} at ${kelvins[0].k} K and ${propertyWords(otherK.name)} at ${otherK.k} K`;
   const atms = parts.flatMap((p) => (p.at?.atm != null ? [{ name: p.property, a: p.at.atm }] : []));
   const otherA = atms.find((x) => x.a !== atms[0].a);
-  if (otherA) return `its parts are of different pressures: ${atms[0].name} at ${atms[0].a} atm and ${otherA.name} at ${otherA.a} atm`;
+  if (otherA) return `its parts are of different pressures: ${propertyWords(atms[0].name)} at ${atms[0].a} atm and ${propertyWords(otherA.name)} at ${otherA.a} atm`;
   // (the solvent the parts say, where all that say one say the same; where two differ - a single point in one, a correction in the gas phase - none: each part keeps its own)
   const solvents = [...new Set(parts.flatMap((p) => (p.at?.solvent != null ? [p.at.solvent] : [])))];
   const solvent = solvents.length === 1 ? solvents[0] : undefined;

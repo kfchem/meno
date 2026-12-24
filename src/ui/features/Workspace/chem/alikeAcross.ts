@@ -18,7 +18,7 @@ import type { Arrow, Model, Plus } from "../store/types";
 import { mapShows, mapStanding, reactionOf } from "./atomMap";
 import { readAs, wedgesExchanged } from "./drawing";
 import { nextFree } from "./engineLayout";
-import { heldInDepth, middleOf, nearestWay, placesAfter, relayoutTurned } from "./wayRound";
+import { heldInDepth, middleOf, nearestWay, placesAfter, relayoutTurned, whereItLay } from "./wayRound";
 
 type Pt = { x: number; y: number };
 
@@ -181,8 +181,8 @@ export type Laid = { part: Model; done: { part: Model; change: Relayout } | null
  * that arrow it shares most with - as that one lies now, set itself where a step before made it. A structure not laid out stays as it
  * is, and is followed as it is on the page (`page`), as is one not asked about. Left as laid out, and said (`notAlike`): one whose
  * mapped atoms with that structure are fewer than three not in one line; one that holds a ring system in perspective, where it would be
- * turned. One with no way round of its own - an atom, atoms in a line - or no atom mapped by any step, left as laid out, nothing said.
- * The edits of each (`changes`, by `laid`; none for one not laid out).
+ * turned: as it lies, or as it would lie once turned (`heldInDepth`). One with no way round of its own - an atom, atoms in a line - or no
+ * atom mapped by any step, left as laid out, nothing said. The edits of each (`changes`, by `laid`; none for one not laid out).
  */
 export function drawnAlike(steps: readonly MappedStep[], laid: readonly Laid[], page: Model): { changes: (Relayout | null)[]; notAlike: { said: string; atoms: number[] } | null } {
   const pieceOf = new Map<number, number>();
@@ -220,13 +220,14 @@ export function drawnAlike(steps: readonly MappedStep[], laid: readonly Laid[], 
       }
       const way = nearestWay(there, at, pairs, true);
       if (way.angle === 0 && !way.over) continue;
-      if (heldInDepth(done.part, changes[i]!)) {
+      const over = way.over ? relayoutTurnedOver(done.part, changes[i]!) : changes[i]!;
+      const turned = way.angle ? relayoutTurned(done.part, over, way.angle) : over;
+      if (heldInDepth(done.part, changes[i]!) || heldInDepth(done.part, turned)) {
         said.add(ALIKE_NOT_TURNED);
         for (const id of at.keys()) about.add(id);
         continue;
       }
-      const over = way.over ? relayoutTurnedOver(done.part, changes[i]!) : changes[i]!;
-      changes[i] = way.angle ? relayoutTurned(done.part, over, way.angle) : over;
+      changes[i] = whereItLay(done.part, turned);
     }
   }
   return { changes, notAlike: said.size ? { said: [...said].join(" "), atoms: [...about] } : null };

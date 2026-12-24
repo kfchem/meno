@@ -32,26 +32,29 @@ export const entries = (n: number) => `${n} ${n === 1 ? "entry" : "entries"}`;
 /** "1 group", "3 groups". */
 export const groups = (n: number) => `${n} ${n === 1 ? "group" : "groups"}`;
 
+/** A property's name as a card and a reason say it: in words where its name is a key of the files. */
+export const propertyWords = (name: string): string => (name === "thermo.g-correction" ? "thermal correction to G" : name);
+
 /** A property of an entry as a number in `unit`, or why it cannot be read as one: it is not there, it was not worked out, it is no number - or none finite - or its unit is of another dimension. */
 export function numberIn(e: Entry, name: string, unit: Unit | "none"): { value: number } | { why: string } {
   const p = e.properties[name];
   const why = unreadable(p, name);
   if (why) return { why };
-  if (typeof p!.value !== "number") return { why: `its ${name} is not a number` };
+  if (typeof p!.value !== "number") return { why: `its ${propertyWords(name)} is not a number` };
   // (not a number to compare or add: NaN, or an infinity, as a plugin may write one)
-  if (!Number.isFinite(p!.value)) return { why: `its ${name} is not a finite number` };
+  if (!Number.isFinite(p!.value)) return { why: `its ${propertyWords(name)} is not a finite number` };
   if (p!.unit === "none" || unit === "none") {
-    if (p!.unit !== unit) return { why: `its ${name} is in ${unitLabel(p!.unit)}, not ${unitLabel(unit)}` };
+    if (p!.unit !== unit) return { why: `its ${propertyWords(name)} is in ${unitLabel(p!.unit)}, not ${unitLabel(unit)}` };
     return { value: p!.value };
   }
-  if (!sameDimension(p!.unit, unit)) return { why: `its ${name} is in ${unitLabel(p!.unit)}, which does not convert to ${unitLabel(unit)}` };
+  if (!sameDimension(p!.unit, unit)) return { why: `its ${propertyWords(name)} is in ${unitLabel(p!.unit)}, which does not convert to ${unitLabel(unit)}` };
   return { value: convert(p!.value, p!.unit, unit) };
 }
 
 /** Why a property cannot be read at all - not there, or not worked out - else nothing. */
 export function unreadable(p: Property | undefined, name: string): string | null {
-  if (!p) return `it has no ${name}`;
-  if (p.status !== "computed") return "failed" in p.status ? `its ${name} failed: ${p.status.failed}` : `its ${name} does not apply: ${p.status.notApplicable}`;
+  if (!p) return `it has no ${propertyWords(name)}`;
+  if (p.status !== "computed") return "failed" in p.status ? `its ${propertyWords(name)} failed: ${p.status.failed}` : `its ${propertyWords(name)} does not apply: ${p.status.notApplicable}`;
   return null;
 }
 

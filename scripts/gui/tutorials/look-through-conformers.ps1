@@ -38,7 +38,7 @@ Wait-NoNotice -FirstSec 8
 Step open-quick-add DoubleClick -At (Point $at[0] $at[1])
 Step type-smiles Type -Text "CCCCC"
 Step put-down Key -Text "Enter"
-# (the first time, the chemistry plugin starts - "Starting RDKit…" at the lower right - before the structure is put down:
+# (the first time, the chemistry plugin starts - "Starting RDKit..." at the lower right - before the structure is put down:
 # waited for, up to five minutes, until that note has been gone a while)
 function Test-Starting {
     foreach ($role in "Button", "StaticText") { if ((Get-MenoPartsLike -Role $role -Like "Starting RDKit*").Count) { return $true } }

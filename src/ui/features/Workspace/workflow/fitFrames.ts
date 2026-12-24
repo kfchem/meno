@@ -27,6 +27,7 @@ import { moveMolecules3d, type WorkspaceDocument } from "../document";
 import type { Atom, Bond, Model, Molecule3D, PictureItem, SetSized, WorkflowSet } from "../store/types";
 import type { Side } from "../pageGl/hits";
 import { drawnBox } from "../../../../utils/importers";
+import { movedBy } from "../utils/renumbered";
 import { cornersOf } from "../utils/selection";
 import { cardRect } from "../pageGl/conversationCard";
 import { drawnIn, inside, recordNumber, structuresOf, setMembers, type Frame } from "./entries";
@@ -473,19 +474,8 @@ export function easedOut(box: Frame, frame: Frame, others: readonly Frame[] = []
   return clear ?? moves[0];
 }
 
-/** A structure's atoms moved by (dx, dy), with the marks put by hand that go with them. */
-function structureMoved(doc: WorkspaceDocument, ids: readonly number[], dx: number, dy: number): WorkspaceDocument {
-  const own = new Set(ids);
-  const at = <P extends { x: number; y: number } | undefined>(p: P): P => (p ? { ...p, x: p.x + dx, y: p.y + dy } : p);
-  return {
-    ...doc,
-    model: {
-      ...doc.model,
-      atoms: doc.model.atoms.map((a) => (own.has(a.id) ? { ...a, x: a.x + dx, y: a.y + dy, ...(a.chargeAt ? { chargeAt: at(a.chargeAt) } : {}), ...(a.stereoAt ? { stereoAt: at(a.stereoAt) } : {}) } : a)),
-      bonds: doc.model.bonds.map((b) => (b.stereoAt && own.has(b.a) && own.has(b.b) ? { ...b, stereoAt: at(b.stereoAt) } : b)),
-    },
-  };
-}
+/** A structure's atoms moved by (dx, dy). */
+const structureMoved = (doc: WorkspaceDocument, ids: readonly number[], dx: number, dy: number): WorkspaceDocument => ({ ...doc, model: movedBy(doc.model, dx, dy, new Set(ids)) });
 
 /** What a set holds, whichever: not a thing for no set - atoms (of structures), molecules and pictures, by id. */
 function heldBySets(doc: WorkspaceDocument) {

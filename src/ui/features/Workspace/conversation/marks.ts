@@ -28,11 +28,12 @@ import { DRAFT_ORBITAL, freeOrbitalBox, newOrbital, orbitalPut, type OrbitalPut 
 import { freePlace, labelBoxes, labelledPart } from "../utils/freePlace";
 import { refPageOf, updateLink as linkUpdated, type LinkPatch } from "../utils/relations";
 import { drawnStructureBox, tiedCaptionOf } from "../utils/tiedCaptions";
-import { clearSpot, frameOf, makeSet, NO_ROOM, planSet, SET_WHAT, taken, type Changed, type Lit, type PageCalls, type Planned, type SetPlan } from "./change";
-import { no, notThere, outOfRoom, seenRelations, withArrowsGone } from "./deleteMoveTurn";
-import { inScope, placingFrameOf, seenId, structureHolding, wordsSeen, type InScope, type Scope } from "./scope";
+import { atomSaid, bondSaid, clearSpot, frameOf, makeSet, no, NO_ROOM, onPdf, pdfsCover, planSet, SET_EXAMPLE, SET_WHAT, taken, type Changed, type Lit, type PageCalls, type Planned, type SetPlan } from "./change";
+import { notThere, outOfRoom, seenRelations, withArrowsGone } from "./deleteMoveTurn";
+import { asSentence, theSaid } from "./said";
+import { inScope, NOT_A_NAME, placingFrameOf, seenId, structureHolding, wordsSeen, type InScope, type Scope } from "./scope";
 import { arrowFormSaid, laidRelations, NO_SUCH, relationMiddle, relationSaid, structureRead, wordsColour, type View3D } from "./tools";
-import { makeView3d, planView3d, VIEW_KEYS, type View3DPlan, type ViewKey } from "./view3d";
+import { makeView3d, planView3d, VIEW_EXAMPLES, VIEW_KEYS, type View3DPlan, type ViewKey } from "./view3d";
 
 const LINK_EXAMPLE = '{"what": "arrow between atoms", "from": "atom:3", "to": "atom:11"}';
 const PUSH_EXAMPLE = '{"what": "electron arrow", "from": "bond:7", "to": "atom:3"}';
@@ -70,7 +71,7 @@ type End = { end: Ref } | { refused: Planned<never> };
 function linkEnd(page: WorkspaceDocument, s: InScope, v: unknown): End {
   const name = str(v);
   const read = readRef(name);
-  if ("problem" in read) return { refused: no("Not a name", read.problem, LINK_EXAMPLE) };
+  if ("problem" in read) return { refused: no(NOT_A_NAME, asSentence(read.problem), LINK_EXAMPLE) };
   const r = read.ref;
   if (!("atom" in r)) return { refused: no("An arrow between atoms ends on atoms", `Name an atom, or the H's written in its label, as atom:12/h - not ${name.slice(0, 40)}`, LINK_EXAMPLE) };
   const holding = structureHolding(s, r.atom);
@@ -87,7 +88,7 @@ function linkEnd(page: WorkspaceDocument, s: InScope, v: unknown): End {
 function pushEnd(page: WorkspaceDocument, s: InScope, v: unknown): End {
   const name = str(v);
   const read = readRef(name);
-  if ("problem" in read) return { refused: no("Not a name", read.problem, PUSH_EXAMPLE) };
+  if ("problem" in read) return { refused: no(NOT_A_NAME, asSentence(read.problem), PUSH_EXAMPLE) };
   const r = read.ref;
   if (!(("atom" in r && !r.h) || "bond" in r || "gap" in r)) return { refused: no("An electron arrow goes from and to an atom, a bond or the gap between two atoms", `Name one, as atom:12, bond:7 or gap:3-9 - not ${name.slice(0, 40)}`, PUSH_EXAMPLE) };
   const atoms = refAtoms(r, refPageOf(page.model));
@@ -231,10 +232,11 @@ function drawnBoxes(d: WorkspaceDocument): Box[] {
   for (const c of d.captions ?? []) out.push(captionBox(c, opts));
   // (the arrows between atoms and electron arrows, along their curves)
   for (const pts of laidRelations(d).values()) for (const q of pts) out.push({ x0: q.x - pad, y0: q.y - pad, x1: q.x + pad, y1: q.y + pad });
-  // (and what else lies there - a sheet, a picture, a step, a molecule in 3D - by where it stands, as a thing put down is kept clear of it)
+  // (and what else lies there - a sheet, a picture, a step, a molecule in 3D - by where it stands, as a thing put down is kept clear of it; a PDF by all it covers)
   const m = 1.5;
   const drawn = new Set<object>([...d.model.atoms, ...d.arrows, ...d.pluses, ...(d.captions ?? [])]);
   for (const q of taken(d)) if (!drawn.has(q)) out.push({ x0: q.x - m, y0: q.y - m, x1: q.x + m, y1: q.y + m });
+  out.push(...pdfsCover(d));
   return out;
 }
 
@@ -276,7 +278,10 @@ export function planWords(page: WorkspaceDocument, scope: Scope, args: Record<st
     const side = place === "over" ? up : -up;
     const others = (page.captions ?? []).map((c) => ({ ...c, ...halves(wordsSet(c, opts, set)) }));
     const at = captionPlace({ x: a.x + nx * side * 1e-3, y: a.y + ny * side * 1e-3 }, half, [a], opts.fontPx, others);
-    if (at.arrow !== id) return no("There is no room by that arrow for those words", "Put them at a place instead", WORDS_EXAMPLE);
+    // (nor on a PDF, the words or the arrow, drawn as long as they need)
+    const drawn = arrowPoints(arrowsDrawn({ ...page, captions: [...(page.captions ?? []), { id: -1, text, x: at.x, y: at.y, arrow: id }] }).find((x) => x.id === id)!);
+    const line = { x0: Math.min(...drawn.map((q) => q.x)), x1: Math.max(...drawn.map((q) => q.x)), y0: Math.min(...drawn.map((q) => q.y)), y1: Math.max(...drawn.map((q) => q.y)) };
+    if (at.arrow !== id || onPdf(page, box(at.x, at.y)) || onPdf(page, line)) return no("There is no room by that arrow for those words", "Put them at a place instead", WORDS_EXAMPLE);
     if (!inside(at.x, at.y)) return { ok: false, why: NO_ROOM };
     return { ok: true, plan: { text, x: at.x, y: at.y, arrow: id } };
   }
@@ -298,7 +303,7 @@ export function planWords(page: WorkspaceDocument, scope: Scope, args: Record<st
     const b = drawnStructureBox(page.model, new Set(s.structureAtoms.get(holding)!), page.style);
     if (!b) return notThere(name.slice(0, 60), '{"what": "words", "text": "crude", "of": "structure:12"}');
     const at = { x: (b.x0 + b.x1) / 2, y: b.y0 - opts.fontPx };
-    if (!inside(at.x, at.y)) return { ok: false, why: NO_ROOM };
+    if (!inside(at.x, at.y) || onPdf(page, box(at.x, at.y))) return { ok: false, why: NO_ROOM };
     return { ok: true, plan: { text, ...at, of: holding } };
   }
   if (place === "at") {
@@ -316,10 +321,19 @@ export function planWords(page: WorkspaceDocument, scope: Scope, args: Record<st
     const step = NOMINAL_BOND_LENGTH / 6;
     const gap = NOMINAL_BOND_LENGTH / 12;
     const foot = { x0: -half.w, y0: -half.h, x1: half.w, y1: half.h };
-    const p = freePlace(there, foot, { x, y }, step, gap, 30);
-    const b = box(p.x, p.y);
-    const clear = there.every((o) => o.x1 <= b.x0 - gap || o.x0 >= b.x1 + gap || o.y1 <= b.y0 - gap || o.y0 >= b.y1 + gap);
-    if (!clear || !inside(p.x, p.y)) return { ok: false, why: NO_ROOM };
+    const clear = (p: { x: number; y: number }) => {
+      const b = box(p.x, p.y);
+      return inside(p.x, p.y) && there.every((o) => o.x1 <= b.x0 - gap || o.x0 >= b.x1 + gap || o.y1 <= b.y0 - gap || o.y0 >= b.y1 + gap);
+    };
+    // (looked for about the place; where that lies well inside a page of a PDF, about the points just off its four sides too)
+    const off = pdfsCover(page).flatMap((o) =>
+      x > o.x0 && x < o.x1 && y > o.y0 && y < o.y1
+        ? [{ x: o.x1 + gap + half.w, y }, { x: o.x0 - gap - half.w, y }, { x, y: o.y0 - gap - half.h }, { x, y: o.y1 + gap + half.h }]
+        : [],
+    );
+    const far = (p: { x: number; y: number }) => Math.hypot(p.x - x, p.y - y);
+    const p = [{ x, y }, ...off].map((q) => freePlace(there, foot, q, step, gap, 30)).filter(clear).sort((a, b) => far(a) - far(b))[0];
+    if (!p) return { ok: false, why: NO_ROOM };
     return { ok: true, plan: { text, x: p.x, y: p.y } };
   }
   const spot = clearSpot(page, frameOf(page, scope), 2 * half.w, 2 * half.h);
@@ -363,14 +377,14 @@ export function planNumber(page: WorkspaceDocument, scope: Scope, args: Record<s
   const from = typeof args.from === "number" ? args.from : numberedFrom(page, arrows);
   const after = compoundsNumbered(page, arrows, from);
   if (after === page) return no("The compounds are numbered so already: nothing was changed", "", NUMBER_EXAMPLE);
-  // (each number that comes or changes on a structure in the frame, and itself in it: nothing written past the frame)
+  // (each number that comes or changes on a structure in the frame, and itself in it: nothing written past the frame, nor on a PDF)
   const frame = wordsFrame(scope);
   const { opts } = sizesOf(page);
   for (const c of after.captions ?? []) {
     const was = page.captions?.find((x) => x.id === c.id);
     if (was && was.text === c.text) continue;
     if (c.of && "atom" in c.of && structureHolding(s, c.of.atom) === undefined) return no("That scheme reaches past the frame: nothing was numbered", "Ask the person to make the frame larger, or to number it themselves", NUMBER_EXAMPLE);
-    if (frame && !within(captionBox(c, opts), frame)) return { ok: false, why: NO_ROOM };
+    if ((frame && !within(captionBox(c, opts), frame)) || onPdf(page, captionBox(c, opts))) return { ok: false, why: NO_ROOM };
   }
   return { ok: true, plan: { arrows, from } };
 }
@@ -455,15 +469,22 @@ type Named =
 
 const KIND_SAID: Record<Named["kind"], string> = { atom: "an atom", bond: "a bond", structure: "a structure", arrow: "a reaction arrow", relation: "an arrow", caption: "words" };
 
+/** The thing a mark is set on, as a refusal says it to the person: an atom or a bond by what is drawn there, any other by its kind. */
+function namedSaid(page: WorkspaceDocument, n: Named): string {
+  const atom = n.kind === "atom" ? page.model.atoms.find((a) => a.id === n.id) : undefined;
+  const bond = n.kind === "bond" ? page.model.bonds.find((b) => b.id === n.id) : undefined;
+  return atom ? atomSaid(atom) : bond ? bondSaid(page.model, bond) : theSaid(n.kind);
+}
+
 /** A name read as a mark is set on it, in scope - or why not, as every tool answers a name not there. */
 function namedIn(page: WorkspaceDocument, s: InScope, name: string, example: string): Named | { refused: Planned<never> } {
   const read = readRef(name);
-  if ("problem" in read) return { refused: no("Not a name", read.problem, example) };
+  if ("problem" in read) return { refused: no(NOT_A_NAME, asSentence(read.problem), example) };
   const r = read.ref;
   // (as set answers any name not there: the same words, whatever it is)
   const gone = { refused: { ok: false as const, why: NO_SUCH } };
   if ("atom" in r) {
-    if (r.h) return { refused: no(`${name.slice(0, 40)} names the H's written in a label`, `Set it on the atom, ${refText({ atom: r.atom })}`, example) };
+    if (r.h) return { refused: no("The H's written in a label are set with their atom", `Set it on ${refText({ atom: r.atom })}`, example) };
     return structureHolding(s, r.atom) === undefined ? gone : { kind: "atom", id: r.atom };
   }
   if ("bond" in r) {
@@ -511,7 +532,7 @@ export function planMark(page: WorkspaceDocument, scope: Scope, args: Record<str
   const n = namedIn(page, s, name, example);
   if ("refused" in n) return n.refused;
   const wrong = () => no<never>(`"${key}" is set on ${MARK_ON[key]}, not on ${n.kind === "relation" && n.relation.kind === "orbital" ? "an orbital" : KIND_SAID[n.kind]}`, "Name one as read gives it", example);
-  const already = { ok: false as const, why: `${name.slice(0, 60)} is so already: nothing was changed` };
+  const already = { ok: false as const, why: `${asSentence(namedSaid(page, n))} ${n.kind === "caption" ? "are" : "is"} so already: nothing was changed` };
   if (key === "colour" || key === "highlight") {
     const v = str(args[key]).trim().toLowerCase();
     if (v !== "none" && !COLOUR.test(v)) return no(`A colour is given as #rrggbb, or "none"`, `Not ${str(args[key]).slice(0, 20)}`, example);
@@ -636,6 +657,9 @@ export function makeMark(d: () => WorkspaceDocument, calls: PageCalls, p: MarkPl
   }
 }
 
+/** A call that works for each key `set` takes: what a refusal about it ends with (conversation/table gives them too). */
+export const SET_EXAMPLES: Readonly<Record<string, string>> = { ...SET_EXAMPLE, ...MARK_EXAMPLES, ...VIEW_EXAMPLES };
+
 /** Every key `set` takes, the atom's, bond's and step's first, then a mark's and a molecule in 3D's: what "set one thing at a time" names. */
 export const SET_KEYS = [...Object.keys(SET_WHAT), ...MARK_KEYS, ...VIEW_KEYS];
 
@@ -648,10 +672,10 @@ export type AnySetPlan = SetPlan | { what: "mark"; mark: MarkPlan } | { what: "3
  */
 export function planAnySet(page: WorkspaceDocument, scope: Scope, args: Record<string, unknown>, view?: View3D): Planned<AnySetPlan> {
   const asked = readRef(String(args.id));
-  if ("problem" in asked) return { ok: false, why: `Not a name: ${asked.problem}` };
-  if (args.value !== undefined && args.measure === undefined) return { ok: false, why: 'Only a measurement is set to a value: give its atoms with it, {"command": "set", "id": "molecule:3", "measure": [1, 2], "value": 1.5}' };
   const keys = SET_KEYS.filter((k) => args[k] !== undefined);
-  if (keys.length !== 1) return { ok: false, why: `Set one thing at a time, one of ${SET_KEYS.map((k) => `"${k}"`).join(", ")}: {"command": "set", "id": "bond:7", "order": "double"}` };
+  if ("problem" in asked) return no(NOT_A_NAME, asSentence(asked.problem), SET_EXAMPLES[keys[0] ?? "order"]);
+  if (args.value !== undefined && args.measure === undefined) return { ok: false, why: 'Only a measurement is set to a value: give its atoms with it, {"command": "set", "id": "molecule:3", "measure": [1, 2], "value": 1.5}' };
+  if (keys.length !== 1) return { ok: false, why: `Set one thing at a time, one of ${SET_KEYS.map((k) => `"${k}"`).join(", ")}: ${SET_EXAMPLE.order}` };
   const key = keys[0];
   if ((VIEW_KEYS as readonly string[]).includes(key)) {
     const planned = planView3d(page, scope, asked.ref, args, key as ViewKey, view);

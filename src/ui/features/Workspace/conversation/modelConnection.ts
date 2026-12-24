@@ -11,6 +11,7 @@ import type { PythonPlugin } from "../../../../lib/calc/catalog";
 import { askToConnect, useNetwork, type ConsentRequest } from "../../../../lib/net/network";
 import { stopWorker, workerOf, workerRunning, type PluginWorker } from "../../../../lib/plugins/process";
 import { roleOptionsRole } from "../../../../lib/plugins/roles";
+import { ChemTimeout } from "../../../../lib/roles/client";
 import { valuesOf, type OptionValues } from "../../../../lib/options";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import type { Connection, ModelReply, ModelRequest } from "./turn";
@@ -26,9 +27,14 @@ export const MODEL_ROLE = "language-model" as const;
  * How long a model may take to answer - whole, or, where its plugin sends
  * its words as they come, from the last of them: 10 minutes, as long as a
  * model service's own SDK waits for one request by default. A plugin gives
- * up within it, in words.
+ * up within it, in words. Not shorter from one part of its words to the
+ * next: a model may think as long between two of them, and a plugin need
+ * not say meanwhile that the reply is still coming.
  */
 export const REPLY_MS = 600_000;
+
+/** Said once a model has said nothing for `REPLY_MS`, after what became of the reply (./turn). */
+export const silentSaid = (plugin: string) => `${plugin} said nothing for ${REPLY_MS / 60_000} minutes, so Meno stopped waiting. What was done before that is kept: send a message to go on.`;
 
 /** The most a model's words may be: as much as a conversation keeps of one (./saved). */
 const MOST_TEXT = 1_000_000;
@@ -116,7 +122,7 @@ function unlessStopped<T>(wait: Promise<T>, signal: AbortSignal, why: () => stri
  */
 export function modelConnection(p: PythonPlugin, steps: ModelSteps = MENO_STEPS): Connection {
   const hosts = p.roleHosts?.[MODEL_ROLE] ?? [];
-  // (how the request of this connection's under way is stopped: given up, before it goes out; after, its worker stopped - none, nothing to stop)
+  // (how the request of this connection's under way is stopped: given up, before it goes out; after, its request let go of - none, nothing to stop)
   let stopIt: ((why: string) => void) | null = null;
   const ready = async (signal: AbortSignal): Promise<PluginWorker | null> => {
     const purpose = modelPurpose(p.id, hosts);
@@ -141,17 +147,21 @@ export function modelConnection(p: PythonPlugin, steps: ModelSteps = MENO_STEPS)
       try {
         const worker = await unlessStopped(ready(end.signal), end.signal, () => stopped);
         if (!worker || end.signal.aborted) throw new Error(stopped);
-        stopIt = (why) => void steps.stop(p.id, why);
         went?.();
         // (`stream`: its words may be sent as they come, each part a line of its own - docs/PLUGINS.md, *converse*)
-        const raw = await worker.chem.request("converse", { told: request.told, said: request.said, tools: request.tools, options: steps.options(p), stream: true }, REPLY_MS, heard);
+        const raw = await worker.chem.request("converse", { told: request.told, said: request.said, tools: request.tools, options: steps.options(p), stream: true }, { ms: REPLY_MS, signal: end.signal }, heard);
         return replyOf(raw);
+      } catch (e) {
+        if (end.signal.aborted) throw new Error(stopped);
+        throw e instanceof ChemTimeout ? new Error(silentSaid(p.name)) : e;
       } finally {
         stopIt = null;
       }
     },
     // (a request not gone out yet is given up at once: its question goes, a worker starting is left to start, for the next. A reply is
-    //  ended where it is: its worker stopped - its request failing at once - and started afresh for the next)
+    //  ended where it is, by letting go of its request: it fails at once, the worker on it is stopped as taken back - its network task
+    //  then ends as stopped by the person, no failure - and started afresh for what waits: another conversation's request, waiting
+    //  behind it, is still answered)
     stop(why: string) {
       stopIt?.(why);
     },

@@ -30,9 +30,9 @@ import type { PictureToAdd } from "./ui/features/Workspace/store/types";
 import { textTakerOf, type OpenedText } from "./ui/views/texts";
 import type { Action, State, TabInstance } from "./lib/core";
 import type { DocumentStore } from "./lib/doc";
-import { IS_MAC, keepClipboard, keepPageUnselected, keepSystemMenuShut, openIntent, undoIntent } from "./lib/doc/shortcuts";
+import { IS_MAC, keepClipboard, keepPageUnselected, keepSystemMenuShut, undoIntent } from "./lib/doc/shortcuts";
 import { anyUnsavedTab, tellUnsavedWork } from "./lib/doc/unsavedWork";
-import { editFromMenu, editMenuState, fieldStep, tellEditMenu, watchEditMenu } from "./lib/doc/editMenu";
+import { editFromMenu, editMenuState, fieldStep, tellEditMenu, watchEditMenu, watchFocus } from "./lib/doc/editMenu";
 import { takeSteps } from "./lib/doc/takeSteps";
 import { chosenFromMenu } from "./ui/features/Workspace/components/pressHeld";
 import { openEachOnce, saverAsOf, saverOf, setTabsListed } from "./lib/doc/savers";
@@ -54,6 +54,7 @@ import { computerResources, fileNow, limitsOf, stopJob, writeJobLimits } from ".
 import { jobsUnderWay } from "./ui/features/Workspace/workflow/flow";
 import { madeStoreOf } from "./ui/features/Workspace/store";
 import { stopRenders } from "./ui/features/Workspace/render/renders";
+import { hearOpenKey } from "./ui/features/Workspace/saveKey";
 import ConfirmDiscard from "./ui/layouts/ConfirmDiscard";
 import { ErrorBoundary, StoppedCard } from "./ui/layouts/ErrorBoundary";
 import { loadAppSettings, useAppSettings } from "./lib/settings/appSettings";
@@ -269,19 +270,16 @@ export default function App() {
     let told = "";
     const tell = () => {
       const now = editMenuState(doc ? doc.history() : null, document.activeElement);
-      const key = `${now.undo}|${now.redo}`;
+      const key = JSON.stringify(now);
       if (key === told) return;
       told = key;
       tellEditMenu(now);
     };
-    tell();
     const stop = doc?.subscribe(tell);
-    window.addEventListener("focusin", tell);
-    window.addEventListener("focusout", tell);
+    const unwatch = watchFocus(tell);
     return () => {
       stop?.();
-      window.removeEventListener("focusin", tell);
-      window.removeEventListener("focusout", tell);
+      unwatch();
     };
   }, [state.activeId]);
 
@@ -706,15 +704,7 @@ export default function App() {
   // (the key listened for once; what it does is this render's)
   const pickRef = useRef(pickFiles);
   pickRef.current = pickFiles;
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (!openIntent(e)) return;
-      e.preventDefault();
-      void pickRef.current();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  useEffect(() => hearOpenKey(document, () => void pickRef.current()), []);
 
   // Closing the window - its own button, Alt+F4, a restart into an update -
   // asks first when a tab holds unsaved changes (a structure from a document

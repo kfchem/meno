@@ -42,27 +42,61 @@ type Plan = {
   path: number[];
   /** Each one-atom bridge and the two atoms of the outline it joins. */
   bridges: { at: number; ends: [number, number] }[];
+  /** A three-membered ring on the base's atom 1, a corner that points into the outline: its two other atoms, the one on the side of the base's atom 0 first (`cageRoundRing`); none otherwise. */
+  standing: number[];
 };
 
 /** The ring system's one cage laid flat, the rings joined to it round it; null where it is no such cage or cannot be laid so. */
 export function cageFlat(mol: Molecule, sys: RingSystem): CageFlat | null {
-  if (found.has(sys)) return found.get(sys)!;
+  return leastOf(mol, sys, false, found);
+}
+
+/**
+ * The ring system's one cage laid flat round a three-membered ring that stands on its one-atom bridge - the epoxide of a trichothecene:
+ * the ring turned out of the base, on the open side of its atom's two bonds in the cage, and the outline opened to go round it. That
+ * atom's four bonds then point all round it, and a mark on one of them says which way the ring goes. Null for any other cage.
+ */
+export function cageRoundRing(mol: Molecule, sys: RingSystem): CageFlat | null {
+  return leastOf(mol, sys, true, foundRound);
+}
+
+/** The atoms of a ring system with four bonds in it all on one side of them as laid, within half a turn: no mark on one of them can say which way round such an atom is. */
+export function onOneSide(mol: Molecule, sys: RingSystem, pos: ReadonlyMap<number, Point>): number[] {
+  const inSys = new Set(sys.atoms);
+  return sys.atoms.filter((a) => {
+    const near = mol.neighbours[a].filter((b) => inSys.has(b));
+    if (near.length !== 4) return false;
+    const o = pos.get(a)!;
+    const ways = near.map((b) => ownMath.atan2(pos.get(b)!.y - o.y, pos.get(b)!.x - o.x)).sort((p, q) => p - q);
+    return ways.some((t, k) => (k ? t - ways[k - 1] : t + 2 * Math.PI - ways[3]) > Math.PI - 1e-6);
+  });
+}
+
+/** The best of the system's plans, laid out, with a ring standing in the outline or bridges in it. */
+function leastOf(mol: Molecule, sys: RingSystem, standing: boolean, known: WeakMap<RingSystem, CageFlat | null>): CageFlat | null {
+  if (known.has(sys)) return known.get(sys)!;
   let best: { plan: Plan; pos: Map<number, Point>; cost: number } | null = null;
-  for (const either of plansOf(mol, sys)) {
+  for (const either of plansOf(mol, sys, standing)) {
     const plan = oneWayRound(mol, either);
     const laid = laidOut(mol, plan);
-    if (!best || laid.cost < best.cost - 1e-9) best = { plan, ...laid };
+    // (round a ring standing in it, the larger ring of the cage is the base: a six regular, the five opened)
+    const wider = standing && best ? plan.base.length - best.plan.base.length : 0;
+    if (!best || wider > 0 || (!wider && laid.cost < best.cost - 1e-9)) best = { plan, ...laid };
   }
   const out = best && finished(mol, sys, best.plan, best.pos, best.cost);
-  found.set(sys, out);
+  known.set(sys, out);
   return out;
 }
 
-/** Each system's flat cage, once worked out. */
+/** Each system's flat cage, once worked out, and its flat cage round a ring. */
 const found = new WeakMap<RingSystem, CageFlat | null>();
+const foundRound = new WeakMap<RingSystem, CageFlat | null>();
 
-/** Every way to lay the system's cage flat: each ring of five or six of it as the base, each path of its other atoms from it and back that leaves nothing but one-atom bridges. */
-function plansOf(mol: Molecule, sys: RingSystem): Plan[] {
+/**
+ * Every way to lay the system's cage flat: each ring of five or six of it as the base, each path of its other atoms from it and back that
+ * leaves nothing but one-atom bridges - or, `standing`, nothing at all, a three-membered ring on the base's corner in the outline.
+ */
+function plansOf(mol: Molecule, sys: RingSystem, standing: boolean): Plan[] {
   if (sys.atoms.some((a) => isMetal(mol.el[a]))) return [];
   // (every ring of every smallest set the system has: which of them the molecule was given with never decides)
   const here = [...new Map(smallestSets(mol, sys).flat().map((r) => [[...r].sort((p, q) => p - q).join(","), r] as const)).values()];
@@ -91,8 +125,9 @@ function plansOf(mol: Molecule, sys: RingSystem): Plan[] {
           // (round from the path's end to its start: the shared bonds first)
           const shared = round.indexOf(end);
           if (shared < 1 || shared > MOST_SHARED || (shared * 2 === base.length && way < 0)) continue;
-          const plan = planOf(round, shared, path, next);
-          if (!plan || !plan.bridges.every((b) => letterAlone(mol, b.at))) continue;
+          const stands = standing && shared === 2 ? standingOn(mol, round[1], beside, next) : [];
+          const plan = planOf(round, shared, path, next, stands);
+          if (!plan || !!stands.length !== standing || !plan.bridges.every((b) => letterAlone(mol, b.at))) continue;
           const taken = new Set(round.slice(0, shared + 1));
           if (beside.some((r) => r.filter((a) => taken.has(a)).length > 1)) continue;
           plans.push(plan);
@@ -100,6 +135,12 @@ function plansOf(mol: Molecule, sys: RingSystem): Plan[] {
       }
   }
   return plans;
+}
+
+/** The two other atoms of a three-membered ring on atom `a` of a cage, with nothing on them but H: none where there is none. */
+function standingOn(mol: Molecule, a: number, beside: readonly (readonly number[])[], inCage: ReadonlyMap<number, number[]>): number[] {
+  const ring = beside.find((r) => r.length === 3 && r.includes(a) && r.every((b) => b === a || (!inCage.has(b) && mol.neighbours[b].length === 2)));
+  return ring ? ring.filter((b) => b !== a) : [];
 }
 
 /** The most bonds of the base the outline shares: with two, one corner of the base points into it. */
@@ -133,7 +174,7 @@ function pathsFrom(start: number, next: ReadonlyMap<number, number[]>, inBase: R
 }
 
 /** The plan with `path` laid against the base's first `shared` bonds, from its atom 0 to its atom `shared`; null where something is left over that is not a one-atom bridge of that outline, or an outline bond is left out. */
-function planOf(base: number[], shared: number, path: readonly number[], next: ReadonlyMap<number, number[]>): Plan | null {
+function planOf(base: number[], shared: number, path: readonly number[], next: ReadonlyMap<number, number[]>, standing: number[]): Plan | null {
   const outline = [...base.slice(0, shared + 1), ...[...path].reverse()];
   const on = new Set(outline);
   const round = new Set(bondsOf(outline));
@@ -144,35 +185,47 @@ function planOf(base: number[], shared: number, path: readonly number[], next: R
     if (near.length !== 2 || !near.every((n) => on.has(n))) return null;
     bridges.push({ at: a, ends: [near[0], near[1]] });
   }
-  if (!bridges.length || bridges.length > MOST_BRIDGES) return null;
+  if (standing.length ? bridges.length : !bridges.length || bridges.length > MOST_BRIDGES) return null;
   // (no bond of the cage from the path but along it or to a bridge)
   const bridge = new Set(bridges.map((b) => b.at));
   if (path.some((a) => next.get(a)!.some((n) => !bridge.has(n) && !round.has(key(a, n))))) return null;
-  return { base, shared, path: [...path].reverse(), bridges };
+  return { base, shared, path: [...path].reverse(), bridges, standing };
 }
 
 /**
  * The plan, or the same one read round the other way, whichever its shape alone puts first - the bridges by where they join the outline -
  * so that its places never go by the order of the atoms. Where it reads alike both ways, its two drawings are each other's mirror image.
  */
-function oneWayRound(mol: Molecule, { base, shared, path, bridges }: Plan): Plan {
+function oneWayRound(mol: Molecule, { base, shared, path, bridges, standing }: Plan): Plan {
   const [first, other] = [[...base.slice(0, shared + 1), ...path], [...base.slice(shared + 1)]];
   const ways = [false, true].map((back) => {
     const outline = back ? [...first.slice(0, shared + 1).reverse(), ...first.slice(shared + 1).reverse()] : first;
     const place = new Map(outline.map((a, i) => [a, i]));
     const joined = bridges.map(({ at, ends }) => ({ at, ends: [...ends].sort((p, q) => place.get(p)! - place.get(q)!) as [number, number] }));
     joined.sort((p, q) => place.get(p.ends[0])! - place.get(q.ends[0])! || place.get(p.ends[1])! - place.get(q.ends[1])!);
-    const plan: Plan = { base: [...outline.slice(0, shared + 1), ...(back ? [...other].reverse() : other)], shared, path: outline.slice(shared + 1), bridges: joined };
+    const plan: Plan = { base: [...outline.slice(0, shared + 1), ...(back ? [...other].reverse() : other)], shared, path: outline.slice(shared + 1), bridges: joined, standing: [] };
+    plan.standing = lettersApart(mol, plan.base, standing);
     const { bonds, letter } = measureOf(mol, plan);
     return { plan, says: JSON.stringify([letter, bonds]) };
   });
   return ways[ways[1].says < ways[0].says ? 1 : 0].plan;
 }
 
+/** The two atoms of a ring standing on the base's atom 1, the one for the side of its atom 0 first: a letter among them on the side with the fewer of the base's letters. */
+function lettersApart(mol: Molecule, base: readonly number[], standing: readonly number[]): number[] {
+  const weight = (a: number) => Number(mol.el[a] !== "C");
+  const [near, far] = [[0, base.length - 1], [2, 3]].map((side) => side.reduce((s, k) => s + weight(base[k]), 0));
+  const first = [...standing].sort((p, q) => weight(q) - weight(p) || p - q);
+  return near <= far ? first : first.reverse();
+}
+
 /** Whether an atom is written as its one letter with nothing on it - an O, an S. A bridge with an H or a group on it has no room inside for them, and a bare carbon there reads as a bend in one bond. */
 function letterAlone(mol: Molecule, a: number): boolean {
   return mol.el[a] !== "C" && !mol.hs[a] && !mol.charge[a] && mol.neighbours[a].length === 2;
 }
+
+/** The sides of a three-membered ring standing in the outline, in bonds: a little short, so that the outline is opened less for it. */
+const STANDING = 0.8;
 
 /** The most bridges laid inside one outline: a reader takes in two, side by side. */
 const MOST_BRIDGES = 2;
@@ -187,6 +240,12 @@ type Measure = {
   outline: number[];
   /** Whether each atom is written with a letter. */
   letter: boolean[];
+  /** The corner wanted of the outline, in radians. */
+  corner: number;
+  /** The corners of the outline that are not its own to set: the base's, with a bond to a bridge or a ring standing on them. */
+  given: number[];
+  /** How firmly atoms are kept apart and off the bonds. */
+  firm: number;
   /** The base's corner that points into the outline and has a bond to a bridge, with its two neighbours in the base and the bridge. */
   corners: [number, number, number, number][];
   /** Each atom's bonds, as its neighbours. */
@@ -197,26 +256,32 @@ type Measure = {
   off: [number, number, number, number][];
 };
 
-function measureOf(mol: Molecule, { base, shared, path, bridges }: Plan): Measure {
-  const atoms = [...base, ...path, ...bridges.map((b) => b.at)];
+function measureOf(mol: Molecule, { base, shared, path, bridges, standing }: Plan): Measure {
+  const atoms = [...base, ...path, ...bridges.map((b) => b.at), ...standing];
   const at = new Map(atoms.map((a, i) => [a, i]));
   const outline = [...base.slice(0, shared + 1), ...path].map((a) => at.get(a)!);
   const bonds: Measure["bonds"] = base.map((_, i) => ({ a: i, b: at.get(base[(i + 1) % base.length])!, kind: "base" as const }));
   for (let k = shared; k < outline.length; k++) bonds.push({ a: outline[k], b: outline[(k + 1) % outline.length], kind: "outline" });
   for (const { at: x, ends } of bridges) for (const e of ends) bonds.push({ a: at.get(e)!, b: at.get(x)!, kind: "bridge" });
+  const [first, end] = [atoms.length - standing.length, atoms.length - 1];
+  if (standing.length) bonds.push({ a: 1, b: first, kind: "base" }, { a: first, b: end, kind: "base" }, { a: end, b: 1, kind: "base" });
   const near = atoms.map(() => [] as number[]);
   for (const { a, b } of bonds) {
     near[a].push(b);
     near[b].push(a);
   }
   const corners: Measure["corners"] = [];
-  for (let k = 1; k < shared; k++) for (const n of near[k]) if (n >= base.length) corners.push([k, k - 1, k + 1, n]);
+  for (let k = 1; k < shared; k++) for (const n of near[k]) if (n >= base.length && n < first) corners.push([k, k - 1, k + 1, n]);
   const letter = atoms.map((a) => mol.el[a] !== "C");
-  const moves = (i: number) => i >= base.length;
+  const moves = (i: number) => i >= base.length && i < first;
   const angles = near.flatMap((ns, i) => ns.flatMap((j, k) => ns.slice(0, k).flatMap((l): [number, number, number][] => (moves(j) || moves(l) ? [[i, j, l]] : []))));
-  const apart = atoms.flatMap((_, i) => atoms.slice(0, i).flatMap((__, j): [number, number, number][] => ((moves(i) || moves(j)) && !near[i].includes(j) ? [[i, j, letter[i] && letter[j] ? LETTERS_APART : ATOMS_APART]] : [])));
-  const off = atoms.flatMap((_, i) => bonds.flatMap(({ a, b }): [number, number, number, number][] => (a !== i && b !== i && [i, a, b].some(moves) ? [[i, a, b, letter[i] ? LETTER_OFF_BOND : ATOM_OFF_BOND]] : [])));
-  return { atoms, free: atoms.map((_, i) => i).slice(base.length), bonds, outline, letter, corners, near, angles, apart, off };
+  const apart = atoms.flatMap((_, i) => atoms.slice(0, i).flatMap((__, j): [number, number, number][] => ((moves(i) || moves(j)) && !near[i].includes(j) ? [[i, j, i >= first ? STANDING_APART : letter[i] && letter[j] ? LETTERS_APART : ATOMS_APART]] : [])));
+  const off = atoms.flatMap((_, i) => bonds.flatMap(({ a, b }): [number, number, number, number][] => (a !== i && b !== i && [i, a, b].some(moves) ? [[i, a, b, i >= first ? STANDING_OFF_BOND : letter[i] ? LETTER_OFF_BOND : ATOM_OFF_BOND]] : [])));
+  // (the corner a ring stands on points into the outline: the others share evenly what it leaves of the outline's turn)
+  const within = 2 * Math.PI - (1 - 2 / base.length) * Math.PI;
+  const corner = standing.length ? Math.min(CORNER, ((outline.length - 2) * Math.PI - within) / (outline.length - 1)) : CORNER;
+  const given = standing.length ? [1] : corners.map(([i]) => i);
+  return { atoms, free: atoms.map((_, i) => i).filter(moves), bonds, outline, letter, corner, given, firm: standing.length ? 10 : 1, corners, near, angles, apart, off };
 }
 
 /** How long the outline's bonds and a bridge's are wanted, a little more than a bond: room for what is inside. */
@@ -227,6 +292,8 @@ const CORNER = (125 * Math.PI) / 180;
 const [ATOMS_APART, LETTERS_APART] = [0.85, 1];
 /** How far a bare atom and a letter are kept from a bond not theirs. */
 const [ATOM_OFF_BOND, LETTER_OFF_BOND] = [0.45, 0.55];
+/** And each atom of a ring standing in the outline from the outline's atoms and its bonds, all round alike: clear of them, the outline no wider for it than need be. */
+const [STANDING_APART, STANDING_OFF_BOND] = [0.72, 0.47];
 /** How far from a bare atom and from a letter, along a bond, another bond may cross it: the wedge under the crossing is seen on both its sides. */
 const [ATOM_OFF_CROSSING, LETTER_OFF_CROSSING] = [0.45, 0.85];
 /** The narrowest two bonds may leave one atom without cost, in radians. */
@@ -253,12 +320,12 @@ function costOf(m: Measure, P: Float64Array): number {
   const turn = area < 0 ? -1 : 1;
   for (let k = 0; k < n; k++) {
     const i = m.outline[k];
-    if (m.corners.some((c) => c[0] === i)) continue;
+    if (m.given.includes(i)) continue;
     const [p, q] = [m.outline[(k + n - 1) % n], m.outline[(k + 1) % n]];
     const [ux, uy, vx, vy] = [P[2 * q] - P[2 * i], P[2 * q + 1] - P[2 * i + 1], P[2 * p] - P[2 * i], P[2 * p + 1] - P[2 * i + 1]];
     let t = turn * ownMath.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
     if (t < 0) t += 2 * Math.PI;
-    cost += 2.4 * ownMath.sq(t - CORNER);
+    cost += 2.4 * ownMath.sq(t - m.corner);
   }
   // two bonds at one atom wide enough apart for a mark on one of them
   const angle = (i: number, j: number, k: number) => {
@@ -276,14 +343,14 @@ function costOf(m: Measure, P: Float64Array): number {
   for (const [i, j, least] of m.apart) {
     const [dx, dy] = [P[2 * i] - P[2 * j], P[2 * i + 1] - P[2 * j + 1]];
     const d = dx * dx + dy * dy;
-    if (d < least * least) cost += 20 * under(Math.sqrt(d), least);
+    if (d < least * least) cost += 20 * m.firm * under(Math.sqrt(d), least);
   }
   for (const [i, a, b, least] of m.off) {
     const [vx, vy, wx, wy] = [P[2 * b] - P[2 * a], P[2 * b + 1] - P[2 * a + 1], P[2 * i] - P[2 * a], P[2 * i + 1] - P[2 * a + 1]];
     const t = Math.max(0, Math.min(1, (vx * wx + vy * wy) / (vx * vx + vy * vy)));
     const [ex, ey] = [wx - t * vx, wy - t * vy];
     const d = ex * ex + ey * ey;
-    if (d < least * least) cost += 20 * under(Math.sqrt(d), least);
+    if (d < least * least) cost += 20 * m.firm * under(Math.sqrt(d), least);
   }
   // bonds crossing: as few as can be, square to each other and away from the atoms
   for (const { k, l, s, t } of crossed(m, P)) {
@@ -320,7 +387,7 @@ function crossed(m: Measure, P: Float64Array): { k: number; l: number; s: number
 /** A plan laid out: the base regular, the rest where the measure is least, from each way of setting its bridges near the one end or the other. */
 function laidOut(mol: Molecule, plan: Plan): { pos: Map<number, Point>; cost: number } {
   const m = measureOf(mol, plan);
-  const { base, shared, path, bridges } = plan;
+  const { base, shared, path, bridges, standing } = plan;
   const P = new Float64Array(2 * m.atoms.length);
   const put = (Q: Float64Array, i: number, p: Point) => ([Q[2 * i], Q[2 * i + 1]] = [p.x, p.y]);
   const at = (Q: Float64Array, i: number): Point => ({ x: Q[2 * i], y: Q[2 * i + 1] });
@@ -345,8 +412,14 @@ function laidOut(mol: Molecule, plan: Plan): { pos: Map<number, Point>; cost: nu
   const whole = 2 * Math.PI - (Math.PI - 2 * first);
   path.forEach((_, k) => {
     const t = first - (whole * (k + 1)) / (path.length + 1);
-    put(P, base.length + k, { x: c.x + high * ownMath.cos(t), y: c.y + high * ownMath.sin(t) });
+    // (round a ring standing on the base's corner, from below it)
+    put(P, base.length + k, { x: c.x + high * ownMath.cos(t), y: (c.y + high * ownMath.sin(t)) * (standing.length ? 2 : 1) });
   });
+  // the ring standing on the base's corner straight out of the base
+  if (standing.length) {
+    const on = at(P, 1);
+    standing.forEach((_, k) => put(P, base.length + path.length + k, { x: on.x + (k ? 0.5 : -0.5) * STANDING, y: on.y - Math.sqrt(0.75) * STANDING }));
+  }
   const index = new Map(m.atoms.map((a, i) => [a, i]));
   const ways: { P: Float64Array; cost: number }[] = [];
   for (let way = 0; way < 1 << bridges.length; way++) {
@@ -405,6 +478,8 @@ function finished(mol: Molecule, sys: RingSystem, plan: Plan, laid: ReadonlyMap<
   const P = new Float64Array(m.atoms.flatMap((a) => [laid.get(a)!.x, laid.get(a)!.y]));
   const over = crossed(m, P);
   extendRingSystem(mol, sys, pos);
+  // (nothing passes over anything, and each centre's bonds point all round it: marked as a flat drawing's are)
+  if (plan.standing.length) return { pos, depth: new Map(), marks: new Map(), facing: null, crossings: over.length, cost };
   // how near each atom is: its height over the base's plane in the solid, the base seen the way round it is laid
   const solid = solidOf(mol, sys);
   const way = Math.sign(areaOf(plan.base, laid));

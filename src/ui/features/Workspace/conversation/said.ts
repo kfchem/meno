@@ -18,10 +18,10 @@ export function entryName(c: ToolCall): string | null {
 const textOf = (a: Args, k: string) => (typeof a[k] === "string" ? (a[k] as string).slice(0, 80) : "");
 
 /** How a bond is drawn, as the exchange says it (`set`'s words, conversation/change). */
-const DRAWN_SAID: Record<string, string> = { plain: "a plain line", wedge: "a wedge", "hashed wedge": "a hashed wedge", wavy: "a wavy line", bold: "a bold line", hashed: "a hashed line", dashed: "a dashed line" };
+export const DRAWN_SAID: Readonly<Record<string, string>> = { plain: "a plain line", wedge: "a wedge", "hashed wedge": "a hashed wedge", wavy: "a wavy line", bold: "a bold line", hashed: "a hashed line", dashed: "a dashed line" };
 
 /** A charge as it is written: +1, -2. */
-const chargeSaid = (n: number) => (n > 0 ? `+${n}` : `${n}`);
+export const chargeSaid = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
 /** A thing a `set` is set on, by its name's kind, as the exchange says it. */
 const THING_SAID: Record<string, string> = { atom: "an atom", bond: "a bond", structure: "a structure", arrow: "an arrow", relation: "an arrow", orbital: "an orbital", caption: "words" };
@@ -113,16 +113,19 @@ function turnSaid(a: Args): string {
   return "Turned a structure";
 }
 
+/** Where what a conversation sees lies, as its exchange says it: in its frame, or, where it sees the whole page (`page`), on that. */
+const there = (page?: boolean) => (page ? "on the page" : "in the frame");
+
 /**
  * What each entry of the table did, as the exchange says it (the table's `said`, conversation/table): what it is on the page - never
- * how Meno does it, nor a tool's or a thing's name. Its call itself is folded below.
+ * how Meno does it, nor a tool's or a thing's name. Its call itself is folded below. `page`, of a conversation of the whole page.
  */
-export const SAID: Readonly<Record<string, (a: Args, orbitals?: Orbitals) => string>> = {
-  list: () => "Listed what lies in the frame",
-  read: (a, orbitals = NONE) => `Read ${READ_KIND[nameKind(textOf(a, "id"), orbitals)] ?? "a thing"} in the frame${Object.prototype.hasOwnProperty.call(FORM_SAID, textOf(a, "as")) ? ` as ${FORM_SAID[textOf(a, "as")]}` : ""}`,
+export const SAID: Readonly<Record<string, (a: Args, orbitals?: Orbitals, page?: boolean) => string>> = {
+  list: (_, __, page) => `Listed what lies ${there(page)}`,
+  read: (a, orbitals = NONE, page) => `Read ${READ_KIND[nameKind(textOf(a, "id"), orbitals)] ?? "a thing"} ${there(page)}${Object.prototype.hasOwnProperty.call(FORM_SAID, textOf(a, "as")) ? ` as ${FORM_SAID[textOf(a, "as")]}` : ""}`,
   search: (a) => (a.how === "holds" ? `Looked for structures holding ${textOf(a, "smiles")}` : `Looked for ${textOf(a, "smiles")}`),
   // (of what is named as an arrow on atoms is, an orbital free on the page alone is looked at by itself)
-  look: (a) => `Looked at ${a.id === undefined ? "the frame" : `${READ_KIND[textOf(a, "id").replace(/^relation:.*/, "orbital").split(":")[0]] ?? "a thing"} in the frame`}${a.names === true ? ", each atom named" : ""}`,
+  look: (a, _, page) => `Looked at ${a.id === undefined ? (page ? "the page" : "the frame") : `${READ_KIND[textOf(a, "id").replace(/^relation:.*/, "orbital").split(":")[0]] ?? "a thing"} ${there(page)}`}${a.names === true ? ", each atom named" : ""}`,
   ask: (a) => `Asked you to pick an atom: ${textOf(a, "question")}`,
   "put structure": (a) => `Put down ${textOf(a, "smiles")}`,
   "put arrow": () => "Put down an arrow",
@@ -139,8 +142,8 @@ export const SAID: Readonly<Record<string, (a: Args, orbitals?: Orbitals) => str
   "put compounds as a set": (a) => (Array.isArray(a.numbers) && a.numbers.length === 1 ? "Put a compound of a PDF in a set" : "Put compounds of a PDF in a set"),
   "put structure from a figure": (a) => (textOf(a, "from").startsWith("picture:") ? "Read a structure from a picture" : "Read a structure from a figure in a PDF"),
   "change set": setSaid,
-  "change delete": (a, orbitals = NONE) => (namesCounted(a.ids, orbitals) ? `Deleted ${namesCounted(a.ids, orbitals)}` : "Deleted things in the frame"),
-  "change move": (a) => (namesCounted(a.ids ?? a.places, relationsOf(a.ids)) ? `Moved ${namesCounted(a.ids ?? a.places, relationsOf(a.ids))}` : "Moved things in the frame"),
+  "change delete": (a, orbitals = NONE, page) => `Deleted ${namesCounted(a.ids, orbitals) || `things ${there(page)}`}`,
+  "change move": (a, _, page) => `Moved ${namesCounted(a.ids ?? a.places, relationsOf(a.ids)) || `things ${there(page)}`}`,
   "change turn": turnSaid,
   "change rewrite": () => "Rewrote a structure",
   "change clean_up": (a) => {
@@ -150,6 +153,8 @@ export const SAID: Readonly<Record<string, (a: Args, orbitals?: Orbitals) => str
   },
   "change number": () => "Numbered the compounds",
   "change grow": growSaid,
+  // (asked by a session outside Meno alone, of its own place here: conversation/outside `joinedSaid`)
+  joined: () => "Asked what it may do here",
 };
 
 /** The names a move names that only an orbital's can be: one free on the page alone is moved by its name. */
@@ -163,16 +168,25 @@ function orbitalsOf(c: ToolCall, answer: unknown): Orbitals {
 }
 
 /** What a tool call did, said as what it is on the page - never how Meno does it: its call itself folded below. */
-export function callSaid(c: ToolCall, answer?: unknown): string {
+export const callSaid = (c: ToolCall, answer?: unknown): string => callSaidOf(c, answer, false);
+
+/** The same, of a conversation of the whole page (`page`) or of one in its frame. */
+function callSaidOf(c: ToolCall, answer: unknown, page?: boolean): string {
   const name = entryName(c);
-  return name && Object.prototype.hasOwnProperty.call(SAID, name) ? SAID[name](c.args ?? {}, orbitalsOf(c, answer)) : "Asked for something Meno does not do";
+  return name && Object.prototype.hasOwnProperty.call(SAID, name) ? SAID[name](c.args ?? {}, orbitalsOf(c, answer), page) : "Asked for something Meno does not do";
 }
 
 /** A file's form, as the exchange says what a thing was read as (`read` in a form, conversation/written). */
-const FORM_SAID: Record<string, string> = { molfile: "a molfile", sdf: "an SD file", xyz: "an XYZ file", svg: "an SVG picture" };
+export const FORM_SAID: Readonly<Record<string, string>> = { molfile: "a molfile", sdf: "an SD file", xyz: "an XYZ file", svg: "an SVG picture" };
 
-export const READ_KIND: Record<string, string> = { structure: "a structure", molecule: "a molecule", picture: "a picture", text: "a text", pdf: "a PDF", arrow: "an arrow", relation: "an arrow", orbital: "an orbital", plus: 'a "+"', caption: "words", set: "a set", step: "a step" };
+/** A thing by its kind, as the exchange says it. */
+export const READ_KIND: Readonly<Record<string, string>> = { structure: "a structure", molecule: "a molecule", picture: "a picture", text: "a text", pdf: "a PDF", arrow: "an arrow", relation: "an arrow", orbital: "an orbital", plus: 'a "+"', caption: "words", set: "a set", step: "a step" };
 
+/** The thing a call named, by its kind, as a refusal says it to the person: "the structure", "the words" - never its name. */
+export const theSaid = (kind: string): string => `the ${(READ_KIND[kind] ?? "a thing").replace(/^an? /, "")}`;
+
+/** Words as a sentence begins them. */
+export const asSentence = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
 
 /**
  * A refusal as the person reads it: what was wrong, without the form that works after it - a call written out, which is the model's
@@ -180,35 +194,42 @@ export const READ_KIND: Record<string, string> = { structure: "a structure", mol
  * anew: {...}"), that sentence goes with it.
  */
 export function refusalSaid(why: string): string {
-  const at = why.indexOf("{");
+  // (what is quoted in it - a name, a label - is no part of its sentences: a "{" or a ". " in one is no form, nor a sentence's end)
+  const bare = why.replace(/"(?:[^"\\]|\\.)*"/g, (q) => "-".repeat(q.length));
+  const at = bare.indexOf("{");
   if (at < 0) return why;
-  const before = why.slice(0, at);
-  const sentence = before.lastIndexOf(". ");
-  const kept = (sentence >= 0 ? before.slice(0, sentence) : before).replace(/(?:\s*(?:[:,]|\bas\b))+\s*$/, "").trim();
+  const end = bare.slice(0, at).lastIndexOf(". ");
+  const kept = why.slice(0, end >= 0 ? end : at).replace(/(?:\s*(?:[:,]|\b(?:as|or)\b))+\s*$/, "").trim();
   return kept || "Refused";
 }
 
 /** What a refused call's line begins with, in the column and on the card: that it was not done - as *Not waiting* says a code refused. */
 export const NOT_DONE = "Not done";
 
+/** What is said of a call that failed once it had changed the page: neither done, nor not made - the change is there to keep or discard. */
+export const PART_WAY = "Stopped part way: some of it may have been made";
+
 /**
  * A call's line in the exchange, the card's and the column's alike: what it did, and what came of it - or, refused, that it was not
  * done and why, never what it would have done, which reads as done (`callSaid` says each in the past: "Gave an atom a charge of +1").
+ * `page`, of a conversation of the whole page: here and in what follows, it is said to lie on the page, never in a frame.
  */
-export function callLine(c: ToolCall, answer?: Extract<Said, { by: "tool" }>): string {
-  if (!answer) return callSaid(c);
-  return answer.ok ? `${callSaid(c, answer.answer)} · ${answerLine(answer)}` : answerLine(answer);
+export function callLine(c: ToolCall, answer?: Extract<Said, { by: "tool" }>, page?: boolean): string {
+  if (!answer) return callSaidOf(c, undefined, page);
+  return answer.ok ? `${callSaidOf(c, answer.answer, page)} · ${answerLine(answer, page)}` : answerLine(answer, page);
 }
 
 /** How a tool's answer is shown in the exchange: what came of it, in a line - its data folded below; refused, that it was not done and why. */
-export function answerLine(s: Extract<Said, { by: "tool" }>): string {
+export function answerLine(s: Extract<Said, { by: "tool" }>, page?: boolean): string {
   if (!s.ok) {
+    // (never "Not done" of what may be there)
+    if (s.answer === PART_WAY) return PART_WAY;
     const why = typeof s.answer === "string" ? refusalSaid(s.answer) : "";
     return why && why !== "Refused" ? `${NOT_DONE}: ${why}` : NOT_DONE;
   }
   const a = s.answer as Record<string, unknown> | null;
   if (s.tool === "ask" && a) return typeof a.atom === "string" ? "You picked an atom" : "You picked none";
-  if (s.tool === "list" && a && Array.isArray(a.things)) return `${a.things.length === 1 ? "One thing" : `${a.things.length} things`} in the frame`;
+  if (s.tool === "list" && a && Array.isArray(a.things)) return `${a.things.length === 1 ? "One thing" : `${a.things.length} things`} ${there(page)}`;
   if (s.tool === "search" && a && Array.isArray(a.found)) return a.found.length === 1 ? "One found" : `${a.found.length} found`;
   // (a look: its picture, by its size)
   if (s.tool === "look" && s.picture) return `A picture, ${s.picture.width} by ${s.picture.height} pixels`;
@@ -285,7 +306,7 @@ function readsSaid(key: string, v: unknown): string | null {
 }
 
 /** What one field of what was read says, in words: none where it says nothing a reader takes, or is not one a reader is told. */
-function fieldSaid(key: string, v: unknown): string | null {
+function fieldSaid(key: string, v: unknown, page?: boolean): string | null {
   if (v == null || v === "") return null;
   switch (key) {
     case "atoms":
@@ -305,8 +326,8 @@ function fieldSaid(key: string, v: unknown): string | null {
       return Array.isArray(o.values) ? `${counted(o.values.length, "energy", "energies")}, in ${String(o.unit ?? "")}`.trim() : null;
     }
     case "rows":
-      // (a set's rows in the frame, by kind)
-      return Array.isArray(v) ? (v.length ? `In the frame: ${kindsCounted(v)}` : "None in the frame") : null;
+      // (a set's rows it sees, by kind)
+      return Array.isArray(v) ? (v.length ? `${page ? "On the page" : "In the frame"}: ${kindsCounted(v)}` : `None ${there(page)}`) : null;
     case "notShown":
       // (what a structure put down marks that its drawing does not show - a trigonal bipyramid, an octahedron's hand - said to the
       //  person as it is to the session that put it down)
@@ -353,7 +374,7 @@ function fieldSaid(key: string, v: unknown): string | null {
  * (that is copied, as JSON, on asking). None where there is nothing more
  * to say than its line.
  */
-export function foundRows(s: Extract<Said, { by: "tool" }> | undefined): string[] {
+export function foundRows(s: Extract<Said, { by: "tool" }> | undefined, page?: boolean): string[] {
   if (!s?.ok) return [];
   const a = s.answer;
   if (typeof a === "string") return a ? [a] : [];
@@ -386,7 +407,7 @@ export function foundRows(s: Extract<Said, { by: "tool" }> | undefined): string[
     return rows;
   }
   return Object.entries(o).flatMap(([k, v]) => {
-    const said = fieldSaid(k, v);
+    const said = fieldSaid(k, v, page);
     return said ? [said] : [];
   });
 }
