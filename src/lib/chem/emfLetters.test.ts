@@ -110,12 +110,11 @@ describe("the letters a metafile's typeface has not, as its records say them", (
 
   it("an emoji: GDI's two code units, the second with no width; EMF+'s a string, which can hold both, its line's top as far over the baseline as the typeface has it", () => {
     const r = drawn({ text: "Heat 🔥\uFE0F!" });
-    expect(faces(r)).toEqual([["Heat ", "Latin Sans", 1], ["🔥\uFE0F", "Segoe UI Symbol", 1], ["!", "Latin Sans", 1]]);
+    expect(faces(r)).toEqual([["Heat ", "Latin Sans", 1], ["🔥\uFE0F", "Segoe UI Emoji", 1], ["!", "Latin Sans", 1]]);
     const fire = r.gdi[1];
     expect(fire.units).toBe(3);
-    expect(fire.dx).toEqual([-fire.height, 0, 0]); // (an em wide, as the page takes it)
     const s = r.plus.find((p) => p.kind === "string")!;
-    expect([s.face, s.letters[0].ch]).toEqual(["Segoe UI Symbol", "🔥"]);
+    expect([s.face, s.letters[0].ch]).toEqual(["Segoe UI Emoji", "🔥"]);
     // (twenty units to the pixel)
     expect(s.em).toBeCloseTo(-fire.height / 20, 4);
     expect(s.rect![0]).toBeCloseTo(fire.x / 20, 3);
@@ -129,7 +128,7 @@ describe("the letters a metafile's typeface has not, as its records say them", (
   });
 
   it("each letter where the page has it, whatever is mixed: nothing beside a letter of another typeface moves", () => {
-    for (const text of ["収率 80% (2 steps)", "산화 H2SO4 25 ℃", "A ⇌ B 🔥 加熱 x", "产率 α 80%"]) {
+    for (const text of ["収率 80% (2 steps)", "산화 H2SO4 25 ℃", "A ⇌ B 𝛼 加熱 x", "产率 α 80%"]) {
       const r = drawn({ text });
       const set = labelSetOf(r.opts);
       const zoom = r.layout.zoom;
@@ -156,6 +155,68 @@ describe("the letters a metafile's typeface has not, as its records say them", (
     }
   });
 
+  /** Each letter GDI's text records set, where it stands, in pixels; and the picture's width, from its header. */
+  const standing = (r: { gdi: Gdi[] }) =>
+    r.gdi.flatMap((g) => {
+      let x = g.x;
+      let i = 0;
+      return [...g.text].map((ch) => {
+        const here = { ch, x: x / 20, em: -g.height / 20 };
+        for (const _ of ch.split("")) x += g.dx[i++];
+        return { ...here, end: x / 20 };
+      });
+    });
+  const widthOf = (emf: Uint8Array) => (new DataView(emf.buffer, emf.byteOffset).getInt32(32, true) * 96) / 2540;
+
+  it("an emoji has the room it takes in its typeface, 2812 of 2048 to the em; what follows in its line stands after it, as far from it as on the page, and what is before it where it was", () => {
+    for (const [text, emoji] of [["|🔥| Heat 🧪 now", 2], ["|⚡|", 1], ["⚗\uFE0F!", 1]] as const) {
+      const r = drawn({ text });
+      const letters = standing(r);
+      const set = labelSetOf(r.opts);
+      const [run] = r.layout.texts.flatMap((t) => placeLabel(t, r.opts.fontPx, set));
+      const page = letterPlaces(runFont(run, set), text).map((at) => at * run.size * r.layout.zoom);
+      const em = letters[0].em;
+      let more = 0;
+      let seen = 0;
+      letters.forEach((l, i) => {
+        expect(Math.abs(l.x - letters[0].x - page[i] - more), `${text} ${i}`).toBeLessThan(0.076);
+        if (!/[🔥🧪⚡⚗]/u.test(l.ch)) return;
+        seen++;
+        expect(l.end - l.x).toBeCloseTo((2812 / 2048) * em, 0);
+        more += (2812 / 2048) * em - (page[i + 1] - page[i]);
+      });
+      expect(seen).toBe(emoji);
+      // EMF+ has them at the same places, every emoji a string
+      const plus = r.plus.flatMap((p) => p.letters.map((l) => ({ ...l, kind: p.kind }))).sort((a, b) => a.x - b.x);
+      const inked = letters.filter((l) => l.ch !== "\uFE0F");
+      expect(plus.map((l) => l.ch)).toEqual(inked.map((l) => l.ch));
+      plus.forEach((l, i) => expect(l.x).toBeCloseTo(inked[i].x, 3));
+      expect(plus.filter((l) => l.kind === "string").map((l) => l.ch).join("")).toBe(text.replace(/[^🔥🧪⚡⚗]/gu, ""));
+    }
+  });
+
+  it("the room holds over runs marked apart, and the picture is as wide as the line it is in", () => {
+    const text = "🔥 加熱 now";
+    const marked = drawn({ text, marks: [{ from: 3, to: 5, color: "#cd4560" }] });
+    expect(marked.gdi.map((g) => g.text)).toEqual(["🔥 ", "加熱", " now"]);
+    const set = labelSetOf(marked.opts);
+    const zoom = marked.layout.zoom;
+    const page = marked.layout.texts.flatMap((t) => placeLabel(t, marked.opts.fontPx, set)).flatMap((run) => {
+      const places = letterPlaces(runFont(run, set), run.text);
+      return [...run.text].map((_, i) => (run.x + places[i] * run.size) * zoom);
+    });
+    const letters = standing(marked);
+    const more = letters[0].end - letters[0].x - (page[1] - page[0]);
+    expect(more).toBeGreaterThan(letters[0].em * 0.37);
+    letters.forEach((l, i) => expect(Math.abs(l.x - letters[0].x - (page[i] - page[0]) - (i ? more : 0)), l.ch).toBeLessThan(0.076));
+    const seven = drawn({ text: "🔥🔥🔥🔥🔥🔥🔥" });
+    const last = standing(seven).pop()!;
+    // (the room at its edge, as the page's picture has it)
+    expect(widthOf(seven.emf)).toBeCloseTo(last.end + seven.opts.paddingPx, 0);
+    // no wider for words that stay within it
+    expect(widthOf(drawn({ text: "収率" }).emf)).toBeLessThan(widthOf(drawn({ text: "収率 80%" }).emf));
+  });
+
   it("bold and italic ones asked for so, in the typeface that has them", () => {
     const r = drawn({ text: "a 収率 b", marks: [{ from: 2, to: 3, bold: true }, { from: 3, to: 4, italic: true }] });
     expect(r.gdi.filter((g) => g.face === "Yu Gothic").map((g) => [g.text, g.weight, g.italic])).toEqual([["収", 700, 0], ["率", 400, 1]]);
@@ -165,6 +226,11 @@ describe("the letters a metafile's typeface has not, as its records say them", (
   it("a run is of the writing of the words it is among, though it is marked apart", () => {
     const r = drawn({ text: "产率", marks: [{ from: 1, to: 2, bold: true }] });
     expect(faces(r)).toEqual([["产", "Microsoft YaHei", 134], ["率", "Microsoft YaHei", 134]]);
+  });
+
+  it("a word has one typeface though a part of it is bold, beside a word of another writing with the same character", () => {
+    const r = drawn({ text: "수율 产率 產率", marks: [{ from: 4, to: 5, bold: true }] });
+    expect(faces(r)).toEqual([["수율 ", "Malgun Gothic", 129], ["产", "Microsoft YaHei", 134], ["率", "Microsoft YaHei", 134], [" 產率", "Microsoft JhengHei", 136]]);
   });
 
   it("one record a run, in its own typeface, where that has every letter", () => {
@@ -179,6 +245,6 @@ describe("the letters a metafile's typeface has not, as its records say them", (
     const texts = Array.from({ length: 80 }, (_, i) => ({ ...layout.texts[0], fontPx: layout.texts[0].fontPx * (1 + i / 20) }));
     // (textRecords checks each string's format and each font by its kind)
     const { plus } = textRecords(layoutEmf({ ...layout, texts }, opts).emf);
-    expect(plus.filter((p) => p.kind === "string").map((p) => p.face)).toEqual(Array(80).fill("Segoe UI Symbol"));
+    expect(plus.filter((p) => p.kind === "string").map((p) => p.face)).toEqual(Array(80).fill("Segoe UI Emoji"));
   });
 });

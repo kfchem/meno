@@ -22,7 +22,8 @@ const S = "Microsoft YaHei 134";
 const T = "Microsoft JhengHei 136";
 const SIGNS = "Segoe UI Symbol 1";
 const EMOJI = "Segoe UI Emoji 1";
-const named = (text: string, family = "Latin Sans", whole = text) => faceParts(text, family, whole).map((p) => [p.text, p.as ? `${p.as.face} ${p.as.charset}` : "own"]);
+/** The parts of `text`, where it first stands in `whole`. */
+const named = (text: string, family = "Latin Sans", whole = text) => faceParts(text, family, whole, whole.indexOf(text)).map((p) => [p.text, p.as ? `${p.as.face} ${p.as.charset}` : "own"]);
 
 describe("the typefaces a metafile names for letters its own has not", () => {
   // (the character sets: SHIFTJIS 128, HANGUL 129, GB2312 134, CHINESEBIG5 136, DEFAULT 1)
@@ -34,17 +35,23 @@ describe("the typefaces a metafile names for letters its own has not", () => {
     ["simplified Chinese, but for one character Japanese too", "反应温度", [["反应温度", S]]],
     ["traditional Chinese", "產率", [["產率", T]]],
     ["Korean", "수율 80%", [["수율 ", K], ["80%", "own"]]],
-    ["Korean with Chinese characters", "수율(收率)", [["수율", K], ["(", "own"], ["收率", K], [")", "own"]]],
+    ["Chinese characters beside Korean, in brackets: no Korean typeface for a word without Hangul", "수율(收率)", [["수율", K], ["(", "own"], ["收率", J], [")", "own"]]],
+    ["a word of Hangul and Chinese characters the Korean typeface has", "收率은", [["收率은", K]]],
+    ["a word of Hangul and characters it has not: divided at the Hangul, the characters in one typeface", "산화反应", [["산화", K], ["反应", S]]],
+    ["a character Korean has too, in a Chinese word beside Korean", "수율 产率 產率", [["수율 ", K], ["产率 ", S], ["產率", T]]],
     ["punctuation, with the words it is in", "产率。收率", [["产率。收率", S]]],
     ["punctuation and full-width forms alone", "（％）", [["（％）", J]]],
-    ["a simplified character in a Japanese text", "产の", [["产", S], ["の", J]]],
+    ["a simplified character in a word with kana: in the one typeface that has both", "产の", [["产の", S]]],
+    ["characters of two writings in a word: in the typeface that has them all", "产產の", [["产產の", S]]],
+    ["letters no one typeface has together: letter by letter", "产ｶ", [["产", S], ["ｶ", J]]],
     ["a Japanese character of no Shift_JIS, in kana", "剝がす", [["剝がす", J]]],
     ["a Japanese character of no Shift_JIS, among characters alone", "剝離", [["剝離", J]]],
     ["a squared unit and a Roman numeral", "㎎ Ⅲ", [["㎎ Ⅲ", J]]],
     ["an equilibrium arrow", "A ⇌ B", [["A ", "own"], ["⇌ ", SIGNS], ["B", "own"]]],
     ["a sign a Japanese text's typeface has", "反応 ℃", [["反応 ℃", J]]],
-    ["an emoji, and one of later years", "🔥🧪", [["🔥", SIGNS], ["🧪", EMOJI]]],
-    ["an emoji within the first plane", "⚡", [["⚡", SIGNS]]],
+    ["emoji, of whichever year, within the first plane or not", "🔥🧪⚡", [["🔥🧪⚡", EMOJI]]],
+    ["a pictograph shown as text by default, beyond the first plane", "🌡", [["🌡", EMOJI]]],
+    ["a sign, and the emoji asked for of it", "⚗ ⚗\uFE0F", [["⚗ ", SIGNS], ["⚗\uFE0F", EMOJI]]],
     ["a mathematical letter", "𝛼", [["𝛼", SIGNS]]],
     ["a character beyond the first plane", "𠮷", [["𠮷", "SimSun-ExtB 1"]]],
     ["a script none of these is for: as before", "น้ำ", [["น้ำ", "own"]]],
@@ -62,23 +69,47 @@ describe("the typefaces a metafile names for letters its own has not", () => {
     expect(named("収率 80%", "Own Japanese")).toEqual([["収率 80%", "own"]]);
     expect(named("収率 80%", "IBM Plex Sans JP")).toEqual([["収率 ", J], ["80%", "own"]]);
     // (Korean it has none of)
-    expect(named("収率 수율", "Own Japanese", "수율")).toEqual([["収率 ", "own"], ["수율", K]]);
+    expect(named("収率 수율", "Own Japanese")).toEqual([["収率 ", "own"], ["수율", K]]);
   });
 
   it("does not take a letter for its own where its file has not been read, if few typefaces have it; any other it does", () => {
-    expect(named("収率 α 🔥 ⇌", "Never Read")).toEqual([["収率 ", J], ["α ", "own"], ["🔥 ", SIGNS], ["⇌", "own"]]);
+    expect(named("収率 α 🔥 ⇌", "Never Read")).toEqual([["収率 ", J], ["α ", "own"], ["🔥 ", EMOJI], ["⇌", "own"]]);
   });
 
   it("tells the writing by the words a run stands among", () => {
     expect(named("率", "Latin Sans", "率")).toEqual([["率", J]]);
     expect(named("率", "Latin Sans", "产率")).toEqual([["率", S]]);
     expect(named("率", "Latin Sans", "產率")).toEqual([["率", T]]);
-    expect(named("率", "Latin Sans", "수율 率")).toEqual([["率", K]]);
+    // (a word written alike in both, beside one that is not)
+    expect(named("温度", "Latin Sans", "反应 温度")).toEqual([["温度", S]]);
+    // (never Korean, which is told by Hangul in the word itself)
+    expect(named("率", "Latin Sans", "수율 率")).toEqual([["率", J]]);
+  });
+
+  it("gives a word one typeface, however it is marked: a run is told where in the words it is", () => {
+    const as = (text: string, whole: string, at: number) => faceParts(text, "Latin Sans", whole, at).map((p) => p.as?.face);
+    // (the same character, in the second word and in the third)
+    expect(as("率", "수율 产率 產率", 4)).toEqual(["Microsoft YaHei"]);
+    expect(as("率", "수율 产率 產率", 7)).toEqual(["Microsoft JhengHei"]);
+    expect(as("率 產", "수율 产率 產率", 4)).toEqual(["Microsoft YaHei", "Microsoft JhengHei"]);
+    expect(as("は", "🔥収率は", 4)).toEqual(["Yu Gothic"]);
+  });
+
+  it("is its own for a word it has every letter of, and another's for the whole of one it has not", () => {
+    expect(named("収率 产率", "Own Japanese")).toEqual([["収率 ", "own"], ["产率", S]]);
+  });
+
+  it("tells how wide an emoji is there, and no more of the letters flags are written with", () => {
+    const [fire] = faceParts("🔥", "Latin Sans");
+    expect(fire.as!.room).toBeCloseTo(1.373, 3);
+    const [flag] = faceParts("🇯🇵", "Latin Sans");
+    expect([flag.text, flag.as!.face, flag.as!.room]).toEqual(["🇯🇵", "Segoe UI Emoji", undefined]);
+    expect(faceParts("⇌", "Latin Sans")[0].as!.room).toBeUndefined();
   });
 
   it("keeps white space, accents and selectors with the letter before them - or the one after, at the start - and counts letters, not code units", () => {
-    expect(faceParts("🔥\uFE0F 収 率x", "Latin Sans", "収率")).toEqual([
-      { text: "🔥\uFE0F ", from: 0, as: expect.objectContaining({ face: "Segoe UI Symbol" }) },
+    expect(faceParts("🔥\uFE0F 収 率x", "Latin Sans")).toEqual([
+      { text: "🔥\uFE0F ", from: 0, as: expect.objectContaining({ face: "Segoe UI Emoji" }) },
       { text: "収 率", from: 3, as: expect.objectContaining({ face: "Yu Gothic" }) },
       { text: "x", from: 6 },
     ]);
@@ -109,6 +140,7 @@ describe("the typefaces a metafile names for letters its own has not", () => {
     expect(["\uFE0F", "\u200D", "\u200B"].every(drawnAsNothing)).toBe(true);
     expect(["a", " ", "\u0301", "収"].some(drawnAsNothing)).toBe(false);
     expect(lineAscent("Segoe UI Symbol")).toBeCloseTo(1.0791, 4);
+    expect(lineAscent("Segoe UI Emoji")).toBeCloseTo(1.0791, 4);
     expect(lineAscent("SimSun-ExtB")).toBeCloseTo(0.8594, 4);
   });
 });

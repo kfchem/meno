@@ -24,7 +24,7 @@
  */
 import { letterPlaces } from "./labelFonts";
 import { greatest, least } from "./lists";
-import { ANY_CHARSET, drawnAsNothing, faceParts, lineAscent } from "./readerFaces";
+import { ANY_CHARSET, drawnAsNothing, faceParts, lineAscent, type ReaderFace } from "./readerFaces";
 import {
   circlePoints,
   labelSetOf,
@@ -38,6 +38,7 @@ import {
   type Layout,
   type LayoutOptions,
   type Poly,
+  type TextItem,
 } from "./layout2d";
 
 /** Logical units to the pixel: coordinates are whole numbers, so they are kept fine. */
@@ -234,7 +235,7 @@ export function layoutEmf(
   const pad = opts.paddingPx / zoom;
   const min = { x: layout.bounds.min.x - pad, y: layout.bounds.min.y - pad };
   const max = { x: layout.bounds.max.x + pad, y: layout.bounds.max.y + pad };
-  const widthPx = (max.x - min.x) * zoom;
+  let widthPx = (max.x - min.x) * zoom; // (wider where a line goes on past it: `writeRun`)
   const heightPx = (max.y - min.y) * zoom;
   // world to logical units: y down, from the top left
   const X = (x: number) => Math.round((x - min.x) * zoom * S);
@@ -585,8 +586,13 @@ export function layoutEmf(
       // no trimming, no tab stops, no ranges
     });
   };
-  // (in the labels' typeface - or words' own, where they have one; `whole`, the words the run is among)
-  const writeRun = (run: { x: number; y: number; size: number; italic?: boolean; bold?: boolean; text: string }, color: number, own = family, whole = run.text) => {
+  /**
+   * A run, in the labels' typeface - or words' own, where they have one:
+   * `among` the words it is a part of, from their `at`-th code unit on. It
+   * starts `on` further on than on the page, for the emoji before it in its
+   * line; gives how far on what comes after it does.
+   */
+  const writeRun = (run: { x: number; y: number; size: number; italic?: boolean; bold?: boolean; text: string }, color: number, own = family, among = run.text, at = 0, on = 0): number => {
     const font = runFont({ ...run, family: own }, set);
     if (textColor == null) w.add(EMR.SETTEXTALIGN, 4, (v) => v.setUint32(0, 24, true)); // TA_BASELINE | TA_LEFT
     if (textColor !== color) {
@@ -594,14 +600,41 @@ export function layoutEmf(
       textColor = color;
     }
     const height = L(run.size);
-    // (each letter's way to the next: between the places the canvas draws them at)
-    const places = letterPlaces(font, run.text).map((at) => L(at * run.size));
-    // (letters the typeface has not, in one that has them: each at its own place all the same, so nothing beside them moves)
-    for (const part of faceParts(run.text, own, whole)) writeLetters(part.text, places.slice(part.from), { ...run, height, color }, part.as?.face ?? own, part.as?.charset ?? ANY_CHARSET);
+    // (letters the typeface has not, in one that has them)
+    const parts = faceParts(run.text, own, among, at);
+    // (each letter's way to the next: between the places the canvas draws them at, the same in another typeface - but for an emoji, wider in the reader's typeface than on the page: what follows it stands after it)
+    const page = letterPlaces(font, run.text);
+    let more = 0;
+    const further = new Array<number>(page.length).fill(0);
+    for (const { text, from, as } of parts)
+      [...text].forEach((ch, k) => {
+        if (as?.room && !drawnAsNothing(ch) && ch.trim()) more += Math.max(0, as.room - (page[from + k + 1] - page[from + k]));
+        further[from + k + 1] = more;
+      });
+    const places = page.map((x, i) => L(x * run.size + on + further[i] * run.size));
+    for (const part of parts) writeLetters(part.text, places.slice(part.from), { ...run, height, color, family: own }, part.as);
+    const next = on + more * run.size;
+    // (and the picture is as wide as the line, with the room it has at its edge)
+    if (next > 0) widthPx = Math.max(widthPx, px(X(run.x) + places[places.length - 1]) + opts.paddingPx);
+    return next;
+  };
+  /** A text's runs, one after another; `color`, where a run has none of its own. */
+  const writeText = (t: TextItem, color: number) => {
+    // (words in a typeface of their own: in it)
+    const runs = placeLabel(t, textSize(t, opts, zoom), t.family ? { ...set, fontFamily: t.family } : set).filter((r) => !r.mark && r.text); // (a mark is drawn with the lines and shapes)
+    const words = runs.map((r) => r.text).join("");
+    let at = 0;
+    let on = 0;
+    for (const run of runs) {
+      on = writeRun(run, run.color ? colorRef(run.color) : color, run.family ?? t.family, words, at, t.stack ? 0 : on); // (one on two lines: each run where it is)
+      at += run.text.length;
+    }
   };
   /** Letters in one typeface, `places` where each stands, and the next after them, from the run's start. */
-  const writeLetters = (text: string, places: readonly number[], run: { x: number; y: number; height: number; italic?: boolean; bold?: boolean; color: number }, named: string, charset: number) => {
+  const writeLetters = (text: string, places: readonly number[], run: { x: number; y: number; height: number; italic?: boolean; bold?: boolean; color: number; family?: string }, as?: ReaderFace) => {
     const { height, color } = run;
+    const named = as?.face ?? run.family ?? family;
+    const charset = as?.charset ?? ANY_CHARSET;
     const face = named.slice(0, 31);
     const italic = !!run.italic;
     const bold = !!run.bold;
@@ -631,9 +664,10 @@ export function layoutEmf(
 
     // EMF+: each letter where GDI's advances put it, and none for what is
     // only drawn with another. A letter beyond the BMP cannot be looked up
-    // this way: it is set as a string, by its line's top
+    // this way: it is set as a string, by its line's top - as every emoji is
     const placed = [...text].map((ch, i) => ({ ch, x: X(run.x) + places[i] })).filter((g) => !drawnAsNothing(g.ch));
-    const glyphs = placed.filter((g) => g.ch.length === 1);
+    const asString = (ch: string) => ch.length === 2 || (!!as?.room && !!ch.trim());
+    const glyphs = placed.filter((g) => !asString(g.ch));
     const plusFont = () =>
       object(`font ${key}`, PLUS_OBJECT.FONT, 24 + 2 * face.length, (v) => {
         v.setUint32(0, PLUS_VERSION, true);
@@ -660,16 +694,15 @@ export function layoutEmf(
       });
     }
     for (const g of placed) {
-      if (g.ch.length !== 2) continue;
+      if (!asString(g.ch)) continue;
       defineFormat();
       const id = plusFont();
       w.plus(PLUS.DRAW_STRING, SOLID | id, 28 + 4, (v) => {
         v.setUint32(0, argb(color), true);
         v.setUint32(4, FORMAT_SLOT, true);
-        v.setUint32(8, 2, true); // its two code units
+        v.setUint32(8, g.ch.length, true); // its code units, one or two
         [px(g.x), px(Y(run.y)) - lineAscent(named) * px(height), 2 * px(height), 2 * px(height)].forEach((n, i) => v.setFloat32(12 + 4 * i, n, true));
-        v.setUint16(28, g.ch.charCodeAt(0), true);
-        v.setUint16(30, g.ch.charCodeAt(1), true);
+        for (let i = 0; i < g.ch.length; i++) v.setUint16(28 + 2 * i, g.ch.charCodeAt(i), true);
       });
     }
 
@@ -694,18 +727,7 @@ export function layoutEmf(
       units.forEach((u, i) => v.setUint32(68 + strBytes + 4 * i, u.dx, true));
     });
   };
-  if (layout.texts.length) {
-    for (const t of layout.texts) {
-      const color = t.color ? colorRef(t.color) : ink;
-      // (words in a typeface of their own: in it)
-      const runs = placeLabel(t, textSize(t, opts, zoom), t.family ? { ...set, fontFamily: t.family } : set);
-      const whole = runs.map((r) => (r.mark ? "" : r.text)).join("");
-      for (const run of runs) {
-        if (run.mark || !run.text) continue; // (a mark is drawn with the lines and shapes)
-        writeRun(run, run.color ? colorRef(run.color) : color, run.family ?? t.family, whole);
-      }
-    }
-  }
+  for (const t of layout.texts) writeText(t, t.color ? colorRef(t.color) : ink);
   // molecules in 3D: the bitmap they were drawn as, for EMF+ the PNG
   const marks = layout.solids ?? [];
   if (marks.length && solids) {
@@ -820,12 +842,7 @@ export function layoutEmf(
     for (const h of brushes.values()) remove(h);
   }
   // R, S, E and Z on the molecules in 3D, over them (with no halo: GDI has none to give letters)
-  for (const t of layout.solidsTexts ?? []) {
-    for (const run of placeLabel(t, textSize(t, opts, zoom), t.family ? { ...set, fontFamily: t.family } : set)) {
-      if (run.mark || !run.text) continue;
-      writeRun(run, run.color ? colorRef(run.color) : t.color ? colorRef(t.color) : ink, run.family ?? t.family);
-    }
-  }
+  for (const t of layout.solidsTexts ?? []) writeText(t, t.color ? colorRef(t.color) : ink);
   if (fonts.size) {
     w.add(EMR.SELECTOBJECT, 4, (v) => v.setUint32(0, 0x8000000d, true)); // SYSTEM_FONT
     for (const h of fonts.values()) remove(h);

@@ -404,22 +404,34 @@ of their writing:
 | simplified Chinese | Microsoft YaHei | GB2312_CHARSET |
 | traditional Chinese | Microsoft JhengHei | CHINESEBIG5_CHARSET |
 | Korean | Malgun Gothic | HANGUL_CHARSET |
-| signs, Greek, emoji | Segoe UI Symbol | DEFAULT_CHARSET |
-| emoji of Unicode 7 and later | Segoe UI Emoji | DEFAULT_CHARSET |
+| signs, Greek | Segoe UI Symbol | DEFAULT_CHARSET |
+| emoji | Segoe UI Emoji | DEFAULT_CHARSET |
 | Chinese characters beyond the Basic Multilingual Plane | SimSun-ExtB | DEFAULT_CHARSET |
 
-Chinese characters are shared among the writings, so the words they stand
-among say which one it is: kana Japanese, Hangul Korean, and characters
-alone the writing whose code page has the most of them - Japanese where
-there are as many of two, as the page draws them (a word such as
-"temperature", 温度, is the same in both). A typeface that has the letters
-itself keeps them, but for IBM Plex Sans JP, which comes with Meno and which
-a reader has not. Each letter is still told the place it has on the page, so
-nothing beside it moves, whatever the reader's typeface has for its width.
-EMF+ looks up a letter by one code unit, which an emoji is not; a letter
-beyond the Basic Multilingual Plane is therefore a string of its own
-([MS-EMFPLUS] 2.3.4.14), set by the top of its line. Two emoji joined into
-one are drawn there side by side. Letters of other scripts an EMF's typeface has not - Thai, say - are still named it.
+A word - East Asian letters with nothing between them - has one typeface,
+however it is marked: the drawing's own where that has every letter of it,
+or else the first that has them all. Korean is asked for words with Hangul
+alone; then the writing the text is in, which kana tells to be Japanese and
+characters alone the writing whose code page has the most of them; then
+Japanese, simplified and traditional Chinese in turn. Where two have as many
+it is Japanese, as the page draws them (a word such as "temperature", 温度, is
+the same in both). Only a word that no typeface has whole is divided: at its
+Hangul, and then letter by letter. IBM Plex Sans JP does not count as having
+them: it comes with Meno, and a reader has it not.
+
+Each letter is told the place it has on the page, so nothing beside it moves,
+whatever the reader's typeface has for its width. Emoji are the exception:
+Segoe UI Emoji has every one of them 2812 units of 2048 wide, and the page
+keeps an em for one. In an EMF an emoji has the room it takes there, and what
+follows it in its line stands after that; so a line with an emoji can be a
+little wider in a slide than on the page, and the picture is made as wide as
+that line. The page and the other written forms do not change by it.
+
+EMF+ looks up a letter by one code unit, which most emoji are not; an emoji,
+and any letter beyond the Basic Multilingual Plane, is therefore a string of
+its own ([MS-EMFPLUS] 2.3.4.14), set by the top of its line. Two emoji joined
+into one are drawn there side by side. Letters of other scripts an EMF's
+typeface has not - Thai, say - are still named it.
 
 Every file a chemist chooses where to put - a workspace saved, an export,
 a text, a style, a procedure, a picture or film, a PDF - is written by one

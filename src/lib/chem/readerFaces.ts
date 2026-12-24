@@ -22,6 +22,8 @@ export type ReaderFace = {
   readonly charset: number;
   /** How far its line's top is over the baseline, in ems: of those that have letters beyond the Basic Multilingual Plane, which EMF+ sets by their line's top. */
   readonly ascent?: number;
+  /** How wide each of these letters is in it, in ems, where that is more than the page keeps for one: what follows in the line stands after it. */
+  readonly room?: number;
 };
 
 /** DEFAULT_CHARSET: whichever the typeface has. */
@@ -58,33 +60,41 @@ const JAPANESE: Writing = { face: "Yu Gothic", charset: 0x80, letters: JIS, has:
 // (told by GB 2312, the simplified characters: code page 936 has the traditional ones as well)
 const SIMPLIFIED: Writing = { face: "Microsoft YaHei", charset: 0x86, letters: letters("gbk", span(0xa1, 0xf7), span(0xa1, 0xfe)), has: letters("gbk", span(0x81, 0xfe), span(0x40, 0xfe)) };
 const TRADITIONAL: Writing = { face: "Microsoft JhengHei", charset: 0x88, letters: BIG5, has: BIG5 };
+/** Asked for words with Hangul alone: its Chinese characters are the other writings' too. */
 const KOREAN: Writing = { face: "Malgun Gothic", charset: 0x81, letters: KOREAN_LETTERS, has: KOREAN_LETTERS };
-/** Of writings that have as many of a text's letters, the first is taken: Japanese, as the page draws them. */
-const WRITINGS = [JAPANESE, SIMPLIFIED, TRADITIONAL, KOREAN];
+/** The writings of Chinese characters. Of those that have as many of a text's letters, the first is taken: Japanese, as the page draws them. */
+const WRITINGS = [JAPANESE, SIMPLIFIED, TRADITIONAL];
 
-/** Signs, Greek and most emoji. */
+/** Signs and Greek. */
 const SIGNS: ReaderFace = { face: "Segoe UI Symbol", charset: ANY_CHARSET, ascent: 2210 / 2048 };
-/** The emoji `SIGNS` has not. */
-const EMOJI: ReaderFace = { ...SIGNS, face: "Segoe UI Emoji" };
+/** Emoji: all as wide as one another in it, and wider than the em the page keeps for one - but for the letters flags are written with, which are narrower. */
+const FLAG_LETTERS: ReaderFace = { face: "Segoe UI Emoji", charset: ANY_CHARSET, ascent: 2210 / 2048 };
+const EMOJI: ReaderFace = { ...FLAG_LETTERS, room: 2812 / 2048 };
 /** Chinese characters beyond the Basic Multilingual Plane. */
 const RARE: ReaderFace = { face: "SimSun-ExtB", charset: ANY_CHARSET, ascent: 220 / 256 };
 
 /** Letters of a Chinese, Japanese or Korean text, its punctuation, full-width and squared forms and Roman numerals among them. */
-const EAST_ASIAN = /^[\p{Script=Han}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Bopomofo}\u2150-\u218F\u3001-\u33FF\uFE30-\uFE4F\uFF01-\uFFEE]$/u;
+const EAST_ASIAN = "[\\p{Script=Han}\\p{Script=Hangul}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Bopomofo}\\u2150-\\u218F\\u3001-\\u33FF\\uFE30-\\uFE4F\\uFF01-\\uFFEE]";
+const IS_EAST_ASIAN = new RegExp(`^${EAST_ASIAN}$`, "u");
+/** Such letters next to one another, with their accents: a word, or words written without spaces. */
+const EAST_ASIAN_RUN = new RegExp(`(?:${EAST_ASIAN}\\p{M}*)+`, "gu");
 const KANA = /[\p{Script=Hiragana}\p{Script=Katakana}]/u;
 const HANGUL = /\p{Script=Hangul}/u;
-/** The emoji of Unicode 7 and later, by their blocks. */
-const LATER_EMOJI =
-  /^[\u{1F32D}-\u{1F32F}\u{1F37E}\u{1F37F}\u{1F3CF}-\u{1F3D3}\u{1F3F8}-\u{1F3FF}\u{1F4FF}\u{1F54B}-\u{1F54E}\u{1F57A}\u{1F5A4}\u{1F643}\u{1F644}\u{1F6D0}-\u{1F6DF}\u{1F6F4}-\u{1F6FF}\u{1F7E0}-\u{1F7FF}\u{1F90C}-\u{1FAFF}]$/u;
+/** Hangul next to one another, or other letters: the parts of a run that has both. */
+const HANGUL_OR_NOT = /\p{Script=Hangul}+|\P{Script=Hangul}+/gu;
 const A_SIGN = /^[\p{Script=Common}\p{Script=Inherited}\p{Script=Greek}]$/u;
+const AN_EMOJI = /^\p{Emoji_Presentation}$/u;
+const A_PICTOGRAPH = /^\p{Emoji}$/u;
+const A_FLAG_LETTER = /^\p{Regional_Indicator}$/u;
+/** The selector that asks for the emoji of a letter that is a sign else. */
+const AS_EMOJI = "\uFE0F";
 /** What has no typeface of its own: white space, and what comes with a letter - an accent, a variation selector, a joiner. */
 const WITH_A_LETTER = /^[\s\p{M}\p{Default_Ignorable_Code_Point}]$/u;
 
-/** The writing a text is in: kana tells Japanese and Hangul Korean; Chinese characters alone, the writing that has the most of them. Undefined for a text with no such letter. */
+/** The writing of a text's letters other than Hangul: kana tells Japanese; Chinese characters alone, the writing that has the most of them. Undefined for a text with no such letter. */
 function writingOf(text: string): Writing | undefined {
   if (KANA.test(text)) return JAPANESE;
-  if (HANGUL.test(text)) return KOREAN;
-  const asked = [...text].filter((ch) => EAST_ASIAN.test(ch));
+  const asked = [...text].filter((ch) => IS_EAST_ASIAN.test(ch) && !HANGUL.test(ch));
   let best: Writing | undefined;
   let most = -1;
   if (asked.length)
@@ -95,21 +105,41 @@ function writingOf(text: string): Writing | undefined {
   return best;
 }
 
-/** The typeface to name for a letter of a text in `writing`; undefined for the drawing's own, `family`. */
-function faceFor(ch: string, family: string, writing: () => Writing | undefined): ReaderFace | undefined {
+/**
+ * The typeface of each letter of a run of East Asian letters, by its place in
+ * the run: one for them all, the first that has every one of them - the
+ * drawing's own, a Korean one for a run with Hangul, that of the text's
+ * `writing`, then each writing's - by its writing's letters, or by all the
+ * typeface has. Only where none has them all is the run divided: at its
+ * Hangul, and then letter by letter. A letter beyond the Basic Multilingual
+ * Plane, which none of these has, is told apart by its caller.
+ */
+function facesOfRun(run: string, family: string, writing: Writing): (ReaderFace | undefined)[] {
+  const units = run.length;
+  const asked = [...run].filter((ch) => ch.length === 1 && IS_EAST_ASIAN.test(ch));
+  // (IBM Plex Sans JP has them, but comes with Meno alone: its reader has it not)
+  const own = (ch: string) => family !== EMBED_FALLBACK_FAMILY && hasLetter(family, ch);
+  if (asked.every(own)) return new Array(units).fill(undefined);
+  const korean = HANGUL.test(run);
+  const list = [...(korean ? [KOREAN] : []), writing, ...WRITINGS];
+  const one = list.find((w) => asked.every((ch) => w.letters().has(ch))) ?? list.find((w) => asked.every((ch) => w.has().has(ch)));
+  if (one) return new Array(units).fill(one);
+  const parts = run.match(HANGUL_OR_NOT)!;
+  if (korean && parts.length > 1) return parts.flatMap((part) => facesOfRun(part, family, writing));
+  return [...run].flatMap((ch) => {
+    const as = own(ch) ? undefined : (list.find((w) => w.letters().has(ch)) ?? list.find((w) => w.has().has(ch)) ?? list[0]);
+    return new Array(ch.length).fill(as);
+  });
+}
+
+/** The typeface to name for a letter that is not East Asian, of a text in `writing`, `next` the one after it; undefined for the drawing's own, `family`. */
+function faceFor(ch: string, next: string | undefined, family: string, writing: () => Writing | undefined): ReaderFace | undefined {
   // (a letter of two code units is never left to the drawing's own: EMF+ cannot look it up, and what it is set by there is not known of that)
   const beyond = ch.length === 2;
-  if (EAST_ASIAN.test(ch)) {
-    // (IBM Plex Sans JP has it, but comes with Meno alone: its reader has it not)
-    if (!beyond && family !== EMBED_FALLBACK_FAMILY && hasLetter(family, ch)) return undefined;
-    if (beyond) return RARE;
-    const own = writing() ?? JAPANESE;
-    if (own.has().has(ch)) return own;
-    return WRITINGS.find((w) => w.letters().has(ch)) ?? WRITINGS.find((w) => w.has().has(ch)) ?? own;
-  }
-  if (LATER_EMOJI.test(ch)) return EMOJI;
-  const wanted = beyond || lacksLetter(family, ch) || (/^\p{Emoji_Presentation}$/u.test(ch) && !hasLetter(family, ch));
-  if (!wanted) return undefined;
+  if (A_FLAG_LETTER.test(ch)) return FLAG_LETTERS;
+  if (!beyond && hasLetter(family, ch)) return undefined;
+  if (AN_EMOJI.test(ch) || (A_PICTOGRAPH.test(ch) && (beyond || next === AS_EMOJI))) return EMOJI;
+  if (!beyond && !lacksLetter(family, ch)) return undefined;
   const own = writing();
   if (own?.letters().has(ch)) return own;
   return beyond || A_SIGN.test(ch) ? SIGNS : undefined;
@@ -121,31 +151,42 @@ export type FacePart = { text: string; from: number; as?: ReaderFace };
 /**
  * `text`, set in the typeface `family`, by what a metafile names each of its
  * letters: the parts it is written in, white space and accents with the
- * letter before them. `whole` is the words it stands among, which tell the
- * writing it is in. One part of its own typeface where that has every letter.
+ * letter before them. `whole` is the words it is a part of, from the
+ * `at`-th code unit on: they tell the writing it is in, and a word of East
+ * Asian letters has one typeface, however it is marked. One part of its own
+ * typeface where that has every letter.
  */
-export function faceParts(text: string, family: string, whole = text): FacePart[] {
+export function faceParts(text: string, family: string, whole = text, at = 0): FacePart[] {
   // (Latin-1: any typeface's own)
   if (!/[^\0-\xFF]/.test(text)) return [{ text, from: 0 }];
   let known: { writing: Writing | undefined } | undefined;
   const writing = () => (known ??= { writing: writingOf(whole) }).writing;
+  let runs: Map<number, ReaderFace | undefined> | undefined; // (of each East Asian letter, by its place in `whole`)
+  const inRun = (place: number) => {
+    if (!runs) {
+      runs = new Map();
+      for (const m of whole.matchAll(EAST_ASIAN_RUN)) for (const [k, as] of facesOfRun(m[0], family, writing() ?? JAPANESE).entries()) runs.set(m.index + k, as);
+    }
+    return runs.get(place);
+  };
+  const letters = [...text];
   const out: FacePart[] = [];
-  let i = 0;
+  let place = at;
   let open = false; // (whether the last part holds a letter yet, and so has its typeface)
-  for (const ch of text) {
+  for (const [i, ch] of letters.entries()) {
     const last = out[out.length - 1];
     if (WITH_A_LETTER.test(ch)) {
       if (last) last.text += ch;
       else out.push({ text: ch, from: i });
     } else {
-      const as = ch <= "\xFF" ? undefined : faceFor(ch, family, writing);
+      const as = ch <= "\xFF" ? undefined : !IS_EAST_ASIAN.test(ch) ? faceFor(ch, letters[i + 1], family, writing) : ch.length === 2 ? RARE : inRun(place);
       if (last && (!open || last.as === as)) {
         last.text += ch;
         if (as) last.as = as;
       } else out.push({ text: ch, from: i, ...(as ? { as } : {}) });
       open = true;
     }
-    i++;
+    place += ch.length;
   }
   return out;
 }
