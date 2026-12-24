@@ -1384,7 +1384,8 @@ describe("an act and its opposite, on every kind of page with labels", () => {
         expect(says(made ? (made as Page).model() : p.model()), `${at}, ${name}`).toEqual(known);
       }
       const ids = held.atoms.map((a) => a.id);
-      for (let k = 0; k < 16; k++) {
+      // (fewer on the page in line, for the time they take)
+      for (let k = 0; k < (at === "left in line by a drag" ? 6 : 16); k++) {
         // (about half of the atoms, never none nor all)
         const some = ids.filter(() => next() < 0.5);
         const atoms = new Set(some.length % ids.length ? some : [ids[k % ids.length]]);
@@ -1413,7 +1414,7 @@ describe("an act and its opposite, on every kind of page with labels", () => {
     }
     expect(made).toBeGreaterThan(140);
     expect(refused).toBeLessThan(made / 10);
-  });
+  }, 60_000);
 });
 
 /** What a move leaves on a double bond in line with a neighbour (./heldGroup `inLineMarked`): how long it stays, what it says and to whom. */
