@@ -1,6 +1,6 @@
 /**
- * The stretches of a sequence that repeat themselves or are of few kinds of residues: what makes unrelated chains alike, and so cannot by
- * itself show two to be related (./kinship; docs/WORKSPACE.md, *Superposition*). Four kinds:
+ * The stretches of a sequence that repeat themselves or are of few kinds of residues, and by which period: what makes unrelated chains alike, and
+ * so is no sign by itself that two are related (./kinship; docs/WORKSPACE.md, *Superposition*). Four kinds:
  *
  * - **Of few kinds**: windows of so little information as unrelated letters seldom have, and what goes on from them with little more (J. C.
  *   Wootton and S. Federhen, Comput. Chem. 17, 149 (1993), whose windows these are): runs of one residue, linkers.
@@ -68,7 +68,7 @@ function ofFewKinds(kind: ChainKind, letters: readonly string[], mark: (from: nu
 }
 
 /** Stretches more like themselves some residues on than chance makes them. */
-function ofOnePeriod(kind: ChainKind, letters: readonly string[], mark: (from: number, to: number) => void): void {
+function ofOnePeriod(kind: ChainKind, letters: readonly string[], mark: (from: number, to: number, period: number) => void): void {
   const n = letters.length;
   const count = [...letters.reduce((m, x) => m.set(x, (m.get(x) ?? 0) + 1), new Map<string, number>())];
   // (what two of its residues score, wherever they are: more, in a chain of few kinds, than in others)
@@ -77,7 +77,7 @@ function ofOnePeriod(kind: ChainKind, letters: readonly string[], mark: (from: n
   const { lambda, k } = CHANCE[kind];
   const least = Math.log((k * LONGEST_PERIOD * n) / MARKED_BY_CHANCE) / lambda;
   for (let on = 1; on <= Math.min(LONGEST_PERIOD, n - 1); on++) {
-    stretches(n - on, (i) => score(kind, letters[i], letters[i + on]) - more, least, (from, to) => mark(from, to + on));
+    stretches(n - on, (i) => score(kind, letters[i], letters[i + on]) - more, least, (from, to) => mark(from, to + on, on));
   }
 }
 /** What two unrelated residues score on average, of the kinds and as often as nature has them. */
@@ -91,7 +91,7 @@ function ofRuns(letters: readonly string[], mark: (from: number, to: number) => 
 }
 
 export const GREASY: ReadonlySet<string> = new Set(["L", "I", "V", "M", "F", "Y", "W"]);
-const HEPTAD = 7;
+export const HEPTAD = 7;
 /** At the first and the fourth place of a heptad four in five are greasy, at the others one in ten; alanine, common at both, says nothing. */
 const AT_CORE = 0.8;
 const BESIDE = 0.1;
@@ -108,23 +108,29 @@ function asHeptad(letters: readonly string[], share: number): (first: number) =>
 const greasyShare = (letters: readonly string[]) => letters.filter((x) => GREASY.has(x)).length / Math.max(1, letters.filter((x) => x !== "A").length);
 const FRAMES = Array.from({ length: HEPTAD }, (_, k) => k);
 
-/** Stretches of heptads. */
-function ofHeptads(letters: readonly string[], mark: (from: number, to: number) => void): void {
+/** Stretches of heptads, and the place in its heptad of the residue each begins with. */
+function ofHeptads(letters: readonly string[], mark: (from: number, to: number, first: number) => void): void {
   const value = asHeptad(letters, Math.min(0.6, Math.max(0.2, greasyShare(letters))));
   const least = Math.log((HEPTAD * 0.2 * letters.length) / MARKED_BY_CHANCE);
-  for (const first of FRAMES) stretches(letters.length, value(first), least, mark);
+  for (const first of FRAMES) stretches(letters.length, value(first), least, (from, to) => mark(from, to, (from + first) % HEPTAD));
 }
 
 /** Whether a few residues may well be a part of a heptad helix, too few to be told as one: they speak more for that than for a chain of any residues, a third of which are greasy; of under two heptads, as much is enough. */
 export const likeHeptads = (letters: readonly string[]): boolean =>
   FRAMES.some((first) => letters.reduce((s, _, i) => s + asHeptad(letters, 1 / 3)(first)(i), 0) > (letters.length < 2 * HEPTAD ? 0 : 1));
 
-/** Which residues of a sequence are in a stretch that repeats itself or is of few kinds of residues. */
-export function repeatedIn(kind: ChainKind, letters: readonly string[]): boolean[] {
-  const out = letters.map(() => false);
-  const mark = (from: number, to: number) => out.fill(true, from, to);
-  ofFewKinds(kind, letters, mark);
+/** A residue's stretch that repeats itself: its `period` - 1 in one of few kinds of residues, or of runs, with no period of its own; 0 where it is in none -, and the residue's `place` in that. */
+export type Repeated = { period: number; place: number };
+
+/** For each residue of a sequence, the stretch it is in. Of two, the heptads, or else that of the shorter period; of two of heptads, which a residue too many or too few sets off from each other, the one behind. */
+export function repeatedIn(kind: ChainKind, letters: readonly string[]): Repeated[] {
+  const out: Repeated[] = letters.map(() => ({ period: 0, place: 0 }));
+  const mark = (from: number, to: number, period: number, first = from % period) => {
+    for (let i = from; i < to; i++) if (out[i].period <= 1 || period === HEPTAD) out[i] = { period, place: (i - from + first) % period };
+  };
+  ofFewKinds(kind, letters, (from, to) => mark(from, to, 1));
   ofOnePeriod(kind, letters, mark);
-  (kind === "protein" ? ofHeptads : ofRuns)(letters, mark);
+  if (kind === "protein") ofHeptads(letters, (from, to, first) => mark(from, to, HEPTAD, first));
+  else ofRuns(letters, (from, to) => mark(from, to, out[from].period || 1));
   return out;
 }

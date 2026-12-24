@@ -2728,23 +2728,30 @@ how near that is. The reckoning is built and its answers are checked
     most once in a hundred times when the residues of either are put in
     another order - all of them, those of each window of ten, those at each
     seventh, each third and each second place within 28 residues, the
-    greasy ones and the others there, those at the same place of the
-    chain's own repeat (at most once in a thousand times, where that is of
-    20 residues or more). So two coiled coils, two membrane proteins, two
-    disordered chains or two rows of small repeats are not taken for
-    relatives because they are made of the same few residues. At least half of the
-    shorter chain is paired, or 35 residues that are plainly the same.
-  - That must hold *without what repeats* (`lib/chem/repeatedStretches.ts`):
-    heptads, collagen's threes and other repeats of up to fifteen residues,
-    runs and linkers, strands of guanine runs are put aside, and a stretch
-    of under 35 residues at an end of both, which may be a purification
-    tag. Residues the entry marks as an expression tag's (SEQADV) are left
-    out from the first. One chain in two entries - nine in ten of it paired
-    and nine in ten of that the same - counts as related even so.
+    greasy ones and the others there. So two membrane proteins or two
+    disordered chains are not taken for relatives because they are made of
+    the same few residues. At least half of the shorter chain is paired, or
+    35 residues that are plainly the same.
+  - *What repeats* (`lib/chem/repeatedStretches.ts`) - heptads, collagen's
+    threes and other repeats of up to fifteen residues, runs and linkers,
+    strands of guanine runs, a row of small domains - is asked more: the
+    residues also change places only with those at the same place of the
+    chain's own repeat, each part of the chain by the repeat it has, and as
+    good an alignment may come up once in a thousand times (in chains of
+    under 56 residues, once in a hundred). Two coiled coils are not
+    relatives by being coiled coils; two tropomyosins are, by what they
+    have in common beyond that. No share of the same residues is enough
+    without this. In strands, and in chains of under 30 residues, what
+    repeats is left out of the count.
+  - *Tags*: a stretch of under 35 residues at an end of both chains, which
+    may be a purification tag, is left out of the count, and so are residues
+    the entry marks as an expression tag's (SEQADV). One chain in two
+    entries - nine in ten of it paired and nine in ten of that the same -
+    counts as related even so.
   - *Alike, and not shown to be related* (`chains.doubt`): laid, and it is
-    said why that is no proof. `repeats`: alike only where the sequences
-    repeat, as any two coiled coils or collagens are, or two rows of
-    ankyrin repeats, and as a tropomyosin is on another. `ends`: two short chains alike only at their ends, as by
+    said why that is no proof. `repeats`: alike where the sequences repeat,
+    and no more than any two coiled coils, collagens or rows of ankyrin
+    repeats may be. `ends`: two chains alike only at their ends, as by
     a tag. `short`: a strand or a peptide so short that chance makes as
     much alike - of a strand, one time in a hundred or more, of four
     letters and all the places it could begin at; of a peptide, as two

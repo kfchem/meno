@@ -12,14 +12,16 @@
  *   D. J. Lipman's (Proc. Natl. Acad. Sci. USA 85, 2444 (1988)) -, and what comes back in it, residues changing places only with those of the
  *   same phase - a coiled coil's sevens, collagen's threes, a strand's twos -, and within windows of 28, for a chain may be one in a part of
  *   it only; which of it is greasy - within the same windows, residues changing places only with those as greasy: a helix bundle's order -; and
- *   so by any other period it repeats itself by, in the part where it does. The two are more alike than chance where it gives less than one
- *   in a hundred by each of these (`BY_CHANCE`); by a long repeat of their own, one in a thousand (`BY_ITS_REPEATS`).
- * - **Not by repeats**: the residues in stretches that repeat themselves or are of few kinds (./repeatedStretches) are put aside, and what is
- *   left must be more alike than chance by itself. Two coiled coils have a heptad in common, whatever else they have or have not. Chains more
- *   alike than chance but for what a repeat of their own gives are said to be alike in that.
+ *   any other period it repeats itself by; and all of these at once, each in the part of the chain where it holds: a coil with a collagen
+ *   behind it is neither by sevens nor by threes throughout. The two are more alike than chance where it gives less than one in a hundred
+ *   by each of these (`BY_CHANCE`), or where something repeats, less often than that (`BY_ITS_REPEATS`).
+ * - **What repeats** (./repeatedStretches) speaks for two chains as far as it is more alike than two such repeats are, and only by that: no
+ *   share of the same residues says so without the shuffles, and what is alike by the repeat itself is said to be ("repeats"). In chains
+ *   too short to be shuffled, and in strands, of four letters, such residues are put aside, and what is left must be more alike than chance.
  * - **Nor by a tag**: a stretch in common at an end of both chains, or one at each end, is put aside as well (`taggedAlike`), and what is
- *   left, too short to be shuffled between two tags, is asked place by place; and where one stretch anywhere gives half of the score or
- *   more, of `STRETCH_FROM` residues to `STRETCH`, and is less than half of the shorter chain, the rest must be more alike than chance too.
+ *   left, where it does not repeat and is too short between two tags to be shuffled, is asked place by place; and where one stretch
+ *   anywhere gives half of the score or more, of `STRETCH_FROM` residues to `STRETCH`, and is less than half of the shorter chain, the rest
+ *   must be more alike than chance too.
  * - **One chain in two entries**, a few of its residues changed or unseen (`NEARLY`): more of the same than places of one phase have by
  *   chance. That goes for a repeat as well: a coiled coil on its own mutant is one.
  * - **Short chains** have too few residues to shuffle: of those there must be more the same, place by place, than two unrelated chains have,
@@ -30,7 +32,7 @@
  * The orders are drawn from numbers that follow from the sequences, so that two chains always get one answer, whichever is named first. Pure.
  */
 import { alignedScore, CHANCE, score, UNTOLD, type Alignment, type ChainKind } from "./align";
-import { GREASY, likeHeptads, repeatedIn } from "./repeatedStretches";
+import { GREASY, HEPTAD, likeHeptads, repeatedIn, type Repeated } from "./repeatedStretches";
 
 /** How often chance may give two chains as much alike, at the most, for them to be paired by their sequences. */
 export const BY_CHANCE = 0.01;
@@ -58,12 +60,20 @@ const PLAINLY = 1e-6;
 const PLAINLY_NOT = 0.2;
 /** Chains are shuffled by pieces of so many residues; what chance makes of the whole is taken to grow as their length: more than it does where it is not one kind of residue that makes them alike. */
 const PIECE = 300;
-/** The windows within which residues change places; and the periods, beside the chains' own, those of one phase within windows of four of these or of four heptads. */
+/** The windows within which residues change places; and the periods, beside the chains' own, those of one phase within windows of four of these or of four heptads - of a chain under two such windows, over all of it. Where something repeats, a protein's elevens too: a coil that turns the other way. */
 const WINDOW = 10;
-const PERIODS = [7, 3, 2];
+const PERIODS = [HEPTAD, 3, 2];
+const ELEVENS = 11;
 const HOLDS = 28;
-/** By a protein's own repeats, where these are as long as a small domain - the shortest in common are leucine-rich ones, of 20 residues -, a tenth as often: where they begin is told to within a repeat or so, and what lies beyond is not kept in phase. Of chains of five faint repeats behind another domain, unrelated, 5 of 200 pass by one in a hundred. */
+/**
+ * Where a chain repeats itself, a tenth as often as `BY_CHANCE`; by heptads alone, a third as often: a repeat leaves fewer residues to change
+ * places, and what they give is less sure to be all that chance does. By one in a hundred 5 of 96 unrelated pairs of chains with an elastin's fives behind
+ * another part pass, by a third of that 3 of 236 and by a tenth 1 of 200; of coils, 1 of 60, none and none. Of relatives of 70 residues, seven in ten of them
+ * kept, a coil's pass in 95 of 100, 95 and 83. Not for chains under two windows, few of whose relatives would.
+ */
 const BY_ITS_REPEATS = BY_CHANCE / 10;
+const BY_ITS_HEPTADS = BY_CHANCE / 3;
+/** So long is a small domain that repeats: the shortest in common, a leucine-rich one, has 20 residues and more. */
 const LONG_REPEAT = 20;
 /** How often chance may give a chain its own repeat, at the most. One missed makes two chains of it kin, and one too many costs little. */
 const REPEATS_BY_CHANCE = 0.1;
@@ -109,16 +119,19 @@ function grouped(n: number, by: (place: number) => number): number[][] {
   return out.filter((places) => places);
 }
 
+/** The logarithm of how often a normal distribution gives so many standard deviations or more, by its tail; of one and fewer nothing is said. */
+const byTail = (beyond: number) => (beyond > 1 ? -Math.log(beyond * Math.sqrt(2 * Math.PI)) - beyond ** 2 / 2 : 0);
+
 /**
- * The period a chain repeats itself by, if chance would not give it; 0, where it does not. Two ways to tell: how much it is like itself so far
+ * The periods a chain repeats itself by, if chance would not give them; none, where it does not. Two ways to tell: how much it is like itself so far
  * on, over one stretch without a gap; and, for many repeats each little like another, over all of it and at once so far on, twice, three
- * times - what the pairs of one phase score, against any two residues of the chain.
+ * times - what the pairs of one phase score, against any two residues of the chain. Then the multiple of that period by which it is the more like
+ * itself than by the period alone, if there is one: collagen's threes, in units of twelve.
  */
-function repeatOf(kind: ChainKind, letters: readonly string[]): number {
+function repeatsOf(kind: ChainKind, letters: readonly string[]): number[] {
   const { lambda, k } = CHANCE[kind];
-  /** Of the pairs so far apart: how many, what they score together, and the most one stretch of them does. */
-  const apart = letters.map(() => ({ n: 0, sum: 0, best: 0 }));
-  let [all, sum, squares] = [0, 0, 0];
+  /** Of the pairs so far apart: how many, what they score together and squared, and the most one stretch of them does. */
+  const apart = letters.map(() => ({ n: 0, sum: 0, squares: 0, best: 0 }));
   for (let on = 1; on < letters.length; on++) {
     const at = apart[on];
     for (let [i, run] = [on, 0]; i < letters.length; i++) {
@@ -128,26 +141,37 @@ function repeatOf(kind: ChainKind, letters: readonly string[]): number {
       at.best = Math.max(at.best, run);
       at.n++;
       at.sum += one;
-      squares += one * one;
+      at.squares += one * one;
     }
-    [all, sum] = [all + at.n, sum + at.sum];
   }
-  if (all < 2) return 0;
-  const mean = sum / all;
-  const off = Math.sqrt(Math.max(1e-9, squares / all - mean ** 2));
-  /** By how many standard deviations the pairs of one phase score more than any. */
-  const beyond = apart.map((_, period) => {
-    let [n, over] = [0, 0];
-    for (let on = period; period && on < letters.length; on += period) [n, over] = [n + apart[on].n, over + apart[on].sum - apart[on].n * mean];
-    return n ? over / (off * Math.sqrt(n)) : 0;
-  });
+  /** The same of all the pairs that lie some multiple of `period` apart. */
+  const together = (period: number) => {
+    let [n, sum, squares] = [0, 0, 0];
+    for (let on = period; on < letters.length; on += period) [n, sum, squares] = [n + apart[on].n, sum + apart[on].sum, squares + apart[on].squares];
+    return { n, sum, squares };
+  };
   // (three times at the least)
-  const periods = Array.from({ length: Math.floor(letters.filter((x) => x !== UNTOLD).length / 3) }, (_, p) => p + 1);
-  if (!periods.length) return 0;
-  // (the logarithms of how often chance gives as much: of a stretch, and by the normal distribution's tail)
-  const chances = apart.map(({ best }, p) => Math.min(Math.log(k * letters.length ** 2) - lambda * best, beyond[p] > 1 ? Math.log(periods.length / (beyond[p] * Math.sqrt(2 * Math.PI))) - beyond[p] ** 2 / 2 : 0));
-  const period = periods.reduce((x, y) => (chances[y] < chances[x] ? y : x));
-  return chances[period] <= Math.log(REPEATS_BY_CHANCE) ? period : 0;
+  const longest = Math.floor(letters.filter((x) => x !== UNTOLD).length / 3);
+  /** By how many standard deviations the pairs of one phase score more than the others some multiple of `of` apart. */
+  const beyond = (period: number, of: number) => {
+    const [all, same] = [together(of), together(period)];
+    const others = all.n - same.n;
+    if (!same.n || !others) return 0;
+    const off = Math.sqrt(Math.max(1e-9, all.squares / all.n - (all.sum / all.n) ** 2));
+    return (same.sum / same.n - (all.sum - same.sum) / others) / (off * Math.sqrt(1 / same.n + 1 / others));
+  };
+  /** The period, of the multiples of one, by which chance would make the chain as much like itself the least often; and the logarithm of how often. */
+  const least = (of: number, chance: (period: number) => number): number => {
+    let [period, seldom] = [0, Math.log(REPEATS_BY_CHANCE)];
+    for (let p = of === 1 ? 1 : 2 * of; p <= longest; p += of) {
+      const often = chance(p);
+      if (often <= seldom) [period, seldom] = [p, often];
+    }
+    return period;
+  };
+  const one = least(1, (p) => Math.min(Math.log(k * letters.length ** 2) - lambda * apart[p].best, Math.log(longest) + byTail(beyond(p, 1))));
+  const longer = one && least(one, (p) => Math.log(longest / one) + byTail(beyond(p, one)));
+  return [one, longer].filter((period) => period);
 }
 
 /** The part of a chain that repeats itself by a period: where its residues are the most like the others of their phase, for the part's length; two periods at the least. */
@@ -208,7 +232,7 @@ const sameByChance = (kind: ChainKind, a: readonly string[], b: readonly string[
 
 /** The same of two chains of repeats that lie in one phase: a coiled coil's sevens, collagen's threes, their own, as `PIECE` residues in the middle tell it. */
 function sameInPhase(kind: ChainKind, a: readonly string[], b: readonly string[]): number {
-  const own = [a, b].map((letters) => repeatOf(kind, letters.slice(Math.max(0, (letters.length - PIECE) >> 1)).slice(0, PIECE)) || 1);
+  const own = [a, b].flatMap((letters) => repeatsOf(kind, letters.slice(Math.max(0, (letters.length - PIECE) >> 1)).slice(0, PIECE)));
   const periods = [...[7, 3].filter((p) => 4 * p <= Math.min(a.length, b.length)), ...own];
   return Math.max(sameByChance(kind, a, b), ...periods.map((p) => Math.sqrt(sameWithin(a, p) * sameWithin(b, p))));
 }
@@ -302,7 +326,7 @@ type Aligned = { a: readonly string[]; b: readonly string[]; pairs: Alignment["p
 const expected = (kind: ChainKind, reached: number, among: number) => CHANCE[kind].k * among * Math.exp(-CHANCE[kind].lambda * reached);
 
 /** Whether two sequences are more alike than chance makes them, by the residues told (the header says how): `sure`, or `repeats`, where only what the period of their own that either has would give is not ruled out. */
-function alike(kind: ChainKind, { a, b, pairs, score: reached }: Aligned, among: number, compared: number, work: { drawn: number }): "sure" | "repeats" | null {
+function alike(kind: ChainKind, { a, b, pairs, score: reached }: Aligned, among: number, compared: number, work: { drawn: number }, plain: boolean): "sure" | "repeats" | null {
   const sureIf = (rare: boolean) => (rare ? "sure" : null);
   const told = pairs.filter(([i, j]) => a[i] !== UNTOLD && b[j] !== UNTOLD);
   const n = told.length;
@@ -329,28 +353,39 @@ function alike(kind: ChainKind, { a, b, pairs, score: reached }: Aligned, among:
   }
   if (kind === "protein") {
     if (shorter < SHUFFLED_FROM) return sureIf(ofA === a.length && ofB === b.length && shortByChance(a, b, pairs) * compared <= BY_CHANCE);
-    if (told.filter(([i, j]) => a[i] === b[j]).length >= plainlyAlike(n) * n && expected(kind, reached, among) <= BY_CHANCE) return "sure";
+    if (plain && told.filter(([i, j]) => a[i] === b[j]).length >= plainlyAlike(n) * n && expected(kind, reached, among) <= BY_CHANCE) return "sure";
   }
   const [x, y] = [pieceOf(a, told.map(([i]) => i)), pieceOf(b, told.map(([, j]) => j))];
   // (the longer one's further length: so many more places to begin at)
   const [scale, other] = [ofA / x.told, ofB / y.told];
   const further = Math.log(Math.max(1, other / scale)) / lambda;
+  const short = shorter < 2 * HOLDS;
   const byWindow = (i: number) => Math.floor(i / WINDOW);
-  const inPhase = (p: number) => {
-    const within = Math.max(HOLDS, 4 * p);
-    return (i: number) => Math.floor(i / within) * p + ((i % within) % p);
-  };
+  const withinOf = (p: number) => (short ? PIECE : Math.max(HOLDS, 4 * p));
+  const inPhase = (p: number) => (i: number) => Math.floor(i / withinOf(p)) * p + ((i % withinOf(p)) % p);
   // (where a chain repeats itself, by its phase; beside that, by windows)
-  const own = [x, y].map(({ letters }) => repeatOf(kind, letters));
-  const inPart = own.map((period, side) => {
-    if (!period) return byWindow;
-    const { letters } = [x, y][side];
-    const [phase, [from, to]] = [inPhase(period), partOf(kind, letters, period)];
-    return (i: number) => (i >= from && i < to ? letters.length + phase(i - from) : byWindow(i));
-  });
+  const own = [x, y].map(({ letters }) => repeatsOf(kind, letters));
+  /** By which period each residue's part of the chain repeats itself: what is marked there, or the chain's own - its longest -, where that holds; the one first, or the other. */
+  const parts = (ownFirst: boolean) =>
+    own.map((some, side): Repeated[] => {
+      const { letters } = [x, y][side];
+      const period = some.length ? some[some.length - 1] : 0;
+      const [marked, [from, to]] = [repeatedIn(kind, letters), period ? partOf(kind, letters, period) : [0, 0]];
+      return marked.map((it, i) => {
+        const its = i >= from && i < to ? { period, place: i % period } : null;
+        return (ownFirst && its) || (it.period > 1 ? it : (its ?? { period: 0, place: 0 }));
+      });
+    });
+  const inParts = (some: Repeated[]) => (i: number) => {
+    const { period, place } = some[i];
+    return period ? some.length * period + Math.floor(i / withinOf(period)) * period + place : byWindow(i);
+  };
+  const byMarks = parts(false);
+  const partly = [...(byMarks.flat().some(({ period }) => period) ? [byMarks] : []), ...(own.flat().length ? [parts(true)] : [])].map((two) => two.map(inParts));
   // (what is greasy stays greasy: where in a chain its membrane's helices are, and the side of a helix it buries)
   const greasy = [x, y].map(({ letters }) => (i: number) => 2 * Math.floor(i / HOLDS) + (GREASY.has(letters[i]) ? 1 : 0));
-  const periods = own.filter((period, side) => period && !PERIODS.includes(period) && own.indexOf(period) === side);
+  const always = plain || kind === "nucleic" ? PERIODS : [...PERIODS, ELEVENS];
+  const periods = [...new Set(own.flat())].filter((period) => !always.includes(period));
   const inOrder = ([one, two]: ((place: number) => number)[]) => {
     const [ofX, ofY] = [one, two].map((by, side) => grouped([x, y][side].letters.length, by).map((places) => places.filter((i) => [x, y][side].letters[i] !== UNTOLD)));
     return [() => shuffled(x.letters, ofX, next), () => shuffled(y.letters, ofY, next)];
@@ -358,9 +393,11 @@ function alike(kind: ChainKind, { a, b, pairs, score: reached }: Aligned, among:
   const inRuns = [() => runsShuffled(x.letters, next), () => runsShuffled(y.letters, next)];
   const rarer = (than: number, orders: (() => string[])[][]) =>
     orders.every(([one, two]) => chanceOf(reached - further, scale, () => (next() < 0.5 ? drawn(one(), y.letters) : drawn(x.letters, two()))) * compared <= than);
-  if (!rarer(BY_CHANCE, [[byWindow, byWindow], ...(kind === "protein" ? [greasy] : []), ...PERIODS.map((p) => [inPhase(p), inPhase(p)]), [() => 0, () => 0]].map(inOrder))) return null;
-  if (kind === "nucleic" && !rarer(BY_CHANCE, [inRuns])) return null;
-  return rarer(kind === "protein" && own.some((period) => period >= LONG_REPEAT) ? BY_ITS_REPEATS : BY_CHANCE, [...periods.map((p) => [inPhase(p), inPhase(p)]), ...(own.some((period) => period) ? [inPart] : [])].map(inOrder)) ? "sure" : "repeats";
+  const heptads = byMarks.flat().every(({ period }) => !period || period === HEPTAD);
+  const most = plain || short ? BY_CHANCE : heptads ? BY_ITS_HEPTADS : BY_ITS_REPEATS;
+  if (!rarer(most, [[byWindow, byWindow], ...(kind === "protein" ? [greasy] : []), ...always.map((p) => [inPhase(p), inPhase(p)]), [() => 0, () => 0]].map(inOrder))) return null;
+  if (kind === "nucleic" && !rarer(most, [inRuns])) return null;
+  return rarer(kind === "protein" && own.some(([period]) => period >= LONG_REPEAT) ? BY_ITS_REPEATS : most, [...periods.map((p) => [inPhase(p), inPhase(p)]), ...partly].map(inOrder)) ? "sure" : "repeats";
 }
 
 /** In how many ways the gaps in a pairing can be set: each at any pair, as long as it is or less, in either chain. */
@@ -416,27 +453,27 @@ export function akin(kind: ChainKind, first: readonly string[], second: readonly
   const turned = first.length > second.length || (first.length === second.length && first.join(" ") > second.join(" "));
   const [a, b] = turned ? [second, first] : [first, second];
   const pairs = turned ? by.pairs.map(([i, j]): [number, number] => [j, i]) : by.pairs;
-  /** The two with the residues marked untold; and whether they are still alike. */
-  const alikeWithout = (marked: readonly (readonly boolean[])[]) => {
+  /** Whether the two are still alike with the residues marked untold; `plain`, whether so much the same needs no shuffles to say so. */
+  const alikeWithout = (marked: readonly (readonly boolean[])[], plain: boolean) => {
     const untold = pairs.filter(([i, j]) => marked[0][i] || marked[1][j]);
     const [x, y] = untold.length ? [a, b].map((letters, side) => letters.map((l, i) => (marked[side][i] ? UNTOLD : l))) : [a, b];
-    return alike(kind, { a: x, b: y, pairs, score: by.score - untold.reduce((s, [i, j]) => s + score(kind, a[i], b[j]), 0) }, among, compared, work);
+    return alike(kind, { a: x, b: y, pairs, score: by.score - untold.reduce((s, [i, j]) => s + score(kind, a[i], b[j]), 0) }, among, compared, work, plain);
   };
   const none = [a, b].map((x) => x.map(() => false));
   const tags = kind === "protein" ? taggedAlike(a, b, pairs) : none;
   const repeats = [repeatedIn(kind, a), repeatedIn(kind, b)];
-  const either = tags.map((some, side) => some.map((x, i) => x || repeats[side][i]));
-  const repeating = repeats.some((some) => some.includes(true));
-  const [beside, all] = [alikeWithout(either), repeating ? alikeWithout(none) : "sure"];
-  if (beside === "sure" && all === "sure") return "sure";
-  // (what lies between two ends that are alike has one place to be laid at, but for gaps; chains of repeats have as many the same there as one of them has)
-  const between = pairs.filter(([i, j]) => !either[0][i] && !either[1][j]);
+  const repeating = repeats.flat().some(({ period }) => period);
+  // (a short chain has too few residues for its order to say what it repeats: those that do are put aside)
+  const either = shorter < SHUFFLED_FROM || kind === "nucleic" ? tags.map((some, side) => some.map((x, i) => x || repeats[side][i].period > 0)) : tags;
+  const beside = alikeWithout(either, !repeating);
+  if (beside === "sure" && (either === tags || !repeating || alikeWithout(none, false) === "sure")) return "sure";
+  // (what lies between two ends that are alike and does not repeat has one place to be laid at, but for gaps)
+  const between = pairs.filter(([i, j]) => !tags[0][i] && !repeats[0][i].period && !repeats[1][j].period);
   if (tags[0].includes(true) && waysOfGaps(between) * chanceAtPlaces(a, b, between, Math.max(AT_A_PLACE, sameInPhase(kind, a, b))) * compared <= BY_CHANCE) return "sure";
-  if (!repeating && beside) return beside;
-  if (pairs.some(([i, j]) => repeats[0][i] || repeats[1][j]) && (whole || alikeWithout(tags))) return "repeats";
+  if (beside === "repeats" || (pairs.some(([i, j]) => repeats[0][i].period || repeats[1][j].period) && (whole || alikeWithout(tags, true)))) return "repeats";
   if (whole || (kind === "nucleic" && shorter < NUCLEOTIDES_SHUFFLED_FROM && strandsByChance(a, b) * compared <= BY_CHANCE)) return "short";
   if (kind === "nucleic") return null;
   const plainly = by.identical >= plainlyAlike(n) * n && expected(kind, by.score, among) <= BY_CHANCE;
-  if (shorter >= SHUFFLED_FROM) return tags[0].includes(true) && plainly && alikeWithout(none) ? "ends" : null;
+  if (shorter >= SHUFFLED_FROM) return tags[0].includes(true) && plainly && alikeWithout(none, true) ? "ends" : null;
   return !plainly ? null : tags[0].includes(true) ? "ends" : "short";
 }

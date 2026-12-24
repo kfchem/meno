@@ -6,8 +6,8 @@ const drawn = (next: () => number, n: number, ...from: string[]) => Array.from({
 const LETTERS = "ARNDCQEGHILKMFPSTWYV";
 const HEPTAD = ["LLLLLLIIIVVM", "EEEKKKQQRRAA", "EEEKKKQQSSN", "LLLLLLLIIAA", "EEEEEQQKK", "KKKEEERRNS", "KKKKKRRREEQ"];
 /** The residues marked, the others as dots. */
-const marked = (letters: string, kind: "protein" | "nucleic" = "protein") => [...letters].map((x, i) => (repeatedIn(kind, [...letters])[i] ? x : ".")).join("");
-const share = (letters: string, kind: "protein" | "nucleic" = "protein") => repeatedIn(kind, [...letters]).filter((x) => x).length / letters.length;
+const marked = (letters: string, kind: "protein" | "nucleic" = "protein") => [...letters].map((x, i) => (repeatedIn(kind, [...letters])[i].period ? x : ".")).join("");
+const share = (letters: string, kind: "protein" | "nucleic" = "protein") => repeatedIn(kind, [...letters]).filter((x) => x.period).length / letters.length;
 
 describe("the stretches of a sequence that repeat themselves or are of few kinds", () => {
   it("a run, and the rest of the chain not", () => {
@@ -26,9 +26,25 @@ describe("the stretches of a sequence that repeat themselves or are of few kinds
       const next = numbers(20 + k);
       const [head, coil] = [drawn(next, 100, LETTERS), drawn(next, 70, ...HEPTAD)];
       const is = repeatedIn("protein", [...head + coil]);
-      expect(is.slice(100).filter((x) => x).length, `${k}`).toBeGreaterThan(60);
-      expect(is.slice(0, 90).filter((x) => x).length, `${k}`).toBeLessThan(15);
+      expect(is.slice(100).filter((x) => x.period).length, `${k}`).toBeGreaterThan(60);
+      expect(is.slice(0, 90).filter((x) => x.period).length, `${k}`).toBeLessThan(15);
     }
+  });
+
+  it("each stretch with its period: a coil's sevens, and the threes of the collagen behind it", () => {
+    for (let k = 0; k < 5; k++) {
+      const next = numbers(1 + k);
+      // (a residue too many after five heptads: the sevens begin anew)
+      const is = repeatedIn("protein", [...drawn(next, 42, ...HEPTAD) + "A" + drawn(next, 42, ...HEPTAD) + drawn(next, 60, "G", "PPPPAAKERQSD", "PPPPPAAKERQSV")]);
+      expect(is.slice(0, 36), `${k}`).toEqual(Array.from({ length: 36 }, (_, i) => ({ period: 7, place: i % 7 })));
+      expect(is.slice(50, 80), `${k}`).toEqual(Array.from({ length: 30 }, (_, i) => ({ period: 7, place: i % 7 })));
+      expect(is.slice(95, 135).every((x) => x.period === 3), `${k}`).toBe(true);
+    }
+    const periods = (kind: "protein" | "nucleic", letters: string) => [...new Set(repeatedIn(kind, [...letters]).map((x) => x.period))];
+    expect(periods("nucleic", "TTAGGG".repeat(8))).toEqual([6]);
+    // (a run: of no period but its composition's)
+    expect(periods("protein", "Q".repeat(20))).toEqual([1]);
+    expect(periods("protein", "MKTWYIAHRDCNEVFLGPQS")).toEqual([0]);
   });
 
   it("not two in a hundred of unrelated residues; nor longer repeats, which are folds of their own", () => {

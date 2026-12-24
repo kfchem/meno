@@ -17,6 +17,8 @@ const drawn = (next: () => number, n: number, ...from: string[]) => Array.from({
 const kin = (next: () => number, a: string, kept: number) => [...a].map((x) => (next() < kept ? x : drawn(next, 1, LETTERS))).join("");
 /** A heptad's seven places in a coiled coil, by what is found there. */
 const HEPTAD = ["LLLLLLIIIVVM", "EEEKKKQQRRAA", "EEEKKKQQSSN", "LLLLLLLIIAA", "EEEEEQQKK", "KKKEEERRNS", "KKKKKRRREEQ"];
+/** A collagen's three. */
+const COLLAGEN = ["G", "PPPPAAKERQSD", "PPPPPAAKERQSV"];
 const share = (n: number, ask: (next: () => number) => Kinship | null, ...answers: (Kinship | null)[]) => {
   let yes = 0;
   for (let k = 0; k < n; k++) if ((answers.length ? answers : ["sure" as Kinship | null]).includes(ask(numbers(100 + k)))) yes++;
@@ -36,22 +38,29 @@ describe("whether two sequences are more alike than chance makes them", () => {
     expect(share(40, (next) => answered("protein", drawn(next, 80, "SSGGPPEEKKQTD"), drawn(next, 80, "SSGGPPEEKKQTD")))).toBeLessThanOrEqual(0.05);
   }, 60_000);
 
-  it("nor what coiled coils have; a coiled coil on its own mutant is, and on a relative alike where both repeat", () => {
+  it("nor what coiled coils have; a coiled coil on its own mutant is, and on a relative; collagens the same", () => {
     for (const n of [28, 42, 84]) expect(share(20, (next) => answered("protein", drawn(next, n, ...HEPTAD), drawn(next, n, ...HEPTAD))), `${n}`).toBeLessThanOrEqual(0.05);
     expect(share(20, (next) => { const a = drawn(next, 84, ...HEPTAD); return answered("protein", a, kin(next, a, 0.96)); })).toBe(1);
     // (changed as a coiled coil changes, by what is found at each place)
-    const changed = (next: () => number, a: string, kept: number) => [...a].map((x, k) => (next() < kept ? x : drawn(next, 1, HEPTAD[k % 7]))).join("");
-    expect(share(20, (next) => { const a = drawn(next, 84, ...HEPTAD); return answered("protein", a, changed(next, a, 0.6)); }, "repeats", "ends", "sure")).toBeGreaterThanOrEqual(0.95);
+    const changed = (next: () => number, a: string, kept: number, by: string[]) => [...a].map((x, k) => (next() < kept ? x : drawn(next, 1, by[k % by.length]))).join("");
+    const related = (n: number, kept: number, by: string[]) => (next: () => number) => { const a = drawn(next, n, ...by); return answered("protein", a, changed(next, a, kept, by)); };
+    expect(share(20, related(84, 0.6, HEPTAD), "repeats", "ends", "sure")).toBeGreaterThanOrEqual(0.95);
+    for (const by of [HEPTAD, COLLAGEN]) {
+      expect(share(10, related(200, 0.5, by))).toBeGreaterThanOrEqual(0.9);
+      expect(share(10, (next) => answered("protein", drawn(next, 200, ...by), drawn(next, 200, ...by)))).toBe(0);
+    }
   }, 60_000);
 
-  it("nor by what repeats beside something else: a coiled coil after a greasy helix or a head, collagen after a head, a linker between", () => {
+  it("nor by what repeats beside something else: a coiled coil after a greasy helix or a head, collagen after a head or a coil, a linker between", () => {
     const greasy = "LLLLLAAAVVVIIIFFGGSTWYM";
-    const collagen = (next: () => number, n: number) => drawn(next, n, "G", "PPPPAAKERQSD", "PPPPPAAKERQSV");
+    const collagen = (next: () => number, n: number) => drawn(next, n, ...COLLAGEN);
     const heads: [string, (next: () => number) => string][] = [
       ["a greasy helix, a coil", (next) => drawn(next, 25, greasy) + drawn(next, 60, ...HEPTAD)],
       ["a coil, a greasy helix", (next) => drawn(next, 60, ...HEPTAD) + drawn(next, 22, greasy)],
       ["a head, a coil", (next) => drawn(next, 60, LETTERS) + drawn(next, 90, ...HEPTAD)],
       ["a head, a collagen", (next) => drawn(next, 60, LETTERS) + collagen(next, 60)],
+      ["a coil, a collagen", (next) => drawn(next, 98, ...HEPTAD) + collagen(next, 60)],
+      ["a head, a collagen of few kinds", (next) => drawn(next, 100, LETTERS) + drawn(next, 90, "G", "PPPPPPPPAAEK", "PPPPPPPPAAEK")],
       ["two halves and a linker", (next) => drawn(next, 50, LETTERS) + drawn(next, 40, "GGGGS") + drawn(next, 50, LETTERS)],
     ];
     for (const [name, one] of heads) expect(share(6, (next) => answered("protein", one(next), one(next))), name).toBe(0);
@@ -59,12 +68,15 @@ describe("whether two sequences are more alike than chance makes them", () => {
     expect(share(6, (next) => { const a = drawn(next, 80, LETTERS); return answered("protein", a + drawn(next, 60, ...HEPTAD), kin(next, a, 0.45) + drawn(next, 60, ...HEPTAD)); })).toBeGreaterThanOrEqual(0.9);
   }, 60_000);
 
-  it("a long coil of four kinds of residues says nothing sure of another", () => {
+  it("a long coil of four kinds of residues says nothing sure of another; nor a chain of one unit over and over", () => {
     const four = ["LLLA", "EKA", "EKA", "LLLA", "EEK", "KEA", "KKE"];
     for (const n of [60, 200]) expect(share(12, (next) => answered("protein", drawn(next, n, ...four), drawn(next, n, ...four))), `${n}`).toBe(0);
     // (nine in ten the same over the whole, by chance where the two have one residue at each place)
     expect(asked("protein", "GPP".repeat(10), "GPP".repeat(4) + "GKP" + "GPP".repeat(5))).toBe("repeats");
     expect(asked("protein", "GPP".repeat(10), "GPP".repeat(9))).toBe("repeats");
+    // (of longer units, each its own: these by themselves make two chains alike beyond their threes)
+    const units = (next: () => number) => drawn(next, 30, ...COLLAGEN).repeat(5);
+    expect(share(20, (next) => answered("protein", units(next), units(next)))).toBe(0);
   }, 60_000);
 
   it("nor what the chains' own order of residues has: a strand's by turns, a coil's of the same few, a greasy half before a charged one", () => {
@@ -92,7 +104,7 @@ describe("whether two sequences are more alike than chance makes them", () => {
       ["greasy helices", "protein", 140, (next) => times(4, () => drawn(next, 10, wet) + drawn(next, 22, greasy)), null],
       ["a strand's turns", "protein", 141, (next) => Array.from({ length: 40 }, (_, k) => drawn(next, 1, (k % 2 === 0) === next() < 0.9 ? side : face)).join(""), null],
       ["a coil before a greasy helix", "protein", 101, (next) => drawn(next, 60, ...HEPTAD) + drawn(next, 22, greasy), null],
-      ["runs of guanine", "nucleic", 238, (next) => times(10, () => "GG" + drawn(next, 1 + Math.floor(next() * 3), "ACT")).slice(0, 40), null],
+      ["runs of guanine", "nucleic", 143, (next) => times(10, () => "GG" + drawn(next, 1 + Math.floor(next() * 3), "ACT")).slice(0, 40), null],
       ["four ankyrin repeats", "protein", 101, like(ankyrin, 0.45, 4), "repeats"],
       ["four more, more alike", "protein", 112, like(ankyrin, 0.45, 4), "repeats"],
       ["three behind a hundred others, told by one stretch", "protein", 123, behind, "repeats"],

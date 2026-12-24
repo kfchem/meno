@@ -142,7 +142,7 @@ describe("the chains of two entries", () => {
     const next = numbers(41);
     const drawn = (n: number, ...from: string[]) => Array.from({ length: n }, (_, k) => from[k % from.length][Math.floor(next() * from[k % from.length].length)]).join("");
     const alone = (a: string, b: string) => superposed(entry([["A", a, helix(a.length)]]), entry([["A", b, helix(b.length)]]));
-    // (two collagens, a third of each its own)
+    // (two collagens, each of one unit over and over, a third of it its own)
     const [collagen, another] = ["GPPGPAGKPGEP".repeat(4), "GPAGPPGEPGPQ".repeat(4)];
     expect(alone(collagen, another)).toMatchObject({ chains: { doubt: "repeats" } });
     expect(alignedChains(entry([["A", collagen, helix(48)]]), entry([["A", another, helix(48)]]))).toMatchObject({ doubt: "repeats" });
@@ -150,10 +150,11 @@ describe("the chains of two entries", () => {
     const HEPTAD = ["LLLLIVMA", "EEKKQRA", "EEKKQSNA", "LLLLIAAV", "EEEEQ", "KKERNS", "KKKRREQ"];
     const coil = drawn(140, ...HEPTAD);
     const kept = (share: number) => [...coil].map((x, k) => (next() < share ? x : drawn(1, HEPTAD[k % 7]))).join("");
-    expect(alone(coil, kept(0.5))).toMatchObject({ rmsd: expect.closeTo(0, 6), chains: { doubt: "repeats" } });
-    const itself = alone(coil, kept(0.95));
-    expect("move" in itself && itself.chains).toMatchObject({ aligned: 140 });
-    expect("move" in itself && itself.chains!.doubt).toBeUndefined();
+    for (const share of [0.5, 0.95]) {
+      const related = alone(coil, kept(share));
+      expect(related).toMatchObject({ rmsd: expect.closeTo(0, 6), chains: { aligned: 140 } });
+      expect("move" in related && related.chains!.doubt, `${share}`).toBeUndefined();
+    }
     // (one tag on two short proteins)
     const tag = "MGSSHHHHHHSSGLVPRGSHM";
     expect(alone(`${tag}WYEDNACTRI`, `${tag}KQNFPVELDC`)).toMatchObject({ chains: { doubt: "ends" } });

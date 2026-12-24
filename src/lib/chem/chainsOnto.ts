@@ -4,8 +4,8 @@
  *
  * - **By their sequences**, aligned (./align): every two chains are looked at for a stretch in common, those with the best are aligned, and
  *   an alignment counts where two such sequences are more alike than chance makes them (./kinship).
- * - **By their sequences where these repeat** (`doubt` "repeats"): alike as two coiled coils, two collagens or two rows of one small repeat are, and not beyond that. Laid by that
- *   alignment, and that they are related is not said.
+ * - **By their sequences where these repeat** (`doubt` "repeats"): alike as any two coiled coils, two collagens or two rows of one small
+ *   repeat are, and not beyond that. Laid by that alignment, and that they are related is not said.
  * - **By their fold** (`fold`): two proteins' chains whose sequences do not show them to be related - of relatives far apart, under about a
  *   quarter of the residues are the same, and no alignment is to be trusted by itself (B. Rost, Protein Eng. 12, 85 (1999)) -, but whose
  *   shapes agree, paired by that same alignment (./foldFit). That they are related is not said. Not nucleic acids: any strand of a duplex
