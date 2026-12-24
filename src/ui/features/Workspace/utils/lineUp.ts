@@ -12,6 +12,8 @@ import { selectionCarried } from "./dragSelection";
 import { around, movedBox, noneSelected } from "./guiding";
 import { atomsTaken } from "./selection";
 import { hiddenInStacks } from "./stacks";
+import { laidWith } from "./superposition3d";
+import { freeSelected } from "./orbitals";
 
 type Pt = { x: number; y: number };
 
@@ -144,9 +146,9 @@ export function thingsSelected(st: EditorState, style: DrawingStyle): Thing[] {
   const hidden = hiddenInStacks(st.molecules3d, st.stacksShown);
   for (const m of st.molecules3d) {
     if (!st.sel3d.has(m.id) || gone.molecules3d.has(m.id)) continue;
-    // (a stack, all in one place, is one thing: as large as the one of it seen)
+    // (a stack, all in one place, is one thing: as large as the one of it seen; and so is a superposition, all of it seen)
     const stack = m.stack && !m.stack.spread ? m.stack.id : null;
-    const members = stack == null ? [m] : st.molecules3d.filter((x) => st.sel3d.has(x.id) && x.stack?.id === stack);
+    const members = m.superposed ? laidWith(st.molecules3d, m) : stack == null ? [m] : st.molecules3d.filter((x) => st.sel3d.has(x.id) && x.stack?.id === stack);
     const seen = members.filter((x) => !hidden.has(x.id));
     const words = st.captions.filter((c) => c.of && "molecule" in c.of && members.some((x) => x.id === (c.of as { molecule: number }).molecule));
     const drawn = { sel3d: ids((seen.length ? seen : members).map((x) => x.id)) };
@@ -167,6 +169,7 @@ export function thingsSelected(st: EditorState, style: DrawingStyle): Thing[] {
   if (st.selPdfPage) add({ selPdfPage: st.selPdfPage }, { ground: true });
   for (const s of st.slides) if (st.selSlides.has(s.id)) add({ selSlides: ids([s.id]) }, { ground: true });
   for (const s of st.shapes) if (st.selShapes.has(s.id)) add({ selShapes: ids([s.id]) }, { ground: isBox(s.kind) });
+  for (const r of freeSelected(st)) add({ selPushes: ids([r.id]) });
   for (const k of st.inks) if (st.selInks.has(k.id)) add({ selInks: ids([k.id]) });
   for (const s of steps) if (!gone.steps.has(s.id)) add({ selFlow: { steps: ids([s.id]), sets: ids([]) } });
   for (const c of st.conversations) if (st.selConversations.has(c.id) && !c.wholePage) add({ selConversations: ids([c.id]) }, { ground: true });
@@ -194,7 +197,7 @@ function grounded(things: readonly Thing[]): Thing[][] {
 /** What of the page and its selection says how it is lined up: another, and it is found again (`lineUpOf`). */
 export const LINED_UP_BY = [
   "model", "sel", "docStyle", "captions", "selCaptions", "arrows", "selArrows", "pluses", "selPluses", "molecules3d", "sel3d", "stacksShown", "pictures", "selPictures", "texts", "selTexts",
-  "pdfs", "selPdfs", "selPdfPage", "slides", "selSlides", "shapes", "selShapes", "inks", "selInks", "cycles", "selCycles", "sets", "steps", "selFlow", "conversations", "selConversations",
+  "pdfs", "selPdfs", "selPdfPage", "slides", "selSlides", "shapes", "selShapes", "inks", "selInks", "cycles", "selCycles", "relations", "selPushes", "sets", "steps", "selFlow", "conversations", "selConversations",
 ] as const satisfies readonly (keyof EditorState)[];
 
 /** The selection as it can be lined up: the ways there are, whether each holds already, and how far what goes together goes for one. */

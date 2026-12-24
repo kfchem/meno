@@ -408,7 +408,7 @@ export function useStructureEvents(
       const found =
         (reading && (await reading.catch(() => null))) || (await structureInDrop().catch(() => null));
       if (found?.atoms.length || found?.molecules3d?.length) {
-        store.getState().pasteModel(centredAt(found, at));
+        store.getState().pasteModel(centredAt(found, at), "add structure");
         setImportError(null);
         return;
       }
@@ -422,7 +422,7 @@ export function useStructureEvents(
   const [framesAsked, setFramesAsked] = useState<{ at: { x: number; y: number } | null; words: ReturnType<typeof framesAskWords>; answer: (a: FramesAnswer | null) => void } | null>(null);
   const framesAnswer = useRef<((a: FramesAnswer | null) => void) | null>(null);
   /** Asked once for a drop or a paste; another asked meanwhile lets the one before go, nothing of it put down. */
-  const askFrames = (groups: number[][], at: { x: number; y: number } | null) =>
+  const askFrames = (groups: number[][], otherwise: string[], at: { x: number; y: number } | null) =>
     new Promise<FramesAnswer | null>((done) => {
       framesAnswer.current?.(null);
       const answer = (a: FramesAnswer | null) => {
@@ -434,7 +434,7 @@ export function useStructureEvents(
       framesAnswer.current = answer;
       // (the mark of a drop being read gives way to the question: what was dropped is read)
       setDropping(null);
-      setFramesAsked({ at, words: framesAskWords(groups), answer });
+      setFramesAsked({ at, words: framesAskWords(groups, otherwise), answer });
     });
 
   /**
@@ -495,7 +495,7 @@ export function useStructureEvents(
     }
     // a record dropped: what it holds, beside what is drawn, selected
     if (read.kind === "record") {
-      store.getState().pasteModel(centredAt(read.drawn, at));
+      store.getState().pasteModel(centredAt(read.drawn, at), "add structure");
       setImportError(null);
       return true;
     }
@@ -520,7 +520,8 @@ export function useStructureEvents(
     store.getState().addTexts(texts.map((t) => ({ name: t.file.name, text: t.text, ...(t.markdown ? { markdown: true as const } : {}) })), at);
     setImportError(null);
     // (nothing told them, and the plugins online not listed: said, with the button that lists them - and read again, where one tells them then)
-    if (again) sayNoneTold(texts.map((t) => t.file.name), again, (name) => kindOfFile(name, texts.find((t) => t.file.name === name)?.head ?? ""));
+    const headOf = (name: string) => texts.find((t) => t.file.name === name)?.head ?? "";
+    if (again) sayNoneTold(texts.map((t) => t.file.name), again, (name) => kindOfFile(name, headOf(name)), headOf);
   };
 
   /** Several files, each put down (utils/readEach `putSeveral`): those that cannot be read named on one card; those that can be one molecule's frames asked about. */
@@ -529,7 +530,7 @@ export function useStructureEvents(
       // (read again, where a plugin added tells what they are: those texts alone, not the whole drop)
       texts: (texts) => putTexts(texts, at, again && (() => void openFilesAt(texts.map((t) => t.file), at))),
       failed: (failed) => (failed.length ? reportImportError("append", new Error(failed.join(" "))) : setImportError(null)),
-      ask: (groups) => askFrames(groups, askedAt),
+      ask: (groups, otherwise) => askFrames(groups, otherwise, askedAt),
     });
 
   const dismissImportError = () => setImportError(null);

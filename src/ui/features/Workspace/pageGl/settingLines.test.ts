@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CHECK_OPTIONS } from "../workflow/checkStructures";
 import { soughtOptions } from "../../../../lib/chem/conformersSought";
 import { compareNeeds, FLOOR_REFUSED, howOf, KINDS, madeName, RANK_KEEP_NEEDED, rankNeeds, REACH_REFUSED } from "../workflow/kinds";
-import { cardLines, listLines, SETTING_MOST, settingLines, WORDS_COL } from "./cardFace";
+import { cardLines, listLines, SETTING_MOST, settingLines, settingWhole, WORDS_COL } from "./cardFace";
 import { textWidth } from "./texts";
 
 const DOT = " · ";
@@ -62,6 +62,11 @@ describe("a step's setting on its card", () => {
     const lines = settingLines(long, WORDS_COL);
     expect(lines).toHaveLength(SETTING_MOST);
     expect(lines[SETTING_MOST - 1].endsWith("…")).toBe(true);
+    // (the opened card: the same lines, the last of them and those past it whole)
+    const whole = settingWhole(long, WORDS_COL);
+    expect(whole.length).toBeGreaterThan(SETTING_MOST);
+    expect(whole.slice(0, SETTING_MOST - 1)).toEqual(lines.slice(0, SETTING_MOST - 1));
+    expect(whole.join(" ")).toBe(long);
   });
 });
 

@@ -411,6 +411,141 @@ A reaction drawn on the page is mapped from its arrow's right-click menu,
   (room for a "+"); the products, likewise from its point. Reagents written
   over or under the arrow are not of the reaction. The menu offers the map
   only where something stands on either side.
+- **Beside the page's other arrows** (`reactionOf`). An arrow is never read
+  as if it stood alone:
+  - A structure beyond another arrow is not this one's: in A -> B -> C drawn
+    close, the first arrow has A and B, however near C stands. B is the
+    first arrow's product and the second's reactant.
+  - Between an arrow's point and the next arrow's tail, the structure
+    nearest the point goes on: the one's product and the other's reactant.
+    Where a small structure is written before the product - the next step's
+    carbon monoxide or methanol - the one that holds far more of what went in
+    goes on. Of the rest the heavy atoms drawn say whose it is
+    (`chem/betweenSteps.ts`):
+    - In A + B -> C + W -> D, W is the first arrow's product: what went in is
+      C and W, atom for atom, and D needs none of W. So are the salt of an
+      exchanged halide, what a reagent over the arrow became (a phosphine's
+      oxide, a carbodiimide's urea), and a water the next step has no use for.
+    - In A -> B + R -> C, R is the second arrow's reactant: C has atoms of it
+      that A had not left over; or it has no atom of what A had left over; or
+      it is a base, a hydride, an organometallic or a metal, which a step uses
+      up.
+    - Where both could be - the water between an esterification and a
+      hydrolysis, the hydrogen chloride of an amide's making before a Boc
+      group is taken off - or the first step's atoms are not all drawn, the
+      second arrow has it. The first says so, by its formula, once its map is
+      made; a later arrow does not say it again.
+    - There a "+" decides: drawn under C with one between them - beside it, in
+      a scheme that runs up or down the page - it is the first's. Where the
+      atoms do say whose it is, a "+" changes nothing.
+    - What is said names a drawing that does what it says: where to put the
+      structure, and to close the gap where that leaves an arrow's end
+      reaching nothing. Where the first step made it in place of what is read
+      as its product, that one goes over the next arrow; where no drawing
+      gives it to the first, none is named.
+  - Where a scheme turns a corner - the next arrow more than 45 degrees off
+    the one before - the second starts beside the first's row, not at its
+    end, and what stands at the one's point and the other's tail is between
+    them as in a row. There one over the other for the first arrow is one
+    before the other for the second, so standing over or under the product
+    says nothing: with no "+" the atoms say whose it is, and in doubt the
+    second arrow has it. Joined by a "+" on the side away from the second
+    arrow, it is the first's. What goes on from the one to the other is
+    both's, a salt drawn as two ions with both of them.
+  - Two products drawn one over the other, one of them going on: the arrow
+    has both where it stands midway between them. Level with the one that
+    goes no farther, it has that one and says so of the other.
+  - A reagent written over or under another arrow is on neither side of
+    this one, however near it stands and however little the arrows of a row
+    lie off level. It is not joined to a structure close beside it, as a
+    salt's ions are: those are told by their charges, which add up to
+    nothing, the nearest first unless that leaves ions over (an ammonium
+    chloride beside sodium hydroxide). A salt written over the arrow as its
+    ions is the reagent whole, the ion that stands past the arrow's end too:
+    it is on no arrow's side. An ion over an arrow goes first with another
+    over the same arrow, and one in a row with another in that row; an ion
+    that is an arrow's own starting material or product is never the
+    counter-ion of one over another row's arrow. A line with no head has no
+    reagents and takes nothing.
+  - Arrows between the same structures - the reaction under other
+    conditions, one crossed out - are not two rows: each has them all. An
+    arrow and its reverse, an equilibrium drawn as two arrows, have the same
+    two sides.
+  - Two arrows into one structure, one along the row and one from above or
+    below, have the same products: what the one along the row made, by the
+    next step's atoms where a step goes on from there. But the arrow from
+    above may make what that step takes in: in A -> B + C -> D, with an
+    arrow down to C, it is C's own. So what an arrow points at is asked
+    first, and it has the row's product only where its own atoms fit that at
+    least as well; where they do not tell the two apart, Meno names the
+    row's product as one it could have made. Where no step goes on from
+    there, one of several products may stand too far to the side of an
+    arrow: it is left out of that one's, and named.
+  - Two arrows out of one structure both have what a "+" joins to it. With
+    no "+", one going on along the row and one turned off it: the arrow
+    along the row has the structure the step before made and what stands
+    beside it, while the turned one has the structure alone, unless the
+    atoms say that it uses the other, and Meno names what it leaves out.
+    With no step before them the drawing does not say what stands together:
+    each arrow has the structure nearest it, and Meno names the rest.
+  - Each row of a scheme is its own: a structure two arrows could take is
+    the one's whose line - on from its tail or its point - it stands nearer
+    by more than a bond. A "+" says more than nearness: it joins a structure
+    to the one beside it whatever row it stands in.
+  - As near the one as the other, with no "+", the drawing does not say
+    whose it is: neither arrow takes it, and Meno says so - once a map is
+    made, by its formula, with what tells it (a "+" drawn beside it); on a
+    set's count line; and where a conversation reads the arrow. It is never
+    guessed. What was left out is kept with the map (`left`), and what was
+    taken in that the step before may have made (`doubted`): once the arrow
+    takes the one in, or no longer has the other, its menu offers *Atom map*
+    again. Both are kept in a file and a copy, a copy's being the copied
+    structures.
+  - One arrow alone on a page takes what it took before these rules. A map
+    made before them is kept as it was made, whatever structures it holds,
+    until one of them is changed: *Atom map* is offered again then.
+  - Not settled by the drawing:
+    - A by-product or a reagent of a step whose other atoms are in words is
+      said each time that step's map is made, though a chemist knows it: the
+      phosphine oxide of a phosphine in words, the trifluoroacetic acid of the
+      step after. Only "the first step makes it" can be drawn (under the
+      product, with a "+"); there is no mark for "the next step uses it", but
+      over the next arrow it is that arrow's reagent, and nothing is said.
+    - What the next step takes in, written before the product, of atoms the
+      first step had too and not much smaller than the product (ethanol before
+      acetic acid), is read as the product. The product is then the one named,
+      with how to draw the two the other way.
+    - Of two products one over the other and four bonds or more apart, the
+      arrow has the nearer.
+    - With one arrow alone on the page, an ion of a salt written over it that
+      stands past the arrow's end is read onto that side.
+    - Where the next arrow starts midway between the product and what stands
+      beside it, with no "+", the step before says of the second that it
+      could be its own. It is the next step's where that takes it: no "+" is
+      wanted then.
+    - With no "+", a water the next step takes in, beside a product that two
+      arrows come into, may be read as made by both; and of two rows four to
+      six bonds apart, an arrow may take a structure of the other row that
+      stands in its line. Neither is said.
+    - A structure beside a product that no arrow goes on from is read as made
+      with it: nothing drawn says that a step to come would take it in.
+    - Where arrows from above and below come into a product and what stands
+      beside it, pointing midway or at the second, an arrow may have one of
+      the two alone (220 of 44,604 arrows of such pages); and in B + C -> D
+      with a "+", no step before it and an arrow from above to C, the step
+      along the row may lose B (14 of 384 pages). Neither is said.
+    - An ion of a salt that stands more than a bond off the next arrow's
+      line, drawn uneven by hand, may be left out of the step before without
+      a word (1 of 36,972 arrows drawn up to 0.3 bond uneven).
+  - Known limitation: opening one arrow's menu reads the arrows beside it
+    too, and theirs. 100 one-line reactions on a page take about 0.08 s, 60
+    arrows drawn over one another 0.16 s, and 160 arrows with 640 structures
+    drawn over one another 2.6 s, where that arrow alone would take 0.015 s.
+  - What a set says of each structure's role (WORKFLOWS.md) and what a
+    conversation reads of an arrow (CONVERSATIONS.md) are this same reading
+    (`chem/arrowSides.test.ts`). A reaction file is written of a drawing
+    with one arrow alone, and holds all that is drawn on either side of it,
+    however far (FILE-IO.md).
 - **Which arrows.** Only an arrow that means a reaction
   (`lib/chem/reactionScheme` `reactionMeant`): a plain, dashed or bent
   arrow, or an equilibrium, read as drawn with the tail side the reactants.
@@ -659,8 +794,103 @@ schemes on one page each start at 1.
 - **A step that no longer stands** - its structures edited, its arrow
   deleted or come to mean no reaction - parts the scheme: what comes after
   it is a scheme of its own, numbered from its own first reactants, in the
-  same step. Mapped again, the whole is one scheme again. Undo gives every
-  number back as it was.
+  same step. What the map wrote goes with it: a structure of a deleted
+  arrow that no other map holds keeps no map number and no reacting
+  centre, on the drawing or in 3D. Mapped again, the whole is one scheme
+  again. Undo gives every number back as it was.
+- **Numbers no map gave** - a file's, or written by hand - stay on atoms
+  that no map holds, whatever becomes of the maps beside them. On the
+  atoms it numbers, *Atom map* takes their place: the arrow deleted, those
+  atoms have none, and only undo gives a file's numbers back.
+- **A mapped reaction copied**, with a paste or a drag, has the map of the
+  copy: it is numbered as a scheme of its own, and hiding either map,
+  changing a structure of either or deleting either arrow leaves the
+  other's numbers alone. So has a map between structures with no arrow,
+  copied with both sides; and a map of a drawing changed since is so of
+  the copy too, and says it.
+  - **A map goes whole or not at all.** Copied without every structure of
+    it, or without its arrow, it stays behind, and nothing it wrote is on
+    the copy: no number and no reacting centre on its atoms, its bonds or
+    its molecules in 3D, nor in a file written of it (`utils/mapsCopied`).
+    Numbers no map gave go with their atoms. *Atom map* makes the copy's.
+    A picture or a file of part of a page shows that part as it is seen,
+    numbers and all; only what is copied leaves them.
+  - **Its conformers paired** (*Pair conformers*) stay paired where the
+    molecule in 3D of either side came with it; else the copy's reaction
+    in 3D is of the map's own two.
+  - **Files saved before.** Releases to v0.1.37 gave a reaction pasted the
+    map of the one it was copied from, on that one's atoms: the copy read
+    as mapped, and *Export reaction in 3D* wrote the first. Such a file is
+    set right as it opens (`chem/mapsOpened`). Where the numbers on the
+    copy say of every atom which of the map's it is - one atom for each
+    number, of its element, on its side - and the structures so found are
+    the map's bond for bond and in each label, charge, isotope, ring on a
+    metal and configuration they state, the map is given the copy's atoms.
+    An atom the map pairs with none shows no number. The order the page
+    holds its atoms in, which a paste keeps, says which to try for it, and
+    no more: every atom, number and bond has to fit then. A structure no
+    atom of which shows a number is the copy's where the map's others are
+    found by theirs and one alone of its kind stands at that end of the
+    arrow. A map that pairs no atom at all says nothing of a copy, and is
+    left out of it. A drawn hydrogen is of the atom it is on, and a hydride
+    on a metal an atom of its own, as everywhere (`lib/chem/perception/fold`):
+    a copy with one more is another compound.
+    A copy may lie so close by the first that
+    its arrow takes structures of both. Whose are whose is then said by
+    how they lie: a paste moves a reaction as one, so each arrow's own lie
+    from it as the first's do from the first, to a hundredth of a bond,
+    and where one such way leads every arrow of one map to structures of
+    its own, drawn alike, they are those, on one another or not. A row that
+    lacks a structure does not hinder the whole ones: theirs lie from their
+    arrows as the first's from the first. Where no way leads so - an
+    arrow of them deleted, a structure moved or changed - an arrow's own
+    are those nearer its ends by half a bond or more, with no other that
+    may be their copy within a bond of them. All of them are of one paste,
+    never of two rows: a paste gives its atoms their ids one after another,
+    in the page's order, and that is asked of every map so given.
+  - **The first's map stays the first's.** Of the arrows with one map the
+    first drawn is the one it was made for, unless that one was deleted.
+    Drawn anew once its reaction was copied, or cut and pasted back, it is
+    a later one: where one alone of them stands at the map's own atoms, in
+    line with them and taking them at both its ends, and the first drawn
+    two bonds farther off, turned about or not, that one is the first's.
+    It keeps its map wherever it was moved or turned since, and its
+    structures too, while the page holds no more structures like the map's
+    than those arrows have; an arrow with nothing at its ends keeps one in
+    no other case. A page on which nothing was pasted opens with its maps
+    as they were saved, and nothing is said, but for this one case. A first
+    arrow drawn anew five bonds or more from its structures, or with its
+    product two bonds off its line, may not be told from the copy's: its map
+    is then left out, and said, and in a few pages the copy's arrow keeps it.
+  - **An arrow copied alone** and taken to other compounds has the first's
+    map as well, and once the first's arrow is deleted it is the only one.
+    Whether it is that copy or the first's own, moved, the page does not
+    say. So the map is left out, and said, where an arrow drawn before it is
+    gone from the page (the numbers arrows are given run without a gap) and
+    it stands between others: at both its ends another structure is nearer
+    than the map's own there by half a bond or more, and it does not stand
+    at those two turned about, or on one side it takes the map's own and on
+    the other none of them. A reagent written over or under an arrow that
+    takes the map's own on both sides is at neither end, however near; past
+    them, a compound an arrow lies over is one it was put to. Not told, and
+    so its map stays with nothing said: one left within about five bonds of
+    the first's row whose own arrow was moved two bonds or less, and some of
+    those put down over a new compound. A page that a release before this
+    one opened and saved again has its arrows numbered anew, and no longer
+    says that one is gone.
+  - **Else it is in doubt**, and the
+    map is left out, and said, and the
+    arrow offers *Atom map*: the first's map too, where its structures and
+    a copy's lie on one another and one of the two arrows is gone, as the
+    arrow left may be either's. What it had put on the copy goes with it,
+    where the copy was changed since as well: the reacting centres, to a
+    drawn hydrogen too, and each number that it gives that atom; another
+    one, a file's or a hand's, stays. A map whose arrow takes its structures and
+    no copy of them is that arrow's, and is left as it was saved. So is
+    every map of a page where each structure and its copy are in a map of
+    their own: the copy was mapped anew. It is done once, for a page or a
+    copy of an earlier form (docs/FILE-IO.md, *Files saved by earlier
+    builds*): one saved since opens with each map as it is.
 - **Two drawings of one compound** (the end of one row, the start of the
   next) are two structures: only a map the chemist makes between them -
   both selected, *Atom map* - joins them into one scheme.
@@ -871,6 +1101,104 @@ docs/STRUCTURE-STEPS.md, *Atom map*), and what the page calls for the same:
   compound with tert-butyl groups, about a tenth of a millisecond where a
   full map takes a few seconds. `throughRepresentative` carries a
   conformer through the representative its structure was mapped by.
+- **One compound, its atoms in another order** (`atomOrder.ts`
+  `orderedAs`). Two geometries of one compound, listed in two orders, are to
+  be frames of one molecule: no reaction, no cost, and the answer has to be
+  right or none. Each atom is matched with one of its own element and mass
+  number, bond onto bond, its bonds' orders and charges written as the
+  first's or so that the two are one by resonance (below). Bonds alone leave equivalent atoms open, so the match also has
+  to stand alike: what turning about bonds never changes is the same in both
+  - which way round the neighbours of a tetrahedral atom, or of a pyramid
+  that keeps its shape, stand; which two ligands are across from each other
+  where any are - a square's, a trigonal bipyramid's, an octahedron's, a
+  T-shaped halogen's; which side
+  of a double bond a group is on; how an allene is turned. So a CH2's two
+  hydrogens, a CF3's fluorines, two like branches and the two faces of a ring
+  are never exchanged, and a chiral molecule keeps its hand in every frame.
+  A geometry whose atoms are listed as the first's, written as it or one
+  with it by resonance, and standing alike, stays as it is listed: nothing
+  is touched and nothing is said, though another way to match its methyls'
+  hydrogens may lie nearer. Any other is matched with the nearest of all the
+  right orders, none of its atoms held at its place for standing well there.
+  What is open among these is a turn about a bond (a methyl's thirds, a
+  phenyl's halves), or like parts of a molecule or of a record (two ends,
+  three waters, three trimethylsilyl arms): of all these ways the one nearest
+  the first is taken, by the RMSD of every atom, hydrogens too, after the best
+  fit (`equalAtoms.ts`); of ways as near, the one that leaves most atoms where
+  they are listed. So one geometry listed in two orders is at an RMSD of 0
+  from itself - but where its second record lists only a methyl's hydrogens,
+  or another part that turns about a bond, otherwise: that is listed right,
+  and stays, and *Duplicates*, which goes over a molecule's symmetries,
+  finds the two alike all the same. That none is nearer is shown, not
+  assumed: each turn of the whole that could lay it nearer is looked at, by
+  boxes of turns. Where a compound has too many ways for that - seven or more
+  waters in one record, seven or more like ligands round one atom, nine
+  methyls crowded together, as in tris(trimethylsilyl)amine - in another
+  arrangement, the nearest found is taken, and the step says that a nearer
+  one could be missed. One geometry listed twice is found there too.
+  A geometry listed as the first, but for a centre no order has standing as
+  the first's, is left as it is listed, and the step says so; one whose double
+  bonds no order lays on the first's is refused.
+  Two ways to write a structure are one by resonance where the electrons can
+  move from one to the other with every atom where it is (`writtenForms.ts`):
+  a double bond more at an atom goes with a charge less, along bonds that
+  hang together, or within one system of bonds, no saturated atom between, its
+  hydrogens listed or not - a
+  carboxylate, a nitro group, an amidinium, acetylacetonate, an allyl anion, a
+  cyanine, squarate. Double bonds change places round a ring, no
+  charge moved, only in rings of 4n + 2 electrons - benzene, azulene -: those
+  of cyclobutadiene, pentalene and cyclooctatetraene stay where they are, the
+  two forms two structures, and none of their double bonds is laid on a single
+  one. A
+  ring of ten atoms and more with no bond across it is asked for its lengths
+  too. Bonds a file gives as aromatic (type 4) are double or single, as the
+  other record has them. It is told by the electrons, never by a list of groups. A proton that
+  has moved is another structure, and so is a charge that has moved to an atom
+  no conjugation leads to.
+  Many records leave out a charge, or the hydrogen of an O-H. An O or an N that
+  lacks a bond has the one or the other, and its atoms and bonds do not say
+  which: acetate, its charge not written, and acetic acid, its O-H hydrogen not
+  listed, are one list. The bonds' lengths say it. Such a double bond may
+  be at the other end only where each bond that is written otherwise is as long
+  as the one it is laid on, to 0.05 A, and none at that end is as long as a
+  single bond. An ion's two C-O are both 1.25 to 1.27 A; an acid's are 0.07 A
+  and more apart, so its C=O stays on the C=O, an amide is not its imidic acid,
+  and 2-pyridone not 2-hydroxypyridine. Where the lengths do not say - a rough
+  geometry, a C=O as long as a C-OH - the bonds stay as they are written. So
+  they do wherever an N that lacks a bond has a part in it: the bonds at an
+  imidazole's N-H and at its =N are 0.01 to 0.045 A apart, too near to tell. An N
+  of four bonds or an O of three - any atom with a bond too many, by the rule
+  that marks one on the page (`perception/overBonded.ts`), hydrogens and
+  unpaired electrons a file states counted -, and a carbon that lacks one bond
+  where the carbons' hydrogens are listed, has a charge for sure, and is asked
+  for no length. As much charge is in both, written or not: a quinone is not its
+  hydroquinone. (What nothing in the record tells is not known: an acid whose
+  O-H hydrogen is not listed and whose two C-O are both of an ion's length, as
+  a disordered crystal gives them, is taken for the ion; and an amidinium or a
+  guanidinium with neither its charge written nor the hydrogens on its N listed
+  is taken for an amidine, its double bond where it is written.)
+  An atom that has an atom-map number goes first to the one of the same number.
+  What identity counts as no configuration - the side of an amidine's or an
+  N-H imine's C=N, the hand of an ammonium N with a hydrogen - and which way
+  round four ligands stand at a metal, or a pyramid of three does, is kept
+  where it can be and refuses nothing, unless the metal is known to be a
+  stereocentre; where the metal's ligands the other way round would lie nearer
+  by more than 0.1 A, the step says that it was kept. No match, or more than
+  400 000 places tried, gives no order and says why.
+  Used by *As conformers* and *Atom map*, and by *Join as conformers*, which is
+  offered only where the elements and the bonds are listed alike already.
+  Known answers: made-up molecules with a chiral chain, a CF3, a meso
+  compound, a flipped ring, a sulfoxide, an allene and an octahedral metal,
+  each listed in shuffled orders, every atom checked against the one it is;
+  16 molecules with double bonds, each group's side read by a sum of the
+  test's own; 27 structures written in two resonance forms, and rings whose
+  double bonds do not move; eleven acids and their like, two pairs of
+  tautomers, a quinone and its hydroquinone, and ions whose charge is not
+  written, each with no hydrogen listed, those on carbon alone, and all;
+  32 flexible molecules, each listed in 20 orders against itself; ligands in
+  15 arrangements round a centre, three to nine of them, regular and not, the
+  same way; and, for 12 small molecules, every way there is counted plainly
+  beside it.
 - **Checked against known answers.** The tests hold hand-made reactions
   whose map is known by construction: a Diels-Alder (two bonds formed,
   four orders changed, nothing broken), an SN2 (C-Cl formed, C-Br

@@ -98,7 +98,7 @@ export function drawingOf(model: DrawingModel): { atoms: DrawnAtom[]; bonds: Dra
     ...(a.isotope ? { isotope: a.isotope } : {}),
     ...(a.radical ? { radical: a.radical } : {}),
     ...(a.z != null ? { z: a.z } : {}),
-    ...(a.stereoCentre ? { centre: true } : {}),
+    ...(a.stereoCentre != null ? { centre: a.stereoCentre } : {}),
   }));
   const bonds: DrawnBond[] = model.bonds.flatMap((b) => {
     const a = index.get(b.a);

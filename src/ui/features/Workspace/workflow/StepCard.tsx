@@ -14,7 +14,7 @@ import { CARD_W, PORT_STEP, portDown, portSize, PX } from "./look";
 import { cardState } from "./cardState";
 import { renderWords } from "../render/renders";
 import { COPYABLE } from "../hooks/useKeepUnselected";
-import { settingLines, WORDS_COL } from "../pageGl/cardFace";
+import { settingLines, settingWhole, WORDS_COL } from "../pageGl/cardFace";
 
 /**
  * A port's look (docs/WORKFLOWS.md, *How it looks*): as it is; or, while a
@@ -211,6 +211,11 @@ export default function StepCard(p: StepCardProps) {
   const said = p.state === "running" && p.run?.line ? p.run.line : undefined;
   // (how far a run is, as a share: of several jobs, how many have ended - and how far each running one says it is)
   const progress = p.state === "running" && p.run && (p.run.share != null || p.run.total > 1) ? (p.run.share ?? p.run.ended / p.run.total) : undefined;
+  // (shut, four lines at most; opened, the lines past them eased in under them, the last of the four then said whole)
+  const shutLines = settingLines(summary, WORDS_COL);
+  const wholeLines = settingWhole(summary, WORDS_COL);
+  const lines = p.open ? wholeLines.slice(0, shutLines.length) : shutLines;
+  const more = wholeLines.slice(shutLines.length);
   const w = CARD_W / PX;
   // (at least as tall as its kind's ports make it: one port's step taller for each past three - look `cardHigh`)
   const high = cardHighOf(p.step.kind) / PX;
@@ -226,7 +231,7 @@ export default function StepCard(p: StepCardProps) {
         role="group"
         aria-label={`Step: ${p.who}, ${p.info.name}`}
         onPointerDown={p.onCardDown}
-        className={clsx("rounded-xl bg-white shadow-sm", HAIR_LINE)}
+        className={clsx("rounded-xl bg-white shadow-sm transition-shadow duration-150 ease-meno", HAIR_LINE)}
         style={{ padding: HAIR, cursor: "default", ["--tw-inset-ring-color" as string]: hairInk(p.selected ? "var(--color-accel-base)" : "var(--color-gh-line)") }}
       >
         <div className="grid">
@@ -237,13 +242,31 @@ export default function StepCard(p: StepCardProps) {
             </span>
             <span className="h-5 truncate text-[13px] font-medium leading-5 text-gh-black">{p.who}</span>
             <span />
-            {/* (laid as its face lays it, pageGl/cardFace `settingLines`: whole, broken between its parts, the face under it the same) */}
+            {/* (laid as its face lays it, pageGl/cardFace `settingLines`: broken between its parts, the face under it the same - opened, whole) */}
             <span className="text-[11px] leading-4 text-gh-gray" title={summary}>
-              {settingLines(summary, WORDS_COL).map((l, i) => (
+              {lines.map((l, i) => (
                 <span key={i} className="block whitespace-nowrap">
                   {l}
                 </span>
               ))}
+              <AnimatePresence initial={false}>
+                {p.open && more.length > 0 && (
+                  <motion.span
+                    key="more"
+                    className="block overflow-hidden"
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: "auto", opacity: 1 }}
+                    exit={{ height: 0, opacity: 0, transition: LEAVE }}
+                    transition={{ duration: DURATION.base, ease: EASE }}
+                  >
+                    {more.map((l, i) => (
+                      <span key={i} className="block whitespace-nowrap">
+                        {l}
+                      </span>
+                    ))}
+                  </motion.span>
+                )}
+              </AnimatePresence>
             </span>
             <span className={clsx("mt-1.5 flex h-4 items-center transition-colors duration-200 ease-meno", line.tone)}>
               {line.Icon && <line.Icon className={clsx("h-3.5 w-3.5", line.turning && "animate-spin motion-reduce:animate-none [animation-duration:2s]")} aria-hidden />}
@@ -318,7 +341,7 @@ export default function StepCard(p: StepCardProps) {
                         onClick={() => p.onKeepRun(i - 1, !r.keep)}
                         aria-pressed={r.keep}
                         title={r.keep ? "Kept until this is pressed again" : "Keep this run: running again never drops it"}
-                        className={clsx("h-6 shrink-0 rounded-md border px-2 text-[11px]", r.keep ? "border-accel-base bg-accel-base/5 text-accel-base" : "border-gh-line bg-white text-gh-black hover:bg-gh-base")}
+                        className={clsx("h-6 shrink-0 rounded-md border px-2 text-[11px] transition-colors duration-150 ease-meno", r.keep ? "border-accel-base bg-accel-base/5 text-accel-base" : "border-gh-line bg-white text-gh-black hover:bg-gh-base")}
                       >
                         {r.keep ? "Kept" : "Keep"}
                       </button>
@@ -327,7 +350,7 @@ export default function StepCard(p: StepCardProps) {
                       ) : (
                         <button
                           onClick={() => p.onShowRun(i - 1)}
-                          className="h-6 shrink-0 rounded-md border border-gh-line bg-white px-2 text-[11px] text-gh-black hover:bg-gh-base"
+                          className="h-6 shrink-0 rounded-md border border-gh-line bg-white px-2 text-[11px] text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base"
                         >
                           Show
                         </button>
@@ -339,7 +362,7 @@ export default function StepCard(p: StepCardProps) {
               </div>
             )}
             <div className="mt-3 flex justify-end">
-              <button onClick={p.onClose} className="h-6 rounded-md border border-gh-line bg-white px-2 text-[11px] text-gh-black hover:bg-gh-base">
+              <button onClick={p.onClose} className="h-6 rounded-md border border-gh-line bg-white px-2 text-[11px] text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base">
                 Close
               </button>
             </div>

@@ -37,6 +37,30 @@ const MESO_TARTARIC = "OC(=O)[C@H](O)[C@H](O)C(=O)O";
 const MESO_DIOL = "C[C@H](O)C[C@H](O)C";
 const DIMETHYL = ["C[C@H]1CC[C@@H](C)CC1", "C[C@H]1CC[C@H](C)CC1"];
 
+describe("symmetry: an atom alike told by its first order (`alikeByFirst`)", () => {
+  const SEEDS = [1, 7919, 104729, 1299709];
+  const SOME = ["C1=CC=CC=C1", "C12C3C4C1C5C2C3C45", "C12C3C4C3C2C5C4C51", "CC(C)(C)C", TARTARIC, MESO_TARTARIC, "C1CCC2(CC1)CCCCC2", "CC(C)(C)C1=CC=C(C=C1)C(C)(C)C", "P(C1=CC=CC=C1)(C1=CC=CC=C1)C1=CC=CC=C1", "FC(F)(F)C(O)C(F)(F)F"];
+
+  it("finds the order a whole search finds, the text and the orbits with it", () => {
+    for (const smiles of SOME) {
+      for (const g of [fromSmiles(smiles), ...SEEDS.map((seed) => shuffled(fromSmiles(smiles), seed))]) {
+        const quick: SymmetryInput = { ...g, alikeByFirst: true };
+        const [whole, short] = [symmetryOrbits(g), symmetryOrbits(quick)];
+        expect([smiles, whole.complete, short.complete]).toEqual([smiles, true, true]);
+        expect([smiles, canonicalRanks(quick), short.orbit]).toEqual([smiles, canonicalRanks(g), whole.orbit]);
+      }
+    }
+  });
+
+  it("finishes where one by one the search runs out of steps, and writes one text for every order of the atoms", () => {
+    const g = fromSmiles("FC(F)(F)C(C(F)(F)F)(C(F)(F)F)C(F)(F)F");
+    expect(canonicalWritten(g).complete).toBe(false);
+    const texts = [g, ...SEEDS.map((seed) => shuffled(g, seed))].map((x) => canonicalWritten({ ...x, alikeByFirst: true }));
+    expect(texts.map((t) => t.complete)).toEqual(texts.map(() => true));
+    expect(new Set(texts.map((t) => t.text)).size).toBe(1);
+  });
+});
+
 describe("symmetry: orbits as drawn", () => {
   it("benzene, a Kekule structure: one orbit of six; cubane: one of eight", () => {
     expect(orbits("C1=CC=CC=C1")).toEqual([6]);

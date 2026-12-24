@@ -75,3 +75,24 @@ describe("Okabe and Ito's yellow, for fills and highlights only", () => {
     expect(withTool({ tool: "marker", color: YELLOW, width: 2 }, "eraser", OKABE_ITO_SET)).toEqual({ tool: "eraser", color: YELLOW, width: 2 });
   });
 });
+
+describe("the colour card of an orbital", () => {
+  /** The rows of the card for the orbitals of `forms`, each on its own atom, and what of the first is given now. */
+  const card = (forms: readonly ("s" | "p")[]) => {
+    const doc = createWorkspaceDocument();
+    const atoms = forms.map((_, i) => ({ id: i + 1, el: "C", x: 2 * i, y: 0, r: 0.9 }));
+    doc.reset({ ...doc.getState(), nextId: 9, model: { atoms, bonds: [] }, relations: forms.map((form, i) => ({ id: i + 1, kind: "orbital" as const, ends: [{ atom: i + 1 }], shape: { form, ...(form === "p" ? { way: 90 } : {}) } })) });
+    return renderToString(
+      <EditorProvider tabId={`colour-card-${forms.join("-")}`} document={doc}>
+        <ColourCard target={{ atoms: [], bonds: [], rings: [], pushes: forms.map((_, i) => i + 1) }} x={0} y={0} within={{ width: 800, height: 600 }} onClose={() => {}} />
+      </EditorProvider>,
+    );
+  };
+  const rows = (html: string) => [...html.matchAll(/role="group" aria-label="([^"]*)"/g)].map((m) => m[1]);
+
+  it("has a row for each phase, the one filled and the open one; one row where it has one phase", () => {
+    expect(rows(card(["p"]))).toEqual(["Filled", "Open"]);
+    expect(rows(card(["s", "p"]))).toEqual(["Filled", "Open"]);
+    expect(rows(card(["s"]))).toEqual(["Filled"]);
+  });
+});

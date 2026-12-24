@@ -134,6 +134,30 @@ describe("a drawing kept as a template, and its name typed", () => {
     expect(Object.values(to.st().ringFills)).toEqual(["#ffcc00"]);
   });
 
+  it("keeps an aromatic ring's circle, of naphthalene's two rings the one that has it, on another page and out of Settings' file", () => {
+    const from = editor();
+    const ids = drawnOnPage(from.st, "c1ccc2ccccc2c1");
+    const all = { ...from.st(), aromaticEnabled: true };
+    const rings = Object.keys(templateTaken(all, templateSelected(all).of)!.aromaticRings!);
+    // (of a page that gives every aromatic ring its circle, each that can have one)
+    expect(rings.length).toBeGreaterThan(0);
+    expect(templateTaken(from.st(), templateSelected(from.st()).of)!.aromaticRings).toBeUndefined();
+    from.st().toggleRing(rings[0]);
+    from.st().setSel({ atoms: new Set(ids), bonds: new Set() });
+    keep(from.st, "my naphthalene");
+    const { templates } = useAppSettings.getState();
+    useAppSettings.setState({ templates: acceptAppSettings(JSON.parse(settingsFileText({ ...acceptAppSettings({}), templates }))).templates });
+
+    const to = editor();
+    typed(to, "my naphthalene");
+    const at = new Map(from.st().model.atoms.map((a, i) => [a.id, i]));
+    const now = to.st().model.atoms.map((a) => a.id);
+    const there = rings[0].split("-").map((id) => now[at.get(Number(id))!]).sort((a, b) => a - b).join("-");
+    expect(to.st().aromaticRings).toEqual({ [there]: true });
+    to.doc.undo();
+    expect(to.st().aromaticRings).toEqual({});
+  });
+
   it("goes where the field is aimed on empty page, never over what is there; with an atom or a bond aimed at, it is put down whole on its own", () => {
     const from = editor();
     drawnOnPage(from.st, "C1CCCCC1");
@@ -228,6 +252,10 @@ describe("a drawing kept as a template, and its name typed", () => {
     expect(templateSelected(from.st()).more).toBe(false);
     from.store.setState({ sel3d: new Set([1]) });
     expect(templateSelected(from.st()).more).toBe(true);
+    // (nor is an orbital free on the page: a template is a drawing's atoms and what is on them)
+    const orbital = from.st().putOrbital("p", { at: { x: -30, y: 0 } })!;
+    from.store.setState({ sel: near, sel3d: new Set(), selPushes: new Set([orbital]) });
+    expect(templateSelected(from.st()).more).toBe(true);
   });
 });
 
@@ -303,19 +331,21 @@ describe("what a template's name typed reads as", () => {
 describe("a template's name", () => {
   const one = { atoms: [{ id: 1, x: 0, y: 0, r: 0.9, el: "C" }], bonds: [] };
 
-  it("cannot be what means something already, as an abbreviation's label cannot: an element, a group, a reagent, a ring's size, one's own", () => {
+  it("cannot be what means something already, as an abbreviation's label cannot: an element, a group, a reagent, a ring's size, an orbital, one's own", () => {
     expect(templateNameProblem("")).toBe("Give it a name.");
     expect(templateNameProblem("Ca")).toBe("Ca is an element's symbol.");
     expect(templateNameProblem("Ph")).toBe("Ph already means phenyl.");
     expect(templateNameProblem("DMF")).toBe("DMF already means N,N-dimethylformamide.");
     expect(templateNameProblem("8")).toBe("8 is a ring's size.");
+    expect(templateNameProblem("p orbital")).toBe("p orbital is an orbital's name.");
+    expect(templateNameProblem("Sigma orbitals")).toBe("Sigma orbitals is an orbital's name.");
     expect(templateNameProblem("n".repeat(81))).toBe("A name is at most 80 characters.");
     useAppSettings.getState().setAbbreviations([{ label: "Xyl", smiles: "*C", name: "my xylyl" }]);
     expect(templateNameProblem("Xyl")).toBe("Xyl is already one of yours: my xylyl.");
     saveTemplate("Steroid", one);
     expect(templateNameProblem("steroid")).toBe("Steroid is already one of your templates.");
     // (names of skeletons, with spaces and figures: each may be)
-    for (const n of ["taxane core", "ergoline", "PNP", "2nd generation", "TS1", "A ring"]) expect(templateNameProblem(n), n).toBeNull();
+    for (const n of ["taxane core", "ergoline", "PNP", "2nd generation", "TS1", "A ring", "p orbital of ethene"]) expect(templateNameProblem(n), n).toBeNull();
   });
 
   it("cannot be an abbreviation's label either, written so", () => {

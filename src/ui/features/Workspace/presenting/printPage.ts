@@ -20,6 +20,7 @@ import { selectedBox, type Box } from "../utils/extent";
 import { bondsAmong } from "../utils/selection";
 import { hiddenInStacks } from "../utils/stacks";
 import { paperPt } from "./printFrames";
+import { freeOrbitals } from "../../../../lib/chem/relation";
 
 /** How far past a print frame's edge an atom may lie and still be printed - its bonds, its label reaching in - in the page's units: two bonds. */
 const REACH = 2 * NOMINAL_BOND_LENGTH;
@@ -53,9 +54,9 @@ export function frameContents(st: EditorState, f: Pick<Slide, "x" | "y" | "w" | 
   };
 }
 
-/** Whether a part holds anything an Export draws: a structure, an arrow, a "+", words, a molecule in 3D, a shape, writing by hand, a catalytic cycle. */
+/** Whether a part holds anything an Export draws: a structure, an arrow, a "+", words, a molecule in 3D, a shape, writing by hand, a catalytic cycle, an orbital free on the page. */
 export const draws = (part: Drawn): boolean =>
-  !!(part.atoms.length || part.arrows?.length || part.pluses?.length || part.captions?.length || part.molecules3d?.length || part.shapes?.length || part.inks?.length || part.cycles?.length);
+  !!(part.atoms.length || part.arrows?.length || part.pluses?.length || part.captions?.length || part.molecules3d?.length || part.shapes?.length || part.inks?.length || part.cycles?.length || part.relations?.length);
 
 /**
  * What *Export…* on a slide's own menu writes: what lies on the slide - the slide itself is a frame, and draws
@@ -89,6 +90,8 @@ function lyingIn(st: EditorState, f: Pick<Slide, "x" | "y" | "w" | "h">, style: 
     selShapes: ids(st.shapes, "selShapes"),
     selInks: ids(st.inks, "selInks"),
     selCycles: ids(st.cycles ?? [], "selCycles"),
+    // (the orbitals free on the page; those on its atoms go with them)
+    selPushes: ids(freeOrbitals(st.relations), "selPushes"),
   };
   return { part: partTaken(picked), meets };
 }

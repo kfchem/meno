@@ -9,7 +9,7 @@
  * a sheet on the page and a text on its way to the column in the page's
  * type (MarkdownRows), all from one layout.
  */
-import type { Align, Block, Item, Run, Style } from "../../../lib/text/markdown";
+import { BACK, NOTE, type Align, type Block, type Item, type Note, type Run, type Style } from "../../../lib/text/markdown";
 
 /** A typeface, as a part is set in it: how large, how heavy, whether italic, whether monospaced. */
 export type Font = { px: number; weight: 400 | 600; italic: boolean; mono: boolean };
@@ -17,8 +17,8 @@ export type Font = { px: number; weight: 400 | 600; italic: boolean; mono: boole
 /** How wide words are set in a typeface, in CSS pixels. */
 export type Measure = (text: string, font: Font) => number;
 
-/** Words drawn: where they begin, across, and their baseline, down from the row's top; how they are set; where they are in the text read (`at`, in `plain`; none, -1, for a list's number) and in the text written (`src`). */
-export type Piece = { x: number; y: number; text: string; font: Font; colour: string; at: number; src: number; link?: string; strike?: boolean };
+/** Words drawn: where they begin, across, and their baseline, down from the row's top; how they are set; where they are in the text read (`at`, in `plain`; none, -1, for a list's number) and in the text written (`src`); how far above the baseline they are drawn (`lift`), a footnote's number. */
+export type Piece = { x: number; y: number; text: string; font: Font; colour: string; at: number; src: number; link?: string; strike?: boolean; lift?: number };
 
 /** What is drawn under or round words: a box filled, its outline, a disc, a ring, a square - a list's marks - a task's box. From the row's top left. */
 export type Deco =
@@ -79,6 +79,11 @@ const CELL_X = 13;
 const CELL_Y = 6;
 /** A task's box. */
 const CHECK_PX = 13;
+/** A footnote's number: its size as a share of the words' it stands by, and how far it is raised. */
+const NOTE_EM = 0.72;
+const NOTE_LIFT_EM = 0.36;
+/** The arrow after a footnote that goes back to where it is referred to (as text, not as an emoji). */
+const BACK_MARK = "\u21a9\ufe0e";
 /** IBM Plex's ascent and descent, as a share of its size: where a line's baseline lies in it. */
 const ASCENT = 1.025;
 const DESCENT = 0.275;
@@ -91,6 +96,7 @@ function setting(style: Style, base: Font, colour: string): { font: Font; colour
   const font: Font = style.code ? mono(Math.round(base.px * (CODE_PX / BODY_PX) * 4) / 4) : { ...base };
   if (style.strong) font.weight = 600;
   if (style.em || style.image) font.italic = true;
+  if (style.note) font.px = Math.round(base.px * NOTE_EM * 4) / 4;
   return { font, colour: style.link ? COLOURS.link : style.html || style.image ? COLOURS.html : colour };
 }
 
@@ -248,7 +254,12 @@ class Layout {
         const r = runs[p.run];
         const { font, colour } = sets[p.run];
         const x = x0 + shift + p.x;
-        const piece: Piece = { x, y, text: p.text, font, colour, at: this.plain.length, src: r.src + p.offset, ...(r.style.link ? { link: r.style.link } : {}), ...(r.style.strike ? { strike: true } : {}) };
+        const piece: Piece = { x, y, text: p.text, font, colour, at: this.plain.length, src: r.src + p.offset, ...(r.style.link ? { link: r.style.link } : {}), ...(r.style.strike ? { strike: true } : {}), ...(r.style.note ? { lift: Math.round(base.px * NOTE_LIFT_EM) } : {}) };
+        // (where a footnote is first referred to, gone back to from it)
+        if (r.style.note) {
+          const back = BACK + r.style.link!.slice(NOTE.length);
+          if (!this.anchors.has(back)) this.anchors.set(back, row.y);
+        }
         this.plain += p.text;
         row.pieces.push(piece);
         if (r.style.code || r.style.image) {
@@ -314,6 +325,9 @@ class Layout {
       case "table":
         this.table(b.align, b.head, b.rows, ctx, b.src);
         return;
+      case "notes":
+        this.notes(b.notes, ctx, b.src);
+        return;
     }
   }
 
@@ -375,6 +389,33 @@ class Layout {
         r.decos.push({ kind, x: inner.x - 14, y: mid, r: 2.75, colour: ctx.colour });
       }
     });
+  }
+
+  /** The footnotes, at the text's foot under a line: each by its number, grey, and after one referred to, the arrow back. */
+  private notes(notes: readonly Note[], ctx: Ctx, src: number): void {
+    const line = this.row(1, src);
+    line.decos.push({ kind: "fill", x: ctx.x, y: 0, w: ctx.w, h: 1, colour: COLOURS.line });
+    const inner: Ctx = { ...ctx, x: ctx.x + INDENT, w: ctx.w - INDENT, colour: COLOURS.muted };
+    for (const note of notes) {
+      this.gap(note.n === 1 ? BLOCK_GAP : TIGHT_GAP, note.src);
+      const first = this.rows.length;
+      this.blocks(note.blocks.length ? note.blocks : [{ kind: "paragraph", runs: [], src: note.src }], inner);
+      if (!this.plain.endsWith("\n")) this.plain += "\n";
+      const r = this.rows[first];
+      if (!r) continue;
+      this.anchors.set(NOTE + note.key, r.y);
+      const base = r.pieces[0]?.y ?? Math.round((r.h - BODY_PX * (ASCENT + DESCENT)) / 2 + BODY_PX * ASCENT);
+      const text = `${note.n}.`;
+      r.pieces.push({ x: inner.x - 6 - this.measure(text, body()), y: base, text, font: body(), colour: inner.colour, at: -1, src: note.src });
+      if (!note.cited) continue;
+      // (after its last words - on its last line of them)
+      let last: Row | undefined;
+      for (let i = this.rows.length - 1; i >= first && !last; i--) if (this.rows[i].pieces.some((p) => p.at >= 0)) last = this.rows[i];
+      const row = last ?? r;
+      const words = row.pieces.filter((p) => p.at >= 0);
+      const end = words.reduce((x, p) => Math.max(x, p.x + this.measure(p.text, p.font)), inner.x);
+      row.pieces.push({ x: end + 6, y: words[words.length - 1]?.y ?? base, text: BACK_MARK, font: body(), colour: COLOURS.link, at: -1, src: note.src, link: BACK + note.key });
+    }
   }
 
   private table(align: readonly Align[], head: readonly Run[][], rows: readonly Run[][][], ctx: Ctx, src: number): void {

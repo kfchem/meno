@@ -74,6 +74,9 @@ export function writingTo(id: string, path: string): () => void {
   };
 }
 
+/** The tab whose save is being written to `path`, a file's one true path, if one's is. */
+export const tabWritingTo = (path: string): string | undefined => [...writing].find(([, mark]) => mark.path === path)?.[0];
+
 /**
  * The tab of `tabs` that holds the workspace saved at `path`, if one does:
  * where its view says it is saved, or - its view not yet there, as a tab

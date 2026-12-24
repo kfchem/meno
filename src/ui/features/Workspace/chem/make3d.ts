@@ -1,6 +1,6 @@
 /**
  * A drawn structure made in 3D: its conformers, by the plugin that fills
- * that role (RDKit's: ETKDG, then MMFF94), set on the page as a molecule in
+ * that role (RDKit's: embedded, then minimised in MMFF94), set on the page as a molecule in
  * 3D that rises out of the drawing - laid over it at first, turned to match
  * it - and comes to rest beside it, tied to it atom by atom
  * (docs/WORKSPACE.md, stage 2).
@@ -12,7 +12,7 @@ import { arrowPoints } from "../../../../lib/chem/reactionScheme";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import type { Style3D } from "../../../../lib/chem/style3d";
 import type { DrawingStyle } from "../../../../lib/chem/style";
-import type { ChemClient, Conformers, Like } from "../../../../lib/roles/client";
+import { ChemRefusal, type ChemClient, type Conformers, type Like } from "../../../../lib/roles/client";
 import type { OptionValues } from "../../../../lib/options";
 import { conformersSoughtOf, MOST_CONFORMERS, RING_CONFORMERS, roundsAsked, soughtNumber } from "../../../../lib/chem/conformersSought";
 import { inRounds, roundsSaid, RoundsSearch, SEARCH_BUDGET_MS } from "./conformerRounds";
@@ -36,6 +36,7 @@ import { groupShape } from "../utils/groupShape";
 import { bondsAt, lookOf, solidOf } from "../utils/molecule3d";
 import { laidOut, runsAsCame, structuresIn } from "./cleanUp";
 import { runsIn3dOf } from "../../../../lib/chem/cip/in3d";
+import { tiedAtoms } from "../../../../lib/chem/tiedAtoms";
 import { givenOf, type Given } from "./givenConfiguration";
 import { arrangementsMarked } from "./arrangementsMarked";
 import { forFlatReaders, undrawnHydrogens } from "./drawing";
@@ -45,8 +46,9 @@ import { etaBound } from "./etaBound";
 import { factor } from "../../../../lib/units";
 import { shownConformers } from "./shownConformers";
 import { isomersToMake, withChosen, withOwnCip, type OpenStereo, type ToMake } from "./openStereo";
-import { axesSent, blocksRead, type BlocksRead } from "./menoIsomers";
+import { axesSent, blocksRead, type BlocksRead, type StereoAsked } from "./menoIsomers";
 import { bySense, hasConfiguration, madeAs, mirroredConfiguration, mirroredPart, notKept, reflectedConformers } from "./pageMirror";
+import { placesSaid } from "./placesSaid";
 import { MOST_ISOMERS, type Configuration, type IsomerConfiguration } from "../../../../lib/chem/stereoOpen";
 import { groupName, sentOf, type ConfiguredAxis } from "../../../../lib/chem/perception/stereo/configuration";
 import { keptMade, madeChecksOf, metalHoldsOf } from "../../../../lib/chem/metalHolds";
@@ -244,6 +246,18 @@ export function blockOf(part: Model): Block {
 /** The parts of a structure drawn, as a step on structures drawn is asked about them (`asDrawn`): a bare atom's too. */
 export function drawnBlocksOf(model: Model, atoms: Iterable<number>): Block[] {
   return blocksOf(model, atoms, asDrawn);
+}
+
+/**
+ * The parts of a structure drawn as they are counted, with nothing written: what *Check structures* reads. Each is one of `asDrawn`'s, or
+ * one structure of several pieces with no bond in any (*Make one structure*: Na+ and Cl-, two waters) where a piece is one of them. A ring
+ * or chain bound to a metal through all its atoms is one multi-centre bond (etaBound), as in the block.
+ */
+export function partsAsked(model: Model, atoms: Iterable<number>): Model[] {
+  const pieces = (part: Model) => structuresIn({ ...part, atoms: part.atoms.map(({ joined: _, ...a }) => a) }, part.atoms.map((a) => a.id));
+  return structuresIn(model, atoms)
+    .filter((part) => asDrawn(part) || (part.atoms.length > 1 && !notStatedIn(part).length && pieces(part).some(asDrawn)))
+    .map(etaBound);
 }
 
 /**
@@ -589,7 +603,7 @@ export function pageCount(block: Pick<Block, "molblock">, chosen: Pick<Chemistry
  */
 export function conformersOnPage(
   chem: ChemClient,
-  stereo: ChemClient,
+  stereo: StereoAsked,
   block: Block,
   which: "one" | "all",
   options: OptionValues,
@@ -659,7 +673,7 @@ export function stereoRows(made: Pick<ToMake, "halves" | "said">, i: number): { 
  */
 export function notKeptRows(c: Pick<Conformers, "frames">, part: Model, isomer: IsomerConfiguration): { label: string; text: string }[] {
   const missed = notKept(c, part, isomer) ?? [];
-  return missed.length ? [{ label: STEREO_ROW, text: `configuration at ${missed.join(", ")} not kept in 3D` }] : [];
+  return missed.length ? [{ label: STEREO_ROW, text: `configuration at ${placesSaid(missed, part)} not kept in 3D` }] : [];
 }
 
 /**
@@ -676,6 +690,41 @@ export function axesBeside(molblock: string, read: BlocksRead | null): (asked: s
     if (!kept.has(asked)) kept.set(asked, axesSent(blocksRead([asked])));
     return kept.get(asked)!;
   };
+}
+
+/** Which of the stereoisomers it was given a search is at, by its place among them - none known where several are asked at once. */
+type AtIsomer = { place: number | null };
+
+/**
+ * What `make` makes of a structure's stereoisomers (chem/openStereo
+ * `isomersToMake`), those its plugin refuses left out: one of several a
+ * drawing leaves open may have no conformer of its own - a triazene's Z,
+ * every try of which MMFF94 takes over to E - and is no reason to make none
+ * of the others. They are made without it, and that is said on them
+ * (`said`); asked for `one`, the next is made. The refusal stands, in the
+ * words it came in, where none is left - the one a drawing states - and for
+ * a group's halves.
+ */
+async function madeWithoutRefused<T>(stereo: StereoAsked, block: Block, which: "one" | "all", make: (made: ToMake, at: AtIsomer) => Promise<T>): Promise<T> {
+  let all = await isomersToMake(stereo, block.molblock, block.like, which, CONFORMERS_MS);
+  const refused = new Set<number>();
+  let first: ChemRefusal | undefined;
+  for (;;) {
+    const left = all.isomers.flatMap((_, i) => (refused.has(i) ? [] : [i]));
+    if (first && !left.length) throw first;
+    const places = which === "one" ? left.slice(0, 1) : left;
+    const said = refused.size ? [...all.said, `${refused.size} stereoisomer${refused.size === 1 ? "" : "s"} cannot be made in 3D`] : all.said;
+    const at: AtIsomer = { place: null };
+    try {
+      return await make({ ...all, isomers: places.map((i) => all.isomers[i]), said }, at);
+    } catch (e) {
+      if (!(e instanceof ChemRefusal) || at.place == null || all.halves) throw e;
+      // (asked for one: the others there are, only now that the first is refused)
+      if (!first && which === "one") all = await isomersToMake(stereo, block.molblock, block.like, "all", CONFORMERS_MS);
+      first ??= e;
+      refused.add(places[at.place]);
+    }
+  }
 }
 
 /**
@@ -699,7 +748,7 @@ export function axesBeside(molblock: string, read: BlocksRead | null): (asked: s
  */
 export async function conformersOf(
   chem: ChemClient,
-  stereo: ChemClient,
+  stereo: StereoAsked,
   block: Block,
   which: "one" | "all",
   options: OptionValues = {},
@@ -707,7 +756,20 @@ export async function conformersOf(
   rounds: PageRounds | null = null,
   threads: number | null = null,
 ): Promise<Conformers[]> {
-  const made = await isomersToMake(stereo, block.molblock, block.like, which, CONFORMERS_MS);
+  return madeWithoutRefused(stereo, block, which, (made, at) => conformersMade(made, at, chem, block, options, count, rounds, threads));
+}
+
+/** `conformersOf` of the stereoisomers to make (`made`), telling which it is at. */
+async function conformersMade(
+  made: ToMake,
+  at: AtIsomer,
+  chem: ChemClient,
+  block: Block,
+  options: OptionValues,
+  count: number | null,
+  rounds: PageRounds | null,
+  threads: number | null,
+): Promise<Conformers[]> {
   const tries = count != null ? { count } : {};
   // (the threads it may use, beside the plugin's options: one that does not know them takes every core, as it did)
   const sent = threads != null ? { ...options, threads } : options;
@@ -721,12 +783,16 @@ export async function conformersOf(
   };
   // (the axes each block asked of states - the drawing's or its mirror image's - sent beside it: the only ones the plugin holds)
   const axesOf = axesBeside(block.molblock, made.open.read);
+  // (which of those to make each configuration asked is: none for one's mirror image, which is asked for itself where that is refused)
+  const placeOf = new Map<Configuration, number>(made.isomers.map((iso, i) => [iso, i]));
   const once = async (molblock: string, isomers: Configuration[]) => {
     const holds = held(molblock);
+    at.place = isomers.length === 1 ? (placeOf.get(isomers[0]) ?? null) : null;
     if (!rounds) return (await chem.request("conformers", { molblock, isomers: isomers.map(sentOf), ...axesOf(molblock), ...tries, ...(holds ? { holds } : {}), options: sent }, CONFORMERS_MS)).isomers;
     // (in rounds: each alone, as many as it needs, in what is left of the time the search takes at most - its first round always)
     const out: Omit<Conformers, "chosen">[] = [];
     for (const iso of isomers) {
+      at.place = placeOf.get(iso) ?? null;
       const ask = async (n: number, draw: number) => {
         const [c] = (await chem.request("conformers", { molblock, isomers: [sentOf(iso)], ...axesOf(molblock), count: n, draw, ...(holds ? { holds } : {}), options: sent }, CONFORMERS_MS)).isomers;
         if (!c) throw new Error("the search gave nothing for a round");
@@ -739,11 +805,17 @@ export async function conformersOf(
     return out;
   };
   // (each one's conformers by its place among those asked for: where the plugin answers other than one for each of
-  //  several, each asked for alone)
+  //  several, each asked for alone - and where it refuses several asked at once, so that it is known which)
   const ask = async (molblock: string, isomers: Configuration[]): Promise<(Omit<Conformers, "chosen"> | undefined)[]> => {
     if (!isomers.length) return [];
-    const got = await once(molblock, isomers);
-    return got.length === isomers.length || isomers.length === 1 ? got : Promise.all(isomers.map(async (iso) => (await once(molblock, [iso]))[0]));
+    const got = await once(molblock, isomers).catch((e: unknown) => {
+      if (e instanceof ChemRefusal && at.place == null) return [];
+      throw e;
+    });
+    if (got.length === isomers.length || isomers.length === 1) return got;
+    const alone: (Omit<Conformers, "chosen"> | undefined)[] = [];
+    for (const iso of isomers) alone.push((await once(molblock, [iso]))[0]);
+    return alone;
   };
   // (a group's half that is the mirror image of one before it: that one's conformers reflected, not searched again - chem/groupHalves)
   const searched = made.isomers.flatMap((iso, i) => (made.halves?.[i]?.mirrorOf == null ? [iso] : []));
@@ -871,7 +943,7 @@ export function firstLookOf(molblock: string, threads: number, first: number): n
  */
 export async function conformersGrowing(
   chem: ChemClient,
-  stereo: ChemClient,
+  stereo: StereoAsked,
   block: Block,
   which: "one" | "all",
   options: OptionValues,
@@ -881,7 +953,22 @@ export async function conformersGrowing(
   judgeOf: typeof growingJudge = growingJudge,
   look?: number,
 ): Promise<Growth> {
-  const made = await isomersToMake(stereo, block.molblock, block.like, which, CONFORMERS_MS);
+  return madeWithoutRefused(stereo, block, which, (made, at) => growthOf(made, at, chem, block, options, settings, rounds, stopped, judgeOf, look));
+}
+
+/** `conformersGrowing` of the stereoisomers to make (`made`), telling which it is at. */
+async function growthOf(
+  made: ToMake,
+  at: AtIsomer,
+  chem: ChemClient,
+  block: Block,
+  options: OptionValues,
+  settings: { calculations: Pick<CalculationSettings, "cores" | "coresAll"> },
+  rounds: PageRounds,
+  stopped: () => boolean,
+  judgeOf: typeof growingJudge,
+  look: number | undefined,
+): Promise<Growth> {
   // (the page's own: one core left to the page where Settings sets none - lib/jobs `pageThreadsOf`, as conformersOnPage asks)
   const sent = { ...options, threads: pageThreadsOf(settings.calculations) };
   const holds = metalHoldsOf(block.molblock);
@@ -962,6 +1049,7 @@ export async function conformersGrowing(
   const mirrorBlock = as.includes("mirror") ? chemMolblock(etaBound(mirroredPart(block.part))) : "";
   // (a stereoisomer's search, its first round run - laid over its look, where it has one; a half that is another's reflection, that one's)
   const unitOf = async (i: number, iso: Configuration, onto?: readonly number[]): Promise<Unit> => {
+    at.place = i;
     const twin = made.halves?.[i]?.mirrorOf;
     if (twin != null) return mirrorUnit(twin, i);
     let l: Live;
@@ -982,6 +1070,7 @@ export async function conformersGrowing(
   // (each one's first look, as the page shows it, and where its first frame lies - its first round laid over it)
   const looks: { whole: Conformers; onto?: readonly number[] }[] = [];
   const lookAt = async (i: number, iso: Configuration): Promise<{ whole: Conformers; onto?: readonly number[] }> => {
+    at.place = i;
     const ask = async (molblock: string, of: Configuration) => {
       const asked = metalHoldsOf(molblock);
       const [c] = (await chem.request("conformers", { molblock, isomers: [sentOf(of)], ...axesOf(molblock), count: k, draw: 0, ...(asked ? { holds: asked } : {}), options: sent }, CONFORMERS_MS)).isomers;
@@ -1008,6 +1097,7 @@ export async function conformersGrowing(
           units.push(mirrorUnit(twin, i));
           continue;
         }
+        at.place = i;
         const each: (Live | Conformers | number)[] = [];
         const configs = parts.map((p) => configurationIn(iso, p));
         for (const [k, p] of parts.entries()) {
@@ -1143,16 +1233,15 @@ export function likeOf(block: Block, before: Pick<Molecule3D, "atoms" | "drawnFr
  * orders found where it has none (all single, as a file of coordinates
  * gives them) - laid out in the style of the drawing it goes into, where
  * one is given. And which of the formula's atoms each of its atoms is: none
- * for a hydrogen; and whether its orders, wanted, are still unknown - not
- * found, and so drawn single. A skeleton - its hydrogens not there - is not
- * drawn: a formula says how every atom is protonated, and a skeleton does
- * not (lib/chem/skeleton).
+ * for a hydrogen the formula leaves out (lib/chem/tiedAtoms); and whether
+ * its orders, wanted, are still unknown - not found, and so drawn single. A
+ * skeleton - its hydrogens not there - is not drawn: a formula says how
+ * every atom is protonated, and a skeleton does not (lib/chem/skeleton).
  */
 export async function formulaOf(chem: ChemClient, m: Molecule3D, frame: number, style?: DrawingStyle): Promise<{ model: Model; link: (number | null)[]; ordersUnknown: boolean }> {
   const { drawn, ordersUnknown, configuration } = await drawnOf(chem, m, frame);
-  // (its heavy atoms came back in their order)
-  let k = 0;
-  const at = m.atoms.map((a) => (a.el === "H" ? null : drawn.atoms[k] ? k++ : null));
+  // (its heavy atoms came back in their order, and among them the hydrogens a drawing keeps as atoms)
+  const at = tiedAtoms({ atoms: m.atoms, bonds: bondsAt(m, frame) }, drawn);
   const link = at.map((i) => (i == null ? null : drawn.atoms[i].id));
   // (its allenes' axes and odd cumulenes' cis or trans, which the plugin's block cannot carry, read from its places - and given to the
   //  layout as a SMILES's own reading gives them: else every such run would be drawn open, the molecule's own configuration lost)
@@ -1188,7 +1277,7 @@ export async function drawnOf(chem: ChemClient, m: Drawable, frame: number): Pro
 
 /**
  * A molecule in 3D's allene axes and odd cumulenes' cis or trans (cip/in3d `runsIn3dOf`), by the drawing's atoms - `at`, each 3D atom's
- * index in the drawing, none for an H, which the drawing leaves out. Its bonds' orders the drawing's, where the 3D molecule's are all
+ * index in the drawing, none for an H the drawing leaves out. Its bonds' orders the drawing's, where the 3D molecule's are all
  * single (as a file of coordinates gives them, its orders found by the plugin). A group at a run's end that is an H stands for the end's
  * other group, turned: the other side, so cis is trans and an axis's sense the other. None where none is read, or a run's end has no
  * group drawn.

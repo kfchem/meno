@@ -11,6 +11,7 @@
  * Meno's one rule for whether some atoms are a skeleton. Pure: over atoms
  * and bonds.
  */
+import { COORDINATION_BOND } from "./molecule";
 import { hydrogenCounts, implicitHydrogens, type Radical } from "./perception/hydrogens";
 import { metal } from "./perception/elements";
 import { orderFromLength, ordersFromGeometry } from "./ordersFromGeometry";
@@ -26,8 +27,8 @@ export type SkeletonBond = { a1: number; a2: number; order: number };
  */
 export function skeletonWhy(count = 1): string {
   return count === 1
-    ? "This molecule has no hydrogens, so its charge and spin are not known. Add its hydrogens, choosing how it is protonated - or, if it has none, mark it complete without hydrogens."
-    : `${count.toLocaleString("en")} of these molecules have no hydrogens, so their charge and spin are not known. Add their hydrogens, choosing how each is protonated - or, where one has none, mark it complete without hydrogens.`;
+    ? "This molecule has no hydrogens, or lacks some, so its charge and spin are not known. Add its hydrogens, choosing how it is protonated - or, if it has none, mark it complete without hydrogens."
+    : `${count.toLocaleString("en")} of these molecules have no hydrogens, or lack some, so their charge and spin are not known. Add their hydrogens, choosing how each is protonated - or, where one has none, mark it complete without hydrogens.`;
 }
 
 /** Two of a carbon's neighbours further round it than this, in degrees, stand in a line with it. */
@@ -65,7 +66,7 @@ const SINGLE_MOST = 1.36;
  * single (C60, a ring carbon with no hydrogen of its own) it has room for
  * none.
  */
-function wantsHydrogens(atoms: readonly SkeletonAtom[], i: number, near: readonly number[]): boolean {
+export function wantsHydrogens(atoms: readonly SkeletonAtom[], i: number, near: readonly number[]): boolean {
   const c = atoms[i];
   const way = (j: number) => [atoms[j].x - c.x, atoms[j].y - c.y, atoms[j].z - c.z];
   const angle = (j: number, k: number) => {
@@ -84,14 +85,15 @@ function wantsHydrogens(atoms: readonly SkeletonAtom[], i: number, near: readonl
 
 /**
  * Each atom's hydrogens by the core's one count (perception/hydrogens `hydrogenCounts`): an aromatic bond by its Kekule order - a pyrrole's
- * N-H counted, a thiophene's S and a phosphinine's P none - a file's other bond types nothing, a P's or an S's valence chosen by its bonds
+ * N-H counted, a thiophene's S and a phosphinine's P none - a pair one atom lends another, neither a metal, as the core counts it (an
+ * N-oxide's O has no hydrogen), a file's other bond types nothing, a P's or an S's valence chosen by its bonds
  * to non-metals (part 12's fix of the skeleton's sum, the chemistry check's ruling: before, an aromatic bond counted one and a half, which
  * left a pyrrole's N no room).
  */
 export function skeletonHydrogens(atoms: readonly SkeletonAtom[], bonds: readonly SkeletonBond[]): number[] {
   return hydrogenCounts(
     atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}) })),
-    bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })),
+    bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order, ...(b.order === COORDINATION_BOND && !metal.has(atoms[b.a1].el) && !metal.has(atoms[b.a2].el) ? { dative: true } : {}) })),
   );
 }
 
