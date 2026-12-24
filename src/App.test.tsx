@@ -21,6 +21,8 @@ const app = vi.hoisted(() => ({
   drawn: null as unknown,
   /** How many questions came, each of its own. */
   came: 0,
+  /** What is said at the window's edge. */
+  said: null as unknown,
   closeRequested: null as null | ((e: { preventDefault: () => void }) => void),
   left: [] as string[],
 }));
@@ -34,7 +36,21 @@ vi.mock("@tauri-apps/api/window", async (real) => ({
 }));
 vi.mock("./lib/update", async (real) => ({ ...(await real<object>()), windowLeft: async (how: string) => void app.left.push(how), startUpdates: () => () => undefined }));
 // (nothing eases away here: gone as it is gone)
-vi.mock("motion/react", async (real) => ({ ...(await real<object>()), AnimatePresence: ({ children }: { children: unknown }) => children }));
+vi.mock("motion/react", async (real) => {
+  const { useEffect } = await import("react");
+  type Drawn = { key?: string; props: { children: [{ props: { children: unknown } }] } } | null | false;
+  function AnimatePresence({ children }: { children: Drawn | Drawn[] }) {
+    const notice = [children].flat().find((c) => c && c.key === "notice");
+    const said = notice ? notice.props.children[0].props.children : null;
+    useEffect(() => {
+      if (!said) return;
+      app.said = said;
+      return () => void (app.said = null);
+    }, [said]);
+    return children;
+  }
+  return { ...(await real<object>()), AnimatePresence };
+});
 const none = vi.hoisted(() => async () => ({ default: () => null }));
 vi.mock("./ui/layouts/TopBar", () => ({ default: ({ ctl }: { ctl: unknown }) => ((app.ctl = ctl), null) }));
 vi.mock("./ui/views", async (real) => ({ ...(await real<object>()), Deck: (deck: NonNullable<typeof app.deck>) => ((app.deck = deck), null) }));
@@ -70,10 +86,9 @@ const nothing = { render: () => {}, setPixelRatio: () => {}, setSize: () => {}, 
 async function shell() {
   const at = canvas();
   const root = createRoot(at);
-  let scene!: THREE.Scene;
   await act(async () => {
     await root.configure({ gl: { ...nothing, domElement: at } as never, size: { width: 800, height: 600, top: 0, left: 0 }, frameloop: "never" });
-    scene = root.render(<App />).getState().scene;
+    root.render(<App />);
   });
   unmount = () => act(async () => root.unmount());
   const ctl = () => app.ctl as TabsController;
@@ -91,7 +106,6 @@ async function shell() {
     changes: (id: string) => act(async () => void docOf(id).edit("draw", (d) => ({ ...d, captions: [{}] }))),
     does: (what: () => unknown) => act(async () => void what()),
     waits: (ms: number) => act(async () => void (await new Promise((r) => setTimeout(r, ms)))),
-    said: () => scene.getObjectByProperty("role" as never, "alert") !== undefined,
   };
 }
 
@@ -142,7 +156,25 @@ describe("the app's shell, left", () => {
     await ended(false);
     await w.waits(20);
     // (not one of a tab's: said at the window's edge)
-    expect([w.asked(), app.left, w.said()]).toEqual([null, ["none", "cancelled", "unsaved"], true]);
+    expect([w.asked(), app.left, app.said]).toEqual([null, ["none", "cancelled", "unsaved"], expect.stringMatching(/Meno is still open: Large\.meno was not saved\.$/)]);
+  });
+
+  it("asks once more about what is changed while Meno waits for a file, and about nothing else", async () => {
+    const w = await shell();
+    const [id] = w.ctl().tabOrder;
+    await w.changes(id);
+    let ended = await writing("C:/w/Large.meno");
+    await w.closes();
+    await w.does(w.asked()!.onDiscard);
+    await w.changes(id);
+    await ended();
+    await w.waits(20);
+    expect([w.asked()?.title, app.left]).toEqual(["Close Meno?", []]);
+    ended = await writing("C:/w/Large.meno");
+    await w.does(w.asked()!.onDiscard);
+    await ended();
+    await w.waits(20);
+    expect([w.asked(), app.left]).toEqual([null, ["discarded"]]);
   });
 
   it("has a tab's × as ui/views/leaving has it: its changes asked about, and the last tab's the window's where a file is being written", async () => {

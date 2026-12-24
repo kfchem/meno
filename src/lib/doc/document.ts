@@ -567,7 +567,7 @@ export function createDocument<T>(
       present = map(present);
       reached(present.state);
       // (the saved state amended too - but not with what is not saved yet, nor once it has become another by that: nothing comes back to it)
-      if (!meta.unsaved && (amended.has(savedState) || amendOf(savedState)?.quiet !== false)) savedState = next(savedState);
+      if (!meta.unsaved && amendOf(savedState)?.quiet !== false) savedState = next(savedState);
       if (!Object.is(present.state, was)) {
         travelled = false;
         last = "amend";

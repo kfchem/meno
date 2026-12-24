@@ -1611,6 +1611,18 @@ mod tests {
     use std::fs;
 
     #[test]
+    fn a_file_being_written_has_its_moment_before_what_it_may_be_made_from_goes() {
+        // (as Meno goes: `run` itself, read here - the copies of the files opened, where Meno makes them, may hold what is being written)
+        let run = include_str!("lib.rs").split("mod tests {").next().unwrap();
+        let goes = &run[run.find("if let RunEvent::Exit = event").unwrap()..];
+        let moment = goes.find("underway::leave();").unwrap();
+        assert!(goes.find("update::install_on_exit(app);").unwrap() > moment, "a newer Meno goes in before it");
+        if let Some(copies) = goes.find("OpenedCopies>().quit();") {
+            assert!(copies > moment, "the copies of the files opened go before it");
+        }
+    }
+
+    #[test]
     fn a_set_up_that_fails_says_the_last_its_program_said() {
         assert_eq!(said_text("uv pip install failed", &[]), "uv pip install failed");
         let lines = ["error: Failed to install: torch-2.5.1".to_string(), "  Caused by: Access is denied. (os error 5)".to_string()];
