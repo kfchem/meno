@@ -17,7 +17,9 @@
  * - Not a carbon, a nitrogen or a boron with four bonds of its own: no
  *   place is left. An ethyl's far carbon beside a titanium, the carbon
  *   opposite the metal in a metallacyclobutane, a borohydride's boron (its
- *   hydrogens bind). A carbon with boron among its neighbours may be a
+ *   hydrogens bind; where the metal reaches none of them - they stand at the
+ *   edge of its reach, or are set too near the boron, as X-rays do - it is
+ *   bonded to the boron, and does not fall off). A carbon with boron among its neighbours may be a
  *   carborane's, which has more than four and binds by its open face: kept.
  * - Not a heavier atom with four bonds of its own, one of them to an atom
  *   the metal is bonded to: a phosphate's P, a sulfate's S, a silylamide's
@@ -30,7 +32,9 @@
  *   middle carbon has the metal over its plane, not in it: kept. So is a
  *   propargyl's, in the plane but no farther off than both its neighbours.
  *   Over a carboxylate's plane the metal is bonded to its oxygens still, not
- *   to its carbon: there the face is a ring's or a longer chain's alone.
+ *   to its carbon: there the face is a ring's or a longer chain's alone. With
+ *   one O, N or S beside it, at the chain's end - thioacrolein's, a
+ *   1-azaallyl's - it is the chain's while it stands near enough (`OVER_CHAIN`).
  * - Not the carbon of a carboxylate, a carbonate or an amide, nor the N of a
  *   nitrate, behind the one O or N that binds.
  * - Not the carbon behind the O or N that binds, a carbonyl's or an
@@ -75,6 +79,14 @@ export const WHOLE_BOND = 1.1;
  * for the widest ring on a small metal, titanium's C8H8 (1.46 and 1.83).
  */
 export const FACE = 0.5;
+/**
+ * How many times their radii together the metal stands, at most, from the
+ * carbon between a bound chain's last O, N or S and its next carbon. The
+ * middle carbon of a 1-azaallyl on zirconium, samarium or potassium stands
+ * at 1.11 to 1.13, past `WHOLE_BOND`: inferred from usual bond lengths, not
+ * measured over structures.
+ */
+const OVER_CHAIN = 1.15;
 
 /**
  * The pairs of atoms within reach (`pairs`, two indices in turn), those of a
@@ -114,13 +126,13 @@ export function withoutUnbound(pairs: number[], xyz: ArrayLike<number>, els: rea
     if (el === "H") return others.every((o) => BRIDGES_BY_HYDROGEN.has(els[o]));
     const held = others.filter((o) => els[o] !== "H" && heldBy(m, o)).sort((x, y) => stretch(m, x) - stretch(m, y));
     const places = others.filter((o) => els[o] === "H" || stretch(e, o) <= WHOLE_BOND).length;
-    if (places >= 4 && !others.some((o) => els[o] === "B") && (FOUR_PLACES.has(el) || held.length)) return false;
+    if (places >= 4 && !others.some((o) => els[o] === "B") && (el === "B" ? others.some((o) => heldBy(m, o)) : FOUR_PLACES.has(el) || held.length)) return false;
     const far = stretch(m, e);
     const hetero = others.filter((o) => HETERO.has(els[o]));
     if (held.length >= 2) {
       const [p, q] = held;
       const chain = !hetero.some((o) => held.includes(o)) || (goesOn(m, p, e) && goesOn(m, q, e));
-      if (chain && outOfPlane(xyz, m, e, p, q) >= FACE) return true;
+      if ((chain || (far <= OVER_CHAIN && !(HETERO.has(els[p]) && HETERO.has(els[q])))) && outOfPlane(xyz, m, e, p, q) >= FACE) return true;
       if (far > stretch(m, q)) return false;
     }
     /** Whether it stands behind an O, N or S of its own: nearer to the metal, that one is within reach too. */

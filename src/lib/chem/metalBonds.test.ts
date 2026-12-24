@@ -198,6 +198,11 @@ const KNOWN: Known[] = [
     for (const k of [1, -1]) m.put("C", [1.72, 1.2 * k, 0.05]);
   }), "C 3, Cl 2"],
   ["a zirconium allyl, its middle carbon farther off than its ends: three", make(new Made(["Zr"]), (m) => m.flat(0, -1.53, 1.977, ["C", 1.206, -0.7], ["C", 0, 0], ["C", -1.206, -0.7])), "C 3"],
+  ["a zirconium 1-azaallyl, its middle carbon the farthest off: its N and two carbons", make(new Made(["Zr"]), (m) => m.flat(0.3315, -2.174, 1.31, ["N", 1.195, -0.69], ["C", 0, 0], ["C", -1.195, -0.69])), "C 2, N 1"],
+  ["thioacrolein's Fe(CO)3, the carbon by its S farther off than the next: its S and three carbons, and three", make(new Made(["Fe"]), (m) => {
+    m.flat(0.085, -1.436, 1.502, ["S", -1.545, -0.822], ["C", 0, 0], ["C", 1.245, -0.662], ["C", 1.344, -2.078]);
+    for (const k of [0, 120, 240]) m.carbonyl(unit([Math.cos(rad(k)), Math.sin(rad(k)), 0.6]), 1.8);
+  }), "C 6, S 1"],
   ["the same with a chlorine on its middle carbon", make(new Made(["Zr"]), (m) => m.flat(0, -1.53, 1.977, ["C", 1.206, -0.7], ["C", 0, 0], ["C", -1.206, -0.7], ["Cl", 0, 1.74, "Clfar"])), "C 3"],
   ["an enone's Fe(CO)3: its O and three carbons, and three", make(new Made(["Fe"]), (m) => {
     m.flat(0.68, 1.15, 1.58, ["O", -0.586, 1.149], ["C", 0, 0], ["C", 1.43, 0], ["C", 2.097, 1.254], ["C", -0.69, -1.33, "Cmethyl"], ["H", 1.97, -0.94, "Hfar"], ["H", 3.18, 1.27, "Hfar"], ["H", 1.55, 2.19, "Hfar"]);
@@ -338,6 +343,11 @@ const KNOWN: Known[] = [
     for (const d of [neg(X), Y, neg(Y), Z, neg(Z)]) m.carbonyl(d, 1.88).carbonyl(d === SIX[1] ? X : neg(d), 1.88, [3.4, 0, 0]);
   }), "C 5, H 1"],
   ["Al(BH4)3: six bridging hydrogens, no boron", make(new Made(["Al"]), (m) => [0, 120, 240].forEach((k) => borohydride(m, [Math.cos(rad(k)), Math.sin(rad(k)), 0], 2.14, 2))), "H 6", "B 3, H 6"],
+  ["(R3P)2Cu(BH4), its hydrogens just out of reach: its boron, not nothing", make(new Made(["Cu"]), (m) => {
+    borohydride(m, X, 2.184, 2);
+    for (const k of [1, -1]) m.phosphine(unit([-0.5, 0.87 * k, 0]), 2.28);
+  }), "B 1, P 2"],
+  ["Zr(BH4)4 with its hydrogens at 2.24, just out of reach: four borons, not nothing", make(new Made(["Zr"]), (m) => FOUR.forEach((d) => borohydride(m, d, 2.385, 3))), "B 4"],
   ["Zr(BH4)4: twelve, no boron", make(new Made(["Zr"]), (m) => FOUR.forEach((d) => borohydride(m, d, 2.31, 3))), "H 12", "B 4, H 12"],
   ["a silane on manganese, side on: its H and its Si", make(new Made(["Mn"]), (m) => {
     // (its Si-H 1.70 Å, long, a bond still: the silicon with four of its own)
