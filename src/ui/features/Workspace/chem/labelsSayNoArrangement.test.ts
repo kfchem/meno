@@ -85,6 +85,15 @@ describe("a label read", () => {
   ])("%s can be arranged one way only: no mark", (el, onCarbon) => {
     expect(marks(expandAbbreviation(page(label(el, onCarbon)), 1).model)).toBe(0);
   });
+
+  it("is marked on every structure read together, and one drawn beside them is not", () => {
+    // (three structures: SF4Cl on a carbon, SeF4Cl on another, and a cis one drawn by the chemist)
+    const moved = (m: Model, by: number, y: number): Model => ({ atoms: m.atoms.map((x) => ({ ...x, id: x.id + by, y: x.y + y })), bonds: m.bonds.map((b) => ({ ...b, id: b.id + by, a: b.a + by, b: b.b + by })) });
+    const parts = [label("SF4Cl", true), moved(label("SeF4Cl", true), 1000, 20), moved(spokes("S", ["Cl", "F", "Ph", "F", "F", "F"]), 2000, 40)];
+    const all = labelsDrawnOut({ atoms: parts.flatMap((m) => m.atoms), bonds: parts.flatMap((m) => m.bonds) });
+    expect([...readMarks(all).atoms.keys()].map((id) => all.atoms.find((x) => x.id === id)!.el).sort()).toEqual(["S", "Se"]);
+    expect(all.atoms.find((x) => x.id === 2001)!.unsure).toBeUndefined();
+  });
 });
 
 describe("a group held under a label", () => {
