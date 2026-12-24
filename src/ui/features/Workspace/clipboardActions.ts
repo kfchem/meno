@@ -21,6 +21,7 @@ import { documentOf, type EditorStore } from "./store";
 import { onceFree } from "./store/gesture";
 import type { Drawn } from "./store/types";
 import { partTaken } from "./utils/partTaken";
+import { freeOrbitals } from "../../../lib/chem/relation";
 import { centredAt, clipItems, drawsPicture, hasFlow, pastePlace, type PastesAt } from "./utils/copyPaste";
 import { pictureOnClipboard, picturePng, pictureToAdd } from "./utils/pictures";
 
@@ -235,7 +236,7 @@ export function useClipboardActions(
         // (the pastes begun after this one with nothing done between: after it still, once it is there)
         const next = under.current.slice(under.current.indexOf(mine) + 1).filter((p) => p.begun?.passedBy(-1));
         made();
-        if (!found || (!found.atoms.length && !found.molecules3d?.length && !hasFlow(found) && !found.pictures?.length && !found.captions?.length && !found.pdfs?.length && !found.sheets?.length && !found.slides?.length && !found.shapes?.length && !found.inks?.length && !found.arrows?.length && !found.pluses?.length && !found.cycles?.length)) {
+        if (!found || (!found.atoms.length && !found.molecules3d?.length && !hasFlow(found) && !found.pictures?.length && !found.captions?.length && !found.pdfs?.length && !found.sheets?.length && !found.slides?.length && !found.shapes?.length && !found.inks?.length && !found.arrows?.length && !found.pluses?.length && !found.cycles?.length && !freeOrbitals(found.relations ?? []).length)) {
           // (text holding coordinates: the structures in it, shown before they are placed)
           const text = onCoordinates ? (await readClipboard(["text"]))?.text : undefined;
           const structures = text ? readCoordinates(text, quotedTables()) : [];

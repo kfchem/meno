@@ -11,6 +11,8 @@
  * with the conversation; undo does not take them back.
  */
 import type { DocumentStore } from "../../../../lib/doc";
+import { refText } from "../../../../lib/chem/reference";
+import { seenRelations } from "./deleteMoveTurn";
 import type { AskCalls } from "./ask";
 import { changeSet, goneOn } from "../../../../lib/doc/document";
 import type { WorkspaceDocument } from "../document";
@@ -106,7 +108,8 @@ export const LOOK_AGAIN = "The picture this gave is not kept with the file: look
  */
 export function saidToSend(d: WorkspaceDocument, c: Conversation, pictures = false): Said[] {
   const s = inScope(d, scopeOf(c));
-  const seen = new Set(SEEN_KINDS.flatMap((k) => s[k].map((id) => seenId(k, id) as string)));
+  // (an arrow on atoms and an orbital by their own names too: each read by it, and an orbital on no atom listed by it)
+  const seen = new Set([...SEEN_KINDS.flatMap((k) => s[k].map((id) => seenId(k, id) as string)), ...[...seenRelations(d, s).keys()].map((id) => refText({ thing: "relation", id }))]);
   // (never what a session outside Meno called and was answered here: a model sent those would take them for its own - conversation/outside)
   return c.said.flatMap((x) => (("outside" in x && x.outside) ? [] : [x])).map((x) => {
     if (x.by !== "tool") return x;
