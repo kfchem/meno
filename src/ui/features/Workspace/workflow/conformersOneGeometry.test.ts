@@ -17,7 +17,7 @@ import type { Molecule3D } from "../store/types";
 import { joined } from "../utils/asConformers";
 import { calcLevel, frameXyz, setEntries, type SetEntry } from "./entries";
 import { runMeno, runMenoInTurns } from "./meno";
-import { rmsd } from "./rmsd";
+import { rmsd } from "../../../../lib/chem/rigidFit";
 import { resultsOf } from "./run";
 import { atomMapSet } from "./structureSteps";
 

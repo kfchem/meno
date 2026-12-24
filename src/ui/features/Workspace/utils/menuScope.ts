@@ -1,4 +1,5 @@
 import type { EditorState } from "../store/types";
+import { freeSelected } from "./orbitals";
 
 /**
  * Which menu a right-click gives (docs/EDITOR-2D.md, *What a right-click gives*): the thing's own (`thing`), selected alone;
@@ -41,6 +42,7 @@ const NAMES = {
   ink: ["writing", "pieces of writing"],
   cycle: ["catalytic cycle", "catalytic cycles"],
   shape: ["shape", "shapes"],
+  orbital: ["orbital", "orbitals"],
   picture: ["picture", "pictures"],
   pdf: ["PDF", "PDFs"],
   slide: ["slide", "slides"],
@@ -52,7 +54,7 @@ const NAMES = {
 export type ScopedKind = keyof typeof NAMES;
 
 type Held = Pick<EditorState, "sel" | "sel3d" | "selArrows" | "selPluses" | "selCaptions" | "selTexts" | "selInks" | "selCycles" | "selShapes" | "selPictures" | "selPdfs" | "selSlides" | "selFlow" | "model"> &
-  Partial<Pick<EditorState, "captions" | "selConversations" | "selPdfPage" | "slides">>;
+  Partial<Pick<EditorState, "captions" | "selConversations" | "selPdfPage" | "slides" | "relations" | "selPushes">>;
 
 /** How many of the slides selected are print frames (slides with a paper: presenting/printFrames), where the slides are known. */
 const framesSelected = (st: Held): number => (st.slides ? st.slides.filter((s) => s.paper && st.selSlides.has(s.id)).length : 0);
@@ -70,6 +72,8 @@ function counts(st: Held): [ScopedKind, number][] {
     ["ink", st.selInks.size],
     ["cycle", st.selCycles.size],
     ["shape", st.selShapes.size],
+    // (those free on the page: one on an atom goes with it, as the arrows on the atoms do)
+    ["orbital", st.relations && st.selPushes ? freeSelected({ relations: st.relations, selPushes: st.selPushes }).length : 0],
     ["picture", st.selPictures.size],
     // (a page of one spread, selected: its PDF, as Copy and Cut take it)
     ["pdf", st.selPdfs.size + (st.selPdfPage ? 1 : 0)],

@@ -408,7 +408,7 @@ export function useStructureEvents(
       const found =
         (reading && (await reading.catch(() => null))) || (await structureInDrop().catch(() => null));
       if (found?.atoms.length || found?.molecules3d?.length) {
-        store.getState().pasteModel(centredAt(found, at));
+        store.getState().pasteModel(centredAt(found, at), "add structure");
         setImportError(null);
         return;
       }
@@ -495,7 +495,7 @@ export function useStructureEvents(
     }
     // a record dropped: what it holds, beside what is drawn, selected
     if (read.kind === "record") {
-      store.getState().pasteModel(centredAt(read.drawn, at));
+      store.getState().pasteModel(centredAt(read.drawn, at), "add structure");
       setImportError(null);
       return true;
     }
@@ -520,7 +520,8 @@ export function useStructureEvents(
     store.getState().addTexts(texts.map((t) => ({ name: t.file.name, text: t.text, ...(t.markdown ? { markdown: true as const } : {}) })), at);
     setImportError(null);
     // (nothing told them, and the plugins online not listed: said, with the button that lists them - and read again, where one tells them then)
-    if (again) sayNoneTold(texts.map((t) => t.file.name), again, (name) => kindOfFile(name, texts.find((t) => t.file.name === name)?.head ?? ""));
+    const headOf = (name: string) => texts.find((t) => t.file.name === name)?.head ?? "";
+    if (again) sayNoneTold(texts.map((t) => t.file.name), again, (name) => kindOfFile(name, headOf(name)), headOf);
   };
 
   /** Several files, each put down (utils/readEach `putSeveral`): those that cannot be read named on one card; those that can be one molecule's frames asked about. */

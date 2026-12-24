@@ -157,7 +157,7 @@ export async function putSeveral(
     for (const r of records) {
       const st = get();
       const style = styleOf(st.docStyle);
-      st.pasteModel(centredAt(r.drawn, freeRoomFor(st, drawnFoot(centredAt(r.drawn, at), at, style), at, style)));
+      st.pasteModel(centredAt(r.drawn, freeRoomFor(st, drawnFoot(centredAt(r.drawn, at), at, style), at, style)), "add structure");
     }
     // structures' files that are no group: each in free space, one beside the other
     for (const k of alone) putStructure(get(), structures[k].result, at, true);

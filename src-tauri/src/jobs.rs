@@ -915,8 +915,8 @@ fn take_turn(dir: &Path, spec: &JobSpec, base: &JobRecord, slots: u32, finished:
 }
 
 /// A running program, and the group - or job object - it and what it starts are in.
-struct Program {
-    child: std::process::Child,
+pub(crate) struct Program {
+    pub(crate) child: std::process::Child,
     #[cfg(windows)]
     job: JobObject,
 }
@@ -925,6 +925,10 @@ struct Program {
 /// (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`): on every way out, never left open.
 #[cfg(windows)]
 struct JobObject(windows_sys::Win32::Foundation::HANDLE);
+
+/// (a handle is the process's, good on any of its threads: a set-up's program is held across them, setupstop.rs)
+#[cfg(windows)]
+unsafe impl Send for JobObject {}
 
 #[cfg(windows)]
 impl Drop for JobObject {
@@ -938,7 +942,7 @@ impl Drop for JobObject {
 impl Program {
     /// Stop it and everything it started: asked (`hard` false), then made to.
     #[cfg(unix)]
-    fn stop(&mut self, hard: bool) {
+    pub(crate) fn stop(&mut self, hard: bool) {
         // (its group is its own, named by it)
         let group = self.child.id() as libc::pid_t;
         unsafe {
@@ -948,7 +952,7 @@ impl Program {
 
     /// (Windows asks nothing of a program without a window: it is made to stop at once.)
     #[cfg(windows)]
-    fn stop(&mut self, _hard: bool) {
+    pub(crate) fn stop(&mut self, _hard: bool) {
         unsafe {
             windows_sys::Win32::System::JobObjects::TerminateJobObject(self.job.0, 1);
         }
@@ -975,6 +979,13 @@ fn spawn_program(dir: &Path, program: &str, args: &[String], env: &BTreeMap<Stri
         .stdin(input)
         .stdout(log.try_clone()?)
         .stderr(log);
+    start_program(&mut cmd)
+}
+
+/// A program started as `cmd` says, in a group - or job object - of its own,
+/// so that `Program::stop` ends it and everything it started: a job's
+/// program, and the one a plugin is set up with (setupstop.rs).
+pub(crate) fn start_program(cmd: &mut Command) -> std::io::Result<Program> {
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
@@ -987,7 +998,7 @@ fn spawn_program(dir: &Path, program: &str, args: &[String], env: &BTreeMap<Stri
     // the job is stopped; one that cannot be let go is ended, its job object
     // closed with it)
     #[cfg(windows)]
-    let (mut child, job) = start_held(&mut cmd)?;
+    let (mut child, job) = start_held(cmd)?;
     #[cfg(windows)]
     if !let_go(child.id()) {
         let _ = child.kill();
@@ -1945,42 +1956,132 @@ fn read_work_file_within(dir: &Path, name: &str, most: u64) -> Result<String, St
 /// How deep in a job's work folder its files are looked for, and how many files and folders are looked at most.
 const WORK_DEEPEST: usize = 32;
 const WORK_MOST: usize = 10_000;
+/// How many are looked at for a save: well past what a workspace's file keeps (src/lib/doc/menoFile.ts `MOST_FILES`), so
+/// that those that find no room in it are counted, and the save says how many.
+const KEPT_MOST: usize = 50_000;
 
 /// The files in a job's work folder, by their paths inside it.
 pub fn work_files(dir: &Path) -> Vec<String> {
     files_within(&dir.join(WORK), WORK_DEEPEST, WORK_MOST)
 }
 
+/// As `work_files`, and what of the work folder was not looked through.
+pub fn work_files_told(dir: &Path) -> Told {
+    files_told(&dir.join(WORK), WORK_DEEPEST, KEPT_MOST)
+}
+
+/// What is in a folder: its files, by their paths inside it; those that text does not name (`as_text`), as near as it
+/// comes; the folders in it not looked through, by theirs - one that could not be read, is too deep, or that the system
+/// takes for another, and the folder itself (an empty path) where it could not be read; and whether it holds more than
+/// was looked at (`cut`), what was not come to then not known.
+#[derive(Default)]
+pub struct Told {
+    pub files: Vec<String>,
+    pub unnamed: Vec<String>,
+    pub unseen: Vec<String>,
+    pub cut: bool,
+}
+
+/// The files in `base`, by their paths inside it, as `files_told` gives them.
+fn files_within(base: &Path, deepest: usize, most: usize) -> Vec<String> {
+    let Told { mut files, unnamed, .. } = files_told(base, deepest, most);
+    if !unnamed.is_empty() {
+        files.extend(unnamed);
+        files.sort();
+    }
+    files
+}
+
+/// The longest path inside a job's folder a workspace's record takes, in UTF-16 code units (src/ui/features/Workspace/workflow/saved.ts `keptName`).
+const NAME_MOST: usize = 4096;
+
+/// The path `rel` inside a folder as text, by which the page and a workspace's record name its file: none where no text
+/// names it and it alone - a name of half a pair (Windows), or of bytes that are not UTF-8 -, or where a record would
+/// not take it (saved.ts `keptName`): one that begins as a drive's ("a:b"), or with a mark in it that parts folders on
+/// another system, or longer than any there is.
+fn as_text(rel: &Path) -> Option<String> {
+    let text = rel.to_str()?;
+    let text = if cfg!(windows) { text.replace('\\', "/") } else { text.to_string() };
+    let drive = matches!(text.as_bytes(), [letter, b':', ..] if letter.is_ascii_alphabetic());
+    (!drive && !text.contains('\\') && text.encode_utf16().count() <= NAME_MOST).then_some(text)
+}
+
+/// Whether `path`, as listed in `base`, is one the system takes for
+/// another, or for none: Windows leaves out the dot or the space a name ends
+/// in - "run.out." would be read as "run.out" - and takes "nul" for no file.
+pub(crate) fn taken_for_another(base: &Path, path: &Path) -> bool {
+    if !cfg!(windows) {
+        return false;
+    }
+    let (Ok(inside), Ok(from), Ok(taken)) = (path.strip_prefix(base), std::path::absolute(base), std::path::absolute(path)) else { return true };
+    taken != from.join(inside)
+}
+
 /// The files in `base`, by their paths inside it: no link followed, nor
 /// listed - a link to a folder above it would never end - at most `deepest`
 /// folders down, and no more than `most` files and folders looked at - a
-/// program making folders by the thousand is not walked for good.
-fn files_within(base: &Path, deepest: usize, most: usize) -> Vec<String> {
-    fn walk(base: &Path, at: &Path, left: usize, most: usize, seen: &mut usize, out: &mut Vec<String>) {
-        let Ok(entries) = fs::read_dir(at) else { return };
-        for e in entries.flatten() {
-            if *seen >= most {
-                return;
-            }
-            *seen += 1;
-            // (what it is itself, as `symlink_metadata` says: a link is neither)
-            let Ok(kind) = e.file_type() else { continue };
-            let p = e.path();
-            if kind.is_dir() {
-                if left > 0 {
-                    walk(base, &p, left - 1, most, seen, out);
+/// program making folders by the thousand is not walked for good. And what
+/// was not looked through (`work_files_told`).
+fn files_told(base: &Path, deepest: usize, most: usize) -> Told {
+    struct Walk<'a> {
+        base: &'a Path,
+        most: usize,
+        seen: usize,
+        told: Told,
+    }
+    impl Walk<'_> {
+        fn inside(&self, p: &Path) -> Option<String> {
+            p.strip_prefix(self.base).ok().map(|rel| rel.to_string_lossy().replace('\\', "/"))
+        }
+        fn walk(&mut self, at: &Path, left: usize) {
+            let entries = match fs::read_dir(at) {
+                Ok(entries) => entries,
+                // (gone, or never there: nothing in it)
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => return,
+                Err(_) => return self.told.unseen.extend(self.inside(at)),
+            };
+            for e in entries {
+                // (what comes after it not to be had either)
+                let Ok(e) = e else { return self.told.unseen.extend(self.inside(at)) };
+                if self.seen >= self.most {
+                    self.told.cut = true;
+                    return;
                 }
-            } else if kind.is_file() {
-                if let Ok(rel) = p.strip_prefix(base) {
-                    out.push(rel.to_string_lossy().replace('\\', "/"));
+                self.seen += 1;
+                let p = e.path();
+                // (what it is itself, as `symlink_metadata` says: a link is neither)
+                let kind = match e.file_type() {
+                    Ok(kind) => kind,
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                    Err(_) => {
+                        self.told.unseen.extend(self.inside(&p));
+                        continue;
+                    }
+                };
+                if kind.is_dir() {
+                    // (never the files of another folder, taken for this one's)
+                    if left > 0 && !taken_for_another(self.base, &p) {
+                        self.walk(&p, left - 1);
+                    } else {
+                        self.told.unseen.extend(self.inside(&p));
+                    }
+                } else if kind.is_file() {
+                    match p.strip_prefix(self.base).ok().and_then(as_text) {
+                        Some(rel) => self.told.files.push(rel),
+                        None => self.told.unnamed.extend(self.inside(&p)),
+                    }
                 }
             }
         }
     }
-    let mut out = Vec::new();
-    walk(base, base, deepest, most, &mut 0, &mut out);
-    out.sort();
-    out
+    let mut w = Walk { base, most, seen: 0, told: Told::default() };
+    w.walk(base, deepest);
+    let mut told = w.told;
+    told.files.sort();
+    told.unnamed.sort();
+    told.unseen.sort();
+    told.unseen.dedup();
+    told
 }
 
 /// A job's runner started apart from Meno - a process group of its own,
@@ -4124,6 +4225,35 @@ mod tests {
     }
 
     #[test]
+    fn a_path_is_told_by_its_text_where_a_workspace_s_record_takes_that_text_back() {
+        let text = |p: &str| as_text(Path::new(p));
+        for name in ["run.out", "sub/run.out", "a b/\u{5B89}\u{606F}.log", "a\u{FFFD}.out", "1:2", "sub/c:run.out"] {
+            assert_eq!(text(name).as_deref(), Some(name));
+        }
+        // (as long as a record takes, in the units it counts in - an emoji is two)
+        let long = |n: usize| format!("{}\u{1F9EA}", "a".repeat(n - 2));
+        assert_eq!(text(&long(NAME_MOST)), Some(long(NAME_MOST)));
+        assert_eq!(text(&long(NAME_MOST + 1)), None);
+        // (what is read as a drive's, or as folders on another system)
+        assert_eq!(text("c:run.out"), None);
+        assert_eq!(text("sub\\run.out"), cfg!(windows).then(|| "sub/run.out".to_string()));
+    }
+
+    /// (What a job gave, as one digest, and its size are of these names: they stay as they were.)
+    #[cfg(unix)]
+    #[test]
+    fn a_name_that_parts_folders_on_another_system_is_told_apart_and_listed_as_before() {
+        let base = temp();
+        for name in ["b\\c.out", "a.out", "z.out"] {
+            fs::write(base.join(name), "").unwrap();
+        }
+        let Told { files, unnamed, unseen, cut } = files_told(&base, WORK_DEEPEST, WORK_MOST);
+        assert_eq!((files, unnamed, unseen, cut), (vec!["a.out".into(), "z.out".into()], vec!["b/c.out".to_string()], vec![], false));
+        assert_eq!(files_within(&base, WORK_DEEPEST, WORK_MOST), ["a.out", "b/c.out", "z.out"]);
+        let _ = fs::remove_dir_all(base);
+    }
+
+    #[test]
     fn lists_a_job_s_files_only_so_deep_and_so_many() {
         let base = temp();
         let folders = [base.clone(), base.join("a"), base.join("a").join("b"), base.join("a").join("b").join("c")];
@@ -4135,6 +4265,18 @@ mod tests {
         assert_eq!(files_within(&base, 1, WORK_MOST), ["a/f1", "f0"]);
         assert_eq!(files_within(&base, 0, WORK_MOST), ["f0"]);
         assert!(files_within(&base, WORK_DEEPEST, 2).len() <= 1);
+        // (and what was not looked through told: a folder too deep by its path, and whether there is more than was looked at)
+        let told = |deepest, most| {
+            let Told { unseen, cut, .. } = files_told(&base, deepest, most);
+            (unseen, cut)
+        };
+        assert_eq!(told(WORK_DEEPEST, WORK_MOST), (vec![], false));
+        assert_eq!(told(1, WORK_MOST), (vec!["a/b".to_string()], false));
+        assert_eq!(told(0, WORK_MOST), (vec!["a".to_string()], false));
+        assert_eq!(told(WORK_DEEPEST, 7), (vec![], false));
+        assert_eq!(told(WORK_DEEPEST, 6), (vec![], true));
+        let none = files_told(&base.join("none"), WORK_DEEPEST, WORK_MOST);
+        assert!(none.unseen.is_empty() && !none.cut);
         let _ = fs::remove_dir_all(base);
         // (folders counted too: fifty folders of a file each, ten looked at - five folders and their files, in whatever order they come)
         let many = temp();
@@ -5073,7 +5215,7 @@ mod tests {
         assert_eq!(run_job(&dir), 0);
         assert!(fs::read_to_string(dir.join(LOG)).unwrap().contains("needed program ran"));
         // (the link is never a file the job kept: not listed, so neither kept as a raw output nor saved in a workspace)
-        let kept = crate::keptjobs::kept_files(&dir);
+        let kept = crate::keptjobs::kept_files(&dir, &[]).files;
         assert!(kept.iter().any(|f| f.name == "work/input.txt"));
         assert!(kept.iter().all(|f| !f.name.contains("tool")), "{:?}", kept.iter().map(|f| &f.name).collect::<Vec<_>>());
         let _ = fs::remove_dir_all(&root);
@@ -5363,8 +5505,14 @@ mod tests {
         };
         let (_, dir) = make_handed_job(&root, &spec, &[JobFile { name: "input.txt".into(), text: "input".into() }], &[], &handed).unwrap();
         assert_eq!(fs::read_to_string(dir.join(WORK).join("presets/looks/gold.py")).unwrap(), "# gold.py\n");
-        let kept: Vec<String> = crate::keptjobs::kept_files(&dir).into_iter().map(|f| f.name).collect();
+        let kept: Vec<String> = crate::keptjobs::kept_files(&dir, &[]).files.into_iter().map(|f| f.name).collect();
         assert_eq!(kept, ["work/input.txt"]);
+        // (nor a folder of theirs too deep to be looked through said as one that could not be read; one of the job's own is)
+        let deep = ["d"; WORK_DEEPEST].join("/");
+        fs::create_dir_all(dir.join(WORK).join("presets/looks").join(&deep)).unwrap();
+        assert!(crate::keptjobs::kept_files(&dir, &[]).unread.is_empty());
+        fs::create_dir_all(dir.join(WORK).join("own").join(&deep)).unwrap();
+        assert_eq!(crate::keptjobs::kept_files(&dir, &[]).unread.into_iter().map(|u| u.name).collect::<Vec<_>>(), [format!("work/own/{deep}")]);
         // (one that cannot be copied - gone since - leaves no folder)
         let away = temp();
         let gone = vec![("presets/looks/none.py".to_string(), plugins.join("looks").join("none.py"))];

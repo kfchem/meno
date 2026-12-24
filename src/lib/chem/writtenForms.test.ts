@@ -5,7 +5,7 @@
  * ring's double bonds that stay where they are, long and short by turns, do.
  */
 import { describe, expect, it } from "vitest";
-import { rmsd } from "../../ui/features/Workspace/workflow/rmsd";
+import { rmsd } from "./rigidFit";
 import { inOneOrder, orderedAs, type Placed } from "./atomOrder";
 import { listed, shuffled } from "./atomOrder.fixtures";
 import { standing, turned } from "./geometries.fixtures";

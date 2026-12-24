@@ -151,6 +151,14 @@ export type KindInfo = {
   apart?: true;
   /** Whether a plugin doing it needs whole molecules - their hydrogens there, their charge and spin known (lib/chem/skeleton): a skeleton is refused before anything is sent to it. */
   whole?: true;
+  /**
+   * Whether its plugin works values out of each entry in 3D in its worker
+   * and gives every entry back with them (docs/PLUGINS.md, *Values worked
+   * out of each entry*): *Descriptors*' numbers of a molecule. A plugin's
+   * step at once that does not say so judges which entries it keeps
+   * (programs `readKept`), and works nothing out of them.
+   */
+  givesValues?: true;
 };
 
 /**
@@ -479,8 +487,8 @@ export const KINDS: readonly KindInfo[] = [
     ],
     how: (v) => (v.which === "number" ? `Number ${v.number}` : "Lowest in energy"),
   },
-  // (structures drawn looked over as they are, each kept as drawn or set aside saying why: never one changed - Meno's, on what the plugin
-  //  that does the checks makes of each: workflow/checkStructures)
+  // (structures drawn looked over as they are, each kept as drawn or set aside saying why: never one changed - Meno's own reading of
+  //  each: workflow/checkStructures)
   {
     kind: "check-structures",
     name: "Check structures",
@@ -505,16 +513,18 @@ export const KINDS: readonly KindInfo[] = [
     others: [{ id: "rest", name: "Set aside", gives: "structures", of: "rest" }],
     options: STEREO_OPTIONS,
   },
-  // (each structure drawn with numbers worked out of it as drawn - its molecular weight, logP and the like - on its record: a plugin's)
+  // (each structure drawn, or each molecule in 3D, with numbers worked out of it - its molecular weight, logP and the like - on its
+  //  record or among its properties, the same values either way: a plugin's, worked out in its worker at once)
   {
     kind: "descriptors",
     name: "Descriptors",
     icon: "list", family: "structures",
-    takes: ["structures"],
-    gives: "structures",
+    takes: ["structures", "molecules", "conformers"],
+    gives: "same",
     runs: "program",
+    givesValues: true,
     made: "With descriptors",
-    others: [{ id: "rest", name: "Set aside", gives: "structures", of: "rest" }],
+    others: [{ id: "rest", name: "Set aside", gives: "same", of: "rest" }],
   },
   // (structures made from one drawing by rule, its R groups each given a list - Meno's own: docs/WORKFLOWS-FOUNDATION.md, *Enumerate*)
   {

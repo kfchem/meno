@@ -9,11 +9,11 @@ import { linkHeads } from "../../../lib/chem/relation";
 import { exists } from "@tauri-apps/plugin-fs";
 import { fileNow, unstageJobFiles } from "../../../lib/jobs";
 import { writeDocument, writeDocumentNow, type Appended, type FileNow } from "../../../lib/io/writeDocument";
-import { clearSavedJobs, dropNotedSources, findJobFiles, jobsToKeep, sendPieces, LARGE_WORKSPACE_MB, noteJobFilesSaved, sizeAsk, takenFromElsewhereFailed, type SizeAsk } from "./workflow/keptJobs";
-import { MOST_FILE } from "../../../lib/doc/menoFile";
+import { cameToMore, clearSavedJobs, dropNotedSources, findJobFiles, jobFilesEarlierSaid, jobFilesNoRoomSaid, jobsToKeep, keptBesideSaid, sendPieces, LARGE_WORKSPACE_MB, noteJobFilesSaved, roomAsk, sizeAsk, takenFromElsewhereFailed, type SizeAnswer, type SizeAsk } from "./workflow/keptJobs";
 import { truePath } from "../../../lib/io/truePath";
 import { turnsOf } from "../../../lib/doc/saveTurns";
 import { heldElsewhere, writingTo } from "../../../lib/doc/savers";
+import { savingTab, type Asking } from "../../../lib/doc/saving";
 import { whileSaving } from "../../../lib/pageBack";
 import { exportOf, mappedPairSdf } from "./chem/atomMap";
 import { pageSchemes, pairedSdf, schemeOfMap } from "./chem/structureMaps";
@@ -23,7 +23,7 @@ import { asBonds, bondLinePtOf, fillOutline, flattenedCurve, lineWidthOf, outlin
 import { inkColour, inkWidth, markerColour, MARKER_OPACITY, strokeOutline, strokesBounds } from "../../../lib/chem/ink";
 import { setInUse } from "../../../lib/chem/palette";
 import { embeddableFacesReady } from "../../fonts/embeddableFaces";
-import { createSVG, HALO_EMS, labelBox, labelSetOf, measureLabelBox, SolidsNotDrawn, type Layout, type LayoutOptions, type MeasureMark } from "../../../lib/chem/layout2d";
+import { createSVG, HALO_EMS, labelBox, labelSetOf, measureLabelBox, SolidsNotDrawn, textSize, type Layout, type LayoutOptions, type MeasureMark } from "../../../lib/chem/layout2d";
 import { arrowsWithWords, wordsSet } from "../../../lib/chem/captions";
 import { arrowsOfCycles, cycleThings } from "./utils/cycles";
 import { withRingStars, writeMolfile, writeMolfile3d, writeSdf, type Atom3D } from "../../../lib/chem/molWriter";
@@ -32,6 +32,7 @@ import { reactionArrows, reactionFileText } from "./chem/reactionFile";
 import { styleOf, type DrawingStyle } from "../../../lib/chem/style";
 import { keepsJobFolders, useAppSettings } from "../../../lib/settings/appSettings";
 import { editorLayoutOptions, layoutBonds } from "./layoutOptions";
+import { circlesOf, circlesOn } from "./utils/rings";
 import { useEditorStore } from "./store";
 import type { Carried3D, Drawn, DrawnRecord, EditorState, Model } from "./store/types";
 import type { Property } from "../../../lib/entry";
@@ -39,7 +40,7 @@ import { drawnHashesAsked, imaginaryOf, recordNow, recordNumber, structureInputO
 import { identitiesAsked } from "./chem/identityOff";
 import { partsOf } from "./workflow/parts";
 import { useNotices } from "../../notices";
-import { carriedOf, isWorkspaceFile, notKeptSaid, workspaceFile } from "./utils/workspace";
+import { carriedOf, isWorkspaceFile, notKeptSaid, workspaceFile, type KeptWays } from "./utils/workspace";
 import { leftOutSavedSaid } from "./utils/readNotes";
 import { bondsAt, notePictureMarks, pictureMarks, stereoPictureSpots3d } from "./utils/molecule3d";
 import { isSkeleton } from "./utils/completeness";
@@ -64,12 +65,15 @@ import { writtenAtoms, writtenOf } from "./utils/written";
 import { writePdb } from "../../../lib/chem/pdb";
 import { writeXyz, xyzComment } from "../../../lib/chem/xyzWriter";
 import { firstFreeBeside, takenBeside, withEnding } from "../../../lib/io/beside";
+import { lobeFill, orbitalShapes } from "./utils/orbitals";
 import { greatest, least } from "../../../lib/chem/lists";
 import { layoutByStructure, structureLayouts } from "../../../lib/chem/layoutStructures";
 import { STYLE_3D, type Style3D } from "../../../lib/chem/style3d";
 import { fragmentOf } from "./chem/cleanUp";
 import { tieRenumbered } from "./utils/tiedCaptions";
 import { mapNumbersWritten } from "./utils/mapNumbersWritten";
+import { COMPOUND_ITEMS, compoundItems, compoundTitle } from "./utils/compoundItems";
+import { rowCheck } from "./utils/rowCheck";
 
 /** A file's name without its folder. */
 export function fileNameOf(path: string): string {
@@ -133,7 +137,7 @@ export type SaveWays = {
   heldBy?: (path: string) => string | undefined;
   /** Holds the file at a one true path for the tab saving, from the moment no other is found to hold it, while it is written (lib/doc/savers `writingTo`). */
   claim?: (path: string) => void;
-  /** Whether the file at a one true path, there now, is to be kept beside the new one: the file last saved to, still holding something the new one cannot keep - of its own, or of a step's job (`SavedFile`'s `lastHolds`). */
+  /** Whether the file at a one true path, there now, is to be kept beside the new one: the file last saved to, or another one, still holding something the new one does not keep - of its own, or of a step's job (`SavedFile`'s `lastHolds`, `overHolds`). */
   keepOld?: (path: string) => boolean;
 };
 
@@ -143,10 +147,12 @@ export type SaveWays = {
  * from (`savedPath`), where it may still hold something of a file the new
  * one cannot keep - its own, or a step's job's (`lastHolds`) - or - the
  * first time it is saved over - what
- * could not be read as it opened (`leftOnOpen`): its only copy.
+ * could not be read as it opened (`leftOnOpen`): its only copy. And any
+ * other file, another workspace's, that has something of what the new one
+ * has not, and no job's folder (`overHolds`).
  */
-export function keepsOld(real: string, savedPath: string | null, lastHolds: boolean, leftOnOpen: EditorState["leftOnOpen"]): boolean {
-  return (lastHolds || (!!leftOnOpen && !leftOnOpen.kept)) && real === savedPath;
+export function keepsOld(real: string, savedPath: string | null, lastHolds: boolean, leftOnOpen: EditorState["leftOnOpen"], overHolds = false): boolean {
+  return overHolds || ((lastHolds || (!!leftOnOpen && !leftOnOpen.kept)) && real === savedPath);
 }
 
 /**
@@ -295,7 +301,10 @@ export function structureFileText(given: Drawn, path: string, options: OptionVal
     const ids = "ids" in r ? new Set(r.ids) : null;
     const one = "model" in r ? r.model : { ...loose, atoms: loose.atoms.filter((a) => ids!.has(a.id)), bonds: loose.bonds.filter((b) => ids!.has(b.a) && ids!.has(b.b)) };
     const number = recordNumber(r.record);
-    return writeMolfile(forFlatReaders(one), { title: `${title} ${number ?? k + 1}`, version }) + recordData(r.record) + (ids ? captionAmong(ids) : "") + "$$$$\n";
+    // (a PDF's compound titled with the numbers the PDF gives it, and saying them, its pages and its PDF as items: utils/compoundItems)
+    const sources = r.record.sources;
+    const said = sources?.length ? compoundItems(sources, drawn.pdfNames, rowCheck(one, one.atoms.map((a) => a.id), sources)).map(([name, text]) => dataItem(name, text)).join("") : "";
+    return writeMolfile(forFlatReaders(one), { title: sources?.length ? compoundTitle(sources) : `${title} ${number ?? k + 1}`, version }) + said + recordData(r.record) + (ids ? captionAmong(ids) : "") + "$$$$\n";
   });
   // (a loose structure with text of its own a record of its own, its text beside it; the rest one record, as before)
   const own: Set<number>[] = [];
@@ -405,13 +414,15 @@ export function withHeld(part: Drawn, state: Pick<EditorState, "sets">): Drawn {
  * structures (workflow/parts `partsOf`); and, of each of those sets, the
  * structures it holds off the page (`withHeld`): holding is for the page alone.
  */
-export function exportedDrawn(state: Parameters<typeof drawnOf>[0] & Pick<EditorState, "sets" | "steps" | "wires" | "molecules3d" | "turns3d" | "frames3d"> & Partial<Pick<EditorState, "lists3d" | "stacksShown">>, part?: Drawn): Drawn {
-  if (part) return withHeld(part, state);
+export function exportedDrawn(state: Parameters<typeof drawnOf>[0] & Pick<EditorState, "sets" | "steps" | "wires" | "molecules3d" | "turns3d" | "frames3d"> & Partial<Pick<EditorState, "lists3d" | "stacksShown" | "pdfs">>, part?: Drawn): Drawn {
+  // (the PDFs on the page by name, for the compounds that came from them)
+  const pdfNames = Object.fromEntries((state.pdfs ?? []).map((p) => [p.sha256, p.name]));
+  if (part) return { ...withHeld(part, state), pdfNames };
   const flow = state.sets.length ? partsOf(state, new Set(state.sets.map((b) => b.id)), new Set(state.steps.map((s) => s.id))) : undefined;
   // (text that belongs to a molecule in 3D by its place among those carried, as a copy carries it)
   const drawn = drawnOf(state);
   const captions = drawn.captions?.map((c) => tieRenumbered(c, (id: number) => id, (id: number) => { const at = state.molecules3d.findIndex((m) => m.id === id); return at < 0 ? undefined : at; }));
-  return withHeld({ ...drawn, ...(captions ? { captions } : {}), molecules3d: carriedOf(state), ...(flow ? { flow } : {}) }, state);
+  return { ...withHeld({ ...drawn, ...(captions ? { captions } : {}), molecules3d: carriedOf(state), ...(flow ? { flow } : {}) }, state), pdfNames };
 }
 
 /** What a file of one molfile - MOL or RXN - says it left out of what is written (`drawn`): the structures its sets hold off the page, which one molfile cannot hold as records; none where they hold none. */
@@ -465,7 +476,7 @@ function valueData(v: Property["value"]): string {
 function recordData(r: DrawnRecord): string {
   const s = r.status;
   const state = s == null ? [] : s === "done" ? [dataItem("State", "finished")] : "failed" in s ? [dataItem("State", "failed"), dataItem("Failed", s.failed)] : [dataItem("State", "set aside"), dataItem("Set aside", s.aside)];
-  return [...state, ...(r.stale ? [dataItem("Stale", r.stale)] : []), ...(r.from?.length ? [dataItem("From", r.from.join(" "))] : [])].join("") + propertyItems(r.properties ?? {});
+  return [...state, ...(r.stale ? [dataItem("Stale", r.stale)] : []), ...(r.from?.length ? [dataItem("From", r.from.join(" "))] : [])].join("") + propertyItems(r.properties ?? {}, !!r.sources?.length);
 }
 
 /** One SD data item: its name and its lines as an SD file can hold them. */
@@ -491,10 +502,13 @@ function labelOf(name: string, p: Property): string {
   return itemName(p.status === "computed" && typeof p.value === "number" && p.unit !== "none" ? `${name} (${p.unit})` : name);
 }
 
-/** What a property is written under (`labelOf`), with "(property)" after it where that is one of Meno's own items (`MENO_ITEMS`). */
-function propertyLabel(name: string, p: Property): string {
+/** Whether a name is one of the items Meno writes of its own (`MENO_ITEMS`) - of a PDF's `compound`, of those it writes of one too (utils/compoundItems). */
+const isMenoItem = (label: string, compound: boolean) => MENO_ITEMS.has(label) || (compound && COMPOUND_ITEMS.has(label));
+
+/** What a property is written under (`labelOf`), with "(property)" after it where that is one of Meno's own items (`isMenoItem`). */
+function propertyLabel(name: string, p: Property, compound = false): string {
   const label = labelOf(name, p);
-  return MENO_ITEMS.has(label) ? `${label} (property)` : label;
+  return isMenoItem(label, compound) ? `${label} (property)` : label;
 }
 
 /** A property whose value is a table - a conformer's vibrations: one an SD file's data item does not hold, a line of it being 200 characters at most (`propertyItems`). */
@@ -510,12 +524,12 @@ const isTable = (p: Property) => typeof p.value === "object" && "table" in p.val
  * frequencies have their own item. A structure drawn's record writes them
  * so (`recordData`), and a molecule in 3D each frame's.
  */
-function propertyItems(properties: Record<string, Property>): string {
+function propertyItems(properties: Record<string, Property>, compound = false): string {
   return Object.entries(properties)
     .filter(([, p]) => !isTable(p))
     .map(([name, p]) => {
       const st = p.status;
-      return dataItem(propertyLabel(name, p), st === "computed" ? valueData(p.value) : "failed" in st ? `not worked out: ${st.failed}` : `not applicable: ${st.notApplicable}`);
+      return dataItem(propertyLabel(name, p, compound), st === "computed" ? valueData(p.value) : "failed" in st ? `not worked out: ${st.failed}` : `not applicable: ${st.notApplicable}`);
     })
     .join("");
 }
@@ -532,19 +546,19 @@ export function propertiesSaid(drawn: Drawn): string[] {
   const said: string[] = [];
   const clashed = new Set<string>();
   const tables = { count: 0, names: new Set<string>() };
-  const clashes = (properties: Record<string, Property> | undefined) => {
+  const clashes = (properties: Record<string, Property> | undefined, compound = false) => {
     for (const [name, p] of Object.entries(properties ?? {})) {
       if (isTable(p)) {
         tables.count += 1;
         tables.names.add(name);
-      } else if (MENO_ITEMS.has(labelOf(name, p))) clashed.add(propertyLabel(name, p));
+      } else if (isMenoItem(labelOf(name, p), compound)) clashed.add(propertyLabel(name, p, compound));
     }
   };
   for (const m of drawn.molecules3d ?? []) {
     if (!m.properties?.length) continue;
     const n = 1 + (m.frames?.length ?? 0);
     if (m.properties.length === n) {
-      m.properties.forEach(clashes);
+      m.properties.forEach((r) => clashes(r));
       continue;
     }
     const names = new Set(m.properties.flatMap((r) => Object.keys(r ?? {})));
@@ -553,7 +567,7 @@ export function propertiesSaid(drawn: Drawn): string[] {
     said.push(`${names.size} ${names.size === 1 ? "property" : "properties"} could not be written for ${who}: ${names.size === 1 ? "it is" : "they are"} not one for each frame.`);
   }
   const { loose } = recordDrawings(drawn);
-  for (const r of setRecordsOf(drawn, loose)) clashes(r.record.properties);
+  for (const r of setRecordsOf(drawn, loose)) clashes(r.record.properties, !!r.record.sources?.length);
   const listed = (labels: string[]) => (labels.length > 1 ? `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}` : labels[0]);
   if (tables.count) {
     const names = listed([...tables.names].map((l) => `"${l}"`));
@@ -692,13 +706,13 @@ export function drawingLayout(
   }));
   const index = new Map(model.atoms.map((a, i) => [a.id, i]));
   const bonds = layoutBonds(model.bonds, index);
-  const enabled = Object.keys(aromatic.aromaticRings || {}).filter(
-    (k) => aromatic.aromaticRings[k],
-  );
+  // (the rings the page has a circle in, and those the drawing brings with it: a copy's, a record's)
+  const onPage = Object.keys(circlesOn(aromatic.aromaticRings));
+  const own = Object.keys(circlesOn(model.aromaticRings));
   const aromaticCircle =
-    enabled.length > 0
-      ? { enabled: new Set(enabled) }
-      : !!aromatic.aromaticEnabled;
+    !onPage.length && aromatic.aromaticEnabled
+      ? true
+      : onPage.length + own.length > 0 && { enabled: new Set([...onPage, ...own]) };
   const opts = editorLayoutOptions(style, {
     aromaticCircle,
     ...(model.ringFills ? { ringFills: model.ringFills } : {}),
@@ -775,12 +789,13 @@ export function drawingLayout(
       points.map((p) => p.y),
     );
   }
+  // (what has no colour of its own is drawn in the bonds')
+  const ink = opts.bondColor ?? "#000000";
   // and the shapes, under all of it, as the canvas draws them (docs/PRESENTING.md, *Shapes*)
   // (each line as wide as the bonds', where it has no width of its own)
   const shapes = (model.shapes ?? []).map((s) => asBonds(s, bondLinePtOf(opts)));
   if (shapes.length) {
     const pointPx = opts.pointPx ?? 0;
-    const ink = opts.bondColor ?? "#000000";
     layout.shapes = shapes.map((s) => {
       const area = s.fill ? fillOutline(s, pointPx) : null;
       const lined = s.stroke !== "none";
@@ -801,11 +816,23 @@ export function drawingLayout(
       boxes.flatMap((b) => [b.y0, b.y1]),
     );
   }
+  // (the orbitals, over the shapes and under the drawing, each lobe the curve it is: utils/orbitals)
+  const orbitals = orbitalShapes(model.relations ?? [], atoms, model.bonds, layout, opts, opts.fontPx, NOMINAL_BOND_LENGTH);
+  for (const { orbital, lobes } of orbitals) {
+    for (const lobe of lobes) {
+      const fill = lobeFill(orbital, lobe);
+      const edge = flattenedCurve(lobe.curve);
+      (layout.shapes ??= []).push({ ...(fill ? { fill: { points: edge, color: fill, curve: lobe.curve } } : {}), lines: [], curve: { points: lobe.curve, width: opts.lineWidthPx, color: ink } });
+      take(
+        edge.map((p) => p.x),
+        edge.map((p) => p.y),
+      );
+    }
+  }
   // and writing by hand, as the canvas draws it: a marker's under the drawing, a pen's over it (docs/PRESENTING.md, *Handwriting*)
   const inks = model.inks ?? [];
   if (inks.length) {
     const pointPx = opts.pointPx ?? 0;
-    const ink = opts.bondColor ?? "#000000";
     const marker = markerColour(setInUse(useAppSettings.getState().colours));
     layout.inks = inks.flatMap((k) =>
       k.strokes.map((s) => ({
@@ -827,7 +854,7 @@ export function drawingLayout(
   if (words.length) {
     layout.texts.push(...words);
     // (each line's ink, about where it is set)
-    const boxes = words.map((t) => ({ t, b: labelBox(t, t.ownSize ? t.fontPx : opts.fontPx, t.family ? { ...set, fontFamily: t.family } : set) }));
+    const boxes = words.map((t) => ({ t, b: labelBox(t, textSize(t, opts, layout.zoom), t.family ? { ...set, fontFamily: t.family } : set) }));
     take(
       boxes.flatMap(({ t, b }) => [t.x - b.left, t.x + b.right]),
       boxes.flatMap(({ t, b }) => [t.y - b.bottom, t.y + b.top]),
@@ -1009,55 +1036,68 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
   }, []);
 
   // (the size warning, while it is asked: what it says, and how it is answered)
-  const [sizeAsked, setSizeAsked] = useState<(SizeAsk & { answer: (a: "all" | "no raw" | "cancel") => void }) | null>(null);
+  const [sizeAsked, setSizeAsked] = useState<(SizeAsk & { answer: (a: SizeAnswer) => void }) | null>(null);
 
   // (whether it was saved: not, where the size warning was cancelled)
   const saveTo = useCallback(
-    async (path: string): Promise<boolean> => {
+    async (path: string, asking: Asking): Promise<boolean> => {
       // (the job files set down for a save that is then not written, or made again: taken away - Meno takes them away itself once it has written)
       const unstage = (jobs: { staged: string | null } | null) => void (jobs?.staged && unstageJobFiles(jobs.staged).catch(() => undefined));
       // (the workspace's own files and its job files, all set down for one save: each taken away)
       const unstageAll = (at: { jobs: { staged: string | null }; file: { staged: string | null } | null }) => (unstage(at.jobs), unstage(at.file));
       // (the workspace's file, as it is as its writing begins - with what is kept of its steps' jobs, listed from their folders)
-      const made = async (whole = false) => {
+      const ways: Pick<KeptWays, "whole" | "over"> = {};
+      const made = async () => {
         // (saved as it was as its writing began: what changes while it is written - typed on, a job's results - is still unsaved)
         const written = store.getState().writing();
         // (a file it has, held nowhere, taken from where it was saved before - read before this one takes its place, Save As's too)
-        const { savedPath } = store.getState();
-        // (its job files whose folders are not here: each taken by Meno from wherever it finds it whole - only one found nowhere sent, alone)
-        const jobs = await jobsToKeep(store.getState().steps ?? [], undefined, undefined, findJobFiles(path, savedPath ?? null, whole));
-        // (a job file past what a workspace's file keeps of one: asked about first - never written to be refused)
+        const { savedPath, jobsSaved } = store.getState();
+        // (its job files their folders do not give: each taken by Meno from wherever it finds it whole - only one found nowhere sent, alone)
+        const all = await jobsToKeep(store.getState().steps ?? [], undefined, undefined, findJobFiles(path, savedPath ?? null, !!ways.whole), undefined, jobsSaved);
         // (what was set down for it taken away where what follows fails: never left for a save that is not written)
-        const file = jobs.largest > MOST_FILE ? null : await workspaceFile(store.getState(), jobs, { target: path, whole }).catch((e: unknown) => {
-          unstage(jobs);
+        const file = await workspaceFile(store.getState(), all, { target: path, ...ways }).catch((e: unknown) => {
+          unstage(all);
           throw e;
         });
+        // (as many of them as the file has room for: workflow/keptJobs `inRoom`)
+        const jobs = file.jobs ?? all;
         // (what its file held that could not be read as it opened: not in this one - so the file it was opened from, the first time it is saved over, kept beside it)
         const { leftOnOpen } = store.getState();
-        return { written, savedPath, leftOnOpen, jobs, file, whole };
+        return { written, savedPath, leftOnOpen, jobs, file };
       };
       let at = await made();
       // (the file this tab's save is written to, held by it until it holds it as saved: lib/doc/savers `writingTo`)
       let unclaim: (() => void) | undefined;
+      // (raw outputs left out as this save's question was answered: put back where it is then not written - else the next save would leave them out unasked)
+      let putBack: (() => void)[] = [];
       try {
-        // (past the size Settings says, as the file it replaces was not: asked - never anything left out unasked - docs/FILE-IO.md, *A step's jobs*)
+        // (no room in the file for every job's file, or past the size Settings says, as the file it replaces was not: asked
+        //  - never anything left out unasked that was not before - docs/FILE-IO.md, *A step's jobs*)
         const before = await fileNow(path).then((f) => f?.size ?? null, () => null);
-        const asked = sizeAsk(store.getState().steps ?? [], at.jobs, at.file ? at.file.bytes.length + at.file.adds : 0, before, useAppSettings.getState().calculations.largeWorkspaceMB ?? LARGE_WORKSPACE_MB);
-        if (asked) {
-          const answer = await new Promise<"all" | "no raw" | "cancel">((answer) => setSizeAsked({ ...asked, answer }));
-          setSizeAsked(null);
-          if (answer === "cancel") return false;
-          if (answer === "no raw") {
-            for (const s of asked.steps) store.getState().keepRawOutputs(s.id, false);
+        let sizeSaid = false;
+        let agreed: number | null = null;
+        const agreedTo = async (): Promise<boolean> => {
+          for (;;) {
+            const steps = store.getState().steps ?? [];
+            const threshold = useAppSettings.getState().calculations.largeWorkspaceMB ?? LARGE_WORKSPACE_MB;
+            const asked = roomAsk(steps, at.jobs, at.file.whole, threshold, agreed) ?? (sizeSaid ? null : sizeAsk(steps, at.jobs, at.file.bytes.length + at.file.adds, before, threshold));
+            if (!asked) return true;
+            const answer = await asking(new Promise<SizeAnswer>((answer) => setSizeAsked({ ...asked, answer })));
+            setSizeAsked(null);
+            if (answer === "cancel") return false;
+            sizeSaid = true;
+            if (answer === "all") {
+              agreed = at.jobs.noRoom?.going ?? null;
+              continue;
+            }
+            putBack.push(store.getState().leaveRawOut(asked.steps.map((s) => s.id)));
             unstageAll(at);
             at = await made();
           }
-        }
-        // (still past it, its raw outputs left out or none to leave: written, to say why it cannot be)
+        };
+        if (!(await agreedTo())) return false;
         const write = async () => {
-          // (past what a workspace's file keeps of a job file: made, to say why it cannot be written)
-          at.file ??= await workspaceFile(store.getState(), at.jobs, { target: path, whole: at.whole });
-          const { bytes, notKept, lastHolds, appended } = at.file;
+          const { bytes, notKept, lastHolds, overHolds, appended } = at.file;
           // (only now, the size warning answered, what Meno found nowhere sent from what the page holds of it - one at a time:
           //  what is sent is only what the answer keeps, and nothing is set down for a save cancelled)
           await sendPieces(at.jobs);
@@ -1072,31 +1112,37 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
                 unclaim?.();
                 unclaim = tabId === undefined ? undefined : writingTo(tabId, real);
               },
-              // (the file it was saved to, holding something of what this one cannot keep - its only copy, damaged: kept beside it)
-              keepOld: (real) => keepsOld(real, at.savedPath, lastHolds, at.leftOnOpen),
+              // (the file it is saved over, holding something of what this one does not keep - its only copy, damaged, or one there is no room for: kept beside it)
+              keepOld: (real) => keepsOld(real, at.savedPath, lastHolds, at.leftOnOpen, overHolds),
             },
             // (its own files and its steps' job files, each added by Meno from where it is as it is written)
             [...appended, ...at.jobs.appended],
           );
           return { ...done, notKept };
         };
-        let written: Awaited<ReturnType<typeof write>>;
-        try {
-          written = await write();
-        } catch (e) {
-          // (a file its job files were to be copied from no longer holding one as it was asked for - written over since: no longer
-          //  taken as where they are, and the save made again at once, each job file read whole where Meno finds it, and only
-          //  one found nowhere sent from what the page holds of it)
-          const message = e instanceof Error ? e.message : String(e);
-          const tried = [...(at.file?.appended ?? []), ...at.jobs.appended];
-          const failed = dropNotedSources(message, tried);
-          if (!failed && !takenFromElsewhereFailed(message, tried)) throw e;
-          unstageAll(at);
-          at = await made(true);
-          written = await write();
+        let written: Awaited<ReturnType<typeof write>> | undefined;
+        while (!written) {
+          try {
+            written = await write();
+          } catch (e) {
+            const message = e instanceof Error ? e.message : String(e);
+            const tried = [...at.file.appended, ...at.jobs.appended];
+            // (larger than a workspace's file may be after all, what its job files come to in it being only about known: made
+            //  again once, with fewer of them)
+            if (ways.over === undefined && at.jobs.listed.length && cameToMore(message)) ways.over = at.jobs.adds;
+            // (a file its job files were to be copied from no longer holding one as it was asked for - written over since: no longer
+            //  taken as where they are, and the save made again at once, each job file read whole where Meno finds it, and only
+            //  one found nowhere sent from what the page holds of it)
+            else if (!ways.whole && (dropNotedSources(message, tried) || takenFromElsewhereFailed(message, tried))) ways.whole = true;
+            else throw e;
+            unstageAll(at);
+            at = await made();
+            if (!(await agreedTo())) return false;
+          }
         }
         const { kept, old, now, notKept } = written;
-        store.getState().markSavedAs(kept, at.written);
+        putBack = [];
+        store.getState().markSavedAs(kept, at.written, at.jobs.records);
         store.getState().markLeftKept();
         // (its job files, from now on copied by Meno from the file just written - never read back into the page by the next save;
         //  a note not taken costs the next save only that: never a save that was written said to have failed)
@@ -1110,10 +1156,17 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         // (saved - new work is not lost for a file it could not keep - and each such file named, where Save's failures are, till dismissed; and, each time, what was left out as it opened)
         const keptAs = old && fileNameOf(old);
         // (and the job files it holds nothing of, found nowhere: counted, as what else it could not keep is said - and the file kept beside it said with them, as with the rest)
-        const said = [notKeptSaid(notKept, keptAs, at.jobs.notHad), leftOutSavedSaid(at.leftOnOpen?.left, notKept.length || at.jobs.notHad ? null : keptAs)].filter(Boolean);
+        const said = [notKeptSaid(notKept, keptAs, at.jobs.notHad), leftOutSavedSaid(at.leftOnOpen?.left, notKept.length || at.jobs.notHad ? null : keptAs), jobFilesEarlierSaid(at.jobs.earlier)].filter(Boolean);
+        // (and those the file had no room for: still in their jobs' folders, which stay)
+        const raw = (store.getState().steps ?? []).some((s) => s.keepRaw !== false && at.jobs.steps.some((a) => a.step === s.id));
+        const noRoom = jobFilesNoRoomSaid(at.jobs.noRoom, raw, said.length ? null : keptAs);
+        if (noRoom) said.push(noRoom);
+        // (a file kept beside it is always named)
+        if (keptAs && !said.some((x) => x!.includes(keptAs))) said.push(keptBesideSaid(keptAs));
         setError(said.length ? said.join(" ") : null);
         return true;
       } finally {
+        for (const back of putBack.reverse()) back();
         unclaim?.();
         unstageAll(at);
       }
@@ -1134,17 +1187,17 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         // (a workspace, whatever it was called)
         const path = isWorkspaceFile(picked) ? picked : `${picked}.meno`;
         // (the app told of it, should the page stop meanwhile: lib/pageBack)
-        return whileSaving(path, () => saveTo(path));
+        return whileSaving(path, () => savingTab(tabId, (asking) => saveTo(path, asking)));
       })) === true,
-    [attempt, saveTo, store],
+    [attempt, saveTo, store, tabId],
   );
 
   /** The canvas saved where it was saved last, or else where the chemist says; whether it was. */
   const saveNow = useCallback(async () => {
     const { savedPath: path } = store.getState();
-    if (path && isWorkspaceFile(path)) return (await attempt("Save", () => whileSaving(path, () => saveTo(path)))) === true;
+    if (path && isWorkspaceFile(path)) return (await attempt("Save", () => whileSaving(path, () => savingTab(tabId, (asking) => saveTo(path, asking))))) === true;
     return saveAsNow();
-  }, [attempt, saveAsNow, saveTo, store]);
+  }, [attempt, saveAsNow, saveTo, store, tabId]);
 
   // (each in its turn: where it is last saved read as it begins, the workspace written as it is then)
   const saveAs = useCallback(() => turnsOf(store)("saveAs", saveAsNow), [saveAsNow, store]);
@@ -1270,15 +1323,17 @@ export type FileActions = ReturnType<typeof useFileActions>;
 
 const NO_RECORDS: Record<number, number> = {};
 
-/** Everything the canvas draws: its structures - their electron-pushing arrows and their rings' fills with them - arrows and "+" signs, words, and shapes. */
-export function drawnOf(state: Pick<EditorState, "model" | "arrows" | "pluses" | "captions"> & Partial<Pick<EditorState, "relations" | "ringFills" | "shapes" | "inks" | "cycles" | "fullModel" | "recordsShown" | "structureMaps">>): Drawn {
+/** Everything the canvas draws: its structures - their electron-pushing arrows and their rings' fills and circles with them - arrows and "+" signs, words, and shapes. */
+export function drawnOf(state: Pick<EditorState, "model" | "arrows" | "pluses" | "captions"> & Partial<Pick<EditorState, "relations" | "ringFills" | "aromaticEnabled" | "aromaticRings" | "shapes" | "inks" | "cycles" | "fullModel" | "recordsShown" | "structureMaps">>): Drawn {
   const mapNumbers = schemeFileNumbers(state);
+  const circles = circlesOf(state);
   return {
     ...(mapNumbers ? { mapNumbers } : {}),
     // (every record of each stack of drawings, the one it shows marked: utils/stacks)
     ...carriedDrawing(state.fullModel ?? state.model, state.recordsShown ?? NO_RECORDS),
     ...(state.relations?.length ? { relations: state.relations } : {}),
     ...(state.ringFills && Object.keys(state.ringFills).length ? { ringFills: state.ringFills } : {}),
+    ...(Object.keys(circles).length ? { aromaticRings: circles } : {}),
     arrows: state.arrows,
     pluses: state.pluses,
     captions: state.captions,

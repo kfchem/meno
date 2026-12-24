@@ -5,7 +5,7 @@
  * atoms can be matched, counted plainly here, none lies nearer.
  */
 import { describe, expect, it } from "vitest";
-import { rmsd } from "../../ui/features/Workspace/workflow/rmsd";
+import { rmsd } from "./rigidFit";
 import { inOneOrder, orderedAs, type Placed } from "./atomOrder";
 import { built, listed, shuffled } from "./atomOrder.fixtures";
 import { ARRANGEMENTS, FLEXIBLE, round, standing, turned } from "./geometries.fixtures";

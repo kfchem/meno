@@ -16,7 +16,8 @@
  * classes of the constitution (`symmetryClasses`, which never part two atoms an automorphism joins) answer first where no two of the
  * groups share one. Two groups that each hang from the place alone - cut from it, no way back but through it - are alike where they
  * are one group: written out with the place's atom marked on each, their configurations with them, one text (`canonicalWritten`) - a
- * map of the one onto the other, the rest kept, is then the swap; none, and no map keeps the place and takes one onto the other. Two
+ * map of the one onto the other, the rest kept, is then the swap; none, and no map keeps the place and takes one onto the other. A
+ * group goes on through a metal's pi ligand, as identity's does (./units `withStars`): a ferrocenyl is all of the ferrocene. Two
  * groups joined round it (a ring's two branches), or a text not wholly searched, are asked of one search of the whole structure.
  *
  * Two end chalcogens of one element on a P, As, Sb, S, Se or Te - each bonded to nothing else, their bonds single or double - are alike
@@ -26,6 +27,7 @@
 import { canonicalWritten, symmetryClasses, symmetryOrbits, type SymmetryInput } from "../symmetry";
 import { endElement, endsCentre, sharingEnd } from "../chalcogenEnds";
 import { runsThrough } from "./runs";
+import { ofGroup, withStars } from "./units";
 import type { Alike } from "./compare";
 
 /**
@@ -56,16 +58,17 @@ export function alikeIn(g: SymmetryInput): AlikeTest {
   const constitution = () => (classes ??= symmetryClasses(unconfigured(g)));
   const known = new Map<string, (readonly [number, number])[]>();
   let whole = true;
+  const around = withStars(g);
   // (the atoms reached from `root` not through `at`: the group `root` begins, where it holds no more than `GROUP_MOST`)
   const hanging = (at: number, root: number): Set<number> | null => {
     const seen = new Set([root]);
     const todo = [root];
     while (todo.length) {
-      for (const e of near[todo.pop()!]) {
-        if (e.to === at || seen.has(e.to)) continue;
+      for (const y of around[todo.pop()!]) {
+        if (y === at || seen.has(y)) continue;
         if (seen.size >= GROUP_MOST) return null;
-        seen.add(e.to);
-        todo.push(e.to);
+        seen.add(y);
+        todo.push(y);
       }
     }
     return seen;
@@ -78,7 +81,7 @@ export function alikeIn(g: SymmetryInput): AlikeTest {
     const out: SymmetryInput = {
       atoms: atoms.map((a, i) => {
         if (i === 0) return { el: "^\u0001at", hs: 0 };
-        const { tetra, ...rest } = g.atoms[a];
+        const { tetra, ...rest } = ofGroup(g.atoms[a], index);
         return tetra ? { ...rest, tetra: { ...tetra, neighbours: tetra.neighbours.map((m) => (m < 0 ? m : (index.get(m) ?? -2))) } } : rest;
       }),
       bonds: g.bonds.flatMap(({ stereo, ...b }) => {
@@ -90,7 +93,10 @@ export function alikeIn(g: SymmetryInput): AlikeTest {
     const reaching = (xs: readonly number[]) => xs.some((m) => m === -2);
     if (out.atoms.some((a) => a.tetra && reaching(a.tetra.neighbours)) || out.bonds.some((b) => b.stereo && reaching(b.stereo.refs))) return null;
     for (const x of [...(g.axes ?? []), ...(g.cumulated ?? [])]) if (x.atoms.some((m) => group.has(m)) || x.refs.some((m) => group.has(m))) return null;
-    const written = canonicalWritten(out);
+    // (which of a metal's donors are across from each other, with the metal: all of them are in the group, but for `at`)
+    const arrangements = (g.arrangements ?? []).flatMap((x) => (group.has(x.metal) ? [{ metal: index.get(x.metal)!, pairs: x.pairs.map(([p, q]) => [index.get(p) ?? -2, index.get(q) ?? -2] as const) }] : []));
+    if (arrangements.some((x) => x.pairs.some(reaching))) return null;
+    const written = canonicalWritten(arrangements.length ? { ...out, arrangements } : out);
     return written.complete ? written.text : null;
   };
   const pairs = (at: number, besides?: number): (readonly [number, number])[] => {
