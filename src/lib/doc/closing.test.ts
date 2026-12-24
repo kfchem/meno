@@ -385,6 +385,19 @@ describe("closing Meno's window", () => {
     }
   });
 
+  it("stays, and says so, where the save of a tab let go of fails: that was not asked about", async () => {
+    const { closing, did, stateOf, change } = windowWith("a");
+    const save = saveOf("C:/w/a.meno", "a", stateOf("a"));
+    change("a");
+    closing.asked();
+    expect(did).toEqual(["shows ask"]);
+    void closing.discard();
+    await aWhile();
+    await save.failed();
+    await settle();
+    expect(did.slice(-2)).toEqual(["left: unsaved", "kept: a.meno of a"]);
+  });
+
   it("goes on to close where a file that was not written is written after all: saved again, or once more within its save", async () => {
     for (const how of ["again", "within"]) {
       const { closing, did } = windowWith();
