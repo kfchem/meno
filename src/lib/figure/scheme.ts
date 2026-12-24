@@ -668,6 +668,9 @@ export function arrowsOf(shapes: Shapes, letters: readonly FigureLetter[], bond:
   return { arrows, used, usedLetters };
 }
 
+/** How far off a letter drawn as an outline a "+" is of its word, at most, for the letter's height: less than a space is wide. */
+const SIGN_BY = 0.25;
+
 /**
  * The "+" signs drawn with strokes or filled: two strokes crossing at
  * their middles, square to each other and as long, touching nothing; or a
@@ -963,7 +966,8 @@ export function readScheme(
   // (charges drawn in rings, kept from the arrows and the signs: the structure's - lib/figure/charges)
   const marked = withoutMarks(shapes, chargeMarks(shapes, bond));
   // (letters drawn as outlines and read surely from their shapes - an S, a C, an N of one part - no arrow's head, however like one)
-  const asLetters = new Set((known.length ? shapeLetters(marked, bond, known) : []).filter((l) => /^[A-Za-z0-9]$/.test(l.c) && sureEnough(l)).flatMap((l) => l.from));
+  const lettered = (known.length ? shapeLetters(marked, bond, known) : []).filter((l) => /^[A-Za-z0-9]$/.test(l.c) && sureEnough(l));
+  const asLetters = new Set(lettered.flatMap((l) => l.from));
   const free = asLetters.size ? without(marked, asLetters) : marked;
   // (a dative bond's arrow - short, an atom at each end: a letter, or another line's end - is the structure's bond, no scheme's arrow:
   //  left for the structure's reading, lib/figure/read `dativeArrows`)
@@ -971,7 +975,12 @@ export function readScheme(
   const atAtom = (p: Point, own: Stroke) => drawn.letters.some((l) => toBox(p, l.box) < 0.5 * bond) || free.strokes.some((s) => s !== own && Math.min(dist(s.a, p), dist(s.b, p)) < 0.1 * bond);
   const dative = new Set<object>(dativeArrows(free, bond).filter((d) => atAtom(d.from, d.stroke) && atAtom(d.to, d.stroke)).flatMap((d) => [d.stroke, d.head, ...(d.dot ? [d.dot] : [])]));
   const { arrows, used, usedLetters } = arrowsOf(dative.size ? without(free, dative) : free, drawn.letters, bond, lineWidth);
-  const signs = plusesOf(free, bond, used);
+  // (a cross as close after such a letter as the next one of its word would stand, or raised over a small count: the sign of its label's charge)
+  const signsOfLabels = free.blobs.filter((b) => lettered.some((l) => {
+    const h = l.box[3] - l.box[1];
+    return b.box[0] > l.box[0] && b.box[0] - l.box[2] < SIGN_BY * h && b.box[1] < l.box[3] && l.box[1] - b.box[3] < h / 2;
+  }));
+  const signs = plusesOf(free, bond, new Set([...used, ...signsOfLabels]));
   for (const o of signs.taken) used.add(o);
   const rest = without(shapes, used);
   const figure = readFigure({ ...drawn, letters: drawn.letters.filter((l) => !usedLetters.has(l)) }, reads, known, rest);

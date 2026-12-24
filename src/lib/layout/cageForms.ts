@@ -1457,6 +1457,9 @@ function findFormsView(mol: Molecule, given: RingSystem, asSeen = false, fewerTh
 /** A fault of a drawing by forms (`formFaults`): what it is, and the atoms it concerns. */
 export type FormFault = { kind: string; atoms: number[] };
 
+/** Two labels nearer than two are read apart, neither on the other: the one fault of a drawing with nothing lying on anything else in it. */
+export const LABELS_NEAR = "labels too near to read apart";
+
 /** How wide a label's hydrogens are written, in bond lengths: the H, and the number after it where there are two or more. */
 const hydrogensWide = (hs: number): number => (hs > 1 ? 0.66 : hs > 0 ? 0.42 : 0);
 
@@ -1602,7 +1605,7 @@ export function formFaults(
           ? A.y0 < B.y1 && B.y0 < A.y1 && Math.max(A.x0 - B.x1, B.x0 - A.x1) + 2 * LABEL_MARGIN < LABELS_APART
           : Math.max(A.x0 - B.x1, B.x0 - A.x1, A.y0 - B.y1, B.y0 - A.y1) + 2 * LABEL_MARGIN < LABELS_APART
       )
-        faults.push({ kind: "labels too near to read apart", atoms: [labels[i], labels[j]] });
+        faults.push({ kind: LABELS_NEAR, atoms: [labels[i], labels[j]] });
     }
   let crossings = 0;
   for (let i = 0; i < bonds.length; i++)

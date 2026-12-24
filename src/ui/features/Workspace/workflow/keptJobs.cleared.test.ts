@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ClearedSaved, KeptJobFile } from "../../../../lib/jobs";
+import type { ClearedSaved, JobFolderFiles, KeptJobFile } from "../../../../lib/jobs";
 import type { WorkflowStep } from "../store/types";
 import { clearableJobs, clearSavedJobs, heldJobFile, heldJobPacked, heldJobSource, holdJobFilesOf, jobFilesNotHadSaid, jobsToKeep, dropNotedSources, noteJobFilesSaved, recordOf, sizeAsk, type JobsKept } from "./keptJobs";
 import { JOB_FILE_MEDIA, menoFileBytes, readMenoFile } from "../../../../lib/doc/menoFile";
@@ -18,6 +18,8 @@ const folder = (tag: "a" | "b"): KeptJobFile[] => [
   { name: "work/job.tmp", size: 5000, sha256: sha(tag === "a" ? "5" : "6"), deflated: 4000, role: "raw" },
   { name: "log.txt", size: 10, sha256: sha(tag === "a" ? "7" : "8"), deflated: 8, role: "log" },
 ];
+/** A job's folder on this computer, giving `files`, every one read. */
+const here = (files: KeptJobFile[]): JobFolderFiles => ({ files, unread: [] });
 const step = (id: number, jobs: string[], more: Partial<WorkflowStep> = {}): WorkflowStep => ({ id, kind: "optimise", x: 0, y: 0, ran: { at: 1, ok: true, said: "done", input: "in", jobs }, ...more });
 const SAVED = "/work/page.meno";
 /** Meno's backend asked where each job file is, as `place` says of each by its SHA-256. */
@@ -37,12 +39,12 @@ function backend(left: Record<string, { why: string; quiet?: boolean }> = {}, at
 
 describe("a job's folder, once the workspace's file holds all of it", () => {
   it("may go only where every file of it was added from it - not where its raw outputs were left out", async () => {
-    const kept = await jobsToKeep([step(1, [J1]), step(2, [J2], { keepRaw: false })], async (j) => folder(j === J1 ? "a" : "b"));
+    const kept = await jobsToKeep([step(1, [J1]), step(2, [J2], { keepRaw: false })], async (j) => here(folder(j === J1 ? "a" : "b")));
     expect(clearableJobs(kept)).toEqual([J1]);
   });
 
   it("may not go where any one of its files - not only all - is kept again from another file, the save not holding it from its folder", async () => {
-    const kept = await jobsToKeep([step(1, [J1])], async () => folder("a"));
+    const kept = await jobsToKeep([step(1, [J1])], async () => here(folder("a")));
     expect(clearableJobs(kept)).toEqual([J1]);
     // (one file of four from the file it was opened from: not cleared)
     const one: JobsKept = { ...kept, appended: kept.appended.map((a, k) => (k === 0 ? { ...a, from: "/elsewhere/opened.meno" } : a)) };
@@ -54,13 +56,13 @@ describe("a job's folder, once the workspace's file holds all of it", () => {
   });
 
   it("may not go where its record holds no file at all", async () => {
-    const kept = await jobsToKeep([step(1, [J1])], async () => folder("a"));
+    const kept = await jobsToKeep([step(1, [J1])], async () => here(folder("a")));
     const empty: JobsKept = { ...kept, records: new Map([[J1, { job: J1, files: [] }]]) };
     expect(clearableJobs(empty)).toEqual([]);
   });
 
   it("is asked of the backend with every file of its record - name, SHA-256, size - and the path saved to", async () => {
-    const kept = await jobsToKeep([step(1, [J1])], async () => folder("a"));
+    const kept = await jobsToKeep([step(1, [J1])], async () => here(folder("a")));
     const b = backend();
     await clearSavedJobs(SAVED, kept, b.clear);
     expect(b.asked).toEqual([{ path: SAVED, jobs: [{ job: J1, files: folder("a").map(({ name, sha256, size }) => ({ name, sha256, size })) }] }]);
@@ -68,7 +70,7 @@ describe("a job's folder, once the workspace's file holds all of it", () => {
 
   it("goes, and the next save keeps its files all the same, from the file just written as it was read back", async () => {
     const steps = [step(1, [J1])];
-    const kept = await jobsToKeep(steps, async () => folder("a"));
+    const kept = await jobsToKeep(steps, async () => here(folder("a")));
     expect(await clearSavedJobs(SAVED, kept, backend().clear)).toEqual({ gone: [J1], said: null });
     // (its record held for the session, as a file opened keeps one)
     expect(recordOf(steps[0], J1)).toEqual(kept.records.get(J1));
@@ -85,7 +87,7 @@ describe("a job's folder, once the workspace's file holds all of it", () => {
 
   it("stays, nothing noted of it, where the backend leaves it - the file not holding it whole as read back, or it not finished", async () => {
     const steps = [step(1, [J2]), step(2, [J3])];
-    const kept = await jobsToKeep(steps, async (j) => (j === J2 ? folder("b") : folder("a").map((f) => ({ ...f, sha256: f.sha256.replace(/./g, "9") }))));
+    const kept = await jobsToKeep(steps, async (j) => here(j === J2 ? folder("b") : folder("a").map((f) => ({ ...f, sha256: f.sha256.replace(/./g, "9") }))));
     const b = backend({ [J2]: { why: "the file saved does not hold its work/job.out" }, [J3]: { why: "it has not finished", quiet: true } });
     expect(await clearSavedJobs(SAVED, kept, b.clear)).toEqual({ gone: [], said: "A job's folder was kept, though the workspace was saved: the file saved does not hold its work/job.out." });
     // (never noted as gone: its folder read from as before, its files never looked for in the file)
@@ -95,7 +97,7 @@ describe("a job's folder, once the workspace's file holds all of it", () => {
 
   it("stays, nothing noted, where the backend fails or cannot read the file back - said once, however many jobs", async () => {
     const steps = [step(1, [J1]), step(2, [J2])];
-    const kept = await jobsToKeep(steps, async (j) => folder(j === J1 ? "a" : "b"));
+    const kept = await jobsToKeep(steps, async (j) => here(folder(j === J1 ? "a" : "b")));
     const failed = await clearSavedJobs(SAVED, kept, async () => Promise.reject(new Error("the file saved could not be read back")));
     expect(failed).toEqual({ gone: [], said: "2 jobs' folders were kept, though the workspace was saved: Error: the file saved could not be read back." });
     // (the backend saying a job went, but not what the file was as it read it back: none noted)
@@ -111,7 +113,7 @@ describe("a job's folder, once the workspace's file holds all of it", () => {
     const J = "0b6f5c1e-0000-4000-8000-000000000021";
     const files: KeptJobFile[] = folder("a").map((f, k) => ({ ...f, sha256: sha("cdef"[k]) }));
     const steps = [step(1, [J])];
-    const first = await jobsToKeep(steps, async () => files);
+    const first = await jobsToKeep(steps, async () => here(files));
     expect(first.bytes).toBe(60 + 200 + 4000 + 8);
     expect((await clearSavedJobs(SAVED, first, backend().clear)).gone).toEqual([J]);
     // (edited, and saved again: the same files, now from the file saved - about what the first save counted them at)
@@ -215,7 +217,7 @@ describe("a step's job files no save can have, counted the same whichever way th
 
   it("counts a file only where it is in no place Meno looks and the page holds nothing of it - and never one its step does not keep", async () => {
     // (the first save: J4's files from its folder - then the folder gone, its record held)
-    const first = await jobsToKeep([step(4, [J4])], async () => ranHere);
+    const first = await jobsToKeep([step(4, [J4])], async () => here(ranHere));
     expect(await clearSavedJobs(SAVED, first, backend().clear)).toEqual({ gone: [J4], said: null });
     holdJobFilesOf(readMenoFile(menoFileBytes("{}", [{ sha256: openedSha, name: "work/b.out", media: JOB_FILE_MEDIA, data: opened }])), { path: PAGE, size: 1, mtime: 1 });
     const steps = [
@@ -235,7 +237,7 @@ describe("a step's job files no save can have, counted the same whichever way th
     expect(light.lost).toEqual([neverHeld.sha256]);
     expect(page.lost.sort()).toEqual([...ranHere.map((f) => f.sha256), neverHeld.sha256].sort());
     expect([light.notHad, page.notHad]).toEqual([1, 3]);
-    expect(page.records.get(J4)?.left).toEqual(ranHere.map((f) => ({ name: f.name, size: f.size, why: "not had" })));
+    expect(page.records.get(J4)?.left).toEqual(ranHere.map((f) => ({ name: f.name, size: f.size, why: "not had", gone: true, sha256: f.sha256, role: f.role })));
     expect(page.records.get(J7)?.left).toEqual([{ name: rawNeverHeld.name, size: rawNeverHeld.size, why: "raw" }]);
     // (the same words, by the same count)
     expect(jobFilesNotHadSaid(light.notHad)).toBe("Saved, but 1 file of a step's job is not in the file: it could not be read.");

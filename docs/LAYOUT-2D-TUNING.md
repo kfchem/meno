@@ -399,6 +399,16 @@ measured against the checkout it started from as "Measuring a change" in
   The depth of the bridges is taken as height over the base's plane in the
   solid; laid on the drawing as a tilted plane instead, it put the wrong
   bond in front. Its longest bond, 2.1, is the one that passes over.
+- **A cage opened round its epoxide** (`cageFlat.ts` `cageRoundRing`). The
+  ring of six is regular and the five opened, its bonds 1.66 to 1.84 long.
+  The other way about, the five regular and the six opened, the bonds are
+  shorter (1.4), but the ring fused on the six is off the lattice and its
+  own ring no longer a hexagon, which is what these skeletons are known by;
+  in baccharin's large ring that way found no drawing without a fault. The
+  epoxide's sides are 0.8 (`STANDING`): at 1 the five would be 2 long. Its
+  atoms are kept nearer the bonds round them than others are (0.47,
+  `STANDING_OFF_BOND`): held off as a letter is, the longest of them is 1.98,
+  for nothing a reader sees.
 - **Speed.** One measure takes 0.1 to 0.3 ms; the calls multiply by frames,
   shapes and passes. The sheet takes about 8 s; ciclosporin, at about 1 s,
   is the slowest.

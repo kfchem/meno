@@ -314,7 +314,7 @@ type Said = SmilesAtom & Pick<AtomChem, "radical" | "valence">;
  * ring), and else keeps the valence it has (a carbene's carbon). With each
  * atom's H as drawn.
  */
-function drawnAsSaid(s: GroupStructure): GroupStructure & { atoms: Said[]; hs: number[] } {
+export function drawnAsSaid(s: GroupStructure): GroupStructure & { atoms: Said[]; hs: number[] } {
   const atoms: Said[] = s.atoms.map((a) => ({ ...a }));
   const bonds: StructureBond[] = [...s.bonds];
   const sum = atoms.map(() => 0);

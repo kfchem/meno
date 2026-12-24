@@ -602,12 +602,10 @@ Each point is resolved by the plan below (see *Every point resolved*).
       (TEMPO's `[O]`, `[CH3]`), two a triplet (`[CH2]`), as a MOL file's
       RAD gives them; more, none (`[C]`). The plugin that reads SMILES
       draws one only where Meno's engine cannot lay it out - or where
-      its drawing would leave out what the text gives, as a sulfinate
-      ester's S or a ring sulfoxide's, whose configuration the engine
-      does not yet draw - and that plugin is at hand already,
-      said "Drawn as it came"; nothing is set up or asked for it, and
-      with none "It could not be laid out." stands where the drawing
-      would be: never a drawing short of its text, unsaid. It reads
+      its drawing would leave out what the text gives - and that plugin
+      is at hand already, said "Drawn as it came"; nothing is set up or
+      asked for it, and with none "It could not be laid out." stands where
+      the drawing would be: never a drawing short of its text, unsaid. It reads
       OpenSMILES whole:
       - the organic subset, each atom's H by the specification's rule;
         atoms in brackets with isotope, H, charge (-15 to +15) and class;
@@ -940,7 +938,8 @@ How these behave:
   takes the old one's place, which is left as it was, and the failure says
   how large it would have been. This holds whatever the workspace keeps:
   before #555 nothing held its total, and several files of up to 1 GB each
-  could add up past it.
+  could add up past it. Its steps' jobs' files never bring it there: as many
+  are kept as there is room for (*A step's jobs*, *Room for them*).
   - The file keeps what it had besides its bytes - it is the chemist's too
     - as far as the system lets it be kept: a new file takes the old one's
     place, and would else have the folder's defaults. Its permissions; on
@@ -1022,6 +1021,38 @@ How these behave:
   workspace as it is when it begins; one that fails does not stop the next.
   Ctrl/Cmd+S held down saves once, as it is pressed. What changes while a
   save writes is still unsaved after it, as before.
+- **The save keys, from wherever the keys are** (`saveKey.ts`,
+  `ui/controls/keptOnLeaving.ts`). Ctrl/Cmd+S and Ctrl/Cmd+Shift+S are heard
+  in every field too. A field typed in on the page - a question's, a set's
+  name, a style's name, a SMILES for bond orders - keeps its keys from the
+  page behind it, and these were lost with them: the workspace stayed
+  unsaved, and nothing said so. They are heard now as the key goes down to
+  its field, on the document; Ctrl/Cmd+O likewise (`App.tsx`).
+  - What is typed and not yet kept is kept first, by the field's own way of
+    keeping it as it is left, so that the file has what the screen shows: a
+    set's or a style's name, an atom's label, a number in a card or in
+    Styles - one past its most as the most it may be. A field still there
+    has the keys again, its caret where it was.
+  - Words being written on the page are kept as leaving them keeps them, and
+    written on: their caret, the space just typed at their end and what can
+    be undone of them as they were. Escape after a save goes back to the
+    words saved.
+  - What its field does not keep on leaving is not put in the workspace: a
+    question not sent, a SMILES not given yet, a page's number, a distance or
+    an angle not entered with Enter. It stays in its field.
+  - Nothing is saved while an input method composes a word, while a question
+    over the window waits for its answer, while a save asks about the file's
+    size (it was asked a second time after *Cancel*), or while a talk is
+    given.
+- **A tab says that it is being saved** (`lib/doc/saving.ts`, `Tabs.tsx`): the
+  word "Saving…" between its name and its ×, in the tab's grey, easing in and
+  out with its room, and on the tab's tip. Said from 0.4 s after the save
+  begins, so that a save of a moment shows nothing, and for 0.4 s at least,
+  so that it does not flicker. It is each tab's own, and gone however the save
+  ends: written, failed, refused. While the chemist is asked - where to save,
+  or whether a large workspace is to be saved whole - nothing is being
+  written, and it is not said. A tab narrower than 112 px, in a full bar,
+  keeps its name and says it on its tip alone.
 - **One file, one tab** (2026-10-21; `true_path`, `src-tauri/src/truepath.rs`,
   and `lib/io/truePath.ts`). A workspace is known by its file's one true
   path: the path the file system itself has for it - every link followed,
@@ -1167,6 +1198,19 @@ As this part of step 5 was built (#155, from main beside step 3):
     no records: what a set holds off the page is not written there, and
     Export says so ("N structures this set holds off the page were not
     written; export the set as SD to write them all").
+  - **An SD file of a PDF's compounds** (docs/PDF.md, *A PDF's compounds
+    as a set*) - rows chosen in their table, in the table's order, or
+    their set selected - has a record for each, as drawn, titled with the
+    numbers the PDF gives it ("1, 1'"), and where it gives none, with that
+    and the page ("no number, p. 3"): never a number Meno counts. Its data
+    items, before those of its record: `Number`, its numbers, none where
+    it has none; `Pages`, the pages that draw it ("3, 7"), a line for each
+    PDF; `PDF`, those PDFs' names in the same order, where any of them is
+    on the page; and `To check`, why it is still to check, only where it
+    is. A property of such a compound's under one of these four names is
+    written with "(property)" after it, as for Meno's other items; of any
+    other structure they are plain names, written as they are. A family's
+    generic drawing is written as drawn, its R group an atom named `R`.
   - **SVG** takes no options yet. Whatever a document gives it as text -
     labels, words, a typeface's name, a colour - is escaped, in elements
     and in attributes alike, and a character outside the range XML takes
@@ -1407,18 +1451,24 @@ work.meno (zip)
   save could not carry something into the new file - a file of the
   workspace's own, or a file of a step's job - and the file saved over is
   the one it was last saved to, and that still has something of one in
-  it, damaged, or does not read as a whole workspace - cut short, or none
-  at all - so that what it holds is not known, it may be the only copy,
-  and partly to be had: it is first kept beside the new one, as it is, and
-  Save says so: "... The file as it was is kept beside it as
+  it, damaged, or cannot be looked in - held by another program (a backup,
+  a virus scan) for longer than the five tries over a second it is given
+  (`looked_in`, `while_held`), or not to be read - or does not read as a
+  whole workspace - cut short, or none at all - so that what it holds is
+  not known, it may be the only copy, and to be had whole or in part: it
+  is first kept beside the new one, as it is, and Save says so: "... The file as it was is kept beside it as
   aspirin.meno.bak." - with job files alone too: "Saved, but 2 files of
   steps' jobs are not in the file: they could not be read. The file as it
   was is kept beside it as aspirin.meno.bak." (`lastHolds`, `workspaceFile`,
   with the job files' `lost`; `kept_files_where`; `write_document` asked
-  with `keep-old`). Never over a copy kept before,
-  which may hold more: `aspirin.meno.bak`, else `aspirin.meno.1.bak`,
+  with `keep-old`). So is another workspace's file saved over with Save As,
+  where that has something of one in it, or what it has is not known
+  (`overHolds`) - or has a file of these steps' jobs that would be nowhere
+  once it is replaced (*A step's jobs*, below). Never over a copy
+  kept before, which may hold more: `aspirin.meno.bak`, else `aspirin.meno.1.bak`,
   `aspirin.meno.2.bak` and on. The same file under a second name where the
-  file system has them (a hard link: everything it had with it), else a
+  file system has them (a hard link: everything it had with it, and
+  nothing read of it), else a
   copy of its bytes; where it cannot be kept, the file is not saved over,
   and why is said. Kept once: the file saved then holds nothing of it, so
   the next save keeps no copy. A save that can keep everything keeps no
@@ -1607,8 +1657,14 @@ left out, with its size.
   `steps[].runs[].kept`), every file kept - its name in the job's folder,
   its SHA-256, size and what it is to the job (`input`, `read`, `log` or
   `raw`) - and every file left out, with its name, its size and why (`raw`,
-  under *Don't keep raw outputs*; `not had`, where a job's folder is not on
-  this computer and the file it was opened from did not hold it).
+  under *Don't keep raw outputs*; `not had`, where neither its job's folder
+  nor any file Meno looks in gives it; `no room`, where the file had no room
+  for it; with `gone` where its job's folder did not give it either - then
+  with its SHA-256 and what it is to the job too, so that a later save finds
+  it again, and says of it what was said before). A Meno before `no room`
+  was written reads past such an entry, and drops it from the record as it
+  saves, and the SHA-256 of any other: nothing kept is lost by that, only
+  what was said of what is not.
 - **Written from the disk, not through the page.** A study's outputs come
   to hundreds of megabytes. The page writes the workspace and lists the
   jobs' files in `files.json`; Meno then adds their bytes from the jobs'
@@ -1617,14 +1673,138 @@ left out, with its size.
   changed since it was listed fails the save, and the file saved before
   stays as it was. Only a plain file inside its job's folder is read: never
   through a link, whatever the page's list says.
+- **What the file has stays in it.** No file of a job that the workspace's
+  file keeps is left out of the next save, but by *Don't keep raw outputs*,
+  or for want of room, asked or said (*Room for them*, below): of a job
+  whose folder is on this computer, each file is taken from there, as it is
+  there now - one changed since, and one new - and each that the folder no
+  longer has, or that could not be read there, from the file last saved or
+  opened, as where the folder is gone. A file another program holds as the
+  workspace is saved is never taken for one thrown away (`kept_files` names
+  it, with what it could not read), nor is a folder in a job's folder that
+  could not be looked through, or one deeper than Meno looks: what the file
+  kept of it is kept, until a save can read it. Where the one in the folder
+  is another by its size - changed after its job ended, which only a person
+  or another program does: a job's files are kept once its run is over -
+  Save says how many it kept as they were: "Saved, but 1 file of a step's
+  job, changed since, could not be read: the workspace keeps the earlier
+  one." One changed and as large as before cannot be told while it cannot
+  be read. One that no file keeps yet is recorded as not had, and said - a
+  folder under *Don't keep raw outputs* too, for what is in it is not
+  known, an output read back perhaps - until a save looks through that
+  folder whole. So deleting an output from a job's folder does not make the
+  file smaller: *Don't keep raw outputs* does. The folder of a job of which
+  any file was not had stays where it is, until the user removes it (*Show
+  files* opens it) or clears finished jobs' files in Settings.
+- **The file a save replaces is asked what goes with it.** It alone knows
+  what it has: this workspace's own record may say nothing of a file that a
+  save before left out - an earlier Meno drops the entry - or of a whole
+  job. So at every save the file about to be replaced, the workspace's own
+  as another's, is asked which files it has of the jobs this workspace's
+  steps name, by its own records of them: each one's job, name, SHA-256 and
+  what it is to the job (`named_in`). The jobs are all a step names: its
+  last run's, its earlier runs', those of a run under way (`jobsNamedBy`).
+  Each of those files that is not in the new file, nor in its job's folder
+  under its name, by its SHA-256, would be nowhere (`goneOf`): that file is
+  then kept beside the new one (`overHolds`), and Save says so: "Saved. The
+  file as it was is kept beside it as route.meno.bak: it may have files of
+  steps' jobs that this one does not." So is one that cannot be looked in,
+  and one with a job's file in it that none of its records names. An output
+  that has grown or changed in its folder since the workspace was last
+  saved is not gone with its own file, for the new one has the same output,
+  later: else every such save would leave a copy beside. One that is
+  shorter now, emptied or cut short perhaps, is: the new file has the
+  folder's, the one beside it the one before. In another workspace's file,
+  saved over with Save As, each version counts for itself. Not asked for: raw outputs left out by
+  choice now, under *Don't keep raw outputs*, and the jobs of steps that
+  this workspace does not have, which go with the file replaced.
+- **A job of two steps.** A step run on what another was run on, alike in
+  all, takes the other's job up again: the two have one job. Its raw outputs
+  are left out only where both steps say *Don't keep raw outputs*, and are
+  counted to one that keeps them.
+- **A name Windows does not open as it is.** A program may name a file or a
+  folder in a way Windows takes for another - it leaves out the dot or the
+  space a name ends in, so that `run.out.` would be read as `run.out` - or
+  for a device (`nul`). Such a file is never read under the other's name
+  (jobs.rs `taken_for_another`): it is recorded as not had, and said, and
+  its job's folder stays; nor is a folder of such a name looked through.
+- **A name that is not text.** A file's name may be none that text can give:
+  half of a surrogate pair on Windows, bytes that are not UTF-8 on Linux. A
+  workspace's record names a file by text, and so does the page as it asks
+  for one, so such a file cannot be kept. It is recorded as not had under
+  the nearest text to its name, and said, and its job's folder stays, as
+  above (jobs.rs `as_text`, `Told.unnamed`). So is one the record could not
+  tell from a path of another kind: a name with a backslash in it on Linux
+  or macOS, or one that begins as a drive's does (`c:run.out`). Any other
+  name is kept and read back, up to 4,096 characters with the folders it is
+  in (`workflow/saved.ts` `keptName`). Renamed in the folder, the file is
+  kept by the next save.
+- **Room for them.** A workspace's file keeps at most 10,000 files, and
+  comes to 1 GB at most (above). A job may write more, and a job's file
+  never keeps a workspace from being saved: the page's own files find room
+  first - its texts, PDFs and pictures, and the outputs its results were
+  read from, which stay for good - and then the jobs' files, as many as
+  there is room for (`workflow/keptJobs.ts` `inRoom`):
+  1. those no job's folder has any more, which only a workspace's file has;
+  2. those that the file last saved has too, or one of their name;
+  3. the rest.
+
+  Among each of these the files the job was given, those Meno read back and
+  its logs go before its raw outputs. So one is left out only where its
+  job's folder has it still, for as long as there is any such, and a second
+  save leaves out what the first did. What is counted is what each comes to
+  in the file, a file two jobs have or a result was read from once. One
+  taken from another file is known only as it was packed there, so 1 MB is
+  left free, and where the file still comes to more than it may, it is made
+  once more with fewer.
+  - **A file changed in its folder** since it was last saved takes the place
+    of the one before. Where it finds no room, the one before stays in the
+    file, and Save says so: never neither.
+  - **Asked, and said.** The first time any is left out, Save asks: how many
+    files there would be, or how large it would come to, the steps that add
+    most, and *Save what fits*, *Don't keep their raw outputs* or *Cancel*.
+    After that it says how many are not in the file, why, and where they
+    are, with each save that leaves any out. It asks once more the first
+    time one is left out that no job's folder has, and that the file saved
+    over has. That file is then kept beside the new one (`route.meno.bak`),
+    that time and each time after - under a name of its own, never over a
+    copy kept before (`savefile.rs` `kept_beside`) - so that what goes from
+    the one is still in the other. It is the file as it stands where this
+    one is saved that is looked in (`workspaceFile`, `overHolds`), not only
+    the one saved to last: Save As over another workspace's file asks, and
+    keeps that file, where it has any of them; Save As to a new file, which
+    takes nothing from the one before, does neither.
+  - **A save not written leaves no choice behind.** *Don't keep their raw
+    outputs* turns the raw outputs of the steps named off as it is pressed.
+    Where that save is then not written - cancelled at a question after it,
+    or failed, the disk full or no leave to write - they are turned on again
+    as they were, as if never asked (`leaveRawOut`): else the next save
+    would leave them out unasked, though only the file had them. What was
+    done on the page meanwhile stays.
+  - **Kept again once there is room.** One left out that no job's folder has
+    is looked for with every save where all a workspace's files are (below),
+    the copy kept beside it among them: it is back in the file as soon as it
+    finds room, and is said to be left out till then.
+  - **Its job's folder stays**, whatever *Keep job folders once saved*
+    says: only a job the file holds whole has its folder moved to the Trash.
+    Clearing finished jobs' files in Settings looks at no workspace, and
+    takes the folder, and with it what no file holds.
+  - **A folder of very many files.** Meno looks at 50,000 files and folders
+    of a job's (`KEPT_MOST`). Where there are more, the files the job was
+    given, those read back of it, and those the workspace's file has already
+    are looked for by their names, so that none is taken for gone that is
+    there; Save says "more than" so many, and the folder stays.
 - **Kept again from wherever they are.** A workspace opened on another
   computer has its jobs' files in the `.meno` it was opened from. Saved
   again, Meno takes each from wherever it finds it whole
   (`src-tauri/src/keptjobs.rs`, `job_files_where`): the files the
   workspace was opened from or saved to this session, the file it is saved
   over as it is now - whoever wrote it, a copy of it put there from outside
-  too - a copy a save kept beside any of them (`aspirin.meno.bak`), and its
-  job's folder - beside the file a link of any of them reaches, too. A
+  too - a copy a save kept beside any of them (`aspirin.meno.bak`), the
+  copy Meno has of one opened (below), and its job's folder, or the one
+  *Show files* wrote it back out to (`jobs-kept/<id>/`: read whole first,
+  as the chemist may have changed it there) - beside the file a link of any
+  of them reaches, too. A
   save takes a file from a place Meno may read, or from a copy kept beside
   one or beside the file one reaches through links, and from nothing else:
   what the lookup may name, the write takes. Each is known by
@@ -1650,9 +1830,13 @@ left out, with its size.
   jobs are not in the file: they could not be read." A save that takes
   every job file from the disk and one that sends some through the page
   count them by the one rule, and say the same words: a file a job's
-  record names is counted each time no save can put it into the file -
-  in no place Meno looks, and held of nothing by the page - and only
-  then; a file left out under *Don't keep raw outputs* is never counted.
+  record names, or one in its folder that could not be read, is counted
+  each time no save can put it into the file - in no place Meno looks, and
+  held of nothing by the page - and only then; a file left out under
+  *Don't keep raw outputs* is never counted. Of a job run since the
+  workspace was opened, only the first such save counts it; the saves after
+  it, and those of the workspace opened again, look for it still, and have
+  it back once it is found, but say nothing more of it.
   One whose only copy was in the file saved over - its job's folder moved
   to the Trash by an earlier save (WORKFLOWS.md, *A job's folder*) - is counted once
   that file is written over from outside by one without it, and not
@@ -1672,18 +1856,51 @@ left out, with its size.
   it is kept from again holds it - never its size unpacked), says that raw
   outputs can name this computer, and offers *Don't keep their raw
   outputs* for those steps, *Save it all*, or *Cancel*, which saves
-  nothing. Meno never leaves anything out on its own. Past what a
-  workspace's file may hold at all (1 GB, above), the card says it cannot
-  be saved as it is, and offers only *Don't keep their raw outputs*, or
-  *Cancel*.
-- **Opened on another computer**, a workspace holds its jobs' files for
-  the session, each read from it only when wanted. *Show files* on a step
+  nothing. A workspace is never made smaller than it need be on Meno's own
+  part: only what a workspace's file has no room for at all is left out
+  unless the user says so, and that is asked and said as above (*Room for
+  them*).
+- **The file opened is not held by the page.** The jobs' files can make a
+  workspace's file hundreds of megabytes, and the page reads it whole to
+  open it. Where it keeps any that the page does not have from elsewhere
+  already, Meno makes a copy of it on the disk
+  (`src-tauri/src/openedcopy.rs`, in its local data folder, `opened/`),
+  once the workspace is open and apart from the page: only of the file as
+  the page read it, its size and when it was written the same before and
+  after, and each file the page lets go for it in the copy, by its name and
+  size. The page then lets the file go, and holds only what its outputs
+  and pictures came to in it - and a PDF, which may be a job's file too,
+  where no copy is made of the file as the page has every other job file of
+  it already. The jobs' files - an output the molecules
+  were read from among them, or a picture put on the page, which the file
+  lists once - are had from the file opened
+  while it is as it was, and else from the copy - so a file moved, thrown
+  away or written over from outside meanwhile loses none of them, and none
+  is sent through the page, written once as it is sent and again as it is
+  added; one looked for just before the copy was there is looked for again
+  in it. The copies of a session are taken away as Meno ends, those of a
+  Meno that stopped otherwise - ended by the system, say - only as the next
+  starts, so that they stay for good where Meno is uninstalled then and its
+  data kept (a session's folder has
+  a lock file, held while its Meno runs): only files named as Meno names a
+  copy or a lock file, whatever is in them, and the folder where nothing
+  else is in it, never anything
+  through a link; one another program holds open stays till a later
+  start. No copy is made where it would leave less than 5 GB free on the
+  disk, or that cannot be told; past 4 GB of them in a session; or of a
+  file whose place the page is not told: the page then holds the whole
+  file for the session, as it does till the copy is there.
+- **Opened on another computer**, a workspace's jobs' files are read from
+  its file only when wanted. *Show files* on a step
   whose job's folder is not there writes the files kept of it back out, in
-  Meno's local data folder (`jobs-kept/<id>/`), and shows them. A file
-  there already is never written over: one changed since is left as it is,
-  and named, as is each file the workspace's file does not hold. Saved
-  again there, the workspace keeps them again from the file it was opened
-  from.
+  Meno's local data folder (`jobs-kept/<id>/`), and shows them; *Show log*
+  has its log the same way. Each is taken from the file it was opened from
+  or the copy of it, or else from wherever a save would find it, above;
+  written back out before, it is had from there though it is nowhere else.
+  A file there already is never written over: one changed since is left as
+  it is, and named - a log's words are then not shown - as is each file
+  found nowhere. Saved again there, the
+  workspace keeps them again from the file it was opened from.
 
 ### What a .meno holds
 
@@ -1818,8 +2035,11 @@ so a workspace file double-clicked opens in Meno, with an icon of its own.
     (`NSWorkspace setDefaultApplicationAtURL:toOpenContentType:
     completionHandler:`, macOS 12; "If a change requires user consent, the
     system asks the user for consent", Apple's page for it). The app it
-    replaced is kept by name and path (`files.before` in the settings), and
-    offered back: *Use Some Viewer again*. Where that app is no longer
+    replaced is kept by name and path (`files.before` in the settings) as
+    the button is pressed, before the system answers - Meno may be closed
+    while its question waits - and offered back: *Use Some Viewer again*.
+    Until the answer the format's row says *Waiting for the system*. Where
+    that app is no longer
     there (moved to the Trash since), its record goes and the page says so;
     the format still opens with Meno. The call came with macOS 12; before
     it, the page says to choose in the Finder instead (Get Info, Open
@@ -2085,7 +2305,11 @@ As step 7 was built - decided with the maintainer on 2026-10-06:
   - HELIX and SHEET records (Secondary Structure Section, since
     2026-10-10), every field kept, and with them each atom's name and
     residue on the molecule in 3D: its chains drawn as ribbons
-    (docs/WORKSPACE.md, *Ribbons*).
+    (docs/WORKSPACE.md, *Ribbons*);
+  - of the SEQADV records, those that say a residue is an expression
+    tag's, kept with that residue: such residues take no part in laying
+    one entry's chain on another's (docs/WORKSPACE.md, *Superposition*).
+    The other SEQADV records are counted as not read.
   mmCIF later. A big structure is read quickly: a 58,870-atom
   entry in about 0.2 s, its bonds found cube by cube
   (`bondsByDistance`).

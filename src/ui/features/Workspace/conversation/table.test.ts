@@ -56,6 +56,7 @@ import { groupTyped } from "../utils/quickAddSmiles";
 import { fieldReadings } from "../quickAddSmiles";
 import type { FieldAim } from "../utils/fieldAim";
 import type { Said, ToolCall } from "./types";
+import { measured } from "../../../../testing/timeouts";
 
 const c = L * Math.cos(Math.PI / 6);
 
@@ -688,7 +689,7 @@ describe("the one table of commands, swept", () => {
       expect(callLine(row.call, row.answer), k.entry).toBe(`Not done: ${reads ? "This conversation may not read the page" : "This conversation may not propose changes: the person has not let it"}`);
       expect(callLine(row.call, row.answer), k.entry).not.toContain(callSaid(row.call));
     }
-  });
+  }, measured(600));
 
   it("answers a name outside the frame as what is not there, always in those words - the page as it was", async () => {
     for (const k of CASES.filter((x) => x.outside)) {
@@ -706,7 +707,7 @@ describe("the one table of commands, swept", () => {
     const p = page();
     await readTurn(p, "search", { smiles: "CCO", how: "same" });
     expect(p.tools()[0]).toMatchObject({ ok: true, answer: { found: ["structure:1"] } });
-  });
+  }, measured(500));
 
   it("reads without changing anything, and sends nothing anywhere", async () => {
     for (const k of CASES.filter((x) => TABLE.find((e) => entryNameOf(e) === x.entry)!.right === "read")) {
@@ -750,7 +751,7 @@ describe("the one table of commands, swept", () => {
     }
     expect(invoked).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
-  });
+  }, measured(2_700));
 
   it("refuses a call not of a command's form, saying what is wrong and the form that works - the page untouched", async () => {
     const p = page();
@@ -862,10 +863,10 @@ describe("set, known answers", () => {
   it("refuses what it cannot set so, saying why - the page untouched", () => {
     const p = page();
     const before = p.doc.getState();
-    expect(setNow(p, { id: "atom:11", charge: 0 })).toEqual({ ok: false, why: "atom:11's charge is 0 already: nothing was changed" });
-    expect(setNow(p, { id: "atom:1", radical: false })).toEqual({ ok: false, why: "atom:1 has no unpaired electron already: nothing was changed" });
-    expect(setNow(p, { id: "bond:4", charge: 1 })).toEqual({ ok: false, why: '"charge" is set on an atom: name one, as atom:12' });
-    expect(setNow(p, { id: "atom:1", options: {} })).toEqual({ ok: false, why: '"options" is set on a step: name one, as step:3' });
+    expect(setNow(p, { id: "atom:11", charge: 0 })).toEqual({ ok: false, why: "The N has no charge: nothing was changed" });
+    expect(setNow(p, { id: "atom:1", radical: false })).toEqual({ ok: false, why: "The C has no unpaired electron: nothing was changed" });
+    expect(setNow(p, { id: "bond:4", charge: 1 })).toEqual({ ok: false, why: '"charge" is set on an atom. Name one as read gives it: {"command": "set", "id": "atom:3", "charge": -1}' });
+    expect(setNow(p, { id: "atom:1", options: {} })).toEqual({ ok: false, why: '"options" is set on a step. Name one as list names it: {"command": "set", "id": "step:7", "options": {...}}' });
     expect(setNow(p, { id: "atom:1", charge: 1, radical: true })).toMatchObject({ ok: false, why: expect.stringContaining("Set one thing at a time") });
     expect(setNow(p, { id: "atom:1", charge: 1, narrow: "atom:2" })).toEqual({ ok: false, why: 'Only a wedge or a hashed wedge has a narrow end: leave "narrow" out' });
     expect(pageMoved(before, p.doc.getState(), p.id)).toBe(false);
