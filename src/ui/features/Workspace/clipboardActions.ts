@@ -97,9 +97,8 @@ export function useClipboardActions(
 
   // (which copy was begun last - a copy, a SMILES, a picture: one begun before it, done later, writes nothing over it)
   const begun = useRef(0);
-  const copyNow = useCallback(async (only?: number) => {
+  const copyNow = useCallback(async (only?: number, taken = part(only)) => {
     if (busy()) return false;
-    const taken = part(only);
     // (nothing selected and no structure under the pointer: said, rather than the clipboard left as it was without a word)
     if (!taken) {
       onError(NOTHING_TO_COPY);
@@ -162,14 +161,15 @@ export function useClipboardActions(
     if (busy()) return;
     const taken = part(only);
     if (!taken) return onError(NOTHING_TO_CUT);
-    if (!(await copy(only))) return;
+    // (what is cut is what the clipboard has, one taking of it: a slide cut alone knows its own copy by it - utils/partTaken `apart`)
+    if (!(await copying(() => copyNow(only, taken)))) return;
     // what was copied is what goes: the selection, or the structure, and
     // the arrows and pluses that went with it, and the molecules in 3D
     // (a bond selected alone goes alone, as Delete takes it: its two atoms, copied with it, stay - utils/partTaken `cut`)
     const left = store.getState().deleteDrawn(taken.cut ?? taken.part, taken.ids3d, taken.part);
     // (a set that holds its molecules itself, on no page, which the copy does not carry: left where it was, and said)
     if (left) onError(leftByCut(left));
-  }, [busy, part, copy, store, onError]);
+  }, [busy, part, copyNow, store, onError]);
 
   // (the pastes asked for at one place: a paste there again lands a step on - utils/copyPaste#pastePlace)
   const pastes = useRef<PastesAt | null>(null);
