@@ -20,8 +20,8 @@ import { styleOf } from "../../../../src/lib/chem/style";
 import { withDpi } from "../../../../src/lib/binary/png";
 import type { StillInput } from "../still";
 
-/** What the page gives back: the PNG, as base64, its resolution and size; or why there is none. */
-export type StillOutput = { png: string; dpi: number; width: number; height: number } | { why: string };
+/** What the page gives back: the PNG, as base64, its resolution and size, and how many of the atom numbers asked for Meno left out of it; or why there is none. */
+export type StillOutput = { png: string; dpi: number; width: number; height: number; numbersLeftOut: number } | { why: string };
 
 /** The WebGL this page has, as the browser names it; none, where it has none. */
 function webglSaid(): string | null {
@@ -52,7 +52,7 @@ async function stillPicture(input: StillInput): Promise<StillOutput> {
   let text = "";
   for (let i = 0; i < png.length; i += 0x8000) text += String.fromCharCode(...png.subarray(i, i + 0x8000));
   const view = new DataView(png.buffer, png.byteOffset);
-  return { png: btoa(text), dpi: own.dpi, width: view.getUint32(16), height: view.getUint32(20) };
+  return { png: btoa(text), dpi: own.dpi, width: view.getUint32(16), height: view.getUint32(20), numbersLeftOut: drawn.numbersLeftOut ?? 0 };
 }
 
 /** For the script: the WebGL the page has, and the picture of one figure. */

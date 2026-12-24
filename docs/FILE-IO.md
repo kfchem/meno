@@ -2203,8 +2203,8 @@ style.meno (zip)
   and the conformer mark - through the page's own actions and Save's own
   writing, so that a change to the document breaks its build or test rather
   than a file. A structure's name is written as the text that belongs to that
-  structure, as "Add text" ties it. Its manifest is not a promised format: it may change with
-  Meno's versions. It reads no calculation's output; the app's plugins do.
+  structure, as "Add text" ties it. Its manifest is a promised format, with a
+  version and a written schema (docs/MANIFESTS.md). It reads no calculation's output; the app's plugins do.
 
 ### Opening a workspace file from the system
 
