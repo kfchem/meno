@@ -710,7 +710,9 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   and in the step's jobs). It is no option of the chemist's: each
   form is then minimised with nothing held, and which are minima, and how
   high each stands, the force field says. RDKit makes the free half by its
-  KDG, its amides let go, and its rows say so (*Embedded*: "ETKDG v3; 50%
+  KDG, its amides let go and each double bond laid flat before it is
+  minimised (KDG alone leaves it twisted, by as much as 70 degrees), and its
+  rows say so (*Embedded*: "ETKDG v3; 50%
   of the tries KDG, amides cis or trans"). A plugin that does not say it is
   asked as it was, and its rows say what it embedded with: nothing more is
   told of it.
@@ -723,13 +725,30 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   of a lactam of eleven, nor to the lowest one of the cyclic tetrapeptide.
   Half of each, at as many tries in all, comes to both, and to as many as
   the better kind alone does, or nearly.
+- **Each conformer is the stereoisomer asked for.** A force field can take
+  a try over to another: MMFF94 has no minimum for the Z form of
+  1-phenyl-3,3-dimethyltriazene, and turns every try to E. So the RDKit
+  plugin looks at each conformer once it is minimised, however it was
+  embedded - its centres, double bonds and axes, by its coordinates - and
+  leaves out those of another stereoisomer. How many is said: as `setAside`
+  in the answer, on the row that counts them (*Kept*: "27 of 50 embedded
+  (50 sought); 23 came out as another stereoisomer: set aside"), and in a
+  workflow among the job's results (*Set aside, another stereoisomer*).
+  Where none is left the search is refused, in words ("all 50 structures
+  made of it came out of MMFF94 as another stereoisomer than the one asked
+  for"): never an empty list, and never the other one. On the page the
+  refusal stands as it is where the drawing states that stereoisomer. Where
+  the drawing leaves several open, the others are made without it, and each
+  says that one cannot be made in 3D (chem/make3d `madeWithoutRefused`). A
+  double bond a restraint turns is not looked at.
 - **A search from geometries given** (`starts`, where the role says it):
   in place of tries, Meno may send geometries of the molecule - each the
   coordinates of all its atoms, in the order the role's `frames` come
   back in - and each is minimised as a try is, nothing of its shape held,
   and comes back in its place: one that is no minimum falls to the one it
   leads to, and is then the same conformer as one found, by Meno's
-  measure. They are those of one stereoisomer, so of one at a time. The
+  measure. They are those of one stereoisomer, so of one at a time: one
+  that is another's, or comes out as another's, is refused, saying which. The
   rows say *Started from* where they would say *Embedded*. Meno asks for
   none yet.
 - **Which conformers are the same is Meno's** (the plugin boundary,
