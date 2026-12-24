@@ -438,4 +438,27 @@ describe("the arrows and orbitals on a structure come and go with it", () => {
     }
     expect(gone[14].arrows.every((i) => i.strength === 1)).toBe(true);
   });
+
+  it("an arrow laid otherwise with nothing else on its way asks for each frame of it, and for none after", async () => {
+    const { st, after } = await withArrows();
+    const link = st().relations!.find((r) => r.kind === "link")!.id;
+    let asked = 0;
+    const [root] = [...(_roots as unknown as Map<unknown, { store: { setState(x: object): void; getState(): RootState } }>).values()].slice(-1);
+    await act(async () => root.store.setState({ invalidate: () => void asked++ }));
+    await after(() => st().updateLink(link, { side: -1 }), 40);
+    asked = 0;
+    // (as while the page draws a frame: what changes in the scene then asks for none itself)
+    root.store.getState().internal.frames = 1;
+    await after(() => st().updateLink(link, { side: 1 }), 0);
+    // (as the page draws: a frame only where one was asked for)
+    let drawn = 0;
+    while (asked && drawn < 60) {
+      asked = 0;
+      await after(() => undefined, 1);
+      drawn++;
+    }
+    const rest = JSON.stringify(inks[inks.length - 1]);
+    await after(() => undefined, 40);
+    expect([drawn > 5 && drawn < 60 ? "all its way" : `${drawn} frames`, JSON.stringify(inks[inks.length - 1]) === rest]).toEqual(["all its way", true]);
+  });
 });
