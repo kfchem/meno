@@ -645,7 +645,7 @@ thing is asked for is refused too: it is read with its structure.
   - A molecule in 3D: its formula and atoms (up to 2000; past that, its counts alone), how many frames, its energies in hartrees, and its calculation (program, level, charge and multiplicity). Where it has imaginary frequencies, how many each frame has.
   - A text: its name and words, cut after 100,000 characters, saying so.
   - A PDF: its name and how many pages, and its compounds as Meno holds them now: each number a structure in its figures is set by, with the region of that figure and of the caption that gave the number, up to 200, saying how many more. It says whether they are from the whole PDF or the figures read so far, and where the rest of it is still being read. Its pages are read for their numbers first, as the person's *Compounds as a set* reads them, for up to 30 seconds (*A PDF's compounds as a set*).
-  - A reaction arrow: its kind (*reaction arrow*, *equilibrium*, *retrosynthetic*, *no reaction*, *dipole*), its heads and line as its menu names them, which of an equilibrium's two lines is the longer, whether it is dashed, its colour, its tail and its point, the words that go with it by name, and the structures at its tail and past its point, as *Number compounds* reads them (none for a dipole arrow, which stands by one molecule).
+  - A reaction arrow: its kind (*reaction arrow*, *equilibrium*, *retrosynthetic*, *no reaction*, *dipole*), its heads and line as its menu names them, which of an equilibrium's two lines is the longer, whether it is dashed, its colour, its tail and its point, the words that go with it by name, and the structures at its tail and past its point, those its *Atom map* takes (ATOM-MAPPING.md, *On a drawn scheme*; none for a dipole arrow, which stands by one molecule); one it leaves out because the drawing does not say whose it is is named apart, `thisArrowsOrAnothers`, and one the next arrow has that this one may have made, `nextArrowsPerhapsMadeHere`.
   - Words on the page: their text, where their middle lies, the arrow they go with or the structure they belong to - in scope - whether they are its compound's number, and their colour where all of them are one.
   - An arrow between atoms or an electron arrow (`relation:5`): as the structure its ends lie in gives it, and where its middle is laid.
   - An orbital (`relation:6`): what it is `on`, which `orbital` it is, its `way`, `size` and `swapped`, its `colour` and `otherColour`, and where its middle lies; one on no atom or bond where it lies, `at`, in place of what it is on. `list` gives such a one, `{"id": "relation:6", "kind": "orbital"}`, and `look` draws it, with the frame or alone: one on an atom or a bond goes with its structure. One put, moved, coloured or deleted is lit, or drawn faint, as an arrow is; and since all of these are named as an arrow is, the exchange says which it was by the answer (*Deleted an orbital*).
@@ -1758,8 +1758,9 @@ review's to check.
 what lies inside the frame: the picture Export makes of those things
 selected - its structures, molecules in 3D, arrows, "+" signs and words -
 drawn on Export's own path (fileActions `seenDrawingSvg`), so that, its
-names left off, its SVG is Export's, byte for byte, and then drawn as a
-PNG as a copied picture is (picture `rasterized`), at the resolution
+names left off, it is Export's drawing, its letters shapes in place of
+text (docs/FILE-IO.md, *A copy's PNG*), and then drawn as a PNG as a
+copied picture is (picture `rasterized`), at the resolution
 Settings gives copied pictures, lowered so that no side passes 1600
 pixels (conversation/look). What lies inside that Export does not draw -
 a text sheet, a PDF, a picture on the page, a set, a step - is named in

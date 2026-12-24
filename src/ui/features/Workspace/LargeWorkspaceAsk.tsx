@@ -25,7 +25,7 @@ export default function LargeWorkspaceAsk({
 }: {
   bytes: number;
   threshold: number;
-  /** The largest steps, by name, with what their jobs' files add. */
+  /** The largest steps, by name - those that share a job together - with what their jobs' files add. */
   steps: { name: string; bytes: number; files: number }[];
   /** How many files it would hold, where there is no room for them all. */
   files?: number;
@@ -75,8 +75,8 @@ export default function LargeWorkspaceAsk({
         <ul className="mb-2 text-gh-black">
           {steps.map((s, i) => (
             <li key={i} className="flex justify-between gap-3">
-              <span className="truncate">{s.name}</span>
-              <span className="tabular-nums text-gh-gray">{byFiles ? `${s.files.toLocaleString("en")} ${s.files === 1 ? "file" : "files"}` : megabytes(s.bytes)}</span>
+              <span className="min-w-0 break-words">{s.name}</span>
+              <span className="shrink-0 tabular-nums text-gh-gray">{byFiles ? `${s.files.toLocaleString("en")} ${s.files === 1 ? "file" : "files"}` : megabytes(s.bytes)}</span>
             </li>
           ))}
         </ul>

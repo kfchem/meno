@@ -230,7 +230,7 @@ export default function StepCard(p: StepCardProps) {
         role="group"
         aria-label={`Step: ${p.who}, ${p.info.name}`}
         onPointerDown={p.onCardDown}
-        className={clsx("rounded-xl bg-white shadow-sm", HAIR_LINE)}
+        className={clsx("rounded-xl bg-white shadow-sm transition-shadow duration-150 ease-meno", HAIR_LINE)}
         style={{ padding: HAIR, cursor: "default", ["--tw-inset-ring-color" as string]: hairInk(p.selected ? "var(--color-accel-base)" : "var(--color-gh-line)") }}
       >
         <div className="grid">
@@ -340,7 +340,7 @@ export default function StepCard(p: StepCardProps) {
                         onClick={() => p.onKeepRun(r.index, !r.keep)}
                         aria-pressed={r.keep}
                         title={r.keep ? "Kept until this is pressed again" : "Keep this run: running again never drops it"}
-                        className={clsx("h-6 shrink-0 rounded-md border px-2 text-[11px]", r.keep ? "border-accel-base bg-accel-base/5 text-accel-base" : "border-gh-line bg-white text-gh-black hover:bg-gh-base")}
+                        className={clsx("h-6 shrink-0 rounded-md border px-2 text-[11px] transition-colors duration-150 ease-meno", r.keep ? "border-accel-base bg-accel-base/5 text-accel-base" : "border-gh-line bg-white text-gh-black hover:bg-gh-base")}
                       >
                         {r.keep ? "Kept" : "Keep"}
                       </button>
@@ -349,7 +349,7 @@ export default function StepCard(p: StepCardProps) {
                       ) : (
                         <button
                           onClick={() => p.onShowRun(r.index)}
-                          className="h-6 shrink-0 rounded-md border border-gh-line bg-white px-2 text-[11px] text-gh-black hover:bg-gh-base"
+                          className="h-6 shrink-0 rounded-md border border-gh-line bg-white px-2 text-[11px] text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base"
                         >
                           Show
                         </button>
@@ -361,7 +361,7 @@ export default function StepCard(p: StepCardProps) {
               </div>
             )}
             <div className="mt-3 flex justify-end">
-              <button onClick={p.onClose} className="h-6 rounded-md border border-gh-line bg-white px-2 text-[11px] text-gh-black hover:bg-gh-base">
+              <button onClick={p.onClose} className="h-6 rounded-md border border-gh-line bg-white px-2 text-[11px] text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base">
                 Close
               </button>
             </div>

@@ -34,6 +34,10 @@ const isMetal = (el: string): boolean => drawnRoundMetal.has(el);
  * - bonded to another hydrogen (H2), or by anything but one single bond;
  * - bonded to more than one atom (bridging), or to none;
  * - on a metal (a hydride ligand);
+ * - one of the six bonds of a main-group centre whose arrangement is given
+ *   (`arrangements`: cis- and trans-[PF4H2]- are two compounds), but where
+ *   five of the six are end atoms alike (`fiveEndsAlike`: [PF5H]-, one
+ *   compound), the arrangement then none;
  * - one of a pi system bound to a metal.
  *
  * A plain hydrogen that sets a configuration is folded in with the
@@ -131,8 +135,9 @@ export function hydrogensFolded<I extends FoldedInput>(input: I): I {
     }
     return [{ atoms: [at.get(x.atoms[0])!, at.get(x.atoms[1])!], refs: [at.get(refs[0])!, at.get(refs[1])!], cis }];
   });
-  // (a metal's donors by their new places: no plain hydrogen is one - a hydride on a metal is kept)
-  const arrangements = input.arrangements?.map((x) => ({ metal: at.get(x.metal)!, pairs: x.pairs.map(([p, q]) => [at.get(p)!, at.get(q)!] as const) }));
+  // (a metal's donors, or a main-group centre's six, by their new places: no plain hydrogen is one - `plainHydrogenAtoms` - but where
+  //  the arrangement says nothing, which is then none)
+  const arrangements = input.arrangements?.filter((x) => !x.pairs.flat().some((d) => folded[d])).map((x) => ({ metal: at.get(x.metal)!, pairs: x.pairs.map(([p, q]) => [at.get(p)!, at.get(q)!] as const) }));
   return { atoms, bonds, ...(input.axes ? { axes } : {}), ...(input.cumulated ? { cumulated } : {}), ...(arrangements ? { arrangements } : {}) } as unknown as I;
 }
 
@@ -173,12 +178,22 @@ export function plainHydrogenAtoms(input: FoldedInput): boolean[] {
   }
   const inPi = new Set(input.atoms.flatMap((a) => a.pi ?? []));
   const onAxis = new Set([...(input.axes ?? []), ...(input.cumulated ?? [])].flatMap((x) => x.atoms));
+  const placed = new Set((input.arrangements ?? []).flatMap((x) => (fiveEndsAlike(input.atoms, (i) => around[i].map((e) => e.to), x.metal) ? [] : x.pairs.flat())));
   return input.atoms.map((a, i) => {
-    if (a.el !== "H" || a.charge || a.isotope || a.radical || a.mapped || a.hs || a.tetra || a.pi || inPi.has(i) || onAxis.has(i)) return false;
+    if (a.el !== "H" || a.charge || a.isotope || a.radical || a.mapped || a.hs || a.tetra || a.pi || inPi.has(i) || onAxis.has(i) || placed.has(i)) return false;
     if (around[i].length !== 1 || around[i][0].order !== 1) return false;
     const on = input.atoms[around[i][0].to];
     return on.el !== "H" && !isMetal(on.el);
   });
+}
+
+/**
+ * Whether five or more of atom `m`'s bonds go to end atoms alike - SF6's, PF6-'s, an SF5 group's, [PF5H]-'s: one compound, whichever
+ * lies where. By what the atoms are alone, with no writing; groups alike as wholes are identity's to see (./stereo/units).
+ */
+export function fiveEndsAlike(atoms: readonly Pick<FoldedAtom, "el" | "charge" | "isotope" | "radical" | "hs">[], around: (i: number) => readonly number[], m: number): boolean {
+  const kinds = around(m).flatMap((d) => (around(d).length === 1 ? [[atoms[d].el, atoms[d].charge ?? 0, atoms[d].isotope ?? 0, atoms[d].radical ?? "", atoms[d].hs ?? 0].join("|")] : []));
+  return kinds.some((k) => kinds.filter((x) => x === k).length >= 5);
 }
 
 /** Whether atom `atom` is a plain hydrogen (`plainHydrogenAtoms`). */

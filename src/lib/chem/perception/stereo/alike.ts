@@ -93,7 +93,8 @@ export function alikeIn(g: SymmetryInput): AlikeTest {
     const reaching = (xs: readonly number[]) => xs.some((m) => m === -2);
     if (out.atoms.some((a) => a.tetra && reaching(a.tetra.neighbours)) || out.bonds.some((b) => b.stereo && reaching(b.stereo.refs))) return null;
     for (const x of [...(g.axes ?? []), ...(g.cumulated ?? [])]) if (x.atoms.some((m) => group.has(m)) || x.refs.some((m) => group.has(m))) return null;
-    // (which of a metal's donors are across from each other, with the metal: all of them are in the group, but for `at`)
+    // (which atoms are across from each other at one of its atoms - a metal's donors, those round SF4Cl2's S - with that atom: all of them are
+    //  in the group, but for `at`)
     const arrangements = (g.arrangements ?? []).flatMap((x) => (group.has(x.metal) ? [{ metal: index.get(x.metal)!, pairs: x.pairs.map(([p, q]) => [index.get(p) ?? -2, index.get(q) ?? -2] as const) }] : []));
     if (arrangements.some((x) => x.pairs.some(reaching))) return null;
     const written = canonicalWritten(arrangements.length ? { ...out, arrangements } : out);

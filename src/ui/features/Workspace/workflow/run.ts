@@ -818,9 +818,29 @@ export function viewKeptOrFirst(
 function keptFrom(molecules: readonly Pick<Molecule3D, "atoms" | "frames">[], entries: readonly SetEntry[]): number[] {
   // (each entry taken once, in order: copies of one molecule, its atoms where the other's are, each turned as its own was - found in review)
   const taken = new Set<number>();
+  // (one whose atoms a step put in another order - Atom map, As conformers - has them where they were too: told by the middle of them,
+  //  the same whatever their order, and then atom by atom)
+  const middles = new Map<ArrayLike<number>, number[]>();
+  const middle = (at: ArrayLike<number>) => {
+    const known = middles.get(at);
+    if (known) return known;
+    const sum = [0, 0, 0];
+    for (let j = 0; j < at.length; j++) sum[j % 3] += (3 * at[j]) / at.length;
+    middles.set(at, sum);
+    return sum;
+  };
+  const reordered = (e: SetEntry, m: Pick<Molecule3D, "atoms">, xyz: ArrayLike<number>) => {
+    if (e.atoms.length !== m.atoms.length || middle(e.xyz).some((v, j) => Math.abs(v - middle(xyz)[j]) > KEPT_AT)) return false;
+    const left = new Set(e.atoms.keys());
+    return m.atoms.every((a, j) => {
+      const same = [...left].find((i) => e.atoms[i].el === a.el && [0, 1, 2].every((d) => Math.abs(e.xyz[3 * i + d] - xyz[3 * j + d]) <= KEPT_AT));
+      return same != null && left.delete(same);
+    });
+  };
   return molecules.map((m) => {
     const xyz = frameXyz(m, framesOf(m) - 1);
-    const k = entries.findIndex((e, i) => !taken.has(i) && e.atoms.length === m.atoms.length && e.atoms.every((a, j) => a.el === m.atoms[j].el) && e.xyz.every((v, j) => Math.abs(v - xyz[j]) <= KEPT_AT));
+    const asItIs = entries.findIndex((e, i) => !taken.has(i) && e.atoms.length === m.atoms.length && e.atoms.every((a, j) => a.el === m.atoms[j].el) && e.xyz.every((v, j) => Math.abs(v - xyz[j]) <= KEPT_AT));
+    const k = asItIs >= 0 ? asItIs : entries.findIndex((e, i) => !taken.has(i) && reordered(e, m, xyz));
     if (k >= 0) taken.add(k);
     return k;
   });
