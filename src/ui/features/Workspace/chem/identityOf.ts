@@ -167,15 +167,20 @@ export function withGroups(input: IdentityInput, part: Model): IdentityInput {
  * is written by its label or drawn out. Not laid out among the drawing, as
  * *Expand abbreviation* lays it out: only what each configuration says is
  * read from where atoms are, and turned whole a group's say the same. A
- * label Meno does not know stays as it is. `from`, where given, is told
- * each atom drawn out of a label, by its id, the label's atom's id: the
- * atom it is drawn in on the page.
+ * label Meno does not know stays as it is. A double bond into a label -
+ * NBoc on a C=N - states no E or Z: the label shows no side, and the group
+ * lies on one only because it has to lie somewhere; but a group the label
+ * holds as it was drawn (`abbrev`) keeps the side it was drawn on. `from`,
+ * where given, is told each atom drawn out of a label, by its id, the
+ * label's atom's id: the atom it is drawn in on the page.
  */
 export function labelsDrawnOut(part: Model, from?: Map<number, number>): Model {
   if (!part.atoms.some((a) => a.abbrev || !isElementSymbol(a.el))) return part;
   let next = -1;
   const atoms: Model["atoms"] = [];
   const bonds: Model["bonds"] = [...part.bonds];
+  // (the atoms a label Meno has the group of was drawn out at)
+  const laidOut = new Set<number>();
   for (const a of part.atoms) {
     const bond = a.abbrev ? undefined : part.bonds.find((b) => b.a === a.id || b.b === a.id);
     const other = bond && part.atoms.find((x) => x.id === (bond.a === a.id ? bond.b : bond.a));
@@ -207,6 +212,7 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>): Model {
       continue;
     }
     const head = s.attach[0] ?? 0;
+    if (!a.abbrev) laidOut.add(a.id);
     const ids = s.atoms.map((_, k) => (k === head ? a.id : next--));
     for (const id of ids) if (id !== a.id) from?.set(id, a.id);
     s.atoms.forEach(({ x, y, ...chem }, k) => atoms.push({ ...chem, id: ids[k], x: a.x + x, y: a.y + y, r: a.r }));
@@ -215,7 +221,11 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>): Model {
       bonds.push({ ...rest, id: next--, a: ids[a1], b: ids[a2], stereo: b.stereo ?? "none", ...(narrow != null ? { narrow: ids[narrow] } : {}), ...(endpoints ? { endpoints: endpoints.map((e) => ids[e]) } : {}) } as Model["bonds"][number]);
     }
   }
-  return { atoms, bonds };
+  if (!part.bonds.some((b) => b.order === 2 && (laidOut.has(b.a) || laidOut.has(b.b)))) return { atoms, bonds };
+  // (between atoms of carbon and nitrogen, whose double bonds have an E and a Z: a sulfoximine's or a phosphazene's S=N or P=N has none,
+  //  and a mark on it would leave the centre at its S or P unread)
+  const sided = new Set(atoms.flatMap((a) => (["C", "N"].includes(readAs(a)) ? [a.id] : [])));
+  return { atoms, bonds: bonds.map((b) => (b.order === 2 && (laidOut.has(b.a) || laidOut.has(b.b)) && sided.has(b.a) && sided.has(b.b) && b.id >= 0 ? { ...b, stereo: "either" as const } : b)) };
 }
 
 /** A label of one element and its H, either way round - OH, HO, SH, NH2, H2N - as the element and the count; null for any other. */

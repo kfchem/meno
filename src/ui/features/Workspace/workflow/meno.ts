@@ -247,7 +247,7 @@ export async function runDuplicatesDrawnInTurns(entries: readonly DrawnEntry[], 
  * when its turn is up: `due`), saying after each how many entries it has
  * been through, and given up between two where it is stopped: null.
  */
-async function inTurns<T>(make: (due: () => boolean) => Generator<number, T>, how: Turns): Promise<T | null> {
+export async function inTurns<T>(make: (due: () => boolean) => Generator<number, T>, how: Turns): Promise<T | null> {
   const now = how.now ?? (() => performance.now());
   const least = how.slice ?? TURN_MS;
   let slice = least;
