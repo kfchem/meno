@@ -1646,6 +1646,30 @@ molecule switched is one step to undo, with its set; a look
 chosen in Settings is not a step of the workspace, and lays out the
 states an undo goes back to as well.
 
+### The structures of a set cleaned up
+
+*Clean up its structures*, on the menu of a set that holds structures drawn
+on the page, lays out those and no others: a page may hold several sets, and
+structures in none. Ctrl/Cmd+Shift+K does the same with the set selected - by
+a click on its tab, or with other things - and with the pointer on its tab
+and nothing selected (`chem/cleanUpAsked` `askedByKey`).
+- What is selected comes before what the pointer is on, as for a structure.
+  Several sets selected are all cleaned, and with atoms or bonds selected
+  too, those as ever: a structure in no set, partly selected, by its part. A
+  set that holds no structure on the page - molecules in 3D, a large
+  result - has no such row, and the key on it moves nothing: never the page
+  round it.
+- The key stands beside the row where it does just that; not where something
+  else is selected, which it would clean.
+- The structures stay the set's, in its order and each with what is known of
+  it; the frame is fitted round them as after any other change of them, and
+  one undo takes it all back.
+- The page is free meanwhile: the structures are laid out off its thread, a
+  few at a time. A Clean-up - this or any other - that takes over a second
+  says so at the page's corner, *Cleaning up* with its time and *Stop*, which
+  ends it there and then with nothing moved. What cannot be laid out is left
+  as drawn and named, the others cleaned (docs/EDITOR-2D.md).
+
 ### Restraints wired in
 
 A step that may hold restraints - *Conformers*, *Minimise with

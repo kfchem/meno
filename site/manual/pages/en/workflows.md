@@ -52,6 +52,7 @@ What a step gives is in its exits.
 - Point at the port of an exit wired on, and what its results hold is said beside it.
 - To see results held off the page, click the exit's port, or right-click it and choose *Show on the page*. On a wire, right-click and choose *Show its results on the page*. They are laid out where their frame was. Click the port again to hold them off the page.
 - A set of more than 50 shows a summary in its frame. *Open as a table*, on its menu, opens it in the column.
+- To tidy the structures of a set, right-click its tab and choose *Clean up its structures*, or click its tab and press ⇧⌘K (Ctrl+Shift+K on Windows). Nothing outside the set is laid out again. The structures stay in their order, the frame fits itself round them, and one undo takes it all back.
 
 ## Running {#running}
 

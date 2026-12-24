@@ -629,7 +629,7 @@ which looks like no other part of Meno and was not shown in every view).
 | A catalytic cycle | colour, cut, copy; Delete | an arrow coming in or going out where it was right-clicked, remove the arrow there (on one), line up (several; one row), turn clockwise or anticlockwise, arrows - how far they stop short of what is on it: close, a little apart, apart or well apart (one row), reset this arrow's gap (on one set by hand), reset all arrow gaps (where any is) |
 | A measurement | Delete | set its distance, angle or torsion angle |
 | A "+" | cut, copy; Delete | line up (several; one row) |
-| A set, a wire | Delete | save as procedure (a set) |
+| A set, a wire | Delete | of a set: clean up its structures, open as a table (each where it holds any), save as procedure |
 
 Where one of several is chosen - an arrow's kind, heads and line, words'
 size, line spacing, typeface and alignment, a shape's line, a cycle's
@@ -3075,8 +3075,9 @@ All hover-based, as above.
 - Abbreviations (Me, Ph, Boc, OTBS …) that read correctly and can be expanded.
 - Clean-up of a structure or a selection. (PR #53: the whole drawing from
   its button, or the structure under the pointer with Ctrl/Cmd+Shift+K, as
-  one undo step; the structures a selection is in, PR #66. Since the layout engine,
-  4a, it is the engine's drawing - turned the way the structure is usually
+  one undo step; the structures a selection is in, PR #66; those of a set
+  selected, docs/WORKFLOWS.md, *The structures of a set cleaned up*. Since
+  the layout engine, 4a, it is the engine's drawing - turned the way the structure is usually
   drawn, not the way it was - each structure where it was. It is drawn at
   the style's bond length, whatever length it was drawn at, so a structure
   put down too large or too small comes right; one shown magnified stays

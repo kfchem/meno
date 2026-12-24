@@ -737,6 +737,16 @@ describe("a set's menu", () => {
     expect(menu(set).listed).not.toContain("Show on the page");
   });
 
+  it("cleans up a set's structures, above its table - with the key where the key does the same, and only where it holds any", () => {
+    const set = target({ kind: "set", id: 4 });
+    const own = menu(set, { setCleanUp: { run: none, key: true }, onOpenAsTable: none, onSaveProcedure: none });
+    expect(own.listed).toEqual(["Clean up its structures", "Open as a table", "Save as procedure…"]);
+    expect(own.html).toMatch(/Clean up its structures<\/span><kbd[^>]*>(⇧⌘K|Ctrl\+Shift\+K)</);
+    // (something else selected: the key acts on that)
+    expect(menu(set, { setCleanUp: { run: none, key: false } }).html).not.toMatch(/⇧⌘K|Ctrl\+Shift\+K/);
+    expect(menu(set, { onOpenAsTable: none }).listed).not.toContain("Clean up its structures");
+  });
+
   it("offers on a wire from a result set held off the page to show its results, and Delete wire still", () => {
     const wire = target({ kind: "wire", id: 9 });
     const held = menu(wire, { shownOnPage: { shown: false, set: none } });

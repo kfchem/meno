@@ -328,6 +328,7 @@ export default function PartMenu({
   keepInFile,
   shownOnPage,
   onOpenAsTable,
+  setCleanUp,
   setHoldsOwn,
   onUseAsInput,
   onJoinConformers,
@@ -527,6 +528,8 @@ export default function PartMenu({
   shownOnPage?: { shown: boolean; set: (show: boolean) => void };
   /** A large result set right-clicked (`WorkflowSet.collection`): read as a table in the column. */
   onOpenAsTable?: () => void;
+  /** A set right-clicked that holds structures drawn on the page: they, and no others, cleaned up; and whether the Clean-up key does the same there (chem/cleanUpAsked `keyCleansSet`). */
+  setCleanUp?: { run: () => void; key: boolean };
   /** A set right-clicked that holds its molecules itself, on no page (a large set's `collection`): what it holds, said ("118 molecules"), since they go with it when it is deleted. */
   setHoldsOwn?: string;
   /** The selection made a set, a workflow's input; unset, where it holds no whole structure or molecule in 3D. */
@@ -1371,6 +1374,7 @@ export default function PartMenu({
       : target.kind === "set"
       ? [
           ...(shownOnPage ? [{ name: "Show on the page", keys: "", run: () => shownOnPage.set(!shownOnPage.shown), checked: shownOnPage.shown }] : []),
+          ...(setCleanUp ? [{ name: "Clean up its structures", keys: setCleanUp.key ? cleanUpKey : "", run: setCleanUp.run }] : []),
           ...(onOpenAsTable ? [{ name: "Open as a table", keys: "", run: onOpenAsTable }] : []),
           ...(setHoldsOwn ? [] : [{ ...del("Delete set"), divider: !!onOpenAsTable }]),
           ...(onSaveProcedure ? [{ name: "Save as procedure…", keys: "", run: onSaveProcedure }] : []),
