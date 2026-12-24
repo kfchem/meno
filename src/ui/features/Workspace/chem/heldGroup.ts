@@ -441,8 +441,15 @@ export function heldTurnedSaying<M extends Model>(before: Model, after: M, over:
   const outer = new Map<number, WedgeChange>();
   const parts = redrawn(before, after);
   for (const part of parts) {
-    if (part.was.atoms.every((a) => over.atoms.has(a.id))) continue;
-    if (!heldPut(part, groups, outer, sightOf(part, over))) return null;
+    // (nor is anything to be put for it, but where a double bond was left in line: what its group carries of it is told by the side of the
+    //  line it lies to, and a line has no side to be turned over with it)
+    const whole = part.was.atoms.every((a) => over.atoms.has(a.id));
+    if (whole && !part.was.bonds.some(leftInLine)) continue;
+    const [own, wedges] = [new Map<number, AbbreviationStructure>(), new Map<number, WedgeChange>()];
+    if (heldPut(part, own, wedges, sightOf(part, over))) {
+      own.forEach((g, id) => groups.set(id, g));
+      wedges.forEach((w, id) => outer.set(id, w));
+    } else if (!whole) return null;
   }
   return inLineMarked(parts, withGroupsPut(after, groups, outer), over.atoms);
 }
@@ -489,22 +496,41 @@ function withMark(b: Bond, mark: Bond["unsure"]): Bond {
  * was reached. What the group says of it still is what it last said clearly, carried for the next move and read by nothing else: a drag
  * that only passes the line loses nothing, and off the line the bond says E or Z again by the side it is on. One in line from the start
  * whose surroundings the move left as they were keeps what its file says.
+ *
+ * And under all that a move carries, a net: where the page shows both ends of a double bond clear of the line and the group says other than
+ * that, or neither, the group is laid as the page shows; where it cannot be, the bond is marked as one in line is. So nothing carried
+ * wrongly comes out as another isomer than the one to be seen. What a file has so stays while nothing at it is moved.
  */
 function inLineMarked<M extends Model>(parts: readonly Redrawn[], after: M, over?: ReadonlySet<number>): M {
   const at = new Map(after.atoms.map((a) => [a.id, a]));
   const bonds = new Map(after.bonds.map((b) => [b.id, b]));
   const marks = new Map<number, Bond["unsure"]>();
-  for (const { was, now } of parts) {
+  const groups = new Map<number, AbbreviationStructure>();
+  const outer = new Map<number, WedgeChange>();
+  for (const { was, now, ids } of parts) {
     if (!now.bonds.some((b) => b.order === 2)) continue;
-    const part: Model = { atoms: now.atoms.map((a) => at.get(a.id)!), bonds: now.bonds.map((b) => bonds.get(b.id)!) };
-    const line = noSideShown(part);
+    let part: Model = { atoms: now.atoms.map((a) => at.get(a.id)!), bonds: now.bonds.map((b) => bonds.get(b.id)!) };
+    let all = doublesAtGroups(part);
+    const other = all.filter((d) => d.other && !liesAsItLay(was, part, d.on, over) && d.could());
+    if (other.length) {
+      const [own, wedges] = [new Map<number, AbbreviationStructure>(), new Map<number, WedgeChange>()];
+      const wanted: Wanted = (says) => ({ ...says, doubles: new Map([...says.doubles, ...other.map(({ ends: [p, q], other: say }) => [`${p.at},${q.at}`, { refs: [p.others[0], q.others[0]] as [number, number], cis: say > 0 }] as const)]) });
+      if (heldPut({ was: part, now: part, ids }, own, wedges, { wanted })) {
+        own.forEach((g, id) => groups.set(id, g));
+        wedges.forEach((w, id) => outer.set(id, w));
+        part = withGroupsPut(part, own, wedges);
+        all = doublesAtGroups(part);
+      }
+    }
+    const line = noSideShown(all);
     for (const b of part.bonds) {
       const marked = leftInLine(b);
       if (marked && !line.has(b.id)) marks.set(b.id, besideInLine(b.unsure));
       else if (!marked && line.get(b.id) === b.id && !liesAsItLay(was, part, [b.a, b.b], over)) marks.set(b.id, inLineMark(b.unsure));
     }
   }
-  return marks.size ? { ...after, bonds: after.bonds.map((b) => (marks.has(b.id) ? withMark(b, marks.get(b.id)) : b)) } : after;
+  const put = withGroupsPut(after, groups, outer);
+  return marks.size ? { ...put, bonds: put.bonds.map((b) => (marks.has(b.id) ? withMark(b, marks.get(b.id)) : b)) } : put;
 }
 
 /**
@@ -529,30 +555,58 @@ function liesAsItLay(was: Model, now: Model, ids: Iterable<number>, over?: Reado
   return lies.every((_, i) => lies.every((__, k) => Math.abs(way(lies, i, k) - way(lay, i, k)) < 1e-3));
 }
 
+/** A double bond, or an odd run of cumulated ones, with a held group at it (`doublesAtGroups`). */
+type AtGroup = {
+  /** Its bonds on the page that a mark may stand on, and its two ends, an atom of a group as that and (`on`) as its label. */
+  ids: readonly number[];
+  ends: readonly End[];
+  on: readonly number[];
+  /** Whether the page shows a side of it; and what it says there plainly where the group says other than that, or neither: 0 where it does not. */
+  shown: boolean;
+  other: 1 | -1 | 0;
+  /** Whether a drawing could be read to say E or Z of it (`couldSay`): asked where it matters, for it takes a reading. */
+  could: () => boolean;
+};
+
 /**
- * The double bonds of `m` a drawing could be read to say E or Z of (`couldSay`), with a label at an end that holds a group, or beside it one
- * whose group is bonded out by several atoms, of which the page shows no side - or, `shown`, does: each by its id, with that of the bond its
- * mark stands on, itself, or of an odd run of cumulated ones (a butatriene's) always the same one of its two ends'. Of such a run no side
- * counts as shown, wherever its bonds are: a run comes to be drawn bent as its atoms are moved, and the line its sides are told by turns
- * with either end.
+ * The double bonds of `m` with a label at an end that holds a group, or beside it one whose group is bonded out by several atoms. Of an odd
+ * run of cumulated ones no side counts as shown, wherever its bonds are: a run comes to be drawn bent as its atoms are moved, and the line
+ * its sides are told by turns with either end.
  */
-function noSideShown(m: Model, shown = false): Map<number, number> {
+function doublesAtGroups(m: Model): AtGroup[] {
   const held = new Set(m.atoms.flatMap((a) => (a.abbrev?.atoms.length ? [a.id] : [])));
-  if (!held.size) return new Map();
+  if (!held.size) return [];
   const from = heldDrawnOut(m, held);
-  const { endsAt, atGroup, pageSide } = shownOf(from);
-  const page = new Map(m.atoms.map((a) => [a.id, a]));
+  const { labelOf, endsAt, atGroup, pageSide, plainly, saidAt } = shownOf(from);
+  const [page, drawn] = [m, from.model].map((x) => new Map(x.atoms.map((a) => [a.id, a])));
   const onPage = new Set(m.bonds.map((b) => b.id));
   const could = couldSay(from.model);
-  return new Map(
-    doublesAcross(from.model).flatMap(({ atoms, bonds }): [number, number][] => {
-      const ends = endsAt(atoms[0], atoms[atoms.length - 1]);
-      const ids = bonds.flatMap((b) => (onPage.has(b.id) ? [b.id] : []));
-      if (!ends || !ids.length || !ends.some(atGroup)) return [];
-      if ((atoms.length === 2 && ends.every((e) => !e.beside.length || pageSide(page, e) !== 0)) !== shown || !could(atoms)) return [];
-      return ids.map((id) => [id, Math.min(...ids)]);
-    }),
-  );
+  return doublesAcross(from.model).flatMap(({ atoms, bonds }): AtGroup[] => {
+    const ends = endsAt(atoms[0], atoms[atoms.length - 1]);
+    const ids = bonds.flatMap((b) => (onPage.has(b.id) ? [b.id] : []));
+    if (!ends || !ids.length || !ends.some(atGroup)) return [];
+    const alone = atoms.length === 2;
+    const says = alone ? plainly(page, ends) : 0;
+    return [
+      {
+        ids,
+        ends: ends[0].at < ends[1].at ? ends : [...ends].reverse(),
+        on: ends.map((e) => labelOf.get(e.at) ?? e.at),
+        shown: alone && ends.every((e) => !e.beside.length || pageSide(page, e) !== 0),
+        other: says && saidAt(drawnAt(drawn), ends) !== says ? says : 0,
+        could: () => could(atoms),
+      },
+    ];
+  });
+}
+
+/**
+ * Those of the double bonds `all` a drawing could be read to say E or Z of, of which the page shows no side, or one the group could not be
+ * laid to say - or, `shown`, does: each by its id, with that of the bond its mark stands on, itself, or of an odd run of cumulated ones (a
+ * butatriene's) always the same one of its two ends'.
+ */
+function noSideShown(all: readonly AtGroup[], shown = false): Map<number, number> {
+  return new Map(all.flatMap((d) => ((d.shown && !d.other) === shown && d.could() ? d.ids.map((id): [number, number] => [id, Math.min(...d.ids)]) : [])));
 }
 
 /**
@@ -601,13 +655,14 @@ export function inLineSettled<M extends Model>(before: Model | undefined, after:
   const asked = after.bonds.filter((b) => marked(b) || anew.has(b.id));
   if (!asked.length) return after;
   const part = structuresWith(after, new Set(asked.map((b) => b.a)));
-  const line = noSideShown(part);
+  const all = doublesAtGroups(part);
+  const line = noSideShown(all);
   if (anew.size) {
     const were = new Map(before!.bonds.map((b) => [b.id, b]));
     const lay = structuresWith(before!, new Set([...anew].map((id) => were.get(id)!.a)));
-    for (const id of noSideShown(lay).keys()) if (plain(were.get(id)!) && !marked(were.get(id)!)) line.delete(id);
+    for (const id of noSideShown(doublesAtGroups(lay)).keys()) if (plain(were.get(id)!) && !marked(were.get(id)!)) line.delete(id);
   }
-  const fallen = asked.some((b) => leftInLine(b) && !line.has(b.id)) ? noSideShown(part, true) : line;
+  const fallen = asked.some((b) => leftInLine(b) && !line.has(b.id)) ? noSideShown(all, true) : line;
   const put = new Map<number, Bond>();
   const are = new Map(after.bonds.map((b) => [b.id, b]));
   for (const b of asked) {
@@ -774,11 +829,20 @@ function shownOf(from: HeldDrawnOut) {
     const ends = [{ at: p, to: q, others: othersOf(p, q) }, { at: q, to: p, others: othersOf(q, p) }].map((e): End => ({ ...e, beside: besideOf(e.at, e.to, e.others) }));
     return ends.some((e) => !e.others.length) || ![p, q, ...ends.flatMap((e) => e.others)].some((x) => labelOf.has(x)) ? null : ends;
   };
+  /**
+   * What the page tells of a double bond, as `said` of it (`Told`), where at both its ends the bonds the page itself shows are clear of the
+   * line: 0 where at one they are not, or none is shown.
+   */
+  const plainly = (page: ReadonlyMap<number, Atom>, ends: readonly End[]): 1 | -1 | 0 =>
+    (-ends.reduce<number>((t, e) => t * (t && e.beside.length ? sideAt(shownAt(page), e.at, e.to, e.others, e.beside) : 0), 1) || 0) as 1 | -1 | 0;
+  /** The same as its groups say it, its atoms at `place`: 0 for neither. */
+  const saidAt = (place: (p: number) => Point, ends: readonly End[]): 1 | -1 | 0 =>
+    (-ends.reduce<number>((t, e) => t * (t && sideAt(place, e.at, e.to, e.others)), 1) || 0) as 1 | -1 | 0;
   // (a group bonded out by one atom only, beside an end, goes round with its label: the page shows that end's side)
   const several = new Set([...from.groups].flatMap(([id, g]) => (turnsWhole(g.group) ? [] : [id])));
   /** Whether a group is at the end itself, or one bonded out by several atoms beside it. */
   const atGroup = (e: End): boolean => labelOf.has(e.at) || e.others.some((w) => several.has(labelOf.get(w)!));
-  return { labelOf, near, shownAt, stands, together, hidden, across, othersOf, readAt, sideAt, pageSide, endsAt, atGroup };
+  return { labelOf, near, shownAt, stands, together, hidden, across, othersOf, readAt, sideAt, pageSide, plainly, saidAt, endsAt, atGroup };
 }
 
 /**
@@ -801,7 +865,7 @@ function shownOf(from: HeldDrawnOut) {
 function sightOf(part: Redrawn, over?: Over): Sight {
   const from = heldDrawnOut(part.was, part.ids);
   const now = heldDrawnOut(part.now, part.ids);
-  const { labelOf, near, shownAt, stands, together, hidden, across, othersOf, readAt, sideAt, pageSide, endsAt, atGroup } = shownOf(from);
+  const { labelOf, near, shownAt, stands, together, hidden, across, othersOf, readAt, sideAt, pageSide, plainly, endsAt, atGroup } = shownOf(from);
   const [wasDrawn, isDrawn, wasPage, isPage] = [from.model, now.model, part.was, part.now].map((m) => new Map(m.atoms.map((a) => [a.id, a])));
   /** Which way a turn `over` leaves an end only the group tells, set beside the double bond: -1 to its other side. */
   const overturned = ({ at: e, to: f, beside }: End): 1 | -1 => {
@@ -895,7 +959,10 @@ function sightOf(part: Redrawn, over?: Over): Sight {
     // (in line now: what was said, gone over to the other with each end told that has changed sides - from the page, or from how the group leant)
     const crossed = () => shown.reduce<number>((t, e) => t * (pageSide(isPage, e) * (pageSide(wasPage, e) || leansTo(e, wasPage, drawnAt(wasDrawn))) || 1), 1);
     const kept = () => (was.said ? was.said * turned * crossed() : bears! * nearly());
-    const say = (!bears ? (was.page ? 0 : was.said * turned) : now ? bears * now : carried(ends, isPage) ? kept() : 0) as Told["said"];
+    const goes = (!bears ? (was.page ? 0 : was.said * turned) : now ? bears * now : carried(ends, isPage) ? kept() : 0) as Told["said"];
+    // (where the page shows it plainly it says that, whatever was carried - but what a file says the other way, nothing at it moved)
+    const shows = plainly(isPage, ends);
+    const say = shows && shows !== goes && !liesAsItLay(part.was, part.now, along.map((e) => labelOf.get(e) ?? e), over?.atoms) ? shows : goes;
     if (say) doubles.set(key, { refs: [ends[0].others[0], ends[1].others[0]], cis: say > 0 });
     else {
       doubles.delete(key);
