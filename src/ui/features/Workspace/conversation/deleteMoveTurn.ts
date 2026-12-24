@@ -410,7 +410,7 @@ export function planMove(page: WorkspaceDocument, scope: Scope, args: Record<str
   const flow = flowCarried(page, steps, sets);
   const carried = new Set(flow.atoms);
   // (and the H's that go with the atoms named, as a drag takes them: utils/selection `atomsTaken`)
-  const moving = [...atomsTaken(page.model, { atoms: new Set([...atoms].filter((id) => !carried.has(id))), bonds: new Set() })].filter((id) => !carried.has(id));
+  const moving = [...atomsTaken(page.model, { atoms: new Set([...atoms].filter((id) => !carried.has(id))), bonds: new Set() })];
   const shift = (p: Pt) => ({ x: p.x + by.x, y: p.y + by.y });
   const to = [
     ...[...moving, ...carried].map((id) => shift(at.get(id)!)),
