@@ -2998,8 +2998,9 @@ All hover-based, as above.
   keeps every label exactly as typed.
 - **A label is read on the bonds it is drawn on** (`lib/chem/labelOnBonds.ts`;
   docs/CTFILE.md, *A label on its bonds*, has the rules). On an atom that
-  has bonds a label is never a whole molecule hung on them: CHOH is
-  formaldehyde alone on the page, and the CH(OH) of an alcohol in a chain.
+  has bonds a label is never a whole molecule hung on them: MeOH alone on
+  the page is methanol, and on a carbon nothing; CHOH is the CH(OH) of an
+  alcohol in a chain, and alone on the page words, no formaldehyde.
   What it does not say there it is not made to say. It is kept as words
   and Meno says why (`chem/keptAsWords.ts`), as the label is typed and as
   a bond or a charge is changed under it:
@@ -3010,12 +3011,30 @@ All hover-based, as above.
     is set" - PPh3 and SMe2 too, and BF3 with its -;
   - "PPh3+ does not fit its bonds" - a charge set where it leaves no
     group.
+  It is said too where a label becomes words by what is done beside it: a
+  metal or a boron made a carbon under its PPh3, NH3 or THF, and a piece
+  put down with a CHOH or a CMe2 cut from one of its two bonds
+  (`madeWords`, `cutShort`).
+  A group that takes two bonds and has one - NMe, NBoc, CHPh at the end of
+  a chain - is read as it was, marked with the ring an atom with too many
+  bonds has (`shortOfBonds`), and said once, as it is typed, cut or left
+  so: "NMe takes two bonds, and this atom has one: draw the other, or
+  write NHMe". The mark stops no file, no calculation and no conversation.
   A label with too many bonds - OMe, CHO or NHBoc in a chain - keeps its
   H and is marked as an atom with too many is. NH3, OH2, PH3 or BH3 typed
   on an atom that has bonds keeps its letters: on a metal, or on boron
-  or a donor, it is the ligand with all its H, elsewhere words. Alone on
-  the page a label is what it was. A page an earlier version saved opens
-  as it was drawn, and its labels are read by these rules.
+  or a donor, it is the ligand with all its H, elsewhere words. Typed on
+  an atom with no bond it is that element, and becomes the ligand's label
+  when a single bond is drawn from it to a metal (document `ligandsKept`):
+  NH3 stays an ammine, no amide. An O put there with nothing typed is the
+  hydroxide or the oxide its bond makes it. A label typed for a bond on
+  its right that reads only turned round - NaO2C, D3C - is kept as it
+  reads from the bond, CO2Na, CD3, and drawn as it was typed
+  (`typedOutward`). *Clean up* leaves a salt's label on a bond as it is
+  written, unless every label is asked drawn out: its Na+ would stand
+  apart, and 3D made of the structure would be without it. A page an
+  earlier version saved opens as it was drawn, and its labels are read by
+  these rules.
 - **A label is drawn in the units it is read in.** A label Meno reads as
   an atom with its H and the groups on it is turned round at a left end
   unit by unit as it is read, each group spelled as typed: PtBu3 (read as

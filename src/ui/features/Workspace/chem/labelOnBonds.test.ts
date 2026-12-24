@@ -9,8 +9,10 @@ import { CLEAN_UP_DEFAULTS } from "../../../../lib/chem/cleanUpOptions";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
+import { partToCopy, readRecord, recordText } from "../utils/copyPaste";
 import { cleanUp } from "./cleanUp";
 import { drawnSmiles } from "./drawnSmiles";
+import { blocksOf } from "./make3d";
 import { marksOf, valenceMessage } from "./marks";
 import { bondedByNumbers, blockOf, formulaByNumbers } from "./testdata/contractedBlock";
 import { allExpanded, atom, docOf, drawnOut, filesOf, formulaOf, keyOf, read, tie } from "./testdata/labelPlaces";
@@ -89,6 +91,22 @@ const BETWEEN: [string, string, string][] = [
   ["PPh", "CCP(C)c1ccccc1", "C9H13P"],
   ["BPh", "CCB(C)c1ccccc1", "C9H13B"],
   ["SiMe2", "CC[Si](C)(C)C", "C5H14Si"],
+  ["PO2H", "CCP(C)(=O)O", "C3H9O2P"],
+  ["PO(OH)", "CCP(C)(=O)O", "C3H9O2P"],
+  ["POOH", "CCP(C)(=O)O", "C3H9O2P"],
+  ["PO2Me", "CCP(C)(=O)OC", "C4H11O2P"],
+  ["PO2Et", "CCP(C)(=O)OCC", "C5H13O2P"],
+  ["PO2i-Pr", "CCP(C)(=O)OC(C)C", "C6H15O2P"],
+  ["POCl", "CCP(C)(=O)Cl", "C3H8ClOP"],
+  ["POBr", "CCP(C)(=O)Br", "C3H8BrOP"],
+  ["POF", "CCP(C)(=O)F", "C3H8FOP"],
+  ["PONH2", "CCP(C)(=O)N", "C3H10NOP"],
+  ["PS2H", "CCP(C)(=S)S", "C3H9PS2"],
+  ["AsO2H", "CC[As](C)(=O)O", "C3H9AsO2"],
+  ["CHSSMe", "CCC(C)SSC", "C5H12S2"],
+  ["CHSSPh", "CCC(C)SSc1ccccc1", "C10H14S2"],
+  ["CHOOH", "CCC(C)OO", "C4H10O2"],
+  ["CHOOtBu", "CCC(C)OOC(C)(C)C", "C8H18O2"],
 ];
 
 /** Labels at the end of one bond, on an ethyl. */
@@ -113,6 +131,11 @@ const AT_AN_END: [string, string, string][] = [
   ["SO3Na", "CCS(=O)(=O)[O-].[Na+]", "C2H5NaO3S"],
   ["OSO3Na", "CCOS(=O)(=O)[O-].[Na+]", "C2H5NaO4S"],
   ["PO3Na2", "CCP(=O)([O-])[O-].[Na+].[Na+]", "C2H5Na2O3P"],
+  ["OPO3Na2", "CCOP(=O)([O-])[O-].[Na+].[Na+]", "C2H5Na2O4P"],
+  ["SO2Na", "CCS(=O)[O-].[Na+]", "C2H5NaO2S"],
+  ["9-BBN", "CCB1C2CCCC1CCC2", "C10H19B"],
+  ["SSMe", "CCSSC", "C3H8S2"],
+  ["POPh2", "CCP(=O)(c1ccccc1)c1ccccc1", "C14H15OP"],
 ];
 
 describe("a label on its bonds is the atom and the group its letters write", () => {
@@ -143,10 +166,15 @@ describe("a label on its bonds is the atom and the group its letters write", () 
     is(chain("HO2C", "C", "C", "CHNH2", "CO2Na"), "OC(=O)CCC(N)C(=O)[O-].[Na+]", "C5H8NNaO4");
   });
 
-  it("alone on the page a label is what it was: CHOH and MeOH are molecules, CO2H the group", () => {
+  it("alone on the page a compound's label is the compound; an atom with what it carries, whose bonds are not drawn, is words", () => {
     const alone = (label: string) => chain(label);
-    expect(read(alone("CHOH"))).toMatchObject({ key: keyOf(drawnOut("C=O")), formula: "CH2O" });
-    expect(read(alone("CHOMe"))).toMatchObject({ key: keyOf(drawnOut("CC=O")), formula: "C2H4O" });
+    // (CHOH is no formaldehyde, and CHOMe no acetaldehyde)
+    for (const label of ["CHOH", "CHOMe"]) {
+      expect(drawnSmiles(alone(label)), label).toBe("*");
+      expect(formulaOf(alone(label)), label).toBeNull();
+      expect(blocksOf(alone(label), [1]), label).toEqual([]);
+    }
+    for (const [label, smiles, formula] of [["HCHO", "C=O", "CH2O"], ["MeCHO", "CC=O", "C2H4O"]] as const) expect(read(alone(label)), label).toMatchObject({ key: keyOf(drawnOut(smiles)), formula });
     expect(read(alone("MeOH"))).toMatchObject({ key: keyOf(drawnOut("CO")), formula: "CH4O" });
     expect(read(alone("THF"))).toMatchObject({ key: keyOf(drawnOut("C1CCCO1")), formula: "C4H8O" });
   });
@@ -169,6 +197,14 @@ describe("a whole molecule is hung on no bond", () => {
     words(chain("C", "C", label), label);
     words(chain("C", label, "C"), label);
     words(onRing(label), label);
+  });
+
+  it("no row of O's or S's that the chemist did not write as one: words between two bonds", () => {
+    for (const label of ["PO3H", "PO2Cl", "PO2NH2", "POH", "PSH", "POSH", "PONO", "CHO2H", "CHO3H", "CHOONO", "BO2H", "PBMe2"]) words(chain("C", "C", label, "C"), label);
+    // (the lead of PbMe2, typed so, is no P with a BMe2)
+    const { s } = page(chain("C", "C", "C", "C"));
+    s().writeLabel([3], "PbMe2");
+    words(s().model, "PbMe2");
   });
 
   it("an atom that takes two bonds and has one is words until the other is drawn", () => {
@@ -375,6 +411,88 @@ describe("typed on an atom", () => {
     expect(said()).toEqual([]);
   });
 
+  it("a group that takes two bonds and has one is read, marked and said, how to write it too; with the other drawn it is neither", () => {
+    for (const [label, full, smiles, formula] of [["CHPh", "CH2Ph", "CCC(C)c1ccccc1", "C10H14"], ["CHMe", "CH2Me", "CCC(C)C", "C5H12"], ["CHCN", "CH2CN", "CCC(C)C#N", "C5H9N"], ["NMe", "NHMe", "CCN(C)C", "C4H11N"], ["NBoc", "NHBoc", "CCN(C)C(=O)OC(C)(C)C", "C8H17NO2"], ["NPh", "NHPh", "CCN(C)c1ccccc1", "C9H13N"], ["PPh", "PHPh", "CCP(C)c1ccccc1", "C9H13P"]] as const) {
+      const { s } = page(chain("C", "C", "C"));
+      s().writeLabel([3], label);
+      const typedSaid = `One bond too few: ${label} takes two bonds, and this atom has one: draw the other, or write ${full}.`;
+      expect(said(), label).toEqual([typedSaid]);
+      expect([...marksOf(s().model, { short: true }).valence.keys()], label).toEqual([3]);
+      useNotices.setState({ notices: [] });
+      s().addAtomBonded(3, 3.9, 0.75);
+      expect(said(), label).toEqual([]);
+      expect(marksOf(s().model, { short: true }).valence.size, label).toBe(0);
+      expect(read(s().model), label).toMatchObject({ key: keyOf(drawnOut(smiles)), formula });
+      s().deleteAtom(Math.max(...s().model.atoms.map((a) => a.id)));
+      expect(said(), label).toEqual([`One bond too few: ${label} takes two bonds, and now has one: draw the other, or write ${full}. Undo brings back what was deleted.`]);
+    }
+  });
+
+  it("a metal or a boron made another element, whose ligands are compounds on it: said", () => {
+    for (const [metal, ligand, now] of [["Pd", "PPh3", "C"], ["Pt", "NH3", "N"], ["B", "THF", "C"]] as const) {
+      const m = around(metal, "C", "C", ligand);
+      const { s, doc } = page(m);
+      expect(formulaOf(s().model), metal).not.toBeNull();
+      s().writeLabel([1], now);
+      expect(said().filter((t) => t.startsWith("Kept as words")), metal).toHaveLength(1);
+      expect(said().find((t) => t.startsWith("Kept as words"))).toMatch(new RegExp(`^Kept as words: ${ligand} .*Undo brings the ${metal} back\\.$`));
+      doc.undo();
+      expect(formulaOf(s().model), metal).toBe(formulaOf(m));
+      // (another metal in its place: nothing to say)
+      useNotices.setState({ notices: [] });
+      s().writeLabel([1], metal === "B" ? "Al" : "Ni");
+      expect(said(), metal).toEqual([]);
+    }
+  });
+
+  it("a piece cut from a chain and put down, its CHOH or its NMe with one of its two bonds: said", () => {
+    const cut = (label: string, whole = false) => {
+      const { s } = page(chain("C", "C", label, "C"));
+      const ids = new Set(whole ? [1, 2, 3, 4] : [2, 3]);
+      const part = partToCopy({ ...s(), atoms: s().model.atoms, bonds: s().model.bonds } as unknown as Parameters<typeof partToCopy>[0], { atoms: ids, bonds: new Set<number>() } as unknown as Parameters<typeof partToCopy>[1], null)!;
+      s().pasteModel(readRecord(recordText(part))!);
+      return said();
+    };
+    for (const label of ["CHOH", "CMe2", "SO2", "CO"]) expect(cut(label), label).toEqual([`Kept as words: ${label} takes two bonds, and this atom has one: it is kept as words until the other is drawn.`]);
+    expect(cut("NMe")).toEqual(["One bond too few: NMe takes two bonds, and this atom has one: draw the other, or write NHMe."]);
+    for (const label of ["CHOH", "NMe"]) expect(cut(label, true), label).toEqual([]);
+  });
+
+  it("an NH3, a PH3 or an OH2 typed alone stays the ligand, all its H kept, when it is bonded to a metal; bonded to a carbon it is the group", () => {
+    for (const [label, on, onMetal, onCarbon] of [["NH3", "Pt", "H3NPt", "CH5N"], ["PH3", "Pd", "H3PPd", "CH5P"], ["OH2", "Cu", "CuH2O", "CH4O"]] as const) {
+      for (const el of [on, "C"]) {
+        const { s, doc } = page({ atoms: [atom(1, el, 0, 0), atom(2, "C", 3, 0)], bonds: [] });
+        s().writeLabel([2], label);
+        const alone = formulaOf({ atoms: [s().model.atoms[1]], bonds: [] });
+        s().connectAtoms(1, 2, 1);
+        expect(formulaOf(s().model), `${label} on ${el}`).toBe(el === "C" ? onCarbon : onMetal);
+        expect(said()).toEqual([]);
+        doc.undo();
+        expect(formulaOf({ atoms: [s().model.atoms[1]], bonds: [] })).toBe(alone);
+      }
+    }
+    // (an O put there, with nothing typed: the hydroxide or the oxide it is drawn as)
+    const { s } = page({ atoms: [atom(1, "V", 0, 0), atom(2, "O", 3, 0)], bonds: [] });
+    s().connectAtoms(1, 2, 1);
+    s().setBondOrder(s().model.bonds[0].id, 2);
+    expect(formulaOf(s().model)).toBe("OV");
+  });
+
+  it("a salt or a deuterated group typed on a bond's left reads on its right too, turned and turned over", () => {
+    for (const [label, smiles] of [["NaO2C", "[O-]C(=O)CC.[Na+]"], ["KO2C", "[O-]C(=O)CC.[K+]"], ["NaO3S", "[O-]S(=O)(=O)CC.[Na+]"], ["Na2O3P", "[O-]P([O-])(=O)CC.[Na+].[Na+]"], ["D3C", "[2H]C([2H])([2H])CC"], ["D3CO", "[2H]C([2H])([2H])OCC"]] as const) {
+      const key = keyOf(drawnOut(smiles));
+      for (const turn of ["turned", "turned over"] as const) {
+        const { s } = page(chain("C", "C", "C"));
+        s().writeLabel([1], label);
+        expect(keyOf(s().model), label).toBe(key);
+        const all = new Set([1, 2, 3]);
+        if (turn === "turned") s().turnDrawn(all, Math.PI);
+        else s().turnOver(all, "vertical");
+        expect(keyOf(s().model), `${label} ${turn}`).toBe(key);
+      }
+    }
+  });
+
   it("a group or an element is that, and nothing is said: CHOH in a chain, CO2Na, NH2 typed NH2, CH2", () => {
     for (const [label, at, formula] of [["CHOH", 2, "C3H8O"], ["CO2Na", 3, "C3H5NaO2"], ["NH2", 3, "C2H7N"], ["OH", 3, "C2H6O"], ["CH2", 2, "C3H8"], ["NH3+", 3, "C2H8N+"]] as const) {
       const { s } = page(chain("C", "C", "C"));
@@ -420,10 +538,25 @@ describe("Clean-up of a drawing with such labels", () => {
       if (labels === "drawnOut") expect(now.atoms.every((a) => /^[A-Z][a-z]?$/.test(a.el))).toBe(true);
     }
   });
+
+  it.each(["CO2Na", "COONa", "CO2K", "SO3Na", "PO3Na2", "ONa"])("%s stays as it is written, its metal in the one structure its 3D is made from", async (label) => {
+    const { store } = page(chain("C", "C", label));
+    await cleanUp(store, 1);
+    const now = store.getState().model;
+    expect(now.atoms.map((a) => a.el)).toContain(label);
+    const made = blocksOf(now, now.atoms.map((a) => a.id));
+    expect(made).toHaveLength(1);
+    expect(formulaByNumbers(made[0].molblock)).toBe(formulaOf(now));
+  });
 });
 
 /** Labels with a charge set at them, on `at` methyl groups - "=", on one =CH2 - and the compound, by hand. */
 const CHARGED: [string, "+" | "-", 1 | 2 | "=", string][] = [
+  ["PO3H", "-", 1, "CP(=O)(O)[O-]"],
+  ["CO2", "-", 1, "CC(=O)[O-]"],
+  ["COO", "-", 1, "CC(=O)[O-]"],
+  ["SO3", "-", 1, "CS(=O)(=O)[O-]"],
+  ["OSO3", "-", 1, "COS(=O)(=O)[O-]"],
   ["NMe3", "+", 1, "C[N+](C)(C)C"],
   ["NEt3", "+", 1, "C[N+](CC)(CC)CC"],
   ["NMe2Bn", "+", 1, "C[N+](C)(C)Cc1ccccc1"],
@@ -474,7 +607,7 @@ describe("a charge set at a label", () => {
       is(s().model, smiles, formulaOf(known)!);
       const charge = sign === "+" ? 1 : -1;
       expect(allExpanded(s().model).atoms.map((a) => a.charge ?? 0).filter(Boolean)).toEqual([charge]);
-      expect(filesOf(s().model).V2000).toContain(charge > 0 ? "M  CHG  1   1   1" : "M  CHG  1   1  -1");
+      expect(filesOf(s().model).V2000).toMatch(charge > 0 ? /M {2}CHG {2}1 {3}\d {3}1/ : /M {2}CHG {2}1 {3}\d {2}-1/);
     }
   });
 

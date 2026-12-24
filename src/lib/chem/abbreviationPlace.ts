@@ -5,7 +5,7 @@ import { abbreviationStructure, reversedLabel } from "./abbreviations";
 import { contractGraph, contractionTrials, hiddenIn, type Contraction } from "./contract";
 import type { GroupStructure, StructureBond } from "./ligands";
 import { kekuleOrders } from "./kekulize";
-import { readOnBonds, type BondOut, type Labelled, type OnBonds } from "./labelOnBonds";
+import { bondsWantedAlone, readOnBonds, type BondOut, type Labelled, type OnBonds } from "./labelOnBonds";
 import { metal, takesPairGroup13 } from "./perception/elements";
 import { implicitHydrogens, setValenceOrder, valenceOrder, type AbbreviationStructure, type AtomChem } from "./molecule";
 import { LABEL_VALENCES, type ValenceBond } from "./perception/hydrogens";
@@ -52,10 +52,12 @@ export function placedAbbreviation(
  * MeO2C - the group written the other way round. Only there: its bonded atom
  * is the symbol at the bond's end (IUPAC GR-2.1.6), and NCO right of its
  * bond is no cyanate. On no bond, what the label stands for alone. Null for
- * a label that says nothing there.
+ * a label that says nothing there: a CHOH alone, whose two bonds are gone.
  */
 export function labelRead(label: Labelled, ways: readonly WayOut[]): GroupStructure | null {
-  return ways.length ? (labelOnBonds(label, ways)?.s ?? null) : abbreviationStructure(typeof label === "string" ? label : label.el);
+  if (ways.length) return labelOnBonds(label, ways)?.s ?? null;
+  const text = typeof label === "string" ? label : label.el;
+  return bondsWantedAlone(text) == null ? abbreviationStructure(text) : null;
 }
 
 /** A label drawn on these bonds, with how many it takes (`labelRead`); null for one on none, or that says nothing on them. */

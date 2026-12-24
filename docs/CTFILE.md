@@ -318,8 +318,10 @@ place (*Copy as SMILES*, the formula, *Expand abbreviation*, 3D):
 | Label | Alone | On its bonds |
 |---|---|---|
 | A group: OMe, CO2H, CHO, NBoc | the group, an H where its bond would be | the group, its H's as they are written |
-| An atom with what it carries: CHOH, CHOMe, CHNH2, CHF, C(OH)Me, CMe2, CF2, SiMe2, NOH, CO, SO, SO2 | a molecule where the formula is one (CHOH, CH2O; CHF none) | the atom and what hangs on it, between two bonds or on a double one |
+| An atom with what it carries: CHOH, CHOMe, CHNH2, CHF, C(OH)Me, CMe2, CF2, SiMe2, NOH, CO, SO, SO2 | words, its two bonds not drawn: CHOH is no formaldehyde, which is HCHO | the atom and what hangs on it, between two bonds or on a double one |
+| A P or an As with an O or an S after it: PO2H, POOH, PO2Me, POPh, POCl, PONH2, PS2H, AsO2H | a formula, or words | its =O or =S, and an OH, an SH or the group on it: P(=O)OH, P(=O)OMe, P(=O)Ph, P(=O)Cl |
 | A salt of a group's acid: CO2Na, COONa, SO3K, PO3Na2 | a metal's formula (CO2Na, PO3Na2), or words | the group's anion, its metals beside it as ions |
+| 9-BBN | the reagent | on a carbon, the group, its B in the place of its H |
 | A whole molecule: MeOH, THF, NH3, PPh3, BF3 | the molecule | on a metal, by an arrow, or between boron and a donor: the molecule, all its H kept, bound by its one donor atom; on a double bond PPh3, PH3 and SMe2 are an ylide's; elsewhere words |
 | CO on one bond to a metal | - | carbon monoxide |
 
@@ -327,8 +329,9 @@ A charge set at a label is on the atom bonded there, and changes the bonds
 it takes as it does an element's: NMe3, PPh3 and py with a + take one,
 SMe2 one, NMe2 two or a double one, BF3 with a - one. On a metal the label
 is what it is there without the charge, no H gained or lost: H3N+-Pt2- is
-written with a plain bond, and the - of Cp is on one of its carbons. A
-group with a charge of its own (NO2) takes no other.
+written with a plain bond, and the - of Cp is on one of its carbons. The
+- of an acid's group written without its H - CO2, SO3, PO3H, PO3 with two
+- is on its O. A group with a charge of its own (NO2) takes no other.
 
 What does not fit is not written as something else. A label with fewer
 bonds than it takes (CHOH at an end), a molecule on a carbon, and a
@@ -336,7 +339,13 @@ molecule with more than one donor on a metal (DMSO, DMF) are words: a star
 in the file, with the label as its alias. A label with more bonds than it
 takes is written as drawn, its H's kept, and is marked on the page.
 A label of one element and its H (NH, CH2, OH) is that element, its H's
-from its bonds.
+from its bonds. A group the dictionary reads that takes two bonds and has
+one (NMe, NBoc, CHPh at an end) is written as it is read, and marked on the
+page.
+
+No row of O's or S's is read that the chemist did not write as one: OOH,
+OOtBu and SSMe are, and CHO2H, CHO3H, BO2H, PO3H and PO2Cl between two
+bonds are words, never a peroxide.
 
 **Ligands and complexes** (`src/lib/chem/ligands.ts`). The ligands of
 transition-metal chemistry are known by their labels, each the molecule it

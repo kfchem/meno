@@ -78,14 +78,15 @@ export function bondsWanted(label: Labelled, bonds: readonly BondOut[]): { takes
 
 /**
  * The charge a whole molecule would be a group with on these bonds - the + of NMe3, PPh3 or SMe2 on a chain, the - of BF3 -, where the
- * label has none; null for any other, and for an alcohol's or an ether's O, which few mean.
+ * label has none, or an acid's, the - of its O: PO3H, CO2. Null for any other, and for an alcohol's or an ether's O, which few mean.
  */
 export function chargeWanted(label: Labelled, bonds: readonly BondOut[]): 1 | -1 | null {
   if (!bonds.length || chargeOf(label) || readOnBonds(label, bonds)) return null;
   const el = lettersOf(label);
   for (const charge of [1, -1] as const) {
     const s = readOnBonds({ el, charge }, bonds)?.s;
-    if (s && s.atoms[s.attach[0]].el !== "O" && s.atoms[s.attach[0]].el !== "C") return charge;
+    const at = s?.atoms[s.attach[0]];
+    if (at && (!at.charge || (at.el !== "O" && at.el !== "C"))) return charge;
   }
   return null;
 }
@@ -97,6 +98,8 @@ const LENDS = new Set(["N", "P", "As", "Sb", "O", "S", "Se", "Te"]);
 export function readOnBonds(label: Labelled, bonds: readonly BondOut[]): OnBonds | null {
   const [text, charge] = [lettersOf(label), chargeOf(label)];
   if (charge && bonds.some((b) => toMetal(b) || drawnLent(b))) return onMetalWith(text, charge, bonds);
+  const own = !charge && !bonds.some((b) => toMetal(b) || drawnLent(b)) ? GROUP_TOO[text] : anionWritten(text, charge);
+  if (own) return ordersOf(bonds) ? kept(smilesGroup(own), 1, bonds) : null;
   const { known, s } = knownOnBonds(text);
   if (known && s?.atoms.length) {
     if (!known.kind && s.attach.length) {
@@ -120,6 +123,9 @@ export function readOnBonds(label: Labelled, bonds: readonly BondOut[]): OnBonds
   if (!written || ordersOf(bonds) < written.takes) return null;
   return kept(smilesGroup(written.smiles), written.takes, bonds);
 }
+
+/** Names of a molecule that are its group's too, where it is bonded: 9-BBN, its B on a carbon in the place of its H. */
+const GROUP_TOO: Record<string, string> = { "9-BBN": "*B1C2CCCC1CCC2" };
 
 /** What the dictionary and its rules have a label's letters for on a bond, or alone; null where they have nothing. */
 function knownOnBonds(text: string) {
@@ -204,6 +210,43 @@ export function misfit(read: OnBonds | null, bonds: readonly BondOut[]): { el: s
   const out = ordersOf(bonds.filter((b) => !toMetal(b) && !takesPairGroup13.has(elementAt(b) ?? "")));
   const valence = ownBonds(read.s, at) + (hs ?? 0) + out;
   return out > read.takes && !takes.includes(valence) ? { el, valence, takes } : null;
+}
+
+/**
+ * How many bonds a label's first atom takes beside what it writes, and how many it has, where it has fewer: NMe or CHPh at the end of a
+ * chain, which no reader takes for the NHMe or the CH2Ph it does not write. Null for any other, one on a metal or on a pair lent among
+ * them, and one with a charge, which counts for a bond.
+ */
+export function shortOfBonds(label: Labelled, read: OnBonds | null, bonds: readonly BondOut[]): { takes: number; has: number } | null {
+  if (read?.takes == null || read.takes < 2 || chargeOf(label) || bonds.some((b) => toMetal(b) || drawnLent(b))) return null;
+  const has = ordersOf(bonds);
+  return has < read.takes ? { takes: read.takes, has } : null;
+}
+
+/**
+ * A label with the H it lacks where it has `by` fewer bonds than it takes: NHMe of NMe, CH2Ph of CHPh. What a chemist writes who means it
+ * so.
+ */
+export const withHydrogens = (label: string, by: number): string =>
+  label.replace(/^([A-Z][a-z]?)(?:H(\d?))?/, (_, el: string, n?: string) => {
+    const hs = by + (n == null ? 0 : Number(n || 1));
+    return `${el}H${hs > 1 ? hs : ""}`;
+  });
+
+/**
+ * How many bonds a label takes that is drawn alone and writes a CH with what it carries - CHOH, CHOMe, which are no formaldehyde and no
+ * acetaldehyde there, though their letters would be -, or null.
+ */
+export function bondsWantedAlone(label: string): number | null {
+  const text = label.trim();
+  return /^CH[A-Z(]/.test(text) && abbreviationOf(text)?.kind === "reagent" && !reagentOf(text) ? (atomWritten(text)?.takes ?? null) : null;
+}
+
+/** An N, P, As, O, S or Se typed with all its H, alone - NH3, OH2 - as a bond to a metal has it: the ligand, not an amide or a hydroxide. Null for any other. */
+export function ligandTyped(atom: { el: string; typed?: string; charge?: number; radical?: unknown }, to: NonNullable<BondOut["to"]>): string | null {
+  const hs = implicitHydrogens(atom.el, 0);
+  if (!atom.typed || atom.charge || atom.radical || !LENDS.has(atom.el) || !/H/.test(atom.typed) || !toMetal({ to })) return null;
+  return `${atom.el}H${hs}`;
 }
 
 /**
@@ -320,12 +363,24 @@ function saltWritten(text: string): { smiles: string; takes: number } | null {
   const m = /^(.*O\d?)(Li|Na|K|Rb|Cs)(\d?)$/.exec(text);
   if (!m) return null;
   const n = m[3] ? Number(m[3]) : 1;
-  const acid = abbreviationOf(`${m[1]}H${n > 1 ? n : ""}`);
+  const smiles = acidWithout(m[1], n, n);
+  return smiles ? { smiles: smiles + `.[${m[2]}+]`.repeat(n), takes: 1 } : null;
+}
+
+/** An acid's group written without the H its minus stands for - PO3H with a -, CO2 and SO3 with one, PO3 with two -: as SMILES, its charge on its O. */
+function anionWritten(text: string, charge: number): string | null {
+  const m = charge < 0 ? /^(.*O\d?)(?:H(\d?))?$/.exec(text) : null;
+  return m && acidWithout(m[1], (m[2] == null ? 0 : Number(m[2] || 1)) - charge, -charge);
+}
+
+/** The group of the acid that `oxygens` with `hs` H are - CO2 and one -, `n` of its OH an O- each; null where that is no group Meno reads. */
+function acidWithout(oxygens: string, hs: number, n: number): string | null {
+  const acid = abbreviationOf(`${oxygens}H${hs > 1 ? hs : ""}`);
   if (!acid || acid.kind || acid.carrying) return null;
   // (an O with nothing after it in the group's SMILES, and no double bond before it, is an OH)
   let left = n;
   const smiles = acid.smiles.replace(/\[OH\]|(^|[^=\]])O(?=\)|$)/g, (all, before = "") => (left > 0 ? (left--, `${before}[O-]`) : all));
-  return left ? null : { smiles: smiles + `.[${m[2]}+]`.repeat(n), takes: 1 };
+  return left ? null : smiles;
 }
 
 /** The atoms a label's first atom may carry, written so: each as it hangs on that atom. */
@@ -347,8 +402,8 @@ function atomWritten(text: string, charge = 0): { smiles: string; takes: number 
   const m = /^([A-Z][a-z]?)(?:H(\d?))?([A-Z(].*)$/.exec(text);
   if (!m || !["B", "C", "Si", "Ge", "Sn", "N", "P", "As", "S", "Se"].includes(m[1])) return null;
   const hs = m[2] == null ? 0 : m[2] === "" ? 1 : Number(m[2]);
-  for (const carried of carriedOn(m[3], m[1])) {
-    const oxo = carried.filter((g) => g === "=O").length;
+  for (const carried of (m[1] === "P" || m[1] === "As") && !hs && /^[OS]./.test(m[3]) ? oxoFirst(m[3], m[1]) : carriedOn(m[3], m[1])) {
+    const oxo = carried.filter((g) => g.startsWith("=")).length;
     if (oxo > (TAKES_OXO[m[1]] ?? 0)) continue;
     // (its lowest valence, and two more for each =O of an S or a P: SO2 is read, SMe2 is a molecule)
     const valence = Math.min(LABEL_VALENCES[m[1]][0] + (m[1] === "C" ? 0 : 2 * oxo), Math.max(...LABEL_VALENCES[m[1]]));
@@ -374,6 +429,8 @@ function* carriedOn(text: string, el: string): Generator<string[]> {
     if (n) for (const more of carriedOn(rest.slice(1), el)) yield [...Array.from({ length: Number(n[0]) }, () => g), ...more];
     for (const more of carriedOn(rest, el)) yield [g, ...more];
   };
+  // (PBMe2 is the lead of PbMe2, its b typed as a capital, before it is a boron on a phosphorus)
+  if (el === "P" && /^B(?![a-z])/.test(text)) return;
   const held = /^\(([^()]+)\)/.exec(text);
   if (held) {
     const g = held[1] === "O" ? "=O" : hanging(held[1]);
@@ -389,10 +446,38 @@ function* carriedOn(text: string, el: string): Generator<string[]> {
   }
 }
 
-/** What a name says hangs on an atom by one bond, as SMILES from it: an atom with its H (`HANGS`), or a group Meno reads. */
+/** A group's SMILES that begins at a carbon or a silicon. */
+const BY_CARBON = /^\[?(?:C(?!l)|c|Si)/;
+
+/**
+ * What an O or an S written right after a P or an As says: its =O or =S and what else is on it, as the dictionary reads POPh and PONMe2 -
+ * POCl is P(=O)Cl, PONH2 P(=O)NH2, PO(OH) and, with a second one written out or counted, PO2H and POOH P(=O)OH, PO2Me P(=O)OMe,
+ * PS2H P(=S)SH. No row of them is read as one atom bonded to the next: PO3H, PO2Cl and POSH are nothing here, nor are POH and PSH, which
+ * have two readings. An O or an S before a carbon, a silicon or an acid's S or P that the dictionary has not read so is an ester's: POCH2Ph.
+ */
+function* oxoFirst(text: string, el: string): Generator<string[]> {
+  const [o, rest] = [text[0], text.slice(1)];
+  if (rest === "2" || rest === o) yield [`=${o}`, `=${o}`];
+  else if (rest.startsWith("(")) for (const more of carriedOn(rest, el)) yield [`=${o}`, ...more];
+  else if (/^(?:F|Cl|Br|I|NH2)$/.test(rest)) yield [`=${o}`, HANGS[rest]];
+  else {
+    const second = rest[0] === o || /^2[A-Za-z(]/.test(rest) ? rest.slice(1) : null;
+    const g = second && second !== "H" ? hanging(second) : null;
+    if (second === "H") yield [`=${o}`, o];
+    else if (g && BY_CARBON.test(g)) yield [`=${o}`, o + g];
+    const ester = hanging(text);
+    const beyond = ester?.replace(/^\[?[OS]\]?/, "") ?? "";
+    if (ester && (BY_CARBON.test(beyond) || (o === "O" && /^\[?[SP]\]?\(/.test(beyond)))) yield [ester];
+  }
+}
+
+/**
+ * What a name says hangs on an atom by one bond, as SMILES from it: an atom with its H (`HANGS`), or a group Meno reads - with two O or two S
+ * at its head only a peroxide or a disulfide written as one (OOH, OOtBu, SSMe), not the row of OONO.
+ */
 function hanging(name: string): string | null {
   if (HANGS[name]) return HANGS[name];
-  if (name.length < 2) return null;
+  if (name.length < 2 || /^(?:OO|SS)[NOS]/.test(name)) return null;
   const g = abbreviationOf(name);
   return g && !g.kind && !g.carrying && g.smiles.startsWith("*") && g.label !== "Cp" ? g.smiles.slice(1) : null;
 }

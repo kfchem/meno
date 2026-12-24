@@ -15,7 +15,8 @@ import { useAppSettings } from "../../../../../lib/settings/appSettings";
 import { fitResultSets } from "../../workflow/run";
 import { reachOverFrames } from "../../utils/molecule3d";
 import { isElementSymbol } from "../../../../../lib/roles/molblock";
-import { keptAsWords, wordsSaid } from "../../chem/keptAsWords";
+import { keptAsWords, madeWords, shortLabel, wordsHead, wordsSaid } from "../../chem/keptAsWords";
+import { typedOutward } from "../../chem/labelOutward";
 import { labelTextOf, readLabel } from "../../utils/labelTyping";
 import { abbreviationOf, labelRefused } from "../../../../../lib/chem/abbreviations";
 import { hydrogensKept } from "../../../../../lib/chem/labelOnBonds";
@@ -148,9 +149,10 @@ export function createUiSlice(
             : // R1, R2: an Rgroup, drawn R¹ (IUPAC GR-9.1)
               /^R\d+$/.test(read.el)
               ? { el: "R#", rgroups: [Number.parseInt(read.el.slice(1), 10)] }
-              : { el: read.el };
+              : { el: typedOutward(d.model, at.id, read.el) };
       // (what was typed, where it is read as something else: to be had back from the atom's menu)
-      const as = typed != null && typed.normalize("NFKC").trim() !== value ? typed.normalize("NFKC").trim() : undefined;
+      // (and an NH3 or an OH2 with no bond yet, drawn as the atom it is: what a bond to a metal then keeps, document `addBond`)
+      const as = typed != null && typed.normalize("NFKC").trim() !== value ? typed.normalize("NFKC").trim() : typedH && hydrogensKept(value, true) && !hydrogensKept(value, false) ? value : undefined;
       // (what each atom was, where it was an element or a group: its symbol or its label)
       const before = new Map(
         ids.flatMap((i) => {
@@ -158,6 +160,7 @@ export function createUiSlice(
           return a && keptAsWords(get().model, i) !== "nothing" ? [[i, a.el] as const] : [];
         }),
       );
+      const beforeEdit = get().model;
       const changed = doc.edit(ids.length > 1 ? `change ${ids.length} atoms to ${value}` : value ? `change atom to ${value}` : "change atom", (d) => {
         const labelled = ids.reduce((acc, i) => {
           const at = acc.model.atoms.find((a) => a.id === i);
@@ -207,7 +210,7 @@ export function createUiSlice(
         const model = get().model;
         const words = ids.flatMap((i) => {
           const was = before.get(i);
-          const as = was != null && keptAsWords(model, i);
+          const as = was != null && (keptAsWords(model, i) ?? shortLabel(model, i));
           const at = model.atoms.find((x) => x.id === i)!;
           return as ? [{ was, as, label: read.kind === "charge" ? labelTextOf(at) : value }] : [];
         })[0];
@@ -217,13 +220,17 @@ export function createUiSlice(
           const undo = read.kind === "charge" ? "Undo brings its charge back as it was." : `Undo brings the ${was} back.`;
           useNotices.getState().show({
             id: "label-read-as-nothing",
-            title: "Kept as words",
+            title: wordsHead(as),
             text:
               as === "nothing" || as === "compound"
                 ? `${label} is ${as === "compound" ? "a compound, not a group" : "not an element or a group Meno reads"}, so it is kept as words, and this atom is no longer ${was === "carbon" ? "a carbon" : was}. ${undo}`
                 : `${wordsSaid(label, as)}${typeof as === "object" ? "" : ` ${undo}`}`,
           });
         }
+        // (or a ligand's beside it, its metal another element now: NH3, PPh3 or CO on what was a palladium)
+        const beside = words ? null : madeWords(beforeEdit, model);
+        const was = before.get(id);
+        if (beside && was != null) useNotices.getState().show({ id: "label-read-as-nothing", title: wordsHead(beside.as), text: `${wordsSaid(beside.label, beside.as)} Undo brings the ${was === "C" ? "carbon" : was} back.` });
       }
       return changed;
     },

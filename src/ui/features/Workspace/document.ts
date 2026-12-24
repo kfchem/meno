@@ -13,6 +13,7 @@ import { createDocument, type DocumentStore } from "../../../lib/doc";
 import { bondChem, chemistry, setAtLabel, setValenceOrder, type AtomChem } from "../../../lib/chem/molecule";
 import { heldAsItLies, placedAbbreviation, placedStructure, standingBeside } from "../../../lib/chem/abbreviationPlace";
 import { abbreviationStructure } from "../../../lib/chem/abbreviations";
+import { ligandTyped } from "../../../lib/chem/labelOnBonds";
 import type { GroupStructure } from "../../../lib/chem/ligands";
 import { isElementSymbol } from "../../../lib/roles/molblock";
 import { chainRuns, chainsChanged, type ChainsChange } from "../../../lib/chem/biopolymer";
@@ -466,8 +467,24 @@ export function addBond(
   return {
     ...doc,
     nextId: doc.nextId + 1,
-    model: { atoms: doc.model.atoms, bonds: [...doc.model.bonds, bond] },
+    model: { atoms: order === 1 ? ligandsKept(doc.model, a, b) : doc.model.atoms, bonds: [...doc.model.bonds, bond] },
   };
+}
+
+/** The atoms of `m` as a single bond between `a` and `b` has them: an NH3 or an OH2 typed alone, and bonded to a metal now, is that ligand, all its H kept. */
+function ligandsKept(m: Model, a: number, b: number): Atom[] {
+  const [p, q] = [a, b].map((id) => m.atoms.find((x) => x.id === id));
+  if (!p || !q) return m.atoms;
+  const kept = ([[p, q], [q, p]] as const).flatMap(([x, to]) => {
+    const label = x.typed && !m.bonds.some((o) => o.a === x.id || o.b === x.id) ? ligandTyped(x, to) : null;
+    return label ? [[x.id, label] as const] : [];
+  })[0];
+  if (!kept) return m.atoms;
+  return m.atoms.map((x) => {
+    if (x.id !== kept[0]) return x;
+    const { typed: _was, ...rest } = x;
+    return { ...rest, el: kept[1] };
+  });
 }
 
 export function hasBond(doc: WorkspaceDocument, a: number, b: number): boolean {

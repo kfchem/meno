@@ -9,6 +9,8 @@ import { noting } from "./readNotes";
 import { regionText, type CompoundRow } from "./compoundSet";
 import { compoundSetAdded, compoundSetOf, compoundsFilled, compoundsName, holdsCompounds } from "./compoundSetPage";
 import { partOf } from "../chem/cleanUp";
+import { drawnSmiles } from "../chem/drawnSmiles";
+import { drawnOut, keyOf } from "../chem/testdata/labelPlaces";
 import { drawnBox } from "../../../../utils/importers";
 import { SET_TOP } from "../workflow/look";
 import { figureNoteShown, figureNotesOf } from "./figureNotes";
@@ -161,6 +163,29 @@ describe("the set of a PDF's compounds, on the page", () => {
     const { value, left } = noting(() => readDrawnRecord({ sources: [{ at: "pdf:short/1/0,0,1,1", label: "1" }, { label: "2" }, { at: regionText(sha, 0, [1, 2, 3, 4]), caption: 7, label: "3" }] }));
     expect(left).toEqual({ source: 2 });
     expect(value).toEqual({ sources: [{ at: regionText(sha, 0, [1, 2, 3, 4]), label: "3" }] });
+  });
+
+  it("a row drawn with labels is the compound they write, in the table's SMILES as in its atoms", () => {
+    const labelled = (...els: string[]): Model => ({
+      atoms: els.map((el, k) => ({ id: k + 1, el, x: k, y: k % 2 ? 0.5 : 0, r: 0.3 })),
+      bonds: els.slice(1).map((_, k) => ({ id: k + 1, a: k + 1, b: k + 2, order: 1 as const })),
+    });
+    // (each compound by hand: sodium lactate, methyl(phenyl)phosphinic acid, 1-(methyldisulfanyl)ethylbenzene, sodium methyl phosphate)
+    const rows = [
+      [labelled("C", "CHOH", "CO2Na"), "CC(O)C(=O)[O-].[Na+]"],
+      [labelled("C", "PO2H", "Ph"), "CP(=O)(O)c1ccccc1"],
+      [labelled("C", "CHSSMe", "Ph"), "CC(SSC)c1ccccc1"],
+      [labelled("C", "OPO3Na2"), "COP(=O)([O-])[O-].[Na+].[Na+]"],
+    ] as const;
+    const { doc, id } = made();
+    const filled = compoundsFilled(doc, id, rows.map(([m], k) => row(`row ${k}`, m, [source(k, `${k + 1}`)])), new Set());
+    const parts = held(filled, id).structures.map((ids) => partOf(filled.model, new Set(ids)));
+    expect(parts).toHaveLength(rows.length);
+    for (const [k, [, smiles]] of rows.entries()) {
+      const key = keyOf(drawnOut(smiles));
+      expect(keyOf(parts[k]), smiles).toBe(key);
+      expect(keyOf(drawnOut(drawnSmiles(parts[k]))), smiles).toBe(key);
+    }
   });
 
   it("is wired into Conformers as any set of structures is: its rows the step's input, each with its sources", () => {

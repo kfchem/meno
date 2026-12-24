@@ -139,6 +139,7 @@ import { bondsAt, byShareOffered, chosenPath, frameOf, lookOf, notesOf, solidOf 
 import { madeRoom } from "./utils/fitExtent";
 import { movingAtoms, movingFor } from "./utils/edit3d";
 import { labelRead, standingBeside } from "../../../lib/chem/abbreviationPlace";
+import { ligandTyped } from "../../../lib/chem/labelOnBonds";
 import { numbersItemsFor } from "./utils/atomNumbersShown";
 import { isElementSymbol } from "../../../lib/roles/molblock";
 
@@ -3411,7 +3412,8 @@ function WorkspaceContent({
           })()}
           asTyped={(() => {
             const a = menu.kind === "atom" && menu.id != null ? model.atoms.find((x) => x.id === menu.id) : undefined;
-            return a?.typed && a.typed !== a.el ? { typed: a.typed, run: () => store.getState().labelAsTyped(a.id) } : undefined;
+            // (not an NH3 typed alone, drawn as it was typed)
+            return a?.typed && a.typed !== a.el && !ligandTyped(a, { el: "Pd" }) ? { typed: a.typed, run: () => store.getState().labelAsTyped(a.id) } : undefined;
           })()}
           // (a bond's kind: the bonds selected, where the one right-clicked is among them - one step for all)
           bondKind={(() => {

@@ -359,3 +359,33 @@ describe("R and S, E and Z at any zoom", () => {
     for (const zoom of [0.05, 0.1, 1, 4]) expect(markFontPx(14, zoom) / zoom).toBeCloseTo(14 * MARK_SCALE, 9);
   });
 });
+
+describe("a label with fewer bonds than it takes", () => {
+  // (the label is atom 1; each bond's order and what is at its other end)
+  const on = (el: string, ways: readonly (readonly [1 | 2, string])[], more: Partial<Model["atoms"][number]> = {}): Model => ({
+    atoms: [{ ...atom(1, 0, 0, el), ...more }, ...ways.map(([, to], i) => atom(2 + i, 1.5 * Math.cos(2.1 * i), 1.5 * Math.sin(2.1 * i), to))],
+    bonds: ways.map(([order], i) => bond(20 + i, 1, 2 + i, order)),
+  });
+  const short = (m: Model) => marksOf(m, { short: true }).valence.get(1)?.short ?? null;
+
+  it.each(["CHPh", "CHCN", "CHMe", "CHCO2Me", "SiHMe", "NMe", "NBoc", "NPh", "NTs", "PPh"])("%s takes two bonds: one is marked, and said", (el) => {
+    const m = on(el, [[1, "C"]]);
+    expect(short(m)).toEqual({ takes: 2, has: 1 });
+    expect(valenceMessage(el, marksOf(m, { short: true }).valence.get(1)!)).toBe(`${el} takes two bonds, and has one.`);
+    expect(short(on(el, [[1, "C"], [1, "C"]]))).toBeNull();
+    expect(short(on(el, [[2, "C"]]))).toBeNull();
+  });
+
+  it("no fault of a structure that a file or a conversation stops at: said only where the page's rings are asked for", () => {
+    expect(marksOf(on("CHPh", [[1, "C"]])).valence.size).toBe(0);
+  });
+
+  it("a radical, an ion, a ligand and a group with one bond are not marked", () => {
+    for (const el of ["NHMe", "NHBoc", "CHPh2", "CH2Ph", "CHO", "OMe"]) expect(short(on(el, [[1, "C"]])), el).toBeNull();
+    expect(short(on("CHPh", [[1, "C"]], { radical: "doublet" }))).toBeNull();
+    for (const charge of [1, -1]) expect(short(on("CHPh", [[1, "C"]], { charge }))).toBeNull();
+    expect(short(on("CHPh", [[1, "Pd"]]))).toBeNull();
+    // (a bond to a place of attachment is a bond)
+    expect(short(on("CHPh", [[1, "C"], [1, "*"]]))).toBeNull();
+  });
+});

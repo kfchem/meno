@@ -30,7 +30,7 @@ The drawing style and the 3D styles in Settings are the ones new workspaces star
 
 ## Chemistry {#chemistry}
 
-- *Point out atoms with too many bonds*: a mark, on the page only, on an atom drawn with more bonds than it takes.
+- *Point out atoms with too many bonds*: a mark, on the page only, on an atom drawn with more bonds than it takes, and on a group's label drawn with fewer, such as CHPh at the end of a chain.
 - Which plugin does each thing for Meno - from *Structures from SMILES, and SMILES from structures* to *Pictures and films of molecules in 3D, rendered* - and, where two plugins can, which of them; its options stand under it. Names are looked up at every plugin that takes them: under *A structure found by its name, in a database outside Meno*, each plugin that looks names up is listed with the names it takes, such as *Names in Latin letters, Greek letters and digits*, and *Not added* where it is not added.
 - *Keep conformers within*: when a structure is made in 3D on the page, conformers further than this above its lowest are set aside as they are made. A workflow's *Conformers* step keeps every one.
 

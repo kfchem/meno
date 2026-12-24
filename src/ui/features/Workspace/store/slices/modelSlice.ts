@@ -1,7 +1,7 @@
 import { editorLayoutOptions } from "../../layoutOptions";
 import { leftTogether } from "../../utils/readNotes";
 import { useNotices } from "../../../../notices";
-import { madeWords, wordsSaid } from "../../chem/keptAsWords";
+import { cutShort, madeWords, wordsHead, wordsSaid } from "../../chem/keptAsWords";
 import { tieRenumbered } from "../../utils/tiedCaptions";
 import { styleOf } from "../../../../../lib/chem/style";
 import type { Ref } from "../../../../../lib/chem/reference";
@@ -240,7 +240,7 @@ function editBonds(doc: DocumentStore<WorkspaceDocument>, name: string, edit: (d
   const made = done && madeWords(before, doc.getState().model);
   if (made) {
     const text = `${wordsSaid(made.label, made.as, { has: how === "charged" ? "this atom has" : "now has", on: how === "drawn" ? "a" : "this" })} ${UNDO[how]}`;
-    useNotices.getState().show({ id: "label-read-as-nothing", title: "Kept as words", text });
+    useNotices.getState().show({ id: "label-read-as-nothing", title: wordsHead(made.as), text });
   }
   return !!done;
 }
@@ -1137,6 +1137,9 @@ export const createModelSlice = (
       return added.doc;
     }, gesture != null ? gestureStep(`move-atoms:${gesture}`) : undefined);
     if (!pasted) return;
+    // (a label cut from one of its two bonds - CHOH, NMe - said, as it is where that bond is deleted: chem/keptAsWords)
+    const cut = next.atoms.length ? cutShort(doc.getState().model, idOf.values()) : null;
+    if (cut) useNotices.getState().show({ id: "label-read-as-nothing", title: wordsHead(cut.as), text: wordsSaid(cut.label, cut.as) });
     // (a stack of drawings pasted showing the record it showed: utils/stacks)
     const recordsShown = { ...get().recordsShown, ...recordsShownAdded(next.atoms, doc.getState().model, (id) => idOf.get(id)) };
     const model = shownModel(get().fullModel, recordsShown);

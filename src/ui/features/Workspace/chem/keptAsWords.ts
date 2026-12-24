@@ -3,9 +3,9 @@
  * THF, NH3 - on an atom that has bonds it is no part of (lib/chem/labelOnBonds): what is said where one is written, and where a bond
  * drawn, changed or deleted makes one, so that no atom is lost in silence.
  */
-import { labelRead, standingBeside } from "../../../../lib/chem/abbreviationPlace";
+import { labelOnBonds, labelRead, standingBeside } from "../../../../lib/chem/abbreviationPlace";
 import { abbreviationOf, readsAsNothing } from "../../../../lib/chem/abbreviations";
-import { bondsWanted, chargeWanted } from "../../../../lib/chem/labelOnBonds";
+import { bondsWanted, bondsWantedAlone, chargeWanted, shortOfBonds, withHydrogens } from "../../../../lib/chem/labelOnBonds";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { Model } from "../store/types";
 import { labelTextOf } from "../utils/labelTyping";
@@ -17,26 +17,43 @@ import { labelTextOf } from "../utils/labelTyping";
  */
 export type Words = "nothing" | "compound" | "charged" | "+" | "-" | { takes: number; has: number };
 
+/** A group that has fewer bonds than it takes, and is read all the same (`shortLabel`): NMe or CHPh at the end of a chain. */
+export type Short = { takes: number; has: number; short: true };
+
 const COUNTS = ["none", "one", "two", "three", "four"];
 
 /**
  * What is said of such a label: "NMe3 takes this bond only as NMe3+: ...". `has`, where it is said that its atom has fewer bonds, how
  * ("this atom has one"); `on`, the bond a compound's is on.
  */
-export function wordsSaid(label: string, as: Exclude<Words, "nothing">, { has = "this atom has", on = "this" }: { has?: string; on?: "this" | "a" } = {}): string {
+export function wordsSaid(label: string, as: Exclude<Words, "nothing"> | Short, { has = "this atom has", on = "this" }: { has?: string; on?: "this" | "a" } = {}): string {
+  if (typeof as === "object" && "short" in as) return `${label} takes ${COUNTS[as.takes]} bonds, and ${has} ${COUNTS[as.has]}: draw the other, or write ${withHydrogens(label, as.takes - as.has)}.`;
   if (typeof as === "object") return `${label} takes ${COUNTS[as.takes]} bonds, and ${has} ${COUNTS[as.has]}: it is kept as words until the other${as.takes - as.has > 1 ? "s are" : " is"} drawn.`;
   if (as === "+" || as === "-") return `${label} takes ${on} bond only as ${label}${as}: it is kept as words until its ${as} is set.`;
   if (as === "charged") return `${label} does not fit its bonds: it is kept as words.`;
   return `${label} is a compound, not a group, so with ${on} bond on it, it is kept as words.`;
 }
 
-/** What the label of atom `id` is where it is words; null where it is an element, a group or a sign for one. */
-export function keptAsWords(model: Pick<Model, "atoms" | "bonds">, id: number): Words | null {
+/** What a notice of such a label is headed. */
+export const wordsHead = (as: Words | Short): string => (typeof as === "object" && "short" in as ? "One bond too few" : "Kept as words");
+
+/** How many bonds the label of atom `id` takes and has where it is a group with fewer than it takes (lib/chem/labelOnBonds `shortOfBonds`), and no electron of it is unpaired; null for any other. */
+export function shortLabel(model: Pick<Model, "atoms" | "bonds">, id: number, beside = standingBeside(model)): Short | null {
+  const a = model.atoms.find((x) => x.id === id);
+  if (!a || a.abbrev || a.radical || isElementSymbol(a.el) || a.el === "R#" || a.el === "*") return null;
+  const ways = beside(id);
+  const short = shortOfBonds(a, labelOnBonds(a, ways), ways);
+  return short && { ...short, short: true };
+}
+
+/** What the label of atom `id` is where it is words; null where it is an element, a group or a sign for one. `beside`: the page's own `standingBeside`, made once where many labels are asked. */
+export function keptAsWords(model: Pick<Model, "atoms" | "bonds">, id: number, beside = standingBeside(model)): Words | null {
   const a = model.atoms.find((x) => x.id === id);
   if (!a || a.abbrev || isElementSymbol(a.el) || a.el === "R#" || a.el === "*") return null;
-  const ways = standingBeside(model)(id);
+  const ways = beside(id);
   if (ways.length && labelRead(a, ways)) return null;
-  const short = ways.length ? bondsWanted(a, ways) : null;
+  const alone = ways.length ? null : bondsWantedAlone(a.el);
+  const short = alone != null ? { takes: alone, has: 0 } : ways.length ? bondsWanted(a, ways) : null;
   if (short) return short;
   const charge = chargeWanted(a, ways);
   if (charge) return charge > 0 ? "+" : "-";
@@ -45,14 +62,37 @@ export function keptAsWords(model: Pick<Model, "atoms" | "bonds">, id: number): 
 }
 
 /**
- * The first label a change of its bonds, or of its charge, has made words, and what it is there: a compound's that a bond is drawn to, or an atom's with what
- * it carries that has lost one of the two it takes - CHOH with its neighbour deleted. Null where none has become so.
+ * The first label a change of its bonds, of what they go to, or of its charge, has made words, and what it is there: a compound's that a
+ * bond is drawn to, or whose metal is a carbon now, or an atom's with what it carries that has lost one of the two it takes - CHOH with
+ * its neighbour deleted, and NMe, which is read and lacks a bond. Null where none has become so. A label is read by its own atom, its
+ * bonds and what they go to: only those are asked that have another of these now, so that a page of 500 labels is typed on as an empty one.
  */
-export function madeWords(before: Pick<Model, "atoms" | "bonds">, after: Pick<Model, "atoms" | "bonds">): { label: string; as: Exclude<Words, "nothing"> } | null {
+export function madeWords(before: Pick<Model, "atoms" | "bonds">, after: Pick<Model, "atoms" | "bonds">): { label: string; as: Exclude<Words, "nothing"> | Short } | null {
+  const was = new Map(before.atoms.map((a) => [a.id, a]));
+  const changed = new Set(after.atoms.flatMap((a) => (was.get(a.id) === a ? [] : [a.id])));
+  const asked = new Set(changed);
+  const bondsWere = new Map(before.bonds.map((b) => [b.id, b]));
+  const ends = (b: Model["bonds"][number]) => asked.add(b.a).add(b.b);
+  for (const b of after.bonds) {
+    if (bondsWere.get(b.id) !== b || changed.has(b.a) || changed.has(b.b)) ends(b);
+    bondsWere.delete(b.id);
+  }
+  for (const b of bondsWere.values()) ends(b);
+  const [now, then] = [standingBeside(after), standingBeside(before)];
   for (const x of after.atoms) {
-    if (x.abbrev || isElementSymbol(x.el)) continue;
-    const as = keptAsWords(after, x.id);
-    if (as && as !== "nothing" && before.atoms.some((y) => y.id === x.id && y.el === x.el) && !keptAsWords(before, x.id)) return { label: labelTextOf(x), as };
+    if (!asked.has(x.id) || x.abbrev || isElementSymbol(x.el) || was.get(x.id)?.el !== x.el) continue;
+    const as = keptAsWords(after, x.id, now) ?? shortLabel(after, x.id, now);
+    if (as && as !== "nothing" && !keptAsWords(before, x.id, then) && !shortLabel(before, x.id, then)) return { label: labelTextOf(x), as };
+  }
+  return null;
+}
+
+/** The first of these atoms, put down with the bonds they were copied with, whose label has fewer than it takes: CHOH or NMe cut from one of its two. */
+export function cutShort(model: Pick<Model, "atoms" | "bonds">, ids: Iterable<number>): { label: string; as: Exclude<Words, "nothing"> | Short } | null {
+  const beside = standingBeside(model);
+  for (const id of ids) {
+    const as = keptAsWords(model, id, beside) ?? shortLabel(model, id, beside);
+    if (as && typeof as === "object") return { label: labelTextOf(model.atoms.find((a) => a.id === id)!), as };
   }
   return null;
 }
