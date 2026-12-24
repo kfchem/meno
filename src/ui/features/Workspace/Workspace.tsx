@@ -18,7 +18,7 @@ import { menuHolds } from "./menuRoom";
 import { holdingCardOpen } from "./menuCards";
 import { documentOf, useEditor, useEditorStore, EditorProvider } from "./store";
 import { DROP_SAID_STAYS_MS, letDropSaidGo, useDropSaid } from "./utils/dropSaid";
-import { anySelected, pointedPartly, selectedOf } from "./store/slices/selectionSlice";
+import { anySelected, selectedOf } from "./store/slices/selectionSlice";
 import { useStructureEvents } from "./hooks/useStructureEvents";
 import { useCanvasSetup } from "./hooks/useCanvasSetup";
 import PageHits from "./pageGl/PageHits";
@@ -57,6 +57,7 @@ import {
 } from "./components";
 import { ArrowPathIcon, ExclamationTriangleIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { deletePointed, pointedAt } from "./utils/pointedAt";
 import { chordedPress } from "./utils/press";
 import { rightPressDown, rightPressMoved, rightPressUp, type RightPress } from "./utils/rightDrag";
 import WarmShaders2D from "./components/WarmShaders2D";
@@ -1288,79 +1289,13 @@ function WorkspaceContent({
       } else if (isDeleteKey(e) && selected) {
         e.preventDefault();
         if (!busy) st.deleteSelection();
-      } else if (isDeleteKey(e) && !busy && anySelected(st)) {
-        // (atoms selected in a molecule in 3D, words in a PDF: that molecule or PDF under the pointer, whole; nothing else)
+      } else if (isDeleteKey(e) && !busy && (pointedAt(st) || anySelected(st))) {
+        // the thing in front under the pointer, and nothing else - atoms selected in a molecule in 3D, or words in a PDF, as well: no
+        // part of either can go. Nothing there, that is said
         e.preventDefault();
-        const whole = pointedPartly(st);
-        if (!whole) setChemError(nothingDeleted(st));
-        else if ("molecule" in whole) st.removeMolecule3d(whole.molecule);
-        else st.removePdf(whole.pdf);
-      } else if (isDeleteKey(e) && kind && id != null) {
-        e.preventDefault();
-        deletePart(kind, id);
-      } else if (isDeleteKey(e) && !busy && st.hoveredConversation != null) {
-        // (a conversation's tab under the pointer: it and what was said with it - not while it talks)
-        e.preventDefault();
-        st.removeConversation(st.hoveredConversation);
-      } else if (isDeleteKey(e) && !busy && st.hoveredPush != null && st.relations.some((p) => p.id === st.hoveredPush)) {
-        e.preventDefault();
-        st.removePush(st.hoveredPush);
-      } else if (isDeleteKey(e) && !busy && st.hoveredArrow != null && st.arrows.some((a) => a.id === st.hoveredArrow)) {
-        // a reaction arrow under the pointer, and nothing else
-        e.preventDefault();
-        st.removeArrow(st.hoveredArrow);
-        st.setHoveredArrow(null);
-      } else if (isDeleteKey(e) && !busy && st.hoveredCaption != null && st.captions.some((c) => c.id === st.hoveredCaption)) {
-        // words under the pointer, and nothing else
-        e.preventDefault();
-        st.removeCaption(st.hoveredCaption);
-      } else if (isDeleteKey(e) && !busy && st.hoveredWire != null && st.wires.some((w) => w.id === st.hoveredWire)) {
-        // a workflow's wire, step or set under the pointer - or the set chosen
-        e.preventDefault();
-        st.removeWire(st.hoveredWire);
-      } else if (isDeleteKey(e) && !busy && st.hoveredStep != null && st.steps.some((x) => x.id === st.hoveredStep) && st.openStep !== st.hoveredStep) {
-        e.preventDefault();
-        st.removeStep(st.hoveredStep);
-      } else if (isDeleteKey(e) && !busy && (st.hoveredSet ?? st.chosenSet) != null && st.sets.some((b) => b.id === (st.hoveredSet ?? st.chosenSet))) {
-        e.preventDefault();
-        st.removeSet((st.hoveredSet ?? st.chosenSet)!);
-      } else if (isDeleteKey(e) && !busy && st.hoveredPlus != null && st.pluses.some((p) => p.id === st.hoveredPlus)) {
-        e.preventDefault();
-        st.removePlus(st.hoveredPlus);
-        st.setHoveredPlus(null);
-      } else if (isDeleteKey(e) && !busy && st.hovered3d) {
-        // a molecule in 3D under the pointer
-        e.preventDefault();
-        st.removeMolecule3d(st.hovered3d.id);
-      } else if (isDeleteKey(e) && !busy && st.hoveredCycle != null && st.cycles.some((c) => c.id === st.hoveredCycle)) {
-        // a catalytic cycle's line under the pointer, likewise: the cycle, what lay on it left where it is and the words of its
-        // arrows free text, as when it is deleted selected (lib/chem/cycle)
-        e.preventDefault();
-        st.removeCycle(st.hoveredCycle);
-      } else if (isDeleteKey(e) && !busy && st.hoveredPdf != null && st.pdfs.some((p) => p.id === st.hoveredPdf)) {
-        // a PDF under the pointer, and nothing else
-        e.preventDefault();
-        st.removePdf(st.hoveredPdf);
-      } else if (isDeleteKey(e) && !busy && st.hoveredText != null && st.texts.some((t) => t.id === st.hoveredText && t.at)) {
-        // a text's sheet under the pointer, likewise
-        e.preventDefault();
-        st.removeTexts([st.hoveredText]);
-      } else if (isDeleteKey(e) && !busy && st.hoveredSlide != null && st.slides.some((x) => x.id === st.hoveredSlide)) {
-        // a slide's edge or number under the pointer, likewise (docs/PRESENTING.md)
-        e.preventDefault();
-        st.removeSlide(st.hoveredSlide);
-      } else if (isDeleteKey(e) && !busy && st.hoveredInk != null && st.inks.some((k) => k.id === st.hoveredInk)) {
-        // writing by hand under the pointer, likewise (docs/PRESENTING.md, *Handwriting*)
-        e.preventDefault();
-        st.removeInk(st.hoveredInk);
-      } else if (isDeleteKey(e) && !busy && st.hoveredShape != null && st.shapes.some((x) => x.id === st.hoveredShape)) {
-        // a shape under the pointer, likewise (docs/PRESENTING.md, *Shapes*)
-        e.preventDefault();
-        st.removeShape(st.hoveredShape);
-      } else if (isDeleteKey(e) && !busy && st.hoveredPicture != null && st.pictures.some((p) => p.id === st.hoveredPicture)) {
-        // a picture under the pointer, likewise
-        e.preventDefault();
-        st.removePicture(st.hoveredPicture);
+        const pointed = pointedAt(st);
+        if (pointed) deletePointed(st, pointed);
+        else setChemError(nothingDeleted(st));
       } else if (!busy && st.hoveredPdf != null && isBackKey(e) && goBack(store, st.hoveredPdf)) {
         // Back, over a PDF: to where it was before a link was followed in it
         e.preventDefault();
@@ -1430,7 +1365,7 @@ function WorkspaceContent({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [active, store, runCleanUp, hoveredPart, structureAt, deletePart, chargeAtom, menu, clip, pasteTarget, requestFit, openFind, copyWords, presentHere, arrows]);
+  }, [active, store, runCleanUp, hoveredPart, structureAt, chargeAtom, menu, clip, pasteTarget, requestFit, openFind, copyWords, presentHere, arrows]);
   // The same, from the mouse alone: a menu at the pointer on a right-click.
   const closeMenu = useCallback(() => setMenu(null), []);
   // (nor a card a menu opened - a colour's, a size's - left over it, nor a

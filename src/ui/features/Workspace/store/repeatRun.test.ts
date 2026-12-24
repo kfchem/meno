@@ -165,12 +165,26 @@ describe("a Repeat run pass by pass", () => {
     expect([st().askDelete, st().steps]).toEqual([null, []]);
   });
 
-  it("deleted while it goes round, on the person's yes, makes no pass after it", async () => {
-    const { st, f, seen } = await inSecondPass(({ st, r }) => {
+  it("deleted while it goes round, on the person's yes, makes no pass after it, and the step it held is not run again: as it was after the last pass", async () => {
+    let ran: unknown;
+    const { st, f, seen } = await inSecondPass(({ st, r, f }) => {
+      ran = st().steps.find((s) => s.id === f)!.ran;
       st().removeStep(r);
+      expect(st().steps.map((s) => s.id)).toEqual([r, f]);
       st().letDelete(true, questionNow(st())!);
     });
     expect([st().steps.map((s) => s.id), seen, st().repeatPasses]).toEqual([[f], [1, 2], {}]);
+    expect(ran).toMatchObject({ ok: true });
+    expect(st().steps[0].ran).toEqual(ran);
+  });
+
+  it("the step it holds, deleted from its own menu while it goes round, is asked about too", async () => {
+    const { st, r } = await inSecondPass(({ st, f, r }) => {
+      st().removeStep(f);
+      expect([st().steps.map((s) => s.id), questionNow(st())?.message]).toEqual([[r, f], "The Repeat that holds it is going round."]);
+      st().letDelete(true, questionNow(st())!);
+    });
+    expect(st().steps.map((s) => s.id)).toEqual([r]);
   });
 
   it("with its cap reached until none goes again: the cap's passes, the rest out by Out, marked", async () => {

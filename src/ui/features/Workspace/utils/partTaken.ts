@@ -5,7 +5,8 @@ import { styleOf } from "../../../../lib/chem/style";
 import { carriedByCycle, cycleThings } from "./cycles";
 import { partToCopy, schemeAmong } from "./copyPaste";
 import { atomsTaken, bondsAmong, withWedgedHydrogens } from "./selection";
-import { anySelected, pointedPartly } from "../store/slices/selectionSlice";
+import { anySelected } from "../store/slices/selectionSlice";
+import { pointedAt } from "./pointedAt";
 import { tiedGone, tieRenumbered } from "./tiedCaptions";
 import { carriedOf } from "./workspace";
 import { setMembers } from "../workflow/entries";
@@ -29,7 +30,7 @@ function withRelations(part: Drawn, relations: NonNullable<Drawn["relations"]>):
  * for a cut. Copy takes it to the clipboard; a drag with the copy key held (`copiesOnDrag`) puts it down at
  * once, where it was, to be dragged. What is under the pointer is taken only where nothing at all is selected (`anySelected`): not
  * besides a molecule in 3D selected, nor in place of a conversation, a wire or a mark, which a copy does not carry, or of atoms selected in
- * a molecule in 3D or words in a PDF - but for that molecule itself, whole (`pointedPartly`).
+ * a molecule in 3D or words in a PDF - but for that molecule itself, whole, where it is the thing in front under the pointer (`pointedAt`).
  * (`only`: one molecule in 3D, alone - what its own menu was opened on - whatever else is selected or pointed at)
  * (`cut`: what a cut takes away, where that is less than the part - a bond selected alone goes alone, as Delete takes it: its two
  *  atoms are copied with it, a bond being nothing without them, and left where they are - docs/EDITOR-2D.md, *Selecting*; and so an
@@ -77,7 +78,7 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
   const sel3d = new Set([...state.sel3d, ...held.flatMap((h) => h.molecules)]);
   const flow = only != null || (!selFlow.sets.size && !selFlow.steps.size) ? undefined : namesCarried(partsOf(state, selFlow.sets, selFlow.steps, (step) => runsCarried(pageOf(state), step)), state.fullModel);
   const pointed = only == null && !anySelected(state);
-  const partly = pointedPartly(state);
+  const front = state.chosen3d && pointedAt(state);
   const around = pointed ? hovered.atomId ?? model.bonds.find((b) => b.id === hovered.bondId)?.a ?? null : null;
   const whole = partToCopy(drawnOf(state), copied, around);
   // (of the arrows on its atoms, those selected, and those among the atoms selected for themselves - not one that only lies on an
@@ -88,7 +89,7 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
   //  from those: copied, not cut)
   const ends = drawn ? new Set([...atomsTaken(model, copied)].filter((id) => !sel.atoms.has(id))) : new Set<number>();
   const ids3d =
-    only != null ? [only] : sel3d.size ? [...sel3d] : hovered3d && !drawn && (pointed || (partly && "molecule" in partly)) ? [hovered3d.id] : [];
+    only != null ? [only] : sel3d.size ? [...sel3d] : hovered3d && !drawn && (pointed || (front?.kind === "molecule3d" && front.id === state.chosen3d?.id)) ? [hovered3d.id] : [];
   const carried = copiedMolecules(state, ids3d);
   if (!drawn && !carried.length && !flow && !others) return null;
   // (and words that belong to a molecule in 3D copied: by its place among those copied, as a paste numbers them)

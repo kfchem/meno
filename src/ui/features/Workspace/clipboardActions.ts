@@ -61,7 +61,7 @@ export function nothingTaken(
   return why.length ? `Nothing to ${now}: ${why.join(", and ")}.` : cut ? NOTHING_TO_CUT : NOTHING_TO_COPY;
 }
 
-/** What the Delete key says where only a part of a thing is selected - atoms in a molecule in 3D, words in a PDF - and the pointer is not over that thing. */
+/** What the Delete key says where only a part of a thing is selected - atoms in a molecule in 3D, words in a PDF - and the pointer is on nothing. */
 export function nothingDeleted(st: Pick<EditorState, "chosen3d" | "pdfSel">): string {
   if (st.chosen3d) return "Nothing to delete: what is selected in a molecule in 3D is deleted with the molecule.";
   return `Nothing to delete: ${selects(st.pdfSel) ? "words in a PDF" : "a box on a PDF"} cannot be deleted.`;

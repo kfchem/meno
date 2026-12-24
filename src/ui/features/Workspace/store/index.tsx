@@ -161,6 +161,9 @@ function selectedHeld(prev: SelectionHeld, now: ReturnType<typeof mirrorOf>) {
   };
 }
 
+/** `held`, of the PDF `held.id`: null once that PDF is gone. */
+const ofPdfThere = <T extends { id: number }>(held: T | null, pdfs: readonly { id: number }[]): T | null => (held && pdfs.some((p) => p.id === held.id) ? held : null);
+
 /** What is asked about before it is deleted, kept to what is still on the page: gone, it is asked about no more, and what comes by its id is another thing. */
 function askHeld(ask: EditorState["askDelete"], now: ReturnType<typeof mirrorOf>): EditorState["askDelete"] {
   if (!ask) return null;
@@ -305,6 +308,10 @@ export function connectStoreToDocument(
             ? noMoveDrag
             : prev.moveDrag,
         ...selectedHeld(prev, mirrored),
+        // (words or a box selected in a PDF, and what was picked in it: gone with the PDF, whichever way it goes - an undo brings the PDF back with nothing selected in it)
+        pdfSel: ofPdfThere(prev.pdfSel, mirrored.pdfs),
+        pdfBox: ofPdfThere(prev.pdfBox, mirrored.pdfs),
+        pdfStructures: ofPdfThere(prev.pdfStructures, mirrored.pdfs),
         // (what is asked about before it is deleted: of that, what is still there - and none of a file opened in its place)
         askDelete: change === "reset" ? null : askHeld(prev.askDelete, mirrored),
         // (a step's options card, or a set chosen, an undo took away: shut - a redo

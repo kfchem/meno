@@ -7,7 +7,6 @@ import { NOMINAL_BOND_LENGTH as L } from "../../../lib/chem/acs";
 import { pointFor, pointOf } from "../../../lib/pdf/layout";
 import { styleOf } from "../../../lib/chem/style";
 import { connectStoreToDocument, storeOf } from "./store";
-import { pointedPartly } from "./store/slices/selectionSlice";
 import type { Drawn, EditorState, StepRunKept } from "./store/types";
 import { addMolecule3d, createWorkspaceDocument } from "./document";
 import { selecting } from "./conversation/oneThing";
@@ -49,9 +48,6 @@ afterEach(async () => {
   for (const u of unmounts.splice(0)) await u();
 });
 
-/** Nothing selected in part, and the pointer over nothing; and words selected in PDF 1. */
-const NONE = { chosen3d: null, pdfSel: null, pdfBox: null, hovered3d: null, hoveredPdf: null };
-const WORDS = { id: 1, anchor: { page: 0, at: 3 }, focus: { page: 0, at: 9 } };
 const WATER = { atoms: [{ el: "O", x: 0, y: 0, z: 0 }, { el: "H", x: 0.96, y: 0, z: 0 }], bonds: [{ a1: 0, a2: 1, order: 1 as const }], at: { x: 0, y: 200 } };
 
 /** A page with ethanol drawn, its number 7 under it, a molecule in 3D, a conversation, and a set wired into a step; nothing selected, *before* on the clipboard. */
@@ -169,16 +165,22 @@ describe("Copy and Cut with something selected and the pointer over a structure"
     expect(await board()).toMatchObject({ atoms: [], molecules3d: [{ atoms: WATER.atoms }] });
   });
 
-  // (what the Delete key takes with a part of a thing selected: that thing under the pointer, whole, or nothing, saying why)
-  it.each<[string, Parameters<typeof pointedPartly>[0], ReturnType<typeof pointedPartly>, string]>([
-    ["atoms, the pointer over their molecule", { ...NONE, chosen3d: { id: 5, atoms: [0], bonds: [] }, hovered3d: { id: 5 } }, { molecule: 5 }, "what is selected in a molecule in 3D is deleted with the molecule"],
-    ["atoms, the pointer over another molecule", { ...NONE, chosen3d: { id: 5, atoms: [0], bonds: [] }, hovered3d: { id: 6 } }, null, "what is selected in a molecule in 3D is deleted with the molecule"],
-    ["words, the pointer over their PDF", { ...NONE, pdfSel: WORDS, hoveredPdf: 1 }, { pdf: 1 }, "words in a PDF cannot be deleted"],
-    ["words, the pointer over another PDF", { ...NONE, pdfSel: WORDS, hoveredPdf: 2 }, null, "words in a PDF cannot be deleted"],
-    ["a box, the pointer over its PDF", { ...NONE, pdfBox: { id: 1, page: 0, box: [0, 0, 10, 10] }, hoveredPdf: 1 }, { pdf: 1 }, "a box on a PDF cannot be deleted"],
-    ["a box, the pointer over nothing", { ...NONE, pdfBox: { id: 1, page: 0, box: [0, 0, 10, 10] } }, null, "a box on a PDF cannot be deleted"],
-  ])("Delete takes the thing itself or nothing: %s", (_what, st, whole, why) => {
-    expect(pointedPartly(st)).toEqual(whole);
+  it("take nothing where an atom is selected in a molecule in 3D and a bond lies in front of it under the pointer", async () => {
+    const p = await page();
+    const water = p.st().molecules3d[0].id;
+    p.store.setState({ chosen3d: { id: water, atoms: [0], bonds: [] }, hovered3d: { id: water }, hovered: { atomId: null, bondId: p.st().model.bonds[0].id } });
+    const was = p.doc.getState();
+    await act(() => p.clip.cut());
+    expect(p.doc.getState()).toBe(was);
+    expect(p.said).toEqual(["Nothing to cut: what is selected in a molecule in 3D is cut with the molecule."]);
+  });
+
+  // (what the Delete key says with a part of a thing selected and nothing under the pointer: utils/pointedAt)
+  it.each<[string, Parameters<typeof nothingDeleted>[0], string]>([
+    ["atoms in a molecule in 3D", { chosen3d: { id: 5, atoms: [0], bonds: [] }, pdfSel: null }, "what is selected in a molecule in 3D is deleted with the molecule"],
+    ["words in a PDF", { chosen3d: null, pdfSel: { id: 1, anchor: { page: 0, at: 3 }, focus: { page: 0, at: 9 } } }, "words in a PDF cannot be deleted"],
+    ["a box on a PDF", { chosen3d: null, pdfSel: null }, "a box on a PDF cannot be deleted"],
+  ])("Delete says why nothing goes: %s", (_what, st, why) => {
     expect(nothingDeleted(st)).toBe(`Nothing to delete: ${why}.`);
   });
 
