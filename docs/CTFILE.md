@@ -257,7 +257,10 @@ What is put together from them is read by rule, not listed:
   chain's atom, comes after every other reading - what reads otherwise is
   read so - and is no part of a formula: BPh4 is still an anion. (On an
   atom that has bonds it comes before a whole molecule's: below, *A label
-  on its bonds*.);
+  on its bonds*.) An O or an S right after a P or an As, in no brackets, is
+  its =O or =S, as it is with one group more (POPh2): POPh is P(=O)Ph and
+  PONMe2 P(=O)NMe2, P(OPh) the ester - and the ester too before a name
+  written with its O, a protecting group's or an acyl's (POTBS, POAc);
 - an O or an S with an alkali metal on it - ONa, OK, SLi - an ion pair, as
   NaOMe's sodium is bound;
 - a substituted aryl group (`src/lib/chem/substitutedAryl.ts`): positions,
@@ -291,8 +294,19 @@ What is put together from them is read by rule, not listed:
   P(=O)(OH)2), never on the atom they hang on (the maintainer,
   2026-10-17). D is deuterium wherever an H could stand, an atom of its
   own written as hydrogen of mass 2 (CD3, OD, ND2, OCD3; a file gives it
-  `M  ISO`). CO and CH2 are none, nor anything with a charge; Cp is
-  in none. A reagent this reads as the same molecule leaves the
+  `M  ISO`). O to O and S to S are bonded only where the label says so:
+  written out, OO is a peroxide's and SS a disulfide's (OOH, OOtBu, SSMe;
+  an S=S only in brackets, S(S)Me), and a count of them is one only behind
+  a carbon that takes no more of them otherwise (CO3H, a peracid; CH2O2H).
+  A label that begins with a count of them - O2Me, O3H, S2Me - is none,
+  but for the group a label turned round letter by letter names, its O's
+  before the atom they are on: O2SPh is SO2Ph, the sulfone, O3SMe and
+  OO2SMe OSO2Me, the sulfonate, O2NO the nitrate, O2PPh2 OP(O)Ph2. (OSPh,
+  with one O, is what it says, O bonded, a sulfenate; the sulfoxide is
+  SOPh.) Two O written one after the other on an S are its =O and the
+  chain's next atom, as on a C: SOOMe is S(=O)OMe, COOMe C(=O)OMe. An =O
+  is read so on C, N, P, As, S and Se, on no Si, Sn or B. CO and CH2 are
+  none, nor anything with a charge; Cp is in none. A reagent this reads as the same molecule leaves the
   dictionary: (COCl)2, oxalyl chloride, is read so now.
 
 **A label on its bonds** (`src/lib/chem/labelOnBonds.ts`). The rules above
