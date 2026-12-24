@@ -1666,6 +1666,92 @@ describe("a neighbour of a label taken over the line of what is told across it, 
       expect(p.model().bonds.some((b) => b.unsure)).toBe(false);
     }
   });
+
+  it("the same imine left on the line, at it exactly or a degree to either side, turned over whole and put home: as it was", async () => {
+    const drawn = drawnOf({ smiles: "c1ccccc1/C(C)=N/[H]" });
+    const held = await opened(blockOf(drawn, [{ inside: [0, 1, 2, 3, 4, 5, 6], label: "Aa", points: [6, 6] }], { v3: true }));
+    const [label, methyl, n, h] = [6, 7, 8, 9].map((i) => held.atoms.find((a) => Math.hypot(a.x - drawn.atoms[i].x, a.y - drawn.atoms[i].y) < 0.02)!.id);
+    const ways = (m: Model) => [saidOf(m).v2000, saidOf(m).v3000, saidOf(m).expanded];
+    const home = ways(held);
+    expect(["E", "Z"]).toContain(home[0]);
+    /** `ids` dragged round `about` by `degrees`, in as many steps as `frames`. */
+    const drag = (p: Page, ids: readonly number[], about: { x: number; y: number }, degrees: number, frames: number) => {
+      const from = p.model().atoms.filter((a) => ids.includes(a.id));
+      for (let k = 1; k <= frames; k++) {
+        const [c, d] = [Math.cos, Math.sin].map((f) => f((degrees * k * Math.PI) / (180 * frames)));
+        p.g().moveAtoms(from.map((a) => ({ id: a.id, x: about.x + c * (a.x - about.x) - d * (a.y - about.y), y: about.y + d * (a.x - about.x) + c * (a.y - about.y) })), `${ids}-${degrees}`);
+      }
+    };
+    const at = (p: Page, id: number) => p.model().atoms.find((a) => a.id === id)!;
+    /** How far off the line from `far` through `end` the atom `w` is, in degrees. */
+    const off = (p: Page, w: number, end: number, far: number) => {
+      const [W, E, F] = [w, end, far].map((id) => at(p, id));
+      const turn = ((Math.atan2(W.y - E.y, W.x - E.x) - Math.atan2(E.y - F.y, E.x - F.x)) * 180) / Math.PI;
+      return ((turn + 540) % 360) - 180;
+    };
+    for (const axis of ["vertical", "horizontal"] as const) {
+      for (const first of [0, 1, -1]) {
+        for (const then of [null, -1]) {
+          for (const clear of [22, -22]) {
+            const what = `H at ${first}, CH3 at ${clear}${then == null ? "" : `, H at ${then}`}, ${axis}`;
+            const p = page(held);
+            // (a quarter turn of the CH3 and the N leaves both ends in line; then the H is set on its line, the CH3 off its own, the H once more)
+            const [M, N] = [at(p, methyl), at(p, n)];
+            drag(p, [methyl, n], { x: (M.x + N.x) / 2, y: (M.y + N.y) / 2 }, 90, 1);
+            drag(p, [h], at(p, n), first - off(p, h, n, label), 8);
+            drag(p, [n, h], at(p, label), off(p, methyl, label, n) - clear, 1);
+            if (then != null) drag(p, [h], at(p, n), then - off(p, h, n, label), 2);
+            p.g().turnOver(everyId(held), axis);
+            saysNeither(p.model(), doubleOf(held), `${what}, turned over`);
+            p.g().moveAtoms(held.atoms.map((a) => ({ id: a.id, x: a.x, y: a.y })), "home");
+            expect([what, ...ways(p.model())]).toEqual([what, ...home]);
+            expect(p.model().bonds.some((b) => b.unsure), what).toBe(false);
+          }
+        }
+      }
+    }
+  }, 30_000);
+
+  it.each([
+    ["neither", 60],
+    ["the other isomer", 15],
+  ])("a group set to say %s on a clear page is laid as the page shows by the next move at it, and left by one elsewhere", async (_, lies) => {
+    const { held, to } = await atEnd("CCO/N=C(/C)CC", [4, 5], [6, 4, 3]);
+    const ways = (m: Model) => [...new Set([saidOf(m).v2000, saidOf(m).v3000, saidOf(m).sd, saidOf(m).expanded])];
+    const [said] = ways(held);
+    expect(ways(held)).toEqual([said]);
+    const past = said === "E" ? "Z" : "E";
+    // (the group set by hand on the side of the bond that the page has the other neighbour on: with both well off the line neither is said, and
+    //  with that neighbour near it, though clear of it, the side is read by the group)
+    const label = held.atoms.find((a) => a.abbrev)!;
+    const double = held.bonds.find((b) => b.order === 2)!;
+    const n = held.atoms.find((a) => a !== label && (a.id === double.a || a.id === double.b))!;
+    const [ux, uy] = [n.x - label.x, n.y - label.y].map((d) => d / Math.hypot(n.x - label.x, n.y - label.y));
+    const across = { ...label.abbrev!, atoms: label.abbrev!.atoms.map((a) => ({ ...a, x: 2 * (a.x * ux + a.y * uy) * ux - a.x, y: 2 * (a.x * ux + a.y * uy) * uy - a.y })) };
+    const near = to(lies);
+    const wrong: Model = { ...held, atoms: held.atoms.map((a) => (a === label ? { ...a, abbrev: across } : a.id === near.id ? { ...a, ...near } : a)) };
+    const has = lies < 20 ? past : "";
+    expect(ways(wrong)).toEqual([has]);
+    // (at it, on the side it is on)
+    const p = page(wrong);
+    p.g().moveAtoms([to(50)], "near");
+    expect(ways(p.model())).toEqual([said]);
+    expect(p.model().bonds.some((b) => b.unsure)).toBe(false);
+    // (on to the line, where it is marked and says neither, and off it again)
+    const q = page(wrong);
+    q.g().moveAtoms([to(3)], "line");
+    saysNeither(q.model(), double.id, "on the line");
+    for (const [by, word] of [[40, said], [-40, past], [60, said]] as const) {
+      q.g().moveAtoms([to(by)], `${by}`);
+      expect([by, ...ways(q.model())]).toEqual([by, word]);
+    }
+    // (the far end of the chain moved: nothing at the bond was)
+    const r = page(wrong);
+    const drawn = drawnOf({ smiles: "CCO/N=C(/C)CC" }).atoms[0];
+    const end = held.atoms.find((a) => Math.hypot(a.x - drawn.x, a.y - drawn.y) < 0.02)!;
+    r.g().moveAtoms([{ id: end.id, x: end.x - 0.3, y: end.y + 0.4 }], "elsewhere");
+    expect(ways(r.model())).toEqual([has]);
+  });
 });
 
 describe("what goes by a structure's key", () => {

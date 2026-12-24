@@ -6146,6 +6146,12 @@ lipids each have their own way of being drawn, which it should know.
        line loses nothing, and off the line the bond is E or Z by the
        side it has left to. A page that a file itself has in line keeps
        the file's word until the first move of what is at that bond.
+       A line has no side: turned over whole, a structure with a bond
+       left in line has its group laid again for what is carried on.
+       Under all of it, where the page shows both ends clear of the line,
+       what it shows is what is said after a move of anything there: a
+       group that says other than that, or neither, is laid as the page
+       shows, and where it cannot be, the bond is marked and says neither.
        The mark (`Bond.unsure`, `utils/layoutMarks.ts` `inLineMark`) goes
        with a copy and with Meno's own files, and into no other: there
        the bond is written as cis or trans, not known. It goes when the
