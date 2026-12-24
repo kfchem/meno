@@ -35,8 +35,8 @@
  *   compound's two halves - is matched as any that is listed otherwise. Where
  *   it stands otherwise and no order has it as the first, it stays as listed,
  *   and that is said (`unlike`); where its double bonds are at others' places
- *   and no order has them at the first's, it is refused: a double bond is
- *   never laid on a single one.
+ *   and no order has them at the first's, it is refused: but by resonance, a
+ *   double bond is never laid on a single one.
  * - **Which of several**: orders alike by all this differ by turns about
  *   bonds, or by like parts taken for each other - a methyl's hydrogens, a
  *   phenyl's two sides, two ends alike, three waters - and are all right:

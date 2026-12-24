@@ -46,7 +46,7 @@ import { AROMATIC_BOND, valenceOrders } from "./perception/kekule";
 
 /** A bond of a large ring is another bond, and not the same written otherwise, where it is longer or shorter by more than this, in angstroms. */
 const ANOTHER_BOND = 0.08;
-/** The same of the bonds of an atom that has a charge not written or a hydrogen not listed: one bond in two conformers differs by 0.03 and less, an acid's C=O and C-OH by 0.07 and more. */
+/** The same of the bonds of an atom that has a charge not written or a hydrogen not listed: one bond in two conformers seldom differs by 0.03, an acid's C=O and C-OH by no less than some 0.07 (1.23 and 1.30, in a crystal). */
 const AS_LONG = 0.05;
 /** A bond's length tells its order where it reads as one of more than this (./ordersFromGeometry `orderFromLength`; a single bond is 1): a C-O of 1.345 angstroms and less. */
 const READS = 1.25;
@@ -231,8 +231,7 @@ function onePart(f: Written, o: Written, order: readonly number[], how: readonly
     const told = (w: Written, a: number, b: number) => (orderFromLength(w.el[a], w.el[b], long(w, a, b)) ?? 1) > READS;
     return within(AS_LONG) && bonds.every((b) => !(asked.has(b.a) || asked.has(b.b)) || (told(f, b.a, b.b) && told(o, order[b.a], order[b.b])));
   }
-  if (atoms.some((a) => how[a] === "unsaid")) return true;
-  if (atoms.some((a) => how[a] === "said")) return true;
+  if (atoms.some((a) => how[a] !== "none")) return true;
   if (bonds.length % 4 !== 2) {
     f.huckel ??= huckelBonds(f.el.length, f.bonds);
     if (!bonds.every((b) => f.huckel!.has(pairKey(b.a, b.b)))) return false;

@@ -1570,9 +1570,11 @@ need not: another program, or another drawing, lists them otherwise.
 `asFirst`) matches each entry with its compound's first
 (docs/ATOM-MAPPING.md, *One compound, its atoms in another order*) and:
 
-- an entry already in that order is passed on as it came, whichever way its
-  bonds are written: a nitro group's double bond at its other oxygen, an
-  amidinium's at its other nitrogen. At a centre whose
+- an entry already in that order is passed on as it came, also where its
+  bonds are written another way that is the same structure: a nitro group's
+  double bond at its other oxygen, an amidinium's at its other nitrogen. An
+  acid's C=O at its other oxygen is not, its O-H hydrogen listed or not: that
+  entry is in another order. At a centre whose
   neighbours change places by themselves (five neighbours, seven and more, a
   T-shaped or seesaw main-group atom) the list's own order is kept;
 - one that lists a CH2's two hydrogens, or other equivalent atoms no turning

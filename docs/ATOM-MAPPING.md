@@ -912,17 +912,35 @@ docs/STRUCTURE-STEPS.md, *Atom map*), and what the page calls for the same:
   Two ways to write a structure are one by resonance where the electrons can
   move from one to the other with every atom where it is (`writtenForms.ts`):
   a double bond more at an atom goes with a charge less, along bonds that
-  hang together, or within one system of bonds, no saturated atom between - a
+  hang together, or within one system of bonds, no saturated atom between, its
+  hydrogens listed or not - a
   carboxylate, a nitro group, an amidinium, acetylacetonate, an allyl anion, a
   cyanine, squarate. Double bonds change places round a ring, no
   charge moved, only in rings of 4n + 2 electrons - benzene, azulene -: those
   of cyclobutadiene, pentalene and cyclooctatetraene stay where they are, the
-  two forms two structures, and a double bond is never laid on a single one. A
+  two forms two structures, and none of their double bonds is laid on a single
+  one. A
   ring of ten atoms and more with no bond across it is asked for its lengths
   too. Bonds a file gives as aromatic (type 4) are double or single, as the
   other record has them. It is told by the electrons, never by a list of groups. A proton that
   has moved is another structure, and so is a charge that has moved to an atom
   no conjugation leads to.
+  Many records leave out a charge, or the hydrogen of an O-H. An O or an N that
+  lacks a bond has the one or the other, and its atoms and bonds do not say
+  which: acetate, its charge not written, and acetic acid, its O-H hydrogen not
+  listed, are one list. The bonds' lengths say it. Such a double bond may
+  be at the other end only where each bond that is written otherwise is as long
+  as the one it is laid on, to 0.05 A, and none at that end is as long as a
+  single bond. An ion's two C-O are both 1.25 to 1.27 A; an acid's are 0.07 A
+  and more apart, so its C=O stays on the C=O, an amide is not its imidic acid,
+  and 2-pyridone not 2-hydroxypyridine. Where the lengths do not say - a rough
+  geometry, a C=O as long as a C-OH - the bonds stay as they are written. An N
+  of four bonds or an O of three, and a carbon that lacks one bond where the
+  carbons' hydrogens are listed, has a charge for sure, and is asked for no
+  length. As much charge is in both, written or not: a quinone is not its
+  hydroquinone. (What nothing in the record tells is not known: an acid whose
+  O-H hydrogen is not listed and whose two C-O are both of an ion's length, as
+  a disordered crystal gives them, is taken for the ion.)
   An atom that has an atom-map number goes first to the one of the same number.
   What identity counts as no configuration - the side of an amidine's or an
   N-H imine's C=N, the hand of an ammonium N with a hydrogen - and which way
@@ -938,7 +956,9 @@ docs/STRUCTURE-STEPS.md, *Atom map*), and what the page calls for the same:
   each listed in shuffled orders, every atom checked against the one it is;
   16 molecules with double bonds, each group's side read by a sum of the
   test's own; 27 structures written in two resonance forms, and rings whose
-  double bonds do not move;
+  double bonds do not move; eleven acids and their like, two pairs of
+  tautomers, a quinone and its hydroquinone, and ions whose charge is not
+  written, each with no hydrogen listed, those on carbon alone, and all;
   32 flexible molecules, each listed in 20 orders against itself; ligands in
   15 arrangements round a centre, three to nine of them, regular and not, the
   same way; and, for 12 small molecules, every way there is counted plainly
