@@ -2204,7 +2204,8 @@ to be able to work with nothing going out at all.
   the one notice of the network that can be; the record keeps it either
   way. The
   update is checked against the updater's public key (`tauri.conf.json`)
-  before it is installed, which is as Meno quits; a development build, and
+  before it is installed, which is as Meno quits; a development build, one
+  made to be tried before a release (version 0.1.99: docs/RELEASING.md), and
   a Meno Windows started for Office, neither look nor install. On Windows
   it waits while jobs wait or run (`held`, `INSTALL_STOPS_JOBS`): the
   installer ends every process of Meno's executable, the jobs' runners
