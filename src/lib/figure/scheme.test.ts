@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FigureDrawn, FigureLetter, FigurePath, PathStep } from "./drawn";
-import { arrowsOf, endingNear, MOST_LINES, readScheme, WRITTEN_AS_WORDS, type SchemeRead } from "./scheme";
+import { endingNear } from "./near";
+import { arrowsOf, MOST_LINES, readScheme, WRITTEN_AS_WORDS, type SchemeRead } from "./scheme";
 import { shapesOf } from "./drawn";
 import { arrowMeasures, arrowPieces, type ArrowForm } from "../chem/reactionArrow";
 import { MENO } from "../chem/style";

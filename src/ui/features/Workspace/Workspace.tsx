@@ -176,6 +176,8 @@ import { runStereoItem, stereoItemFor, type StereoItem } from "./utils/stereoSho
 import { fischerCentres } from "./utils/fischer";
 import { CleanUpRefused, cleanUp, DRAWN_FLAT, failureSaid, fragmentOf, fragmentsHolding, NotDrawnAlike, partSelected, type CleanUpAsked } from "./chem/cleanUp";
 import { cleanUpRowsAt } from "./chem/cleanUpRows";
+import { askedByKey, keyCleansSet, setsSelected, structuresOfSet } from "./chem/cleanUpAsked";
+import { useCleanUpUnderWay } from "./chem/useCleanUpUnderWay";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../lib/chem/cleanUpOptions";
 import { exportKindOf, exportKinds, holdsOfDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
 import { setSavedPathOf, setSaver, setSaverAs } from "../../../lib/doc/savers";
@@ -294,7 +296,7 @@ import { useTiedSaying } from "./utils/tiedSaying";
 import { afterPaint, beforeLanding, undoEndsMaking } from "./utils/making3d";
 import { holdSteps } from "../../../lib/doc/takeSteps";
 import { Remake3D } from "./components/remake3d";
-import { closingSaid, mapAtoms, mapOffered, mapStanding, notNumberedSaid, numberingWords, reactionOf, reactionSelected, unpairedSaid } from "./chem/atomMap";
+import { closingSaid, mapAtoms, mapOffered, mapShows, mapStanding, notNumberedSaid, numberingWords, reactionOf, reactionSelected, unpairedSaid } from "./chem/atomMap";
 import { structuresOf } from "./workflow/entries";
 import { conformerPairs, conformersSaid, pageSchemes, schemeOfMap } from "./chem/structureMaps";
 import { partsOffered } from "./utils/joinedParts";
@@ -560,13 +562,15 @@ function WorkspaceContent({
   // (the role a chemistry asked of that no plugin here fills: what the line of its error offers plugins for)
   const offerRole = useRoleOffer((s) => s.role);
   const cleaningNow = useRef(false); // one clean-up at a time, keys included
+  // (one that takes over a second is said at the page's corner, with Stop)
+  const { shown: cleaningSince, begin: beginCleaning, end: endCleaning, stop: stopCleaning } = useCleanUpUnderWay();
   const runCleanUp = useCallback(
     (aroundAtom: number | Iterable<number> | null, options: CleanUpOptions = CLEAN_UP_DEFAULTS, asked: CleanUpAsked = {}) => {
       if (cleaningNow.current) return;
       cleaningNow.current = true;
       setChemError(null);
       const shown = cleanedInView(store, camRef.current, domRef.current);
-      cleanUp(store, aroundAtom, options, asked)
+      cleanUp(store, aroundAtom, options, { ...asked, stop: beginCleaning() })
         .catch((e: unknown) => {
           // (what it left as drawn, named - the rest laid out: its own words, about those structures; a structure changed under it
           //  by the chemist, nothing said; anything else, a failure)
@@ -576,10 +580,11 @@ function WorkspaceContent({
         })
         .finally(() => {
           cleaningNow.current = false;
+          endCleaning();
           shown();
         });
     },
-    [store, sayAbout, camRef, domRef],
+    [store, sayAbout, camRef, domRef, beginCleaning, endCleaning],
   );
   // *Draw flat* on some rings: a structure each of whose rings asked keeps the flat drawing it was drawn as a chair from, the structure
   // the same since, given that drawing back - one step (projections/flatAgain); of the rest, a structure that keeps no other projection
@@ -1258,7 +1263,7 @@ function WorkspaceContent({
       const { hovered, sel } = st;
       const kind = hoveredPart();
       const id = kind === "atom" ? hovered.atomId : hovered.bondId;
-      const { drawing: drawingSelected, any: selected } = selectedOf(st);
+      const { any: selected } = selectedOf(st);
       const busy = st.labelEdit.active || st.moveDrag.active || st.extend.active;
       const talk = presentIntent(e);
       // (the arrows, where none other has them - a field, a list or a menu, a gesture under way, a talk, the pages of a PDF under the
@@ -1280,9 +1285,10 @@ function WorkspaceContent({
         else presentHere();
       } else if (isCleanUpKey(e)) {
         e.preventDefault();
-        // (a structure partly selected, by its part: docs/EDITOR-2D.md, *A part selected is cleaned alone*)
-        // (a bond selected by its two atoms: utils/selection `atomsTaken`)
-        runCleanUp(drawingSelected ? atomsTaken(st.model, sel) : structureAt(kind, id), CLEAN_UP_DEFAULTS, drawingSelected ? { part: sel } : {});
+        // (a structure partly selected, by its part: docs/EDITOR-2D.md, *A part selected is cleaned alone*; a set selected, its
+        //  structures: chem/cleanUpAsked `askedByKey`)
+        const { around, asked } = askedByKey(st, structureAt(kind, id));
+        runCleanUp(around, CLEAN_UP_DEFAULTS, asked);
       } else if (isFitKey(e)) {
         e.preventDefault();
         requestFit();
@@ -1676,8 +1682,8 @@ function WorkspaceContent({
   const onJoinConformers = joinIds.length
     ? () => {
         setChemError(null);
-        // (where they are not one compound, why not, in one plain sentence - utils/asConformers `JOIN_REFUSED`)
-        void store.getState().joinAsConformers(joinIds).then((why) => why && setChemError(why));
+        // (where they are not one compound, why not, in one plain sentence - utils/asConformers `JOIN_REFUSED`; joined, any atoms put in another order)
+        void store.getState().joinAsConformers(joinIds).then((said) => said && setChemError(said));
       }
     : undefined;
   // (known since not to be one compound - a large one's constitution answered while the menu is open: asked by the menu as each answer lands)
@@ -2346,6 +2352,15 @@ function WorkspaceContent({
               </button>
             </CornerPill>
           )}
+          {active && cleaningSince != null && (
+            <CornerPill key="cleaning" said="cleaning" className="pl-3 pr-1.5 py-1">
+              <span>Cleaning up…</span>
+              <Elapsed since={cleaningSince} />
+              <button onClick={stopCleaning} className="rounded-full px-2 py-0.5 text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base">
+                Stop
+              </button>
+            </CornerPill>
+          )}
           {active && working && (
             <CornerPill
               key="working"
@@ -2492,11 +2507,8 @@ function WorkspaceContent({
         {givingOrders && (
           <OrdersCard
             key="orders"
-            onCancel={() => setGivingOrders(null)}
-            onGive={async (smiles) => {
-              await ordersFromSmiles(store, givingOrders.id, givingOrders.atom, smiles);
-              setGivingOrders(null);
-            }}
+            onDone={() => setGivingOrders(null)}
+            onGive={(smiles) => ordersFromSmiles(store, givingOrders.id, givingOrders.atom, smiles)}
           />
         )}
       </AnimatePresence>
@@ -2897,6 +2909,13 @@ function WorkspaceContent({
             // (a table it holds; molecules in 3D or structures drawn, any - on the page and off it, all read)
             return set && (set.table || holdsMolecules(st, set) || (holdsOf(st, set) === "structures" && setStructures(st, set).length)) ? () => st.readSetTable(set.id) : undefined;
           })()}
+          setCleanUp={(() => {
+            if (menu.kind !== "set" || menu.id == null) return undefined;
+            const { id } = menu;
+            const st = store.getState();
+            if (!structuresOfSet(st, id).length) return undefined;
+            return { run: () => runCleanUp(structuresOfSet(store.getState(), id)), key: keyCleansSet(st, id) };
+          })()}
           setHoldsOwn={(() => {
             if (menu.kind !== "set" || menu.id == null) return undefined;
             const st = store.getState();
@@ -3294,17 +3313,16 @@ function WorkspaceContent({
                 : {}),
             };
           })()}
-          onCleanUp={() =>
-            runCleanUp(
-              menu.selection === "here"
-                ? atomsTaken(store.getState().model, store.getState().sel)
-                : structureAt(menu.kind, menu.id),
-            )
-          }
+          onCleanUp={() => {
+            const st = store.getState();
+            // (beside the selection, what the key cleans, whole: the structures of a set selected with it too)
+            runCleanUp(menu.selection !== "here" ? structureAt(menu.kind, menu.id) : menu.kind == null ? askedByKey(st, null).around : atomsTaken(st.model, st.sel));
+          }}
           cleanUpWith={cleanUpWithAtMenu}
           keyCleansPart={(() => {
-            // (the key, with a selection, cleans each structure it holds only some of by its part)
+            // (the key, with a selection, cleans each structure it holds only some of by its part; with a set selected, the set's too)
             const { model, sel } = store.getState();
+            if (menu.kind != null && setsSelected(store.getState()).length) return true;
             if (!sel.atoms.size && !sel.bonds.size) return false;
             return fragmentsHolding(model, [...sel.atoms, ...model.bonds.filter((b) => sel.bonds.has(b.id)).map((b) => b.a)], false).some((f) => !!partSelected(model, f, sel.atoms, sel.bonds));
           })()}
@@ -3552,15 +3570,17 @@ function WorkspaceContent({
               })()),
               // (an arrow that means a reaction, with one drawn on either side: its atom map - and one made before it came to mean none, said so and taken off)
               ...((() => {
-                const sides = reactionOf(st.model, a, st.pluses);
-                if (!mapOffered(a, sides)) return {};
+                const sides = reactionOf(st.model, a, st.pluses, st.arrows);
+                const standing = mapStanding(a, st.model, sides);
+                // (a map that shows keeps its rows, whatever stands beside the arrow now)
+                if (!mapOffered(a, sides) && !mapShows(standing)) return {};
                 // (its map in its scheme - the maps that hold the same drawn atoms, numbered along them all: chem/schemeNumbers)
                 const scheme = a.atomMap ? schemeOfMap(pageSchemes(st), { arrow: a.id }) : null;
                 const numbering = scheme ? numberingWords(scheme.own) : null;
                 const sideWords = ["the reactants", "the products"] as const;
                 return {
                   atomMap: {
-                    standing: mapStanding(a, st.model),
+                    standing,
                     onRemove: () => store.getState().setAtomMap(a.id, null),
                     shown: scheme ? scheme.shown : !!a.atomMap?.shown,
                     maps: a.atomMap?.maps.length ?? 0,

@@ -3,11 +3,12 @@ import type { JobFolderFiles, KeptJobFile, UnreadJobFile } from "../../../../lib
 import { JOB_FILE_MEDIA, menoFileBytes, MOST_WORKSPACE_FILE, readMenoFile } from "../../../../lib/doc/menoFile";
 import type { KeptJob, WorkflowStep } from "../store/types";
 import { readFileSync } from "node:fs";
-import { clearableJobs, heldJobFile, heldJobSource, holdJobFilesOf, jobFilesEarlierSaid, jobsNamedBy, jobsOfStep, jobsToKeep, sendPieces, showFilesSaid, sizeAsk, takesPast, withKeptJobs, type JobsKept } from "./keptJobs";
+import { clearableJobs, heldJobFile, heldJobSource, holdJobFilesOf, jobFilesEarlierSaid, jobsNamedBy, jobsNotFoundSaid, jobsOfStep, jobsToKeep, sendPieces, showFilesSaid, sizeAsk, takesPast, withKeptJobs, type JobsKept } from "./keptJobs";
 
 const J1 = "0b6f5c1e-0000-4000-8000-000000000001";
 const J2 = "0b6f5c1e-0000-4000-8000-000000000002";
 const J3 = "0b6f5c1e-0000-4000-8000-000000000003";
+const J4 = "0b6f5c1e-0000-4000-8000-000000000004";
 const sha = (c: string) => c.repeat(64);
 
 /** A job's folder as src-tauri keptjobs.rs lists it: what it was given, what was read back, its log, and a scratch file. */
@@ -50,6 +51,14 @@ describe("what a save keeps of the steps' jobs", () => {
     ]);
     expect(kept.bytes).toBe(4268 + 4060);
     expect(kept.adds).toBe(4268 + 4060);
+  });
+
+  it("counts a job of two steps at the first of them that keeps its raw outputs: what leaving those out there makes room for", async () => {
+    const at = async (...keepRaw: boolean[]) => (await jobsToKeep(keepRaw.map((k, i) => step(i + 1, [J1], k ? {} : { keepRaw: false })), async () => here(folder("a")))).steps;
+    const all = { bytes: 60 + 200 + 4000 + 8, files: 4 };
+    expect(await at(true, true)).toEqual([{ step: 1, ...all }]);
+    expect(await at(true, false)).toEqual([{ step: 1, ...all }]);
+    expect(await at(false, true)).toEqual([{ step: 2, ...all }]);
   });
 
   it("with Don't keep raw outputs, keeps what a job was given, what was read back and its logs, and names each file left out with its size", async () => {
@@ -358,10 +367,44 @@ describe("what a save keeps of the steps' jobs", () => {
     expect(await heldJobSource(sha("7"), async () => ({ size: 10, mtime: 5 }))).toBeNull();
   });
 
-  it("keeps nothing, and says nothing, of a job neither on this computer nor kept before", async () => {
-    const kept = await jobsToKeep([step(1, [J1])], async () => null);
-    expect(kept.records.size).toBe(0);
-    expect(withKeptJobs([step(1, [J1])], kept.records)[0].ran).toEqual(step(1, [J1]).ran);
+  it("says a job neither on this computer nor kept before, by the names of the steps that have it, and that no later save says it again", async () => {
+    const steps = [step(1, [J1]), step(2, [J1]), step(3, [J2])];
+    const first = await jobsToKeep(steps, async () => null);
+    expect(first.notFound).toEqual([{ steps: ["Optimise 1", "Optimise 2"] }, { steps: ["Optimise 3"] }]);
+    expect(jobsNotFoundSaid(first.notFound)).toBe("Saved, but the files of 2 jobs of Optimise 1, Optimise 2 and Optimise 3 are not in the file: their folders were not found or could not be read.");
+    // (each with a record of no files, in the file too, and none of them taken for a file not had, or for one whose folder may go)
+    expect([...first.records]).toEqual([J1, J2].map((job) => [job, { job, files: [] }]));
+    expect([first.notHad, first.lost, clearableJobs(first)]).toEqual([0, [], []]);
+    const written = withKeptJobs(steps, first.records);
+    expect(written[0].ran!.kept).toEqual([{ job: J1, files: [] }]);
+    // (the next save of the session, and one of the workspace opened again)
+    for (const next of [await jobsToKeep(steps, async () => null, undefined, undefined, undefined, first.records), await jobsToKeep(written, async () => null)]) {
+      expect(next.notFound).toEqual([]);
+      expect(next.records).toEqual(first.records);
+    }
+    // (its folder found after all: kept as any other's)
+    const back = await jobsToKeep(steps, async (job) => (job === J1 ? here([{ name: "log.txt", sha256: sha("1"), size: 1, deflated: 1, role: "log" }]) : null), undefined, undefined, undefined, first.records);
+    expect(back.records.get(J1)).toEqual({ job: J1, files: [{ name: "log.txt", sha256: sha("1"), size: 1, role: "log" }] });
+  });
+
+  it("says a job whose folder could not be looked in as one not found, or not to be read - and nothing of one kept before", async () => {
+    const no = async () => Promise.reject(new Error("no leave to"));
+    const kept = await jobsToKeep([step(1, [J1])], no);
+    expect(jobsNotFoundSaid(kept.notFound)).toBe("Saved, but the files of 1 job of Optimise are not in the file: its folder was not found or could not be read.");
+    const opened = step(1, [J3]);
+    opened.ran!.kept = [{ job: J3, files: [{ name: "work/job.out", sha256: sha("1"), size: 3, role: "read" }] }];
+    expect((await jobsToKeep([opened], no)).notFound).toEqual([]);
+    expect(jobsNotFoundSaid([])).toBeNull();
+  });
+
+  it("names the first three steps of such jobs, and how many more there are", async () => {
+    const said = async (n: number) => jobsNotFoundSaid((await jobsToKeep(Array.from({ length: n }, (_, i) => step(i + 1, [`0b6f5c1e-0000-4000-8000-${String(i + 1).padStart(12, "0")}`])), async () => null)).notFound);
+    const of = (jobs: string, steps: string) => `Saved, but the files of ${jobs} of ${steps} are not in the file: ${jobs === "1 job" ? "its folder was" : "their folders were"} not found or could not be read.`;
+    expect(await said(1)).toBe(of("1 job", "Optimise"));
+    expect(await said(2)).toBe(of("2 jobs", "Optimise 1 and Optimise 2"));
+    expect(await said(3)).toBe(of("3 jobs", "Optimise 1, Optimise 2 and Optimise 3"));
+    expect(await said(4)).toBe(of("4 jobs", "Optimise 1, Optimise 2, Optimise 3 and 1 more"));
+    expect(await said(60)).toBe(of("60 jobs", "Optimise 1, Optimise 2, Optimise 3 and 57 more"));
   });
 
   it("writes each run's record afresh: an old one, of a file opened, is not written where this save keeps none", () => {
@@ -430,15 +473,30 @@ describe("the size warning", () => {
       bytes: 520 * MB,
       threshold: 500 * MB,
       steps: [
-        { id: 2, name: "Optimise 2", bytes: 400 * MB, files: 40 },
-        { id: 3, name: "Conformers", bytes: 90 * MB, files: 9 },
-        { id: 1, name: "Optimise 1", bytes: 20 * MB, files: 2 },
+        { ids: [2], name: "Optimise 2", bytes: 400 * MB, files: 40 },
+        { ids: [3], name: "Conformers", bytes: 90 * MB, files: 9 },
+        { ids: [1], name: "Optimise 1", bytes: 20 * MB, files: 2 },
       ],
     });
     // (the file there past it already; or under the threshold Settings says; or no job files to leave out: nothing asked)
     expect(sizeAsk(steps, jobs, 10 * MB, 600 * MB, 500)).toBeNull();
     expect(sizeAsk(steps, jobs, 10 * MB, null, 1000)).toBeNull();
     expect(sizeAsk(steps, { steps: [], adds: 0 }, 900 * MB, null, 500)).toBeNull();
+  });
+
+  it("names the steps that share a job together, with those that share another of theirs, and what they add as one: its raw outputs are left out only of them all", () => {
+    const MB = 2 ** 20;
+    const run = (jobs: string[]) => ({ at: 1, ok: true, said: "done", input: "in", kind: "optimise" as const, jobs });
+    // (1 and 4 have one job, 4 and 6 another; 5 has it too, and keeps no raw outputs already; 2 and 3 have each its own, 3 no raw outputs)
+    const steps = [step(1, [J1]), step(2, [J2]), step(3, [J3], { keepRaw: false }), step(4, [], { runs: [run([J1]), run([J4])] }), step(5, [J1], { keepRaw: false }), step(6, [J4], { kind: "conformers" })];
+    const rows = (adding: [number, number, number][]) => {
+      const added = adding.map(([id, bytes, files]) => ({ step: id, bytes: bytes * MB, files }));
+      return sizeAsk(steps, { steps: added, adds: 900 * MB }, 0, null, 500)!.steps.map((s) => [s.ids, s.name, s.bytes / MB, s.files]);
+    };
+    const shared = [[1, 4, 6], "Optimise 1, Optimise 4, Conformers", 500, 5];
+    expect(rows([[2, 400, 9], [1, 300, 3], [4, 200, 2]])).toEqual([shared, [[2], "Optimise 2", 400, 9]]);
+    // (and as many as before are named: those of one job are one of them)
+    expect(rows([[1, 300, 3], [4, 200, 2], [3, 90, 1], [2, 80, 1]])).toEqual([shared, [[3], "Optimise 3", 90, 1], [[2], "Optimise 2", 80, 1]]);
   });
 });
 

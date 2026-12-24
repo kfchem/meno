@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { butanol3d, ETHANOL_3D, testPrograms } from "../../../../testing/conversationPrograms";
 import type { RoleId } from "../../../../lib/plugins/roles";
 
-const here = vi.hoisted(() => ({ roles: [] as string[], started: [] as string[], asked: [] as string[], signals: [] as unknown[] }));
+const here = vi.hoisted(() => ({ roles: [] as string[], started: [] as string[], asked: [] as string[], signals: [] as unknown[], refuses: null as string | null }));
 vi.mock("@tauri-apps/api/core", async (actual) => ({ ...(await actual<object>()), invoke: async () => undefined }));
 vi.mock("../../../../lib/calc/catalog", async (actual) => {
   const catalog = await actual<typeof import("../../../../lib/calc/catalog")>();
@@ -32,6 +32,7 @@ vi.mock("../../../../lib/plugins/process", async (actual) => ({
         if (op === "stereoisomers") return { free: false, isomers: [{ configured: args.configured, smiles: "" }] };
         const heavy = (args.molblock as string).split("\n")[3].slice(0, 3).trim();
         const sense = (args.isomers as { centres?: { sense?: number }[] }[] | undefined)?.[0]?.centres?.[0]?.sense ?? 1;
+        if (here.refuses) throw new ChemRefusal(here.refuses);
         return { isomers: [heavy === "3" ? ETHANOL_3D : butanol3d(sense)] };
       },
     };
@@ -40,6 +41,7 @@ vi.mock("../../../../lib/plugins/process", async (actual) => ({
 }));
 
 const { NOMINAL_BOND_LENGTH: L } = await import("../../../../lib/chem/acs");
+const { ChemRefusal } = await import("../../../../lib/roles/client");
 const { noPluginSaid, useRoleOffer } = await import("../../../../lib/roles/worker");
 const { useAppSettings } = await import("../../../../lib/settings/appSettings");
 const { createWorkspaceDocument } = await import("../document");
@@ -114,6 +116,7 @@ beforeEach(() => {
   here.started.length = 0;
   here.asked.length = 0;
   here.signals.length = 0;
+  here.refuses = null;
   useRoleOffer.setState({ role: null });
 });
 
@@ -151,6 +154,33 @@ describe("a 3D structure with only a plugin that makes structures in 3D", () => 
     useRoleOffer.setState({ role: null });
     expect(await inConversation(butanol())).toEqual({ ok: false, answer: `No 3D structure could be made: ${noPluginSaid("stereoisomers")}`, molecules: 0 });
     expect(useRoleOffer.getState().role).toBe("stereoisomers");
+  });
+});
+
+describe("a 3D structure the plugin refuses", () => {
+  const WORDS = "all 50 structures made of it came out as another stereoisomer";
+
+  it("says why, on the page and in a conversation, where nothing is left open: never that a plugin for stereoisomers is needed", async () => {
+    withPlugins("conformers");
+    here.refuses = WORDS;
+    for (const model of [ETHANOL, butanol("up")]) {
+      await expect(onPage(model)).rejects.toThrow(WORDS);
+      expect(await inConversation(model)).toEqual({ ok: false, answer: expect.stringContaining(WORDS), molecules: 0 });
+    }
+    expect(new Set(here.started)).toEqual(new Set(["for-conformers"]));
+    expect(new Set(here.asked)).toEqual(new Set(["conformers"]));
+    expect(useRoleOffer.getState().role).toBeNull();
+  });
+
+  it("says why too where the drawing leaves its stereoisomers open and none of them can be made", async () => {
+    withPlugins("conformers", "stereoisomers");
+    const [block] = blocksOf(butanol(), [1, 2, 3, 4, 5]);
+    const { chem, stereo, options } = await asked3d(new AbortController().signal);
+    const made = (which: "one" | "all") => conformersOnPage(chem, stereo, block, which, options, useAppSettings.getState());
+    expect(await made("all")).toHaveLength(2);
+    here.refuses = WORDS;
+    await expect(made("all")).rejects.toThrow(WORDS);
+    await expect(made("one")).rejects.toThrow(WORDS);
   });
 });
 

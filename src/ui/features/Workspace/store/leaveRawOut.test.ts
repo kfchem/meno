@@ -37,12 +37,17 @@ describe("raw outputs left out as a save's question was answered", () => {
     const depth = doc.history().undoDepth;
     back();
     expect([left(), doc.history().undoDepth, (doc.getState().steps![0] as { name?: string }).name]).toEqual([[ids[2]], depth - 1, "made up"]);
-    // (an atom drawn)
+    // (an atom drawn: still the last step, and no Undo or Redo of it comes to a state with them left out)
+    const steps = doc.steps().back;
     back = st().leaveRawOut(ids);
     const atoms = st().model.atoms.length;
     st().addAtom(0, 0, "C");
     back();
-    expect([left(), st().model.atoms.length, doc.history().undoLabel]).toEqual([[ids[2]], atoms + 1, "keep raw outputs"]);
+    expect([left(), st().model.atoms.length, doc.steps().back]).toEqual([[ids[2]], atoms + 1, [{ label: "add atom" }, ...steps]]);
+    doc.undo();
+    expect([left(), st().model.atoms.length]).toEqual([[ids[2]], atoms]);
+    doc.redo();
+    expect([left(), st().model.atoms.length]).toEqual([[ids[2]], atoms + 1]);
     // (an atom drawn, and taken back: no Redo of it brings the choice with it)
     back = st().leaveRawOut(ids);
     st().addAtom(9, 9, "C");
@@ -57,5 +62,36 @@ describe("raw outputs left out as a save's question was answered", () => {
     const now = doc.getState();
     back();
     expect(doc.getState()).toBe(now);
+  });
+
+  it("keeps the choice the person makes of a step meanwhile, from there on", () => {
+    const { doc, st, ids, left } = workspace();
+    const back = st().leaveRawOut(ids);
+    st().addAtom(0, 0, "C");
+    // (kept again by the person, and then not: theirs)
+    st().keepRawOutputs(ids[0], true);
+    st().keepRawOutputs(ids[0], false);
+    back();
+    expect(left()).toEqual([ids[0], ids[2]]);
+    doc.undo();
+    expect(left()).toEqual([ids[2]]);
+    // (a step taken off the page meanwhile, and brought back by Undo: as the others)
+    const again = st().leaveRawOut(ids);
+    st().removeStep(ids[1]);
+    again();
+    doc.undo();
+    expect(left()).toEqual([ids[2]]);
+  });
+
+  it("leaves what was there to redo before the save there to redo", () => {
+    const { doc, st, ids } = workspace();
+    st().addAtom(0, 0, "C");
+    doc.undo();
+    const was = doc.steps();
+    const back = st().leaveRawOut(ids);
+    expect(doc.steps().forward).toEqual([]);
+    back();
+    expect(doc.steps()).toEqual(was);
+    expect(was.forward).toEqual([{ label: "add atom" }]);
   });
 });
