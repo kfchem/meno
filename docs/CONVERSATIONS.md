@@ -1504,7 +1504,8 @@ and takes the model's replies in turn (`conversation/turn`):
   calls after one message, saying which -
   or where it fails part way (a tool that throws, a reply not as one is),
   saying why: its changes so far kept to keep or discard, and it is never
-  left talking. Ended by the limit or a failure with calls of its last reply
+  left talking. It ends too where its conversation is taken away or undone.
+  Ended by the limit, a failure or its conversation gone with calls of its last reply
   unanswered, each is answered as one stopped is (*After Stop*, below), the
   one that failed too: on the card and to the model with the next message
   no call is without its answer, which would read as done. A change that

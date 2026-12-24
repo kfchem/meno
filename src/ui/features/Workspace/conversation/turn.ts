@@ -468,7 +468,12 @@ export async function runTurn(o: {
         }
         calls++;
         const now_ = conversation();
-        if (!now_) return { sent: true, stopped: "gone", ...madeSoFar() };
+        // (taken away, by an undo or by the person: none of the calls left is made, and each says so where it is brought back - kept in every
+        //  state of the page's history that holds it, those a redo goes to among them)
+        if (!now_) {
+          keep(notMade());
+          return { sent: true, stopped: "gone", ...madeSoFar() };
+        }
         // (the scope worked out anew at each moment it is asked for: a question's pick, a look's picture, are read on the page as it is then)
         const ctx: Context = {
           page: () => doc.getState(),
