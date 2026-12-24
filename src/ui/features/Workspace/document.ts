@@ -772,7 +772,8 @@ export type Relayout = {
   /**
    * Rings and chains bound to a metal atom by atom, each made one bond from
    * the metal to a new star at (`x`, `y`), its endpoints `atoms`, for the
-   * bonds `bonds` (chem/eta).
+   * bonds `bonds` (chem/eta), what an arrow or an orbital had on one of
+   * those now on it.
    */
   eta?: { metal: number; atoms: number[]; bonds: number[]; x: number; y: number }[];
   /** Which bond passes behind where two of the bonds laid out cross, from the configuration (chem/crossings `gapsLaid`); none given, those there stay. */
@@ -890,10 +891,13 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
       atoms[i] = rest;
     }
   }
+  const toRing = new Map<number, number>();
   for (const e of change.eta ?? []) {
     const star = nextId++;
     atoms.push({ id: star, x: e.x, y: e.y, r: 0.9, el: "*" });
-    bonds.push({ id: nextId++, a: e.metal, b: star, order: 1, coordination: true, endpoints: [...e.atoms], attach: "all", stereo: "none" });
+    const bond = nextId++;
+    bonds.push({ id: bond, a: e.metal, b: star, order: 1, coordination: true, endpoints: [...e.atoms], attach: "all", stereo: "none" });
+    for (const was of e.bonds) toRing.set(was, bond);
   }
   // (a valence a file states there counts the bonds as they were drawn - ferrocene's iron ten, each CH of its rings five: it goes down with
   //  them, so that the metal and every atom it binds has the H it had, none more made of the bonds fewer)
@@ -911,7 +915,10 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
   }
   if (!changed && atoms.every((a, i) => sameMark(a.unsure, doc.model.atoms[i].unsure))) return doc;
   // (an arrow with an end on what moved laid again for the new drawing: its bend and side let go, as marks are put back)
-  const relations = laidAgainWhereMoved(doc.relations, doc.model, { atoms });
+  // (one on a bond from a metal to an atom of a ring now bound by one bond: on that one)
+  const laidAgain = laidAgainWhereMoved(doc.relations, doc.model, { atoms });
+  const onRing = (e: Relation["ends"][number]) => ("bond" in e && toRing.has(e.bond) ? { bond: toRing.get(e.bond)! } : e);
+  const relations = toRing.size ? laidAgain?.map((r) => (r.ends.some((e) => onRing(e) !== e) ? { ...r, ends: r.ends.map(onRing) } : r)) : laidAgain;
   return relationsOn({ ...doc, nextId, model: { atoms, bonds }, ...(relations ? { relations } : {}) }, doc);
 }
 

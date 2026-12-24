@@ -99,7 +99,7 @@ const WAYS: readonly [string, readonly number[], (p: Page) => Promise<void> | vo
 
 afterEach(() => setConnectionMaker(() => null));
 
-const compound = (m: Model, ids: ReadonlySet<number>) => identityOfDrawn(labelsDrawnOut(partOf(m, ids))).text;
+const compound = (m: Model, ids: Set<number>) => identityOfDrawn(labelsDrawnOut(partOf(m, ids))).text;
 describe.each([
   ["no arrow on the page", false],
   ["electron-pushing arrows on the structure that has the next ids", true],

@@ -3230,9 +3230,9 @@ All hover-based, as above.
       the rest laid out round them). A label Meno cannot draw out - R, X,
       words it has no group for, NH4+ - stays as it is in every choice.
       Asked for by name, a group left drawn for an arrow, an orbital, an
-      atom map, or a colour, a number or a mark on part of it, and a label
-      an atom map keeps where every one was to be drawn out, are said in one
-      line: how many, and why.
+      atom map, or a colour, a number or a mark on part of it, and, where
+      every one was to be drawn out, a label kept for an atom map or for the
+      mark on it, are said in one line: how many, and why.
       Listed for whole structures, and for a label alone on the page that
       Meno can draw out.
     - *Chairs*: *Auto* (the key's: each sugar a chair where it is known

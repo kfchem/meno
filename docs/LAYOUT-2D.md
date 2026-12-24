@@ -2651,35 +2651,49 @@ chem/tiedTo):
   in the same structure is written; with one from the N to the N-C bond,
   the N is drawn and Boc is written on it. A bond that leaves a group
   stays where the label is written, and holds nothing: an arrow on the
-  bond from the chain to an OTBS leaves the OTBS to be written.
+  bond from the chain to an OTBS leaves the OTBS to be written. A ring
+  drawn bonded to a metal atom by atom, which Clean-up draws as one bond
+  to the ring, takes an arrow on one of those bonds over to that one
+  (document `relayout`), and it holds nothing.
 - **An orbital.** The atom one is on goes into no label, and of a bond one
   is on, no label takes in both atoms: a phenyl with a p orbital on one of
   its atoms is drawn, and the rest of its structure written as before. One
   free on the page holds nothing.
 - **An atom map that stands**, on a reaction arrow or between two
   structures without one: every atom of the drawings it was made of. A
-  label it was made of is left as it is, in every choice, for drawn out it
-  would be other atoms. A map that no longer stands - a structure of it
-  changed since - holds nothing back.
+  label it was made of stays that label, in every choice, for drawn out it
+  would be other atoms; only *Drawn out*, which asks for it, says so. A
+  map that no longer stands - a structure of it changed since, its arrow
+  crossed out - holds nothing back.
 - **What is put on part of a group**: a colour, a highlight or a number
   shown that is not one and the same on all of it, a ring filled with a
-  colour, which no label has, a mark of what was hard to read, a single
-  bond drawn bold, hashed or dashed. A group all of one look is written,
+  colour or given a circle, which no label has, a mark of what was hard to
+  read, a single bond drawn bold, hashed or dashed. The mark while it
+  stands, as the page shows it (utils/readMarks): a part changed since has
+  none; and Clean-up's own on an atom that lay on another holds nothing,
+  for the new layout answers it. A group all of one look is written,
   and its label takes it; a label drawn out gives its colour and highlight
   to the atoms and bonds it becomes (document `writtenAsLabels`,
   `expandAbbreviation`).
 
-A label on the page with any of these is written again as it was, in no
-larger one: Boc with an arrow on it, on an N, stays Boc and does not
-become NHBoc. *Drawn out* draws it out as asked, and an end on the label is
-then on the atom it is attached by.
+A label on the page with any of these goes into no larger one: Boc with an
+arrow on it, on an N, stays Boc and does not become NHBoc. It is judged as
+any other label for the rest: one the rules would not write - Ph, CO2Me or
+Me on a carbon - is drawn out by the key too, and so is every one by
+*Drawn out*; an arrow's end on the label is then on the atom it is attached
+by, and its number shown on that atom alone. So a structure numbered whole,
+with its labels drawn out, has Boc and TBS written on a numbered N and O by
+the next Clean-up, not NHBoc and OTBS: the atoms drawn out carry no number.
+But a label with a mark of what was hard to read stays that label, in every
+choice, for the mark is about its words.
 
 The key says nothing of a group left drawn: it writes a group only where
 that reads better. Asked for every group by its name, or for every label to
 be drawn out, Clean-up says how many it left and why, in one line, on the
 screen and in a conversation's answer: "2 groups were left drawn out,
-because of arrows drawn to them." (tiedTo `staySaid`). A group of which
-only one atom stays drawn - Boc written beside its N - is not counted.
+because of arrows drawn to them.", "1 label was left written, because of a
+mark on it." (tiedTo `staySaid`). A group of which only one atom stays
+drawn - Boc written beside its N - is not counted.
 
 Beside the count of a structure's atoms, the atoms and bonds its arrows,
 orbitals, filled rings and maps name are looked for in what was laid out
