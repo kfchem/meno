@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { aligned } from "./align";
 import { alignedChains, chainsOf, chainsOnto } from "./chainsOnto";
-import { superposed } from "./superpose";
+import { superposed, type Superposed } from "./superpose";
 import { bundled, entry, numbers, onHelix, walk, type V } from "./superpose.fixtures";
 
 const LETTERS = "ARNDCQEGHILKMFPSTWYV";
@@ -217,6 +217,16 @@ describe("the chains of two entries", () => {
     expect(alignedChains(strand(word(40)), strand(word(17)))).toBeNull();
     expect(alignedChains(strand(word(40)), strand(word(20)))).toMatchObject({ aligned: 40, identical: 20, numbered: true });
     expect(alignedChains(strand("CGCGAATTCGCG"), strand("CGCAAATTTGCG"))).toMatchObject({ aligned: 12, identical: 10 });
+    // (beside them two proteins that share a tag and no more: the strands are a ground, a tag is none)
+    const bound = (s: Superposed, protein: string): Superposed => {
+      const along = entry([["B", protein, helix(protein.length)]]);
+      const [one, two] = [s.biopolymer!, along.biopolymer!];
+      const biopolymer = { names: [...one.names, ...two.names], residueOf: [...one.residueOf, ...two.residueOf.map((r) => r + one.residues.length)], residues: [...one.residues, ...two.residues], structure: [...one.structure, ...two.structure] };
+      return { ...s, atoms: [...s.atoms, ...along.atoms], biopolymer };
+    };
+    const [tagged, other] = ["WYEDNACTRI", "KQNFPVELDC"].map((x) => `MGSSHHHHHHSSGLVPRGSHM${x}`);
+    expect(alignedChains(bound(strand(word(40)), tagged), bound(strand(word(5)), other))).toMatchObject({ kind: "protein", doubt: "ends" });
+    expect(alignedChains(bound(strand(word(40)), tagged), bound(strand(word(20)), other))).toMatchObject({ kind: "nucleic", identical: 20, numbered: true });
   });
 
   it("chains of repeats: every way they go on each other, one repeat along, for the fit to choose from; and where two lie as well, says so", () => {
