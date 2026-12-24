@@ -1141,7 +1141,10 @@ drawn, aromatic rings as one form.* What that means, plainly:
   ligand bonded to its metal: a 1,1'-bis(phosphino)ferrocene's is of six
   (the metal, P, C, Fe, C, P), and cyclooctadiene's or norbornadiene's two
   C=C are next to each other, so PtCl2(cod) is one structure, given or
-  not; two phosphines each on a ferrocene of its own may be across. And
+  not; two phosphines each on a ferrocene of its own may be across. A
+  drawing that sets a chelate's two ends across all the same is taken at
+  its word: Pd(dppf)2 with one dppf across itself keeps an identity of its
+  own, as Pd(dppe)2 does. And
   two donors a third holds flat - the third in a ring of five or six off
   the metal, it and its two ring neighbours trigonal, each led to its donor by trigonal atoms in a chelate ring of
   five or six - always are: a porphyrin's opposite N, terpyridine's outer
@@ -1157,7 +1160,9 @@ drawn, aromatic rings as one form.* What that means, plainly:
   one where what the metal holds tells its two ways round apart: a
   bicyclo[2.2.2]octadiene with a methyl on each C=C, both next to one
   bridgehead, on a palladium with a Cl across from one C=C and a Br across
-  from the other. A bridge of four atoms or more keeps bridgeheads in and
+  from the other; or a cage two N of which hold one zinc, with a Cl and a
+  Br on it and its own sense given. A metal elsewhere in the drawing says
+  nothing of a cage. A bridge of four atoms or more keeps bridgeheads in and
   out apart, with a metal on it as without;
 - **what identity joins** - the one list of two compounds that identity,
   for now, writes as one structure (each a known limit, to be cured):

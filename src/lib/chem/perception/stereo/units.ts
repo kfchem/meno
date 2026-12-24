@@ -633,9 +633,11 @@ function bridgesAlike(g: SymmetryInput, places: ReadonlySet<number>, classes: re
     turned.set(key(at, far), one);
     return one;
   };
-  // (a bridge with the stars that are its alone, and whether a metal it is on has its donors' arrangement given)
+  // (a bridge with the stars that are its alone, whether a metal it is on has its donors' arrangement given, and whether one has a sense of
+  //  its own given: a zinc on two N of a cage, with a Cl and a Br)
   const starred = (q: readonly number[]) => [...q, ...[...metals].filter((s) => g.atoms[s].pi?.every((a) => q.includes(a)))];
   const arranged = (q: readonly number[]) => (g.arrangements ?? []).some((x) => x.pairs.flat().some((d) => q.includes(d) || g.atoms[d].pi?.some((a) => q.includes(a))));
+  const sensed = (q: readonly number[]) => starred(q).some((a) => around[a].some((m) => metals.has(m) && configured.has(m)));
   return (at, side) => {
     const whole = bridgesOf(at, side, new Set());
     const cage = whole ?? (metals.size ? bridgesOf(at, side, metals) : null);
@@ -644,14 +646,17 @@ function bridgesAlike(g: SymmetryInput, places: ReadonlySet<number>, classes: re
     const held: ReadonlySet<number> = whole ? new Set() : metals;
     const pairs = side.flatMap((x, p) => side.slice(p + 1).flatMap((y, q) => (classes[x] === classes[y] ? [[own[p], own[p + 1 + q]]] : [])));
     // (alike as wholes; or by themselves, each held by the same metals, which stay where they are with all else on them - unless which
-    //  of a metal's donors are across from each other is given, which the exchange can change: that is for the whole structure to say)
+    //  of a metal's donors are across from each other is given, or its sense, which the exchange can change: that is for the whole
+    //  structure to say)
     const alike = ([p, q]: number[][]) => {
-      if (!whole && arranged(p)) return false;
+      if (!whole && (arranged(p) || sensed(p))) return false;
       const t = text(starred(p), at, far, held);
       return t != null && t === text(starred(q), at, far, held);
     };
     if (pairs.some(alike)) return true;
-    return metals.size > 0 && pairs.length > 0 && oneEitherWay(at, side, far, own);
+    // (asked only where a metal is on one of the bridges: a metal elsewhere in the drawing says nothing of the cage)
+    const onMetal = own.some((q) => q.some((a) => metals.has(a) || around[a].some((m) => metals.has(m))));
+    return onMetal && pairs.length > 0 && oneEitherWay(at, side, far, own);
   };
 }
 

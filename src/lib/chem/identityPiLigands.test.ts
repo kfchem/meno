@@ -71,14 +71,15 @@ class Made {
   }
   /**
    * Two CHs joined by three bridges, each a row of atoms: "d" a CH of a C=C, its double bond to the next "d"; "m" the same with a methyl;
-   * "2" a CH2; "O". `sense`: the configurations of the two CHs, the bridges in one order at both. The bridges' atoms.
+   * "2" a CH2; "O"; "N"; "f" a CHF. `sense`: the configurations of the two CHs, the bridges in one order at both. The bridges' atoms.
    */
   cage(bridges: readonly string[], sense?: readonly [1 | -1, 1 | -1]): number[][] {
     const heads = [this.atom("C", 1), this.atom("C", 1)];
     const rows = bridges.map((kinds) => {
-      const row = [...kinds].map((k) => (k === "O" ? this.atom("O") : this.atom("C", k === "2" ? 2 : k === "m" ? 0 : 1)));
+      const row = [...kinds].map((k) => (k === "O" || k === "N" ? this.atom(k) : this.atom("C", k === "2" ? 2 : k === "m" ? 0 : 1)));
       row.forEach((x, k) => k && this.bond(row[k - 1], x, k % 2 && kinds[k] !== "2" ? 2 : 1));
       row.forEach((x, k) => kinds[k] === "m" && this.on(x, "C", 3));
+      row.forEach((x, k) => kinds[k] === "f" && this.on(x, "F"));
       this.bond(heads[0], row[0]);
       this.bond(heads[1], row[row.length - 1]);
       return row;
@@ -194,6 +195,61 @@ describe("a cage held by a metal", () => {
     ["norbornadiene with a metal on each C=C", ["dd", "dd", "2"], (k, rows) => rows.slice(0, 2).forEach((r) => { const m = k.atom("Fe"); k.star(m, r); k.carbonyls(m, 4); })],
   ])("%s has no sense: one compound, a sense given at its CHs or not", (_name, bridges, metals) => {
     known(SENSES.map((sense) => ["one", (k: Made) => metals(k, k.cage(bridges, sense))]));
+  }, measured(10_000));
+
+  it("norbornadiene on PdClBr, a C=C across from the Cl and one from the Br: one compound, a sense given at its CHs or not", () => {
+    known(
+      SENSES.flatMap((sense) =>
+        [0, 1].map((turned) => [
+          "one",
+          (k: Made) => {
+            const [p, q] = k.cage(["dd", "dd", "2"], sense);
+            const pd = k.atom("Pd");
+            const [a, b] = [k.star(pd, p), k.star(pd, q)];
+            const [cl, br] = [k.on(pd, "Cl"), k.on(pd, "Br")];
+            k.across(pd, ...((turned ? [[a, br], [b, cl]] : [[a, cl], [b, br]]) as [number, number][]));
+          },
+        ]),
+      ),
+    );
+  }, measured(10_000));
+
+  it("two N of a bicyclo[2.2.2]octane on one zinc: with a Cl and a Br on it, two hands, and a third compound where the cage's is not said; with two Cl, one, said or not", () => {
+    const complex = (sense: readonly [1 | -1, 1 | -1] | undefined, second: string, volume?: 1 | -1) => (k: Made) => {
+      const [p, q] = k.cage(["N2", "N2", "22"], sense);
+      const zn = k.atom("Zn");
+      for (const n of [p[0], q[0]]) k.bond(n, zn);
+      const [x, y] = [k.on(zn, "Cl"), k.on(zn, second)];
+      if (volume) k.atoms[zn].tetra = { neighbours: [p[0], q[0], x, y], volume };
+    };
+    known([
+      ["one hand", complex([1, -1], "Br", 1)],
+      ["one hand", complex([-1, 1], "Br", -1)],
+      ["the other", complex([1, -1], "Br", -1)],
+      ["the other", complex([-1, 1], "Br", 1)],
+      ["not said which", complex(undefined, "Br", 1)],
+      ["not said which", complex(undefined, "Br", -1)],
+      ...SENSES.map((sense) => ["two Cl", complex(sense, "Cl")] as const),
+    ]);
+  }, measured(10_000));
+
+  it("bicyclo[1.1.1]pentane of three CHF beside zinc chloride: two F one way round and one the other are one compound, the third said or not, and all one way another", () => {
+    const beside = (...volumes: (1 | -1 | undefined)[]) => (k: Made) => {
+      const rows = k.cage(["f", "f", "f"]);
+      rows.forEach(([c], j) => {
+        const f = k.bonds.find((b) => b.a === c && k.atoms[b.b].el === "F")!.b;
+        if (volumes[j]) k.atoms[c].tetra = { neighbours: [0, 1, f, -1], volume: volumes[j] };
+      });
+      const zn = k.atom("Zn");
+      for (let j = 0; j < 2; j++) k.on(zn, "Cl");
+    };
+    known([
+      ["two and one", beside(-1, 1, undefined)],
+      ["two and one", beside(-1, 1, 1)],
+      ["two and one", beside(-1, 1, -1)],
+      ["all one way", beside(1, 1, 1)],
+      ["all one way", beside(-1, -1, -1)],
+    ]);
   }, measured(10_000));
 
   it("bicyclo[4.4.1]undecatetraene with a CpCo on each diene: its two CHs both out, or one of them in, are two compounds", () => {
