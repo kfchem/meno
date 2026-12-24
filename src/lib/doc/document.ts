@@ -177,6 +177,8 @@ export interface DocumentStore<T> {
    * is taken back.
    */
   takeBackTo(depth: number, state: T): boolean;
+  /** The key of the gesture the step on top is (`EditMeta.coalesceKey`): undefined where it is none's. */
+  gestureOnTop(): string | undefined;
   /**
    * The state an undo (or a redo) would come to, without coming to it - or,
    * given a number, the state `travel` of it would: none where there are not
@@ -467,6 +469,8 @@ export function createDocument<T>(
       notify();
       return true;
     },
+
+    gestureOnTop: () => (past.length ? present.coalesceKey : undefined),
 
     peek(to) {
       const n = to === "undo" ? -1 : to === "redo" ? 1 : Math.trunc(to);
