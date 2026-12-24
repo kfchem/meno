@@ -1621,7 +1621,11 @@ it where it lies out of view.
   meet none, do not count, nor a line shorter than its letters are tall,
   nor one more than six times as long as its labels' letters would have a
   bond (the capitals by a line's end; a caption's letters, set larger or
-  smaller, are not taken, unless no letter lies by a line's end). The
+  smaller, are not taken, unless no letter lies by a line's end). Where no
+  line meets another and no wedge is drawn - a molecule with every atom
+  written, each bond cut short at both ends - the lines are measured on to
+  the middles of the letters they end at, but not where a number alone
+  stands by a line's end, a chart's by its tick. The
   small filled pieces that round off a joint are no wedges and do not
   count (`jointPieces`): each lies where two lines end, is at most twice as
   long as those are wide and as it is wide itself (a sliver, as at a corner
@@ -1956,12 +1960,12 @@ it where it lies out of view.
   cut comes before the number rule: Me7OH is Me7 and OH. A number set smaller than the
   label's letters, after the first of them, is an atom's number - the small
   atom numbers a drawing sets by its atoms ("Me" and its 7) - and no part of
-  the label (2026-11-13), by these rules: an atom's number stands at the END of its label - a small digit with a letter of the label after it is never one (inside a label it is a count, or the mass number of the letter after it: CO2Me, NH4Cl, O13CH3), each run judged on its own, primes after it no letters. (1) After the name of a point of
+  the label (2026-11-13), by these rules: an atom's number stands at the END of its label - a small digit with a letter of the label after it is never one (inside a label it is a count, or the mass number of the letter after it: CO2Me, NH4Cl, an OCH3 with a 13 set high before its C), each run judged on its own, primes after it no letters. (1) After the name of a point of
   variability the number stays, high or level: the name is the unit just
   before the digit, not the whole label (R1, X1, Ar1, Het1, OR2, NR1R2,
   CO2R1, OAr1; the names are `VARIABLE_NAMES`, lib/chem/abbreviations, after
   Brecher 2008, GR-9.1 and 9.2, with Meno's own class symbols; B and P stay
-  elements, so B1 and P1 lose their number - a stated limit). (2) A digit
+  elements, so B1 and P1 lose their number - a stated limit: with one bond or two the atom's missing hydrogens are said). (2) A digit
   set clearly high - a quarter of the letter size or more - with no charge's
   sign after it, is an atom's number: a count is never set high. (3) A digit
   set about level or a little low cannot be told by its place, for a
@@ -1970,8 +1974,22 @@ it where it lies out of view.
   O14, Me7, C7, N1 and H3 lose theirs; CH2Cl2, K2CO3, Et3N, N3 and CO2Me
   keep theirs), and the atom says so - a level number's place cannot tell a count
   from an atom's number - while one clearly high needs no mark. A level number
-  that also reads as a count stays (N3, O3, Me2: a stated limit; CH3 and a
-  level 7 after it are one run, CH37). An N2 or N2+ is read by its bonds, never by its letters (IUPAC, glossary of class names, 1995): N2 at the end of ONE double bond to a carbon is a diazo group, =N+=N-, and N2+ at the end of ONE single bond to a carbon a diazonium group, N+ triply bonded to an N - each written out as its atoms (`diazoRead`, lib/figure/structure), so that files and 3D have them; any other N2 - on two bonds or more, on one single bond uncharged - stays unread and marked, as a label is that is not read: a word N2 may land on the atom beneath it, and that atom is a carbon, left as drawn. O2 at a bond's end has no one meaning (a peroxyl radical, dioxygen on a metal, two oxo groups written short) and stays unread and marked; SO2, CO2 and NO2 are as they were, and an N2 with no bond is a word of the conditions, no atom. A label that is a variable's name and an element's symbol too is read by Meno's own rule (docs/CTFILE.md): an Ar with a bond is an aryl group's, the atom unmarked and written to a MOL file as a star atom with its alias, never as argon; a Y with one bond is a variable's, as X and Z are, and the atom says it was taken so and not as yttrium (a label cannot tell them); a Y with two bonds or more, or a charge, is yttrium. A charge drawn in a small circle - a "+" or a "-" in a ring,
+  that also reads as a count stays (N3, O3, Me2: a stated limit. An N with one bond has hydrogens, which its label writes, so an N3 there is an
+  azide; O3 and Me2 are whole molecules, and one with a bond to it, to no metal, says that what is bonded there is not read). A CH3 and a level 7
+  after it are a methyl and its number: one atom holds no ten hydrogens. Deuterium and mass numbers: a D alone on one bond is hydrogen of mass 2, as
+  a 2H with its 2 set high is; one on two bonds or more is not read, and one past the end of a bond drawn its full length, longer than those cut short at other labels, where a letter
+  that names a part of the figure may stand by a methyl, says so. A label of one atom that writes D among its hydrogens (CD2, CHD, D2C, ND) is that atom, each D an atom of its own
+  bonded to it, set in the widest room its bonds leave (`deuteriumRead`, lib/figure/structure); a group's label with D (CD3, OD, ND2, OCD3) stays the
+  group (docs/CTFILE.md); C6D5 and T are not read, and marked. A mass number is its atom's, written before the symbol (13CH3) or between its hydrogens
+  and the symbol, as on a bond's left. Inside a label it is never let run into a count: a 2 set high before an H is a D (OD, not the O2H of a
+  hydroperoxide), and says that it may be the number of the atom before it, for nothing tells the two apart; any other keeps its digits high, and a
+  label with one that is no single atom's (a cyano group's 15N) is not read, and marked. A number no isotope of the atom has (lib/chem/isotopes) is left
+  out and said; one that an isotope has but few compounds are labelled with - C, N, O, B, F and H, the masses `LABELLED` does not list - is kept and
+  says that it may be the atom's own number. An atom's number that is also a common mass, a 13 high before a C or a 15 before an N, cannot be told from
+  one: a stated limit. Two labels set close share a line of small digits (`massesToTheirLetters`): the digits at the first one's end are the second
+  one's mass number where they stand high before its first letter and nearer to it, and its element has an isotope of that mass; as near to both, the
+  first says that it may be the other's; digits low before a label's first letter are no part of it, and go to the one under it in the same way (a 13CH2
+  right under an HO). An N2 or N2+ is read by its bonds, never by its letters (IUPAC, glossary of class names, 1995): N2 at the end of ONE double bond to a carbon is a diazo group, =N+=N-, and N2+ at the end of ONE single bond to a carbon a diazonium group, N+ triply bonded to an N - each written out as its atoms (`diazoRead`, lib/figure/structure), so that files and 3D have them; any other N2 - on two bonds or more, on one single bond uncharged - stays unread and marked, as a label is that is not read: a word N2 may land on the atom beneath it, and that atom is a carbon, left as drawn. O2 at a bond's end has no one meaning (a peroxyl radical, dioxygen on a metal, two oxo groups written short) and stays unread and marked; SO2, CO2 and NO2 are as they were, and an N2 with no bond is a word of the conditions, no atom. A label that is a variable's name and an element's symbol too is read by Meno's own rule (docs/CTFILE.md): an Ar with a bond is an aryl group's, the atom unmarked and written to a MOL file as a star atom with its alias, never as argon; a Y with one bond is a variable's, as X and Z are, and the atom says it was taken so and not as yttrium (a label cannot tell them); a Y with two bonds or more, or a charge, is yttrium. A charge drawn in a small circle - a "+" or a "-" in a ring,
   as Meno draws one and as many papers do - is the charge of the atom it is
   by, however the page is turned and where a box drawn across it cuts some
   of its ring off; never a bond, nor a scheme's "+". Its ring may be drawn
@@ -3165,10 +3183,9 @@ drawn beside its figure and tied to it.
 - **Annotating a PDF** (highlights, notes on its pages). Notes go on the
   page beside it instead.
 - **Opening a PDF from the web**, by its address or its DOI.
-- **A repeat unit's count read** (2026-11-05): a unit in brackets,
-  counted, is marked as not read (*A figure read*, *Marked as unsure*),
-  never expanded. Reading it - the unit written out as many times as its
-  count says, or a polymer's held as one - comes after.
+- **A polymer's repeat unit read** from a figure, its count an n: it is
+  marked as not read (*A figure read*, *Marked as unsure*). One counted
+  with a whole number is read, written out so many times.
 
 ## Questions
 

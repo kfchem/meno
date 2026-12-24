@@ -13,6 +13,7 @@ import { withCurves, withoutCharts } from "./charts";
 import { endingNear } from "./near";
 import { bandsOf, withRounds } from "./rounds";
 import { ELEMENTS } from "../chem/elements";
+import { isotopeMass } from "../chem/isotopes";
 import { abbreviationStructure, VARIABLE_NAMES } from "../chem/abbreviations";
 import { narrowestBox, shapesOf, type Blob, type Box, type Curve, type FigureDrawn, type FigureLetter, type Point, type Shapes, type Stroke, type Wedge } from "./drawn";
 
@@ -29,6 +30,8 @@ export type ReadAtom = {
   /** Read as an element, with its charge, rather than a label as drawn: as a picture's reader gives it. */
   el?: string;
   charge?: number;
+  /** Its mass number, where `el` says its element: a D written out of a label (lib/figure/structure `deuteriumRead`). */
+  isotope?: number;
   /** A charge drawn by it in a ring (lib/figure/charges), beside what its label says. */
   marked?: number;
   /** A radical's dots drawn by it: one, or two for a pair. */
@@ -666,6 +669,15 @@ export type LabelReads = (label: string) => boolean;
 /** How far a letter is raised, in the label's letter size, at the least, to be set high - a charge, a mass number, an atom's number: labelText's own constant. */
 const HIGH = 0.25;
 
+/** The digits set high, 0 to 9: a mass number inside a label as it is typed. */
+export const SUPERSCRIPTS = "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079";
+
+/** What an atom says whose D was read from a 2 set high after another letter. */
+export const HEAVY_OR_NUMBER = "The small 2 set high before its H is read as deuterium's mass number: it may be the number of the atom before it.";
+
+/** What a D says whose bond is drawn its full length and stops short of it, as one to a carbon with a letter beside it is. */
+export const D_PAST_BOND = "Its bond is drawn its full length and ends before it: read as deuterium, it may be a letter beside a carbon.";
+
 /** A run of small digits beside a label that may be an atom's number: its places in `w.letters`, and whether it is set clearly high. */
 type Run = { from: number; to: number; high: boolean };
 
@@ -723,27 +735,33 @@ function runsOf(w: Word, base: number): Run[] {
  * with it and reads without it (`reads`: no reader given, none is taken for
  * a locant - a count is kept); `taken` says the label was cut so, for the
  * atom to be marked - a place cannot tell a count from an atom's number.
+ * A mass number inside a label is never let run into a count (`massesOf`):
+ * a 2 before an H is written D, as deuterium is typed (OD, not the
+ * O2H of a hydroperoxide), any other keeps its digits set high; `heavy`
+ * says a D was read from a 2 after another letter, where it may as well be
+ * that atom's number.
  */
-export function labelParts(w: Word, reads: LabelReads = () => true): { text: string; taken: boolean } {
+export function labelParts(w: Word, reads: LabelReads = () => true): { text: string; taken: boolean; heavy?: true } {
   const main = w.letters.filter((l) => l.size >= 0.85 * w.size);
   const base = main.length ? main.map((l) => l.at?.[1] ?? l.box[3]).sort((a, b) => a - b)[Math.floor(main.length / 2)] : 0;
   const left = new Set<number>();
   const runs = runsOf(w, base);
   const places = (r: Run) => Array.from({ length: r.to - r.from + 1 }, (_, k) => r.from + k);
   for (const r of runs) if (r.high) for (const k of places(r)) left.add(k);
-  // (the others one at a time, as the label stands)
+  // (the others one at a time, as the label stands; one atom holds no ten hydrogens: the 7 of a CH3 numbered 7 is no part of its count, CH37)
+  const stands = (t: string) => reads(t) && !/^[A-Z][a-z]?H\d{2,}$/.test(t);
   let taken = false;
   for (const r of runs) {
     if (r.high) continue;
     const without = new Set([...left, ...places(r)]);
     // (an N2 or N2+ is read by its bonds, not by its letters or its place: a diazo or diazonium group where they say so, else an N and its number - `diazoRead`, ./structure)
     if (/^N2\+?$/.test(typed(w, base, left))) continue;
-    if (!reads(typed(w, base, left)) && reads(typed(w, base, without))) {
+    if (!stands(typed(w, base, left)) && stands(typed(w, base, without))) {
       for (const k of places(r)) left.add(k);
       taken = true;
     }
   }
-  return { text: typed(w, base, left), taken };
+  return { text: typed(w, base, left), taken, ...(massesOf(w, base, left).some((m) => m.deuterium && !m.first) ? { heavy: true as const } : {}) };
 }
 
 /** A word as a label is typed (`labelParts`). */
@@ -751,12 +769,50 @@ export function labelText(w: Word, reads: LabelReads = () => true): string {
   return labelParts(w, reads).text;
 }
 
+/** A mass number set high in a label: its digits' places in `w.letters`, whether it is a 2 before an H, and whether it comes before the label's first letter. */
+type Mass = { from: number; to: number; deuterium: boolean; first: boolean };
+
+/**
+ * The mass numbers of a label, those at `left` out: a run of small digits set clearly high with a letter of the label's own size, or a bracket,
+ * right after it. Not a variable's number (the 1 of an R1O), nor one with a charge's small sign after it (Ca2+).
+ */
+function massesOf(w: Word, base: number, left: ReadonlySet<number>): Mass[] {
+  const small = (l: FigureLetter) => l.size < 0.85 * w.size;
+  const digit = (k: number) => {
+    const l = w.letters[k];
+    return !!l && !left.has(k) && small(l) && /^\d$/.test(l.c) && (l.at?.[1] ?? l.box[3]) < base - HIGH * w.size;
+  };
+  const out: Mass[] = [];
+  for (let i = 0; i < w.letters.length; i++) {
+    if (!digit(i)) continue;
+    let j = i;
+    while (digit(j + 1)) j++;
+    const next = w.letters[j + 1];
+    const before = w.letters.slice(0, i).filter((l) => !small(l)).map((l) => l.c).join("");
+    const name = /[A-Z][a-z]*$/.exec(before.replace(/['\u2032\u2033]+$/, ""))?.[0];
+    if (next && !small(next) && !(name && VARIABLE_NAMES.has(name))) {
+      const alone = !/[a-z]/.test(w.letters[j + 2]?.c ?? "");
+      out.push({ from: i, to: j, deuterium: i === j && w.letters[i].c === "2" && next.c === "H" && alone, first: !/[A-Za-z]/.test(before) });
+    }
+    i = j;
+  }
+  return out;
+}
+
 /** A word's letters as a label is typed, those at `left` out (`labelText`). */
 function typed(w: Word, base: number, left: ReadonlySet<number>): string {
   let lead = true;
+  const masses = massesOf(w, base, left);
   return w.letters
     .map((l, k) => {
       if (left.has(k)) return "";
+      // (a mass number: a 2 and its H are the D typed for them; one inside the label set high still, never a count)
+      const mass = masses.find((m) => k >= m.from && k <= m.to + (m.deuterium ? 1 : 0));
+      if (mass?.deuterium) {
+        lead = false;
+        return k === mass.from ? "D" : "";
+      }
+      if (mass && !mass.first) return SUPERSCRIPTS[Number(l.c)];
       // (a letter the PDF gives no character for - a control code - drawn flat, more than twice as wide as tall, is a minus: a
       // hyphen printed so by WebKit)
       const code = l.c.length === 1 ? l.c.charCodeAt(0) : -1;
@@ -775,6 +831,80 @@ function typed(w: Word, base: number, left: ReadonlySet<number>): string {
     .replace(/\^/g, "");
 }
 
+/** What two labels say with small digits set as close to the one as to the other. */
+export const MASS_OR_NUMBER = "The small number beside it stands as close to the next label: it may be that atom's mass number.";
+
+/**
+ * Two labels set close, the second with its mass number - the 13C and the 15N of a labelled amide - share a line of small digits: those at the
+ * first one's end are the second's where they stand clearly high before its first letter, nearer to it than to the letter before them, and
+ * its element has an isotope of that mass. Not a count the first one reads with (CH2 beside an H). As near to both, the first with no mass
+ * number of its own: left as they are, and said. Digits that stand low before a label's first letter are no part of it (`labelParts`): the
+ * other's, where they stand so before its first letter - a 13CH2 right under an HO.
+ */
+function massesToTheirLetters(words: Word[], reads: LabelReads): void {
+  const [left, right] = [(l: FigureLetter) => l.loose?.[0] ?? l.box[0], (l: FigureLetter) => l.loose?.[2] ?? l.box[2]];
+  const line = (l: FigureLetter) => l.at?.[1] ?? l.box[3];
+  const joined = new Set<Word>();
+  // (a run of digits whose first ones stand right under the first label's last letter is two words, each a part of it: a 13C under an OH)
+  const before = (l: FigureLetter) =>
+    words.find((v) => {
+      const m = v.letters[v.letters.length - 1];
+      return !joined.has(v) && v.letters.every((d) => /^\d$/.test(d.c)) && m.size > 0.9 * l.size && m.size < 1.1 * l.size && Math.abs(line(m) - line(l)) < 0.1 * l.size && Math.abs(left(l) - right(m)) < 0.15 * l.size;
+    });
+  // (the label whose first letter these digits stand high before, and whether its element has an isotope of that mass)
+  const next = (last: FigureLetter, i: number) =>
+    words.findIndex((v, j) => {
+      const l = v.letters[0];
+      const raised = line(l) - line(last);
+      return j !== i && /[A-Z]/.test(l.c) && l.size > last.size / 0.85 && Math.abs(left(l) - right(last)) < 0.15 * l.size && raised > HIGH * l.size && raised < 0.8 * l.size;
+    });
+  const isotope = (k: number, digits: readonly FigureLetter[]) =>
+    isotopeMass(/^[A-Z][a-z]?/.exec(words[k].letters.map((l) => l.c).join(""))?.[0] ?? "", Number(digits.map((l) => l.c).join(""))) != null;
+  const give = (i: number, rest: FigureLetter[], k: number, digits: readonly FigureLetter[]) => {
+    const [w, v] = [words[i], words[k]];
+    words[i] = { ...w, letters: rest, box: boxOfBoxes(rest.map((l) => l.box)), size: Math.max(...rest.map((l) => l.size)) };
+    words[k] = { ...v, letters: [...digits, ...v.letters], box: boxOfBoxes([...digits, ...v.letters].map((l) => l.box)) };
+  };
+  words.forEach((w, i) => {
+    const to = w.letters.findIndex((l) => !(/^\d$/.test(l.c) && l.size < 0.85 * w.size));
+    if (to < 1 || to > 3) return;
+    const digits = w.letters.slice(0, to);
+    const k = next(digits[to - 1], i);
+    if (k >= 0 && isotope(k, digits)) give(i, w.letters.slice(to), k, digits);
+  });
+  words.forEach((w, i) => {
+    let from = w.letters.length;
+    while (from > 0 && /^\d$/.test(w.letters[from - 1].c) && w.letters[from - 1].size < 0.85 * w.size) from--;
+    const digits = w.letters.slice(from);
+    if (!from || !digits.length) return;
+    const more = before(digits[0]);
+    if (more) digits.unshift(...more.letters);
+    if (digits.length > 3) return;
+    const [first, last] = [digits[0], digits[digits.length - 1]];
+    const k = next(last, i);
+    if (k < 0) return;
+    const rest = w.letters.slice(0, from);
+    const own = Math.max(...rest.map((l) => l.size));
+    const low = line(first) - line(rest[rest.length - 1]) > -HIGH * own;
+    // (a count the first label reads with, every digit of it: of an HO's "13" the 1 alone would be left out, and an OH3 read)
+    const written = labelText(w, reads);
+    const kept = !more && written.replace(/\D/g, "").length >= w.letters.filter((l) => /\d/.test(l.c)).length;
+    if (!isotope(k, digits) || (low && kept && reads(written))) return;
+    const [toNext, toLast] = [Math.abs(left(words[k].letters[0]) - right(last)), Math.abs(left(first) - right(rest[rest.length - 1]))];
+    const nearer = toLast - toNext;
+    // (as near to both: the second one's where the first has a mass number of its own before its letter, the 13C of a 13C beside a 15N)
+    const symbol = rest.map((l) => /[A-Z]/.test(l.c)).lastIndexOf(true);
+    const massed = symbol > 0 && /\d/.test(rest[symbol - 1].c) && line(rest[symbol]) - line(rest[symbol - 1]) > HIGH * own;
+    if (nearer < (massed ? -0.03 : 0.03) * own) {
+      if (nearer > -0.03 * own) words[i] = { ...w, cut: MASS_OR_NUMBER };
+      return;
+    }
+    give(i, rest, k, digits);
+    if (more) joined.add(more);
+  });
+  if (joined.size) words.splice(0, words.length, ...words.filter((w) => !joined.has(w)));
+}
+
 function boxOfBoxes(bs: readonly Box[]): Box {
   return bs.reduce((p, b) => [Math.min(p[0], b[0]), Math.min(p[1], b[1]), Math.max(p[2], b[2]), Math.max(p[3], b[3])]);
 }
@@ -785,8 +915,8 @@ function boxOfBoxes(bs: readonly Box[]): Box {
  * next likeliest; unsure where one of them matched its letter weakly.
  */
 function labelOf(w: Word, reads: LabelReads = () => true): Pick<ReadAtom, "label" | "alts" | "unsure"> {
-  const { text: label, taken } = labelParts(w, reads);
-  const said = w.cut ? [w.cut] : [];
+  const { text: label, taken, heavy } = labelParts(w, reads);
+  const said = [...(w.cut ? [w.cut] : []), ...(heavy ? [HEAVY_OR_NUMBER] : [])];
   // (a level number cut from the end of the label: its place cannot tell a count from an atom's number, so the atom says so)
   const cut = [...said, ...(taken ? [`A small number by it was taken as the atom's number, not a count: read as "${label}".`] : [])];
   const shaped = w.letters.filter((l): l is ShapeLetter => "sure" in l);
@@ -1046,16 +1176,20 @@ export function figureBond(shapes: Shapes, letters: readonly FigureLetter[]): nu
     const whole = bondLength(corners.filter((l) => l > found && l <= Math.min(most, CUT_MOST * found)));
     if (corners.filter((l) => Math.abs(l - whole) <= whole / 8).length >= 2) found = Math.max(found, whole);
   }
-  if (found) return found;
-  // (every line drawn short of a label at either end - a metal's bonds, Pt to N and Cl: each measured on to the middles of the letters it is cut short of)
+  if (found && (joined.length || shapes.wedges.length)) return found;
+  // (every line drawn short of a label at either end - a metal's bonds, Pt to N and Cl, or a small molecule's with every atom written: no line meets
+  // another, and each is measured on to the middles of the letters it is cut short of)
   const by = (p: Point) => {
     const near = letters.filter((l) => /[A-Za-z]/.test(l.c) && fromBox(p, l.box) < 0.5 * l.size);
     return near.length ? Math.min(...near.map((l) => dist(p, centre(l.box)))) : 0;
   };
-  return bondLength(
+  // (a number alone by a line's end is no label - a chart's, by its tick: what the lines measure holds)
+  if (found && wordsOf(letters).some((w) => !w.letters.some((l) => /[A-Za-z]/.test(l.c)) && ends.some((p) => fromBox(p, w.box) < w.size))) return found;
+  const toLetters = bondLength(
     shapes.strokes.map((s) => len(s) + by(s.a) + by(s.b)).filter((l) => l <= most),
     least,
   );
+  return Math.max(found, toLetters);
 }
 
 /**
@@ -1635,9 +1769,10 @@ function readOnce(given: FigureDrawn, reads: (label: string) => boolean, known: 
       if (!/[A-Z]/.test(w.letters[j].c)) continue;
       const [p, q] = [pieceOf(w.letters.slice(0, j)), pieceOf(w.letters.slice(j))];
       const [tp, tq] = [labelText(p, reads), labelText(q, reads)];
-      // (a group's name and an atom's label, each read on its own: neither a lone H, a charge, nor a number)
+      // (a group's name and an atom's label, each read on its own: neither hydrogens alone, some of them D or none - the D2 of a CD2 - a charge, nor a number)
       const group = (t: string) => abbreviationStructure(t) != null;
-      if (!reads(tp) || !reads(tq) || tp === "H" || tq === "H" || group(tp) === group(tq)) continue;
+      const hydrogens = (t: string) => /^(?:[HD]\d*)+$/.test(t);
+      if (!reads(tp) || !reads(tq) || hydrogens(tp) || hydrogens(tq) || group(tp) === group(tq)) continue;
       // (each bond end that comes to the word is counted for the one piece it is nearer, and the cut needs one end for each: a single end reaching both is
       // no cut - OPMB, OAc, OMe on their one bond - and a piece left with no bond of its own would be no atom)
       const mine = freeEnds.filter((e) => reaches(e.p, e.out, p.box, bond) || reaches(e.p, e.out, q.box, bond));
@@ -1665,6 +1800,7 @@ function readOnce(given: FigureDrawn, reads: (label: string) => boolean, known: 
     const [p, q] = [wordFrom(w.letters.slice(0, k + 1)), wordFrom(w.letters.slice(k + 1))];
     if (reads(labelText(p, reads)) && reads(labelText(q, reads))) words.splice(i, 1, p, q);
   }
+  massesToTheirLetters(words, reads);
   // (an H set right over or under an element's letter - an NH with its H stacked, as Meno sets one between two bonds - is
   // that label's: one word, NH, a bond to either part its atom's)
   for (let i = words.length - 1; i >= 0; i--) {
@@ -1672,8 +1808,9 @@ function readOnce(given: FigureDrawn, reads: (label: string) => boolean, known: 
     if (!/^H\d?$/.test(labelText(h, reads))) continue;
     const hc = centre(h.box);
     const k = words.findIndex((w, j) => {
-      if (j === i || !/^[NOSP]$/.test(labelText(w, reads))) return false;
-      const c = centre(w.box);
+      // (its mass number before it, or none: 15N)
+      if (j === i || !/^\d{0,3}[NOSP]$/.test(labelText(w, reads))) return false;
+      const c = centre((w.letters.find((l) => /[A-Z]/.test(l.c)) ?? w).box);
       const gap = Math.max(w.box[1] - h.box[3], h.box[1] - w.box[3]);
       return Math.abs(c.x - hc.x) < 0.3 * w.size && gap > -0.1 * w.size && gap < 0.3 * w.size;
     });
@@ -2007,6 +2144,11 @@ function readOnce(given: FigureDrawn, reads: (label: string) => boolean, known: 
         atomOfWord.set(k, atoms.length);
         const read = labelOf(words[k], reads);
         const said = overFull.has(k) ? [BONDS_LET_GO] : [];
+        // (a part of the figure named D, or a compound's letter, by a methyl's end: a label's own bond is cut short of it, its letter a bond away.
+        // One whose bond is no longer than another, drawn short of its label, names no part - a CDCl3's, or each of two)
+        const line = drawnBonds[e.bond];
+        const asShort = () => ends.some((o) => (wordOf.get(o) ?? k) !== k && len(drawnBonds[o.bond]) > 0.95 * len(line));
+        if (read.label === "D" && !asShort() && len(line) > 0.9 * bond && dist(centre(words[k].box), e.side === 0 ? line.b : line.a) > 1.1 * bond) said.push(D_PAST_BOND);
         atoms.push({ x: 0, y: 0, ...read, ...(said.length || read.unsure ? { unsure: [...(read.unsure ?? []), ...said] } : {}), box: words[k].box });
       }
       atomOfEnd.set(e, atomOfWord.get(k)!);
@@ -2082,30 +2224,31 @@ function readOnce(given: FigureDrawn, reads: (label: string) => boolean, known: 
     if (!ring) roundsLeft.push({ at, r: Math.max(...c.pts.map((p) => dist(p, at))) });
   }
 
-  // (a lone H at no bond's end, a short hash to it - a line or two across the way from an atom by it, the rest hidden by
+  // (a lone H, or a D, at no bond's end, a short hash to it - a line or two across the way from an atom by it, the rest hidden by
   // the joint at the atom and the H itself: its bond, behind. So too any other label that reads, an OH or an NH2, its hash cut back
   // to two lines, or drawn so far apart that one is left - said, then: too few to be told as a hash without the label)
   const spare = bitsLeft(short, inHashes, [...lines, ...used]).filter((s) => !ofText(s));
   const orders = (i: number) => bonds.reduce((n, b) => n + (b.a === i || b.b === i ? b.order : 0), 0);
   words.forEach((w, k) => {
     const text = labelText(w, reads);
-    if (atomOfWord.has(k) || (text !== "H" && (isNumber[k] || !reads(text)))) return;
-    const heads = w.letters.filter((l) => /[A-Z]/.test(l.c) && l.size >= 0.85 * w.size && (text === "H" || l.c !== "H"));
+    const lone = text === "H";
+    if (atomOfWord.has(k) || (!lone && (isNumber[k] || !reads(text)))) return;
+    const heads = w.letters.filter((l) => /[A-Z]/.test(l.c) && l.size >= 0.85 * w.size && (lone || l.c !== "H"));
     if (!heads.length) return;
     const by = (a: Point) => heads.map((l) => centre(l.box)).reduce((p, q) => (dist(q, a) < dist(p, a) ? q : p));
     let best: { i: number; across: Stroke[] } | null = null;
     atoms.forEach((a, i) => {
       const h = by(a);
-      if (a.label || dist(a, h) > 1.3 * bond || (text !== "H" && orders(i) > 3)) return;
+      if (a.label || dist(a, h) > 1.3 * bond || (!lone && orders(i) > 3)) return;
       const u = unit(a, h);
       const span = dist(a, h);
       const along = (s: Stroke) => dot(u, { x: (s.a.x + s.b.x) / 2 - a.x, y: (s.a.y + s.b.y) / 2 - a.y });
       const across = spare.filter((s) => {
         const m = { x: (s.a.x + s.b.x) / 2 - a.x, y: (s.a.y + s.b.y) / 2 - a.y };
         const t = dot(m, u);
-        return t > (text === "H" ? 0.2 : 0.12) * span && t < span && Math.abs(cross(u, m)) < 0.15 * bond && Math.abs(dot(unit(s.a, s.b), u)) < 0.5 && len(s) < 0.4 * bond;
+        return t > (lone ? 0.2 : 0.12) * span && t < span && Math.abs(cross(u, m)) < 0.15 * bond && Math.abs(dot(unit(s.a, s.b), u)) < 0.5 && len(s) < 0.4 * bond;
       });
-      if (text !== "H") {
+      if (!lone) {
         // (one line alone: square across the way, middled on it; two or more: their first by the atom, as far off it as two of their
         //  gaps at the most - an = drawn between the atom and a line of text begins further off)
         const by = across.map(along).sort((p, q) => p - q);
@@ -2121,11 +2264,11 @@ function readOnce(given: FigureDrawn, reads: (label: string) => boolean, known: 
     const far = (s: Stroke) => dist(mid(s.a, s.b), atoms[found.i]);
     const ls = [...found.across].sort((p, q) => far(p) - far(q)).map(len);
     const [first, last] = [ls[0], ls[ls.length - 1]];
-    const even = text !== "H" && first <= 1.25 * last && last <= 1.25 * first;
+    const even = !lone && first <= 1.25 * last && last <= 1.25 * first;
     atomOfWord.set(k, atoms.length);
     atoms.push({ x: h.x, y: h.y, ...labelOf(w, reads), box: w.box });
-    const [a, b] = text !== "H" && first > 1.25 * last ? [atoms.length - 1, found.i] : [found.i, atoms.length - 1];
-    bonds.push({ a, b, order: 1, stereo: "down", ...(even ? { either: true } : {}), ...(text !== "H" && found.across.length === 1 ? { unsure: [HASH_OF_ONE] } : {}) });
+    const [a, b] = !lone && first > 1.25 * last ? [atoms.length - 1, found.i] : [found.i, atoms.length - 1];
+    bonds.push({ a, b, order: 1, stereo: "down", ...(even ? { either: true } : {}), ...(!lone && found.across.length === 1 ? { unsure: [HASH_OF_ONE] } : {}) });
   });
   // words at no bond's end but by the structure, with a charge - written, or drawn in a ring beside them: ions,
   // standing alone; several set in a row (K+ K+ K+) each by the one before

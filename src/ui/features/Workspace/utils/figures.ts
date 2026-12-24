@@ -18,7 +18,7 @@ import { cornerAt } from "../../../../lib/chem/reactionArrow";
 import { arrowPoints } from "../../../../lib/chem/reactionScheme";
 import type { ImportedScheme } from "../document";
 import { setAtomLabel } from "../../../../lib/pdf/figures";
-import { drawingModelOf, drawnBond, readDrawnLabel, saysChargeTooMuch, structureOf, type LabelReader } from "../../../../lib/figure/structure";
+import { drawingModelOf, drawnBond, heavyLabel, readDrawnLabel, saysChargeTooMuch, structureOf, type LabelReader } from "../../../../lib/figure/structure";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { abbreviationOf } from "../../../../lib/chem/abbreviations";
 import { placedAbbreviation } from "../../../../lib/chem/abbreviationPlace";
@@ -61,7 +61,13 @@ export function wholeLabel(label: string): boolean {
 export const figureLabels: LabelReader = (label) => {
   // (a metal with its ligands not stated - LnPd, MgX - read as written: the metal, in that state - lib/chem/ligandsNotStated)
   if (metalNotStated(label)) return { el: label };
-  if (!labelReading(label)) return null;
+  if (!labelReading(label)) {
+    // (a label of one atom that writes a D on it, CD2, or its mass number after its H, or a D alone)
+    const heavy = heavyLabel(label);
+    if (!heavy) return null;
+    const { el, charge, isotope, deuterium } = heavy;
+    return { el, ...(charge ? { charge } : {}), ...(isotope ? { isotope } : {}), ...(deuterium ? { deuterium } : {}) };
+  }
   const r = readLabel(label, isElementSymbol);
   // (a group's label that is also an element's symbol - Pr, Ac, Ts, Fm, At - is the group, as it is typed: read on as its name, never
   //  as the element, and held as the group where the structure is made, `modelOf` - foundation part 3, B2)
