@@ -259,7 +259,7 @@ describe("the letters a metafile's typeface has not, as its records say them", (
 
   it("the picture holds the whole of each letter of another typeface, however large the words", () => {
     // (the reach of each typeface's ink over the baseline and under it, and its width there, in ems: an emoji's by the typeface's own line, 2210 and 514 of 2048)
-    for (const [text, up, down, wide] of [["🔥", 2210 / 2048, 514 / 2048, 2812 / 2048], ["試料 ㎍", 0.87, 0.2, 1], ["x ⚖", 0.7, 0.01, 0.89], ["H ⇌", 0.56, 0, 0.79], ["産＿", 0.85, 0.2, 1]] as const) {
+    for (const [text, up, down, wide] of [["🔥", 2210 / 2048, 514 / 2048, 2812 / 2048], ["試料 ㎍", 0.87, 0.2, 1], ["x ⚖", 0.7, 0.01, 0.89], ["H ⇌", 0.56, 0, 0.79], ["H ⟶", 0.46, 0, 1.33], ["産＿", 0.85, 0.2, 1]] as const) {
       const r = drawn({ text, size: 36 });
       const last = standing(r).pop()!;
       const y = r.gdi[r.gdi.length - 1].y / 20;
@@ -271,6 +271,9 @@ describe("the letters a metafile's typeface has not, as its records say them", (
       // (and no larger than a letter's own room over that)
       expect(widthOf(r.emf)).toBeLessThan(last.x + (wide + 0.5) * last.em);
     }
+    // (an arrow over a letter narrower than it, first of all: 0.21 em to each side of where it is set)
+    const arrow = drawn({ text: "i\u20D7", size: 36 }).gdi.find((g) => g.text === "\u20D7")!;
+    expect(arrow.x / 20 - 0.21 * 48).toBeGreaterThanOrEqual(0);
     // (slanted for want of an italic: its top further right)
     const upright = drawn({ text: "加熱", size: 36 });
     const slanted = drawn({ text: "加熱", size: 36, marks: [{ from: 0, to: 2, italic: true }] });
@@ -348,6 +351,28 @@ describe("the letters a metafile's typeface has not, as its records say them", (
     expect(arrow.y / 20 - 0.82 * 48).toBeGreaterThanOrEqual(0);
   });
 
+  it("goes on after an emoji within one line of one caption alone: not from another caption beside it, nor from the last line of the same words beside it", () => {
+    const { layout, opts } = drawn({ text: "x" });
+    const [t] = layout.texts;
+    const second = (first: { text: string; at: number }, among: { text: string; at: number }) => {
+      const texts = [{ ...t, text: "🔥", runs: [{ text: "🔥" }], among: first }, { ...t, x: t.x + 5, text: "y", runs: [{ text: "y" }], among }];
+      const { gdi } = textRecords(layoutEmf({ ...layout, texts }, opts).emf);
+      return (gdi[1].x - gdi[0].x) / 20 / layout.zoom;
+    };
+    const words = { text: "z 🔥 y", at: 2 };
+    const apart = second(words, { text: "y\ny z\ny", at: 4 });
+    expect(second(words, { text: words.text, at: 0 })).toBeCloseTo(apart, 2);
+    expect(second(words, { text: words.text, at: 5 })).toBeGreaterThan(apart + 0.1);
+  });
+
+  it("the letter of a label on its atom is whole: a sign with the selector that makes it an emoji", () => {
+    for (const [el, on] of [["xyz\u26A0\uFE0F", "\u26A0\uFE0F"], ["xyz🔥", "🔥"], ["xyz", "z"]]) {
+      const part = { atoms: [{ id: 1, el, x: 0, y: 0, r: 0.9 }, { id: 2, el: "C", x: 1.5, y: 0, r: 0.9 }], bonds: [{ id: 1, a: 1, b: 2, order: 1, stereo: "none" }] } as unknown as Partial<Drawn>;
+      const [t] = drawingLayout({ atoms: [], bonds: [], ...part }, NONE, style).layout.texts;
+      expect(t.runs![t.anchorRun!].text, el).toBe(on);
+    }
+  });
+
   it("a label's letter stays on its atom, off the bond, whatever room an emoji beside it takes", () => {
     /** The first line of a bond from an atom so labelled, and the label's letters, from the bond's far end, in pixels. */
     const label = (el: string, x: number) => {
@@ -362,7 +387,7 @@ describe("the letters a metafile's typeface has not, as its records say them", (
       return { bond: { from: Math.min(...ends), to: Math.max(...ends) }, letters, width: widthOf(emf), layout };
     };
     // (at the left end of its bond, the label ends before the bond begins; at the right end it begins after it - an emoji's ink is a tenth of an em within its room at each side, a letter's half of that)
-    for (const el of ["🔥H2", "🔥🔥H", "🔥", "H2🔥"]) {
+    for (const el of ["🔥H2", "🔥🔥H", "🔥", "H2🔥", "H2🔥🔥🔥"]) {
       const left = label(el, -1.5);
       const em = left.letters[0].em;
       expect(Math.max(...left.letters.map((l) => l.end - (l.ch === "🔥" ? 0.1 : 0.05) * em)), `${el} left`).toBeLessThanOrEqual(left.bond.from);
@@ -486,6 +511,7 @@ describe("the letters a metafile's typeface has not, as its records say them", (
     const once = count({});
     const marked = count({ marks: Array.from({ length: 100 }, (_, i) => ({ from: 4 * i, to: 4 * i + 2, bold: true })) });
     expect(once).toBeGreaterThan(0);
+    expect(once).toBeLessThan(8 * text.length);
     expect(marked).toBeLessThan(3 * once);
   });
 

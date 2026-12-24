@@ -327,7 +327,7 @@ export function layoutEmf(
       const runs = placed.filter((r) => !r.mark && r.text); // (a mark is drawn with the lines and shapes)
       const own = runs.map((r) => r.text).join("");
       // (a line of several, or a word of a spread one: among them all)
-      const { text: words, at: start } = t.among && own.length === t.text.length ? t.among : { text: own, at: 0 };
+      const { text: words, at: start } = t.among ?? { text: own, at: 0 };
       let at = start;
       let on = before && t.among && before.text === words && before.y === t.y && before.at < start ? before.next : 0;
       // (a label: the letter on its atom stays there, off its bonds - its middle, where it is wider itself - and those before it stand further back)
