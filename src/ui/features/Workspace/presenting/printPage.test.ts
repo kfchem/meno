@@ -103,6 +103,26 @@ describe("what a slide's own Export writes", () => {
     expect(drawingSvg(got.part, state(), style)).toMatch(/<path /);
   });
 
+  it("holds each structure on the slide whole, and nothing of one beside it - where a print frame takes the atoms near its edge", () => {
+    const { store, state } = editor();
+    const style = styleOf(state().docStyle);
+    state().addSlide({ x: 0, y: 0, w: 32, h: 18 });
+    // (a chain of ten from the slide's middle out over its right edge, at x = 16; another of four that begins a bond past that edge)
+    const chain = (from: number, n: number, y: number) => {
+      const ids = Array.from({ length: n }, (_, i) => state().addAtom(from + 1.5 * i, y + (i % 2 ? 0.75 : 0), "C"));
+      for (let i = 1; i < n; i++) state().addBond(ids[i - 1], ids[i], 1);
+      return ids;
+    };
+    const half = chain(8, 10, 0);
+    const beside = chain(17, 4, 5);
+    const got = slideExport(state(), state().slides[0], style)!;
+    expect(got.part.atoms.map((a) => a.id).sort((a, b) => a - b)).toEqual(half);
+    expect(got.part.bonds).toHaveLength(9);
+    const framed = frameContents(store.getState(), state().slides[0], style).part!.atoms.map((a) => a.id);
+    expect(framed).toContain(beside[0]);
+    expect(framed.length).toBeLessThan(14);
+  });
+
   it("is not there for a slide with nothing on it that is drawn: empty, or holding a picture alone", () => {
     const { state } = editor();
     const style = styleOf(state().docStyle);

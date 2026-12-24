@@ -11,6 +11,7 @@
  */
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { structuresOf } from "../../../../lib/chem/magnified2d";
 import { shownSheet, spreadOrder, type Sheet } from "../../../../lib/pdf/layout";
 import type { Printing } from "../../../../lib/pdf/print";
 import type { Drawn, EditorState, PdfItem, PictureItem, Slide } from "../store/types";
@@ -60,15 +61,16 @@ export const draws = (part: Drawn): boolean =>
 
 /**
  * What *Export…* on a slide's own menu writes: what lies on the slide - the slide itself is a frame, and draws
- * nothing - as `frameContents` finds it, with the ids of its molecules in 3D; null where nothing there would be drawn.
+ * nothing - as `frameContents` finds it, but each structure whole, one with an atom on the slide, and none beside it: what is written may be a
+ * file of a compound, which half a structure is not. With the ids of its molecules in 3D; null where nothing there would be drawn.
  */
 export function slideExport(st: EditorState, f: Pick<Slide, "x" | "y" | "w" | "h">, style: DrawingStyle): { part: Drawn; ids3d: number[] } | null {
-  const { part: taken } = lyingIn(st, f, style);
+  const { part: taken } = lyingIn(st, f, style, true);
   return taken && draws(taken.part) ? taken : null;
 }
 
-/** What a copy would take of the drawing lying in the frame `f`, and whether something of the page's meets it. */
-function lyingIn(st: EditorState, f: Pick<Slide, "x" | "y" | "w" | "h">, style: DrawingStyle) {
+/** What a copy would take of the drawing lying in the frame `f` - its structures' atoms in it and a little beyond, for what a picture cuts at its edge, or `whole` structures, those with an atom in it - and whether something of the page's meets it. */
+function lyingIn(st: EditorState, f: Pick<Slide, "x" | "y" | "w" | "h">, style: DrawingStyle, whole = false) {
   const box = boxOfFrame(f);
   // (the page with nothing selected, under nothing: what each box is measured from)
   const bare = withNothingSelected(st);
@@ -77,7 +79,11 @@ function lyingIn(st: EditorState, f: Pick<Slide, "x" | "y" | "w" | "h">, style: 
     return !!b && meet(b, box);
   };
   const near = (p: { x: number; y: number }) => p.x > box.x0 - REACH && p.x < box.x1 + REACH && p.y > box.y0 - REACH && p.y < box.y1 + REACH;
-  const atoms = new Set(st.model.atoms.filter(near).map((a) => a.id));
+  const all = st.model.atoms;
+  const on = (a: { x: number; y: number }) => a.x >= box.x0 && a.x <= box.x1 && a.y >= box.y0 && a.y <= box.y1;
+  // (`structuresOf` gives each structure as its atoms' places in the drawing's list)
+  const taken = whole ? structuresOf(all, st.model.bonds).filter((at) => at.some((i) => on(all[i]))).flatMap((at) => at.map((i) => all[i])) : all.filter(near);
+  const atoms = new Set(taken.map((a) => a.id));
   const ids = <T extends { id: number }>(xs: readonly T[], key: keyof EditorState) => new Set(xs.filter((x) => meets({ [key]: new Set([x.id]) })).map((x) => x.id));
   const hidden = hiddenInStacks(st.molecules3d, st.stacksShown);
   const picked: EditorState = {
