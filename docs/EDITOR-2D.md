@@ -3774,7 +3774,8 @@ All hover-based, as above.
   electrons move; their drawing settled 2026-10-11). A curved arrow from a
   lone pair, a bond or an atom to an atom, a bond, or the gap between two
   atoms where a bond forms - its head full, for a pair of electrons, or
-  half, a fishhook, for one, the barb on the outside of the curve.
+  half, a fishhook, for one, the barb on the outside of the curve and the
+  line's inner edge running on to the point as one smooth edge.
   - Begun by a right drag from the atom or bond it leaves (the
     maintainer, 2026-12-17: drawing several in a row from the menu each
     time was tiresome; Meno holds no mode for it, each drag one arrow) -
@@ -4268,12 +4269,17 @@ All hover-based, as above.
   - **Where the line meets a head**, any kind: the line runs on into the
     head as far as the middle of its back - into a half head, halfway along
     it at least - so that nothing shows between them at any zoom or line
-    width. Its end is square across, but where a corner of it would show
+    width. A half head and its line share one straight edge, the inner one,
+    away from the barb: it runs on to the point, which so stands half the
+    line's width off the line's middle, and nothing of the line's own end
+    shows. The line's end is square across, but where a corner of it would show
     beside the head (a line nearly as wide as the head, its back drawn in
     deep), that corner stops on the head's edge. A head reaching back past
     the line's last corner takes the line's end at that corner. On the
     canvas, in a picture and in an Office copy alike.
-  - **Dashed**, any kind; **thin, regular or thick** - six tenths and
+  - **Dashed**, any kind - a line with a half head from a dash that runs
+    into the head to a dash at its other end, so that no gap comes beside
+    the head; **thin, regular or thick** - six tenths and
     twice the regular, as a shape's lines are - its heads growing with a
     thick line; and **a colour**, from the colour card its menu opens, as
     an electron-pushing arrow's.
