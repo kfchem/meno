@@ -168,6 +168,17 @@ describe("whether two sequences are more alike than chance makes them", () => {
     expect([behind(22, 10, TAG), behind(23, 10, TAG)]).toEqual(["ends", "ends"]);
     for (const seed of [10, 41]) expect(behind(seed, 12, "GPLGS", "GPLGS", "WSHPQFEK"), `${seed}`).toBeNull();
     for (const seed of [10, 100]) expect(behind(seed, 15, TAG, TAG.replace("SSGL", "SAGL")), `${seed}`).toBe("ends");
+    // (a longer stretch, of which the outer part is left out; and unlike halves behind a tag, one of them of a repeat, or each of another)
+    const FEW = ["LLLA", "EKA", "EKA", "LLLA", "EEK", "KEA", "KKE"];
+    const halves: [string, number[], (next: () => number) => string, Kinship][] = [
+      ["a coil of few kinds", [108, 130], (next) => `${TAG}ASMTGGQQMGR${drawn(next, 30, ...FEW)}`, "ends"],
+      ["others and a collagen", [131, 219], (next) => TAG + drawn(next, 10, LETTERS) + drawn(next, 10, ...COLLAGEN), "ends"],
+      ["a coil and a collagen", [102, 137], (next) => TAG + drawn(next, 18, ...HEPTAD) + drawn(next, 18, ...COLLAGEN), "repeats"],
+    ];
+    for (const [name, seeds, one, is] of halves) for (const seed of seeds) {
+      const next = numbers(seed);
+      expect(asked("protein", one(next), one(next)), `${name} ${seed}`).toBe(is);
+    }
     // (but analogues, a few residues of which differ, are related all the same)
     for (const [seed, n, kept] of [[2, 20, 0.8], [7, 20, 0.8], [6, 14, 0.9], [8, 36, 0.85], [23, 36, 0.85]] as const) {
       const next = numbers(seed);
