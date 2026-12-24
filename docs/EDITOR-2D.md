@@ -4072,6 +4072,15 @@ All hover-based, as above.
       (*Colour…*).
 
     Where a crowded drawing leaves it no good way, it can be bent by hand.
+  - Laid again otherwise than it was - by a Clean-up, an undo or a redo, a
+    turn that brings another way round, its bend let go - it eases there
+    from where it was, carried with its ends, as an arrow between atoms
+    does: in the time a drawing moves in, and only where the new curve is
+    more than a fifth of a bond's length off; nearer, it is there at once.
+    While a press is held it does not ease: its line or an end dragged
+    follows the pointer, a structure dragged or turned carries it along,
+    and it eases to where it is laid as that is let go. A zoom only scales
+    it.
   - Under the pointer it is lit from behind, is the one a right-click's
     menu is for, and shows a handle at its middle and at each end: its line
     or its middle dragged bends it through the pointer; an end dragged onto
