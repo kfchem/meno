@@ -203,10 +203,16 @@ export function mapsOfOwnArrows(drawn: Drawn): Drawn {
   const sidesRead = new Map<number, number[][][]>();
   const takenBy = (a: Mapped): [Taken, Taken] => {
     if (!sidesRead.has(a.id)) {
-      // (read by itself, as the Meno that made the map read it: it knew nothing of the page's other arrows)
-      const { reactants, products } = reactionOf(model, a, pluses, [a]);
       // (each by its bonds: two lying within a bond of one another are read as one compound's, and here may be a structure and its copy)
-      sidesRead.set(a.id, [reactants, products].map((side) => side.flatMap((ids) => bonded(ids, model))));
+      const sides = (arrows: readonly Arrow[]) => {
+        const { reactants, products } = reactionOf(model, a, pluses, arrows);
+        return [reactants, products].map((side) => side.flatMap((ids) => bonded(ids, model)));
+      };
+      // (read by itself, as a Meno read it that knew nothing of the page's other arrows; but where no other arrow's map is of the same atoms
+      //  and it takes them, no more and no fewer, read beside the others, as the map was made then)
+      const beside = alike.get(names.get(a.id)!)!.length === 1 ? sides(drawn.arrows ?? []) : null;
+      const itsOwn = beside?.every((side, k) => { const own = drawnOf(a.atomMap, k as 0 | 1); const read = new Set(side.flat()); return own.length > 0 && own.every((id) => read.delete(id)) && !read.size; });
+      sidesRead.set(a.id, itsOwn ? beside! : sides([a]));
     }
     const { from, to } = arrowEnds(a);
     const pieces = (k: 0 | 1) => sidesRead.get(a.id)![k].filter((ids) => settled.get(a.id) || !ids.some((id) => taken[k].has(id)));
