@@ -23,16 +23,19 @@ export type Beside = Pick<EditorState, "arrows" | "pluses" | "captions" | "model
 
 /** Nearer than this to an arrow, a "+" or words, in bonds, a structure reads as touching it: about as near as a double bond's two lines lie. */
 const TOUCHES = 0.2;
+/** Nearer than another drawing by this, in bonds, one is seen to come nearer: less is no difference an eye finds. */
+const NEARER = 0.1;
 
 /**
  * Whether the structure `part` drawn as `held` reaches an arrow, a "+" sign or words of the page that it does not reach drawn as `free`:
- * comes nearer to one than `TOUCHES`, and nearer than `free` does. Words that belong to a structure go with it, and are not asked about.
+ * comes nearer to one than `TOUCHES`, and by `NEARER` nearer than `free` does. Words that belong to a structure go with it, and are not
+ * asked about.
  */
 export function reachesMore(part: Model, free: Model, held: Model, page: Beside, style: DrawingStyle): boolean {
   const [now, without] = [inkOf(held, part, page, style), inkOf(free, part, page, style)];
   return besidesOf(page, style).some((thing) => {
     const gap = gapBetween(now, thing, TOUCHES);
-    return gap < TOUCHES && gap < gapBetween(without, thing, TOUCHES);
+    return gap < TOUCHES && gap + NEARER < gapBetween(without, thing, TOUCHES + NEARER);
   });
 }
 

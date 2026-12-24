@@ -3409,7 +3409,7 @@ neighbours (`src/ui/features/Workspace/chem/alikeAcross.ts`
 - **Never onto what stands beside it.** Where it would come within a fifth
   of a bond - about what a double bond's two lines lie apart - of an arrow,
   its head among it, a "+" sign or words, and nearer than the drawing
-  without comes, it is not held (`chem/besides` `reachesMore`), each
+  without comes by a tenth of a bond, it is not held (`chem/besides` `reachesMore`), each
   measured as it is drawn. Words that belong to a structure go with it.
 - **Nothing in perspective.** A structure with a ring in perspective, or a
   ring or a chain bound to a metal by all its atoms, is drawn as a whole,

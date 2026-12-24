@@ -116,7 +116,7 @@ export async function planCleanUp(page: WorkspaceDocument, scope: Scope, args: R
       docStyle: page.style,
       arrows: page.arrows,
       pluses: page.pluses,
-      captions: page.captions,
+      captions: page.captions ?? [],
       relations: page.relations ?? [],
       relayout: (change, labels = []) => {
         kept = { change, labels };
