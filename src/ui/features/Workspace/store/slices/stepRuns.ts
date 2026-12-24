@@ -38,7 +38,7 @@ import { heldBy, heldRows, type HeldRows } from "../../workflow/heldRows";
 import { HOLDS_RESTRAINTS } from "../../../../../lib/plugins/steps";
 import type { Restraint } from "../../../../../lib/entry";
 import { partOf } from "../../chem/cleanUp";
-import { entryOfSet, compoundLetter, numberingOf, frameXyz, framesOf, madeFrom, ordersNotKnownWhy, recordNumber, setEntries, structureLineage, TAKEN_AT_THE_EDIT, skeletonEntries, skeletonsRefused, whenDrawnKnown, type DrawnEntry, type SetEntry } from "../../workflow/entries";
+import { entryOfSet, compoundLetter, numberingOf, frameXyz, framesOf, madeFrom, notDescribedWhy, recordNumber, setEntries, structureLineage, TAKEN_AT_THE_EDIT, skeletonEntries, skeletonsRefused, whenDrawnKnown, type DrawnEntry, type SetEntry } from "../../workflow/entries";
 import { convergedOf, heldWhy } from "../../workflow/converged";
 import { runTook } from "../../workflow/runTime";
 import { skeletonWhy } from "../../../../../lib/chem/skeleton";
@@ -53,7 +53,7 @@ import { setMolecules } from "../../workflow/entries";
 import { kindInfo, optionsOf, takesNothing, type Holds3D, type SetKind, type StepKind, isSetKind } from "../../workflow/kinds";
 import { failuresLine, folded, stoppedSaid, type Failure, type FailureKind } from "../../workflow/failures";
 import { setRan, setRunning } from "../../workflow/model";
-import { stoppedAt, clock, conformersWorked, splitByFailures, doneSaid, PAIRED, drawnSaid, readDrawnAnswers, readValues, valuesSaid, workedOut, type DrawnAnswer, type DrawnValue, type ValuesAnswer, isFailure, entryFiles, notFound, pluginEntry, programEntries, readCollected, readGenerated, notReadSaid, seedsSaid, unreadWhy, readKept, readNote, readPrepared, readRefused, type Prepared, workedOf, notReadNamed, NAMED_KEPT, passesAsLone, passedAsLone, passedSaid, notAsAsked, solvationAsked, fixedAtoms, exactRows, type CarriedRows, type Refusal, type ToRead, type ToSurfaces } from "../../workflow/programs";
+import { stoppedAt, clock, conformersWorked, splitByFailures, doneSaid, PAIRED, drawnSaid, readDrawnAnswers, readValues, valuesSaid, workedOut, type DrawnAnswer, type DrawnValue, type ValuesAnswer, isFailure, entryFiles, notFound, pluginEntry, type PluginEntry, programEntries, readCollected, readGenerated, notReadSaid, seedsSaid, unreadWhy, readKept, readNote, readPrepared, readRefused, type Prepared, workedOf, notReadNamed, NAMED_KEPT, passesAsLone, passedAsLone, passedSaid, notAsAsked, solvationAsked, fixedAtoms, exactRows, type CarriedRows, type Refusal, type ToRead, type ToSurfaces } from "../../workflow/programs";
 import { cubeGrid } from "../../../../../lib/calc/cube";
 import { resultKey, resultsOn } from "../../../../../lib/calc/results";
 import { firstFrame } from "../../utils/firstTurn";
@@ -1519,9 +1519,10 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
    * `givesValues`): every entry given back as it came, with the values its
    * plugin worked out of it among its properties - each `computed` by that
    * plugin, its version, the program it runs and how; one its plugin set
-   * aside, and one whose bond orders are not known, out of the step's second
-   * exit saying why on itself. Nothing taken in part: an answer that is not
-   * one for each entry sent is taken as none.
+   * aside, one whose bond orders or hydrogens are not known, and one that
+   * cannot be made ready for it, out of the step's second exit saying why on
+   * itself - one entry never stops the rest. Nothing taken in part: an answer
+   * that is not one for each entry sent is taken as none.
    */
   async function runValuesAtOnce(id: number, plugin: PythonPlugin, at: number): Promise<void> {
     const d = doc.getState();
@@ -1534,19 +1535,34 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     const entries = setEntries(input.molecules, input.holds);
     if (!entries.length) return void fail(id, "Nothing came in", at, key);
     const options: OptionValues = stepValues(step, plugin.id);
-    // (those whose bonds are not known to be what they are: set aside by name before anything is sent, never counted as a
-    //  molecule whose bonds are a guess - entries `ordersNotKnownWhy`)
+    // (those that are not known whole - their bond orders, their hydrogens: set aside by name before anything is sent, never
+    //  counted as the molecules they are not (entries `notDescribedWhy`) - and any that cannot be made ready for its plugin, by
+    //  what went wrong with it: each alone, the rest sent. `counted`, what the step's line counts it by)
     const named = (e: SetEntry) => `${compoundLetter(e.compound)} #${e.number}`;
-    const unknown = new Map(entries.flatMap((e, i) => (ordersNotKnownWhy(e) ? [[i, ordersNotKnownWhy(e)!] as const] : [])));
-    const sendIdx = entries.flatMap((_, i) => (unknown.has(i) ? [] : [i]));
+    const whyOf = new Map(input.molecules.map((m) => [m.id, notDescribedWhy(m)]));
+    const notSent = new Map<number, { why: string; counted: string }>();
+    const sendIdx: number[] = [];
+    const given: (PluginEntry & { compound: number; degeneracy?: number })[] = [];
+    for (const [i, e] of entries.entries()) {
+      const why = whyOf.get(e.from!);
+      if (why) {
+        notSent.set(i, { why, counted: why });
+        continue;
+      }
+      try {
+        given.push({ ...pluginEntry(e), compound: e.compound, ...(e.degeneracy != null ? { degeneracy: e.degeneracy } : {}) });
+        sendIdx.push(i);
+      } catch (x) {
+        notSent.set(i, { why: message(x), counted: "it could not be made ready" });
+      }
+    }
     if (!sendIdx.length) {
-      const [first] = [...unknown];
-      return void fail(id, `${named(entries[first[0]])}: ${first[1]}${unknown.size > 1 ? `; and ${unknown.size - 1} more` : ""}`, at, key);
+      const [[first, { why }]] = [...notSent];
+      return void fail(id, `${named(entries[first])}: ${why}${notSent.size > 1 ? `; and ${notSent.size - 1} more` : ""}`, at, key);
     }
     let answers: ValuesAnswer[];
     try {
       const client = await pluginClient(plugin);
-      const given = sendIdx.map((i) => ({ ...pluginEntry(entries[i]), compound: entries[i].compound, ...(entries[i].degeneracy != null ? { degeneracy: entries[i].degeneracy } : {}) }));
       // (as long as a step on structures drawn is given, by how many came in)
       const got = readValues(await client.run(step.kind, given, options, input.holds, drawnMs(given.length)), given.length);
       if (typeof got === "string") return void fail(id, got, at, key);
@@ -1560,10 +1576,11 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     const kinds = new Map<string, number>();
     for (const [i, e] of entries.entries()) {
       const a = said.get(i);
-      // (not sent: why, on itself, counted by what it is - its bond orders)
+      // (not sent: why, on itself)
       if (!a) {
-        aside.push(withSaid(e, SET_ASIDE, unknown.get(i)!));
-        kinds.set(unknown.get(i)!, (kinds.get(unknown.get(i)!) ?? 0) + 1);
+        const { why, counted } = notSent.get(i)!;
+        aside.push(withSaid(e, SET_ASIDE, why));
+        kinds.set(counted, (kinds.get(counted) ?? 0) + 1);
         continue;
       }
       if ("aside" in a) {

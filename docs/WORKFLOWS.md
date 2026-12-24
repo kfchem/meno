@@ -4420,16 +4420,27 @@ name as it reads a structure drawn's record.
   own, and two conformers of one molecule carry the same. The plugin folds
   each molecule's hydrogens into the atoms they stand on before it counts,
   so that what is counted is the molecule and not how its hydrogens are
-  written (PLUGINS.md, *Values worked out of each entry*).
-- **A molecule whose bonds are not known is not described.** An entry whose
-  bond orders are not known - its file gave none and none have been found -
-  or whose orders were estimated from where its atoms stand is set aside by
-  name before anything is sent, out of *Set aside*, saying so on itself
-  (`set_aside`); its values would be of bonds nobody has stated. Where that
-  is every entry, the step does not run, and says which and how many
+  written (PLUGINS.md, *Values worked out of each entry*). An isotope goes
+  with its atom, so a labelled molecule is weighed as labelled: heavy water
+  at 20.027 g/mol, not water's 18.015. A deuterium stays an atom of its own,
+  drawn and in 3D alike, and the plugin counts it so: acetic acid with an
+  O-D has two acceptors by its count, not one.
+- **A molecule that is not known whole is not described.** An entry whose
+  bond orders are not known, or were estimated from where its atoms stand,
+  or whose hydrogens are not in its file, is set aside by name before
+  anything is sent, out of *Set aside*, saying so on itself (`set_aside`);
+  its values would be another molecule's. A PDB entry's orders are not known
+  until its ligands' and its chains' are: its chains' come from the
+  dictionary alone, so an entry whose ligands' were found from their shape
+  still waits for them ("the bond orders of its chains are not known"). A
+  molecule marked complete without hydrogens is described as it stands
   (WORKSPACE.md, *Hydrogens and bond orders*). The chemist finds the orders
   first - from the molecule's shape, from a SMILES or from the dictionary -
-  and runs it again.
+  or adds the hydrogens, and runs it again.
+- **One entry never stops the rest.** One that cannot be made ready for the
+  plugin is set aside with what went wrong, and the others are given their
+  values. Only where that is every entry does the step not run, and it says
+  which was the first, why, and how many more.
 - **What its line says**: how many were given values of how many came in,
   and how many were set aside by kind, the most first - *6 of 7 with
   values · 1 set aside (1: its bond orders are not known)*.

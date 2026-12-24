@@ -1497,9 +1497,11 @@ The same for every plugin and for Meno's own parts:
     step gives back the kind of set that came in, every entry as it came -
     the plugin changes no atom, bond or place of one. Meno does not send
     an entry whose bond orders are not known or were estimated from where
-    its atoms stand (WORKFLOWS.md, *Descriptors from a molecule in 3D*),
-    and a plugin that works values out of a molecule's bonds may count on
-    their being stated;
+    its atoms stand, or whose hydrogens are not in its file (WORKFLOWS.md,
+    *Descriptors from a molecule in 3D*), and a plugin that works values
+    out of a molecule's bonds may count on their being stated. It reads
+    every mark an atom is given with - its isotope as its charge and its
+    radical - as they are what the molecule is;
   - **steps on structures drawn** (`run` with `holds` "structures":
     RDKit's *Descriptors*): each entry is a
     structure as `{molblocks}`, a MOL block for each of its parts - a

@@ -148,6 +148,15 @@ function ligandOfMetal(m: Pick<Molecule3D, "atoms" | "bonds" | "biopolymer">, gr
   return seen.size === others.length ? joined : null;
 }
 
+/** The residues of a PDB entry's chains, by their place: those its file gives as standard, and those in a run (`chainRuns`) - water none. None, for a molecule that is no such entry. */
+export function chainResidues(m: Pick<Molecule3D, "atoms" | "biopolymer">): number[] {
+  const bp = m.biopolymer;
+  if (!bp) return [];
+  const inRun = new Uint8Array(bp.residues.length);
+  for (const run of chainRuns(bp, m.atoms)) for (const r of run.residues) inRun[r] = 1;
+  return bp.residues.flatMap((residue, r) => ((residue.standard || inRun[r]) && !isWater(residue) ? [r] : []));
+}
+
 type Known = Pick<Molecule3D, "atoms" | "bonds" | "biopolymer" | "bondOrders" | "unknownOrders" | "chainOrders">;
 
 /** The atoms whose bond orders are unknown: a PDB entry's ligands' that are - all its ligands', before any were sought - or else, unknown, all of it. */
@@ -377,9 +386,7 @@ export function withComponents(m: Molecule3D, components: ReadonlyMap<string, Co
   });
   const done = new Set(given);
   const left = stillUnknown(m).filter((i) => !done.has(bp.residueOf[i]));
-  const inRun = new Uint8Array(bp.residues.length);
-  for (const run of chainRuns(bp, m.atoms)) for (const r of run.residues) inRun[r] = 1;
-  const chains = bp.residues.flatMap((residue, r) => ((residue.standard || inRun[r]) && !isWater(residue) ? [r] : []));
+  const chains = chainResidues(m);
   const { unknownOrders: _was, ...rest } = m;
   const molecule: Molecule3D = {
     ...rest,
