@@ -290,16 +290,22 @@ const END_ON = 0.1;
 
 /**
  * How near two bonds' directions are taken to be one line, either way - in
- * line, or on top of each other: 10 degrees. Brecher 2006, ST-0.1: two bonds
- * between 170 and 190 degrees apart are in line, and two that look nearly in
- * line are taken as exactly in line. Drawn so, a centre's bonds state no
+ * line, or on top of each other: a twentieth of a degree under 10. Brecher
+ * 2006, ST-0.1: two bonds between 170 and 190 degrees apart are in line, and
+ * two that look nearly in line are taken as exactly in line. A drawing at the
+ * edge itself is read: large rings are laid out with corners of 170 degrees
+ * exactly, and a file keeps four decimals, which turn a bond of ordinary
+ * length by up to a hundredth of a degree - at a limit of 10 the rounding
+ * would choose which corners of one ring state something. The twentieth holds
+ * that rounding, for two bonds as short as 0.4 in the file's units, and a
+ * corner at 170.1 is in line as before. Drawn so, a centre's bonds state no
  * configuration - two of three in line are a T, not a tetrahedral centre
  * (ST-1.2.12), two on top of each other cannot be told apart -
  * and a double bond's group straight on from it states neither cis nor
  * trans (ST-4.4, the linear depiction of a double bond of unspecified
  * configuration).
  */
-export const IN_LINE = (10 * Math.PI) / 180;
+export const IN_LINE = (9.95 * Math.PI) / 180;
 
 /** How far apart two directions are, 0 to pi. */
 const apart = (t: number, u: number) => Math.abs(ownMath.atan2(ownMath.sin(t - u), ownMath.cos(t - u)));

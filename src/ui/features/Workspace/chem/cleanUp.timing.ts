@@ -19,6 +19,7 @@ import { listTimes, median, TIMED_CALLS } from "../../../../lib/layout/testdata/
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
+import { movedBy, numberedApart } from "../utils/renumbered";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { cleanUp, CleanUpRefused } from "./cleanUp";
 
@@ -58,22 +59,15 @@ async function cleanedUp(m: Model): Promise<{ ms: number; refused?: string }> {
 
 /** Drawings side by side on one canvas: each one's atoms and bonds numbered on from the last's, each set to the right of it. */
 function sideBySide(models: readonly Model[]): Model {
-  const atoms: Model["atoms"] = [];
-  const bonds: Model["bonds"] = [];
-  let id = 1;
   let left = 0;
-  for (const m of models) {
-    const to = new Map<number, number>();
-    const xs = m.atoms.map((a) => a.x);
-    const shift = left - Math.min(...xs);
-    for (const a of m.atoms) {
-      to.set(a.id, id);
-      atoms.push({ ...a, id: id++, x: a.x + shift });
-    }
-    for (const b of m.bonds) bonds.push({ ...b, id: id++, a: to.get(b.a)!, b: to.get(b.b)! });
-    left = Math.max(...xs) + shift + 5;
-  }
-  return { atoms, bonds };
+  return numberedApart(
+    models.map((m) => {
+      const xs = m.atoms.map((a) => a.x);
+      const shift = left - Math.min(...xs);
+      left = Math.max(...xs) + shift + 5;
+      return movedBy(m, shift, 0);
+    }),
+  );
 }
 
 /** Alanine's residue, N to C, its centre L as in protein; sixty of them and the acid's OH: 60 x 5 + 1 atoms, none an H. */
