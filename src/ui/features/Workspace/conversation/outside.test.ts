@@ -218,6 +218,19 @@ describe("a session joined to a conversation", () => {
     expect(parsed(written?.text)).toMatchObject({ ref, as: "molfile", text: expect.stringContaining(" V2000\n") });
   });
 
+  it("5b. an atom picked once its structure has left the frame is not given: the session is told the structure is there no more", async () => {
+    const r = await rig();
+    const p = await r.join(r.A);
+    const k = r.send(p, r.A, "ask", { id: r.structureOf(r.A), question: "Which atom is the oxygen?" });
+    await vi.waitFor(() => expect(r.store.getState().asked).not.toBeNull());
+    // (all that is drawn, 500 lower: out of A's frame)
+    r.doc.edit("move", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => ({ ...a, y: a.y - 500 })) } }));
+    r.store.getState().answerAsk(3);
+    await outsideIdle();
+    expect(r.b.answers().find((a) => a.n === k)).toMatchObject({ ok: false, text: "The structure asked about is no longer in the frame" });
+    expect(r.conv(r.A).sent.slice(-1)[0].things).toEqual([]);
+  });
+
   it("6. a name outside its frame is no such object; a call without its right, or not of its form, is refused in a model's words", async () => {
     const r = await rig();
     const p = await r.join(r.A);
