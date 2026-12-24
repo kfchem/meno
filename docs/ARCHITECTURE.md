@@ -1458,11 +1458,19 @@ whether a configuration sets anything is a writing of the whole structure,
 so each answer is kept by the structure's content, as identities are, and a
 structure moved or turned whole is answered at once.
 `drawing_of` goes the other way: a molecule in 3D's heavy atoms in their
-order, wedged as they are in 3D, its bonds' orders found where a file of
+order, and among them the hydrogens a drawing keeps as atoms (H2's, a
+proton's, a hydride's on a metal, the one on an imine's nitrogen that says
+which side its groups are on), wedged as they are in 3D, its bonds' orders found where a file of
 coordinates gave none - where it has its hydrogens, which the method
 works from (docs/WORKSPACE.md, *Hydrogens and bond orders*) - for Meno's
 engine to draw; it says whether it found them (`perceived`), which the
-3D view takes too (`chem/bondOrders.ts`). `orders_from_smiles` and
+3D view takes too (`chem/bondOrders.ts`). Which atom of the drawing each
+atom of the molecule is, is read from both (`lib/chem/tiedAtoms`): the heavy
+atoms in their order, element for element, and a hydrogen the drawing keeps
+by the atoms it is bonded to. What the drawing shows of the molecule hangs on
+it - the ring on the atom pointed at in the other view, the numbers of the
+molecule's file, whether it is still its drawing, an allene's configuration -
+so where the two do not agree the atom is tied to none. `orders_from_smiles` and
 `add_hydrogens` complete a ligand there: its orders from a SMILES, its
 hydrogens added. These take as long as
 they take (`CONFORMERS_MS`, fifteen minutes at most, as many conformers
