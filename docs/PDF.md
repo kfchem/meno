@@ -2370,7 +2370,9 @@ it where it lies out of view.
     than every wedge - a frame round a molecule drawn in wedges alone. A
     bar over a bond, a frame's side or a pointer is read as a bond there
     ("It is drawn far thicker than the figure's other bonds: it may be a
-    bar or a frame's side beside the structure."). A bold bond is three
+    bar or a frame's side beside the structure."). The bold front of a
+    ring in perspective, between the broad ends of the two wedge-shaped
+    bonds beside it, is none, however it is drawn. A bold bond is three
     times and a half as wide as the others at the most, and a thin arrow or
     rule elsewhere in the figure says nothing of a structure drawn in
     thicker lines;

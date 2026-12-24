@@ -514,7 +514,8 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
     return out;
   });
   // (the wedge-shaped bonds beside the bold front of a ring in perspective: how near it is, and no configuration)
-  for (const i of nearEdgeSides(bonds)) {
+  const sides = nearEdgeSides(bonds);
+  for (const i of sides) {
     delete bonds[i].stereo;
     bonds[i].side = true;
   }
@@ -581,8 +582,11 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
     // (far off a wide label's atom, its line from the label's edge no longer than a bond: it is not long)
     if (long > LONG_END && drawn > STUB.to) (atoms[i].unsure ??= []).push(LONG_OPEN);
   });
+  // (the bold front of a ring in perspective, between the broad ends of the two bonds beside it, is no bar, however thick or long it is drawn)
+  const broad = new Set([...sides].map((i) => bonds[i].b));
   read.bonds.forEach((b, k) => {
     const [p, q] = [read.atoms[b.a], read.atoms[b.b]];
+    if (bonds[k].bold && broad.has(b.a) && broad.has(b.b)) return;
     if ([b.a, b.b].some((i) => atoms[i].unsure?.includes(LONG_OPEN))) return;
     const bare = [b.a, b.b].some((i) => degree[i] === 1 && !read.atoms[i].label && !read.atoms[i].el);
     const long = read.bond && Math.hypot(p.x - q.x, p.y - q.y) > LONG_BOLD * read.bond;
