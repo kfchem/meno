@@ -28,7 +28,7 @@
  * CH2O2H). Two O written one after the other on an S are its =O and the
  * chain's next atom, as on a C: SOOMe is S(=O)OMe, COOMe C(=O)OMe.
  */
-import { LABEL_VALENCES as VALENCES } from "./perception/hydrogens";
+import { implicitHydrogens, LABEL_VALENCES as VALENCES } from "./perception/hydrogens";
 
 /** What hangs on the atom before it by one bond, an atom of its own: the halogens, and deuterium - D, written [2H] - wherever an H could stand (CD3, OD). */
 const HANGING = new Set(["F", "Cl", "Br", "I", "D"]);
@@ -244,8 +244,8 @@ export function chainGroup(label: string, groups: GroupsAt): string | null {
   if (!items?.length || items[0].kind !== "element" || items[0].el === "H") return null;
   // (a count of O or of S names no group by itself: O2Me, O3H, S2Me)
   if (OXO.has(items[0].el) && items[0].of > 1) return null;
-  // (at least two atoms or groups besides the H: a lone element is read as an element is)
-  if (items.filter((x) => !(x.kind === "element" && x.el === "H")).length < 2) return null;
+  // (at least two atoms or groups besides the H: a lone element is read as an element is - but one a drawing gives no H, with its H: SnH3)
+  if (items.filter((x) => !(x.kind === "element" && x.el === "H")).length < 2 && (items.length < 2 || implicitHydrogens(items[0].el, 0))) return null;
   const start: Read = { atoms: [{ el: items[0].el, hs: 0, used: 1 }], bonds: [], groups: [], at: 0 };
   const read = readOn(acids(items), 1, start);
   if (!read || !read.atoms.every((_, i) => closed(read, i)) || !linkedAsWritten(read)) return null;

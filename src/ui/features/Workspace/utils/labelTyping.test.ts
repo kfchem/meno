@@ -442,6 +442,14 @@ describe("readLabel", () => {
     expect(readLabel("OH", isElement)).toEqual({ kind: "element", el: "O", charge: 0 });
   });
 
+  it("keeps the H typed on a metal or on tin, which is given none by the drawing: CuH, SnH3 and NaH are labels, Cu and SiH3 the element", () => {
+    const el = (s: string) => ELEMENTS.some((e) => e.symbol === s);
+    for (const l of ["CuH", "ZnH", "PdH2", "AlH2", "SnH3", "NaH"]) expect(readLabel(l, el), l).toEqual({ kind: "text", el: l });
+    for (const [l, e] of [["Cu", "Cu"], ["Hg", "Hg"], ["Ho", "Ho"], ["SiH3", "Si"], ["BH2", "B"], ["PH2", "P"]]) expect(readLabel(l, el), l).toEqual({ kind: "element", el: e, charge: 0 });
+    // (typed small, chosen as before: a nickel hydride, no N and I)
+    for (const [typed, k] of [["nih", "NiH"], ["cuh", "CuH"], ["HZn", "ZnH"], ["H3Sn", "SnH3"]]) expect(keptLabel(typed, labelReading), typed).toBe(k);
+  });
+
   it("reads a charge alone as one for the atom as it is", () => {
     expect(readLabel("+", isElement)).toEqual({ kind: "charge", charge: 1 });
     expect(readLabel("2-", isElement)).toEqual({ kind: "charge", charge: -2 });

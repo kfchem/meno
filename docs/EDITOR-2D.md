@@ -2885,6 +2885,10 @@ All hover-based, as above.
     input method on Windows gives every key, "Process" with the key
     pressed in its code, nothing being composed (pageField `enterKey`) -
     and one that confirms what an input method composes is not.
+  - **A metal with its H.** The H typed on an element that is given none
+    by the drawing - a metal, or tin - are kept with it, a label as CuMe
+    is one: CuH, ZnH, PdH2, SnH3, NaH. On any other they are what the
+    drawing counts for itself: NH2 is N, SiH3 Si.
   - **A carbon written out.** C typed over a carbon - alone, or with its
     hydrogens, CH2, CH3, CH, H2C, H3C, in any case - writes that carbon
     out, labelled with its hydrogens (`AtomChem.shown`). The compound

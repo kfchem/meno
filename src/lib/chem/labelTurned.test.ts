@@ -45,6 +45,9 @@ describe("a label typed as on a bond's left, turned round by its groups", () => 
   it("MeO2C, whose O's are its C's, is turned unit by unit as a chemist writes it", () => {
     expect(turned("MeO2C")?.text).toBe("CO2Me");
     expect(turned("AcO")?.text).toBe("OAc");
+    // (OOC is an ester's, no peroxide's: a carbonate)
+    expect(turned("MeOOC")?.text).toBe("COOMe");
+    expect(turned("MeOOCO")).toEqual({ text: "OCOOMe", smiles: "*[O][C](=[O])[O]C" });
     // (a group's name that begins with an S is no S)
     expect(turned("SEMO2C")?.text).toBe("CO2SEM");
     expect(turned("Me2N")?.text).toBe("NMe2");

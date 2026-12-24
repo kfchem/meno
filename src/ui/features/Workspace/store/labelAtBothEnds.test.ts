@@ -51,6 +51,11 @@ describe("a label typed as it is drawn on a bond's left, at either end of an eth
     ["ClZn", "ZnCl", "CC[Zn]Cl"],
     ["BrZn", "ZnBr", "CC[Zn]Br"],
     ["BrMg", "MgBr", "CC[Mg]Br"],
+    ["HZn", "ZnH", "CC[Zn][H]"],
+    ["CuH", "CuH", "CC[Cu][H]"],
+    ["H3Sn", "SnH3", "CC[SnH3]"],
+    ["D3CO", "OCD3", "CCOC([2H])([2H])[2H]"],
+    ["COSiPr", "COSiPr", "CCC(=O)SC(C)C"],
   ])("%s", (label, kept, smiles) => {
     for (const end of ["left", "right"] as const) {
       const t = typed(label, end);

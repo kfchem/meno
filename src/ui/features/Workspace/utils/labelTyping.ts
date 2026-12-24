@@ -12,6 +12,7 @@
  */
 
 import { abbreviationOf, GENERIC_SYMBOLS } from "../../../../lib/chem/abbreviations";
+import { implicitHydrogens } from "../../../../lib/chem/perception/hydrogens";
 import { reagentOf } from "../../../../lib/chem/reagents";
 import type { Reading } from "../../../../lib/chem/smartLabel";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
@@ -45,7 +46,7 @@ export function labelKey(e: KeyLike): string | null {
  */
 export function labelReading(label: string): Reading {
   if (!label) return null;
-  const read = readLabel(label, isElementSymbol);
+  const read = elementRead(label, isElementSymbol);
   const named = abbreviationOf(label);
   if (read.kind === "element" && named && isElementSymbol(label)) return { whole: false };
   if (read.kind !== "text") return { whole: false, ...(read.kind === "element" ? { element: read.el } : {}) };
@@ -67,7 +68,8 @@ export function labelReading(label: string): Reading {
  * What a typed label says of its atom. An element's symbol, with an
  * isotope's mass number before it, its H after it and a charge last - 13C,
  * NH3+, O-, Fe2+, Fe+2, N++ - is that element with that charge (the H the
- * drawing works out for itself, as it does for any atom). A charge alone -
+ * drawing works out for itself, as it does for any atom; an element it
+ * works out none for - CuH, SnH3 - is a label with its H). A charge alone -
  * +, 2-, - - is the atom as it is with that charge. Anything else - Me,
  * OMe, CO2H - is a label, as typed, with no charge.
  */
@@ -91,6 +93,14 @@ function readCharge(s: string): number | null {
 }
 
 export function readLabel(text: string, isElement: (s: string) => boolean): ReadLabel {
+  const read = elementRead(text, isElement);
+  // (a metal, or tin, with its H, the drawing giving it none: the label as typed, where Meno reads one - CuH, SnH3, as CuMe and SnMe3 are)
+  const itsH = read.kind === "element" && /^\s*[A-Z][a-z]?H/.test(text) && !implicitHydrogens(read.el, 0);
+  return itsH && abbreviationOf(text.trim()) ? { kind: "text", el: text.trim() } : read;
+}
+
+/** What a typed label says of its atom by its letters alone: the element, whatever H is typed on it. */
+function elementRead(text: string, isElement: (s: string) => boolean): ReadLabel {
   const t = text.trim();
   const alone = readCharge(t);
   if (t && alone != null) return { kind: "charge", charge: alone };
