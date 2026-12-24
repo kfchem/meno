@@ -401,10 +401,10 @@ of their writing:
 | Letters | Typeface | Character set |
 | --- | --- | --- |
 | Japanese | Yu Gothic | SHIFTJIS_CHARSET |
-| simplified Chinese | Microsoft YaHei | GB2312_CHARSET |
+| simplified Chinese; the newer elements' names and other characters no code page has | Microsoft YaHei | GB2312_CHARSET |
 | traditional Chinese | Microsoft JhengHei | CHINESEBIG5_CHARSET |
 | Korean | Malgun Gothic | HANGUL_CHARSET |
-| signs, Greek | Segoe UI Symbol | DEFAULT_CHARSET |
+| signs, Greek, raised and lowered letters, a vector's arrow and a key's cap | Segoe UI Symbol | DEFAULT_CHARSET |
 | emoji | Segoe UI Emoji | DEFAULT_CHARSET |
 | Chinese characters beyond the Basic Multilingual Plane | SimSun-ExtB | DEFAULT_CHARSET |
 
@@ -442,7 +442,10 @@ EMF+ looks up a letter by one code unit, which most emoji are not; an emoji,
 and any letter beyond the Basic Multilingual Plane, is therefore a string of
 its own ([MS-EMFPLUS] 2.3.4.14), set by the top of its line. Half of such a
 letter, left in words by a cut through it, is in no record. Two emoji joined
-into one are drawn there side by side. Letters of other scripts an EMF's
+into one are drawn there side by side. A mark an EMF's typeface
+has not - the arrow over a vector, the cap round a key's digit - is written
+apart from its letter, which keeps the drawing's typeface, about the middle of
+it, and higher over a tall letter. Letters of other scripts an EMF's
 typeface has not - Thai, say - are still named it.
 
 Every file a chemist chooses where to put - a workspace saved, an export,

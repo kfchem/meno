@@ -24,7 +24,7 @@
  */
 import { letterPlaces } from "./labelFonts";
 import { greatest, least } from "./lists";
-import { ANY_CHARSET, drawnAsNothing, faceParts, halfALetter, inkReach, lineAscent, takesRoom, type ReaderFace } from "./readerFaces";
+import { ANY_CHARSET, drawnAsNothing, faceParts, halfALetter, inkReach, lineAscent, markLift, SIGN_MARKS, takesRoom, type ReaderFace } from "./readerFaces";
 import {
   circlePoints,
   labelSetOf,
@@ -246,8 +246,8 @@ export function layoutEmf(
   const set = labelSetOf(opts);
   const family = set.fontFamily ?? "Arial";
   const edge = INK_EDGE / zoom;
-  /** Letters of a run in one typeface: where each stands, and where the last ends, in logical units from the run's start. */
-  type SetPart = { text: string; places: number[]; as?: ReaderFace };
+  /** Letters of a run in one typeface: where each stands, and where the last ends, in logical units from the run's start, and how far over its baseline they are set. */
+  type SetPart = { text: string; places: number[]; up: number; as?: ReaderFace };
   /** A run as it is written. */
   type SetRun = { x: number; y: number; size: number; italic?: boolean; bold?: boolean; text: string; height: number; color: number; family: string; parts: SetPart[] };
   /**
@@ -273,18 +273,26 @@ export function layoutEmf(
     const next = on + more * run.size;
     // (what stands further on than on the page: with the room the page's words have at the edge)
     if (next > 0) max.x = Math.max(max.x, run.x + places[places.length - 1] / S / zoom + pad);
-    const written = parts.map(({ text, from, as }): SetPart => ({ text, places: places.slice(from, from + [...text].length + 1), as }));
+    const letters = [...run.text];
+    const written = parts.map(({ text, from, as }): SetPart => {
+      if (as !== SIGN_MARKS) return { text, places: places.slice(from, from + [...text].length + 1), up: 0, as };
+      // (a mark: about the middle of the letter before it, past what has no room, and over a tall one)
+      let of = from - 1;
+      while (of > 0 && places[of] === places[from]) of--;
+      const middle = Math.round((places[of] + places[from]) / 2);
+      return { text, places: [middle, middle], up: markLift(text, Math.max(0, greatest(font.hull(letters[of]).map((p) => p.y)))), as };
+    });
     // (and no ink of another typeface's letters cut off)
-    for (const { text, places: at, as } of written)
+    for (const { text, places: at, up, as } of written)
       if (as)
         [...text].forEach((ch, k) => {
-          if (!takesRoom(ch)) return;
+          if (!takesRoom(ch) && as !== SIGN_MARKS) return;
           const reach = inkReach(ch, as, !!run.italic);
           const x = run.x + at[k] / S / zoom;
           min.x = Math.min(min.x, x - reach.left * run.size - edge);
           max.x = Math.max(max.x, x + reach.right * run.size + edge);
-          min.y = Math.min(min.y, run.y - reach.down * run.size - edge);
-          max.y = Math.max(max.y, run.y + reach.up * run.size + edge);
+          min.y = Math.min(min.y, run.y + (up - reach.down) * run.size - edge);
+          max.y = Math.max(max.y, run.y + (up + reach.up) * run.size + edge);
         });
     return { run: { ...run, height: L(run.size), color, family: own, parts: written }, next };
   };
@@ -672,7 +680,7 @@ export function layoutEmf(
       w.add(EMR.SETTEXTCOLOR, 4, (v) => v.setUint32(0, run.color, true));
       textColor = run.color;
     }
-    for (const part of run.parts) writeLetters(part.text, part.places, run, part.as);
+    for (const part of run.parts) writeLetters(part.text, part.places, part.up ? { ...run, y: run.y + part.up * run.size } : run, part.as);
   };
   /** Letters in one typeface, `places` where each stands, and where the last ends, from the run's start. */
   const writeLetters = (text: string, places: readonly number[], run: Omit<SetRun, "text" | "parts">, as?: ReaderFace) => {

@@ -11,7 +11,8 @@ const read = (file: string) => {
   return readGlyphs(parse(bytes), readKerning(bytes));
 };
 // a typeface of Latin letters and Greek, its file read; one that has Japanese of its own; and Meno's Japanese one, which has the same
-registerGlyphs("Latin Sans", read("IBMPlexSans-Regular.ttf"));
+const latin = read("IBMPlexSans-Regular.ttf");
+registerGlyphs("Latin Sans", latin);
 const japanese = read("IBMPlexSansJP-Regular.ttf");
 registerGlyphs("Own Japanese", japanese);
 registerGlyphs("IBM Plex Sans JP", japanese);
@@ -55,10 +56,26 @@ describe("the typefaces a metafile names for letters its own has not", () => {
     ["a mathematical letter", "𝛼", [["𝛼", SIGNS]]],
     ["a character beyond the first plane", "𠮷", [["𠮷", "SimSun-ExtB 1"]]],
     ["a script none of these is for: as before", "น้ำ", [["น้ำ", "own"]]],
+    ["the newer elements' names, in a word and alone: in the Chinese typeface that has them", "鿭离子 合成鿏 鿔 鿬 鿫", [["鿭离子 合成鿏 鿔 鿬 鿫", S]]],
+    ["a newer element's name alone, which tells of no writing", "鿫", [["鿫", S]]],
+    ["Chinese characters of Extension A", "㐀 㑇 䴙 䶿", [["㐀 㑇 䴙 䶿", S]]],
+    ["one of them that Japanese has too, in kana", "㐂の", [["㐂の", S]]],
+    ["small plus and minus raised as charges, in simplified Chinese", "溶液中Na\uFE62和Cl\uFE63离子", [["溶液中", S], ["Na", "own"], ["\uFE62和", S], ["Cl", "own"], ["\uFE63离子", S]]],
+    ["the same in traditional Chinese", "溶液產生\uFE62和", [["溶液產生\uFE62和", T]]],
+    ["the same beside Latin letters alone: they tell of no writing", "Na\uFE62 Cl\uFE63", [["Na", "own"], ["\uFE62 ", S], ["Cl", "own"], ["\uFE63", S]]],
+    ["the angstrom sign, and letters lowered and raised", "1.54 \u212B, K\u2098 k\u209C x\u2071", [["1.54 ", "own"], ["\u212B", SIGNS], [", K", "own"], ["\u2098 ", SIGNS], ["k", "own"], ["\u209C ", SIGNS], ["x", "own"], ["\u2071", SIGNS]]],
+    ["the angstrom sign in a Japanese text, whose typeface has it", "距離 1.54 \u212B", [["距離 ", J], ["1.54 ", "own"], ["\u212B", J]]],
+    ["a vector's arrow and a key's cap: a part of their own, the letter before them in its own typeface", "F\u20D7 = 1\uFE0F\u20E3 x", [["F", "own"], ["\u20D7", SIGNS], [" = 1\uFE0F", "own"], ["\u20E3", SIGNS], [" x", "own"]]],
+    ["such a mark after a letter of another typeface: with that", "🔥\u20D7", [["🔥\u20D7", EMOJI]]],
   ];
   it.each(cases)("%s: %s", (_, text, parts) => {
     // (the sign is in the page's Japanese typeface but not in this one's)
     expect(named(text)).toEqual(parts);
+  });
+
+  it("names no other typeface for a mark or a sign the drawing's own has", () => {
+    registerGlyphs("Has Marks", { ...latin, has: (ch) => "\u20D7\u212B".includes(ch) || latin.has(ch) });
+    expect(named("v\u20D7 1 \u212B", "Has Marks")).toEqual([["v\u20D7 1 \u212B", "own"]]);
   });
 
   it("is its own, one part, where it has every letter: Latin, Greek, a sign, an accent", () => {

@@ -42,10 +42,14 @@ function letters(encoding: string, leads: readonly number[], trails: readonly nu
     if (read) return read;
     const bytes: number[] = [];
     for (const lead of leads) for (const trail of trails) bytes.push(...(shift === undefined ? [] : [shift]), lead, trail);
-    // (less two bytes that are no letter, and the letters left to whoever uses the table)
-    return (read = new Set(new TextDecoder(encoding).decode(Uint8Array.from(bytes)).replace(/[\uFFFD\p{Co}]/gu, "")));
+    // (less two bytes that are no letter, the letters left to whoever uses the table, and the small forms, which tell of no writing)
+    return (read = new Set(new TextDecoder(encoding).decode(Uint8Array.from(bytes)).replace(/[\uFFFD\uFE50-\uFE6B\p{Co}]/gu, "")));
   };
 }
+/** Letters by their code points, from each first to its last. */
+const between = (...spans: readonly (readonly [number, number])[]): Letters => () => new Set(spans.flatMap(([from, to]) => span(from, to)).map((c) => String.fromCharCode(c)));
+/** Small and upright forms of signs and punctuation: a small plus raised as a charge, say. Both Chinese typefaces have them. */
+const FORMS = [[0xfe10, 0xfe19], [0xfe50, 0xfe52], [0xfe54, 0xfe66], [0xfe68, 0xfe6b]] as const;
 const both = (a: Letters, b: Letters): Letters => {
   let read: Set<string> | undefined;
   return () => (read ??= new Set([...a(), ...b()]));
@@ -57,9 +61,11 @@ const KOREAN_LETTERS = letters("euc-kr", span(0x81, 0xfe), span(0x41, 0xfe));
 const BIG5 = letters("big5", span(0xa1, 0xf9), [...span(0x40, 0x7e), ...span(0xa1, 0xfe)]);
 
 const JAPANESE: Writing = { face: "Yu Gothic", charset: 0x80, letters: JIS, has: both(JIS, letters("euc-jp", span(0xa1, 0xfe), span(0xa1, 0xfe), 0x8f)) };
+/** What Microsoft YaHei has besides code page 936's letters: Extension A's Chinese characters, those added to the first block since, the newer elements' names among them, strokes, phonetic letters and Roman numerals. */
+const IN_YAHEI = between([0x3400, 0x4dbf], [0x9fa6, 0x9fff], [0x3038, 0x303a], [0x303f, 0x303f], [0x312a, 0x312d], [0x31a0, 0x31b7], [0x31e4, 0x31e5], [0x31ef, 0x31ef], [0x215f, 0x2183], [0x2185, 0x2188], ...FORMS);
 // (told by GB 2312, the simplified characters: code page 936 has the traditional ones as well)
-const SIMPLIFIED: Writing = { face: "Microsoft YaHei", charset: 0x86, letters: letters("gbk", span(0xa1, 0xf7), span(0xa1, 0xfe)), has: letters("gbk", span(0x81, 0xfe), span(0x40, 0xfe)) };
-const TRADITIONAL: Writing = { face: "Microsoft JhengHei", charset: 0x88, letters: BIG5, has: BIG5 };
+const SIMPLIFIED: Writing = { face: "Microsoft YaHei", charset: 0x86, letters: letters("gbk", span(0xa1, 0xf7), span(0xa1, 0xfe)), has: both(letters("gbk", span(0x81, 0xfe), span(0x40, 0xfe)), IN_YAHEI) };
+const TRADITIONAL: Writing = { face: "Microsoft JhengHei", charset: 0x88, letters: BIG5, has: both(BIG5, between(...FORMS)) };
 /** Asked for words with Hangul alone: its Chinese characters are the other writings' too. */
 const KOREAN: Writing = { face: "Malgun Gothic", charset: 0x81, letters: KOREAN_LETTERS, has: KOREAN_LETTERS };
 /** The writings of Chinese characters. Of those that have as many of a text's letters, the first is taken: Japanese, as the page draws them. */
@@ -67,6 +73,8 @@ const WRITINGS = [JAPANESE, SIMPLIFIED, TRADITIONAL];
 
 /** Signs and Greek. */
 const SIGNS: ReaderFace = { face: "Segoe UI Symbol", charset: ANY_CHARSET, ascent: 2210 / 2048 };
+/** The same, for the marks of a letter in the drawing's own typeface: each a part of its own, set about the middle of the letter before it, where its ink is in `SIGNS`. */
+export const SIGN_MARKS: ReaderFace = { ...SIGNS };
 /** Emoji: all as wide as one another in it, and wider than the em the page keeps for one - but for the letters flags are written with, which are narrower. */
 const FLAG_LETTERS: ReaderFace = { face: "Segoe UI Emoji", charset: ANY_CHARSET, ascent: 2210 / 2048 };
 const EMOJI: ReaderFace = { ...FLAG_LETTERS, room: 2812 / 2048 };
@@ -74,7 +82,7 @@ const EMOJI: ReaderFace = { ...FLAG_LETTERS, room: 2812 / 2048 };
 const RARE: ReaderFace = { face: "SimSun-ExtB", charset: ANY_CHARSET, ascent: 220 / 256 };
 
 /** Letters of a Chinese, Japanese or Korean text, its punctuation, full-width and squared forms and Roman numerals among them. */
-const EAST_ASIAN = "[\\p{Script=Han}\\p{Script=Hangul}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Bopomofo}\\u2150-\\u218F\\u3001-\\u33FF\\uFE30-\\uFE4F\\uFF01-\\uFFEE]";
+const EAST_ASIAN = "[\\p{Script=Han}\\p{Script=Hangul}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Bopomofo}\\u2150-\\u218F\\u3001-\\u33FF\\uFE10-\\uFE19\\uFE30-\\uFE6B\\uFF01-\\uFFEE]";
 const IS_EAST_ASIAN = new RegExp(`^${EAST_ASIAN}$`, "u");
 /** Such letters next to one another, with their accents: a word, or words written without spaces. */
 const EAST_ASIAN_RUN = new RegExp(`(?:${EAST_ASIAN}\\p{M}*)+`, "gu");
@@ -82,7 +90,10 @@ const KANA = /[\p{Script=Hiragana}\p{Script=Katakana}]/u;
 const HANGUL = /\p{Script=Hangul}/u;
 /** Hangul next to one another, or other letters: the parts of a run that has both. */
 const HANGUL_OR_NOT = /\p{Script=Hangul}+|\P{Script=Hangul}+/gu;
-const A_SIGN = /^[\p{Script=Common}\p{Script=Inherited}\p{Script=Greek}]$/u;
+/** (the raised, lowered and letter-like ones among them that are Latin letters by their script: an index m, the angstrom sign) */
+const A_SIGN = /^[\p{Script=Common}\p{Script=Inherited}\p{Script=Greek}\u2070-\u209F\u2100-\u214F]$/u;
+/** Marks for the letter before them: a vector's arrow, a key's cap. */
+const A_SIGN_MARK = /^[\u20D0-\u20DC\u20DE-\u20F0]$/u;
 const AN_EMOJI = /^\p{Emoji_Presentation}$/u;
 const A_PICTOGRAPH = /^\p{Emoji}$/u;
 const A_FLAG_LETTER = /^\p{Regional_Indicator}$/u;
@@ -175,8 +186,9 @@ export function faceParts(text: string, family: string, whole = text, at = 0): F
   let open = false; // (whether the last part holds a letter yet, and so has its typeface)
   for (const [i, ch] of letters.entries()) {
     const last = out[out.length - 1];
-    if (WITH_A_LETTER.test(ch)) {
-      if (last) last.text += ch;
+    if (A_SIGN_MARK.test(ch) && open && (!last.as || last.as === SIGN_MARKS) && lacksLetter(family, ch)) out.push({ text: ch, from: i, as: SIGN_MARKS });
+    else if (WITH_A_LETTER.test(ch)) {
+      if (last && last.as !== SIGN_MARKS) last.text += ch;
       else out.push({ text: ch, from: i });
     } else {
       const as = ch <= "\xFF" ? undefined : !IS_EAST_ASIAN.test(ch) ? faceFor(ch, letters[i + 1], family, writing) : ch.length === 2 ? RARE : inRun(place);
@@ -200,6 +212,11 @@ export const takesRoom = (ch: string) => !WITH_A_LETTER.test(ch);
 /** Whether a character is one a reader draws nothing for - a joiner, a variation selector - so that a record that looks each up by itself leaves it out. */
 export const drawnAsNothing = (ch: string) => /^\p{Default_Ignorable_Code_Point}$/u.test(ch);
 
+/** Marks that stand over a letter, as over a small one. */
+const OVER_A_LETTER = /^[\u20D0\u20D1\u20D4-\u20D7\u20DB\u20DC\u20E1\u20E9\u20F0]$/u;
+/** How much higher than in its typeface one of `SIGN_MARKS` is set, in ems, for a letter whose ink is `top` high: a vector's arrow over a capital. */
+export const markLift = (mark: string, top: number) => (OVER_A_LETTER.test(mark) ? Math.max(0, top - 0.52) : 0);
+
 /** How far a letter leans to the right that a reader slants for want of an italic of its own, for each step up: as Windows slants it. */
 const LEANED = 0.36;
 /** The widest of the signs in `SIGNS` up to each code point, in ems. */
@@ -214,6 +231,7 @@ const IN_ITS_SQUARE = /^[\p{Script=Han}\p{Script=Hangul}\p{Script=Hiragana}\p{Sc
  * typeface, or by a white square, and leaves less room for some.
  */
 export function inkReach(ch: string, as: ReaderFace, italic = false): { left: number; right: number; up: number; down: number } {
+  if (as === SIGN_MARKS) return { left: 0.51, right: 0.51, up: 0.95, down: 0.25 };
   const code = ch.codePointAt(0)!;
   const [right, up, down] =
     as.face === EMOJI.face

@@ -323,6 +323,29 @@ describe("the letters a metafile's typeface has not, as its records say them", (
     }
   });
 
+  it("a vector's arrow is set about the middle of its letter, over a tall one; a key's cap round its digit, and nothing beside them moves", () => {
+    const font = labelFont("Latin Sans");
+    // (its ink is as far to the left of where it is set as to the right, and from 0.60 em up, over a small letter's 0.52)
+    for (const [text, letter, lift] of [["v\u20D7 = 2", "v", 0], ["F\u20D7 = 2", "F", Math.max(...font.hull("F").map((p) => p.y)) - 0.52], ["1\uFE0F\u20E3 = 2", "1", 0]] as const) {
+      const r = drawn({ text });
+      const plain = drawn({ text: text.replace(/[\uFE0F\u20D7\u20E3]/g, "") });
+      const mark = r.gdi.find((g) => g.face === "Segoe UI Symbol")!;
+      const em = -mark.height / 20;
+      expect([mark.text, mark.dx]).toEqual([text.at(-5), [0]]);
+      const middle = r.gdi[0].x / 20 + (font.advance(letter) * em) / 2;
+      expect(Math.abs(mark.x / 20 - middle), text).toBeLessThan(0.08);
+      expect((r.gdi[0].y - mark.y) / 20, text).toBeCloseTo(lift * em, 1);
+      const [drawnMark] = r.plus.find((p) => p.face === "Segoe UI Symbol")!.letters;
+      expect([drawnMark.ch, drawnMark.x, drawnMark.y]).toEqual([mark.text, expect.closeTo(mark.x / 20, 3), expect.closeTo(mark.y / 20, 3)]);
+      const others = (d: typeof r) => standing(d).filter((l) => !/[\uFE0F\u20D7\u20E3]/.test(l.ch)).map((l) => [l.ch, Math.round(20 * l.x) - d.gdi[0].x]);
+      expect(others(r)).toEqual(others(plain));
+    }
+    // (large: the arrow over a capital within the picture)
+    const large = drawn({ text: "F\u20D7", size: 36 });
+    const arrow = large.gdi.find((g) => g.face === "Segoe UI Symbol")!;
+    expect(arrow.y / 20 - 0.82 * 48).toBeGreaterThanOrEqual(0);
+  });
+
   it("half a letter in words is no box: no record has it, and what follows it stands as if it were not there", () => {
     for (const [cut, whole] of [["a\uD83Db", "ab"], ["a\uDE00b 収\uD83D", "ab 収"], ["🔥\uD83D b", "🔥 b"]]) {
       const [r, w] = [drawn({ text: cut }), drawn({ text: whole })];
