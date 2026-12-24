@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { aligned } from "./align";
 import { alignedChains, chainsOf, chainsOnto } from "./chainsOnto";
-import { superposed } from "./superpose";
+import { superposed, type Superposed } from "./superpose";
 import { bundled, entry, numbers, onHelix, walk, type V } from "./superpose.fixtures";
 
 const LETTERS = "ARNDCQEGHILKMFPSTWYV";
@@ -138,6 +138,40 @@ describe("the chains of two entries", () => {
     expect(by).toMatchObject({ basis: "sequence", chains: { aligned: found.aligned, identical: found.identical, fold: found.fold } });
   });
 
+  it("lays chains alike in a repeat, at their ends, or by being short, and says which doubt there is; not beside a pair that goes together", () => {
+    const next = numbers(41);
+    const drawn = (n: number, ...from: string[]) => Array.from({ length: n }, (_, k) => from[k % from.length][Math.floor(next() * from[k % from.length].length)]).join("");
+    const alone = (a: string, b: string) => superposed(entry([["A", a, helix(a.length)]]), entry([["A", b, helix(b.length)]]));
+    // (two collagens, each of one unit over and over, a third of it its own)
+    const [collagen, another] = ["GPPGPAGKPGEP".repeat(4), "GPAGPPGEPGPQ".repeat(4)];
+    expect(alone(collagen, another)).toMatchObject({ chains: { doubt: "repeats" } });
+    // (whichever way along it they are laid)
+    const [longer, onto] = ["GPPGPAGKPGEP", "GPPGEAGKPGQP"].map((unit) => entry([["A", unit.repeat(14), helix(168)]]));
+    const ways = chainsOnto(longer, onto).each[0];
+    expect(ways.length).toBeGreaterThan(1);
+    expect(new Set(ways.map((x) => x.doubt))).toEqual(new Set(["repeats"]));
+    // (that is said also where the folds are alike)
+    const [fold, long] = [bundled(4, 20), (unit: string) => unit.repeat(8).slice(0, 89)];
+    const folded = alignedChains(entry([["A", long("GPPGPAGKPGEP"), fold]]), entry([["A", long("GPPGEAGKPGQP"), fold]]))!;
+    expect([folded.doubt, folded.fold]).toEqual(["repeats", undefined]);
+    // (a coiled coil, and one made from it as half of its residues change to others found at their places: a tropomyosin on another)
+    const HEPTAD = ["LLLLIVMA", "EEKKQRA", "EEKKQSNA", "LLLLIAAV", "EEEEQ", "KKERNS", "KKKRREQ"];
+    const coil = drawn(140, ...HEPTAD);
+    const kept = (share: number) => [...coil].map((x, k) => (next() < share ? x : drawn(1, HEPTAD[k % 7]))).join("");
+    for (const share of [0.5, 0.95]) {
+      const related = alone(coil, kept(share));
+      expect(related).toMatchObject({ rmsd: expect.closeTo(0, 6), chains: { aligned: 140 } });
+      expect("move" in related && related.chains!.doubt, `${share}`).toBeUndefined();
+    }
+    // (one tag on two short proteins)
+    const tag = "MGSSHHHHHHSSGLVPRGSHM";
+    expect(alone(`${tag}WYEDNACTRI`, `${tag}KQNFPVELDC`)).toMatchObject({ chains: { doubt: "ends" } });
+    // (beside two chains that go together, neither counts)
+    const both = superposed(entry([["A", one, helix(35)], ["B", collagen, helix(48, 60)]]), entry([["A", one, helix(35)], ["B", another, helix(48, 60)]]));
+    expect(both).toMatchObject({ chains: { ids: ["A", "A"], aligned: 35 } });
+    expect("move" in both && both.chains!.doubt).toBeUndefined();
+  });
+
   it("does not take residues whose kind the entry does not know for the same: their folds are compared", () => {
     const unknown = (n: number, at: V[]) => {
       const s = entry([["A", "A".repeat(n), at]]);
@@ -173,6 +207,13 @@ describe("the chains of two entries", () => {
     expect(alignedChains(strand("CCAACGTTGG"), strand("CCAGCGCTGG"))).toMatchObject({ kind: "nucleic", aligned: 10, identical: 8, numbered: true });
     expect(alignedChains(strand("CCAACGTTGG"), strand("CCAGCGCTGG", 21))).toBeNull();
     expect(alignedChains(strand("GGATCCAC"), strand("TTCGAGTA"))).toBeNull();
+    // (eight nucleotides wholly in fifty: by chance once in 1500 times; in sixteen hundred, once in forty)
+    const any = numbers(8);
+    const beside = (n: number) => Array.from({ length: n }, () => "ACGT"[Math.floor(4 * any())]).join("");
+    const held = (n: number) => alignedChains(strand("CCAACGTA", 5000), strand(`${beside(20)}CCAACGTA${beside(n)}`));
+    expect(held(22)).toMatchObject({ aligned: 8, identical: 8 });
+    expect(held(22)!.doubt).toBeUndefined();
+    expect(held(1600)).toMatchObject({ aligned: 8, identical: 8, doubt: "short" });
     // (forty long, so many the same at their numbers and no more: 17 by chance once in 86 times, 20 once in 1700)
     const next = numbers(3);
     const a = Array.from({ length: 40 }, () => Math.floor(4 * next()));
@@ -180,6 +221,16 @@ describe("the chains of two entries", () => {
     expect(alignedChains(strand(word(40)), strand(word(17)))).toBeNull();
     expect(alignedChains(strand(word(40)), strand(word(20)))).toMatchObject({ aligned: 40, identical: 20, numbered: true });
     expect(alignedChains(strand("CGCGAATTCGCG"), strand("CGCAAATTTGCG"))).toMatchObject({ aligned: 12, identical: 10 });
+    // (beside them two proteins that share a tag and no more: the strands are a ground, a tag is none)
+    const bound = (s: Superposed, protein: string): Superposed => {
+      const along = entry([["B", protein, helix(protein.length)]]);
+      const [one, two] = [s.biopolymer!, along.biopolymer!];
+      const biopolymer = { names: [...one.names, ...two.names], residueOf: [...one.residueOf, ...two.residueOf.map((r) => r + one.residues.length)], residues: [...one.residues, ...two.residues], structure: [...one.structure, ...two.structure] };
+      return { ...s, atoms: [...s.atoms, ...along.atoms], biopolymer };
+    };
+    const [tagged, other] = ["WYEDNACTRI", "KQNFPVELDC"].map((x) => `MGSSHHHHHHSSGLVPRGSHM${x}`);
+    expect(alignedChains(bound(strand(word(40)), tagged), bound(strand(word(5)), other))).toMatchObject({ kind: "protein", doubt: "ends" });
+    expect(alignedChains(bound(strand(word(40)), tagged), bound(strand(word(20)), other))).toMatchObject({ kind: "nucleic", identical: 20, numbered: true });
   });
 
   it("chains of repeats: every way they go on each other, one repeat along, for the fit to choose from; and where two lie as well, says so", () => {

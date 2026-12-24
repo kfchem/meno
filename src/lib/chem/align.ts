@@ -59,8 +59,12 @@ const GAPS = { protein: GAP, nucleic: { open: 10, each: 6 } } as const;
 /** How the best score of two unrelated sequences spreads, for these scores and costs of a gap: the values for them in NCBI's BLAST (blast_stat.c), which is in the public domain. Chance gives a score S or more `k` m n exp(-`lambda` S) times, between m and n residues. */
 export const CHANCE = { protein: { lambda: 0.267, k: 0.041 }, nucleic: { lambda: 0.163, k: 0.068 } } as const;
 
+/** In the place of a residue that is to say nothing: it scores nothing with any. */
+export const UNTOLD = "";
+
 /** What two residues score, each by its letter, or where it has none, its name. */
 export function score(kind: ChainKind, a: string, b: string): number {
+  if (a === UNTOLD || b === UNTOLD) return 0;
   if (kind === "nucleic") return a === b ? NUCLEOTIDE.same : NUCLEOTIDE.other;
   return blosum62(a, b) ?? (a === b ? UNKNOWN.same : UNKNOWN.other);
 }

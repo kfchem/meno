@@ -25,6 +25,7 @@ import type { Arrow, Caption, Drawn, Model } from "../../../src/ui/features/Work
 import { drawnOf, processFileContent } from "../../../src/ui/features/Workspace/utils/io";
 import { drawnHydrogenEnds, linkWords } from "../../../src/ui/features/Workspace/utils/links";
 import { linksRead, refPageOf } from "../../../src/ui/features/Workspace/utils/relations";
+import { movedBy, onNumbers } from "../../../src/ui/features/Workspace/utils/renumbered";
 
 /** Words over and under the arrow after an item: each line of them is a line of the text. */
 export type ArrowWords = { over?: string; under?: string };
@@ -313,9 +314,15 @@ function raisedEnd(e: Ref, atomBase: number, bondBase: number): Ref {
 
 /** `d` moved by (dx, dy) and its ids raised by the first free ones: its atoms, bonds, arrows, pluses, and the arrows tied to its atoms. */
 function moved(d: Drawn, dx: number, dy: number, atomBase: number, bondBase: number, arrowBase: number, plusBase: number, relationBase: number) {
+  const raised = (ids: readonly number[], by: number) => new Map(ids.map((id) => [id, id + by]));
+  const { atoms, bonds } = onNumbers(movedBy(d, dx, dy), {
+    atoms: raised(d.atoms.map((a) => a.id), atomBase),
+    bonds: raised(d.bonds.map((b) => b.id), bondBase),
+    groups: raised(d.atoms.flatMap((a) => (a.sgroups ?? []).map((g) => g.id)), atomBase + bondBase),
+  });
   return {
-    atoms: d.atoms.map((a) => ({ ...a, id: a.id + atomBase, x: a.x + dx, y: a.y + dy })),
-    bonds: d.bonds.map((b) => ({ ...b, id: b.id + bondBase, a: b.a + atomBase, b: b.b + atomBase })),
+    atoms,
+    bonds,
     arrows: (d.arrows ?? []).map((a) => ({ ...a, id: a.id + arrowBase, x: a.x + dx, y: a.y + dy })),
     pluses: (d.pluses ?? []).map((p) => ({ ...p, id: p.id + plusBase, x: p.x + dx, y: p.y + dy })),
     relations: (d.relations ?? []).map((r, k): Relation => ({ ...r, id: relationBase + k + 1, ends: r.ends.map((e) => raisedEnd(e, atomBase, bondBase)) })),

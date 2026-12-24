@@ -7,6 +7,7 @@ import { NOMINAL_BOND_LENGTH } from "../chem/acs";
 import { abbreviationStructure, bondedAbbreviationStructure, reversedLabel } from "../chem/abbreviations";
 import { ELEMENTS } from "../chem/elements";
 import { AROMATIC_BOND, kekuleOrders } from "../chem/kekulize";
+import { nearEdgeSides } from "./nearEdge";
 import { chargeText, implicitHydrogens, mostBonds, valenceOrder, type Radical } from "../chem/molecule";
 import { hydrogenCounts, type CountedAtom, type CountedBond } from "../chem/perception/hydrogens";
 import { overBonded } from "../chem/perception/overBonded";
@@ -27,13 +28,20 @@ export const NOT_DRAWN = "A stereocentre whose configuration is not drawn: none 
 export type LabelReader = (label: string) => { el: string; charge?: number; isotope?: number } | null;
 
 /**
+ * What no label says, so that a letter drawn as a shape was read as another: a count that begins with a naught (0H, Ph02S; not an R0, a group's
+ * number), two or more deuteriums on a sulfur beside its bond, written either way (SD2Ph, PhD2S; not the CD2 of a CD2SMe), a thallium in a TIPS.
+ */
+const MISREAD = /(?:^|[^\dR])0|SD[2-9]|(?:^|[^\dBCNi])D[2-9]S|TlPS/;
+
+/**
  * A label as drawn, read: as it is, or - drawn on its bond's left, read
  * from the bond outward - turned round (HO as OH, TBSO as OTBS, MeO2C as
  * CO2Me, H2N as NH2), or an HN before a group as NH (BocHN as NHBoc).
  * Where its bonds are known to come in from the right (`fromRight`), turned
- * round first.
+ * round first. `shaped`: its letters read from shapes, not written as text -
+ * then none that no label says (`MISREAD`), as it is drawn or turned.
  */
-export function readDrawnLabel(drawn: string, reads: LabelReader, fromRight = false): { el: string; charge?: number; isotope?: number; read: boolean } {
+export function readDrawnLabel(drawn: string, reads: LabelReader, fromRight = false, shaped = false): { el: string; charge?: number; isotope?: number; read: boolean } {
   // (text read off a picture is the label as shown: where its bond comes in from the right, read outward from it first - NCO
   //  there is a cyanate, O bonded (IUPAC GR-2.1.6); elsewhere as it is first - NCO an isocyanate)
   // (a label of elements alone is turned element by element too, left of its bond: NCS, one unit of the table - the reagent's
@@ -50,7 +58,9 @@ export function readDrawnLabel(drawn: string, reads: LabelReader, fromRight = fa
   if (charged) tries.push(`${reversedLabel(charged[1])}${charged[2]}`);
   const hn = /^H(\d*)([A-Z][a-z]?)(?=[A-Z(]|$)/.exec(drawn);
   if (hn && hn[2] !== "H") tries.push(`${hn[2]}H${hn[1]}${drawn.slice(hn[0].length)}`);
-  for (const t of tries) {
+  if (shaped && MISREAD.test(drawn)) return { el: drawn, read: false };
+  // (nor as it is turned round: a PhD2NHSH2C, a CH2NHSD2Ph)
+  for (const t of tries.filter((t) => !shaped || !MISREAD.test(t))) {
     const r = reads(t);
     if (r) return { ...r, read: true };
   }
@@ -81,6 +91,8 @@ export type StructureBond = {
   order: 1 | 2 | 3;
   stereo?: "up" | "down" | "wavy";
   bold?: boolean;
+  /** A ring's near edge in perspective, wedge-shaped, narrow at `a`: no configuration (lib/figure/nearEdge). */
+  side?: true;
   /** Hashes drawn even, a line: no narrow end. */
   hashed?: true;
   unsure?: string[];
@@ -115,10 +127,17 @@ function countedAs(el: string, charge: number, radical?: Radical): CountedAtom {
   return { ...own, el: a.el, charge: (a.charge ?? 0) + charge, hs: bonds + (a.hs ?? 0) };
 }
 
+/** The elements that have no bond in any compound a figure draws. */
+const BONDLESS: ReadonlySet<string> = new Set(["He", "Ne"]);
 const calledAs = (el: string) => (el === "C" ? "a carbon" : (NAMES.get(el) ?? `"${el}"`));
 
 /** How short a bond's open end may be drawn, for the figure's bond, before it is taken to have been drawn to something not read. */
 const SHORT_END = 0.72;
+/**
+ * How short its line may be drawn from the edge of a label read from shapes, for the figure's bond, before it is taken for a dash or a sign by the
+ * label: a half; or a quarter where its end lies a bond off the label's atom, as a carbon's does (from nine tenths of one to 1.15).
+ */
+const STUB = { line: 0.5, atBond: 0.25, from: 0.9, to: 1.15 };
 
 /** How what an atom says of a charge no atom carries begins: "A charge of 18− is more than sulfur carries." - one place for the words and for those that tell the sentence (`saysChargeTooMuch`). */
 const CHARGE_TOO_MUCH = "A charge of";
@@ -179,8 +198,8 @@ export function diazoRead(given: FigureRead): { read: FigureRead; parent: Map<nu
 
 /**
  * A structure read as the drawing a reader of its stereochemistry takes (lib/layout/drawingOf `DrawingModel`), each atom by its index
- * plus one, as it is put on the page (the page's figures `modelOf`): a wedge narrow at its first atom, a bold bond drawn bold, hashes
- * drawn even a hashed line, a dative bond's arrow from its donor.
+ * plus one, as it is put on the page (the page's figures `modelOf`): a wedge narrow at its first atom, a bold bond drawn bold, a ring's near
+ * edge its shapes, hashes drawn even a hashed line, a dative bond's arrow from its donor.
  */
 export function drawingModelOf(s: { atoms: readonly StructureAtom[]; bonds: readonly StructureBond[] }): DrawingModel & { bonds: StructureBondDrawn[] } {
   return {
@@ -200,8 +219,9 @@ export function drawingModelOf(s: { atoms: readonly StructureAtom[]; bonds: read
       order: b.order,
       ...(b.stereo ? { stereo: b.stereo } : {}),
       // (a wedge narrow where the figure has it, at its first atom)
-      ...(b.stereo === "up" || b.stereo === "down" ? { narrow: b.a + 1 } : {}),
+      ...(b.stereo === "up" || b.stereo === "down" || b.side ? { narrow: b.a + 1 } : {}),
       ...(b.bold ? { display: "bold" as const } : {}),
+      ...(b.side ? { display: "wedge" as const } : {}),
       // (hashes drawn even: a hashed line, read by the reader's one rule for lines)
       ...(b.hashed ? { display: "hashed" as const } : {}),
       // (a dative bond's arrow: a dative bond, from its donor)
@@ -218,7 +238,7 @@ export type StructureBondDrawn = {
   order: 1 | 2 | 3;
   stereo?: "up" | "down" | "wavy";
   narrow?: number;
-  display?: "bold" | "hashed";
+  display?: "bold" | "hashed" | "wedge";
   dative?: true;
 };
 
@@ -251,11 +271,19 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
     if (a.el) return { el: a.el, ...(a.charge ? { charge: a.charge } : {}), read: true };
     if (!a.label) return null;
     const fromRight = fromRightAt[i];
-    const first = readDrawnLabel(a.label, reads, fromRight);
-    if (first.read || !a.alts) return first;
-    for (const alt of a.alts) {
-      const r = readDrawnLabel(alt, reads, fromRight);
-      if (r.read) return { ...r, as: alt };
+    const first = readDrawnLabel(a.label, reads, fromRight, a.shaped);
+    // (He or Ne with a bond to it is no reading: an M is as near to an N drawn as a shape)
+    const stands = (l: { el?: string; read: boolean }) => l.read && !(l.el && BONDLESS.has(l.el) && read.bonds.some((b) => b.a === i || b.b === i));
+    if (stands(first)) {
+      const or = a.near?.find((n) => {
+        const r = readDrawnLabel(n, reads, fromRight, true);
+        return stands(r) && (r.el !== first.el || (r.charge ?? 0) !== (first.charge ?? 0));
+      });
+      return or ? { ...first, or } : first;
+    }
+    for (const alt of a.alts ?? []) {
+      const r = readDrawnLabel(alt, reads, fromRight, true);
+      if (stands(r)) return { ...r, as: alt };
     }
     return first;
   });
@@ -295,6 +323,7 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
   const over = overBonded(read.atoms.map((_, i) => countedAs(els[i], charges[i])), countedBonds);
   const overDotted = radicals.some(Boolean) ? overBonded(read.atoms.map((_, i) => countedAs(els[i], charges[i], radicals[i])), countedBonds) : over;
   const tooMany = read.atoms.map((_, i): string | null => {
+    if (BONDLESS.has(els[i]) && degree[i]) return `More bonds meet here than ${calledAs(els[i])} has.`;
     const o = over.get(i);
     if (o) {
       if (o.most == null || o.most < 0) return `${CHARGE_TOO_MUCH} ${chargeText(charges[i])} is more than ${calledAs(els[i])} carries.`;
@@ -319,6 +348,7 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
       const as = "as" in label && label.as ? label.as : a.label;
       if (!label.read) unsure.push(`"${a.label}" was not read as an element or a group.`);
       else if (as !== a.label) unsure.splice(0, unsure.length, `Its letters are drawn as shapes: read as "${as}".`);
+      else if ("or" in label) unsure.push(`Its letters are drawn as shapes: read as "${as}", as near to "${label.or}".`);
       const drawn = drawnHydrogens(as);
       if (label.read && drawn != null && els[i] !== "H") {
         const left = counted[i];
@@ -385,6 +415,11 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
     }
     return out;
   });
+  // (the wedge-shaped bonds beside the bold front of a ring in perspective: how near it is, and no configuration)
+  for (const i of nearEdgeSides(bonds)) {
+    delete bonds[i].stereo;
+    bonds[i].side = true;
+  }
   // a stereocentre whose configuration the figure does not show is unsure: none is read, none guessed. The drawing is read as the page
   // reads the same structure (lib/layout/drawingOf, lib/layout/drawn `readStereo`: its wedges, its hashed and bold lines, a ring's depth
   // recognised, a cage's fit), and the core's one answer asked of it with what that reads (lib/chem/identity `placesOpen`): each centre
@@ -439,7 +474,10 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
     if (a.label || a.el || degree[i] !== 1) return;
     const b = read.bonds.find((x) => x.a === i || x.b === i)!;
     const other = read.atoms[b.a === i ? b.b : b.a];
-    if (read.bond && Math.hypot(a.x - other.x, a.y - other.y) < SHORT_END * read.bond) (atoms[i].unsure ??= []).push("Its bond is drawn short, as one to a label is, but no label is read at its end.");
+    // (from a label read from shapes: as far as its line is drawn, from the label's edge - a dash or a sign by the label read as a bond)
+    const long = Math.hypot(a.x - other.x, a.y - other.y) / read.bond;
+    const line = other.shaped && other.box ? Math.hypot(Math.max(other.box[0] - a.x, 0, a.x - other.box[2]), Math.max(other.box[1] - a.y, 0, a.y - other.box[3])) / read.bond : Infinity;
+    if (read.bond && (long < SHORT_END || line < (long > STUB.from && long < STUB.to ? STUB.atBond : STUB.line))) (atoms[i].unsure ??= []).push("Its bond is drawn short, as one to a label is, but no label is read at its end.");
   });
   return { atoms, bonds };
 }

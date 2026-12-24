@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aligned, bestStretch, blosum62 } from "./align";
+import { aligned, bestStretch, blosum62, score, UNTOLD } from "./align";
 
 const LETTERS = "ARNDCQEGHILKMFPSTWYV";
 const align = (a: string, b: string) => aligned("protein", [...a], [...b]);
@@ -9,6 +9,11 @@ describe("BLOSUM62", () => {
     for (const a of LETTERS) for (const b of LETTERS) expect(blosum62(a, b)).toBe(blosum62(b, a));
     expect(blosum62("A", "X")).toBeNull();
     expect(blosum62("A", "")).toBeNull();
+  });
+
+  it("gives an untold residue nothing with any, itself included, and unknown ones a little for being the same", () => {
+    for (const kind of ["protein", "nucleic"] as const) for (const x of ["A", "G", "SEP", UNTOLD]) expect([score(kind, x, UNTOLD), score(kind, UNTOLD, x)]).toEqual([0, 0]);
+    expect(score("protein", "SEP", "SEP")).toBeGreaterThan(score("protein", "SEP", "S"));
   });
 
   it("has the matrix's known scores", () => {

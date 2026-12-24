@@ -23,11 +23,11 @@ const NONE = new Set<number>();
  * the words (its own too: an arrow and its words are two things), the molecules in 3D, the pictures and the rest.
  */
 export function noneSelected(st: EditorState): EditorState {
-  return { ...st, sel: { atoms: NONE, bonds: NONE }, sel3d: NONE, selCaptions: NONE, selArrows: NONE, selPluses: NONE, selPictures: NONE, selPdfs: NONE, selPdfPage: null, selTexts: NONE, selSlides: NONE, selShapes: NONE, selInks: NONE, selCycles: NONE, selConversations: NONE };
+  return { ...st, sel: { atoms: NONE, bonds: NONE }, sel3d: NONE, selCaptions: NONE, selArrows: NONE, selPluses: NONE, selPictures: NONE, selPdfs: NONE, selPdfPage: null, selTexts: NONE, selSlides: NONE, selShapes: NONE, selInks: NONE, selCycles: NONE, selConversations: NONE, selPushes: NONE };
 }
 
-/** One thing moved by itself (`guideMove`): an arrow, a "+" or a PDF; or a step, a set or a conversation (./frameAlone). */
-export type Alone = { arrow: number } | { plus: number } | { pdf: number } | FrameAlone;
+/** One thing moved by itself (`guideMove`): an arrow, a "+", a PDF or an orbital free on the page; or a step, a set or a conversation (./frameAlone). */
+export type Alone = { arrow: number } | { plus: number } | { pdf: number } | { orbital: number } | FrameAlone;
 
 /**
  * A step, a set or a conversation moved by itself (./frameAlone): its own
@@ -73,9 +73,10 @@ function selectionMove(seen: EditorState, style: DrawingStyle, px: number): { mo
   return { moving, besides: [...besidesBoxes(page, style), ...framesBesides(st, moving, m)] };
 }
 
-/** The page `st` as if only this "+" or PDF were selected. */
-function onlySelected(st: EditorState, alone: { plus: number } | { pdf: number }): EditorState {
+/** The page `st` as if only this "+", PDF or orbital were selected. */
+function onlySelected(st: EditorState, alone: { plus: number } | { pdf: number } | { orbital: number }): EditorState {
   const none = noneSelected(st);
+  if ("orbital" in alone) return { ...none, selPushes: new Set([alone.orbital]) };
   return "plus" in alone ? { ...none, selPluses: new Set([alone.plus]) } : { ...none, selPdfs: new Set([alone.pdf]) };
 }
 
@@ -94,8 +95,8 @@ function movedAndBesides(st: EditorState, style: DrawingStyle, px: number, alone
     const moving = arrowBoxOf(st, alone.arrow);
     return { moving, besides: [...besidesBoxes(noneSelected(st), style, undefined, alone), ...framesBesides(st, moving)] };
   }
-  // (a "+" or a PDF alone: the page as if it alone were selected - its box as the selection's, all else to line up with)
-  if ("plus" in alone || "pdf" in alone) {
+  // (a "+", a PDF or an orbital alone: the page as if it alone were selected - its box as the selection's, all else to line up with)
+  if ("plus" in alone || "pdf" in alone || "orbital" in alone) {
     const only = onlySelected(st, alone);
     const moving = selectedBox(only, style, 1 / px, undefined, true);
     return { moving, besides: [...besidesBoxes(only, style), ...framesBesides(st, moving)] };

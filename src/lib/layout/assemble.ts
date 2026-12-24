@@ -50,7 +50,7 @@ export const FRAMES: Frame[] = [false, true].flatMap((mirrored) =>
 );
 
 
-/** For each acyclic bond (by key, and which end), how many atoms lie beyond it. */
+/** For each acyclic bond (by key, and which end), how many atoms lie beyond it - what an atom standing for the structure a group goes on into stands for among them (`LayoutAtom.beyond`). */
 export function sidesOf(mol: Molecule): Map<string, number> {
   const out = new Map<string, number>();
   for (const [k] of mol.bondIndex) {
@@ -71,7 +71,9 @@ export function sidesOf(mol: Molecule): Map<string, number> {
           }
         }
       }
-      out.set(`${from}>${to}`, seen.size - 1);
+      let past = 0;
+      for (const [a, more] of mol.beyond) if (a !== from && seen.has(a)) past += more;
+      out.set(`${from}>${to}`, seen.size - 1 + past);
     }
   }
   return out;
@@ -101,11 +103,14 @@ function middleOfLongestPath(mol: Molecule, piece: number[]): { middle: number; 
   };
   const same = byStructure(mol);
   const carbon = (v: number) => (mol.el[v] === "C" ? 1 : 0);
+  // (an atom standing for what a group goes on into is no end: the chain runs on through it, before one as long that ends)
+  const on = (v: number) => (mol.beyond.has(v) ? 1 : 0);
   let best: { a: number; b: number; length: number; parent: Map<number, number> } | null = null;
   for (const u of piece) {
     const { d, parent } = bfs(u);
-    for (const [v, length] of d) {
+    for (const [v, steps] of d) {
       if (v === u) continue;
+      const length = steps + on(u) + on(v);
       // (each pair once, from a carbon end, as a chain is read - then the
       // end the structure puts first)
       const [a, b] = carbon(u) - carbon(v) > 0 || (carbon(u) === carbon(v) && same(u, v) < 0) ? [u, v] : [v, u];
@@ -660,7 +665,7 @@ function openPi(mol: Molecule, star: number): number[] | null {
 }
 
 /** Which child goes which way from atom `a`. */
-function assign(
+export function assign(
   mol: Molecule,
   pos: Grown,
   sides: Map<string, number>,
@@ -1449,6 +1454,8 @@ export function flippable(mol: Molecule, sides: Map<string, number>): [number, n
   for (const [k, i] of mol.bondIndex) {
     if (mol.ringBonds.has(k) || mol.bonds[i].order !== 1) continue;
     const [a, b] = k.split(",").map(Number);
+    // (an atom standing for what a group goes on into is alone in the drawing, whatever lies past it)
+    if (mol.beyond.has(a) || mol.beyond.has(b)) continue;
     const small = Math.min(sides.get(`${a}>${b}`) ?? 0, sides.get(`${b}>${a}`) ?? 0);
     // one atom beyond is on the line itself; two or more can move
     if (small >= 2) out.push([a, b]);

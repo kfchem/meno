@@ -15,8 +15,10 @@ import type { AtomNumberKind, AtomNumbersShown, NumberText } from "../utils/atom
 import type { StructureMap } from "../chem/structureMaps";
 import type { Relation } from "../../../../lib/chem/relation";
 import type { Ref } from "../../../../lib/chem/reference";
+import type { OrbitalForm } from "../../../../lib/chem/orbitals";
+import type { OrbitalDraft, OrbitalPatch, OrbitalPut } from "../utils/orbitals";
 import type { LinkPatch, PushPatch } from "../utils/relations";
-import type { CyclePatch, ImportedScheme, LabelDrawnOut, MarkOf, MarkPlaces, Relayout, StructureEdit, WorkspaceDocument, WrittenAsLabel } from "../document";
+import type { CyclePatch, ImportedScheme, LaidAnew, MarkOf, MarkPlaces, StructureEdit, WorkspaceDocument } from "../document";
 import type { SetHolds, SetKind, StepKind } from "../workflow/kinds";
 import type { OptionValues } from "../../../../lib/options";
 import type { Bound } from "../../../../lib/boundOptions";
@@ -29,6 +31,7 @@ import type { InkPen, InkStroke } from "../../../../lib/chem/ink";
 import type { EditorAtom } from "../../../../utils/importers";
 import type { FieldAim } from "../utils/fieldAim";
 import type { Tied } from "../utils/tiedSaying";
+import type { WordsEditor } from "../utils/wordsEditor";
 import type { GroupStructure } from "../../../../lib/chem/ligands";
 import type { Stroke, StrokeNode } from "../utils/stroke";
 import type { StyleChoice } from "../../../../lib/chem/style";
@@ -259,6 +262,8 @@ export type SelFlow = { sets: Set<number>; steps: Set<number>; wires?: Set<numbe
 export type Model = { atoms: Atom[]; bonds: Bond[] };
 /** Rings filled with a colour (#rrggbb), behind the drawing, by each ring's key: its atoms' ids, ascending, joined by "-" (utils/rings). */
 export type RingFills = Record<string, string>;
+/** The aromatic rings drawn with a circle in place of their double bonds, by ring key, as a fill is (`RingFills`): those with one only. */
+export type RingCircles = Record<string, true>;
 /**
  * An arrow (docs/EDITOR-2D.md, *Arrows*): a reaction's, or any - where its
  * middle is, which way it points from its tail to its point and how far
@@ -714,7 +719,7 @@ export type Molecule3D = {
   wholeWithoutH?: true;
   /**
    * The hydrogens its file left out, added - each part's (all of it; for a
-   * PDB entry, a ligand's), by its atoms then: as the chemist chose how it
+   * PDB entry, a ligand's, or its chains'), by its atoms then: as the chemist chose how it
    * is protonated ("chosen"), or as the CCD defines them ("dictionary").
    * Said over it, as they were not in its file (utils/completeness).
    */
@@ -723,8 +728,8 @@ export type Molecule3D = {
   ligandOrders?: Record<number, "assigned" | "dictionary" | "estimated">;
   /** The atoms of a PDB entry's ligands whose bonds' orders are still unknown, where others' were found. */
   unknownOrders?: number[];
-  /** A PDB entry's chains' bond orders, given residue by residue from the Chemical Component Dictionary: every residue of its chains'. */
-  chainOrders?: "dictionary";
+  /** A PDB entry's chains' bond orders, given residue by residue - every residue of its chains': from the Chemical Component Dictionary, or with their hydrogens as the chemist chose them (chem/chainProtonation). */
+  chainOrders?: "dictionary" | "chosen";
   /** How many of its file's frames were left out as it was read - cut short, or with an atom whose place does not read: said over it (utils/completeness `leftOutMark`). */
   framesLeftOut?: number;
   /** How many of its atoms stood in one place with another as it was read - a damaged file, or none of a molecule's: said over it (utils/completeness `TOGETHER_MARK`). */
@@ -1092,9 +1097,19 @@ export type WorkflowSet = {
   chart?: ChartValue | DiagramValue;
   /** A result set kept out of the workspace's file (*Don't keep in the file*): its members are not saved. */
   keep?: false;
+  /** A set of PDFs' compounds (docs/PDF.md, *A PDF's compounds as a set*): which, and what of them it has held (`CompoundsKept`). */
+  compounds?: CompoundsKept;
   /** A result set opened from a file that did not keep it: how many it held, and their collection's hash. */
   notKept?: { count: number; hash: string };
 };
+/**
+ * What a set of PDFs' compounds keeps beside its members: the PDFs it is
+ * filled from, by SHA-256 - none for a set of rows chosen from another's
+ * table, which is filled from none - and every place a row was put in it
+ * from (`put`: utils/compoundSetPage `placeKey`). A row put before that no
+ * member of it is was taken out by the chemist, and is not put again.
+ */
+export type CompoundsKept = { pdfs: string[]; put: string[] };
 /**
  * What a structure drawn that a step gave keeps of its own, as an entry
  * (lib/entry `Entry`) keeps it - the drawing itself its structure and its
@@ -1188,8 +1203,8 @@ export type StepRan = {
 };
 /** A job's file a workspace's file keeps (docs/FILE-IO.md, *A step's jobs*): its name in the job's folder, SHA-256, size, and what it is to the job. */
 export type KeptJobEntry = { name: string; sha256: string; size: number; role: KeptRole };
-/** A job's file a workspace's file does not keep - its step keeps no raw outputs, or it was not to be had - by its name and size. */
-export type LeftJobEntry = { name: string; size: number; why: "raw" | "not had" };
+/** A job's file a workspace's file does not keep - its step keeps no raw outputs, it was not to be had, or the file had no room for it - by its name and size; and whether no job's folder gave it either as it was left out (`gone`) - then by its SHA-256 too, and what it is to the job, so that it is looked for again by every save, and kept again once it is found and there is room. */
+export type LeftJobEntry = { name: string; size: number; why: "raw" | "not had" | "no room"; gone?: true; sha256?: string; role?: KeptRole };
 /** What a workspace's file keeps of one of a step's jobs, and what it left out: nothing left out unsaid. */
 export type KeptJob = { job: string; files: KeptJobEntry[]; left?: LeftJobEntry[] };
 /**
@@ -1329,6 +1344,8 @@ export type Drawn = Model & {
   labelPt?: number;
   relations?: readonly Relation[];
   ringFills?: RingFills;
+  /** The aromatic rings drawn with a circle, by ring key (`RingCircles`). */
+  aromaticRings?: RingCircles;
   arrows?: Arrow[];
   pluses?: Plus[];
   captions?: Caption[];
@@ -1356,6 +1373,8 @@ export type Drawn = Model & {
    * (chem/schemeNumbers `file`): its scheme's, worked out on the whole page. Never kept or pasted; where none is given, the map's own alone.
    */
   mapNumbers?: Record<number, number[]>;
+  /** Of what is exported, the names of the PDFs on the page, by SHA-256: written with the compounds that came from them (utils/compoundItems). Never kept or pasted. */
+  pdfNames?: Record<string, string>;
 };
 
 export type EditorState = {
@@ -1459,6 +1478,12 @@ export type EditorState = {
    */
   menuAsk: { id: number; clientX: number; clientY: number; kind?: "atom" | "molecule3d" | "conversation"; link?: PdfLink } | null;
   askPdfMenu: (ask: { id: number; clientX: number; clientY: number; kind?: "atom" | "molecule3d" | "conversation"; link?: PdfLink } | null) => void;
+  /**
+   * What the canvas is asked to export from outside it - rows chosen in the table of a PDF's compounds - in its own card, a kind of
+   * file suggested (`as`): opened there, beside the button that asks (`by`, on the screen), and the ask gone.
+   */
+  exportAsk: { part: Drawn; as?: string; by?: { right: number; bottom: number } } | null;
+  askExport: (ask: EditorState["exportAsk"]) => void;
   /** The structures of these atoms said to have been checked against the figure they were read from, or not: one step to undo. */
   setFigureChecked: (atoms: readonly number[], checked: boolean) => void;
   /** Words being carried out of a PDF, as Meno's own, peeling off it. */
@@ -1493,6 +1518,9 @@ export type EditorState = {
   /** A search of PDFs, its field open at the column's top; none, closed. */
   pdfFind: PdfFind | null;
   setPdfFind: (find: PdfFind | null) => void;
+  /** Words looked for in the text shown in the column: what is asked, and which place is gone to (components/textFinding). */
+  textFind: { id: number; q: string; now: number } | null;
+  setTextFind: (find: EditorState["textFind"]) => void;
   /** A page going between the page and the column, as a PDF is read there or no longer. */
   pdfFlight: PdfFlight | null;
   endPdfFlight: () => void;
@@ -1816,11 +1844,11 @@ export type EditorState = {
    */
   measure3d: (id: number, atoms: readonly number[], ordered?: boolean) => number | null;
   removeMeasure3d: (id: number, measure: number) => void;
-  /** The relations on the page: its electron-pushing arrows and its arrows between atoms (lib/chem/relation). */
+  /** The relations on the page: its electron-pushing arrows, its arrows between atoms and its orbitals (lib/chem/relation). */
   relations: readonly Relation[];
   /** Atom maps between structures on the page, not on an arrow (chem/structureMaps). */
   structureMaps: StructureMap[];
-  /** The electron-pushing arrow, or the arrow between atoms, under the pointer: its menu is the one a right-click opens. */
+  /** The electron-pushing arrow, the arrow between atoms or the orbital under the pointer: its menu is the one a right-click opens. */
   hoveredPush: number | null;
   /**
    * Which of its handles' places has the pointer, where one takes it - its
@@ -1851,8 +1879,18 @@ export type EditorState = {
   addLink: (from: Ref, to: Ref) => number;
   /** An arrow between atoms changed - its heads, its line, its side (null: as Meno lays it), its ends - a run of changes in one gesture one step. */
   updateLink: (id: number, patch: LinkPatch, gesture?: string) => void;
-  /** An arrow taken away - an electron-pushing arrow, or an arrow between atoms - as one step. */
-  removePush: (id: number) => void;
+  /** An orbital of the form `form` put on each of `on` - atoms, or bonds - as one step; their ids. */
+  addOrbitals: (form: OrbitalForm, on: readonly Ref[]) => number[];
+  /** An orbital of the form `form` put where `to` says - on an atom or a bond, or free at a point of the page - as one step; its id, or null where it cannot be there. */
+  putOrbital: (form: OrbitalForm, to: OrbitalPut) => number | null;
+  /** The orbital `id` put elsewhere by a drag (`gesture`: all of it one step), onto an atom or a bond, or off it; `was`: the page's relations as the drag began (utils/orbitals `placeOrbital`). */
+  placeOrbital: (id: number, to: OrbitalPut, gesture: string, was: readonly Relation[]) => void;
+  /** Orbitals changed - what each is, its way (null: as Meno lays it), its size, its phases, its colours (utils/orbitals `OrbitalPatch`) - a run of changes in one gesture one step. */
+  updateOrbitals: (ids: readonly number[], patch: OrbitalPatch | ((r: Relation) => OrbitalPatch), gesture?: string) => void;
+  /** A change of orbitals by a drag let go: each back as it was at the press (Escape). */
+  dropOrbitalChange: (gesture: string) => void;
+  /** An arrow taken away - an electron-pushing arrow, or an arrow between atoms - or an orbital, with others (`more`) or none, as one step. */
+  removePush: (id: number, ...more: number[]) => void;
   /**
    * The electron-pushing arrows and arrows between atoms selected for themselves (docs/EDITOR-2D.md, *Selecting*): a Delete takes
    * them, a copy takes them with the atoms they are drawn on, and nothing moves them - they follow what they join. The view's.
@@ -1952,6 +1990,8 @@ export type EditorState = {
   selShapes: Set<number>;
   hoveredShape: number | null;
   shapeDraft: ShapeDraft | null;
+  /** An orbital being carried from Quick Add, as it would be put down now (components/orbitalFrom) - the view's. */
+  orbitalDraft: OrbitalDraft | null;
   /** The conversations on the page, each in its frame (conversation/types); which are selected (by their cards: conversation/selected), which is under the pointer, which is read in the column, and each one's turn - the view's. */
   conversations: Conversation[];
   selConversations: Set<number>;
@@ -2013,6 +2053,7 @@ export type EditorState = {
   setArrowDraft: (draft: EditorState["arrowDraft"]) => void;
   setHoveredShape: (id: number | null) => void;
   setShapeDraft: (draft: ShapeDraft | null) => void;
+  setOrbitalDraft: (draft: OrbitalDraft | null) => void;
   selectShapes: (ids: Iterable<number>, add?: boolean) => void;
   toggleShapeSel: (id: number) => void;
   /** A shape put on the page, over the others; its id. */
@@ -2097,9 +2138,11 @@ export type EditorState = {
    * from there - as if it had pressed there among them. `beyond`, new
    * words set on from a point as they grow - an arrow's far end - the gap
    * clear of it and of `clear` (lib/chem/cycle `wordsBeyond`) - the words,
-   * kept, those of the cycle's arrow `branch`.
+   * kept, those of the cycle's arrow `branch`. `words`, words saved as they
+   * were being written (Ctrl/Cmd+S) and written on: what they hold, their
+   * caret and what can be undone of them.
    */
-  captionEdit: { id: number | null; at: { x: number; y: number }; n?: number; drawn?: boolean; press?: CaptionPress; of?: CaptionOf; beyond?: WordsBeyond & { clear?: readonly { x: number; y: number }[] }; branch?: Caption["branch"] } | null;
+  captionEdit: { id: number | null; at: { x: number; y: number }; n?: number; words?: WordsEditor; drawn?: boolean; press?: CaptionPress; of?: CaptionOf; beyond?: WordsBeyond & { clear?: readonly { x: number; y: number }[] }; branch?: Caption["branch"] } | null;
   setCaptionEdit: (edit: EditorState["captionEdit"]) => void;
   /** The words being written, drawn in place of their caption's own: from now. */
   markCaptionDrawn: (n: number) => void;
@@ -2217,12 +2260,20 @@ export type EditorState = {
   /** A set round `frame`, as one step; its id. */
   /** Molecules in 3D put on the page as a set of their own, named `name`, its middle at `at` or the free space nearest it: one step. */
   placeAsSet: (ms: Omit<Molecule3D, "id" | "at">[], at: { x: number; y: number }, name?: string) => number | undefined;
+  /**
+   * Structures drawn on the page - the rows chosen in the table of a PDF's compounds, each by its atoms' ids, with its record - copied
+   * as a set of their own beside the set they are of (`from`), named `name`: to its right and level with its top, or the free space
+   * nearest there; one step (utils/compoundSetPage `chosenAsSet`). The set's id.
+   */
+  placeChosen: (from: { x1: number; y1: number }, chosen: readonly { ids: readonly number[]; record?: DrawnRecord }[], name: string) => number | undefined;
   /** A chemist's set named anew; an empty name takes its name away (*Input* again). */
   renameSet: (id: number, name: string) => void;
   /** A step's result set kept in the workspace's file, or not: one step. */
   keepSet: (id: number, keep: boolean) => void;
   /** A step's jobs' raw outputs kept in the workspace's file, or not (*Don't keep raw outputs*): an edit. */
   keepRawOutputs: (id: number, keep: boolean) => void;
+  /** The raw outputs of the steps `ids` left out, as a save's question was answered: an edit, one step for them all. What it gives puts them back as they were: for a save that is then not written. */
+  leaveRawOut: (ids: readonly number[]) => () => void;
   addSet: (frame: { x0: number; y0: number; x1: number; y1: number }) => number;
   /** A table put on the page as a set of its own, its middle at `at`, named `name` - a text read as one (lib/table `tableOfText`); its id. */
   placeTable: (table: Table, at: { x: number; y: number }, name?: string) => number;
@@ -2233,8 +2284,8 @@ export type EditorState = {
    * the sets and steps they were given, in order - none, where nothing was put down. The selection is left as it is.
    */
   placeProcedure: (parts: FlowParts, x: number, y: number) => { sets: number[]; steps: number[] } | null;
-  /** A set moved with all it holds: a run of it in one gesture one step. */
-  moveSet: (id: number, dx: number, dy: number, gesture?: string) => void;
+  /** A set moved with all it holds - or several at once, none taking in what another holds on its way: a run of it in one gesture one step. */
+  moveSet: (id: number | readonly number[], dx: number, dy: number, gesture?: string) => void;
   /** A set's frame sized by a side or a corner to `asked` (workflow/fitFrames `setSized`): never inside its members' room; a run of it in one gesture one step. */
   sizeSet: (id: number, side: "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw", asked: { x0: number; y0: number; x1: number; y1: number }, gesture?: string) => void;
   /**
@@ -2521,7 +2572,7 @@ export type EditorState = {
    * labels, where it writes them, then atoms moved, and wedges changed
    * where the layout needs them.
    */
-  relayout: (change: Relayout, labels?: readonly WrittenAsLabel[], drawnOut?: readonly LabelDrawnOut[]) => void;
+  relayout: (laid: LaidAnew) => void;
   /**
    * The atoms the last edit drew out of an abbreviation - a run of them,
    * where the edits before it did too - which Clean-up leaves drawn out;
@@ -2764,6 +2815,13 @@ export type EditorState = {
    */
   savedPath: string | null;
   /**
+   * What the last save of this session kept of each of the steps' jobs, by
+   * job id: what the next save keeps again, where a job's folder does not
+   * give it (workflow/keptJobs `jobsToKeep`). None until it has been saved:
+   * what a file opened keeps, its steps say themselves (`StepRan`'s `kept`).
+   */
+  jobsSaved: ReadonlyMap<string, KeptJob>;
+  /**
    * What the workspace's file held, as it was opened, that could not be
    * read and was left out (utils/readNotes) - said on every save, for none
    * of it is in the file saved - and whether the file it was opened from
@@ -2783,9 +2841,10 @@ export type EditorState = {
   /**
    * The document has just been written to `path`: it is saved there - as
    * it was when its writing began (`written`, from `writing`), where it may
-   * have changed since.
+   * have changed since - with what that file keeps of its steps' jobs
+   * (`jobsSaved`); none where it was opened from it.
    */
-  markSavedAs: (path: string, written?: WorkspaceDocument) => void;
+  markSavedAs: (path: string, written?: WorkspaceDocument, jobsSaved?: ReadonlyMap<string, KeptJob>) => void;
   /** The document as it is: what is about to be written, for `markSavedAs` once it is. */
   writing: () => WorkspaceDocument;
   /**

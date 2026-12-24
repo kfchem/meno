@@ -6,6 +6,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Molecule3D } from "../store/types";
 import { setMembers } from "./entries";
 import { resultOf } from "./flow";
+import { asideExit } from "./kinds";
 import { isHeld } from "./onPage";
 import { addStep, connect, openedSet } from "./model";
 import { placeResults, type RunResults, type RunWith } from "./run";
@@ -73,6 +74,33 @@ describe("a held set opened and closed (docs/WORKFLOWS.md, *Held results*)", () 
     expect(layer).toMatch(/const onPort: HitHandlers = \{[\s\S]*?"exit" in of\) \{\s*const b = exitSet\(of\.exit\);\s*if \(b\) drawFrom\(asPress\(e\), \{ set: b\.id \}\);/);
     expect(layer).toMatch(/const onPort: HitHandlers = \{[\s\S]*?menu: \(key, _part, e\) => \{[\s\S]*?st\.exitPortHovered\(b\.id, false\);\s*st\.setWorkflowView\(\{ workflowMenu: \{ kind: "set", id: b\.id,/);
     expect(layer).toMatch(/exitsOf\(s\.kind\)\.map\([\s\S]*?onContextMenu=\{\(e\) => \{\s*\/\/[^\n]*\n\s*store\.getState\(\)\.exitPortHovered\(b\.id, false\);\s*menuOf\("set", b\.id\)\(e\);/);
+  });
+
+  it("is a rest exit's as any other - Compare bonding's Different, a calculation's Failed, Check structures' Set aside - wired on before its step has run: held once it has, and laid out from its port", () => {
+    const three = { molecules: [water(0)], rest: [water(3), water(6)], holds: "molecules" } as unknown as RunResults;
+    const ethane = (from: number) => ({ atoms: [{ id: from, el: "C", x: 0, y: 0 }, { id: from + 1, el: "C", x: 1.5, y: 0 }], bonds: [{ id: from + 2, a: from, b: from + 1, order: 1 }] });
+    const drawn = { molecules: [], rest: [], holds: "structures", drawn: { made: [ethane(1)], rest: [ethane(10), ethane(20)] } } as unknown as RunResults;
+    for (const [kind, name, by, after, results] of [
+      ["compare-bonding", "Different", undefined, "energy", three],
+      ["optimise", "Failed", "tightbind", "energy", three],
+      ["check-structures", "Set aside", undefined, "descriptors", drawn],
+    ] as const) {
+      const rest = asideExit(kind)!;
+      expect(rest.name).toBe(name);
+      let doc = addStep(emptyWorkspaceDocument(), kind, 0, 0, {}, by);
+      doc = addStep(doc, after, 300, 0, {}, after === "energy" ? "tightbind" : undefined);
+      const [step, next] = doc.steps!;
+      const id = resultOf(doc, step.id, rest.id)!.id;
+      const { d, st } = stored(placeResults(connect(doc, { set: id }, next.id), step, results, W));
+      const now = () => {
+        const set = d.getState().sets!.find((b) => b.id === id)!;
+        const on = setMembers(d.getState(), set);
+        return { name, held: isHeld(d.getState(), set), off: (set.collection ?? set.drawnCollection ?? []).length, on: on.molecules.length + on.structures.length };
+      };
+      expect(now()).toEqual({ name, held: true, off: 2, on: 0 });
+      st().exitPortClicked(id);
+      expect(now()).toEqual({ name, held: false, off: 0, on: 2 });
+    }
   });
 
   it("is told the pointer is on its exit's port, and off it, by the store (`exitPortHovered`): another's leaving clears nothing", () => {

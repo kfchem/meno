@@ -6,7 +6,6 @@
  * takes the run's results away.
  */
 import { byItself } from "../utils/superposition3d";
-import { crossingsRemapped } from "../chem/crossings";
 import { addMolecules3d, appendModel, moveMolecules3d, removeMolecules3d, removePictures, withoutAtoms, type WorkspaceDocument } from "../document";
 import type { DrawnModel, DrawnRecord, Member, Model, Molecule3D, SeriesCore, StepRunKept, Turn3D, WorkflowSet, WorkflowStep } from "../store/types";
 import { boxOf } from "../chem/make3d";
@@ -15,6 +14,7 @@ import { levelOf } from "../../../../lib/calc/output";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { turnAfter, turnOver } from "../utils/align3d";
 import { firstTurn } from "../utils/firstTurn";
+import { movedBy, numberedApart } from "../utils/renumbered";
 import { calcProperties, compoundLetter, entryOfSet, holdsOf, numberShown, setMembers, setMolecules, setEntries, frameXyz, framesOf, keptOf, keptAlike, imaginaryOf, marksOf, unlikeMade, structureMember, recordNumber, drawingKey, placedRecord, structureIdAt, LARGE_SET, plainAmong, keptKnown, type DrawnEntry, type Frame, type SetEntry } from "./entries";
 import { chipWide, hasChip } from "./selectionSet";
 export { chipWide };
@@ -1160,48 +1160,6 @@ function emptied(doc: WorkspaceDocument, set: WorkflowSet): WorkspaceDocument {
 /** `doc` with a result set holding the core its series shares (`WorkflowSet.core`) - or none. */
 function withCore(doc: WorkspaceDocument, id: number, core: SeriesCore | undefined): WorkspaceDocument {
   return { ...doc, sets: (doc.sets ?? []).map((b) => (b.id !== id ? b : core ? { ...b, core } : (({ core: _was, ...rest }) => rest)(b))) };
-}
-
-/** A structure drawn moved whole by (dx, dy): its atoms, and the marks put by hand that go with them. */
-function movedBy(m: Model, dx: number, dy: number): Model {
-  const at = <P extends { x: number; y: number } | undefined>(p: P): P => (p ? { ...p, x: p.x + dx, y: p.y + dy } : p);
-  return {
-    atoms: m.atoms.map((a) => ({ ...a, x: a.x + dx, y: a.y + dy, ...(a.chargeAt ? { chargeAt: at(a.chargeAt) } : {}), ...(a.stereoAt ? { stereoAt: at(a.stereoAt) } : {}) })),
-    bonds: m.bonds.map((b) => (b.stereoAt ? { ...b, stereoAt: at(b.stereoAt) } : b)),
-  };
-}
-
-/**
- * Structures drawn as one model, each's atoms, bonds and groups given ids
- * of their own apart from the others' - as `appendModel` renumbers what it
- * adds by id - and none of them a record of a stack (utils/stacks): each a
- * structure in its own right.
- */
-export function numberedApart(models: readonly Model[]): Model {
-  const out: Model = { atoms: [], bonds: [] };
-  let next = 1;
-  for (const m of models) {
-    const ids = new Map<number, number>();
-    const groups = new Map<number, number>();
-    for (const a of m.atoms) ids.set(a.id, next++);
-    const group = (g: number) => {
-      if (!groups.has(g)) groups.set(g, next++);
-      return groups.get(g)!;
-    };
-    for (const { stack: _stack, ...a } of m.atoms) {
-      out.atoms.push({
-        ...a,
-        id: ids.get(a.id)!,
-        ...(a.sgroups ? { sgroups: a.sgroups.map((g) => ({ ...g, id: group(g.id), ...(g.parent != null ? { parent: group(g.parent) } : {}) })) } : {}),
-      });
-    }
-    const bondIds = new Map(m.bonds.map((b, k) => [b.id, next + k]));
-    next += m.bonds.length;
-    for (const b of m.bonds) {
-      out.bonds.push(crossingsRemapped({ ...b, id: bondIds.get(b.id)!, a: ids.get(b.a)!, b: ids.get(b.b)!, ...(b.narrow != null ? { narrow: ids.get(b.narrow)! } : {}), ...(b.endpoints ? { endpoints: b.endpoints.map((e) => ids.get(e)!) } : {}) }, (id) => bondIds.get(id)));
-    }
-  }
-  return out;
 }
 
 /**
