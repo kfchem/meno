@@ -46,8 +46,11 @@ function namedIn(part: Model): (id: number) => boolean {
   return (id) => named(index.get(id)!);
 }
 
-/** The centres of `part` left open whose two ways are two compounds, by id: not the bridgeheads of bicyclo[3.2.1]octane itself, whose cage closes one way only. */
-function openIn(part: Model): number[] {
+/**
+ * The centres of `part` left open whose two ways are two compounds, by id. Not the bridgeheads of bicyclo[3.2.1]octane itself, whose cage closes
+ * one way only: the core's own question (lib/chem/perception/stereo/open) calls those open, and a methyl drawn there would leave them so.
+ */
+function leftOpenBy(part: Model): number[] {
   const unsaid = unwedgedIn(part).filter((a) => !a.stereoCentre);
   if (!unsaid.length) return [];
   const { input } = identityInputOf(part);
@@ -69,7 +72,7 @@ export function centresMadeShown(model: Model, before: Model, a: number, b: numb
   if (!centres.length) return model;
   const parts = [a, b].filter((end) => before.atoms.some((x) => x.id === end)).map((end) => structureWith(before, end));
   const was = new Set(parts.flatMap(unwedgedIn).map((x) => x.id));
-  const open = new Set(parts.flatMap(openIn));
+  const open = new Set(parts.flatMap(leftOpenBy));
   // (an end that was no centre says nothing by a word left at it - a group taken off, and another drawn; nor one a bond drawn before left open)
   const ends = new Set([a, b]);
   const made = centres.filter((x) => (ends.has(x.id) && (!was.has(x.id) || x.stereoCentre === false)) || (x.stereoCentre == null && !open.has(x.id)));
