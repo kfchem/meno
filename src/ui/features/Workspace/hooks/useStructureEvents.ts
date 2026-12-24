@@ -520,7 +520,8 @@ export function useStructureEvents(
     store.getState().addTexts(texts.map((t) => ({ name: t.file.name, text: t.text, ...(t.markdown ? { markdown: true as const } : {}) })), at);
     setImportError(null);
     // (nothing told them, and the plugins online not listed: said, with the button that lists them - and read again, where one tells them then)
-    if (again) sayNoneTold(texts.map((t) => t.file.name), again, (name) => kindOfFile(name, texts.find((t) => t.file.name === name)?.head ?? ""));
+    const headOf = (name: string) => texts.find((t) => t.file.name === name)?.head ?? "";
+    if (again) sayNoneTold(texts.map((t) => t.file.name), again, (name) => kindOfFile(name, headOf(name)), headOf);
   };
 
   /** Several files, each put down (utils/readEach `putSeveral`): those that cannot be read named on one card; those that can be one molecule's frames asked about. */

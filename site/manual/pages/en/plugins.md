@@ -22,7 +22,7 @@ A few plugins work with a program installed on the computer separately: ORCA, Ga
 
 ## Choosing who does what {#roles}
 
-Settings, *Chemistry*, lists what plugins do for Meno's own work - *Structures from SMILES, and SMILES from structures*, *Structures in 3D, and their conformers* and the rest - and which plugin does each. Where two plugins can do the same, choose there which one does it: *Structures read from pictures* can be done by MolScribe or by MolNexTR. What a plugin can be asked to do differently stands under it, such as RDKit's *Conformers sought*.
+Settings, *Chemistry*, lists what plugins do for Meno's own work - *Structures from SMILES Meno cannot lay out*, *Structures in 3D, and their conformers* and the rest - and which plugin does each. Where two plugins can do the same, choose there which one does it: *Structures read from pictures* can be done by MolScribe or by MolNexTR. What a plugin can be asked to do differently stands under it, such as RDKit's *Conformers sought*.
 
 Looking a name up is the one thing no plugin is chosen for: each plugin that looks names up says which names it takes, and a name is looked up at every plugin that takes it, together. Under *A structure found by its name, in a database outside Meno*, each is listed with the names it takes, such as *Names in Latin letters, Greek letters and digits* (see [A structure by its name](drawing#by-name)).
 

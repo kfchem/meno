@@ -13,7 +13,7 @@ import { atTrueSize } from "../../../../lib/chem/magnified2d";
 import { styleOf } from "../../../../lib/chem/style";
 import { parity } from "../../../../lib/chem/perception/stereo/geometry";
 import { linkAngleHeld, LINK_ANGLE } from "../../../../lib/layout/chairTurns";
-import type { Relayout, WrittenAsLabel } from "../document";
+import type { LabelDrawnOut, Relayout, WrittenAsLabel } from "../document";
 import { CleanUpSuperseded, drawnAfresh, DRAWN_FLAT, hydrogensReferredTo, partOf, type CleanUpPage } from "../chem/cleanUp";
 import { gapsOfAll, gapsWithin } from "../chem/crossings";
 import { identityOfDrawn } from "../chem/identityOf";
@@ -338,14 +338,19 @@ export async function drawnFlatOn(store: CleanUpPage, rings: readonly (readonly 
   const referred = hydrogensReferredTo(store.getState().relations, model);
   const changes: Relayout[] = [];
   const labels: WrittenAsLabel[] = [];
-  for (const ids of whole) {
-    const c = await drawnAfresh(partOf(model, ids), { kind: "drawn", expanded, referred }, DRAWN_FLAT, style);
+  const drawnOut: LabelDrawnOut[] = [];
+  // (the ids of what is drawn out of labels, from the page's first free one, each structure's its own: as Clean-up takes them)
+  const ids = { next: store.getState().nextId };
+  for (const atoms of whole) {
+    const c = await drawnAfresh(partOf(model, atoms), { kind: "drawn", expanded, ids, referred }, DRAWN_FLAT, style);
     changes.push(c.change);
     labels.push(...c.labels);
+    drawnOut.push(...c.drawnOut);
   }
   for (const s of beside) {
     const part = partOf(model, s.ids);
-    // (every group drawn out: no label is written on what is laid flat beside what stays as drawn)
+    // (every group drawn out to be laid out: no label is written on what is laid flat beside what stays as drawn, and one written there
+    //  already stays as it is, moved with its atom - so nothing drawn out of a label goes on the page)
     const c = await drawnAfresh(part, { kind: "drawn", expanded, referred }, { ...DRAWN_FLAT, labels: "drawnOut" }, style);
     if (c.labels.length) return FLAT_NOT_BESIDE;
     const made = flatBeside(part, s.rings, c.change);
@@ -353,8 +358,8 @@ export async function drawnFlatOn(store: CleanUpPage, rings: readonly (readonly 
     changes.push(made);
   }
   if (store.getState().model !== held) throw new CleanUpSuperseded();
-  store.getState().relayout(
-    {
+  store.getState().relayout({
+    change: {
       atoms: changes.flatMap((c) => c.atoms),
       bonds: changes.flatMap((c) => c.bonds),
       added: changes.flatMap((c) => c.added ?? []),
@@ -363,6 +368,7 @@ export async function drawnFlatOn(store: CleanUpPage, rings: readonly (readonly 
       ...gapsOfAll(changes),
     },
     labels,
-  );
+    drawnOut,
+  });
   return null;
 }
