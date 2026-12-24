@@ -93,6 +93,11 @@ describe("a ring bound to a metal, laid out", () => {
     const { layout } = layoutOf(part);
     expect(numbersOf(layout).filter((n) => Number.isNaN(n))).toEqual([]);
     expect(layout.circles).toEqual([]);
+    // (nor is anything else of it taken for a bound ring's: a carbon's unpaired electron is drawn, as where the metal is bound to nothing)
+    const radical = { ...part, atoms: part.atoms.map((a) => (a.id === 342 ? { ...a, radical: "doublet" as const } : a)) };
+    const unbound = { ...radical, bonds: radical.bonds.map(({ endpoints: _ends, attach: _attach, ...b }) => b) };
+    expect(layoutOf(radical).layout).toEqual(layoutOf(unbound).layout);
+    expect(layoutOf(radical).layout).not.toEqual(layout);
   });
 });
 
@@ -165,6 +170,14 @@ describe("a structure that lies nowhere on the page", () => {
     const { st, store, ids } = withLost([0]);
     store.setState({ sets: st().sets.map((b) => ({ ...b, members: [{ structure: ids.slice(0, 3) }, { structure: ids.slice(3) }] })) });
     expect(JSON.parse(workspaceText(st())).sets[0].members).toEqual([{ structure: ids.slice(3) }]);
+  });
+
+  it("a set at no place does not keep the rest from opening either: it is left out as the file is read, and counted", () => {
+    const { st, store } = withLost([]);
+    store.setState({ sets: st().sets.map((b) => ({ ...b, x0: NaN })) });
+    const read = readWorkspace(workspaceText(st()))!;
+    expect(read.drawn.atoms).toHaveLength(5);
+    expect(read.leftOut?.set).toBe(1);
   });
 
   it("is not made of one that has its place", async () => {
