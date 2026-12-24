@@ -34,7 +34,7 @@ export default function ChemistrySettings() {
   const setChemistry = useAppSettings((s) => s.setChemistry);
   const chem = useChem();
   const removed = useAppSettings((s) => s.plugins.removed);
-  // (the plugin that checks a structure as it is drawn, and whether the chemist took it away)
+  // (the plugin that does the checks, and whether the chemist took it away)
   const who = rolePlugin("checks");
   const name = who?.name ?? "A plugin";
   const takenAway = who != null && removed.includes(who.id);
@@ -58,13 +58,13 @@ export default function ChemistrySettings() {
         : chem.state === "starting"
           ? `Starting ${chem.plugin}…`
           : atHand
-            ? `${name} is set up, and starts when a structure is drawn.`
+            ? `${name} is set up, and starts when something needs it.`
             : takenAway
-              ? `${name} was taken away. Add it again in Settings, Plugins, and these are pointed out again.`
+              ? `${name} was taken away. Add it again in Settings, Plugins.`
               : atHand === false
                 ? `${name} is not set up yet. Meno sets it up - asking before it downloads - the ` +
-                  "first time something needs it: SMILES, a structure in 3D, or R and S. Until then " +
-                  "nothing is pointed out."
+                  "first time something needs it: a structure in 3D, stereoisomers, or a molecule in 3D " +
+                  "drawn as a formula."
                 : "";
 
   return (

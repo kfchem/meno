@@ -17,6 +17,8 @@ describe("what a tool call did, as the exchange says it", () => {
     expect(callSaid({ tool: "put" })).toBe("Asked for something Meno does not do");
     expect(callSaid({ tool: "run" })).toBe("Asked for something Meno does not do");
     expect(callSaid({ tool: "toString" })).toBe("Asked for something Meno does not do");
+    // (a session outside Meno, of its own place here)
+    expect(callSaid({ tool: "joined" })).toBe("Asked what it may do here");
     const set = (args: Record<string, unknown>) => callSaid({ tool: "change", args: { command: "set", ...args } });
     expect(set({ id: "bond:8", drawn: "hashed wedge", narrow: "atom:1" })).toBe("Drew a bond as a hashed wedge");
     expect(set({ id: "bond:8", drawn: "plain" })).toBe("Drew a bond as a plain line");
@@ -53,6 +55,8 @@ describe("what a tool call did, as the exchange says it", () => {
     expect(set({ id: "caption:4", text: "LDA, THF" })).toBe("Wrote the words anew: LDA, THF");
     expect(callSaid({ tool: "put", args: { what: "arrow between atoms", from: "atom:3", to: "atom:7" } })).toBe("Drew an arrow between atoms");
     expect(callSaid({ tool: "put", args: { what: "electron arrow", from: "bond:5", to: "atom:3", head: "fishhook" } })).toBe("Drew an electron arrow, a fishhook");
+    expect(callSaid({ tool: "put", args: { what: "orbital", orbital: "p", on: "atom:3" } })).toBe("Drew a p orbital");
+    expect(callSaid({ tool: "put", args: { what: "orbital", orbital: "sp3", at: { x: 1, y: 2 } } })).toBe("Drew an sp3 orbital");
     expect(callSaid({ tool: "put", args: { what: "words", text: "attack", at: { x: 1, y: 2 } } })).toBe("Wrote words: attack");
     expect(callSaid({ tool: "change", args: { command: "number", id: "arrow:2" } })).toBe("Numbered the compounds");
     expect(callSaid({ tool: "change", args: { command: "rewrite", id: "structure:1", smiles: "[CH3:1][CH2:2][O:3]C(C)=O" } })).toBe("Rewrote a structure");
@@ -74,7 +78,7 @@ describe("what a tool call did, as the exchange says it", () => {
       ["search", { smiles: "C", how: "same" }],
       ["look", { names: true }],
       ["ask", { id: "structure:3", question: "Which?" }],
-      ...["structure", "arrow", "plus", "text", "step", "wire", "arrow between atoms", "electron arrow", "words"].map((what): [string, Record<string, unknown>] => ["put", { what, id: "step:3" }]),
+      ...["structure", "arrow", "plus", "text", "step", "wire", "arrow between atoms", "electron arrow", "orbital", "words"].map((what): [string, Record<string, unknown>] => ["put", { what, id: "step:3" }]),
       ["change", { command: "set", id: "step:3", order: "double" }],
       ["change", { command: "delete", ids: ["step:3", "atom:3"] }],
       ["change", { command: "move", ids: ["step:3"], by: { x: 1, y: 0 } }],
@@ -129,6 +133,9 @@ describe("a refusal, as the person reads it", () => {
     expect(refusalSaid('Give atom:9\'s label, as the person types one: {"id": "atom:9", "label": "OH"}')).toBe("Give atom:9's label, as the person types one");
     // (none to leave out: as it is)
     expect(refusalSaid("There is no such object")).toBe("There is no such object");
+    // (what is quoted is no form and no sentence's end)
+    expect(refusalSaid('Meno reads "{x}. y" as neither an element nor a group it knows: {"id": "atom:9", "label": "OH"}')).toBe('Meno reads "{x}. y" as neither an element nor a group it knows');
+    expect(refusalSaid('"wayRound" is one of "standard", "asItLies", or {"bond": "bond:7"}')).toBe('"wayRound" is one of "standard", "asItLies"');
     expect(answerLine({ by: "tool", tool: "change", answer: '"radical" is true or false: {"command": "set", "id": "atom:3", "radical": true}', ok: false, at: 1 })).toBe('Not done: "radical" is true or false');
   });
 });

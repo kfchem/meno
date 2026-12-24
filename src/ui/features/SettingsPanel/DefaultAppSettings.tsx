@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
-import { defaultsNote, defaultsState, offerMeno, openDefaultApps, rowFor, makeDefault, makeDefaultAgain, withdrawMeno, type DefaultsState, type FormatDefault } from "../../../lib/defaultApps";
+import { defaultsNote, defaultsState, offerMeno, openDefaultApps, rowFor, makeDefaultAgain, pressUseMeno, WAITING, withdrawMeno, type DefaultsState, type FormatDefault } from "../../../lib/defaultApps";
 import { useAppSettings } from "../../../lib/settings/appSettings";
+
+/** What opens a format now - or, while the system is asked, that Meno waits for it; the one eased in for the other. */
+export function FormatOpens({ meno, opens, waiting }: { meno: boolean; opens: string; waiting: boolean }) {
+  const text = waiting ? WAITING : opens;
+  return (
+    <span key={text} className={`meno-fade-in text-xs ${meno && !waiting ? "text-gh-black" : "text-gh-gray"}`}>
+      {text}
+    </span>
+  );
+}
 
 /**
  * Files in Settings, *Opening files*: each format Meno is offered for, the
@@ -11,7 +21,7 @@ import { useAppSettings } from "../../../lib/settings/appSettings";
  */
 export default function DefaultAppSettings() {
   const [state, setState] = useState<DefaultsState | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState<{ ext: string; waits: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const files = useAppSettings((s) => s.files);
@@ -27,16 +37,13 @@ export default function DefaultAppSettings() {
   }, [read]);
 
   const act = async (f: FormatDefault, id: string) => {
-    setBusy(f.ext);
+    // (only these two wait on the system's answer, its own question up meanwhile)
+    setBusy({ ext: f.ext, waits: id === "use" || id === "back" });
     setError(null);
     setSaid(null);
     try {
-      if (id === "use") {
-        // (the app it opened with before, kept to be offered back)
-        const before = f.app && f.path && !f.meno ? { ...files.before, [f.ext]: { name: f.app, path: f.path } } : files.before;
-        await makeDefault(f.ext);
-        setFiles({ ...files, ...(before ? { before } : {}) });
-      } else if (id === "back") {
+      if (id === "use") await pressUseMeno(f, files.before, (before) => setFiles({ ...useAppSettings.getState().files, before }));
+      else if (id === "back") {
         const again = await makeDefaultAgain(f.ext, files.before);
         setFiles({ ...files, before: again.before });
         if (again.said) setSaid(again.said);
@@ -64,7 +71,7 @@ export default function DefaultAppSettings() {
               <div key={f.ext} className="px-4 py-2">
                 <div className="grid grid-cols-[5rem_minmax(8rem,1fr)_auto] gap-4 items-center">
                   <span className="text-sm text-gh-black">.{f.ext}</span>
-                  <span className={`text-xs ${f.meno ? "text-gh-black" : "text-gh-gray"}`}>{row.opens}</span>
+                  <FormatOpens meno={f.meno} opens={row.opens} waiting={busy?.ext === f.ext && busy.waits} />
                   <span className="flex gap-2">
                     {row.actions.map((a) => (
                       <button

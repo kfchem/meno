@@ -3,7 +3,7 @@ import { askToConnect, useNetwork, type ConsentRequest } from "../net/network";
 import { DEFAULT_APP_SETTINGS, useAppSettings } from "../settings/appSettings";
 import { firstSetUpWait } from "../roles/worker";
 import { CATALOGUE_PURPOSE, type Catalogue, type CatalogueEntry } from "./catalogue";
-import { beyondCard, firstSetUpSaid, CARD_DETAIL, CARD_HOSTS, CARD_SOURCES, filledOtherwise, firstSetUpUnderWay, notNow, offerFirstSetUp, setUpChemistry, stopFirstSetUp, useFirstSetUp, type FirstSetUpDeps, type SetUpPlan } from "./firstSetUp";
+import { FIRST_ROLE, beyondCard, firstSetUpSaid, CARD_DETAIL, CARD_HOSTS, CARD_SOURCES, filledOtherwise, firstSetUpUnderWay, notNow, offerFirstSetUp, setUpChemistry, stopFirstSetUp, useFirstSetUp, type FirstSetUpDeps, type SetUpPlan } from "./firstSetUp";
 import { uvSetUp } from "./setUpSources";
 
 const HEX = "a".repeat(64);
@@ -15,7 +15,7 @@ const entry = (id: string, over: Partial<CatalogueEntry> = {}): CatalogueEntry =
   licence: "BSD-3-Clause",
   contract: 1,
   systems: [],
-  roles: ["smiles", "checks"],
+  roles: ["smiles", "checks", "conformers"],
   kinds: [],
   reads: [],
   fileKinds: [],
@@ -58,6 +58,7 @@ function deps(over: Partial<FirstSetUpDeps> & { planned?: SetUpPlan; offering?: 
     offered: () => offering ?? CATALOGUE.plugins,
     get: async (e) => void got.push(e.id),
     plan: async () => planned ?? PLAIN,
+    stop: async () => {},
     add: async (e) => void added.push(e.id),
     ...steps,
   };
@@ -67,6 +68,10 @@ function deps(over: Partial<FirstSetUpDeps> & { planned?: SetUpPlan; offering?: 
 const answered = () => useAppSettings.getState().plugins.firstSetUp;
 
 describe("what the card says the plugin is for", () => {
+  it("sets up the plugin for structures in 3D: a SMILES needs none, Meno reading it itself", () => {
+    expect(FIRST_ROLE).toBe("conformers");
+  });
+
   it("is what the plugin still does here - 3D, conformers, stereoisomers, a SMILES Meno's own layout cannot draw - never reading or writing SMILES, which Meno does itself", () => {
     expect(CARD_DETAIL).toBe(
       "Meno makes structures in 3D, finds their conformers and stereoisomers, and draws a SMILES its own layout cannot, with a plugin it gets from the list of plugins online and sets up once. Nothing else is fetched without asking.",
@@ -120,20 +125,27 @@ describe("chemistry set up from one card as Meno first starts", () => {
     expect(answered()).toBe("done");
   });
 
-  it("says each step as it goes, naming the plugin with its licence and size once the list has them", async () => {
+  it("says each step as it goes, naming the plugin with its licence, and the size of what is fetched: its own files, then its packages where it says how much they are", async () => {
     const seen: string[] = [];
     const stop = useFirstSetUp.subscribe((s) => {
       if (s.phase === "going") seen.push(`${firstSetUpSaid(s.step, s.plugin?.name)}${s.plugin ? ` | ${s.plugin.licence} · ${s.plugin.size}` : ""}`);
     });
+    await setUpChemistry(deps({ planned: { ...PLAIN, bytes: 62_300_000 } }).d);
+    useFirstSetUp.setState({ phase: "none" }, true);
     await setUpChemistry(deps().d);
     stop();
     expect([...new Set(seen)]).toEqual([
       "Setting up chemistry: listing the plugins online.",
       "Setting up chemistry: downloading chem plugin. | BSD-3-Clause · 51 KB",
-      "Setting up chemistry: setting up chem plugin's environment. | BSD-3-Clause · 51 KB",
+      "Setting up chemistry: setting up chem plugin's environment. | BSD-3-Clause · about 62 MB of packages",
+      "Setting up chemistry: setting up chem plugin's environment. | BSD-3-Clause · undefined",
     ]);
     // (a share only where the backend reports one, the same words under Quick Add's SMILES field)
     expect(firstSetUpSaid("files", "chem plugin", 0.42)).toBe("Setting up chemistry: downloading chem plugin (42%).");
+    // (its environment's packages as they come: the download they are, by their share, or how much has come where no share is known)
+    expect(firstSetUpSaid("environment", "chem plugin", 0.42)).toBe("Setting up chemistry: downloading chem plugin (42%).");
+    expect(firstSetUpSaid("environment", "chem plugin", undefined, 38_400_000)).toBe("Setting up chemistry: downloading chem plugin (38 MB so far).");
+    expect(firstSetUpSaid("environment", "chem plugin")).toBe("Setting up chemistry: setting up chem plugin's environment.");
   });
 
   it("stops on what the card did not name - a host, a file beside, terms, another plugin first - and asks it in its place: never taken as answered", async () => {

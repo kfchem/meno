@@ -213,6 +213,11 @@ body {
   overflow: hidden;
   overflow: clip;
 }
+/* The canvas's own box likewise, over the hidden it is given in its style, which a WebView without clip keeps: the
+   field a label is typed through goes past the edge with its caret, and a browser scrolls a hidden box to it. */
+.meno-page-canvas {
+  overflow: clip !important;
+}
 
 /* A workflow's port, however small it is drawn - zoomed out, with the page (workflow/look `portSize`) - taken hold of over at least 12 px about its middle (it is laid out in the screen's pixels). */
 .meno-port::after {

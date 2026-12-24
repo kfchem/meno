@@ -198,6 +198,8 @@ function conversationGroup(page: GroupPage, id: number): Group | null {
       captions: [...seen.caption, ...page.captions.filter((w) => w.arrow != null && arrows.has(w.arrow)).map((w) => w.id)],
       sets: seen.set,
       steps: seen.step,
+      // (its orbitals on no atom or bond: the others go with their structures)
+      pushes: seen.orbitals,
     },
     structures(page, [...seen.structureAtoms.values()].flat()),
   );
