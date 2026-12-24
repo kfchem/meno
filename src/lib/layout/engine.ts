@@ -278,10 +278,10 @@ export function layout2DAfterForms(input: LayoutInput, fresh: WithoutForms, toda
 }
 
 /**
- * A molecule's finished drawing `was` - and where that has a fault as it is written (`faultsWritten`), the molecule laid out again with
- * its cages' forms read more widely (cageForms `widerReading`; a group turned about its atom to stand clear, a cage in its forms drawn
- * wider for its labels: `restOfGroups`, `restWithRoom`): that kept only where no centre and no double bond is less well shown and its
- * faults are fewer. Else `was`, as it is.
+ * A molecule's finished drawing `was` - and where a centre or a double bond of it is not shown as given, or a cage of it is itself at
+ * fault (`faultsWritten`; a label in the way alone does not ask for it), the molecule laid out again with its cages' forms read more
+ * widely (cageForms `widerReading`; a group turned about its atom to stand clear, a cage in its forms drawn wider: `restOfGroups`,
+ * `restWithRoom`): that kept only where no centre and no double bond is less well shown and its faults are fewer. Else `was`, as it is.
  */
 function byWiderReading(own: LayoutInput, was: Layout2D): Layout2D {
   if (!readingWider.on) return was;
@@ -447,7 +447,7 @@ function widerSideways(mol: Molecule, sysAtoms: readonly number[], pos: Readonly
 /** How near another atom, in bonds, a group turned about its atom to stand clear may come (`restOfGroups`): nearer, it reads as bonded to it. */
 const TURNED_CLEAR = 0.75;
 
-/** How much wider sideways a cage may be drawn to give its labels room (`widerForLabels`), in steps. */
+/** How much wider sideways a cage in its forms may be drawn where it has a fault left (`restWithRoom`), in steps. */
 const WIDER = [1.05, 1.1, 1.15, 1.2, 1.25, 1.3, 1.35, 1.4];
 
 /** `input` with its atoms in the molecule's own order (`layout2D`): the order, the molecule so, and it written as a key. */
