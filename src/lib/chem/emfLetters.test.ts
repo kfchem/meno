@@ -233,6 +233,23 @@ describe("the letters a metafile's typeface has not, as its records say them", (
     expect(faces(r)).toEqual([["수율 ", "Malgun Gothic", 129], ["产", "Microsoft YaHei", 134], ["率", "Microsoft YaHei", 134], [" 產率", "Microsoft JhengHei", 136]]);
   });
 
+  it("a text of several lines is in one typeface, though some of its lines alone could be another writing's", () => {
+    const long = "加热回流两小时，然后冷却至室温并过滤，用水洗涤后干燥得到白色固体";
+    const broken = drawn({ text: long, width: 5 });
+    expect(broken.gdi.length).toBeGreaterThan(5);
+    expect(broken.gdi.map((g) => g.text).join("")).toBe(long);
+    expect(new Set(broken.gdi.map((g) => `${g.face} ${g.charset}`))).toEqual(new Set(["Microsoft YaHei 134"]));
+    // (lines as typed; and a spread line's words, each set on its own - 温度 and 回流 are Japanese by themselves)
+    expect(faces(drawn({ text: "加热\n回流" }))).toEqual([["加热", "Microsoft YaHei", 134], ["回流", "Microsoft YaHei", 134]]);
+    const spread = drawn({ text: "反应 温度 加热 回流 时间 小时", align: "justify", width: 8 });
+    expect(spread.gdi.length).toBeGreaterThan(4);
+    expect(new Set(spread.gdi.map((g) => g.face))).toEqual(new Set(["Microsoft YaHei"]));
+    // (a word broken over two lines, with Korean on the lines round it; part of it marked)
+    const two = drawn({ text: "수율\n产率 产率 产率", width: 2.5, marks: [{ from: 4, to: 5, bold: true }] });
+    expect(two.gdi.length).toBeGreaterThan(4);
+    expect(two.gdi.filter((g) => /[产率]/.test(g.text)).every((g) => g.face === "Microsoft YaHei")).toBe(true);
+  });
+
   it("one record a run, in its own typeface, where that has every letter", () => {
     const r = drawn({ text: "25 °C, α-pinene ± 1" });
     expect(faces(r)).toEqual([["25 °C, α-pinene ± 1", "Latin Sans", 1]]);

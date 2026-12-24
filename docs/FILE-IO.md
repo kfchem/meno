@@ -415,8 +415,11 @@ alone; then the writing the text is in, which kana tells to be Japanese and
 characters alone the writing whose code page has the most of them; then
 Japanese, simplified and traditional Chinese in turn. Where two have as many
 it is Japanese, as the page draws them (a word such as "temperature", 温度, is
-the same in both). Only a word that no typeface has whole is divided: at its
-Hangul, and then letter by letter. IBM Plex Sans JP does not count as having
+the same in both). The text is the whole of the words typed together: each of
+its lines, and each word of a spread one, is told what it is among
+(`TextItem.among`), so that a word broken over two lines has one typeface
+too. Only a word that no typeface has whole is divided: at its Hangul, and
+then letter by letter. IBM Plex Sans JP does not count as having
 them: it comes with Meno, and a reader has it not.
 
 Each letter is told the place it has on the page, so nothing beside it moves,

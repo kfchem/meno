@@ -622,8 +622,10 @@ export function layoutEmf(
   const writeText = (t: TextItem, color: number) => {
     // (words in a typeface of their own: in it)
     const runs = placeLabel(t, textSize(t, opts, zoom), t.family ? { ...set, fontFamily: t.family } : set).filter((r) => !r.mark && r.text); // (a mark is drawn with the lines and shapes)
-    const words = runs.map((r) => r.text).join("");
-    let at = 0;
+    const own = runs.map((r) => r.text).join("");
+    // (a line of several, or a word of a spread one: among them all)
+    const { text: words, at: start } = t.among && own.length === t.text.length ? t.among : { text: own, at: 0 };
+    let at = start;
     let on = 0;
     for (const run of runs) {
       on = writeRun(run, run.color ? colorRef(run.color) : color, run.family ?? t.family, words, at, t.stack ? 0 : on); // (one on two lines: each run where it is)

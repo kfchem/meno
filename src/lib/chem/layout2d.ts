@@ -475,6 +475,14 @@ export type TextItem = {
    * a molecule in 3D against the balls under them (StereoInk3D's halo).
    */
   halo?: string;
+  /**
+   * What it is a part of, where words on the page are set as several texts -
+   * a line each, or a spread line's words: the whole of them, and where in
+   * them it begins, in code units. A metafile tells by it the typeface of
+   * letters its own has not, the same from line to line (./emf). Set only
+   * for words that may have such letters.
+   */
+  among?: { text: string; at: number };
 };
 
 /** Whether two sets of texts are drawn alike: the same letters, set the same way, in the same places. */
