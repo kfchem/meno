@@ -19,6 +19,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { ATOM_PICK_RADIUS_RATIO } from "../constants";
 import PushArrows2D from "./PushArrows2D";
 import { rightDragPush } from "../utils/rightDrag";
+import { heardOnMac } from "../../../../test/macCtrl";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -357,7 +358,8 @@ describe("a right drag from an arrow's tail where it leaves an atom - the lone p
       const p = d.screen(d.from);
       await act(async () => {
         d.state.scene.updateMatrixWorld(true);
-        d.state.events.handlers!.onPointerDown({ offsetX: p.clientX, offsetY: p.clientY, ...p, buttons: 1, ctrlKey: true, type: "pointerdown", target: { setPointerCapture: () => undefined } });
+        const press = { offsetX: p.clientX, offsetY: p.clientY, ...p, buttons: 1, ctrlKey: true };
+        d.state.events.handlers!.onPointerDown(Object.assign(mac ? heardOnMac()("pointerdown", press)! : { ...press, type: "pointerdown" }, { target: { setPointerCapture: () => undefined } }));
       });
       expect(d.st().panHold.active).toBe(!mac);
       await act(async () => onWindow("pointerup", p));

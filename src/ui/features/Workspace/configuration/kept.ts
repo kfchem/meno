@@ -119,6 +119,16 @@ export function keepsAny(part: Model): boolean {
 }
 
 /**
+ * The two refs a unit is kept with, `p`'s first and then `q`'s, its two ends: each matched to the end it is bonded to in `part`, never by
+ * its place in the pair - the pair was listed from the end of the lower id then, whichever way round its bond is listed, and renumbered
+ * the other end may have the lower. As they are listed where the bonds do not tell.
+ */
+function refsFrom(part: Model, [r, s]: readonly [number, number], p: number, q: number): [number, number] {
+  const at = (ref: number, end: number) => bondBetween(part, ref, end) != null;
+  return !(at(r, p) && at(s, q)) && at(s, p) && at(r, q) ? [s, r] : [r, s];
+}
+
+/**
  * What `part` keeps, read as a reading is (`Reading`): its centres, double bonds and axes as kept, its unread atoms with their why - the
  * H's and plain H's as `now` has them, the same atoms.
  */
@@ -146,20 +156,18 @@ export function keptReading(part: Model, now: Said): Reading {
       unread.set(b.a, k.unread);
     } else if ("axis" in k) {
       // (its sense against the refs it was kept with, turned for each end where another neighbour now has the lowest id - as a
-      //  reading of the drawing now takes it.
-      //  Each ref is matched to the end it is bonded to, not by its place in the pair: renumbered, the lower-id end may be the other.
-      //  Its ends: the bond's own, or those named - an allene's)
+      //  reading of the drawing now takes it. Its ends: the bond's own, or those named - an allene's)
       const [x, y] = k.axis.ends ?? [b.a, b.b];
       const [p, q] = x < y ? [x, y] : [y, x];
       const now = refsOf(p, q);
-      const keptAt = (end: number) => k.axis.refs.find((r) => bondBetween(part, end, r) != null);
-      const turned = (now && keptAt(p) !== now[0] ? -1 : 1) * (now && keptAt(q) !== now[1] ? -1 : 1);
+      const was = refsFrom(part, k.axis.refs, p, q);
+      const turned = (now && was[0] !== now[0] ? -1 : 1) * (now && was[1] !== now[1] ? -1 : 1);
       axes.set(keyOf(p, q), (k.axis.sense * turned) as 1 | -1);
     } else {
-      // (the refs listed from the lower-id end, as a reading lists them)
+      // (the refs listed from the lower-id end, as a reading lists them - whichever way round the bond is listed)
       const [x, y] = k.set.ends ?? [b.a, b.b];
-      const [p, q] = x < y ? [k.set.refs[0], k.set.refs[1]] : [k.set.refs[1], k.set.refs[0]];
-      doubles.set(keyOf(x, y), { refs: [p, q], cis: k.set.cis });
+      const [p, q] = x < y ? [x, y] : [y, x];
+      doubles.set(keyOf(p, q), { refs: refsFrom(part, k.set.refs, p, q), cis: k.set.cis });
     }
   }
   return { said: { centres, doubles, axes, hydrogens: now.hydrogens, plain: now.plain }, unread, open };
