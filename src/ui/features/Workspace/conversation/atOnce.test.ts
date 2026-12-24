@@ -369,6 +369,12 @@ describe("May read switched off after something was read", () => {
       expect(went.slice(1).map(answersIn)).toEqual(gone ? [] : [[["read", "given"]]]);
       expect(JSON.stringify(went[1]?.said ?? [])).not.toContain("atom:");
       expect(p.store.getState().talking[1]).toMatchObject({ running: false });
+      // (brought back: as it was, nothing said of a request that was never made, none logged)
+      if (gone) while (p.doc.redo());
+      const c = p.doc.getState().conversations![0];
+      expect(c.sent).toHaveLength(gone ? 1 : 2);
+      expect(c.said.filter((s) => s.by === "meno")).toEqual([]);
+      expect(marks(c.said)).toEqual([false]);
     }
   });
 

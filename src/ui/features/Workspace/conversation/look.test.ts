@@ -191,6 +191,36 @@ describe("look in a turn", () => {
     expect(foundRows(row)).toEqual(["Shows one structure", "Each atom's name drawn beside it as its number"]);
   });
 
+  it("held back - May read switched off, or what it shows moved out, before its request goes - leaves no picture in the send log; moved back, it is logged as it goes", async () => {
+    for (const off of [true, false]) {
+      const { doc, store, c } = page();
+      const inner = scriptedModel(replies, "scripted-test-model", true);
+      const move = (by: number) => doc.edit("move", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => (a.id < 10 ? { ...a, x: a.x + by } : a)) } }));
+      let n = 0;
+      // (its second request held up as it waits to go: then it is made)
+      const model = {
+        ...inner,
+        send: async (ask: Parameters<typeof inner.send>[0]) => {
+          if (n++ === 1) {
+            if (off) doc.amend((d) => updateConversation(d, 1, { rights: { read: false } }));
+            else move(900);
+          }
+          return inner.send(ask);
+        },
+      };
+      const turn = (words: string, t: string) => runTurn({ doc, calls: store.getState(), id: 1, words, connection: model, turn: t, look: (scope, asked) => lookAt(store.getState(), scope, asked, drawn) });
+      await turn("What does it look like?", "t1");
+      const row = () => c().said.find((x) => x.by === "tool") as Extract<Said, { by: "tool" }>;
+      expect(JSON.stringify(inner.asked[1].said)).not.toContain('"picture"');
+      expect(c().sent.map((s) => s.pictures ?? [])).toEqual([[], []]);
+      expect([row().ok, !!row().picture, !!row().sent]).toEqual(off ? [false, false, true] : [true, true, false]);
+      if (!off) move(-900);
+      await turn("And now?", "t2");
+      expect(c().sent.map((s) => s.pictures?.map((p) => p.of) ?? [])).toEqual([[], [], off ? [] : [["structure:1"]]]);
+      expect(JSON.stringify(inner.asked[2].said).includes('"picture"')).toBe(!off);
+    }
+  });
+
   it("is no tool through a connection whose model is not given pictures, and is refused without the right to read", async () => {
     const { doc, store, c } = page();
     let looked = 0;
