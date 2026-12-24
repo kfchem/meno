@@ -21,7 +21,8 @@ import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import { DEFAULT_STYLE_CHOICE, styleOf, type DrawingStyle, type StyleChoice } from "../../../lib/chem/style";
 import { groupTurn } from "./utils/expandPlace";
 import { bondOutOf } from "./utils/ringBySize";
-import { arrangementAs, arrangementRenumbered, arrangementSaid } from "./utils/arrangement";
+import { arrangementAs, arrangementMarked, arrangementRenumbered, arrangementSaid } from "./utils/arrangement";
+import { labelsMarked } from "./chem/arrangementsMarked";
 import { atomAs } from "./utils/atomAs";
 import { H_KEPT, hKeptMark, onAnotherMark, unwedgedMark } from "./utils/layoutMarks";
 import { mayBecome } from "./utils/dropMerge";
@@ -891,7 +892,9 @@ function oneAtom(a: Atom): boolean {
  * dictionary's are: what Enumerate joins each R group by
  * (workflow/enumerate), one function for both. Set down clear of the
  * labels as `style` draws them: the page's own, unless given (a structure
- * placed, drawn out in the style it is placed in - chem/cleanUp).
+ * placed, drawn out in the style it is placed in - chem/cleanUp). A centre
+ * whose arrangement the label does not say (SF4Cl's S) is marked "not
+ * given" (chem/arrangementsMarked `labelsMarked`).
  */
 export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: GroupStructure, style: DrawingStyle = styleOf(doc.style)): WorkspaceDocument {
   const atoms = doc.model.atoms;
@@ -947,7 +950,7 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
     });
   })();
   const atomOf = (k: number): Atom => {
-    const { x: _x, y: _y, z, stereoCentre, ...chem } = s.atoms[k];
+    const { x: _x, y: _y, z, stereoCentre, arrangementOpen: _open, ...chem } = s.atoms[k];
     return {
       id: ids[k],
       x: placed[k].x,
@@ -992,7 +995,8 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
       ...(b.endpoints ? { endpoints: b.endpoints.map((e) => ids[e]) } : {}),
     });
   }
-  return { ...doc, nextId, model: { atoms: nextAtoms, bonds: nextBonds }, expanded: ids };
+  const untold = new Set(ids.filter((_, k) => !a.abbrev || group || a.abbrev.atoms[k].arrangementOpen));
+  return { ...doc, nextId, model: labelsMarked({ atoms: nextAtoms, bonds: nextBonds }, untold), expanded: ids };
 }
 
 /** A label drawn out by a Clean-up before it judges it (chem/cleanUp `drawnAfresh`): the label's atom, and the first id its atoms and bonds took. */
@@ -1104,7 +1108,8 @@ export function contractToAbbreviation(
   const abbrev = {
     atoms: inside.map((a) => {
       const { abbrev: _abbrev, ...chem } = chemistry(a);
-      return { el: a.el, ...chem, x: a.x - att.x, y: a.y - att.y };
+      const open = arrangementMarked(a, doc.model.atoms, doc.model.bonds);
+      return { el: a.el, ...chem, x: a.x - att.x, y: a.y - att.y, ...(open ? { arrangementOpen: true as const } : {}) };
     }),
     bonds: inner.map((b) => ({
       a1: index.get(b.a)!,

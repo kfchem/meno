@@ -71,7 +71,7 @@ export function arrangementsMarked(model: Model, arranged: ReadonlySet<number> =
   };
   const input: IdentityInput = {
     atoms: model.atoms.map((a, i) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}), hs: drawing.atoms[i].hs })),
-    bonds: drawing.bonds.map((b) => ({ a: b.a, b: b.b, order: b.order })),
+    bonds: boundThrough(model, drawing.bonds),
   };
   let marked = false;
   const atoms = model.atoms.map((a, i) => {
@@ -81,4 +81,64 @@ export function arrangementsMarked(model: Model, arranged: ReadonlySet<number> =
     return { ...a, unsure: { said: [arrangementSaid(a.el)], as: arrangementAs(a, model.atoms, model.bonds) } };
   });
   return marked ? { ...model, atoms } : model;
+}
+
+/**
+ * A drawing's bonds, by its atoms' places, a metal's to the star of a pi system bound face-on made its bonds to that system's atoms: so
+ * that dppf's two P, joined through its iron, are a chelate's ends in PdCl2(dppf), and never across.
+ */
+function boundThrough(model: Model, bonds: readonly { a: number; b: number; order: number }[]): IdentityInput["bonds"] {
+  const place = new Map(model.atoms.map((a, i) => [a.id, i]));
+  const system = new Map<number, number[]>();
+  for (const b of model.bonds) {
+    const star = [b.a, b.b].find((id) => model.atoms[place.get(id) ?? -1]?.el === "*");
+    if (star != null && b.endpoints?.length) system.set(place.get(star)!, b.endpoints.flatMap((id) => place.get(id) ?? []));
+  }
+  return bonds.flatMap(({ a, b, order }) => {
+    const [star, metal] = system.has(a) ? [a, b] : [b, a];
+    return system.get(star)?.map((atom) => ({ a: metal, b: atom, order })) ?? [{ a, b, order }];
+  });
+}
+
+/**
+ * `model` with atoms `made` (ids) just drawn out of a label that says no arrangement - SF4Cl, PtCl2(NH3)2: wherever its group was laid -
+ * each centre among them that can be arranged another way marked "not given" (`arrangementsMarked`). The one place a label's reading is
+ * told so, for a label drawn out on the page and for one read by what it stands for. The same model where there is none.
+ */
+export function labelsMarked(model: Model, made: ReadonlySet<number>): Model {
+  const bonded = new Map<number, number>();
+  const count = (id: number) => made.has(id) && bonded.set(id, (bonded.get(id) ?? 0) + 1);
+  for (const b of model.bonds) {
+    count(b.a);
+    count(b.b);
+  }
+  // (a hydrogen counted on it and not drawn is none here: no label's centre has one that its group does not draw)
+  const asked = new Set(model.atoms.flatMap((a) => (made.has(a.id) && arrangedCentre(a.el, bonded.get(a.id) ?? 0) ? [a.id] : [])));
+  if (!asked.size) return model;
+  // (each asked of its own structure alone)
+  const own = structureOf(model, asked);
+  const marked = arrangementsMarked(own, new Set(own.atoms.map((a) => a.id).filter((id) => !asked.has(id))));
+  if (marked === own) return model;
+  const marks = new Map(marked.atoms.map((a) => [a.id, a]));
+  return { ...model, atoms: model.atoms.map((a) => (asked.has(a.id) ? marks.get(a.id)! : a)) };
+}
+
+/** The structures of `model` that hold the atoms `ids`, the atoms of a pi system bound face-on with them. */
+function structureOf(model: Model, ids: ReadonlySet<number>): Model {
+  const near = new Map<number, number[]>(model.atoms.map((a) => [a.id, []]));
+  for (const b of model.bonds) {
+    for (const end of [b.b, ...(b.endpoints ?? [])]) {
+      near.get(b.a)?.push(end);
+      near.get(end)?.push(b.a);
+    }
+  }
+  const held = new Set(ids);
+  for (const todo = [...ids]; todo.length; ) {
+    for (const id of near.get(todo.pop()!) ?? []) {
+      if (held.has(id)) continue;
+      held.add(id);
+      todo.push(id);
+    }
+  }
+  return { atoms: model.atoms.filter((a) => held.has(a.id)), bonds: model.bonds.filter((b) => held.has(b.a) && held.has(b.b)) };
 }

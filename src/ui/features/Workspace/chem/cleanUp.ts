@@ -37,7 +37,11 @@ import { formulaOf } from "../../../../lib/io/coordinates";
 import { newmansIn } from "../projections/newman";
 import { sugarDepthLost } from "../projections/projection";
 import { factsOf } from "../../../../lib/chem/perception/facts";
+import { arrangedCentre } from "../../../../lib/chem/arrangement";
+import { isMetal } from "../../../../lib/layout/perceive";
+import { arrangementMarked } from "../utils/arrangement";
 import { alikeIn } from "./alikeGroups";
+import { arrangementsMarked } from "./arrangementsMarked";
 import * as ownMath from "../../../../lib/ownMath";
 import { CLEAN_UP_DEFAULTS, type BondLies, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
 import { bondTurn, heldInDepth, inPerspective, NOT_TURNED, placesAfter, relayoutTurned, turnAsked } from "./wayRound";
@@ -226,6 +230,23 @@ function keptDrawn(part: Model, expanded: ReadonlySet<number>): Set<number> {
   const drawing = drawingOf(part);
   for (const b of drawing.bonds) if (b.wedge) keep.add(part.atoms[b.wedge.narrow].id);
   return keep;
+}
+
+/**
+ * The main-group atoms of six bonds of `m`, by their places, whose arrangement is stated - drawn, or given by its source (`From`) - and
+ * could be another: kept drawn out, as no label (SF4Cl) says which of two isomers it is. A metal is in no group written by name.
+ */
+function arrangementsStated(m: Model, from: Pick<From, "asNew" | "arranged">): number[] {
+  const bonded = new Map<number, number>();
+  for (const b of m.bonds) for (const id of [b.a, b.b]) bonded.set(id, (bonded.get(id) ?? 0) + 1);
+  const stated = m.atoms.filter(
+    (a) => !isMetal(a.el) && arrangedCentre(a.el, bonded.get(a.id) ?? 0) && (from.arranged?.has(a.id) || (!from.asNew && !arrangementMarked(a, m.atoms, m.bonds))),
+  );
+  if (!stated.length) return [];
+  const ids = new Set(stated.map((a) => a.id));
+  // (one that can be arranged one way only - SF5's - says nothing: marked as open where it could be another)
+  const plain = { ...m, atoms: m.atoms.map((a) => (ids.has(a.id) ? { ...a, unsure: undefined } : a)) };
+  return arrangementsMarked(plain, new Set(m.atoms.map((a) => a.id).filter((id) => !ids.has(id)))).atoms.flatMap((a, i) => (ids.has(a.id) && a.unsure ? [i] : []));
 }
 
 /** Whether `key` of an atom's chemistry says what a label would not: its charge never; its valence where it is not its element's own at that charge (the hydrogens the same either way). */
@@ -526,6 +547,7 @@ export async function drawnAfresh(part: Model, from: From, options: CleanUpOptio
   //  the drawing placed, finds it wedged there)
   const keep = new Set([...keptDrawn(m, from.expanded ?? new Set())].map((id) => index.get(id)!));
   for (const i of givenAtoms(from.given)) keep.add(i);
+  for (const i of arrangementsStated(m, from)) keep.add(i);
   // (and the bond named to lie level or upright, drawn: no label hides its two atoms)
   const named = typeof options.wayRound === "object" ? m.bonds.find((b) => b.id === (options.wayRound as BondLies).bond) : undefined;
   if (named) for (const id of [named.a, named.b]) keep.add(index.get(id)!);
@@ -831,13 +853,14 @@ function givenOnto(given: Given, from: Model, to: Model): Given {
  * A structure placed (`m`), laid out as trial `t` laid it out - some of its groups written by name - with each of those groups drawn out
  * where its label stands, one after another, as *Expand abbreviation* lays one onto its bond (document `expandAbbreviation`, the
  * dictionary's group turned or mirrored clear of what is drawn), and no other atom moved: as edits to `m`, its own atoms in the places
- * the group's do. Null where a group drawn out is not the atoms it stood for.
+ * the group's do, a centre whose arrangement nobody gave (SF4Cl's S) marked so. Null where a group drawn out is not the atoms it stood for.
  */
 async function drawnOut(m: Model, t: Trial, change: Relayout, style: DrawingStyle | undefined): Promise<Relayout | null> {
   let doc: WorkspaceDocument = relayout({ ...emptyWorkspaceDocument(), model: t.part, nextId: nextFree(m) }, change);
   const placed = new Map<number, { x: number; y: number }>();
   const gone: number[] = [];
   const written = new Set<number>();
+  const open = new Set<number>();
   for (const g of t.labels) {
     await breath();
     const a = doc.model.atoms.find((x) => x.id === g.at);
@@ -853,6 +876,7 @@ async function drawnOut(m: Model, t: Trial, change: Relayout, style: DrawingStyl
     if (!matched) return null;
     matched.at.forEach((p, id) => placed.set(id, p));
     gone.push(...matched.gone);
+    for (const id of matched.open) open.add(id);
     doc = out;
   }
   return {
@@ -862,9 +886,9 @@ async function drawnOut(m: Model, t: Trial, change: Relayout, style: DrawingStyl
       ...change.atoms.map((x) => {
         if (!written.has(x.id)) return x;
         const { reads: _side, ...at } = x;
-        return at;
+        return { ...at, ...(open.has(x.id) ? { arrangementOpen: true } : {}) };
       }),
-      ...[...placed].map(([id, p]) => ({ id, x: p.x, y: p.y })),
+      ...[...placed].map(([id, p]) => ({ id, x: p.x, y: p.y, ...(open.has(id) ? { arrangementOpen: true } : {}) })),
     ],
     removed: [...(change.removed ?? []), ...gone],
   };
@@ -891,9 +915,10 @@ function drawnAcross(m: Model, out: Relayout, groups: readonly WrittenAsLabel[])
 /**
  * The atoms of group `g` of `m` matched to the same group drawn out (`made`, ids in `drawn`), the atom it is joined by to itself: each of
  * its other atoms by element and bonds within the group, and each H drawn on it to an H the group draws on the same atom - else taken away,
- * as a layout takes away an H that states nothing (`gone`). Each matched atom's place in `drawn`. Null where the two are not one group.
+ * as a layout takes away an H that states nothing (`gone`). Each matched atom's place in `drawn`, and those marked there as arranged
+ * no way given (`open`). Null where the two are not one group.
  */
-function groupMatched(m: Model, g: WrittenAsLabel, drawn: Model, made: readonly number[]): { at: Map<number, { x: number; y: number }>; gone: number[] } | null {
+function groupMatched(m: Model, g: WrittenAsLabel, drawn: Model, made: readonly number[]): { at: Map<number, { x: number; y: number }>; gone: number[]; open: number[] } | null {
   const ours = new Set(g.atoms);
   const theirs = new Set(made);
   const ourEl = new Map(m.atoms.filter((a) => ours.has(a.id)).map((a) => [a.id, readAs(a)]));
@@ -969,7 +994,7 @@ function groupMatched(m: Model, g: WrittenAsLabel, drawn: Model, made: readonly 
     used.add(c);
     place(h, c);
   }
-  return { at, gone };
+  return { at, gone, open: [...to].flatMap(([u, c]) => (arrangementMarked(theirAt.get(c), drawn.atoms, drawn.bonds) ? [u] : [])) };
 }
 
 /**

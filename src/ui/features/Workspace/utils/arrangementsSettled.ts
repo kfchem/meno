@@ -6,11 +6,12 @@
  * - a centre whose drawing nobody is known to have given is marked "not given", as this Meno marks one it draws: read by its bonds alone
  *   it would now state an isomer nobody chose. Left as it is: one whose drawing this Meno reads as none, or as it was read before, and
  *   one that can be arranged one way only;
- * - a step's record of a structure whose key left the arrangement out is of the structure as this Meno has it, where the drawing is still
- *   the one it was given for: its values, and what the step said of it, stay. Where the structure was edited since, the key is left,
- *   and the record is taken for another structure's, as before (workflow/entries `recordNow`).
+ * - a step's record of a structure whose key left the arrangement out, or told apart or read what this Meno does not (`arrangementsUntold`
+ *   has which), is of the structure as this Meno has it, where the drawing is still the one it was given for: its values, and what the
+ *   step said of it, stay. Where the structure was edited since, the key is left, and the record is taken for another structure's, as
+ *   before (workflow/entries `recordNow`).
  */
-import { identity, type IdentityInput } from "../../../../lib/chem/identity";
+import { identity, identityBefore } from "../../../../lib/chem/identity";
 import type { SavedData } from "../../../../lib/fileForms";
 import { drawnWith } from "../../../../lib/fileForms/arrangementsUntold";
 import { isMetal } from "../../../../lib/layout/perceive";
@@ -83,13 +84,15 @@ function marksOfOne(model: Model, untold: ReadonlySet<unknown>): (readonly [unkn
   });
 }
 
-/** What a step's record says the structure `ids` is (workflow/entries `drawnHash`), as the form before had it - with no arrangement at a main-group atom - and as this one has it. */
+/**
+ * What a step's record says the structure `ids` is (workflow/entries `drawnHash`), as the form before had it - its labels read as before
+ * (`labelsDrawnOut`), with no arrangement at a main-group atom, and the donors of a delocalised ligand as drawn - and as this one has it.
+ */
 function keysOf(model: Model, ids: readonly number[]): { before: string; now: string } {
-  const { input, unread } = structureInputOf(partOf(model, new Set(ids)));
-  const key = (asked: IdentityInput) => {
-    const found = identity(asked);
-    return hash(found.complete && !unread.length ? found.text : `${found.text}|as drawn|${drawingKey(model, ids)}`).toString(36);
-  };
-  const metals = (input.arrangements ?? []).filter((x) => isMetal(input.atoms[x.metal].el));
-  return { before: key({ ...input, arrangements: metals }), now: key(input) };
+  const part = partOf(model, new Set(ids));
+  const key = (unread: readonly number[], found: { text: string; complete: boolean }) =>
+    hash(found.complete && !unread.length ? found.text : `${found.text}|as drawn|${drawingKey(model, ids)}`).toString(36);
+  const [was, now] = [structureInputOf(labelsDrawnOut(part, undefined, true)), structureInputOf(part)];
+  const metals = (was.input.arrangements ?? []).filter((x) => isMetal(was.input.atoms[x.metal].el));
+  return { before: key(was.unread, identityBefore({ ...was.input, arrangements: metals })), now: key(now.unread, identity(now.input)) };
 }

@@ -29,7 +29,7 @@ import { crossedBehind, crossingsDrawn, type DrawnWedge } from "../../../../lib/
 import { drawnRoundMetal } from "../../../../lib/chem/perception/elements";
 import { plainHydrogenAtoms } from "../../../../lib/chem/perception/fold";
 import { alikeIn } from "./alikeGroups";
-import { ARRANGED, arrangementAs } from "../utils/arrangement";
+import { arrangementMarked } from "../utils/arrangement";
 import { arrangementNotGiven } from "./arrangementsMarked";
 import { allylCurve } from "../../../../lib/chem/allylArc";
 import { allylChain } from "./eta";
@@ -547,7 +547,7 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   }
   const open = (i: number) => {
     const was = byId.get(ids[i]);
-    const marked = !!was?.unsure && was.unsure.as.startsWith(ARRANGED) && was.unsure.as === arrangementAs(was, model.atoms, model.bonds);
+    const marked = arrangementMarked(was, model.atoms, model.bonds);
     // (a metal as the chemist drew it - four donors in their form, six on a chemist's spokes - or whose arrangement the input gave:
     // never marked, but where it was marked already and is still as it was)
     // (a chelated square-planar centre has no form of its own to keep: drawn so where it was not laid out anew, as six donors are)
