@@ -54,7 +54,7 @@ try {
     Write-Host "the process Launch Services made, told by its home"
     $here = "/runs/1/home"
     $mine = [pscustomobject]@{ Id = 710; Home = $here }
-    $person = [pscustomobject]@{ Id = 711; Home = "/Users/someone" }
+    $person = [pscustomobject]@{ Id = 711; Home = "/account/home" }
     $blind = [pscustomobject]@{ Id = 712; Home = "" }
     Check "among a person's and one whose home cannot be read" (Wait-StartedMeno -HomeFolder $here -Read { $person; $blind; $mine }).Id 710
     $script:looks = 0
