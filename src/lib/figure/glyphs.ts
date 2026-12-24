@@ -286,6 +286,10 @@ export function shapeLetters(shapes: Shapes, bond: number, known: readonly Glyph
     const beside = told.length ? told : out.filter((m) => m !== l && own(m) && next.some((n) => by(m, n)));
     if (!beside.length && !(alone && usual != null)) continue;
     const small = h < 0.85 * (beside.length ? Math.max(...beside.map((m) => m.box[3] - m.box[1])) : usual!);
+    // (but no small letter by those further off where the one nearest it stands off its line: a count between an H and a C is no z)
+    const off = (m: ShapeLetter) => Math.min(Math.abs(m.box[0] - l.box[2]), Math.abs(l.box[0] - m.box[2]));
+    const nearest = out.filter((m) => m !== l && m.box[1] < l.box[3] && m.box[3] > l.box[1]).reduce<ShapeLetter | null>((p, m) => (!p || off(m) < off(p) ? m : p), null);
+    if (small && !told.length && nearest && !alone && !next.includes(nearest)) continue;
     const c = small ? l.c.toLowerCase() : l.c.toUpperCase();
     if (c === l.c) continue;
     const k = known.find((g) => g.c === c);
@@ -297,7 +301,7 @@ export function shapeLetters(shapes: Shapes, bond: number, known: readonly Glyph
 }
 
 /** The area a closed outline bounds (signed: one way round, the other). */
-function areaOf(pts: readonly Point[]): number {
+export function areaOf(pts: readonly Point[]): number {
   let a = 0;
   for (let i = 0; i < pts.length; i++) {
     const p = pts[i];

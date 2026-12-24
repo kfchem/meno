@@ -640,6 +640,9 @@ describe("a dot or a short line read as nothing beside a structure read", () => 
     // (nor for a line's bend, hardly longer than it is wide, at another's end)
     expect(said([line(92, 7, 93, 10)])).toEqual([]);
     expect(said([line(92, 7, 90, 14)])).toEqual([2]);
+    // (a double bond's, 11 aside, under a quarter of its own 60, where the figure's bond was read as 30: among labels its lines are cut short)
+    const short = (order: 1 | 2): FigureRead => ({ ...read, bond: 30, bonds: [read.bonds[0], { ...read.bonds[1], order }] });
+    expect([said([line(83.5, 24.5, 99.1, 15.5)], short(2)), said([line(83.5, 24.5, 99.1, 15.5)], short(1))]).toEqual([[], [2]]);
   });
 
   it("knows a bond to the edge of a wide label whose atom is at its other end, and a line at the same carbon that does not go to it", () => {
@@ -662,6 +665,50 @@ describe("a dot or a short line read as nothing beside a structure read", () => 
     const ring = Array.from({ length: 24 }, (_, k): Line => ({ a: at(k), b: at(k + 1), w: 1, outline: [at(k), at(k + 1)] }));
     expect(said([...ring, line(137.5, -10, 144.5, -10, 1)])).toEqual([]);
     expect(said([line(137.5, -10, 144.5, -10, 1)])).toEqual([2]);
+  });
+
+  // (a filled patch, `size` across and as tall)
+  const patch = (x: number, y: number, size = 10): Blob => {
+    const pts = [{ x, y }, { x: x + size, y }, { x: x + size, y: y + size }, { x, y: y + size }];
+    return { pts, parts: [pts], box: [x, y, x + size, y + size], curved: true };
+  };
+  const patched = (blobs: Blob[], of = read, strokes = bonds) => [...unreadInk(of, { strokes, wedges: [], curves: [], blobs }, [], letters).keys()];
+  // (a label written to the left of its bond, its atom at its right end, 75 and more from its first letters: the N of 96 to 112)
+  const left: FigureRead = { ...read, atoms: [{ x: 222, y: 30 }, { x: 170, y: 0, label: "Me2HN", box: [96, -10, 182, 14] }], bonds: [{ a: 0, b: 1, order: 1 }] };
+
+  it("marks a label with a patch by any of its letters, however far off its atom is: a sign before a label written to the left", () => {
+    // (4 from the letter at 96, 91 from the atom; 9 from it; and a speck less than a line is wide)
+    expect(patched([patch(82, -10)], left, [])).toEqual([1]);
+    expect(patched([patch(77, -10)], left, [])).toEqual([]);
+    expect(patched([patch(90, -10, 2)], left)).toEqual([]);
+    // (by the second letter of a label written to the right: 39 from its atom, more than 0.6 of a bond)
+    expect(patched([patch(138, -10)])).toEqual([2]);
+  });
+
+  it("marks nothing for a charge's ring drawn as an outline by a label's far end, its sign in it", () => {
+    const round = (r: number) => Array.from({ length: 24 }, (_, k) => ({ x: 86 + r * Math.cos((k * Math.PI) / 12), y: -10 + r * Math.sin((k * Math.PI) / 12) }));
+    const ring: Blob = { pts: round(7), parts: [round(7), round(5.5)], box: [79, -17, 93, -3], curved: true };
+    expect(patched([ring], left, [line(82.5, -10, 89.5, -10, 1)])).toEqual([]);
+    expect(patched([ring], left, [])).toEqual([1]);
+  });
+
+  it("marks a label with a letter read in no label by any of its letters, more than 1.2 bonds off its atom", () => {
+    const over = (x: number) => ({ ...left, left: { letters: [{ c: "+", box: [x, -10, x + 10, 0] as [number, number, number, number], at: null, size: 10 }] } });
+    expect(patched([], over(82), [])).toEqual([1]);
+    expect(patched([], over(77), [])).toEqual([]);
+  });
+
+  it("marks a label whose next letters were taken for a hashed bond's lines: a stem off the bond's line, and a letter of two pieces", () => {
+    // (a hash from the NH out to a carbon at 164, 0, its lines 10 tall; a letter's stem among them set 8 higher)
+    const hashed: FigureRead = { ...read, atoms: [read.atoms[0], read.atoms[1], { ...read.atoms[2], label: "NH", box: [96, -10, 132, 10] }, { x: 164, y: 0 }], bonds: [...read.bonds, { a: 3, b: 2, order: 1, stereo: "down" }] };
+    const lines = [138, 145, 152, 159].map((x) => line(x, -5, x, 5));
+    expect(said(lines, hashed)).toEqual([]);
+    expect(said([...lines, line(138, -14, 138, -2)], hashed)).toEqual([2]);
+    const [stem, over] = [line(138, -5, 138, 5), dot(138, -9, 3)];
+    const i = { from: [stem, over], c: "i", box: [136, -11, 140, 5] as [number, number, number, number] };
+    const by = (more: typeof i[]) => [...unreadInk(hashed, { strokes: [...bonds, ...lines.slice(1), stem], wedges: [], curves: [], blobs: [] }, [], [...letters, ...more]).keys()];
+    expect(by([])).toEqual([]);
+    expect(by([i])).toEqual([2]);
   });
 });
 

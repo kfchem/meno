@@ -573,16 +573,30 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   nothing is said. A molecule's formula - a reagent's or a solvent's, NaOH,
   MeOH, K2CO3, NaBH4 - is no lone ion, and a lone Na by a structure read
   whole and neutral is a reagent's: neither is said.
-- **Ink by a label read as nothing**: a dot or a short line, no longer
-  than the label's letters are tall and beside, over or under one of them
-  within 0.4 of its height, that is no letter, no charge's sign and no
-  part of a bond, leaves the label's atom unsure in the same words: an i's
-  dot whose stem was not read, a minus, a lone pair, a stop. So does a
-  line that touches a carbon without a label and is none of its bonds (an
-  I alone, an S whose ink runs into the bond), and a round dot by an
-  atom, wider than the lines and at no line's end - a radical's electron,
-  which is not read in a picture. A kink of a line, hardly longer than it
-  is wide, is none.
+- **Ink by a label read as nothing**: a patch, a dot or a line no longer
+  than the label's letters are tall, beside, over or under one of its
+  letters - whichever it is, however far from the label's atom - within 0.4
+  of their height, that is no letter, no charge's sign and no part of a
+  bond, leaves the label's atom unsure in the same words: an i's dot whose
+  stem was not read, a sign at the far end of a Me2S or a Bu3P, a star, a
+  lone pair, a stop. So does an i there whose stem was taken for a line of
+  a bond's hash, none of whose lines lies more than a tenth of a bond off
+  its middle; and a letter read there that is in no label says which it is.
+  (A double bond's second line is the bond's within a quarter of its own
+  length: among labels a figure's bond length comes out short.)
+  So does a line that touches a carbon without a label and is none of its
+  bonds (an I alone, an S whose ink runs into the bond), and a round dot by
+  an atom, wider than the lines and at no line's end, that was traced as a
+  line without length. (Traced as a patch, it is read as a radical's
+  electron, as a PDF's is.) A kink of a line, hardly longer than it is
+  wide, is none, nor is a speck smaller than a line is wide.
+- **A sign told weakly**: a plus or a minus by an atom, read from a shape
+  that is not like enough to one - an asterisk is as near to a plus - is
+  its charge, and the atom says so ("The mark by it is drawn as a shape:
+  read as "+".").
+- **One bold bond alone**: read from a picture, the only bond drawn bold,
+  no wedge or hash running on from it as at a ring's front edge, is said:
+  a wedge, a hash or the two lines of a double bond may have run together.
 - **An atom its bonds do not fit**: read from a picture, an atom written
   as its element alone - no H, no charge, no charge drawn by it, no
   radical's dots - whose bonds its element cannot hold uncharged, by the
@@ -1797,19 +1811,29 @@ it where it lies out of view.
   its own. A letter whose small form is its capital made smaller (c C,
   o O, s S, v V, w W, x X, z Z) is told by the capitals beside it on its
   line, or, between letters of its kind alone (the s of a BuOsC), by those
-  one letter further: as tall as they, a capital; well under, small - and
-  one set alone, no letter beside it (an O at a bond's end), by the height
-  most of the figure's other capitals share. A round dot, solid - one outline, as wide
+  one letter further: as tall as they, a capital; well under, small (not by
+  those further off where the letter nearest it stands off its line: a
+  count between an H and a C is no small z) - and one set alone, no letter
+  beside it (an O at a bond's end), by the height most of the figure's
+  other capitals share. A round dot, solid - one outline, as wide
   as it is tall, filling its box as a disc does, nothing drawn within it -
   is no letter: a mark a scheme sets at a bond's end (an o and an e have
   their holes). A letter that could
   be another (l or I, O or 0) is read as the one that makes its label
   read - a count that begins with a naught makes none (0H is OH, Ph02S
-  PhO2S), nor do two deuteriums or more on a sulfur beside its bond (SD2Ph
-  is SO2Ph), and a neon or a helium with a bond to it is none (Me, its M
-  as near to an N);
+  PhO2S; an R0 is a group's number), nor do two deuteriums or more on a
+  sulfur beside its bond, written either way (SD2Ph and PhD2S are SO2Ph), a
+  thallium in a TlPS (TIPS), and a neon or a helium with a bond to it is
+  none (Me, its M as near to an N); written as text, a label is never
+  doubted so;
   one that matched weakly is marked ("Its letters are drawn as
-  shapes: read as "Cl"."). A stem with a dot just over it, however thin
+  shapes: read as "Cl"."). So is one of whose letters another reading is as
+  near, within 0.03 of the likeness, and makes another group ("Its letters
+  are drawn as shapes: read as "BiPh3", as near to "SiPh3"."), or that is
+  drawn far less often than another of its shape, however near: a D than an
+  O, an Os than an OS (a sO at a label's beginning is one turned round), a
+  Co than a CO, a CI than a Cl, a Pb than a Ph, a Mc than a Me, a PF than
+  a Pr. A stem with a dot just over it, however thin
   and however it leans (an italic i set small, as the i of an iPr is), is
   an i or a j, the nearer of the two. A minus set high after a subscript's
   digit is told by the letter before it (the - of a PF6-). A filled shape
@@ -1937,7 +1961,8 @@ it where it lies out of view.
   the atom and by the H. A small round dot
   by an atom - curved, or a polygon of a dozen corners or more, as RDKit
   draws one - half as wide again as a line or more, under a sixth of a
-  bond, and at no line's end nor a hash's, is a
+  bond, filled as a disc is (0.65 of its box or more: a star or a cross
+  fills about half), and at no line's end nor a hash's, is a
   radical's unpaired electron; two side by side a pair, read as a singlet
   and marked so (a triplet is drawn the same). A lone H takes one
   bond: its wedge's, where it has one. A word with a charge - written,
@@ -2120,7 +2145,10 @@ it where it lies out of view.
     read at it - a letter there not read (an I set alone), or a wavy line
     across it, the point a group is attached at: never a methyl, sure
     ("Its bond is drawn short, as one to a label is, but no label is read
-    at its end.");
+    at its end."). From a label read from shapes its line is measured from
+    the label's edge too, and said under half a bond - a dash or a sign by
+    the label, read as a bond - or, where its end lies a bond off the
+    label's atom as a carbon's does (0.9 to 1.15), under a quarter;
   - a stereocentre whose configuration the figure does not show - no
     wedge narrow at it, no wavy bond at it, and a centre left open by
     the one answer every reader asks (docs/CIP.md, *Open places*:
@@ -2255,7 +2283,9 @@ being arrows.
 - **"+" signs**: a "+" set alone, two strokes crossing at their middles,
   square to each other and as long, touching nothing - no other line
   ending at its arms' ends, though a molecule may stand a little past
-  them - or a filled cross.
+  them - or a filled cross; but not one within a quarter of a letter's
+  height after a letter drawn as an outline, nearer than a space is wide:
+  that is the sign of its label's charge (NH3+; an SiMe3+ is said).
 - **Words**: letters set in lines - a smaller letter set high or low with
   its line - and lines one close under another in blocks. A space goes
   where letters stand apart, measured by how they are set: each letter's

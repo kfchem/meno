@@ -11,8 +11,8 @@ const reads = (l: string) => {
   const el = /^(?:He|Ne|[CHNO])(?=H\d*$|$)/.exec(l)?.[0];
   return abbreviationOf(l) ? { el: l } : el ? { el } : null;
 };
-const beside = (label: string, alts: string[] = [], bonded = true): FigureRead => ({
-  atoms: [{ x: 0, y: 0, label, ...(alts.length ? { alts } : {}) }, { x: -30, y: 0 }],
+const beside = (label: string, alts: string[] = [], bonded = true, more: Partial<FigureRead["atoms"][number]> = {}): FigureRead => ({
+  atoms: [{ x: 0, y: 0, label, shaped: true, ...(alts.length ? { alts } : {}), ...more }, { x: -30, y: 0 }],
   bonds: bonded ? [{ a: 0, b: 1, order: 1 }] : [],
   bond: 30,
   left: { letters: [] },
@@ -20,18 +20,55 @@ const beside = (label: string, alts: string[] = [], bonded = true): FigureRead =
 
 describe("a label whose letters are drawn as shapes", () => {
   it("is no hydrogen with a naught before it: 0H is the OH it is as near to", () => {
-    expect(readDrawnLabel("0H", reads).read).toBe(false);
+    expect(readDrawnLabel("0H", reads, false, true).read).toBe(false);
     expect(readDrawnLabel("OH", reads).read).toBe(true);
     expect(structureOf(beside("0H", ["OH"]), reads).atoms[0].el).toBe("O");
     // (whoever reads the labels: one that takes the naught for nothing is not asked)
     const loose = (l: string) => (/^[O0]?H$/.test(l) ? { el: l.replace("0", "") } : null);
-    expect([readDrawnLabel("0H", loose), readDrawnLabel("OH", loose)]).toEqual([{ el: "0H", read: false }, { el: "OH", read: true }]);
+    expect([readDrawnLabel("0H", loose, false, true), readDrawnLabel("OH", loose, false, true)]).toEqual([{ el: "0H", read: false }, { el: "OH", read: true }]);
   });
 
   it("has no count that begins with a naught, and no two deuteriums on a sulfur beside its bond: a sulfonyl", () => {
     const any = (l: string) => ({ el: l });
-    for (const l of ["Ph02S", "SD2Ph", "SD2NHPh"]) expect(readDrawnLabel(l, any)).not.toEqual({ el: l, read: true });
-    for (const l of ["PhO2S", "SO2Ph", "CD3", "CD2OH", "C10H21", "(CH2)10Me"]) expect(readDrawnLabel(l, any)).toEqual({ el: l, read: true });
+    for (const l of ["Ph02S", "SD2Ph", "SD2NHPh", "SD2", "D2S", "PhD2S", "TlPS", "OTlPS"]) for (const right of [false, true]) expect(readDrawnLabel(l, any, right, true)).toEqual({ el: l, read: false });
+    for (const l of ["PhO2S", "SO2Ph", "CD3", "CD2OH", "CD2SMe", "ND2", "C10H21", "(CH2)10Me", "R0", "R10", "TIPS", "TlOAc"]) expect(readDrawnLabel(l, any, false, true)).toEqual({ el: l, read: true });
+    const one = (l: string) => (l === "CH2NHSD2Ph" ? { el: l } : null);
+    expect([readDrawnLabel("PhD2NHSH2C", one, false, true).read, readDrawnLabel("PhD2NHSH2C", one).read]).toEqual([false, true]);
+    // (turned round, SD2 is a D2S: neither is what was drawn, and the SO2 it is as near to is read, and said)
+    const sulfonyl = structureOf(beside("SD2", ["SO2"]), (l) => (/^(D2S|SO2)$/.test(l) ? { el: l } : null)).atoms[0];
+    expect([sulfonyl.el, sulfonyl.unsure]).toEqual(["SO2", ['Its letters are drawn as shapes: read as "SO2".']]);
+  });
+
+  it("is read as it is written where it is text: no letter of it is doubted", () => {
+    const any = (l: string) => ({ el: l });
+    for (const l of ["0H", "SD2", "TlPS", "R0"]) expect(readDrawnLabel(l, any)).toEqual({ el: l, read: true });
+    expect(structureOf(beside("SD2Ph", [], true, { shaped: undefined }), any).atoms[0]).toMatchObject({ el: "SD2Ph" });
+  });
+
+  it("is said where a letter of it is as near to another that makes another group, and not where the other makes none or the same", () => {
+    const any = (l: string) => (/^(iPrD|OiPr|SiPh3|BiPh3)$/.test(l) ? { el: l } : l === "iPrO" ? { el: "OiPr" } : null);
+    const of = (label: string, near: string[]) => structureOf(beside(label, near, true, { near }), any).atoms[0];
+    expect(of("BiPh3", ["SiPh3"])).toMatchObject({ el: "BiPh3", unsure: ['Its letters are drawn as shapes: read as "BiPh3", as near to "SiPh3".'] });
+    expect(of("iPrD", ["iPro", "iPrO"])).toMatchObject({ el: "iPrD", unsure: ['Its letters are drawn as shapes: read as "iPrD", as near to "iPrO".'] });
+    expect(of("BiPh3", ["8iPh3"]).unsure).toBeUndefined();
+    expect(of("iPrO", ["OiPr"]).unsure).toBeUndefined();
+  });
+
+  it("is said where a short line by it is read as a bond to a carbon: a dash after the label", () => {
+    // (its atom at its left; a line from its right edge, for a bond of 30: under a half of it, or a quarter where its end is a bond from the atom)
+    const dash = (long: number, more: Partial<FigureRead["atoms"][number]> = {}, right = 54): FigureRead => {
+      const { atoms, ...rest } = beside("OMe", [], true, { box: [-6, -8, right, 8], ...more });
+      return { ...rest, atoms: [...atoms, { x: right + long, y: 0 }], bonds: [...rest.bonds, { a: 0, b: 2, order: 1 }] };
+    };
+    const any = (l: string) => ({ el: l });
+    const short = "Its bond is drawn short, as one to a label is, but no label is read at its end.";
+    const said = (...of: Parameters<typeof dash>) => structureOf(dash(...of), any).atoms[2].unsure;
+    expect(said(14)).toEqual([short]);
+    expect(said(16)).toBeUndefined();
+    expect(said(14, { shaped: undefined })).toBeUndefined();
+    expect(said(7, {}, 23)).toEqual([short]);
+    expect([said(8, {}, 22), said(14, {}, 16), said(14, {}, 20)]).toEqual([undefined, undefined, undefined]);
+    expect([said(14, {}, 12), said(14, {}, 21)]).toEqual([[short], [short]]);
   });
 
   it("is no neon or helium where a bond meets it: the methyl it is as near to, or said", () => {

@@ -6,12 +6,12 @@
 import { readFileSync } from "node:fs";
 import { parse, type Font } from "opentype.js/dist/opentype.mjs";
 import { describe, expect, it } from "vitest";
-import type { FigurePath, PathStep, Point } from "../../../../lib/figure/drawn";
+import type { FigureDrawn, FigurePath, PathStep, Point } from "../../../../lib/figure/drawn";
 import { glyphShape, LETTERS, type GlyphShape } from "../../../../lib/figure/glyphs";
 import { painted } from "../../../../testing/paintedFigure";
 import { measured } from "../../../../testing/timeouts";
 import { partFormula } from "../chem/cleanUp";
-import { pictureResult } from "./figures";
+import { figureFrom, pictureResult } from "./figures";
 import { pictureRead } from "./tracedPicture";
 
 const FACES = ["Regular", "Bold", "Italic"] as const;
@@ -60,7 +60,7 @@ type Ink = (p: Point) => FigurePath[];
  * A benzene ring with one label, as a chemist's picture has it: the label's letters from `text` - a digit small and low - the letter `anchor`
  * of it where the atom is, at the ring's right or left; what `more` draws beside it, given where that letter is.
  */
-function picture(text: string, anchor: number, side: "right" | "left", face: Face, bond: number, more?: Ink) {
+function drawing(text: string, anchor: number, side: "right" | "left", face: Face, bond: number, more?: Ink): FigureDrawn {
   const s = side === "right" ? 1 : -1;
   const size = 0.7 * bond;
   const ink = "#000000ff";
@@ -88,15 +88,18 @@ function picture(text: string, anchor: number, side: "right" | "left", face: Fac
   const before = (s > 0 ? [...text.slice(0, anchor)] : [...text.slice(anchor + 1)]).reduce((t, c) => t + on(c), 0);
   const near = atom.x - s * (before + on(text[anchor]) / 2 + 0.12 * bond);
   paths.push(line({ x: s * bond, y: 0 }, { x: near, y: 0 }), ...(more?.(atom) ?? []));
-  return painted({ paths, letters: [], pictures: [] });
+  return { paths, letters: [], pictures: [] };
 }
+const picture = (...of: Parameters<typeof drawing>) => painted(drawing(...of));
 
 /** What a picture's structure is read as - its formula - and what is said of it anywhere. */
 function told(p: ReturnType<typeof picture>): [string, string[]] {
   const { width, height, data } = p.pixels;
   const r = pictureRead({ width, height, data: data.buffer as ArrayBuffer, at: p.at, known: KNOWN, letters: [] });
   if ("none" in r) return [r.none, []];
-  const g = pictureResult(r, (x, y) => ({ sha256: "a".repeat(64), x, y, bond: r.bond }));
+  return toldOf(pictureResult(r, (x, y) => ({ sha256: "a".repeat(64), x, y, bond: r.bond })));
+}
+function toldOf(g: ReturnType<typeof pictureResult>): [string, string[]] {
   if ("none" in g) return [g.none, []];
   const said = [...g.model.atoms, ...g.model.bonds].flatMap((x) => (x.unsure as { said: string[] } | undefined)?.said ?? []);
   return [partFormula(g.model), [...said, ...(g.left ? [g.left] : [])]];
@@ -170,6 +173,15 @@ describe("ink beside a label read as nothing", () => {
   });
   const bar = (x0: number, y0: number, x1: number, y1: number): FigurePath => ({ fill: null, stroke: ink, width: 0.05 * BOND, d: [["M", x0, y0], ["L", x1, y1]] });
   const BOND = 20;
+  /** A sign set raised and small at a label's far end, `p` where the label's atom is. */
+  const signBy = (c: string, text: string, anchor: number, side: "left" | "right", face: Face, p: Point): FigurePath => {
+    const [size, k] = [0.7 * BOND, 0.6];
+    const on = (t: string) => [...t].reduce((n, q) => n + letter(q, face).on * (/\d/.test(q) ? 0.72 : 1) * size, 0);
+    const from = p.x - on(text[anchor]) / 2;
+    const x = side === "left" ? from - on(text.slice(0, anchor)) - (letter(c, face).on * k + 0.02) * size : from + on(text) + 0.02 * size;
+    const d = letter(c, face).parts.flatMap((ps) => [...ps.map((q, i): PathStep => [i ? "L" : "M", x + q.x * k * size, p.y - 0.1 * size + q.y * k * size]), ["Z"] as PathStep]);
+    return { fill: ink, stroke: null, width: 0, d };
+  };
   const phenol = (more: Ink) => told(picture("OH", 0, "right", "Regular", BOND, more));
 
   it("is said: a dot or two over it, a dash, a stop after it", { timeout: measured(3000) }, () => {
@@ -185,6 +197,16 @@ describe("ink beside a label read as nothing", () => {
     }
   });
 
+  it("is said by any letter of a label, however far from its atom: a sign, a star or a dash before a label written to the left, a star after one", { timeout: measured(9000) }, () => {
+    for (const face of ["Regular", "Bold"] as const)
+      for (const c of ["+", "*", "\u2013"])
+        for (const [text, anchor, side] of [["Me2S", 3, "left"], ["Bu3P", 3, "left"], ["SMe2", 0, "right"]] as const) {
+          if (c === "+" && side === "right") continue;
+          const [formula, said] = told(picture(text, anchor, side, face, BOND, (p) => [signBy(c, text, anchor, side, face, p)]));
+          expect([face, c, text, formula, said.length > 0]).toEqual([face, c, text, formula, true]);
+        }
+  });
+
   it("is said at a ring's bare carbon too: a radical's dot, which no picture's dot is read as", { timeout: measured(2000) }, () => {
     expect(phenol((p) => [dot(p.x - 3.42 * BOND, p.y, 0.05 * BOND)])[1]).toContain("Ink beside it in the picture was read as no letter.");
   });
@@ -193,5 +215,35 @@ describe("ink beside a label read as nothing", () => {
     expect(phenol(() => [])).toEqual(["C6H6O", []]);
     expect(phenol((p) => [dot(p.x, p.y + 1.6 * BOND, 0.05 * BOND)])).toEqual(["C6H6O", []]);
     expect(phenol((p) => [dot(p.x - BOND, p.y, 0.05 * BOND), dot(p.x - 3 * BOND, p.y, 0.05 * BOND)])).toEqual(["C6H6O", []]);
+  });
+});
+
+describe("a picture's one bold bond", () => {
+  it("is said, for it may be a wedge, a hash or two lines run together", { timeout: measured(1500) }, () => {
+    const thick = (p: Point): FigurePath => ({ fill: null, stroke: "#000000ff", width: 5, d: [["M", p.x - 24, p.y], ["L", p.x - 36, p.y + 20.8]] });
+    const [plain, bold] = [() => [], (p: Point) => [thick(p)]].map((more) => told(picture("OH", 0, "right", "Regular", 24, more)));
+    expect(plain).toEqual(["C6H6O", []]);
+    expect(bold).toEqual(["C6H6O", ["One bond alone is read as drawn bold: it may be a wedge, a hash or two lines run together."]]);
+  });
+});
+
+describe("a page's label drawn as outlines", () => {
+  it("keeps a sign close after it, which is no scheme's plus: a silyl's is said, an ammonium's is its charge", { timeout: measured(1500) }, () => {
+    const page = (text: string, gap: number) => {
+      const size = 0.7 * 16;
+      const on = [...text].reduce((n, q) => n + letter(q, "Regular").on * (/\d/.test(q) ? 0.72 : 1) * size, 0);
+      const plus = (p: Point): FigurePath => {
+        const [x, y] = [p.x - (letter(text[0], "Regular").on / 2) * size + on + gap * size, p.y - 0.1 * size];
+        const d = letter("+", "Regular").parts.flatMap((ps) => [...ps.map((q, i): PathStep => [i ? "L" : "M", x + q.x * 0.6 * size, y + q.y * 0.6 * size]), ["Z"] as PathStep]);
+        return { fill: "#000000ff", stroke: null, width: 0, d };
+      };
+      const g = figureFrom(drawing(text, 0, "right", "Regular", 16, (p) => [plus(p)]), "a".repeat(64), 0, KNOWN);
+      return [...toldOf(g), "none" in g ? 0 : (g.scheme?.pluses?.length ?? 0)] as const;
+    };
+    expect(page("SiMe3", 0)[1].length).toBeGreaterThan(0);
+    expect(page("SiMe3", 0)[2]).toBe(0);
+    expect(page("NH3", 0)).toEqual(["C6H8N+", [], 0]);
+    // (a space off it is a scheme's)
+    expect(page("SiMe3", 0.45)[2]).toBe(1);
   });
 });
