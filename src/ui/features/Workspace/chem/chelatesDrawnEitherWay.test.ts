@@ -165,6 +165,10 @@ describe("the donors of a delocalised ligand", () => {
   it("are none where the ligand is on no metal: its tautomers are two structures, and with the metal one", () => {
     expect(same("CC(=O)C=C(CC)O", "CC(O)=CC(=O)CC")).toBe(false);
     expect(same("CC1=O[Zn](Cl)(Cl)OC(CC)=C1", "CC=1O[Zn](Cl)(Cl)O=C(CC)C=1")).toBe(true);
+    // (nor beside one it is not bonded to: an amidinate as a counterion reads as it does alone, and bonded to it is one)
+    const amidinates = ["CC(=NC)[N-]CC", "CC([N-]C)=NCC"];
+    expect([same(amidinates[0], amidinates[1]), same(`[Zn+2].${amidinates[0]}`, `[Zn+2].${amidinates[1]}`)]).toEqual([false, false]);
+    expect(same("CC1=[N+](C)[Zn-](Cl)(Cl)N1CC", "CC=1N(C)[Zn-](Cl)(Cl)[N+]=1CC")).toBe(true);
     // (nor on a boron of four bonds, no centre whose arrangement is read)
     expect(same("CC1=O[B](F)(F)OC(CC)=C1", "CC=1O[B](F)(F)O=C(CC)C=1")).toBe(false);
   });
