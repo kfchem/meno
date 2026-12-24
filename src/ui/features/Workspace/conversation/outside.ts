@@ -22,7 +22,7 @@ import { pageBoxes } from "../utils/freePlace";
 import { changesCounted, goneOf } from "./changesSaid";
 import { addSaid } from "./ops";
 import { rightOf, toolsFor as tableTools, type Context } from "./table";
-import { answer, changeSetOf, scopeOf, TOLD_REST, toldOf, type Answer, type Trial, type Turn } from "./turn";
+import { answer, changeSetOf, notLet, scopeOf, TOLD_REST, toldOf, type Answer, type Trial, type Turn } from "./turn";
 import type { Scope } from "./scope";
 import type { Form } from "./takes";
 import type { Sent as SentLine } from "./types";
@@ -472,7 +472,9 @@ async function served(ws: Ws, live: Live, n: number, tool: string, args: Record<
       try {
         got = await answer(ctx, c, call, true, (make) => actIn(ws, id, make), (what) => working(ws, id, what), tryOn ?? null);
       } catch (e) {
-        got = { ok: false, answer: `The call stopped: ${e instanceof Error ? e.message : String(e)}`, gave: [] };
+        // (what a reading failed over may name what it read: not said once the conversation may not read)
+        const not = rightOf(call.tool) === "read" ? notLet("read", (conversationOf(ws, id) ?? c).rights) : null;
+        got = { ok: false, answer: not ?? `The call stopped: ${e instanceof Error ? e.message : String(e)}`, gave: [] };
       }
     }
   }

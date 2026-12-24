@@ -266,6 +266,22 @@ describe("a session joined to a conversation", () => {
     expect(parsed(written?.text)).toMatchObject({ ref, as: "molfile", text: expect.stringContaining(" V2000\n") });
   });
 
+  it("5a. a reading that fails once May read is off: the session is told that it may not read, not over what it failed; with it on, why", async () => {
+    for (const read of [false, true]) {
+      const r = await rig();
+      const p = await r.join(r.A);
+      const found = entryOf({ tool: "read", args: { id: r.structureOf(r.A) } }, true);
+      if (!("entry" in found)) throw new Error("no such call");
+      const plan = vi.spyOn(found.entry as unknown as { plan: () => unknown }, "plan").mockImplementation(async () => {
+        r.store.getState().updateConversation(r.A, { rights: { read } });
+        throw new Error("atom:7 has no place");
+      });
+      const got = await r.call(p, r.A, "read", { id: r.structureOf(r.A) });
+      plan.mockRestore();
+      expect(got).toMatchObject({ ok: false, text: read ? "The call stopped: atom:7 has no place" : "This conversation may not read the page" });
+    }
+  });
+
   it("5b. an atom picked once its structure has left the frame is not given: the session is told the structure is there no more", async () => {
     const r = await rig();
     const p = await r.join(r.A);
