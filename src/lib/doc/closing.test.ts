@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WindowClosing } from "../update";
 import { allWritten, beingWritten, namesBeingWritten, saveUnderWay, tabsBeingWritten, tabWrites, type Asking } from "./beingWritten";
-import { closingOf, closingSaid, stillSaved, tabClosingSaid, waitSaid, WAIT_SHOWN_AFTER_MS, writingSaid, type About, type ClosingWindow, type Goes } from "./closing";
+import { closingOf, closingSaid, stillSaved, tabClosingSaid, unwrittenSaid, waitSaid, WAIT_SHOWN_AFTER_MS, writingSaid, type About, type ClosingWindow, type Goes } from "./closing";
 import { writingTo } from "./savers";
 import { oneAtATime } from "./saveTurns";
 
@@ -32,6 +32,7 @@ function saveOf(path: string, tab?: string, state?: object) {
 function windowWith(...unsaved: string[]) {
   const did: string[] = [];
   const askedAbout: string[][] = [];
+  const anews: number[] = [];
   const states = new Map<string, object>();
   const jobWentOn = new Set<string>();
   const stateOf = (id: string) => states.get(id) ?? states.set(id, {}).get(id)!;
@@ -44,12 +45,13 @@ function windowWith(...unsaved: string[]) {
       unsaved.flatMap((id): Goes[] => {
         const save = saveUnderWay(id);
         if (save && (!save.writes || save.writes.state === stateOf(id))) return [];
-        return [{ id, state: stateOf(id), jobs: [], since: save?.name, had: jobWentOn.has(id) }];
+        return [{ id, state: stateOf(id), jobs: [], since: save, had: jobWentOn.has(id) }];
       }),
     nothingNew: (then, now) => then.state === now.state,
     unsaved: () => [...unsaved],
-    show: (what) => {
+    show: (what, anew) => {
       did.push(`shows ${what ?? "nothing"}`);
+      if (anew) anews.push(did.length);
       if (what === "ask") askedAbout.push(closing.about().tabs.map((g) => g.id));
     },
     save: async (id) => {
@@ -63,7 +65,9 @@ function windowWith(...unsaved: string[]) {
     left: (how: WindowClosing) => void did.push(`left: ${how}`),
   };
   const closing = closingOf(w);
-  return { w, closing, did, unsaved, askedAbout, jobWentOn, stateOf, change };
+  /** Whether what is shown now came anew, as a question of its own. */
+  const anew = () => anews.includes(did.length);
+  return { w, closing, did, unsaved, askedAbout, anew, jobWentOn, stateOf, change };
 }
 
 const settle = () => vi.advanceTimersByTimeAsync(5);
@@ -152,7 +156,7 @@ describe("closing Meno's window", () => {
         closing.asked();
         expect(did).toEqual(["shows ask"]);
         expect(askedAbout).toEqual([["a", ...others]]);
-        expect(closing.about().tabs[0].since).toBe("a.meno");
+        expect(closing.about().tabs[0].since?.name).toBe("a.meno");
         void closing[answer]();
         await aWhile();
         // (none of its jobs stopped while it is written)
@@ -385,6 +389,78 @@ describe("closing Meno's window", () => {
     }
   });
 
+  it("keeps the window where a save comes to ask something, only what was changed since it began let go of - before the answer or after it - and not once the whole tab is", async () => {
+    for (const asks of ["before", "after"]) {
+      const { closing, did, askedAbout, stateOf, change } = windowWith("a");
+      const save = saveOf("C:/w/a.meno", "a", stateOf("a"));
+      change("a");
+      closing.asked();
+      const drawn = closing.about();
+      const answer = later<string>();
+      let asked: Promise<string> | undefined;
+      if (asks === "before") asked = save.asks(answer.promise);
+      const at = did.length;
+      void closing.discard(drawn);
+      await aWhile();
+      asked ??= save.asks(answer.promise);
+      await settle();
+      expect(did.slice(at), asks).toEqual(["shows nothing", ...(asks === "after" ? ["shows wait"] : []), "shows nothing", "left: unsaved", "kept: a asks"]);
+      // (asked to close once more, its question unanswered: the whole tab is what is asked about, and let go of)
+      closing.asked();
+      expect([askedAbout[askedAbout.length - 1], closing.about().tabs[0].since]).toEqual([["a"], undefined]);
+      await closing.discard();
+      expect(did.slice(-3), asks).toEqual(["stops the jobs of a", "shows nothing", "left: discarded"]);
+      answer.done("cancel");
+      await asked;
+      await save.ended(false);
+    }
+  });
+
+  it("asks about the whole tab where its save failed before the answer about what was changed since came", async () => {
+    const { closing, did, askedAbout, stateOf, change } = windowWith("a");
+    const save = saveOf("C:/w/a.meno", "a", stateOf("a"));
+    change("a");
+    closing.asked();
+    const drawn = closing.about();
+    await save.failed();
+    void closing.discard(drawn);
+    await settle();
+    expect([did[did.length - 1], askedAbout[askedAbout.length - 1]]).toEqual(["shows ask", ["a"]]);
+    expect(did.join()).not.toMatch(/stops|left/);
+    closing.cancel();
+  });
+
+  it("asks anew, naming it, where a file said to be still being saved comes not to be, or its save to ask something - not where it is written, nor once more of one named", async () => {
+    const { closing, did, unsaved, anew, askedAbout, stateOf } = windowWith("b", "a");
+    const save = saveOf("C:/w/a.meno", "a", stateOf("a"));
+    const other = saveOf("C:/w/figure.png");
+    closing.asked();
+    expect([askedAbout, closing.about().unwritten, anew()]).toEqual([[["b"]], [], false]);
+    await other.ended();
+    expect(did).toEqual(["shows ask"]);
+    const answer = later<string>();
+    const asked = save.asks(answer.promise);
+    expect([did, askedAbout[1], closing.about().unwritten, anew()]).toEqual([["shows ask", "shows ask"], ["b", "a"], [{ name: "a.meno", asks: true }], true]);
+    // (asked to close again as that stands: the same question)
+    closing.asked();
+    expect([did.length, closing.about().unwritten, anew()]).toEqual([3, [{ name: "a.meno", asks: true }], false]);
+    answer.done("all");
+    await asked;
+    expect([did.length, closing.about().unwritten]).toEqual([3, []]);
+    await save.failed();
+    expect([did.length, askedAbout[3], closing.about().unwritten, anew()]).toEqual([4, ["b", "a"], [{ name: "a.meno", asks: false }], true]);
+    // (saved again, written: named no more)
+    const again = saveOf("C:/w/a.meno", "a", stateOf("a"));
+    expect(closing.about().unwritten).toEqual([]);
+    unsaved.pop();
+    await again.ended();
+    expect([did.length, closing.about().tabs.map((g) => g.id), closing.about().unwritten]).toEqual([4, ["b"], []]);
+    closing.cancel();
+    // (not asked any more: one that fails now is no question)
+    await saveOf("C:/w/b.meno", "b").failed();
+    expect(did.slice(4)).toEqual(["shows nothing", "left: cancelled"]);
+  });
+
   it("stays, and says so, where the save of a tab let go of fails: that was not asked about", async () => {
     const { closing, did, stateOf, change } = windowWith("a");
     const save = saveOf("C:/w/a.meno", "a", stateOf("a"));
@@ -605,8 +681,8 @@ describe("closing Meno's window", () => {
   });
 
   it("asks in plain words, everything that would go named", () => {
-    const goes = (id: string, jobs = 0, since?: string): Goes => ({ id, state: {}, jobs: Array.from({ length: jobs }, (_, k) => `${id}${k}`), since, had: false });
-    const said = (tabs: Goes[], names: string[] = [], again = false) => closingSaid({ tabs, again } satisfies About, (id) => `${id}.meno`, names);
+    const goes = (id: string, jobs = 0, since?: string): Goes => ({ id, state: {}, jobs: Array.from({ length: jobs }, (_, k) => `${id}${k}`), since: since === undefined ? undefined : { name: since, written: () => false }, had: false });
+    const said = (tabs: Goes[], names: string[] = [], again = false, unwritten: About["unwritten"] = []) => closingSaid({ tabs, again, unwritten }, (id) => `${id}.meno`, names);
     // (nothing being written: as ever, one tab or more)
     expect(said([goes("a")])).toBe("Some tabs have changes that have not been saved. Closing the window throws them away.");
     expect(said([goes("a", 1)])).toBe("Some tabs have changes that have not been saved. Closing the window throws them away, and stops the job they are running - saved first, it goes on.");
@@ -623,6 +699,16 @@ describe("closing Meno's window", () => {
     );
     expect(said([goes("a", 2)], [], true)).toBe("a.meno has changed since you were asked, and that has not been saved. Closing the window throws it away, and stops the 2 jobs it is running - saved first, they go on.");
     expect(said([goes("a"), goes("b")], [], true)).toBe("Some tabs have changed since you were asked, and that has not been saved. Closing the window throws it away.");
+    // (a file that came not to be written as the question stood: said first)
+    const [lost, asks] = [{ name: "a.meno", asks: false }, { name: "b.meno", asks: true }];
+    expect(said([goes("a"), goes("b", 1)], ["c.meno"], false, [lost])).toBe(
+      "a.meno was not saved. Some tabs have changes that have not been saved. Closing the window throws them away, and stops the job they are running - saved first, it goes on. c.meno is still being saved: Meno closes once it is.",
+    );
+    expect([[asks], [asks, asks], [asks, lost]].map(unwrittenSaid)).toEqual([
+      "b.meno is not saved yet: its save asks something first. ",
+      "2 files are not saved yet: their saves ask something first. ",
+      "2 files were not saved. ",
+    ]);
     expect(tabClosingSaid(0, false)).toBe("Its changes have not been saved. Closing it throws them away.");
     expect(tabClosingSaid(1, true)).toBe("What was changed in it while it was being saved has not been saved. Closing it throws that away, and stops the job it is running - saved first, it goes on.");
   });

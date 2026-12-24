@@ -8,6 +8,7 @@
  */
 import type { State, TabInstance } from "../../lib/core";
 import type { DocumentStore } from "../../lib/doc";
+import { quietlyAmended } from "../../lib/doc/document";
 import { namesBeingWritten, saveUnderWay } from "../../lib/doc/beingWritten";
 import { closingOf, closingSaid, tabClosingSaid, waitSaid, writingSaid, type Closing, type Goes } from "../../lib/doc/closing";
 import { saverOf } from "../../lib/doc/savers";
@@ -22,7 +23,7 @@ import { jobsUnderWay, onlyJobsSince } from "../features/Workspace/workflow/flow
 /** The object in an Office document a tab was opened from, if it was (lib/ole). */
 export const officeIdOf = (tab: TabInstance | undefined) => (tab?.content.data as { officeId?: number } | undefined)?.officeId;
 
-/** What is asked as something is left: about a tab - saved as it was to close, and changed meanwhile (`again`) -; about the window, `after` so many answers -; or nothing, a file waited for (`wait`). */
+/** What is asked as something is left: about a tab - saved as it was to close, and changed meanwhile (`again`) -; about the window, `after` so many questions of it -; or nothing, a file waited for (`wait`). */
 export type Leave = { kind: "tab"; id: string; again?: boolean } | { kind: "window"; after: number } | { kind: "wait" };
 
 /** What leaving needs of the shell, as it is when asked. */
@@ -94,22 +95,22 @@ export function leavingOf(shell: LeavingShell): Leaving {
       if (!doc || !save) return [{ id, state, jobs, had: !!doc && onlyJobs(id, doc.saved(), state) }];
       // (being saved: all of it, where nothing was changed since what is being written was read, or a save waiting its turn will take that along)
       const store = workspaceOf(id) && madeStoreOf(doc);
-      if (!save.writes || Object.is(save.writes.state, state) || (store && turnsOf(store).waits("save"))) return [];
-      return [{ id, state, jobs, since: save.name, had: onlyJobs(id, save.writes.state, state) }];
+      if (!save.writes || Object.is(quietlyAmended(save.writes.state), state) || (store && turnsOf(store).waits("save"))) return [];
+      return [{ id, state, jobs, since: save, had: onlyJobs(id, save.writes.state, state) }];
     });
   // A tab saved: brought forward, so that it is seen which is being saved.
   const save = async (id: string): Promise<boolean> => {
     shell.select(id);
     return (await saverOf(id)?.()) ?? false;
   };
-  // (how often the window's question came after an answer: each such is a question of its own, drawn as one - `questionKey`)
+  // (how often the window's question came anew, after an answer or as a save it named was not written: each such is a question of its own, drawn as one - `questionKey`)
   let after = 0;
   const closing: Closing = closingOf({
     goes,
-    nothingNew: (then, now) => Object.is(then.state, now.state) || onlyJobs(now.id, then.state, now.state),
+    nothingNew: (then, now) => Object.is(quietlyAmended(then.state), now.state) || onlyJobs(now.id, then.state, now.state),
     unsaved,
-    show: (what) => {
-      if (what === "ask" && closing.about().again) after++;
+    show: (what, anew) => {
+      if (anew) after++;
       shell.show(what && (what === "ask" ? { kind: "window", after } : { kind: "wait" }));
     },
     save,

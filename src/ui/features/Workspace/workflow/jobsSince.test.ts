@@ -50,6 +50,18 @@ describe("what came of a page since it was saved", () => {
     expect(since()).toBe(false);
   });
 
+  it("is that still where what is no change to be saved came between - and is no job's going on by itself", () => {
+    const { doc, since, steps } = saved("one", "two");
+    const scrolls = () => doc.amend((d) => ({ ...d, conversations: [{ id: 5, said: [], at: {} }] }) as never);
+    steps(step(1, "two"), step(2));
+    scrolls();
+    steps(step(1), step(2));
+    scrolls();
+    expect([doc.history().dirty, since()]).toEqual([true, true]);
+    doc.amend((d) => ({ ...d, sets: [{ id: 9 }] }) as never, { unsaved: true });
+    expect(since()).toBe(false);
+  });
+
   it("is not where the file names no job: nothing would bring it back", () => {
     const { since, steps } = saved();
     steps(step(1), step(3));
