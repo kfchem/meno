@@ -117,7 +117,6 @@ export function allWritten(letGo: (tab: string) => boolean = () => false): Promi
       if (waited().length && !gone()) return;
       // (a save that waited its turn begins as the one before it ends, and one that failed may be made again: looked at again once it has had that moment - lib/doc/saveTurns)
       setTimeout(() => {
-        if (!told.has(look)) return;
         const l = gone();
         if (l) end({ how: "lost", name: l.name, tab: l.tab });
         else if (!waited().length) end({ how: "written" });
