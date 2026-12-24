@@ -23,7 +23,7 @@ import {
   HEAD_WORDS,
   HEADS_WORDS,
   LINE_WORDS,
-  MARK_EXAMPLES,
+  SET_EXAMPLES,
   NUMBER_FROM_MOST,
   WORDS_MOST,
   makeAnySet,
@@ -81,6 +81,8 @@ export type Context = {
   write?: Write;
   /** What the person has selected now, as the page holds it: what `list` gives of it inside the frame - never outside. */
   selected?: () => Selected;
+  /** Whether the person has stopped the conversation: then no call is made, and one that waited gives and makes nothing (conversation/turn `answer`). */
+  stopped?: () => boolean;
   /** The turn's end - the person's Stop: what a command that waits on a program lets it go by, as the person's Stop lets theirs go. */
   signal?: AbortSignal;
   /** What lies on the page, each by its box as the page measures it (utils/freePlace `pageBoxes`): what a thing put down keeps clear of. */
@@ -89,8 +91,11 @@ export type Context = {
   view?: () => View3D;
 };
 
-/** A reading command's answer: what it found - the things of the page it gave, a picture it made - or why not. */
-export type Answered = { ok: true; answer: unknown; gave?: Gave[]; things?: string[]; picture?: Picture } | { ok: false; why: string };
+/**
+ * A reading command's answer: what it found - the things of the page it gave, a picture it made - or why not. `none`: the person was
+ * asked and answered none, and nothing of the page is in it - the one answer still given where they stopped the conversation meanwhile.
+ */
+export type Answered = { ok: true; answer: unknown; gave?: Gave[]; things?: string[]; picture?: Picture; none?: true } | { ok: false; why: string };
 
 type Common = {
   tool: ToolName;
@@ -249,8 +254,9 @@ export const TABLE: readonly Entry[] = [
       const q = questionOf(c.page(), c.scope(), c.conversation, args);
       if ("why" in q) return { ok: false, why: q.why };
       // (the turn waits on the person's pick - Escape, or Stop, answers none - and reads it on the page as it is then)
-      const got = pickAnswered(c.page(), c.scope(), q.asked, await c.calls.askPerson?.(q.asked));
-      return got.ok ? { ok: true, answer: got.answer, gave: got.gave } : { ok: false, why: String(got.answer) };
+      const picked = await c.calls.askPerson?.(q.asked);
+      const got = pickAnswered(c.page(), c.scope(), q.asked, picked);
+      return got.ok ? { ok: true, answer: got.answer, gave: got.gave, ...(got.none ? { none: true as const } : {}) } : { ok: false, why: String(got.answer) };
     },
     said: SAID.ask,
   },
@@ -543,16 +549,8 @@ export const TABLE: readonly Entry[] = [
     ].join(" "),
     example: '{"command": "set", "id": "bond:7", "order": "double"}',
     examples: {
-      drawn: '{"command": "set", "id": "bond:7", "drawn": "wedge", "narrow": "atom:2"}',
-      narrow: '{"command": "set", "id": "bond:7", "drawn": "wedge", "narrow": "atom:2"}',
-      label: '{"command": "set", "id": "atom:3", "label": "OH"}',
-      charge: '{"command": "set", "id": "atom:3", "charge": -1}',
-      radical: '{"command": "set", "id": "atom:3", "radical": true}',
-      options: '{"command": "set", "id": "step:7", "options": {...}}',
-      ...MARK_EXAMPLES,
-      turn: '{"command": "set", "id": "molecule:3", "turn": {"y": 90}}',
-      show: '{"command": "set", "id": "molecule:3", "show": 2}',
-      measure: '{"command": "set", "id": "molecule:3", "measure": [1, 2, 3, 4], "value": 180}',
+      ...SET_EXAMPLES,
+      narrow: SET_EXAMPLES.drawn,
       value: '{"command": "set", "id": "molecule:3", "measure": [1, 2], "value": 1.5}',
     },
     plan: (c, args) => planAnySet(c.page(), c.scope(), args, c.view?.()),
@@ -571,7 +569,7 @@ export const TABLE: readonly Entry[] = [
       "a reaction arrow deleted leaves its words standing; a step's wires go with it, and the sets of its exits that hold nothing; a set's wires go with it, what it holds staying. A deleted name is never given again.",
       "A step that is running, or a set that holds its molecules itself, is deleted only by the person.",
       "Refused, nothing changed, where any of that lies outside the frame: words tied to it there, an arrow to an atom there, a wire from a set there.",
-      'The answer lists what went beyond what was named ("alsoDeleted", "removed"), words now on another atom ("retied"), what is left of each structure by its name now ("left"), and what reads otherwise.',
+      'The answer lists what went beyond what was named ("alsoDeleted", "removed"), words now on another atom ("retied"), what is left of each structure by its name now ("left"), a set that holds nothing now, with the steps that take it ("emptied"), and what reads otherwise.',
     ].join(" "),
     example: '{"command": "delete", "ids": ["atom:3", "arrow:2"]}',
     plan: (c, args) => planDelete(c.page(), c.scope(), args),
@@ -597,7 +595,10 @@ export const TABLE: readonly Entry[] = [
       "Never out of the frame, nor under its card - nor anything that goes with it. Arrows between atoms are laid again; a structure's words and number go with it;",
       "a set takes what it holds along, a Repeat the steps it holds; a step's wires follow its card.",
       "Refused, nothing changed, where anything that would go with it lies outside the frame: words tied to it, an arrow to an atom, an arrow or \"+\" beside it.",
-      "The answer says what reads otherwise now: a centre a substituent was moved across, which H a drawn H is.",
+      "A set's frame follows what it holds; a structure moved clear out of its set's frame leaves the set (name the set to move both), and one moved into a set's frame joins it:",
+      "a step runs on what its set holds then, so the answer names each (\"leftSet\", \"joinedSet\"), and a set that holds nothing now, with the steps that take it (\"emptied\"): tell the person.",
+      "As after a drag, what no set holds is eased off a set's frame or a card it lies over, and a set that a frame grows over is moved clear: the answer names each, and how far (\"movedAside\").",
+      "It says too what reads otherwise now: a centre a substituent was moved across, which H a drawn H is.",
     ].join(" "),
     example: '{"command": "move", "ids": ["structure:12"], "by": {"x": 4, "y": 0}}',
     examples: { places: '{"command": "move", "places": {"atom:3": {"x": 12.5, "y": 8}}}' },
@@ -664,8 +665,8 @@ export const TABLE: readonly Entry[] = [
       `"clean_up": structures drawn anew by Meno's rules, as the person's Clean-up draws them - ${CLEAN_UP_EXAMPLE} -`,
       '"ids" a structure whole, or atoms and bonds of one: two or more of a structure, less than all of it, clean up that part alone, between the rest of it kept where it is, its ring systems whole, as Clean up this part does; one atom or bond, the structure whole.',
       `"options" as Clean up with options takes them, for whole structures, each only where it changes anything: ${CLEAN_UP_OPTIONS_SAID}`,
-      "Every name stays, R and S, E and Z, which H a drawn H is; a group written by its name takes the atoms it stands for. A structure Clean-up cannot lay out is left as drawn, and said. To place a structure, use move.",
-      'The answer names the structures cleaned up by their names now ("cleaned"), those cleaned up by a part ("parts"), the atoms "added" and "deleted", what was "left" as drawn, and what reads otherwise.',
+      "Every name stays, R and S, E and Z, which H a drawn H is; a group written by its name takes the atoms it stands for, a label drawn out adds them. A structure Clean-up cannot lay out is left as drawn, and said. To place a structure, use move.",
+      'The answer names the structures cleaned up by their names now ("cleaned"), those cleaned up by a part ("parts"), the atoms "added" and "deleted", the labels asked to be drawn out that could not be and stay written ("labelsLeft": tell the person), what was "left" as drawn, and what reads otherwise.',
     ].join(" "),
     example: CLEAN_UP_EXAMPLE,
     plan: (c, args) => planCleanUp(c.page(), c.scope(), args, () => c.calls.justExpanded()),

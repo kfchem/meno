@@ -217,8 +217,8 @@ and in particular:
     where it was last seen held, as soon as its button is found up: the
     pointer back with no button down, or pressed again, its capture lost
     with no release, or the window left (`watchReleases`, store/gesture,
-    heard on the window before all but whose a touch is: releasesFirst). A box
-    selects what it held then; a drag of the view, or of what is selected,
+    heard on the window before all but whose a touch is and which button a
+    press is: releasesFirst). A box selects what it held then; a drag of the view, or of what is selected,
     stays where it was taken, and the view never moves from where the
     pointer went out - it jumped there as the pointer came back, and
     followed it with no button down (the maintainer, 2026-12-10). The
@@ -227,10 +227,10 @@ and in particular:
     selected before kept, as Escape in the middle of it lets it go - the
     button's release after it selecting nothing, letting nothing go and
     moving no view (a box once had no Escape: Escape, then the release,
-    still selected what it held, and so did the window left). A "+" and
-    words dragged by themselves are let go the same way, by Escape or an undo
-    made in the drag: back where they were - words over their arrow again -
-    and no step left. Three
+    still selected what it held, and so did the window left). Whatever is
+    dragged by itself is let go the same way, by Escape or an undo made in
+    the drag: back where it was - words over their arrow again - and no step
+    left (*What a press does*, below). Three
     clicks on an atom are not a chain gesture, nor are they anywhere: a
     third click is a click like the first (the maintainer, 2026-10-16: it
     misfired - double-clicking OH again and again, or a click then a
@@ -513,10 +513,50 @@ molecule, for a measurement; a click elsewhere on the molecule leaves the
 selection as it is (a long press selects it whole). A right-click, or a press with two fingers,
 opens the menu for what is under the pointer; it waits for the button to
 come up, so a right drag is a move, not a menu - and so does a Ctrl-click
-on a Mac on an atom, its charge, the tail of an arrow leaving it, a
-bond, words or their edge, a "+", the turn handle or empty space, where the
-press is the right press's (`asksForMenu`): it chooses nothing, moves nothing
-and begins no box, as a press of the right button does.
+on a Mac, wherever on the page it lands: it is a right press there (*What a
+press does*, below).
+
+**What a press does**, on every kind of thing alike. A Mac's Ctrl-press is
+its right-click, on everything on the page and on the page itself: it
+chooses what the right button chooses, opens the same menu as the button
+comes up, and dragged moves the view, or draws an electron-pushing arrow, as
+a right drag does. The web view gives it as a press of the main button with
+Ctrl held, and at its end a click, which a right press never has. So it is
+told as the right button's before anything on the page hears it, by one
+listener on the window (`utils/ctrlPress`, put on by `ctrlPressFirst.ts`,
+the module main.tsx imports second): each event of the press says the right
+button and no Ctrl, from its going down to its coming up, though Ctrl is let
+go of first, and its click is heard by nothing - as a click on nothing it
+would let go of what the menu had just chosen. No kind of thing needs a rule
+of its own for it. A press in the menu, in a field typed into or in the
+column is let be. On Windows and Linux Ctrl and a press is the main
+button's, and adds to the selection. A drag is one undo step, however
+long the hand rests in it. Escape in it, or an undo, puts the page back as
+it was as the button went down, leaves no step, and the pointer moves
+nothing more until it is pressed again. And a press that changed nothing - a
+click, a drag brought back to where it began - leaves no step. One rule
+keeps this for all, whatever a kind does in its drag: it notes the page as a
+press comes down on it, and looks again as Escape is pressed and as the
+button comes up (`store/pressStep`, whose tests are a table of the kinds); a
+step not the drag's - a calculation's result come in meanwhile - it leaves.
+What turns or is led without a step - a molecule in 3D turned, a slide's
+number carried - goes back by its own Escape. In a talk Escape is the
+talk's. What a drag is stays each kind's own:
+
+| Pressed on | A drag | Held still first, then dragged |
+|---|---|---|
+| An atom | draws a bond from it | moves its structure |
+| A bond | moves it, its two atoms with it | moves its structure |
+| An arrow, a "+", words, a PDF's icon | moves it | moves it |
+| An arrow's head or tail, its middle; a corner of a shape or slide; a cycle's handle | gives it that shape or size | the same |
+| A picture, a PDF, a text, a slide's edge, a shape, writing, a cycle | moves the view; selected, moves it | moves it |
+| A molecule in 3D | turns it; selected, moves it | moves it |
+| A set's tab, a step's card, a conversation's head | moves it, a set's members with it | the same |
+| A side of a set or a conversation | sizes it | the same |
+
+Of several selected, a drag on one moves them all; with the copy key it moves
+a copy, and a press held still with that key down is no long press, so that
+it is one drag and not two.
 
 **Menus on the page** (the maintainer). Quick Add, and the menu a right-click
 opens - a part's, a step's card's, a frames chip's - stand where they were
@@ -530,7 +570,9 @@ top brought in and scrolls inside. Once it has shut - by Escape, a click
 outside or a row chosen - the view eases back to where it was before it
 moved, so what the chemist was working on is where they had put it. A row
 that opens a panel, a card or another menu where the menu was holds the view
-on, and it goes back once the last of them has shut; a menu opened elsewhere
+on, and it goes back once the last of them has shut - where a row has opened a
+panel beside the canvas or the column, to where it was as that is in the room
+they leave (docs/PDF.md, step 2); a menu opened elsewhere
 while one is open asks for its own room, and the view still goes back to
 where it was before the first. Where the chemist has moved the view
 themselves meanwhile - a pan, a zoom, a fit - or a row has moved it on
@@ -760,7 +802,8 @@ its own ink), and a workflow's wire (docs/WORKFLOWS.md, *Wires*).
   selected back where the drawing puts it - nothing of the mark is
   deleted - as one undo step with the rest. Copy takes an arrow selected
   with the atoms it is drawn on; Cut takes the arrow alone, its atoms
-  left.
+  left, and with them their compound's number and any reaction arrow or "+"
+  that lies among them.
 - Selected, an arrow is shaded as all that is selected is and shows its
   handles; a mark is shaded behind its ink; a wire is in the colour of
   what is picked. A right-click selects the arrow or the wire alone, or
@@ -934,7 +977,10 @@ on an atom or a bond selects the path, Option (Alt) on an atom draws a bond -
 and moved further, a drag: a copy with the copy key, else a move
 (`utils/pressKeys`, `utils/dragCopy`). The copy key counts all through the
 drag, as Shift does (the maintainer, 2026-12-14; until then it was read at
-the press alone). Pressed during a move that has gone the click's wobble, it
+the press alone). Pressed with the button down and nothing moved yet - at
+once, or on a thing held still - it is the press's: the drag is a copy's from
+its first move, for an atom, a bond, a "+" and words as for the rest
+(`copiesOnDrag`, read at the first move). Pressed during a move that has gone the click's wobble, it
 turns it into a copy at once: a copy of what a copy dragged from the press
 would take - what Copy takes of the selection the move carries - is put down
 under the pointer, selected, at the same offset, and what it is of glides
@@ -1704,7 +1750,7 @@ on a page), and the **Newman projection** (`newman`).
   same. Where a link cannot be set nearer and its two rings would lie nearer than a bond, nothing is flipped and Meno says so: "Flipped,
   these chairs would lie on top of each other at their link, so nothing was moved."
   *Draw flat* on rings of a structure none of whose other projections stays is Clean-up's *Draw flat* on that structure, whole, as
-  before. Where one stays, the rings are laid flat in place (`flatBeside`): the structure is laid out flat through the one door, every
+  before - its labels judged and drawn out as there, beside a structure that keeps a chair too. Where one stays, the rings are laid flat in place (`flatBeside`): the structure is laid out flat through the one door, every
   group drawn out (no label written - where one would be, nothing is moved and Meno says so: "These rings could not be laid flat while
   the rest stays as drawn, so nothing was moved."); each piece of it reached from the rings without passing an atom that keeps its depth
   is taken from that drawing, scaled to the page's bond length, and set in place, turned about its one bond to the side held most so that
@@ -2268,15 +2314,78 @@ interface does under the press, its wider shadow drawn in to half.
   and what an edit deletes leaves it - an undo too: a paste undone leaves
   nothing selected (before 2026-10-10 its atoms stayed selected, unseen,
   and a right-click on empty space opened the selection's menu).
+- A structure selected whole is selected whole still, whatever an edit, an
+  undo or a redo draws on it - the person's, a conversation's or one from
+  another window: the H's Clean-up draws at its stereocentres, a label
+  drawn out, an atom or a bond added, an atom an undo puts back
+  (utils/selection `selectionFollowed`; known answers:
+  store/wholeStaysWhole.test.ts). Copy, Cut, Delete, a move and a letter
+  typed go on meaning all of it: the H's among them carry the only wedge
+  of their centres, and a copy without them states no configuration there.
+  - What is new goes with it where it is joined to structures selected
+    whole and to nothing else. Joined to one that is not selected, the two
+    are one structure of which a part is selected, and nothing is added.
+  - A part picked stays that part, and one atom that atom, whatever is
+    drawn on it - also where the rest of its structure was deleted and an
+    undo brings it back.
+  - It is a rule on what is on the page, not a selection kept from before:
+    a paste done again comes back not selected, and what was selected
+    between an undo and a redo counts.
 
 **Copy, cut and paste** (PR #68; pictures, PR #69). Ctrl/⌘ with C, X and
 V, as everywhere, and the same from the menus.
 
 - What is copied is the selection - its atoms and every bond among them -
-  or, with nothing selected, the structure under the pointer. With nothing
+  or, with nothing at all selected (`selectedOf`), the structure under the
+  pointer: with a molecule in 3D selected, that molecule alone, wherever
+  the pointer is. From a molecule in 3D's own menu, that molecule alone,
+  whatever else is selected. A conversation, a wire and a mark are not
+  copied by themselves: with nothing else selected, a copy or a cut takes
+  nothing and says why ("Nothing to cut: a conversation cannot be cut.":
+  clipboardActions `nothingTaken`). With nothing
   to copy there, or anywhere else in the app with no text selected, a copy
   leaves the clipboard as it was (on a Mac the Edit menu's Copy would
   otherwise have the webview write an empty item over it).
+- What a cut does not take of what is selected with the rest stays, and is
+  said: a conversation, a step that is running, a set that holds its
+  molecules itself. Everything a cut takes is in Meno's own record, with or
+  without a picture beside it - an arrow or a "+" alone too
+  (utils/copyPaste `holdsAnything`). Known answers:
+  cutTakesSelected.test.tsx.
+- A cut takes off the page what the clipboard was given, in one undo step,
+  once it is on the clipboard: the pictures of a large structure take a
+  moment to make, and the page can be worked on meanwhile
+  (`utils/cutLands`).
+  - What it takes is what was selected, or pointed at, when it was asked
+    for. What is selected or pointed at meanwhile changes nothing.
+  - Each thing goes only where the page still holds it as the clipboard was
+    given it: what is not on the clipboard stays, but for a carbon left
+    with no bond, which goes along as Delete takes it. One changed since
+    stays on the page whole; the rest goes, and Meno says how many
+    stayed. A thing is what a person counts: a structure with its number and
+    the words tied to it, a molecule in 3D with its words, a set with what it
+    holds, a catalytic cycle with what lies on it, or a caption, an arrow or
+    a picture of its own.
+  - A structure changes with its atoms, its bonds, the arrows on its atoms,
+    the fills of its rings and its words - edited, or new - or with a bond
+    drawn to it; a molecule in 3D with a conformer its search has found
+    since; a set with something put into it. One open to be written in
+    stays as well.
+  - Only moved, a thing goes, and one undo brings it back where it was moved
+    to; one the pointer still holds stays. Nor is it a change what another
+    cut took meanwhile, what a search says of itself while it has found
+    nothing new, how a molecule in 3D is turned or drawn and which of its
+    conformers is shown, or the page a PDF is open at.
+  - Words tied to a structure cut in part, whose rest goes with the part -
+    the number of a methanol whose O alone is cut - are not on the clipboard:
+    they stay where they stand, as words of their own (deleted, they go with
+    it). A bond cut alone takes the bare carbons at its ends along; where
+    one of them has changed since, the bond stays too.
+  - A copy begun after it and written first takes its place on the
+    clipboard, and what was cut goes. Where that copy is not written, the
+    cut leaves everything on the page. A *Copy as SMILES* that is refused
+    writes nothing and takes no copy's place, and a copy written again
+    without its pictures writes over no later one.
 - A paste goes where the pointer is (where the menu was opened, from the
   menu; the middle of the view, if the pointer is off the drawing), comes
   in selected so it can be dragged straight on, and is one undo step.
@@ -2827,9 +2936,13 @@ All hover-based, as above.
     every atom and bond of each, more than one atom or bond, the menu's own
     test (`wholeStructures`, utils/menuScope) - the atom under the pointer
     alone takes it, and with the pointer on no atom the letter does
-    nothing, as nobody relabels a whole molecule. One atom selected and the
-    pointer on no atom, its label opens with the letter; with no atom
-    selected the atom under the pointer takes it, as before
+    nothing, as nobody relabels a whole molecule. A structure with all of
+    it selected but plain H's whose bond is a wedge from a selected atom is
+    whole here too (`withWedgedHydrogens`, utils/selection); a deuterium, a
+    charged H or an H on a plain bond left out leaves atoms picked. One
+    atom selected and the pointer on no atom, its label opens with the
+    letter; with no atom selected the atom under the pointer takes it, as
+    before
     (utils/labelTyping `labelBegunOn`). Kept, by Enter or a press
     elsewhere, it is written on exactly the atoms it was begun on - those
     its letters were shown on while it was typed - whatever is selected
@@ -2903,6 +3016,26 @@ All hover-based, as above.
     it waits for the pointer to come to the atom first. A press elsewhere
     keeps it, Escape lets it go; a click in it puts the caret, a drag
     selects.
+  - Begun near the canvas's edge, it can be written to its end: where the
+    caret would come within 16 px of the edge, or under the column, the
+    view eases along by what it lies past, the zoom as it is
+    (`useRoomToWrite`, components/writing; `viewToWriteIn`,
+    utils/writingRoom, by the menus' `panFor`) - as letters go in, as the
+    arrow keys take the caret, and as an input method composes; not for a
+    press among the letters, whose caret is under the pointer. A view
+    that has gone so keeps no label: a pointer that has not moved counts
+    as at the label for as long as it was at it before the view went. Let
+    go of, the view eases back to where it stood, unless the chemist has
+    moved it meanwhile; kept, it stays.
+    The canvas itself never scrolls to what is typed: the box the page is
+    drawn in clips and is no scroller (`PAGE_CANVAS`, coverLayer).
+  - Undo while it is written takes back what was typed: the letters typed
+    one after the other are one step, however long is thought between two
+    (`LabelWords`) - deleting, or typing on from where the caret was put,
+    is another. The letter that began the label is of its first step, so
+    one undo of a label just typed lets it go, as Escape does: the atom
+    as it was, its hydrogens too, and no step on the page. Once kept, the
+    page's undo takes the whole label back in one step.
   - Enter again, straight after the Enter that kept it - no other key,
     press or selection between - draws the label out, as *Expand
     abbreviation* does, one step after the label's own; a label with
@@ -3219,13 +3352,14 @@ All hover-based, as above.
       smaller, the one nearer the standard way round - 4-phenyltoluene's
       methyl stays on the side the standard drawing has it; the bond wins
       over the lattice. The bond's two atoms stay drawn, no label written
-      over them). A turn is of the whole structure about its middle, which
-      stays where *Standard* puts it: never a mirror, never larger or
-      smaller, every bond, wedge and label as after a turn by hand, no R or
-      S shown; the structure eases into place as for any Clean-up. Listed
-      only where a turn can change something: never for a structure that
-      holds a ring system in perspective - a chair, a cage, a ring the
-      chemist drew so - which is never turned. Where the drawing Clean-up
+      over them). A turn is of the whole structure about its middle - of its
+      atoms other than H - which stays where it was, so that the same
+      Clean-up again leaves the structure where it is: never a mirror,
+      never larger or smaller, every bond, wedge and label as after a turn
+      by hand, no R or S shown; the structure eases into place as for any
+      Clean-up. Listed only where a turn can change something: never for a
+      structure that holds a ring system in perspective - a chair, a cage,
+      a ring the chemist drew so - which is never turned. Where the drawing Clean-up
       makes holds one all the same (a sugar laid out as a chair, *Chairs*
       *Auto*), nothing of that structure moves and Meno says why; a bond
       named that is of no structure cleaned up moves nothing either, said.
@@ -3667,7 +3801,9 @@ All hover-based, as above.
   bond's two refs and whether they are on one side, each axis's two refs -
   at each end the other neighbour its sense is taken against - and that
   sense; "open" where the drawing says it is not known; unread, with why,
-  where its marks say nothing readable. Every atom a unit names is kept by
+  where its marks say nothing readable. Each ref is read at the end it is
+  bonded to, so that E and Z, and the SMILES written, are the same from
+  whichever of its two atoms a double bond is listed. Every atom a unit names is kept by
   id, so a renumbering - a paste - takes its meaning along: an axis's sense
   kept alone, against whichever neighbour had the lower id, would name the
   other hand once the ids changed. A unit whose two ends are not bonded to
@@ -3730,7 +3866,8 @@ All hover-based, as above.
   electrons move; their drawing settled 2026-10-11). A curved arrow from a
   lone pair, a bond or an atom to an atom, a bond, or the gap between two
   atoms where a bond forms - its head full, for a pair of electrons, or
-  half, a fishhook, for one, the barb on the outside of the curve.
+  half, a fishhook, for one, the barb on the outside of the curve and the
+  line's inner edge running on to the point as one smooth edge.
   - Begun by a right drag from the atom or bond it leaves (the
     maintainer, 2026-12-17: drawing several in a row from the menu each
     time was tiresome; Meno holds no mode for it, each drag one arrow) -
@@ -3750,11 +3887,10 @@ All hover-based, as above.
     radical's doublet or triplet), full from any other atom or from a bond;
     the arrow's menu changes it after, as any arrow's. No menu opens after
     the drag; a right-click without moving opens the menu as before, as the
-    button comes up - on a Mac a Ctrl-click too, on an atom, its charge,
-    the tail of an arrow leaving it, or a bond. A right drag begun anywhere else - on empty space, a reaction
-    arrow, words, an R or S, an E or Z, a PDF, a picture, a card - or on a
-    molecule in 3D moves
-    the view as it always has, and a middle drag moves it from anywhere; a
+    button comes up - on a Mac a Ctrl-click too. A right drag begun anywhere
+    else - on empty space, a reaction arrow, words, an R or S, an E or Z, a
+    PDF, a picture, a card - or on a molecule in 3D moves the view as it
+    always has, and a middle drag moves it from anywhere; a
     pen's button rubs out as before, and in a talk nothing changes
     (`utils/rightDrag`).
   - Begun too from the menu of the atom or bond it leaves - *Electron-pushing
@@ -4225,12 +4361,17 @@ All hover-based, as above.
   - **Where the line meets a head**, any kind: the line runs on into the
     head as far as the middle of its back - into a half head, halfway along
     it at least - so that nothing shows between them at any zoom or line
-    width. Its end is square across, but where a corner of it would show
+    width. A half head and its line share one straight edge, the inner one,
+    away from the barb: it runs on to the point, which so stands half the
+    line's width off the line's middle, and nothing of the line's own end
+    shows. The line's end is square across, but where a corner of it would show
     beside the head (a line nearly as wide as the head, its back drawn in
     deep), that corner stops on the head's edge. A head reaching back past
     the line's last corner takes the line's end at that corner. On the
     canvas, in a picture and in an Office copy alike.
-  - **Dashed**, any kind; **thin, regular or thick** - six tenths and
+  - **Dashed**, any kind - a line with a half head from a dash that runs
+    into the head to a dash at its other end, so that no gap comes beside
+    the head; **thin, regular or thick** - six tenths and
     twice the regular, as a shape's lines are - its heads growing with a
     thick line; and **a colour**, from the colour card its menu opens, as
     an electron-pushing arrow's.
@@ -4471,7 +4612,9 @@ All hover-based, as above.
     Enter keeps them, Shift+Enter starts another line, Escape lets them go,
     a press elsewhere keeps them; written away, they are gone. As they are
     written, undo is their own; kept, one undo step; opened and kept
-    unchanged, none. Over words selected alone - where a click writes them
+    unchanged, none. Written past the canvas's edge, the view eases along
+    with the caret, and back when they are let go of, as for a label
+    (*Labels typed in place*, above). Over words selected alone - where a click writes them
     - the pointer is the system's text pointer; over the others, the page's.
   - Written where they stand, drawn by Meno as they will be kept - set as
     below, broken into lines as wide as they are made - lit round while
@@ -4815,7 +4958,8 @@ All hover-based, as above.
 - Copy and paste, within Meno and between tabs. (PR #68, as above; and
   between Meno and other programs, through the system clipboard.)
   A copy or a cut with nothing selected and no structure under the
-  pointer says so ("Nothing to copy"), and leaves the clipboard as it was.
+  pointer says so ("Nothing to copy"), and leaves the clipboard as it was;
+  so does one with only a conversation, a wire or a mark selected.
 - **One structure of several parts** (the maintainer, 2026-10-30; built
   2026-11-05). Structures not bonded to one another can be one structure:
   a salt, a complex, the reactants on one side of an atom map. With two or
@@ -5208,7 +5352,9 @@ lipids each have their own way of being drawn, which it should know.
    - **A configuration the drawing does not state is not drawn in** (the
      maintainer, 2026-10-27). Read by IUPAC's recommendations (Brecher,
      Pure Appl. Chem. 78, 1897, 2006), with "linear" within 10 degrees of
-     a straight line (ST-0.1), a drawing states no configuration at a
+     a straight line (ST-0.1; a corner of 170 degrees itself, as a large
+     ring is often laid out with, is read, whichever side of it a file's
+     four decimals put it), a drawing states no configuration at a
      centre with three bonds and its H left out whose two plain bonds are
      in line, the wedge between them - a T (ST-1.2.12) - or whose two bonds
      are on top of each other, nor at a double bond
@@ -5450,7 +5596,12 @@ lipids each have their own way of being drawn, which it should know.
        (IUPAC, Brecher 2008, GR-2.2, GR-2.3.5, GR-2.3.7). Which it is, is
        decided by Meno's own label reader: the label must split into the
        atom, its H and the groups, and be read back as exactly the atoms
-       it stands for, or it is not written;
+       it stands for, the H on each of them counted, or it is not
+       written. The H's a label takes away are the H's it says, whatever
+       the element: an H drawn on aluminium, gallium, indium or
+       thallium, which no valence gives them, is written as a silicon's
+       is - SiHEt2, AlHiBu for one side of (iBu)2AlH - or its atom
+       stays drawn;
      - a whole ion alone - one centre with four atoms or more of one other
        element on it and nothing else, of charge one - is written as its
        formula with its charge where Meno reads that formula back as the
@@ -5469,6 +5620,23 @@ lipids each have their own way of being drawn, which it should know.
        element's own at the atom's charge (VAL=4 on Si, as a typed
        SMILES's structure has on every Si) says nothing more, and leaves
        TMS and OTBS written by name; any other set valence keeps it drawn.
+       So is what holds a bond that is a query or a reacting centre;
+     - an H drawn as an atom that has something of its own goes into no
+       label, its atom's neither: a deuterium or a tritium (Boc on N-D is
+       Boc, N and D), an H with a map number, one an arrow points to, one
+       with a colour, a highlight or a number its atom has not. Of a
+       structure all in one colour, an H is as any other;
+     - what says a configuration goes into no label: both atoms of a
+       double bond with an E and a Z, stated or open, the ends of an axis,
+       a centre. So an N-Boc imine is Boc on a drawn N, and azobenzene
+       and an N-aryl amidine keep their N's
+       ([LAYOUT-2D.md](LAYOUT-2D.md), *What no label takes in*);
+     - and whatever was written, the drawing is held to the structure's
+       own atoms: as many of each element and of each isotope as before,
+       H's drawn or not, a label counted as the group it draws out as
+       (`chem/atomsHeld.ts`). One that is not is not made: the structure
+       stays as it was, and Clean-up says so, as where its
+       stereochemistry would not be kept.
 
      *Clean up with options* asks the rules otherwise, one run at a
      time (`labelTrials`): *Written by name* writes every named group and
@@ -5490,6 +5658,18 @@ lipids each have their own way of being drawn, which it should know.
      written whatever it holds (OTs on ethanol, NHCbz on glycine);
      *Drawn out* writes nothing; *Kept as written* writes nothing and
      keeps every label already there.
+
+     **What a label does not say.** NBoc written on a C=N by hand, or read
+     from a file, shows no side of that double bond, so nobody has stated
+     its E or Z. Its atoms have to lie somewhere where the group is read
+     or drawn out, and lie on one side only for that. So *Copy as SMILES*
+     and the structure's identity write no side there, and no E or Z is
+     shown (`chem/identityOf.ts`, `labelsDrawnOut`); and where the label
+     is drawn out - *Expand abbreviation*, or a Clean-up that draws it out
+     - the bond is marked open, as every double bond whose E or Z is not
+     stated is (`chem/openAtLabel.ts`). A group that was drawn and then
+     contracted, or that a file gives with its atoms' places, is held by
+     its label as it was drawn, and its bond is not marked.
 
      It is one undo step with the layout. The dictionary's pictures of
      reagents, complexes and counter-anions (BArF's CF3) follow the same

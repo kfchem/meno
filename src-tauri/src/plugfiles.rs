@@ -533,6 +533,8 @@ pub async fn plugin_files(app: AppHandle, plugin: String, fetch: bool, hosts: Op
     let name = manifest.get("name").and_then(Value::as_str).unwrap_or(&plugin).to_string();
     // (refused here when Meno is offline, or setting the plugin up was not allowed)
     let task = app.state::<Net>().begin(&format!("python-env:plugin-{plugin}"), &format!("Downloading what {name} needs"), hosts)?;
+    // (*Stop* lets go of it where it is: what came is kept, and gone on from the next time)
+    let going = app.state::<crate::setupstop::SetUps>().begin(&format!("python-env:plugin-{plugin}"));
     let proxy = task.proxy_url().ok_or("Meno's network is not up")?;
     let client = client_builder()
         .user_agent(concat!("Meno/", env!("CARGO_PKG_VERSION")))
@@ -545,6 +547,10 @@ pub async fn plugin_files(app: AppHandle, plugin: String, fetch: bool, hosts: Op
     let mut before = 0;
     let mut said = Instant::now();
     for d in &wanted {
+        if going.stopped() {
+            task.stopped();
+            return Err(crate::setupstop::STOPPED.into());
+        }
         let tell = |had: u64| {
             if said.elapsed() >= Duration::from_millis(250) || had == d.bytes {
                 said = Instant::now();
@@ -555,8 +561,12 @@ pub async fn plugin_files(app: AppHandle, plugin: String, fetch: bool, hosts: Op
         // (an archive there whole - fetched, its unpacking cut short - is not fetched again)
         if d.unpack.is_none() || !whole(&archive, d) {
             // (stopped part of the way, taken up again of itself; failed after all, why kept with the task and in Meno's log)
-            if let Err(e) = fetch_resuming(&client, d, &dir, tell, &RESUME_WAITS).await {
-                let said = e.to_string();
+            let fetched = async { fetch_resuming(&client, d, &dir, tell, &RESUME_WAITS).await.map_err(|e| e.to_string()) };
+            if let Err(said) = going.or_stopped(fetched).await {
+                if said == crate::setupstop::STOPPED {
+                    task.stopped();
+                    return Err(said);
+                }
                 crate::logfile::logged!("Downloading what {name} needs: {said}");
                 task.fail(&said);
                 return Err(said);

@@ -12,18 +12,21 @@ vi.mock("@tauri-apps/api/core", async (actual) => ({ ...(await actual<object>())
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { butanol3d, FIGURE_PDF, FIGURE_PDF_OUT, FIGURE_PICTURE, FIGURE_PICTURE_OUT, figurePictures, testPrograms } from "../../../../testing/conversationPrograms";
 import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
+import { style3dOf } from "../style3dOf";
+import { lookOf, poseOf, seenBounds, solidOf } from "../utils/molecule3d";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { cardBlocks, cardRect } from "../pageGl/conversationCard";
 import { NO_ROOM } from "./change";
 import { setConnectionMaker } from "./connections";
-import { MAKING_3D, STOPPED_MAKING } from "./made3d";
+import { MAKING_3D } from "./made3d";
 import { setPrograms } from "./programs";
 import { scriptedModel } from "./scripted";
 import { placingFrameOf } from "./scope";
 import { NO_SUCH } from "./tools";
 import { pdfRoom } from "../../../../lib/pdf/layout";
 import { entryOf, pageMoved, toolsFor } from "./table";
+import { stoppedBefore } from "./turn";
 import type { Said, ToolCall } from "./types";
 
 const c = L * Math.cos(Math.PI / 6);
@@ -150,7 +153,7 @@ describe("a conversation's 3D structure", () => {
     await vi.waitFor(() => expect(p.store.getState().talking[p.id]?.working).toBe(MAKING_3D));
     p.store.getState().stopConversation(p.id);
     await turn;
-    expect(p.tools().map((t) => [t.ok, t.answer])).toEqual([[false, STOPPED_MAKING]]);
+    expect(p.tools().map((t) => [t.ok, t.answer])).toEqual([[false, stoppedBefore("put")]]);
     expect(pageOf(p.doc.getState())).toEqual(pageOf(was));
     expect(p.store.getState().talking[p.id]).toMatchObject({ running: false, changed: undefined });
   });
@@ -206,6 +209,18 @@ describe("a conversation's 3D structure", () => {
     await sent(p, make3d("structure:1"));
     expect(p.tools().map((t) => [t.ok, t.answer])).toEqual([[false, NO_ROOM]]);
     expect(p.doc.getState().molecules3d).toEqual([]);
+  });
+
+  it("puts what is made of a structure drawn on a PDF beside the PDF, not on it", async () => {
+    const p = page();
+    // (a PDF of 15 by 10 on the page, the ethanol drawn in its middle: nothing the size of ethanol in 3D fits beside it on the PDF)
+    p.doc.reset({ ...p.doc.getState(), pdfs: [...p.doc.getState().pdfs!, { id: 90, name: "made-up.pdf", sha256: "9".repeat(64), pages: [[120, 80]], x: 2 + c, y: 6, page: 0 }] });
+    await sent(p, make3d("structure:1"));
+    expect(p.tools().map((t) => t.ok)).toEqual([true]);
+    const m = p.doc.getState().molecules3d![0];
+    const seen = seenBounds(poseOf(m, solidOf(m, style3dOf({ docStyle3d: p.doc.getState().style3d })), lookOf(m)));
+    const pdf = pdfRoom(p.doc.getState().pdfs!.find((d) => d.id === 90)!);
+    expect(seen.maxX < pdf.x0 || seen.minX > pdf.x1 || seen.maxY < pdf.y0 || seen.minY > pdf.y1).toBe(true);
   });
 
   it("says why, in the person's words, where the search fails", async () => {
@@ -286,8 +301,8 @@ describe("a conversation's structure read from a figure", () => {
       [false, NO_SUCH],
       [false, NO_SUCH],
       [false, "A film is not read as a structure"],
-      [false, 'That PDF has 1 pages: {"what": "structure from a figure", "from": "pdf:<SHA-256>/4/72,310,240,420"}'],
-      [false, `Name a region of one of its pages, as read gives its compounds' figures: {"what": "structure from a figure", "from": "pdf:<SHA-256>/4/72,310,240,420"}`],
+      [false, 'That PDF has one page: {"what": "structure from a figure", "from": "pdf:<SHA-256>/4/72,310,240,420"}'],
+      [false, `A structure is read from a region of a PDF's page, not from the whole PDF. Name one as read gives its compounds' figures: {"what": "structure from a figure", "from": "pdf:<SHA-256>/4/72,310,240,420"}`],
       [false, 'Only a picture or a region of a PDF\'s page is read as a structure: {"what": "structure from a figure", "from": "picture:2"}'],
     ]);
     expect(programs.asked.read).toEqual([]);
@@ -299,7 +314,7 @@ describe("a conversation's structure read from a figure", () => {
     setPrograms(programs);
     const p = page();
     await sent(p, readFigure(`picture:${FIGURE_PICTURE}`));
-    expect(p.tools().map((t) => [t.ok, t.answer])).toEqual([[false, 'No structure was read from the picture. The plugin chosen to read pictures, Picture Reader, may read it: ask again with "by": "plugin"']]);
+    expect(p.tools().map((t) => [t.ok, t.answer])).toEqual([[false, `No structure was read from the picture. The plugin chosen to read pictures, Picture Reader, may read it. Ask for it by that: {"what": "structure from a figure", "from": "picture:${FIGURE_PICTURE}", "by": "plugin"}`]]);
     expect(p.doc.getState().model.atoms.filter((a) => a.id >= 100)).toEqual([]);
     await sent(p, readFigure(`picture:${FIGURE_PICTURE}`, { by: "plugin" }));
     expect(programs.asked.read.map((r) => r.by)).toEqual([undefined, "plugin"]);
