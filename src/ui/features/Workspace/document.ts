@@ -20,7 +20,7 @@ import { takesLabelPair } from "../../../lib/chem/molWriter";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import { DEFAULT_STYLE_CHOICE, styleOf, type DrawingStyle, type StyleChoice } from "../../../lib/chem/style";
 import { groupTurn } from "./utils/expandPlace";
-import { bondOutOf } from "./utils/ringBySize";
+import { onAnAtom, waysOut } from "./utils/ringBySize";
 import { arrangementAs, arrangementRenumbered, arrangementSaid } from "./utils/arrangement";
 import { atomAs } from "./utils/atomAs";
 import { H_KEPT, hKeptMark, onAnotherMark, unwedgedMark } from "./utils/layoutMarks";
@@ -1045,19 +1045,31 @@ export const GROUP_STEP = "draw group";
  * selected (utils/quickAddSmiles `putDownGroup`): the atom it is attached
  * by a bond out of `atomId` where there is room (utils/ringBySize
  * `bondOutOf`), the rest laid out on from that bond as an abbreviation
- * drawn out is (`expandAbbreviation`, one function for both). The drawing
- * as it was where there is no such atom.
+ * drawn out is (`expandAbbreviation`, one function for both). Where an atom
+ * of it would lie on one drawn, and so read as bonded to it, that bond is
+ * turned, as a ring's is (utils/ringBySize `waysOut`), the first way that
+ * lays none so. The drawing as it was where there is no such atom.
  */
 export function joinGroup(doc: WorkspaceDocument, atomId: number, group: GroupStructure): WorkspaceDocument {
   const from = doc.model.atoms.find((a) => a.id === atomId);
-  const out = bondOutOf(doc.model, atomId);
+  const out = waysOut(doc.model, atomId);
   const head = group.atoms[group.attach[0] ?? 0];
   if (!from || !out || !head) return doc;
   const id = doc.nextId;
-  const atom: Atom = { id, x: from.x + out.side * ownMath.cos(out.way), y: from.y + out.side * ownMath.sin(out.way), r: from.r, el: head.el };
-  const bond: Bond = { id: id + 1, a: atomId, b: id, order: 1, stereo: "none" };
+  const going = (way: number) => {
+    const atom: Atom = { id, x: from.x + out.side * ownMath.cos(way), y: from.y + out.side * ownMath.sin(way), r: from.r, el: head.el };
+    const bond: Bond = { id: id + 1, a: atomId, b: id, order: 1, stereo: "none" };
+    return expandAbbreviation({ ...doc, nextId: id + 2, model: { ...doc.model, atoms: [...doc.model.atoms, atom], bonds: [...doc.model.bonds, bond] } }, id, group);
+  };
+  const clear = (d: WorkspaceDocument) => !onAnAtom(doc.model.atoms, d.model.atoms.filter((a) => a.id >= id), out.side);
+  const first = going(out.ways[0]);
+  let laid = clear(first) ? first : null;
+  for (let k = 1; !laid && k < out.ways.length; k++) {
+    const next = going(out.ways[k]);
+    if (clear(next)) laid = next;
+  }
   // (no abbreviation was drawn out: what Clean-up leaves drawn out after one stays as it was - store `justExpanded`)
-  const { expanded: _drawnOut, ...joined } = expandAbbreviation({ ...doc, nextId: id + 2, model: { ...doc.model, atoms: [...doc.model.atoms, atom], bonds: [...doc.model.bonds, bond] } }, id, group);
+  const { expanded: _drawnOut, ...joined } = laid ?? first;
   return doc.expanded ? { ...joined, expanded: doc.expanded } : joined;
 }
 
