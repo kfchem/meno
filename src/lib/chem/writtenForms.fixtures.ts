@@ -18,6 +18,60 @@ export function writtenAs(m: Molecule, smiles: string): Molecule {
   };
 }
 
+/** `m` with only those of its hydrogens listed that are on an atom `on` says, by its element. */
+export function hydrogensOn(m: Molecule, on: (el: string) => boolean): Molecule {
+  const stay = m.atoms.flatMap((a, i) => {
+    const b = m.bonds.find((x) => x.a1 === i || x.a2 === i);
+    return a.el !== "H" || (b && on(m.atoms[b.a1 === i ? b.a2 : b.a1].el)) ? [i] : [];
+  });
+  const now = new Map(stay.map((a, i) => [a, i]));
+  return { atoms: stay.map((i) => m.atoms[i]), bonds: m.bonds.flatMap((b) => (now.has(b.a1) && now.has(b.a2) ? [{ ...b, a1: now.get(b.a1)!, a2: now.get(b.a2)! }] : [])) };
+}
+/** Which hydrogens a record lists: none, those on carbon, every one. */
+export const LISTED: readonly (readonly [string, (el: string) => boolean])[] = [["no hydrogen listed", () => false], ["those on carbon alone", (el) => el === "C"], ["every hydrogen listed", () => true]];
+
+/** `m` with each bond to an end - an atom that no other but hydrogens is on - as long as `lengths` says, in angstroms, by the bond's elements in the alphabet's order and its order: "CO2", a C=O. The end's hydrogens go along. */
+export function asLong(m: Molecule, lengths: Readonly<Record<string, number>>): Molecule {
+  const atoms = m.atoms.map((a) => ({ ...a }));
+  const near = m.atoms.map((_, i) => m.bonds.flatMap((b) => (b.a1 === i ? [b.a2] : b.a2 === i ? [b.a1] : [])));
+  const hydrogens = (i: number) => near[i].filter((x) => m.atoms[x].el === "H");
+  const isEnd = (i: number) => m.atoms[i].el !== "H" && near[i].length - hydrogens(i).length === 1;
+  for (const { a1, a2, order } of m.bonds) {
+    const long = lengths[`${[m.atoms[a1].el, m.atoms[a2].el].sort().join("")}${order}`];
+    if (!long || isEnd(a1) === isEnd(a2)) continue;
+    const [on, end] = isEnd(a2) ? [atoms[a1], a2] : [atoms[a2], a1];
+    const by = long / Math.hypot(atoms[end].x - on.x, atoms[end].y - on.y, atoms[end].z - on.z) - 1;
+    const [x, y, z] = [(atoms[end].x - on.x) * by, (atoms[end].y - on.y) * by, (atoms[end].z - on.z) * by];
+    for (const i of [end, ...hydrogens(end)]) atoms[i] = { ...atoms[i], x: atoms[i].x + x, y: atoms[i].y + y, z: atoms[i].z + z };
+  }
+  return { atoms, bonds: m.bonds };
+}
+/** An acid's lengths, and its like's: as they are worked out, and as a crystal has them, a C=O and a C-OH only 0.07 apart. */
+export const ACID_LENGTHS = { computed: { CO2: 1.21, CO1: 1.34, CN2: 1.27, CN1: 1.36, OP2: 1.48, OP1: 1.58, OS2: 1.43, OS1: 1.57 }, crystal: { CO2: 1.23, CO1: 1.3, CN2: 1.28, CN1: 1.34, OP2: 1.49, OP1: 1.55, OS2: 1.43, OS1: 1.54 } };
+/** An ion's: each two that one double bond is written at, all but alike. */
+export const ION_LENGTHS = { CO2: 1.25, CO1: 1.26, CN2: 1.32, CN1: 1.33, CS2: 1.68, CS1: 1.69, NO2: 1.22, NO1: 1.23, OP2: 1.49, OP1: 1.5, OS2: 1.45, OS1: 1.46 };
+
+/** Acids and their like: each with a double bond and a single one to ends that are alike where the O-H hydrogen is not listed. */
+export const ACIDS: readonly (readonly [name: string, smiles: string])[] = [
+  ["3-chloropropanoic acid", "OC(=O)CCCl"],
+  ["trifluoroacetic acid", "FC(F)(F)C(=O)O"],
+  ["oxalic acid", "OC(=O)C(=O)O"],
+  ["2-chloropropanoic acid", "CC(Cl)C(=O)O"],
+  ["alanine", "CC(N)C(=O)O"],
+  ["aspartic acid", "NC(CC(=O)O)C(=O)O"],
+  ["methylcarbamic acid", "CNC(=O)O"],
+  ["methyl carbamate", "COC(N)=O"],
+  ["methyl dihydrogen phosphate", "COP(=O)(O)O"],
+  ["dimethyl hydrogen phosphate", "COP(=O)(O)OC"],
+  ["methanesulfonic acid", "CS(=O)(=O)O"],
+];
+/** Two structures that differ by where a hydrogen is, or by two: listed alike but for these. */
+export const TWO: readonly (readonly [name: string, one: string, other: string])[] = [
+  ["acetamide and its imidic acid", "CC(=O)N", "CC(O)=N"],
+  ["2-pyridone and 2-hydroxypyridine", "O=C1C=CC=CN1", "OC1=CC=CC=N1"],
+  ["benzoquinone and hydroquinone", "O=C1C=CC(=O)C=C1", "OC1=CC=C(O)C=C1"],
+];
+
 /** Each written one way and another, its atoms listed alike. */
 export const MOVED: [name: string, one: string, other: string][] = [
   ["acetate", "CC(=O)[O-]", "CC([O-])=O"],

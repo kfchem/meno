@@ -12,7 +12,7 @@ import { standing, turned } from "./geometries.fixtures";
 import { COORDINATION_BOND, type Molecule } from "./molecule";
 import { AROMATIC_BOND } from "./perception/kekule";
 import { writtenApart, writtenOf } from "./writtenForms";
-import { MOVED, writtenAs } from "./writtenForms.fixtures";
+import { ACID_LENGTHS, ACIDS, asLong, hydrogensOn, ION_LENGTHS, LISTED, MOVED, TWO, writtenAs } from "./writtenForms.fixtures";
 
 const own = (n: number) => Array.from({ length: n }, (_, i) => i);
 const places = (m: Placed, order = own(m.atoms.length)) => order.flatMap((a) => [m.atoms[a].x, m.atoms[a].y, m.atoms[a].z]);
@@ -45,11 +45,6 @@ describe("a double bond and a charge written at another place of one system of b
       if ("why" in found) throw new Error(found.why);
       expect(rmsd(places(m), places(record, found.order))).toBeLessThan(0.0005);
     }
-  });
-
-  it("a carboxylate whose charge is not written, every hydrogen listed: its two oxygens one or the other", () => {
-    const [m, other] = ["CC(=O)[O-]", "CC([O-])=O"].map((s) => writtenAs(standing("CC(=O)[O-]"), s)).map((x) => ({ ...x, atoms: x.atoms.map(({ charge: _, ...a }) => a) }));
-    expect(orderedAs(m)(other)).toEqual({ order: own(7) });
   });
 
   it.each<[string, string, number[], boolean]>([
@@ -100,6 +95,153 @@ describe("a double bond and a charge written at another place of one system of b
     // (a carbanion and a carbocation, a CH2 between: each its own)
     expect(apart("[CH2-]C[CH2+]", "[CH2+]C[CH2-]")).toBe(true);
     expect(apart("CC(=O)[O-]", "CC([O-])=O")).toBe(false);
+  });
+});
+
+/** `m`, no charge written. */
+const bare = (m: Molecule): Molecule => ({ ...m, atoms: m.atoms.map(({ charge: _, ...a }) => a) });
+/** The bonds of `m` that are of another order in `other`, its atoms in `order`. */
+const otherwise = (m: Molecule, other: Molecule, order: readonly number[]) => {
+  const orders = new Map(other.bonds.map((b) => [[b.a1, b.a2].sort((x, y) => x - y).join(), b.order]));
+  return m.bonds.filter((b) => orders.get([order[b.a1], order[b.a2]].sort((x, y) => x - y).join()) !== b.order);
+};
+const orderIn = (m: Molecule, other: Molecule) => {
+  const found = orderedAs(m)(other);
+  if ("why" in found) throw new Error(found.why);
+  expect(found.cut).toBeUndefined();
+  return found.order;
+};
+
+describe("a hydrogen that is not listed, or a charge that is not written", () => {
+  describe.each(LISTED)("%s", (_, on) => {
+    it.each(ACIDS)("%s, twelve conformers in other orders: each C=O, P=O and S=O on its own kind, also where both kinds are as long", (_, smiles) => {
+      const m = hydrogensOn(standing(smiles, 3), on);
+      for (const lengths of [ACID_LENGTHS.computed, ACID_LENGTHS.crystal, {}])
+        for (let seed = 1; seed <= 12; seed++) {
+          const one = asLong(m, lengths);
+          const other = listed(turned(one, seed), shuffled(m.atoms.length, seed));
+          expect(otherwise(one, other, orderIn(one, other))).toEqual([]);
+        }
+    });
+
+    it.each(TWO)("%s: two structures, listed alike or not, whatever their lengths", (_, one, other) => {
+      for (const lengths of [ACID_LENGTHS.computed, ACID_LENGTHS.crystal, {}]) {
+        const [a, b] = [one, other].map((s) => asLong(hydrogensOn(standing(s), on), lengths));
+        for (const [f, o] of [[a, b], [b, a]]) {
+          expect(orderedAs(f)(o)).toHaveProperty("why");
+          for (let seed = 1; seed <= 4; seed++) expect(orderedAs(f)(listed(o, shuffled(o.atoms.length, seed)))).toHaveProperty("why");
+        }
+      }
+    });
+
+    // (those whose double bond goes from one end to another, whose lengths `asLong` sets)
+    it.each(MOVED.filter(([name]) => !/cyan|acetylaceton|allyl|dienide|tropolon|squar|formamidin/.test(name)))("%s, its double bond at another end: one ion, its charge written or not", (_, one, other) => {
+      const m = asLong(standing(one, 5), ION_LENGTHS);
+      for (const as of [(x: Molecule) => x, bare]) {
+        const [f, o] = [m, writtenAs(m, other)].map((x) => as(hydrogensOn(x, on)));
+        expect(otherwise(f, o, own(f.atoms.length)).length).toBeGreaterThan(0);
+        expect(orderedAs(f)(o)).toEqual({ order: own(f.atoms.length) });
+        for (let seed = 1; seed <= 6; seed++) {
+          const record = listed(o, shuffled(f.atoms.length, seed));
+          expect(rmsd(places(f), places(record, orderIn(f, record)))).toBeLessThan(0.0005);
+        }
+      }
+    });
+  });
+
+  it("acetate, no charge written, every hydrogen listed, is acetic acid without its O-H hydrogen: the lengths say which, and where they cannot the bonds stay as they are written", () => {
+    const at = (double: number, single: number) => asLong(standing("CC(=O)[O-]"), { CO2: double, CO1: single });
+    const exchanged = [0, 1, 3, 2];
+    const heavy = (m: Molecule) => orderIn(bare(m), bare(writtenAs(m, "CC([O-])=O"))).slice(0, 4);
+    expect(heavy(at(1.25, 1.26))).toEqual([0, 1, 2, 3]);
+    expect(heavy(at(1.22, 1.28))).toEqual([0, 1, 2, 3]);
+    // (both as long as a single bond: a rough geometry)
+    expect(heavy(at(1.42, 1.42))).toEqual(exchanged);
+    expect(heavy(at(1.36, 1.36))).toEqual(exchanged);
+    // (one record's lengths rough, and the other's not)
+    for (const [one, other] of [[1.25, 1.42], [1.34, 1.36], [1.36, 1.34]]) expect(orderIn(bare(at(one, one)), bare(writtenAs(at(other, other), "CC([O-])=O"))).slice(0, 4)).toEqual(exchanged);
+  });
+
+  it.each([
+    ["acetamidinium, a bond too many at its N", "CC(N)=[NH2+]", "CC(=[NH2+])N"],
+    ["guanidinium", "NC(N)=[NH2+]", "NC(=[NH2+])N"],
+    ["a cyanine of three carbons", "CN(C)C=CC=[N+](C)C", "C[N+](C)=CC=CN(C)C"],
+    ["1,3-dimethylallyl anion, a bond too few at a carbon among carbons with their hydrogens", "CC=C[CH-]C", "C[CH-]C=CC"],
+    ["1,3-dimethylallyl cation", "CC=C[CH+]C", "C[CH+]C=CC"],
+    ["methoxymethyl cation, a bond fewer at its carbon and at its O", "CO[CH2+]", "C[O+]=C"],
+  ])("%s: an ion whatever its lengths, its charge not written, every hydrogen listed", (_, one, other) => {
+    const m = standing(one);
+    expect(orderedAs(bare(m))(bare(writtenAs(m, other)))).toEqual({ order: own(m.atoms.length) });
+  });
+
+  it("as much charge in both, written or not: a diamine and its diiminium, two electrons apart, are two", () => {
+    const m = asLong(standing("NC1=CC=C(N)C=C1"), ION_LENGTHS);
+    const oxidised = writtenAs(m, "[NH2+]=C1C=CC(=[NH2+])C=C1");
+    expect(orderedAs(m)(oxidised)).toHaveProperty("why");
+    expect(orderedAs(m)(bare(oxidised))).toHaveProperty("why");
+    expect(orderedAs(bare(oxidised))(m)).toHaveProperty("why");
+    // (and butadiene, and it with two electrons more)
+    const diene = standing("C=CC=C");
+    expect(orderedAs(diene)(bare(writtenAs(diene, "[CH2-]C=C[CH2-]")))).toHaveProperty("why");
+  });
+
+  it("a double bond moved with a hydrogen that is not listed, listed alike: from the other end", () => {
+    // (2-pentene, its methyls' hydrogens alone listed: that carbons have theirs is not to be said of the others)
+    const pentene = (smiles: string) => {
+      const m = standing(smiles);
+      const ends = m.bonds.flatMap((b) => (b.a1 % 4 === 0 && b.a1 < 5 && m.atoms[b.a2].el === "H" ? [b.a2] : []));
+      const kept = [0, 1, 2, 3, 4, ...ends];
+      return { atoms: kept.map((i) => m.atoms[i]), bonds: m.bonds.flatMap((b) => (kept.includes(b.a1) && kept.includes(b.a2) ? [{ ...b, a1: kept.indexOf(b.a1), a2: kept.indexOf(b.a2) }] : [])) };
+    };
+    const [m, other] = ["CC=CCC", "CCC=CC"].map(pentene);
+    expect(m.atoms).toHaveLength(11);
+    expect(orderIn(m, other).slice(0, 5)).toEqual([4, 3, 2, 1, 0]);
+    // (a propene whose one hydrogen is not listed, at the same places)
+    const [one, moved] = ["FC(Cl)=C(F)C(F)Cl", "FC(Cl)C(F)=C(F)Cl"].map((s) => hydrogensOn(standing(s), () => false));
+    const found = orderedAs(one)({ ...one, bonds: moved.bonds });
+    expect("why" in found || !otherwise(one, moved, found.order).length).toBe(true);
+  });
+
+  it("dimethyl sulfoxide, its S-O written single, no charge written: one with S=O, as long", () => {
+    const m = asLong(standing("CS(=O)C"), { OS2: 1.5 });
+    expect(orderedAs(m)(bare(writtenAs(m, "C[S+]([O-])C")))).toEqual({ order: own(m.atoms.length) });
+  });
+
+  it.each(LISTED)("a quinone and a hydroquinone dianion with a CH2 between, %s: no charge goes over it, and each stays on its own", (_, on) => {
+    const m = hydrogensOn(standing("O=C1C=C(CC2=CC([O-])=CC=C2[O-])C(=O)C=C1", 2), on);
+    for (let seed = 1; seed <= 10; seed++) {
+      const other = listed(turned(m, seed), shuffled(m.atoms.length, seed));
+      expect(orderIn(m, other).map((x) => other.atoms[x].charge)).toEqual(m.atoms.map((a) => a.charge));
+    }
+  });
+
+  it("an ion whose two C-O are 0.045 apart, and 0.08 in the other record: each on its own there, and nothing said of ways not tried", () => {
+    const m = bare(standing("CCC(=O)[O-]", 2));
+    const f = asLong(m, { CO2: 1.235, CO1: 1.28 });
+    for (let seed = 1; seed <= 12; seed++) {
+      const o = listed(asLong(turned(m, seed), { CO2: 1.22, CO1: 1.3 }), shuffled(m.atoms.length, seed));
+      expect(otherwise(f, o, orderIn(f, o))).toEqual([]);
+    }
+  });
+
+  it("the same of two halves of many ways each, an amidine's of two crowded groups, its hydrogens not listed", () => {
+    const arm = "[C]C([C])([C])C(C([C])([C])[C])(C([C])([C])[C])";
+    const m = standing(`${arm}N=[C][N]C(C([C])([C])[C])(C([C])([C])[C])C([C])([C])[C]`, 2);
+    const [n, c] = [13, 14];
+    /** Its C=N and its C-N so long, each with its half. */
+    const at = (x: Molecule, double: number, single: number): Molecule => {
+      const by = ([[n, double], [c + 1, single]] as const).map(([end, long]) => {
+        const v = (["x", "y", "z"] as const).map((k) => x.atoms[end][k] - x.atoms[c][k]);
+        return v.map((d) => d * (long / Math.hypot(...v) - 1));
+      });
+      return { ...x, atoms: x.atoms.map((a, i) => (i === c ? a : { ...a, x: a.x + by[i > c ? 1 : 0][0], y: a.y + by[i > c ? 1 : 0][1], z: a.z + by[i > c ? 1 : 0][2] })) };
+    };
+    expect([m.atoms.length, m.atoms[n].el, m.atoms[c + 1].el]).toEqual([29, "N", "N"]);
+    const f = at(m, 1.3, 1.345);
+    for (let seed = 1; seed <= 4; seed++) {
+      const o = listed(at(turned(m, seed), 1.285, 1.36), shuffled(29, seed));
+      expect(otherwise(f, o, orderIn(f, o))).toEqual([]);
+    }
   });
 });
 

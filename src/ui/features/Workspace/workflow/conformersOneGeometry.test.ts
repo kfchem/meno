@@ -10,7 +10,7 @@ import { listed, shuffled } from "../../../../lib/chem/atomOrder.fixtures";
 import { ARRANGEMENTS, FLEXIBLE, round, standing, turned } from "../../../../lib/chem/geometries.fixtures";
 import type { Molecule } from "../../../../lib/chem/molecule";
 import { AROMATIC_BOND } from "../../../../lib/chem/perception/kekule";
-import { MOVED, writtenAs } from "../../../../lib/chem/writtenForms.fixtures";
+import { ACID_LENGTHS, ACIDS, asLong, hydrogensOn, ION_LENGTHS, LISTED, MOVED, TWO, writtenAs } from "../../../../lib/chem/writtenForms.fixtures";
 import { readStructures } from "../../../../lib/io/structures";
 import type { CalcInfo } from "../../../../lib/calc/output";
 import type { Molecule3D } from "../store/types";
@@ -214,6 +214,61 @@ describe("a double bond and a charge written at another place, the atoms listed 
     for (const set of [resultsOf(out, "as-conformers").molecules[0], join.set]) expect(frameXyz(set, 1)).toEqual(own);
     const once = runMeno("duplicates", out.kept, "conformers");
     expect(once.ok && once.kept.length).toBe(1);
+  });
+});
+
+describe("the hydrogen of an acid's O-H not listed", () => {
+  /** How many of a set's frames after the first have a bond of `m`'s on one longer or shorter by more than 0.04. */
+  const onAnother = (m: Molecule, xyz: readonly number[]) => m.bonds.some(({ a1, a2 }) => Math.abs(Math.hypot(...[0, 1, 2].map((d) => xyz[3 * a1 + d] - xyz[3 * a2 + d])) - Math.hypot(m.atoms[a1].x - m.atoms[a2].x, m.atoms[a1].y - m.atoms[a2].y, m.atoms[a1].z - m.atoms[a2].z)) > 0.04);
+  const eight = [1, 2, 3, 4, 5, 6, 7, 8];
+
+  describe.each(Object.entries(ACID_LENGTHS))("its lengths as %s", (_, lengths) => {
+    it.each(ACIDS)("%s, eight conformers in other orders: no C=O on a C-OH in any frame, by As conformers, by Join, by Atom map", (_, smiles) => {
+      for (const [mode, on] of LISTED) {
+        const m = asLong(hydrogensOn(standing(smiles, 3), on), lengths);
+        const others = eight.map((seed) => listed(turned(m, seed), shuffled(m.atoms.length, seed)));
+        const { molecules } = resultsOf(asConformers(told(onPage([m, ...others]))), "as-conformers");
+        expect(molecules).toHaveLength(1);
+        const join = joinedOf(onPage([m, ...others])).set;
+        for (const set of [molecules[0], join]) expect([mode, eight.filter((f) => onAnother(m, frameXyz(set, f)))]).toEqual([mode, []]);
+        // (Atom map asks for hydrogens)
+        if (!m.atoms.some((a) => a.el === "H")) continue;
+        const set = told(onPage([m, ...others])).map((e, i) => ({ ...e, compound: 0, number: i + 1 }));
+        const out = atomMapSet(set, told(onPage([m])), "conformers", { maps: "first", bonds: "change", reference: "one", moleculesAre: "each", referenceIs: "each" });
+        if (!out.ok) throw new Error(out.said);
+        expect([mode, out.kept.length, out.kept.filter((e) => e.compound !== 0 || onAnother(m, e.xyz)).length]).toEqual([mode, 9, 0]);
+      }
+    });
+  });
+
+  it("3-chloropropanoic acid, listed alike but for the two hydrogens of one CH2: these change places, and its oxygens never", () => {
+    const m = asLong(hydrogensOn(standing("OC(=O)CCCl", 3), (el) => el === "C"), ACID_LENGTHS.computed);
+    const [h, k] = m.bonds.flatMap((b) => (b.a1 === 3 && m.atoms[b.a2].el === "H" ? [b.a2] : []));
+    const exchange = m.atoms.map((_, i) => (i === h ? k : i === k ? h : i));
+    const others = eight.map((seed) => ({ atoms: exchange.map((a) => turned(m, seed).atoms[a]), bonds: m.bonds }));
+    const { set, said } = joinedOf(onPage([m, ...others]));
+    expect(said).toBe("Joined as conformers: atoms of 8 frames put in the first's order.");
+    expect(eight.filter((f) => onAnother(m, frameXyz(set, f)))).toEqual([]);
+  });
+
+  it.each(TWO)("%s, whichever hydrogens are listed: never one compound's conformers, nor joined", (_, one, other) => {
+    for (const [, on] of LISTED) {
+      const ms = onPage([one, other].map((s) => asLong(hydrogensOn(standing(s), on), ACID_LENGTHS.computed)));
+      const out = runMeno("as-conformers", told(ms), "molecules");
+      expect(!out.ok || resultsOf(out, "as-conformers").molecules.length === 2).toBe(true);
+      expect(joined(ms)).toHaveProperty("why");
+    }
+  });
+
+  it.each(LISTED)("an ion whose charge is not written, %s: its two ends as listed, nothing said", (_, on) => {
+    for (const [one, other] of [["CC(Cl)C(=O)[O-]", "CC(Cl)C([O-])=O"], ["CC[N+](=O)[O-]", "CC[N+]([O-])=O"], ["CCS(=O)(=O)[O-]", "CCS([O-])(=O)=O"], ["COP(=O)([O-])OC", "COP([O-])(=O)OC"], ["CC(N)=[NH2+]", "CC(=[NH2+])N"], ["NC(N)=[NH2+]", "NC(=[NH2+])N"]]) {
+      const m = asLong(standing(one), ION_LENGTHS);
+      const [a, b] = [m, writtenAs(m, other)].map((x) => hydrogensOn({ ...x, atoms: x.atoms.map(({ charge: _, ...y }) => y) }, on));
+      expect(joinedOf(onPage([a, b])).said).toBeNull();
+      const out = asConformers(told(onPage([a, b])));
+      expect(out.said).toBe("1 compound \u00b7 2");
+      expect(furthest(resultsOf(out, "as-conformers").molecules[0])).toBeLessThan(0.0005);
+    }
   });
 });
 

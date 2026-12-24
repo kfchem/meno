@@ -76,7 +76,7 @@ import { metal } from "./perception/elements";
 import { trigonalEnd } from "./perception/stereo/lonePairs";
 import { movingCN } from "./perception/stereo/movingCN";
 import { runsOf } from "./perception/stereo/runs";
-import { oneAtom, steady, writtenApart, writtenOf, type Written } from "./writtenForms";
+import { oneAtom, unsaidMoves, writtenApart, writtenOf, type Written } from "./writtenForms";
 
 /** A geometry whose atoms are ordered: its atoms, each with its place, and its bonds. */
 export type Placed = Pick<Molecule, "atoms" | "bonds">;
@@ -168,15 +168,14 @@ function graphOf(m: Placed): Graph {
     near[b.a].set(b.b, b.order);
     near[b.b].set(b.a, b.order);
   }
-  const written = writtenOf(m);
   return {
     n: m.atoms.length,
     at: m.atoms.map((a) => [a.x, a.y, a.z]),
-    what: m.atoms.map((a, i) => `${a.el}${a.isotope ? `^${a.isotope}` : ""}|${steady(written, i)}`),
+    what: m.atoms.map((a) => `${a.el}${a.isotope ? `^${a.isotope}` : ""}`),
     el: m.atoms.map((a) => a.el),
     charge: g.atoms.map((a) => a.charge ?? 0),
     radical: m.atoms.map((a) => !!a.radical),
-    written,
+    written: writtenOf(m),
     map: m.atoms.map((a) => a.map || undefined),
     near,
   };
@@ -415,8 +414,8 @@ function standsAs(o: Graph, held: readonly Held[], order: readonly number[]): bo
   return held.every((h) => (told(o, h, h.atoms.map((a) => order[a])) ?? h.is) === h.is);
 }
 
-/** The ways a compound's equal atoms can be exchanged, and what is asked of an order besides: of the atoms of each group (`asks`, by its place), and of those of none (`rest`). */
-type Exchanged = { ways: Exchanges; asks: Held[][]; rest: Held[] };
+/** The ways a compound's equal atoms can be exchanged, and what is asked of an order besides: of the atoms of each group (`asks`, by its place), and of those of none (`rest`); and which groups' ways (`unsaid`, by its place), or whether those of the large parts (`wholeUnsaid`), take a charge that is not written to another atom - found by the first's own bonds' lengths, asked of the other's too. */
+type Exchanged = { ways: Exchanges; asks: Held[][]; rest: Held[]; unsaid: boolean[]; wholeUnsaid: boolean };
 /** The first geometry made ready to be matched: its atoms' classes, where it is read, the walk its atoms are placed along, each atom's place in it; which sites are exact (`exactIn`), and the exchanges of its equal atoms, found so far. */
 type Ready = { f: Graph; sites: readonly Site[]; alike: number[][]; classes: ReturnType<typeof classesOf>; atoms: number[]; from: number[]; level: number[]; exact: Map<number[], boolean>; exchanges: Map<string, Exchanged> };
 
@@ -532,7 +531,8 @@ function* exchangedIn(r: Ready, o: Graph, held: readonly Held[], order: readonly
   const asked = held.filter((h) => free.has(h.site) || wide.has(h.site));
   const groups = ways.groups.map((g) => new Set(g.atoms));
   const asks = groups.map((g) => asked.filter((h) => h.atoms.some((a) => g.has(a))));
-  const found = { ways, asks, rest: asked.filter((h) => !groups.some((g) => h.atoms.some((a) => g.has(a)))) };
+  const moves = (some: Ways) => some.some((way) => unsaidMoves(r.f.written, way));
+  const found = { ways, asks, rest: asked.filter((h) => !groups.some((g) => h.atoms.some((a) => g.has(a)))), unsaid: ways.groups.map((g) => moves(g.ways)), wholeUnsaid: ways.whole.some(moves) };
   r.exchanges.set(key, found);
   return found;
 }
@@ -546,10 +546,10 @@ function* exchangedIn(r: Ready, o: Graph, held: readonly Held[], order: readonly
 function* nearest(r: Ready, o: Graph, theirs: readonly number[], held: readonly Held[], order: number[], places: ReturnType<typeof aboutCentre>, due: Due): Generator<void, Exclude<Ordered, { why: string }>> {
   const { f } = r;
   const fixed = order.flatMap((x, a) => (f.map[a] != null && o.map[x] === f.map[a] ? [a] : []));
-  const { ways, asks, rest } = yield* exchangedIn(r, o, held, order, fixed, due);
+  const { ways, asks, rest, unsaid, wholeUnsaid } = yield* exchangedIn(r, o, held, order, fixed, due);
   if (!ways.whole.length && !ways.groups.length && ways.every) return { order };
   const theirPlaces = aboutCentre(o.at.flat());
-  const stands = (by: readonly number[], group: number) => standsAs(o, group < 0 ? rest : asks[group], by);
+  const stands = (by: readonly number[], group: number) => standsAs(o, group < 0 ? rest : asks[group], by) && (!(group < 0 ? wholeUnsaid : unsaid[group]) || !writtenApart(f.written, o.written, by));
   const tries = { left: MOST_WEIGHED };
   let best = yield* nearestOf(places, theirPlaces, order, ways, stands, tries, due);
   // (too many ways to try each: laid along the two geometries' own axes, each of the four ways they can point, every atom's partner the
