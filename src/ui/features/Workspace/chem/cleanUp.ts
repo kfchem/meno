@@ -1157,7 +1157,7 @@ export async function cleanUp(
   ]);
   const laid = settled.map((r) => (r.status === "fulfilled" ? r.value : null));
   // (the structures after each arrow then set the way round of the structure before it, as one with the rest: chem/alikeAcross)
-  const alike = steps.length ? await drawnAlike(steps, wholes.map((part, i) => ({ part, done: laid[i] })), model, { style, referred, options }) : null;
+  const alike = steps.length ? await drawnAlike(steps, wholes.map((part, i) => ({ part, done: laid[i] })), model, { style, referred, options, beside: store.getState() }) : null;
   const cleaned = laid.flatMap((c, i) => (c ? [alike?.changes[i] ? { ...c, change: alike.changes[i]! } : c] : []));
   const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
   // each structure laid out on its own: one that cannot be - its stereochemistry not kept, an atom put on
@@ -1190,7 +1190,7 @@ export async function cleanUp(
  * What Clean-up reads of the page, and the one call it ends in: the editor's store - or the page a conversation plans on
  * (conversation/cleanUp), the call kept to be made in its change set.
  */
-export type CleanUpPage = { getState(): Pick<EditorState, "model" | "nextId" | "justExpanded" | "docStyle" | "relayout" | "arrows" | "pluses" | "relations"> };
+export type CleanUpPage = { getState(): Pick<EditorState, "model" | "nextId" | "justExpanded" | "docStyle" | "relayout" | "arrows" | "pluses" | "captions" | "relations"> };
 
 /**
  * The H's drawn as atoms that something on the page refers to (docs/LAYOUT-2D.md, *An H the page refers to*): each end of an arrow

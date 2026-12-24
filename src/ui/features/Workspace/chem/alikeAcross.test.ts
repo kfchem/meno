@@ -8,9 +8,11 @@
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as k } from "../../../../lib/chem/acs";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
+import { readingOf } from "../configuration/changes";
+import { keptFrom, withKept } from "../configuration/kept";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
-import type { Arrow, ArrowAtomMap, Model } from "../store/types";
+import type { Arrow, ArrowAtomMap, Caption, Model } from "../store/types";
 import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
 import { identity } from "../../../../lib/chem/identity";
 import { chair, haworth } from "../../../../lib/layout/testdata/projections";
@@ -77,6 +79,13 @@ function offAlike(m: Model, after: number[], before: number[], n: number): numbe
   const moves = after.slice(0, n).map((id, j) => ({ x: at.get(id)!.x - at.get(before[j])!.x, y: at.get(id)!.y - at.get(before[j])!.y }));
   const mean = middleOf(moves);
   return Math.max(...moves.map((d) => Math.hypot(d.x - mean.x, d.y - mean.y))) / k;
+}
+
+/** How many of the mapped atoms lie as their partners do, the structure moved to where most do. */
+function liesAsBefore(m: Model, after: number[], before: number[], n: number): number {
+  const at = placesOf(m);
+  const moves = after.slice(0, n).map((id, j) => ({ x: at.get(id)!.x - at.get(before[j])!.x, y: at.get(id)!.y - at.get(before[j])!.y }));
+  return Math.max(...moves.map((d) => moves.filter((e) => Math.hypot(d.x - e.x, d.y - e.y) < 0.05 * k).length));
 }
 
 /** A structure of `m` by the first id of its atoms: its atoms, its bonds. */
@@ -484,6 +493,116 @@ describe("Alike across the arrow: the skeleton both structures share held where 
     const spans = (m: Model) => ids[1].flatMap((p, i) => ids[1].slice(i + 1).map((q) => { const at = placesOf(m); return r3(Math.hypot(at.get(p)!.x - at.get(q)!.x, at.get(p)!.y - at.get(q)!.y)); }));
     expect(spans(alike.model)).toEqual(spans(own.model));
   });
+});
+
+describe("Alike across the arrow: the skeleton held whatever else the two structures are drawn with", () => {
+  // the skeletons these reactions keep, written first: an epoxide opened to its trans diol; a mesylate displaced with inversion
+  const EPOXIDE = ["C[C@]12CC[C@@H](C(C)=C)C[C@H]1O2", "C[C@]12CC[C@@H](C(C)=C)C[C@@H]1O.O2"];
+  const INVERSION = ["CCCCCC[C@@H](C)OS(C)(=O)=O", "CCCCCC[C@H](C)C#N"];
+
+  /** `m` with the H of each centre whose one wedge is on another bond drawn, in the widest gap about the centre, and the wedge moved onto it: the same compound. */
+  const hydrogensDrawn = (m: Model): Model => {
+    const fromOf = (id: number) => id - ((id - 1) % 100); // (its structure's first id)
+    const atoms = [...m.atoms];
+    const bonds = [...m.bonds];
+    for (const a of m.atoms) {
+      const own = m.bonds.filter((b) => b.a === a.id || b.b === a.id);
+      const wedged = own.filter((b) => b.stereo && b.narrow === a.id);
+      if (own.length !== 3 || own.some((b) => b.order !== 1) || wedged.length !== 1) continue;
+      const ways = own.map((b) => m.atoms.find((q) => q.id === (b.a === a.id ? b.b : b.a))!).map((q) => Math.atan2(q.y - a.y, q.x - a.x)).sort((p, q) => p - q);
+      if (wedged.some((b) => m.atoms.find((q) => q.id === (b.a === a.id ? b.b : b.a))!.el === "H")) continue;
+      const gaps = ways.map((w, j) => ({ from: w, wide: (j < 2 ? ways[j + 1] : ways[0] + 2 * Math.PI) - w }));
+      const { from, wide } = gaps.reduce((p, q) => (q.wide > p.wide ? q : p));
+      const h = nextFree({ atoms: atoms.filter((q) => q.id < fromOf(a.id) + 100), bonds: bonds.filter((b) => b.id < fromOf(a.id) + 100) });
+      atoms.push({ id: h, x: a.x + 0.8 * k * Math.cos(from + wide / 2), y: a.y + 0.8 * k * Math.sin(from + wide / 2), r: 0.9, el: "H" });
+      const { stereo: _s, narrow: _n, ...plain } = wedged[0];
+      bonds[bonds.findIndex((b) => b.id === wedged[0].id)] = plain;
+      // (drawn first of its centre's bonds, or last)
+      bonds.splice(a.id % 2 ? bonds.length : 0, 0, { id: h + 1, a: a.id, b: h, order: 1, stereo: wedged[0].stereo === "up" ? "down" : "up", narrow: a.id });
+    }
+    return { atoms, bonds };
+  };
+
+  /** An arrow two bonds from each structure, so that none drawn a little wider reaches it. */
+  const clear = (a: Arrow): Arrow => ({ ...a, length: a.length - 2 * k });
+  /** A scheme's first step with its centres' H's drawn, each centre's configuration kept as the page keeps it, and its map made of that drawing. */
+  const withHydrogens = (smiles: readonly string[], n: number) => {
+    const { model: plain, arrows, ids } = schemeOf(smiles, [n]);
+    const drawn = hydrogensDrawn(plain);
+    const model = withKept(drawn, new Set(drawn.atoms.map((a) => a.id)), keptFrom(drawn, readingOf(drawn)));
+    return { plain, model, ids, arrows: [{ ...clear(arrows[0]), atomMap: heldMap(model, ids[0], ids[1], new Map(ids[1].slice(0, n).map((id, j) => [id, ids[0][j]]))) }] };
+  };
+
+  it.each([
+    // (all but the epoxide's own O, which stands elsewhere as an alcohol's; closed again, another ring system is made, and nothing held)
+    ["an epoxide opened", EPOXIDE, 11, 10],
+    ["the ring closed again", [...EPOXIDE].reverse(), 11, 9],
+    ["a centre inverted", INVERSION, 8, 8],
+    ["and back", [...INVERSION].reverse(), 8, 8],
+  ] as [string, string[], number, number][])("its centres' H's drawn, which Clean-up takes away, are its centres' own again: %s, every configuration as it was", async (_name, smiles, n, held) => {
+    const { plain, model, arrows, ids } = withHydrogens(smiles, n);
+    const own = await cleaned(model, arrows, OWN);
+    const alike = await cleaned(model, arrows, ALIKE);
+    expect(liesAsBefore(own.model, ids[1], ids[0], n)).toBeLessThan(5);
+    expect(liesAsBefore(alike.model, ids[1], ids[0], n)).toBe(held);
+    // (read off the drawings alone, not from what the page keeps of them)
+    const drawn = (m: Model) => identityOf({ atoms: m.atoms.map(({ config: _c, ...a }) => a), bonds: m.bonds.map(({ config: _c, ...b }) => b) }, 101);
+    expect(drawn(model)).toBe(drawn(plain));
+    expect(drawn(alike.model)).toBe(drawn(own.model));
+  });
+
+  /** `scheme`'s product with its atoms after the first `n` numbered the other way round: the same drawing, its map the same. */
+  const numberedBack = ({ model, arrows, ids }: ReturnType<typeof schemeOf>, n: number) => {
+    const last = ids[1].slice(n);
+    const named = new Map(last.map((id, i) => [id, last[last.length - 1 - i]]));
+    const of = (id: number) => named.get(id) ?? id;
+    const other: Model = {
+      atoms: model.atoms.map((a) => ({ ...a, id: of(a.id) })).sort((p, q) => p.id - q.id),
+      bonds: model.bonds.map((b) => ({ ...b, a: of(b.a), b: of(b.b), ...(b.narrow != null ? { narrow: of(b.narrow) } : {}) })),
+    };
+    const after = ids[1].map(of);
+    const pairs = [...ids[1].keys()].filter((i) => ids[0][i] != null && i <= n).map((i) => [after[i], ids[0][i]] as const);
+    return { model: other, arrows: [{ ...arrows[0], atomMap: heldMap(other, ids[0], after, new Map(pairs)) }], ids: [ids[0], after] };
+  };
+
+  it("whichever way its atoms are numbered: a part that would not read as it does before another is set down is tried again after it", async () => {
+    const written = schemeOf(EPOXIDE, [11]);
+    const drawings = [];
+    for (const { model, arrows, ids } of [written, numberedBack(written, 10)]) {
+      const alike = await cleaned(model, [clear(arrows[0])], ALIKE);
+      expect(liesAsBefore(alike.model, ids[1], ids[0], 11)).toBe(10);
+      const at = placesOf(alike.model);
+      drawings.push(ids[1].map((id) => [r3(at.get(id)!.x), r3(at.get(id)!.y)]));
+    }
+    expect(drawings[1]).toEqual(drawings[0]);
+  });
+
+  it("not where it would come onto the arrow, a plus or words that the product drawn without it stands clear of", async () => {
+    type Beside = { arrow?: Arrow; pluses?: { id: number; x: number; y: number }[]; captions?: Caption[] };
+    const heldBeside = async ({ model, arrows, ids }: ReturnType<typeof schemeOf>, n: number, { arrow = clear(arrows[0]), pluses = [], captions = [] }: Beside, options = ALIKE) => {
+      const { doc, store } = canvas(model, [arrow]);
+      doc.reset({ ...doc.getState(), pluses, captions });
+      await cleanUp(store, null, options);
+      return { model: store.getState().model, lie: liesAsBefore(store.getState().model, ids[1], ids[0], n) };
+    };
+    // (an arrow whose head ends a bond short of the product as it was: a third of a bond from it drawn without, a seventh with)
+    const epoxide = schemeOf(EPOXIDE, [11]);
+    expect((await heldBeside(epoxide, 11, {})).lie).toBe(10);
+    expect((await heldBeside(epoxide, 11, { arrow: epoxide.arrows[0] })).lie).toBe(9);
+
+    // (a plus, and words, where the nitrile's N stands with the skeleton held, and no atom without)
+    const scheme = schemeOf(INVERSION, [8]);
+    const held = await heldBeside(scheme, 8, {});
+    expect(held.lie).toBe(8);
+    const { x, y } = held.model.atoms.find((a) => a.id === scheme.ids[1][9])!;
+    for (const beside of [{ pluses: [{ id: 9400, x, y }] }, { captions: [{ id: 9400, x, y, text: "a" }] }]) {
+      const { model, lie } = await heldBeside(scheme, 8, beside);
+      expect(lie).toBeLessThan(8);
+      expect(Math.min(...pieceOf(model, 101).atoms.map((a) => Math.hypot(a.x - x, a.y - y))) / k).toBeGreaterThan(0.5);
+    }
+    // (words that belong to a structure go with it)
+    expect((await heldBeside(scheme, 8, { captions: [{ id: 9400, x, y, text: "a", of: { atom: 101 } }] })).lie).toBe(8);
+  }, 60_000);
 });
 
 describe("Alike across the arrow: where the skeleton is not held, the product is as it is laid out and turned", () => {

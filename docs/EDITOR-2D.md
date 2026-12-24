@@ -3260,7 +3260,8 @@ All hover-based, as above.
       centre inverted keeps its carbons where they were, its wedge a hash.
       The product stays as it was laid out and turned where less than half
       of it would then lie as the starting material does, or where holding
-      it would be the worse drawing (docs/LAYOUT-2D.md, *Held across an
+      it would be the worse drawing, or bring it onto an arrow, a "+" or
+      words it stands clear of without (docs/LAYOUT-2D.md, *Held across an
       arrow*): no bond is stretched to reach a place, a ring made, opened
       or made another size is laid out whole, and every centre and double
       bond keeps its configuration. Which atoms are which is

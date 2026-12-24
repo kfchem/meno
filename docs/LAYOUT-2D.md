@@ -3406,6 +3406,11 @@ neighbours (`src/ui/features/Workspace/chem/alikeAcross.ts`
   and where a centre, a double bond or an axis would not read as it does.
   So a wrong atom map never makes it the worse drawing: at most atoms lie
   where others lay before the arrow.
+- **Never onto what stands beside it.** Where it would come within a fifth
+  of a bond - about what a double bond's two lines lie apart - of an arrow,
+  its head among it, a "+" sign or words, and nearer than the drawing
+  without comes, it is not held (`chem/besides` `reachesMore`), each
+  measured as it is drawn. Words that belong to a structure go with it.
 - **Nothing in perspective.** A structure with a ring in perspective, or a
   ring or a chain bound to a metal by all its atoms, is drawn as a whole,
   never held; and nothing is held where the partner of an atom stands in
@@ -3419,9 +3424,18 @@ neighbours (`src/ui/features/Workspace/chem/alikeAcross.ts`
   `layoutAround` sets a part down by every two of its bonds and measures
   each way, which takes seconds for ten bonds in a large structure, and
   such a part comes of a wrong map far more often than of a reaction.
+- **Whichever way the atoms are numbered.** The changed parts are set down
+  one after another. One that would not read as the structure does while
+  another is still to come - a new alcohol beside an epoxide's carbon not
+  yet laid out - is tried again once another is down, three times in all
+  and only where something was set down since; then nothing is held.
 - **What the drawing without states, this one states, and no more**: each
   configuration, the H's an arrow on the page points at, the marks of a
-  centre left open; *Hydrogens* and *Chairs* as asked. A new double bond
+  centre left open; *Hydrogens* and *Chairs* as asked. An H that Clean-up
+  takes away is its centre's own again, as in the drawing without. The two
+  drawings are read against each other at the end, and one in which a
+  centre, a double bond or an axis were not read, or read otherwise, is
+  not taken. A new double bond
   on a held ring with a stated configuration has its far group turned over
   the bond where it came the other way.
 
