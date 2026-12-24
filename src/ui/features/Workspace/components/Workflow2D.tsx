@@ -52,7 +52,7 @@ import { cardFrameOf, exitStart } from "../workflow/place";
 import { useReaders } from "../../../../lib/calc/workers";
 import { QUIET_AFTER_MIN, useAppSettings } from "../../../../lib/settings/appSettings";
 import { finished, quietFor } from "../../../../lib/jobs";
-import { CARD_H, CARD_W, checkGives, framesHash, givesAt, HTML_DISTANCE, inputLead, nearWire, onLayer, portDown, PORT_PAGE_PX, PX, setTakes, shuttingCard, stepTakes as portTakes, underCard, byTurn, FrameBudget, pointsFor, roundedWay, WIRE_LANE, WireEasing, wireLanes, wireRoute, wireKey, type WireRouted } from "../workflow/look";
+import { CARD_H, CARD_W, checkGives, framesHash, givesAt, HTML_DISTANCE, goneRound, inputLead, onLayer, portDown, PORT_PAGE_PX, PX, setTakes, shuttingCard, stepTakes as portTakes, underCard, byTurn, FrameBudget, pointsFor, roundedWay, WIRE_LANE, WireEasing, wireLanes, wireRoute, wireKey, type WireRouted } from "../workflow/look";
 import { byOf, doerOf, inputsFor, installedFor, kindsOf, notReadyFor, optionsFor, optionsNeed, setName, stepOptions, takesNothingBy } from "../workflow/doers";
 import { diagramKept, diagramNeeds, diagramOptions, diagramValues } from "../workflow/diagramOptions";
 import { lookFor, useInstalled } from "../../../../lib/plugins/installed";
@@ -1795,11 +1795,12 @@ export default function Workflow2D() {
 
   // the wires: each drawn, and each step's to the set it made - each going round what it leaves and comes into, where it comes back (a step's card as it stands shut: where wires join it, look `wireCurve`)
   const cardFrame = (s: WorkflowStep): Frame => cardFrameOf(s);
-  const around = [...onPage.map(shownOf), ...steps.map(cardFrame)];
+  // (each set where the document has it, not where it is drawn on its way there: look `goneRound`)
+  const around: Frame[] = [...onPage, ...steps.map(cardFrame)];
 
-  // (each wire with the sets and cards near it, which it may go round, and those as one number: worked out again only where it or they moved - look `nearWire`, `wireKey`)
-  const endsNear = (p: Pt, q: Pt, e: Ends): Ends => {
-    const near = nearWire(p, q, e, around);
+  // (each wire with the sets and cards near it, which it may go round, but the set `own` it leaves or comes into, and those as one number: worked out again only where it or they moved - look `goneRound`, `wireKey`)
+  const endsNear = (p: Pt, q: Pt, e: Ends, own?: WorkflowSet): Ends => {
+    const near = goneRound(p, q, e, around, own);
     return { ...e, around: near, aroundKey: framesHash(near) };
   };
   // (into a card that names its inputs: in level under the name - look `inputLead`)
@@ -1840,7 +1841,7 @@ export default function Workflow2D() {
           key: `w${w.id}`,
           p,
           q: stepTakes(s, w.to.port),
-          ends: endsNear(p, stepTakes(s, w.to.port), { ...(by ? { from: cardFrame(by) } : from ? { from: shownOf(from) } : {}), to: cardFrame(s), ...leadInto(s, w.to.port) }),
+          ends: endsNear(p, stepTakes(s, w.to.port), { ...(by ? { from: cardFrame(by) } : from ? { from: shownOf(from) } : {}), to: cardFrame(s), ...leadInto(s, w.to.port) }, by ? undefined : from),
           moving: !!s.running && hoveredWire !== w.id,
           color: hoveredWire === w.id || selFlow.wires?.has(w.id) ? COLORS.highlight : failed ? ATTENTION : WIRE,
           onHover: (on: boolean) => (on ? hover({ hoveredWire: w.id }) : unhover("hoveredWire", w.id)),
@@ -1851,7 +1852,7 @@ export default function Workflow2D() {
     ...onPage.flatMap((b) => {
       const s = b.made ? stepById.get(b.made.step) : undefined;
       const p = exitGives(b);
-      return s && p ? [{ key: `m${b.id}`, p, q: setTakes(shownOf(b)), ends: endsNear(p, setTakes(shownOf(b)), { from: cardFrame(s), to: shownOf(b) }), moving: false, color: WIRE, onHover: undefined, onPress: undefined }] : [];
+      return s && p ? [{ key: `m${b.id}`, p, q: setTakes(shownOf(b)), ends: endsNear(p, setTakes(shownOf(b)), { from: cardFrame(s), to: shownOf(b) }, b), moving: false, color: WIRE, onHover: undefined, onPress: undefined }] : [];
     }),
   ];
   const shownWires = usePresence(wireParts, (w) => w.key);

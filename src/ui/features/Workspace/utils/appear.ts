@@ -100,6 +100,23 @@ export function bringingNow(): boolean {
 
 type Placed = { id: number; x: number; y: number; magnified?: number };
 
+/** A bond as it joins atoms to one structure: its two, and those a bond to a ring or chain as a whole binds (chem/eta `endpoints`). */
+type Joins = { a: number; b: number; endpoints?: readonly number[] };
+
+/** The atoms each atom is joined to, those of a ligand bound to a metal through its ring or chain - on no bond to it of their own - with it: ferrocene is one structure. */
+function joinedTo(bonds: readonly Joins[]): Map<number, number[]> {
+  const next = new Map<number, number[]>();
+  const join = (a: number, b: number) => {
+    (next.get(a) ?? next.set(a, []).get(a)!).push(b);
+    (next.get(b) ?? next.set(b, []).get(b)!).push(a);
+  };
+  for (const b of bonds) {
+    join(b.a, b.b);
+    for (const e of b.endpoints ?? []) join(b.a, e);
+  }
+  return next;
+}
+
 const NONE: ReadonlySet<number> = new Set();
 
 /** The atoms of the put-downs in `appeared` too large to grow (`APPEAR_MOST`), which come in at their size by their strength alone. */
@@ -135,7 +152,7 @@ export type Faded<A> = { ids: ReadonlySet<number>; apart: (a: A) => A };
  */
 export function grownIn<A extends Placed>(
   atoms: readonly A[],
-  bonds: readonly { a: number; b: number }[],
+  bonds: readonly Joins[],
   appeared: Appeared,
   now: number,
   held: ReadonlySet<number> = NONE,
@@ -145,12 +162,7 @@ export function grownIn<A extends Placed>(
   if (!stillAppearing(appeared, now)) return null;
   const at = new Map<number, number>();
   atoms.forEach((a, i) => at.set(a.id, i));
-  const next = new Map<number, number[]>();
-  for (const b of bonds) {
-    if (!at.has(b.a) || !at.has(b.b)) continue;
-    (next.get(b.a) ?? next.set(b.a, []).get(b.a)!).push(b.b);
-    (next.get(b.b) ?? next.set(b.b, []).get(b.b)!).push(b.a);
-  }
+  const next = joinedTo(bonds);
   const done = new Set<number>();
   let out: A[] | null = null;
   for (const a0 of atoms) {
@@ -165,7 +177,7 @@ export function grownIn<A extends Placed>(
       part.push(id);
       if (appeared[id] == null || now - appeared[id] >= APPEAR_MS || held.has(id)) whole = false;
       for (const n of next.get(id) ?? []) {
-        if (done.has(n)) continue;
+        if (done.has(n) || !at.has(n)) continue;
         done.add(n);
         stack.push(n);
       }
@@ -284,12 +296,8 @@ export function stillLeaving(left: readonly Left<{ id: number }, unknown>[], now
 }
 
 /** The structures (the atoms its bonds join) of a drawing, as lists of atom ids. */
-function structuresOf(atoms: readonly { id: number }[], bonds: readonly { a: number; b: number }[]): number[][] {
-  const next = new Map<number, number[]>();
-  for (const b of bonds) {
-    (next.get(b.a) ?? next.set(b.a, []).get(b.a)!).push(b.b);
-    (next.get(b.b) ?? next.set(b.b, []).get(b.b)!).push(b.a);
-  }
+function structuresOf(atoms: readonly { id: number }[], bonds: readonly Joins[]): number[][] {
+  const next = joinedTo(bonds);
   const done = new Set<number>();
   const out: number[][] = [];
   for (const a of atoms) {
@@ -311,7 +319,7 @@ function structuresOf(atoms: readonly { id: number }[], bonds: readonly { a: num
   return out;
 }
 
-type Graph<A extends { id: number }, B> = { atoms: readonly A[]; bonds: readonly (B & { id: number; a: number; b: number })[] };
+type Graph<A extends { id: number }, B> = { atoms: readonly A[]; bonds: readonly (B & Joins & { id: number })[] };
 
 /** Whether two drawings are of the same atoms, in the same order. */
 const sameAtoms = (a: readonly { id: number }[], b: readonly { id: number }[]): boolean => a.length === b.length && a.every((x, i) => x.id === b[i].id);

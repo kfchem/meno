@@ -9,6 +9,7 @@ import { useDrawnLayout, type LettersWaiting } from "./drawnLayoutContext";
 import { APPEAR_FROM, APPEAR_MOST, APPEAR_MS, HELD_MOST_MS, appearLevel, leaveLevel } from "../utils/appear";
 import { easeOut } from "../../../theme/motion";
 import type { Drawn, Model } from "../store/types";
+import { editorModelOf, stackedRead } from "../utils/io";
 
 // A structure put down grows in over the frames the canvas draws of it, from the first one that draws it (utils/appear
 // `appearedOnClock`), through the real DrawnLayoutProvider and the canvas's own frames: the first frame that draws it shows it at its
@@ -351,6 +352,35 @@ describe("a structure's way in and out is counted by the frames alone, whatever 
     for (let i = 0; i < 16; i++) await frame();
     for (let n = 0; n < 14; n++) expect(seen[18 + n].get(a)!.k).toBeCloseTo(leaveLevel(0, n * step), 10);
     expect(seen[18 + 14].size).toBe(0);
+  });
+});
+
+describe("a stack of drawings laid out as a grid", () => {
+  it("has each record that was out of sight grow as it goes from the stack to its place, none of them at its size on another", async () => {
+    // (five records of a C and an O, 1.5 apart, on one place, the first shown)
+    const atoms = [0, 1, 2, 3, 4].flatMap((k) => [
+      { id: 2 * k + 1, x: 10 * k, y: 0, r: 0.9, el: "C" },
+      { id: 2 * k + 2, x: 10 * k + 1.5, y: 0, r: 0.9, el: "O" },
+    ]);
+    const bonds = [0, 1, 2, 3, 4].map((k) => ({ id: 100 + k, a: 2 * k + 1, b: 2 * k + 2, order: 1 as const }));
+    const read = stackedRead({ model: { atoms, bonds }, centroid: { x: 20.75, y: 0 }, records: [0, 1, 2, 3, 4].map((k) => ({ atoms: [2 * k + 1, 2 * k + 2], title: `record ${k + 1}` })) });
+    const { st, seen, frame } = await page((s) => s().openModel(editorModelOf(read.model)));
+    await frame();
+    expect([...seen[0].keys()]).toEqual([1, 2]);
+    await act(async () => void st().spreadRecords(1));
+    for (let i = 0; i < 16; i++) await frame();
+    const first = seen[1];
+    expect(first.size).toBe(10);
+    // (the one in view stays at its size; each of the others starts at the first size, and goes on with every frame)
+    for (const s of seen.slice(1)) expect([s.get(1)!.k, s.get(1)!.magnified]).toEqual([1, 1]);
+    for (const id of [3, 5, 7, 9]) {
+      expect(first.get(id)!.k).toBe(APPEAR_FROM);
+      expect(first.get(id)!.magnified).toBeCloseTo(APPEAR_FROM, 10);
+      for (let n = 1; n < 14; n++) expect(seen[1 + n].get(id)!.k).toBeCloseTo(appearLevel(0, n * step), 10);
+    }
+    // (there: each at its size, in its place in the grid)
+    const last = seen[seen.length - 1];
+    for (const a of st().model.atoms) expect(last.get(a.id)).toMatchObject({ x: a.x, k: 1, magnified: 1 });
   });
 });
 

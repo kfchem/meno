@@ -2789,7 +2789,8 @@ same way.
 - **A grid.** *Lay out as a grid* on a record's menu lays the records out
   round their middle, in rows about as many as its columns, each cell as
   wide as the widest record and as tall as the tallest, two bonds' room
-  between; the records come out of the stack to their places. *Stack again*
+  between; the records come out of the stack to their places, those that
+  were out of sight growing on the way. *Stack again*
   stacks them where the grid stood, the record chosen shown; the others
   fade where they stood.
 - **Out of the canvas.** A picture shows the record shown. An SD export
@@ -3225,7 +3226,8 @@ figure or carried out of a PDF, a molecule in 3D drawn as a formula
 set or a held result opened on the page, a PDF's compounds as its set fills.
 The drawing
 (`components/DrawnLayout`) draws each structure all of whose atoms are so
-marked at its share of its size, about the middle of its atoms, its letters
+marked at its share of its size, about the middle of its atoms - a metal and
+the rings bound to it as a whole, ferrocene, are one structure -, its letters
 and lines as small (`magnified`, as a structure shown smaller is), at each
 frame until the time is up. Hit areas follow the document's atoms, not the
 drawn ones, so that a structure can be pressed and dragged at once, and one

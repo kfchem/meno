@@ -142,6 +142,50 @@ describe("grownIn: each structure wholly new, about its middle", () => {
   });
 });
 
+/** Ferrocene as the drawing holds it: its iron (1), each ring of five (10 to 14, 20 to 24), and a bond from the iron to a star (2, 3) at each ring's middle, that ring's atoms its endpoints. */
+const ferrocene = () => {
+  const ring = (first: number, y: number) => Array.from({ length: 5 }, (_, i) => atom(first + i, Math.cos((2 * Math.PI * i) / 5), y + Math.sin((2 * Math.PI * i) / 5)));
+  const round = (first: number) => Array.from({ length: 5 }, (_, i) => bond(first + i, first + ((i + 1) % 5)));
+  const held = (star: number, first: number) => ({ ...bond(1, star), endpoints: [0, 1, 2, 3, 4].map((i) => first + i) });
+  const atoms = [atom(1, 0, 0), atom(2, 0, 3), atom(3, 0, -5), ...ring(10, 3), ...ring(20, -5)];
+  const bonds = [...round(10), ...round(20), held(2, 10), held(3, 20)].map((b, i) => ({ ...b, id: 100 + i }));
+  return { atoms, bonds };
+};
+
+describe("a metal and the rings bound to it as a whole are one structure", () => {
+  const { atoms, bonds } = ferrocene();
+  const marks = (ids: readonly number[], at = 0): Appeared => Object.fromEntries(ids.map((id) => [id, at]));
+  const all = atoms.map((a) => a.id);
+  // (the middle of its thirteen atoms: across, 0; up, (0 + 3 - 5 + 15 - 25) / 13)
+  const middle = -12 / 13;
+
+  it("ferrocene grows from its one middle, not each ring from its own", () => {
+    const out = grownIn(atoms, bonds, marks(all), 0)!;
+    for (const [i, a] of out.entries()) {
+      expect(a.x).toBeCloseTo(0.05 * atoms[i].x, 10);
+      expect(a.y).toBeCloseTo(middle + 0.05 * (atoms[i].y - middle), 10);
+      expect(a.magnified).toBeCloseTo(0.05, 10);
+    }
+  });
+  it("one of its rings new, the rest in view already: it stays as it is, as any part drawn on a structure", () => {
+    expect(grownIn(atoms, bonds, marks([10, 11, 12, 13, 14]), 0)).toBeNull();
+  });
+  it("a bond or a ring to an atom that is not among those drawn is none: the structure grows without it", () => {
+    const [iron, star, , ...rings] = atoms;
+    const drawn = [iron, star, ...rings.slice(0, 5)];
+    const out = grownIn(drawn, bonds, marks(drawn.map((a) => a.id)), 0)!;
+    expect(out.map((a) => a.magnified)).toEqual(drawn.map(() => expect.closeTo(0.05, 10)));
+  });
+  it("leaves as one, all its bonds with it, and comes back as one", () => {
+    const empty = { atoms: [], bonds: [] };
+    const left = leftNow([], { atoms, bonds }, empty, 5);
+    expect(left).toHaveLength(1);
+    expect(left[0].atoms).toHaveLength(13);
+    expect(left[0].bonds).toHaveLength(12);
+    expect(Object.keys(returnedNow({}, empty, { atoms, bonds }, 5))).toHaveLength(13);
+  });
+});
+
 describe("grownIn: one too large to grow", () => {
   const two = [atom(1, 0, 0), atom(2, 2, 0)];
   it("is at its size, laid out apart, on the clock the others grow on: as strong at each moment", () => {
