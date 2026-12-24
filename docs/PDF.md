@@ -768,6 +768,25 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
 - **A Markdown text is read formatted** (*Markdown*, below), and written
   in its source.
 
+### A shell script
+
+A text is coloured as a shell script where its name ends `.sh`, `.bash`,
+`.slurm`, `.pbs` or `.sge`, and where its first line, `#!`, names a shell
+(one that names
+Python is coloured as Python; one that names anything else is left plain).
+The reader is Meno's own (lib/text/shell), a line at a time, as far as the
+text is read:
+
+- comments, strings in each kind of quote and here-documents, variables,
+  numbers, the shell's reserved words where a command begins, and the name
+  a function is defined by;
+- **the lines a queue reads** are told apart from comments: `#SBATCH` and
+  `#PBS` before the first command, where those queues read them, and `#$`
+  with its option anywhere. One further down is a comment to the queue, and
+  is coloured as one.
+
+Nothing in a script is marked as wrong.
+
 ### Markdown
 
 A text is Markdown when the file it came from was - opened or dropped,
@@ -812,6 +831,13 @@ again.
   between Chinese and Japanese letters, never before a closing mark nor
   after an opening one; a word wider than the column between its
   letters; a line's end in a paragraph a space, a break where it says.
+- **Footnotes** (`[^1]`, and `[^1]: its words`, further lines indented by
+  four columns). The reference is a small raised number, the notes numbered
+  in the order they are first referred to and set at the text's foot under
+  a line. A note nobody refers to is shown after them; a reference with no
+  note stays as typed. The number leads to its note, and an arrow after the
+  note's last words leads back - from their right-click menu, as a link
+  does: no click moves the text.
 - **Links** are followed from their right-click menu alone, as a PDF's
   are (the maintainer, 2026-12-16: as for a PDF's links, 2026-12-15, a
   viewer that jumps to a link at a click made by mistake is a nuisance;
@@ -1200,14 +1226,15 @@ Not yet, and where it comes:
 
 Built:
 - **The column lies over the canvas.** The canvas spans the window, and the column of texts lies over its right side; its header stays in HTML, and what it shows of a PDF is drawn by the canvas under it, in a view of its own (`PdfColumn.tsx`). As the column opens, shuts or is dragged wider:
-  - the view moves by half as much, eased, so that what was in the middle of what could be seen stays there;
+  - the view moves with it, by half as much, so that what was in the middle of what could be seen stays there - and what was seen whole stays whole: the view moves along to keep it, and is made smaller, by as little as holds it and at the most to half, only where that is not enough (`utils/viewRoom.ts`). Shut again, or dragged back, the view is where it stood before, unless it has been moved meanwhile;
+  - the page, the column's edge and what the canvas draws in the column are one picture in every frame: the canvas draws itself as the column's new width is told, before the screen shows it (`followRoom` in `components/coverLayer.tsx`), and so with a panel sliding beside the canvas, where the canvas itself gives way. A window made larger or smaller is another matter: the page keeps its size, about the same middle;
   - fitting, pasting and bringing a PDF into view use the part it does not cover;
   - what is on the page in HTML (a step's card, words being written) is cut off where the column begins.
   - that HTML is laid in a layer clipped to the canvas, not hidden past it (`overflow: clip`): no box that can be scrolled, so a focus or a selection never moves what it holds off where the page has it. A frames chip's card opened past the canvas's foot stays where it hangs, below its molecule, and runs past the edge (2026-10-29).
 - **Reading a PDF there.** A double-click on its stack, or *Read* in its menu, opens it in the column. Its page rises from the stack, growing to the column's width as the column opens. Closed by its ×, or the column hidden, the page lifts from where it is and goes back down to the stack.
   - A PDF is read in three quarters of the canvas, a page being for reading; a text keeps the column's narrower width. Each keeps its own width once dragged, up to 85 % of the canvas.
   - The column hidden on a PDF and shown again (*Show texts*) opens on it, its page rising again.
-  - As the column opens on a PDF, the view eases with it so that the PDF is all in what is left in view, in its middle: made smaller where it would not be, never larger, and left as it is where it already would be (`viewBesideColumn`).
+  - As the column opens on a PDF, the view eases with it so that the PDF is all in what is left in view, in its middle: made smaller where it would not be, never larger, and left as it is where it already would be (`viewBesideColumn`), or where it, and all else seen whole, can stay so. The view goes there in step with the column, and both are there at once.
   - Its name is among the texts' along the column's top. Its × closes the column's view of it; the PDF stays on the page.
   - Several can be read there, each kept where it was read; closing the one shown shows the next.
 - **Its pages** lie one under another, as wide as the column.
@@ -1484,7 +1511,7 @@ Not yet, and where it comes:
 
 Built:
 - **A page spread is selected alone, and moved.** A click on a page spread selects it alone, framed in the selection's colour - the rest of the selection let go, as anything selected lets a page go; a click on it again does nothing more. A drag on it then moves it to a place of its own, as one step, lined up as it goes with what is near - the PDF's other pages each, and the rest of the page - and the arrow keys move it as they move any selection. It then lies over the other pages; of those put in places of their own, the last put there lies on top. A drag on a page not selected moves the view; a long press anywhere on the PDF, its name or a page, takes it hold of whole, and all its pages move together.
-- **Delete, on a page selected, puts it back in its row** - nothing is deleted - as one step; on one in its row already, it does nothing. Copy and Cut put its PDF on the clipboard, and the menu counts it as one PDF. A box or a lasso takes the PDF, never a page. The page selected is let go as its PDF is gathered, made an icon or taken away.
+- **Delete, on a page selected, puts it back in its row** - nothing is deleted - as one step; on one in its row already, it does nothing. Copy and Cut put its whole PDF on the clipboard, and Cut takes the whole PDF off the page - its pages placed one by one and the writing on them with it - as one step; one undo brings it back as it was. The menu counts it as one PDF. A box or a lasso takes the PDF, never a page. The page selected is let go as its PDF is gathered, made an icon or taken away.
 - **Where each lies is kept from the PDF's place** (`placed` in `workspace.json`'s `pdfs`: each page's middle from where the PDF lies, in the order they were put there), so the pages go with the PDF wherever it is moved. A page in a place of its own leaves its place in its row empty; the others keep theirs.
 - **Gathered, they go back to the stack's own place**, as before, and their places are kept: spread again, each page goes back to where it was put. *Put pages in rows*, in the PDF's menu while some lie in places of their own, puts them all back in their rows, as one step.
 - **A page in a place of its own shows its number under it** (*3 / 12*), as small on the screen as the PDF's name, which stays under the pages left in their rows - under the first page, where none is left there.
@@ -1622,7 +1649,20 @@ it where it lies out of view.
   meet none, do not count, nor a line shorter than its letters are tall,
   nor one more than six times as long as its labels' letters would have a
   bond (the capitals by a line's end; a caption's letters, set larger or
-  smaller, are not taken, unless no letter lies by a line's end).
+  smaller, are not taken, unless no letter lies by a line's end). The
+  small filled pieces that round off a joint are no wedges and do not
+  count (`jointPieces`): each lies where two lines end, is at most twice as
+  long as those are wide and as it is wide itself (a sliver, as at a corner
+  nearly straight, is shorter than 0.6 of the lines' width), and a drawing
+  has them at two joints or more, or slimmer ones at five or more. A ring
+  of seven or more drawn alone, a
+  smaller one drawn flat, and a chain with narrow corners have more of them
+  than bonds: a ring of seven came out as seven propanes, a chain as no
+  structure. A wedge with a thick line's end beside it - a bar, a band, a
+  highlight, a frame's corner - counts as the bond it is, and so do two
+  wedges with a bent bar beside each; not so a stub of a wedge, no longer
+  than twice its width, with a bent bar beside it in a drawing that has such
+  pieces at its other joints.
   Of the lines that meet, those meeting another other than square count,
   where any do: where every line meets the others square - a frame, a
   graph's axes - and no wedge is drawn, no structure is drawn, and none
@@ -1764,6 +1804,15 @@ it where it lies out of view.
     laid along a bond about as wide as them, which may be the bond's only
     line, is kept (2026-11-20; a table's shaded row was read as a straight
     chain of carbons, its headings that chain's compounds' numbers);
+  - no wide line - four times as wide as the figure's thinnest, or more -
+    that is laid behind a bond as a highlight (`withoutHighlights`): along
+    its middle, over half its length, the bond's own ink in another colour,
+    a thin line or a wedge, or a hashed bond's lines across it. It hid the
+    first lines of a hashed bond at its end, and the bond's carbon was lost
+    with nothing said. A bold bond's own middle line is of the bond's
+    colour, and the bond stays bold; and a line that meets at its end
+    another as wide, of its colour, with no bond's ink on it - a frame's
+    side that lies along a bond by chance - is kept as a line;
   - no line more than six bonds long - a table's rule, a graph's axis, a
     frame round part of the figure - nor a short line or dash between two
     words of a line of text, a caption's "3aa, R = H, 73%": the line goes
@@ -2751,7 +2800,8 @@ Meno's other notices, says so: "Reading paper.pdf", "Page 12 of 40". It
 stays while the pages are read, said again in its place as each is, and
 is never let go between pages. Once they have been, it says how that
 ended - "All 40 pages read.", or "38 of 40 pages read; 2 pages could not
-be read." - for a notice's while, and goes: a page that could not be read
+be read."; of a PDF of one page, "1 page read." or "Its page could not be
+read." - for a notice's while, and goes: a page that could not be read
 is not said to be reading. Right-clicked, it goes, and is not said again
 until that reading ends. Nothing is drawn over the PDF itself, on the page
 or in the column (the maintainer's ruling): a mark there could be taken
@@ -2764,14 +2814,14 @@ Built in `utils/pdfReadingNotice`, told by `utils/compoundIndex`
 
 Every structure a PDF draws, numbered or not, in one set beside it: a row
 for each structure, with all its numbers and every place the PDF draws it -
-to check, to copy out, or to wire into a step (*Conformers*, *Remove duplicates*):
-the rows read with certainty from the set's own port, those to check
-from its *To check*.
+to check, to put on the page, to write as an SD file, to copy out, or to
+wire into a step (*Conformers*, *Remove duplicates*): the rows read with
+certainty from the set's own port, those to check from its *To check*.
 
 **How a chemist uses it.**
 
-- **Finding it.** The PDF's right-click menu on the page: *Compounds as a
-  set*, under *Write on it*.
+- **Finding it.** The PDF's right-click menu, on the page or in the column:
+  *Compounds as a set*.
 - **Doing it.** Chosen, a set named "Compounds of" the PDF's name is put
   beside the PDF, to its right and level with its top where that is clear,
   and opened as a table in the column. The PDF's pages are then gone
@@ -2779,8 +2829,11 @@ from its *To check*.
   and the set fills as each page is read; the table's head says how far
   it is ("12 compounds · reading p. 4 of 9") while its pages are being
   read, and no more once none is: a page that could not be read is left,
-  not said to be reading. Chosen again, the same set is opened, any page
-  left gone through again, and filled on from where it was.
+  not said to be reading. A figure that is a picture gives no structure,
+  and the head says how many there are ("3 figures are pictures"), their
+  pages where the pointer rests on it. Chosen again, the same set is
+  opened, any page left gone through again, and filled on from where it
+  was.
 - **Seeing it.** One row for each structure (the maintainer's ruling):
   - its numbers as the PDF prints them - each its caption's own picture,
     drawn from the PDF, never a number Meno writes;
@@ -2806,11 +2859,24 @@ from its *To check*.
   line), or a part of the drawing Meno did not read with certainty (its
   mark on the page says which). There are no groups and no lines over
   them; the table's head counts the compounds alone ("8 compounds"), the
-  signs saying which to check. Rows are chosen as in any of the column's
-  tables, and *Copy* puts those chosen - *Copy all* where none is - on the
-  clipboard as text, in the table's order, a line each under a line naming
-  the columns: number, SMILES and page ("1, 1'", "CCO", "3, 7"), tabs
-  between.
+  signs saying which to check.
+- **Sending rows on.** Rows are chosen as in any of the column's tables,
+  and go on in the table's order, whichever column it is ordered by:
+  - *Put on the page* copies those chosen to a set of their own, named
+    "From" and this set's name, beside it where that is clear, and shows
+    it. Each row is drawn as it is here, and keeps its numbers, its pages
+    and why it is to check, so the new set opens as the same table, with
+    the same two ports. It is a set of copies: an edit in one is not in
+    the other, and nothing the PDF's reading finds later comes into it.
+    Words tied to a structure on the page stay with the one they are on.
+  - *Export...* writes those chosen - *Export all...* where none is - in
+    Export's own card, under the button (`components/cardBeside`), an SD
+    file suggested: a record each, as drawn, with its numbers, its
+    pages, the PDF's name and why it is to check (docs/FILE-IO.md, *An
+    SD file of a PDF's compounds*).
+  - *Copy* puts those chosen - *Copy all* where none is - on the clipboard
+    as text, a line each under a line naming the columns: number, SMILES
+    and page ("1, 1'", "CCO", "3, 7"), tabs between.
 - **Wiring it on.** The set gives from two ports on its right side: its
   own, half way down, gives the rows that need no check, and *To check*,
   a port's step below and named so, the rows with the warning sign - by
@@ -2826,8 +2892,11 @@ from its *To check*.
   rows and all; *Redo* brings it back filled. What the reading finds is
   learnt of the PDF, not done by the chemist, and comes in as a step's
   results do, with no undo step of its own. A row taken out of the set
-  (deleted, or dragged out) is not put back while the workspace is open;
-  an edited row keeps the chemist's drawing and only gains places.
+  (deleted, or dragged out) is not put back, the workspace saved and
+  opened again included - until the set is emptied and asked for again,
+  which fills it anew, or a conversation is asked for that number. An
+  edited row keeps the chemist's drawing and only gains places. *Put on
+  the page* is one step too.
 - **Asked of a conversation.** A conversation that may propose changes puts
   the compounds it names by their numbers in the same set - or one made as
   this one is - as one step that waits for *Keep* or *Discard*, the PDF's
@@ -2873,7 +2942,11 @@ structure's box, its caption's, its number, the place the text names a
 family's member, and why it is to be checked. They are saved with the
 workspace and read back as data, a source whose region does not read left
 out and counted; two rows joined by an edit keep both's sources. The set
-is told as the PDF's by these sources - no field of its own.
+itself says which PDFs it is filled from and every place a row was put
+from (`WorkflowSet.compounds`), so that a row taken out stays out; a set
+of a workspace saved before it said so is told as the PDF's by its rows'
+sources, and says it from the next filling on. A set of rows put on the
+page says it is filled from none.
 
 **How it is built.** `utils/compoundIndex` (the PDF's index of its
 numbers, which now says when it grows, how far through its pages it is
@@ -2881,21 +2954,24 @@ and whether it is going through them now, and which figures were
 pictures), `utils/compoundSet` (the rows, pure),
 `utils/compoundSetPage` (the set on the page, filled), `utils/compoundSetFill`
 (the menu's command, and the filling as the index grows),
-`workflow/CompoundSetTableBody` (the table), `utils/rowCheck` (which
+`workflow/CompoundSetTableBody` (the table), `utils/compoundSetPage`
+`chosenAsSet` (*Put on the page*), `utils/compoundsExported` and
+`utils/compoundItems` (what *Export...* writes), `utils/rowCheck` (which
 rows are to check, for the table's sign and the *To check* port alike;
 the ports' rows: flow `wiredMembers`). The known answers are read
 from a PDF made of Meno's own drawings by the figure script
 (scripts/figure), printed with its words kept as words, and read by the
-app's PDF reader (`utils/compoundSetPdf.test.ts`).
+app's PDF reader (`utils/compoundSetPdf.test.ts`); the SD file written
+from its rows is read back atom by atom, by Meno's reader and by one that
+knows only a record's columns (`utils/compoundsSent.test.ts`).
 
-**Not yet.** The column's own PDF menu does not offer it - the page's
-does. A family's generic drawing goes into a step as drawn, its R group
+**Not yet.** A family's generic drawing goes into a step as drawn, its R group
 and all, so *Conformers* cannot make it in 3D. Each figure is read as the
 column reads it, when the hands rest: a set asked for while the chemist
 goes on working fills a little later. The set grows downward as rows come,
-and may come to lie over what is under it. The rows a chemist took out are
-remembered while the workspace is open: chosen again after it is opened
-anew, the menu's command puts them back.
+and may come to lie over what is under it. A row put from a drawing that
+is read otherwise later - its box another - is a place not seen before,
+and comes in again even if it was taken out.
 
 ### A picture read (part B, built 2026-10-11)
 
