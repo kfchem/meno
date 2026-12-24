@@ -55,7 +55,7 @@ import { stylesThrough, WordsEditor } from "../utils/wordsEditor";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { arrowsBeside, useWordsWriting } from "./drawnArrows";
 import { WholeTexts2D } from "./Labels2D";
-import { usePressAmong, useWriting, writingMarks, measured, type WritingDrawn } from "./writing";
+import { usePressAmong, useRoomToWrite, useWriting, writingMarks, measured, type WritingDrawn } from "./writing";
 import type { TypingField } from "../../TextEditor/typingField";
 import { pageField } from "./pageField";
 
@@ -169,6 +169,9 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
     measure: (t: string) => measured(font, t),
   };
 
+  // (written past the canvas's edge: the view eased along - and back, let go)
+  const toWrite = useRoomToWrite(ed, !left);
+
   /** Kept, or let go - once: drawn on as their caption now is, until its own are drawn. */
   const finish = (keep: boolean) => {
     if (done.current) return;
@@ -219,6 +222,7 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
         s.updateCaption(edit.id, { text, marks: kept, size: own ?? null, ...(face !== undefined ? { font: face } : {}), ...(placed ? { x: placed.x, y: placed.y, arrow: placed.arrow ?? null } : y) });
       }
     }
+    if (!keep) toWrite.back();
     s.leaveCaptionEdit(n, still);
   };
   const finishing = useRef(finish);
