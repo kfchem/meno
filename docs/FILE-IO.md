@@ -428,7 +428,9 @@ Segoe UI Emoji has every one of them 2812 units of 2048 wide, and the page
 keeps an em for one. In an EMF an emoji has the room it takes there, and what
 follows it in its line stands after that; so a line with an emoji can be a
 little wider in a slide than on the page, and the picture is made as wide as
-that line. The page and the other written forms do not change by it.
+that line. In an atom's label the letter on the atom stays there, off its
+bonds, and what is before it stands further back. The page and the other
+written forms do not change by it.
 
 The picture's frame is the page's where the ink of such letters stays within
 it, and larger, to any side, where theirs would be cut off: an emoji is taller
