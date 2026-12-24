@@ -88,6 +88,21 @@ describe("what a slide's own Export writes", () => {
     expect(Number(size[1])).toBeGreaterThan(60);
   });
 
+  it("holds the orbitals free on the slide, and is there for one that holds nothing else - as a print frame prints them; none off it", () => {
+    const { state, store } = editor();
+    const style = styleOf(state().docStyle);
+    state().addSlide({ x: 0, y: 0, w: 32, h: 18 });
+    state().putOrbital("p", { at: { x: 3, y: 2 } });
+    state().putOrbital("p", { at: { x: 200, y: 0 } });
+    const on = state().relations.find((r) => r.at!.x === 3)!;
+    const got = slideExport(state(), state().slides[0], style)!;
+    expect(got.part.atoms).toEqual([]);
+    expect(got.part.relations!.map((r) => r.id)).toEqual([on.id]);
+    expect(frameContents(store.getState(), state().slides[0], style).part!.relations!.map((r) => r.id)).toEqual([on.id]);
+    // (drawn: its two lobes, over a page of nothing)
+    expect(drawingSvg(got.part, state(), style)).toMatch(/<path /);
+  });
+
   it("is not there for a slide with nothing on it that is drawn: empty, or holding a picture alone", () => {
     const { state } = editor();
     const style = styleOf(state().docStyle);
