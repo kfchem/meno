@@ -304,8 +304,14 @@ export function mapRelinked(map: ArrowAtomMap, part: Model, model: Model, idOf: 
   const ids = [...map.reactant.drawnFrom, ...map.product.drawnFrom].filter((id): id is number => id != null);
   if (ids.some((id) => idOf(id) == null)) return undefined;
   const tied = (side: ArrowAtomMap["reactant"]) => ({ ...side, drawnFrom: side.drawnFrom.map((id) => (id == null ? null : idOf(id)!)) });
+  // (the structures it left out, or took in with a doubt: as they came with it - one not copied is none of the copy's)
+  const { left, doubted, ...of } = map;
+  const here = (atoms: number[] | undefined) => (atoms ?? []).flatMap((id) => idOf(id) ?? []);
+  const [leftHere, doubtedHere] = [here(left), here(doubted)];
   return {
-    ...map,
+    ...of,
+    ...(leftHere.length ? { left: leftHere } : {}),
+    ...(doubtedHere.length ? { doubted: doubtedHere } : {}),
     ...(signatureOf(part, ids) === map.drawnAs ? { drawnAs: signatureOf(model, ids.map((id) => idOf(id)!)) } : {}),
     reactant: tied(map.reactant),
     product: tied(map.product),

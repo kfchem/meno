@@ -1,12 +1,13 @@
 /**
  * The filled pieces that round off a drawing's joints: a ring drawn alone, or a chain with narrow corners, has more of them than bonds. Each is read
- * from Meno's drawing of it, in every style, turned and mirrored, as the molecule it was drawn from, nothing said; and a wedge with a thick
+ * from Meno's drawing of it, in every style, turned and mirrored, as the molecule it was drawn from; and a wedge with a thick
  * line's end beside it - a bar, a band, a highlight - stays the bond it is.
  */
 import { describe, expect, it } from "vitest";
 import { STYLE_PRESETS, styleOf } from "../../../../lib/chem/style";
 import { shapesOf, type FigureDrawn, type FigureLetter, type FigurePath } from "../../../../lib/figure/drawn";
-import { figureBond } from "../../../../lib/figure/read";
+import { EVEN_RING, figureBond, UNEVEN_LINE } from "../../../../lib/figure/read";
+import { BOLD_BAR, LONG_OPEN } from "../../../../lib/figure/structure";
 import { figureOfSvg, letterAt } from "../../../../testing/drawnFigure";
 import { measured } from "../../../../testing/timeouts";
 import { partFormula } from "../chem/cleanUp";
@@ -44,13 +45,13 @@ function told(figure: FigureDrawn): { formula: string; said: string[]; model: Mo
   return { formula: partFormula(r.model), said: [...said, ...(r.left ? [r.left] : [])], model: r.model };
 }
 
-/** Whether a structure is read as itself in every style and three ways round. */
-function readsInEveryStyle(smiles: string, formula: string, place?: Place): void {
+/** Whether a structure is read as itself in every style and three ways round, and nothing said of it but `said`. */
+function readsInEveryStyle(smiles: string, formula: string, place?: Place, said?: string): void {
   for (const { id } of STYLE_PRESETS)
     for (const [turn, flip] of [[0, false], [13, true], [100, false]] as const) {
       const { model, figure } = drawn(smiles, id, turn, flip, place);
       const r = told(figure);
-      expect([id, turn, r.formula, r.said]).toEqual([id, turn, formula, []]);
+      expect([id, turn, r.formula, [...new Set(r.said)]]).toEqual([id, turn, formula, said ? [said] : []]);
       expect(identityOfDrawn(r.model).text).toBe(identityOfDrawn(model).text);
     }
 }
@@ -63,7 +64,8 @@ const even = (n: number, q = 1): Place => (_x, _y, i) => {
 /** A chain's atoms up and down, its corners `deg` wide, its bonds 1.5 long. */
 const zigzag = (deg: number): Place => (_x, _y, i) => [i * 1.5 * Math.sin((deg * Math.PI) / 360), i % 2 ? 1.5 * Math.cos((deg * Math.PI) / 360) : 0];
 
-const RINGS: [string, string, string, Place?][] = [
+// (a ring of sixteen even about its middle, and a chain of narrow corners, no label on either: a circle or a chart's line may be drawn so, and that is said)
+const RINGS: [string, string, string, Place?, string?][] = [
   ["cycloheptane", "C1CCCCCC1", "C7H14"],
   ["cyclooctane", "C1CCCCCCC1", "C8H16"],
   ["cyclooctatetraene", "C1=CC=CC=CC=C1", "C8H8"],
@@ -74,17 +76,26 @@ const RINGS: [string, string, string, Place?][] = [
   ["two rings of seven", "C1CCCCCC1.C1CCCCCC1", "C14H28"],
   ["cyclononane, an even ring", "C1CCCCCCCC1", "C9H18", even(9)],
   ["cyclodecane, an even ring", "C1CCCCCCCCC1", "C10H20", even(10)],
-  ["cyclohexadecane, an even ring", "C1CCCCCCCCCCCCCCC1", "C16H32", even(16)],
+  ["cyclohexadecane, an even ring", "C1CCCCCCCCCCCCCCC1", "C16H32", even(16), EVEN_RING],
   ["cyclopentane pressed flat", "C1CCCC1", "C5H10", even(5, 0.5)],
   ["cyclohexane pressed flat", "C1CCCCC1", "C6H12", even(6, 0.5)],
   ["cyclodecane pressed flat", "C1CCCCCCCCC1", "C10H20", even(10, 0.5)],
-  ["a chain of five with corners of 42 degrees", "CCCCC", "C5H12", zigzag(42)],
-  ["a chain of five with corners of 30 degrees", "CCCCC", "C5H12", zigzag(30)],
+  ["a chain of five with corners of 42 degrees", "CCCCC", "C5H12", zigzag(42), UNEVEN_LINE],
+  ["a chain of five with corners of 30 degrees", "CCCCC", "C5H12", zigzag(30), UNEVEN_LINE],
 ];
 
 describe("a structure with more joints than bonds, its corners' pieces no wedges", () => {
-  for (const [name, smiles, formula, place] of RINGS)
-    it(`reads ${name} as ${formula} in every style`, { timeout: measured(1500) }, () => readsInEveryStyle(smiles, formula, place));
+  for (const [name, smiles, formula, place, said] of RINGS)
+    it(`reads ${name} as ${formula} in every style`, { timeout: measured(1500) }, () => readsInEveryStyle(smiles, formula, place, said));
+
+  it("reads an even ring of 24 or 30 as the ring where its corners have pieces, as the four styles draw it that round off each joint, and says it may be a circle; without them no structure is read", { timeout: measured(1500) }, () => {
+    for (const n of [24, 30])
+      for (const { id } of STYLE_PRESETS) {
+        const { figure } = drawn(`C1${"C".repeat(n - 1)}1`, id, 0, false, even(n));
+        if (!shapesOf(figure).wedges.length) expect([n, id, "none" in figureFrom(figure, "a".repeat(64), 0)]).toEqual([n, "meno", true]);
+        else expect([n, id, told(figure).formula, [...new Set(told(figure).said)]]).toEqual([n, id, `C${n}H${2 * n}`, [EVEN_RING]]);
+      }
+  });
 });
 
 describe("a ring among other bonds, read as before", () => {
@@ -148,11 +159,13 @@ describe("pieces slimmer than a joint's own shape", () => {
 describe("a wedge with a thick line's end beside it is a bond", () => {
   const c: At = [300, 300];
   const thick = (width: number, from: number, long: number, deg: number) => line(width, to(c, deg, from / BOND), to(c, deg, (from + long) / BOND));
-  /** Bonds round one carbon: a filled wedge or a line each, to a label or a methyl. */
-  const around = (bonds: [number, "wedge" | "line", string][]) => ({
-    paths: bonds.map(([deg, kind, text]) => {
+  /** Bonds round one carbon: a filled wedge, a line, or six lines across - a hash - each, to a label or a methyl. */
+  const around = (bonds: [number, "wedge" | "line" | "hash", string][]) => ({
+    paths: bonds.flatMap(([deg, kind, text]) => {
       const end = to(c, deg, text ? 0.58 : 1);
-      return kind === "wedge" ? wedge(c, end) : line(0.6, c, end);
+      const across = (i: number) => [90, -90].map((side) => to(to(c, deg, ((i + 0.5) / 6) * (text ? 0.58 : 1)), deg + side, (0.2 * (i + 1)) / BOND));
+      if (kind === "hash") return Array.from({ length: 6 }, (_, i) => line(0.6, ...across(i)));
+      return [kind === "wedge" ? wedge(c, end) : line(0.6, c, end)];
     }),
     letters: bonds.flatMap(([deg, , text]) => (text ? label(text, to(c, deg)) : [])),
   });
@@ -172,13 +185,29 @@ describe("a wedge with a thick line's end beside it is a bond", () => {
       expect([width, from, read(chloro, thick(width, from, long, deg)).formula]).toEqual([width, from, "C2H4ClF"]);
   });
 
-  it("isobutane and neopentane without a letter, a highlight over them", () => {
+  it("1-chloro-1-fluoroethane, its chlorine on a hash, a bar over the fluorine's wedge as wide as sixteen lines: a bond read of the bar is said, for the hash's lines are the bonds' width", () => {
+    const hashed = around([[30, "wedge", "F"], [150, "hash", "Cl"], [270, "line", ""]]);
+    expect(read(hashed)).toMatchObject({ formula: "C2H4ClF", said: [] });
+    for (const width of [10, 11]) expect([width, read(hashed, thick(width, 6, 80, 10)).said.includes(BOLD_BAR)]).toEqual([width, true]);
+  });
+
+  it("1-chloro-1-fluoroethane, its chlorine on a hash, a thick curve of short pieces past its carbon: a piece in line with the hash's lines is none of them", () => {
+    const hashed = around([[30, "wedge", "F"], [150, "hash", "Cl"], [270, "line", ""]]);
+    const curve = [2, 3.4].map((far) => { const m = to(c, 330, far / BOND); return line(3, to(m, 60, 0.6 / BOND), to(m, 240, 0.6 / BOND)); });
+    for (const n of [1, 2]) expect([n, read({ ...hashed, paths: [...hashed.paths, ...curve.slice(0, n)] }).formula]).toEqual([n, "C2H4ClF"]);
+  });
+
+  it("isobutane and neopentane without a letter, a thick bar over them", () => {
     const butane = around([[30, "wedge", ""], [150, "wedge", ""], [270, "wedge", ""]]);
     for (const [width, from] of [[12, 2], [12, 6], [16, 12]] as const) expect([width, from, read(butane, thick(width, from, 80, 90)).formula]).toEqual([width, from, "C4H10"]);
     const neo = around([[0, "wedge", ""], [90, "wedge", ""], [180, "wedge", ""], [270, "line", ""]]);
     const small: At = [380, 300];
     const propane = line(0.6, small, to(small, 30, 0.5), to(to(small, 30, 0.5), -30, 0.5));
-    for (const width of [12, 16]) expect([width, read(neo, propane, thick(width, 0, 60, 45)).formula]).toEqual([width, "C8H20"]);
+    // (a bar from the neopentane's own middle is a fifth bond of it: it is left out and said, never read with the bar for the bond the bar covers)
+    for (const width of [12, 16]) {
+      const { formula, said } = read(neo, propane, thick(width, 0, 60, 45));
+      expect([width, formula, said.some((x) => x.startsWith("A structure of this figure was left out"))]).toEqual([width, "C3H8", true]);
+    }
   });
 
   it("1-chloro-1-fluoroethane with a bar beside each of its three bonds' far ends: one line's end at each, no joint", () => {
@@ -193,6 +222,17 @@ describe("a wedge with a thick line's end beside it is a bond", () => {
       const [r, s] = [to(q, 275, 2.5), to(p, 275, 2.5)];
       expect([width, read(chloro, line(width, p, q), line(width, q, r), line(width, r, s), line(width, s, p)).formula]).toEqual([width, "C2H4ClF"]);
     }
+  });
+
+  it("fluoroform beside propane, a bar at its carbon: no arrow with a fluorine's bond for its head, and a bond far too long said", () => {
+    const fluoroform = around([[0, "wedge", "F"], [120, "wedge", "F"], [240, "line", "F"]]);
+    const o: At = [420, 300];
+    const propane = line(0.6, o, to(o, 30), to(to(o, 30), -30));
+    expect(read(fluoroform, propane)).toMatchObject({ formula: "C4H9F3", said: [] });
+    // (on the carbon, five and a half bonds long: read as a bond of it, and said)
+    for (const width of [0.6, 1, 4]) expect(read(fluoroform, propane, thick(width, 0, 5.5 * BOND, 200))).toMatchObject({ formula: "C5H11F3", said: [LONG_OPEN] });
+    // (off it, as long as a bond and nearly as wide)
+    expect(read(fluoroform, propane, thick(12, 12, BOND, 200)).formula).toBe("C4H9F3");
   });
 
   it("aminomethanol and propane, each of their two wedges with a bar bent round its wide end: two lines end at both", () => {

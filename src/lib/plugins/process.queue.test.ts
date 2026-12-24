@@ -126,6 +126,21 @@ describe("a plugin's worker, its questions kept on the host", () => {
     expect(spawned()).toBe(1);
   });
 
+  it("asks a plugin whose search takes a share of its tries free of its own rules for torsions for half of them so in every search, and one that does not as it was", async () => {
+    const free = { ...pluginOf("own", { roles: ["checks", "conformers"], long: [] }), roleFree: ["conformers"] } as unknown as PythonPlugin;
+    const { chem } = await started(free);
+    outcome(chem.request("conformers", making));
+    await ticks();
+    answer("w1", { isomers: [] });
+    outcome(chem.request("analyse", { molblock: "M" }));
+    await ticks();
+    expect(sentTo("w1").map(({ id: _, ...q }) => q)).toEqual([{ op: "conformers", ...making, free: 0.5 }, { op: "analyse", molblock: "M" }]);
+    const plain = await started();
+    outcome(plain.chem.request("conformers", making));
+    await ticks();
+    expect(sentTo("w2").map(({ id: _, ...q }) => q)).toEqual([{ op: "conformers", ...making }]);
+  });
+
   it("ends only the worker on a question past its time: that question fails, and what waits goes to a worker started in its place", async () => {
     const { chem } = await started();
     const held = outcome(chem.request("analyse", { molblock: "A" }, 1_000));

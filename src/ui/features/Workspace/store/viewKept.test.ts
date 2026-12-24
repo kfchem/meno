@@ -175,6 +175,13 @@ describe("which entry a result is seen as (viewKept)", () => {
     expect(viewKept([molecule(["O", "H", "H"], [0, 0, 0, 0, 0.96, 0, 0.9, -0.3, 0])], [e], turnOf)).toEqual([undefined]);
   });
 
+  it("takes one whose atoms a step only listed in another order, each where it was", () => {
+    const e = entry(["O", "H", "H"], [0, 0, 0, 0, 0.96, 0, 0.9, -0.3, 0]);
+    expect(viewKept([molecule(["H", "O", "H"], [0.9, -0.3, 0, 0, 0, 0, 0, 0.96, 0])], [e], turnOf)).toEqual([turn]);
+    // (the middle of them where it was, two atoms' places exchanged: moved)
+    expect(viewKept([molecule(["H", "H", "O"], [0.9, -0.3, 0, 0, 0, 0, 0, 0.96, 0])], [e], turnOf)).toEqual([undefined]);
+  });
+
   it("asks a molecule of several frames by its last", () => {
     const e = entry(["O", "H"], [0, 0, 0, 0, 0.96, 0]);
     expect(viewKept([molecule(["O", "H"], [9, 9, 9, 9, 9, 9], [[9, 9, 9, 9, 9, 9], [0, 0, 0, 0, 0.96, 0]])], [e], turnOf)).toEqual([turn]);

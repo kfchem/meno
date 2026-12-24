@@ -203,7 +203,8 @@ export function mapsOfOwnArrows(drawn: Drawn): Drawn {
   const sidesRead = new Map<number, number[][][]>();
   const takenBy = (a: Mapped): [Taken, Taken] => {
     if (!sidesRead.has(a.id)) {
-      const { reactants, products } = reactionOf(model, a, pluses);
+      // (read by itself, as the Meno that made the map read it: it knew nothing of the page's other arrows)
+      const { reactants, products } = reactionOf(model, a, pluses, [a]);
       // (each by its bonds: two lying within a bond of one another are read as one compound's, and here may be a structure and its copy)
       sidesRead.set(a.id, [reactants, products].map((side) => side.flatMap((ids) => bonded(ids, model))));
     }

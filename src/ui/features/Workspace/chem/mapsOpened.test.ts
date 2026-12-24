@@ -35,12 +35,12 @@ function opened(saved: unknown) {
   return { e, d, maps, in3d, left: value!.leftOut?.copiedMap ?? left.copiedMap ?? 0 };
 }
 /** `text` as saved in the form before a page said that each arrow's map is its own, or in an earlier one. */
-const inForm = (text: string, version = 6) => JSON.stringify({ ...JSON.parse(text), version });
+const inForm = (text: string, version = 7) => JSON.stringify({ ...JSON.parse(text), version });
 /** Each arrow's map's atoms, and those of the structures the arrow takes. */
 const itsOwn = (d: WorkspaceDocument) =>
   d.arrows.every((a) => {
     if (!a.atomMap) return true;
-    const { reactants, products } = reactionOf(d.model, a, d.pluses);
+    const { reactants, products } = reactionOf(d.model, a, d.pluses, [a]);
     const taken = new Set([...reactants, ...products].flat());
     return [...mapAtoms(a.atomMap)].every((id) => taken.has(id));
   });
@@ -559,7 +559,7 @@ describe("a page and a copy saved in this form, each arrow's map its own", () =>
   });
 
   it("the same picture saved before: a copy's arrow with the first's map is given its own, and maps that are each arrow's own stay", () => {
-    for (const version of [5, 6])
+    for (const version of [5, 6, 7])
       for (const steps of [1, 2])
         for (const by of BY) {
           const e = near(steps, by);
@@ -581,7 +581,7 @@ describe("a page and a copy saved in this form, each arrow's map its own", () =>
       const read = readRecord(text)!;
       expect([read.leftOut, read.arrows!.map((a) => a.atomMap)], String(by)).toEqual([undefined, mapsOf(e.now())]);
       expect(JSON.parse(recordText(read))).toEqual(JSON.parse(text));
-      for (const version of [3, 4]) {
+      for (const version of [3, 4, 5]) {
         const old = JSON.parse(inForm(text, version)) as Saved;
         old.arrows[1].atomMap = old.arrows[0].atomMap;
         const back = readRecord(JSON.stringify(old))!;
@@ -601,7 +601,7 @@ describe("a page and a copy saved in this form, each arrow's map its own", () =>
       expect(saved).not.toMatch(/earlier/i);
       expect(JSON.parse(saved).version).toBe(currentForm(kind));
     }
-    expect(Object.keys(readRecord(inForm(record, 4))!)).not.toContain("mapsOfEarlierForm");
+    expect(Object.keys(readRecord(inForm(record, 5))!)).not.toContain("mapsOfEarlierForm");
     expect(Object.keys(readWorkspace(inForm(text))!)).not.toContain("mapsOfEarlierForm");
   });
 });

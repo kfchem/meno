@@ -221,4 +221,19 @@ describe("a mapped reaction pasted has the map of the copy", () => {
     const old = mapRelinked({ ...held, drawnAs: "another" }, page, put, (id) => moved.get(id))!;
     expect(mapStanding({ atomMap: old }, put)).toBe("changed");
   });
+
+  it("what it was made without, and with a doubt, is the copy's own: a structure not copied is none of it", () => {
+    const { d } = mapped();
+    const map = d.arrows[0].atomMap!;
+    const [reactant, product] = [map.reactant, map.product].map((side) => side.drawnFrom as number[]);
+    const all = new Map([...reactant, ...product, 9500].map((id) => [id, id + 500]));
+    const put = { atoms: d.model.atoms.map((a) => ({ ...a, id: a.id + 500 })), bonds: d.model.bonds.map((b) => ({ ...b, a: b.a + 500, b: b.b + 500 })) };
+    const copied = mapRelinked({ ...map, left: [9500, 9600], doubted: reactant }, d.model, put, (id) => all.get(id))!;
+    expect([copied.left, copied.doubted]).toEqual([[10000], reactant.map((id) => id + 500)]);
+    const sides = { reactants: [copied.doubted!], products: [product.map((id) => id + 500)] };
+    expect(mapStanding({ atomMap: copied }, put, sides)).toBe("ready");
+    expect(mapStanding({ atomMap: { ...copied, doubted: reactant } }, put, sides)).toBe("changed");
+    const none = mapRelinked({ ...map, left: [9600] }, d.model, put, (id) => all.get(id))!;
+    expect("left" in none || "doubted" in none).toBe(false);
+  });
 });

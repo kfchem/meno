@@ -157,8 +157,8 @@ describe("an atom's number stands at the end of its label, and a number left out
     expect(read([["N", 10, 0], count("2", 0.5)], stubborn)).toBe("N2");
     expect(read([["NH", 10, 0], count("4", 0.5), ["Cl", 10, 0]], stubborn)).toBe("NH4Cl");
     expect(read([["MePPh", 10, 0], count("3", 0.5), ["Br", 10, 0]], stubborn)).toBe("MePPh3Br");
-    expect(read([["O", 10, 0], ["13", 7.7, 4], ["CH", 10, 0], count("3", 0.5)], stubborn)).toBe("O13CH3");
-    expect(read([["H", 10, 0], count("3", 0.5), ["13", 7.7, 4], ["C", 10, 0]], stubborn)).toBe("H313C");
+    expect(read([["O", 10, 0], ["13", 7.7, 4], ["CH", 10, 0], count("3", 0.5)], stubborn)).toBe("O\u00b9\u00b3CH3");
+    expect(read([["H", 10, 0], count("3", 0.5), ["13", 7.7, 4], ["C", 10, 0]], stubborn)).toBe("H3\u00b9\u00b3C");
   });
 
   it("is judged one run at a time: CO2Me with a level 7 after it is CO2Me", () => {
@@ -256,7 +256,8 @@ describe("a number beside an atom's label (the small atom numbers of a drawing)"
 
   it("ends its run at a digit set low - a count - and keeps a number with a letter of the label after it: a mass number", () => {
     expect(read([["O", 10, 0], ["1", 6, 4], ["4", 6, -2.5]])).toBe("O4");
-    expect(read([["C", 10, 0], ["1", 6, 4], ["Me", 10, 0]])).toBe("C1Me");
+    // (set high still: run into the letters it would be a count)
+    expect(read([["C", 10, 0], ["1", 6, 4], ["Me", 10, 0]])).toBe("C\u00b9Me");
   });
 
   it("leaves what a label's own numbers are: a charge's digits, a mass number, a count set low", () => {

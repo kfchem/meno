@@ -84,11 +84,13 @@ export function inPerspective(part: Model): boolean {
   return facts.ringSystems.some((sys) => isCage(rings, sys) || cageCore(rings, sys) != null);
 }
 
-/** Whether a drawing shows a ring system in perspective: an atom with a depth, or a ring read as drawn so with none. */
-function drawnInDepth(part: Model): boolean {
-  if (part.atoms.some((a) => a.z != null)) return true;
+/** Whether a drawing shows a ring system in perspective (`atomsInDepth`). */
+const drawnInDepth = (part: Model): boolean => atomsInDepth(part).size > 0;
+
+/** The atoms, by id, of what a drawing shows in perspective: each with a depth, and each of a ring read as drawn so with none. */
+export function atomsInDepth(part: Model): Set<number> {
   const drawing = drawingOf(part);
-  return recognisedSaid(drawing.atoms, drawing.bonds, cageViews).size > 0;
+  return new Set([...part.atoms.filter((a) => a.z != null).map((a) => a.id), ...[...recognisedSaid(drawing.atoms, drawing.bonds, cageViews).keys()].map((i) => part.atoms[i].id)]);
 }
 
 /**
@@ -208,7 +210,7 @@ export function relayoutTurned(part: Model, change: Relayout, angle: number): Re
       const g = given.get(id);
       if (g) return turn(g);
       const a = was.get(id)!;
-      return { id, ...turnedPoint(p, about, angle), ...(a.z != null ? { z: a.z } : {}), ...(a.stereoCentre ? { stereoCentre: true } : {}), ...(a.reads ? { reads: a.reads } : {}) };
+      return { id, ...turnedPoint(p, about, angle), ...(a.z != null ? { z: a.z } : {}), ...(a.stereoCentre != null ? { stereoCentre: a.stereoCentre } : {}), ...(a.reads ? { reads: a.reads } : {}) };
     }),
     ...(change.added ? { added: change.added.map(turn) } : {}),
     ...(change.eta ? { eta: change.eta.map(turn) } : {}),

@@ -258,14 +258,14 @@ describe("the converter of a mapped arrow to one with its own map", () => {
   // (a double bond with the configuration it keeps and its label, in a structure no map is of, on the page of a mapped arrow)
   const saved = {
     format: WORKSPACE,
-    version: 6,
+    version: 7,
     atoms: [{ id: 1, el: "C", x: 0, y: 0, map: 1 }, { id: 2, el: "C", x: 9, y: 0 }, { id: 3, el: "C", x: 10, y: 1, label: "R" }, { id: 4, el: "C", x: 11, y: 0 }, { id: 5, el: "C", x: 12, y: 1 }],
     bonds: [{ id: 6, a: 2, b: 3, order: 1 }, { id: 7, a: 3, b: 4, order: 2, config: { set: { refs: [2, 5], cis: false } } }, { id: 8, a: 4, b: 5, order: 1 }],
     arrows: [null, 7, { id: 1, x: 0, y: 0 }, { id: 2, atomMap: { maps: [] } }],
   };
 
   it("marks a page and a copy that have one for the page to go through, and touches nothing else", () => {
-    for (const [kind, version] of [[WORKSPACE, 6], [RECORD, 4]] as const) {
+    for (const [kind, version] of [[WORKSPACE, 7], [RECORD, 5]] as const) {
       const given = { ...saved, format: kind, version };
       const before = structuredClone(given);
       expect(converted(given, kind)).toEqual({ ...before, version: currentForm(kind), mapsOfEarlierForm: true });

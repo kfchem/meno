@@ -100,6 +100,21 @@ describe("a Haworth ring read from a figure", () => {
     }
   });
 
+  it("has a front that is no bar beside the structure: thick, and longer than the bonds of the molecule beside it, nothing of it is doubted", () => {
+    // (beside it a chain of six, its bonds of 14.4, 9 or 7 points: the front of the ring is up to three of them long)
+    const chain = (l: number): FigurePath => ({ fill: null, stroke: "#000000ff", width: 0.6, d: [0, 1, 2, 3, 4, 5].map((i): PathStep => [i ? "L" : "M", 300 + i * l * Math.cos(Math.PI / 6), i % 2 ? 200 - l / 2 : 200]) });
+    for (const drawn of [glucose(true), furanose()])
+      for (const wide of [2, 3])
+        for (const l of [0, 14.4, 9, 7]) {
+          const m = read(page(drawn, { paths: l ? [chain(l)] : [], letters: [] }, wide));
+          expect([wide, l, m.bonds.filter((b) => b.display === "bold").length, m.bonds.filter((b) => b.unsure).length]).toEqual([wide, l, 1, 0]);
+        }
+    // (a line as thick across a molecule with no such ring is doubted still)
+    const bar: FigurePath = { fill: null, stroke: "#000000ff", width: 3, d: [["M", 300, 200], ["L", 300, 225]] };
+    const m = read({ paths: [chain(14.4), bar], letters: [], pictures: [] });
+    expect(m.bonds.filter((b) => b.unsure)).toHaveLength(1);
+  });
+
   it("leaves another molecule of the figure to be made regular", () => {
     // (beside it, a chain of four with corners of 100 degrees)
     const at = (i: number): [number, number] => [300 + i * 11, i % 2 ? 190.8 : 200];
