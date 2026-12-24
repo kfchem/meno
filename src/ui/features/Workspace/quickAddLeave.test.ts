@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { askKeys } from "../../layouts/asking";
-import { quickAddLeaves, typedIntoQuickAdd } from "./quickAddLeave";
+import { quickAddLeaves, typedIntoQuickAdd, openingOf } from "./quickAddLeave";
 import { afterAdded, chemistryLine, chemistryStep, readSmiles } from "./quickAddSmiles";
 import { addOffered } from "./offerSteps";
 import { NoPlugin } from "../../../lib/roles/worker";
@@ -82,7 +82,7 @@ describe("a SMILES typed in Quick Add that no plugin here reads", () => {
       if (!added) throw new NoPlugin("smiles");
     });
     const first = await readSmiles("CCO", onSmiles, "Sketchkit");
-    expect(first).toEqual({ error: "Needs a plugin: Structures from SMILES, and SMILES from structures.", needs: "smiles" });
+    expect(first).toEqual({ error: "Needs a plugin: Structures from SMILES Meno cannot lay out.", needs: "smiles" });
     // (the offer's Add: got and set up, then done - Quick Add reads what was typed again: QuickAdd's RoleOffer `done`)
     let again: Awaited<ReturnType<typeof readSmiles>> | undefined;
     const entry = { id: "sketchkit", name: "Sketchkit" } as CatalogueEntry;
@@ -173,5 +173,16 @@ describe("one phrase for where chemistry's set-up stands", () => {
     const setting = { state: "setting-up" as const, plugin: "P", id: "p" };
     expect(`${chemistryStep(setting, 0.42)}.`).toBe(firstSetUpSaid("files", "P", 0.42));
     expect(`${chemistryStep(setting, undefined)}.`).toBe(firstSetUpSaid("environment", "P"));
+  });
+});
+
+describe("an opening of Quick Add", () => {
+  it("is its own at each asking, at one place too, and the same while it is that asking", () => {
+    const at = { x: 10, y: 20 };
+    const first = { ...at };
+    const again = { ...at };
+    const n = openingOf(first);
+    expect(openingOf(first)).toBe(n);
+    expect(openingOf(again)).not.toBe(n);
   });
 });

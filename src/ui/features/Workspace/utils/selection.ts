@@ -10,6 +10,7 @@
  */
 import { turnedOverCrossings, type TurnedMarks } from "../chem/crossings";
 import { wedgesExchanged, type WedgeChange } from "../chem/drawing";
+import { pickedSidesTurnedOver } from "../chem/pickedSides";
 import type { MarkAt, Model, Sel } from "../store/types";
 import type { MarksAt } from "../document";
 import { ELEMENTS } from "../../../../lib/chem/elements";
@@ -361,12 +362,16 @@ export function turnedOverArrows(
   }));
 }
 
+/** What a turn over changes of a bond: its wedge, the bonds it passes behind, and the side picked for a double bond's second line. */
+export type TurnedBond = WedgeChange & Partial<TurnedMarks> & { doubleMode?: "left" | "right" };
+
 /**
  * The selection turned over, left to right (about the upright line through
  * its middle) or top to bottom: what was in front of the page is now
  * behind it, so each wedge on it becomes hashes and each hashes a wedge, and
  * a depth changes sign - the same molecule, seen from its other side, not
- * its mirror image. About `about`, where given: the middle of all that is
+ * its mirror image. The second line of a double bond on a side the chemist
+ * picked stays beside the same groups. About `about`, where given: the middle of all that is
  * turned over with it.
  */
 export function turnedOver(
@@ -374,7 +379,7 @@ export function turnedOver(
   atoms: ReadonlySet<number>,
   axis: "vertical" | "horizontal",
   about?: Pt,
-): { atoms: { id: number; x: number; y: number; z?: number }[]; bonds: (WedgeChange & Partial<TurnedMarks>)[] } {
+): { atoms: { id: number; x: number; y: number; z?: number }[]; bonds: TurnedBond[] } {
   const mid = about ?? middleOf(model, atoms);
   if (!mid) return { atoms: [], bonds: [] };
   const moved = model.atoms
@@ -389,7 +394,9 @@ export function turnedOver(
   const wedges = wedgesExchanged(model, new Set(model.bonds.filter((b) => atoms.has(b.a) && atoms.has(b.b)).map((b) => b.id)));
   // (and where two of them cross, the one behind is in front now, as a depth would turn: chem/crossings)
   const exchanged = turnedOverCrossings(model, atoms);
-  const byId = new Map<number, WedgeChange & Partial<TurnedMarks>>(wedges.map((b) => [b.id, b]));
+  const byId = new Map<number, TurnedBond>(wedges.map((b) => [b.id, b]));
   for (const c of exchanged) byId.set(c.id, { ...byId.get(c.id), ...c });
+  // (and the side picked for a double bond's second line, beside the same groups: chem/pickedSides)
+  for (const c of pickedSidesTurnedOver(model, new Map(moved.map((a) => [a.id, a])))) byId.set(c.id, { ...byId.get(c.id), ...c });
   return { atoms: moved, bonds: [...byId.values()] };
 }

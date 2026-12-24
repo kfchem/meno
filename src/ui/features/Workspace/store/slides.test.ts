@@ -101,6 +101,34 @@ describe("slides on the page", () => {
     expect([...state().selShapes]).toEqual([inside]);
   });
 
+  it("select the catalytic cycles whose whole circle is on them, and the conversations whose cards are, with the slide - on a print frame too", () => {
+    for (const paper of [undefined, { size: "a4" as const }]) {
+      const { state } = editor();
+      const slide = state().addSlide({ x: 0, y: 0, w: 320, h: 180, ...(paper ? { paper } : {}) })!;
+      const on = state().addCycle({ x: -80, y: 0, r: 20 })!;
+      // (one reaching past the slide's edge, and one off it: left)
+      state().addCycle({ x: -150, y: 0, r: 20 });
+      state().addCycle({ x: 400, y: 0, r: 20 });
+      // (each put down in free room, then dragged to where it is to lie)
+      const talkAt = (x0: number) => {
+        const id = state().addConversation({ x0, y0: -60, x1: x0 + 120, y1: 60 })!;
+        const c = state().conversations.find((x) => x.id === id)!;
+        state().moveConversation(id, x0 - c.x0, -60 - c.y0);
+        return id;
+      };
+      const talk = talkAt(20);
+      // (its frame reaching on to the slide, its card off it: left)
+      talkAt(150);
+      expect(state().cycles).toHaveLength(3);
+      expect(state().conversations).toHaveLength(2);
+      state().selectAll();
+      state().selectOnSlide(slide);
+      expect([...state().selCycles]).toEqual([on]);
+      expect([...state().selConversations]).toEqual([talk]);
+      expect([...state().selSlides]).toEqual([slide]);
+    }
+  });
+
   it("are copied and pasted, last in the talk, selected - in Meno's own record alone", () => {
     const { state } = editor();
     state().addSlide({ x: 0, y: 0, ...WIDE });

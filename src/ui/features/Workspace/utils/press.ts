@@ -116,6 +116,11 @@ const AFTER_PRESS = ["mousedown", "pointerup", "mouseup", "click", "auxclick", "
 export function swallowPress(down: Event, on: EventTarget = window, most = 10_000): void {
   down.stopPropagation();
   down.preventDefault();
+  swallowRelease(on, most);
+}
+
+/** What is still to come of a press held - its release, and the click or the menu that come of it - swallowed, as `swallowPress` does: a drag let go of by Escape, its button still down. */
+export function swallowRelease(on: EventTarget = window, most = 10_000): void {
   const stop = (e: Event) => {
     e.stopPropagation();
     e.preventDefault();

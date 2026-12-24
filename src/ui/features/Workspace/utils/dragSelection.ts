@@ -10,6 +10,7 @@ import { styleOf } from "../../../../lib/chem/style";
 import { carriedByCycle, cycleThings, snapToCycles } from "./cycles";
 import { atomsTaken } from "./selection";
 import { partTaken } from "./partTaken";
+import { freeSelected } from "./orbitals";
 import { MOV_PX } from "../constants";
 import { marksMoved, marksShown } from "./markPlaces";
 import { copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts";
@@ -44,7 +45,9 @@ export const PUT_BACK_MS = DURATION.move * 1000;
  * all of it back where it was, as if it had not been dragged (the
  * maintainer, 2026-10-12). `toWorld` takes a point of the screen to the
  * page; `done` is told when the button comes up, and whether it moved (one
- * let go of by Escape did: it was no click).
+ * let go of by Escape did: it was no click). Nothing moves until the pointer
+ * has gone a click's wobble (`MOV_PX`) from the press: a hand that shook as
+ * it held still, or clicked, leaves all of it where it was, and no undo step.
  *
  * The keys count all the while (docs/EDITOR-2D.md, *Selecting*). The copy
  * key - Option, Ctrl elsewhere - pressed once the pointer has gone a click's
@@ -177,10 +180,12 @@ export function dragSelection(
   /** Whether the keys `k` turn it - into a copy, or back into the move. */
   const turns = (k: Held) => copies && copiesOnDrag(k, mac) !== copying();
   const onMove = (ev: PointerEvent) => {
-    last = toWorld(ev.clientX, ev.clientY);
     keys = ev;
+    // (a hand held all but still - after a long press, say - drags nothing: no move, and no step, until it goes as far as a drag begins)
+    if (!wobbled && !past(ev)) return;
+    last = toWorld(ev.clientX, ev.clientY);
     // (the copy key held as the pointer first goes past the wobble: turned there; after, by the key itself)
-    if (!wobbled && past(ev)) {
+    if (!wobbled) {
       wobbled = true;
       if (turns(ev)) return turn(!copying());
     }
@@ -281,7 +286,7 @@ type Leave = { arrows: Set<number>; pluses: Set<number>; captions: Set<number>; 
  * What a move of the selection of `st` carries - the atoms
  * selected (a bond's two with it), the arrows, "+" signs and words among them,
  * the molecules in 3D, pictures, texts' sheets, PDFs - or a page of one spread, alone - slides, shapes, writing
- * by hand, catalytic cycles with what lies on them, a workflow's sets with
+ * by hand, orbitals free on the page, catalytic cycles with what lies on them, a workflow's sets with
  * what they hold, and steps, and conversations by their cards (their frames,
  * not what lies inside) - and where all of it is, (dx, dy) from where it was
  * then (`at`): the atoms, and the rest (document `placeMarks`). `leave`: the
@@ -327,6 +332,7 @@ export function selectionCarried(st: EditorState, leave?: Leave, views3d: readon
   const slides = st.slides.filter((s) => st.selSlides.has(s.id)).map((s) => ({ id: s.id, x: s.x, y: s.y }));
   const shapes = st.shapes.filter((s) => st.selShapes.has(s.id));
   const inks = st.inks.filter((k) => st.selInks.has(k.id));
+  const orbitals = freeSelected(st);
   // (conversations selected by their cards: each frame with its card, what lies inside left where it is - as its tab drags it)
   const conversations = st.conversations.filter((c) => st.selConversations.has(c.id) && !c.wholePage);
   const at = (dx: number, dy: number): { atoms: { id: number; x: number; y: number }[]; marks: MarkPlaces } => {
@@ -347,6 +353,7 @@ export function selectionCarried(st: EditorState, leave?: Leave, views3d: readon
         pdfPages: pdfPages.map((q) => ({ ...q, x: q.x + dx, y: q.y + dy })),
         slides: slides.map(by),
         shapes: shapes.map((s) => shapePlace(s, { x: dx, y: dy })),
+        orbitals: orbitals.map((r) => ({ id: r.id, x: r.at.x + dx, y: r.at.y + dy })),
         inks: inks.map((k) => ({ id: k.id, strokes: k.strokes.map((s) => strokeMoved(s, { x: dx, y: dy })) })),
         cycles: cycles.map((c) => ({ id: c.id, x: c.x + dx, y: c.y + dy })),
         conversations: conversations.map((c) => ({ id: c.id, x0: c.x0 + dx, y0: c.y0 + dy, x1: c.x1 + dx, y1: c.y1 + dy })),

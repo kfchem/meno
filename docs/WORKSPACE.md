@@ -53,8 +53,9 @@ hold both.
 - **3D coordinates.** Nothing makes them from a drawing: the chemistry
   worker gives 2D coordinates only. A MOL or SDF file's z is dropped as it
   opens in 2D, and only XYZ files reach the 3D viewer.
-- **Graphics contexts.** Every canvas is one, and Meno keeps 16 live at
-  most (`lib/core/limits.ts`). A workspace is one canvas.
+- **Graphics contexts.** All workspaces are drawn with one renderer, on one
+  canvas that goes to the workspace in front (docs/ARCHITECTURE.md); 16
+  workspaces are open at most (`lib/core/limits.ts`).
 
 The 3D viewer is simple enough that the canvas gets its own 3D layers,
 built the way the 2D layers are, rather than the viewer moved in as it is.
@@ -523,8 +524,8 @@ Taken on 2026-10-07:
   - the column slides open and shut as the panels beside the canvas do,
     and is as wide as its left edge is dragged;
   - since 2026-10-09 it lies over the canvas's right side, the view
-    following it, and the PDFs read there are named among its texts
-    (docs/PDF.md, step 2).
+    moving with it and what was seen whole kept whole, and the PDFs read
+    there are named among its texts (docs/PDF.md, step 2).
   - **it fills the workspace** (the maintainer, 2026-10-17): *Fill the
     workspace*, the column's button beside *Hide texts*, or Ctrl/Cmd+Shift+F,
     has the PDF or text it shows cover the whole canvas, easing out to it as
@@ -533,6 +534,13 @@ Taken on 2026-10-07:
     closed) eases it back to the width it had. It is the tab's while it is
     open, not saved; hiding the column ends it, and another PDF or text
     shown in it keeps it.
+  - **it is searched** as a PDF read there is: Ctrl/Cmd+F while the column
+    has the keys opens the same field over the text's top (the words
+    selected in it already there), with the same keys and count. A
+    Markdown text read formatted is searched as it reads, its source where
+    that is shown; case does not count, and a space finds a line's end as
+    well. The places are marked on the text, the one gone to more strongly,
+    and found again as the text changes. Esc closes it.
   The small previews on the page, decided on 2026-10-04, are made: each
   text has a sheet on the page with its first lines and its name under it,
   coming as an icon (docs/PDF.md, *A text*).
@@ -2104,7 +2112,8 @@ space-filling side by side is better science than either alone.
 - **Settings' page** (the maintainer, 2026-10-15). At the top, two slots,
   Primary and Secondary, each with its molecule drawn live and turnable;
   below them every other style, built in and the user's own, each with a
-  still picture (drawn once, a frame apart, all with one renderer). A
+  still picture (drawn once, a frame apart; the slots, the stills, the
+  preview and every copied picture are drawn with one renderer). A
   style dragged onto a slot
   takes it, the one there going back to the list; one slot's dragged onto
   the other, the two change places - the card following the pointer, and
@@ -2192,9 +2201,9 @@ space-filling side by side is better science than either alone.
   close.
 - **Shaders made ready.** The shaders a molecule in 3D is drawn with are
   made as the page starts, once it is idle, not when the first molecule is
-  put on it (components/WarmShaders3D): a molecule of no account, unseen
-  and far off the page, drawn in the workspace's style, is compiled in the
-  background once its colours are given, and again as the style changes.
+  put on it (components/WarmShaders3D): a molecule of no account, made in
+  the workspace's style and off the page, is compiled in the background
+  once its colours are given, and again as the style changes.
   It stands under the page's own lights, which are there with no molecule
   in 3D on the page as well, and is compiled once a frame of the page's
   has run with it: a shader is made for the lights it is lit by and for
@@ -2209,7 +2218,7 @@ space-filling side by side is better science than either alone.
   gives them its own (components/instances `whiteInstances`) - a shader is
   made for whether an instanced mesh has colours of its own, and they came
   only with the first drawing - and what comes only with a drawing, a
-  label and a plain disc, is made unseen and far off the page. The label
+  label and a plain disc, is made off the page too. The label
   is set as soon as the page has drawn its first frame, in the page's
   typeface and as its labels are, with every letter a label is written in -
   each letter of the element symbols, the digits, the charges' signs and a
@@ -2219,6 +2228,14 @@ space-filling side by side is better science than either alone.
   a start finds its letters made and is drawn with them from its first
   frame, as every later one is. The label and the disc are compiled once
   the page is idle and the letters are set, again as the typeface changes.
+  What is kept only for its shaders is no part of the page
+  (components/OffPage): it stands in a group that is not in the page's
+  scene, so it is never drawn, and in a layer whose pointer events are off,
+  so nothing the pointer does is asked of it. Unseen and far off is not
+  enough: the pointer's events ask what is not visible too, and a molecule
+  in 3D is found by its own place on the page, not by where it is put.
+  OffPage alone compiles what is kept so, and a test puts every one of them
+  under the pointer (offPage.test.tsx).
 - **Pictures as the canvas.** A copied or exported picture of a molecule
   in 3D draws its style's colours, lines and depth fade as the canvas
   does - its lines in proportion to the molecule at any size, being in
@@ -2574,7 +2591,43 @@ reading in Meno is.
   atom. Ball and stick and Glossy draw ribbons;
   Space-filling every atom, so a double-click goes from the fold to the
   protein's surface and its pockets, and back. Going over, the ribbon
-  shrinks to its line as the atoms grow, and back.
+  shrinks to its line as the atoms grow, and back. That is what an entry
+  opens with; what is seen of it is then chosen, below.
+- **Two layers.** The ribbon is only drawn: a layer over the atoms, in
+  whatever look they are in. The atoms stay what is selected, measured,
+  copied and saved, whether they are drawn or their ribbon stands for them.
+  Each layer is shown or hidden whatever the other is (`chainLayers`), so a
+  ribbon runs through balls and sticks, sticks alone or space-filling
+  atoms, and a chain is a ribbon beside one that is atoms.
+  - *How it is chosen.* On the entry's own menu, *Ribbon* - *Shown* or
+    *Hidden* - and *Atoms* - *Near what is bound* (the residues within 4.5 Å
+    of a ligand or an ion; offered where there are any), *Shown* (every one,
+    water too) or *Hidden* (only what is bound is left). On the menu of the
+    atoms selected, the same of what they are of, by name: *Atoms of
+    PHE 117*, or of *3 residues*, and, where the entry has more than one
+    chain, *Atoms of chain A* and *Ribbon of chain A*. Each is a row whose
+    choices open in place; none is ticked where some are otherwise than
+    the rest (utils/chainRows).
+  - *What takes the place of what.* A choice made of the entry replaces
+    those made of its chains and residues, one made of a chain those of its
+    residues' atoms. Ribbon and atoms never replace each other - but the
+    last thing left to see, hidden, brings up the other, so an entry is
+    never nothing. Each is one step to undo, for all the molecules
+    selected, and what it shows or hides grows in or shrinks away.
+  - *A residue shown under a ribbon* is drawn from its alpha carbon
+    outward, a proline with the nitrogen its ring closes on, and the ribbon
+    goes through that alpha carbon, so that the side chain stands on it.
+    The curve passes within its control points, so for those residues they
+    are moved out by as much as brings it to the atom (`controls`, one
+    tridiagonal solve a run); the rest of it stays smooth. The residues an
+    entry opens with, near what is bound, are drawn as they were, their
+    ribbon beside the alpha carbon. Where the ribbon is hidden, a residue
+    is drawn whole; a nucleotide always is.
+  - *In each look its own.* What is chosen is of the look the molecule is
+    in, and a double-click goes to the other as it was left
+    (`Molecule3D.chainsDrawn`, docs/FILE-IO.md). What comes to the same as
+    the look has is not kept, so a later change of the style still reaches
+    it.
 - **Water.** Water is a residue named HOH or DOD, as the wwPDB's Chemical
   Component Dictionary names water and heavy water - or one named as a
   molecular dynamics program writes water in a PDB file, where its atoms
@@ -2600,9 +2653,15 @@ reading in Meno is.
   at, a residue says its name, number and chain. A click on a ribbon
   chooses the residue's backbone atom, which can be measured; a ball or a
   stick before the ribbon is taken itself, and one behind it is not
-  (*Under the pointer in 3D* below).
+  (*Under the pointer in 3D* below). A chosen atom the ribbon stands for is
+  lit on the ribbon, along its residue's stretch, as a ball is round its
+  edge; and a value measured to a backbone atom the ribbon goes along is
+  written as between two balls, on the page and in a picture. Of an atom
+  nothing shows - a side chain's, a water's - no mark is drawn; it is there
+  again with the atom.
 - **Pictures.** An exported picture draws the ribbons as the canvas does
-  (the bitmap); where there is no WebGL, as sticks along each ribbon.
+  (the bitmap), with the atoms shown with them; where there is no WebGL, as
+  sticks along each ribbon.
   NMR models and trajectories: the ribbon follows each frame.
 
 ## Under the pointer in 3D
@@ -2617,7 +2676,8 @@ thing another does not.
   each at the size and in the place it is drawn: the frame shown, turned,
   magnified, curved sticks along their curve. An atom that is not drawn - a
   chain's, under its ribbon; a water beside ribbons; a hydrogen left out -
-  takes nothing.
+  takes nothing. With a ribbon and atoms both shown, the nearer of the two
+  at that place is taken.
 - **What it is of.** A ball is its atom. A stick is its bond, except where
   a look draws sticks alone: there the joint its sticks make, as far along
   each as the atom's ball is wide, is the atom. A stick from a metal to a
@@ -3052,11 +3112,136 @@ formula). Pure logic in `utils/completeness.ts`, the requests in
     as the chemist chose them and sees them (the maintainer, 2026-11-25). One undo step. Not for a molecule with other frames (an NMR
     entry's models, a trajectory), which would be left without them; nor,
     yet, for a set of many in a workflow, which waits for the pH model.
-- **Not done: protonating a protein.** A chain's hydrogens depend on each
-  residue's protonation state - histidine's tautomer, the pH, what is
-  near - which is a calculation of its own, not a completion of the file.
-  Only ligands are given hydrogens; a plugin for proteins could come
-  later.
+- **A protein's hydrogens.** *Add hydrogens to chains…*, on a PDB entry's
+  menu and on that of an atom of its chains, where the chains have none
+  (`ChainHydrogensCard`, `chem/chainProtonation.ts`,
+  `lib/chem/chainHydrogens.ts`). Meno works out no protonation: it does not
+  know the pH, and does not guess what a residue's surroundings make of it.
+  The chemist chooses, kind of residue by kind of residue, and only then
+  are the hydrogens put. Nothing is run and nothing leaves Meno.
+  - **What is asked.** A row for each kind the entry has, with how many of
+    it there are and how they stand; pressed, it opens in place to the ways
+    that kind can be, and *One by one* shows its residues under it, each a
+    row of its own. Aspartic and glutamic acid, lysine and arginine stand
+    charged, a cysteine as its thiol, a chain's start and its end charged;
+    any of them can be chosen otherwise. A histidine stands no way: H on
+    Nδ, on Nε or on both is chosen, for all of them or one by one, and *Add
+    hydrogens* waits for it. The residues of the row under the pointer are
+    lit on the molecule; the card stands at the canvas's side, so that they
+    are seen. Under the rows are the hydrogens and the charge that the
+    choice gives.
+  - **What is not asked, as the bonds say it.** Two cysteines bonded by
+    their sulfurs have no hydrogen on them. A bond to a metal is made by a
+    lone pair and takes no hydrogen's place: a cysteine on a metal is its
+    thiolate and a carboxylate stays one, a histidine on a metal has its
+    hydrogen on its other nitrogen, and one between two metals has none and
+    is charged 1−; a lysine or a chain's start on a metal is an amine. An
+    OH on a metal is asked, as either is found: a serine's and a
+    threonine's stand with their hydrogen, a tyrosine's without. An atom
+    bonded to another residue beside the chain - a sugar's asparagine, a
+    lysine's amide - has one hydrogen fewer, and the card names both
+    residues of the pair. Water is bonded to no residue, however near the
+    entry has it; a bond to it in a molecule opened before Meno knew that
+    goes as the hydrogens are put.
+  - **A chain's ends.** A chain's first residue is its start, and is asked,
+    unless the entry says that its chain has residues before it that are
+    not there (`lib/chem/chainEnds.ts`). The chain's sequence (SEQRES) says
+    so first: where the first residues with atoms, as far as their numbers
+    run on, stand in one place of it alone, they are the chain's start if
+    that is its beginning and are not if it is further on, whatever their
+    numbers - a protein made of two has the numbers of each. Else the list
+    of residues not located (REMARK 465) does, by number: one of the chain
+    before the first with atoms, or none. Residues of one number are told
+    apart by a letter, which may go up along the chain or down (1C, 1B, 1A,
+    1): as two of them stand in the chain, or else in the list. An end cut
+    so is left as one (below), and so is a last nucleotide's. An entry that
+    has neither record, or whose chain is not its sequence, does not say;
+    nor does one whose list has a residue of the first one's number where
+    no two show which way the letters go; and neither does a workspace
+    saved before Meno kept it: the first
+    residue is asked as a start all the same, and the card says *Not known
+    whether this is the chain's start*, by name, so that a cut one can be
+    chosen neutral; likewise a nucleotide without its 5′ phosphate, and a
+    last nucleotide's end, each with its hydroxyl's hydrogen and nothing to
+    choose. A protein's end is
+    known by its last oxygen. A cap - an acetyl or a formyl on the first
+    nitrogen, an amide's NH2 or an N-methylamide on the last carbonyl (the
+    CCD's ACE, FOR, NH2 and NME) - is a residue of the chain it closes: it
+    has its own hydrogens, and the residue it is on is no end.
+  - **What is left as it is, and said.** Nothing of a residue is made up.
+    One with an atom missing is given no hydrogens, and the card names it
+    and the atom; so is a residue Meno has no table of (it knows the twenty
+    amino acids, selenomethionine, the nucleotides of DNA and RNA, and the
+    four caps, `lib/chem/chainResidues.ts`), two residues in one place, and
+    one whose atoms or bonds are not its kind's. The residues either side
+    of two in one place have all of theirs: whichever of the two is there,
+    each is bonded once. The nitrogen after a gap in a chain, or at a start
+    the entry says is none, and the carbon of an end whose last oxygen is
+    not in the entry, are given nothing where the next residue would be.
+    Whatever is odd about one residue, the others are given theirs: one
+    whose hydrogens cannot be worked out is left and named like these.
+    Water, ligands and ions are not touched: a ligand has its own card
+    (above). Atoms in two places are read in the first, as the whole entry
+    is.
+  - **What still has none.** While anything that should carry hydrogens has
+    none, the entry's mark says what (*3 residues, 2 cut chain ends, 58
+    waters without hydrogens*, `stillBareMark`), and it is still a skeleton
+    (below). Only what is certain to lack one is counted (`bareOf`), so that
+    an entry that came with its hydrogens is whole: a residue or a water
+    with none at all; a carbon that its residue's kind gives one, with
+    nothing in its place; a chain's end with neither a hydrogen nor a
+    neighbour, and no residue within 2.5 Å that its link, too long to be
+    found, would be to; an atom by itself that is no ion. An ion is not
+    counted, in whichever record a program writes it. A file may list its
+    hydrogens after all its other atoms: each is then the residue's whose
+    atom it is bonded to, or else the residue's that has its name and
+    number - and where one is bonded to nothing, nothing else is said of
+    that residue. An entry so refused that the card can do no more for can
+    be said to be whole by the chemist (*Complete without hydrogens*,
+    below).
+  - **Bonds.** An entry gives no bonds for its standard residues, and they
+    are found from distances. Where two atoms of a residue that are bonded
+    stand too far apart to be found so - in an old entry - the bond is
+    known all the same, as is one residue's to the next, up to 2.5 Å; it is
+    given with the hydrogens. With them too go the bonds' orders and the
+    atoms' charges, so that the chains no longer say their orders are
+    unknown (`chainOrders` *chosen*); the dictionary, asked afterwards,
+    leaves a residue so given as it was chosen.
+  - **Where a hydrogen stands** (`lib/chem/placeHydrogens.ts`). At the
+    length between the nuclei, by its atom's element and shape: C-H 1.09 Å,
+    on a flat carbon 1.08; N-H 1.01, on a flat nitrogen of a charged group
+    (a charged arginine's, a histidine's with both hydrogens) 1.02; O-H
+    0.97; S-H 1.34. They were checked against the ideal shapes the wwPDB's
+    Chemical Component Dictionary gives the twenty amino acids and nine
+    nucleotides of RNA and DNA. The median of each kind agrees to 0.01 Å,
+    but for a flat nitrogen of an uncharged group: most of the
+    dictionary's are near 0.97 Å and the others near 1.02, by the
+    component and not by its chemistry. Meno's is an amine's there, 1.01:
+    these hydrogens go on into calculations, and 0.97 is short for the
+    distance between the two nuclei.
+    An atom with two neighbours or three has its hydrogens in the
+    room they leave: opposite two in their plane, or a tetrahedron's angle
+    apart across them; of three, at one angle to all of them, on the side
+    the atom stands out to. So where an old entry has the three nearly in a
+    plane with their atom, the hydrogen stands at right angles to it, over
+    none of them, and turns there little by little as the atom flattens. An
+    amino acid's alpha carbon that stands out by less than a tenth of what
+    a tetrahedron's does has its hydrogen on the side that makes it L, as
+    its residue's name says; further out, the coordinates say. One at the
+    end of a chain has them at its own angle to the bond -
+    109.47°, 120° on a flat atom, 96.5° on a sulfur - and staggered. A
+    hydroxyl's, a thiol's and an uncharged amine's could stand in more than
+    one staggered place: the one with the most room is taken, the first of
+    them where all have it. They are not turned towards what they could
+    hydrogen-bond to. No atom of the entry is moved, so where two stand too
+    near each other their hydrogens do as well: an optimisation moves them.
+  - **Named as entries name them**, by the CCD's names: the two hydrogens
+    of a CH2 are told apart by the rule of IUPAC and IUB (1970) - a side
+    chain's HB2 is the one next clockwise after CG, looking from CA to CB.
+    One undo step. The entry is drawn about the middle of its atoms, which
+    its hydrogens move: its place on the page is set for it, so that what
+    was there is seen where it was. Not for an entry with more than one
+    frame, nor for one whose chains have a hydrogen.
 - **From the Chemical Component Dictionary** (the maintainer's ruling,
   2026-10-11: asked for, from the menu, not on opening; standard residues
   too). A PDB entry's right-click menu has *Bond orders from the CCD*:
@@ -3110,7 +3295,10 @@ formula). Pure logic in `utils/completeness.ts`, the requests in
   SO2, SO3, NO2 and N2O (their orders not estimated as they are);
   these, and any other that is whole without hydrogens, are said so by the
   chemist - *Complete without hydrogens* on its menu (`wholeWithoutH`,
-  one undo step; never a PDB entry's). A skeleton is given no charge or
+  one undo step). A PDB entry has it, on its own menu and on that of any
+  of its atoms but a ligand's, where its chains cannot be given
+  hydrogens: they have some already, and a residue or its waters have none;
+  it has frames; or no residue of it is whole. A skeleton is given no charge or
   spin (`lib/io/writers` `speciesOf` gives none: before, H-less
   methylamine's 13 electrons made it a neutral doublet, and ethane's
   heavy atoms were C2); a step whose plugin needs the whole molecule -
@@ -3135,7 +3323,14 @@ formula). Pure logic in `utils/completeness.ts`, the requests in
   over it, their formal charges only those its heavy atoms set (a nitro
   group's, an azide's). The way on is its hydrogens added, the chemist
   choosing how it is protonated - or, for a PDB ligand, the CCD's (*How it
-  is protonated*, above): a molecule with hydrogens is no skeleton.
+  is protonated*, above). A molecule with hydrogens is no skeleton, but
+  for a PDB entry, whose file or chemist may give some of it hydrogens and
+  the rest none: it stays one while a residue of its chains has none, or
+  none on a carbon that should; while a chain is cut, neither the next
+  residue nor a hydrogen on the atom it would be bonded to; and while a
+  water, or an atom by itself that is no ion, is bare (`bareOf`,
+  `lib/chem/chainHydrogens.ts`). Its charge, spin and formula are not
+  stated until then.
 
 ## Risks
 
@@ -3164,7 +3359,11 @@ margin; only where that is not enough, out as little as needed, it in the
 middle of what can be seen - never in. What is seen whole already leaves
 the view as it is. Molecules made in 3D from a drawing that come out of
 view are shown with the drawing they were made from: the view eases to
-take both in, along or out as little as needed. Such a molecule is seen
+take both in, along or out as little as needed. And a Clean-up that draws a
+structure wider never leaves it cut: what was seen whole as it was asked
+for is shown whole after it (`components/cleanedInView`) - not what was
+partly out of view before, nor where the chemist has pressed or typed
+anything meanwhile. A molecule put down in 3D is seen
 whole only with its chip under it and its notice's mark beside it
 (utils/fitExtent, `madeRoom`): where it is put down, which side it goes
 to, and whether the view moves, all count them. Opened onto an empty page,

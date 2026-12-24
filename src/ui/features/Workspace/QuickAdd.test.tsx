@@ -1,9 +1,9 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import QuickAdd, { DrawAs, FoundRows, Under } from "./QuickAdd";
 import { CALC_MOST, CALC_ROW, LIST_LEAST, LIST_MOST, listWidth, stepsMost } from "./quickAddLabel";
 import { pastedAs } from "./quickAddPaste";
-import { calcMadeWith, toggledPanel } from "./quickAddPanel";
+import { calcMadeWith, panelShows, toggledPanel, type QuickPanel } from "./quickAddPanel";
 import { registerKinds } from "../../../lib/io/kinds";
 import { MANIFESTS } from "../../../lib/plugins/known";
 import { resolve } from "./chem/resolve";
@@ -22,15 +22,17 @@ function rows() {
   const first = html.match(/<div role="toolbar" aria-label="Add"[^>]*><div class="flex items-center gap-0.5">(.*?)<div class="mx-1/)?.[1] ?? "";
   const group = (name: string) => html.match(new RegExp(`<div role="group" aria-label="${name}"[^>]*>(.*?)</div>`))?.[1] ?? "";
   const names = (s: string) => [...s.matchAll(/<button[^>]*aria-label="([^"]+)"/g)].map((m) => m[1]);
-  return { first: names(first), scheme: names(group("Scheme")), marks: names(group("Marks on the page")), projections: names(group("Projections")) };
+  return { first: names(first), scheme: names(group("Scheme")), orbitals: names(group("Orbital")), marks: names(group("Marks on the page")), projections: names(group("Projections")) };
 }
 
 describe("Quick Add", () => {
   it("has in its first row what makes a structure and a scheme's words and arrow, then two groups - each opening a row of its own (layout A, 2026-10-29)", () => {
-    const { first, scheme, marks, projections } = rows();
+    const { first, scheme, orbitals, marks, projections } = rows();
     expect(first).toEqual(["Bond", "Chain", "SMILES", "Text", "Arrow", "Scheme", "Marks on the page", "Projections", "Conversation"]);
-    // (Scheme: the "+", the electron-pushing arrow, the catalytic cycle, the slide and the print frame beside it; one arrow on the page, the Arrow, in the first row)
-    expect(scheme).toEqual(["Plus", "Electron-pushing arrow", "Arrow between atoms", "Catalytic cycle", "Slide", "Print frame"]);
+    // (Scheme: the "+", the electron-pushing arrow, the orbitals, the catalytic cycle, the slide and the print frame beside it; one arrow on the page, the Arrow, in the first row)
+    expect(scheme).toEqual(["Plus", "Electron-pushing arrow", "Arrow between atoms", "Orbital", "Catalytic cycle", "Slide", "Print frame"]);
+    // (Orbital, a row under Scheme's: an atom's orbitals, then a bond's)
+    expect(orbitals).toEqual(["s orbital", "p orbital", "sp orbital", "sp\u00b2 orbital", "sp\u00b3 orbital", "\u03c3 orbital", "\u03c0 orbital"]);
     // (Marks on the page: the shapes - a rectangle, its corners rounded from its menu, an ellipse and a line - and the pen)
     expect(marks).toEqual(["Rectangle", "Ellipse", "Line", "Pen"]);
     // (Projections: the solids put down as a drawing is made of them - the chair first)
@@ -64,6 +66,15 @@ describe("Quick Add's groups", () => {
     expect(toggledPanel("smiles", "scheme")).toBe("scheme");
   });
 
+  it("the orbitals open a row under Scheme's, which stays: Orbital pressed again shuts its own alone, Scheme both", () => {
+    expect(toggledPanel("scheme", "orbitals")).toBe("orbitals");
+    expect(["scheme", "orbitals", "marks"].map((id) => panelShows("orbitals", id as QuickPanel))).toEqual([true, true, false]);
+    expect(toggledPanel("orbitals", "orbitals")).toBe("scheme");
+    expect(toggledPanel("orbitals", "scheme")).toBe("none");
+    expect(toggledPanel("orbitals", "marks")).toBe("marks");
+    expect(panelShows("scheme", "orbitals")).toBe(false);
+  });
+
   it("say they open and are shut, mark only themselves as opening a row, and keep a shut row out of the keys' reach", () => {
     const h = html();
     // (each of the first row's buttons, by name: what it says of opening, and whether it carries the corner mark)
@@ -75,9 +86,10 @@ describe("Quick Add's groups", () => {
     const of = (name: string) => buttons.find((b) => b.name === name)!;
     expect(of("Scheme")).toMatchObject({ expanded: "false", mark: true });
     expect(of("Marks on the page")).toMatchObject({ expanded: "false", mark: true });
-    for (const name of ["Bond", "Chain", "Text", "Arrow"]) expect(of(name), name).toMatchObject({ expanded: undefined, mark: false });
+    expect(of("Orbital")).toMatchObject({ expanded: "false", mark: true });
+    for (const name of ["Bond", "Chain", "Text", "Arrow", "Plus", "p orbital"]) expect(of(name), name).toMatchObject({ expanded: undefined, mark: false });
     // (a shut row is inert: hidden, it takes no focus)
-    for (const name of ["Scheme", "Marks on the page"]) expect(h, name).toMatch(new RegExp(`inert=""><div role="group" aria-label="${name}"`));
+    for (const name of ["Scheme", "Orbital", "Marks on the page"]) expect(h, name).toMatch(new RegExp(`inert=""><div role="group" aria-label="${name}"`));
   });
 });
 
@@ -141,14 +153,17 @@ describe("what the SMILES field's text will be drawn as", () => {
   it("a name being looked up: a mark turning beside the words, and Stop beside the row, come after a moment - neither where nothing is looked up", () => {
     const { readings } = resolve("NBS", "molecule");
     const row = (over: object) => renderToString(<DrawAs offered={readings} chosen={undefined} onChoose={none} lookup={{ text: "Looking up\u2026", chosen: true, dim: false, onChoose: none, ...over }} />);
-    const going = row({ since: Date.now(), onStop: none });
+    // (the clock standing still: a runner that stalls adds no second to those said)
+    const clock = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    onTestFinished(() => clock.mockRestore());
+    const going = row({ since: 1_000_000, onStop: none });
     expect(going).toMatch(/<svg[^>]*animate-spin[^>]*>.*Looking up\u2026/);
     expect(going).toMatch(/<button type="button" class="meno-in-a-moment[^"]*">Stop<\/button>/);
     // (whole, whatever readings stand beside it: they are shortened instead)
     expect(/<button type="button" role="radio" aria-checked="true"[^>]*class="([^"]*)"/.exec(going)?.[1].split(" ")).toContain("shrink-0");
     // (a quick one shows no seconds; one that has gone on does)
     expect(going).not.toContain("tabular-nums");
-    expect(row({ since: Date.now() - 4200, onStop: none }).replace(/<!-- -->/g, "")).toMatch(/tabular-nums[^>]*>4 s</);
+    expect(row({ since: 1_000_000 - 4200, onStop: none }).replace(/<!-- -->/g, "")).toMatch(/tabular-nums[^>]*>4 s</);
     const still = row({});
     expect(still).not.toContain("animate-spin");
     expect(still).not.toContain("Stop");

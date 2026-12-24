@@ -1,7 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { PAGE_HTML_LAYER, pageHtmlLayerStyle, viewBesideColumn } from "./coverLayer";
+import { CANVAS_RESIZE } from "../../../theme/motion";
+import { allKeptBeside, columnAhead, PAGE_HTML_LAYER, PAGE_RESIZE, pageHtmlLayerStyle, viewBesideColumn } from "./coverLayer";
+import { createEditorStore } from "../store";
+import { createWorkspaceDocument } from "../document";
 import { COLUMN_NARROWEST, COLUMN_WIDTH, columnWidthFor, TABLE_COLUMN_WIDTH } from "../utils/texts";
 
 const size = { width: 1280, height: 800 };
@@ -85,5 +88,56 @@ describe("the page's HTML, under what is beside and over the page", () => {
     const htmlUsers = files.filter((f) => /<Html[\s>]/.test(readFileSync(f, "utf8")));
     expect(htmlUsers.map((f) => f.slice(ui.length + 1))).toEqual([join("features", "Workspace", "components", "PageHtml.tsx")]);
     expect(readFileSync(join(__dirname, "PageHtml.tsx"), "utf8")).toMatch(/portal: layer/);
+  });
+});
+
+describe("the page's canvas as its box changes size", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("follows its box as any canvas does, its watcher the one that has what it tells drawn at once", () => {
+    const { polyfill, ...rest } = PAGE_RESIZE;
+    expect(rest).toEqual(CANVAS_RESIZE);
+    let tell: ((entries: unknown[], seen: unknown) => void) | null = null;
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(told: typeof tell) {
+          tell = told;
+        }
+      },
+    );
+    const heard = vi.fn();
+    const seen = new polyfill(heard);
+    tell!(["box"], seen);
+    expect(heard).toHaveBeenCalledWith(["box"], seen);
+  });
+
+  it("is the page's: the canvas that draws itself again at once as its size changes", () => {
+    const page = readFileSync(join(__dirname, "../Workspace.tsx"), "utf8");
+    expect(page).toContain("resize={PAGE_RESIZE}");
+    expect(page).toContain("<FollowCover />");
+  });
+});
+
+describe("what opens in the column, already beside where it will be", () => {
+  const st = (cover = 0) => ({ ...createEditorStore(createWorkspaceDocument()).getState(), cover });
+  // (1280 by 800 of the page seen, a pixel to a unit)
+  const view = { zoom: 1, x: 0, y: 0 };
+
+  it("is where the column goes, told before it is there", () => {
+    const open = { ...st(), textsOpen: true, textShown: 1, columnWidth: 440 };
+    expect(columnAhead(open, 1280)).toBe(440);
+    expect(columnAhead({ ...open, columnFilled: true }, 1280)).toBe(1280);
+    expect(columnAhead({ ...open, textShown: null }, 1280)).toBe(0);
+    expect(columnAhead({ ...open, textsOpen: false }, 1280)).toBe(0);
+  });
+
+  it("is brought out by nothing of its own where it is seen whole and can stay so", () => {
+    expect(allKeptBeside(st(), view, size, 440, { x0: 200, x1: 500, y0: -50, y1: 50 })).toBe(true);
+    // (cut already, though all else is seen whole; or too wide for what the column leaves at half the size)
+    const frame = { ...st(), slides: [{ id: 1, x: 0, y: 0, w: 100, h: 60 }] } as unknown as ReturnType<typeof st>;
+    expect(allKeptBeside(frame, view, size, 440, { x0: 200, x1: 500, y0: -50, y1: 50 })).toBe(true);
+    expect(allKeptBeside(frame, view, size, 440, { x0: 500, x1: 700, y0: -50, y1: 50 })).toBe(false);
+    expect(allKeptBeside(st(), view, size, 960, { x0: -600, x1: 600, y0: -50, y1: 50 })).toBe(false);
   });
 });

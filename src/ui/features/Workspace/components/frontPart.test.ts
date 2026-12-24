@@ -7,7 +7,6 @@
  */
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { chainRuns } from "../../../../lib/chem/biopolymer";
 import { bondRadiusOf, STYLE_3D, type Style3D } from "../../../../lib/chem/style3d";
 import type { Molecule3D, Turn3D } from "../store/types";
 import { bondLines, heightOf, linesOf, lookOf, poseOf, RIBBON_REACH, seenOnPage, solidOf, WORLD_PER_ANGSTROM } from "../utils/molecule3d";
@@ -105,6 +104,21 @@ describe("what is in front under the pointer, in a PDB entry drawn as ribbons", 
     const all = entry({ look: "secondary" });
     expect(pressed(all, placeOf(all, at.water))).toEqual({ atom: at.water, bond: null, residue: null });
     expect(pressed(all, placeOf(all, at.ca(1)))).toEqual({ atom: at.ca(1), bond: null, residue: null });
+  });
+
+  it("is the atom itself where its atoms are shown with the ribbon and it stands out of the band; the band's residue, where it does not", () => {
+    const both = entry({ chainsDrawn: { primary: { atoms: "shown" } } });
+    // (the backbone oxygen, 1.2 Å off the line, past the band's edge at 0.8; the alpha carbon's ball, larger than the band is thick)
+    expect(pressed(both, placeOf(both, at.o(2), undefined, 0, 0.1))).toEqual({ atom: at.o(2), bond: null, residue: null });
+    expect(pressed(both, placeOf(both, at.ca(2)))).toEqual({ atom: at.ca(2), bond: null, residue: null });
+    expect(pressed(both, placeOf(both, at.ca(2), undefined, 1.2, 0.6))).toMatchObject({ bond: null, residue: 2 });
+    // its ribbon hidden: nothing there but the atoms
+    const atoms = entry({ chainsDrawn: { primary: { ribbon: false, atoms: "shown" } } });
+    expect(pressed(atoms, placeOf(atoms, at.ca(2), undefined, 1.2, 0.6))?.residue ?? null).toBeNull();
+    // its atoms hidden: the ligand and the ion still, no side chain
+    const bare = entry({ chainsDrawn: { primary: { atoms: "hidden" } } });
+    expect(pressed(bare, placeOf(bare, at.ion))).toEqual({ atom: at.ion, bond: null, residue: null });
+    expect(pressed(bare, placeOf(bare, at.cg(1)))).toBeNull();
   });
 
   it("is a side chain's ball or stick, where it is drawn - about what is bound - and nothing where it is not", () => {
@@ -212,7 +226,7 @@ describe("what is in front, against every ball, stick and triangle drawn, one by
     const R = bondRadiusOf(STYLE_3D[look]) * A;
     const lineBond = m.bonds.flatMap((b, i) => Array.from({ length: linesOf(b.order) }, () => i));
     const sticks = (R > 0 ? bondLines(m, places, R) : []).map((l, k) => ({ a: put(l.a), b: put(l.b), r: l.r, bond: lineBond[k] })).filter((s) => balls[m.bonds[s.bond].a1].r > 0 && balls[m.bonds[s.bond].a2].r > 0);
-    const mesh = solid.ribbons[look] ? ribbonMesh(places, chainRuns(m.biopolymer!, m.atoms), m.biopolymer!, "structure", 1, A) : null;
+    const mesh = solid.ribbons[look] ? ribbonMesh(places, solid.bands[look].runs, m.biopolymer!, "structure", 1, A, solid.bands[look].through) : null;
     const corner = (i: number) => put(new THREE.Vector3().fromArray(mesh!.positions, 3 * i));
     const triangles = mesh ? Array.from({ length: mesh.indices.length / 3 }, (_, f) => ({ t: [0, 1, 2].map((k) => corner(mesh.indices[3 * f + k])), residue: mesh.residues[mesh.indices[3 * f]] })) : [];
     return (x, y) => {
@@ -251,8 +265,13 @@ describe("what is in front, against every ball, stick and triangle drawn, one by
   it.each([
     ["ribbons", undefined],
     ["every atom", "secondary" as const],
-  ])("is the same at each of 3 600 places, turned three ways: %s", (_, look) => {
-    const m = entry(look ? { look } : {});
+    ["ribbons with every atom", undefined, { primary: { atoms: "shown" as const } }],
+    ["a ribbon through the backbone atom of one residue shown", undefined, { primary: { atoms: "hidden" as const, residues: { shown: [2] } } }],
+    ["a ribbon over every atom", "secondary" as const, { secondary: { ribbon: true } }],
+  ])("is the same at each of 3 600 places, turned three ways: %s", (_, look, chainsDrawn?: Molecule3D["chainsDrawn"]) => {
+    const line = entry({ ...(look ? { look } : {}), ...(chainsDrawn ? { chainsDrawn } : {}) });
+    // (the middle residue out of line with the others, so that a ribbon through its atom is another than one smoothly past it)
+    const m = { ...line, atoms: line.atoms.map((p, i) => (line.biopolymer!.residueOf[i] === 2 ? { ...p, z: p.z + 1.5 } : p)) };
     const seen = new Set<string>();
     for (const turn of [new THREE.Euler(0.2, 0.3, 0.1), new THREE.Euler(2, 0.4, 1), new THREE.Euler(-1.2, 2.5, 0.7)].map((e) => new THREE.Quaternion().setFromEuler(e).toArray() as Turn3D)) {
       const by = highest(m, turn);
@@ -268,6 +287,7 @@ describe("what is in front, against every ball, stick and triangle drawn, one by
         }
       expect(other).toBe(0);
     }
-    expect([...seen].sort()).toEqual(look ? ["atom", "nothing"] : ["atom", "bond", "nothing", "residue"]);
+    // (in balls as large as the atoms themselves no bond shows; the band does, between the backbone atoms)
+    expect([...seen].sort()).toEqual(["atom", ...(look ? [] : ["bond"]), "nothing", ...(look && !chainsDrawn ? [] : ["residue"])]);
   });
 });

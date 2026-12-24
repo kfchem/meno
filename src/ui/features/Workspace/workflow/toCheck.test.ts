@@ -3,7 +3,7 @@ import { createWorkspaceDocument, emptyWorkspaceDocument, setFigureChecked, type
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { CompoundSource, Model, WorkflowSet } from "../store/types";
 import { regionText, type CompoundRow } from "../utils/compoundSet";
-import { compoundSetAdded, compoundsFilled, compoundsName } from "../utils/compoundSetPage";
+import { compoundSetAdded, compoundsFilled } from "../utils/compoundSetPage";
 import { atomAs, bondAs } from "../utils/figures";
 import { rowCheck } from "../utils/rowCheck";
 import { readWorkspace, workspaceText } from "../utils/workspace";
@@ -59,7 +59,7 @@ const FORTY: CompoundRow[] = Array.from({ length: 40 }, (_, k) => {
 function page(rows: readonly CompoundRow[] = FORTY): { doc: WorkspaceDocument; set: number; passed: number; checking: number } {
   const before = emptyWorkspaceDocument();
   const set = before.nextWorkflowId ?? 1;
-  let doc = compoundsFilled(compoundSetAdded(before, { x: 20, y: 0 }, compoundsName("paper.pdf")), set, rows, new Set());
+  let doc = compoundsFilled(compoundSetAdded(before, { x: 20, y: 0 }, { name: "paper.pdf", sha256: sha }), set, rows);
   const passed = doc.nextWorkflowId!;
   doc = addStep(doc, "duplicates", 400, 0, undefined, "meno");
   const checking = doc.nextWorkflowId!;

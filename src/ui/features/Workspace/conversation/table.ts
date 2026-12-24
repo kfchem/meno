@@ -19,6 +19,7 @@ import { questionOf, pickAnswered, type AskCalls } from "./ask";
 import { CHARGE_MOST, DRAWN_KINDS, ORDERS, makeStructure, makeText, planArrow, planPlus, planStep, planStructure, planText, planWire, type Changed, type PageCalls, type Planned } from "./change";
 import {
   ARROW_KINDS,
+  ARROW_LENGTHS,
   HEAD_WORDS,
   HEADS_WORDS,
   LINE_WORDS,
@@ -27,18 +28,22 @@ import {
   WORDS_MOST,
   makeAnySet,
   makeNumber,
+  makeOrbital,
   makeRelation,
   makeWords,
   planAnySet,
   planLink,
   planNumber,
+  planOrbital,
   planPush,
   planWords,
   type AnySetPlan,
   type NumberPlan,
+  type OrbitalPlan,
   type RelationPlan,
   type WordsPlan,
 } from "./marks";
+import { ATOM_ORBITALS, BOND_ORBITALS, ORBITAL_LEAST, ORBITAL_MOST } from "../../../../lib/chem/orbitals";
 import { makeDelete, makeMove, makeTurn, NAMES_MOST, OVER, planDelete, planMove, planTurn, type DeletePlan, type MovePlan, type TurnPlan } from "./deleteMoveTurn";
 import { makeRewrite, planRewriteOffThread, REWRITE_EXAMPLE, type RewritePlan } from "./rewrite";
 import { GROUP_KINDS, GROW_EXAMPLE, makeGrow, planGrow, type GrowPlan } from "./grow";
@@ -76,6 +81,8 @@ export type Context = {
   write?: Write;
   /** What the person has selected now, as the page holds it: what `list` gives of it inside the frame - never outside. */
   selected?: () => Selected;
+  /** Whether the person has stopped the conversation: then no call is made, and one that waited gives and makes nothing (conversation/turn `answer`). */
+  stopped?: () => boolean;
   /** The turn's end - the person's Stop: what a command that waits on a program lets it go by, as the person's Stop lets theirs go. */
   signal?: AbortSignal;
   /** What lies on the page, each by its box as the page measures it (utils/freePlace `pageBoxes`): what a thing put down keeps clear of. */
@@ -84,8 +91,11 @@ export type Context = {
   view?: () => View3D;
 };
 
-/** A reading command's answer: what it found - the things of the page it gave, a picture it made - or why not. */
-export type Answered = { ok: true; answer: unknown; gave?: Gave[]; things?: string[]; picture?: Picture } | { ok: false; why: string };
+/**
+ * A reading command's answer: what it found - the things of the page it gave, a picture it made - or why not. `none`: the person was
+ * asked and answered none, and nothing of the page is in it - the one answer still given where they stopped the conversation meanwhile.
+ */
+export type Answered = { ok: true; answer: unknown; gave?: Gave[]; things?: string[]; picture?: Picture; none?: true } | { ok: false; why: string };
 
 type Common = {
   tool: ToolName;
@@ -125,6 +135,7 @@ const OF = text(200, 'A name as list and read give it. For "words" and "3D struc
 const TO = text(200, 'A name as list and read give it. For "wire", a step: step:7; for "arrow between atoms", an atom or the H\'s written in its label: atom:11, atom:12/h; for "electron arrow", an atom, a bond, or the gap between two atoms where a bond forms: atom:7, bond:7, gap:3-9');
 // ("options", as each command of change that takes it reads it: the model is given one "options" for both, so each is said)
 const OPTIONS: Form = { type: "object", description: `Options by name. For "set", a step's, checked as its card checks them; for "clean_up", one Clean-up's, ${CLEAN_UP_FIELDS}, each as clean_up says` };
+const AT: Form = { type: "object", description: 'A place on the page, as read gives places: {"x": 12.5, "y": 8}' };
 const one = (v: string): Form => ({ type: "string", enum: [v] });
 const NAMES: Form = { type: "array", items: text(200), minItems: 1, maxItems: NAMES_MOST, description: "Names as list and read give them. Each a kind and a number: structure:12, atom:12, bond:7, arrow:2, step:3, wire:14" };
 
@@ -169,7 +180,7 @@ export const TABLE: readonly Entry[] = [
       "A molecule in 3D gives its atoms in their order, numbered from 1 as measure names them, how it is turned (turn, a quaternion [x, y, z, w]), the frame it shows of how many (frame, frames), and its measures with their values in that frame.",
       "An arrow between atoms or an electron arrow (relation:5) gives its ends and where its middle lies; a reaction arrow its form, its words, and the structures at its tail and past its point;",
       "words what they say, where they lie, and the arrow or structure they go with. Colours as #rrggbb. An electron arrow shows electrons moving; an arrow between atoms holds no meaning",
-      "of its own: what it says is in the chemist's words, if anywhere.",
+      "of its own: what it says is in the chemist's words, if anywhere. An orbital (relation:6), lobes drawn on an atom or a bond, or on none, gives what it is on or where it lies (at), which orbital it is and the way its first lobe points: a drawing, nothing of the molecule.",
       'With "as", a structure or a molecule in 3D as a file\'s text, as Meno\'s Export writes that file: "molfile", "sdf", "xyz" or "svg", {"id": "structure:12", "as": "molfile"} -',
       "a drawing as a molfile, an SD file or an SVG picture; a molecule in 3D as an SD file, in 3D, an XYZ file or an SVG picture. Use it to hand a structure to another program.",
     ].join(" "),
@@ -243,8 +254,9 @@ export const TABLE: readonly Entry[] = [
       const q = questionOf(c.page(), c.scope(), c.conversation, args);
       if ("why" in q) return { ok: false, why: q.why };
       // (the turn waits on the person's pick - Escape, or Stop, answers none - and reads it on the page as it is then)
-      const got = pickAnswered(c.page(), c.scope(), q.asked, await c.calls.askPerson?.(q.asked));
-      return got.ok ? { ok: true, answer: got.answer, gave: got.gave } : { ok: false, why: String(got.answer) };
+      const picked = await c.calls.askPerson?.(q.asked);
+      const got = pickAnswered(c.page(), c.scope(), q.asked, picked);
+      return got.ok ? { ok: true, answer: got.answer, gave: got.gave, ...(got.none ? { none: true as const } : {}) } : { ok: false, why: String(got.answer) };
     },
     said: SAID.ask,
   },
@@ -360,6 +372,39 @@ export const TABLE: readonly Entry[] = [
     make: (c, p) => makeRelation(c.page, c.calls, p),
     said: SAID["put electron arrow"],
   }),
+  changing<OrbitalPlan>({
+    tool: "put",
+    command: "orbital",
+    right: "propose",
+    takes: object(
+      {
+        what: one("orbital"),
+        orbital: { type: "string", enum: [...ATOM_ORBITALS, ...BOND_ORBITALS] },
+        on: text(200, "An atom or a bond, by the name read gives it: atom:3, bond:7"),
+        at: AT,
+        way: { type: "number", minimum: -360, maximum: 360, description: "Degrees, anticlockwise from rightward" },
+        size: { type: "number", minimum: ORBITAL_LEAST, maximum: ORBITAL_MOST },
+        swapped: { type: "boolean" },
+      },
+      ["what", "orbital"],
+    ),
+    does: [
+      '"orbital": an orbital\'s lobes, as a chemist sketches them, one phase filled and the other open, {"what": "orbital", "orbital": "p", "on": "atom:3"} - "orbital" "s", "p", "sp", "sp2" or "sp3" "on" an atom,',
+      '"sigma" or "pi" on a bond, turned as Meno lays it and going with it from then on; or "at" a place, as read gives places, on no atom or bond; neither, where there is room.',
+      `"way" is where its first lobe points, "size" ${ORBITAL_LEAST} to ${ORBITAL_MOST} (1 the regular one), "swapped" true fills the other phase. A drawing: nothing of the molecule changes. Gives its name (relation:6).`,
+    ].join(" "),
+    example: '{"what": "orbital", "orbital": "p", "on": "atom:3"}',
+    examples: {
+      orbital: '{"what": "orbital", "orbital": "pi", "on": "bond:7"}',
+      at: '{"what": "orbital", "orbital": "p", "at": {"x": 12, "y": 8}}',
+      way: '{"what": "orbital", "orbital": "p", "on": "atom:3", "way": 90}',
+      size: '{"what": "orbital", "orbital": "p", "on": "atom:3", "size": 0.65}',
+      swapped: '{"what": "orbital", "orbital": "p", "on": "atom:3", "swapped": true}',
+    },
+    plan: (c, args) => planOrbital(c.page(), c.scope(), args),
+    make: (c, p) => makeOrbital(c.page, c.calls, p),
+    said: SAID["put orbital"],
+  }),
   changing<WordsPlan>({
     tool: "put",
     command: "words",
@@ -368,7 +413,7 @@ export const TABLE: readonly Entry[] = [
       {
         what: one("words"),
         text: text(WORDS_MOST),
-        at: { type: "object", description: 'A place on the page, as read gives places: {"x": 12.5, "y": 8}' },
+        at: AT,
         over: NAME,
         under: NAME,
         of: OF,
@@ -471,6 +516,7 @@ export const TABLE: readonly Entry[] = [
         heads: { type: "string", enum: HEADS_WORDS },
         head: { type: "string", enum: HEAD_WORDS },
         line: { type: "string", enum: LINE_WORDS },
+        lengths: { type: "string", enum: Object.keys(ARROW_LENGTHS) },
         dash: { type: "boolean" },
         text: text(WORDS_MOST),
         turn: { type: "object", description: 'Degrees about the page\'s axes - x to the right, y up, z toward the person - from how it is turned now: {"y": 90}; or as first seen, {"first": true}' },
@@ -492,6 +538,7 @@ export const TABLE: readonly Entry[] = [
       '"colour" - "#rrggbb" or "none", of an atom, a bond, a structure, an arrow of any kind or words; "highlight" likewise, of an atom, a bond or a structure;',
       `"kind" - a reaction arrow's, ${Object.keys(ARROW_KINDS).map((k) => `"${k}"`).join(" | ")}; "line" - a reaction arrow's, ${LINE_WORDS.map((k) => `"${k}"`).join(" | ")};`,
       '"heads" - a reaction arrow\'s "at the end" | "at both ends", an equilibrium\'s "half" | "full"; an arrow between atoms\' "at both ends" | "at the first end" | "at the second end" | "none";',
+      `"lengths" - an equilibrium's two lines, ${Object.keys(ARROW_LENGTHS).map((k) => `"${k}"`).join(" | ")};`,
       '"head" - an arrow between atoms\' "open" | "filled", an electron arrow\'s "full" | "fishhook"; "dash" - true dashes a reaction arrow\'s or an arrow between atoms\' line, false makes it whole;',
       '"text" - words written anew, as the person types them.',
       'Of a molecule in 3D, as the person\'s handle, frames chip and Measure do: "turn" - turned by degrees about the page\'s axes (x to the right, y up, z toward the person; a positive turn anticlockwise as seen from the axis\'s positive end), x then y then z, from how it is turned now, or from as first seen with "first": true;',
@@ -524,7 +571,7 @@ export const TABLE: readonly Entry[] = [
     right: "propose",
     takes: object({ command: one("delete"), ids: NAMES }, ["command", "ids"]),
     does: [
-      '"delete": things taken away, by name: atoms, bonds or whole structures of a drawing, reaction arrows, "+" signs, words, and arrows between atoms or electron arrows (relation:5, as read gives them) - {"command": "delete", "ids": ["atom:3", "bond:7"]};',
+      '"delete": things taken away, by name: atoms, bonds or whole structures of a drawing, reaction arrows, "+" signs, words, and arrows between atoms, electron arrows or orbitals (relation:5, as read gives them) - {"command": "delete", "ids": ["atom:3", "bond:7"]};',
       "a workflow's steps, sets and wires (wire:14, as read gives a step's or a set's) - a wire taken away is the set unwired from the step.",
       "As the person's Delete key: a carbon left with no bond goes too; an arrow between atoms or an electron arrow whose end goes, goes with it; a structure's words and number go with it, or stay with what is left of it, on another of its atoms;",
       "a reaction arrow deleted leaves its words standing; a step's wires go with it, and the sets of its exits that hold nothing; a set's wires go with it, what it holds staying. A deleted name is never given again.",
@@ -551,7 +598,7 @@ export const TABLE: readonly Entry[] = [
       ["command"],
     ),
     does: [
-      '"move": structures, atoms or bonds of a drawing, and a workflow\'s steps and sets, moved together "by" how far, as a drag moves them - {"command": "move", "ids": ["structure:12"], "by": {"x": 4, "y": 0}} -',
+      '"move": structures, atoms or bonds of a drawing, an orbital on no atom or bond, and a workflow\'s steps and sets, moved together "by" how far, as a drag moves them - {"command": "move", "ids": ["structure:12"], "by": {"x": 4, "y": 0}} -',
       'or atoms each put at its own place, "places" - {"command": "move", "places": {"atom:3": {"x": 12.5, "y": 8}}}. To place things, never to tidy a structure: use clean_up.',
       "Never out of the frame, nor under its card - nor anything that goes with it. Arrows between atoms are laid again; a structure's words and number go with it;",
       "a set takes what it holds along, a Repeat the steps it holds; a step's wires follow its card.",
