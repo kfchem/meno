@@ -218,6 +218,35 @@ describe("an arrow between atoms, as Meno lays it", () => {
     expect(labelsEntered(p, d.scene.boxes)).toHaveLength(0);
   });
 
+  it("R3: a bond is crossed where a point of the arc lies exactly on it, once; through its very end too; not where the arc only touches it, starts on it or passes beyond its end", () => {
+    const bond: [P, P][] = [[{ x: 0, y: 0 }, { x: 0, y: 1 }]];
+    const over = (...p: [number, number][]) => crossingsOf(p.map(([x, y]) => ({ x, y })), bond);
+    expect(over([-1, 0.5], [0, 0.5], [1, 0.5])).toEqual([{ bond: 0, along: 0.5, angle: Math.PI / 2 }]);
+    // (the same arc, its points a little to one side)
+    expect(over([-1.1, 0.5], [-0.1, 0.5], [0.9, 0.5])).toEqual([{ bond: 0, along: 0.5, angle: Math.PI / 2 }]);
+    expect(over([-1, 0.25], [0, 0.25], [1, 0.25], [0, 0.75], [-1, 0.75]).map((c) => c.along)).toEqual([0.25, 0.75]);
+    expect(over([-1, 0], [0, 0.5], [-1, 1])).toEqual([]);
+    expect(over([0, 0.5], [1, 0.5])).toEqual([]);
+    expect(over([-1, 1], [0, 1], [1, 1]).map((c) => c.along)).toEqual([1]);
+    expect(over([-1, 1.5], [0, 1.5], [1, 1.5])).toEqual([]);
+  });
+
+  it("R3: an arrow between two atoms of a ring that one lies between goes round it: not through its own two atoms, nor across the bond of what stands on the one between", () => {
+    const h = Math.sqrt(3) / 2;
+    const ring: Record<string, [number, number]> = { C1: [0, 1], C2: [h, 0.5], C3: [h, -0.5], C4: [0, -1], C5: [-h, -0.5], C6: [-h, 0.5] };
+    const bonds: [string, string][] = [["C1", "C2"], ["C2", "C3"], ["C3", "C4"], ["C4", "C5"], ["C5", "C6"], ["C6", "C1"]];
+    for (const [d, a, b] of [
+      [drawing(ring, bonds), "C2", "C4"],
+      // (1,2-dimethyl: C-2's methyl stands between C-1 and C-3, and the middle of an even arc over it is on its bond)
+      [drawing({ ...ring, M1: [0, 2], M2: [2 * h, 1] }, [...bonds, ["C1", "M1"], ["C2", "M2"]]), "C1", "C3"],
+    ] as const) {
+      const { shape } = linkShape(d.end(a), d.end(b), d.scene, both)!;
+      const p = pts(shape);
+      expect(crossingsOf(p, d.scene.segments)).toHaveLength(0);
+      for (const k of [a, b]) expect(Math.min(...p.map((q) => Math.hypot(q.x - d.at(k).x, q.y - d.at(k).y)))).toBeGreaterThan(TIP_BARE_CLEAR * L - 1e-6);
+    }
+  });
+
   it("R7: H-a to H-b and H-a to H-c on one side are nested, the second crossing nothing of the first", () => {
     const d = drawing(
       { C1: [0, 0], C2: [0.866, -0.5], C3: [1.732, 0], C4: [2.598, -0.5], C5: [3.464, 0], Ha: [0, 1], Hb: [1.732, 1], Hc: [3.464, 1] },

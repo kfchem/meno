@@ -88,6 +88,23 @@ describe("axial and equatorial at the atoms of a cage in perspective", () => {
     expect(words(d, 6)).toEqual(["-"]);
   });
 
+  it("two adamantanes held together by two hydrogen bonds: each has the places it has alone", () => {
+    const d = cage(10, ADAMANTANE, { lying: [0, 1, 2, 3, 4, 5] });
+    const n = d.atoms.length;
+    const two = {
+      atoms: [...d.atoms, ...d.atoms.map((a) => ({ ...a, x: a.x + 8 }))],
+      bonds: [
+        ...d.bonds,
+        ...d.bonds.map((b) => ({ ...b, a: b.a + n, b: b.b + n })),
+        { a: 0, b: n + 2, order: 1, hydrogen: true },
+        { a: 4, b: n + 6, order: 1, hydrogen: true },
+      ],
+    };
+    expect(every(two)).toEqual([...every(d), ...every(d)]);
+    // (read against the solids it is given, where it is given some: with none, nothing is free)
+    expect(freeOfCage(two.atoms, two.bonds, new Map()).size).toBe(0);
+  });
+
   it("says nothing of a chair not drawn as one a chemist knows at sight: the same cages turned so that no chair of theirs lies", () => {
     for (const d of [cage(10, ADAMANTANE), cage(8, BICYCLO321)]) {
       expect(freeOfCage(d.atoms, d.bonds).size).toBe(d.atoms.length);

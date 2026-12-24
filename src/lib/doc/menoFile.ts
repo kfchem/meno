@@ -59,6 +59,8 @@ export const MOST_FILES = 10_000;
  * open on a Mac.
  */
 export const MOST_WORKSPACE_FILE = 2 ** 30;
+/** What a file added to it takes besides its bytes: `files/<sha256>` as the zip names it, before it and in its list of what it holds. */
+export const ENTRY_BYTES = 30 + 46 + 2 * ("files/".length + 64);
 
 const SHA = /^[0-9a-f]{64}$/;
 
@@ -148,6 +150,8 @@ export type MenoFile = {
   holds(sha256: string): boolean;
   /** A file kept, by its SHA-256: how much it comes to in this file, as it is packed; none where it keeps none such. */
   packed(sha256: string): number | null;
+  /** The files `hashes` had from it no more - they are had elsewhere - and those left held apart: the bytes of the whole file, hundreds of megabytes where it keeps steps' job files, are then held by nothing here. */
+  letGo(hashes: Iterable<string>): void;
 };
 
 /** What a file not one Meno reads as a workspace is said to be. */
@@ -291,6 +295,11 @@ export function readMenoFile(bytes: Uint8Array, named?: (workspace: string) => r
       files.push({ sha256: f.sha256, name: f.name.slice(0, 260), ...(f.kind ? { kind: f.kind } : {}), media: f.media, size: held.get(f.sha256)!.size });
     }
   }
+  return menoFileOf(workspace, files, listDamaged, held);
+}
+
+/** A workspace file read, as its parts: apart from its reading, so that what gives its files holds nothing of it but them (`held`). */
+function menoFileOf(workspace: string, files: KeptFile[], listDamaged: boolean, held: Map<string, ZipEntry>): MenoFile {
   return {
     workspace,
     files,
@@ -305,6 +314,11 @@ export function readMenoFile(bytes: Uint8Array, named?: (workspace: string) => r
     },
     holds: (sha256) => held.has(sha256),
     packed: (sha256) => held.get(sha256)?.packed.length ?? null,
+    letGo: (hashes) => {
+      for (const h of hashes) held.delete(h);
+      // (each left apart, as it was packed: the bytes of the whole file are then held by nothing here)
+      for (const [h, e] of held) held.set(h, { ...e, packed: e.packed.slice() });
+    },
   };
 }
 

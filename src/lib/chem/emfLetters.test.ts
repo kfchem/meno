@@ -431,6 +431,32 @@ describe("the letters a metafile's typeface has not, as its records say them", (
     expect(Math.abs(r.gdi[1].x - r.gdi[0].x - 2 * bold.advance("m") * units)).toBeLessThanOrEqual(2);
   });
 
+  it("a count after a closing bracket stands as near to it as one does to an h, by the letters it is written in: upright, bold, and after an emoji", () => {
+    registerGlyphs("Counted Sans", read("IBMPlexSans-Regular.ttf"));
+    registerCut("Counted Sans", { bold: true }, read("IBMPlexSans-Bold.ttf", "../../../src-tauri/resources/fonts"));
+    const as = { ...style, fontFamily: "Counted Sans" };
+    /** The ink between the last count of `text` and the letter before it, in ems, as EMF+ has their places. */
+    const gap = (text: string, bold: boolean) => {
+      const { plus } = drawn({ text, marks: bold ? [{ from: 0, to: text.length, bold: true }] : [] }, as);
+      const [before, count] = [plus[plus.length - 2], plus[plus.length - 1]];
+      expect(before.style).toBe(bold ? 1 : 0);
+      const font = labelFont("Counted Sans").cut({ bold });
+      const ink = (l: Plus["letters"][number], em: number) => font.hull(l.ch).map((q) => ({ x: l.x + q.x * em, y: l.y - q.y * em }));
+      const [a, b] = [ink(before.letters[before.letters.length - 1], before.em), ink(count.letters[0], count.em)];
+      const off = (q: { x: number; y: number }, of: typeof a) =>
+        Math.min(...of.map((u, i) => {
+          const v = of[(i + 1) % of.length];
+          const t = Math.max(0, Math.min(1, ((q.x - u.x) * (v.x - u.x) + (q.y - u.y) * (v.y - u.y)) / ((v.x - u.x) ** 2 + (v.y - u.y) ** 2)));
+          return Math.hypot(q.x - u.x - t * (v.x - u.x), q.y - u.y - t * (v.y - u.y));
+        }));
+      return { ink: Math.min(...a.map((q) => off(q, b)), ...b.map((q) => off(q, a))) / before.em, unit: 1 / 20 / before.em };
+    };
+    for (const bold of [false, true]) {
+      const wanted = gap("PPh3", bold);
+      for (const text of ["Si(CH3)3", "\u{1F525} Si(CH3)3", "\u53CE\u7387 Si(CH3)3"]) expect(Math.abs(gap(text, bold).ink - wanted.ink), `${text} ${bold}`).toBeLessThan(2 * wanted.unit);
+    }
+  });
+
   it("one typeface by two character sets is two fonts: a drawing in Yu Gothic, its file not read", () => {
     const r = drawn({ text: "Yield 収率" }, { ...style, fontFamily: "Yu Gothic" });
     expect(faces(r)).toEqual([["Yield ", "Yu Gothic", 1], ["収率", "Yu Gothic", 128]]);

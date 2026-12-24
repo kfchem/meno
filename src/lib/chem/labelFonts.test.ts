@@ -288,8 +288,10 @@ describe("a typeface's own bold and italic", () => {
     const runs = [{ text: "with " }, { text: "warm", bold: true }];
     const plain = { ...ACS_LABEL_SET, fontFamily: "Cut Sans" };
     const drawn = { ...plain, ownCuts: true };
-    const wide = (f: { advance(ch: string): number }, text: string) => [...text].reduce((w, ch) => w + f.advance(ch), 0) * 10;
-    expect(runsWidth(runs, 10, plain)).toBeCloseTo(wide(upright, "with warm"), 9);
+    // (as wide as its letters are drawn: each file's own advances, and its own pairs nearer together)
+    const wide = (f: GlyphSource, text: string) => [...text].reduce((w, ch, i, all) => w + f.advance(ch) + (i ? f.kern!(all[i - 1], ch) : 0), 0) * 10;
+    expect(bold.kern!("w", "a")).not.toBe(0);
+    expect(runsWidth(runs, 10, plain)).toBeCloseTo(wide(upright, "with ") + wide(upright, "warm"), 9);
     expect(runsWidth(runs, 10, drawn)).toBeCloseTo(wide(upright, "with ") + wide(bold, "warm"), 9);
     const places = runsPlaces(runs, 10, drawn);
     expect(places[5]).toBeCloseTo(wide(upright, "with "), 9);
