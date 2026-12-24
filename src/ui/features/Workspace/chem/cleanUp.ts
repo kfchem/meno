@@ -1434,7 +1434,12 @@ export async function cleanUp(
   const stayed = cleaned.flatMap((c) => c.stayed ?? []);
   const also = [alike?.notAlike?.said, staySaid(stayed)].filter((x): x is string => !!x).join(" ");
   if (named.length) throw new CleanUpRefused(named, all.length, also || undefined);
-  if (also) throw new NotAllAsAsked(also, [...(alike?.notAlike?.atoms ?? []), ...stayed.flatMap((s) => s.atoms)]);
+  if (also) {
+    // (about their atoms that are on the page: a smaller label written inside a group that stays - t-Bu on the Si of a silyl ether - has
+    //  taken the others in, and a line about an atom that is gone is not shown: utils/tiedSaying)
+    const there = new Set(store.getState().model.atoms.map((a) => a.id));
+    throw new NotAllAsAsked(also, [...(alike?.notAlike?.atoms ?? []), ...stayed.flatMap((s) => s.atoms)].filter((id) => there.has(id)));
+  }
 }
 
 /**

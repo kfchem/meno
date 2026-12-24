@@ -16,8 +16,9 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { joinedStructures } from "../utils/joinedParts";
 import { ringThere } from "../utils/rings";
+import { tiedTo } from "../utils/tiedSaying";
 import { mapStanding } from "./atomMap";
-import { cleanUp, DRAWN_FLAT, fragmentsHolding } from "./cleanUp";
+import { cleanUp, DRAWN_FLAT, fragmentsHolding, type NotAllAsAsked } from "./cleanUp";
 import { nextFree } from "./engineLayout";
 import { drawnAt, heldMap, schemeOf } from "./testdata/reactionStep";
 import { staySaid, type Stayed } from "./tiedTo";
@@ -86,6 +87,22 @@ describe("an arrow drawn to a group's atoms", () => {
     // (one step, taken back by one Undo)
     p.doc.undo();
     expect(p.model()).toEqual(m);
+  });
+
+  it("what is said is shown, though a smaller group inside the one that stays is written: a fluoride's arrow to the Si of a silyl ether, t-Bu and Me on it", async () => {
+    // (benzyl tert-butyldimethylsilyl ether: Si 5; the fluoride 201)
+    const ether = drawn("CC(C)(C)[Si](C)(C)OCc1ccccc1");
+    const doc = createWorkspaceDocument();
+    doc.reset({ ...doc.getState(), model: { ...ether, atoms: [...ether.atoms, { id: 201, el: "F", charge: -1, x: 12, y: 0, r: 0.9 }] }, relations: [electrons({ atom: 201 }, { atom: 5 })], nextId: 9100, nextRelationId: 2 });
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    const said = await cleanUp(store, null, { ...CLEAN_UP_DEFAULTS, labels: "byName" }).then(() => null, (e: unknown) => e as NotAllAsAsked);
+    const { model } = store.getState();
+    expect(labels(model)).toMatchObject({ 2: "t-Bu", 6: "Me" });
+    expect(said?.message).toBe("1 group was left drawn out, because of an arrow drawn to it.");
+    // (about atoms that are all there: a line about one that is gone is out of sight)
+    expect(said?.atoms).toContain(5);
+    expect(tiedTo(said!.message, said!.atoms, model)?.hidden).toBe(false);
   });
 
   it("asked for by name, the group stays drawn and that is said; asked to be drawn out, nothing is", async () => {
