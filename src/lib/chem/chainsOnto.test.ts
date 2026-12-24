@@ -146,6 +146,10 @@ describe("the chains of two entries", () => {
     const [collagen, another] = ["GPPGPAGKPGEP".repeat(4), "GPAGPPGEPGPQ".repeat(4)];
     expect(alone(collagen, another)).toMatchObject({ chains: { doubt: "repeats" } });
     expect(alignedChains(entry([["A", collagen, helix(48)]]), entry([["A", another, helix(48)]]))).toMatchObject({ doubt: "repeats" });
+    // (that is said also where the folds are alike)
+    const [fold, long] = [bundled(4, 20), (unit: string) => unit.repeat(8).slice(0, 89)];
+    const folded = alignedChains(entry([["A", long("GPPGPAGKPGEP"), fold]]), entry([["A", long("GPPGEAGKPGQP"), fold]]))!;
+    expect([folded.doubt, folded.fold]).toEqual(["repeats", undefined]);
     // (a coiled coil, and one made from it as half of its residues change to others found at their places: a tropomyosin on another)
     const HEPTAD = ["LLLLIVMA", "EEKKQRA", "EEKKQSNA", "LLLLIAAV", "EEEEQ", "KKERNS", "KKKRREQ"];
     const coil = drawn(140, ...HEPTAD);
