@@ -4,11 +4,27 @@
  * the bond is marked open, as the page marks every double bond whose E or Z is not stated (docs/EDITOR-2D.md, *What a label does not
  * say*). A group that a label holds as it was drawn (its atom's `abbrev`) lies as it was drawn, and keeps the side it had - but where the
  * label stands in line with the double bond, or both groups of an end come to one side of it (`openInLine`); likewise a centre beside it.
+ * Where a move put the page's bonds in line there, that is marked on the double bond (`leftInLine`): it says neither, whatever the group does.
  */
 import { openDoubleBonds, readStereo } from "../layout/drawn";
 import { degrees, drawingOf, narrowEnd, type DrawingModel } from "../layout/drawingOf";
 import { structuresOf } from "./magnified2d";
 import { groupRead, structureCentre } from "./perception/stereo/from2d";
+
+/** What the mark (`Bond.unsure`) of a double bond that a move left in line begins with; after it, that of a mark the bond had before. */
+export const IN_LINE_MARK = "in line|";
+
+/**
+ * Whether a move has left the double bond `b`, at a label that holds a group, with the page showing no side of it: it says neither E nor Z.
+ * What the group says of it still is carried for the next move alone (ui/features/Workspace/chem/heldGroup `inLineMarked`).
+ */
+export const leftInLine = (b: { order: number; stereo?: string; unsure?: { as: string } }): boolean =>
+  b.order === 2 && (b.stereo ?? "none") === "none" && !!b.unsure?.as.startsWith(IN_LINE_MARK);
+
+/** `model` with each double bond a move left in line (`leftInLine`) as of neither E nor Z: as all but the next move read it. `model` itself where there is none. */
+export function inLineOpen<M extends { bonds: readonly (Parameters<typeof leftInLine>[0])[] }>(model: M): M {
+  return model.bonds.some(leftInLine) ? { ...model, bonds: model.bonds.map((b) => (leftInLine(b) ? { ...b, stereo: "either" as const } : b)) } : model;
+}
 
 /**
  * `model` with those of its double bonds `ids` that could have an E and a Z (lib/layout/drawn `openDoubleBonds`) marked as of neither: a
@@ -24,8 +40,8 @@ export function openAtLabel<M extends DrawingModel & { bonds: readonly (DrawingM
  * `model`, the groups held under labels in it drawn out as the atoms `own`, with each double bond at one of them that such a label leaves
  * saying neither marked as of neither E nor Z: at an end of it the one other bond goes straight on from it or back along it, or both go to
  * one side of it (perception/stereo/from2d `groupRead`), so that the drawing says neither, while a file's places alone, read by another
- * program, would name one. A stereocentre with a bond into or out of such a group likewise, whose wedges say neither hand - two of its
- * bonds in line, mostly (`openCentres`). `model` itself where there is none, as mostly.
+ * program, would name one; and each a move left in line (`leftInLine`). A stereocentre with a bond into or out of such a group likewise,
+ * whose wedges say neither hand - two of its bonds in line, mostly (`openCentres`). `model` itself where there is none, as mostly.
  */
 export function openInLine<M extends DrawingModel>(model: M, own: ReadonlySet<number>): M {
   if (!own.size) return model;
@@ -40,7 +56,7 @@ export function openInLine<M extends DrawingModel>(model: M, own: ReadonlySet<nu
     const others = ends.get(e)!.filter((w) => w !== f);
     return others.length > 0 && [e, f, ...others].some((w) => own.has(w)) && endReadAt((x) => at.get(x)!, e, f, others, () => inSomeRing(model.bonds, e, others)) == null;
   };
-  return openCentres(openOf(model, doubles.filter((b) => saysNeither(b.a, b.b) || saysNeither(b.b, b.a))), own);
+  return openCentres(openOf(model, doubles.filter((b) => leftInLine(b) || saysNeither(b.a, b.b) || saysNeither(b.b, b.a))), own);
 }
 
 /**

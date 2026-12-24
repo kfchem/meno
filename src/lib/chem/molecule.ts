@@ -26,9 +26,10 @@ export type AbbreviationStructure = {
    * Its atoms, where they are - and, laid out in perspective (a cage), how
    * near the viewer each is (`z`) and whether a stereocentre's configuration
    * is shown by that drawing, with no wedge (`stereoCentre`), as Clean-up
-   * draws them.
+   * draws them; and whether which of its neighbours are across from each
+   * other is not given, wherever they lie (`arrangementOpen`).
    */
-  atoms: (Omit<AtomChem, "abbrev"> & { x: number; y: number; z?: number; stereoCentre?: boolean })[];
+  atoms: (Omit<AtomChem, "abbrev"> & { x: number; y: number; z?: number; stereoCentre?: boolean; arrangementOpen?: true })[];
   bonds: (BondChem & {
     a1: number;
     a2: number;

@@ -3,6 +3,7 @@ import { BatchedText, Text } from "troika-three-text";
 import { createDerivedMaterial } from "troika-three-utils";
 import { keepLetterSheet } from "../../../fonts/letterSheet";
 import { fadeLetters } from "./labelFade";
+import { LEANED, THICKENED } from "../../../../lib/chem/labelFonts";
 
 /**
  * A run of a label's letters as it is drawn: where (its baseline's start, in
@@ -15,8 +16,8 @@ import { fadeLetters } from "./labelFade";
 export type BatchRun = { text: string; x: number; y: number; size: number; color: string; italic: boolean; bold: boolean; font?: string; scale?: number };
 
 /** How far an italic run leans, and how much a bold one's letters are thickened: as Labels2D draws them one by one. */
-export const ITALIC_SLANT = Math.tan((12 * Math.PI) / 180);
-export const BOLD = "3.5%";
+export const ITALIC_SLANT = LEANED;
+export const BOLD = `${(100 * THICKENED).toFixed(1)}%`;
 
 /**
  * The most texts one batch draws. troika numbers a batch's texts in 16

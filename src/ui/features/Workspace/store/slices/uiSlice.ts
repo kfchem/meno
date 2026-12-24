@@ -169,7 +169,7 @@ export function createUiSlice(
         }, d);
         // (the labels inside the Haworth ring an atom labelled belongs to, set clear of each other and of the ring's bonds, in the
         //  same step: projections/haworthLabels)
-        const steps = haworthLabelsStepped(labelled.model, editorLayoutOptions(styleOf(labelled.style)), new Set(ids));
+        const steps = haworthLabelsStepped(labelled.model, editorLayoutOptions(styleOf(labelled.style), { ownCuts: false }), new Set(ids));
         // (and each label's bond inside the ring stops close to it, so that its stem shows as the figures draw it)
         const close = haworthStemsClose(labelled.model);
         return steps.length || close.length ? ops.placeAtoms(labelled, steps, close) : labelled;

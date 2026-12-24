@@ -1614,9 +1614,17 @@ it where it lies out of view.
   way, with nothing else ending where they meet (a double bond's other
   line, side by side, its colour changing there too, is nothing else) -
   once: a line so joined is a bond whole, and an sp carbon's single bond
-  going straight on into its triple bond's middle line is another. So is a wedge drawn in
+  going straight on into its triple bond's middle line is another. The two
+  are about as wide, the one no more than twice the other: a bond's line on
+  a band of colour across the figure, its end within the band's width of
+  the band's, was taken for the band's other half, and a nitrile's methyl
+  was lost with nothing said. So is a wedge drawn in
   two colours: a filled four-cornered shape of another colour going on
   from its wide end, the same way and wider, is its wide half. A wedge
+  drawn with thick lines ends as wide as a line, near half its wide end: a
+  filled shape of four to six corners, one edge as long as the figure's
+  lines are wide, widening from it to near twice as wide or more, is a
+  wedge, where its shape alone would not tell it from a bar. A wedge
   filled and then stroked round - as RDKit draws one, its outline a path
   of its own in the PDF - has its edges as its own: a line from one of
   its corners to another is no bond. A short line with both its ends by
@@ -1644,12 +1652,45 @@ it where it lies out of view.
   has a thousand or so). The passes that look at every line against the
   others look only at those near it, on a grid, so that a figure of many
   thousands of lines is read in time.
+- **A chart in a figure** (`withoutCharts`, lib/figure/charts): its lines
+  are no bonds, and are taken out before the figure's bond is measured, so
+  that a plot of many short lines does not say how long a bond is. Its axes
+  are a level and an upright line meeting at an end, with three ticks or
+  more along one of them or three numbers or more outside it; with neither,
+  both longer than any line between them and nothing meeting their other
+  ends - a frame's side, a table's rule and a ring's bond do meet another.
+  What is drawn between them goes too: plots, bars, the marks of points,
+  grid lines, error bars. What is drawn there as a structure is stays and
+  is read: lines with a double bond's second line beside one, a wedge or a
+  label at an end, a ring of sides alike that stands on no axis, a chain
+  bent evenly. It is said ("A chart is drawn there: its lines are read as
+  no bonds."), beside the structure read or, there being none, as the
+  reason. A chart in a plain frame, or with no axes, is not told from a
+  chain: its line is read as one, and marked (*Marked as unsure*).
+- **A curve or a circle drawn in pieces** (`withCurves`, lib/figure/charts;
+  `withRounds`, lib/figure/rounds): an open run of twelve lines or more,
+  each turning a little from the last, is a curve; and eight lines or arcs
+  or more, closed, turning evenly all the way round, their sides under six
+  tenths of the figure's bond - or twenty-four or more under eight tenths,
+  or with no structure to say how long a bond is -, in one path or a path
+  each, in dashes, or with a side or two hidden under a bond's end, are a
+  circle. So is a round band filled between its two edges. Neither is a
+  chain or a ring of atoms. The small filled pieces that round off a
+  circle's joints go with it. But a round with such a piece at most of its
+  corners and no structure beside it is drawn bond by bond: a ring of
+  atoms, however many, and said to be perhaps a circle. And a round of
+  lines with a letter in most of its gaps, cut back to its labels, is a
+  ring of atoms wherever it stands: a crown ether, a cyclic peptide.
 - **How long its bonds are drawn**: the length most of its lines that
   meet another share; a ring's inner lines and a hash's strokes, which
   meet none, do not count, nor a line shorter than its letters are tall,
   nor one more than six times as long as its labels' letters would have a
   bond (the capitals by a line's end; a caption's letters, set larger or
-  smaller, are not taken, unless no letter lies by a line's end). The
+  smaller, are not taken, unless no letter lies by a line's end). Where no
+  line meets another and no wedge is drawn - a molecule with every atom
+  written, each bond cut short at both ends - the lines are measured on to
+  the middles of the letters they end at, but not where a number alone
+  stands by a line's end, a chart's by its tick. The
   small filled pieces that round off a joint are no wedges and do not
   count (`jointPieces`): each lies where two lines end, is at most twice as
   long as those are wide and as it is wide itself (a sliver, as at a corner
@@ -1682,7 +1723,12 @@ it where it lies out of view.
   arrow is a panel framing part of the scheme, whose words are kept.
   Where every line is drawn short between labels - a metal's bonds, Pt to
   N and Cl - each is measured on to the middles of the letters it is cut
-  short of.
+  short of. Where more than half of the lines of the length found are cut
+  short at a label - a chain of amides, a sugar - that length is a cut
+  bond's, and the bond is taken from the lines that run from corner to
+  corner, two at the least and none over 2.2 times as long: measured by
+  its cut lines, a structure's whole bonds came out too long to be one
+  bond, and a carbon more was read.
 - **Bonds**:
   - a line stroked, or a thin box filled, is a single bond, and a line
     much thicker than the rest - at least 1.8 times: a perspective drawing's
@@ -1766,17 +1812,34 @@ it where it lies out of view.
     shorter than 0.3 of a bond (2026-11-13: a label's hashed bond of three such
     marks was not read, and the label with it). Its
     lines all go one way, so two hashes meeting at an atom, joined there
-    through its joints' dots, are two; and a hash's narrow end set off
-    from its atom, its first line taken as a joint's or stopping short,
-    is carried on to the bond end it points at, under half a bond on -
-    such a hash may be two lines. Two hashes drawn end to end at an atom,
+    through its joints' dots, are two; its lines are of one thickness, so a
+    piece over three times as thick as most of them - of a thick curve drawn
+    in short lines past the atom - is none of them; and a hash's narrow end
+    set off from its atom, its first line taken as a joint's or stopping
+    short, is carried on to the bond end it points at, under half a bond on -
+    such a hash may be two lines; and so may one between an atom and a label
+    that reads (an OH, an NH2; an H's may be one line), cut back at the
+    label, and one bar of a thick hash is still a line across it. Where
+    there is room for one line only, square across the way from the atom to
+    such a label and centred on it, it is that hash, and the bond says so
+    ("Only one line is drawn across its way: read as a hashed bond."); the
+    two lines of an = set between an atom and the words under it, the first
+    well off the atom, are none. Two hashes drawn end to end at an atom,
     the one's wide end where the next one's narrow end starts, their lines
     near enough one way to be taken together, are two as well: a hash longer
     than 1.4 bonds is cut where its lines, growing toward one end, fall
     under three fifths of the one before at once, and each piece is read as
     a hash of its own (2026-11-26: such a pair in a cage was read as one
     hash through its carbon, the ring at that carbon lost, with nothing
-    said); a long hash with no such fall is read as it is. In a picture, a
+    said); a long hash with no such fall is read as it is. Where the two go
+    off at an angle, the dot the second starts from goes with its lines: a
+    hash has its dots at its narrow end, never past its wide one. A hash
+    to an H, or to another label, cut by a wedge or a bond in front of it
+    is one bond to the label: its part before the cut, under three quarters
+    of a bond long, ends at no carbon. A disc
+    over a line's end, up to 1.3 of the line's width across - a joint, or a
+    round end, as many programs write one - is part of the line: taken for
+    a hash's first line, it made a carbon more. In a picture, a
     hash's widest line, where it meets the bonds at its atom, may be traced
     cut short; an end line shorter than the line inside it by more than a
     line's width, where the lines grow toward that end, is taken as cut, and
@@ -1794,9 +1857,17 @@ it where it lies out of view.
     passes across nothing (2026-11-26: in a picture, a bond ending where a
     double bond ends was carried on into a hash's bar lying on its line,
     a carbon too many, with nothing said); a line that does pass across
-    still breaks it where a third line ends beside the gap;
+    still breaks it where a third line ends beside the gap. Where two lines
+    side by side, a double bond's, and no third, pass across, the gap may
+    be three quarters of a bond, the whole no longer than one and three
+    quarters (else the broken bond was lost, and two hydrogens
+    more were read); and a plain line cut short right at its atom, a bond
+    passing in front of it there, is carried on along its own line to the
+    atom;
   - a ring with a circle drawn in it is given its double bonds, as an
-    aromatic ring is;
+    aromatic ring is, the circle one curve, lines, dashes or a filled band;
+    a circle too small to be that one, or a dot in the ring, is not read,
+    and the ring's bonds say so;
   - no line drawn wider than 1.2 times the figure's usual letter size -
     a band: a table's shaded row, drawn as wide lines end to end, half as
     tall again as its letters - since a bond is drawn thinner than its
@@ -1809,10 +1880,22 @@ it where it lies out of view.
     its middle, over half its length, the bond's own ink in another colour,
     a thin line or a wedge, or a hashed bond's lines across it. It hid the
     first lines of a hashed bond at its end, and the bond's carbon was lost
-    with nothing said. A bold bond's own middle line is of the bond's
-    colour, and the bond stays bold; and a line that meets at its end
-    another as wide, of its colour, with no bond's ink on it - a frame's
-    side that lies along a bond by chance - is kept as a line;
+    with nothing said. A highlight in pieces end to end, as wide as each
+    other and in one line - a bond's two halves in its atoms' colours - is
+    one, measured whole: under the half at a label the bond stops short,
+    and that half was read as a bond and the label lost. A bold bond's own
+    middle line is of the bond's colour, and the bond stays bold; and a
+    line that meets at its end another as wide, of its colour, with no
+    bond's ink on it - a frame's side that lies along a bond by chance - is
+    kept as a line;
+  - a line that lies along another is that one drawn again only where it is
+    no more than twice as wide: under a wider bar the bonds are kept, which
+    it hides (`drawnOver`). They were left out as drawn again, and a ring's
+    side or a hashed bond's lines were lost with nothing said;
+  - no filled area behind a structure, a coloured ground, which is read as
+    one wide line: another colour than what is drawn on it, three lines,
+    wedges or pieces and more lying wholly on it, and none that crosses
+    its edge (`withoutGrounds`);
   - no line more than six bonds long - a table's rule, a graph's axis, a
     frame round part of the figure - nor a short line or dash between two
     words of a line of text, a caption's "3aa, R = H, 73%": the line goes
@@ -1960,12 +2043,12 @@ it where it lies out of view.
   cut comes before the number rule: Me7OH is Me7 and OH. A number set smaller than the
   label's letters, after the first of them, is an atom's number - the small
   atom numbers a drawing sets by its atoms ("Me" and its 7) - and no part of
-  the label (2026-11-13), by these rules: an atom's number stands at the END of its label - a small digit with a letter of the label after it is never one (inside a label it is a count, or the mass number of the letter after it: CO2Me, NH4Cl, O13CH3), each run judged on its own, primes after it no letters. (1) After the name of a point of
+  the label (2026-11-13), by these rules: an atom's number stands at the END of its label - a small digit with a letter of the label after it is never one (inside a label it is a count, or the mass number of the letter after it: CO2Me, NH4Cl, an OCH3 with a 13 set high before its C), each run judged on its own, primes after it no letters. (1) After the name of a point of
   variability the number stays, high or level: the name is the unit just
   before the digit, not the whole label (R1, X1, Ar1, Het1, OR2, NR1R2,
   CO2R1, OAr1; the names are `VARIABLE_NAMES`, lib/chem/abbreviations, after
   Brecher 2008, GR-9.1 and 9.2, with Meno's own class symbols; B and P stay
-  elements, so B1 and P1 lose their number - a stated limit). (2) A digit
+  elements, so B1 and P1 lose their number - a stated limit: with one bond or two the atom's missing hydrogens are said). (2) A digit
   set clearly high - a quarter of the letter size or more - with no charge's
   sign after it, is an atom's number: a count is never set high. (3) A digit
   set about level or a little low cannot be told by its place, for a
@@ -1974,8 +2057,22 @@ it where it lies out of view.
   O14, Me7, C7, N1 and H3 lose theirs; CH2Cl2, K2CO3, Et3N, N3 and CO2Me
   keep theirs), and the atom says so - a level number's place cannot tell a count
   from an atom's number - while one clearly high needs no mark. A level number
-  that also reads as a count stays (N3, O3, Me2: a stated limit; CH3 and a
-  level 7 after it are one run, CH37). An N2 or N2+ is read by its bonds, never by its letters (IUPAC, glossary of class names, 1995): N2 at the end of ONE double bond to a carbon is a diazo group, =N+=N-, and N2+ at the end of ONE single bond to a carbon a diazonium group, N+ triply bonded to an N - each written out as its atoms (`diazoRead`, lib/figure/structure), so that files and 3D have them; any other N2 - on two bonds or more, on one single bond uncharged - stays unread and marked, as a label is that is not read: a word N2 may land on the atom beneath it, and that atom is a carbon, left as drawn. O2 at a bond's end has no one meaning (a peroxyl radical, dioxygen on a metal, two oxo groups written short) and stays unread and marked; SO2, CO2 and NO2 are as they were, and an N2 with no bond is a word of the conditions, no atom. A label that is a variable's name and an element's symbol too is read by Meno's own rule (docs/CTFILE.md): an Ar with a bond is an aryl group's, the atom unmarked and written to a MOL file as a star atom with its alias, never as argon; a Y with one bond is a variable's, as X and Z are, and the atom says it was taken so and not as yttrium (a label cannot tell them); a Y with two bonds or more, or a charge, is yttrium. A charge drawn in a small circle - a "+" or a "-" in a ring,
+  that also reads as a count stays (N3, O3, Me2: a stated limit. An N with one bond has hydrogens, which its label writes, so an N3 there is an
+  azide; O3 and Me2 are whole molecules, and one with a bond to it, to no metal, says that what is bonded there is not read). A CH3 and a level 7
+  after it are a methyl and its number: one atom holds no ten hydrogens. Deuterium and mass numbers: a D alone on one bond is hydrogen of mass 2, as
+  a 2H with its 2 set high is; one on two bonds or more is not read, and one past the end of a bond drawn its full length, longer than those cut short at other labels, where a letter
+  that names a part of the figure may stand by a methyl, says so. A label of one atom that writes D among its hydrogens (CD2, CHD, D2C, ND) is that atom, each D an atom of its own
+  bonded to it, set in the widest room its bonds leave (`deuteriumRead`, lib/figure/structure); a group's label with D (CD3, OD, ND2, OCD3) stays the
+  group (docs/CTFILE.md); C6D5 and T are not read, and marked. A mass number is its atom's, written before the symbol (13CH3) or between its hydrogens
+  and the symbol, as on a bond's left. Inside a label it is never let run into a count: a 2 set high before an H is a D (OD, not the O2H of a
+  hydroperoxide), and says that it may be the number of the atom before it, for nothing tells the two apart; any other keeps its digits high, and a
+  label with one that is no single atom's (a cyano group's 15N) is not read, and marked. A number no isotope of the atom has (lib/chem/isotopes) is left
+  out and said; one that an isotope has but few compounds are labelled with - C, N, O, B, F and H, the masses `LABELLED` does not list - is kept and
+  says that it may be the atom's own number. An atom's number that is also a common mass, a 13 high before a C or a 15 before an N, cannot be told from
+  one: a stated limit. Two labels set close share a line of small digits (`massesToTheirLetters`): the digits at the first one's end are the second
+  one's mass number where they stand high before its first letter and nearer to it, and its element has an isotope of that mass; as near to both, the
+  first says that it may be the other's; digits low before a label's first letter are no part of it, and go to the one under it in the same way (a 13CH2
+  right under an HO). An N2 or N2+ is read by its bonds, never by its letters (IUPAC, glossary of class names, 1995): N2 at the end of ONE double bond to a carbon is a diazo group, =N+=N-, and N2+ at the end of ONE single bond to a carbon a diazonium group, N+ triply bonded to an N - each written out as its atoms (`diazoRead`, lib/figure/structure), so that files and 3D have them; any other N2 - on two bonds or more, on one single bond uncharged - stays unread and marked, as a label is that is not read: a word N2 may land on the atom beneath it, and that atom is a carbon, left as drawn. O2 at a bond's end has no one meaning (a peroxyl radical, dioxygen on a metal, two oxo groups written short) and stays unread and marked; SO2, CO2 and NO2 are as they were, and an N2 with no bond is a word of the conditions, no atom. A label that is a variable's name and an element's symbol too is read by Meno's own rule (docs/CTFILE.md): an Ar with a bond is an aryl group's, the atom unmarked and written to a MOL file as a star atom with its alias, never as argon; a Y with one bond is a variable's, as X and Z are, and the atom says it was taken so and not as yttrium (a label cannot tell them); a Y with two bonds or more, or a charge, is yttrium. A charge drawn in a small circle - a "+" or a "-" in a ring,
   as Meno draws one and as many papers do - is the charge of the atom it is
   by, however the page is turned and where a box drawn across it cuts some
   of its ring off; never a bond, nor a scheme's "+". A bar in the ring
@@ -1984,7 +2081,8 @@ it where it lies out of view.
   as many short pieces, as Meno draws it, or as one filled ring - its outer
   and its inner circle in one outline, as some papers draw it and as a
   picture's ring is traced - with its sign one filled shape in its hole: a
-  cross for a "+", a bar for a "-". Such a ring is taken before letters
+  cross for a "+", a bar for a "-"; or as one circle stroked, its sign lines
+  or a letter. Such a ring is taken before letters
   drawn as outlines are matched, and only where both its outlines are
   round and about one middle, its hole at least half as wide as the ring,
   and its sign lies wholly in the hole, set at its middle and reaching
@@ -1997,12 +2095,20 @@ it where it lies out of view.
   that atom's too (2026-11-20). A minus - a "-", a minus sign or an en
   dash, with its count where it has one (2-) - right over the label's
   letters or under them, less than a letter's height off, as a mechanism
-  sets a borate's minus over the B of its Bpin; or beside the label, level
-  with it or set high, within four fifths of the label's height, with nothing
+  sets a borate's minus over the B of its Bpin - or close over a corner of the
+  label, as a metal's 3- is set between its bonds -; or beside the label,
+  level with it or set high, within four fifths of the label's height, with nothing
   written on its other side within as much - a dash between two words is a
   bond written between them - and no bracket's side drawn between them: a
-  sign at a bracket's corner ([BF4]-) is the whole ion's, and left as words. A plus only beside the label and set high, as
+  sign at a bracket's corner ([BF4]-) is the whole ion's, and left as words. A minus by a label
+  that is no atom's charge by these rules is said there ("A minus stands by
+  it: not read as a charge."). A plus only beside the label and set high, as
   Py+ is: one over a word, under it or level beside it is a scheme's "+".
+  A sign within 0.65 bonds of an atom with no label, no word by it, is that
+  atom's charge - a benzyl cation's - and says so; but a "+" with another
+  structure or a word across it, within four bonds, is the scheme's, and
+  the atom says that. A minus drawn as a line there is not read, and said:
+  a short line is as often a part of something else.
   A charge drawn so lets the atom take the bonds it takes charged: a
   borate's B its four. A lone H at no
   bond's end, a short line or two across the way to it from an atom by
@@ -2011,12 +2117,15 @@ it where it lies out of view.
   by an atom - curved, or a polygon of a dozen corners or more, as RDKit
   draws one - half as wide again as a line or more, under a sixth of a
   bond, filled as a disc is (0.65 of its box or more: a star or a cross
-  fills about half), and at no line's end nor a hash's, is a
-  radical's unpaired electron; two side by side a pair, read as a singlet
+  fills about half), and at no line's end nor a hash's, nor on a bond, is a
+  radical's unpaired electron, and one up to 0.32 of a bond too, marked;
+  two side by side a pair, read as a singlet
   and marked so (a triplet is drawn the same). A lone H takes one
   bond: its wedge's, where it has one. A word with a charge - written,
-  or drawn in a ring beside it - by the structure (within two and a half
-  bonds of its ink, its labels and all), at no bond's end and
+  or drawn in a ring beside it, within three tenths of a bond of the
+  letters - by the structure (within two and a half bonds of its ink, its
+  labels and all; a bond from atom to atom, as lines
+  all cut short at labels are no measure), at no bond's end and
   not an H by another atom's label (an element's ion set close by one is
   still an ion), is an ion (Na+, Br-, PF6-), as is one in parentheses,
   counted ((Cl-)2), and several set in a
@@ -2094,7 +2203,33 @@ it where it lies out of view.
   a mark over a rendering and a structure over a background cannot be
   told apart there, and the structure is kept (found in review). An ion
   alone over a picture is an atom alone, a mark.
-- **Marked as unsure**, rather than guessed silently:
+- **Marked as unsure**, rather than guessed silently (what is drawn at a
+  structure and read as nothing is said there, so that no bond, and with it
+  no two hydrogens, go amiss in silence):
+  - a line beside a single or a double bond, along it, that was not taken
+    for its second or third line - further off than one is set (to 0.65 of
+    a bond), aslant, or drawn in dashes ("A line drawn beside it is not
+    read: it may be a bond of a higher order."); within a sixteenth of a
+    bond the two are one line, as above;
+  - a bond to a bare end almost along another from the same atom, within
+    17 degrees ("It runs almost along another bond: it may be the second
+    line of a double bond.");
+  - a line, a wedge or a mark within a third of a bond of an atom, longer
+    than an eighth of a bond and than two of the figure's line widths, that
+    is no part of a bond, a label, a hash, a bracket or a table read; and
+    two short lines or small filled marks or more one way from an atom,
+    or one and beyond it a label that no bond took, with no bond read that
+    way - a hash whose lines are drawn thicker than they are long ("A line or a mark drawn at it is not read: a bond
+    may be missing.");
+  - a bare end with letters ahead of it, within six tenths of a bond, that
+    are not its label ("Letters stand at its end that are not read as its
+    label: it is read as a carbon.");
+  - a bond drawn as a dashed line, or with one of its lines dashed ("It is
+    drawn as a dashed line: it may be a weak bond, or one forming or
+    breaking.");
+  - a bare end that stops short of the middle of a double or triple bond, a
+    metal's bond to it ("Its bond ends at the middle of another bond: read
+    as a carbon there.");
   - a label nothing reads ("Xq" was not read as an element or a group);
   - a row of dashes along one line - three short lines or more, each a
     tenth to two fifths of a bond, evenly spaced, the gaps shorter than
@@ -2189,7 +2324,33 @@ it where it lies out of view.
     no radical is read - a speck, or a letter's round shape, lies there
     as often ("A dot by it, but its bonds leave it no unpaired electron:
     no radical is read.");
-  - a bond drawn twice over;
+  - a dot larger than a radical's is drawn, read as one ("A large dot is
+    drawn by it: read as an unpaired electron.");
+  - a bead - a circle or a dot at a bond's end, on a corner or on a bond -,
+    which stands for a support, a surface, a hydrogen, or nothing: what it
+    stands for is left out ("A circle or a dot is drawn at it that is not
+    read: what it stands for is left out.");
+  - a circle too small for an aromatic ring's, a dot, an open curve or six
+    short lines or more, in a ring ("A circle or a mark drawn in the ring is
+    not read: the ring may be aromatic, or bonded there.");
+  - two double bonds of a ring of up to seven atoms meeting at one without a
+    label ("Two double bonds of a small ring meet at it: a line drawn beside
+    the ring may be no bond.");
+  - a sign by an atom with no label: its charge, a scheme's "+", or a short
+    line that may be a minus;
+  - a chain with no label, of single bonds alone, drawn as no chain is - its
+    longest line over 1.35 times its shortest, most of its corners far from a
+    chain's angle, or every line over 1.8 times the other structures' bonds
+    - which may be a chart's line ("A line of uneven
+    pieces with no label on it: read as a chain, but it may be a line of a
+    chart.");
+  - a ring of seven or eight sides alike, much shorter than the other
+    bonds, or one of thirteen or more alike, standing alone, which may be a
+    circle ("An even ring with no label on it: read as a ring of atoms, but
+    it may be a circle.");
+  - a bond drawn twice over, its lines not quite the same ones - a line, a
+    wedge or a letter's shape drawn again on itself is seen once, and is
+    read once (`withoutCopies`), with nothing said;
   - a bond's open end drawn short, as a bond to a label is, with no label
     read at it - a letter there not read (an I set alone), or a wavy line
     across it, the point a group is attached at: never a methyl, sure
@@ -2198,6 +2359,28 @@ it where it lies out of view.
     the label's edge too, and said under half a bond - a dash or a sign by
     the label, read as a bond - or, where its end lies a bond off the
     label's atom as a carbon's does (0.9 to 1.15), under a quarter;
+  - a bond's open end drawn more than 2.2 of the figure's bonds away, with
+    no label read at it: a pointer, a rule or a bar that touches the
+    structure is read as a bond there ("Its bond is drawn far longer than
+    the figure's others, with no label at its end: it may be a line beside
+    the structure."), but for one whose line, from the edge of a wide label,
+    is no longer than a bond (1.15);
+  - a bond drawn far thicker than the others (`tellThicker`): over 3.8
+    times the thinnest line it hangs together with, or, where all of those
+    are as thick, the thinnest of another part of two bonds or more; or as
+    thick as a bold bond is but of another colour than the thin ones,
+    where its end is bare or its whole part is drawn so; or as thick as a
+    bold bond and over 1.6 of the figure's bonds long; or, where no line of
+    the figure is thinner, over 0.12 of a bond thick and of another colour
+    than every wedge - a frame round a molecule drawn in wedges alone. A
+    bar over a bond, a frame's side or a pointer is read as a bond there
+    ("It is drawn far thicker than the figure's other bonds: it may be a
+    bar or a frame's side beside the structure."). The bold front of a
+    ring in perspective, between the broad ends of the two wedge-shaped
+    bonds beside it, is none, however it is drawn. A bold bond is three
+    times and a half as wide as the others at the most, and a thin arrow or
+    rule elsewhere in the figure says nothing of a structure drawn in
+    thicker lines;
   - a stereocentre whose configuration the figure does not show - no
     wedge narrow at it, no wavy bond at it, and a centre left open by
     the one answer every reader asks (docs/CIP.md, *Open places*:
@@ -2310,7 +2493,14 @@ being arrows.
   table marks where its compounds differ - is as wide there as 0.87 of
   it, and no head; nor is a dative bond's arrow, an atom at each end (a
   letter, or another line's end) - the structure's bond, *A dative bond*
-  (2026-11-20); nor is a letter drawn as its outline, round as a C or
+  (2026-11-20); nor is a filled bar, a hash's line, of four corners each
+  near a right angle (a head's point is sharp); nor
+  is a bond cut short at its label, by a line whose other end runs into a
+  label too, stops short of a line passing in front, or meets two lines or
+  more - a cage's bonds, at a sharp angle: a half head of one stroke ends
+  at no label, its arrow's tail in the open; nor is a stroke where a wedge
+  begins too, a stereocentre's next bond, or one under a third as wide as
+  the arrow's line, a bond beside a bar; nor is a letter drawn as its outline, round as a C or
   an O is, by a bond's end (2026-11-20).
   An arrow drawn as one filled outline, its line and its head in one
   shape, is read by how wide it is along its length, measured from its
@@ -3127,10 +3317,9 @@ drawn beside its figure and tied to it.
 - **Annotating a PDF** (highlights, notes on its pages). Notes go on the
   page beside it instead.
 - **Opening a PDF from the web**, by its address or its DOI.
-- **A repeat unit's count read** (2026-11-05): a unit in brackets,
-  counted, is marked as not read (*A figure read*, *Marked as unsure*),
-  never expanded. Reading it - the unit written out as many times as its
-  count says, or a polymer's held as one - comes after.
+- **A polymer's repeat unit read** from a figure, its count an n: it is
+  marked as not read (*A figure read*, *Marked as unsure*). One counted
+  with a whole number is read, written out so many times.
 
 ## Questions
 

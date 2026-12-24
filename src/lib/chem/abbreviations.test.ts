@@ -361,6 +361,11 @@ describe("substituted aryl groups", () => {
 describe("a label, written", () => {
   it("reads into units, each with its count", () => {
     expect(labelUnits("CO2Me")).toEqual(["C", "O2", "Me"]);
+    // (any other letter on its own and whole: of two code units, with its accent or its selector, joined of several, a flag)
+    expect(labelUnits("🔥H2O")).toEqual(["🔥", "H2", "O"]);
+    expect(labelUnits("𠮷か\u3099E\u0301x")).toEqual(["𠮷", "か\u3099", "E\u0301", "x"]);
+    expect(labelUnits("⚗\uFE0F👨\u200D👩\u200D👧👍🏽🇯🇵🇰🇷")).toEqual(["⚗\uFE0F", "👨\u200D👩\u200D👧", "👍🏽", "🇯🇵", "🇰🇷"]);
+    expect(reversedLabel("🔥か\u3099")).toBe("か\u3099🔥");
     expect(labelUnits("NHBoc")).toEqual(["N", "H", "Boc"]);
     expect(labelUnits("CH(CH3)2")).toEqual(["C", "H", "(CH3)2"]);
     expect(labelUnits("OTBDPS")).toEqual(["O", "TBDPS"]);

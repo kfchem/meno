@@ -19,7 +19,7 @@ import { arrowPoints } from "../../../../lib/chem/reactionScheme";
 import type { ImportedScheme } from "../document";
 import { setAtomLabel } from "../../../../lib/pdf/figures";
 import { inFormsDrawn } from "../../../../lib/figure/fourBonds";
-import { drawingModelOf, drawnBond, readDrawnLabel, saysChargeTooMuch, structureOf, type LabelReader } from "../../../../lib/figure/structure";
+import { drawingModelOf, drawnBond, heavyLabel, readDrawnLabel, saysChargeTooMuch, structureOf, WHOLE_MOLECULE, type LabelReader } from "../../../../lib/figure/structure";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { abbreviationOf } from "../../../../lib/chem/abbreviations";
 import { placedAbbreviation } from "../../../../lib/chem/abbreviationPlace";
@@ -64,7 +64,14 @@ export function wholeLabel(label: string): boolean {
 export const figureLabels: LabelReader = (label) => {
   // (a metal with its ligands not stated - LnPd, MgX - read as written: the metal, in that state - lib/chem/ligandsNotStated)
   if (metalNotStated(label)) return { el: label };
-  if (!labelReading(label)) return null;
+  const reading = labelReading(label);
+  // (a label of one atom that writes a D on it and takes two bonds or more, CD2, or its mass number after its H, or a D alone: its atoms, as drawn out)
+  const heavy = !reading || reading.carrying ? heavyLabel(label) : null;
+  if (!reading && !heavy) return null;
+  if (heavy) {
+    const { el, charge, isotope, deuterium } = heavy;
+    return { el, ...(charge ? { charge } : {}), ...(isotope ? { isotope } : {}), ...(deuterium ? { deuterium } : {}) };
+  }
   const r = readLabel(label, isElementSymbol);
   // (a group's label that is also an element's symbol - Pr, Ac, Ts, Fm, At - is the group, as it is typed: read on as its name, never
   //  as the element, and held as the group where the structure is made, `modelOf` - foundation part 3, B2)
@@ -111,6 +118,8 @@ export type Unread = { none: string; plugin?: string };
 
 /** What is said where marks drawn over a figure's pictures were left out. */
 export const MARKS_OVER = "Marks drawn over a picture: not read.";
+/** What is said of a chart's lines in a figure: its axes and what is drawn between them, left out. */
+export const CHART_OUT = "A chart is drawn there: its lines are read as no bonds.";
 
 /** What a figure gives: its structure, and - a scheme - its arrows, "+" signs and words, in Meno's units, where they stand to it as the figure has them. */
 export type FigureResult = { model: Model; scheme?: ImportedScheme; /** Where structures of the figure were left out - an atom with more bonds than it takes, a line alone - what to say of them. */ left?: string };
@@ -196,6 +205,7 @@ export function figureFrom(given: FigureDrawn, sha256: string, page: number, kno
     if (loneSaid) return { none: loneSaid };
     // (all of it marks over its picture: said so, not that it holds no lines)
     if (read.figure.left.marks) return { none: `This figure is a picture with marks drawn over it, no structure. ${MARKS_OVER}` };
+    if (read.figure.left.charts) return { none: CHART_OUT };
     return { none: drawn.pictures.length ? "This figure is a picture, not a drawing: there are no lines to read." : "No structure is drawn there." };
   }
   // (one middle and one scale for all of it)
@@ -208,7 +218,7 @@ export function figureFrom(given: FigureDrawn, sha256: string, page: number, kno
   const scheme = schemeOf(read, about);
   const over = left ? `${left === 1 ? "A structure of this figure was" : `${left} structures of this figure were`} left out: as read, ${left === 1 ? "an atom has" : "atoms have"} more bonds than ${left === 1 ? "it takes" : "they take"}.` : null;
   // (what is drawn over its pictures - a 3D model's distances, its numbers - left out: said)
-  const said = [over, read.figure.left.marks ? MARKS_OVER : null, loneSaid].filter((x) => x).join(" ") || null;
+  const said = [over, read.figure.left.marks ? MARKS_OVER : null, read.figure.left.charts ? CHART_OUT : null, loneSaid].filter((x) => x).join(" ") || null;
   return { model: kept, ...(scheme ? { scheme } : {}), ...(said ? { left: said } : {}) };
 }
 
@@ -307,8 +317,11 @@ export function modelOf(read: FigureRead, spot: (x: number, y: number) => Figure
   s.atoms.forEach((a, i) => {
     // (a compound's label - MeOH - is no part of a structure, and CHOH is one only between two bonds: lib/chem/labelOnBonds)
     const words = keptAsWords({ atoms, bonds }, atoms[i].id);
-    const all = words && words !== "nothing" ? [...(a.unsure ?? []), wordsSaid(labelTextOf(atoms[i]), words)] : a.unsure;
-    if (all?.length) atoms[i].unsure = { said: all, as: atomAs(atoms[i], bonds) };
+    // (said once: of a compound as the reader of figures says it, of any other as the page does)
+    const whole = (t: string) => t.endsWith(WHOLE_MOLECULE);
+    const said = a.unsure ?? [];
+    const all = !words || words === "nothing" || (words === "compound" && said.some(whole)) ? said : [...said.filter((t) => !whole(t)), wordsSaid(labelTextOf(atoms[i]), words)];
+    if (all.length) atoms[i].unsure = { said: all, as: atomAs(atoms[i], bonds) };
   });
   s.bonds.forEach((b, i) => {
     if (b.unsure) bonds[i].unsure = { said: b.unsure, as: bondAs(bonds[i]) };

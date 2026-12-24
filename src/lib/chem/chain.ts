@@ -178,13 +178,14 @@ function readOn(items: Item[], k: number, r: Read, way = FROM_BOND): Read | null
  * Whether each O bonded to an O, and each S to an S, is so because the label says it: written out (OOH, OOtBu, SSMe, SSSMe), or
  * counted behind a carbon, which takes no more of them otherwise (CO3H, CH2O2H, CH2S2Me). Never three O in a row, nor an O-O on an S or
  * an Se with no =O or a P with none: no such compound is meant (OOSPh, the letters of PhSOO the other way round).
- * And an S or an Se takes more bonds than two only by its =O, or all to halogens (SF5): S(Ns)Br2 is nothing's, nor is S(=O)PhMe2.
+ * And an S or an Se takes more bonds than two only by its =O, or all to halogens (SF5), or all but one (SF4CF3): S(Ns)Br2 is nothing's,
+ * nor is S(=O)PhMe2.
  */
 function linkedAsWritten(r: Read): boolean {
   const many = (i: number) => r.bonds.filter((b) => b.a === i || b.b === i);
   const single = (a: Atom, i: number) => a.used - 2 * many(i).filter((b) => b.order === 2).length;
-  const halogens = (i: number) => (r.groups.some((g) => g.on === i) ? 0 : many(i).filter((b) => HANGING.has(r.atoms[b.a === i ? b.b : b.a].el)).length);
-  if (r.atoms.some((a, i) => (a.el === "S" || a.el === "Se") && single(a, i) > 2 && halogens(i) < 3)) return false;
+  const halogens = (i: number) => many(i).filter((b) => HANGING.has(r.atoms[b.a === i ? b.b : b.a].el)).length;
+  if (r.atoms.some((a, i) => (a.el === "S" || a.el === "Se") && single(a, i) > 2 && halogens(i) < (r.groups.some((g) => g.on === i) ? 4 : 3))) return false;
   const near = (i: number) => r.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, b }] : b.b === i ? [{ to: b.a, b }] : []));
   return r.bonds.every((b) => {
     const el = r.atoms[b.a].el;

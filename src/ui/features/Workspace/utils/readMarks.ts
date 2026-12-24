@@ -7,7 +7,7 @@
 import type { Bond, Model } from "../store/types";
 import { atomAs } from "./atomAs";
 import { ARRANGED, arrangementAs } from "./arrangement";
-import { ON_ANOTHER, UNWEDGED } from "./layoutMarks";
+import { besideInLine, ON_ANOTHER, UNWEDGED } from "./layoutMarks";
 import { lyingOnAnother } from "./onEachOther";
 
 /** A bond's order, wedge, narrow end and look: what its mark stays while. */
@@ -15,6 +15,12 @@ export function bondAs(b: Pick<Bond, "a" | "b" | "order" | "stereo" | "narrow" |
   // (its narrow end by which end it is, not by id: a bond pasted is still as it was read)
   const narrow = b.narrow === b.a ? "a" : b.narrow === b.b ? "b" : "";
   return `${b.order}|${b.stereo ?? "none"}|${narrow}|${b.display ?? ""}`;
+}
+
+/** The mark of a bond, where it still stands: read from a figure, and still as it was read. That of a line a move left it in is none of these (./layoutMarks `inLineMark`). */
+export function bondMark(b: Bond): NonNullable<Bond["unsure"]> | undefined {
+  const mark = besideInLine(b.unsure);
+  return mark?.as === bondAs(b) ? mark : undefined;
 }
 
 /** What Meno said is unsure of the parts read from figures that are still as they were read: by atom id and bond id, what to say. */
@@ -33,6 +39,9 @@ export function readMarks(model: Pick<Model, "atoms" | "bonds">): { atoms: Map<n
     if (on && !(lying ??= lyingOnAnother(model)).has(a.id)) continue;
     atoms.set(a.id, a.unsure.said.join(" "));
   }
-  for (const b of model.bonds) if (b.unsure && b.unsure.as === bondAs(b)) bonds.set(b.id, b.unsure.said.join(" "));
+  for (const b of model.bonds) {
+    const mark = b.unsure && bondMark(b);
+    if (mark) bonds.set(b.id, mark.said.join(" "));
+  }
   return { atoms, bonds };
 }

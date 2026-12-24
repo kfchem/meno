@@ -23,6 +23,7 @@ import { greatest } from "../../../../lib/chem/lists";
 import { degrees, drawingOf, narrowEnd, type DrawingAtom, type DrawingBond } from "../../../../lib/layout/drawingOf";
 import { structureCentre } from "../../../../lib/chem/perception/stereo/from2d";
 import * as ownMath from "../../../../lib/ownMath";
+import { leftInLine } from "../../../../lib/chem/openAtLabel";
 
 // (the structure as a drawing, and what an atom is to a reader of elements: one way from a structure to the reader, the page's and a
 //  figure's - lib/layout/drawingOf)
@@ -356,7 +357,8 @@ function unsureIn(model: Model): Unsure {
   // (a wedge, a double bond, or a bold or hashed line, which may leave a centre open - lib/layout/drawingOf takes a single bond so drawn
   //  for a line: one cheap test of the bonds, nothing read where a structure has none)
   const line = (b: Bond) => b.order === 1 && (b.display === "bold" || b.display === "hashed" || b.display === "wedge");
-  const wedged = model.bonds.some((b) => b.stereo === "up" || b.stereo === "down" || b.order === 2 || line(b));
+  // (or a centre of a ring drawn in space, which shows its configuration by its place alone, or is said not to)
+  const wedged = model.bonds.some((b) => b.stereo === "up" || b.stereo === "down" || b.order === 2 || line(b)) || model.atoms.some((a) => a.stereoCentre != null && a.z != null);
   if (!wedged && !holdsRing(model)) return { atoms: [], bonds: [] };
   const { atoms, bonds } = drawingOf(model);
   const found = wedged ? unsureStereo(atoms, bonds) : { atoms: [], bonds: [], said: new Map<number, string>() };
@@ -370,7 +372,8 @@ function unsureIn(model: Model): Unsure {
   const marked = [...unread.keys()].filter((i) => atoms[i].hs <= 1 && around(i).some((n) => !unread.has(n)) && !found.atoms.includes(i));
   return {
     atoms: [...found.atoms, ...marked].map((i) => model.atoms[i].id),
-    bonds: found.bonds.map((i) => kept[i].id),
+    // (and each double bond a move left in line at a label's group, straight on though it is: ./heldGroup `inLineMarked`)
+    bonds: [...new Set([...found.bonds.map((i) => kept[i].id), ...kept.filter(leftInLine).map((b) => b.id)])],
     // (a centre a line leaves open: the line's words, as a structure read from a figure notes them - lib/chem/perception/stereo/from2d
     //  `lineOpenSaid`)
     ...(marked.length || found.said.size

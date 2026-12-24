@@ -39,7 +39,11 @@ import { formulaOf } from "../../../../lib/io/coordinates";
 import { newmansIn } from "../projections/newman";
 import { sugarDepthLost } from "../projections/projection";
 import { factsOf } from "../../../../lib/chem/perception/facts";
+import { arrangedCentre } from "../../../../lib/chem/arrangement";
+import { isMetal } from "../../../../lib/layout/perceive";
+import { arrangementMarked } from "../utils/arrangement";
 import { alikeIn } from "./alikeGroups";
+import { arrangementsMarked } from "./arrangementsMarked";
 import { labelsDrawnOut } from "./identityOf";
 import * as ownMath from "../../../../lib/ownMath";
 import { CLEAN_UP_DEFAULTS, type BondLies, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
@@ -245,6 +249,23 @@ function keptDrawn(part: Model, expanded: ReadonlySet<number>, referred: Readonl
 }
 
 /**
+ * The main-group atoms of six bonds of `m`, by their places, whose arrangement is stated - drawn, or given by its source (`From`) - and
+ * could be another: kept drawn out, as no label (SF4Cl) says which of two isomers it is. A metal is in no group written by name.
+ */
+function arrangementsStated(m: Model, from: Pick<From, "asNew" | "arranged">): number[] {
+  const bonded = new Map<number, number>();
+  for (const b of m.bonds) for (const id of [b.a, b.b]) bonded.set(id, (bonded.get(id) ?? 0) + 1);
+  const stated = m.atoms.filter(
+    (a) => !isMetal(readAs(a)) && arrangedCentre(readAs(a), bonded.get(a.id) ?? 0) && (from.arranged?.has(a.id) || (!from.asNew && !arrangementMarked(a, m.atoms, m.bonds))),
+  );
+  if (!stated.length) return [];
+  const ids = new Set(stated.map((a) => a.id));
+  // (one that can be arranged one way only - SF5's - says nothing: marked as open where it could be another)
+  const plain = { ...m, atoms: m.atoms.map((a) => (ids.has(a.id) ? { ...a, unsure: undefined } : a)) };
+  return arrangementsMarked(plain, new Set(m.atoms.map((a) => a.id).filter((id) => !ids.has(id)))).atoms.flatMap((a, i) => (ids.has(a.id) && a.unsure ? [i] : []));
+}
+
+/**
  * The atoms of `part` that say its configuration, besides those `keptDrawn` holds: written into a label with their groups they would say
  * it no more, so no label takes one in (docs/LAYOUT-2D.md, *What no label takes in*). Both atoms of a double bond that has an E and a Z -
  * as the drawing or its source gives it (`given`), or open, marked so or not, for a label says neither that there are two nor which: the N
@@ -307,7 +328,11 @@ function saysMore(a: Model["atoms"][number], key: string): boolean {
  * What a Clean-up is asked, beside which structures: of a selection, each structure only partly selected is cleaned by that part
  * (`part`: the selection's atoms and bonds, a bond counting by its two ends). A shape to fold toward is to come beside it.
  */
-export type CleanUpAsked = { part?: { atoms: Iterable<number>; bonds: Iterable<number> } };
+export type CleanUpAsked = {
+  part?: { atoms: Iterable<number>; bonds: Iterable<number> };
+  /** Stopped by the chemist before it is done: it ends there and then, nothing of it applied (`CleanUpStopped`). */
+  stop?: AbortSignal;
+};
 
 /** Said where the bond named to lie level or upright is of no structure cleaned up. */
 export const BOND_NOT_CLEANED = "The bond named to lie level or upright is not in what was cleaned up, so nothing was moved.";
@@ -472,7 +497,7 @@ async function partCleaned(model: Model, piece: Model, chosen: readonly number[]
     const was = byId.get(a.id);
     if (i == null || !r.moved.some((b) => b.includes(i)) || was?.z == null) return a;
     // (a branch carried keeps its depth - turned over its bond, the other way)
-    return { ...a, z: flipped.has(i) ? -was.z : was.z, ...(was.stereoCentre ? { stereoCentre: true } : {}) };
+    return { ...a, z: flipped.has(i) ? -was.z : was.z, ...(was.stereoCentre != null ? { stereoCentre: was.stereoCentre } : {}) };
   };
   return {
     ...change,
@@ -738,6 +763,7 @@ async function laidAfresh(part: Model, from: From, options: CleanUpOptions, styl
   //  the drawing placed, finds it wedged there)
   const keep = new Set([...keptDrawn(m, from.expanded ?? new Set(), from.referred ?? new Set())].map((id) => index.get(id)!));
   for (const i of givenAtoms(from.given)) keep.add(i);
+  for (const i of arrangementsStated(m, from)) keep.add(i);
   // (nor an atom that says what the structure's configuration is, read before the labels on the drawing were drawn out)
   // (and the E or Z that a group a label held as it was drawn - a file's NBoc, with its atoms' places - shows once it is drawn out)
   const saying = sayingConfiguration(marked.model, from.given, straight);
@@ -1071,13 +1097,14 @@ function givenOnto(given: Given, from: Model, to: Model): Given {
  * A structure placed (`m`), laid out as trial `t` laid it out - some of its groups written by name - with each of those groups drawn out
  * where its label stands, one after another, as *Expand abbreviation* lays one onto its bond (document `expandAbbreviation`, the
  * dictionary's group turned or mirrored clear of what is drawn), and no other atom moved: as edits to `m`, its own atoms in the places
- * the group's do. Null where a group drawn out is not the atoms it stood for.
+ * the group's do, a centre whose arrangement nobody gave (SF4Cl's S) marked so. Null where a group drawn out is not the atoms it stood for.
  */
 async function drawnOut(m: Model, t: Trial, change: Relayout, style: DrawingStyle | undefined): Promise<Relayout | null> {
   let doc: WorkspaceDocument = relayout({ ...emptyWorkspaceDocument(), model: t.part, nextId: nextFree(m) }, change);
   const placed = new Map<number, { x: number; y: number }>();
   const gone: number[] = [];
   const written = new Set<number>();
+  const open = new Set<number>();
   for (const g of t.labels) {
     await breath();
     const a = doc.model.atoms.find((x) => x.id === g.at);
@@ -1093,6 +1120,7 @@ async function drawnOut(m: Model, t: Trial, change: Relayout, style: DrawingStyl
     if (!matched) return null;
     matched.at.forEach((p, id) => placed.set(id, p));
     gone.push(...matched.gone);
+    for (const id of matched.open) open.add(id);
     doc = out;
   }
   return {
@@ -1102,9 +1130,9 @@ async function drawnOut(m: Model, t: Trial, change: Relayout, style: DrawingStyl
       ...change.atoms.map((x) => {
         if (!written.has(x.id)) return x;
         const { reads: _side, ...at } = x;
-        return at;
+        return { ...at, ...(open.has(x.id) ? { arrangementOpen: true } : {}) };
       }),
-      ...[...placed].map(([id, p]) => ({ id, x: p.x, y: p.y })),
+      ...[...placed].map(([id, p]) => ({ id, x: p.x, y: p.y, ...(open.has(id) ? { arrangementOpen: true } : {}) })),
     ],
     removed: [...(change.removed ?? []), ...gone],
   };
@@ -1131,9 +1159,10 @@ function drawnAcross(m: Model, out: Relayout, groups: readonly WrittenAsLabel[])
 /**
  * The atoms of group `g` of `m` matched to the same group drawn out (`made`, ids in `drawn`), the atom it is joined by to itself: each of
  * its other atoms by element and bonds within the group, and each H drawn on it to an H the group draws on the same atom - else taken away,
- * as a layout takes away an H that states nothing (`gone`). Each matched atom's place in `drawn`. Null where the two are not one group.
+ * as a layout takes away an H that states nothing (`gone`). Each matched atom's place in `drawn`, and those marked there as arranged
+ * no way given (`open`). Null where the two are not one group.
  */
-function groupMatched(m: Model, g: WrittenAsLabel, drawn: Model, made: readonly number[]): { at: Map<number, { x: number; y: number }>; gone: number[] } | null {
+function groupMatched(m: Model, g: WrittenAsLabel, drawn: Model, made: readonly number[]): { at: Map<number, { x: number; y: number }>; gone: number[]; open: number[] } | null {
   const ours = new Set(g.atoms);
   const theirs = new Set(made);
   const ourEl = new Map(m.atoms.filter((a) => ours.has(a.id)).map((a) => [a.id, readAs(a)]));
@@ -1209,7 +1238,7 @@ function groupMatched(m: Model, g: WrittenAsLabel, drawn: Model, made: readonly 
     used.add(c);
     place(h, c);
   }
-  return { at, gone };
+  return { at, gone, open: [...to].flatMap(([u, c]) => (arrangementMarked(theirAt.get(c), drawn.atoms, drawn.bonds) ? [u] : [])) };
 }
 
 /**
@@ -1259,6 +1288,30 @@ function keptAsGiven(part: Model): Pick<From, "given" | "asNew"> {
   return given ? { given, asNew: true } : {};
 }
 
+/** How many structures a Clean-up has under way at once: enough that the workers always have the next to lay out, few enough that one stopped leaves them little still to do. */
+const AT_ONCE = 8;
+
+/** Each of `things` worked by `work`, `AT_ONCE` of them at a time, settled as `Promise.allSettled` settles them: in the order given. Rejects as `stop` is asked, no other begun. */
+async function settledInTurn<T, R>(things: readonly T[], work: (thing: T) => Promise<R>, stop: AbortSignal | undefined): Promise<PromiseSettledResult<R>[]> {
+  const out: PromiseSettledResult<R>[] = Array.from({ length: things.length });
+  let next = 0;
+  const hand = async (): Promise<void> => {
+    while (next < things.length && !stop?.aborted) {
+      const k = next++;
+      [out[k]] = await Promise.allSettled([work(things[k])]);
+    }
+  };
+  const all = Promise.all(Array.from({ length: Math.min(AT_ONCE, things.length) }, hand));
+  if (!stop) return all.then(() => out);
+  let asked = () => {};
+  const stopped = new Promise<never>((_, fail) => {
+    asked = () => fail(new CleanUpStopped());
+    if (stop.aborted) asked();
+    else stop.addEventListener("abort", asked);
+  });
+  return Promise.race([all.then(() => out), stopped]).finally(() => stop.removeEventListener("abort", asked));
+}
+
 /**
  * Cleans up the fragment an atom is in - or the fragments a selection's
  * atoms are in, or every structure on the canvas -
@@ -1280,7 +1333,8 @@ function keptAsGiven(part: Model): Pick<From, "given" | "asNew"> {
  * *Alike across the arrow*: every structure of each mapped reaction step it
  * asks about cleaned up, and each after an arrow then set the way round of
  * the one before it (chem/alikeAcross) - in the same one step; what could
- * not be set so, said (`NotDrawnAlike`).
+ * not be set so, said (`NotDrawnAlike`). Stopped (`asked.stop`), it ends
+ * there and then and nothing of it is applied (`CleanUpStopped`).
  */
 export async function cleanUp(
   store: CleanUpPage,
@@ -1337,13 +1391,13 @@ export async function cleanUp(
     // (through the one door, the groups a chemist would write by name written so: `drawnAfresh`)
     //  (a centre whose wedges say nothing laid out with none, marked; a drawing kept as it came laid out from what it was given, as it was
     //  placed: chem/givenKept)
-    Promise.allSettled(wholes.map((part) => drawnAfresh(part, { kind: "drawn", expanded, ids, unwedged: true, referred, ...keptAsGiven(part) }, options, style))),
+    settledInTurn(wholes, (part) => drawnAfresh(part, { kind: "drawn", expanded, ids, unwedged: true, referred, ...keptAsGiven(part) }, options, style), asked.stop),
     // (a part, with a bond of its structure named to lie level or upright: the structure turned so as one, and the part cleaned - `partTurned`)
-    Promise.allSettled(partly.map(([part, atoms]) => (ofBond(part) ? partTurned(model, part, atoms, ofBond(part)!, style, referred) : partCleaned(model, part, atoms, style, referred)))),
+    settledInTurn(partly, ([part, atoms]) => (ofBond(part) ? partTurned(model, part, atoms, ofBond(part)!, style, referred) : partCleaned(model, part, atoms, style, referred)), asked.stop),
   ]);
   const laid = settled.map((r) => (r.status === "fulfilled" ? r.value : null));
   // (the structures after each arrow then set the way round of the structure before it, as one with the rest: chem/alikeAcross)
-  const alike = steps.length ? drawnAlike(steps, wholes.map((part, i) => ({ part, done: laid[i] })), model) : null;
+  const alike = steps.length ? await drawnAlike(steps, wholes.map((part, i) => ({ part, done: laid[i] })), model, { style, referred, options, beside: store.getState() }) : null;
   const cleaned = laid.flatMap((c, i) => (c ? [alike?.changes[i] ? { ...c, change: alike.changes[i]! } : c] : []));
   const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
   // each structure laid out on its own: one that cannot be - its stereochemistry not kept, an atom put on
@@ -1376,7 +1430,7 @@ export async function cleanUp(
  * What Clean-up reads of the page, and the one call it ends in: the editor's store - or the page a conversation plans on
  * (conversation/cleanUp), the call kept to be made in its change set.
  */
-export type CleanUpPage = { getState(): Pick<EditorState, "model" | "nextId" | "justExpanded" | "docStyle" | "relayout" | "arrows" | "pluses" | "relations"> };
+export type CleanUpPage = { getState(): Pick<EditorState, "model" | "nextId" | "justExpanded" | "docStyle" | "relayout" | "arrows" | "pluses" | "captions" | "relations"> };
 
 /**
  * The H's drawn as atoms that something on the page refers to (docs/LAYOUT-2D.md, *An H the page refers to*): each end of an arrow
@@ -1421,13 +1475,21 @@ export class CleanUpSuperseded extends Error {
   }
 }
 
+/** A Clean-up the chemist stopped (`CleanUpAsked.stop`): nothing of it applied. */
+export class CleanUpStopped extends Error {
+  constructor() {
+    super("The clean-up was stopped, so nothing was moved.");
+    this.name = "CleanUpStopped";
+  }
+}
+
 /**
  * The words a Clean-up that ended in `e` says, or null where it says nothing. A structure that changed while it
- * was worked on - an undo, a redo, any edit of the chemist's own - ends it quietly: nothing of it is applied, and
- * that is not a failure. Anything else is one.
+ * was worked on - an undo, a redo, any edit of the chemist's own - ends it quietly, as *Stop* does: nothing of it is
+ * applied, and that is not a failure. Anything else is one.
  */
 export function failureSaid(e: unknown): string | null {
-  if (e instanceof CleanUpSuperseded) return null;
+  if (e instanceof CleanUpSuperseded || e instanceof CleanUpStopped) return null;
   return `Clean-up failed: ${e instanceof Error ? e.message : String(e)}`;
 }
 

@@ -54,6 +54,7 @@ What a step gives is in its exits.
 - A set of more than 50 molecules in 3D shows one of them at a time in its frame.
 - *Open as a table*, on a set's menu, opens all of it in the column: a table with every row and column, or a row for each molecule or structure. Molecules in 3D have a column for each value any of them has, with its unit, such as an energy, a conformer's share of its compound, or what an optimisation held.
 - In the table, click a column's name to sort by it. *Copy all* copies the whole table with its columns' names, and *Copy* the rows you chose.
+- To tidy the structures of a set, right-click its tab and choose *Clean up its structures*, or click its tab and press ⇧⌘K (Ctrl+Shift+K on Windows). Nothing outside the set is laid out again. The structures stay in their order, the frame fits itself round them, and one undo takes it all back.
 
 ## Running {#running}
 

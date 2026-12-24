@@ -35,8 +35,8 @@
  *
  * Pure: no DOM, no Tauri, no network.
  */
-import { labelFont, letterPlaces } from "./labelFonts";
-import { isTail, placeLabel, type LabelSet, type TextItem } from "./layout2d";
+import { letterPlaces } from "./labelFonts";
+import { isTail, placeLabel, runFont, type LabelSet, type TextItem } from "./layout2d";
 import { linkParts, pointAt, pushMeasures, type PushMeasures, type PushScene, type PushShape } from "./pushArrow";
 import type { DrawingStyle } from "./style";
 
@@ -329,12 +329,12 @@ export function tipRoom(
  * H - lies from it. Null where the label writes no H beside its symbol.
  */
 export function writtenH(t: TextItem, fontSize: number, set: LabelSet): { at: P; box: { left: number; right: number; top: number; bottom: number }; away: P[] } | null {
-  const font = labelFont(set.fontFamily);
   const anchor = t.anchorRun ?? 0;
   const runs = t.runs ?? [{ text: t.text }];
   const glyphs: { ch: string; run: number; pts: P[] }[] = [];
   for (const [k, run] of placeLabel(t, fontSize, set).entries()) {
     if (run.mark || isTail(runs, k, anchor)) continue;
+    const font = runFont(run, set);
     const places = letterPlaces(font, run.text);
     for (const [i, ch] of [...run.text].entries()) {
       const pen = run.x + places[i] * run.size;

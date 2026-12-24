@@ -40,8 +40,8 @@ export type Curve = { pts: Point[]; closed: boolean; w: number; ink?: string };
 /** A filled shape that is none of the above - a letter drawn as its outline, a dot, an arrow's head: its outlines, each closed, a hole within another where the path has one; its colour. */
 export type Blob = { pts: Point[]; parts: Point[][]; box: Box; curved: boolean; ink?: string; chain?: number };
 
-/** What a figure's paths make: strokes, wedges, curves and other shapes. */
-export type Shapes = { strokes: Stroke[]; wedges: Wedge[]; curves: Curve[]; blobs: Blob[] };
+/** What a figure's paths make: strokes, wedges, curves and other shapes; `charts`, how many charts' lines were taken out of them (lib/figure/charts). */
+export type Shapes = { strokes: Stroke[]; wedges: Wedge[]; curves: Curve[]; blobs: Blob[]; charts?: number };
 
 const dist = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y);
 
@@ -426,7 +426,7 @@ export function shapesOf(drawn: FigureDrawn): Shapes {
   close();
   // (a line drawn again over a longer one - a joint drawn as short pieces along the bonds that meet there, as some drawings
   // have one - is that line's, not a line of its own)
-  out.strokes = withoutDrawnOver(withoutHighlights(out));
+  out.strokes = withoutDrawnOver(withoutGrounds({ ...out, strokes: withoutHighlights(out) }, cornersOf));
   // (a wedge drawn in two colours - black from its stereocentre to its middle, its wide half on in its atom's colour, as a
   // drawing in element colours has one - is one wedge: a filled four-cornered shape of another colour, its narrow end at the wedge's wide one,
   // widening on the same way)
@@ -532,8 +532,9 @@ export function shapesOf(drawn: FigureDrawn): Shapes {
         if (merged) break;
         const [s, t] = [out.strokes[i], out.strokes[j]];
         if (i === j || (s.ink ?? "") === (t.ink ?? "") || s.dash || t.dash || s.outline || t.outline || twoTone.has(s) || twoTone.has(t)) continue;
+        // (as wide as each other, or near it: a bond's line on a wide highlight or a band, within its width of the end, is no other half of it)
         const w = Math.max(s.w, t.w);
-        if (dist(s.b, t.a) > w) continue;
+        if (w > AGAIN_TIMES * Math.min(s.w, t.w) || dist(s.b, t.a) > w) continue;
         const ls = dist(s.a, s.b), lt = dist(t.a, t.b);
         if (!ls || !lt) continue;
         const cos = ((s.b.x - s.a.x) * (t.b.x - t.a.x) + (s.b.y - s.a.y) * (t.b.y - t.a.y)) / (ls * lt);
@@ -662,16 +663,25 @@ const HIGHLIGHT = 4;
 const HIGHLIGHT_ASIDE = 0.25;
 const HIGHLIGHT_LEVEL = 0.1;
 
+/** ... in how many pieces one highlight is drawn at the most, and how far apart, in its width, the ends of two of them may lie. */
+const PIECES = 8;
+const PIECES_APART = 0.1;
+/** Whether two lines are as wide as each other, as the pieces of one are; whether they run the same way; and whether an end of one lies by an end of the other. */
+const sameWidth = (s: Stroke, t: Stroke) => Math.abs(t.w - s.w) <= 0.1 * s.w;
+const level = (s: Stroke, t: Stroke) => Math.abs((t.b.x - t.a.x) * (s.b.y - s.a.y) - (t.b.y - t.a.y) * (s.b.x - s.a.x)) <= HIGHLIGHT_LEVEL * dist(s.a, s.b) * dist(t.a, t.b);
+const meet = (s: Stroke, t: Stroke, near: number) => [s.a, s.b].some((p) => [t.a, t.b].some((q) => dist(p, q) <= near));
+
 /**
  * Lines without the highlights: a wide line with a bond's own ink, of another colour, along its middle - a line or a wedge over half its length, a
  * hashed bond's lines across it over a third - is no bond. Read as one it would hide the bond under it, and the first lines of a hashed bond at its
- * end. A wide line with no such ink on it stays: it may be the bond's only line. So does one that lies along a bond by chance: a frame's side, a
- * bar's part, an arrow's shaft, meeting at its end another line as wide, of its colour, that marks no bond.
+ * end. A highlight in pieces end to end, whatever the colour of each, is one, measured whole. A wide line with no such ink on it stays: it may be the
+ * bond's only line. So does one that lies along a bond by chance: a frame's side, a bar's part, an arrow's shaft, meeting at its end another line as
+ * wide, of its colour, that marks no bond.
  */
 function withoutHighlights({ strokes, wedges, blobs }: Shapes): Stroke[] {
   const thin = strokes.reduce((m, s) => Math.min(m, s.w), Infinity);
-  const marks = (s: Stroke) => {
-    if (s.w < HIGHLIGHT * thin) return false;
+  const wide = strokes.filter((s) => s.w >= HIGHLIGHT * thin);
+  const marks = (s: Stroke, inks = [s.ink ?? ""]) => {
     const l = dist(s.a, s.b);
     const u = { x: (s.b.x - s.a.x) / l, y: (s.b.y - s.a.y) / l };
     const along = (p: Point) => (p.x - s.a.x) * u.x + (p.y - s.a.y) * u.y;
@@ -683,7 +693,7 @@ function withoutHighlights({ strokes, wedges, blobs }: Shapes): Stroke[] {
       return ps.every(middle) && Math.max(...at) - Math.min(...at) >= share * l;
     };
     // (ink that is seen on it, of another colour: a bold bond's own middle line is of its colour)
-    const seen = (t: { ink?: string }) => (t.ink ?? "") !== (s.ink ?? "");
+    const seen = (t: { ink?: string }) => !inks.includes(t.ink ?? "");
     const bond = (p: Point, q: Point) => Math.abs((q.x - p.x) * u.y - (q.y - p.y) * u.x) <= HIGHLIGHT_LEVEL * dist(p, q) && over([p, q], 0.5);
     const own = strokes.filter((t) => t.w * HIGHLIGHT <= s.w && seen(t));
     if (own.some((t) => bond(t.a, t.b)) || wedges.some((w) => seen(w) && bond(w.tip, w.base))) return true;
@@ -693,14 +703,54 @@ function withoutHighlights({ strokes, wedges, blobs }: Shapes): Stroke[] {
     const hash = [...across, ...pieces].filter(middle);
     return across.length > 1 && hash.length > 2 && over(hash, 0.3);
   };
-  const found = new Set(strokes.filter(marks));
-  const next = (s: Stroke, t: Stroke) => (t.ink ?? "") === (s.ink ?? "") && Math.abs(t.w - s.w) <= 0.1 * s.w && [s.a, s.b].some((p) => [t.a, t.b].some((q) => dist(p, q) <= s.w / 2));
+  // (one in pieces end to end, a colour each - a bond's two halves in its atoms' colours - is one: the piece at a label has little of the bond on it)
+  const whole = (s: Stroke): Stroke[] => {
+    const line = [s];
+    for (let k = 0; k < line.length && line.length <= PIECES; k++) line.push(...wide.filter((t) => !line.includes(t) && sameWidth(s, t) && level(s, t) && meet(line[k], t, PIECES_APART * s.w)));
+    return line;
+  };
+  const marked = (s: Stroke) => {
+    if (marks(s)) return true;
+    const line = whole(s);
+    if (line.length < 2 || line.length > PIECES) return false;
+    const at = line.flatMap((t) => [t.a, t.b]);
+    const [a, b] = at.flatMap((p) => at.map((q) => [p, q])).reduce((m, x) => (dist(x[0], x[1]) > dist(m[0], m[1]) ? x : m));
+    return marks({ ...s, a, b }, line.map((t) => t.ink ?? ""));
+  };
+  const found = new Set(wide.filter(marked));
+  const next = (s: Stroke, t: Stroke) => (t.ink ?? "") === (s.ink ?? "") && sameWidth(s, t) && meet(s, t, s.w / 2);
   // (one that goes may be the next one's reason to go)
   for (let more = found.size > 0; more; ) {
     more = false;
     for (const s of found) if (strokes.some((t) => !found.has(t) && next(s, t))) more = found.delete(s);
   }
   return strokes.filter((s) => !found.has(s));
+}
+
+/** Whether a point lies in a polygon: a line from it to the right crosses the edge an odd number of times. */
+const inside = (p: Point, corners: readonly Point[]) =>
+  corners.reduce((odd, a, i) => {
+    const b = corners[(i + 1) % corners.length];
+    return a.y > p.y !== b.y > p.y && p.x < a.x + ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) ? !odd : odd;
+  }, false);
+
+/** How many lines, wedges and pieces lie on a coloured ground at the least: fewer may lie on a bold bond by chance. */
+const ON_GROUND = 3;
+
+/**
+ * Lines without the grounds: a filled area - `areas`, the corners of each - is read as one wide line where it is long and straight, and one with a
+ * structure on it is no bond: of another colour, `ON_GROUND` pieces of the drawing or more wholly on it, and none that crosses its edge.
+ */
+function withoutGrounds({ strokes, wedges, blobs }: Shapes, areas: ReadonlyMap<object, readonly Point[]>): Stroke[] {
+  const thin = strokes.reduce((m, s) => Math.min(m, s.w), Infinity);
+  const pieces = [...strokes.map((s) => ({ of: s, ink: s.ink, pts: [s.a, s.b] })), ...wedges.map((w) => ({ of: w, ink: w.ink, pts: [w.tip, w.base] })), ...blobs.map((b) => ({ of: b, ink: b.ink, pts: b.pts }))];
+  return strokes.filter((s) => {
+    const area = areas.get(s);
+    if (!area || s.w < HIGHLIGHT * thin) return true;
+    const own = pieces.filter((t) => t.of !== s && (t.ink ?? "") !== (s.ink ?? ""));
+    const on = own.map((t) => t.pts.filter((p) => inside(p, area)).length / t.pts.length);
+    return on.some((share) => share > 0 && share < 1) || on.filter((share) => share === 1).length < ON_GROUND;
+  });
 }
 
 /** Whether line `s` lies on a longer line `t`, along it and within it, as one drawn again over it. */
@@ -782,9 +832,11 @@ function withoutDrawnOver(strokes: readonly Stroke[]): Stroke[] {
   });
 }
 
+/** How many times as wide as a line the one it is drawn again over may be: a bar far wider than the bonds under it hides them, it is not them. */
+const AGAIN_TIMES = 2;
 function drawnOver(s: Stroke, t: Stroke): boolean {
   const lt = dist(t.a, t.b);
-  if (lt <= 1.5 * dist(s.a, s.b)) return false;
+  if (lt <= 1.5 * dist(s.a, s.b) || t.w > AGAIN_TIMES * s.w) return false;
   const u = { x: (t.b.x - t.a.x) / lt, y: (t.b.y - t.a.y) / lt };
   const ls = dist(s.a, s.b) || 1;
   const w = Math.max(s.w, t.w);

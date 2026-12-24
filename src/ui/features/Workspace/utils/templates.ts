@@ -19,6 +19,7 @@ import type { Drawn, EditorState, Model } from "../store/types";
 import { partToCopy, readRecord, recordText } from "./copyPaste";
 import { freeSelected, orbitalNamed } from "./orbitals";
 import { atomsTaken } from "./selection";
+import { inLineOpen } from "../../../../lib/chem/openAtLabel";
 
 /** What of the page a template is made of: the atoms, and the arrows, "+" signs and words selected with them, by their ids. */
 export type TemplateOf = { atoms: readonly number[]; arrows: readonly number[]; pluses: readonly number[]; captions: readonly number[] };
@@ -63,7 +64,7 @@ export function templateTaken(st: Page, of: TemplateOf): Drawn | null {
     .map(({ from: _f, ...c }) => c);
   return {
     atoms: part.atoms.map(({ seen: _s, unsure: _u, stack: _k, ...a }) => a),
-    bonds: part.bonds.map(({ unsure: _u, ...b }) => b),
+    bonds: inLineOpen(part).bonds.map(({ unsure: _u, ...b }) => b),
     ...(part.relations?.length ? { relations: part.relations } : {}),
     ...(part.ringFills ? { ringFills: part.ringFills } : {}),
     ...(part.aromaticRings ? { aromaticRings: part.aromaticRings } : {}),
