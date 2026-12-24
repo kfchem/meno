@@ -5,6 +5,7 @@
  * ring's double bonds that stay where they are, long and short by turns, do.
  */
 import { describe, expect, it } from "vitest";
+import { measured } from "../../testing/timeouts";
 import { rmsd } from "./rigidFit";
 import { inOneOrder, orderedAs, type Placed } from "./atomOrder";
 import { listed, shuffled } from "./atomOrder.fixtures";
@@ -28,7 +29,7 @@ const APART: typeof MOVED = [
 ];
 
 describe("a double bond and a charge written at another place of one system of bonds", () => {
-  it.each([...MOVED, ...APART])("%s: one geometry, and other conformers, listed alike stay exactly as listed", (_, one, other) => {
+  it.each([...MOVED, ...APART])("%s: one geometry, and other conformers, listed alike stay exactly as listed", { timeout: measured(280) }, (_, one, other) => {
     for (const seed of [1, 2, 3]) {
       const m = standing(one, seed);
       const like = orderedAs(m);
@@ -197,7 +198,7 @@ describe("a hydrogen that is not listed, or a charge that is not written", () =>
     const over = (m: Molecule) => [...overBonded(m.atoms, m.bonds.map((b) => (b.order === COORDINATION_BOND ? { a: b.a1, b: b.a2, order: 1, coordination: true } : { a: b.a1, b: b.a2, order: b.order }))).keys()].map((i) => m.atoms[i].el);
     const past = (m: Molecule) => writtenOf(m).past.flatMap((p, i) => (p ? [m.atoms[i].el] : []));
 
-    it("the same atoms, of ions and acids whose charge is written or not", () => {
+    it("the same atoms, of ions and acids whose charge is written or not", { timeout: measured(670) }, () => {
       for (const smiles of [...MOVED.flatMap(([, one, other]) => [one, other]), ...ACIDS.map(([, x]) => x), "C[O+](C)C", "CN=[N+]=[N-]", "F[B-](F)(F)F", "F[P-](F)(F)(F)(F)F", "CC(C)=[Br+]", "C[I+]C"])
         for (const m of [standing(smiles), bare(standing(smiles))]) expect([smiles, past(m)]).toEqual([smiles, over(m)]);
       expect(past(bare(standing("CC(N)=[NH2+]")))).toEqual(["N"]);

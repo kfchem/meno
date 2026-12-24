@@ -5,6 +5,7 @@
  * atoms can be matched, counted plainly here, none lies nearer.
  */
 import { describe, expect, it } from "vitest";
+import { measured } from "../../testing/timeouts";
 import { rmsd } from "./rigidFit";
 import { inOneOrder, orderedAs, type Placed } from "./atomOrder";
 import { built, listed, shuffled } from "./atomOrder.fixtures";
@@ -99,7 +100,7 @@ describe("one geometry, listed twice in two orders", () => {
     expect(pairs(elsewhere.bonds, (a) => now.get(a)!)).toEqual(pairs(m.bonds));
   });
 
-  it("another arrangement: of six waters every way is looked through, of seven not, and that is said; of three tert-butyl groups every one", () => {
+  it("another arrangement: of six waters every way is looked through, of seven not, and that is said; of three tert-butyl groups every one", { timeout: measured(260) }, () => {
     const water = (count: number, arrangement: number) => standing(Array(count).fill("O").join("."), arrangement);
     const cut = (m: Molecule, other: Molecule) => {
       const found = orderedAs(m)(listed(other, shuffled(other.atoms.length, 5)));
@@ -114,7 +115,7 @@ describe("one geometry, listed twice in two orders", () => {
 });
 
 describe("ligands round a centre, three to nine of them", () => {
-  it.each(ARRANGEMENTS)("%s: one geometry in twenty orders, each ligand where it was, regular or not; and another record of it, a little moved, never refused", (_, directions) => {
+  it.each(ARRANGEMENTS)("%s: one geometry in twenty orders, each ligand where it was, regular or not; and another record of it, a little moved, never refused", { timeout: measured(1070) }, (_, directions) => {
     for (const [centre, ligands] of [["Fe", [["C", "O"]]], ["P", [["F"]]], ["Zr", [["C", "O"], ["Cl"]]]] as const)
       for (const shaken of [0, 0.05, 0.15])
         for (let seed = 1; seed <= 20; seed++) {
