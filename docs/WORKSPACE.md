@@ -2996,13 +2996,15 @@ that draws a molecule in 3D as a formula). Pure logic in
     of a butyl radical, with no hydrogen in the file to tell them by - is
     said, with the atoms: the SMILES is laid again with it on the other
     group, on whichever of its atoms, and that fits the file as well, or
-    nearly (`elsewhereAsWell`, `LENGTHS_TELL`). So it is of two groups
-    each held by a metal, a malonate's two ends on one copper, unless one
-    of the bonds to the metal is plainly the shorter. Where the metal
-    decides and the bonds within the groups are plainly those of the other
-    choice - a C=O and a C-OH at the metal, two C-O alike on the group
-    that is free - the charge stays at the metal, and the card names both
-    (`LENGTHS_AGAINST`).
+    nearly (`elsewhereAsWell`, `LENGTHS_TELL`). Where metals hold both
+    groups, a malonate's two ends on one copper, a hydroxide on a zinc
+    beside a water on a potassium, which has the charge goes by the metals
+    and their bonds (*Metals*, below), and the other is always said, unless
+    the lengths within the groups, their C-O, P-O or S-O, tell the two
+    apart. Where a metal holds one group alone, that has the charge; and
+    where the lengths are plainly those of the other choice - a C=O and a
+    C-OH at the metal, two C-O alike on the group that is free - the card
+    names both (`LENGTHS_AGAINST`).
   - *Lengths that disagree.* A SMILES of another compound with the same
     skeleton fits a molecule without hydrogens as well as its own does:
     benzene's on cyclohexane, a nitrile's on an amine. The lengths tell
@@ -3073,7 +3075,8 @@ that draws a molecule in 3D as a formula). Pure logic in
     it holds several, in a single bond, as the card says
     (`SmilesOrders.shared`): `[Zn].[CH3].[CH3]` is dimethylzinc with no
     electron unpaired, as with its charges written, and ferrocene is so of
-    two radical rings.
+    two radical rings. Where a group alike could as well have that
+    electron, the same sentence says where.
   - *Bonds to the chain.* A sugar on an asparagine, an inhibitor on a
     serine: each bond out of the ligand is in place of a hydrogen or of a
     group that left. The atom may be written with a hydrogen there or
@@ -3088,15 +3091,20 @@ that draws a molecule in 3D as a formula). Pure logic in
     (`lib/chem/metalSites.ts`). Of the ligand's atoms alike, the one at the
     metal is the one written to bind it: phenylpyridine's carbanion on its
     iridium, a carboxylate's O- on its zinc, an allyl cation's C+ on its
-    palladium and not the CH3 beside it. Of several at metals, the larger
-    charge has the shorter bonds, or more of them: vanadyl's oxide among
-    its waters, an oxide between two irons.
+    palladium and not the CH3 beside it. Of several alike at metals
+    (`sitesOf`), the one at the metal of the higher charge in the SMILES
+    has the larger minus charge; at metals of one charge, the one whose
+    metal is no alkali or alkaline earth metal. How long two bonds are says
+    this only of one kind of metal, a K-O of 2.65 angstroms nothing beside
+    a Zn-O of 2.1: there the larger charge has the shorter bonds, or more
+    of them, as vanadyl's oxide among its waters, an oxide between two
+    irons.
     What the bond is, `bondAt` says. An atom lends the metal a lone pair,
-    or the pair of a double or triple bond between carbons that the metal
-    stands over, or whose two ends it holds; one that lies
-    under the metal beside another it holds, and has a pi bond or an empty
-    orbital, is bonded too, as the C of a C=N in a pyridine flat on its
-    metal, a tropylium's C+ and the C of a side-on C=O. A bond that
+    or the pair of a double or triple bond between carbons, or of the bond
+    of H2, that the metal stands over, or whose two ends it holds; one that
+    lies under the metal beside another it holds, and has a pi bond or an
+    empty orbital, is bonded too, as the C of a C=N in a pyridine flat on
+    its metal, a tropylium's C+ and the C of a side-on C=O. A bond that
     distance alone gave another - the carbon of an acetate whose two
     oxygens hold a sodium - is taken away, and the card says so. An atom
     held by itself at a bond's length, for which the SMILES has no
@@ -3188,12 +3196,19 @@ that draws a molecule in 3D as a formula). Pure logic in
     and no other site moves its hydrogens. *Covalent bond* chosen for a
     pair lent makes it a single bond. A pyridine's nitrogen on a metal has
     no hydrogen either way.
+  - **A pair lent to an atom that is no metal** (a file's own coordination
+    bond, N->O) takes nothing of the atom that lends it, and of the atom it
+    is lent to what a drawing counts (the core's `valenceOrder`): two of an
+    N-oxide's or a sulfoxide's O, which has no hydrogen, and of an ylide's
+    C, which has two; nothing of a borane's B, which has an empty place
+    for it.
   - **A file whose rings are aromatic** (a molfile's bond type 4): its
-    rings are drawn with single and double bonds, its nitrogens' hydrogens
-    as few as Hückel's rule leaves (`lib/chem/kekulize.ts`); which nitrogen
-    carries one the file does not say, so every site starts unchosen. Where
-    a ring cannot be drawn so (a ring of five carbons), the card says which
-    atoms, and nothing can be added.
+    rings are drawn with single and double bonds, pairs lent kept as they
+    are, its nitrogens' hydrogens as few as Hückel's rule leaves
+    (`lib/chem/kekulize.ts`); which nitrogen carries one the file does not
+    say, so every site starts unchosen. Where a ring cannot be drawn so (a
+    ring of five carbons), the card says which atoms, and nothing can be
+    added.
   - **Where the card starts** (one function, `startingForms`). Where the
     orders and charges were given by a definition - the CCD's (*As the CCD
     defines it*), a SMILES' (*As the SMILES gives it*) or its own file's, a

@@ -99,12 +99,28 @@ function bondsRound(m: Molecule3D, all: readonly number[], own: number, bonds: r
 function valenceOf(m: Molecule3D, all: readonly number[], bonds: readonly ProtonBond[], k: number, by: OrdersBy): number | undefined {
   const a = m.atoms[all[k]];
   if (by === "assigned") return a.valence;
-  if (a.el !== "C" || a.charge || a.radical || !bonds.some((b) => b.order === COORDINATION_BOND && b.a1 === k)) return undefined;
-  const lentTo = (i: number) => bonds.flatMap((b) => (b.order === COORDINATION_BOND && b.a1 === i ? [b.a2] : []));
+  if (a.el !== "C" || a.charge || a.radical) return undefined;
+  // (a metal's bond is one lent to it, whichever of the two the file writes first)
+  const lentTo = (i: number) => bonds.flatMap((b) => (b.order !== COORDINATION_BOND ? [] : b.a1 === i ? [b.a2] : b.a2 === i && !countsInValence(m.atoms[all[b.a1]].el) ? [b.a1] : []));
   const metals = lentTo(k);
+  if (!metals.length) return undefined;
   const others = bonds.flatMap((b) => (b.order !== COORDINATION_BOND && b.order !== HYDROGEN_BOND && (b.a1 === k || b.a2 === k) ? [{ to: b.a1 === k ? b.a2 : b.a1, order: b.order }] : []));
   const sum = others.reduce((n, b) => n + b.order, 0);
   return others.some((b) => (sum > 2 || b.order > 1) && lentTo(b.to).some((j) => metals.includes(j))) ? undefined : 2;
+}
+
+/**
+ * Bonds with the aromatic ones among them given a single or a double bond each (lib/chem/kekulize), the others as they are: a pair lent
+ * stays one. The atom that lends it to one that is no metal has no hydrogen in its place, a pyridine's N on a borane no third bond of its
+ * ring's; one that lends it to a metal is known by that metal there.
+ */
+function singleAndDouble(atoms: readonly ProtonAtom[], bonds: readonly ProtonBond[]): ProtonBond[] {
+  const lent = (b: ProtonBond) => b.order === COORDINATION_BOND && [b.a1, b.a2].every((i) => countsInValence(atoms[i].el));
+  const lends = new Set(bonds.flatMap((b) => (lent(b) ? [b.a1] : [])));
+  const kept = bonds.flatMap((b, k) => (lent(b) ? [] : [k]));
+  const { orders } = kekulized(atoms.map((a, i) => (lends.has(i) ? { ...a, hs: 0 } : a)), kept.map((k) => bonds[k]));
+  const of = new Map(kept.map((k, n) => [k, orders[n]]));
+  return bonds.map((b, k) => (b.order === AROMATIC_BOND ? { ...b, order: of.get(k)! } : b));
 }
 
 /** How the part of a molecule `atom` is in - all of it, or a PDB entry's ligand - can be protonated; none where it cannot be given hydrogens (chem/bondOrders `canAddHydrogens`). */
@@ -124,8 +140,7 @@ export function protonationOf(m: Molecule3D, atom: number | null): Protonation |
   const counted = bondsRound(m, all, atoms.length, given);
   // (aromatic bonds as single and double - its nitrogens' hydrogens as few as Hückel's rule leaves, which of them the file does not say: lib/chem/kekulize)
   const aromatic = counted.some((b) => b.order === AROMATIC_BOND);
-  const orders = aromatic ? kekulized(partAtoms, counted).orders : null;
-  const part = { atoms: partAtoms, bonds: orders ? counted.map((b, k) => ({ ...b, order: orders[k] })) : counted };
+  const part = { atoms: partAtoms, bonds: aromatic ? singleAndDouble(partAtoms, counted) : counted };
   const unkekulized = aromatic
     ? [...new Set(counted.flatMap((b) => (b.order === AROMATIC_BOND ? [b.a1, b.a2] : [])))].filter((k) => partAtoms[k].el === "C" && !part.bonds.some((b) => (b.a1 === k || b.a2 === k) && b.order === 2))
     : [];

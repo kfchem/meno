@@ -140,14 +140,41 @@ describe("which of the SMILES's atoms alike stands at the metal", () => {
     expect(order.map((_, i) => cost(i, 1))).toEqual(order.map(() => 0));
     expect(cost(1, 2) - cost(0, 2)).toBeGreaterThan(cost(1, 0) - cost(0, 0));
   });
-  it("how strongly a site is held: by its bonds' lengths, and by how many metals", () => {
-    const zn = { el: "Zn", x: 0, y: 0, z: 0 };
-    const o = (x: number) => ({ el: "O", x, y: 0, z: 0 });
-    const [near, far, none] = sitesOf([o(1.9), o(2.1), o(5)], [{ atom: 0, metal: zn }, { atom: 1, metal: zn }]);
+  it("which of the sites of atoms alike is one for a charge: at metals of one kind by the bonds' lengths and how many they are, at others by the metals", () => {
+    /** The sites of oxygens alike, each at metals so far away: "Zn 1.9", "Fe 2.0 Fe 2.0"; none, "". */
+    const sites = (...each: string[]) => {
+      const q: Record<string, number> = { K: 1, Cs: 1, Mg: 2, Ca: 2, Zn: 2, Cu: 2, Fe: 3 };
+      const bonds = each.flatMap((text, atom) => [...text.matchAll(/(\w+) ([\d.]+)/g)].map(([, el, d]) => ({ atom, metal: { el, x: Number(d), y: 10 * atom, z: 0 }, charge: q[el] })));
+      return sitesOf(each.map((_, k) => ({ el: "O", x: 0, y: 10 * k, z: 0 })), bonds, each.map(() => 0));
+    };
+    const first = (...each: string[]) => {
+      const s = sites(...each) as number[];
+      return each.map((text, k) => [s[k], text] as const).sort((p, r) => r[0] - p[0]).map(([, text]) => text);
+    };
+    const [near, far, none] = sites("Zn 1.9", "Zn 2.1", "");
     expect(near! - far!).toBeCloseTo(0.2 / 0.37, 6);
     expect(none).toBeNull();
-    const [two] = sitesOf([o(1.9)], [{ atom: 0, metal: zn }, { atom: 0, metal: { ...zn, x: 3.8 } }]);
-    expect(two! - near!).toBeCloseTo(Math.log(2), 6);
+    const [two, one] = sites("Zn 1.9 Zn 1.9", "Zn 1.9");
+    expect(two! - one!).toBeCloseTo(Math.log(2), 6);
+    // (the metal's charge, then whether it is an alkali or alkaline earth metal, whatever the lengths; and within each kind the lengths)
+    expect(first("K 2.65", "Zn 2.1")).toEqual(["Zn 2.1", "K 2.65"]);
+    expect(first("Cs 3.0", "Mg 2.3", "Zn 2.4", "Fe 2.5")).toEqual(["Fe 2.5", "Zn 2.4", "Mg 2.3", "Cs 3.0"]);
+    expect(first("K 2.6", "Zn 2.4", "Zn 2.0", "K 2.9")).toEqual(["Zn 2.0", "Zn 2.4", "K 2.6", "K 2.9"]);
+    // (a bond far too long is an error of the file, and counts no more than one so weak)
+    const [short, long, longer] = sites("Zn 1.9", "Zn 5", "Zn 9");
+    expect([short! - long!, short! - longer!]).toEqual([4, 4]);
+    // (an atom at two, by the one that comes first, the other's bond besides counting for nothing; two kinds alike in charge are not told apart by lengths, but the one at both has more)
+    expect(first("K 2.6 K 2.6 K 2.6", "K 2.9 Zn 2.4")).toEqual(["K 2.9 Zn 2.4", "K 2.6 K 2.6 K 2.6"]);
+    expect(first("Zn 2.1 K 2.6", "Zn 2.0")).toEqual(["Zn 2.0", "Zn 2.1 K 2.6"]);
+    const [zn, cu, both] = sites("Zn 2.0", "Cu 1.9", "Zn 2.0 Cu 1.9");
+    expect(zn).toBe(cu);
+    expect(both).toBeGreaterThan(zn!);
+    // (another kind of metal is less than the lengths of a group's own bonds, where they are plain)
+    const [k, fe] = sites("K 2.65", "Fe 2.0");
+    expect(fe! - k!).toBeGreaterThan(0.2);
+    expect(1.25 * (fe! - k!)).toBeLessThan(0.45);
+    // (atoms of other kinds have sites of their own)
+    expect(sitesOf([{ el: "O", x: 0, y: 0, z: 0 }, { el: "N", x: 0, y: 0, z: 0 }], [{ atom: 0, metal: { el: "K", x: 2.7, y: 0, z: 0 }, charge: 1 }, { atom: 1, metal: { el: "Zn", x: 2.1, y: 0, z: 0 }, charge: 2 }], [0, 1])).toEqual([0, 0]);
   });
 });
 
@@ -159,6 +186,12 @@ describe("what a bond of the file to a metal is", () => {
     const among = (is: (order: number) => boolean) => r.bonds.flatMap((b) => (metalOf(b) != null && is(b.order) ? [metalOf(b)! + 1] : [])).sort((p, q) => p - q).join(" ");
     return { stay: among((o) => o !== NO_BOND), taken: among((o) => o === NO_BOND), against: r.against.map((x) => x.atom + 1).join(" ") };
   };
+
+  it("H2 beside it: both its atoms' bonds stay, lent from each as an ethene's carbons lend theirs", () => {
+    const f = points(["Mo 0 0 0", "H 1.85 0.41 0", "H 1.85 -0.41 0", "H 6 0 0", "H 6.75 0 0"], (a, b) => (a === "Mo" || b === "Mo" ? 2.2 : 1));
+    expect(atMetal(f, "[Mo].[H][H].[H][H]")).toEqual({ stay: "2 3", taken: "", against: "" });
+    expect(ordersFromSmiles(f.atoms, f.bonds, "[Mo].[H][H].[H][H]").bonds.map((b) => [b.a1, b.a2, b.order].join(" ")).sort()).toEqual(["1 0 9", "1 2 1", "2 0 9", "3 4 1"]);
+  });
 
   it("one of a flat ring's or chain's atoms, that lie over it: bonded, whatever each has of its own", () => {
     const over = (atoms: string, r: number, z: number, el = "Mo") => points([...ring(atoms, r), `${el} 0 0 ${z}`], toMetal(2.6));

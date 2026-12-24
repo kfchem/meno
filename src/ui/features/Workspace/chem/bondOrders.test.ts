@@ -7,6 +7,7 @@ import type { Molecule3D } from "../store/types";
 import { stillUnknown } from "../utils/completeness";
 import { readCarried3D } from "../utils/copyPaste";
 import type { Component } from "../../../../lib/chem/ccd";
+import { protonated } from "../../../../lib/chem/protonation";
 import { byLengths } from "../../../../testing/byLengths";
 import { addHydrogensAsChosen, protonatedSpecies, protonationOf } from "./protonate";
 import { canAddHydrogens, canAskDictionary, canGiveOrders, estimateOrders, hydrogensWaitForOrders, ordersFromDictionary, ordersFromSmiles, ordersRefused, perceiveOrders } from "./bondOrders";
@@ -264,6 +265,39 @@ describe("a molecule in 3D's bond orders, sought from its shape", () => {
     expect(await at("Zn C C", "1-2:1.98 2-3:1.33", "[Zn+2].[CH-]=C")).toBe("0 1 2");
     expect(await at("Zn C C", "1-2:1.95 2-3:1.20", "[Zn+2].[C-]#C")).toBe("0 0 1");
     expect(await at("Ni C O", "1-2:1.95 2-3:1.32 1-3:1.90", "[Ni].C=O")).toBe("0 2 0");
+  });
+
+  it("a pair one atom lends another, neither a metal: the hydrogens a file's own coordination bond leaves are those of its SMILES", async () => {
+    const drawn = (atoms: string, bonds: string, orders: readonly number[]) => {
+      const f = byLengths(atoms, bonds);
+      const p = protonationOf({ id: 1, atoms: f.atoms, bonds: f.bonds.map((b, k) => ({ ...b, order: orders[k] })), at: { x: 0, y: 0 } }, null)!;
+      const r = protonated(p.part.atoms, p.part.bonds, p.sites, { forms: p.sites.map((s) => s.now), charges: new Map() });
+      return "why" in r ? r : { hydrogens: r.hydrogens.join(" "), orders: r.orders };
+    };
+    const ring = "1-2:1.34 2-3:1.39 3-4:1.39 4-5:1.39 5-6:1.39 6-1:1.34";
+    // (an amine's oxide, a sulfoxide, a phosphine's oxide, an ylide, an iminophosphorane; ammonia on borane, pyridine on boron trifluoride, which have an empty place for the pair)
+    for (const [atoms, bonds, orders, smiles, hydrogens] of [
+      ["N C C C O", "1-2:1.49 1-3:1.49 1-4:1.49 1-5:1.36", [1, 1, 1, 9], "C[N+](C)(C)[O-]", "0 3 3 3 0"],
+      ["S C C O", "1-2:1.80 1-3:1.80 1-4:1.50", [1, 1, 9], "CS(C)=O", "0 3 3 0"],
+      ["P C C C O", "1-2:1.80 1-3:1.80 1-4:1.80 1-5:1.49", [1, 1, 1, 9], "CP(C)(C)=O", "0 3 3 3 0"],
+      ["P C C C C", "1-2:1.80 1-3:1.80 1-4:1.80 1-5:1.66", [1, 1, 1, 9], "CP(C)(C)=C", "0 3 3 3 2"],
+      ["P C C C N", "1-2:1.80 1-3:1.80 1-4:1.80 1-5:1.56", [1, 1, 1, 9], "CP(C)(C)=N", "0 3 3 3 1"],
+      ["N B", "1-2:1.60", [9], "[NH3+][BH3-]", "3 3"],
+      ["N C C C C C B F F F", `${ring} 1-7:1.60 7-8:1.38 7-9:1.38 7-10:1.38`, [2, 1, 2, 1, 2, 1, 9, 1, 1, 1], "c1cc[n+](cc1)[B-](F)(F)F", "0 1 1 1 1 1 0 0 0 0"],
+      ["N C C C C C B F F F", `${ring} 1-7:1.60 7-8:1.38 7-9:1.38 7-10:1.38`, [4, 4, 4, 4, 4, 4, 9, 1, 1, 1], "c1cc[n+](cc1)[B-](F)(F)F", "0 1 1 1 1 1 0 0 0 0"],
+    ] as const) {
+      expect(drawn(atoms, bonds, orders), `${smiles} ${orders}`).toMatchObject({ hydrogens });
+      expect((await asRadical(atoms, bonds, smiles)).hydrogens, smiles).toBe(hydrogens);
+    }
+    // (aromatic bonds: a pyrazole's N on a borane has no hydrogen, its other N one, whichever is first)
+    const pyrazole = "1-2:1.35 2-3:1.34 3-4:1.39 4-5:1.38 5-1:1.35";
+    expect(drawn("N N C C C B", `${pyrazole} 1-6:1.58`, [4, 4, 4, 4, 4, 9])).toMatchObject({ hydrogens: "0 1 1 1 1 3" });
+    expect(drawn("N N C C C B", `${pyrazole} 2-6:1.58`, [4, 4, 4, 4, 4, 9])).toMatchObject({ hydrogens: "1 0 1 1 1 3" });
+    // (a file's aromatic bonds beside a metal's: benzene on chromium, pyridine on zinc; the metal's bonds stay pairs lent)
+    const metals = (r: ReturnType<typeof drawn>) => ("orders" in r ? [r.hydrogens, r.orders.slice(6).join(" ")] : r);
+    const six = "1-2:1.41 2-3:1.41 3-4:1.41 4-5:1.41 5-6:1.41 6-1:1.41";
+    expect(metals(drawn("C C C C C C Cr", `${six} 1-7:2.15 2-7:2.15 3-7:2.15 4-7:2.15 5-7:2.15 6-7:2.15`, [4, 4, 4, 4, 4, 4, 9, 9, 9, 9, 9, 9]))).toEqual(["1 1 1 1 1 1 0", "9 9 9 9 9 9"]);
+    expect(metals(drawn("N C C C C C Zn", `${ring} 1-7:2.05`, [4, 4, 4, 4, 4, 4, 9]))).toEqual(["0 1 1 1 1 1 0", "9"]);
   });
 
   it("from a SMILES, carbon monoxide, an isocyanide and a carbene at a metal: no hydrogen on the carbon, as the SMILES has it, and kept so in the file", async () => {

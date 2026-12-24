@@ -5,8 +5,10 @@
  * - **Which atom stands there** (`metalCost`). Of atoms alike, the one written to bind it: the larger minus charge, then an unpaired
  *   electron, then a pair and no charge, then a pi bond or an empty orbital, last nothing to lend and nothing to take with -
  *   phenylpyridine's carbanion on its iridium, a carboxylate's O- on its zinc, an allyl cation's C+ on its palladium and not the methyl
- *   beside it. Of atoms that all stand at metals, the larger minus charge where the bonds are the shorter or the more
- *   (`sitesOf`): vanadyl's oxide is the oxygen at 1.6 angstroms, not a water's at 2.0; a bridging one, that between the two irons.
+ *   beside it. Of atoms alike that all stand at metals (`sitesOf`), the larger minus charge at the metal of the higher charge, then at one
+ *   that is no alkali or alkaline earth metal: a hydroxide is on the zinc and the water on the potassium. At metals of one kind, where the
+ *   bonds are the shorter or the more: vanadyl's oxide is the oxygen at 1.6 angstroms, not a water's at 2.0; a bridging one, that between
+ *   the two irons. The bond lengths of one metal are never held against another's.
  * - **What the bond is** (`bondAt`). An atom with a lone pair lends it, and so does one of a C=C that the metal stands over, or that is held
  *   beside the other. An atom that has none, but a pi bond or an empty orbital that faces the metal, is bonded too where the atom beside it
  *   is held: the C of a C=N in a pyridine that lies flat on its metal, a tropylium's C+, the C of a side-on C=O. The carbon between a
@@ -15,6 +17,7 @@
  *   given as benzene, its pi bonds edge on - is bonded, whatever the SMILES says: the two do not agree.
  */
 import { elementOf } from "./elements";
+import { ionic } from "./perception/elements";
 import type { Radical } from "./perception/hydrogens";
 
 type Place = { x: number; y: number; z: number };
@@ -25,26 +28,50 @@ export type Written = { el: string; charge: number; hs: number; radical?: Radica
 
 /** How much longer a bond is of a third its strength, in angstroms: a bond's strength falls so with its length, whatever the two elements. */
 const FALLS = 0.37;
-/** The most and the least a site's strength counts, as `sitesOf` gives it: a bond far too short or too long is an error of the file. */
+/** The most by which one site counts as weaker than another of the same kind of metal, as `sitesOf` gives it: a bond far too short or too long is an error of the file. */
 const MOST_SITE = 4;
+/** How much more a site counts at the lowest of a kind of metal that comes before another than at the highest of that one: less than the lengths of a group's own bonds, where they tell it from the other (`LENGTHS_TELL`, ./ordersFromSmiles). */
+const NEXT_KIND = 0.3;
 
 const apart = (p: Place, q: Place) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
 /** The length of a single bond between two elements, in angstroms. */
 const single = (a: string, b: string) => ((elementOf(a)?.radii[0] ?? 150) + (elementOf(b)?.radii[0] ?? 150)) / 100;
 
+/** A bond of an atom, by its place, to a metal; `charge`, that of the metal's ions in the SMILES: of its element, where they differ, their mean. */
+export type MetalBond = { atom: number; metal: At; charge: number };
+
 /**
- * How strongly each atom is held by the metals it is bonded to (`bonds`: the atom, by its place, and the metal), all of them together: the
- * logarithm of the sum of its bonds' strengths, a single bond's length counting one. Null, where it is bonded to none.
+ * How much each atom's place at the metals it is bonded to (`bonds`) is one for the larger minus charge, among the atoms alike
+ * (`alike`, a number for each kind): from 0 up, null where it is bonded to none. By the charge of its metal, then by whether that is an
+ * alkali or alkaline earth metal; and among those at metals alike in both by the strength of the bonds to them, all of an atom's together:
+ * the logarithm of their sum, each measured by the shortest bond of the same two elements.
  */
-export function sitesOf(atoms: readonly At[], bonds: readonly { atom: number; metal: At }[]): (number | null)[] {
+export function sitesOf(atoms: readonly At[], bonds: readonly MetalBond[], alike: readonly number[]): (number | null)[] {
+  const kindOf = ({ metal, charge }: MetalBond) => charge + (ionic.has(metal.el) ? 0 : 0.001);
+  const pair = ({ atom, metal }: MetalBond) => `${alike[atom]} ${metal.el}`;
+  const shortest = new Map<string, number>();
+  for (const b of bonds) shortest.set(pair(b), Math.min(shortest.get(pair(b)) ?? Infinity, apart(atoms[b.atom], b.metal)));
+  const kind = atoms.map(() => -Infinity);
+  for (const b of bonds) kind[b.atom] = Math.max(kind[b.atom], kindOf(b));
   const strength = atoms.map(() => 0);
-  for (const { atom, metal } of bonds) strength[atom] += Math.exp((single(atoms[atom].el, metal.el) - apart(atoms[atom], metal)) / FALLS);
-  return strength.map((v) => (v ? Math.max(-MOST_SITE, Math.min(MOST_SITE, Math.log(v))) : null));
+  for (const b of bonds) if (kindOf(b) === kind[b.atom]) strength[b.atom] += Math.exp((shortest.get(pair(b))! - apart(atoms[b.atom], b.metal)) / FALLS);
+  const sites = strength.map((v): number | null => (v ? Math.max(-MOST_SITE, Math.log(v)) : null));
+  for (const of of new Set(alike)) {
+    const held = atoms.flatMap((_, k) => (alike[k] === of && sites[k] != null ? [k] : []));
+    let from = 0;
+    for (const at of [...new Set(held.map((k) => kind[k]))].sort((p, q) => p - q)) {
+      const ks = held.filter((k) => kind[k] === at);
+      const least = Math.min(...ks.map((k) => sites[k]!));
+      for (const k of ks) sites[k] = sites[k]! - least + from;
+      from = Math.max(...ks.map((k) => sites[k]!)) + NEXT_KIND;
+    }
+  }
+  return sites;
 }
 
 /** What it costs that an atom one step less written to bind a metal stands at one: more than all the lengths round it can. */
 const AT_METAL = 10;
-/** And, for each step, what a site stronger by a factor of e is worth: of two alike at metals, a bond shorter by 0.15 angstroms says plainly which has the charge (`LENGTHS_TELL`, ./ordersFromSmiles). */
+/** And, for each step, what a site stronger by a factor of e is worth: of two alike at metals of one kind, a bond shorter by 0.15 angstroms as much as the lengths that tell two groups apart (`LENGTHS_TELL`, ./ordersFromSmiles). */
 const BY_STRENGTH = 1.25;
 
 /**

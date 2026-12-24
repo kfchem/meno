@@ -726,6 +726,12 @@ describe("the configuration a SMILES writes", () => {
     const bonds = [...chain.slice(1).map((_, i) => ({ a1: i, a2: i + 1, order: 1 })), ...ends.map((_, k) => ({ a1: k < 2 ? 0 : n - 1, a2: n + k, order: 1 }))];
     const r = ordersFromSmiles([...chain, ...ends], bonds, `OC(=O)${"C".repeat(n - 2)}C(=O)[O-]`);
     expect(r.elsewhere.map((e) => [e.has, [...e.on, ...e.or].some((i) => i < n + 2) && [...e.on, ...e.or].some((i) => i >= n + 2)])).toEqual([[-1, true]]);
+    // (a potassium at one of the acid's two oxygens at the one end, a zinc at the other: the charge on the zinc's, and the potassium's is the other place, whichever of its two that is)
+    for (const o of [n, n + 1]) {
+      const metals = [[o, "K", 2.65], [n + 2, "Zn", 2.1]].map(([i, el, d]) => ({ el: el as string, x: ends[(i as number) - n].x + (i === o ? -1 : 1) * (d as number), y: ends[(i as number) - n].y, z: ends[(i as number) - n].z }));
+      const at = [...bonds, { a1: o, a2: n + 4, order: 1 }, { a1: n + 2, a2: n + 5, order: 1 }];
+      expect(ordersFromSmiles([...chain, ...ends, ...metals], at, `[K+].[Zn+2].OC(=O)${"C".repeat(n - 2)}C(=O)[O-]`).elsewhere).toEqual([{ has: -1, on: [n + 2], or: [o], metals: [n + 5] }]);
+    }
     // (decalin beside two cyclopentyls: each CH has the same round it, and is of another molecule)
     const ring = (from: number, size: number) => Array.from({ length: size }, (_, i) => [from + i, from + ((i + 1) % size)]);
     const pairs = [...ring(1, 6), [1, 7], [7, 8], [8, 9], [9, 10], [10, 2], ...ring(11, 5), ...ring(16, 5), [11, 16]];
@@ -733,7 +739,7 @@ describe("the configuration a SMILES writes", () => {
     const said = (smiles: string) => ordersFromSmiles(two.atoms, two.bonds, smiles).elsewhere.map((e) => [...e.on, ...e.or].sort((p, q) => p - q));
     expect(said("[C]12CCCCC1CCCC2.C1CCCC1C1CCCC1")).toEqual([[0, 1]]);
     expect(said("[C]12CCCC[C]1CCCC2.C1CCCC1C1CCCC1")).toEqual([]);
-  }, measured(400));
+  }, measured(1250));
 
   it("a sugar with one centre turned is another sugar: named, and where", () => {
     // (D-glucose: from the top, OH on the right, the left, the right, the right)

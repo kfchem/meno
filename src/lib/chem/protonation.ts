@@ -52,6 +52,7 @@
  */
 import { COORDINATION_BOND, implicitHydrogens, type Radical } from "./molecule";
 import { inValenceSums } from "./perception/elements";
+import { valenceOrder } from "./perception/hydrogens";
 import { GIVES_A_METAL_A_PAIR } from "./perception/stereo/lonePairs";
 
 /** An atom as its hydrogens are counted; `valenceSet`, the bonds and hydrogens it has in all, where these are not what its element, charge and unpaired electrons leave it: two of a carbene's carbon, whose pair a metal has. */
@@ -135,15 +136,24 @@ export const countsInValence = (el: string) => inValenceSums.has(el);
 /** Whether a bond counts in the valence of its atom `i`: one to an atom that counts, or to a metal from one that cannot give it a pair of its own. */
 const countsFor = (atoms: readonly ProtonAtom[], b: ProtonBond, i: number) => countsInValence(atoms[b.a1 === i ? b.a2 : b.a1].el) || !DONORS.has(atoms[i].el);
 
-/** What a bond takes of the valence of an atom it counts for: its order, an aromatic one one and a half; nothing, where the one atom lends the other a pair. */
-const takes = (order: number) => (order === 4 ? 1.5 : order === COORDINATION_BOND ? 0 : order);
+/**
+ * What a bond takes of the valence of its atom `i`, one it counts for: its order (`order`), an aromatic one one and a half. A pair lent
+ * takes nothing of the atom that lends it, nor of one that is lent it by a metal; of another, what the core's `valenceOrder` says: two of
+ * an N-oxide's O or an ylide's C, nothing of a borane's B.
+ */
+function takes(atoms: readonly ProtonAtom[], b: ProtonBond, i: number, order = b.order): number {
+  if (order === 4) return 1.5;
+  if (order !== COORDINATION_BOND) return order;
+  const by = atoms[b.a1].el;
+  return i === b.a2 && countsInValence(by) ? valenceOrder({ order, dative: true }, atoms[i].el, by) : 0;
+}
 
 /** Each atom's bonds' orders summed, those that count in its valence (`countsFor`) alone, as `takes` has them; its bonds' orders `orders`, by bond, where given. */
 export function valenceSums(atoms: readonly ProtonAtom[], bonds: readonly ProtonBond[], orders?: readonly number[]): Float64Array {
   const sum = new Float64Array(atoms.length);
   bonds.forEach((b, k) => {
     const o = orders ? orders[k] : b.order;
-    for (const i of [b.a1, b.a2]) if (countsFor(atoms, b, i)) sum[i] += takes(o);
+    for (const i of [b.a1, b.a2]) if (countsFor(atoms, b, i)) sum[i] += takes(atoms, b, i, o);
   });
   return sum;
 }
@@ -151,7 +161,7 @@ export function valenceSums(atoms: readonly ProtonAtom[], bonds: readonly Proton
 /** Each atom's bonds to metals that may be in place of hydrogens or not, their orders summed: a donor's (`DONORS`) - one given as a pair lent, in place of one hydrogen. */
 function metalOrders(atoms: readonly ProtonAtom[], bonds: readonly ProtonBond[]): Float64Array {
   const sum = new Float64Array(atoms.length);
-  for (const b of bonds) for (const i of [b.a1, b.a2]) if (!countsFor(atoms, b, i)) sum[i] += b.order === COORDINATION_BOND ? 1 : takes(b.order);
+  for (const b of bonds) for (const i of [b.a1, b.a2]) if (!countsFor(atoms, b, i)) sum[i] += b.order === COORDINATION_BOND ? 1 : takes(atoms, b, i);
   return sum;
 }
 
@@ -160,7 +170,7 @@ export function hydrogensRoom(atoms: readonly ProtonAtom[], bonds: readonly Prot
   let sum = 0;
   for (const b of bonds) {
     const other = b.a1 === i ? b.a2 : b.a2 === i ? b.a1 : -1;
-    if (other >= 0 && atoms[other].el !== "H" && countsFor(atoms, b, i)) sum += takes(b.order);
+    if (other >= 0 && atoms[other].el !== "H" && countsFor(atoms, b, i)) sum += takes(atoms, b, i);
   }
   return hydrogensOf(atoms[i], Math.round(sum));
 }
@@ -203,7 +213,7 @@ function graphOf(atoms: readonly ProtonAtom[], bonds: readonly ProtonBond[]): Gr
         [b.a2, b.a1],
       ]) {
         if (!countsInValence(atoms[p].el) || countsInValence(atoms[q].el)) continue;
-        if (countsFor(atoms, b, p)) held[p] += takes(b.order);
+        if (countsFor(atoms, b, p)) held[p] += takes(atoms, b, p);
         else metals[p].push(q);
       }
       return;

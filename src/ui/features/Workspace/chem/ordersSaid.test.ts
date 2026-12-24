@@ -131,6 +131,10 @@ describe("what the card says of orders given from a SMILES", () => {
     expect(given("Fe Fe S S", "1-2:2.7 1-3:2.2 2-3:2.2 1-4:2.2 2-4:2.2", "[Fe+2].[Fe+2].[S-2].[S-2]")).toBe("Fe1 and Fe2 lie as near each other as bonded metals, and the SMILES writes them apart: they stay bonded, by a single bond.");
   });
 
+  it("H2 at a metal by its bond: that is what it lends, and nothing is said", () => {
+    for (const smiles of ["[W].[H][H]", "[H][H].[W]"]) expect(given("W H H", "1-2:1.89 1-3:1.89 2-3:0.82", smiles), smiles).toBeNull();
+  });
+
   it("two electrons in no bond, of which the SMILES does not say whether they are paired", () => {
     expect(given("C N C C N C C", "1-2:1.36 2-3:1.39 3-4:1.34 4-5:1.39 5-1:1.36 2-6:1.46 5-7:1.46", "[C]1N(C)C=CN1C")).toBe("C1 has two electrons in no bond, and the SMILES does not say whether they are paired: it is taken as a triplet.");
     // (the same carbene on silver: its two are the pair it lends, and its C-N as short as before)
@@ -159,9 +163,8 @@ describe("what the card says of orders given from a SMILES", () => {
     expect(given("C C C C", "1-2:1.53 2-3:1.53 3-4:1.53", "[CH2-]CCC")).toBe(`The minus charge on C1 could as well be on C4: these groups are ${by}`);
     expect(given("C C C C", "1-2:1.53 2-3:1.53 3-4:1.53", "[CH2+]CCC")).toBe(`The plus charge on C1 could as well be on C4: these groups are ${by}`);
     expect(given("O O Na Na", "", "O.[O-2].[Na+].[Na+]")).toBe(`The 2− charge on O2 could as well be on O1: these groups are ${by}`);
-    // (of an oxide and a hydroxide at bonds alike; at vanadyl's two lengths they are told)
+    // (of an oxide and a hydroxide at bonds alike)
     expect(given("V O O", "1-2:1.85 1-3:1.85", "[V+4].[O-2].[OH-]")).toBe(`The 2− charge on O2 could as well be on O3: these groups are ${by}`);
-    for (const smiles of ["[V+4].[O-2].[OH-]", "[V+4].[OH-].[O-2]", "[V+4].[O-2].O"]) expect(given("V O O", "1-2:1.98 1-3:1.60", smiles), smiles).toBeNull();
     // (two charges on three acids alike: only the third is another place)
     const three = ["C C C C C C C O O C O O C O O", "1-2:1.39 2-3:1.39 3-4:1.39 4-5:1.39 5-6:1.39 6-1:1.39 1-7:1.50 7-8:1.25 7-9:1.27 3-10:1.50 10-11:1.25 10-12:1.27 5-13:1.50 13-14:1.25 13-15:1.27"] as const;
     expect(given(`${three[0]} Zn`, `${three[1]} 9-16:1.95`, "OC(=O)c1cc(C(=O)[O-])cc(C(=O)[O-])c1.[Zn+2]")).toMatch(/^The minus charge on (O12 could as well be on O15|O15 could as well be on O12): these groups are /);
@@ -178,9 +181,11 @@ describe("what the card says of orders given from a SMILES", () => {
     expect(given("O C C O Zn", "1-2:1.42 2-3:1.52 3-4:1.42 1-5:2.05 4-5:2.05", "[O-]CCO.[Zn+2]")).toBe(`The minus charge on O1 could as well be on O4: these groups are ${by}`);
   });
 
+  const by = "alike in the SMILES, and the file shows no hydrogen to tell them by.";
+  const could = (on: string, or: string) => `The minus charge on ${on} could as well be on ${or}: these groups are ${by}`;
+  const decided = (on: string, metal: string, or: string, what = "minus charge") => `The ${what} is given to ${on} for its bond to ${metal}, and could be on ${or} as well: these groups are ${by}`;
+
   it("a charge that a metal decides for: a group alike is said where a metal holds it as well, by whichever of its atoms", () => {
-    const by = "alike in the SMILES, and the file shows no hydrogen to tell them by.";
-    const could = (on: string, or: string) => `The minus charge on ${on} could as well be on ${or}: these groups are ${by}`;
     /** Either of the two charged: whichever bond to a metal is the shorter by a hair. */
     const either = (a: string, b: string) => [could(a, b), could(b, a)];
     // (hydrogen malonate on one copper by an oxygen of each end; hydrogen terephthalate and the hydroquinone's anion, a metal at each end)
@@ -197,11 +202,42 @@ describe("what the card says of orders given from a SMILES", () => {
     // (hydrogen citrate, a sodium on each of its two arms)
     const citrate = ["C O C O O C C O O C C O O Na Na", "1-2:1.43 1-3:1.54 3-4:1.25 3-5:1.25 1-6:1.53 6-7:1.52 7-8:1.25 7-9:1.25 1-10:1.53 10-11:1.52 11-12:1.25 11-13:1.25 8-14:2.3 12-15:2.3"] as const;
     expect(either("O8", "O12")).toContain(given(...citrate, "[Na+].[Na+].OC(=O)CC(O)(CC(=O)[O-])C(=O)[O-]"));
-    // (hydrogen succinate, a potassium at each end: by the shorter of two bonds where they are plainly not alike)
+    // (hydrogen succinate, a potassium at each end: by the shorter of two bonds where they are plainly not alike, and that is said)
     const succinate = (a: number, b: number) => given("O C O C C C O O K K", `1-2:1.25 2-3:1.25 2-4:1.51 4-5:1.52 5-6:1.51 6-7:1.25 6-8:1.25 1-9:${a} 7-10:${b}`, "[K+].[K+].OC(=O)CCC(=O)[O-]");
     expect(either("O1", "O7")).toContain(succinate(2.75, 2.75));
     expect(succinate(2.75, 2.8)).toBe(could("O1", "O7"));
-    expect(succinate(2.75, 2.95)).toBeNull();
+    for (const longer of [2.9, 3.2]) expect(succinate(2.75, longer), `${longer}`).toBe(decided("O1", "K9", "O7"));
+    expect(succinate(2.95, 2.75)).toBe(decided("O7", "K10", "O1"));
+  });
+
+  it("a charge that metals decide for where they hold both groups: the other is said, whatever the metals and however long their bonds", () => {
+    // (a hydroxide and a water: at a potassium or caesium and at a zinc or iron, on that; at two of one metal, by the shorter bond; at one)
+    const water = (m1: string, d1: number, m2: string, d2: number, smiles: string) => given(`${m1} O ${m2} O`, `1-2:${d1} 3-4:${d2}`, smiles);
+    for (const [m1, q1, d1, m2, q2, d2] of [["K", "+", 2.65, "Fe", "+3", 2.0], ["Cs", "+", 3.0, "Fe", "+3", 2.0], ["K", "+", 2.65, "Zn", "+2", 1.95], ["K", "+", 2.65, "Zn", "+2", 2.1], ["Ca", "+2", 2.3, "Zn", "+2", 2.1], ["Na", "+", 2.3, "Mg", "+2", 2.2]] as const)
+      for (const smiles of [`[${m1}${q1}].[${m2}${q2}].[OH-].O`, `O.[OH-].[${m2}${q2}].[${m1}${q1}]`]) expect(water(m1, d1, m2, d2, smiles), smiles).toBe(decided("O4", `${m2}3`, "O2"));
+    for (const [m, q, d1, d2] of [["K", "+", 2.75, 2.9], ["Na", "+", 2.35, 2.5], ["Mg", "+2", 2.05, 2.2], ["Zn", "+2", 1.9, 2.1]] as const) expect(water(m, d1, m, d2, `[${m}${q}].[${m}${q}].[OH-].O`), m).toBe(decided("O2", `${m}1`, "O4"));
+    for (const smiles of ["[V+4].[O-2].[OH-]", "[V+4].[OH-].[O-2]", "[V+4].[O-2].O"]) expect(given("V O O", "1-2:1.98 1-3:1.60", smiles), smiles).toBe(decided("O3", "V1", "O2", "2− charge"));
+    // (an ethyl's CH3 that lies near the metal and is not bonded to it is no other place)
+    expect(given("Ti C C", "1-2:2.1 2-3:1.52 1-3:2.5", "[Ti+4].[CH2-]C")).toBe("C3 lies near Ti1, and has no electron pair to lend it: the two are not bonded.");
+    // (a zinc and a copper, of one charge: neither before the other; a hydroxide between the two before a water at one)
+    expect([could("O2", "O4"), could("O4", "O2")]).toContain(water("Zn", 2.0, "Cu", 1.9, "[Zn+2].[Cu+2].[OH-].O"));
+    expect(given("Zn O Cu O", "1-2:1.95 2-3:1.95 1-4:2.0", "[Zn+2].[Cu+2].[OH-].O")).toBe(`The minus charge is given to O2 for its bonds to Zn1 and Cu3, and could be on O4 as well: these groups are ${by}`);
+    // (irons of two charges, taken together, before a copper of the lower)
+    for (const smiles of ["[Fe+2].[Fe+3].[Cu+2].[OH-].O.O.[Cl-].[Cl-].[Cl-]", "[Fe+3].[Fe+2].[Cu+2].[OH-].O.O.[Cl-].[Cl-].[Cl-]"]) expect(given("Cu O Fe O Fe O Cl Cl Cl", "1-2:1.9 3-4:2.1 5-6:2.4 3-7:2.2 3-8:2.2 3-9:2.2", smiles)).toContain(`The minus charge is given to O4 for its bond to Fe3, and could be on O2 or O6 as well: `);
+    // (acetate and acetic acid, hydrogen succinate and two phosphoric acids' groups, one of each at a potassium and the other at a zinc: C-O and P-O alike, on the zinc's; told by them, on those they tell, with nothing said)
+    const acids = (a: string, b: string) => given("K O C O C Zn O C O C", `1-2:2.65 2-3:${a.split(" ")[0]} 3-4:${a.split(" ")[1]} 3-5:1.51 6-7:2.1 7-8:${b.split(" ")[0]} 8-9:${b.split(" ")[1]} 8-10:1.51`, "[K+].[Zn+2].CC(=O)O.CC(=O)[O-]");
+    expect(acids("1.25 1.25", "1.25 1.25")).toBe(decided("O7", "Zn6", "O2"));
+    expect(acids("1.21 1.32", "1.25 1.25")).toBeNull();
+    expect(acids("1.25 1.25", "1.21 1.32")).toBeNull();
+    expect(given("O C O C C C O O K Zn", "1-2:1.25 2-3:1.25 2-4:1.51 4-5:1.52 5-6:1.51 6-7:1.25 6-8:1.25 1-9:2.65 7-10:2.1", "[K+].[Zn+2].OC(=O)CCC(=O)[O-]")).toBe(decided("O7", "Zn10", "O1"));
+    const phosphonates = (a: string, b: string) => {
+      const [p, q] = [a.split(" "), b.split(" ")];
+      return given("C P O O O C P O O O K Zn", `1-2:1.80 2-3:${p[0]} 2-4:${p[1]} 2-5:${p[2]} 6-7:1.80 7-8:${q[0]} 7-9:${q[1]} 7-10:${q[2]} 3-11:2.7 8-12:2.0`, "[K+].[Zn+2].CP(=O)(O)O.CP(=O)(O)[O-]");
+    };
+    expect(phosphonates("1.53 1.53 1.53", "1.53 1.53 1.53")).toBe(decided("O8", "Zn12", "O3"));
+    expect(phosphonates("1.48 1.56 1.56", "1.50 1.50 1.58")).toBeNull();
+    // (two of three charged: the two at zincs, however long a bond, before the one at a potassium)
+    expect(given("K O Zn O Zn O", "1-2:2.6 3-4:2.4 5-6:1.9", "[K+].[Zn+2].[Zn+2].[OH-].[OH-].O")).toBe(`The minus charges are given to O4 and O6 for their bonds to Zn3 and Zn5, and could be on O2 as well: these groups are ${by}`);
   });
 
   it("a charge that a metal decides for against the bond lengths", () => {
@@ -214,6 +250,8 @@ describe("what the card says of orders given from a SMILES", () => {
       expect(succinate(metal, q, d, 7), metal).toBeNull();
       expect(succinate(metal, q, d, 1, [1.25, 1.26]), metal).toBeNull();
     }
+    // (a potassium at each end, the nearer at the acid)
+    expect(given("O C O C C C O O K K", "1-2:1.21 2-3:1.32 2-4:1.51 4-5:1.52 5-6:1.51 6-7:1.25 6-8:1.26 1-9:2.65 7-10:3.2", "[K+].[K+].OC(=O)CCC(=O)[O-]")).toMatch(/^The minus charge is given to O1, which is bonded to K9, but the bond lengths speak for O[78]: /);
     // (hydroquinone's anion, the sodium at the longer C-O)
     const quinol = (a: number, b: number) => given("C C C C C C O O Na", `1-2:1.39 2-3:1.39 3-4:1.39 4-5:1.39 5-6:1.39 6-1:1.39 1-7:${a} 4-8:${b} 7-9:2.45`, "[Na+].[O-]c1ccc(O)cc1");
     expect(quinol(1.37, 1.3)).toBe(but("O7", "Na9", "O8"));
@@ -224,6 +262,19 @@ describe("what the card says of orders given from a SMILES", () => {
     expect(given("Li C", "1-2:2.1", "[Li].[CH3]")).toBe("The unpaired electron of C2 is taken as shared with Li1, in a single bond.");
     expect(given("Zn C C", "1-2:1.95 1-3:1.95", "[Zn].[CH3].[CH3]")).toBe("The unpaired electrons of C2 and C3 are taken as shared with Zn1, in single bonds.");
     expect(given("Li C Li C", "1-2:2.1 3-4:2.1", "[Li].[CH3].[Li].[CH3]")).toBe("The unpaired electrons of these atoms are taken as shared with their metals: C2 with Li1 and C4 with Li3, in single bonds.");
+    // (one that a group alike could as well have, in one sentence with where it is: a hydroxyl radical beside a water; two methyls of three; and what lengths speak for)
+    const alike = "these groups are alike in the SMILES, and the file shows no hydrogen to tell them by.";
+    expect(given("Zn O O", "1-2:1.85 1-3:2.10", "[Zn+].[OH].O")).toBe(`The unpaired electron of O2 is taken as shared with Zn1, in a single bond, and could as well be on O3: ${alike}`);
+    expect(given("Zn C Zn C C", "1-2:1.95 3-4:1.95", "[Zn+].[Zn+].[CH3].[CH3].C")).toBe("The unpaired electrons of these atoms are taken as shared with their metals: C2 with Zn1 and C4 with Zn3, in single bonds.");
+    expect(ordersSaid({ shared: [{ atom: 0, metal: 5 }, { atom: 1, metal: 5 }], elsewhere: [{ has: "doublet", on: [0, 2], or: [3] }] }, (i) => `C${i + 1}`, "the molecule")).toBe(
+      `The bond orders are given. The unpaired electron of C2 is taken as shared with C6, in a single bond. The unpaired electron of C1 is taken as shared with C6, in a single bond, and could as well be on C4: ${alike} The unpaired electron on C3 could as well be on C4: ${alike}`,
+    );
+    expect(ordersSaid({ shared: [{ atom: 0, metal: 5 }], elsewhere: [{ has: "doublet", on: [0], or: [3], metals: [5], against: true }] }, (i) => `C${i + 1}`, "the molecule")).toBe(`The bond orders are given. The unpaired electron of C1 is taken as shared with C6, in a single bond, but the bond lengths speak for C4: ${alike}`);
+    // (a charge on the same atom is said by itself)
+    expect(ordersSaid({ shared: [{ atom: 0, metal: 5 }], elsewhere: [{ has: -1, on: [0], or: [3] }] }, (i) => `C${i + 1}`, "the molecule")).toBe(`The bond orders are given. The unpaired electron of C1 is taken as shared with C6, in a single bond. The minus charge on C1 could as well be on C4: ${alike}`);
+    // (a carbene's two, the pair it lends, beside a methyl's carbon alike)
+    expect(ordersSaid({ radicals: [], elsewhere: [{ has: "triplet", on: [0], or: [1, 2] }] }, (i) => `C${i + 1}`, "the molecule")).toBe(`The bond orders are given. The electron pair that C1 lends could as well be that of C2 or C3: ${alike}`);
+    expect(ordersSaid({ radicals: ["triplet"], elsewhere: [{ has: "triplet", on: [0], or: [1] }] }, (i) => `C${i + 1}`, "the molecule")).toContain(`The two unpaired electrons on C1 could as well be on C2: ${alike}`);
     // (as charges, or bonded, nothing is taken)
     expect(given("Zn C C", "1-2:1.95 1-3:1.95", "[Zn+2].[CH3-].[CH3-]")).toBeNull();
     expect(given("Zn C C", "1-2:1.95 1-3:1.95", "C[Zn]C")).toBeNull();

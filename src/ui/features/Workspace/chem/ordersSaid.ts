@@ -20,6 +20,13 @@ const capital = (x: string) => x[0].toUpperCase() + x.slice(1);
  * called; `called`, what the molecule is ("the ligand"); `out`, its bonds to atoms outside it.
  */
 export function ordersSaid(r: ToSay, name: Name, called: string, out: Round["out"] = []): string | null {
+  // (an unpaired electron shared with a metal, that a group alike could as well have: both in one sentence)
+  const taken = (atom: number) => (r.shared ?? []).find((x) => x.atom === atom);
+  const elsewhere = (r.elsewhere ?? []).flatMap((x) => {
+    const its = x.has === "doublet" ? x.on.flatMap((i) => taken(i) ?? []) : [];
+    return [...(its.length ? [{ x, its }] : []), ...(its.length < x.on.length ? [{ x: { ...x, on: x.on.filter((i) => !its.some((y) => y.atom === i)) }, its: [] }] : [])];
+  });
+  const shared = (r.shared ?? []).filter((y) => !elsewhere.some(({ its }) => its.includes(y)));
   const said = [
     ...(r.lengths ? lengthsSaid(r.lengths, name, called, out) : []),
     ...(r.bare?.length ? [bareSaid(r.bare, name)] : []),
@@ -27,10 +34,10 @@ export function ordersSaid(r: ToSay, name: Name, called: string, out: Round["out
     ...(r.states ?? []).map((x) => statesSaid(x, name)),
     ...(r.leftOut ?? []).map(({ metal, atom }) => `${name(atom)} lies near ${name(metal)}, and has no electron pair to lend it: the two are not bonded.`),
     ...(r.contacts ?? []).map(([a, b]) => `${name(a)} and ${name(b)} lie as near each other as bonded metals, and the SMILES writes them apart: they stay bonded, by a single bond.`),
-    ...(r.shared?.length ? [sharedSaid(r.shared, name)] : []),
+    ...(shared.length ? [`${sharedSaid(shared, name)}.`] : []),
     ...pairsSaid(r.radicals ?? [], name),
     ...unclearSaid(r.unclear ?? [], name, called),
-    ...(r.elsewhere ?? []).map((x) => elsewhereSaid(x, name)),
+    ...elsewhere.map(({ x, its }) => (its.length ? `${sharedSaid(its, name)}, ${x.against ? "but the bond lengths speak for" : "and could as well be on"} ${listed(x.or.map(name), "or")}: ${ALIKE}` : x.has === "triplet" && r.radicals && !x.on.some((i) => r.radicals![i]) ? pairElsewhereSaid(x, name) : elsewhereSaid(x, name))),
     ...(r.arranged?.length ? [`how the ligands stand round ${listed(r.arranged.map(name))} is not compared with the SMILES.`] : []),
     ...(r.isotopes ? ["the isotopes of the SMILES are left out."] : []),
   ];
@@ -107,24 +114,34 @@ function pairsSaid(radicals: NonNullable<ToSay["radicals"]>, name: Name): string
   return of.length ? [`${listed(of)} ${one ? "has" : "have"} two electrons in no bond, and the SMILES does not say whether they are paired: ${one ? "it is taken as a triplet" : "they are taken as triplets"}.`] : [];
 }
 
-/** Atoms the SMILES writes with an unpaired electron, bonded to a metal: whose bond it is taken to be in. */
+/** Atoms the SMILES writes with an unpaired electron, bonded to a metal: whose bond it is taken to be in, as a sentence begins. */
 function sharedSaid(shared: NonNullable<ToSay["shared"]>, name: Name): string {
   const one = shared.length === 1;
   const metals = [...new Set(shared.map((x) => x.metal))];
   const pairs = shared.map((x) => `${name(x.atom)} with ${name(x.metal)}`);
   const which = metals.length === 1 ? `${listed(shared.map((x) => name(x.atom)))} ${one ? "is" : "are"} taken as shared with ${name(metals[0])}` : `these atoms are taken as shared with their metals: ${listed(pairs)}`;
-  return `the unpaired ${one ? "electron" : "electrons"} of ${which}, in ${one ? "a single bond" : "single bonds"}.`;
+  return `the unpaired ${one ? "electron" : "electrons"} of ${which}, in ${one ? "a single bond" : "single bonds"}`;
 }
 
-/** Charges, or unpaired electrons, that groups alike could as well have; or that a metal has decided the place of, where the lengths speak for another. */
-function elsewhereSaid({ has, on, or, metals }: Elsewhere, name: Name): string {
+/** Why something that is put on one group could be on another. */
+const ALIKE = "these groups are alike in the SMILES, and the file shows no hydrogen to tell them by.";
+
+/** A carbene's two electrons, lent to a metal as a pair, that groups alike could as well have. */
+function pairElsewhereSaid({ on, or }: Elsewhere, name: Name): string {
+  const one = on.length === 1;
+  return `the electron ${one ? "pair" : "pairs"} that ${listed(on.map(name))} ${one ? "lends" : "lend"} could as well be ${one ? "that" : "those"} of ${listed(or.map(name), "or")}: ${ALIKE}`;
+}
+
+/** Charges, or unpaired electrons, that groups alike could as well have; or whose place metals have decided, between groups that are both at one, or where the lengths speak for another. */
+function elsewhereSaid({ has, on, or, metals, against }: Elsewhere, name: Name): string {
   const one = on.length === 1;
   const [what, its] = typeof has === "number" ? [Math.abs(has) > 1 ? `${chargeOf(has)} ` : has > 0 ? "plus " : "minus ", "charge"] : [has === "doublet" ? "unpaired " : "two unpaired ", one && has === "doublet" ? "electron" : "electrons"];
   const these = `the ${what}${its}${its === "charge" && !one ? "s" : ""}`;
   const [here, there] = [listed(on.map(name)), listed(or.map(name), "or")];
-  const why = "these groups are alike in the SMILES, and the file shows no hydrogen to tell them by.";
-  if (!metals) return `${these} on ${here} could as well be on ${there}: ${why}`;
-  return `${these} ${one && !(has === "triplet") ? "is" : "are"} given to ${here}, which ${one ? "is" : "are"} bonded to ${listed(metals.map(name))}, but the bond lengths speak for ${there}: ${why}`;
+  if (!metals) return `${these} on ${here} could as well be on ${there}: ${ALIKE}`;
+  const given = `${these} ${one && !(has === "triplet") ? "is" : "are"} given to ${here}`;
+  if (against) return `${given}, which ${one ? "is" : "are"} bonded to ${listed(metals.map(name))}, but the bond lengths speak for ${there}: ${ALIKE}`;
+  return `${given} for ${one ? `its bond${metals.length === 1 ? "" : "s"}` : "their bonds"} to ${listed(metals.map(name))}, and could be on ${there} as well: ${ALIKE}`;
 }
 
 /**

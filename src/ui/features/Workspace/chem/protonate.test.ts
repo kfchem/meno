@@ -281,6 +281,10 @@ describe("a molecule bonded to a metal", () => {
     expect(hydrogens(mol("C O Fe", "1-2:1.15 1-3:1.80", [3, 9]))).toBe("0 0 0");
     expect(hydrogens(mol("C N C C N Ag", "1-2:1.36 2-3:1.39 3-4:1.34 4-5:1.39 5-1:1.36 1-6:2.08", [1, 1, 2, 1, 1, 9]))).toBe("0 1 1 1 1 0");
     expect(hydrogens(mol("C O Ni", "1-2:1.32 1-3:1.95 2-3:1.90", [2, 9, 9]))).toBe("2 0 0");
+    // (the metal's bond written from the metal)
+    const from = (f: Omit<Molecule3D, "id">) => ({ ...f, bonds: f.bonds.map((b) => (b.order === 9 ? { ...b, a1: b.a2, a2: b.a1 } : b)) });
+    expect(hydrogens(from(mol("C O Fe", "1-2:1.15 1-3:1.80", [2, 9])))).toBe("0 0 0");
+    expect(hydrogens(from(mol("C C Pt", "1-2:1.40 1-3:2.15 2-3:2.15", [2, 9, 9])))).toBe("2 2 0");
     // (a methyl whose charge, or unpaired electron, is written: what that leaves it)
     const methyl = mol("C Zn", "1-2:1.95", [9]);
     for (const has of [{ charge: -1 }, { radical: "doublet" as const }]) expect(hydrogens({ ...methyl, atoms: methyl.atoms.map((a, i) => (i ? a : { ...a, ...has })) }), JSON.stringify(has)).toBe("3 0");
