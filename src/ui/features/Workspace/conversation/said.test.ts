@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerLine, callJson, callLine, callSaid, exchangeRows, foundRows, heardParagraphs, NOT_DONE, refusalSaid } from "./said";
+import { answerLine, callJson, callLine, callSaid, exchangeRows, foundRows, heardParagraphs, NOT_DONE, refusalSaid, SAID } from "./said";
 import { NO_ROOM } from "./change";
 
 describe("what a tool call did, as the exchange says it", () => {
@@ -96,6 +96,23 @@ describe("the exchange's rows", () => {
       { by: "model", text: "There.", at: 5 },
     ]);
     expect(rows.map((r) => (r.kind === "call" ? callLine(r.call, r.answer) : r.said.by))).toEqual(["person", "Put down an arrow · Done", "Not done: Meno does not read it", "model"]);
+  });
+
+  it("says the page, never a frame, of a conversation of the whole page - and the frame of one that has a frame", () => {
+    const things = { by: "tool" as const, tool: "list", ok: true, answer: { things: [{ id: "structure:1" }, { id: "plus:2" }] }, at: 1 };
+    const one = { ...things, answer: { things: [{ id: "structure:1" }] } };
+    const set = (rows: string[]) => ({ by: "tool" as const, tool: "read", ok: true, answer: { ref: "set:3", rows }, at: 1 });
+    const both = (line: (page?: boolean) => unknown) => [line(), line(true)];
+    expect(both((page) => callLine({ tool: "list" }, things, page))).toEqual(["Listed what lies in the frame · 2 things in the frame", "Listed what lies on the page · 2 things on the page"]);
+    expect(both((page) => answerLine(one, page))).toEqual(["One thing in the frame", "One thing on the page"]);
+    expect(both((page) => callLine({ tool: "read", args: { id: "structure:27", as: "molfile" } }, undefined, page))).toEqual(["Read a structure in the frame as a molfile", "Read a structure on the page as a molfile"]);
+    expect(both((page) => callLine({ tool: "look", args: { names: true } }, undefined, page))).toEqual(["Looked at the frame, each atom named", "Looked at the page, each atom named"]);
+    expect(both((page) => callLine({ tool: "look", args: { id: "arrow:2" } }, undefined, page))).toEqual(["Looked at an arrow in the frame", "Looked at an arrow on the page"]);
+    for (const [command, did] of [["delete", "Deleted"], ["move", "Moved"]]) expect(both((page) => callLine({ tool: "change", args: { command } }, undefined, page))).toEqual([`${did} things in the frame`, `${did} things on the page`]);
+    expect(both((page) => foundRows(set(["structure:1", "structure:9"]), page))).toEqual([["In the frame: 2 structures"], ["On the page: 2 structures"]]);
+    expect(both((page) => foundRows(set([]), page))).toEqual([["None in the frame"], ["None on the page"]]);
+    // (every entry of the table, asked for with nothing said)
+    for (const [name, said] of Object.entries(SAID)) expect(said({}, true), name).not.toMatch(/frame/);
   });
 
   it("says why a piece was not put down where the frame has no room - as any refusal, not done and its reason", () => {

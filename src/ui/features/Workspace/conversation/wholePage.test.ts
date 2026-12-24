@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { NO_ROOM } from "./change";
-import { NOT_DRAWN } from "./look";
 import { addConversation, updateConversation } from "./ops";
 import { scriptedModel } from "./scripted";
 import { toolsFor as tableTools } from "./table";
@@ -88,7 +87,6 @@ describe("a conversation of the whole page", () => {
     expect(framed.answers()).toEqual([expect.stringContaining(`${NO_SUCH}. Not in the frame: arrow:99`), NO_ROOM]);
     // (a name of the page's that reads as Meno's words do is left as it is)
     expect(refusalOver({ page: true }, 'There is no set called "in the frame"')).toBe('There is no set called "in the frame"');
-    expect(NOT_DRAWN).not.toMatch(/frame/);
   }, 30_000);
 
   it("is told of a thing taken away since that it is on the page no more", async () => {

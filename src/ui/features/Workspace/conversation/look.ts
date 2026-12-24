@@ -28,7 +28,7 @@ const NOT_PICTURED: readonly SeenKind[] = ["picture", "text", "pdf", "set", "ste
 export const LOOK_SIDE = 1600;
 
 /** What `look` says of the things in its scope a picture does not draw. */
-export const NOT_DRAWN = "Lies there too, not drawn in a picture: read it";
+const notDrawn = (scope: Scope) => `Lies ${"page" in scope ? "on the page" : "in the frame"}, not drawn in a picture: read it`;
 
 /** The page with exactly what lies in the scope selected, and nothing pointed at: what Export takes of a selection (utils/partTaken). */
 function selectingScope(state: EditorState, scope: Scope): { state: EditorState; s: InScope; shows: string[]; notShown: string[] } {
@@ -122,7 +122,7 @@ export async function lookAt(state: EditorState, scope: Scope, asked: LookAsked,
       // (of one thing: by its own name, the first it shows)
       picture: `A picture of ${asked.id === undefined ? ("page" in scope ? "the page" : "the frame") : made.shows[0]}, ${width} by ${height} pixels, as Export draws it`,
       shows: made.shows,
-      ...(made.notShown.length ? { notShown: { ids: made.notShown, why: NOT_DRAWN } } : {}),
+      ...(made.notShown.length ? { notShown: { ids: made.notShown, why: notDrawn(scope) } } : {}),
       ...(asked.names ? { names: "Each atom's name is drawn beside it as its number, in blue-green: 12 is atom:12" } : {}),
     },
     picture: { type: "image/png", data: toBase64(png.png), width, height },

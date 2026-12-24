@@ -20,7 +20,7 @@ import type { Conversation } from "./types";
  * line, however long, in the face whose letters are all as wide, turned sideways where they do not fit. Each part is kept as it was
  * drawn: as more comes, only the last is drawn anew - a long reply never redrawn whole.
  */
-function Reply({ text, coming }: { text: string; coming?: boolean }) {
+export function Reply({ text, coming }: { text: string; coming?: boolean }) {
   return (
     <div className="max-w-[92%] text-sm text-gh-black whitespace-pre-wrap break-words" aria-busy={coming}>
       {replyStretches(text, coming).map((s, k) =>
@@ -36,13 +36,13 @@ function Reply({ text, coming }: { text: string; coming?: boolean }) {
   );
 }
 
-/** One row of the exchange: words as words, never drawn as a page; a call with what came of it on its line, what it found folded below in Meno's words - the call as it went, copied as JSON on asking. */
-function Row({ r }: { r: ExchangeRow }) {
+/** One row of the exchange: words as words, never drawn as a page; a call with what came of it on its line, what it found folded below in Meno's words - the call as it went, copied as JSON on asking. `page`, of a conversation of the whole page. */
+function Row({ r, page }: { r: ExchangeRow; page?: boolean }) {
   if (r.kind === "call") {
     const line = (
-      <span className={clsx(r.answer && !r.answer.ok && "text-accel-accent")}>{callLine(r.call, r.answer)}</span>
+      <span className={clsx(r.answer && !r.answer.ok && "text-accel-accent")}>{callLine(r.call, r.answer, page)}</span>
     );
-    const rows = foundRows(r.answer);
+    const rows = foundRows(r.answer, page);
     return (
       <Fold className="text-xs text-gh-gray" head={line}>
         <div className="mt-1 ml-3.5 flex flex-col gap-0.5">
@@ -150,7 +150,7 @@ export default function ConversationBody({ conversation: c }: { conversation: Co
       <div className="flex-1 min-h-0 overflow-auto px-4 py-3 flex flex-col gap-3" aria-live="polite">
         {c.said.length === 0 && <div className="text-xs text-gh-gray">{c.wholePage ? "Nothing said yet. What it sees is all that lies on the page." : "Nothing said yet. What it sees is what lies inside its frame on the page."}</div>}
         {exchangeRows(c.said).map((r, k) => (
-          <Row key={k} r={r} />
+          <Row key={k} r={r} page={c.wholePage} />
         ))}
         {heard && <Reply text={heard} coming />}
         {running && (
@@ -213,7 +213,7 @@ export default function ConversationBody({ conversation: c }: { conversation: Co
       </Eased>
       <Fold className="px-4 py-2 border-t border-gh-line text-xs text-gh-gray" head={sentHead(c.sent)}>
         <div className="mt-1 flex flex-col gap-1">
-          <span>What is sent cannot be recalled. A thing moved out of the frame is not sent again, but what went is gone.</span>
+          <span>What is sent cannot be recalled. A thing {c.wholePage ? "taken off the page" : "moved out of the frame"} is not sent again, but what went is gone.</span>
           {c.sent.map((s, k) => (
             <span key={k} className="tabular-nums flex flex-col">
               <span>
