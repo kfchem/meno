@@ -59,7 +59,7 @@ built* below.
 | RXN (V2000/V3000) | `readRxnfile` via `buildEditorModelFromRXN` | Save, Copy a molecule with no coordinates laid out, the same, before the scheme is |
 | XYZ, many frames | `xyzFrames` (`utils/structureParsers.ts`) via `readStructures`; bonds from covalent radii (their single-bond radii together and a fifth over - a tenth before 2026-10-22, which left out every peroxide's O-O - or 0.15 Å over where that is more, as for H2; none between atoms within 0.1 Å), the first frame's (frame by frame where drawn) | Export: molecules in 3D only (`writeXyz`, `lib/chem/xyzWriter.ts`; *XYZ written*, below); it holds elements and positions only, so the Export card says, with counts, the charges, radicals, isotopes and bonds not written (`xyzLeavesOut`, 2026-10-22) | each frame's energy from its comment line, where it gives one - Meno's own `E = <n> Eh`, with no plugin, and the patterns of the plugins added (`utils/xyzEnergies.ts`; *XYZ written*, below); each frame's name, its comment line less Meno's own energy (`xyzFrameName`); an element in any case or as its atomic number; a frame cut short or with a place that does not read as a number (not Fortran's D, "nan", "Infinity" or hexadecimal) left out, with its energy, and the molecule says how many (`wholeXyzFrames`); blank lines between frames, and a line that is ">" alone (as in ORCA's .allxyz), passed over; a line after the frames that is no count of atoms (a separator, text at the end) ends the reading, and what follows is said as a frame left out (2026-10-14); a file a plugin knows as an optimisation's steps (`xyzSteps`: by its name - xtb's `xtbopt.log`, ORCA's `*_trj.xyz` - or, renamed, by its frames' comment lines) gives no entry, "No frame is an entry (convergence not stated in this file)" (docs/WORKFLOWS.md); none whole, the file refused, saying why of its first frame ("w.xyz could not be read: its first frame ends before its atoms do (it says 3, and gives 2).", "w.xyz could not be read: line 4 gives C a place that is not a number: …"); atoms in one place said too |
 | SMILES | Meno's own `lib/chem/smiles.ts`, every SMILES: typed, pasted, a step's, a name service's, an abbreviation's | Copy as SMILES (Meno's own `lib/chem/smiles.ts`, the text the structures table writes: `chem/drawnSmiles.ts`) | |
-| `.meno` | `readWorkspace` (`workspace.ts`) | Save | version 6: in a cage drawn in perspective, a stereocentre on a ring that looks flat shown by a wedge or hashes, not by the drawing alone (docs/EDITOR-2D.md, *Drawn in perspective*). Version 5 gave each drawn atom its kind of number shown (`numberShown`: `order`, `map` or `locant`; docs/WORKSPACE.md, *Atom numbers*), the number itself written again as it opens; a map's numbers plain numbers. Version 4 said a conversation's calls and answers by its seven tools (CONVERSATIONS.md, *Saved with the workspace*). Version 3 held electron-pushing arrows as relations (docs/REFERENCES.md) and kept the page's counter of ids (`nextId`). Version 2 added each set's members - a structure by its atoms' ids, a molecule in 3D or a picture by its place in its list - and a result set kept out of the file by its count and collection hash (`notKept`). Version 1, whose sets kept no members, is read once: each set holds what lies inside its frame as it opens. Files of versions 1 to 5 are converted as they open (*Files saved by earlier builds*). A file of a version does not open in a Meno before it |
+| `.meno` | `readWorkspace` (`workspace.ts`) | Save | version 6: in a cage drawn in perspective, a stereocentre on a ring that looks flat shown by a wedge or hashes, not by the drawing alone (docs/EDITOR-2D.md, *Drawn in perspective*). Version 5 gave each drawn atom its kind of number shown (`numberShown`: `order`, `map` or `locant`; docs/WORKSPACE.md, *Atom numbers*), the number itself written again as it opens; a map's numbers plain numbers. An orbital, on an atom or a bond or by itself, is one of the page's relations, of the kind `orbital` (docs/EDITOR-2D.md, *Orbital lobes*), written since version 6 too: a Meno that reads up to version 5 refuses the file and says that a newer one saved it, so none opens it without its orbitals and saves it so. Version 4 said a conversation's calls and answers by its seven tools (CONVERSATIONS.md, *Saved with the workspace*). Version 3 held electron-pushing arrows as relations (docs/REFERENCES.md) and kept the page's counter of ids (`nextId`). Version 2 added each set's members - a structure by its atoms' ids, a molecule in 3D or a picture by its place in its list - and a result set kept out of the file by its count and collection hash (`notKept`). Version 1, whose sets kept no members, is read once: each set holds what lies inside its frame as it opens. Files of versions 1 to 5 are converted as they open (*Files saved by earlier builds*). A file of a version does not open in a Meno before it |
 | Meno record | `readRecord` (`utils/copyPaste.ts`) | Copy, Office | in the clipboard's own flavour, an EMF comment, a PNG text chunk, OLE streams; version 4: its electron-pushing arrows held as relations, its atoms' numbers of their kinds, its cages' centres marked as a workspace's - a record of versions 1 to 3, made by an earlier build, converted as it is read (*Files saved by earlier builds*) |
 | PDB | `readPdb` (`lib/chem/pdb.ts`) via `readStructures`, in Meno's worker: every atom, MODELs as frames, bonds from CONECT and distances | Export: molecules in 3D only (`writePdb`); a mass number but hydrogen's D and T, and a charge past 9 either way, are left out, and the Export card says so before it is written, with how many atoms lose each (`pdbLeavesOut`, 2026-10-22) | wwPDB Format v3.3; see *As step 7 was built* |
 | KET | not read | never | Open does not offer it; one dropped says "not supported yet" |
@@ -337,6 +337,32 @@ four are installed (`label_fonts_installed`; `src-tauri/src/labelfonts.rs`).
 To share a deck with someone without them, PowerPoint's *Embed fonts in
 the file* carries them in it (the manual says so).
 
+**A written picture shows what the page shows** - Export's SVG, a copy's
+PNG and EMF, a print frame's PDF. Its words are text, not outlines, so a
+program that opens the SVG sets the letters again; what it would set
+otherwise, the file says (`lib/chem/svgPieces.ts`). *Spaces*: a run's
+spaces at its start, its end or side by side ("(cat.)" after the 4 of
+H2SO4) are taken out by a reader that is not told to keep them, and
+programs differ in what tells them. The letter after such a space
+therefore has its own place in the file, which every reader follows, and
+`xml:space` keeps the space itself for whoever copies the words.
+*Letters* stand where the page's text renderer draws them: kerned by the
+typeface's file as that renderer reads it (`lib/chem/kerning.ts` - its
+GPOS table, and the older `kern` table only in a file without one, so that
+Times New Roman is not kerned, though a browser would). One function gives
+the places (`letterPlaces`): the EMF's letters all have theirs, and an SVG
+gives its own to each letter that does not follow from the widths of those
+before it - so to every bold or italic one, whose face has other widths
+than the upright letters the page leans or thickens - and tells its reader
+not to kern besides (`font-kerning`). How wide a run is taken to be, for
+what is set after it or for a line's middle or end, is still its letters'
+own widths, on the page and in every picture alike. *An
+aromatic circle* has the plain bond's pen, in both the EMF's drawings.
+*A text's size* is the one the layout gives it (`textSize`), on the page
+and in every picture: an atom number, inv and ret, and1 and or1, a query
+bond's S/D and a bracket's n are 0.8 of the labels' size, words given a
+size of their own at theirs.
+
 Every file a chemist chooses where to put - a workspace saved, an export,
 a text, a style, a procedure, a picture or film, a PDF - is written by one
 writer, whole or not at all (*Save and Export*, *A document is written
@@ -487,6 +513,12 @@ later reaches everyone who never touched it).
 - A value the user sets that is the default as it is then is not written:
   it is the default, and follows it if the default changes later. Only a
   value that differs from the default is kept as the user's own.
+- The templates a chemist keeps (`templates`; docs/EDITOR-2D.md,
+  *Templates*) are in it, each an id, a name and its drawing in the form a
+  copy writes (`recordText`), read as a copy is, so that one kept by an
+  earlier Meno is brought to the form of the day. One in a form of a later
+  Meno is kept as it is, shown in Settings as not read here, and put down by
+  no name. A file from before there were any has none.
 
 ## What is unclear today
 
@@ -570,12 +602,10 @@ Each point is resolved by the plan below (see *Every point resolved*).
       (TEMPO's `[O]`, `[CH3]`), two a triplet (`[CH2]`), as a MOL file's
       RAD gives them; more, none (`[C]`). The plugin that reads SMILES
       draws one only where Meno's engine cannot lay it out - or where
-      its drawing would leave out what the text gives, as a sulfinate
-      ester's S or a ring sulfoxide's, whose configuration the engine
-      does not yet draw - and that plugin is at hand already,
-      said "Drawn as it came"; nothing is set up or asked for it, and
-      with none "It could not be laid out." stands where the drawing
-      would be: never a drawing short of its text, unsaid. It reads
+      its drawing would leave out what the text gives - and that plugin
+      is at hand already, said "Drawn as it came"; nothing is set up or
+      asked for it, and with none "It could not be laid out." stands where
+      the drawing would be: never a drawing short of its text, unsaid. It reads
       OpenSMILES whole:
       - the organic subset, each atom's H by the specification's rule;
         atoms in brackets with isotope, H, charge (-15 to +15) and class;
@@ -991,6 +1021,38 @@ How these behave:
   workspace as it is when it begins; one that fails does not stop the next.
   Ctrl/Cmd+S held down saves once, as it is pressed. What changes while a
   save writes is still unsaved after it, as before.
+- **The save keys, from wherever the keys are** (`saveKey.ts`,
+  `ui/controls/keptOnLeaving.ts`). Ctrl/Cmd+S and Ctrl/Cmd+Shift+S are heard
+  in every field too. A field typed in on the page - a question's, a set's
+  name, a style's name, a SMILES for bond orders - keeps its keys from the
+  page behind it, and these were lost with them: the workspace stayed
+  unsaved, and nothing said so. They are heard now as the key goes down to
+  its field, on the document; Ctrl/Cmd+O likewise (`App.tsx`).
+  - What is typed and not yet kept is kept first, by the field's own way of
+    keeping it as it is left, so that the file has what the screen shows: a
+    set's or a style's name, an atom's label, a number in a card or in
+    Styles - one past its most as the most it may be. A field still there
+    has the keys again, its caret where it was.
+  - Words being written on the page are kept as leaving them keeps them, and
+    written on: their caret, the space just typed at their end and what can
+    be undone of them as they were. Escape after a save goes back to the
+    words saved.
+  - What its field does not keep on leaving is not put in the workspace: a
+    question not sent, a SMILES not given yet, a page's number, a distance or
+    an angle not entered with Enter. It stays in its field.
+  - Nothing is saved while an input method composes a word, while a question
+    over the window waits for its answer, while a save asks about the file's
+    size (it was asked a second time after *Cancel*), or while a talk is
+    given.
+- **A tab says that it is being saved** (`lib/doc/saving.ts`, `Tabs.tsx`): the
+  word "Saving…" between its name and its ×, in the tab's grey, easing in and
+  out with its room, and on the tab's tip. Said from 0.4 s after the save
+  begins, so that a save of a moment shows nothing, and for 0.4 s at least,
+  so that it does not flicker. It is each tab's own, and gone however the save
+  ends: written, failed, refused. While the chemist is asked - where to save,
+  or whether a large workspace is to be saved whole - nothing is being
+  written, and it is not said. A tab narrower than 112 px, in a full bar,
+  keeps its name and says it on its tip alone.
 - **One file, one tab** (2026-10-21; `true_path`, `src-tauri/src/truepath.rs`,
   and `lib/io/truePath.ts`). A workspace is known by its file's one true
   path: the path the file system itself has for it - every link followed,
@@ -1136,6 +1198,19 @@ As this part of step 5 was built (#155, from main beside step 3):
     no records: what a set holds off the page is not written there, and
     Export says so ("N structures this set holds off the page were not
     written; export the set as SD to write them all").
+  - **An SD file of a PDF's compounds** (docs/PDF.md, *A PDF's compounds
+    as a set*) - rows chosen in their table, in the table's order, or
+    their set selected - has a record for each, as drawn, titled with the
+    numbers the PDF gives it ("1, 1'"), and where it gives none, with that
+    and the page ("no number, p. 3"): never a number Meno counts. Its data
+    items, before those of its record: `Number`, its numbers, none where
+    it has none; `Pages`, the pages that draw it ("3, 7"), a line for each
+    PDF; `PDF`, those PDFs' names in the same order, where any of them is
+    on the page; and `To check`, why it is still to check, only where it
+    is. A property of such a compound's under one of these four names is
+    written with "(property)" after it, as for Meno's other items; of any
+    other structure they are plain names, written as they are. A family's
+    generic drawing is written as drawn, its R group an atom named `R`.
   - **SVG** takes no options yet. Whatever a document gives it as text -
     labels, words, a typeface's name, a colour - is escaped, in elements
     and in attributes alike, and a character outside the range XML takes
@@ -1229,6 +1304,15 @@ work.meno (zip)
   `ribbonColours`). So it opens the same on any computer. A file saved
   without `style3d` - before workspaces carried them, or a procedure's -
   opens in Settings' styles in 3D as they are then, and keeps them.
+- **What is chosen to be seen of a PDB entry's chains** (docs/WORKSPACE.md,
+  *Ribbons*) is kept on its molecule in 3D: `chainsDrawn`, under `primary`
+  and `secondary`, the look it was chosen in - `ribbon` (true or false) and
+  `atoms` (`"near"`, `"shown"` or `"hidden"`) of the entry; `chains`, each
+  `{ chain, ribbon, atoms }` where it is otherwise; and `residues`, those
+  `shown` and those `hidden` alone, by their place among the entry's
+  residues. Each is left out where it is as the look has it, so a file
+  saved before this could be chosen opens as it was shown. One that does
+  not read - a chain or a residue the entry has not - is left out, and said.
 - **A workspace's texts are kept in it too** (the maintainer, 2026-10-07:
   held in the workspace, editable, written back by Export). Each is a file
   kept, `text/plain`, by its SHA-256 - one that is an output's words kept
@@ -1530,6 +1614,11 @@ opens: it is converted to the form this build saves as it is read, once.
   before it holds none, and is read as it is - its chairs keep nothing,
   as a chair put down by the tool keeps nothing, and *Draw flat* lays
   them out as it lays out any such chair.
+
+  A record's aromatic circles (`aromaticRings`, by the ring's atoms, as its
+  fills are) are such a field too: a copy or a picture made before a record
+  held them is read as it is, without. A circle of a ring the record does
+  not hold is let go as it is read.
 
   Workspace 5 to 6 judges a cage as it lies on its saved page, turned or
   not, moves no atom and adds none. A centre of a cage drawn by hand with its
@@ -1929,8 +2018,11 @@ so a workspace file double-clicked opens in Meno, with an icon of its own.
     (`NSWorkspace setDefaultApplicationAtURL:toOpenContentType:
     completionHandler:`, macOS 12; "If a change requires user consent, the
     system asks the user for consent", Apple's page for it). The app it
-    replaced is kept by name and path (`files.before` in the settings), and
-    offered back: *Use Some Viewer again*. Where that app is no longer
+    replaced is kept by name and path (`files.before` in the settings) as
+    the button is pressed, before the system answers - Meno may be closed
+    while its question waits - and offered back: *Use Some Viewer again*.
+    Until the answer the format's row says *Waiting for the system*. Where
+    that app is no longer
     there (moved to the Trash since), its record goes and the page says so;
     the format still opens with Meno. The call came with macOS 12; before
     it, the page says to choose in the Finder instead (Get Info, Open
@@ -2182,7 +2274,16 @@ As step 7 was built - decided with the maintainer on 2026-10-06:
     in five columns (ATOM, serial: 7-11) and so holds at most 99,999 of
     them (MODEL, *Details*), and a file of more - a molecular dynamics
     frame in its water - numbers them over again, or past the columns in
-    a count of its own, or with stars. Those atoms' bonds are by distance;
+    a count of its own, or with stars. Those atoms' bonds are by distance.
+    By distance, water is bonded to nothing but a metal and its own
+    hydrogens - of those a file lists after its other atoms, the ones
+    nearer to it than to any other atom - and two atoms of different alternate locations are not
+    bonded, but for one residue's link to the next in its chain;
+  - REMARK 465's residues not located and SEQRES's sequences, for whether a
+    chain's first and last residue with atoms are its ends
+    (docs/WORKSPACE.md, *A protein's hydrogens*): marked on the residue
+    (`BioResidue` `unseen` where the chain goes on, `tip` where it does
+    not, neither where the entry does not say), and not kept otherwise;
   - HEADER's ID code and TITLE, kept for later;
   - HELIX and SHEET records (Secondary Structure Section, since
     2026-10-10), every field kept, and with them each atom's name and
@@ -2192,7 +2293,7 @@ As step 7 was built - decided with the maintainer on 2026-10-06:
   entry in about 0.2 s, its bonds found cube by cube
   (`bondsByDistance`).
 - **What is read can grow.** Each record read has a handler of its own;
-  every other record is counted by name. Reading one more - SEQRES, LINK
+  every other record is counted by name. Reading one more - LINK
   and SSBOND - is a handler more, and what the atoms already keep is there
   for it.
 - **What is written** (Export, molecules in 3D only): HETATM records, each

@@ -7,6 +7,7 @@
  */
 import type { EditorState } from "./store/types";
 import type { MenuTarget } from "./PartMenu";
+import { orbitalsWith } from "./utils/orbitals";
 
 export function deleteFromMenu(st: EditorState, menu: MenuTarget, deletePart: (kind: MenuTarget["kind"], id: number) => void): void {
   if (menu.kind === "arrow" && menu.id != null) st.removeArrow(menu.id);
@@ -22,7 +23,8 @@ export function deleteFromMenu(st: EditorState, menu: MenuTarget, deletePart: (k
   else if (menu.kind === "step" && menu.id != null) st.removeStep(menu.id);
   else if (menu.kind === "wire" && menu.id != null) st.removeWire(menu.id);
   else if (menu.kind === "plus" && menu.id != null) st.removePlus(menu.id);
-  else if (menu.kind === "push" && menu.id != null) st.removePush(menu.id);
+  // (an orbital, with those selected with it: utils/orbitals `orbitalsWith`)
+  else if (menu.kind === "push" && menu.id != null) st.removePush(menu.id, ...orbitalsWith(st.relations, st.selPushes, menu.id).filter((id) => id !== menu.id));
   else if (menu.kind === "measure3d" && menu.id != null && menu.measure != null) st.removeMeasure3d(menu.id, menu.measure);
   // (a conversation and what was said with it, as the key on its tab - not while it talks: store `removeConversation`)
   else if (menu.kind === "conversation" && menu.id != null) st.removeConversation(menu.id);

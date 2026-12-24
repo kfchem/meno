@@ -153,6 +153,21 @@ describe("a group of a Haworth ring dragged round its ring atom", () => {
     expect(Math.hypot(to.x - c1.x, to.y - c1.y)).toBeCloseTo(Math.hypot(down.place.x - c1.x, down.place.y - c1.y), 6);
     expect(same(angle(c1, movedTo(drop(m, 50, toward(c1, 135)))), 90)).toBe(true);
   });
+
+  it("goes from up to down and from down to up at every atom, every other place of the ring held", () => {
+    for (const size of [5, 6] as const) {
+      const h = haworthDrawing({ at: { x: 0, y: 0 }, size, firstId: 1, firstBondId: 1 });
+      const places = h.atoms.flatMap((a, k) => seenPlaces(h, k).map((p) => ({ on: a, deg: angle(a, p.place), length: Math.hypot(p.place.x - a.x, p.place.y - a.y) })));
+      for (const [i, from] of places.entries()) {
+        const j = places.findIndex((p, n) => n !== i && p.on === from.on);
+        if (j < 0) continue;
+        const m = withGroups(h, places.filter((_, n) => n !== i && n !== j).concat(from).map((p) => ({ ...p, on: p.on.id })));
+        const moving = m.atoms[m.atoms.length - 1].id;
+        const to = movedTo(drop(m, moving, toward(from.on, places[j].deg, places[j].length)));
+        expect(same(angle(from.on, to), places[j].deg), `${size}-ring, place ${i}`).toBe(true);
+      }
+    }
+  });
 });
 
 describe("a group of a Newman pair off every spoke of its atom's set", () => {
@@ -170,5 +185,13 @@ describe("a group of a Newman pair off every spoke of its atom's set", () => {
     // (toward 100, where 90 is held: the nearest free one, 210 or 330 - never 90)
     const near = angle(centre, movedTo(drop(front, 51, toward(centre, 100))));
     expect(same(near, 210) || same(near, 330)).toBe(true);
+  });
+
+  it("rests at a free spoke of an eclipsed pair too, the back's group beside it 12 degrees on", () => {
+    const m = withGroups(pair, [{ on: 1, deg: 90 }, { on: 1, deg: 60 }, { on: 2, deg: 102 }, { on: 2, deg: 222 }, { on: 2, deg: 342 }]);
+    expect(same(angle(centre, movedTo(drop(m, 51, toward(centre, 205)))), 210)).toBe(true);
+    // (not onto an atom drawn by hand on it)
+    const held = { ...m, atoms: [...m.atoms, { id: 90, el: "N", r: 0.9, ...toward(centre, 210, L) }] } as Model;
+    expect(drop(held, 51, toward(centre, 205))).toEqual({ stay: true });
   });
 });

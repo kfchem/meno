@@ -1,6 +1,6 @@
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { writeRxnfile, type WriterModel } from "../../../../lib/chem/molWriter";
-import { arrowEnds, reactionMeant, reactionRoles } from "../../../../lib/chem/reactionScheme";
+import { arrowEnds, betweenStructures, reactionMeant, reactionRoles } from "../../../../lib/chem/reactionScheme";
 import type { Drawn } from "../store/types";
 import { mapMarks, mapStanding } from "./atomMap";
 import { forFlatReaders } from "./drawing";
@@ -13,10 +13,11 @@ const NEAR_BONDS = 5;
  * The drawing's arrows that show a reaction: those with a structure drawn
  * before their tail or past their point, near it - a reactant or a product
  * - whatever their kind, an RXN file holding none (`notOneReaction` says
- * which of them are no reaction's). An arrow alone, on a slide, shows none.
+ * which of them are no reaction's). An arrow alone, on a slide, shows none,
+ * nor does a dipole arrow by a molecule (`betweenStructures`).
  */
 export function reactionArrows(drawn: Drawn): NonNullable<Drawn["arrows"]> {
-  const arrows = drawn.arrows ?? [];
+  const arrows = (drawn.arrows ?? []).filter(betweenStructures);
   if (!arrows.length || !drawn.atoms.length) return [];
   const near = NEAR_BONDS * NOMINAL_BOND_LENGTH;
   return arrows.filter((a) => {

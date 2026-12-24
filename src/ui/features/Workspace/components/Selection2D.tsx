@@ -11,8 +11,9 @@ import { sheetMiddle, sheetOfText } from "../utils/textSheets";
 import { pdfBounds, pointOf } from "../../../../lib/pdf/layout";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { DOUBLE_CLICK_MS, FREE_MS, MOV_PX } from "../constants";
-import { addsToSelection } from "../../../../lib/doc/shortcuts";
+import { addsToSelection, asksForMenu, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { pressOnEmpty } from "../utils/clickCount";
+import { wordsUnderWay } from "../store/gesture";
 import { arrowsIn, atomsTaken, cyclesIn, inBox, inLasso, molecules3dIn, turnStops, turned, wordsIn } from "../utils/selection";
 import { turnBegun, turnCancelled, turnDropped, turnFrame, turnFreed, turnMoved } from "../utils/turnGesture";
 import { flowIn } from "../workflow/parts";
@@ -42,9 +43,10 @@ import { labelReach } from "../workflow/selectionSet";
 import { HANDLE_PX, handleOf, selectionExtent, type Extent } from "./selectionExtent";
 import { keptBeside, seenBox } from "./keepInView";
 import { conversationsIn } from "../conversation/selected";
-import { pushesIn, pushesShown } from "../utils/pushesShown";
+import { orbitalsIn, orbitalsShown, pushesIn, pushesShown } from "../utils/pushesShown";
 import { marksIn, marksShown } from "../utils/markPlaces";
 import { wiresIn } from "../workflow/parts";
+import { freeSelected, orbitalTurned } from "../utils/orbitals";
 
 /** Nothing selected, where it is drawn. */
 const NO_MODEL: Model = { atoms: [], bonds: [] };
@@ -207,9 +209,9 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
         // (and conversations, by their cards' middles - a step's card is taken by its own: conversation/selected)
         s.selectConversations(conversationsIn(s.conversations, kind, points), add);
         // (and the arrows on the atoms - electron-pushing arrows, arrows between atoms - whose two ends and the top of whose bend it
-        //  holds; a workflow's wires both of whose ends it takes, of the selection's sets and steps; and charges, R and S, E and Z, by
+        //  holds - and orbitals, by the middles of their lobes; a workflow's wires both of whose ends it takes, of the selection's sets and steps; and charges, R and S, E and Z, by
         //  their middles: docs/EDITOR-2D.md, *Selecting*)
-        s.selectPushes(pushesIn(pushesShown(store), kind, points), add);
+        s.selectPushes([...pushesIn(pushesShown(store), kind, points), ...orbitalsIn(orbitalsShown(store), kind, points)], add);
         s.selectWires(wiresIn(s, store.getState().selFlow), add);
         s.selectMarks(marksIn(marksShown(store).values(), kind, points), add);
         s.setSel({ atoms, bonds }, taken.length ? taken[taken.length - 1] : s.selAnchor);
@@ -222,7 +224,8 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
     };
 
     const onDown = (e: PointerEvent) => {
-      if (e.button !== 0 || e.target !== gl.domElement) return;
+      // (a right press, and on a Mac a Ctrl-press, the system's right-click, is the menu's, or the view's to move: no box, no click)
+      if (e.button !== 0 || asksForMenu(e, IS_MAC) || e.target !== gl.domElement) return;
       const st = store.getState();
       // (on an arrow - a reaction arrow, or an electron-pushing one, on its line or its middle - a "+", words, a workflow's wire, a PDF, a picture, a text's sheet, a measurement's value, a slide's edge
       //  or a catalytic cycle's line: theirs)
@@ -241,7 +244,10 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
         st.hoveredSlide != null ||
         st.hoveredShape != null ||
         st.hoveredInk != null;
-      if (st.hovered.atomId != null || st.hovered.bondId != null || st.hovered3d || onMark || st.labelEdit.active || st.extend.active || st.captionEdit) return;
+      if (st.hovered.atomId != null || st.hovered.bondId != null || st.hovered3d || onMark || st.extend.active) return;
+      // (a label or words being written, the press beside them: they are kept as it comes down, and a drag moves the view - with Ctrl (⌘)
+      //  a box, as ever)
+      if (wordsUnderWay(st) && !addsToSelection(e)) return;
       // (nor on the 3D button: its press)
       if (onMake3dButton(store, toWorld(e.clientX, e.clientY))) return;
       const add = addsToSelection(e);
@@ -392,6 +398,9 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
     // (shapes likewise - a line's or an arrow's ends carried round with it)
     const shapes = st.shapes.filter((s) => st.selShapes.has(s.id));
     const shapesAt = (angle: number) => shapes.map((s) => shapePlace(turnedShape(s, about, angle), { x: 0, y: 0 }));
+    // (orbitals free on the page carried round by their middles, each pointing as far round)
+    const orbitals = freeSelected(st);
+    const orbitalsAt = (angle: number) => orbitals.map((r) => orbitalTurned(r, about, angle));
     const inks = st.inks.filter((k) => st.selInks.has(k.id));
     const inksAt = (angle: number) => inks.map((k) => ({ id: k.id, strokes: k.strokes.map((s) => strokeTurned(s, about, angle)) }));
     // (catalytic cycles carried round by their middles, their arrows in and out joining them as far round)
@@ -422,7 +431,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
       // (molecules with the drawing: carried round in its plane, and turned with it)
       const drawing = drawingAt(angle);
       const marks =
-        pics.length || drawing.marks || sheets.length || pdfs.length || slides.length || shapes.length || inks.length || cycles.length
+        pics.length || drawing.marks || sheets.length || pdfs.length || slides.length || shapes.length || orbitals.length || inks.length || cycles.length
           ? {
               ...drawing.marks,
               ...(pics.length ? { pictures: picturesAt(angle) } : {}),
@@ -430,6 +439,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
               ...(pdfs.length ? { pdfs: turned(pdfs, about, angle) } : {}),
               ...(slides.length ? { slides: turned(slides, about, angle) } : {}),
               ...(shapes.length ? { shapes: shapesAt(angle) } : {}),
+              ...(orbitals.length ? { orbitals: orbitalsAt(angle) } : {}),
               ...(inks.length ? { inks: inksAt(angle) } : {}),
               ...(cycles.length ? { cycles: cyclesAt(angle) } : {}),
             }
@@ -736,7 +746,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
           }}
           onPointerOut={() => askTurn(false)}
           onPointerDown={(e) => {
-            if ((e.nativeEvent?.button ?? 0) !== 0) return;
+            if ((e.nativeEvent?.button ?? 0) !== 0 || (e.nativeEvent && asksForMenu(e.nativeEvent, IS_MAC))) return;
             if (!handleAt) return;
             e.stopPropagation();
             holdTurning();

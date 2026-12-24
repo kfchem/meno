@@ -109,6 +109,26 @@ describe("a drawn reaction, saved as an RXN file", () => {
     expect(readRxnfile(reactionFileText({ ...drawn, arrows: [{ ...arrow, heads: undefined }] })).reactants.length).toBeGreaterThan(0);
   });
 
+  it("passes over a dipole arrow by a molecule: the reaction is written as without it, and one alone is no reaction", () => {
+    const { drawn } = opened(sample);
+    const [arrow] = drawn.arrows!;
+    const dipole = { ...arrow, id: 9, x: arrow.x, y: arrow.y + 6, length: 1.5, kind: "dipole" as const };
+    const both = readRxnfile(reactionFileText({ ...drawn, arrows: [arrow, dipole] }));
+    expect(both).toEqual(readRxnfile(reactionFileText(drawn)));
+    expect(both.reactants.length).toBe(2);
+    expect(reactionForSmiles({ ...drawn, arrows: [arrow, dipole] })).toEqual({ smiles: "CC(=O)O.OCC>>CC(=O)OCC.O" });
+    // (by a molecule, with no reaction drawn: its structures' SMILES, as with no arrow at all)
+    expect(reactionForSmiles({ ...drawn, arrows: [dipole] })).toBeNull();
+    expect(notOneReaction({ ...drawn, arrows: [dipole] })).toBe(notOneReaction({ ...drawn, arrows: [] }));
+  });
+
+  it("writes an equilibrium the same whichever of its lines is the longer", () => {
+    const { drawn } = opened(sample);
+    const written = (longer?: "forward" | "backward") => readRxnfile(reactionFileText({ ...drawn, arrows: [{ ...drawn.arrows![0], kind: "equilibrium", longer }] }));
+    expect(written("forward")).toEqual(written());
+    expect(written("backward")).toEqual(written());
+  });
+
   it("says why where the drawing is not one reaction", () => {
     const { drawn } = opened(sample);
     expect(notOneReaction(drawn)).toBeNull();

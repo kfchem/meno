@@ -10,7 +10,7 @@
  * (lib/chem/reactionScheme `reactionMeant`).
  */
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { arrowEnds, reactionMeant, reactionRoles, wordsLine } from "../../../../lib/chem/reactionScheme";
+import { arrowEnds, betweenStructures, reactionMeant, reactionRoles, wordsLine } from "../../../../lib/chem/reactionScheme";
 import type { Property } from "../../../../lib/entry";
 import { reactionOf } from "../chem/atomMap";
 import type { Arrow, DrawnRecord, Model, Plus, WorkflowSet } from "../store/types";
@@ -71,8 +71,8 @@ function refusedSaid(arrow: Pick<Arrow, "kind" | "heads">, n: number): string {
 
 /**
  * What a set's drawn reaction gives each of its `structures` (each its atoms'
- * ids, in the set's order), where `frame` holds an arrow: none where it holds
- * none - the set as it always was, nothing added, nothing said.
+ * ids, in the set's order), where `frame` holds an arrow between structures: none where it holds
+ * none, or a dipole arrow alone - the set as it always was, nothing added, nothing said.
  * - an arrow that means a reaction (`reactionMeant`; an equilibrium as drawn)
  *   has its reactants and products as the page's Atom map takes them
  *   (`reactionOf`, only of the set's structures), and the reagents alongside
@@ -84,7 +84,7 @@ function refusedSaid(arrow: Pick<Arrow, "kind" | "heads">, n: number): string {
  *   count line counts one.
  */
 export function schemeRoles(page: SchemePage, frame: Frame, structures: readonly (readonly number[])[]): SchemeRead | null {
-  const arrows = (page.arrows ?? []).filter((a) => inside(frame, a)).sort(readingOrder);
+  const arrows = (page.arrows ?? []).filter((a) => betweenStructures(a) && inside(frame, a)).sort(readingOrder);
   if (!arrows.length) return null;
   const mine = new Set(structures.flat());
   // (the set's structures alone: a structure outside the frame is no part of its reaction)

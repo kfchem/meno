@@ -1,5 +1,5 @@
 import type { Model } from "../store/types";
-import { mergeTarget } from "./dropMerge";
+import { mergeTarget, PLACE_CLEAR } from "./dropMerge";
 import { computeMoveSnap, onAnotherAtom, snapAngleAbout } from "./moveSnap";
 import { bondLengthFrom } from "./magnified";
 import { projectionDrop } from "../projections/extend";
@@ -19,6 +19,12 @@ export type DropOutcome =
   | { junction: { id: number; x: number; y: number; z?: number }[] }
   | { refused: string }
   | { stay: true };
+
+/**
+ * Whether the place `to` of a projection is taken for the group `movingId`: an atom stands on it (`PLACE_CLEAR`; `L`, its structure's
+ * bond as shown). The places are the drawing's own, reached however near its ring's atoms and the places beside them.
+ */
+export const placeTaken = (model: Model, movingId: number, to: Point, L: number): boolean => onAnotherAtom(model, movingId, to, L, PLACE_CLEAR);
 
 /**
  * What the button's release does to an atom dragged, the pointer at
@@ -43,7 +49,7 @@ export function dropOutcome(model: Model, movingId: number, pointer: Point, grab
     return change ? ("moves" in change ? { junction: change.moves } : change) : { stay: true };
   }
   if (place?.swap) return { swap: [...place.swap].map(([id, p]) => ({ id, x: p.x, y: p.y })) };
-  if (place) return onAnotherAtom(model, movingId, place.to, L) ? { stay: true } : { move: place.to };
+  if (place) return placeTaken(model, movingId, place.to, L) ? { stay: true } : { move: place.to };
   const onto = mergeTarget(model, movingId, pointer);
   if (onto != null) return { merge: onto };
   const nbrs: number[] = [];

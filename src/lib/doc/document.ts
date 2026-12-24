@@ -177,6 +177,8 @@ export interface DocumentStore<T> {
    * is taken back.
    */
   takeBackTo(depth: number, state: T): boolean;
+  /** The key of the gesture the step on top is (`EditMeta.coalesceKey`): undefined where it is none's. */
+  gestureOnTop(): string | undefined;
   /**
    * An edit that may turn out never to have been - a choice taken for a save that may yet not be written: one step, as `edit` makes it.
    * What it gives takes that step out of the history, wherever it is by then, as if it had never been. What was done since stays, each
@@ -507,6 +509,8 @@ export function createDocument<T>(
       notify();
       return true;
     },
+
+    gestureOnTop: () => (past.length ? present.coalesceKey : undefined),
 
     trial(label, updater, without) {
       unmoved();

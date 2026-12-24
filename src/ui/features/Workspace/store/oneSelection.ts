@@ -12,7 +12,13 @@ import type { EditorState } from "./types";
  * lets go of everything else, and anything else selected lets go of it.
  */
 
-/** Each kind selected besides the atoms and bonds selected in 3D, with nothing of it selected. */
+/** The state's fields that say what is selected, by their names: `sel` and each `sel...` that is no action; and a PDF's words and box. */
+type Field = { [K in keyof EditorState]-?: K extends `sel${string}` ? (EditorState[K] extends (...given: never[]) => unknown ? never : K) : never }[keyof EditorState] | "pdfSel" | "pdfBox";
+
+/**
+ * Each kind selected besides the atoms and bonds selected in 3D, with nothing of it selected: every one, or the type check fails - a
+ * kind that `EditorState` gets has to be named here (the anchor is no kind: it goes with `sel`).
+ */
 const NONE = {
   sel: () => ({ atoms: new Set<number>(), bonds: new Set<number>() }),
   sel3d: () => new Set<number>(),
@@ -33,8 +39,10 @@ const NONE = {
   selConversations: () => new Set<number>(),
   selPushes: () => new Set<number>(),
   selMarks: () => new Set<string>(),
-} as const;
+} as const satisfies { [K in Exclude<Field, "selAnchor">]: () => EditorState[K] };
 type Other = keyof typeof NONE;
+/** A kind of selection, by the state's field that holds it. */
+export type SelectionKind = Other | "chosen3d";
 const OTHERS = Object.keys(NONE) as Other[];
 type Held = Pick<EditorState, Other | "chosen3d">;
 
@@ -104,6 +112,16 @@ export function oneSelection(make: StateCreator<EditorState>): StateCreator<Edit
     api.setState = setOne as typeof set;
     return make(setOne as typeof set, get, api);
   };
+}
+
+/**
+ * The page `st` with nothing on it selected, of any kind, and nothing under the pointer: what is taken of the page for somebody else
+ * than the person at it - a conversation (conversation/oneThing), a print frame (presenting/printPage) - begins from it, so that what
+ * the person has selected is no part of the answer. A page of its own: `st` and its selection stay as they are.
+ */
+export function withNothingSelected(st: EditorState): EditorState {
+  const none = Object.fromEntries(OTHERS.map((k) => [k, NONE[k]()])) as Pick<EditorState, Other>;
+  return { ...st, ...none, selAnchor: null, chosen3d: null, hovered: { atomId: null, bondId: null }, hovered3d: null };
 }
 
 /** The page's selection as it stands, every kind of it: to be put back as it was (`setState`). */

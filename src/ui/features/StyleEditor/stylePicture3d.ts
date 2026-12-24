@@ -7,8 +7,7 @@
  */
 import { useEffect, useState } from "react";
 import type { MoleculeLook, Style3D } from "../../../lib/chem/style3d";
-import type * as THREE from "three";
-import { pictureRenderer, rendered3d } from "../Workspace/render3d";
+import { rendered3d } from "../Workspace/render3d";
 import { WORLD_PER_ANGSTROM } from "../Workspace/utils/molecule3d";
 import { SAMPLE_3D, SAMPLE_TURN } from "./sample3d";
 
@@ -22,8 +21,6 @@ const KEPT_MOST = 64;
 const kept = new Map<string, string>();
 const waiting = new Map<string, { draw: () => string | null; heard: Set<(url: string | null) => void> }>();
 let drawing = false;
-// (one renderer for all of them, kept: a context made for each would take the live previews' away)
-let renderer: THREE.WebGLRenderer | null = null;
 
 /** The key a style's picture is kept under: everything it is drawn from. */
 function keyOf(look: MoleculeLook, scene: Style3D): string {
@@ -69,12 +66,7 @@ export function useStylePicture3d(look: MoleculeLook, scene: Style3D): string | 
     const w = waiting.get(key) ?? {
       draw: () => {
         const style: Style3D = { ...scene, primary: look, secondary: look };
-        try {
-          renderer ??= pictureRenderer();
-        } catch {
-          return null;
-        }
-        const drawn = rendered3d([{ ...SAMPLE_3D, turn: SAMPLE_TURN }], style, PICTURE_PX / (SAMPLE_ACROSS * WORLD_PER_ANGSTROM), undefined, undefined, 1, renderer);
+        const drawn = rendered3d([{ ...SAMPLE_3D, turn: SAMPLE_TURN }], style, PICTURE_PX / (SAMPLE_ACROSS * WORLD_PER_ANGSTROM), undefined, undefined, 1);
         return drawn ? drawn.canvas.toDataURL("image/png") : null;
       },
       heard: new Set<(u: string | null) => void>(),
