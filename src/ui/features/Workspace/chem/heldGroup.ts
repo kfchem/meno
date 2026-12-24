@@ -295,9 +295,6 @@ function redrawn(before: Model, after: Model): Redrawn[] {
   return [...parts.values()].map((p) => ({ ...p, ids }));
 }
 
-/** What an act makes of the double bonds of a structure whose held groups are drawn out: its atoms where the act puts them (`heldSaying`). */
-type Doubles = (drawn: Model, groups: ReadonlyMap<number, DrawnOut>) => Model;
-
 /** What a structure is to say after an act, by what it said before it, its held groups drawn out (`from`). */
 type Wanted = (said: Said, from: HeldDrawnOut) => Said;
 
@@ -393,14 +390,31 @@ export function heldSaysMore(before: Model, after: Model): boolean {
  * it said: nothing on the page shows where such a group lies, so nothing would tell that it says another. A group is turned over about its
  * bond out - a double one whose other end lies the other way round now; a centre the label is bonded by has its wedges exchanged, or, where
  * the wedge on the bond out that stated it was laid elsewhere, one on a bond within the group. A group none of these gives back is left as
- * it is (`heldSaysOther`). Of an act that turns atoms over: `doubles`, the E or Z it makes, carrying atoms across a double bond as drawn
- * atoms are carried; `whole`, the atoms it turned over, their groups with them - a structure all of whose atoms these are says what it said.
+ * it is (`heldSaysOther`).
  */
-export function heldSaying<M extends Model>(before: Model, after: M, doubles?: Doubles, whole?: ReadonlySet<number>): M {
+export function heldSaying<M extends Model>(before: Model, after: M): M {
   const groups = new Map<number, AbbreviationStructure>();
   const outer = new Map<number, WedgeChange>();
-  const wanted: Wanted | undefined = doubles && ((said, from) => ({ ...said, doubles: stereoOf(doubles(from.model, from.groups)).doubles }));
-  for (const part of redrawn(before, after)) if (!whole || part.was.atoms.some((a) => !whole.has(a.id))) heldPut(part, groups, outer, wanted && { wanted });
+  for (const part of redrawn(before, after)) heldPut(part, groups, outer);
+  return withGroupsPut(after, groups, outer);
+}
+
+/** Some atoms of the page turned over, their groups with them, left to right (`vertical`) or top to bottom. */
+type Over = { atoms: ReadonlySet<number>; axis: "vertical" | "horizontal" };
+
+/**
+ * `after` - `before` with the atoms `over` turned over - with each held group saying what it is to: its centres and axes what they said, as
+ * the turn keeps those drawn; a double bond the other, where the page shows an odd number of its ends changing sides, as after any move
+ * (`sightOf`). So turned over once more it says again what it said. A structure turned over whole says what it said as it is. Null where a
+ * group can say it in no place.
+ */
+export function heldTurnedSaying<M extends Model>(before: Model, after: M, over: Over): M | null {
+  const groups = new Map<number, AbbreviationStructure>();
+  const outer = new Map<number, WedgeChange>();
+  for (const part of redrawn(before, after)) {
+    if (part.was.atoms.every((a) => over.atoms.has(a.id))) continue;
+    if (!heldPut(part, groups, outer, sightOf(part, over))) return null;
+  }
   return withGroupsPut(after, groups, outer);
 }
 
@@ -456,7 +470,7 @@ type Sight = {
   /** Whether what a drawing says there is to be left unsaid: neither the page tells it nor did the group. */
   silent: (d: Difference) => boolean;
   /** Whether, each atom at `place`, the group of the label `id` leaves what the page no longer tells so that the page and the group tell it again once it does. */
-  keeps: (id: number, place: (p: number) => Point) => boolean;
+  keeps: (id: number, place: (p: number) => Point, waiting?: ReadonlySet<number>) => boolean;
   /** Where an atom of the group of the label `id` may be put to be told on the other side of a line the page has it on. */
   beyond: (id: number) => readonly Beyond[];
   /** Whether the page itself, its labels read as atoms, has an end of a double bond another bond in line with it, or two to one side of it. */
@@ -474,6 +488,9 @@ const NEARER = 0.8;
 
 /** The atoms a group drawn out is left by, one for each bond of its label. */
 const waysOf = (g: DrawnOut): number[] => g.beside.map((_, k) => g.atoms[g.group.attach[k] ?? g.group.attach[0] ?? 0]);
+
+/** How near an atom is to the label it is bonded to where the bond between them shows no side (`sightOf`). */
+const ON_LABEL = 0.05;
 
 /** An atom of a group, and a place for it a little off a line of the page. */
 type Beyond = { atom: number; at: Point };
@@ -504,8 +521,12 @@ const [BEYOND, TOLD_BEYOND] = [[Math.PI / 36, Math.PI / 24], Math.PI / 90] as co
  * what a file says there, until an atom of it is moved off that line and back. The group is laid so that how the page and it go together can
  * be read off it all the while. A centre or an axis beside a label, or where it stands, goes by the page alone in the same way (`followed`):
  * the page has all its bonds.
+ *
+ * Of atoms turned `over`, not moved: an end the group alone tells changes sides where the group is turned over with an atom beside its label
+ * and the double bond goes on as the turn puts it, or where the bond comes to go the other way beside a group that is not turned. A label
+ * turned over by itself shows nothing of it. The centres and the axes say what they said.
  */
-function sightOf(part: Redrawn): Sight {
+function sightOf(part: Redrawn, over?: Over): Sight {
   const from = heldDrawnOut(part.was, part.ids);
   const now = heldDrawnOut(part.now, part.ids);
   const labelOf = new Map([...from.groups].flatMap(([id, g]) => g.atoms.map((a): [number, number] => [a, id])));
@@ -548,6 +569,17 @@ function sightOf(part: Redrawn): Sight {
     const out = within.length === 1 ? near.get(within[0])!.filter((n) => !together(e, n)) : [];
     if (side || out.length !== 1) return side;
     return sideAt((p) => shownAt(page)(p === within[0] ? out[0] : p), e, f, others, within);
+  };
+  /** Which way a turn `over` leaves an end only the group tells, set beside the double bond: -1 to its other side. */
+  const overturned = ({ at: e, to: f, beside }: End): 1 | -1 => {
+    if (!over || beside.length || together(e, f)) return 1;
+    const [own, other] = [labelOf.get(e) ?? e, labelOf.get(f) ?? f];
+    const turned = over.atoms.has(own) && part.was.bonds.some((b) => (b.a === own && over.atoms.has(b.b)) || (b.b === own && over.atoms.has(b.a)));
+    if (turned && over.atoms.has(other)) return -1;
+    const [was, now] = [wasPage, isPage].map((m) => ({ x: m.get(own)!.x - m.get(other)!.x, y: m.get(own)!.y - m.get(other)!.y }));
+    const mirror = !turned ? { x: 1, y: 1 } : over.axis === "vertical" ? { x: -1, y: 1 } : { x: 1, y: -1 };
+    const along = was.x * mirror.x * now.x + was.y * mirror.y * now.y;
+    return (along < 0 ? -1 : 1) * (turned ? -1 : 1) > 0 ? 1 : -1;
   };
   const said = stereoOf(from.model);
   // (what a double bond says told for the first of the other bonds of each end: +1 to one side of it, -1 to either)
@@ -618,19 +650,21 @@ function sightOf(part: Redrawn): Sight {
     const tells = (page: ReadonlyMap<number, Atom>) => shown.reduce<number>((t, e) => t * pageSide(page, e), 1) as Told["page"];
     const was: Told = { said: read ? toldFor(p, q, read) : 0, page: tells(wasPage), bears: null };
     was.bears = bearsAt(ends, wasPage, drawnAt(wasDrawn), was.said);
+    const turned = ends.reduce<number>((t, e) => t * overturned(e), 1);
+    const bears = was.bears && ((was.bears * turned) as 1 | -1);
     const now = tells(isPage);
     const nearly = () => shown.reduce<number>((t, e) => t * (pageSide(isPage, e) || nearSide(shownAt(isPage), e.at, e.to, e.others, e.beside, TOLD) || 1), 1);
     // (in line now: what was said, gone over to the other with each end told that has changed sides - from the page, or from how the group leant)
     const crossed = () => shown.reduce<number>((t, e) => t * (pageSide(isPage, e) * (pageSide(wasPage, e) || leansTo(e, wasPage, drawnAt(wasDrawn))) || 1), 1);
-    const kept = () => (was.said ? was.said * crossed() : was.bears! * nearly());
-    const say = (!was.bears ? (was.page ? 0 : was.said) : now ? was.bears * now : carried(ends, isPage) ? kept() : 0) as Told["said"];
+    const kept = () => (was.said ? was.said * turned * crossed() : bears! * nearly());
+    const say = (!bears ? (was.page ? 0 : was.said * turned) : now ? bears * now : carried(ends, isPage) ? kept() : 0) as Told["said"];
     if (say) doubles.set(key, { refs: [ends[0].others[0], ends[1].others[0]], cis: say > 0 });
     else {
       doubles.delete(key);
       neither.add(key);
       if (!now) for (const e of shown) if (!pageSide(isPage, e)) inLine.push(e);
     }
-    if (was.bears && !now) borne.push({ ends, said: say, bears: was.bears });
+    if (bears && !now) borne.push({ ends, said: say, bears });
   }
   const pageSaid = lazily(() => [stereoOf(part.was), stereoOf(part.now)] as const);
   /** The centres and the axes a page says, their bonds to a label told as bonds to the atom of its group there. */
@@ -719,6 +753,7 @@ function sightOf(part: Redrawn): Sight {
       bears: (c) => handBears(c, wasPage, drawnAt(wasDrawn)),
       none: (c, bears) => flat.set(c, bears),
     });
+    if (over) return (stated = { ...says, doubles });
     const axes = followed(says.axes, pages.map(axesOf), hiddenAxis, (p, q) => p === q, (sense) => (sense === 1 ? -1 : 1));
     return (stated = { ...says, centres, doubles, axes });
   };
@@ -728,15 +763,27 @@ function sightOf(part: Redrawn): Sight {
     if (d.kind === "double") return neither.has(key);
     return !hiddenAxis(key) && !stated?.axes.has(key);
   };
-  const keeps = (id: number, place: (p: number) => Point): boolean => {
+  /** Whether an atom lies on the label it is bonded to, at any label of the structure. */
+  const onLabel = lazily(() => [...now.groups.values()].some((g) => g.beside.some((b) => Math.hypot(b.at.x - g.at.x, b.at.y - g.at.y) < ON_LABEL)));
+  /** How far from its label the atom is that a group's first bond leaves by. */
+  const awayFrom = (g: DrawnOut, place: (p: number) => Point) => Math.hypot(place(waysOf(g)[0]).x - g.at.x, place(waysOf(g)[0]).y - g.at.y);
+  const keeps = (id: number, place: (p: number) => Point, waiting?: ReadonlySet<number>): boolean => {
     if (lost) return false;
     const g = now.groups.get(id)!;
     const mine = new Set(g.atoms);
     if (standing(waysOf(g), place, g.at) !== stands.get(id)) return false;
+    // (with an atom on the label it is bonded to, a group left by one atom only has that atom at its label, or as little off it as
+    //  `besideLine` puts it: a bond of no length shows no side, and a group put away from its label for one would say what the page does not)
+    if (onLabel() && new Set(waysOf(g)).size === 1) {
+      const [lay, lies] = [awayFrom(from.groups.get(id)!, drawnAt(wasDrawn)), awayFrom(g, place)];
+      if (lies > lay + 1e-6 && lies > Math.min(...g.beside.map((b) => Math.hypot(b.at.x - g.at.x, b.at.y - g.at.y))) / 2) return false;
+    }
     const about = ({ at: e, to: f, others }: End) => [e, f, ...others].some((w) => mine.has(w));
     if (inLine.some((e) => about(e) && readAt(place, e.at, e.to, e.others))) return false;
     for (const [c, bears] of flat) if ([c, ...near.get(c)!].some((p) => mine.has(p)) && handBears(c, isPage, place) !== bears) return false;
-    return borne.every(({ ends, said, bears }) => !ends.some(about) || bearsAt(ends, isPage, place, said) === bears);
+    // (an end in line whose own label comes later does not lean yet)
+    const later = (e: End) => waiting?.has(e.at) && !!e.beside.length && !pageSide(isPage, e) && !leansTo(e, isPage, place);
+    return borne.every(({ ends, said, bears }) => !ends.some(about) || ends.some(later) || bearsAt(ends, isPage, place, said) === bears);
   };
   /** The places a little to either side of the line from `u` through `p`, or back along it, that `w` is on: for `w`, or for `p` between the two. */
   const besideLine = (p: number, u: number, w: number, mine: ReadonlySet<number>): Beyond[] => {
@@ -747,7 +794,9 @@ function sightOf(part: Redrawn): Sight {
     const on = px * wx + py * wy > 0 ? 1 : -1;
     return BEYOND.flatMap((by) => [by, -by]).flatMap((by): Beyond[] => {
       if (mine.has(w)) {
-        const t = turnedBy({ x: (px / long) * on * far, y: (py / long) * on * far }, by);
+        // (as far from `p` as it lies: the label may stand at another atom of the group)
+        const own = Math.hypot(isDrawn.get(w)!.x - P.x, isDrawn.get(w)!.y - P.y);
+        const t = turnedBy({ x: (px / long) * on * own, y: (py / long) * on * own }, by);
         return [{ atom: w, at: { x: P.x + t.x, y: P.y + t.y } }];
       }
       if (!mine.has(p)) return [];
@@ -860,9 +909,12 @@ function heldPut(part: Redrawn, groups: Map<number, AbbreviationStructure>, oute
       new Map(all.flatMap(([id, t]) => now.groups.get(id)!.atoms.map((a): [number, Placed] => [a, t.to.get(a)!]))),
       new Map(all.flatMap(([, t]) => [...t.changes])),
     );
-  for (const turn of inTurns(now)) {
+  const turns = inTurns(now, !!sight?.keeps);
+  for (const [k, turn] of turns.entries()) {
+    // (the atoms of the labels whose turn is still to come: of a move, a double bond one of them has unclear is not asked of those before it)
+    const waiting = new Set(sight?.keeps ? turns.slice(k + 1).flatMap((ids) => [...ids].flatMap((id) => now.groups.get(id)!.atoms)) : []);
     const rest = settled.size ? new Map<number, Placed>(drawn([...settled]).atoms.map((a) => [a.id, a])) : lies;
-    const keeps = (id: number) => sight?.keeps && ((to: ReadonlyMap<number, Placed>) => sight.keeps!(id, (p) => to.get(p) ?? rest.get(p)!));
+    const keeps = (id: number) => sight?.keeps && ((to: ReadonlyMap<number, Placed>) => sight.keeps!(id, (p) => to.get(p) ?? rest.get(p)!, waiting));
     const trying = new Map([...turn].map((id) => [id, waysTried(now, now.groups.get(id)!, from.groups.get(id)!, lies, keeps(id), sight?.beyond?.(id))] as const));
     const at = new Map<number, Tried>();
     const told = (id: number, step: IteratorResult<Tried, Tried | null>) => {
@@ -875,10 +927,11 @@ function heldPut(part: Redrawn, groups: Map<number, AbbreviationStructure>, oute
     for (const [id, ways] of [...trying]) told(id, ways.next());
     while (trying.size) {
       const it = drawn([...settled, ...at]);
-      const left = differs(it);
       const unread = unclear(it);
+      const later = new Set(unread.filter((p) => waiting.has(p)));
+      const left = differs(it).filter((d) => !(d.kind === "double" && d.at.some((p) => later.has(p))));
       for (const [id, ways] of [...trying])
-        told(id, ways.next({ it, left: left.length ? those(left, about.get(id)!) : left, poor: unread.some((p) => about.get(id)!.has(p)) || onBeside(at.get(id)!.to, now.groups.get(id)!) }));
+        told(id, ways.next({ it, left: left.length ? those(left, about.get(id)!) : left, poor: unread.some((p) => !later.has(p) && about.get(id)!.has(p)) || onBeside(at.get(id)!.to, now.groups.get(id)!) }));
     }
   }
   wedgesOfNone(drawn([...settled]), from, now, settled);
@@ -926,15 +979,23 @@ function wedgesOfNone(m: Model, from: HeldDrawnOut, now: HeldDrawnOut, settled: 
   }
 }
 
-/** The labels of a structure, their groups drawn out in it, in as few turns as leave no two bonded to each other in one. */
-function inTurns({ model, groups }: HeldDrawnOut): Set<number>[] {
+/**
+ * The labels of a structure, their groups drawn out in it, in as few turns as leave no two bonded to each other in one - nor, of a move
+ * (`moved`), two at one double bond or at one centre: how what is said of it goes with the page hangs on both.
+ */
+function inTurns({ model, groups }: HeldDrawnOut, moved: boolean): Set<number>[] {
   const labelOf = new Map([...groups].flatMap(([id, g]) => g.atoms.map((a): [number, number] => [a, id])));
   const beside = new Map<number, Set<number>>([...groups.keys()].map((id) => [id, new Set()]));
+  const apart = (atoms: readonly number[]) => {
+    const labels = new Set(atoms.flatMap((a) => labelOf.get(a) ?? []));
+    for (const p of labels) for (const q of labels) if (p !== q) beside.get(p)!.add(q);
+  };
+  const near = moved && groups.size > 1 ? bondsAt(model, new Set(model.atoms.map((a) => a.id))) : undefined;
+  const round = (p: number) => near!.get(p)!.flatMap((b) => [b.a, b.b]);
   for (const b of model.bonds) {
-    const [p, q] = [labelOf.get(b.a), labelOf.get(b.b)];
-    if (p == null || q == null || p === q) continue;
-    beside.get(p)!.add(q);
-    beside.get(q)!.add(p);
+    apart([b.a, b.b]);
+    if (near && b.order === 2) apart([...round(b.a), ...round(b.b)]);
+    if (near && b.narrow != null && (b.stereo === "up" || b.stereo === "down")) apart(round(b.narrow));
   }
   const turns: Set<number>[] = [];
   for (const id of groups.keys()) {

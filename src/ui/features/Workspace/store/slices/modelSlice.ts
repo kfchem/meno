@@ -27,7 +27,7 @@ import type { DocumentStore } from "../../../../../lib/doc";
 import * as ops from "../../document";
 import { removeConversations } from "../../conversation/ops";
 import { depthStored, recognisedDepthOf } from "../../chem/depthHeld";
-import { heldDrawnOut, heldSaying, heldTurnedOver, labelsTurnedWhole } from "../../chem/heldGroup";
+import { heldDrawnOut, heldSaying, heldTurnedOver, heldTurnedSaying, labelsTurnedWhole } from "../../chem/heldGroup";
 import { renumbering } from "../../chem/atomMap";
 import { crossingsApart, whileMoving } from "../../chem/crossings";
 import { useReadings } from "../../../../../lib/calc/readings";
@@ -196,19 +196,15 @@ function turnOverIn(doc: DocumentStore<WorkspaceDocument>, st: EditorState, turn
   const turned = (d: WorkspaceDocument) => {
     const laid = ops.placeAtoms(ops.withHeldGroups(depthStored(d, depths), groups), places, over.bonds);
     // (a group whose label is turned over without all its neighbours, or they without it: its centres say what they said, as `keepingCentres`
-    //  keeps those drawn, and a double bond what it says where the group is drawn and turned over so - a label turned over by itself shows
-    //  nothing of it, and changes nothing)
-    const together = new Set(d.model.bonds.flatMap((b) => (turning.has(b.a) && turning.has(b.b) ? [b.a, b.b] : [])));
-    const asDrawn = (m: Model, held: ReadonlyMap<number, { atoms: readonly number[] }>) => {
-      const own = new Set([...held].flatMap(([id, g]) => (turning.has(id) && !together.has(id) ? g.atoms : [])));
-      const theirs = new Set([...held].flatMap(([id, g]) => (turning.has(id) ? g.atoms : [])));
-      const carried = new Set(m.atoms.flatMap((a) => ((turning.has(a.id) || theirs.has(a.id)) && !own.has(a.id) ? [a.id] : [])));
-      const to = new Map(turnedOver(m, carried, axis, mid).atoms.map((p) => [p.id, p]));
-      return { ...m, atoms: m.atoms.map((a) => ({ ...a, ...to.get(a.id) })) };
-    };
-    return { ...laid, model: heldSaying(d.model, laid.model, asDrawn, turning) };
+    //  keeps those drawn, and a double bond what the page shows of it)
+    const said = heldTurnedSaying(d.model, laid.model, { atoms: turning, axis });
+    return said && { ...laid, model: said };
   };
-  doc.edit("turn over", (d) => ops.turnOrbitalsOver(ops.turnPushesOver(ops.placeMarks(turned(d), { markAts, ...scheme, ...turnedOverRest(st, axis, mid) }), turning), d, turning, axis));
+  // (where no place of a group can say it, nothing is turned over, as nothing is moved: `heldAsMoved`)
+  doc.edit("turn over", (d) => {
+    const to = turned(d);
+    return !to ? d : ops.turnOrbitalsOver(ops.turnPushesOver(ops.placeMarks(to, { markAts, ...scheme, ...turnedOverRest(st, axis, mid) }), turning), d, turning, axis);
+  });
 }
 
 export const createModelSlice = (
