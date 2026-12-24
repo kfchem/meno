@@ -53,6 +53,8 @@ describe("what a tool call did, as the exchange says it", () => {
     expect(set({ id: "caption:4", text: "LDA, THF" })).toBe("Wrote the words anew: LDA, THF");
     expect(callSaid({ tool: "put", args: { what: "arrow between atoms", from: "atom:3", to: "atom:7" } })).toBe("Drew an arrow between atoms");
     expect(callSaid({ tool: "put", args: { what: "electron arrow", from: "bond:5", to: "atom:3", head: "fishhook" } })).toBe("Drew an electron arrow, a fishhook");
+    expect(callSaid({ tool: "put", args: { what: "orbital", orbital: "p", on: "atom:3" } })).toBe("Drew a p orbital");
+    expect(callSaid({ tool: "put", args: { what: "orbital", orbital: "sp3", at: { x: 1, y: 2 } } })).toBe("Drew an sp3 orbital");
     expect(callSaid({ tool: "put", args: { what: "words", text: "attack", at: { x: 1, y: 2 } } })).toBe("Wrote words: attack");
     expect(callSaid({ tool: "change", args: { command: "number", id: "arrow:2" } })).toBe("Numbered the compounds");
     expect(callSaid({ tool: "change", args: { command: "rewrite", id: "structure:1", smiles: "[CH3:1][CH2:2][O:3]C(C)=O" } })).toBe("Rewrote a structure");
@@ -74,7 +76,7 @@ describe("what a tool call did, as the exchange says it", () => {
       ["search", { smiles: "C", how: "same" }],
       ["look", { names: true }],
       ["ask", { id: "structure:3", question: "Which?" }],
-      ...["structure", "arrow", "plus", "text", "step", "wire", "arrow between atoms", "electron arrow", "words"].map((what): [string, Record<string, unknown>] => ["put", { what, id: "step:3" }]),
+      ...["structure", "arrow", "plus", "text", "step", "wire", "arrow between atoms", "electron arrow", "orbital", "words"].map((what): [string, Record<string, unknown>] => ["put", { what, id: "step:3" }]),
       ["change", { command: "set", id: "step:3", order: "double" }],
       ["change", { command: "delete", ids: ["step:3", "atom:3"] }],
       ["change", { command: "move", ids: ["step:3"], by: { x: 1, y: 0 } }],
@@ -108,11 +110,14 @@ describe("the exchange's rows", () => {
     expect(both((page) => callLine({ tool: "read", args: { id: "structure:27", as: "molfile" } }, undefined, page))).toEqual(["Read a structure in the frame as a molfile", "Read a structure on the page as a molfile"]);
     expect(both((page) => callLine({ tool: "look", args: { names: true } }, undefined, page))).toEqual(["Looked at the frame, each atom named", "Looked at the page, each atom named"]);
     expect(both((page) => callLine({ tool: "look", args: { id: "arrow:2" } }, undefined, page))).toEqual(["Looked at an arrow in the frame", "Looked at an arrow on the page"]);
+    // (an orbital, which its answer tells from an arrow)
+    const orbital = { by: "tool" as const, tool: "read", ok: true, answer: { kind: "orbital" }, at: 1 };
+    expect(both((page) => callLine({ tool: "read", args: { id: "relation:6" } }, orbital, page))).toEqual([expect.stringMatching(/^Read an orbital in the frame · /), expect.stringMatching(/^Read an orbital on the page · /)]);
     for (const [command, did] of [["delete", "Deleted"], ["move", "Moved"]]) expect(both((page) => callLine({ tool: "change", args: { command } }, undefined, page))).toEqual([`${did} things in the frame`, `${did} things on the page`]);
     expect(both((page) => foundRows(set(["structure:1", "structure:9"]), page))).toEqual([["In the frame: 2 structures"], ["On the page: 2 structures"]]);
     expect(both((page) => foundRows(set([]), page))).toEqual([["None in the frame"], ["None on the page"]]);
     // (every entry of the table, asked for with nothing said)
-    for (const [name, said] of Object.entries(SAID)) expect(said({}, true), name).not.toMatch(/frame/);
+    for (const [name, said] of Object.entries(SAID)) expect(said({}, undefined, true), name).not.toMatch(/frame/);
   });
 
   it("says why a piece was not put down where the frame has no room - as any refusal, not done and its reason", () => {

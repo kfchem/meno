@@ -4,11 +4,13 @@
  * (./compoundSet) as its pages are read - each row a structure drawn as it
  * was read, its record holding its sources. A row put once is never put
  * again: one the chemist took out stays out, and one they edited keeps its
- * sources and only gains more (`compoundsFilled`).
+ * sources and only gains more (`compoundsFilled`). The set itself says
+ * which PDF it is of and which rows it was given (`WorkflowSet.compounds`),
+ * so that both hold after the workspace is saved and opened again.
  */
 import { readRef } from "../../../../lib/chem/reference";
 import { appendModel, type WorkspaceDocument } from "../document";
-import type { CompoundSource, Member, Model } from "../store/types";
+import type { CompoundSource, CompoundsKept, DrawnRecord, Member, Model, Relation, RingFills } from "../store/types";
 import { boxOf } from "../chem/make3d";
 import { partOf } from "../chem/cleanUp";
 import { memberRecord, setMembers, structureMember } from "../workflow/entries";
@@ -17,7 +19,9 @@ import { findSet } from "../workflow/flow";
 import { BETWEEN, CARD_H, CARD_W, SET_PAD, SET_TOP } from "../workflow/look";
 import { addSet } from "../workflow/model";
 import { laidOut, LEAST_W, numberedApart, ROW_MOST } from "../workflow/run";
-import { sameSources, type CompoundRow } from "./compoundSet";
+import { regionOf, sameSources, type CompoundRow } from "./compoundSet";
+import { relationsWithin } from "./relations";
+import { fillsAmong } from "./rings";
 
 /** What the set of a PDF's compounds is named: by its PDF. */
 export const compoundsName = (pdfName: string): string => `Compounds of ${pdfName}`;
@@ -25,11 +29,16 @@ export const compoundsName = (pdfName: string): string => `Compounds of ${pdfNam
 /** How large the set is made, empty, before any row is in it: a card's width, half its height - as an exit's set waits. */
 export const COMPOUND_SET_SIZE = { w: CARD_W, h: CARD_H / 2 } as const;
 
-/** `doc` with an empty set of a PDF's compounds, its top left at `at`, named `name`: a chemist's set, holding nothing yet. */
-export function compoundSetAdded(doc: WorkspaceDocument, at: { x: number; y: number }, name: string): WorkspaceDocument {
+/** `doc` with an empty set of a PDF's compounds, its top left at `at`, named by the PDF: a chemist's set, holding nothing yet. */
+export function compoundSetAdded(doc: WorkspaceDocument, at: { x: number; y: number }, pdf: { name: string; sha256: string }): WorkspaceDocument {
   const { w, h } = COMPOUND_SET_SIZE;
-  return addSet(doc, { x0: at.x, x1: at.x + w, y0: at.y - h, y1: at.y }, undefined, name);
+  const id = doc.nextWorkflowId ?? 1;
+  const next = addSet(doc, { x0: at.x, x1: at.x + w, y0: at.y - h, y1: at.y }, undefined, compoundsName(pdf.name));
+  return withKept(next, id, { pdfs: [pdf.sha256], put: [] });
 }
+
+/** `doc` with what set `id` keeps of its PDFs' compounds. */
+const withKept = (doc: WorkspaceDocument, id: number, compounds: CompoundsKept): WorkspaceDocument => ({ ...doc, sets: (doc.sets ?? []).map((b) => (b.id === id ? { ...b, compounds } : b)) });
 
 /** A source as one row's place: the region it is drawn in, its number, and the member of its family it is - two alike are one place. */
 const placeKey = (s: CompoundSource) => `${s.at}|${s.label ?? ""}|${s.named ?? ""}`;
@@ -40,10 +49,39 @@ const ofPdf = (s: CompoundSource, sha256: string) => {
   return "ref" in r && "pdf" in r.ref && r.ref.pdf === sha256;
 };
 
-/** The set that holds a PDF's compounds, where one does: a chemist's set with a member whose record has a source in it - none where none has. */
+/**
+ * The set of a PDF's compounds, where there is one: the set that says it is
+ * filled from it (`WorkflowSet.compounds`) - else, of the sets that say
+ * nothing of the kind, as a file saved before they did holds them, a
+ * chemist's with a member whose record has a source in it.
+ */
 export function compoundSetOf(doc: Pick<WorkspaceDocument, "sets">, sha256: string): number | null {
-  const set = (doc.sets ?? []).find((b) => !b.made && (b.members ?? []).some((m) => "structure" in m && m.record?.sources?.some((s) => ofPdf(s, sha256))));
+  const sets = (doc.sets ?? []).filter((b) => !b.made);
+  const set =
+    sets.find((b) => b.compounds?.pdfs.includes(sha256)) ??
+    sets.find((b) => !b.compounds && (b.members ?? []).some((m) => "structure" in m && m.record?.sources?.some((s) => ofPdf(s, sha256))));
   return set?.id ?? null;
+}
+
+/**
+ * Whether a source is a place a row was put from before (`put`): that
+ * place - or the same drawing where one of the two has no number, a number
+ * found, or lost, since then.
+ */
+function putBefore(put: readonly string[]): (s: CompoundSource) => boolean {
+  const places = new Set(put);
+  const drawings = new Set(put.map((k) => k.slice(0, k.indexOf("|"))));
+  return (s) => places.has(placeKey(s)) || places.has(placeKey({ at: s.at })) || (!s.label && drawings.has(s.at));
+}
+
+/**
+ * `doc` with set `id`, asked for again once the chemist had emptied it, to
+ * be filled anew: a set holding nothing forgets what was taken out of it.
+ * As it was where it holds anything.
+ */
+export function compoundsAnew(doc: WorkspaceDocument, id: number): WorkspaceDocument {
+  const set = findSet(doc, id);
+  return set?.compounds?.put.length && !set.members?.length ? withKept(doc, id, { ...set.compounds, put: [] }) : doc;
 }
 
 export { holdsCompounds } from "./rowCheck";
@@ -78,19 +116,22 @@ function sourcesNow(had: readonly CompoundSource[], rows: readonly CompoundRow[]
  * - a row one of its members already is - they share a place - gives that
  *   member its sources as the row has them (`sourcesNow`): its drawing,
  *   edited or not, is the chemist's;
- * - a row put before (`placed`, by its key) and since taken out by the
- *   chemist is not put again;
+ * - a row put before (the set's `compounds.put`) and since taken out by the
+ *   chemist is not put again - but where it is asked for by its number
+ *   (`again`: a conversation's);
  * - each other row is put, its drawing as it was read, below what the set
  *   holds - in rows no wider than a result set's (`laidOut`) - a member with
  *   its sources, and its record's lasting id (workflow/entries `memberRecord`).
- * The set's frame is then fitted to what it holds. As it was where there is
- * no such set, or nothing changes. Of each state a workspace's history
- * holds alike: the caller keeps every row's key in `placed` once all are.
+ * The set then keeps the places of every row given, and their PDFs, as put -
+ * and its frame is fitted to what it holds. As it was where there is no such
+ * set, or nothing changes. Of each state a workspace's history holds alike,
+ * by what that state's own set was given.
  */
-export function compoundsFilled(doc: WorkspaceDocument, id: number, rows: readonly CompoundRow[], placed: ReadonlySet<string>): WorkspaceDocument {
+export function compoundsFilled(doc: WorkspaceDocument, id: number, rows: readonly CompoundRow[], how: { again?: boolean } = {}): WorkspaceDocument {
   const set = findSet(doc, id);
   if (!set) return doc;
   const members = set.members ?? [];
+  const compounds = keptWith(set.compounds, rows);
   // (which rows each member is: by any place they share)
   const rowOfPlace = new Map<string, CompoundRow>();
   for (const r of rows) for (const s of r.sources) if (!rowOfPlace.has(placeKey(s))) rowOfPlace.set(placeKey(s), r);
@@ -106,9 +147,10 @@ export function compoundsFilled(doc: WorkspaceDocument, id: number, rows: readon
     changed = true;
     return { ...m, record: { ...m.record, sources } };
   });
-  const fresh = rows.filter((r) => !had.has(r) && !placed.has(r.key));
-  if (!changed && !fresh.length) return doc;
-  let next: WorkspaceDocument = { ...doc, sets: (doc.sets ?? []).map((b) => (b.id === id ? { ...b, members: kept } : b)) };
+  const before = how.again ? () => false : putBefore(set.compounds?.put ?? []);
+  const fresh = rows.filter((r) => !had.has(r) && !r.sources.some(before));
+  if (!changed && !fresh.length) return compounds === set.compounds ? doc : withKept(doc, id, compounds!);
+  let next: WorkspaceDocument = { ...doc, sets: (doc.sets ?? []).map((b) => (b.id === id ? { ...b, members: changed ? kept : members, compounds } : b)) };
   if (fresh.length) {
     // (below what it holds now - its frame's top where it holds nothing - in rows no wider than a result set's, or the set is;
     //  a note's mark at a row's top right stands in the gap beside it, clear of the row beside and of the one above)
@@ -135,3 +177,54 @@ export function compoundsFilled(doc: WorkspaceDocument, id: number, rows: readon
   }
   return framesFitted(next, doc, undefined);
 }
+
+/** Of a drawing, what is on some of its atoms: them, the bonds among them, the arrows on them and the fills of their rings - on the ids they have. */
+export function drawingOf(drawing: Drawing, atoms: Set<number>): Drawing {
+  const { relations, ringFills, ...model } = drawing;
+  return { ...partOf(model, atoms), relations: relationsWithin(relations, model, atoms), ringFills: fillsAmong(ringFills, atoms) };
+}
+type Drawing = Model & { relations?: readonly Relation[]; ringFills?: RingFills };
+
+/**
+ * `doc` with structures of a drawing (`from`, each by its atoms' ids, with
+ * its record) copied as a set of their own, in their order - the rows
+ * chosen in the table of a PDF's compounds, put on the page: each as it is
+ * drawn, laid out as a run lays its results, a member with its record - its
+ * sources, so its numbers, its pages and why it is to check - but not its
+ * lasting id, a copy being another structure. Named `name`, its top left
+ * where `placed` says, told how large it is. The set is filled from no PDF
+ * (`compounds.pdfs`): it is never taken for the PDF's own.
+ */
+export function chosenAsSet(doc: WorkspaceDocument, from: Drawing, chosen: readonly { ids: readonly number[]; record?: DrawnRecord }[], name: string, placed: (width: number, height: number) => { x: number; y: number }): WorkspaceDocument {
+  if (!chosen.length) return doc;
+  const parts = chosen.map((c) => partOf(from, new Set(c.ids)));
+  const lay = laidOut(parts.map((m) => ({ ...boxOf(m), chip: 0 })));
+  const at = placed(lay.width, lay.height);
+  // (each moved to its place, all still on the ids they have on the page, which are apart: so all that names an atom by its id finds it as
+  //  they are numbered anew)
+  const by = new Map(parts.flatMap((m, k) => m.atoms.map((a) => [a.id, lay.at[k]] as const)));
+  const copied = drawingOf(from, new Set(by.keys()));
+  const atoms = copied.atoms.map((a) => ({ ...a, x: a.x + at.x + by.get(a.id)!.x, y: a.y + at.y + by.get(a.id)!.y }));
+  const id = doc.nextWorkflowId ?? 1;
+  const framed = addSet(doc, { x0: at.x, x1: at.x + lay.width, y0: at.y - lay.height, y1: at.y }, undefined, name);
+  const next = appendModel(framed, { ...copied, atoms });
+  // (the atoms it added, in the order they were given)
+  const added = new Map(next.model.atoms.slice(framed.model.atoms.length).map((a, i) => [atoms[i].id, a.id]));
+  const members = chosen.map(({ ids, record }) => {
+    const { id: _id, ...kept } = record ?? {};
+    return structureMember(ids.map((a) => added.get(a)!), record && kept);
+  });
+  return framesFitted({ ...next, sets: (next.sets ?? []).map((b) => (b.id === id ? { ...b, members, compounds: { pdfs: [], put: [] } } : b)) }, doc, undefined);
+}
+
+/** What a set keeps once `rows` were given it: their places and their PDFs among those it had - the same where it had them all. */
+function keptWith(had: CompoundsKept | undefined, rows: readonly CompoundRow[]): CompoundsKept | undefined {
+  const sources = rows.flatMap((r) => r.sources);
+  const put = [...new Set([...(had?.put ?? []), ...sources.map(placeKey)])];
+  const pdfs = [...new Set([...(had?.pdfs ?? []), ...sources.flatMap((s) => regionOf(s.at)?.pdf ?? [])])];
+  return !sources.length || (had && put.length === had.put.length && pdfs.length === had.pdfs.length) ? had : { pdfs, put };
+}
+
+/** Whether set `id` holds `rows` already, as they stand now: given them again, none of its structures would change. */
+export const compoundsThere = (doc: WorkspaceDocument, id: number, rows: readonly CompoundRow[]): boolean =>
+  findSet(compoundsFilled(doc, id, rows, { again: true }), id)?.members === findSet(doc, id)?.members;
