@@ -20,6 +20,7 @@ import { elementOf } from "./chalcogenEnds";
 import { arrangedCentre, drawnRoundMetal } from "./elements";
 import { factsOf, OPEN_RING } from "./facts";
 import type { ChemAtom, ChemBond } from "./graph";
+import type { SymmetryInput } from "./symmetry";
 
 /** The donors that change places, by the most groups each may have besides its metals. */
 const GROUPS_MOST: ReadonlyMap<string, number> = new Map([
@@ -36,9 +37,11 @@ type Graph = { atoms: readonly ChemAtom[]; bonds: readonly ChemBond[] };
 
 /**
  * `form` - the aromatic form of `g`, atom for atom and bond for bond - with the donors of each delocalised ligand sharing their double bonds
- * and charges (see the file's header); `form` itself where there is none. `g` has its bonds as drawn, single and double.
+ * and charges (see the file's header); `form` itself where there is none. `g` has its bonds as drawn, single and double. A complex written so has all
+ * the symmetry it has (its donors not arranged, tris(hexafluoroacetylacetonato)cobalt goes onto itself in more than two million ways), and
+ * its canonical search takes it by `alikeByFirst`.
  */
-export function donorsShared<F extends Graph>(g: Graph, form: F): F {
+export function donorsShared<F extends Graph>(g: Graph, form: F): F & Pick<SymmetryInput, "alikeByFirst"> {
   if (!g.atoms.some((a) => arrangedCentre(elementOf(a.el), 6))) return form;
   const around: { to: number; bond: number }[][] = g.atoms.map(() => []);
   g.bonds.forEach((b, k) => {
@@ -102,6 +105,7 @@ export function donorsShared<F extends Graph>(g: Graph, form: F): F {
   if (!shared.size) return form;
   return {
     ...form,
+    alikeByFirst: true,
     atoms: form.atoms.map((a, i) => (ends.has(i) ? { ...a, el: a.el + ends.get(i), charge: 0 } : a)),
     bonds: form.bonds.map((b, k) => {
       if (!shared.has(k)) return b;
