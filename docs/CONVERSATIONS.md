@@ -1757,8 +1757,9 @@ review's to check.
 what lies inside the frame: the picture Export makes of those things
 selected - its structures, molecules in 3D, arrows, "+" signs and words -
 drawn on Export's own path (fileActions `seenDrawingSvg`), so that, its
-names left off, its SVG is Export's, byte for byte, and then drawn as a
-PNG as a copied picture is (picture `rasterized`), at the resolution
+names left off, it is Export's drawing, its letters shapes in place of
+text (docs/FILE-IO.md, *A copy's PNG*), and then drawn as a PNG as a
+copied picture is (picture `rasterized`), at the resolution
 Settings gives copied pictures, lowered so that no side passes 1600
 pixels (conversation/look). What lies inside that Export does not draw -
 a text sheet, a PDF, a picture on the page, a set, a step - is named in

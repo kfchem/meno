@@ -4935,9 +4935,10 @@ All hover-based, as above.
       and finding words are as they were. A formula's counts are low and
       its prefixes in italics where nothing is marked; letters marked
       *Superscript* or *Subscript* are raised or lowered as marked, a
-      count too. Bold is drawn on the
-      canvas as an outline of the letters' own colour, and as bold type
-      in pictures.
+      count too. Bold and italic letters are the typeface's own, on the
+      canvas as in pictures (docs/ARCHITECTURE.md, *Bold and italic*);
+      where it has none, the canvas thickens its upright letters by an
+      outline of their own colour, or leans them.
     - *Lists*: a line that starts - after a tab for each level it is in,
       up to four - with a bullet (•, ◦, ▪ or –) or a number (1. or 1)) and
       a space is a list's item: its lines after the first hang under its

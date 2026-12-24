@@ -352,16 +352,103 @@ GPOS table, and the older `kern` table only in a file without one, so that
 Times New Roman is not kerned, though a browser would). One function gives
 the places (`letterPlaces`): the EMF's letters all have theirs, and an SVG
 gives its own to each letter that does not follow from the widths of those
-before it - so to every bold or italic one, whose face has other widths
-than the upright letters the page leans or thickens - and tells its reader
-not to kern besides (`font-kerning`). How wide a run is taken to be, for
+before it, and tells its reader not to kern besides (`font-kerning`).
+*Bold and italic letters* are the typeface's own on the page as in a
+picture (docs/ARCHITECTURE.md, *Bold and italic*), so they follow from
+their own widths; where the page thickens or leans the upright letter for
+want of its own, every such letter is given its place. How wide a run is taken to be, for
 what is set after it or for a line's middle or end, is still its letters'
 own widths, on the page and in every picture alike. *An
 aromatic circle* has the plain bond's pen, in both the EMF's drawings.
 *A text's size* is the one the layout gives it (`textSize`), on the page
 and in every picture: an atom number, inv and ret, and1 and or1, a query
 bond's S/D and a bracket's n are 0.8 of the labels' size, words given a
-size of their own at theirs.
+size of their own at theirs. *A structure shown magnified* is written as
+large as it is shown, its lines and letters with it (docs/WORKSPACE.md,
+*Magnified display*): a picture hands each atom to the layout as the page
+does (`layoutAtomOf`). *A copy's PNG* is drawn by the web view from an SVG
+in which the letters are shapes, not text (`createSVG`'s "drawn",
+`lib/chem/svgOutlines.ts`): the page's own letters, from the same files, a
+bold or italic one with no letter of its own thickened or leaned as there.
+Text would not do: the web view gives an image only the typefaces that come
+with the computer, not those installed since, and one the image carries is
+read only once a letter needs it. For a letter the typeface before it lacks,
+a Japanese one beside Arial, that is after the image has said it is
+ready, and the first copy of such words had none of them, or none of their
+line. With no typeface in it, there is nothing to wait for. The files are
+read before the picture is laid out (`utils/withLetters`). Words with a
+letter no file has a shape for - an emoji - or whose letters join, take
+marks or run from the right are left as text, the whole run of them, in the
+computer's own typefaces, which are there at once. So are the words a file
+of Meno's was to draw that is missing or refused, or that has not come in
+ten seconds (`ui/fonts/fileWait.ts`): a slow file is waited for, and no
+picture waits for ever, or leaves a letter's place empty. A Chinese,
+Japanese or Korean letter or an emoji left as text is given an em, so that
+the picture is as wide as the words. An SVG that is exported waits for its
+files in the same way. The picture a conversation is shown is made as a
+copy's PNG is.
+
+**The letters an EMF's typeface has not** - Japanese ones in Arial, an
+emoji. An EMF carries no typeface: its text is characters, never numbers of
+a typeface's glyphs, with the name of the typeface each is looked up in, so
+it stays text and is set in the reader's own typefaces. It has every word
+twice, for GDI and for EMF+. GDI finds a letter its typeface has not in
+another; EMF+ looks in the one named alone, and draws an empty box. So
+`lib/chem/readerFaces.ts` divides a run where its typeface has not the
+letters, and names those one that every Windows has, with the character set
+of their writing:
+
+| Letters | Typeface | Character set |
+| --- | --- | --- |
+| Japanese | Yu Gothic | SHIFTJIS_CHARSET |
+| simplified Chinese; the newer elements' names and other characters no code page has | Microsoft YaHei | GB2312_CHARSET |
+| traditional Chinese | Microsoft JhengHei | CHINESEBIG5_CHARSET |
+| Korean | Malgun Gothic | HANGUL_CHARSET |
+| signs, Greek, raised and lowered letters, a vector's arrow and a key's cap | Segoe UI Symbol | DEFAULT_CHARSET |
+| emoji | Segoe UI Emoji | DEFAULT_CHARSET |
+| Chinese characters beyond the Basic Multilingual Plane | SimSun-ExtB | DEFAULT_CHARSET |
+
+A word - East Asian letters with nothing between them - has one typeface,
+however it is marked: the drawing's own where that has every letter of it,
+or else the first that has them all. Korean is asked for words with Hangul
+alone; then the writing the text is in, which kana tells to be Japanese and
+characters alone the writing whose code page has the most of them; then
+Japanese, simplified and traditional Chinese in turn. Where two have as many
+it is Japanese, as the page draws them (a word such as "temperature", 温度, is
+the same in both). The text is the whole of the words typed together: each of
+its lines, and each word of a spread one, is told what it is among
+(`TextItem.among`), so that a word broken over two lines has one typeface
+too. Only a word that no typeface has whole is divided: at its Hangul, and
+then letter by letter. IBM Plex Sans JP does not count as having
+them: it comes with Meno, and a reader has it not.
+
+Each letter is told the place it has on the page, so nothing beside it moves,
+whatever the reader's typeface has for its width. Emoji are the exception:
+Segoe UI Emoji has every one of them 2812 units of 2048 wide, and the page
+keeps an em for one. In an EMF an emoji has the room it takes there, and what
+follows it in its line stands after that; so a line with an emoji can be a
+little wider in a slide than on the page, and the picture is made as wide as
+that line. In an atom's label the letter on the atom stays there, off its
+bonds, and what is before it stands further back. The page and the other
+written forms do not change by it.
+
+The picture's frame is the page's where the ink of such letters stays within
+it, and larger, to any side, where theirs would be cut off: an emoji is taller
+than a capital, a squared unit an em wide where the page gave it the room of
+a white square. How far each typeface's letters reach is `inkReach`'s, at the
+most. The words are therefore set before anything is written, and a larger
+frame moves the whole drawing in it alike, at its own size: the records say
+the frame's size, and so does what goes beside the picture on the clipboard.
+
+EMF+ looks up a letter by one code unit, which most emoji are not; an emoji,
+and any letter beyond the Basic Multilingual Plane, is therefore a string of
+its own ([MS-EMFPLUS] 2.3.4.14), set by the top of its line. Half of such a
+letter, left in words by a cut through it, is in no record. Two emoji joined
+into one are drawn there side by side. A mark an EMF's typeface
+has not - the arrow over a vector, the cap round a key's digit - is written
+apart from its letter, which keeps the drawing's typeface, about the middle of
+it, and higher over a tall letter. Letters of other scripts an EMF's
+typeface has not - Thai, say - are still named it.
 
 Every file a chemist chooses where to put - a workspace saved, an export,
 a text, a style, a procedure, a picture or film, a PDF - is written by one
@@ -1233,7 +1320,9 @@ As this part of step 5 was built (#155, from main beside step 3):
     adds a few kilobytes to a picture (about 2 KB for one face and a
     dozen letters). A typeface picked from the computer's own is not
     carried - its licence is not Meno's to judge - and is only named, as
-    Arial is (a reader has it).
+    Arial is (a reader has it); a letter it has not - a Japanese one in
+    Times New Roman - is carried, in IBM Plex Sans JP, as the page draws
+    it.
 - **What a writer takes** is said by it (step 7): Meno's own take what is
   selected on the page; a plugin's, one molecule - the molecules in 3D
   selected, several as one system. A plugin's writer is offered only where
@@ -2506,6 +2595,6 @@ As step 4 was built:
   well as Open, a drop and a paste.
 - **The worker knows the label typefaces' ASCII tables only**, not the
   fonts the page reads. An RXN file's reaction laid out round a label of
-  other letters is spaced by a capital's box for them. Nothing else it
-  reads depends on letters.
+  other letters is spaced by a capital's box for them, a full-width one's
+  an em wide. Nothing else it reads depends on letters.
 

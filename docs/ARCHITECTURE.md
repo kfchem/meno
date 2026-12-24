@@ -44,7 +44,8 @@ src/
   lib/core/               tab state: types.ts (TabKind, State, Action), state.ts (reducer)
   lib/chem/               layout2d.ts (2D depiction primitives), style.ts / styleFields.ts (drawing style),
                           labelFonts.ts (label typefaces, letter by letter), kerning.ts (how a typeface's
-                          letters stand together, from its file), ctfile.ts (molfiles,
+                          letters stand together, from its file), readerFaces.ts (the typefaces a
+                          metafile names for letters its own has not: docs/FILE-IO.md), ctfile.ts (molfiles,
                           SDfiles and Rxnfiles read as CTfile Formats has them: docs/CTFILE.md),
                           pdb.ts (PDB files read and written as the wwPDB's format v3.3 has them)
   lib/platform/           shellTies.json: the files that reach the desktop shell (*Meno in a browser page*)
@@ -803,7 +804,22 @@ What is left before the editor counts as finished, and in what order, is in
   text as it was placed. The faces are handed in - by the app from its own
   files (`ui/fonts/embeddableFaces.ts`), by the figure scripts from the
   same files (`scripts/fonts/embeddableFaces.ts`) - and `lib/chem` stays
-  pure. A typeface picked from the computer's own is only named.
+  pure. A typeface picked from the computer's own is only named. An SVG
+  that is itself made a bitmap - a copied PNG - has its letters drawn as
+  shapes in place of text (`lib/chem/svgOutlines.ts`; docs/FILE-IO.md).
+- **Bold and italic**: a run set bold, italic or both - a word's, a label's
+  prefix, R, S, E or Z - is drawn in the typeface's own file of it: Meno's
+  own for IBM Plex Sans, the system's for one of the system's (`font_file`),
+  read as the first letter is set so and never before
+  (`ui/fonts/typefaces.ts` `requestCut`). Until it is read, what was drawn
+  stays as it was, and a label new to the page is not drawn; then it fades
+  in, so no letter is seen in one form and then the other
+  (`components/letterCuts.ts`). A typeface with no such file, and a letter
+  the file lacks - a Japanese one in a Latin typeface - keep the upright
+  letters, thickened by an outline or leaned by 12 degrees. The drawing and
+  its pictures measure such runs by those letters (`LayoutOptions.ownCuts`,
+  which `editorLayoutOptions` sets); a clean-up measures labels by the
+  upright ones, so that it comes out the same whatever has been read.
 - **Hover, then act**: `hovered.atomId` / `hovered.bondId` is the subject
   of a key (Delete, the clean-up key) and of the menu a right-click opens at
   the pointer (`PartMenu.tsx`), which offers the same actions to the mouse
@@ -1380,7 +1396,7 @@ the kinds the plugins here or on offer online (their catalogue entries'
   tests - it answers in place, carried the same way. The worker has the
   label typefaces' ASCII tables only, not those the page reads from font
   files: an RXN file's reaction laid out round a label of other letters is
-  spaced by a capital's box for them.
+  spaced by a capital's box for them, a full-width one's an em wide.
 - Promises (stage 3d): a row's motion or surface may be `{ "ask": key }`.
   Chosen, it is asked for of the reader that gave it (`lib/calc/asks.ts`
   `askFor`), the output's text and kind sent again - each opened output is
@@ -1840,7 +1856,7 @@ closing quits Meno once they have been asked to stop.
 | `write_app_file` | `lib/io/writeDocument.ts` | One of Meno's own files - its settings, its environments' notes - written whole or not at all, as a document is; only a path inside Meno's data folder or its local one, and in none of the folders whose contents Meno or a plugin runs (`savefile.rs`; `folders.rs` `RUN`). |
 | `opened_kept` | `lib/jobs.ts` | A copy of a workspace file that keeps steps' job files, made for the session as it is opened, so that the page need not hold the file (`openedcopy.rs`; docs/FILE-IO.md, *A step's jobs*). |
 | `font_families` | `ui/fonts/typefaces.ts` | Every typeface installed (fontdb), for the label typeface picker. |
-| `font_file` | `ui/fonts/typefaces.ts` | One family's regular face as a font file of its own - out of its collection, its character map made plain (`fonts.rs`). |
+| `font_file` | `ui/fonts/typefaces.ts` | One family's regular face - or its own bold, italic or bold italic, refused where it has none - as a font file of its own: out of its collection, its character map made plain (`fonts.rs`). |
 | `clipboard_write`, `clipboard_read`, `clipboard_takes` | `lib/clipboard.ts` | The system clipboard, for structures: what a copy puts on it, in place of what was there; the first of the kinds asked for that it holds; the kinds a copy may put on it on this platform (`clipboard.rs`). |
 | `clipboard_file_names`, `clipboard_file` | `lib/clipboard.ts` | The files copied in the Finder or Explorer: their names, in order, and one's bytes by its place - the page names no path. |
 | `drag_read` | `lib/clipboard.ts` | The first of the kinds asked for in what was just dropped - a picture or an object dragged out of Word or PowerPoint - read as the clipboard is: on a Mac the drag pasteboard, on Windows what Meno's window over the page read (`drop.rs`). |
@@ -2107,9 +2123,10 @@ to be able to work with nothing going out at all.
   from the app or from blobs it made. Anything it is kept from reaching is
   put on the record (`securitypolicyviolation`). A letter no typeface of
   Meno's has - an emoji - is drawn on the canvas as a white square, and
-  measured as one (`lib/chem/labelFonts` `STAND_IN`), so that the canvas's
-  text renderer never looks for it on the network, which the window does
-  not reach.
+  measured as one (`lib/chem/labelFonts` `STAND_IN`; one that is about an em
+  wide wherever it is had, an emoji or a Korean letter, as that em), so that
+  the canvas's text renderer never looks for it on the network, which the
+  window does not reach.
 - **Everything else goes through the app's proxy** (`src-tauri/src/net.rs`),
   on the loopback address. A child process that may use the network - uv
   or pixi setting up a plugin's environment - is begun as a *task* with a

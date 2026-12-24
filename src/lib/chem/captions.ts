@@ -773,6 +773,8 @@ function setWords(
   let halfH = fontSize / 2 + top;
   const items: TextItem[] = [];
   const words: { x: number; y: number; w: number }[] = [];
+  // (from Hangul on: the East Asian letters, emoji and signs a typeface may not have)
+  const rare = /[\u1100-\uFFFF]/.test(text);
   const put = (l: Laid, from: number, to: number, start: number, lineY: number) => {
     const t = l.text.slice(from, to);
     const runs = captionRuns(t, l.src.slice(from, to).map((i) => styles[i]), cutOf(l, from, to));
@@ -780,7 +782,7 @@ function setWords(
     words.push({ x: start, y: lineY, w: runsWidth(runs, fontSize, set) });
     // (placeLabel centres the first letter on x: the start, and half of it)
     const first = runsWidth([{ ...runs[0], text: [...runs[0].text][0] ?? " " }], fontSize, set);
-    const item: TextItem = { x: start + first / 2, y: lineY, text: t, fontPx: fontSize, runs, anchorRun: 0 };
+    const item: TextItem = { x: start + first / 2, y: lineY, text: t, fontPx: fontSize, runs, anchorRun: 0, ...(rare && t.length < text.length ? { among: { text, at: l.src[from] } } : {}) };
     const ink = labelBox(item, fontSize, set);
     halfW = Math.max(halfW, x - (item.x - ink.left), item.x + ink.right - x);
     halfH = Math.max(halfH, item.y + ink.top - y, y - (item.y - ink.bottom));

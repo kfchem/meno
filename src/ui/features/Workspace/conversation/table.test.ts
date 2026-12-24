@@ -31,6 +31,7 @@ import { planArrow, planPlus, planStep, planStructure, planText } from "./change
 import { planWords } from "./marks";
 import { planProcedure } from "./procedure";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
+import { BUNDLED_CUTS, BUNDLED_TYPEFACES } from "../../../fonts/typefaces";
 import { planRewrite } from "./rewrite";
 import { cleanUp } from "../chem/cleanUp";
 import { CLEAN_UP_ROWS } from "../../../../lib/chem/cleanUpOptions";
@@ -579,6 +580,11 @@ afterEach(() => {
   useAppSettings.setState({ procedures: [] });
 });
 
+/** Meno's own typeface files, which the letters of a look's picture are drawn from. */
+const OWN_FILES = new Set([...Object.values(BUNDLED_TYPEFACES), ...Object.values(BUNDLED_CUTS)]);
+/** What was asked of anywhere but the app itself: every request, but one that does no more than read a file of Meno's own. */
+const sentOut = () => vi.mocked(fetch).mock.calls.filter(([url, how]) => how !== undefined || !OWN_FILES.has(String(url)));
+
 describe("the one table of commands, swept", () => {
   it("has a case for every command, and nothing else: seven tools, `put` by what it puts and `change` by how", () => {
     expect([...new Set(CASES.map((k) => k.entry))]).toEqual(TABLE.map(entryNameOf));
@@ -718,7 +724,7 @@ describe("the one table of commands, swept", () => {
       expect(pageMoved(before, p.doc.getState(), p.id), k.entry).toBe(false);
     }
     expect(invoked).not.toHaveBeenCalled();
-    expect(fetch).not.toHaveBeenCalled();
+    expect(sentOut()).toEqual([]);
   });
 
   it("makes each change in the turn's one change set: Discard gives the page back exactly, Keep then undo too - nothing sent, no atom moved or renamed", async () => {
