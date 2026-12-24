@@ -83,7 +83,7 @@ const known = (rest: Rest, label: Label) => compound(drawnFromSmiles(`${GROUPS[l
 
 const nextOf = (m: Model) => Math.max(...m.atoms.map((a) => a.id), ...m.bonds.map((b) => b.id)) + 10;
 
-type Said = { cleaned?: string[]; added?: string[]; deleted?: string[]; labels?: Record<string, string>; labelsLeft?: Record<string, string>; left?: string };
+type Said = { cleaned?: string[]; unchanged?: string[]; added?: string[]; deleted?: string[]; labels?: Record<string, string>; labelsLeft?: Record<string, string>; left?: string };
 
 /** A page holding `model`, with a conversation over FRAME that may read and propose. */
 function page(model: Model) {
@@ -94,8 +94,8 @@ function page(model: Model) {
   const id = store.getState().addConversation(FRAME)!;
   store.getState().updateConversation(id, { frame: FRAME, rights: { read: true, propose: true } });
   const conversation = () => doc.getState().conversations!.find((x) => x.id === id)!;
-  const cleaned = async (labels?: string) => {
-    const args = { command: "clean_up", ids: [`structure:${Math.min(...model.atoms.map((a) => a.id))}`], ...(labels ? { options: { labels } } : {}) };
+  const cleaned = async (labels?: string, ids = [`structure:${Math.min(...model.atoms.map((a) => a.id))}`]) => {
+    const args = { command: "clean_up", ids, ...(labels ? { options: { labels } } : {}) };
     setConnectionMaker(() => scriptedModel([{ text: "", calls: [{ tool: "change", args }] }, { text: "Done." }]));
     await store.getState().sendToConversation(id, "Go.");
     const [said] = conversation().said.flatMap((s) => (s.by === "tool" ? [{ ok: s.ok, answer: s.answer as unknown as Said }] : []));
@@ -203,6 +203,18 @@ describe("clean_up of a structure with a group's label on it", () => {
     expect(ok).toBe(true);
     expect(model.atoms.filter((a) => a.el !== "C").map((a) => a.el).sort()).toEqual(["O", "O", "R"]);
     expect(answer.labelsLeft).toEqual({ [`atom:${far.id}`]: "R" });
+    // (each as a read gives it: a numbered R with its number, a label with its charge)
+    for (const [as, label] of [[{ el: "R#", rgroups: [1] }, "R1"], [{ el: "LG", charge: 1 }, "LG+"]] as [Partial<Model["atoms"][number]>, string][]) {
+      const p = page({ ...m, atoms: m.atoms.map((a) => (a === far ? { ...a, ...as } : a)) });
+      const { answer } = await p.cleaned("drawnOut");
+      expect(answer.labelsLeft).toEqual({ [`atom:${far.id}`]: label });
+      expect(p.read(answer.cleaned![0]).atoms.find((a) => a.ref === `atom:${far.id}`)!.label).toBe(label);
+    }
+    // (and of a structure drawn so already, named unchanged: an ethyl with an R, beside the CO2Me drawn out)
+    const lone: Model = (await page(labelled("ethyl", "R")).cleaned("drawnOut")).model;
+    const beside: Model = { atoms: [...m.atoms, ...lone.atoms.map((a) => ({ ...a, id: a.id + 100, x: a.x + 30 }))], bonds: [...m.bonds, ...lone.bonds.map((b) => ({ ...b, id: b.id + 100, a: b.a + 100, b: b.b + 100 }))] };
+    const two = await page(beside).cleaned("drawnOut", ["structure:1", "structure:101"]);
+    expect(two.answer).toMatchObject({ cleaned: ["structure:1"], unchanged: ["structure:101"], labelsLeft: { "atom:101": "R" } });
     // (nothing said of labels where every one was drawn out, nor where they were not asked to be)
     expect((await page(m).cleaned("drawnOut")).answer).not.toHaveProperty("labelsLeft");
     expect((await page(m).cleaned("kept")).answer).not.toHaveProperty("labelsLeft");

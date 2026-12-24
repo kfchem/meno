@@ -25,20 +25,8 @@ export function pageIndex(model: Model): PageIndex {
   return index;
 }
 
-/**
- * What a drawn structure is, as its molecules in 3D were made from it: its
- * atoms (by id: element, charge, mass), its bonds (order, and what a
- * haptic bond binds; a wedge only on one that leaves it), and each configuration
- * its drawing states as identity reads it (`configurationsOf`: R or S,
- * E or Z, an axis's sense, by its atoms' ids) - so that a configuration
- * changed by moving atoms, not wedges, is a change - and not otherwise
- * where anything is drawn, nor a hydrogen bond, which is no bond of a structure (one drawn
- * or taken away changes no molecule made from it). A molecule in 3D whose
- * drawing no longer says the same is its drawing's no longer. Read through
- * the drawing's index (`pageIndex`): the structure's own atoms and bonds
- * alone, however many others the page holds.
- */
-export function signatureOf(model: Model, ids: Iterable<number>): string {
+/** The atoms `signatureOf` reads of a structure whose atoms are `ids`: those, and the stars and the labels bound to them. */
+export function signedAtoms(model: Model, ids: Iterable<number>): Set<number> {
   const { byId, bondsOf } = pageIndex(model);
   const of = new Set(ids);
   // (a haptic bond's star with the metal it is bound to: no atom of a
@@ -66,6 +54,25 @@ export function signatureOf(model: Model, ids: Iterable<number>): string {
       }
     }
   }
+  return of;
+}
+
+/**
+ * What a drawn structure is, as its molecules in 3D were made from it: its
+ * atoms (by id: element, charge, mass), its bonds (order, and what a
+ * haptic bond binds; a wedge only on one that leaves it), and each configuration
+ * its drawing states as identity reads it (`configurationsOf`: R or S,
+ * E or Z, an axis's sense, by its atoms' ids) - so that a configuration
+ * changed by moving atoms, not wedges, is a change - and not otherwise
+ * where anything is drawn, nor a hydrogen bond, which is no bond of a structure (one drawn
+ * or taken away changes no molecule made from it). A molecule in 3D whose
+ * drawing no longer says the same is its drawing's no longer. Read through
+ * the drawing's index (`pageIndex`): the structure's own atoms and bonds
+ * alone, however many others the page holds.
+ */
+export function signatureOf(model: Model, ids: Iterable<number>): string {
+  const { byId, bondsOf } = pageIndex(model);
+  const of = signedAtoms(model, ids);
   const atoms = [...of]
     .flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []))
     .map((a) => `${a.id}:${atomSaid(a)}`)
