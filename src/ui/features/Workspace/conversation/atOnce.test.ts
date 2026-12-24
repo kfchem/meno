@@ -214,6 +214,31 @@ describe("Stop, with calls of the reply still to come", () => {
   });
 });
 
+describe("the conversation gone, with calls of the reply still to come", () => {
+  it("none of them is made, and brought back, each says so - on the card and to the model with the next message", async () => {
+    // (taken away by undo, or by the person's own delete, as it waits on the person; brought back by redo, or by undo)
+    for (const how of ["undone", "deleted"]) {
+      const p = page();
+      const atoms = p.atoms();
+      const done = p.send([{ text: "", calls: [ASK, PUT, DELETE] }]);
+      await vi.waitFor(() => expect(p.store.getState().asked).not.toBeNull());
+      let undone = 0;
+      if (how === "undone") while (p.doc.undo()) undone++;
+      else p.doc.edit("take it away", (d) => ({ ...d, conversations: [] }));
+      p.store.getState().answerAsk(null);
+      await done;
+      if (how === "undone") while (undone-- > 0) p.doc.redo();
+      else p.doc.undo();
+      expect(p.atoms(), how).toBe(atoms);
+      expect(p.lines().slice(1), how).toEqual(["Not done: Stopped before this was put on the page", "Not done: Stopped before this change was made"]);
+      expect(exchangeRows(p.said()).every((r) => r.kind !== "call" || !!r.answer), how).toBe(true);
+      await p.send([{ text: "I see." }]);
+      const { said } = p.requests[p.requests.length - 1];
+      expect(said.filter((s) => s.by === "tool"), how).toHaveLength(3);
+    }
+  });
+});
+
 describe("a right switched off while a call waits", () => {
   it("May read, as a question waits: the atom picked is not given, and goes to no one", async () => {
     const p = page();

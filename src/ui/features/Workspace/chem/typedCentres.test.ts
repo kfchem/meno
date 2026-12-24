@@ -8,6 +8,7 @@ import { drawingOf as readDrawing, forFlatReaders } from "./drawing";
 import { drawingOf } from "./fromSmiles";
 import { laidOut } from "./cleanUp";
 import heldOut from "../../../../../scripts/layout/heldout.json";
+import { measured } from "../../../../testing/timeouts";
 
 // A typed SMILES comes back from the plugin as a MOL block with wedges, read as a file and laid out by Meno's engine (chem/fromSmiles
 // `drawingOf`). Where the engine left two of a centre's bonds in one line with the wedge on one of them - a sugar's C1 on a ring
@@ -33,7 +34,7 @@ describe("a structure from a typed SMILES", () => {
     ["aconitine", named("Aconitine"), 15],
     ["epibatidine", "Clc1ccc(cn1)[C@H]1C[C@@H]2CC[C@H]1N2", 3],
   ] as const) {
-    it(`shows every centre, and cleans up: ${name}`, { timeout: 180000 }, async () => {
+    it(`shows every centre, and cleans up: ${name}`, { timeout: measured(10_000) }, async () => {
       const typed = await drawingOf(writeMolfile(forFlatReaders(drawnFromSmiles(smiles))));
       expect(typed.asCame, name).toBeUndefined();
       expect(centres(typed), name).toBe(n);

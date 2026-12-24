@@ -12,7 +12,7 @@ const lookedIn = new Map<string, number>();
 const made: string[] = [];
 const commands: { cmd: string; args?: Record<string, unknown> }[] = [];
 const asked: ConsentRequest[] = [];
-const state = { missing: [] as string[], changed: [] as string[], unreadable: [] as string[], allowed: true, granted: new Set<string>(), checkMs: 0 };
+const state = { missing: [] as string[], changed: [] as string[], unreadable: [] as string[], allowed: true, granted: new Set<string>(), checkMs: 0, here: false };
 
 vi.mock("@tauri-apps/plugin-fs", () => ({
   BaseDirectory: { AppData: 1, Resource: 2, AppLocalData: 3 },
@@ -39,6 +39,10 @@ vi.mock("@tauri-apps/api/core", () => ({
     commands.push({ cmd, args });
     if (cmd === "py_env_python_path_uv") return "/data/uv/plugin-lumen/venv/bin/python";
     if (cmd === "py_env_setup_uv") return void files.set(VENV_PYTHON, "");
+    if (cmd === "py_env_setup_uv_here") {
+      if (state.here) files.set(`${(args!.payload as { venvHome: string }).venvHome}/bin/python`, "");
+      return state.here;
+    }
     if (cmd === "plugin_files") {
       if (args?.fetch) state.missing = state.changed = [];
       // (asked only whether they are there: none read through - one changed at its own size not known - and at once)
@@ -60,6 +64,8 @@ vi.mock("./net/network", () => ({
     if (state.allowed) state.granted.add(r.purpose);
     return state.allowed;
   },
+  // (nothing comes: how far a set-up has come is pyEnvStop.test's)
+  useNetwork: { getState: () => ({ connections: [] }), subscribe: () => () => {} },
 }));
 
 const { ensurePyEnv, pyEnvReady, setUpFiles, setUpQuestions, useCheckingFiles } = await import("./pyEnv");
@@ -95,6 +101,7 @@ describe("setting a plugin up, with what it downloads besides", () => {
     checkingSeen.length = 0;
     state.allowed = true;
     state.granted.clear();
+    state.here = false;
   });
   const fetched = () => commands.some((c) => c.cmd === "plugin_files" && c.args?.fetch === true);
   const stamp = () => JSON.parse(files.get(STAMP) ?? "{}");
@@ -323,6 +330,57 @@ describe("setting a plugin up, with what it downloads besides", () => {
     await ensurePyEnv("plugin-lumen");
     expect(asked).toEqual([]);
     expect(fetched()).toBe(false);
+  });
+});
+
+describe("setting a plugin up out of what is on this computer already", () => {
+  // (a plugin that downloads nothing of its own, its lock naming no package: uv and Python are all it needs)
+  const plain = PLUGINS.find((p) => p.env !== "pixi" && !p.downloads.length)!;
+  const ALONE = "# Python alone\n";
+  const RECORD = `env-stamps/uv/${plain.profile}.json`;
+  const given = () => commands.map((c) => c.cmd).filter((c) => c.startsWith("py_env_setup"));
+  beforeEach(() => {
+    files.clear();
+    files.set(plain.lock, ALONE);
+    commands.length = asked.length = 0;
+    state.missing = [];
+    state.allowed = true;
+    state.granted.clear();
+    state.here = true;
+  });
+
+  it("asks nothing and downloads nothing where uv and Python are here - and the next time it is there", async () => {
+    await ensurePyEnv(plain.profile, { fromHere: true });
+    expect(asked).toEqual([]);
+    expect(given()).toEqual(["py_env_setup_uv_here"]);
+    expect(JSON.parse(files.get(RECORD)!)).toEqual({ lockSha: await sha256(ALONE), py: "3.12" });
+    await ensurePyEnv(plain.profile, { fromHere: true });
+    expect(given()).toEqual(["py_env_setup_uv_here"]);
+    expect(await pyEnvReady(plain.profile)).toBe(true);
+  });
+
+  it("asks as ever where they are not - and sets nothing up on a no", async () => {
+    state.here = false;
+    state.allowed = false;
+    await expect(ensurePyEnv(plain.profile, { fromHere: true })).rejects.toThrow(/was not allowed it/);
+    expect(asked).toHaveLength(1);
+    expect(given()).toEqual(["py_env_setup_uv_here"]);
+    expect(files.has(RECORD)).toBe(false);
+    state.allowed = true;
+    await ensurePyEnv(plain.profile, { fromHere: true });
+    expect(given()).toEqual(["py_env_setup_uv_here", "py_env_setup_uv_here", "py_env_setup_uv"]);
+  });
+
+  it("asks as ever where a file of its own is to be downloaded besides, and where it was not told to do without asking", async () => {
+    files.set(lumen.lock, ALONE);
+    state.missing = [dmg.file];
+    await ensurePyEnv("plugin-lumen", { fromHere: true });
+    expect(asked).toHaveLength(1);
+    expect(given()).toEqual(["py_env_setup_uv"]);
+    commands.length = asked.length = 0;
+    await ensurePyEnv(plain.profile);
+    expect(asked).toHaveLength(1);
+    expect(given()).toEqual(["py_env_setup_uv"]);
   });
 });
 

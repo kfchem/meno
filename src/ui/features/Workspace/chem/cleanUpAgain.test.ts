@@ -76,7 +76,7 @@ describe("a structure selected whole, cleaned up again", () => {
     expect(p.model()).toBe(drawn);
   }, measured(650));
 
-  it("is cleaned whole after an undo and a redo too, its H's back and selected with the rest", async () => {
+  it("is cleaned whole after an undo and a redo too, its H's back and selected with it", async () => {
     const p = await page(ROMIDEPSIN);
     p.selectAll();
     await p.clean({ hydrogens: "none" });

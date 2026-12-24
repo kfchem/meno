@@ -1,11 +1,26 @@
 import type * as THREE from "three";
+import { roomScaled, type Room, type RoomHeld } from "../utils/viewRoom";
 
 /**
  * Where the view is to go - a fit to what is drawn - for PanZoom2D, which
  * owns the camera, to take it there smoothly rather than jump. Whatever the
  * user does to the view meanwhile wins: a press or a wheel lets it go.
+ *
+ * `beside`: worked out for what the column will cover once it is there - a
+ * PDF read, its place on the page brought beside it; a talk ended, the
+ * column opening again (`besideColumn`). The view goes there in step with
+ * the column, there as it is (./coverLayer `FollowCover`), and no more is
+ * kept whole than the goal itself shows. Till this time, by the page's
+ * clock (ms): a column that does not set off, or stops on its way, is
+ * waited for no longer, and the view eases there as to any goal.
  */
-export type ViewGoal = { zoom: number; x: number; y: number };
+export type ViewGoal = { zoom: number; x: number; y: number; beside?: number };
+
+/** How long the column's next step is waited for, in ms: longer than a slow frame. */
+const COLUMN_STEP_MS = 150;
+
+/** A goal the view goes to in step with the column, which is setting off or on its way (`ViewGoal`, `beside`). */
+export const besideColumn = (to: ViewGoal): ViewGoal => ({ ...to, beside: performance.now() + COLUMN_STEP_MS });
 
 const goals = new WeakMap<THREE.Camera, ViewGoal>();
 
@@ -43,6 +58,29 @@ export function viewGoalOf(camera: THREE.Camera): ViewGoal | undefined {
 
 export function letViewGoalGo(camera: THREE.Camera): void {
   goals.delete(camera);
+}
+
+/**
+ * What is held of a camera's view as the room it is seen in changes
+ * (../utils/viewRoom), and the room as it is now: kept by the canvas's
+ * `FollowCover` (./coverLayer).
+ */
+type HeldNow = { held: RoomHeld | null; room: Room };
+
+const rooms = new WeakMap<THREE.Camera, HeldNow>();
+
+export function viewHeldOf(camera: THREE.Camera): HeldNow | undefined {
+  return rooms.get(camera);
+}
+
+export function setViewHeld(camera: THREE.Camera, now: HeldNow): void {
+  rooms.set(camera, now);
+}
+
+/** The page laid again at a scale `k` times as large in its own units, the view with it (./FollowStyle): what is held of it too. */
+export function scaleViewHeld(camera: THREE.Camera, k: number): void {
+  const now = rooms.get(camera);
+  if (now?.held) rooms.set(camera, { ...now, held: roomScaled(now.held, k) });
 }
 
 /**

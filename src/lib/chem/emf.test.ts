@@ -572,6 +572,70 @@ describe("a reaction arrow in a picture", () => {
   });
 });
 
+describe("half heads in a picture", () => {
+  // equilibria, even and uneven, thin and thick; and a fishhook from a C-Br bond onto its Br
+  const drawn: Drawn = {
+    atoms: [
+      { id: 1, x: 0, y: 3 * L, r: 0.9, el: "C" },
+      { id: 2, x: L, y: 3 * L, r: 0.9, el: "Br" },
+    ],
+    bonds: [{ id: 10, a: 1, b: 2, order: 1 }],
+    relations: [{ id: 1, kind: "electrons", ends: [{ bond: 10 }, { atom: 2 }], shape: { half: true } }],
+    arrows: [
+      { id: 1, x: 0, y: 0, angle: 0, length: 3 * L, kind: "equilibrium" },
+      { id: 2, x: 0, y: -2 * L, angle: 0.7, length: 3 * L, kind: "equilibrium", longer: "forward", weight: "thick" },
+      { id: 3, x: 0, y: -4 * L, angle: Math.PI, length: 3 * L, kind: "equilibrium", longer: "backward", weight: "thin" },
+    ],
+  };
+  const { layout, opts } = drawingLayout(drawn, aromatic, MENO);
+  type Q = number[][];
+  /** How far `p` is off the line through `a` and `b`, to its left. */
+  const offLine = (p: number[], a: number[], b: number[]) => ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / Math.hypot(b[0] - a[0], b[1] - a[1]);
+  /** Of each equilibrium - its two lines, then its two heads - and the fishhook, how far each point is off its line's inner edge, the one away from the barb. */
+  const offs = (polys: Q[], curve: Q, width: number) => {
+    const arrows = polys.slice(-12);
+    const out = [0, 4, 8].flatMap((k) =>
+      [0, 1].map((i) => {
+        const [line, head] = [arrows[k + i], arrows[k + 2 + i]];
+        // (a line's outline: up its right edge, back down its left)
+        const edges = [[line[0], line[1]], [line[3], line[2]]];
+        const inner = Math.abs(offLine(head[1], edges[0][0], edges[0][1])) > Math.abs(offLine(head[1], edges[1][0], edges[1][1])) ? edges[0] : edges[1];
+        return Math.abs(offLine(head[0], inner[0], inner[1]));
+      }),
+    );
+    // (the fishhook's: its line's end, going the way its last control point says, half its width in from there)
+    const hook = polys[polys.length - 13];
+    const [from, end] = curve.slice(-2);
+    return [...out, Math.abs(Math.abs(offLine(hook[0], from, end)) - width / 2), Math.sign(offLine(hook[0], from, end)) === -Math.sign(offLine(hook[1], from, end)) ? 0 : Infinity];
+  };
+
+  it("have their points on their lines' inner edges in an SVG", () => {
+    const svg = createSVG(layout, opts);
+    const numbers = (d: string) => d.match(/-?[\d.]+(?:e-?\d+)?/g)!.map(Number);
+    const pairs = (n: number[]) => Array.from({ length: n.length / 2 }, (_, i) => n.slice(2 * i, 2 * i + 2));
+    const polys = [...svg.matchAll(/<path d="(M [^"]*Z)" fill="[^"]*" stroke="none"/g)].map((x) => pairs(numbers(x[1])));
+    const [, d, width] = /<path d="(M[^"]*C[^"]*)" fill="none"[^>]*stroke-width="([\d.]+)"/.exec(svg)!;
+    const found = offs(polys, pairs(numbers(d)), Number(width));
+    expect(found).toHaveLength(8);
+    for (const off of found) expect(off).toBeLessThan(1e-6);
+  });
+
+  it("have them there in an EMF too, as near as the EMF's whole units come", () => {
+    const { emf } = layoutEmf(layout, opts);
+    const records = emfRecords(emf)!;
+    const pointsOf = (body: Uint8Array) => {
+      const v = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      return Array.from({ length: v.getUint32(16, true) }, (_, i) => [v.getInt32(20 + 8 * i, true), v.getInt32(24 + 8 * i, true)]);
+    };
+    const polys = records.filter((r) => r.type === 3).map((r) => pointsOf(r.body)); // EMR_POLYGON
+    const curve = pointsOf(records.find((r) => r.type === 2)!.body); // EMR_POLYBEZIER
+    // (the line as wide as a bond's, in the EMF's units: as its two edges are in an even equilibrium's line)
+    const line = polys[polys.length - 12];
+    const found = offs(polys, curve, Math.hypot(line[0][0] - line[3][0], line[0][1] - line[3][1]));
+    for (const off of found) expect(off).toBeLessThanOrEqual(3);
+  });
+});
+
 describe("layoutEmf with R and S on a molecule in 3D", () => {
   // (a stereocentre, its R shown)
   const centre = {

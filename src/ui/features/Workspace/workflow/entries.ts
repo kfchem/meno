@@ -19,7 +19,8 @@ import { partOf } from "../chem/cleanUp";
 import { stereoKnown } from "./configurations";
 import { NUMBERING, OWN_NUMBERING } from "../../../../lib/steps/restraints";
 import { speciesOf } from "../../../../lib/io/writers";
-import { isSkeleton } from "../utils/completeness";
+import { isSkeleton, ordersUnknown } from "../utils/completeness";
+import { chainResidues } from "../../../../lib/chem/chainHydrogens";
 import { groupLetter } from "../../../../lib/nodes/base";
 import { aboveText, numberText, resultsRenumbered } from "../../../../lib/calc/results";
 import type { Arrow, CompoundSource, DrawnRecord, Member, Model, Molecule3D, PictureItem, Plus, WorkflowSet } from "../store/types";
@@ -437,7 +438,7 @@ export function numberingKey(references: readonly Pick<SetEntry, "atoms" | "bond
 }
 
 /** The numbering an entry is in now (lib/steps `NUMBERING`): the label Atom map wrote on it - or, never mapped, its own, with the key Atom map would give it as its reference. */
-export function numberingOf(e: SetEntry): string {
+export function numberingOf(e: Pick<SetEntry, "atoms" | "bonds" | "properties">): string {
   const n = e.properties?.[NUMBERING];
   return n?.status === "computed" && typeof n.value === "string" ? n.value : `${OWN_NUMBERING} (${numberingKey([e])})`;
 }
@@ -625,9 +626,16 @@ export const conformersOfOne = (m: Pick<Molecule3D, "conformerSet">) => m.confor
  * 3D. A set mixing the two is molecules in 3D, and no step takes it
  * (`plainAmong`).
  */
-/** Whether a set can be read as a table in the column: molecules in 3D it holds off the page, or structures drawn (structuresTable). */
+/** Whether a set can be read as a table in the column: a table it holds, molecules in 3D - on the page or held off it - or structures drawn (structuresTable). None of pictures, a number or a chart, nor of a set with nothing in it. */
 export function readAsTable(page: Page, set: WorkflowSet): boolean {
-  return !!set.collection || holdsOf(page, set) === "structures";
+  return !!set.table || holdsMolecules(page, set) || holdsOf(page, set) === "structures";
+}
+
+/** Whether a set holds molecules in 3D, any: on the page, or off it (`WorkflowSet.collection`). */
+export function holdsMolecules(page: Page, set: WorkflowSet): boolean {
+  if (set.collection) return true;
+  const holds = holdsOf(page, set);
+  return (holds === "molecules" || holds === "conformers") && setMolecules(page, set).length > 0;
 }
 
 export function holdsOf(page: Page, set: WorkflowSet): SetHolds {
@@ -864,6 +872,37 @@ export function skeletonsRefused(kind: StepKind, entries: readonly SetEntry[]): 
   if (!kindInfo(kind).whole) return null;
   const skeletons = new Set(entries.flatMap((e, i) => (e.skeleton ? [e.from ?? `#${i}`] : [])));
   return skeletons.size ? skeletonWhy(skeletons.size) : null;
+}
+
+/**
+ * Why a molecule's bond orders are not to be counted on, for values worked
+ * out of every bond it has (kinds `givesValues`): they are not known, as its
+ * own mark says it (utils/completeness `ordersUnknown`) - its file gave none
+ * and none have been found; for a PDB entry, a ligand's, or its chains', which
+ * no plugin finds and are given from the dictionary or with their hydrogens,
+ * whatever was found of its ligands - or some were estimated from where its
+ * atoms stand, which is a guess. None, where they are known: its file's,
+ * found from its shape, given from a SMILES or from the dictionary.
+ */
+export function ordersNotKnownWhy(m: Molecule3D): string | null {
+  if (ordersUnknown(m, false)) return "its bond orders are not known";
+  if (m.biopolymer && ordersUnknown(m, chainResidues({ atoms: m.atoms, biopolymer: m.biopolymer }).length > 0)) return "the bond orders of its chains are not known";
+  const estimated = m.bondOrders === "estimated" || Object.values(m.ligandOrders ?? {}).includes("estimated");
+  return estimated ? "its bond orders are estimated from where its atoms stand" : null;
+}
+
+/**
+ * Why a step that works values out of whole molecules (kinds `givesValues`)
+ * works none out of this one: its bond orders are not to be counted on
+ * (`ordersNotKnownWhy`), or its hydrogens, or some of them, are not in its
+ * file (lib/chem/skeleton) - or both, said together, so that the chemist
+ * mends both at once. Such an entry is set aside by name before anything is
+ * sent, never counted as the molecule it is not, and the rest are worked out.
+ */
+export function notDescribedWhy(m: Molecule3D): string | null {
+  const orders = ordersNotKnownWhy(m);
+  const hydrogens = isSkeleton(m) ? "its hydrogens are not in its file" : null;
+  return orders && hydrogens ? `${orders} and ${hydrogens}` : (orders ?? hydrogens);
 }
 
 /** What an entry's molecule knew of its bonds' orders and its hydrogens, as a molecule a step gives back keeps it: "Bond orders unknown" stays said over it. */
@@ -1202,7 +1241,7 @@ function readingOf(calc: SetEntry["calc"], id: string): number | string | undefi
  * it said it ("none", the gas phase stated; unsaid, not stated). Only an
  * energy in hartrees is taken.
  */
-function thermoOf(e: SetEntry, geometry: string): Partial<Record<(typeof THERMO_PROPERTIES)[number], Property>> {
+function thermoOf(e: Pick<SetEntry, "calc">, geometry: string): Partial<Record<(typeof THERMO_PROPERTIES)[number], Property>> {
   const calc = e.calc;
   if (!calc?.results?.length) return {};
   const kelvin = readingOf(calc, "thermo.temperature");
@@ -1364,7 +1403,7 @@ function convergedProperty(e: SetEntry): Partial<Record<"converged", Property>> 
  * them. Meno judges nothing by them: whether one is a minimum, or a saddle
  * point, is the chemist's to say.
  */
-function imaginaryProperties(e: SetEntry, at: At): Partial<Record<"imaginary" | "imaginary.first" | "imaginary.second", Property>> {
+function imaginaryProperties(e: Pick<SetEntry, "imaginary" | "calc" | "properties">, at: At): Partial<Record<"imaginary" | "imaginary.first" | "imaginary.second", Property>> {
   const found = imaginaryOf(e);
   if (found === "not computed") return {};
   const sizes = found.map(Math.abs).sort((p, q) => q - p);
@@ -1373,6 +1412,29 @@ function imaginaryProperties(e: SetEntry, at: At): Partial<Record<"imaginary" | 
     imaginary: of(sizes.length, "none"),
     ...(sizes.length > 0 ? { "imaginary.first": of(sizes[0], "cm-1") } : {}),
     ...(sizes.length > 1 ? { "imaginary.second": of(sizes[1], "cm-1") } : {}),
+  };
+}
+
+/**
+ * What was found of frame `f` of a molecule a set holds, beyond what its
+ * table's own columns say - its energy, name and number (workflow/setTable):
+ * its properties as its entry record has them (`entryOfSet`) - its own, a
+ * model's or a step's, and what it carries of its calculation - with its
+ * calculation's thermochemistry and how many imaginary frequencies it has.
+ * Read off the molecule itself, no entry made of it: a set's table opens
+ * on every entry at once. `key` is its geometry's (lib/entry
+ * `geometryKey`), asked for only where one of them is of a geometry.
+ */
+export function foundOf(m: Molecule3D, f: number, key: () => string): Record<string, Property> {
+  const n = framesOf(m);
+  const properties = m.properties?.length === n ? m.properties[f] : undefined;
+  const calc = m.calc && f === calcFrame(m, n) ? m.calc : undefined;
+  const e = { calc, properties, imaginary: imaginaryAt(m, f, n) };
+  const at = (): At => ({ geometry: key(), ...(calc?.solvation ? { solvent: calc.solvation } : {}) });
+  return {
+    ...Object.fromEntries(Object.entries(properties ?? {}).filter(([k]) => !MENO_OWN.has(k) || CALC_CARRIED.includes(k))),
+    ...(calc?.results?.some((r) => (THERMO_PROPERTIES as readonly string[]).includes(r.id)) ? thermoOf(e, key()) : {}),
+    ...(imaginaryOf(e) === "not computed" ? {} : imaginaryProperties(e, at())),
   };
 }
 
