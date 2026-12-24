@@ -55,8 +55,8 @@ const both = (a: Letters, b: Letters): Letters => {
   return () => (read ??= new Set([...a(), ...b()]));
 };
 
-// (code page 932, but for the rows left to its user; and the characters in common use in Japanese that it has not)
-const JIS = both(letters("shift_jis", [...span(0x81, 0x9f), ...span(0xe0, 0xef), ...span(0xfa, 0xfc)], span(0x40, 0xfc)), () => new Set("剝塡頰"));
+// (code page 932, but for the rows left to its user and the last three, whose letters are in the rows before them too; and the characters in common use in Japanese that it has not)
+const JIS = both(letters("shift_jis", [...span(0x81, 0x9f), ...span(0xe0, 0xef)], span(0x40, 0xfc)), () => new Set("剝塡頰"));
 const KOREAN_LETTERS = letters("euc-kr", span(0x81, 0xfe), span(0x41, 0xfe));
 const BIG5 = letters("big5", span(0xa1, 0xf9), [...span(0x40, 0x7e), ...span(0xa1, 0xfe)]);
 

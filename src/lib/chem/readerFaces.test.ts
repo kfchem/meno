@@ -47,6 +47,14 @@ describe("the typefaces a metafile names for letters its own has not", () => {
     ["a simplified character in a word with kana: in the one typeface that has both", "产の", [["产の", S]]],
     ["characters of two writings in a word: in the typeface that has them all", "产產の", [["产產の", S]]],
     ["letters no one typeface has together: letter by letter", "产ｶ", [["产", S], ["ｶ", J]]],
+    ["the same, a letter in the typeface of the writing it tells of before one that only has it too", "產ｶ", [["產", T], ["ｶ", J]]],
+    ["the same, a letter that tells of none in the typeface that has it", "㐀ｶ", [["㐀", S], ["ｶ", J]]],
+    ["a letter none of these has, in simplified Chinese: with its text", "ㄮ产", [["ㄮ产", S]]],
+    ["a letter with its accent, in the middle of a word: one word", "产\u0301の", [["产\u0301の", S]]],
+    ["a Japanese character of the vendors' rows of Shift_JIS", "髙橋", [["髙橋", J]]],
+    ["a Japanese character of JIS X 0212, in kana", "丂の", [["丂の", J]]],
+    ["a letter left to whoever uses a code page: no typeface's", "产率 \uE766", [["产率 ", S], ["\uE766", "own"]]],
+    ["a sign beside Korean, which tells of no other writing", "수율 ℃", [["수율 ", K], ["℃", SIGNS]]],
     ["a Japanese character of no Shift_JIS, in kana", "剝がす", [["剝がす", J]]],
     ["a Japanese character of no Shift_JIS, among characters alone", "剝離", [["剝離", J]]],
     ["a squared unit and a Roman numeral", "㎎ Ⅲ", [["㎎ Ⅲ", J]]],
@@ -80,6 +88,11 @@ describe("the typefaces a metafile names for letters its own has not", () => {
     expect(named("v\u20D7 1 \u212B", "Has Marks")).toEqual([["v\u20D7 1 \u212B", "own"]]);
   });
 
+  it("names a typeface for a letter of two code units though the drawing's own has it: EMF+ cannot look it up there", () => {
+    registerGlyphs("Has Beyond", { ...latin, has: (ch) => ch === "𝛼" || latin.has(ch) });
+    expect(named("a𝛼", "Has Beyond")).toEqual([["a", "own"], ["𝛼", SIGNS]]);
+  });
+
   it("is its own, one part, where it has every letter: Latin, Greek, a sign, an accent", () => {
     for (const text of ["", "H2SO4 (cat.)", "25 °C ± 1", "α-pinene", "e\u0301"]) expect(faceParts(text, "Latin Sans"), text).toEqual([{ text, from: 0 }]);
   });
@@ -87,6 +100,8 @@ describe("the typefaces a metafile names for letters its own has not", () => {
   it("is its own for Japanese where it has that, but for Meno's own Japanese typeface, which a reader has not", () => {
     expect(named("収率 80%", "Own Japanese")).toEqual([["収率 80%", "own"]]);
     expect(named("収率 80%", "IBM Plex Sans JP")).toEqual([["収率 ", J], ["80%", "own"]]);
+    // (a word no typeface has whole: its own letters its own)
+    expect(named("収产ｶ", "Own Japanese")).toEqual([["収", "own"], ["产", S], ["ｶ", "own"]]);
     // (Korean it has none of)
     expect(named("収率 수율", "Own Japanese")).toEqual([["収率 ", "own"], ["수율", K]]);
   });

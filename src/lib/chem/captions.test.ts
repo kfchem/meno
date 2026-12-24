@@ -18,6 +18,19 @@ describe("a caption's words", () => {
     expect(shown("Pd(PPh3)4")).toBe("Pd(PPh|_3|)|_4");
   });
 
+  it("tell each line, and each word of a spread one, the whole they are a part of and where they begin in it - words that may have letters of another typeface, set as several texts", () => {
+    const among = (...a: Parameters<typeof captionSet>) => captionSet(...a).items.map((t) => [t.text, t.among]);
+    const text = "反应 温度\n回流";
+    expect(among(text, 0, 0, 10)).toEqual([["反应 温度", { text, at: 0 }], ["回流", { text, at: 6 }]]);
+    const long = "加热 回流 两小时";
+    const spread = captionSet(long, 0, 0, 10, ACS_LABEL_SET, 60, "justify").items;
+    expect(spread.length).toBeGreaterThan(2);
+    for (const t of spread) expect(long.slice(t.among!.at).startsWith(t.text), t.text).toBe(true);
+    // (one line, and Latin words: nothing to be told)
+    expect(among("反应 温度", 0, 0, 10)).toEqual([["反应 温度", undefined]]);
+    expect(among("heat\n12 h", 0, 0, 10)).toEqual([["heat", undefined], ["12 h", undefined]]);
+  });
+
   it("set a prefix in italics only at a word's start, and a sign at a formula's end as its charge", () => {
     expect(shown("t-BuOK, THF")).toBe("/t/|-BuOK, THF");
     expect(shown("m-CPBA, CH2Cl2")).toBe("/m/|-CPBA, CH|_2|Cl|_2");

@@ -5,7 +5,7 @@ import { drawingLayout } from "../../ui/features/Workspace/fileActions";
 import type { Drawn } from "../../ui/features/Workspace/store/types";
 import { layoutEmf } from "./emf";
 import { readKerning } from "./kerning";
-import { addFallbackGlyphs, labelFont, letterPlaces, readGlyphs, registerGlyphs } from "./labelFonts";
+import { addFallbackGlyphs, labelFont, letterPlaces, readGlyphs, registerCut, registerGlyphs } from "./labelFonts";
 import { labelSetOf, placeLabel, runFont } from "./layout2d";
 import { MENO, type DrawingStyle } from "./style";
 
@@ -14,8 +14,8 @@ import { MENO, type DrawingStyle } from "./style";
  * places in [MS-EMF] and [MS-EMFPLUS], not by the writer's code.
  */
 
-const read = (file: string) => {
-  const b = readFileSync(new URL(`../../assets/fonts/${file}`, import.meta.url));
+const read = (file: string, folder = "../../assets/fonts") => {
+  const b = readFileSync(new URL(`${folder}/${file}`, import.meta.url));
   const bytes = b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
   return readGlyphs(parse(bytes), readKerning(bytes));
 };
@@ -26,8 +26,8 @@ type Gdi = { text: string; units: number; x: number; y: number; dx: number[]; op
 type Plus = { kind: "looked up" | "string"; face: string; em: number; style: number; options?: number; letters: { ch: string; x: number; y: number }[]; rect?: number[]; format?: Record<string, number>; brush: number };
 const chars = (v: DataView, at: number, n: number) => Array.from({ length: n }, (_, i) => String.fromCharCode(v.getUint16(at + 2 * i, true))).join("");
 
-/** The text records of an EMF, GDI's and EMF+'s, each with the font it is set in. */
-function textRecords(emf: Uint8Array): { gdi: Gdi[]; plus: Plus[] } {
+/** The text records of an EMF, GDI's and EMF+'s, each with the font it is set in; and how many string formats it defines. */
+function textRecords(emf: Uint8Array): { gdi: Gdi[]; plus: Plus[]; formats: number } {
   const v = new DataView(emf.buffer, emf.byteOffset, emf.byteLength);
   const fonts = new Map<number, Omit<Gdi, "text" | "units" | "x" | "y" | "dx" | "options" | "color">>();
   const slots = new Map<number, { type: number; at: number }>();
@@ -35,6 +35,7 @@ function textRecords(emf: Uint8Array): { gdi: Gdi[]; plus: Plus[] } {
   const plus: Plus[] = [];
   let font = 0;
   let color = 0;
+  let formats = 0;
   for (let at = 0; at < emf.length; at += v.getUint32(at + 4, true)) {
     const type = v.getUint32(at, true);
     const i32 = (o: number) => v.getInt32(at + o, true);
@@ -55,6 +56,7 @@ function textRecords(emf: Uint8Array): { gdi: Gdi[]; plus: Plus[] } {
       const flags = v.getUint16(at + 18, true);
       const f32 = (o: number) => v.getFloat32(d + o, true);
       const u32 = (o: number) => v.getUint32(d + o, true);
+      if (kind === 0x4008 && ((flags >> 8) & 0x7f) === 7) formats++;
       if (kind === 0x4008) slots.set(flags & 0xff, { type: (flags >> 8) & 0x7f, at: d });
       const named = () => {
         const o = slots.get(flags & 0xff)!;
@@ -75,7 +77,7 @@ function textRecords(emf: Uint8Array): { gdi: Gdi[]; plus: Plus[] } {
       }
     }
   }
-  return { gdi, plus };
+  return { gdi, plus, formats };
 }
 
 type Words = NonNullable<Drawn["captions"]>[number];
@@ -381,13 +383,41 @@ describe("the letters a metafile's typeface has not, as its records say them", (
     }
     // (first of all, and alone)
     expect(drawn({ text: "\uD83D収率" }).gdi.map((g) => [g.text, g.dx])).toEqual(drawn({ text: "収率" }).gdi.map((g) => [g.text, g.dx]));
-    expect(textRecords(drawn({ text: "\uD83D" }).emf)).toEqual({ gdi: [], plus: [] });
+    expect(textRecords(drawn({ text: "\uD83D" }).emf)).toEqual({ gdi: [], plus: [], formats: 0 });
   });
 
   it("bold and italic ones asked for so, in the typeface that has them", () => {
     const r = drawn({ text: "a 収率 b", marks: [{ from: 2, to: 3, bold: true }, { from: 3, to: 4, italic: true }] });
     expect(r.gdi.filter((g) => g.face === "Yu Gothic").map((g) => [g.text, g.weight, g.italic])).toEqual([["収", 700, 0], ["率", 400, 1]]);
     expect(r.plus.filter((p) => p.face === "Yu Gothic").map((p) => p.style)).toEqual([1, 2]);
+  });
+
+  it("a bold run's letters stand by their own bold widths, those of another typeface beside them too", () => {
+    const upright = read("IBMPlexSans-Regular.ttf");
+    const bold = read("IBMPlexSans-Bold.ttf", "../../../src-tauri/resources/fonts");
+    registerGlyphs("Bold Sans", upright);
+    registerCut("Bold Sans", { bold: true }, bold);
+    const r = drawn({ text: "mm収mm", marks: [{ from: 0, to: 3, bold: true }] }, { ...style, fontFamily: "Bold Sans" });
+    expect(r.gdi.map((g) => [g.text, g.weight])).toEqual([["mm", 700], ["収", 700], ["mm", 400]]);
+    const units = -r.gdi[0].height;
+    expect(Math.abs(bold.advance("m") - upright.advance("m")) * units).toBeGreaterThan(3);
+    expect(Math.abs(r.gdi[0].dx[0] - bold.advance("m") * units)).toBeLessThanOrEqual(1);
+    expect(Math.abs(r.gdi[2].dx[0] - upright.advance("m") * units)).toBeLessThanOrEqual(1);
+    expect(Math.abs(r.gdi[1].x - r.gdi[0].x - 2 * bold.advance("m") * units)).toBeLessThanOrEqual(2);
+  });
+
+  it("one typeface by two character sets is two fonts: a drawing in Yu Gothic, its file not read", () => {
+    const r = drawn({ text: "Yield 収率" }, { ...style, fontFamily: "Yu Gothic" });
+    expect(faces(r)).toEqual([["Yield ", "Yu Gothic", 1], ["収率", "Yu Gothic", 128]]);
+  });
+
+  it("a label on two lines keeps its second where it is, whatever emoji its first has", () => {
+    const { layout, opts } = drawn({ text: "x" });
+    const texts = [{ ...layout.texts[0], text: "🔥H2", runs: [{ text: "🔥" }, { text: "H" }, { text: "2", sub: true }], anchorRun: 0, stack: "below" as const, atom: 0 }];
+    const { gdi } = textRecords(layoutEmf({ ...layout, texts }, opts).emf);
+    const page = placeLabel(texts[0], texts[0].fontPx, labelSetOf(opts));
+    expect(gdi.map((g) => g.text)).toEqual(["🔥", "H", "2"]);
+    gdi.forEach((g, i) => expect(Math.abs((g.x - gdi[0].x) / 20 - (page[i].x - page[0].x) * layout.zoom), g.text).toBeLessThan(0.11));
   });
 
   it("a run is of the writing of the words it is among, though it is marked apart", () => {
@@ -463,7 +493,8 @@ describe("the letters a metafile's typeface has not, as its records say them", (
     const { layout, opts } = drawn({ text: "🔥 収 a" });
     const texts = Array.from({ length: 80 }, (_, i) => ({ ...layout.texts[0], fontPx: layout.texts[0].fontPx * (1 + i / 20) }));
     // (textRecords checks each string's format and each font by its kind)
-    const { plus } = textRecords(layoutEmf({ ...layout, texts }, opts).emf);
+    const { plus, formats } = textRecords(layoutEmf({ ...layout, texts }, opts).emf);
+    expect(formats).toBe(1);
     expect(plus.filter((p) => p.kind === "string").map((p) => p.face)).toEqual(Array(80).fill("Segoe UI Emoji"));
   });
 });
