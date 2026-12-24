@@ -915,8 +915,8 @@ fn take_turn(dir: &Path, spec: &JobSpec, base: &JobRecord, slots: u32, finished:
 }
 
 /// A running program, and the group - or job object - it and what it starts are in.
-struct Program {
-    child: std::process::Child,
+pub(crate) struct Program {
+    pub(crate) child: std::process::Child,
     #[cfg(windows)]
     job: JobObject,
 }
@@ -925,6 +925,10 @@ struct Program {
 /// (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`): on every way out, never left open.
 #[cfg(windows)]
 struct JobObject(windows_sys::Win32::Foundation::HANDLE);
+
+/// (a handle is the process's, good on any of its threads: a set-up's program is held across them, setupstop.rs)
+#[cfg(windows)]
+unsafe impl Send for JobObject {}
 
 #[cfg(windows)]
 impl Drop for JobObject {
@@ -938,7 +942,7 @@ impl Drop for JobObject {
 impl Program {
     /// Stop it and everything it started: asked (`hard` false), then made to.
     #[cfg(unix)]
-    fn stop(&mut self, hard: bool) {
+    pub(crate) fn stop(&mut self, hard: bool) {
         // (its group is its own, named by it)
         let group = self.child.id() as libc::pid_t;
         unsafe {
@@ -948,7 +952,7 @@ impl Program {
 
     /// (Windows asks nothing of a program without a window: it is made to stop at once.)
     #[cfg(windows)]
-    fn stop(&mut self, _hard: bool) {
+    pub(crate) fn stop(&mut self, _hard: bool) {
         unsafe {
             windows_sys::Win32::System::JobObjects::TerminateJobObject(self.job.0, 1);
         }
@@ -975,6 +979,13 @@ fn spawn_program(dir: &Path, program: &str, args: &[String], env: &BTreeMap<Stri
         .stdin(input)
         .stdout(log.try_clone()?)
         .stderr(log);
+    start_program(&mut cmd)
+}
+
+/// A program started as `cmd` says, in a group - or job object - of its own,
+/// so that `Program::stop` ends it and everything it started: a job's
+/// program, and the one a plugin is set up with (setupstop.rs).
+pub(crate) fn start_program(cmd: &mut Command) -> std::io::Result<Program> {
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
@@ -987,7 +998,7 @@ fn spawn_program(dir: &Path, program: &str, args: &[String], env: &BTreeMap<Stri
     // the job is stopped; one that cannot be let go is ended, its job object
     // closed with it)
     #[cfg(windows)]
-    let (mut child, job) = start_held(&mut cmd)?;
+    let (mut child, job) = start_held(cmd)?;
     #[cfg(windows)]
     if !let_go(child.id()) {
         let _ = child.kill();

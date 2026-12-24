@@ -15,6 +15,7 @@ import { setConnectionMaker } from "./connections";
 import { scriptedModel } from "./scripted";
 import { scriptedBackend } from "./scriptedBackend";
 import { callTool, NO_SUCH } from "./tools";
+import { callLine, exchangeRows } from "./said";
 import { SEES, saidToSend, scopeOf, TOLD_REST, toldFor } from "./turn";
 import { readConversations } from "./saved";
 import { conversationTabs, statusOf } from "./tabs";
@@ -553,6 +554,9 @@ describe("what a session reaches is read at each call", () => {
     r.store.getState().updateConversation(r.A, { rights: { propose: true } });
     expect((await r.call(p, r.A, "change", { command: "delete", ids: ["arrow:1"] }))?.ok).toBe(true);
     expect((await r.call(p, r.A, "joined"))?.text).toContain("may read and propose changes");
+    // (the line the card says of it)
+    const row = exchangeRows(r.conv(r.A).said).filter((x) => x.kind === "call").slice(-1)[0];
+    expect(row.kind === "call" && callLine(row.call, row.answer)).toBe("Asked what it may do here · Done");
   });
 
   it("21. joined again with changes waiting: the open set goes on where nothing came between", async () => {
