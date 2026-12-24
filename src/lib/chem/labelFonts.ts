@@ -92,12 +92,14 @@ export const STAND_IN = "\u25A1";
 /**
  * A letter that the typefaces which have it set about an em wide: a Chinese,
  * a Japanese or a Korean one, the full-width forms of others - not the
- * half-width ones - and an emoji. It is measured so where none of Meno's has
- * it - its file not read yet, or not to be had - as every written form leaves
- * it to the reader's own typefaces, and would be cut off in less room; only
- * the canvas draws a stand-in there, a narrower one in some typefaces.
+ * half-width ones - and an emoji; no mark that comes with one, such as the
+ * voicing marks of kana typed apart. It is measured so where none of Meno's
+ * has it - its file not read yet, or not to be had - as every written form
+ * leaves it to the reader's own typefaces, and would be cut off in less
+ * room; only the canvas draws a stand-in there, a narrower one in some
+ * typefaces.
  */
-const EM_WIDE = /^(?![\uFF61-\uFFDC])[\p{Script=Han}\p{Script=Hangul}\u3000-\u30FF\u31F0-\u31FF\uFF01-\uFF60\uFFE0-\uFFE6\p{Emoji_Presentation}]$/u;
+const EM_WIDE = /^(?![\uFF61-\uFFDC\p{M}])[\p{Script=Han}\p{Script=Hangul}\u3000-\u30FF\u31F0-\u31FF\uFF01-\uFF60\uFFE0-\uFFE6\p{Emoji_Presentation}]$/u;
 /** A mark, or a format character - a variation selector, a joiner - that comes with a letter: none of its own, where its letter is a stand-in. */
 const WITH_A_LETTER = /^[\p{Mn}\p{Me}\p{Cf}]$/u;
 

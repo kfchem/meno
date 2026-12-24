@@ -212,6 +212,17 @@ describe("a wide letter no typeface of Meno's has", () => {
     expect(f.advance("H")).toBe(table.advance("H"));
     expect(f.advance("\uFFA1")).toBe(0.6);
   });
+
+  it("gives no room to a mark that comes with a kana - its voicing typed apart, as in the names of files from some computers", () => {
+    registerGlyphs("Narrow Square", square);
+    const f = labelFont("Narrow Square");
+    for (const mark of ["\u3099", "\u309A"]) {
+      expect(f.has(mark)).toBe(false);
+      expect(f.advance(mark)).toBe(0);
+      expect(f.shown(`\uAC00${mark}`)).toBe(STAND_IN);
+    }
+    expect(letterPlaces(f, "\uAC00\u3099\uD658\u309Ao")).toEqual([0, 1, 1, 2, 2, 2 + f.advance("o")]);
+  });
 });
 
 describe("a typeface's own bold and italic", () => {

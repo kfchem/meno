@@ -250,6 +250,22 @@ describe("the letters a metafile's typeface has not, as its records say them", (
     expect(two.gdi.filter((g) => /[产率]/.test(g.text)).every((g) => g.face === "Microsoft YaHei")).toBe(true);
   });
 
+  it("kana with their voicing marks typed apart stand as close as those with it in one, the marks with their kana", () => {
+    const apart = drawn({ text: "か\u3099すを加熱 ハ\u309A" });
+    const whole = drawn({ text: "がすを加熱 パ" });
+    expect(faces(apart)).toEqual([["か\u3099すを加熱 ハ\u309A", "Yu Gothic", 128]]);
+    // (a mark's own advance none; GDI's and EMF+'s letters alike)
+    const letters = (r: typeof apart) => standing(r).filter((l) => !/\p{M}/u.test(l.ch)).map((l) => Math.round(20 * l.x) - r.gdi[0].x);
+    expect(letters(apart)).toEqual(letters(whole));
+    const plus = (r: typeof apart) => r.plus.flatMap((p) => p.letters).filter((l) => !/\p{M}/u.test(l.ch)).map((l) => l.x);
+    expect(plus(apart)).toEqual(plus(whole));
+    // (EMF+ draws each mark where its kana ends: it has its ink to the left of that)
+    const [ka, mark, su] = apart.plus[0].letters;
+    expect([mark.ch, mark.x]).toEqual(["\u3099", su.x]);
+    expect(su.x - ka.x).toBeCloseTo(apart.plus[0].em, 1);
+    expect(widthOf(apart.emf)).toBeCloseTo(widthOf(whole.emf), 1);
+  });
+
   it("one record a run, in its own typeface, where that has every letter", () => {
     const r = drawn({ text: "25 °C, α-pinene ± 1" });
     expect(faces(r)).toEqual([["25 °C, α-pinene ± 1", "Latin Sans", 1]]);
