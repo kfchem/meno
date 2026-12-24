@@ -2130,25 +2130,34 @@ to be able to work with nothing going out at all.
   the settings of the computer name a proxy, as an institute's network asks
   for, the app's proxy opens each connection by it (`CONNECT`), and
   straight to its host where they name none. They are read as each
-  connection is made: `HTTPS_PROXY`, `ALL_PROXY` and `NO_PROXY`, where Meno
-  was started with them; else, on Windows, the person's proxy settings (one
-  proxy for all, or the one for `https`, and what they except), on a Mac
-  those of the network in use (`scutil --proxy`, its own keys alone: not
-  those it lists in braces for each network). A setting that names a proxy
+  connection is made: `HTTPS_PROXY`, else `ALL_PROXY`, where Meno was started
+  with one (in capitals or small letters; one set to nothing is as one not
+  set); else, on Windows, the person's proxy settings (the proxy for `https`,
+  else the one for all, the first where there are several, and what they
+  except - an exception for `http://` alone says nothing of Meno's
+  connections, which are all of `https`), on a Mac those of the network in
+  use (`scutil --proxy`, its own keys alone: not those it lists in braces for
+  each network). A setting that names a proxy
   and cannot be read as one - of another kind than one spoken to in plain
   HTTP (`socks5://`, `https://`), or not written so that its host stands apart
   from a name and a password, as where one of them holds a `/`, a `?` or a `#`
   not written as `%2F`, `%3F` or `%23` - is not gone round: the connection
   fails, and the record says "this computer's proxy setting could not be read"
-  (`NotRead`), never what the setting is, which may hold a password. What may
-  go out at all is
-  decided first and as ever, so a connection refused never reaches that
-  proxy; this computer's own addresses never go by it, nor does anything by
-  Meno's own. It is asked for the host by its name, and looks it up - but
-  for a plugin's role that goes out, whose host is looked up and checked
+  (`NotRead`), never what the setting is, which may hold a password. It says
+  the same where the system names a SOCKS proxy and none for `https`, and
+  where the settings cannot be had from it, or not within 5 s. No other proxy
+  that is set somewhere is taken in its place. What `NO_PROXY` names goes
+  straight to its host with a variable's proxy and with the system's, at one
+  port alone where one is said with it. What may go out at all is decided
+  first and as ever, so a connection refused never reaches that proxy. A connection to this computer itself (`localhost`, a loopback
+  address) never goes by it, nor does anything by Meno's own; one to another
+  computer of the same network does, as any other, unless the settings except
+  it. The proxy is asked for the host by its name, and looks it up - but for
+  a plugin's role that goes out, whose host is looked up and checked
   here, and which it is asked for by the address checked. The record has
-  the proxy with the connection (`Connection.via`), Settings, Network says
-  *through* it, and the token of Meno's task stays in Meno. A proxy that
+  the proxy with the connection (`Connection.via`) from when it is gone to,
+  not where the connection was refused, or its host not found, before that;
+  Settings, Network says *through* it. The token of Meno's task stays in Meno. A proxy that
   asks for a sign-in the settings do not hold, or refuses, is said in words
   on the record. One a script finds is not read - reading the script would
   be a connection of its own - and a connection that fails straight there

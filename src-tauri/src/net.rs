@@ -118,6 +118,8 @@ struct Stand {
     slow_names: AtomicBool,
     /// How often one of them has been.
     waited: AtomicU64,
+    /// The most a step may take, in milliseconds, where it is not to be waited for (0: as it is).
+    most_ms: AtomicU64,
 }
 
 #[cfg(test)]
@@ -1046,14 +1048,14 @@ impl Net {
     async fn reach(&self, request: &ProxyRequest, task: Option<&Task>, refused: &(impl Fn() -> Option<Refusal> + Sync), c: &mut Connection) -> Result<TcpStream, NotOpened> {
         let rules = step(refused, async { Ok(self.rules().await) }).await?;
         // (a setting that names a proxy and cannot be read is said to be so: never gone round)
-        let via = self.by_way_of(&rules, &request.host).map_err(|n| NotOpened::Failed(n.to_string()))?;
+        let via = self.by_way_of(&rules, &request.host, request.port).map_err(|n| NotOpened::Failed(n.to_string()))?;
         // (a plugin's role that goes out reaches the web alone: its host's name
         //  is looked up here, and an address on this computer or its own
         //  network refused - the tunnel goes to the addresses checked, not to
         //  the name looked up again)
         let mut checked = None;
         if task.is_some_and(|t| crate::model::goes_out_for_a_role(&t.purpose)) {
-            let found = tokio::time::timeout(Duration::from_secs(20), step(refused, self.look_up(&request.host, request.port))).await;
+            let found = tokio::time::timeout(self.most(Duration::from_secs(20)), step(refused, self.look_up(&request.host, request.port))).await;
             let found = found.unwrap_or_else(|_| Err(NotOpened::Failed("timed out".into()))).map_err(|n| n.said(|why| not_looked_up(why, via.is_some(), &rules)))?;
             if found.is_empty() {
                 return Err(NotOpened::Failed("no address".into()));
@@ -1090,7 +1092,7 @@ impl Net {
             let stream = there.await.map_err(|n| n.said(|why| format!("this computer's proxy, {via}, could not be reached: {why}")))?;
             step(refused, crate::sysproxy::ask(stream, via, &to)).await
         };
-        tokio::time::timeout(crate::sysproxy::OPEN_MOST, opening).await.unwrap_or_else(|_| {
+        tokio::time::timeout(self.most(crate::sysproxy::OPEN_MOST), opening).await.unwrap_or_else(|_| {
             Err(NotOpened::Failed(match &via {
                 Some(via) => format!("this computer's proxy, {via}, did not answer: timed out"),
                 None => straight_failed("timed out", &rules),
@@ -1109,23 +1111,33 @@ impl Net {
         tokio::net::lookup_host((host, port)).await.map(|a| a.collect()).map_err(|e| e.to_string())
     }
 
-    /// What this computer's settings say of a proxy, as they are now.
+    /// What this computer's settings say of a proxy, as they are now. Not known in time, they are as ones that could not
+    /// be read: a connection does not go straight there without a word.
     async fn rules(&self) -> crate::sysproxy::Rules {
-        #[cfg(test)]
-        self.0.stand.wait(&self.0.stand.slow_rules).await;
-        match self.0.rules.get() {
-            Some(rules) => rules.clone(),
-            // (off the thread that carries the connections: a Mac asks a program of its own)
-            None => match tokio::time::timeout(Duration::from_secs(5), tokio::task::spawn_blocking(crate::sysproxy::Rules::read)).await {
-                Ok(Ok(rules)) => rules,
-                _ => Default::default(),
-            },
-        }
+        let reading = async {
+            #[cfg(test)]
+            self.0.stand.wait(&self.0.stand.slow_rules).await;
+            match self.0.rules.get() {
+                Some(rules) => rules.clone(),
+                // (off the thread that carries the connections: a Mac asks a program of its own)
+                None => tokio::task::spawn_blocking(crate::sysproxy::Rules::read).await.unwrap_or_else(|_| crate::sysproxy::Rules::not_read()),
+            }
+        };
+        tokio::time::timeout(self.most(Duration::from_secs(5)), reading).await.unwrap_or_else(|_| crate::sysproxy::Rules::not_read())
     }
 
-    /// The proxy a connection to `host` goes by, as `rules` have it - never by Meno's own.
-    fn by_way_of(&self, rules: &crate::sysproxy::Rules, host: &str) -> Result<Option<crate::sysproxy::Via>, crate::sysproxy::NotRead> {
-        Ok(rules.via(host)?.filter(|v| !v.is_meno(self.proxy_port())).cloned())
+    /// The most a step may take: `most`, or as a test has it (`Stand`).
+    fn most(&self, most: Duration) -> Duration {
+        #[cfg(test)]
+        if let ms @ 1.. = self.0.stand.most_ms.load(Ordering::Relaxed) {
+            return Duration::from_millis(ms);
+        }
+        most
+    }
+
+    /// The proxy a connection to `host` at `port` goes by, as `rules` have it - never by Meno's own.
+    fn by_way_of(&self, rules: &crate::sysproxy::Rules, host: &str, port: u16) -> Result<Option<crate::sysproxy::Via>, crate::sysproxy::NotRead> {
+        Ok(rules.via(host, port)?.filter(|v| !v.is_meno(self.proxy_port())).cloned())
     }
 
     /// A connection not made, or given up as it was being made: the client told, and why on the record. Where the chemist
@@ -2170,7 +2182,7 @@ mod tests {
                 let _ = net.0.log.set(path.clone());
                 let told = net.told();
                 let rules = crate::sysproxy::Rules::of(&form.text, "");
-                assert_eq!(rules.via("files.example.org").map(|v| v.map(|v| v.to_string())).ok(), form.read.as_ref().map(|(at, _)| Some(at.clone())), "{}", form.text);
+                assert_eq!(rules.via("files.example.org", 443).map(|v| v.map(|v| v.to_string())).ok(), form.read.as_ref().map(|(at, _)| Some(at.clone())), "{}", form.text);
                 let _ = net.0.rules.set(rules);
                 net.0.granted.lock().unwrap().insert("python-env:test".into());
                 let task = net.begin("python-env:test", "Testing", named(&["files.example.org"])).unwrap();
@@ -2214,9 +2226,9 @@ mod tests {
         });
     }
 
-    /// A proxy of the computer's settings that takes `wait` over its answer, a yes: its port, and every connection to
-    /// it, with all that was said on each and whether it has been closed.
-    async fn slow_proxy(wait: Duration) -> (u16, Arc<Mutex<Vec<(Vec<u8>, bool)>>>) {
+    /// A proxy of the computer's settings that takes `wait` over its `answer`, and holds the connection after it: its
+    /// port, and every connection to it, with all that was said on each and whether it has been closed.
+    async fn slow_proxy(wait: Duration, answer: &'static str) -> (u16, Arc<Mutex<Vec<(Vec<u8>, bool)>>>) {
         let outer = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
         let port = outer.local_addr().unwrap().port();
         let heard = Arc::new(Mutex::new(Vec::new()));
@@ -2242,12 +2254,119 @@ mod tests {
                 });
                 tokio::spawn(async move {
                     tokio::time::sleep(wait).await;
-                    let _ = back.write_all(b"HTTP/1.1 200 OK\r\n\r\n").await;
+                    let _ = back.write_all(answer.as_bytes()).await;
                     tokio::time::sleep(Duration::from_secs(5)).await;
                 });
             }
         });
         (port, heard)
+    }
+
+    /// Meno's proxy with a task that may reach `files.example.org`, a name of this computer here, at any of `ports`; by
+    /// the proxy at `outer`, where one is given.
+    async fn by_outer(outer: Option<u16>, ports: &[u16]) -> (Net, u16, TaskHandle) {
+        let (net, port, _) = proxy_and_echo().await;
+        if let Some(outer) = outer {
+            let _ = net.0.rules.set(crate::sysproxy::Rules::of(&format!("127.0.0.1:{outer}"), ""));
+        }
+        name(&net, "files.example.org", &["127.0.0.1"]);
+        net.0.granted.lock().unwrap().insert("python-env:test".into());
+        let task = net.begin("python-env:test", "Testing", Some(ports.iter().map(|p| format!("files.example.org:{p}")).collect())).unwrap();
+        (net, port, task)
+    }
+
+    #[test]
+    fn a_proxys_answer_is_read_to_its_end_and_no_further_and_one_without_an_end_is_given_up() {
+        runtime().block_on(async {
+            // (what the host says at once, in the same breath as the proxy's yes, is the connection's)
+            let (outer, _) = slow_proxy(Duration::ZERO, "HTTP/1.1 200 OK\r\nVia: proxy\r\n\r\nfirst words").await;
+            let (_net, port, task) = by_outer(Some(outer), &[443]).await;
+            let (mut c, status) = ask_for(port, "files.example.org", 443, Some(&task.token)).await;
+            assert_eq!(status, "HTTP/1.1 200 Connection Established");
+            let mut first = [0u8; 11];
+            tokio::time::timeout(Duration::from_secs(3), c.read_exact(&mut first)).await.expect("the host's first words").unwrap();
+            assert_eq!(&first, b"first words");
+            // (40 KB of an answer and no end to it, the proxy still there; an answer that is none yet, a yes behind it)
+            let endless: &'static str = Box::leak(format!("HTTP/1.1 200 OK\r\n{}", "X-Long: 0123456789\r\n".repeat(2000)).into_boxed_str());
+            for (answer, why) in [(endless, "did not answer as a proxy does"), ("HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\n\r\n", "refused it (100)"), ("HTTP/1.1 199 Wait\r\n\r\n", "refused it (199)")] {
+                let (outer, _) = slow_proxy(Duration::ZERO, answer).await;
+                let (net, port, task) = by_outer(Some(outer), &[443]).await;
+                net.0.stand.most_ms.store(3000, Ordering::Relaxed);
+                assert_eq!(ask_for(port, "files.example.org", 443, Some(&task.token)).await.1, "HTTP/1.1 502 Bad Gateway", "{why}");
+                assert_eq!(last_ended(&net, "files.example.org").await.reason, Some(format!("this computer's proxy, 127.0.0.1:{outer}, {why}")));
+            }
+        });
+    }
+
+    #[test]
+    fn what_takes_too_long_is_given_up_and_said_and_settings_not_read_in_time_are_not_gone_round() {
+        runtime().block_on(async {
+            let script = "; this computer finds its proxy by a script, which Meno does not read";
+            // (what each waits for does not come: it is given up)
+            let late = |net: &Net| net.0.stand.most_ms.store(700, Ordering::Relaxed);
+            let failed = |net: Net, port: u16, task: TaskHandle, to: u16| async move {
+                let asked = tokio::time::timeout(Duration::from_secs(15), ask_for(port, "files.example.org", to, Some(&task.token))).await;
+                assert_eq!(asked.expect("given up").1, "HTTP/1.1 502 Bad Gateway");
+                let c = last_ended(&net, "files.example.org").await;
+                (c.reason.unwrap(), c.via)
+            };
+            // the settings: the host is there to be reached, and is not
+            let (host, heard) = slow_proxy(Duration::ZERO, "").await;
+            let (net, port, task) = by_outer(None, &[host]).await;
+            let _ = net.0.rules.set(Default::default());
+            late(&net);
+            net.0.stand.slow_rules.store(true, Ordering::SeqCst);
+            assert_eq!(failed(net, port, task, host).await, ("this computer's proxy setting could not be read".into(), None));
+            assert!(heard.lock().unwrap().is_empty(), "gone straight there");
+            // the proxy's answer
+            let (outer, _) = slow_proxy(Duration::from_secs(60), "HTTP/1.1 200 OK\r\n\r\n").await;
+            let (net, port, task) = by_outer(Some(outer), &[443]).await;
+            late(&net);
+            let at = format!("127.0.0.1:{outer}");
+            assert_eq!(failed(net, port, task, 443).await, (format!("this computer's proxy, {at}, did not answer: timed out"), Some(at)));
+            // the host's name, straight there: a script's proxy, or none
+            for (rules, why) in [(crate::sysproxy::Rules::by_script(), format!("timed out{script}")), (Default::default(), "timed out".into())] {
+                let (net, port, task) = by_outer(None, &[443]).await;
+                let _ = net.0.rules.set(rules);
+                late(&net);
+                net.0.stand.slow_names.store(true, Ordering::SeqCst);
+                assert_eq!(failed(net, port, task, 443).await, (why, None));
+            }
+            // the name of a role's host, by a proxy
+            let (net, port, _) = by_outer(Some(outer), &[443]).await;
+            late(&net);
+            net.0.stand.slow_names.store(true, Ordering::SeqCst);
+            net.0.granted.lock().unwrap().insert("lookup:finder@files.example.org".into());
+            let task = net.begin("lookup:finder@files.example.org", "Looking up", named(&["files.example.org"])).unwrap();
+            let why = "timed out; Meno looks this host up itself, by a proxy too, to keep off this network's own computers";
+            assert_eq!(failed(net, port, task, 443).await, (why.into(), None));
+        });
+    }
+
+    #[test]
+    fn a_connection_that_fails_straight_there_says_that_a_script_was_not_read_and_an_exception_holds_for_its_port() {
+        runtime().block_on(async {
+            for purpose in ["python-env:test", "lookup:finder@nowhere.example.org"] {
+                let (net, port, _) = proxy_and_echo().await;
+                let _ = net.0.rules.set(crate::sysproxy::Rules::by_script());
+                net.0.granted.lock().unwrap().insert(purpose.into());
+                let task = net.begin(purpose, "Testing", named(&["nowhere.example.org"])).unwrap();
+                assert_eq!(ask_for(port, "nowhere.example.org", 443, Some(&task.token)).await.1, "HTTP/1.1 502 Bad Gateway");
+                let c = last_ended(&net, "nowhere.example.org").await;
+                assert_eq!(c.reason.as_deref(), Some("no such name in this test; this computer finds its proxy by a script, which Meno does not read"), "{purpose}");
+            }
+            // (excepted at the echo's port alone: straight there, and by the proxy at another)
+            let (outer, heads) = outer_proxy("HTTP/1.1 503 Service Unavailable\r\n\r\n", 0).await;
+            let to = echoes().await;
+            let (net, port, task) = by_outer(None, &[to, 443]).await;
+            let _ = net.0.rules.set(crate::sysproxy::Rules::of(&format!("127.0.0.1:{outer}"), &format!("files.example.org:{to}")));
+            let (mut c, _) = ask_for(port, "files.example.org", to, Some(&task.token)).await;
+            hello(&mut c).await;
+            drop(c);
+            assert_eq!((last_ended(&net, "files.example.org").await.via, heads.lock().unwrap().len()), (None, 0));
+            assert_eq!(ask_for(port, "files.example.org", 443, Some(&task.token)).await.1, "HTTP/1.1 502 Bad Gateway");
+            assert_eq!(heads.lock().unwrap().len(), 1);
+        });
     }
 
     /// Where a connection being opened waits.
@@ -2277,7 +2396,7 @@ mod tests {
                         let case = format!("{waits:?}, at rest: {rests}");
                         let (net, port, _) = proxy_and_echo().await;
                         let told = net.told();
-                        let (outer, heard) = slow_proxy(Duration::from_secs(if waits == Waits::Answer { 60 } else { 0 })).await;
+                        let (outer, heard) = slow_proxy(Duration::from_secs(if waits == Waits::Answer { 60 } else { 0 }), "HTTP/1.1 200 OK\r\n\r\n").await;
                         let straight = matches!(waits, Waits::SettingsStraight | Waits::NameStraight);
                         // (going straight there, the host is where the slow proxy stands: whatever comes there is heard)
                         let to = if straight { outer } else { 443 };
@@ -2462,7 +2581,7 @@ mod tests {
     fn a_proxy_that_is_meno_itself_is_passed_by_and_what_meno_does_not_read_is_said() {
         let net = Net::default();
         let _ = net.0.port.set(4567);
-        let by = |proxy: &str| net.by_way_of(&crate::sysproxy::Rules::of(proxy, ""), "files.example.org").unwrap().map(|v| v.to_string());
+        let by = |proxy: &str| net.by_way_of(&crate::sysproxy::Rules::of(proxy, ""), "files.example.org", 443).unwrap().map(|v| v.to_string());
         for meno in ["http://meno:token@127.0.0.1:4567", "127.1:4567", "localhost.:4567", "0.0.0.0:4567", "[::ffff:127.0.0.1]:4567"] {
             assert_eq!(by(meno), None, "{meno}");
         }

@@ -5,9 +5,9 @@
 //!
 //! Read as each connection is made, so that a computer moved from one
 //! network to another needs no restart: from the variables programs share
-//! (`HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY`), where Meno was started with
-//! them; else from the system - Windows' proxy settings of the person, the
-//! Mac's of the network in use. Only a proxy spoken to in plain HTTP, as
+//! (`HTTPS_PROXY`, `ALL_PROXY`), where Meno was started with them; else from
+//! the system - Windows' proxy settings of the person, the Mac's of the
+//! network in use. What `NO_PROXY` names goes straight there with either. Only a proxy spoken to in plain HTTP, as
 //! those settings name. A setting that names a proxy and cannot be read as
 //! one is said to be so, and never gone round (`NotRead`). One found by a
 //! script is not read (`Rules::script`): a connection that then fails says so.
@@ -114,7 +114,8 @@ enum Except {
 pub struct Rules {
     /// The proxy they name, where they name one.
     by: Option<Result<Via, NotRead>>,
-    except: Vec<Except>,
+    /// What goes straight there all the same - at one port alone, where one is said with it.
+    except: Vec<(Except, Option<u16>)>,
     /// Whether the settings have a script find the proxy, and name none themselves.
     pub script: bool,
 }
@@ -122,7 +123,24 @@ pub struct Rules {
 impl Rules {
     /// As this computer has them now.
     pub fn read() -> Self {
-        from_variables(|name| std::env::var(name).ok()).unwrap_or_else(from_system)
+        use std::env::VarError;
+        // (one that is no text cannot be read: said so, as any other that cannot)
+        let variable = |name: &str| std::env::var(name).or_else(|e| if e == VarError::NotPresent { Err(e) } else { Ok("\u{fffd}".into()) }).ok();
+        Rules::by(variable, from_system)
+    }
+
+    /// The proxy the variables name, else the system's; what `NO_PROXY` names goes straight there with either.
+    fn by(of: impl Fn(&str) -> Option<String>, system: impl FnOnce() -> Rules) -> Self {
+        from_variables(&of).unwrap_or_else(|| {
+            let mut system = system();
+            system.except.extend(straight(&of));
+            system
+        })
+    }
+
+    /// Settings that are there, or may be, and could not be read.
+    pub fn not_read() -> Self {
+        Rules { by: Some(Err(NotRead)), ..Default::default() }
     }
 
     /// Rules a test sets, written as the variables programs share write them.
@@ -142,21 +160,22 @@ impl Rules {
         Rules { script: true, ..Default::default() }
     }
 
-    /// The proxy a connection to `host` goes by; none, straight there. Not made at all where it would go by one that
-    /// could not be read.
-    pub fn via(&self, host: &str) -> Result<Option<&Via>, NotRead> {
+    /// The proxy a connection to `host` at `port` goes by; none, straight there. Not made at all where it would go by one
+    /// that could not be read.
+    pub fn via(&self, host: &str, port: u16) -> Result<Option<&Via>, NotRead> {
         let Some(by) = &self.by else { return Ok(None) };
         if this_computer(host) {
             return Ok(None);
         }
         let host = host.trim_end_matches('.').to_ascii_lowercase();
         let address = host.parse::<IpAddr>().ok();
-        let excepted = self.except.iter().any(|e| match e {
+        let named = |e: &Except| match e {
             Except::Local => address.is_none() && !host.contains('.'),
             Except::Like(pattern) => like(pattern, &host),
             Except::Under(name) => host == *name || host.strip_suffix(name.as_str()).is_some_and(|h| h.ends_with('.')),
             Except::Net(net, bits) => address.is_some_and(|a| within(a, *net, *bits)),
-        });
+        };
+        let excepted = self.except.iter().any(|(e, at)| at.is_none_or(|at| at == port) && named(e));
         if excepted { Ok(None) } else { by.as_ref().map(Some).map_err(|n| *n) }
     }
 }
@@ -276,48 +295,100 @@ fn plain(text: &str) -> Vec<u8> {
     out
 }
 
-/// The rules the variables programs share say, where one names a proxy: `HTTPS_PROXY`, else `ALL_PROXY`, and
-/// `NO_PROXY`'s names - each, and every name under it.
+/// What the variable `name` says, of those programs share: in capitals, or - where that is not set, or set to nothing -
+/// in small letters.
+fn said(of: &impl Fn(&str) -> Option<String>, name: &str) -> Option<String> {
+    [name.to_string(), name.to_ascii_lowercase()].iter().find_map(|n| of(n).filter(|v| !v.trim().is_empty()))
+}
+
+/// The rules those variables say, where one names a proxy: `HTTPS_PROXY`, else `ALL_PROXY`, and `NO_PROXY`'s names.
 fn from_variables(of: impl Fn(&str) -> Option<String>) -> Option<Rules> {
-    let said = |name: &str| of(name).or_else(|| of(&name.to_ascii_lowercase())).filter(|v| !v.trim().is_empty());
-    let by = named(&said("HTTPS_PROXY").or_else(|| said("ALL_PROXY"))?)?;
-    let except = said("NO_PROXY")
-        .unwrap_or_default()
-        .split([',', ' '])
-        .map(|e| e.trim().to_ascii_lowercase())
+    let by = named(&said(&of, "HTTPS_PROXY").or_else(|| said(&of, "ALL_PROXY"))?)?;
+    Some(Rules { by: Some(by), except: straight(of), script: false })
+}
+
+/// What `NO_PROXY` names: each, and every name under it - at one port alone, where one is said with it.
+fn straight(of: impl Fn(&str) -> Option<String>) -> Vec<(Except, Option<u16>)> {
+    let each = said(&of, "NO_PROXY").unwrap_or_default().to_ascii_lowercase();
+    each.split(|c: char| c == ',' || c.is_whitespace())
         .filter(|e| !e.is_empty())
-        .map(|e| match e.as_str() {
-            "*" => Except::Like(e),
-            _ => network(&e).unwrap_or_else(|| Except::Under(e.trim_start_matches("*.").trim_start_matches('.').to_string())),
+        .map(|e| match at_port(e) {
+            ("*", port) => (Except::Like("*".into()), port),
+            (host, port) => (network(host).unwrap_or_else(|| Except::Under(host.trim_start_matches("*.").trim_start_matches('.').to_string())), port),
         })
-        .collect();
-    Some(Rules { by: Some(by), except, script: false })
+        .collect()
+}
+
+/// A host written with a port after it or none, apart; an IPv6 address out of its brackets.
+fn at_port(text: &str) -> (&str, Option<u16>) {
+    let whole = |host: &str| host.is_empty() || (host.contains(':') && !host.ends_with(']'));
+    let (host, port) = match text.rsplit_once(':').and_then(|(host, port)| Some((host, port.parse().ok()?))) {
+        Some((host, port)) if !whole(host) => (host, Some(port)),
+        _ => (text, None),
+    };
+    (host.strip_prefix('[').and_then(|h| h.strip_suffix(']')).unwrap_or(host), port)
 }
 
 /// The kinds of address Windows' settings may name a proxy each for.
 const WINDOWS_KINDS: [&str; 5] = ["http", "https", "ftp", "gopher", "socks"];
 
-/// The rules Windows' settings say: the proxy used, if one is - one for all, or one for each kind of address
-/// (`http=a:80;https=b:8080`) - what goes straight there (`*.example.org;198.51.100.*;<local>`), and a script's address.
+/// The proxy Windows' settings name for `https`, of all in their list: one with its kind before it (`https=b:8080`), or
+/// one for every kind that has none of its own (`a:80`) - the first, where there are several. Parted by semicolons or
+/// blanks, blanks round the `=` too.
+fn from_windows_list(list: &str) -> Option<Result<Via, NotRead>> {
+    let of_kind = |entry: &str| -> Option<&'static str> {
+        let (kind, _) = entry.split_once('=')?;
+        WINDOWS_KINDS.into_iter().find(|k| k.eq_ignore_ascii_case(kind.trim()))
+    };
+    if list.contains('@') && of_kind(list).is_none() {
+        // (one for all, with a name and a password: a semicolon, a blank or a `=` may stand in them)
+        return named(list);
+    }
+    let alone = |word: &str| WINDOWS_KINDS.iter().any(|k| k.eq_ignore_ascii_case(word));
+    let mut each: Vec<String> = Vec::new();
+    for part in list.split(';') {
+        let from = each.len();
+        for word in part.split_whitespace() {
+            match each[from..].last_mut() {
+                Some(last) if (word.starts_with('=') && alone(last)) || last.strip_suffix('=').is_some_and(alone) => last.push_str(word),
+                _ => each.push(word.into()),
+            }
+        }
+    }
+    each.retain(|e| !e.strip_suffix('=').is_some_and(alone));
+    let at = |kind: Option<&str>| each.iter().position(|e| of_kind(e) == kind);
+    if let Some(i) = at(Some("https")).or_else(|| at(None)) {
+        // (an `@` after it: what ended it may stand in a password, and what is before be a part of that)
+        let cut = each[i + 1..].iter().any(|e| e.contains('@'));
+        let entry = &each[i];
+        return if cut { Some(Err(NotRead)) } else { named(if of_kind(entry).is_some() { &entry["https=".len()..] } else { entry }) };
+    }
+    // (a SOCKS proxy takes what has none of its own: named, and not one Meno speaks to)
+    at(Some("socks")).map(|_| Err(NotRead))
+}
+
+/// The rules Windows' settings say: the proxy used, if one is (`from_windows_list`), what goes straight there
+/// (`*.example.org;198.51.100.*;<local>`), and a script's address.
 #[cfg_attr(not(windows), allow(dead_code))]
 fn from_windows(server: &str, except: &str, script: &str) -> Rules {
-    // (a kind before the first `=`; any other `=` may stand in a password)
-    let by = if server.split_once('=').is_some_and(|(kind, _)| WINDOWS_KINDS.contains(&kind.trim().to_ascii_lowercase().as_str())) {
-        let each: Vec<&str> = server.split([';', ' ']).collect();
-        let https = each.iter().enumerate().find_map(|(i, e)| e.split_once('=').filter(|(kind, _)| kind.trim().eq_ignore_ascii_case("https")).map(|(_, at)| (i, at)));
-        // (an `@` after it: what ended it may stand in its password, and what is before be a part of that)
-        https.and_then(|(i, at)| if each[i + 1..].iter().any(|e| e.contains('@')) { Some(Err(NotRead)) } else { named(at) })
-    } else {
-        named(server)
-    };
+    let by = from_windows_list(server);
     let except = except
-        .split([';', ' ', '\t', '\r', '\n'])
-        .map(|e| e.trim().to_ascii_lowercase())
-        .filter(|e| !e.is_empty())
-        .filter_map(|e| match e.as_str() {
-            "<local>" => Some(Except::Local),
+        .to_ascii_lowercase()
+        .split(|c: char| c == ';' || c.is_whitespace())
+        .filter_map(|e| match e {
+            "" => None,
+            "<local>" => Some((Except::Local, None)),
             e if e.starts_with('<') => None,
-            e => Some(Except::Like(e.split_once("://").map_or(e, |(_, rest)| rest).trim_end_matches(":443").to_string())),
+            e => {
+                // (one for another kind of address than Meno's connections, which are all of `https`, says nothing of them)
+                let at = match e.split_once("://") {
+                    Some(("https", at)) => at,
+                    Some(_) => return None,
+                    None => e,
+                };
+                let (host, port) = at_port(at.trim_end_matches('/'));
+                Some((Except::Like(host.to_string()), port))
+            }
         })
         .collect();
     Rules { script: by.is_none() && !script.trim().is_empty(), by, except }
@@ -344,21 +415,25 @@ fn from_scutil(said: &str) -> Rules {
             keys.insert(key, value);
         } else if within == ["", "ExceptionsList"] {
             let e = value.to_ascii_lowercase();
-            except.push(network(&e).unwrap_or(Except::Like(e)));
+            except.push((network(&e).unwrap_or(Except::Like(e)), None));
         }
     }
     let on = |key: &str| keys.get(key) == Some(&"1");
-    let host = keys.get("HTTPSProxy").filter(|_| on("HTTPSEnable"));
     // (its host and its port each in a field of its own: an IPv6 address there has no brackets)
-    let by = host.and_then(|host| named(&if host.parse::<Ipv6Addr>().is_ok() { format!("[{host}]") } else { host.to_string() })).map(|by| {
-        let by = by?;
-        match keys.get("HTTPSPort") {
-            Some(port) => port.parse().ok().filter(|p| *p > 0).map(|port| Via { port, ..by }).ok_or(NotRead),
-            None => Ok(by),
-        }
-    });
+    let https = || {
+        let host = *keys.get("HTTPSProxy")?;
+        let by = proxy(&if host.parse::<Ipv6Addr>().is_ok() { format!("[{host}]") } else { host.to_string() })?;
+        let port = keys.get("HTTPSPort").map_or(Some(by.port), |port| port.parse().ok().filter(|p| *p > 0))?;
+        Some(Via { port, ..by })
+    };
+    let by = if on("HTTPSEnable") {
+        Some(https().ok_or(NotRead))
+    } else {
+        // (a SOCKS proxy takes what has none of its own: named, and not one Meno speaks to)
+        on("SOCKSEnable").then_some(Err(NotRead))
+    };
     if on("ExcludeSimpleHostnames") {
-        except.push(Except::Local);
+        except.push((Except::Local, None));
     }
     Rules { script: by.is_none() && (on("ProxyAutoConfigEnable") || on("ProxyAutoDiscoveryEnable")), by, except }
 }
@@ -366,7 +441,7 @@ fn from_scutil(said: &str) -> Rules {
 #[cfg(windows)]
 fn from_system() -> Rules {
     use windows::core::PWSTR;
-    use windows::Win32::Foundation::{GlobalFree, HGLOBAL};
+    use windows::Win32::Foundation::{GlobalFree, ERROR_FILE_NOT_FOUND, HGLOBAL};
     use windows::Win32::Networking::WinHttp::{WinHttpGetIEProxyConfigForCurrentUser, WINHTTP_CURRENT_USER_IE_PROXY_CONFIG};
 
     // What Windows gave, taken: its own room for it let go.
@@ -383,8 +458,9 @@ fn from_system() -> Rules {
     };
     let mut set = WINHTTP_CURRENT_USER_IE_PROXY_CONFIG::default();
     // SAFETY: the room for its answer is this function's own. (it reads the settings alone: nothing goes out)
-    if unsafe { WinHttpGetIEProxyConfigForCurrentUser(&mut set) }.is_err() {
-        return Rules::default();
+    if let Err(e) = unsafe { WinHttpGetIEProxyConfigForCurrentUser(&mut set) } {
+        // (not found: none is set. anything else: whether one is set is not known)
+        return if e.code() == ERROR_FILE_NOT_FOUND.to_hresult() { Rules::default() } else { Rules::not_read() };
     }
     from_windows(&taken(set.lpszProxy), &taken(set.lpszProxyBypass), &taken(set.lpszAutoConfigUrl))
 }
@@ -394,7 +470,7 @@ fn from_system() -> Rules {
     // (the system's own program for it, by its place: the settings of the network in use, as they are now)
     match std::process::Command::new("/usr/sbin/scutil").arg("--proxy").stdin(std::process::Stdio::null()).output() {
         Ok(out) if out.status.success() => from_scutil(&String::from_utf8_lossy(&out.stdout)),
-        _ => Rules::default(),
+        _ => Rules::not_read(),
     }
 }
 
@@ -547,7 +623,7 @@ mod tests {
 
     /// The proxy `rules` have a connection to `host` go by, as it is said.
     fn way(rules: &Rules, host: &str) -> Option<String> {
-        rules.via(host).unwrap().map(|v| v.to_string())
+        rules.via(host, 443).unwrap().map(|v| v.to_string())
     }
 
     #[test]
@@ -582,12 +658,12 @@ mod tests {
             assert_eq!(sent, read.clone().map(|(at, sent)| (at.to_string(), sent.map(str::to_string))), "{text}");
             // (as a variable, as Windows has it for all kinds of address or for one, as a Mac has it: said alike, and nothing of the secret)
             let one = from_variables(|n| (n == "HTTPS_PROXY").then(|| text.clone())).unwrap();
-            assert_eq!(one.via("pypi.org"), is.as_ref().map(Some).ok_or(NotRead), "{text}");
-            assert_eq!(from_windows(text, "", "").via("pypi.org"), one.via("pypi.org"), "{text}");
+            assert_eq!(one.via("pypi.org", 443), is.as_ref().map(Some).ok_or(NotRead), "{text}");
+            assert_eq!(from_windows(text, "", "").via("pypi.org", 443), one.via("pypi.org", 443), "{text}");
             let mac = format!("<dictionary> {{\n  HTTPSEnable : 1\n  HTTPSPort : 9\n  HTTPSProxy : {}\n}}\n", text.trim());
             let at = text.trim();
             for rules in [one, from_windows(&format!("http=a.example.org:80;https={at}"), "", ""), from_windows(&format!("https={at};http=a.example.org:80"), "", ""), from_scutil(&mac)] {
-                let said = match rules.via("pypi.org") {
+                let said = match rules.via("pypi.org", 443) {
                     Ok(via) => format!("{via:?} {}", via.unwrap()),
                     Err(not_read) => {
                         assert_eq!(not_read.to_string(), "this computer's proxy setting could not be read");
@@ -640,9 +716,104 @@ mod tests {
             assert_eq!(way(&from_scutil(&format!("<dictionary> {{\n  HTTPSEnable : 1\n{port}  HTTPSProxy : {host}\n}}\n")), "pypi.org").as_deref(), Some(shown));
         }
         for (host, port) in [("socks5://b.example.org", "1080"), ("b.example.org", "0"), ("b.example.org", "x"), ("b example org", "80")] {
-            assert_eq!(from_scutil(&format!("<dictionary> {{\n  HTTPSEnable : 1\n  HTTPSPort : {port}\n  HTTPSProxy : {host}\n}}\n")).via("pypi.org"), Err(NotRead), "{host} {port}");
+            assert_eq!(from_scutil(&format!("<dictionary> {{\n  HTTPSEnable : 1\n  HTTPSPort : {port}\n  HTTPSProxy : {host}\n}}\n")).via("pypi.org", 443), Err(NotRead), "{host} {port}");
         }
         assert!(from_scutil("<dictionary> {\n  ProxyAutoConfigEnable : 1\n  ProxyAutoConfigURLString : http://proxy.example.org/proxy.pac\n}\n").script);
+    }
+
+    #[test]
+    fn of_windows_list_the_one_for_https_is_read_else_the_one_for_all_and_socks_alone_is_said_not_to_be() {
+        let by_it = |list: &str| from_windows(list, "", "").via("pypi.org", 443).map(|v| v.map(|v| v.to_string()));
+        for (list, at) in [
+            ("a.example.org:80;b.example.org:81", "a.example.org:80"),
+            ("a.example.org:80 b.example.org:81", "a.example.org:80"),
+            (" ;a.example.org:80; ", "a.example.org:80"),
+            ("https = b.example.org:81", "b.example.org:81"),
+            ("https= b.example.org:81;http =a.example.org:80", "b.example.org:81"),
+            ("http = a.example.org:80 https =b.example.org:81", "b.example.org:81"),
+            ("HTTPS=http://b.example.org:81/", "b.example.org:81"),
+            ("a.example.org:80;https=b.example.org:81", "b.example.org:81"),
+            ("http=https://a.example.org other.example.org", "other.example.org:80"),
+            ("https=;http=a.example.org:80;other.example.org", "other.example.org:80"),
+            ("socks=c.example.org:1080;https=b.example.org:81", "b.example.org:81"),
+            ("http://jqx:Zq;v 7=x@b.example.org:81", "b.example.org:81"),
+        ] {
+            assert_eq!(by_it(list), Ok(Some(at.to_string())), "{list}");
+        }
+        for list in ["", " ; ", "http=a.example.org:80", "http=a.example.org:80;https=;ftp=c.example.org:21", "https = "] {
+            assert_eq!(by_it(list), Ok(None), "{list}");
+        }
+        for list in [
+            "socks=c.example.org:1080",
+            "http=a.example.org:80;socks=c.example.org:1080",
+            "https=https://b.example.org:81",
+            "https=socks://b.example.org:81",
+            "telnet=b.example.org:81",
+            // (parted within a password: what stands before is a piece of it)
+            "https=http://jqx:2024;Zqv@b.example.org:81",
+            "https=jqx:2024 Zqv@b.example.org:81",
+            "http=a.example.org:80;http://jqx:2024;Zqv@b.example.org:81",
+            "http=http://jqx:Zqv;pZw;24@a.example.org:80",
+        ] {
+            assert_eq!(by_it(list), Err(NotRead), "{list}");
+        }
+    }
+
+    #[test]
+    fn an_exception_is_of_its_kind_of_address_and_of_its_port_where_it_says_one() {
+        let goes = |rules: &Rules, host: &str, port: u16| rules.via(host, port).unwrap().is_some();
+        // (Windows' own: what is for http alone says nothing of https)
+        let rules = from_windows("b.example.org:81", "http://files.example.org;http://*;ftp://*;https://data.example.org/;lab.example.org:8443;*.example.net:443 [2001:db8::7]:443;2001:db8::8", "");
+        for (host, port) in [("data.example.org", 443), ("data.example.org", 8443), ("lab.example.org", 8443), ("a.example.net", 443), ("2001:db8::7", 443), ("2001:db8::8", 443)] {
+            assert!(!goes(&rules, host, port), "{host} {port}");
+        }
+        for (host, port) in [("files.example.org", 443), ("pypi.org", 443), ("lab.example.org", 443), ("a.example.net", 8443), ("2001:db8::7", 8443)] {
+            assert!(goes(&rules, host, port), "{host} {port}");
+        }
+        // (the variables')
+        let rules = Rules::of("b.example.org:81", "files.example.org:443, .example.net:8443\t*.example.com 198.51.100.0/24 [2001:db8::7]:443,2001:db8::8");
+        for (host, port) in [("files.example.org", 443), ("eu.files.example.org", 443), ("a.example.net", 8443), ("a.example.com", 443), ("198.51.100.7", 443), ("2001:db8::7", 443), ("2001:db8::8", 8443)] {
+            assert!(!goes(&rules, host, port), "{host} {port}");
+        }
+        for (host, port) in [("files.example.org", 8443), ("a.example.net", 443), ("198.51.101.7", 443), ("2001:db8::7", 8443), ("pypi.org", 443)] {
+            assert!(goes(&rules, host, port), "{host} {port}");
+        }
+        assert!(!goes(&Rules::of("b.example.org:81", "*:8443"), "pypi.org", 8443) && goes(&Rules::of("b.example.org:81", "*:8443"), "pypi.org", 443));
+    }
+
+    #[test]
+    fn what_a_variable_says_and_cannot_be_read_is_said_and_one_set_to_nothing_is_as_one_not_set() {
+        let system = || from_windows("system.example.org:80", "lab.example.org", "");
+        let by = |set: &[(&str, &str)]| Rules::by(|name| set.iter().find(|(n, _)| *n == name).map(|(_, v)| v.to_string()), system);
+        let to = |rules: &Rules, host: &str| rules.via(host, 443).map(|v| v.map(|v| v.to_string()));
+        let at = |host: &str| Ok(Some(host.to_string()));
+        // (another kind of proxy, though another variable or the system names one that could be used)
+        for not_read in ["socks5://a.example.org:1080", "https://a.example.org:443", "a b", "\u{fffd}"] {
+            for set in [&[("HTTPS_PROXY", not_read), ("ALL_PROXY", "b.example.org:80")][..], &[("https_proxy", not_read)][..], &[("ALL_PROXY", not_read)][..]] {
+                assert_eq!(to(&by(set), "pypi.org"), Err(NotRead), "{set:?}");
+            }
+        }
+        // (excepted, it does not go by it all the same)
+        assert_eq!(to(&by(&[("HTTPS_PROXY", "socks5://a.example.org:1080"), ("NO_PROXY", "pypi.org")]), "pypi.org"), Ok(None));
+        assert_eq!(to(&by(&[("HTTPS_PROXY", ""), ("https_proxy", "a.example.org:80")]), "pypi.org"), at("a.example.org:80"));
+        assert_eq!(to(&by(&[("HTTPS_PROXY", " "), ("https_proxy", ""), ("ALL_PROXY", "b.example.org:80")]), "pypi.org"), at("b.example.org:80"));
+        assert_eq!(to(&by(&[("HTTPS_PROXY", "")]), "pypi.org"), at("system.example.org:80"));
+        // (`NO_PROXY` alone: with what the system excepts)
+        let alone = by(&[("NO_PROXY", "files.example.org")]);
+        assert_eq!([to(&alone, "files.example.org"), to(&alone, "lab.example.org"), to(&alone, "pypi.org")], [Ok(None), Ok(None), at("system.example.org:80")]);
+        // (the system's own not read)
+        let unknown = Rules::by(|_| None, Rules::not_read);
+        assert_eq!([to(&unknown, "pypi.org"), to(&unknown, "127.0.0.1")], [Err(NotRead), Ok(None)]);
+    }
+
+    #[test]
+    fn a_macs_proxy_of_another_kind_alone_is_said_not_to_be_read() {
+        let of = |lines: &str| from_scutil(&format!("<dictionary> {{\n{lines}}}\n")).via("pypi.org", 443).map(|v| v.map(|v| v.to_string()));
+        let socks = "  SOCKSEnable : 1\n  SOCKSPort : 1080\n  SOCKSProxy : c.example.org\n";
+        assert_eq!(of(socks), Err(NotRead));
+        assert_eq!(of(&format!("  HTTPSEnable : 1\n  HTTPSPort : 81\n  HTTPSProxy : b.example.org\n{socks}")), Ok(Some("b.example.org:81".into())));
+        assert_eq!(of("  HTTPSEnable : 1\n"), Err(NotRead));
+        assert_eq!(of("  HTTPEnable : 1\n  HTTPPort : 80\n  HTTPProxy : a.example.org\n  SOCKSEnable : 0\n"), Ok(None));
     }
 
     #[test]
@@ -669,7 +840,7 @@ mod tests {
         assert_eq!(of(&[("HTTPS_PROXY", " ")]), None);
         assert_eq!(of(&[("HTTP_PROXY", "http://a.example.org:80")]), None);
         // (one that cannot be read is not passed over for what else is set)
-        assert_eq!(of(&[("ALL_PROXY", "socks5://a.example.org:1080")]).unwrap().via("pypi.org"), Err(NotRead));
+        assert_eq!(of(&[("ALL_PROXY", "socks5://a.example.org:1080")]).unwrap().via("pypi.org", 443), Err(NotRead));
         assert_eq!(of(&[("https_proxy", "http://b.example.org:3128"), ("ALL_PROXY", "http://a.example.org:80")]).unwrap().by, Some(Ok(by("b.example.org", 3128))));
         let rules = of(&[("ALL_PROXY", "a.example.org:80"), ("NO_PROXY", "example.net, .example.com,198.51.0.0/16,*.example.edu")]).unwrap();
         for straight in ["example.net", "files.example.net", "example.com", "a.example.com", "198.51.3.4", "a.example.edu"] {
