@@ -602,12 +602,10 @@ Each point is resolved by the plan below (see *Every point resolved*).
       (TEMPO's `[O]`, `[CH3]`), two a triplet (`[CH2]`), as a MOL file's
       RAD gives them; more, none (`[C]`). The plugin that reads SMILES
       draws one only where Meno's engine cannot lay it out - or where
-      its drawing would leave out what the text gives, as a sulfinate
-      ester's S or a ring sulfoxide's, whose configuration the engine
-      does not yet draw - and that plugin is at hand already,
-      said "Drawn as it came"; nothing is set up or asked for it, and
-      with none "It could not be laid out." stands where the drawing
-      would be: never a drawing short of its text, unsaid. It reads
+      its drawing would leave out what the text gives - and that plugin
+      is at hand already, said "Drawn as it came"; nothing is set up or
+      asked for it, and with none "It could not be laid out." stands where
+      the drawing would be: never a drawing short of its text, unsaid. It reads
       OpenSMILES whole:
       - the organic subset, each atom's H by the specification's rule;
         atoms in brackets with isotope, H, charge (-15 to +15) and class;
@@ -1840,8 +1838,11 @@ so a workspace file double-clicked opens in Meno, with an icon of its own.
     (`NSWorkspace setDefaultApplicationAtURL:toOpenContentType:
     completionHandler:`, macOS 12; "If a change requires user consent, the
     system asks the user for consent", Apple's page for it). The app it
-    replaced is kept by name and path (`files.before` in the settings), and
-    offered back: *Use Some Viewer again*. Where that app is no longer
+    replaced is kept by name and path (`files.before` in the settings) as
+    the button is pressed, before the system answers - Meno may be closed
+    while its question waits - and offered back: *Use Some Viewer again*.
+    Until the answer the format's row says *Waiting for the system*. Where
+    that app is no longer
     there (moved to the Trash since), its record goes and the page says so;
     the format still opens with Meno. The call came with macOS 12; before
     it, the page says to choose in the Finder instead (Get Info, Open

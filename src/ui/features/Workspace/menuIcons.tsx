@@ -151,8 +151,8 @@ export const MENU_ICONS = {
   ),
   fishhook: own(
     <>
-      <path d="M3.5 15 C3.5 6.5, 13 3.5, 15.6 11.4" />
-      <path d="M17.6 8.6 L16.1 13.4" />
+      <path d="M3.5 15 C3.5 6.5, 12.8 3.5, 15.8 13.4" />
+      <path d="M15.8 13.4 L18 8.6 L14.8 10.4 Z" fill="currentColor" />
     </>,
   ),
   // (a thin arc between two atoms, an open head at each end)

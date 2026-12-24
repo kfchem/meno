@@ -524,8 +524,8 @@ Taken on 2026-10-07:
   - the column slides open and shut as the panels beside the canvas do,
     and is as wide as its left edge is dragged;
   - since 2026-10-09 it lies over the canvas's right side, the view
-    following it, and the PDFs read there are named among its texts
-    (docs/PDF.md, step 2).
+    moving with it and what was seen whole kept whole, and the PDFs read
+    there are named among its texts (docs/PDF.md, step 2).
   - **it fills the workspace** (the maintainer, 2026-10-17): *Fill the
     workspace*, the column's button beside *Hide texts*, or Ctrl/Cmd+Shift+F,
     has the PDF or text it shows cover the whole canvas, easing out to it as
@@ -534,6 +534,13 @@ Taken on 2026-10-07:
     closed) eases it back to the width it had. It is the tab's while it is
     open, not saved; hiding the column ends it, and another PDF or text
     shown in it keeps it.
+  - **it is searched** as a PDF read there is: Ctrl/Cmd+F while the column
+    has the keys opens the same field over the text's top (the words
+    selected in it already there), with the same keys and count. A
+    Markdown text read formatted is searched as it reads, its source where
+    that is shown; case does not count, and a space finds a line's end as
+    well. The places are marked on the text, the one gone to more strongly,
+    and found again as the text changes. Esc closes it.
   The small previews on the page, decided on 2026-10-04, are made: each
   text has a sheet on the page with its first lines and its name under it,
   coming as an icon (docs/PDF.md, *A text*).
@@ -3340,7 +3347,11 @@ margin; only where that is not enough, out as little as needed, it in the
 middle of what can be seen - never in. What is seen whole already leaves
 the view as it is. Molecules made in 3D from a drawing that come out of
 view are shown with the drawing they were made from: the view eases to
-take both in, along or out as little as needed. Such a molecule is seen
+take both in, along or out as little as needed. And a Clean-up that draws a
+structure wider never leaves it cut: what was seen whole as it was asked
+for is shown whole after it (`components/cleanedInView`) - not what was
+partly out of view before, nor where the chemist has pressed or typed
+anything meanwhile. A molecule put down in 3D is seen
 whole only with its chip under it and its notice's mark beside it
 (utils/fitExtent, `madeRoom`): where it is put down, which side it goes
 to, and whether the view moves, all count them. Opened onto an empty page,

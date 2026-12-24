@@ -1477,6 +1477,9 @@ export type EditorState = {
   /** A search of PDFs, its field open at the column's top; none, closed. */
   pdfFind: PdfFind | null;
   setPdfFind: (find: PdfFind | null) => void;
+  /** Words looked for in the text shown in the column: what is asked, and which place is gone to (components/textFinding). */
+  textFind: { id: number; q: string; now: number } | null;
+  setTextFind: (find: EditorState["textFind"]) => void;
   /** A page going between the page and the column, as a PDF is read there or no longer. */
   pdfFlight: PdfFlight | null;
   endPdfFlight: () => void;

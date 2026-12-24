@@ -1,8 +1,7 @@
 /**
  * Steps on structures drawn: a plugin's at once in its worker - *Descriptors*,
  * Sketchkit's (docs/PLUGINS.md, *Steps on structures drawn*) - *Check structures*,
- * Meno's on the facts the plugin that does the checks gives
- * (workflow/checkStructures), and *Stereoisomers*, Meno's on what the plugin
+ * Meno's own reading of each, with no plugin (workflow/checkStructures), and *Stereoisomers*, Meno's on what the plugin
  * that finds stereoisomers perceives and makes, one at a time
  * (workflow/stereoisomers, its answers scripted here): each
  * structure given as its MOL blocks; what is said of each taken in, in their
@@ -27,9 +26,8 @@ vi.mock("../../../../lib/calc/workers", async (actual) => ({
   }),
 }));
 
-/** What the plugin that does the checks makes of each structure, by the test: by default, one carbon with nothing wrong. */
-let facts: (structures: { molblocks: string[] }[]) => unknown[] = (structures) => structures.map(() => FINE);
-const FINE = { read: true, atoms: [{ el: "C", z: 6, charge: 0, valence: 4, most: 4, radicals: 0, part: 0 }] };
+/** Whether a plugin that reads chemistry is added, by the test. */
+let atHand = true;
 
 /** What Meno's *Stereoisomers* was asked of each structure - its blocks, the step's options, the toolkit - and what it says, by the test (`answer`'s, in turn). */
 const stereoAsked: { molblocks: readonly string[]; options: Record<string, unknown>; program: string }[] = [];
@@ -43,13 +41,13 @@ vi.mock("../workflow/stereoisomers", async (actual) => ({
 
 vi.mock("../../../../lib/roles/worker", async (actual) => ({
   ...(await actual<typeof import("../../../../lib/roles/worker")>()),
-  rolePlugin: () => ({ id: "sketchkit", name: "Sketchkit", version: "0.3.0", uses: [{ name: "Sketchkit", version: "1" }] }),
-  chemAtHand: async () => true,
+  rolePlugin: () => (atHand ? { id: "sketchkit", name: "Sketchkit", version: "0.3.0", uses: [{ name: "Sketchkit", version: "1" }] } : undefined),
+  chemAtHand: async () => atHand,
+  // (asked for nothing by the steps here: Stereoisomers' own answer is the test's, Check structures asks none)
   chemWorker: async () => ({
-    request: async (op: string, args: { structures: { molblocks: string[] }[] }, ms?: number) => {
-      if (op !== "structure_facts") throw new Error(`no ${op} here`);
-      asked.push({ step: "check-structures", entries: args.structures, options: {}, holds: "structures", ms });
-      return { structures: facts(args.structures) };
+    request: async (op: string) => {
+      asked.push({ step: op, entries: [], options: {}, holds: "structures" });
+      throw new Error(`no ${op} here`);
     },
   }),
 }));
@@ -77,7 +75,8 @@ import { createWorkspaceDocument } from "../document";
 import { useReaders } from "../../../../lib/calc/workers";
 import { PLUGINS } from "../../../../lib/calc/catalog";
 import { setMembers, drawnHash, TAKEN_AT_THE_EDIT } from "../workflow/entries";
-import { resultOf } from "../workflow/flow";
+import { inputKey, resultOf } from "../workflow/flow";
+import { readWorkspace, workspaceText } from "../utils/workspace";
 import { drawnSaid, readDrawnAnswers } from "../workflow/programs";
 import { drawnFromSmiles } from "../chem/testdata/identityCases";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
@@ -103,9 +102,10 @@ function drawn() {
   return doc;
 }
 
-/** A step of `kind` on the three - Sketchkit's, or Meno's Check structures - its set's members given `records` where any; run. */
-async function ran(kind: "stereoisomers" | "check-structures" | "descriptors", records: (DrawnRecord | undefined)[] = [], bare = false) {
+/** A step of `kind` on the three - Sketchkit's, or Meno's Check structures - its set's members given `records` where any, its atoms as `change` makes them; run. */
+async function ran(kind: "stereoisomers" | "check-structures" | "descriptors", records: (DrawnRecord | undefined)[] = [], bare = false, change?: (atoms: Atom[]) => Atom[]) {
   const doc = drawn();
+  if (change) doc.edit("change", (d) => ({ ...d, model: { ...d.model, atoms: change(d.model.atoms) } }));
   const store = createEditorStore(doc);
   connectStoreToDocument(store, doc);
   const st = () => store.getState();
@@ -116,7 +116,7 @@ async function ran(kind: "stereoisomers" | "check-structures" | "descriptors", r
       sets: d.sets!.map((b) => (b.id === set ? { ...b, members: b.members!.map((m, i) => ("structure" in m && records[i] ? { ...m, record: records[i] } : m)) } : b)),
     }));
   }
-  // (Check structures and Stereoisomers Meno's, on the plugins' facts; Descriptors Sketchkit's)
+  // (Check structures and Stereoisomers Meno's; Descriptors Sketchkit's)
   stereoAsked.length = 0;
   const step = st().addStep(kind, kind === "descriptors" ? "sketchkit" : "meno", 0, 0);
   // (one put down otherwise than on the canvas - a template's: no options of its own)
@@ -142,7 +142,7 @@ describe("a plugin's step on structures drawn", () => {
   beforeEach(() => {
     asked.length = 0;
     answer = () => ({});
-    facts = (structures) => structures.map(() => FINE);
+    atHand = true;
   });
 
   it("takes all the structures a large result set holds - those on the page, then those held off it - each given as its blocks, and keeps all it keeps so too", async () => {
@@ -165,15 +165,22 @@ describe("a plugin's step on structures drawn", () => {
     // (as many as the page shows on it - look DRAWN_ON_PAGE - the rest held in the set after them: all 51 the set's)
     const shown = setMembers(doc.getState(), held).structures.length;
     expect([shown > 0, held.drawnCollection!.length > 0, shown + held.drawnCollection!.length]).toEqual([true, true, 51]);
-    const check = st().addStep("check-structures", "meno", 200, 0);
-    st().connect({ set: held.id }, check);
-    await st().runStep(check);
+    // (a plugin's step given them: Descriptors)
+    answer = (entries) => ({ structures: entries.map(() => ({ as: "drawn" })) });
+    const described = st().addStep("descriptors", "sketchkit", 200, 0);
+    st().connect({ set: held.id }, described);
+    await st().runStep(described);
     expect(asked).toHaveLength(1);
     expect(asked[0].entries).toHaveLength(51);
     expect(asked[0].entries.every((e) => e.molblocks.length === 1)).toBe(true);
     // (half a minute for each, its stereoisomers each tried in 3D - more than a request's own two minutes - but
     //  never more than ten: a structure looked at too long is set aside alone by the plugin)
     expect(asked[0].ms).toBe(10 * 60_000);
+    // (and Meno's Check structures, asking none)
+    const check = st().addStep("check-structures", "meno", 200, 40);
+    st().connect({ set: held.id }, check);
+    await st().runStep(check);
+    expect(asked).toHaveLength(1);
     expect(st().steps.find((s) => s.id === check)!.ran).toMatchObject({ ok: true, said: "51 of 51 kept" });
     // (and its own 51 kept so: those it shows on the page, the rest held)
     const kept = st().sets.find((b) => b.made?.step === check && b.made.exit === "out")!;
@@ -253,32 +260,53 @@ describe("a plugin's step on structures drawn", () => {
     expect(step.ran?.said).toContain("1 set aside (1: drawing)");
   });
 
-  it("checks each structure by Meno's rules on what the plugin makes of it, every finding set aside unless kept", async () => {
+  it("checks each structure drawn by Meno's own reading, no plugin added - every finding set aside unless kept, saying why", async () => {
+    atHand = false;
     const { step, rest } = await ran("check-structures");
     expect(step.ran).toMatchObject({ ok: true, said: "3 of 3 kept" });
     expect(rest!.structures).toEqual([]);
-    // (one a radical, set aside in Meno's words; one the plugin gives a carbon of five bonds, though each structure drawn is a C-O with
-    //  nothing over by Meno's rule: the plugin's valences are not read - kept - but what its toolkit could not make sense of is said in its words)
-    const radical = { read: true, atoms: [{ el: "C", z: 6, charge: 0, valence: 3, most: 4, radicals: 1, part: 0 }] };
-    const five = { read: true, atoms: [{ el: "C", z: 6, charge: 0, valence: 5, most: 4, radicals: 0, part: 0 }] };
-    facts = () => [FINE, radical, five];
-    const found = await ran("check-structures");
+    // (a carbon of the second drawn a radical; one of the third made an F, with two bonds; one of the first made a label Meno does not know)
+    const found = await ran("check-structures", [], false, (atoms) => atoms.map((a) => (a.id === 203 ? { ...a, radical: "doublet" as const } : a)));
     expect(found.step.ran).toMatchObject({ ok: true, said: "2 of 3 kept \u00b7 1 set aside (1: radical)" });
     expect(found.rest!.records).toEqual([{ status: { aside: "a radical: unpaired electrons on C" } }]);
-    facts = () => [FINE, FINE, { ...five, problem: "SANITIZE_PROPERTIES" }];
-    expect((await ran("check-structures")).rest!.records).toEqual([{ status: { aside: "Sketchkit could not read it (SANITIZE_PROPERTIES)" } }]);
-    // (one the toolkit could not read at all: said in its name)
-    facts = () => [FINE, FINE, { read: false }];
-    expect((await ran("check-structures")).rest!.records).toEqual([{ status: { aside: "Sketchkit could not read it" } }]);
+    const five = await ran("check-structures", [], false, (atoms) => atoms.map((a) => (a.id === 301 ? { ...a, el: "F" } : a)));
+    expect(five.rest!.records).toEqual([{ status: { aside: "an atom with more bonds than it can have (F)" } }]);
+    // (one it cannot tell a radical or not is kept, and the step's line says so)
+    const label = await ran("check-structures", [], false, (atoms) => atoms.map((a) => (a.id === 100 ? { ...a, el: "Xyz" } : a)));
+    expect(label.step.ran).toMatchObject({ ok: true, said: "3 of 3 kept \u00b7 1 not checked for radicals (Xyz)" });
+    expect(label.out!.records).toEqual([undefined, undefined, undefined]);
+    expect(asked).toEqual([]);
+  });
+
+  it("opens a workflow saved with this step as it was, its run still the one of what is wired in, and runs it again the same", async () => {
+    atHand = false;
+    const doc = drawn();
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    const st = () => store.getState();
+    const set = st().addSet({ x0: -500, y0: -50, x1: -10, y1: 50 });
+    const step = st().addStep("check-structures", "meno", 0, 0);
+    st().updateStep(step, { options: { parts: "keep", valence: "aside", electrons: "aside", radicals: "keep" } });
+    st().connect({ set }, step);
+    await st().runStep(step);
+    const ran = st().steps.find((s) => s.id === step)!;
+    const other = createWorkspaceDocument();
+    const reopened = createEditorStore(other);
+    connectStoreToDocument(reopened, other);
+    reopened.getState().openWorkspace(readWorkspace(workspaceText(st()))!, true);
+    const now = () => reopened.getState().steps.find((s) => s.id === step)!;
+    expect(now()).toMatchObject({ kind: "check-structures", by: "meno", options: ran.options, ran: { ok: true, said: "3 of 3 kept", input: ran.ran!.input } });
+    expect(inputKey(other.getState(), now(), "meno")).toBe(ran.ran!.input);
+    await reopened.getState().runStep(step);
+    expect(now().ran).toMatchObject({ ok: true, said: "3 of 3 kept", input: ran.ran!.input });
+    expect(setMembers(other.getState(), resultOf(other.getState(), step, "out")!).structures).toHaveLength(3);
   });
 
   it("holding no options of its own - a template's - runs with those Settings, Calculations, keeps for its kind: Check structures, Stereoisomers", async () => {
     try {
       // (a radical kept, as Settings says, though the option's own default sets it aside)
       useAppSettings.setState((s) => ({ ...s, options: { [stepRole("check-structures", "meno")]: { radicals: "keep" } } }));
-      const radical = { read: true, atoms: [{ el: "C", z: 6, charge: 0, valence: 3, most: 4, radicals: 1, part: 0 }] };
-      facts = () => [FINE, radical, FINE];
-      const checked = await ran("check-structures", [], true);
+      const checked = await ran("check-structures", [], true, (atoms) => atoms.map((a) => (a.id === 203 ? { ...a, radical: "doublet" as const } : a)));
       expect(checked.step.options).toBeUndefined();
       expect(checked.step.ran).toMatchObject({ ok: true, said: "3 of 3 kept" });
       // (Stereoisomers asked with Settings' number at most, not the option's own)
@@ -288,7 +316,6 @@ describe("a plugin's step on structures drawn", () => {
       expect(stereoAsked[0].options).toMatchObject({ most: 7 });
     } finally {
       useAppSettings.setState((s) => ({ ...s, options: {} }));
-      facts = (structures) => structures.map(() => FINE);
     }
   });
 
@@ -363,7 +390,8 @@ describe("a plugin's step on structures drawn", () => {
     connectStoreToDocument(store, doc);
     const st = () => store.getState();
     const set = st().addSet({ x0: -500, y0: -50, x1: -10, y1: 50 });
-    const step = st().addStep("check-structures", "meno", 0, 0);
+    answer = (entries) => ({ structures: entries.map(() => ({ as: "drawn" })) });
+    const step = st().addStep("descriptors", "sketchkit", 0, 0);
     st().connect({ set }, step);
     await st().runStep(step);
     expect(asked).toHaveLength(1);
@@ -372,6 +400,11 @@ describe("a plugin's step on structures drawn", () => {
     expect(blocks.flat().filter((b) => /V30 1 Cl \S+ \S+ 0 0 CHG=-1 VAL=-1\n/.test(b))).toHaveLength(1);
     expect(blocks.flat().filter((b) => /V30 1 Na \S+ \S+ 0 0 CHG=1 VAL=-1\n/.test(b))).toHaveLength(1);
     expect(st().steps.find((s) => s.id === step)!.ran).toMatchObject({ ok: true, said: "3 of 3 kept" });
+    // (Meno's own count of each the same: nothing found in an ammonium or an ion)
+    const check = st().addStep("check-structures", "meno", 0, 40);
+    st().connect({ set }, check);
+    await st().runStep(check);
+    expect(st().steps.find((s) => s.id === check)!.ran).toMatchObject({ ok: true, said: "3 of 3 kept" });
   });
 
   it("takes in nothing where the plugin says nothing Meno can take, saying so", async () => {

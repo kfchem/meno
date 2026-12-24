@@ -217,8 +217,8 @@ and in particular:
     where it was last seen held, as soon as its button is found up: the
     pointer back with no button down, or pressed again, its capture lost
     with no release, or the window left (`watchReleases`, store/gesture,
-    heard on the window before all but whose a touch is: releasesFirst). A box
-    selects what it held then; a drag of the view, or of what is selected,
+    heard on the window before all but whose a touch is and which button a
+    press is: releasesFirst). A box selects what it held then; a drag of the view, or of what is selected,
     stays where it was taken, and the view never moves from where the
     pointer went out - it jumped there as the pointer came back, and
     followed it with no button down (the maintainer, 2026-12-10). The
@@ -227,10 +227,10 @@ and in particular:
     selected before kept, as Escape in the middle of it lets it go - the
     button's release after it selecting nothing, letting nothing go and
     moving no view (a box once had no Escape: Escape, then the release,
-    still selected what it held, and so did the window left). A "+" and
-    words dragged by themselves are let go the same way, by Escape or an undo
-    made in the drag: back where they were - words over their arrow again -
-    and no step left. Three
+    still selected what it held, and so did the window left). Whatever is
+    dragged by itself is let go the same way, by Escape or an undo made in
+    the drag: back where it was - words over their arrow again - and no step
+    left (*What a press does*, below). Three
     clicks on an atom are not a chain gesture, nor are they anywhere: a
     third click is a click like the first (the maintainer, 2026-10-16: it
     misfired - double-clicking OH again and again, or a click then a
@@ -513,10 +513,50 @@ molecule, for a measurement; a click elsewhere on the molecule leaves the
 selection as it is (a long press selects it whole). A right-click, or a press with two fingers,
 opens the menu for what is under the pointer; it waits for the button to
 come up, so a right drag is a move, not a menu - and so does a Ctrl-click
-on a Mac on an atom, its charge, the tail of an arrow leaving it, a
-bond, words or their edge, a "+", the turn handle or empty space, where the
-press is the right press's (`asksForMenu`): it chooses nothing, moves nothing
-and begins no box, as a press of the right button does.
+on a Mac, wherever on the page it lands: it is a right press there (*What a
+press does*, below).
+
+**What a press does**, on every kind of thing alike. A Mac's Ctrl-press is
+its right-click, on everything on the page and on the page itself: it
+chooses what the right button chooses, opens the same menu as the button
+comes up, and dragged moves the view, or draws an electron-pushing arrow, as
+a right drag does. The web view gives it as a press of the main button with
+Ctrl held, and at its end a click, which a right press never has. So it is
+told as the right button's before anything on the page hears it, by one
+listener on the window (`utils/ctrlPress`, put on by `ctrlPressFirst.ts`,
+the module main.tsx imports second): each event of the press says the right
+button and no Ctrl, from its going down to its coming up, though Ctrl is let
+go of first, and its click is heard by nothing - as a click on nothing it
+would let go of what the menu had just chosen. No kind of thing needs a rule
+of its own for it. A press in the menu, in a field typed into or in the
+column is let be. On Windows and Linux Ctrl and a press is the main
+button's, and adds to the selection. A drag is one undo step, however
+long the hand rests in it. Escape in it, or an undo, puts the page back as
+it was as the button went down, leaves no step, and the pointer moves
+nothing more until it is pressed again. And a press that changed nothing - a
+click, a drag brought back to where it began - leaves no step. One rule
+keeps this for all, whatever a kind does in its drag: it notes the page as a
+press comes down on it, and looks again as Escape is pressed and as the
+button comes up (`store/pressStep`, whose tests are a table of the kinds); a
+step not the drag's - a calculation's result come in meanwhile - it leaves.
+What turns or is led without a step - a molecule in 3D turned, a slide's
+number carried - goes back by its own Escape. In a talk Escape is the
+talk's. What a drag is stays each kind's own:
+
+| Pressed on | A drag | Held still first, then dragged |
+|---|---|---|
+| An atom | draws a bond from it | moves its structure |
+| A bond | moves it, its two atoms with it | moves its structure |
+| An arrow, a "+", words, a PDF's icon | moves it | moves it |
+| An arrow's head or tail, its middle; a corner of a shape or slide; a cycle's handle | gives it that shape or size | the same |
+| A picture, a PDF, a text, a slide's edge, a shape, writing, a cycle | moves the view; selected, moves it | moves it |
+| A molecule in 3D | turns it; selected, moves it | moves it |
+| A set's tab, a step's card, a conversation's head | moves it, a set's members with it | the same |
+| A side of a set or a conversation | sizes it | the same |
+
+Of several selected, a drag on one moves them all; with the copy key it moves
+a copy, and a press held still with that key down is no long press, so that
+it is one drag and not two.
 
 **Menus on the page** (the maintainer). Quick Add, and the menu a right-click
 opens - a part's, a step's card's, a frames chip's - stand where they were
@@ -530,7 +570,9 @@ top brought in and scrolls inside. Once it has shut - by Escape, a click
 outside or a row chosen - the view eases back to where it was before it
 moved, so what the chemist was working on is where they had put it. A row
 that opens a panel, a card or another menu where the menu was holds the view
-on, and it goes back once the last of them has shut; a menu opened elsewhere
+on, and it goes back once the last of them has shut - where a row has opened a
+panel beside the canvas or the column, to where it was as that is in the room
+they leave (docs/PDF.md, step 2); a menu opened elsewhere
 while one is open asks for its own room, and the view still goes back to
 where it was before the first. Where the chemist has moved the view
 themselves meanwhile - a pan, a zoom, a fit - or a row has moved it on
@@ -3739,7 +3781,8 @@ All hover-based, as above.
   electrons move; their drawing settled 2026-10-11). A curved arrow from a
   lone pair, a bond or an atom to an atom, a bond, or the gap between two
   atoms where a bond forms - its head full, for a pair of electrons, or
-  half, a fishhook, for one, the barb on the outside of the curve.
+  half, a fishhook, for one, the barb on the outside of the curve and the
+  line's inner edge running on to the point as one smooth edge.
   - Begun by a right drag from the atom or bond it leaves (the
     maintainer, 2026-12-17: drawing several in a row from the menu each
     time was tiresome; Meno holds no mode for it, each drag one arrow) -
@@ -3759,11 +3802,10 @@ All hover-based, as above.
     radical's doublet or triplet), full from any other atom or from a bond;
     the arrow's menu changes it after, as any arrow's. No menu opens after
     the drag; a right-click without moving opens the menu as before, as the
-    button comes up - on a Mac a Ctrl-click too, on an atom, its charge,
-    the tail of an arrow leaving it, or a bond. A right drag begun anywhere else - on empty space, a reaction
-    arrow, words, an R or S, an E or Z, a PDF, a picture, a card - or on a
-    molecule in 3D moves
-    the view as it always has, and a middle drag moves it from anywhere; a
+    button comes up - on a Mac a Ctrl-click too. A right drag begun anywhere
+    else - on empty space, a reaction arrow, words, an R or S, an E or Z, a
+    PDF, a picture, a card - or on a molecule in 3D moves the view as it
+    always has, and a middle drag moves it from anywhere; a
     pen's button rubs out as before, and in a talk nothing changes
     (`utils/rightDrag`).
   - Begun too from the menu of the atom or bond it leaves - *Electron-pushing
@@ -4234,12 +4276,17 @@ All hover-based, as above.
   - **Where the line meets a head**, any kind: the line runs on into the
     head as far as the middle of its back - into a half head, halfway along
     it at least - so that nothing shows between them at any zoom or line
-    width. Its end is square across, but where a corner of it would show
+    width. A half head and its line share one straight edge, the inner one,
+    away from the barb: it runs on to the point, which so stands half the
+    line's width off the line's middle, and nothing of the line's own end
+    shows. The line's end is square across, but where a corner of it would show
     beside the head (a line nearly as wide as the head, its back drawn in
     deep), that corner stops on the head's edge. A head reaching back past
     the line's last corner takes the line's end at that corner. On the
     canvas, in a picture and in an Office copy alike.
-  - **Dashed**, any kind; **thin, regular or thick** - six tenths and
+  - **Dashed**, any kind - a line with a half head from a dash that runs
+    into the head to a dash at its other end, so that no gap comes beside
+    the head; **thin, regular or thick** - six tenths and
     twice the regular, as a shape's lines are - its heads growing with a
     thick line; and **a colour**, from the colour card its menu opens, as
     an electron-pushing arrow's.
