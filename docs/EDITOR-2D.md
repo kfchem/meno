@@ -3297,11 +3297,11 @@ All hover-based, as above.
   is, with no undo step: a structure whose every atom lies within a ten
   thousandth of a bond of where it is laid out - one cleaned up, its places
   then written with four decimals, as a molfile has them - is drawn so
-  already, and where one of its atoms lies further off, every one is laid out exactly
-  (document `relayout`). The middle of its
-  atoms is put back where it was after all else the layout moves - a
-  metal's bond to a double bond or an allyl, an end atom set out for its
-  label (Mg-Br, O-D) - chem/engineLayout `relayoutFrom`. What it draws anew
+  already, and where one of its atoms lies further off, every one is laid
+  out exactly (document `relayout`). The middle of its atoms is put back
+  where it was after all else the layout moves - a metal's bond to a double
+  bond or an allyl, an end atom set out for its label (Mg-Br, O-D) -
+  chem/engineLayout `relayoutFrom`. What it draws anew
   on a structure selected whole - an H to carry a wedge, the atoms of a
   label drawn out - is selected with it, so it is whole still. Of a
   structure whose bonds are not all selected - its atoms Ctrl/Cmd-clicked
