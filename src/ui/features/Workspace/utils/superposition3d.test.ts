@@ -459,6 +459,7 @@ describe("superposed structures saved and copied", () => {
       { onto: 1, basis: "skeleton", pairs, searched: false, mirror: [0, 0] },
       { onto: 1, basis: "sequence", pairs, rest: [[3, 3]], chains },
       { onto: 1, basis: "sequence", pairs, chains: { ...chains, numbered: true, fold: 0.6, along: 2, far: 5 } },
+      ...(["repeats", "ends", "short"] as const).map((doubt) => ({ onto: 1, basis: "sequence" as const, pairs, chains: { ...chains, doubt } })),
     ];
     for (const fit of fits) {
       const held = { id: 1, n: 2, colour: LAID_COLOURS[1], fit };

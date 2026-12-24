@@ -37,6 +37,13 @@ const BASIS: Record<LaidSays["basis"], string> = {
   sequence: "By sequence",
 };
 
+/** Why chains laid by their sequences are not shown to be related by them. */
+const DOUBTED: Record<NonNullable<NonNullable<LaidSays["chains"]>["doubt"]>, string> = {
+  repeats: "Alike only where they repeat, not shown to be related",
+  ends: "Alike only at their ends, not shown to be related",
+  short: "Too short to show whether they are related",
+};
+
 /** What a line is made from: what is said of the fit, an atom of the one it is on by its name - as the structure laid has it -, and whether the hydrogens there are took no part. */
 type Of = { s: LaidSays; name: (atom: number) => string; hydrogensOut: boolean };
 const along = (name: Of["name"], atoms: readonly number[]) => atoms.map(name).join("=");
@@ -54,6 +61,8 @@ const LINES: readonly ((of: Of) => string | false | 0 | undefined)[] = [
     return `Chain${mine.length > 1 ? "s" : ""} ${mine.join(", ")} on ${theirs.join(", ")}${by}, ${chains.identical} of ${chains.aligned} identical`;
   },
   ({ s: { chains } }) => chains?.fold !== undefined && "Alike in fold, not shown to be related",
+  // (of several, "A, B": one at least is so, and which is not held)
+  ({ s: { chains } }) => chains?.doubt && (chains.ids[0].includes(", ") ? "Not all of them shown to be related" : DOUBTED[chains.doubt]),
   ({ s: { chains } }) => chains?.along && `Repeats: ${counted(chains.along, "other place")} along them fitted nearly as well`,
   ({ s: { chains } }) => chains?.far !== undefined && `${chains.far ? `Only ${chains.far}` : "No three"} came within ${APART} Å together, so none were left out`,
   ({ s: { chains, basis }, hydrogensOut }) => !chains && `${BASIS[basis]}${hydrogensOut && basis !== "skeleton" ? ", without hydrogens" : ""}`,

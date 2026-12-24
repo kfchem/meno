@@ -2859,7 +2859,10 @@ below).
   - what it was laid by: the same atoms and bonds, the same skeleton, the
     part they share; which chain is on which, by sequence or by residue
     numbers, and how many of the residues are identical; for two alike in
-    fold alone, that they are, and not shown to be related; for chains of
+    fold alone, that they are, and not shown to be related; for two alike
+    only where they repeat or only at their ends, that, and not shown to be
+    related, or that they are too short to show it (`chains.doubt`) - of
+    several chains on several, that not all are shown to be; for chains of
     repeats, in how many other places along them they fitted nearly as
     well;
   - what the two hold otherwise: centres, double bonds and axes the other

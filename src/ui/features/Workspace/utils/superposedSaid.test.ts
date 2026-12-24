@@ -155,6 +155,24 @@ describe("what a superposition's chip says", () => {
     expect(as({}, { searched: false })[1]).toBe("Two other chains of theirs could fit better");
   });
 
+  it("chains alike without being shown to be related: by sequence, and why that shows it not - of several, that not all are", async () => {
+    const helix = (n: number) => Array.from({ length: n }, (_, k) => onHelix(k));
+    const chain = (id: string, letters: string) => entry([[id, letters, helix(letters.length)]]);
+    // (two collagens, each of one unit over and over; one tag on two short peptides; and what a fit held as too short, or of several chains, says)
+    const collagens = await under(chain("A", "GPPGPAGKPGEP".repeat(4)), chain("B", "GPAGPPGEPGPQ".repeat(4)));
+    expect(collagens[0]).toMatch(/^Chain B on A by sequence, \d\d of \d\d identical$/);
+    expect(collagens[1]).toBe("Alike only where they repeat, not shown to be related");
+    const tag = "MGSSHHHHHHSSGLVPRGSHM";
+    expect(await under(chain("A", `${tag}WYEDNACTRI`), chain("B", `${tag}KQNFPVELDC`))).toContain("Alike only at their ends, not shown to be related");
+    const { state } = page([chain("A", "MKTAYIAKQRQISFVKSHFSRQ"), moved(chain("B", "MKTAYIAKQRQISFVKSHFSRQ"))]);
+    await state().superpose3d(1, [2]);
+    const { chains } = state().molecules3d[1].superposed!.fit!;
+    expect(chains!.doubt).toBeUndefined();
+    const as = (more: Partial<NonNullable<typeof chains>>) => laidNow(state, heldAs({ chains: { ...chains!, ...more } })).slice(2);
+    expect(as({ doubt: "short" })).toEqual(["Chain B on A by sequence, 22 of 22 identical", "Too short to show whether they are related"]);
+    for (const doubt of ["repeats", "ends", "short"] as const) expect(as({ ids: ["A, B", "C, D"], doubt })).toEqual(["Chains A, B on C, D by sequence, 22 of 22 identical", "Not all of them shown to be related"]);
+  });
+
   it("where another way could be better, how - and nothing of it where all were tried", async () => {
     const { state } = page([centre("N", "F"), moved(centre("N", "F"))]);
     await state().superpose3d(1, [2]);
@@ -188,6 +206,10 @@ describe("what a superposition's chip says", () => {
       "1.81 Å if laid over all 139",
       "Chain B on A by residue numbers, 104 of 139 identical",
       "Alike in fold, not shown to be related",
+      "Alike only where they repeat, not shown to be related",
+      "Alike only at their ends, not shown to be related",
+      "Too short to show whether they are related",
+      "Not all of them shown to be related",
       "Repeats: 3 other places along them fitted nearly as well",
       "Only 12 came within 2 Å together, so none were left out",
       "The same atoms and bonds, without hydrogens",

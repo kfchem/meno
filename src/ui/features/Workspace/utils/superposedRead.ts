@@ -35,6 +35,8 @@ function pairsRead(v: unknown, atoms: number): [number, number][] | null {
 
 const BASES: readonly SuperposedFit["basis"][] = ["same", "skeleton", "shared", "sequence", "picked"];
 
+const DOUBTS: readonly unknown[] = ["repeats", "ends", "short"] satisfies NonNullable<SuperposedFit["chains"]>["doubt"][];
+
 function chainsRead(v: unknown): SuperposedFit["chains"] | null {
   const c = object(v);
   if (!c || (c.kind !== "protein" && c.kind !== "nucleic") || !Array.isArray(c.ids) || c.ids.length !== 2 || !c.ids.every((id) => typeof id === "string")) return null;
@@ -47,6 +49,7 @@ function chainsRead(v: unknown): SuperposedFit["chains"] | null {
     ...(c.numbered === true ? { numbered: true as const } : {}),
     over: c.over,
     ...(typeof c.fold === "number" && c.fold > 0 && c.fold <= 1 ? { fold: c.fold } : {}),
+    ...(DOUBTS.includes(c.doubt) ? { doubt: c.doubt as NonNullable<SuperposedFit["chains"]>["doubt"] } : {}),
     ...(counted(c.along, 1) ? { along: c.along } : {}),
     ...(counted(c.far) ? { far: c.far } : {}),
   };
