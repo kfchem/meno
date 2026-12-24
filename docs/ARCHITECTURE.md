@@ -2112,6 +2112,17 @@ to be able to work with nothing going out at all.
   What comes back is read up to a bound: a tool's archive 256 MiB, a
   chemical component's file 4 MiB (`tools.rs` `body_within`); a plugin's
   downloads, the `bytes` its manifest gives.
+  Whether a connection may go is one decision (`Net::refused`), asked as it
+  is requested and again at each step of its being opened (`step`): before
+  this computer's proxy settings are read, a name looked up, a host or a
+  proxy reached, the proxy asked for the host - and, as each is done, before
+  anything comes of it, the last time right before the client is told that it
+  is open. While a step waits, it is looked at every 50 ms (`LOOK`): once Meno
+  is offline, the yes withdrawn, the task ended or what it was asked for taken
+  back, the step is given up, what was being opened is closed, and the
+  connection is on the record as refused, saying why. An open connection of a
+  task begun under way is cut by the same two switches, offline and a yes
+  withdrawn, at the next bytes either way; its task's own end does not cut it.
   The proxy is bound, and offline mode and the purposes allowed are read
   from the saved settings, as the app starts: before the window has loaded,
   nothing can be started that would go out on its own.
@@ -2122,7 +2133,15 @@ to be able to work with nothing going out at all.
   connection is made: `HTTPS_PROXY`, `ALL_PROXY` and `NO_PROXY`, where Meno
   was started with them; else, on Windows, the person's proxy settings (one
   proxy for all, or the one for `https`, and what they except), on a Mac
-  those of the network in use (`scutil --proxy`). What may go out at all is
+  those of the network in use (`scutil --proxy`, its own keys alone: not
+  those it lists in braces for each network). A setting that names a proxy
+  and cannot be read as one - of another kind than one spoken to in plain
+  HTTP (`socks5://`, `https://`), or not written so that its host stands apart
+  from a name and a password, as where one of them holds a `/`, a `?` or a `#`
+  not written as `%2F`, `%3F` or `%23` - is not gone round: the connection
+  fails, and the record says "this computer's proxy setting could not be read"
+  (`NotRead`), never what the setting is, which may hold a password. What may
+  go out at all is
   decided first and as ever, so a connection refused never reaches that
   proxy; this computer's own addresses never go by it, nor does anything by
   Meno's own. It is asked for the host by its name, and looks it up - but
