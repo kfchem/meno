@@ -18,7 +18,7 @@ import type { ToolCall } from "./types";
 import { NOT_SAID, SAYS, withoutReading } from "./unread";
 
 const CHANGES = TABLE.filter((e) => e.right === "propose");
-const NONE: ReadonlySet<string> = new Set();
+const NONE = () => false;
 const callOf = (e: (typeof TABLE)[number]): ToolCall => ({ tool: e.tool, args: JSON.parse(e.example) as Record<string, unknown> });
 
 afterEach(() => setConnectionMaker(() => null));
@@ -58,7 +58,7 @@ describe("a change refused, to one who may not read", () => {
     expect(refused(REWRITE, NO_ROOM)).toBe(NO_ROOM);
     expect(refused(REWRITE, `${NO_SUCH}. Not in the frame: structure:1: {"command": "rewrite"}`)).toBe(NO_SUCH);
     expect(refused(REWRITE, stoppedBefore("change"))).toBe(NOT_SAID);
-    expect(refused(REWRITE, stoppedBefore("change"), new Set([stoppedBefore("change")]))).toBe(stoppedBefore("change"));
+    expect(refused(REWRITE, stoppedBefore("change"), (why) => why === stoppedBefore("change"))).toBe(stoppedBefore("change"));
     expect(refused({ tool: "put", args: { what: "structure", smiles: "C(" } }, "That SMILES is not read")).toBe("That SMILES is not read");
   });
 });

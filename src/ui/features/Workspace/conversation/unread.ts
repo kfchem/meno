@@ -70,13 +70,13 @@ const NAMES_NOTHING: readonly string[] = [NO_ROOM, CHANGED_SINCE, OUTSIDE_TOO, P
  * it - its form, a name that names nothing in the frame - or the words name nothing (`also`: the caller's own such words); else that
  * it was not done, and that why is not said.
  */
-export function withoutReading(call: ToolCall, got: { ok: boolean; answer: unknown }, also: ReadonlySet<string>): unknown {
+export function withoutReading(call: ToolCall, got: { ok: boolean; answer: unknown }, also: (why: string) => boolean): unknown {
   const found = entryOf(call);
   const args = call.args ?? {};
   if (!got.ok) {
     const why = String(got.answer);
     if ("why" in found) return found.why === why ? why : NOT_SAID;
-    if (also.has(why) || NAMES_NOTHING.includes(why) || OF_THE_CALL.has(entryNameOf(found.entry)) || argsRefusal(found.entry, args) === why) return why;
+    if (also(why) || NAMES_NOTHING.includes(why) || OF_THE_CALL.has(entryNameOf(found.entry)) || argsRefusal(found.entry, args) === why) return why;
     return why.startsWith(NO_SUCH) ? NO_SUCH : NOT_SAID;
   }
   const name = "why" in found ? "" : entryNameOf(found.entry);

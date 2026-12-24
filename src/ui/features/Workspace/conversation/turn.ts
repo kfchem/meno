@@ -181,7 +181,10 @@ const NOT_YET: ReadonlyMap<string, string> = new Map([
 ]);
 
 /** Why a call was not done where the person's Stop came first - before it, or while it waited. */
-export const stoppedBefore = (tool: string): string => `Stopped before ${NOT_YET.get(tool) ?? "this was done"}`;
+export const stoppedBefore = (tool: string): string => `${STOPPED}before ${NOT_YET.get(tool) ?? "this was done"}`;
+
+/** How each word of a turn's own on a call it stopped begins: they name nothing of the page. */
+const STOPPED = "Stopped ";
 
 /** What is said of a turn that failed part way, before why. */
 const FAILED = "The turn stopped";
@@ -200,14 +203,14 @@ export function readNotSent(c: Conversation): Extract<Said, { by: "tool" }>[] {
 /** Why a change is refused where the conversation may not propose any. */
 const MAY_NOT_PROPOSE = "This conversation may not propose changes: the person has not let it";
 
-/** Refusals of a turn's own that say nothing of the page: said to one who may not read it too. */
-const OF_THE_TURN: ReadonlySet<string> = new Set([MAY_NOT_PROPOSE, ...[...NOT_YET.keys()].map(stoppedBefore)]);
+/** Whether a refusal is a turn's own, which says nothing of the page: said to one who may not read it too. */
+const ofTheTurn = (why: string) => why === MAY_NOT_PROPOSE || why.startsWith(STOPPED);
 
 /**
  * What the one who called is told of the answer `got`, by what the conversation may do as it is told: all of it - but of a change,
  * where it may not read, what was done and nothing of the page that it did not write itself (./unread).
  */
-export const toldOf = (call: ToolCall, got: { ok: boolean; answer: unknown }, rights: Rights): unknown => (rights.read || rightOf(call.tool) !== "propose" ? got.answer : withoutReading(call, got, OF_THE_TURN));
+export const toldOf = (call: ToolCall, got: { ok: boolean; answer: unknown }, rights: Rights): unknown => (rights.read || rightOf(call.tool) !== "propose" ? got.answer : withoutReading(call, got, ofTheTurn));
 
 /** Why a conversation with `rights` may not make a call that takes `right`; null, where it may. */
 const notLet = (right: ReturnType<typeof rightOf>, rights: Conversation["rights"] | undefined): string | null =>
