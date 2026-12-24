@@ -202,7 +202,7 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before =
     // (a label of one element and its H - OH, HO, SH, NH2, H2N - is that element, where its bonds leave it as many H)
     const one = a.abbrev || isElementSymbol(a.el) ? null : elementWithHydrogens(a.el);
     if (one) {
-      const order = part.bonds.reduce((sum, b) => sum + (b.a === a.id || b.b === a.id ? valenceOrder(b, one.el) : 0), 0);
+      const order = part.bonds.reduce((sum, b) => sum + (b.a === a.id || b.b === a.id ? (before ? b.order : valenceOrder(b, one.el)) : 0), 0);
       if (implicitHydrogens(one.el, order, a.charge ?? 0, a.radical) === one.h) {
         atoms.push({ ...a, el: one.el });
         continue;
