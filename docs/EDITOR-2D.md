@@ -2319,6 +2319,40 @@ V, as everywhere, and the same from the menus.
   to copy there, or anywhere else in the app with no text selected, a copy
   leaves the clipboard as it was (on a Mac the Edit menu's Copy would
   otherwise have the webview write an empty item over it).
+- A cut takes off the page what the clipboard was given, in one undo step,
+  once it is on the clipboard: the pictures of a large structure take a
+  moment to make, and the page can be worked on meanwhile
+  (`utils/cutLands`).
+  - What it takes is what was selected, or pointed at, when it was asked
+    for. What is selected or pointed at meanwhile changes nothing.
+  - Each thing goes only where the page still holds it as the clipboard was
+    given it: what is not on the clipboard stays, but for a carbon left
+    with no bond, which goes along as Delete takes it. One changed since
+    stays on the page whole; the rest goes, and Meno says how many
+    stayed. A thing is what a person counts: a structure with its number and
+    the words tied to it, a molecule in 3D with its words, a set with what it
+    holds, a catalytic cycle with what lies on it, or a caption, an arrow or
+    a picture of its own.
+  - A structure changes with its atoms, its bonds, the arrows on its atoms,
+    the fills of its rings and its words - edited, or new - or with a bond
+    drawn to it; a molecule in 3D with a conformer its search has found
+    since; a set with something put into it. One open to be written in
+    stays as well.
+  - Only moved, a thing goes, and one undo brings it back where it was moved
+    to; one the pointer still holds stays. Nor is it a change what another
+    cut took meanwhile, what a search says of itself while it has found
+    nothing new, how a molecule in 3D is turned or drawn and which of its
+    conformers is shown, or the page a PDF is open at.
+  - Words tied to a structure cut in part, whose rest goes with the part -
+    the number of a methanol whose O alone is cut - are not on the clipboard:
+    they stay where they stand, as words of their own (deleted, they go with
+    it). A bond cut alone takes the bare carbons at its ends along; where
+    one of them has changed since, the bond stays too.
+  - A copy begun after it and written first takes its place on the
+    clipboard, and what was cut goes. Where that copy is not written, the
+    cut leaves everything on the page. A *Copy as SMILES* that is refused
+    writes nothing and takes no copy's place, and a copy written again
+    without its pictures writes over no later one.
 - A paste goes where the pointer is (where the menu was opened, from the
   menu; the middle of the view, if the pointer is off the drawing), comes
   in selected so it can be dragged straight on, and is one undo step.
@@ -3262,13 +3296,14 @@ All hover-based, as above.
       smaller, the one nearer the standard way round - 4-phenyltoluene's
       methyl stays on the side the standard drawing has it; the bond wins
       over the lattice. The bond's two atoms stay drawn, no label written
-      over them). A turn is of the whole structure about its middle, which
-      stays where *Standard* puts it: never a mirror, never larger or
-      smaller, every bond, wedge and label as after a turn by hand, no R or
-      S shown; the structure eases into place as for any Clean-up. Listed
-      only where a turn can change something: never for a structure that
-      holds a ring system in perspective - a chair, a cage, a ring the
-      chemist drew so - which is never turned. Where the drawing Clean-up
+      over them). A turn is of the whole structure about its middle - of its
+      atoms other than H - which stays where it was, so that the same
+      Clean-up again leaves the structure where it is: never a mirror,
+      never larger or smaller, every bond, wedge and label as after a turn
+      by hand, no R or S shown; the structure eases into place as for any
+      Clean-up. Listed only where a turn can change something: never for a
+      structure that holds a ring system in perspective - a chair, a cage,
+      a ring the chemist drew so - which is never turned. Where the drawing Clean-up
       makes holds one all the same (a sugar laid out as a chair, *Chairs*
       *Auto*), nothing of that structure moves and Meno says why; a bond
       named that is of no structure cleaned up moves nothing either, said.
