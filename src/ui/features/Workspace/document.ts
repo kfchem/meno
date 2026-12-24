@@ -12,6 +12,7 @@ import { groupsHolding, kindToShow, numbersSettled, type NumberGroup } from "./u
 import { createDocument, type DocumentStore } from "../../../lib/doc";
 import { bondChem, chemistry, setValenceOrder, type AtomChem } from "../../../lib/chem/molecule";
 import { heldAsItLies, placedAbbreviation, placedStructure, standingBeside } from "../../../lib/chem/abbreviationPlace";
+import { openAtLabel } from "../../../lib/chem/openAtLabel";
 import { abbreviationStructure } from "../../../lib/chem/abbreviations";
 import type { GroupStructure } from "../../../lib/chem/ligands";
 import { isElementSymbol } from "../../../lib/roles/molblock";
@@ -36,8 +37,7 @@ import { numbers3d, pageMaps, pageSchemes, sameMap, schemeOfMap, sideMolecules, 
 import { joinedAdded, joinedStructures, joinsSettled, separatedStructures } from "./utils/joinedParts";
 import { etaHeld } from "./chem/eta";
 import { wedgesHeld } from "./chem/drawing";
-import { heldBesideKept, heldMoved, heldSaying, heldWaysKept, saySame } from "./chem/heldGroup";
-import { openAtLabel } from "./chem/openAtLabel";
+import { heldBesideKept, heldMoved, heldSaying, heldWaysKept, openWhereInLine, saySame } from "./chem/heldGroup";
 import { pickedSidesTurned } from "./chem/pickedSides";
 import { crossingsHeld, crossingsRemapped, gapsLaid, movingNow, orderedCrossing, withMarks, type LaidGaps } from "./chem/crossings";
 import { labelSidesKept } from "./utils/labelSide";
@@ -518,7 +518,6 @@ export function moveAtom(
   id: number,
   x: number,
   y: number,
-  began?: Model,
 ): WorkspaceDocument {
   const atoms = doc.model.atoms;
   const index = atoms.findIndex((a) => a.id === id);
@@ -527,23 +526,22 @@ export function moveAtom(
   if (atom.x === x && atom.y === y) return doc;
   const next = atoms.slice();
   next[index] = { ...atom, x, y };
-  return heldAsMoved(doc, { ...doc, model: { atoms: next, bonds: doc.model.bonds } }, began);
+  return heldAsMoved(doc, { ...doc, model: { atoms: next, bonds: doc.model.bonds } });
 }
 
 /**
- * `after` - `before` with atoms moved - with the groups its labels hold saying what they said, in `before` or, where given, in `began`, the
- * drawing the moves before this one began from: nothing on the page shows how they lie (chem/heldGroup `heldMoved`). `before` itself where
- * one could not say it.
+ * `after` - `before` with atoms moved - with the groups its labels hold saying what they said: nothing on the page shows how they lie
+ * (chem/heldGroup `heldMoved`). `before` itself where one could not say it.
  */
-export function heldAsMoved(before: WorkspaceDocument, after: WorkspaceDocument, began?: Model): WorkspaceDocument {
-  const model = heldMoved(before.model, after.model, began);
+export function heldAsMoved(before: WorkspaceDocument, after: WorkspaceDocument): WorkspaceDocument {
+  const model = heldMoved(before.model, after.model);
   return !model ? before : model === after.model ? after : { ...after, model };
 }
 
 /** Atoms moved to their places, the groups their labels hold as `heldAsMoved` has them, and `marks` with them: none of it where the atoms cannot go there. */
-export function movedWith(doc: WorkspaceDocument, moves: Parameters<typeof placeAtoms>[1], marks: MarkPlaces | undefined, began?: Model): WorkspaceDocument {
+export function movedWith(doc: WorkspaceDocument, moves: Parameters<typeof placeAtoms>[1], marks: MarkPlaces | undefined): WorkspaceDocument {
   const placed = placeAtoms(doc, moves);
-  const held = heldAsMoved(doc, placed, began);
+  const held = heldAsMoved(doc, placed);
   return held === doc && placed !== doc ? doc : placeMarks(held, marks);
 }
 
@@ -942,8 +940,8 @@ function oneAtom(a: Atom): boolean {
  * labels as `style` draws them: the page's own, unless given (a structure
  * placed, drawn out in the style it is placed in - chem/cleanUp). A double
  * bond into the label that could have an E and a Z is marked open, as the
- * label showed neither (chem/openAtLabel) - but where the group lies as it
- * was drawn (`abbrev`).
+ * label showed neither (lib/chem/openAtLabel) - but where the group lies as
+ * it was drawn (`abbrev`), and the label not in line with that bond.
  */
 export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: GroupStructure, style: DrawingStyle = styleOf(doc.style)): WorkspaceDocument {
   const atoms = doc.model.atoms;
@@ -1038,7 +1036,7 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
   const asItLies = a.abbrev && !group && free !== laid ? at(laid) : null;
   const turned = at(free);
   const drawn = asItLies && !saySame(asItLies, turned, id) ? asItLies : turned;
-  return { ...doc, nextId, model: a.abbrev && !group ? drawn : openAtLabel(drawn, touching.map((b) => b.id)), expanded: ids };
+  return { ...doc, nextId, model: a.abbrev && !group ? openWhereInLine(drawn, new Set(ids)) : openAtLabel(drawn, touching.map((b) => b.id)), expanded: ids };
 }
 
 /**
@@ -1108,7 +1106,7 @@ export type WrittenAsLabel = { atoms: readonly number[]; at: number; label: stri
  * standing for the group as the label does (drawn out again as the
  * dictionary draws it). A group that is not so attached is left as it is.
  * A double bond into a label carries no mark of an open E or Z: a label
- * shows neither (chem/openAtLabel).
+ * shows neither (lib/chem/openAtLabel).
  */
 export function writtenAsLabels(doc: WorkspaceDocument, groups: readonly WrittenAsLabel[]): WorkspaceDocument {
   let atoms = doc.model.atoms;

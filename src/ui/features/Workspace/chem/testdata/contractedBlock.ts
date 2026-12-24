@@ -17,8 +17,9 @@ const four = (n: number) => (Math.round(n * 1e4) / 1e4).toFixed(4);
 export function blockOf(m: Model, groups: readonly FileGroup[] = [], { v3 = false, bonds = "as drawn", out = "as drawn" }: Listing = {}): string {
   const place = new Map(m.atoms.map((a, i) => [a.id, i + 1]));
   const rows = (bonds === "back" ? [...m.bonds].reverse() : m.bonds).map((b) => {
-    const wedge = b.stereo === "up" ? 1 : b.stereo === "down" ? 6 : 0;
-    const turned = !!wedge && b.narrow === b.b;
+    // (3: a double bond marked as of neither E nor Z)
+    const wedge = b.stereo === "up" ? 1 : b.stereo === "down" ? 6 : b.order === 2 && b.stereo === "either" ? 3 : 0;
+    const turned = b.order === 1 && !!wedge && b.narrow === b.b;
     return { a: place.get(turned ? b.b : b.a)!, b: place.get(turned ? b.a : b.b)!, order: b.order, wedge };
   });
   const held = groups.map((g) => {
@@ -47,7 +48,7 @@ export function blockOf(m: Model, groups: readonly FileGroup[] = [], { v3 = fals
       ...m.atoms.map((a, i) => `M  V30 ${i + 1} ${a.el} ${four(a.x)} ${four(a.y)} 0 0`),
       "M  V30 END ATOM",
       "M  V30 BEGIN BOND",
-      ...rows.map((b, i) => `M  V30 ${i + 1} ${b.order} ${b.a} ${b.b}${b.wedge ? ` CFG=${b.wedge === 1 ? 1 : 3}` : ""}`),
+      ...rows.map((b, i) => `M  V30 ${i + 1} ${b.order} ${b.a} ${b.b}${b.wedge ? ` CFG=${b.wedge === 1 ? 1 : b.wedge === 3 ? 2 : 3}` : ""}`),
       "M  V30 END BOND",
       ...(held.length ? ["M  V30 BEGIN SGROUP"] : []),
       ...held.map(
@@ -73,8 +74,8 @@ export function blockOf(m: Model, groups: readonly FileGroup[] = [], { v3 = fals
   return [...text, "M  END", ""].join("\n");
 }
 
-/** A molfile's atoms, its bonds (0-based; `wedge` 1 up, -1 down, narrow at `a`), as its lines say them - every atom and bond, contracted groups' too, their brackets and names left aside. */
-export type Block = { atoms: { el: string; x: number; y: number }[]; bonds: { a: number; b: number; order: number; wedge: number }[] };
+/** A molfile's atoms, its bonds (0-based; `wedge` 1 up, -1 down, narrow at `a`; `neither`: a double one marked as of neither E nor Z), as its lines say them - every atom and bond, contracted groups' too, their brackets and names left aside. */
+export type Block = { atoms: { el: string; x: number; y: number }[]; bonds: { a: number; b: number; order: number; wedge: number; neither: boolean }[] };
 
 /** The first connection table of `text`, V2000 or V3000. */
 export function numbersOf(text: string): Block {
@@ -90,7 +91,7 @@ export function numbersOf(text: string): Block {
       atoms: of("ATOM").map((f) => ({ el: f[1], x: Number(f[2]), y: Number(f[3]) })),
       bonds: of("BOND").map((f) => {
         const cfg = f.find((x) => x.startsWith("CFG="))?.slice(4);
-        return { a: Number(f[2]) - 1, b: Number(f[3]) - 1, order: Number(f[1]), wedge: cfg === "1" ? 1 : cfg === "3" ? -1 : 0 };
+        return { a: Number(f[2]) - 1, b: Number(f[3]) - 1, order: Number(f[1]), wedge: cfg === "1" ? 1 : cfg === "3" ? -1 : 0, neither: f[1] === "2" && cfg === "2" };
       }),
     };
   }
@@ -100,7 +101,8 @@ export function numbersOf(text: string): Block {
     atoms: lines.slice(at + 1, at + 1 + na).map((l) => ({ el: l.slice(31, 34).trim(), x: Number(l.slice(0, 10)), y: Number(l.slice(10, 20)) })),
     bonds: lines.slice(at + 1 + na, at + 1 + na + nb).map((l) => {
       const w = Number(l.slice(9, 12));
-      return { a: Number(l.slice(0, 3)) - 1, b: Number(l.slice(3, 6)) - 1, order: Number(l.slice(6, 9)), wedge: w === 1 ? 1 : w === 6 ? -1 : 0 };
+      const order = Number(l.slice(6, 9));
+      return { a: Number(l.slice(0, 3)) - 1, b: Number(l.slice(3, 6)) - 1, order, wedge: w === 1 ? 1 : w === 6 ? -1 : 0, neither: order === 2 && w === 3 };
     }),
   };
 }
@@ -131,7 +133,7 @@ function stepsOut(b: Block, from: number, to: number): string {
 
 /**
  * What a molfile says of configuration by its own numbers - R or S of each centre with a wedge narrow at it, E or Z of each double bond of
- * C and N with a neighbour at both ends - as one text, sorted: read from its coordinates and wedges alone.
+ * C and N with a neighbour at both ends, but one marked as of neither - as one text, sorted: read from its coordinates and marks alone.
  */
 export function saidByNumbers(text: string): string {
   const b = numbersOf(text);
@@ -157,7 +159,7 @@ export function saidByNumbers(text: string): string {
     out.push(Math.abs(volume) < 1e-3 ? "?" : volume > 0 ? "S" : "R");
   });
   for (const x of b.bonds) {
-    if (x.order !== 2 || ![x.a, x.b].every((i) => ["C", "N"].includes(b.atoms[i].el))) continue;
+    if (x.order !== 2 || x.neither || ![x.a, x.b].every((i) => ["C", "N"].includes(b.atoms[i].el))) continue;
     const ends = [ranked(x.a, near(x.a).filter((n) => n !== x.b)), ranked(x.b, near(x.b).filter((n) => n !== x.a))];
     if (ends.some((e) => !e.length || (e.length > 1 && e[0].key === e[1].key))) continue;
     if (inRing(b, x.a, x.b)) continue;

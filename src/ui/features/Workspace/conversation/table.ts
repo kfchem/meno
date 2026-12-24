@@ -559,7 +559,7 @@ export const TABLE: readonly Entry[] = [
       "Never out of the frame, nor under its card - nor anything that goes with it. Arrows between atoms are laid again; a structure's words and number go with it;",
       "a set takes what it holds along, a Repeat the steps it holds; a step's wires follow its card.",
       "Refused, nothing changed, where anything that would go with it lies outside the frame: words tied to it, an arrow to an atom, an arrow or \"+\" beside it.",
-      "The answer says what reads otherwise now: a centre a substituent was moved across, which H a drawn H is.",
+      'The answer says what reads otherwise now: a centre a substituent was moved across, which H a drawn H is; and what could not be moved and stayed ("notMoved").',
     ].join(" "),
     example: '{"command": "move", "ids": ["structure:12"], "by": {"x": 4, "y": 0}}',
     examples: { places: '{"command": "move", "places": {"atom:3": {"x": 12.5, "y": 8}}}' },

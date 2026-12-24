@@ -29,7 +29,6 @@ import { depthStored, recognisedDepthOf } from "../../chem/depthHeld";
 import { heldDrawnOut, heldSaying, heldTurnedOver, labelsTurnedWhole } from "../../chem/heldGroup";
 import { renumbering } from "../../chem/atomMap";
 import { crossingsApart, whileMoving } from "../../chem/crossings";
-import { moveByHand, moveEnded } from "../handMoves";
 import { useReadings } from "../../../../../lib/calc/readings";
 import type { ImportedScheme, WorkspaceDocument } from "../../document";
 import type { GroupStructure } from "../../../../../lib/chem/ligands";
@@ -309,11 +308,9 @@ export const createModelSlice = (
     return best ? best.id : null;
   },
 
-  moveAtoms: (moves: { id: number; x: number; y: number }[], gesture: string, marks?: ops.MarkPlaces, called?: true) => {
-    const moved = (d: WorkspaceDocument, began?: Model) => ops.movedWith(d, moves, marks, began);
-    const step = gestureStep(`move-atoms:${gesture}`);
+  moveAtoms: (moves: { id: number; x: number; y: number }[], gesture: string, marks?: ops.MarkPlaces) => {
     // (a frame of a drag or a turn: a mark between bonds it leaves apart kept until it ends - `settleMove`)
-    whileMoving(() => (called ? doc.edit("move atoms", (d) => moved(d), step) : moveByHand(doc, "move atoms", moved, step)));
+    whileMoving(() => doc.edit("move atoms", (d) => ops.movedWith(d, moves, marks), gestureStep(`move-atoms:${gesture}`)));
   },
 
   placeSolid: (moves: { id: number; x: number; y: number; z?: number }[], name: string) => {
@@ -366,7 +363,7 @@ export const createModelSlice = (
     if (!moved.size) return;
     const settled = (m: Model) => labelSidesKept(crossingsApart(m, moved), editorLayoutOptions(styleOf(doc.getState().style)));
     if (settled(get().model) === get().model) return;
-    moveEnded(doc, "move atoms", (d) => ({ ...d, model: settled(d.model) }), gestureStep(`move-atoms:${gesture}`));
+    doc.edit("move atoms", (d) => ({ ...d, model: settled(d.model) }), gestureStep(`move-atoms:${gesture}`));
   },
 
   turnSelectionOver: (axis: "vertical" | "horizontal") => {
@@ -396,7 +393,7 @@ export const createModelSlice = (
     const gesture = `turn-${++drawnMoves}`;
     get().holdRecognisedDepth(turning, gesture);
     const at = turnOf({ ...get(), ...NOTHING_ELSE_SELECTED, sel: { atoms: turning, bonds: bondsAmong(get().model, turning) } }, turning, about)(angle);
-    get().moveAtoms(at.moves, gesture, at.marks, true);
+    get().moveAtoms(at.moves, gesture, at.marks);
     get().settleMove(gesture, turning);
   },
 
@@ -414,7 +411,7 @@ export const createModelSlice = (
       pluses: among.pluses.map(shifted),
       captions: among.captions.map(shifted),
       wordsLeft: wordsLeft(st.captions, among.arrows, among.captions),
-    }, true);
+    });
     get().settleMove(gesture, moving);
   },
 
@@ -509,7 +506,7 @@ export const createModelSlice = (
   },
 
   moveAtom: (id: number, x: number, y: number) => {
-    moveByHand(doc, "move atom", (d, began) => ops.moveAtom(d, id, x, y, began), {
+    doc.edit("move atom", (d) => ops.moveAtom(d, id, x, y), {
       coalesceKey: `move-atom:${id}`,
     });
   },

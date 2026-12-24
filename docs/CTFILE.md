@@ -660,7 +660,12 @@ abbreviation Sgroup labelling them, so that it reads back contracted. A
 label bonded more than once at the atom it is attached by - an NMe in a
 chain, an NBoc in a ring - has its own bonds there in the widest opening
 between those, on its bisector, as a drawn substituent's are (IUPAC
-GR-4.1.2): an NMe's methyl 120 degrees from each carbon. A
+GR-4.1.2): an NMe's methyl 120 degrees from each carbon. Where a label that
+holds its group as it was drawn leaves a double bond with the next bond
+straight on from it, within 10 degrees, that double bond is written as cis
+or trans, not known (V2000's 3, V3000's CFG=2): the page says neither there
+(docs/EDITOR-2D.md, *What a label does not say*), and the places alone would
+name one. A
 label on a metal that names a ligand bound in a complex - Cp, Cp*, allyl,
 cod, CO - is written out as bound (lib/chem/boundLigand): a pi system
 through all its atoms, by a multi-centre bond (ENDPTS, ATTACH=ALL) to a

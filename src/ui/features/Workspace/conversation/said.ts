@@ -177,8 +177,14 @@ export const NOT_DONE = "Not done";
  */
 export function callLine(c: ToolCall, answer?: Extract<Said, { by: "tool" }>): string {
   if (!answer) return callSaid(c);
-  return answer.ok ? `${callSaid(c)} · ${answerLine(answer)}` : answerLine(answer);
+  // (a move of which part stayed: what did move, and that the rest did not)
+  const stayed = answer.ok && notMoved(answer);
+  const did = stayed ? { ...c, args: { ...c.args, ids: (answer.answer as { moved?: unknown }).moved } } : c;
+  return answer.ok ? `${callSaid(did)} · ${answerLine(answer)}` : answerLine(answer);
 }
+
+/** What of a move stayed where it was, counted in words: "an atom". None where all of it moved. */
+const notMoved = (s: Extract<Said, { by: "tool" }>): string => (s.tool === "change" ? namesCounted((s.answer as { notMoved?: unknown } | null)?.notMoved) : "");
 
 /** How a tool's answer is shown in the exchange: what came of it, in a line - its data folded below; refused, that it was not done and why. */
 export function answerLine(s: Extract<Said, { by: "tool" }>): string {
@@ -190,6 +196,7 @@ export function answerLine(s: Extract<Said, { by: "tool" }>): string {
   if (s.tool === "ask" && a) return typeof a.atom === "string" ? "You picked an atom" : "You picked none";
   if (s.tool === "list" && a && Array.isArray(a.things)) return `${a.things.length === 1 ? "One thing" : `${a.things.length} things`} in the frame`;
   if (s.tool === "search" && a && Array.isArray(a.found)) return a.found.length === 1 ? "One found" : `${a.found.length} found`;
+  if (notMoved(s)) return `Could not be moved: ${notMoved(s)}`;
   // (a look: its picture, by its size)
   if (s.tool === "look" && s.picture) return `A picture, ${s.picture.width} by ${s.picture.height} pixels`;
   // (a thing read in a form: the file it is, by its length - its text the model's, copied as JSON on asking)

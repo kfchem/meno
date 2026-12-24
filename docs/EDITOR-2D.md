@@ -5360,9 +5360,14 @@ lipids each have their own way of being drawn, which it should know.
      shown (`chem/identityOf.ts`, `labelsDrawnOut`); and where the label
      is drawn out - *Expand abbreviation*, or a Clean-up that draws it out
      - the bond is marked open, as every double bond whose E or Z is not
-     stated is (`chem/openAtLabel.ts`). A group that was drawn and then
-     contracted, or that a file gives with its atoms' places, is held by
-     its label as it was drawn, and its bond is not marked.
+     stated is (`src/lib/chem/openAtLabel.ts`). A group that was drawn and
+     then contracted, or that a file gives with its atoms' places, is held
+     by its label as it was drawn, and its bond is not marked - but where
+     the bond to it goes straight on from the double bond, within 10
+     degrees: *Copy as SMILES* reads neither E nor Z there, and *Expand
+     abbreviation* and a written file mark that double bond open
+     (`openInLine`, there too), since its places alone, read by another
+     program, would name one.
 
      It is one undo step with the layout. The dictionary's pictures of
      reagents, complexes and counter-anions (BArF's CF3) follow the same
@@ -5433,15 +5438,26 @@ lipids each have their own way of being drawn, which it should know.
        bond and each centre says what it said. Where the label stands at
        another atom of the group than the bond leaves by, the page does
        not show on which side of that bond a thing lies, and what was said
-       holds. Moves by hand one after another - the frames of a drag, a
-       drag and the next - are read as one, from the drawing the first of
-       them began from, for as long as nothing else is done to the drawing
-       (`store/handMoves.ts`): on the way an end of a double bond may go
-       straight on, where nothing is said, and a label dragged away and
-       back is as it was. A move a conversation makes is read by itself.
-       Atoms that only a group of a size it is never made could follow -
-       one put within about a third of a bond of another, both beside the
-       label - stay where they are.
+       holds.
+     - A move is read from the page before it and the page after it, and
+       from nothing else (`sightOf`): what a label says does not hang on
+       what was done in between, on the page being saved and opened again,
+       or on whether a hand or a conversation moves it. So the group is
+       laid, at each step, where the page alone can go on from. Where the
+       page has a label's bond straight on from a double bond, neither E
+       nor Z is said, by any reader, and the group lies on the side it was
+       left on: the way back gives back what was said, the way on to the
+       other side makes the other isomer. A centre two of whose bonds come
+       in line says neither R nor S likewise, and says again what the page
+       shows once they are not. A label that a file puts elsewhere than at
+       the atom a bond leaves by may stand straight on from a double bond
+       whose E or Z the file states: that holds until a move takes it out
+       of the line, and dragged back there it says neither.
+     - Where the group can say it in no place - an atom beside the label
+       put within about a third of a bond of another, or a group of a size
+       it is never made - none of the atoms move. A conversation that
+       moves a step or a set in the same call is told what moved and what
+       did not.
      - *Expand abbreviation* looks for room by turning the group about its
        bond, and takes a place only where the group still says what it
        said. The groups of the labels beside it stay as they lie
