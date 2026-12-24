@@ -12,7 +12,7 @@ import { addConversation, updateConversation } from "./ops";
 import { callLine, exchangeRows } from "./said";
 import { scriptedModel } from "./scripted";
 import { entryOf, type Args, type Entry } from "./table";
-import { readNotSent, stoppedBefore, type ModelReply, type ModelRequest } from "./turn";
+import { readNotSent, stoppedBefore, thingsIn, type ModelReply, type ModelRequest } from "./turn";
 import type { ToolCall } from "./tools";
 import type { Conversation, Said } from "./types";
 import { readWorkspace, workspaceText } from "../utils/workspace";
@@ -499,6 +499,58 @@ describe("a reading that went, and no reply came", () => {
     expect(answersIn(p.requests[0])).toEqual([["read", "given"]]);
     expect(p.doc.getState().conversations![0].sent.map((s) => s.things.map((t) => t.id))).toEqual([[], ["structure:1"], []]);
   });
+});
+
+describe("the send log says what a request held", () => {
+  const log = (p: ReturnType<typeof page>) => p.doc.getState().conversations![0].sent.map((s) => s.things.map((t) => t.id));
+
+  it("names nothing that the request withheld, and names it with the one that holds it", async () => {
+    const p = page();
+    const done = p.send([{ text: "", calls: [READ, ASK] }, { text: "I see." }]);
+    await vi.waitFor(() => expect(p.store.getState().asked).not.toBeNull());
+    shift(p, 5000);
+    p.store.getState().answerAsk(null);
+    await done;
+    expect(log(p)).toEqual([[], []]);
+    shift(p, -5000);
+    await p.send([{ text: "Yes." }]);
+    expect(log(p)).toEqual([[], [], ["structure:1"]]);
+    // (sent again with what was said, as all of it is: named once, with the request that first held it)
+    await p.send([{ text: "Yes." }]);
+    expect(log(p)).toEqual([[], [], ["structure:1"], []]);
+  });
+
+  it("names what a stopped reply had read, with the next message", async () => {
+    const p = page();
+    const done = p.send([{ text: "", calls: [{ tool: "list" }, READ, ASK] }]);
+    await vi.waitFor(() => expect(p.store.getState().asked).not.toBeNull());
+    p.stop();
+    await done;
+    expect(log(p)).toEqual([[]]);
+    await p.send([{ text: "Yes." }]);
+    expect(answersIn(p.requests[1]).map((a) => a[1])).toEqual(["given", "given", "given"]);
+    expect(log(p)).toEqual([[], ["structure:1", "structure:1"]]);
+  });
+
+  it("counts of each thing what its answer holds of it, for each tool that reads", async () => {
+    const p = page();
+    const done = p.send([{ text: "", calls: [{ tool: "list" }, READ, { tool: "read", args: { id: "structure:2" } }, { tool: "search", args: { smiles: "CO", how: "same" } }, { tool: "read", args: { id: "structure:99" } }, ASK, PUT] }, { text: "I see." }]);
+    // (a search is waited for: longer where the machine is busy)
+    await vi.waitFor(() => expect(p.store.getState().asked).not.toBeNull(), 20_000);
+    p.store.getState().answerAsk(2);
+    await done;
+    const rows = p.said().flatMap((s) => (s.by === "tool" ? [s] : []));
+    expect(rows.map((r) => r.ok)).toEqual([true, true, true, true, false, true, true]);
+    const length = (v: unknown) => JSON.stringify(v).length;
+    expect(p.doc.getState().conversations![0].sent[1].things).toEqual([
+      { id: "structure:1", chars: "a structure drawn: CO".length },
+      { id: "structure:1", chars: length(rows[1].answer) },
+      { id: "structure:1", chars: length(rows[2].answer) },
+      { id: "structure:1", chars: "structure:1".length },
+      { id: "structure:1", chars: length({ atom: "atom:2", el: "O" }) },
+    ]);
+    expect(thingsIn(rows[6])).toEqual([]);
+  }, 30_000);
 });
 
 describe("what was sent, kept with the file", () => {

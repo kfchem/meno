@@ -139,6 +139,25 @@ export type Answer = { ok: boolean; answer: unknown; gave: { id: string; chars: 
 
 const chars = (v: unknown) => JSON.stringify(v ?? null).length;
 
+/**
+ * The things of the page that a reading's answer holds, as the send log names them: each by its id, and how many characters of it are
+ * there. Read off the answer itself, so that the log says what a request held, whichever turn read it. A look's are its picture's
+ * (`pictureIn`); a change's answer is not among them.
+ */
+export function thingsIn(x: Said): Sent["things"] {
+  if (x.by !== "tool" || !x.ok || rightOf(x.tool) !== "read" || x.tool === "look") return [];
+  const a = (x.answer && typeof x.answer === "object" ? x.answer : {}) as { things?: unknown; found?: unknown; ref?: unknown };
+  // (list: each thing by its line; search: each found by its name)
+  if (x.tool === "list") return (Array.isArray(a.things) ? a.things : []).flatMap((t: { id?: unknown; line?: unknown } | null) => (typeof t?.id === "string" && typeof t.line === "string" ? [{ id: t.id, chars: t.line.length }] : []));
+  if (x.tool === "search") return (Array.isArray(a.found) ? a.found : []).flatMap((id: unknown) => (typeof id === "string" ? [{ id, chars: id.length }] : []));
+  // (read, by the name its answer gives; ask, by the structure the atom picked is of)
+  const id = typeof a.ref === "string" ? a.ref : x.things?.[0];
+  return id === undefined ? [] : [{ id, chars: chars(x.answer) }];
+}
+
+/** The picture a look's answer holds, as the send log says it: its size, and what it shows. */
+const pictureIn = (x: Said): SentPicture[] => (x.by === "tool" && x.picture ? [{ width: x.picture.width, height: x.picture.height, bytes: pictureBytes(x.picture), of: x.things ?? [] }] : []);
+
 const refused = (why: string): Answer => ({ ok: false, answer: why, gave: [] });
 
 /** What a call of a tool had not come to where the person's Stop came first: said to the model, and on the card after "Not done". */
@@ -399,9 +418,6 @@ export async function runTurn(o: {
   keep([{ by: "person", text: o.words, at: now() }]);
   const key = `conversation:${id}:${o.turn}`;
   const { act, madeSoFar } = changeSetOf(doc, key, `a conversation (${connection.id})`, o.made);
-  // (what the page gave since the last go, and the pictures: sent with the next)
-  let gave: { id: string; chars: number }[] = [];
-  let pictured: SentPicture[] = [];
   const looks = !!o.look && !!connection.pictures;
   const stopped = () => !!o.stop?.() || !!o.signal?.aborted;
   let calls = 0;
@@ -427,18 +443,18 @@ export async function runTurn(o: {
         if (held.length) {
           const refusedInstead = new Map<Said, Said>(held.map((x) => [x, { by: "tool", tool: x.tool, answer: MAY_NOT_READ, ok: false, at: x.at }]));
           doc.amend((d) => saidInstead(d, id, refusedInstead), { unsaved: true });
-          gave = [];
-          pictured = [];
         }
         const c = conversation()!;
         const rows = going(doc.getState(), c, !!connection.pictures);
         const made = { told: toldFor(scopeOf(c)), said: rows.map((x) => x.sent), tools: toolsFor(c, looks) };
         // (each answer that goes whole marked as sent, here alone: what the model has been given is what a request held)
-        const marked = new Map<Said, Said>(rows.flatMap(({ row, whole }) => (whole && row.by === "tool" && !row.sent ? [[row, { ...row, sent: true as const }]] : [])));
+        const first = rows.filter((x) => x.whole && x.row.by === "tool" && !x.row.sent);
+        const marked = new Map<Said, Said>(first.map(({ row }) => [row, { ...row, sent: true } as Said]));
         doc.amend((d) => saidInstead(d, id, marked), { unsaved: true });
-        keep([], [{ at: now(), to: connection.to, things: gave, ...(pictured.length ? { pictures: pictured } : {}), chars: chars(withoutPictures(made.said)) + made.told.length }]);
-        gave = [];
-        pictured = [];
+        // (and the log's entry from the same answers: what of the page this request holds that none before it did - a reading a stopped
+        //  turn left behind too, and nothing that is withheld)
+        const pictured = first.flatMap((x) => pictureIn(x.sent));
+        keep([], [{ at: now(), to: connection.to, things: first.flatMap((x) => thingsIn(x.sent)), ...(pictured.length ? { pictures: pictured } : {}), chars: chars(withoutPictures(made.said)) + made.told.length }]);
         return made;
       };
       let reply: ModelReply;
@@ -493,9 +509,7 @@ export async function runTurn(o: {
           ...(o.view ? { view: o.view } : {}),
         };
         const got = await answer(ctx, now_, call, looks, act, o.working, o.tryOn ?? null);
-        gave.push(...got.gave);
-        // (a look's picture: kept with its answer, to be sent with the next go, and said in the send log)
-        if (got.picture) pictured.push({ width: got.picture.width, height: got.picture.height, bytes: pictureBytes(got.picture), of: got.things ?? [] });
+        // (a look's picture: kept with its answer, to be sent with the next go)
         const things = got.things ?? [...new Set(got.gave.map((g) => g.id))];
         keep([{ by: "tool", tool: call.tool.slice(0, 40), answer: got.answer, ok: got.ok, ...(things.length ? { things } : {}), ...(got.picture ? { picture: got.picture } : {}), at: now() }]);
       }

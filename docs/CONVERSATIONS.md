@@ -394,9 +394,13 @@ turn that reaches the limit stops and says so.
 
 - For each turn the log records what was sent: each thing by its name
   (`structure:1`, `molecule:3`), how much of it, and how many characters.
-  A structure read by another of its atoms is logged under its own name. It also records where it went
-  (the connection and its host, or the outside program) and when. The
-  words sent are in the exchange, not the log; *Clear* empties both
+  A structure read by another of its atoms is logged under its own name.
+  An entry is made with its request, from the answers in it: it names each
+  thing with the first request that holds it - what a stopped reply had
+  read, with the next message - and nothing that a request withheld. What
+  goes again with what was said is not named again. The log also records
+  where it went (the connection and its host, or the outside program) and
+  when. The words sent are in the exchange, not the log; *Clear* empties both
   together. A picture sent has a line of its own under its request: its
   size in pixels and bytes, and the things it shows, by name; its bytes
   are not among the characters.
