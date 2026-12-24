@@ -79,11 +79,13 @@ new plugin for an existing role needs no change to Meno.
 
 A conversation on the page asks a role only as the person's own menu does:
 its *3D structure* asks the plugins for a structure in 3D and for
-stereoisomers, with the options chosen in Settings, and its *structure
-from a figure* asks the one chosen to read pictures only where asked again
-for it, as the person's offer is clicked (CONVERSATIONS.md, *3D structures
-and figures read*). The same requests, the same workers: a plugin cannot
-tell whose they are, and needs nothing new for them.
+stereoisomers - the second only of a drawing that leaves a configuration
+open, which Meno reads itself (`chem/asked3d`) - with the options chosen in
+Settings, and its *structure from a figure* asks the one chosen to read
+pictures only where asked again for it, as the person's offer is clicked
+(CONVERSATIONS.md, *3D structures and figures read*). The same requests,
+the same workers: a plugin cannot tell whose they are, and needs nothing
+new for them.
 
 ### Configurations
 
@@ -2017,7 +2019,10 @@ comes in its own pull request.
   a structure made in 3D, a name looked up - and no plugin here fills it,
   the line that says so ("Needs a plugin: Structures in 3D, and their
   conformers.") offers the plugins online that fill it, each to
-  add: got, then set up as any plugin is, asking first. Where the list is
+  add: got, then set up as any plugin is, asking first. (The plugin for
+  stereoisomers is named only for a drawing that leaves a configuration
+  open: ethanol, or a drawing with its wedges, needs the one that makes
+  structures in 3D alone.) Where the list is
   not here yet, it offers to list them, asking first too; offline, it says
   the list needs the network. The list is fetched only with the
   chemist's consent - asked first, or already given for the list, when it
