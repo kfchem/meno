@@ -272,11 +272,13 @@ describe("Descriptors on molecules in 3D", () => {
     const ligandOnly = withComponents(read, new Map([["LIG", LIG]]))!.molecule;
     // (the chain from the dictionary; its ligand's estimated from where its atoms stand, whatever was given of it after)
     const guessed: Molecule3D = { ...known, ligandOrders: { 2: "estimated" } };
-    const states = { perceived, known, ligandLeft, ligandOnly, guessed, read };
+    // (the chain's given with its hydrogens, as the chemist chose them: known as well)
+    const chosen: Molecule3D = { ...known, chainOrders: "chosen" };
+    const states = { perceived, known, ligandLeft, ligandOnly, guessed, read, chosen };
     const { step, out, rest } = await ran([called("water", water(1, 0)), ...Object.entries(states).map(([name, m], i) => called(name, { ...m, id: i + 2, at: { x: 20 * (i + 1), y: 0 } }))]);
-    expect(out.map((m) => m.name)).toEqual(["water", "known"]);
+    expect(out.map((m) => m.name)).toEqual(["water", "known", "chosen"]);
     // (sent with its double bonds: the peptide's carbonyl, the acid's and formaldehyde's)
-    expect(asked[0].entries.map((e) => e.bonds.filter((b) => b.order === 2).length)).toEqual([0, 3]);
+    expect(asked[0].entries.map((e) => e.bonds.filter((b) => b.order === 2).length)).toEqual([0, 3, 3]);
     expect(whys(rest)).toEqual([
       ["perceived", "the bond orders of its chains are not known"],
       ["ligandLeft", "its bond orders are not known"],

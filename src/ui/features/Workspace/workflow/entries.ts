@@ -19,7 +19,8 @@ import { partOf } from "../chem/cleanUp";
 import { stereoKnown } from "./configurations";
 import { NUMBERING, OWN_NUMBERING } from "../../../../lib/steps/restraints";
 import { speciesOf } from "../../../../lib/io/writers";
-import { chainResidues, isSkeleton, ordersUnknown } from "../utils/completeness";
+import { isSkeleton, ordersUnknown } from "../utils/completeness";
+import { chainResidues } from "../../../../lib/chem/chainHydrogens";
 import { groupLetter } from "../../../../lib/nodes/base";
 import { aboveText, numberText, resultsRenumbered } from "../../../../lib/calc/results";
 import type { Arrow, CompoundSource, DrawnRecord, Member, Model, Molecule3D, PictureItem, Plus, WorkflowSet } from "../store/types";
@@ -867,14 +868,14 @@ export function skeletonsRefused(kind: StepKind, entries: readonly SetEntry[]): 
  * out of every bond it has (kinds `givesValues`): they are not known, as its
  * own mark says it (utils/completeness `ordersUnknown`) - its file gave none
  * and none have been found; for a PDB entry, a ligand's, or its chains', which
- * are found by no plugin and known only from the dictionary, whatever was
- * found of its ligands - or some were estimated from where its atoms stand,
- * which is a guess. None, where they are known: its file's, found from its
- * shape, given from a SMILES or from the dictionary.
+ * no plugin finds and are given from the dictionary or with their hydrogens,
+ * whatever was found of its ligands - or some were estimated from where its
+ * atoms stand, which is a guess. None, where they are known: its file's,
+ * found from its shape, given from a SMILES or from the dictionary.
  */
 export function ordersNotKnownWhy(m: Molecule3D): string | null {
   if (ordersUnknown(m, false)) return "its bond orders are not known";
-  if (ordersUnknown(m, chainResidues(m).length > 0)) return "the bond orders of its chains are not known";
+  if (m.biopolymer && ordersUnknown(m, chainResidues({ atoms: m.atoms, biopolymer: m.biopolymer }).length > 0)) return "the bond orders of its chains are not known";
   const estimated = m.bondOrders === "estimated" || Object.values(m.ligandOrders ?? {}).includes("estimated");
   return estimated ? "its bond orders are estimated from where its atoms stand" : null;
 }

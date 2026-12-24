@@ -61,7 +61,7 @@ describe("a molecule in 3D whose hydrogens are not there", () => {
     const entries = setEntries([methylamine, ethane, benzene, carbonDioxide], "molecules");
     for (const kind of ["conformers", "optimise", "energy", "frequencies", "nci", "duplicates"] as const) {
       expect(skeletonsRefused(kind, entries)).toBe(
-        "3 of these molecules have no hydrogens, so their charge and spin are not known. Add their hydrogens, choosing how each is protonated - or, where one has none, mark it complete without hydrogens.",
+        "3 of these molecules have no hydrogens, or lack some, so their charge and spin are not known. Add their hydrogens, choosing how each is protonated - or, where one has none, mark it complete without hydrogens.",
       );
     }
     expect(skeletonsRefused("optimise", setEntries([ethane], "molecules"))).toMatch(/^This molecule has no hydrogens/);

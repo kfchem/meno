@@ -468,6 +468,7 @@ export function createEditorStore(
     selPluses: new Set<number>(),
     hoveredShape: null,
     shapeDraft: null,
+    orbitalDraft: null,
     selInks: new Set<number>(),
     hoveredInk: null,
     inkMode: null,

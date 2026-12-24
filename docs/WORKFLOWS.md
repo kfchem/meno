@@ -4431,8 +4431,9 @@ name as it reads a structure drawn's record.
   anything is sent, out of *Set aside*, saying so on itself (`set_aside`);
   its values would be another molecule's. A PDB entry's orders are not known
   until its ligands' and its chains' are: its chains' come from the
-  dictionary alone, so an entry whose ligands' were found from their shape
-  still waits for them ("the bond orders of its chains are not known"). A
+  dictionary, or with their hydrogens, so an entry whose ligands' were
+  found from their shape still waits for them ("the bond orders of its
+  chains are not known"). A
   molecule marked complete without hydrogens is described as it stands
   (WORKSPACE.md, *Hydrogens and bond orders*). The chemist finds the orders
   first - from the molecule's shape, from a SMILES or from the dictionary -
