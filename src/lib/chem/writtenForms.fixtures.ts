@@ -46,6 +46,19 @@ export function asLong(m: Molecule, lengths: Readonly<Record<string, number>>): 
   }
   return { atoms, bonds: m.bonds };
 }
+/** `m` with every bond, a ring's too, as long as `lengths` says, by the same names, and any other as long as it is: each atom moved as little as brings them there. */
+export function allAsLong(m: Molecule, lengths: Readonly<Record<string, number>>): Molecule {
+  const at = m.atoms.map((a) => [a.x, a.y, a.z]);
+  const off = (a: number, b: number) => at[b].map((v, k) => v - at[a][k]);
+  const want = m.bonds.map(({ a1, a2, order }) => lengths[`${[m.atoms[a1].el, m.atoms[a2].el].sort().join("")}${order}`] ?? Math.hypot(...off(a1, a2)));
+  for (let round = 0; round < 2000; round++)
+    m.bonds.forEach(({ a1, a2 }, i) => {
+      const v = off(a1, a2);
+      const by = (1 - want[i] / Math.hypot(...v)) / 2;
+      v.forEach((x, k) => { at[a1][k] += by * x; at[a2][k] -= by * x; });
+    });
+  return { atoms: m.atoms.map((a, i) => ({ ...a, x: at[i][0], y: at[i][1], z: at[i][2] })), bonds: m.bonds };
+}
 /** An acid's lengths, and its like's: as they are worked out, and as a crystal has them, a C=O and a C-OH only 0.07 apart. */
 export const ACID_LENGTHS = { computed: { CO2: 1.21, CO1: 1.34, CN2: 1.27, CN1: 1.36, OP2: 1.48, OP1: 1.58, OS2: 1.43, OS1: 1.57 }, crystal: { CO2: 1.23, CO1: 1.3, CN2: 1.28, CN1: 1.34, OP2: 1.49, OP1: 1.55, OS2: 1.43, OS1: 1.54 } };
 /** An ion's: each two that one double bond is written at, all but alike. */
@@ -64,6 +77,15 @@ export const ACIDS: readonly (readonly [name: string, smiles: string])[] = [
   ["methyl dihydrogen phosphate", "COP(=O)(O)O"],
   ["dimethyl hydrogen phosphate", "COP(=O)(O)OC"],
   ["methanesulfonic acid", "CS(=O)(=O)O"],
+];
+/** Those with an N-H beside a =N, their two bonds nearly as long: a proton on the one is none on the other. */
+export const N_H: readonly (readonly [name: string, smiles: string])[] = [
+  ["2-(1-chloroethyl)imidazole", "CC(Cl)C1=NC=CN1"],
+  ["4-(1-chloroethyl)pyrazole", "CC(Cl)C1=CNN=C1"],
+  ["2-(1-chloroethyl)benzimidazole", "CC(Cl)C1=NC2=CC=CC=C2N1"],
+  ["5-(1-chloroethyl)tetrazole", "CC(Cl)C1=NN=NN1"],
+  ["an amidine", "CC(Cl)C(=N)N"],
+  ["an amidine, a methyl on each N", "CC(Cl)C(=NC)NC"],
 ];
 /** Two structures that differ by where a hydrogen is, or by two: listed alike but for these. */
 export const TWO: readonly (readonly [name: string, one: string, other: string])[] = [

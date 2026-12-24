@@ -934,7 +934,9 @@ docs/STRUCTURE-STEPS.md, *Atom map*), and what the page calls for the same:
   single bond. An ion's two C-O are both 1.25 to 1.27 A; an acid's are 0.07 A
   and more apart, so its C=O stays on the C=O, an amide is not its imidic acid,
   and 2-pyridone not 2-hydroxypyridine. Where the lengths do not say - a rough
-  geometry, a C=O as long as a C-OH - the bonds stay as they are written. An N
+  geometry, a C=O as long as a C-OH - the bonds stay as they are written. So
+  they do wherever an N that lacks a bond has a part in it: the bonds at an
+  imidazole's N-H and at its =N are 0.01 to 0.045 A apart, too near to tell. An N
   of four bonds or an O of three - any atom with a bond too many, by the rule
   that marks one on the page (`perception/overBonded.ts`), hydrogens and
   unpaired electrons a file states counted -, and a carbon that lacks one bond
@@ -942,7 +944,9 @@ docs/STRUCTURE-STEPS.md, *Atom map*), and what the page calls for the same:
   for no length. As much charge is in both, written or not: a quinone is not its
   hydroquinone. (What nothing in the record tells is not known: an acid whose
   O-H hydrogen is not listed and whose two C-O are both of an ion's length, as
-  a disordered crystal gives them, is taken for the ion.)
+  a disordered crystal gives them, is taken for the ion; and an amidinium or a
+  guanidinium with neither its charge written nor the hydrogens on its N listed
+  is taken for an amidine, its double bond where it is written.)
   An atom that has an atom-map number goes first to the one of the same number.
   What identity counts as no configuration - the side of an amidine's or an
   N-H imine's C=N, the hand of an ammonium N with a hydrogen - and which way

@@ -20,7 +20,9 @@
  *   lengths tell the two apart: an ion's two C-O are as long as each other
  *   and each on one as long, an acid's C=O is shorter than its C-OH by more
  *   than `AS_LONG`. Where the lengths cannot tell - a rough geometry, a
- *   double bond as long as a single one - the bonds stay as they are written.
+ *   double bond as long as a single one - the bonds stay as they are written,
+ *   and so they do at an N that may have such a hydrogen: an imidazole's two
+ *   C-N, the one at its N-H and the one at its =N, are too nearly as long.
  * - **As much charge in both**, written or not: a quinone is not its
  *   hydroquinone.
  * - **Along the bonds between**: the bonds written otherwise hang together,
@@ -246,6 +248,8 @@ function onePart(f: Written, o: Written, order: readonly number[], how: readonly
   const within = (most: number) => bonds.every((b) => Math.abs(long(f, b.a, b.b) - long(o, order[b.a], order[b.b])) <= most);
   const asked = new Set(atoms.filter((a) => how[a] === "unsaid" && open(f, o, a, order[a])));
   if (asked.size) {
+    // (an N that may have an H that is not listed: no length tells an azole's N-H from its =N, their bonds 0.01 to 0.045 A apart)
+    if ([...asked].some((a) => f.el[a] === "N")) return false;
     const told = (w: Written, a: number, b: number) => (orderFromLength(w.el[a], w.el[b], long(w, a, b)) ?? 1) > READS;
     return within(AS_LONG) && bonds.every((b) => !(asked.has(b.a) || asked.has(b.b)) || (told(f, b.a, b.b) && told(o, order[b.a], order[b.b])));
   }

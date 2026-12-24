@@ -13,7 +13,7 @@ import { COORDINATION_BOND, type Molecule } from "./molecule";
 import { AROMATIC_BOND } from "./perception/kekule";
 import { overBonded } from "./perception/overBonded";
 import { writtenApart, writtenOf } from "./writtenForms";
-import { ACID_LENGTHS, ACIDS, asLong, hydrogensOn, ION_LENGTHS, LISTED, MOVED, TWO, writtenAs } from "./writtenForms.fixtures";
+import { ACIDS, ACID_LENGTHS, ION_LENGTHS, LISTED, MOVED, N_H, TWO, allAsLong, asLong, hydrogensOn, writtenAs } from "./writtenForms.fixtures";
 
 const own = (n: number) => Array.from({ length: n }, (_, i) => i);
 const places = (m: Placed, order = own(m.atoms.length)) => order.flatMap((a) => [m.atoms[a].x, m.atoms[a].y, m.atoms[a].z]);
@@ -125,6 +125,17 @@ describe("a hydrogen that is not listed, or a charge that is not written", () =>
         }
     });
 
+    it.each(N_H)("%s, twelve conformers in other orders: its N-H's N never on its =N, whatever the lengths", (_, smiles) => {
+      const m = hydrogensOn(standing(smiles, 3), on);
+      for (const lengths of [{ CN2: 1.32, CN1: 1.345, NN2: 1.32, NN1: 1.345, CC2: 1.36, CC1: 1.4 }, { CN2: 1.33, CN1: 1.34, NN2: 1.33, NN1: 1.34, CC2: 1.38, CC1: 1.39 }, {}]) {
+        const one = allAsLong(m, lengths);
+        for (let seed = 1; seed <= 12; seed++) {
+          const other = listed(turned(one, seed), shuffled(m.atoms.length, seed));
+          expect(otherwise(one, other, orderIn(one, other))).toEqual([]);
+        }
+      }
+    });
+
     it.each(TWO)("%s: two structures, listed alike or not, whatever their lengths", (_, one, other) => {
       for (const lengths of [ACID_LENGTHS.computed, ACID_LENGTHS.crystal, {}]) {
         const [a, b] = [one, other].map((s) => asLong(hydrogensOn(standing(s), on), lengths));
@@ -136,11 +147,17 @@ describe("a hydrogen that is not listed, or a charge that is not written", () =>
     });
 
     // (those whose double bond goes from one end to another, whose lengths `asLong` sets)
-    it.each(MOVED.filter(([name]) => !/cyan|acetylaceton|allyl|dienide|tropolon|squar|formamidin/.test(name)))("%s, its double bond at another end: one ion, its charge written or not", (_, one, other) => {
+    it.each(MOVED.filter(([name]) => !/cyan|acetylaceton|allyl|dienide|tropolon|squar|formamidin/.test(name)))("%s, its double bond at another end: one ion, its charge written or not", (name, one, other) => {
       const m = asLong(standing(one, 5), ION_LENGTHS);
+      // (neither its charge written nor the H's on its N: they may be an amidine's, and the bonds stay as they are written)
+      const amidine = /amidinium|guanidinium/.test(name) && !on("N");
       for (const as of [(x: Molecule) => x, bare]) {
         const [f, o] = [m, writtenAs(m, other)].map((x) => as(hydrogensOn(x, on)));
         expect(otherwise(f, o, own(f.atoms.length)).length).toBeGreaterThan(0);
+        if (as === bare && amidine) {
+          expect(otherwise(f, o, orderIn(f, o))).toEqual([]);
+          continue;
+        }
         expect(orderedAs(f)(o)).toEqual({ order: own(f.atoms.length) });
         for (let seed = 1; seed <= 6; seed++) {
           const record = listed(o, shuffled(f.atoms.length, seed));
