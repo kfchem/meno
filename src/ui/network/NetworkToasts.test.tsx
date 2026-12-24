@@ -45,6 +45,14 @@ describe("a task's card", () => {
     expect(taskLook(task({}), []).running).toBe(true);
   });
 
+  it("counts no refusal for a connection still being opened as its task ended well", () => {
+    const over = conn({ started: 1000, ended: 1300, sent: 0, received: 0, reason: "its task had ended" });
+    const look = taskLook(task({ ended: 2, outcome: "done" }), [conn({}), over]);
+    expect([look.failed, look.stopped, look.refused.length, look.hosts]).toEqual([false, null, 0, ["names.example.org"]]);
+    expect(endedSaid(over)).toBe("done in 0.3 s");
+    expect(words({ key: "t", at: 1, task: task({ ended: 2, outcome: "done" }), conns: [conn({}), over] })).toBe("|Looking names up5 B from names.example.org · done|");
+  });
+
   it("has a request the person took back on the record as stopped by them, one that failed as failed", () => {
     const ended = (c: Partial<NetConnection>) => endedSaid(conn({ started: 1000, ended: 4100, ...c }));
     expect(ended({ outcome: "done", stopped: "person", reason: "stopped by you" })).toBe("stopped by you after 3.1 s");

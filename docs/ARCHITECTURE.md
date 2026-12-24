@@ -2120,9 +2120,14 @@ to be able to work with nothing going out at all.
   is open. While a step waits, it is looked at every 50 ms (`LOOK`): once Meno
   is offline, the yes withdrawn, the task ended or what it was asked for taken
   back, the step is given up, what was being opened is closed, and the
-  connection is on the record as refused, saying why. An open connection of a
+  connection is on the record as refused, saying why - or, where its task had
+  ended, as done, "its task had ended": nobody refused it. An open connection of a
   task begun under way is cut by the same two switches, offline and a yes
   withdrawn, at the next bytes either way; its task's own end does not cut it.
+  Such a task, failing after, ends done, saying what stopped it, as a spell
+  does (`Net::stop`), and what it asks for meanwhile is on the record as cut by
+  the same switch. Where one of its connections has opened again since, or it did
+  what it was for all the same, it ends as it says itself.
   The proxy is bound, and offline mode and the purposes allowed are read
   from the saved settings, as the app starts: before the window has loaded,
   nothing can be started that would go out on its own.
@@ -2133,7 +2138,8 @@ to be able to work with nothing going out at all.
   connection is made: `HTTPS_PROXY`, else `ALL_PROXY`, where Meno was started
   with one (in capitals or small letters; one set to nothing is as one not
   set); else, on Windows, the person's proxy settings (the proxy for `https`,
-  else the one for all, the first where there are several, and what they
+  else the one for all, the first where there are several, a name and a
+  password in the list being of their own proxy alone, and what they
   except - an exception for `http://` alone says nothing of Meno's
   connections, which are all of `https`), on a Mac those of the network in
   use (`scutil --proxy`, its own keys alone: not those it lists in braces for

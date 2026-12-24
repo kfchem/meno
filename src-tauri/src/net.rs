@@ -118,6 +118,8 @@ struct Stand {
     slow_names: AtomicBool,
     /// How often one of them has been.
     waited: AtomicU64,
+    /// How many names have been looked up.
+    looked_up: AtomicU64,
     /// The most a step may take, in milliseconds, where it is not to be waited for (0: as it is).
     most_ms: AtomicU64,
 }
@@ -414,7 +416,12 @@ impl Net {
                 task.stopped = Some((*kind).into());
                 self.ended(task, "done", Some(why));
             }
-            _ => self.ended(task, outcome, reason),
+            // (begun under way, and nothing came of it once the chemist had stopped it: `stop`)
+            None if outcome == "failed" && task.stopped.is_some() => {
+                let why = task.reason.clone();
+                self.ended(task, "done", why.as_deref());
+            }
+            _ => self.ended(Task { stopped: None, ..task }, outcome, reason),
         }
     }
 
@@ -564,11 +571,22 @@ impl Net {
     }
 
     /// The spell under way stopped by the chemist (`Task::stopped`): it ends
-    /// done, saying so - unless something had gone wrong in it before.
+    /// done, saying so - unless something had gone wrong in it before. A task
+    /// begun under way ends so where it fails after (`end`).
     fn stop(&self, token: &str, kind: &'static str, why: &'static str) {
+        let mut tasks = self.0.tasks.lock().unwrap();
         let mut spells = self.0.spells.lock().unwrap();
-        if let Some(spell) = spells.get_mut(token).filter(|s| s.holds > 0 && s.stopped.is_none()) {
-            spell.stopped = Some((kind, why));
+        match (spells.get_mut(token), tasks.get_mut(token)) {
+            (Some(spell), _) if spell.holds > 0 && spell.stopped.is_none() => spell.stopped = Some((kind, why)),
+            (None, Some(task)) => (task.stopped, task.reason) = (Some(kind.into()), Some(why.into())),
+            _ => {}
+        }
+    }
+
+    /// A connection open again on a task begun under way: what the chemist had stopped, and let go on since, was not its end.
+    fn goes_on(&self, token: &str) {
+        if let Some(task) = self.0.tasks.lock().unwrap().get_mut(token) {
+            (task.stopped, task.reason) = (None, None);
         }
     }
 
@@ -945,8 +963,11 @@ fn decode_base64(text: &str) -> Option<Vec<u8>> {
 /// An address on this computer or its own network, or none at all:
 /// loopback, private, shared, link-local, site-local, unspecified, broadcast
 /// or multicast. An IPv4 address an IPv6 one stands for is read as itself:
-/// mapped (`::ffff:0:0/96`), compatible (`::/96`), as a translator writes it
-/// (`64:ff9b::/96`), and the one a 6to4 network is behind (`2002::/16`).
+/// mapped (`::ffff:0:0/96`), compatible (`::/96`), translated
+/// (`::ffff:0:0:0/96`), as a translator writes it (`64:ff9b::/96`), and the
+/// one a 6to4 network is behind (`2002::/16`). What a network's own
+/// translator writes (`64:ff9b:1::/48`) is of that network, whatever it
+/// stands for.
 fn inward(ip: std::net::IpAddr) -> bool {
     use std::net::IpAddr;
     match ip {
@@ -964,7 +985,8 @@ fn inward(ip: std::net::IpAddr) -> bool {
                     || a.is_multicast()
                     || (s[0] & 0xfe00) == 0xfc00
                     || matches!(s[0] & 0xffc0, 0xfe80 | 0xfec0)
-                    || (matches!(s[..6], [0, 0, 0, 0, 0, 0] | [0x64, 0xff9b, 0, 0, 0, 0]) && stands_for(s[6], s[7]))
+                    || s[..3] == [0x64, 0xff9b, 1]
+                    || (matches!(s[..6], [0, 0, 0, 0, 0, 0] | [0, 0, 0, 0, 0xffff, 0] | [0x64, 0xff9b, 0, 0, 0, 0]) && stands_for(s[6], s[7]))
                     || (s[0] == 0x2002 && stands_for(s[1], s[2]))
             }
         },
@@ -992,15 +1014,15 @@ impl Net {
         };
         // (one begun at rest is held under way while the connection is open - a spell begun where it rested: shown, on the record, its bytes counted in the spell they flow in)
         let (task, holding) = match request.token.as_deref() {
-            None => (None, Holding::new(self, None, None)),
+            None => (None, Holding::new(self, None, None, None)),
             Some(t) => match self.hold(t) {
                 Some(task) => {
-                    let holding = Holding::new(self, Some(t), Some(&task.purpose));
+                    let holding = Holding::new(self, Some(t), None, Some(&task.purpose));
                     (Some(task), holding)
                 }
                 None => {
                     let task = self.0.tasks.lock().unwrap().get(t).cloned();
-                    let holding = Holding::new(self, None, task.as_ref().map(|t| t.purpose.as_str()));
+                    let holding = Holding::new(self, None, task.as_ref().map(|_| t), task.as_ref().map(|t| t.purpose.as_str()));
                     (task, holding)
                 }
             },
@@ -1023,8 +1045,9 @@ impl Net {
         };
         let refused = || self.refused(&request, task.as_ref(), &holding);
         if let Some(refusal) = refused() {
-            // (asked for while it may not go: refused, nothing stopped)
-            return self.refuse(&mut client, c, &holding, Refusal { stop: None, ..refusal }).await;
+            // (asked for while it may not go: refused, nothing stopped - but a task begun under way was begun while it might, and is stopped by what the chemist has switched off since)
+            let stop = refusal.stop.filter(|_| holding.begun.is_some());
+            return self.refuse(&mut client, c, &holding, Refusal { stop, ..refusal }).await;
         }
         let upstream = match self.reach(&request, task.as_ref(), &refused, &mut c).await {
             Ok(s) => s,
@@ -1038,6 +1061,9 @@ impl Net {
             .is_err()
         {
             return self.fail(&mut client, c, &holding, "the connection to the client broke").await;
+        }
+        if let Some(t) = &holding.begun {
+            self.goes_on(t);
         }
         self.pipe(client, upstream, c, holding).await;
     }
@@ -1106,6 +1132,7 @@ impl Net {
         if host != "localhost" && host.parse::<std::net::IpAddr>().is_err() {
             self.0.stand.wait(&self.0.stand.slow_names).await;
             let names = self.0.stand.names.lock().unwrap();
+            self.0.stand.looked_up.fetch_add(1, Ordering::SeqCst);
             return names.get(host).map(|found| found.iter().map(|a| (*a, port).into()).collect()).ok_or_else(|| "no such name in this test".into());
         }
         tokio::net::lookup_host((host, port)).await.map(|a| a.collect()).map_err(|e| e.to_string())
@@ -1144,7 +1171,8 @@ impl Net {
     /// stopped it under way, its run ends as stopped by them; refused otherwise, its run fails.
     async fn refuse(&self, client: &mut TcpStream, mut c: Connection, holding: &Holding, Refusal { status, why, stop }: Refusal) {
         let _ = client.write_all(format!("HTTP/1.1 {status}\r\n\r\n").as_bytes()).await;
-        c.outcome = "blocked".into();
+        // (its task over as it was being opened: it ended with its task, as an open one does - nobody refused it)
+        c.outcome = if why == TASK_ENDED { "done" } else { "blocked" }.into();
         c.reason = Some(why.into());
         c.stopped = stop.map(|(kind, _)| kind.into());
         c.ended = Some(now_ms());
@@ -1284,6 +1312,8 @@ impl Net {
 struct Holding {
     net: Net,
     token: Option<String>,
+    /// The token of a task begun under way, which nothing holds: told what the chemist stopped (`stop`).
+    begun: Option<String>,
     /// The purpose of its task, its consent looked at again where bytes wake it (`moved`).
     purpose: String,
     /// Whether what its worker was asked has been taken back (`Spell::taken_back`).
@@ -1316,17 +1346,17 @@ struct Stir {
 }
 
 impl Holding {
-    /// `token`'s run held - one begun at rest, its hold taken - or none.
-    fn new(net: &Net, token: Option<&str>, purpose: Option<&str>) -> Arc<Holding> {
+    /// `token`'s run held - one begun at rest, its hold taken - or none, on a task `begun` under way.
+    fn new(net: &Net, token: Option<&str>, begun: Option<&str>, purpose: Option<&str>) -> Arc<Holding> {
         let (withdrawn, ends) = (net.0.withdrawn.load(Ordering::SeqCst), net.0.ends.load(Ordering::SeqCst));
         let stir = Stir { held: token.is_some(), last: Instant::now(), again: None, writing: 0, cut: None, withdrawn, ends, withheld: 0, host_last: false, stopped: None };
         let taken_back = token.and_then(|t| net.0.spells.lock().unwrap().get(t).map(|s| s.taken_back.clone())).unwrap_or_default();
-        Arc::new(Holding { net: net.clone(), token: token.map(str::to_string), taken_back, purpose: purpose.unwrap_or_default().to_string(), stir: Mutex::new(stir) })
+        Arc::new(Holding { net: net.clone(), token: token.map(str::to_string), begun: begun.map(str::to_string), taken_back, purpose: purpose.unwrap_or_default().to_string(), stir: Mutex::new(stir) })
     }
 
     /// The chemist stopped it: its run ends as stopped by them (`Net::stop`).
     fn stop(&self, (kind, why): Stop) {
-        if let Some(t) = &self.token {
+        if let Some(t) = self.token.as_ref().or(self.begun.as_ref()) {
             self.net.stop(t, kind, why);
         }
     }
@@ -1347,9 +1377,10 @@ impl Holding {
     fn moved(&self, from_host: bool) -> bool {
         let Some(t) = &self.token else {
             // (a task begun under way: the chemist's own switches cut its connections as any; its end does not - its client may say its last after)
-            let Some((why, (kind, _))) = self.net.off(Some(&self.purpose)) else { return true };
+            let Some((why, stop)) = self.net.off(Some(&self.purpose)) else { return true };
+            self.stop(stop);
             let mut stir = self.stir.lock().unwrap();
-            (stir.cut, stir.stopped) = (Some(why.into()), Some(kind));
+            (stir.cut, stir.stopped) = (Some(why.into()), Some(stop.0));
             return false;
         };
         let mut stir = self.stir.lock().unwrap();
@@ -2386,7 +2417,8 @@ mod tests {
 
     /// `withdraw` done during each wait of a connection being opened, on a task begun under way (not `at_rest`) or
     /// at rest: nothing goes out from then on, the client is told no at once, and the record says why - `ended`, its
-    /// outcome, reason and what stopped it. The run of a task at rest ends as `run` has it.
+    /// outcome, reason and what stopped it. Its run ends as `run` has it: that of a task at rest, and that of one begun
+    /// under way, which its program then says has failed.
     fn nothing_goes_once(withdraw: fn(&Net, &mut Option<TaskHandle>), ended: (&'static str, &'static str, Option<&'static str>), at_rest: &'static [bool], run: Option<(&'static str, Option<&'static str>)>) {
         runtime().block_on(async {
             let mut all = Vec::new();
@@ -2444,9 +2476,11 @@ mod tests {
                         // (by the proxy, only where it was gone to)
                         let by = matches!(waits, Waits::ProxysName | Waits::Answer).then_some(proxy);
                         assert_eq!(line.via, by, "{case}");
-                        if let (true, Some(run)) = (rests, run) {
-                            if let Some(task) = &task {
-                                task.rest();
+                        if let Some(run) = run {
+                            match &task {
+                                Some(task) if rests => task.rest(),
+                                Some(_) => task.take().unwrap().finish(false),
+                                None => {}
                             }
                             till(|| net.running() == 0).await;
                             let last = spells_told(&told).last().cloned().unwrap();
@@ -2477,7 +2511,8 @@ mod tests {
 
     #[test]
     fn nothing_goes_out_once_its_task_has_ended_while_a_connection_is_being_opened() {
-        nothing_goes_once(|_, task| task.take().unwrap().finish(true), ("blocked", "its task had ended", None), &[false, true], Some(("done", None)));
+        // (it ended with its task: no refusal, as nobody refused it)
+        nothing_goes_once(|_, task| task.take().unwrap().finish(true), ("done", "its task had ended", None), &[false, true], Some(("done", None)));
     }
 
     #[test]
@@ -2508,6 +2543,86 @@ mod tests {
                 assert_eq!((last["outcome"].as_str(), last["stopped"].as_str()), (Some("failed"), None), "{last}");
             }
         });
+    }
+
+    #[test]
+    fn a_task_under_way_that_fails_once_the_chemist_has_stopped_it_says_so_and_one_that_went_on_ends_as_it_did() {
+        runtime().block_on(async {
+            for offline in [true, false] {
+                let (kind, said) = if offline { ("offline", "stopped: Meno is offline") } else { ("withdrawn", "stopped: no longer allowed") };
+                // (what comes after the cut: it fails; it tries again and fails; it is let go on, and fails of itself; it did not need it)
+                for (tries, goes_on, failed, ends) in [
+                    (false, false, true, ("done", Some(said), Some(kind))),
+                    (true, false, true, ("done", Some(said), Some(kind))),
+                    (true, true, true, ("failed", Some("no room left"), None)),
+                    (true, false, false, ("done", None, None)),
+                ] {
+                    let case = format!("offline: {offline}, tries again: {tries}, goes on: {goes_on}, failed: {failed}");
+                    let (net, port, _) = proxy_and_echo().await;
+                    let to = echoes().await;
+                    let told = net.told();
+                    let allow = |yes: bool| {
+                        net.0.offline.store(offline && !yes, Ordering::SeqCst);
+                        if yes { net.allow("python-env:test") } else if !offline { net.revoke("python-env:test") }
+                    };
+                    allow(true);
+                    let task = net.begin("python-env:test", "Testing", Some(vec![format!("127.0.0.1:{to}")])).unwrap();
+                    let (mut c, _) = ask(port, to, Some(&task.token)).await;
+                    hello(&mut c).await;
+                    allow(false);
+                    c.write_all(b"hello").await.unwrap();
+                    assert!(cut(&mut c).await, "{case}");
+                    // (its program tries again: not let out, and by the same switch - no refusal of anybody's on its card)
+                    if tries {
+                        assert_eq!(ask(port, to, Some(&task.token)).await.1, "HTTP/1.1 403 Forbidden", "{case}");
+                    }
+                    let cuts = 1 + tries as usize;
+                    till(|| net.0.recent.lock().unwrap().iter().filter(|c| c.outcome == "blocked").count() == cuts).await;
+                    let lines: Vec<_> = net.0.recent.lock().unwrap().iter().map(|c| (c.outcome.clone(), c.stopped.clone())).collect();
+                    assert_eq!(lines, vec![("blocked".to_string(), Some(kind.to_string())); cuts], "{case}");
+                    if goes_on {
+                        allow(true);
+                        let (mut c, _) = ask(port, to, Some(&task.token)).await;
+                        hello(&mut c).await;
+                    }
+                    if failed { task.fail("no room left") } else { task.finish(true) }
+                    let last = spells_told(&told).last().cloned().unwrap();
+                    assert_eq!((last["outcome"].as_str().unwrap(), last["reason"].as_str(), last["stopped"].as_str()), ends, "{case}");
+                }
+            }
+        });
+    }
+
+    /// Withdrawn in the moment the name of the host - or, `by_proxy`, that of the proxy - has been looked up: what was
+    /// looked up is not reached. (the look-up's own last look lets it go; the look after it is the first that does not)
+    fn not_reached_once_looked_up(by_proxy: bool) {
+        runtime().block_on(async {
+            let there = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+            there.set_nonblocking(true).unwrap();
+            let at = there.local_addr().unwrap().port();
+            let net = Net::default();
+            let _ = net.0.rules.set(if by_proxy { crate::sysproxy::Rules::of(&format!("proxy.example.org:{at}"), "") } else { Default::default() });
+            name(&net, if by_proxy { "proxy.example.org" } else { "files.example.org" }, &["127.0.0.1"]);
+            let gone = Refusal { status: "403 Forbidden", why: "gone", stop: None };
+            let looks = AtomicU64::new(0);
+            let look = || (net.0.stand.looked_up.load(Ordering::SeqCst) == 1 && looks.fetch_add(1, Ordering::SeqCst) > 0).then_some(gone);
+            let request = parse_request(&format!("CONNECT files.example.org:{at} HTTP/1.1\r\n\r\n")).unwrap();
+            net.note_blocked("files.example.org", None, "");
+            let mut c = net.0.recent.lock().unwrap().pop().unwrap();
+            assert_eq!(net.reach(&request, None, &look, &mut c).await.err(), Some(NotOpened::Refused(gone)));
+            assert_eq!((c.via.is_some(), net.0.stand.looked_up.load(Ordering::SeqCst)), (by_proxy, 1));
+            assert!(there.accept().is_err(), "reached all the same");
+        });
+    }
+
+    #[test]
+    fn a_host_whose_name_was_looked_up_as_it_was_withdrawn_is_not_reached() {
+        not_reached_once_looked_up(false);
+    }
+
+    #[test]
+    fn a_proxy_whose_name_was_looked_up_as_it_was_withdrawn_is_not_reached() {
+        not_reached_once_looked_up(true);
     }
 
     #[test]
@@ -2665,10 +2780,14 @@ mod tests {
             assert!(inward(a.parse().unwrap()), "{a}");
         }
         // (an IPv4 one of them inside an IPv6 one, and those of a site)
-        for a in ["64:ff9b::a01:203", "64:ff9b::7f00:1", "64:ff9b::c0a8:101", "2002:a01:203::1", "2002:7f00:1::", "2002:c0a8:101:5::9", "::a01:203", "::c0a8:101", "::169.254.1.2", "fec0::1", "feff::1"] {
+        for a in ["64:ff9b::a01:203", "64:ff9b::7f00:1", "64:ff9b::c0a8:101", "2002:a01:203::1", "2002:7f00:1::", "2002:c0a8:101:5::9", "::a01:203", "::c0a8:101", "::169.254.1.2", "fec0::1", "feff::1", "::ffff:0:a01:203", "::ffff:0:7f00:1", "::ffff:0:c0a8:101"] {
             assert!(inward(a.parse().unwrap()), "{a}");
         }
-        for a in ["198.51.100.7", "203.0.113.9", "100.128.0.1", "172.32.0.1", "2001:db8::1", "::ffff:198.51.100.7", "64:ff9b::c633:6407", "2002:c633:6407::1", "::198.51.100.7", "64:ff9c::a01:203", "ff:9b::a01:203", "2003:a01:203::1"] {
+        // (all that a network's own translator writes, whatever it stands for)
+        for a in ["64:ff9b:1::a01:203", "64:ff9b:1::c633:6407", "64:ff9b:1::", "64:ff9b:1:a01:2:300::", "64:ff9b:1:ffff:ffff:ffff:ffff:ffff"] {
+            assert!(inward(a.parse().unwrap()), "{a}");
+        }
+        for a in ["198.51.100.7", "203.0.113.9", "100.128.0.1", "172.32.0.1", "2001:db8::1", "::ffff:198.51.100.7", "64:ff9b::c633:6407", "2002:c633:6407::1", "::198.51.100.7", "64:ff9c::a01:203", "ff:9b::a01:203", "2003:a01:203::1", "::ffff:0:c633:6407", "::fffe:0:a01:203", "::1:ffff:0:a01:203", "64:ff9b:2::a01:203", "64:ff9c:1::a01:203"] {
             assert!(!inward(a.parse().unwrap()), "{a}");
         }
     }

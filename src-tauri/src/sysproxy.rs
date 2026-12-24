@@ -334,16 +334,13 @@ const WINDOWS_KINDS: [&str; 5] = ["http", "https", "ftp", "gopher", "socks"];
 
 /// The proxy Windows' settings name for `https`, of all in their list: one with its kind before it (`https=b:8080`), or
 /// one for every kind that has none of its own (`a:80`) - the first, where there are several. Parted by semicolons or
-/// blanks, blanks round the `=` too.
+/// blanks, blanks round the `=` too. A part with a kind before it begins a proxy of its own, so that a name and a password
+/// further on in the list are of that one (`a:80;http=ann:pw@b:81` is `a` for `https`).
 fn from_windows_list(list: &str) -> Option<Result<Via, NotRead>> {
     let of_kind = |entry: &str| -> Option<&'static str> {
         let (kind, _) = entry.split_once('=')?;
         WINDOWS_KINDS.into_iter().find(|k| k.eq_ignore_ascii_case(kind.trim()))
     };
-    if list.contains('@') && of_kind(list).is_none() {
-        // (one for all, with a name and a password: a semicolon, a blank or a `=` may stand in them)
-        return named(list);
-    }
     let alone = |word: &str| WINDOWS_KINDS.iter().any(|k| k.eq_ignore_ascii_case(word));
     let mut each: Vec<String> = Vec::new();
     for part in list.split(';') {
@@ -355,11 +352,15 @@ fn from_windows_list(list: &str) -> Option<Result<Via, NotRead>> {
             }
         }
     }
+    if list.contains('@') && each.iter().all(|e| of_kind(e).is_none()) {
+        // (one for all, with a name and a password: a semicolon, a blank or a `=` may stand in them)
+        return named(list);
+    }
     each.retain(|e| !e.strip_suffix('=').is_some_and(alone));
     let at = |kind: Option<&str>| each.iter().position(|e| of_kind(e) == kind);
     if let Some(i) = at(Some("https")).or_else(|| at(None)) {
-        // (an `@` after it: what ended it may stand in a password, and what is before be a part of that)
-        let cut = each[i + 1..].iter().any(|e| e.contains('@'));
+        // (an `@` after it, before the next with its kind: what ended it may stand in a password, and what is before be a part of that)
+        let cut = each[i + 1..].iter().take_while(|e| of_kind(e).is_none()).any(|e| e.contains('@'));
         let entry = &each[i];
         return if cut { Some(Err(NotRead)) } else { named(if of_kind(entry).is_some() { &entry["https=".len()..] } else { entry }) };
     }
@@ -740,6 +741,21 @@ mod tests {
         ] {
             assert_eq!(by_it(list), Ok(Some(at.to_string())), "{list}");
         }
+        // (one for all beside one with its kind, before it and after it: a name and a password go with their own proxy, and to no other)
+        for (list, is) in [
+            ("a.example.org:80;http=ann:pw@b.example.org:81", "a.example.org:80"),
+            ("http=ann:pw@b.example.org:81;a.example.org:80", "a.example.org:80"),
+            ("a.example.org:80 http = ann:pw@b.example.org:81", "a.example.org:80"),
+            ("a.example.org:80;http=ann:p;w@b.example.org:81", "a.example.org:80"),
+            ("a.example.org:80;ftp=c.example.org:21;socks=ann:pw@b.example.org:81", "a.example.org:80"),
+            ("ann:pw@a.example.org:80;http=bob:pz@b.example.org:81", "ann:pw@a.example.org:80"),
+            ("http=bob:pz@b.example.org:81;ann:pw@a.example.org:80", "ann:pw@a.example.org:80"),
+            ("a.example.org:80;https=ann:pw@b.example.org:81", "ann:pw@b.example.org:81"),
+            ("https=ann:pw@b.example.org:81;a.example.org:80", "ann:pw@b.example.org:81"),
+            ("https=a.example.org:80;http=ann:pw@b.example.org:81", "a.example.org:80"),
+        ] {
+            assert_eq!(from_windows(list, "", "").by, Some(Ok(proxy(is).unwrap())), "{list}");
+        }
         for list in ["", " ; ", "http=a.example.org:80", "http=a.example.org:80;https=;ftp=c.example.org:21", "https = "] {
             assert_eq!(by_it(list), Ok(None), "{list}");
         }
@@ -754,6 +770,8 @@ mod tests {
             "https=jqx:2024 Zqv@b.example.org:81",
             "http=a.example.org:80;http://jqx:2024;Zqv@b.example.org:81",
             "http=http://jqx:Zqv;pZw;24@a.example.org:80",
+            "jqx:Zqv;http=24@b.example.org:81",
+            "a.example.org:80;jqx:Zqv@c.example.org:82;http=b.example.org:81",
         ] {
             assert_eq!(by_it(list), Err(NotRead), "{list}");
         }
