@@ -422,9 +422,15 @@ describe("the menu of a molecule in 3D, and of a measurement on one", () => {
     const known = onParts("This bond", 2, { bond: 0 }, { molecule3d: molecule3d({ chosen: 2, ofLigand: true, onAddHydrogens: none }) });
     expect(known.listed).toEqual(["Measure distance", "Add hydrogens to ligand…"]);
     expect(known.html).not.toContain('disabled=""');
+    // (on a chain's atom, its chains' hydrogens - as on the entry's own menu)
+    expect(onParts("This atom", 1, { atom: 2 }, { molecule3d: molecule3d({ chosen: 1, ofLigand: true, onAddToChains: none }) }).listed).toEqual(["Add hydrogens to chains…"]);
+    expect(onMolecule({ molecule3d: molecule3d({ ofLigand: true, onOrdersFromDictionary: none, onAddToChains: none }) }).listed).toEqual(["Reset orientation", "Bond orders from the CCD", "Add hydrogens to chains…"]);
+    // (or that it is whole without, where they cannot be given theirs - in the same place on both)
+    expect(onParts("This atom", 1, { atom: 2 }, { molecule3d: molecule3d({ chosen: 1, ofLigand: true, onWholeWithoutH: none }) }).listed).toEqual(["Complete without hydrogens"]);
+    expect(onMolecule({ molecule3d: molecule3d({ ofLigand: true, onOrdersFromDictionary: none, onWholeWithoutH: none }) }).listed).toEqual(["Reset orientation", "Bond orders from the CCD", "Complete without hydrogens"]);
     // (what is the whole entry's stays on its own menu; and of a molecule that is no entry, all of it does)
     expect(onParts("This atom", 1, { atom: 2 }, { molecule3d: molecule3d({ chosen: 1, ofLigand: true, onOrdersFromDictionary: none, onDrawFormula: none }) }).listed).toEqual([]);
-    expect(onParts("This atom", 1, { atom: 2 }, { molecule3d: molecule3d({ chosen: 1, ...orders }) }).listed).toEqual([]);
+    expect(onParts("This atom", 1, { atom: 2 }, { molecule3d: molecule3d({ chosen: 1, ...orders, onWholeWithoutH: none }) }).listed).toEqual([]);
   });
 
   it("on a PDB entry: its ribbon and its atoms, each a row whose choices open in place - on the entry's own menu, and by name on its atoms'", () => {
@@ -1074,6 +1080,16 @@ describe("a thing's menu holds only its own rows (docs/EDITOR-2D.md, *What a rig
     expect(m.listed).toEqual(["Heads", "Head", "Dashed"]);
     expect(m.chosen).toEqual({ Heads: "At the first end", Head: "Filled" });
     expect(menu(target({ kind: "push", id: 1 }), { ...selection, onColour: none, link: { ...link, onUnside: none } }).listed).toEqual(["Heads", "Head", "Dashed", "Lay as Meno does"]);
+  });
+
+  it("an orbital's: its phases swapped, its colour, deleted; which it is and its size, each one row; laid again where it was turned by hand", () => {
+    const orbital = { form: "p" as const, setForm: none, onBond: false, size: 1, setSize: none, onSwap: none, onLay: none };
+    const m = menu(target({ kind: "push", id: 1 }), { ...selection, onColour: none, orbital });
+    expect(m.icons).toEqual(["Swap phases", "Colour\u2026", "Delete orbital"]);
+    expect(m.listed).toEqual(["Orbital", "Size", "Lay as Meno does"]);
+    // (an s has one phase, and points no way)
+    const s = menu(target({ kind: "push", id: 1 }), { ...selection, onColour: none, orbital: { ...orbital, form: "s", onSwap: undefined, onLay: undefined } });
+    expect([s.icons, s.listed]).toEqual([["Colour\u2026", "Delete orbital"], ["Orbital", "Size"]]);
   });
 
   it("an electron-pushing arrow from a negative charge: where it leaves from, one row", () => {

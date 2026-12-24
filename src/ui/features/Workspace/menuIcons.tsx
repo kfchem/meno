@@ -156,6 +156,13 @@ export const MENU_ICONS = {
     </>,
   ),
   // (a thin arc between two atoms, an open head at each end)
+  swapPhases: own(
+    <>
+      <path d="M7 9.6 C4.4 7.6 4.2 3 7 3 C9.8 3 9.6 7.6 7 9.6 C4.4 11.6 4.2 17 7 17 C9.8 17 9.6 11.6 7 9.6 Z" />
+      <path d="M7 9.6 C4.4 7.6 4.2 3 7 3 C9.8 3 9.6 7.6 7 9.6 Z" fill="currentColor" />
+      <path d="M13.8 6 V14.6 M11.8 7.8 L13.8 5.6 L15.8 7.8 M11.8 12.6 L13.8 14.8 L15.8 12.6" />
+    </>,
+  ),
   linkArrow: own(
     <>
       <path d="M4.5 14 C6 6.5, 14 6.5, 15.5 14" strokeWidth={1.5} />

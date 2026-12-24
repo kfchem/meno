@@ -32,6 +32,8 @@ import { usePageHtmlLayer } from "./coverLayer";
 import { labelReach } from "../workflow/selectionSet";
 import { selectionHandlesBox } from "./selectionHandles";
 import { layoutByStructure, structureLayouts } from "../../../../lib/chem/layoutStructures";
+import { freeOrbitals } from "../../../../lib/chem/relation";
+import { freeOrbitalBox } from "../utils/orbitals";
 
 export default function FitToContent2D({
   paddingPx = 48,
@@ -50,6 +52,7 @@ export default function FitToContent2D({
   const slides = useEditor((s) => s.slides);
   const shapes = useEditor((s) => s.shapes);
   const cycles = useEditor((s) => s.cycles);
+  const relations = useEditor((s) => s.relations);
   const inks = useEditor((s) => s.inks);
   const texts = useEditor((s) => s.texts);
   const sets = useEditor((s) => s.sets);
@@ -140,6 +143,12 @@ export default function FitToContent2D({
     // and the shapes, all they draw (docs/PRESENTING.md, *Shapes*)
     for (const sh of shapes) {
       const b = shapeBounds(asBonds(sh, bondLinePtOf(opts)), opts.pointPx ?? 0);
+      bounds.min = { x: Math.min(bounds.min.x, b.x0), y: Math.min(bounds.min.y, b.y0) };
+      bounds.max = { x: Math.max(bounds.max.x, b.x1), y: Math.max(bounds.max.y, b.y1) };
+    }
+    // and the orbitals free on the page
+    for (const r of freeOrbitals(relations)) {
+      const b = freeOrbitalBox(r);
       bounds.min = { x: Math.min(bounds.min.x, b.x0), y: Math.min(bounds.min.y, b.y0) };
       bounds.max = { x: Math.max(bounds.max.x, b.x1), y: Math.max(bounds.max.y, b.y1) };
     }
@@ -288,6 +297,7 @@ export default function FitToContent2D({
     pictures,
     slides,
     shapes,
+    relations,
     cycles,
     inks,
     texts,
