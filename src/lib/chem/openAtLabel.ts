@@ -1,0 +1,127 @@
+/**
+ * A double bond into a label, where the label is drawn out: NBoc on a C=N, written so by hand or read from a file. The label shows no
+ * side of that bond, so nobody has stated its E or Z, and the group drawn out lies on one side only because it has to lie somewhere:
+ * the bond is marked open, as the page marks every double bond whose E or Z is not stated (docs/EDITOR-2D.md, *What a label does not
+ * say*). A group that a label holds as it was drawn (its atom's `abbrev`) lies as it was drawn, and keeps the side it had - but where the
+ * label stands in line with the double bond, or both groups of an end come to one side of it (`openInLine`); likewise a centre beside it.
+ */
+import { openDoubleBonds, readStereo } from "../layout/drawn";
+import { degrees, drawingOf, narrowEnd, type DrawingModel } from "../layout/drawingOf";
+import { structuresOf } from "./magnified2d";
+import { groupRead, structureCentre } from "./perception/stereo/from2d";
+
+/**
+ * `model` with those of its double bonds `ids` that could have an E and a Z (lib/layout/drawn `openDoubleBonds`) marked as of neither: a
+ * label was just drawn out at an end of each. One already marked stays as it is. `model` itself where there is none. Asked of each
+ * bond's own structure alone, one at a time: what else is on the page has no say in it, and asked of the whole page it took seconds.
+ */
+export function openAtLabel<M extends DrawingModel & { bonds: readonly (DrawingModel["bonds"][number] & { id: number })[] }>(model: M, ids: readonly number[]): M {
+  const bonds: readonly (DrawingModel["bonds"][number] & { id: number })[] = model.bonds;
+  return openOf(model, bonds.filter((b) => ids.includes(b.id)));
+}
+
+/**
+ * `model`, the groups held under labels in it drawn out as the atoms `own`, with each double bond at one of them that such a label leaves
+ * saying neither marked as of neither E nor Z: at an end of it the one other bond goes straight on from it or back along it, or both go to
+ * one side of it (perception/stereo/from2d `groupRead`), so that the drawing says neither, while a file's places alone, read by another
+ * program, would name one. A stereocentre with a bond into or out of such a group likewise, whose wedges say neither hand - two of its
+ * bonds in line, mostly (`openCentres`). `model` itself where there is none, as mostly.
+ */
+export function openInLine<M extends DrawingModel>(model: M, own: ReadonlySet<number>): M {
+  if (!own.size) return model;
+  const doubles = model.bonds.filter((b) => b.order === 2);
+  const ends = new Map<number, number[]>(doubles.flatMap((b): [number, number[]][] => [[b.a, []], [b.b, []]]));
+  for (const b of model.bonds) {
+    ends.get(b.a)?.push(b.b);
+    ends.get(b.b)?.push(b.a);
+  }
+  const at = new Map(model.atoms.map((a) => [a.id, a]));
+  const saysNeither = (e: number, f: number): boolean => {
+    const others = ends.get(e)!.filter((w) => w !== f);
+    return others.length > 0 && [e, f, ...others].some((w) => own.has(w)) && endReadAt((x) => at.get(x)!, e, f, others, () => inSomeRing(model.bonds, e, others)) == null;
+  };
+  return openCentres(openOf(model, doubles.filter((b) => saysNeither(b.a, b.b) || saysNeither(b.b, b.a))), own);
+}
+
+/**
+ * `model` with the wedges narrow at a stereocentre bonded into or out of the atoms `own` that the drawing reads no hand from taken as saying
+ * neither: a wavy bond, or a plain one where a wavy one would say as much of its other end - a double bond's, or another centre.
+ */
+function openCentres<M extends DrawingModel>(model: M, own: ReadonlySet<number>): M {
+  const degree = degrees(model.bonds);
+  const wedged = model.bonds.flatMap((bond) => (bond.stereo === "up" || bond.stereo === "down" ? [{ bond, at: narrowEnd(bond, degree) }] : []));
+  const crossed = new Set(model.bonds.flatMap((b) => (own.has(b.a) !== own.has(b.b) ? [b.a, b.b] : [])));
+  const asked = new Set(wedged.flatMap(({ at }) => (crossed.has(at) ? [at] : [])));
+  if (!asked.size) return model;
+  const opened = new Map<DrawingModel["bonds"][number], "wavy" | "none">();
+  for (const places of structuresOf(model.atoms, model.bonds)) {
+    const ids = new Set(places.map((i) => model.atoms[i].id));
+    const here = [...asked].filter((c) => ids.has(c));
+    if (!here.length) continue;
+    const { atoms, bonds, index } = drawingOf({ atoms: model.atoms.filter((a) => ids.has(a.id)), bonds: model.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)) });
+    const said = readStereo(atoms, bonds);
+    const doubled = new Set(bonds.flatMap((b) => (b.order === 2 ? [b.a, b.b] : [])));
+    for (const c of here) {
+      if (said.tetra.has(index.get(c)!) || !structureCentre(atoms, bonds, index.get(c)!).is) continue;
+      for (const { bond, at } of wedged) {
+        if (at !== c) continue;
+        const far = index.get(bond.a === c ? bond.b : bond.a)!;
+        opened.set(bond, doubled.has(far) || structureCentre(atoms, bonds, far).is ? "none" : "wavy");
+      }
+    }
+  }
+  return opened.size ? { ...model, bonds: model.bonds.map((b) => (opened.has(b) ? { ...b, stereo: opened.get(b)! } : b)) } : model;
+}
+
+/**
+ * The one of the bonds from the double bond's end `e` to `others` that E or Z is read by there, the double bond's other end `f`, each atom at
+ * `place`: none where the drawing says neither (perception/stereo/from2d `groupRead`). `ringed`: whether a ring holds one of those bonds,
+ * asked where it matters.
+ */
+export function endReadAt(place: (id: number) => { x: number; y: number }, e: number, f: number, others: readonly number[], ringed: () => boolean): number | undefined {
+  const at = [e, f, ...others].map(place);
+  const groups = others.map((_, k) => k + 2);
+  const [open, held] = [false, true].map((h) => groupRead(at, 0, 1, groups, h));
+  return others[(open === held || !ringed() ? open : held) - 2];
+}
+
+/** Whether a ring holds the bond from `e` to one of `others`, of `bonds`. */
+export function inSomeRing(bonds: readonly { a: number; b: number }[], e: number, others: readonly number[]): boolean {
+  const near = new Map<number, number[]>();
+  for (const { a, b } of bonds) {
+    near.set(a, [...(near.get(a) ?? []), b]);
+    near.set(b, [...(near.get(b) ?? []), a]);
+  }
+  return others.some((w) => {
+    const seen = new Set([w]);
+    for (const x of seen) for (const y of near.get(x)!) if (x !== w || y !== e) seen.add(y);
+    return seen.has(e);
+  });
+}
+
+/** `model` with those of the bonds `among` that could have an E and a Z marked as of neither. */
+function openOf<M extends DrawingModel>(model: M, among: DrawingModel["bonds"]): M {
+  const asked = among.filter((b) => b.order === 2 && (b.stereo ?? "none") === "none");
+  if (!asked.length) return model;
+  const ends = new Set(asked.flatMap((b) => [b.a, b.b]));
+  const marked = new Set<string>();
+  for (const places of structuresOf(model.atoms, model.bonds)) {
+    if (places.some((i) => ends.has(model.atoms[i].id))) for (const p of openPairsOf(model, new Set(places.map((i) => model.atoms[i].id)))) marked.add(p);
+  }
+  const here = new Set(asked.filter((b) => marked.has(pair(b.a, b.b))));
+  return here.size ? { ...model, bonds: model.bonds.map((b) => (here.has(b) ? { ...b, stereo: "either" as const } : b)) } : model;
+}
+
+/** The double bonds of one structure, its atoms given, that could have an E and a Z and state neither, by their two atoms. */
+function openPairsOf(model: DrawingModel, own: ReadonlySet<number>): string[] {
+  const m = { ...model, atoms: model.atoms.filter((a) => own.has(a.id)), bonds: model.bonds.filter((b) => own.has(b.a) && own.has(b.b)) };
+  const d = drawingOf(m);
+  const open = openDoubleBonds({
+    atoms: d.atoms.map((a) => ({ el: a.el ?? "C", hs: a.hs, ...(a.charge ? { charge: a.charge } : {}) })),
+    bonds: d.bonds.map(({ a, b, order }) => ({ a, b, order })),
+  });
+  const straight = new Set(open.straight);
+  return d.bonds.flatMap((b, k) => (open.either.includes(k) || (b.order === 2 && straight.has(b.a) && straight.has(b.b)) ? [pair(m.atoms[b.a].id, m.atoms[b.b].id)] : []));
+}
+
+const pair = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);

@@ -2606,10 +2606,9 @@ export type EditorState = {
   /** Atoms moved together - a selection dragged or turned - the moves of one gesture one undo step. */
   /**
    * Atoms moved to where they go - and `marks`, arrows and pluses, with them
-   * - all of one gesture one step. Moves by hand one after another are read as one where labels hold groups (./handMoves); one a call made
-   * (`called`) by itself.
+   * - all of one gesture one step.
    */
-  moveAtoms: (moves: { id: number; x: number; y: number }[], gesture: string, marks?: MarkPlaces, called?: true) => void;
+  moveAtoms: (moves: { id: number; x: number; y: number }[], gesture: string, marks?: MarkPlaces) => void;
   /** Atoms put at the places and depths of another picture of the same solid - a chair flipped (../projections/chair) - as one undo step. */
   placeSolid: (moves: { id: number; x: number; y: number; z?: number }[], name: string) => void;
   /** Atoms with their depth, and bonds to them or from them to atoms already there, added together - a ring fused on a chair (../projections/fuse) - as one undo step. */

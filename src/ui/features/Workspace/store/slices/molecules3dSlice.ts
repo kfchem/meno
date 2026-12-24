@@ -21,7 +21,6 @@ import { gridPlaces, middleOf, shownOf, stackMembers } from "../../utils/stacks"
 import { fitResultSets } from "../../workflow/run";
 import { heldViewId, shownIn } from "../../workflow/heldView";
 import { whileMoving } from "../../chem/crossings";
-import { moveByHand } from "../handMoves";
 import { joinable, joined, lowestFrame, notOneCompound } from "../../utils/asConformers";
 import { askerFor } from "../../workflow/configurationsAsker";
 import type { Asker } from "../../workflow/configurations";
@@ -297,9 +296,16 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       // (one step however long the hand pauses in it: the turns go with the
       // whole step, and with nothing less)
       const meta = gestureStep(gesture);
-      if (drawing?.length || marks)
-        whileMoving(() => moveByHand(doc, "turn selection", (d, began) => ops.movedWith(d, drawing ?? [], { ...marks, molecules3d: places }, began), meta));
+      // (a drawing that cannot go there - a group a label holds could not say what it said - stays, and all turned with it)
+      let refused = false;
+      const turned = (d: WorkspaceDocument) => {
+        const to = ops.movedWith(d, drawing ?? [], { ...marks, molecules3d: places });
+        refused = to === d && ops.placeAtoms(d, drawing ?? []) !== d;
+        return to;
+      };
+      if (drawing?.length || marks) whileMoving(() => doc.edit("turn selection", turned, meta));
       else doc.edit("turn molecules", (d) => ops.moveMolecules3d(d, places), meta);
+      if (refused) return;
       const turnsAfter: Record<number, Turn3D> = {};
       for (const m of moves) turnsAfter[m.id] = m.turn;
       set((prev) => ({ ...prev, turns3d: { ...prev.turns3d, ...turnsAfter } }));

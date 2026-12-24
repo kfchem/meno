@@ -5817,11 +5817,20 @@ lipids each have their own way of being drawn, which it should know.
      shown (`chem/identityOf.ts`, `labelsDrawnOut`); and where the label
      is drawn out - *Expand abbreviation*, or a Clean-up that draws it out
      - the bond is marked open, as every double bond whose E or Z is not
-     stated is (`chem/openAtLabel.ts`). A label with a second bond drawn -
-     the NMe of an iminium - does show the side, by that bond, and it is
-     kept. A group that was drawn and then
-     contracted, or that a file gives with its atoms' places, is held by
-     its label as it was drawn, and its bond is not marked.
+     stated is (`src/lib/chem/openAtLabel.ts`). A label with a second bond
+     drawn - the NMe of an iminium - does show the side, by that bond, and
+     it is kept. A group that was drawn and
+     then contracted, or that a file gives with its atoms' places, is held
+     by its label as it was drawn, and its bond is not marked - but where
+     the bond to it goes straight on from the double bond, within 10
+     degrees, or back along it, or both groups of an end come to one side
+     of it, and no other atom of the group at that end tells the side:
+     *Copy as SMILES* reads neither E nor Z there, and *Expand
+     abbreviation* and a written file mark that double bond open
+     (`openInLine`, there too), since its places alone, read by another
+     program, would name one. A stereocentre with a bond into the group
+     whose wedges say neither hand, two of its bonds in line, has its
+     wedge written as a wavy bond likewise.
 
      It is one undo step with the layout. The dictionary's pictures of
      reagents, complexes and counter-anions (BArF's CF3) follow the same
@@ -5892,15 +5901,39 @@ lipids each have their own way of being drawn, which it should know.
        bond and each centre says what it said. Where the label stands at
        another atom of the group than the bond leaves by, the page does
        not show on which side of that bond a thing lies, and what was said
-       holds. Moves by hand one after another - the frames of a drag, a
-       drag and the next - are read as one, from the drawing the first of
-       them began from, for as long as nothing else is done to the drawing
-       (`store/handMoves.ts`): on the way an end of a double bond may go
-       straight on, where nothing is said, and a label dragged away and
-       back is as it was. A move a conversation makes is read by itself.
-       Atoms that only a group of a size it is never made could follow -
-       one put within about a third of a bond of another, both beside the
-       label - stay where they are.
+       holds.
+     - A move is read from the page before it and the page after it, and
+       from nothing else (`sightOf`): what a label says does not hang on
+       what was done in between, on the page being saved and opened again,
+       or on whether a hand or a conversation moves it. How what is said
+       goes with the sides the page shows is the same after each step as
+       before it, and the group is laid at each step so that this can be
+       read off it: whatever way an atom was taken, put back where it was
+       it says what it said. Where the page has a label's bond straight on
+       from a double bond, or both groups of an end on one side of it, the
+       page shows no side. Another atom of the group at that end tells it
+       still, and what was said stays; where there is none, neither E nor
+       Z is said, by any reader. The group lies a few degrees off the
+       page's line meanwhile, on the side it was left on: the way back
+       gives back what was said, the way on to the other side makes the
+       other isomer. A centre two of whose bonds come in line says neither
+       R nor S, and goes on from there in the same way. A label that a
+       file puts elsewhere than at the atom a bond leaves by may stand
+       straight on from a double bond whose E or Z the file states: that
+       holds until a move takes it out of the line, and off it on either
+       side. Dragged back there it says neither, unless another atom of
+       the group tells it.
+     - A label with two ways out, or an atom beside it, carried 100
+       degrees or more round the other is read as the page then shows it,
+       which can be the other isomer than the same move gives with the
+       group drawn out: the page does not show where the atoms of the
+       group lie.
+     - Where the group can say it in no place - an atom beside the label
+       put within about half a bond of another, both groups of an end to
+       one side of the double bond however the group lies, or a group of a
+       size it is never made - none of the atoms move. A conversation that
+       moves a step or a set in the same call is told what moved and what
+       did not.
      - *Expand abbreviation* looks for room by turning the group about its
        bond, and takes a place only where the group still says what it
        said. The groups of the labels beside it stay as they lie

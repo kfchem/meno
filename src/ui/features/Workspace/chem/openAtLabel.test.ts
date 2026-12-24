@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyWorkspaceDocument, expandAbbreviation } from "../document";
 import type { Atom, Bond, Model } from "../store/types";
-import { openAtLabel } from "./openAtLabel";
+import { openAtLabel } from "../../../../lib/chem/openAtLabel";
 import { drawnFromSmiles } from "./testdata/identityCases";
 
 const asked = vi.hoisted(() => [] as number[]);

@@ -14,6 +14,7 @@ import { greatest, least } from "./lists";
 import { isMetal } from "../layout/perceive";
 import { takesLentPair } from "./perception/elements";
 import { boundLigandStructure } from "./boundLigand";
+import { openInLine } from "./openAtLabel";
 import { atomParities } from "./ctfileParity";
 
 /** An atom to write: what it is (./molecule), and where, in the editor's world units. */
@@ -170,6 +171,7 @@ function prepared(model: WriterModel): { model: WriterModel; sups: Sup[]; aliase
   const bonds = model.bonds.map((b) => ({ ...b }));
   const sups: Sup[] = [];
   const aliases = new Map<number, string>();
+  const held = new Set<number>();
   let nextId = Math.max(0, greatest(model.atoms.map((a) => a.id))) + 1;
   const byId = new Map(atoms.map((a) => [a.id, a]));
   const beside = standingBeside(model);
@@ -198,6 +200,7 @@ function prepared(model: WriterModel): { model: WriterModel; sups: Sup[]; aliase
     }
     const head = structure.attach[0] ?? 0;
     const ids = structure.atoms.map((_, k) => (k === head ? a.id : nextId++));
+    if (a.abbrev) for (const id of ids) held.add(id);
     const at = byId.get(a.id)!;
     // (a charge set at a label is in the group read on its bonds, on the atom it is of)
     if (!a.abbrev && first) delete at.charge;
@@ -237,7 +240,8 @@ function prepared(model: WriterModel): { model: WriterModel; sups: Sup[]; aliase
     }
     sups.push({ label: a.el, atoms: [a.id, ...ids.filter((id) => id !== a.id)] });
   }
-  return { model: { atoms, bonds }, sups, aliases };
+  // (a held group's double bond its label stands in line with: of neither E nor Z, as the page's own reading has it)
+  return { model: openInLine({ atoms, bonds }, held), sups, aliases };
 }
 
 /**

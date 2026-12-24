@@ -420,7 +420,7 @@ function threeBondsSayNothing(at: { x: number; y: number }, around: readonly { x
 }
 
 /** How far a group of a double bond's end is turned from straight on from the bond, -pi to pi: its sign, the side of the bond's line it is on. */
-const offTheLine = (atoms: readonly DrawnAtom[], end: number, other: number, n: number) => {
+const offTheLine = (atoms: readonly { x: number; y: number }[], end: number, other: number, n: number) => {
   const t = ownMath.atan2(atoms[n].y - atoms[end].y, atoms[n].x - atoms[end].x) - ownMath.atan2(atoms[end].y - atoms[other].y, atoms[end].x - atoms[other].x);
   return ownMath.atan2(ownMath.sin(t), ownMath.cos(t));
 };
@@ -474,7 +474,7 @@ const onOneSide = (t: number, u: number) => {
  * back along the bond itself. Of two on one side of the line, whichever is listed first, `offTheLineOnOneSide`'s. At an end `held` by a ring
  * the ring says where its bonds go: only straight on states neither, and of two on one side the further is read (`furtherOnOneSide`).
  */
-function groupRead(atoms: readonly DrawnAtom[], end: number, from: number, groups: readonly number[], held: boolean): number {
+export function groupRead(atoms: readonly { x: number; y: number }[], end: number, from: number, groups: readonly number[], held: boolean): number {
   const turns = groups.map((n) => offTheLine(atoms, end, from, n));
   if (groups.length === 2 && onOneSide(turns[0], turns[1]) && turns.some((t) => Math.abs(t) >= IN_LINE)) {
     const one = held ? furtherOnOneSide(turns[0], turns[1]) : offTheLineOnOneSide(turns[0], turns[1]);
