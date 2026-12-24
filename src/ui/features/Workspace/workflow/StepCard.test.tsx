@@ -95,6 +95,7 @@ describe("an open step's runs", () => {
       inputs: [],
       optionList: [],
       options: {},
+      how: "",
       kinds: [],
       runs,
       onOptions: noop,
