@@ -57,7 +57,8 @@ src/
                           plugin's writer is given (`WrittenMolecule`, `knownOf`)
   lib/settings/           appSettings.ts: the app's settings and their file
   lib/input/              wheel.ts: a mouse wheel told from two fingers on a trackpad
-  lib/pyEnv.ts            creates/validates the uv venv for a Python profile
+  lib/pyEnv.ts            creates/validates the uv venv for a Python profile; how far its download has come; its
+                          set-up stopped
   lib/options.ts          options in a general form: drawn by Meno, declared by Meno or a plugin
   lib/units.ts            Meno's units table (CODATA 2018): energies, temperatures, lengths, converted within a dimension only
   lib/boltzmann.ts        Meno's one Boltzmann distribution: the 3D view's shares and the Populations step
@@ -151,6 +152,7 @@ src-tauri/
   src/net.rs              the network: tasks, the proxy, the record
   src/catalogue.rs        the plugins online: the catalogue checked by its signature and kept; a plugin's
                           files fetched, checked, staged and taken into use (see *The plugins online*)
+  src/setupstop.rs        a plugin's set-up under way, and stopped: its downloads and its programs
   src/jobs.rs             jobs: Meno's job mode (`--job <folder>`), the queue, logs, stopping
   src/logfile.rs          Meno's log, `<app data>/logs/meno.log` (see *Meno's log*)
   src/pinch.rs            Windows: the main window made with WebView2's pinch let through, before its page loads
@@ -1779,6 +1781,7 @@ closing quits Meno once they have been asked to stop.
 | `py_env_python_path_uv` | `lib/pyEnv.ts` | Resolve the venv's Python path under app data. |
 | `py_env_setup_uv` | `lib/pyEnv.ts` | Create the venv and install the lock file with `uv`. |
 | `py_env_setup_pixi` | `lib/pyEnv.ts` | Make a plugin's environment with pixi from its `pixi.toml` and `pixi.lock` - pixi itself first, where it is not here - and keep what activation sets (`pixienv.rs`). |
+| `py_env_setup_stop` | `lib/pyEnv.ts` | The set-up under way for a purpose ended: its download let go of, uv or pixi ended with what it started (`setupstop.rs`). |
 | `py_env_remove` | `lib/pyEnv.ts` | A plugin's environment and its record of being set up taken away as it is removed in Settings, *Plugins* - and, with the last pixi made, pixi's cache and home. |
 | `plugin_files` | `lib/pyEnv.ts` | A plugin's files besides its environment (its manifest's `downloads`): where they stand, and - asked to - fetched under its setting-up purpose, checked by their SHA-256, kept in `files` beside its environment (`plugfiles.rs`; `plugin-files:progress` as they come). |
 | `catalogue_get` | `lib/plugins/online.ts` | The catalogue of the plugins online: fetched and checked (`fetch`), or the one kept; the one kept, saying why, where a fetch fails (`catalogue.rs`). |
