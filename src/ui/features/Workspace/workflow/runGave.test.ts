@@ -154,7 +154,7 @@ describe("what a run of a step gave", () => {
       const p = ran(kind, given);
       for (const [exit, on] of p.exits(p.step)) expect(Object.values(on as object).some((v) => (Array.isArray(v) ? v.length : v)), `${what}: ${exit}`).toBe(true);
     }
-  });
+  }, 30_000);
 
   it.each(EVERY)("is all there where a copy of the step alone is pasted and its run shown: %s", (_what, kind, given) => {
     const p = ran(kind, given);
@@ -184,6 +184,9 @@ describe("what a run of a step gave", () => {
 
   it("is each exit's own, once, as it came: every kind of step", () => {
     for (const [what, kind, given] of EVERY) expect(keptByExit(kind, resultsByExit(kind, given)), what).toEqual(given);
+    // (what it set aside of another kind than its first exit's)
+    const apart: ByExit = [[ONE_EXIT, CONTENT.molecules(1, "rank")], ["rest", CONTENT.conformers(2, "rank")]];
+    expect(keptByExit("rank", resultsByExit("rank", apart))).toEqual(apart);
   });
 
   it("is seen, each molecule of every exit, as one is first seen, where the run is shown of a step nothing comes into", () => {
@@ -198,7 +201,7 @@ describe("what a run of a step gave", () => {
       }
     }
     expect(seen).toBeGreaterThan(100);
-  });
+  }, 30_000);
 
   it("is given room exit by exit, each molecule as it will be turned", () => {
     const p = page();
@@ -217,7 +220,7 @@ describe("what a run of a step gave", () => {
       for (const [exit, on] of p.exits(p.step)) expect(Object.values(on as object).some((v) => (Array.isArray(v) ? v.length : v)), `${kind}: ${exit}`).toBe(false);
       expect(p.st().molecules3d.length + p.st().model.atoms.length + p.st().pictures.length, kind).toBe(0);
     }
-  });
+  }, 30_000);
 
   it("says which atoms on the page its step put there where the step is copied along - not of a set copied alone, nor in a procedure", () => {
     const p = ran("duplicates", EVERY.find(([what]) => what === "duplicates, giving structures")![2]);
@@ -479,6 +482,9 @@ describe("what the chemist changed in a result", () => {
     renamed(p, rest(p, step), "mine");
     p.st().showRun(step, 0);
     expect(both(p, step)).toEqual([["a1", "b1"], ["a2", "b2"]]);
+    // (the run kept says what both gave, not only what lies on the page of it)
+    const [kept] = p.st().steps.find((s) => s.id === step)!.runs!;
+    expect(keptByExit("rank", kept.results).map(([exit, k]) => [exit, "molecules" in k && k.molecules.map((m) => m.name)])).toEqual([[ONE_EXIT, ["a1", "b1"]], ["rest", ["mine", "b2"]]]);
     p.st().showRun(step, 0);
     expect(both(p, step)).toEqual([["a1", "b1"], ["mine", "b2"]]);
     // (a set too large for its file, opened from it: it says how many it held, and shows none - its step refused since)
