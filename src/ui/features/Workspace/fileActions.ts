@@ -9,7 +9,7 @@ import { linkHeads } from "../../../lib/chem/relation";
 import { exists } from "@tauri-apps/plugin-fs";
 import { fileNow, unstageJobFiles } from "../../../lib/jobs";
 import { writeDocument, writeDocumentNow, type Appended, type FileNow } from "../../../lib/io/writeDocument";
-import { cameToMore, clearSavedJobs, dropNotedSources, findJobFiles, jobFilesEarlierSaid, jobFilesNoRoomSaid, jobsToKeep, keptBesideSaid, sendPieces, LARGE_WORKSPACE_MB, noteJobFilesSaved, roomAsk, sizeAsk, takenFromElsewhereFailed, type SizeAnswer, type SizeAsk } from "./workflow/keptJobs";
+import { cameToMore, clearSavedJobs, dropNotedSources, findJobFiles, jobFilesEarlierSaid, jobFilesNoRoomSaid, jobsNotFoundSaid, jobsToKeep, keptBesideSaid, sendPieces, LARGE_WORKSPACE_MB, noteJobFilesSaved, roomAsk, sizeAsk, takenFromElsewhereFailed, type SizeAnswer, type SizeAsk } from "./workflow/keptJobs";
 import { truePath } from "../../../lib/io/truePath";
 import { turnsOf } from "../../../lib/doc/saveTurns";
 import { heldElsewhere, writingTo } from "../../../lib/doc/savers";
@@ -1080,12 +1080,19 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
               agreed = at.jobs.noRoom?.going ?? null;
               continue;
             }
-            putBack.push(store.getState().leaveRawOut(asked.steps.map((s) => s.id)));
+            putBack.push(store.getState().leaveRawOut(asked.steps.flatMap((s) => s.ids)));
             unstageAll(at);
             at = await made();
           }
         };
         if (!(await agreedTo())) return false;
+        // (the file it is saved over could not be looked in - another program held it - and would be kept beside it for that
+        //  alone: looked in once more, now that it is to be written)
+        if (at.file.shut) {
+          unstageAll(at);
+          at = await made();
+          if (!(await agreedTo())) return false;
+        }
         const write = async () => {
           const { bytes, notKept, lastHolds, overHolds, appended } = at.file;
           // (only now, the size warning answered, what Meno found nowhere sent from what the page holds of it - one at a time:
@@ -1146,7 +1153,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         // (saved - new work is not lost for a file it could not keep - and each such file named, where Save's failures are, till dismissed; and, each time, what was left out as it opened)
         const keptAs = old && fileNameOf(old);
         // (and the job files it holds nothing of, found nowhere: counted, as what else it could not keep is said - and the file kept beside it said with them, as with the rest)
-        const said = [notKeptSaid(notKept, keptAs, at.jobs.notHad), leftOutSavedSaid(at.leftOnOpen?.left, notKept.length || at.jobs.notHad ? null : keptAs), jobFilesEarlierSaid(at.jobs.earlier)].filter(Boolean);
+        const said = [notKeptSaid(notKept, keptAs, at.jobs.notHad), leftOutSavedSaid(at.leftOnOpen?.left, notKept.length || at.jobs.notHad ? null : keptAs), jobFilesEarlierSaid(at.jobs.earlier), jobsNotFoundSaid(at.jobs.notFound)].filter(Boolean);
         // (and those the file had no room for: still in their jobs' folders, which stay)
         const raw = (store.getState().steps ?? []).some((s) => s.keepRaw !== false && at.jobs.steps.some((a) => a.step === s.id));
         const noRoom = jobFilesNoRoomSaid(at.jobs.noRoom, raw, said.length ? null : keptAs);

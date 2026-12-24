@@ -1556,7 +1556,10 @@ work.meno (zip)
   with `keep-old`). So is another workspace's file saved over with Save As,
   where that has something of one in it, or what it has is not known
   (`overHolds`) - or has a file of these steps' jobs that would be nowhere
-  once it is replaced (*A step's jobs*, below). Never over a copy
+  once it is replaced (*A step's jobs*, below). Either, where it could not
+  be looked in, is looked in once more as the new one is to be written
+  (`shut`; `saveTo`): let go by then, what it holds is known, and taken
+  from it. One of no bytes at all holds nothing. Never over a copy
   kept before, which may hold more: `aspirin.meno.bak`, else `aspirin.meno.1.bak`,
   `aspirin.meno.2.bak` and on. The same file under a second name where the
   file system has them (a hard link: everything it had with it, and
@@ -1819,6 +1822,16 @@ left out, with its size.
   file smaller: *Don't keep raw outputs* does. The folder of a job of which
   any file was not had stays where it is, until the user removes it (*Show
   files* opens it) or clears finished jobs' files in Settings.
+- **A job of which nothing can be kept.** A step names a job whose folder is
+  not on this computer - its files cleared in Settings before the workspace
+  was first saved, say - and no file has a record of it. There is nothing to
+  keep, and the first save that finds it so says it, by the names of the
+  steps that have the job: "Saved, but the files of 1 job of Optimise 2 are
+  not in the file: its folder was not found or could not be read." - one Meno
+  has no leave to look in is not told from one that is gone; of more than
+  three steps the first three are named, and how many more. The job's record then lists no files, so that
+  neither the saves after it nor the workspace opened again say it once
+  more; its folder there again, a save keeps the job as any other.
 - **The file a save replaces is asked what goes with it.** It alone knows
   what it has: this workspace's own record may say nothing of a file that a
   save before left out - an earlier Meno drops the entry - or of a whole
@@ -1844,7 +1857,10 @@ left out, with its size.
 - **A job of two steps.** A step run on what another was run on, alike in
   all, takes the other's job up again: the two have one job. Its raw outputs
   are left out only where both steps say *Don't keep raw outputs*, and are
-  counted to one that keeps them.
+  counted to one that keeps them. So the question a save asks (*Asked, and
+  said*; *A size warning*, below) names such steps together, as one of its
+  largest, and *Don't keep their raw outputs* is answered for each of them
+  (`stepsNamed`).
 - **A name Windows does not open as it is.** A program may name a file or a
   folder in a way Windows takes for another - it leaves out the dot or the
   space a name ends in, so that `run.out.` would be read as `run.out` - or
@@ -1903,7 +1919,9 @@ left out, with its size.
     or failed, the disk full or no leave to write - they are turned on again
     as they were, as if never asked (`leaveRawOut`): else the next save
     would leave them out unasked, though only the file had them. What was
-    done on the page meanwhile stays.
+    done on the page meanwhile stays, and no Undo or Redo of it comes to a
+    page with them off (`DocumentStore.trial`); where nothing was done, what
+    was there to redo before the save is there again.
   - **Kept again once there is room.** One left out that no job's folder has
     is looked for with every save where all a workspace's files are (below),
     the copy kept beside it among them: it is back in the file as soon as it
@@ -1923,11 +1941,11 @@ left out, with its size.
   (`src-tauri/src/keptjobs.rs`, `job_files_where`): the files the
   workspace was opened from or saved to this session, the file it is saved
   over as it is now - whoever wrote it, a copy of it put there from outside
-  too - a copy a save kept beside any of them (`aspirin.meno.bak`), the
-  copy Meno has of one opened (below), and its job's folder, or the one
-  *Show files* wrote it back out to (`jobs-kept/<id>/`: read whole first,
-  as the chemist may have changed it there) - beside the file a link of any
-  of them reaches, too. A
+  too - a copy a save kept beside any of them (`aspirin.meno.bak` and on,
+  the latest hundred of them), the copy Meno has of one opened (below), and
+  its job's folder, or the one *Show files* wrote it back out to
+  (`jobs-kept/<id>/`: read whole first, as the chemist may have changed it
+  there) - beside the file a link of any of them reaches, too. A
   save takes a file from a place Meno may read, or from a copy kept beside
   one or beside the file one reaches through links, and from nothing else:
   what the lookup may name, the write takes. Each is known by

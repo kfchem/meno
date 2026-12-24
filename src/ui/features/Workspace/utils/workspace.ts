@@ -252,9 +252,10 @@ function outputKept<M extends Pick<Molecule3D, "calc">>(m: M, kept: ReadonlySet<
  * workspace's too - has something of one of them in it, or a file of these
  * steps' jobs that will be nowhere once it is replaced (workflow/keptJobs
  * `goneOf`), or may have, what it holds not to be known (`overHolds`):
- * kept beside it then too.
+ * kept beside it then too; and whether either is said only for a file that
+ * could not be looked in (`shut`).
  */
-export type SavedFile = { bytes: Uint8Array; notKept: string[]; lastHolds: boolean; overHolds: boolean; appended: Appended[]; staged: string | null; pending: Piece[]; adds: number } & {
+export type SavedFile = { bytes: Uint8Array; notKept: string[]; lastHolds: boolean; overHolds: boolean; shut: boolean; appended: Appended[]; staged: string | null; pending: Piece[]; adds: number } & {
   /** What it keeps of its steps' jobs: all it was given, or - where the file has no room for all - what finds it (workflow/keptJobs `inRoom`). None where it was given none. */
   jobs?: JobsKept;
   /** How many files it would hold, and about how many bytes, with every file of its steps' jobs. */
@@ -335,7 +336,7 @@ export async function workspaceFile(state: Saved & { savedPath?: string | null }
   const places = savedPath && isWorkspaceFile(savedPath) ? [savedPath] : [];
   // (the steps' job files it has from nowhere: asked of too, so that the file last saved to is looked at where they alone are not carried)
   const lost = jobs?.lost ?? [];
-  const { found, holds } = (all.length || lost.length) && target ? await where(target, savedPath && isWorkspaceFile(savedPath) ? savedPath : null, places, all.map((w) => w.asked), whole, lost) : await NOWHERE("", null, [], all.map((w) => w.asked), whole);
+  const { found, holds, shut } = (all.length || lost.length) && target ? await where(target, savedPath && isWorkspaceFile(savedPath) ? savedPath : null, places, all.map((w) => w.asked), whole, lost) : await NOWHERE("", null, [], all.map((w) => w.asked), whole);
   const listed: KeptFile[] = [];
   const appended: Appended[] = [];
   const notKept: string[] = [];
@@ -402,7 +403,8 @@ export async function workspaceFile(state: Saved & { savedPath?: string | null }
     kept = { ...kept, noRoom: { ...kept.noRoom, going }, wasGone: kept.wasGone && target === savedPath };
   }
   // (whatever it could not carry - a file of its own, or of a step's job - the file it replaces kept where it may hold it still)
-  return { bytes, notKept, lastHolds: (notKept.length > 0 || lost.length > 0) && holds, overHolds: inIt.size > 0 || !!replaced?.holds || goes.length > 0, appended, staged, pending, adds, whole: asWhole, ...(kept ? { jobs: kept } : {}) };
+  const lastHolds = (notKept.length > 0 || lost.length > 0) && holds;
+  return { bytes, notKept, lastHolds, shut: (lastHolds && !!shut) || !!replaced?.shut, overHolds: inIt.size > 0 || !!replaced?.holds || goes.length > 0, appended, staged, pending, adds, whole: asWhole, ...(kept ? { jobs: kept } : {}) };
 }
 
 /** A PDF as Meno holds it (lib/pdf/reader), where it is what its SHA-256 says; one held damaged marked not had. */

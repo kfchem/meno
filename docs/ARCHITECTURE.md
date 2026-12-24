@@ -306,6 +306,14 @@ its own history (Ctrl+Z belongs to the active tab, not the whole app), edits
 sharing a `coalesceKey` inside a short window collapse into one step (a drag
 must not need one undo per frame), and the stack is capped.
 
+A choice taken for something that may yet not happen - raw outputs left out
+for a save that is then cancelled, or fails - is made with
+`trial(label, updater, without)`: one step like any other, and what takes it
+out of the history again wherever it is by then, as if it had never been.
+The steps made since stay, each state of theirs given without it, so that no
+Undo or Redo comes to a page with the choice still on; and where nothing was
+done since, what was there to redo before it is there again.
+
 On a Mac the app menu's Edit > Undo and Redo go the same way as the keys
 (`lib/doc/editMenu`, `src-tauri/src/editmenu.rs`): Tauri's own items undo only
 what the web view edits, so the two are Meno's. Choosing one tells the page,
@@ -343,8 +351,8 @@ A change set does its work at once. One whose `act` waits - returns a
 promise - is refused, by its type and as soon as it returns: what it edited
 after its wait would be told from no edit of the person's. What it made
 before stays one step, to drop. While a change set runs, nothing of the
-history may be gone back on (undo, redo, a drop, a take-back, a reset), so
-that none takes back a step it did not make. An edit a listener made as it
+history may be gone back on (undo, redo, a drop, a take-back, a trial, a
+reset), so that none takes back a step it did not make. An edit a listener made as it
 was told of one would be made within the change set too; no listener edits
 today.
 `subscribe` matches React's `useSyncExternalStore`; nothing in `lib/doc`

@@ -2086,7 +2086,9 @@ is not held to one.
   would have been taken up (*Job keys*).
 - **A saved workspace keeps its jobs' files**, raw outputs included,
   unless the step says *Don't keep raw outputs*; opened elsewhere, *Show
-  files* writes them back out (docs/FILE-IO.md, *A step's jobs*).
+  files* writes them back out (docs/FILE-IO.md, *A step's jobs*). A job
+  whose folder was cleared before any save kept its files has none to keep:
+  Save says so once, with the step's name.
 
 ## Licences
 
