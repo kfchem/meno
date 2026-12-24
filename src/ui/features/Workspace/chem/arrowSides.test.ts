@@ -591,6 +591,115 @@ describe("a salt drawn as two ions more than a bond apart, where the scheme turn
   });
 });
 
+/** A page with a charge on each ion, by its letter, on the atom written first. */
+const charged = (p: Page, charges: Record<string, number>): Page => ({ ...p, model: { ...p.model, atoms: p.model.atoms.map((a) => (a.id % 100 === 1 && charges[letter(a.id)] ? { ...a, charge: charges[letter(a.id)] } : a)) } });
+/** A page turned over, left to right (`x` -1) or top to bottom (`y` -1): each structure's middle, each arrow and each plus. */
+const turnedOver = <T extends [string, number, number][]>(structures: T, arrows: [number, number, number, number][], pluses: [number, number][], x: 1 | -1, y: 1 | -1) =>
+  drawn(structures.map(([of, sx, sy]) => [of, sx * x, sy * y]), arrows.map(([x0, y0, x1, y1]) => [x0 * x, y0 * y, x1 * x, y1 * y]), pluses.map(([px, py]) => [px * x, py * y]));
+const SIDES = ([1, -1] as const).flatMap((x) => ([1, -1] as const).map((y) => [x, y] as const));
+
+describe("a by-product drawn in two pieces after a plus, the scheme going down and then on along the row", () => {
+  it("is not left out of the first step in part, unsaid: both pieces are named", () => {
+    // (an amide from the acid chloride, the salt of its base as the amine and HCl; then the amide's reduction)
+    for (const [x, y] of SIDES) {
+      const p = turnedOver([[CHLORIDE, 1.7, 0], ["CCN", 6.3, 0], [AMIDE, 1.7, -9], ["CCN(CC)CC", 8.1, -9], ["Cl", 11.5, -9], ["CCNCc1ccccc1", 20.1, -9]], [[1.7, -2.5, 1.7, -6.5], [12.5, -9, 16.5, -9]], [[4.5, 0], [5.3, -9]], x, y);
+      expect([taken(p)[0], saidOf(p)[0].split(",").sort()], `${x}, ${y}`).toEqual(["A + B > C", ["either D", "either E"]]);
+    }
+  });
+});
+
+describe("two arrows into one group, one along the row and one from above, and a step on from it", () => {
+  it("both made the by-product that stands with the product", () => {
+    // (an ether made from the alcohol twice over, sodium iodide beside it; then the ester's hydrolysis)
+    const [ALCOHOL_ESTER, ETHER] = ["OCc1ccc(cc1)C(=O)OC", "COCc1ccc(cc1)C(=O)OC"];
+    for (const [x, y] of SIDES)
+      for (const plus of [true, false]) {
+        const p = turnedOver(
+          [[ALCOHOL_ESTER, 1.3, 0], ["CI", 5.1, 0], [ETHER, 13.3, 0], ["[Na]I", 17.6, 0], ["COCc1ccc(cc1)C(=O)O", 25.4, 0], [ALCOHOL_ESTER, 13.3, 11], ["CI", 17.1, 11]],
+          [[6.6, 0, 10.6, 0], [19.1, 0, 23.1, 0], [13.3, 7.5, 13.3, 3.5]],
+          plus ? [[3.6, 0], [16.1, 0], [15.6, 11]] : [],
+          x,
+          y,
+        );
+        expect([taken(p), saidOf(p)], `${x}, ${y}, ${plus}`).toEqual([["A + B > C + D", "C > E", "F + G > C + D"], ["", "", ""]]);
+      }
+  });
+
+  it("nor is what the next step takes in made by either, the arrow from above nearer it than the product", () => {
+    // (a biaryl acid made twice over, borane beside it for its reduction)
+    const [BROMO, BORONIC] = ["OC(=O)c1ccc(Br)cc1", "OB(O)c1ccccc1"];
+    for (const [x, y] of SIDES) {
+      const p = turnedOver(
+        [[BROMO, 0.9, 0], [BORONIC, 6, 0], ["OC(=O)c1ccc(cc1)c1ccccc1", 17.5, 0], ["B", 23.1, 0], ["OCc1ccc(cc1)c1ccccc1", 32.9, 0], [BROMO, 23.1, 9.1], [BORONIC, 28.2, 9.1]],
+        [[9.1, 0, 13.1, 0], [24.5, 0, 28.5, 0], [23.1, 5.4, 23.1, 1.4]],
+        [[3, 0], [21.8, 0], [25.2, 9.1]],
+        x,
+        y,
+      );
+      expect([taken(p), saidOf(p)], `${x}, ${y}`).toEqual([["A + B > C", "C + D > E", "F + G > C"], ["", "", ""]]);
+    }
+  });
+});
+
+describe("a salt written over an arrow as its ions, the counter-ion past the arrow's end", () => {
+  // (an azide made with sodium azide, then its reduction with a phosphine)
+  const [BROMIDE, AZIDE, PHOSPHINE, AMINE] = ["BrCc1ccccc1", "[N-]=[N+]=NCc1ccccc1", "c1ccc(cc1)P(c1ccccc1)c1ccccc1", "NCc1ccccc1"];
+  const row = (y: number): [string, number, number][] => [[BROMIDE, 1.7, y], ["[N-]=[N+]=[N-]", 5.3, y + 1], ["[Na+]", 8.7, y + 1], [AZIDE, 11.2, y], [PHOSPHINE, 17.5, y], [AMINE, 27.9, y]];
+
+  it("is of no arrow's side: neither the first's product nor the next step's starting material", () => {
+    for (const [x, y] of SIDES) {
+      const p = charged(turnedOver(row(0), [[4.5, 0, 8.5, 0], [21.1, 0, 25.1, 0]], [], x, y), { B: -1, C: 1 });
+      expect([taken(p), saidOf(p)], `${x}, ${y}`).toEqual([["A > D", "D + E > F"], ["", ""]]);
+    }
+  });
+
+  it("nor of the row above or below, the one drawn like the other", () => {
+    const p = charged(drawn([...row(0), ...row(-6)], [0, -6].flatMap((y): [number, number, number, number][] => [[4.5, y, 8.5, y], [21.1, y, 25.1, y]])), { B: -1, C: 1, H: -1, I: 1 });
+    expect([taken(p), saidOf(p)]).toEqual([["A > D", "D + E > F", "G > J", "J + K > L"], ["", "", "", ""]]);
+  });
+
+  it("two rows of a coupling six bonds apart, its reagent's ions over the arrow: the next step takes its own row's alone", () => {
+    const [CATION, ANION] = ["CN(C)C(On1nnc2cccnc12)=[N+](C)C", "F[P-](F)(F)(F)(F)F"];
+    const coupling = (x: number, y: number): [string, number, number][] => [["OC(=O)CNC(=O)OC(C)(C)C", x + 3, y], [AMINE, x + 9.8, y], [CATION, x + 12.8, y + 3.3], [ANION, x + 18.2, y + 3.3], ["CCN(C(C)C)C(C)C", x + 14.5, y - 2.5], ["O=C(NCc1ccccc1)CNC(=O)OC(C)(C)C", x + 21.4, y], ["OC(=O)C(F)(F)F", x + 28.6, y], ["NCC(=O)NCc1ccccc1", x + 38.4, y]];
+    for (const on of [0, 7]) {
+      const p = charged(drawn([...coupling(0, 0), ...coupling(on, -6)], [[0, 0], [on, -6]].flatMap(([x, y]): [number, number, number, number][] => [[x + 12.5, y, x + 16.5, y], [x + 30.8, y, x + 34.8, y]])), { C: 1, D: -1, K: 1, L: -1 });
+      expect([taken(p)[1], saidOf(p)[1], taken(p)[3], saidOf(p)[3]], `${on}`).toEqual(["F + G > H", "", "N + O > P", ""]);
+    }
+  });
+});
+
+describe("two rows of two steps four bonds apart, the second set in by three", () => {
+  // (a coupling, its product carried on: so near that the one row stands within reach of the other's arrows)
+  const [ACID_1, AMINE_1, PEPTIDE, BASE, FREED] = ["OC(=O)CNC(=O)OCC1c2ccccc2-c2ccccc12", "NCc1ccccc1", "O=C(NCc1ccccc1)CNC(=O)OCC1c2ccccc2-c2ccccc12", "C1CCNCC1", "NCC(=O)NCc1ccccc1"];
+
+  it("the next step takes its own row's product alone, and not the one above it", () => {
+    const row = (x: number, y: number): [string, number, number][] => [[ACID_1, x + 4, y], [AMINE_1, x + 12.3, y], [PEPTIDE, x + 25.1, y], [BASE, x + 32.7, y], [FREED, x + 43, y]];
+    const at = [[0, 0], [3, -4]];
+    const p = drawn(at.flatMap(([x, y]) => row(x, y)), at.flatMap(([x, y]): [number, number, number, number][] => [[x + 15.4, y, x + 19.4, y], [x + 35, y, x + 39, y]]), at.flatMap(([x, y]): [number, number][] => [[x + 9.3, y], [x + 30.6, y]]));
+    expect([taken(p)[1], taken(p)[3]]).toEqual(["C + D > E", "H + I > J"]);
+  });
+
+  it("a cation written over the lower row's arrow, without its counter-ion, is not the upper step's product", () => {
+    const row = (x: number, y: number): [string, number, number][] => [[ACID_1, x + 4, y], [AMINE_1, x + 11.8, y], ["CN(C)C(On1nnc2cccnc12)=[N+](C)C", x + 16.5, y + 3.3], ["CCN(C(C)C)C(C)C", x + 16.5, y - 2.5], [PEPTIDE, x + 23.6, y], [BASE, x + 30.9, y], [FREED, x + 40.4, y]];
+    const at = [[0, 0], [3, -4]];
+    const p = drawn(at.flatMap(([x, y]) => row(x, y)), at.flatMap(([x, y]): [number, number, number, number][] => [[x + 14.5, y, x + 18.5, y], [x + 32.8, y, x + 36.8, y]]), at.flatMap(([x, y]): [number, number][] => [[x + 9, y], [x + 29, y]]));
+    expect(taken(charged(p, { C: 1, J: 1 }))[0]).toBe("A + B > E");
+  });
+});
+
+describe("two salts in a row, each drawn as its ions, where the scheme turns a corner", () => {
+  it("each ion with its own salt, whichever other stands nearer: the next step's base is not made by the first", () => {
+    // (an amine freed as its hydrochloride, then sodium hydroxide for the next step)
+    for (const [x, y] of SIDES) {
+      const p = charged(
+        turnedOver([["CC(C)(C)OC(=O)NCc1ccccc1", 3.5, 0], ["Cl", 8.9, 0], ["[Cl-]", 0.2, -8.5], ["[NH3+]Cc1ccccc1", 5, -8.5], ["[OH-]", 8.8, -8.5], ["[Na+]", 11.6, -8.5], ["NCc1ccccc1", 19.3, -8.5], ["[Na+]", 23, -8.5], ["[Cl-]", 25.8, -8.5], ["O", 27.8, -8.5]], [[3.5, -2.5, 3.5, -6.5], [12.6, -8.5, 16.6, -8.5]], [], x, y),
+        { C: -1, D: 1, E: -1, F: 1, H: 1, I: -1 },
+      );
+      expect([taken(p), saidOf(p)], `${x}, ${y}`).toEqual([["A + B > C + D", "C + D + E + F > G + H + I + J"], ["", ""]]);
+    }
+  });
+});
+
 describe("two arrows out of one product, one on along the row and one turned", () => {
   // (the row: an ether's coupling, HBr beside its product for the next step; down from the product, a second arrow)
   const [PHENOL, BIARYL] = ["Oc1ccc(cc1)c1ccccc1", "COc1ccc(cc1)c1ccccc1"];
