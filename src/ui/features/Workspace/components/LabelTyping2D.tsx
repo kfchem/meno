@@ -13,7 +13,9 @@
  * atom as its bonds draw back - or from the atom's menu, *Edit label*, with
  * what it says. Enter keeps it, and so does the pointer leaving the atom
  * and its letters or a press elsewhere; Escape lets it go, the letters
- * drawing back into the atom as the label it had comes back. A click in it
+ * drawing back into the atom as the label it had comes back - and so does
+ * the undo that takes back the letter it was begun by. Typed past the
+ * canvas's edge, the view eases along with its caret (`useRoomToWrite`). A click in it
  * puts the caret, two select a word, a drag selects on. Kept, it is drawn
  * as written until the drawing's own label is drawn in its place
  * (`labelLeft`), then goes in a moment, the label under it coming through.
@@ -38,7 +40,7 @@ import { keyAfterKept, pageField, typedIntoField } from "./pageField";
 import { leaveWatch, pastLabel } from "../utils/labelLeave";
 import { WRITE_MS, writtenLetters } from "../utils/writtenLetters";
 import PageHtml from "./PageHtml";
-import { measured, usePressAmong, useWriting, writingMarks, type WritingDrawn } from "./writing";
+import { measured, usePressAmong, useRoomToWrite, useWriting, writingMarks, type WritingDrawn } from "./writing";
 
 type Pt = { x: number; y: number };
 
@@ -175,7 +177,7 @@ function Typing({ session }: { session: Session }) {
   const { camera, gl, size, invalidate } = useThree();
   const [, setTick] = useState(0);
   const [ed] = useState(() => {
-    const e = new LabelWords(store.getState().labelEdit.value);
+    const e = new LabelWords(store.getState().labelEdit.value, session.grow);
     // (as it is typed: its letters' case as they are meant - nh2 NH2 - or, so set, as typed)
     e.reading = (t) => (useAppSettings.getState().labels.smart ? liveLabel(t, labelReading) : t);
     e.read();
@@ -245,6 +247,9 @@ function Typing({ session }: { session: Session }) {
     measure: (t: string) => measured(font, t),
   };
 
+  // (typed past the canvas's edge: the view eased along - and back, let go)
+  const toWrite = useRoomToWrite(ed, typing, session.grow);
+
   /** Kept, or let go - once, while it is still this edit's to keep. */
   const finish = (keep: boolean, byEnter = false) => {
     if (done.current) return;
@@ -256,10 +261,14 @@ function Typing({ session }: { session: Session }) {
       const typed = ed.typed.trim();
       s.setLabelEditValue(useAppSettings.getState().labels.smart ? keptLabel(typed, labelReading) : typed);
       s.commitLabelEdit(typed, byEnter);
-    } else s.cancelLabelEdit();
+    } else {
+      toWrite.back();
+      s.cancelLabelEdit();
+    }
   };
   const finishing = useRef(finish);
   finishing.current = finish;
+  ed.onAllUndone = () => finishing.current(false);
   // (as it is typed: the edit's own, for what reads it meanwhile)
   useEffect(() => {
     const s = store.getState();
@@ -301,7 +310,13 @@ function Typing({ session }: { session: Session }) {
     // (begun on several atoms: the pointer moving does nothing to it - Enter keeps it, Escape lets it go, a press elsewhere keeps it)
     if (!typing || others.length) return;
     const L = NOMINAL_BOND_LENGTH;
-    const past = (c: { x: number; y: number }) => pastLabel(world.current(c.x, c.y), area.current.at, area.current.room, L);
+    // (the view eased along for what is typed: the pointer is still at the label where it was at it before - the hand has not moved)
+    const past = (c: { x: number; y: number }) => {
+      const q = world.current(c.x, c.y);
+      const slid = toWrite.slid();
+      const from = (p: Pt) => pastLabel(p, area.current.at, area.current.room, L);
+      return slid ? Math.min(from(q), from({ x: q.x - slid.x, y: q.y - slid.y })) : from(q);
+    };
     let cur = pointer.x != null && pointer.y != null ? { x: pointer.x, y: pointer.y } : null;
     // (from a key over the atom, there already; from its menu, once it comes to it)
     const watch = leaveWatch({ keep: () => finishing.current(true), L, armed: !!cur && past(cur) === 0 });
@@ -324,7 +339,7 @@ function Typing({ session }: { session: Session }) {
       window.removeEventListener("pointermove", onMove, true);
       canvas.removeEventListener("pointerleave", onOut);
     };
-  }, [typing, gl, others.length]);
+  }, [typing, gl, others.length, toWrite]);
   useFrame(() => watching.current?.frame());
 
   // seen as it begins - begun by a letter, growing out of the atom - until it goes: kept, in a moment; let go, drawing back into the atom

@@ -36,6 +36,9 @@ export type Grown = { ok: true; reading: GroupReading; edit: GrowEdit } | { ok: 
 /** Why a group put on a bond is refused, where it is not a ring. */
 export const ONLY_RINGS_FUSE = "only a ring is fused on a bond";
 
+/** Why a ring is refused where it would lie on an atom drawn wherever it went. */
+export const NO_PLACE = "there is no free place for it here";
+
 /** The name of the step to undo a ring typed makes (any other group's: ../document `GROUP_STEP`). */
 export const RING_STEP = "draw ring";
 
@@ -69,23 +72,25 @@ function elementGroup(r: Extract<Reading, { as: "element" }>): Exclude<Reading, 
 
 /**
  * The group read `r` grown `on` an atom or a bond of `drawing`: the edit, or why not. A ring on an atom, joined by a new bond where
- * there is room (./ringBySize `ringOnAtom`); on a bond, fused on it (`ringOnBond`); any other group on an atom, joined to it by a
+ * there is room (./ringBySize `ringOnAtom`); on a bond, fused on it (`ringOnBond`); refused where it would lie on an atom drawn
+ * wherever it went (`NO_PLACE`), for it is joined to nothing but what it is put on; any other group on an atom, joined to it by a
  * new single bond (store `joinGroup`), and on a bond refused (`ONLY_RINGS_FUSE`). Refused too where an atom drawn already that a new
  * bond goes to has no room for it (`joinRefused`: a carbon of four bonds, an O of two, a label for a group already bonded). None
  * where the atom - or the bond a ring goes on - is not drawn: nothing there to refuse, and nothing drawn.
  */
 export function grownBy(drawing: Model, on: GrowOn, r: Reading): Grown | null {
   const g = r.as === "element" ? elementGroup(r) : r;
-  if (g.as === "ring") {
-    const ring = "bond" in on ? ringOnBond(drawing, on.bond, g.size, on.pointer) : ringOnAtom(drawing, on.atom, g.size);
-    if (!ring) return null;
-    const why = joinRefused(drawing, ring);
-    return why ? { ok: false, why, reading: g } : { ok: true, reading: g, edit: { ring } };
-  }
-  if ("bond" in on) return { ok: false, why: ONLY_RINGS_FUSE, reading: g };
-  if (!drawing.atoms.some((a) => a.id === on.atom)) return null;
-  const why = joinRefused(drawing, { atoms: [{ x: 0, y: 0 }], bonds: [{ a: { id: on.atom }, b: { new: 0 } }] });
-  return why ? { ok: false, why, reading: g } : { ok: true, reading: g, edit: { atom: on.atom, group: g.group } };
+  const refused = (why: string): Grown => ({ ok: false, why, reading: g });
+  if ("bond" in on && g.as !== "ring") return refused(ONLY_RINGS_FUSE);
+  if ("bond" in on ? !drawing.bonds.some((b) => b.id === on.bond) : !drawing.atoms.some((a) => a.id === on.atom)) return null;
+  // (one new bond out of the atom, to an atom of its own: what anything joined to it takes)
+  const noRoom = "atom" in on ? joinRefused(drawing, { atoms: [{ x: 0, y: 0 }], bonds: [{ a: { id: on.atom }, b: { new: 0 } }] }) : null;
+  if (noRoom) return refused(noRoom);
+  if (g.as !== "ring") return "atom" in on ? { ok: true, reading: g, edit: { atom: on.atom, group: g.group } } : null;
+  const ring = "bond" in on ? ringOnBond(drawing, on.bond, g.size, on.pointer) : ringOnAtom(drawing, on.atom, g.size);
+  if (!ring) return refused(NO_PLACE);
+  const why = joinRefused(drawing, ring);
+  return why ? refused(why) : { ok: true, reading: g, edit: { ring } };
 }
 
 /**

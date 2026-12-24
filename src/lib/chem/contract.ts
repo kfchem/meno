@@ -48,7 +48,7 @@ import { GROUPS, abbreviationStructure, longestUnits, type Abbreviation } from "
 import type { CleanUpOptions } from "./cleanUpOptions";
 import type { GroupStructure } from "./ligands";
 import { kekuleOrders } from "./kekulize";
-import { implicitHydrogens } from "./molecule";
+import { hydrogenCounts, type Radical, type ValenceBond } from "./perception/hydrogens";
 import { readSmiles } from "./smiles";
 import type { Layout2D } from "../layout/engine";
 import { layoutMetrics } from "../layout/metrics";
@@ -57,27 +57,36 @@ import { isMetal, type LayoutInput } from "../layout/perceive";
 /** Under this share of a molecule's atoms, a named group on a heteroatom or a metal is written by name. */
 export const SHARE = 0.15;
 
-/** A structure as contraction reads it: its atoms - elements, or labels - and bonds, by index. */
+/** A structure as contraction reads it: its atoms - elements, or labels - each with the H it carries that are not drawn, and its bonds, by index. */
 export type ContractGraph = {
-  atoms: { el: string; charge?: number }[];
-  bonds: { a: number; b: number; order: number }[];
+  atoms: { el: string; charge?: number; hs: number }[];
+  bonds: ({ a: number; b: number } & ValenceBond)[];
 };
 
 /**
  * A structure's atoms and bonds, by index, as contraction reads them: a
  * haptic bond's star joined to each atom of its pi system, so that a ring
- * bound to a metal so is not taken for a group hanging free.
+ * bound to a metal so is not taken for a group hanging free; and each
+ * atom's H not drawn, those given (`hs`) or by the one count
+ * (./perception/hydrogens).
  */
 export function contractGraph(
-  atoms: readonly { el: string; charge?: number }[],
-  bonds: readonly { a1: number; a2: number; order?: number; endpoints?: readonly number[] }[],
+  atoms: readonly { el: string; charge?: number; hs?: number; radical?: Radical }[],
+  bonds: readonly ({ a1: number; a2: number; endpoints?: readonly number[] } & Partial<ValenceBond>)[],
 ): ContractGraph {
-  const out: ContractGraph = { atoms: atoms.map((a) => ({ el: a.el, charge: a.charge })), bonds: [] };
-  for (const b of bonds) {
-    out.bonds.push({ a: b.a1, b: b.a2, order: b.order ?? 1 });
-    for (const e of b.endpoints ?? []) out.bonds.push({ a: b.a2, b: e, order: 0 });
-  }
-  return out;
+  const drawn = bonds.map((b) => ({
+    a: b.a1,
+    b: b.a2,
+    order: b.order ?? 1,
+    ...(b.dative ? { dative: true } : {}),
+    ...(b.coordination ? { coordination: true } : {}),
+    ...(b.hydrogen ? { hydrogen: true } : {}),
+  }));
+  const hs = hydrogenCounts(atoms, drawn);
+  return {
+    atoms: atoms.map((a, i) => ({ el: a.el, charge: a.charge, hs: hs[i] })),
+    bonds: drawn.flatMap((d, k) => [d, ...(bonds[k].endpoints ?? []).map((e) => ({ a: d.b, b: e, order: 0 }))]),
+  };
 }
 
 /** A part to write as a label: these atoms, shown as one labelled `label` where `at` is. */
@@ -85,7 +94,7 @@ export type Contraction = { atoms: number[]; at: number; label: string };
 
 type Pattern = {
   group: Abbreviation;
-  atoms: { el: string; charge: number }[];
+  atoms: { el: string; charge: number; hs: number }[];
   bonds: { a: number; b: number; order: number }[];
   /** The atom it is attached by. */
   root: number;
@@ -141,7 +150,7 @@ function groupPatterns(): Pattern[] {
     );
     patterns.push({
       group,
-      atoms: keep.map((i) => ({ el: read.atoms[i].el, charge: read.atoms[i].charge ?? 0 })),
+      atoms: keep.map((i) => ({ el: read.atoms[i].el, charge: read.atoms[i].charge ?? 0, hs: read.hydrogens[i] })),
       bonds,
       root: at.get(rootBond.a1 === star ? rootBond.a2 : rootBond.a1)!,
       aromatic: aromaticBonds(keep.length, bonds),
@@ -150,7 +159,7 @@ function groupPatterns(): Pattern[] {
   return patterns;
 }
 
-/** The graph made ready to look in: neighbours, bond orders - aromatic as one - and heavy atoms. */
+/** The graph made ready to look in: neighbours, bond orders - aromatic as one - heavy atoms, and the H on each atom, drawn or not. */
 function prepared(g: ContractGraph) {
   const n = g.atoms.length;
   const next: number[][] = Array.from({ length: n }, () => []);
@@ -162,10 +171,22 @@ function prepared(g: ContractGraph) {
   const order = new Map(g.bonds.map((b) => [key(b.a, b.b), aromatic.has(key(b.a, b.b)) ? 0 : b.order]));
   const isH = (a: number) => g.atoms[a].el === "H";
   const heavy = (a: number) => next[a].filter((v) => !isH(v));
-  return { n, next, order, isH, heavy };
+  const hydrogens = hydrogensWithDrawn(g);
+  return { n, next, order, isH, heavy, hydrogens };
 }
 
 type Prepared = ReturnType<typeof prepared>;
+
+/** How many H each atom of `g` has, whatever its element: those drawn on it and those it carries that are not. */
+function hydrogensWithDrawn(g: ContractGraph): number[] {
+  const hs = g.atoms.map((a) => a.hs);
+  for (const b of g.bonds) {
+    if (b.hydrogen || b.order === 0) continue;
+    if (g.atoms[b.b].el === "H") hs[b.a]++;
+    if (g.atoms[b.a].el === "H") hs[b.b]++;
+  }
+  return hs;
+}
 
 /**
  * The atoms beyond `c` from `p` - all of them, H too - or null where the
@@ -201,7 +222,7 @@ function ringAtoms(g: ContractGraph, P: Prepared): Set<number> {
   return out;
 }
 
-/** Whether the heavy atoms `side`, attached by `c`, are exactly the group `pat`. */
+/** Whether the heavy atoms `side`, attached by `c`, are exactly the group `pat`, the H on each as many as the group's. */
 function matches(g: ContractGraph, P: Prepared, side: number[], c: number, pat: Pattern): boolean {
   const heavySide = side.filter((a) => !P.isH(a));
   if (heavySide.length !== pat.atoms.length) return false;
@@ -216,7 +237,7 @@ function matches(g: ContractGraph, P: Prepared, side: number[], c: number, pat: 
   const used = new Set<number>();
   const fits = (u: number, v: number) => {
     const a = g.atoms[v];
-    if (a.el !== pat.atoms[u].el || (a.charge ?? 0) !== pat.atoms[u].charge) return false;
+    if (a.el !== pat.atoms[u].el || (a.charge ?? 0) !== pat.atoms[u].charge || P.hydrogens[v] !== pat.atoms[u].hs) return false;
     // as many heavy neighbours as the group's atom has - the root one more, its bond out
     const deg = P.heavy(v).filter((w) => inSide.has(w)).length;
     if (deg !== patNext[u].length || P.heavy(v).length !== deg + (u === pat.root ? 1 : 0)) return false;
@@ -301,12 +322,8 @@ function formulas(g: ContractGraph, P: Prepared): Found[] {
       const els = ends.map((t) => g.atoms[t].el);
       let label: string | null = null;
       if (els.every((x) => HALOGENS.includes(x)) && !(g.atoms[c].charge ?? 0)) {
-        // its H, drawn or not, after it; then the halogens, the most first
-        const heavyOrders = P.heavy(c).reduce((t, v) => t + (P.order.get(key(c, v)) || 1), 0);
-        const toMetals = P.heavy(c).reduce((t, v) => t + (isMetal(g.atoms[v].el) ? P.order.get(key(c, v)) || 1 : 0), 0);
-        // (an H drawn takes its place among the bonds, so it is not counted again: CHCl2 with its H drawn is CHCl2)
-        const drawnH = P.next[c].filter(P.isH).length;
-        const hs = implicitHydrogens(el, heavyOrders + drawnH, 0, undefined, toMetals) + drawnH;
+        // its H, drawn or not, after it (CHCl2 with its H drawn is CHCl2); then the halogens, the most first
+        const hs = P.hydrogens[c];
         const counts = HALOGENS.map((x) => [x, els.filter((y) => y === x).length] as const)
           .filter(([, n]) => n > 0)
           .sort((u, v) => v[1] - u[1]);
@@ -315,12 +332,11 @@ function formulas(g: ContractGraph, P: Prepared): Found[] {
         label = "NO2";
       }
       if (!label) continue;
-      // (read as the same atoms)
-      const read = abbreviationStructure(label);
-      const heavyOf = (xs: string[]) => xs.filter((x) => x !== "H" && x !== "*").sort().join();
-      if (!read || read.attach.length !== 1 || heavyOf(read.atoms.map((a) => a.el)) !== heavyOf([el, ...els])) continue;
       const atoms = beyond(P, p, c);
       if (!atoms) continue;
+      // (read as the same atoms, each with the same H: N(OH)2 is no NO2)
+      const read = abbreviationStructure(label);
+      if (!read || read.attach.length !== 1 || shapeOfStructure(read, bondOut(g, c, p)) !== shapeOf(g, atoms)) continue;
       out.push({ group: { label, smiles: "", name: label }, p, c, atoms, heavy: 1 + ends.length });
     }
   }
@@ -471,15 +487,16 @@ export function wholeIon(g: ContractGraph, keep: ReadonlySet<number> = new Set()
   const label = `${el}${lig}${n - 1}${charge > 0 ? "+" : "-"}`;
   const read = abbreviationStructure(label);
   if (!read || read.attach.length) return null;
-  // (the same atoms, charges and bonds: the centre's element and charge, and each atom on it with its charge and its bond's order)
-  const said = (atoms: readonly { el: string; charge?: number }[], bonds: readonly (readonly [number, number, number])[]) => {
-    const heavy = atoms.flatMap((a, i) => (a.el === "H" ? [] : [i]));
-    const middle = heavy.find((i) => atoms[i].el === el);
-    const on = bonds.flatMap(([a, b, o]) => (a === middle ? [`${atoms[b].el}${atoms[b].charge ?? 0}:${o}`] : b === middle ? [`${atoms[a].el}${atoms[a].charge ?? 0}:${o}`] : []));
-    return middle == null ? "" : `${heavy.length} ${atoms[middle].charge ?? 0} ${on.sort().join(" ")}`;
+  // (the same atoms, charges, H and bonds: the centre's element, charge and H, and each atom on it with its own and its bond's order)
+  const said = (x: ContractGraph) => {
+    const hs = hydrogensWithDrawn(x);
+    const heavy = x.atoms.flatMap((a, i) => (a.el === "H" ? [] : [i]));
+    const middle = heavy.find((i) => x.atoms[i].el === el);
+    const one = (i: number) => `${x.atoms[i].el}${x.atoms[i].charge ?? 0}H${hs[i]}`;
+    const on = x.bonds.flatMap((b) => (b.order > 0 && (b.a === middle || b.b === middle) ? [`${one(b.a === middle ? b.b : b.a)}:${b.order}`] : []));
+    return middle == null ? "" : `${heavy.length} ${one(middle)} ${on.sort().join(" ")}`;
   };
-  const drawn = said(g.atoms, bonds.map((b) => [b.a, b.b, b.order] as const));
-  if (said(read.atoms, read.bonds.map((b) => [b.a1, b.a2, b.order] as const)) !== drawn) return null;
+  if (said(contractGraph(read.atoms, read.bonds)) !== said(g)) return null;
   return { atoms: g.atoms.map((_, i) => i), at: centre, label };
 }
 
@@ -558,7 +575,10 @@ function crowdedContractions(g: ContractGraph, keep: ReadonlySet<number>, alread
  * The groups chosen, as contractions: each on its own, or - where they are
  * all on one heteroatom that hangs by one bond and is in no ring - that
  * atom and they in one label, where Meno reads that label as the same atoms
- * (OTBS, NHBoc, PPh3, PCy2) and `keep` does not hold the atom.
+ * (OTBS, NHBoc, PPh3, PCy2) and `keep` does not hold the atom nor an H drawn
+ * on it (a D). The H the label takes away are the H it says: an atom's drawn
+ * H, an aluminium's as a silicon's, are written in it (AlHiBu), or the atom
+ * stays drawn; so does one whose H is bonded to another atom besides.
  */
 function merged(g: ContractGraph, P: Prepared, chosen: Found[], keep: ReadonlySet<number>): Contraction[] {
   const byParent = new Map<number, Found[]>();
@@ -570,16 +590,11 @@ function merged(g: ContractGraph, P: Prepared, chosen: Found[], keep: ReadonlySe
     const labels = new Set(fs.map((f) => f.group.label));
     const inRing = others.length === 1 && beyond(P, others[0], p) == null;
     const own = ELEMENT.test(atom.el) && atom.el !== "C" && !isMetal(atom.el) && !(atom.charge ?? 0);
-    if (own && !keep.has(p) && others.length === 1 && labels.size === 1 && !inRing) {
-      // its H, drawn or not: what its bonds to heavy atoms leave of its valence
-      const orderTo = (v: number) => g.bonds.find((b) => key(b.a, b.b) === key(p, v))?.order ?? 1;
-      const heavyOrders = P.heavy(p).reduce((s, v) => s + orderTo(v), 0);
-      const drawnH = P.next[p].filter((v) => P.isH(v));
-      // (its bonds to metals apart: a phosphine on a metal is PPh3, no P-H - the core's count)
-      const toMetals = P.heavy(p).reduce((s, v) => s + (isMetal(g.atoms[v].el) ? orderTo(v) : 0), 0);
-      const hs = implicitHydrogens(atom.el, heavyOrders, 0, undefined, toMetals);
+    const drawnH = P.next[p].filter((v) => P.isH(v));
+    const ownH = drawnH.every((h) => !keep.has(h) && P.next[h].length === 1);
+    if (own && ownH && !keep.has(p) && others.length === 1 && labels.size === 1 && !inRing) {
       const atoms = [p, ...drawnH, ...fs.flatMap((f) => f.atoms)];
-      const label = atomWithGroups(atom.el, hs, fs[0].group.label, fs.length, shapeOf(g, atoms));
+      const label = atomWithGroups(atom.el, P.hydrogens[p], fs[0].group.label, fs.length, shapeOf(g, atoms), bondOut(g, p, others[0]));
       if (label) {
         out.push({ atoms, at: p, label });
         continue;
@@ -601,8 +616,9 @@ function merged(g: ContractGraph, P: Prepared, chosen: Found[], keep: ReadonlySe
  * NHSu - as IUPAC sets a branch apart (Brecher 2008, GR-2.3.5), no label
  * reading as an element's symbol (GR-2.2), the group furthest from the
  * bond (GR-2.3.7). Drawn at a left end, the units turned round: (t-Bu)3P.
+ * `out`, the bond it hangs by (`bondOut`).
  */
-export function atomWithGroups(el: string, hs: number, name: string, count: number, replaced: string): string | null {
+export function atomWithGroups(el: string, hs: number, name: string, count: number, replaced: string, out: BondOut = SINGLE): string | null {
   const head = `${el}${hs ? `H${hs > 1 ? hs : ""}` : ""}`;
   const times = count > 1 ? String(count) : "";
   for (const label of [`${head}${name}${times}`, `${head}(${name})${times}`]) {
@@ -610,15 +626,29 @@ export function atomWithGroups(el: string, hs: number, name: string, count: numb
     const meant = [...longestUnits(head), ...longestUnits(label.slice(head.length))];
     if (units.length !== meant.length || units.some((u, i) => u !== meant[i])) continue;
     const read = abbreviationStructure(label);
-    if (read && shapeOfStructure(read) === replaced) return label;
+    if (read && shapeOfStructure(read, out) === replaced) return label;
   }
   return null;
 }
 
+/** The bond a part hangs by, as the H of the atom it is attached by are counted: the element it goes to, the bond, and whether that atom is the bond's first. */
+type BondOut = { to: string; bond: ValenceBond; first: boolean };
+
+/** A single bond to a carbon. */
+const SINGLE: BondOut = { to: "C", bond: { order: 1 }, first: true };
+
+/** The bond of `g` from its atom `a` to `to` (`BondOut`). */
+function bondOut(g: ContractGraph, a: number, to: number): BondOut {
+  const bond = g.bonds.find((b) => key(b.a, b.b) === key(a, to))!;
+  return { to: g.atoms[to].el, bond, first: bond.a === a };
+}
+
 /**
- * The heavy atoms and the bonds between them, as one text alike for alike
- * structures however numbered: each atom's element, and then, round by
- * round, its neighbours' - what a label must be read back as.
+ * The heavy atoms, each with how many H it has, and the bonds between them,
+ * as one text alike for alike structures however numbered: each atom's
+ * element and H, and then, round by round, its neighbours' - what a label
+ * must be read back as. The H of every element, so that no label is
+ * written that loses or adds one.
  */
 function shape(els: readonly string[], bonds: readonly (readonly [number, number])[]): string {
   const next: number[][] = els.map(() => []);
@@ -631,20 +661,31 @@ function shape(els: readonly string[], bonds: readonly (readonly [number, number
   return [...names].sort().join(" ");
 }
 
-/** The shape (`shape`) of `atoms` of `g`, their H left out. */
+/** The shape (`shape`) of `atoms` of `g`, the H on each counted, drawn or not. */
 export function shapeOf(g: ContractGraph, atoms: readonly number[]): string {
+  const hs = hydrogensWithDrawn(g);
   const heavy = atoms.filter((a) => g.atoms[a].el !== "H");
   const at = new Map(heavy.map((a, i) => [a, i]));
   const bonds = g.bonds.flatMap((b) => (at.has(b.a) && at.has(b.b) && b.order > 0 ? [[at.get(b.a)!, at.get(b.b)!] as const] : []));
-  return shape(heavy.map((a) => g.atoms[a].el), bonds);
+  return shape(heavy.map((a) => `${g.atoms[a].el}${hs[a]}`), bonds);
 }
 
-/** The shape (`shape`) of a label's structure, its H and stars left out. */
-export function shapeOfStructure(s: GroupStructure): string {
+/**
+ * The shape (`shape`) of a label's structure, its stars left out, the H on each atom counted as the drawing's are once the label is
+ * drawn out on the bond it hangs by (`out`): by the atom it is attached by, or its first (document `expandAbbreviation`).
+ */
+export function shapeOfStructure(s: GroupStructure, out: BondOut = SINGLE): string {
+  const [head, end] = [s.attach[0] ?? 0, s.atoms.length];
+  const hs = hydrogensWithDrawn(
+    contractGraph(
+      [...s.atoms.map(({ el, charge, hs }) => ({ el, charge, hs })), { el: out.to }],
+      [...s.bonds, { ...out.bond, ...(out.first ? { a1: head, a2: end } : { a1: end, a2: head }) }],
+    ),
+  );
   const heavy = s.atoms.flatMap((a, i) => (a.el !== "H" && a.el !== "*" ? [i] : []));
   const at = new Map(heavy.map((a, i) => [a, i]));
   const bonds = s.bonds.flatMap((b) => (at.has(b.a1) && at.has(b.a2) ? [[at.get(b.a1)!, at.get(b.a2)!] as const] : []));
-  return shape(heavy.map((a) => s.atoms[a].el), bonds);
+  return shape(heavy.map((a) => `${s.atoms[a].el}${hs[a]}`), bonds);
 }
 
 /**

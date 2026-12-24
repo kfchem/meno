@@ -46,3 +46,18 @@ export function typedIntoQuickAdd(
   if (e.isComposing || e.key === "Process" || e.keyCode === 229) return { focus: true };
   return e.key.length === 1 && e.key.trim() ? { seed: e.key } : null;
 }
+
+const openings = new WeakMap<object, number>();
+let opened = 0;
+
+/**
+ * Which opening of Quick Add `asked` is (the store's `quickAdd`, a new one at each asking): what Quick Add on the page
+ * goes by. One asked for again where the last still fades is then a new one, its field empty and the keys its own -
+ * not the last one brought back with what was typed in it, as going by the place alone did.
+ */
+export function openingOf(asked: object): number {
+  const known = openings.get(asked);
+  if (known !== undefined) return known;
+  openings.set(asked, ++opened);
+  return opened;
+}

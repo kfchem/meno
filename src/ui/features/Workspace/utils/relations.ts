@@ -5,12 +5,38 @@
  */
 import { linksFromGroups } from "../../../../lib/chem/linkSgroups";
 import { endsTaken, relationAtoms, relationsCopied, relationsSettled, type LinkHead, type Relation, type RelationShape } from "../../../../lib/chem/relation";
+import { hydrogenWritten, type WrittenH } from "../../../../lib/chem/labelHydrogen";
 import { refText, type Ref, type RefPage } from "../../../../lib/chem/reference";
 import type { PushBend } from "../../../../lib/chem/pushArrow";
+import { undrawnHydrogens } from "../../../../lib/layout/drawingOf";
+import { isElementSymbol } from "../../../../lib/roles/molblock";
+import type { Numbers } from "../../../../utils/renumbered";
 import type { WorkspaceDocument } from "../document";
 import type { Model } from "../store/types";
 
 const pages = new WeakMap<object, RefPage>();
+
+/**
+ * The H an atom's label writes: a group's, as its label is read (lib/chem/labelHydrogen); an element's, where it carries an H the
+ * drawing does not draw (lib/layout/drawingOf `undrawnHydrogens`) - whether or not the style shows it. Counted on the atom and its
+ * bonds alone, which are all it depends on: asked at each step of a drag, on a page of any size.
+ */
+function writtenH(model: Pick<Model, "atoms" | "bonds">): NonNullable<RefPage["writtenH"]> {
+  const asked = new Map<number, WrittenH | null>();
+  const of = (id: number): WrittenH | null => {
+    const atom = model.atoms.find((a) => a.id === id);
+    if (!atom) return null;
+    if (atom.abbrev || !isElementSymbol(atom.el)) return hydrogenWritten(atom.el);
+    const bonds = model.bonds.filter((b) => b.a === id || b.b === id);
+    const near = new Set([id, ...bonds.flatMap((b) => [b.a, b.b])]);
+    return undrawnHydrogens({ atoms: model.atoms.filter((a) => near.has(a.id)), bonds }).get(id) ? { on: atom.el, bonded: true } : null;
+  };
+  return (id) => {
+    let h = asked.get(id);
+    if (h === undefined) asked.set(id, (h = of(id)));
+    return h;
+  };
+}
 
 /**
  * A drawing as references are read on it (lib/chem/reference `RefPage`): its atoms and bonds as they are, once per drawing. Its
@@ -19,7 +45,7 @@ const pages = new WeakMap<object, RefPage>();
 export function refPageOf(model: Pick<Model, "atoms" | "bonds">): RefPage {
   let page = pages.get(model);
   if (!page) {
-    page = { atoms: model.atoms, bonds: model.bonds, structures: [] };
+    page = { atoms: model.atoms, bonds: model.bonds, structures: [], writtenH: writtenH(model) };
     pages.set(model, page);
   }
   return page;
@@ -35,6 +61,22 @@ export function relationsOn(doc: WorkspaceDocument, before: Pick<WorkspaceDocume
   if (!relations?.length || (doc.model === before.model && !merged)) return doc;
   const kept = relationsSettled(relations, refPageOf(before.model), refPageOf(doc.model), merged);
   return kept === relations ? doc : { ...doc, relations: kept };
+}
+
+/**
+ * `doc` with each arrow between atoms that ends on an H written in a label gone with that H, or on it where the edit that made `doc`
+ * of `before` drew it out (lib/chem/reference `referencesSettled`): OH made O by its C=O, retyped Cl, given a negative charge, or
+ * bonded on. Any edit's - so asked of each - and of the arrows `before` had, as they were: one that came with the edit, a file opened
+ * over the page, is on the atoms that came with it. As it was where none changed.
+ */
+export function writtenHsSettled(doc: WorkspaceDocument, before: Pick<WorkspaceDocument, "model" | "relations">): WorkspaceDocument {
+  if (doc.model === before.model || !doc.relations?.length) return doc;
+  const onHs = doc.relations.filter((r) => r.ends.some((e) => "atom" in e && e.h) && before.relations?.includes(r));
+  if (!onHs.length) return doc;
+  const settled = relationsSettled(onHs, refPageOf(before.model), refPageOf(doc.model));
+  if (settled === onHs) return doc;
+  const now = new Map(settled.map((r) => [r.id, r]));
+  return { ...doc, relations: doc.relations.flatMap((r) => (onHs.includes(r) ? (now.get(r.id) ?? []) : r)) };
 }
 
 /**
@@ -55,20 +97,19 @@ export function relationsOpened(relations: readonly Relation[] | undefined, mode
 }
 
 /**
- * The relations a drawing added to the page brings, on its atoms' and bonds' new ids (`atomIds`, `bondIds`: each id it came with, to
- * the page's), numbered on from the page's own - those whose every end came with it (lib/chem/relation `relationsCopied`). Where one
+ * The relations a drawing added to the page brings, on its atoms' and bonds' new ids (`to`: each id it came with, to
+ * the page's - utils/renumbered), numbered on from the page's own - those whose every end came with it (lib/chem/relation `relationsCopied`). Where one
  * of its bonds had an atom's id - one counter gives both, so none should - an end on that bond is not carried, never tied to the atom.
  */
 export function relationsAdded(
   doc: Pick<WorkspaceDocument, "relations" | "nextRelationId">,
   relations: readonly Relation[] | undefined,
-  atomIds: ReadonlyMap<number, number>,
-  bondIds: ReadonlyMap<number, number>,
+  to: Numbers,
 ): Partial<Pick<WorkspaceDocument, "relations" | "nextRelationId">> {
   if (!relations?.length) return {};
-  const copied = new Map(atomIds);
+  const copied = new Map(to.atoms);
   const twice = new Set<number>();
-  for (const [was, now] of bondIds) {
+  for (const [was, now] of to.bonds) {
     if (copied.has(was)) twice.add(was);
     else copied.set(was, now);
   }
@@ -214,13 +255,13 @@ export function removePush(doc: WorkspaceDocument, id: number): WorkspaceDocumen
 
 /**
  * Of `relations`, those a copy of the atoms `atoms` carries: each whose every atom is among them, and each bond it names one of the
- * drawing's (`model`).
+ * drawing's (`model`). An orbital free on the page is on none of them, and goes where it is itself selected.
  */
 export function relationsWithin(relations: readonly Relation[] | undefined, model: Pick<Model, "atoms" | "bonds">, atoms: ReadonlySet<number>): Relation[] {
   if (!relations?.length) return [];
   const page = refPageOf(model);
   return relations.filter((r) => {
-    const on = relationAtoms(r, page);
+    const on = r.ends.length ? relationAtoms(r, page) : null;
     return !!on && on.every((id) => atoms.has(id));
   });
 }

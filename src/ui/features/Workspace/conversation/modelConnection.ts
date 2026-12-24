@@ -88,7 +88,8 @@ export function replyOf(raw: unknown): ModelReply {
 
 /** What a connection is made of, Meno's own unless a test gives its own. */
 export type ModelSteps = {
-  ask: (request: ConsentRequest) => Promise<boolean>;
+  /** Whether it may, asked of the person where it is not allowed yet; `signal`: the message stopped, the question goes. */
+  ask: (request: ConsentRequest, signal: AbortSignal) => Promise<boolean>;
   allowed: (purpose: string) => boolean;
   worker: (p: PythonPlugin) => Promise<PluginWorker>;
   running: (plugin: string) => boolean;
@@ -99,39 +100,60 @@ export type ModelSteps = {
 /** The plugin's options for the role, as the person set them in Settings, Conversations. */
 const rememberedOptions = (p: PythonPlugin): OptionValues => valuesOf(p.roleOptions[MODEL_ROLE] ?? [], useAppSettings.getState().options[roleOptionsRole(MODEL_ROLE)]);
 
+/** What `wait` comes to - or, stopped before it has, a failure at once, saying `why`. */
+function unlessStopped<T>(wait: Promise<T>, signal: AbortSignal, why: () => string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    signal.addEventListener("abort", () => reject(new Error(why())), { once: true });
+    wait.then((got) => (signal.aborted ? undefined : resolve(got)), reject);
+  });
+}
+
 /**
  * A conversation's connection through `p`: each request asked of its
  * worker as `converse` - the person asked first, the first time, whether it
- * may go to its hosts; a no sends nothing.
+ * may go to its hosts; a no sends nothing. Nor does a request stopped
+ * before it went out: while the person is asked, or the worker starts.
  */
 export function modelConnection(p: PythonPlugin, steps: ModelSteps = MENO_STEPS): Connection {
   const hosts = p.roleHosts?.[MODEL_ROLE] ?? [];
-  // (a request of this connection's under way: its worker, to stop where Stop is asked - none, nothing to stop)
-  let asking = false;
+  // (how the request of this connection's under way is stopped: given up, before it goes out; after, its worker stopped - none, nothing to stop)
+  let stopIt: ((why: string) => void) | null = null;
+  const ready = async (signal: AbortSignal): Promise<PluginWorker | null> => {
+    const purpose = modelPurpose(p.id, hosts);
+    const before = steps.allowed(purpose);
+    if (!(await steps.ask(consentOf(p), signal))) throw new Error(`Nothing was sent: sending to ${listSaid(hosts)} was not allowed.`);
+    // (its worker started before it was allowed went out nowhere: started again, now it may - the backend begins its task as it starts)
+    if (!before && steps.running(p.id)) await steps.stop(p.id, `${p.name} was started again: it may now talk to ${listSaid(hosts)}`);
+    return signal.aborted ? null : steps.worker(p);
+  };
   return {
     id: p.id,
     to: hosts.join(", "),
     // (its model given a picture as a picture, where its plugin says so: then it is offered look)
     ...(p.rolePictures?.includes(MODEL_ROLE) ? { pictures: true } : {}),
-    async send(request: ModelRequest, heard?: (text: string) => void): Promise<ModelReply> {
-      const purpose = modelPurpose(p.id, hosts);
-      const before = steps.allowed(purpose);
-      if (!(await steps.ask(consentOf(p)))) throw new Error(`Nothing was sent: sending to ${listSaid(hosts)} was not allowed.`);
-      // (its worker started before it was allowed went out nowhere: started again, now it may - the backend begins its task as it starts)
-      if (!before && steps.running(p.id)) await steps.stop(p.id, `${p.name} was started again: it may now talk to ${listSaid(hosts)}`);
-      const worker = await steps.worker(p);
-      // (`stream`: its words may be sent as they come, each part a line of its own - docs/PLUGINS.md, *converse*)
-      asking = true;
+    async send(request: ModelRequest, heard?: (text: string) => void, went?: () => void): Promise<ModelReply> {
+      const end = new AbortController();
+      let stopped = "";
+      stopIt = (why) => {
+        stopped = why;
+        end.abort();
+      };
       try {
+        const worker = await unlessStopped(ready(end.signal), end.signal, () => stopped);
+        if (!worker || end.signal.aborted) throw new Error(stopped);
+        stopIt = (why) => void steps.stop(p.id, why);
+        went?.();
+        // (`stream`: its words may be sent as they come, each part a line of its own - docs/PLUGINS.md, *converse*)
         const raw = await worker.chem.request("converse", { told: request.told, said: request.said, tools: request.tools, options: steps.options(p), stream: true }, REPLY_MS, heard);
         return replyOf(raw);
       } finally {
-        asking = false;
+        stopIt = null;
       }
     },
-    // (a reply ended where it is: its worker stopped - its request failing at once - and started afresh for the next)
+    // (a request not gone out yet is given up at once: its question goes, a worker starting is left to start, for the next. A reply is
+    //  ended where it is: its worker stopped - its request failing at once - and started afresh for the next)
     stop(why: string) {
-      if (asking) void steps.stop(p.id, why);
+      stopIt?.(why);
     },
   };
 }

@@ -33,6 +33,7 @@ import { ARROW_LENGTH_BONDS } from "../lib/chem/reactionScheme";
 import { ELEMENTS } from "../lib/chem/elements";
 import { pushAll } from "../lib/chem/lists";
 import * as ownMath from "../lib/ownMath";
+import { editorRenumbered } from "./renumbered";
 
 /** An atom as the editor holds it: its chemistry (lib/chem/molecule), and where it is. */
 export type EditorAtom = AtomChem & {
@@ -203,48 +204,12 @@ export function buildEditorModelFromRXN(text: string, place: (mols: ParsedMol[])
       // Align each cluster's centroid to baselineY (do not use bbox center)
       const offsetY = sitOn != null ? sitOn - box.minY : baselineY - c.centroid.y;
       if (plus && i > 0) pluses.push({ x: cursorX - hGap / 2, y: baselineY });
-      const base = idCounter;
-      // (by id: an abbreviation's atoms are gone from among them)
-      const ids = new Map<number, number>();
-      for (const a of c.model.atoms) ids.set(a.id, idCounter++);
-      const groups = new Map<number, number>();
-      const groupId = (g: number) => {
-        if (!groups.has(g)) groups.set(g, idCounter++);
-        return groups.get(g)!;
-      };
-      for (const a of c.model.atoms) {
-        placedAtoms.push({
-          ...a,
-          id: ids.get(a.id)!,
-          x: a.x + offsetX,
-          y: a.y + offsetY,
-          ...(a.sgroups
-            ? {
-                sgroups: a.sgroups.map((g) => ({
-                  ...g,
-                  id: groupId(g.id),
-                  ...(g.parent != null ? { parent: groupId(g.parent) } : {}),
-                })),
-              }
-            : {}),
-        });
-      }
-      for (const b of c.model.bonds) {
-        placedBonds.push({
-          ...b,
-          id: idCounter++,
-          a: ids.get(b.a)!,
-          b: ids.get(b.b)!,
-          ...(b.narrow != null ? { narrow: ids.get(b.narrow)! } : {}),
-          ...(b.endpoints ? { endpoints: b.endpoints.map((e) => ids.get(e)!).filter((e) => e != null) } : {}),
-        });
-      }
-      if (targetArr) {
-        for (let k = base; k < idCounter; k++) {
-          const pa = placedAtoms.find((p) => p.id === k);
-          if (pa) targetArr.push(pa);
-        }
-      }
+      const { model, next } = editorRenumbered(c.model, idCounter);
+      idCounter = next;
+      const atoms = model.atoms.map((a) => ({ ...a, x: a.x + offsetX, y: a.y + offsetY }));
+      pushAll(placedAtoms, atoms);
+      pushAll(placedBonds, model.bonds);
+      if (targetArr) pushAll(targetArr, atoms);
       cursorX += width + hGap;
     }
   };

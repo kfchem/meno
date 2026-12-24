@@ -2,7 +2,6 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type * as THREE from "three";
 import { useEditor, useEditorStore } from "../store";
-import { MOV_PX } from "../constants";
 import { pageAt } from "../utils/page";
 import { ArrowDownIcon, ArrowUpIcon, ChatBubbleLeftRightIcon, CloudArrowUpIcon, ComputerDesktopIcon } from "@heroicons/react/24/outline";
 import { DURATION } from "../../../theme/motion";
@@ -23,7 +22,6 @@ import { discardedSaid, runsAgainSaid } from "./changesSaid";
 import { addPageIcon } from "../pageGl/icons";
 import { askFieldShown, tabOf, useOutside, type Outside } from "./outside";
 import { FRAME_CURSOR, LEVEL, lookShaped, tabSaidAt, tabSaidOf, type FrameTab, type TabSaid } from "../pageGl/frameParts";
-import { holdCursor, type CursorName } from "../../../theme/cursors";
 import { FADE_MS, fading, presenceAt, presentAt, type Present } from "../pageGl/presence";
 import type { PagePointer } from "../pageGl/PageHits";
 import type { Rect, Region, Side } from "../pageGl/hits";
@@ -32,6 +30,7 @@ import type { PageText } from "../pageGl/texts";
 import type { Conversation, Said } from "./types";
 import { conversationTabs } from "./tabs";
 import { clickConversation, pressCard, pressTab } from "./cardPress";
+import { followPress, type Followed } from "./followPress";
 import { guidedAlone } from "../utils/guiding";
 
 addPageIcon(SCROLL_ICONS.earlier, (size) => <ArrowUpIcon width={size} height={size} strokeWidth={1.5} />);
@@ -251,34 +250,8 @@ export default function ConversationFrames() {
   };
   /** Where a point of the screen is on the page. */
   const toWorld = (cx: number, cy: number) => pageOf({ clientX: cx, clientY: cy });
-  /**
-   * A press followed till its button comes up: each move told where the pointer is on the page, and the move itself; at the end, whether
-   * it moved past a click's reach. `held`: Meno's pointer kept over the whole page till then (theme/cursors) - or till the press is lost.
-   * `lost`: told if the press is lost - the window left, the pointer taken away - before then.
-   */
-  const follow = (start: PagePointer, move: (at: { x: number; y: number }, e: PointerEvent) => void, end: (moved: boolean) => void, held?: CursorName, lost?: () => void) => {
-    const from = start.screen;
-    let moved = false;
-    const letCursorGo = held ? holdCursor(held) : null;
-    const onMove = (e: PointerEvent) => {
-      if (!moved && Math.hypot(e.clientX - from.x, e.clientY - from.y) < MOV_PX) return;
-      moved = true;
-      move(pageOf(e), e);
-    };
-    const onLost = () => lost?.();
-    const onUp = () => {
-      letCursorGo?.();
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onLost);
-      window.removeEventListener("blur", onLost);
-      end(moved);
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onLost);
-    window.addEventListener("blur", onLost);
-  };
+  /** A press followed till its button comes up, or till it is lost (./followPress). */
+  const follow = (start: PagePointer, on: Followed) => followPress(start.screen, pageOf, on);
 
   return (
     <>
@@ -324,20 +297,22 @@ export default function ConversationFrames() {
               const from = at.shown;
               const y0 = e.page.y;
               dragging.current = { id: c.id, offset: from };
-              follow(
-                e,
-                (p) => {
+              // (let go, or lost: kept where it has come to)
+              const kept = () => {
+                const done = dragging.current;
+                dragging.current = null;
+                if (done) scrollTo(c.id, done.offset);
+                redraw((n) => n + 1);
+              };
+              follow(e, {
+                move: (p) => {
                   const now = nowOf.current.get(c.id);
                   if (now) dragging.current = { id: c.id, offset: offsetByThumb(now.trackPx, now.height, now.view, from, (y0 - p.y) / PAGE_PX) };
                   redraw((n) => n + 1);
                 },
-                () => {
-                  const done = dragging.current;
-                  dragging.current = null;
-                  if (done) scrollTo(c.id, done.offset);
-                  redraw((n) => n + 1);
-                },
-              );
+                end: kept,
+                lost: kept,
+              });
             }
           },
         }}
@@ -371,16 +346,14 @@ export default function ConversationFrames() {
             if (pressTab(store, toWorld, c.id, e.event as PointerEvent, () => store.getState().readConversation(c.id))) return;
             const gesture = `${performance.now()}`;
             const guide = guidedAlone(store, toWorld, e.screen, { conversation: c.id }, (by, was) => store.getState().moveConversation(c.id, by.x - was.x, by.y - was.y, gesture));
-            follow(
-              e,
-              (_at, ev) => guide.move(ev),
-              (moved) => {
+            follow(e, {
+              move: (_at, ev) => guide.move(ev),
+              end: (moved) => {
                 guide.end();
                 if (!moved) clickConversation(store, c.id, () => store.getState().readConversation(c.id));
               },
-              undefined,
-              guide.end,
-            );
+              lost: guide.end,
+            });
           },
           // (an edge or a corner: its frame sized - what it sees is what then lies inside it)
           edgeDown: (key, side: Side, e) => {
@@ -388,9 +361,8 @@ export default function ConversationFrames() {
             if (!c) return;
             const was = { x0: c.x0, y0: c.y0, x1: c.x1, y1: c.y1 };
             const gesture = `${performance.now()}`;
-            follow(
-              e,
-              (p) => {
+            follow(e, {
+              move: (p) => {
                 const dx = p.x - e.page.x;
                 const dy = p.y - e.page.y;
                 const f = { ...was };
@@ -400,9 +372,9 @@ export default function ConversationFrames() {
                 if (side.includes("s")) f.y0 = Math.min(was.y0 + dy, was.y1 - LEAST.h);
                 store.getState().resizeConversation(c.id, f, gesture);
               },
-              () => {},
-              FRAME_CURSOR[side],
-            );
+              end: () => {},
+              held: FRAME_CURSOR[side],
+            });
           },
           hover: (key, on) => {
             const c = byKey(key);
