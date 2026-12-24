@@ -62,6 +62,7 @@ import { extensionOf, SD_CAPTION, SD_CHARGE, SD_ENERGY, SD_IMAGINARY, SD_MULTIPL
 import { pluginById } from "../../../lib/calc/catalog";
 import { readerClient } from "../../../lib/calc/workers";
 import { writtenAtoms, writtenOf } from "./utils/written";
+import { writtenTogether } from "./utils/superposition3d";
 import { writePdb } from "../../../lib/chem/pdb";
 import { writeXyz, xyzComment } from "../../../lib/chem/xyzWriter";
 import { firstFreeBeside, takenBeside, withEnding } from "../../../lib/io/beside";
@@ -628,12 +629,11 @@ export function pdbFileText(molecules: readonly Carried3D[], options: OptionValu
   const framesOf = (m: Carried3D) => 1 + (m.frames ?? []).filter((f) => f.length === 3 * m.atoms.length).length;
   const count = options.frames === "all" ? greatest(molecules.map(framesOf)) : 1;
   const placed = molecules.length > 1;
-  const models = Array.from({ length: count }, (_, i) =>
-    molecules.map((m) => {
-      const frame = options.frames === "all" && i < framesOf(m) ? i : m.frame;
-      return { atoms: writtenAtoms(m, frame, placed, style3d), bonds: bondsAt(m, frame) };
-    }),
-  );
+  const models = Array.from({ length: count }, (_, i) => {
+    const frames = molecules.map((m) => (options.frames === "all" && i < framesOf(m) ? i : m.frame));
+    // (superposed structures on each other in each model, as the page has them in each frame)
+    return writtenTogether(molecules, frames).map((m, k) => ({ atoms: writtenAtoms(m, frames[k], placed, style3d), bonds: bondsAt(m, frames[k]) }));
+  });
   return writePdb(models);
 }
 
@@ -1226,7 +1226,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         if (writer.by !== "meno") {
           const plugin = pluginById(writer.by);
           if (!plugin) throw new Error(`${writer.name} is written by a plugin Meno does not know of.`);
-          const chosen = carriedOf(state).filter((_, i) => molecules.includes(state.molecules3d[i].id));
+          const chosen = carriedOf(state, molecules);
           if (!chosen.length) throw new Error(`There is no molecule in 3D to write as ${writer.name}.`);
           // (a plugin's writer is given the molecule with its charge and spin: a skeleton, which has none, is not given it - lib/chem/skeleton)
           const skeletons = chosen.filter(isSkeleton).length;

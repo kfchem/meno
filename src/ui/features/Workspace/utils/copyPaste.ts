@@ -50,6 +50,7 @@ import { failureKindOf, WORDS_MOST, type Failure } from "../workflow/failures";
 import { convergedIn, type Converged } from "../workflow/converged";
 import { anyLeftOut, leftOut, noting, readEach } from "./readNotes";
 import { superposedRead, superpositionsRead } from "./superposedRead";
+import { writtenTogether } from "./superposition3d";
 import { tiedAmong } from "./tiedCaptions";
 import { mapNumbersWritten } from "./mapNumbersWritten";
 import { LABEL_SIDES, type LabelSide } from "../../../../lib/layout/names";
@@ -196,7 +197,8 @@ export function clipItems(part: Drawn): ClipItem[] {
     // (a skeleton - its hydrogens not there - written as one: its atoms' valences set, so that no reader adds any)
     // (each with the bonds the frame it shows has, and each ring bound to a metal through all its atoms as a file holds one - lib/chem/molWriter)
     // (in each one's own order, each mapped atom's number in the frame it shows in the mapping column: utils/mapNumbersWritten)
-    const written = ms.map((m) => {
+    // (superposed structures on each other, however large they are shown)
+    const written = writtenTogether(ms).map((m) => {
       const seen = mapNumbersWritten(asSeen(m, m.turn, m.frame, placed), m, m.frame);
       const atoms = isSkeleton(m) ? seen.map((a) => ({ ...a, noImplicitH: true })) : seen;
       return withRingStars(atoms, bondsAt(m, m.frame), m.centres ?? []);

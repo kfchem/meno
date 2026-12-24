@@ -18,7 +18,7 @@ import { CHAIN_COLOURS } from "./ribbon";
 import { apart, carried, fitted, fixesTurn, type Point, type RigidMove } from "../../../../lib/chem/rigidFit";
 import { APART, heldNow, type Superposed, type Superposition } from "../../../../lib/chem/superpose";
 import type { Differing } from "../../../../lib/chem/pairedUnits";
-import type { Molecule3D, Superposed3D, SuperposedFit, Turn3D } from "../store/types";
+import type { Carried3D, Molecule3D, Superposed3D, SuperposedFit, Turn3D } from "../store/types";
 
 /**
  * The colours superposed structures are told apart by, in the order they are given: the chains' (./ribbon `CHAIN_COLOURS`), those first
@@ -65,10 +65,11 @@ const turnOfQ = ([w, x, y, z]: Q): Turn3D => [x, y, z, w];
 
 // --- the coordinates of a frame --------------------------------------------------
 
+/** Its frames after its own geometry: each that holds every atom. */
+const wholeFrames = (m: Pick<Laid, "atoms" | "frames">): number[][] => (m.frames ?? []).filter((f) => f.length === 3 * m.atoms.length);
 /** Which of a molecule's frames is shown, as it is drawn (./molecule3d `solidOf`): its own geometry first, then each frame that holds every atom. */
 function framed(m: Pick<Laid, "atoms" | "frames">, frame: number | undefined): { at: number; xyz: readonly number[] | null } {
-  const n = m.atoms.length;
-  const whole = (m.frames ?? []).filter((f) => f.length === 3 * n);
+  const whole = wholeFrames(m);
   const at = Math.min(Math.max(0, Math.round(frame ?? 0)), whole.length);
   return { at, xyz: at === 0 ? null : whole[at - 1] };
 }
@@ -253,6 +254,47 @@ export function placedOnFirst(laid: readonly Laid[], frames: Readonly<Record<num
   );
 }
 
+/**
+ * Where the structures of the superpositions among `molecules`, as a copy carries them, stand and how they are turned, by their places in
+ * the list, each in the frame `frames` gives for it. `trueSize`: as far from the first as they are at their true size, however large they
+ * are shown - for a writer, which is given their atoms at true size.
+ */
+export function placesAmong(molecules: readonly Carried3D[], frames: readonly (number | undefined)[], trueSize = false): Map<number, PlacedShown> {
+  const shown = Object.fromEntries(frames.map((f, i) => [i, f ?? 0]));
+  const places = new Map<number, PlacedShown>();
+  for (const [first, ...others] of superpositionsIn(molecules.map((m, id) => ({ ...m, id }))).values())
+    for (const [i, place] of placedOnFirst([trueSize ? { ...first, magnified: undefined } : first, ...others], shown, first.turn)) places.set(i, place);
+  return places;
+}
+
+/** Molecules as they are written in one set of coordinates, in the frames `frames` gives, else those they show: superposed structures on each other there as on the page, however large they are shown. The others as they are. */
+export function writtenTogether(molecules: readonly Carried3D[], frames: readonly (number | undefined)[] = molecules.map((m) => m.frame)): readonly Carried3D[] {
+  const places = placesAmong(molecules, frames, true);
+  return places.size ? molecules.map((m, i) => (places.has(i) ? { ...m, ...places.get(i)! } : m)) : molecules;
+}
+
+/**
+ * A structure's frames as a film goes through them, each its atoms' places in its own coordinates. One laid by its pairs is laid anew at
+ * every moment, so that how its file turns one frame against another is not seen; and each is given turned as the one shown is, by those
+ * pairs' atoms: halfway between two turned apart, the atoms would be drawn in towards their middle.
+ */
+export function framesThrough(m: Carried3D): number[][] {
+  const frames = [m.atoms.flatMap((a) => [a.x, a.y, a.z]), ...wholeFrames(m)];
+  const fit = m.superposed?.fit;
+  const by = (xyz: readonly number[]) => fit!.pairs.map(([i]) => pointIn(m, xyz, i));
+  const as = fit && by(frames[framed(m, m.frame).at]);
+  if (!as || !fixesTurn(as)) return frames;
+  return frames.map((xyz) => {
+    const from = by(xyz);
+    if (!fixesTurn(from)) return xyz;
+    const move = fitted(from, as);
+    return m.atoms.flatMap((_, i) => {
+      const p = carried(move, pointIn(m, xyz, i));
+      return [p.x, p.y, p.z];
+    });
+  });
+}
+
 /** How the first of a superposition is turned where another of it (`n`) is turned to `turn`. */
 export function firstTurnedBy(moves: ReadonlyMap<number, RigidMove>, first: number, n: number, turn: Turn3D | undefined): Turn3D {
   return turnOfQ(unit(turnedBy(turnedBy(quaternionOf(turn), back(moves.get(n)!.q)), moves.get(first)!.q)));
@@ -284,28 +326,40 @@ function atomsWent(was: Molecule3D["atoms"], now: Molecule3D["atoms"]): ((i: num
   return (i) => at.get(key(was[i]));
 }
 
-/** A fit after an edit of the atoms of either structure: each pair by its atoms' places now, those with an atom gone left out - and none, where they no longer fix a turn, or it was made by the sequences of chains, whose residues are no longer those counted. */
+/** The orders of the bonds between a molecule's heavy atoms, all told: the same wherever the double bonds of one compound are drawn. Null, where they are not known. */
+const ordersIn = (m: Molecule3D): number | null =>
+  m.bondOrders === "unknown" || m.unknownOrders?.length ? null : m.bonds.reduce((s, b) => s + (m.atoms[b.a1].el === "H" || m.atoms[b.a2].el === "H" ? 0 : b.order), 0);
+
+/** A fit after an edit of either structure: each pair by its atoms' places now, those with an atom gone left out - and none, where they no longer fix a turn, or it was made by the sequences of chains, whose residues are no longer those counted. */
 function fitAfter(fit: SuperposedFit, was: [Molecule3D, Molecule3D], now: [Molecule3D, Molecule3D]): SuperposedFit | null {
-  if (was[0].atoms === now[0].atoms && was[1].atoms === now[1].atoms) return fit;
+  if (was.every((m, k) => m.atoms === now[k].atoms && m.bonds === now[k].bonds && m.frames === now[k].frames)) return fit;
   const [a, b] = [atomsWent(was[0].atoms, now[0].atoms), atomsWent(was[1].atoms, now[1].atoms)];
   const moved = [0, 1].some((k) => was[k].atoms.length !== now[k].atoms.length || was[k].atoms.some((x, i) => !alikeAt(x, now[k].atoms[i])));
-  const { mirror, ...kept } = fit;
-  const base = moved || !mirror ? kept : { ...kept, mirror };
-  if (!a && !b) return moved && mirror ? base : fit;
+  const { mirror: had, basis, ...kept } = fit;
+  // (the frames they are mirror images in, by where those are among the frames now; one of them gone, or its atoms moved: not said)
+  const at = (k: 0 | 1) => {
+    const { xyz } = framed(was[k], had![k]);
+    return xyz ? (wholeFrames(now[k]) as (readonly number[])[]).indexOf(xyz) + 1 || null : 0;
+  };
+  const [p, q] = had && !moved ? [at(0), at(1)] : [null, null];
+  const mirror: SuperposedFit["mirror"] = p !== null && q !== null ? [p, q] : undefined;
+  // (an atom gone from one of them, or come to it, or a bond of another order set: no longer the same structure twice)
+  const heavy = (m: Molecule3D) => m.atoms.filter((x) => x.el !== "H").length;
+  const [one, other] = now.map(ordersIn);
+  const reordered = one !== null && other !== null && one !== other && now.some((m, k) => m.bonds !== was[k].bonds && ordersIn(m) !== ordersIn(was[k]));
   const after = (pairs: readonly [number, number][]) =>
     pairs.flatMap(([i, j]): [number, number][] => {
-      const [p, q] = [a ? a(i) : i, b ? b(j) : j];
-      return p === undefined || q === undefined ? [] : [[p, q]];
+      const [x, y] = [a ? a(i) : i, b ? b(j) : j];
+      return x === undefined || y === undefined ? [] : [[x, y]];
     });
-  const [pairs, rest] = [after(fit.pairs), after(fit.rest ?? [])];
+  const [pairs, rest] = a || b ? [after(fit.pairs), after(fit.rest ?? [])] : [fit.pairs, fit.rest ?? []];
   const lost = pairs.length < fit.pairs.length;
   if (fit.basis === "sequence" && pairs.length + rest.length < fit.pairs.length + (fit.rest?.length ?? 0)) return null;
   if (lost && !(fixesTurn(pairs.map(([i]) => now[0].atoms[i])) && fixesTurn(pairs.map(([, j]) => now[1].atoms[j])))) return null;
-  const { rest: _rest, ...others } = base;
-  // (an atom gone from one of them, or come to it: no longer the same structure twice)
-  const heavy = (m: Molecule3D) => m.atoms.filter((x) => x.el !== "H").length;
-  const unlike = lost || [0, 1].some((k) => heavy(was[k]) !== heavy(now[k]));
-  return { ...others, pairs, ...(rest.length ? { rest } : {}), ...(unlike && (fit.basis === "same" || fit.basis === "skeleton") ? { basis: "shared" as const } : {}) };
+  const unlike = lost || reordered || [0, 1].some((k) => heavy(was[k]) !== heavy(now[k]));
+  const { rest: _rest, ...others } = kept;
+  const next: SuperposedFit = { ...others, basis: unlike && (basis === "same" || basis === "skeleton") ? "shared" : basis, pairs, ...(rest.length ? { rest } : {}), ...(mirror ? { mirror } : {}) };
+  return !a && !b && next.basis === basis && String(mirror) === String(had) ? fit : next;
 }
 
 /** A molecule in no superposition: standing where `at` says, as high above the page as any. */
@@ -375,6 +429,29 @@ export function movedAsOne(molecules: readonly Molecule3D[], moves: ReadonlyMap<
     }
   }
   return out;
+}
+
+// --- a part of the page taken ----------------------------------------------------------
+
+/**
+ * A page's molecules where only those of `ids` are taken along - copied, written, rendered: a structure laid on one that is not among
+ * them holds the move it is seen by instead, as where that one is deleted, so that those taken are superposed still, as they lie. All of
+ * them, in their order.
+ */
+export function takenAlong<M extends Laid>(molecules: readonly M[], ids: readonly number[], frames: Readonly<Record<number, number>>): readonly M[] {
+  const held = new Map<number, Superposed3D>();
+  for (const laid of superpositionsIn(molecules).values()) {
+    const along = laid.filter((m) => ids.includes(m.id));
+    const without = along.filter(({ superposed: s }) => s!.fit && !along.some((m) => m.superposed!.n === s!.fit!.onto));
+    // (one alone is a molecule by itself wherever it comes)
+    if (along.length < 2 || !without.length) continue;
+    const moves = movesOf(laid, frames);
+    for (const m of without) {
+      const { fit: _fit, ...rest } = m.superposed!;
+      held.set(m.id, { ...rest, move: moves.get(rest.n)! });
+    }
+  }
+  return held.size ? molecules.map((m) => (held.has(m.id) ? { ...m, superposed: held.get(m.id) } : m)) : molecules;
 }
 
 // --- superposing and separating -------------------------------------------------------

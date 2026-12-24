@@ -121,7 +121,14 @@ down -Z (3.4). Built by `render/renderScene.ts`:
 - **Superposed structures** (docs/WORKSPACE.md, *Superposition*): each
   where and as it stands, in its own colour. Told apart by paleness, the
   others' materials are their colours mixed with white by as much as the
-  canvas shows them paler: solid, not see-through.
+  canvas shows them paler: solid, not see-through. A film through their
+  frames lays them on the first anew at each moment, by the pairs they are
+  laid by, in the atoms' places at that moment: the one laid has a turn
+  and a place of its own at each, as in a film that turns them about the
+  first - and so has one of a single frame, where the first goes through
+  several. How a file turns one frame of the one laid against another is
+  taken away first, since halfway between two such frames its atoms would
+  be drawn in towards their middle.
 - **Lines on its balls**, where its look draws them (`ballLines`): great
   circles about the molecule's own axes - x and y, or all three - each a
   thin ring (`lib/scene/shapes.ts` `unitRing`) lying on its ball, as wide

@@ -15,6 +15,7 @@ import { tieRenumbered } from "./tiedCaptions";
 import { numberTextOff } from "./atomNumbers";
 import { readConversations, savedSaid } from "../conversation/saved";
 import { carriedDrawing, hiddenInStacks } from "./stacks";
+import { takenAlong } from "./superposition3d";
 import { acceptStyleChoice } from "../../../../lib/chem/styleFields";
 import { fillsAmong } from "./rings";
 import { styleOf, type StyleChoice } from "../../../../lib/chem/style";
@@ -96,7 +97,9 @@ type Saved = Pick<
 /**
  * The canvas's molecules in 3D as a file carries them: each turned, and
  * showing the frame, as it is - and a calculation's promise it is showing
- * (a surface, a motion), given, as what it came to (lib/calc/asks).
+ * (a surface, a motion), given, as what it came to (lib/calc/asks). `only`:
+ * those of them alone, by their ids, superposed ones still as they lie
+ * (./superposition3d `takenAlong`).
  */
 const NO_STACKS: Record<number, number> = {};
 
@@ -104,10 +107,11 @@ const NO_STACKS: Record<number, number> = {};
 export const cutShort = (made: Carried3D["made"]): Carried3D["made"] =>
   made && { ...made, how: made.how.map((r) => (r.label === "Rounds" && r.text.endsWith(": searching on") ? { ...r, text: `${r.text.slice(0, -": searching on".length).replace(/ so far$/, "")}: cut short while it searched` } : r)) };
 
-export function carriedOf(state: Pick<Saved, "molecules3d" | "turns3d" | "frames3d"> & Partial<Pick<Saved, "lists3d" | "stacksShown" | "growing3d">>): Carried3D[] {
+export function carriedOf(state: Pick<Saved, "molecules3d" | "turns3d" | "frames3d"> & Partial<Pick<Saved, "lists3d" | "stacksShown" | "growing3d">>, only?: readonly number[]): Carried3D[] {
   // (and, of a stack, the one it shows: utils/stacks)
   const hidden = hiddenInStacks(state.molecules3d, state.stacksShown ?? NO_STACKS);
-  return state.molecules3d.map(({ id, ...m }) => {
+  const molecules = only ? takenAlong(state.molecules3d, only, state.frames3d).filter((m) => only.includes(m.id)) : state.molecules3d;
+  return molecules.map(({ id, ...m }) => {
     const open = state.lists3d?.[id];
     return {
       ...m,
@@ -136,7 +140,8 @@ export function workspaceText(given: Saved, kept: ReadonlySet<string> = new Set(
   const notKept = new Set(unkept.flatMap((m) => m.molecules));
   // (each structure whole, its bonds with it: a structure is its atoms bonded together, so none of its bonds goes to an atom kept)
   const atomsNotKept = new Set(unkept.flatMap((m) => m.structures.flat()));
-  const kept3d = notKept.size ? { ...given, molecules3d: given.molecules3d.filter((m) => !notKept.has(m.id)) } : given;
+  const written3d = given.molecules3d.filter((m) => !notKept.has(m.id)).map((m) => m.id);
+  const kept3d = notKept.size ? { ...given, molecules3d: takenAlong(given.molecules3d, written3d, given.frames3d).filter((m) => !notKept.has(m.id)) } : given;
   const without = <M extends Pick<Drawn, "atoms" | "bonds">>(m: M): M => ({ ...m, atoms: m.atoms.filter((a) => !atomsNotKept.has(a.id)), bonds: m.bonds.filter((b) => !atomsNotKept.has(b.a)) });
   const state = atomsNotKept.size ? { ...kept3d, model: without(given.model), ...(given.fullModel ? { fullModel: without(given.fullModel) } : {}) } : kept3d;
   const moleculeAt = new Map(state.molecules3d.map((m, i) => [m.id, i]));

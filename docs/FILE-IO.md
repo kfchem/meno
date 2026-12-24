@@ -1626,7 +1626,8 @@ opens: it is converted to the form this build saves as it is read, once.
   in a circle, there is no superposition, each molecule stands by itself
   where the file has it, and the workspace says that a superposition was
   left out. One structure copied without the others is that molecule by
-  itself, and nothing is said.
+  itself, and nothing is said; two or more copied without the one they
+  are laid on are written with their moves in place of the pairs.
 
   A record's aromatic circles (`aromaticRings`, by the ring's atoms, as its
   fills are) are such a field too: a copy or a picture made before a record
@@ -2346,6 +2347,8 @@ As step 7 was built - decided with the maintainer on 2026-10-06:
   turned and placed as it is seen, its ångströms kept - as a plugin's
   writer is given them (utils/written `writtenAtoms`; *Which molecule*,
   below), not each where its file had it, on top of one another.
+  Superposed structures are written on each other, in every model
+  (docs/WORKSPACE.md, *Superposition*).
 
 As step 7's writer was built - decided with the maintainer on
 2026-10-06:

@@ -2894,11 +2894,18 @@ below).
   nearest the first, over nothing on the page, turned as it is seen. *Superpose* again lays them anew. Each is
   one step to undo.
 - **Copied and saved.** Copied and pasted, all of them are superposed; one
-  alone is a molecule by itself. A picture and a film show them as the
-  page does. Copied as structures for another program, each is written
-  with its move applied, so that they are superposed there too. A
-  workspace file keeps each one's own coordinates and its move
-  (docs/FILE-IO.md).
+  alone is a molecule by itself. Some of them, without the one they are
+  laid on, are superposed still, as they lie, by the moves they are seen
+  by: without an RMSD, as where that one is deleted. A picture and a film
+  show them as the page does; in a film through their frames they are laid
+  anew at each moment, by where their atoms are then (docs/RENDER.md).
+  Written in one set of coordinates - copied as structures for another
+  program, a PDB file, what a plugin's writer is given - each has its move
+  applied, so that they are superposed there too: the atoms are written at
+  their true size, and so are their distances from the first, however
+  large they are shown (`utils/superposition3d.ts` `writtenTogether`); and
+  so in each model of a PDB file of every frame. A workspace file keeps
+  each one's own coordinates and its move (docs/FILE-IO.md).
 - **Not yet.** Atoms chosen in each of them as what to lay them by, and
   chains whose residues are paired by their shapes where their sequences
   do not align them.

@@ -2544,7 +2544,7 @@ function WorkspaceContent({
             beside={exporting.beside}
             known={(ids) => {
               const state = store.getState();
-              const chosen = carriedOf(state).filter((_, i) => ids.includes(state.molecules3d[i].id));
+              const chosen = carriedOf(state, ids);
               return chosen.length ? knownOfMolecules(chosen, style3dOf(store.getState())) : {};
             }}
             skeletons={(ids) => {

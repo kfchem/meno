@@ -411,7 +411,7 @@ const solids = new WeakMap<object, WeakMap<Style3D, WeakMap<object, { frames: un
 const NOTHING_CHOSEN = {};
 
 /** Each atom's place in a frame, about the frame's centre, in world units. */
-function placesOf(xyz: ArrayLike<number>, n: number): Float32Array {
+export function placesOf(xyz: ArrayLike<number>, n: number): Float32Array {
   let cx = 0, cy = 0, cz = 0;
   for (let i = 0; i < n; i++) {
     cx += xyz[3 * i];
