@@ -775,7 +775,7 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
     if (gone.has(a.id)) return [];
     const p = to.get(a.id);
     if (!p) return [a];
-    if (p.x === a.x && p.y === a.y && p.z === a.z && !!p.stereoCentre === !!a.stereoCentre && !a.chargeAt && !a.stereoAt && p.reads === a.reads && !p.arrangementOpen && !p.configurationOpen) return [a];
+    if (p.x === a.x && p.y === a.y && p.z === a.z && p.stereoCentre === a.stereoCentre && !a.chargeAt && !a.stereoAt && p.reads === a.reads && !p.arrangementOpen && !p.configurationOpen) return [a];
     changed = true;
     const { z: _z, stereoCentre: _c, chargeAt: _q, stereoAt: _s, reads: _r, ...rest } = a;
     return [
@@ -784,7 +784,7 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
         x: p.x,
         y: p.y,
         ...(p.z != null ? { z: p.z } : {}),
-        ...(p.stereoCentre ? { stereoCentre: true } : {}),
+        ...(p.stereoCentre != null ? { stereoCentre: p.stereoCentre } : {}),
         ...(p.reads ? { reads: p.reads } : {}),
       },
     ];

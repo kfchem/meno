@@ -346,7 +346,7 @@ async function partCleaned(model: Model, piece: Model, chosen: readonly number[]
     const was = byId.get(a.id);
     if (i == null || !r.moved.some((b) => b.includes(i)) || was?.z == null) return a;
     // (a branch carried keeps its depth - turned over its bond, the other way)
-    return { ...a, z: flipped.has(i) ? -was.z : was.z, ...(was.stereoCentre ? { stereoCentre: true } : {}) };
+    return { ...a, z: flipped.has(i) ? -was.z : was.z, ...(was.stereoCentre != null ? { stereoCentre: was.stereoCentre } : {}) };
   };
   return {
     ...change,

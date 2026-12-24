@@ -83,6 +83,10 @@ export type Atom = EditorAtom & {
   /**
    * A stereocentre whose configuration the perspective drawing itself shows,
    * with no wedge: it is read from where its bonds point (lib/layout/drawn).
+   * False where a group was drawn at it by hand at a place that shows none
+   * (projections/shownByPlace): it is open, with the page's mark, till a
+   * wedge says it, its group is put at a place that does, or Clean-up draws
+   * the structure anew.
    */
   stereoCentre?: boolean;
   /**

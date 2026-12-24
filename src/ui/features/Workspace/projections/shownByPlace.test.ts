@@ -68,6 +68,16 @@ const changed = (before: Model, after: Model) => {
 };
 /** The atoms said to show their configuration by their places. */
 const shownIn = (m: Model) => m.atoms.flatMap((a, i) => (a.stereoCentre ? [i] : []));
+/** What `m` is once cleaned up: how many atoms are still said to be shown by nothing, how many are marked, and the compound. */
+async function cleaned(m: Model): Promise<{ unsaid: number; marks: number; text: string }> {
+  const doc = createWorkspaceDocument();
+  const store = createEditorStore(doc);
+  connectStoreToDocument(store, doc);
+  doc.edit("Open", (d) => ({ ...d, ...docOf(m) }));
+  await cleanUp(store, null);
+  const { model } = store.getState();
+  return { unsaid: model.atoms.filter((a) => a.stereoCentre === false).length, marks: unsureOf(model).atoms.size, text: textOf(drawnSmiles(model)) };
+}
 const chairOf = (smiles: string, i: number): Model => {
   const flat = drawnFromSmiles(smiles);
   return withChair(flat, chairFromFlat(flat, flat.atoms[i].id) as Exclude<ReturnType<typeof chairFromFlat>, null | { refused: string }>);
@@ -166,6 +176,30 @@ describe("a methyl drawn by hand on a cage or a chair in space", () => {
     expect([...centresOf(methyl(wedged, 3, "equatorial")).keys()].sort()).toEqual([1, 3]);
   });
 
+  it("2-methyladamantane's CH2s on the ring that looks flat: a second methyl on a plain bond is read nowhere, and marked; on a wedge or hashes it is", async () => {
+    const cage = drawnFromSmiles("CC1C2CC3CC(C2)CC1C3");
+    // (the two of them, by the rule Clean-up draws its wedges by; the others are on a lying chair or a boat)
+    for (const i of [3, 7]) {
+      const c = cage.atoms[i];
+      const plain = Array.from({ length: 12 }, (_, k) => methylTo(cage, i, { x: c.x + 1.5 * Math.cos((k * Math.PI) / 6), y: c.y + 1.5 * Math.sin((k * Math.PI) / 6) }));
+      for (const m of plain) {
+        expect([centresOf(m).has(i), unsureOf(m).said.get(c.id)]).toEqual([false, "No R or S: a plain bond at it does not show which of its two free positions it takes."]);
+        expect(changed(cage, m)).toBe(0);
+      }
+      // (the wedge out where there is most room, as Clean-up draws one)
+      const ways = cage.bonds.flatMap((b) => (b.a === c.id ? [b.b] : b.b === c.id ? [b.a] : [])).map((id) => cage.atoms.find((a) => a.id === id)!).map((n) => Math.atan2(n.y - c.y, n.x - c.x));
+      const room = Math.PI + Math.atan2(Math.sin(ways[0]) + Math.sin(ways[1]), Math.cos(ways[0]) + Math.cos(ways[1]));
+      const out = methylTo(cage, i, { x: c.x + 1.5 * Math.cos(room), y: c.y + 1.5 * Math.sin(room) });
+      const marked = (["up", "down"] as const).map((stereo) => ({ ...out, bonds: out.bonds.map((b, k, all) => (k === all.length - 1 ? { ...b, stereo, narrow: c.id } : b)) }));
+      expect(sameConfiguration(...(marked.map((m) => centresOf(m).get(i)!) as [never, never]))).toBe(false);
+      // (the first methyl's carbon, no centre till the second was there, on the same ring and as plain)
+      for (const m of marked) expect([...unsureOf(m).atoms]).toEqual([cage.atoms[1].id]);
+      // (drawn anew it is Meno's drawing, which says what it states with its wedges: the plain one open, with no mark)
+      expect(await cleaned(out)).toEqual({ unsaid: 0, marks: 0, text: textOf(drawnSmiles(out)) });
+      expect(await cleaned(marked[0])).toEqual({ unsaid: 0, marks: 0, text: textOf(drawnSmiles(marked[0])) });
+    }
+  }, measured(1500));
+
   it("says nothing of an atom between two cages, whose depth is only the drawing's", () => {
     const two = drawnFromSmiles("OC(C12CCC(CC1)CC2)C34CCC(CC3)CC4");
     expect(two.atoms[1].z).toBeDefined();
@@ -219,13 +253,8 @@ describe("a methyl drawn by hand on a cage or a chair in space", () => {
 
   it("is kept by Clean-up", async () => {
     for (const place of ["axial", "equatorial"] as const) {
-      const doc = createWorkspaceDocument();
-      const store = createEditorStore(doc);
-      connectStoreToDocument(store, doc);
       const m = methyl(drawnFromSmiles(METHYLOCTANE), 3, place);
-      doc.edit("Open", (d) => ({ ...d, ...docOf(m) }));
-      await cleanUp(store, null);
-      expect(textOf(drawnSmiles(store.getState().model))).toBe(textOf(drawnSmiles(m)));
+      expect((await cleaned(m)).text).toBe(textOf(drawnSmiles(m)));
     }
   });
 });

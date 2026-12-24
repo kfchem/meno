@@ -4864,7 +4864,9 @@ lipids each have their own way of being drawn, which it should know.
        positions", "its two free positions are seen in one direction, so a
        plain bond says neither", "its bonds in the cage are drawn all but in
        one plane", "its rings are not drawn as a solid seen from one side",
-       "the small ring at it is drawn joined to opposite sides" or
+       "the small ring at it is drawn joined to opposite sides",
+       "a plain bond at it does not show which of its two free positions it
+       takes" or
        "its bonds as drawn say neither way round" (`unsureStereo`). An atom
        that is no stereocentre, methylcyclohexane's C1, has none. Meno's own
        drawings have none: where a place would not say it, there is a wedge.
@@ -4875,7 +4877,14 @@ lipids each have their own way of being drawn, which it should know.
        equatorial by where it is drawn, and the bridgeheads that matter once
        it is there are shown as they stand. A centre that was open before,
        its two ways two compounds, stays open: the cage was put down without
-       it. A group typed with an atom selected goes out where there is room,
+       it. On a cage's ring that looks flat (above) a plain bond says
+       nothing, wherever it is drawn, Meno's own as little as one by hand: a
+       centre a bond makes there is said to be shown by nothing
+       (`Atom.stereoCentre` false), so that it is open and has the page's
+       mark, "a plain bond at it does not show which of its two free
+       positions it takes". A wedge or hashes at it say it, read flat, as
+       Clean-up's there are; and Clean-up, which draws the structure anew,
+       leaves none so marked. A group typed with an atom selected goes out where there is room,
        not to one of the two places, and says nothing.
      - A wedge or hashes out of such a centre are read as before (out,
        behind), and where they contradict the direction drawn, the centre is

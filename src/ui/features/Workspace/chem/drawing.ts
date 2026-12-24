@@ -356,8 +356,8 @@ function unsureIn(model: Model): Unsure {
   // (a wedge, a double bond, or a bold or hashed line, which may leave a centre open - lib/layout/drawingOf takes a single bond so drawn
   //  for a line: one cheap test of the bonds, nothing read where a structure has none)
   const line = (b: Bond) => b.order === 1 && (b.display === "bold" || b.display === "hashed" || b.display === "wedge");
-  // (or a centre of a ring drawn in space, which shows its configuration by its place alone)
-  const wedged = model.bonds.some((b) => b.stereo === "up" || b.stereo === "down" || b.order === 2 || line(b)) || model.atoms.some((a) => a.stereoCentre && a.z != null);
+  // (or a centre of a ring drawn in space, which shows its configuration by its place alone, or is said not to)
+  const wedged = model.bonds.some((b) => b.stereo === "up" || b.stereo === "down" || b.order === 2 || line(b)) || model.atoms.some((a) => a.stereoCentre != null && a.z != null);
   if (!wedged && !holdsRing(model)) return { atoms: [], bonds: [] };
   const { atoms, bonds } = drawingOf(model);
   const found = wedged ? unsureStereo(atoms, bonds) : { atoms: [], bonds: [], said: new Map<number, string>() };
