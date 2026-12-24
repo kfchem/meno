@@ -771,7 +771,7 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   }
   const differs = stereoDiffers(part, change, job);
   if (differs === "gained") {
-    throw new Error("laid out, the structure would show a configuration its drawing does not state - a double bond drawn straight on, say - so nothing was moved");
+    throw new Error("laid out, the structure would show a configuration its drawing does not state - a double bond drawn straight on, or with both groups of one end on one side of it, say - so nothing was moved");
   }
   if (differs) {
     throw new Error("the structure could not be laid out keeping its stereochemistry, so nothing was moved");
