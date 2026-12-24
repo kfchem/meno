@@ -4890,11 +4890,12 @@ lipids each have their own way of being drawn, which it should know.
        two free positions it takes". For Clean-up draws the compound with
        such a group by a wedge at some of these atoms, or its cage a little
        otherwise, and a plain bond drawn by hand just where Clean-up has the
-       group was read as the other epimer at 15 places, 9 in eleven natural
-       products and their mirror images and 6 in 39 small cages, none of them
-       at a place with a word; no wider stretch without a reading caught them,
-       for both epimers can have the group in one direction. The price is 113
-       more, 37 and 76, that were read as meant and are open too.
+       group was read as the other epimer at 19 places, 9 of 64 in eleven
+       natural products and their mirror images and 10 of 130 in 39 small
+       cages and theirs, none of them at a place with a word; no wider stretch
+       without a reading caught them, for both epimers can have the group in
+       one direction. The price is 119 more, 37 and 82, that were read as
+       meant and are open too.
        A wedge or hashes at such a centre say it, read flat, as Clean-up's
        there are. Its group dragged to a place with a word is read there
        (`centresMovedShown`, as the drag ends). Asked only of what a bond by
