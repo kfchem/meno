@@ -2235,8 +2235,8 @@ export type EditorState = {
    * the sets and steps they were given, in order - none, where nothing was put down. The selection is left as it is.
    */
   placeProcedure: (parts: FlowParts, x: number, y: number) => { sets: number[]; steps: number[] } | null;
-  /** A set moved with all it holds: a run of it in one gesture one step. */
-  moveSet: (id: number, dx: number, dy: number, gesture?: string) => void;
+  /** A set moved with all it holds - or several at once, none taking in what another holds on its way: a run of it in one gesture one step. */
+  moveSet: (id: number | readonly number[], dx: number, dy: number, gesture?: string) => void;
   /** A set's frame sized by a side or a corner to `asked` (workflow/fitFrames `setSized`): never inside its members' room; a run of it in one gesture one step. */
   sizeSet: (id: number, side: "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw", asked: { x0: number; y0: number; x1: number; y1: number }, gesture?: string) => void;
   /**
