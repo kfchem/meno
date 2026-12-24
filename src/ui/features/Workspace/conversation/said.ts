@@ -206,6 +206,9 @@ export function refusalSaid(why: string): string {
 /** What a refused call's line begins with, in the column and on the card: that it was not done - as *Not waiting* says a code refused. */
 export const NOT_DONE = "Not done";
 
+/** What is said of a call that failed once it had changed the page: neither done, nor not made - the change is there to keep or discard. */
+export const PART_WAY = "Stopped part way: some of it may have been made";
+
 /**
  * A call's line in the exchange, the card's and the column's alike: what it did, and what came of it - or, refused, that it was not
  * done and why, never what it would have done, which reads as done (`callSaid` says each in the past: "Gave an atom a charge of +1").
@@ -219,6 +222,8 @@ export function callLine(c: ToolCall, answer?: Extract<Said, { by: "tool" }>, pa
 /** How a tool's answer is shown in the exchange: what came of it, in a line - its data folded below; refused, that it was not done and why. */
 export function answerLine(s: Extract<Said, { by: "tool" }>, page?: boolean): string {
   if (!s.ok) {
+    // (never "Not done" of what may be there)
+    if (s.answer === PART_WAY) return PART_WAY;
     const why = typeof s.answer === "string" ? refusalSaid(s.answer) : "";
     return why && why !== "Refused" ? `${NOT_DONE}: ${why}` : NOT_DONE;
   }
