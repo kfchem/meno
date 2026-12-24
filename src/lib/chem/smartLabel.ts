@@ -304,7 +304,8 @@ function inWords(text: string, reads: Reads): boolean {
     const held = /^\((.*)\)\d*$/.exec(u);
     if (held) return inWords(held[1], reads);
     const word = u.replace(/\d+$/, "");
-    return !/[A-Za-z]/.test(word) || names.has(u) || names.has(word) || !!reads(u) || !!reads(word);
+    // (deuterium's D is an atom's symbol as H is: D3C, DO)
+    return !/[A-Za-z]/.test(word) || word === "D" || names.has(u) || names.has(word) || !!reads(u) || !!reads(word);
   });
 }
 

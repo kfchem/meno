@@ -57,6 +57,8 @@ describe("a label read as it is meant (lib/chem/smartLabel)", () => {
     expect(kept("pdcl2")).toBe("PdCl2");
     // (a group's name a D is part of, typed small, as ever)
     expect(kept("otbdps")).toBe("OTBDPS");
+    // (typed as on a bond's left it is turned as H is: D3C, D3CO - and so typed small it is words)
+    for (const [typed, k] of [["D3C", "CD3"], ["D3CO", "OCD3"], ["D3CS", "SCD3"], ["DO", "OD"], ["D2N", "ND2"], ["DNH", "NHD"], ["d3co", "d3co"], ["do", "do"]]) expect(kept(typed), typed).toBe(k);
   });
 
   it("reads no element after uranium from letters typed small", () => {

@@ -162,6 +162,13 @@ describe("O to O and S to S are bonded only where the label says so", () => {
     expect(smiles("NS")).toBe("*[N]=[S]");
   });
 
+  it("takes no group's name out of an element's symbol or a tBu: CH2POMe2 holds no POM, OBtBu2 no Bt; a thiocyanate at the end is one group, with its count", () => {
+    expect(smiles("CH2POMe2")).toBe("*[CH2][P](C)(C)=[O]");
+    expect(smiles("OBtBu2")).toBe("*[O][B](C(C)(C)C)C(C)(C)C");
+    expect(smiles("PSCN2")).toBe("*[P](SC#N)SC#N");
+    expect(smiles("CHSCN2")).toBe("*[CH](SC#N)SC#N");
+  });
+
   it("SiPr and SiBu at a label's end, or a bracket's, are an S with an isopropyl or an isobutyl, as SiPr alone is: COSiPr a thioester, no silicon", () => {
     expect(smiles("COSiPr")).toBe("*[C](=[O])[S]C(C)C");
     expect(smiles("CSSiPr")).toBe("*[C](=[S])[S]C(C)C");
