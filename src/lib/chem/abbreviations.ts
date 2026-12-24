@@ -1061,16 +1061,35 @@ export function labelUnitNames(): readonly string[] {
   return UNITS;
 }
 
+/** One letter as a reader sees it: both halves of a letter of two code units, its accents and selectors with it, and the parts of a flag or of an emoji joined of several. */
+const WHOLE_LETTER = "(?:\\p{Regional_Indicator}{2}|[^])(?:[\\p{M}\\p{Emoji_Modifier}]|\\u200D[^])*";
+const WHOLE_LETTERS = new RegExp(WHOLE_LETTER, "gu");
+const LETTER_AT = new RegExp(WHOLE_LETTER, "uy");
+
+/** `text` letter by letter, none cut in two. */
+export function wholeLetters(text: string): string[] {
+  return text.match(WHOLE_LETTERS) ?? [];
+}
+
+/** The letter of `text` that begins at `i`. */
+function letterAt(text: string, i: number): string {
+  // (as nearly all are: one code unit, with nothing after it that could be a part of it)
+  if (text[i] < "\uD800" && !(text[i + 1] >= "\u0300")) return text[i];
+  LETTER_AT.lastIndex = i;
+  return LETTER_AT.exec(text)![0];
+}
+
 /**
  * The unit a label's letters at `i` make, where no group's name begins: a
  * capital and the small letters after it - an element, Cl, or a word that
  * names nothing Meno knows, Nu, Hal, Het, read whole (letter by letter, Nu
  * was written uN on a bond's left) - up to a group's name (Bpin is B and
  * pin) or a prefix (Ot-Bu), past an element's own two letters; any other
- * character on its own.
+ * letter on its own, whole.
  */
 function letters(text: string, i: number): string {
-  if (!/[A-Z]/.test(text[i])) return text[i];
+  const one = letterAt(text, i);
+  if (one.length > 1 || !/[A-Z]/.test(one)) return one;
   // (an element's two letters first: SnBu3 is Sn and Bu3, not S and nBu3)
   let j = ELEMENTS.has(text.slice(i, i + 2)) && /[a-z]/.test(text[i + 1] ?? "") ? i + 2 : i + 1;
   const prefix = (k: number) => text[k + 1] === "-" && /[A-Za-z(]/.test(text[k + 2] ?? "");

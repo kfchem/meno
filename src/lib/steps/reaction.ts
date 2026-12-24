@@ -15,7 +15,7 @@
  *   them, with each atom's element, its order before and after (0 where
  *   there is none) and what changed - for each entry, and each map of it.
  */
-import { geometryKey, type Entry, type Property, type PropertyValue } from "../entry";
+import { geometryKey, type At, type Entry, type Property, type PropertyPart, type PropertyValue } from "../entry";
 import type { BondChangeRow } from "../chem/reactionMap";
 import { ATOMS_FROM_1, type Table } from "../table";
 import { isMeasurementName, measurementAtoms, measurementName } from "./measure";
@@ -49,7 +49,10 @@ export function renumberedEntry(e: Entry, order: readonly number[], id: string):
       return { restraints: v.restraints.map((r) => ({ ...r, atoms: r.atoms.map((a) => now[a]) })), ...(v.start && v.start.length === 3 * n ? { start: xyzBy(v.start) } : {}) };
     return v;
   };
-  const property = (p: Property): Property => ({ ...p, value: value(p.value), ...(p.at && keys.has(p.at.geometry) ? { at: { ...p.at, geometry: keys.get(p.at.geometry)! } } : {}) });
+  const at = (p: { at?: At }) => (p.at && keys.has(p.at.geometry) ? { at: { ...p.at, geometry: keys.get(p.at.geometry)! } } : {});
+  // (a sum's parts, each at the geometry it was worked out at too)
+  const part = (p: PropertyPart): PropertyPart => ({ ...p, ...at(p), ...(p.parts ? { parts: p.parts.map(part) } : {}) });
+  const property = (p: Property): Property => ({ ...p, value: value(p.value), ...at(p), ...(p.parts ? { parts: p.parts.map(part) } : {}) });
   // (a measure named by its atoms as numbered now - one that names an atom it has not, never made, as it was)
   const nameNow = (k: string) => {
     if (!isMeasurementName(k)) return k;

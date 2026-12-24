@@ -40,7 +40,7 @@ built* below.
 | Way in | Kind decided by | Read by, where | Becomes |
 | --- | --- | --- | --- |
 | **Open** (Cmd/Ctrl+O; `<input type=file>`, `App.tsx`) | `openedAs` (`ui/views/openFile.ts`) tells a kind from text, from the extension, `detectFormat` and `outputKindOf`; the canvas then decides again (`processFileContent`, `Workspace/utils/io.ts`) | see the formats below | added to the workspace in front as a drop adds it (`ui/views/files.ts`, `openFilesAt`), in free space near the middle of the view (`utils/freePlace.ts`: clear of all on the page, a workflow's sets and steps' cards too, and each molecule in 3D's frames chip under it and notes over it, `shownBeside`), one step to undo. A molecule in 3D a file brings is first seen along its principal axes (2026-10-24, `utils/align3d` `principalTurn`, set as it is added: modelSlice `shownTurns`, by the one rule of `utils/firstTurn` that a workflow's results are first seen by too) in the frame it is first shown at (`firstFrame`: a calculation's output at its last geometry, the one on screen as it opens; a file of several geometries that names no such frame at its first) - its longest extent across the screen, its least towards the viewer: HCN side-on, not end-on as one ball, a planar molecule face-on - its coordinates as the file has them, only the view turned; one tied to a drawing as the drawing lies. The same molecule is always seen the same way, whatever noise its coordinates carry: each axis pointing the way the lowest-numbered atom off it lies, and a symmetric top's axes (benzene, methane: their spread alike two or three ways, within 2%) taken through the lowest-numbered atoms off the rest. *Reset turn* goes back to that first view - for an output of several geometries, for now, along its converged geometry where it has a single entry, else along its first, not the frame it opened at (the frame a file opened at is the view's, not kept in the workspace). An undo of a file opened over the canvas puts the molecules it replaced back turned as they were - by hand, or as first seen - and a redo the file's own (the turns go with the step: store/turnJournal) - only a `.meno` opens a tab of its own (the maintainer, 2026-10-13), untouched, beside the workspace in front where other files are opened with it; one that cannot be read says so there, and no tab is made; text, a text in its column (`ui/views/texts.ts`). With no workspace in front (Settings, say), the one last in front is brought forward; with none at all, a canvas is opened for it |
-| **A file dropped** on the canvas (`dropAppend`, `useStructureEvents.ts`) | the extension first (`STRUCTURE_FILE`), to know whether to look at the drag's clipboard flavours; then as Open | as Open; a `.meno` opened as Open opens it, in a tab of its own (the maintainer, 2026-10-12) | added to the page; a `.meno`, a tab; text (`opensAsText`), to the column. Several files dropped or pasted: each read, one beside the other; molecules in 3D of the same atoms in the same order asked about, every time - each on its own, or as one molecule's frames (`utils/framesOfFiles.ts`; the maintainer, 2026-12-02). While it is read, a small mark turns where it was dropped - coming after a moment, so that a quick one shows none - and fades as what it brings is placed, or as the card saying why not takes its place |
+| **A file dropped** on the canvas (`dropAppend`, `useStructureEvents.ts`) | the extension first (`STRUCTURE_FILE`), to know whether to look at the drag's clipboard flavours; then as Open | as Open; a `.meno` opened as Open opens it, in a tab of its own (the maintainer, 2026-10-12) | added to the page; a `.meno`, a tab; text (`opensAsText`), to the column. Several files dropped or pasted: each read, one beside the other; molecules in 3D of the same atoms in the same order asked about, every time - each on its own, or as one molecule's frames, the files whose atoms are bonded otherwise named (`utils/framesOfFiles.ts`; the maintainer, 2026-12-02). While it is read, a small mark turns where it was dropped - coming after a moment, so that a quick one shows none - and fades as what it brings is placed, or as the card saying why not takes its place |
 | **An Office picture or object dragged** in | the drag's flavours, in order: Meno record or embedded object, Mac Office object, GVML, PNG, RXN, MOL (`fromClipboard.ts`); read by Rust (`drag_read`; on Windows an overlay window, `drop.rs`) | the record Meno put in it (EMF comment, PNG text chunk, OLE stream) | pasted |
 | **Paste** (`clipboardActions.ts`) | the clipboard's flavours, in the order above, then plain text that looks like a molfile, then SMILES (`fromClipboard.ts`; Rust `clipboard_read`) | the record; CTfiles in TS; SMILES by Meno's own reader (`lib/chem/smiles.ts`), text after a space ignored | pasted |
 | **Office re-edit** (Windows OLE: Word or PowerPoint opens Meno) | always a record; named `office.meno` to reach it (`App.tsx`) | `readRecord` | a tab linked to the object |
@@ -108,8 +108,10 @@ specification writes it, except at these places, each by one rule:
 11. A `/` or `\` at one end of a double bond only is read as stating no
     configuration. The specification counts it invalid unless the reader is
     asked to relax its rules.
-12. `@SP` and `@OH` are read only at a metal. The specification allows them
-    on any atom.
+12. `@SP` is read only at a metal, and `@OH` at a metal or at a main-group
+    atom that takes six bonds (S, Se, Te, P, As, Sb, Bi, Si, Ge, Sn, Pb,
+    Al, Ga, In, Tl, Cl, Br, I, Xe: `octahedralMainGroup`). The
+    specification allows them on any atom.
 13. A tetrahedral mark on an atom of three neighbours and no H, which the
     specification does not describe, is read with the atom's lone pair in
     an H's place where the atom keeps a configuration, as a sulfoxide's S
@@ -352,16 +354,103 @@ GPOS table, and the older `kern` table only in a file without one, so that
 Times New Roman is not kerned, though a browser would). One function gives
 the places (`letterPlaces`): the EMF's letters all have theirs, and an SVG
 gives its own to each letter that does not follow from the widths of those
-before it - so to every bold or italic one, whose face has other widths
-than the upright letters the page leans or thickens - and tells its reader
-not to kern besides (`font-kerning`). How wide a run is taken to be, for
+before it, and tells its reader not to kern besides (`font-kerning`).
+*Bold and italic letters* are the typeface's own on the page as in a
+picture (docs/ARCHITECTURE.md, *Bold and italic*), so they follow from
+their own widths; where the page thickens or leans the upright letter for
+want of its own, every such letter is given its place. How wide a run is taken to be, for
 what is set after it or for a line's middle or end, is still its letters'
 own widths, on the page and in every picture alike. *An
 aromatic circle* has the plain bond's pen, in both the EMF's drawings.
 *A text's size* is the one the layout gives it (`textSize`), on the page
 and in every picture: an atom number, inv and ret, and1 and or1, a query
 bond's S/D and a bracket's n are 0.8 of the labels' size, words given a
-size of their own at theirs.
+size of their own at theirs. *A structure shown magnified* is written as
+large as it is shown, its lines and letters with it (docs/WORKSPACE.md,
+*Magnified display*): a picture hands each atom to the layout as the page
+does (`layoutAtomOf`). *A copy's PNG* is drawn by the web view from an SVG
+in which the letters are shapes, not text (`createSVG`'s "drawn",
+`lib/chem/svgOutlines.ts`): the page's own letters, from the same files, a
+bold or italic one with no letter of its own thickened or leaned as there.
+Text would not do: the web view gives an image only the typefaces that come
+with the computer, not those installed since, and one the image carries is
+read only once a letter needs it. For a letter the typeface before it lacks,
+a Japanese one beside Arial, that is after the image has said it is
+ready, and the first copy of such words had none of them, or none of their
+line. With no typeface in it, there is nothing to wait for. The files are
+read before the picture is laid out (`utils/withLetters`). Words with a
+letter no file has a shape for - an emoji - or whose letters join, take
+marks or run from the right are left as text, the whole run of them, in the
+computer's own typefaces, which are there at once. So are the words a file
+of Meno's was to draw that is missing or refused, or that has not come in
+ten seconds (`ui/fonts/fileWait.ts`): a slow file is waited for, and no
+picture waits for ever, or leaves a letter's place empty. A Chinese,
+Japanese or Korean letter or an emoji left as text is given an em, so that
+the picture is as wide as the words. An SVG that is exported waits for its
+files in the same way. The picture a conversation is shown is made as a
+copy's PNG is.
+
+**The letters an EMF's typeface has not** - Japanese ones in Arial, an
+emoji. An EMF carries no typeface: its text is characters, never numbers of
+a typeface's glyphs, with the name of the typeface each is looked up in, so
+it stays text and is set in the reader's own typefaces. It has every word
+twice, for GDI and for EMF+. GDI finds a letter its typeface has not in
+another; EMF+ looks in the one named alone, and draws an empty box. So
+`lib/chem/readerFaces.ts` divides a run where its typeface has not the
+letters, and names those one that every Windows has, with the character set
+of their writing:
+
+| Letters | Typeface | Character set |
+| --- | --- | --- |
+| Japanese | Yu Gothic | SHIFTJIS_CHARSET |
+| simplified Chinese; the newer elements' names and other characters no code page has | Microsoft YaHei | GB2312_CHARSET |
+| traditional Chinese | Microsoft JhengHei | CHINESEBIG5_CHARSET |
+| Korean | Malgun Gothic | HANGUL_CHARSET |
+| signs, Greek, raised and lowered letters, a vector's arrow and a key's cap | Segoe UI Symbol | DEFAULT_CHARSET |
+| emoji | Segoe UI Emoji | DEFAULT_CHARSET |
+| Chinese characters beyond the Basic Multilingual Plane | SimSun-ExtB | DEFAULT_CHARSET |
+
+A word - East Asian letters with nothing between them - has one typeface,
+however it is marked: the drawing's own where that has every letter of it,
+or else the first that has them all. Korean is asked for words with Hangul
+alone; then the writing the text is in, which kana tells to be Japanese and
+characters alone the writing whose code page has the most of them; then
+Japanese, simplified and traditional Chinese in turn. Where two have as many
+it is Japanese, as the page draws them (a word such as "temperature", 温度, is
+the same in both). The text is the whole of the words typed together: each of
+its lines, and each word of a spread one, is told what it is among
+(`TextItem.among`), so that a word broken over two lines has one typeface
+too. Only a word that no typeface has whole is divided: at its Hangul, and
+then letter by letter. IBM Plex Sans JP does not count as having
+them: it comes with Meno, and a reader has it not.
+
+Each letter is told the place it has on the page, so nothing beside it moves,
+whatever the reader's typeface has for its width. Emoji are the exception:
+Segoe UI Emoji has every one of them 2812 units of 2048 wide, and the page
+keeps an em for one. In an EMF an emoji has the room it takes there, and what
+follows it in its line stands after that; so a line with an emoji can be a
+little wider in a slide than on the page, and the picture is made as wide as
+that line. In an atom's label the letter on the atom stays there, off its
+bonds, and what is before it stands further back. The page and the other
+written forms do not change by it.
+
+The picture's frame is the page's where the ink of such letters stays within
+it, and larger, to any side, where theirs would be cut off: an emoji is taller
+than a capital, a squared unit an em wide where the page gave it the room of
+a white square. How far each typeface's letters reach is `inkReach`'s, at the
+most. The words are therefore set before anything is written, and a larger
+frame moves the whole drawing in it alike, at its own size: the records say
+the frame's size, and so does what goes beside the picture on the clipboard.
+
+EMF+ looks up a letter by one code unit, which most emoji are not; an emoji,
+and any letter beyond the Basic Multilingual Plane, is therefore a string of
+its own ([MS-EMFPLUS] 2.3.4.14), set by the top of its line. Half of such a
+letter, left in words by a cut through it, is in no record. Two emoji joined
+into one are drawn there side by side. A mark an EMF's typeface
+has not - the arrow over a vector, the cap round a key's digit - is written
+apart from its letter, which keeps the drawing's typeface, about the middle of
+it, and higher over a tall letter. Letters of other scripts an EMF's
+typeface has not - Thai, say - are still named it.
 
 Every file a chemist chooses where to put - a workspace saved, an export,
 a text, a style, a procedure, a picture or film, a PDF - is written by one
@@ -625,7 +714,8 @@ Each point is resolved by the plan below (see *Every point resolved*).
       - every stereo mark, each kept with its neighbours in the order
         written: `@` and `@@`, `@TH1-2`, `@AL1-2` on an allene's middle
         atom, `/` and `\`, `@SP1-3`, `@OH1-30` and `@TB1-20`. A bare `@`
-        on a metal of six neighbours is `@OH1`, as the specification's own
+        on a metal, or on such a main-group atom, of six neighbours is
+        `@OH1`, as the specification's own
         table writes it. A centre's own H is placed only by a tetrahedral
         mark; at `@TB`, `@SP` or `@OH` it is written as an atom, `[H]`.
     - A SMILES ends at a space, a tab or a line break. In a field a person
@@ -1233,7 +1323,9 @@ As this part of step 5 was built (#155, from main beside step 3):
     adds a few kilobytes to a picture (about 2 KB for one face and a
     dozen letters). A typeface picked from the computer's own is not
     carried - its licence is not Meno's to judge - and is only named, as
-    Arial is (a reader has it).
+    Arial is (a reader has it); a letter it has not - a Japanese one in
+    Times New Roman - is carried, in IBM Plex Sans JP, as the page draws
+    it.
 - **What a writer takes** is said by it (step 7): Meno's own take what is
   selected on the page; a plugin's, one molecule - the molecules in 3D
   selected, several as one system. A plugin's writer is offered only where
@@ -1464,7 +1556,10 @@ work.meno (zip)
   with `keep-old`). So is another workspace's file saved over with Save As,
   where that has something of one in it, or what it has is not known
   (`overHolds`) - or has a file of these steps' jobs that would be nowhere
-  once it is replaced (*A step's jobs*, below). Never over a copy
+  once it is replaced (*A step's jobs*, below). Either, where it could not
+  be looked in, is looked in once more as the new one is to be written
+  (`shut`; `saveTo`): let go by then, what it holds is known, and taken
+  from it. One of no bytes at all holds nothing. Never over a copy
   kept before, which may hold more: `aspirin.meno.bak`, else `aspirin.meno.1.bak`,
   `aspirin.meno.2.bak` and on. The same file under a second name where the
   file system has them (a hard link: everything it had with it, and
@@ -1592,9 +1687,40 @@ opens: it is converted to the form this build saves as it is read, once.
   | Workspace | 3 | 4 | a conversation's calls and answers said by its seven tools, each call moved as it was |
   | Workspace | 4 | 5 | each drawn atom with a map number shows it (`numberShown: "map"`), as the drawing showed it; what an atom, a molecule in 3D or a renumbered map held in a number's place - a locant, 4a (`mapText`, `mapTexts`, `texts`) - leaves: a map's numbers are plain numbers, the locants a kind of their own |
   | Workspace | 5 | 6 | in a cage, each stereocentre on a ring that looks flat, saved with a plain bond and said to be shown by the drawing (`stereoCentre`), gets the wedge or hashes that state the configuration it keeps (`config`), and is no longer said so; in a flat drawing kept under a chair (`flatKept`) as well |
+  | Workspace | 6 | 7 | what the form left unsaid of the arrangement round a main-group atom of six bonds, and round a square-planar metal with an H drawn on it unless its bonds lay as an X, is said to be unsaid (`arrangementUntold`, `ofUntold`), and settled as the file opens (below); a group folded under a label says so of its own atom (`arrangementOpen`) |
   | Record | 1 | 2 | the same as workspace 2 to 3, for the arrows a copy carries |
   | Record | 2 | 3 | the same as workspace 4 to 5, for the atoms, molecules and maps a copy carries |
   | Record | 3 | 4 | the same as workspace 5 to 6, for the structures a copy carries |
+  | Record | 4 | 5 | the same as workspace 6 to 7, for the structures a copy carries |
+
+  Forms up to 6 come from a Meno that did not read these arrangements from
+  a drawing, and so did not mark every one it drew with none given. The
+  drawing alone does not say which it was, so as such a file opens
+  (`utils/arrangementsSettled`), before anything else reads it:
+
+  - a platinum, palladium, gold, rhodium or iridium of four bonds with an
+    H drawn on it, not on the X, and an aluminium, gallium, indium, tin,
+    thallium, lead or bismuth of six bonds, that could be arranged another
+    way, is marked "not given" (docs/EDITOR-2D.md, *An arrangement not
+    given*), whoever drew it: one compound, neither isomer, as that Meno
+    had it. Moving the atoms round states the isomer;
+  - any other main-group atom of six bonds (SF4Cl2) is marked so too in a
+    workspace of form 1 or 2, or a record of form 1: a Meno that wrote them
+    did not yet mark those it drew;
+  - in a later form it is, unmarked, as the chemist drew it, and is read as
+    drawn - but for a sulfur or a selenium with five halogens and one
+    other group of two atoms or more, which that Meno drew out of its
+    formula (SF4Cl) unmarked: that one is marked;
+  - such an atom in a group folded under its label is said to be not given
+    (`arrangementOpen`): the group did not keep the mark;
+  - a step's record says which structure its values are of (`of`), made by
+    that Meno with the arrangement of a main-group atom left out, a
+    chelate's two like ends told apart by which was drawn with the double
+    bond, and a label read as the isomer it happened to be laid out as.
+    Where the structure has a metal, such an atom or such a label and has
+    not changed since, that is written as this Meno has it: a step finished
+    then shows its result, its values and what it said as it did. Run
+    again, it gives the result of now.
 
   A workspace of form 3 also keeps the page's counter of ids (`nextId`),
   so an id is never given twice (docs/REFERENCES.md, *Ids*). A file of
@@ -1713,6 +1839,16 @@ left out, with its size.
   file smaller: *Don't keep raw outputs* does. The folder of a job of which
   any file was not had stays where it is, until the user removes it (*Show
   files* opens it) or clears finished jobs' files in Settings.
+- **A job of which nothing can be kept.** A step names a job whose folder is
+  not on this computer - its files cleared in Settings before the workspace
+  was first saved, say - and no file has a record of it. There is nothing to
+  keep, and the first save that finds it so says it, by the names of the
+  steps that have the job: "Saved, but the files of 1 job of Optimise 2 are
+  not in the file: its folder was not found or could not be read." - one Meno
+  has no leave to look in is not told from one that is gone; of more than
+  three steps the first three are named, and how many more. The job's record then lists no files, so that
+  neither the saves after it nor the workspace opened again say it once
+  more; its folder there again, a save keeps the job as any other.
 - **The file a save replaces is asked what goes with it.** It alone knows
   what it has: this workspace's own record may say nothing of a file that a
   save before left out - an earlier Meno drops the entry - or of a whole
@@ -1738,7 +1874,10 @@ left out, with its size.
 - **A job of two steps.** A step run on what another was run on, alike in
   all, takes the other's job up again: the two have one job. Its raw outputs
   are left out only where both steps say *Don't keep raw outputs*, and are
-  counted to one that keeps them.
+  counted to one that keeps them. So the question a save asks (*Asked, and
+  said*; *A size warning*, below) names such steps together, as one of its
+  largest, and *Don't keep their raw outputs* is answered for each of them
+  (`stepsNamed`).
 - **A name Windows does not open as it is.** A program may name a file or a
   folder in a way Windows takes for another - it leaves out the dot or the
   space a name ends in, so that `run.out.` would be read as `run.out` - or
@@ -1797,7 +1936,9 @@ left out, with its size.
     or failed, the disk full or no leave to write - they are turned on again
     as they were, as if never asked (`leaveRawOut`): else the next save
     would leave them out unasked, though only the file had them. What was
-    done on the page meanwhile stays.
+    done on the page meanwhile stays, and no Undo or Redo of it comes to a
+    page with them off (`DocumentStore.trial`); where nothing was done, what
+    was there to redo before the save is there again.
   - **Kept again once there is room.** One left out that no job's folder has
     is looked for with every save where all a workspace's files are (below),
     the copy kept beside it among them: it is back in the file as soon as it
@@ -1817,11 +1958,11 @@ left out, with its size.
   (`src-tauri/src/keptjobs.rs`, `job_files_where`): the files the
   workspace was opened from or saved to this session, the file it is saved
   over as it is now - whoever wrote it, a copy of it put there from outside
-  too - a copy a save kept beside any of them (`aspirin.meno.bak`), the
-  copy Meno has of one opened (below), and its job's folder, or the one
-  *Show files* wrote it back out to (`jobs-kept/<id>/`: read whole first,
-  as the chemist may have changed it there) - beside the file a link of any
-  of them reaches, too. A
+  too - a copy a save kept beside any of them (`aspirin.meno.bak` and on,
+  the latest hundred of them), the copy Meno has of one opened (below), and
+  its job's folder, or the one *Show files* wrote it back out to
+  (`jobs-kept/<id>/`: read whole first, as the chemist may have changed it
+  there) - beside the file a link of any of them reaches, too. A
   save takes a file from a place Meno may read, or from a copy kept beside
   one or beside the file one reaches through links, and from nothing else:
   what the lookup may name, the write takes. Each is known by
@@ -2525,6 +2666,6 @@ As step 4 was built:
   well as Open, a drop and a paste.
 - **The worker knows the label typefaces' ASCII tables only**, not the
   fonts the page reads. An RXN file's reaction laid out round a label of
-  other letters is spaced by a capital's box for them. Nothing else it
-  reads depends on letters.
+  other letters is spaced by a capital's box for them, a full-width one's
+  an em wide. Nothing else it reads depends on letters.
 

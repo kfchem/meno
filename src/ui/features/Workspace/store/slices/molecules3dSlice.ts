@@ -428,16 +428,18 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       // (what was selected may have changed while it was asked: joined only as they still are)
       const ms = get().molecules3d.filter((m) => ids.includes(m.id));
       if (!joinable(ms)) return null;
+      const made = joined(ms);
+      if ("why" in made) return made.why;
       const before = doc.getState();
       const shownBefore = Object.fromEntries(ms.map((x) => [x.id, get().frames3d[x.id]]));
-      doc.edit("join as conformers", (d) => ops.joinMolecules3d(d, ids, joined));
+      doc.edit("join as conformers", (d) => ops.joinMolecules3d(d, ids, () => made.set));
       const m = get().molecules3d.find((x) => x.id === ms[0].id);
       get().selectMolecules3d([ms[0].id]);
       const lowest = m ? lowestFrame(m) : null;
       get().setFrame3d(ms[0].id, lowest ?? 0);
       // (undone, each molecule shows again the frame it showed; redone, the joined one its lowest - ../frameJournal)
       noteFrames(doc, before, doc.getState(), shownBefore, { [ms[0].id]: get().frames3d[ms[0].id] });
-      return null;
+      return made.said;
     },
     superpose3d: async (stays: number, ids: readonly number[]) => {
       const asked = get();

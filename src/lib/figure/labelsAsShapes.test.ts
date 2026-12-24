@@ -39,6 +39,15 @@ describe("a label whose letters are drawn as shapes", () => {
     expect([sulfonyl.el, sulfonyl.unsure]).toEqual(["SO2", ['Its letters are drawn as shapes: read as "SO2".']]);
   });
 
+  it("has no D written on it that is no letter of the label it is read as: an SD2 read as SO2 has none, a CD2 its two", () => {
+    const heavy = (l: string) => (/^(SD2|D2S)$/.test(l) ? { el: "S", deuterium: 2 } : l === "CD2" ? { el: "C", deuterium: 2 } : l === "SO2" ? { el: l } : null);
+    const els = (label: string, more: Partial<FigureRead["atoms"][number]> = {}) => structureOf(beside(label, ["SO2"], true, more), heavy).atoms.map((a) => a.el);
+    expect(els("SD2")).toEqual(["SO2", "C"]);
+    expect(els("CD2")).toEqual(["C", "C", "H", "H"]);
+    // (written as text, it is what it says)
+    expect(els("SD2", { shaped: undefined })).toEqual(["S", "C", "H", "H"]);
+  });
+
   it("is read as it is written where it is text: no letter of it is doubted", () => {
     const any = (l: string) => ({ el: l });
     for (const l of ["0H", "SD2", "TlPS", "R0"]) expect(readDrawnLabel(l, any)).toEqual({ el: l, read: true });
@@ -48,9 +57,11 @@ describe("a label whose letters are drawn as shapes", () => {
   it("is said where a letter of it is as near to another that makes another group, and not where the other makes none or the same", () => {
     const any = (l: string) => (/^(iPrD|OiPr|SiPh3|BiPh3)$/.test(l) ? { el: l } : l === "iPrO" ? { el: "OiPr" } : null);
     const of = (label: string, near: string[]) => structureOf(beside(label, near, true, { near }), any).atoms[0];
-    expect(of("BiPh3", ["SiPh3"])).toMatchObject({ el: "BiPh3", unsure: ['Its letters are drawn as shapes: read as "BiPh3", as near to "SiPh3".'] });
-    expect(of("iPrD", ["iPro", "iPrO"])).toMatchObject({ el: "iPrD", unsure: ['Its letters are drawn as shapes: read as "iPrD", as near to "iPrO".'] });
-    expect(of("BiPh3", ["8iPh3"]).unsure).toBeUndefined();
+    // (and BiPh3 and iPrD are molecules of their own: with a bond to one, that is said too)
+    const whole = (l: string) => `"${l}" is a whole molecule's name, or a group and its number: what is bonded here is not read.`;
+    expect(of("BiPh3", ["SiPh3"])).toMatchObject({ el: "BiPh3", unsure: ['Its letters are drawn as shapes: read as "BiPh3", as near to "SiPh3".', whole("BiPh3")] });
+    expect(of("iPrD", ["iPro", "iPrO"])).toMatchObject({ el: "iPrD", unsure: ['Its letters are drawn as shapes: read as "iPrD", as near to "iPrO".', whole("iPrD")] });
+    expect(of("BiPh3", ["8iPh3"]).unsure).toEqual([whole("BiPh3")]);
     expect(of("iPrO", ["OiPr"]).unsure).toBeUndefined();
   });
 

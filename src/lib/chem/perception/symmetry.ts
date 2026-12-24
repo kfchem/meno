@@ -44,6 +44,11 @@ import { trigonalEnd } from "./stereo/lonePairs";
 export type SymmetryInput = ChemGraph & {
   cumulated?: readonly Cumulated[];
   arrangements?: readonly { metal: number; pairs: readonly (readonly [number, number])[] }[];
+  /**
+   * An atom alike to one searched already is told so by its first order alone (`search`): set where identity writes the donors of a
+   * delocalised ligand as one kind (./donorEnds), which leaves a complex with more symmetries than the search has steps for one by one.
+   */
+  alikeByFirst?: true;
 };
 
 const adjacency = (input: SymmetryInput) => {
@@ -255,7 +260,7 @@ export function symmetryOrbits(input: SymmetryInput): { orbit: number[]; automor
 /** `symmetryOrbits` of what `classed` or `classedNow` worked out. */
 function orbitsOf({ rank, first, withStereo, input }: Classed): { orbit: number[]; automorphisms: number[][]; complete: boolean } {
   const n = input.atoms.length;
-  const found = search(rank, n, withStereo, (r) => written(input, first, r));
+  const found = search(rank, n, withStereo, (r) => written(input, first, r), input.alikeByFirst);
   const root = Array.from({ length: n }, (_, i) => i);
   const find = (a: number): number => (root[a] === a ? a : (root[a] = find(root[a])));
   for (const g of found.symmetries) g.forEach((b, a) => (root[find(a)] = find(b)));
@@ -283,7 +288,7 @@ export function canonicalRanks(input: SymmetryInput): number[] {
   // same show a symmetry of it, and the atoms it takes onto each other are
   // not tried again: a tert-butyl's three methyls, alike in every way, are
   // tried once.
-  return settled(rank, input.atoms.length, withStereo, (r) => written(own, first, r));
+  return search(rank, input.atoms.length, withStereo, (r) => written(own, first, r), own.alikeByFirst).r;
 }
 
 /**
@@ -305,7 +310,7 @@ export function canonicalText(input: SymmetryInput): string {
  */
 export function canonicalWritten(input: SymmetryInput): { text: string; complete: boolean } {
   const { rank, first, withStereo, input: own } = classed(input);
-  const found = search(rank, input.atoms.length, withStereo, (r) => written(own, first, r));
+  const found = search(rank, input.atoms.length, withStereo, (r) => written(own, first, r), own.alikeByFirst);
   return { text: written(own, first, found.r), complete: !found.cut };
 }
 
@@ -316,7 +321,7 @@ export function canonicalWritten(input: SymmetryInput): { text: string; complete
  */
 export function canonicalSearched(input: SymmetryInput): { text: string; ranks: number[]; automorphisms: number[][]; complete: boolean } {
   const { rank, first, withStereo, input: own } = classed(input);
-  const found = search(rank, input.atoms.length, withStereo, (r) => written(own, first, r));
+  const found = search(rank, input.atoms.length, withStereo, (r) => written(own, first, r), own.alikeByFirst);
   return { text: written(own, first, found.r), ranks: found.r, automorphisms: found.symmetries, complete: !found.cut };
 }
 
@@ -462,32 +467,55 @@ const settleBudget = (n: number) => 200 + 20 * n;
 
 /**
  * Ranks refined to one atom each by taking alike atoms first in turn (see
- * `canonicalOrder`): the order that writes the molecule least.
- */
-function settled(start: number[], n: number, refined: (r: number[]) => number[], writes: (r: number[]) => string): number[] {
-  return search(start, n, refined, writes).r;
-}
-
-/**
- * `settled`'s search: the order that writes the molecule least, the
+ * `canonicalOrder`): the order that writes the molecule least, the
  * symmetries it met on the way - each a permutation of the atoms (atom to
  * atom) taking the molecule onto itself, found as two orders that write it
  * the same - and whether it ran out of steps before it had tried every way.
+ *
+ * With `byFirst`, an atom is first asked for one order alone, the first
+ * its search would come to: where that writes the molecule as the first of
+ * an atom tried before does, a symmetry takes the one atom onto the other,
+ * and all it could give has been searched. The order found is the one a
+ * whole search finds without; only the steps are fewer.
  */
-function search(start: number[], n: number, refined: (r: number[]) => number[], writes: (r: number[]) => string): { r: number[]; symmetries: number[][]; cut: boolean } {
+function search(start: number[], n: number, refined: (r: number[]) => number[], writes: (r: number[]) => string, byFirst = false): { r: number[]; symmetries: number[][]; cut: boolean } {
   let budget = settleBudget(n);
   let cut = false;
-  type Leaf = { text: string; r: number[]; symmetries: number[][] };
-  const search = (r: number[]): Leaf => {
-    if (classes(r) === n) return { text: writes(r), r, symmetries: [] };
+  type Order = { text: string; r: number[] };
+  type Leaf = Order & { symmetries: number[][]; first: Order };
+  // (the lowest class of more atoms than one)
+  const cellOf = (r: readonly number[]) => {
     const counts = new Map<number, number>();
     for (const v of r) counts.set(v, (counts.get(v) ?? 0) + 1);
-    const cell = Math.min(...[...counts].filter(([, c]) => c > 1).map(([v]) => v));
+    return Math.min(...[...counts].filter(([, c]) => c > 1).map(([v]) => v));
+  };
+  const takenFirst = (r: number[], m: number) => refined(parted(r, (i) => (i === m ? "0" : "1")).next);
+  const firstOf = (r: number[]): Order => {
+    let at = r;
+    while (classes(at) !== n) {
+      budget--;
+      at = takenFirst(at, at.indexOf(cellOf(at)));
+    }
+    return { text: writes(at), r: at };
+  };
+  /** The symmetry two orders that write the molecule the same show: each atom of the one to the atom in its place in the other. */
+  const symmetry = (one: Order, other: Order) => {
+    const at = new Array<number>(n);
+    other.r.forEach((p, a) => (at[p] = a));
+    return one.r.map((p) => at[p]);
+  };
+  const search = (r: number[]): Leaf => {
+    if (classes(r) === n) {
+      const only = { text: writes(r), r };
+      return { ...only, symmetries: [], first: only };
+    }
+    const cell = cellOf(r);
     // (the atoms any symmetry found here takes onto each other, as one)
     const root = r.map((_, i) => i);
     const find = (a: number): number => (root[a] === a ? a : (root[a] = find(root[a])));
     const join = (g: readonly number[]) => g.forEach((b, a) => (root[find(a)] = find(b)));
     let best: Leaf | null = null;
+    const firsts: Order[] = [];
     const tried: number[] = [];
     const symmetries: number[][] = [];
     for (let m = 0; m < n; m++) {
@@ -497,7 +525,19 @@ function search(start: number[], n: number, refined: (r: number[]) => number[], 
         break;
       }
       budget--;
-      const leaf = search(refined(parted(r, (i) => (i === m ? "0" : "1")).next));
+      const next = takenFirst(r, m);
+      if (byFirst && best) {
+        const one = firstOf(next);
+        const like = firsts.find((f) => f.text === one.text);
+        if (like) {
+          const g = symmetry(like, one);
+          symmetries.push(g);
+          join(g);
+          continue;
+        }
+      }
+      const leaf = search(next);
+      firsts.push(leaf.first);
       tried.push(m);
       for (const g of leaf.symmetries) {
         symmetries.push(g);
@@ -505,15 +545,12 @@ function search(start: number[], n: number, refined: (r: number[]) => number[], 
       }
       if (!best || leaf.text < best.text) best = leaf;
       else if (leaf.text === best.text) {
-        // (each atom where the other order puts the atom in its place)
-        const at = new Array<number>(n);
-        leaf.r.forEach((p, a) => (at[p] = a));
-        const g = best.r.map((p) => at[p]);
+        const g = symmetry(best, leaf);
         symmetries.push(g);
         join(g);
       }
     }
-    return { text: best!.text, r: best!.r, symmetries };
+    return { text: best!.text, r: best!.r, symmetries, first: firsts[0] };
   };
   const found = search(start);
   return { r: found.r, symmetries: found.symmetries, cut };

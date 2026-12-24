@@ -9,7 +9,7 @@ import { linkHeads } from "../../../lib/chem/relation";
 import { exists } from "@tauri-apps/plugin-fs";
 import { fileNow, unstageJobFiles } from "../../../lib/jobs";
 import { writeDocument, writeDocumentNow, type Appended, type FileNow } from "../../../lib/io/writeDocument";
-import { cameToMore, clearSavedJobs, dropNotedSources, findJobFiles, jobFilesEarlierSaid, jobFilesNoRoomSaid, jobsToKeep, keptBesideSaid, sendPieces, LARGE_WORKSPACE_MB, noteJobFilesSaved, roomAsk, sizeAsk, takenFromElsewhereFailed, type SizeAnswer, type SizeAsk } from "./workflow/keptJobs";
+import { cameToMore, clearSavedJobs, dropNotedSources, findJobFiles, jobFilesEarlierSaid, jobFilesNoRoomSaid, jobsNotFoundSaid, jobsToKeep, keptBesideSaid, sendPieces, LARGE_WORKSPACE_MB, noteJobFilesSaved, roomAsk, sizeAsk, takenFromElsewhereFailed, type SizeAnswer, type SizeAsk } from "./workflow/keptJobs";
 import { truePath } from "../../../lib/io/truePath";
 import { turnsOf } from "../../../lib/doc/saveTurns";
 import { heldElsewhere, writingTo } from "../../../lib/doc/savers";
@@ -23,7 +23,8 @@ import { asBonds, bondLinePtOf, fillOutline, flattenedCurve, lineWidthOf, outlin
 import { inkColour, inkWidth, markerColour, MARKER_OPACITY, strokeOutline, strokesBounds } from "../../../lib/chem/ink";
 import { setInUse } from "../../../lib/chem/palette";
 import { embeddableFacesReady } from "../../fonts/embeddableFaces";
-import { createSVG, HALO_EMS, labelBox, labelSetOf, measureLabelBox, SolidsNotDrawn, textSize, type Layout, type LayoutOptions, type MeasureMark } from "../../../lib/chem/layout2d";
+import { createSVG, HALO_EMS, labelBox, labelSetOf, measureLabelBox, SolidsNotDrawn, textSize, type Layout, type LayoutOptions, type MeasureMark, type SvgLetters } from "../../../lib/chem/layout2d";
+import { withLetters } from "./utils/withLetters";
 import { arrowsWithWords, wordsSet } from "../../../lib/chem/captions";
 import { arrowsOfCycles, cycleThings } from "./utils/cycles";
 import { withRingStars, writeMolfile, writeMolfile3d, writeSdf, type Atom3D } from "../../../lib/chem/molWriter";
@@ -31,7 +32,7 @@ import { forFlatReaders } from "./chem/drawing";
 import { reactionArrows, reactionFileText } from "./chem/reactionFile";
 import { styleOf, type DrawingStyle } from "../../../lib/chem/style";
 import { keepsJobFolders, useAppSettings } from "../../../lib/settings/appSettings";
-import { editorLayoutOptions, layoutBonds } from "./layoutOptions";
+import { editorLayoutOptions, layoutAtomOf, layoutBonds } from "./layoutOptions";
 import { circlesOf, circlesOn } from "./utils/rings";
 import { useEditorStore } from "./store";
 import type { Carried3D, Drawn, DrawnRecord, EditorState, Model } from "./store/types";
@@ -55,7 +56,6 @@ import { style3dOf } from "./style3dOf";
 import { solidReach, solidsDrawnInSteps, solidsImageOn } from "./render3d";
 import { plexReady } from "./pageGl/valueChips";
 import { pictureSurface } from "./utils/surfaceMesh";
-import { chemistry } from "../../../lib/chem/molecule";
 import { schemePieces } from "../../../lib/chem/reactionScheme";
 import type { OptionValues } from "../../../lib/options";
 import { extensionOf, SD_CAPTION, SD_CHARGE, SD_ENERGY, SD_IMAGINARY, SD_MULTIPLICITY, speciesOf, type Writer, type WriterId } from "../../../lib/io/writers";
@@ -690,20 +690,8 @@ export function drawingLayout(
   aromatic: PictureState,
   style: DrawingStyle,
 ): { layout: Layout; opts: LayoutOptions; reach: ReturnType<typeof solidReach>[] } {
-  const atoms = model.atoms.map((a) => ({
-    id: a.id,
-    x: a.x,
-    y: a.y,
-    el: a.el,
-    ...chemistry(a),
-    ...(a.z != null ? { z: a.z } : {}),
-    ...(a.chargeAt ? { chargeAt: a.chargeAt } : {}),
-    ...(a.reads ? { reads: a.reads } : {}),
-    ...(a.labelSide ? { labelSide: a.labelSide } : {}),
-    ...(a.numberText ? { numberText: a.numberText } : {}),
-    ...(a.color ? { color: a.color } : {}),
-    ...(a.highlight ? { highlight: a.highlight } : {}),
-  }));
+  // (each atom as the canvas hands it to the layout: its label's side, its number, its colour, how large its structure is shown)
+  const atoms = model.atoms.map((a) => layoutAtomOf(a));
   const index = new Map(model.atoms.map((a, i) => [a.id, i]));
   const bonds = layoutBonds(model.bonds, index);
   // (the rings the page has a circle in, and those the drawing brings with it: a copy's, a record's)
@@ -973,14 +961,15 @@ export function drawingLayout(
 /**
  * The drawing as SVG (drawingLayout). Molecules in 3D are in a picture only
  * as drawn (`seenDrawingSvg`): here, refused (lib/chem/layout2d
- * `SolidsNotDrawn`). With `embedFonts` - a file that is written - the
+ * `SolidsNotDrawn`). With `letters` true - a file that is written - the
  * picture carries the letters it uses of the typefaces Meno ships
  * (lib/chem/svgFonts), which the faces handed in (ui/fonts/embeddableFaces)
- * make possible.
+ * make possible; with "drawn" - one that is made a bitmap - they are shapes
+ * (lib/chem/svgOutlines).
  */
-export function drawingSvg(model: Drawn, aromatic: PictureState, style: DrawingStyle, embedFonts = false): string {
+export function drawingSvg(model: Drawn, aromatic: PictureState, style: DrawingStyle, letters: SvgLetters = false): string {
   const { layout, opts } = seenLayout(model, aromatic, style);
-  return createSVG(layout, opts, embedFonts);
+  return createSVG(layout, opts, letters);
 }
 
 /** The drawing laid out as a picture lays it out (drawingLayout): of a stack, the one it shows - of a stack of drawings, the record (utils/stacks). */
@@ -996,13 +985,14 @@ function seenLayout(model: Drawn, aromatic: PictureState, style: DrawingStyle) {
  * step at a time, the page drawn between steps. Where they cannot be drawn,
  * refused (`SolidsNotDrawn`).
  */
-export async function seenDrawingSvg(model: Drawn, aromatic: PictureState, style: DrawingStyle, embedFonts = false, dpi: number = useAppSettings.getState().pictures.dpi): Promise<string> {
+export async function seenDrawingSvg(model: Drawn, aromatic: PictureState, style: DrawingStyle, letters: SvgLetters = false, dpi: number = useAppSettings.getState().pictures.dpi): Promise<string> {
   // (a value's chip is as wide as its words in the app's typeface: ready to measure them)
   await plexReady();
-  const { layout, opts, reach } = seenLayout(model, aromatic, style);
+  const lay = () => seenLayout(model, aromatic, style);
+  const { layout, opts, reach } = letters === "drawn" ? await withLetters(lay) : lay();
   const drawn = await solidsDrawnInSteps(seenOnly(model.molecules3d ?? []), layout, style3dOf(aromatic), dpi, reach).catch(() => null);
   if (drawn) await solidsImageOn(drawn, layout);
-  return createSVG(layout, opts, embedFonts);
+  return createSVG(layout, opts, letters);
 }
 
 /**
@@ -1090,12 +1080,19 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
               agreed = at.jobs.noRoom?.going ?? null;
               continue;
             }
-            putBack.push(store.getState().leaveRawOut(asked.steps.map((s) => s.id)));
+            putBack.push(store.getState().leaveRawOut(asked.steps.flatMap((s) => s.ids)));
             unstageAll(at);
             at = await made();
           }
         };
         if (!(await agreedTo())) return false;
+        // (the file it is saved over could not be looked in - another program held it - and would be kept beside it for that
+        //  alone: looked in once more, now that it is to be written)
+        if (at.file.shut) {
+          unstageAll(at);
+          at = await made();
+          if (!(await agreedTo())) return false;
+        }
         const write = async () => {
           const { bytes, notKept, lastHolds, overHolds, appended } = at.file;
           // (only now, the size warning answered, what Meno found nowhere sent from what the page holds of it - one at a time:
@@ -1156,7 +1153,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         // (saved - new work is not lost for a file it could not keep - and each such file named, where Save's failures are, till dismissed; and, each time, what was left out as it opened)
         const keptAs = old && fileNameOf(old);
         // (and the job files it holds nothing of, found nowhere: counted, as what else it could not keep is said - and the file kept beside it said with them, as with the rest)
-        const said = [notKeptSaid(notKept, keptAs, at.jobs.notHad), leftOutSavedSaid(at.leftOnOpen?.left, notKept.length || at.jobs.notHad ? null : keptAs), jobFilesEarlierSaid(at.jobs.earlier)].filter(Boolean);
+        const said = [notKeptSaid(notKept, keptAs, at.jobs.notHad), leftOutSavedSaid(at.leftOnOpen?.left, notKept.length || at.jobs.notHad ? null : keptAs), jobFilesEarlierSaid(at.jobs.earlier), jobsNotFoundSaid(at.jobs.notFound)].filter(Boolean);
         // (and those the file had no room for: still in their jobs' folders, which stay)
         const raw = (store.getState().steps ?? []).some((s) => s.keepRaw !== false && at.jobs.steps.some((a) => a.step === s.id));
         const noRoom = jobFilesNoRoomSaid(at.jobs.noRoom, raw, said.length ? null : keptAs);

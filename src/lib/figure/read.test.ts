@@ -1742,6 +1742,24 @@ describe("a frame, a graph's axes and a page's rules", () => {
     expect(figureBond(shapesOf(f), f.letters)).toBeCloseTo(L, 0);
   });
 
+  it("measures no bond by a thick triangle or one of another colour beside bonds all cut back at their labels: only lines drawn as those are tell it", () => {
+    // (a chain with an O at every other corner, every bond cut back at a label's side; and by it a triangle whose sides are twice as long as those lines)
+    const pts: P[] = [[40, 120]];
+    for (let k = 1; k < 11; k++) pts.push(step(pts[k - 1], k % 2 ? 30 : -30));
+    const letters = pts.flatMap((p, k) => (k % 2 ? word("O", p) : []));
+    const bonds = pts.slice(1).map((p, k) => (k % 2 ? stroke(along(pts[k], p, 0.4), p) : stroke(pts[k], along(p, pts[k], 0.4))));
+    const cut = 0.6 * L;
+    const a: P = [240, 120];
+    const side = (2 * cut) / L;
+    const triangle = (width: number, ink: string) => [0, 120, 240].reduce<P[]>((t, deg) => [...t, step(t[t.length - 1], deg, side)], [a]).flatMap((p, k, all) => (k ? [wide(all[k - 1], p, width, ink)] : []));
+    const measured = (more: FigurePath[]) => figureBond(shapesOf(figure([...bonds, ...more], letters)), letters);
+    const own = bonds[0];
+    expect(measured([])).toBeCloseTo(cut, 1);
+    expect(measured(triangle(own.width, own.stroke!))).toBeCloseTo(2 * cut, 1);
+    expect(measured(triangle(4 * own.width, own.stroke!))).toBeCloseTo(cut, 1);
+    expect(measured(triangle(own.width, "#3366ccff"))).toBeCloseTo(cut, 1);
+  });
+
   it("reads no structure in a table's shaded row: a band drawn as wide lines end to end, its headings in it", () => {
     // (a header row 14 points tall drawn as four lines 14 wide, end to end, pale - its words in 10-point letters over it)
     const band = [[40, 130], [130, 175], [175, 215], [215, 255]].map(([a, b]) => wide([a, 300], [b, 300], 14, "#e6e6e6ff"));

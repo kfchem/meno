@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ACS_LABEL_SET, type TextItem } from "./layout2d";
+import { ACS_LABEL_SET, type LabelSet, type TextItem } from "./layout2d";
+import { registerCut, registerGlyphs, type GlyphSource } from "./labelFonts";
 import { linkOutlines, linkParts, linkStrokes, pointAt, type PushShape } from "./pushArrow";
 import {
   arcsApart,
@@ -314,6 +315,22 @@ describe("an arrow between atoms, as Meno lays it", () => {
     expect(fromOutside(laid.shape, target, 1)).toBe(true);
     // (a label with no H written in it has none)
     expect(writtenH({ x: 0, y: 0, text: "O", fontPx: fontSize, runs: [{ text: "O" }], anchorRun: 0 }, fontSize, ACS_LABEL_SET)).toBeNull();
+  });
+
+  it("R8: the H of a bold label is the typeface's own bold's, where the label is drawn in it", () => {
+    const fontSize = em;
+    const oh: TextItem = { x: 0, y: 0, text: "OH", fontPx: fontSize, runs: [{ text: "O", bold: true }, { text: "H", bold: true }], anchorRun: 0 };
+    const set = { ...ACS_LABEL_SET, fontFamily: "Wide H" };
+    const box = (w: number) => [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: 0.7 }, { x: 0, y: 0.7 }];
+    const letters = (w: number): GlyphSource => ({ capHeight: 0.7, has: () => true, advance: () => w, hull: () => box(w), kern: () => 0 });
+    registerGlyphs("Wide H", letters(0.6));
+    registerCut("Wide H", { bold: true }, letters(0.8));
+    const wide = (as: LabelSet) => {
+      const { box: b } = writtenH(oh, fontSize, as)!;
+      return (b.left + b.right) / fontSize;
+    };
+    expect(wide(set)).toBeCloseTo(0.6, 9);
+    expect(wide({ ...set, ownCuts: true })).toBeCloseTo(0.8, 9);
   });
 
   it("R10: the same drawing lays the same arc, and a drawing scaled lays the arc scaled", () => {

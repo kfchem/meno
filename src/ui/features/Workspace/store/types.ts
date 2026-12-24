@@ -88,6 +88,10 @@ export type Atom = EditorAtom & {
   /**
    * A stereocentre whose configuration the perspective drawing itself shows,
    * with no wedge: it is read from where its bonds point (lib/layout/drawn).
+   * False where a group was put at it by hand at a place that shows none
+   * (projections/shownByPlace): it is open, with the page's mark, till a
+   * wedge says it, its group is put at a place that does, or Clean-up draws
+   * the structure anew.
    */
   stereoCentre?: boolean;
   /**
@@ -307,6 +311,10 @@ export type ArrowAtomMap = {
    * order, then its hydrogens.
    */
   numbers?: number[];
+  /** The drawn atoms of the structures left out of the reaction when it was made, as the drawing did not say whose they were (chem/atomMap `reactionOf`): one of them taken in since, the map is of a drawing changed. */
+  left?: number[];
+  /** The drawn atoms of the structures taken in that the step before may have made too: one of them that step's since, the map is of a drawing changed. */
+  doubted?: number[];
   /** Before's heavy atoms, by index, whose numbers are Meno's own order where no rule of IUPAC's decided them (`iupacNumbering`'s own). Kept with `numbers`. */
   own?: number[];
   /**
@@ -709,7 +717,7 @@ export type Molecule3D = {
    * Its bonds' orders, where its file gives none - coordinates alone: an
    * XYZ file, a calculation's output, a PDB entry (its ligands; its chains'
    * own are not known): "unknown" until they are found from its shape by
-   * the RDKit plugin ("perceived"), given from a SMILES ("assigned") or
+   * the RDKit plugin ("perceived"), given from a SMILES by Meno ("assigned") or
    * from the wwPDB's Chemical Component Dictionary ("dictionary"), or
    * estimated from its atoms' distances ("estimated"). Unset, its file gave
    * them (utils/completeness).
@@ -1296,6 +1304,8 @@ export type WorkflowStep = {
   frame?: { w: number; h: number };
   /** A Repeat's steps: those whose cards' middles lie inside its frame, in reading order (workflow/model `repeatsSettled`). */
   holds?: number[];
+  /** A step copied, as it is put down: the atoms, by id, of the structures its options name atoms of, and what those say (utils/drawnLink `signatureOf`) - to know them by, then gone (workflow/atomsNamed). */
+  names?: { atoms: number[]; as: string };
 };
 /**
  * Where a wire starts: a set - a step's exits are sets of their own, and each exit's port on its card is its set's (look `stepGives`).
@@ -1820,7 +1830,9 @@ export type EditorState = {
    * Molecules of one compound joined as one conformer set, in the page's order, at the first's place (utils/asConformers
    * `joined`): one step to undo, which gives them back as they were. Judged as *As conformers* judges - the same
    * constitution and the same stereoisomer, which is asked first, as that step asks it - and, where they are not one
-   * compound, not joined: why not given back, in one plain sentence (utils/asConformers `JOIN_REFUSED`).
+   * compound, or which atom of one is which of another is not certain, not joined: why not given back, in one plain
+   * sentence (utils/asConformers `JOIN_REFUSED`). Joined, what is to be said of it (`joined`): atoms put in the first's
+   * order, a nearer order that could be missed; null, nothing.
    */
   joinAsConformers: (ids: readonly number[], asker?: Asker) => Promise<string | null>;
   /**
@@ -2386,7 +2398,7 @@ export type EditorState = {
   jobsSeen: Record<string, JobSeen>;
   /** Each Repeat running, by step: the pass under way, of how many where it says (until none goes again, none), and whether Stop was pressed - its tab says it. Not the document's. */
   repeatPasses: Record<number, { pass: number; of?: number; stopping?: true }>;
-  /** Meno's steps working in turns (Duplicates, `runMenoInTurns`), by step: since when, and how many of their entries they have been through. Not the document's: gone once each is done. */
+  /** Meno's steps working in turns (Duplicates and As conformers, `runMenoInTurns`), by step: since when, and how many of their entries they have been through. Not the document's: gone once each is done. */
   menoWorking: Record<number, { since: number; done: number; total: number }>;
   /** A wire picked up off its step and let go on another's port: into that one instead, as one step. */
   rewire: (id: number, to: number, port?: string) => void;
