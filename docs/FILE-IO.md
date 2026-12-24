@@ -1426,6 +1426,18 @@ work.meno (zip)
   workspace's JSON is kept - by what it is known by, which the file then
   does not hold, nor list - so that, opened again, it is named again,
   never taken for a file that is there.
+- **A structure that lies nowhere on the page is not written.** An atom's
+  place that is no number has no word in JSON: written as nothing, it kept
+  the whole file from opening, with everything else in it. So a structure
+  one of whose atoms has no place is left out whole, from the drawing and
+  from the sets it is in (`utils/workspace` `lyingNowhere`), and the rest
+  is saved. The page shows nothing of such a structure. It is not laid out
+  anew: its wedges would then state a configuration nobody drew. Save says
+  it, until dismissed: "Saved, but 1 structure is not in the file: it has
+  no place on the page, where nothing of it is seen." Nothing Meno does is
+  known to make one. A ring on a metal did, laid out by a step: the layout
+  was given the ring's atoms by their places in the list, where it looks
+  them up by id (`src/utils/importers` `layoutOf`).
 - **What a molecule in 3D was made from** is written with it, on the
   page or in a large result set's collection, and read back
   (`Molecule3D.madeOf`): the entries it was made from, by id - its

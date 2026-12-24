@@ -1,7 +1,9 @@
 /**
  * Save after Save As (useFileActions): a workspace opened with no path of
  * its own - through the page's file input - and saved once with Save As is
- * saved in place by Save from then on, the dialog not asked again.
+ * saved in place by Save from then on, the dialog not asked again; and what
+ * Save says of a structure it left out of the file, as it lies nowhere on
+ * the page.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
@@ -103,5 +105,28 @@ describe("Save after Save As", () => {
     await act(async () => void (await tab.files().save()));
     expect(io.asked).toHaveLength(1);
     expect(io.written).toEqual(["C:\\Users\\me\\Documents\\run.meno", "C:\\Users\\me\\Documents\\run.meno"]);
+  });
+});
+
+describe("Save with a structure that lies nowhere on the page", () => {
+  it("writes the file without it and says so each time; and nothing once it is gone", async () => {
+    const doc = createWorkspaceDocument();
+    const store = storeOf(doc);
+    const tab = await tabOf(doc);
+    store.getState().addAtom(0, 0, "C");
+    const lost = store.getState().addAtom(8, 0, "N");
+    io.picked = "C:\\Users\\me\\Documents\\run.meno";
+    const was = store.getState().model;
+    const model = { ...was, atoms: was.atoms.map((a) => (a.id === lost ? { ...a, x: NaN } : a)) };
+    for (const way of ["saveAs", "save"] as const) {
+      store.setState({ model, fullModel: model });
+      await act(async () => void (await tab.files()[way]()));
+      expect(tab.files().error, way).toBe("Saved, but 1 structure is not in the file: it has no place on the page, where nothing of it is seen.");
+    }
+    expect(io.written).toHaveLength(2);
+    store.setState({ model: was, fullModel: was });
+    await act(async () => void (await tab.files().save()));
+    expect(io.written).toHaveLength(3);
+    expect(tab.files().error).toBeNull();
   });
 });

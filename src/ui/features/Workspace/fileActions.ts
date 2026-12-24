@@ -39,7 +39,7 @@ import { drawnHashesAsked, imaginaryOf, recordNow, recordNumber, structureInputO
 import { identitiesAsked } from "./chem/identityOff";
 import { partsOf } from "./workflow/parts";
 import { useNotices } from "../../notices";
-import { carriedOf, isWorkspaceFile, notKeptSaid, workspaceFile } from "./utils/workspace";
+import { carriedOf, isWorkspaceFile, notKeptSaid, nowhereSaid, workspaceFile } from "./utils/workspace";
 import { leftOutSavedSaid } from "./utils/readNotes";
 import { bondsAt, notePictureMarks, pictureMarks, stereoPictureSpots3d } from "./utils/molecule3d";
 import { isSkeleton } from "./utils/completeness";
@@ -1057,7 +1057,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         const write = async () => {
           // (past what a workspace's file keeps of a job file: made, to say why it cannot be written)
           at.file ??= await workspaceFile(store.getState(), at.jobs, { target: path, whole: at.whole });
-          const { bytes, notKept, lastHolds, appended } = at.file;
+          const { bytes, notKept, nowhere, lastHolds, appended } = at.file;
           // (only now, the size warning answered, what Meno found nowhere sent from what the page holds of it - one at a time:
           //  what is sent is only what the answer keeps, and nothing is set down for a save cancelled)
           await sendPieces(at.jobs);
@@ -1078,7 +1078,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
             // (its own files and its steps' job files, each added by Meno from where it is as it is written)
             [...appended, ...at.jobs.appended],
           );
-          return { ...done, notKept };
+          return { ...done, notKept, nowhere };
         };
         let written: Awaited<ReturnType<typeof write>>;
         try {
@@ -1095,7 +1095,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
           at = await made(true);
           written = await write();
         }
-        const { kept, old, now, notKept } = written;
+        const { kept, old, now, notKept, nowhere } = written;
         store.getState().markSavedAs(kept, at.written);
         store.getState().markLeftKept();
         // (its job files, from now on copied by Meno from the file just written - never read back into the page by the next save;
@@ -1110,7 +1110,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         // (saved - new work is not lost for a file it could not keep - and each such file named, where Save's failures are, till dismissed; and, each time, what was left out as it opened)
         const keptAs = old && fileNameOf(old);
         // (and the job files it holds nothing of, found nowhere: counted, as what else it could not keep is said - and the file kept beside it said with them, as with the rest)
-        const said = [notKeptSaid(notKept, keptAs, at.jobs.notHad), leftOutSavedSaid(at.leftOnOpen?.left, notKept.length || at.jobs.notHad ? null : keptAs)].filter(Boolean);
+        const said = [notKeptSaid(notKept, keptAs, at.jobs.notHad), leftOutSavedSaid(at.leftOnOpen?.left, notKept.length || at.jobs.notHad ? null : keptAs), nowhereSaid(nowhere)].filter(Boolean);
         setError(said.length ? said.join(" ") : null);
         return true;
       } finally {

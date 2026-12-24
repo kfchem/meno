@@ -21,7 +21,7 @@ import { styleOf, type StyleChoice } from "../../../../lib/chem/style";
 import { POINT, pointFor } from "../../../../lib/pdf/layout";
 import { acceptWorkspace3d, type Workspace3D } from "../../../../lib/chem/workspaceStyle3d";
 import type { Carried3D, Drawn, EditorState, Member, Molecule3D, PdfItem, PictureItem, TextOf } from "../store/types";
-import { collectionHash, setMembers } from "../workflow/entries";
+import { collectionHash, setMembers, structuresOf } from "../workflow/entries";
 import { shownIn } from "../workflow/heldView";
 import { pdfBytes } from "../../../../lib/pdf/reader";
 import { readPdfsAt } from "./pdfItems";
@@ -123,7 +123,25 @@ export function carriedOf(state: Pick<Saved, "molecules3d" | "turns3d" | "frames
 }
 
 /**
- * The canvas as a workspace's JSON. An output its file keeps (`kept`, by
+ * The structures of a drawing that lie nowhere on the page, each its atoms' ids: a coordinate of one of its atoms is no number. The page
+ * shows nothing of it, and JSON has no word for it: written as nothing, it kept the whole file from opening again.
+ */
+export function lyingNowhere(model: Pick<Drawn, "atoms" | "bonds">): number[][] {
+  const lost = new Set(model.atoms.flatMap((a) => (Number.isFinite(a.x) && Number.isFinite(a.y) ? [] : [a.id])));
+  return lost.size ? structuresOf(model, false).filter((ids) => ids.some((id) => lost.has(id))) : [];
+}
+
+/** What Save says of structures left out of the file because they lie nowhere (`lyingNowhere`); null where there are none. */
+export function nowhereSaid(n: number): string | null {
+  if (!n) return null;
+  return n === 1
+    ? "Saved, but 1 structure is not in the file: it has no place on the page, where nothing of it is seen."
+    : `Saved, but ${n.toLocaleString("en-US")} structures are not in the file: they have no place on the page, where nothing of them is seen.`;
+}
+
+/**
+ * The canvas as a workspace's JSON. A structure that lies nowhere on the
+ * page is left out (`lyingNowhere`). An output its file keeps (`kept`, by
  * SHA-256) is not said to be anywhere else: where it was is left out - nor
  * is a text's, which it always keeps (`texts`, each text's SHA-256, in
  * order). Each step's run says what the file keeps of its jobs (`jobs`,
@@ -135,9 +153,11 @@ export function workspaceText(given: Saved, kept: ReadonlySet<string> = new Set(
   const unkept = (given.sets ?? []).filter((b) => b.keep === false && b.made).map((b) => setMembers(page, b));
   const notKept = new Set(unkept.flatMap((m) => m.molecules));
   // (each structure whole, its bonds with it: a structure is its atoms bonded together, so none of its bonds goes to an atom kept)
-  const atomsNotKept = new Set(unkept.flatMap((m) => m.structures.flat()));
+  // (and those that lie nowhere: the file could not be opened again with one)
+  const nowhere = new Set(lyingNowhere(given.fullModel ?? given.model).flat());
+  const atomsNotKept = new Set([...unkept.flatMap((m) => m.structures.flat()), ...nowhere]);
   const kept3d = notKept.size ? { ...given, molecules3d: given.molecules3d.filter((m) => !notKept.has(m.id)) } : given;
-  const without = <M extends Pick<Drawn, "atoms" | "bonds">>(m: M): M => ({ ...m, atoms: m.atoms.filter((a) => !atomsNotKept.has(a.id)), bonds: m.bonds.filter((b) => !atomsNotKept.has(b.a)) });
+  const without = <M extends Pick<Drawn, "atoms" | "bonds">>(m: M): M => ({ ...m, atoms: m.atoms.filter((a) => !atomsNotKept.has(a.id)), bonds: m.bonds.filter((b) => !atomsNotKept.has(b.a) && !atomsNotKept.has(b.b)) });
   const state = atomsNotKept.size ? { ...kept3d, model: without(given.model), ...(given.fullModel ? { fullModel: without(given.fullModel) } : {}) } : kept3d;
   const moleculeAt = new Map(state.molecules3d.map((m, i) => [m.id, i]));
   const pictureAt = new Map((state.pictures ?? []).map((p, i) => [p.id, i]));
@@ -153,7 +173,7 @@ export function workspaceText(given: Saved, kept: ReadonlySet<string> = new Set(
     // (and, of a large one shown one at a time, the molecule its view showed, if not its first: workflow/heldView)
     if (collection) return { ...b, members: [], collection: collection.map((m) => outputKept(m, kept)), ...(shownIn({ id: b.id, collection }, state.heldShown ?? {}) > 0 ? { shown: shownIn({ id: b.id, collection }, state.heldShown ?? {}) } : {}) };
     const saved = (members ?? []).flatMap((m): Member[] => {
-      if ("structure" in m) return [m];
+      if ("structure" in m) return m.structure.some((id) => nowhere.has(id)) ? [] : [m];
       if ("molecule" in m) return moleculeAt.has(m.molecule) ? [{ molecule: moleculeAt.get(m.molecule)! }] : [];
       return pictureAt.has(m.picture) ? [{ picture: pictureAt.get(m.picture)! }] : [];
     });
@@ -241,14 +261,15 @@ function outputKept<M extends Pick<Molecule3D, "calc">>(m: M, kept: ReadonlySet<
  * those found nowhere else were set down as the page sent them (`staged`:
  * the save's own; none where none was) and about what they all add
  * (`adds`); the files it has that could not be had to keep - each by its
- * name; and whether the file it was last saved to may hold something the
+ * name; how many structures it left out as they lie nowhere on the page
+ * (`nowhere`); and whether the file it was last saved to may hold something the
  * save could not carry into the new one - a file of its own, or of a
  * step's job (`JobsKept`'s `lost`) - still (`lastHolds`): it has one of
  * them in it, damaged, or it does not read as a whole workspace - cut
  * short, or none at all - so that, saved over, it is kept beside the new
  * one (fileActions).
  */
-export type SavedFile = { bytes: Uint8Array; notKept: string[]; lastHolds: boolean; appended: Appended[]; staged: string | null; pending: Piece[]; adds: number };
+export type SavedFile = { bytes: Uint8Array; notKept: string[]; nowhere: number; lastHolds: boolean; appended: Appended[]; staged: string | null; pending: Piece[]; adds: number };
 
 /** How a save finds and sends the files a workspace keeps, each part given apart where tests give their own. */
 export type KeptWays = {
@@ -350,7 +371,7 @@ export async function workspaceFile(state: Saved & { savedPath?: string | null }
   const keptOutputs = new Set(sources.map((s) => s.sha256).filter((h) => keptShas.has(h)));
   const bytes = await writeMenoFile(workspaceText(state, keptOutputs, texts, jobs?.records), [], [...listed, ...(jobs?.listed ?? [])]);
   // (whatever it could not carry - a file of its own, or of a step's job - the file it replaces kept where it may hold it still)
-  return { bytes, notKept, lastHolds: (notKept.length > 0 || lost.length > 0) && holds, appended, staged, pending, adds };
+  return { bytes, notKept, nowhere: lyingNowhere(state.fullModel ?? state.model).length, lastHolds: (notKept.length > 0 || lost.length > 0) && holds, appended, staged, pending, adds };
 }
 
 /** A PDF as Meno holds it (lib/pdf/reader), where it is what its SHA-256 says; one held damaged marked not had. */
