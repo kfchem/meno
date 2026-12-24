@@ -28,6 +28,7 @@ import { pdfBytes } from "../../../../lib/pdf/reader";
 import { readPdfsAt } from "./pdfItems";
 import { anyLeftOut, leftOut, noting, type LeftOut } from "./readNotes";
 import { readStructureMaps, type StructureMap } from "../chem/structureMaps";
+import { mapsOfOwnArrows } from "../chem/mapsOpened";
 import { pictureBytes, pictureBytesNow } from "../../../../lib/picture/held";
 import { FILM_FOR_SLIDES } from "../../../../lib/picture/image";
 import { placesRead, readDrawn } from "./copyPaste";
@@ -537,8 +538,10 @@ function readWorkspaceNoting(text: string): Workspace | null {
   };
   // (what is drawn read at the point of the style it was drawn in)
   const style = r.style != null ? acceptStyleChoice(r.style) : undefined;
-  const drawn = readDrawn(data, style ? pointFor(styleOf(style).bondLengthPt) : POINT);
-  if (!drawn) return null;
+  const given = readDrawn(data, style ? pointFor(styleOf(style).bondLengthPt) : POINT);
+  if (!given) return null;
+  // (one of an earlier form: an arrow's atom map of another arrow's structures, as a paste left it, set right - chem/mapsOpened)
+  const drawn = data.mapsOfEarlierForm === true ? mapsOfOwnArrows(given) : given;
   const rings: Record<string, boolean> = {};
   if (typeof r.aromaticRings === "object" && r.aromaticRings) {
     for (const [k, v] of Object.entries(r.aromaticRings)) if (typeof v === "boolean") rings[k] = v;

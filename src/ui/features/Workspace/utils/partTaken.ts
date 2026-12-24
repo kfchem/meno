@@ -3,6 +3,7 @@ import { drawnOf } from "../fileActions";
 import { styleOf } from "../../../../lib/chem/style";
 import { carriedByCycle, cycleThings } from "./cycles";
 import { partToCopy, schemeAmong } from "./copyPaste";
+import { withMapsTaken } from "./mapsCopied";
 import { atomsTaken, bondsAmong, withTheirHydrogens } from "./selection";
 import { selectedOf } from "../store/slices/selectionSlice";
 import { tieRenumbered } from "./tiedCaptions";
@@ -93,7 +94,7 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
   // (each arrow and "+" once: among the atoms, or selected for itself)
   const allArrows = [...(drawn?.arrows ?? []), ...lone.filter((a) => !drawn?.arrows?.some((x) => x.id === a.id))];
   const allPluses = [...(drawn?.pluses ?? []), ...lonePluses.filter((p) => !drawn?.pluses?.some((x) => x.id === p.id))];
-  const part: Drawn = {
+  const all: Drawn = {
     ...(drawn ?? { atoms: [], bonds: [] }),
     ...(allArrows.length ? { arrows: allArrows } : {}),
     ...(allPluses.length ? { pluses: allPluses } : {}),
@@ -109,6 +110,8 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
     ...(cycles.length ? { cycles } : {}),
     ...(orbitals.length ? { relations: [...(drawn?.relations ?? []), ...orbitals] } : {}),
   };
+  // (the atom maps that go whole with it, and what the others put on it: utils/mapsCopied)
+  const part = withMapsTaken(all, { ...state, model: state.fullModel ?? model }, ids3d);
   // (a bond between two such ends goes only where it is selected itself; one to an atom that goes, with that atom; an arrow on the atoms
   //  where it is selected itself, or with the atoms it is drawn on; and of the reaction arrows, "+" signs and words, those selected
   //  themselves and those among the atoms that go, as Delete takes them - not a compound's number, or an arrow, that only lies by such

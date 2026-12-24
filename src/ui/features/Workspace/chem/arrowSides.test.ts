@@ -9,8 +9,11 @@ import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
 import { inScope } from "../conversation/scope";
 import { readOne } from "../conversation/tools";
-import { emptyWorkspaceDocument, setAtomMap, type WorkspaceDocument } from "../document";
+import { createWorkspaceDocument, emptyWorkspaceDocument, setAtomMap, type WorkspaceDocument } from "../document";
+import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Arrow, Model, Plus } from "../store/types";
+import { noting } from "../utils/readNotes";
+import { readWorkspace, workspaceText } from "../utils/workspace";
 import { schemeRoles } from "../workflow/schemeRoles";
 import { type HowTaken, keptMap, mapMadeSaid, mapStanding, reactionOf, structuresNamed } from "./atomMap";
 import { reactionForSmiles } from "./reactionFile";
@@ -770,6 +773,18 @@ describe("a salt written over an arrow as its ions, the counter-ion past the arr
     for (const on of [0, 7]) {
       const p = charged(drawn([...coupling(0, 0), ...coupling(on, -6)], [[0, 0], [on, -6]].flatMap(([x, y]): [number, number, number, number][] => [[x + 12.5, y, x + 16.5, y], [x + 30.8, y, x + 34.8, y]])), { C: 1, D: -1, K: 1, L: -1 });
       expect([taken(p)[1], saidOf(p)[1], taken(p)[3], saidOf(p)[3]], `${on}`).toEqual(["F + G > H", "", "N + O > P", ""]);
+      // (and each step's map is its own on the page as the last form saved it, opened: read by itself, an arrow takes of the other rows too)
+      let d: WorkspaceDocument = { ...emptyWorkspaceDocument(), model: p.model, arrows: p.arrows, pluses: p.pluses, nextId: 10_000 };
+      for (const a of p.arrows) {
+        const { reactants, products, left, either, doubted } = reactionOf(d.model, a, d.pluses, d.arrows);
+        d = setAtomMap(d, a.id, { ...heldMap(d.model, reactants.flat(), products.flat(), new Map()), ...([...left, ...either].length ? { left: [...left, ...either].flat() } : {}), ...(doubted.length ? { doubted: doubted.flat() } : {}) });
+      }
+      const doc = createWorkspaceDocument();
+      doc.reset(d);
+      const store = createEditorStore(doc);
+      connectStoreToDocument(store, doc);
+      const { value, left } = noting(() => readWorkspace(JSON.stringify({ ...JSON.parse(workspaceText(store.getState())), version: 7 })));
+      expect([value!.drawn.arrows!.map((a) => a.atomMap), left.copiedMap ?? 0], `${on}`).toEqual([d.arrows.map((a) => a.atomMap), 0]);
     }
   });
 });

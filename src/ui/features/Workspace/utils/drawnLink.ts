@@ -1,10 +1,10 @@
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { readStereo } from "../../../../lib/layout/drawn";
 import { drawingOf } from "../chem/drawing";
-import { keepsAny, statedOf } from "../configuration/kept";
+import { keepsAny, keptBondMoved, keptCentreMoved, statedOf } from "../configuration/kept";
 import { identityInputOf } from "../chem/identityOf";
 import { unitsOf, type GivenPlace, type IdentityInput } from "../../../../lib/chem/identity";
-import type { Model, Molecule3D } from "../store/types";
+import type { ArrowAtomMap, Model, Molecule3D } from "../store/types";
 
 type Atom = Model["atoms"][number];
 type Bond = Model["bonds"][number];
@@ -68,7 +68,7 @@ export function signatureOf(model: Model, ids: Iterable<number>): string {
   }
   const atoms = [...of]
     .flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []))
-    .map((a) => `${a.id}:${a.el}:${a.charge ?? 0}:${a.isotope ?? ""}`)
+    .map((a) => `${a.id}:${atomSaid(a)}`)
     .sort();
   // (a plain hydrogen drawn on one of its atoms and on nothing else - as Clean-up draws one on a centre to wedge it: the
   //  structure's, as identity folds it in, so drawn or not it is the same structure and its wedge is read with the centre)
@@ -103,6 +103,21 @@ export function signatureOf(model: Model, ids: Iterable<number>): string {
     })
     .sort();
   return [...atoms, "|", ...bonds, ...(read.said.length ? ["|", ...read.said] : [])].join(",");
+}
+
+/** What a signature (`signatureOf`) says of its drawing's atoms, by id: what each is, as `atomSaid` writes it, and the bonds between two of them. Null where it is none. */
+export function signatureRead(signature: string): { atoms: Map<number, string>; bonds: { a: number; b: number; said: string; binds: number[] }[] } | null {
+  const at = signature.indexOf(",|");
+  if (at < 0) return null;
+  // (a label may hold a comma: an atom ends where the next one's id begins)
+  const atoms = new Map([...signature.slice(0, at).matchAll(/(-?\d+):(.*?:-?\d+:\d*)(?=,-?\d+:|$)/gs)].map((m) => [Number(m[1]), m[2]]));
+  const bonds = [...(signature.slice(at + 2).split(",|")[0]).matchAll(/,(-?\d+)-(-?\d+):([^:,]+):[^:,]*(?::([^,]*))?/g)].map((m) => ({ a: Number(m[1]), b: Number(m[2]), said: m[3], binds: m[4] ? m[4].split(" ").map(Number) : [] }));
+  return atoms.size ? { atoms, bonds } : null;
+}
+
+/** An atom as a signature says it: its element or label, its charge, its mass. */
+export function atomSaid(a: Pick<Atom, "el" | "charge" | "isotope">): string {
+  return `${a.el}:${a.charge ?? 0}:${a.isotope ?? ""}`;
 }
 
 /**
@@ -230,9 +245,28 @@ function configurationsRead(model: Model, of: ReadonlySet<number>): { said: stri
 export function linkOf(m: Pick<Molecule3D, "drawnFrom" | "drawnAs">, model: Model): "live" | "changed" | "gone" | null {
   if (!m.drawnFrom) return null;
   const ids = m.drawnFrom.filter((id): id is number => id != null);
-  const present = new Set(model.atoms.map((a) => a.id));
-  if (!ids.some((id) => present.has(id))) return "gone";
+  const { byId } = pageIndex(model);
+  if (!ids.some((id) => byId.has(id))) return "gone";
   return m.drawnAs != null && signatureOf(model, ids) !== m.drawnAs ? "changed" : "live";
+}
+
+/**
+ * `part` with each atom under the id `to` gives it, in all that names an atom: a bond's ends, a wedge's narrow end, what a haptic bond
+ * binds, and the configuration kept at a centre or a bond, which names its neighbours - left as they were, a structure that states one
+ * would read as another. Every atom of `part` is in `to`.
+ */
+export function renumbered(part: Model, to: ReadonlyMap<number, number>): Model {
+  const id = (n: number) => to.get(n) ?? n;
+  return {
+    atoms: part.atoms.map(({ config, ...a }) => {
+      const kept = config && keptCentreMoved(config, to);
+      return { ...a, id: id(a.id), ...(kept ? { config: kept } : {}) };
+    }),
+    bonds: part.bonds.map(({ config, ...b }) => {
+      const kept = config && keptBondMoved(config, to);
+      return { ...b, a: id(b.a), b: id(b.b), ...(b.narrow != null ? { narrow: id(b.narrow) } : {}), ...(b.endpoints ? { endpoints: b.endpoints.map(id) } : {}), ...(kept ? { config: kept } : {}) };
+    }),
+  };
 }
 
 /**
@@ -258,4 +292,28 @@ export function relinked<M extends Pick<Molecule3D, "drawnFrom" | "drawnAs">>(
   }
   if (linkOf(m, part) !== "live") return { ...m, drawnFrom };
   return { ...m, drawnFrom, drawnAs: signatureOf(pasted, drawnFrom.filter((id): id is number => id != null)) };
+}
+
+/**
+ * An arrow's atom map pasted with the reaction it is of, tied to the pasted drawing's atoms, which `idOf` renames, in `model`, the
+ * page with them put down: of the drawing as it is where it was so in what was copied (`part`), of the drawing before a change where
+ * it was not. None where not every drawn atom it holds came with it: it is the map of that whole reaction, and on the atoms it was
+ * copied from it would number, and clear, what is another arrow's.
+ */
+export function mapRelinked(map: ArrowAtomMap, part: Model, model: Model, idOf: (id: number) => number | undefined): ArrowAtomMap | undefined {
+  const ids = [...map.reactant.drawnFrom, ...map.product.drawnFrom].filter((id): id is number => id != null);
+  if (ids.some((id) => idOf(id) == null)) return undefined;
+  const tied = (side: ArrowAtomMap["reactant"]) => ({ ...side, drawnFrom: side.drawnFrom.map((id) => (id == null ? null : idOf(id)!)) });
+  // (the structures it left out, or took in with a doubt: as they came with it - one not copied is none of the copy's)
+  const { left, doubted, ...of } = map;
+  const here = (atoms: number[] | undefined) => (atoms ?? []).flatMap((id) => idOf(id) ?? []);
+  const [leftHere, doubtedHere] = [here(left), here(doubted)];
+  return {
+    ...of,
+    ...(leftHere.length ? { left: leftHere } : {}),
+    ...(doubtedHere.length ? { doubted: doubtedHere } : {}),
+    ...(signatureOf(part, ids) === map.drawnAs ? { drawnAs: signatureOf(model, ids.map((id) => idOf(id)!)) } : {}),
+    reactant: tied(map.reactant),
+    product: tied(map.product),
+  };
 }

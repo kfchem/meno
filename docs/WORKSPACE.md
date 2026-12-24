@@ -2506,6 +2506,18 @@ as R and S are, cannot be told from its neighbours'.
   an atom's number of a kind (`atomNumberSaid`) and one writes the card's
   head (`atomCardHead`, utils/atomNumbers); a kind added to the list gets
   its row there.
+- **In a row kept with it.** What Meno keeps with a molecule in 3D of the
+  configurations its making did not hold names each atom by its number in
+  the molecule's own order, and says that it is that (`chem/placesSaid`):
+  "configuration at atoms 9 and 18 (atom order) not kept in 3D", "the
+  double bond 3=4 (atom order)". A haptic bond's star (*) is no atom, and
+  is not counted; nor is a label bound to a metal through its ring or its
+  pi system (Cp, cod), whose own atoms come after the drawing's
+  (`chem/atomOrder`, which numbers the drawing's *Atom order* too, the
+  same before and after its 3D structure is made). No element is joined
+  to the number. Not its atom map
+  number, whatever the drawing shows: the map may be made again or taken
+  away, and the row stays.
 - **How they are drawn.** In the balls' own shader (utils/occlusionMaterial,
   `withBallNumbers`), from a picture of the digits 0 to 9: upright and
   facing the viewer whichever way the molecule is turned, so that they

@@ -1591,9 +1591,13 @@ work.meno (zip)
     electron-pushing arrows, molecules in 3D and their measurements,
     pictures, slides, catalytic cycles, handwriting and its strokes, texts,
     PDFs, their pages laid apart and the writing on them, sets, steps, wires,
-    a step's earlier runs and jobs under way. Ties whose other end is not
-    there: a set's member, a result set's step, a text's molecule and words
-    tied to an arrow. Within a molecule in 3D: a calculation's record, its
+    a step's earlier runs and jobs under way. An atom map, an arrow's
+    (the arrow stays) or one between structures: one with any value that
+    is none of a map's, in a copy's record one of atoms the record does not
+    hold, and one an arrow holds of the reaction it was copied from
+    (docs/ATOM-MAPPING.md, *Files saved before*). Ties whose other end is
+    not there: a set's member, a result set's step, a text's molecule and
+    words tied to an arrow. Within a molecule in 3D: a calculation's record, its
     results and its notes of what could not be read, and each property of
     a frame (`Molecule3D.properties`) that does not read, and each entry
     it was made from that is no text. Within a
@@ -1688,10 +1692,12 @@ opens: it is converted to the form this build saves as it is read, once.
   | Workspace | 4 | 5 | each drawn atom with a map number shows it (`numberShown: "map"`), as the drawing showed it; what an atom, a molecule in 3D or a renumbered map held in a number's place - a locant, 4a (`mapText`, `mapTexts`, `texts`) - leaves: a map's numbers are plain numbers, the locants a kind of their own |
   | Workspace | 5 | 6 | in a cage, each stereocentre on a ring that looks flat, saved with a plain bond and said to be shown by the drawing (`stereoCentre`), gets the wedge or hashes that state the configuration it keeps (`config`), and is no longer said so; in a flat drawing kept under a chair (`flatKept`) as well |
   | Workspace | 6 | 7 | what the form left unsaid of the arrangement round a main-group atom of six bonds, and round a square-planar metal with an H drawn on it unless its bonds lay as an X, is said to be unsaid (`arrangementUntold`, `ofUntold`), and settled as the file opens (below); a group folded under a label says so of its own atom (`arrangementOpen`) |
+  | Workspace | 7 | 8 | nothing in the data: a page with a mapped reaction arrow has its arrows' maps gone through as it opens, each to be of the arrow's own structures (docs/ATOM-MAPPING.md, *A mapped reaction copied*) |
   | Record | 1 | 2 | the same as workspace 2 to 3, for the arrows a copy carries |
   | Record | 2 | 3 | the same as workspace 4 to 5, for the atoms, molecules and maps a copy carries |
   | Record | 3 | 4 | the same as workspace 5 to 6, for the structures a copy carries |
   | Record | 4 | 5 | the same as workspace 6 to 7, for the structures a copy carries |
+  | Record | 5 | 6 | the same as workspace 7 to 8, for the arrows a copy carries |
 
   Forms up to 6 come from a Meno that did not read these arrangements from
   a drawing, and so did not mark every one it drew with none given. The
@@ -1771,6 +1777,13 @@ opens: it is converted to the form this build saves as it is read, once.
   where the mark would point against the side the depth has the group on, or
   the group leaves the page by less than 10 degrees and its side is not sure:
   Clean-up draws and marks the H there.
+
+  Workspace 7 to 8 marks such a page and no more, as which map is whose is
+  read from the drawing: `chem/mapsOpened` does so as the page opens, once,
+  and the mark is not kept. A page of form 8 says by its form that each
+  arrow's map is its own, and opens with every map as it was saved: gone
+  through again, two reactions close together would be in doubt at every
+  opening.
 
 ### A step's jobs
 

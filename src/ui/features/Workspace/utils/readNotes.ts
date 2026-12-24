@@ -40,6 +40,8 @@ const NOUNS = {
   picture: ["picture", "pictures"],
   slide: ["slide", "slides"],
   cycle: ["catalytic cycle", "catalytic cycles"],
+  arrowMap: ["reaction arrow's atom map", "reaction arrows' atom maps"],
+  copiedMap: ["copied reaction's atom map", "copied reactions' atom maps"],
   structureMap: ["atom map between structures", "atom maps between structures"],
   conversation: ["conversation", "conversations"],
   conversationSaid: ["thing said in a conversation", "things said in conversations"],
