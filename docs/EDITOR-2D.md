@@ -5060,8 +5060,12 @@ lipids each have their own way of being drawn, which it should know.
      states neither, whichever group was drawn first, and the bond is ringed.
      Only where one of the two is about on the line - within 20 degrees of it,
      straight on or back along the bond - and the other further from it, by
-     10 degrees or more, is the other read. So a group led round an end takes
-     the bond from one isomer to the other only through neither.
+     10 degrees or more, is the other read. So a group led round an end while
+     the other stays off the line comes back to the isomer it left, with
+     neither said between: near the line again, on the other's side, it is
+     the other that is read. The other isomer is drawn by leading the
+     second group across too, and no bond goes straight from one to the
+     other.
      The text says that an end outside a ring is not to be drawn so, and not
      how one is read (ST-4.1); the rule is Meno's own (`from2d.ts`
      `groupRead`). An end in a ring - one of eight atoms or more, or a cage
