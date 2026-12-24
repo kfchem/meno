@@ -6042,7 +6042,15 @@ lipids each have their own way of being drawn, which it should know.
        bond leaves the line, is made another kind of bond or loses its
        label, and it keeps within it a mark the bond had from a figure
        (`inLineSettled`). A centre two of whose bonds come in line says
-       neither R nor S, and goes on from there in the same way.
+       neither R nor S, and goes on from there in the same way. An odd
+       run of cumulated double bonds (a butatriene's) with an end under a
+       label says what it said until an atom at it is moved, or a part of
+       it turned over, and neither from then on, wherever its bonds are,
+       marked on the double bond of one end (`lib/chem/openAtLabel.ts`
+       `doublesAcross`). An allene's R or S goes by the side the page has
+       the bond of the label's end on. Marked is every double bond a
+       drawing can be read to say E or Z of: that of an imine with its H
+       drawn too, whose E and Z are no two compounds.
      - A label with two ways out, or an atom beside it, carried 100
        degrees or more round the other is read as the page then shows it,
        which can be the other isomer than the same move gives with the

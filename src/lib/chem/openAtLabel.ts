@@ -10,6 +10,7 @@ import { openDoubleBonds, readStereo } from "../layout/drawn";
 import { degrees, drawingOf, narrowEnd, type DrawingModel } from "../layout/drawingOf";
 import { structuresOf } from "./magnified2d";
 import { groupRead, structureCentre } from "./perception/stereo/from2d";
+import { cumulatedRuns } from "./perception/stereo/runs";
 
 /** What the mark (`Bond.unsure`) of a double bond that a move left in line begins with; after it, that of a mark the bond had before. */
 export const IN_LINE_MARK = "in line|";
@@ -26,6 +27,35 @@ export function inLineOpen<M extends { bonds: readonly (Parameters<typeof leftIn
   return model.bonds.some(leftInLine) ? { ...model, bonds: model.bonds.map((b) => (leftInLine(b) ? { ...b, stereo: "either" as const } : b)) } : model;
 }
 
+/** A drawing's atoms and bonds as its double bonds are found in it, by id. */
+type Doubled<B> = { atoms: readonly { id: number; el?: string; charge?: number }[]; bonds: readonly B[] };
+
+/** The runs of cumulated double bonds in `model` (perception/stereo/runs): the atoms of each end to end, by id, and whether it is of an odd number of them. */
+export function runsIn(model: Doubled<{ a: number; b: number; order: number }>): { odd: boolean; atoms: readonly number[] }[] {
+  const doubled = model.bonds.flatMap((b) => (b.order === 2 ? [b.a, b.b] : []));
+  if (new Set(doubled).size === doubled.length) return [];
+  const index = new Map(model.atoms.map((a, i) => [a.id, i]));
+  const bonds = model.bonds.map((b) => ({ a: index.get(b.a)!, b: index.get(b.b)!, order: b.order }));
+  return cumulatedRuns({ atoms: model.atoms, bonds }).map((r) => ({ odd: r.odd, atoms: r.atoms.map((i) => model.atoms[i].id) }));
+}
+
+/**
+ * What E or Z is told across in `model`: each double bond, and each odd run of cumulated ones as one (a butatriene's) - its `atoms` end to
+ * end, by id, and the `bonds` a mark that it says neither may stand on, the double bond's own or that of either end of the run. A double
+ * bond of an even run, an allene's, is none: it has an axis.
+ */
+export function doublesAcross<B extends { a: number; b: number; order: number }>(model: Doubled<B>): { atoms: readonly number[]; bonds: readonly B[] }[] {
+  const doubles = model.bonds.filter((b) => b.order === 2);
+  const runs = runsIn(model);
+  const alone = (b: B) => ({ atoms: [b.a, b.b], bonds: [b] });
+  const within = new Set(runs.flatMap(({ atoms }) => atoms.slice(1).map((x, k) => pair(atoms[k], x))));
+  const of = (p: number, q: number) => doubles.find((b) => pair(b.a, b.b) === pair(p, q))!;
+  return [
+    ...doubles.filter((b) => !within.has(pair(b.a, b.b))).map(alone),
+    ...runs.flatMap(({ odd, atoms }) => (odd ? [{ atoms, bonds: [of(atoms[0], atoms[1]), of(atoms[atoms.length - 2], atoms[atoms.length - 1])] }] : [])),
+  ];
+}
+
 /**
  * `model` with those of its double bonds `ids` that could have an E and a Z (lib/layout/drawn `openDoubleBonds`) marked as of neither: a
  * label was just drawn out at an end of each. One already marked stays as it is. `model` itself where there is none. Asked of each
@@ -40,23 +70,27 @@ export function openAtLabel<M extends DrawingModel & { bonds: readonly (DrawingM
  * `model`, the groups held under labels in it drawn out as the atoms `own`, with each double bond at one of them that such a label leaves
  * saying neither marked as of neither E nor Z: at an end of it the one other bond goes straight on from it or back along it, or both go to
  * one side of it (perception/stereo/from2d `groupRead`), so that the drawing says neither, while a file's places alone, read by another
- * program, would name one; and each a move left in line (`leftInLine`). A stereocentre with a bond into or out of such a group likewise,
+ * program, would name one; and each a move left in line (`leftInLine`), whatever it could have. A stereocentre with a bond into or out of such a group likewise,
  * whose wedges say neither hand - two of its bonds in line, mostly (`openCentres`). `model` itself where there is none, as mostly.
  */
 export function openInLine<M extends DrawingModel>(model: M, own: ReadonlySet<number>): M {
   if (!own.size) return model;
-  const doubles = model.bonds.filter((b) => b.order === 2);
-  const ends = new Map<number, number[]>(doubles.flatMap((b): [number, number[]][] => [[b.a, []], [b.b, []]]));
+  const marked = inLineOpen(model);
+  const across = doublesAcross(marked);
+  const ends = new Map<number, number[]>(across.flatMap(({ atoms }): [number, number[]][] => [[atoms[0], []], [atoms[atoms.length - 1], []]]));
   for (const b of model.bonds) {
     ends.get(b.a)?.push(b.b);
     ends.get(b.b)?.push(b.a);
   }
   const at = new Map(model.atoms.map((a) => [a.id, a]));
-  const saysNeither = (e: number, f: number): boolean => {
+  // (the first of `atoms` an end, the next the one it goes on through)
+  const saysNeither = (atoms: readonly number[]): boolean => {
+    const [e, f] = atoms;
     const others = ends.get(e)!.filter((w) => w !== f);
-    return others.length > 0 && [e, f, ...others].some((w) => own.has(w)) && endReadAt((x) => at.get(x)!, e, f, others, () => inSomeRing(model.bonds, e, others)) == null;
+    return others.length > 0 && [...atoms, ...others].some((w) => own.has(w)) && endReadAt((x) => at.get(x)!, e, f, others, () => inSomeRing(model.bonds, e, others)) == null;
   };
-  return openCentres(openOf(model, doubles.filter((b) => leftInLine(b) || saysNeither(b.a, b.b) || saysNeither(b.b, b.a))), own);
+  const neither = across.filter(({ atoms, bonds }) => !bonds.some((b) => b.stereo === "either") && (saysNeither(atoms) || saysNeither([...atoms].reverse())));
+  return openCentres(openOf(marked, neither.map(({ bonds }) => bonds[0])), own);
 }
 
 /**
@@ -128,7 +162,7 @@ function openOf<M extends DrawingModel>(model: M, among: DrawingModel["bonds"]):
   return here.size ? { ...model, bonds: model.bonds.map((b) => (here.has(b) ? { ...b, stereo: "either" as const } : b)) } : model;
 }
 
-/** The double bonds of one structure, its atoms given, that could have an E and a Z and state neither, by their two atoms. */
+/** The double bonds of one structure, its atoms given, that could have an E and a Z and state neither, by their two atoms: of an odd run of cumulated ones that of either end. */
 function openPairsOf(model: DrawingModel, own: ReadonlySet<number>): string[] {
   const m = { ...model, atoms: model.atoms.filter((a) => own.has(a.id)), bonds: model.bonds.filter((b) => own.has(b.a) && own.has(b.b)) };
   const d = drawingOf(m);
@@ -136,8 +170,12 @@ function openPairsOf(model: DrawingModel, own: ReadonlySet<number>): string[] {
     atoms: d.atoms.map((a) => ({ el: a.el ?? "C", hs: a.hs, ...(a.charge ? { charge: a.charge } : {}) })),
     bonds: d.bonds.map(({ a, b, order }) => ({ a, b, order })),
   });
-  const straight = new Set(open.straight);
-  return d.bonds.flatMap((b, k) => (open.either.includes(k) || (b.order === 2 && straight.has(b.a) && straight.has(b.b)) ? [pair(m.atoms[b.a].id, m.atoms[b.b].id)] : []));
+  const straight = new Set(open.straight.map((i) => m.atoms[i].id));
+  const either = new Set(open.either.map((k) => pair(m.atoms[d.bonds[k].a].id, m.atoms[d.bonds[k].b].id)));
+  return doublesAcross(m).flatMap(({ atoms, bonds }) => {
+    const pairs = bonds.map((b) => pair(b.a, b.b));
+    return pairs.some((p) => either.has(p)) || (straight.has(atoms[0]) && straight.has(atoms[atoms.length - 1])) ? pairs : [];
+  });
 }
 
 const pair = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);
