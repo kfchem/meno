@@ -7,13 +7,16 @@
  * places has the page's mark. A centre that was open before, two compounds by its two ways, stays open: neither the drawing said it nor
  * does the bond.
  *
- * On a cage's ring that looks flat no plain bond says a configuration, wherever it is drawn (lib/chem/perception/projection/cageMarks):
- * Clean-up draws a wedge there. A centre the bond makes on one is said to be shown by nothing (`stereoCentre` false): open, and marked so.
+ * On a cage a plain bond says a configuration only where it stands at a place that has a word, axial or equatorial, the one the pointer had
+ * as it was drawn (lib/chem/perception/projection/cageWords). Drawn elsewhere it can be off from where the compound's own drawing has it, and
+ * be read as the other epimer: Clean-up draws a methyl on some of these atoms with a wedge, or with the cage a little otherwise. So a centre
+ * the bond makes with its groups at no such place - on a boat, a ring of five, a ring that looks flat - is said to be shown by nothing
+ * (`stereoCentre` false): open, and marked so. What Clean-up draws is said by Clean-up, and never asked here.
  */
 import { decidingOf } from "../../../../lib/chem/isomers";
 import { factsOf } from "../../../../lib/chem/perception/facts";
 import { plainHydrogenAtoms } from "../../../../lib/chem/perception/fold";
-import { markedInCages } from "../../../../lib/chem/perception/projection/cageMarks";
+import { placesNamed } from "../../../../lib/chem/perception/projection/cageWords";
 import { stereocentresIn } from "../../../../lib/chem/perception/stereo/from2d";
 import { drawingOf } from "../../../../lib/layout/drawingOf";
 import { identityInputOf } from "../chem/identityOf";
@@ -36,11 +39,11 @@ function unwedgedIn(part: Model): Atom[] {
 }
 
 
-/** The atoms of `part`'s cages where a plain bond states nothing, by id. */
-function onFlatLooking(part: Model): Set<number> {
-  const { atoms, bonds } = drawingOf(part);
-  const graph = { atoms: atoms.map((a) => ({ el: a.el ?? "C", hs: a.hs })), bonds: bonds.map(({ a, b, order }) => ({ a, b, order })) };
-  return new Set([...markedInCages(graph, (i) => atoms[i], (i) => atoms[i].z != null)].map((i) => part.atoms[i].id));
+/** Whether an atom of `part`, by id, has its groups at places that have a word (lib/chem/perception/projection/cageWords `placesNamed`). */
+function namedIn(part: Model): (id: number) => boolean {
+  const { atoms, bonds, index } = drawingOf(part);
+  const named = placesNamed(atoms, bonds);
+  return (id) => named(index.get(id)!);
 }
 
 /** The centres of `part` left open whose two ways are two compounds, by id: not the bridgeheads of bicyclo[3.2.1]octane itself, whose cage closes one way only. */
@@ -71,7 +74,16 @@ export function centresMadeShown(model: Model, before: Model, a: number, b: numb
   const ends = new Set([a, b]);
   const made = centres.filter((x) => (ends.has(x.id) && (!was.has(x.id) || x.stereoCentre === false)) || (x.stereoCentre == null && !open.has(x.id)));
   if (!made.length) return model;
-  const flat = onFlatLooking(part);
-  const said = new Map(made.map((x) => [x.id, !flat.has(x.id)]));
+  const named = namedIn(part);
+  const said = new Map(made.map((x) => [x.id, named(x.id)]));
   return { ...model, atoms: model.atoms.map((x) => (said.has(x.id) ? { ...x, stereoCentre: said.get(x.id)! } : x)) };
+}
+
+/** `model`, its atoms `moved` put elsewhere just now: a centre said to be shown by nothing, a group of it led away from where it was drawn, is shown by its place where that has a word. */
+export function centresMovedShown(model: Model, moved: ReadonlySet<number>): Model {
+  const open = new Set(model.atoms.flatMap((x) => (x.stereoCentre === false ? [x.id] : [])));
+  if (!open.size) return model;
+  const led = new Set(model.bonds.flatMap((b) => (moved.has(b.a) === moved.has(b.b) ? [] : [b.a, b.b].filter((id) => open.has(id)))));
+  const shown = new Set([...led].filter((id) => namedIn(structureWith(model, id))(id)));
+  return shown.size ? { ...model, atoms: model.atoms.map((x) => (shown.has(x.id) ? { ...x, stereoCentre: true } : x)) } : model;
 }

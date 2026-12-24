@@ -5,10 +5,11 @@ import { readStereo, sameConfiguration } from "../../../../lib/layout/drawn";
 import { cleanUp } from "../chem/cleanUp";
 import { drawnSmiles } from "../chem/drawnSmiles";
 import { drawingOf, unsureOf } from "../chem/drawing";
-import { addStroke, createWorkspaceDocument, deleteParts, emptyWorkspaceDocument, type WorkspaceDocument } from "../document";
+import { addStroke, createWorkspaceDocument, deleteParts, emptyWorkspaceDocument, moveAtom, type WorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
+import { startStroke, strokeTarget } from "../utils/stroke";
 import { measured } from "../../../../testing/timeouts";
 import { chairExtension } from "./extend";
 import { chairFromFlat, withChair } from "./fromFlat";
@@ -66,6 +67,8 @@ const changed = (before: Model, after: Model) => {
   const now = centresOf(after);
   return [...centresOf(before)].filter(([c, t]) => !now.has(c) || !sameConfiguration(now.get(c)!, t)).length;
 };
+/** The atom of `m` at the other end of bond `b` from `id`. */
+const endOf = (m: Model, b: Model["bonds"][number], id: number) => m.atoms.find((a) => a.id === (b.a === id ? b.b : b.a))!;
 /** The atoms said to show their configuration by their places. */
 const shownIn = (m: Model) => m.atoms.flatMap((a, i) => (a.stereoCentre ? [i] : []));
 /** What `m` is once cleaned up: how many atoms are still said to be shown by nothing, how many are marked, and the compound. */
@@ -88,6 +91,8 @@ const OCTANE = "C1CC2CCC(C1)C2";
 /** 2-Methylbicyclo[3.2.1]octane, its methyl equatorial. */
 const METHYLOCTANE = "C[C@@H]1CC[C@@H]2CC[C@H]1C2";
 const NORBORNANE = "C1CC2CCC1C2";
+/** What the mark says of a centre whose group, drawn by hand, stands at a place with no word. */
+const NO_PLACE = "No R or S: a plain bond at it does not show which of its two free positions it takes.";
 
 describe("a methyl drawn by hand on a cage or a chair in space", () => {
   it.each([
@@ -128,31 +133,96 @@ describe("a methyl drawn by hand on a cage or a chair in space", () => {
     for (const m of [equatorial, axial]) expect([changed(cage, m), unsureOf(m).atoms.size]).toEqual([0, 0]);
   });
 
-  it("norbornane: exo on the side of the one-carbon bridge, endo on the other", () => {
-    const cage = drawnFromSmiles(NORBORNANE);
-    const [exo, endo] = sidesOf(cage, 0, 6).map((end) => methylTo(cage, 0, end));
-    expect(isOneOf(exo, "C[C@H]1C[C@@H]2CC[C@H]1C2")).toBe(true);
-    expect(isOneOf(endo, "C[C@@H]1C[C@@H]2CC[C@H]1C2")).toBe(true);
-  });
+  it.each([
+    ["norbornane's C2", NORBORNANE, 0, ["C[C@H]1C[C@@H]2CC[C@H]1C2", "C[C@@H]1C[C@@H]2CC[C@H]1C2"]],
+    ["2-methylbicyclo[2.2.2]octane's C3", "C[C@H]1CC2CCC1CC2", 2, ["C[C@H]1[C@@H](C)C2CCC1CC2", "C[C@H]1[C@H](C)C2CCC1CC2"]],
+  ] as const)("%s, whose places have no word: drawn at either of them it is open, and marked; so is one drawn again where Meno's own was; Meno's own drawing of either is read", (_, smiles, i, epimers) => {
+    const cage = drawnFromSmiles(smiles);
+    const places = sidesOf(cage, i, (i + 6) % cage.atoms.length);
+    for (const end of places) {
+      const m = methylTo(cage, i, end);
+      expect([centresOf(m).has(i), [...unsureOf(m).said]]).toEqual([false, [[cage.atoms[i].id, NO_PLACE]]]);
+      expect(changed(cage, m)).toBe(0);
+    }
+    const drawn = epimers.map((x) => drawnFromSmiles(x));
+    expect(textOf(drawnSmiles(drawn[0]))).not.toBe(textOf(drawnSmiles(drawn[1])));
+    drawn.forEach((m, k) => {
+      expect([isOneOf(m, epimers[k]), unsureOf(m).atoms.size, m.atoms.filter((a) => a.stereoCentre === false).length]).toEqual([true, 0, 0]);
+      const group = m.atoms.find((a) => m.bonds.filter((b) => b.a === a.id || b.b === a.id).length === 1)!;
+      const c = endOf(m, m.bonds.find((b) => b.a === group.id || b.b === group.id)!, group.id);
+      expect(c.stereoCentre).toBe(true);
+      const again = addStroke(deleteParts(docOf(m), [group.id], []), c.id, [{ x: group.x, y: group.y }]).model;
+      expect([again.atoms.find((a) => a.id === c.id)!.stereoCentre, unsureOf(again).said.get(c.id)]).toEqual([false, NO_PLACE]);
+    });
+  }, measured(600));
 
-  it("bicyclo[2.2.2]octane: a second methyl on the first's side of their ring is the cis, meso compound, on the other the trans", () => {
-    const one = drawnFromSmiles("C[C@H]1CC2CCC1CC2");
-    const [cis, trans] = sidesOf(one, 2, 0).map((end) => methylTo(one, 2, end));
-    expect(letters(cis)).toBe("RS");
-    expect(["RR", "SS"]).toContain(letters(trans));
-    for (const m of [cis, trans]) expect(changed(one, m)).toBe(0);
-  });
+  it("is read where the pointer had a word, axial or equatorial, and nowhere else, all round every CH2 of cocaine, its mirror image, quinine, adamantane and tropane", () => {
+    const seen = { read: 0, open: 0 };
+    const COCAINE = "COC(=O)[C@H]1[C@@H](OC(=O)c2ccccc2)C[C@@H]2CC[C@H]1N2C";
+    for (const smiles of [COCAINE, mirrored(COCAINE), "COc1ccc2nccc([C@@H](O)[C@@H]3C[C@@H]4CCN3C[C@@H]4C=C)c2c1", "C1C2CC3CC1CC(C2)C3", TROPANE]) {
+      const cage = drawnFromSmiles(smiles);
+      drawingOf(cage).atoms.forEach((d, i) => {
+        if (d.z == null || d.hs !== 2) return;
+        const c = cage.atoms[i];
+        for (let deg = 0; deg < 360; deg += 30) {
+          const t = strokeTarget(cage, { ...startStroke("bond", c.id), free: true }, { x: c.x + 1.8 * Math.cos((deg * Math.PI) / 180), y: c.y + 1.8 * Math.sin((deg * Math.PI) / 180) }, 1.8);
+          if (!t || t.atomId != null) continue;
+          const m = methylTo(cage, i, t.end);
+          if (m.atoms[i].stereoCentre == null) continue; // (adamantane's: no centre)
+          const word = !!t.position;
+          expect([centresOf(m).has(i), unsureOf(m).atoms.has(c.id)], `${smiles}, atom ${i}, ${deg}`).toEqual([word, !word]);
+          seen[word ? "read" : "open"]++;
+        }
+      });
+    }
+    expect(seen.read).toBeGreaterThan(20);
+    expect(seen.open).toBeGreaterThan(60);
+  }, measured(2500));
+
+  it("drawn half way between two places, open, and then dragged to one: read there, by its atom dragged or a selection moved; where there is no word, dragged as you like, open", () => {
+    const cage = drawnFromSmiles(METHYLOCTANE);
+    const c = cage.atoms[3];
+    const [axial, equatorial] = (["axial", "equatorial"] as const).map((place) => placeAt(cage, 3, place));
+    const way = (p: Point) => Math.atan2(p.y - c.y, p.x - c.x);
+    const middle = Math.atan2(Math.sin(way(axial)) + Math.sin(way(equatorial)), Math.cos(way(axial)) + Math.cos(way(equatorial)));
+    const between = methylTo(cage, 3, { x: c.x + 1.5 * Math.cos(middle + 0.1), y: c.y + 1.5 * Math.sin(middle + 0.1) });
+    expect([centresOf(between).has(3), unsureOf(between).said.get(c.id)]).toEqual([false, NO_PLACE]);
+    const group = between.atoms[between.atoms.length - 1];
+    for (const [place, end] of [["axial", axial], ["equatorial", equatorial]] as const) {
+      const doc = createWorkspaceDocument();
+      const store = createEditorStore(doc);
+      connectStoreToDocument(store, doc);
+      doc.edit("Open", (d) => ({ ...d, ...docOf(between) }));
+      const [dragged, undone] = [() => store.getState().model, () => (doc.undo(), store.getState().model)];
+      const same = (m: Model) => sameConfiguration(centresOf(m).get(3)!, centresOf(methyl(cage, 3, place)).get(3)!);
+      store.getState().moveAtom(group.id, end.x, end.y);
+      expect([same(dragged()), unsureOf(dragged()).atoms.size]).toEqual([true, 0]);
+      expect(undone().atoms[3].stereoCentre).toBe(false);
+      // (a selection's drag: as it goes, then let go - one step)
+      store.getState().moveAtoms([{ id: group.id, x: end.x, y: end.y }], "drag");
+      expect(dragged().atoms[3].stereoCentre).toBe(false);
+      store.getState().settleMove("drag", [group.id]);
+      expect([same(dragged()), unsureOf(dragged()).atoms.size]).toEqual([true, 0]);
+      expect(undone().atoms[3].stereoCentre).toBe(false);
+      // (the whole structure moved: nothing is asked)
+      const all = dragged().atoms.map((a) => a.id);
+      store.getState().moveAtoms(dragged().atoms.map(({ id, x, y }) => ({ id, x: x + 5, y })), "all");
+      store.getState().settleMove("all", all);
+      expect(dragged().atoms[3].stereoCentre).toBe(false);
+    }
+    const open = methylTo(drawnFromSmiles(NORBORNANE), 0, { x: 9, y: 9 });
+    const d = open.atoms[0];
+    for (let deg = 0; deg < 360; deg += 45) expect(moveAtom(docOf(open), open.atoms[7].id, d.x + 1.5 * Math.cos((deg * Math.PI) / 180), d.y + 1.5 * Math.sin((deg * Math.PI) / 180)).model.atoms[0].stereoCentre).toBe(false);
+  }, measured(600));
 
   it.each([
     ["2-methylbicyclo[3.2.1]octane's C4", METHYLOCTANE, 3],
     ["tropane's C3", TROPANE, 7],
-    ["norbornane's C2", NORBORNANE, 0],
-    ["2-methylbicyclo[2.2.2]octane's C3", "C[C@H]1CC2CCC1CC2", 2],
   ] as const)("led round %s, goes from one configuration to the other only through none, which is marked", (_, smiles, i) => {
     const cage = drawnFromSmiles(smiles);
     const c = cage.atoms[i];
     const first = centresOf(methylTo(cage, i, sidesOf(cage, i, (i + 3) % cage.atoms.length)[0])).get(i)!;
-    // (by three degrees: the stretch where it is not said is four wide)
+    // (by three degrees: the two stretches where the pointer has no word are 24 wide or more)
     const read = Array.from({ length: 120 }, (_, k) => {
       const way = (k * Math.PI) / 60;
       const m = methylTo(cage, i, { x: c.x + 1.5 * Math.cos(way), y: c.y + 1.5 * Math.sin(way) });
@@ -163,6 +233,7 @@ describe("a methyl drawn by hand on a cage or a chair in space", () => {
     });
     const runs = read.filter((x, k) => x !== read[(k + 119) % 120]);
     expect([...runs].sort()).toEqual(["", "", "one", "other"]);
+    expect(read.filter((x) => !x).length).toBeGreaterThanOrEqual(16);
   }, measured(1500));
 
   it("leaves a centre that was open before, and mattered, open", () => {
@@ -183,7 +254,7 @@ describe("a methyl drawn by hand on a cage or a chair in space", () => {
       const c = cage.atoms[i];
       const plain = Array.from({ length: 12 }, (_, k) => methylTo(cage, i, { x: c.x + 1.5 * Math.cos((k * Math.PI) / 6), y: c.y + 1.5 * Math.sin((k * Math.PI) / 6) }));
       for (const m of plain) {
-        expect([centresOf(m).has(i), unsureOf(m).said.get(c.id)]).toEqual([false, "No R or S: a plain bond at it does not show which of its two free positions it takes."]);
+        expect([centresOf(m).has(i), unsureOf(m).said.get(c.id)]).toEqual([false, NO_PLACE]);
         expect(changed(cage, m)).toBe(0);
       }
       // (the wedge out where there is most room, as Clean-up draws one)
@@ -203,7 +274,8 @@ describe("a methyl drawn by hand on a cage or a chair in space", () => {
   it("says nothing of an atom between two cages, whose depth is only the drawing's", () => {
     const two = drawnFromSmiles("OC(C12CCC(CC1)CC2)C34CCC(CC3)CC4");
     expect(two.atoms[1].z).toBeDefined();
-    expect(shownIn(methylTo(two, 3, sidesOf(two, 3, 1)[0]))).toEqual([3]);
+    const drawn = methylTo(two, 3, sidesOf(two, 3, 1)[0]);
+    expect(drawn.atoms.flatMap((a, i) => (a.stereoCentre == null ? [] : [[i, a.stereoCentre]]))).toEqual([[3, false]]);
   });
 
   it("says nothing of a flat drawing, nor of a group that makes no centre", () => {

@@ -15,6 +15,7 @@ import { projectionBond } from "../../projections/extend";
 import { CHAIR_CHANGED, withChair } from "../../projections/fromFlat";
 import { sameStereo } from "../../chem/engineLayout";
 import { HAWORTH_SCALE, haworthDrawing } from "../../projections/haworth";
+import { centresMovedShown } from "../../projections/shownByPlace";
 import { useAppSettings } from "../../../../../lib/settings/appSettings";
 import { bondKeyPatch, bondKindPatchOn, bondKindStepPatch, doubleClickPatch, patchChangesNothing, type BondKey, type BondKindName } from "../../utils/bondKinds";
 import { gestureStep } from "../../../../../lib/doc/document";
@@ -334,7 +335,8 @@ export const createModelSlice = (
     // (and each label side set by hand the move has left on a bond let go, in the same step: utils/labelSide `labelSidesKept`)
     const moved = new Set(atoms);
     if (!moved.size) return;
-    const settled = (m: Model) => labelSidesKept(crossingsApart(m, moved), editorLayoutOptions(styleOf(doc.getState().style)));
+    // (and a group drawn on a cage where its place says nothing, led to one that does, shown by it: projections/shownByPlace)
+    const settled = (m: Model) => centresMovedShown(labelSidesKept(crossingsApart(m, moved), editorLayoutOptions(styleOf(doc.getState().style))), moved);
     if (settled(get().model) === get().model) return;
     doc.edit("move atoms", (d) => ({ ...d, model: settled(d.model) }), gestureStep(`move-atoms:${gesture}`));
   },

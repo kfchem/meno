@@ -127,3 +127,21 @@ export function wordToward({ places, groups }: FreeOfCage, to: { x: number; y: n
   if (Math.abs(apart(0) - apart(1)) < 2 * HALF_WAY) return null;
   return places[turned(0) >= turned(1) ? 0 : 1].word;
 }
+
+/**
+ * Whether the groups at an atom of a drawing stand at a place that has a word, by the rule of the word at the pointer (`wordToward`), as if the
+ * bond of one of them were led there now. Asked of an atom with two bonds in its cage. Any other says true: one with three, whose one free
+ * place is no choice, and one in no cage the drawing shows a solid of, a chair's, whose places are its ring's own.
+ */
+export function placesNamed(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): (atom: number) => boolean {
+  const facts = factsOf({ atoms: atoms.map((a) => ({ el: a.el ?? "C", hs: a.hs })), bonds });
+  return (c) => {
+    const inCage = facts.around[c].filter((n) => atoms[n].z != null && facts.sizeThrough(facts.bondBetween(c, n)) > 0);
+    if (inCage.length !== 2) return true;
+    return facts.around[c].some((n) => {
+      if (inCage.includes(n)) return false;
+      const free = freeOfCage(atoms, bonds.filter((b) => !((b.a === c && b.b === n) || (b.a === n && b.b === c)))).get(c);
+      return !free || wordToward(free, { x: atoms[n].x - atoms[c].x, y: atoms[n].y - atoms[c].y }) != null;
+    });
+  };
+}

@@ -4877,14 +4877,31 @@ lipids each have their own way of being drawn, which it should know.
        equatorial by where it is drawn, and the bridgeheads that matter once
        it is there are shown as they stand. A centre that was open before,
        its two ways two compounds, stays open: the cage was put down without
-       it. On a cage's ring that looks flat (above) a plain bond says
-       nothing, wherever it is drawn, Meno's own as little as one by hand: a
-       centre a bond makes there is said to be shown by nothing
-       (`Atom.stereoCentre` false), so that it is open and has the page's
-       mark, "a plain bond at it does not show which of its two free
-       positions it takes". A wedge or hashes at it say it, read flat, as
-       Clean-up's there are; and Clean-up, which draws the structure anew,
-       leaves none so marked. A group typed with an atom selected goes out where there is room,
+       it.
+     - On a cage or a bridged system, at an atom with two bonds in it, a bond
+       by hand says so only where it stands at a place with a word, the
+       "axial" or "equatorial" the pointer had as it was drawn
+       (`cageWords` `placesNamed`; above, *Axial and equatorial at a cage's
+       atoms*). Anywhere else - on a boat or a ring of five, norbornane's
+       and bicyclo[2.2.2]octane's, on a ring that looks flat, or within 12
+       degrees of half way between the two words - the centre it makes is
+       said to be shown by nothing (`Atom.stereoCentre` false): it is open and
+       has the page's mark, "a plain bond at it does not show which of its
+       two free positions it takes". For Clean-up draws the compound with
+       such a group by a wedge at some of these atoms, or its cage a little
+       otherwise, and a plain bond drawn by hand just where Clean-up has the
+       group was read as the other epimer at 15 places, 9 in eleven natural
+       products and their mirror images and 6 in 39 small cages, none of them
+       at a place with a word; no wider stretch without a reading caught them,
+       for both epimers can have the group in one direction. The price is 113
+       more, 37 and 76, that were read as meant and are open too.
+       A wedge or hashes at such a centre say it, read flat, as Clean-up's
+       there are. Its group dragged to a place with a word is read there
+       (`centresMovedShown`, as the drag ends). Asked only of what a bond by
+       hand makes: a centre Clean-up shows by its place keeps saying so, its
+       group dragged too; and Clean-up, which draws the structure anew, leaves
+       none so marked.
+     - A group typed with an atom selected goes out where there is room,
        not to one of the two places, and says nothing.
      - A wedge or hashes out of such a centre are read as before (out,
        behind), and where they contradict the direction drawn, the centre is

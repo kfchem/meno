@@ -67,7 +67,7 @@ import type { RunWith } from "./workflow/run";
 import type { Conversation } from "./conversation/types";
 import { updateConversation } from "./conversation/ops";
 import { straightenedGroup } from "./projections/extend";
-import { centresMadeShown } from "./projections/shownByPlace";
+import { centresMadeShown, centresMovedShown } from "./projections/shownByPlace";
 import { laidAgainWhereMoved, linksRead, relationsAdded, relationsOn, relationsOpened, writtenHsSettled } from "./utils/relations";
 import * as ownMath from "../../../lib/ownMath";
 
@@ -523,7 +523,8 @@ export function moveAtom(
   if (atom.x === x && atom.y === y) return doc;
   const next = atoms.slice();
   next[index] = { ...atom, x, y };
-  return { ...doc, model: { atoms: next, bonds: doc.model.bonds } };
+  // (a group drawn on a cage where its place says nothing, led to one that does: projections/shownByPlace)
+  return { ...doc, model: centresMovedShown({ atoms: next, bonds: doc.model.bonds }, new Set([id])) };
 }
 
 /**
