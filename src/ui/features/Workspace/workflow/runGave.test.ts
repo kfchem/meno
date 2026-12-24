@@ -24,8 +24,10 @@ import { drawnEntries, setMembers, setMolecules } from "./entries";
 import { resultOf } from "./flow";
 import { asideExit, exitsOf, inputsOf, isSetKind, KINDS, ONE_EXIT, type SetHolds, type SetKind, type StepKind } from "./kinds";
 import { setRan } from "./model";
-import { dropsOnRun, keepRun, placeResults, type RunWith } from "./run";
-import { keptByExit, resultsByExit, type ByExit } from "./runGave";
+import { partsOf, procedureParts } from "./parts";
+import { dropsOnRun, firstSeen, keepRun, placeResults, type RunWith } from "./run";
+import { keptByExit, resultsByExit, runHolds, type ByExit } from "./runGave";
+import { runRows } from "./runRows";
 
 const extentOf: RunWith["extentOf"] = () => ({ x0: -1, x1: 1, y0: -1, y1: 1 });
 
@@ -180,6 +182,53 @@ describe("what a run of a step gave", () => {
     expect(runsOf(again, step)).toEqual(["second"]);
   });
 
+  it("is each exit's own, once, as it came: every kind of step", () => {
+    for (const [what, kind, given] of EVERY) expect(keptByExit(kind, resultsByExit(kind, given)), what).toEqual(given);
+  });
+
+  it("is seen, each molecule of every exit, as one is first seen, where the run is shown of a step nothing comes into", () => {
+    let seen = 0;
+    for (const [what, kind, given] of EVERY) {
+      const there = page();
+      there.st().pasteModel(copied(ran(kind, given), 1));
+      there.st().showRun(newest(there).id, 0);
+      for (const m of there.st().molecules3d) {
+        expect(there.st().turns3d[m.id], `${what}: ${m.name}`).toEqual(firstSeen(m));
+        seen += firstSeen(m) ? 1 : 0;
+      }
+    }
+    expect(seen).toBeGreaterThan(100);
+  });
+
+  it("is given room exit by exit, each molecule as it will be turned", () => {
+    const p = page();
+    p.st().addStep("rank", "meno", 0, 0);
+    const turns = [1, 2, 3, 4].map((k) => [k / 10, 0, 0, 1] as const);
+    const asked: [string | undefined, number | undefined][] = [];
+    const given = resultsByExit("rank", [[ONE_EXIT, CONTENT.molecules(1, "rank")], ["rest", CONTENT.molecules(2, "rank")]])!;
+    placeResults(p.doc.getState(), p.st().steps[0], given, { extentOf: (m, turn) => (asked.push([m.name, turn?.[0]]), extentOf(m, turn)) }, turns as never);
+    expect(asked).toEqual([["a1", 0.1], ["b1", 0.2], ["a2", 0.3], ["b2", 0.4]]);
+  });
+
+  it("leaves nothing of the run before in an exit that gave nothing, whatever that is", () => {
+    for (const [, kind, given] of EVERY) {
+      const p = ran(kind, given);
+      gives(p, p.step, given.map(([exit, k]) => [exit, "molecules" in k ? { ...k, molecules: [] } : "drawn" in k ? { ...k, drawn: [] } : "pictures" in k ? { ...k, pictures: [] } : ({ holds: k.holds } as ExitKept)]), "second");
+      for (const [exit, on] of p.exits(p.step)) expect(Object.values(on as object).some((v) => (Array.isArray(v) ? v.length : v)), `${kind}: ${exit}`).toBe(false);
+      expect(p.st().molecules3d.length + p.st().model.atoms.length + p.st().pictures.length, kind).toBe(0);
+    }
+  });
+
+  it("says which atoms on the page its step put there where the step is copied along - not of a set copied alone, nor in a procedure", () => {
+    const p = ran("duplicates", EVERY.find(([what]) => what === "duplicates, giving structures")![2]);
+    const d = p.doc.getState();
+    const [sets, steps] = [new Set(d.sets!.map((b) => b.id)), new Set([p.step])];
+    expect(d.sets!.map((b) => b.put!.length)).toEqual([4, 4]);
+    expect(partsOf(d, sets, steps).sets.map((b) => b.put)).toEqual(d.sets!.map((b) => b.put));
+    expect(partsOf(d, sets, new Set()).sets.map((b) => b.put)).toEqual([undefined, undefined]);
+    expect(procedureParts(d, { sets, steps }).sets.map((b) => b.put)).toEqual([undefined, undefined]);
+  });
+
   it("is said in words by what each thing is called: of a Repeat what left by Out, not the pass it ended on", () => {
     const said = (kind: StepKind, given: ByExit) => gaveOf({ ...SAID, said: "", kind, results: resultsByExit(kind, given) });
     const at = (kind: StepKind) => new Map(EVERY.filter(([, k]) => k === kind).map(([what, , given]) => [what.split("giving ")[1] ?? "drawn", given]));
@@ -191,6 +240,9 @@ describe("what a run of a step gave", () => {
     expect(said("conformers", at("conformers").get("drawn")!)).toBe("2 conformers and 2 structures");
     expect(said("repeat", at("repeat").get("molecules")!)).toBe("2 molecules");
     expect(said("atom-map", [[ONE_EXIT, CONTENT.molecules(1, "atom-map")], ["changes", CONTENT.table(1, "atom-map")]])).toBe("2 molecules and 1 table");
+    // (one word for what lies in 3D, the first exit's: a molecule of two conformers one molecule, or two conformers)
+    expect(said("rank", [[ONE_EXIT, CONTENT.molecules(1, "rank")], ["rest", CONTENT.conformers(1, "rank")]])).toBe("3 molecules");
+    expect(said("rank", [[ONE_EXIT, CONTENT.conformers(1, "rank")], ["rest", CONTENT.molecules(1, "rank")]])).toBe("4 conformers");
   });
 
   it("is read as before from a file whose runs say only what their first exit and what they set aside gave", () => {
@@ -209,6 +261,7 @@ describe("what a run of a step gave", () => {
     there.st().pasteModel(copied(p, p.step));
     const [run] = newest(there).runs!;
     expect(run.results!.more![ONE_EXIT]).toEqual({ holds: "pictures", pictures, unread: 1 });
+    expect(runRows(newest(there)).map((r) => r.said)).toEqual(["first \u00b7 1 not read"]);
     // (a file's run with a table, a picture and an exit's kind of thing that do not read)
     gives(p, p.step, [[ONE_EXIT, { holds: "pictures", pictures: [] }]], "second");
     const json = JSON.parse(workspaceText(p.st()));
@@ -391,6 +444,57 @@ describe("what the chemist changed in a result", () => {
       expect(runsOf(p, shown), `${kind}: shown`).toEqual([]);
     }
   }, 30000);
+
+  it("is not where a set's molecules are tied to a copy of their drawing, a number is by a copy of its step, or an exit holds nothing", () => {
+    const tied = (n: number): ExitKept => ({ holds: "molecules", molecules: [{ ...water(1, "w"), drawnFrom: [n, null, null], drawnAs: `O${n}` }] });
+    const by = (step: string): ExitKept => ({ holds: "number", number: { value: 2, unit: "kcal/mol", by: { method: "sum", step } } });
+    const run = (kind: StepKind, given: ByExit) => ({ results: resultsByExit(kind, given) });
+    expect(runHolds(run("optimise", [[ONE_EXIT, tied(4)]]), "optimise", [[ONE_EXIT, tied(90)]])).toBe(true);
+    expect(runHolds(run("number", [[ONE_EXIT, by("2")]]), "number", [[ONE_EXIT, by("31")]])).toBe(true);
+    expect(runHolds(run("number", [[ONE_EXIT, by("2")]]), "number", [[ONE_EXIT, { holds: "number", number: { value: 3, unit: "kcal/mol", by: { method: "sum", step: "2" } } }]])).toBe(false);
+    expect(runHolds(run("atom-map", [[ONE_EXIT, tied(4)]]), "atom-map", [[ONE_EXIT, tied(4)], ["changes", { holds: "table" }]])).toBe(true);
+    expect(runHolds(run("atom-map", [[ONE_EXIT, tied(4)]]), "atom-map", [[ONE_EXIT, tied(4)], ["changes", CONTENT.table(1, "atom-map")]])).toBe(false);
+  });
+
+  it("is kept once the step runs, not where its run is refused", () => {
+    const p = ran("optimise", first("optimise", "molecules"));
+    const step = pastedWhole(p, p.step);
+    CHANGES[0][3](p, setOf(p, step));
+    const changed = p.exits(step);
+    p.doc.edit("refused", (d) => setRan(keepRun(d, d.steps!.find((s) => s.id === step)!, false), step, { at: 3000, ok: false, said: "Nothing comes into it", input: "" }));
+    expect([runsOf(p, step), p.exits(step)]).toEqual([["first"], changed]);
+    gives(p, step, first("optimise", "molecules"), "second");
+    expect(runsOf(p, step)).toEqual(["first \u00b7 changed since", "first"]);
+  });
+
+  it("is kept with what the step's other exits gave, where a set of theirs was not copied, or not kept by its file", () => {
+    const given = first("rank", "molecules");
+    const rest = (p: Page, step: number) => resultOf(p.doc.getState(), step, "rest")!;
+    const both = (p: Page, step: number) => p.exits(step).map(([, on]) => (on as { molecules: unknown[][] }).molecules.map((m) => m[0]));
+    // (the set of what it set aside copied with the step, and not the one of what it ranked)
+    const p = ran("rank", given);
+    p.st().pasteModel(centredAt(copied(p, p.step, [rest(p, p.step).id]), { x: 0, y: 500 }));
+    const step = newest(p).id;
+    expect(both(p, step)).toEqual([[], ["a2", "b2"]]);
+    renamed(p, rest(p, step), "mine");
+    p.st().showRun(step, 0);
+    expect(both(p, step)).toEqual([["a1", "b1"], ["a2", "b2"]]);
+    p.st().showRun(step, 0);
+    expect(both(p, step)).toEqual([["a1", "b1"], ["mine", "b2"]]);
+    // (a set too large for its file, opened from it: it says how many it held, and shows none - its step refused since)
+    const q = ran("rank", given);
+    const [out] = [setOf(q, q.step)];
+    q.doc.edit("opened", (d) => ({
+      ...setRan(keepRun(d, d.steps![0], false), q.step, { at: 3000, ok: false, said: "Nothing comes into it", input: "" }),
+      molecules3d: d.molecules3d!.filter((m) => !setMembers(d, out).molecules.includes(m.id)),
+      sets: d.sets!.map((b) => (b.id === out.id ? { ...b, members: [], notKept: { count: 2, hash: "x" } } : b)),
+    }));
+    renamed(q, rest(q, q.step), "mine");
+    gives(q, q.step, given, "second");
+    expect(runsOf(q, q.step)).toEqual(["first \u00b7 changed since", "first"]);
+    q.st().showRun(q.step, 0);
+    expect(both(q, q.step)).toEqual([["a1", "b1"], ["mine", "b2"]]);
+  });
 
   it("is no reason to call a run changed whose results its file did not have", () => {
     const p = ran("chart", first("chart", "chart"));

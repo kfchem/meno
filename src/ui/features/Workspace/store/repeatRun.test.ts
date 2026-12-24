@@ -79,22 +79,42 @@ describe("a Repeat run pass by pass", () => {
   });
 
   it("run again, keeps the run before with what each of its exits held, This pass as it was before the passes - all of it back where that run is shown", async () => {
-    const { st, r, exit } = page({ repeat: "until", most: 10 });
+    const { st, r, f, exit } = page({ repeat: "times", times: 2 });
     const names = ["out", "reached"].map((id) => exit(r, id));
     const held = () => names.map((id) => setMolecules(st(), st().sets.find((b) => b.id === id)!).map((m) => m.properties?.[0]));
     await st().runStep(r);
     const was = held();
     expect(was.map((x) => x.length)).toEqual([2, 2]);
-    st().updateStep(r, { options: { repeat: "times", times: 2 } });
+    // (the Filter inside run by hand with a condition it cannot read, then mended: a Repeat takes a step inside that failed as one to run)
+    st().updateStep(f, { options: { conditions: "this is no condition (((" } });
+    await st().runStep(f);
+    st().updateStep(f, { options: { conditions: "pass < 3" } });
+    st().updateStep(r, { options: { repeat: "until", most: 10 } });
     await st().runStep(r);
     const now = held();
-    expect(now).not.toEqual(was);
     const step = () => st().steps.find((s) => s.id === r)!;
-    expect(step().runs!.map((x) => x.said)).toEqual(["3 passes \u00b7 2 done"]);
+    expect(step().ran!.said).toBe("3 passes \u00b7 2 done");
+    expect([was, now].map((x) => x.map((exit) => exit.map((p) => p?.[PASS]?.value)))).toEqual([[[2, 2], [2, 2]], [[3, 3], [3, 3]]]);
+    expect(step().runs!.map((x) => x.said)).toEqual(["2 passes \u00b7 0 done \u00b7 2 still going round, out by Out"]);
     st().showRun(r, 0);
     expect(held()).toEqual(was);
     st().showRun(r, 0);
     expect(held()).toEqual(now);
+  });
+
+  it("run again and failing on its way, keeps the run before with This pass as that run left it", async () => {
+    const { st, r, f, exit } = page({ repeat: "times", times: 2 });
+    const passes = () => ["out", "reached"].map((id) => setMolecules(st(), st().sets.find((b) => b.id === exit(r, id))!).map((m) => props(m, PASS)));
+    await st().runStep(r);
+    expect(passes()).toEqual([[2, 2], [2, 2]]);
+    // (the Filter inside cannot read its condition: it fails in the first pass, This pass holding what came into that one)
+    st().updateStep(f, { options: { conditions: "this is no condition (((" } });
+    await st().runStep(f);
+    await st().runStep(r);
+    expect(st().steps.find((s) => s.id === r)!.ran).toMatchObject({ ok: false, said: expect.stringMatching(/^Filter failed in pass 1: /) });
+    expect(passes()).toEqual([[1, 1], [2, 2]]);
+    st().showRun(r, 0);
+    expect(passes()).toEqual([[2, 2], [2, 2]]);
   });
 
   it("reads as run, not changed, once it has run: what its passes fill on Again and Done is not what it ran on (found in the GUI check)", async () => {
