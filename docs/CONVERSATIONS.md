@@ -1507,7 +1507,10 @@ and takes the model's replies in turn (`conversation/turn`):
   left talking. Ended by the limit or a failure with calls of its last reply
   unanswered, each is answered as one stopped is (*After Stop*, below), the
   one that failed too: on the card and to the model with the next message
-  no call is without its answer, which would read as done.
+  no call is without its answer, which would read as done. A change that
+  failed once the page was other than before it is not said not to have
+  been made: it *Stopped part way*, and what it made is of the turn's
+  changes, to keep or discard.
 - **The send log** has an entry for each go: what of the page it carried
   - each thing by its id and characters - how many characters in all, and
   where it went.

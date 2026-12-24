@@ -17,6 +17,7 @@ import type { WorkspaceDocument } from "../document";
 import { CHANGED_SINCE, type Changed, type Lit, type PageCalls, type Shown3D } from "./change";
 import { noteTurns } from "../store/turnJournal";
 import { noteFrames } from "../store/frameJournal";
+import { PART_WAY } from "./said";
 import type { Turn3D } from "../store/types";
 import type { View3D } from "./tools";
 import { addSaid } from "./ops";
@@ -324,7 +325,36 @@ export function changeSetOf(
     }
     return out;
   };
-  return { act, shownSoFar, madeSoFar };
+  // (a change that fails once the page is other than it was is a change of the set all the same: counted, and kept or discarded with it -
+  //  and whoever asked for it is told that it stopped part way, never that it was not made)
+  const actOrPartWay = (make: () => Changed): Changed => {
+    const before = doc.getState();
+    let failed: PartWay | null = null;
+    let out: Changed;
+    try {
+      out = act(() => {
+        try {
+          return make();
+        } catch (e) {
+          if (doc.getState() === before) throw e;
+          failed = new PartWay(e);
+          return { ok: true, value: null };
+        }
+      });
+    } catch (e) {
+      throw doc.getState() === before ? e : new PartWay(e);
+    }
+    if (failed) throw failed;
+    return out;
+  };
+  return { act: actOrPartWay, shownSoFar, madeSoFar };
+}
+
+/** A change that failed once it had changed the page: `why` it failed, in the words of what failed. */
+class PartWay extends Error {
+  constructor(why: unknown) {
+    super(why instanceof Error ? why.message : String(why));
+  }
 }
 
 /**
@@ -382,9 +412,10 @@ export async function runTurn(o: {
   const looks = !!o.look && !!connection.pictures;
   const stopped = () => !!o.stop?.() || !!o.signal?.aborted;
   let calls = 0;
-  // (the calls of the last reply that are not answered yet: where the turn ends with some left, each is said not to have been made)
+  // (the calls of the last reply that are not answered yet: where the turn ends with some left, each is said not to have been made - but
+  //  for the first of them where it failed once it had changed the page, `partWay`)
   let left: readonly ToolCall[] = [];
-  const notMade = (): Said[] => left.map((k) => ({ by: "tool", tool: k.tool.slice(0, 40), answer: stoppedBefore(k.tool), ok: false, at: now() }));
+  const notMade = (partWay = false): Said[] => left.map((k, n) => ({ by: "tool", tool: k.tool.slice(0, 40), answer: partWay && n === 0 ? PART_WAY : stoppedBefore(k.tool), ok: false, at: now() }));
   // (a turn that fails part way - a tool that throws, a reply not as one is - ends there, saying why: its changes kept to keep or discard)
   try {
     for (let replies = 0; ; replies++) {
@@ -462,7 +493,7 @@ export async function runTurn(o: {
       left = [];
     }
   } catch (e) {
-    keep([...notMade(), { by: "meno", text: `The turn stopped: ${e instanceof Error ? e.message : String(e)}`, at: now() }]);
+    keep([...notMade(e instanceof PartWay), { by: "meno", text: `The turn stopped: ${e instanceof Error ? e.message : String(e)}`, at: now() }]);
     return { sent: true, ...madeSoFar() };
   }
 }
