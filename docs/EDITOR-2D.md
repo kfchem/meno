@@ -5732,10 +5732,13 @@ lipids each have their own way of being drawn, which it should know.
      by its label as it was drawn, and its bond is not marked - but where
      the bond to it goes straight on from the double bond, within 10
      degrees, or back along it, or both groups of an end come to one side
-     of it: *Copy as SMILES* reads neither E nor Z there, and *Expand
+     of it, and no other atom of the group at that end tells the side:
+     *Copy as SMILES* reads neither E nor Z there, and *Expand
      abbreviation* and a written file mark that double bond open
      (`openInLine`, there too), since its places alone, read by another
-     program, would name one.
+     program, would name one. A stereocentre with a bond into the group
+     whose wedges say neither hand, two of its bonds in line, has its
+     wedge written as a wavy bond likewise.
 
      It is one undo step with the layout. The dictionary's pictures of
      reagents, complexes and counter-anions (BArF's CF3) follow the same
@@ -5810,18 +5813,29 @@ lipids each have their own way of being drawn, which it should know.
      - A move is read from the page before it and the page after it, and
        from nothing else (`sightOf`): what a label says does not hang on
        what was done in between, on the page being saved and opened again,
-       or on whether a hand or a conversation moves it. So the group is
-       laid, at each step, where the page alone can go on from. Where the
-       page has a label's bond straight on from a double bond, or both
-       groups of an end on one side of it, neither E nor Z is said, by any
-       reader, and the group lies on the side it was left on: the way back
+       or on whether a hand or a conversation moves it. How what is said
+       goes with the sides the page shows is the same after each step as
+       before it, and the group is laid at each step so that this can be
+       read off it: whatever way an atom was taken, put back where it was
+       it says what it said. Where the page has a label's bond straight on
+       from a double bond, or both groups of an end on one side of it, the
+       page shows no side. Another atom of the group at that end tells it
+       still, and what was said stays; where there is none, neither E nor
+       Z is said, by any reader. The group lies a few degrees off the
+       page's line meanwhile, on the side it was left on: the way back
        gives back what was said, the way on to the other side makes the
-       other isomer. A centre two of whose bonds come
-       in line says neither R nor S likewise, and says again what the page
-       shows once they are not. A label that a file puts elsewhere than at
-       the atom a bond leaves by may stand straight on from a double bond
-       whose E or Z the file states: that holds until a move takes it out
-       of the line, and dragged back there it says neither.
+       other isomer. A centre two of whose bonds come in line says neither
+       R nor S, and goes on from there in the same way. A label that a
+       file puts elsewhere than at the atom a bond leaves by may stand
+       straight on from a double bond whose E or Z the file states: that
+       holds until a move takes it out of the line, and off it on either
+       side. Dragged back there it says neither, unless another atom of
+       the group tells it.
+     - A label with two ways out, or an atom beside it, carried 100
+       degrees or more round the other is read as the page then shows it,
+       which can be the other isomer than the same move gives with the
+       group drawn out: the page does not show where the atoms of the
+       group lie.
      - Where the group can say it in no place - an atom beside the label
        put within about half a bond of another, both groups of an end to
        one side of the double bond however the group lies, or a group of a

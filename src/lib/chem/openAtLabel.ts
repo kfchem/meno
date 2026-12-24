@@ -3,12 +3,12 @@
  * side of that bond, so nobody has stated its E or Z, and the group drawn out lies on one side only because it has to lie somewhere:
  * the bond is marked open, as the page marks every double bond whose E or Z is not stated (docs/EDITOR-2D.md, *What a label does not
  * say*). A group that a label holds as it was drawn (its atom's `abbrev`) lies as it was drawn, and keeps the side it had - but where the
- * label stands in line with the double bond, or both groups of an end come to one side of it (`openInLine`).
+ * label stands in line with the double bond, or both groups of an end come to one side of it (`openInLine`); likewise a centre beside it.
  */
-import { openDoubleBonds } from "../layout/drawn";
-import { drawingOf, type DrawingModel } from "../layout/drawingOf";
+import { openDoubleBonds, readStereo } from "../layout/drawn";
+import { degrees, drawingOf, narrowEnd, type DrawingModel } from "../layout/drawingOf";
 import { structuresOf } from "./magnified2d";
-import { groupRead } from "./perception/stereo/from2d";
+import { groupRead, structureCentre } from "./perception/stereo/from2d";
 
 /**
  * `model` with those of its double bonds `ids` that could have an E and a Z (lib/layout/drawn `openDoubleBonds`) marked as of neither: a
@@ -24,7 +24,8 @@ export function openAtLabel<M extends DrawingModel & { bonds: readonly (DrawingM
  * `model`, the groups held under labels in it drawn out as the atoms `own`, with each double bond at one of them that such a label leaves
  * saying neither marked as of neither E nor Z: at an end of it the one other bond goes straight on from it or back along it, or both go to
  * one side of it (perception/stereo/from2d `groupRead`), so that the drawing says neither, while a file's places alone, read by another
- * program, would name one. `model` itself where there is none, as mostly.
+ * program, would name one. A stereocentre with a bond into or out of such a group likewise, whose wedges say neither hand - two of its
+ * bonds in line, mostly (`openCentres`). `model` itself where there is none, as mostly.
  */
 export function openInLine<M extends DrawingModel>(model: M, own: ReadonlySet<number>): M {
   if (!own.size) return model;
@@ -39,7 +40,37 @@ export function openInLine<M extends DrawingModel>(model: M, own: ReadonlySet<nu
     const others = ends.get(e)!.filter((w) => w !== f);
     return others.length > 0 && [e, f, ...others].some((w) => own.has(w)) && endReadAt((x) => at.get(x)!, e, f, others, () => inSomeRing(model.bonds, e, others)) == null;
   };
-  return openOf(model, doubles.filter((b) => saysNeither(b.a, b.b) || saysNeither(b.b, b.a)));
+  return openCentres(openOf(model, doubles.filter((b) => saysNeither(b.a, b.b) || saysNeither(b.b, b.a))), own);
+}
+
+/**
+ * `model` with the wedges narrow at a stereocentre bonded into or out of the atoms `own` that the drawing reads no hand from taken as saying
+ * neither: a wavy bond, or a plain one where a wavy one would say as much of its other end - a double bond's, or another centre.
+ */
+function openCentres<M extends DrawingModel>(model: M, own: ReadonlySet<number>): M {
+  const degree = degrees(model.bonds);
+  const wedged = model.bonds.flatMap((bond) => (bond.stereo === "up" || bond.stereo === "down" ? [{ bond, at: narrowEnd(bond, degree) }] : []));
+  const crossed = new Set(model.bonds.flatMap((b) => (own.has(b.a) !== own.has(b.b) ? [b.a, b.b] : [])));
+  const asked = new Set(wedged.flatMap(({ at }) => (crossed.has(at) ? [at] : [])));
+  if (!asked.size) return model;
+  const opened = new Map<DrawingModel["bonds"][number], "wavy" | "none">();
+  for (const places of structuresOf(model.atoms, model.bonds)) {
+    const ids = new Set(places.map((i) => model.atoms[i].id));
+    const here = [...asked].filter((c) => ids.has(c));
+    if (!here.length) continue;
+    const { atoms, bonds, index } = drawingOf({ atoms: model.atoms.filter((a) => ids.has(a.id)), bonds: model.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)) });
+    const said = readStereo(atoms, bonds);
+    const doubled = new Set(bonds.flatMap((b) => (b.order === 2 ? [b.a, b.b] : [])));
+    for (const c of here) {
+      if (said.tetra.has(index.get(c)!) || !structureCentre(atoms, bonds, index.get(c)!).is) continue;
+      for (const { bond, at } of wedged) {
+        if (at !== c) continue;
+        const far = index.get(bond.a === c ? bond.b : bond.a)!;
+        opened.set(bond, doubled.has(far) || structureCentre(atoms, bonds, far).is ? "none" : "wavy");
+      }
+    }
+  }
+  return opened.size ? { ...model, bonds: model.bonds.map((b) => (opened.has(b) ? { ...b, stereo: opened.get(b)! } : b)) } : model;
 }
 
 /**

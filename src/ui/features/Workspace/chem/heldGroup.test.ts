@@ -922,6 +922,82 @@ describe("a group bonded out by several of its atoms", () => {
     expect(q.model()).toEqual(p.model());
   });
 
+  // (ways an atom is taken, from where it is: over a double bond's line beside a second label, past the end of it, near a ring; and home again)
+  const OXIME = { smiles: "CO/N=C(/C)CCO", known: "Z", inside: [3, 4], points: [3, 3], also: { inside: [0, 1, 2], points: [2] } };
+  const AMIDE = { smiles: "C/C=C/NC(=O)/C=C/C", known: "E E", inside: [3, 4, 5, 6], points: [6, 3] };
+  const RINGED = { smiles: "CO/N=C1/CCCC[C@@H]1C", known: "S Z", inside: [3, 4], points: [3, 3, 4], also: { inside: [6, 7, 8, 9], points: [6, 8] } };
+  const HOME: ((typeof SEVERAL)[number] & { also?: Pick<FileGroup, "inside" | "points">; who: string | number; by: [number, number][] })[] = [
+    { ...OXIME, who: "Aa", by: [[0.4, -1.3]] },
+    { ...OXIME, who: "Aa", by: [[3.6, 2.2], [-2.7, -1.5]] },
+    { ...OXIME, who: "Bb", by: [[0.1, -0.8], [-1.2, 3.5]] },
+    { ...OXIME, who: 5, by: [[-0.9, 2.2], [3.6, -0.3]] },
+    { ...AMIDE, who: "Aa", by: [[4.2, 1.2], [1.2, -0.1]] },
+    { ...AMIDE, who: 2, by: [[-3.8, -1.9], [0.8, 2]] },
+    { ...RINGED, who: "Aa", by: [[-0.1, 0.6]] },
+    { ...RINGED, who: "Bb", by: [[1.2, -2.5], [0.4, -2.4]] },
+    { ...RINGED, who: 2, by: [[-1, -1.5], [1.1, -4]] },
+  ];
+  it.each(HOME)("$smiles, atoms $inside: $who taken by $by and home again, in steps or at once, says what it said", async (s) => {
+    const { drawn, held } = await heldIn(s);
+    const who = held.atoms.find((a) => (typeof s.who === "string" ? a.el === s.who : Math.hypot(a.x - drawn.atoms[s.who].x, a.y - drawn.atoms[s.who].y) < 0.02))!;
+    const said = saidOf(held);
+    expect(said.v3000).toBe(s.known);
+    const to = (x: number, y: number) => [{ id: who.id, x: who.x + x, y: who.y + y }];
+    const p = page(held);
+    let last: [number, number] = [0, 0];
+    const go = (on: Page, [x, y]: [number, number], steps: number) => {
+      for (let k = 1; k <= steps; k++) on.g().moveAtoms(to(last[0] + ((x - last[0]) * k) / steps, last[1] + ((y - last[1]) * k) / steps), "drag");
+    };
+    for (const next of s.by) {
+      go(p, next, 5);
+      last = next;
+    }
+    // (the page opened again, so that nothing is known of the way it came)
+    const [q, r] = [page(structuredClone(p.model())), page(structuredClone(p.model()))];
+    go(p, [0, 0], 5);
+    go(q, [0, 0], 1);
+    r.g().turnMolecules3d([], "turn", to(0, 0));
+    for (const [how, m] of [["in steps", p.model()], ["at once", q.model()], ["beside a 3D molecule turned", r.model()]] as const) {
+      expect(placesOf(m), how).toEqual(placesOf(held));
+      expect(saidOf(m), how).toEqual(said);
+    }
+  });
+
+  it("on a line where an atom of the group tells the side still: as it was, until the page tells it, and home again", async () => {
+    const { held, label } = await heldIn(OXIME);
+    const c = held.atoms.find((a) => a.el === "C" && held.bonds.some((b) => [b.a, b.b].includes(label.id) && [b.a, b.b].includes(a.id)))!;
+    const turned = (degrees: number) => {
+      const [cos, sin] = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)];
+      const [x, y] = [label.x - c.x, label.y - c.y];
+      return [{ id: label.id, x: c.x + x * cos - y * sin, y: c.y + x * sin + y * cos }];
+    };
+    for (const line of [[-150], [-145, -152], [-150, -150.5, -146]]) {
+      const p = page(held);
+      for (const degrees of line) {
+        p.g().moveAtoms(turned(degrees), "drag");
+        expect(saidOf(p.model()).v3000, `${degrees}`).toBe("Z");
+      }
+      p.g().moveAtoms(turned(-180), "drag");
+      expect(saidOf(p.model()).v3000).toBe("E");
+      for (const degrees of [...line].reverse()) p.g().moveAtoms(turned(degrees), "drag");
+      expect(saidOf(p.model()).v3000).toBe("E");
+      p.g().moveAtoms(turned(0), "drag");
+      expect(saidOf(p.model())).toEqual(saidOf(held));
+    }
+  });
+
+  it("a page that has two bonds of a centre in line as it is opened: taken away and home again it says neither hand, and never the other", async () => {
+    const { drawn, held, label } = await heldIn({ smiles: "CC[C@H](C)Oc1ccccc1", known: "S", inside: [4, 5, 6], points: [6, 5, 4] });
+    expect(saidOf(held)).toEqual(asKnown("S", drawn));
+    for (const [x, y] of [[1.9, 3.7], [-0.7, 0.7], [-2.3, 0.1], [2, -2]]) {
+      const p = page(held);
+      for (const far of [0.2, 0.4, 0.6, 0.8, 1, 0.8, 0.6, 0.4, 0.2, 0]) p.g().moveAtoms([{ id: label.id, x: label.x + x * far, y: label.y + y * far }], "drag");
+      expect(placesOf(p.model())).toEqual(placesOf(held));
+      const { v2000, v3000, sd, expanded: drawnOut } = saidOf(p.model());
+      expect([v2000, v3000, sd, drawnOut], `${x}, ${y}`).toEqual(["", "", "", ""]);
+    }
+  });
+
   it("a neighbour turned round its label until both its groups go to one side of the double bond: told by the one off its line, else neither, and back again as it was", async () => {
     // (the ethyl is left on the one side and the methyl comes over to it, or the other way: the label's end shows no side of its own, and keeps the group's)
     const { drawn, held, label } = await heldIn({ smiles: "CC/C(C)=N/OC", known: "E", inside: [4, 5], points: [4, 5] });
