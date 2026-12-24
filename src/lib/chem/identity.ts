@@ -32,6 +32,7 @@ import { aromaticForm } from "./perception/aromatic";
 import { arrangedCentre } from "./perception/elements";
 import { hydrogensFolded, metalHydrogensDrawn, plainHydrogenAtoms } from "./perception/fold";
 import { endsShared, unchargedEnds } from "./perception/chalcogenEnds";
+import { donorsShared } from "./perception/donorEnds";
 import { blanksOf, filledIn, valuesOf } from "./perception/stereo/units";
 import { smallRingSidesDropped } from "./perception/stereo/candidates";
 import { alikeIn, type AlikeTest } from "./perception/stereo/alike";
@@ -156,17 +157,22 @@ const METALS_ASKED = 4;
  * (`hydrogensFolded`), each atom's mass number and unpaired electrons made
  * part of what it is, its end chalcogens on P, As, Sb, S, Se and Te in
  * their uncharged form (`unchargedEnds`), its aromatic form
- * (`aromaticForm`), and those ends sharing their double bonds, charges and
- * hydrogens (`endsShared`) - perception/chalcogenEnds.
+ * (`aromaticForm`), those ends sharing their double bonds, charges and
+ * hydrogens (`endsShared`) - perception/chalcogenEnds - and the donors of
+ * a delocalised ligand theirs (perception/donorEnds `donorsShared`).
+ * `before`: as Meno compared one before a ligand's donors shared
+ * (`identityBefore`).
  */
-function compared(input: IdentityInput): LayoutInput {
+function compared(input: IdentityInput, before = false): LayoutInput {
   // (its groups are identity's to write: `grouped`)
   const { groups: _groups, ...drawn } = input;
   // (a metal's hydrogens counted on it drawn as the atoms they are, as a hydride drawn is kept: [PdH]Cl2 is Cl2Pd-H)
   const folded = hydrogensFolded(metalHydrogensDrawn(drawn));
   const atoms = folded.atoms.map(({ isotope, radical, mapped: _mapped, ...a }) => ({ ...a, el: `${a.el}${isotope ? `^${isotope}` : ""}${radical ? `.${radical}` : ""}` }));
   // (no cis or trans on a double bond in a ring of seven or fewer: written there, it states nothing - perception/stereo/candidates)
-  return smallRingSidesDropped(endsShared(aromaticForm(unchargedEnds({ ...folded, atoms }))));
+  const plain = unchargedEnds({ ...folded, atoms });
+  const form = aromaticForm(plain);
+  return smallRingSidesDropped(before ? endsShared(form, true) : endsShared(donorsShared(plain, form)));
 }
 
 /**
@@ -183,6 +189,16 @@ export function identity(input: IdentityInput): { text: string; complete: boolea
   // (a metal whose ligands are not stated - LnPd, MgX: ./ligandsNotStated - is the same as nothing, another such one included)
   if (notStated(input)) return { text: notStatedText(), complete: false };
   const g = compared(input);
+  return input.groups?.length ? grouped(g, input) : written(g);
+}
+
+/**
+ * The identity a structure had before the donors of a delocalised ligand were compared alike, and an iodine's or a xenon's end oxygens
+ * at six bonds: what a file saved then says a step's structure is (ui utils/arrangementsSettled asks it, to take the file's word).
+ */
+export function identityBefore(input: IdentityInput): { text: string; complete: boolean } {
+  if (notStated(input)) return { text: notStatedText(), complete: false };
+  const g = compared(input, true);
   return input.groups?.length ? grouped(g, input) : written(g);
 }
 
