@@ -16,6 +16,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { joinedStructures } from "../utils/joinedParts";
 import { ringThere } from "../utils/rings";
+import { drawnStructureBox } from "../utils/tiedCaptions";
 import { tiedTo } from "../utils/tiedSaying";
 import { mapStanding } from "./atomMap";
 import { cleanUp, DRAWN_FLAT, fragmentsHolding, type NotAllAsAsked } from "./cleanUp";
@@ -436,8 +437,10 @@ describe("words that belong to a structure", () => {
       const now = p.doc.getState().captions!;
       expect(now).toMatchObject([{ text: "4a" }]);
       expect(p.model().atoms.map((a) => a.id)).toContain((now[0].of as { atom: number }).atom);
-      // (below it, as they were: kept as far from its box)
-      expect(now[0].y).toBeLessThan(Math.min(...p.model().atoms.map((a) => a.y)));
+      // (as far below its box as they were, and as far to a side)
+      const [was, is] = [m, p.model()].map((x) => drawnStructureBox(x, new Set(x.atoms.map((a) => a.id)))!);
+      expect(is.y0 - now[0].y).toBeCloseTo(was.y0 - -6, 6);
+      expect(now[0].x - (is.x0 + is.x1) / 2).toBeCloseTo(1 - (was.x0 + was.x1) / 2, 6);
       p.doc.undo();
       expect(p.doc.getState().captions).toEqual(words(atom, { x: 1, y: -6 }).captions);
     }
