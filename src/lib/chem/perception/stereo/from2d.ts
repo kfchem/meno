@@ -213,7 +213,7 @@ export type DrawnAtom = {
   hs: number;
   /**
    * A stereocentre whose configuration the drawing shows without a wedge:
-   * one in a structure drawn in perspective. False where a group was drawn
+   * one in a structure drawn in perspective. False where a group was put
    * at it by hand and its place shows nothing: open, and marked so, till a
    * wedge says it.
    */
@@ -322,7 +322,7 @@ const FLAT_WHY = "its bonds in the cage are drawn all but in one plane";
 const NO_SOLID_WHY = "its rings are not drawn as a solid seen from one side";
 /** - or the two ends of a ring of three to five closed by hand over a bond of the drawing, each at a place, that no such ring can join (`endsNoRingJoins`). */
 const ACROSS_WHY = "the small ring at it is drawn joined to opposite sides";
-/** - or its place, drawn by hand, said to show nothing (`DrawnAtom.centre` false): on a cage's ring that looks flat. */
+/** - or its group put, by hand or typed, at a place said to show nothing (`DrawnAtom.centre` false): one of a cage's with no word. */
 const NO_PLACE_WHY = "a plain bond at it does not show which of its two free positions it takes";
 /** - or anything else: a Newman projection's groups on one line, too few of its bonds with a depth. */
 const NOT_SAID_WHY = "its bonds as drawn say neither way round";

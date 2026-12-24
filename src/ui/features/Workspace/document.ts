@@ -1043,7 +1043,9 @@ export function joinGroup(doc: WorkspaceDocument, atomId: number, group: GroupSt
   const bond: Bond = { id: id + 1, a: atomId, b: id, order: 1, stereo: "none" };
   // (no abbreviation was drawn out: what Clean-up leaves drawn out after one stays as it was - store `justExpanded`)
   const { expanded: _drawnOut, ...joined } = expandAbbreviation({ ...doc, nextId: id + 2, model: { ...doc.model, atoms: [...doc.model.atoms, atom], bonds: [...doc.model.bonds, bond] } }, id, group);
-  return doc.expanded ? { ...joined, expanded: doc.expanded } : joined;
+  // (on a drawing with depth it stands where there is room, at no place: projections/shownByPlace)
+  const model = centresMadeShown(joined.model, doc.model, atomId, id, false);
+  return { ...joined, model, ...(doc.expanded ? { expanded: doc.expanded } : {}) };
 }
 
 /** Atoms to show as one, labelled `label` where the atom `at` is (chem/cleanUp). */
@@ -1234,7 +1236,9 @@ export function updateBond(
       if (moved) atoms = atoms.map((a) => (moved.has(a.id) ? { ...a, ...moved.get(a.id)! } : a));
     }
   }
-  return { ...doc, model: { atoms, bonds: next } };
+  const model = { atoms, bonds: next };
+  // (a double bond out of a drawing with depth made single: the centre it makes has its group between its two places - projections/shownByPlace)
+  return { ...doc, model: merged.order === 1 && bond.order > 1 ? centresMadeShown(model, doc.model, bond.a, bond.b, false) : model };
 }
 
 /**

@@ -5,12 +5,13 @@ import { readStereo, sameConfiguration } from "../../../../lib/layout/drawn";
 import { cleanUp } from "../chem/cleanUp";
 import { drawnSmiles } from "../chem/drawnSmiles";
 import { drawingOf, unsureOf } from "../chem/drawing";
-import { addStroke, createWorkspaceDocument, deleteParts, emptyWorkspaceDocument, moveAtom, type WorkspaceDocument } from "../document";
+import { addStroke, createWorkspaceDocument, deleteParts, emptyWorkspaceDocument, joinGroup, moveAtom, updateBond, type WorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { startStroke, strokeTarget } from "../utils/stroke";
 import { measured } from "../../../../testing/timeouts";
+import { chairDrawing } from "./chair";
 import { chairExtension } from "./extend";
 import { chairFromFlat, withChair } from "./fromFlat";
 
@@ -204,7 +205,8 @@ describe("a methyl drawn by hand on a cage or a chair in space", () => {
       store.getState().settleMove("drag", [group.id]);
       expect([same(dragged()), unsureOf(dragged()).atoms.size]).toEqual([true, 0]);
       expect(undone().atoms[3].stereoCentre).toBe(false);
-      // (the whole structure moved: nothing is asked)
+      // (the whole structure moved, its group at a place that has a word but not led there: nothing is asked)
+      doc.edit("Open", (d) => ({ ...d, model: { ...methyl(cage, 3, place), atoms: methyl(cage, 3, place).atoms.map((a) => (a.id === c.id ? { ...a, stereoCentre: false } : a)) } }));
       const all = dragged().atoms.map((a) => a.id);
       store.getState().moveAtoms(dragged().atoms.map(({ id, x, y }) => ({ id, x: x + 5, y })), "all");
       store.getState().settleMove("all", all);
@@ -270,6 +272,48 @@ describe("a methyl drawn by hand on a cage or a chair in space", () => {
       expect(await cleaned(marked[0])).toEqual({ unsaid: 0, marks: 0, text: textOf(drawnSmiles(marked[0])) });
     }
   }, measured(1500));
+
+  it("an OH typed with an atom of a cage selected, and a C=O made C-OH by its bond's order, stand at no place: open, and marked; dragged to one, read there", () => {
+    const [TROPINONE, NORCAMPHOR] = ["CN1[C@@H]2CC[C@H]1CC(=O)C2", "O=C1C[C@@H]2CC[C@H]1C2"];
+    const typed = (smiles: string, i: number) => {
+      const m = drawnFromSmiles(smiles);
+      return [m, joinGroup(docOf(m), m.atoms[i].id, { atoms: [{ el: "O" }], bonds: [], attach: [0] }).model, i] as const;
+    };
+    const single = (smiles: string, i: number) => {
+      const m = drawnFromSmiles(smiles);
+      return [m, updateBond(docOf(m), m.bonds.find((b) => b.order === 2)!.id, { order: 1 }).model, i] as const;
+    };
+    const all = [typed(OCTANE, 1), typed(NORBORNANE, 0), typed(TROPANE, 7), single(TROPINONE, 7), single(NORCAMPHOR, 1), single("O=C1CN2CCC1CC2", 1)];
+    for (const [before, m, i] of all) {
+      expect([centresOf(m).has(i), [...unsureOf(m).said]], drawnSmiles(m)).toEqual([false, [[m.atoms[i].id, NO_PLACE]]]);
+      expect(changed(before, m)).toBe(0);
+    }
+    // (typed on a bridgehead, which has one free place: read there)
+    const head = typed(OCTANE, 2)[1];
+    expect([head.atoms[2].stereoCentre, centresOf(head).has(2), unsureOf(head).atoms.size]).toEqual([true, true, 0]);
+    // (made a C=O again, no centre, and nothing marked)
+    const back = updateBond(docOf(all[3][1]), all[3][0].bonds.find((b) => b.order === 2)!.id, { order: 2 }).model;
+    expect(unsureOf(back).atoms.size).toBe(0);
+    const [cage, m] = all[2];
+    for (const [place, said] of [["axial", "RSr"], ["equatorial", "RSs"]] as const) {
+      const end = placeAt(cage, 7, place);
+      const led = moveAtom(docOf(m), m.atoms[m.atoms.length - 1].id, end.x, end.y).model;
+      expect([letters(led), unsureOf(led).atoms.size]).toEqual([said, 0]);
+    }
+  }, measured(400));
+
+  it("a group typed on a cage's atom keeps what its own drawing says of its centres, and an atom of a chair the tool put down what the tool said", () => {
+    const cage = drawnFromSmiles(NORBORNANE);
+    // (norbornan-2-yl, its centres not given)
+    const group = { atoms: cage.atoms.map(({ el }) => ({ el })), bonds: cage.bonds.map((b) => ({ a1: cage.atoms.findIndex((a) => a.id === b.a), a2: cage.atoms.findIndex((a) => a.id === b.b), order: b.order })), attach: [0] };
+    const joined = joinGroup(docOf(cage), cage.atoms[0].id, group).model;
+    expect(joined.atoms.filter((a) => a.z != null)).toHaveLength(14);
+    expect(joined.atoms.filter((a) => a.stereoCentre === false).map((a) => a.id)).toEqual([cage.atoms[0].id]);
+    const { atoms, bonds } = chairDrawing({ at: { x: 0, y: 0 }, form: 1, flip: false, firstId: 1, firstBondId: 100 });
+    const one = methyl({ atoms, bonds }, 0, "equatorial");
+    const two = joinGroup(docOf(one), one.atoms[3].id, { atoms: [{ el: "O" }], bonds: [], attach: [0] }).model;
+    expect(two.atoms.filter((a) => a.stereoCentre != null).map((a) => a.stereoCentre)).toEqual(Array(6).fill(true));
+  });
 
   it("says nothing of an atom between two cages, whose depth is only the drawing's", () => {
     const two = drawnFromSmiles("OC(C12CCC(CC1)CC2)C34CCC(CC3)CC4");

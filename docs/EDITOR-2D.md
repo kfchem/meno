@@ -4881,7 +4881,7 @@ lipids each have their own way of being drawn, which it should know.
      - On a cage or a bridged system, at an atom with two bonds in it, a bond
        by hand says so only where it stands at a place with a word, the
        "axial" or "equatorial" the pointer had as it was drawn
-       (`cageWords` `placesNamed`; above, *Axial and equatorial at a cage's
+       (`cageWords` `groupPlaces`; above, *Axial and equatorial at a cage's
        atoms*). Anywhere else - on a boat or a ring of five, norbornane's
        and bicyclo[2.2.2]octane's, on a ring that looks flat, or within 12
        degrees of half way between the two words - the centre it makes is
@@ -4901,8 +4901,12 @@ lipids each have their own way of being drawn, which it should know.
        hand makes: a centre Clean-up shows by its place keeps saying so, its
        group dragged too; and Clean-up, which draws the structure anew, leaves
        none so marked.
-     - A group typed with an atom selected goes out where there is room,
-       not to one of the two places, and says nothing.
+     - A group typed with such an atom selected goes out where there is room,
+       not to one of the two places, and a C=O made C-OH by its bond's order
+       has its O where the double bond held it, between the two. Neither
+       says a configuration, near a word or not: the centre is open and has
+       the same mark, until the group is dragged to a place, or a wedge says
+       it.
      - A wedge or hashes out of such a centre are read as before (out,
        behind), and where they contradict the direction drawn, the centre is
        unread (ST-3.3). A wavy bond out of such a centre leaves it open

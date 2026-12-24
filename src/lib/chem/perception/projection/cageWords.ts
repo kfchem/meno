@@ -128,20 +128,24 @@ export function wordToward({ places, groups }: FreeOfCage, to: { x: number; y: n
   return places[turned(0) >= turned(1) ? 0 : 1].word;
 }
 
+/** Where the groups at a cage's atom stand: at its one free place (`only`), at one of its two that has a word (`named`), or at neither such (`unnamed`). */
+export type GroupPlace = "only" | "named" | "unnamed";
+
 /**
- * Whether the groups at an atom of a drawing stand at a place that has a word, by the rule of the word at the pointer (`wordToward`), as if the
- * bond of one of them were led there now. Asked of an atom with two bonds in its cage. Any other says true: one with three, whose one free
- * place is no choice, and one in no cage the drawing shows a solid of, a chair's, whose places are its ring's own.
+ * At what place the groups at an atom of a drawing stand, by the rule of the word at the pointer (`wordToward`), as if the bond of one of them
+ * were led there now: an atom with three bonds in its cage has one place free, no choice; one with two has two. Null for one in no cage the
+ * drawing shows a solid of: a chair's, whose places are its ring's own.
  */
-export function placesNamed(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): (atom: number) => boolean {
+export function groupPlaces(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): (atom: number) => GroupPlace | null {
   const facts = factsOf({ atoms: atoms.map((a) => ({ el: a.el ?? "C", hs: a.hs })), bonds });
   return (c) => {
     const inCage = facts.around[c].filter((n) => atoms[n].z != null && facts.sizeThrough(facts.bondBetween(c, n)) > 0);
-    if (inCage.length !== 2) return true;
-    return facts.around[c].some((n) => {
-      if (inCage.includes(n)) return false;
+    if (inCage.length > 2) return "only";
+    const words = facts.around[c].flatMap((n) => {
+      if (inCage.includes(n)) return [];
       const free = freeOfCage(atoms, bonds.filter((b) => !((b.a === c && b.b === n) || (b.a === n && b.b === c)))).get(c);
-      return !free || wordToward(free, { x: atoms[n].x - atoms[c].x, y: atoms[n].y - atoms[c].y }) != null;
+      return free ? [wordToward(free, { x: atoms[n].x - atoms[c].x, y: atoms[n].y - atoms[c].y })] : [];
     });
+    return !words.length ? null : words.some((w) => w != null) ? "named" : "unnamed";
   };
 }
