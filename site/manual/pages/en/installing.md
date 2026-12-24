@@ -35,7 +35,7 @@ If Meno says that it was started from inside another app, such as a terminal in 
 
 As Meno first starts, a card at the bottom left asks *Set up chemistry?*. Meno makes structures in 3D with a plugin, and the card offers to fetch it from Meno's list of plugins online and set it up once; it names where each part comes from. The card covers nothing and takes no keys: you can draw while it waits.
 
-- *Set up* fetches the list and the plugin, and sets it up. The card says each step as it goes, names the plugin with its licence and size, and has *Stop*. The plugin, RDKit, also finds conformers and stereoisomers, and draws a SMILES Meno's own layout cannot.
+- *Set up* fetches the list and the plugin, and sets it up. The card says each step as it goes, with how much of the download has come, and names the plugin with its licence and size. *Stop* ends the download at once, and Meno does not ask again. The plugin, RDKit, also finds conformers and stereoisomers, and draws a SMILES Meno's own layout cannot.
 - If setting it up needs anything the card did not name, the card asks about that in its place before it goes on.
 - *Not now* fetches nothing, and Meno does not ask again. To set chemistry up later, make a structure in 3D: Meno says *Needs a plugin*, with *List the plugins online* (Meno asks first), then *Add RDKit*; where the list was fetched before, *Add RDKit* comes at once. Or add it in Settings, *Plugins*. A SMILES needs no plugin: Meno reads it itself.
 - If it fails, the card says why, with *Try again*.

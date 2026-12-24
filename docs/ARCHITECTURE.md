@@ -57,7 +57,8 @@ src/
                           plugin's writer is given (`WrittenMolecule`, `knownOf`)
   lib/settings/           appSettings.ts: the app's settings and their file
   lib/input/              wheel.ts: a mouse wheel told from two fingers on a trackpad
-  lib/pyEnv.ts            creates/validates the uv venv for a Python profile
+  lib/pyEnv.ts            creates/validates the uv venv for a Python profile; how far its download has come; its
+                          set-up stopped
   lib/options.ts          options in a general form: drawn by Meno, declared by Meno or a plugin
   lib/units.ts            Meno's units table (CODATA 2018): energies, temperatures, lengths, converted within a dimension only
   lib/boltzmann.ts        Meno's one Boltzmann distribution: the 3D view's shares and the Populations step
@@ -152,6 +153,7 @@ src-tauri/
   src/net.rs              the network: tasks, the proxy, the record
   src/catalogue.rs        the plugins online: the catalogue checked by its signature and kept; a plugin's
                           files fetched, checked, staged and taken into use (see *The plugins online*)
+  src/setupstop.rs        a plugin's set-up under way, and stopped: its downloads and its programs
   src/jobs.rs             jobs: Meno's job mode (`--job <folder>`), the queue, logs, stopping
   src/logfile.rs          Meno's log, `<app data>/logs/meno.log` (see *Meno's log*)
   src/pinch.rs            Windows: the main window made with WebView2's pinch let through, before its page loads
@@ -266,7 +268,8 @@ site/                     the website, kfchem.github.io/meno: plain HTML, CSS an
   the keys, Edit > Redo and the list do it. Save is a
   button in the title bar, by
   Settings (`ctl.save`, the front tab's saver from `lib/doc/savers`), and
-  Ctrl/Cmd+S; held for the long press or right-clicked, it opens a small
+  Ctrl/Cmd+S, from a field too (`features/Workspace/saveKey`; docs/FILE-IO.md,
+  *The save keys*); held for the long press or right-clicked, it opens a small
   menu under it, as Undo's history opens (`ui/layouts/SaveButton`): Save,
   Save As… (`ctl.saveAs`, the front tab's from `setSaverAs`) and Open…
   (`ctl.openFiles`, App's file dialog), each with its keys. Export is the selection's (Select all first, for the whole
@@ -874,7 +877,9 @@ What is left before the editor counts as finished, and in what order, is in
   `ChemMarks2D` (see the chemistry worker below); clean-up and a SMILES's
   layout by Meno's own engine (`src/lib/layout`), run in a web worker
   (`chem/layoutWorker.ts`), what it is given read out of the drawing
-  (`chem/engineLayout.ts`, `lib/layout/drawn.ts`). A structure's identity
+  (`chem/engineLayout.ts`, `lib/layout/drawn.ts`), and the drawing made of
+  its answer held to the structure's own atoms (`chem/atomsHeld.ts`). A
+  structure's identity
   (`lib/chem/identity`) is worked out in a web worker of its own
   (`chem/identityWorker.ts`, asked through `chem/identityOff.ts`), each
   answer kept by the structure's content: on the drawing thread a structure
@@ -1833,6 +1838,7 @@ closing quits Meno once they have been asked to stop.
 | `py_env_python_path_uv` | `lib/pyEnv.ts` | Resolve the venv's Python path under app data. |
 | `py_env_setup_uv` | `lib/pyEnv.ts` | Create the venv and install the lock file with `uv`. |
 | `py_env_setup_pixi` | `lib/pyEnv.ts` | Make a plugin's environment with pixi from its `pixi.toml` and `pixi.lock` - pixi itself first, where it is not here - and keep what activation sets (`pixienv.rs`). |
+| `py_env_setup_stop` | `lib/pyEnv.ts` | The set-up under way for a purpose ended: its download let go of, uv or pixi ended with what it started (`setupstop.rs`). |
 | `py_env_remove` | `lib/pyEnv.ts` | A plugin's environment and its record of being set up taken away as it is removed in Settings, *Plugins* - and, with the last pixi made, pixi's cache and home. |
 | `plugin_files` | `lib/pyEnv.ts` | A plugin's files besides its environment (its manifest's `downloads`): where they stand, and - asked to - fetched under its setting-up purpose, checked by their SHA-256, kept in `files` beside its environment (`plugfiles.rs`; `plugin-files:progress` as they come). |
 | `catalogue_get` | `lib/plugins/online.ts` | The catalogue of the plugins online: fetched and checked (`fetch`), or the one kept; the one kept, saying why, where a fetch fails (`catalogue.rs`). |
@@ -2068,7 +2074,7 @@ path it is given:
   its size); the file its program reads as its input (Gaussian's) is
   opened by the same rules. Its files are listed without following links,
   32 folders deep, and no more than 10,000 files and folders are looked
-  at. The runner (`Meno --job <folder>`) checks it all again before it
+  at - 50,000 as a workspace is saved (FILE-IO.md, *A step's jobs*). The runner (`Meno --job <folder>`) checks it all again before it
   runs anything, whoever started it: its folder must be
   `<local app data>/jobs/<id>`, links resolved (`runner_folder`, which runs the
   job in the folder it checked), and what it is to run - the program, the programs after it, their arguments against

@@ -1,6 +1,6 @@
 import { editorLayoutOptions } from "../../layoutOptions";
 import { leftTogether } from "../../utils/readNotes";
-import { tieRenumbered } from "../../utils/tiedCaptions";
+import { tieRenumbered, wordsNotCutFreed } from "../../utils/tiedCaptions";
 import { styleOf } from "../../../../../lib/chem/style";
 import type { Ref } from "../../../../../lib/chem/reference";
 import { wordsSet } from "../../../../../lib/chem/captions";
@@ -34,12 +34,13 @@ import type { GroupStructure } from "../../../../../lib/chem/ligands";
 import type { ArrowLook } from "../../../../../lib/chem/reactionArrow";
 import { ARROW_LENGTH_BONDS } from "../../../../../lib/chem/reactionScheme";
 import { EditorState, Atom, Bond, Arrow, Model, Drawn, type ArrowAtomMap, type ArrowFormPatch, type MarkAt } from "../types";
-import { atomsTaken, bondsAmong, marksAtOf, turnedOver, turnedOverArrows } from "../../utils/selection";
+import { atomsTaken, bondsAmong, drawingHeld, marksAtOf, turnedOver, turnedOverArrows } from "../../utils/selection";
 import { turnedOverRest, turnOverMiddle } from "../../utils/turnOver";
 import { oneAtomOrBond } from "../../utils/menuScope";
 import { fragmentOf, selectionAdded } from "../../chem/cleanUp";
 import { keepingCentres } from "../../configuration/turnedOver";
 import { endsRenamed } from "../../utils/cycles";
+import { drawnDeleted, flowCut } from "../../utils/drawnDeleted";
 import { selectionScheme, wordsLeft } from "../../utils/selectionScheme";
 import { atomsMiddle, turnOf } from "../../utils/turnBy";
 import { relinked } from "../../utils/drawnLink";
@@ -72,18 +73,7 @@ type GetState = StoreApi<EditorState>["getState"];
  * the selection holds only what is still there. The view stays where it is.
  */
 function forgetDeleted(set: SetState) {
-  set((prev: EditorState) => {
-    const atoms = new Set(prev.model.atoms.map((a) => a.id));
-    const bonds = new Set(prev.model.bonds.map((b) => b.id));
-    return {
-      ...prev,
-      hovered: { atomId: null, bondId: null },
-      sel: {
-        atoms: new Set([...prev.sel.atoms].filter((id) => atoms.has(id))),
-        bonds: new Set([...prev.sel.bonds].filter((id) => bonds.has(id))),
-      },
-    };
-  });
+  set((prev: EditorState) => ({ ...prev, hovered: { atomId: null, bondId: null }, sel: drawingHeld(prev.sel, prev.model) }));
 }
 
 /**
@@ -657,7 +647,7 @@ export const createModelSlice = (
     }
   },
 
-  relayout: (change: Parameters<typeof ops.relayout>[1], labels: readonly ops.WrittenAsLabel[] = [], drawnOut: readonly ops.LabelDrawnOut[] = []) => {
+  relayout: ({ change, labels, drawnOut }: ops.LaidAnew) => {
     // (laid out at true size - the places given are - and each structure shown as large as it was: utils/trueSize; the labels it
     //  judged drawn out first, with the ids they took when it laid them out)
     const { model: before, sel } = get();
@@ -1055,28 +1045,28 @@ export const createModelSlice = (
     const startCaption = doc.getState().nextCaptionId ?? 1;
     const start3d = doc.getState().nextMolecule3dId ?? 1;
     const startPicture = doc.getState().nextPictureId ?? 1;
-    // (the pasted atoms numbered on from here, in their order: a molecule in
-    // 3D pasted with its drawing is tied to the pasted drawing - and a
-    // workflow's parts numbered on from its counter, wired as they were)
-    const idOf = new Map(next.atoms.map((a, k) => [a.id, start + k]));
-    // (and a cycle's gaps set by hand kept for what they were of, numbered anew)
-    const wordsOf = new Map(words.map((w, k) => [w.id, startCaption + k]));
-    // (the drawing as it will lie pasted, for the molecules in 3D that say what theirs is: utils/drawnLink)
-    const lying = carried.length ? ops.appendModel(doc.getState(), next).model : next;
-    const tied = {
-      ...next,
-      molecules3d: carried.map((m) => relinked(m, next, lying, (id) => idOf.get(id))),
-      ...(cycles.length ? { cycles: cycles.map((c) => endsRenamed(c, (id) => idOf.get(id), (id) => wordsOf.get(id))) } : {}),
-      // (words that belong to a structure pasted with it belong to the pasted one; to one not pasted, free)
-      ...(words.some((w) => w.of) ? { captions: words.map((w) => tieRenumbered(w, (id) => idOf.get(id), (k) => (k < carried.length ? k : undefined))) } : {}),
-    };
+    // (the pasted atoms' new numbers, as they are put down)
+    let idOf: ReadonlyMap<number, number> = new Map();
     let pastedFlow: { sets: number[]; steps: number[] } = { sets: [], steps: [] };
     // (marked as coming into view before the drawing is put down, in the same render as it: one drawn whole first has its letters set at that size, a frame or
     //  more behind - and not a copy in hand, which is drawn where the pointer has it)
     if (gesture == null) set((prev: EditorState) => ({ ...prev, appeared: appearedNow(prev.appeared, start, next.atoms.length, performance.now()) }));
     // (put down as a drag begins - a copy dragged: the drag's own step, one undo for both, and Escape takes both back - dropMoveAtoms)
     const pasted = doc.edit(step ?? "paste", (d) => {
-      const model = next.atoms.length || carried.length || orbitals.length ? ops.withImportedScheme(ops.appendModel(d, next), ops.schemeOf(tied)) : words.length || shapes.length || arrows.length || pluses.length || cycles.length ? ops.withImportedScheme(d, ops.schemeOf(tied)) : d;
+      const drawing = ops.modelAppended(d, next);
+      idOf = drawing.to.atoms;
+      const atomOf = (id: number) => idOf.get(id);
+      // (what is pasted with the drawing tied to the pasted drawing: a molecule in 3D, a cycle - its gaps set by hand kept for what they
+      //  were of - and words that belong to a structure; to one not pasted, free. A workflow's parts numbered on from its counter, wired as they were)
+      const wordsOf = new Map(words.map((w, k) => [w.id, startCaption + k]));
+      const tied = {
+        ...next,
+        molecules3d: carried.map((m) => relinked(m, next, drawing.doc.model, atomOf)),
+        ...(cycles.length ? { cycles: cycles.map((c) => endsRenamed(c, atomOf, (id) => wordsOf.get(id))) } : {}),
+        ...(words.some((w) => w.of) ? { captions: words.map((w) => tieRenumbered(w, atomOf, (k) => (k < carried.length ? k : undefined))) } : {}),
+      };
+      // (the drawing put down already, its free orbitals with it: here, what else lies on the page)
+      const model = next.atoms.length || carried.length || words.length || shapes.length || arrows.length || pluses.length || cycles.length ? ops.withImportedScheme(drawing.doc, ops.schemeOf(tied)) : drawing.doc;
       const withPictures = pictures.reduce((doc2, { id: _, ...p }) => ops.addPicture(doc2, p), model);
       const withPdfs = pdfs.reduce((doc2, { id: _, reading: _r, ...p }) => ops.addPdf(doc2, p), withPictures);
       const withSlides = inks.reduce((doc2, { id: _, ...k }) => ops.addInk(doc2, k), slides.reduce((doc2, { id: _, ...s }) => ops.addSlide(doc2, s), withPdfs));
@@ -1084,7 +1074,7 @@ export const createModelSlice = (
       sheetIds = sheetsAdded;
       if (!flow.sets.length && !flow.steps.length) return drawn;
       // (the records a set's structures carried, by their atoms' ids as pasted)
-      const added = appendParts(drawn, carriedRenumbered(flow, (id) => idOf.get(id)));
+      const added = appendParts(drawn, carriedRenumbered(flow, atomOf));
       pastedFlow = added;
       return added.doc;
     }, gesture != null ? gestureStep(`move-atoms:${gesture}`) : undefined);
@@ -1170,13 +1160,15 @@ export const createModelSlice = (
     const before3d = doc.getState();
     // (marked as coming into view first, in the same render as the structure: utils/appear)
     if (next.atoms.length) set((prev: EditorState) => ({ ...prev, appeared: appearedNow(prev.appeared, start, next.atoms.length, performance.now()) }));
-    const edited = doc.edit("add structure", (d) =>
-      ops.withImportedScheme(ops.appendModel(d, next), scheme),
-    );
+    let ids: ReadonlyMap<number, number> = new Map();
+    const edited = doc.edit("add structure", (d) => {
+      const { doc: put, to } = ops.modelAppended(d, next);
+      ids = to.atoms;
+      return ops.withImportedScheme(put, scheme);
+    });
     // (a redo puts back how those it added were first seen: their turns go with the step)
     if (edited) journalTurns(doc, before3d, {}, shownTurns(scheme, start3d, {}));
     // (a stack of drawings it brings showing its first record: utils/stacks)
-    const ids = new Map(next.atoms.map((a, k) => [a.id, start + k]));
     const recordsShown = edited ? { ...get().recordsShown, ...recordsShownAdded(next.atoms, doc.getState().model, (id) => ids.get(id)) } : get().recordsShown;
     const model = shownModel(get().fullModel, recordsShown);
     set((prev: EditorState) => ({
@@ -1335,52 +1327,12 @@ export const createModelSlice = (
   },
 
   deleteDrawn: (part: Drawn, molecules3d: number[] = []) => {
-    // (a workflow's parts cut with it - but not a step running, which is asked about on its own)
-    const steps = get().steps.filter((s) => part.flow?.steps.some((x) => x.id === s.id) && !s.running);
-    // (a set that holds its molecules itself, on no page, which a copy does not carry: left, said by the cut)
-    const left = (part.flow?.sets ?? []).filter((b) => get().sets.find((x) => x.id === b.id)?.collection?.length).map((b) => b.id);
-    const edited = doc.edit("cut", (d) =>
-      removeParts(
-        ops.removeCycles(
-        ops.removePdfs(
-        ops.removeTexts(
-        ops.removeInks(
-        ops.removeShapes(
-        ops.removeSlides(
-        ops.removePictures(
-          ops.removeMolecules3d(
-            ops.deleteDrawn(
-              // (the arrows on the atoms it holds: those cut with their atoms go with them; one selected for itself goes alone)
-              (part.relations ?? []).reduce((x, r) => ops.removePush(x, r.id), d),
-              new Set(part.atoms.map((a) => a.id)),
-              new Set(part.bonds.map((b) => b.id)),
-              new Set((part.arrows ?? []).map((a) => a.id)),
-              new Set((part.pluses ?? []).map((p) => p.id)),
-              new Set((part.captions ?? []).map((c) => c.id)),
-            ),
-            molecules3d,
-          ),
-          (part.pictures ?? []).map((p) => p.id),
-        ),
-        (part.slides ?? []).map((x) => x.id),
-        ),
-        (part.shapes ?? []).map((x) => x.id),
-        ),
-        (part.inks ?? []).map((x) => x.id),
-        ),
-        new Set((part.sheets ?? []).map((t) => t.id)),
-        ),
-        new Set((part.pdfs ?? []).map((p) => p.id)),
-        ),
-        (part.cycles ?? []).map((c) => c.id),
-        ),
-        (part.flow?.sets ?? []).map((b) => b.id).filter((id) => !left.includes(id)),
-        steps.map((s) => s.id),
-      ),
-    );
-    if (!edited) return left.length;
+    // (a workflow's parts cut with it, their steps' jobs forgotten: utils/drawnDeleted)
+    const { steps, left } = flowCut(get(), part);
+    const going = get().steps.filter((s) => steps.includes(s.id));
+    if (!doc.edit("cut", (d) => wordsNotCutFreed(drawnDeleted(d, part, molecules3d), d))) return left.length;
     forgetDeleted(set);
-    for (const s of steps) get().forgetStepJobs(s);
+    for (const s of going) get().forgetStepJobs(s);
     return left.length;
   },
 

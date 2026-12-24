@@ -112,4 +112,4 @@ The template takes one reactant structure, or reactants drawn as one. An entry a
 The workspace keeps the workflow with its results: its sets, steps, wires and options, and each run. Opened on another computer, it can be read, and run again where the same plugins are added.
 
 - Right-click a step, or a set of it, and choose *Save as procedure…* to keep its steps without their data. Saved procedures are under *Calculations*, among what a double-click on empty space offers; put one down and it comes wired, ready for an input.
-- Copy, cut, paste, move and delete a workflow's parts as you would a drawing.
+- Copy, cut, paste, move and delete a workflow's parts as you would a drawing. A step that is running is not cut: it stays where it is, and Meno says so.

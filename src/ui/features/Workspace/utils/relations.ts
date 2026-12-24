@@ -10,6 +10,7 @@ import { refText, type Ref, type RefPage } from "../../../../lib/chem/reference"
 import type { PushBend } from "../../../../lib/chem/pushArrow";
 import { undrawnHydrogens } from "../../../../lib/layout/drawingOf";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
+import type { Numbers } from "../../../../utils/renumbered";
 import type { WorkspaceDocument } from "../document";
 import type { Model } from "../store/types";
 
@@ -96,20 +97,19 @@ export function relationsOpened(relations: readonly Relation[] | undefined, mode
 }
 
 /**
- * The relations a drawing added to the page brings, on its atoms' and bonds' new ids (`atomIds`, `bondIds`: each id it came with, to
- * the page's), numbered on from the page's own - those whose every end came with it (lib/chem/relation `relationsCopied`). Where one
+ * The relations a drawing added to the page brings, on its atoms' and bonds' new ids (`to`: each id it came with, to
+ * the page's - utils/renumbered), numbered on from the page's own - those whose every end came with it (lib/chem/relation `relationsCopied`). Where one
  * of its bonds had an atom's id - one counter gives both, so none should - an end on that bond is not carried, never tied to the atom.
  */
 export function relationsAdded(
   doc: Pick<WorkspaceDocument, "relations" | "nextRelationId">,
   relations: readonly Relation[] | undefined,
-  atomIds: ReadonlyMap<number, number>,
-  bondIds: ReadonlyMap<number, number>,
+  to: Numbers,
 ): Partial<Pick<WorkspaceDocument, "relations" | "nextRelationId">> {
   if (!relations?.length) return {};
-  const copied = new Map(atomIds);
+  const copied = new Map(to.atoms);
   const twice = new Set<number>();
-  for (const [was, now] of bondIds) {
+  for (const [was, now] of to.bonds) {
     if (copied.has(was)) twice.add(was);
     else copied.set(was, now);
   }

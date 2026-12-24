@@ -59,6 +59,8 @@ export const MOST_FILES = 10_000;
  * open on a Mac.
  */
 export const MOST_WORKSPACE_FILE = 2 ** 30;
+/** What a file added to it takes besides its bytes: `files/<sha256>` as the zip names it, before it and in its list of what it holds. */
+export const ENTRY_BYTES = 30 + 46 + 2 * ("files/".length + 64);
 
 const SHA = /^[0-9a-f]{64}$/;
 

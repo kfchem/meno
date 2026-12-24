@@ -10,7 +10,7 @@ import { buildAllPrimitives, createSVG, layoutMolecule, type LineSeg, type Poly 
 import { layoutEmf, emfRecords } from "../../../lib/chem/emf";
 import { acsWorldOptions } from "../../../lib/chem/acs";
 import { crossingMenu, crossingsOf } from "./chem/crossings";
-import { numberedApart } from "./workflow/run";
+import { numberedApart } from "./utils/renumbered";
 import { inRow } from "./components/structureDrag";
 import type { Model } from "./store/types";
 

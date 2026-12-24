@@ -298,6 +298,25 @@ describe("a workspace's own files, saved", () => {
     expect((await saved(w.st)).file.lastHolds).toBe(true);
   });
 
+  it("names one held nowhere, another workspace's file saved over holding it damaged: that file kept beside the new one too - not where only a copy beside it does", async () => {
+    const w = await savedWorkspace();
+    const other = "/made/up/other.meno";
+    io.disk.delete(SAVED);
+    const holds = (path: string) => !!(fileAt(path) || null)?.holds(sha(w.pdf));
+    // (as Meno looks without reading it whole: by its name)
+    const byName: KeptWays["where"] = async (target, last, places, asked, whole, lost) =>
+      places.length ? where!(target, last, places, asked, whole, lost) : { found: asked.map(() => (holds(target) ? { from: target, size: 1, packed: 1 } : holds(`${target}.bak`) ? { from: `${target}.bak`, via: target, size: 1, packed: 1 } : null)), holds: false };
+    const damaged = menoFileBytes(JSON.stringify({}), w.kept);
+    damaged[Buffer.from(damaged).indexOf(Buffer.from(w.pdf.subarray(100, 140))) + 3] ^= 0x5a;
+    const over = async () => (({ notKept, lastHolds, overHolds }) => ({ notKept, lastHolds, overHolds }))(await workspaceFile(w.st(), undefined, { target: other, where: byName }));
+    expect(await over()).toMatchObject({ overHolds: false });
+    io.disk.set(other, damaged);
+    expect(await over()).toEqual({ notKept: ["paper.pdf"], lastHolds: false, overHolds: true });
+    io.disk.set(`${other}.bak`, damaged);
+    io.disk.set(other, menoFileBytes(JSON.stringify({}), []));
+    expect(await over()).toEqual({ notKept: ["paper.pdf"], lastHolds: false, overHolds: false });
+  });
+
   it("cut short from outside, with only a step's job file not to be had, is kept beside the new one, and that is said", async () => {
     const w = await savedWorkspace();
     // (every file of its own to be had - the PDF where Meno holds it - and one job file had from nowhere)
