@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { centred, eigenvalues, rmsd, rmsdCentred, spread } from "./rmsd";
+import { apart, carried, centred, eigenvalues, fitted, fixesTurn, rmsd, rmsdCentred, rmsdOver, spread } from "./rigidFit";
 
 // four atoms, not in a plane
 const water = [0, 0, 0, 0.96, 0, 0, -0.24, 0.93, 0, 0.3, 0.2, 0.8];
@@ -97,5 +97,61 @@ describe("the RMSD, worked out fast", () => {
       expect(rmsd(p, q)).toBeGreaterThanOrEqual(Math.abs(spread(p) - spread(q)) - 1e-12);
       expect(rmsdCentred(centred(p), centred(q))).toBeCloseTo(rmsd(p, q), 12);
     }
+  });
+});
+
+/** A turn's determinant: 1, a turn; -1, a reflection. */
+const det = (r: number[][]) => r[0][0] * (r[1][1] * r[2][2] - r[1][2] * r[2][1]) - r[0][1] * (r[1][0] * r[2][2] - r[1][2] * r[2][0]) + r[0][2] * (r[1][0] * r[2][1] - r[1][1] * r[2][0]);
+const points = (...ps: [number, number, number][]) => ps.map(([x, y, z]) => ({ x, y, z }));
+
+describe("the move that lays points on points", () => {
+  const five = points([1, 0, 0], [0, 2, 0], [0, 0, 3], [1, 1, 1], [-2, 1, 0.5]);
+
+  it("leaves points on themselves where they are", () => {
+    const fit = fitted(five, five);
+    expect(rmsdOver(fit, five, five)).toBeLessThan(1e-9);
+    expect(fit.q[0]).toBeCloseTo(1, 12);
+    for (const v of fit.q.slice(1)) expect(v).toBeCloseTo(0, 9);
+  });
+
+  it("finds a known turn and shift again: 90 degrees about z, then (5, -2, 7)", () => {
+    const from = five.slice(0, 4);
+    const to = from.map(({ x, y, z }) => ({ x: 5 - y, y: x - 2, z: z + 7 }));
+    const fit = fitted(from, to);
+    expect(rmsdOver(fit, from, to)).toBeLessThan(1e-9);
+    [Math.SQRT1_2, 0, 0, Math.SQRT1_2].forEach((v, i) => expect(fit.q[i]).toBeCloseTo(v, 9));
+    // (where the origin goes is the shift)
+    const at = carried(fit, { x: 0, y: 0, z: 0 });
+    expect([at.x, at.y, at.z].map((v) => Math.round(v * 1e9) / 1e9 + 0)).toEqual([5, -2, 7]);
+    // (and the move as a page keeps it, without its matrix, is the same one)
+    const kept = carried({ q: fit.q, from: fit.from, to: fit.to }, from[3]);
+    expect(apart(kept, to[3])).toBeLessThan(1e-9);
+  });
+
+  it("two points 1 apart on two 2 apart: 0.5 left at each end", () => {
+    const [from, to] = [points([0, 0, 0], [1, 0, 0]), points([0, 0, 0], [2, 0, 0])];
+    expect(rmsdOver(fitted(from, to), from, to)).toBeCloseTo(0.5, 12);
+  });
+
+  it("never reflects: a tetrahedron on itself with two corners exchanged is 2 off, by hand, and not 0", () => {
+    const from = points([1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]);
+    const to = [from[0], from[1], from[3], from[2]];
+    const fit = fitted(from, to);
+    expect(rmsdOver(fit, from, to)).toBeCloseTo(2, 9);
+    expect(det(fit.r)).toBeCloseTo(1, 9);
+  });
+
+  it("says the same RMSD by the move as by the eigenvalue alone", () => {
+    const to = points([1.2, 0, 0], [0, 1.8, 0.3], [0.1, 0, 3], [1, 1.4, 1], [-2, 0.7, 0.5]);
+    const flat = (ps: typeof five) => ps.flatMap((p) => [p.x, p.y, p.z]);
+    expect(rmsdOver(fitted(five, to), five, to)).toBeCloseTo(rmsd(flat(five), flat(to)), 9);
+  });
+
+  it("knows points that fix no turn: fewer than three, or in a line", () => {
+    expect(fixesTurn([])).toBe(false);
+    expect(fixesTurn(points([1, 2, 3]))).toBe(false);
+    expect(fixesTurn(points([0, 0, 0], [1, 0.4, 0]))).toBe(false);
+    expect(fixesTurn(points([0, 0, 0], [1, 1, 1], [3, 3, 3], [-2, -2, -2]))).toBe(false);
+    expect(fixesTurn(points([0, 0, 0], [1.5, 0, 0], [2.3, 1.2, 0]))).toBe(true);
   });
 });

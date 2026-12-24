@@ -15,6 +15,7 @@ import { setConnectionMaker } from "./connections";
 import { scriptedModel } from "./scripted";
 import { scriptedBackend } from "./scriptedBackend";
 import { callTool, NO_SUCH } from "./tools";
+import { callLine, exchangeRows } from "./said";
 import { SEES, saidToSend, scopeOf, TOLD_REST, toldFor } from "./turn";
 import { readConversations } from "./saved";
 import { conversationTabs, statusOf } from "./tabs";
@@ -24,6 +25,7 @@ import {
   callScope,
   cautionOf,
   commandLine,
+  commandToCopy,
   copiedLine,
   endPairIn,
   endSession,
@@ -42,6 +44,16 @@ import {
   SWITCHED,
   type Outside,
 } from "./outside";
+
+/** What setting its Python up was asked for: the profile, and how. */
+const pythonAsked = vi.hoisted(() => [] as unknown[][]);
+vi.mock("../../../../lib/pyEnv", async (actual) => ({
+  ...(await actual<typeof import("../../../../lib/pyEnv")>()),
+  ensurePyEnv: async (...asked: unknown[]) => {
+    pythonAsked.push(asked);
+    return "/d/uv/plugin-example-entrance/venv/bin/python";
+  },
+}));
 
 const TAB = "tab-1";
 const FA = { x0: -10, y0: -10, x1: 90, y1: 40 };
@@ -553,6 +565,9 @@ describe("what a session reaches is read at each call", () => {
     r.store.getState().updateConversation(r.A, { rights: { propose: true } });
     expect((await r.call(p, r.A, "change", { command: "delete", ids: ["arrow:1"] }))?.ok).toBe(true);
     expect((await r.call(p, r.A, "joined"))?.text).toContain("may read and propose changes");
+    // (the line the card says of it)
+    const row = exchangeRows(r.conv(r.A).said).filter((x) => x.kind === "call").slice(-1)[0];
+    expect(row.kind === "call" && callLine(row.call, row.answer)).toBe("Asked what it may do here · Done");
   });
 
   it("21. joined again with changes waiting: the open set goes on where nothing came between", async () => {
@@ -646,6 +661,14 @@ describe("words", () => {
   it("25. the command: four parts, each path quoted, and what a shell reads in quotes escaped", () => {
     expect(commandLine("/a b/python", "/a b/entrance/x/bridge.py", "/t/meno-entrance-501")).toBe('"/a b/python" -I "/a b/entrance/x/bridge.py" "/t/meno-entrance-501"');
     expect(commandLine('/q"$r', "/x`y\\z", "/r")).toBe('"/q\\"\\$r" -I "/x\\`y\\\\z" "/r"');
+  });
+
+  it("is copied with its Python made of what is here already, where that is all it needs: no download asked for then", async () => {
+    await setOutsideBackend(scriptedBackend().backend);
+    pythonAsked.length = 0;
+    const line = await commandToCopy({ profile: "plugin-example-entrance" } as never);
+    expect(line).toBe('"/d/uv/plugin-example-entrance/venv/bin/python" -I "/b/entrance/x/bridge.py" "/t/meno-entrance-501"');
+    expect(pythonAsked).toEqual([["plugin-example-entrance", { fromHere: true }]]);
   });
 
   it("the line Copy gives, for each scope; the joined line; the tab, which alone says it, and the field away while joined", () => {

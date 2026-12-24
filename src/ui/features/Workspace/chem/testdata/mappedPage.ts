@@ -80,8 +80,8 @@ export function mappedPage(steps = 1, { rows = 1, between = false, solids = true
     nextId: 1000 * (rows + 1),
   });
   // (what they show written as a page's is, and their numbers shown on the drawing, as *Atom map* shows them)
-  doc.edit("atom maps", (x) => ({ ...x, ...ops.mapsSettledAsOpened(x) }));
-  doc.edit("numbers", (x) => ({ ...x, model: { ...x.model, atoms: x.model.atoms.map((a) => (a.map ? { ...a, numberShown: "map" as const } : a)) } }));
+  doc.edit("map atoms", (x) => ({ ...x, ...ops.mapsSettledAsOpened(x) }));
+  doc.edit("show atom numbers", (x) => ({ ...x, model: { ...x.model, atoms: x.model.atoms.map((a) => (a.map ? { ...a, numberShown: "map" as const } : a)) } }));
   return { d: doc.getState(), ids, arrows: between ? [] : arrows.map((a) => a.id) };
 }
 
@@ -108,7 +108,7 @@ export const copied = (e: Editing): Drawn => readRecord(recordText(partTaken(e.s
 /** `part` put down on `e`'s page, its middle at `at`: the ids of the atoms and arrows it brought. */
 export function put(e: Editing, part: Drawn, at = { x: 0, y: 300 }): { atoms: number[]; arrows: number[] } {
   const [atoms, arrows] = [new Set(e.now().model.atoms.map((a) => a.id)), new Set(e.now().arrows.map((a) => a.id))];
-  e.st().pasteModel(centredAt(part, at));
+  e.st().pasteModel(centredAt(part, at), "paste");
   return { atoms: e.now().model.atoms.flatMap((a) => (atoms.has(a.id) ? [] : [a.id])), arrows: e.now().arrows.flatMap((a) => (arrows.has(a.id) ? [] : [a.id])) };
 }
 

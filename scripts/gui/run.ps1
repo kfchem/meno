@@ -9,33 +9,62 @@ with the verbs of the platform module available - MenoGui.psm1 on Windows,
 MenoGui.macOS.psm1 on a Mac - plus Start-Meno / Open-MenoFile / Save-MenoFile / Save-Step from
 here.
 
-This needs a desktop: a logged-in session that is unlocked. It cannot run in
-CI, which is why nothing in the workflow calls it.
+It touches nothing but the Meno it starts, which has a home of its own in
+the run's folder (MenoOwn.psm1): a Meno a person has open, and their
+settings and workspaces, are left alone. On Windows only one Meno runs at a
+time, so with one open the run says so and ends.
+
+-RealHands lets it move this computer's pointer, type on its keyboard and
+bring Meno to the front. On Windows a run needs none of that - it works the
+page through its debugging port (MenoPage.psm1) - and does it only when
+told; on a Mac there is no other way, so without the switch it says what it
+would do and ends.
+
+-Check starts nothing: it says whether a run could start here.
+
+This needs a desktop: a signed-in session with windows of its own, so not
+CI, which is why nothing in the workflow calls it - and with -RealHands an
+unlocked one. (Without, on Windows, nothing here asks for that; what has been
+seen in a session not on screen: README, What it needs.)
+
+On Windows the scripts are written for the PowerShell that comes with it,
+5.1; tests/edition.tests.ps1 holds them to it.
 
 With -Tutorial it records one of the manual's "How do I...?" pages instead
 (MenoTutorial.psm1): a script in tutorials/, its steps' shots and marks
 written into site/manual/how-to/<page>/, its window 1200x780 unless told.
 -ReadyHome (or MENO_TUTORIAL_HOME) names the prepared home a tutorial's
 New-TutorialHome -Ready copies: one a person made by hand, outside the
-repository (README, Recording a how-to page).
+repository (README, Recording a how-to page). A scenario given -ReadyHome
+starts Meno in a copy of it too, plugins and all; -PluginEnvironments with
+it as New-TutorialHome's.
 
 .EXAMPLE
+pwsh scripts/gui/run.ps1 -Check
 pwsh scripts/gui/run.ps1 -Scenario drag-atoms
-pwsh scripts/gui/run.ps1 -Scenario drag-atoms -Out .gui-runs/before
-pwsh scripts/gui/run.ps1 -Tutorial draw-3d -ReadyHome <prepared home>
+pwsh scripts/gui/run.ps1 -Scenario drag-atoms -RealHands -Out .gui-runs/before
+pwsh scripts/gui/run.ps1 -Tutorial draw-3d -RealHands -ReadyHome <prepared home>
+.EXAMPLE
+powershell -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File scripts\gui\run.ps1 -Check
 #>
 [CmdletBinding()]
 param(
     [string] $Scenario,
     [string] $Tutorial,
-    # The prepared home a tutorial copies (New-TutorialHome -Ready); else MENO_TUTORIAL_HOME.
+    # The prepared home a tutorial copies (New-TutorialHome -Ready), else MENO_TUTORIAL_HOME; given to a scenario, the one it starts in a copy of.
     [string] $ReadyHome,
+    # (a scenario's copy of it: with the prepared home's yes to setting its plugins' environments up again)
+    [switch] $PluginEnvironments,
     [string] $Out,
     # What `npm run tauri build` last produced by default; point this at
     # another build to test that one instead.
     [string] $Exe,
     [int] $Width = 1280,
     [int] $Height = 860,
+    # This run may move the real pointer, type on the real keyboard and take the front of the screen.
+    [switch] $RealHands,
+    # Only whether a run could start here: nothing is started.
+    [switch] $Check,
     [switch] $KeepOpen
 )
 
@@ -44,15 +73,29 @@ $ErrorActionPreference = "Stop"
 
 # The same verbs on either desktop. Everything below this line, and every
 # scenario, is written against those and nothing platform-shaped.
-$onMac = $PSVersionTable.PSEdition -eq "Core" -and $IsMacOS
+# (told by the variable Windows sets for every program: Windows PowerShell has no $IsMacOS or $IsWindows)
+$onMac = $env:OS -ne "Windows_NT"
 Import-Module (Join-Path $PSScriptRoot $(if ($onMac) { "MenoGui.macOS.psm1" } else { "MenoGui.psm1" })) -Force
-# (which running copies of Meno are the app, not a job, the PDF reader or the like: MenoModes.psm1)
-Import-Module (Join-Path $PSScriptRoot "MenoModes.psm1") -Force
+# (what a run may touch, and whether it may use the person's hands: the platform module's own copies of the two, so not -Force)
+Import-Module (Join-Path $PSScriptRoot "MenoOwn.psm1")
+Import-Module (Join-Path $PSScriptRoot "MenoHands.psm1")
 # (what the Meno under test was told in its Settings, where a run must know: the wheel's way)
 Import-Module (Join-Path $PSScriptRoot "MenoSettings.psm1") -Force
 if (-not $Exe) { $Exe = Get-MenoBuild }
+Set-MenoRealHands ([bool]$RealHands)
+# (for a scenario or a tutorial: the signs in Meno's labels that are not ASCII)
+$Sign = Get-MenoSigns
+
+if ($Check) {
+    if (-not (Test-Path $Exe)) { throw "no app at '$Exe'. Build one with: npm run tauri build" }
+    $try = Join-Path ([System.IO.Path]::GetTempPath()) "meno-check-$PID"
+    try { Assert-MenoCanStart -HomeFolder (New-MenoHome -Run $try) } finally { Remove-Item -LiteralPath $try -Recurse -Force -ErrorAction SilentlyContinue }
+    Write-Host "a run can start here, with '$Exe'$(if ($onMac) { ", given -RealHands: it $(Get-RealHandsWords)" }). Nothing was started."
+    return
+}
 
 if ([bool]$Scenario -eq [bool]$Tutorial) { throw "run a -Scenario or a -Tutorial" }
+if (-not $onMac -and ($Tutorial -or $ReadyHome)) { throw "-Tutorial and -ReadyHome are for a Mac: how-to pages are recorded there, and a prepared home is one made there. Nothing was started." }
 $folder = if ($Tutorial) { "tutorials" } else { "scenarios" }
 $Scenario = if ($Tutorial) { $Tutorial } else { $Scenario }
 $scenarioPath = Join-Path $PSScriptRoot "$folder/$Scenario.ps1"
@@ -68,16 +111,27 @@ if (-not (Test-Path $Exe)) {
     throw "no app at '$Exe'. Build one with: npm run tauri build"
 }
 
+# (the person's own hands: only where the run was told so, and never without a word)
+if ($RealHands) { Write-Host "-RealHands: this run $(Get-RealHandsWords)." }
+elseif ($onMac) {
+    throw "on a Mac a run has no other hands than the real ones: it $(Get-RealHandsWords). Nothing was started. When nobody is using the computer, run it again with -RealHands."
+}
+
 if (-not $Out) {
     $Out = Join-Path (Resolve-Path "$PSScriptRoot/../..") ".gui-runs/$(if ($Tutorial) { 'tutorial-' })$Scenario-$(Get-Date -Format yyyyMMdd-HHmmss)"
 }
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
+$repository = (Resolve-Path "$PSScriptRoot/../..").Path
+if ($Tutorial -or $ReadyHome) { Import-Module (Join-Path $PSScriptRoot "MenoTutorial.psm1") -Force }
 if ($Tutorial) {
-    Import-Module (Join-Path $PSScriptRoot "MenoTutorial.psm1") -Force
-    $repository = (Resolve-Path "$PSScriptRoot/../..").Path
     Start-Tutorial -Raw $Out -Dest (Join-Path $repository "site/manual/how-to/$Tutorial") -Ready (Resolve-ReadyHome -Given $ReadyHome) -Repository $repository -Version (Get-MenoVersion -Path $(if ($Exe -match "^(.*\.app)/Contents/MacOS/") { $Matches[1] } else { $Exe }))
+} elseif ($ReadyHome) {
+    # (for its copy of the prepared home alone: no page is recorded)
+    Start-Tutorial -Raw $Out -Dest $Out -Ready $ReadyHome -Repository $repository
 }
+# (the home a scenario's Meno starts in: made at its first start, kept for those after)
+$script:RunHome = ""
 
 $script:StepNo = 0
 $script:ShotFiles = @()
@@ -99,32 +153,44 @@ function Save-Step {
 function Get-MenoApp {
     <#
       .SYNOPSIS
-      The copies of Meno running as the app - not Meno's executable in its
-      other modes (MenoModes.psm1): a job's runner (`Meno --job <folder>`),
-      which outlives the app and is left to finish, or the PDF reader
-      (`Meno --pdf <cache>`), which another copy of Meno may be using. Only
-      these are closed, at the start of a run and at its end.
+      The Meno this run started, while it runs, or nothing (MenoOwn.psm1).
+      Only it is closed, at a scenario's next start and at the run's end -
+      never a person's, nor a job's runner (`Meno --job <folder>`), which
+      outlives the app and is left to finish.
     #>
-    Get-Process -Name Meno -ErrorAction SilentlyContinue | Where-Object { -not (Test-MenoWorker $_) }
+    Get-OwnMeno
 }
 
 function Start-Meno {
     <#
       .SYNOPSIS
-      Start the app under test, and see off any copy already running: a
-      second instance would put its window over the one being driven.
-      -HomeFolder starts it in a profile of its own (a Mac only): as if that
-      folder were the user's home, with its settings and plugins there.
+      Start the app under test in a home of the run's own, the one it
+      started before closed first; no other Meno is touched.
+
+      .DESCRIPTION
+      The home is made at the first start - Meno's first questions answered
+      no in it, or a copy of -ReadyHome's - and kept for the starts after:
+      Meno finds its settings as it left them. -Fresh makes a new, empty
+      one: Meno as someone opening it the first time sees it, questions and
+      all. -HomeFolder names one (a tutorial's New-TutorialHome). It is as
+      if that folder were the user's home, with settings and plugins there.
     #>
-    param([string] $HomeFolder)
-    Get-MenoApp | ForEach-Object {
-        Write-Host "  closing a Meno that was already running (pid $($_.Id))"
-        Close-MenoProcess -Process $_
+    param([string] $HomeFolder, [switch] $Fresh)
+    if (-not $HomeFolder) {
+        if ($Fresh -or -not $script:RunHome) {
+            $script:RunHome = if ($ReadyHome -and -not $Tutorial -and -not $Fresh) { New-TutorialHome -Ready -PluginEnvironments:$PluginEnvironments } else { New-MenoHome -Run $Out -Fresh:$Fresh }
+        }
+        $HomeFolder = $script:RunHome
+    }
+    Close-OwnMeno -Close {
+        param($p)
+        Write-Host "  closing the Meno this run started before (pid $($p.Id))"
+        Close-MenoProcess -Process $p
     }
     Start-Sleep -Milliseconds 500
-    Write-Host "  starting $Exe"
-    if ($HomeFolder) { Start-MenoProcess -Path $Exe -HomeFolder $HomeFolder } else { Start-MenoProcess -Path $Exe }
-    Get-MenoWindow -ProcessName Meno -TimeoutSec 40 | Out-Null
+    Write-Host "  starting $Exe in $HomeFolder"
+    Start-MenoProcess -Path $Exe -HomeFolder $HomeFolder
+    Get-MenoWindow -TimeoutSec 40 | Out-Null
     Set-MenoWindow -Width $Width -Height $Height
     # The first paint lands a moment after the window does.
     Start-Sleep -Milliseconds 1200
@@ -147,15 +213,18 @@ function Open-MenoFile {
       away.
 
       With -All (macOS), every file in that file's folder is opened at once.
+      With -PassThru, the time the dialog was seen to close comes back: what a
+      timed open starts from.
     #>
-    param([Parameter(Mandatory)] [string] $Path, [switch] $All)
+    param([Parameter(Mandatory)] [string] $Path, [switch] $All, [switch] $PassThru)
     $full = (Resolve-Path $Path).Path
     Send-MenoShortcut O
-    if ($All) { Complete-FileDialog -Path $full -All } else { Complete-FileDialog -Path $full }
+    $closed = if ($All) { Complete-FileDialog -Path $full -All } else { Complete-FileDialog -Path $full }
     # The dialog took the foreground with it; take it back.
-    Get-MenoWindow -ProcessName Meno -TimeoutSec 10 | Out-Null
+    Get-MenoWindow -TimeoutSec 10 | Out-Null
     Set-MenoWindow -Width $Width -Height $Height
     Wait-MenoSettled -TimeoutMs 8000 | Out-Null
+    if ($PassThru) { $closed }
 }
 
 function Invoke-MenoChainFromHere {
@@ -211,6 +280,25 @@ function Invoke-MenoZoom {
     Invoke-MenoWheel -X $X -Y $Y -Notches $(if ($up -eq "out") { -$Notches } else { $Notches })
 }
 
+function Get-MenoQuickAddPoint {
+    <#
+      .SYNOPSIS
+      Where to click one of Quick Add's open icons: on a Mac, the button of
+      that name in the row at -Y, wherever it stands - a build whose row has
+      an icon more than this one knows is still clicked right - else (X, Y),
+      where it was worked out to stand.
+    #>
+    param([Parameter(Mandatory)] [string] $Item, [Parameter(Mandatory)] [int] $X, [Parameter(Mandatory)] [int] $Y)
+    if ($onMac) {
+        # (SMILES is "SMILES or name" with a plugin that reads names)
+        $like = switch ($Item) { "SMILES" { "SMILES*" } "Marks" { "Marks on the page" } default { $Item } }
+        $all = Get-MenoPartsLike Button $like
+        $found = @($all | Where-Object { [Math]::Abs($_.CY - $Y) -le 30 })
+        if ($found.Count -eq 1) { return [pscustomobject]@{ X = $found[0].CX; Y = $found[0].CY } }
+    }
+    [pscustomobject]@{ X = $X; Y = $Y }
+}
+
 function Invoke-MenoQuickAdd {
     <#
       .SYNOPSIS
@@ -220,7 +308,8 @@ function Invoke-MenoQuickAdd {
 
       .DESCRIPTION
       A double-click at the point opens Quick Add, and the icon is clicked
-      where Quick Add is seen to stand: its box found in a shot taken as it
+      by its name on a Mac (Get-MenoQuickAddPoint), else where Quick Add is
+      seen to stand: its box found in a shot taken as it
       opens (Find-MenoQuickAdd), its icons from its top left (a border of 1
       and padding of 4, icons 36 wide and 2 apart, the Calculations button
       after a rule of 9 - CSS px, twice as many in a shot). Where it stands
@@ -231,13 +320,16 @@ function Invoke-MenoQuickAdd {
       with -CalcRows rows of steps (and procedures) at most -CalcMost icons
       long - Meno's own, alone, by default - and a warning says so.
 
-      The first row (src/ui/features/Workspace/QuickAdd.tsx ROW, layout A of
-      2026-10-29): Bond, Chain, SMILES, Text, Arrow, then two groups that each
-      open a row below it - Scheme (Plus, Electron-pushing arrow, Catalytic
-      cycle, Slide) and Marks on the page (the shapes, then Pen). An item of
-      a group's row is clicked there, its group opened first. SMILES opens
-      the field below the row, which then takes the keys; Shapes (or Marks),
-      the marks' row; Calculations, the calculations. -Pen is taken and
+      The first row (src/ui/features/Workspace/QuickAdd.tsx ROW): Bond, Chain,
+      SMILES, Text, Arrow, Scheme, Marks on the page, Projections,
+      Conversation; Scheme, Marks and Projections each open a row below it -
+      Scheme's (Plus, Electron-pushing arrow, Arrow between atoms, Catalytic
+      cycle, Slide, Print frame), Marks' (the shapes, then Pen), Projections'
+      (Chair, Haworth ring, Newman projection). An item of a group's row is
+      clicked there, its group opened first. SMILES opens the field below the
+      row, which then takes the keys; Shapes (or Marks), the marks' row;
+      Calculations, the calculations. tests/hands.tests.ps1 checks these lists
+      against QuickAdd.tsx. -Pen is taken and
       ignored: the pen is always among the marks. -PassThru returns where the
       box stands, in shot pixels (Left, Top): a shape is drawn by a press on
       its icon in the row below (Get-MenoShapeIcon) and a drag.
@@ -245,16 +337,17 @@ function Invoke-MenoQuickAdd {
     param(
         [Parameter(Mandatory)] [int] $X,
         [Parameter(Mandatory)] [int] $Y,
-        [Parameter(Mandatory)] [ValidateSet("Bond", "Chain", "SMILES", "Text", "Arrow", "Scheme", "Marks", "Shapes", "Plus", "Electron-pushing arrow", "Catalytic cycle", "Slide", "Pen", "Calculations")] [string] $Item,
+        [Parameter(Mandatory)] [ValidateSet("Bond", "Chain", "SMILES", "Text", "Arrow", "Scheme", "Marks", "Shapes", "Projections", "Conversation", "Plus", "Electron-pushing arrow", "Arrow between atoms", "Catalytic cycle", "Slide", "Print frame", "Pen", "Chair", "Haworth ring", "Newman projection", "Calculations")] [string] $Item,
         [int] $CalcRows = 1,
         [int] $CalcMost = 4,
         [switch] $Pen,
         [switch] $PassThru
     )
-    # (as QuickAdd.tsx's ROW has them, the Calculations button after them; and the rows Scheme and Marks open)
-    $row = @("Bond", "Chain", "SMILES", "Text", "Arrow", "Scheme", "Marks")
-    $scheme = @("Plus", "Electron-pushing arrow", "Catalytic cycle", "Slide")
+    # (as QuickAdd.tsx's ROW has them, the Calculations button after them; and the rows Scheme, Marks and Projections open)
+    $row = @("Bond", "Chain", "SMILES", "Text", "Arrow", "Scheme", "Marks", "Projections", "Conversation")
+    $scheme = @("Plus", "Electron-pushing arrow", "Arrow between atoms", "Catalytic cycle", "Slide", "Print frame")
     $marks = @("Rectangle", "Ellipse", "Line", "Pen")
+    $projections = @("Chair", "Haworth ring", "Newman projection")
     $null = $Pen
     Invoke-MenoClick -X $X -Y $Y -Count 2
     Start-Sleep -Milliseconds 350
@@ -275,17 +368,19 @@ function Invoke-MenoQuickAdd {
         $top = if ($py - 14 - $h -ge 4) { $py - 14 - $h } else { $py + 14 }
         $top = [Math]::Max(4, [Math]::Min($top, $ch - 4 - $mostH))
     }
-    $first = if ($Item -eq "Shapes") { "Marks" } elseif ($scheme -contains $Item) { "Scheme" } elseif ($marks -contains $Item) { "Marks" } else { $Item }
+    $first = if ($Item -eq "Shapes") { "Marks" } elseif ($scheme -contains $Item) { "Scheme" } elseif ($marks -contains $Item) { "Marks" } elseif ($projections -contains $Item) { "Projections" } else { $Item }
     $ix = if ($first -eq "Calculations") { $left + 1 + 4 + $row.Count * 38 + 9 + 18 } else { $left + 1 + 4 + $row.IndexOf($first) * 38 + 18 }
     $iy = $top + 1 + 4 + 18
-    Invoke-MenoClick -X ([int](2 * $ix)) -Y ([int](2 * ($iy + 40)))
+    $at = Get-MenoQuickAddPoint -Item $first -X ([int](2 * $ix)) -Y ([int](2 * ($iy + 40)))
+    Invoke-MenoClick -X $at.X -Y $at.Y
     Start-Sleep -Milliseconds 300
     # (an item of a group's row: clicked in the row its group opened below, 4 + 1 + 4 CSS px under the first)
-    $inRow = if ($scheme -contains $Item) { $scheme } elseif ($Item -ne "Shapes" -and $marks -contains $Item) { $marks } else { $null }
+    $inRow = if ($scheme -contains $Item) { $scheme } elseif ($marks -contains $Item) { $marks } elseif ($projections -contains $Item) { $projections } else { $null }
     if ($inRow) {
         $jx = $left + 1 + 4 + $inRow.IndexOf($Item) * 38 + 18
         $jy = $top + 1 + 4 + 36 + 4 + 1 + 4 + 18
-        Invoke-MenoClick -X ([int](2 * $jx)) -Y ([int](2 * ($jy + 40)))
+        $at = Get-MenoQuickAddPoint -Item $Item -X ([int](2 * $jx)) -Y ([int](2 * ($jy + 40)))
+        Invoke-MenoClick -X $at.X -Y $at.Y
         Start-Sleep -Milliseconds 300
     }
     if ($PassThru) { [pscustomobject]@{ Left = [int](2 * $left); Top = [int](2 * ($top + 40)) } }
@@ -348,7 +443,7 @@ function Read-ShotPixels {
     # A shot's pixels, read through a BMP of it - sips's on a Mac, System.Drawing's on Windows: what Test-ShotHairline looks at.
     param([Parameter(Mandatory)] [string] $Png)
     $bmp = [System.IO.Path]::ChangeExtension($Png, ".bmp")
-    if ($IsWindows) {
+    if (-not $onMac) {
         Add-Type -AssemblyName System.Drawing
         $image = [System.Drawing.Bitmap]::new($Png)
         try { $image.Save($bmp, [System.Drawing.Imaging.ImageFormat]::Bmp) } finally { $image.Dispose() }
@@ -377,23 +472,46 @@ function Test-ShotDimmed($px) {
     return $true
 }
 
+function Get-MenoCardNo {
+    # The "Not now" of a card Meno shows as it first starts - the one in the row of its yes - or nothing. On a Mac.
+    $nos = Get-MenoPartsLike Button "Not now"
+    if (-not $nos.Count) { return $null }
+    foreach ($like in "Set up", "Keep up to date") {
+        $yes = Get-MenoPartsLike Button $like
+        foreach ($y in $yes) {
+            foreach ($n in $nos) { if ([Math]::Abs($n.CY - $y.CY) -le 30) { return $n } }
+        }
+    }
+    return $null
+}
+
 function Close-MenoQuestion {
     <#
       .SYNOPSIS
-      A question Meno asks as it starts - keeping it up to date, on a fresh
-      profile - waited for, however long it takes to come, and answered no.
+      A question Meno asks as it starts - a card at its corner on a fresh
+      profile ("Set up chemistry?", "Keep Meno up to date?"), or one over a
+      dimmed page - waited for, however long it takes to come, and answered
+      no.
 
       .DESCRIPTION
-      The window is shot every quarter second until the page is seen dimmed
-      under a question (Test-ShotDimmed), or `TimeoutSec` has passed; then
-      Escape answers it - "Not now", which fetches nothing - wherever its
-      button stands. A fixed wait clicked "Not now" before the question came
+      Every quarter second, until `TimeoutSec` has passed: on a Mac, a
+      card's two buttons are looked for by name, and its "Not now" pressed;
+      else the window is shot, and where the page is seen dimmed under a
+      question (Test-ShotDimmed), Escape answers it - "Not now", which
+      fetches nothing - wherever its button stands. A fixed wait clicked "Not now" before the question came
       (it comes some 3 s after the start). Whether there was one.
     #>
     param([int] $TimeoutSec = 12)
     $png = Join-Path ([System.IO.Path]::GetTempPath()) "meno-question-$PID.png"
     $until = (Get-Date).AddSeconds($TimeoutSec)
     while ((Get-Date) -lt $until) {
+        # (a card dims nothing: told by its buttons)
+        $no = if ($onMac) { Get-MenoCardNo }
+        if ($no) {
+            Invoke-MenoClick -X $no.CX -Y $no.CY
+            Start-Sleep -Milliseconds 600
+            return $true
+        }
         Save-MenoShot -Path $png | Out-Null
         try { $px = Read-ShotPixels -Png $png } finally { Remove-Item $png -ErrorAction SilentlyContinue }
         if (Test-ShotDimmed $px) {
@@ -448,7 +566,7 @@ function Save-MenoFile {
     if (Test-Path $Path) { throw "'$Path' is there already: save under a new name, or the system asks whether to replace it" }
     Send-MenoShortcut S -Shift
     Complete-SaveDialog -Path $Path
-    Get-MenoWindow -ProcessName Meno -TimeoutSec 10 | Out-Null
+    Get-MenoWindow -TimeoutSec 10 | Out-Null
     Set-MenoWindow -Width $Width -Height $Height
     Wait-MenoSettled -TimeoutMs 8000 | Out-Null
 }
@@ -459,11 +577,15 @@ try {
     if ($Tutorial) { Complete-Tutorial }
     Write-Host "done: $($script:ShotFiles.Count) shots in $Out"
 } finally {
-    if (-not $KeepOpen) {
-        Get-MenoApp | ForEach-Object {
-            Close-MenoProcess -Process $_
+    # What the run held or wrote of the person's let go and put back - before Meno closes, which may write the clipboard
+    # as it goes - each whatever becomes of the one before.
+    try { Reset-MenoHands } finally {
+        try { Restore-MenoClipboard } finally {
+            if (-not $KeepOpen) {
+                Close-OwnMeno -Close { param($p) Close-MenoProcess -Process $p }
+                # (each copy of a prepared home the run made, taken away with Meno closed)
+                if ($Tutorial -or $ReadyHome) { Remove-TutorialHomes }
+            }
         }
-        # (each copy of a prepared home the tutorial made, taken away with Meno closed)
-        if ($Tutorial) { Remove-TutorialHomes }
     }
 }

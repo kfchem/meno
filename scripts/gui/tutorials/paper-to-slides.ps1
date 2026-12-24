@@ -40,7 +40,7 @@ Move-MenoPointer -X $rest[0] -Y $rest[1]
 
 Step open Shortcut -Text O
 # (the system's own window, which no shot of Meno's holds: the step's words say what to choose in it)
-Complete-FileDialog -Path $paper
+$null = Complete-FileDialog -Path $paper
 Start-Sleep -Seconds 4
 Wait-MenoSettled -TimeoutMs 8000 | Out-Null
 

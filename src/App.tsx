@@ -32,7 +32,7 @@ import type { Action, State, TabInstance } from "./lib/core";
 import type { DocumentStore } from "./lib/doc";
 import { IS_MAC, keepClipboard, keepPageUnselected, keepSystemMenuShut, undoIntent } from "./lib/doc/shortcuts";
 import { anyUnsavedTab, tellUnsavedWork } from "./lib/doc/unsavedWork";
-import { editFromMenu, editMenuState, fieldStep, tellEditMenu, watchEditMenu } from "./lib/doc/editMenu";
+import { editFromMenu, editMenuState, fieldStep, tellEditMenu, watchEditMenu, watchFocus } from "./lib/doc/editMenu";
 import { takeSteps } from "./lib/doc/takeSteps";
 import { chosenFromMenu } from "./ui/features/Workspace/components/pressHeld";
 import { openEachOnce, saverAsOf, saverOf, setTabsListed } from "./lib/doc/savers";
@@ -270,19 +270,16 @@ export default function App() {
     let told = "";
     const tell = () => {
       const now = editMenuState(doc ? doc.history() : null, document.activeElement);
-      const key = `${now.undo}|${now.redo}`;
+      const key = JSON.stringify(now);
       if (key === told) return;
       told = key;
       tellEditMenu(now);
     };
-    tell();
     const stop = doc?.subscribe(tell);
-    window.addEventListener("focusin", tell);
-    window.addEventListener("focusout", tell);
+    const unwatch = watchFocus(tell);
     return () => {
       stop?.();
-      window.removeEventListener("focusin", tell);
-      window.removeEventListener("focusout", tell);
+      unwatch();
     };
   }, [state.activeId]);
 

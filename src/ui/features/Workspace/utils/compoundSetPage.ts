@@ -13,14 +13,15 @@ import { appendModel, type WorkspaceDocument } from "../document";
 import type { CompoundSource, CompoundsKept, DrawnRecord, Member, Model, Relation, RingFills } from "../store/types";
 import { boxOf } from "../chem/make3d";
 import { partOf } from "../chem/cleanUp";
-import { setMembers, structureMember } from "../workflow/entries";
+import { memberRecord, setMembers, structureMember } from "../workflow/entries";
 import { framesFitted } from "../workflow/fitFrames";
 import { findSet } from "../workflow/flow";
 import { BETWEEN, CARD_H, CARD_W, SET_PAD, SET_TOP } from "../workflow/look";
 import { addSet } from "../workflow/model";
-import { laidOut, LEAST_W, numberedApart, ROW_MOST } from "../workflow/run";
+import { laidOut, LEAST_W, ROW_MOST } from "../workflow/run";
 import { regionOf, sameSources, type CompoundRow } from "./compoundSet";
 import { relationsWithin } from "./relations";
+import { movedBy, numberedApart } from "./renumbered";
 import { fillsAmong } from "./rings";
 
 /** What the set of a PDF's compounds is named: by its PDF. */
@@ -86,15 +87,6 @@ export function compoundsAnew(doc: WorkspaceDocument, id: number): WorkspaceDocu
 
 export { holdsCompounds } from "./rowCheck";
 
-/** A structure drawn moved whole by (dx, dy): its atoms and the marks placed by hand on them. */
-function movedBy(m: Model, dx: number, dy: number): Model {
-  const at = <P extends { x: number; y: number } | undefined>(p: P): P => (p ? { ...p, x: p.x + dx, y: p.y + dy } : p);
-  return {
-    atoms: m.atoms.map((a) => ({ ...a, x: a.x + dx, y: a.y + dy, ...(a.chargeAt ? { chargeAt: at(a.chargeAt) } : {}), ...(a.stereoAt ? { stereoAt: at(a.stereoAt) } : {}) })),
-    bonds: m.bonds.map((b) => (b.stereoAt ? { ...b, stereoAt: at(b.stereoAt) } : b)),
-  };
-}
-
 /**
  * A member's sources with what a row says of the same places now: each it
  * has, as the row has it (a mark of doubt come since, or gone), and each
@@ -121,7 +113,7 @@ function sourcesNow(had: readonly CompoundSource[], rows: readonly CompoundRow[]
  *   (`again`: a conversation's);
  * - each other row is put, its drawing as it was read, below what the set
  *   holds - in rows no wider than a result set's (`laidOut`) - a member with
- *   its sources.
+ *   its sources, and its record's lasting id (workflow/entries `memberRecord`).
  * The set then keeps the places of every row given, and their PDFs, as put -
  * and its frame is fitted to what it holds. As it was where there is no such
  * set, or nothing changes. Of each state a workspace's history holds alike,
@@ -168,7 +160,11 @@ export function compoundsFilled(doc: WorkspaceDocument, id: number, rows: readon
     // (each row's atoms, as many as its drawing brought, in order)
     const added = next.model.atoms.filter((a) => !there.has(a.id)).map((a) => a.id);
     let from = 0;
-    const put = fresh.map((r) => structureMember(added.slice(from, (from += r.model.atoms.length)), { sources: r.sources }));
+    // (each with its record's lasting id at once, the one the next edit would give it: this comes in with no edit of its own)
+    const put = fresh.map((r) => {
+      const ids = added.slice(from, (from += r.model.atoms.length));
+      return structureMember(ids, memberRecord({ sources: r.sources }, next.model, ids, id));
+    });
     next = { ...next, sets: (next.sets ?? []).map((b) => (b.id === id ? { ...b, members: [...kept, ...put] } : b)) };
   }
   return framesFitted(next, doc, undefined);
