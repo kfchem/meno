@@ -24,7 +24,7 @@
  */
 import { letterPlaces } from "./labelFonts";
 import { greatest, least } from "./lists";
-import { ANY_CHARSET, drawnAsNothing, faceParts, inkReach, lineAscent, type FacePart, type ReaderFace } from "./readerFaces";
+import { ANY_CHARSET, drawnAsNothing, faceParts, halfALetter, inkReach, lineAscent, takesRoom, type ReaderFace } from "./readerFaces";
 import {
   circlePoints,
   labelSetOf,
@@ -246,8 +246,10 @@ export function layoutEmf(
   const set = labelSetOf(opts);
   const family = set.fontFamily ?? "Arial";
   const edge = INK_EDGE / zoom;
-  /** A run as it is written: its letters by typeface, and where each stands, and its end, in logical units from its start. */
-  type SetRun = { x: number; y: number; size: number; italic?: boolean; bold?: boolean; text: string; height: number; color: number; family: string; parts: FacePart[]; places: number[] };
+  /** Letters of a run in one typeface: where each stands, and where the last ends, in logical units from the run's start. */
+  type SetPart = { text: string; places: number[]; as?: ReaderFace };
+  /** A run as it is written. */
+  type SetRun = { x: number; y: number; size: number; italic?: boolean; bold?: boolean; text: string; height: number; color: number; family: string; parts: SetPart[] };
   /**
    * A run, in the labels' typeface - or words' own, where they have one:
    * `among` the words it is a part of, from their `at`-th code unit on. It
@@ -264,26 +266,27 @@ export function layoutEmf(
     const further = new Array<number>(page.length).fill(0);
     for (const { text, from, as } of parts)
       [...text].forEach((ch, k) => {
-        if (as?.room && !drawnAsNothing(ch) && ch.trim()) more += Math.max(0, as.room - (page[from + k + 1] - page[from + k]));
+        if (as?.room && takesRoom(ch)) more += Math.max(0, as.room - (page[from + k + 1] - page[from + k]));
         further[from + k + 1] = more;
       });
     const places = page.map((x, i) => L(x * run.size + on + further[i] * run.size));
     const next = on + more * run.size;
-    const across = (i: number) => run.x + places[i] / S / zoom;
     // (what stands further on than on the page: with the room the page's words have at the edge)
-    if (next > 0) max.x = Math.max(max.x, across(places.length - 1) + pad);
+    if (next > 0) max.x = Math.max(max.x, run.x + places[places.length - 1] / S / zoom + pad);
+    const written = parts.map(({ text, from, as }): SetPart => ({ text, places: places.slice(from, from + [...text].length + 1), as }));
     // (and no ink of another typeface's letters cut off)
-    for (const { text, from, as } of parts)
+    for (const { text, places: at, as } of written)
       if (as)
         [...text].forEach((ch, k) => {
-          if (drawnAsNothing(ch) || !ch.trim()) return;
+          if (!takesRoom(ch)) return;
           const reach = inkReach(ch, as, !!run.italic);
-          min.x = Math.min(min.x, across(from + k) - reach.left * run.size - edge);
-          max.x = Math.max(max.x, across(from + k) + reach.right * run.size + edge);
+          const x = run.x + at[k] / S / zoom;
+          min.x = Math.min(min.x, x - reach.left * run.size - edge);
+          max.x = Math.max(max.x, x + reach.right * run.size + edge);
           min.y = Math.min(min.y, run.y - reach.down * run.size - edge);
           max.y = Math.max(max.y, run.y + reach.up * run.size + edge);
         });
-    return { run: { ...run, height: L(run.size), color, family: own, parts, places }, next };
+    return { run: { ...run, height: L(run.size), color, family: own, parts: written }, next };
   };
   /** Texts' runs, one after another; `ink` the colour of a text with none of its own, its runs' own before either. */
   const setTexts = (texts: readonly TextItem[]): SetRun[] => {
@@ -669,10 +672,14 @@ export function layoutEmf(
       w.add(EMR.SETTEXTCOLOR, 4, (v) => v.setUint32(0, run.color, true));
       textColor = run.color;
     }
-    for (const part of run.parts) writeLetters(part.text, run.places.slice(part.from), run, part.as);
+    for (const part of run.parts) writeLetters(part.text, part.places, run, part.as);
   };
-  /** Letters in one typeface, `places` where each stands, and the next after them, from the run's start. */
-  const writeLetters = (text: string, places: readonly number[], run: Omit<SetRun, "text" | "parts" | "places">, as?: ReaderFace) => {
+  /** Letters in one typeface, `places` where each stands, and where the last ends, from the run's start. */
+  const writeLetters = (text: string, places: readonly number[], run: Omit<SetRun, "text" | "parts">, as?: ReaderFace) => {
+    // (its letters, where each stands and how far it is from there to the next)
+    const letters = [...text].flatMap((ch, i) => (halfALetter(ch) ? [] : [{ ch, at: places[i] }]));
+    if (!letters.length) return;
+    const wayOn = (i: number) => (letters[i + 1]?.at ?? places[places.length - 1]) - letters[i].at;
     const { height, color } = run;
     const named = as?.face ?? run.family;
     const charset = as?.charset ?? ANY_CHARSET;
@@ -697,16 +704,16 @@ export function layoutEmf(
       fonts.set(key, h);
     }
     select(h);
-    const left = X(run.x) + places[0];
-    const units = [...text].flatMap((ch, i) => {
-      const advance = places[i + 1] - places[i];
+    const left = X(run.x) + letters[0].at;
+    const units = letters.flatMap(({ ch }, i) => {
+      const advance = wayOn(i);
       return ch.length === 2 ? [{ unit: ch.charCodeAt(0), dx: advance }, { unit: ch.charCodeAt(1), dx: 0 }] : [{ unit: ch.charCodeAt(0), dx: advance }];
     });
 
     // EMF+: each letter where GDI's advances put it, and none for what is
     // only drawn with another. A letter beyond the BMP cannot be looked up
     // this way: it is set as a string, by its line's top - as every emoji is
-    const placed = [...text].map((ch, i) => ({ ch, x: X(run.x) + places[i] })).filter((g) => !drawnAsNothing(g.ch));
+    const placed = letters.map(({ ch, at }) => ({ ch, x: X(run.x) + at })).filter((g) => !drawnAsNothing(g.ch));
     const asString = (ch: string) => ch.length === 2 || (!!as?.room && !!ch.trim());
     const glyphs = placed.filter((g) => !asString(g.ch));
     const plusFont = () =>

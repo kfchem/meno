@@ -307,6 +307,35 @@ describe("the letters a metafile's typeface has not, as its records say them", (
     expect(heightOf(r.emf)).toBeGreaterThan((r.layout.bounds.max.y - r.layout.bounds.min.y) * zoom + 2 * r.opts.paddingPx + 10);
   });
 
+  it("an atom's label that begins with an emoji or a rare character has it whole, at either end of a bond, in GDI's text and EMF+'s", () => {
+    // (two labels, the first on the left end of its bond and turned round, the second on the right)
+    const label = (left: string, right: string) => {
+      const part = { atoms: [{ id: 1, el: left, x: 0, y: 0, r: 0.9 }, { id: 2, el: "C", x: 1.3, y: 0.75, r: 0.9 }, { id: 3, el: right, x: 2.6, y: 0, r: 0.9 }], bonds: [{ id: 1, a: 1, b: 2, order: 1, stereo: "none" }, { id: 2, a: 2, b: 3, order: 1, stereo: "none" }] } as unknown as Partial<Drawn>;
+      const { layout, opts } = drawingLayout({ atoms: [], bonds: [], ...part }, NONE, style);
+      return textRecords(layoutEmf(layout, opts).emf);
+    };
+    for (const [ch, face] of [["🔥", "Segoe UI Emoji"], ["𠮷", "SimSun-ExtB"], ["𝛼", "Segoe UI Symbol"]]) {
+      const r = label(`${ch}H2`, `${ch}H2O`);
+      expect(r.gdi.filter((g) => g.face === face).map((g) => g.text), ch).toEqual([ch, ch]);
+      expect(r.plus.filter((p) => p.kind === "string").map((p) => [p.face, p.letters[0].ch]), ch).toEqual([[face, ch], [face, ch]]);
+      expect(r.gdi.every((g) => g.text.isWellFormed()), ch).toBe(true);
+      expect(r.plus.filter((p) => p.kind === "looked up").flatMap((p) => p.letters.map((l) => l.ch)).join("")).toMatch(/^[H2O]+$/);
+    }
+  });
+
+  it("half a letter in words is no box: no record has it, and what follows it stands as if it were not there", () => {
+    for (const [cut, whole] of [["a\uD83Db", "ab"], ["a\uDE00b 収\uD83D", "ab 収"], ["🔥\uD83D b", "🔥 b"]]) {
+      const [r, w] = [drawn({ text: cut }), drawn({ text: whole })];
+      expect(faces(r), cut).toEqual(faces(w));
+      expect(r.gdi.map((g) => [g.x, g.dx]), cut).toEqual(w.gdi.map((g) => [g.x, g.dx]));
+      expect(r.plus.flatMap((p) => p.letters), cut).toEqual(w.plus.flatMap((p) => p.letters));
+      expect(widthOf(r.emf)).toBe(widthOf(w.emf));
+    }
+    // (first of all, and alone)
+    expect(drawn({ text: "\uD83D収率" }).gdi.map((g) => [g.text, g.dx])).toEqual(drawn({ text: "収率" }).gdi.map((g) => [g.text, g.dx]));
+    expect(textRecords(drawn({ text: "\uD83D" }).emf)).toEqual({ gdi: [], plus: [] });
+  });
+
   it("bold and italic ones asked for so, in the typeface that has them", () => {
     const r = drawn({ text: "a 収率 b", marks: [{ from: 2, to: 3, bold: true }, { from: 3, to: 4, italic: true }] });
     expect(r.gdi.filter((g) => g.face === "Yu Gothic").map((g) => [g.text, g.weight, g.italic])).toEqual([["収", 700, 0], ["率", 400, 1]]);

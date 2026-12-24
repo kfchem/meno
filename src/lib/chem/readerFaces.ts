@@ -88,8 +88,8 @@ const A_PICTOGRAPH = /^\p{Emoji}$/u;
 const A_FLAG_LETTER = /^\p{Regional_Indicator}$/u;
 /** The selector that asks for the emoji of a letter that is a sign else. */
 const AS_EMOJI = "\uFE0F";
-/** What has no typeface of its own: white space, and what comes with a letter - an accent, a variation selector, a joiner. */
-const WITH_A_LETTER = /^[\s\p{M}\p{Default_Ignorable_Code_Point}]$/u;
+/** What has no typeface of its own: white space, what comes with a letter - an accent, a variation selector, a joiner - and half a letter. */
+const WITH_A_LETTER = /^[\s\p{M}\p{Default_Ignorable_Code_Point}\p{Cs}]$/u;
 
 /** The writing of a text's letters other than Hangul: kana tells Japanese; Chinese characters alone, the writing that has the most of them. Undefined for a text with no such letter. */
 function writingOf(text: string): Writing | undefined {
@@ -191,6 +191,12 @@ export function faceParts(text: string, family: string, whole = text, at = 0): F
   return out;
 }
 
+/** Whether a character is no letter but one half of a pair of code units, left by a cut through it: every reader draws a box for it, so no record has it. */
+export const halfALetter = (ch: string) => /^\p{Cs}$/u.test(ch);
+
+/** Whether a character is a letter or a sign with room of its own, not white space or a part of the one before it. */
+export const takesRoom = (ch: string) => !WITH_A_LETTER.test(ch);
+
 /** Whether a character is one a reader draws nothing for - a joiner, a variation selector - so that a record that looks each up by itself leaves it out. */
 export const drawnAsNothing = (ch: string) => /^\p{Default_Ignorable_Code_Point}$/u.test(ch);
 
@@ -199,8 +205,7 @@ const LEANED = 0.36;
 /** The widest of the signs in `SIGNS` up to each code point, in ems. */
 const SIGN_WIDTHS: readonly (readonly [upTo: number, width: number])[] = [[0x1fff, 0.9], [0x206f, 1.6], [0x20ff, 0.5], [0x214f, 1.1], [0x21ff, 0.9], [0x22ff, 1.1], [0x23ff, 1.25], [0x24ff, 0.85], [0x27ef, 1.1], [0x27ff, 1.4], [0x28ff, 0.6], [0x10ffff, 1.4]];
 /** Letters that keep to their em's square; squared units and full-width forms go over and under it. */
-const IN_ITS_SQUARE = /^[\p{Script=Han}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}\p{M}]$/u;
-const A_MARK = /^\p{M}$/u;
+const IN_ITS_SQUARE = /^[\p{Script=Han}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}]$/u;
 
 /**
  * How far the ink of a letter reaches in the typeface it is named, at the
@@ -215,8 +220,7 @@ export function inkReach(ch: string, as: ReaderFace, italic = false): { left: nu
       ? [as.room ?? 1, 1.08, 0.26]
       : as === SIGNS
         ? [SIGN_WIDTHS.find(([upTo]) => code <= upTo)![1], ...(code < 0x2e00 ? [0.95, 0.25] : [1.15, 0.44])]
-        : // (a kana's voicing mark: over the kana it stands after)
-          [A_MARK.test(ch) ? 0 : 1, ...(IN_ITS_SQUARE.test(ch) ? [0.91, 0.15] : [1.03, 0.25])];
+        : [1, ...(IN_ITS_SQUARE.test(ch) ? [0.91, 0.15] : [1.03, 0.25])];
   return { left: italic ? LEANED * down : 0, right: right + (italic ? LEANED * up : 0), up, down };
 }
 

@@ -440,7 +440,8 @@ the frame's size, and so does what goes beside the picture on the clipboard.
 
 EMF+ looks up a letter by one code unit, which most emoji are not; an emoji,
 and any letter beyond the Basic Multilingual Plane, is therefore a string of
-its own ([MS-EMFPLUS] 2.3.4.14), set by the top of its line. Two emoji joined
+its own ([MS-EMFPLUS] 2.3.4.14), set by the top of its line. Half of such a
+letter, left in words by a cut through it, is in no record. Two emoji joined
 into one are drawn there side by side. Letters of other scripts an EMF's
 typeface has not - Thai, say - are still named it.
 

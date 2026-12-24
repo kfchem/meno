@@ -187,6 +187,9 @@ describe("a font read from its file", () => {
     expect(f.shown("\u{1F468}\u200D\u{1F469}")).toBe(STAND_IN + STAND_IN);
     expect(f.advance("\u{1F4A6}")).toBe(f.advance(STAND_IN));
     expect(f.advance("\u200D")).toBe(0);
+    // (half a letter, left by a cut through it: nothing)
+    expect(f.shown("a\uD83Db\uDE00")).toBe("ab");
+    expect(f.advance("\uD83D")).toBe(0);
     // (what it has, as it is)
     expect(f.shown("Pd(PPh3)4, 水")).toBe("Pd(PPh3)4, 水");
   });

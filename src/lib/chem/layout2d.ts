@@ -13,7 +13,7 @@ import {
   type SgroupMark,
   type StereoGroup,
 } from "./molecule";
-import { italicUnits, labelRuns, labelUnits, namesRingFirst, readsAsNothing, reversedUnits, unitRuns } from "./abbreviations";
+import { italicUnits, labelRuns, labelUnits, namesRingFirst, readsAsNothing, reversedUnits, unitRuns, wholeLetters } from "./abbreviations";
 import { unitsAtBond } from "./ligandsNotStated";
 import { ELEMENTS } from "./elements";
 import { NOMINAL_BOND_LENGTH } from "./acs";
@@ -2651,8 +2651,8 @@ function specialLabel(a: Atom, fromRight: boolean): { runs: TextRun[]; anchor: n
     // a carbon to its right - is set before the bond, its last letter on
     // the atom
     const last = runs.map((r) => !r.sub && !r.sup && !r.mark).lastIndexOf(true);
-    if (!fromRight || last < 0 || [...runs[last].text].length + last < 2) return { runs, anchor: 0 };
-    const letters = [...runs[last].text];
+    const letters = last < 0 ? [] : wholeLetters(runs[last].text);
+    if (!fromRight || last < 0 || letters.length + last < 2) return { runs, anchor: 0 };
     const end = letters.pop()!;
     const split = [...(letters.length ? [{ ...runs[last], text: letters.join("") }] : []), { ...runs[last], text: end }];
     const out = [...runs.slice(0, last), ...split, ...runs.slice(last + 1)];

@@ -100,8 +100,8 @@ export const STAND_IN = "\u25A1";
  * typefaces.
  */
 const EM_WIDE = /^(?![\uFF61-\uFFDC\p{M}])[\p{Script=Han}\p{Script=Hangul}\u3000-\u30FF\u31F0-\u31FF\uFF01-\uFF60\uFFE0-\uFFE6\p{Emoji_Presentation}]$/u;
-/** A mark, or a format character - a variation selector, a joiner - that comes with a letter: none of its own, where its letter is a stand-in. */
-const WITH_A_LETTER = /^[\p{Mn}\p{Me}\p{Cf}]$/u;
+/** A mark, or a format character - a variation selector, a joiner - that comes with a letter: none of its own, where its letter is a stand-in. Nor is half a letter of two code units one, left by a cut through it: nothing is drawn for that. */
+const WITH_A_LETTER = /^[\p{Mn}\p{Me}\p{Cf}\p{Cs}]$/u;
 
 function isTableChar(ch: string): boolean {
   const code = ch.codePointAt(0) ?? 0;
