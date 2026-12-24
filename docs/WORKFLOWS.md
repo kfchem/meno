@@ -4576,6 +4576,15 @@ it.
   ("it has no product"); one of them failed or not worked out likewise.
   A text that begins with "its " is written in double quotes; a bare word
   is a text, as before.
+- **A condition's words are the condition.** What the card says of a
+  condition, and what an entry set aside says it did not meet, typed into
+  *Conditions* is that condition again (lib/nodes/filter
+  `conditionText`): a text that would read as something else bare - one
+  holding a semicolon, one that begins with "its ", a number or *true* as a
+  text, an empty one - is said in double quotes ("name = "a;b""), any other
+  bare ("state = finished"). A text with an odd number of double quotes in
+  it, or a semicolon inside double quotes of its own, cannot be typed, and
+  is said bare.
 - **A number is compared in the condition's unit**, converted within its
   dimension only: 0.5 eV against 40 kcal/mol is 11.530274 kcal/mol. A
   property of another dimension, or of none where the condition has one,
