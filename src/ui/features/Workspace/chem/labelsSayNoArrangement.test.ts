@@ -86,6 +86,28 @@ describe("a label read", () => {
     expect(marks(expandAbbreviation(page(label(el, onCarbon)), 1).model)).toBe(0);
   });
 
+  it("two labels on one structure each leave their own unsaid: SF4Cl its arrangement, NBoc on a C=N its E or Z, read and drawn out alike", () => {
+    // (4-SF4Cl-C6H4-CH=NBoc: the ring a benzene as drawn, the two labels across it)
+    const ring = [0, 1, 2, 3, 4, 5].map((k) => ({ id: k + 1, el: "C", x: 1.5 * Math.cos((k * Math.PI) / 3), y: 1.5 * Math.sin((k * Math.PI) / 3), r: 0.9 }));
+    const bond = (id: number, a: number, b: number, order: number) => ({ id, a, b, order, stereo: "none" as const });
+    const m = {
+      atoms: [...ring, { id: 7, el: "SF4Cl", x: 3, y: 0, r: 0.9 }, { id: 8, el: "C", x: -3, y: 0, r: 0.9 }, { id: 9, el: "NBoc", x: -3.75, y: 1.3, r: 0.9 }],
+      bonds: [...ring.map((_, k) => bond(11 + k, k + 1, ((k + 1) % 6) + 1, k % 2 ? 1 : 2)), bond(17, 1, 7, 1), bond(18, 4, 8, 1), bond(19, 8, 9, 2)],
+    } as Model;
+    const read = labelsDrawnOut(m);
+    const out = expandAbbreviation(expandAbbreviation(page(m), 7), 9).model;
+    for (const x of [read, out]) {
+      expect([...readMarks(x).atoms.keys()].map((id) => x.atoms.find((a) => a.id === id)!.el)).toContain("S");
+      expect(x.bonds.find((b) => b.id === 19)!.stereo).toBe("either");
+    }
+    expect(drawn(m)).toBe(drawn(out));
+    expect(drawn(m)).toBe(typed("CC(C)(C)OC(=O)N=Cc1ccc(cc1)S(F)(F)(F)(F)Cl"));
+    // (as an earlier Meno read both labels: each as it is laid out)
+    const before = labelsDrawnOut(m, undefined, true);
+    expect(readMarks(before).atoms.size).toBe(0);
+    expect(before.bonds.find((b) => b.id === 19)!.stereo).toBe("none");
+  });
+
   it("is marked on every structure read together, and one drawn beside them is not", () => {
     // (three structures: SF4Cl on a carbon, SeF4Cl on another, and a cis one drawn by the chemist)
     const moved = (m: Model, by: number, y: number): Model => ({ atoms: m.atoms.map((x) => ({ ...x, id: x.id + by, y: x.y + y })), bonds: m.bonds.map((b) => ({ ...b, id: b.id + by, a: b.a + by, b: b.b + by })) });

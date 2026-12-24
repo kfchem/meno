@@ -392,3 +392,84 @@ describe("two groups alike, asked of a structure with pi ligands: as its identit
     ]);
   });
 });
+
+// (the two questions together: a metal's pi ligand is gone through, and what lies across from what is read at a chelate and at a main-group atom)
+describe("a pi ligand beside an arrangement", () => {
+  /** An SF4Cl on `to`, the Cl across from it, next to it, or not said. */
+  const sf4cl = (k: Made, to: number, said: "cis" | "trans" | "not said") => {
+    const s = k.on(to, "S");
+    const cl = k.on(s, "Cl");
+    const f = Array.from({ length: 4 }, () => k.on(s, "F"));
+    if (said === "trans") k.across(s, [to, cl], [f[0], f[1]], [f[2], f[3]]);
+    if (said === "cis") k.across(s, [to, f[0]], [cl, f[1]], [f[2], f[3]]);
+  };
+  /** A ferrocenyl on `to`, an SF4Cl on its other ring. */
+  const ferrocenyl = (k: Made, to: number, said: "cis" | "trans" | "not said") => {
+    const fe = k.atom("Fe");
+    const [near, far] = [k.ring(5, [0]), k.ring(5, [0])];
+    k.star(fe, near);
+    k.star(fe, far);
+    k.bond(to, near[0]);
+    sf4cl(k, far[0], said);
+    return near[0];
+  };
+  const two = (said: readonly ["cis" | "trans" | "not said", "cis" | "trans" | "not said"], volume?: 1 | -1) => (k: Made) => {
+    const ch = k.atom("C", 1);
+    const me = k.on(ch, "C", 3);
+    const groups = said.map((x) => ferrocenyl(k, ch, x));
+    if (volume) k.atoms[ch].tetra = { neighbours: [me, ...groups, -1], volume };
+  };
+
+  it("two ferrocenyls on one CH, the SF4Cl on their far rings cis on one and trans on the other: the CH has two hands; both the same, none", () => {
+    expect(groupsAlike(structure(two(["cis", "trans"]))).pairs(0)).toEqual([]);
+    expect(groupsAlike(structure(two(["cis", "cis"]))).pairs(0)).toHaveLength(1);
+    known([
+      ["one hand", two(["cis", "trans"], 1)],
+      ["the other", two(["cis", "trans"], -1)],
+      ["both cis", two(["cis", "cis"], 1)],
+      ["both cis", two(["cis", "cis"], -1)],
+      ["both cis", two(["cis", "cis"])],
+    ]);
+  }, measured(20_000));
+
+  it("tris(ferrocenoylacetonato)cobalt is two compounds, fac and mer, whichever oxygen of each ligand is drawn with the double bond", () => {
+    const complex = (said: "fac" | "mer" | "not said", ways: number) => (k: Made) => {
+      const co = k.atom("Co");
+      const ends = [0, 1, 2].map((i) => {
+        const other = !!(ways & (1 << i));
+        const o = k.on(co, "O");
+        const c = k.on(o, "C", 0, other ? 2 : 1);
+        const ch = k.on(c, "C", 1, other ? 1 : 2);
+        const d = k.on(ch, "C", 0, other ? 2 : 1);
+        k.on(d, "C", 3);
+        const p = k.on(d, "O", 0, other ? 1 : 2);
+        k.bond(p, co);
+        const fe = k.atom("Fe");
+        const near = k.ring(5, [0]);
+        k.star(fe, near);
+        k.star(fe, k.ring(5));
+        k.bond(c, near[0]);
+        return [o, p] as const;
+      });
+      const [[a, b], [p, q], [x, y]] = ends;
+      if (said === "fac") k.across(co, [a, q], [p, y], [x, b]);
+      if (said === "mer") k.across(co, [a, p], [b, y], [q, x]);
+    };
+    known((["fac", "mer", "not said"] as const).flatMap((said) => [0, 1, 3, 7].map((ways) => [said, complex(said, ways)] as const)));
+  }, measured(60_000));
+
+  it("a cage with an SF4 in two of its bridges is told apart by what lies across from what in them, and is one compound with its two bridgeheads turned over together", () => {
+    const cage = (said: readonly boolean[], sense: readonly [1 | -1, 1 | -1]) => (k: Made) => {
+      const rows = k.cage(["222", "222", "222"], sense);
+      said.forEach((across, i) => {
+        const [c, s, d] = rows[i];
+        k.atoms[s] = { el: "S", hs: 0 };
+        const f = Array.from({ length: 4 }, () => k.on(s, "F"));
+        k.across(s, ...((across ? [[c, d], [f[0], f[1]], [f[2], f[3]]] : [[c, f[0]], [d, f[1]], [f[2], f[3]]]) as [number, number][]));
+      });
+    };
+    known(
+      ([[true, true], [false, false], [true, false]] as const).flatMap((said) => ([[1, -1], [-1, 1]] as const).map((sense) => [said.join(), cage(said, sense)] as const)),
+    );
+  }, measured(20_000));
+});
