@@ -280,7 +280,7 @@ describe("closing Meno's window", () => {
   });
 
   it("asks once more about what is changed while the jobs of the rest are being stopped", async () => {
-    const { w, closing, did, askedAbout, change } = windowWith("a");
+    const { w, closing, did, askedAbout, anew, change } = windowWith("a");
     w.stopJobs = async (ids) => {
       did.push(`stops the jobs of ${ids.join()}`);
       // (the tab's own steps say that they were stopped; another tab is changed)
@@ -290,6 +290,7 @@ describe("closing Meno's window", () => {
     closing.asked();
     await closing.discard();
     expect(did).toEqual(["shows ask", "shows nothing", "stops the jobs of a", "shows ask"]);
+    expect(anew()).toBe(true);
     expect(askedAbout[1]).toContain("b");
   });
 
@@ -459,6 +460,28 @@ describe("closing Meno's window", () => {
     // (not asked any more: one that fails now is no question)
     await saveOf("C:/w/b.meno", "b").failed();
     expect(did.slice(4)).toEqual(["shows nothing", "left: cancelled"]);
+  });
+
+  it("names a save that fails once, though its file's own writing, to the file's one true path, fails first", async () => {
+    const { closing, did } = windowWith("a", "b");
+    const end = later<boolean>();
+    const save = beingWritten(
+      "C:/w/a.meno",
+      async () => {
+        const unclaim = writingTo("a", "C:/work/a.meno");
+        try {
+          return await beingWritten("C:/work/a.meno", () => end.promise);
+        } finally {
+          unclaim();
+        }
+      },
+      "a",
+    ).catch(() => undefined);
+    closing.asked();
+    end.fail(new Error("made up: the disk is full"));
+    await save;
+    expect([did, closing.about().unwritten]).toEqual([["shows ask", "shows ask"], [{ name: "a.meno", asks: false }]]);
+    closing.cancel();
   });
 
   it("stays, and says so, where the save of a tab let go of fails: that was not asked about", async () => {
