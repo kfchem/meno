@@ -75,6 +75,7 @@ describe("an arrow drawn to a group's atoms", () => {
     ["one from the OTBS oxygen to the C=O carbon", () => electrons({ atom: 13 }, { atom: 6 }), { 14: "TBS" }],
     ["one from the N's lone pair to the N-C bond: the N and the C=O drawn", (m) => electrons({ atom: 8 }, { bond: bondOf(m, 8, 6) }), { 6: "Boc", 13: "OTBS" }],
     ["one at the bond from the chain to the N, which a label leaves there", (m) => electrons({ bond: bondOf(m, 8, 9) }, { atom: 9 }), { 8: "NHBoc", 13: "OTBS" }],
+    ["one from the C=O bond alone to a carbon of the chain", (m) => electrons({ bond: bondOf(m, 6, 7) }, { atom: 10 }), { 13: "OTBS" }],
     ["one to a gap at the C=O oxygen", () => electrons({ atom: 10 }, { gap: [7, 10] }), { 13: "OTBS" }],
     ["an arrow between a methyl of the Boc and the chain", () => link(1, 10), { 13: "OTBS" }],
   ])("%s", async (_what, arrow, left) => {
