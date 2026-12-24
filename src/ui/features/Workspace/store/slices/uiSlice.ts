@@ -17,6 +17,7 @@ import { reachOverFrames } from "../../utils/molecule3d";
 import { isElementSymbol } from "../../../../../lib/roles/molblock";
 import { labelTextOf, readLabel } from "../../utils/labelTyping";
 import { abbreviationOf, labelRefused, readsAsNothing } from "../../../../../lib/chem/abbreviations";
+import { twoWays } from "../../../../../lib/chem/labelTurned";
 import { implicitHydrogens } from "../../../../../lib/chem/molecule";
 import { restyledDocument } from "../../restyle";
 import { easeStyle } from "../../styleEase";
@@ -186,7 +187,11 @@ export function createUiSlice(
       // structure has lost it, and that is said, never left silent)
       // (a formula a reader refused - MoO2NO3, H2MnO4, CrO5 - kept as words, and said: not read as written, and how to have its
       // structure. What it would have been read as, and the rule, are the docs' (CTFILE), not the notice's)
-      if (changed && read.kind === "text" && labelRefused(value)) {
+      // (a label that is two compounds, each as usual - Ph2PO, (EtO)2PO -: read as neither, and both ways to write it said)
+      const both = changed && read.kind === "text" ? twoWays(value) : null;
+      if (both) {
+        useNotices.getState().show({ id: "label-two-ways", title: "Kept as words", text: `${value} may be ${both[0]} or ${both[1]}. Type the one you mean; until then the label is words.` });
+      } else if (changed && read.kind === "text" && labelRefused(value)) {
         useNotices.getState().show({ id: "label-refused", title: "Not read", text: `${value} is not read as written. Draw it to give it its structure; the label is kept as words.` });
       } else if (changed && read.kind === "text" && !named && readsAsNothing(value)) {
         const lost = ids.map((i) => before.get(i)).find((was) => was != null);

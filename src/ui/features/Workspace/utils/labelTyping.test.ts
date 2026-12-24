@@ -375,6 +375,57 @@ describe("an element's symbol typed in any case (the maintainer, 2026-10-18)", (
   });
 });
 
+describe("a label turned round by its groups, and letters that are a metal's or a structure's (lib/chem/smartLabel, rules 1, 3 and 6)", () => {
+  const kept = (t: string) => keptLabel(t, labelReading);
+
+  it("is kept as the same group read from the bond, in either case of letters", () => {
+    for (const [typed, label] of [
+      ["PhSO2", "SO2Ph"], ["phso2", "SO2Ph"], ["MeSO3", "OSO2Me"], ["meso3", "OSO2Me"], ["PhSO", "SOPh"], ["phso", "SOPh"],
+      ["O2NO", "ONO2"], ["o2no", "ONO2"], ["MeSS", "SSMe"], ["mess", "SSMe"], ["meso", "SOMe"], ["SStBu", "SSt-Bu"], ["sstbu", "SSt-Bu"],
+      ["tsnh", "NHTs"], ["me2nss", "SSNMe2"],
+      // (what it was, as before)
+      ["PhO2S", "SO2Ph"], ["TsO", "OTs"], ["O2N", "NO2"], ["MeS", "SMe"], ["MeO2C", "CO2Me"], ["SO2Ph", "SO2Ph"],
+    ]) expect(kept(typed), typed).toBe(label);
+  });
+
+  it("a metal typed last, with what is on it and one bond to come, is kept with the metal first, at the bond", () => {
+    for (const [typed, label] of [
+      ["ClZn", "ZnCl"], ["clzn", "ZnCl"], ["BrZn", "ZnBr"], ["IZn", "ZnI"], ["BrMg", "MgBr"], ["PhHg", "HgPh"], ["AcOHg", "HgOAc"],
+      ["Cl2Al", "AlCl2"], ["Et2Al", "AlEt2"], ["ZnCl", "ZnCl"], ["MgBr", "MgBr"],
+      // (no bond left for a carbon, or more than one: as typed)
+      ["Me2Zn", "Me2Zn"], ["Cl2Zn", "Cl2Zn"], ["MeAl", "MeAl"], ["NaCl", "NaCl"],
+    ]) expect(kept(typed), typed).toBe(label);
+  });
+
+  it("what is another compound turned, or two, stays words as typed", () => {
+    for (const l of ["PhCO", "PhCO2", "MeCO2", "HSO3", "Ph2PO"]) {
+      expect(kept(l), l).toBe(l);
+      expect(labelReading(l), l).toBeNull();
+    }
+  });
+
+  it("an alkyl after a P and an O or an S is the ester's, named or written out: pome is POMe, poch3 POCH3, no POM; an aryl is on the P", () => {
+    for (const [typed, label] of [["pome", "POMe"], ["poch3", "POCH3"], ["poet", "POEt"], ["pobn", "POBn"], ["psme", "PSMe"], ["poph", "POPh"], ["ponme2", "PONMe2"]]) {
+      expect(kept(typed), typed).toBe(label);
+      expect(labelReading(label), label).not.toBeNull();
+    }
+  });
+
+  it("CS, CD and ND are C and S, and deuterium's, no caesium, cadmium or neodymium; Cs, Cd and Nd are", () => {
+    for (const l of ["CS", "CD", "ND", "Cs", "Cd", "Nd"]) expect(kept(l), l).toBe(l);
+    for (const l of ["CS", "CD", "ND"]) expect(labelReading(l)?.element, l).toBeUndefined();
+  });
+
+  it("letters each in a word as they are typed stay so: SiMe2, CHiPr", () => {
+    for (const l of ["SiMe2", "SiPh2", "CHiPr", "SiEt2O"]) expect(kept(l), l).toBe(l);
+  });
+
+  it("a metal whose symbol a structure's letters spell is read from small letters in a formula of its own only", () => {
+    for (const [typed, label] of [["cocl2", "CoCl2"], ["cs2co3", "Cs2CO3"], ["oso4", "OsO4"], ["cp2co", "Cp2Co"], ["co(oac)2", "Co(OAc)2"], ["uo2", "UO2"]]) expect(kept(typed), typed).toBe(label);
+    for (const [typed, not] of [["phco", /Co/], ["hoco", /Co|Ho/], ["hocome", /Co|Ho/], ["honhme", /Ho/], ["hoso2ph", /Ho|Os/], ["tsoco2", /Co/], ["cnos", /Os/], ["mscu", /U/], ["h2po", /Po/], ["phsco", /Sc|Co/], ["tbuco2co", /Tb|U|Co/]] as const) expect(kept(typed), typed).not.toMatch(not);
+  });
+});
+
 describe("readLabel", () => {
   const isElement = (s: string) => ["C", "N", "O", "Fe", "Na", "Cl", "S"].includes(s);
   it("reads an element with its charge, H and mass number", () => {

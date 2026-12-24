@@ -29,6 +29,7 @@ import { ARROW_LENGTH_BONDS, arrowEnds } from "../../../../lib/chem/reactionSche
 import { isMarkdown } from "../../../../lib/text/markdown";
 import { readRef, refText } from "../../../../lib/chem/reference";
 import { readsAsNothing, labelRefused } from "../../../../lib/chem/abbreviations";
+import { twoWays } from "../../../../lib/chem/labelTurned";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { bondKindOf, bondKindPatchOn, patchChangesNothing, type BondKindName } from "../utils/bondKinds";
 import { readLabel } from "../utils/labelTyping";
@@ -441,6 +442,9 @@ export function planSet(page: WorkspaceDocument, scope: Scope, args: Record<stri
     if (what === "label") {
       const label = (args.label as string).normalize("NFKC").trim();
       if (!label) return { ok: false, why: `Give ${name}'s label, as the person types one: {"command": "set", "id": "${name}", "label": "OH"}` };
+      // (a label that is two compounds, each as usual - Ph2PO, (EtO)2PO -: the one meant is asked for)
+      const both = twoWays(label);
+      if (both) return { ok: false, why: `${label} may be ${both[0]} or ${both[1]}: write the one meant` };
       // (a label that would be kept as words - letters Meno reads as nothing, a formula it refuses: never written by a tool, the atom's chemistry lost)
       if (readLabel(label, isElementSymbol).kind === "text" && (readsAsNothing(label) || labelRefused(label)))
         return { ok: false, why: `Meno reads ${JSON.stringify(label)} as neither an element nor a group it knows: a label is written as the person types one, as OH, NH2, OMe or N+` };

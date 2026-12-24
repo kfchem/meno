@@ -14,23 +14,29 @@
  *    (rule 2), nor where the letters as typed are a name Meno reads whole
  *    (CO, carbon monoxide), a whole molecule (HF), or typed as drawn on a
  *    bond's left to a heteroatom (HO is OH, SN NS: rule 3), nor PO, P and
- *    O; SB and EU are Sb and Eu.
+ *    O, nor CS, C and S as CO is C and O, nor CD and ND, their D
+ *    deuterium (rule 2); SB and EU are Sb and Eu. And letters each in a
+ *    word as they are typed, small and capital, stay so though they read as
+ *    nothing: SiMe2, CHiPr - no S and I, no I and Pr.
  * 2. No element after uranium (Np on) is read from letters typed small:
  *    nh is NH, not nihonium; ts tosyl, not tennessine. Nor is deuterium:
  *    D is deuterium only as typed (CDCl3), pdcl2 PdCl2.
  * 3. A label typed as it is drawn on a bond's left - AcO, BocHN, HO2C, H2N,
  *    or HN before a group - is kept as it reads from the bond: OAc, NHBoc,
- *    CO2H, NH2, NHFmoc. So what is kept is the same however it was typed -
- *    small, as it is written or as it is drawn on the left (the maintainer,
- *    2026-10-11): HO, ho and oh are OH; AcO, aco and OAc OAc. What reads
- *    as something as it is written is that, not turned round (hcl is HCl),
- *    and only what is written in words is (MES is no SEM). Of letters typed
- *    small, a heteroatom with its H or a group, as drawn on the left, comes
- *    before any other reading (the maintainer, 2026-10-12): ho is HO, kept
- *    OH, not holmium; mes MeS, kept SMe, not mesityl (Mes, typed so). A
- *    charge typed last stays last: ho- is OH-. HN before a group is NH and
- *    the group though the letters read as a whole molecule too (HNiPr is
- *    NHiPr, not a complex of nickel).
+ *    CO2H, NH2, NHFmoc. Turned by its groups, and only where it is the same
+ *    group so (./labelTurned): PhSO2 is SO2Ph, MeSO3 OSO2Me, ClZn ZnCl, and
+ *    PhCO2 stays words. One that is two compounds is words too, and Meno
+ *    says how each is written (`twoWays`: Ph2PO). So what is kept is the same
+ *    however it was typed - small, as it is written or as it is drawn on
+ *    the left (the maintainer, 2026-10-11): HO, ho and oh are OH; AcO, aco
+ *    and OAc OAc. What reads as something as it is written is that, not
+ *    turned round (hcl is HCl), and only what is written in words is (MES is
+ *    no SEM). Of letters typed small, a heteroatom with its H or a group, as
+ *    drawn on the left, comes before any other reading (the maintainer,
+ *    2026-10-12): ho is HO, kept OH, not holmium; mes MeS, kept SMe, not
+ *    mesityl (Mes, typed so). A charge typed last stays last: ho- is OH-. HN
+ *    before a group is NH and the group though the letters read as a whole
+ *    molecule too (HNiPr is NHiPr, not a complex of nickel).
  * 4. A prefix set in italics - n, s, t, sec, tert, o, m, p - gets its
  *    hyphen, at a label's start or after an atom: tBu is t-Bu, CO2tBu
  *    CO2t-Bu, HNtBu NHt-Bu.
@@ -45,13 +51,17 @@
  *    formula (cpme is CPME). Where no name is spelt, formulas are read as ever: h2zn is
  *    H2Zn, pdcl2 PdCl2, zni2 ZnI2; one typed as it is written is that
  *    (HoCl3). A group's name of one letter, Z, only as part of a structure.
+ *    And a metal whose symbol a structure's letters spell too - Co, Ho, Os,
+ *    Sc, Cs, Po, U - is read from letters typed small only in a formula of
+ *    its own (`metalOfFormula`): cocl2, cp2co, hocl3; phco is no PhCo.
  *
  * As a label is typed only letters' case changes (`liveLabel`): the same
  * letters, where they were typed, so that the caret stays where it is;
  * rules 3 and 4 are applied as it is kept (`keptLabel`).
  */
-import { abbreviationOf, byRule, customAbbreviations, GENERIC_SYMBOLS, GROUPS, labelUnitNames, labelUnits, reversedLabel } from "./abbreviations";
+import { abbreviationOf, byRule, customAbbreviations, GENERIC_SYMBOLS, GROUPS, labelUnitNames, labelUnits, writtenFromBond } from "./abbreviations";
 import { ELEMENTS } from "./elements";
+import { metalFirst, turnedRound, twoWays } from "./labelTurned";
 import { notMetal } from "./perception/elements";
 import { ligandOf } from "./ligands";
 
@@ -201,16 +211,17 @@ const CHARGE = /[+\u2212-]+$/;
 /**
  * A label typed as it is drawn on a bond's left, or with HN before a group,
  * as it reads from the bond: turned round where every unit of it is a word
- * (`inWords`), or with its H after the atom it was typed before.
+ * (`inWords`) and it is the same group so (./labelTurned), or with its H
+ * after the atom it was typed before.
  */
 function forwards(label: string, reads: Reads): string[] {
   // (a charge typed last stays last: HO- is OH-, H3N+ NH3+)
   const sign = CHARGE.exec(label);
   if (sign && sign.index > 0) return forwards(label.slice(0, sign.index), reads).map((f) => f + sign[0]);
   const out: string[] = [];
-  const back = reversedLabel(label);
-  if (back !== label && inWords(label, reads)) out.push(back);
-  out.push(...hFirst(label, reads).map((h) => h.text));
+  if (inWords(label, reads)) out.push(...turnedRound(label).filter((back) => back !== label));
+  // (H2PO, H2PS: two compounds, ./labelTurned `twoWays`)
+  if (!twoWays(label)) out.push(...hFirst(label, reads).map((h) => h.text));
   return out;
 }
 
@@ -266,13 +277,14 @@ function heteroatomFirst(label: string, reads: Reads): string[] {
 /**
  * Whether a label kept is a heteroatom with its H, or with one group behind
  * it - OH, NH2, SMe, OAc, NHBoc - its charge, if it has one, aside. A
- * condensed group, a carbon and what is on it, is one group: SCH3, OCH2CH3.
+ * condensed group, a carbon, an O or an S and what is on it, is one group:
+ * SCH3, OCH2CH3, the SMe of SSMe.
  */
 function onHeteroatom(kept: string, reads: Reads): boolean {
   const [first, ...rest] = labelUnits(kept.replace(CHARGE, ""));
   if (!first || !HETEROATOM.test(first)) return false;
   const after = rest[0] && /^H\d*$/.test(rest[0]) ? rest.slice(1) : rest;
-  if (after.length > 1 && /^C\d*$/.test(after[0])) {
+  if (after.length > 1 && /^(?:C\d*|O|S|Se)$/.test(after[0])) {
     const condensed = reads(after.join(""));
     return !!condensed && !condensed.whole;
   }
@@ -391,7 +403,7 @@ const UNITS_SEEN = new Map<string, { of: readonly string[]; units: { unit: strin
  * maintainer, 2026-10-12); and how many groups' names of two letters it
  * reads as two elements' symbols (P and H of PHI, across Ph).
  */
-function unitsMade(typed: string, text: string, spans: readonly Span[]): { letters: number; across: number; heavy: number } {
+function unitsMade(typed: string, text: string, spans: readonly Span[]): { letters: number; across: number; heavy: number; refused: boolean } {
   const { metals, letters, units } = vocabulary();
   let ones = 0;
   let across = 0;
@@ -402,11 +414,22 @@ function unitsMade(typed: string, text: string, spans: readonly Span[]): { lette
   // (a group's name of two letters typed small, read as two elements' symbols
   // of a letter each: Ph as P and H - phi is PhI, iodobenzene, not PHI)
   const lone = new Set(read.filter(({ unit }) => /^[A-Z]\d*$/.test(unit) && SYMBOLS.has(unit[0])).map(({ at }) => at));
-  const split = (n: Span) => n.to - n.from === 2 && lone.has(n.from) && lone.has(n.from + 1) && small(typed[n.from]) && small(typed[n.from + 1]) && !written(n.from, n.to);
-  for (const n of spans) if (split(n)) across++;
+  const split = (n: Span) => n.to - n.from === 2 && lone.has(n.from) && lone.has(n.from + 1) && small(typed[n.from + 1]) && !written(n.from, n.to);
+  // (but ph2 by itself is PH2: two phenyls are on nothing)
+  for (const n of spans) if (split(n) && !(n.name === "Ph" && text === "PH2")) across++;
+  // (a ph typed small is a phenyl, never P and its H with something else on it: phno and ph2nco2 are no PHNO and PH2NCO2; ph2 may be PH2.
+  //  And a bn a benzyl: bnco is BnCO)
+  let refused = spans.some((n) => /^(?:Ph|Bn)$/.test(n.name) && split(n) && !/^\d+$/.test(text.slice(n.to)));
+  // (nor Zn or Zr typed small cut in two by the name of a Cbz before it: clzn is ClZn, no ClZ on an N)
+  if (read.some(({ unit, at }) => /.Z$/.test(unit) && /^z[nr]/.test(typed.slice(at + unit.length - 1)) && text[at + unit.length] !== typed[at + unit.length])) refused = true;
   for (const { unit, at } of read) {
     const symbol = unit.replace(/\d+$/, "");
     if (letters.has(symbol)) ones++;
+    // (nor a nosyl of an N and the S of what follows it, nor so a mesityl of a MeS, an Msc or an Nsc of an S and a C=O, a Clt of a Cl and
+    //  a Ts, a Ses of an Se and an S: me2nss is Me2NSS, mesonh MeSONH, cnsco CNSCO)
+    const after = text.slice(at + symbol.length);
+    const cut = symbol === "Clt" ? after.startsWith("S") : /^(?:[OS]|\(O\))/.test(after) && ((symbol === "Ns" && at > 0) || /^(?:Mes|[MN]sc|Ses)$/.test(symbol));
+    if (cut && typed.startsWith(symbol.toLowerCase(), at)) refused = true;
     // (an element after uranium from letters typed small - rule 2 - not a
     // group named as one is, Ts, Fm, nor a prefix typed with its hyphen, the
     // s of NHs-Bu)
@@ -416,6 +439,8 @@ function unitsMade(typed: string, text: string, spans: readonly Span[]): { lette
     }
     // (a metal's symbol typed as it is written is that: HoCl3)
     if (!metals.has(symbol) || !fit(typed, at, symbol)) continue;
+    // (an O and a sec-butyl are read by their own name: osbu is OsBu)
+    if (SPELT_BY_STRUCTURE.has(symbol) && !(symbol === "Os" && /^-?Bu/.test(after)) && !metalOfFormula(symbol, text.slice(0, at), after)) refused = true;
     const end = at + symbol.length;
     // (across a name this writing does not write there - Tb of TbSCl, across
     // TBS - not one in a name it writes - Na of 1-Naph - nor across one where
@@ -424,14 +449,61 @@ function unitsMade(typed: string, text: string, spans: readonly Span[]): { lette
     const overName = spans.some((n) => n.from < end && n.to > at && !(n.from === at && n.to === end) && !written(n.from, n.to));
     if (overName || (symbol[0] === "H" && HETERO_LETTER.test((symbol[1] ?? "").toUpperCase()))) across++;
   }
-  return { letters: ones, across, heavy };
+  return { letters: ones, across, heavy, refused };
 }
+
+/** The metals whose symbols the letters of a structure spell too: C and O, H and O, O and S, S and C, C and S, P and O, the u of Cu. */
+const SPELT_BY_STRUCTURE = new Set(["Co", "Ho", "Os", "Sc", "Cs", "Po", "U"]);
+
+/**
+ * Whether such a metal, typed small, stands in a metal's formula: alone, or first - an alkali metal or a Cp before it, or a hydride's H
+ * before its carbonyls - with a halide, an oxide, an acid's anion or parentheses after it: cocl2, cs2co3, oso4, cp2co, hco(co)4. Else
+ * the letters are the structure's: phco is no PhCo, tsoco2 no TsOCo2, cnos no CNOs, hoco no HoCO.
+ */
+function metalOfFormula(symbol: string, before: string, after: string): boolean {
+  if (/^H$/.test(before)) return /^\d*\(CO\)/.test(after);
+  if (before && !/^(?:(?:Li|Na|K|Rb|Cs)\d*|Cp\*?\d*)$/.test(before)) return false;
+  // (sc before an O is an S's C=O: scoh, scome)
+  if (symbol === "Sc" && /^O/.test(after)) return /^OTf/.test(after);
+  return /^\d*(?:$|\(|\[|Cl|Br|I(?![A-Za-z])|F(?![a-z])|O(?:\d|H|Ac|Tf|Ts|Ms)|O$|CO3|SO4|NO3|N3|Cp|acac|salen|TPP|Pc)/.test(after);
+}
+
+/** Whether a writing makes iodine of an i typed small in "si", silicon's, or before Pr, Bu or Pent, the i of a branched group. */
+const iodineAcross = (typed: string, text: string): boolean =>
+  [...text].some((c, k) => c === "I" && typed[k] === "i" && (/^(?:pr|bu|pent)/i.test(typed.slice(k + 1)) || (k > 0 && typed[k - 1].toLowerCase() === "s" && /[a-z]/i.test(typed[k + 1] ?? ""))));
 
 /** Whether one rank comes before another: the first place they differ decides. */
 function before(a: readonly number[], b: readonly number[]): boolean {
   const k = a.findIndex((v, i) => v !== b[i]);
   return k >= 0 && a[k] < b[k];
 }
+
+/**
+ * Two capitals typed - a charge after them, if any - that are an element's
+ * symbol, read as that element (rule 1): SI is Si. None after uranium (rule 2); none where the letters as typed are
+ * a name Meno reads whole - a ligand's, a reagent's, a group's (CO) - or a
+ * whole molecule (HF), or are read the other way round, as drawn on a
+ * bond's left, to a heteroatom first (HO, SN: rule 3 - SB and EU are the
+ * elements), nor PO, which is P and O (the maintainer, 2026-10-18), CS, CD or ND.
+ */
+function symbolInAnyCase(typed: string, reads: Reads): string | null {
+  const m = /^([A-Z]{2})([+\u2212-]*)$/.exec(typed);
+  if (!m) return null;
+  const symbol = m[1][0].toUpperCase() + m[1][1].toLowerCase();
+  if (!SYMBOLS.has(symbol) || HEAVY.has(symbol)) return null;
+  if (vocabulary().units.has(m[1]) || ligandOf(m[1], true)) return null;
+  if (reads(typed)?.whole) return null;
+  // (turned round as drawn on a bond's left only to a heteroatom first, as rule 3 reads it - OH, SH, NS - not SB to BS, nor EU to UE)
+  if (forwards(typed, reads).some((f) => { const r = reads(f); return !!r && !r.whole && HETEROATOM.test(labelUnits(f)[0] ?? ""); })) return null;
+  // (PO is P and O, the maintainer's ruling, 2026-10-18: Po, so typed, is polonium - and CS, as CO is, C and S; and in CD and ND the D
+  //  typed as a capital is deuterium, rule 2)
+  if (["PO", "CS", "CD", "ND"].includes(m[1])) return null;
+  const as = symbol + m[2];
+  return reads(as)?.element === symbol ? as : null;
+}
+
+/** The reading chosen so far: the writing shown, the label kept, where it stands among the others, whether a whole molecule, and the letters it makes capitals. */
+type Best = { shown: string; kept: string; rank: number[]; whole: boolean; cost: number };
 
 /**
  * The reading chosen for what was typed: the writing shown, and the label it
@@ -444,29 +516,6 @@ function before(a: readonly number[], b: readonly number[]): boolean {
  * lah LAH, not LaH; hotf HOTf, not HoTf); and a group's name of one letter
  * only as part of a structure (co2z is CO2Z; zni2 ZnI2, not ZNi2).
  */
-/**
- * Two capitals typed - a charge after them, if any - that are an element's
- * symbol, read as that element (rule 1): SI is Si. None after uranium (rule 2); none where the letters as typed are
- * a name Meno reads whole - a ligand's, a reagent's, a group's (CO) - or a
- * whole molecule (HF), or are read the other way round, as drawn on a
- * bond's left, to a heteroatom first (HO, SN: rule 3 - SB and EU are the
- * elements), nor PO, which is P and O (the maintainer, 2026-10-18).
- */
-function symbolInAnyCase(typed: string, reads: Reads): string | null {
-  const m = /^([A-Z]{2})([+\u2212-]*)$/.exec(typed);
-  if (!m) return null;
-  const symbol = m[1][0].toUpperCase() + m[1][1].toLowerCase();
-  if (!SYMBOLS.has(symbol) || HEAVY.has(symbol)) return null;
-  if (vocabulary().units.has(m[1]) || ligandOf(m[1], true)) return null;
-  if (reads(typed)?.whole) return null;
-  // (turned round as drawn on a bond's left only to a heteroatom first, as rule 3 reads it - OH, SH, NS - not SB to BS, nor EU to UE)
-  if (forwards(typed, reads).some((f) => { const r = reads(f); return !!r && !r.whole && HETEROATOM.test(labelUnits(f)[0] ?? ""); })) return null;
-  // (PO is P and O, the maintainer's ruling, 2026-10-18: Po, so typed, is polonium)
-  if (m[1] === "PO") return null;
-  const as = symbol + m[2];
-  return reads(as)?.element === symbol ? as : null;
-}
-
 function chosen(typed: string, reads: Reads): { shown: string; kept: string } {
   if (!typed) return { shown: typed, kept: typed };
   // (an element's symbol in another case: that element - rule 1)
@@ -474,10 +523,12 @@ function chosen(typed: string, reads: Reads): { shown: string; kept: string } {
   if (symbol) return { shown: symbol, kept: symbol };
   const own = reads(typed);
   // (what reads as it is typed is that - a whole molecule but for HN before a group: HNiPr is NHiPr)
-  if (own) return { shown: typed, kept: (own.whole && heteroatomFirst(typed, reads)[0]) || typed };
-  let best: { shown: string; kept: string; rank: number[] } | null = null;
+  // (O2NO, typed as on a bond's left, is ONO2 from it - ./abbreviations `writtenFromBond` - and ClZn ZnCl: ./labelTurned `metalFirst`)
+  if (own) return { shown: typed, kept: (own.whole && heteroatomFirst(typed, reads)[0]) || (metalFirst(typed) ?? writtenFromBond(typed)) };
+  let best: Best | null = null;
   const spans = namesIn(typed);
-  const madeOf = new Map<string, { letters: number; across: number; heavy: number }>();
+  const ways = writings(typed);
+  const madeOf = new Map<string, ReturnType<typeof unitsMade>>();
   const madeFor = (shown: string) => {
     const made = madeOf.get(shown) ?? unitsMade(typed, shown, spans);
     madeOf.set(shown, made);
@@ -493,16 +544,22 @@ function chosen(typed: string, reads: Reads): { shown: string; kept: string } {
     const made = madeFor(shown);
     // (Z, for Cbz, as part of a structure: no complex of a metal and Z)
     if (made.letters > 0 && r.whole) return;
+    if (made.refused) return;
+    // (no iodine made of the i of Si or of a group's prefix: sime2 is no S and I, chipr no C, H and I)
+    if (!r.named && iodineAcross(typed, shown)) return;
     // (typed as drawn on a bond's left, a heteroatom with its H or a group: HO, MeS)
     const drawn = kept !== shown && onHeteroatom(kept, reads);
     // (no metal made where it is not meant, then a whole molecule by a reagent's name before one by a formula - rule 6)
     const rank = [made.across, r.whole ? 1 : 0, drawn ? 0 : 1, r.whole && !r.named ? 1 : 0, w.cost, made.letters, w.loose, w.words];
-    if (!best || before(rank, best.rank)) best = { shown, kept, rank };
+    if (!best || before(rank, best.rank)) best = { shown, kept, rank, whole: !!r.whole, cost: w.cost };
   };
+  // (typed as it is written, every letter in a word of its own case - CHiPr, SiMe2 - none is made another: no iodine of iPr's i)
+  const inCase = /[a-z]/.test(typed) && ways[0]?.cost === 0 && ways[0].loose === 0;
   // (as many tried of the writings each in words as of those with letters in
   // no word - a prefix's, sec of secbu - so that neither crowds the other out)
   const tried = { words: 0, loose: 0 };
-  for (const w of writings(typed)) {
+  for (const w of ways) {
+    if (w.cost > 0 && inCase) break;
     if (w.cost > 0) {
       const n = w.loose === 0 ? ++tried.words : ++tried.loose;
       if (tried.words > 120 && tried.loose > 120) break;
@@ -517,7 +574,7 @@ function chosen(typed: string, reads: Reads): { shown: string; kept: string } {
     // NHsBu is no hassium, but NHs-Bu)
     const asWritten = w.cost > 0 && !madeFor(w.text).heavy ? reads(w.text) : null;
     const r = asWritten ?? (prefixed !== w.text ? reads(prefixed) : null);
-    consider(w.text, w.text, r, w);
+    consider(w.text, (r && metalFirst(w.text)) ?? writtenFromBond(w.text), r, w);
     // (as drawn on a bond's left - HO, AcO as typed, or aco - only what reads
     // as nothing as it is written, from letters each in a word, or in a
     // prefix set in italics: hcl is HCl, hnsecbu NHsec-Bu)
@@ -531,7 +588,12 @@ function chosen(typed: string, reads: Reads): { shown: string; kept: string } {
     else if (r?.whole && w.loose === 0)
       for (const f of heteroatomFirst(w.text, reads)) consider(w.text, f, reads(f), w);
   }
-  return best ?? { shown: typed, kept: typed };
+  // (two compounds, read as neither - ./labelTurned `twoWays` - in the letters it says them in, for its notice to tell both: before a
+  //  whole molecule, or a reading that makes more letters capitals)
+  const both = ways.find((w) => (w.cost === 0 || !inCase) && twoWays(w.text));
+  const found = best as Best | null;
+  if (both && (!found || found.whole || found.cost > both.cost)) return { shown: both.text, kept: both.text };
+  return found ?? { shown: typed, kept: typed };
 }
 
 /**

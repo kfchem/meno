@@ -2934,7 +2934,11 @@ All hover-based, as above.
      drawn on a bond's left to a heteroatom first (HO is OH, HS SH, SN NS:
      rule 3 - SB and EU are Sb and Eu, not turned round), nor an element
      after uranium (rule 2: CN, NO and NH as they are). PO is P and O; Po,
-     so typed, is polonium.
+     so typed, is polonium. So CS is C and S, as CO is C and O, and in CD
+     and ND, typed so, the D is deuterium (rule 2): none is caesium,
+     cadmium or neodymium. Letters each in a word as they are typed, small
+     and capital, stay as they are though they read as nothing: SiMe2,
+     CHiPr.
   2. No element after uranium is read from letters typed small: nh is NH,
      cn CN, no NO; ts is tosyl, fm Fm. Nor is deuterium: D is deuterium
      only as typed (CDCl3, CD3), so pdcl2 is PdCl2.
@@ -2947,6 +2951,21 @@ All hover-based, as above.
      OH; AcO, aco and OAc all OAc; NC and nc CN. What reads as something
      as it is written is that, not turned round: hcl is HCl, as HCl typed
      is; and only what is written in words is turned round: MES stays MES.
+     It is turned by its groups, and kept only where it is the same group
+     read from the bond as it was typed (`lib/chem/labelTurned.ts`): PhSO2
+     and TolSO2 are SO2Ph and SO2Tol, sulfones; PhSO SOPh, a sulfoxide;
+     MeSO3 and MeSO2O OSO2Me; O2NO ONO2; MeSS SSMe; TsNH NHTs, CF3SO2
+     SO2CF3. A metal typed last, with one bond to come, is kept with the
+     metal first, at the bond: ClZn is ZnCl, BrMg MgBr, Et2Al AlEt2. Turned
+     letter by letter the first of these would be O2SPh, OSPh, O3SMe - what
+     a page saved earlier may hold: O2SPh, O3SMe and O2NO are read as the
+     sulfone, the sulfonate and the nitrate they were typed for, and OSPh
+     as what it says, S-phenyl with the O on the bond. What
+     turns into no such group is kept as words (PhCO, PhCO2, MeOCO, HSO2,
+     MeSO2C).
+     Where a label is two compounds, each as usual, it is words too, and
+     Meno says both ways of writing it: Ph2PO is OPPh2 or P(O)Ph2,
+     (EtO)2PO OP(OEt)2 or P(O)(OEt)2 (`twoWays`).
      Of letters typed small, a heteroatom with its H or with a group, as
      it is drawn on the left, comes before any other reading of them (the
      maintainer, 2026-10-12): ho is HO, kept OH, not holmium; mes is MeS,
@@ -2970,7 +2989,9 @@ All hover-based, as above.
      of the structure, and Meno says so: "CH2CH2 is not an element or a
      group Meno reads, so it is kept as words, and this atom is no longer
      a carbon. Undo brings the carbon back." Over an atom that was words
-     already, nothing is said.
+     already, nothing is said. A label that is two compounds (rule 3) is
+     said with both: "Ph2PO may be OPPh2 or P(O)Ph2. Type the one you mean;
+     until then the label is words."
   6. A reagent's or a ligand's name comes before a metal's formula (the
      maintainer, 2026-10-13), however many letters it makes capitals. No
      metal's symbol is read from letters typed small across the name of a
@@ -2986,7 +3007,12 @@ All hover-based, as above.
      PdCl2, cocl2 CoCl2, zni2 ZnI2, cp2zrhcl Cp2ZrHCl; and one typed as it
      is written is that - HoCl3, TbMe. A group's name of one letter, Z (Cbz), is read from z
      only as part of a structure - co2z is CO2Z, nhz NHZ - never into a
-     metal's formula: nbz stays nbz.
+     metal's formula: nbz stays nbz. And a metal whose symbol the letters of
+     a structure spell too - Co, Os, Sc, Cs, Po, U - is read from letters
+     typed small only in a formula of its own: alone, or first, or after a
+     Cp or an alkali metal, with a halide, an oxide, an acid's anion or
+     parentheses after it - cocl2, cp2co, cs2co3; phco is PhCO, phso2nco
+     PhSO2NCO.
 
   As it is typed, only its letters' case changes, as they are read so far
   - the same letters in the same places, the caret where it was; rules 3

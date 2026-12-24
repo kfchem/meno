@@ -24,7 +24,7 @@ import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { piSystems, unreadWedges } from "./engineLayout";
 import { placedAbbreviation } from "../../../../lib/chem/abbreviationPlace";
-import { reversedLabel } from "../../../../lib/chem/abbreviations";
+import { turnedRound } from "../../../../lib/chem/labelTurned";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { lentForm } from "../../../../lib/chem/perception/lentBond";
@@ -201,7 +201,7 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>): Model {
         return n ? [{ x: n.x - a.x, y: n.y - a.y }] : [];
       }),
     );
-    const s = a.abbrev ?? (isElementSymbol(a.el) ? null : (placed(a.el) ?? (fromRight ? placed(reversedLabel(a.el)) : null)));
+    const s = a.abbrev ?? (isElementSymbol(a.el) ? null : (placed(a.el) ?? (fromRight ? (turnedRound(a.el).map(placed).find((q) => q) ?? null) : null)));
     if (!s?.atoms.length) {
       atoms.push(a);
       continue;
