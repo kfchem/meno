@@ -2138,8 +2138,7 @@ to be able to work with nothing going out at all.
   connection is made: `HTTPS_PROXY`, else `ALL_PROXY`, where Meno was started
   with one (in capitals or small letters; one set to nothing is as one not
   set); else, on Windows, the person's proxy settings (the proxy for `https`,
-  else the one for all, the first where there are several, a name and a
-  password in the list being of their own proxy alone, and what they
+  else the one for all, the first where there are several, and what they
   except - an exception for `http://` alone says nothing of Meno's
   connections, which are all of `https`), on a Mac those of the network in
   use (`scutil --proxy`, its own keys alone: not those it lists in braces for
@@ -2147,7 +2146,10 @@ to be able to work with nothing going out at all.
   and cannot be read as one - of another kind than one spoken to in plain
   HTTP (`socks5://`, `https://`), or not written so that its host stands apart
   from a name and a password, as where one of them holds a `/`, a `?` or a `#`
-  not written as `%2F`, `%3F` or `%23` - is not gone round: the connection
+  not written as `%2F`, `%3F` or `%23`, or as where the one taken of Windows'
+  list has no `@` and any part after it has (`a:80;http=ann:pw@b:81`: what
+  parts the list may stand in a password, and `a:80` be the beginning of one) -
+  is not gone round: the connection
   fails, and the record says "this computer's proxy setting could not be read"
   (`NotRead`), never what the setting is, which may hold a password. It says
   the same where the system names a SOCKS proxy and none for `https`, and
