@@ -24,6 +24,7 @@ import { onAnAtom, waysOut } from "./utils/ringBySize";
 import { arrangementAs, arrangementRenumbered, arrangementSaid } from "./utils/arrangement";
 import { atomAs } from "./utils/atomAs";
 import { H_KEPT, hKeptMark, onAnotherMark, unwedgedMark } from "./utils/layoutMarks";
+import { bondAs, readMarks } from "./utils/readMarks";
 import { mayBecome } from "./utils/dropMerge";
 import { magnificationWithin } from "./utils/magnified";
 import { magnifiedTo, oneMagnificationEach } from "../../../lib/chem/magnified2d";
@@ -912,6 +913,14 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
     const bonded = bonds.reduce((n, b) => n + (b.a === a.id || b.b === a.id ? setValenceOrder(b, a.el) : 0), 0);
     // (stated lower than the bonds drawn, it left no H: nor does it now)
     atoms[i] = { ...a, valence: Math.max(Math.floor(bonded), a.valence - lost) };
+  }
+  // (a mark of what was hard to read that stood: it stands on its part laid out anew, whatever wedge is drawn there now - the structure is
+  //  the one that was read. Clean-up's own marks, each of the drawing as it was laid out, are put above)
+  if ([...doc.model.atoms, ...doc.model.bonds].some((x) => x.unsure)) {
+    const stood = readMarks(doc.model);
+    const asRead = new Map(doc.model.atoms.flatMap((a) => (stood.atoms.has(a.id) && a.unsure!.as === atomAs(a, doc.model.bonds) ? [[a.id, a.unsure!] as const] : [])));
+    for (const [i, a] of atoms.entries()) if (a.unsure && a.unsure === asRead.get(a.id)) atoms[i] = { ...a, unsure: { ...a.unsure, as: atomAs(a, bonds) } };
+    for (const [i, b] of bonds.entries()) if (b.unsure && stood.bonds.has(b.id)) bonds[i] = { ...b, unsure: { ...b.unsure, as: bondAs(b) } };
   }
   if (!changed && atoms.every((a, i) => sameMark(a.unsure, doc.model.atoms[i].unsure))) return doc;
   // (an arrow with an end on what moved laid again for the new drawing: its bend and side let go, as marks are put back)

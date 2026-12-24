@@ -3,7 +3,7 @@
  * (docs/LAYOUT-2D.md, *What a group is left drawn for*): the ends of its electron-pushing arrows and arrows between atoms, what its
  * orbitals are on, its rings filled with a colour or given a circle, its marks of what was hard to read, and every atom of a drawing that
  * an atom map standing on it was made of. What no longer stands holds nothing back: a map of a drawing changed since, or of an arrow that
- * has come to mean no reaction; a mark of a part changed since.
+ * has come to mean no reaction; a mark of a part changed since, or of one said to be checked against its figure.
  */
 import type { StructureMap } from "./structureMaps";
 import { pageMaps } from "./structureMaps";
@@ -12,7 +12,7 @@ import type { Relation } from "../../../../lib/chem/relation";
 import type { Arrow, Model, RingFills } from "../store/types";
 import { signedAtoms } from "../utils/drawnLink";
 import { ON_ANOTHER } from "../utils/layoutMarks";
-import { readMarks } from "../utils/readMarks";
+import { readMarks, readMarksShown } from "../utils/readMarks";
 import { circlesOn, ringThere } from "../utils/rings";
 
 export type Tied = {
@@ -39,10 +39,10 @@ export function tiedOn(page: {
   //  a ring drawn out of a label again has its own)
   const rings = [...Object.keys(page.ringFills ?? {}), ...Object.keys(circlesOn(page.aromaticRings))].flatMap((key) => (ringThere(page.model, key) ? [new Set(key.split("-").map(Number))] : []));
   if (rings.length) for (const b of page.model.bonds) if (rings.some((ring) => ring.has(b.a) && ring.has(b.b))) bonds.set(b.id, "mark");
-  // (a mark while it stands: a part changed since has none - but not the layout's own on an atom lying on another, which a new layout
+  // (a mark while it is shown: a part changed since has none, and one said to be checked against its figure shows none - but not the layout's own on an atom lying on another, which a new layout
   //  answers, nor an H's)
   if ([...page.model.atoms, ...page.model.bonds].some((x) => x.unsure)) {
-    const marks = readMarks(page.model);
+    const marks = readMarksShown(page.model, readMarks(page.model));
     for (const a of page.model.atoms) if (marks.atoms.has(a.id) && a.el !== "H" && !a.unsure!.as.startsWith(ON_ANOTHER)) atoms.set(a.id, "mark");
     for (const id of marks.bonds.keys()) bonds.set(id, "mark");
   }

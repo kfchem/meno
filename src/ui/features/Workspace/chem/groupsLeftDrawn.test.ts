@@ -12,7 +12,8 @@ import { elementOf } from "../../../../lib/chem/elements";
 import type { Ref } from "../../../../lib/chem/reference";
 import type { Relation } from "../../../../lib/chem/relation";
 import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
-import { createWorkspaceDocument, expandAbbreviation, type WorkspaceDocument } from "../document";
+import { measured } from "../../../../testing/timeouts";
+import { createWorkspaceDocument, expandAbbreviation, setFigureChecked, type WorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { joinedStructures } from "../utils/joinedParts";
@@ -397,6 +398,41 @@ describe("what is put on part of a group", () => {
       expect([...readMarks(p.model()).atoms]).toEqual([[1, HARD]]);
     }
   });
+
+  it("a mark that stands outlasts every wedge Clean-up draws anew at its part, and holds its group again the next time", async () => {
+    // (aspartame: its two centres 5 and 16, the CH2 of its phenylalanine 6, the N 17 and the CH2 18 of its aspartic acid. Its OMe written,
+    //  each centre has its wedge on another bond)
+    const m = drawn("COC(=O)[C@H](Cc1ccccc1)NC(=O)[C@@H](N)CC(=O)O");
+    const [on, along] = [[5, 6, 16, 17, 18], [bondOf(m, 5, 6), bondOf(m, 16, 17), bondOf(m, 16, 18)]];
+    const p = pageOf(along.reduce(unsureBond, on.reduce(unsureAtom, m)));
+    await p.clean("byNameAlkylsDrawn");
+    expect(labels(p.model())).toEqual({ 2: "OMe" });
+    for (const id of along) expect(bondAs(p.model().bonds.find((b) => b.id === id)!)).not.toBe(bondAs(m.bonds.find((b) => b.id === id)!));
+    for (let k = 0; k < 2; k++) {
+      const marks = readMarks(p.model());
+      expect([[...marks.atoms.keys()], [...marks.bonds.keys()].sort((a, b) => a - b)]).toEqual([on, along]);
+      await p.clean("byName");
+    }
+  }, measured(3_000));
+
+  it("a mark of a structure checked against its figure, which shows none, holds nothing; no longer checked, it does", async () => {
+    const seen = { sha256: "a".repeat(64), x: 0, y: 0, bond: 14.4 };
+    const read = (m: Model): Model => ({ ...m, atoms: m.atoms.map((a) => ({ ...a, seen })) });
+    const decane = drawn("CCCCCCCCCC");
+    const ph = read(unsureAtom({ ...decane, atoms: decane.atoms.map((a) => (a.id === 1 ? { ...a, el: "Ph" } : a)) }, 1));
+    const boc = read(unsureAtom(unsureBond(drawn(BOC_OTBS), bondOf(drawn(BOC_OTBS), 5, 6)), 6));
+    for (const [page, how, written, held] of [[ph, "drawnOut", {}, "1 label was left written, because of a mark on it."], [boc, "byName", null, "1 group was left drawn out, because of a colour, a number or a mark on part of it."]] as const) {
+      const p = pageOf(page);
+      const ids = page.atoms.map((a) => a.id);
+      p.doc.edit("check", (d) => setFigureChecked(d, ids, true));
+      expect(await p.clean(how)).toBeNull();
+      if (written) expect(labels(p.model())).toEqual(written);
+      else expect(Object.values(labels(p.model()))).toContain("NHBoc");
+      p.doc.undo();
+      p.doc.edit("check", (d) => setFigureChecked(d, ids, false));
+      expect(await p.clean(how)).toBe(held);
+    }
+  }, measured(3_000));
 
   it("a ring given a circle stays drawn, its group with it; one whose circle is taken off does not", async () => {
     // (octyl tosylate: its O 9, S 10, the ring 13 to 16, 18 and 19)

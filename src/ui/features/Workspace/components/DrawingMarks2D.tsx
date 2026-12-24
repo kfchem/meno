@@ -3,8 +3,7 @@ import { unsureOf, type Unsure } from "../chem/drawing";
 import { useChemMarks } from "../chem/useChemMarks";
 import { useEditor, useEditorStore } from "../store";
 import { structureValues } from "../utils/byStructure";
-import { readMarksShown } from "../utils/figureNotes";
-import { readMarks } from "../utils/figures";
+import { readMarks, readMarksShown } from "../utils/readMarks";
 import ChemMarks2D from "./ChemMarks2D";
 
 /**
