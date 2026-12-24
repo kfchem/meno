@@ -3,7 +3,7 @@ import { holdOutputsOf } from "../../src/lib/calc/asks";
 import { readMenoFile } from "../../src/lib/doc/menoFile";
 import { createWorkspaceDocument } from "../../src/ui/features/Workspace/document";
 import { connectStoreToDocument, createEditorStore } from "../../src/ui/features/Workspace/store";
-import { keptNamedIn, readKept, readWorkspace } from "../../src/ui/features/Workspace/utils/workspace";
+import { keptNamedIn, readKept, readWorkspace, workspaceFile, WORKSPACE_VERSION } from "../../src/ui/features/Workspace/utils/workspace";
 import { drawnOf } from "../../src/ui/features/Workspace/fileActions";
 import { centredAt, partToCopy, readRecord, recordText } from "../../src/ui/features/Workspace/utils/copyPaste";
 import { tiedCaptionOf } from "../../src/ui/features/Workspace/utils/tiedCaptions";
@@ -88,6 +88,14 @@ describe("a workspace built from a manifest", () => {
     expect(doc.nextTextId).toBe(3);
     expect(doc.nextCaptionId).toBe(5);
     expect(doc.nextMolecule3dId).toBe(2);
+  });
+
+  it("is written in the form this Meno saves, whatever the manifest's version says: opened, nothing of it is set right, and saved again it is the same", async () => {
+    // (its structures from files alone, a reaction's with its arrow among them: a manifest names no workspace)
+    const { file, state } = await builtAndOpened({ version: 1, ...MANIFEST, entries: [...MANIFEST.entries, { structure: "scheme.rxn", id: "A" }] });
+    const saved = JSON.parse(file.workspace) as Record<string, unknown>;
+    expect(saved.version).toBe(WORKSPACE_VERSION);
+    expect(JSON.parse(readMenoFile((await workspaceFile(state())).bytes, keptNamedIn).workspace)).toEqual(saved);
   });
 
   it("puts the entries down in reading order, a row at a time, none over another and all under the title", async () => {
