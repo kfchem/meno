@@ -45,10 +45,12 @@ import { labelSidesKept } from "./utils/labelSide";
 import { flatKeptLetGo } from "./utils/flatMemory";
 import { editorLayoutOptions } from "./layoutOptions";
 import { talkOf } from "./presenting/printFrames";
-import type { Arrow, ArrowAtomMap, ArrowFormPatch, Atom, Bond, Caption, CaptionBranch, CarriedList, Drawn, Look3D, MarkAt, Model, Molecule3D, PdfItem, PictureItem, PictureToAdd, Plus, Relation, RingFills, CaptionPatch, Ink, InkLook, Shape, ShapePatch, Slide, TextOf, Wire, WorkflowSet, WorkflowStep, WorkspaceText, LostText } from "./store/types";
+import type { Arrow, ArrowAtomMap, ArrowFormPatch, Atom, Bond, Caption, CaptionBranch, CarriedList, Drawn, Look3D, MarkAt, Model, Molecule3D, PdfItem, PictureItem, PictureToAdd, Plus, Relation, RingFills, CaptionPatch, Ink, InkLook, Shape, ShapePatch, Slide, TextOf, Wire, WorkflowSet, WorkflowStep, WorkspaceText, LostText, Turn3D } from "./store/types";
 import { sha256Hex } from "../../../lib/binary/sha256";
 import { circlesOf, ringsRenumbered, ringThere } from "./utils/rings";
 import { freshRecordsId, freshStackId, settledRecords, unmarked } from "./utils/stacks";
+import { byItself, movedAsOne, separated, superposedAnew, superposedOn, superpositionsSettled, toldApartBy } from "./utils/superposition3d";
+import type { Superposition } from "../../../lib/chem/superpose";
 import { inArrowReach, wordsSet, type WordsMark } from "../../../lib/chem/captions";
 import { labelSetOf } from "../../../lib/chem/layout2d";
 import { isBox, moved as shapeMoved } from "../../../lib/chem/shapes";
@@ -267,8 +269,9 @@ export function createWorkspaceDocument(
       const extentOf = extentIn?.(next);
       const held = heldSettled(next, before, extentOf);
       // (members as the edit leaves them, then each frame its members' room - where none is being dragged: workflow/fitFrames)
+      // (structures laid on each other, standing as one, as the edit leaves them: utils/superposition3d - before their frames are looked at, which go by where they stand)
       // (and each orbital pointing as its atom's bonds now have it: utils/orbitals)
-      const members = repeatsSettled(membersSettled(withOneMagnification(orbitalsDocSettled(held, before), before), before));
+      const members = repeatsSettled(membersSettled(withOneMagnification(orbitalsDocSettled(superpositionsHeld(held, before), before), before), before));
       // (and words that belong to a structure where it now is: utils/tiedCaptions)
       // (and each label side set by hand that can no longer be drawn let go, as the edit leaves it - not while a move goes on: at its end)
       // (and an arrow between atoms on an H written in a label gone with that H: utils/relations)
@@ -1527,10 +1530,11 @@ export function withImportedScheme(
   const counts = new Map<number, number>();
   for (const m of scheme?.molecules3d ?? []) if (m.stack) counts.set(m.stack.id, (counts.get(m.stack.id) ?? 0) + 1);
   const stacks = new Map<number, number>();
-  for (const { frame: _frame, list: _list, shown: _shown, stack, ...m } of scheme?.molecules3d ?? []) {
+  // (and a superposition it brings, numbered after the page's own likewise - a structure of one, brought alone, by itself: utils/superposition3d)
+  for (const { frame: _frame, list: _list, shown: _shown, stack, ...m } of superposedAnew(scheme?.molecules3d ?? [], next.molecules3d ?? [])) {
     if (stack && (counts.get(stack.id) ?? 0) > 1 && !stacks.has(stack.id)) stacks.set(stack.id, freshStackId(next.molecules3d ?? []));
     const id = stack ? stacks.get(stack.id) : undefined;
-    next = addMolecule3d(next, stack && id != null ? { ...m, stack: { ...stack, id } } : m);
+    next = withMolecules3d(next, [stack && id != null ? { ...m, stack: { ...stack, id } } : m]);
   }
   return next;
 }
@@ -1541,8 +1545,12 @@ export function addMolecule3d(doc: WorkspaceDocument, m: Omit<Molecule3D, "id">)
   return addMolecules3d(doc, [m]);
 }
 
-/** Molecules in 3D added at once, each given the next id in turn: the page's molecules copied once, however many. */
+/** Molecules in 3D added at once, each given the next id in turn: the page's molecules copied once, however many. What is made of a structure of a superposition - a copy of it with an angle set, what a step makes of it - is no structure of that superposition. */
 export function addMolecules3d(doc: WorkspaceDocument, ms: readonly Omit<Molecule3D, "id">[]): WorkspaceDocument {
+  return withMolecules3d(doc, ms.map(byItself));
+}
+
+function withMolecules3d(doc: WorkspaceDocument, ms: readonly Omit<Molecule3D, "id">[]): WorkspaceDocument {
   if (!ms.length) return doc;
   const first = doc.nextMolecule3dId ?? 1;
   return { ...doc, molecules3d: [...(doc.molecules3d ?? []), ...ms.map((m, i) => ({ ...m, id: first + i }))], nextMolecule3dId: first + ms.length };
@@ -1621,7 +1629,8 @@ export function moveMolecules3d(
   doc: WorkspaceDocument,
   moves: { id: number; at: { x: number; y: number; z?: number } }[],
 ): WorkspaceDocument {
-  const to = new Map(moves.map((m) => [m.id, m.at]));
+  // (one of a superposition moved, all of it with it: utils/superposition3d)
+  const to = new Map(movedAsOne(doc.molecules3d ?? [], new Map(moves.map((m) => [m.id, m.at]))));
   // (one of a stack moved, the rest of it with it: they stand in one place - utils/stacks)
   const all = doc.molecules3d ?? [];
   const by = new Map<number, { dx: number; dy: number }>();
@@ -1661,17 +1670,42 @@ export function removeMolecules3d(doc: WorkspaceDocument, ids: Iterable<number>)
   const gone = new Set(ids);
   const kept = (doc.molecules3d ?? []).filter((m) => !gone.has(m.id));
   if (kept.length === (doc.molecules3d ?? []).length) return doc;
-  // (a stack left with one molecule is that molecule alone)
+  return { ...doc, molecules3d: stacksLeft(kept) };
+}
+
+/** Molecules, a stack left with one of them being that molecule alone. */
+function stacksLeft(kept: readonly Molecule3D[]): Molecule3D[] {
   const left = new Map<number, number>();
   for (const m of kept) if (m.stack) left.set(m.stack.id, (left.get(m.stack.id) ?? 0) + 1);
-  return {
-    ...doc,
-    molecules3d: kept.map((m) => {
-      if (!m.stack || (left.get(m.stack.id) ?? 0) > 1) return m;
-      const { stack: _alone, ...rest } = m;
-      return rest;
-    }),
-  };
+  return kept.map((m) => {
+    if (!m.stack || (left.get(m.stack.id) ?? 0) > 1) return m;
+    const { stack: _alone, ...rest } = m;
+    return rest;
+  });
+}
+
+/** `doc` with its molecules in 3D made others; itself where they are as they were. */
+const withThese3d = (doc: WorkspaceDocument, molecules: readonly Molecule3D[]): WorkspaceDocument =>
+  molecules === doc.molecules3d ? doc : { ...doc, molecules3d: molecules as Molecule3D[] };
+
+/** The structures laid on each other as an edit leaves them (utils/superposition3d `superpositionsSettled`). */
+const superpositionsHeld = (doc: WorkspaceDocument, before: WorkspaceDocument): WorkspaceDocument =>
+  doc.molecules3d ? withThese3d(doc, superpositionsSettled(doc.molecules3d, before.molecules3d ?? [])) : doc;
+
+/** Molecules laid on `stays`, each as `laid` says, by id: one superposition (utils/superposition3d `superposedOn`); `frames`, the frame each shows, and `turn`, how the one that stays is turned. */
+export function superposeMolecules3d(doc: WorkspaceDocument, stays: number, laid: ReadonlyMap<number, Superposition>, frames: Readonly<Record<number, number>> = {}, turn?: Turn3D): WorkspaceDocument {
+  const now = superposedOn(doc.molecules3d ?? [], stays, laid, frames, turn);
+  return now === doc.molecules3d ? doc : withThese3d(doc, stacksLeft(now));
+}
+
+/** A superposition undone, each of its structures standing by itself where `places` says, by id. */
+export function separateSuperposed(doc: WorkspaceDocument, id: number, places: ReadonlyMap<number, { x: number; y: number }>): WorkspaceDocument {
+  return withThese3d(doc, separated(doc.molecules3d ?? [], id, places));
+}
+
+/** A superposition's structures told apart by strength (`pale`), or by colour. */
+export function tellSuperposedApart(doc: WorkspaceDocument, id: number, pale: boolean): WorkspaceDocument {
+  return withThese3d(doc, toldApartBy(doc.molecules3d ?? [], id, pale));
 }
 
 /** A stack's molecules laid out as a grid: each where `places` says, by id, all of them shown (utils/stacks). */

@@ -140,5 +140,5 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
  * shows, as an export's do.
  */
 export function copiedMolecules(state: Parameters<typeof carriedOf>[0], ids: readonly number[]): Carried3D[] {
-  return carriedOf(state).filter((_, i) => ids.includes(state.molecules3d[i].id));
+  return carriedOf(state, ids);
 }

@@ -17,7 +17,7 @@ import { chainRuns, isWater } from "./biopolymer";
 import { chainsOnto, type AlignedChains, type ChainKind, type ChainStructure } from "./chainsOnto";
 import type { Kinship } from "./kinship";
 import type { Differing } from "./pairedUnits";
-import { boundAlike, comesFirst, SHARED_MOST_ATOMS, type PairedBy, type PairedStructure } from "./pairing";
+import { boundAlike, comesFirst, heldOtherwise, SHARED_MOST_ATOMS, type PairedBy, type PairedStructure } from "./pairing";
 import { fitted, fixesTurn, rmsdOver, type Point, type RigidMove } from "./rigidFit";
 import { fittedWithin } from "./stillPart";
 
@@ -39,6 +39,8 @@ export type Superposition = {
   move: RigidMove;
   /** The atoms the fit is of: each of the one that moves, and its partner in the one that stays. */
   pairs: [number, number][];
+  /** Pairs the fit is not of, as `pairs`: atoms that correspond but were not chosen; in a chain, those left out for lying further apart than `APART`. */
+  rest: [number, number][];
   /** The root-mean-square distance between the atoms of `pairs`, laid on each other, in ångströms. */
   rmsd: number;
   basis: Basis;
@@ -142,7 +144,7 @@ export function superposedPairs(moves: Pick<Superposed, "atoms">, stays: Pick<Su
   if (pairs.length < 3) return { none: "too few chosen" };
   if (!fixesTurn(from) || !fixesTurn(to)) return { none: "in a line" };
   const fit = fitted(from, to);
-  return { move: moveOf(fit), pairs: pairs.map(([i, j]) => [i, j]), rmsd: rmsdOver(fit, from, to), basis: "picked", searched: true };
+  return { move: moveOf(fit), pairs: pairs.map(([i, j]) => [i, j]), rest: [], rmsd: rmsdOver(fit, from, to), basis: "picked", searched: true };
 }
 
 /** Whether every one of some atoms has a place: three numbers. */
@@ -181,7 +183,7 @@ function superposedMolecules(moves: Superposed, stays: Superposed, on?: readonly
   const { opposite, doubles, axes, metals, metalsUntold, handsUntold } = paired;
   if (mirror && [opposite, doubles, axes, metals].some((those) => those.length)) return { none: "mirror images" };
   const otherwise = Object.fromEntries(Object.entries({ opposite, doubles, axes, metals, metalsUntold, handsUntold }).filter(([, those]) => those.length)) as Partial<Differing>;
-  return { ...laid, basis: paired.basis, searched: paired.searched, ...otherwise, ...(mirror ? { mirror } : {}) };
+  return { ...laid, rest: paired.rest, basis: paired.basis, searched: paired.searched, ...otherwise, ...(mirror ? { mirror } : {}) };
 }
 
 /** The atoms chosen in a chain, each with the atom of its name in the residue its own is aligned with: null where one has none, its residue's partner being another kind of residue, or where only backbone atoms were chosen, which stand for their residues. */
@@ -286,12 +288,14 @@ function laidBy(moves: Superposed, stays: Superposed, pairs: readonly AlignedCha
   const within = part && (part.kept.length > NEAR_BY_CHANCE || 2 * part.kept.length >= atoms.length) ? part : null;
   const { fit, kept } = within ?? { fit: whole, kept: atoms.map((_, k) => k) };
   const pick = (ps: readonly Point[]) => kept.map((k) => ps[k]);
+  const isKept = new Set(kept);
   const ids = (side: 0 | 1) => chains.map((c) => c.chains[side].id).join(", ");
   const sum = (of: (c: AlignedChains) => number) => chains.reduce((s, c) => s + of(c), 0);
   const doubt = chains.map((c) => c.doubt).find((d) => d);
   return {
     move: moveOf(fit),
     pairs: kept.map((k) => atoms[k]),
+    rest: atoms.filter((_, k) => !isKept.has(k)),
     rmsd: within ? rmsdOver(fit, pick(from), pick(to)) : all.rmsd,
     basis: "sequence",
     searched: true,
@@ -338,3 +342,20 @@ export function superposed(moves: Superposed, stays: Superposed, on?: readonly n
   const laid = superposedChains(moves, stays, on);
   return !on && "none" in laid && laid.none === "too few in common" ? superposedMolecules(moves, stays, on, 3) : laid;
 }
+
+/**
+ * What a structure holds otherwise than the one it is laid on (`Differing`, by the atoms of the one that stays), their atoms paired as
+ * `pairs` say, by what the two are now: in other frames than they were laid in, or changed since. Read among the atoms that go by their
+ * bonds - or among all that is bonded, where a chain's are paired so.
+ */
+export function heldNow(moves: Superposed, stays: Superposed, pairs: readonly (readonly [number, number])[]): Differing {
+  const each = [moves, stays].map((s, side) => {
+    const bound = boundAtoms(s);
+    const has = new Set(bound);
+    return pairs.every((p) => has.has(p[side])) ? { s, atoms: bound } : byItsBonds(s, side ? moves : stays);
+  });
+  return heldOtherwise(each[0].s, each[1].s, pairs, { first: each[0].atoms, second: each[1].atoms });
+}
+
+/** Several structures, each laid on the one that stays by itself: no mean of them is made, which no file would hold. */
+export const superposedEach = (moves: readonly Superposed[], stays: Superposed): (Superposition | NoSuperposition)[] => moves.map((m) => superposed(m, stays));

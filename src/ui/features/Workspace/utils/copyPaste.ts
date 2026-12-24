@@ -50,6 +50,8 @@ import type { Style3D } from "../../../../lib/chem/style3d";
 import { failureKindOf, WORDS_MOST, type Failure } from "../workflow/failures";
 import { convergedIn, type Converged } from "../workflow/converged";
 import { anyLeftOut, leftOut, noting, readEach } from "./readNotes";
+import { superposedRead, superpositionsRead } from "./superposedRead";
+import { writtenTogether } from "./superposition3d";
 import { tiedAmong } from "./tiedCaptions";
 import { mapNumbersWritten } from "./mapNumbersWritten";
 import { LABEL_SIDES, type LabelSide } from "../../../../lib/layout/names";
@@ -196,7 +198,8 @@ export function clipItems(part: Drawn): ClipItem[] {
     // (a skeleton - its hydrogens not there - written as one: its atoms' valences set, so that no reader adds any)
     // (each with the bonds the frame it shows has, and each ring bound to a metal through all its atoms as a file holds one - lib/chem/molWriter)
     // (in each one's own order, each mapped atom's number in the frame it shows in the mapping column: utils/mapNumbersWritten)
-    const written = ms.map((m) => {
+    // (superposed structures on each other, however large they are shown)
+    const written = writtenTogether(ms).map((m) => {
       const seen = mapNumbersWritten(asSeen(m, m.turn, m.frame, placed), m, m.frame);
       const atoms = isSkeleton(m) ? seen.map((a) => ({ ...a, noImplicitH: true })) : seen;
       return withRingStars(atoms, bondsAt(m, m.frame), m.centres ?? []);
@@ -449,7 +452,8 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
       }
     );
   }, "caption");
-  const molecules3d = readEach(r.molecules3d, readCarried3D, "molecule3d");
+  // (and the superpositions among them, each whole or none: utils/superposedRead)
+  const molecules3d = superpositionsRead(r.molecules3d, readEach(r.molecules3d, readCarried3D, "molecule3d"));
   // (the words of a cycle's arrow not there are free)
   const cycles = readEach(r.cycles, readCycle, "cycle");
   for (const [i, c] of captions.entries()) {
@@ -877,6 +881,7 @@ export function readCarried3D(given: unknown): Carried3D | null {
   const stereo = readStereo(m.stereo, n, bonds.length);
   const numbers = readAtomNumbers(m.atomNumbers, n);
   const biopolymer = readBiopolymer(m.biopolymer, n);
+  const superposed = superposedRead(m.superposed, n);
   if (m.biopolymer !== undefined && !biopolymer) leftOut("biopolymer");
   // (what is chosen to be seen of its chains, in each look: one that does not read is as the look has it, and said)
   const chainsDrawn: Partial<Record<Look3D, ChainsDrawn>> = {};
@@ -925,6 +930,7 @@ export function readCarried3D(given: unknown): Carried3D | null {
     ...(typeof m.name === "string" ? { name: m.name } : {}),
     ...(typeof m.title === "string" && m.title ? { title: m.title } : {}),
     ...(stackOf(m.stack) ? { stack: stackOf(m.stack) } : {}),
+    ...(superposed ? { superposed } : {}),
     ...(m.shown === true ? { shown: true as const } : {}),
     ...(turn ? { turn } : {}),
     ...(frame != null ? { frame } : {}),

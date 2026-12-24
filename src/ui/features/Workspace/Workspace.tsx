@@ -1,6 +1,7 @@
 import { onSearchEnded } from "./utils/searchEnded";
 import RoleOffer from "./RoleOffer";
 import { conformersOffered, joinKnownNot, joinOffered } from "./utils/asConformers";
+import { superposeOffered, superpositionOffered } from "./utils/superposeOffered";
 import IconTips from "./components/IconTips";
 import { cardBeside, EXPORT_CARD_W, type CardBeside } from "./components/cardBeside";
 import { noPluginSaid, useRoleOffer } from "../../../lib/roles/worker";
@@ -1686,6 +1687,20 @@ function WorkspaceContent({
         void store.getState().joinAsConformers(joinIds).then((said) => said && setChemError(said));
       }
     : undefined;
+  // (the molecules selected laid on the one right-clicked, or on the first of them; and a superposition's own rows: utils/superposeOffered)
+  const superposing = menu ? superposeOffered(store.getState().molecules3d, store.getState().sel3d, menu) : null;
+  const onSuperpose = superposing
+    ? () => {
+        setChemError(null);
+        // (worked out off the page's thread; where one cannot be laid, why not, in one plain sentence)
+        void store.getState().superpose3d(superposing.stays, superposing.ids).then((why) => why && setChemError(why));
+      }
+    : undefined;
+  const superposed = menu ? superpositionOffered(store.getState().molecules3d, store.getState().sel3d, menu) : null;
+  const superposition = superposed
+    ? { pale: superposed.pale, onPale: (pale: boolean) => store.getState().tellApart3d(superposed.id, pale), onSeparate: () => store.getState().separate3d(superposed.id) }
+    : undefined;
+  const superposeRows = { ...(onSuperpose ? { onSuperpose } : {}), ...(superposition ? { superposition } : {}) };
   // (known since not to be one compound - a large one's constitution answered while the menu is open: asked by the menu as each answer lands)
   const joinNotNow = joinIds.length ? () => joinKnownNot(store.getState().molecules3d, joinIds) : undefined;
   const menu3d: MenuMolecule3D | undefined = menuMolecule
@@ -1799,6 +1814,7 @@ function WorkspaceContent({
           : {}),
         // (the molecules selected with it, one compound: joined as one set of conformers)
         ...(onJoinConformers ? { onJoinConformers } : {}),
+        ...superposeRows,
         ...((menuMolecule.frames?.length ?? 0) > 0
           ? {
               overlay: {
@@ -2540,7 +2556,7 @@ function WorkspaceContent({
             beside={exporting.beside}
             known={(ids) => {
               const state = store.getState();
-              const chosen = carriedOf(state).filter((_, i) => ids.includes(state.molecules3d[i].id));
+              const chosen = carriedOf(state, ids);
               return chosen.length ? knownOfMolecules(chosen, style3dOf(store.getState())) : {};
             }}
             skeletons={(ids) => {
@@ -2937,6 +2953,7 @@ function WorkspaceContent({
             return set?.made ? { kept: set.keep !== false, set: (keep: boolean) => store.getState().keepSet(set.id, keep) } : undefined;
           })()}
           onJoinConformers={menu.kind == null ? onJoinConformers : undefined}
+          {...(menu.kind == null ? superposeRows : {})}
           joinKnownNot={joinNotNow}
           onUseAsInput={menu.selection === "here" && selectionAsSet() ? () => {
             const frame = selectionAsSet();

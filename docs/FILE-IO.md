@@ -1738,6 +1738,23 @@ opens: it is converted to the form this build saves as it is read, once.
   as a chair put down by the tool keeps nothing, and *Draw flat* lays
   them out as it lays out any such chair.
 
+  A molecule in 3D that is one of a superposition says so likewise
+  (`superposed`, docs/WORKSPACE.md, *Superposition*), in a workspace and
+  in a record: which superposition, its number in it, its colour, and what
+  it was laid by - the structure it is on, the pairs of atoms and how they
+  were found - or, without that, its rigid move. Its atoms are its file's
+  own, never the moved ones, and where it stands and how it is turned are
+  saved as every molecule's are; no RMSD is saved, being worked out from
+  the pairs. The form stays here too: a file saved before holds none. It
+  is read strictly (`utils/superposedRead`): where one of the structures
+  is missing, or a pair names an atom that is not there, or a turn's
+  length is not 1 (within 0.000001), or structures are laid on each other
+  in a circle, there is no superposition, each molecule stands by itself
+  where the file has it, and the workspace says that a superposition was
+  left out. One structure copied without the others is that molecule by
+  itself, and nothing is said; two or more copied without the one they
+  are laid on are written with their moves in place of the pairs.
+
   A record's aromatic circles (`aromaticRings`, by the ring's atoms, as its
   fills are) are such a field too: a copy or a picture made before a record
   held them is read as it is, without. A circle of a ring the record does
@@ -2471,6 +2488,8 @@ As step 7 was built - decided with the maintainer on 2026-10-06:
   turned and placed as it is seen, its ångströms kept - as a plugin's
   writer is given them (utils/written `writtenAtoms`; *Which molecule*,
   below), not each where its file had it, on top of one another.
+  Superposed structures are written on each other, in every model
+  (docs/WORKSPACE.md, *Superposition*).
 
 As step 7's writer was built - decided with the maintainer on
 2026-10-06:
