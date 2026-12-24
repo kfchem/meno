@@ -260,10 +260,16 @@ describe("the hydrogen of an acid's O-H not listed", () => {
     }
   });
 
-  it.each(LISTED)("an ion whose charge is not written, %s: its two ends as listed, nothing said", (_, on) => {
+  it.each(LISTED)("an ion whose charge is not written, %s: its two ends as listed, nothing said - but an amidinium's with no N-H listed", (_, on) => {
     for (const [one, other] of [["CC(Cl)C(=O)[O-]", "CC(Cl)C([O-])=O"], ["CC[N+](=O)[O-]", "CC[N+]([O-])=O"], ["CCS(=O)(=O)[O-]", "CCS([O-])(=O)=O"], ["COP(=O)([O-])OC", "COP([O-])(=O)OC"], ["CC(N)=[NH2+]", "CC(=[NH2+])N"], ["NC(N)=[NH2+]", "NC(=[NH2+])N"]]) {
       const m = asLong(standing(one), ION_LENGTHS);
       const [a, b] = [m, writtenAs(m, other)].map((x) => hydrogensOn({ ...x, atoms: x.atoms.map(({ charge: _, ...y }) => y) }, on));
+      // (with no hydrogen on an N either, an amidinium may be an amidine: one compound still, its bonds as they are written)
+      if (/^[CN]C\(N\)/.test(one) && !on("N")) {
+        expect(joinedOf(onPage([a, b])).said).toBe("Joined as conformers: atoms of 1 frame put in the first's order.");
+        expect(resultsOf(asConformers(told(onPage([a, b]))), "as-conformers").molecules).toHaveLength(1);
+        continue;
+      }
       expect(joinedOf(onPage([a, b])).said).toBeNull();
       const out = asConformers(told(onPage([a, b])));
       expect(out.said).toBe("1 compound \u00b7 2");
