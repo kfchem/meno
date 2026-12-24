@@ -73,6 +73,11 @@ on a computer with little of it (about 2 GB where there are 8 or fewer):
 1. On a branch, raise the version, the same in `package.json` and
    `src-tauri/Cargo.toml` (the app takes its version from `package.json`),
    and in the two lock files, `package-lock.json` and `src-tauri/Cargo.lock`.
+   Never a version whose last number is 99: that is a Meno made to be
+   tried before a release, from any branch (`0.1.99`), and it does not
+   update itself - it neither looks for a newer Meno nor asks to
+   (`src-tauri/src/update.rs` `made_to_try`). To make one, give the build
+   its version: `npx tauri build --config '{"version":"0.1.99"}'`.
    *Right:* `git diff --stat` shows those four files, and
    `npm run check:tauri` passes.
 2. On the same branch, bring the third-party notices up to date

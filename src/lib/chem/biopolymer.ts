@@ -13,9 +13,16 @@ import type { PdbAtom, PdbHelix, PdbResidue, PdbStrand } from "./pdb";
  * together, are the residue: ATOM, *Details*) - the atoms listed one after
  * another that share them (`sameResidue`); whether a standard residue's
  * ATOM records give it; and whether it is water named as a molecular
- * dynamics program names it (`mdWater`), which its name alone does not say.
+ * dynamics program names it (`mdWater`), which its name alone does not say;
+ * and, of a chain's first or last, what the entry says of its chain beyond
+ * it (./chainEnds): that it has residues before it, or after, that the entry
+ * gives no atoms of (`unseen`), or that the chain begins, or ends, with it
+ * (`tip`). Neither, and it is not known: the entry does not say, or it was
+ * saved before Meno kept it.
  */
-export type BioResidue = { name: string; chain: string; seq: number; iCode: string; standard: boolean; water?: true };
+export type BioResidue = { name: string; chain: string; seq: number; iCode: string; standard: boolean; water?: true; unseen?: Unseen; tip?: Tip };
+export type Unseen = "before" | "after" | "both";
+export type Tip = "first" | "last" | "both";
 
 /** A residue's secondary structure, where a record gives one. */
 export type Structure = "helix" | "strand";
@@ -69,7 +76,11 @@ function between(residues: readonly BioResidue[], at: Map<string, number>, init:
  * nucleic acid's backbone (Introduction, MDLTYP: "C alpha or P atoms").
  */
 export function biopolymerOf(atoms: readonly PdbAtom[], helices: readonly PdbHelix[], strands: readonly PdbStrand[]): Biopolymer | undefined {
-  if (!atoms.some((a) => traceKind(a.name, a.element))) return undefined;
+  return atoms.some((a) => traceKind(a.name, a.element)) ? entryResidues(atoms, helices, strands) : undefined;
+}
+
+/** A model's atoms by name and residue, whether it has a chain to draw or none. */
+export function entryResidues(atoms: readonly PdbAtom[], helices: readonly PdbHelix[] = [], strands: readonly PdbStrand[] = []): Biopolymer {
   const residues: BioResidue[] = [];
   // (each residue by its chain, number and insertion code, as HELIX and SHEET records name it: the first so numbered)
   const at = new Map<string, number>();
@@ -137,6 +148,15 @@ function mdWater(atoms: readonly Pick<PdbAtom, "element">[]): boolean {
 /** Water: by its residue name in the wwPDB's Chemical Component Dictionary (HOH, DOD), as the format's examples write it - or as a dynamics program names it, its atoms water's (`biopolymerOf`). */
 export const isWater = (r: Pick<BioResidue, "name" | "water">) => r.name === "HOH" || r.name === "DOD" || r.water === true;
 
+/** Whether each residue is hydrogens alone: a file may list its hydrogens after all its other atoms, and the atoms listed together are a residue (`sameResidue`) - which atoms these are of, their bonds say, or their residue's name and number. */
+export function hydrogensAlone(bp: Pick<Biopolymer, "residues" | "residueOf">, atoms: readonly { el: string }[]): boolean[] {
+  const alone = bp.residues.map(() => true);
+  atoms.forEach((a, i) => {
+    if (a.el !== "H") alone[bp.residueOf[i]] = false;
+  });
+  return alone;
+}
+
 /** Whether a residue's name is water's, as the dictionary or a dynamics program names it (`isWater`, `MD_WATER`), whatever its atoms. */
 export const namedWater = (resName: string) => resName === "HOH" || resName === "DOD" || MD_WATER.has(resName);
 
@@ -157,7 +177,9 @@ export function readBiopolymer(raw: unknown, n: number): Biopolymer | undefined 
       Number.isInteger(v.seq) &&
       typeof v.iCode === "string" &&
       typeof v.standard === "boolean" &&
-      (v.water === undefined || v.water === true)
+      (v.water === undefined || v.water === true) &&
+      (v.unseen === undefined || v.unseen === "before" || v.unseen === "after" || v.unseen === "both") &&
+      (v.tip === undefined || v.tip === "first" || v.tip === "last" || v.tip === "both")
     );
   };
   if (!residues.every(fine)) return undefined;
@@ -165,7 +187,16 @@ export function readBiopolymer(raw: unknown, n: number): Biopolymer | undefined 
   return {
     names: names as string[],
     residueOf: residueOf as number[],
-    residues: (residues as BioResidue[]).map(({ name, chain, seq, iCode, standard, water }) => ({ name, chain, seq, iCode, standard, ...(water ? { water } : {}) })),
+    residues: (residues as BioResidue[]).map(({ name, chain, seq, iCode, standard, water, unseen, tip }) => ({
+      name,
+      chain,
+      seq,
+      iCode,
+      standard,
+      ...(water ? { water } : {}),
+      ...(unseen ? { unseen } : {}),
+      ...(tip ? { tip } : {}),
+    })),
     structure: structure as (Structure | null)[],
   };
 }
