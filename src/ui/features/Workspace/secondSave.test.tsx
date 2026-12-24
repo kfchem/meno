@@ -18,7 +18,9 @@ import { EditorProvider, storeOf } from "./store";
 import { createWorkspaceDocument } from "./document";
 import { useFileActions, type FileActions } from "./fileActions";
 import { holdJobFilesOf } from "./workflow/keptJobs";
-import { allWritten, namesBeingWritten } from "../../../lib/doc/beingWritten";
+import { allWritten, namesBeingWritten, saveUnderWay } from "../../../lib/doc/beingWritten";
+import { setSaver } from "../../../lib/doc/savers";
+import { leavingOf, type Leave } from "../../views/leaving";
 import { JOB_FILE_MEDIA, menoFileBytes, readMenoFile, type KeptData, type MenoFile } from "../../../lib/doc/menoFile";
 import { sha256Hex } from "../../../lib/binary/sha256";
 import type { Appended } from "../../../lib/io/writeDocument";
@@ -51,7 +53,10 @@ const io = vi.hoisted(() => ({
   packFails: false,
   /** Whether the next write finds a piece set down for it gone. */
   loseStaged: false,
+  /** How the window's closing came out, each time. */
+  left: [] as string[],
 }));
+vi.mock("../../../lib/update", async (real) => ({ ...(await real<object>()), windowLeft: async (how: string) => void io.left.push(how) }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ save: async () => io.picked }));
 vi.mock("@tauri-apps/plugin-fs", () => ({
   exists: async (p: string) => io.disk.has(p),
@@ -193,6 +198,7 @@ afterEach(async () => {
   io.asks.length = 0;
   io.packFails = false;
   io.loseStaged = false;
+  io.left.length = 0;
 });
 
 async function tabOf(doc: ReturnType<typeof createWorkspaceDocument>): Promise<() => FileActions> {
@@ -480,6 +486,54 @@ describe("a workspace saved again and again in one session", () => {
       ROLE = "read";
     }
   });
+
+  it("is not lost as Meno closes where it comes to that question once only what was changed since it began was let go of: Meno stays, and it is written as it is answered", async () => {
+    const { useAppSettings } = await import("../../../lib/settings/appSettings");
+    const was = useAppSettings.getState().calculations;
+    ROLE = "raw";
+    [JOBS, EACH] = [2, 64 * 1024];
+    try {
+      for (const answer of ["all", "no raw", "cancel"] as const) {
+        const { w, files } = await savedThen(() => null);
+        io.sent.length = io.left.length = 0;
+        useAppSettings.setState({ calculations: { ...was, largeWorkspaceMB: 0.01 } });
+        let shown: Leave | null = null;
+        const front: string[] = [];
+        const { closing, question } = leavingOf({
+          tabs: () => ({ tabOrder: ["t"], tabsById: { t: { meta: { id: "t", label: "large.meno", dirty: true }, content: { kind: "workspace", data: {} } } } }) as never,
+          documentOf: () => ({ kind: "workspace", doc: w.doc }),
+          select: (id) => void front.push(id),
+          close: () => undefined,
+          show: (what) => void (shown = what),
+          say: () => undefined,
+        });
+        const unset = setSaver("t", () => files().save());
+        // (the save begun, and an atom drawn as it goes)
+        let saving: Promise<boolean> = Promise.resolve(false);
+        await act(async () => {
+          saving = files().save();
+          for (let i = 0; i < 100 && !saveUnderWay("t")?.writes; i++) await Promise.resolve();
+          w.store.getState().addAtom(3, 0, "C");
+          closing.asked();
+          expect(question(shown!, namesBeingWritten()).message, answer).toMatch(/^What was changed in large\.meno since its save began has not been saved/);
+          question(shown!, namesBeingWritten()).onDiscard();
+        });
+        for (let i = 0; i < 100 && !files().sizeAsked; i++) await act(async () => void (await new Promise((r) => setTimeout(r, 5))));
+        expect(files().sizeAsked, answer).not.toBeNull();
+        expect([io.left, front, shown, io.sent], answer).toEqual([["unsaved"], ["t"], null, []]);
+        await act(async () => void (files().sizeAsked!.answer(answer), await saving));
+        expect([await saving, io.sent.length, io.disk.has(SAVED), w.doc.history().dirty], answer).toEqual(answer === "cancel" ? [false, 0, false, true] : [true, 1, true, answer === "all"]);
+        unset();
+        await mounted.pop()!();
+        io.disk.clear();
+        useAppSettings.setState({ calculations: was });
+      }
+    } finally {
+      ROLE = "read";
+      [JOBS, EACH] = [6, 256 * 1024];
+      useAppSettings.setState({ calculations: was });
+    }
+  }, 20_000);
 
   it("asks how large a save may be before anything is looked for whole or sent: Cancel sets nothing down, and without raw outputs none of them is sent", async () => {
     const { useAppSettings } = await import("../../../lib/settings/appSettings");

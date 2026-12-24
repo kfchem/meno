@@ -1022,7 +1022,9 @@ How these behave:
   once - however many times it was asked for meanwhile - writing the
   workspace as it is when it begins; one that fails does not stop the next.
   Ctrl/Cmd+S held down saves once, as it is pressed. What changes while a
-  save writes is still unsaved after it, as before.
+  save writes is still unsaved after it, as before - but not for what is no
+  change to be saved, a conversation scrolled say, which leaves a saved
+  workspace saved too (`quietlyAmended`, `lib/doc/document.ts`).
 - **Not closed on a file being written** (`lib/doc/closing.ts`,
   `lib/doc/beingWritten.ts`, `ui/views/leaving.ts`, and
   `src-tauri/src/underway.rs`). A large
@@ -1036,8 +1038,11 @@ How these behave:
   exported file as well, from when its bytes are handed over: what the page
   takes to make them is not known as a file being written. While a save asks
   something (*Save it all*?), nothing is being written, and the wait makes way
-  for its question, its tab brought in front; one whose tab is closed with its
-  question standing is taken for cancelled, so that none is left asking.
+  for its question, its tab brought in front - also where what was changed in
+  that tab since the save began was let go of, for the save itself was not.
+  Only a tab let go of whole, its save asking already, takes that question with
+  it. One whose tab is closed with its question standing is taken for
+  cancelled, so that none is left asking.
   - *Cancel* - Escape, a press beside it - keeps Meno open, the save going on.
   - *Leave at once* gives the save up: the file stays as it was, unless it was
     just being put in place, and the changes since are lost, as the words over
@@ -1055,6 +1060,9 @@ How these behave:
     is asked about in its turn, that alone, once nothing is being written; none
     of its jobs is stopped before. What the chemist let go stays let go. So too
     where a tab is saved as it closes, and changed again while that is written.
+    An answer about what was changed since a save began counts once that save is
+    written: one that is not written was not let go of with it. What is no change
+    to be saved (a conversation scrolled) is not asked about.
   - Where all that came of a tab since its save began is how the jobs its file
     names went on - the log shown of one grew, say -, it is not asked about,
     and they are not stopped: the file says that they run, and opened again it
@@ -1065,6 +1073,11 @@ How these behave:
     Large.meno was not saved." One that failed and is then written after all -
     asked for once more, or tried again within the save - keeps nothing: Meno
     closes, as it said.
+  - A save that fails, or comes to ask something, while the closing question
+    stands makes it a question of its own, which names that first -
+    "Large.meno was not saved.", "Large.meno is not saved yet: its save asks
+    something first." - for all that its tab holds would go by now. It comes in
+    anew and takes no press for a moment, as one that comes after an answer.
   - **However Meno goes** (`RunEvent::Exit`; macOS, a quit let go at once), its
     back end sees to what is still being written, for a page that has stopped
     or a computer shutting down asks nothing: each write is given a moment to
