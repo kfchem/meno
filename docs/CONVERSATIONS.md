@@ -1538,7 +1538,9 @@ and takes the model's replies in turn (`conversation/turn`):
   left talking.
 - **The send log** has an entry for each go: what of the page it carried
   - each thing by its id and characters - how many characters in all, and
-  where it went.
+  where it went. The entry is made as the request goes out (`Connection`
+  `send`, its `went`), so one that was stopped or not allowed before that
+  has none.
 
 ### The scripted test model (2026-11-05)
 
@@ -1598,6 +1600,16 @@ and withdrawn in Settings, *Network*; a no sends nothing. The yes is for
 those hosts: a plugin updated to name others is asked of again, by the
 hosts it names now. A worker started before the yes went out nowhere: it
 is started again, now that it may.
+
+**Stopped before it goes.** A request waits for the person's yes and for
+the plugin to start. *Stop* pressed in either wait ends it at once, and it
+never goes out, whatever is answered or started after
+(`conversation/modelConnection`). Its question is taken back, up or waiting
+its turn behind another, unless something else waits for the same answer
+(lib/net `askToConnect`); a plugin that is starting is left to start, for
+the next message, which can be sent at once and goes out as its own. The
+person's words stay in the exchange with *Stopped, as asked.* after them,
+as they do when a reply under way is stopped.
 
 **A turn, sent.** A request goes to the worker as `converse` - Meno's
 words to the model, what has been said, the tools and the plugin's
@@ -1771,7 +1783,12 @@ another instance of its own pipe; as a program connects, the next is
 made before the one it took is handed on, so the pipe is never let go
 of in between. With no code and no pair left, listening stops; the pipe
 is gone as its last instance closes - as Meno ends too - so there is
-nothing to take away as Meno starts. Windows starts no second Meno for
+nothing to take away as Meno starts. A code asked for while the last
+instance is still closing takes that listening up again, with its
+instance, or waits for no more than its closing and makes the pipe anew:
+an old and a new one never wait side by side, where a program could
+connect to the one about to close and be left unanswered. A listening
+that Meno's quitting ended is not taken up again. Windows starts no second Meno for
 one person, except one started to show a structure in an Office
 document; the rule holds for that one too.
 

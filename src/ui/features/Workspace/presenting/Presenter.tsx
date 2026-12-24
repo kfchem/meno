@@ -33,7 +33,7 @@ import { talkOf } from "./printFrames";
 import { columnAgain, openColumnAgain, type ColumnWas } from "./columnAgain";
 import { easeInOut, flightMs, zoomPath, type ZoomPath } from "./zoomPath";
 import { bandsAbout, frameOnScreen, rectBetween, stageOf } from "./stage";
-import { setViewDriven, setViewGoal } from "../components/viewGoal";
+import { besideColumn, setViewDriven, setViewGoal } from "../components/viewGoal";
 import { setPresentingWindow, windowFullScreen } from "../../../presenting";
 import { filmPlaying, playFilm, restartFilm } from "../components/pictureTextures";
 import { style3dOf } from "../style3dOf";
@@ -485,7 +485,8 @@ export default function Presenter() {
       const again = columnAgain(s, r.texts);
       const cover = again ? r.texts.cover : 0;
       const slide = last != null ? talkOf(s.slides)[last] : undefined;
-      setViewGoal(cam, slide ? talkEnd(slide, r.canvas.w, r.canvas.h, cover) : { ...r.before, x: r.before.x - cover / 2 / r.before.zoom });
+      const back = slide ? talkEnd(slide, r.canvas.w, r.canvas.h, cover) : { ...r.before, x: r.before.x - cover / 2 / r.before.zoom };
+      setViewGoal(cam, cover > 0 ? besideColumn(back) : back);
       const from = new Map<number, THREE.Quaternion>();
       for (const m of s.molecules3d) {
         const now = s.turns3d[m.id];

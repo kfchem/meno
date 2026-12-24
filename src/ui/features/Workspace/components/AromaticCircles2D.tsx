@@ -115,7 +115,9 @@ export default function AromaticCircles2D() {
   }, [hoverCenter]);
   useEffect(() => {
     hoverStartRef.current = hoverStart;
-  }, [hoverStart]);
+    // (a frame as a ring is come to and as it is left: the canvas draws on demand, and the frames of the preview's coming and going follow from it)
+    invalidate();
+  }, [hoverStart, invalidate]);
 
   // The drawing changing under a pointer that has not moved (an undo or
   // redo, a ring taken away or moved): the ring it rests on is looked for
@@ -188,6 +190,8 @@ export default function AromaticCircles2D() {
     };
     const onLeave = () => {
       pointerAt.current = null;
+      setHoverCenter(null);
+      setHoverStart(null);
     };
     el.addEventListener("pointerleave", onLeave);
     const onClick = (e: MouseEvent) => {
@@ -201,7 +205,8 @@ export default function AromaticCircles2D() {
       }
     };
     const onPointerDownCapture = (e: PointerEvent) => {
-      if (circleAt(e) && dwelt()) {
+      // (the right button's opens the menu or moves the view, here as elsewhere)
+      if (e.button === 0 && circleAt(e) && dwelt()) {
         pendingToggleRef.current = true; // mark for click to handle once
         e.stopPropagation();
         e.preventDefault();

@@ -604,12 +604,10 @@ Each point is resolved by the plan below (see *Every point resolved*).
       (TEMPO's `[O]`, `[CH3]`), two a triplet (`[CH2]`), as a MOL file's
       RAD gives them; more, none (`[C]`). The plugin that reads SMILES
       draws one only where Meno's engine cannot lay it out - or where
-      its drawing would leave out what the text gives, as a sulfinate
-      ester's S or a ring sulfoxide's, whose configuration the engine
-      does not yet draw - and that plugin is at hand already,
-      said "Drawn as it came"; nothing is set up or asked for it, and
-      with none "It could not be laid out." stands where the drawing
-      would be: never a drawing short of its text, unsaid. It reads
+      its drawing would leave out what the text gives - and that plugin
+      is at hand already, said "Drawn as it came"; nothing is set up or
+      asked for it, and with none "It could not be laid out." stands where
+      the drawing would be: never a drawing short of its text, unsaid. It reads
       OpenSMILES whole:
       - the organic subset, each atom's H by the specification's rule;
         atoms in brackets with isotope, H, charge (-15 to +15) and class;
@@ -1025,6 +1023,15 @@ How these behave:
   workspace as it is when it begins; one that fails does not stop the next.
   Ctrl/Cmd+S held down saves once, as it is pressed. What changes while a
   save writes is still unsaved after it, as before.
+- **A tab says that it is being saved** (`lib/doc/saving.ts`, `Tabs.tsx`): the
+  word "Saving…" between its name and its ×, in the tab's grey, easing in and
+  out with its room, and on the tab's tip. Said from 0.4 s after the save
+  begins, so that a save of a moment shows nothing, and for 0.4 s at least,
+  so that it does not flicker. It is each tab's own, and gone however the save
+  ends: written, failed, refused. While the chemist is asked - where to save,
+  or whether a large workspace is to be saved whole - nothing is being
+  written, and it is not said. A tab narrower than 112 px, in a full bar,
+  keeps its name and says it on its tip alone.
 - **One file, one tab** (2026-10-21; `true_path`, `src-tauri/src/truepath.rs`,
   and `lib/io/truePath.ts`). A workspace is known by its file's one true
   path: the path the file system itself has for it - every link followed,
@@ -1170,6 +1177,19 @@ As this part of step 5 was built (#155, from main beside step 3):
     no records: what a set holds off the page is not written there, and
     Export says so ("N structures this set holds off the page were not
     written; export the set as SD to write them all").
+  - **An SD file of a PDF's compounds** (docs/PDF.md, *A PDF's compounds
+    as a set*) - rows chosen in their table, in the table's order, or
+    their set selected - has a record for each, as drawn, titled with the
+    numbers the PDF gives it ("1, 1'"), and where it gives none, with that
+    and the page ("no number, p. 3"): never a number Meno counts. Its data
+    items, before those of its record: `Number`, its numbers, none where
+    it has none; `Pages`, the pages that draw it ("3, 7"), a line for each
+    PDF; `PDF`, those PDFs' names in the same order, where any of them is
+    on the page; and `To check`, why it is still to check, only where it
+    is. A property of such a compound's under one of these four names is
+    written with "(property)" after it, as for Meno's other items; of any
+    other structure they are plain names, written as they are. A family's
+    generic drawing is written as drawn, its R group an atom named `R`.
   - **SVG** takes no options yet. Whatever a document gives it as text -
     labels, words, a typeface's name, a colour - is escaped, in elements
     and in attributes alike, and a character outside the range XML takes
@@ -1852,8 +1872,11 @@ so a workspace file double-clicked opens in Meno, with an icon of its own.
     (`NSWorkspace setDefaultApplicationAtURL:toOpenContentType:
     completionHandler:`, macOS 12; "If a change requires user consent, the
     system asks the user for consent", Apple's page for it). The app it
-    replaced is kept by name and path (`files.before` in the settings), and
-    offered back: *Use Some Viewer again*. Where that app is no longer
+    replaced is kept by name and path (`files.before` in the settings) as
+    the button is pressed, before the system answers - Meno may be closed
+    while its question waits - and offered back: *Use Some Viewer again*.
+    Until the answer the format's row says *Waiting for the system*. Where
+    that app is no longer
     there (moved to the Trash since), its record goes and the page says so;
     the format still opens with Meno. The call came with macOS 12; before
     it, the page says to choose in the Finder instead (Get Info, Open

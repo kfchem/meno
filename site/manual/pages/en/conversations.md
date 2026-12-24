@@ -65,7 +65,7 @@ The tab of a conversation's frame says where what lies inside may go:
 
 The first time you ask, Meno asks before anything goes: *Send this conversation to* the plugin's hosts, *for* the plugin, and what goes there. *Not now* sends nothing; *Allow* lets it go. Settings, *Network*, lists what you allowed, with *Withdraw* ([Settings](settings#network)).
 
-In the column, the fold under the field counts the requests sent, and lists each one: when, how many characters, and where to. What was sent cannot be recalled: a thing moved out of the frame is not sent again, but what went is gone.
+In the column, the fold under the field counts the requests sent, and lists each one: when, how many characters, and where to. *Stop* pressed before a request goes, while the plugin is still starting, say, sends nothing, and nothing is listed for it. What was sent cannot be recalled: a thing moved out of the frame is not sent again, but what went is gone.
 
 ## The plugin and its key {#key}
 

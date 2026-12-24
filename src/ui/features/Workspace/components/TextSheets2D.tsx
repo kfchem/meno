@@ -15,7 +15,7 @@
 import { longPressMs } from "../longPress";
 import * as THREE from "three";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Text } from "@react-three/drei";
+import Text from "./PageText";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEditor, useEditorStore } from "../store";
 import type { WorkspaceText } from "../store/types";
