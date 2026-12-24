@@ -2,8 +2,10 @@ import { appearedNow } from "../../utils/appear";
 import type { StoreApi } from "zustand";
 import { setsOnPage } from "../../workflow/onPage";
 import type { DocumentStore } from "../../../../../lib/doc";
+import { gestureStep } from "../../../../../lib/doc/document";
 import * as ops from "../../document";
 import type { WorkspaceDocument } from "../../document";
+import type { ChainsChange } from "../../../../../lib/chem/biopolymer";
 import type { EditorState, Growing3D, Grown3D, Look3D, Model, Molecule3D, Rising3D, Turn3D } from "../types";
 import { chosenPath, lookOf, reachOf, solidOf, bondsAt, reachOverFrames, withGrowth, withLooks } from "../../utils/molecule3d";
 import { editedCopy, isResult, movingAtoms, placesOf, stereoAfter, withValue } from "../../utils/edit3d";
@@ -166,14 +168,12 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
         return { ...prev, overlayByShare3d: on ? { ...rest, [id]: true as const } : rest };
       }),
     drawFormula3d: (id: number, model: Model, link: (number | null)[]) => {
-      // (the drawing's atoms are numbered on from here, in their order)
       const start = doc.getState().nextId;
-      const newId = new Map(model.atoms.map((a, k) => [a.id, start + k]));
-      const drawnFrom = link.map((a) => (a == null ? null : (newId.get(a) ?? null)));
       // (come into view, as every structure put down does - marked first, in the same render: utils/appear)
       set((prev) => ({ ...prev, appeared: appearedNow(prev.appeared, start, model.atoms.length, performance.now()) }));
       doc.edit("draw as formula", (d) => {
-        const drawn = ops.appendModel(d, model);
+        const { doc: drawn, to } = ops.modelAppended(d, model);
+        const drawnFrom = link.map((a) => (a == null ? null : (to.atoms.get(a) ?? null)));
         return ops.linkMolecule3d(drawn, id, drawnFrom, signatureOf(drawn.model, drawnFrom.filter((a): a is number => a != null)));
       });
     },
@@ -293,7 +293,7 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       const places = moves.map(({ id, at }) => ({ id, at }));
       // (one step however long the hand pauses in it: the turns go with the
       // whole step, and with nothing less)
-      const meta = { coalesceKey: gesture, coalesceWithinMs: Infinity };
+      const meta = gestureStep(gesture);
       if (drawing?.length || marks)
         whileMoving(() => doc.edit("turn selection", (d) => ops.placeMarks(ops.placeAtoms(d, drawing ?? []), { ...marks, molecules3d: places }), meta));
       else doc.edit("turn molecules", (d) => ops.moveMolecules3d(d, places), meta);
@@ -329,13 +329,13 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       noteFrames(doc, before, doc.getState(), framesBefore, framesAfter);
     },
     moveMolecule3d: (id: number, at: { x: number; y: number }, gesture?: string) => {
-      doc.edit("move molecule", (d) => ops.moveMolecule3d(d, id, at), gesture ? { coalesceKey: gesture } : undefined);
+      doc.edit("move molecule", (d) => ops.moveMolecule3d(d, id, at), gesture ? gestureStep(gesture) : undefined);
     },
     moveMolecules3d: (moves: { id: number; at: { x: number; y: number; z?: number } }[], gesture?: string) => {
       doc.edit(
         moves.length > 1 ? "move molecules" : "move molecule",
         (d) => ops.moveMolecules3d(d, moves),
-        gesture ? { coalesceKey: gesture } : undefined,
+        gesture ? gestureStep(gesture) : undefined,
       );
     },
     removeMolecule3d: (id: number) => {
@@ -369,6 +369,21 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
         "change magnification",
         (d) => fitResultSets(ops.setMagnified3d(d, ids, k), (m, turn) => reachOverFrames({ ...m, id: 0 }, style, turn), (id) => turns3d[id], new Set(ids)),
         gesture ? { coalesceKey: `magnify:${gesture}` } : undefined,
+      );
+    },
+    setChainsDrawn: (ids: number[], change: ChainsChange) => {
+      // (a result set they no longer fit laid out again, its frame widened: the same step to undo)
+      const style = style3dOf(get());
+      const { turns3d } = get();
+      const on = "ribbon" in change ? change.ribbon : change.atoms !== false && change.atoms !== "hidden";
+      const what = "ribbon" in change ? "ribbon" : change.atoms === "near" ? "atoms near what is bound" : "atoms";
+      doc.edit(`${on ? "show" : "hide"} ${what}`, (d) =>
+        fitResultSets(
+          ops.setChainsDrawn(d, ids, change, (look) => style[look].biopolymers === "ribbons"),
+          (m, turn) => reachOverFrames({ ...m, id: 0 }, style, turn),
+          (id) => turns3d[id],
+          new Set(ids),
+        ),
       );
     },
     learnMolecule3d: (id: number, change: (m: Molecule3D) => Molecule3D) => {
@@ -536,7 +551,7 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       const stereo = stereoAfter({ ...m, bonds }, before, after);
       const kind = kindOf(x.atoms);
       const label = `set ${kind === "torsion" ? "torsion angle" : kind}`;
-      const meta = gesture ? { coalesceKey: gesture } : undefined;
+      const meta = gesture ? gestureStep(gesture) : undefined;
       if (!isResult(m)) {
         doc.edit(label, (d) => ops.setPlaces3d(d, id, frame, after, stereo), meta);
         return id;

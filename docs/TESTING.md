@@ -167,4 +167,14 @@ wrong way: everything done again (`utils/byStructure.test.ts`,
 stroke (`utils/stroke.test.ts`), each note tried against every bond
 (`lib/chem/groupLabelClear.test.ts`), the bonds gone over again for each
 structure found (`chem/cleanUp.test.ts`). A bound is set between the two
-counts, well clear of each.
+counts, well clear of each. What `stepsOf` does not see - an engine's own
+`sort`, a loop over a typed array - the test counts itself, on what it hands
+the code (`utils/backToFront.test.ts`, `lib/plugins/accepts.test.ts`). What
+is kept between calls is counted at the first call: the second counts
+nothing done again.
+
+A time the app itself keeps - how long a structure takes to come into view
+or to leave, the seconds a look-up has gone on - is tested on the test's own
+clock, which stands still but where the test moves it
+(`leaveOnRemoval.test.ts`): on the real one, a runner that stalls between
+two lines uses the time up.

@@ -12,7 +12,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { useThree } from "@react-three/fiber";
 import { useEditor } from "../store";
 import { bondPtOf } from "../restyle";
-import { setViewGoal, setViewRelaid, viewGoalOf } from "./viewGoal";
+import { scaleViewHeld, setViewGoal, setViewRelaid, viewGoalOf } from "./viewGoal";
 
 export function FollowStyle() {
   const style = useEditor((s) => s.docStyle);
@@ -37,7 +37,9 @@ export function FollowStyle() {
     cam.zoom /= k;
     cam.updateProjectionMatrix();
     const goal = viewGoalOf(cam);
-    if (goal) setViewGoal(cam, { zoom: goal.zoom / k, x: goal.x * k, y: goal.y * k });
+    if (goal) setViewGoal(cam, { ...goal, zoom: goal.zoom / k, x: goal.x * k, y: goal.y * k });
+    // (and where it goes back to, the style's own panel shut again)
+    scaleViewHeld(cam, k);
     // (PanZoom2D takes the view up from here, not from where it had it)
     setViewRelaid(cam);
     invalidate();

@@ -1,8 +1,7 @@
 /**
  * Steps on structures drawn: a plugin's at once in its worker - *Descriptors*,
  * Sketchkit's (docs/PLUGINS.md, *Steps on structures drawn*) - *Check structures*,
- * Meno's on the facts the plugin that does the checks gives
- * (workflow/checkStructures), and *Stereoisomers*, Meno's on what the plugin
+ * Meno's own reading of each, with no plugin (workflow/checkStructures), and *Stereoisomers*, Meno's on what the plugin
  * that finds stereoisomers perceives and makes, one at a time
  * (workflow/stereoisomers, its answers scripted here): each
  * structure given as its MOL blocks; what is said of each taken in, in their
@@ -29,10 +28,6 @@ vi.mock("../../../../lib/calc/workers", async (actual) => ({
   }),
 }));
 
-/** What the plugin that does the checks makes of each structure, by the test: by default, one carbon with nothing wrong. */
-let facts: (structures: { molblocks: string[] }[]) => unknown[] = (structures) => structures.map(() => FINE);
-const FINE = { read: true, atoms: [{ el: "C", z: 6, charge: 0, valence: 4, most: 4, radicals: 0, part: 0 }] };
-
 /** What Meno's *Stereoisomers* was asked of each structure - its blocks, the step's options, the toolkit - and what it says, by the test (`answer`'s, in turn). */
 const stereoAsked: { molblocks: readonly string[]; options: Record<string, unknown>; program: string }[] = [];
 vi.mock("../workflow/stereoisomers", async (actual) => ({
@@ -47,13 +42,7 @@ vi.mock("../../../../lib/roles/worker", async (actual) => ({
   ...(await actual<typeof import("../../../../lib/roles/worker")>()),
   rolePlugin: () => ({ id: "sketchkit", name: "Sketchkit", version: "0.3.0", uses: [{ name: "Sketchkit", version: "1" }] }),
   chemAtHand: async () => true,
-  chemWorker: async () => ({
-    request: async (op: string, args: { structures: { molblocks: string[] }[] }, ms?: number) => {
-      if (op !== "structure_facts") throw new Error(`no ${op} here`);
-      asked.push({ step: "check-structures", entries: args.structures, options: {}, holds: "structures", ms });
-      return { structures: facts(args.structures) };
-    },
-  }),
+  chemWorker: async () => ({}),
 }));
 
 /** A drawing made of a block, as Meno's engine lays one out: here, the block's name as its one carbon's label, two atoms apart - one called "undrawable", none. */
@@ -114,7 +103,7 @@ async function ran(kind: "stereoisomers" | "check-structures" | "descriptors", r
       sets: d.sets!.map((b) => (b.id === set ? { ...b, members: b.members!.map((m, i) => ("structure" in m && records[i] ? { ...m, record: records[i] } : m)) } : b)),
     }));
   }
-  // (Check structures and Stereoisomers Meno's, on the plugins' facts; Descriptors Sketchkit's)
+  // (Check structures and Stereoisomers Meno's; Descriptors Sketchkit's)
   stereoAsked.length = 0;
   const step = st().addStep(kind, kind === "descriptors" ? "sketchkit" : "meno", 0, 0);
   // (one put down otherwise than on the canvas - a template's: no options of its own)
@@ -139,7 +128,6 @@ describe("a step that makes structures hands their drawing the configurations it
   beforeEach(() => {
     asked.length = 0;
     madeAsked.length = 0;
-    facts = (structures) => structures.map(() => FINE);
   });
   it("Stereoisomers: each made one drawn from its own configuration", async () => {
     const first = { centres: [{ atom: 1, neighbours: [0, 2, 4], sense: -1 }], doubles: [] };

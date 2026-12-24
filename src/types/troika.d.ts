@@ -1,7 +1,7 @@
 // The part of troika-three-text Meno uses directly; drei, which draws the
 // text, brings the rest. The package has no types of its own.
 declare module "troika-three-text" {
-  import type { Material, Mesh } from "three";
+  import type { Material, Mesh, Texture } from "three";
   /** A text, its letters set off the page's thread (`sync`) and drawn as one mesh. */
   export class Text extends Mesh {
     text: string;
@@ -18,6 +18,8 @@ declare module "troika-three-text" {
     material: Material;
     sync(callback?: () => void): void;
     dispose(): void;
+    /** Its letters as they are set, and the sheet they are drawn from: none, before they are. */
+    readonly textRenderInfo: { sdfTexture: Texture } | null;
     _needsSync?: boolean;
     _isSyncing?: boolean;
   }

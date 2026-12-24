@@ -35,11 +35,13 @@ Click the field at the foot of the card and type your question.
 
 Where you let it propose changes, an answer may put structures, arrows, pluses and texts inside the frame, add a workflow's steps, wire a set to a step or take a wire away, move or delete steps and sets, put down a procedure you saved, and set a step's options. Nothing is put outside the frame.
 
+A structure it moves out of a set's frame leaves the set, and one it moves into a set's frame joins it, as when you drag it ([Workflows](workflows#sets)). The card says so, and says too where a set is left empty though a step runs on it.
+
 A procedure it puts down is one you saved with *Save as procedure…*, by its name, put down wired as from *Calculations*. A setting a step leaves to you - a *Filter*'s *Conditions*, a program's keywords, atoms picked, a switch - is left at its default, and its line in the column, opened, says *Left for you to set*. It deletes no step that is running and no set that holds its own molecules: those are yours to delete.
 
 It may also rewrite a structure in the frame in one step: swap a group, add a ring, invert a centre. The structure stays where it is: each atom it keeps stays in its place, and a wedge stays as drawn wherever its centre keeps its configuration. What it changed is highlighted until you choose *Keep* or *Discard*.
 
-It may also tidy structures in the frame as *Clean up this structure* does, with the options of *Clean up with options* - *Labels* set to *Drawn out*, for example - or only part of one, as *Clean up this part* does ([Tidying a drawing](drawing#clean-up)). Each is drawn just as those menu items draw it. An option is taken only where the menu offers it: for a structure tidied whole, and *Chairs* only for one with a sugar ring. A structure it cannot tidy is left as drawn, and the answer says why. What it tidied is highlighted until you choose *Keep* or *Discard*.
+It may also tidy structures in the frame as *Clean up this structure* does, with the options of *Clean up with options* - *Labels* set to *Drawn out*, for example - or only part of one, as *Clean up this part* does ([Tidying a drawing](drawing#clean-up)). Each is drawn just as those menu items draw it. An option is taken only where the menu offers it: for a structure tidied whole, and *Chairs* only for one with a sugar ring. A structure it cannot tidy is left as drawn, and the answer says why; a label it cannot draw out stays written, and the answer says which. What it tidied is highlighted until you choose *Keep* or *Discard*.
 
 It may also add a group or a ring at one atom or bond in the frame, as the field that opens when you press Space twice adds one typed there: a label such as Ph or OMe, an element's symbol, a SMILES with one `*` where the group is attached, or a ring's size from 3 to 20. On an atom, the group is joined by a new bond; on a bond, only a ring, fused on it, on the side its neighbouring bonds crowd less. The same text on the same atom or bond draws what you would draw by typing it, and where the field would refuse it, it is refused in the same words. What it added is highlighted until you choose *Keep* or *Discard*.
 
@@ -65,7 +67,7 @@ The tab of a conversation's frame says where what lies inside may go:
 
 The first time you ask, Meno asks before anything goes: *Send this conversation to* the plugin's hosts, *for* the plugin, and what goes there. *Not now* sends nothing; *Allow* lets it go. Settings, *Network*, lists what you allowed, with *Withdraw* ([Settings](settings#network)).
 
-In the column, the fold under the field counts the requests sent, and lists each one: when, how many characters, and where to. What was sent cannot be recalled: a thing moved out of the frame is not sent again, but what went is gone.
+In the column, the fold under the field counts the requests sent, and lists each one: when, how many characters, and where to. *Stop* pressed before a request goes, while the plugin is still starting, say, sends nothing, and nothing is listed for it. What was sent cannot be recalled: a thing moved out of the frame is not sent again, but what went is gone.
 
 ## The plugin and its key {#key}
 

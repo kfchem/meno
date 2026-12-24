@@ -9,6 +9,10 @@ import { NO_SUCH } from "./tools";
 import { inkBox, NO_ROOM } from "./change";
 import { styleOf } from "../../../../lib/chem/style";
 import { arrowEnds } from "../../../../lib/chem/reactionScheme";
+import { pdfBounds } from "../../../../lib/pdf/layout";
+import { sheetRoom } from "../utils/textSheets";
+import { captionBox } from "../utils/extent";
+import { editorLayoutOptions } from "../layoutOptions";
 
 /** What a frame gives its card to the right of what it sees: the card and the room it keeps from the edge. */
 const CARD_ROOM = pagePx(CARD.w) + pagePx(CARD.pad);
@@ -194,6 +198,68 @@ describe("a turn of a conversation", () => {
     expect(doc.getState().conversations![0]).toMatchObject({ x0: -5, y0: -5, x1: 6 + CARD_ROOM, y1: 5 });
   });
 
+  it("puts nothing on a PDF: a structure, an arrow, a plus, a text, words anywhere, near a place, over an arrow or under a structure", async () => {
+    const { turn, doc, said } = page(true);
+    // (pages of 7.5 by 15: one after the methanol, the scheme's next place; one over the place over the arrow; one under the ethane; one in
+    //  the frame's lower left, where room is looked for first)
+    const pdf = (id: number, x: number, y: number) => ({ id, name: "made-up.pdf", sha256: String(id).repeat(64), pages: [[60, 120]] as [number, number][], x, y, page: 0 });
+    doc.edit("wide", (d) => updateConversation(d, 1, { frame: { x0: -60, y0: -10, x1: 60 + CARD_ROOM, y1: 50 } }));
+    doc.edit("pdfs", (d) => ({
+      ...d,
+      pdfs: [pdf(1, 7, 0), pdf(2, -20, 38), pdf(3, -40, 20), pdf(4, -55, -2)],
+      arrows: [{ id: 25, x: -20, y: 30, angle: 0, length: 4 }],
+      model: { atoms: [...d.model.atoms, { id: 26, el: "C", x: -41, y: 28.5, r: 0.3 }, { id: 27, el: "C", x: -39.5, y: 28.5, r: 0.3 }], bonds: [...d.model.bonds, { id: 28, a: 26, b: 27, order: 1 as const }] },
+    }));
+    const was = doc.getState();
+    const puts = [
+      { what: "words", text: "crude" },
+      { what: "text", text: "Notes" },
+      { what: "structure", smiles: "CCO" },
+      { what: "arrow" },
+      { what: "plus" },
+      { what: "words", text: "a", at: { x: 7, y: 0 } },
+      { what: "words", text: "heat", over: "arrow:25" },
+      { what: "words", text: "ethane", of: "structure:26" },
+    ];
+    await turn("Put them.", [{ text: "", calls: puts.map((args) => ({ tool: "put", args })) }, { text: "." }]).done;
+    const answers = said().filter((x) => x.by === "tool");
+    expect(answers.map((a) => a.ok)).toEqual([true, true, true, true, true, true, false, false]);
+    expect(answers[6].answer).toMatch(/^There is no room by that arrow for those words/);
+    expect(answers[7].answer).toBe(NO_ROOM);
+    const d = doc.getState();
+    const clear = (b: { x0: number; y0: number; x1: number; y1: number }) => d.pdfs!.map(pdfBounds).every((p) => b.x1 < p.x0 || b.x0 > p.x1 || b.y1 < p.y0 || b.y0 > p.y1);
+    const at = (p: { x: number; y: number }, w = 0, h = 0) => ({ x0: p.x - w / 2, y0: p.y - h / 2, x1: p.x + w / 2, y1: p.y + h / 2 });
+    const added = d.model.atoms.filter((a) => !was.model.atoms.some((b) => b.id === a.id));
+    expect(added).toHaveLength(3);
+    for (const a of added) expect(clear(at(a)), `atom ${a.id}`).toBe(true);
+    const arrow = d.arrows.find((a) => a.id !== 25)!;
+    expect(clear(at(arrow, arrow.length, 0))).toBe(true);
+    expect(clear(at(d.pluses[0]))).toBe(true);
+    expect(clear(sheetRoom(d.texts![0])!)).toBe(true);
+    expect(d.captions).toHaveLength(2);
+    const opts = editorLayoutOptions(styleOf(d.style));
+    for (const c of d.captions!) expect(clear(captionBox(c, opts)), c.text).toBe(true);
+  });
+
+  it("puts words given a place well inside a PDF's page beside the page, as near as they go; and a long text where it was planned, clear of the PDF", async () => {
+    const { turn, doc, said } = page(true);
+    // (a page of 80 by 40, the words in its middle: 20 to its foot and its top, 40 to its sides)
+    doc.edit("wide", (d) => updateConversation(d, 1, { frame: { x0: -60, y0: -60, x1: 100 + CARD_ROOM, y1: 100 } }));
+    doc.edit("pdf", (d) => ({ ...d, pdfs: [{ id: 1, name: "made-up.pdf", sha256: "1".repeat(64), pages: [[640, 320]] as [number, number][], x: 0, y: -30, page: 0 }] }));
+    const long = Array.from({ length: 45 }, (_, i) => `Line ${i + 1}`).join("\n");
+    await turn("Put them.", [{ text: "", calls: [{ tool: "put", args: { what: "words", text: "a", at: { x: 0, y: -32 } } }, { tool: "put", args: { what: "text", text: long } }] }, { text: "." }]).done;
+    expect(said().filter((x) => x.by === "tool").map((x) => x.ok)).toEqual([true, true]);
+    const d = doc.getState();
+    const words = captionBox(d.captions![0], editorLayoutOptions(styleOf(d.style)));
+    // (its foot is nearer than its top: just under it, straight down)
+    expect(d.captions![0].x).toBeCloseTo(0, 6);
+    expect(words.y1).toBeLessThan(-50);
+    expect(words.y1).toBeGreaterThan(-51);
+    const text = sheetRoom(d.texts![0])!;
+    expect(text.y0 > -10 || text.x0 > 40 || text.x1 < -40).toBe(true);
+    // (and the methanol, at 0 to 1.5 by 0, is not under it)
+    expect(text.x1 < 0 || text.x0 > 1.5 || text.y0 > 0 || text.y1 < 0).toBe(true);
+  });
 
   it("does not send again what a tool gave once it lies outside the frame - the person's rows keep it", async () => {
     const { turn, doc, store, said } = page();

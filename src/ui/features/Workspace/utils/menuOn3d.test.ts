@@ -3,7 +3,7 @@ import { addMolecule3d, createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { partOf } from "./completeness";
 import { chosenPath } from "./molecule3d";
-import { completedFrom, menuOn3d, wholeOn3d } from "./menuOn3d";
+import { atomsSelected, completedFrom, menuOn3d, wholeOn3d } from "./menuOn3d";
 import { menuScope, partsScope } from "./menuScope";
 
 // A right-click on a molecule in 3D, as the page makes it: in 3D the thing under the pointer is the atom or the bond
@@ -218,5 +218,30 @@ describe("what a molecule's menu completes: its bond orders, its hydrogens", () 
     const { completes } = entry({ ...butane, at: { x: 0, y: 0 } });
     expect(completes({ atom: 1 })).toEqual({ atom: 1, part: null });
     expect(completes(null).part).toEqual([0, 1, 2, 3]);
+  });
+
+  it.each<[string, string[], [number, number][]]>([
+    // (the iron bonded to all ten carbons, as a file of coordinates gives it)
+    ["ferrocene", ["Fe", ...Array<string>(10).fill("C"), ...Array<string>(10).fill("H")], Array.from({ length: 10 }, (_, k) => [[0, k + 1], [k + 1, k < 5 ? ((k + 1) % 5) + 1 : ((k - 4) % 5) + 6], [k + 1, k + 11]] as [number, number][]).flat()],
+    ["cisplatin", ["Pt", "Cl", "Cl", "N", "N", ...Array<string>(6).fill("H")], [[0, 1], [0, 2], [0, 3], [0, 4], [3, 5], [3, 6], [3, 7], [4, 8], [4, 9], [4, 10]]],
+    ["a zinc ion alone", ["Zn"], []],
+  ])("on the metal of %s from a file that is no PDB entry: what any other atom of it gives", (_name, els, pairs) => {
+    const atoms = els.map((el, i) => ({ el, x: 1.5 * i, y: 0, z: 0, ...(els.length === 1 ? { charge: 2 } : {}) }));
+    const { st, id, completes } = entry({ atoms, bonds: pairs.map(([a1, a2]) => ({ a1, a2, order: 1 })), bondOrders: "unknown", at: { x: 0, y: 0 } });
+    const all = atoms.map((_, i) => i);
+    for (const atom of all) expect(completes({ atom })).toEqual({ atom, part: null });
+    pairs.forEach(([a1], bond) => expect(completes({ bond })).toEqual({ atom: a1, part: null }));
+    // (on its own menu, it selected whole: all of it, from the metal as from the rest)
+    st().selectAlone("molecule3d", id);
+    for (const atom of all) expect(completes({ atom })).toEqual({ atom, part: all });
+  });
+});
+
+describe("the atoms the menu of what is selected in a molecule acts on", () => {
+  it("are those selected and those its bonds selected join - none of another molecule's", () => {
+    const m = { ...butane, id: 1, at: { x: 0, y: 0 } };
+    expect(atomsSelected(m, { id: 1, atoms: [0], bonds: [1] })).toEqual([0, 1, 2]);
+    expect(atomsSelected(m, { id: 2, atoms: [0], bonds: [] })).toEqual([]);
+    expect(atomsSelected(m, null)).toEqual([]);
   });
 });

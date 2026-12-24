@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { registerKinds } from "../../lib/io/kinds";
 import { MANIFESTS } from "../../lib/plugins/known";
 import { checkedStructures, readStructures } from "./structures";
+import { stepsOf } from "../../testing/steps";
 import sampleSdf from "../../samples/cholesterol.sdf?raw";
 import sampleRxn from "../../samples/esterification.rxn?raw";
 import samplePdb from "../../samples/cholesterol.pdb?raw";
@@ -211,6 +212,19 @@ describe("a PDB file, as Meno's own reader gives it", () => {
     expect(m.bonds.map((b) => [b.a1, b.a2])).toEqual([[0, 1], [0, 3], [1, 2]]);
   });
 
+  it("bonds water by distance to nothing but a metal and its own hydrogens, and no two atoms of different alternate locations; a CONECT record's bond stays", () => {
+    // (columns 17 the alternate location, 18-20 the residue's name, 23-26 its number)
+    const as = (line: string, alt: string, name: string, seq: number) => `${line.slice(0, 16)}${alt}${name.padStart(3)} A${String(seq).padStart(4)}${line.slice(26)}`;
+    const bonds = (...lines: string[]) => readStructures("pdb", "x.pdb", lines.join("\n")).molecules3d![0].bonds.map((b) => [b.a1, b.a2]);
+    const [c, o] = [as(het(1, "C", 0, 0, 0), " ", "LIG", 1), as(het(2, "O", 1.4, 0, 0), " ", "HOH", 2)];
+    expect(bonds(c, o)).toEqual([]);
+    expect(bonds(c, o, conect(1, 2))).toEqual([[0, 1]]);
+    expect(bonds(as(het(1, "O", 0, 0, 0), " ", "HOH", 1), as(het(2, "H", 0.96, 0, 0), " ", "HOH", 1))).toEqual([[0, 1]]);
+    expect(bonds(as(het(1, "ZN", 0, 0, 0), " ", " ZN", 1), as(het(2, "O", 1.95, 0, 0), " ", "HOH", 2))).toEqual([[0, 1]]);
+    const two = (a: string, b: string) => bonds(as(het(1, "C", 0, 0, 0), a, "LIG", 1), as(het(2, "C", 1.5, 0, 0), b, "LIG", 2));
+    expect([two("A", "B"), two("A", "A"), two(" ", "B")]).toEqual([[], [[0, 1]], [[0, 1]]]);
+  });
+
   it("takes no CONECT record's bond to a serial number two atoms carry, as a file past the format's 99,999 atoms numbers them over again; their bonds are by distance", () => {
     const text = [
       // (three carbons numbered 1 to 3: by distance, the first bonded to the second, the second to the third)
@@ -372,10 +386,15 @@ describe("a file with no coordinates, damaged (reader fuzzing, 2026-10-13)", () 
   it("is not laid out where the reader marks a record cut short - its atoms made up for lines it lacks", async () => {
     const { laidOutWhereUnplaced } = await import("./unplaced");
     // (999 atoms said, one given: 998 made-up carbons at the origin, laid out in seconds)
-    const cut = { atoms: Array.from({ length: 999 }, () => ({ el: "C", x: 0, y: 0, z: 0 })), bonds: [], ct: { cut: true } } as never;
-    const t = performance.now();
-    expect(laidOutWhereUnplaced([cut])[0]).toBe(cut);
-    expect(performance.now() - t).toBeLessThan(200);
+    const of = (n: number, ct: object) => ({ atoms: Array.from({ length: n }, () => ({ el: "C", x: 0, y: 0, z: 0 })), bonds: [], ct }) as never;
+    const cut = of(999, { cut: true });
+    // (nor laid out and then left aside - its work counted, not timed, the first time it is asked, as a layout made is kept: three steps
+    //  an atom, to see that none has a place; one not cut short is laid out, at a hundred thousand steps for twenty atoms)
+    let read: unknown[] = [];
+    const steps = stepsOf(() => (read = laidOutWhereUnplaced([cut])));
+    expect(read[0]).toBe(cut);
+    expect(steps).toBeLessThan(10 * 999);
+    expect(stepsOf(() => void laidOutWhereUnplaced([of(20, {})]))).toBeGreaterThan(10 * 999);
   });
 
   it("draws a double bond a file with no places leaves open as open: but-2-ene straight on, 3-methylpent-2-ene with its code 3 (Brecher 2006, ST-4.4)", async () => {

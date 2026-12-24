@@ -30,7 +30,7 @@ import { shownUnbroken } from "../../../../lib/pdf/make";
 import * as THREE from "three";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Text } from "@react-three/drei";
+import Text from "./PageText";
 import { pageAt } from "../utils/page";
 import { pageLength, reachAt } from "../utils/pageScale";
 import { setViewGoal } from "./viewGoal";

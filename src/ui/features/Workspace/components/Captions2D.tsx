@@ -6,8 +6,8 @@ import { captionPlace, wordsFontPx, wordsSet, type CaptionSet } from "../../../.
 import { labelSetOf, type LabelSet, type TextItem } from "../../../../lib/chem/layout2d";
 import { useTypefaces } from "../../../fonts/typefaces";
 import { selectedOf } from "../store/slices/selectionSlice";
-import { copyTakesOver, pressWithKeys, withKeys } from "../utils/dragCopy";
-import { copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts";
+import { copyTakesOver, dragCopy, pressWithKeys, withKeys } from "../utils/dragCopy";
+import { asksForMenu, copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { waitsToSee } from "../utils/pressKeys";
 import { COLORS } from "../../../theme/colors";
 import { TAU, easeOut, follow } from "../../../theme/motion";
@@ -284,6 +284,7 @@ function CaptionHold({ laid, selected, hovered, writes }: { laid: Laid; selected
     const off = { x: c.x - at.x, y: c.y - at.y };
     const gesture = `move-${performance.now()}`;
     let moved = false;
+    let letGo = false;
     // (lined up with what is near as they go - their own box, all else on the page, what is selected too: docs/PRESENTING.md, *Guides*)
     const guide = guideMove(seenWithWordsAlone(store, c.id), toWorld, { x: sx, y: sy });
     const goes = (ev: PointerEvent) => {
@@ -292,8 +293,21 @@ function CaptionHold({ laid, selected, hovered, writes }: { laid: Laid; selected
       return { x: at.x + d.x + off.x, y: at.y + d.y + off.y };
     };
     let last: PointerEvent | null = null;
+    // (a copy dragged on instead, its button up: the press over, and no click on empty space)
+    const copied = (u: PointerEvent) => {
+      const s = store.getState();
+      s.endPanHold(u.pointerId);
+      setHeld((h) => (h && h.let == null ? { ...h, let: performance.now() } : h));
+      s.suppressDoubleClick(DOUBLE_CLICK_MS);
+    };
     const onMove = (ev: PointerEvent) => {
-      if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < MOV_PX) return;
+      if (letGo || (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < MOV_PX)) return;
+      // (the copy key pressed since the button went down: a copy, as from a press with it)
+      if (!moved && copiesOnDrag(ev, IS_MAC) && dragCopy(store, toWorld, { x: sx, y: sy }, { kind: "caption", id: c.id }, copied, ev)) {
+        quit();
+        guide.end();
+        return;
+      }
       moved = true;
       last = ev;
       // (taken from an arrow as it is moved: put down near one, it goes over it again)
@@ -306,17 +320,23 @@ function CaptionHold({ laid, selected, hovered, writes }: { laid: Laid; selected
       window.removeEventListener("keyup", onKey, true);
     };
     // (the keys during it, the pointer still or not: Shift and the guides held off from the moment they are pressed or let go;
-    //  the copy key, a copy of them dragged on instead, they gliding back - a selection drag from here on: utils/dragCopy)
+    //  the copy key, a copy of them dragged on instead, they gliding back - a selection drag from here on: utils/dragCopy; Escape,
+    //  and an undo, which lets a gesture go by it (store/gesture): let go, back where they were, over their arrow again, no step left -
+    //  the button's coming up still ends the press, and is no click)
     const onKey = (k: KeyboardEvent) => {
-      if (!moved || !last || k.key === "Escape") return;
+      if (!moved || !last || letGo) return;
+      if (k.key === "Escape") {
+        if (k.type !== "keydown") return;
+        k.preventDefault();
+        k.stopPropagation();
+        letGo = true;
+        guide.end();
+        store.getState().dropGesture(`caption:${c.id}:${gesture}`);
+        return;
+      }
       if (copiesOnDrag(k, IS_MAC)) {
         const q = goes(last);
-        const took = copyTakesOver(store, toWorld, { x: sx, y: sy }, { kind: "caption", id: c.id }, { x: q.x - c.x, y: q.y - c.y }, withKeys(last, k), () => store.getState().dropGesture(`caption:${c.id}:${gesture}`), (u) => {
-          const s = store.getState();
-          s.endPanHold(u.pointerId);
-          setHeld((h) => (h && h.let == null ? { ...h, let: performance.now() } : h));
-          s.suppressDoubleClick(DOUBLE_CLICK_MS);
-        });
+        const took = copyTakesOver(store, toWorld, { x: sx, y: sy }, { kind: "caption", id: c.id }, { x: q.x - c.x, y: q.y - c.y }, withKeys(last, k), () => store.getState().dropGesture(`caption:${c.id}:${gesture}`), copied);
         if (took) {
           quit();
           guide.end();
@@ -333,6 +353,7 @@ function CaptionHold({ laid, selected, hovered, writes }: { laid: Laid; selected
       setHeld((h) => (h && h.let == null ? { ...h, let: performance.now() } : h));
       // (the button coming up here is no click on empty space)
       s.suppressDoubleClick(DOUBLE_CLICK_MS);
+      if (letGo) return;
       if (!moved) {
         guide.end();
         return;
@@ -384,8 +405,8 @@ function CaptionHold({ laid, selected, hovered, writes }: { laid: Laid; selected
 
   const onDown = (e: { nativeEvent: PointerEvent; stopPropagation: () => void }) => {
     const ev = e.nativeEvent;
-    // a right press is the menu's, or the view's to move
-    if (ev.button !== 0) return;
+    // a right press is the menu's, or the view's to move - and on a Mac a Ctrl-press, the system's right-click
+    if (ev.button !== 0 || asksForMenu(ev, IS_MAC)) return;
     // (one press, one thing: not the arrow under the words as well)
     e.stopPropagation();
     const st = store.getState();
@@ -598,7 +619,7 @@ function CaptionEdge({
       onPointerOver={() => onPointer(true)}
       onPointerOut={() => onPointer(false)}
       onPointerDown={(e) => {
-        if (e.nativeEvent.button !== 0) return;
+        if (e.nativeEvent.button !== 0 || asksForMenu(e.nativeEvent, IS_MAC)) return;
         e.stopPropagation();
         // (the other edge stays where it is; this one follows the pointer)
         const fixed = c.x - side * halfW;

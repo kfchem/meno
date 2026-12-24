@@ -14,11 +14,13 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { shownSheet, spreadOrder, type Sheet } from "../../../../lib/pdf/layout";
 import type { Printing } from "../../../../lib/pdf/print";
 import type { Drawn, EditorState, PdfItem, PictureItem, Slide } from "../store/types";
+import { withNothingSelected } from "../store/oneSelection";
 import { partTaken } from "../utils/partTaken";
 import { selectedBox, type Box } from "../utils/extent";
 import { bondsAmong } from "../utils/selection";
 import { hiddenInStacks } from "../utils/stacks";
 import { paperPt } from "./printFrames";
+import { freeOrbitals } from "../../../../lib/chem/relation";
 
 /** How far past a print frame's edge an atom may lie and still be printed - its bonds, its label reaching in - in the page's units: two bonds. */
 const REACH = 2 * NOMINAL_BOND_LENGTH;
@@ -43,28 +45,8 @@ export type FrameContents = { part: Drawn | null; pictures: PictureItem[]; pdfs:
  */
 export function frameContents(st: EditorState, f: Pick<Slide, "x" | "y" | "w" | "h">, style: DrawingStyle): FrameContents {
   const box = boxOfFrame(f);
-  const none = new Set<number>();
   // (the page with nothing selected, under nothing: what each box is measured from)
-  const bare: EditorState = {
-    ...st,
-    sel: { atoms: none, bonds: none },
-    sel3d: none,
-    selCaptions: none,
-    selArrows: none,
-    selPluses: none,
-    selPictures: none,
-    selPdfs: none,
-    selPdfPage: null,
-    selTexts: none,
-    selSlides: none,
-    selShapes: none,
-    selInks: none,
-    selCycles: none,
-    selPushes: none,
-    selFlow: { sets: none, steps: none, wires: none },
-    hovered: { atomId: null, bondId: null },
-    hovered3d: null,
-  };
+  const bare = withNothingSelected(st);
   const meets = (one: Partial<EditorState>) => {
     const b = selectedBox({ ...bare, ...one }, style);
     return !!b && meet(b, box);
@@ -83,12 +65,14 @@ export function frameContents(st: EditorState, f: Pick<Slide, "x" | "y" | "w" | 
     selShapes: ids(st.shapes, "selShapes"),
     selInks: ids(st.inks, "selInks"),
     selCycles: ids(st.cycles ?? [], "selCycles"),
+    // (the orbitals free on the page; those on its atoms go with them)
+    selPushes: ids(freeOrbitals(st.relations), "selPushes"),
   };
   const taken = partTaken(picked)?.part ?? null;
   // (the pictures and PDFs drawn apart from the drawing, under it: not in its part)
   const part = taken ? { ...taken, pictures: undefined, pdfs: undefined } : null;
   return {
-    part: part && (part.atoms.length || part.arrows?.length || part.pluses?.length || part.captions?.length || part.molecules3d?.length || part.shapes?.length || part.inks?.length || part.cycles?.length) ? part : null,
+    part: part && (part.atoms.length || part.arrows?.length || part.pluses?.length || part.captions?.length || part.molecules3d?.length || part.shapes?.length || part.inks?.length || part.cycles?.length || part.relations?.length) ? part : null,
     pictures: st.pictures.filter((p) => meets({ selPictures: new Set([p.id]) })),
     pdfs: st.pdfs.filter((p) => meets({ selPdfs: new Set([p.id]) })),
   };

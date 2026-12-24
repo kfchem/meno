@@ -22,7 +22,8 @@ export const QUESTION_MOST = 300;
 export const NOT_A_QUESTION = `Give the structure and the question, in at most ${QUESTION_MOST} characters: {"id": "structure:12", "question": "..."}`;
 
 /** What the tool says of a name that is not a structure's. */
-export const NOT_A_STRUCTURE = "A question is put by a structure: name one as list names it, as structure:12";
+const ASK_EXAMPLE = '{"id": "structure:12", "question": "Which oxygen?"}';
+export const NOT_A_STRUCTURE = `A question is put by a structure. Name one as list names it: ${ASK_EXAMPLE}`;
 
 /** What the tool says where a question is before the person already: one at a time. */
 export const BUSY = "The person has a question before them already: ask again once it is answered";
@@ -49,7 +50,7 @@ export type AskAnswer = { ok: boolean; answer: unknown; gave: { id: string; char
 export function questionOf(d: WorkspaceDocument, scope: Scope, conversation: number, args: Record<string, unknown> | undefined): { asked: Asked } | { why: string } {
   const question = typeof args?.question === "string" ? args.question.trim() : "";
   if (!question || question.length > QUESTION_MOST) return { why: NOT_A_QUESTION };
-  const named = nameRead(args?.id);
+  const named = nameRead(args?.id, ASK_EXAMPLE);
   if (named && "why" in named) return { why: named.why };
   if (named && named.kind !== "structure") return { why: NOT_A_STRUCTURE };
   const s = inScope(d, scope);

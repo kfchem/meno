@@ -18,12 +18,19 @@ import { DrawnLayoutProvider } from "./DrawnLayout";
 import { useDrawnLayout, type DrawnLayout } from "./drawnLayoutContext";
 import DrawingMarks2D from "./DrawingMarks2D";
 import Selection2D from "./Selection2D";
+import { heardOnMac } from "../../../../test/macCtrl";
 
 // (how often the stereochemistry is read from the drawing: counted, and read as it is)
 const reading = vi.hoisted(() => ({ times: 0 }));
 vi.mock("../../../../lib/layout/drawn", async (actual) => {
   const real = await actual<typeof import("../../../../lib/layout/drawn")>();
   return { ...real, unsureStereo: (...a: Parameters<typeof real.unsureStereo>) => (reading.times++, real.unsureStereo(...a)) };
+});
+// (the system the press is on, whatever system the tests run on - on a Mac a Ctrl-press is the system's right-click)
+const platform = vi.hoisted(() => ({ mac: null as boolean | null }));
+vi.mock("../../../../lib/doc/shortcuts", async (actual) => {
+  const real = await actual<typeof import("../../../../lib/doc/shortcuts")>();
+  return { ...real, asksForMenu: (e: Parameters<typeof real.asksForMenu>[0], mac: boolean) => real.asksForMenu(e, platform.mac ?? mac) };
 });
 // (the cursor, and what is drawn of the marks and of the button, are not asked about here)
 vi.mock("../../../theme/cursors", async (actual) => ({ ...(await actual<object>()), holdCursor: () => () => undefined }));
@@ -91,6 +98,8 @@ afterEach(async () => {
 });
 
 type Handlers = { onPointerDown?: (e: unknown) => void };
+/** A press as the page hears it, on the system it is on. */
+const pressed = (e: Record<string, unknown>) => (platform.mac ? heardOnMac()("pointerdown", e)! : e);
 
 /** A page with a peptide of `n` residues, all of it selected, and the handle that turns it. */
 async function page(n: number) {
@@ -158,7 +167,7 @@ async function page(n: number) {
     m,
     seen,
     frame,
-    hold: () => act(async () => press!({ nativeEvent: nativeEvent(at(0)), stopPropagation: () => undefined })),
+    hold: (keys: { ctrlKey?: boolean } = {}) => act(async () => press!({ nativeEvent: pressed({ ...nativeEvent(at(0)), ...keys }), stopPropagation: () => undefined })),
     turnTo: (degrees: number) => act(async () => fire("pointermove", at(degrees).x, at(degrees).y, 1)),
     letGo: (degrees: number) => act(async () => fire("pointerup", at(degrees).x, at(degrees).y, 0)),
   };
@@ -212,4 +221,28 @@ describe("a long structure turned by its handle", () => {
     await act(async () => void doc.undo());
     expect(places(store.getState().model.atoms)).toEqual(places(before.atoms));
   });
+});
+
+describe("a Ctrl-press on the turn handle", () => {
+  for (const mac of [true, false]) {
+    it(mac ? "on a Mac is the system's right-click: nothing turns, and no undo step is left" : "off a Mac is the main press it was: the structure turns", async () => {
+      platform.mac = mac;
+      try {
+        const { doc, store, frame, hold, turnTo, letGo } = await page(2);
+        const before = places(store.getState().model.atoms);
+        const depth = doc.history().undoDepth;
+        await hold({ ctrlKey: true });
+        expect(selectionMoving.active).toBe(!mac);
+        await turnTo(90);
+        await frame();
+        await letGo(90);
+        await frame();
+        if (mac) expect(places(store.getState().model.atoms)).toEqual(before);
+        else expect(places(store.getState().model.atoms)).not.toEqual(before);
+        expect(doc.history().undoDepth).toBe(depth + (mac ? 0 : 1));
+      } finally {
+        platform.mac = null;
+      }
+    });
+  }
 });

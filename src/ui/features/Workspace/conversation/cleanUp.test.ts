@@ -12,6 +12,7 @@ import { CLEAN_UP_DEFAULTS, CLEAN_UP_ROWS, type CleanUpField } from "../../../..
 import { styleOf } from "../../../../lib/chem/style";
 import { askedOf, type Picks } from "../cleanUpChoices";
 import { cleanUp } from "../chem/cleanUp";
+import { newmanDrawing } from "../projections/newman";
 import { structureFromSmiles, withoutStereoOpen } from "../chem/fromSmiles";
 import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
@@ -46,8 +47,11 @@ const bond = (id: number, a: number, b: number, more: Partial<Bond> = {}): Bond 
 async function awry(smiles: string): Promise<Model> {
   const m = withoutStereoOpen(await structureFromSmiles(smiles, style)) as Model;
   const [cx, cy] = [m.atoms.reduce((s, a) => s + a.x, 0) / m.atoms.length, m.atoms.reduce((s, a) => s + a.y, 0) / m.atoms.length];
-  return { ...m, atoms: m.atoms.map((a) => ({ ...a, x: 20 + a.x - cx + (L / 3) * Math.sin(a.id * 1.7), y: 20 + a.y - cy + (L / 3) * Math.cos(a.id * 2.3) })) };
+  return { ...m, atoms: m.atoms.map((a) => ({ ...a, x: 20 - cx + offPlace(a).x, y: 20 - cy + offPlace(a).y })) };
 }
+
+/** An atom put off its place by a third of a bond, the same way each time. */
+const offPlace = (a: { id: number; x: number; y: number }) => ({ x: a.x + (L / 3) * Math.sin(a.id * 1.7), y: a.y + (L / 3) * Math.cos(a.id * 2.3) });
 
 /** `m` turned a quarter turn about the middle of its atoms, as by hand. */
 function quarterTurned(m: Model): Model {
@@ -98,7 +102,7 @@ const atomForAtom = (m: Model) => ({
 /**
  * For each option of the one table, a structure it changes something for, drawn awry: 4-(tert-butyldimethylsilyloxy)butanol's OTBS
  * for Labels, ibuprofen for Way round, cis-decalin for Hydrogens, a glucopyranose for Chairs; for Reaction, a step - anisole brominated at its 4-position, the
- * product written with the anisole's atoms first, in its order - drawn as the engine draws each, its atom map made (`stepFor`). A new
+ * product written with the anisole's atoms first, in its order - drawn as the engine draws each, put awry, its atom map made (`stepFor`). A new
  * option takes a structure here - the sweep below asks for one.
  */
 const FOR: Readonly<Record<CleanUpField, string>> = {
@@ -109,10 +113,10 @@ const FOR: Readonly<Record<CleanUpField, string>> = {
   reaction: "COc1ccccc1>>COc1ccc(cc1)Br",
 };
 
-/** A step written `before>>after`, drawn as the engine draws each, the first eight atoms of each paired by its map, in the frame (testdata/reactionStep). */
+/** A step written `before>>after`, drawn as the engine draws each and put awry, the first eight atoms of each paired by its map, in the frame (testdata/reactionStep). */
 function stepFor(text: string, dx = 0): { model: Model; arrows: Arrow[] } {
   const { model, arrows } = schemeOf(text.split(">>"), [8]);
-  return { model: { ...model, atoms: model.atoms.map((a) => ({ ...a, x: a.x + dx, y: a.y + 20 })) }, arrows: arrows.map((a) => ({ ...a, x: a.x + dx, y: a.y + 20 })) };
+  return { model: { ...model, atoms: model.atoms.map((a) => ({ ...a, x: offPlace(a).x + dx, y: offPlace(a).y + 20 })) }, arrows: arrows.map((a) => ({ ...a, x: a.x + dx, y: a.y + 20 })) };
 }
 
 afterEach(() => setConnectionMaker(() => null));
@@ -342,6 +346,20 @@ describe("clean_up: what it keeps, what it takes by a part, and what it refuses"
     expect(p.answers()[1]).toEqual({ ok: false, answer: expect.stringMatching(/^It is drawn so already: nothing was moved/) });
     expect(p.doc.getState().model).toBe(done.model);
     expect(p.doc.steps().back.length).toBe(steps);
+    // (named with one that cannot be laid out, a Newman pair: said is what was left, and why, and which are drawn so already)
+    const pair = newmanDrawing({ at: { x: 70, y: 40 }, firstId: 101, firstBondId: 201 });
+    const two = page({ atoms: [...done.model.atoms, ...pair.atoms], bonds: [...done.model.bonds, ...pair.bonds] });
+    const both = two.doc.getState();
+    await two.cleanUpCalled({ ids: ["structure:1", "structure:101"] });
+    expect(two.answers()[0]).toEqual({ ok: false, answer: expect.stringMatching(/^Clean-up left 1 of 2 structures as drawn - C2H6: it is a Newman projection, drawn as it is .*\. The rest is drawn so already\. That is structure:1: \{/) });
+    // (the person reads the same without the names, which are the model's)
+    expect(refusalSaid((two.answers()[0] as { answer: string }).answer)).toMatch(/^Clean-up left 1 of 2 structures .*\. The rest is drawn so already$/);
+    expect(two.doc.getState().model).toBe(both.model);
+    // (two of them drawn so already, the second a copy set beside the first, and the Newman pair)
+    const copy: Model = { atoms: done.model.atoms.map((a) => ({ ...a, id: a.id + 50, y: a.y + 12 })), bonds: done.model.bonds.map((b) => ({ ...b, id: b.id + 50, a: b.a + 50, b: b.b + 50 })) };
+    const three = page({ atoms: [...done.model.atoms, ...copy.atoms, ...pair.atoms], bonds: [...done.model.bonds, ...copy.bonds, ...pair.bonds] });
+    await three.cleanUpCalled({ ids: ["structure:1", "structure:51", "structure:101"] });
+    expect(three.answers()[0]).toEqual({ ok: false, answer: expect.stringMatching(/^Clean-up left 1 of 3 structures as drawn - C2H6: it is a Newman projection, .*\. The rest is drawn so already\. That is structure:1 and structure:51: \{/) });
     const lone = page({ atoms: [{ id: 1, el: "N", x: 20, y: 20, r: 0.3 }], bonds: [] });
     await lone.cleanUpCalled({ ids: ["structure:1"] });
     expect(refusalSaid((lone.answers()[0] as { answer: string }).answer)).toBe("There is nothing to clean up: an atom alone is drawn as it is");
