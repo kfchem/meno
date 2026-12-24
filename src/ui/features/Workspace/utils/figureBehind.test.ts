@@ -178,6 +178,23 @@ describe("a coloured ground behind a structure is no bond, and hides none", () =
       }
     });
 
+  it("reads acetonitrile on a band wider than the molecule is long, its methyl's bond no other half of the band's line", { timeout: measured(1000) }, () => {
+    for (const { id } of STYLE_PRESETS)
+      for (const ink of [YELLOW, "#c0c0c0ff"]) {
+        const { model, figure } = drawn("CC#N", id);
+        const { at } = placed(model, figure);
+        const [y, xs] = [at(model.atoms[0].id).y, model.atoms.map((a) => at(a.id).x)];
+        const band: FigurePath = { fill: null, stroke: ink, width: 65, d: [["M", Math.min(...xs) - 30, y], ["L", Math.max(...xs) + 36, y]] };
+        expect([id, ink, ...told(under(figure, band), model)]).toEqual([id, ink, "C2H3N", [], true]);
+      }
+  });
+
+  it("takes a line in two colours for one where its halves are as wide as each other or up to twice, and no wider", () => {
+    const half = (stroke: string, width: number, x: number): FigurePath => ({ fill: null, stroke, width, d: [["M", x, 100], ["L", x + 10, 100]] });
+    const lines = (width: number) => shapesOf({ paths: [half("#000000ff", 1, 100), half("#ff0000ff", width, 110)], letters: [], pictures: [] }).strokes.length;
+    expect([1, 1.9, 2.1, 6].map(lines)).toEqual([1, 1, 2, 2]);
+  });
+
   it("only with three pieces of the drawing on it, and none across its edge", () => {
     const line = (x: number, y: number, long: number): FigurePath => ({ fill: null, stroke: "#000000ff", width: 0.6, d: [["M", x, y], ["L", x + long, y]] });
     const band = (y0: number, y1: number): FigurePath => ({ fill: YELLOW, stroke: null, width: 0, d: [["M", 100, y0], ["L", 150, y0], ["L", 150, y1], ["L", 100, y1], ["Z"]] });

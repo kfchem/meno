@@ -1558,7 +1558,11 @@ it where it lies out of view.
   way, with nothing else ending where they meet (a double bond's other
   line, side by side, its colour changing there too, is nothing else) -
   once: a line so joined is a bond whole, and an sp carbon's single bond
-  going straight on into its triple bond's middle line is another. So is a wedge drawn in
+  going straight on into its triple bond's middle line is another. The two
+  are about as wide, the one no more than twice the other: a bond's line on
+  a band of colour across the figure, its end within the band's width of
+  the band's, was taken for the band's other half, and a nitrile's methyl
+  was lost with nothing said. So is a wedge drawn in
   two colours: a filled four-cornered shape of another colour going on
   from its wide end, the same way and wider, is its wide half. A wedge
   drawn with thick lines ends as wide as a line, near half its wide end: a

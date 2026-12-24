@@ -532,8 +532,9 @@ export function shapesOf(drawn: FigureDrawn): Shapes {
         if (merged) break;
         const [s, t] = [out.strokes[i], out.strokes[j]];
         if (i === j || (s.ink ?? "") === (t.ink ?? "") || s.dash || t.dash || s.outline || t.outline || twoTone.has(s) || twoTone.has(t)) continue;
+        // (as wide as each other, or near it: a bond's line on a wide highlight or a band, within its width of the end, is no other half of it)
         const w = Math.max(s.w, t.w);
-        if (dist(s.b, t.a) > w) continue;
+        if (w > AGAIN_TIMES * Math.min(s.w, t.w) || dist(s.b, t.a) > w) continue;
         const ls = dist(s.a, s.b), lt = dist(t.a, t.b);
         if (!ls || !lt) continue;
         const cos = ((s.b.x - s.a.x) * (t.b.x - t.a.x) + (s.b.y - s.a.y) * (t.b.y - t.a.y)) / (ls * lt);
