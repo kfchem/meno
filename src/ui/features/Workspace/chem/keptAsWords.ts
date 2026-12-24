@@ -3,9 +3,10 @@
  * THF, NH3 - on an atom that has bonds it is no part of (lib/chem/labelOnBonds): what is said where one is written, and where a bond
  * drawn, changed or deleted makes one, so that no atom is lost in silence.
  */
-import { labelOnBonds, labelRead, standingBeside } from "../../../../lib/chem/abbreviationPlace";
+import { labelOnBonds, labelRead, standingBeside, type WayOut } from "../../../../lib/chem/abbreviationPlace";
 import { abbreviationOf, readsAsNothing } from "../../../../lib/chem/abbreviations";
-import { bondsWanted, bondsWantedAlone, chargeWanted, shortOfBonds, withHydrogens } from "../../../../lib/chem/labelOnBonds";
+import { bondsWanted, bondsWantedAlone, chargeWanted, shortOfBonds, withHydrogens, type OnBonds } from "../../../../lib/chem/labelOnBonds";
+import { sameStructure } from "../../../../lib/chem/labelTurned";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { Model } from "../store/types";
 import { labelTextOf } from "../utils/labelTyping";
@@ -17,8 +18,8 @@ import { labelTextOf } from "../utils/labelTyping";
  */
 export type Words = "nothing" | "compound" | "charged" | "+" | "-" | { takes: number; has: number };
 
-/** A group that has fewer bonds than it takes, and is read all the same (`shortLabel`): NMe or CHPh at the end of a chain. */
-export type Short = { takes: number; has: number; short: true };
+/** A group that has fewer bonds than it takes, and is read all the same (`shortLabel`): NMe or CHPh at the end of a chain. `full`, how it is written with the H it lacks: NHMe, CH2Ph. */
+export type Short = { takes: number; has: number; short: true; full?: string };
 
 const COUNTS = ["none", "one", "two", "three", "four"];
 
@@ -27,7 +28,7 @@ const COUNTS = ["none", "one", "two", "three", "four"];
  * ("this atom has one"); `on`, the bond a compound's is on.
  */
 export function wordsSaid(label: string, as: Exclude<Words, "nothing"> | Short, { has = "this atom has", on = "this" }: { has?: string; on?: "this" | "a" } = {}): string {
-  if (typeof as === "object" && "short" in as) return `${label} takes ${COUNTS[as.takes]} bonds, and ${has} ${COUNTS[as.has]}: draw the other, or write ${withHydrogens(label, as.takes - as.has)}.`;
+  if (typeof as === "object" && "short" in as) return `${label} takes ${COUNTS[as.takes]} bonds, and ${has} ${COUNTS[as.has]}: draw the other${as.takes - as.has > 1 ? "s" : ""}${as.full ? `, or write ${as.full}` : ""}.`;
   if (typeof as === "object") return `${label} takes ${COUNTS[as.takes]} bonds, and ${has} ${COUNTS[as.has]}: it is kept as words until the other${as.takes - as.has > 1 ? "s are" : " is"} drawn.`;
   if (as === "+" || as === "-") return `${label} takes ${on} bond only as ${label}${as}: it is kept as words until its ${as} is set.`;
   if (as === "charged") return `${label} does not fit its bonds: it is kept as words.`;
@@ -42,8 +43,33 @@ export function shortLabel(model: Pick<Model, "atoms" | "bonds">, id: number, be
   const a = model.atoms.find((x) => x.id === id);
   if (!a || a.abbrev || a.radical || isElementSymbol(a.el) || a.el === "R#" || a.el === "*") return null;
   const ways = beside(id);
-  const short = shortOfBonds(a, labelOnBonds(a, ways), ways);
-  return short && { ...short, short: true };
+  const read = labelOnBonds(a, ways);
+  const short = shortOfBonds(a, read, ways);
+  return short && { ...short, short: true, full: writtenFull(a, read!, short.takes - short.has, ways) };
+}
+
+/**
+ * The label of `a`, read on its bonds as `read`, with the H it lacks where it has `by` fewer of them than it takes: NHMe of NMe, NHiPr of
+ * NiPr. What a chemist writes who means it so, and only where that reads there as the same group with those H: PHOMe is no POMe, its O a
+ * P=O.
+ */
+function writtenFull(a: Model["atoms"][number], read: OnBonds, by: number, ways: readonly WayOut[]): string | undefined {
+  const { el } = read.s.atoms[read.s.attach[0] ?? 0];
+  const h = (n: number) => `H${n > 1 ? n : ""}`;
+  // (at the atom, first in the label or last, as at a bond on its right; the H written there counted with them, or a name's own first letter: NHex)
+  const texts = [
+    a.el.replace(new RegExp(`^${el}H(\\d*)`), (_, n: string) => el + h(by + Number(n || 1))),
+    a.el.replace(new RegExp(`^${el}`), el + h(by)),
+    a.el.replace(new RegExp(`H(\\d*)${el}$`), (_, n: string) => h(by + Number(n || 1)) + el),
+    a.el.replace(new RegExp(`${el}$`), h(by) + el),
+  ];
+  const wanted = withHydrogens(read, by);
+  const full = texts.find((text) => {
+    const as = { ...a, el: text };
+    const on = text === a.el ? null : labelOnBonds(as, ways);
+    return on && !shortOfBonds(as, on, ways) && sameStructure(withHydrogens(on, 0), wanted);
+  });
+  return full && labelTextOf({ ...a, el: full });
 }
 
 /** What the label of atom `id` is where it is words; null where it is an element, a group or a sign for one. `beside`: the page's own `standingBeside`, made once where many labels are asked. */

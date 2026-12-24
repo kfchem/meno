@@ -223,15 +223,12 @@ export function shortOfBonds(label: Labelled, read: OnBonds | null, bonds: reado
   return has < read.takes ? { takes: read.takes, has } : null;
 }
 
-/**
- * A label with the H it lacks where it has `by` fewer bonds than it takes: NHMe of NMe, CH2Ph of CHPh. What a chemist writes who means it
- * so.
- */
-export const withHydrogens = (label: string, by: number): string =>
-  label.replace(/^([A-Z][a-z]?)(?:H(\d?))?/, (_, el: string, n?: string) => {
-    const hs = by + (n == null ? 0 : Number(n || 1));
-    return `${el}H${hs > 1 ? hs : ""}`;
-  });
+/** The group of a label read on its bonds, its bonded atom with the H it writes, or its own, and `by` more. */
+export function withHydrogens({ s, takes }: OnBonds, by: number): GroupStructure {
+  const at = s.attach[0] ?? 0;
+  const { el, charge = 0, hs = implicitHydrogens(el, ownBonds(s, at) + (takes ?? 0), charge) } = s.atoms[at];
+  return { ...s, atoms: s.atoms.map((a, i) => (i === at ? { ...a, hs: hs + by } : a)) };
+}
 
 /**
  * How many bonds a label takes that is drawn alone and writes a CH with what it carries - CHOH, CHOMe, which are no formaldehyde and no

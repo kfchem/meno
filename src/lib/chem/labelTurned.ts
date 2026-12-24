@@ -97,7 +97,8 @@ export function metalFirst(label: string): string | null {
 /** Whether two groups, their SMILES "*" first, are one: every atom the same, its H and its charge too, and what is round it, out to all of the group. */
 export const sameGroup = (a: string, b: string): boolean => a === b || sameStructure(smilesGroup(a), smilesGroup(b));
 
-function sameStructure(a: GroupStructure, b: GroupStructure): boolean {
+/** `sameGroup`, of two structures. */
+export function sameStructure(a: GroupStructure, b: GroupStructure): boolean {
   // (what is round an atom, as one number for one text, the two groups' alike)
   const seen = new Map<string, number>();
   const one = (text: string) => seen.get(text) ?? (seen.set(text, seen.size), seen.size - 1);

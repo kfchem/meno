@@ -3217,7 +3217,9 @@ All hover-based, as above.
   a chain - is read as it was, marked with the ring an atom with too many
   bonds has (`shortOfBonds`), and said once, as it is typed, cut or left
   so: "NMe takes two bonds, and this atom has one: draw the other, or
-  write NHMe". The mark stops no file, no calculation and no conversation.
+  write NHMe" - the second only where the label with its H reads there as
+  the same group: NHiPr for NiPr, none for POMe, as PHOMe is read as
+  HP(=O)Me. The mark stops no file, no calculation and no conversation.
   A label with too many bonds - OMe, CHO or NHBoc in a chain - keeps its
   H and is marked as an atom with too many is. NH3, OH2, PH3 or BH3 typed
   on an atom that has bonds keeps its letters: on a metal, or on boron

@@ -14,6 +14,7 @@ import { partToCopy, readRecord, recordText } from "../utils/copyPaste";
 import { labelReading } from "../utils/labelTyping";
 import { cleanUp } from "./cleanUp";
 import { drawnSmiles } from "./drawnSmiles";
+import { shortLabel } from "./keptAsWords";
 import { blocksOf } from "./make3d";
 import { marksOf, valenceMessage } from "./marks";
 import { bondedByNumbers, blockOf, formulaByNumbers } from "./testdata/contractedBlock";
@@ -428,6 +429,36 @@ describe("typed on an atom", () => {
       s().deleteAtom(Math.max(...s().model.atoms.map((a) => a.id)));
       expect(said(), label).toEqual([`One bond too few: ${label} takes two bonds, and now has one: draw the other, or write ${full}. Undo brings back what was deleted.`]);
     }
+  });
+
+  it("how to write a group that has one bond of its two is said where that reads as the same group with the H, and only there", () => {
+    // (each at the end of an ethyl: the label with its H, that compound, and the label's with a methyl on it)
+    for (const [label, full, smiles, formula, bonded] of [
+      ["NiPr", "NHiPr", "CCNC(C)C", "C5H13N", "CCN(C)C(C)C"],
+      ["Ni-Pr", "NHi-Pr", "CCNC(C)C", "C5H13N", "CCN(C)C(C)C"],
+      ["Nt-Bu", "NHt-Bu", "CCNC(C)(C)C", "C6H15N", "CCN(C)C(C)(C)C"],
+      ["PtBu", "PHtBu", "CCPC(C)(C)C", "C6H15P", "CCP(C)C(C)(C)C"],
+      ["Pt-Bu", "PHt-Bu", "CCPC(C)(C)C", "C6H15P", "CCP(C)C(C)(C)C"],
+      ["NHex", "NHHex", "CCNCCCCCC", "C8H19N", "CCN(C)CCCCCC"],
+      ["CHiPr", "CH2iPr", "CCCC(C)C", "C6H14", "CCC(C)C(C)C"],
+      ["POPh", "PHOPh", "CC[PH](=O)c1ccccc1", "C8H11OP", "CCP(C)(=O)c1ccccc1"],
+      ["PONMe2", "PHONMe2", "CC[PH](=O)N(C)C", "C4H12NOP", "CCP(C)(=O)N(C)C"],
+    ] as const) {
+      const { s } = page(chain("C", "C", "C"));
+      s().writeLabel([3], label);
+      expect(said(), label).toEqual([`One bond too few: ${label} takes two bonds, and this atom has one: draw the other, or write ${full}.`]);
+      is(chain("C", "C", full), smiles, formula);
+      expect(read(chain("C", "C", label, "C")).key, label).toBe(keyOf(drawnOut(bonded)));
+    }
+    // (PHOMe is HP(=O)Me, and POMe an ester's)
+    for (const label of ["POMe", "PSMe"]) {
+      const { s } = page(chain("C", "C", "C"));
+      s().writeLabel([3], label);
+      expect(said(), label).toEqual([`One bond too few: ${label} takes two bonds, and this atom has one: draw the other.`]);
+    }
+    // (typed for a bond on its right)
+    const left: Model = { atoms: [atom(1, "BocN", 0, 0), atom(2, "C", 1.5, 0), atom(3, "C", 3, 0)], bonds: [tie(101, 1, 2), tie(102, 2, 3)] };
+    expect(shortLabel(left, 1)?.full).toBe("BocHN");
   });
 
   it("a metal or a boron made another element, whose ligands are compounds on it: said", () => {
