@@ -8,7 +8,8 @@ import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { useNotices } from "../../../notices";
 import type { EditorState, Model } from "../store/types";
 import { linkOf, signatureOf } from "../utils/drawnLink";
-import { keptMap, noMapSaid, reactionOf, sideOfMolecule, type Side3D } from "./atomMap";
+import { stereoAsked } from "./asked3d";
+import { keptMap, mapMadeSaid, noMapSaid, reactionOf, sideOfMolecule, type Side3D } from "./atomMap";
 import { bareAtomsOf, blocksOf, conformersOnPage, moleculeOf } from "./make3d";
 import { mapAtoms, MappingStopped } from "./mapAtoms";
 
@@ -51,7 +52,7 @@ export function useAtomMaps(store: Store, setChemError: (e: string | null) => vo
       chem ??= (await chemWorker("conformers")).asking({ signal });
       const declared = rolePlugin("conformers")?.roleOptions.conformers ?? [];
       const options = valuesOf(declared, useAppSettings.getState().options[roleOptionsRole("conformers")]);
-      const [c] = await conformersOnPage(chem, (await chemWorker("stereoisomers")).asking({ signal }), block, "one", options, useAppSettings.getState());
+      const [c] = await conformersOnPage(chem, stereoAsked(signal), block, "one", options, useAppSettings.getState());
       if (!c) throw new Error("A structure of the reaction has no 3D structure.");
       const m = moleculeOf(c, block);
       out.push({ molecule: { atoms: m.atoms, bonds: m.bonds }, drawnFrom: m.drawnFrom ?? [] });
@@ -75,7 +76,8 @@ export function useAtomMaps(store: Store, setChemError: (e: string | null) => vo
         return;
       }
       const model = st.model;
-      const { reactants, products } = reactionOf(model, arrow, st.pluses);
+      const read = reactionOf(model, arrow, st.pluses, st.arrows);
+      const { reactants, products, left, either, doubted } = read;
       if (!reactants.length || !products.length) {
         setChemError("An atom map is made for a reaction drawn with what reacts before its arrow and what it gives after it.");
         return;
@@ -111,14 +113,10 @@ export function useAtomMaps(store: Store, setChemError: (e: string | null) => vo
           setChemError("The reaction changed while its atoms were being mapped, so no map was kept.");
           return;
         }
-        const kept = keptMap(now.model, result, rs, ps);
+        const kept = keptMap(now.model, result, rs, ps, [...left, ...either].flat(), doubted.flat());
         now.setAtomMap(arrowId, kept);
-        if (!kept.complete)
-          useNotices.getState().show({
-            id: "atom-map",
-            title: "Atom map",
-            text: "Not every atom of the reaction has its counterpart on the other side: the map is partial, the atoms that pair numbered and the rest named in the arrow's menu.",
-          });
+        const said = mapMadeSaid(model, read, kept.complete);
+        if (said) useNotices.getState().show({ id: "atom-map", title: "Atom map", text: said });
       } catch (e: unknown) {
         if (!(e instanceof MappingStopped) && !stopped) setChemError(`No atom map could be made: ${e instanceof Error ? e.message : String(e)}`);
       } finally {

@@ -15,6 +15,8 @@ import type { Drawn, EditorState } from "../store/types";
 import AromaticCircles2D from "./AromaticCircles2D";
 import ConversationLit2D from "./ConversationLit2D";
 import Fills2D from "./Fills2D";
+import Lobes2D from "./Lobes2D";
+import PushArrows2D from "./PushArrows2D";
 import Selection2D from "./Selection2D";
 
 // Everything a structure is drawn with, and all that stands by it, comes with it and goes with it: its lines, its ring's circle and its
@@ -71,6 +73,7 @@ beforeEach(() => {
   clock = 1000;
   vi.spyOn(performance, "now").mockImplementation(() => clock);
   drawnFaces.items = [];
+  inks.length = 0;
 });
 afterEach(async () => {
   for (const unmount of mounted.splice(0)) await unmount();
@@ -86,6 +89,21 @@ const ring = {
 };
 
 type Shown = { drawn: number | null; circle: number | null; circleWide: number | null; fill: number | null; shade: number | null; shadeAcross: number | null; handle: number | null; handleAt: number | null; button: number | null; buttonWide: number | null; port: number | null; portAt: number | null; toldPage: number };
+
+/** Each mesh of the arrows drawn, or of the orbitals' fills, in a frame: how strong, and how far across. */
+type Ink = { strength: number; across: number };
+const inks: { arrows: Ink[]; orbitals: Ink[] }[] = [];
+const inksOf = (scene: THREE.Scene, name: string): Ink[] => {
+  const out: Ink[] = [];
+  scene.traverse((o) => {
+    if (o.name !== name) return;
+    const { geometry, material } = o as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+    geometry.computeBoundingBox();
+    const { min, max } = geometry.boundingBox!;
+    if (material.opacity) out.push({ strength: material.opacity, across: Math.hypot(max.x - min.x, max.y - min.y) });
+  });
+  return out;
+};
 
 /** Where the port stands by the selection at its size. */
 const PORT = { x: 9, y: 0 };
@@ -150,6 +168,7 @@ async function page(talked = false) {
       }
     });
     out.button = drawnFaces.items[0]?.opacity ?? null;
+    if (three) inks.push({ arrows: inksOf(three.scene, "arrows-drawn"), orbitals: inksOf(three.scene, "orbital-fill") });
     return out;
   };
   await act(async () => {
@@ -159,6 +178,8 @@ async function page(talked = false) {
         <DrawnLayoutProvider>
           <Fills2D />
           <AromaticCircles2D />
+          <Lobes2D />
+          <PushArrows2D />
           {talked ? <ConversationLit2D /> : <Selection2D make3d={() => undefined} />}
           <Seen />
           <Port />
@@ -340,5 +361,81 @@ describe("all that is drawn of a structure, and by it, comes and goes with it", 
     expect(on[1].circle!).toBeLessThan(0.7);
     expect(on[29].circle).toBe(1);
     expect(on[1].fill).toBe(1);
+  });
+});
+
+describe("the arrows and orbitals on a structure come and go with it", () => {
+  /** The ring put down with an electron-pushing arrow, an arrow between atoms and an orbital on it, all in view. */
+  async function withArrows() {
+    const p = await page();
+    await p.put();
+    const at = p.st().model.atoms.map((a) => a.id);
+    await p.after(() => {
+      p.st().addPush({ atom: at[6] }, { atom: at[0] }, false);
+      p.st().addLink({ atom: at[1] }, { atom: at[3] });
+      p.st().addOrbitals("p", [{ atom: at[4] }]);
+    }, 40);
+    const [full] = inks.slice(-1);
+    expect([full.arrows.length, full.orbitals.length].every((n) => n > 0)).toBe(true);
+    for (const i of [...full.arrows, ...full.orbitals]) expect(i.strength).toBe(1);
+    const inksAfter = async (edit: () => void, n: number) => {
+      const from = inks.length;
+      await p.after(edit, n);
+      return inks.slice(from);
+    };
+    return { ...p, at, full, inksAfter };
+  }
+  /** Each arrow and orbital of `frame` as strong as `strength`, and `k` of its size: the arrows apart, by how far across they are. */
+  const chosen = (store: Awaited<ReturnType<typeof page>>["store"], ids: readonly number[]) => store.setState((s) => ({ ...s, sel: { atoms: new Set(ids), bonds: new Set() } }));
+  const as = (frame: (typeof inks)[number], full: (typeof inks)[number], strength: number, k: number, n: number) => {
+    const across = (of: readonly Ink[]) => Math.max(...of.map((i) => i.across));
+    for (const kind of ["arrows", "orbitals"] as const) {
+      expect(frame[kind].length, `${kind} at frame ${n}`).toBeGreaterThan(0);
+      for (const i of frame[kind]) expect(i.strength, `${kind} at frame ${n}`).toBeCloseTo(strength, 4);
+    }
+    expect(across(frame.orbitals) / across(full.orbitals), `orbital at frame ${n}`).toBeCloseTo(k, 4);
+    const all = frame.arrows.map((i) => i.across);
+    expect(Math.max(...all), `arrows at frame ${n}`).toBeLessThanOrEqual(across(full.arrows) * k + 1e-3);
+  };
+
+  it("in every frame of a delete, of the undo that brings it back and of the redo: as large and as strong as it", async () => {
+    const { doc, store, st, at, full, inksAfter } = await withArrows();
+    const gone = await inksAfter(() => (chosen(store, at), st().deleteSelection()), 16);
+    expect(st().relations).toEqual([]);
+    for (let n = 0; n < 14; n++) as(gone[n], full, going(n), leaveLevel(0, n * step), n);
+    expect(gone[14]).toEqual({ arrows: [], orbitals: [] });
+    const back = await inksAfter(() => doc.undo(), 30);
+    expect(st().relations).toHaveLength(3);
+    for (let n = 0; n < 14; n++) as(back[n], full, coming(n), appearLevel(0, n * step), n);
+    expect(back[29].orbitals).toEqual(full.orbitals);
+    const again = await inksAfter(() => doc.redo(), 16);
+    for (let n = 0; n < 14; n++) as(again[n], full, going(n), leaveLevel(0, n * step), n);
+    expect(again[14]).toEqual({ arrows: [], orbitals: [] });
+  });
+
+  it("brought back while they leave, each is drawn once", async () => {
+    const { doc, store, st, at, full, inksAfter } = await withArrows();
+    await inksAfter(() => (chosen(store, at), st().deleteSelection()), 5);
+    const back = await inksAfter(() => doc.undo(), 30);
+    for (const f of back) expect(f.orbitals).toHaveLength(full.orbitals.length);
+    expect(back[29].orbitals).toEqual(full.orbitals);
+  });
+
+  it("an arrow to a structure that leaves goes with that one, and those on the one that stays stay whole", async () => {
+    const { store, st, at, inksAfter, after } = await withArrows();
+    await after(() => {
+      const far = st().addAtom(9, 0, "O");
+      st().addPush({ atom: at[6] }, { atom: far }, false);
+    }, 40);
+    const far = Math.max(...st().model.atoms.map((a) => a.id));
+    const [before] = inks.slice(-1);
+    const gone = await inksAfter(() => (chosen(store, [far]), st().deleteSelection()), 16);
+    for (let n = 0; n < 14; n++) {
+      expect(gone[n].orbitals).toEqual(before.orbitals);
+      const fainter = gone[n].arrows.filter((i) => i.strength !== 1);
+      if (n) expect(fainter, `frame ${n}`).toHaveLength(1);
+      for (const i of fainter) expect(i.strength).toBeCloseTo(going(n), 4);
+    }
+    expect(gone[14].arrows.every((i) => i.strength === 1)).toBe(true);
   });
 });

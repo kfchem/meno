@@ -10,6 +10,8 @@
  * atoms are all so marked at the size `grownIn` gives it, till its time is up.
  * Worked out here; drawn by the caller.
  */
+import type { Ref } from "../../../../lib/chem/reference";
+import type { Relation } from "../../../../lib/chem/relation";
 import { DURATION, easeOut } from "../../../theme/motion";
 
 /** How long a structure takes to come into view, in ms: as long as the drawing takes to go to a new shape. */
@@ -271,7 +273,7 @@ export const LEAVE_MOST = APPEAR_MOST;
 /**
  * A structure that has left the page: its atoms and bonds as they were, when it went (`performance.now()`), and how large it showed then
  * (below 1 where it was still coming into view), what of it was selected - and its rings' circles and fills, by the rings' keys, where the
- * step that took it took those from the document too (`ringsLeft`): they leave with it.
+ * step that took it took those from the document too (`ringsLeft`), and the arrows and orbitals on it (`relationsLeft`): they leave with it.
  */
 export type Left<A extends { id: number }, B> = {
   atoms: readonly A[];
@@ -281,6 +283,7 @@ export type Left<A extends { id: number }, B> = {
   selected?: { atoms: readonly number[]; bonds: readonly number[] };
   circles?: readonly string[];
   fills?: Readonly<Record<string, string>>;
+  relations?: readonly Relation[];
 };
 
 /** How large a structure that left at `left` is, `from` to `LEAVE_TO` of its size, at `now`: the time-reverse of `appearLevel`, so eased in; 0 once its time is up. */
@@ -422,6 +425,45 @@ export function ringsLeft<A extends { id: number }, B>(left: readonly Left<A, B>
     const c = own(circles);
     const f = own(fills);
     return c.length || f.length ? { ...l, ...(c.length ? { circles: c } : {}), ...(f.length ? { fills: Object.fromEntries(f.map((k) => [k, before.fills[k]])) } : {}) } : l;
+  });
+}
+
+/** The atoms of the ends of an arrow between atoms, an electron-pushing arrow or an orbital: its atoms, its bonds' two, and the two of a gap; none for an orbital free on the page. */
+export function endAtomsOf(r: Pick<Relation, "ends">, bonds: ReadonlyMap<number, { a: number; b: number }>): number[] {
+  return r.ends.flatMap((e: Ref) => {
+    if ("atom" in e) return [e.atom];
+    if ("gap" in e) return [...e.gap];
+    const b = "bond" in e ? bonds.get(e.bond) : undefined;
+    return b ? [b.a, b.b] : [];
+  });
+}
+
+/**
+ * `left` with each structure not in `was` told the arrows and orbitals on it that `before` had and `after` has not: the document lets
+ * go of them with their atoms, and they leave with the structure. One between two structures that leave together goes with the first.
+ * `bonds`: those of the page they were on, by id.
+ */
+export function relationsLeft<A extends { id: number }, B>(
+  left: readonly Left<A, B>[],
+  was: readonly Left<A, B>[],
+  before: readonly Relation[],
+  after: readonly Relation[],
+  bonds: () => ReadonlyMap<number, { a: number; b: number }>,
+): readonly Left<A, B>[] {
+  if (left === was || before === after || !before.length) return left;
+  const there = new Set(after.map((r) => r.id));
+  const gone = before.filter((r) => !there.has(r.id));
+  if (!gone.length) return left;
+  const had = new Set(was);
+  const by = bonds();
+  const ends = new Map(gone.map((r) => [r, endAtomsOf(r, by)]));
+  const taken = new Set<Relation>();
+  return left.map((l) => {
+    if (had.has(l)) return l;
+    const ids = new Set(l.atoms.map((a) => a.id));
+    const own = gone.filter((r) => !taken.has(r) && ends.get(r)!.some((id) => ids.has(id)));
+    for (const r of own) taken.add(r);
+    return own.length ? { ...l, relations: own } : l;
   });
 }
 

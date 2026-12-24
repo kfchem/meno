@@ -91,6 +91,10 @@ export class DrawnClock {
     this.going = go;
     return go;
   }
+  /** Whether any that hears is still on its way. */
+  busy(): boolean {
+    return this.heard.size > 0;
+  }
   /** Each that hears told of the step. */
   tell(): void {
     for (const f of [...this.heard]) f();

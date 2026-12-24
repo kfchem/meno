@@ -10,8 +10,10 @@ import { styleOf } from "../../../../lib/chem/style";
 import { carriedByCycle, cycleThings, snapToCycles } from "./cycles";
 import { atomsTaken } from "./selection";
 import { partTaken } from "./partTaken";
+import { freeSelected } from "./orbitals";
 import { MOV_PX } from "../constants";
 import { marksMoved, marksShown } from "./markPlaces";
+import { wholesOf } from "./superposition3d";
 import { copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { DURATION, easeOut } from "../../../theme/motion";
 
@@ -285,7 +287,7 @@ type Leave = { arrows: Set<number>; pluses: Set<number>; captions: Set<number>; 
  * What a move of the selection of `st` carries - the atoms
  * selected (a bond's two with it), the arrows, "+" signs and words among them,
  * the molecules in 3D, pictures, texts' sheets, PDFs - or a page of one spread, alone - slides, shapes, writing
- * by hand, catalytic cycles with what lies on them, a workflow's sets with
+ * by hand, orbitals free on the page, catalytic cycles with what lies on them, a workflow's sets with
  * what they hold, and steps, and conversations by their cards (their frames,
  * not what lies inside) - and where all of it is, (dx, dy) from where it was
  * then (`at`): the atoms, and the rest (document `placeMarks`). `leave`: the
@@ -307,7 +309,8 @@ export function selectionCarried(st: EditorState, leave?: Leave, views3d: readon
     .map((o) => (leave ? { atoms: o.atoms.filter((id) => !leave.atoms?.has(id)), captions: o.captions.filter((id) => !leave.captions.has(id)) } : o));
   // (a bond selected takes its two atoms: utils/selection `atomsTaken`)
   const takenAtoms = new Set([...atomsTaken(st.model, st.sel), ...held.flatMap((h) => h.structures.flat()), ...onCycles.flatMap((o) => o.atoms)]);
-  const takenSolids = new Set([...st.sel3d, ...views3d, ...held.flatMap((h) => h.molecules)]);
+  // (one of a superposition selected takes the others along: ./superposition3d)
+  const takenSolids = new Set(wholesOf(st.molecules3d, [...st.sel3d, ...views3d, ...held.flatMap((h) => h.molecules)]));
   const atoms = st.model.atoms.filter((a) => takenAtoms.has(a.id)).map((a) => ({ id: a.id, x: a.x, y: a.y }));
   // (the arrows, "+" signs and words among them, and those selected for themselves - each once)
   const carried = selectionScheme(st, takenAtoms);
@@ -331,6 +334,7 @@ export function selectionCarried(st: EditorState, leave?: Leave, views3d: readon
   const slides = st.slides.filter((s) => st.selSlides.has(s.id)).map((s) => ({ id: s.id, x: s.x, y: s.y }));
   const shapes = st.shapes.filter((s) => st.selShapes.has(s.id));
   const inks = st.inks.filter((k) => st.selInks.has(k.id));
+  const orbitals = freeSelected(st);
   // (conversations selected by their cards: each frame with its card, what lies inside left where it is - as its tab drags it)
   const conversations = st.conversations.filter((c) => st.selConversations.has(c.id) && !c.wholePage);
   const at = (dx: number, dy: number): { atoms: { id: number; x: number; y: number }[]; marks: MarkPlaces } => {
@@ -351,6 +355,7 @@ export function selectionCarried(st: EditorState, leave?: Leave, views3d: readon
         pdfPages: pdfPages.map((q) => ({ ...q, x: q.x + dx, y: q.y + dy })),
         slides: slides.map(by),
         shapes: shapes.map((s) => shapePlace(s, { x: dx, y: dy })),
+        orbitals: orbitals.map((r) => ({ id: r.id, x: r.at.x + dx, y: r.at.y + dy })),
         inks: inks.map((k) => ({ id: k.id, strokes: k.strokes.map((s) => strokeMoved(s, { x: dx, y: dy })) })),
         cycles: cycles.map((c) => ({ id: c.id, x: c.x + dx, y: c.y + dy })),
         conversations: conversations.map((c) => ({ id: c.id, x0: c.x0 + dx, y0: c.y0 + dy, x1: c.x1 + dx, y1: c.y1 + dy })),

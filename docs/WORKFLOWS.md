@@ -166,11 +166,11 @@ in 3D, arrows, text - and is made of three things:
   does; below it, what it does and how (*Optimise · GFN2-xTB*), whole, on
   as many lines as it needs - broken between its parts, and inside a part
   only between the items of a list it names (*too many bonds, no
-  electrons*), never inside one. Past four lines it is cut, its last
-  line ending in an ellipsis, on the card shut and opened alike: a
-  setting of long numbers (five digits in each of *Compare bonding*'s)
-  or a long text typed into an option can take more. Opened, the card's
-  options show each value whole. A number it says is one the run will
+  electrons*), never inside one. Past four lines the shut card cuts it, its last
+  line ending in an ellipsis: a setting of long numbers (five digits in
+  each of *Compare bonding*'s) or a long text typed into an option can
+  take more. Opened, the card says it whole, the further lines easing in,
+  and its options show each value. A number it says is one the run will
   use: one not given yet - a window the chemist has still to give - is
   left out of the line, its unit with it, and the card's state asks for
   it; one the run would refuse (a Rank keeping no whole number, a reach
@@ -180,7 +180,10 @@ in 3D, arrows, text - and is made of three things:
   edge and gives on its right.
 - **Wires.** Curves from port to port, leaving and arriving level; while
   a step runs, the wire into it moves (a slow dash),
-  and goes still when it is done.
+  and goes still when it is done. Pointed at or selected, it goes on moving,
+  in the highlight, as any wire takes it; it comes to be dashed, and solid
+  again, softly. A card's edge takes the accent and gives it back as softly
+  as the card is selected or let go, and so does a selected text sheet's.
 - **Running, unseen.** A running step's icon turns and its wire's dashes
   move only while the page can be seen. With Meno's window minimised or
   hidden (as the window itself says), the page's document hidden, or the
@@ -404,9 +407,17 @@ arrow in its frame has no properties added and nothing said.
 
 - Which structures an arrow has is the page's own reaction rule (ATOM-MAPPING.md,
   *On a drawn scheme*): reactants and products only near its tail and its
-  point, chained by a "+" - of the set's structures alone. A reagent is a
-  structure alongside the arrow's words, as near them as a reactant must be to
-  the tail (five bonds, as an RXN file reads a reaction).
+  point, chained by a "+" - of the set's structures alone, each arrow read
+  beside the page's others, so that two rows close to each other are two
+  reactions. A reagent is a structure alongside the arrow's words, as near
+  them as a reactant must be to the tail (five bonds, as an RXN file reads a
+  reaction), on no arrow's side; between two rows, the arrow's whose words it
+  is nearer by more than a bond.
+- A structure the drawing gives to no one arrow - as near one as another, no
+  "+" saying whose it is - has no role, said: "1 structure that could be one
+  arrow's or another's: join it to its own with a plus". One between two steps
+  that the first may have made and the next uses is the next reaction's
+  reactant, said too.
 - A plain, dashed or bent arrow gives roles; an equilibrium too, as drawn (its
   tail side the reactants), said once, with their number where there are several. A crossed-out arrow, a retrosynthetic
   one (its tail holds the target), a line with no head and a two-headed arrow
@@ -447,11 +458,11 @@ new kind comes with Meno, as a new role does (PLUGINS.md, *Roles*).
 | Filter | a funnel | molecules in 3D, or a conformer set | those whose properties meet its conditions - each a property, a comparison and a value with its unit, or another of its properties ("its product"); all of them, or any; the rest out of its second exit, *The rest*, each saying why - one with no value for a property named, that it has none (*Filter*, below) |
 | Rank | a numbered list | molecules in 3D, or a conformer set | the first N by a value they carry - lowest or highest first - in each group, in each value of a property (*path*, *species*), or of all together; the rest out of its second exit, *The rest*, each saying its place, or why it was not ranked (*Rank*, below) |
 | Take frames | frames taken along a path (drawn) | molecules in 3D with frames - a path a step found, an optimisation's way down, a scan | **molecules in 3D**: the frames asked for, each a molecule of its one geometry - the highest in energy, the first, the last, its entry frame (what a set takes of it otherwise: a path's last), or the highest and as many either side - each with all its frame held (its energy, marks, properties) and the molecule and frame it came from - and, of what its molecule holds (on its entry frame), only what *Keep from its molecule* names, one name to a line, as it is: none, unless named, so that a value worked out for the molecule never reaches its frames unasked; a frame that holds one of them itself, of another value, keeps its own, the line saying so once; a name a molecule does not hold, said, with how many ("path not on 2 molecules", "pc not on any molecule") (2026-10-30); the highest of a molecule whose frames do not all have an energy refused, naming it, never the highest of those that do; of frames equally high the first taken, the step's line naming them all - nothing chosen silently (`workflow/takeFrames.ts`) |
-| As conformers | a ring, the others behind it, kept together in a bracket (drawn) | a compound set of molecules in 3D | **a conformer set**: entries of the same constitution, as *Group* by constitution takes one - the same atoms, bonded the same way, however numbered (a ring drawn in either of its Kekule structures one), of the same charge and spin - and the same stereoisomer, read from each one's own geometry before it runs (an entry whose stereoisomer is not known - not asked, not perceived, or left unspecified - refuses it, saying which: constitution alone would sum diastereomers), as conformers of one compound; only where each compound's entries come from one calculation, with energies from one source and the same stereo labels, else not at all and why (one list of energies at two levels means nothing). What its entries keep - the drawing each was made from, how - goes with the compound only where all keep it alike |
+| As conformers | a ring, the others behind it, kept together in a bracket (drawn) | a compound set of molecules in 3D | **a conformer set**: entries of the same constitution, as *Group* by constitution takes one - the same atoms, bonded the same way, however numbered (a ring drawn in either of its Kekule structures one), of the same charge and spin - and the same stereoisomer, read from each one's own geometry before it runs (an entry whose stereoisomer is not known - not asked, not perceived, or left unspecified - refuses it, saying which: constitution alone would sum diastereomers), as conformers of one compound; only where each compound's entries come from one calculation, with energies from one source and the same stereo labels, else not at all and why (one list of energies at two levels means nothing). An entry whose atoms are listed in another order than its compound's first is put in the first's, everything it keeps by atom with it, and counted (*One compound, one atom order*, below); where which atom is which is not certain, no set is made and why is said. What its entries keep - the drawing each was made from, how - goes with the compound only where all keep it alike |
 | Choose one | a pointer choosing | a conformer set | **a compound set**: one conformer of each compound - its lowest in energy, or one by its number, in the order the step before gave them (a conformer search's, as its program made them; a *Rank* step's, as it ranked them); the rest out of its second exit, *The rest* - a conformer set |
-| Check structures | a ring, ticked (drawn) | structures drawn | each kept as drawn - never one changed - or set aside out of its second exit, *Set aside*, saying why: more than one part (a salt, a mixture), an atom with more bonds than it can have, a part with no electrons (H+), a radical; each looked for unless the step's options keep it. Too many bonds is Meno's one rule on the structure drawn, the one the canvas rings atoms by (EDITOR-2D.md, *Too many bonds is one rule*): an atom is named for it only where the canvas rings it, and the valences the plugin sends are not read. The rest is Meno's, on what the plugin that does the checks makes of each structure (PLUGINS.md, `structure_facts`): what that toolkit alone could not read or make sense of is said in its name and words ("RDKit could not read it (SANITIZE_KEKULIZE)") - a structure whose valences the toolkit cannot hold, a chloride bridging two metals, among them: the plugin says that trouble only in words, which Meno does not read for a reason, so such a structure is still set aside in them |
+| Check structures | a ring, ticked (drawn) | structures drawn | each kept as drawn - never one changed - or set aside out of its second exit, *Set aside*, saying why: more than one part (a salt, a mixture), an atom with more bonds than it can have, a part with no electrons (H+), a radical; each looked for unless the step's options keep it. All of it is Meno's own reading of the drawing, with no plugin (*What Check structures counts*, below) |
 | Stereoisomers | the letters R/S, as a drawing writes them | structures drawn | each that leaves stereo open as every stereoisomer of it that can be made in 3D, each a drawing - a C=N whose E/Z is none of its own never enumerated, and said so on each one's record (*C=N double bonds whose E/Z is none of their own*); each with AND or OR groups as each of its halves that can be made in 3D, the half as drawn first, said on each (*Stereoisomers is Meno's*, below); one with nothing open, or nothing that could go more than one way (a bridgehead its rings fix), as drawn; set aside out of its second exit, *Set aside*, saying why: an allene's axis left open, more than *At most* stereoisomers (32 unless changed: whole, never some of them - counted only as far as one past it, saying the most its open stereo could give), one that takes longer than its *Time for one* to look at (30 s unless changed: alone, the rest as they are), or - as the option says - all that leave stereo open. Meno's: what is open and how many by Meno's own reading and count, each made by the plugin that makes stereoisomers; an axis's or a run's configuration chosen by Meno among the embeddings made (*Stereoisomers is Meno's*, below) |
-| Descriptors | a ring and the lines of what is worked out for it (drawn) | structures drawn | each as drawn, with numbers worked out of it on its record (*A structure drawn's record*), each its unit and how: RDKit's average molecular weight (`mw`, g/mol), Wildman-Crippen logP (`logp`), topological polar surface area (`tpsa`, Å²), hydrogen-bond donors and acceptors (`hbd`, `hba`) and strict rotatable bonds (`rotatable`) - a lone atom or ion (Na+, Cl-) without its logP, which is defined for none, saying so (`not_given`: "logp: not defined for a lone ion"); one RDKit cannot make sense of set aside out of *Set aside*, saying why |
+| Descriptors | a ring and the lines of what is worked out for it (drawn) | structures drawn, molecules in 3D, or a conformer set | **the same kind of set**: each as it came, with numbers worked out of it - on its record where it is a structure drawn (*A structure drawn's record*), among its properties where it is in 3D - each its unit and how: RDKit's average molecular weight (`mw`, g/mol), Wildman-Crippen logP (`logp`), topological polar surface area (`tpsa`, Å²), hydrogen-bond donors and acceptors (`hbd`, `hba`) and strict rotatable bonds (`rotatable`) - a lone atom or ion (Na+, Cl-) without its logP, which is defined for none, saying so (`not_given`: "logp: not defined for a lone ion"); one RDKit cannot make sense of set aside out of *Set aside*, saying why. None of the six reads where the atoms stand, so a molecule in 3D is given what the same molecule drawn is given, conformer for conformer (*Descriptors from a molecule in 3D*, below) |
 | Enumerate | one ring, three made from it (drawn) | *Template*: one structure drawn - more than one is refused, saying how many came in | **structures drawn**, made from the template in 2D by rule, as *By* says: by *R groups*, its R atoms numbered (R1, R2) and a list of groups typed for each number ("R1: Me, Et"), every combination made, R1 outermost; by *Substituents*, atoms chosen on the drawing as *Positions* and one list of groups, each position's hydrogen replaced by a group, *One at a time* or *Together*. Each group is read as one typed on the canvas is, and drawn out as an abbreviation is; each product is numbered by its place in the order (its record's `number`). It does not run while a line cannot be read or the template's R atoms or positions cannot take the groups, saying which, nor past 10,000 combinations (`MOST_COMBINATIONS`); a combination that gives a structure made already, by Meno's identity, out of its second exit, *Aside*, saying "Same as n" (`workflow/enumerate`, `workflow/substituents`; WORKFLOWS-FOUNDATION.md, *Enumerate*) |
 | Tag | a tag | molecules in 3D, or a conformer set | each the same, with an ID of its own - *start-1*, *start-2* - under the name given, which rides along with every entry made from it, so that two inputs are matched on it later (STRUCTURE-STEPS.md); no name, it does not run; a name the entries carry already is refused |
 | Species | a plus and a minus, each in a circle (drawn) | molecules in 3D, or a conformer set | each with the charge and multiplicity given - one left blank as the entry has it - its energy and calculation, of another state, gone; one whose electrons cannot have them out of its second exit, *Failed*, saying why (STRUCTURE-STEPS.md, *Species*) |
@@ -480,12 +491,13 @@ order Quick Add lists each one's steps in, family by family
 *Repeat*, Meno's too, are below (*Repeat*; *As built*). The first eleven
 run a program; the next eight work on a set's entries
 alone (*Who does a step*); of the three after them, *Check structures* is
-Meno's, on the facts the plugin that does the checks gives of each
-structure, *Stereoisomers* is Meno's, on what the plugin that finds
+Meno's own, *Stereoisomers* is Meno's, on what the plugin that finds
 stereoisomers perceives and makes, and *Descriptors* is a plugin's
-(RDKit's), done at once in its worker on structures drawn (PLUGINS.md,
-*steps on structures drawn*), each with its own options: they change no
-atom or bond of a structure they keep, and choose nothing for one.
+(RDKit's), done at once in its worker - on structures drawn (PLUGINS.md,
+*steps on structures drawn*) and on molecules in 3D and conformer sets
+(PLUGINS.md, *Values worked out of each entry*) - each with its own
+options: they change no atom or bond of a structure they keep, and choose
+nothing for one.
 *Enumerate*, after them, is Meno's own on structures drawn, and makes new
 ones (WORKFLOWS-FOUNDATION.md, *Enumerate*); it is not *Generate*, which
 a plugin's program or model fills. Those from Tag on
@@ -505,6 +517,73 @@ and says so on it and on the step's line - *one atom: its only conformer*;
 step's (2026-11-01). More kinds come with Meno as they are needed - a
 free energy from an energy and its corrections, a template input written
 out - each specified before it is built.
+
+### What *Check structures* counts
+
+Each structure is read as it is drawn, by Meno alone (`workflow/checkStructures`,
+`lib/chem/electrons`), and no plugin has to be there. The first thing found that
+the step's options do not keep sets it aside:
+
+- **Parts.** As many as the canvas tells apart: a counter-ion is a part of its
+  own, a hydrogen bond joins none, and a ring bound to a metal through all its
+  atoms is one with it. A label that is a salt as a whole (K2CO3) is one part.
+  Pieces made one structure (*Make one structure*: Na+ and Cl-, two waters) are
+  one part, each piece's electrons counted apart. A label that is no structure
+  alone - an R by itself - is none, and is set aside: *no structure to check: R
+  alone*.
+- **Too many bonds.** The one rule the canvas rings atoms by (EDITOR-2D.md,
+  *Too many bonds is one rule*): an atom is named for it only where the canvas
+  rings it.
+- **Electrons.** A part's electrons are its atoms' atomic numbers and its
+  hydrogens', drawn or not, less its charge. None left is H+, He2+. A D or a T
+  is a hydrogen. A carbon of a ring or chain bound to a metal through all its
+  atoms gives one of its four bonds to the metal's: a cyclopentadienyl drawn
+  with two double bonds and no charge is C5H5. A group a file puts on any one of
+  several atoms (a bond with `ENDPTS` and `ATTACH=ANY`: a methyl somewhere on a
+  ring) is on one of them, in place of a hydrogen.
+- **Radicals.** An atom drawn with a doublet's or a triplet's dots; an atom with
+  no dots whose valence electrons, less its charge, leave an odd number outside
+  its bonds (Me3Sn, the O of an alkoxyl, ClO2); and a part of an odd number of
+  electrons with no such atom to name (Na, Me2Al, HgMe): *a radical: an odd
+  number of electrons, so at least one unpaired*. Charge-separated and lent
+  bonds count as they are drawn, so a nitro group, an N-oxide, a zwitterion, a
+  sulfoxide written either way, a hypervalent P, S or halogen, an amine-borane
+  and an ion alone are none. A singlet carbene's two electrons are a pair: kept.
+  A doublet on a carbon bound to a metal through its pi system, with no double
+  bond of its own - the fifth carbon of a typed Cp, an allyl's end - is the
+  electron it gives to that bond, and no radical's; one on any other atom of the
+  ring, or on a CH2 beside it, is.
+
+Where the drawing does not say, the step says so and does not guess:
+
+- **Two electrons, a pair or not.** An atom drawn with no dots, two or more
+  electrons in no bond and an orbital empty beside them - a carbene's C, a
+  nitrene's N, a lone C or O atom - is set aside, in words of its own:
+  *electrons in no bond on C: paired or not, the drawing does not say*. Drawn
+  as a singlet or a triplet, it is one or the other. The pair tin, lead and
+  bismuth keep in their lower valence (SnCl2), and a lone ion's or atom's two
+  s electrons (Sn2+, Mg), are paired.
+- **A metal's own electrons.** A transition metal's d electrons are never called
+  a radical's (IUPAC, *Compendium of Chemical Terminology*, *radical*). They are
+  taken as paired where the d count says so - d0, an oxo's double bond two
+  charges (MnO4-, OsO4), d10, and the d8 of a second- or third-row metal with
+  four donors, square planar: Pd(II), Pt(II), Rh(I), Ir(I), Au(III) - and
+  otherwise the structure is kept and the step's line counts it: *2 not checked
+  for radicals (Fe, Co)*. Where all its electrons are an odd number (CuCl2,
+  FeCl3, VCl4) one at least is unpaired, and it is kept with that said: *1 kept
+  with an odd number of electrons (Cu)*. A structure with an R, or with a label
+  Meno does not know, is kept and counted as not checked. Zinc, cadmium and mercury are counted as a
+  main-group metal is, and an atom bonded to a metal that donors coordinate is
+  judged only by the dots drawn on it.
+- **A metal whose ligands are not stated** (PdLn) is set aside: *not checked: its
+  ligands are not stated*.
+
+A multiplicity follows from the same count, one more than the unpaired
+electrons, and is none where the drawing leaves them open (`electronsOf`).
+
+A long set is read in turns that let the page go on, as *Duplicates* is
+(`workflow/meno` `inTurns`): the step's card says how many it has been through,
+and *Stop* gives it up, with nothing put in.
 
 ### Path search
 
@@ -741,7 +820,7 @@ on it.
   mixed. A sum none of whose parts is a calculation's thermochemistry has
   no sigma to read, and is refused for G - as read or left out. The
   step's line names each part at its own level: "ΔG‡ 9.41 kcal/mol (G =
-  energy at B3LYP/def2-TZVP + thermo.g-correction at GFN2-xTB + standard
+  energy at B3LYP/def2-TZVP + thermal correction to G at GFN2-xTB + standard
   state, 298.15 K)".
 - **What it gives**: `barrier`, in kcal/mol, the saddle point's value less
   its start's, the hartree at CODATA 2018's value (627.5094740631 kcal/mol,
@@ -1490,7 +1569,70 @@ beside its edge - being drawn over all of it.
   them: a Frequencies step on one gave nothing downstream.) The modes'
   displacements stay with a molecule of one geometry's calculation, not
   each frame's;
-- **As conformers**: the same entries, as a conformer set.
+- **As conformers**: the same entries, as a conformer set, all of a
+  compound's in one atom order.
+
+**One compound, one atom order.** A conformer set comes out as one
+molecule for each compound, its conformers its frames: one list of atoms,
+one of bonds, and a list of places for each frame. So the conformers of a
+compound have to have their atoms in one order, and records of one molecule
+need not: another program, or another drawing, lists them otherwise.
+*As conformers* (`workflow/meno.ts` `asConformers`, `workflow/renumbered.ts`
+`asFirst`) matches each entry with its compound's first
+(docs/ATOM-MAPPING.md, *One compound, its atoms in another order*) and:
+
+- an entry already in that order is passed on as it came, also where its
+  bonds are written another way that is the same structure: a nitro group's
+  double bond at its other oxygen, an amidinium's at its other nitrogen. An
+  acid's C=O at its other oxygen is not, its O-H hydrogen listed or not: that
+  entry is in another order. At a centre whose
+  neighbours change places by themselves (five neighbours, seven and more, a
+  T-shaped or seesaw main-group atom) the list's own order is kept;
+- one that lists a CH2's two hydrogens, or other equivalent atoms no turning
+  about a bond exchanges, in each other's place is in another order, and is
+  matched anew as a whole: listed so in one geometry, these change places and
+  no other atom does; in another conformer other equal atoms may too, where
+  the entry lies nearer so;
+- another is renumbered: each atom keeps its place in space and takes the
+  first's number - of equal atoms, the numbers that lay the entry nearest the
+  first, so that one geometry listed in another order is one conformer to
+  *Duplicates* -,
+  and everything the entry keeps by atom goes along
+  (`entryRenumbered`, the one way *Atom map* does it too) - lists by atom, a
+  vibration's modes, restraints, measures' names, stereo elements and
+  labels, the drawing's atom each is, the atoms its mirror image swaps,
+  the atoms a run held, its calculation's results. A result that numbers
+  atoms in words of its own, and the files the results were read from,
+  are left behind. Its bonds are written as the first's, so that a ring
+  drawn in the other Kekule structure is no other molecule; its numbering
+  is said as *Atom map* says one, so that restraints made in the old order
+  are not held on what are now other atoms. The step's line counts them:
+  *1 compound · 2 · atoms of 1 put in the first's order*;
+- one whose match is not certain is not guessed: the step makes no set and
+  says *Compound a: which atom of entry 2 is which of entry 1 is not certain*,
+  and why;
+- one with too many ways to match its equal atoms to try them all, as many
+  solvent molecules in one record have, is put in the first's order rightly
+  by its bonds and its centres, and the line says that it may not be the
+  nearest: *1 entry has too many ways to match equal atoms to try them all: a
+  nearer one could be missed*. *Atom map* says the same;
+- one that would lie nearer with a metal's three ligands, or four twisted
+  ones, the other way round keeps them as they stand, and the line says so:
+  *1 entry would lie nearer its compound's first with a metal's ligands the
+  other way round: kept as it stands*;
+- one listed in the first's order with a centre that no order has as the first
+  has it is left as listed, and the line says so: *1 entry has a centre or
+  double bond the other way round than its compound's first: atoms left as
+  listed*. One whose double bonds are where the first has single ones, as the
+  two forms of a cyclooctatetraene, however its atoms are matched, is not
+  certain, and no set is made.
+
+The page goes on while the step works, inside one large record too, and Stop
+is heeded there; and while it still asks which stereoisomer each entry is,
+which it is shown to do once that takes a quarter of a second.
+
+A set made before this and saved keeps its places as they were: run the
+step again.
 
 They are calculation results as Meno knows them: the frames chip,
 pointing at atoms, the lists. Each exit's set feeds the next step.
@@ -1551,14 +1693,36 @@ table*.
 
 *Open as a table*, on the set's menu or in the line of its tab, reads them in
 the column beside the texts and PDFs, a tab of their own named as the
-set is (2026-10-21):
+set is (2026-10-21) - of a small set laid out on the page as of one held
+off it:
 - A row for each entry, in the step's order: its place; in a conformer
   set its compound's letter and its number among that compound's
   conformers; its name; its energy in hartrees; in a conformer set its
   energy above its compound's lowest, in kcal/mol; how many forms of it
   the search found alike, where it said; and *From*, what worked its
-  energy out ("not stated" where nothing says). No share is shown: a
-  share needs a temperature, and the set does not hold one.
+  energy out ("not stated" where nothing says). Its *Share* of its compound,
+  in per cent, is shown where the step that made the set gave it one
+  (*Populations*), and only there: a share needs a temperature, so the table
+  works none out.
+- **A column for each property any entry has** (`foundColumns`), after
+  those, its unit in its name; an entry without it has an empty cell, and a
+  property none has is no column.
+  - *Converged*: the run that ended at the entry's geometry ("optimisation
+    with restraints held"). *Held*: what that run held, in words, atoms from
+    1 ("distance 1-2 at 1.5 Å; atom 3"). Both are of the geometry the entry
+    has now: a geometry changed since, or a run that failed, has neither.
+  - *Restraints*: those the entry carries for the next step; "minimised with
+    restraints" where a *Minimise with restraints* held some and left none
+    with it; "made before Atom map numbered it anew" where they are of
+    another numbering of its atoms.
+  - *G*, *H*, *ZPE* and *G − E*, in hartrees; how many *Imaginary*
+    frequencies, and its two largest, in cm⁻¹. Then every other property of
+    its record, under its own name (an RMSD in Å, a score).
+  - One worked out in more than one way is a column for each, named for what
+    tells them apart ("G · 298.15 K", "G · 350 K"), as *Molecules seen as a
+    table* does (lib/table `propertyColumns`).
+  - A list or a table within an entry is no column; the line at the top
+    counts these, and says which on hover.
 - **A row that did not finish says so** in its *Failed* column - the
   failure in words ("not converged", "refused"), or "not known if
   finished" where its file's record of which frames failed did not read -
@@ -1568,11 +1732,16 @@ set is (2026-10-21):
   frame carries a *Failed* field beside its energy (2026-10-23).
 - Pressing a column's name sorts by it, again the other way; rows with no
   value go last. Only the rows in view are drawn, so 1,000 scroll as 10 do.
+- *Copy* copies the rows chosen, *Copy all* every row, as sorted: the
+  columns' names, then a line for each row, a tab between cells. A number is
+  copied in full, not cut to the decimals shown, its minus a hyphen, so that
+  a spreadsheet reads it; *ΔE* and *Share* are copied as they are shown.
 - Rows are chosen as in a list (a click; ⌘ or Ctrl to add or take one;
-  Shift for those between, as sorted). *Put on the page* puts those chosen
-  beside the set as a set of their own, "From" the set's name, in the
-  set's order: each one geometry with its energy and what worked it out,
-  and of its calculation only what is of that frame. A compound's
+  Shift for those between, as sorted). *Put on the page*, where the set is
+  held off the page, puts those chosen beside the set as a set of their own,
+  "From" the set's name, in the set's order: each one geometry with its
+  energy and what worked it out, and of its calculation only what is of
+  that frame. A compound's
   conformers chosen stay one conformer set, so that the new set counts
   them as the step's did ("5 conformers of 2 compounds"). Where some of the
   compound's conformers are left out, the set is a part of a search
@@ -1616,16 +1785,19 @@ above). (Until
 kept.)
 
 Meno's own steps take no time to speak of and are done at once, all but
-Remove duplicates (2026-10-14). Thousands of conformers alike take it seconds,
-so it works in turns that let the page go on. Its card says it is
-running, and how many of its entries it has been through, and its results
+Remove duplicates (2026-10-14) and As conformers. Thousands of conformers
+alike take the first seconds, and hundreds whose atoms are each listed in
+another order the second, so each works in turns that let the page go on.
+Its card says it is running, and how many of its entries it has been
+through, and its results
 go in at the end as one edit. Stop, from its menu, gives it up at its
 next turn ("Stopped after m:ss"); where what comes in changes meanwhile
-(an edit, an undo, its set deleted), nothing of the old is put in, and it
-says so, changed, to be run again. It lays a conformer only over those kept
-that could be alike: their radii of gyration, and each atom's distance
-from the middle, within the RMSD asked. Those are bounds the RMSD never
-falls below, so it keeps what laying each over every one would.
+(an edit, an undo, its set deleted), the results are of what came in when
+it started, and it says so, changed, to be run again. Remove duplicates
+lays a conformer only over those kept that could be alike: their radii of
+gyration, and each atom's distance from the middle, within the RMSD asked.
+Those are bounds the RMSD never falls below, so it keeps what laying each
+over every one would.
 
 Run again, a step replaces its result set's entries with the new run's,
 gliding to where they now are; earlier runs are kept in the step (*Runs*,
@@ -1645,6 +1817,30 @@ fitted to their members the same way, without laying them out again. A
 molecule switched is one step to undo, with its set; a look
 chosen in Settings is not a step of the workspace, and lays out the
 states an undo goes back to as well.
+
+### The structures of a set cleaned up
+
+*Clean up its structures*, on the menu of a set that holds structures drawn
+on the page, lays out those and no others: a page may hold several sets, and
+structures in none. Ctrl/Cmd+Shift+K does the same with the set selected - by
+a click on its tab, or with other things - and with the pointer on its tab
+and nothing selected (`chem/cleanUpAsked` `askedByKey`).
+- What is selected comes before what the pointer is on, as for a structure.
+  Several sets selected are all cleaned, and with atoms or bonds selected
+  too, those as ever: a structure in no set, partly selected, by its part. A
+  set that holds no structure on the page - molecules in 3D, a large
+  result - has no such row, and the key on it moves nothing: never the page
+  round it.
+- The key stands beside the row where it does just that; not where something
+  else is selected, which it would clean.
+- The structures stay the set's, in its order and each with what is known of
+  it; the frame is fitted round them as after any other change of them, and
+  one undo takes it all back.
+- The page is free meanwhile: the structures are laid out off its thread, a
+  few at a time. A Clean-up - this or any other - that takes over a second
+  says so at the page's corner, *Cleaning up* with its time and *Stop*, which
+  ends it there and then with nothing moved. What cannot be laid out is left
+  as drawn and named, the others cleaned (docs/EDITOR-2D.md).
 
 ### Restraints wired in
 
@@ -1812,8 +2008,9 @@ is not held to one.
   app menu's Quit, the Dock's Quit and the system's own request to quit (a
   log out or restart, which then stops at the question) close the window,
   so they ask what the close button asks - Cancel keeps Meno open. With
-  nothing unsaved they quit at once (`src-tauri/src/quitask.rs`; the page
-  says whether anything is unsaved, `lib/doc/unsavedWork.ts`).
+  nothing unsaved, and no file being written, they quit at once
+  (`src-tauri/src/quitask.rs`; the page says whether there is either,
+  `lib/doc/unsavedWork.ts`).
 - **Jobs go on** (decided). Closing with jobs waiting or running says how
   many will go on, and asks nothing else; those waiting start in turn,
   without Meno.
@@ -1834,7 +2031,8 @@ is not held to one.
   finished)*.
 - A workspace never saved keeps its jobs with the unsaved workspace Meno
   reopens; closed without saving, its jobs are stopped - said in the
-  dialog that asks about saving.
+  dialog that asks about saving, and none that it did not count
+  (FILE-IO.md, *Not closed on a file being written*).
 - **A render asked for with Render…** is no step's (RENDER.md): nothing
   picks it up again, so its workspace's tab closing stops it, saved or
   not, and asks nothing more. Render as a step's jobs are a step's.
@@ -1959,7 +2157,8 @@ is not held to one.
   is on. It is off unless changed: the maintainer's choice (2026-11-06),
   the default one constant (`JOB_FOLDERS_KEPT`). A folder goes only where the save holds every
   file of the job from that folder (none left out by *Don't keep raw
-  outputs*, none kept again from another file), and only after the save
+  outputs* or for want of room, none that could not be read, none kept again from another file:
+  a folder an output was thrown away from stays), and only after the save
   is complete: Meno reads the file saved back, every file of the job's
   record to its size and SHA-256, checks that the job has finished and
   that its folder holds nothing the record does not, and that the file
@@ -1973,13 +2172,15 @@ is not held to one.
   whose folder went, and what *Show log* and *Show files* show, Meno
   reads from the file saved, as it does from a file opened (FILE-IO.md,
   *A step's jobs*). Where that file is moved or written since, within
-  the session, a later save says those files are not to be had - they
+  the session, and not opened again, a later save says those files are not to be had - they
   are in the file as it was, and in the Trash; Meno takes them from
   neither on its own. A job whose folder went is run again where it
   would have been taken up (*Job keys*).
 - **A saved workspace keeps its jobs' files**, raw outputs included,
   unless the step says *Don't keep raw outputs*; opened elsewhere, *Show
-  files* writes them back out (docs/FILE-IO.md, *A step's jobs*).
+  files* writes them back out (docs/FILE-IO.md, *A step's jobs*). A job
+  whose folder was cleared before any save kept its files has none to keep:
+  Save says so once, with the step's name.
 
 ## Licences
 
@@ -2373,7 +2574,8 @@ Decided while building it, for the maintainer to confirm:
     holds it, *Kept* lets it go again. A run kept is never dropped, however
     many there are: what bounds them is the workspace file's own size -
     the warning before a save takes it past a size, and the most a file
-    may hold, 1 GB (FILE-IO.md, *A step's jobs*: *A size warning*).
+    may hold, 1 GB (FILE-IO.md, *A step's jobs*: *A size warning*, *Room
+    for them*).
 
   Running the step again drops the others from the workspace, and so
   from its file when it is next saved. Meno says which, and what they gave, before
@@ -2422,7 +2624,11 @@ after it; no output of a real run is kept in the repository.
 Decided while building it, for the maintainer to confirm:
 
 - **RDKit's conformer search in a step is the one *3D structures* makes
-  on the canvas** - ETKDG v3, then MMFF94, MMFF94s or UFF - with the same
+  on the canvas** - embedded by ETKDG v3, and half the tries free of its
+  rules for torsions, so that a cis amide or an E ester is tried as any
+  other form is (PLUGINS.md, *No rule of the plugin's leaves a conformer
+  out*), then
+  MMFF94, MMFF94s or UFF - with the same
   options, starting from those chosen in Settings, *Chemistry*, on its *3D* card
   (2026-10-13), run as a job: RDKit's own Python runs a script of the plugin's
   on the molecule written into the job's folder, so that a long search
@@ -2699,8 +2905,26 @@ Decided while building it, for the maintainer to confirm:
   Either way it goes without the molecules a large set holds itself -
   with its step, it is empty until the step runs again; alone, an empty
   frame - so they are never copied twice (2026-10-22).
+- **A pasted step names the pasted atoms** (`workflow/atomsNamed`).
+  Enumerate's *Positions* are atoms of a drawing, kept by their ids, and an id
+  is another atom on another page. Pasted with its drawing, the step names the
+  pasted atoms. Pasted without, it names the atoms it named only where their
+  structure is on the page and says what it said when the step was copied (the
+  copy carries that: `WorkflowStep.names`, by `signatureOf`, as a molecule in
+  3D knows its drawing). Otherwise - in another workspace, or with only some of
+  those atoms copied - it names none, its card says *No positions yet*, and it
+  does not run until they are chosen: never fewer atoms than were chosen, nor
+  others. A procedure names none.
+  - A file opened names them where every one is in its drawing, or in a
+    structure one of its sets holds off the page; else none. A procedure
+    shared as a file by an earlier version named atoms of the page it was made
+    on, and the first structure put on its empty page would have been given
+    those ids.
+  - A run keeps the options it ran with as they were: they say what was done
+    then, and set nothing.
 - **A running step is left out** when a selection is deleted or cut; it
-  is asked about on its own, as before.
+  is asked about on its own, as before. A cut says that it was left in
+  place.
 - **A procedure keeps the sets the chemist drew**, as empty frames for
   an input, **not those its steps made**: a wire from a result set is,
   in the procedure, from the step that made it. Put down, it is the
@@ -2748,7 +2972,7 @@ Built, as the maintainer chose from pictures (decided: 18, 19):
   and no larger than its name needs.
 - **Steps' cards**: the icons in a column of their own - what it does,
   and its state's beside its state - and no rule; what it does and how,
-  whole, on the lines it needs, four at most, broken as its state is
+  whole, on the lines it needs, four at most on a shut card, broken as its state is
   (pageGl/cardFace `settingLines`). A step Meno does may say its
   options its own way (*Choose one*: *Lowest in energy*, *Number 3*).
 - **Chips on the page** (*How it looks*): drawn at the page's scale -
@@ -3706,12 +3930,16 @@ molecules in 3D. *Enumerate* (P3) is the first step to use it.
 - **Out.** Such a step's outcome holds structures drawn (`DrawnOutcome`):
   those it kept, and those it set aside. Each exit's set holds its own,
   on the page and in the step's order, each moved whole to its place in
-  the set, laid out as a run lays its results by its atoms' box. Each is a
-  structure of its own, its atoms, bonds and groups numbered afresh, as a
-  paste is. So a step may give many in one numbering, as Enumerate gives
-  its products in their template's, and they stay apart. Any of them
-  that is a record of a stack comes out a structure in its own right. The
-  set says it holds structures drawn, and wires on as a set of them does.
+  the set, laid out as a run lays its results by its atoms' box. Each is
+  a structure of its own, its atoms, bonds and groups numbered afresh,
+  as a paste is, and everything in it that names one of them with it:
+  the configuration it keeps, an arrangement said not to be given, the
+  bonds one passes behind (utils/renumbered). Its configuration, and
+  the values in its record, are thus those it was given. And a step may
+  give many in one numbering, as Enumerate gives its products in their
+  template's, and they stay apart. Any of them that is a record of a
+  stack comes out a structure in its own right. The set says it holds
+  structures drawn, and wires on as a set of them does.
 - **Run again**, the step takes away what it put in its sets, and
   nothing else, and the new ones take their place, the set's top left
   where it was. Each set keeps which atoms its step put on the page
@@ -3882,9 +4110,8 @@ those left open, *Generate*'s, and a SMILES pasted.
   takes a structure drawn with a group against the same drawn absolute is
   not changed here (foundation part 13).
 - **Words**: one the toolkit could not read, or make sense of, is set
-  aside in its name and words, as *Check structures* says it ("RDKit
-  could not read it (SANITIZE_PROPERTIES)"; before, "RDKit cannot make
-  sense of it (...)").
+  aside in its name and words ("RDKit could not read it
+  (SANITIZE_PROPERTIES)"; before, "RDKit cannot make sense of it (...)").
 - **Made again from a drawing** (the page's *3D structure*, made anew):
   what the drawing leaves open is given the configuration the molecule
   made before has, read from its places by Meno - a centre's by the
@@ -4190,10 +4417,10 @@ the build settled:
   said in full, naming the line or the atom. A template whose wedges do
   not say a configuration stops it too, since identity could not judge
   its products.
-- **Valence.** Where a plugin does the checks and is at hand, the
-  template and each option are checked first, and anything flagged stops
-  the step in the checks' words. Otherwise the set says *Valence not
-  checked*.
+- **Valence.** The template and each option are checked first by Meno's
+  rule on too many bonds, and anything flagged stops the step in the
+  rule's words. With more than one structure come in, the set says
+  *Valence not checked*.
 - **Configurations left open.** The products made are each read by Meno
   (its candidates, docs/WORKFLOWS-FOUNDATION.md), a few at a time, the page
   going on between, and the set counts and names by number those with a
@@ -4244,6 +4471,8 @@ the card shows only that way's options (`Option.when`).
   new bond with no pointer to follow; a drawn H is made the R in place.
 - **Positions are an `atoms` option**: the chosen atoms' ids, never
   remembered for another step (`rememberable`), and not shown in Settings.
+  Copied and pasted, a step names the pasted atoms, and a procedure none
+  (*A pasted step names the pasted atoms*, step 7).
 - **The valence checks** ask about each group as they ask about each R
   option (`valenceFlagged`, by way).
 
@@ -4331,8 +4560,11 @@ above) - FOUNDATION's one view that loses nothing.
 each number column with its unit, and says what it is: "12 rows · 3
 columns · 1 not read", what did not read and what was left on hover. Its
 count line says its rows. It is kept in the workspace's file, copied with
-its table, and takes in nothing dropped into its frame. **A set holding a
-number** shows it with its unit, and what worked it out.
+its table, and takes in nothing dropped into its frame. *Open as a table* on
+its menu reads it whole in the column (`ValueTableBody`), every row and every
+column, sorted, chosen and copied as a set of molecules' table is (*Results*,
+*Open as a table*). **A set holding a number** shows it with its unit, and
+what worked it out.
 
 **A text that reads as a table** - a CSV or a TSV, or another text of two
 columns or more, every row - offers *Put on the page as a table* on its
@@ -4369,12 +4601,17 @@ in.
     made alike that is not drawn alike;
   - but a few pairs of compounds Meno cannot yet tell apart are counted as
     one, the second set aside as a copy of the first: the two mirror-image
-    forms of an octahedral metal ([Co(en)3]3+), two metals sharing an edge
-    with their axial groups on one side or on opposite sides, cis and
-    trans of a six-bonded main-group atom such as SF4Cl2, and cis and
-    trans of a metal hydride whose H is written in the metal's label
-    rather than drawn as its own atom (WORKFLOWS-FOUNDATION.md, *what
-    identity joins*).
+    forms of an octahedral centre ([Co(en)3]3+), two metals sharing an
+    edge with their axial groups on one side or on opposite sides, and the
+    isomers of an atom of five bonds (PF3Cl2, a Cl on its axis or not)
+    (WORKFLOWS-FOUNDATION.md, *what identity joins*);
+  - cis and trans, fac and mer are two, at a metal and at a main-group
+    atom of six bonds such as SF4Cl2's; with none given, a third. A
+    hydride written in the metal's label (PtH) rather than drawn as its
+    own atom does not say where it is, so it is that third one; so is a
+    complex or a group written as a label (PtCl2(NH3)2, SF4Cl);
+  - a chelate drawn with its double bond at one of its two like ends or at
+    the other (Co(acac)3's) is one.
 - **The first of each is kept**, in the order they came; the rest go out
   of the second exit, *Alike*, each saying which it is the same as ("Same
   as 3"): by the number their records carry where every one carries one
@@ -4411,6 +4648,45 @@ its card says how many were kept and how many set aside. The kept ones are
 its first exit, *Unlike*; the repeats its second, *Alike*, each with "Same
 as n" on its record. Undo takes the run back as any step's.
 
+### Descriptors from a molecule in 3D
+
+*Descriptors* takes molecules in 3D and conformer sets as well as
+structures drawn, and gives back what it took: the same set, every entry as
+it came, with the six numbers among its properties, which *Filter* reads by
+name as it reads a structure drawn's record.
+
+- **The same values either way.** None of the six is read from where the
+  atoms stand, so a molecule in 3D is given what the same molecule drawn is
+  given, value, unit and method alike; every conformer of a set is given its
+  own, and two conformers of one molecule carry the same. The plugin folds
+  each molecule's hydrogens into the atoms they stand on before it counts,
+  so that what is counted is the molecule and not how its hydrogens are
+  written (PLUGINS.md, *Values worked out of each entry*). An isotope goes
+  with its atom, so a labelled molecule is weighed as labelled: heavy water
+  at 20.027 g/mol, not water's 18.015. A deuterium stays an atom of its own,
+  drawn and in 3D alike, and the plugin counts it so: acetic acid with an
+  O-D has two acceptors by its count, not one.
+- **A molecule that is not known whole is not described.** An entry whose
+  bond orders are not known, or were estimated from where its atoms stand,
+  or whose hydrogens are not in its file, is set aside by name before
+  anything is sent, out of *Set aside*, saying so on itself (`set_aside`);
+  its values would be another molecule's. A PDB entry's orders are not known
+  until its ligands' and its chains' are: its chains' come from the
+  dictionary, or with their hydrogens, so an entry whose ligands' were
+  found from their shape still waits for them ("the bond orders of its
+  chains are not known"). A
+  molecule marked complete without hydrogens is described as it stands
+  (WORKSPACE.md, *Hydrogens and bond orders*). The chemist finds the orders
+  first - from the molecule's shape, from a SMILES or from the dictionary -
+  or adds the hydrogens, and runs it again.
+- **One entry never stops the rest.** One that cannot be made ready for the
+  plugin is set aside with what went wrong, and the others are given their
+  values. Only where that is every entry does the step not run, and it says
+  which was the first, why, and how many more.
+- **What its line says**: how many were given values of how many came in,
+  and how many were set aside by kind, the most first - *6 of 7 with
+  values · 1 set aside (1: its bond orders are not known)*.
+
 ### Filter (2026-10-22)
 
 *Filter*, Meno's own, keeps the entries whose properties meet its
@@ -4439,6 +4715,15 @@ it.
   ("it has no product"); one of them failed or not worked out likewise.
   A text that begins with "its " is written in double quotes; a bare word
   is a text, as before.
+- **A condition's words are the condition.** What the card says of a
+  condition, and what an entry set aside says it did not meet, typed into
+  *Conditions* is that condition again (lib/nodes/filter
+  `conditionText`): a text that would read as something else bare - one
+  holding a semicolon, one that begins with "its ", a number or *true* as a
+  text, an empty one - is said in double quotes ("name = "a;b""), any other
+  bare ("state = finished"). A text with an odd number of double quotes in
+  it, or a semicolon inside double quotes of its own, cannot be typed, and
+  is said bare.
 - **A number is compared in the condition's unit**, converted within its
   dimension only: 0.5 eV against 40 kcal/mol is 11.530274 kcal/mol. A
   property of another dimension, or of none where the condition has one,
@@ -4707,7 +4992,7 @@ term.
   name the sum is written *As* ("G-DFT") - never a name Meno gives an
   entry's own values (an energy, a free energy). Each entry gets the sum,
   in the first value's unit; the number wired in is summed as it is. Its
-  card says the formula ("G-DFT = energy + thermo.g-correction + number",
+  card says the formula ("G-DFT = energy + thermal correction to G + number",
   the number where one is wired in); its line, what it gave ("2 of 2
   entries given G-DFT").
 - **An entry that is no result is never summed** - failed, not converged,
@@ -4716,7 +5001,7 @@ term.
 - **Only values of one geometry are summed**: each named value must be of
   the entry's own geometry (its record's geometry key). One of another
   geometry, or of none, sets the entry aside, saying which ("its
-  thermo.g-correction was worked out at another geometry than its own").
+  thermal correction to G was worked out at another geometry than its own").
   A number wired in has no geometry, and is summed. The parts must agree
   on temperature and pressure where they say them - the standard-state
   term's temperature among them - or the entry is set aside, naming both.

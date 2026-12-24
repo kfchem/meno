@@ -1,3 +1,5 @@
+import { ATOM_ORBITALS, BOND_ORBITALS, ORBITAL_SIZES, type OrbitalForm } from "../../../lib/chem/orbitals";
+import { orbitalLetter } from "./utils/orbitals";
 import type { ArrowKind, ArrowLonger, ArrowWeight } from "../../../lib/chem/reactionArrow";
 import { SHAPE_WIDTHS_PT } from "../../../lib/chem/shapes";
 import type { LabelSide } from "../../../lib/layout/names";
@@ -107,6 +109,22 @@ export function linkChoices(link: {
   ];
 }
 
+/** What an orbital right-clicked is and how large it is drawn (docs/EDITOR-2D.md, *Orbital lobes*): an atom's one of the atom's, a bond's one of the bond's. */
+export function orbitalChoices(orbital: { form: OrbitalForm | null; setForm: (form: OrbitalForm) => void; onBond: boolean; size: number | null; setSize: (size: number) => void }): ChoiceSet[] {
+  const forms = (orbital.onBond ? BOND_ORBITALS : ATOM_ORBITALS).map((f) => ({ name: orbitalLetter(f), on: f === orbital.form, pick: () => orbital.setForm(f) }));
+  const sizes = (
+    [
+      ["Small", ORBITAL_SIZES.small],
+      ["Regular", ORBITAL_SIZES.regular],
+      ["Large", ORBITAL_SIZES.large],
+    ] as const
+  ).map(([name, k]) => ({ name, on: orbital.size != null && Math.abs(orbital.size - k) < 1e-3, pick: () => orbital.setSize(k) }));
+  return [
+    { name: "Orbital", now: nowOf(forms, ""), options: forms },
+    { name: "Size", now: nowOf(sizes, orbital.size == null ? "" : `${Math.round(orbital.size * 100)} %`), options: sizes },
+  ];
+}
+
 /** An electron-pushing arrow from an atom with a negative charge: whether it leaves from the charge's mark or from a lone pair. */
 export function pushSourceChoice(source: { fromPair: boolean; set: (fromPair: boolean) => void }): ChoiceSet {
   const options = [
@@ -152,6 +170,15 @@ export const CYCLE_GAPS: readonly (readonly [number, string])[] = [
 export function cycleGapChoice(cycle: { gap: number; setGap: (gap: number) => void }): ChoiceSet {
   const options = CYCLE_GAPS.map(([gap, name]) => ({ name, on: Math.abs(cycle.gap - gap) < 1e-6, pick: () => cycle.setGap(gap) }));
   return { name: "Arrows", now: nowOf(options, ""), options };
+}
+
+/** What superposed structures are told apart by, besides the first of them, which is as it is by itself (docs/WORKSPACE.md, *Superposition*): each its own colour, or all but the first paler. */
+export function toldApartChoice(superposition: { pale: boolean; onPale: (pale: boolean) => void }): ChoiceSet {
+  const options = [
+    { name: "Colour", on: !superposition.pale, pick: () => superposition.onPale(false) },
+    { name: "Paleness", on: superposition.pale, pick: () => superposition.onPale(true) },
+  ];
+  return { name: "Told apart by", now: nowOf(options, ""), options };
 }
 
 /** How large what was right-clicked is shown, its true size among the choices (docs/WORKSPACE.md, *Magnified display*). */

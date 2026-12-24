@@ -1,28 +1,59 @@
 /**
  * A label's letters as they are written over its atom (docs/EDITOR-2D.md,
- * *Labels typed in place*): set as words on the page are (lib/chem/captions),
- * in the drawing's typeface at its size, left to right, the first on the
- * atom - a two-letter symbol's middle - as the drawing sets a label, any
- * spaces typed before it hanging before it. What the writing draws
- * (LabelTyping2D) and what the atom's bonds stop short of meanwhile
- * (DrawnLayout) are both set by this.
+ * *Labels typed in place*): set as the drawing sets the label once it is
+ * kept, in the drawing's typeface at its size, left to right, the first on
+ * the atom - a two-letter symbol's middle - any spaces typed before it
+ * hanging before it. What the writing draws (LabelTyping2D) and what the
+ * atom's bonds stop short of meanwhile (DrawnLayout) are both set by this.
  */
-import { captionRuns, captionSet } from "../../../../lib/chem/captions";
-import { runsWidth, type LabelSet, type TextItem, type Writing } from "../../../../lib/chem/layout2d";
+import { labelRuns } from "../../../../lib/chem/abbreviations";
+import { captionRuns, wordSpace, type CaptionPlaces, type CaptionSet } from "../../../../lib/chem/captions";
+import { labelBox, runsPlaces, runsWidth, type LabelSet, type TextItem, type TextRun, type Writing } from "../../../../lib/chem/layout2d";
+import { isElementSymbol } from "../../../../lib/roles/molblock";
+import { letterStarts } from "../../../../lib/text/editing";
 import { DURATION, easeInOut } from "../../../theme/motion";
+import { readLabel } from "./labelTyping";
 
 /**
- * `text` set about its atom, in letters `fs` high: the set as captionSet
- * lays it about its middle (`laid`), how far that middle is to the right of
- * the atom (`dx`), and its items set about the atom (`items`).
+ * A label's letters as the drawing sets them once it is kept, in the order typed: a group, a formula or words by the label's own rule
+ * (lib/chem/abbreviations `labelRuns`: Sn-Bu, butyl on sulfur, with an italic n - in a caption tin), an Rgroup's number raised, and an element
+ * with its H and its charge as a caption has them (NH3+, Fe2+).
  */
-export function writtenLetters(text: string, fs: number, set: LabelSet): { laid: ReturnType<typeof captionSet>; dx: number; items: TextItem[] } {
-  const laid = captionSet(text, 0, 0, fs, set);
-  // (as it is set: spaces at its ends hang off it - its first letter, the first after them)
-  const core = text.trim();
-  const first = [...core][0];
-  const dx = /^[A-Z][a-z]$/.test(core) || !first ? 0 : runsWidth(captionRuns(core), fs, set) / 2 - runsWidth([{ text: first }], fs, set) / 2;
-  return { laid, dx, items: laid.items.map((t) => ({ ...t, x: t.x + dx })) };
+function writtenRuns(text: string): TextRun[] {
+  if (readLabel(text, isElementSymbol).kind !== "text") return captionRuns(text);
+  const rgroup = /^R(\d+)$/.exec(text);
+  return rgroup ? [{ text: "R" }, { text: rgroup[1], sup: true }] : labelRuns(text);
+}
+
+/**
+ * `text` set about its atom, in letters `fs` high: the set laid about its
+ * middle (`laid`), how far that middle is to the right of the atom (`dx`),
+ * its items set about the atom (`items`), and where a caret stands before
+ * each of its letters and at its end, about the atom too (`places`).
+ */
+export function writtenLetters(text: string, fs: number, set: LabelSet): { laid: CaptionSet; dx: number; items: TextItem[]; places: CaptionPlaces } {
+  // (spaces at its ends hang off it: its first letter, the first after them)
+  const core = text.trim().replace(/\s/g, " ");
+  const runs = core ? writtenRuns(core) : [];
+  const wide = runsWidth(runs, fs, set);
+  const first = core ? runsWidth([{ ...runs[0], text: [...core][0] }], fs, set) / 2 : 0;
+  const dx = /^[A-Z][a-z]$/.test(core) || !core ? 0 : wide / 2 - first;
+  const item: TextItem = { x: first - wide / 2, y: 0, text: core, fontPx: fs, runs, anchorRun: 0 };
+  const ink = core ? labelBox(item, fs, set) : { left: 0, right: 0, top: 0, bottom: 0 };
+  const laid: CaptionSet = {
+    items: core ? [item] : [],
+    halfW: Math.max(wide / 2, ink.left - item.x, item.x + ink.right),
+    halfH: Math.max(fs / 2, ink.top, ink.bottom),
+  };
+  // (a letter of its own code units one place: no caret goes inside it)
+  const starts = new Set([...letterStarts(text), text.length]);
+  const along = runsPlaces(runs, fs, set);
+  const lead = text.length - text.trimStart().length;
+  const at = Array.from({ length: text.length + 1 }, (_, b) => {
+    const k = Math.min(Math.max(b - lead, 0), core.length);
+    return { line: 0, x: dx - wide / 2 + along[k] + (b - lead - k) * wordSpace(fs, set), ...(starts.has(b) ? {} : { inside: true as const }) };
+  });
+  return { laid, dx, items: laid.items.map((t) => ({ ...t, x: t.x + dx })), places: { at, lines: [{ y: 0, x0: dx - wide / 2, x1: dx + wide / 2 }] } };
 }
 
 /**

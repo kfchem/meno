@@ -24,7 +24,7 @@ vi.mock("../../../../lib/calc/workers", () => ({ readerClient: () => Promise.rej
 const { connectStoreToDocument, documentOf, storeOf } = await import("../store");
 const { createWorkspaceDocument } = await import("../document");
 const { compoundsAsSet, forgetCompoundFills } = await import("./compoundSetFill");
-const { fillOf, fillReading, useCompoundFills } = await import("./compoundFills");
+const { fillOf, fillPictures, fillReading, useCompoundFills } = await import("./compoundFills");
 const { forgetIndex, labelsRead } = await import("./compoundIndex");
 
 const SHA = "e".repeat(64);
@@ -115,6 +115,24 @@ describe("a PDF's compounds as a set, filled as it is read", () => {
     expect(fillReading(fill(id))).toBeNull();
   });
 
+  it("gives each entry its lasting id as it comes, as an edit of the chemist's would: the next edit, and an undo, leave it", async () => {
+    readPage = async (p) => [{ figure: FIGURE, labels: [drawn(p, String(p + 1))] }];
+    const { store, pdf, fill } = workspace();
+    const id = compoundsAsSet(store, pdf)!;
+    await vi.waitFor(() => expect(fill(id).reading).toBe(false));
+    const doc = documentOf(store)!;
+    const ids = () => doc.getState().sets!.find((b) => b.id === id)!.members!.map((m) => ("structure" in m ? m.record?.id : null));
+    const first = ids();
+    expect(first).toHaveLength(3);
+    for (const x of first) expect(x).toMatch(/^[0-9a-z]+-[0-9a-z]+$/);
+    expect(new Set(first).size).toBe(3);
+    // (an edit elsewhere on the page settles every set: the same ids)
+    store.getState().addAtom(-40, -40, "N");
+    expect(ids()).toEqual(first);
+    doc.undo();
+    expect(ids()).toEqual(first);
+  });
+
   it("fills with a figure read after every page was gone through - a figure the pointer reads - and asked for again, changes nothing", async () => {
     readPage = async (p) => (p === 0 ? [{ figure: FIGURE, labels: [drawn(0, "1")] }] : []);
     const { store, pdf, rows, fill } = workspace();
@@ -150,11 +168,45 @@ describe("a PDF's compounds as a set, filled as it is read", () => {
     await vi.waitFor(() => expect(fill(id).reading).toBe(false));
     await new Promise((r) => setTimeout(r, 20));
     expect(rows(id)).toBe(3);
+    // (that figure said in its head, by its page)
+    expect(fillPictures(fill(id))).toEqual({ said: "1 figure is a picture", pages: "p. 3" });
+  });
+
+  it("leaves out what was taken out of it - by the workspace opened again too - and an emptied set, asked for again, is filled anew", async () => {
+    readPage = async (p) => [{ figure: FIGURE, labels: [drawn(p, String(p + 1))] }];
+    const { store, pdf, rows, fill } = workspace();
+    const id = compoundsAsSet(store, pdf)!;
+    await vi.waitFor(() => expect(rows(id)).toBe(3));
+    const doc = documentOf(store)!;
+    const atomsOf = (k: number) => {
+      const m = doc.getState().sets!.find((b) => b.id === id)!.members![k];
+      return "structure" in m ? m.structure : [];
+    };
+    // (the second taken out, as Delete takes it)
+    store.getState().setSel({ atoms: new Set(atomsOf(1)), bonds: new Set() });
+    store.getState().deleteSelection();
+    expect(rows(id)).toBe(2);
+    // (the session over: nothing of it held but the workspace)
+    forgetCompoundFills();
+    expect(compoundsAsSet(store, pdf)).toBe(id);
+    await vi.waitFor(() => expect(fill(id).reading).toBe(false));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(rows(id)).toBe(2);
+    // (undone, it is back)
+    doc.undo();
+    expect(rows(id)).toBe(3);
+    doc.redo();
+    // (the rest taken out: the set stays, empty - asked for again, all of them)
+    store.getState().setSel({ atoms: new Set([...atomsOf(0), ...atomsOf(1)]), bonds: new Set() });
+    store.getState().deleteSelection();
+    expect(rows(id)).toBe(0);
+    expect(compoundsAsSet(store, pdf)).toBe(id);
+    await vi.waitFor(() => expect(rows(id)).toBe(3));
   });
 });
 
 describe("what a set's head says of its PDF being read", () => {
-  const fill = (read: number, of: number, reading: boolean) => ({ sha256: SHA, pdf: 1, read, of, reading, unread: [] });
+  const fill = (read: number, of: number, reading: boolean) => ({ sha256: SHA, pdf: 1, read, of, reading, unread: [], pictures: [] });
   it("says the page being read while its pages are being read, and nothing once none is - one that could not be read included", () => {
     expect(fillReading(fill(0, 9, true))).toBe("reading p. 1 of 9");
     expect(fillReading(fill(3, 9, true))).toBe("reading p. 4 of 9");
@@ -163,5 +215,12 @@ describe("what a set's head says of its PDF being read", () => {
     expect(fillReading(fill(9, 9, true))).toBeNull();
     expect(fillReading(fill(9, 9, false))).toBeNull();
     expect(fillReading(undefined)).toBeNull();
+  });
+
+  it("says how many of its figures are pictures, and on which pages - and nothing where none is", () => {
+    expect(fillPictures({ ...fill(9, 9, false), pictures: [1] })).toEqual({ said: "1 figure is a picture", pages: "p. 2" });
+    expect(fillPictures({ ...fill(9, 9, false), pictures: [1, 1, 4] })).toEqual({ said: "3 figures are pictures", pages: "p. 2, p. 5" });
+    expect(fillPictures(fill(9, 9, false))).toBeNull();
+    expect(fillPictures(undefined)).toBeNull();
   });
 });

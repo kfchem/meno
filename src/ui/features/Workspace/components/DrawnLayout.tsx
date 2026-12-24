@@ -433,7 +433,6 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     const gap = gapEase.current;
     const moves = moveClock.tick(dt, g != null || gap != null);
     if (!comes && !moves) return;
-    invalidate();
     if (comes && !first?.alone) {
       const was = appearClock.now();
       appearClock.tick(dt);
@@ -444,7 +443,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
         if (c) leftSeen.current.set(l, { ...c, at: c.at + on });
       }
     }
-    if (!moves && first?.alone) return;
+    if (!moves && first?.alone) return void invalidate();
     if (g && moveClock.now() - g.start >= GLIDE_MS) glide.current = null;
     if (gap && moveClock.now() - gap.start >= GLIDE_MS) gapEase.current = null;
     flushSync(() => {
@@ -453,6 +452,8 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
       if (moves) moveClock.tell();
     });
     firstUndrawn.current = null;
+    // (all there: drawn so by this step, and no frame asked for after it)
+    if (appearing.current || leavingNow.current || glide.current || gapEase.current || moveClock.busy()) invalidate();
   });
   useEffect(() => {
     if (glide.current || appearing.current || leavingNow.current) invalidate();
@@ -552,6 +553,12 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- gapStep: a frame of the way
   }, [bonds, gapStep]);
+  // The typeface's own letters, and Japanese ones when a label has any, are
+  // read when first needed; the layout is redone as they come in, and all
+  // else that measures by its options - an arrow as long as the words over it, R and S - with it.
+  // (whether any label needs them: worked out as the atoms change, not at every render - every frame of a drag over a large drawing)
+  const anyJapanese = useMemo(() => needsFallback(model.atoms.map((a) => a.el)), [model.atoms]);
+  const fonts = useTypefaces(style.fontFamily, anyJapanese);
   // (the circles and fills of a structure leaving that left the document with it: drawn with it as it goes - utils/appear `ringsLeft`)
   const ringsGoing = useMemo(() => {
     const circles = leaving.flatMap((l) => l.circles ?? []);
@@ -571,12 +578,8 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
           ? true
           : false;
     return editorLayoutOptions(style, { aromaticCircle, ringFills: ringsGoing ? { ...ringsGoing.fills, ...ringFills } : ringFills });
-  }, [style, aromaticEnabled, aromaticRings, ringFills, ringsGoing]);
-  // The typeface's own letters, and Japanese ones when a label has any, are
-  // read when first needed; the layout is redone as they come in.
-  // (whether any label needs them: worked out as the atoms change, not at every render - every frame of a drag over a large drawing)
-  const anyJapanese = useMemo(() => needsFallback(model.atoms.map((a) => a.el)), [model.atoms]);
-  const fonts = useTypefaces(style.fontFamily, anyJapanese);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fonts: made anew as a typeface's letters come in
+  }, [style, aromaticEnabled, aromaticRings, ringFills, ringsGoing, fonts]);
   // (a label is read by the abbreviations Meno knows, the user's among them)
   const abbreviations = useAppSettings((s) => s.abbreviations);
   // A label being written over an atom - or just kept or let go - its

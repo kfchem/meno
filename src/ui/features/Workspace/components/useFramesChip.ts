@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useEasedTo, useOpening, GROW_MS, SHOW_MS } from "../../../theme/opening";
 import { useEditorStoreIfAny } from "../store";
-import { chipCopy, chipEnergies, isSingle, type ChipFacts } from "../utils/chipSaid";
+import { chipCopy, chipEnergies, chipSeen, isSingle, type ChipFacts } from "../utils/chipSaid";
 import { CHIP, CHIP_SHUT } from "../pageGl/chips";
 import { barTone, chipHeights, chipMeasures, chipPressed, frameAtBars, frameAtSlider, liveChip, type ChipState, type LiveDrawn } from "../pageGl/liveChip";
 import { useHitAt, type HitHandlers, type PagePointer } from "../pageGl/PageHits";
@@ -44,6 +44,7 @@ export function useFramesChip({
   onLowest,
   onOpened,
   raised: raisedFrom,
+  namedElsewhere = false,
 }: {
   chipKey: string;
   /** Its molecule's id, where it is one's: its menu's, shut as the molecule goes. */
@@ -59,6 +60,8 @@ export function useFramesChip({
   onOpened?: (opened: boolean) => void;
   /** Its molecule is taking it back up after it shut: it stays over the rest till then. */
   raised?: boolean;
+  /** Its name said by another chip now, beside its colour - a structure's, superposed: a single geometry's is seen only while its molecule is pointed at, and only with more than its name to say. */
+  namedElsewhere?: boolean;
 }): {
   /** Whether there is anything to draw: a single geometry with nothing to say, unseen, has none. */
   drawn: boolean;
@@ -152,13 +155,13 @@ export function useFramesChip({
     const f = requestAnimationFrame(() => setReady(true));
     return () => cancelAnimationFrame(f);
   }, [ready]);
-  const shown = (!single || !!facts.title || open || hovered || lingering || pinned) && ready;
   const active = hovered || opened || read.grown > 0 || (single && lingering);
   const measures = useMemo(() => chipMeasures(facts, told), [facts, told]);
+  const hasMore = single && (!!facts.about || measures.details.groups.length > 0);
+  const shown = chipSeen(facts, { inUse: open || hovered || lingering || pinned, namedElsewhere, more: hasMore }) && ready;
   const tones = useBarTones(facts.count, frame, pointed, opened);
   // (where it has anything to say at all: a single geometry neither read from a calculation nor named says nothing - only what goes under it)
   const says = !single || !!facts.about || !!facts.title;
-  const hasMore = single && (!!facts.about || measures.details.groups.length > 0);
   // its widths, eased as they change (theme/opening `useEasedTo`): shut, as wide as what it says - a single geometry's, pointed at, as
   // its slider's room; opened to a set's bars; its details
   const shutW = useEasedTo((single && full ? Math.max(measures.width, measures.said) : measures.said) + 2 * CHIP.side);

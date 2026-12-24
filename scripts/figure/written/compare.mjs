@@ -45,10 +45,23 @@ function plainCmap(cmap) {
   kept.forEach((r, i) => r.copy(cmap, 4 + 8 * i));
 }
 
-/** A face of a font collection (its first) as a font file of its own. */
-function firstFace(ttc) {
+/** Whether the face whose table directory is at `at` is bold, and italic, as its head table says. */
+function cutAt(file, at) {
+  for (let i = 0; i < file.readUInt16BE(at + 4); i++) {
+    const entry = at + 12 + 16 * i;
+    if (file.toString("latin1", entry, entry + 4) !== "head") continue;
+    const mac = file.readUInt16BE(file.readUInt32BE(entry + 8) + 44);
+    return { bold: !!(mac & 1), italic: !!(mac & 2) };
+  }
+  return { bold: false, italic: false };
+}
+
+/** The face of a font collection set so - its first such - as a font file of its own; a file of one face as it is. */
+function faceOf(ttc, as) {
   if (ttc.toString("latin1", 0, 4) !== "ttcf") return ttc;
-  const at = ttc.readUInt32BE(12);
+  const faces = Array.from({ length: ttc.readUInt32BE(8) }, (_, i) => ttc.readUInt32BE(12 + 4 * i));
+  const at = faces.find((f) => cutAt(ttc, f).bold === as.bold && cutAt(ttc, f).italic === as.italic);
+  if (at == null) return null;
   const n = ttc.readUInt16BE(at + 4);
   const head = Buffer.from(ttc.subarray(at, at + 12 + 16 * n));
   const tables = [];
@@ -68,13 +81,19 @@ function firstFace(ttc) {
 
 // The system's own typefaces, which the app reads through its shell and a browser cannot: handed to the page as the app would have them.
 const SYSTEM_FONTS = {
-  Arial: "/System/Library/Fonts/Supplemental/Arial.ttf",
-  Helvetica: "/System/Library/Fonts/Helvetica.ttc",
-  "Times New Roman": "/System/Library/Fonts/Supplemental/Times New Roman.ttf",
-  "Courier New": "/System/Library/Fonts/Supplemental/Courier New.ttf",
+  Arial: (cut) => `/System/Library/Fonts/Supplemental/Arial${cut}.ttf`,
+  Helvetica: () => "/System/Library/Fonts/Helvetica.ttc",
+  "Times New Roman": (cut) => `/System/Library/Fonts/Supplemental/Times New Roman${cut}.ttf`,
+  "Courier New": (cut) => `/System/Library/Fonts/Supplemental/Courier New${cut}.ttf`,
 };
-const fonts = Object.fromEntries(Object.entries(SYSTEM_FONTS).filter(([, path]) => existsSync(path)).map(([family, path]) => [family, firstFace(readFileSync(path)).toString("base64")]));
-for (const family of Object.keys(SYSTEM_FONTS)) if (!fonts[family]) console.log(`no file for ${family}: the page draws it in its default typeface`);
+const CUTS = [["", false, false], [" Bold", true, false], [" Italic", false, true], [" Bold Italic", true, true]];
+const fonts = Object.entries(SYSTEM_FONTS).flatMap(([family, path]) =>
+  CUTS.flatMap(([cut, bold, italic]) => {
+    const face = existsSync(path(cut)) ? faceOf(readFileSync(path(cut)), { bold, italic }) : null;
+    if (!face) console.log(`no file for ${family}${cut}: the page draws it in ${cut ? "its upright letters" : "its default typeface"}`);
+    return face ? [{ family, bold, italic, data: face.toString("base64") }] : [];
+  }),
+);
 
 const results = {};
 try {

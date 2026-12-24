@@ -92,6 +92,30 @@ export const labelNotElement: ReadonlySet<string> = new Set(["Pr", "Ac", "Ts", "
  */
 export const drawnRoundMetal: ReadonlySet<string> = ((notMade) => new Set([...transitionMetal].filter((el) => !notMade.has(el))))(byNumber([104, 112]));
 
+/** The main-group elements that stand at the middle of six bonds as an octahedron (SF6, PF6-, TeCl6, IF6+, SnCl4 with two donors, AlF6 3-): `arrangedCentre`. */
+export const octahedralMainGroup: ReadonlySet<string> = new Set("Al Si P S Cl Ga Ge As Se Br In Sn Sb Te I Xe Tl Pb Bi".split(" "));
+
+/**
+ * Whether an atom of element `el` with `donors` bonds is a centre whose bonds' arrangement - which lie across from each other -
+ * says which compound it is: a metal of four or six donors (`drawnRoundMetal`), or a main-group atom of six (`octahedralMainGroup`:
+ * trans- and cis-SF4Cl2 are two compounds). A carbon or a boron of six neighbours is a cage's, and none; so is a main-group atom that is a
+ * cage's corner, where its neighbours are at hand (`cagesCorner`). The one test, of identity, a drawing, a SMILES, a structure in 3D
+ * and Clean-up alike.
+ */
+export function arrangedCentre(el: string, donors: number): boolean {
+  return drawnRoundMetal.has(el) ? donors === 4 || donors === 6 : donors === 6 && octahedralMainGroup.has(el);
+}
+
+/**
+ * Whether an atom with neighbours `donors` is a corner of a closed cage - four or more bonds between those neighbours, as the five round
+ * a silaborane's or an aluminacarborane's Si or Al close a ring: six neighbours, and no octahedron. Three chelates that bind side on
+ * (peroxides) have three such bonds.
+ */
+export function cagesCorner(donors: readonly number[], around: (i: number) => readonly number[]): boolean {
+  const at = new Set(donors);
+  return donors.reduce((n, d) => n + around(d).filter((x) => x > d && at.has(x)).length, 0) >= 4;
+}
+
 /**
  * Nine metals of groups 1, 2, 12 and 13 bridged to a transition metal by two atoms as a second transition metal is - the Tebbe reagent's
  * aluminium, Cp2Ti(μ-Cl)(μ-CH2)AlMe2 - so that the ring the two bridges close is drawn as such a ring is (lib/layout/perceive). Zn is among

@@ -7,7 +7,7 @@ import type { EditorState, StepRunKept, WireEnd, WireTo, WorkflowSet, WorkflowSt
 import { pageAt } from "../utils/page";
 import { pressSelects } from "../utils/pressSelects";
 import { wireRaycast } from "../workflow/wireTaken";
-import { colourHex, COLORS, rgbOf } from "../../../theme/colors";
+import { COLORS } from "../../../theme/colors";
 import { MOV_PX } from "../constants";
 import { useStyle3D } from "../style3d";
 import SetFrame from "../workflow/SetFrame";
@@ -15,6 +15,7 @@ import FramePointer from "../pageGl/FramePointer";
 import FrameTabs, { FRAMES_ORDER, type FrameTab, type FrameTabsOn } from "../pageGl/FrameTabs";
 import { dashAdvance } from "../pageGl/runningTick";
 import { useRunningMotion } from "../pageGl/useRunningMotion";
+import { easeWire, patchWire, wireLook, wireUniforms, type WireUniforms } from "../pageGl/wireLook";
 import { positionBadge, recordLabel } from "../pageGl/workflowMarks";
 import StepCard, { Port, lineOf, shareOf, type PortLook, type RunRow, type RunView } from "../workflow/StepCard";
 import { clickedOpen, type CardClick } from "../workflow/cardOpen";
@@ -42,7 +43,7 @@ import { holdsWith } from "../longPress";
 import { pressMovedUnder } from "./viewGoal";
 import { NoticeAt } from "./NotesMark3D";
 import { FADE_MS } from "../pageGl/presence";
-import { DURATION, EASE, EASE_LEAVE, eased } from "../../../theme/motion";
+import { DURATION, EASE, eased } from "../../../theme/motion";
 import { canWire, entryOnPage, givesOf, inputOf, newestWire, sameEnd, setsAside, sourcesInto, stateOf, stepsRun, TO_CHECK, TO_CHECK_NAME, wiredMembers, wiresInto, wireRefusal } from "../workflow/flow";
 import { bindable } from "../../../../lib/boundOptions";
 import { addHow } from "../workflow/addStep";
@@ -63,11 +64,11 @@ import PageField from "../pageGl/PageField";
 import PageLayer from "../pageGl/PageLayer";
 import { FRAME_CURSOR, FRAME_PX, lookShaped, tabStart } from "../pageGl/frameParts";
 import { holdCursor, type CursorName } from "../../../theme/cursors";
-import { cardFace, TONE, type CardFaceOf } from "../pageGl/cardFace";
+import { cardFace, edgeColour, ofShares, shares, TONE, type CardFaceOf } from "../pageGl/cardFace";
 import { dropOn, giveKey, portCount, portOfKey, portParts, SELECTION_PORT, sourcesSaid, type PortAt } from "../pageGl/ports";
 import { PAGE_GL_ORDER } from "../pageGl/PageShapes";
 import { devicePx, thinLine } from "../pageGl/units";
-import { useEasedValues, useFaded } from "../pageGl/faded";
+import { stepToward, useEasedValues, useFaded } from "../pageGl/faded";
 import { useHitAt, type HitHandlers, type PagePointer } from "../pageGl/PageHits";
 import type { Region, Side } from "../pageGl/hits";
 import { sizedByHand } from "../workflow/fitFrames";
@@ -309,18 +310,9 @@ function ribbon(pts: readonly Pt[]): THREE.BufferGeometry {
   return g;
 }
 
-/** A ribbon's material widened in its vertex shader by half its width (`half.value`, world units), and its ink (`ink.value`, a share), set as it is drawn. */
-function widened(material: THREE.Material, half: { value: number }, ink: { value: number }): void {
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.ribbonHalf = half;
-    shader.uniforms.ribbonInk = ink;
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute vec2 ribbonNormal;\nuniform float ribbonHalf;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed.xy += ribbonNormal * ribbonHalf;");
-    shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float ribbonInk;")
-      .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.a *= ribbonInk;");
-  };
+/** A ribbon's material widened in its vertex shader, and dashed by it (pageGl/wireLook `patchWire`): its numbers set as it is drawn. */
+function widened(material: THREE.Material, u: WireUniforms): void {
+  material.onBeforeCompile = (shader) => patchWire(shader, u);
   material.customProgramCacheKey = () => "ribbon";
 }
 
@@ -330,68 +322,6 @@ function widened(material: THREE.Material, half: { value: number }, ink: { value
  * pixel wide and as much fainter (`ink`: pageGl/units `thinLine`).
  */
 export const wireWidth = (zoom: number, dpr: number) => thinLine(WIRE_PX * PX, devicePx(zoom, dpr));
-
-const DASH_VERTEX = `
-attribute float along;
-attribute vec2 ribbonNormal;
-uniform float ribbonHalf;
-varying float vAlong;
-void main() {
-  vAlong = along;
-  vec3 p = position;
-  p.xy += ribbonNormal * ribbonHalf;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-}`;
-const DASH_FRAGMENT = `
-uniform vec3 color;
-uniform float offset;
-uniform float dash;
-uniform float gap;
-uniform float ink;
-varying float vAlong;
-void main() {
-  if (mod(vAlong - offset, dash + gap) > dash) discard;
-  gl_FragColor = vec4(color, ink);
-}`;
-
-/** The wire into a running step: dashed, its dashes moving slowly towards the step - a frame drawn thirty times a second. */
-function MovingWire({ target, color, zoom }: { target: Pt[]; color: string; zoom: number }) {
-  const pts = useEasedPoints(target, zoom);
-  const line = useMemo(() => ribbon(pts), [pts]);
-  useEffect(() => () => line.dispose(), [line]);
-  const material = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        uniforms: { color: { value: new THREE.Color(color) }, offset: { value: 0 }, dash: { value: 1 }, gap: { value: 1 }, ribbonHalf: { value: 0 }, ink: { value: 1 } },
-        vertexShader: DASH_VERTEX,
-        fragmentShader: DASH_FRAGMENT,
-        transparent: true,
-        depthTest: false,
-        depthWrite: false,
-      }),
-    [color],
-  );
-  useEffect(() => () => material.dispose(), [material]);
-  const { invalidate, camera, gl } = useThree();
-  // (a frame asked for thirty times a second while the page is seen, the dashes going by the time between frames - none asked unseen,
-  //  and the dashes still where the system asks for less motion: pageGl/runningTick)
-  const tick = useRunningMotion(true);
-  useFrame((_, dt) => {
-    const u = material.uniforms;
-    const wire = wireWidth((camera as THREE.OrthographicCamera).zoom || 1, gl.getPixelRatio());
-    u.ribbonHalf.value = wire.width / 2;
-    u.ink.value = wire.ink;
-    u.dash.value = DASH_PX * PAGE_PX;
-    u.gap.value = GAP_PX * PAGE_PX;
-    u.offset.value = dashAdvance(u.offset.value, tick.step(dt), DASH_SPEED, DASH_PX, GAP_PX);
-    tick.ask(invalidate);
-  });
-  return (
-    <group position={[0, 0, 0.012]}>
-      <mesh geometry={line} material={material} renderOrder={4} />
-    </group>
-  );
-}
 
 /**
  * How much of a wire is seen: none as it is put down, all a moment later -
@@ -418,28 +348,34 @@ function useFade(material: React.RefObject<THREE.Material | null>, leaving: bool
   });
 }
 
-/** A wire drawn from `p` to `q`; where it can be pointed at, a wider band round it that the pointer takes. It fades in as it comes, and out as it goes (`leaving`). */
-function WireLine({ target, color, zoom, onHover, onPress, leaving = false }: { target: Pt[]; color: string; zoom: number; onHover?: (on: boolean) => void; onPress?: (ev: PointerEvent) => void; leaving?: boolean }) {
+/**
+ * A wire drawn from `p` to `q`; where it can be pointed at, a wider band round it that the pointer takes. It fades in as it
+ * comes, and out as it goes (`leaving`). Into a running step (`running`), dashed, its dashes moving slowly towards the step -
+ * a frame drawn thirty times a second - pointed at and selected too; it comes to be dashed, and solid again, in a quick ease.
+ */
+function WireLine({ target, color, zoom, onHover, onPress, leaving = false, running = false }: { target: Pt[]; color: string; zoom: number; onHover?: (on: boolean) => void; onPress?: (ev: PointerEvent) => void; leaving?: boolean; running?: boolean }) {
   // (as wide as the page draws it, fainter where thinner than a device pixel - `wireWidth`; taken by the pointer as wide on the screen at any zoom)
   const pts = useEasedPoints(target, zoom);
   const line = useMemo(() => ribbon(pts), [pts]);
   const hit = useMemo(() => (onHover && !leaving ? ribbon(pts) : null), [pts, !!onHover, leaving]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => line.dispose(), [line]);
   useEffect(() => () => hit?.dispose(), [hit]);
-  const half = useMemo(() => ({ value: 0 }), []);
-  const ink = useMemo(() => ({ value: 1 }), []);
-  const hitHalf = useMemo(() => ({ value: 0 }), []);
-  const hitInk = useMemo(() => ({ value: 1 }), []);
+  const [uniforms] = useState(() => wireUniforms(running ? 1 : 0));
+  const [hitUniforms] = useState(() => wireUniforms());
   const drawn = useMemo(() => {
     const m = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false });
-    widened(m, half, ink);
+    widened(m, uniforms);
     return m;
-  }, [half, ink]);
+  }, [uniforms]);
   const taken = useMemo(() => {
     const m = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthTest: false, depthWrite: false });
-    widened(m, hitHalf, hitInk);
+    widened(m, hitUniforms);
     return m;
-  }, [hitHalf, hitInk]);
+  }, [hitUniforms]);
+  // (a frame asked for thirty times a second while the page is seen, the dashes going by the time between frames - none asked unseen,
+  //  and the dashes still where the system asks for less motion: pageGl/runningTick)
+  const moves = running && !leaving;
+  const tick = useRunningMotion(moves);
   // (its colour eased to where it goes - a quick time, coming with EASE and going with EASE_LEAVE, as a frame's look is - from where it is: a wire
   //  pointed at, and one the pointer has left, never switches; a change begun while one runs turns round from the colour it has reached)
   const tint = useRef<{ from: THREE.Color; to: THREE.Color; at: number; lit: boolean; first: boolean }>({ from: new THREE.Color(color), to: new THREE.Color(color), at: 0, lit: false, first: true });
@@ -463,10 +399,7 @@ function WireLine({ target, color, zoom, onHover, onPress, leaving = false }: { 
   }, [drawn, color, wake]);
   useFrame(() => {
     const t = tint.current;
-    if (drawn.color.equals(t.to)) return;
-    const u = Math.min(1, (performance.now() - t.at) / (DURATION.quick * 1000));
-    drawn.color.copy(t.from).lerp(t.to, eased(t.lit ? EASE : EASE_LEAVE, u));
-    wake();
+    if (easeWire(drawn.color, t, performance.now())) wake();
   });
   useEffect(
     () => () => {
@@ -479,14 +412,24 @@ function WireLine({ target, color, zoom, onHover, onPress, leaving = false }: { 
   material.current = drawn;
   useFade(material, leaving);
   // (taking the pointer within its band of the line, as wide on the screen at any zoom: workflow/wireTaken)
-  const takes = useMemo(() => wireRaycast(pts, hitHalf), [pts, hitHalf]);
-  const { camera, gl } = useThree();
-  useFrame(() => {
+  const takes = useMemo(() => wireRaycast(pts, hitUniforms.ribbonHalf), [pts, hitUniforms]);
+  const { camera, gl, invalidate } = useThree();
+  useFrame((_, dt) => {
     const z = (camera as THREE.OrthographicCamera).zoom || 1;
     const wire = wireWidth(z, gl.getPixelRatio());
-    half.value = wire.width / 2;
-    ink.value = wire.ink;
-    hitHalf.value = WIRE_HIT_PX / z / 2;
+    uniforms.ribbonHalf.value = wire.width / 2;
+    uniforms.ribbonInk.value = wire.ink;
+    uniforms.dashLength.value = DASH_PX * PAGE_PX;
+    uniforms.dashGap.value = GAP_PX * PAGE_PX;
+    hitUniforms.ribbonHalf.value = WIRE_HIT_PX / z / 2;
+    const to = running ? 1 : 0;
+    if (uniforms.dashed.value !== to) {
+      uniforms.dashed.value = stepToward(uniforms.dashed.value, to, Math.min(dt * 1000, 1000 / 30), DURATION.quick * 1000);
+      invalidate();
+    }
+    if (!moves) return;
+    uniforms.dashAt.value = dashAdvance(uniforms.dashAt.value, tick.step(dt), DASH_SPEED, DASH_PX, GAP_PX);
+    tick.ask(invalidate);
   });
   return (
     <group position={[0, 0, 0.012]}>
@@ -1207,7 +1150,7 @@ export default function Workflow2D() {
   };
   // (a step whose options are its role's starts from Settings' choices for it: those changed, its card and state follow)
   const settingsOptions = useAppSettings((s) => s.options);
-  // (Meno's Duplicates working in turns: running, as a step with jobs is)
+  // (Meno's steps working in turns, Duplicates and As conformers: running, as a step with jobs is)
   // (Settings' choices are read where the options are worked out, not passed in: a dependency all the same)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const states = useMemo(() => new Map(steps.map((s) => [s.id, menoWorking[s.id] ? ("running" as const) : stateOf(flow, s, byOf(s))])), [flow, steps, menoWorking, settingsOptions]);
@@ -1615,12 +1558,13 @@ export default function Workflow2D() {
   };
   // the shut cards, coming and going as their HTML did, drawn by WebGL in one layer over the wires (pageGl/cardFace)
   const faces = useFaded(faceList, (f) => f.key);
-  // (how far its jobs are, eased as its HTML bar's width was, and its state's colour eased from one tone to the next, as its words' were)
+  // (how far its jobs are, eased as its HTML bar's width was, its state's colour eased from one tone to the next, as its words' were,
+  //  and its edge's as it is chosen or let go)
   const cardEased = useEasedValues(
     new Map(
       faceList.flatMap((f) => {
-        const [r, g, b] = rgbOf(TONE[f.state.tone]);
-        return [[`${f.key}:r`, r], [`${f.key}:g`, g], [`${f.key}:b`, b], ...(f.progress != null ? [[`${f.key}:bar`, Math.min(1, f.progress)] as [string, number]] : [])] as [string, number][];
+        const [r, g, b] = shares(TONE[f.state.tone]);
+        return [[`${f.key}:r`, r], [`${f.key}:g`, g], [`${f.key}:b`, b], [`${f.key}:chosen`, f.selected ? 1 : 0], ...(f.progress != null ? [[`${f.key}:bar`, Math.min(1, f.progress)] as [string, number]] : [])] as [string, number][];
       }),
     ),
     200,
@@ -1631,7 +1575,7 @@ export default function Workflow2D() {
     const rgb = [eased("r"), eased("g"), eased("b")];
     const bar = eased("bar");
     const d = cardFace(
-      { ...item, opacity, ...(rgb.every((v) => v != null) ? { toneColour: colourHex(rgb[0]!, rgb[1]!, rgb[2]!) } : {}), ...(item.progress != null && bar != null ? { progress: bar } : {}) },
+      { ...item, opacity, lineColour: edgeColour(eased("chosen") ?? (item.selected ? 1 : 0)), ...(rgb.every((v) => v != null) ? { toneColour: ofShares(rgb[0]!, rgb[1]!, rgb[2]!) } : {}), ...(item.progress != null && bar != null ? { progress: bar } : {}) },
       statePointed === stepOfKey(item.key),
     );
     cards.shapes.push(...d.shapes);
@@ -1842,8 +1786,7 @@ export default function Workflow2D() {
           p,
           q: stepTakes(s, w.to.port),
           ends: endsNear(p, stepTakes(s, w.to.port), { ...(by ? { from: cardFrame(by) } : from ? { from: shownOf(from) } : {}), to: cardFrame(s), ...leadInto(s, w.to.port) }, by ? undefined : from),
-          moving: !!s.running && hoveredWire !== w.id,
-          color: hoveredWire === w.id || selFlow.wires?.has(w.id) ? COLORS.highlight : failed ? ATTENTION : WIRE,
+          ...wireLook({ running: !!s.running, lit: hoveredWire === w.id || !!selFlow.wires?.has(w.id), failed }, { wire: WIRE, lit: COLORS.highlight, failed: ATTENTION }),
           onHover: (on: boolean) => (on ? hover({ hoveredWire: w.id }) : unhover("hoveredWire", w.id)),
           onPress: (ev: PointerEvent) => pressWire(w.id, ev),
         },
@@ -1868,11 +1811,7 @@ export default function Workflow2D() {
       {shownWires.map(({ key, item, leaving }) => {
         const target = wirePoints.get(item.key);
         if (!target) return null;
-        return item.moving && !leaving ? (
-          <MovingWire key={key} target={target} color={WIRE} zoom={zoom} />
-        ) : (
-          <WireLine key={key} target={target} color={item.color} zoom={zoom} onHover={leaving ? undefined : item.onHover} onPress={leaving ? undefined : item.onPress} leaving={leaving} />
-        );
+        return <WireLine key={key} target={target} color={item.color} zoom={zoom} running={item.moving} onHover={leaving ? undefined : item.onHover} onPress={leaving ? undefined : item.onPress} leaving={leaving} />;
       })}
       {drawn && wirePoints.get("drawn") && <WireLine target={wirePoints.get("drawn")!} color={ACCENT} zoom={zoom} />}
 

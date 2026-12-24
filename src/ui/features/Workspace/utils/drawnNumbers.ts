@@ -14,6 +14,7 @@
  */
 import { locants } from "../../../../lib/chem/perception/locants";
 import { heavyOrbits, mapStanding, NUMBERING_ATOMS_BUDGET } from "../chem/atomMap";
+import { atomOrder } from "../chem/atomOrder";
 import { structuresIn } from "../chem/cleanUp";
 import { identityInputOf } from "../chem/identityOf";
 import type { Arrow, Atom, Model, Molecule3D } from "../store/types";
@@ -29,8 +30,8 @@ export type NumberGroup = { atoms: number[]; molecules: number[] };
 
 /**
  * Each drawn atom's own number (*Atom order*), by id: the number a molecule in 3D still tied to its drawing has for it, the first such
- * molecule's (utils/drawnLink `linkOf`, "live"); else its place in its structure as *3D structure* makes it, counted from 1 - a
- * haptic bond's star (*) no atom of it, numbered none. Of the structures that hold `atoms`; all, given none.
+ * molecule's (utils/drawnLink `linkOf`, "live"); else its place in its structure as *3D structure* makes it, counted from 1
+ * (chem/atomOrder). Of the structures that hold `atoms`; all, given none.
  */
 export function ownOrder(model: Model, molecules: readonly Molecule3D[] = [], atoms?: Iterable<number>): Map<number, number> {
   const tied = new Map<number, number>();
@@ -47,8 +48,9 @@ export function ownOrder(model: Model, molecules: readonly Molecule3D[] = [], at
       for (const a of part.atoms) if (tied.has(a.id)) out.set(a.id, tied.get(a.id)!);
       continue;
     }
-    let k = 0;
-    for (const a of part.atoms) if (a.el !== "*") out.set(a.id, ++k);
+    atomOrder(part).forEach((n, i) => {
+      if (n != null) out.set(part.atoms[i].id, n);
+    });
   }
   return out;
 }

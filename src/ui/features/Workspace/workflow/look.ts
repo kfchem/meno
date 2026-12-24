@@ -157,6 +157,8 @@ export const GAP = 64 * PX;
 export const BETWEEN = 24 * PX;
 /** The room a molecule's frames chip takes below it, where it has one: the chip and the gap above it (Frames3D). */
 export const CHIP = 40 * PX;
+/** How far a chip hangs under another above it: a chip shut, and room between the two (a superposition's own, over those of its structures: components/SuperposedChip3D). */
+export const CHIP_ROW = 32 * PX;
 /** A frames chip's text, about how wide a character of it is - generously - and the room either side of it (Frames3D: 11-pixel text, 10 pixels and a border each side). */
 export const CHIP_CHAR = 5.5 * PX;
 export const CHIP_SIDES = 22 * PX;

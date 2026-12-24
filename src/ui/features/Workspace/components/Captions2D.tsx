@@ -6,7 +6,7 @@ import { captionPlace, wordsFontPx, wordsSet, type CaptionSet } from "../../../.
 import { labelSetOf, type LabelSet, type TextItem } from "../../../../lib/chem/layout2d";
 import { useTypefaces } from "../../../fonts/typefaces";
 import { selectedOf } from "../store/slices/selectionSlice";
-import { copyTakesOver, pressWithKeys, withKeys } from "../utils/dragCopy";
+import { copyTakesOver, dragCopy, pressWithKeys, withKeys } from "../utils/dragCopy";
 import { asksForMenu, copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { waitsToSee } from "../utils/pressKeys";
 import { COLORS } from "../../../theme/colors";
@@ -287,8 +287,21 @@ function CaptionHold({ laid, selected, hovered, writes }: { laid: Laid; selected
       return { x: at.x + d.x + off.x, y: at.y + d.y + off.y };
     };
     let last: PointerEvent | null = null;
+    // (a copy dragged on instead, its button up: the press over, and no click on empty space)
+    const copied = (u: PointerEvent) => {
+      const s = store.getState();
+      s.endPanHold(u.pointerId);
+      setHeld((h) => (h && h.let == null ? { ...h, let: performance.now() } : h));
+      s.suppressDoubleClick(DOUBLE_CLICK_MS);
+    };
     const onMove = (ev: PointerEvent) => {
       if (letGo || (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < MOV_PX)) return;
+      // (the copy key pressed since the button went down: a copy, as from a press with it)
+      if (!moved && copiesOnDrag(ev, IS_MAC) && dragCopy(store, toWorld, { x: sx, y: sy }, { kind: "caption", id: c.id }, copied, ev)) {
+        quit();
+        guide.end();
+        return;
+      }
       moved = true;
       last = ev;
       // (taken from an arrow as it is moved: put down near one, it goes over it again)
@@ -317,12 +330,7 @@ function CaptionHold({ laid, selected, hovered, writes }: { laid: Laid; selected
       }
       if (copiesOnDrag(k, IS_MAC)) {
         const q = goes(last);
-        const took = copyTakesOver(store, toWorld, { x: sx, y: sy }, { kind: "caption", id: c.id }, { x: q.x - c.x, y: q.y - c.y }, withKeys(last, k), () => store.getState().dropGesture(`caption:${c.id}:${gesture}`), (u) => {
-          const s = store.getState();
-          s.endPanHold(u.pointerId);
-          setHeld((h) => (h && h.let == null ? { ...h, let: performance.now() } : h));
-          s.suppressDoubleClick(DOUBLE_CLICK_MS);
-        });
+        const took = copyTakesOver(store, toWorld, { x: sx, y: sy }, { kind: "caption", id: c.id }, { x: q.x - c.x, y: q.y - c.y }, withKeys(last, k), () => store.getState().dropGesture(`caption:${c.id}:${gesture}`), copied);
         if (took) {
           quit();
           guide.end();

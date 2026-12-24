@@ -1,11 +1,14 @@
 /**
  * What stands by a selection while its structures come into view or leave the page - the turn handle (Selection2D), the 3D button
  * (Make3dButton2D), its port (Workflow2D): as strong as they are drawn, and as far from their middle, on the drawing's one clock (utils/appear), rather than on a
- * fade of its own. And the number under a structure a step numbered (Workflow2D), as strong as it.
+ * fade of its own. And the number under a structure a step numbered (Workflow2D), as strong as it; and the arrows and orbitals on its
+ * atoms (PushArrows2D, Lobes2D), as large and as strong as it, those of one leaving the page with it.
  */
 import { useMemo, useRef } from "react";
+import type { Relation } from "../../../../lib/chem/relation";
 import { useEditor } from "../store";
-import { FIRST_STRENGTH, strengthOf } from "../utils/appear";
+import type { Bond } from "../store/types";
+import { FIRST_STRENGTH, endAtomsOf, strengthOf } from "../utils/appear";
 import { useDrawnLayout, type DrawnLayout } from "./drawnLayoutContext";
 
 type Pt = { x: number; y: number };
@@ -111,4 +114,52 @@ export function useNumbersBeside<N extends Numbered>(numbered: readonly N[]): { 
   const shown = numbersBeside(numbered, was.current, drawn);
   was.current = shown.map((n) => n.item);
   return shown;
+}
+
+type Joins = { id: number; a: number; b: number };
+
+/** How large, a share of its size, and how strong an arrow or an orbital is drawn: as the least of the structures its ends are on. */
+export type RelationLevel = { k: number; strength: number };
+const WHOLE: RelationLevel = { k: 1, strength: 1 };
+
+/** The level of each arrow and orbital as the drawing stands, by its ends' atoms (`bonds`: those they may be on). */
+export function relationLevels(bonds: readonly Joins[], drawn: Pick<DrawnLayout, "growing" | "held" | "faded">): (r: Pick<Relation, "ends">) => RelationLevel {
+  if (!drawn.growing?.size && !drawn.held?.size) return () => WHOLE;
+  const by = new Map(bonds.map((b) => [b.id, b]));
+  return (r) => {
+    let { k, strength } = WHOLE;
+    for (const id of endAtomsOf(r, by)) {
+      // (one of a structure too large to be laid out at each size: at its own)
+      if (!drawn.faded?.has(id)) k = Math.min(k, drawn.growing?.get(id) ?? 1);
+      strength = Math.min(strength, strengthOf(id, drawn.growing, drawn.held));
+    }
+    return k === 1 && strength === 1 ? WHOLE : { k, strength };
+  };
+}
+
+/** `relations` by the size each is drawn at, `of` each size those of it, in their order. */
+export function bySize(relations: readonly Relation[], levelOf: (r: Relation) => RelationLevel): { k: number; of: readonly Relation[] }[] {
+  const sizes = new Map<number, Relation[]>();
+  for (const r of relations) {
+    const { k } = levelOf(r);
+    const same = sizes.get(k);
+    if (same) same.push(r);
+    else sizes.set(k, [r]);
+  }
+  return sizes.size === 1 ? [{ k: [...sizes.keys()][0], of: relations }] : [...sizes].map(([k, of]) => ({ k, of }));
+}
+
+const NONE_GOING: { relations: readonly Relation[]; bonds: readonly Bond[] } = { relations: [], bonds: [] };
+
+/** The arrows and orbitals that left the document with a structure still on its way off the page (utils/appear `relationsLeft`); and all the bonds they may be on, `bonds` among them. */
+export function useRelationsGoing(bonds: readonly Bond[]): { relations: readonly Relation[]; bonds: readonly Bond[] } {
+  const left = useEditor((s) => s.leaving);
+  const { leaving } = useDrawnLayout();
+  const some = !!leaving?.size;
+  return useMemo(() => {
+    const with_ = some ? left.filter((l) => l.relations?.length && l.atoms.some((a) => leaving!.has(a.id))) : [];
+    if (!with_.length) return NONE_GOING;
+    return { relations: with_.flatMap((l) => l.relations!), bonds: [...bonds, ...left.flatMap((l) => l.bonds)] };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- leaving: its atoms are the same ones from a structure's first frame to its last
+  }, [left, some, bonds]);
 }

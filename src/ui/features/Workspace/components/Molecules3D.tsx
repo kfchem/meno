@@ -18,6 +18,7 @@ import { movingFor, placesOf, valueOf } from "../utils/edit3d";
 import { kindOf, type MeasureKind } from "../utils/measure3d";
 import { frontOf } from "./frontPart";
 import { pointerOver } from "../utils/pageEvents";
+import { swallowRelease } from "../utils/press";
 import { movedUnderPointer, pressMovedUnder, setViewGoal } from "./viewGoal";
 import { hiddenInStacks, placeInStack, STACK_SWAP_MS } from "../utils/stacks";
 import { stepTurnsOnce, stopTurnsOnce, turningOnce } from "../utils/turnOnce";
@@ -51,6 +52,11 @@ import { showsOneAtATime } from "../workflow/heldView";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { editorLayoutOptions } from "../layoutOptions";
 import { MARK_SCALE } from "../chem/marks";
+import { superpositionsIn, wholesOf } from "../utils/superposition3d";
+import { SuperposedGlide } from "../utils/superposedGlide";
+import { memberStyle } from "../utils/memberLook";
+import SuperposedChip3D from "./SuperposedChip3D";
+import { buttonHeld, movedByKeys } from "./buttonHeld";
 import { fontStack, labelSetOf } from "../../../../lib/chem/layout2d";
 
 /** How far back the moves go that say how fast a molecule was turning when let go, in ms. */
@@ -97,6 +103,8 @@ type Gesture =
       y: number;
       t: number;
       axis: THREE.Vector3;
+      /** How it was turned as the press came down: how Escape leaves it. */
+      was: Turn3D | undefined;
       /** The latest moves: when, how far each turned, and in how long. */
       recent: { t: number; angle: number; dt: number }[];
     })
@@ -129,7 +137,8 @@ type Going = Exclude<Gesture, { kind: "press" }>;
  * The molecules in 3D standing on the page: drawn, lit, and worked with the
  * pointer.
  * - Hovered, a molecule's outline lights up, faintly. A drag on it turns it
- *   about its centre, and let go it turns on a little.
+ *   about its centre, and let go it turns on a little; Escape in the drag
+ *   turns it back to how it was.
  * - Held still (longPressMs()), a press selects it, the selection's outline
  *   spreading out from the atom pressed on as it is held; a drag on a
  *   molecule selected moves it - and all that is selected with it - on the
@@ -165,6 +174,12 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
     }
     return feet;
   }, [sets]);
+  // structures superposed: each superposition's, the first first; and where each is drawn, on its way there and as they turn, as one body
+  const laid = useMemo(() => [...superpositionsIn(molecules).values()], [molecules]);
+  const glide = useMemo(() => new SuperposedGlide(), []);
+  // (told apart by paleness, all but the first are drawn paler)
+  const paler = useMemo(() => new Set(laid.flatMap((of) => (of[0].superposed!.pale ? of.slice(1).map((m) => m.id) : []))), [laid]);
+  useEffect(() => glide.keep(new Set(molecules.map((m) => m.id))), [glide, molecules]);
   const turns = useEditor((s) => s.turns3d);
   const rising = useEditor((s) => s.rising3d);
   // (the 3D structures whose search goes on: their chips say so)
@@ -517,7 +532,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
     // a press that travels: on a molecule not selected, it turns it
     const turnFrom = (g: Press, e: PointerEvent): Going => {
       spins.current.delete(g.id);
-      return { ...g, group: [g.id], kind: "turn", x: g.sx, y: g.sy, t: e.timeStamp, axis: new THREE.Vector3(0, 1, 0), recent: [] };
+      return { ...g, group: [g.id], kind: "turn", x: g.sx, y: g.sy, t: e.timeStamp, axis: new THREE.Vector3(0, 1, 0), was: store.getState().turns3d[g.id], recent: [] };
     };
     // ...and on one selected, it moves it and all that is selected with it -
     // the drawing selected, and the arrows and pluses among it, too
@@ -526,7 +541,8 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       // (a set selected takes what it holds along, selected or not)
       const sets = st.sets.filter((b) => st.selFlow.sets.has(b.id));
       const held = sets.map((b) => setMembers(st, b));
-      const takenSolids = new Set([...st.sel3d, ...held.flatMap((h) => h.molecules)]);
+      // (one of a superposition selected takes the others along: utils/superposition3d)
+      const takenSolids = new Set(wholesOf(st.molecules3d, [...st.sel3d, ...held.flatMap((h) => h.molecules)]));
       const takenAtoms = new Set([...atomsTaken(st.model, st.sel), ...held.flatMap((h) => h.structures.flat())]);
       const group = st.molecules3d.filter((x) => takenSolids.has(x.id)).map((x) => x.id);
       const withDrawing = takenAtoms.size > 0;
@@ -717,6 +733,20 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
     //  the copy key, a copy of what is selected dragged on instead, what it is of gliding back - a selection drag from here on: utils/dragCopy)
     const onKey = (k: KeyboardEvent) => {
       const g = gesture.current;
+      // (Escape - or undo, which sends it - turns one being turned back to how it was: no step of the document's, so none to take back)
+      if (g?.kind === "turn" && k.key === "Escape" && k.type === "keydown") {
+        k.preventDefault();
+        k.stopPropagation();
+        gesture.current = null;
+        setActive(null);
+        // (one never turned: as it stood - no turn is no turn at all)
+        store.getState().setTurn3d(g.id, g.was ?? [0, 0, 0, 1]);
+        store.getState().endPanHold(g.pointerId);
+        swallowRelease();
+        movedUnderPointer(camera);
+        invalidate();
+        return;
+      }
       if (!g || g.kind !== "move" || !last || k.key === "Escape") return;
       if (copiesOnDrag(k, IS_MAC)) {
         const r = dom.getBoundingClientRect();
@@ -838,6 +868,14 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
     () => movedUnderPointer(camera),
   );
 
+  // superposed structures brought on their way (utils/superposedGlide): after what turns them this frame, before any is drawn
+  const inHand = useRef<ReadonlySet<number>>(new Set());
+  inHand.current = new Set(active?.kind === "move" ? active.group : []);
+  useFrame((_, dt) => {
+    const atOnce = (ids: readonly number[]) => buttonHeld() || movedByKeys() || ids.some((id) => inHand.current.has(id));
+    if (glide.step(store.getState(), atOnce, Math.min(dt, 1 / 30))) invalidate();
+  }, FRAME_ORDER.turning + 0.1);
+
   // a list opened under a molecule with no room for it below: the view
   // glides - zooming out, where it must - until the molecule and the list,
   // at its full height, are both seen (`bottom`, where the list's card
@@ -857,6 +895,11 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
 
   // (with no molecule in 3D on the page as well: its lights, and the shaders made ready under them - WarmShaders3D -
   //  so that the first one made is drawn as the page already stands, never waiting a frame on a shader)
+  // (which of its superposition's own chips each structure's is, from the top: those always shown first)
+  const chipRows = useMemo(
+    () => new Map(laid.flatMap((of) => [...of.filter(hasFrames), ...of.filter((m) => !hasFrames(m))].map((m, i): [number, number] => [m.id, i]))),
+    [laid],
+  );
   const litOf = (id: number): number => {
     if (active) return active.group.includes(id) ? (active.kind === "move" ? 2 : 1) : 0;
     return hovered?.id === id || freshCopy === id ? 1 : 0;
@@ -901,11 +944,14 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
           <Molecule3DView
             key={m.id}
             m={m}
-            style={style}
+            style={memberStyle(style, m)}
             look={lookOf(m)}
             frame={frames[m.id] ?? 0}
             turn={turns[m.id]}
             turnOf={turnOf}
+            glide={glide}
+            pale={paler.has(m.id)}
+            chipRow={chipRows.get(m.id)}
             lit={litOf(m.id)}
             selected={sel3d.has(m.id)}
             waiting={waiting.has(m.id)}
@@ -995,11 +1041,16 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
           />
         );
       })}
+      {/* each superposition's chip, below the lowest of its structures: their own chips under it */}
+      {laid.map((of) => (
+        <SuperposedChip3D key={`superposed-${of[0].superposed!.id}`} laid={of} frames={frames} glide={glide} open={of.some((m) => hovered?.id === m.id || sel3d.has(m.id))} />
+      ))}
       {receding.map(({ m, turn, frame, start }) => (
         <Molecule3DView
           key={`receding-${m.id}-${start}`}
           m={m}
-          style={style}
+          style={memberStyle(style, m)}
+          pale={isPaler(m)}
           look={lookOf(m)}
           frame={frame}
           turn={turn}
@@ -1022,7 +1073,8 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
         <Molecule3DView
           key={`leaving-${m.id}`}
           m={m}
-          style={style}
+          style={memberStyle(style, m)}
+          pale={isPaler(m)}
           look={lookOf(m)}
           frame={frame}
           turn={turn}
@@ -1047,6 +1099,10 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
 }
 
 const NONE: number[] = [];
+/** Whether a molecule on its way off the page was drawn paler: one laid on another, told apart so. */
+const isPaler = ({ superposed: s }: Molecule3D) => !!s?.pale && !!(s.fit || s.move);
+/** Whether a molecule has frames to go through: its chip is always seen, not only as it is pointed at. */
+const hasFrames = (m: Molecule3D) => !!m.frames?.length || !!m.conformerSet;
 
 /** How a molecule's stereo marks are written, as the drawing writes its own (StereoInk3D). */
 export function useStereoFont() {

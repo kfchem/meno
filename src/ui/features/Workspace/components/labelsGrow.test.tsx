@@ -21,7 +21,7 @@ import { scaledAbout, strengthAt } from "../utils/appear";
 import Labels2D from "./Labels2D";
 
 // (the page's typeface, read)
-vi.mock("../../../fonts/typefaces", () => ({ useLabelFontUrl: () => "typeface-a.woff", useRunFontUrls: () => ({}), needsFallback: () => false }));
+vi.mock("../../../fonts/typefaces", () => ({ useLabelFontUrl: () => "typeface-a.woff", useRunFontUrls: () => ({}), useCutUrls: () => ({}), cutName: () => "", needsFallback: () => false }));
 // (the batch the labels are drawn by: what it holds, and drawn as the test says - troika sets letters off the page's thread)
 const batch = vi.hoisted(() => ({
   held: new Map<string, unknown>(),
