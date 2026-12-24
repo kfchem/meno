@@ -970,7 +970,9 @@ describe("a thing's menu holds only its own rows (docs/EDITOR-2D.md, *What a rig
       const ring = { ...target({ kind: "ring", id: 1, selection: selected }), ring: "1-2-3-4-5-6" };
       const m = menu(ring, { ...selection, onColour: none, asChair: { run: none } });
       expect([m.icons, m.selIcons, m.listed]).toEqual([["Colour…"], [], ["Draw as chair"]]);
-      expect(menu(ring, { ...selection, onColour: none, asChair: { why: "A ring of six with a group on it" } }).listed).toEqual(["Draw as chair", "A ring of six with a group on it"]);
+      const refused = menu(ring, { ...selection, onColour: none, asChair: { why: "A ring of six with a group on it" } });
+      expect(refused.listed).toEqual(["Draw as chair"]);
+      expect(refused.html).toContain('data-tip="A ring of six with a group on it"');
       expect(menu(ring, { ...selection, onColour: none }).listed).toEqual([]);
     }
   });
@@ -1128,7 +1130,7 @@ describe("a thing's menu holds only its own rows (docs/EDITOR-2D.md, *What a rig
     const at = target({ kind: "atom", id: 1, selection: "here", drawing: true });
     expect(menu(at, extra).listed).toEqual(["Unpaired electron"]);
     expect(menu(at, { ...extra, asChair: { run: none }, projection: { flat: none, flip: none } }).listed).toEqual(["Unpaired electron", "Draw as chair", "Flip chair", "Draw flat"]);
-    expect(menu(at, { ...extra, asChair: { why: "A ring of six with a group on it" } }).listed).toEqual(["Unpaired electron", "Draw as chair", "A ring of six with a group on it"]);
+    expect(menu(at, { ...extra, asChair: { why: "A ring of six with a group on it" } }).listed).toEqual(["Unpaired electron", "Draw as chair"]);
     // (one group, set apart from the rows above it)
     const html = menu(at, { ...extra, projection: { flat: none, flip: none } }).html;
     expect(html.indexOf("Flip chair")).toBeGreaterThan(html.lastIndexOf('role="separator"'));

@@ -166,11 +166,11 @@ in 3D, arrows, text - and is made of three things:
   does; below it, what it does and how (*Optimise · GFN2-xTB*), whole, on
   as many lines as it needs - broken between its parts, and inside a part
   only between the items of a list it names (*too many bonds, no
-  electrons*), never inside one. Past four lines it is cut, its last
-  line ending in an ellipsis, on the card shut and opened alike: a
-  setting of long numbers (five digits in each of *Compare bonding*'s)
-  or a long text typed into an option can take more. Opened, the card's
-  options show each value whole. A number it says is one the run will
+  electrons*), never inside one. Past four lines the shut card cuts it, its last
+  line ending in an ellipsis: a setting of long numbers (five digits in
+  each of *Compare bonding*'s) or a long text typed into an option can
+  take more. Opened, the card says it whole, the further lines easing in,
+  and its options show each value. A number it says is one the run will
   use: one not given yet - a window the chemist has still to give - is
   left out of the line, its unit with it, and the card's state asks for
   it; one the run would refuse (a Rank keeping no whole number, a reach
@@ -809,7 +809,7 @@ on it.
   mixed. A sum none of whose parts is a calculation's thermochemistry has
   no sigma to read, and is refused for G - as read or left out. The
   step's line names each part at its own level: "ΔG‡ 9.41 kcal/mol (G =
-  energy at B3LYP/def2-TZVP + thermo.g-correction at GFN2-xTB + standard
+  energy at B3LYP/def2-TZVP + thermal correction to G at GFN2-xTB + standard
   state, 298.15 K)".
 - **What it gives**: `barrier`, in kcal/mol, the saddle point's value less
   its start's, the hartree at CODATA 2018's value (627.5094740631 kcal/mol,
@@ -2846,7 +2846,7 @@ Built, as the maintainer chose from pictures (decided: 18, 19):
   and no larger than its name needs.
 - **Steps' cards**: the icons in a column of their own - what it does,
   and its state's beside its state - and no rule; what it does and how,
-  whole, on the lines it needs, four at most, broken as its state is
+  whole, on the lines it needs, four at most on a shut card, broken as its state is
   (pageGl/cardFace `settingLines`). A step Meno does may say its
   options its own way (*Choose one*: *Lowest in energy*, *Number 3*).
 - **Chips on the page** (*How it looks*): drawn at the page's scale -
@@ -4853,7 +4853,7 @@ term.
   name the sum is written *As* ("G-DFT") - never a name Meno gives an
   entry's own values (an energy, a free energy). Each entry gets the sum,
   in the first value's unit; the number wired in is summed as it is. Its
-  card says the formula ("G-DFT = energy + thermo.g-correction + number",
+  card says the formula ("G-DFT = energy + thermal correction to G + number",
   the number where one is wired in); its line, what it gave ("2 of 2
   entries given G-DFT").
 - **An entry that is no result is never summed** - failed, not converged,
@@ -4862,7 +4862,7 @@ term.
 - **Only values of one geometry are summed**: each named value must be of
   the entry's own geometry (its record's geometry key). One of another
   geometry, or of none, sets the entry aside, saying which ("its
-  thermo.g-correction was worked out at another geometry than its own").
+  thermal correction to G was worked out at another geometry than its own").
   A number wired in has no geometry, and is summed. The parts must agree
   on temperature and pressure where they say them - the standard-state
   term's temperature among them - or the entry is set aside, naming both.
