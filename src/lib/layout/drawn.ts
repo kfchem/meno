@@ -23,6 +23,7 @@ import { huckelBonds } from "../chem/huckel";
 import { movingCN } from "../chem/stereoOpen";
 import { factsOf, OPEN_RING } from "../chem/perception/facts";
 import { runsOf } from "../chem/perception/stereo/runs";
+import { cagesDrawn } from "../chem/perception/projection/cageFit";
 import { withRecognisedDepth } from "../chem/perception/projection/depth";
 import { cageViews } from "./recognised";
 import { placeStereo, type Stereo, type Wedge } from "./stereo";
@@ -71,8 +72,8 @@ const sub3 = (p: Vec3, q: Vec3): Vec3 => [p[0] - q[0], p[1] - q[1], p[2] - q[2]]
 const dot3 = (p: Vec3, q: Vec3) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
 
 /**
- * A cage drawn in perspective, as the solid it is drawn from (`CageFit`): for each atom of a ring system of four atoms or more, all with a
- * depth, the solid the engine takes it to be (cage.ts) and the map that takes it to where its atoms are drawn, fitted - as the engine may
+ * A cage drawn in perspective, as the solid it is drawn from (`CageFit`): for each atom of a ring system of four atoms or more, those of it with a
+ * depth (`cagesDrawn`), the solid the engine takes it to be (cage.ts) and the map that takes it to where its atoms are drawn, fitted - as the engine may
  * draw a cage the way textbooks do rather than exactly as it is seen.
  */
 function cageFits(
@@ -83,10 +84,7 @@ function cageFits(
 ): Map<number, CageFit> {
   const out = new Map<number, CageFit>();
   if (!atoms.some((a) => a.z != null)) return out;
-  const mol = perceive({
-    atoms: atoms.map((a, i) => ({ el: "C", hs: a.hs, ...(held.has(i) ? { tetra: held.get(i)! } : {}) })),
-    bonds: bonds.map(({ a, b, order }) => ({ a, b, order })),
-  });
+  const mol = perceive(cagesDrawn(atoms, bonds, held));
   for (const sys of mol.systems) {
     if (sys.atoms.length < 4 || sys.atoms.some((a) => atoms[a].z == null)) continue;
     // (the engine's solid is the right one for a bridged system or a cage, wrong for chairs fused - a decalin's is a chair and a twist-boat - and no

@@ -318,6 +318,8 @@ const ONE_WAY_WHY = "its two free positions are seen in one direction, so a plai
 const FLAT_WHY = "its bonds in the cage are drawn all but in one plane";
 /** - or the drawing of its rings no picture of a solid. */
 const NO_SOLID_WHY = "its rings are not drawn as a solid seen from one side";
+/** - or the two ends of a ring of three to five closed by hand over a bond of the drawing, each at a place, that no such ring can join (`endsNoRingJoins`). */
+const ACROSS_WHY = "the small ring at it is drawn joined to opposite sides";
 /** - or anything else: a Newman projection's groups on one line, too few of its bonds with a depth. */
 const NOT_SAID_WHY = "its bonds as drawn say neither way round";
 
@@ -559,6 +561,12 @@ function readCentres(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], f
         );
       if (v) found.set(c, { neighbours: order, volume: v > 0 ? 1 : -1 });
     });
+    // (each read by itself, the two ends of a small ring closed by hand can say what no molecule is: neither is then read - but one with a wedge)
+    for (const c of endsNoRingJoins(atoms, neighbours, found, fits)) {
+      if (neighbours[c].some((n) => lift(c, n) !== 0)) continue;
+      found.delete(c);
+      open.set(c, ACROSS_WHY);
+    }
     return found;
   };
   // (and a cage's solid shaped as the centres it fixes itself have it -
@@ -1153,6 +1161,67 @@ function awayFromTheOther(atoms: readonly DrawnAtom[], c: number, three: readonl
     said.add(toFlat([[0, 0, 0], ...ways]) < steady ? 0 : -Math.sign(det3(ways[0], ways[1], ways[2])));
   }
   return said.size === 1 ? [...said][0] : 0;
+}
+
+/** The most atoms of a ring closed over a bond of a drawing with depth whose two ends are asked whether it can join them (`endsNoRingJoins`). */
+const JOINS_ASKED = 5;
+
+/**
+ * The ends of each ring of three to five that atoms with no depth close over a bond of a ring drawn in space - an epoxide's O drawn by hand on a
+ * cage - where the two, as `read` each by the place its bond is at, are such as no such ring can join:
+ * - a ring of three, on opposite sides of the ring it is closed on: it is cis there, always, but on a ring of `OPEN_RING` atoms or more,
+ *   which can hold a trans one;
+ * - any of them, the two ways out more than a quarter turn apart about the bond, as two axial places next to each other are, or two trans ones
+ *   of norbornane's C2 and C3: a ring of four cannot turn so far about one of its bonds, nor one of five at a carbon's angles. (Closer than
+ *   that, trans as cis, both are compounds: trans-hydrindane.)
+ */
+function endsNoRingJoins(atoms: readonly DrawnAtom[], neighbours: readonly (readonly number[])[], read: ReadonlyMap<number, Tetrahedral>, fits: ReadonlyMap<number, CageRead>): Set<number> {
+  const out = new Set<number>();
+  const deep = (i: number) => atoms[i].z != null;
+  const inRing = (c: number) => fits.get(c)?.bonded.get(c) ?? neighbours[c].filter(deep);
+  const place = (c: number, n: number): V3 => fits.get(c)?.drawn?.solid.get(n) ?? [atoms[n].x, atoms[n].y, atoms[n].z!];
+  /** The ring over the bond of `i` and `j`, by its first atom from `i` and its last before `j`. */
+  const over = (i: number, j: number): { size: number; first: number; last: number } | null => {
+    let ends = neighbours[i].filter((n) => !deep(n)).map((n) => ({ first: n, last: n }));
+    for (let size = 3; size <= JOINS_ASKED; size++) {
+      const closed = ends.find(({ last }) => neighbours[last].includes(j));
+      if (closed) return { size, ...closed };
+      ends = ends.flatMap(({ first, last }) => neighbours[last].filter((n) => !deep(n)).map((n) => ({ first, last: n })));
+    }
+    return null;
+  };
+  /** Whether the bond of `i` and `j` is in a ring of the drawing in space of fewer than `OPEN_RING` atoms, `p` and `q` their other neighbours in it. */
+  const inSmall = (i: number, j: number, p: number, q: number) => {
+    let at = new Set([p]);
+    for (let size = 3; size < OPEN_RING; size++) {
+      if (at.has(q)) return true;
+      at = new Set([...at].flatMap((n) => inRing(n).filter((x) => x !== i && x !== j)));
+    }
+    return false;
+  };
+  for (const i of read.keys()) {
+    if (!deep(i) || inRing(i).length !== 2) continue;
+    for (const j of inRing(i)) {
+      if (j < i || !read.has(j) || inRing(j).length !== 2) continue;
+      const ring = over(i, j);
+      if (!ring) continue;
+      // (each end's bond to the small ring: which side of the drawn ring it is on, and its way out in space)
+      const end = (c: number, other: number, group: number) => {
+        const back = inRing(c).find((n) => n !== other)!;
+        const t = read.get(c)!;
+        const up = sameConfiguration(t, { neighbours: [other, back, group, ...t.neighbours.filter((n) => ![other, back, group].includes(n))], volume: 1 });
+        const [u, v] = [other, back].map((n) => unit3(sub3(place(c, n), place(c, c))));
+        const way = freeCorners([u, v]).find((w) => det3(u, v, w) > 0 === up) ?? u;
+        const along = dot3(way, u);
+        return { back, up, across: sub3(way, [along * u[0], along * u[1], along * u[2]]) };
+      };
+      const [p, q] = [end(i, j, ring.first), end(j, i, ring.last)];
+      // (one side seen from the one end and from the other: turned the one way at one, the other way at the other)
+      const trans = p.up === q.up;
+      if (dot3(p.across, q.across) < 0 || (trans && ring.size === 3 && inSmall(i, j, p.back, q.back))) [i, j].forEach((c) => out.add(c));
+    }
+  }
+  return out;
 }
 
 /**

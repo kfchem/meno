@@ -132,6 +132,24 @@ describe("the tip of a bond led out of a cage's atom", () => {
 });
 
 describe("the solid the tip speaks from is the one the drawing is read by", () => {
+  it("a ring closed by hand over the cage leaves both as they were: the depth of every group, by the core's fit and by the layout's", () => {
+    const drawn = drawnFromSmiles(COCAINE);
+    const inCage = cageFits(drawingOf(drawn).atoms, drawingOf(drawn).bonds);
+    const m: Model = { ...drawn, atoms: drawn.atoms.map(({ z, ...a }, i) => (inCage.has(i) ? { ...a, z } : a)) };
+    // (an O on the two CH2 of the bridge of two)
+    const [p, q] = [withAt(m, 4), withAt(m, 5)];
+    const closed: Model = {
+      atoms: [...m.atoms, { id: 900, el: "O", r: 0.9, x: (p.x + q.x) / 2 + (p.y - q.y), y: (p.y + q.y) / 2 + (q.x - p.x) }],
+      bonds: [...m.bonds, { id: 901, a: p.id, b: 900, order: 1 }, { id: 902, a: 900, b: q.id, order: 1 }],
+    };
+    const d = drawingOf(closed);
+    const was = drawingOf(m);
+    const theirs = groupDepths(was.atoms, was.bonds);
+    expect(theirs.size).toBeGreaterThan(10);
+    expect([...groupDepths(d.atoms, d.bonds)]).toEqual([...theirs]);
+    expect([...groupDepthsBy(d.atoms, d.bonds, cageFits)]).toEqual([...theirs]);
+  }, measured(400));
+
   it("the core's fit gives every group of a cage the depth the layout's reader gives it, to the last digit", () => {
     const names = ["Cocaine", "Morphine", "Tetrodotoxin", "Quinine", "Artemisinin", "Camphor"];
     // (scopolamine: two halves alike but for the centres held, which tell their atoms apart)

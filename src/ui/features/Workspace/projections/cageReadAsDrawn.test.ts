@@ -352,3 +352,104 @@ describe("a cage already drawn, and what a chemist does to it", () => {
     expect(asked).toBeGreaterThan(6);
   }, measured(500));
 });
+
+describe("a ring closed by hand over a cage", () => {
+  const at = (m: Model, i: number) => m.atoms[i];
+  /** `m` with an O bonded to its neighbours `i` and `j`, off the middle of their bond by `high` bonds to one side or, negative, the other: an epoxide closed by hand, every atom said to show its configuration by its place. */
+  function epoxideOn(m: Model, i: number, j: number, high: number): Model {
+    const [p, q] = [at(m, i), at(m, j)];
+    const l = Math.hypot(q.x - p.x, q.y - p.y);
+    const k = (high * bondLength(m)) / l;
+    const id = Math.max(...m.atoms.map((a) => a.id), ...m.bonds.map((b) => b.id)) + 1;
+    return {
+      atoms: [...m.atoms.map((a) => ({ ...a, stereoCentre: true })), { id, el: "O", r: 0.9, x: (p.x + q.x) / 2 - (q.y - p.y) * k, y: (p.y + q.y) / 2 + (q.x - p.x) * k }],
+      bonds: [...m.bonds, { id: id + 1, a: p.id, b: id, order: 1 }, { id: id + 2, a: id, b: q.id, order: 1 }],
+    };
+  }
+  /** Whether the ends `i` and `j` of the O last in `m` are on one side of the cage's ring, from what is read of the two: one turns the one way, the other the other. */
+  const cis = (m: Model, i: number, j: number): boolean | null => {
+    const read = centresOf(m);
+    const o = m.atoms.length - 1;
+    const turns = ([[i, j], [j, i]] as const).map(([c, other]) => {
+      const back = near(m, c).find((n) => n !== other && n !== o)!;
+      return read.has(c) ? sameConfiguration(read.get(c)!, { neighbours: [other, back, o, -1], volume: 1 }) : null;
+    });
+    return turns.includes(null) ? null : turns[0] !== turns[1];
+  };
+  /** Its bonds between two CH2 of the cage, by the atoms' places in the SMILES; with `heads`, those to a CH too. */
+  const edges = (m: Model, heads = false) => {
+    const { atoms, bonds } = drawingOf(m);
+    const free = (i: number) => atoms[i].z != null && (atoms[i].hs === 2 || (heads && atoms[i].hs === 1));
+    return bonds.filter(({ a, b }) => free(a) && free(b)).map(({ a, b }) => [a, b] as const);
+  };
+  const HIGHS = [0.6, 0.87, 1.1, -0.6, -0.87, -1.1];
+  const CAGES = ["C1C[C@H]2CC[C@@H]1C2", "C1C[C@H]2CC[C@@H](C1)C2", "C1C[C@H]2CCC[C@@H](C1)C2", "C1C[C@]2(C)CC[C@@H]1C2(C)C", "CN1[C@H]2CCC[C@@H]1CC2"];
+
+  it("norbornane, bicyclo[3.2.1]octane, bicyclo[3.3.1]nonane, camphane and tropane: the bridgeheads stay as they were, wherever the O is put", () => {
+    let asked = 0;
+    for (const smiles of CAGES) {
+      const m = drawnFromSmiles(smiles);
+      const before = centresOf(m);
+      expect(before.size).toBe(2);
+      // (the O on a bridgehead too, where its H was)
+      const asH = (n: number) => (n === m.atoms.length ? -1 : n);
+      for (const [i, j] of edges(m, true))
+        for (const high of HIGHS) {
+          const after = centresOf(epoxideOn(m, i, j, high));
+          for (const [c, was] of before) expect(after.has(c) && sameConfiguration(after.get(c)!, was, asH), `${smiles}, O on ${i} and ${j}, atom ${c}`).toBe(true);
+          asked++;
+        }
+    }
+    expect(asked).toBeGreaterThan(150);
+  }, measured(1500));
+
+  it("its two ends are cis, or neither is read and each is marked, never trans", () => {
+    const found = { cis: 0, open: 0 };
+    for (const smiles of [...CAGES, "C1CC2CCC1CC2"]) {
+      const m = drawnFromSmiles(smiles);
+      for (const [i, j] of edges(m))
+        for (const high of HIGHS) {
+          const x = epoxideOn(m, i, j, high);
+          const ends = cis(x, i, j);
+          expect(ends, `${smiles}, O on ${i} and ${j}, ${high}`).not.toBe(false);
+          const [read, { atoms: marked }] = [centresOf(x), unsureOf(x)];
+          for (const c of [i, j]) expect(marked.has(at(x, c).id)).toBe(!read.has(c));
+          found[ends ? "cis" : "open"]++;
+        }
+    }
+    expect(found.cis).toBeGreaterThan(40);
+    expect(found.open).toBeGreaterThan(20);
+  }, measured(1500));
+
+  it("norbornane's on the side of the one-carbon bridge: exo at both ends, as a methyl there is; nearer the ring, where the two ends would be trans, neither, and says why", () => {
+    const m = drawnFromSmiles(CAGES[0]);
+    const exo = (c: number) => {
+      const shown = { ...m, atoms: m.atoms.map((a) => ({ ...a, stereoCentre: true })) };
+      // (its two places by the solid as it is drawn: the one nearer the one-carbon bridge's CH2 in space, C7, atom 6)
+      const [p, q] = placesOf(m, c).map((deg) => centresOf(withMethyl(shown, c, deg)).get(c)!);
+      const [x, back, next, bridge] = [c, near(m, c).find((n) => near(m, n).length === 3)!, near(m, c).find((n) => near(m, n).length === 2)!, 6].map((k): V3 => [at(m, k).x, at(m, k).y, at(m, k).z!]);
+      const up = volume(less(back, x), less(next, x), less(bridge, x)) > 0;
+      const [b, n] = [near(m, c).find((k) => near(m, k).length === 3)!, near(m, c).find((k) => near(m, k).length === 2)!];
+      return [p, q].find((t) => sameConfiguration(t, { neighbours: [b, n, m.atoms.length, -1], volume: up ? 1 : -1 }))!;
+    };
+    const drawn = epoxideOn(m, 0, 1, 1.1);
+    for (const c of [0, 1]) expect(sameConfiguration(centresOf(drawn).get(c)!, exo(c)), `atom ${c}`).toBe(true);
+    const between = epoxideOn(m, 0, 1, 0.6);
+    expect([...centresOf(between).keys()].sort()).toEqual([2, 5]);
+    expect([0, 1].map((c) => unsureOf(between).said.get(at(between, c).id))).toEqual(Array(2).fill("No R or S: the small ring at it is drawn joined to opposite sides."));
+    // (one end with a wedge says its own, and it stands)
+    for (const stereo of ["up", "down"] as const) {
+      const wedged: Model = { ...between, bonds: between.bonds.map((b, k) => (k === m.bonds.length ? { ...b, stereo, narrow: at(m, 0).id } : b)) };
+      expect(centresOf(wedged).has(0), stereo).toBe(true);
+    }
+  }, measured(500));
+
+  it("over the bridge of five of bicyclo[5.3.1]undecane, in no ring under eight atoms, it may be trans, as in trans-cyclooctene's oxide", () => {
+    const m = drawnFromSmiles("C1CCCC2CCCC(C1)C2");
+    const all = edges(m).flatMap(([i, j]) => HIGHS.map((high) => ({ i, j, is: cis(epoxideOn(m, i, j, high), i, j) })));
+    const trans = all.filter((x) => x.is === false);
+    expect(trans.length).toBeGreaterThan(0);
+    // (atoms 0 to 3 and 9: the bridge of five; 5 to 7 the bridge of three, in a ring of six)
+    for (const { i, j } of trans) for (const c of [i, j]) expect([0, 1, 2, 3, 9]).toContain(c);
+  }, measured(800));
+});

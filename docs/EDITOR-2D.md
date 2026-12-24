@@ -4828,6 +4828,21 @@ lipids each have their own way of being drawn, which it should know.
        for a decalin is not two chairs, so it read about one group in four
        the other way). A system both bridged and carrying fused chairs is
        read as a bridged one: no tool makes one.
+     - A ring closed by hand over such a drawing - two groups bonded, an O
+       bonded to two neighbours for an epoxide - has atoms with no depth. The
+       cage is read without them (`projection/cageFit` `cagesDrawn`), as it
+       was before the ring, so that closing it turns no centre that was
+       there. The two ends of the new ring are each read by their own place,
+       and can so come out as no molecule is. A ring of three is cis on the
+       ring it is closed on, but for a ring of eight atoms or more, which
+       holds a trans one; and a ring of four or five cannot join two bonds
+       that stand more than a quarter turn apart about the bond between them,
+       two axial ones, or two trans ones on norbornane's C2 and C3 (a ring of
+       four with its bonds alike never turns so far about one of them; one of
+       five would need angles well under a carbon's). Two equatorial ones,
+       trans, it can: trans-hydrindane. Where the two ends read so, neither
+       is read, and each is marked - but one with a wedge, which says its own
+       (`stereo/from2d` `endsNoRingJoins`).
      - A Newman projection's atom: the atom behind it, or before it, in the
        same place on the page, with less (or more) depth; its groups
        leave it away from that atom, each at the angle it is drawn at. The
@@ -4848,7 +4863,8 @@ lipids each have their own way of being drawn, which it should know.
        why: "No R or S:" and "its bond is drawn between its two free
        positions", "its two free positions are seen in one direction, so a
        plain bond says neither", "its bonds in the cage are drawn all but in
-       one plane", "its rings are not drawn as a solid seen from one side" or
+       one plane", "its rings are not drawn as a solid seen from one side",
+       "the small ring at it is drawn joined to opposite sides" or
        "its bonds as drawn say neither way round" (`unsureStereo`). An atom
        that is no stereocentre, methylcyclohexane's C1, has none. Meno's own
        drawings have none: where a place would not say it, there is a wedge.

@@ -149,6 +149,16 @@ describe("axial and equatorial at the atoms of a cage in perspective", () => {
     expect(words(wedged, 1)).toEqual(["axial", "equatorial"]);
   });
 
+  it.each([1, 4])("says the same with a ring closed over the cage by hand, its %i atoms with no depth and first in the list", (n) => {
+    const d = cage(8, BICYCLO321, { lying: CHAIR321 });
+    const later = Array.from({ length: n }, (_, k): DrawnAtom => ({ x: d.atoms[5].x + 1 + k, y: d.atoms[5].y - k, hs: 2 }));
+    const chain: DrawnBond[] = [5 + n, ...later.keys(), 6 + n].flatMap((a, k, all) => (k ? [{ a: all[k - 1], b: a, order: 1 }] : []));
+    const closed = { atoms: [...later, ...d.atoms], bonds: [...chain, ...d.bonds.map((b) => ({ ...b, a: b.a + n, b: b.b + n }))] };
+    // (each atom of the cage but the two the ring is closed on, which hold a group each)
+    for (const c of [0, 1, 2, 3, 4, 7]) expect(words(closed, c + n)).toEqual(words(d, c));
+    expect(words(closed, 0)).toEqual([]);
+  });
+
   it("says nothing of a chair drawn as a boat, its flap on the other side: a boat's places have no word", () => {
     const d = cage(8, BICYCLO321, { lying: CHAIR321 });
     // (C3 moved through the plane of C2, C4, C1 and C5: the ring drawn as a boat)

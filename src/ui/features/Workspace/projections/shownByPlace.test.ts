@@ -181,6 +181,24 @@ describe("a methyl drawn by hand on a cage or a chair in space", () => {
     expect(methyl({ ...ring, atoms: ring.atoms.map(({ stereoCentre: _, ...a }) => a) }, 3, "axial").atoms.some((a) => a.stereoCentre)).toBe(false);
   });
 
+  it.each([
+    ["axial", "axial", false],
+    ["axial", "equatorial", true],
+    ["equatorial", "axial", true],
+    ["equatorial", "equatorial", true],
+  ] as const)("a ring of four or five closed by hand over bicyclo[3.2.1]octane's C2 and C3, %s and %s: read %s", (first, second, read) => {
+    const cage = drawnFromSmiles(OCTANE);
+    const two = methyl(methyl(cage, 1, first), 0, second);
+    const [p, q] = two.atoms.slice(-2);
+    for (const between of [[], [{ x: (p.x + q.x) / 2 + 0.6, y: (p.y + q.y) / 2 + 0.9 }]]) {
+      const closed = addStroke(docOf(two), p.id, [...between, { x: q.x, y: q.y, atomId: q.id }]).model;
+      // (cis, or both equatorial: each end as it was. Both axial, half a turn apart, no such ring joins them: neither is read, and each is marked)
+      expect([0, 1].map((c) => centresOf(closed).has(c))).toEqual([read, read]);
+      expect([0, 1].map((c) => unsureOf(closed).atoms.has(closed.atoms[c].id))).toEqual([!read, !read]);
+      expect(changed(two, closed)).toBe(read ? 0 : 2);
+    }
+  });
+
   it("is one step back, and deleted again leaves the atom no centre", () => {
     const doc = createWorkspaceDocument();
     const store = createEditorStore(doc);

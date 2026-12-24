@@ -78,8 +78,9 @@ export function freeOfCage(atoms: readonly DrawnAtom[], bonds: readonly DrawnBon
   for (const { drawn: fit } of new Set(fitsRead(atoms, bonds, cageFits).values())) {
     if (!fit) continue;
     const at = (a: number) => fit.solid.get(a)!;
-    const system = facts.ringSystems.findIndex((sys) => fit.solid.has(sys.atoms[0]));
-    const rings = facts.everyRing(system).filter((ring) => ring.length === 6).map((ring) => ({
+    // (a ring closed by hand over the cage has atoms with no depth, which are none of its solid: its own rings alone are asked)
+    const system = facts.ringSystems.findIndex((sys) => sys.atoms.some((a) => fit.solid.has(a)));
+    const rings = facts.everyRing(system).filter((ring) => ring.length === 6 && ring.every((a) => fit.solid.has(a))).map((ring) => ({
       ring,
       chair: ringShape({ bonds, bondIndex }, ring, at).kind === "chair",
       known: sixRingDrawn(ring.map((a) => atoms[a])) === "lying chair",
