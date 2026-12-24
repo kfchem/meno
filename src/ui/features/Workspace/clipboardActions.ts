@@ -20,8 +20,7 @@ import { buttonHeld } from "./components/buttonHeld";
 import { cutLands } from "./utils/cutLands";
 import { selectionMoving } from "./utils/dragSelection";
 import { partTaken } from "./utils/partTaken";
-import { freeOrbitals } from "../../../lib/chem/relation";
-import { centredAt, clipItems, drawsPicture, hasFlow, pastePlace, type PastesAt } from "./utils/copyPaste";
+import { centredAt, clipItems, drawsPicture, hasFlow, holdsAnything, pastePlace, type PastesAt } from "./utils/copyPaste";
 import { pictureOnClipboard, picturePng, pictureToAdd } from "./utils/pictures";
 
 type Pt = { x: number; y: number };
@@ -33,6 +32,20 @@ export const NOTHING_TO_CUT = "Nothing to cut: select something, or point at a s
 /** What a cut says of the things it left, changed while its copy was being made: the clipboard does not hold them as they are. */
 export const changedNotCut = (things: number) =>
   things === 1 ? "One thing changed while it was being copied, and was left on the page." : `${things} things changed while they were being copied, and were left on the page.`;
+
+/**
+ * What a copy, or a cut, that takes nothing says: that nothing is selected - or, where something is that a copy does not carry by itself,
+ * what that is (docs/EDITOR-2D.md, *Copy, cut and paste*).
+ */
+export function nothingTaken(st: Pick<EditorState, "selConversations" | "selFlow" | "selMarks">, cut: boolean): string {
+  const [done, now] = cut ? ["cut", "cut"] : ["copied", "copy"];
+  const why = [
+    ...(st.selConversations.size ? [`a conversation cannot be ${done}`] : []),
+    ...(st.selFlow.wires?.size ? [`a wire is ${done} with what it joins`] : []),
+    ...(st.selMarks.size ? [`a charge, or an R, S, E or Z, is ${done} with its structure`] : []),
+  ];
+  return why.length ? `Nothing to ${now}: ${why.join(", and ")}.` : cut ? NOTHING_TO_CUT : NOTHING_TO_COPY;
+}
 
 /**
  * Copy, cut and paste, for the keys and the menu alike.
@@ -110,7 +123,7 @@ export function useClipboardActions(
     const taken = part(only);
     // (nothing selected and no structure under the pointer: said, rather than the clipboard left as it was without a word)
     if (!taken) {
-      onError(NOTHING_TO_COPY);
+      onError(nothingTaken(store.getState(), false));
       return false;
     }
     const mine = ++begun.current;
@@ -185,7 +198,7 @@ export function useClipboardActions(
     if (busy()) return;
     const was = store.getState();
     const taken = part(only);
-    if (!taken) return onError(NOTHING_TO_CUT);
+    if (!taken) return onError(nothingTaken(was, true));
     const { landings } = cuts.current;
     const done = landings.length;
     cuts.current.waiting++;
@@ -196,13 +209,21 @@ export function useClipboardActions(
     // the arrows and pluses that went with it, and the molecules in 3D
     // (a bond selected alone goes alone, as Delete takes it: its two atoms, copied with it, stay - utils/partTaken `cut`)
     // (only as the clipboard was given it: what changed meanwhile stays, and is said to; what is gone already is not asked after)
+    const before = store.getState();
+    const { part: goes, ids3d, stay } = cutLands(taken, was, before, { landings: landings.slice(done), inHand: buttonHeld() || selectionMoving.active });
+    const left = goes ? before.deleteDrawn(goes, ids3d) : 0;
     const now = store.getState();
-    const { part: goes, ids3d, stay } = cutLands(taken, was, now, { landings: landings.slice(done), inHand: buttonHeld() || selectionMoving.active });
-    const left = goes ? now.deleteDrawn(goes, ids3d) : 0;
-    landings.push([now, store.getState()]);
-    // (a set that holds its molecules itself, on no page, which the copy does not carry: left where it was, and said)
-    const said = [stay ? changedNotCut(stay) : "", left ? leftByCut(left) : ""].filter(Boolean).join(" ");
-    if (said) onError(said);
+    landings.push([before, now]);
+    // (what a cut leaves where it was, said where it is on the page still: a set that holds its molecules itself, on no page, and a
+    //  conversation, neither of which a copy carries; and a step that was running)
+    const running = new Set(was.steps.filter((s) => s.running && taken.part.flow?.steps.some((x) => x.id === s.id)).map((s) => s.id));
+    const said = [
+      stay ? changedNotCut(stay) : "",
+      left ? leftByCut(left) : "",
+      conversationsLeft(only == null ? now.conversations.filter((c) => was.selConversations.has(c.id)).length : 0),
+      stepsLeft(now.steps.filter((s) => running.has(s.id)).length),
+    ].filter(Boolean);
+    if (said.length) onError(said.join(" "));
   }, [busy, part, copy, store, onError]);
 
   // (the pastes asked for at one place: a paste there again lands a step on - utils/copyPaste#pastePlace)
@@ -227,7 +248,7 @@ export function useClipboardActions(
         }
         // (a SMILES laid out in the drawing's style, as Clean-up lays it out)
         const found = await structureOnClipboard(styleOf(store.getState().docStyle));
-        if (!found || (!found.atoms.length && !found.molecules3d?.length && !hasFlow(found) && !found.pictures?.length && !found.captions?.length && !found.pdfs?.length && !found.sheets?.length && !found.slides?.length && !found.shapes?.length && !found.inks?.length && !found.arrows?.length && !found.pluses?.length && !found.cycles?.length && !freeOrbitals(found.relations ?? []).length)) {
+        if (!found || !holdsAnything(found)) {
           // (text holding coordinates: the structures in it, shown before they are placed)
           const text = onCoordinates ? (await readClipboard(["text"]))?.text : undefined;
           const structures = text ? readCoordinates(text, quotedTables()) : [];
@@ -314,4 +335,16 @@ export function leftByCut(left: number): string {
   return left === 1
     ? "A set that holds its molecules itself was left in place: a copy does not carry them. Delete it on its own."
     : `${left} sets that hold their molecules themselves were left in place: a copy does not carry them. Delete them on their own.`;
+}
+
+/** What a cut says of the conversations selected with what it took. */
+export function conversationsLeft(n: number): string {
+  if (!n) return "";
+  return n === 1 ? "A conversation was left in place: a copy does not carry it. Delete it on its own." : `${n} conversations were left in place: a copy does not carry them. Delete them on their own.`;
+}
+
+/** What a cut says of the steps among what it took that are running. */
+export function stepsLeft(n: number): string {
+  if (!n) return "";
+  return n === 1 ? "A step was left in place: it is running." : `${n} steps were left in place: they are running.`;
 }
