@@ -29,6 +29,7 @@ import { starsAtTheirAtoms } from "../chem/eta";
 import { withDoubleHydrogens } from "../configuration/doubleHydrogens";
 import { APPEAR_MS, HELD_MOST_MS, LEAVE_MS, appearedOnClock, fadedLeft, fadedOf, grownIn, leftOnClock, shrunkOut, stillAppearing, stillLeaving, strengthOf, type Appeared, type Left } from "../utils/appear";
 import { tellPageComing } from "../utils/pageComing";
+import { bracketsSaid } from "../utils/bracketsRound";
 import { nextWriteStep, writeMoving, writingAt, writtenLetters, type WriteStep } from "../utils/writtenLetters";
 
 /**
@@ -196,6 +197,11 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   // bonds changed is taken again - lib/chem/layoutStructures)
   const takenAtoms = useRef(new WeakMap<Atom, LAtom>());
   const takenBonds = useRef(new WeakMap<Bond, LBond>());
+  // (the atoms whose charges stand at brackets round them, not at themselves: utils/bracketsRound)
+  const shapes = useEditor((s) => s.shapes);
+  const aside = useMemo(() => bracketsSaid(shapes, model).aside, [shapes, model]);
+  // (a repeat unit whose count is being written: the field stands where its count did, blank under it - components/BracketWord2D)
+  const counting = useEditor((s) => (s.bracketTyping && "unit" in s.bracketTyping ? s.bracketTyping.unit : null));
   const atoms: LAtom[] = useMemo(() => {
     const kept = takenAtoms.current;
     const dragged = draggedId != null ? model.atoms.find((a) => a.id === draggedId) : undefined;
@@ -206,12 +212,13 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
         ? withDoubleHydrogens(model, [{ id: dragged.id, x: dragX, y: dragY }, ...(mate ? [{ id: mate.id, x: mate.x + dragX - dragged.x, y: mate.y + dragY - dragged.y }] : [])]).map((m) => [m.id, m])
         : [],
     );
+    const taken = (a: Atom, at?: Pt): LAtom => (aside.has(a.id) ? { ...layoutAtomOf(a, at), chargeAside: true } : layoutAtomOf(a, at));
     const out: LAtom[] = model.atoms.map((a) => {
       const place = ledTo.get(a.id);
-      if (place) return layoutAtomOf(a, { x: place.x, y: place.y });
+      if (place) return taken(a, { x: place.x, y: place.y });
       let l = kept.get(a);
-      if (!l) kept.set(a, (l = layoutAtomOf(a)));
-      return l;
+      if (!l || !!l.chargeAside !== aside.has(a.id)) kept.set(a, (l = taken(a)));
+      return counting != null && l.sgroups?.some((g) => g.id === counting) ? { ...l, sgroups: l.sgroups.map((g) => (g.id === counting ? { ...g, label: " " } : g)) } : l;
     });
     // (a stroke on empty space: its own new atom where it starts - once it has a bond: alone, it is a bare vertex with its mark, never a
     //  lone CH4 - StrokeStart2D)
@@ -227,7 +234,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
       out.push({ id: EXTENDING_ATOM_ID - 1000, x: preview.x, y: preview.y, el: "C" });
     }
     return out;
-  }, [model, draggedId, withId, dragX, dragY, stroke, preview, growStep]);
+  }, [model, aside, counting, draggedId, withId, dragX, dragY, stroke, preview, growStep]);
   // Where each atom is drawn: where it is, or - after a Clean-up, an undo, a
   // snap - on its way there, each structure turning as a whole and settling
   // into its new shape (utils/glide) rather than jumping. An atom being

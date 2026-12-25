@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { arrowPieces, halvesOf, type ArrowMeasures } from "../../../../lib/chem/reactionArrow";
 import { arrowEnds } from "../../../../lib/chem/reactionScheme";
-import { outlineOf } from "../../../../lib/chem/shapes";
+import { outlinesOf } from "../../../../lib/chem/shapes";
 import type { Arrow } from "../store/types";
 import { arrowBetween, curveBetween, oneCurve, oneForm, oneShape, shapeBetween, type ArrowDrawn, type ArrowSeen, type ShapeSeen } from "./drawnBetween";
 
@@ -126,8 +126,8 @@ describe("a shape on its way", () => {
 
   it("is each of the two at either end, a circle as round as it is", () => {
     const [a, b] = [box(0, 0, 4, 2, { radius: 3, fill: "#ff0000" }), box(10, 0, 14, 8, { width: 2, stroke: "#0000ff" })];
-    expect(shapeBetween(a, b, 0, PT, "#000000").outline).toEqual(outlineOf(a, PT).points.map(near));
-    expect(shapeBetween(a, b, 1, PT, "#000000").outline).toEqual(outlineOf(b, PT).points.map(near));
+    expect(shapeBetween(a, b, 0, PT, "#000000").outline).toEqual(outlinesOf(a, PT)[0].points.map(near));
+    expect(shapeBetween(a, b, 1, PT, "#000000").outline).toEqual(outlinesOf(b, PT)[0].points.map(near));
     // (a rectangle to a circle: each point of the way on the edge it sets out from, and on the one it comes to)
     const c = box(10, 0, 14, 4, { kind: "ellipse" });
     for (const p of shapeBetween(box(0, 0, 4, 2), c, 0, PT, "#000000").outline) expect(Math.min(Math.abs(p.x), Math.abs(p.x - 4), Math.abs(p.y), Math.abs(p.y - 2))).toBeLessThan(1e-9);

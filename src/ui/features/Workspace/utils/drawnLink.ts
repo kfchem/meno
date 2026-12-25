@@ -1,4 +1,5 @@
 import { isElementSymbol } from "../../../../lib/roles/molblock";
+import { unitsSaid } from "../chem/repeatUnits";
 import { labelRead, standingBeside } from "../../../../lib/chem/abbreviationPlace";
 import { linkerOf } from "../../../../lib/chem/labelBetween";
 import { orderSaid } from "../../../../lib/chem/perception/graph";
@@ -96,6 +97,8 @@ const structureIn = (signature: string) => (signature.startsWith(SAID_WHOLE) ? s
 /** Whether the structure of `ids` says what `signature` says of it: by as much as was said when it was written. */
 export function signedAs(signature: string, model: Model, ids: Iterable<number>): boolean {
   const of = [...ids];
+  // (one written before said nothing of a repeat unit, and what was made then was made of one unit)
+  if (!signature.startsWith(SAID_WHOLE) && unitsSaid({ atoms: of.flatMap((id) => pageIndex(model).byId.get(id) ?? []) })) return false;
   return (signature.startsWith(SAID_WHOLE) ? signatureOf(model, of) : structureText(model, of, false)) === signature;
 }
 
@@ -152,6 +155,9 @@ function moreSaid(model: Model, ids: readonly number[]): string[] {
   const atoms = [...of].flatMap((id) => byId.get(id) ?? []);
   const said: string[] = [];
   const groups = new Map<string, number[]>();
+  // (its repeat units, each with its atoms and its count: another count is another compound - chem/repeatUnits)
+  const units = unitsSaid({ atoms }, true);
+  if (units) said.push(units.replace(/;/g, "+"));
   for (const a of atoms) {
     if (a.radical) said.push(`r${a.id}:${a.radical}`);
     if (a.valence != null) said.push(`v${a.id}:${a.valence}`);
@@ -233,7 +239,9 @@ export function structureText(model: Model, ids: Iterable<number>, linkersRead =
       return `${ends}:${orderSaid(b)}:${wedge}${binds}`;
     })
     .sort();
-  return [...atoms, "|", ...bonds, ...(read.said.length ? ["|", ...read.said] : [])].join(",");
+  // (and its repeat units, each with its atoms and its count: another count is another compound - chem/repeatUnits)
+  const units = unitsSaid({ atoms: [...of].flatMap((id) => byId.get(id) ?? []) }, true);
+  return [...atoms, "|", ...bonds, ...(read.said.length ? ["|", ...read.said] : []), ...(units ? ["|", units] : [])].join(",");
 }
 
 /**

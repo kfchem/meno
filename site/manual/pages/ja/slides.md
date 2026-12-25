@@ -131,10 +131,11 @@
 
 ## 図形と手書き {#shapes}
 
-キャンバスの空白部分をダブルクリックして表示される項目から「Marks on the page」を選ぶと、ページ（キャンバス）に描く「Rectangle」「Ellipse」「Line」「Pen」が1列に並びます。図形のアイコンからそのままドラッグするか、アイコンをクリックしてからボタンを離したままポインターを動かし、もう一度クリックします。Shiftを押すと正方形や円になり、線は15°刻みの向きになります。
+キャンバスの空白部分をダブルクリックして表示される項目から「Marks on the page」を選ぶと、ページ（キャンバス）に描く「Rectangle」「Ellipse」「Line」「Brackets」「Pen」が1列に並びます。図形のアイコンからそのままドラッグするか、アイコンをクリックしてからボタンを離したままポインターを動かし、もう一度クリックします。Shiftを押すと正方形や円になり、線は15°刻みの向きになります。
 
 - 図形を右クリックすると、「Line」（「As bonds」「1 pt」「2 pt」）、「Dashed line」、「Corners…」（長方形のみ）、「Bring to front」「Send to back」があります。
 - 選択した項目の右クリックメニューで「Box around these」（項目1つの場合は「Box around this」）を選ぶと、その周囲に長方形が描かれます。
+- その下の「Brackets around these」（項目1つの場合は「Brackets around this」）を選ぶと、周囲に括弧が付き、右上に二重短剣符、電荷、文字を表示できます。鎖の一部を囲むと、繰り返し単位の括弧になります（[括弧](drawing#brackets)）。
 - 列の最後にある「Pen」を選ぶとペンのカードが開き、「Pen」「Marker」「Eraser」と、それぞれの色と太さが表示されます。「Done」を選ぶかEscapeを押すと終了します。手書きの右クリックメニューで「Delete writing」を選ぶと、手書きが削除されます。
 
 ## 色 {#colour}

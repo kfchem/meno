@@ -68,7 +68,7 @@ function atomTokens(text: string): { at: number; end: number }[] {
  */
 export function mappedSmiles(part: Model): string {
   if (!part.atoms.length) return "";
-  const written = drawnWritten(asElements(part, true));
+  const written = drawnWritten(asElements(part, true), "as drawn");
   // (the writer writes a group's atom as a bare "*": its map put in, by the atom's place in the order written)
   const tokens = atomTokens(written.smiles);
   if (tokens.length !== written.order.length) return written.smiles;

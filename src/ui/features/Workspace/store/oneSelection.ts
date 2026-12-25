@@ -17,7 +17,8 @@ type Field = { [K in keyof EditorState]-?: K extends `sel${string}` ? (EditorSta
 
 /**
  * Each kind selected besides the atoms and bonds selected in 3D, with nothing of it selected: every one, or the type check fails - a
- * kind that `EditorState` gets has to be named here (the anchor is no kind: it goes with `sel`).
+ * kind that `EditorState` gets has to be named here (the anchor is no kind: it goes with `sel`; nor is what a click let go, `selLetGo`:
+ * it is selected no more).
  */
 const NONE = {
   sel: () => ({ atoms: new Set<number>(), bonds: new Set<number>() }),
@@ -39,7 +40,7 @@ const NONE = {
   selConversations: () => new Set<number>(),
   selPushes: () => new Set<number>(),
   selMarks: () => new Set<string>(),
-} as const satisfies { [K in Exclude<Field, "selAnchor">]: () => EditorState[K] };
+} as const satisfies { [K in Exclude<Field, "selAnchor" | "selLetGo">]: () => EditorState[K] };
 type Other = keyof typeof NONE;
 /** A kind of selection, by the state's field that holds it. */
 export type SelectionKind = Other | "chosen3d";

@@ -336,6 +336,19 @@ const meaning = (a: ReturnType<typeof callTool>) => {
 describe("a structure read: what is drawn and how Meno reads it, each part by its lasting name", () => {
   afterEach(() => forgetIndex("b".repeat(64)));
 
+  it("gives a repeat unit in brackets with its atoms and count: no SMILES and why for a letter, the whole chain's for a number, each atom mapped once", () => {
+    const { store, read } = pentenol();
+    type Unit = { smiles: string; noSmiles?: string; mappedSmiles: string; repeatUnits?: { atoms: string[]; count: string }[] };
+    const said = () => (read("structure:1") as unknown as { value: Unit }).value;
+    const plain = said();
+    expect([plain.noSmiles, plain.repeatUnits]).toEqual([undefined, undefined]);
+    const unit = store.getState().bracketUnit([4, 5])!;
+    expect(said()).toMatchObject({ smiles: "", noSmiles: "how many times its repeat unit comes is not stated", repeatUnits: [{ atoms: ["atom:4", "atom:5"], count: "n" }], mappedSmiles: plain.mappedSmiles });
+    store.getState().updateUnit(unit, { count: "2" });
+    expect(said()).toMatchObject({ smiles: "C[C@@H](O)/C=C/C=C/C", repeatUnits: [{ atoms: ["atom:4", "atom:5"], count: "2" }], mappedSmiles: plain.mappedSmiles });
+    expect(said().noSmiles).toBeUndefined();
+  });
+
   it("gives R at the wedge's centre, E at the double bond, the wedge's narrow end, and the SMILES with its atoms in the order written", () => {
     const { read } = pentenol();
     // (named by any of its atoms: answered by its own name, its lowest atom's)

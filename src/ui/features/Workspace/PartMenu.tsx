@@ -17,7 +17,7 @@ import { orbitalName } from "./utils/orbitals";
 import MenuChoice, { ChoicesOpen, type ChoiceSet } from "./MenuChoice";
 import CleanUpWithOptions, { CLEAN_UP_WITH_OPTIONS } from "./CleanUpWithOptions";
 import type { CleanUpOptions, CleanUpRow } from "../../../lib/chem/cleanUpOptions";
-import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, labelWeightChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, orbitalChoices, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice, stepChoice, toldApartChoice } from "./menuChoices";
+import { alignChoice, arrowChoices, bracketFormChoice, bracketWordChoice, crossingChoice, cycleGapChoice, labelSideChoice, labelWeightChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, orbitalChoices, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice, stepChoice, toldApartChoice } from "./menuChoices";
 import type { LabelSide } from "../../../lib/layout/names";
 import type { LineUpWay } from "./utils/lineUp";
 import { arrowMovesMenu, enterGives, wheelClosesMenu } from "./utils/menuKeys";
@@ -40,7 +40,7 @@ export type MenuTarget = {
    * The atom, bond, reaction arrow or "+" right-clicked, or a molecule in 3D
    * or a measurement on one; null, when it was nothing.
    */
-  kind: "atom" | "bond" | "arrow" | "plus" | "caption" | "pdf" | "picture" | "text" | "molecule3d" | "measure3d" | "chip" | "set" | "step" | "wire" | "push" | "ring" | "slide" | "shape" | "ink" | "cycle" | "conversation" | null;
+  kind: "atom" | "bond" | "arrow" | "plus" | "caption" | "pdf" | "picture" | "text" | "molecule3d" | "measure3d" | "chip" | "set" | "step" | "wire" | "push" | "ring" | "slide" | "shape" | "unit" | "ink" | "cycle" | "conversation" | null;
   /** Its id: for a measurement, its molecule's; for a ring, one of its atoms'. */
   id: number | null;
   /** A ring right-clicked inside: its key (utils/rings). */
@@ -380,8 +380,10 @@ export default function PartMenu({
   printFrame,
   onPrintFrameAround,
   shape,
+  unit,
   cycle,
   onBoxAround,
+  onBracketsAround,
   lineUp,
   onCombinePdfs,
   canvas = [],
@@ -767,11 +769,17 @@ export default function PartMenu({
     onDash: () => void;
     onFront: () => void;
     onBack: () => void;
+    /** Brackets (docs/PRESENTING.md, *Brackets*): square or round, and - one pair right-clicked - what stands at their upper right. */
+    brackets?: { round: boolean; onRound: (round: boolean) => void; corner?: Parameters<typeof bracketWordChoice>[0] };
   };
+  /** A repeat unit's brackets right-clicked (docs/EDITOR-2D.md, *Brackets round a repeat unit*): its count written anew, square or round, and its atoms selected. */
+  unit?: { onCount?: () => void; round: boolean; onRound: (round: boolean) => void; onSelect: () => void };
   /** What a catalytic cycle right-clicked on its line can do there: an arrow coming in or going out, the arrow there taken away, the atom map of its arrow there (chem/cycleMaps), the way it goes turned round (lib/chem/cycle). */
   cycle?: { onIn: () => void; onOut: () => void; inHere?: boolean; outHere?: boolean; onRemoveArrow?: () => void; atomMap?: Omit<Parameters<typeof mapShownItems>[0], "standing"> & { standing: "none" | "changed" | "incomplete" | "ready"; onMake: () => void }; numberCompounds?: { from: number; run: (from: number) => void }; ccw: boolean; onTurn: () => void; gap: number; setGap: (gap: number) => void; onResetEnd?: () => void; onResetAll?: () => void };
   /** A rectangle, its corners rounded, made round what is selected. */
   onBoxAround?: () => void;
+  /** Brackets round the atoms and bonds selected - a repeat unit's, or round all of them - or round whatever else is selected. */
+  onBracketsAround?: () => void;
   /** What is selected lined up with each other (utils/lineUp): the ways there are, which it is lined up by already, and doing it; unset, where there are not two things to line up. */
   lineUp?: { ways: readonly { way: LineUpWay; on: boolean }[]; set: (way: LineUpWay) => void };
   /** What the workspace does as a whole - open, save as, fit, R and S, its style - offered on empty space. */
@@ -932,6 +940,8 @@ export default function PartMenu({
     ...(parts?.onJoin ? [{ name: "Make one structure", keys: "", run: parts.onJoin, divider: true }] : []),
     ...(parts?.onSeparate ? [{ name: "Separate", keys: "", run: parts.onSeparate, divider: !parts.onJoin }] : []),
   ];
+  // (atoms and bonds, less than whole structures, put in brackets: a repeat unit - whole structures', beside *Box around*)
+  const bracketsItem: Item[] = onBracketsAround && target.kind != null ? [{ name: `Brackets around ${scope?.more ? "these" : "this"}`, keys: "", run: onBracketsAround }] : [];
   const pageMapItems: Item[] = [
     ...(pageMap?.onMake ? [{ name: "Atom map", keys: "", run: pageMap.onMake, divider: true }] : []),
     // (a structure of a scheme of arrows' maps: the whole scheme's numbers and reacting centres shown or hidden from it)
@@ -1150,6 +1160,7 @@ export default function PartMenu({
     ...(onExpand ? [{ name: "Expand abbreviation", keys: "", run: onExpand }] : []),
     ...(asTyped ? [{ name: `As typed: ${asTyped.typed}`, keys: "", run: asTyped.run }] : []),
     ...(labels?.here ? [{ name: "Label checked", keys: "", run: labels.here }] : []),
+    ...bracketsItem,
     ...(stereo ? [{ name: stereo.name, keys: "", run: stereo.run, divider: true }] : []),
     ...numberItems(!!stereo),
   ];
@@ -1180,6 +1191,7 @@ export default function PartMenu({
     ...colour,
     del("Delete bond", keys),
     ...[...pushFrom, ...linkFrom].map((i): Item => ({ ...i, icon: undefined })),
+    ...bracketsItem,
     ...(crossing ? [choiceItem(crossingChoice(crossing), { divider: true })] : []),
     ...(stereo ? [{ name: stereo.name, keys: "", run: stereo.run, divider: true }] : []),
     // (the three ways, never two: the two cis are different compounds on a ring that carries a group)
@@ -1210,6 +1222,7 @@ export default function PartMenu({
     ...colour,
     del("Delete", keys),
     { name: radical ? "No unpaired electron" : "Unpaired electron", keys: "", run: onRadical },
+    ...bracketsItem,
     ...magnifyItems,
     ...labelWeightItems({ divider: !magnify }),
     ...numberItems(false),
@@ -1447,15 +1460,23 @@ export default function PartMenu({
       : target.kind === "shape" && shape
       ? [
           ...colour,
-          del("Delete shape"),
+          del(shape.brackets ? "Delete brackets" : "Delete shape"),
           // (its line's width - as the bonds', as one is made, or its own - one row the widths ease open under; dashed or not; a
           //  rectangle's corners; its place among the shapes)
           choiceItem(shapeLineChoice(shape)),
+          ...(shape.brackets ? [choiceItem(bracketFormChoice(shape.brackets)), ...(shape.brackets.corner ? [choiceItem(bracketWordChoice(shape.brackets.corner))] : [])] : []),
           { name: "Dashed line", keys: "", run: shape.onDash, checked: shape.dash, keep: true },
           ...(shape.onCorners ? [{ name: "Corners…", keys: "", run: shape.onCorners }] : []),
           ...lineUpOwn({ divider: true }),
           { name: "Bring to front", keys: "", run: shape.onFront, divider: !lineUpOwn().length },
           { name: "Send to back", keys: "", run: shape.onBack },
+        ]
+      : target.kind === "unit" && unit
+      ? [
+          del("Delete brackets"),
+          ...(unit.onCount ? [{ name: "Write count\u2026", keys: "", run: unit.onCount }] : []),
+          choiceItem(bracketFormChoice(unit)),
+          { name: "Select what is in them", keys: "", run: unit.onSelect },
         ]
       : target.kind === "ink"
       ? [...colour, del("Delete writing")]
@@ -1697,6 +1718,7 @@ export default function PartMenu({
         ...(onStep ? [choiceItem(stepChoice(onStep, onMorph), { divider: !onSlideAround && (drawing || !lineUp) })] : []),
         ...(onPrintFrameAround ? [{ name: `Print frame around ${these}`, keys: "", run: onPrintFrameAround, divider: !onSlideAround && !onStep && (drawing || !lineUp) }] : []),
         ...(onBoxAround ? [{ name: `Box around ${these}`, keys: "", run: onBoxAround, divider: !onSlideAround && !onStep && !onPrintFrameAround && (drawing || !lineUp) }] : []),
+        ...(onBracketsAround ? [{ name: `Brackets around ${these}`, keys: "", run: onBracketsAround }] : []),
         ...(onCombinePdfs ? [{ name: "Combine into one PDF", keys: "", run: onCombinePdfs, divider: true }] : []),
         ...(target.kind == null ? group([...(onJoinConformers ? [joinItem(onJoinConformers)] : []), ...superposeItems(onSuperpose, superposition)]) : []),
         ...(onUseAsInput ? [{ name: "Use as input", keys: "", run: onUseAsInput, divider: true }] : []),
@@ -1789,7 +1811,11 @@ export default function PartMenu({
                         ? "Print frame"
                         : "Slide"
                     : target.kind === "shape"
-                      ? "Shape"
+                      ? shape?.brackets
+                        ? "Brackets"
+                        : "Shape"
+                    : target.kind === "unit"
+                      ? "Brackets"
                     : target.kind === "ink"
                       ? "Writing"
                     : target.kind === "cycle"

@@ -3,7 +3,7 @@
  * another*): an arrow's ends, bends, heads and weight, a curve's, a shape's sides and corners - each at its own share of the way, `u`
  * (0 to 1). Pure: no React, no canvas.
  */
-import { cornerRadius, isBox, lineWidthOf, outlineOf, type ShapeGeometry } from "../../../../lib/chem/shapes";
+import { cornerRadius, isBox, lineWidthOf, outlinesOf, type ShapeGeometry } from "../../../../lib/chem/shapes";
 import { branchable, cornerAt, halvesOf, pathLength, pointAlong, WEIGHT_SHARE, type ArrowBranch, type ArrowCorner, type ArrowForm, type ArrowHalves, type ArrowMeasures } from "../../../../lib/chem/reactionArrow";
 import { arrowEnds, arrowPoints } from "../../../../lib/chem/reactionScheme";
 import type { PushShape } from "../../../../lib/chem/pushArrow";
@@ -153,11 +153,11 @@ function edgeAt(points: readonly Vec2[], c: Vec2, a: number): number {
 /** Two boxes' edges as the same number of points, each on its way to its own: a rectangle's sides and corners, rounded as far as they are; of two kinds, both seen from the middle, all round. */
 function edgeBetween(a: ShapeGeometry, b: ShapeGeometry, u: number, pointPx: number): Vec2[] {
   const box = { x0: lerp(a.x0, b.x0, u), y0: lerp(a.y0, b.y0, u), x1: lerp(a.x1, b.x1, u), y1: lerp(a.y1, b.y1, u) };
-  if (a.kind === b.kind) return outlineOf({ kind: a.kind, ...box, radius: lerp(cornerRadius(a, pointPx), cornerRadius(b, pointPx), u) / pointPx }, pointPx).points;
+  if (a.kind === b.kind) return outlinesOf({ kind: a.kind, ...box, radius: lerp(cornerRadius(a, pointPx), cornerRadius(b, pointPx), u) / pointPx }, pointPx)[0].points;
   // (each in a box of the same size: 2 by 2, about its middle)
   const own = (s: ShapeGeometry) => {
     const [w, h] = [Math.max(s.x1 - s.x0, 1e-9) / 2, Math.max(s.y1 - s.y0, 1e-9) / 2];
-    return outlineOf(s, pointPx).points.map((p) => ({ x: (p.x - s.x0) / w - 1, y: (p.y - s.y0) / h - 1 }));
+    return outlinesOf(s, pointPx)[0].points.map((p) => ({ x: (p.x - s.x0) / w - 1, y: (p.y - s.y0) / h - 1 }));
   };
   const [p, q] = [own(a), own(b)];
   const round = [...p, ...q].map((x) => Math.atan2(x.y, x.x)).sort((x, y) => x - y);
@@ -169,8 +169,8 @@ function edgeBetween(a: ShapeGeometry, b: ShapeGeometry, u: number, pointPx: num
   });
 }
 
-/** Whether two shapes are drawn as one on the way: two boxes, or two lines, both dashed or neither. */
-export const oneShape = (a: ShapeGeometry, b: ShapeGeometry): boolean => isBox(a.kind) === isBox(b.kind) && !!a.dash === !!b.dash;
+/** Whether two shapes are drawn as one on the way: two boxes, or two lines, both dashed or neither. (Brackets, two lines with a word at their corner, are not: the one fades as the other comes.) */
+export const oneShape = (a: ShapeGeometry, b: ShapeGeometry): boolean => a.kind !== "brackets" && b.kind !== "brackets" && isBox(a.kind) === isBox(b.kind) && !!a.dash === !!b.dash;
 
 /** A shape on its way from the one to the other; `ink`, the colour of a line that has none of its own. */
 export function shapeBetween(a: ShapeSeen, b: ShapeSeen, u: number, pointPx: number, ink: string): ShapeDrawn {

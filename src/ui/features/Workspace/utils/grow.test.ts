@@ -129,6 +129,14 @@ describe("a ring with the atom in it, \"spiro 5\": the same page as the field dr
     if (charge) st().stepCharge(ids[0], charge as 1);
     return { atom: ids[0] };
   };
+  /** A 1,3-dioxolane, C2 between its two O's: that carbon. */
+  const dioxolane = (st: St): GrowOn => {
+    const [c2, ...rest] = ringAtPoint(5, { x: 0, y: 0 });
+    const ids = [st().addAtom(c2.x, c2.y, "C")];
+    rest.forEach((p, k) => ids.push(st().addAtomBonded(ids[k], p.x, p.y, k === 0 || k === 3 ? "O" : "C")));
+    st().connectAtoms(ids[4], ids[0], 1);
+    return { atom: ids[0] };
+  };
   /** Two atoms joined by a bond of `order`: the second's id. */
   const pair = (el: string, order: 1 | 2 = 1) => (st: St): GrowOn => {
     const c1 = st().addAtom(0, 0, "C");
@@ -146,6 +154,7 @@ describe("a ring with the atom in it, \"spiro 5\": the same page as the field dr
   // (each structure and formula written by hand: the ring adds one CH2 fewer than its size, and takes two H from the atom)
   it.each<[string, (st: St) => GrowOn, string, string, string]>([
     ["cyclohexane: spiro[4.5]decane", ringWith(6), "spiro 5", "C1CCC2(CC1)CCCC2", "C10H18"],
+    ["1,3-dioxolane's C2: 1,4-dioxaspiro[4.5]decane, cyclohexanone's ketal", dioxolane, "spiro 6", "C1CCC2(CC1)OCCO2", "C8H14O2"],
     ["cyclopropane: spiropentane", ringWith(3), "spiro 3", "C1CC12CC2", "C5H8"],
     ["cyclobutane: spiro[3.3]heptane", ringWith(4), "Spiro 4", "C1CC2(C1)CCC2", "C7H12"],
     ["propane's CH2: 1,1-dimethylcyclopropane", propane, "spiro 3", "CC1(C)CC1", "C5H10"],

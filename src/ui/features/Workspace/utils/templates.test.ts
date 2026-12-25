@@ -268,6 +268,19 @@ describe("a drawing kept as a template, and its name typed", () => {
   });
 });
 
+describe("a template of a drawing with brackets round it", () => {
+  it("does not keep the brackets, and says so", () => {
+    const from = editor();
+    const ids = drawnOnPage(from.st, "C1CCCCC1");
+    const { sel } = from.st();
+    expect(templateSelected(from.st()).more).toBe(false);
+    from.st().addShape({ kind: "brackets", x0: -5, y0: -5, x1: 5, y1: 5, around: ids });
+    from.store.setState({ sel, selShapes: new Set() });
+    expect(templateSelected(from.st()).more).toBe(true);
+    expect("shapes" in templateTaken(from.st(), templateSelected(from.st()).of)!).toBe(false);
+  });
+});
+
 describe("what a template's name typed reads as", () => {
   const six = () => {
     const e = editor();

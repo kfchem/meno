@@ -12,7 +12,7 @@ import { mostBonds, valenceCounts, type CountedAtom, type CountedBond } from "./
 import { LENDS } from "./plainPair";
 
 /** An atom's bonds past what it takes: their orders summed with its hydrogens stated (`valence`), and the most it takes, where one is said. */
-export type OverBond = { valence: number; most?: number };
+export type OverBond = { valence: number; most?: number; /** It has too many only with its dashed bonds counted: a transition state's bonds half made or half broken (molWriter `overBondedDrawn`). */ partial?: true };
 
 /** The most charge an atom carries, either way: a C4- or an Sn4+, no more. */
 export const MOST_CHARGE = 4;

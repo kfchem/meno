@@ -27,6 +27,7 @@ import { embeddableFacesReady } from "../../fonts/embeddableFaces";
 import { createSVG, HALO_EMS, labelBox, labelSetOf, measureLabelBox, SolidsNotDrawn, textSize, type Layout, type LayoutOptions, type MeasureMark, type SvgLetters } from "../../../lib/chem/layout2d";
 import { withLetters } from "./utils/withLetters";
 import { arrowsWithWords, wordsSet } from "../../../lib/chem/captions";
+import { shapeWord, shapeWordBox } from "../../../lib/chem/shapeWords";
 import { arrowsOfCycles, cycleThings } from "./utils/cycles";
 import { withRingStars, writeMolfile, writeMolfile3d, writeSdf, type Atom3D } from "../../../lib/chem/molWriter";
 import { forFlatReaders } from "./chem/drawing";
@@ -76,6 +77,7 @@ import { layoutByStructure, structureLayouts } from "../../../lib/chem/layoutStr
 import { STYLE_3D, type Style3D } from "../../../lib/chem/style3d";
 import { fragmentOf } from "./chem/cleanUp";
 import { tieRenumbered } from "./utils/tiedCaptions";
+import { bracketsSaid, withTheirWords } from "./utils/bracketsRound";
 import { mapNumbersWritten } from "./utils/mapNumbersWritten";
 import { COMPOUND_ITEMS, compoundItems, compoundTitle } from "./utils/compoundItems";
 import { rowCheck } from "./utils/rowCheck";
@@ -711,8 +713,10 @@ export function drawingLayout(
   aromatic: PictureState,
   style: DrawingStyle,
 ): { layout: Layout; opts: LayoutOptions; reach: ReturnType<typeof solidReach>[] } {
+  // (what the brackets on it say, and whose charges stand there: utils/bracketsRound)
+  const bracketed = bracketsSaid(model.shapes, model);
   // (each atom as the canvas hands it to the layout: its label's side, its number, its colour, how large its structure is shown)
-  const atoms = model.atoms.map((a) => layoutAtomOf(a));
+  const atoms = model.atoms.map((a) => ({ ...layoutAtomOf(a), ...(bracketed.aside.has(a.id) ? { chargeAside: true as const } : {}) }));
   const index = new Map(model.atoms.map((a, i) => [a.id, i]));
   const bonds = layoutBonds(model.bonds, index);
   // (the rings the page has a circle in, and those the drawing brings with it: a copy's, a record's)
@@ -802,7 +806,7 @@ export function drawingLayout(
   const ink = opts.bondColor ?? "#000000";
   // and the shapes, under all of it, as the canvas draws them (docs/PRESENTING.md, *Shapes*)
   // (each line as wide as the bonds', where it has no width of its own)
-  const shapes = (model.shapes ?? []).map((s) => asBonds(s, bondLinePtOf(opts)));
+  const shapes = withTheirWords(model.shapes ?? [], bracketed).map((s) => asBonds(s, bondLinePtOf(opts)));
   if (shapes.length) {
     const pointPx = opts.pointPx ?? 0;
     layout.shapes = shapes.map((s) => {
@@ -819,7 +823,9 @@ export function drawingLayout(
         ...(whole ? { curve: { points: curve, width, color } } : {}),
       };
     });
-    const boxes = shapes.map((s) => shapeBounds(s, pointPx));
+    const said = shapes.flatMap((s) => shapeWord(s, opts) ?? []);
+    layout.texts.push(...said);
+    const boxes = [...shapes.map((s) => shapeBounds(s, pointPx)), ...said.map((t) => shapeWordBox(t, opts))];
     take(
       boxes.flatMap((b) => [b.x0, b.x1]),
       boxes.flatMap((b) => [b.y0, b.y1]),

@@ -234,5 +234,5 @@ const UNTOLD_NAMED = 3;
 /** The atoms of a structure drawn with more bonds than they can have, by Meno's rule, each by its element - a label's by the atom that carries its bonds. */
 export function overOf(drawn: Model): { el: string }[] {
   const byId = new Map(drawn.atoms.map((a) => [a.id, a]));
-  return [...marksOf(drawn).valence].map(([id, p]) => ({ el: p.as ?? byId.get(id)?.el ?? "" }));
+  return [...marksOf(drawn, { written: true }).valence].map(([id, p]) => ({ el: p.as ?? byId.get(id)?.el ?? "" }));
 }

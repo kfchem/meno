@@ -13,16 +13,18 @@ import { inPlace } from "./selection";
 
 type Pt = { x: number; y: number };
 
-/** A mark's key in the selection: "charge:3", "stereo:3" (an atom's), "bond:7" (a bond's E or Z). */
+/** A mark's key in the selection: "charge:3", "stereo:3" (an atom's), "bond:7" (a bond's E or Z), "unit:9" (a repeat unit's brackets). */
 export function markKey(of: MarkOf): string {
+  if ("unit" in of) return `unit:${of.unit}`;
   return "bond" in of ? `bond:${of.bond}` : `${of.kind}:${of.atom}`;
 }
 
 /** The mark a key names (`markKey`), or null where it names none. */
 export function markOfKey(key: string): MarkOf | null {
-  const m = /^(charge|stereo|bond):(-?\d+)$/.exec(key);
+  const m = /^(charge|stereo|bond|unit):(-?\d+)$/.exec(key);
   if (!m) return null;
   const id = Number(m[2]);
+  if (m[1] === "unit") return { unit: id };
   return m[1] === "bond" ? { bond: id } : { atom: id, kind: m[1] as "charge" | "stereo" };
 }
 
@@ -59,8 +61,9 @@ export function marksIn(marks: Iterable<MarkShown>, kind: "box" | "lasso", point
   return [...marks].filter((m) => inPlace(m.at, kind, points)).map((m) => markKey(m.of));
 }
 
-/** A mark's atoms: its atom's, or its bond's two. */
+/** A mark's atoms: its atom's, or its bond's two; a unit's brackets, which stand on its bonds wherever they go, are measured from none. */
 export function markAtoms(of: MarkOf, bonds: readonly { id: number; a: number; b: number }[]): number[] {
+  if ("unit" in of) return [];
   if (!("bond" in of)) return [of.atom];
   const b = bonds.find((x) => x.id === of.bond);
   return b ? [b.a, b.b] : [];
@@ -94,6 +97,7 @@ export function marksMoved(
     for (const { m, share } of marks) {
       // (where it is measured from as the move leaves it: a bond's middle moves by half the move with one of its atoms)
       const at = { x: (m.at.x + dx - (m.from.x + share * dx)) / m.em, y: (m.at.y + dy - (m.from.y + share * dy)) / m.em };
+      if ("unit" in m.of) continue;
       if ("bond" in m.of) {
         bonds.push({ id: m.of.bond, stereoAt: at });
         continue;

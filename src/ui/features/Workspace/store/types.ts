@@ -561,22 +561,38 @@ export type Paper = { size: PaperSize; landscape?: true };
  * corners square or rounded - an ellipse or a line, where and how
  * lib/chem/shapes says - and its line's colour (none of its own, the
  * drawing's ink; "none", no line) and its fill (none of its own, none).
- * A shape is a shape: no words in it. Each lies over those before it.
+ * A shape is a shape: no words in it, but for the word at the upper right
+ * of brackets (`word`: a double dagger, a charge; none said, the charge of
+ * what is inside where it has one, and "" for nothing written). Brackets
+ * round atoms (`around`, by id) lie round them wherever they go, until
+ * moved or sized by hand (utils/bracketsRound). Each lies over those before it.
  */
-export type Shape = ShapeGeometry & { id: number; stroke?: string; fill?: string };
+export type Shape = ShapeGeometry & { id: number; stroke?: string; fill?: string; word?: string; around?: number[] };
 /**
  * A change to a shape: where it lies, its corners' radius (0, square), its
  * line's width in points (null, as the drawing's bonds), dashed or not, its
- * line's colour and its fill (null, none of its own).
+ * line's colour and its fill (null, none of its own); brackets round or
+ * square, and the word at their upper right (null, as they say by themselves).
  */
 export type ShapePatch = Partial<Pick<ShapeGeometry, "x0" | "y0" | "x1" | "y1" | "radius">> & {
   width?: number | null;
   dash?: boolean;
   stroke?: string | null;
   fill?: string | null;
+  round?: boolean;
+  word?: string | null;
 };
-/** A shape being drawn from Quick Add: its kind, where it was begun, where the pointer is, and whether Shift keeps it even. */
-export type ShapeDraft = { kind: ShapeKind; from: { x: number; y: number }; to: { x: number; y: number }; even: boolean };
+/**
+ * A shape being drawn from Quick Add: its kind, where it was begun, where the pointer is, and whether Shift keeps it even. A
+ * pair of brackets coming along under the pointer, its two lines as they would stand (`pair`), and what they are at (`key`).
+ */
+export type ShapeDraft = {
+  kind: ShapeKind;
+  from: { x: number; y: number };
+  to: { x: number; y: number };
+  even: boolean;
+  pair?: { lines: { x: number; y: number }[][]; key: string };
+};
 
 /**
  * A piece of writing by hand on the page (docs/PRESENTING.md,
@@ -2127,6 +2143,8 @@ export type EditorState = {
   selShapes: Set<number>;
   hoveredShape: number | null;
   shapeDraft: ShapeDraft | null;
+  /** The brackets whose word is being typed where it stands: a shape's, or a repeat unit's count, by its id. */
+  bracketTyping: { shape: number } | { unit: number } | null;
   /** An orbital being carried from Quick Add, as it would be put down now (components/orbitalFrom) - the view's. */
   orbitalDraft: OrbitalDraft | null;
   /** The conversations on the page, each in its frame (conversation/types); which are selected (by their cards: conversation/selected), which is under the pointer, which is read in the column, and each one's turn - the view's. */
@@ -2200,7 +2218,12 @@ export type EditorState = {
   dropShapeChange: (id: number, gesture: string) => void;
   updateShape: (id: number, patch: ShapePatch, gesture?: string) => void;
   /** The shapes `ids` given the same look - their lines' width, dashed or not - as one step. */
-  styleShapes: (ids: readonly number[], patch: Pick<ShapePatch, "width" | "dash">) => void;
+  setBracketTyping: (at: { shape: number } | { unit: number } | null) => void;
+  /** Brackets put round a repeat unit, the atoms `ids`: the unit's id, or null where they have brackets already. */
+  bracketUnit: (ids: Iterable<number>) => number | null;
+  /** A repeat unit's count (nothing written, n), or its brackets round or square. */
+  updateUnit: (id: number, patch: { count?: string; round?: boolean }) => void;
+  styleShapes: (ids: readonly number[], patch: Pick<ShapePatch, "width" | "dash" | "round">) => void;
   /** The shapes `ids` given a colour for their line or their fill - or none of their own - as one step; one for all a chooser gives (`gesture`). */
   colourShapes: (ids: readonly number[], which: "stroke" | "fill", color: string | null, gesture?: string) => void;
   /** The shapes `ids` brought over all the others, or put under them. */
@@ -2350,12 +2373,18 @@ export type EditorState = {
     typed?: true;
     /** The words it was opened with, typed in its field and entered once (*Draw as structure* on a text's menu: utils/drawWords). */
     given?: string;
+    /** What was selected until the double-click that opened it let it go: brackets taken from Quick Add still go round it (components/bracketsFrom). */
+    had?: Pick<Sel, "atoms" | "bonds">;
     /** Opened by Space pressed twice: what a group or a ring typed in its field is put on - the atom or bond selected or under the pointer, or the pointer's point (utils/fieldAim `fieldAimOf`); none, where Quick Add puts what it draws. */
     aim?: FieldAim;
     /** And the PDB entry whose residues and chains a name typed in it is read of first: the one selected, or under the pointer (utils/entryTyped `entryAimed`). */
     entry?: EntryAim;
   } | null;
   setQuickAdd: (q: EditorState["quickAdd"]) => void;
+  /** The atoms and bonds a click on nothing let go last, and when (`letSelGo`). */
+  selLetGo: { sel: Pick<Sel, "atoms" | "bonds">; at: number } | null;
+  /** A click on nothing: the selection let go (`clearSel`), its atoms and bonds kept in mind for the double-click it may be the first of. */
+  letSelGo: () => void;
   /**
    * A double-click on empty space: Quick Add there - or, with the column
    * open beside the canvas, the column shut, the work coming back to the

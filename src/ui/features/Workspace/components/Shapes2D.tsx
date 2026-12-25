@@ -27,7 +27,7 @@ import { useThree } from "@react-three/fiber";
 import { useEditor, useEditorStore } from "../store";
 import type { Shape } from "../store/types";
 import { COLORS } from "../../../theme/colors";
-import { TAU, follow } from "../../../theme/motion";
+import { TAU, easeOut, follow } from "../../../theme/motion";
 import { setCursor, type CursorName } from "../../../theme/cursors";
 import { pressWithKeys } from "../utils/dragCopy";
 import { waitsToSee } from "../utils/pressKeys";
@@ -38,9 +38,10 @@ import {
   fillOutline,
   handlesOf,
   isBox,
+  isFilled,
   lineWidthOf,
   middleOf,
-  outlineOf,
+  outlinesOf,
   reshaped,
   roundestOf,
   shapeBounds,
@@ -59,6 +60,13 @@ import { type Held } from "./held";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { polyTriangles } from "./polyTriangles";
 import { POINT_FALLBACK, SHAPES_STEP, SHAPES_Z } from "./shapeLayer";
+import { WholeTexts2D } from "./Labels2D";
+import { useTypefaces } from "../../../fonts/typefaces";
+import { shapeWord, shapeWordBox } from "../../../../lib/chem/shapeWords";
+import { bracketsSaid, withTheirWords } from "../utils/bracketsRound";
+import { NoticeAt } from "./NotesMark3D";
+import { GLIDE_MS } from "./DrawnLayout";
+import { pressHeld } from "./pressHeld";
 import { pairMiddles, ThinStrokes, ThinStrokesContext } from "./drawnInk";
 import { devicePx } from "../pageGl/units";
 import { roundHandleAt, roundInOf, roundsOf } from "./shapeRounds";
@@ -96,6 +104,8 @@ const WHITE = new THREE.Color("#ffffff");
 const ROUND = new THREE.Color(COLORS.highlight);
 
 type Pt = { x: number; y: number };
+type Box = Pick<ShapeGeometry, "x0" | "y0" | "x1" | "y1">;
+const sameBox = (a: Box, b: Box) => a.x0 === b.x0 && a.y0 === b.y0 && a.x1 === b.x1 && a.y1 === b.y1;
 
 /** Triangles of what a shape draws, in page units: its fill, and its line - told its middle line, to be widened about (components/drawnInk `widensAbout`). */
 function shapeGeometry(points: { positions: number[]; indices: number[] }, line = false): THREE.BufferGeometry {
@@ -186,9 +196,17 @@ export default function Shapes2D() {
   const selShapes = useEditor((s) => s.selShapes);
   const hovered = useEditor((s) => s.hoveredShape);
   const draft = useEditor((s) => s.shapeDraft);
+  const model = useEditor((s) => s.model);
   const { opts } = useDrawnLayout();
   const pointPx = opts.pointPx ?? POINT_FALLBACK;
   const ink = opts.bondColor ?? "#000000";
+  // (what the brackets say, at their upper right, and what is wrong with it: utils/bracketsRound)
+  const said = useMemo(() => bracketsSaid(shapes, model), [shapes, model]);
+  // (where each one's word stands: pressed, it is written anew)
+  const wordBoxes = useMemo(
+    () => new Map(withTheirWords(shapes, said).flatMap((s): [number, Box][] => { const t = shapeWord(s, opts); return t ? [[s.id, shapeWordBox(t, opts)]] : []; })),
+    [shapes, said, opts],
+  );
   // (each drawn with its line as wide as the bonds', where it has no width of its own - the same one for a shape that has not changed: drawn again only as it does)
   const bondLinePt = bondLinePtOf(opts);
   const asDrawn = useMemo(() => {
@@ -216,17 +234,22 @@ export default function Shapes2D() {
   );
   // (the selected ones, their handles drawn all together)
   const chosen = useMemo(() => shapes.flatMap((s, i) => (selShapes.has(s.id) ? [{ s: asDrawn(s), z: SHAPES_Z + i * SHAPES_STEP }] : [])), [shapes, selShapes, asDrawn]);
-  const drafted = draft ? asBonds({ kind: draft.kind, ...drawnShape(draft.kind, draft.from, draft.to, draft.even) }, bondLinePt) : null;
+  const drafted = draft && !draft.pair ? asBonds({ kind: draft.kind, ...drawnShape(draft.kind, draft.from, draft.to, draft.even) }, bondLinePt) : null;
   return (
     <PartFramesProvider value={parts}>
       <ThinStrokesContext.Provider value={thin}>
       <group>
         {shapes.map((s, i) => (
-          <ShapeItem key={s.id} s={asDrawn(s)} z={SHAPES_Z + i * SHAPES_STEP} pointPx={pointPx} ink={ink} selected={selShapes.has(s.id)} hovered={hovered === s.id} toWorld={toWorld} />
+          <ShapeItem key={s.id} s={asDrawn(s)} z={SHAPES_Z + i * SHAPES_STEP} pointPx={pointPx} ink={ink} word={said.words.get(s.id)} wordBox={wordBoxes.get(s.id)} wrong={said.wrong.get(s.id)} selected={selShapes.has(s.id)} hovered={hovered === s.id} toWorld={toWorld} />
         ))}
         {drafted && (
           <group position={[0, 0, SHAPES_Z + shapes.length * SHAPES_STEP]}>
             <ShapeLook s={drafted} pointPx={pointPx} ink={ink} opacity={0.75} />
+          </group>
+        )}
+        {draft?.pair && (
+          <group position={[0, 0, SHAPES_Z + shapes.length * SHAPES_STEP]}>
+            <PairComing pair={draft.pair} width={bondLinePt * pointPx} ink={ink} />
           </group>
         )}
         {chosen.length > 0 && <Handles chosen={chosen} toWorld={toWorld} pointPx={pointPx} />}
@@ -236,12 +259,52 @@ export default function Shapes2D() {
   );
 }
 
+/** How long a pair of brackets coming along takes to go onto what it is to stand round, and off it, in ms. */
+const PAIR_MS = 160;
+
+/**
+ * A pair of brackets coming along under the pointer (components/bracketsFrom):
+ * as it goes onto what it would stand round, or comes off it (`key`), each of
+ * its lines eased from where it was drawn to where it now would be.
+ */
+function PairComing({ pair, width, ink }: { pair: { lines: Pt[][]; key: string }; width: number; ink: string }) {
+  const invalidate = useThree((st) => st.invalidate);
+  const mesh = useRef<THREE.Mesh>(null);
+  const shown = useRef<Pt[][]>(pair.lines);
+  const leaving = useRef<{ key: string; off: Pt[][]; at: number }>({ key: pair.key, off: [], at: 0 });
+  useLayoutEffect(() => {
+    if (leaving.current.key !== pair.key)
+      leaving.current = { key: pair.key, off: pair.lines.map((l, i) => l.map((p, j) => { const was = shown.current[i]?.[j] ?? p; return { x: was.x - p.x, y: was.y - p.y }; })), at: performance.now() };
+    invalidate();
+  }, [pair, invalidate]);
+  usePartFrame(() => {
+    const m = mesh.current;
+    if (!m) return;
+    const { off, at } = leaving.current;
+    const t = Math.min(1, (performance.now() - at) / PAIR_MS);
+    const left = (1 - t) ** 3;
+    shown.current = pair.lines.map((l, i) => l.map((p, j) => ({ x: p.x + (off[i]?.[j]?.x ?? 0) * left, y: p.y + (off[i]?.[j]?.y ?? 0) * left })));
+    m.geometry.dispose();
+    m.geometry = shapeGeometry(lines(shown.current.map((points) => ({ points, closed: false })), width));
+    if (t < 1) invalidate();
+  });
+  useEffect(() => { const m = mesh.current; return () => void m?.geometry.dispose(); }, []);
+  return (
+    <mesh ref={mesh} frustumCulled={false} raycast={NO_RAYCAST}>
+      <meshBasicMaterial color={ink} toneMapped={false} transparent opacity={0.75} side={THREE.DoubleSide} />
+    </mesh>
+  );
+}
+
 // (drawn again only as it changes: a pointer coming onto one shape leaves the other thousands as they were)
 const ShapeItem = memo(function ShapeItem({
   s,
   z,
   pointPx,
   ink,
+  word,
+  wordBox,
+  wrong,
   selected,
   hovered,
   toWorld,
@@ -250,6 +313,10 @@ const ShapeItem = memo(function ShapeItem({
   z: number;
   pointPx: number;
   ink: string;
+  /** What is written at the upper right of brackets, where, and what is wrong with it. */
+  word?: string;
+  wordBox?: Box;
+  wrong?: string;
   selected: boolean;
   hovered: boolean;
   toWorld: (cx: number, cy: number) => Pt;
@@ -272,7 +339,11 @@ const ShapeItem = memo(function ShapeItem({
   const [shownRound, setShownRound] = useState(toRound);
   if (shownRound !== toRound && rounds.byHand.has(s.id)) setShownRound(toRound);
   const easing = shownRound !== toRound;
-  const look = easing ? { ...s, radius: shownRound } : s;
+  // brackets where they stand round what they are round, eased there with it - a Clean-up, an undo, an atom's label - and at once under a hand
+  const [shownBox, setShownBox] = useState<Box>(s);
+  const going = s.kind === "brackets" && !sameBox(shownBox, s) && !pressHeld();
+  if (!going && !sameBox(shownBox, s)) setShownBox(s);
+  const look = easing ? { ...s, radius: shownRound } : going ? { ...s, x0: shownBox.x0, y0: shownBox.y0, x1: shownBox.x1, y1: shownBox.y1 } : s;
   // (its handle drawn where its corners are drawn, not where they are going: the two go together)
   useLayoutEffect(() => {
     rounds.shown.set(s.id, shownRound);
@@ -280,13 +351,18 @@ const ShapeItem = memo(function ShapeItem({
   }, [rounds, s.id, shownRound]);
   useEffect(() => () => void rounds.shown.delete(s.id), [rounds, s.id]);
 
-  const b = useMemo(() => shapeBounds(s, pointPx), [s, pointPx]);
+  const b = useMemo(() => {
+    const own = shapeBounds(s, pointPx);
+    return wordBox ? { x0: Math.min(own.x0, wordBox.x0), y0: Math.min(own.y0, wordBox.y0), x1: Math.max(own.x1, wordBox.x1), y1: Math.max(own.y1, wordBox.y1) } : own;
+  }, [s, pointPx, wordBox]);
   const m = middleOf(b);
   // (what a press takes: the box round it, as far as a press on its line still takes it, at the zoom of the press - whether it is taken, its own to say)
   const raycast = useMemo(() => boxRaycast(camera, () => b, EDGE_PX), [camera, b]);
   const slack = () => EDGE_PX * pixelNow(camera);
-  const filled = !!s.fill && isBox(s.kind);
+  const filled = !!s.fill && isFilled(s.kind);
   const lined = s.stroke !== "none";
+  const inWord = (p: Pt) => !!wordBox && p.x >= wordBox.x0 && p.x <= wordBox.x1 && p.y >= wordBox.y0 && p.y <= wordBox.y1;
+  const takes = (p: Pt) => inWord(p) || shapeHit(s, { x: p.x, y: p.y }, slack(), pointPx, filled, lined);
   // (what is drawn on the page over it is pressed, not it)
   const drawingHas = () => {
     const st = store.getState();
@@ -294,7 +370,7 @@ const ShapeItem = memo(function ShapeItem({
   };
   const onMove = (e: { point: THREE.Vector3; stopPropagation: () => void }) => {
     const st = store.getState();
-    const hit = !drawingHas() && shapeHit(s, { x: e.point.x, y: e.point.y }, slack(), pointPx, filled, lined);
+    const hit = !drawingHas() && takes(e.point);
     if (hit) {
       // (the one on top takes it: none under it is lit)
       e.stopPropagation();
@@ -308,7 +384,8 @@ const ShapeItem = memo(function ShapeItem({
     const ev = e.nativeEvent;
     const st = store.getState();
     // (taken where the press is on it, whatever the pointer last moved over)
-    if (ev.button !== 0 || drawingHas() || !shapeHit(s, { x: e.point.x, y: e.point.y }, slack(), pointPx, filled, lined)) return;
+    if (ev.button !== 0 || drawingHas() || !takes(e.point)) return;
+    const writes = inWord(e.point);
     e.stopPropagation();
     st.setHoveredShape(s.id);
     // (Ctrl or ⌘, Shift or the copy key held: a click as the button comes up - added or taken out, or as with no key - and a drag a
@@ -370,6 +447,8 @@ const ShapeItem = memo(function ShapeItem({
       s2.clearSel();
       s2.selectShapes([s.id]);
       s2.suppressDoubleClick(DOUBLE_CLICK_MS);
+      // (a click on the word at brackets writes it anew: components/BracketWord2D)
+      if (writes) window.setTimeout(() => store.getState().setBracketTyping({ shape: s.id }), 0);
     };
     const stop = () => {
       window.removeEventListener("pointermove", onMoveDrag);
@@ -381,8 +460,10 @@ const ShapeItem = memo(function ShapeItem({
 
   return (
     <group ref={there} position={[0, 0, z]}>
-      {glowing && <LightAlong s={look} pointPx={pointPx} to={selected ? CHOSEN : hovered ? LIT : 0} gone={() => setGlowing(false)} />}
+      {glowing && <LightAlong along={() => outlinesOf(look, pointPx)} made={`${JSON.stringify(look)}@${pointPx}`} width={lineWidthOf(look, pointPx)} to={selected ? CHOSEN : hovered ? LIT : 0} gone={() => setGlowing(false)} />}
       <ShapeLook s={look} pointPx={pointPx} ink={ink} />
+      {s.kind === "brackets" && (word || wrong) && <BracketsWord s={word === look.word ? look : { ...look, word }} wrong={wrong} />}
+      {going && <BoxEase key={`${s.x0},${s.y0},${s.x1},${s.y1}`} from={shownBox} to={s} onStep={setShownBox} />}
       {easing && <RoundEase from={shownRound} to={toRound} onStep={setShownRound} />}
       <mesh args={[SQUARE, UNSEEN]} position={[0, 0, SHAPES_STEP / 2]} raycast={raycast} onPointerMove={onMove} onPointerOut={out} onPointerDown={onDown} />
       {held && (
@@ -393,6 +474,40 @@ const ShapeItem = memo(function ShapeItem({
     </group>
   );
 });
+
+const NO_NOTES: readonly string[] = [];
+
+/** What is written at the upper right of brackets, and - where it says a charge that is not the one inside - the mark that says so, after it. */
+function BracketsWord({ s, wrong }: { s: Shape; wrong?: string }) {
+  const { opts } = useDrawnLayout();
+  const fonts = useTypefaces(opts.fontFamily ?? "Arial");
+  // (while it is written anew, the field stands where it did: components/BracketWord2D)
+  const writing = useEditor((st) => !!st.bracketTyping && "shape" in st.bracketTyping && st.bracketTyping.shape === s.id);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- fonts: set again as the typeface's letters come in
+  const words = useMemo(() => (writing ? [] : [shapeWord(s, opts)].flatMap((t) => t ?? [])), [s, opts, fonts, writing]);
+  const box = words.length ? shapeWordBox(words[0], opts) : null;
+  const notes = useMemo(() => (wrong ? [wrong] : NO_NOTES), [wrong]);
+  return (
+    <>
+      <WholeTexts2D texts={words} fadeIn />
+      <NoticeAt at={[box?.x1 ?? s.x1, box ? Math.max(box.y1, s.y1) : s.y1, 0]} notes={notes} />
+    </>
+  );
+}
+
+/** Brackets going from one box to another, as the drawing in them goes (components/DrawnLayout `GLIDE_MS`): there only as long as they go. */
+function BoxEase({ from, to, onStep }: { from: Box; to: Box; onStep: (b: Box) => void }) {
+  const invalidate = useThree((st) => st.invalidate);
+  const [start] = useState(() => ({ from, at: performance.now() }));
+  useEffect(() => invalidate(), [invalidate]);
+  usePartFrame(() => {
+    const e = easeOut(Math.min(1, (performance.now() - start.at) / GLIDE_MS));
+    const at = (k: keyof Box) => start.from[k] + (to[k] - start.from[k]) * e;
+    onStep(e >= 1 ? to : { x0: at("x0"), y0: at("y0"), x1: at("x1"), y1: at("y1") });
+    invalidate();
+  });
+  return null;
+}
 
 /** A rectangle's corners going round or square, eased from `from` to `to` (TAU.quick): there only as long as they go - `onStep` told each frame's radius, the last `to`. */
 function RoundEase({ from, to, onStep }: { from: number; to: number; onStep: (r: number) => void }) {
@@ -408,20 +523,19 @@ function RoundEase({ from, to, onStep }: { from: number; to: number; onStep: (r:
 }
 
 /**
- * The light along a shape's line, under it: coming as it is lit (`to`) and
- * going as it is not - `gone` told once gone - its band as wide on the
- * screen at any zoom, made again as the view zooms while it is there.
+ * The light along a line `width` wide - a shape's, a repeat unit's brackets'
+ * (UnitBrackets2D) - under it: coming as it is lit (`to`) and going as it is
+ * not - `gone` told once gone; made again as what it is made from (`made`) changes.
  */
-function LightAlong({ s, pointPx, to, gone }: { s: Shape; pointPx: number; to: number; gone: () => void }) {
+export function LightAlong({ along, made, width, to, gone }: { along: () => readonly { points: Pt[]; closed: boolean }[]; made: string; width: number; to: number; gone: () => void }) {
   const invalidate = useThree((st) => st.invalidate);
   const material = useMemo(() => new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), []);
   useEffect(() => () => material.dispose(), [material]);
-  const key = JSON.stringify(s);
   const band = useMemo(
-    () => shapeGeometry(lines([outlineOf(s, pointPx)], lineWidthOf(s, pointPx) + 2 * pageLength(LIT_PX))),
-    // (made again when the shape changes, not when it is drawn again)
+    () => shapeGeometry(lines(along(), width + 2 * pageLength(LIT_PX))),
+    // (made again when the line changes, not when it is drawn again)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [key, pointPx],
+    [made, width],
   );
   useEffect(() => () => band.dispose(), [band]);
   usePartFrame((_, dt) => {

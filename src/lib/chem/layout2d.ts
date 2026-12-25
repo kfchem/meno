@@ -1,6 +1,7 @@
 import "./fonts";
 import { allylCurve } from "./allylArc";
 import { ARIAL } from "./arial";
+import { bracketLine, groupBrackets, lastBracket } from "./brackets";
 import { labelFont, letterPlaces, THICKENED, type Cut as LetterCut, type LabelFont } from "./labelFonts";
 import { doubleBondSides } from "./doubleSides";
 import {
@@ -61,6 +62,11 @@ export type Atom = AtomChem & {
    * puts them: after the label, or beside it, or beside a bare vertex.
    */
   chargeAt?: Vec2;
+  /**
+   * Its charge written elsewhere - at the upper right of the brackets round its structure (the page's *Brackets*) - and so not at
+   * the atom: counted as ever, its hydrogens by it, but not drawn.
+   */
+  chargeAside?: true;
   /**
    * Which way its label reads from it where its one bond is upright, so that it could be read either way: leftward (HO, HOH2C) or
    * rightward (OH, CH2OH) - put so where the other way would run into the drawing (a Haworth ring's labels: the editor's
@@ -2859,7 +2865,7 @@ function twoElectronsAt(a: Atom, t: TextItem, ways: readonly number[]): TextItem
 /** What a label writes after its symbol, on the symbol's line: its charge, then its radical's dots. */
 function tailRuns(a: Atom, opts: Pick<LayoutOptions, "circleCharges">): TextRun[] {
   const out: TextRun[] = [];
-  const q = a.charge ?? 0;
+  const q = a.chargeAside ? 0 : (a.charge ?? 0);
   if (q) {
     out.push(
       Math.abs(q) === 1 && opts.circleCharges !== false
@@ -2897,12 +2903,14 @@ export const boldLabel = (t: TextItem): TextItem => ({ ...t, runs: (t.runs ?? [{
  * Bonds of a zigzag, 30 degrees off, leave the first letter on the atom.
  */
 export function buildTextLabels(
-  atoms: Atom[],
+  given: Atom[],
   opts: LayoutOptions,
   bonds: Bond[] = [],
   // (the bond orders each atom's H are counted from, where the caller has them)
-  sums: ReturnType<typeof bondValenceSums> = bondValenceSums(atoms, bonds),
+  sums: ReturnType<typeof bondValenceSums> = bondValenceSums(given, bonds),
 ): TextItem[] {
+  // (a sign typed as part of a label - BF4-, NMe3+ - taken off it where its charge is written elsewhere)
+  const atoms = given.some((a) => a.chargeAside) ? given.map((a) => (a.chargeAside && !ELEMENT_SYMBOLS.has(a.el) && trailingCharge(a.el) ? { ...a, el: a.el.slice(0, -1) } : a)) : given;
   // Bond orders and directions per atom: the first decides how many hydrogens
   // an atom carries, the second which side to write them on.
   // the bands that decide where the hydrogens and the symbol go
@@ -5730,6 +5738,59 @@ function bracketLabel(g: SgroupMark): string {
   }
 }
 
+/** One bracketed group as it is drawn: the line of each of its brackets, what it is by its last bracket's lower outside end, its connectivity by the upper. */
+export type BracketedGroup = { id: number; mark: SgroupMark; round: boolean; lines: Vec2[][]; text: TextItem | null; connect: TextItem | null };
+
+/** The groups the atoms are marked with, each with its atoms by their places in `atoms`. */
+function groupsOf(atoms: readonly Atom[]): Map<number, { mark: SgroupMark; members: Set<number> }> {
+  const groups = new Map<number, { mark: SgroupMark; members: Set<number> }>();
+  atoms.forEach((a, i) => {
+    for (const g of a.sgroups ?? []) {
+      if (!groups.has(g.id)) groups.set(g.id, { mark: g, members: new Set() });
+      groups.get(g.id)!.members.add(i);
+    }
+  });
+  return groups;
+}
+
+/** A bond's length in the drawing: the middle one of them all; `font * 3` where there is none. */
+function bondLengthOf(atoms: readonly Atom[], bonds: readonly Bond[], font: number): number {
+  const lens = bonds.map((b) => ownMath.hypot(atoms[b.a1].x - atoms[b.a2].x, atoms[b.a1].y - atoms[b.a2].y)).filter((l) => l > 1e-9).sort((p, q) => p - q);
+  return lens[lens.length >> 1] ?? font * 3;
+}
+
+/** The bracketed groups of a drawing as they are drawn, worked out from where their atoms are (`sgroupDrawing`). */
+export function bracketedGroups(atoms: readonly Atom[], bonds: readonly Bond[], opts: LayoutOptions, zoom: number, groups = groupsOf(atoms)): BracketedGroup[] {
+  if (!groups.size) return [];
+  const font = toWorld(opts.fontPx, zoom, opts.units);
+  // (as large as every note beside an atom or a bond is)
+  const small = opts.fontPx * ANNOTATION_SIZE * labelSetOf(opts).subscriptSize;
+  const L = bondLengthOf(atoms, bonds, font);
+  return [...groups].flatMap(([id, { mark, members }]): BracketedGroup[] => {
+    if (mark.type === "DAT" || mark.type === "MUL" || mark.type === "SUP") return [];
+    const at = [...members].map((i) => ({ x: atoms[i].x, y: atoms[i].y }));
+    const round = mark.bracketStyle === "paren";
+    const out = bonds.flatMap((b) => {
+      const within = members.has(b.a1);
+      if (b.endpoints?.length || within === members.has(b.a2)) return [];
+      return [{ inside: atoms[within ? b.a1 : b.a2], outside: atoms[within ? b.a2 : b.a1] }];
+    });
+    const brackets = groupBrackets(out, at, L, L * 0.4 + font * 0.5, round);
+    const last = lastBracket(brackets);
+    const words = (text: string, end: "lower" | "upper") => (last && text ? bracketWords(text, last[end], { x: -last.inward.x, y: -last.inward.y }, small, opts, zoom) : null);
+    return [
+      {
+        id,
+        mark,
+        round,
+        lines: brackets.map((k) => bracketLine(k, round)),
+        text: words(bracketLabel(mark), "lower"),
+        connect: mark.connect === "HH" || mark.connect === "HT" ? words(mark.connect.toLowerCase(), "upper") : null,
+      },
+    ];
+  });
+}
+
 /**
  * The brackets of a file's polymer and other bracketed Sgroups (CTfile
  * Formats' SRU, COP, MON, MER, CRO, MOD, GRA, COM, MIX, FOR, ANY, GEN),
@@ -5744,81 +5805,64 @@ function bracketLabel(g: SgroupMark): string {
 function sgroupDrawing(atoms: Atom[], bonds: Bond[], opts: LayoutOptions, zoom: number): { lines: LineSeg[]; texts: TextItem[] } {
   const lines: LineSeg[] = [];
   const texts: TextItem[] = [];
-  const groups = new Map<number, { mark: SgroupMark; members: Set<number> }>();
-  atoms.forEach((a, i) => {
-    for (const g of a.sgroups ?? []) {
-      if (!groups.has(g.id)) groups.set(g.id, { mark: g, members: new Set() });
-      groups.get(g.id)!.members.add(i);
-    }
-  });
+  const groups = groupsOf(atoms);
   if (!groups.size) return { lines, texts };
   const units = opts.units ?? "px";
   const lwPx = Math.max(units === "world" ? opts.lineWidthPx * zoom : opts.lineWidthPx, leastLinePx(opts));
   const fontPx = opts.fontPx * ANNOTATION_SIZE;
   const font = toWorld(opts.fontPx, zoom, opts.units);
-  const lens = bonds.map((b) => ownMath.hypot(atoms[b.a1].x - atoms[b.a2].x, atoms[b.a1].y - atoms[b.a2].y)).filter((l) => l > 1e-9).sort((p, q) => p - q);
-  const L = lens[lens.length >> 1] ?? font * 3;
-  const seg = (p: Vec2, q: Vec2) => lines.push({ x1: p.x, y1: p.y, x2: q.x, y2: q.y, widthPx: lwPx });
+  const L = bondLengthOf(atoms, bonds, font);
+  const line = pxToWorld(lwPx, zoom);
   const note = (at: Vec2, text: string) =>
     texts.push({ x: at.x, y: at.y, text, fontPx, runs: [{ text, sup: true }], anchorRun: 0, beside: true });
   let dataRow = 0;
   for (const { mark, members } of groups.values()) {
-    const xs = [...members].map((i) => atoms[i].x);
-    const ys = [...members].map((i) => atoms[i].y);
     if (mark.type === "DAT") {
+      const at = [...members].map((i) => ({ x: atoms[i].x, y: atoms[i].y }));
+      const xs = at.map((p) => p.x);
+      const ys = at.map((p) => p.y);
       const text = [...(mark.field?.data ?? []), mark.field?.units ?? ""].filter(Boolean).join(" ");
       if (text) note({ x: (least(xs) + greatest(xs)) / 2, y: least(ys) - L * (0.6 + 0.35 * dataRow++) - font * 0.5 }, text);
-      continue;
     }
-    if (mark.type === "MUL" || mark.type === "SUP") continue;
-    // a bracket: from its centre `c`, `half` either way along `n`, its ends turned in along `inward`
-    const brackets: { c: Vec2; n: Vec2; inward: Vec2; half: number }[] = [];
-    for (const b of bonds) {
-      if (b.endpoints?.length) continue;
-      const in1 = members.has(b.a1);
-      if (in1 === members.has(b.a2)) continue;
-      const inside = in1 ? atoms[b.a1] : atoms[b.a2];
-      const outside = in1 ? atoms[b.a2] : atoms[b.a1];
-      const d = vsub({ x: inside.x, y: inside.y }, { x: outside.x, y: outside.y });
-      const len = vlen(d);
-      if (len < 1e-9) continue;
-      const inward = vscale(d, 1 / len);
-      brackets.push({ c: vscale(vadd(inside, outside), 0.5), n: vperp(inward), inward, half: L * 0.35 });
-    }
-    if (!brackets.length) {
-      const pad = L * 0.4 + font * 0.5;
-      const cy = (least(ys) + greatest(ys)) / 2;
-      const half = (greatest(ys) - least(ys)) / 2 + pad;
-      brackets.push({ c: { x: least(xs) - pad, y: cy }, n: { x: 0, y: 1 }, inward: { x: 1, y: 0 }, half });
-      brackets.push({ c: { x: greatest(xs) + pad, y: cy }, n: { x: 0, y: 1 }, inward: { x: -1, y: 0 }, half });
-    }
-    const tick = L * 0.1;
-    for (const k of brackets) {
-      const a = vsub(k.c, vscale(k.n, k.half));
-      const b = vadd(k.c, vscale(k.n, k.half));
-      if (mark.bracketStyle === "paren") {
-        // a parenthesis: bowed out from the group, its ends at the bracket's
-        const pts: Vec2[] = [];
-        for (let j = 0; j <= 8; j++) {
-          const t = -1 + j / 4;
-          pts.push(vadd(vadd(k.c, vscale(k.n, t * k.half)), vscale(k.inward, -tick * (1 - t * t) + tick)));
-        }
-        for (let j = 0; j < pts.length - 1; j++) seg(pts[j], pts[j + 1]);
-      } else {
-        seg(a, b);
-        seg(a, vadd(a, vscale(k.inward, tick)));
-        seg(b, vadd(b, vscale(k.inward, tick)));
+  }
+  for (const { round, lines: drawn, text, connect } of bracketedGroups(atoms, bonds, opts, zoom, groups)) {
+    for (const p of drawn)
+      for (let j = 0; j + 1 < p.length; j++) {
+        // (its line between two corners drawn on by half its width, so that its ends meet it square; a round one's pieces, each on into the next)
+        const on = round || j === 1 ? line / 2 : 0;
+        const d = vsub(p[j + 1], p[j]);
+        const u = vscale(d, on / Math.max(vlen(d), 1e-9));
+        const [q, r] = [round && j === 0 ? p[j] : vsub(p[j], u), round && j + 2 === p.length ? p[j + 1] : vadd(p[j + 1], u)];
+        lines.push({ x1: q.x, y1: q.y, x2: r.x, y2: r.y, widthPx: lwPx });
       }
-    }
     // what it is, by its last bracket's lower outside end; its connectivity by the upper
-    const last = brackets.reduce((p, q) => (q.c.x > p.c.x + 1e-9 ? q : p));
-    const ends = [vsub(last.c, vscale(last.n, last.half)), vadd(last.c, vscale(last.n, last.half))].sort((p, q) => p.y - q.y);
-    const out = vscale(last.inward, -font * 0.45);
-    const text = bracketLabel(mark);
-    if (text) note(vadd(ends[0], out), text);
-    if (mark.connect === "HH" || mark.connect === "HT") note(vadd(ends[1], out), mark.connect.toLowerCase());
+    texts.push(...[text, connect].flatMap((t) => t ?? []));
   }
   return { lines, texts };
+}
+
+/** How far what is set by a bracket stands from the end of it, in its own ems. */
+const WORDS_CLEAR = 0.25;
+
+/** What is written by a bracket, as it is set: a letter alone - n, a number not said - in italics, a sign at the end of a charge a minus sign. */
+export function bracketRuns(text: string): TextRun[] {
+  const said = text.replace(/^(\d*)-$/, "$1\u2212");
+  const out: TextRun[] = [];
+  for (const m of said.matchAll(/[a-z]+|[^a-z]+/gi)) out.push(/^[a-z]$/i.test(m[0]) ? { text: m[0], italic: true } : { text: m[0] });
+  return out;
+}
+
+/** What is written by an end of a bracket, `away` the way out from what the bracket is round: its middle level with the end, its near side clear of the line. `set in` given runs, or as `bracketRuns` has the text. */
+export function bracketWords(text: string, end: Vec2, away: Vec2, fontPx: number, opts: LayoutOptions, zoom: number, runs: TextRun[] = bracketRuns(text)): TextItem {
+  const set = labelSetOf(opts);
+  const size = toWorld(fontPx, zoom, opts.units);
+  const w = runsWidth(runs, size, set);
+  const first = runWidth(runFont(runs[0], set), [...runs[0].text][0], size);
+  const h = labelFont(set.fontFamily).capHeight * size;
+  // (as far out as its box, met on the way out from the end, is from its middle)
+  const reach = Math.min(w / 2 / Math.max(Math.abs(away.x), 1e-9), h / 2 / Math.max(Math.abs(away.y), 1e-9)) + WORDS_CLEAR * size;
+  const c = vadd(end, vscale(away, reach));
+  return { x: c.x - w / 2 + first / 2, y: c.y, text: runs.map((r) => r.text).join(""), fontPx, runs, anchorRun: 0 };
 }
 
 export function layoutMolecule(

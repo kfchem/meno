@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NOT_STATED_WHY } from "../../../lib/chem/ligandsNotStated";
 import { notStatedIn } from "./chem/make3d";
+import { structuresIn } from "./chem/cleanUp";
+import { repeatsWhy } from "./chem/repeatUnits";
 import { clipboardFiles, copyBeingMade, copyMadeFor, copying, onCopyMade, openWorkspacesFrom, readClipboard, writeClipboard, type ClipItem } from "../../../lib/clipboard";
 import { readCoordinates, type CoordinateStructure } from "../../../lib/io/coordinates";
 import { quotedTables } from "../../../lib/io/kinds";
@@ -272,7 +274,7 @@ export function useClipboardActions(
       conversationsLeft(only == null ? now.conversations.filter((c) => was.selConversations.has(c.id)).length : 0),
       stepsLeft(now.steps.filter((s) => running.has(s.id)).length),
       wiresLeft(apart.wires.filter((id) => now.wires.some((w) => w.id === id)).length),
-      marksLeft(apart.marks.filter((of) => ("bond" in of ? now.model.bonds.some((b) => b.id === of.bond) : now.model.atoms.some((a) => a.id === of.atom))).length),
+      marksLeft(apart.marks.filter((of) => ("bond" in of ? now.model.bonds.some((b) => b.id === of.bond) : now.model.atoms.some((a) => ("atom" in of ? a.id === of.atom : a.sgroups?.some((g) => g.id === of.unit))))).length),
     ].filter(Boolean);
     if (said.length) onError(said.join(" "));
   }, [busy, part, copy, store, onError]);
@@ -390,6 +392,12 @@ export function useClipboardActions(
             onError(`Copy as SMILES: ${[...new Set(unstated.map((a) => a.el))].join(", ")}: ${NOT_STATED_WHY}.`);
             return;
           }
+          // (nor has a structure whose repeat unit has a letter for its count, or cannot be written out: chem/repeatUnits)
+          const why = structuresIn(p, p.atoms.map((a) => a.id)).map((s) => repeatsWhy(s)).find((w) => w);
+          if (why) {
+            onError(`Copy as SMILES: ${why}.`);
+            return;
+          }
           // (a bond to a whole ring - a ferrocene's iron to its rings - is no bond between two atoms, which is all a SMILES holds; one whose
           //  drawing shows which of two unlike faces its metal is on is written as bonds to its atoms, which say it: chem/drawnSmiles)
           if (wholeRingLeft(p)) {
@@ -450,7 +458,7 @@ function selectedApart(st: EditorState, taken: NonNullable<ReturnType<typeof par
   const cut = taken.cut ?? taken.part;
   const has = (xs: readonly { id: number }[] | undefined, id: number) => !!xs?.some((x) => x.id === id);
   const wires = st.wires.filter((w) => st.selFlow.wires?.has(w.id) && !has(cut.flow?.sets, w.from.set) && !has(cut.flow?.steps, w.to.step));
-  const marks = [...st.selMarks].flatMap((key) => markOfKey(key) ?? []).filter((of) => !("bond" in of ? has(cut.bonds, of.bond) : has(cut.atoms, of.atom)));
+  const marks = [...st.selMarks].flatMap((key) => markOfKey(key) ?? []).filter((of) => !("bond" in of ? has(cut.bonds, of.bond) : "atom" in of ? has(cut.atoms, of.atom) : cut.atoms.some((a) => a.sgroups?.some((g) => g.id === of.unit))));
   return { wires: wires.map((w) => w.id), marks };
 }
 

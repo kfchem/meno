@@ -125,12 +125,12 @@
 
 ## 右クリックメニュー：原子と結合の操作 {#menus}
 
-原子や結合を右クリックすると、その原子や結合に対する操作のメニューが開きます。上にアイコンの列、その下に項目の一覧が並びます。アイコンにポインターを合わせると、その名前が表示されます。メニューには、最初の行に表示される対象に対する操作だけが並びます。右クリックした原子や結合は選択された状態になり、最初の行には、1つなら「This atom」、複数の原子を選択した中の1つを右クリックした場合は「3 atoms」のように表示されます。このときのメニューは原子のメニューで、選択したそれぞれの原子に対して操作します。複数の結合を選択した場合も同じように結合のメニューになります（「2 bonds」）。構造式の一部の原子と結合を一緒に選択した場合（「1 atom, 2 bonds」など）は、そのすべてに対して操作する1つのメニューになり、「Charge one up」「Charge one down」、結合の種類、「Clean up this part」「Colour…」「Delete」「Unpaired electron」「Magnification」「Label weight」が並びます。構造式全体を選択している場合は、構造式のメニューになり、「This structure」や「3 structures」と表示されます。それ以外の種類の異なる対象を選択している場合（「3 atoms, 2 arrows」など）は、それ専用のメニューになります。「Label side」のように複数の中から1つを選ぶ項目は、いま選ばれているものを示す1行で表示されます。クリックするとその下に選択肢が開き、1つを選ぶと閉じます。切り取りとコピーは⌘Xと⌘C（WindowsではCtrl+XとCtrl+C）で行うか、選択範囲のメニューから選びます。
+原子や結合を右クリックすると、その原子や結合に対する操作のメニューが開きます。上にアイコンの列、その下に項目の一覧が並びます。アイコンにポインターを合わせると、その名前が表示されます。メニューには、最初の行に表示される対象に対する操作だけが並びます。右クリックした原子や結合は選択された状態になり、最初の行には、1つなら「This atom」、複数の原子を選択した中の1つを右クリックした場合は「3 atoms」のように表示されます。このときのメニューは原子のメニューで、選択したそれぞれの原子に対して操作します。複数の結合を選択した場合も同じように結合のメニューになります（「2 bonds」）。構造式の一部の原子と結合を一緒に選択した場合（「1 atom, 2 bonds」など）は、そのすべてに対して操作する1つのメニューになり、「Charge one up」「Charge one down」、結合の種類、「Clean up this part」「Colour…」「Delete」「Unpaired electron」「Magnification」「Label weight」「Brackets around these」が並びます。構造式全体を選択している場合は、構造式のメニューになり、「This structure」や「3 structures」と表示されます。それ以外の種類の異なる対象を選択している場合（「3 atoms, 2 arrows」など）は、それ専用のメニューになります。「Label side」のように複数の中から1つを選ぶ項目は、いま選ばれているものを示す1行で表示されます。クリックするとその下に選択肢が開き、1つを選ぶと閉じます。切り取りとコピーは⌘Xと⌘C（WindowsではCtrl+XとCtrl+C）で行うか、選択範囲のメニューから選びます。
 
 - 原子：アイコンは「Charge one up」「Charge one down」「Electron-pushing arrow」「Fishhook arrow」「Arrow between atoms」「Colour…」「Delete atom」です。一覧には「Edit label」「Label side」（ラベルを書く側を選べる場合）「Label weight」（ラベルがある場合）「Chain from here」（その原子にまだ結合を追加できる場合）「Unpaired electron」と、立体中心になりうる原子では「Show R/S」があります。
 - 結合：アイコンは、結合の種類を表す「Single bond」「Double bond」「Triple bond」「Wedge」「Hashed wedge」と、それに続く「More kinds of bond」です。結合の現在の種類のアイコンは、結合の向きどおりに描かれています。このアイコンをもう一度選ぶと、くさび形結合の細い端が反対側の原子に移り、二重結合は2本目の線の位置が移ります。複数の結合を選択している場合は、選んだ種類がすべての結合に設定されます。「More kinds of bond」を選ぶと2段目が開き、「Quadruple bond」「Wavy bond」「Bold bond」「Bold dashed bond」「Dashed bond」「Dative bond」が並びます。「Quadruple bond」（四重結合）は、[Re2Cl8]2-のようなdブロックの金属どうしの結合に使います。ほかの結合では灰色になり、選べません。最後のアイコンは「Colour…」と「Delete bond」です。一覧には「Electron-pushing arrow」「Fishhook arrow」「Arrow between atoms」と、ほかの結合と交差する結合では「Crossing」（「In front」「Behind」「No gap」）があります。
 - 環の内側：「Colour…」、環の原子にラベルがある場合は「Label weight」、いす形に描き直せる環では「Draw as chair」、いす形では「Flip chair」、奥行きを付けて描いた環では「Draw flat」があります。いずれもその環だけに働き、ほかの環は描き方が変わりません（[いす形](#projections)）。
-- 全体を選択した構造式（長押しするか、四角形の範囲選択で囲みます）：アイコンは「Clean up this structure」「3D structure」「Colour…」「Cut」「Copy」「Delete structure」です。一覧には「Clean up with options」（[構造式を整える](#clean-up)）「Add text」「Magnification」「Label weight」「Copy as SMILES」「Export…」「Turn over left to right」「Turn over top to bottom」「Slide around this」「Box around this」「Save as abbreviation…」「Save as template…」と、「Flip chair」など、その構造式に応じた項目があります。構造式の横の空白部分を右クリックしても同じメニューが開き、最初に「Paste」が並びます。
+- 全体を選択した構造式（長押しするか、四角形の範囲選択で囲みます）：アイコンは「Clean up this structure」「3D structure」「Colour…」「Cut」「Copy」「Delete structure」です。一覧には「Clean up with options」（[構造式を整える](#clean-up)）「Add text」「Magnification」「Label weight」「Copy as SMILES」「Export…」「Turn over left to right」「Turn over top to bottom」「Slide around this」「Box around this」「Brackets around this」（[括弧](#brackets)）「Save as abbreviation…」「Save as template…」と、「Flip chair」など、その構造式に応じた項目があります。構造式の横の空白部分を右クリックしても同じメニューが開き、最初に「Paste」が並びます。
 
 ### ラベルを太字にする {#bold-labels}
 
@@ -152,6 +152,17 @@
 4. そこでクリックすると、矢印が配置されます。または、手順2で原子か結合を押したまま行き先までドラッグし、そこでボタンを離しても配置できます。
 
 空白部分をクリックするかEscapeを押すと、描きかけの矢印は破棄されます。矢印は原子に付いているので、原子を移動したり整えたりしても一緒に動きます。非共有電子対から出る矢印では、原子の文字のそばに電子対が2つの点で示されます。OやNだけでなく、OEtやOAcのO、NMe2のN、SPhのSのように、ラベルの中の原子でも同じです。矢印の線をドラッグすると曲げられます。右クリックすると「Full head」「Fishhook (half head)」「Colour…」「Delete arrow」があり、手で曲げた矢印には「Bend as Meno does」も表示されます。負電荷から出る矢印には「From」（「The charge」か「A lone pair」）があります。反応矢印については、[スライドと注釈](slides#arrows)のページで説明しています。
+
+## 括弧 {#brackets}
+
+括弧は、鎖の一部を囲んで繰り返し単位を示すときや、遷移状態や錯イオンなどの構造式全体を囲むときに使います。括弧に入れる部分を選択して右クリックし、「Brackets around these」（対象が1つの場合は「Brackets around this」）を選びます。キャンバスの空白部分をダブルクリックし、「Marks on the page」から「Brackets」を選ぶ方法もあります。この場合、括弧はポインターに追従し、ポインターの下にある構造式に吸着します。クリックすると配置され、空白部分をドラッグすると、その範囲を囲む括弧を描けます。原子を選択した状態でダブルクリックした場合は、選択していた部分に吸着します。
+
+- **繰り返し単位**：鎖の一部で、両端から単結合が1本ずつ外へ出ている部分を選択します。2本の結合それぞれの中央に括弧が付き、右下に「n」が表示されます。別の数や文字にするには、「n」をクリックするか、括弧の右クリックメニューで「Write count…」を選んで入力します。括弧は原子に属し、原子と一緒に移動、回転、コピーされます。
+- **繰り返しの数の意味**：整数を入力すると、分子式、質量、SMILES、3D構造は、単位をその数だけ繰り返した化合物のものになります。「n」などの文字では鎖の長さが決まらないため、これらは示されず、その理由が表示されます。MOLファイルとSDファイルには、形式で定められた繰り返し単位として書き出されます。
+- **構造式全体**：括弧の中の構造式が全体として電荷をもつ場合、その電荷が括弧の右上に表示され、原子の横には表示されなくなります。原子の電荷は保持され、ファイル、SMILES、分子式は変わりません。括弧の右クリックメニューの「At the corner」では、右上の表示を二重短剣符（‡）、表示なし、入力した文字から選べます。
+- **入力した電荷**：右上に入力した電荷は文字として扱われ、原子の電荷は変わりません。括弧の中の電荷と異なる場合は、括弧の右上に小さな印が表示され、ポインターを合わせると理由を確認できます。
+- **外観**：「Form」で「Square」（角括弧）か「Round」（丸括弧）を選びます。構造式全体を囲む括弧では、長方形と同じ「Line」「Dashed line」「Colour…」も選べます。また、線をドラッグして移動したり、角をドラッグして大きさを変えたりできます。移動や大きさの変更をした括弧は、その位置に固定されます。それまでは、中の構造式を移動したり整えたりすると、括弧も追従します。
+- 「Delete brackets」を選ぶと、括弧だけが削除され、原子は残ります。
 
 ## 軌道を描く {#orbitals}
 

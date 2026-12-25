@@ -1347,3 +1347,29 @@ describe("frames and molecules taken as conformers, on the menu", () => {
     expect(plain).toMatch(/<button(?![^>]*disabled="")[^>]*><span>Arrow coming in<\/span>/);
   });
 });
+
+describe("brackets in the menus", () => {
+  const scope = { menu: "parts", thing: "This atom", count: "2 atoms, 1 bond", more: true, ofKind: "2 atoms", whole: false } as MenuScope;
+
+  it("are put round atoms and bonds selected, or round one atom's structure; not offered where there is nothing for them to go round", () => {
+    expect(menu(target({ kind: "atom", id: 1, selection: "here" }), { scope, onBracketsAround: none }).listed).toContain("Brackets around these");
+    expect(menu(target({ kind: "atom", id: 1 }), { onBracketsAround: none }).listed).toContain("Brackets around this");
+    expect(menu(target({ kind: "atom", id: 1 })).listed.filter((n) => n.startsWith("Brackets"))).toEqual([]);
+  });
+
+  it("stand beside a box in the menu of whole structures", () => {
+    const m = menu(target({ selection: "here" }), { onBoxAround: none, onBracketsAround: none, scope: { ...scope, menu: "selection", thing: "2 structures", count: "2 structures" } as MenuScope });
+    const at = m.listed.indexOf("Box around these");
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(m.listed[at + 1]).toBe("Brackets around these");
+  });
+
+  it("of a repeat unit are deleted alone, their count written, their form chosen, and what is in them selected", () => {
+    const m = menu(target({ kind: "unit", id: 5 }), { unit: { onCount: none, round: true, onRound: none, onSelect: none } });
+    expect(m.icons).toEqual(["Delete brackets"]);
+    expect(m.listed).toEqual(expect.arrayContaining(["Write count\u2026", "Select what is in them"]));
+    expect(m.chosen).toMatchObject({ Form: "Round" });
+    // (a group a file brings that is no repeat unit has no count of its own to write)
+    expect(menu(target({ kind: "unit", id: 5 }), { unit: { round: false, onRound: none, onSelect: none } }).listed).not.toContain("Write count\u2026");
+  });
+});

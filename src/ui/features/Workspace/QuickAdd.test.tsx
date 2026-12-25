@@ -33,8 +33,8 @@ describe("Quick Add", () => {
     expect(scheme).toEqual(["Plus", "Electron-pushing arrow", "Arrow between atoms", "Orbital", "Catalytic cycle", "Slide", "Print frame"]);
     // (Orbital, a row under Scheme's: an atom's orbitals, then a bond's)
     expect(orbitals).toEqual(["s orbital", "p orbital", "sp orbital", "sp\u00b2 orbital", "sp\u00b3 orbital", "\u03c3 orbital", "\u03c0 orbital"]);
-    // (Marks on the page: the shapes - a rectangle, its corners rounded from its menu, an ellipse and a line - and the pen)
-    expect(marks).toEqual(["Rectangle", "Ellipse", "Line", "Pen"]);
+    // (Marks on the page: the shapes - a rectangle, its corners rounded from its menu, an ellipse, a line and brackets - and the pen)
+    expect(marks).toEqual(["Rectangle", "Ellipse", "Line", "Brackets", "Pen"]);
     // (Projections: the solids put down as a drawing is made of them - the chair first)
     expect(projections).toEqual(["Chair", "Haworth ring", "Newman projection"]);
   });

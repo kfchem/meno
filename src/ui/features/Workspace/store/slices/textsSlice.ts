@@ -2,6 +2,7 @@ import type { StoreApi } from "zustand";
 import { pointOfStyle } from "../../restyle";
 import { sheetRoom } from "../../utils/textSheets";
 import type { DocumentStore } from "../../../../../lib/doc";
+import { DOUBLE_CLICK_MS } from "../../constants";
 import * as ops from "../../document";
 import type { WorkspaceDocument } from "../../document";
 import type { EditorState, TextOf } from "../types";
@@ -91,9 +92,19 @@ export function createTextsSlice(doc: DocumentStore<WorkspaceDocument>, set: Set
         return { ...prev, selTexts: next, pdfSel: null, pdfBox: null };
       }),
     // (a double-click on the canvas, the column open: the work comes back to the canvas, and Quick Add waits for the next)
+    letSelGo: () => {
+      const { sel } = getState();
+      if (sel.atoms.size || sel.bonds.size) set({ selLetGo: { sel, at: performance.now() } });
+      getState().clearSel();
+    },
+    // (what the first of the two clicks let go is still what brackets taken from Quick Add go round: components/bracketsFrom)
     doubleClickOnEmpty: (q: NonNullable<EditorState["quickAdd"]>) => {
       if (getState().textsOpen) getState().closeTexts();
-      else set({ quickAdd: q });
+      else {
+        const gone = getState().selLetGo;
+        const had = gone && performance.now() - gone.at < 2 * DOUBLE_CLICK_MS ? gone.sel : undefined;
+        set({ quickAdd: had ? { ...q, had } : q, selLetGo: null });
+      }
     },
     closeTexts: () =>
       set((prev: EditorState) => {

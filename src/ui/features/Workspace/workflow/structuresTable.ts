@@ -18,7 +18,9 @@ export const SMILES_RECORD_COLUMN = "SMILES (record)";
 export const SMILES_DRAWING_COLUMN = "SMILES (drawing)";
 /** The column that says where a structure's drawing carries stereo that its SMILES from the drawing does not write, where any does. */
 export const STEREO_COLUMN = "stereo in the drawing";
-/** What it says there: so that two enantiomers never read the same without it. */
+/** The column of why a structure has no SMILES from its drawing, where one has none: a repeat unit whose count is not stated, or that cannot be written out (chem/repeatUnits). */
+export const NO_SMILES_COLUMN = "why no SMILES";
+/** What the stereo column says there: so that two enantiomers never read the same without it. */
 export const STEREO_NOT_WRITTEN = "stereo drawn, not written here";
 /** The column of why a structure was set aside, where any was. */
 export const ASIDE_COLUMN = "set aside";
@@ -125,6 +127,7 @@ export function structuresAsTable(entries: readonly DrawnEntry[], idOf: (k: numb
   const fromDrawing = entries.map((e) => drawnWritten(e.drawn));
   const stereo = fromDrawing.map((w) => w.left);
   const anyStereo = stereo.some(Boolean);
+  const anyWithout = fromDrawing.some((w) => w.why);
   const anyRecorded = recorded.some((s) => s != null);
   const anyAside = aside.some((w) => w != null);
   // (which structure each row is, as a number a chart can take across: the number its record carries where every one
@@ -136,6 +139,7 @@ export function structuresAsTable(entries: readonly DrawnEntry[], idOf: (k: numb
     { name: WHAT_COLUMN, kind: "text" },
     ...(anyRecorded ? [{ name: SMILES_RECORD_COLUMN, kind: "text" } as const] : []),
     { name: SMILES_DRAWING_COLUMN, kind: "text" },
+    ...(anyWithout ? [{ name: NO_SMILES_COLUMN, kind: "text" } as const] : []),
     ...(anyStereo ? [{ name: STEREO_COLUMN, kind: "text" } as const] : []),
     { name: STATE_COLUMN, kind: "text" },
     ...(anyAside ? [{ name: ASIDE_COLUMN, kind: "text" } as const] : []),
@@ -147,7 +151,8 @@ export function structuresAsTable(entries: readonly DrawnEntry[], idOf: (k: numb
     numbered ? recordNumber(e.record)! : k + 1,
     `structure ${k + 1} of ${n}`,
     ...(anyRecorded ? [recorded[k]] : []),
-    fromDrawing[k].smiles,
+    fromDrawing[k].why ? null : fromDrawing[k].smiles,
+    ...(anyWithout ? [fromDrawing[k].why ?? null] : []),
     ...(anyStereo ? [stereo[k] ? STEREO_NOT_WRITTEN : null] : []),
     e.record?.stale === BEFORE_THE_EDIT ? EDITED_SINCE : String(read[k].properties[STATE_COLUMN]?.value ?? ""),
     ...(anyAside ? [aside[k] ?? null] : []),

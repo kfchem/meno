@@ -21,6 +21,35 @@ const butanol = (stereo?: "up" | "down", shown = true): Model => ({
 });
 
 describe("R and S, E and Z on the drawing, Meno's own", () => {
+  /** Butyl-CH(CH3)-CH2-CH3 (`tail`: what follows the CH2) with its CH(CH3)CH2 in brackets, there `label` times; its centre, asked for. */
+  const unit = (label: string, tail = "C") => {
+    const m = drawnFromSmiles(`CCCC[C@H](C)C${tail}`);
+    const sgroups = [{ id: 900, type: "SRU" as const, label }];
+    const atoms = m.atoms.map((a, i) => ({ ...a, ...(i === 4 ? { stereoShown: true as const } : {}), ...(i >= 4 && i <= 6 ? { sgroups } : {}) }));
+    return { marks: cipMarksOf({ ...m, atoms }), centre: m.atoms[4].id };
+  };
+
+  // (written out three times, CCCC[C@H](C)C[C@H](C)C[C@H](C)CC: the first centre's CH2 goes on to a CH and outranks its butyl, S; the last
+  //  one's CH3-CH2 is outranked by the chain, R)
+  it("gives a centre in a repeat unit there three times none where its copies are not all R or all S, and says so", () => {
+    const { marks, centre } = unit("3");
+    expect(marks.centres.size).toBe(0);
+    expect(marks.said.get(`centre-${centre}`)).toBe("No R or S: it is not the same in every copy of the repeat unit.");
+  });
+
+  it("gives it as drawn where the unit is there once, or n times", () => {
+    for (const label of ["1", "n"]) {
+      const { marks, centre } = unit(label);
+      expect([...marks.centres]).toEqual([[centre, "R"]]);
+    }
+  });
+
+  // (CCCC[C@H](C)C[C@H](C)CC(C)(C)C: from either copy the CH2 on the tert-butyl's side goes on to the more carbons, S and S)
+  it("gives it where every copy has the one descriptor", () => {
+    const { marks, centre } = unit("2", "C(C)(C)C");
+    expect([...marks.centres]).toEqual([[centre, "S"]]);
+  });
+
   it("gives a wedged centre asked for its R or S - the other wedge, the other one - and none to a centre not asked for", () => {
     const up = cipMarksOf(butanol("up")).centres.get(2);
     const down = cipMarksOf(butanol("down")).centres.get(2);

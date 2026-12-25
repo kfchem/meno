@@ -3263,6 +3263,9 @@ in a band, a pill or a line of words under or over it (the maintainer,
     while the structure is as the edit left it (EDITOR-2D.md, *When an
     edit changes a configuration*); and what the layout left marked
     (LAYOUT-2D.md, *When the layout cannot draw it right*).
+  - Brackets: a charge written at them that is not the charge of what is
+    inside, *2+ is written, but what is inside has the charge +*
+    (PRESENTING.md, *Brackets*).
   - A picture or a PDF that could not be had: *Could not be read from the
     workspace*, its cross kept (FILE-IO.md); a picture had whose image or
     film could not be opened: *Its image could not be opened*.

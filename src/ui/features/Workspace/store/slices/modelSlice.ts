@@ -3,6 +3,7 @@ import { leftTogether } from "../../utils/readNotes";
 import { useNotices } from "../../../../notices";
 import { cutShort, madeWords, wordsHead, wordsSaid } from "../../chem/keptAsWords";
 import { tieRenumbered, wordsNotCutFreed } from "../../utils/tiedCaptions";
+import { aroundRenumbered } from "../../utils/bracketsRound";
 import { styleOf } from "../../../../../lib/chem/style";
 import type { Ref } from "../../../../../lib/chem/reference";
 import { wordsSet } from "../../../../../lib/chem/captions";
@@ -480,7 +481,7 @@ export const createModelSlice = (
   },
 
   putMark: (of: ops.MarkOf, at: MarkAt | null, gesture?: string) => {
-    doc.edit(at ? "move mark" : "put mark back", (d) => ops.putMark(d, of, at), gesture ? gestureStep(`mark:${gesture}`) : undefined);
+    doc.edit(at ? "move mark" : "unit" in of ? "delete brackets" : "put mark back", (d) => ops.putMark(d, of, at), gesture ? gestureStep(`mark:${gesture}`) : undefined);
   },
 
   deleteSelection: (asked?: SelectionHeld) => {
@@ -1214,6 +1215,8 @@ export const createModelSlice = (
         molecules3d,
         ...(arrows.length ? { arrows: mapped } : {}),
         ...(cycles.length ? { cycles: cycles.map((c) => endsRenamed(c, atomOf, (id) => wordsOf.get(id))) } : {}),
+        // (and brackets round atoms pasted with them, round the pasted ones)
+        ...(shapes.some((s) => s.around) ? { shapes: shapes.map((s) => aroundRenumbered(s, atomOf)) } : {}),
         ...(words.some((w) => w.of) ? { captions: words.map((w) => tieRenumbered(w, atomOf, (k) => (k < carried.length ? k : undefined))) } : {}),
       };
       // (the drawing put down already, its free orbitals with it: here, what else lies on the page)

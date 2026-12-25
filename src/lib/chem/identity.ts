@@ -63,6 +63,8 @@ export type IdentityInput = {
   arrangements?: readonly Arranged[];
   /** Its centres drawn in AND or OR groups (`IdentityGroup`); a centre in none is drawn absolute. */
   groups?: readonly IdentityGroup[];
+  /** Why its composition is not stated, where a repeat unit's count is not (./repeatCount): the state's name. It is then the same as no other structure. */
+  unstated?: string;
 };
 
 /**
@@ -188,7 +190,7 @@ function compared(input: IdentityInput, before = false): LayoutInput {
  */
 export function identity(input: IdentityInput): { text: string; complete: boolean } {
   // (a metal whose ligands are not stated - LnPd, MgX: ./ligandsNotStated - is the same as nothing, another such one included)
-  if (notStated(input)) return { text: notStatedText(), complete: false };
+  if (notStated(input)) return { text: notStatedText(input.unstated), complete: false };
   const g = compared(input);
   return input.groups?.length ? grouped(g, input) : written(g);
 }
@@ -198,13 +200,14 @@ export function identity(input: IdentityInput): { text: string; complete: boolea
  * at six bonds: what a file saved then says a step's structure is (ui utils/arrangementsSettled asks it, to take the file's word).
  */
 export function identityBefore(input: IdentityInput): { text: string; complete: boolean } {
-  if (notStated(input)) return { text: notStatedText(), complete: false };
+  if (notStated(input)) return { text: notStatedText(input.unstated), complete: false };
   const g = compared(input, true);
   return input.groups?.length ? grouped(g, input) : written(g);
 }
 
-/** Whether a structure holds a metal whose ligands are not stated (./ligandsNotStated `notStatedAt`). */
-export const notStated = (input: Pick<IdentityInput, "atoms" | "bonds">): boolean =>
+/** Whether a structure's composition is not stated: a repeat unit's count (`unstated`), or a metal's ligands (./ligandsNotStated `notStatedAt`). */
+export const notStated = (input: Pick<IdentityInput, "atoms" | "bonds" | "unstated">): boolean =>
+  !!input.unstated ||
   notStatedAt(
     input.atoms.map((a) => a.el),
     input.bonds.map((b) => [b.a, b.b] as const),
@@ -500,7 +503,7 @@ export function identityKey(input: IdentityInput): string {
  * this.
  */
 export function constitutionKey(input: IdentityInput): string {
-  if (notStated(input)) return notStatedText();
+  if (notStated(input)) return notStatedText(input.unstated);
   const bare = {
     atoms: input.atoms.map(({ tetra: _tetra, ...a }) => a),
     bonds: input.bonds.map(({ stereo: _stereo, ...b }) => b),
