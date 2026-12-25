@@ -16,7 +16,7 @@ import { createWorkspaceDocument, opensReadingFilled, type WorkspaceDocument } f
 import { extentIn } from "../style3dOf";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { DEFAULT_WORKSPACE_3D, workspace3dOf } from "../../../../lib/chem/workspaceStyle3d";
-import type { Caption, Cycle, EditorState, Growing3D, Relation, PdfItem, PictureItem, RingFills, SelFlow, Shape, Ink, Slide, Wire, WireEnd, WorkflowSet, WorkflowStep, WorkspaceText, LostText } from "./types";
+import type { Arrow, Caption, Cycle, EditorState, Growing3D, Relation, PdfItem, PictureItem, RingFills, SelFlow, Shape, Ink, Slide, Wire, WireEnd, WorkflowSet, WorkflowStep, WorkspaceText, LostText } from "./types";
 import type { StructureMap } from "../chem/structureMaps";
 import { createModelSlice } from "./slices/modelSlice";
 import { createSelectionSlice } from "./slices/selectionSlice";
@@ -233,11 +233,15 @@ function hoversHeld(prev: EditorState, now: ReturnType<typeof mirrorOf>, travell
   const atom = prev.hovered.atomId != null && (!atoms.some((a) => a.id === prev.hovered.atomId) || moved(prev.hovered.atomId));
   const bond = prev.hovered.bondId != null && (!hb || moved(hb.a) || moved(hb.b));
   const molecule = (id: number) => now.molecules3d.find((m) => m.id === id);
+  const overArrow = kept(prev.hoveredArrow, now.arrows, prev.arrows);
+  const branchesOf = (list: readonly Arrow[], id: number) => list.find((a) => a.id === id)?.branches?.length ?? 0;
   const { hovered3d: m3d, hoveredAtom3d: a3d, hoveredMeasure3d: q3d, hoveredMark: mark } = prev;
   return {
     hovered: atom || bond ? { atomId: atom ? null : prev.hovered.atomId, bondId: bond ? null : prev.hovered.bondId } : prev.hovered,
     hoveredPush: kept(prev.hoveredPush, now.relations, prev.relations),
-    hoveredArrow: kept(prev.hoveredArrow, now.arrows, prev.arrows),
+    hoveredArrow: overArrow,
+    // (of one with as many heads as it had)
+    hoveredHead: overArrow != null && branchesOf(now.arrows, overArrow) === branchesOf(prev.arrows, overArrow) ? prev.hoveredHead : null,
     hoveredPlus: kept(prev.hoveredPlus, now.pluses, prev.pluses),
     hoveredCaption: kept(prev.hoveredCaption, now.captions, prev.captions),
     hoveredPdf: kept(prev.hoveredPdf, now.pdfs, prev.pdfs),
@@ -464,6 +468,7 @@ export function createEditorStore(
     measureEdit3d: null,
     copied3d: null,
     hoveredArrow: null,
+    hoveredHead: null,
     hoveredPush: null,
     hoveredPushGrip: null,
     pushDraw: null,

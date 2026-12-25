@@ -101,7 +101,7 @@ describe("a bond's menu", () => {
     expect(m.html).not.toContain("Other kinds");
     const open = menu(target({ kind: "bond", id: 2 }), { bondKind: { current: "dashed", choose: none } }).html;
     const other = open.match(/aria-label="Other kinds"[^>]*>(.*?)<\/div>/)?.[1] ?? "";
-    expect([...other.matchAll(/aria-label="([^"]+)"/g)].map((x) => x[1])).toEqual(["Wavy bond", "Bold bond", "Bold dashed bond", "Dashed bond", "Dative bond"]);
+    expect([...other.matchAll(/aria-label="([^"]+)"/g)].map((x) => x[1])).toEqual(["Quadruple bond", "Wavy bond", "Bold bond", "Bold dashed bond", "Dashed bond", "Dative bond"]);
     expect(open).toMatch(/aria-label="Dashed bond" aria-pressed="true"/);
     // (each as large as the first row's, its icon as large: the same square, nothing scaled down)
     const size = (html: string, name: string) => html.match(new RegExp(`aria-label="${name}"[^>]*style="([^"]+)"`))?.[1];
@@ -117,6 +117,18 @@ describe("a bond's menu", () => {
 });
 
 describe("a bond's kinds in its menu", () => {
+  it("show a kind the bond does not take as not to be pressed, and say why", () => {
+    const quadruple = (html: string) => html.match(/<button[^>]*aria-label="Quadruple bond"[^>]*>/)?.[0] ?? "";
+    const refused = menu(target({ kind: "bond", id: 2 }), { bondKind: { current: "bold", refused: { quadruple: "only between two d-block metals" }, choose: none } }).html;
+    expect(quadruple(refused)).toContain('disabled=""');
+    expect(quadruple(refused)).toContain('aria-description="Quadruple bond: only between two d-block metals"');
+    expect(refused).toContain('<span data-tip="Quadruple bond: only between two d-block metals"');
+    expect(refused.match(/<button[^>]*aria-label="Wavy bond"[^>]*>/)![0]).not.toContain("disabled=");
+    const taken = menu(target({ kind: "bond", id: 2 }), { bondKind: { current: "quadruple", refused: {}, choose: none } }).html;
+    expect(quadruple(taken)).toContain('aria-pressed="true"');
+    expect(quadruple(taken)).not.toContain("disabled=");
+  });
+
   const drawn = (icon: unknown) => renderToString(<>{icon}</>);
   it("draw the bond's own kind as it lies: a wedge narrow at the right turned end for end, a double bond's second line above or below", () => {
     for (const kind of ["wedge", "hashed-wedge"] as const) {
@@ -1073,6 +1085,19 @@ describe("a thing's menu holds only its own rows (docs/EDITOR-2D.md, *What a rig
     expect(dipole.chosen).toEqual({ Kind: "Dipole", Line: "Thick" });
     const bent = menu(at, { ...selection, ...own, onColour: none, arrow: { ...(arrow as object), kind: null, onStraighten: none } as never });
     expect(bent.listed).toEqual(["Kind", "Heads", "Line", "Dashed line", "Straighten", "Arrow style…"]);
+  });
+
+  it("a reaction arrow that can have more heads: Add a head; with several, no Kind and no Heads row, and on the line to one of them, Remove this head - which is what the Delete key takes there", () => {
+    const plain = { kind: null, setKind: none, heads: 1, setHeads: none, full: false, setFull: none, longer: "even", setLonger: none, dash: false, setDash: none, weight: "regular", setWeight: none, onAddHead: none };
+    const [at, own] = one("arrow", "This arrow");
+    const rows = (arrow: object) => menu(at, { ...selection, ...own, onColour: none, arrow: arrow as never });
+    expect(rows(plain).listed).toEqual(["Add a head", "Kind", "Heads", "Line", "Dashed line", "Arrow style…"]);
+    const several = { ...plain, branched: true, onStraighten: none };
+    expect(rows(several).listed).toEqual(["Add a head", "Line", "Dashed line", "Straighten", "Arrow style…"]);
+    const onOne = rows({ ...several, onRemoveHead: { run: none, byKey: true } });
+    expect(onOne.listed).toEqual(["Remove this head", "Add a head", "Line", "Dashed line", "Straighten", "Arrow style…"]);
+    // (Delete arrow, the whole of it, is there still)
+    expect(onOne.rows.flat()).toContain("Delete arrow");
   });
 
   it("an arrow between atoms: its heads and how they are drawn, each one row; dashed; laid as Meno lays it where set by hand", () => {

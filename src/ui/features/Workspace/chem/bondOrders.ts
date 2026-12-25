@@ -20,6 +20,7 @@ import { useEditor, useEditorStore, type EditorStore } from "../store";
 import type { Molecule3D } from "../store/types";
 import { blockOf, bondsAmong, hasHydrogens, ligandGroups, MOST_PERCEIVED, partOf, stillUnknown, withComponents, withOrders, withPartOrders } from "../utils/completeness";
 import { ordersFromGeometry } from "../../../../lib/chem/ordersFromGeometry";
+import { isQuadruple } from "../../../../lib/chem/perception/graph";
 import { ordersFromSmiles as ordersOfSmiles, SmilesNotIts } from "../../../../lib/chem/ordersFromSmiles";
 import { endedOnce, SmilesNotRead } from "../../../../lib/chem/smilesWhy";
 import { lacksHydrogens } from "../../../../lib/chem/skeleton";
@@ -135,6 +136,7 @@ export async function ordersFromSmiles(store: EditorStore, id: number, atom: num
       r.bonds.map((b) => b.a1),
       r.radicals,
       r.valences,
+      r.bonds.map((b) => isQuadruple(b)),
     );
     const left = (cur.biopolymer ? stillUnknown(cur) : []).filter((i) => !atoms.includes(i));
     const { unknownOrders: _was, ...rest } = withOrdersBy(next, atoms, "assigned");

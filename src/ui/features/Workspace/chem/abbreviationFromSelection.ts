@@ -7,6 +7,7 @@ import { contractToAbbreviation, emptyWorkspaceDocument, expandAbbreviation } fr
 import { readStereo } from "../../../../lib/layout/drawn";
 import { drawingOf, undrawnHydrogens } from "./drawing";
 import { lentFormDrawn } from "./identityOf";
+import { isQuadruple } from "../../../../lib/chem/perception/graph";
 import { lentBond } from "../../../../lib/chem/perception/lentBond";
 
 /**
@@ -72,7 +73,7 @@ export function abbreviationFromSelection(
     { a1: 0, a2: index.get(attach)!, order: out.order },
     ...inner.map((drawn) => {
       const b = formBonds.get(drawn.id)!;
-      return lentBond(b) ? { a1: index.get(b.a)!, a2: index.get(b.b)!, order: 1, coordination: true as const } : { a1: index.get(b.a)!, a2: index.get(b.b)!, order: b.order };
+      return lentBond(b) ? { a1: index.get(b.a)!, a2: index.get(b.b)!, order: 1, coordination: true as const } : { a1: index.get(b.a)!, a2: index.get(b.b)!, order: b.order, ...(isQuadruple(b) ? { quadruple: true as const } : {}) };
     }),
   ];
   // (each atom's H as the page counts them, the drawing whole: the bond out counted as the page counts it)

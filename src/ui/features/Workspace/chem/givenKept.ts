@@ -7,6 +7,7 @@
  * chemist's, read from itself alone. Nothing of it is saved with the file. Pure but for that memory.
  */
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { orderSaid } from "../../../../lib/chem/perception/graph";
 import * as ownMath from "../../../../lib/ownMath";
 import type { Model } from "../store/types";
 import type { Given } from "./givenConfiguration";
@@ -33,7 +34,7 @@ function lookOf(m: Pick<Model, "atoms" | "bonds">): string | null {
   const [x0, y0] = [m.atoms[0].x, m.atoms[0].y];
   const place = (v: number) => Math.round((100 * v) / bond);
   const atoms = m.atoms.map((a) => `${a.el}${a.charge ?? 0}@${place(a.x - x0)},${place(a.y - y0)}`);
-  const bonds = m.bonds.map((b) => `${at.get(b.a)}-${at.get(b.b)}:${b.order}${b.stereo ?? "none"}${b.narrow === b.a ? "a" : b.narrow === b.b ? "b" : ""}`);
+  const bonds = m.bonds.map((b) => `${at.get(b.a)}-${at.get(b.b)}:${orderSaid(b)}${b.stereo ?? "none"}${b.narrow === b.a ? "a" : b.narrow === b.b ? "b" : ""}`);
   return `${atoms.join(";")}|${bonds.join(";")}`;
 }
 

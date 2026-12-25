@@ -3291,6 +3291,10 @@ open the same way for both kinds.
   this too comes after the layout. Where the skeleton the two share still
   lies otherwise, it is held as it lies before the arrow (*Held across an
   arrow*, below).
+  *Shape*: *As it comes*, or the drawing so made folded toward a width by a
+  height (`src/ui/features/Workspace/chem/toShape.ts`; *A drawing folded
+  toward a shape*), in the frame of the way round asked for, before it is
+  put on the page: *Reaction*'s turn comes after it.
   *Clean up with options* asks the chemist's picks;
   the same table gives the form a conversation is told (a JSON Schema,
   `optionsForm`) and reads what it gives (`optionsRead`: an option left
@@ -3404,11 +3408,13 @@ turn before an arrow and as placed after it, mapped atom to atom, then
 *As it lies* and *Alike across the arrow*: what is after the arrow is
 what is before it (R1); and *Hydrogens* *Fewer* and *None*, picked on the
 screen and given by name, one drawing, every configuration read from it
-as given, and under *None* each H still drawn marked (H1, H2); and
+as given, and under *None* each H still drawn marked (H1, H2);
 *Perspective* *Flat* the same way, no atom of a bridged ring system left
-as part of a solid, or refused in its own words with nothing moved (P1).
-It says the ways agree, not that the drawing is right; that stays with
-the benchmark.
+as part of a solid, or refused in its own words with nothing moved (P1);
+and *Shape* *Square* the same way, one drawing or one refusal, every bond
+as long and every configuration as the key's, a second press moving
+nothing (S1). It says the ways agree, not that the drawing is right; that
+stays with the benchmark.
 
 ## When the layout cannot draw it right
 
@@ -3630,6 +3636,89 @@ one would be, and set out together (`src/lib/layout/many.ts`).
   that lays out a drawing (`chem/layOut.ts` `layOutMany`).
   `npm run layout-many` times a thousand analogues
   (`testdata/analogues.ts`) and reads every one back.
+
+## A drawing folded toward a shape
+
+*Clean up with options*, *Shape* (docs/EDITOR-2D.md), asks for the drawing
+square, twice as wide as high, twice as high as wide, or - in a
+conversation - of any width to height. `src/lib/layout/foldToward.ts` takes
+the drawing `layout2D` made and brings it nearer that shape. A shape is a
+ratio and no size: the drawing is never made smaller, and none of it is
+drawn anew.
+
+- **What a fold is.** All that lies beyond a single bond is turned over that
+  bond, as the IUPAC recommendations turn a portion of a structure to make
+  it fit a space (Brecher 2008, GR-0.6). A chain bends there; a ring system
+  or a branch hangs the other way. Every bond keeps its length, every ring
+  its shape, every atom its angles, every double bond its geometry; a centre
+  turned over with its side has its wedges and hashes exchanged, so that the
+  compound is the one it was.
+- **Where none is made.** At a bond in a ring; at a double or triple bond;
+  at an ester's or amide's own bond, which stays trans as drawn; at an axis
+  of chirality; at a metal. And nothing is turned over that holds a ring
+  system in perspective, a bold front edge, a metal or a ring bound
+  face-on: that is the part that stays where it is, and what hangs from it
+  folds. Else the part that stays is the largest ring system, or, of a
+  chain, its end further left.
+- **The whole turned.** A quarter turn, the left end to the top, so that a
+  drawing read from left to right is read from the top down: cholesterol
+  asked tall is its usual drawing turned so, with no bond bent. Not where a
+  way round is asked for besides (*Way round*: *As it lies*, a bond level or
+  upright), in whose frame the shape is then measured; and not where
+  something stands in perspective or a metal's surroundings are held. A flat
+  drawing one of whose bonds passes in front of another - morphine's, or a
+  cage's under *Perspective* *Flat* - is turned in its plane as any other
+  is; that ring system is turned over by nothing.
+- **Which folds.** What is weighed: the smallest box of the shape asked for
+  that holds the drawing with its labels, with the outline's own area; each
+  fold, so that the fewest are made; chains that run neither level nor
+  upright; a ring system of two rings or more seen from its other face; a
+  bond between two double bonds drawn cis; the quarter turn; and, of a
+  peptide, a first row that does not run from left to right, or a C end
+  above its N end - folded, a sequence reads as lines of text do. Folds are
+  made one after another, the best forty drawings kept each time, until four
+  rounds bring none better.
+- **A peptide the right way round.** Where the best fold of a peptide has
+  its N end elsewhere than at the top left of its backbone, its first row
+  not to the right or its C end above, the folds are looked at once more,
+  each turned over or half round as a whole, which costs nothing: a wedge is
+  exchanged for a hash where the whole is turned over, and the letters stay
+  upright. The best that reads as lines of text do is taken, if it has the
+  shape or comes as near it; else the one nearest to reading so. A drawing
+  turned a quarter to be tall reads down, its rows from left to right. Not
+  where a way round is asked for besides.
+- **What is never taken.** A drawing with a crossing, an overlap, a label on
+  a bond, a misshapen ring or a crowded label more than the drawing came
+  with (`measureLaidOut`, the benchmark's own measure), with two atoms
+  nearer each other than a bond is long where none were, or in which a centre
+  or a double bond reads otherwise than in the drawing it came from.
+- **When it is not folded.** A drawing within a fifth of the shape is left
+  as it is. One within 1.4 times is taken as having it where nothing comes
+  nearer by a fifth. Farther off, and with neither a fold a fifth nearer nor
+  a turn two fifths nearer (benzene asked wide), there is none: the
+  structure stays as it was drawn on the page and Meno says "This structure
+  does not fold to that shape."
+- **The same drawing** from every order of the atoms, and in every engine:
+  the folding goes in the structure's own order (`canonical.ts`), and the
+  search is counted, never timed - at most two hundred thousand comparisons
+  of two atoms for each atom, and sixty million in all, after which the best
+  drawing found by then is taken: a fold of 100 atoms takes less than a
+  second beside the layout it folds. Asked again, the drawing is the same:
+  it starts from the drawing Clean-up makes, not from what is on the page.
+- **Not done.** A large ring is not redrawn in another of its shapes: a
+  macrocycle folds only at the bonds outside its ring.
+
+Known answers (`foldToward.test.ts`): oleic acid asked square is one U, its
+carboxyl above its tail, its double bond cis; cholesterol asked tall and
+naphthalene asked tall are turned; cholesterol asked square has its side
+chain run up from its rings, C20's marks exchanged; benzene asked wide
+is refused; angiotensin (1-12) runs to the right, down and back; an ester's
+and an amide's own bond are trans in every fold; cocaine and two adamantanes
+on one chain, in perspective, are neither turned nor turned over; bornyl
+stearate under *Perspective* *Flat* folds, the bond in front still in front; a
+square-planar platinum keeps its four neighbours where they stood; and
+made-up chains and rings, sixty of them at each run and a thousand under
+`MENO_FOLDS=1000`, have nothing worse than they came with.
 
 ## A part between fixed neighbours
 

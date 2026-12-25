@@ -9,7 +9,7 @@ import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { Model } from "../store/types";
 import { undrawnHydrogens } from "./drawing";
 import { identityInputOf, labelsDrawnOut, lentFormDrawn, withGroups } from "./identityOf";
-import { ofTheStructure } from "../../../../lib/chem/perception/graph";
+import { isQuadruple, ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { lentBond } from "../../../../lib/chem/perception/lentBond";
 
 /**
@@ -75,7 +75,7 @@ export function drawnWritten(given: Model): DrawnWritten {
     bondIds.push(b.id);
     // (a bond that stays lent: an arrow from its donor, `a`, in the form)
     if (lentBond(b)) return [{ a1, a2, order: 1, coordination: true }];
-    return [{ a1, a2, order: b.order, ...(st ? { cisTrans: { refs: [st.refs[0], st.refs[1]] as [number, number], cis: st.cis } } : {}) }];
+    return [{ a1, a2, order: b.order, ...(isQuadruple(b) ? { quadruple: true as const } : {}), ...(st ? { cisTrans: { refs: [st.refs[0], st.refs[1]] as [number, number], cis: st.cis } } : {}) }];
   });
   const written = smilesWritten(atoms, bonds, 0, { groups });
   const order = written.order.map((i) => shownAs(drawn.atoms[i].id));

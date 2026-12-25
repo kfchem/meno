@@ -26,6 +26,7 @@ import { readSmiles, SmilesError, type Smiles, type SmilesRead } from "../../../
 import { smilesInput } from "../../../../lib/layout/smilesInput";
 import { layout2D } from "../../../../lib/layout/engine";
 import { key, perceive, type LayoutInput } from "../../../../lib/layout/perceive";
+import { isQuadruple, orderSaid } from "../../../../lib/chem/perception/graph";
 import { placeStereo, type Wedge } from "../../../../lib/layout/stereo";
 import { readStereo, sameConfiguration } from "../../../../lib/layout/drawn";
 import { identity, unitsOf, type IdentityInput } from "../../../../lib/chem/identity";
@@ -82,7 +83,7 @@ const median = (xs: number[]) => {
 /** Fields an atom made another element or charge no longer carries: what it was drawn as (setAtomChemistry's, document). */
 const CHEMISTRY_DROPPED = ["charge", "radical", "isotope", "rgroups", "list", "valence", "hCount", "abbrev", "shown", "typed", "map", "config"] as const;
 /** Fields a bond made another order no longer carries: its wedge, its line and its query - as the bond's menu makes it (utils/bondKinds). */
-const ORDER_DROPPED = ["display", "narrow", "query", "stereoAt", "config", "dative", "hydrogen", "coordination"] as const;
+const ORDER_DROPPED = ["display", "narrow", "query", "stereoAt", "config", "dative", "hydrogen", "coordination", "quadruple"] as const;
 
 function without<T extends object>(o: T, keys: readonly string[]): T {
   const out = { ...o } as Record<string, unknown>;
@@ -238,13 +239,13 @@ export function rewritten(model: Model, nextId: number, ids: readonly number[], 
 
   // the structure as it is to be: kept atoms and bonds as they were where nothing of them changes, the drawn H's kept with theirs
   const hBonds = part.bonds.filter((b) => keptH.has(b.a) || keptH.has(b.b));
-  const bondsOfAt = (bonds: readonly { a: number; b: number; order: number }[], id: number) =>
+  const bondsOfAt = (bonds: readonly { a: number; b: number; order: number; quadruple?: true }[], id: number) =>
     bonds
       .filter((b) => b.a === id || b.b === id)
-      .map((b) => `${b.a === id ? b.b : b.a}:${b.order}`)
+      .map((b) => `${b.a === id ? b.b : b.a}:${orderSaid(b)}`)
       .sort()
       .join(",");
-  const formBonds = [...s.bonds.map((b, k) => ({ a: idOf[b.a1], b: idOf[b.a2], order: orders[k] })), ...hBonds];
+  const formBonds = [...s.bonds.map((b, k) => ({ a: idOf[b.a1], b: idOf[b.a2], order: orders[k], ...(b.quadruple ? { quadruple: true as const } : {}) })), ...hBonds];
   const atoms: Atom[] = [
     ...s.atoms.map((a, i) => {
       const id = idOf[i];
@@ -268,9 +269,10 @@ export function rewritten(model: Model, nextId: number, ids: readonly number[], 
       const was = pageBond.get(key(p, q));
       const order = orders[k] as Bond["order"];
       bondIdOf[k] = was ? was.id : next;
-      if (!was) return { id: next++, a: p, b: q, order, stereo: "none" } as Bond;
-      if (was.order === order) return was;
-      return { ...without(was, ORDER_DROPPED), order, stereo: "none" } as Bond;
+      const four = b.quadruple ? { quadruple: true as const } : {};
+      if (!was) return { id: next++, a: p, b: q, order, stereo: "none", ...four } as Bond;
+      if (was.order === order && isQuadruple(was) === !!b.quadruple) return was;
+      return { ...without(was, ORDER_DROPPED), order, stereo: "none", ...four } as Bond;
     }),
     ...hBonds,
   ];
@@ -300,8 +302,12 @@ export function rewritten(model: Model, nextId: number, ids: readonly number[], 
   for (const b of part.bonds) if (nowBond.get(b.id) !== b) [b.a, b.b].forEach((x) => touched.add(x));
 
   // the configuration the form gives, unit by unit - only where it sets something (lib/chem/identity `unitsOf`); a drawn H kept stands
-  // for the H the form leaves its centre
-  const formInput = { ...input, atoms: input.atoms.map((a, i) => (s.atoms[i].isotope ? { ...a, isotope: s.atoms[i].isotope } : a)) } as unknown as IdentityInput;
+  // for the H the form leaves its centre; its isotopes and its quadruple bonds, which the engine's own input leaves out, with it
+  const formInput = {
+    ...input,
+    atoms: input.atoms.map((a, i) => (s.atoms[i].isotope ? { ...a, isotope: s.atoms[i].isotope } : a)),
+    bonds: input.bonds.map((b, k) => (s.bonds[k].quadruple ? { ...b, quadruple: true } : b)),
+  } as unknown as IdentityInput;
   const sets = unitsOf(formInput);
   const hKeptOn = new Map([...keptH].map(([h, p]) => [p, h]));
   const wanted = new Map<number, Tetrahedral>();

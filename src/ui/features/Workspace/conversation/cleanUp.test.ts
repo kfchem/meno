@@ -103,7 +103,7 @@ const atomForAtom = (m: Model) => ({
 
 /**
  * For each option of the one table, a structure it changes something for, drawn awry: 4-(tert-butyldimethylsilyloxy)butanol's OTBS
- * for Labels, ibuprofen for Way round, cis-decalin for Hydrogens, camphor for Perspective, a glucopyranose for Chairs; for Reaction, a step - anisole brominated at its 4-position, the
+ * for Labels, ibuprofen for Way round, cis-decalin for Hydrogens, camphor for Perspective, a glucopyranose for Chairs, stearic acid for Shape; for Reaction, a step - anisole brominated at its 4-position, the
  * product written with the anisole's atoms first, in its order - drawn as the engine draws each, put awry, its atom map made (`stepFor`). A new
  * option takes a structure here - the sweep below asks for one.
  */
@@ -113,6 +113,7 @@ const FOR: Readonly<Record<CleanUpField, string>> = {
   hydrogens: "C1CC[C@H]2CCCC[C@H]2C1",
   perspective: "CC1(C)[C@@H]2CC[C@@]1(C)C(=O)C2",
   chairs: "OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O",
+  shape: "CCCCCCCCCCCCCCCCCC(=O)O",
   reaction: "COc1ccccc1>>COc1ccc(cc1)Br",
 };
 
@@ -316,8 +317,9 @@ describe("clean_up: what it keeps, what it takes by a part, and what it refuses"
 
   it("refuses what the screen does not offer, and what is not of the table, in words - the page as it was", async () => {
     const refusals: [Record<string, unknown>, string][] = [
-      [{ ids: ["structure:1"], options: { label: "auto" } }, 'Clean-up has no option "label": only "labels", "wayRound", "hydrogens", "perspective", "chairs", "reaction"'],
+      [{ ids: ["structure:1"], options: { label: "auto" } }, 'Clean-up has no option "label": only "labels", "wayRound", "hydrogens", "perspective", "chairs", "shape", "reaction"'],
       [{ ids: ["structure:1"], options: { labels: "none" } }, '"labels" is one of "auto", "byName", "byNameAlkylsDrawn", "drawnOut", "kept", not "none"'],
+      [{ ids: ["structure:1"], options: { shape: { w: 0, h: 1 } } }, '"shape" is one of "asItComes", "square", "wide", "tall", or a width by a height'],
       [{ ids: ["structure:1"], options: "drawnOut" }, '"options" is an object - Options by name'],
       [{ ids: ["structure:1"], options: { chairs: "flat" } }, 'Clean-up\'s "chairs" is for sugar rings: none of these structures holds any'],
       [{ ids: ["structure:1"], options: { hydrogens: "none" } }, 'Clean-up\'s "hydrogens" is for stereocentres that carry an H of their own: none of these structures holds any'],
@@ -343,6 +345,29 @@ describe("clean_up: what it keeps, what it takes by a part, and what it refuses"
     await p.cleanUpCalled({ ids: ["atom:3", "atom:4"], options: { labels: "auto" } });
     expect(p.answers()[0]).toMatchObject({ ok: true });
   });
+
+  it("Shape takes any width by a height, a choice of the screen's by its own ratio the same drawing; and leaves benzene asked wide as it is, in Clean-up's words", async () => {
+    const m = await awry(FOR.shape);
+    const first = Math.min(...m.atoms.map((a) => a.id));
+    const drawnAsked = async (shape: unknown) => {
+      const p = page(m);
+      await p.cleanUpCalled({ ids: [`structure:${first}`], options: { shape } });
+      expect(p.answers()[0], JSON.stringify(shape)).toMatchObject({ ok: true });
+      return p.doc.getState().model;
+    };
+    const across = (d: Model) => (Math.max(...d.atoms.map((a) => a.x)) - Math.min(...d.atoms.map((a) => a.x))) / (Math.max(...d.atoms.map((a) => a.y)) - Math.min(...d.atoms.map((a) => a.y)));
+    expect(atomForAtom(await drawnAsked({ w: 50, h: 25 }))).toEqual(atomForAtom(await drawnAsked("wide")));
+    const [square, four] = [await drawnAsked("square"), await drawnAsked({ w: 4, h: 1 })];
+    expect(across(square)).toBeLessThan(1.6);
+    expect(across(four)).toBeGreaterThan(2.5);
+    const ring = await awry("c1ccccc1");
+    const p = page(ring);
+    const before = p.doc.getState().model;
+    await p.cleanUpCalled({ ids: [`structure:${Math.min(...ring.atoms.map((a) => a.id))}`], options: { shape: "wide" } });
+    const a = p.answers()[0] as { ok: boolean; answer: string };
+    expect([a.ok, refusalSaid(a.answer)]).toEqual([false, "This structure does not fold to that shape"]);
+    expect(p.doc.getState().model).toBe(before);
+  }, 120000);
 
   it("Reaction, Alike across the arrow, asked of a product whose starting material stands past the frame: refused as any change reaching past it is, the page as it was", async () => {
     // (the step drawn across the frame's left edge: its starting material outside, its product inside)

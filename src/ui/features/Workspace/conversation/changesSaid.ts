@@ -2,6 +2,7 @@ import type { WorkspaceDocument } from "../document";
 import type { Shown3D } from "./change";
 import { rowsChanged } from "./setRows";
 import { kindInfo } from "../workflow/kinds";
+import { orderSaid } from "../../../../lib/chem/perception/graph";
 
 /** What a turn's changes leave to say besides that it changed the page, as the card and the column say it alike. */
 export type RunsAgainOf = { id: number | string; kind: string };
@@ -162,7 +163,7 @@ export function changesCounted(was: Page, now: Page, shown?: Shown3D): string {
   // (what reads otherwise in place: an atom's label, charge or radical; a bond's order or how it is drawn - a structure turned over aside)
   const chem = (a: Page["model"]["atoms"][number]) => JSON.stringify([a.el, a.charge ?? 0, a.radical ?? null, a.isotope ?? null, a.hCount ?? null, a.abbrev ?? null]);
   const changedAtoms = now.model.atoms.filter((a) => atWas.has(a.id) && !overAtoms.has(a.id) && chem(atWas.get(a.id)!) !== chem(a)).length;
-  const bondChem = (b: Page["model"]["bonds"][number]) => JSON.stringify([b.order, b.stereo ?? "none", b.display ?? "plain", !!b.dative]);
+  const bondChem = (b: Page["model"]["bonds"][number]) => JSON.stringify([orderSaid(b), b.stereo ?? "none", b.display ?? "plain", !!b.dative]);
   const changedBonds = now.model.bonds.filter((b) => bondsWas.has(b.id) && !overAtoms.has(b.a) && bondChem(bondsWas.get(b.id)!) !== bondChem(b)).length;
   // (the rest of the page, by kind: gone, come, changed)
   const relationsBy = (rs: readonly { kind: string }[]) => Object.entries(RELATION_NOUN).flatMap(([k, [one, many]]) => (rs.filter((r) => r.kind === k).length ? [counted(rs.filter((r) => r.kind === k).length, one, many)] : []));

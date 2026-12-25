@@ -11,6 +11,7 @@ import { elementOf } from "./elements";
 import { lonePairCentres } from "./lonePairCentres";
 import { implicitHydrogens } from "./molecule";
 import { arrangedCentre, metal } from "./perception/elements";
+import { bondingPairs, isQuadruple } from "./perception/graph";
 import { NORMAL_VALENCES, valenceOrder } from "./perception/hydrogens";
 import { kekulized, kekulizedBySystem, outsideRingRefused, outsideRingSaid, systemLeft } from "./perception/kekule";
 import { symmetryClasses } from "./perception/symmetry";
@@ -113,10 +114,11 @@ export function smilesMeaning(text: string, g: Graph, overBondedRead: OverBonded
   const sum = atoms.map(() => 0);
   const toMetals = atoms.map(() => 0);
   bonds.forEach((b, k) => {
-    sum[b.a1] += orders[k];
-    sum[b.a2] += orders[k];
-    if (metal.has(atoms[b.a2].el)) toMetals[b.a1] += orders[k];
-    if (metal.has(atoms[b.a1].el)) toMetals[b.a2] += orders[k];
+    const pairs = bondingPairs({ ...b, order: orders[k] });
+    sum[b.a1] += pairs;
+    sum[b.a2] += pairs;
+    if (metal.has(atoms[b.a2].el)) toMetals[b.a1] += pairs;
+    if (metal.has(atoms[b.a1].el)) toMetals[b.a2] += pairs;
   });
   const hydrogens = atoms.map((a, i) => a.hs ?? implicitHydrogens(a.el, sum[i], a.charge ?? 0, undefined, toMetals[i]));
   const stereo = stereoRead(g, hydrogens);
@@ -188,7 +190,7 @@ function radicalAsWritten(atoms: readonly SmilesAtom[], bonds: readonly SmilesBo
   const neighbours = atoms.map(() => 0);
   bonds.forEach((b, k) => {
     for (const p of [b.a1, b.a2]) {
-      sum[p] += orders[k];
+      sum[p] += bondingPairs({ ...b, order: orders[k] });
       neighbours[p]++;
     }
   });
@@ -271,7 +273,7 @@ function lentRead(atoms: SmilesAtom[], bonds: SmilesBond[]): void {
     if (!at.length) return;
     const sum = bonds.reduce((s, b, k) => {
       if (b.a1 !== i && b.a2 !== i) return s;
-      return s + (lent[k] ? valenceOrder({ order: 1, dative: true }, a.el, b.a2 === i ? atoms[b.a1].el : undefined) : b.order);
+      return s + (lent[k] ? valenceOrder({ order: 1, dative: true }, a.el, b.a2 === i ? atoms[b.a1].el : undefined) : bondingPairs(b));
     }, 0);
     a.hs = plainHydrogens(a.el, sum) ?? 0;
   });
@@ -304,7 +306,7 @@ export function carbonylLigands(atoms: SmilesAtom[], bonds: SmilesBond[]): Set<n
   const bare = (i: number, el: string) => atoms[i].el === el && !atoms[i].charge && !atoms[i].hs && !atoms[i].aromatic;
   atoms.forEach((_, c) => {
     if (!bare(c, "C") || at[c].length !== 2) return;
-    const triple = at[c].find((k) => bonds[k].order === 3 && bare(other(k, c), "O") && at[other(k, c)].length === 1);
+    const triple = at[c].find((k) => bonds[k].order === 3 && !isQuadruple(bonds[k]) && bare(other(k, c), "O") && at[other(k, c)].length === 1);
     const toMetal = at[c].find((k) => k !== triple && bonds[k].order === 1 && metal.has(atoms[other(k, c)].el) && (!bonds[k].coordination || bonds[k].a1 === c));
     if (triple == null || toMetal == null) return;
     bonds[toMetal] = { ...bonds[toMetal], a1: c, a2: other(toMetal, c), coordination: true };
@@ -336,9 +338,9 @@ export function fiveBondNitrogen(atoms: SmilesAtom[], bonds: SmilesBond[]): void
     const toO = ks.filter((k) => bonds[k].order === 2 && bare(other(k, i), "O"));
     const five = a.aromatic
       ? ks.every((k) => bonds[k].order === 4 || k === toO[0]) && toO.length === 1 && ks.filter((k) => bonds[k].order === 4).length >= 2
-      : ks.every((k) => bonds[k].order !== 4) && ks.reduce((s, k) => s + bonds[k].order, 0) === 5;
+      : ks.every((k) => bonds[k].order !== 4) && ks.reduce((s, k) => s + bondingPairs(bonds[k]), 0) === 5;
     if (!five) return;
-    const toN = ks.filter((k) => bonds[k].order === 3 && bare(other(k, i), "N"));
+    const toN = ks.filter((k) => bonds[k].order === 3 && !isQuadruple(bonds[k]) && bare(other(k, i), "N"));
     const k = toO.length ? toO[toO.length - 1] : toN[0];
     if (k == null) return;
     bonds[k] = { ...bonds[k], order: bonds[k].order - 1 };
@@ -356,7 +358,7 @@ export function fiveBondNitrogen(atoms: SmilesAtom[], bonds: SmilesBond[]): void
 export function tooManyBonds(g: Pick<Graph, "atoms" | "bonds" | "atomPlaces">, hydrogens: readonly number[], orders: readonly number[]): SmilesError[] {
   const over = overBonded(
     g.atoms.map((a, i) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}), hs: hydrogens[i] })),
-    g.bonds.map((b, k) => ({ a: b.a1, b: b.a2, order: orders[k], ...(b.coordination ? { coordination: true } : {}) })),
+    g.bonds.map((b, k) => ({ a: b.a1, b: b.a2, order: orders[k], ...(b.coordination ? { coordination: true } : {}), ...(isQuadruple(b) ? { quadruple: true } : {}) })),
   );
   return [...over].flatMap(([i, { valence, most }]) =>
     most == null ? [] : [new SmilesError("too-many-bonds", `its ${ordinal(i + 1)} atom, ${withCharge(g.atoms[i].el, g.atoms[i].charge ?? 0)}, has ${valence} bonds, more than it can take`, g.atomPlaces[i], i)],

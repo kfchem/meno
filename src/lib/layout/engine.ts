@@ -537,12 +537,16 @@ function finished(input: LayoutInput, given: string, laid: Layout2D, to: number[
   return out;
 }
 
-/**
- * A drawing as it finally stands: each label on an upright bond read the way it runs into less, and then each label a bond still runs
- * through read the way it runs through fewer.
- */
+/** A drawing as it finally stands: its chelates opened, its groups on their spokes, and its labels read as `withLabelsRead` reads them. */
 function asItStands(input: LayoutInput, laid: Layout2D): Layout2D {
-  const placed = chelatesOpened(input, onSpokes(input, laid));
+  return withLabelsRead(input, chelatesOpened(input, onSpokes(input, laid)));
+}
+
+/**
+ * `placed`, a whole drawing as it finally stands - `layout2D`'s, or that one folded (foldToward.ts) - with each label on an upright bond
+ * read the way it runs into less, and then each label a bond still runs through read the way it runs through fewer.
+ */
+export function withLabelsRead(input: LayoutInput, placed: Layout2D): Layout2D {
   const mol = perceive(input);
   const reads = readingsOf(input, mol, placed);
   return readClear(input, mol, reads ? { ...placed, reads } : placed);

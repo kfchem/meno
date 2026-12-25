@@ -381,7 +381,7 @@ export function moleculesAsTable(entries: readonly Entry[], constitutionOf: Cons
     columns: [{ name: "id", kind: "entry" }, { name: "constitution", kind: "text" }, { name: "configuration", kind: "text" }, ...found.columns],
     rows: entries.map((e, k): Cell[] => [
       e.id,
-      constitutionOf({ atoms: e.structure.atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}) })), bonds: e.structure.bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })) }),
+      constitutionOf({ atoms: e.structure.atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}) })), bonds: e.structure.bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order, ...(b.quadruple ? { quadruple: true as const } : {}) })) }),
       stereoIdentity(e.stereo) ?? "not known",
       ...found.rows[k],
     ]),

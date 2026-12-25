@@ -13,6 +13,7 @@ import type { Style3D } from "../../../../lib/chem/style3d";
 import { lookOf, NOTES_MARK_GAP_PX, NOTES_MARK_PX, notesOf, poseOf, rowAbout, rowAfter, seenBounds, solidOf } from "./molecule3d";
 import { openedAsStack } from "./stacks";
 import { greatest } from "../../../../lib/chem/lists";
+import { arrowReach } from "../../../../lib/chem/arrowBranches";
 import { firstTurn } from "./firstTurn";
 import { chipsUnder } from "../workflow/selectionSet";
 import { PX } from "../workflow/look";
@@ -213,9 +214,7 @@ export function footOf(result: ProcessedFileResult, scheme: ImportedScheme, draw
     take(b.x0, b.y0, b.x1, b.y1);
   }
   for (const a of scheme.arrows ?? []) {
-    const hx = (a.length / 2) * Math.abs(Math.cos(a.angle));
-    const hy = (a.length / 2) * Math.abs(Math.sin(a.angle));
-    take(a.x - hx - pad, a.y - hy - pad, a.x + hx + pad, a.y + hy + pad);
+    for (const p of arrowReach(a)) take(p.x - pad, p.y - pad, p.x + pad, p.y + pad);
   }
   return x0 <= x1 ? { x0, y0, x1, y1 } : { x0: -pad, y0: -pad, x1: pad, y1: pad };
 }

@@ -40,6 +40,7 @@ export const BOND_ICONS = {
   single: own(<path d="M4 16 L16 4" />),
   double: own(<path d="M2.8 13.5 L13.5 2.8 M6.5 17.2 L17.2 6.5" />),
   triple: own(<path d="M1.5 11.5 L11.5 1.5 M5.2 15.2 L15.2 5.2 M8.9 18.9 L18.9 8.9" />),
+  quadruple: own(<path d="M1 11 L11 1 M3.7 13.7 L13.7 3.7 M6.3 16.3 L16.3 6.3 M9 19 L19 9" />),
   wedge: own(<path d="M4 16 L15 3.5 L16.5 5 Z" fill="currentColor" />),
   "hashed-wedge": own(<path d="M4.6 14.2 L5.8 15.4 M6.4 11.7 L8.3 13.6 M8.1 9.1 L10.9 11.9 M9.9 6.5 L13.5 10.1 M11.6 4.0 L16.0 8.4 M13.4 1.4 L18.6 6.6" />),
   wavy: own(<path d="M3.5 16.5 q1.2 -3.2 2.6 -1.8 t2.6 -1.8 t2.6 -1.8 t2.6 -1.8 t1.8 -2" />),

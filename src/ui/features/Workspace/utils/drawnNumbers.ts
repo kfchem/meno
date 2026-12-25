@@ -153,7 +153,7 @@ export function numberGroups(doc: NumbersHeld): NumberGroup[] {
     for (const id of m.drawnFrom) if (id != null) union(`m${m.id}`, `a${id}`);
   }
   const maps = [
-    ...doc.arrows.flatMap((a) => (a.atomMap ? [{ atomMap: a.atomMap, kind: a.kind, heads: a.heads }] : [])),
+    ...doc.arrows.flatMap((a) => (a.atomMap ? [{ ...a, atomMap: a.atomMap }] : [])),
     ...(doc.structureMaps ?? []).map((m) => ({ atomMap: m.map })),
   ];
   for (const m of maps) {

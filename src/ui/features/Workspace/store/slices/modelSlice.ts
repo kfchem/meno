@@ -21,6 +21,7 @@ import { centresMovedShown } from "../../projections/shownByPlace";
 import { useAppSettings } from "../../../../../lib/settings/appSettings";
 import { bondKeyPatch, bondKindPatchOn, bondKindStepPatch, doubleClickPatch, patchChangesNothing, type BondKey, type BondKindName } from "../../utils/bondKinds";
 import { gestureStep } from "../../../../../lib/doc/document";
+import { isQuadruple } from "../../../../../lib/chem/perception/graph";
 import { gestureLabel } from "../../../../../lib/doc/stepWords";
 import { NOMINAL_BOND_LENGTH } from "../../../../../lib/chem/acs";
 import { newBondFrom } from "../../utils/geometry";
@@ -792,7 +793,7 @@ export const createModelSlice = (
       else get().updateBond(id, patch);
       return;
     }
-    get().updateBond(id, { order: 3, stereo: "none" });
+    get().updateBond(id, { order: 3, stereo: "none", quadruple: undefined });
   },
 
   // (a click's turn of a bond taken back - where the drawing is still the one it made - so that the second click of a slow
@@ -803,7 +804,7 @@ export const createModelSlice = (
   },
 
   setBondOrder: (id: number, order: Bond["order"]) => {
-    editBonds(doc, "change bond order", (d) => ops.updateBond(d, id, { order }), "changed");
+    editBonds(doc, "change bond order", (d) => ops.updateBond(d, id, { order, quadruple: undefined }), "changed");
   },
 
   setBondDoubleMode: (id: number, mode: NonNullable<Bond["doubleMode"]>) => {
@@ -1388,8 +1389,16 @@ export const createModelSlice = (
     doc.edit("change arrow", (d) => ops.setArrowForm(d, ids, patch), gesture ? { coalesceKey: `arrow-form:${gesture}` } : undefined);
   },
 
-  updateArrow: (id: number, patch: Partial<Arrow>, gesture?: string) => {
-    doc.edit("move arrow", (d) => ops.updateArrow(d, id, patch), gesture ? gestureStep(`arrow:${id}:${gesture}`) : { coalesceKey: `arrow:${id}:` });
+  addArrowHead: (id: number) => {
+    doc.edit("add arrow head", (d) => ops.addArrowHead(d, id));
+  },
+
+  removeArrowHead: (id: number, head: number) => {
+    doc.edit("remove arrow head", (d) => ops.removeArrowHead(d, id, head));
+  },
+
+  updateArrow: (id: number, patch: Partial<Arrow>, gesture?: string, wordsBy?: ReadonlyMap<number, number | null>) => {
+    doc.edit("move arrow", (d) => ops.updateArrow(d, id, patch, wordsBy), gesture ? gestureStep(`arrow:${id}:${gesture}`) : { coalesceKey: `arrow:${id}:` });
   },
 
   moveArrowAlone: (id: number, at: { x: number; y: number }, links: ReadonlyMap<number, number | null>, gesture: string) => {
@@ -1507,11 +1516,13 @@ function shownLists(scheme: ImportedScheme | undefined, first: number, open: Edi
 
 /**
  * A bond's change as the history names it: what the bond was made - single,
- * double or triple; wedged, hashed or plain - or, where it was made none of
+ * double, triple or quadruple; wedged, hashed or plain - or, where it was made none of
  * them (a double bond's line moved, a wedge turned round), a change of it.
  */
-export function bondChangeLabel(bond: Pick<Bond, "order" | "stereo"> | undefined, patch: Partial<Pick<Bond, "order" | "stereo">>): string {
-  if (patch.order != null && patch.order !== bond?.order) return `make bond ${({ 1: "single", 2: "double", 3: "triple" } as const)[patch.order]}`;
+export function bondChangeLabel(bond: Pick<Bond, "order" | "stereo" | "quadruple"> | undefined, patch: Partial<Pick<Bond, "order" | "stereo" | "quadruple">>): string {
+  const wasQuadruple = !!bond && isQuadruple(bond);
+  if (patch.order != null && isQuadruple({ order: patch.order, quadruple: patch.quadruple }) && !wasQuadruple) return "make bond quadruple";
+  if (patch.order != null && (patch.order !== bond?.order || (wasQuadruple && !patch.quadruple))) return `make bond ${({ 1: "single", 2: "double", 3: "triple" } as const)[patch.order]}`;
   const stereo = patch.stereo ?? bond?.stereo ?? "none";
   if (stereo !== (bond?.stereo ?? "none")) {
     if (stereo === "up") return "make bond wedged";

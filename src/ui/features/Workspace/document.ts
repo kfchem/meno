@@ -31,8 +31,9 @@ import { mayBecome } from "./utils/dropMerge";
 import { magnificationWithin } from "./utils/magnified";
 import { magnifiedTo, oneMagnificationEach, structuresOf } from "../../../lib/chem/magnified2d";
 import { DEFAULT_WORKSPACE_3D, type Workspace3D } from "../../../lib/chem/workspaceStyle3d";
-import { pathLength, pointAlong, type ArrowLook } from "../../../lib/chem/reactionArrow";
-import { arrowPoints, reactionMeant, wordsLine } from "../../../lib/chem/reactionScheme";
+import { branchable, pathLength, pointAlong, type ArrowForm, type ArrowLook } from "../../../lib/chem/reactionArrow";
+import { arrowPoints, betweenStructures, reactionMeant } from "../../../lib/chem/reactionScheme";
+import { arrowLines, headAdded, headLines, headRemoved, headRoom, headsOf, headSides, laid, straightened, wordsHead, wordsLines } from "../../../lib/chem/arrowBranches";
 import { mapAtoms, mapMarks, mapShows, mapStanding } from "./chem/atomMap";
 import { schemeWalks, type MapNumbers } from "./chem/schemeNumbers";
 import { molecules3dOf, numbers3d, pageMaps, pageSchemes, sameMap, schemeOfMap, sideMolecules, type MapKey, type PageMap, type PageMapAt, type StructureMap } from "./chem/structureMaps";
@@ -41,6 +42,7 @@ import { besideOn, renumbered, type NamedBeside } from "./utils/renumbered";
 import type { Numbers } from "../../../utils/renumbered";
 import { etaHeld } from "./chem/eta";
 import { wedgesHeld } from "./chem/drawing";
+import { bondWordsHeld } from "./chem/bondWord";
 import { heldBesideKept, heldMoved, heldSaying, heldWaysKept, inLineSettled, openWhereInLine, saySame } from "./chem/heldGroup";
 import { labelsOutward } from "./chem/labelOutward";
 import { pickedSidesTurned } from "./chem/pickedSides";
@@ -55,7 +57,7 @@ import { circlesOf, ringsRenumbered, ringThere } from "./utils/rings";
 import { freshRecordsId, freshStackId, settledRecords, unmarked } from "./utils/stacks";
 import { byItself, movedAsOne, separated, superposedAnew, superposedOn, superpositionsSettled, toldApartBy } from "./utils/superposition3d";
 import type { Superposition } from "../../../lib/chem/superpose";
-import { inArrowReach, wordsSet, type WordsMark } from "../../../lib/chem/captions";
+import { arrowsWithWords, inArrowReach, wordsSet, type WordsMark } from "../../../lib/chem/captions";
 import { labelSetOf } from "../../../lib/chem/layout2d";
 import { isBox, moved as shapeMoved } from "../../../lib/chem/shapes";
 import { GAP_MOST, sameBranch, type Cycle, type CycleBranch } from "../../../lib/chem/cycle";
@@ -371,8 +373,9 @@ export function withRecordsSettled(doc: WorkspaceDocument, before?: WorkspaceDoc
   if (before && doc.model === before.model) return doc;
   // (a haptic bond held to its ring, its star at the ring's centre: chem/eta;
   // and each wedge held narrow at the atom it was: chem/drawing)
-  // (and which bond is in front where two cross kept whole: chem/crossings)
-  const model = crossingsHeld(wedgesHeld(etaHeld(settledRecords(doc.model, before?.model), before?.model), before?.model), before?.model);
+  // (and which bond is in front where two cross kept whole: chem/crossings;
+  // and what a file said of a bond let go with the bond it was: chem/bondWord)
+  const model = bondWordsHeld(crossingsHeld(wedgesHeld(etaHeld(settledRecords(doc.model, before?.model), before?.model), before?.model), before?.model), before?.model);
   return model === doc.model ? doc : { ...doc, model };
 }
 
@@ -1425,6 +1428,8 @@ export function updateBond(
     for (const key of ["query", "hydrogen", "coordination"] as const) {
       if (!(key in patch)) delete merged[key];
     }
+    // (and that it was a quadruple bond, with its order: made a triple again, it is one)
+    if ("order" in patch && !patch.quadruple) delete merged.quadruple;
     if (merged.order !== 2 && merged.stereo === "either") merged.stereo = "none";
     // (a wedge, hashes or a wavy line say something of a single bond's end
     // alone: a double or triple bond made one, or given one, carries none -
@@ -2307,7 +2312,7 @@ function mapsSettled(next: WorkspaceDocument, before: WorkspaceDocument): Worksp
   // (a side's molecule in 3D made again or given other conformers: each of its frames numbered onto the map's own geometry,
   //  chem/structureMaps - a page map's and an arrow's alike)
   const remade = next.molecules3d !== before.molecules3d && molecules3dTurned(maps, next, before);
-  const turned = (m: PageMap) => mapStanding({ atomMap: m.map, kind: m.kind, heads: m.heads }, next.model) !== mapStanding({ atomMap: m.map, kind: m.kind, heads: m.heads }, before.model);
+  const turned = (m: PageMap) => mapStanding({ ...m, atomMap: m.map }, next.model) !== mapStanding({ ...m, atomMap: m.map }, before.model);
   if (remade || (next.model !== before.model && maps.some(turned))) return { ...next, ...mapsWritten(next, maps) };
   if (maps.length < 2 || (next.model === before.model && next.arrows === before.arrows)) return next;
   // (a scheme whose order the page's reading order decides, its maps moved into another: numbered again, chem/schemeNumbers - it alone,
@@ -2324,7 +2329,7 @@ const keyRead = (key: MapKey) => ("arrow" in key ? `arrow ${key.arrow}` : `map $
 
 /** The page's schemes as their maps are walked (chem/schemeNumbers), each in words - which maps, in which order; of those `among`, where given - with its maps. */
 function schemesRead(doc: WorkspaceDocument, among?: ReadonlySet<string>): Map<string, string[]> {
-  const standing = pageMaps(doc).filter((m) => mapShows(mapStanding({ atomMap: m.map, kind: m.kind, heads: m.heads }, doc.model)));
+  const standing = pageMaps(doc).filter((m) => mapShows(mapStanding({ ...m, atomMap: m.map }, doc.model)));
   const walks = schemeWalks(standing).map((walk) => walk.map((k) => keyRead(standing[k].key)).filter((key) => !among || among.has(key)));
   return new Map(walks.map((keys) => [keys.join(", "), keys]));
 }
@@ -2415,15 +2420,89 @@ export function updateArrow(
   doc: WorkspaceDocument,
   id: number,
   patch: Partial<Arrow>,
+  /** Which of its heads each of its words goes by, by id (null, the shaft's): as they were by where they stood when it was taken hold of - else by where they stand (lib/chem/arrowBranches `wordsHead`). */
+  wordsBy?: ReadonlyMap<number, number | null>,
 ): WorkspaceDocument {
   const index = doc.arrows.findIndex((a) => a.id === id);
   if (index < 0) return doc;
   const next = doc.arrows.slice();
   const was = next[index];
   next[index] = { ...was, ...patch };
+  // (with several heads, the words by each of its lines go where the middle of that line goes: those by the others stay)
+  if (headsOf(was) > 1 && headsOf(was) === headsOf(next[index])) return withWordsByHeads({ ...doc, arrows: next }, was, next[index], wordsBy);
   // (the words over it, or under it, go where its middle goes - or, where it turns or turned, its line)
   if (was.corners?.length || next[index].corners?.length) return withWordsAlong({ ...doc, arrows: next }, [[was, next[index]]]);
   return withCaptionsBy({ ...doc, arrows: next }, new Map([[id, { x: next[index].x - was.x, y: next[index].y - was.y }]]));
+}
+
+/** `doc` with the words by an arrow with several heads, changed from `was` to `now`, each going where the middle of the line it is by goes (`wordsBy`, else the nearest to it). */
+function withWordsByHeads(doc: WorkspaceDocument, was: Arrow, now: Arrow, wordsBy?: ReadonlyMap<number, number | null>): WorkspaceDocument {
+  const middles = (a: Arrow) => new Map(headLines(a).map(({ head, line }) => [head, line]));
+  const [from, to] = [middles(was), middles(now)];
+  let changed = false;
+  const captions = (doc.captions ?? []).map((c) => {
+    if (c.arrow !== now.id) return c;
+    const head = wordsBy?.has(c.id) ? wordsBy.get(c.id)! : wordsHead(was, c);
+    const [p, q] = [from.get(head), to.get(head)];
+    if (!p || !q || (p.x === q.x && p.y === q.y)) return c;
+    changed = true;
+    return { ...c, x: c.x + q.x - p.x, y: c.y + q.y - p.y };
+  });
+  return changed ? { ...doc, captions } : doc;
+}
+
+/**
+ * `doc` with one more head on the arrow `id`, on a branch of its line (lib/chem/arrowBranches `headAdded`), on the side with room for
+ * it: a reaction's arrow with a head at its point (`branchable`), as it is drawn with its words. A structure of no reaction yet may
+ * stand past where it goes: what it is for. Nothing else moves, its words neither.
+ */
+export function addArrowHead(doc: WorkspaceDocument, id: number): WorkspaceDocument {
+  const made = doc.arrows.find((a) => a.id === id);
+  if (!made || !branchable(made) || headsOf(made) >= HEADS_MOST) return doc;
+  const opts = editorLayoutOptions(styleOf(doc.style));
+  const set = labelSetOf(opts);
+  const [drawn] = arrowsWithWords([made], doc.captions ?? [], opts.fontPx, set, opts.pointPx);
+  const words = (doc.captions ?? []).flatMap((c) => {
+    const { halfW, halfH } = wordsSet(c, opts, set);
+    return [-1, 0, 1].flatMap((i) => [-1, 1].map((j) => ({ x: c.x + i * halfW, y: c.y + j * halfH })));
+  });
+  const { atoms } = doc.model;
+  const lines = doc.arrows.filter((a) => a.id !== id).flatMap((a) => [arrowLines(a).line, ...arrowLines(a).branches]);
+  const others = [...words, ...lines.flatMap((l) => [0, 0.25, 0.5, 0.75, 1].map((s) => pointAlong(l, s * pathLength(l)).at))];
+  // (what stands at an arrow's tail or past a head of it: this one's, or another's)
+  const sides = doc.arrows.filter(betweenStructures).map((a) => headSides(doc.model, a, doc.pluses, NOMINAL_BOND_LENGTH));
+  const ofReactions = new Set(sides.flatMap((s) => [...s.reactants, ...s.heads.flatMap((h) => h.products)]).flat());
+  return withArrowLaid(doc, id, headAdded(made, headRoom(drawn, [...atoms, ...others], [...atoms.filter((a) => ofReactions.has(a.id)), ...others], NOMINAL_BOND_LENGTH)));
+}
+
+/** The most heads an arrow is given. */
+export const HEADS_MOST = 12;
+
+/**
+ * `doc` with one head of the arrow `id` taken away (lib/chem/arrowBranches `headRemoved`: 0, the one at its own point; k, branch k's) and
+ * all else of it where it is; `doc` itself where it has no other. Its words stay where they stand: over it still, where another of its
+ * lines is within their reach, else over none.
+ */
+export function removeArrowHead(doc: WorkspaceDocument, id: number, head: number): WorkspaceDocument {
+  const made = doc.arrows.find((a) => a.id === id);
+  if (!made || headsOf(made) < 2 || head < 0 || head >= headsOf(made)) return doc;
+  const words = new Map((doc.captions ?? []).filter((c) => c.arrow === id).map((c) => [c.id, id]));
+  return withWordsOverIfNear(withArrowLaid(doc, id, headRemoved(made, head)), words);
+}
+
+/** `doc` with the arrow `id` lying as `place` says, and nothing else moved: what a map made of it shows on the drawing taken off or put back, where it comes to have several heads, or one. */
+function withArrowLaid(doc: WorkspaceDocument, id: number, place: Parameters<typeof laid>[1]): WorkspaceDocument {
+  const arrows = doc.arrows.map((a) => (a.id === id ? laid(a, place) : a));
+  return withMapsMeant({ ...doc, arrows }, doc.arrows);
+}
+
+/** `doc`, its arrows changed from `was`, each in its place: of an arrow with a map that came to mean no reaction to map, or came to mean one again, what its map shows on the drawing taken off, or put back. */
+function withMapsMeant(doc: WorkspaceDocument, was: readonly Arrow[]): WorkspaceDocument {
+  let out = doc;
+  doc.arrows.forEach((next, i) => {
+    if (next.atomMap && (reactionMeant(next) === true) !== (reactionMeant(was[i]) === true)) out = setAtomMap(out, next.id, next.atomMap);
+  });
+  return out;
 }
 
 /**
@@ -2496,7 +2575,9 @@ function withWordsAlong(doc: WorkspaceDocument, changed: readonly (readonly [Arr
  * `doc` with the arrows `ids` given what `patch` says - a kind, heads, an
  * equilibrium's full heads and which of its lines is the longer, dashes, a
  * weight, corners, a colour - each set as it says, or (null, "even",
- * "regular", 1 head, false) taken away.
+ * "regular", 1 head, false) taken away. An arrow with several heads by
+ * branches keeps its kind and its heads: no other kind has branches.
+ * Straightened, its branches run straight too.
  */
 export function setArrowForm(doc: WorkspaceDocument, ids: readonly number[], patch: ArrowFormPatch): WorkspaceDocument {
   const want = new Set(ids);
@@ -2508,26 +2589,28 @@ export function setArrowForm(doc: WorkspaceDocument, ids: readonly number[], pat
       if (v === undefined) delete next[k];
       else next[k] = v;
     };
-    if (patch.kind !== undefined) put("kind", patch.kind ?? undefined);
-    if (patch.heads !== undefined) put("heads", patch.heads === 2 ? 2 : undefined);
+    const branched = headsOf(a) > 1;
+    if (patch.kind !== undefined && !branched) put("kind", patch.kind ?? undefined);
+    if (patch.heads !== undefined && !branched) put("heads", patch.heads === 2 ? 2 : undefined);
     if (patch.full !== undefined) put("full", patch.full ? true : undefined);
     if (patch.longer !== undefined) put("longer", patch.longer === "even" ? undefined : patch.longer);
     if (patch.dash !== undefined) put("dash", patch.dash ? true : undefined);
     if (patch.weight !== undefined) put("weight", patch.weight === "regular" ? undefined : patch.weight);
-    if (patch.corners !== undefined) put("corners", patch.corners?.length ? patch.corners : undefined);
+    if (patch.corners === null && branched) {
+      const { corners, branches } = straightened(a);
+      put("corners", corners);
+      put("branches", branches);
+    } else if (patch.corners !== undefined) put("corners", patch.corners?.length ? patch.corners : undefined);
     if (patch.color !== undefined) put("color", patch.color ?? undefined);
     changed ||= JSON.stringify(next) !== JSON.stringify(a);
     return next;
   });
   if (!changed) return doc;
   // (straightened, or given corners: the words by it go with its line)
-  const bent = arrows.flatMap((next, i) => (JSON.stringify(next.corners) !== JSON.stringify(doc.arrows[i].corners) ? [[doc.arrows[i], next] as const] : []));
-  let out = withWordsAlong({ ...doc, arrows }, bent);
-  // (an arrow with a map that came to mean no reaction, or came to mean one again: what its map shows on the drawing taken off, or put back)
-  arrows.forEach((next, i) => {
-    if (next.atomMap && (reactionMeant(next) === true) !== (reactionMeant(doc.arrows[i]) === true)) out = setAtomMap(out, next.id, next.atomMap);
-  });
-  return out;
+  const bent = arrows.flatMap((next, i) => (JSON.stringify([next.corners, next.branches]) !== JSON.stringify([doc.arrows[i].corners, doc.arrows[i].branches]) ? [[doc.arrows[i], next] as const] : []));
+  let out = withWordsAlong({ ...doc, arrows }, bent.filter(([was]) => headsOf(was) === 1));
+  for (const [was, now] of bent) if (headsOf(was) > 1) out = withWordsByHeads(out, was, now);
+  return withMapsMeant(out, doc.arrows);
 }
 
 /** `doc` with the arrow setting `look` for itself, in place of what it set. */
@@ -2584,8 +2667,8 @@ export type MarkPlaces = {
   /** A page of a PDF spread moved alone, selected (docs/PDF.md, *Pages placed one by one*): where its middle now is, in a place of its own. */
   pdfPages?: { id: number; page: number; x: number; y: number }[];
   texts?: { id: number; x: number; y: number }[];
-  /** Arrows moved with the rest: where each one's middle now is - and, carried round or turned over with it, which way it points and its corners. */
-  arrows?: { id: number; x: number; y: number; angle?: number; corners?: readonly { along: number; across: number }[] }[];
+  /** Arrows moved with the rest: where each one's middle now is - and, carried round or turned over with it, which way it points, its corners and its branches. */
+  arrows?: ({ id: number; x: number; y: number; angle?: number } & Pick<ArrowForm, "corners" | "branches">)[];
   pluses?: { id: number; x: number; y: number }[];
   captions?: { id: number; x: number; y: number }[];
   /** Molecules in 3D moved with the rest: where each now stands. */
@@ -2719,7 +2802,7 @@ export function placeMarks(doc: WorkspaceDocument, places?: MarkPlaces): Workspa
     ...doc,
     arrows: doc.arrows.map((a) => {
       const p = arrowAt.get(a.id);
-      return p ? { ...a, x: p.x, y: p.y, ...(p.angle != null ? { angle: p.angle } : {}), ...(p.corners ? { corners: p.corners.map((c) => ({ ...c })) } : {}) } : a;
+      return p ? { ...a, x: p.x, y: p.y, ...(p.angle != null ? { angle: p.angle } : {}), ...(p.corners ? { corners: p.corners.map((c) => ({ ...c })) } : {}), ...(p.branches ? { branches: p.branches } : {}) } : a;
     }),
     pluses: (doc.pluses ?? []).map((p) => at(p, plusAt)),
     ...(doc.captions ? { captions: doc.captions.map((c) => at(c, captionAt)) } : {}),
@@ -2741,7 +2824,7 @@ function withWordsOverIfNear(doc: WorkspaceDocument, left: ReadonlyMap<number, n
     if (!left.has(c.id)) return c;
     const a = arrows.get(left.get(c.id)!);
     const r = a ? wordsSet(c, opts, set) : null;
-    const over = a && r && inArrowReach(c, { w: r.halfW, h: r.halfH }, wordsLine(a), opts.fontPx) ? a.id : undefined;
+    const over = a && r && wordsLines(a).some((l) => inArrowReach(c, { w: r.halfW, h: r.halfH }, l, opts.fontPx)) ? a.id : undefined;
     if (over === c.arrow) return c;
     changed = true;
     const { arrow: _arrow, ...rest } = c;

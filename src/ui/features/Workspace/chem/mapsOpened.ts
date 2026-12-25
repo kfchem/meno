@@ -10,6 +10,7 @@
  */
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { plainHydrogenAtoms } from "../../../../lib/chem/perception/fold";
+import { orderSaid } from "../../../../lib/chem/perception/graph";
 import { arrowEnds, reactionRoles } from "../../../../lib/chem/reactionScheme";
 import type { Arrow, ArrowAtomMap, Drawn, Model } from "../store/types";
 import { atomSaid, mapRelinked, pageIndex, renumbered, signatureOf, signatureRead } from "../utils/drawnLink";
@@ -51,9 +52,9 @@ function piecesOf(map: ArrowAtomMap): Piece[] {
   const sides = [map.reactant, map.product];
   const read = signatureRead(map.drawnAs) ?? {
     atoms: new Map(sides.flatMap((side) => side.atoms.flatMap((a, i) => (side.drawnFrom[i] == null ? [] : [[side.drawnFrom[i], atomSaid(a)] as const])))),
-    bonds: sides.flatMap((side) => side.bonds.flatMap((b) => (side.drawnFrom[b.a1] == null || side.drawnFrom[b.a2] == null ? [] : [{ a: side.drawnFrom[b.a1]!, b: side.drawnFrom[b.a2]!, said: String(b.order), binds: [] }]))),
+    bonds: sides.flatMap((side) => side.bonds.flatMap((b) => (side.drawnFrom[b.a1] == null || side.drawnFrom[b.a2] == null ? [] : [{ a: side.drawnFrom[b.a1]!, b: side.drawnFrom[b.a2]!, said: orderSaid(b), binds: [] }]))),
   };
-  const folded = plainAmong([...read.atoms].map(([id, said]) => ({ id, ...saidRead(said) })), read.bonds.map(({ a, b, said, binds }) => ({ a, b, order: Number(said), endpoints: binds })));
+  const folded = plainAmong([...read.atoms].map(([id, said]) => ({ id, ...saidRead(said) })), read.bonds.map(({ a, b, said, binds }) => ({ a, b, order: Number.parseInt(said, 10), endpoints: binds })));
   const near = new Map<number, Set<number>>();
   const join = (p: number, q: number) => near.set(p, (near.get(p) ?? new Set()).add(q));
   for (const { a, b, binds } of read.bonds) for (const p of [a, b]) for (const q of [a, b, ...binds]) if (p !== q) for (const [x, y] of [[p, q], [q, p]]) join(x, y);
@@ -141,7 +142,7 @@ function pairedNow(piece: Piece, n: Shown, ids: readonly number[], model: Model)
   const has = new Set(ids);
   const text = (a: number, b: number, order: string, binds: readonly number[]) => `${Math.min(a, b)}-${Math.max(a, b)}:${order}:${[...binds].sort((p, q) => p - q).join(" ")}`;
   const bonds = piece.bonds.map((b) => text(to.get(b.a)!, to.get(b.b)!, b.said, b.binds.map((id) => to.get(id) ?? -1))).sort();
-  const drawn = ids.flatMap((id) => (bondsOf.get(id) ?? []).flatMap((b) => (b.a === id && has.has(b.b) && !b.hydrogen ? [text(b.a, b.b, String(b.order), b.endpoints ?? [])] : []))).sort();
+  const drawn = ids.flatMap((id) => (bondsOf.get(id) ?? []).flatMap((b) => (b.a === id && has.has(b.b) && !b.hydrogen ? [text(b.a, b.b, orderSaid(b), b.endpoints ?? [])] : []))).sort();
   if (bonds.join() !== drawn.join()) return null;
   for (const { id, on } of piece.hydrogens) {
     const found = (bondsOf.get(to.get(on)!) ?? []).map((b) => (b.a === to.get(on) ? b.b : b.a)).find((h) => plainIn(model).has(h) && ![...to.values()].includes(h));
@@ -829,7 +830,7 @@ function drawingOf(one: Piece | Placed, model: Model): string {
   const { byId, bondsOf } = pageIndex(model);
   const atoms = "atoms" in one ? asDrawn(one) : inOrder(one.ids, model).map((id) => ({ id, said: atomSaid(byId.get(id)!) }));
   const at = new Map(atoms.map(({ id }, i) => [id, i]));
-  const bonds = "atoms" in one ? one.bonds : one.ids.flatMap((id) => (bondsOf.get(id) ?? []).flatMap((b) => (b.a === id && at.has(b.b) && !b.hydrogen ? [{ a: b.a, b: b.b, said: String(b.order), binds: b.endpoints ?? [] }] : [])));
+  const bonds = "atoms" in one ? one.bonds : one.ids.flatMap((id) => (bondsOf.get(id) ?? []).flatMap((b) => (b.a === id && at.has(b.b) && !b.hydrogen ? [{ a: b.a, b: b.b, said: orderSaid(b), binds: b.endpoints ?? [] }] : [])));
   const [x, y] = [(b: { a: number; b: number }) => Math.min(at.get(b.a)!, at.get(b.b)!), (b: { a: number; b: number }) => Math.max(at.get(b.a)!, at.get(b.b)!)];
   const text = [...atoms.map((a) => a.said), "", ...bonds.map((b) => `${x(b)}-${y(b)}:${b.said}:${b.binds.map((id) => at.get(id) ?? -1).sort((p, q) => p - q).join(" ")}`).sort()].join("\n");
   drawings.set(one, text);

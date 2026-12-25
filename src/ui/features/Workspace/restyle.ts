@@ -11,6 +11,7 @@
  * so prints as before.
  */
 import { inPoints, styleOf, type StyleChoice } from "../../../lib/chem/style";
+import { acrossBy } from "../../../lib/chem/arrowBranches";
 import { POINT, pointFor, pointOf } from "../../../lib/pdf/layout";
 import type { WorkspaceDocument } from "./document";
 import type { Model, PictureItem, WorkflowSet } from "./store/types";
@@ -58,7 +59,7 @@ export function restyled<T extends Restylable>(parts: T, k: number, about: Pt = 
       x: x(a.x),
       y: y(a.y),
       length: a.length * k,
-      ...(a.corners ? { corners: a.corners.map((c) => ({ ...c, across: c.across * k })) } : {}),
+      ...acrossBy(a, k),
     }));
   if (parts.pluses) out.pluses = parts.pluses.map((p) => ({ ...p, x: x(p.x), y: y(p.y) }));
   if (parts.captions) out.captions = parts.captions.map((c) => ({ ...c, x: x(c.x), y: y(c.y), ...(c.width != null ? { width: c.width * k } : {}) }));

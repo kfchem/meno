@@ -21,9 +21,11 @@ import type { Bond, Model } from "../store/types";
 import { cleanUp, hydrogensReferredTo } from "./cleanUp";
 import { nextFree, stereoOf } from "./engineLayout";
 import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { DoesNotFold } from "./toShape";
 import { chairsOn } from "../projections/onRings";
 import { drawnFlatOn } from "../projections/flatBeside";
 import { ringsOf } from "../utils/rings";
+import { measured } from "../../../../testing/timeouts";
 
 vi.mock("../../../../lib/roles/worker", () => ({
   chemWorker: async () => ({
@@ -190,7 +192,7 @@ describe("an H the page refers to stays drawn", () => {
     expect([...hydrogensReferredTo([electrons({ atom: 5, h: true }, { atom: 1 }), link(1, 5)], m)]).toEqual([]);
   });
 
-  it("a centre whose own rules draw no H - a steroid's C17, its OH wedged: every choice of every option keeps the H an arrow points to", async () => {
+  it("a centre whose own rules draw no H - a steroid's C17, its OH wedged: every choice of every option keeps the H an arrow points to, or leaves the drawing as it is, saying so", async () => {
     const T = await placed(smilesOf("Testosterone"));
     const { o, c17 } = c17Of(T);
     const before = withH(T, c17, 900);
@@ -200,10 +202,22 @@ describe("an H the page refers to stays drawn", () => {
       row.choices.map((c) => ({ ...CLEAN_UP_DEFAULTS, [row.field]: "bond" in c && c.bond ? { bond: ring.id, lies: c.value } : c.value }) as CleanUpOptions),
     );
     expect(asks.length).toBeGreaterThanOrEqual(13);
+    const left: unknown[] = [];
     for (const options of asks) {
       const { doc, store } = canvas(before, [link(900, o)]);
-      await cleanUp(store, null, options);
+      const said = await cleanUp(store, null, options).then(
+        () => null,
+        (e: Error) => e.message,
+      );
       const after = doc.getState().model;
+      // (a shape the steroid does not come nearer to is refused, and nothing moves)
+      if (said != null) {
+        expect(said, JSON.stringify(options)).toBe(`${new DoesNotFold().message}.`);
+        expect(after, JSON.stringify(options)).toEqual(before);
+        expect(doc.getState().relations, JSON.stringify(options)).toEqual([link(900, o)]);
+        left.push(options.shape);
+        continue;
+      }
       const s = standing(after, 900, c17);
       expect(s, JSON.stringify(options)).toMatchObject({ bonded: true, wedged: false });
       // (measured under every choice: a bond long, its nearest atom and nearest bond each 0.908 of a bond off)
@@ -213,7 +227,9 @@ describe("an H the page refers to stays drawn", () => {
       expect(doc.getState().relations, JSON.stringify(options)).toHaveLength(1);
       expect(compared(stereoOf(before), stereoOf(after)), JSON.stringify(options)).toEqual([]);
     }
-  });
+    // (its four rings are neither folded nor turned to be as wide as high: every other choice draws it)
+    expect(left).toEqual(["square"]);
+  }, measured(1000));
 
   it("a bridgehead of a bicycle drawn in perspective: its H an arrow points to drawn there again", async () => {
     const C = await placed(smilesOf("Cocaine"));

@@ -34,7 +34,9 @@ import type { Arrow, Caption, EditorState, Model, Molecule3D, Turn3D } from "../
 import { placesOf, valueOf } from "../utils/edit3d";
 import { kindOf } from "../utils/measure3d";
 import { stylesOf } from "../../../../lib/chem/captions";
+import { bondingPairs, isQuadruple } from "../../../../lib/chem/perception/graph";
 import { arrowEnds, betweenStructures } from "../../../../lib/chem/reactionScheme";
+import { arrowLines, headsInOrder, wordsHead } from "../../../../lib/chem/arrowBranches";
 import type { ArrowKind, ArrowLonger } from "../../../../lib/chem/reactionArrow";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { readRef } from "../../../../lib/chem/reference";
@@ -46,7 +48,7 @@ import { inputsFor, setName } from "../workflow/doers";
 import { stepBox } from "../utils/frameAlone";
 import { degrees, narrowEnd, undrawnHydrogens } from "../chem/drawing";
 import { drawnWritten } from "../chem/drawnSmiles";
-import { reactionOf } from "../chem/atomMap";
+import { reactionsRead } from "../chem/atomMap";
 import { cipAnswersOf, cipJobsOf, cipMarksFrom, cipSaid } from "../chem/cipMarks";
 import { labelTextOf } from "../utils/labelTyping";
 import { indexGoing, indexWhole, numbersRead } from "../utils/compoundIndex";
@@ -138,6 +140,7 @@ function drawnAs(b: Model["bonds"][number]): string | null {
   if (b.dative) return `arrow from ${refText({ atom: b.a })}`;
   if (b.hydrogen) return "hydrogen bond";
   if (b.coordination) return "coordination";
+  if (isQuadruple(b)) return "quadruple bond";
   if (b.stereo === "up") return "wedge";
   if (b.stereo === "down") return "hashed wedge";
   if (b.stereo === "wavy") return "wavy";
@@ -211,7 +214,8 @@ export function structureRead(d: WorkspaceDocument, id: number, ids: readonly nu
       return {
         ref: refText({ bond: b.id }),
         atoms: [atom(b.a), atom(b.b)],
-        order: b.order,
+        // (a quadruple bond's four pairs, as it reads outside: inside it is a bond of order 3 that is said to be one)
+        order: bondingPairs(b),
         ...(way ? { drawn: way } : {}),
         ...(wedged ? { narrow: atom(narrowEnd(b, degree)) } : {}),
         ...(said === "E" || said === "Z" ? { ez: said } : said ? { axis: said } : {}),
@@ -403,25 +407,51 @@ function wordsRead(s: InScope, c: Caption) {
  * A reaction arrow in full: its kind, heads, lengths, line and colour where not as first drawn; where its tail and its point lie; its words, by
  * name; and the structures in scope that lie at its tail and past its point, as Meno reads them from where things lie now, those its
  * menu's *Atom map* takes (chem/atomMap `reactionOf`), with those it leaves out as the drawing does not say whose they are - none for a
- * dipole arrow, which stands by a molecule - nothing kept on the arrow.
+ * dipole arrow, which stands by a molecule - nothing kept on the arrow. One with several heads,
+ * by branches: for each head, in the order they lie, its point, its words and those of its own reaction (chem/atomMap `reactionsRead`).
  */
 function arrowRead(d: WorkspaceDocument, s: InScope, id: number) {
   const a = d.arrows.find((x) => x.id === id)!;
   const { from, to } = arrowEnds(a);
-  const sides = betweenStructures(a) ? reactionOf(d.model, a, d.pluses, d.arrows) : { reactants: [], products: [], left: [], either: [] };
+  const each = betweenStructures(a) ? reactionsRead(d.model, a, d.pluses, d.arrows) : [];
   const named = (side: number[][]) => [...new Set(side.flatMap((ids) => ids.flatMap((at) => structureHolding(s, at) ?? [])))].map((n) => seenId("structure", n));
+  // (no arrow's, the drawing not saying whose: said, so that it is not taken for one that is not there; and the next arrow's, before whose
+  //  tail they stand, this one's product perhaps)
+  const unsaid = (of: typeof each) => {
+    const [left, either] = [of.flatMap((r) => r.left), of.flatMap((r) => r.either)];
+    return { ...(left.length ? { thisArrowsOrAnothers: named(left) } : {}), ...(either.length ? { nextArrowsPerhapsMadeHere: named(either) } : {}) };
+  };
+  const { line, branches } = arrowLines(a);
+  const points = [line, ...branches].map((l) => l[l.length - 1]);
+  const words = (d.captions ?? []).filter((c) => c.arrow === id);
+  const wordsRead = (by: typeof words) => by.map((c) => ({ ref: refText({ thing: "caption", id: c.id }), text: c.text }));
+  if (points.length > 1)
+    return {
+      ref: refText({ thing: "arrow", id }),
+      ...arrowFormSaid(a),
+      tail: { x: placed(from.x), y: placed(from.y) },
+      words: wordsRead(words.filter((c) => wordsHead(a, c) == null)),
+      atTail: named(each.flatMap((r) => r.reactants)),
+      branches: headsInOrder(a, NOMINAL_BOND_LENGTH / 2).map((head) => {
+        const its = each.filter((r) => r.head === head);
+        return {
+          point: { x: placed(points[head].x), y: placed(points[head].y) },
+          words: wordsRead(words.filter((c) => wordsHead(a, c) === head)),
+          pastPoint: named(its.flatMap((r) => r.products)),
+          ...unsaid(its),
+        };
+      }),
+      meaning: "Several heads: each a reaction of its own, from what is at the tail to what is past that head",
+    };
   return {
     ref: refText({ thing: "arrow", id }),
     ...arrowFormSaid(a),
     tail: { x: placed(from.x), y: placed(from.y) },
     point: { x: placed(to.x), y: placed(to.y) },
-    words: (d.captions ?? []).filter((c) => c.arrow === id).map((c) => ({ ref: refText({ thing: "caption", id: c.id }), text: c.text })),
-    atTail: named(sides.reactants),
-    pastPoint: named(sides.products),
-    // (no arrow's, the drawing not saying whose: said, so that it is not taken for one that is not there)
-    ...(sides.left.length ? { thisArrowsOrAnothers: named(sides.left) } : {}),
-    // (the next arrow's, before whose tail they stand; this one's product perhaps)
-    ...(sides.either.length ? { nextArrowsPerhapsMadeHere: named(sides.either) } : {}),
+    words: wordsRead(words),
+    atTail: named(each.flatMap((r) => r.reactants)),
+    pastPoint: named(each.flatMap((r) => r.products)),
+    ...unsaid(each),
   };
 }
 

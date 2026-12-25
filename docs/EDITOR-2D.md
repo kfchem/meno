@@ -618,7 +618,8 @@ and 3 set its kind, and a key pressed again goes on round:
   moves the second line to the next side as a double-click does - its own
   side, the middle, the other side, and its own again, three presses round,
   each one undo step (`doubleClickPatch`, shared with the double-click).
-- **3** makes it triple.
+- **3** makes it triple - a quadruple bond too, as 1 and 2 make it single and
+  double. No key makes a bond quadruple: its menu does.
 
 A key changes the one bond under the pointer and no other, selected or not,
 whatever is selected (the maintainer, 2026-11-14): the bond keys follow the
@@ -672,7 +673,7 @@ which looks like no other part of Meno and was not shown in every view).
 | Right-clicked | Icons | Listed |
 |---|---|---|
 | An atom | charge one up, one down, clean up the part selected (2 or more atoms of one structure), an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, colour; Delete | edit label, label side (one row: automatic, left, right, and above and below where the label has hydrogens; where the label has something to place), chain from here (where it can take a bond), unpaired electron (or none), expand an abbreviation, as typed (where it was read as something else), R/S shown or hidden (a stereocentre) |
-| A bond | its kind - single, double, triple, wedge, hashed wedge - and "more" (a second row, eased in, its icons as large as the first row's: wavy, bold, bold dashed, dashed, dative; shown at once where the bond is one of those), colour; Delete | an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, crossing - in front, behind or no gap (one row; two bonds crossing), E/Z shown or hidden, a chair fused on it (a chair's bond) |
+| A bond | its kind - single, double, triple, wedge, hashed wedge - and "more" (a second row, eased in, its icons as large as the first row's: quadruple, wavy, bold, bold dashed, dashed, dative; shown at once where the bond is one of those), colour; Delete | an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, crossing - in front, behind or no gap (one row; two bonds crossing), E/Z shown or hidden, a chair fused on it (a chair's bond) |
 | Whole structures selected, on one of them or the page beside them (*What a right-click gives*, below) | paste (on the page), clean up, 3D, colour, cut, copy; Delete | clean up with options (where an option can change something), add text (one structure), magnification, R/S, read as Fischer projection, flip chair or draw flat, make one structure, separate, atom maps, the figure it was read from, lay out as a grid or stack again (each where it applies; those about one structure only on one); then copy as SMILES, export, render, line up (one row; two or more things), turn over left to right and top to bottom, slide around this (these), print frame around this (these), box around this (these), use as input, save as abbreviation, save as template |
 | Atoms and bonds selected, part of a structure, and one of them right-clicked (or inside a ring they hold whole) | charge one up, one down (its atoms), the bonds' kind and "more", clean up this part, colour; Delete | unpaired electron (or none), magnification (one row); draw as chair, flip chair, draw flat - on the rings they hold whole |
 | An electron-pushing arrow | full head, fishhook (the one it has marked), colour; Delete | from: the charge or a lone pair (one row; from an atom with a negative charge and a lone pair), lone pair (where it leaves a lone pair: only an atom that has one, never an ammonium's N, a borohydride's B or a metal), bend as Meno does (where it was bent by hand) |
@@ -695,7 +696,7 @@ which looks like no other part of Meno and was not shown in every view).
 | A conversation's tab or frame line - "This conversation" | read (in the column, as a double-click on its tab or its card does); Delete (not while it talks) | |
 | Conversations selected by their cards, with the rest - "1 conversation" in the selection's count | Delete selection takes them with the rest, but not one whose turn is running, which stays selected; cut, copy, copy-drag and paste never carry a conversation | |
 | A step | run and run from here (or stop, while it runs), options; Delete | show log, show files, save as procedure |
-| An arrow | colour, cut, copy; Delete | kind - reaction arrow, equilibrium, retrosynthetic, no reaction or dipole; heads - at the end or at both ends (an equilibrium: half or full; a retrosynthetic or a dipole: none, and no row); lengths, an equilibrium's alone - even, forward longer or backward longer; line - thin, regular or thick (each one row); dashed line; straighten (where it turns); atom map (a reaction drawn on either side of it: made; then show or hide it, other map, export reaction in 3D - or said incomplete); number compounds (a scheme's compounds by it, from the number typed in the field it opens); line up (several; one row); arrow style |
+| An arrow | colour, cut, copy; Delete | remove this head (one with several, pointed at on the line to one of them); add a head (a reaction arrow with its head at the end); kind - reaction arrow, equilibrium, retrosynthetic, no reaction or dipole; heads - at the end or at both ends (an equilibrium: half or full; a retrosynthetic or a dipole: none, and no row; an arrow with several heads: neither row); lengths, an equilibrium's alone - even, forward longer or backward longer; line - thin, regular or thick (each one row); dashed line; straighten (where it turns); atom map (a reaction drawn on either side of it: made; then show or hide it, other map, export reaction in 3D - or said incomplete); number compounds (a scheme's compounds by it, from the number typed in the field it opens); line up (several; one row); arrow style |
 | A catalytic cycle | colour, cut, copy; Delete | an arrow coming in or going out where it was right-clicked, remove the arrow there (on one), line up (several; one row), turn clockwise or anticlockwise, arrows - how far they stop short of what is on it: close, a little apart, apart or well apart (one row), reset this arrow's gap (on one set by hand), reset all arrow gaps (where any is) |
 | A measurement | Delete | set its distance, angle or torsion angle |
 | A "+" | cut, copy; Delete | line up (several; one row) |
@@ -1593,10 +1594,7 @@ read as a structure by one reader wherever it is typed (`chem/resolve`):
 here as a whole molecule, in Enumerate's lists and Substituents' groups
 as a group (docs/WORKFLOWS-FOUNDATION.md, *Enumerate*); a label typed on
 an atom by the same label reader, kept a label. A quadruple bond ("$")
-is refused where Meno reads the SMILES itself - a group typed with its
-"*" - in words: "a quadruple bond, which Meno does not draw"
-(lib/chem/smiles); Meno has no bond of that order, and never reads it
-as another. Drawn once however fast Enter is pressed
+is drawn, whichever two atoms it joins (*A quadruple bond*, below). Drawn once however fast Enter is pressed
 again, and not at all should Quick Add be closed while it is read -
 Escape, a press elsewhere, another opened (`putDownSmiles`) - but a
 compound found by a name looked up, which comes all the same, unless by
@@ -2585,11 +2583,47 @@ Both go together, because both touch every layer.
 - **A bold bond's free end** is square, its corners rounded as a line's end
   is when ends are round - not a half circle (the maintainer, 2026-10-24).
 - **More bond types.** Besides single, double, triple, wedge, hashed wedge and
-  wavy: a plain bold bond, a bold dashed bond, a thin dashed bond, and a
-  dative (coordinate) bond. A wedge, hashes or a wavy line belong to a
+  wavy: a quadruple bond, a plain bold bond, a bold dashed bond, a thin dashed
+  bond, and a dative (coordinate) bond. A wedge, hashes or a wavy line belong to a
   single bond alone: a bond made double or triple loses its, and one is
   not given to a double or triple bond (2026-10-13; a double bond's
   either-configuration is its own).
+- **A quadruple bond**, as octachlorodirhenate(III) and the tetraacetates of
+  dimolybdenum and dichromium have between their metals. Held as a triple bond
+  that is said to be quadruple (`quadruple` on a bond of order 3;
+  `lib/chem/perception/graph` `isQuadruple`, `bondingPairs`), so that whatever
+  asks whether a bond is multiple has its answer unchanged, and never as order
+  4, which is an aromatic bond wherever orders are read from a file.
+  - Drawn as four parallel lines, as far apart as a triple bond's three, two on
+    either side of the line between the atoms: none lies on it, so none is
+    joined to another bond's end (`lib/chem/layout2d` `multipleLines`). It
+    takes the pointer as wide as they lie (`components/drawingUnder`
+    `pressWidth`).
+  - Its menu gives one between two metals of the d block only, groups 3 to 12
+    (`utils/bondKinds` `quadrupleNot`, `perception/elements` `dBlockMetal`).
+    Between any others its icon is grey, and says "Quadruple bond: only between
+    two d-block metals"; so it is where the menu acts on several bonds and one
+    of them is no such bond. A conversation's `set` asks the same.
+  - A SMILES holds it as `$`, read and written between any two atoms. It counts
+    four of an atom's valence: `C$C` has no hydrogens, and a metal takes none, as
+    ever. A quadruple and a triple bond are two compounds to Meno's identity,
+    and to whatever compares a structure with what it was - a step's record, the
+    link to a molecule in 3D, an atom map (`perception/graph` `orderSaid`); a
+    search for a structure that holds one of them does not find the other.
+  - A MOL, SD or RXN file has no such bond: it is written as a triple bond, with
+    a data Sgroup over its two atoms, its field `MENO_BOND` and its data
+    `quadruple`, which Meno reads back into the bond it was where both atoms
+    are metals (`lib/chem/quadrupleSgroup`); another program keeps a triple bond
+    with data on its two atoms. A notice says so as the file is written, and as
+    a copy is made, whose MOL file is the same (`chem/quadrupleWritten`).
+  - That word is of the bond as the file has it. On a bond that is no triple
+    bond, or joins an atom that is no metal, it is data and nothing else; and it
+    goes once that bond is given another order or kind, or is deleted, in Meno
+    (`chem/bondWord`), so that a bond made triple is written as a triple bond.
+  - A molecule in 3D holds it too: made from the drawing, and in its MOL file, a
+    step's entry and an atom map, it is said of the bond, and the molecule drawn
+    as a formula has it again where it joins two metals (`chem/make3d`). What
+    makes the 3D structure is given a triple bond, and in 3D it is drawn as one.
 - **Where a wedge is read.** A wedge or hashes narrow at an atom state a
   configuration only where Meno's candidates put a centre (four groups, or
   three and a lone pair it keeps: docs/WORKFLOWS-FOUNDATION.md;
@@ -3549,6 +3583,35 @@ All hover-based, as above.
       bond of it would not read as it is." (docs/LAYOUT-2D.md, *Drawn
       flat because asked*). Listed only where a structure holds a bridged ring system,
       for whole structures.
+    - *Shape* (between *Chairs* and *Reaction*): *As it comes* (the key's),
+      *Square*, *Wide* (twice as wide as high) or *Tall* (twice as high as
+      wide): the drawing Clean-up makes, folded toward that outline so that
+      a long structure fits the place there is for it on the page, never
+      drawn smaller. Chains bend and rings hang the other way at single
+      bonds, as few as bring it there, and the whole is turned a quarter
+      where that serves: oleic acid *Square* is one U, cholesterol *Tall*
+      its usual drawing read from the top down, a peptide *Square* is read
+      as lines of text, from its N end at the top left. Every bond keeps its
+      length, every ring its shape, every double bond and centre its
+      configuration, and nothing lies on anything it did not
+      (docs/LAYOUT-2D.md, *A drawing folded toward a shape*). With *As it
+      lies*, *This bond level* or *This bond upright* picked besides, the
+      drawing is folded in that way round and not turned out of it. With
+      *Perspective* *Flat*, the flat drawing is folded. With *Reaction*
+      *Alike across the arrow*, each structure is folded and those after the
+      arrow then lie as the one before it: where one loses the shape by
+      that, Meno says "A structure drawn alike across the arrow does not
+      keep the shape asked for." The
+      structure stays about its own middle and eases into place, one undo
+      step; what is tied to its atoms goes with them. A drawing that has the
+      shape already is drawn as *As it comes* draws it; a structure that
+      comes no nearer (benzene *Wide*) is left as it is on the page, and
+      Meno says "This structure does not fold to that shape." The next plain
+      Clean-up gives the usual drawing again: no shape is kept. A
+      conversation may ask for any width to height, `{"shape": {"w": 3, "h":
+      2}}`. Listed for whole structures one of which can be turned or
+      folded: not for an atom alone, a structure of one bond, or a ring
+      system in perspective with nothing to fold beside it.
     - *Reaction* (last): *Each on its own* (the key's: each structure
       drawn as the other options draw it, whatever stands across an
       arrow from it) or *Alike across the arrow* (every structure of the
@@ -4618,6 +4681,49 @@ All hover-based, as above.
   - **Heads**, a reaction's and a crossed-out one's: at its point, or at
     both ends (a resonance arrow). A plain line with no head is a shape
     (docs/PRESENTING.md, *Shapes*).
+  - **Several heads** (`lib/chem/arrowBranches`): one compound taken two
+    ways or more. *Add a head* in a reaction arrow's menu puts a branch on
+    it, growing out of its line: it leaves the shaft a third of the way
+    along, square to it, turns once and runs level to a head as far on as
+    the arrow's point, four bonds off or as many more as it takes to be
+    clear of what is drawn, on the right-hand side going along the arrow
+    (below one pointing right), or on the other where that is nearer. A
+    structure of no reaction yet may stand past the new head: the head
+    then points at it. Up to twelve heads.
+    - *What it means:* it is read as one arrow to each head, all from its
+      tail. Each head is a reaction of its own, from what is at the tail to
+      what is past that head, with the words by that head's own line; words
+      by the shaft, before the first branch leaves, are every head's. Two
+      products of one reaction are written past one head, with a "+". A
+      SMILES or an RXN file holds one reaction: copied or saved whole, the
+      scheme is refused, saying why, and one product selected with the
+      arrow and what it is made from is written as that reaction. *Number
+      compounds* numbers the starting compound and then each head's, in
+      reading order. For the atom map see docs/ATOM-MAPPING.md, for a set's
+      roles docs/WORKFLOWS.md.
+    - *Dragged:* each head by its end, where the branches leave, every
+      corner and the middle of every stretch. The other heads stay. A head
+      past a corner takes its corner with it, so that the stretch to it
+      stays level, and snaps level with the other heads and as far on as
+      they are; a branch with no corner turns in steps of 15 degrees. A
+      pause frees it, as it does the arrow's end. The tail takes the shaft
+      with it. Where a branch leaves slides along the line.
+    - *Words* put by it go over or under the line nearest them, the shaft's
+      or a head's own, and the arrow is drawn out for them there. A head
+      dragged takes the words by its own line and no others. Putting on a
+      head, or taking one away, moves no words; words by a line that went
+      stand on their own.
+    - *Taken away:* with the pointer on the line to one head, Delete, or
+      *Remove this head* in the menu, takes that branch alone; on the shaft
+      Delete takes the arrow, as *Delete arrow* does anywhere on it. The
+      arrow's own point taken, its line goes on along the branch that
+      leaves it last. With one head left it is an arrow as any other. Each
+      is one undo step.
+    - *Which arrows:* a reaction arrow with its head at the end, whatever
+      its line, dashes, colour, look and corners. An equilibrium, a
+      retrosynthetic arrow, a crossed-out one, a dipole arrow and one with
+      heads at both ends have no *Add a head*, and an arrow with several
+      heads has no *Kind* and no *Heads* row.
   - **Where the line meets a head**, any kind: the line runs on into the
     head as far as the middle of its back - into a half head, halfway along
     it at least - so that nothing shows between them at any zoom or line
@@ -4663,7 +4769,8 @@ All hover-based, as above.
   - **Saved** with all of it in the .meno and in Meno's own copies; an RXN
     file holds no arrow's kind, and writes a plain reaction whatever it is
     - only for an arrow with a structure drawn near its tail or its point:
-    an arrow alone shows no reaction. Pictures - SVG, EMF, those copied -
+    an arrow alone shows no reaction, and one with a product past each of
+    several heads shows more than one. Pictures - SVG, EMF, those copied -
     fill each line or dash, head and cross as a shape of its own, in the
     arrow's colour.
 - **Catalytic cycles** (the maintainer, 2026-10-15): a circle on the

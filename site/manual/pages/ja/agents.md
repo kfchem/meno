@@ -228,7 +228,7 @@ To alter a thing that is there, where it is - never to add one: use put.
 "command" says how: "set": one thing of one atom, bond, step, arrow, words or molecule in 3D you can name, set where it is: `{"command": "set", "id": "bond:7", "order": "double"}`.
 The cheapest change: nothing else moves, and every name stays.
 One of: "drawn" - a single bond drawn anew, "plain" | "wedge" | "hashed wedge" | "wavy" | "bold" | "hashed" | "dashed", a wedge narrow at the atom "narrow" names;
-"order" - a bond's order, "single" | "double" | "triple", the H's of its atoms following;
+"order" - a bond's order, "single" | "double" | "triple" | "quadruple", the H's of its atoms following;
 "label" - an atom's label, as the person types one: "OH", "NH2", "OMe", "N+";
 "charge" - an atom's charge, a whole number from -15 to 15;
 "radical" - true gives an atom an unpaired electron, false takes it away;
@@ -328,6 +328,12 @@ a structure that cannot be drawn so - bonds of its rings would cross, parts of i
 "auto" (Auto): each sugar ring a chair where it is known which chair, else flat with wedges;
 a chair or Haworth ring drawn by hand kept;
 "flat" (Flat): every sugar ring flat with wedges, and a chair or Haworth ring drawn by hand laid flat too.
+"shape" - Shape: the outline of the drawing, its width to its height.
+"asItComes" (As it comes): the outline Meno's rules give it;
+"square" (Square): folded toward as wide as high: chains bent and rings hung the other way at single bonds, as few as bring it there, and the whole turned a quarter where that serves and no other way round is asked for - no bond length, ring, double bond or configuration changed, and never drawn smaller;
+a structure that does not come nearer is left as drawn, which is said;
+"wide" (Wide): the same, twice as wide as high;
+"tall" (Tall): the same, twice as high as wide; `{"w": 3, "h": 2}`: the same, toward any other width to height.
 "reaction" - Reaction: the structures of a reaction drawn with an arrow whose atom map is made (Atom map).
 "own" (Each on its own): each structure drawn on its own, as the other options draw it;
 "alike" (Alike across the arrow): every structure of the step cleaned up, then each after the arrow turned by steps of 30 degrees - or turned over, its wedges and hashes exchanged so that the compound is the same - to lie as the structure before the arrow it shares most mapped atoms with lies, each where it stands;
@@ -350,11 +356,11 @@ Gives the structure as it is now, its mapped SMILES, and the new atoms' names.
 - `"id": {"type": "string", "maxLength": 200}` - A name as list and read give it. A kind and a number: structure:12, atom:12, bond:7, step:3
 - `"drawn": {"type": "string", "enum": ["plain", "wedge", "hashed wedge", "wavy", "bold", "hashed", "dashed"]}`
 - `"narrow": {"type": "string", "maxLength": 40}`
-- `"order": {"type": "string", "enum": ["single", "double", "triple"]}` - Meno draws no aromatic bond of its own: an aromatic ring is drawn in single and double bonds, each made so
+- `"order": {"type": "string", "enum": ["single", "double", "triple", "quadruple"]}` - Meno draws no aromatic bond of its own: an aromatic ring is drawn in single and double bonds, each made so
 - `"label": {"type": "string", "maxLength": 40}`
 - `"charge": {"type": "integer", "minimum": -15, "maximum": 15}`
 - `"radical": {"type": "boolean"}`
-- `"options": {"type": "object"}` - Options by name. For "set", a step's, checked as its card checks them; for "clean_up", one Clean-up's, "labels", "wayRound", "hydrogens", "perspective", "chairs", "reaction", each as clean_up says
+- `"options": {"type": "object"}` - Options by name. For "set", a step's, checked as its card checks them; for "clean_up", one Clean-up's, "labels", "wayRound", "hydrogens", "perspective", "chairs", "shape", "reaction", each as clean_up says
 - `"colour": {"type": "string", "maxLength": 20}` - A colour as #rrggbb, or "none"
 - `"highlight": {"type": "string", "maxLength": 20}` - A colour as #rrggbb, or "none"
 - `"kind": {"type": "string", "enum": ["reaction arrow", "equilibrium", "retrosynthetic", "no reaction", "dipole"]}`

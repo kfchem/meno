@@ -12,6 +12,7 @@ import type { FieldAim } from "./fieldAim";
 import { groupTyped, namedDrawn, putDownSmiles, putDownTemplate, TEMPLATE_STEP, templateTyped } from "./quickAddSmiles";
 import { editorLayoutOptions } from "../layoutOptions";
 import { arrowBox, captionBox } from "./extent";
+import { arrowReach } from "../../../../lib/chem/arrowBranches";
 import { drawnFromSmiles } from "./smilesDrawn";
 import { labelIsTemplate, removeTemplate, renameTemplate, saveTemplate, templateDrawing, templateFormula, templateNamed, templateNameProblem, templateSelected, templateTaken } from "./templates";
 
@@ -185,25 +186,33 @@ describe("a drawing kept as a template, and its name typed", () => {
   });
 
   it("has its arrows and words clear of what is there too, wherever it is asked for about a benzene on the page", () => {
-    // (cyclohexane with something standing out to its left: an arrow, or words)
-    for (const kind of ["arrow", "words"] as const) {
+    // (cyclohexane with something standing out to its left: an arrow, one with two heads, or words)
+    for (const kind of ["arrow", "fork", "words"] as const) {
       const from = editor();
       const ids = drawnOnPage(from.st, "C1CCCCC1");
       const atoms = from.st().model.atoms;
       const mid = { x: atoms.reduce((n, a) => n + a.x, 0) / 6, y: atoms.reduce((n, a) => n + a.y, 0) / 6 };
-      const id = kind === "arrow" ? from.st().addArrow(mid.x - 6 * L, mid.y, 0, 4 * L) : from.st().addCaption("reflux, 12 h", mid.x - 6 * L, mid.y);
-      from.store.setState({ sel: { atoms: new Set(ids), bonds: new Set() }, selArrows: new Set(kind === "arrow" ? [id] : []), selCaptions: new Set(kind === "words" ? [id] : []) });
+      const id = kind === "words" ? from.st().addCaption("reflux, 12 h", mid.x - 6 * L, mid.y) : from.st().addArrow(mid.x - 6 * L, mid.y, 0, 4 * L);
+      if (kind === "fork") from.st().addArrowHead(id);
+      from.store.setState({ sel: { atoms: new Set(ids), bonds: new Set() }, selArrows: new Set(kind === "words" ? [] : [id]), selCaptions: new Set(kind === "words" ? [id] : []) });
       keep(from.st, `with ${kind}`);
       for (let step = -8; step <= 8; step++) {
         const to = editor();
         drawnOnPage(to.st, "c1ccccc1");
         const there = to.st().model.atoms;
         typed(to, `with ${kind}`, { at: { x: there[0].x + step * L, y: there[0].y } });
-        const box = kind === "arrow" ? arrowBox(to.st().arrows[0]) : captionBox(to.st().captions[0], editorLayoutOptions(styleOf(to.st().docStyle)));
+        const box = kind === "words" ? captionBox(to.st().captions[0], editorLayoutOptions(styleOf(to.st().docStyle))) : arrowBox(to.st().arrows[0]);
+        // (its second head and the line to it, too: kept, and in its box)
+        if (kind === "fork") {
+          const reach = arrowReach(to.st().arrows[0]);
+          expect(reach.length).toBeGreaterThan(2);
+          expect(box.y1 - box.y0).toBeGreaterThan(L);
+          expect(reach.every((p) => p.x >= box.x0 && p.x <= box.x1 && p.y >= box.y0 && p.y <= box.y1)).toBe(true);
+        }
         expect(there.filter((p) => p.x > box.x0 - L / 2 && p.x < box.x1 + L / 2 && p.y > box.y0 - L / 2 && p.y < box.y1 + L / 2), `${kind}, ${step} bonds off`).toEqual([]);
         // (as far from its ring as it was kept)
         const ring = to.st().model.atoms.slice(there.length);
-        const x = kind === "arrow" ? to.st().arrows[0].x : to.st().captions[0].x;
+        const x = kind === "words" ? to.st().captions[0].x : to.st().arrows[0].x;
         expect(x - ring.reduce((n, a) => n + a.x, 0) / 6).toBeCloseTo(-6 * L, 6);
       }
     }

@@ -20,7 +20,7 @@ import type { Drawn } from "./types";
 
 /** The names said as they are, begun with a capital: "Undo Add arrow". */
 const AS_THEY_ARE = new Set([
-  "... ...", "add Haworth ring", "add Newman projection", "add PDF", "add PDFs", "add arrow", "add arrow between atoms", "add atom", "add bond",
+  "... ...", "add Haworth ring", "add Newman projection", "add PDF", "add PDFs", "add arrow", "add arrow between atoms", "add arrow head", "add atom", "add bond",
   "add chair", "add conversation", "add cycle", "add electron arrow", "add files", "add film", "add hydrogens", "add orbital", "add picture", "add pictures",
   "add plus", "add print frame", "add results", "add set", "add shape", "add slide", "add step", "add structure", "add table", "add text",
   "add unpaired electron", "add wire", "align text", "bind ring", "bring shapes to front", "change ... atoms to ...", "change 3D style",
@@ -41,7 +41,7 @@ const AS_THEY_ARE = new Set([
   "measure distance", "measure torsion angle", "merge atoms", "minimize PDF", "minimize text", "number compounds", "open results", "open structure",
   "open text", "open texts", "open workspace", "pair conformers", "paste", "place structures", "put bond behind", "put bond in front",
   "put down procedure", "put mark back", "put page back", "put pages in rows", "read as a Fischer projection", "read structure",
-  "remove unpaired electron", "rename set", "render picture", "renumber atoms", "reorder slides", "repeat steps", "resize conversation",
+  "remove arrow head", "remove unpaired electron", "rename set", "render picture", "renumber atoms", "reorder slides", "repeat steps", "resize conversation",
   "resize picture", "resize set", "resize shape", "resize slide", "resize text", "rewrite structure", "round shape's corners", "rub out", "run step",
   "send shapes to back", "separate", "set ...", "set bond orders", "show R/S", "show another atom map", "show as abbreviation", "show atom map",
   "show atom numbers", "show frame", "show frames", "show run", "show the chair's other view", "show the page about a slide", "spread pages",

@@ -9,18 +9,21 @@
 import type { Bond } from "../store/types";
 import { degrees, freshNarrowEnd, narrowEnd } from "../chem/drawing";
 import { doubleBondSides } from "../../../../lib/chem/doubleSides";
+import { dBlockMetal } from "../../../../lib/chem/perception/elements";
+import { isQuadruple } from "../../../../lib/chem/perception/graph";
 
-export type BondKindName = "single" | "double" | "triple" | "wedge" | "hashed-wedge" | "wavy" | "bold" | "hashed" | "dashed" | "dative";
+export type BondKindName = "single" | "double" | "triple" | "quadruple" | "wedge" | "hashed-wedge" | "wavy" | "bold" | "hashed" | "dashed" | "dative";
 
 /** The five that are done most, as icons; the rest in a second row, shown as "more" is pressed. */
 export const COMMON_BOND_KINDS: readonly BondKindName[] = ["single", "double", "triple", "wedge", "hashed-wedge"];
-export const OTHER_BOND_KINDS: readonly BondKindName[] = ["wavy", "bold", "hashed", "dashed", "dative"];
+export const OTHER_BOND_KINDS: readonly BondKindName[] = ["quadruple", "wavy", "bold", "hashed", "dashed", "dative"];
 
 /** What each kind is called where it is named. */
 export const BOND_KIND_NAMES: Record<BondKindName, string> = {
   single: "Single bond",
   double: "Double bond",
   triple: "Triple bond",
+  quadruple: "Quadruple bond",
   wedge: "Wedge",
   "hashed-wedge": "Hashed wedge",
   wavy: "Wavy bond",
@@ -33,11 +36,11 @@ export const BOND_KIND_NAMES: Record<BondKindName, string> = {
 /** The bond key that makes each kind, said with its name where it is named (`bondKeyOf`). */
 export const BOND_KIND_KEYS: Partial<Record<BondKindName, string>> = { single: "1", double: "2", triple: "3" };
 
-type KindPatch = Pick<Bond, "order" | "stereo" | "display" | "dative">;
+type KindPatch = Pick<Bond, "order" | "stereo" | "display" | "dative" | "quadruple">;
 
 /** The patch that makes a bond of `kind`. */
 export function bondKindPatch(kind: BondKindName): KindPatch {
-  const plain = { stereo: "none" as const, display: undefined, dative: undefined };
+  const plain = { stereo: "none" as const, display: undefined, dative: undefined, quadruple: undefined };
   switch (kind) {
     case "single":
       return { order: 1, ...plain };
@@ -45,6 +48,8 @@ export function bondKindPatch(kind: BondKindName): KindPatch {
       return { order: 2, ...plain };
     case "triple":
       return { order: 3, ...plain };
+    case "quadruple":
+      return { order: 3, ...plain, quadruple: true };
     case "wedge":
       return { order: 1, ...plain, stereo: "up" };
     case "hashed-wedge":
@@ -63,8 +68,9 @@ export function bondKindPatch(kind: BondKindName): KindPatch {
 }
 
 /** The kind a bond is, or null where it is none of these (a ring's perspective bond, say). */
-export function bondKindOf(b: Pick<Bond, "order" | "stereo" | "display" | "dative">): BondKindName | null {
+export function bondKindOf(b: Pick<Bond, "order" | "stereo" | "display" | "dative" | "quadruple">): BondKindName | null {
   if (b.dative) return "dative";
+  if (isQuadruple(b)) return "quadruple";
   if (b.order === 3) return "triple";
   if (b.order === 2) return "double";
   if (b.stereo === "up") return "wedge";
@@ -75,6 +81,14 @@ export function bondKindOf(b: Pick<Bond, "order" | "stereo" | "display" | "dativ
   if (b.display === "dashed") return "dashed";
   if (b.display === "wedge") return null;
   return "single";
+}
+
+/**
+ * Why a bond is not made a quadruple one, in words: such a bond is one between two metals of the d block. None where both its ends are.
+ */
+export function quadrupleNot(b: Pick<Bond, "a" | "b">, atoms: readonly { id: number; el?: string; abbrev?: unknown }[]): string | null {
+  const metals = atoms.filter((a) => (a.id === b.a || a.id === b.b) && !a.abbrev && dBlockMetal.has(a.el ?? ""));
+  return metals.length === 2 ? null : "only between two d-block metals";
 }
 
 /**
@@ -165,7 +179,7 @@ export type BondKey = 1 | 2 | 3;
  * (`doubleClickPatch`); 3, a triple.
  */
 export function bondKeyPatch(key: BondKey, b: Link & Pick<Bond, "order" | "doubleMode" | "stereo" | "narrow" | "display" | "dative">, atoms: readonly At[], bonds: readonly Link[]): Partial<Bond> {
-  const plain = { stereo: "none" as const, display: undefined, dative: undefined };
+  const plain = { stereo: "none" as const, display: undefined, dative: undefined, quadruple: undefined };
   if (key === 3) return { order: 3, ...plain };
   if (key === 2) return b.order === 2 ? { order: 2, ...plain, ...doubleClickPatch(b, atoms, bonds) } : doubleClickPatch(b, atoms, bonds);
   return b.order === 1 ? { order: 1, display: undefined, dative: undefined, ...singleRoundPatch(b, roundNarrow(b, atoms, bonds)) } : { order: 1, ...plain };
@@ -191,7 +205,7 @@ export function bondKindPatchOn(kind: BondKindName, b: Pick<Bond, "a" | "b"> & {
  * step on in the kind's own round (the maintainer, 2026-11-14): a wedge or a hashed wedge narrow at its other end; a double
  * bond's second line on its next side, as a double-click puts it; a single, a triple or any other kind as it is (nothing).
  */
-export function bondKindStepPatch(kind: BondKindName, b: Link & Pick<Bond, "order" | "doubleMode" | "stereo" | "narrow" | "display" | "dative">, atoms: readonly At[], bonds: readonly Link[]): Partial<Bond> {
+export function bondKindStepPatch(kind: BondKindName, b: Link & Pick<Bond, "order" | "doubleMode" | "stereo" | "narrow" | "display" | "dative" | "quadruple">, atoms: readonly At[], bonds: readonly Link[]): Partial<Bond> {
   if (bondKindOf(b) !== kind) return bondKindPatchOn(kind, b, atoms, bonds);
   if (kind === "wedge" || kind === "hashed-wedge") {
     const now = narrowEnd(b, degrees(bonds));
@@ -225,17 +239,21 @@ export function bondLie(b: Link & Pick<Bond, "narrow" | "doubleMode">, atoms: re
 /**
  * What a bond's right-click menu offers of its kinds (PartMenu `bondKind`), the menu opened on bond `id`: its kind, how it lies,
  * whether the menu acts on it alone, and a kind chosen - for the bonds selected, where it is among them, one step for all; the
- * bond's own kind chosen again, one step on in its round, each bond selected of that kind about itself. None where it is no bond.
+ * bond's own kind chosen again, one step on in its round, each bond selected of that kind about itself; and the kinds it does not take, each
+ * with why, in words (a quadruple bond, `quadrupleNot`: where any of the bonds it acts on takes none). None where it is no bond.
  */
 export function bondKindMenu(
-  st: { sel: { bonds: ReadonlySet<number> }; model: { atoms: readonly At[]; bonds: readonly (Link & Pick<Bond, "order" | "stereo" | "display" | "dative" | "narrow" | "doubleMode">)[] }; setBondsKind: (ids: readonly number[], kind: BondKindName, stepOn?: boolean) => boolean },
+  st: { sel: { bonds: ReadonlySet<number> }; model: { atoms: readonly At[]; bonds: readonly (Link & Pick<Bond, "order" | "stereo" | "display" | "dative" | "narrow" | "doubleMode" | "quadruple">)[] }; setBondsKind: (ids: readonly number[], kind: BondKindName, stepOn?: boolean) => boolean },
   id: number,
-): { current: BondKindName | null; lie: ReturnType<typeof bondLie>; one: boolean; choose: (kind: BondKindName) => void } | undefined {
+): { current: BondKindName | null; lie: ReturnType<typeof bondLie>; one: boolean; refused: Partial<Record<BondKindName, string>>; choose: (kind: BondKindName) => void } | undefined {
   const bond = st.model.bonds.find((b) => b.id === id);
   if (!bond) return undefined;
   const ids = st.sel.bonds.has(id) ? [...st.sel.bonds] : [id];
   const current = bondKindOf(bond);
-  return { current, lie: bondLie(bond, st.model.atoms, st.model.bonds), one: ids.length === 1, choose: (kind) => void st.setBondsKind(ids, kind, kind === current) };
+  const acted = new Set(ids);
+  // (the bond's own kind stands, drawn from a SMILES between any two atoms)
+  const not = current === "quadruple" ? null : (st.model.bonds.filter((b) => acted.has(b.id)).map((b) => quadrupleNot(b, st.model.atoms)).find((why) => why != null) ?? null);
+  return { current, lie: bondLie(bond, st.model.atoms, st.model.bonds), one: ids.length === 1, refused: not ? { quadruple: not } : {}, choose: (kind) => void st.setBondsKind(ids, kind, kind === current) };
 }
 
 /** Whether `patch` would change nothing of `b`: each field as it reads where it is not set. */

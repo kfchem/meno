@@ -16,7 +16,8 @@ import type { MarksAt } from "../document";
 import { ELEMENTS } from "../../../../lib/chem/elements";
 import { LABEL_SIDE_CLEAR_DEG } from "../../../../lib/chem/layout2d";
 import { LABEL_SIDES, type LabelSide } from "../../../../lib/layout/names";
-import { arrowPoints } from "../../../../lib/chem/reactionScheme";
+import type { ArrowForm } from "../../../../lib/chem/reactionArrow";
+import { acrossBy, arrowReach } from "../../../../lib/chem/arrowBranches";
 import { middleOfPoints } from "../../../../lib/chem/lists";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { drawnRoundMetal } from "../../../../lib/chem/perception/elements";
@@ -259,8 +260,8 @@ export function inPlace(q: Pt, kind: "box" | "lasso", points: readonly Pt[]): bo
 }
 
 /** The arrows standing wholly in a box or a lasso - each end and each corner its line turns at - by id. */
-export function arrowsIn(arrows: readonly (Parameters<typeof arrowPoints>[0] & { id: number })[], kind: "box" | "lasso", points: readonly Pt[]): number[] {
-  return arrows.filter((a) => arrowPoints(a).every((q) => inPlace(q, kind, points))).map((a) => a.id);
+export function arrowsIn(arrows: readonly (Parameters<typeof arrowReach>[0] & { id: number })[], kind: "box" | "lasso", points: readonly Pt[]): number[] {
+  return arrows.filter((a) => arrowReach(a).every((q) => inPlace(q, kind, points))).map((a) => a.id);
 }
 
 /**
@@ -508,19 +509,19 @@ export function turnedArrows(
  * Arrows turned over with what they are among, about the line through
  * `mid` - upright (`vertical`: left for right) or level (`horizontal`: up
  * for down): each one's middle mirrored, pointing the mirrored way, and its
- * corners on its other side.
+ * corners and branches on its other side.
  */
 export function turnedOverArrows(
-  arrows: readonly { id: number; x: number; y: number; angle: number; corners?: readonly { along: number; across: number }[] }[],
+  arrows: readonly ({ id: number; x: number; y: number; angle: number } & Pick<ArrowForm, "corners" | "branches">)[],
   mid: Pt,
   axis: "vertical" | "horizontal",
-): { id: number; x: number; y: number; angle: number; corners?: { along: number; across: number }[] }[] {
+): ({ id: number; x: number; y: number; angle: number } & Pick<ArrowForm, "corners" | "branches">)[] {
   return arrows.map((a) => ({
     id: a.id,
     x: axis === "vertical" ? 2 * mid.x - a.x : a.x,
     y: axis === "horizontal" ? 2 * mid.y - a.y : a.y,
     angle: axis === "vertical" ? Math.PI - a.angle : -a.angle,
-    ...(a.corners ? { corners: a.corners.map((c) => ({ along: c.along, across: -c.across })) } : {}),
+    ...acrossBy(a, -1),
   }));
 }
 
