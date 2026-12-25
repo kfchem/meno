@@ -5,7 +5,8 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
-import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
+import { arrowLines, headsOf } from "../../../../lib/chem/arrowBranches";
+import { addArrowHead, addCaption, createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { styleOf } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
 import { captionBox } from "../utils/extent";
@@ -594,6 +595,41 @@ describe("a reaction arrow's form, set by a conversation", () => {
     // (it stands by a molecule: nothing at its tail or past its point, where an equilibrium's structures were)
     expect(value(p.read(name))).toMatchObject({ atTail: [], pastPoint: [] });
     expect(refusalSaid(why(p.change("change", { command: "set", id: name, heads: "at both ends" })))).toBe("A dipole arrow has no heads to choose");
+  });
+
+  it("reads an arrow with several heads as a reaction to each: its tail's structures once, each head's product and words apart", () => {
+    const p = page();
+    const name = `arrow:${p.arrow}`;
+    const plain = value(p.read(name)) as { atTail: string[]; pastPoint: string[] };
+    expect(plain.pastPoint).toHaveLength(1);
+    const doc = p.doc;
+    doc.edit("add a head", (d) => addArrowHead(d, p.arrow));
+    const said = value(p.read(name)) as { atTail: string[]; words: unknown[]; branches: { point: { x: number; y: number }; words: { text: string }[]; pastPoint: string[] }[]; meaning: string };
+    expect(said).not.toHaveProperty("point");
+    expect(said.atTail).toEqual(plain.atTail);
+    expect(said.branches.map((b) => b.pastPoint)).toContainEqual(plain.pastPoint);
+    expect(said.branches).toHaveLength(2);
+    expect(said.branches.filter((b) => b.pastPoint.length)).toHaveLength(1);
+    expect(said.meaning).toMatch(/each a reaction of its own/);
+    // (words by one head's line are that head's)
+    const own = doc.getState().arrows.find((x) => x.id === p.arrow)!;
+    const [, corner, to] = arrowLines(own).branches[0];
+    doc.edit("add text", (d) => addCaption(d, { text: "NaBH4", x: (corner.x + to.x) / 2, y: corner.y + 1, arrow: p.arrow }));
+    const withWords = value(p.read(name)) as typeof said;
+    expect(withWords.branches.map((b) => b.words.map((w) => w.text)).sort()).toEqual([[], ["NaBH4"]]);
+    expect(withWords.words).toEqual([]);
+  });
+
+  it("changes an arrow with several heads by its line and colour, and refuses its kind, its heads and words over it, saying why", () => {
+    const p = page();
+    const name = `arrow:${p.arrow}`;
+    p.doc.edit("add a head", (d) => addArrowHead(d, p.arrow));
+    expect(refusalSaid(why(p.change("change", { command: "set", id: name, kind: "equilibrium" })))).toMatch(/^An arrow with several heads on branches keeps its kind/);
+    expect(refusalSaid(why(p.change("change", { command: "set", id: name, heads: "at both ends" })))).toMatch(/^An arrow with several heads on branches keeps its heads/);
+    expect(value(p.change("change", { command: "set", id: name, line: "thick" }))).toMatchObject({ line: "thick" });
+    const words = p.change("put", { what: "words", text: "NaBH4", over: name });
+    expect(refusalSaid(why(words))).toMatch(/several heads/);
+    expect(headsOf(p.doc.getState().arrows.find((x) => x.id === p.arrow)!)).toBe(2);
   });
 
   it("refuses heads an arrow of its kind does not have, and a kind not offered", () => {

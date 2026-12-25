@@ -697,7 +697,7 @@ thing is asked for is refused too: it is read with its structure.
   - A molecule in 3D: its formula and atoms (up to 2000; past that, its counts alone), how many frames, its energies in hartrees, and its calculation (program, level, charge and multiplicity). Where it has imaginary frequencies, how many each frame has.
   - A text: its name and words, cut after 100,000 characters, saying so.
   - A PDF: its name and how many pages, and its compounds as Meno holds them now: each number a structure in its figures is set by, with the region of that figure and of the caption that gave the number, up to 200, saying how many more. It says whether they are from the whole PDF or the figures read so far, and where the rest of it is still being read. Its pages are read for their numbers first, as the person's *Compounds as a set* reads them, for up to 30 seconds (*A PDF's compounds as a set*).
-  - A reaction arrow: its kind (*reaction arrow*, *equilibrium*, *retrosynthetic*, *no reaction*, *dipole*), its heads and line as its menu names them, which of an equilibrium's two lines is the longer, whether it is dashed, its colour, its tail and its point, the words that go with it by name, and the structures at its tail and past its point, those its *Atom map* takes (ATOM-MAPPING.md, *On a drawn scheme*; none for a dipole arrow, which stands by one molecule); one it leaves out because the drawing does not say whose it is is named apart, `thisArrowsOrAnothers`, and one the next arrow has that this one may have made, `nextArrowsPerhapsMadeHere`.
+  - A reaction arrow: its kind (*reaction arrow*, *equilibrium*, *retrosynthetic*, *no reaction*, *dipole*), its heads and line as its menu names them, which of an equilibrium's two lines is the longer, whether it is dashed, its colour, its tail and its point, the words that go with it by name, and the structures at its tail and past its point, those its *Atom map* takes (ATOM-MAPPING.md, *On a drawn scheme*; none for a dipole arrow, which stands by one molecule); one it leaves out because the drawing does not say whose it is is named apart, `thisArrowsOrAnothers`, and one the next arrow has that this one may have made, `nextArrowsPerhapsMadeHere`. One with several heads: for each head its point, the words by its own line and the structures past it, and that each is a reaction of its own.
   - Words on the page: their text, where their middle lies, the arrow they go with or the structure they belong to - in scope - whether they are its compound's number, and their colour where all of them are one.
   - An arrow between atoms or an electron arrow (`relation:5`): as the structure its ends lie in gives it, and where its middle is laid.
   - An orbital (`relation:6`): what it is `on`, which `orbital` it is, its `way`, `size` and `swapped`, its `colour` and `otherColour`, and where its middle lies; one on no atom or bond where it lies, `at`, in place of what it is on. `list` gives such a one, `{"id": "relation:6", "kind": "orbital"}`, and `look` draws it, with the frame or alone: one on an atom or a bond goes with its structure. One put, moved, coloured or deleted is lit, or drawn faint, as an arrow is; and since all of these are named as an arrow is, the exchange says which it was by the answer (*Deleted an orbital*).
@@ -1375,7 +1375,8 @@ beside it, if anywhere.
 - **Words**, `{"what": "words", "text": "attack", "at": {"x": 12, "y": 8}}`:
   near a place, at the nearest point there clear of every bond, label,
   arrow, words and PDF - beside its page, where the place is on one; over or under a reaction arrow, as words typed by it go
-  (`"over": "arrow:2"`); under a structure as its own, as *Add text* puts
+  (`"over": "arrow:2"`; one with several heads is refused, for which head
+  they are for is not said: they are put at a place by its line); under a structure as its own, as *Add text* puts
   them (`"of": "structure:12"`); or, none of these, where there is room.
   Always inside the frame, never under its card. Words stand apart from an
   arrow they stand by: an arrow deleted, cut or dragged alone leaves them.
@@ -1399,7 +1400,9 @@ beside it, if anywhere.
   *forward longer*, *backward longer*), its `line` (*thin*, *regular*, *thick*) and `dash`; an
   arrow between atoms' `heads` (*at both ends*, *at the first end*, *at the
   second end*, *none*), `head` (*open*, *filled*) and `dash`; an electron
-  arrow's `head` (*full*, *fishhook*).
+  arrow's `head` (*full*, *fishhook*). A reaction arrow with several heads
+  keeps its `kind` and its `heads`; its `line`, `dash` and colour are set
+  as any other's.
 - **Words written anew**, `{"command": "set", "id": "caption:4", "text":
   "LDA, THF"}`, as the person types them in place.
 - **Refused in plain words**, and nothing changed: a name not in the frame

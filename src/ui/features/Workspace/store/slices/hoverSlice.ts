@@ -37,9 +37,9 @@ export function createHoverSlice(set: SetState) {
 
     clearHovered: () => set((prev: EditorState) => hovering(prev, null, null)),
 
-    setHoveredArrow: (id: number | null) =>
+    setHoveredArrow: (id: number | null, head: number | null = null) =>
       set((prev: EditorState) =>
-        prev.hoveredArrow === id ? prev : { ...prev, hoveredArrow: id },
+        prev.hoveredArrow === id && prev.hoveredHead === head ? prev : { ...prev, hoveredArrow: id, hoveredHead: head },
       ),
 
     setHoveredPlus: (id: number | null) =>

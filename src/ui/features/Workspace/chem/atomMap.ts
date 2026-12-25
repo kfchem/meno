@@ -3,6 +3,7 @@ import type { Molecule, ParsedAtom, ParsedBond } from "../../../../lib/chem/mole
 import { writeMolfile3d } from "../../../../lib/chem/molWriter";
 import { bondChanges, type ReactionMap } from "../../../../lib/chem/reactionMap";
 import { arrowEnds, arrowPoints, betweenStructures, reactionMeant, reactionRoles } from "../../../../lib/chem/reactionScheme";
+import { headArrows, headsInOrder, headsOf, reactionsOf, type HeadReaction } from "../../../../lib/chem/arrowBranches";
 import type { Arrow, ArrowAtomMap, Model, Molecule3D, Plus, EditorState } from "../store/types";
 import { signatureOf } from "../utils/drawnLink";
 import { symmetryOrbits } from "../../../../lib/chem/identity";
@@ -1235,15 +1236,27 @@ const sidesRead = new WeakMap<Model, { arrows: readonly Arrow[]; sides: ArrowSid
  * - one as near another arrow's line as this one's, with no "+" to say whose it is: no arrow's, and given as `left`, to be said - as is
  *   the one of two products drawn one over the other that another arrow goes on from, this arrow level with the one that goes no farther.
  * An arrow and its reverse, an equilibrium drawn as two arrows, have the same two sides. A dipole arrow, drawn by one molecule, is passed
- * over as if it were not there (lib/chem/reactionScheme `betweenStructures`).
+ * over as if it were not there (lib/chem/reactionScheme `betweenStructures`). Another with several heads is an arrow to each of them
+ * (lib/chem/arrowBranches `headArrows`); one with several itself is read a head at a time, `reactionsRead`, here only by its own line.
  */
 export function reactionOf(model: Model, arrow: Arrow, pluses: readonly Plus[], arrows: readonly Arrow[]): ArrowReaction {
+  const each = arrows.filter(betweenStructures);
+  if (headsOf(arrow) > 1) return new ArrowSides(model, each.flatMap((b) => (b.id === arrow.id ? [b] : headArrows(b))), pluses).of(arrow);
   let read = sidesRead.get(model);
   if (!read || read.arrows !== arrows || read.sides.pluses !== pluses) {
-    read = { arrows, sides: new ArrowSides(model, arrows.filter(betweenStructures), pluses) };
+    read = { arrows, sides: new ArrowSides(model, each.flatMap(headArrows), pluses) };
     sidesRead.set(model, read);
   }
   return read.sides.of(arrow);
+}
+
+/**
+ * An arrow's reactions, each with its two sides as `reactionOf` reads them beside the page's other arrows: its own - or, of one with several
+ * heads, one to each head, in the order the heads lie, in the drawing that head's is read in (lib/chem/arrowBranches `reactionsOf`).
+ */
+export function reactionsRead(model: Model, arrow: Arrow, pluses: readonly Plus[], arrows: readonly Arrow[]): (HeadReaction<Model, Arrow, Plus> & ArrowReaction)[] {
+  const each = reactionsOf(model, arrow, pluses, arrows);
+  return headsInOrder(arrow, NOMINAL_BOND_LENGTH / 2).map((head) => ({ ...each[head], ...reactionOf(each[head].model, each[head].arrow, each[head].pluses, each[head].arrows) }));
 }
 
 /** Atoms whose hydrogens are written before them where they stand alone: H2O, HCl. */

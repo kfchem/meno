@@ -1619,7 +1619,7 @@ what it converts, the style's place and its card, and the molecules in
   |---|---|---|
   | A structure in 2D: atoms joined by bonds, a stack's records as one | atoms' x, y | its middle (of its box) times k; its atoms keep their offsets from it, so it keeps its size in units and its bonds print at the new length. Bonds, abbreviations, brackets, ring circles and electron arrows go with its atoms |
   | A molecule in 3D | `at`, `turn` | bodies - molecules whose spheres (each its look's reach, about its place and height) touch or overlap, turned together or not - move by their middle times k, keeping their offsets, heights and turns; a molecule keeps its size in units (1.5 Å is a drawn bond in every style) |
-  | A reaction arrow | x, y, length, corners' `across` | times k; its heads, weight and stroke are the style's as it is drawn |
+  | A reaction arrow | x, y, length, the `across` of its corners and of its branches' corners and points | times k; its heads, weight and stroke are the style's as it is drawn |
   | A "+" | x, y | times k; its size is the style's |
   | Words | x, y, `width` | times k; their size in pt is kept - words given none, at the old style's labels' size, keep that as their own where the new style's labels differ |
   | A slide, a picture | x, y, w, h | times k; a picture's turn is kept |

@@ -58,7 +58,7 @@ export function tiedOn(page: {
     }
   const mapped = new Set<number>();
   for (const m of pageMaps(page))
-    if (mapShows(mapStanding({ atomMap: m.map, kind: m.kind, heads: m.heads }, page.model))) for (const id of signedAtoms(page.model, mapAtoms(m.map))) mapped.add(id);
+    if (mapShows(mapStanding({ ...m, atomMap: m.map }, page.model))) for (const id of signedAtoms(page.model, mapAtoms(m.map))) mapped.add(id);
   return { atoms, bonds, mapped };
 }
 

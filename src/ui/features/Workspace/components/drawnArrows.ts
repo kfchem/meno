@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from "react";
-import { inArrowReach, withWordsNeed, wordsNeed, wordsSet, type ArrowWords } from "../../../../lib/chem/captions";
-import { wordsLine } from "../../../../lib/chem/reactionScheme";
+import { drawnOutForWords, inArrowReach, wordsSet, type ArrowWords } from "../../../../lib/chem/captions";
+import { wordsLines } from "../../../../lib/chem/arrowBranches";
 import { labelSetOf, type LabelSet } from "../../../../lib/chem/layout2d";
 import { useEditor, useEditorStore } from "../store";
 import type { Arrow, EditorState } from "../store/types";
@@ -9,7 +9,7 @@ import { useDrawnLayout } from "./drawnLayoutContext";
 /*
  * The reaction arrows as they are drawn: each as long as it was made, or as
  * long as the words over it and under it need, its middle where it is
- * (lib/chem/captions `wordsNeed`) - the words being written as they are
+ * (lib/chem/captions `drawnOutForWords`) - the words being written as they are
  * written, in place of their caption's own.
  */
 
@@ -37,7 +37,7 @@ export function wordsKeptBy(s: Pick<EditorState, "arrows" | "captions">, id: num
       const c = s.captions.find((x) => x.id === w);
       if (!c || !arrow) return [w, null];
       const r = wordsSet(c, sizes, set);
-      return [w, inArrowReach(c, { w: r.halfW, h: r.halfH }, wordsLine(arrow), sizes.fontPx) ? id : null];
+      return [w, wordsLines(arrow).some((l) => inArrowReach(c, { w: r.halfW, h: r.halfH }, l, sizes.fontPx)) ? id : null];
     }),
   );
 }
@@ -47,7 +47,7 @@ export function drawnArrows(s: Pick<EditorState, "arrows" | "captions" | "wordsW
   const writing = s.wordsWriting;
   const words = wordsOver(s.captions, sizes, set, writing ? editing : null);
   if (writing) words.push(writing);
-  return withWordsNeed(s.arrows, wordsNeed(s.arrows, words, sizes.fontPx));
+  return drawnOutForWords(s.arrows, words, sizes.fontPx);
 }
 
 /**
@@ -56,7 +56,7 @@ export function drawnArrows(s: Pick<EditorState, "arrows" | "captions" | "wordsW
  * them (lib/chem/captions `captionPlace`) and not by themselves.
  */
 export function arrowsBeside(s: Pick<EditorState, "arrows" | "captions">, sizes: Sizes, set: LabelSet, except?: number | null): Arrow[] {
-  return withWordsNeed(s.arrows, wordsNeed(s.arrows, wordsOver(s.captions, sizes, set, except), sizes.fontPx));
+  return drawnOutForWords(s.arrows, wordsOver(s.captions, sizes, set, except), sizes.fontPx);
 }
 
 /** The arrows as they are drawn (`drawnArrows`), for the drawing as it stands. */

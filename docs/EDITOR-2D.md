@@ -695,7 +695,7 @@ which looks like no other part of Meno and was not shown in every view).
 | A conversation's tab or frame line - "This conversation" | read (in the column, as a double-click on its tab or its card does); Delete (not while it talks) | |
 | Conversations selected by their cards, with the rest - "1 conversation" in the selection's count | Delete selection takes them with the rest, but not one whose turn is running, which stays selected; cut, copy, copy-drag and paste never carry a conversation | |
 | A step | run and run from here (or stop, while it runs), options; Delete | show log, show files, save as procedure |
-| An arrow | colour, cut, copy; Delete | kind - reaction arrow, equilibrium, retrosynthetic, no reaction or dipole; heads - at the end or at both ends (an equilibrium: half or full; a retrosynthetic or a dipole: none, and no row); lengths, an equilibrium's alone - even, forward longer or backward longer; line - thin, regular or thick (each one row); dashed line; straighten (where it turns); atom map (a reaction drawn on either side of it: made; then show or hide it, other map, export reaction in 3D - or said incomplete); number compounds (a scheme's compounds by it, from the number typed in the field it opens); line up (several; one row); arrow style |
+| An arrow | colour, cut, copy; Delete | remove this head (one with several, pointed at on the line to one of them); add a head (a reaction arrow with its head at the end); kind - reaction arrow, equilibrium, retrosynthetic, no reaction or dipole; heads - at the end or at both ends (an equilibrium: half or full; a retrosynthetic or a dipole: none, and no row; an arrow with several heads: neither row); lengths, an equilibrium's alone - even, forward longer or backward longer; line - thin, regular or thick (each one row); dashed line; straighten (where it turns); atom map (a reaction drawn on either side of it: made; then show or hide it, other map, export reaction in 3D - or said incomplete); number compounds (a scheme's compounds by it, from the number typed in the field it opens); line up (several; one row); arrow style |
 | A catalytic cycle | colour, cut, copy; Delete | an arrow coming in or going out where it was right-clicked, remove the arrow there (on one), line up (several; one row), turn clockwise or anticlockwise, arrows - how far they stop short of what is on it: close, a little apart, apart or well apart (one row), reset this arrow's gap (on one set by hand), reset all arrow gaps (where any is) |
 | A measurement | Delete | set its distance, angle or torsion angle |
 | A "+" | cut, copy; Delete | line up (several; one row) |
@@ -4630,6 +4630,49 @@ All hover-based, as above.
   - **Heads**, a reaction's and a crossed-out one's: at its point, or at
     both ends (a resonance arrow). A plain line with no head is a shape
     (docs/PRESENTING.md, *Shapes*).
+  - **Several heads** (`lib/chem/arrowBranches`): one compound taken two
+    ways or more. *Add a head* in a reaction arrow's menu puts a branch on
+    it, growing out of its line: it leaves the shaft a third of the way
+    along, square to it, turns once and runs level to a head as far on as
+    the arrow's point, four bonds off or as many more as it takes to be
+    clear of what is drawn, on the right-hand side going along the arrow
+    (below one pointing right), or on the other where that is nearer. A
+    structure of no reaction yet may stand past the new head: the head
+    then points at it. Up to twelve heads.
+    - *What it means:* it is read as one arrow to each head, all from its
+      tail. Each head is a reaction of its own, from what is at the tail to
+      what is past that head, with the words by that head's own line; words
+      by the shaft, before the first branch leaves, are every head's. Two
+      products of one reaction are written past one head, with a "+". A
+      SMILES or an RXN file holds one reaction: copied or saved whole, the
+      scheme is refused, saying why, and one product selected with the
+      arrow and what it is made from is written as that reaction. *Number
+      compounds* numbers the starting compound and then each head's, in
+      reading order. For the atom map see docs/ATOM-MAPPING.md, for a set's
+      roles docs/WORKFLOWS.md.
+    - *Dragged:* each head by its end, where the branches leave, every
+      corner and the middle of every stretch. The other heads stay. A head
+      past a corner takes its corner with it, so that the stretch to it
+      stays level, and snaps level with the other heads and as far on as
+      they are; a branch with no corner turns in steps of 15 degrees. A
+      pause frees it, as it does the arrow's end. The tail takes the shaft
+      with it. Where a branch leaves slides along the line.
+    - *Words* put by it go over or under the line nearest them, the shaft's
+      or a head's own, and the arrow is drawn out for them there. A head
+      dragged takes the words by its own line and no others. Putting on a
+      head, or taking one away, moves no words; words by a line that went
+      stand on their own.
+    - *Taken away:* with the pointer on the line to one head, Delete, or
+      *Remove this head* in the menu, takes that branch alone; on the shaft
+      Delete takes the arrow, as *Delete arrow* does anywhere on it. The
+      arrow's own point taken, its line goes on along the branch that
+      leaves it last. With one head left it is an arrow as any other. Each
+      is one undo step.
+    - *Which arrows:* a reaction arrow with its head at the end, whatever
+      its line, dashes, colour, look and corners. An equilibrium, a
+      retrosynthetic arrow, a crossed-out one, a dipole arrow and one with
+      heads at both ends have no *Add a head*, and an arrow with several
+      heads has no *Kind* and no *Heads* row.
   - **Where the line meets a head**, any kind: the line runs on into the
     head as far as the middle of its back - into a half head, halfway along
     it at least - so that nothing shows between them at any zoom or line
@@ -4675,7 +4718,8 @@ All hover-based, as above.
   - **Saved** with all of it in the .meno and in Meno's own copies; an RXN
     file holds no arrow's kind, and writes a plain reaction whatever it is
     - only for an arrow with a structure drawn near its tail or its point:
-    an arrow alone shows no reaction. Pictures - SVG, EMF, those copied -
+    an arrow alone shows no reaction, and one with a product past each of
+    several heads shows more than one. Pictures - SVG, EMF, those copied -
     fill each line or dash, head and cross as a shape of its own, in the
     arrow's colour.
 - **Catalytic cycles** (the maintainer, 2026-10-15): a circle on the

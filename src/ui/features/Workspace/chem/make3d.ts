@@ -8,7 +8,7 @@
 import { metalNotStated, notStatedAt, NOT_STATED_WHY } from "../../../../lib/chem/ligandsNotStated";
 import { placesOf } from "../utils/edit3d";
 import * as THREE from "three";
-import { arrowPoints } from "../../../../lib/chem/reactionScheme";
+import { arrowReach } from "../../../../lib/chem/arrowBranches";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import type { Style3D } from "../../../../lib/chem/style3d";
 import type { DrawingStyle } from "../../../../lib/chem/style";
@@ -568,8 +568,8 @@ export function takenOnPage(
   }
   const pad = 0.4 * NOMINAL_BOND_LENGTH;
   for (const r of page.arrows) {
-    // (its ends and the corners it turns at)
-    const pts = arrowPoints(r);
+    // (its ends, each head's, and the corners it turns at)
+    const pts = arrowReach(r);
     const xs = pts.map((p) => p.x);
     const ys = pts.map((p) => p.y);
     boxes.push({ x0: Math.min(...xs) - pad, x1: Math.max(...xs) + pad, y0: Math.min(...ys) - pad, y1: Math.max(...ys) + pad });

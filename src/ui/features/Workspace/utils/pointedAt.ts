@@ -52,7 +52,8 @@ export function deletePointed(st: EditorState, { kind, id }: Pointed): void {
     // (it and what was said with it - not while it talks)
     conversation: () => st.removeConversation(id),
     push: () => st.removePush(id),
-    arrow: () => (st.removeArrow(id), st.setHoveredArrow(null)),
+    // (of one with several heads, on the line to one of them alone: that head)
+    arrow: () => (st.hoveredHead != null ? st.removeArrowHead(id, st.hoveredHead) : st.removeArrow(id), st.setHoveredArrow(null)),
     caption: () => st.removeCaption(id),
     wire: () => st.removeWire(id),
     step: () => st.removeStep(id),

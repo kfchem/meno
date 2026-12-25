@@ -608,9 +608,15 @@ export default function PartMenu({
    * What an arrow right-clicked can be (docs/EDITOR-2D.md, *Arrows*): its
    * kind, its heads - one or two; an equilibrium's half or full - which of
    * an equilibrium's lines is the longer, dashed or not, how heavy its line
-   * is, and straight again where it turns.
+   * is, and straight again where it turns. A reaction's with one head given
+   * another, on a branch of its line, and another after that (`onAddHead`);
+   * one of several taken away, where the line to it alone was right-clicked
+   * (`onRemoveHead`, by the Delete key too where that takes it: `byKey`).
    */
   arrow?: {
+    branched?: boolean;
+    onAddHead?: () => void;
+    onRemoveHead?: { run: () => void; byKey: boolean };
     kind: ArrowKind | null;
     setKind: (kind: ArrowKind | null) => void;
     heads: 1 | 2;
@@ -1191,7 +1197,10 @@ export default function PartMenu({
       : target.kind === "arrow"
       ? [
           ...colour,
-          del("Delete arrow"),
+          // (the key takes what is under the pointer: the one head, on the line to it alone)
+          del("Delete arrow", !arrow?.onRemoveHead?.byKey),
+          ...(arrow?.onRemoveHead ? [{ name: "Remove this head", keys: arrow.onRemoveHead.byKey ? deleteKey : "", run: arrow.onRemoveHead.run }] : []),
+          ...(arrow?.onAddHead ? [{ name: "Add a head", keys: "", run: arrow.onAddHead }] : []),
           // (what it is - its kind, its heads, its line's weight - each one row the choices ease open under; dashed or not; straight again)
           ...(arrow
             ? [
@@ -1205,7 +1214,7 @@ export default function PartMenu({
             ? arrow.atomMap.standing === "refused"
               ? [
                   // (made while the arrow meant a reaction: kept, said not to be one now, never shown - taken off by the chemist)
-                  { name: "Not a reaction now", keys: "", run: () => {}, disabled: true, divider: true },
+                  { name: arrow.branched ? "No map with several heads" : "Not a reaction now", keys: "", run: () => {}, disabled: true, divider: true },
                   ...(arrow.atomMap.onRemove ? [{ name: "Remove map", keys: "", run: arrow.atomMap.onRemove }] : []),
                 ]
               : arrow.atomMap.standing === "ready" || arrow.atomMap.standing === "incomplete"

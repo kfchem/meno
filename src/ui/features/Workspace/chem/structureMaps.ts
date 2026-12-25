@@ -21,10 +21,10 @@ export type StructureMap = { id: number; map: ArrowAtomMap };
 
 /**
  * Any map on the page as what it shows is written from it: an arrow's, with
- * that arrow's kind and heads - a map of an arrow come to mean no reaction
+ * that arrow's kind, heads and branches - a map of an arrow come to mean no reaction
  * shows nothing (chem/atomMap `mapStanding`) - or one between structures.
  */
-export type PageMap = { map: ArrowAtomMap } & Partial<Pick<Arrow, "kind" | "heads">>;
+export type PageMap = { map: ArrowAtomMap } & Partial<Pick<Arrow, "kind" | "heads" | "branches">>;
 
 /**
  * Each atom's number on a ready map's sides in 3D, as the map alone numbers
@@ -46,7 +46,7 @@ export type PageMapAt = PageMap & { key: MapKey; at: { x: number; y: number } };
 /** Every map on the page: the arrows', in their order, then those between structures. */
 export function pageMaps(page: { arrows: readonly Arrow[]; structureMaps?: readonly StructureMap[]; model: Pick<Model, "atoms"> }): PageMapAt[] {
   const out: PageMapAt[] = [];
-  for (const a of page.arrows) if (a.atomMap) out.push({ map: a.atomMap, kind: a.kind, heads: a.heads, key: { arrow: a.id }, at: { x: a.x, y: a.y } });
+  for (const a of page.arrows) if (a.atomMap) out.push({ map: a.atomMap, kind: a.kind, heads: a.heads, branches: a.branches, key: { arrow: a.id }, at: { x: a.x, y: a.y } });
   if (!page.structureMaps?.length) return out;
   const place = new Map(page.model.atoms.map((a) => [a.id, a]));
   for (const m of page.structureMaps) {
@@ -83,7 +83,7 @@ export function pageSchemes(page: { arrows: readonly Arrow[]; structureMaps?: re
 
 function schemesRead(page: { arrows: readonly Arrow[]; structureMaps?: readonly StructureMap[]; model: Model }): PageSchemes {
   const maps = pageMaps(page);
-  const standing = maps.map((m, k) => ({ m, k })).filter(({ m }) => mapShows(mapStanding({ atomMap: m.map, kind: m.kind, heads: m.heads }, page.model)));
+  const standing = maps.map((m, k) => ({ m, k })).filter(({ m }) => mapShows(mapStanding({ ...m, atomMap: m.map }, page.model)));
   const found = schemeNumbers(standing.map(({ m }) => m));
   const of: PageSchemes["of"] = maps.map(() => null);
   standing.forEach(({ k }, s) => {
@@ -175,12 +175,12 @@ export function numbers3d(
 ): { numbers: Map<number, { first: number[]; rest: (number[] | null)[] }>; touched: Set<number> } {
   const numbers = new Map<number, { first: number[]; rest: (number[] | null)[] }>();
   const touched = new Set<number>();
-  for (const { map, kind, heads, numbers: given } of maps) {
+  for (const { map, numbers: given, ...arrow } of maps) {
     const sides = [
       { side: map.reactant, key: "before" as const },
       { side: map.product, key: "after" as const },
     ];
-    const ready = map.shown && mapShows(mapStanding({ atomMap: map, kind, heads }, model));
+    const ready = map.shown && mapShows(mapStanding({ ...arrow, atomMap: map }, model));
     const n = ready ? (given ?? sideNumbers(map)) : null;
     for (const { side, key } of sides) {
       // (a map of a drawing changed since: its numbers taken off its molecules, whatever their tie to it now)

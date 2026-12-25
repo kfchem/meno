@@ -292,6 +292,7 @@ export function createInteractionSlice(set: SetState, get: GetState) {
         figureLit: null,
         hoveredMeasure3d: null,
         hoveredArrow: null,
+        hoveredHead: null,
         hoveredPlus: null,
         hoveredCaption: null,
         hoveredMark: null,
