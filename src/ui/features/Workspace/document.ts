@@ -40,7 +40,7 @@ import { molecules3dOf, numbers3d, pageMaps, pageSchemes, sameMap, schemeOfMap, 
 import { freshJoined, joinedStructures, joinsSettled, separatedStructures } from "./utils/joinedParts";
 import { besideOn, renumbered, type NamedBeside } from "./utils/renumbered";
 import type { Numbers } from "../../../utils/renumbered";
-import { etaHeld, valencesKept } from "./chem/eta";
+import { alkenesKept, etaHeld, valencesKept } from "./chem/eta";
 import { wedgesHeld } from "./chem/drawing";
 import { bondWordsHeld } from "./chem/bondWord";
 import { heldBesideKept, heldMoved, heldSaying, heldWaysKept, inLineSettled, openWhereInLine, saySame } from "./chem/heldGroup";
@@ -1005,7 +1005,7 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
   for (const e of change.eta ?? []) fewer.set(e.metal, (fewer.get(e.metal) ?? 0) - 1);
   const elements = new Map(fewer.size ? atoms.map((a) => [a.id, a.el]) : []);
   for (const b of fewer.size ? doc.model.bonds : [])
-    if (unbonded.has(b.id)) for (const [id, other] of [[b.a, b.b], [b.b, b.a]]) fewer.set(id, (fewer.get(id) ?? 0) + setValenceOrder(b, elements.get(id), elements.get(other)));
+    if (unbonded.has(b.id)) for (const id of [b.a, b.b]) fewer.set(id, (fewer.get(id) ?? 0) + setValenceOrder(b, elements.get(id)));
   for (const [i, a] of atoms.entries()) {
     const lost = fewer.get(a.id);
     if (a.valence == null || !lost) continue;
@@ -1019,6 +1019,9 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
     const kept = valencesKept(doc.model, doc.model.bonds.filter((b) => !unbonded.has(b.id)), change.eta);
     if (kept.size) for (const [i, a] of atoms.entries()) if (kept.has(a.id)) atoms[i] = { ...a, valence: kept.get(a.id)! };
   }
+  // (nor does a C=C on a metal by two plain lines become an alkene, or an alkyne's complex, by where its groups are put: chem/eta)
+  const alkenes = alkenesKept(doc.model, { atoms, bonds });
+  if (alkenes.size) for (const [i, a] of atoms.entries()) if (alkenes.has(a.id)) atoms[i] = { ...a, valence: alkenes.get(a.id)! };
   // (a mark of what was hard to read that stood: it stands on its part laid out anew, whatever wedge is drawn there now - the structure is
   //  the one that was read. Clean-up's own marks, each of the drawing as it was laid out, are put above)
   if ([...doc.model.atoms, ...doc.model.bonds].some((x) => x.unsure)) {

@@ -575,7 +575,13 @@ Where the drawing does not say, the step says so and does not guess:
   otherwise the structure is kept and the step's line counts it: *2 not checked
   for radicals (Fe, Co)*. Where all its electrons are an odd number (CuCl2,
   FeCl3, VCl4) one at least is unpaired, and it is kept with that said: *1 kept
-  with an odd number of electrons (Cu)*. A structure with an R, or with a label
+  with an odd number of electrons (Cu)*. One with a ring on a metal whose N
+  may have its hydrogen or not (EDITOR-2D.md, *A ring, a chain or an alkene
+  bound to a metal face-on*) is kept as it is counted, with that said: *1 with
+  hydrogens the drawing leaves open (N)*; and so is one with a C=C and two
+  plain lines to a metal, which may have been meant for an alkene: *1 with a
+  C=C on a metal read as an alkyne complex (an alkene: one line to the middle
+  of the C=C, or dashed lines)*. A structure with an R, or with a label
   Meno does not know, is kept and counted as not checked. Zinc, cadmium and mercury are counted as a
   main-group metal is, and an atom bonded to a metal that donors coordinate is
   judged only by the dots drawn on it.

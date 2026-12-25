@@ -60,7 +60,7 @@ export function statedHydrogens(model: { atoms: readonly { id: number; el?: stri
   if (!stated.length) return new Map();
   const el = new Map(model.atoms.map((a) => [a.id, a.el]));
   const setSum = new Map<number, number>();
-  for (const b of model.bonds) for (const [i, j] of [[b.a, b.b], [b.b, b.a]]) setSum.set(i, (setSum.get(i) ?? 0) + setValenceOrder({ ...b, order: b.order ?? 1 }, el.get(i), el.get(j)));
+  for (const b of model.bonds) for (const i of [b.a, b.b]) setSum.set(i, (setSum.get(i) ?? 0) + setValenceOrder({ ...b, order: b.order ?? 1 }, el.get(i)));
   return new Map(stated.map((a) => [a.id, Math.max(0, a.valence! - (setSum.get(a.id) ?? 0))]));
 }
 
@@ -74,7 +74,7 @@ export function undrawnHydrogens(model: DrawingModel): Map<number, number> {
   const stated = statedHydrogens(model);
   // (those stated told to the count, which counts a BH3's with its boron's bonds)
   const counted = hydrogenCounts(
-    model.atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}), ...(stated.has(a.id) ? { hs: stated.get(a.id) } : {}) })),
+    model.atoms.map((a) => ({ el: a.el, x: a.x, y: a.y, ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}), ...(stated.has(a.id) ? { hs: stated.get(a.id) } : {}) })),
     model.bonds.flatMap((b) => {
       const [p, q] = [at.get(b.a), at.get(b.b)];
       return p == null || q == null ? [] : [{ ...b, a: p, b: q, ...boundAt(b, at) }];

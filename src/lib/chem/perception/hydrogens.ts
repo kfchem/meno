@@ -223,13 +223,13 @@ export function canTakeBond(el: string, bondOrderSum: number, charge = 0, radica
   return VALENCE[el] ? implicitHydrogens(el, bondOrderSum, charge, radical) > 0 : true;
 }
 
-/** An atom as the one count reads it: its element, charge and unpaired electrons, and its hydrogens where they are given. */
-export type CountedAtom = { el: string; charge?: number; hs?: number; radical?: Radical };
+/** An atom as the one count reads it: its element, charge and unpaired electrons, its hydrogens where they are given, and where it is drawn (./faceOn: an alkene's two groups). */
+export type CountedAtom = { el: string; charge?: number; hs?: number; radical?: Radical; x?: number; y?: number };
 /**
  * A bond as the one count reads it: its atoms by index, its order (4 aromatic; past 4, a file's bond types that take nothing) and its
  * kind; and, of a multi-centre bond, the atoms it binds, by index too (`attach` "any": one of them, not said which - none counted).
  */
-export type CountedBond = { a: number; b: number; endpoints?: readonly number[]; attach?: "all" | "any" } & ValenceBond;
+export type CountedBond = { a: number; b: number; endpoints?: readonly number[]; attach?: "all" | "any"; wedgeAt?: number } & ValenceBond;
 
 /**
  * Each atom's hydrogens that are no atoms of their own, the one count: those given (`hs`), else those its valence leaves

@@ -1477,25 +1477,42 @@ charge or an unpaired electron of its own takes nothing of that atom's
 valence, and an atom with none - the fifth carbon of a cyclopentadienyl,
 an allyl's end - shares one electron with the metal, once, however many
 metals the ring is on. A boron has none to share, all three of its
-electrons in its bonds: a borole's B-H on an iron keeps its hydrogen. A
-pyrrolyl's nitrogen or a phospholyl's phosphorus with a line to the metal
-has no hydrogen, the line its third bond; where the ligand's lines become
-one bond to its centre - by Clean-up, and in the block a plugin is asked
-with - such an atom states its valence, so that it gains none (chem/eta
-`valencesKept`). The metal is any metal: magnesocene and
-cyclopentadienylthallium are read as ferrocene is. Read so:
+electrons in its bonds: a borole's B-H on an iron keeps its hydrogen. The
+N, P, As or Sb of a five-membered ring bound by all five of its atoms - a
+pyrrolyl, a phospholyl, an arsolyl, an imidazolyl, the ring of an indolyl
+or a carbazolyl - has no hydrogen however the bond is drawn, its third
+bond the metal's: azaferrocene is C9H9FeN by lines, dashes, arrows or a
+bond to the ring's centre. A pyrrole keeps its N-H where the drawing says
+so: its H drawn, NH typed, or bound by its four carbons alone. One with
+three bonds already, N-methylpyrrole's, gives its pair and has no bond too
+many. In a ring of another size (1H-azepine) the drawing does not say
+which: a plain line to the N is its third bond, a bond to the centre or a
+lent line leaves it its hydrogen, kept where Clean-up makes one of the
+other (chem/eta `valencesKept`), and *Check structures* says that it is
+open. The metal is any metal: magnesocene and cyclopentadienylthallium are
+read as ferrocene is. Read so:
 - three or more atoms joined to one another, each with a single line to
   the same metal. An aryl, an alkyl and a cyclopropyl have one line and a
   metallacycle's two ends are not joined: these keep the hydrogens their
   bonds leave them;
 - the two carbons of a C#C, and those of a C=C on a transition metal where
-  the drawing says it is an alkene and no metallacyclopropene (the same
-  lines): its two lines dative or dashed, no other group on either carbon
-  (ethylene, Zeise's anion), a carbon of it with two groups, or its ligand
-  bound to that metal face-on elsewhere too (cycloocta-1,5-diene). Any
-  other, a cyclooctene or a stilbene with two plain lines, stays as it is
-  drawn, a hydrogen short on each carbon; one line to the middle of the
-  C=C, or two arrows, says it is the alkene.
+  the drawing says that it is an alkene. By its valences a C=C with two
+  plain lines is the complex of an alkyne, a cyclohexyne or a benzyne, and
+  stays as it is drawn on every metal: (Ph3P)2Pt(PhCCPh) has no hydrogen
+  on the two carbons. It is an alkene where its lines are dative or dashed;
+  where a hydrogen drawn, typed (CH) or stated on a carbon of it is one
+  more than an alkyne's complex leaves it; where its two groups lie on
+  opposite sides of it (trans-stilbene, dimethyl fumarate) or a wedge or a
+  hash starts at one of its carbons; where a carbon of it has two groups,
+  or neither has any (ethylene, Zeise's anion); or where its ligand is
+  bound to that metal face-on elsewhere too, by a second C=C
+  (cycloocta-1,5-diene, norbornadiene) or by three atoms or more. Clean-up
+  keeps the hydrogens it had, its carbons stating their valence where the
+  groups are put on other sides (chem/eta `alkenesKept`). One line to the
+  middle of the C=C is the alkene's as well. *Check structures* says that a
+  C=C was read as an alkyne complex where it may have been meant for an
+  alkene, and how that is drawn. Two carbons joined by a single bond are a
+  metallacyclopropane's, their hydrogens as drawn.
 So a ring's carbon with its line to the metal has room for one group more
 (a ring joined to it, *Chain from here*), and one with its group is not
 ringed for a bond too many. A valence a file or a SMILES states counts the

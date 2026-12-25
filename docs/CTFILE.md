@@ -722,6 +722,14 @@ reader of the atom block alone sees them (2026-10-22; before, the atom
 block's were 0). Enhanced stereo is written as V3000 collections
 - V2000 says only the chiral flag, set where every group is absolute.
 
+V2000 has no bond to the centre of a ring, a chain or an alkene (V3000's
+ENDPTS). Where V2000 is asked for all the same, each such bond is written as
+a plain line to each of the ligand's atoms, with no star, every atom stating
+the valence that leaves it its hydrogens (lib/chem/molWriter
+`withLinesForCentres`): read again, a ferrocene cleaned up is ferrocene drawn
+by its ten lines, and Clean-up gives it its two bonds back. A structure with
+such a bond is written V3000 unless V2000 is asked for.
+
 Each stereocentre's atom stereo parity goes in its atom line - V2000's
 sss (*CTfile Formats*, Chemistry 2026, the V2000 atom block, pp. 64-65),
 V3000's CFG (the V3000 atom line, p. 9) - as Appendix A, *Stereo Notes*

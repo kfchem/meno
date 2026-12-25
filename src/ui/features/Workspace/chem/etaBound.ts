@@ -27,6 +27,7 @@ import { boundAt, faceOnSystems, type FaceOnBond } from "../../../../lib/chem/pe
 import { AROMATIC_BOND, valenceOrders } from "../../../../lib/chem/perception/kekule";
 import { setValenceOrder } from "../../../../lib/chem/molecule";
 import { isMetal } from "../../../../lib/layout/perceive";
+import { statedHydrogens } from "../../../../lib/layout/drawingOf";
 import { readAs } from "./drawing";
 import { valencesKept } from "./eta";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
@@ -114,7 +115,8 @@ function etaBoundAsDrawn(part: Model): Model {
   // (rings, chains and alkenes bound face-on, drawn bond by bond to a metal or already by one bond)
   const index = new Map(part.atoms.map((a, i) => [a.id, i]));
   const input = part.bonds.map((b): FaceOnBond => ({ ...b, a: index.get(b.a)!, b: index.get(b.b)!, ...boundAt(b, index) }));
-  const systems = faceOnSystems(part.atoms.map((a) => ({ el: readAs(a) })), input);
+  const stated = statedHydrogens(part);
+  const systems = faceOnSystems(part.atoms.map((a) => ({ el: readAs(a), x: a.x, y: a.y, ...(stated.has(a.id) ? { hs: stated.get(a.id) } : {}) })), input);
   if (!systems.length) return { ...part, atoms, bonds: part.bonds.map(flipped) };
   const orders = withKekule(part, input, systems.map((s) => s.atoms));
   const rings = systems.filter((s) => s.lines.length);
@@ -123,7 +125,7 @@ function etaBoundAsDrawn(part: Model): Model {
   const less = new Map<number, number>();
   for (const k of gone) {
     const { a, b } = part.bonds[k];
-    for (const [id, other] of [[a, b], [b, a]]) less.set(id, (less.get(id) ?? 0) + setValenceOrder(part.bonds[k], readAs(byId.get(id)!), readAs(byId.get(other)!)));
+    for (const id of [a, b]) less.set(id, (less.get(id) ?? 0) + setValenceOrder(part.bonds[k], readAs(byId.get(id)!)));
   }
   atoms = atoms.map((a) => (a.valence != null && less.has(a.id) && !isMetal(readAs(a)) ? { ...a, valence: Math.max(0, a.valence - less.get(a.id)!) } : a));
   const bonds: Bond[] = part.bonds.flatMap((b, k) => (gone.has(k) ? [] : [flipped(orders[k] === b.order ? b : { ...b, order: orders[k] })]));

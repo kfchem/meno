@@ -468,10 +468,10 @@ describe("a nitrogen, a phosphorus or a boron among the atoms of a ligand, a lin
     expect(formula(read(writeMolfile(laid, { version: "V3000" }))), "the file of it").toBe(known);
   }, 60_000);
 
-  it("states a valence on the nitrogen alone, where the ring's lines become one bond to its centre: no carbon of it, nor of a ferrocene, needs one", async () => {
+  it("states no valence where the ring's lines become one bond to its centre: the nitrogen has no hydrogen by either", async () => {
     const stating = (m: Model) => m.atoms.flatMap((a) => (a.valence != null ? [`${a.el}${a.valence}`] : []));
     const style = styleOf(DEFAULT_STYLE_CHOICE);
-    expect(stating(await laidOut(tricarbonyl("Mn", "N").model, style))).toEqual(["N2"]);
+    expect(stating(await laidOut(tricarbonyl("Mn", "N").model, style))).toEqual([]);
     expect(stating(await laidOut(sandwich("Fe", CP, 2).model, style))).toEqual([]);
   }, 60_000);
 

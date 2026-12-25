@@ -2535,19 +2535,19 @@ export function bondValenceSums(atoms: readonly Atom[], bonds: readonly Bond[]):
   const setSum = new Map<number, number>();
   const toMetals = new Map<number, number>();
   const add = (to: Map<number, number>, i: number, order: number) => void to.set(i, (to.get(i) ?? 0) + order);
-  const [lines, orders] = [bonds.map((b) => ({ ...b, a: b.a1, b: b.a2, dative: bondKind(b) === "dative" })), bonds.map((b) => b.order)];
-  const faceOn = faceOnValence(atoms, lines, orders);
+  const [lines, orders] = [bonds.map((b) => ({ ...b, a: b.a1, b: b.a2, dative: bondKind(b) === "dative", ...(b.stereo === "up" || b.stereo === "down" ? { wedgeAt: b.narrow ?? b.a1 } : {}) })), bonds.map((b) => b.order)];
+  for (const b of lines) for (const i of [b.a, b.b]) add(setSum, i, setValenceOrder(b, atoms[i]?.el));
+  // (its hydrogens told of an atom a file sets the valence of: a BH3's count with its boron's bonds, an alkene's with its carbon's)
+  const told = atoms.map((a, i) => (a.valence != null ? { ...a, hs: Math.max(0, a.valence - (setSum.get(i) ?? 0)) } : a));
+  const faceOn = faceOnValence(told, lines, orders);
   lines.forEach((b, k) => {
     for (const [i, j] of [[b.a, b.b], [b.b, b.a]] as const) {
       const order = faceOn?.lines.get(k) ?? valenceOrder(b, atoms[i]?.el, i === b.b ? atoms[j]?.el : undefined);
       add(orderSum, i, order);
       if (metal.has(atoms[j]?.el ?? "")) add(toMetals, i, order);
-      add(setSum, i, setValenceOrder(b, atoms[i]?.el, atoms[j]?.el));
     }
   });
   faceOn?.held.forEach((order, i) => [orderSum, toMetals].forEach((sum) => add(sum, i, order)));
-  // (its hydrogens told of an atom a file sets the valence of: a BH3's count with its boron's bonds)
-  const told = atoms.map((a, i) => (a.valence != null ? { ...a, hs: Math.max(0, a.valence - (setSum.get(i) ?? 0)) } : a));
   for (const pair of plainPairs(told, lines, orders, atoms.map((_, i) => orderSum.get(i) ?? 0), faceOn?.lines)) {
     if (!pair.told) continue;
     const more = lentMore(atoms[pair.donor].el);

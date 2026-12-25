@@ -9,6 +9,8 @@
  * metal's own are paired, what an R stands for - is said to be so, never
  * guessed.
  */
+import { faceOnAsAlkyne, faceOnOpen } from "../../../../lib/chem/perception/faceOn";
+import { valenceOrders } from "../../../../lib/chem/perception/kekule";
 import type { Option } from "../../../../lib/options";
 import { electronsOf } from "../../../../lib/chem/electrons";
 import { countedDrawn } from "../../../../lib/chem/molWriter";
@@ -32,9 +34,12 @@ export const CHECK_OPTIONS: readonly Option[] = [
  * What is said of one structure: kept as drawn - with, where it could not
  * be told whether it is a radical, the atoms that leave it open, by their
  * elements or labels: `untold`, or `odd` where its electrons are an odd
- * number all the same - or set aside with why and its kind.
+ * number all the same, and those whose hydrogens the drawing leaves open
+ * (`hydrogens`: a ring's N on a metal), and whether a C=C on a metal in it
+ * was read as an alkyne's complex and may have been meant for an alkene
+ * (`alkyne`) - or set aside with why and its kind.
  */
-export type Checked = { as: "drawn"; untold?: string[]; odd?: string[] } | { aside: string; kind: string };
+export type Checked = { as: "drawn"; untold?: string[]; odd?: string[]; hydrogens?: string[]; alkyne?: true } | { aside: string; kind: string };
 
 /** Atoms said as a chemist reads them: their elements, each once, in the order met - "C, O". */
 export function described(atoms: readonly { el: string }[]): string {
@@ -58,8 +63,8 @@ export type ReadAtom = { el: string; charge: number };
  */
 export type ReadPiece = { atoms: ReadAtom[]; electrons: number | null; unpaired: ReadAtom[]; either: ReadAtom[]; beyond: ReadAtom[]; multiplicity: number | null };
 
-/** What Meno reads of a structure drawn, for `checked`: how many parts it has, its atoms with too many bonds, and its pieces' electrons; where it has no part, what is drawn in place of one (`alone`). */
-export type ReadStructure = { parts: number; over: { el: string }[]; pieces: ReadPiece[]; alone?: { el: string }[] };
+/** What Meno reads of a structure drawn, for `checked`: how many parts it has, its atoms with too many bonds, and its pieces' electrons; its atoms on a metal whose hydrogens the drawing leaves open (`open`), and whether a C=C on one is read as an alkyne's complex (`alkyne`; lib/chem/perception/faceOn); where it has no part, what is drawn in place of one (`alone`). */
+export type ReadStructure = { parts: number; over: { el: string }[]; pieces: ReadPiece[]; open?: { el: string }[]; alkyne?: true; alone?: { el: string }[] };
 
 /** A structure drawn as the step reads it. A label that is no structure alone - an R, one Meno does not know - is none of its parts. */
 export function readOf(drawn: Model): ReadStructure {
@@ -77,7 +82,10 @@ export function readOf(drawn: Model): ReadStructure {
     }));
   });
   if (!parts.length) return { parts: 0, over: [], pieces, alone: [...countedDrawn(drawn).unnamed.values()].map((el) => ({ el })) };
-  return { parts: parts.length, over: overOf(drawn), pieces };
+  // (of the drawing itself: a part as it is asked about has a ligand's lines made one bond, which says that it is an alkene)
+  const { atoms, bonds } = countedDrawn(drawn);
+  const open = faceOnOpen(atoms, bonds, valenceOrders(atoms, bonds)).map((i) => ({ el: atoms[i].el }));
+  return { parts: parts.length, over: overOf(drawn), pieces, ...(open.length ? { open } : {}), ...(faceOnAsAlkyne(atoms, bonds).length ? { alkyne: true as const } : {}) };
 }
 
 /**
@@ -92,8 +100,17 @@ export function readOf(drawn: Model): ReadStructure {
  * kept too: an unpaired electron of the metal's own makes no radical
  * (lib/chem/electrons), but that there is one is known, and is said.
  * One with no part to check, a label alone, is set aside, saying so.
+ * Of one kept, the atoms whose hydrogens the drawing leaves open are named,
+ * and a C=C on a metal read as an alkyne's complex is told of.
  */
 export function checked(read: ReadStructure, keep: ReadonlySet<Check>): Checked {
+  const found = judged(read, keep);
+  if (!("as" in found)) return found;
+  return { ...found, ...(read.open?.length ? { hydrogens: [...new Set(read.open.map((a) => a.el))] } : {}), ...(read.alkyne ? { alkyne: true as const } : {}) };
+}
+
+/** `checked`, but for the hydrogens left open. */
+function judged(read: ReadStructure, keep: ReadonlySet<Check>): Checked {
   const { parts, over, pieces, alone } = read;
   if (!parts) return { aside: alone?.length ? `no structure to check: ${described(alone)} alone` : "no structure to check", kind: "unreadable" };
   if (!keep.has("parts") && parts > 1) return { aside: `${parts} parts (a salt, or a mixture)`, kind: "parts" };
@@ -134,17 +151,22 @@ export function* checkedInTurns(drawn: readonly Model[], keep: ReadonlySet<Check
  * does not tell, each with the atoms that leave them open: how many could
  * not be told to be radicals or not - "2 not checked for radicals (Fe, R)" -
  * and how many have an odd number of them, so at least one unpaired - "1
- * kept with an odd number of electrons (Cu)".
+ * kept with an odd number of electrons (Cu)" - and how many hold a ligand
+ * whose hydrogens it does not tell: "1 with hydrogens the drawing leaves
+ * open (N)" - and how many have a C=C on a metal read as an alkyne's
+ * complex, and how the alkene is drawn.
  */
 export function untoldSaid(answers: readonly Checked[]): string | null {
-  const line = (of: "untold" | "odd", words: string) => {
+  const line = (of: "untold" | "odd" | "hydrogens", words: string) => {
     const found = answers.flatMap((a) => ("as" in a && a[of] ? [a[of]] : []));
     if (!found.length) return [];
     const named = [...new Set(found.flat())];
     const shown = named.length > UNTOLD_NAMED ? [...named.slice(0, UNTOLD_NAMED), "others"] : named;
     return [`${found.length} ${words} (${shown.join(", ")})`];
   };
-  return [...line("untold", "not checked for radicals"), ...line("odd", "kept with an odd number of electrons")].join(" \u00b7 ") || null;
+  const alkynes = answers.filter((a) => "as" in a && a.alkyne).length;
+  const asAlkyne = alkynes ? [`${alkynes} with a C=C on a metal read as an alkyne complex (an alkene: one line to the middle of the C=C, or dashed lines)`] : [];
+  return [...line("untold", "not checked for radicals"), ...line("odd", "kept with an odd number of electrons"), ...line("hydrogens", "with hydrogens the drawing leaves open"), ...asAlkyne].join(" \u00b7 ") || null;
 }
 
 /** How many of the atoms that leave it open the step's line names. */

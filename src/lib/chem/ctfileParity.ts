@@ -41,7 +41,7 @@ export function atomParities(model: WriterModel): Map<number, 1 | 2 | 3> {
     return p == null || q == null ? [] : [{ b, p, q }];
   });
   const counts = valenceCounts(
-    model.atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}) })),
+    model.atoms.map((a) => ({ el: a.el, x: a.x, y: a.y, ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}) })),
     ends.map(({ b, p, q }) => ({ a: p, b: q, order: b.order, ...(b.dative ? { dative: true } : {}), ...(b.coordination ? { coordination: true } : {}), ...(b.hydrogen ? { hydrogen: true } : {}), ...boundAt(b, index) })),
   );
   const hs = model.atoms.map((a, i) => (a.valence != null ? Math.max(0, a.valence - Math.round(counts.drawn[i])) : counts.hs[i]));

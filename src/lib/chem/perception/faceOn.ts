@@ -8,41 +8,69 @@
  * - three atoms or more joined to one another, each with a line to the same metal. No sigma-bound ligand is drawn so: an aryl, an alkyl, a
  *   cyclopropyl has one line, a metallacycle one to each of its two ends, which are not joined;
  * - two carbons joined by a triple bond, both with a line to the same transition metal: an alkyne;
- * - two carbons joined by a double bond, both with a line to the same transition metal, where the drawing says it is an alkene. By its lines alone it
- *   may as well be a metallacyclopropene - an alkyne's complex, or a benzyne's - which keeps its carbons as they are drawn. It is an alkene
- *   where its lines are dative or coordination bonds; where a carbon of it would have more than four bonds otherwise; where it has no other
- *   group, ethylene, as in Zeise's anion; or where its ligand is bound to the metal face-on elsewhere as well, as cycloocta-1,5-diene is.
- *   Any other is left as it is drawn, and so are two atoms joined by a single bond, a metallacyclopropane, and a C=O or a C=N;
+ * - two carbons joined by a double bond, both with a line to the same transition metal, where the drawing says it is an alkene. By its valences
+ *   alone it is a metallacyclopropene, the complex of an alkyne, a cyclohexyne or a benzyne, and keeps its carbons as they are drawn:
+ *   (Ph3P)2Pt(PhCCPh) gains no hydrogen. It is an alkene
+ *   - where its lines are dative or coordination bonds;
+ *   - where a carbon of it would have more than four bonds otherwise, its hydrogens drawn or stated counted with them: two groups, or a group
+ *     and a hydrogen;
+ *   - where its two groups lie on opposite sides of it (`across`: trans-stilbene), or a wedge or a hash starts at a carbon of it: an alkyne's
+ *     two groups both bend away from the metal, in one plane with it;
+ *   - where it has no other group, ethylene, as in Zeise's anion; or where its ligand is bound to the metal face-on elsewhere as well, as
+ *     cycloocta-1,5-diene is by its other C=C.
+ *   Any other is left as it is drawn, and told of where it may be either (`faceOnAsAlkyne`). So are two atoms joined by a single bond, a
+ *   metallacyclopropane, and a C=O or a C=N;
  * - the atoms of a multi-centre bond.
  *
  * What the metal takes (`faceOnValence`): of an atom with a double or a triple bond of its own, a charge or an unpaired electron, nothing -
  * its electrons are the ligand's own; nor of a boron, which has none left over: each of its three is in a bond (a borole's B-H). Of one with none of these - the fifth carbon of a cyclopentadienyl drawn with its two double bonds, an
  * allyl's end, each atom of a ring drawn with no double bonds - one, over all the metals it is so bound to: the ring's odd electron, shared
  * with the metal as a bond is.
+ *
+ * So too of the N, P, As or Sb of a five-membered ring bound by all five of its atoms, however the bond is drawn - a pyrrolyl, a phospholyl,
+ * an imidazolyl, the ring of an indolyl or a carbazolyl (`azolyl`): azaferrocene's nitrogen has no hydrogen. One whose three bonds are drawn
+ * or stated already - N-methylpyrrole's, a pyrrole's with its H drawn - lends its pair with the ring's electrons: nothing. A pyrrole bound by
+ * its four carbons alone keeps its N-H, its nitrogen no atom of the ligand's face. In a ring of another size (1H-azepine, 1,2-dihydro-1,2-azaborine)
+ * the drawing does not say which it is: a plain line to the atom takes one, a bond to the centre or a lent line none, and it is told of.
  */
+import * as ownMath from "../../ownMath";
 import { metal, transitionMetal } from "./elements";
 
-/** An atom as this reads it: its element, its charge and its unpaired electrons. */
-export type FaceOnAtom = { el: string; charge?: number; radical?: string };
-/** A bond as this reads it: its atoms by index, its order (4 aromatic), its kind, and, of a multi-centre bond, the atoms it binds by index. */
-export type FaceOnBond = { a: number; b: number; order: number; dative?: boolean; coordination?: boolean; hydrogen?: boolean; endpoints?: readonly number[]; attach?: "all" | "any" };
+/** An atom as this reads it: its element, its charge, its unpaired electrons, its hydrogens where they are given, and where it is drawn. */
+export type FaceOnAtom = { el: string; charge?: number; radical?: string; hs?: number; x?: number; y?: number };
+/** A bond as this reads it: its atoms by index, its order (4 aromatic), its kind, of a multi-centre bond, the atoms it binds by index; and of a wedge or a hash the atom it starts at (`wedgeAt`). */
+export type FaceOnBond = { a: number; b: number; order: number; dative?: boolean; coordination?: boolean; hydrogen?: boolean; endpoints?: readonly number[]; attach?: "all" | "any"; wedgeAt?: number };
 /** A ligand bound face-on: its metal, its atoms, and the lines from the metal to them, by the bonds' indices - none for a multi-centre bond's. */
 export type FaceOnSystem = { metal: number; atoms: number[]; lines: number[] };
 
-/** The atoms a multi-centre bond binds, by their index (`at`, by id), to hand on with its bond; nothing of any other bond. */
-export function boundAt(b: { endpoints?: readonly number[]; attach?: "all" | "any" }, at: ReadonlyMap<number, number>): Pick<FaceOnBond, "endpoints" | "attach"> {
-  return b.endpoints?.length ? { endpoints: b.endpoints.flatMap((id) => at.get(id) ?? []), ...(b.attach ? { attach: b.attach } : {}) } : {};
+/** The atoms a multi-centre bond binds, and the atom a wedge or a hash starts at, by their index (`at`, by id), to hand on with the bond; nothing of any other bond. */
+export function boundAt(b: { a: number; endpoints?: readonly number[]; attach?: "all" | "any"; stereo?: string; narrow?: number }, at: ReadonlyMap<number, number>): Pick<FaceOnBond, "endpoints" | "attach" | "wedgeAt"> {
+  const wedge = b.stereo === "up" || b.stereo === "down" ? at.get(b.narrow ?? b.a) : undefined;
+  return {
+    ...(b.endpoints?.length ? { endpoints: b.endpoints.flatMap((id) => at.get(id) ?? []), ...(b.attach ? { attach: b.attach } : {}) } : {}),
+    ...(wedge != null ? { wedgeAt: wedge } : {}),
+  };
 }
 
 const lent = (b: FaceOnBond) => !!b.dative || !!b.coordination;
 /** The elements with no pair of their own to keep a hydrogen by: an atom of one, bound through a multi-centre bond with no double bond of its own, shares an electron with the metal; a pyrrole's N-H does not. */
 const GROUP_14 = new Set(["C", "Si", "Ge"]);
+/** The elements of three bonds and a pair: a ring's atom of one gives the ring's electrons that pair, or, its third bond the metal's, one electron. */
+const GROUP_15 = new Set(["N", "P", "As", "Sb"]);
+/** How far off the line of a C=C, as a sine, a group has to lie to be on a side of it. */
+const ASIDE = 0.2;
 
 /** Each ligand bound face-on, by the metal's place among the atoms and the ligand's first atom. */
 export function faceOnSystems(atoms: readonly FaceOnAtom[], bonds: readonly FaceOnBond[]): FaceOnSystem[] {
+  return systemsOf(atoms, bonds).systems;
+}
+
+/** `faceOnSystems`, and the C=C with plain lines left as they are drawn, metallacyclopropenes, that a chemist may have meant for an alkene (`either`). */
+function systemsOf(atoms: readonly FaceOnAtom[], bonds: readonly FaceOnBond[]): { systems: FaceOnSystem[]; either: (readonly [number, number])[] } {
   const isMetal = atoms.map((a) => metal.has(a.el));
-  if (!isMetal.includes(true)) return [];
+  if (!isMetal.includes(true)) return { systems: [], either: [] };
   const out: FaceOnSystem[] = [];
+  const either: (readonly [number, number])[] = [];
   // (each metal's lines to a ligand's atoms, and each such atom's own bonds within its ligand)
   const lines = new Map<number, Map<number, number>>();
   const within = new Map<number, number[]>();
@@ -73,6 +101,37 @@ export function faceOnSystems(atoms: readonly FaceOnAtom[], bonds: readonly Face
     for (const i of seen) for (const k of within.get(i) ?? []) if (among(other(k, i))) seen.add(other(k, i));
     return [...seen];
   };
+  /**
+   * Whether the double bond `k` may as well be drawn elsewhere: a ring of six atoms or of ten through it, double and single bonds by turns,
+   * an aromatic one - a phenylene's, a naphthalene's.
+   */
+  const resonant = (k: number): boolean => {
+    const { a: start, b: next } = bonds[k];
+    const on = (i: number, seen: readonly number[]): boolean =>
+      (within.get(i) ?? []).some((s) => {
+        const x = other(s, i);
+        if (bonds[s].order !== 1) return false;
+        if (x === start) return seen.length % 4 === 2;
+        if (seen.includes(x) || seen.length > 8) return false;
+        return within.get(x)!.some((d) => bonds[d].order === 2 && !seen.includes(other(d, x)) && on(other(d, x), [...seen, x, other(d, x)]));
+      });
+    return on(next, [start, next]);
+  };
+  /** Whether the groups of a C=C, one on each of its carbons, are drawn on opposite sides of it. */
+  const across = (p: number, q: number): boolean => {
+    const [o, d] = [atoms[p], atoms[q]];
+    const side = (i: number): number => {
+      const groups = within.get(i)!.map((k) => atoms[other(k, i)]).filter((x) => x !== o && x !== d);
+      const [g] = groups;
+      const at = atoms[i];
+      if (groups.length !== 1 || [o, d, g].some((x) => x.x == null || x.y == null)) return 0;
+      const [ux, uy, vx, vy] = [d.x! - o.x!, d.y! - o.y!, g.x! - at.x!, g.y! - at.y!];
+      const sine = (ux * vy - uy * vx) / (ownMath.hypot(ux, uy) * ownMath.hypot(vx, vy));
+      return Math.abs(sine) > ASIDE ? Math.sign(sine) : 0;
+    };
+    return side(p) * side(q) < 0;
+  };
+  const wedged = new Set(bonds.flatMap((b) => b.wedgeAt ?? []));
   const metalsOf = (i: number) => [...lines].flatMap(([m, at]) => (at.has(i) ? [m] : []));
   for (const [m, at] of [...lines].sort((p, q) => p[0] - q[0])) {
     const found: number[][] = [];
@@ -95,13 +154,63 @@ export function faceOnSystems(atoms: readonly FaceOnAtom[], bonds: readonly Face
       if (metalsOf(p).length > 1 || metalsOf(q).length > 1) return false;
       const own = [p, q].map((i) => within.get(i)!);
       if (own.every((ks) => ks.length === 1)) return true;
-      if (own.some((ks) => ks.reduce((sum, k) => sum + (bonds[k].order > 3 ? 1 : bonds[k].order), 1) > 4)) return true;
+      if (own.some((ks, n) => ks.reduce((sum, k) => sum + (bonds[k].order > 3 ? 1 : bonds[k].order), 1 + (atoms[[p, q][n]].hs ?? 0)) > 4)) return true;
+      if (wedged.has(p) || wedged.has(q) || across(p, q)) return true;
       const ligand = new Set(reached(p, () => true));
-      return found.some((run) => ligand.has(run[0])) || pairs.some((o) => o.bond !== bond && ligand.has(o.atoms[0]));
+      if (found.some((run) => ligand.has(run[0])) || pairs.some((o) => o.bond !== bond && ligand.has(o.atoms[0]))) return true;
+      if (!resonant(bond) && atoms[p].hs == null && atoms[q].hs == null) either.push([p, q]);
+      return false;
     });
     for (const run of [...found, ...said.map((p) => p.atoms as number[])]) out.push({ metal: m, atoms: run, lines: run.map((i) => at.get(i)!) });
   }
-  return out;
+  return { systems: out, either };
+}
+
+/** The atoms of each system that are joined to two others of it, where it is a ring of five: every one of them; none of any other system. */
+function ringOfFive(s: FaceOnSystem, bonds: readonly FaceOnBond[]): boolean {
+  if (s.atoms.length !== 5) return false;
+  const near = new Map(s.atoms.map((i) => [i, 0]));
+  for (const b of bonds) if (!b.endpoints?.length && !b.hydrogen && near.has(b.a) && near.has(b.b)) for (const i of [b.a, b.b]) near.set(i, near.get(i)! + 1);
+  return [...near.values()].every((n) => n === 2);
+}
+
+/**
+ * Each C=C with two plain lines to a transition metal that is read as an alkyne's complex, its two carbons by index, where it may have been
+ * meant for an alkene: none of an aromatic ring's (a benzyne's), nor across two metals, nor with its hydrogens stated.
+ */
+export const faceOnAsAlkyne = (atoms: readonly FaceOnAtom[], bonds: readonly FaceOnBond[]): (readonly [number, number])[] => systemsOf(atoms, bonds).either;
+
+/**
+ * The atoms of the ligands bound face-on whose hydrogens the drawing leaves open, by index: the N, P, As or Sb of two bonds in a ring that is
+ * no azolyl's, which may have its hydrogen or the metal in its place. None that states its hydrogens. Each is counted as the head of this file
+ * says; this is what is told with the count.
+ */
+export function faceOnOpen(atoms: readonly FaceOnAtom[], bonds: readonly FaceOnBond[], orders: readonly number[]): number[] {
+  const { systems } = systemsOf(atoms, bonds);
+  const open = new Set<number>();
+  const { own, bonded } = ownElectrons(atoms, bonds, orders, systems);
+  for (const s of systems) if (s.atoms.length > 2) for (const i of s.atoms) if (GROUP_15.has(atoms[i].el) && !own.has(i) && bonded(i) === 2 && !azolyl(s, atoms, bonds, own)) open.add(i);
+  return [...open].filter((i) => atoms[i].hs == null).sort((p, q) => p - q);
+}
+
+/** Whether a system is a five-membered ring whose odd electron is on its N, P, As or Sb: one atom of it alone with no double bond, or, drawn with none, each; no boron in it, which has room for the pair. */
+function azolyl(s: FaceOnSystem, atoms: readonly FaceOnAtom[], bonds: readonly FaceOnBond[], own: ReadonlySet<number>): boolean {
+  const without = s.atoms.filter((i) => !own.has(i)).length;
+  return (without === 1 || without === 5) && !s.atoms.some((i) => atoms[i].el === "B") && ringOfFive(s, bonds);
+}
+
+/** The atoms of `systems` whose electrons are the ligand's own (`own`): a multiple bond within the ligand, a charge or an unpaired electron; and the bonds an atom has but those to metals, its hydrogens stated with them (`bonded`). */
+function ownElectrons(atoms: readonly FaceOnAtom[], bonds: readonly FaceOnBond[], orders: readonly number[], systems: readonly FaceOnSystem[]): { own: Set<number>; bonded: (i: number) => number } {
+  const own = new Set(systems.flatMap((s) => s.atoms).filter((i) => atoms[i].charge || atoms[i].radical));
+  const taken = atoms.map((a) => a.hs ?? 0);
+  bonds.forEach((b, k) => {
+    if (b.hydrogen || lent(b) || metal.has(atoms[b.a]?.el ?? "") || metal.has(atoms[b.b]?.el ?? "")) return;
+    for (const i of [b.a, b.b]) {
+      taken[i] += orders[k] <= 3 ? orders[k] : 0;
+      if (orders[k] >= 2 && orders[k] <= 3) own.add(i);
+    }
+  });
+  return { own, bonded: (i) => taken[i] };
 }
 
 /**
@@ -112,23 +221,26 @@ export function faceOnSystems(atoms: readonly FaceOnAtom[], bonds: readonly Face
 export function faceOnValence(atoms: readonly FaceOnAtom[], bonds: readonly FaceOnBond[], orders: readonly number[]): { lines: ReadonlyMap<number, number>; held: ReadonlyMap<number, number> } | null {
   const systems = faceOnSystems(atoms, bonds);
   if (!systems.length) return null;
-  // (an atom whose electrons are the ligand's own: a multiple bond within its ligand, a charge or an unpaired electron)
-  const own = new Set(systems.flatMap((s) => s.atoms).filter((i) => atoms[i].charge || atoms[i].radical));
-  bonds.forEach((b, k) => {
-    if (b.hydrogen || lent(b) || orders[k] < 2 || orders[k] > 3 || metal.has(atoms[b.a]?.el ?? "") || metal.has(atoms[b.b]?.el ?? "")) return;
-    own.add(b.a);
-    own.add(b.b);
-  });
+  const { own, bonded } = ownElectrons(atoms, bonds, orders, systems);
   const lines = new Map<number, number>();
   const held = new Map<number, number>();
   const shared = new Set<number>();
-  for (const s of systems)
+  for (const s of systems) {
+    const ofAzolyl = azolyl(s, atoms, bonds, own);
+    /** Whether the metal has an electron of atom `i`, its line `line`, where it is not the ligand's own. */
+    const gives = (i: number, line: number | undefined): boolean => {
+      const { el } = atoms[i];
+      if (GROUP_14.has(el)) return true;
+      if (GROUP_15.has(el) && bonded(i) > 2) return false;
+      return (ofAzolyl && GROUP_15.has(el)) || (line != null && !lent(bonds[line]) && el !== "B");
+    };
     s.atoms.forEach((i, n) => {
       const line = s.lines[n] as number | undefined;
-      const takes = !own.has(i) && !shared.has(i) && (GROUP_14.has(atoms[i].el) || (line != null && !lent(bonds[line]) && atoms[i].el !== "B")) ? 1 : 0;
+      const takes = !own.has(i) && !shared.has(i) && gives(i, line) ? 1 : 0;
       if (takes) shared.add(i);
       if (line != null) lines.set(line, takes);
       else if (takes) held.set(i, 1);
     });
+  }
   return { lines, held };
 }

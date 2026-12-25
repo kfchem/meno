@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { faceOnSystems, faceOnValence, type FaceOnAtom, type FaceOnBond } from "./faceOn";
+import { faceOnAsAlkyne, faceOnOpen, faceOnSystems, faceOnValence, type FaceOnAtom, type FaceOnBond } from "./faceOn";
 import { valenceCounts, type CountedAtom } from "./hydrogens";
 import { overBonded } from "./overBonded";
 
@@ -180,8 +180,19 @@ describe("the same by one multi-centre bond", () => {
     expect(centred("Fe", single(CP)).formula()).toBe("C10H10Fe");
     expect(centred("Cr", BENZENE).formula()).toBe("C12H12Cr");
   });
-  it("a pyrrole keeps its N-H", () => {
-    expect(centred("Fe", CP, ["C", "C", "C", "C", "N"]).formula()).toBe("C8H10FeN2");
+  it("a pyrrolyl's N, a phospholyl's P and an arsolyl's As have none, their third bond the metal's", () => {
+    expect(centred("Fe", CP, ["C", "C", "C", "C", "N"]).formula()).toBe("C8H8FeN2");
+    expect(centred("Fe", single(CP), ["C", "C", "C", "C", "N"]).formula()).toBe("C8H8FeN2");
+    expect(centred("Fe", CP, ["C", "C", "C", "C", "P"]).formula()).toBe("C8H8FeP2");
+    expect(centred("Fe", CP, ["C", "C", "C", "C", "As"]).formula()).toBe("C8H8As2Fe");
+  });
+  it("a 1,2-azaborolyl keeps its B-H and its N-H, the pair of its N the ring's", () => {
+    expect(centred("Fe", single(CP), ["C", "C", "C", "B", "N"]).formula()).toBe("C6H10B2FeN2");
+  });
+  it("a ring of six keeps the N-H of a 1,2-dihydro-1,2-azaborine, and says it is open", () => {
+    const d = centred("Cr", [2, 1, 2, 1, 1, 1], ["C", "C", "C", "C", "B", "N"]);
+    expect(d.formula()).toBe("C8H12B2CrN2");
+    expect(faceOnOpen(d.atoms, d.bonds, d.bonds.map((b) => b.order)).map((i) => d.atoms[i].el)).toEqual(["N", "N"]);
   });
   it("a bond to any one of a ring's atoms, not said which, takes nothing", () => {
     const d = centred("Fe", CP, undefined, "any");
@@ -222,10 +233,20 @@ describe("a C=C or a C#C", () => {
     const lent = pair("Pt", 2, [1, 1], { dative: true });
     expect(lent.d.hydrogens(lent.ends)).toEqual([1, 1]);
   });
-  it("one with a group at each end and plain lines stays as it is drawn: an alkyne's complex is drawn so", () => {
-    const { d, ends } = pair("Pt", 2, [1, 1]);
-    expect(d.systems()).toEqual([]);
+  it("one with a group at an end or at both and plain lines stays as it is drawn on any metal, an alkyne's complex, and is told of", () => {
+    for (const metal of ["Pt", "Zr"])
+      for (const [groups, hs] of [[[1, 1], [0, 0]], [[1, 0], [0, 1]]] as const) {
+        const { d, ends } = pair(metal, 2, groups);
+        expect(d.systems()).toEqual([]);
+        expect(d.hydrogens(ends)).toEqual(hs);
+        expect(faceOnAsAlkyne(d.atoms, d.bonds)).toEqual([ends]);
+      }
+  });
+  it("one on two metals stays as it is drawn, an alkyne across the two", () => {
+    const { d, ends } = pair("Co", 2, [1, 1]);
+    d.lines(d.at("Co"), ends);
     expect(d.hydrogens(ends)).toEqual([0, 0]);
+    expect(faceOnAsAlkyne(d.atoms, d.bonds)).toEqual([]);
   });
   it("an alkyne drawn with its triple bond is no carbon of five bonds", () => {
     const { d, ends } = pair("Pt", 3, [1, 1]);

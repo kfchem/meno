@@ -42,14 +42,14 @@ export { degrees, drawingOf, narrowEnd, readAs, undrawnHydrogens } from "../../.
  */
 export function valenceTakenAt(
   id: number,
-  model: { atoms: readonly { id: number; el?: string; abbrev?: unknown; charge?: number; radical?: Radical; valence?: number }[]; bonds: readonly (Omit<DrawingBond, "order" | "id"> & { order?: number })[] },
+  model: { atoms: readonly { id: number; x?: number; y?: number; el?: string; abbrev?: unknown; charge?: number; radical?: Radical; valence?: number }[]; bonds: readonly (Omit<DrawingBond, "order" | "id"> & { order?: number })[] },
 ): number {
   const at = new Map(model.atoms.map((a, i) => [a.id, i]));
   const i = at.get(id);
   if (i == null) return 0;
   const stated = statedHydrogens(model);
   const { sum } = valenceCounts(
-    model.atoms.map((a) => ({ el: readAs({ el: a.el ?? "C", abbrev: a.abbrev }), ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}), ...(stated.has(a.id) ? { hs: stated.get(a.id) } : {}) })),
+    model.atoms.map((a) => ({ el: readAs({ el: a.el ?? "C", abbrev: a.abbrev }), x: a.x, y: a.y, ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}), ...(stated.has(a.id) ? { hs: stated.get(a.id) } : {}) })),
     model.bonds.flatMap((b) => {
       const [p, q] = [at.get(b.a), at.get(b.b)];
       return p == null || q == null ? [] : [{ ...b, order: b.order ?? 1, a: p, b: q, ...boundAt(b, at) }];

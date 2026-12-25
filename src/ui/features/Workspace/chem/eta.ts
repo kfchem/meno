@@ -8,7 +8,9 @@
  * go, and it goes with its bond.
  */
 import { isMetal } from "../../../../lib/layout/perceive";
-import { readAs } from "./drawing";
+import { setValenceOrder } from "../../../../lib/chem/molecule";
+import { transitionMetal } from "../../../../lib/chem/perception/elements";
+import { readAs, undrawnHydrogens } from "./drawing";
 import { allylCurve } from "../../../../lib/chem/allylArc";
 import { boundAt } from "../../../../lib/chem/perception/faceOn";
 import { valenceCounts, type CountedBond } from "../../../../lib/chem/perception/hydrogens";
@@ -45,7 +47,7 @@ export function valencesKept(model: Graph, left: readonly Bond[], systems: reado
   const index = new Map(model.atoms.map((a, i) => [a.id, i]));
   // (the stars the new bonds end at, after the drawing's own atoms)
   const atoms = [
-    ...model.atoms.map((a) => ({ el: readAs(a), ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}) })),
+    ...model.atoms.map((a) => ({ el: readAs(a), x: a.x, y: a.y, ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}) })),
     ...systems.map(() => ({ el: "*", hs: 0 })),
   ];
   const counted = (bonds: readonly Bond[]) => bonds.map((b): CountedBond => ({ ...b, a: index.get(b.a)!, b: index.get(b.b)!, ...boundAt(b, index) }));
@@ -64,6 +66,35 @@ export function valencesKept(model: Graph, left: readonly Bond[], systems: reado
     if (model.atoms[i].valence == null && was.hs[i] !== now.hs[i]) out.set(id, Math.round(now.drawn[i]) + was.hs[i]);
   }
   return out;
+}
+
+/** Each carbon of a C=C with a plain line to a transition metal (lib/chem/perception/faceOn: an alkene, or an alkyne's complex), by id, with what a valence it states counts of its bonds. */
+function onMetalByLines({ atoms, bonds }: Graph): Map<number, number> {
+  const at = new Map(atoms.map((a) => [a.id, a]));
+  if (!atoms.some((a) => transitionMetal.has(a.el))) return new Map();
+  const doubled = new Set(bonds.flatMap((b) => (b.order === 2 && at.get(b.a)?.el === "C" && at.get(b.b)?.el === "C" ? [b.a, b.b] : [])));
+  const lined = new Set(bonds.flatMap((b) => (b.dative || b.coordination || b.order !== 1 ? [] : [[b.a, b.b], [b.b, b.a]].flatMap(([i, m]) => (doubled.has(i) && transitionMetal.has(at.get(m)?.el ?? "") ? [i] : [])))));
+  return new Map([...lined].map((id) => [id, bonds.reduce((n, b) => n + (b.a === id || b.b === id ? setValenceOrder(b, "C") : 0), 0)]));
+}
+
+/**
+ * What each carbon of a C=C on a metal has to state as its valence, by id, to keep in `now` the hydrogens it has in `was`: whether such a bond
+ * is an alkene is read from where its groups lie, and Clean-up puts them elsewhere. None for one that keeps them, or states its valence.
+ */
+export function alkenesKept(was: Graph, now: Graph): Map<number, number> {
+  const on = onMetalByLines(now);
+  if (!on.size) return on;
+  const [before, after] = [undrawnHydrogens(was), undrawnHydrogens(now)];
+  const stated = new Set(now.atoms.flatMap((a) => (a.valence != null ? [a.id] : [])));
+  return new Map([...on].flatMap(([id, taken]) => (!stated.has(id) && before.has(id) && before.get(id) !== after.get(id) ? [[id, taken + before.get(id)!] as const] : [])));
+}
+
+/**
+ * What a carbon of such a C=C states as its valence, by id, where it was typed over with `count` hydrogens, one more than an alkyne's complex
+ * leaves it: CH on a stilbene's carbon, CH2 at propene's end. It is the alkene's then, and its other carbon has its hydrogens too.
+ */
+export function alkeneTyped(model: Graph, ids: readonly number[], count: number): Map<number, number> {
+  return new Map([...onMetalByLines(model)].flatMap(([id, taken]) => (ids.includes(id) && taken + count === 5 ? [[id, 5] as const] : [])));
 }
 
 /** The middle of `ids` among `at`, or null where any is missing. */

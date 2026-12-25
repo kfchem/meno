@@ -279,7 +279,7 @@ function openAmong(atoms: readonly WriterAtom[], listed: readonly WriterBond[], 
   const index = new Map(atoms.map((a, i) => [a.id, i]));
   const bonds = listed.map((b) => ({ ...b, a: index.get(b.a)!, b: index.get(b.b)!, ...boundAt(b, index) }));
   const hs = hydrogenCounts(
-    atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}) })),
+    atoms.map((a) => ({ el: a.el, x: a.x, y: a.y, ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}) })),
     bonds,
   );
   const open = openDoubleBonds({
@@ -293,11 +293,52 @@ function openAmong(atoms: readonly WriterAtom[], listed: readonly WriterBond[], 
 /**
  * The structure as a file holds it (`prepared`), a double bond whose side only a label's group drawn out would say marked as of neither
  * (`withSidesOpen`), each atom a reader would give other hydrogens than the core does with the valence that leaves it the core's
- * (`withStatedValences`): what both writers write.
+ * (`withStatedValences`): what both writers write. `centres`: whether the file holds a bond to a ligand's centre - V3000's does; V2000's does
+ * not, and has a line to each of the ligand's atoms for it (`withLinesForCentres`).
  */
-function written(model: WriterModel): { model: WriterModel; sups: Sup[]; aliases: Map<number, string> } {
+function written(model: WriterModel, centres: boolean): { model: WriterModel; sups: Sup[]; aliases: Map<number, string> } {
   const { model: out, sups, aliases, sideless } = prepared(model);
-  return { model: withStatedValences(withSidesOpen(out, sideless), aliases), sups, aliases };
+  const lined = centres ? { model: out, sups } : withLinesForCentres(out, sups);
+  return { model: withStatedValences(withSidesOpen(lined.model, sideless), aliases), sups: lined.sups, aliases };
+}
+
+/**
+ * A structure with each bond from an atom to the centre of a ring, a chain or an alkene (ENDPTS, ATTACH=ALL) as a plain line to each of its
+ * atoms, and no star at the centre: how a file with no such bond says what is bound. Read again, ferrocene is the ferrocene drawn so
+ * (perception/faceOn). Each atom keeps its hydrogens: where the lines would give it others - an ethylene's carbon on a magnesium - it states the
+ * valence that leaves it its own, and a valence it states already counts its lines. A bond to any one of several atoms (ATTACH=ANY) stays.
+ */
+function withLinesForCentres(model: WriterModel, sups: Sup[]): { model: WriterModel; sups: Sup[] } {
+  const el = new Map(model.atoms.map((a) => [a.id, a.el]));
+  const ends = new Map<number, number>();
+  for (const b of model.bonds) for (const i of [b.a, b.b]) ends.set(i, (ends.get(i) ?? 0) + 1);
+  const starOf = (b: WriterModel["bonds"][number]) => (b.endpoints?.length && b.attach !== "any" ? [b.b, b.a].find((i) => el.get(i) === "*" && ends.get(i) === 1) : undefined);
+  const stars = new Set(model.bonds.flatMap((b) => starOf(b) ?? []));
+  if (!stars.size) return { model, sups };
+  // (each atom's lines more than the bonds it had: what a valence it states counts besides)
+  const more = new Map<number, number>();
+  const add = (i: number, n: number) => more.set(i, (more.get(i) ?? 0) + n);
+  const bonds = model.bonds.flatMap((b): WriterModel["bonds"] => {
+    const star = starOf(b);
+    if (star == null) return [b];
+    const from = b.a === star ? b.b : b.a;
+    const to = b.endpoints!.filter((i) => el.has(i));
+    add(from, to.length - 1);
+    for (const i of to) add(i, 1);
+    return to.map((i) => ({ a: from, b: i, order: 1 }));
+  });
+  const atoms = model.atoms.filter((a) => !stars.has(a.id)).map((a) => (a.valence != null && more.get(a.id) ? { ...a, valence: a.valence + more.get(a.id)! } : a));
+  const before = countedDrawn(model);
+  const lined = { ...model, atoms, bonds };
+  const after = countedDrawn(lined);
+  const [was, now] = [before, after].map(({ atoms: of, bonds: by, at }) => {
+    const { hs, drawn } = valenceCounts(of, by);
+    return new Map(at.map((id, i) => [id, { hs: hs[i], drawn: Math.round(drawn[i]) }]));
+  });
+  return {
+    model: { ...lined, atoms: atoms.map((a) => (more.has(a.id) && a.valence == null && a.hCount == null && was.get(a.id)?.hs !== now.get(a.id)?.hs ? { ...a, valence: now.get(a.id)!.drawn + was.get(a.id)!.hs } : a)) },
+    sups: sups.map((s) => (s.atoms.some((i) => stars.has(i)) ? { ...s, atoms: s.atoms.filter((i) => !stars.has(i)) } : s)),
+  };
 }
 
 /**
@@ -367,11 +408,12 @@ export function countedDrawn(model: WriterModel): CountedDrawn {
         ...(b.coordination ? { coordination: true } : {}),
         ...(b.hydrogen ? { hydrogen: true } : {}),
         ...(endpoints?.length ? { endpoints, ...(b.attach === "any" ? { attach: "any" as const } : {}) } : {}),
+        ...(b.stereo === "up" || b.stereo === "down" ? { wedgeAt: index.get(b.narrow ?? b.a) } : {}),
       },
     ];
   });
   const stated = hydrogensStated(out.atoms, bonds);
-  const atoms = out.atoms.map((a, i) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}), ...stated(a, i) }));
+  const atoms = out.atoms.map((a, i) => ({ el: a.el, x: a.x, y: a.y, ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}), ...stated(a, i) }));
   const unnamed = new Map<number, string>();
   out.atoms.forEach((a, i) => {
     if (!stars.has(i) && !HYDROGEN_ISOTOPES.has(a.el) && (aliases.has(a.id) || a.list || !ELEMENT_SYMBOLS.has(a.el))) unnamed.set(i, drawnAs(a));
@@ -694,7 +736,7 @@ function chiralFlag(model: WriterModel): boolean {
 const PROGRAM_LINE = "  Meno    " + " ".repeat(10) + "2D";
 
 function writeV2000(given: WriterModel, title: string): string {
-  const { model, sups, aliases } = written(given);
+  const { model, sups, aliases } = written(given, false);
   const index = new Map(model.atoms.map((a, i) => [a.id, i]));
   const scale = MOL_BOND_LENGTH / NOMINAL_BOND_LENGTH;
   const bonds = rows(model, index);
@@ -744,7 +786,7 @@ function writeV3000(given: WriterModel, title: string): string {
 
 /** The structure as a V3000 CTAB block, BEGIN CTAB to END CTAB: a MOL file's, or one molecule's in an RXN file. */
 function ctabV3000(given: WriterModel): string[] {
-  const { model, sups: found, aliases } = written(given);
+  const { model, sups: found, aliases } = written(given, true);
   // (V3000 has no alias: a label is an abbreviation Sgroup of its one star atom)
   const sups = [...found, ...[...aliases].map(([id, label]) => ({ label, atoms: [id] }))];
   const groups = groupsOf(model, sups);
@@ -963,6 +1005,8 @@ function withStatedValences(model: WriterModel, aliases: Map<number, string>): W
   const stated = statedValences(
     model.atoms.map((a, i) => ({
       el: a.el,
+      x: a.x,
+      y: a.y,
       ...(a.charge ? { charge: a.charge } : {}),
       ...(a.radical ? { radical: a.radical } : {}),
       ...given(a, i),

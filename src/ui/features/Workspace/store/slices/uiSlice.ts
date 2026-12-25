@@ -19,6 +19,7 @@ import { keptAsWords, madeWords, shortLabel, wordsHead, wordsSaid } from "../../
 import { typedOutward } from "../../chem/labelOutward";
 import { labelTextOf, readLabel } from "../../utils/labelTyping";
 import { abbreviationOf, labelRefused } from "../../../../../lib/chem/abbreviations";
+import { alkeneTyped } from "../../chem/eta";
 import { undrawnHydrogens } from "../../../../../lib/layout/drawingOf";
 import { hydrogensKept } from "../../../../../lib/chem/labelOnBonds";
 import { ELEMENTS } from "../../../../../lib/chem/elements";
@@ -163,10 +164,13 @@ export function createUiSlice(
       );
       const beforeEdit = get().model;
       const changed = doc.edit(ids.length > 1 ? `change ${ids.length} atoms to ${value}` : value ? `change atom to ${value}` : "change atom", (d) => {
-        const labelled = ids.reduce((acc, i) => {
+        const written = ids.reduce((acc, i) => {
           const at = acc.model.atoms.find((a) => a.id === i);
           return at ? ops.setAtomChemistry(acc, i, chem(acc, at), as) : acc;
         }, d);
+        // (CH typed on a carbon of a C=C with two plain lines to a metal says that it is an alkene: chem/eta)
+        const alkene = typedH ? alkeneTyped(written.model, ids, typedH[1] ? Number(typedH[1]) : 1) : null;
+        const labelled = alkene?.size ? { ...written, model: { ...written.model, atoms: written.model.atoms.map((a) => (alkene.has(a.id) ? { ...a, valence: alkene.get(a.id)! } : a)) } } : written;
         // (the labels inside the Haworth ring an atom labelled belongs to, set clear of each other and of the ring's bonds, in the
         //  same step: projections/haworthLabels)
         const steps = haworthLabelsStepped(labelled.model, editorLayoutOptions(styleOf(labelled.style), { ownCuts: false }), new Set(ids));
