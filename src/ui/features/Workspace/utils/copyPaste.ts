@@ -494,9 +494,9 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
       captions[i] = free;
     }
   }
-  // (a workflow's parts, read as a workspace's are - what they did is a step's own, not a copy's)
+  // (a workflow's parts, read as a workspace's are: a copy of a step has not run, and carries the runs it copies - workflow/run `runsCarried`)
   const read = r.flow ? readWorkflow(r.flow) : undefined;
-  const flow = read ? { ...read, steps: read.steps.map(({ ran: _r, runs: _k, running: _g, ...s }) => s) } : undefined;
+  const flow = read ? { ...read, steps: read.steps.map(({ ran: _r, running: _g, ...s }) => s) } : undefined;
   const pictures = readEach(r.pictures, readPicture, "picture");
   // (slides where their place and size read, in their order; a print frame with its paper, where that reads as one - its size
   //  the paper's, as it was written)
@@ -717,7 +717,7 @@ function marksRead(v: unknown, length: number): WordsMark[] {
 }
 
 /** A picture as a record or a workspace carries it, as far as it reads: what it is known by, what it is, its size in pixels, where it lies, how large and how turned. */
-function readPicture(v: unknown): PictureItem | null {
+export function readPicture(v: unknown): PictureItem | null {
   const p = v as Partial<PictureItem> | null;
   if (!p || !isNum(p.id) || typeof p.name !== "string" || typeof p.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(p.sha256)) return null;
   if (!p.media || !PICTURE_MEDIA.includes(p.media as PictureMedia)) return null;

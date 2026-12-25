@@ -155,7 +155,7 @@ leaves it its drawing's.
 | An Rgroup (R# with M  RGP / RGROUPS) | R with its number superscript: R¹, R¹,². Typed as R1. | GR-9.1: a superscript number; a subscript is not acceptable, being read as a count. |
 | An atom list (L with M  ALS, or V3000's [..]) | The list in brackets, [N,O]; NOT [N,O] for a NOT list. | GR-9.1: a list in a label is enclosed in brackets. |
 | An alias (A line) | The atom is drawn as - and taken to be - its alias, its letters' case as written: CO is carbon monoxide, Co cobalt, HO a hydroxy. One in small letters only is read as an element's symbol where it is one (co is Co), as a label typed so is. | |
-| A contracted abbreviation (SUP not expanded, or the old G line) | One atom, labelled, where the group's first attachment is, holding the atoms and bonds it stands for (`abbrev`); its bonds out leave from it. *Expand abbreviation*, in its menu, draws them out, turned with its bond. | |
+| A contracted abbreviation (SUP not expanded, or the old G line) | One atom, labelled, where the group's first attachment is, holding the atoms and bonds it stands for (`abbrev`); its bonds out leave from it, each by the atom of the group the file's own bond is at - not by the order the group lists its bonds or its attachment points in. A group bonded twice to one atom is drawn out, and so is a metal's ring whose bond to the metal names a ring atom that is bonded out itself. *Expand abbreviation*, in its menu, draws them out, turned with its bond (docs/EDITOR-2D.md, *A group held under its label*). | |
 | An expanded abbreviation | Its atoms. | |
 | Any other label - an abbreviation, a class (Nu, Alk), a reserved type (A, Q, X, M, R, *) | Its counts subscript (CO2Me) - one after a closing bracket set as near to it as the same count stands to an h, P(OMe)3's 3 as PPh3's (`lib/chem/countGap.ts`): the bracket bends away from it - and a sign at its end its charge; read outward from its bond when that comes in from the right - or from its bonds, all of them from the right and none to the left, as a ring's atom on its left side has them: TBSO, MeO2C, BocHN, F3C - a symbol for a kind of group (PG, LG, EWG, EDG, Nu, E, Hal, Het: docs/EDITOR-2D.md) as the name it is, PGO, and a word read as nothing else whole, a capital and its small letters, AlkO. A label that reads as nothing at all (CH2CH2, xyz) is never turned round: drawn in the order typed on either side. No hydrogens of its own. | GR-2.3.3; reversed when bonded on its right, GR-2.1.6. |
 | The prefixes n-, s-, t-, sec-, tert-, i- (hyphenated) and o-, m-, p- | In italics: *t*-Bu, *s*-Bu, *p*-Ts; iPr and iBu upright, unhyphenated. The typeface's own italic, on the canvas and in an SVG or EMF; the canvas leans the upright letters of one that has none. | Table II sets them so, and prefers it (upright is acceptable); the names have them so (isopropyl, *tert*-butyl). |
@@ -671,7 +671,17 @@ abbreviation Sgroup labelling them, so that it reads back contracted. A
 label bonded more than once at the atom it is attached by - an NMe in a
 chain, an NBoc in a ring - has its own bonds there in the widest opening
 between those, on its bisector, as a drawn substituent's are (IUPAC
-GR-4.1.2): an NMe's methyl 120 degrees from each carbon. A
+GR-4.1.2): an NMe's methyl 120 degrees from each carbon. Where a label that
+holds its group as it was drawn leaves a double bond with the next bond
+straight on from it, within 10 degrees, or back along it, or with both
+groups of an end to one side of it, and no other atom of the group at that
+end tells its side, that double bond is written as cis or trans, not known
+(V2000's 3, V3000's CFG=2): the page says neither there
+(docs/EDITOR-2D.md, *What a label does not say*), and the places alone would
+name one. A stereocentre with a bond into such a group that has two of its
+bonds in line, so that its wedges say neither hand, is written with a wavy
+bond for its wedge - or a plain one, where the wavy bond would go to an
+atom of a double bond or to another centre. A
 label on a metal that names a ligand bound in a complex - Cp, Cp*, allyl,
 cod, CO - is written out as bound (lib/chem/boundLigand): a pi system
 through all its atoms, by a multi-centre bond (ENDPTS, ATTACH=ALL) to a

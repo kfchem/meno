@@ -94,17 +94,22 @@ describe("a large set its step leaves", () => {
     page.edit("run", () => doc);
     const kept = st.getState().sets.find((b) => b.made?.exit === "out")!.id;
     st.getState().removeSet(rest);
-    expect([st.getState().askDeleteSet, st.getState().sets.some((b) => b.id === rest)]).toEqual([[rest], true]);
-    st.getState().setWorkflowView({ askDeleteSet: null });
+    expect([st.getState().askDelete, st.getState().sets.some((b) => b.id === rest)]).toEqual([{ sets: [rest], steps: [] }, true]);
+    st.getState().letDelete(false);
     // (a selection holding it alone: asked, not nothing)
     st.setState({ selFlow: { sets: new Set([rest]), steps: new Set() } });
     st.getState().deleteSelection();
-    expect([st.getState().askDeleteSet, st.getState().sets.some((b) => b.id === rest)]).toEqual([[rest], true]);
-    st.getState().setWorkflowView({ askDeleteSet: null });
-    // (a selection holding it and more: the rest goes, it stays, asked about)
+    expect([st.getState().askDelete, st.getState().sets.some((b) => b.id === rest)]).toMatchObject([{ sets: [rest], steps: [] }, true]);
+    st.getState().letDelete(false);
+    // (a selection holding it and more: asked before any of it goes; told yes, all of it goes, and one undo brings it back)
+    const there = () => [rest, kept].map((id) => st.getState().sets.some((b) => b.id === id));
     st.setState({ selFlow: { sets: new Set([rest, kept]), steps: new Set() } });
     st.getState().deleteSelection();
-    expect([st.getState().sets.some((b) => b.id === rest), st.getState().sets.some((b) => b.id === kept), st.getState().askDeleteSet]).toEqual([true, false, [rest]]);
+    expect([there(), st.getState().askDelete]).toMatchObject([[true, true], { sets: [rest], steps: [] }]);
+    st.getState().letDelete(true);
+    expect([there(), st.getState().askDelete]).toEqual([[false, false], null]);
+    page.undo();
+    expect(there()).toEqual([true, true]);
     // (cut, as a cut deletes what it copied: left, and how many said back)
     const flow = { sets: [st.getState().sets.find((b) => b.id === rest)!], steps: [], wires: [] };
     expect(st.getState().deleteDrawn({ atoms: [], bonds: [], flow } as unknown as Parameters<ReturnType<typeof st.getState>["deleteDrawn"]>[0])).toBe(1);
@@ -113,7 +118,7 @@ describe("a large set its step leaves", () => {
     // (by its menu: asked, as by the key - heldStructures.test)
     // (asked: gone, its molecules with it)
     st.getState().removeSet(rest, true);
-    expect([st.getState().sets.some((b) => b.id === rest), st.getState().askDeleteSet]).toEqual([false, null]);
+    expect([st.getState().sets.some((b) => b.id === rest), st.getState().askDelete]).toEqual([false, null]);
   });
 
   it("takes in nothing dropped into its frame: what it holds is its own", () => {

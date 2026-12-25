@@ -23,6 +23,7 @@ import { greatest } from "../../../../lib/chem/lists";
 import { degrees, drawingOf, narrowEnd, type DrawingAtom, type DrawingBond } from "../../../../lib/layout/drawingOf";
 import { structureCentre } from "../../../../lib/chem/perception/stereo/from2d";
 import * as ownMath from "../../../../lib/ownMath";
+import { leftInLine } from "../../../../lib/chem/openAtLabel";
 
 // (the structure as a drawing, and what an atom is to a reader of elements: one way from a structure to the reader, the page's and a
 //  figure's - lib/layout/drawingOf)
@@ -371,7 +372,8 @@ function unsureIn(model: Model): Unsure {
   const marked = [...unread.keys()].filter((i) => atoms[i].hs <= 1 && around(i).some((n) => !unread.has(n)) && !found.atoms.includes(i));
   return {
     atoms: [...found.atoms, ...marked].map((i) => model.atoms[i].id),
-    bonds: found.bonds.map((i) => kept[i].id),
+    // (and each double bond a move left in line at a label's group, straight on though it is: ./heldGroup `inLineMarked`)
+    bonds: [...new Set([...found.bonds.map((i) => kept[i].id), ...kept.filter(leftInLine).map((b) => b.id)])],
     // (a centre a line leaves open: the line's words, as a structure read from a figure notes them - lib/chem/perception/stereo/from2d
     //  `lineOpenSaid`)
     ...(marked.length || found.said.size

@@ -103,7 +103,7 @@ const atomForAtom = (m: Model) => ({
 
 /**
  * For each option of the one table, a structure it changes something for, drawn awry: 4-(tert-butyldimethylsilyloxy)butanol's OTBS
- * for Labels, ibuprofen for Way round, cis-decalin for Hydrogens, a glucopyranose for Chairs; for Reaction, a step - anisole brominated at its 4-position, the
+ * for Labels, ibuprofen for Way round, cis-decalin for Hydrogens, camphor for Perspective, a glucopyranose for Chairs; for Reaction, a step - anisole brominated at its 4-position, the
  * product written with the anisole's atoms first, in its order - drawn as the engine draws each, put awry, its atom map made (`stepFor`). A new
  * option takes a structure here - the sweep below asks for one.
  */
@@ -111,6 +111,7 @@ const FOR: Readonly<Record<CleanUpField, string>> = {
   labels: "CC(C)(C)[Si](C)(C)OCCCCO",
   wayRound: "CC(C)Cc1ccc(cc1)C(C)C(=O)O",
   hydrogens: "C1CC[C@H]2CCCC[C@H]2C1",
+  perspective: "CC1(C)[C@@H]2CC[C@@]1(C)C(=O)C2",
   chairs: "OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O",
   reaction: "COc1ccccc1>>COc1ccc(cc1)Br",
 };
@@ -315,11 +316,12 @@ describe("clean_up: what it keeps, what it takes by a part, and what it refuses"
 
   it("refuses what the screen does not offer, and what is not of the table, in words - the page as it was", async () => {
     const refusals: [Record<string, unknown>, string][] = [
-      [{ ids: ["structure:1"], options: { label: "auto" } }, 'Clean-up has no option "label": only "labels", "wayRound", "hydrogens", "chairs", "reaction"'],
+      [{ ids: ["structure:1"], options: { label: "auto" } }, 'Clean-up has no option "label": only "labels", "wayRound", "hydrogens", "perspective", "chairs", "reaction"'],
       [{ ids: ["structure:1"], options: { labels: "none" } }, '"labels" is one of "auto", "byName", "byNameAlkylsDrawn", "drawnOut", "kept", not "none"'],
       [{ ids: ["structure:1"], options: "drawnOut" }, '"options" is an object - Options by name'],
       [{ ids: ["structure:1"], options: { chairs: "flat" } }, 'Clean-up\'s "chairs" is for sugar rings: none of these structures holds any'],
       [{ ids: ["structure:1"], options: { hydrogens: "none" } }, 'Clean-up\'s "hydrogens" is for stereocentres that carry an H of their own: none of these structures holds any'],
+      [{ ids: ["structure:1"], options: { perspective: "flat" } }, 'Clean-up\'s "perspective" is for bridged ring systems: none of these structures holds any'],
       [{ ids: ["structure:1"], options: { reaction: "alike" } }, `Clean-up's "reaction" is for ${CLEAN_UP_ROWS.find((r) => r.field === "reaction")!.says}: none of these structures holds any`],
       [{ ids: ["atom:3", "atom:4"], options: { labels: "drawnOut" } }, "Options are for whole structures: a part is cleaned up alone, as Clean up this part does"],
       [{ ids: ["structure:1", "arrow:1"] }, "Only structures, or their atoms and bonds, are cleaned up"],

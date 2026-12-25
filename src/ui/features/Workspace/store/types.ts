@@ -1,4 +1,5 @@
 import type { Appeared, Left } from "../utils/appear";
+import type { DeleteQuestion } from "../workflow/deleteAsked";
 import type { Conversation } from "../conversation/types";
 import type { SelectionHeld } from "./oneSelection";
 import type { Asked, Picked } from "../conversation/ask";
@@ -1053,7 +1054,8 @@ export type WorkflowSet = {
    * A result set of structures drawn: the atoms, by id, its step put on the
    * page as it last ran - all it takes away when the step runs again. A
    * structure the chemist joined to one of them by a bond keeps its own
-   * atoms.
+   * atoms. A copy of the set with its step says which of its own they are
+   * (workflow/parts `carriedRenumbered`).
    */
   put?: number[];
   /** A result set of a series made from one template: the core its structures share, by their atoms' places (`SeriesCore`). */
@@ -1224,22 +1226,36 @@ export type KeptJob = { job: string; files: KeptJobEntry[]; left?: LeftJobEntry[
 export type StepRunKept = StepRan & { kind: StepKind; options?: OptionValues; results?: RunKeptResults };
 /**
  * What a run gave, as its exits' sets hold it and an earlier run kept
- * keeps it: the molecules its first exit held, those its second held, and
- * what kind of set they make - with how many of each did not read from a
- * file, and were left out (`unread`, `restUnread`). Where they are
- * structures drawn, `drawn` holds them instead, each as drawn - its atoms,
- * its bonds and where they lie - and the two lists of molecules are empty.
+ * keeps it (workflow/runGave, the one place that reads and writes it). What
+ * its first exit held and what it set aside, where its first exit holds
+ * entries: the molecules of both, and what kind of set the first make -
+ * with how many of each did not read from a file, and were left out
+ * (`unread`, `restUnread`). Where they are structures drawn, `drawn` holds
+ * them instead, each as drawn - its atoms, its bonds and where they lie -
+ * and the two lists of molecules are empty. All else an exit held is in
+ * `more`, by exit: a chart, a table, a number, pictures, and what a later
+ * exit gave that is not what the step set aside.
  */
 export type RunKeptResults = {
   molecules: Omit<Molecule3D, "id" | "at">[];
   rest: Omit<Molecule3D, "id" | "at">[];
-  holds: SetKind;
+  /** What kind of set its first exit's entries make; none, where it holds no entries (a chart, a number, a table, pictures: `more`). */
+  holds?: SetKind;
   unread?: number;
   restUnread?: number;
   drawn?: { made: DrawnModel[]; rest: DrawnModel[]; core?: SeriesCore };
-  /** The tables its later exits hold, by exit (an Atom map's bond changes). */
-  tables?: Record<string, Table>;
+  more?: Record<string, ExitKept>;
 };
+/** A picture a run gave, as a run kept keeps it: as the page's, without its place on it - its bytes by their SHA-256, held as the page's are. */
+export type PictureKept = Omit<PictureItem, "id" | "x" | "y">;
+/** What one exit of a step held, as a run kept keeps it: what kind of thing, and the thing - none, where it held none of it. */
+export type ExitKept =
+  | { holds: Exclude<SetKind, "structures">; molecules: Omit<Molecule3D, "id" | "at">[]; unread?: number }
+  | { holds: "structures"; drawn: DrawnModel[]; core?: SeriesCore; unread?: number }
+  | { holds: "table"; table?: Table }
+  | { holds: "number"; number?: NumberValue }
+  | { holds: "chart"; chart?: ChartValue | DiagramValue }
+  | { holds: "pictures"; pictures: PictureKept[]; unread?: number };
 /**
  * A job a step's run started (lib/jobs): its id; the entries it is for, by
  * their place among those that came in; and the files of its folder its
@@ -1325,7 +1341,7 @@ export type ChipCopy = { all: string; energies: string | null };
 /** A line a card says that its menu copies - a step's failure, its program's last line - by the item's name (Workflow2D). */
 export type CopyLine = { name: string; text: string };
 
-export type WorkflowView = "hoveredSet" | "hoveredExit" | "chosenSet" | "hoveredStep" | "hoveredWire" | "openStep" | "choosingAtoms" | "wireDrag" | "wireRefused" | "workflowMenu" | "chipOver" | "askDeleteStep" | "askDeleteSet";
+export type WorkflowView = "hoveredSet" | "hoveredExit" | "chosenSet" | "hoveredStep" | "hoveredWire" | "openStep" | "choosingAtoms" | "wireDrag" | "wireRefused" | "workflowMenu" | "chipOver" | "askDelete";
 /**
  * A job of a step's, as last looked at (lib/jobs): where it is, when it
  * was asked for, started and ended; its place among those waiting, where it
@@ -2321,10 +2337,19 @@ export type EditorState = {
    * nothing changes.
    */
   putCompounds: (pdf: number, rows: readonly CompoundRow[], at: { x: number; y: number }) => number | null;
-  /** A set deleted, or several in one step - one that holds its molecules itself, on no page, which go with it, only once asked about (`askDeleteSet`), `asked`. */
+  /** A set deleted, or several in one step - one that holds its molecules itself, on no page, which go with it, only once asked about (`askDelete`), `asked`. */
   removeSet: (id: number | readonly number[], asked?: boolean) => void;
-  /** Sets that hold their molecules themselves asked to be deleted - by a key, or a selection that held them: the question asked (Workspace). */
-  askDeleteSet: number[] | null;
+  /**
+   * Sets and steps asked to be deleted that are asked about before anything is (workflow/leaves) - by a menu, or in a selection: all of
+   * that as it was when Delete was pressed (`selected`). The question asked (Workspace, workflow/deleteAsked `questionNow`) is of these,
+   * whatever is selected since; what of them leaves the page meanwhile leaves the question.
+   */
+  askDelete: { sets: number[]; steps: number[]; selected?: SelectionHeld } | null;
+  /**
+   * What was asked about (`askDelete`) deleted, and the whole selection it was in, in one step - or, `go` false, all left as it is. A yes
+   * is to the question as it was `shown`: where it says something else by now - a step has begun to run - nothing goes, and it still asks.
+   */
+  letDelete: (go: boolean, shown?: DeleteQuestion) => void;
   /**
    * A step of `kind`, done by `by` - Meno, or a plugin - put down, its
    * card's top left at (x, y), with the defaults Settings has for its kind
@@ -2341,10 +2366,8 @@ export type EditorState = {
   repeatSteps: (ids: readonly number[]) => number | { why: string } | null;
   updateStep: (id: number, patch: { options?: OptionValues; kind?: StepKind; bound?: Bound }) => void;
   chooseAtom: (atom: number) => void;
-  /** A step deleted - its jobs stopped and their files taken away; one running, only once asked about (`askDeleteStep`), `asked`. */
+  /** A step deleted, its jobs stopped; one running, or with a run the chemist keeps, only once asked about (`askDelete`), `asked`. */
   removeStep: (id: number, asked?: boolean) => void;
-  /** A running step asked to be deleted: the question asked (Workspace). */
-  askDeleteStep: number | null;
   /**
    * Steps back (below 0) or forward that would take away a running step - an
    * undo, a redo, or many at once from the history: held, and the question
@@ -2708,7 +2731,8 @@ export type EditorState = {
   /** Before a turn of the selection: the depth worked out for a ring in perspective drawn with none stored on its atoms, in the turn's own step (chem/depthHeld), so that the turn keeps the compound. */
   holdRecognisedDepth: (atoms: ReadonlySet<number>, gesture: string) => void;
   /** The selection deleted, as one undo step. */
-  deleteSelection: () => void;
+  /** All that is selected deleted, in one step, asked about first where it holds what a Delete does not take at once (`askDelete`) - or, given `asked`, what was asked about, whatever is selected now. */
+  deleteSelection: (asked?: SelectionHeld) => void;
   /** A structure from the clipboard added where it already stands, selected, as one undo step. */
   /**
    * What was copied, or read, put down - one step to undo, named `step` where it is not a paste ("Add aspirin (CID 2244)"); with

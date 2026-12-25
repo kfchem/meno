@@ -1,26 +1,22 @@
 import * as ops from "../document";
 import type { WorkspaceDocument } from "../document";
 import type { Drawn } from "../store/types";
+import { flowLeaves, runningSteps } from "../workflow/leaves";
 import { removeParts } from "../workflow/parts";
 
 const ids = (things: readonly { id: number }[] | undefined) => new Set((things ?? []).map((x) => x.id));
 
 /**
- * What a cut of `part` takes of a workflow: its sets and steps - but not a step running, which is asked about on its own, nor a set that
- * holds its molecules itself, on no page, which a copy does not carry (`left`: said by the cut).
+ * What a cut of `part` takes of a workflow: its sets and steps - but not a step running, nor a set that holds its molecules itself, on no
+ * page, which a copy does not carry (`left`: said by the cut): workflow/leaves.
  */
-export function flowCut(flow: Pick<WorkspaceDocument, "sets" | "steps">, part: Drawn): { sets: number[]; steps: number[]; left: number[] } {
-  const [sets, steps] = [ids(part.flow?.sets), ids(part.flow?.steps)];
-  const cut = (flow.sets ?? []).filter((b) => sets.has(b.id));
-  return {
-    sets: cut.filter((b) => !b.collection?.length).map((b) => b.id),
-    steps: (flow.steps ?? []).filter((s) => steps.has(s.id) && !s.running).map((s) => s.id),
-    left: cut.filter((b) => b.collection?.length).map((b) => b.id),
-  };
+export function flowCut(flow: Parameters<typeof flowLeaves>[0], part: Drawn, running = runningSteps(flow)): { sets: number[]; steps: number[]; left: number[] } {
+  const { goes, stays } = flowLeaves(flow, { sets: ids(part.flow?.sets), steps: ids(part.flow?.steps) }, "cut", running);
+  return { ...goes, left: stays.sets };
 }
 
-/** `doc` without what `part` holds, nor the molecules in 3D `molecules3d`: what a cut takes away, every kind of thing on the page. */
-export function drawnDeleted(doc: WorkspaceDocument, part: Drawn, molecules3d: Iterable<number> = []): WorkspaceDocument {
+/** `doc` without what `part` holds, nor the molecules in 3D `molecules3d`: what a cut takes away, every kind of thing on the page - but the steps that are `running`. */
+export function drawnDeleted(doc: WorkspaceDocument, part: Drawn, molecules3d: Iterable<number> = [], running = runningSteps(doc)): WorkspaceDocument {
   // (the arrows on the atoms it holds: those cut with their atoms go with them; one selected for itself goes alone)
   let d = (part.relations ?? []).reduce((x, r) => ops.removePush(x, r.id), doc);
   d = ops.deleteDrawn(d, ids(part.atoms), ids(part.bonds), ids(part.arrows), ids(part.pluses), ids(part.captions));
@@ -32,6 +28,6 @@ export function drawnDeleted(doc: WorkspaceDocument, part: Drawn, molecules3d: I
   d = ops.removeTexts(d, ids(part.sheets));
   d = ops.removePdfs(d, ids(part.pdfs));
   d = ops.removeCycles(d, ids(part.cycles));
-  const { sets, steps } = flowCut(doc, part);
+  const { sets, steps } = flowCut(doc, part, running);
   return removeParts(d, sets, steps);
 }

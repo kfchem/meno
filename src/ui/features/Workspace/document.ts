@@ -10,7 +10,8 @@ import { numbersWith, type AtomNumberKind, type AtomNumbersShown } from "./utils
 import { groupsHolding, kindToShow, numbersSettled, type NumberGroup } from "./utils/drawnNumbers";
 import { createDocument, type DocumentStore } from "../../../lib/doc";
 import { bondChem, chemistry, setValenceOrder, type AtomChem } from "../../../lib/chem/molecule";
-import { placedAbbreviation, placedStructure } from "../../../lib/chem/abbreviationPlace";
+import { heldAsItLies, placedAbbreviation, placedStructure, standingBeside } from "../../../lib/chem/abbreviationPlace";
+import { openAtLabel } from "../../../lib/chem/openAtLabel";
 import { abbreviationStructure } from "../../../lib/chem/abbreviations";
 import type { GroupStructure } from "../../../lib/chem/ligands";
 import { isElementSymbol } from "../../../lib/roles/molblock";
@@ -23,7 +24,7 @@ import { onAnAtom, waysOut } from "./utils/ringBySize";
 import { arrangementAs, arrangementMarked, arrangementSaid } from "./utils/arrangement";
 import { labelsMarked } from "./chem/arrangementsMarked";
 import { atomAs } from "./utils/atomAs";
-import { H_KEPT, hKeptMark, onAnotherMark, unwedgedMark } from "./utils/layoutMarks";
+import { besideInLine, H_KEPT, hKeptMark, inLineMark, onAnotherMark, unwedgedMark } from "./utils/layoutMarks";
 import { bondAs, readMarks } from "./utils/readMarks";
 import { mayBecome } from "./utils/dropMerge";
 import { magnificationWithin } from "./utils/magnified";
@@ -39,7 +40,7 @@ import { besideOn, renumbered, type NamedBeside } from "./utils/renumbered";
 import type { Numbers } from "../../../utils/renumbered";
 import { etaHeld } from "./chem/eta";
 import { wedgesHeld } from "./chem/drawing";
-import { openAtLabel } from "./chem/openAtLabel";
+import { heldBesideKept, heldMoved, heldSaying, heldWaysKept, inLineSettled, openWhereInLine, saySame } from "./chem/heldGroup";
 import { pickedSidesTurned } from "./chem/pickedSides";
 import { crossingsHeld, gapsLaid, movingNow, orderedCrossing, withMarks, type LaidGaps } from "./chem/crossings";
 import { labelSidesKept } from "./utils/labelSide";
@@ -266,7 +267,11 @@ export function createWorkspaceDocument(
   // bonds it copies - the lists a drawing's edit makes anew, not those it
   // shares with the step before; the maintainer, 2026-10-13)
   const made = createDocument<WorkspaceDocument>(doc, {
-    settle: (next, before) => {
+    settle: (edited, before) => {
+      // (each bond out of a group under its label by the atom it left by, as the label's bonds come and go: chem/heldGroup)
+      // (and the marks of double bonds a move left in line there, as the drawing now is)
+      const model = inLineSettled(before?.model, before ? heldWaysKept(before.model, edited.model) : edited.model);
+      const next = model === edited.model ? edited : { ...edited, model };
       const extentOf = extentIn?.(next);
       const held = heldSettled(next, before, extentOf);
       // (members as the edit leaves them, then each frame its members' room - where none is being dragged: workflow/fitFrames)
@@ -537,7 +542,29 @@ export function moveAtom(
   const next = atoms.slice();
   next[index] = { ...atom, x, y };
   // (a group drawn on a cage where its place says nothing, led to one that does: projections/shownByPlace)
-  return { ...doc, model: centresMovedShown({ atoms: next, bonds: doc.model.bonds }, new Set([id])) };
+  return heldAsMoved(doc, { ...doc, model: centresMovedShown({ atoms: next, bonds: doc.model.bonds }, new Set([id])) });
+}
+
+/**
+ * `after` - `before` with atoms moved - with the groups its labels hold saying what they said: nothing on the page shows how they lie
+ * (chem/heldGroup `heldMoved`). `before` itself where one could not say it.
+ */
+export function heldAsMoved(before: WorkspaceDocument, after: WorkspaceDocument): WorkspaceDocument {
+  const model = heldMoved(before.model, after.model);
+  return !model ? before : model === after.model ? after : { ...after, model };
+}
+
+/** Atoms moved to their places, the groups their labels hold as `heldAsMoved` has them, and `marks` with them: none of it where the atoms cannot go there. */
+export function movedWith(doc: WorkspaceDocument, moves: Parameters<typeof placeAtoms>[1], marks: MarkPlaces | undefined): WorkspaceDocument {
+  const placed = placeAtoms(doc, moves);
+  const held = heldAsMoved(doc, placed);
+  return held === doc && placed !== doc ? doc : placeMarks(held, marks);
+}
+
+/** The groups the labels at some atoms hold as they were drawn (`Atom.abbrev`), by the atom's id, put in place of those they held. */
+export function withHeldGroups(doc: WorkspaceDocument, groups: ReadonlyMap<number, NonNullable<AtomChem["abbrev"]>>): WorkspaceDocument {
+  if (!groups.size) return doc;
+  return { ...doc, model: { ...doc.model, atoms: doc.model.atoms.map((a) => (groups.has(a.id) ? { ...a, abbrev: groups.get(a.id)! } : a)) } };
 }
 
 /**
@@ -666,9 +693,15 @@ export function deleteParts(
   atomIds: Iterable<number>,
   bondIds: Iterable<number>,
 ): WorkspaceDocument {
-  const { atoms, bonds } = doc.model;
+  const model = modelWithout(doc.model, atomIds, bondIds);
+  return model === doc.model ? doc : relationsOn({ ...doc, model }, doc);
+}
+
+/** A drawing without the atoms and bonds given, as `deleteParts` takes them out; itself where none of them is in it. */
+export function modelWithout(model: Model, atomIds: Iterable<number>, bondIds: Iterable<number>): Model {
+  const { atoms, bonds } = model;
   // (the H's at a stereocentre deleted say its configuration, and go with it, as an H on a wedge does)
-  const atomsGone = new Set(withTheirHydrogens(doc.model, { atoms: new Set(atomIds), bonds: new Set() }).atoms);
+  const atomsGone = new Set(withTheirHydrogens(model, { atoms: new Set(atomIds), bonds: new Set() }).atoms);
   const bondsGone = new Set(bondIds);
   for (const b of bonds) {
     if (atomsGone.has(b.a) || atomsGone.has(b.b)) bondsGone.add(b.id);
@@ -686,8 +719,7 @@ export function deleteParts(
     }
   }
   const kept = atoms.filter((a) => !atomsGone.has(a.id));
-  if (kept.length === atoms.length && left.length === bonds.length) return doc;
-  return relationsOn({ ...doc, model: { atoms: kept, bonds: left } }, doc);
+  return kept.length === atoms.length && left.length === bonds.length ? model : { atoms: kept, bonds: left };
 }
 
 /**
@@ -892,6 +924,12 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
       bonds.splice(0, bonds.length, ...laid);
     }
   }
+  // (the groups labels hold as they were drawn say what they said: chem/heldGroup)
+  const said = changed ? heldSaying(doc.model, { atoms, bonds }) : { atoms, bonds };
+  if (said.atoms !== atoms) {
+    atoms.splice(0, atoms.length, ...said.atoms);
+    bonds.splice(0, bonds.length, ...said.bonds);
+  }
   // (a square-planar centre laid out with no arrangement given: marked "which donors are next to each other is not given", while
   // its neighbours lie round it as they do now - docs/LAYOUT-2D.md, *A metal with four bonds*)
   for (const [i, a] of atoms.entries()) {
@@ -955,7 +993,12 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
     const stood = readMarks(doc.model);
     const asRead = new Map(doc.model.atoms.flatMap((a) => (stood.atoms.has(a.id) && a.unsure!.as === atomAs(a, doc.model.bonds) ? [[a.id, a.unsure!] as const] : [])));
     for (const [i, a] of atoms.entries()) if (a.unsure && a.unsure === asRead.get(a.id)) atoms[i] = { ...a, unsure: { ...a.unsure, as: atomAs(a, bonds) } };
-    for (const [i, b] of bonds.entries()) if (b.unsure && stood.bonds.has(b.id)) bonds[i] = { ...b, unsure: { ...b.unsure, as: bondAs(b) } };
+    // (one within the mark of a line a move left its bond in: within it still - utils/layoutMarks `inLineMark`)
+    for (const [i, b] of bonds.entries()) {
+      if (!b.unsure || !stood.bonds.has(b.id)) continue;
+      const mark = { ...b.unsure, as: bondAs(b) };
+      bonds[i] = { ...b, unsure: besideInLine(b.unsure) === b.unsure ? mark : inLineMark(mark) };
+    }
   }
   if (!changed && atoms.every((a, i) => sameMark(a.unsure, doc.model.atoms[i].unsure))) return doc;
   // (an arrow with an end on what moved laid again for the new drawing: its bend and side let go, as marks are put back)
@@ -984,41 +1027,36 @@ function oneAtom(a: Atom): boolean {
  * whose arrangement the label does not say (SF4Cl's S) is marked "not
  * given" (chem/arrangementsMarked `labelsMarked`), and a double bond into
  * the label that could have an E and a Z is marked open, as the label
- * showed neither (chem/openAtLabel) - but where the group lies as it was
- * drawn (`abbrev`). Its atoms and bonds take the label's colour and
- * highlight, and the atom it is attached by its number shown; all of them
- * stay a part of the structure the label was a part of.
+ * showed neither (lib/chem/openAtLabel) - but where the group lies as it
+ * was drawn (`abbrev`), and the label not in line with that bond. Its
+ * atoms and bonds take the label's colour and highlight, and the atom it
+ * is attached by its number shown; all of them stay a part of the
+ * structure the label was a part of.
  */
 export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: GroupStructure, style: DrawingStyle = styleOf(doc.style)): WorkspaceDocument {
   const atoms = doc.model.atoms;
   const a = atoms.find((x) => x.id === id);
   if (!a) return doc;
   const touching = doc.model.bonds.filter((b) => b.a === id || b.b === id);
-  const out = touching[0] ? atoms.find((x) => x.id === (touching[0].a === id ? touching[0].b : touching[0].a)) : undefined;
-  const now = out ? { x: out.x - a.x, y: out.y - a.y } : null;
+  const all = standingBeside(doc.model)(id);
+  const now = all[0] ?? null;
+  const out = now && atoms.find((x) => x.id === now.id)!;
   // (laid out away from all the atom's bonds together - out of a ring, from a ring's atom, in the widest opening between its bonds - not on
   // along the first alone; bonded to nothing, as the molecule it makes alone: lib/chem/abbreviationPlace `placedStructure`)
-  const all = touching.flatMap((b) => {
-    const o = atoms.find((x) => x.id === (b.a === id ? b.b : b.a));
-    return o ? [{ x: o.x - a.x, y: o.y - a.y }] : [];
-  });
   const inward = all.length === 1 ? now : all;
   // (bonded to one atom that is bonded to nothing else - one atom itself, not a label for more - laid out as the molecule's end: a
   // tert-butyl on tert-butanol's O, four ends, the upright cross Clean-up draws, not a group's trident)
   const end = all.length === 1 && out && !doc.model.bonds.some((b) => b !== touching[0] && (b.a === out.id || b.b === out.id)) && oneAtom(out);
-  const s = group ? placedStructure(group, inward, NOMINAL_BOND_LENGTH, !end) : (a.abbrev ?? placedAbbreviation(a.el, inward, NOMINAL_BOND_LENGTH, !end));
+  // (one held as it was drawn, as it lies now: turned with its bond out)
+  const s = group ? placedStructure(group, inward, NOMINAL_BOND_LENGTH, !end) : a.abbrev ? heldAsItLies(a.abbrev, now) : placedAbbreviation(a.el, inward, NOMINAL_BOND_LENGTH, !end);
   if (!s || !s.atoms.length) return doc;
-  // a file's: turned by as much as its bond out has turned since
-  const turn = a.abbrev && s.toward && now ? ownMath.atan2(now.y, now.x) - ownMath.atan2(s.toward.y, s.toward.x) : 0;
-  const cos = ownMath.cos(turn);
-  const sin = ownMath.sin(turn);
   const head = s.attach[0] ?? 0;
   let nextId = doc.nextId;
   const ids = s.atoms.map((_, k) => (k === head ? id : nextId++));
-  const laid = s.atoms.map((p) => ({ x: a.x + p.x * cos - p.y * sin, y: a.y + p.x * sin + p.y * cos }));
+  const laid = s.atoms.map((p) => ({ x: a.x + p.x, y: a.y + p.y }));
   // (set down in free space - clear of the drawing's atoms, bonds and labels, out of the label's own ring - turned, or mirrored, only where
   // it is not as it was laid out: utils/expandPlace)
-  const placed = (() => {
+  const free = (() => {
     if (s.attach.length > 1 || s.haptic?.length) return laid;
     const group = laid.filter((_, k) => k !== head);
     if (!group.length) return laid;
@@ -1043,7 +1081,7 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
     });
   })();
   const look = group ? {} : { ...(a.color ? { color: a.color } : {}), ...(a.highlight ? { highlight: a.highlight } : {}) };
-  const atomOf = (k: number): Atom => {
+  const atomOf = (k: number, placed: typeof laid): Atom => {
     const { x: _x, y: _y, z, stereoCentre, arrangementOpen: _open, ...chem } = s.atoms[k];
     return {
       id: ids[k],
@@ -1060,10 +1098,7 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
       ...(!group && a.joined != null ? { joined: a.joined } : {}),
     };
   };
-  const nextAtoms = atoms.map((x) => (x.id === id ? atomOf(head) : x));
-  s.atoms.forEach((_, k) => {
-    if (k !== head) nextAtoms.push(atomOf(k));
-  });
+  const atomsAt = (placed: typeof laid) => [...atoms.map((x) => (x.id === id ? atomOf(head, placed) : x)), ...s.atoms.flatMap((_, k) => (k !== head ? [atomOf(k, placed)] : []))];
   const order = new Map(touching.map((b, k) => [b.id, k]));
   const nextBonds = doc.model.bonds.map((b) => {
     const k = order.get(b.id);
@@ -1090,9 +1125,14 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
       ...look,
     });
   }
+  // (one held as it was drawn left as it lies where, turned or mirrored, it would say another configuration
+  //  - with the groups held by the labels beside it, left as they lie: chem/heldGroup)
+  const at = (placed: typeof laid): Model => heldBesideKept(doc.model, { atoms: atomsAt(placed), bonds: nextBonds }, id);
+  const asItLies = a.abbrev && !group && free !== laid ? at(laid) : null;
+  const turned = at(free);
+  const drawn = asItLies && !saySame(asItLies, turned, id) ? asItLies : turned;
+  const opened = a.abbrev && !group ? openWhereInLine(drawn, new Set(ids)) : openAtLabel(drawn, touching.map((b) => b.id));
   const untold = new Set(ids.filter((_, k) => !a.abbrev || group || a.abbrev.atoms[k].arrangementOpen));
-  const drawn: Model = { atoms: nextAtoms, bonds: nextBonds };
-  const opened = a.abbrev && !group ? drawn : openAtLabel(drawn, touching.map((b) => b.id));
   return { ...doc, nextId, model: labelsMarked(opened, untold), expanded: ids };
 }
 
@@ -1185,7 +1225,7 @@ export type LaidAnew = { change: Relayout; labels: readonly WrittenAsLabel[]; dr
  * standing for the group as the label does (drawn out again as the
  * dictionary draws it). A group that is not so attached is left as it is.
  * A double bond into a label carries no mark of an open E or Z: a label
- * shows neither (chem/openAtLabel). A label takes the colour, the
+ * shows neither (lib/chem/openAtLabel). A label takes the colour, the
  * highlight and the number shown of the atom it stands at: Clean-up writes
  * a group of one look only. It stays a part of the structure the atom was
  * a part of (`Atom.joined`). Words that name the structure by an atom of

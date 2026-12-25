@@ -132,9 +132,8 @@ export function lineOf(kind: string, seen: readonly (Pick<JobSeen, "state" | "pr
   return renderWords(false, undefined, share != null ? { done: share, total: 1 } : null);
 }
 
-/** A run as its step lists it: when, what it said, how it was set, whether it is the one shown. */
-/** A run as its card lists it: when, named apart from the step's other runs (workflow/earlierRuns `namesOf`); what it said; how it was set; whether it is shown, and kept. */
-export type RunRow = { at: number; name: string; said: string; how: string; shown: boolean; keep: boolean };
+/** A run as its card lists it: when, named apart from the step's other runs (workflow/earlierRuns `namesOf`); what it said; how it was set; its place among the earlier runs, or -1 where it is the one shown; and whether it is kept. */
+export type RunRow = { at: number; name: string; said: string; how: string; index: number; keep: boolean };
 
 /** Each of a card's state icons by name (cardState), as Heroicons' outline set draws them. */
 const STATE_ICONS = { waiting: ClockIcon, running: ArrowPathIcon, stopped: StopCircleIcon, done: CheckCircleIcon, failed: ExclamationCircleIcon } as const;
@@ -325,7 +324,7 @@ export default function StepCard(p: StepCardProps) {
             ) : (
               <div className="text-xs text-gh-gray">No options</div>
             )}
-            {p.runs.length > 1 && (
+            {p.runs.some((r) => r.index >= 0) && (
               <div className="mt-3">
                 <div className="text-xs text-gh-gray mb-1">Runs</div>
                 <div className="space-y-1.5">
@@ -338,18 +337,18 @@ export default function StepCard(p: StepCardProps) {
                         {r.how && <div className="text-[10px] leading-4 text-gh-gray truncate">{r.how}</div>}
                       </div>
                       <button
-                        onClick={() => p.onKeepRun(i - 1, !r.keep)}
+                        onClick={() => p.onKeepRun(r.index, !r.keep)}
                         aria-pressed={r.keep}
                         title={r.keep ? "Kept until this is pressed again" : "Keep this run: running again never drops it"}
                         className={clsx("h-6 shrink-0 rounded-md border px-2 text-[11px] transition-colors duration-150 ease-meno", r.keep ? "border-accel-base bg-accel-base/5 text-accel-base" : "border-gh-line bg-white text-gh-black hover:bg-gh-base")}
                       >
                         {r.keep ? "Kept" : "Keep"}
                       </button>
-                      {r.shown ? (
+                      {r.index < 0 ? (
                         <span className="shrink-0 text-[11px] leading-6 text-gh-gray">Shown</span>
                       ) : (
                         <button
-                          onClick={() => p.onShowRun(i - 1)}
+                          onClick={() => p.onShowRun(r.index)}
                           className="h-6 shrink-0 rounded-md border border-gh-line bg-white px-2 text-[11px] text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base"
                         >
                           Show

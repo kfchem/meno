@@ -151,7 +151,8 @@ export function relayoutTurnedOver(part: Model, change: Relayout): Relayout {
     const a = given.get(id) ?? { id, ...p, ...(was.get(id)!.z != null ? { z: was.get(id)!.z } : {}), ...(was.get(id)!.stereoCentre != null ? { stereoCentre: was.get(id)!.stereoCentre } : {}), reads: was.get(id)!.reads };
     const { reads, ...rest } = flipped(a);
     const r = other(reads);
-    return { ...rest, ...(r ? { reads: r } : {}) };
+    // (a flat drawing's bridge in front is behind from the other side: wayRound `atomsInDepth`)
+    return { ...rest, ...(rest.z != null ? { z: -rest.z } : {}), ...(r ? { reads: r } : {}) };
   });
   // (the drawing as the change leaves it: each H it adds one atom and one bond, numbered on from the part's own, as the page numbers them)
   const base = nextFree(part);

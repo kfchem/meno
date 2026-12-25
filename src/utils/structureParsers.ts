@@ -1,6 +1,7 @@
 import { ELEMENTS, elementOf, singleBondRadius } from "../lib/chem/elements";
 import type { Molecule, ParsedAtom, ParsedBond, StereoGroup } from "../lib/chem/molecule";
 import { readSDfile, type CtMolecule } from "../lib/chem/ctfile";
+import { withoutUnbound } from "../lib/chem/metalBonds";
 import { stereoGroupNamed } from "../lib/chem/perception/stereo/configuration";
 
 // (a file's molecule is the one in lib/chem/molecule; the names it had here)
@@ -84,14 +85,15 @@ function covalentRadius(el: string): number {
   return r;
 }
 
-/** Each atom's single-bond covalent radius, in ångströms, by its element (1.5 for one not known): what `bondedPairs` takes. */
+/** Each atom's single-bond covalent radius, in ångströms, by its element (1.5 for one not known): what `pairsInReach` takes. */
 export function bondRadii(els: readonly string[]): Float64Array {
   return Float64Array.from(els, covalentRadius);
 }
 
 /**
  * Bonds where atoms stand closer than their covalent radii allow, a fifth
- * over (`BOND_REACH`): how a molecule given only its atoms and where they are - an XYZ
+ * over (`BOND_REACH`), a metal's to those that can bind it
+ * (lib/chem/metalBonds): how a molecule given only its atoms and where they are - an XYZ
  * file's, a calculation's - is given its bonds, all single.
  */
 export function bondsByDistance(atoms: readonly { el: string; x: number; y: number; z: number }[]): Bond[] {
@@ -101,7 +103,7 @@ export function bondsByDistance(atoms: readonly { el: string; x: number; y: numb
     xyz[3 * i + 1] = a.y;
     xyz[3 * i + 2] = a.z;
   });
-  const pairs = bondedPairs(xyz, bondRadii(atoms.map((a) => a.el)));
+  const pairs = bondedPairs(xyz, atoms.map((a) => a.el));
   const bonds: Bond[] = [];
   for (let k = 0; k < pairs.length; k += 2) bonds.push({ a1: pairs[k], a2: pairs[k + 1], order: 1 });
   return bonds;
@@ -109,15 +111,26 @@ export function bondsByDistance(atoms: readonly { el: string; x: number; y: numb
 
 /**
  * The pairs of atoms `bondsByDistance` bonds, from where they stand - x, y
- * and z in turn, `xyz` - and their radii (`bondRadii`), at `reach` times
- * their radii together (`BOND_REACH`, unless a step is given another):
- * each pair once, the
+ * and z in turn, `xyz` - and what they are: those within reach
+ * (`pairsInReach`, in its order), but a metal's with an atom that does not
+ * bind it (lib/chem/metalBonds). `radii` are the atoms' own (`bondRadii`),
+ * for one who asks of the same atoms again: a trajectory's frames.
+ */
+export function bondedPairs(xyz: ArrayLike<number>, els: readonly string[], radii: ArrayLike<number> = bondRadii(els), reach = BOND_REACH, floor = REACH_FLOOR): number[] {
+  return withoutUnbound(pairsInReach(xyz, radii, reach, floor), xyz, els, radii);
+}
+
+/**
+ * The pairs of atoms within reach of each other, whatever they are, from
+ * where they stand - x, y and z in turn, `xyz` - and their radii
+ * (`bondRadii`), at `reach` times their radii together (`BOND_REACH`,
+ * unless a step is given another): each pair once, the
  * lower first, by the first and then the second, as their two indices in
  * turn. Nothing made for each atom: a trajectory's frames are each given
  * their bonds by it as it is opened (Workspace/utils/molecule3d
  * `frameBondsOf`).
  */
-export function bondedPairs(xyz: ArrayLike<number>, radii: ArrayLike<number>, reach = BOND_REACH, floor = REACH_FLOOR): number[] {
+export function pairsInReach(xyz: ArrayLike<number>, radii: ArrayLike<number>, reach = BOND_REACH, floor = REACH_FLOOR): number[] {
   const n = radii.length;
   const out: number[] = [];
   const bonded = (m: number, k: number) => {

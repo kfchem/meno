@@ -20,13 +20,17 @@ import { SolidsNotDrawn } from "../../../lib/chem/layout2d";
 import { begunIn, type Begun } from "../../../lib/doc/begun";
 import { documentOf, type EditorStore } from "./store";
 import { onceFree } from "./store/gesture";
+import type { MarkOf } from "./document";
 import type { Drawn, EditorState } from "./store/types";
 import { buttonHeld } from "./components/buttonHeld";
-import { cutLands } from "./utils/cutLands";
+import { cutLands, takesNothing } from "./utils/cutLands";
 import { selectionMoving } from "./utils/dragSelection";
+import { markOfKey } from "./utils/markPlaces";
 import { partTaken } from "./utils/partTaken";
+import { selects } from "./utils/pdfSelection";
 import { centredAt, clipItems, drawsPicture, hasFlow, holdsAnything, pastePlace, type PastesAt } from "./utils/copyPaste";
 import { pictureOnClipboard, picturePng, pictureToAdd } from "./utils/pictures";
+import { flowLeaves, runningSteps } from "./workflow/leaves";
 
 type Pt = { x: number; y: number };
 
@@ -40,16 +44,32 @@ export const changedNotCut = (things: number) =>
 
 /**
  * What a copy, or a cut, that takes nothing says: that nothing is selected - or, where something is that a copy does not carry by itself,
- * what that is (docs/EDITOR-2D.md, *Copy, cut and paste*).
+ * what that is (docs/EDITOR-2D.md, *Copy, cut and paste*). `stays`: the sets and steps a copy does carry in part and a cut leaves
+ * (workflow/leaves), where nothing else was to be cut.
  */
-export function nothingTaken(st: Pick<EditorState, "selConversations" | "selFlow" | "selMarks">, cut: boolean): string {
+export function nothingTaken(
+  st: Pick<EditorState, "selConversations" | "selFlow" | "selMarks" | "chosen3d" | "pdfSel" | "pdfBox">,
+  cut: boolean,
+  stays: { sets: number; steps: number } = { sets: 0, steps: 0 },
+): string {
   const [done, now] = cut ? ["cut", "cut"] : ["copied", "copy"];
   const why = [
+    ...(stays.steps ? ["a step that is running cannot be cut"] : []),
+    ...(stays.sets ? ["a set that holds its molecules itself cannot be cut, as a copy does not carry them"] : []),
+    ...(st.chosen3d ? [`what is selected in a molecule in 3D is ${done} with the molecule`] : []),
+    ...(selects(st.pdfSel) ? [cut ? "words in a PDF cannot be cut" : "words in a PDF are copied from the PDF's own menu"] : []),
+    ...(st.pdfBox ? [cut ? "a box on a PDF cannot be cut" : "a box on a PDF is copied as a picture, from the PDF's own menu"] : []),
     ...(st.selConversations.size ? [`a conversation cannot be ${done}`] : []),
     ...(st.selFlow.wires?.size ? [`a wire is ${done} with what it joins`] : []),
     ...(st.selMarks.size ? [`a charge, or an R, S, E or Z, is ${done} with its structure`] : []),
   ];
   return why.length ? `Nothing to ${now}: ${why.join(", and ")}.` : cut ? NOTHING_TO_CUT : NOTHING_TO_COPY;
+}
+
+/** What the Delete key says where only a part of a thing is selected - atoms in a molecule in 3D, words in a PDF - and the pointer is on nothing. */
+export function nothingDeleted(st: Pick<EditorState, "chosen3d" | "pdfSel">): string {
+  if (st.chosen3d) return "Nothing to delete: what is selected in a molecule in 3D is deleted with the molecule.";
+  return `Nothing to delete: ${selects(st.pdfSel) ? "words in a PDF" : "a box on a PDF"} cannot be deleted.`;
 }
 
 /**
@@ -205,6 +225,9 @@ export function useClipboardActions(
     const was = store.getState();
     const taken = part(only);
     if (!taken) return onError(nothingTaken(was, true));
+    // (nothing of it would leave the page - a step that is running, alone: the clipboard left as it was)
+    const { stays } = flowLeaves(was, { sets: taken.part.flow?.sets.map((b) => b.id) ?? [], steps: taken.part.flow?.steps.map((s) => s.id) ?? [] }, "cut");
+    if ((stays.sets.length || stays.steps.length) && takesNothing(taken, was)) return onError(nothingTaken(was, true, { sets: stays.sets.length, steps: stays.steps.length }));
     const { landings } = cuts.current;
     const done = landings.length;
     cuts.current.waiting++;
@@ -221,13 +244,16 @@ export function useClipboardActions(
     const now = store.getState();
     landings.push([before, now]);
     // (what a cut leaves where it was, said where it is on the page still: a set that holds its molecules itself, on no page, and a
-    //  conversation, neither of which a copy carries; and a step that was running)
-    const running = new Set(was.steps.filter((s) => s.running && taken.part.flow?.steps.some((x) => x.id === s.id)).map((s) => s.id));
+    //  conversation, neither of which a copy carries; a step that was running; and a wire or a mark selected with none of what it is of)
+    const running = new Set([...runningSteps(was)].filter((id) => taken.part.flow?.steps.some((x) => x.id === id)));
+    const apart = only == null ? selectedApart(was, taken) : { wires: [], marks: [] };
     const said = [
       stay ? changedNotCut(stay) : "",
       left ? leftByCut(left) : "",
       conversationsLeft(only == null ? now.conversations.filter((c) => was.selConversations.has(c.id)).length : 0),
       stepsLeft(now.steps.filter((s) => running.has(s.id)).length),
+      wiresLeft(apart.wires.filter((id) => now.wires.some((w) => w.id === id)).length),
+      marksLeft(apart.marks.filter((of) => ("bond" in of ? now.model.bonds.some((b) => b.id === of.bond) : now.model.atoms.some((a) => a.id === of.atom))).length),
     ].filter(Boolean);
     if (said.length) onError(said.join(" "));
   }, [busy, part, copy, store, onError]);
@@ -397,4 +423,25 @@ export function conversationsLeft(n: number): string {
 export function stepsLeft(n: number): string {
   if (!n) return "";
   return n === 1 ? "A step was left in place: it is running." : `${n} steps were left in place: they are running.`;
+}
+
+/** The wires and the marks selected on a page of which a cut takes nothing: a wire neither of whose ends it takes, a mark whose atom or bond it does not. */
+function selectedApart(st: EditorState, taken: NonNullable<ReturnType<typeof partTaken>>): { wires: number[]; marks: MarkOf[] } {
+  const cut = taken.cut ?? taken.part;
+  const has = (xs: readonly { id: number }[] | undefined, id: number) => !!xs?.some((x) => x.id === id);
+  const wires = st.wires.filter((w) => st.selFlow.wires?.has(w.id) && !has(cut.flow?.sets, w.from.set) && !has(cut.flow?.steps, w.to.step));
+  const marks = [...st.selMarks].flatMap((key) => markOfKey(key) ?? []).filter((of) => !("bond" in of ? has(cut.bonds, of.bond) : has(cut.atoms, of.atom)));
+  return { wires: wires.map((w) => w.id), marks };
+}
+
+/** What a cut says of the wires selected with what it took. */
+export function wiresLeft(n: number): string {
+  if (!n) return "";
+  return n === 1 ? "A wire was left in place: it is cut with what it joins." : `${n} wires were left in place: each is cut with what it joins.`;
+}
+
+/** What a cut says of the marks - a charge, an R, S, E or Z - selected with what it took. */
+export function marksLeft(n: number): string {
+  if (!n) return "";
+  return n === 1 ? "A charge, or an R, S, E or Z, was left in place: it is cut with its structure." : `${n} charges or R, S, E or Z were left in place: each is cut with its structure.`;
 }

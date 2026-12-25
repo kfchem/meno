@@ -5,10 +5,10 @@
  * it says which, and what they gave, before it is pressed.
  */
 import type { StepRunKept, WorkflowStep } from "../store/types";
-import { entriesIn } from "./entries";
 import { allToRun, stepsAfter, stepsRun } from "./flow";
 import { kindInfo } from "./kinds";
 import { dropsOnRun } from "./run";
+import { countedIn } from "./runGave";
 
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 const TIME = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -29,19 +29,9 @@ export function namesOf(ats: readonly number[], now = Date.now()): string[] {
 
 const counted = (n: number, one: string, many: string) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 
-/** What an earlier run gave, in words: as many as both its exits held, of what they held - or none. */
+/** What an earlier run gave, in words: how many of each kind of thing its exits held (runGave `countedIn`) - "118 molecules", "4 molecules and 1 table" - or none. */
 export function gaveOf(run: StepRunKept): string {
-  const r = run.results;
-  if (!r) return "no results";
-  // (structures drawn, as a step of Meno's own gives them: as many as both exits held)
-  if (r.holds === "structures") {
-    const n = (r.drawn?.made.length ?? 0) + (r.drawn?.rest.length ?? 0);
-    return n ? counted(n, "structure", "structures") : "no results";
-  }
-  const all = [...r.molecules, ...r.rest];
-  if (!all.length) return "no results";
-  if (r.holds === "conformers") return counted(all.reduce((n, m) => n + entriesIn(m), 0), "conformer", "conformers");
-  return counted(all.length, "molecule", "molecules");
+  return countedIn(run).map(({ n, name }) => `${n.toLocaleString("en-US")} ${name}`).join(" and ") || "no results";
 }
 
 /** The most runs named one by one; the rest are counted. */

@@ -7,6 +7,7 @@ import { selectable } from "../../conversation/selected";
 import { smartSelection, type HeldThing } from "../../utils/smartSelect";
 import { selectionHeld } from "../oneSelection";
 import { freeSelected } from "../../utils/orbitals";
+import { selects } from "../../utils/pdfSelection";
 
 type SetState = StoreApi<EditorState>["setState"];
 
@@ -47,6 +48,13 @@ export function selectedOf(st: Pick<EditorState, "sel" | "sel3d" | "selFlow" | "
       (st.selMarks?.size ?? 0) > 0,
   };
 }
+
+/**
+ * Whether the page's one selection holds anything at all (docs/WORKSPACE.md, *Selecting*): what `selectedOf` says, the atoms and bonds
+ * selected in a molecule in 3D, and the words selected, or a box drawn, in a PDF. What a copy, a cut and a Delete ask before they take
+ * what is under the pointer.
+ */
+export const anySelected = (st: Parameters<typeof selectedOf>[0] & Partial<Pick<EditorState, "chosen3d" | "pdfSel" | "pdfBox">>): boolean => selectedOf(st).any || st.chosen3d != null || selects(st.pdfSel ?? null) || st.pdfBox != null;
 
 /** Whether the selection is the atom `id` alone: no other atom, no bond, nothing else selected. */
 export function selectionIsAtom(st: Parameters<typeof selectedOf>[0], id: number): boolean {

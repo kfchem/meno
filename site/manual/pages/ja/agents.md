@@ -260,7 +260,7 @@ a reaction arrow deleted leaves its words standing;
 a step's wires go with it, and the sets of its exits that hold nothing;
 a set's wires go with it, what it holds staying.
 A deleted name is never given again.
-A step that is running, or a set that holds its molecules itself, is deleted only by the person.
+A step that is running or has a run the person keeps, or a set that holds its molecules itself, is deleted only by the person.
 Refused, nothing changed, where any of that lies outside the frame: words tied to it there, an arrow to an atom there, a wire from a set there.
 The answer lists what went beyond what was named ("alsoDeleted", "removed"), words now on another atom ("retied"), what is left of each structure by its name now ("left"), a set that holds nothing now, with the steps that take it ("emptied"), and what reads otherwise.
 "move": structures, atoms or bonds of a drawing, an orbital on no atom or bond, and a workflow's steps and sets, moved together "by" how far, as a drag moves them - `{"command": "move", "ids": ["structure:12"], "by": {"x": 4, "y": 0}}` - or atoms each put at its own place, "places" - `{"command": "move", "places": {"atom:3": {"x": 12.5, "y": 8}}}`.
@@ -274,7 +274,8 @@ Refused, nothing changed, where anything that would go with it lies outside the 
 A set's frame follows what it holds;
 a structure moved clear out of its set's frame leaves the set (name the set to move both), and one moved into a set's frame joins it: a step runs on what its set holds then, so the answer names each ("leftSet", "joinedSet"), and a set that holds nothing now, with the steps that take it ("emptied"): tell the person.
 As after a drag, what no set holds is eased off a set's frame or a card it lies over, and a set that a frame grows over is moved clear: the answer names each, and how far ("movedAside").
-It says too what reads otherwise now: a centre a substituent was moved across, which H a drawn H is.
+It says too what reads otherwise now: a centre a substituent was moved across, which H a drawn H is;
+and what could not be moved and stayed ("notMoved").
 "turn": one structure turned about its middle by an "angle" in degrees, anticlockwise - `{"command": "turn", "id": "structure:12", "angle": 90}` - or turned over, "over" "left to right" | "top to bottom" - `{"command": "turn", "id": "structure:12", "over": "left to right"}`.
 Every configuration is kept, R and S, E and Z, which H a drawn H is;
 its words, number and arrows go along.
@@ -318,6 +319,11 @@ an H an arrow on the page points at stays drawn;
 "none" (None): no H drawn at a stereocentre: a centre whose every bond is in a ring stated by a wedge on a ring bond;
 an H drawn only where no wedge can state its centre, which the structure's mark then says;
 an H an arrow on the page points at stays drawn.
+"perspective" - Perspective: bridged ring systems.
+"auto" (Auto): a cage seen in space, as the solid it is, where Meno's rules draw it so;
+a ring system drawn in perspective by hand kept;
+"flat" (Flat): every ring system of two rings or more flat with wedges, Meno's own cages and those drawn in perspective by hand alike;
+a structure that cannot be drawn so - bonds of its rings would cross, parts of it would lie on each other, or a stereocentre or a double bond of it would not read as it is - left as it is, and said why.
 "chairs" - Chairs: sugar rings.
 "auto" (Auto): each sugar ring a chair where it is known which chair, else flat with wedges;
 a chair or Haworth ring drawn by hand kept;
@@ -348,7 +354,7 @@ Gives the structure as it is now, its mapped SMILES, and the new atoms' names.
 - `"label": {"type": "string", "maxLength": 40}`
 - `"charge": {"type": "integer", "minimum": -15, "maximum": 15}`
 - `"radical": {"type": "boolean"}`
-- `"options": {"type": "object"}` - Options by name. For "set", a step's, checked as its card checks them; for "clean_up", one Clean-up's, "labels", "wayRound", "hydrogens", "chairs", "reaction", each as clean_up says
+- `"options": {"type": "object"}` - Options by name. For "set", a step's, checked as its card checks them; for "clean_up", one Clean-up's, "labels", "wayRound", "hydrogens", "perspective", "chairs", "reaction", each as clean_up says
 - `"colour": {"type": "string", "maxLength": 20}` - A colour as #rrggbb, or "none"
 - `"highlight": {"type": "string", "maxLength": 20}` - A colour as #rrggbb, or "none"
 - `"kind": {"type": "string", "enum": ["reaction arrow", "equilibrium", "retrosynthetic", "no reaction", "dipole"]}`

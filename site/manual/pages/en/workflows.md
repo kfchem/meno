@@ -62,6 +62,7 @@ Right-click a step and choose *Run*: it runs, after any step before it that has 
 
 - A step whose options, or what comes into it, changed since it ran says *Changed · run again*, and keeps its results until it runs again.
 - *Show log* and *Show files* are on a step's menu once it has run.
+- Once a step has run more than once, its card, opened, lists its runs under *Runs*. *Show* brings back what an earlier one gave, and one marked *Keep* stays however often the step runs again. What you changed in a result by hand - a molecule renamed, an atom moved - is kept as a run of its own, *changed since*, when another run takes its place.
 - A step's results come in as one step to undo.
 
 ## Repeating steps {#repeat}
@@ -115,4 +116,4 @@ The template takes one reactant structure, or reactants drawn as one. An entry a
 The workspace keeps the workflow with its results: its sets, steps, wires and options, and each run. Opened on another computer, it can be read, and run again where the same plugins are added.
 
 - Right-click a step, or a set of it, and choose *Save as procedure…* to keep its steps without their data. Saved procedures are under *Calculations*, among what a double-click on empty space offers; put one down and it comes wired, ready for an input.
-- Copy, cut, paste, move and delete a workflow's parts as you would a drawing. A step that is running is not cut: it stays where it is, and Meno says so.
+- Copy, cut, paste, move and delete a workflow's parts as you would a drawing. A copied or cut step takes its runs along, so where you paste it, it can still show what each gave. A step that is running is not cut: it stays where it is, and Meno says so.

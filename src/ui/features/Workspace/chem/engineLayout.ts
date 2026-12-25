@@ -27,7 +27,6 @@ import { etaBondedAtomByAtom, perceive, type Arranged, type CisTrans } from "../
 import { byStructure } from "../../../../lib/layout/ranks";
 import { crossedBehind, crossingsDrawn, type DrawnWedge } from "../../../../lib/chem/perception/projection/crossed";
 import { drawnRoundMetal } from "../../../../lib/chem/perception/elements";
-import { plainHydrogenAtoms } from "../../../../lib/chem/perception/fold";
 import { alikeIn } from "./alikeGroups";
 import { arrangementMarked } from "../utils/arrangement";
 import { arrangementNotGiven } from "./arrangementsMarked";
@@ -39,12 +38,15 @@ import { lying, onEachOther } from "../utils/onEachOther";
 import type { LaidGaps } from "./crossings";
 import type { Bond, Model } from "../store/types";
 import { degrees, drawingOf, linesStating, readAs } from "./drawing";
+import { atLabelOfSeveral, heldSaysMore, heldSaysOther } from "./heldGroup";
+import { plainHydrogensOf, stereoOf } from "./stereoOf";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { factsOf } from "../../../../lib/chem/perception/facts";
 import { editorLayoutOptions, layoutBonds } from "../layoutOptions";
 import { greatest } from "../../../../lib/chem/lists";
 import { projectionsKept } from "./projectionKept";
 import { hydrogensKept } from "./hydrogensAsked";
+import { ringsAskedFlat } from "./perspectiveAsked";
 import { BETWEEN_AXIAL_AND_EQUATORIAL, recognisedSaid, withRecognisedDepth } from "../../../../lib/chem/perception/projection/depth";
 import { cageViews } from "../../../../lib/layout/recognised";
 import { READ_AS_HAWORTH, READ_IN_PERSPECTIVE } from "../../../../lib/chem/perception/projection/recognise";
@@ -237,29 +239,6 @@ export function piSystems(part: Model, drawing: ReturnType<typeof drawingOf>): M
     if (star != null && atoms.length === b.endpoints.length) pi.set(star, atoms);
   }
   return pi;
-}
-
-/** What of an atom's chemistry the core's test of a plain hydrogen reads (perception/fold `FoldedAtom`): any more keeps an H an atom. */
-const READ_BY_THE_CORE: ReadonlySet<string> = new Set(["charge", "isotope", "radical", "map"]);
-
-/**
- * Which atoms of `part` are plain hydrogens, by their places, as the core tells one (perception/fold `plainHydrogenAtoms`): an H with no
- * mass number, charge, unpaired electron or map, on one single bond to an atom neither an H nor a metal ligands are drawn round - its
- * bonds those of `bonds`, as each caller counts them. An H carrying anything more the page keeps (a valence, a query, a group of a file)
- * is kept an atom, as the core keeps one with a mark it reads.
- */
-function plainHydrogensOf(part: Model, bonds: readonly { a: number; b: number; order: number }[]): boolean[] {
-  const plain = plainHydrogenAtoms({
-    atoms: part.atoms.map((a) => ({
-      el: readAs(a),
-      ...(a.charge ? { charge: a.charge } : {}),
-      ...(a.isotope ? { isotope: a.isotope } : {}),
-      ...(a.radical ? { radical: a.radical } : {}),
-      ...(a.map ? { mapped: true as const } : {}),
-    })),
-    bonds: bonds.map(({ a, b, order }) => ({ a, b, order })),
-  });
-  return plain.map((p, i) => p && Object.keys(chemistry(part.atoms[i])).every((k) => READ_BY_THE_CORE.has(k)));
 }
 
 /**
@@ -479,7 +458,8 @@ export function withSugarsAsAsked(job: LayoutJob, part: Model, flat = false): La
  * at a terminal atom is drawn long enough for the two (roomForLabels).
  * Throws, changing nothing, if the new drawing would not say the
  * stereochemistry the old one said. `flat`: a ring in perspective laid
- * out flat as well, none kept (a chair's *Draw flat*). `placed`: the
+ * out flat as well, none kept (a chair's *Draw flat*) - and with none asked, a ring system the engine was asked to lay flat
+ * (`ringsAskedFlat`). `placed`: the
  * layout is where the drawing is already, at the page's scale over the
  * style's bond length (a part drawn between the rest's atoms, lib/layout
  * around), and is not moved to the part's middle.
@@ -580,10 +560,13 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   };
   // (laid flat, a chair drawn by hand: each centre whose group its reading could not place - drawn half way between its
   //  two places - left open, and why: lib/chem/perception/projection/depth)
+  // (laid flat: every ring, or - *Perspective* *Flat* - the ring systems of two rings and more, a ring on its own kept)
+  const asked = ringsAskedFlat(job);
+  const laidFlat = (i: number) => flat || asked.has(i);
   const unplaced = new Map<number, string>();
-  if (flat) {
+  if (flat || asked.size) {
     const d = drawingOf(part);
-    for (const [i, words] of recognisedSaid(d.atoms, d.bonds, cageViews)) if (words === BETWEEN_AXIAL_AND_EQUATORIAL) unplaced.set(part.atoms[i].id, words);
+    for (const [i, words] of recognisedSaid(d.atoms, d.bonds, cageViews)) if (words === BETWEEN_AXIAL_AND_EQUATORIAL && laidFlat(indexOf.get(part.atoms[i].id) ?? -1)) unplaced.set(part.atoms[i].id, words);
   }
   const atoms: Relayout["atoms"] = ids.map((id, i) => ({
     id,
@@ -598,12 +581,12 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   // all, and what is flat on it laid out onto it (chem/projectionKept; the maintainer, 2026-11-13)
   // - and a ring in perspective drawn with no depth, recognised as one (lib/chem/perception/projection/depth), kept so too, by the depth worked out for it:
   // the recognition changes nothing in the document, so no depth is stored for it, and its centres stay as the reading finds them
-  const recognised = flat ? new Map<number, number>() : (job.recognised ?? new Map<number, number>());
+  const recognised = new Map([...(job.recognised ?? [])].filter(([i]) => !laidFlat(i)));
   const kept = projectionsKept(
     input,
     was.map((a, i) => {
       // (laid out flat: no ring kept in perspective - none is given a depth to keep it by)
-      if (i >= n || flat) return undefined;
+      if (i >= n || laidFlat(i)) return undefined;
       // (a depth that no longer holds a projection keeps no ring: `LayoutJob.depthLost`)
       const z = (job.depthLost?.has(a.id) ? undefined : a.z) ?? recognised.get(i);
       return { x: a.x, y: a.y, ...(z != null ? { z } : {}), ...(a.stereoCentre ? { stereoCentre: true } : {}) };
@@ -702,8 +685,9 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
       //  flat (*Draw flat*): plain, since it stated only the depth that is gone, and wedge-shaped on a flat ring would read as a
       //  configuration. A look the chemist gave a flat bond stays)
       // (only where the structure is laid out flat - Draw flat: a projection Clean-up keeps keeps its depth and its looks)
-      const deep = (id: number) => byId.get(id)?.z != null;
-      return flat && (b.display === "bold" || b.display === "wedge") && deep(b.a) && deep(b.b) ? { display: undefined } : null;
+      // (or drawn by hand with none, and read as drawn in perspective by those bold bonds: `LayoutJob.recognised`)
+      const deep = (id: number) => byId.get(id)?.z != null || !!job.recognised?.has(indexOf.get(id)!);
+      return laidFlat(u) && laidFlat(v) && (b.display === "bold" || b.display === "wedge") && deep(b.a) && deep(b.b) ? { display: undefined } : null;
     }
     const key = pairKey(b.a, b.b);
     const far = farEnd.get(key);
@@ -1097,9 +1081,11 @@ function drawnAs(m: Model, style: DrawingStyle) {
  */
 function stereoDiffers(part: Model, change: Relayout, job: LayoutJob): "changed" | "gained" | null {
   const doc = { ...emptyWorkspaceDocument(), model: part, nextId: nextFree(part) };
+  const after = relayout(doc, change).model;
+  // (nor may a group a label holds as it was drawn say another configuration, or none, where what is round it is laid out anew)
+  if (heldSaysOther(part, after)) return "changed";
   // (what was given is what must be shown: each unit as given, and none more - not what the drawing given with it read)
   if (job.stated) {
-    const after = relayout(doc, change).model;
     const now = stereoOf(after);
     const stated = statedOf(job, part);
     // (a structure not drawn yet: a double bond it leaves unsaid, and cannot be drawn open, as the layout lays it - each one it opened
@@ -1114,7 +1100,7 @@ function stereoDiffers(part: Model, change: Relayout, job: LayoutJob): "changed"
   return stereoChange(
     "configuration changed",
     part,
-    relayout(doc, change).model,
+    after,
     {
       centres: new Set(job.input.atoms.flatMap((a, k) => (a.tetra ? [job.ids[k]] : []))),
       doubles: new Set([...job.input.bonds.flatMap((b) => (b.stereo ? [pair(job.ids[b.a], job.ids[b.b])] : [])), ...cumulated, ...boundRingDoubles(part, job)]),
@@ -1147,10 +1133,11 @@ function boundRingDoubles(part: Model, job: Pick<LayoutJob, "bound">): string[] 
  * centres, double bonds and axes, by atom id - and none `was` does not
  * state (`stereoChange`): the drawing's question, every group still on the
  * face it was drawn on, a wedge that states nothing too (as Draw as chair,
- * a chair's flip and a Newman projection's turn must keep it).
+ * a chair's flip and a Newman projection's turn must keep it) - what the
+ * groups its labels hold say with it (chem/heldGroup).
  */
 export function sameStereo(was: Model, after: Model): boolean {
-  return stereoChange("faces kept", was, after) === null;
+  return stereoChange("faces kept", was, after) === null && !heldSaysOther(was, after);
 }
 
 /**
@@ -1175,15 +1162,19 @@ function stereoChange(question: Question, was: Model, after: Model, asked?: { ce
   const key = (d: Difference) => (d.kind === "centre" ? "" : `${Math.min(...d.at)},${Math.max(...d.at)}`);
   // (an odd cumulene's cis or trans, an axis, the structure's own text gives: what its drawing said of it is not kept)
   const givenHere = (d: Difference) => (d.kind === "double" ? given?.doubles.has(key(d)) : d.kind === "axis" ? given?.axes.has(key(d)) : false);
-  if (differences.some((d) => d.how !== "closed" && !givenHere(d))) return "changed";
+  // (nor of a label read as an atom where its bonds leave its group by several: heldSaysOther asks of that group itself, and heldSaysMore)
+  const atSuch = atLabelOfSeveral(was);
+  if (differences.some((d) => d.how !== "closed" && !givenHere(d) && !atSuch(d))) return "changed";
   const gained = differences.some((d) => {
-    if (d.how !== "closed") return false;
+    if (d.how !== "closed" || atSuch(d)) return false;
     if (d.kind === "centre") return !asked?.centres.has(d.at) && place.has(d.at) && drawnApart(d.at, ...now.centres.get(d.at)!.neighbours.filter((n) => place.has(n)));
     const ends = d.at.filter((id) => place.has(id));
     return !(d.kind === "double" ? asked?.doubles : asked?.axes)?.has(key(d)) && drawnApart(...ends);
   });
-  return gained ? "gained" : null;
+  return gained || (differences.some((d) => d.how === "closed" && atSuch(d)) && heldSaysMore(was, after)) ? "gained" : null;
 }
+
+export { stereoOf } from "./stereoOf";
 
 export type StereoShown = Said;
 
@@ -1225,21 +1216,6 @@ export function statedOf(job: LayoutJob, part: Model): StereoShown {
 export function stereoAgainst(stated: StereoShown, now: StereoShown, alike?: { was: Alike; now: Alike }): "changed" | "gained" | null {
   const differences = compared(stated, now, new Map(), alike, "configuration changed");
   return differences.some((d) => d.how !== "closed") ? "changed" : differences.length ? "gained" : null;
-}
-
-/**
- * The stereochemistry `m` shows, by atom id (lib/chem/perception/stereo/compare
- * `saidOf`): an H drawn on its own is a plain H where it is only an H (no
- * mass number, charge or anything more), each double bond's groups given
- * from its lower id's end first, and each axis's sense taken against the
- * lowest-id neighbour at each end.
- */
-export function stereoOf(m: Model): Said {
-  const d = drawingOf(m);
-  // (the structure's bonds only, as the reader takes them: an H drawn with a hydrogen bond is still its centre's own. An H on a metal
-  //  of the d or f block is no plain H, as identity keeps it an atom: the core's test says so)
-  const plain = plainHydrogensOf(m, d.bonds.filter(ofTheStructure));
-  return saidOf(d.atoms, d.bonds, m.atoms.map((a) => a.id), (i) => plain[i], readStereo(d.atoms, d.bonds));
 }
 
 /** The first id no atom or bond of `model` has. */

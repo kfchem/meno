@@ -30,6 +30,7 @@ import MarkBoxes2D from "./MarkBoxes2D";
 import { marksDrawn } from "./marksHeld";
 import { Texts2D } from "./Labels2D";
 import PageTip from "./PageTip";
+import { EITHER_SAID } from "../utils/layoutMarks";
 
 /** Nothing worked out, for a drawing with nothing to mark. */
 const NO_ATOMS = new Map<number, LAtom>();
@@ -228,7 +229,7 @@ export default function ChemMarks2D({
   // (an atom read from a figure says what was unsure of it; a stereocentre otherwise)
   const atomsSaid = new Map<number, string>([...(unsure?.atoms ?? [])].map((id) => [id, unsure?.said?.get(id) ?? "This stereocentre can be read either way as drawn."]));
   for (const [id, said] of read?.atoms ?? []) atomsSaid.set(id, said);
-  const bondsSaid = new Map<number, string>([...(unsure?.bonds ?? [])].map((id) => [id, "This double bond can be read as cis or trans as drawn."]));
+  const bondsSaid = new Map<number, string>([...(unsure?.bonds ?? [])].map((id) => [id, EITHER_SAID]));
   for (const [id, said] of read?.bonds ?? []) bondsSaid.set(id, said);
   for (const [id, said] of atomsSaid) {
     const a = at.get(id);

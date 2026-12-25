@@ -62,6 +62,7 @@ const NOUNS = {
   step: ["step", "steps"],
   wire: ["wire", "wires"],
   run: ["earlier run of a step", "earlier runs of steps"],
+  result: ["result of an earlier run", "results of earlier runs"],
   job: ["job under way", "jobs under way"],
 } as const;
 

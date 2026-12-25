@@ -2277,7 +2277,9 @@ interface does under the press, its wider shadow drawn in to half.
   whichever keeps its configuration - even a wedge none of whose atoms
   moved. Where neither can (the places it is left in state nothing
   readable), and for a double bond or an axis turned in part, the move is
-  as it is and the note says what changed. Turn over with
+  as it is and the note says what changed. Nothing is turned over where a
+  group held under its label could then not say it in any place (*A group
+  held under its label*, below). Turn over with
   one atom, or one bond - alone, or with its two atoms - selected (the
   menu of the page beside it) turns over the whole structure it is in,
   about that structure's middle, the selection kept as it was: an atom
@@ -2367,19 +2369,25 @@ V, as everywhere, and the same from the menus.
 
 - What is copied is the selection - its atoms, the H's that go along with
   them (*Selecting*) and every bond among them -
-  or, with nothing at all selected (`selectedOf`), the structure under the
+  or, with nothing at all selected (`anySelected`), the structure under the
   pointer: with a molecule in 3D selected, that molecule alone, wherever
   the pointer is. From a molecule in 3D's own menu, that molecule alone,
   whatever else is selected. A conversation, a wire and a mark are not
-  copied by themselves: with nothing else selected, a copy or a cut takes
-  nothing and says why ("Nothing to cut: a conversation cannot be cut.":
-  clipboardActions `nothingTaken`). With nothing
+  copied by themselves, nor are atoms selected in a molecule in 3D (with
+  the pointer over that molecule, it is taken, whole): with nothing else
+  selected, a copy or a cut takes nothing and says why
+  ("Nothing to cut: a conversation cannot be cut.": clipboardActions
+  `nothingTaken`). Words selected in a PDF are copied as words, and cut by
+  nothing. With nothing
   to copy there, or anywhere else in the app with no text selected, a copy
   leaves the clipboard as it was (on a Mac the Edit menu's Copy would
   otherwise have the webview write an empty item over it).
 - What a cut does not take of what is selected with the rest stays, and is
   said: a conversation, a step that is running, a set that holds its
-  molecules itself. Everything a cut takes is in Meno's own record, with or
+  molecules itself, a wire or a mark selected with nothing it belongs to.
+  Where nothing else is selected, the clipboard stays as it was. What goes
+  of a workflow, and what a step takes along: WORKFLOWS.md, *What a cut and
+  a Delete take*. Everything a cut takes is in Meno's own record, with or
   without a picture beside it - an arrow or a "+" alone too
   (utils/copyPaste `holdsAnything`). Known answers:
   cutTakesSelected.test.tsx.
@@ -2411,8 +2419,10 @@ V, as everywhere, and the same from the menus.
   - Words tied to a structure cut in part, whose rest goes with the part -
     the number of a methanol whose O alone is cut - are not on the clipboard:
     they stay where they stand, as words of their own (deleted, they go with
-    it). A bond cut alone takes the bare carbons at its ends along; where
-    one of them has changed since, the bond stays too.
+    it). A bond cut alone takes the bare carbons at its ends along, and
+    where that is the whole structure - two carbons and their bond - its
+    number and its other words; where one of them has changed since, the bond
+    stays too.
   - A copy begun after it and written first takes its place on the
     clipboard, and what was cut goes. Where that copy is not written, the
     cut leaves everything on the page. A *Copy as SMILES* that is refused
@@ -3393,8 +3403,8 @@ All hover-based, as above.
       which, a chair or Haworth ring of the chemist's kept) or *Flat* (every
       sugar ring flat with wedges, and a chair or Haworth ring of the
       chemist's laid flat, as *Draw flat* lays one; a cage drawn in
-      perspective stays so in both). Listed only where the structures hold
-      a sugar unit.
+      perspective stays so in both: *Perspective* says that). Listed only
+      where the structures hold a sugar unit.
     - *Way round* (between *Labels* and *Chairs*): *Standard* (the key's:
       the way round Meno's rules lay the structure, however it lay), *As
       it lies* (that drawing turned as a whole, by a step of the lattice -
@@ -3418,7 +3428,8 @@ All hover-based, as above.
       by hand, no R or S shown; the structure eases into place as for any
       Clean-up. Listed only where a turn can change something: never for a
       structure that holds a ring system in perspective - a chair, a cage,
-      a ring the chemist drew so - which is never turned. Where the drawing Clean-up
+      a ring the chemist drew so - which is never turned (a flat drawing with
+      a bridge across it, morphine's, is none of these). Where the drawing Clean-up
       makes holds one all the same (a sugar laid out as a chair, *Chairs*
       *Auto*), or the turn would have a ring read as drawn in perspective
       that is not read so where it lies (*Reaction*, below), nothing of
@@ -3451,6 +3462,19 @@ All hover-based, as above.
       (docs/LAYOUT-2D.md, *Fewer H's, or none*). Listed only where a
       structure holds a stereocentre carrying an H of its own, for whole
       structures.
+    - *Perspective* (between *Hydrogens* and *Chairs*): *Auto* (the key's:
+      a cage such as camphor's or cocaine's seen in space, a ring system
+      drawn in perspective by hand kept as it lies) or *Flat* (every ring
+      system of two rings or more laid flat with wedges, Meno's own cages
+      and the chemist's alike; a chair or a Haworth ring on its own is
+      *Chairs*' to say). Every centre is stated by its marks alone. A
+      structure that cannot be drawn so is left as it is, in the words of
+      what is wrong: "This structure cannot be drawn flat: bonds of its
+      rings would cross." (adamantane, cubane), "... parts of it would lie
+      on each other." (tetrodotoxin) or "... a stereocentre or a double
+      bond of it would not read as it is." (docs/LAYOUT-2D.md, *Drawn
+      flat because asked*). Listed only where a structure holds a bridged ring system,
+      for whole structures.
     - *Reaction* (last): *Each on its own* (the key's: each structure
       drawn as the other options draw it, whatever stands across an
       arrow from it) or *Alike across the arrow* (every structure of the
@@ -5951,13 +5975,151 @@ lipids each have their own way of being drawn, which it should know.
      shown (`chem/identityOf.ts`, `labelsDrawnOut`); and where the label
      is drawn out - *Expand abbreviation*, or a Clean-up that draws it out
      - the bond is marked open, as every double bond whose E or Z is not
-     stated is (`chem/openAtLabel.ts`). A group that was drawn and then
-     contracted, or that a file gives with its atoms' places, is held by
-     its label as it was drawn, and its bond is not marked.
+     stated is (`src/lib/chem/openAtLabel.ts`). A group that was drawn and
+     then contracted, or that a file gives with its atoms' places, is held
+     by its label as it was drawn, and its bond is not marked - but where
+     the bond to it goes straight on from the double bond, within 10
+     degrees, or back along it, or both groups of an end come to one side
+     of it, and no other atom of the group at that end tells the side:
+     *Copy as SMILES* reads neither E nor Z there, and *Expand
+     abbreviation* and a written file mark that double bond open
+     (`openInLine`, there too), since its places alone, read by another
+     program, would name one. A stereocentre with a bond into the group
+     whose wedges say neither hand, two of its bonds in line, has its
+     wedge written as a wavy bond likewise.
 
      It is one undo step with the layout. The dictionary's pictures of
      reagents, complexes and counter-anions (BArF's CF3) follow the same
      rules; a group's or a ligand's own picture is drawn out.
+
+     **A group held under its label.** *Save as abbreviation…* with *Show
+     these atoms as the label here*, and a file that gives a group
+     contracted, put drawn atoms under a label; the label holds them -
+     places, wedges, depth - as they lay (`AbbreviationStructure`), and
+     what the label stands for is the structure it was before. The page
+     shows nothing of where they lie, so nothing on it tells when they
+     are read wrongly. One function says how they lie now (`heldAsItLies`,
+     `src/lib/chem/abbreviationPlace.ts`): turned with the first bond out,
+     as far as that bond has turned since the group was held. Which way
+     that bond goes is read from the page as it stands, every label on it
+     (`standingBeside`, there too): of two labels bonded to each other,
+     the one drawn out first is left by another of its atoms, which may
+     lie elsewhere than the label stood. *Copy as
+     SMILES*, the structure's identity - its number among compounds, its
+     name, the results kept of it - *Expand abbreviation*, a written file
+     and what is made in 3D all read the group through it, and give one
+     answer.
+
+     - Each bond out leaves by its own atom. A group with two ways out or
+       more - a residue's N and its C=O, an ester's CO2, a CHMe in a
+       chain - lists the atoms its bonds leave by in the order of the
+       label's bonds; the order is kept as bonds are taken away, drawn
+       anew or left out of a copied part (`chem/heldGroup.ts`,
+       `heldWaysKept`).
+     - Turned over with the drawing, the group is turned over as every
+       other atom is, its wedges exchanged (`heldTurnedOver`). A label
+       turned over by itself changes nothing: nothing it shows does.
+     - Where a layout, a chair or a flip puts what is round the label
+       anew, the group is held to what it said
+       (`heldSaying`): turned over about its bond out, where the far end
+       of a double bond lies the other way round now; its wedges
+       exchanged, or one put on a bond within it, where the wedge that
+       stated its centre was laid elsewhere. A group with two ways out or
+       more, or one whose label stands at another of its atoms than the
+       bond leaves by, is fixed by all the atoms beside its label: turned
+       with another of its bonds, or as long as they are apart now - less
+       than four times its size and more than an eighth of it, two of them
+       that nearly coincide being no measure of it - and where two of its
+       ends ask for two things, a part of it turned over about one of its
+       bonds. A way that says it but is read poorly - at
+       an end of a double bond another bond in line with it, or two to one
+       side of it; an atom of the group on one beside the label - is taken
+       only where the next few give no better. A label bonded to such a
+       one is asked with it: its bond goes on to an atom of that group,
+       which may lie elsewhere from there. The label is no atom: a centre,
+       an E or Z or an axis read from the label's own bonds, as one
+       atom's, is not asked to stay (`atLabelOfSeveral`), and a wedge a
+       layout puts on a bond whose atom in the group is no centre - a
+       C=O's carbon - is taken off. What none of these gives
+       back is refused as any layout that changes a configuration is
+       (`heldSaysOther`; `chem/engineLayout.ts`, `sameStereo`): Clean-up
+       leaves the structure as it lies, and says so.
+       Only the structures drawn anew are read for it, each by itself,
+       and all the labels of one are tried in one reading, but of two
+       bonded to each other the second once the first is settled: the
+       readings grow neither with the page nor with the labels of a
+       structure (`chem/heldGroupWork.test.ts` counts them).
+     - An atom moved by hand across the double bond a label is on makes
+       the other isomer, as it does where the group is drawn. What the
+       page does not show changes nothing (`heldMoved`): dragging or
+       turning a label with two ways out turns its group with the first,
+       and the other end of it is brought after it, so that each double
+       bond and each centre says what it said. Where the label stands at
+       another atom of the group than the bond leaves by, the page does
+       not show on which side of that bond a thing lies, and what was said
+       holds.
+     - A move is read from the page before it and the page after it, and
+       from nothing else (`sightOf`): what a label says does not hang on
+       what was done in between, on the page being saved and opened again,
+       or on whether a hand or a conversation moves it. How what is said
+       goes with the sides the page shows is the same after each step as
+       before it, and the group is laid at each step so that this can be
+       read off it: whatever way an atom was taken, put back where it was
+       it says what it said. A part of a drawing turned over is such a move
+       (`heldTurnedSaying`): a double bond says what the page shows of it,
+       a centre and an axis what they said, and turned over once more all
+       is as it was.
+     - Where a move leaves the page showing no side of a double bond at
+       a label's group - a bond in line with it, within 10 degrees, or
+       both groups of an end on one side of it - every reader has it as
+       neither E nor Z, by whatever way it came there, and the page marks
+       it, also exactly in line. The side the group last told clearly is
+       carried on for the next move alone: a drag that only passes the
+       line loses nothing, and off the line the bond is E or Z by the
+       side it has left to. A page that a file itself has in line keeps
+       the file's word until the first move of what is at that bond.
+       A line has no side: turned over whole, a structure with a bond
+       left in line has its group laid again for what is carried on.
+       Under all of it, where the page shows both ends clear of the line,
+       what it shows is what is said after a move of anything there: a
+       group that says other than that, or neither, is laid as the page
+       shows, and where it cannot be, the bond is marked and says neither.
+       The mark (`Bond.unsure`, `utils/layoutMarks.ts` `inLineMark`) goes
+       with a copy and with Meno's own files, and into no other: there
+       the bond is written as cis or trans, not known. It goes when the
+       bond leaves the line, is made another kind of bond or loses its
+       label, and it keeps within it a mark the bond had from a figure
+       (`inLineSettled`). A centre two of whose bonds come in line says
+       neither R nor S, and goes on from there in the same way. An odd
+       run of cumulated double bonds (a butatriene's) with an end under a
+       label says what it said until an atom at it is moved, or a part of
+       it turned over, and neither from then on, wherever its bonds are,
+       marked on the double bond of one end (`lib/chem/openAtLabel.ts`
+       `doublesAcross`). An allene's R or S goes by the side the page has
+       the bond of the label's end on. Marked is every double bond a
+       drawing can be read to say E or Z of: that of an imine with its H
+       drawn too, whose E and Z are no two compounds.
+     - A label with two ways out, or an atom beside it, carried 100
+       degrees or more round the other is read as the page then shows it,
+       which can be the other isomer than the same move gives with the
+       group drawn out: the page does not show where the atoms of the
+       group lie.
+     - Where the group can say it in no place - an atom beside the label
+       put within about half a bond of another, both groups of an end to
+       one side of the double bond however the group lies, or a group of a
+       size it is never made - none of the atoms move, and nothing is
+       turned over. That is so too with an atom put on the label it is
+       bonded to, where the bond between them shows no side and the group
+       could say it only away from its label. Of two labels at one
+       double bond or centre, each is laid for what it answers for
+       itself, one after the other, and what both say is read once both
+       lie. A conversation that
+       moves a step or a set in the same call is told what moved and what
+       did not.
+     - *Expand abbreviation* looks for room by turning the group about its
+       bond, and takes a place only where the group still says what it
+       said. The groups of the labels beside it stay as they lie
+       (`heldBesideKept`).
 
 **Laid out while you draw.** Most structures are laid out in far under a
 second. A chain of ninety residues takes half a minute or more, one of a

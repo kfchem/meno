@@ -194,6 +194,32 @@ describe("a conversation unwires and deletes", () => {
   });
 });
 
+describe("a conversation's delete of a step with earlier runs", () => {
+  const ranTwice = (keep: boolean) => {
+    const p = page();
+    const run = { at: 1, ok: true, said: "2 kept", input: "k", took: 1, kind: "filter", ...(keep ? { keep: true } : {}) };
+    p.doc.edit("ran", (d) => ({ ...d, steps: d.steps!.map((t) => ({ ...t, ran: { ...run, at: 2, keep: undefined }, runs: [run] })) }) as never);
+    return p;
+  };
+
+  it("is the person's to do where they keep one of them, as by their own Delete; the page is untouched", async () => {
+    const p = ranTwice(true);
+    const before = p.doc.getState();
+    await p.turn("change", { command: "delete", ids: [`step:${p.filter}`] });
+    expect(said(p)).toEqual([[false, "A step with a run the person keeps is deleted only on their yes, as the run goes with it: ask them to delete it"]]);
+    expect(pageOf(p.doc.getState())).toEqual(pageOf(before));
+  });
+
+  it("is done where they keep none", async () => {
+    const p = ranTwice(false);
+    // (its wire from what the conversation does not see, away: the person's)
+    p.store.getState().removeWire(p.wire(p.far));
+    await p.turn("change", { command: "delete", ids: [`step:${p.filter}`] });
+    expect(said(p)[0][0]).toBe(true);
+    expect(p.doc.getState().steps).toEqual([]);
+  });
+});
+
 describe("a conversation moves a workflow's parts", () => {
   it("moves a step's card by how far, its wires following it; the set it takes from stays", async () => {
     const p = page();

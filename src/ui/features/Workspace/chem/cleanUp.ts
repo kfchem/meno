@@ -19,7 +19,9 @@ import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
 import { sameAtomsHeld } from "./atomsHeld";
 import { layoutJob, nextFree, overlapsMade, OverlapsRefused, relayoutFrom, segmentsCross, statedOf, stereoOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
 import { givenKept } from "./givenKept";
+import { atLabelOfSeveral, heldWaysKept } from "./heldGroup";
 import { withHydrogensAsAsked } from "./hydrogensAsked";
+import { bridgedRingAtoms, NOT_DRAWN_FLAT, withRingsAsAsked } from "./perspectiveAsked";
 import { openDoubleBonds, openRuns, readStereo } from "../../../../lib/layout/drawn";
 import { compared, type Said } from "../../../../lib/chem/perception/stereo/compare";
 import { aheadPossible, layOut, layOutAhead, layOutAround } from "./layOut";
@@ -145,11 +147,14 @@ export function piecesAsked(model: Model, around: number | Iterable<number> | nu
 
 /** Some of a structure: these atoms, and the bonds between them. */
 export function partOf(model: Model, ids: Set<number>): Model {
-  // (a haptic bond whose ring is not all in the part binds none in it)
-  return endpointsHeld({
-    atoms: model.atoms.filter((a) => ids.has(a.id)),
-    bonds: model.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)),
-  });
+  // (a haptic bond whose ring is not all in the part binds none in it; a residue under its label, taken with only what is at its C=O,
+  //  still bonded by that: chem/heldGroup)
+  return endpointsHeld(
+    heldWaysKept(model, {
+      atoms: model.atoms.filter((a) => ids.has(a.id)),
+      bonds: model.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)),
+    }),
+  );
 }
 
 /**
@@ -655,11 +660,12 @@ export function loneLabel(part: Model): boolean {
   return (a.abbrev ?? abbreviationStructure(a.el))?.bonds.length ? true : false;
 }
 
-/** A structure whose layout was made and could not be taken - its stereochemistry not kept, an atom put on another: why, and the structure as it was laid out (`part`, its labels written). */
+/** A structure whose layout was made and could not be taken - its stereochemistry not kept, an atom put on another, asked flat and not to be drawn so: why (`said`: a sentence of its own, said as it is), and the structure as it was laid out (`part`, its labels written). */
 export class LayoutRefused extends Error {
   constructor(
     message: string,
     readonly part: Model,
+    readonly said?: true,
   ) {
     super(message);
     this.name = "LayoutRefused";
@@ -670,7 +676,7 @@ export class LayoutRefused extends Error {
 type Trial = { labels: WrittenAsLabel[]; part: Model; job: LayoutJob; laid: Layout2D; hidden: number };
 
 /** What a structure's source gives to read beside its drawing (`From`), its open double bonds already marked on it: the ends to keep straight on, by id. */
-type Read = Pick<From, "given" | "asNew" | "arranged" | "unplaced" | "unwedged" | "referred" | "signal"> & { straight: ReadonlySet<number>; hydrogens: CleanUpOptions["hydrogens"] };
+type Read = Pick<From, "given" | "asNew" | "arranged" | "unplaced" | "unwedged" | "referred" | "signal"> & { straight: ReadonlySet<number>; hydrogens: CleanUpOptions["hydrogens"]; perspective: CleanUpOptions["perspective"] };
 
 /**
  * The one door every whole structure is laid out through (docs/LAYOUT-2D.md, *One door*): the Clean-up key, *Clean up this structure*,
@@ -695,7 +701,9 @@ type Read = Pick<From, "given" | "asNew" | "arranged" | "unplaced" | "unwedged" 
  * here asks who called. `labels`: the groups a chemist would write by name written so, where that hides less ("auto"), or every group
  * drawn out ("drawnOut" - a structure placed is never written in labels): laid onto its bond on the drawing the key makes, so that the
  * key, pressed on it, writes them and moves nothing else. `chairs`: each sugar a chair where it is known which, and a ring drawn in
- * perspective kept as it lies ("auto"), or every sugar flat and every ring laid out flat as any structure's ("flat"). `wayRound`: the
+ * perspective kept as it lies ("auto"), or every sugar flat and every ring laid out flat as any structure's ("flat"). `perspective`: a
+ * cage seen in space where the rules draw it so ("auto"), or every ring system of two rings and more flat, refused where no flat drawing
+ * of it reads ("flat", chem/perspectiveAsked). `wayRound`: the
  * drawing so made the way round Meno's rules lay it ("standard"), or turned as a whole about its middle (chem/wayRound) - by the step
  * of the lattice that leaves it nearest how it lay ("asItLies"), or until the bond named lies level or upright (`{bond, lies}`, the
  * bond's two atoms kept drawn, no label hiding them; a structure that does not hold the bond, the standard way round); a structure
@@ -737,10 +745,12 @@ function configurationStated(part: Model, from: From): Said {
 /**
  * Whether `now`, `part` laid out afresh, shows all of the configuration stated of it (`was`): each centre, each double bond's E or Z and
  * each axis there as it was, by atom id - what a label stands for with it, or it would not be there (lib/chem/perception/stereo/compare
- * `compared`). What ./engineLayout `relayoutFrom` asks of the structure with its labels written, asked here of the one before them.
+ * `compared`). What ./engineLayout `relayoutFrom` asks of the structure with its labels written, asked here of the one before them - but
+ * of a group a label holds, which is asked there alone.
  */
 function configurationKept(was: Said, part: Model, now: Model): boolean {
-  return compared(was, stereoOf(now), new Map(), { was: alikeIn(part), now: alikeIn(now) }, "configuration changed").every((d) => d.how === "closed");
+  const atSuch = atLabelOfSeveral(part);
+  return compared(was, stereoOf(now), new Map(), { was: alikeIn(part), now: alikeIn(now) }, "configuration changed").every((d) => d.how === "closed" || atSuch(d));
 }
 
 /**
@@ -794,7 +804,7 @@ async function laidAfresh(part: Model, from: From, options: CleanUpOptions, styl
   // (a label written again as it was - its group, in its words, where it stood - is that label as it was, nothing of it changed; but
   //  where every group is to be drawn out)
   const asWas = options.labels === "drawnOut" ? [] : page.out;
-  const read: Read = { given: from.given, asNew: from.asNew, arranged: from.arranged, unplaced: from.unplaced, unwedged: from.unwedged, referred: from.referred, signal, straight, hydrogens: options.hydrogens };
+  const read: Read = { given: from.given, asNew: from.asNew, arranged: from.arranged, unplaced: from.unplaced, unwedged: from.unwedged, referred: from.referred, signal, straight, hydrogens: options.hydrogens, perspective: options.perspective };
   const index = new Map(m.atoms.map((a, i) => [a.id, i]));
   // (each atom's H not drawn as the page counts them, so that no label written loses or adds one)
   const undrawn = undrawnHydrogens(m);
@@ -830,6 +840,8 @@ async function laidAfresh(part: Model, from: From, options: CleanUpOptions, styl
   for (const id of held.atoms.keys()) keep.add(index.get(id)!);
   // (the atoms of the labels on the drawing, drawn out: of two groups alike, the one written already written again)
   const written = new Set(page.out.flatMap((l) => [...l.ids].map((id) => index.get(id)!)));
+  // (and asked flat, a bridged ring system drawn on the page: no label takes its place - an adamantyl's Ad)
+  if (options.perspective === "flat") for (const i of bridgedRingAtoms(m)) if (!written.has(i)) keep.add(i);
   const trials = labelTrials(graph, keep, options.labels, written);
   const labelsOf = labelsThatHold(m, saying);
   // (asked for every group by its name, or for every one drawn out: those left as they were, each with why)
@@ -1061,6 +1073,7 @@ function sameTrial(p: readonly Contraction[], q: readonly Contraction[]): boolea
 
 /** A trial's layout as edits to the structure it laid out; where they cannot be made, a `LayoutRefused` saying why. */
 function takenOn(t: Trial, style: DrawingStyle | undefined, flat: boolean, placed: boolean): Relayout {
+  if (t.laid.notFlat) throw new LayoutRefused(NOT_DRAWN_FLAT[t.laid.notFlat], t.part, true);
   try {
     return relayoutFrom(t.part, t.part, t.job, t.laid, style, flat);
   } catch (e) {
@@ -1126,7 +1139,7 @@ function jobOf(written: Model, m: Model, read: Read, flat: boolean): LayoutJob {
       },
     };
   }
-  return withHydrogensAsAsked(withSugarsAsAsked(job, written, flat), read.hydrogens);
+  return withHydrogensAsAsked(withRingsAsAsked(withSugarsAsAsked(job, written, flat), read.perspective), read.hydrogens);
 }
 
 /**
@@ -1497,7 +1510,7 @@ export async function cleanUp(
     ...partSettled.flatMap((r, i) => (r.status === "rejected" ? [{ part: partly[i][0], why: why(r.reason), ...(r.reason instanceof PartRefused ? { said: true as const } : {}) }] : [])),
   ];
   // (each with the part it was laid out from: what is left as drawn is named by its atoms as they are on the page)
-  const refused = settled.flatMap((r, i) => (r.status === "rejected" && r.reason instanceof LayoutRefused ? [{ part: r.reason.part, from: wholes[i], why: r.reason.message }] : []));
+  const refused = settled.flatMap((r, i) => (r.status === "rejected" && r.reason instanceof LayoutRefused ? [{ part: r.reason.part, from: wholes[i], why: r.reason.message, ...(r.reason.said ? { said: true as const } : {}) }] : []));
   const partChanges = partSettled.flatMap((r) => (r.status === "fulfilled" && r.value ? [r.value] : []));
   if (store.getState().model !== held) {
     throw new CleanUpSuperseded();

@@ -1656,14 +1656,14 @@ in the file*, only their count and hash. Opened from a file, a molecule
 of theirs that does not read is left out and counted, and the frame says
 how many ("51 compounds · 2 not read") until the step runs again; saved
 again, the file says so too. So does a step's earlier run kept with the
-file, on its row of the step's card - what both its exits held - and in
+file, on its row of the step's card - what all its exits held - and in
 each exit's set once it is shown again. Its molecules are on no page,
 so deleting the set deletes them: its menu says so, in words, last
 ("Delete set and the 118 molecules it holds"), before it happens
-(2026-10-22, 2026-11-11). Deleted by the Delete key it is asked about first, as a
-step running is - and so it is in a selection deleted: the rest goes, and
-it is asked about. A cut leaves it in place, since a copy does not carry
-its molecules, and says so.
+(2026-10-22, 2026-11-11). Deleted by the Delete key, or in a selection, it is
+asked about first, as a step running is; a cut leaves it in place, since a
+copy does not carry its molecules, and says so (*What a cut and a Delete
+take*, below).
 
 **Its frame shows one at a time** (2026-11-11; it was a summary card
 before, docs/WORKFLOWS-FOUNDATION.md, *What a set shows*): the frame holds
@@ -2094,7 +2094,44 @@ is not held to one.
 - **Copying** a workflow's parts is as copying a drawing: a box, a lasso,
   Ctrl or ⌘ and a click, or *Select all* takes sets and steps with the
   rest; they are copied, cut, pasted, deleted and moved with it (decided:
-  step 7).
+  step 7). A copy of a step carries its runs, with what each gave (step 7).
+- **What a cut and a Delete take**. One rule, in one place
+  (`workflow/leaves`), for a cut, the Delete key, a card's and a set's own
+  menu, a selection of many things, and a conversation's delete. What the
+  chemist keeps, what a set alone holds, and what still runs is said before
+  it goes, never after:
+
+  | | A cut | A Delete |
+  | --- | --- | --- |
+  | A step that is running | leaves it, and says so | asks first: its jobs are stopped |
+  | A step with a run the chemist keeps (*Earlier runs*) | takes it, its runs with it | asks first: the run goes with it |
+  | A step with earlier runs, none kept | takes it, its runs with it | takes it |
+  | A set that holds its molecules in 3D itself | leaves it, and says so: a copy does not carry them | asks first: they go with it |
+  | A set that holds structures drawn it does not show | takes it, with them | asks first: they go with it |
+  | Any other step or set | takes it | takes it |
+
+  - A Delete is one question for all of what is selected (`askDelete`,
+    its words `workflow/deleteAsked`), asked before anything goes. It names
+    the runs by when they were, what they gave and which are kept (*Its runs
+    go with it: 14:02 (120 molecules, kept) and 13:00 (3 molecules)*; past
+    five, the rest are counted), and says that everything else selected is
+    deleted too. Told no, the page is as it was. Told yes, all of it goes, and
+    one undo brings it back.
+  - The question is of what was selected when Delete was pressed. What is
+    selected while it stands - a paste that lands, a conversation's structure -
+    stays on the page, and what has left the page meanwhile is left out; where
+    nothing asked about is left, the question goes, and an undo that brings it
+    back does not ask again. A step of the selection
+    that begins to run while it stands is added to its words, and a yes counts
+    for the words shown: as they change, the question takes no click for a
+    moment, as when it came.
+  - A Repeat going round runs, and so do the steps it holds, between two of
+    their runs too (`runningSteps`). Deleted, it makes no pass after the one
+    under way.
+  - A cut that would take nothing - a running step alone - says why, and
+    leaves the clipboard as it was.
+  - A conversation is refused what a Delete asks about: that is the person's
+    yes to give.
 
 ## Programs and plugins
 
@@ -2577,13 +2614,26 @@ Decided while building it, for the maintainer to confirm:
     may hold, 1 GB (FILE-IO.md, *A step's jobs*: *A size warning*, *Room
     for them*).
 
+  What a run gave is what every one of its exits' sets held, whatever kind
+  of thing that is: molecules in 3D and conformers, structures drawn, a
+  table, a number, a chart, an energy diagram, pictures. One place says so
+  for all of them - how each is read off the page, counted and named, and
+  compared (`workflow/runGave`), put back (`workflow/run` `placeResults`)
+  and read from a file (`workflow/saved`) - each a table over every kind of
+  thing a set may hold, so that a kind added later is one the type check
+  asks for. A picture is kept by its SHA-256, its bytes once in the file
+  with the page's (FILE-IO.md). A run a file kept before its charts, tables,
+  numbers and pictures were kept with it says what it did, as before.
+
   Running the step again drops the others from the workspace, and so
   from its file when it is next saved. Meno says which, and what they gave, before
   the run, never after. Under the icons of the step's menu, a note reads
   *Running drops the run from 14:02 (120 molecules) from this workspace.*
   It names a run by its time, with its day where that was not today and
   its seconds where two of the step's runs were in one minute, and
-  says what it gave: so many molecules, conformers, or no results. The
+  says what it gave: so many molecules, conformers, structures, pictures, a
+  chart, a table, a number, or no results - of a Repeat what left by *Out*,
+  not the pass it ended on. The
   note covers every step the click runs: those before it that run first,
   being changed or not run, and, for *Run from here*, those after it
   (*Running from here also drops ...*). *Run all* gets the same note, and
@@ -2599,10 +2649,23 @@ Decided while building it, for the maintainer to confirm:
   ids with the one it was copied from, so they are left for the clean-up
   of jobs to come. A set's *Don't keep in the file* is about what the set
   holds now, not the step's earlier runs.
+
+  A step's runs go where it goes: a copy or a cut of it carries every one
+  (step 7, below), and a step with a run kept is deleted only once that is
+  said (*What a cut and a Delete take*).
 - **Showing a run again** puts its results in the result set and makes
   it what the step last did - one step to undo - and keeps what was shown
   among the runs in its place. The step's options stay as they are: where
   they differ from the run shown, its card says *Changed*.
+- **What the chemist changed in a result is kept**, whichever way another
+  takes its place. What a run is kept with is what its sets hold as the
+  next one takes over: a molecule renamed, a structure's atom moved, are in
+  it. A step pasted with its result sets has not run, and what it holds is
+  what the first of its runs gave; so has a step whose last run was refused.
+  Where something there was changed since, *Show* and *Run* keep it as a run
+  of its own, first among the others, its words ending *changed since*, and
+  drop none (`workflow/run` `changedSince`). Where nothing was, no run is
+  added: a set moved with what lies in it is no change.
 - **Each run records the kind and options it ran with**, so that a run
   kept says how it was set even after the step's are changed.
 - ***Run all* leaves out a step with nothing coming into it**, which
@@ -2898,13 +2961,27 @@ Decided while building it, for the maintainer to confirm:
   those steps drawn nowhere. Where all of that is selected already, the
   selection is kept; a drag from there moves it as one step. Held on a
   wire, the wire alone (*Wires*), by the same rule.
-- **What a step did is not copied**: a pasted step is as it is set - its
-  kind, who does it, its options - and has not run (its runs and their
-  jobs are the step's own). A result set copied with the step that made
-  it is that step's still; copied without it, it is a set like any other.
-  Either way it goes without the molecules a large set holds itself -
-  with its step, it is empty until the step runs again; alone, an empty
-  frame - so they are never copied twice (2026-10-22).
+- **A copy of a step carries its runs**: a pasted step is as
+  it is set - its kind, who does it, its options - and has not run; its card
+  lists the runs of the step it was copied from, what that last did first,
+  each kept or not as it was there, and *Show* brings back what any of them
+  gave (`workflow/run` `runsCarried`). So a step cut and pasted loses none,
+  and a step cut and not pasted has them on the clipboard. That is all they
+  gave: a chart, a table, a number and pictures as well as molecules and
+  structures (*Earlier runs*). A picture whose bytes this Meno does not have
+  is left out, and counted on the run's row.
+  - What a run gave is tied to the drawing pasted with the step where that
+    was copied too, else to none (`utils/drawnLink` `relinked`).
+  - Each run names its jobs as before: a job is then named by two steps, and
+    its files are found by its id, in this workspace or another. A save of a
+    workspace whose jobs' folders are gone says so (FILE-IO.md, *A step's
+    jobs*).
+  - The clipboard holds as much as the runs do: 120 molecules of 60 atoms
+    are about 0.6 MB. A copy that cannot be made says so, and a cut then takes
+    nothing.
+  - A version that reads no runs in a paste pastes the step without them.
+  - The record inside a picture - what Word or PowerPoint keeps of a copy -
+    has the steps without their runs, and so has a procedure.
 - **A pasted step names the pasted atoms** (`workflow/atomsNamed`).
   Enumerate's *Positions* are atoms of a drawing, kept by their ids, and an id
   is another atom on another page. Pasted with its drawing, the step names the
@@ -2922,9 +2999,13 @@ Decided while building it, for the maintainer to confirm:
     those ids.
   - A run keeps the options it ran with as they were: they say what was done
     then, and set nothing.
-- **A running step is left out** when a selection is deleted or cut; it
-  is asked about on its own, as before. A cut says that it was left in
-  place.
+- **A result set copied** with the step that made it is that step's still;
+  copied without it, it is a set like any other. Either way it goes without
+  the molecules a large set holds itself (2026-10-22): with its step, it is
+  empty until the step runs again, or one of its runs is shown; alone, an
+  empty frame.
+- **A running step is not cut**, and is deleted only once asked about
+  (*What a cut and a Delete take*). A cut says that it was left in place.
 - **A procedure keeps the sets the chemist drew**, as empty frames for
   an input, **not those its steps made**: a wire from a result set is,
   in the procedure, from the step that made it. Put down, it is the
@@ -4000,7 +4081,8 @@ structure of theirs that does not read is left out and counted. A
 molecule in 3D made from one of them is linked to no drawing, since its
 atoms are on no page. Run again with 50 or fewer, the step puts them on
 the page as before. Copied with its step, the set holds nothing until the
-step runs again, as a large set of molecules does. Held off the page,
+step runs again or one of its runs is shown, as a large set of molecules
+does. Held off the page,
 they are kept as the step drew them: a change of the workspace's style
 reaches them only once they are on the page.
 
@@ -4015,6 +4097,22 @@ each as it is given it, whole, or says it cannot be made in 3D (PLUGINS.md,
 `stereoisomers`). One with an AND or OR group is made in its halves, as
 the toolkit turns them (below); one whose cage Meno does not count (a
 bridgehead left open) is made as the toolkit enumerates it, as before.
+
+What is asked for is what is given. The blocks sent say nothing else than
+the configuration beside them (lib/chem/askedAs): a wavy bond at a centre
+given is sent plain, one beside a double bond plain with the double bond
+marked as of either, and the first block's name says which of the double
+bonds given are cis - E and Z of one drawing are otherwise one block, and
+the RDKit plugin up to 0.1.27 kept what it had made by the block alone and
+gave Z for E. What comes back is held to what was asked (`isAsAsked`):
+where a double bond or a centre came back the other way, or an open one
+with none - (4-methylcyclohexylidene)acetic acid's two, whose ring carbon
+and double bond decide only together - *Stereoisomers* sets the structure aside, whole, and
+says so, never the same drawing twice. A 3D structure and *Conformers*
+take from that answer only whether each can be made; which it is stays
+Meno's, and the search of its conformers is asked by a block marked the
+same way (chem/make3d `searchedFor`).
+
 An axis's or a cumulated run's configuration is never given to the plugin
 in a stereoisomer's: the axes the drawing states, as Meno reads them from
 its wedges (perception/stereo/from2d) - a biaryl's - go beside the
@@ -5120,8 +5218,8 @@ for each structure).
   on the page takes it yet.
 - Run again, it charts what comes in now, in the set it made before; it
   says it has changed when the table - its columns and rows - its options
-  or what comes into it has. An earlier run's chart is not kept among its
-  runs: shown again, the set holds the chart it holds now.
+  or what comes into it has. An earlier run's chart is kept with it, and
+  shown again as it was (*Earlier runs*).
 - Seen as a table, molecules are each read as they are - a conformer
   set's frames as its conformers, another molecule's frames each an entry
   of its own - so a set mixing the two goes into Chart, which a step that

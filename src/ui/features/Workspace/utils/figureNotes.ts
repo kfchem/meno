@@ -10,7 +10,8 @@
 import { structuresOf } from "../../../../lib/chem/magnified2d";
 import { drawnBox } from "../../../../utils/importers";
 import type { Model } from "../store/types";
-import { atomAs, bondAs, readMarks } from "./figures";
+import { atomAs, readMarks } from "./figures";
+import { bondMark } from "./readMarks";
 
 /** A structure read from a figure: its atoms, where it was read from, how many parts of what is not said to be checked of it are still marked unsure, and whether all of it is said to be checked. */
 export type FigureNote = { atoms: ReadonlySet<number>; sha256: string; page?: number; unsure: number; checked: boolean };
@@ -52,7 +53,7 @@ export function figureNotesKey(model: Model): string {
   const round = new Map<number, Model["bonds"]>();
   for (const a of model.atoms) if (a.unsure) round.set(a.id, []);
   for (const b of model.bonds) {
-    parts.push(`${b.id}:${b.a}:${b.b}${b.unsure ? (b.unsure.as === bondAs(b) ? "u" : "x") : ""}`);
+    parts.push(`${b.id}:${b.a}:${b.b}${b.unsure ? (bondMark(b) ? "u" : "x") : ""}`);
     round.get(b.a)?.push(b);
     round.get(b.b)?.push(b);
   }

@@ -48,6 +48,21 @@ describe("Compare bonding", () => {
     expect(comparedBonding(entryOf(reactant, "r"), entryOf(product, "ref"), { passOver: { elements: ["C"] } })).toMatchObject({ same: true });
   });
 
+  it("bonds a metal to what binds it, whatever the reach, and says so of a bond the reference has besides", () => {
+    // (a calcium held by the two O of an acetate, its carbon between them at 2.83 A; the reference's bonds as another program gave them)
+    const acetate = (bonds: [number, number, number][]) => mol([["Ca", 0, 0, 0], ["O", 2.226, 1.093, 0], ["O", 2.226, -1.093, 0], ["C", 2.832, 0, 0], ["C", 4.352, 0, 0]], bonds);
+    const held: [number, number, number][] = [[0, 1, 1], [0, 2, 1], [1, 3, 1], [2, 3, 2], [3, 4, 1]];
+    const here = entryOf(acetate(held), "p");
+    expect(comparedBonding(here, entryOf(acetate(held), "ref"))).toEqual({ same: true, differences: [] });
+    expect(comparedBonding(here, entryOf(acetate(held), "ref"), { reach: 1.25 })).toEqual({ same: true, differences: [] });
+    expect(comparedBonding(here, entryOf(acetate([...held, [0, 3, 1]]), "ref"))).toEqual({
+      same: false,
+      differences: ["Ca1-C4 is bonded in the reference, not here: 2.83 Å apart, but as C4 stands here it binds no metal."],
+    });
+    // (past the reach, that is the reason)
+    expect(comparedBonding(here, entryOf(acetate([...held, [0, 4, 1]]), "ref"))).toMatchObject({ differences: [expect.stringMatching(/^Ca1-C5 is bonded in the reference, not here: 4\.35 Å apart, past 2\.95 Å/)] });
+  });
+
   // CHFClBr: a stereocentre, its four neighbours unlike
   const t = [
     [0, 0, 1],
