@@ -59,6 +59,22 @@ describe("symmetry: an atom alike told by its first order (`alikeByFirst`)", () 
     expect(texts.map((t) => t.complete)).toEqual(texts.map(() => true));
     expect(new Set(texts.map((t) => t.text)).size).toBe(1);
   });
+
+  it("finds in a drawing of several parts what the search part by part finds: two alike beside another, one text for every order of the atoms", () => {
+    const one = "FC(F)(F)C(C(F)(F)F)(C(F)(F)F)C(F)(F)F";
+    const g = fromSmiles([one, "CCO", one].join("."));
+    const drawings = [g, ...SEEDS.map((seed) => shuffled(g, seed))];
+    const texts = [...drawings, ...drawings.map((x): SymmetryInput => ({ ...x, alikeByFirst: true }))].map((x) => canonicalWritten(x));
+    expect(texts.map((t) => t.complete)).toEqual(texts.map(() => true));
+    expect(new Set(texts.map((t) => t.text)).size).toBe(1);
+    // (the two alike are one orbit atom for atom: their middle carbons, and none of ethanol's with them)
+    const { orbit, complete } = symmetryOrbits({ ...g, alikeByFirst: true });
+    expect([complete, orbit]).toEqual([true, symmetryOrbits(g).orbit]);
+    const middle = g.atoms.flatMap((a, i) => (a.el === "C" && g.bonds.filter((b) => b.a === i || b.b === i).length === 4 && g.bonds.every((b) => (b.a !== i && b.b !== i) || g.atoms[b.a === i ? b.b : b.a].el === "C") ? [i] : []));
+    expect(middle).toHaveLength(2);
+    expect(orbit.filter((o) => o === orbit[middle[0]])).toHaveLength(2);
+    expect(orbit[middle[1]]).toBe(orbit[middle[0]]);
+  });
 });
 
 describe("symmetry: orbits as drawn", () => {

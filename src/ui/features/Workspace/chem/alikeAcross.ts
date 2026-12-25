@@ -195,9 +195,10 @@ const drawnBy = (part: Model, change: Relayout): Model => relayout({ ...emptyWor
 
 /**
  * How the Clean-up under way draws: in the page's style, the H's something on the page refers to drawn (chem/cleanUp `hydrogensReferredTo`),
- * as its options ask, beside the arrows, "+" signs and words the page has (`beside`: chem/besides).
+ * as its options ask, beside the arrows, "+" signs and words the page has (`beside`: chem/besides). `signal`: ended once nobody waits for
+ * it any more; what is asked of the engine is let go of, and it is refused.
  */
-export type AsAsked = { style?: DrawingStyle; referred?: ReadonlySet<number>; options?: Pick<CleanUpOptions, "hydrogens" | "chairs">; beside?: Beside };
+export type AsAsked = { style?: DrawingStyle; referred?: ReadonlySet<number>; options?: Pick<CleanUpOptions, "hydrogens" | "chairs">; beside?: Beside; signal?: AbortSignal };
 
 /** A structure a Clean-up asked about, as it is on the page (`part`), and as it was laid out (`done`: its edits) - none where it was left as drawn. */
 export type Laid = { part: Model; done: { part: Model; change: Relayout } | null };
@@ -505,7 +506,7 @@ async function skeletonHeld(part: Model, change: Relayout, there: ReadonlyMap<nu
     // (most of the drawing the changed part's: a small group held would only turn the rest of it off its own way round)
     if (2 * way.pieces.flat().length < heavy) continue;
     if (best && best.alike >= pieces.flat().length) break; // (all of it held already)
-    const places = await laidRound(input, ids, at, there, partner, way.pieces, way.held);
+    const places = await laidRound(input, ids, at, there, partner, way.pieces, way.held, asked.signal);
     if (!places) continue;
     let tried: Relayout;
     try {
@@ -556,6 +557,7 @@ async function laidRound(
   partner: ReadonlyMap<number, number>,
   pieces: readonly (readonly number[])[],
   held: true | undefined,
+  signal: AbortSignal | undefined,
 ): Promise<Pt[] | null> {
   const k = NOMINAL_BOND_LENGTH;
   const inRing = new Set(factsOf(input).ringSystems.flatMap((s) => s.atoms));
@@ -594,7 +596,7 @@ async function laidRound(
     const next = queue.shift()!;
     if (next.seen === down || next.tries === MOST_TRIES) return null; // (nothing set down since it was refused: it would be again)
     const { piece, joins } = next;
-    const r = await layOutAround({ ...input, bonds }, piece, { at: places, stereo, unit: 1, ...(held ? { held } : {}) });
+    const r = await layOutAround({ ...input, bonds }, piece, { at: places, stereo, unit: 1, ...(held ? { held } : {}) }, signal);
     // (a bond to what is held drawn longer to keep clear, as Clean-up of a part draws one where no way is free: a bond stretched too)
     const stretched = !("refused" in r) && held && joins.some(({ a, b }) => Math.abs(ownMath.hypot(r.layout.x[a] - r.layout.x[b], r.layout.y[a] - r.layout.y[b]) - 1) > AT_STANDARD_LENGTH);
     if ("refused" in r || stretched) {

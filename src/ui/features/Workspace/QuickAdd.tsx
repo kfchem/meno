@@ -19,6 +19,7 @@ import { togglesOn } from "./utils/press";
 import { quickAddLeaves, typedIntoQuickAdd } from "./quickAddLeave";
 import type { CoordinateStructure } from "../../../lib/io/coordinates";
 import { pastedAs } from "./quickAddPaste";
+import { useSinceAMoment } from "./layingOut";
 import { answersSaid, chemistryLine, faultInField, offerDone, enterDoes, fieldReadings, fieldRows, notDrawnSaid, quickAddAsk, quickAddClosed, readingParts, readingSaid, readSmiles, sendLookUp, type FieldReading, type GroupTyped, type LookUpUnderWay, type QuickAddAsk, type Refused, type TemplateTyped } from "./quickAddSmiles";
 import { useDownloads, useFetched } from "../../../lib/pyEnv";
 import { calcMadeWith, panelShows, toggledPanel, type QuickPanel } from "./quickAddPanel";
@@ -320,16 +321,16 @@ export default function QuickAdd({
   onShape?: (kind: ShapeKind, press: React.PointerEvent) => void;
   /** An orbital taken from the orbitals' row by a press on its icon: it goes with the pointer to the atom or the bond it is put on (docs/EDITOR-2D.md, *Orbital lobes*). */
   onOrbital?: (form: OrbitalForm, press: React.PointerEvent) => void;
-  /** A SMILES drawn where Quick Add was opened: done, or failing with what to say. */
-  onSmiles: (smiles: string) => Promise<void>;
+  /** A SMILES drawn where Quick Add was opened: done, or failing with what to say - or let go of as `drawing` ends, by Stop in the field. */
+  onSmiles: (smiles: string, drawing: AbortController) => Promise<void>;
   /** A molecule the dictionary has, typed in the SMILES field and drawn as the dictionary's (chem/resolve): by its label. */
   onNamed?: (label: string) => void;
   /**
    * A compound found by its name through a plugin filling the names role (`service`, its name), chosen to be drawn: done, or
    * failing with what to say (chem/nameLookup) - put down where Quick Add was opened, should it have closed meanwhile by anything but
-   * Escape (`ask`: utils/quickAddSmiles `putDownFound`).
+   * Escape (`ask`: utils/quickAddSmiles `putDownFound`), or let go of as `drawing` ends.
    */
-  onFound?: (found: NamedStructure, service: string, ask: QuickAddAsk) => Promise<void>;
+  onFound?: (found: NamedStructure, service: string, ask: QuickAddAsk, drawing: AbortController) => Promise<void>;
   /** What a name looked up brought instead of a structure, once Quick Add has closed: said on the page, as what was asked and did not come is. */
   onSaid?: (words: string) => void;
   /** A name still being looked up as Quick Add closes by anything but Escape: said on the page from then on (./lookUpUnderWay). */
@@ -583,9 +584,9 @@ function SmilesField({
   alone?: boolean;
   /** A key typed in Quick Add with no icon chosen: the field begun with it (each its own `n`). */
   seed?: { text: string; n: number } | null;
-  onSmiles: (smiles: string) => Promise<void>;
+  onSmiles: (smiles: string, drawing: AbortController) => Promise<void>;
   onNamed?: (label: string) => void;
-  onFound?: (found: NamedStructure, service: string, ask: QuickAddAsk) => Promise<void>;
+  onFound?: (found: NamedStructure, service: string, ask: QuickAddAsk, drawing: AbortController) => Promise<void>;
   onSaid?: (words: string) => void;
   /** The Quick Add it is in, as a look-up sent from it hears of it: let go by Escape, or closed otherwise and going on. */
   ask: QuickAddAsk;
@@ -599,6 +600,8 @@ function SmilesField({
   // (a SMILES no plugin here reads: the plugins online that do, each to add - RoleOffer)
   const [needs, setNeeds] = useState<RoleId | null>(null);
   const [busy, setBusy] = useState(false);
+  // (what is being laid out for the field, said under it once it takes longer than a moment, with Stop: a protein's chain takes minutes)
+  const layingSince = useSinceAMoment(busy);
   // (where chemistry stands while it is got ready or started: one line under the field - a SMILES typed meanwhile is drawn all the same, Meno reading it itself)
   const chem = useChem();
   // (the first start's card, where it sets chemistry up: said here too, as the card says it)
@@ -670,7 +673,8 @@ function SmilesField({
     setBusy(true);
     setError(null);
     setNeeds(null);
-    void readSmiles(smiles, onSmiles, rolePlugin("smiles")?.name ?? "Its plugin")
+    const drawing = (ask.drawing = new AbortController());
+    void readSmiles(smiles, (s) => onSmiles(s, drawing), rolePlugin("smiles")?.name ?? "Its plugin")
       .then((r) => {
         if (!r) return;
         setError(r.error);
@@ -694,8 +698,11 @@ function SmilesField({
     reading.current = true;
     setBusy(true);
     setError(null);
-    return onFound(found.f, found.by.name, ask)
+    const drawing = (ask.drawing = new AbortController());
+    return onFound(found.f, found.by.name, ask, drawing)
       .catch((e: unknown) => {
+        // (let go of: nothing went wrong)
+        if (drawing.signal.aborted) return;
         // (said as a SMILES not drawn is - a plugin missing offered as there, and drawn once it is added: `foundAgain`)
         const r = notDrawnSaid(e, "compound", rolePlugin("smiles")?.name ?? "Its plugin");
         if (ask.closed) {
@@ -848,6 +855,23 @@ function SmilesField({
               if (!busy && !reading.current) lookUp(looked!.name);
             }}
           />
+        )}
+      </Under>
+      <Under shown={layingSince != null}>
+        {layingSince != null && (
+          <div role="status" className="flex items-center gap-1.5 pl-0.5 pt-1 text-[11px] leading-snug text-gh-gray">
+            <ArrowPathIcon className="h-3 w-3 shrink-0 animate-spin motion-reduce:animate-none [animation-duration:2s]" aria-hidden />
+            <span>Laying out the structure…</span>
+            <Elapsed since={layingSince} />
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => ask.drawing?.abort()}
+              className="h-6 shrink-0 rounded-full px-2 text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base"
+            >
+              Stop
+            </button>
+          </div>
         )}
       </Under>
       <Under shown={!!nothingFound}>{nothingFound && <div className="px-0.5 pt-1 text-[11px] leading-snug text-gh-gray">{nothingFound}</div>}</Under>

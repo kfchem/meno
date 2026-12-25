@@ -10,11 +10,15 @@ import { labelPtOf } from "./restyle";
 import { reactionForSmiles } from "./chem/reactionFile";
 import { drawnSmiles } from "./chem/drawnSmiles";
 import { structureOnClipboard } from "./chem/fromClipboard";
-import { openCentresAmong, smilesSaid, withoutStereoOpen, type SmilesDrawn, type StereoOpen } from "./chem/fromSmiles";
+import { OPEN_NOT_TOLD, openCentresAmong, smilesSaid, withoutStereoOpen, type OpenTold } from "./chem/fromSmiles";
+import type { useLayingOut } from "./layingOut";
+import { opensSaid } from "./utils/opensSaid";
 import { leftOutSaid } from "./utils/readNotes";
 import { PICTURE_NOT_COPIED, PICTURE_NOT_MADE, pictureItems } from "./picture";
 import { SolidsNotDrawn } from "../../../lib/chem/layout2d";
-import type { EditorStore } from "./store";
+import { begunIn, type Begun } from "../../../lib/doc/begun";
+import { documentOf, type EditorStore } from "./store";
+import { onceFree } from "./store/gesture";
 import type { Drawn, EditorState } from "./store/types";
 import { buttonHeld } from "./components/buttonHeld";
 import { cutLands } from "./utils/cutLands";
@@ -100,6 +104,7 @@ export function useClipboardActions(
   onError: (message: string, about?: readonly number[]) => void,
   openFiles?: (files: File[], at: Pt) => Promise<unknown>,
   onCoordinates?: (structures: CoordinateStructure[], at: Pt) => void,
+  laying?: ReturnType<typeof useLayingOut>["begun"],
 ) {
   const busy = useCallback(() => {
     const st = store.getState();
@@ -228,10 +233,36 @@ export function useClipboardActions(
 
   // (the pastes asked for at one place: a paste there again lands a step on - utils/copyPaste#pastePlace)
   const pastes = useRef<PastesAt | null>(null);
+  // (the pastes begun and not on the page yet, the last one last - a structure still being laid out - each with where in the history it
+  //  began: none where the page has no document)
+  const under = useRef<{ making: AbortController; begun?: Begun }[]>([]);
+  /**
+   * What `n` steps back (n below 0) do to the pastes still being made: those begun after where they lead are dropped, nothing of them put
+   * down - of one step, the last of them alone. A paste is a step like any other: what was done since it was begun goes first. Whether that
+   * is all an undo does: it took back a paste, and takes nothing of the page.
+   */
+  const dropPaste = useCallback((n: number) => {
+    const passed = under.current.filter((p) => n < 0 && (!p.begun || p.begun.passedBy(n)));
+    const dropped = n === -1 ? passed.slice(-1) : passed;
+    under.current = under.current.filter((p) => !dropped.includes(p));
+    for (const p of dropped) p.making.abort();
+    return n === -1 && dropped.length > 0;
+  }, []);
+  // (the page closed: nobody waits for them)
+  useEffect(() => () => void under.current.splice(0).forEach((p) => p.making.abort()), []);
   const paste = useCallback(
     async (asked: Pt) => {
       if (busy()) return;
       const { place: at, pastes: now } = pastePlace(pastes.current, asked);
+      const doc = documentOf(store);
+      const mine = { making: new AbortController(), begun: doc && begunIn(doc) };
+      const { signal } = mine.making;
+      // (its layout said on the page while it takes longer than a moment, with Stop: ./layingOut)
+      let laid: (() => void) | undefined;
+      const made = () => {
+        mine.begun?.end();
+        under.current = under.current.filter((p) => p !== mine);
+      };
       try {
         // (files copied in the Finder or Explorer: as they would come dropped
         // there - but a workspace file opened by its path, to be saved back to it)
@@ -247,7 +278,19 @@ export function useClipboardActions(
           return;
         }
         // (a SMILES laid out in the drawing's style, as Clean-up lays it out)
-        const found = await structureOnClipboard(styleOf(store.getState().docStyle));
+        under.current.push(mine);
+        const found = await structureOnClipboard(styleOf(store.getState().docStyle), signal, () => (laid = laying?.({ what: "arriving", stop: () => mine.making.abort() }))).finally(() => laid?.());
+        // (never into a gesture or words being typed: held until they end, and still dropped by an undo or with the page meanwhile)
+        if (found && !signal.aborted) {
+          await new Promise<void>((go) => {
+            const off = onceFree(store, go);
+            signal.addEventListener("abort", () => (off(), go()), { once: true });
+          });
+        }
+        if (signal.aborted) return;
+        // (the pastes begun after this one with nothing done between: after it still, once it is there)
+        const next = under.current.slice(under.current.indexOf(mine) + 1).filter((p) => p.begun?.passedBy(-1));
+        made();
         if (!found || !holdsAnything(found)) {
           // (text holding coordinates: the structures in it, shown before they are placed)
           const text = onCoordinates ? (await readClipboard(["text"]))?.text : undefined;
@@ -269,19 +312,23 @@ export function useClipboardActions(
           return;
         }
         pastes.current = now;
-        const open = "stereoOpen" in found ? (found as { stereoOpen?: StereoOpen }).stereoOpen : undefined;
         const had = new Set(store.getState().model.atoms.map((a) => a.id));
-        store.getState().pasteModel(centredAt(withoutStereoOpen(found as Drawn & { stereoOpen?: StereoOpen }), at));
+        store.getState().pasteModel(centredAt(withoutStereoOpen(found), at));
+        for (const p of next) p.begun!.here();
         // (what the copy held that could not be read, left out: said - and, of a SMILES, the stereo it leaves open and what its marks
         //  state that the drawing does not show)
-        const said = [leftOutSaid(found.leftOut, "copy"), smilesSaid({ ...(found as Omit<SmilesDrawn, "stereoOpen">), stereoOpen: open })].filter(Boolean).join(" ");
-        // (the centres it leaves open, by the atoms that came with the paste: said about them)
-        if (said) onError(said, openCentresAmong(open, store.getState().model.atoms.filter((a) => !had.has(a.id))));
+        const said = (open?: OpenTold) => [leftOutSaid(found.leftOut, "copy"), smilesSaid({ ...found, stereoOpen: open })].filter(Boolean).join(" ");
+        if (said()) onError(said());
+        // (the centres it leaves open, once that is worked out, by the atoms that came with the paste: said about them)
+        const came = store.getState().model.atoms.filter((a) => !had.has(a.id));
+        await opensSaid(store, came.map((a) => a.id), found.opens, (open) => onError(said(open), open === OPEN_NOT_TOLD ? [] : openCentresAmong(open, came)));
       } catch (e) {
-        onError(`Paste failed: ${e instanceof Error ? e.message : String(e)}`);
+        if (!signal.aborted) onError(`Paste failed: ${e instanceof Error ? e.message : String(e)}`);
+      } finally {
+        made();
       }
     },
-    [busy, store, onError, openFiles, onCoordinates],
+    [busy, store, onError, openFiles, onCoordinates, laying],
   );
 
   const copySmiles = useCallback(
@@ -325,7 +372,7 @@ export function useClipboardActions(
   );
 
   // (what a copy would take - the selection, as it is seen - for Export to write)
-  return useMemo(() => ({ copy, cut, paste, copySmiles, part }), [copy, cut, paste, copySmiles, part]);
+  return useMemo(() => ({ copy, cut, paste, dropPaste, copySmiles, part }), [copy, cut, paste, dropPaste, copySmiles, part]);
 }
 
 export { copiedMolecules } from "./utils/partTaken";
