@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
-import { branchPath, branchWordsAt, cycleMembers, endKey, inkDistance, type Cycle } from "../../../../lib/chem/cycle";
+import { branchPath, branchWordsAt, cycleArrows, cycleMembers, endKey, inkDistance, ontoCycle, type Cycle } from "../../../../lib/chem/cycle";
 import type { Model } from "../store/types";
 import { createWorkspaceDocument, schemeOf, withImportedScheme, updateCycle as cycleChanged, type WorkspaceDocument } from "../document";
 import { readDrawn } from "./copyPaste";
 import { connectStoreToDocument, createEditorStore } from "../store";
-import { arrowsNear, arrowsOfCycles, branchDropped, branchOpened, branchTyped, wordsFollowing, branchWords, carriedByCycle, CycleChange, CycleEase, cycleThings, endsAt, endsRenamed, membersOn, thingKey, turnCycle, TURN_S, wordsOfBranches } from "./cycles";
+import { arrowsNear, arrowsOfCycles, branchDropped, branchOpened, branchTyped, wordsFollowing, branchWords, carriedByCycle, CycleChange, CycleEase, cycleThings, endsAt, endsRenamed, membersOn, stepAt, stepsOfCycle, thingKey, turnCycle, TURN_S, wordsOfBranches } from "./cycles";
 
 const on = (key: string, angle: number, half = 0.3) => ({ key, index: 0, angle, lo: half, hi: half });
 const settle = (e: CycleEase) => {
@@ -597,5 +597,117 @@ describe("the ends of a cycle's arrows where its menu was asked for", () => {
 
   it("are none, with nothing on it", () => {
     expect(endsAt(c, [], 0)).toEqual([]);
+  });
+});
+
+describe("the step a cycle's arrow is, by the structures before and after it on the circle", () => {
+  const B = NOMINAL_BOND_LENGTH;
+  const style = styleOf(DEFAULT_STYLE_CHOICE);
+  const c: Cycle = { id: 1, x: 0, y: 0, r: 4.5 * B };
+  const deg = (d: number) => (d * Math.PI) / 180;
+  /** What stands round `c`, each at its angle in degrees: a chain of three carbons, its first atom numbered as given, or words. */
+  const round = (of: Cycle, ...these: ({ chain: number; at: number; out?: number } | { words: number; at: number; text?: string })[]) => {
+    const model: Model = { atoms: [], bonds: [] };
+    const captions: never[] = [];
+    for (const t of these) {
+      const p = { x: of.x + of.r * Math.cos(deg(t.at)), y: of.y + of.r * Math.sin(deg(t.at)) };
+      if ("words" in t) {
+        captions.push({ id: t.words, x: p.x, y: p.y, text: t.text ?? "Pd" } as never);
+        continue;
+      }
+      const k = 1 + ((t.out ?? 0) * B) / of.r;
+      const at = { x: of.x + (p.x - of.x) * k, y: of.y + (p.y - of.y) * k };
+      const h = 0.25 * B;
+      model.atoms.push(...[-1, 0, 1].map((i) => ({ id: t.chain + i + 1, el: "C", x: at.x + i * 0.87 * B, y: at.y + (i ? -h : h), r: 0.9 })));
+      model.bonds.push({ id: t.chain + 3, a: t.chain, b: t.chain + 1, order: 1 }, { id: t.chain + 4, a: t.chain + 1, b: t.chain + 2, order: 1 });
+    }
+    return cycleThings(model, captions, style, [of]);
+  };
+  const chain = (k: number) => [k, k + 1, k + 2];
+  const first = (s: ReturnType<typeof stepAt>) => s && [s.before.map((ids) => ids[0]), s.after.map((ids) => ids[0])];
+
+  it("clockwise: at the top, the right and the left, each arrow leads from the one before it to the one after it", () => {
+    const things = round(c, { chain: 10, at: 90 }, { chain: 20, at: -30 }, { chain: 30, at: 210 });
+    expect(stepAt(c, things, deg(30))).toEqual({ before: [chain(10)], after: [chain(20)] });
+    expect(stepAt(c, things, deg(-90))).toEqual({ before: [chain(20)], after: [chain(30)] });
+    expect(stepAt(c, things, deg(150))).toEqual({ before: [chain(30)], after: [chain(10)] });
+    expect(stepsOfCycle(c, things).map(first)).toEqual([[[10], [20]], [[20], [30]], [[30], [10]]]);
+  });
+
+  it("turned round: each the other way", () => {
+    const turned = { ...c, ccw: true as const };
+    const things = round(turned, { chain: 10, at: 90 }, { chain: 20, at: -30 }, { chain: 30, at: 210 });
+    expect(first(stepAt(turned, things, deg(30)))).toEqual([[20], [10]]);
+    expect(first(stepAt(turned, things, deg(-90)))).toEqual([[30], [20]]);
+    expect(first(stepAt(turned, things, deg(150)))).toEqual([[10], [30]]);
+  });
+
+  it("two on the circle: one arrow there and one back", () => {
+    const things = round(c, { chain: 10, at: 90 }, { chain: 20, at: -90 });
+    expect(first(stepAt(c, things, 0))).toEqual([[10], [20]]);
+    expect(first(stepAt(c, things, Math.PI))).toEqual([[20], [10]]);
+  });
+
+  it("asked for in the break round a structure: the arrow whose end is on that side of it", () => {
+    const things = round(c, { chain: 10, at: 90 }, { chain: 20, at: -30 }, { chain: 30, at: 210 });
+    expect(first(stepAt(c, things, deg(89)))).toEqual([[10], [20]]);
+    expect(first(stepAt(c, things, deg(91)))).toEqual([[30], [10]]);
+  });
+
+  it("no reaction: from or to words, a structure alone on the circle, words alone, nothing", () => {
+    const things = round(c, { chain: 10, at: 90 }, { words: 1, at: -30 }, { chain: 30, at: 210 });
+    expect([stepAt(c, things, deg(30)), stepAt(c, things, deg(-90))]).toEqual([null, null]);
+    expect(first(stepAt(c, things, deg(150)))).toEqual([[30], [10]]);
+    for (const alone of [round(c, { chain: 10, at: 90 }), round(c, { words: 1, at: 90 }), []]) expect(stepAt(c, alone, deg(-90))).toBeNull();
+  });
+
+  it("a structure beside the circle, as at the end of an arrow coming in, is in no step", () => {
+    const withArrow: Cycle = { ...c, branches: [{ at: deg(30), way: "in" }] };
+    const things = round(withArrow, { chain: 10, at: 90 }, { chain: 20, at: -30 }, { chain: 40, at: 45, out: 1.6 });
+    expect(things.map((t) => t.atoms?.[0])).toContain(40);
+    expect(first(stepAt(withArrow, things, deg(30)))).toEqual([[10], [20]]);
+  });
+
+  it("with no arrow drawn between them, two things stand on one side together: a structure and its number, two structures", () => {
+    const numbered = round(c, { chain: 10, at: 90 }, { words: 1, at: 70, text: "1" }, { chain: 20, at: -30 });
+    expect(first(stepAt(c, numbered, deg(30)))).toEqual([[10], [20]]);
+    const two = round(c, { chain: 10, at: 105 }, { chain: 50, at: 75 }, { chain: 20, at: -30 }, { chain: 30, at: 210 });
+    expect(first(stepAt(c, two, deg(20)))).toEqual([[50, 10], [20]]);
+    expect(first(stepAt(c, two, deg(150)))).toEqual([[30], [10, 50]]);
+    expect(first(stepAt(c, two, deg(-90)))).toEqual([[20], [30]]);
+  });
+
+  it("whatever is on the circle: each arrow drawn leads from what stands at its tail to what stands at its head", () => {
+    let seed = 7;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    let [arrows, steps] = [0, 0];
+    for (let t = 0; t < 300; t++) {
+      const of: Cycle = { id: 1, x: 5 * random(), y: 5 * random(), r: (3 + 6 * random()) * B, ...(random() < 0.5 ? { ccw: true as const } : {}) };
+      const n = 1 + Math.floor(6 * random());
+      const from = 360 * random();
+      const things = round(of, ...Array.from({ length: n }, (_, i) => {
+        const at = from + (360 * (i + 0.6 * random())) / n;
+        return random() < 0.25 ? { words: i + 1, at } : { chain: 100 * (i + 1), at };
+      }));
+      expect(things.every((x) => Math.hypot(ontoCycle(of, x.box).x, ontoCycle(of, x.box).y) < 0.6 * B)).toBe(true);
+      const way = of.ccw ? 1 : -1;
+      const turn = (a: number) => ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+      const nearest = (p: { x: number; y: number }) => things.reduce((q, x) => (inkDistance(p, x.ink!) < inkDistance(p, q.ink!) ? x : q));
+      for (const a of cycleArrows(of, things.map((x) => x.box), B, membersOn(of, things))) {
+        arrows++;
+        const half = { x: (Math.cos(a.angle) * a.length) / 2, y: (Math.sin(a.angle) * a.length) / 2 };
+        const [tail, head] = [{ x: a.x - half.x, y: a.y - half.y }, { x: a.x + half.x, y: a.y + half.y }];
+        const [ta, ha] = [tail, head].map((p) => Math.atan2(p.y - of.y, p.x - of.x));
+        const step = stepAt(of, things, ta + (way * turn((ha - ta) * way)) / 2);
+        const [left, reached] = [nearest(tail), nearest(head)];
+        if (left === reached) expect(step).toBeNull();
+        if (!step) continue;
+        steps++;
+        if (left.atoms) expect(step.before).toContainEqual(left.atoms);
+        if (reached.atoms) expect(step.after).toContainEqual(reached.atoms);
+        expect(step.before.flat().some((id) => step.after.flat().includes(id))).toBe(false);
+      }
+    }
+    expect([arrows > 700, steps > 300]).toEqual([true, true]);
   });
 });

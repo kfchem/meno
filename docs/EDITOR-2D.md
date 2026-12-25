@@ -697,7 +697,7 @@ which looks like no other part of Meno and was not shown in every view).
 | Conversations selected by their cards, with the rest - "1 conversation" in the selection's count | Delete selection takes them with the rest, but not one whose turn is running, which stays selected; cut, copy, copy-drag and paste never carry a conversation | |
 | A step | run and run from here (or stop, while it runs), options; Delete | show log, show files, save as procedure |
 | An arrow | colour, cut, copy; Delete | remove this head (one with several, pointed at on the line to one of them); add a head (a reaction arrow with its head at the end); kind - reaction arrow, equilibrium, retrosynthetic, no reaction or dipole; heads - at the end or at both ends (an equilibrium: half or full; a retrosynthetic or a dipole: none, and no row; an arrow with several heads: neither row); lengths, an equilibrium's alone - even, forward longer or backward longer; line - thin, regular or thick (each one row); dashed line; straighten (where it turns); atom map (a reaction drawn on either side of it: made; then show or hide it, other map, export reaction in 3D - or said incomplete); number compounds (a scheme's compounds by it, from the number typed in the field it opens); line up (several; one row); arrow style, add a step (one row; on a slide) |
-| A catalytic cycle | colour, cut, copy; Delete | an arrow coming in or going out where it was right-clicked, remove the arrow there (on one), line up (several; one row), turn clockwise or anticlockwise, arrows - how far they stop short of what is on it: close, a little apart, apart or well apart (one row), reset this arrow's gap (on one set by hand), reset all arrow gaps (where any is), add a step (one row; on a slide) |
+| A catalytic cycle | colour, cut, copy; Delete | an arrow coming in or going out where it was right-clicked, remove the arrow there (on one), the atom map of the arrow between two structures on it (docs/ATOM-MAPPING.md, *On a catalytic cycle*), number compounds (the structures on it, from the number typed in the field it opens), line up (several; one row), turn clockwise or anticlockwise, arrows - how far they stop short of what is on it: close, a little apart, apart or well apart (one row), reset this arrow's gap (on one set by hand), reset all arrow gaps (where any is), add a step (one row; on a slide) |
 | A measurement | Delete | set its distance, angle or torsion angle |
 | A "+" | cut, copy; Delete | line up (several; one row), add a step (one row; on a slide) |
 | A set, a wire | Delete | of a set: clean up its structures, open as a table (each where it holds any), save as procedure |
@@ -4989,6 +4989,16 @@ All hover-based, as above.
     It is selected with all, copied or cut alone or with the rest, and
     carried round or turned over with what is selected: turned over, it
     goes the other way and its arrows in and out join it mirrored.
+  - **Atom map**, right-clicked on an arrow between two structures on the
+    circle, maps the one before it onto the one after it, as on a reaction
+    arrow (docs/ATOM-MAPPING.md, *On a catalytic cycle*).
+  - **Number compounds**, where a structure is on it, numbers the
+    structures on it as a scheme's are numbered (*Numbering a scheme's
+    compounds*, below), from the top one on round the way the cycle goes,
+    so that each arrow leads from a number to the next: of two as high at
+    the top, to half a bond, the left one is first. A structure beside the
+    circle, at an arrow coming in or going out, is not numbered with it,
+    nor is a scheme that leads to the cycle or from it.
   - **Saved** in the .meno and in Meno's own copies, pasted and restyled
     as the rest of the drawing; in pictures - SVG, EMF, those copied - its
     arrows are reaction arrows, the curves as corners close along them.

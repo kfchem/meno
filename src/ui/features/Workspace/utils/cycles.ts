@@ -8,7 +8,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { labelSetOf } from "../../../../lib/chem/layout2d";
 import { isQuadruple } from "../../../../lib/chem/perception/graph";
 import { wordsSet } from "../../../../lib/chem/captions";
-import { branchWordsAt, sameBranch, cycleArrows, cycleMembers, endKey, ontoCycle, type Cycle, type CycleArrow, type CycleBox, type CycleBranch, type CycleInk, type CycleMember, type CycleMotion } from "../../../../lib/chem/cycle";
+import { branchWordsAt, sameBranch, cycleArrows, cycleMembers, cycleStretches, endKey, ontoCycle, type Cycle, type CycleArrow, type CycleBox, type CycleBranch, type CycleInk, type CycleMember, type CycleMotion } from "../../../../lib/chem/cycle";
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { styleOf } from "../../../../lib/chem/style";
 import { DURATION, follow, TAU } from "../../../theme/motion";
@@ -148,6 +148,62 @@ export function endsAt(c: Cycle, things: readonly CycleThing[], angle: number): 
     if (round(angle - from) <= span) return [endKey(thingKey(things[m.index]), "hi"), endKey(thingKey(things[n.index]), "lo")];
   }
   return [];
+}
+
+/** A step of a cycle: the structures an arrow on its circle leads from, and those it leads to, each by its atoms' ids. */
+export type CycleStep = { before: number[][]; after: number[][] };
+
+/**
+ * The step an arrow of a cycle is (docs/ATOM-MAPPING.md, *On a catalytic
+ * cycle*), of `things`, at an angle round it (radians) - where its menu was
+ * asked for: the arrow that runs there; in the break round one thing, the
+ * one whose end is on the side nearer it. On the circle, the way the cycle
+ * goes, what stands before the arrow is its starting material and what
+ * stands after it its product; things with no arrow drawn between them stand
+ * on one side together. Null where the arrow has no structure on one side -
+ * words only, or one thing alone on the circle, or nothing - or none is
+ * drawn there. What stands beside the circle, at the ends of its arrows
+ * coming in and going out too, is not on it: in no step.
+ */
+export function stepAt(c: Cycle, things: readonly CycleThing[], angle: number): CycleStep | null {
+  const members = membersOn(c, things);
+  const at = arrowAt(c, members, angle);
+  return at < 0 ? null : stepsRead(c, things, members)[at];
+}
+
+/** Every step of a cycle, of `things` (`stepAt`), in the order it goes round. */
+export function stepsOfCycle(c: Cycle, things: readonly CycleThing[]): CycleStep[] {
+  return stepsRead(c, things, membersOn(c, things)).filter((s): s is CycleStep => !!s);
+}
+
+/** Which stretch of a cycle's circle (`cycleStretches`) is meant at an angle round it: the one that runs there, or, in the break round a thing, the one on the side nearer the angle. -1, with nothing on it. */
+function arrowAt(c: Cycle, members: readonly CycleMember[], angle: number): number {
+  const stretches = cycleStretches(c, members);
+  const way = c.ccw ? 1 : -1;
+  const round = (a: number) => ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+  const off = (m: CycleMember) => Math.atan2(Math.sin(angle - m.angle), Math.cos(angle - m.angle));
+  const within = members.filter((m) => off(m) >= -m.lo && off(m) <= m.hi).sort((p, q) => Math.abs(off(p)) - Math.abs(off(q)))[0];
+  if (within) return stretches.findIndex((s) => (off(within) * way >= 0 ? s.from : s.to) === within.index);
+  return stretches.findIndex((s) => round((angle - s.start) * way) <= s.sweep);
+}
+
+/** Each stretch of a cycle's circle as the step it is, or null where it is none (`stepAt`). */
+function stepsRead(c: Cycle, things: readonly CycleThing[], members: readonly CycleMember[]): (CycleStep | null)[] {
+  const stretches = cycleStretches(c, members);
+  const n = stretches.length;
+  return stretches.map((s, k) => {
+    if (!s.drawn) return null;
+    // (what stands together with the thing at each end: on past it for as long as no arrow is drawn between)
+    const before = [s.from];
+    for (let i = 1; i < n && !stretches[(k - i + n) % n].drawn; i++) before.push(stretches[(k - i + n) % n].from);
+    const after = [s.to];
+    for (let i = 1; i < n && !stretches[(k + i) % n].drawn; i++) after.push(stretches[(k + i) % n].to);
+    // (round to where it began: from a thing to itself)
+    if (before.some((i) => after.includes(i))) return null;
+    const drawn = (of: number[]) => of.flatMap((i) => (things[i].atoms ? [things[i].atoms!] : []));
+    const step = { before: drawn(before), after: drawn(after) };
+    return step.before.length && step.after.length ? step : null;
+  });
 }
 
 /** What is on a cycle, of `things`: each by its box's middle, the circle cut short of its ink - by the cycle's gap, or an end's set by hand. */

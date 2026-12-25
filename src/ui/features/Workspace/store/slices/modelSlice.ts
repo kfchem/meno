@@ -566,10 +566,10 @@ export const createModelSlice = (
     });
   },
 
-  addStructureMaps: (maps: readonly ArrowAtomMap[], replacing: readonly number[] = []) => {
+  addStructureMaps: (maps: readonly ArrowAtomMap[], replacing: readonly number[] = [], cycles: readonly (number | undefined)[] = []) => {
     if (maps.length)
       doc.edit("map atoms", (d) => {
-        const { doc: out, ids } = ops.addStructureMaps(d, maps, replacing);
+        const { doc: out, ids } = ops.addStructureMaps(d, maps, replacing, cycles);
         return ids.reduce((x, id) => (x.structureMaps?.find((m) => m.id === id)?.map.shown ? ops.schemeShownWith(x, { structureMap: id }) : x), out);
       });
   },
@@ -911,7 +911,16 @@ export const createModelSlice = (
           inks: (drawn.inks ?? []).map((k, i) => ({ ...k, id: i + 1 })),
           nextInkId: (drawn.inks ?? []).length + 1,
           // (its atom maps between structures, as it was saved: what they show is written again below, as every edit's settling writes it)
-          ...(ws.structureMaps?.length ? { structureMaps: ws.structureMaps, nextStructureMapId: ws.structureMaps.length + 1 } : {}),
+          // (one made on a catalytic cycle, of that cycle as it is numbered here - of one not read, of none)
+          ...(ws.structureMaps?.length
+            ? {
+                structureMaps: ws.structureMaps.map(({ cycle, ...m }) => {
+                  const at = cycle == null ? undefined : next.cycles?.[(drawn.cycles ?? []).findIndex((c) => c.id === cycle)]?.id;
+                  return at == null ? m : { ...m, cycle: at };
+                }),
+                nextStructureMapId: ws.structureMaps.length + 1,
+              }
+            : {}),
           conversations: (ws.conversations ?? []).map((c, i) => ({ ...c, id: i + 1 })),
           nextConversationId: (ws.conversations ?? []).length + 1,
         },

@@ -1173,6 +1173,23 @@ describe("a thing's menu holds only its own rows (docs/EDITOR-2D.md, *What a rig
     expect(m.chosen).toEqual({ Arrows: "Apart" });
   });
 
+  it("a catalytic cycle's arrow: *Atom map* where it has none, and a reaction arrow's rows where it has one", () => {
+    const base = { onIn: none, onOut: none, onRemoveArrow: none, ccw: false, onTurn: none, gap: 0.75, setGap: none };
+    const made = { shown: true, maps: 2, chosen: 0, complete: true, onMake: none, onShow: none, onOther: none, onExport: none };
+    const rows = (atomMap: Partial<typeof made> & { standing: "none" | "changed" | "incomplete" | "ready" }) => menu(target({ kind: "cycle", id: 1 }), { ...selection, onColour: none, cycle: { ...base, atomMap: { ...made, ...atomMap } } }).listed;
+    const [before, after] = [["Arrow coming in", "Arrow going out", "Remove this arrow"], ["Turn anticlockwise", "Arrows"]];
+    expect(rows({ standing: "none", shown: false })).toEqual([...before, "Atom map", ...after]);
+    expect(rows({ standing: "changed" })).toEqual([...before, "Atom map", "Hide atom map", ...after]);
+    const ready = rows({ standing: "ready" });
+    expect(ready.slice(0, 3)).toEqual(before);
+    expect(ready.slice(-2)).toEqual(after);
+    expect(ready.slice(3, -2)).toEqual(["Hide atom map", "Other map", "Export reaction in 3D…"]);
+    expect(rows({ standing: "incomplete" })).not.toContain("Atom map");
+    // (the structures on it numbered: after its map's rows, where there are any to number)
+    const numbered = menu(target({ kind: "cycle", id: 1 }), { ...selection, onColour: none, cycle: { ...base, atomMap: { ...made, standing: "none" as const, shown: false }, numberCompounds: { from: 1, run: none } } }).listed;
+    expect(numbered).toEqual([...before, "Atom map", "Number compounds", ...after]);
+  });
+
   it("several bonds selected, and nothing else: the bond's menu, for them all - no keys beside the kinds", () => {
     const bondKind = { current: "single" as const, choose: none, one: false };
     const scope = { menu: "kind" as const, thing: "This bond", count: "2 bonds", more: true, ofKind: "2 bonds", whole: false };

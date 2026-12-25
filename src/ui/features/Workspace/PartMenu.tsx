@@ -764,8 +764,8 @@ export default function PartMenu({
     onFront: () => void;
     onBack: () => void;
   };
-  /** What a catalytic cycle right-clicked on its line can do there: an arrow coming in or going out, the arrow there taken away, the way it goes turned round (lib/chem/cycle). */
-  cycle?: { onIn: () => void; onOut: () => void; inHere?: boolean; outHere?: boolean; onRemoveArrow?: () => void; ccw: boolean; onTurn: () => void; gap: number; setGap: (gap: number) => void; onResetEnd?: () => void; onResetAll?: () => void };
+  /** What a catalytic cycle right-clicked on its line can do there: an arrow coming in or going out, the arrow there taken away, the atom map of its arrow there (chem/cycleMaps), the way it goes turned round (lib/chem/cycle). */
+  cycle?: { onIn: () => void; onOut: () => void; inHere?: boolean; outHere?: boolean; onRemoveArrow?: () => void; atomMap?: Omit<Parameters<typeof mapShownItems>[0], "standing"> & { standing: "none" | "changed" | "incomplete" | "ready"; onMake: () => void }; numberCompounds?: { from: number; run: (from: number) => void }; ccw: boolean; onTurn: () => void; gap: number; setGap: (gap: number) => void; onResetEnd?: () => void; onResetAll?: () => void };
   /** A rectangle, its corners rounded, made round what is selected. */
   onBoxAround?: () => void;
   /** What is selected lined up with each other (utils/lineUp): the ways there are, which it is lined up by already, and doing it; unset, where there are not two things to line up. */
@@ -1084,6 +1084,42 @@ export default function PartMenu({
   const these = (structures ? oneStructure : pageSelection && !scope?.more) ? "this" : "these";
   // (several of one kind - arrows, "+" signs, words, shapes, cycles - on whose own menu the selection's rows are not: lined up there)
   const lineUpOwn = (extra?: Partial<Item>): Item[] => (ownRule && menuOf === "kind" ? lineUpItem(extra) : []);
+  // (*Number compounds*, a scheme's by its arrow or a cycle's: from the number in a field under it, as it is pressed, given with Enter,
+  //  as a size typed in the words' menu is)
+  const numberRow = (numbered: { from: number; run: (from: number) => void } | undefined): Item[] =>
+    numbered
+      ? [
+          {
+            name: "Number compounds",
+            keys: "",
+            run: () => setNumbering((m) => !m),
+            keep: true,
+            divider: true,
+            after: (
+              <AnimatePresence initial={false}>
+                {numbering && (
+                  <motion.div
+                    key="numbered-from"
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: ROW2 + 4, opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.18, ease: [0.4, 0, 0.2, 1] }}
+                    className="flex items-center gap-2 px-3 overflow-hidden"
+                  >
+                    <StartAt
+                      from={numbered.from}
+                      onNumber={(from) => {
+                        onClose();
+                        numbered.run(from);
+                      }}
+                    />
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            ),
+          },
+        ]
+      : [];
   const paste: Item = { name: "Paste", keys: shortcut("V"), run: clipboard.onPaste, icon: MENU_ICONS.paste };
   // an atom's own: its charge - the + and - keys do it too - the arrows from it, its colour; its label and its electron
   const atomOwn: Item[] = [
@@ -1267,41 +1303,8 @@ export default function PartMenu({
                   ...(arrow.atomMap.standing === "changed" && arrow.atomMap.shown ? [{ name: "Hide atom map", keys: "", run: () => arrow.atomMap!.onShow(false) }] : []),
                 ]
             : []),
-          // (its scheme's compounds numbered in reading order: where one is drawn by it - from the number in a field under it, as it
-          //  is pressed, given with Enter, as a size typed in the words' menu is)
-          ...(arrow?.numberCompounds
-            ? [
-                {
-                  name: "Number compounds",
-                  keys: "",
-                  run: () => setNumbering((m) => !m),
-                  keep: true,
-                  divider: true,
-                  after: (
-                    <AnimatePresence initial={false}>
-                      {numbering && (
-                        <motion.div
-                          key="numbered-from"
-                          initial={{ height: 0, opacity: 0 }}
-                          animate={{ height: ROW2 + 4, opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
-                          transition={{ duration: 0.18, ease: [0.4, 0, 0.2, 1] }}
-                          className="flex items-center gap-2 px-3 overflow-hidden"
-                        >
-                          <StartAt
-                            from={arrow.numberCompounds.from}
-                            onNumber={(from) => {
-                              onClose();
-                              arrow.numberCompounds!.run(from);
-                            }}
-                          />
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  ),
-                },
-              ]
-            : []),
+          // (its scheme's compounds numbered in reading order: where one is drawn by it)
+          ...numberRow(arrow?.numberCompounds),
           ...lineUpOwn({ divider: true }),
           { name: "Arrow style…", keys: "", run: onArrowStyle, divider: !lineUpOwn().length },
         ]
@@ -1453,6 +1456,17 @@ export default function PartMenu({
           cycle.inHere ? { name: "Arrow coming in (one is here)", keys: "", run: () => {}, disabled: true } : { name: "Arrow coming in", keys: "", run: cycle.onIn },
           cycle.outHere ? { name: "Arrow going out (one is here)", keys: "", run: () => {}, disabled: true } : { name: "Arrow going out", keys: "", run: cycle.onOut },
           ...(cycle.onRemoveArrow ? [{ name: "Remove this arrow", keys: "", run: cycle.onRemoveArrow }] : []),
+          // (the atom map of its arrow there: the rows a reaction arrow's has)
+          ...(cycle.atomMap
+            ? cycle.atomMap.standing === "ready" || cycle.atomMap.standing === "incomplete"
+              ? mapShownItems({ ...cycle.atomMap, standing: cycle.atomMap.standing }, true)
+              : [
+                  { name: "Atom map", keys: "", run: cycle.atomMap.onMake, divider: true },
+                  ...(cycle.atomMap.standing === "changed" && cycle.atomMap.shown ? [{ name: "Hide atom map", keys: "", run: () => cycle.atomMap!.onShow(false) }] : []),
+                ]
+            : []),
+          // (the structures on it numbered, from the top round)
+          ...numberRow(cycle.numberCompounds),
           ...lineUpOwn({ divider: true }),
           { name: cycle.ccw ? "Turn clockwise" : "Turn anticlockwise", keys: "", run: cycle.onTurn, divider: !lineUpOwn().length },
           // (how far its arrows stop short of what is on it: one row, the gaps easing open under it)

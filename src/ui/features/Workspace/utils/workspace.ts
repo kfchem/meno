@@ -265,7 +265,7 @@ export function workspaceText(given: Saved, kept: ReadonlySet<string> = new Set(
       // (catalytic cycles: lib/chem/cycle)
       ...(state.cycles?.length ? { cycles: state.cycles } : {}),
       // (atom maps between structures, each as it was made: chem/structureMaps)
-      ...(state.structureMaps?.length ? { structureMaps: state.structureMaps.map(({ map }) => ({ map })) } : {}),
+      ...(state.structureMaps?.length ? { structureMaps: state.structureMaps.map(({ map, cycle }) => ({ map, ...(cycle != null ? { cycle } : {}) })) } : {}),
       // (conversations, what was said and sent with them: saved by default - conversation/saved)
       // (what a model's plugin keeps of a reply, not: it is its own, for while the conversation is open; nor a picture a look made -
       //  it is made again by looking again)

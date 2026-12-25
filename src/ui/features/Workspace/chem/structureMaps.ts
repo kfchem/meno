@@ -16,8 +16,8 @@ import { linkOf } from "../utils/drawnLink";
 import { linesOf, mapShows, mapStanding } from "./atomMap";
 import { aloneNumbers, schemeNumbers, type MapNumbers } from "./schemeNumbers";
 
-/** A map kept between two structures on the page, numbered as it was made. */
-export type StructureMap = { id: number; map: ArrowAtomMap };
+/** A map kept between two structures on the page, numbered as it was made; made on a catalytic cycle's arrow (chem/cycleMaps), of that cycle, by its id: it goes with it. */
+export type StructureMap = { id: number; map: ArrowAtomMap; cycle?: number };
 
 /**
  * Any map on the page as what it shows is written from it: an arrow's, with
@@ -405,8 +405,10 @@ export function readStructureMaps(v: unknown): { maps: StructureMap[]; left: num
   const maps: StructureMap[] = [];
   let left = 0;
   for (const e of Array.isArray(v) ? v : []) {
-    const map = readMap((e as { map?: unknown } | null)?.map);
-    if (map) maps.push({ id: maps.length + 1, map });
+    const { map: kept, cycle } = (e ?? {}) as { map?: unknown; cycle?: unknown };
+    const map = readMap(kept);
+    // (with it the catalytic cycle it was made on, by its id in the file)
+    if (map) maps.push({ id: maps.length + 1, map, ...(Number.isInteger(cycle) ? { cycle: cycle as number } : {}) });
     else left++;
   }
   return { maps, left };

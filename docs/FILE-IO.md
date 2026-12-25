@@ -1977,6 +1977,13 @@ opens: it is converted to the form this build saves as it is read, once.
   by a move, as ever. A file whose slides have neither is written as it
   always was.
 
+  A map between two structures (`structureMaps`) also keeps the catalytic
+  cycle it was made on, by the `id` the cycle has in the file (`cycle`,
+  docs/ATOM-MAPPING.md, *On a catalytic cycle*). It too is a field a file
+  may hold or not, so the form stays and there is no converter: a file
+  saved before it holds none, and each map in it is one between its
+  structures.
+
   Workspace 5 to 6 judges a cage as it lies on its saved page, turned or
   not, moves no atom and adds none. A centre of a cage drawn by hand with its
   near edge bold gets its mark too: it was read from the drawing, and saved

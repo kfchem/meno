@@ -2299,10 +2299,10 @@ export function schemeShownWith(doc: WorkspaceDocument, key: MapKey): WorkspaceD
   return schemeMapsChanged(doc, [key], (map) => (map.shown ? map : { ...map, shown: true }));
 }
 
-/** `doc` with maps between structures added - in the place of those `replacing`, by id - each numbered on from `nextStructureMapId`: their ids, in order. */
-export function addStructureMaps(doc: WorkspaceDocument, made: readonly StructureMap["map"][], replacing: readonly number[] = []): { doc: WorkspaceDocument; ids: number[] } {
+/** `doc` with maps between structures added - in the place of those `replacing`, by id - each numbered on from `nextStructureMapId`, and of the catalytic cycle it was made on (`cycles`, by its place), where it was: their ids, in order. */
+export function addStructureMaps(doc: WorkspaceDocument, made: readonly StructureMap["map"][], replacing: readonly number[] = [], cycles: readonly (number | undefined)[] = []): { doc: WorkspaceDocument; ids: number[] } {
   let id = doc.nextStructureMapId ?? 1;
-  const added = made.map((map) => ({ id: id++, map }));
+  const added = made.map((map, i) => ({ id: id++, map, ...(cycles[i] != null ? { cycle: cycles[i] } : {}) }));
   const kept = (doc.structureMaps ?? []).filter((m) => !replacing.includes(m.id));
   return { doc: { ...setStructureMaps(doc, [...kept, ...added]), nextStructureMapId: id }, ids: added.map((m) => m.id) };
 }
@@ -3452,10 +3452,13 @@ export function updateCycle(doc: WorkspaceDocument, id: number, patch: CyclePatc
   return freedOfBranches({ ...doc, cycles: doc.cycles!.map((c, i) => (i === at ? next : c)) });
 }
 
+/** `doc` without the cycles `ids` - and without the atom maps made on their arrows, what those put on the structures taken off them, as a reaction arrow's go with it. */
 export function removeCycles(doc: WorkspaceDocument, ids: Iterable<number>): WorkspaceDocument {
   const gone = new Set(ids);
   if (!doc.cycles?.some((c) => gone.has(c.id))) return doc;
-  return freedOfBranches({ ...doc, cycles: doc.cycles.filter((c) => !gone.has(c.id)) });
+  const left = freedOfBranches({ ...doc, cycles: doc.cycles.filter((c) => !gone.has(c.id)) });
+  const maps = left.structureMaps?.filter((m) => m.cycle == null || !gone.has(m.cycle));
+  return maps && maps.length < left.structureMaps!.length ? setStructureMaps(left, maps) : left;
 }
 
 /** `doc` with the words of a cycle's arrow no longer there - taken away, or its cycle - free words where they stand. */

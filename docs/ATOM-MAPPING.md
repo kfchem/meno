@@ -764,6 +764,78 @@ offers *Atom map*.
   edit* and offers *Map again*: made again between the structures as they
   are now, in the old map's place.
 
+## On a catalytic cycle
+
+An arrow of a catalytic cycle (docs/EDITOR-2D.md, *Catalytic cycles*) is
+mapped as a reaction arrow is: *Atom map* in the menu a right-click on it
+opens (`ui/features/Workspace/chem/cycleMaps.ts`).
+
+- **Its step.** The structure before the arrow on the circle, the way the
+  cycle goes, is its starting material; the one after it is its product.
+  Three structures round a cycle make three steps, each structure the
+  product of one and the starting material of the next; two make a step
+  there and a step back. What the arrow is drawn between is what it maps:
+  both are read from what lies on the circle by one function
+  (`lib/chem/cycle` `cycleStretches`, `utils/cycles` `stepAt`).
+  - Right-clicked in the break round a structure, the menu is that of the
+    arrow on the side nearer. On a side where another structure or words
+    stand so close that no arrow is drawn between the two, the row is not
+    there: it is on the arrow itself, and on the sides that face one.
+  - Things on the circle with no arrow drawn between them stand on one side
+    together: two structures side by side are both starting materials, or
+    both products, and words beside a structure - its number, say - do not
+    part it from its arrow.
+- **Where there is no step, the row is not there:** an arrow from or to
+  words with no structure beside them, a structure alone on the circle, a
+  circle with nothing on it. The structure beyond the words is never taken
+  in their place.
+- **What comes in and goes out is not in the step.** The words of an arrow
+  coming in or going out are no structure, and a structure drawn beside the
+  circle is not on it, so neither is read. A step that gains or loses atoms
+  so has a partial map, as an arrow's is: the atoms that pair are numbered,
+  and the menu names the rest ("Not mapped: O, 2 H of the reactants").
+- **The map** is made by the same mapper, each structure's molecule in 3D
+  where it has one, or else made for it and not put on the page. It is
+  kept on the page as a map between structures is, as the cycle's: its
+  arrows are drawn from what lies on it and hold nothing of their own. In
+  the workspace's file it is one of `structureMaps`, with `cycle`, the
+  cycle's `id` there. One naming a cycle the file does not hold opens as a
+  map between its structures.
+- **Its menu's rows** are a reaction arrow's: *Show / Hide atom map*,
+  *Other map*, *Renumber atoms*, *Export reaction in 3D...*. Its
+  structures' menus have a map's rows too (above). A map made between the
+  two structures selected, the one before the arrow right-clicked, is the
+  arrow's map as well.
+- **Numbered round the circle once** (below, *Along a scheme*). With every
+  arrow mapped, the last step comes back to the first structure, which
+  keeps its numbers; the arrow's menu says which atoms come back under
+  others ("Back at the start: 4 and 6 have changed places").
+- **Changed since.** A structure edited, as on an arrow. The cycle turned
+  round, or another structure put on it between two mapped: the arrow there
+  is another step now, and its menu offers *Atom map*. The map made before
+  is not offered as this step's, nor written as its export. Its numbers
+  stay between the structures they are true of until the arrow is mapped
+  again, which takes that map's place, or are hidden from the same menu.
+  Two structures are each other's way there and back, so a cycle of two
+  turned round keeps both its maps.
+  - The map whose place is taken is the one this step was: from the same
+    starting material, to the same product, or the way back. The map of the
+    arrow beside it, which only shares the structure between them, is never
+    taken, though its other structure is off the circle for a while or
+    words stand on its arrow.
+  - Its own map is told by its structures, not atom by atom: a Cp, cod or
+    PPh3 written as a label, a ring bound to a metal through its middle, a
+    metal whose ligands are not stated (LnPd), and a plain hydrogen drawn
+    since on a stereocentre leave the arrow its map.
+- **Not kept,** and said so, where the cycle was turned round or deleted, or
+  a structure taken off it, while the atoms were being mapped.
+- **Deleted with its cycle:** the numbers and the reacting centres of the
+  maps made on it go in the same step, and undo brings them back. A map
+  made between structures selected stays.
+- **Copied with all its structures,** a cycle has their maps on the copy,
+  as maps between its structures: each arrow of the copy has its own, and
+  they stay when the copy's cycle alone is deleted.
+
 ## Along a scheme
 
 The maps on a page that hold the same drawn atoms - a side of one and a
@@ -771,7 +843,7 @@ side of another, the same atom ids - are one scheme, and its atoms are
 numbered once along it (`ui/features/Workspace/chem/schemeNumbers.ts`;
 the maintainer, 2026-12-17). A -> B -> C with both arrows mapped is one
 scheme; so is a map between two structures on the page joined to an
-arrow's, and a cycle whose neighbours are mapped as structures. Two
+arrow's, and a catalytic cycle whose arrows are mapped. Two
 schemes on one page each start at 1.
 
 - **One function.** Every number shown on a drawing or on a molecule in
@@ -948,8 +1020,6 @@ schemes on one page each start at 1.
   show. The scheme is only read off the maps afterwards. Meno never steps
   *Other map* itself, nor chooses among a step's maps the one that agrees
   with its neighbour.
-- **Not yet:** *Atom map* on a catalytic cycle's own arrows. A cycle's
-  structures are numbered through maps between neighbours on its circle.
 
 ## IUPAC numbering
 
