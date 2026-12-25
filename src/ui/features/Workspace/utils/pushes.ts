@@ -102,10 +102,8 @@ function pairsOf(atoms: readonly AtomAt[], bonds: readonly BondAt[]): ReadonlyMa
     const label = as ?? (bondsFromRight(out) ? turned : undefined);
     if (label != null) reads.set(id, label);
   }
-  const { drawing, heads } = labelsAsAtoms({ atoms: reads.size ? atoms.map((a) => (!a.abbrev && reads.has(a.id) ? { ...a, el: reads.get(a.id)! } : a)) : atoms, bonds });
-  // (a charge given to a label, on the atom that carries its bonds)
-  const charges = new Map(atoms.flatMap((a) => (a.charge && heads.has(a.id) ? [[heads.get(a.id)!, a.charge] as const] : [])));
-  const counted = { bonds: drawing.bonds, atoms: charges.size ? drawing.atoms.map((a) => (charges.has(a.id) ? { ...a, charge: (a.charge ?? 0) + charges.get(a.id)! } : a)) : drawing.atoms };
+  // (a charge given to a label is on an atom of its group there)
+  const { drawing: counted, heads } = labelsAsAtoms({ atoms: reads.size ? atoms.map((a) => (!a.abbrev && reads.has(a.id) ? { ...a, el: reads.get(a.id)! } : a)) : atoms, bonds });
   const hs = undrawnHydrogens(counted);
   const index = new Map(counted.atoms.map((a, i) => [a.id, i]));
   const taken = electronsBonded(

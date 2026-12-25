@@ -5,7 +5,7 @@
  * as one undo step.
  */
 import { contractGraph, hiddenIn, labelTrials, type ContractGraph, type Contraction } from "../../../../lib/chem/contract";
-import { abbreviationStructure } from "../../../../lib/chem/abbreviations";
+import { labelRead, standingBeside } from "../../../../lib/chem/abbreviationPlace";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { chemistry, valencesAt } from "../../../../lib/chem/molecule";
 import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
@@ -657,7 +657,7 @@ export function loneLabel(part: Model): boolean {
   if (part.atoms.length !== 1 || part.bonds.length) return false;
   const a = part.atoms[0];
   if (!labelJudged(a)) return false;
-  return (a.abbrev ?? abbreviationStructure(a.el))?.bonds.length ? true : false;
+  return !!(a.abbrev ?? labelRead(a, standingBeside(part)(a.id)))?.bonds.length;
 }
 
 /** A structure whose layout was made and could not be taken - its stereochemistry not kept, an atom put on another, asked flat and not to be drawn so: why (`said`: a sentence of its own, said as it is), and the structure as it was laid out (`part`, its labels written). */
@@ -799,7 +799,7 @@ async function laidAfresh(part: Model, from: From, options: CleanUpOptions, styl
     const why = from.tied?.mapped.has(a.id) ? "map" : from.tied?.atoms.has(a.id) && a.unsure ? "mark" : null;
     return why ? [{ atoms: [a.id], label: true, why }] : [];
   });
-  const page = options.labels === "kept" ? { model: marked.model, out: [] } : await labelsOut(marked.model, from.kind === "drawn" ? from.ids : freeIdsOf({ nextId: nextFree(marked.model) }), style, new Set(stays.flatMap((s) => s.atoms)));
+  const page = options.labels === "kept" ? { model: marked.model, out: [] } : await labelsOut(marked.model, from.kind === "drawn" ? from.ids : freeIdsOf({ nextId: nextFree(marked.model) }), style, new Set(stays.flatMap((s) => s.atoms)), options.labels === "drawnOut");
   const m = page.model;
   // (a label written again as it was - its group, in its words, where it stood - is that label as it was, nothing of it changed; but
   //  where every group is to be drawn out)
@@ -919,9 +919,11 @@ function groupsHeld(m: Model, held: ReturnType<typeof heldDrawn>, free: readonly
 /**
  * `m` with each label on it that Clean-up judges (`labelJudged`) - but those `stays` names - drawn out where it stands, as *Expand
  * abbreviation* draws one out (document `expandAbbreviation`), its new atoms and bonds taking their ids on from `ids` - which it moves
- * on past them - and each label so drawn out. A label Meno cannot draw out stays.
+ * on past them - and each label so drawn out. A label Meno cannot draw out stays, and so does a salt's on a bond - CO2Na, SO3Na -,
+ * unless every label is asked drawn out (`salts`): no bond would join its Na+ to the structure, and what is made of that in 3D would be
+ * without it.
  */
-async function labelsOut(m: Model, ids: FreeIds, style: DrawingStyle | undefined, stays: ReadonlySet<number>): Promise<{ model: Model; out: LabelOut[] }> {
+async function labelsOut(m: Model, ids: FreeIds, style: DrawingStyle | undefined, stays: ReadonlySet<number>, salts: boolean): Promise<{ model: Model; out: LabelOut[] }> {
   let doc: WorkspaceDocument = { ...emptyWorkspaceDocument(), model: m, nextId: ids.next };
   const out: LabelOut[] = [];
   for (const a of m.atoms) {
@@ -932,12 +934,25 @@ async function labelsOut(m: Model, ids: FreeIds, style: DrawingStyle | undefined
     const before: WorkspaceDocument = { ...doc, nextId: from };
     const next = expandAbbreviation(before, a.id, undefined, style);
     if (next === before || !next.expanded) continue;
+    if (!salts && m.bonds.some((b) => b.a === a.id || b.b === a.id) && inPieces(next.model, next.expanded)) continue;
     ids.next = Math.max(ids.next, next.nextId);
     out.push({ atom: a, from, ids: new Set(next.expanded), bonds: m.bonds.filter((b) => b.a === a.id || b.b === a.id) });
     const { expanded: _drawnOut, ...rest } = next;
     doc = rest;
   }
   return { model: out.length ? doc.model : m, out };
+}
+
+/** Whether these atoms, a group drawn out, are more than one piece: some that no bond joins to the rest. */
+function inPieces(m: Model, atoms: readonly number[]): boolean {
+  const own = new Set(atoms);
+  const within = m.bonds.filter((b) => own.has(b.a) && own.has(b.b));
+  const seen = new Set([atoms[0]]);
+  for (let size = 0; size !== seen.size; ) {
+    size = seen.size;
+    for (const b of within) if (seen.has(b.a) || seen.has(b.b)) seen.add(b.a).add(b.b);
+  }
+  return seen.size < own.size;
 }
 
 /** The labels of `out` that `labels` writes again as they were: the same group - the atoms its label was drawn out as - in the same words, where it stood. By id. */

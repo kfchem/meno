@@ -937,7 +937,10 @@ What is left before the editor counts as finished, and in what order, is in
   to the configurations it said (`chem/stereoOf.ts`), a group held under a
   label among them (`chem/heldGroup.ts`; how such a group lies now, for
   every reader of it, `lib/chem/abbreviationPlace.ts#heldAsItLies`, by
-  where the label's neighbours stand, `#standingBeside`). A
+  where the label's neighbours stand, `#standingBeside`; what a label
+  reads as on the bonds it is drawn on, `#labelRead` there, by the rules
+  of `lib/chem/labelOnBonds.ts`; what is said of one that is only words,
+  `chem/keptAsWords.ts`). A
   structure's identity
   (`lib/chem/identity`) is worked out in a web worker of its own
   (`chem/identityWorker.ts`, asked through `chem/identityOff.ts`), each

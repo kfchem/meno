@@ -19,8 +19,8 @@ const SWITCHES: { key: "valenceWarnings"; name: string; detail: string }[] = [
     key: "valenceWarnings",
     name: "Point out atoms with too many bonds",
     detail:
-      "A mark round any atom with more bonds than it can have - a carbon with five, say - " +
-      "saying what is wrong while the pointer is on it.",
+      "A mark round any atom with more bonds than it can have - a carbon with five, say -, and round a group with " +
+      "fewer than it takes - CHPh at the end of a chain -, saying what is wrong while the pointer is on it.",
   },
 ];
 

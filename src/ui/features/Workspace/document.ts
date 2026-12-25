@@ -9,10 +9,11 @@
 import { numbersWith, type AtomNumberKind, type AtomNumbersShown } from "./utils/atomNumbers";
 import { groupsHolding, kindToShow, numbersSettled, type NumberGroup } from "./utils/drawnNumbers";
 import { createDocument, type DocumentStore } from "../../../lib/doc";
-import { bondChem, chemistry, setValenceOrder, type AtomChem } from "../../../lib/chem/molecule";
+import { bondChem, chemistry, setAtLabel, setValenceOrder, type AtomChem } from "../../../lib/chem/molecule";
 import { heldAsItLies, placedAbbreviation, placedStructure, standingBeside } from "../../../lib/chem/abbreviationPlace";
 import { openAtLabel } from "../../../lib/chem/openAtLabel";
 import { abbreviationStructure } from "../../../lib/chem/abbreviations";
+import { ligandTyped } from "../../../lib/chem/labelOnBonds";
 import type { GroupStructure } from "../../../lib/chem/ligands";
 import { isElementSymbol } from "../../../lib/roles/molblock";
 import { chainRuns, chainsChanged, type ChainsChange } from "../../../lib/chem/biopolymer";
@@ -41,6 +42,7 @@ import type { Numbers } from "../../../utils/renumbered";
 import { etaHeld } from "./chem/eta";
 import { wedgesHeld } from "./chem/drawing";
 import { heldBesideKept, heldMoved, heldSaying, heldWaysKept, inLineSettled, openWhereInLine, saySame } from "./chem/heldGroup";
+import { labelsOutward } from "./chem/labelOutward";
 import { pickedSidesTurned } from "./chem/pickedSides";
 import { crossingsHeld, gapsLaid, movingNow, orderedCrossing, withMarks, type LaidGaps } from "./chem/crossings";
 import { labelSidesKept } from "./utils/labelSide";
@@ -480,8 +482,24 @@ export function addBond(
     ...doc,
     nextId: doc.nextId + 1,
     // (on a drawing with depth, the stereocentres it makes are shown by their places: projections/shownByPlace)
-    model: centresMadeShown({ atoms: doc.model.atoms, bonds: [...doc.model.bonds, bond] }, doc.model, a, b),
+    model: centresMadeShown({ atoms: order === 1 ? ligandsKept(doc.model, a, b) : doc.model.atoms, bonds: [...doc.model.bonds, bond] }, doc.model, a, b),
   };
+}
+
+/** The atoms of `m` as a single bond between `a` and `b` has them: an NH3 or an OH2 typed alone, and bonded to a metal now, is that ligand, all its H kept. */
+function ligandsKept(m: Model, a: number, b: number): Atom[] {
+  const [p, q] = [a, b].map((id) => m.atoms.find((x) => x.id === id));
+  if (!p || !q) return m.atoms;
+  const kept = ([[p, q], [q, p]] as const).flatMap(([x, to]) => {
+    const label = x.typed && !m.bonds.some((o) => o.a === x.id || o.b === x.id) ? ligandTyped(x, to) : null;
+    return label ? [[x.id, label] as const] : [];
+  })[0];
+  if (!kept) return m.atoms;
+  return m.atoms.map((x) => {
+    if (x.id !== kept[0]) return x;
+    const { typed: _was, ...rest } = x;
+    return { ...rest, el: kept[1] };
+  });
 }
 
 export function hasBond(doc: WorkspaceDocument, a: number, b: number): boolean {
@@ -924,11 +942,16 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
       bonds.splice(0, bonds.length, ...laid);
     }
   }
-  // (the groups labels hold as they were drawn say what they said: chem/heldGroup)
-  const said = changed ? heldSaying(doc.model, { atoms, bonds }) : { atoms, bonds };
-  if (said.atoms !== atoms) {
-    atoms.splice(0, atoms.length, ...said.atoms);
-    bonds.splice(0, bonds.length, ...said.bonds);
+  if (changed) {
+    // (the groups labels hold as they were drawn say what they said: chem/heldGroup)
+    const said = heldSaying(doc.model, { atoms, bonds });
+    if (said.atoms !== atoms) {
+      atoms.splice(0, atoms.length, ...said.atoms);
+      bonds.splice(0, bonds.length, ...said.bonds);
+    }
+    // (and a label written for a bond on its right, put on the other side of it, is written from its bond: chem/labelOutward)
+    const outward = labelsOutward(doc.model, { atoms, bonds });
+    if (outward !== atoms) atoms.splice(0, atoms.length, ...outward);
   }
   // (a square-planar centre laid out with no arrangement given: marked "which donors are next to each other is not given", while
   // its neighbours lie round it as they do now - docs/LAYOUT-2D.md, *A metal with four bonds*)
@@ -1048,7 +1071,7 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
   // tert-butyl on tert-butanol's O, four ends, the upright cross Clean-up draws, not a group's trident)
   const end = all.length === 1 && out && !doc.model.bonds.some((b) => b !== touching[0] && (b.a === out.id || b.b === out.id)) && oneAtom(out);
   // (one held as it was drawn, as it lies now: turned with its bond out)
-  const s = group ? placedStructure(group, inward, NOMINAL_BOND_LENGTH, !end) : a.abbrev ? heldAsItLies(a.abbrev, now) : placedAbbreviation(a.el, inward, NOMINAL_BOND_LENGTH, !end);
+  const s = group ? placedStructure(group, inward, NOMINAL_BOND_LENGTH, !end) : a.abbrev ? heldAsItLies(a.abbrev, now) : placedAbbreviation(a, inward, NOMINAL_BOND_LENGTH, !end);
   if (!s || !s.atoms.length) return doc;
   const head = s.attach[0] ?? 0;
   let nextId = doc.nextId;
@@ -1089,6 +1112,8 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
       y: placed[k].y,
       r: a.r,
       el: chem.el,
+      // (a charge set at the label is its first atom's)
+      ...(k === head && !group ? setAtLabel(a, !a.abbrev && all.length > 0) : {}),
       ...chemistry(chem),
       // (in perspective, as Clean-up draws a cage)
       ...(z != null ? { z } : {}),
@@ -1131,7 +1156,7 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
   const asItLies = a.abbrev && !group && free !== laid ? at(laid) : null;
   const turned = at(free);
   const drawn = asItLies && !saySame(asItLies, turned, id) ? asItLies : turned;
-  const opened = a.abbrev && !group ? openWhereInLine(drawn, new Set(ids)) : openAtLabel(drawn, touching.map((b) => b.id));
+  const opened = a.abbrev && !group ? openWhereInLine(drawn, new Set(ids)) : touching.length > 1 ? drawn : openAtLabel(drawn, touching.map((b) => b.id));
   const untold = new Set(ids.filter((_, k) => !a.abbrev || group || a.abbrev.atoms[k].arrangementOpen));
   return { ...doc, nextId, model: labelsMarked(opened, untold), expanded: ids };
 }

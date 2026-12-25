@@ -3093,6 +3093,10 @@ All hover-based, as above.
     input method on Windows gives every key, "Process" with the key
     pressed in its code, nothing being composed (pageField `enterKey`) -
     and one that confirms what an input method composes is not.
+  - **A metal with its H.** The H typed on an element that is given none
+    by the drawing - a metal, or tin - are kept with it, a label as CuMe
+    is one: CuH, ZnH, PdH2, SnH3, NaH. On any other they are what the
+    drawing counts for itself: NH2 is N, SiH3 Si.
   - **A carbon written out.** C typed over a carbon - alone, or with its
     hydrogens, CH2, CH3, CH, H2C, H3C, in any case - writes that carbon
     out, labelled with its hydrogens (`AtomChem.shown`). The compound
@@ -3109,7 +3113,8 @@ All hover-based, as above.
     CH2 on a carbon of three bonds, CH on a chain's inner carbon - it is
     drawn with the bonds' count, and Meno says so in words ("CH2 was
     typed on a carbon whose bonds leave it one H: it is drawn CH, as its
-    bonds have it"). A label's H count states what the atom has, so a
+    bonds have it"); the same for any other element typed with its H (NH2
+    or OH in a chain). A label's H count states what the atom has, so a
     label never changes the compound. A carbon written out keeps its
     charge and its mass number, as it keeps an unpaired electron: CH
     typed over the 2-propyl cation's carbon is that cation's CH+, its
@@ -3142,7 +3147,11 @@ All hover-based, as above.
      drawn on a bond's left to a heteroatom first (HO is OH, HS SH, SN NS:
      rule 3 - SB and EU are Sb and Eu, not turned round), nor an element
      after uranium (rule 2: CN, NO and NH as they are). PO is P and O; Po,
-     so typed, is polonium.
+     so typed, is polonium. So CS is C and S, as CO is C and O, and in CD
+     and ND, typed so, the D is deuterium (rule 2): none is caesium,
+     cadmium or neodymium. Letters each in a word as they are typed, small
+     and capital, stay as they are though they read as nothing: SiMe2,
+     CHiPr.
   2. No element after uranium is read from letters typed small: nh is NH,
      cn CN, no NO; ts is tosyl, fm Fm. Nor is deuterium: D is deuterium
      only as typed (CDCl3, CD3), so pdcl2 is PdCl2.
@@ -3155,6 +3164,21 @@ All hover-based, as above.
      OH; AcO, aco and OAc all OAc; NC and nc CN. What reads as something
      as it is written is that, not turned round: hcl is HCl, as HCl typed
      is; and only what is written in words is turned round: MES stays MES.
+     It is turned by its groups, and kept only where it is the same group
+     read from the bond as it was typed (`lib/chem/labelTurned.ts`): PhSO2
+     and TolSO2 are SO2Ph and SO2Tol, sulfones; PhSO SOPh, a sulfoxide;
+     MeSO3 and MeSO2O OSO2Me; O2NO ONO2; MeSS SSMe; TsNH NHTs, CF3SO2
+     SO2CF3. A metal typed last, with one bond to come, is kept with the
+     metal first, at the bond: ClZn is ZnCl, BrMg MgBr, Et2Al AlEt2. Turned
+     letter by letter the first of these would be O2SPh, OSPh, O3SMe - what
+     a page saved earlier may hold: O2SPh, O3SMe and O2NO are read as the
+     sulfone, the sulfonate and the nitrate they were typed for, and OSPh
+     as what it says, S-phenyl with the O on the bond. What
+     turns into no such group is kept as words (PhCO, PhCO2, MeOCO, HSO2,
+     MeSO2C).
+     Where a label is two compounds, each as usual, it is words too, and
+     Meno says both ways of writing it: Ph2PO is OPPh2 or P(O)Ph2,
+     (EtO)2PO OP(OEt)2 or P(O)(OEt)2 (`twoWays`).
      Of letters typed small, a heteroatom with its H or with a group, as
      it is drawn on the left, comes before any other reading of them (the
      maintainer, 2026-10-12): ho is HO, kept OH, not holmium; mes is MeS,
@@ -3178,7 +3202,9 @@ All hover-based, as above.
      of the structure, and Meno says so: "CH2CH2 is not an element or a
      group Meno reads, so it is kept as words, and this atom is no longer
      a carbon. Undo brings the carbon back." Over an atom that was words
-     already, nothing is said.
+     already, nothing is said. A label that is two compounds (rule 3) is
+     said with both: "Ph2PO may be OPPh2 or P(O)Ph2. Type the one you mean;
+     until then the label is words."
   6. A reagent's or a ligand's name comes before a metal's formula (the
      maintainer, 2026-10-13), however many letters it makes capitals. No
      metal's symbol is read from letters typed small across the name of a
@@ -3194,7 +3220,12 @@ All hover-based, as above.
      PdCl2, cocl2 CoCl2, zni2 ZnI2, cp2zrhcl Cp2ZrHCl; and one typed as it
      is written is that - HoCl3, TbMe. A group's name of one letter, Z (Cbz), is read from z
      only as part of a structure - co2z is CO2Z, nhz NHZ - never into a
-     metal's formula: nbz stays nbz.
+     metal's formula: nbz stays nbz. And a metal whose symbol the letters of
+     a structure spell too - Co, Os, Sc, Cs, Po, U - is read from letters
+     typed small only in a formula of its own: alone, or first, or after a
+     Cp or an alkali metal, with a halide, an oxide, an acid's anion or
+     parentheses after it - cocl2, cp2co, cs2co3; phco is PhCO, phso2nco
+     PhSO2NCO.
 
   As it is typed, only its letters' case changes, as they are read so far
   - the same letters in the same places, the caret where it was; rules 3
@@ -3203,6 +3234,49 @@ All hover-based, as above.
   has it back, read as nothing else (*As typed: obz*, *As typed: HO*, one
   step); Settings › General, *Read labels as they are meant*, turned off
   keeps every label exactly as typed.
+- **A label is read on the bonds it is drawn on** (`lib/chem/labelOnBonds.ts`;
+  docs/CTFILE.md, *A label on its bonds*, has the rules). On an atom that
+  has bonds a label is never a whole molecule hung on them: MeOH alone on
+  the page is methanol, and on a carbon nothing; CHOH is the CH(OH) of an
+  alcohol in a chain, and alone on the page words, no formaldehyde.
+  What it does not say there it is not made to say. It is kept as words
+  and Meno says why (`chem/keptAsWords.ts`), as the label is typed and as
+  a bond or a charge is changed under it:
+  - "MeOH is a compound, not a group" - MeOH, THF or K2CO3 on a carbon;
+  - "CHOH takes two bonds, and this atom has one: it is kept as words
+    until the other is drawn" - also CO, and NMe2 with a +;
+  - "NMe3 takes this bond only as NMe3+: it is kept as words until its +
+    is set" - PPh3 and SMe2 too, and BF3 with its -;
+  - "PPh3+ does not fit its bonds" - a charge set where it leaves no
+    group.
+  It is said too where a label becomes words by what is done beside it: a
+  metal or a boron made a carbon under its PPh3, NH3 or THF, and a piece
+  put down with a CHOH or a CMe2 cut from one of its two bonds
+  (`madeWords`, `cutShort`).
+  A group that takes two bonds and has one - NMe, NBoc, CHPh at the end of
+  a chain - is read as it was, marked with the ring an atom with too many
+  bonds has (`shortOfBonds`), and said once, as it is typed, cut or left
+  so: "NMe takes two bonds, and this atom has one: draw the other, or
+  write NHMe" - the second only where the label with its H reads there as
+  the same group: NHiPr for NiPr, none for POMe, as PHOMe is read as
+  HP(=O)Me. The mark stops no file, no calculation and no conversation.
+  A label with too many bonds - OMe, CHO or NHBoc in a chain - keeps its
+  H and is marked as an atom with too many is. NH3, OH2, PH3 or BH3 typed
+  on an atom that has bonds keeps its letters: on a metal, or on boron
+  or a donor, it is the ligand with all its H, elsewhere words. Typed on
+  an atom with no bond it is that element, and becomes the ligand's label
+  when a single bond is drawn from it to a metal (document `ligandsKept`):
+  NH3 stays an ammine, no amide. Only with all its H's typed: HO or H2N is
+  the hydroxide or the amide it says, whichever way round it was typed. An
+  O put there with nothing typed is the hydroxide or the oxide its bond
+  makes it. A label typed for a bond on
+  its right that reads only turned round - NaO2C, D3C - is kept as it
+  reads from the bond, CO2Na, CD3, and drawn as it was typed
+  (`typedOutward`). *Clean up* leaves a salt's label on a bond as it is
+  written, unless every label is asked drawn out: its Na+ would stand
+  apart, and 3D made of the structure would be without it. A page an
+  earlier version saved opens as it was drawn, and its labels are read by
+  these rules.
 - **A label is drawn in the units it is read in.** A label Meno reads as
   an atom with its H and the groups on it is turned round at a left end
   unit by unit as it is read, each group spelled as typed: PtBu3 (read as
@@ -5967,6 +6041,24 @@ lipids each have their own way of being drawn, which it should know.
      *Drawn out* writes nothing; *Kept as written* writes nothing and
      keeps every label already there.
 
+     **What a label says of its first atom.** A label is read outward from
+     its bond, and the atom at the bond's end has the H the label writes
+     there: the CH of CHPh, CHCO2Me or CHCN has one, on a double bond, on
+     a single one and between two (`lib/chem/abbreviationPlace.ts`,
+     `drawnAsSaid`, which is handed the orders of the label's bonds). An
+     atom whose bonds and H's do not fill its valence stays one bond
+     short, as it is drawn: CHPh at the end of a single bond. Its
+     H's are never taken away to make room for a bond: CHPh2 on a double
+     bond has one too many, and is marked. A label Clean-up would set on
+     the side where it reads as nothing - MeO left of its bond turned to
+     its right - is written the way round it is read there
+     (`chem/labelOutward.ts`). Left of its bond the group is written the other way
+     round - PhHC, BocN, MeO2C - and is the same group (`labelRead`);
+     right of its bond PhHC is no label Meno knows, and stays the words
+     it is. Every place that reads a label takes it from here: *Copy as
+     SMILES*, the identity, the formula, *Expand abbreviation*, a file and
+     what is made in 3D.
+
      **What a label does not say.** NBoc written on a C=N by hand, or read
      from a file, shows no side of that double bond, so nobody has stated
      its E or Z. Its atoms have to lie somewhere where the group is read
@@ -5975,7 +6067,9 @@ lipids each have their own way of being drawn, which it should know.
      shown (`chem/identityOf.ts`, `labelsDrawnOut`); and where the label
      is drawn out - *Expand abbreviation*, or a Clean-up that draws it out
      - the bond is marked open, as every double bond whose E or Z is not
-     stated is (`src/lib/chem/openAtLabel.ts`). A group that was drawn and
+     stated is (`src/lib/chem/openAtLabel.ts`). A label with a second bond
+     drawn - the NMe of an iminium - does show the side, by that bond, and
+     it is kept. A group that was drawn and
      then contracted, or that a file gives with its atoms' places, is held
      by its label as it was drawn, and its bond is not marked - but where
      the bond to it goes straight on from the double bond, within 10

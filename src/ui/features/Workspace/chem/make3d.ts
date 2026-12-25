@@ -25,6 +25,7 @@ import { chemMolblock, isElementSymbol, molIndex } from "../../../../lib/roles/m
 import { readMolfile } from "../../../../lib/chem/ctfile";
 import { COORDINATION_BOND } from "../../../../lib/chem/molecule";
 import { abbreviationOf } from "../../../../lib/chem/abbreviations";
+import { bondsWantedAlone } from "../../../../lib/chem/labelOnBonds";
 import { writeMolfile3d } from "../../../../lib/chem/molWriter";
 import { skeletonWhy } from "../../../../lib/chem/skeleton";
 import { isSkeleton } from "../utils/completeness";
@@ -111,7 +112,7 @@ export function standsForMolecule(part: Model): boolean {
   if (part.bonds.length > 0) return true;
   if (part.atoms.length !== 1) return false;
   const [a] = part.atoms;
-  if (a.abbrev || !isElementSymbol(a.el)) return !!(a.abbrev || abbreviationOf(a.el));
+  if (a.abbrev || !isElementSymbol(a.el)) return !!a.abbrev || (!!abbreviationOf(a.el) && bondsWantedAlone(a.el) == null);
   return (undrawnHydrogens(part).get(a.id) ?? 0) > 0;
 }
 

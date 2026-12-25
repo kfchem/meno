@@ -362,6 +362,17 @@ describe("a structure read whose atoms have more bonds than they take", () => {
     expect(m.atoms.find((x) => x.el === "NOAc")?.unsure).toBeUndefined();
   });
 
+  it.each([
+    ["MeOH", ['"MeOH" is a whole molecule\'s name, or a group and its number: what is bonded here is not read.']],
+    ["CHOH", ["CHOH takes two bonds, and this atom has one: it is kept as words until the other is drawn."]],
+    ["NMe3", ["NMe3 takes this bond only as NMe3+: it is kept as words until its + is set."]],
+    ["OMe", undefined],
+    ["CO2H", undefined],
+  ])("marks a label that is no group at a chain's end unsure, and says so once: %s", (label, said) => {
+    const m = structureFrom(drawn(label), SHA, 1) as Model;
+    expect(m.atoms.find((x) => x.el === label)?.unsure?.said).toEqual(said);
+  });
+
   it("leaves sure what has no more bonds than it takes: a sulfone's sulfur, an ammonium's nitrogen, a quaternary carbon", () => {
     const s: P = [150, 200];
     const left = step(s, 180);

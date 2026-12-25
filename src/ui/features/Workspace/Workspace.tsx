@@ -146,16 +146,18 @@ import { LARGE_ATOMS } from "./utils/largeDrawing";
 import { bondsAt, byShareOffered, chosenPath, frameOf, lookOf, notesOf, solidOf } from "./utils/molecule3d";
 import { madeRoom } from "./utils/fitExtent";
 import { movingAtoms, movingFor } from "./utils/edit3d";
-import { abbreviationOf } from "../../../lib/chem/abbreviations";
+import { labelRead, standingBeside } from "../../../lib/chem/abbreviationPlace";
+import { ligandTyped } from "../../../lib/chem/labelOnBonds";
 import { numbersItemsFor } from "./utils/atomNumbersShown";
 import { isElementSymbol } from "../../../lib/roles/molblock";
 
 /** No atoms or bonds: the same array each time, so that nothing redraws for it. */
 const NO_IDS: number[] = [];
 
-/** Whether an atom is an abbreviation that can be drawn out: a file's, one typed as a group named as an element is (Ac), or one the dictionary knows. */
-function expandable(a: { el: string; abbrev?: unknown } | undefined): boolean {
-  return !!a && (!!a.abbrev || (!isElementSymbol(a.el) && !!abbreviationOf(a.el)));
+/** Whether an atom is an abbreviation that can be drawn out: a file's, one typed as a group named as an element is (Ac), or one the dictionary knows, on its bonds as they are drawn (BocN on the left of its bond). */
+function expandable(m: Model, id: number): boolean {
+  const a = m.atoms.find((x) => x.id === id);
+  return !!a && (!!a.abbrev || (!isElementSymbol(a.el) && !!labelRead(a, standingBeside(m)(id))));
 }
 import { nothingDeleted, useClipboardActions, useCopyingShown } from "./clipboardActions";
 import { layingLines, useLayingOut } from "./layingOut";
@@ -3437,7 +3439,7 @@ function WorkspaceContent({
               : undefined;
           })()}
           onExpand={
-            menu.kind === "atom" && menu.id != null && expandable(model.atoms.find((a) => a.id === menu.id))
+            menu.kind === "atom" && menu.id != null && expandable(model, menu.id)
               ? () => store.getState().expandAbbreviation(menu.id!)
               : undefined
           }
@@ -3470,7 +3472,8 @@ function WorkspaceContent({
           })()}
           asTyped={(() => {
             const a = menu.kind === "atom" && menu.id != null ? model.atoms.find((x) => x.id === menu.id) : undefined;
-            return a?.typed && a.typed !== a.el ? { typed: a.typed, run: () => store.getState().labelAsTyped(a.id) } : undefined;
+            // (not an NH3 typed alone, drawn as it was typed)
+            return a?.typed && a.typed !== a.el && !ligandTyped(a, { el: "Pd" }) ? { typed: a.typed, run: () => store.getState().labelAsTyped(a.id) } : undefined;
           })()}
           // (a bond's kind: the bonds selected, where the one right-clicked is among them - one step for all)
           bondKind={(() => {

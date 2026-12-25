@@ -1,6 +1,7 @@
+import * as ownMath from "../ownMath";
 import { NOMINAL_BOND_LENGTH } from "./acs";
 import { wedgeNarrowAtom } from "./layout2d";
-import { abbreviationOf, abbreviationStructure } from "./abbreviations";
+import { abbreviationStructure } from "./abbreviations";
 import { heldAsItLies, placedAbbreviation, standingBeside } from "./abbreviationPlace";
 import { COORDINATION_BOND, type AbbreviationStructure, type AtomChem, type BondChem, type SgroupMark } from "./molecule";
 import { ladderElement, valenceCounts, valencesAt, type CountedAtom, type CountedBond, type Radical } from "./perception/hydrogens";
@@ -189,13 +190,11 @@ function prepared(model: WriterModel): { model: WriterModel; sups: Sup[]; aliase
     const toward = beside(a.id);
     const first = toward.length ? toward[0] : null;
     // (a label on a metal that names a ligand bound so - Cp, allyl, CO - written out as bound: lib/chem/boundLigand)
-    const bound = !a.abbrev && touching.length === 1 && first && isMetal(byId.get(first.id)!.el) ? boundLigandStructure(a.el, first) : null;
+    const bound = !a.abbrev && touching.length === 1 && first && isMetal(byId.get(first.id)!.el) ? boundLigandStructure(a, first) : null;
     const structure: AbbreviationStructure | null =
       (a.abbrev && heldAsItLies(a.abbrev, first)) ??
       bound ??
-      (abbreviationOf(a.el)
-        ? placedAbbreviation(a.el, toward.length > 1 ? toward : first, NOMINAL_BOND_LENGTH)
-        : null);
+      placedAbbreviation(a, toward.length > 1 ? toward : first, NOMINAL_BOND_LENGTH);
     if (!structure || !structure.atoms.length) {
       aliases.set(a.id, a.el);
       continue;
@@ -204,6 +203,8 @@ function prepared(model: WriterModel): { model: WriterModel; sups: Sup[]; aliase
     const ids = structure.atoms.map((_, k) => (k === head ? a.id : nextId++));
     if (a.abbrev) for (const id of ids) held.add(id);
     const at = byId.get(a.id)!;
+    // (a charge set at a label is in the group read on its bonds, on the atom it is of)
+    if (!a.abbrev && first) delete at.charge;
     structure.atoms.forEach((s, k) => {
       const { x, y, ...chem } = s;
       const atom = { ...chem, id: ids[k], x: a.x + x, y: a.y + y };
@@ -433,7 +434,7 @@ function bracketsOf(model: WriterModel, g: Group, scale: number): { x1: number; 
     const p = byId.get(b.a);
     const q = byId.get(b.b);
     if (!p || !q) continue;
-    const len = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+    const len = ownMath.hypot(q.x - p.x, q.y - p.y) || 1;
     const n = { x: -(q.y - p.y) / len, y: (q.x - p.x) / len };
     const c = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
     const h = len * 0.35;

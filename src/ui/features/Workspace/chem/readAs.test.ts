@@ -36,12 +36,12 @@ const READ_ALREADY_VALENCE: Record<string, number> = {
   "ui/features/Workspace/chem/cleanUp.ts": 1,
   // (the element read out of a label of one element and its H - OH's O - asked the H its bonds leave: labelsDrawnOut)
   "ui/features/Workspace/chem/identityOf.ts": 1,
-  // (a carbon, by its symbol)
-  "ui/features/Workspace/store/slices/uiSlice.ts": 1,
   // (a figure's label read as an element, `read.kind === "element"`)
   "ui/features/Workspace/utils/figures.ts": 1,
   // (a carbon, by its symbol, in a structure whose labels are drawn out first: a ring's group's kind for Draw as chair)
   "ui/features/Workspace/projections/fromFlat.ts": 1,
+  // (a label typed that is an element's symbol and its H - CuH, SnH3 -, asked whether the drawing gives that element any)
+  "ui/features/Workspace/utils/labelTyping.ts": 1,
 };
 
 // In the files that give their readers `readAs(...)`, a drawing atom's `el` put into a reader's input as it is (`el: a.el`) is listed with

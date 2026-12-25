@@ -1,5 +1,7 @@
 import { editorLayoutOptions } from "../../layoutOptions";
 import { leftTogether } from "../../utils/readNotes";
+import { useNotices } from "../../../../notices";
+import { cutShort, madeWords, wordsHead, wordsSaid } from "../../chem/keptAsWords";
 import { tieRenumbered, wordsNotCutFreed } from "../../utils/tiedCaptions";
 import { styleOf } from "../../../../../lib/chem/style";
 import type { Ref } from "../../../../../lib/chem/reference";
@@ -210,7 +212,6 @@ function turnOverIn(doc: DocumentStore<WorkspaceDocument>, st: EditorState, turn
   const places = over.atoms.map((p) => (under.groups.has(p.id) ? { id: p.id, ...mirroredAt(under.groups.get(p.id)!.at) } : p));
   const groups = heldTurnedOver(under, base, over, axis, mirroredAt);
   const scheme = { arrows: turnedOverArrows(among.arrows, mid, axis), pluses: among.pluses.map(mirrored), captions: words.map(mirrored) };
-  // (and the electron-pushing arrows on it, each bent to its other side, and its orbitals, each as its image points)
   const turned = (d: WorkspaceDocument) => {
     const laid = ops.placeAtoms(ops.withHeldGroups(depthStored(d, depths), groups), places, over.bonds);
     // (a group whose label is turned over without all its neighbours, or they without it: its centres say what they said, as `keepingCentres`
@@ -218,11 +219,35 @@ function turnOverIn(doc: DocumentStore<WorkspaceDocument>, st: EditorState, turn
     const said = heldTurnedSaying(d.model, laid.model, { atoms: turning, axis });
     return said && { ...laid, model: said };
   };
+  // (and the electron-pushing arrows on it, each bent to its other side, and its orbitals, each as its image points)
   // (where no place of a group can say it, nothing is turned over, as nothing is moved: `heldAsMoved`)
   doc.edit("turn over", (d) => {
     const to = turned(d);
     return !to ? d : ops.turnOrbitalsOver(ops.turnPushesOver(ops.placeMarks(to, { markAts, ...scheme, ...turnedOverRest(st, axis, mid) }), turning), d, turning, axis);
   });
+}
+
+const UNDO = {
+  drawn: "Undo takes the bond away.",
+  changed: "Undo brings the bond back as it was.",
+  deleted: "Undo brings back what was deleted.",
+  charged: "Undo brings its charge back as it was.",
+};
+
+/**
+ * An edit of bonds - drawn, or (`how`) changed or deleted -, or of a charge, as the step `name`: and, where it makes a label words - a
+ * compound's a bond goes to (MeOH, THF on a carbon), or CHOH left with one of its two -, that said (chem/keptAsWords). True where it
+ * changed anything.
+ */
+function editBonds(doc: DocumentStore<WorkspaceDocument>, name: string, edit: (d: WorkspaceDocument) => WorkspaceDocument, how: keyof typeof UNDO = "drawn"): boolean {
+  const before = doc.getState().model;
+  const done = doc.edit(name, edit);
+  const made = done && madeWords(before, doc.getState().model);
+  if (made) {
+    const text = `${wordsSaid(made.label, made.as, { has: how === "charged" ? "this atom has" : "now has", on: how === "drawn" ? "a" : "this" })} ${UNDO[how]}`;
+    useNotices.getState().show({ id: "label-read-as-nothing", title: wordsHead(made.as), text });
+  }
+  return !!done;
 }
 
 export const createModelSlice = (
@@ -238,7 +263,7 @@ export const createModelSlice = (
 
   addBond: (a: number, b: number, order: Bond["order"] = 1) => {
     const id = doc.getState().nextId;
-    doc.edit("add bond", (d) => ops.addBond(d, a, b, order));
+    editBonds(doc, "add bond", (d) => ops.addBond(d, a, b, order));
     return id;
   },
 
@@ -249,7 +274,7 @@ export const createModelSlice = (
   ): number | null => {
     const before = doc.getState();
     if (a === b || ops.hasBond(before, a, b)) return null;
-    doc.edit("add bond", (d) => ops.connectAtoms(d, a, b, order));
+    editBonds(doc, "add bond", (d) => ops.connectAtoms(d, a, b, order));
     return before.nextId;
   },
 
@@ -262,7 +287,7 @@ export const createModelSlice = (
     order: Bond["order"] = 1,
   ) => {
     const id = doc.getState().nextId;
-    doc.edit("extend bond", (d) =>
+    editBonds(doc, "extend bond", (d) =>
       ops.addAtomBonded(d, baseId, x, y, el, order),
     );
     return id;
@@ -278,7 +303,7 @@ export const createModelSlice = (
   },
 
   replaceDraggedAtomWith: (movingId: number, targetId: number) => {
-    doc.edit("merge atoms", (d) =>
+    editBonds(doc, "merge atoms", (d) =>
       ops.replaceDraggedAtomWith(d, movingId, targetId),
     );
   },
@@ -427,7 +452,7 @@ export const createModelSlice = (
   deleteNamed: (parts: { atoms?: Iterable<number>; bonds?: Iterable<number>; arrows?: Iterable<number>; pluses?: Iterable<number>; captions?: Iterable<number> }) => {
     // (as the Delete key deletes a selection of those things and nothing else - an arrow alone, its words left standing - one step)
     const ids = (xs?: Iterable<number>) => new Set(xs ?? []);
-    const deleted = doc.edit("delete selection", (d) => ops.deleteDrawn(d, ids(parts.atoms), ids(parts.bonds), ids(parts.arrows), ids(parts.pluses), ids(parts.captions)));
+    const deleted = editBonds(doc, "delete selection", (d) => ops.deleteDrawn(d, ids(parts.atoms), ids(parts.bonds), ids(parts.arrows), ids(parts.pluses), ids(parts.captions)), "deleted");
     if (deleted) forgetDeleted(set);
     return deleted;
   },
@@ -469,7 +494,7 @@ export const createModelSlice = (
         },
         [...(selFlow.wires ?? [])].reduce((x, id) => removeWire(x, id), [...selPushes].reduce((x, id) => ops.removePush(x, id), d)),
       );
-    const deleted = doc.edit("delete selection", (d) =>
+    const deleted = editBonds(doc, "delete selection", (d) =>
       removeConversations(
       removeParts(
         ops.removeCycles(
@@ -496,6 +521,7 @@ export const createModelSlice = (
       ),
       quiet,
       ),
+      "deleted",
     );
     // (the marks put back let go of, as all that Delete takes is)
     if (selMarks.size) set((prev: EditorState) => ({ ...prev, selMarks: new Set([...prev.selMarks].filter((key) => !selMarks.has(key))) }));
@@ -632,13 +658,16 @@ export const createModelSlice = (
     const atom = doc.getState().model.atoms.find((a) => a.id === id);
     if (!atom) return;
     const charge = (atom.charge ?? 0) + step;
-    doc.edit("change charge", (d) => ops.setAtomChemistry(d, id, { ...atom, charge }));
+    editBonds(doc, "change charge", (d) => ops.setAtomChemistry(d, id, { ...atom, charge }), "charged");
   },
 
   stepCharges: (ids: Iterable<number>, step: 1 | -1) => {
     const want = new Set(ids);
-    doc.edit("change charge", (d) =>
-      d.model.atoms.filter((a) => want.has(a.id)).reduce((x, atom) => ops.setAtomChemistry(x, atom.id, { ...atom, charge: (atom.charge ?? 0) + step }), d),
+    editBonds(
+      doc,
+      "change charge",
+      (d) => d.model.atoms.filter((a) => want.has(a.id)).reduce((x, atom) => ops.setAtomChemistry(x, atom.id, { ...atom, charge: (atom.charge ?? 0) + step }), d),
+      "charged",
     );
   },
 
@@ -672,13 +701,13 @@ export const createModelSlice = (
   },
 
   deleteAtom: (id: number) => {
-    if (doc.edit("delete atom", (d) => ops.deleteParts(d, [id], []))) {
+    if (editBonds(doc, "delete atom", (d) => ops.deleteParts(d, [id], []), "deleted")) {
       forgetDeleted(set);
     }
   },
 
   deleteBond: (id: number) => {
-    if (doc.edit("delete bond", (d) => ops.deleteParts(d, [], [id]))) {
+    if (editBonds(doc, "delete bond", (d) => ops.deleteParts(d, [], [id]), "deleted")) {
       forgetDeleted(set);
     }
   },
@@ -704,7 +733,7 @@ export const createModelSlice = (
     new Set(doc.history().undoLabel === "expand abbreviation" ? (doc.getState().expanded ?? []) : []),
 
   updateBond: (id: number, patch: Partial<Bond>) => {
-    doc.edit(bondChangeLabel(get().model.bonds.find((b) => b.id === id), patch), (d) => ops.updateBond(d, id, patch));
+    editBonds(doc, bondChangeLabel(get().model.bonds.find((b) => b.id === id), patch), (d) => ops.updateBond(d, id, patch), "changed");
   },
 
   // (which of two crossing bonds is in front, said from the right-click menu: one step, named for what was done - chem/crossings)
@@ -730,7 +759,7 @@ export const createModelSlice = (
       return patchChangesNothing(bond, patch) ? [] : [[id, patch] as const];
     });
     if (!patches.length) return false;
-    doc.edit("change bonds' kind", (d) => patches.reduce((acc, [id, patch]) => ops.updateBond(acc, id, patch), d));
+    editBonds(doc, "change bonds' kind", (d) => patches.reduce((acc, [id, patch]) => ops.updateBond(acc, id, patch), d), "changed");
     return true;
   },
 
@@ -742,7 +771,7 @@ export const createModelSlice = (
     if (!bond) return false;
     const patch = bondKeyPatch(key, bond, model.atoms, model.bonds);
     if (patchChangesNothing(bond, patch)) return false;
-    doc.edit(bondChangeLabel(bond, patch), (d) => ops.updateBond(d, id, patch));
+    editBonds(doc, bondChangeLabel(bond, patch), (d) => ops.updateBond(d, id, patch), "changed");
     return true;
   },
 
@@ -774,7 +803,7 @@ export const createModelSlice = (
   },
 
   setBondOrder: (id: number, order: Bond["order"]) => {
-    doc.edit("change bond order", (d) => ops.updateBond(d, id, { order }));
+    editBonds(doc, "change bond order", (d) => ops.updateBond(d, id, { order }), "changed");
   },
 
   setBondDoubleMode: (id: number, mode: NonNullable<Bond["doubleMode"]>) => {
@@ -1135,6 +1164,9 @@ export const createModelSlice = (
       return added.doc;
     }, gesture != null ? gestureStep(`move-atoms:${gesture}`) : undefined);
     if (!pasted) return;
+    // (a label cut from one of its two bonds - CHOH, NMe - said, as it is where that bond is deleted: chem/keptAsWords)
+    const cut = next.atoms.length ? cutShort(doc.getState().model, idOf.values()) : null;
+    if (cut) useNotices.getState().show({ id: "label-read-as-nothing", title: wordsHead(cut.as), text: wordsSaid(cut.label, cut.as) });
     // (a stack of drawings pasted showing the record it showed: utils/stacks)
     const recordsShown = { ...get().recordsShown, ...recordsShownAdded(next.atoms, doc.getState().model, (id) => idOf.get(id)) };
     const model = shownModel(get().fullModel, recordsShown);

@@ -3,9 +3,8 @@
  * *Expand abbreviation* draws it out as. What a layout of a whole structure is held to (./cleanUp `drawnAfresh`): it moves atoms and
  * writes groups by name, and the compound stays the one it was - as its stereochemistry does (./engineLayout `relayoutFrom`).
  */
-import { drawnAsSaid } from "../../../../lib/chem/abbreviationPlace";
-import { abbreviationStructure, bondedAbbreviationStructure } from "../../../../lib/chem/abbreviations";
-import { chemistry } from "../../../../lib/chem/molecule";
+import { drawnAsSaid, labelRead, standingBeside } from "../../../../lib/chem/abbreviationPlace";
+import { chemistry, setAtLabel } from "../../../../lib/chem/molecule";
 import type { DrawingModel } from "../../../../lib/layout/drawingOf";
 import { etaBondedAtomByAtom } from "../../../../lib/layout/perceive";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
@@ -40,16 +39,13 @@ export function labelsAsAtoms(m: DrawingModel): { drawing: DrawingModel; heads: 
   for (const b of m.bonds) for (const id of [b.a, b.b]) on.set(id, [...(on.get(id) ?? []), b]);
   // (its atoms with their H as a drawing says them: lib/chem/abbreviationPlace `drawnAsSaid`. An element's symbol with no group held - a
   //  praseocene's Pr, from a file or a SMILES - is that element, as everywhere on the page; a Pr typed for propyl holds its group)
-  // (the same label read once, however many of the drawing's atoms carry it)
-  const known = new Map<string, ReturnType<typeof drawnAsSaid> | null>();
+  const beside = standingBeside(m);
   const groupOf = (a: DrawingModel["atoms"][number]) => {
     if (a.abbrev || a.el === "*" || isElementSymbol(a.el)) return a.abbrev ?? null;
-    const key = `${on.has(a.id)} ${a.el}`;
-    if (!known.has(key)) {
-      const s = (on.has(a.id) ? bondedAbbreviationStructure(a.el) : null) ?? abbreviationStructure(a.el);
-      known.set(key, s ? drawnAsSaid(s) : null);
-    }
-    return known.get(key)!;
+    // (on its bonds as they are drawn, as the file writer reads it: PhHC left of its bond, the H of CHPh on a double one)
+    const ways = beside(a.id);
+    const known = labelRead(a, ways);
+    return known ? drawnAsSaid(known, ways) : null;
   };
   const groups = new Map(
     m.atoms.flatMap((a) => {
@@ -62,7 +58,7 @@ export function labelsAsAtoms(m: DrawingModel): { drawing: DrawingModel; heads: 
   const first = new Map([...groups].map(([id, s]) => [id, (next += s.atoms.length) - s.atoms.length]));
   const atoms = m.atoms.flatMap((a): DrawingModel["atoms"][number][] => {
     const s = groups.get(a.id);
-    return s ? s.atoms.map((x, i) => ({ id: first.get(a.id)! + i, x: 0, y: 0, el: x.el, ...chemistry(x) })) : [a];
+    return s ? s.atoms.map((x, i) => ({ id: first.get(a.id)! + i, x: 0, y: 0, el: x.el, ...(i === (s.attach[0] ?? 0) ? setAtLabel(a, !a.abbrev && beside(a.id).length > 0) : {}), ...chemistry(x) })) : [a];
   });
   // (an end of a bond at a label: the atom its group is attached by there)
   const end = (b: Bond, id: number, other: number) => {

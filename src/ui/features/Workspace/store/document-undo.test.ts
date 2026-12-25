@@ -687,11 +687,11 @@ describe("a workspace's history, held to about 100 MB (the maintainer, 2026-10-1
 });
 
 describe("a haptic bond's endpoints, held to the ring it binds (a document fuzzer, 2026-10-13)", () => {
-  /** FeCp2 written out on a carbon: its metal, its stars and their haptic bonds to the Cp rings. */
+  /** FeCp2 written out beside a carbon: its metal, its stars and their haptic bonds to the Cp rings. */
   const ferrocene = () => {
     const ed = editor();
-    const a = ed.state().addAtom(0, 0, "C");
-    const fe = ed.state().addAtomBonded(a, 1.5, 0, "C");
+    ed.state().addAtom(0, 0, "C");
+    const fe = ed.state().addAtom(4, 0, "C");
     ed.state().beginLabelEdit(fe, "FeCp2");
     ed.state().commitLabelEdit();
     ed.state().expandAbbreviation(fe);
@@ -765,7 +765,7 @@ describe("a complex written out inside a workflow set (a document fuzzer, 2026-1
     for (const label of ["Cp*", "FeCp2"]) {
       const { doc, state } = editor();
       const a = state().addAtom(0, 0, "C");
-      const x = state().addAtomBonded(a, 1.8, 0, "C");
+      const x = label === "FeCp2" ? state().addAtom(1.8, 0, "C") : state().addAtomBonded(a, 1.8, 0, "C");
       const set = state().addSet({ x0: -5, y0: -5, x1: 8, y1: 5 });
       state().beginLabelEdit(x, label);
       state().commitLabelEdit();

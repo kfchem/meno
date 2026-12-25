@@ -193,6 +193,8 @@ describe("a conversation changes one bond or one atom of a drawing where it is",
     expect(change({ id: "bond:8", drawn: "toString" })).toMatchObject({ ok: false, why: expect.stringContaining('"drawn" is one of "plain", "wedge", "hashed wedge"') });
     expect(change({ id: "atom:3/h", label: "OD" })).toEqual({ ok: false, why: `The H's written in a label are set with their atom. Set it on atom:3: {"command": "set", "id": "atom:3", "label": "..."}` });
     expect(change({ id: "atom:3", label: "CH2CH2" })).toMatchObject({ ok: false, why: expect.stringContaining('Meno reads "CH2CH2" as neither an element nor a group it knows') });
+    // (nor one that is two compounds: both ways to write it are said)
+    expect(change({ id: "atom:3", label: "Ph2PO" })).toMatchObject({ ok: false, why: "Ph2PO may be OPPh2 or P(O)Ph2: write the one meant" });
     expect(change({ id: "atom:3", label: "O" })).toEqual({ ok: false, why: "The O is labelled so already: nothing was changed" });
     expect(change({ id: "atom:3", label: "OH" })).toEqual({ ok: false, why: "The O has the H's its bonds leave it: nothing was changed" });
     expect(change({ id: "structure:1", label: "OH" })).toMatchObject({ ok: false, why: expect.stringContaining('"label" is set on an atom. ') });
@@ -200,6 +202,21 @@ describe("a conversation changes one bond or one atom of a drawing where it is",
     expect(change({ id: "bond:8" })).toMatchObject({ ok: false, why: expect.stringContaining("Set one thing at a time") });
     expect(change({ id: "bond 8" })).toMatchObject({ ok: false, why: expect.stringContaining("That is not a name Meno gives. ") });
     expect(doc.getState().model).toBe(before);
+  });
+
+  it("a label its atom's bonds do not leave room for is refused, saying so, and one they do is written", () => {
+    // (propan-1-ol: atom 1 at its end, atom 2 between two bonds)
+    const { doc, change } = page([], {}, undefined, propanol());
+    const before = doc.getState().model;
+    expect(change({ id: "atom:1", label: "MeOH" })).toEqual({ ok: false, why: "MeOH is a compound, not a group: the C has bonds, and a label on it is what is bonded there" });
+    expect(change({ id: "atom:1", label: "NH3" })).toEqual({ ok: false, why: "NH3 takes this bond only as NH3+: set the label NH3+" });
+    expect(change({ id: "atom:1", label: "NMe3" })).toEqual({ ok: false, why: "NMe3 takes this bond only as NMe3+: a group's label is given no charge here, so add its atoms and set the charge on the one bonded" });
+    expect(change({ id: "atom:1", label: "CHOH" })).toEqual({ ok: false, why: "CHOH takes two bonds, and the C has one: add the atom after it first, then set the label" });
+    expect(change({ id: "atom:2", label: "NHBoc" })).toEqual({ ok: false, why: 'The C was not labelled NHBoc: it would read "Too many bonds: a valence of 4, where nitrogen takes at most 3."' });
+    expect(change({ id: "atom:2", label: "SPh" })).toEqual({ ok: false, why: 'The C was not labelled SPh: it would read "SPh does not fit its bonds: a valence of 3, where sulfur takes 2, 4 or 6."' });
+    expect(doc.getState().model).toBe(before);
+    expect(change({ id: "atom:1", label: "NHBoc" })).toMatchObject({ ok: true });
+    expect(change({ id: "atom:2", label: "CHNH2" })).toMatchObject({ ok: true });
   });
 
   it("is offered only where the conversation may propose changes, and refused otherwise", async () => {

@@ -19,13 +19,14 @@ import { arrowPoints } from "../../../../lib/chem/reactionScheme";
 import type { ImportedScheme } from "../document";
 import { setAtomLabel } from "../../../../lib/pdf/figures";
 import { inFormsDrawn } from "../../../../lib/figure/fourBonds";
-import { drawingModelOf, drawnBond, heavyLabel, readDrawnLabel, saysChargeTooMuch, structureOf, type LabelReader } from "../../../../lib/figure/structure";
+import { drawingModelOf, drawnBond, heavyLabel, readDrawnLabel, saysChargeTooMuch, structureOf, WHOLE_MOLECULE, type LabelReader } from "../../../../lib/figure/structure";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { abbreviationOf } from "../../../../lib/chem/abbreviations";
 import { placedAbbreviation } from "../../../../lib/chem/abbreviationPlace";
 import { HELD_NAME, heldName } from "../../../../lib/layout/names";
 import { regularised } from "../../../../lib/layout/regularise";
 import { sameStereo } from "../chem/engineLayout";
+import { keptAsWords, wordsSaid } from "../chem/keptAsWords";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { implicitHydrogens } from "../../../../lib/chem/molecule";
 import { atomAs } from "./atomAs";
@@ -34,7 +35,7 @@ import { renumbered } from "./renumbered";
 import { overBondedDrawn } from "../../../../lib/chem/molWriter";
 import { structuresOf } from "../../../../lib/chem/magnified2d";
 import { ELEMENTS } from "../../../../lib/chem/elements";
-import { labelReading, readLabel } from "./labelTyping";
+import { labelReading, labelTextOf, readLabel } from "./labelTyping";
 import { systemGlyphs } from "./glyphShapes";
 import { shapeLetters, sureEnough, type GlyphShape } from "../../../../lib/figure/glyphs";
 import type { Atom, Bond, FigureSpot, Model } from "../store/types";
@@ -63,10 +64,11 @@ export function wholeLabel(label: string): boolean {
 export const figureLabels: LabelReader = (label) => {
   // (a metal with its ligands not stated - LnPd, MgX - read as written: the metal, in that state - lib/chem/ligandsNotStated)
   if (metalNotStated(label)) return { el: label };
-  if (!labelReading(label)) {
-    // (a label of one atom that writes a D on it, CD2, or its mass number after its H, or a D alone)
-    const heavy = heavyLabel(label);
-    if (!heavy) return null;
+  const reading = labelReading(label);
+  // (a label of one atom that writes a D on it and takes two bonds or more, CD2, or its mass number after its H, or a D alone: its atoms, as drawn out)
+  const heavy = !reading || reading.carrying ? heavyLabel(label) : null;
+  if (!reading && !heavy) return null;
+  if (heavy) {
     const { el, charge, isotope, deuterium } = heavy;
     return { el, ...(charge ? { charge } : {}), ...(isotope ? { isotope } : {}), ...(deuterium ? { deuterium } : {}) };
   }
@@ -313,7 +315,13 @@ export function modelOf(read: FigureRead, spot: (x: number, y: number) => Figure
     atoms[i] = { ...a, el: label, ...(held ? { abbrev: { ...held, ...(toward ? { toward } : {}) } } : {}) };
   });
   s.atoms.forEach((a, i) => {
-    if (a.unsure) atoms[i].unsure = { said: a.unsure, as: atomAs(atoms[i], bonds) };
+    // (a compound's label - MeOH - is no part of a structure, and CHOH is one only between two bonds: lib/chem/labelOnBonds)
+    const words = keptAsWords({ atoms, bonds }, atoms[i].id);
+    // (said once: of a compound as the reader of figures says it, of any other as the page does)
+    const whole = (t: string) => t.endsWith(WHOLE_MOLECULE);
+    const said = a.unsure ?? [];
+    const all = !words || words === "nothing" || (words === "compound" && said.some(whole)) ? said : [...said.filter((t) => !whole(t)), wordsSaid(labelTextOf(atoms[i]), words)];
+    if (all.length) atoms[i].unsure = { said: all, as: atomAs(atoms[i], bonds) };
   });
   s.bonds.forEach((b, i) => {
     if (b.unsure) bonds[i].unsure = { said: b.unsure, as: bondAs(bonds[i]) };

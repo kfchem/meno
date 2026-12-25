@@ -12,11 +12,10 @@ import { identity, identityText, type IdentityGroup, type IdentityInput } from "
 import { arrangedCentre, earlierPicture, pairingDrawn, pairsDrawnAcross, pairsOf } from "../../../../lib/chem/arrangement";
 import { cagesCorner } from "../../../../lib/chem/perception/elements";
 import { isMetal, squarePlanarMetal, type Arranged } from "../../../../lib/layout/perceive";
-import { implicitHydrogens } from "../../../../lib/chem/molecule";
+import { implicitHydrogens, setAtLabel, valenceOrder } from "../../../../lib/chem/molecule";
 import { arrangementMarked } from "../utils/arrangement";
 import { donorValence, labelsMarked } from "./arrangementsMarked";
 import { readStereo } from "../../../../lib/layout/drawn";
-import { bondsFromRight } from "../../../../lib/layout/names";
 import { saidOf } from "../../../../lib/chem/perception/stereo/compare";
 import { keepsAny, keptAsDrawn, keptReading } from "../configuration/kept";
 import { recognisedSaid } from "../../../../lib/chem/perception/projection/depth";
@@ -25,9 +24,12 @@ import type { Model } from "../store/types";
 import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { piSystems, unreadWedges } from "./engineLayout";
-import { heldAsItLies, placedAbbreviation, standingBeside } from "../../../../lib/chem/abbreviationPlace";
-import { reversedLabel } from "../../../../lib/chem/abbreviations";
+import { heldAsItLies, placedAbbreviation, placedStructure, standingBeside, type WayOut } from "../../../../lib/chem/abbreviationPlace";
+import { abbreviationStructure, bondedAbbreviationStructure, reversedLabel } from "../../../../lib/chem/abbreviations";
+import { bondsWantedAlone } from "../../../../lib/chem/labelOnBonds";
+import { bondsFromRight } from "../../../../lib/layout/names";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { takesLabelPair } from "../../../../lib/chem/molWriter";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { lentForm } from "../../../../lib/chem/perception/lentBond";
 import * as ownMath from "../../../../lib/ownMath";
@@ -176,7 +178,8 @@ export function withGroups(input: IdentityInput, part: Model): IdentityInput {
  * arrangement it leaves unsaid (SF4Cl's S) is marked "not given", as there
  * (./arrangementsMarked `labelsMarked`), and a double bond into a label -
  * NBoc on a C=N - states no E or Z: the label shows no side, and the group
- * lies on one only because it has to lie somewhere; but a group the label
+ * lies on one only because it has to lie somewhere; but where the label has
+ * another bond drawn, that bond shows the side, and a group the label
  * holds as it was drawn (`abbrev`) keeps the side it was drawn on, turned
  * with its bond as *Expand abbreviation* turns it. `from`,
  * where given, is told each atom drawn out of a label, by its id, the
@@ -191,7 +194,7 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before =
   // (a double bond a move left in line: neither E nor Z, whatever the group still carries - lib/chem/openAtLabel)
   const bonds: Model["bonds"] = [...inLineOpen(part).bonds];
   const untold = new Set<number>();
-  // (the atoms a label Meno has the group of was drawn out at)
+  // (the atoms a label Meno has the group of was drawn out at, bonded there by one bond)
   const laidOut = new Set<number>();
   const besideOf = standingBeside(part);
   for (const a of part.atoms) {
@@ -199,38 +202,44 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before =
     // (a label of one element and its H - OH, HO, SH, NH2, H2N - is that element, where its bonds leave it as many H)
     const one = a.abbrev || isElementSymbol(a.el) ? null : elementWithHydrogens(a.el);
     if (one) {
-      const order = part.bonds.reduce((sum, b) => sum + (b.a === a.id || b.b === a.id ? b.order : 0), 0);
+      const order = part.bonds.reduce((sum, b) => sum + (b.a === a.id || b.b === a.id ? (before ? b.order : valenceOrder(b, one.el)) : 0), 0);
       if (implicitHydrogens(one.el, order, a.charge ?? 0, a.radical) === one.h) {
         atoms.push({ ...a, el: one.el });
         continue;
       }
     }
-    // (a group's label as read outward from a bond on its right - MeO, AcO, HO2C - the group written the other way: only there, its
-    //  bonded atom the symbol at the bond's end (IUPAC GR-2.1.6) - NCO right of its bond is no cyanate)
-    const placed = (text: string) => {
-      const q = placedAbbreviation(text, beside[0] ?? null, NOMINAL_BOND_LENGTH);
-      return q?.atoms.length ? q : null;
-    };
-    // (the one test of a label's side, the page's names' and the figure reader's: its bonds come in from the right)
-    const fromRight = bondsFromRight(beside);
-    const s = a.abbrev ? (before ? a.abbrev : heldAsItLies(a.abbrev, beside[0])) : isElementSymbol(a.el) ? null : (placed(a.el) ?? (fromRight ? placed(reversedLabel(a.el)) : null));
+    // (a label Meno knows by name, read on its bonds; `before`, by its name alone, as it was)
+    const s = a.abbrev
+      ? before
+        ? a.abbrev
+        : heldAsItLies(a.abbrev, beside[0])
+      : isElementSymbol(a.el)
+        ? null
+        : before
+          ? placedByName(a.el, beside)
+          : placedAbbreviation(a, beside.length > 1 ? beside : (beside[0] ?? null), NOMINAL_BOND_LENGTH);
     if (!s?.atoms.length) {
       atoms.push(a);
       continue;
     }
     const head = s.attach[0] ?? 0;
-    if (!a.abbrev) laidOut.add(a.id);
+    if (!a.abbrev && beside.length === 1) laidOut.add(a.id);
     const ids = s.atoms.map((_, k) => (k === head ? a.id : next--));
     // (each bond out from the atom it leaves by, in the order of the bonds: a residue between two amides, from its N and from its C=O)
     let way = 0;
     for (const [i, b] of bonds.entries()) {
       if (before || (b.a !== a.id && b.b !== a.id)) continue;
+      const lends = !a.abbrev && s.lends?.[way] && !b.dative;
       const to = ids[s.attach[way++] ?? head];
-      if (to !== a.id) bonds[i] = { ...b, ...(b.a === a.id ? { a: to } : { b: to }), ...(b.narrow === a.id ? { narrow: to } : {}) };
+      const at = b.a === a.id ? b.b : b.a;
+      // (a donor that lends its pair to an atom that takes one keeps all its H - a water on a metal: as the file writer has it)
+      if (lends && takesLabelPair(part.atoms.find((x) => x.id === at))) bonds[i] = { ...b, coordination: true, a: to, b: at, ...(b.narrow === a.id ? { narrow: to } : {}) };
+      else if (to !== a.id) bonds[i] = { ...b, ...(b.a === a.id ? { a: to } : { b: to }), ...(b.narrow === a.id ? { narrow: to } : {}) };
     }
     for (const id of ids) if (id !== a.id) from?.set(id, a.id);
+    // (a charge set at the label is its first atom's: as the file writer has it)
     s.atoms.forEach(({ x, y, arrangementOpen, ...chem }, k) => {
-      atoms.push({ ...chem, id: ids[k], x: a.x + x, y: a.y + y, r: a.r });
+      atoms.push({ ...(k === head && !before ? setAtLabel(a, !a.abbrev && beside.length > 0) : {}), ...chem, id: ids[k], x: a.x + x, y: a.y + y, r: a.r });
       if (!a.abbrev || arrangementOpen) untold.add(ids[k]);
     });
     for (const b of s.bonds) {
@@ -245,6 +254,18 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before =
   const sided = new Set(into ? atoms.flatMap((a) => (["C", "N"].includes(readAs(a)) ? [a.id] : [])) : []);
   const opened = into ? bonds.map((b) => (b.order === 2 && (laidOut.has(b.a) || laidOut.has(b.b)) && sided.has(b.a) && sided.has(b.b) && b.id >= 0 ? { ...b, stereo: "either" as const } : b)) : bonds;
   return labelsMarked({ atoms, bonds: opened }, untold);
+}
+
+/**
+ * The group a label names as Meno read it before it read labels on their bonds: by its name, or by the same written the other way round,
+ * the one of a bond on its right (MeO, AcO, HO2C), laid off its first bond. For the keys of older files (`labelsDrawnOut`, `before`).
+ */
+function placedByName(label: string, beside: readonly WayOut[]) {
+  const placed = (text: string) => {
+    const s = (beside.length ? bondedAbbreviationStructure(text) : null) ?? (bondsWantedAlone(text) == null ? abbreviationStructure(text) : null);
+    return s?.atoms.length ? placedStructure(s, beside[0] ?? null, NOMINAL_BOND_LENGTH) : null;
+  };
+  return placed(label) ?? (bondsFromRight(beside) ? placed(reversedLabel(label)) : null);
 }
 
 /** A label of one element and its H, either way round - OH, HO, SH, NH2, H2N - as the element and the count; null for any other. */

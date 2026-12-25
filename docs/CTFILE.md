@@ -161,7 +161,7 @@ leaves it its drawing's.
 | The prefixes n-, s-, t-, sec-, tert-, i- (hyphenated) and o-, m-, p- | In italics: *t*-Bu, *s*-Bu, *p*-Ts; iPr and iBu upright, unhyphenated. The typeface's own italic, on the canvas and in an SVG or EMF; the canvas leans the upright letters of one that has none. | Table II sets them so, and prefers it (upright is acceptable); the names have them so (isopropyl, *tert*-butyl). |
 | A substituted aryl group named ring last (2,6-diMeBz, 4-MeOC6H4) | As written on either side of its bond - it is not read outward - the ring's group, or a formula's C6, at the bond when that comes in from the right. Positions are no counts: not subscript. | Meno's own: such labels name the ring last. |
 | An atom with no valence set and no H count | The hydrogens its element's bonding number leaves (docs/EDITOR-2D.md, *The hydrogens an atom carries that are not drawn*): B, C, Si, Ge, N, P, As, Sb, O, S, Se, Te, the halogens; Sn, Pb, Al, Ga, In, Tl, Bi none. Written back with them, so a file of an arsine written "As" with three bonds to carbon is trimethylarsine, and "As" alone AsH3. | P-14.1.2's standard bonding numbers. |
-| A valence the file sets (V2000's vvv, V3000's VAL) | Hydrogens counted to it; a carbon of other than four shows its label, CH2. At a metal, its coordination and dative bonds count toward it, as the file's own valence counts them: cisplatin written with Pt VAL=4 - two bonds to Cl, two coordination bonds from NH3 - has no H on its Pt (until 2026-11-13 they counted as nothing there, and the Pt was given two H nobody wrote: PtH2, and [Pt(NH3)4]2+ PtH4). | |
+| A valence the file sets (V2000's vvv, V3000's VAL) | Hydrogens counted to it; a carbon of other than four shows its label, CH2. At a metal, its coordination and dative bonds count toward it, as the file's own valence counts them: cisplatin written with Pt VAL=4 - two bonds to Cl, two coordination bonds from NH3 - has no H on its Pt (until 2026-11-13 they counted as nothing there, and the Pt was given two H nobody wrote: PtH2, and [Pt(NH3)4]2+ PtH4). At the atom that lends the pair they count nothing: a carbene's CH(OMe), written VAL=2, has its H. | |
 | A query hydrogen count | Kept, and written back; not drawn. | |
 
 ### What is said about atoms, bonds and structures
@@ -249,7 +249,8 @@ What is put together from them is read by rule, not listed:
   any label is. Every bond to such a label is the atom's;
 - an atom written with its H, if it has any, and then the groups it
   carries, each one Meno names - its own, the user's, or one behind O, S
-  or NH - its other bonds the drawing's, as a ring's atom has two: SiHCOOH
+  or NH - its other bonds the drawing's, as a ring's atom has two, or one
+  double bond (CH3CH=CHPh: the H written is kept): SiHCOOH
   (or SiH(COOH)) an Si with an H and a carboxy group, SiMeOMe an Si with a
   methyl and a methoxy, CHCO2Me a CH with a methoxycarbonyl, NCO2Me an N
   with one (the maintainer, 2026-10-18: a ring's SiHCOOH was read as
@@ -259,7 +260,19 @@ What is put together from them is read by rule, not listed:
   valence but two bonds: an Si's or a C's two, an N's or a P's one; BH2Ph
   and CH2CO2Me are read as they were, whole. It is read the same on a
   chain's atom, comes after every other reading - what reads otherwise is
-  read so - and is no part of a formula: BPh4 is still an anion;
+  read so - and is no part of a formula: BPh4 is still an anion. (On an
+  atom that has bonds it comes before a whole molecule's: below, *A label
+  on its bonds*.) A group that begins with a prefix is one here too: NiPr
+  is N and iPr, PtBu P and tBu, BiPr B and iPr, for an atom written with a
+  group has one group and a metal with one alkyl on it is written by
+  nobody - NiMe, PtPh and PtMe2 stay the metals', and NiPr2 is N(iPr)2. An
+  O or an S right after a P or an As is its =O or =S in brackets, P(O)Ph,
+  before a group in brackets, PO(Me), and in no brackets before an N or an
+  O, PONMe2, POOMe; and so is an O between a P and an aryl, POPh. Before an
+  alkyl it is the ester's, POMe, POEt, POBn, PSMe, as it has been read all
+  along, the alkyl named or written out, POCH3; and so it is in PSPh and
+  AsOPh, and before a name written with its O, a protecting group's or an
+  acyl's: POTBS, POAc;
 - an O or an S with an alkali metal on it - ONa, OK, SLi - an ion pair, as
   NaOMe's sodium is bound;
 - a substituted aryl group (`src/lib/chem/substitutedAryl.ts`): positions,
@@ -288,14 +301,68 @@ What is put together from them is read by rule, not listed:
   may be (C(O)NMe2, C(O)OMe, C(O)NiPr2), a group alone in them as it is
   unbracketed (N(iPr)2), a group with a hyphen in its own name too
   (N(t-Bu)2, N(i-Pr)2: a hyphen between a letter and the rest of a name
-  is no charge). O's with H's written after them are an acid's:
+  is no charge). SiPr and SiBu that end the label, or what parentheses
+  hold, are an S and iPr or iBu, as SiPr alone is: COSiPr is a
+  thioester; SiPr3 is the silicon's. O's with H's written after them are
+  an acid's:
   each H on an O of its own, the rest =O (CO2H, SO3H, SO2H S(=O)OH, PO3H2
   P(=O)(OH)2), never on the atom they hang on (the maintainer,
   2026-10-17). D is deuterium wherever an H could stand, an atom of its
   own written as hydrogen of mass 2 (CD3, OD, ND2, OCD3; a file gives it
-  `M  ISO`). CO and CH2 are none, nor anything with a charge; Cp is
-  in none. A reagent this reads as the same molecule leaves the
+  `M  ISO`). O to O and S to S are bonded only where the label says so:
+  written out, OO is a peroxide's and SS a disulfide's (OOH, OOtBu, SSMe;
+  an S=S only in brackets, S(S)Me), and a count of them is one only behind
+  a carbon that takes no more of them otherwise (CO3H, a peracid; CH2O2H).
+  A label that begins with a count of them - O2Me, O3H, S2Me - is none,
+  but for the group a label turned round letter by letter names, its O's
+  before the atom they are on: O2SPh is SO2Ph, the sulfone, O3SMe and
+  OO2SMe OSO2Me, the sulfonate, O2NO the nitrate, O2PPh2 OP(O)Ph2. (OSPh,
+  with one O, is what it says, O bonded, a sulfenate; the sulfoxide is
+  SOPh.) Two O written one after the other on an S are its =O and the
+  chain's next atom, as on a C: SOOMe is S(=O)OMe, COOMe C(=O)OMe. An =O
+  is read so on C, N, P, As, S and Se, on no Si, Sn or B; an S or an Se
+  takes it right after itself (SO2Me, no SMeO2), and has more bonds than
+  two only for it, or all to halogens (SF5). CO and CH2 are
+  none, nor anything with a charge; Cp is in none. A reagent this reads as the same molecule leaves the
   dictionary: (COCl)2, oxalyl chloride, is read so now.
+
+**A label on its bonds** (`src/lib/chem/labelOnBonds.ts`). The rules above
+say what letters stand for alone. On an atom that has bonds the label is
+the part of the structure that is bonded there, and the bonds it takes
+are the bonds drawn. It is written to a file so, and read so in every
+place (*Copy as SMILES*, the formula, *Expand abbreviation*, 3D):
+
+| Label | Alone | On its bonds |
+|---|---|---|
+| A group: OMe, CO2H, CHO, NBoc | the group, an H where its bond would be | the group, its H's as they are written |
+| An atom with what it carries: CHOH, CHOMe, CHNH2, CHF, C(OH)Me, CMe2, CF2, SiMe2, NOH, CO, SO, SO2 | words, its two bonds not drawn: CHOH is no formaldehyde, which is HCHO | the atom and what hangs on it, between two bonds or on a double one |
+| A P or an As with an O or an S after it: PO2H, POOH, PO2Me, POPh, POCl, PONH2, PS2H, AsO2H | a formula, or words | its =O or =S, and an OH, an SH or the group on it: P(=O)OH, P(=O)OMe, P(=O)Ph, P(=O)Cl |
+| A salt of a group's acid: CO2Na, COONa, SO3K, PO3Na2 | a metal's formula (CO2Na, PO3Na2), or words | the group's anion, its metals beside it as ions |
+| 9-BBN | the reagent | on a carbon, the group, its B in the place of its H |
+| A whole molecule: MeOH, THF, NH3, PPh3, BF3 | the molecule | on a metal, by an arrow, or between boron and a donor: the molecule, all its H kept, bound by its one donor atom; on a double bond PPh3, PH3 and SMe2 are an ylide's; elsewhere words |
+| CO on one bond to a metal | - | carbon monoxide |
+
+A charge set at a label is on the atom bonded there, and changes the bonds
+it takes as it does an element's: NMe3, PPh3 and py with a + take one,
+SMe2 one, NMe2 two or a double one, BF3 with a - one. On a metal the label
+is what it is there without the charge, no H gained or lost: H3N+-Pt2- is
+written with a plain bond, and the - of Cp is on one of its carbons. The
+- of an acid's group written without its H - CO2, SO3, PO3H, PO3 with two
+- is on its O. A group with a charge of its own (NO2) takes no other.
+
+What does not fit is not written as something else. A label with fewer
+bonds than it takes (CHOH at an end), a molecule on a carbon, and a
+molecule with more than one donor on a metal (DMSO, DMF) are words: a star
+in the file, with the label as its alias. A label with more bonds than it
+takes is written as drawn, its H's kept, and is marked on the page.
+A label of one element and its H (NH, CH2, OH) is that element, its H's
+from its bonds. A group the dictionary reads that takes two bonds and has
+one (NMe, NBoc, CHPh at an end) is written as it is read, and marked on the
+page.
+
+No row of O's or S's is read that the chemist did not write as one: OOH,
+OOtBu and SSMe are, and CHO2H, CHO3H, BO2H, PO3H and PO2Cl between two
+bonds are words, never a peroxide.
 
 **Ligands and complexes** (`src/lib/chem/ligands.ts`). The ligands of
 transition-metal chemistry are known by their labels, each the molecule it
@@ -461,8 +528,10 @@ Read by rule, besides, as whole molecules:
   one of these readers would read as two O bonded, where the label does
   not write them together (OO, or O2 as a peroxo ligand in brackets), is
   not read: MoO2NO3 is no compound, and read across it would be three
-  O-O-N=O. A peroxide or a peracid from the tables (H2O2, mCPBA, TBHP) is
-  never such a reading. An oxo formula that would take its metal past its
+  O-O-N=O. Nor is a metal of oxo groups with an O2 or O3 and then an S, an
+  Se or a P in no brackets: MoO2SPh is as well the dioxido's thiolate as
+  the sulfinate's, and MoO2(O2SPh)2 says which. A peroxide or a peracid
+  from the tables (H2O2, mCPBA, TBHP) is never such a reading. An oxo formula that would take its metal past its
   highest oxidation state, two for each oxo and one for each other group
   by a single bond (Ti, Zr, Hf +4; V, Nb, Ta +5; Cr, Mo, W +6; Mn, Tc, Re
   +7; Ru, Os +8: MoO3Cl2 would be Mo +8), is not read either. CrO5 is a

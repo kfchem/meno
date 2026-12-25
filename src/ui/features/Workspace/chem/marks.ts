@@ -9,6 +9,8 @@
  * maintainer's ruling of 2026-10-21, reversing that of 2026-10-10, which
  * kept them out of every picture.
  */
+import { labelOnBonds, standingBeside } from "../../../../lib/chem/abbreviationPlace";
+import { misfit, shortOfBonds } from "../../../../lib/chem/labelOnBonds";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { overBondedDrawn, writtenElements } from "../../../../lib/chem/molWriter";
 import { ELEMENTS } from "../../../../lib/chem/elements";
@@ -39,9 +41,11 @@ export const MARKS_APART = 0.6;
  * An atom's valence past what it takes: its valence and, where known, the
  * most it takes; and, on a label written out (MeCN, OMe), the element of
  * the group's atom that carries the label's bonds (`as`: MeCN's N), which
- * is what was checked.
+ * is what was checked. `takes`, on a label whose S or P has a valence that is
+ * none of its own - SPh between two bonds - those it has. `short`, on a
+ * label that has fewer bonds than it takes - CHPh at an end -: both.
  */
-export type ValenceProblem = { valence: number; most?: number; as?: string };
+export type ValenceProblem = { valence: number; most?: number; as?: string; takes?: readonly number[]; short?: { takes: number; has: number } };
 
 export type ChemMarks = {
   /** Atoms with more bonds than they can have, by id. */
@@ -66,11 +70,26 @@ export const NO_MARKS: ChemMarks = {
  * written of the drawing has it (lib/chem/molWriter `overBondedDrawn`:
  * each label as the atoms it stands for, a halide bridging two metals or a
  * donor on a metal not marked, a pair lent counted at the atom it is lent
- * to). No plugin is asked: the ring comes with the drawing.
+ * to). No plugin is asked: the ring comes with the drawing. Asked for the
+ * page's rings (`short`), a label with fewer bonds than it takes beside
+ * them (lib/chem/labelOnBonds `shortOfBonds`): no fault of a structure that
+ * a file, a calculation or a conversation stops at.
  */
-export function marksOf(model: Model): ChemMarks {
+export function marksOf(model: Model, { short: shortToo = false }: { short?: boolean } = {}): ChemMarks {
   const marks: ChemMarks = { valence: new Map(), centres: new Map(), doubleBonds: new Map() };
   const over = overBondedDrawn(model);
+  // (a label's S or P with a valence it does not have - SPh, PPh2 between two bonds -, which an atom drawn is given an H for)
+  const beside = standingBeside(model);
+  for (const a of model.atoms) {
+    if (a.abbrev || isElementSymbol(a.el) || over.has(a.id)) continue;
+    const ways = beside(a.id);
+    const read = labelOnBonds(a, ways);
+    const odd = misfit(read, ways);
+    if (odd) marks.valence.set(a.id, { valence: odd.valence, takes: odd.takes, as: odd.el });
+    // (one bond too few, where no electron of it is unpaired: a radical's is its bond)
+    const short = !shortToo || a.radical ? null : shortOfBonds(a, read, ways);
+    if (short) marks.valence.set(a.id, { valence: short.has, short });
+  }
   if (!over.size) return marks;
   // (each label's element as written out - the group's atom in its place: made once, and only where a label has too many bonds)
   let written: Map<number, string> | undefined;
@@ -122,9 +141,16 @@ export function shownMarks(
 
 const NAMES = new Map(ELEMENTS.map((e) => [e.symbol, e.name]));
 
+const BONDS = ["none", "one", "two", "three", "four"];
+
+/** Numbers one of which it is: 3 or 5; 2, 4 or 6. */
+const listed = (n: readonly number[]) => `${n.slice(0, -1).join(", ")} or ${n[n.length - 1]}`;
+
 /** What is wrong with an atom's valence, in words: named by its element - a label's by that of its atom that carries its bonds (`as`). */
 export function valenceMessage(el: string, p: ValenceProblem): string {
   const name = NAMES.get(p.as ?? el) ?? el;
+  if (p.short) return `${el} takes ${BONDS[p.short.takes]} bonds, and has ${BONDS[p.short.has]}.`;
+  if (p.takes) return `${el} does not fit its bonds: a valence of ${p.valence}, where ${name} takes ${listed(p.takes)}.`;
   return p.most != null
     ? `Too many bonds: a valence of ${p.valence}, where ${name} takes at most ${p.most}.`
     : `Too many bonds: a valence of ${p.valence} is more than ${name} takes.`;

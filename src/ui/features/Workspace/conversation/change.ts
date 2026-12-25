@@ -32,12 +32,15 @@ import { pdfRoom, spreadSheets } from "../../../../lib/pdf/layout";
 import { ARROW_LENGTH_BONDS, arrowEnds } from "../../../../lib/chem/reactionScheme";
 import { isMarkdown } from "../../../../lib/text/markdown";
 import { readRef, refText } from "../../../../lib/chem/reference";
-import { readsAsNothing, labelRefused } from "../../../../lib/chem/abbreviations";
+import { labelRefused } from "../../../../lib/chem/abbreviations";
+import { hydrogensKept } from "../../../../lib/chem/labelOnBonds";
+import { twoWays } from "../../../../lib/chem/labelTurned";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { bondKindOf, bondKindPatchOn, patchChangesNothing, type BondKindName } from "../utils/bondKinds";
 import { labelTextOf, readLabel } from "../utils/labelTyping";
 import { degrees, narrowEnd } from "../chem/drawing";
 import { updateBond as bondUpdated } from "../document";
+import { keptAsWords } from "../chem/keptAsWords";
 import { marksOf, valenceMessage } from "../chem/marks";
 import { chargeSaid, DRAWN_SAID, asSentence } from "./said";
 import { NO_SUCH, structureRead } from "./tools";
@@ -509,9 +512,25 @@ export function planSet(page: WorkspaceDocument, scope: Scope, args: Record<stri
     if (what === "label") {
       const label = (args.label as string).normalize("NFKC").trim();
       if (!label) return no("No label is given", `Give ${name}'s, as the person types one`, `{"command": "set", "id": "${name}", "label": "OH"}`);
+      // (a label that is two compounds, each as usual - Ph2PO, (EtO)2PO -: the one meant is asked for)
+      const both = twoWays(label);
+      if (both) return { ok: false, why: `${label} may be ${both[0]} or ${both[1]}: write the one meant` };
       // (a label that would be kept as words - letters Meno reads as nothing, a formula it refuses: never written by a tool, the atom's chemistry lost)
-      if (readLabel(label, isElementSymbol).kind === "text" && (readsAsNothing(label) || labelRefused(label)))
+      const bonded = page.model.bonds.some((b) => b.a === atom.id || b.b === atom.id);
+      const written = readLabel(label, isElementSymbol).kind === "text" || hydrogensKept(label, bonded) ? { ...page.model, atoms: page.model.atoms.map((a) => (a.id === atom.id ? { id: a.id, x: a.x, y: a.y, r: a.r, el: label } : a)) } : null;
+      const words = written && keptAsWords(written, atom.id);
+      if (words === "compound") return { ok: false, why: `${label} is a compound, not a group: ${atomSaid(atom)} has bonds, and a label on it is what is bonded there` };
+      if (words && typeof words === "object") return { ok: false, why: `${label} takes two bonds, and ${atomSaid(atom)} has one: add the atom after it first, then set the label` };
+      if (words === "+" || words === "-") {
+        const charged = `${label}${words}`;
+        const how = readLabel(charged, isElementSymbol).kind === "element" ? `set the label ${charged}` : "a group's label is given no charge here, so add its atoms and set the charge on the one bonded";
+        return { ok: false, why: `${label} takes this bond only as ${charged}: ${how}` };
+      }
+      if (words || (readLabel(label, isElementSymbol).kind === "text" && labelRefused(label)))
         return { ok: false, why: `Meno reads ${JSON.stringify(label)} as neither an element nor a group it knows: a label is written as the person types one, as OH, NH2, OMe or N+` };
+      // (a group with more bonds than it has room for - NHBoc or OMe in a chain -, as a bond's order is judged below)
+      const over = written && marksOf(written).valence.get(atom.id);
+      if (over && (marksOf(page.model).valence.get(atom.id)?.valence ?? -1) < over.valence) return { ok: false, why: `${asSentence(atomSaid(atom))} was not labelled ${label}: it would read "${valenceMessage(label, over)}"` };
       return { ok: true, plan: { what, atom, label } };
     }
     if (isGroup(atom)) return { ok: false, why: `${drawnAt(atom)} is a group: its H's and charge are written in its label. Write the label anew: {"command": "set", "id": "${name}", "label": "..."}` };

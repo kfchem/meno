@@ -25,6 +25,7 @@
  */
 import { abbreviationOf, abbreviationStructure, bondedAbbreviationOf, bondedAbbreviationStructure, smilesGroup, structureProblem } from "../../../../lib/chem/abbreviations";
 import { aromaticRefusal, kekuleOrders } from "../../../../lib/chem/kekulize";
+import { readOnBonds } from "../../../../lib/chem/labelOnBonds";
 import type { GroupStructure } from "../../../../lib/chem/ligands";
 import { structureFormula } from "../../../../lib/chem/ligands";
 import { readSmiles, type Smiles } from "../../../../lib/chem/smiles";
@@ -147,14 +148,17 @@ function asGroup(typed: string): Resolved {
     return { readings: [{ typed, as: "element", el: read.el, ...(read.charge ? { charge: read.charge } : {}), ...(read.isotope ? { isotope: read.isotope } : {}), formula }] };
   }
   // (an R group is bonded: a label read otherwise bonded - NCS, isothiocyanato - is read so)
-  const group = read.kind === "charge" ? null : (bondedAbbreviationStructure(label) ?? abbreviationStructure(label));
+  const known = read.kind === "charge" ? null : (bondedAbbreviationStructure(label) ?? abbreviationStructure(label));
+  // (one that reads alone as a whole molecule or as nothing, and is a group on a bond - CO2Na, SO3K: lib/chem/labelOnBonds)
+  const onBond = read.kind === "charge" || known?.attach.length ? null : readOnBonds(label, [{ order: 1, to: { el: "C" } }]);
+  const group = onBond?.takes === 1 ? onBond.s : known;
   if (!group) return no(`"${text}" is not a group, an element or a SMILES with "*"`);
   if (!group.attach.length) return no(`${label} is a whole molecule, not a group: it is attached by none of its atoms`);
   if (group.attach.length > 1) return no(`${label} is attached by ${group.attach.length} atoms: an R group is attached by one`);
   if (group.lends?.[0]) return no(`${label} is a ligand, bound by a pair it lends: an R group is bonded by one single bond`);
   if (group.haptic?.length) return no(`${label} is bound through a pi system: an R group is bonded by one single bond`);
   // (named as the dictionary names it bonded - NCS, isothiocyanato; one put together by rule, SO2Ph, by its label alone)
-  const entry = bondedAbbreviationOf(label) ?? abbreviationOf(label);
+  const entry = group === known ? (bondedAbbreviationOf(label) ?? abbreviationOf(label)) : undefined;
   const name = entry && !entry.carrying && entry.name !== label ? entry.name : undefined;
   return { readings: [{ typed, as: "label", label, group, formula: groupFormula(group), ...(name ? { name } : {}) }] };
 }

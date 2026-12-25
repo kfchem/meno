@@ -1281,7 +1281,10 @@ describe("labels bonded to each other, as a file has them contracted", () => {
       "/src/ui/features/Workspace/document.ts",
       "/src/utils/importers.ts",
     ]);
-    expect(uses(/\bstandingBeside\(/)).toEqual(drawing);
+    // (and what a label says on its bonds is read from the same)
+    expect(uses(/\bstandingBeside\(/)).toEqual(expect.arrayContaining(drawing));
+    expect(uses(/\bstandingBeside\(/)).toEqual(expect.arrayContaining(uses(/\blabel(?:Read|OnBonds)\(/).filter((f) => !f.endsWith("/labelOutward.ts"))));
+    expect(uses(/\.map\(standingBeside\)/)).toEqual(["/src/ui/features/Workspace/chem/labelOutward.ts"]);
   });
 });
 

@@ -101,7 +101,8 @@ function told(p: ReturnType<typeof picture>): [string, string[]] {
   return toldOf(pictureResult(r, (x, y) => ({ sha256: "a".repeat(64), x, y, bond: r.bond })));
 }
 function toldOf(g: ReturnType<typeof pictureResult>): [string, string[]] {
-  if ("none" in g) return [g.none, []];
+  // (refused, none of it taken: why is what is said)
+  if ("none" in g) return [g.none, [g.none]];
   const said = [...g.model.atoms, ...g.model.bonds].flatMap((x) => (x.unsure as { said: string[] } | undefined)?.said ?? []);
   return [partFormula(g.model), [...said, ...(g.left ? [g.left] : [])]];
 }

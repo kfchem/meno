@@ -5,6 +5,7 @@
  */
 import { NOMINAL_BOND_LENGTH } from "../chem/acs";
 import { abbreviationOf, abbreviationStructure, bondedAbbreviationStructure, reversedLabel } from "../chem/abbreviations";
+import { turnedRound } from "../chem/labelTurned";
 import { ELEMENTS } from "../chem/elements";
 import { AROMATIC_BOND, kekuleOrders } from "../chem/kekulize";
 import { isotopeMass } from "../chem/isotopes";
@@ -80,7 +81,7 @@ export function readDrawnLabel(drawn: string, reads: LabelReader, fromRight = fa
   const split = reversedLabel(drawn) !== drawn && !reads(reversedLabel(drawn));
   const symbols =
     fromRight && (!(named && named.attach.length) || split) && /^(?:[A-Z][a-z]?\d*)+$/.test(drawn) ? drawn.match(/[A-Z][a-z]?\d*/g)!.reverse().join("") : null;
-  const turned = [...new Set([reversedLabel(drawn), ...(symbols ? [symbols] : [])])].filter((t) => t !== drawn);
+  const turned = [...new Set([...turnedRound(drawn), ...(symbols ? [symbols] : [])])].filter((t) => t !== drawn);
   const tries = fromRight ? [...turned, drawn] : [drawn, ...turned];
   // (a charge written last stays last, turned round or not: H3N+ as NH3+)
   const charged = /^(.+?)(\d*[+-]+\d*)$/.exec(drawn);
@@ -165,6 +166,9 @@ function countedAs(el: string, charge: number, radical?: Radical): CountedAtom {
   // (its hydrogens where its SMILES says them, in brackets; else as many as its valence leaves, however it is bonded - =NOAc)
   return { ...own, el: a.el, charge: (a.charge ?? 0) + charge, hs: bonds + (a.hs ?? 0) };
 }
+
+/** What is said of a whole molecule's name with a bond to it, after the name. */
+export const WHOLE_MOLECULE = "is a whole molecule's name, or a group and its number: what is bonded here is not read.";
 
 /** The elements that have no bond in any compound a figure draws. */
 const BONDLESS: ReadonlySet<string> = new Set(["He", "Ne"]);
@@ -453,12 +457,10 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
     //  as NC is typed (the maintainer, 2026-10-11), so the reading is kept and the doubt said)
     const text = label && "as" in label && label.as ? label.as : a.label;
     if (!a.el && label?.read && text === "NC" && !fromRightAt[i]) unsure.push("Read as a nitrile (CN), but NC written here may be an isocyanide, bonded at its N.");
-    // (ONO2 left of its bond, read outward from it, is O-O-N=O; a nitrate ester is written so only on a bond's right - O2NO on its left)
-    if (!a.el && label?.read && text === "ONO2" && fromRightAt[i]) unsure.push("Read as O-O-N=O; a nitrate on this side of its bond is written O2NO, so this may be a nitrate.");
     // (a whole molecule's name with a bond to it, to no metal - an Me and its number 2, read as Me2 - names no group: DMF on a palladium is its ligand)
     const bondedTo = read.bonds.flatMap((b) => (b.dative ? [] : b.a === i ? [b.b] : b.b === i ? [b.a] : []));
     if (!a.el && label?.read && !NAMES.has(els[i]) && abbreviationOf(els[i])?.kind === "reagent" && bondedTo.some((j) => notMetal.has(els[j]) && !takesLentPair(els[j])))
-      unsure.push(`"${text}" is a whole molecule's name, or a group and its number: what is bonded here is not read.`);
+      unsure.push(`"${text}" ${WHOLE_MOLECULE}`);
     const over = tooMany[i];
     if (over) unsure.push(over);
     const written = label && "isotope" in label ? label.isotope : undefined;

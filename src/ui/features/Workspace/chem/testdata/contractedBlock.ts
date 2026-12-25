@@ -217,3 +217,55 @@ export function bondedByNumbers(text: string): string {
   }
   return "";
 }
+
+/** The valences each element takes, lowest first: its hydrogens are what its bonds leave of the first that holds them. */
+const TAKES: Record<string, number[]> = { B: [3], C: [4], Si: [4], N: [3], P: [3, 5], O: [2], S: [2, 4, 6], F: [1], Cl: [1], Br: [1], I: [1] };
+
+/** The elements of a row by their outer electrons: with a charge, an atom takes what the neutral one with as many electrons does (N+ as C, O- as F). */
+const ROWS = [["B", "C", "N", "O", "F"], ["Al", "Si", "P", "S", "Cl"]];
+const takes = (el: string, charge: number): number[] | undefined => {
+  if (!charge) return TAKES[el];
+  const row = ROWS.find((r) => r.includes(el));
+  return row && TAKES[row[row.indexOf(el) - charge]];
+};
+
+/**
+ * The formula a molfile says by its own numbers, in Hill order: each atom's hydrogens the valence the file gives it less its bonds, or, where
+ * it gives none, what the first of its element's valences that holds them leaves (none for a metal's). A coordinate bond (V3000's 9, from
+ * the donor to the metal) is a bond of the metal's and none of the donor's. Of several tables - a salt's ions in a reaction file, each its
+ * own - the formula of them all.
+ */
+export function formulaByNumbers(text: string): string {
+  const count = new Map<string, number>();
+  for (const table of text.split(/^M {2}END\r?$/m)) if (/V2000|BEGIN CTAB/.test(table)) countInto(count, table);
+  const first = count.has("C") ? ["C", "H"] : [];
+  const rest = [...count.keys()].filter((el) => !first.includes(el)).sort();
+  const order = [...first.filter((el) => count.has(el)), ...rest];
+  return order.map((el) => `${el}${count.get(el)! > 1 ? count.get(el) : ""}`).join("");
+}
+
+/** The atoms of one table, its hydrogens among them, added to `count`. */
+function countInto(count: Map<string, number>, text: string): void {
+  const b = numbersOf(text);
+  const lines = text.split(/\r?\n/);
+  const v2 = lines.findIndex((l) => l.includes("V2000"));
+  const given = b.atoms.map((_, i) => {
+    if (v2 >= 0) return Number(lines[v2 + 1 + i].slice(48, 51)) || null;
+    const said = lines.filter((l) => l.startsWith(`M  V30 ${i + 1} ${b.atoms[i].el} `)).map((l) => /\bVAL=(-?\d+)/.exec(l)?.[1])[0];
+    return said ? Number(said) : null;
+  });
+  const charge = new Map<number, number>();
+  for (const l of lines) {
+    if (l.startsWith("M  CHG")) for (const [, i, q] of l.slice(9).matchAll(/(\d+)\s+(-?\d+)/g)) charge.set(Number(i) - 1, Number(q));
+    const v3 = /^M {2}V30 (\d+) [A-Z*]\S* .*\bCHG=(-?\d+)/.exec(l);
+    if (v3) charge.set(Number(v3[1]) - 1, Number(v3[2]));
+  }
+  const add = (el: string, n: number) => n && count.set(el, (count.get(el) ?? 0) + n);
+  b.atoms.forEach((a, i) => {
+    const bonds = b.bonds.reduce((t, x) => t + (x.order === 9 ? (x.b === i ? 1 : 0) : x.a === i || x.b === i ? x.order : 0), 0);
+    add(a.el, 1);
+    // (a valence written 15, or -1, is none at all)
+    const valence = given[i] == null ? (takes(a.el, charge.get(i) ?? 0)?.find((v) => v >= bonds) ?? bonds) : given[i] === 15 || given[i] === -1 ? 0 : given[i]!;
+    add("H", Math.max(0, valence - bonds));
+  });
+}

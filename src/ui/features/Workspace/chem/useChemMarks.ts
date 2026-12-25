@@ -36,7 +36,7 @@ export function useChemMarks(model: Model, active: boolean): ChemMarks | null {
   const counted = useRef(model);
   if (!onlyMoved(counted.current, model)) counted.current = model;
   const bonded = counted.current;
-  const valence = useMemo(() => (wanted ? marksOf(bonded).valence : NO_MARKS.valence), [bonded, wanted]);
+  const valence = useMemo(() => (wanted ? marksOf(bonded, { short: true }).valence : NO_MARKS.valence), [bonded, wanted]);
 
   useEffect(() => {
     if (!cipWanted) return;

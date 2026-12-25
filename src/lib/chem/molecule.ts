@@ -205,10 +205,12 @@ export function bondChem(b: BondChem): BondChem {
  * counts its order, as the file's own valence counts it: cisplatin's Pt is
  * written VAL=4, two bonds to Cl and two to its NH3, and has no H. (Counted
  * as nothing there, the valence it set was left two short, and Pt was given
- * two H nobody wrote.)
+ * two H nobody wrote.) At any other atom it counts nothing, a carbon
+ * among them, as Meno itself writes it: a carbene's CH(OMe) on a metal is
+ * VAL=2, its bond to the O and its H.
  */
 export function setValenceOrder(b: BondChem & { order: number; dative?: boolean }, el?: string): number {
-  if ((b.dative || b.coordination) && el && elementOf(el) && !notMetal.has(el)) return b.order || 1;
+  if (b.dative || b.coordination) return el && elementOf(el) && !notMetal.has(el) ? b.order || 1 : 0;
   return valenceOrder(b, el);
 }
 
@@ -266,4 +268,12 @@ export function chemistry(a: AtomChem): Omit<AtomChem, "el"> {
     ...(a.sgroups?.length ? { sgroups: a.sgroups } : {}),
     ...(a.shown ? { shown: true } : {}),
   };
+}
+
+/**
+ * What is set at a label's atom itself - its charge, an unpaired electron, its mass number -: its group's first atom's, where that has none
+ * of its own. `read`, a label read on its bonds: its charge is in the group read, on the atom it is of (./labelOnBonds).
+ */
+export function setAtLabel(a: AtomChem, read = false): Pick<AtomChem, "charge" | "radical" | "isotope"> {
+  return { ...(a.charge && !read ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}), ...(a.isotope ? { isotope: a.isotope } : {}) };
 }
