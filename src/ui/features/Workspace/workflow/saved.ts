@@ -5,8 +5,8 @@
  * not there with it.
  */
 import type { JobState } from "../../../../lib/jobs";
-import type { DrawnModel, KeptJob, KeptJobEntry, LeftJobEntry, Member, Model, Molecule3D, SeriesCore, SetSized, StepJob, StepRan, StepRunKept, StepRunning, Wire, WireEnd, WireTo, WorkflowSet, WorkflowStep } from "../store/types";
-import { readCarried3D, readDrawn } from "../utils/copyPaste";
+import type { DrawnModel, ExitKept, KeptJob, KeptJobEntry, LeftJobEntry, Member, Model, Molecule3D, PictureKept, RunKeptResults, SeriesCore, SetSized, StepJob, StepRan, StepRunKept, StepRunning, Wire, WireEnd, WireTo, WorkflowSet, WorkflowStep } from "../store/types";
+import { readCarried3D, readDrawn, readPicture } from "../utils/copyPaste";
 import { numberIn, tableIn } from "../../../../lib/table";
 import { chartIn } from "../../../../lib/chart";
 import { diagramIn } from "../../../../lib/energyDiagram";
@@ -122,9 +122,7 @@ function readSet(v: unknown): WorkflowSet | null {
     ...(() => {
       const table = b.table != null ? tableIn(b.table, leftOut) : undefined;
       const number = b.number != null ? numberIn(b.number, leftOut) : undefined;
-      const chart = b.chart == null ? undefined : (b.chart as { kind?: unknown }).kind === "diagram" ? diagramIn(b.chart) : chartIn(b.chart);
-      // (a chart is read whole or not at all - a point or a level unread would leave it drawn short of one: counted)
-      if (b.chart != null && !chart) leftOut("chart");
+      const chart = chartOrDiagramIn(b.chart);
       return { ...(table ? { table } : {}), ...(number ? { number } : {}), ...(chart ? { chart } : {}) };
     })(),
     // (a set of PDFs' compounds: the PDFs it is filled from, and the places its rows were put from - each that is no text left out)
@@ -242,52 +240,100 @@ function drawnModelIn(m: unknown): DrawnModel[] {
   return got?.atoms.length ? [{ atoms: got.atoms, bonds: got.bonds, ...(record ? { record } : {}) }] : [];
 }
 
-/** An earlier run a step keeps, as a file keeps it: what it did, its kind and options then, and what it gave - each molecule read as the page's are, each structure drawn as the page's drawing is. */
+/** Each of a list a file keeps read by `read` - those that do not read counted, with those its file already said had not (`was`): never left out unsaid. */
+function readCounted<T>(list: unknown, was: unknown, read: (v: unknown) => T[]): { all: T[]; unread: number } {
+  const given: unknown[] = Array.isArray(list) ? list : [];
+  const all = given.flatMap(read);
+  return { all, unread: given.length - all.length + (Number.isInteger(was) && (was as number) > 0 ? (was as number) : 0) };
+}
+const unreadSaid = (unread: number) => (unread ? { unread } : {});
+
+/** A picture a run gave, as a file keeps it: read as the page's are; none where it does not read. */
+function pictureIn(v: unknown): PictureKept[] {
+  const p = readPicture({ ...(v as object), id: 1, x: 0, y: 0 });
+  return p ? [(({ id: _id, x: _x, y: _y, ...kept }) => kept)(p)] : [];
+}
+
+/** Molecules in 3D an exit held, as a file keeps them. */
+const exit3D = (holds: Exclude<SetKind, "structures">) => (k: ExitIn): ExitKept => {
+  const { all, unread } = readCounted(k.molecules, k.unread, carriedMolecule);
+  return { holds, molecules: all, ...unreadSaid(unread) };
+};
+type ExitIn = { holds?: unknown; molecules?: unknown; drawn?: unknown; core?: unknown; unread?: unknown; table?: unknown; number?: unknown; chart?: unknown; pictures?: unknown };
+/** How each kind of thing a run's exit held is read from a file: as a set's of its kind is - what does not read left out, and counted. */
+const EXIT_IN: Record<SetHolds, (k: ExitIn) => ExitKept> = {
+  molecules: exit3D("molecules"),
+  conformers: exit3D("conformers"),
+  structures: (k) => {
+    const { all, unread } = readCounted(k.drawn, k.unread, drawnModelIn);
+    const core = coreIn(k.core);
+    return { holds: "structures", drawn: all, ...(core ? { core } : {}), ...unreadSaid(unread) };
+  },
+  table: (k) => {
+    const table = k.table == null ? undefined : tableIn(k.table, leftOut);
+    return { holds: "table", ...(table ? { table } : {}) };
+  },
+  number: (k) => {
+    const number = k.number == null ? undefined : numberIn(k.number, leftOut);
+    return { holds: "number", ...(number ? { number } : {}) };
+  },
+  chart: (k) => {
+    const chart = chartOrDiagramIn(k.chart);
+    return { holds: "chart", ...(chart ? { chart } : {}) };
+  },
+  pictures: (k) => {
+    const { all, unread } = readCounted(k.pictures, k.unread, pictureIn);
+    return { holds: "pictures", pictures: all, ...unreadSaid(unread) };
+  },
+};
+
+/** A chart or an energy diagram as a file keeps it: read whole or not at all - a point or a level unread would leave it drawn short of one - and counted, where there is one that does not read. */
+function chartOrDiagramIn(v: unknown): WorkflowSet["chart"] {
+  if (v == null) return undefined;
+  const chart = (v as { kind?: unknown }).kind === "diagram" ? diagramIn(v) : chartIn(v);
+  if (!chart) leftOut("chart");
+  return chart;
+}
+
+/** An earlier run a step keeps, as a file keeps it: what it did, its kind and options then, and what each of its exits gave (runGave) - each molecule read as the page's are, each structure drawn as the page's drawing is. */
 function readKept(v: unknown): StepRunKept | null {
   const ran = readRan(v);
-  const r = v as { kind?: unknown; options?: unknown; results?: { molecules?: unknown; rest?: unknown; holds?: unknown; unread?: unknown; restUnread?: unknown; drawn?: { made?: unknown; rest?: unknown } } } | null;
+  const r = v as { kind?: unknown; options?: unknown; results?: { molecules?: unknown; rest?: unknown; holds?: unknown; unread?: unknown; restUnread?: unknown; drawn?: { made?: unknown; rest?: unknown; core?: unknown }; more?: unknown } } | null;
   if (!ran || !KINDS.some((k) => k.kind === r?.kind)) return null;
+  const kind = r!.kind as StepKind;
   const options = optionsIn(r?.options);
-  const res = r?.results;
-  // (each exit's molecules read as the page's are - those that do not read counted, with those its file already said had not: never left out unsaid)
-  const read = (list: unknown, was: unknown) => {
-    const given: unknown[] = Array.isArray(list) ? list : [];
-    const molecules = given.flatMap(carriedMolecule);
-    return { molecules, unread: given.length - molecules.length + (Number.isInteger(was) && (was as number) > 0 ? (was as number) : 0) };
-  };
-  const { molecules, unread } = read(res?.molecules, res?.unread);
-  const rest = read(res?.rest, res?.restUnread);
+  const results = resultsIn(r?.results);
+  return { ...ran, kind, ...(Object.keys(options).length ? { options } : {}), ...(results ? { results } : {}) };
+}
+
+/** What a run kept gave, as a file keeps it (store/types `RunKeptResults`): none, where nothing it says reads. */
+function resultsIn(res: { molecules?: unknown; rest?: unknown; holds?: unknown; unread?: unknown; restUnread?: unknown; drawn?: { made?: unknown; rest?: unknown; core?: unknown }; more?: unknown } | null | undefined): RunKeptResults | undefined {
+  const more = Object.fromEntries(
+    Object.entries(res?.more && typeof res.more === "object" ? (res.more as Record<string, unknown>) : {}).flatMap(([exit, k]) => {
+      const holds = (k as ExitIn | null)?.holds;
+      if (isName(exit) && typeof holds === "string" && Object.prototype.hasOwnProperty.call(EXIT_IN, holds)) return [[exit, EXIT_IN[holds as SetHolds](k as ExitIn)]];
+      leftOut("result");
+      return [];
+    }),
+  );
+  const besides = Object.keys(more).length ? { more } : {};
   const holds = SETS.includes(res?.holds as SetKind) ? (res!.holds as SetKind) : undefined;
   if (holds === "structures") {
-    // (each structure read as the page's drawing is - those that do not read counted, as molecules are)
-    const drawn = (list: unknown, was: unknown) => {
-      const given: unknown[] = Array.isArray(list) ? list : [];
-      const models = given.flatMap(drawnModelIn);
-      return { models, unread: given.length - models.length + (Number.isInteger(was) && (was as number) > 0 ? (was as number) : 0) };
-    };
-    const made = drawn(res?.drawn?.made, res?.unread);
-    const core = coreIn((res?.drawn as { core?: unknown } | undefined)?.core);
-    const aside = drawn(res?.drawn?.rest, res?.restUnread);
-    return {
-      ...ran,
-      kind: r!.kind as StepKind,
-      ...(Object.keys(options).length ? { options } : {}),
-      ...(made.models.length || made.unread || aside.models.length || aside.unread
-        ? { results: { molecules: [], rest: [], holds, drawn: { made: made.models, rest: aside.models, ...(core ? { core } : {}) }, ...(made.unread ? { unread: made.unread } : {}), ...(aside.unread ? { restUnread: aside.unread } : {}) } }
-        : {}),
-    };
+    const made = readCounted(res?.drawn?.made, res?.unread, drawnModelIn);
+    const rest = readCounted(res?.drawn?.rest, res?.restUnread, drawnModelIn);
+    const core = coreIn(res?.drawn?.core);
+    if (made.all.length || made.unread || rest.all.length || rest.unread)
+      return { molecules: [], rest: [], holds, drawn: { made: made.all, rest: rest.all, ...(core ? { core } : {}) }, ...unreadSaid(made.unread), ...(rest.unread ? { restUnread: rest.unread } : {}), ...besides };
+  } else if (holds) {
+    const made = readCounted(res?.molecules, res?.unread, carriedMolecule);
+    const rest = readCounted(res?.rest, res?.restUnread, carriedMolecule);
+    // (structures drawn it could not make in 3D, set aside as they came - Conformers' - read as the page's drawing is)
+    const drawn = readCounted(res?.drawn?.rest, 0, drawnModelIn);
+    const restUnread = rest.unread + drawn.unread;
+    if (made.all.length || made.unread || rest.all.length || restUnread || drawn.all.length)
+      return { molecules: made.all, rest: rest.all, holds, ...(drawn.all.length ? { drawn: { made: [], rest: drawn.all } } : {}), ...unreadSaid(made.unread), ...(restUnread ? { restUnread } : {}), ...besides };
   }
-  // (structures drawn it could not make in 3D, set aside as they came - Conformers' - read as the page's drawing is)
-  const drawnRest = Array.isArray(res?.drawn?.rest) ? (res!.drawn!.rest as unknown[]).flatMap(drawnModelIn) : [];
-  const restUnread = rest.unread + (Array.isArray(res?.drawn?.rest) ? (res!.drawn!.rest as unknown[]).length - drawnRest.length : 0);
-  return {
-    ...ran,
-    kind: r!.kind as StepKind,
-    ...(Object.keys(options).length ? { options } : {}),
-    ...(holds && (molecules.length || unread || rest.molecules.length || restUnread || drawnRest.length)
-      ? { results: { molecules, rest: rest.molecules, holds, ...(drawnRest.length ? { drawn: { made: [], rest: drawnRest } } : {}), ...(unread ? { unread } : {}), ...(restUnread ? { restUnread } : {}) } }
-      : {}),
-  };
+  return Object.keys(more).length ? { molecules: [], rest: [], ...(holds ? { holds } : {}), ...besides } : undefined;
 }
 
 /** Jobs adopted, by id, with when: ids as Meno gives them, times as numbers. */

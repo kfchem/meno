@@ -12,6 +12,11 @@ export const PX = PAGE_PX;
 /** drei's Html, drawing a pixel as `PX` world units (it draws one as distanceFactor / 400). */
 export const HTML_DISTANCE = PX * 400;
 
+/** The most a row of what a result set holds spans before the next row begins - of a few; of many molecules, as wide as workflow/run `rowMost` makes it. */
+export const ROW_MOST = 12 * NOMINAL_BOND_LENGTH;
+/** The least a result set's inside is wide: its name and count read whole. */
+export const LEAST_W = 120 * PX;
+
 /**
  * Where a set or a step lies on the workflow's layer of HTML, its top left
  * at (x, y) on the page - and, `above`, over the parts drawn after it: a

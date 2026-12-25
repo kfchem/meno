@@ -15,6 +15,7 @@ import {
   type IsomersMade,
   type StereoLeft,
 } from "../../../../lib/chem/stereoOpen";
+import { askedAs, isAsAsked, namedBack } from "../../../../lib/chem/askedAs";
 import { sentOf } from "../../../../lib/chem/perception/stereo/configuration";
 import { identityKey, type IdentityInput } from "../../../../lib/chem/identity";
 import { isMetal } from "../../../../lib/layout/perceive";
@@ -112,7 +113,9 @@ function readBack(open: OpenStereo): { atoms: number[]; bonds: number[] } {
  * their own passed by - each with its configuration of the elements the drawing
  * leaves open (and of every centre and double bond, where it has groups: the
  * plugin's toolkit turns each AND or OR group whole, as it reads them in the
- * block).
+ * block). Asked by blocks that say nothing else of what is given
+ * (lib/chem/askedAs), and held to it: none is given where one came back
+ * with another configuration of it (`another`).
  */
 export async function stereoisomersOf(chem: StereoAsked, molblocks: readonly string[], open: OpenStereo, asked: IsomersAsked, ms?: number): Promise<IsomersMade & { said?: string[] }> {
   // (no group: Meno's stereoisomers, each made whole by the plugin - chem/menoIsomers. A structure Meno does not count - a cage left
@@ -124,10 +127,11 @@ export async function stereoisomersOf(chem: StereoAsked, molblocks: readonly str
     if (!("notCounted" in byMeno)) return { ...byMeno.made, ...(byMeno.said.length ? { said: byMeno.said } : {}) };
     notCounted = [byMeno.notCounted];
   }
+  const blocks = askedAs(molblocks, open.configured, open.perceived.doubles);
   const made = await chem.request(
     "stereoisomers",
     {
-      molblocks: [...molblocks],
+      molblocks: blocks,
       open: readBack(open),
       configured: sentOf(open.configured),
       // (the axes the drawing states, the only ones held as each is tried in 3D - chem/menoIsomers `axesSent`)
@@ -141,9 +145,16 @@ export async function stereoisomersOf(chem: StereoAsked, molblocks: readonly str
     },
     ms,
   );
+  if (!("isomers" in made)) return made;
+  // (a group's centres are turned with it, given or not)
+  const turned = new Set(open.configured.groups.flatMap((g) => g.centres));
+  const given = { centres: open.configured.centres.filter((c) => !turned.has(c.atom)), doubles: open.configured.doubles };
+  const another = made.isomers.filter((i) => !isAsAsked(i.configured, given, { atoms: [], bonds: [] })).length;
+  if (another) return { another, of: made.isomers.length };
+  const isomers = made.isomers.map((i) => (i.molblock != null ? { ...i, molblock: namedBack(i.molblock, blocks, molblocks) } : i));
   // (each configuration once: the plugin's toolkit may enumerate what Meno's rules leave out, an aziridine's N - but isomers differing where
   //  a configuration does not tell stay, and so do the halves of a group: their centres are in the configuration read back)
-  return "isomers" in made ? { ...made, isomers: distinctIsomers(made.isomers, open.drawn), ...(notCounted.length ? { said: notCounted } : {}) } : made;
+  return { ...made, isomers: distinctIsomers(isomers, open.drawn), ...(notCounted.length ? { said: notCounted } : {}) };
 }
 
 /**

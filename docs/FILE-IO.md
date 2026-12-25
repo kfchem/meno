@@ -57,7 +57,7 @@ built* below.
 | MOL (V2000/V3000) | `readSDfile` (`lib/chem/ctfile.ts`) via `parseSDF`, main thread | Save, Copy (`molWriter.ts`) | 3D when it says so or spreads in depth; written with no coordinates - every atom at one point - laid out as the file is read (`laidOutWhereUnplaced`); a chair from the Projections tool (docs/EDITOR-2D.md) is written as a flat drawing, wedges for what its depth says, a z of 0 throughout, the .meno keeping it as drawn |
 | SDF | the same | Save (drawing as one record, each molecule in 3D as one) each record with no coordinates laid out, the same; of a record in 3D, three data items are read - `Energy (Eh)`, `Charge`, `Multiplicity` (*An SD file*, below) - and its title line, where it is not empty, is its molecule's name, else the file's name |
 | RXN (V2000/V3000) | `readRxnfile` via `buildEditorModelFromRXN` | Save, Copy a molecule with no coordinates laid out, the same, before the scheme is |
-| XYZ, many frames | `xyzFrames` (`utils/structureParsers.ts`) via `readStructures`; bonds from covalent radii (their single-bond radii together and a fifth over - a tenth before 2026-10-22, which left out every peroxide's O-O - or 0.15 Å over where that is more, as for H2; none between atoms within 0.1 Å), the first frame's (frame by frame where drawn) | Export: molecules in 3D only (`writeXyz`, `lib/chem/xyzWriter.ts`; *XYZ written*, below); it holds elements and positions only, so the Export card says, with counts, the charges, radicals, isotopes and bonds not written (`xyzLeavesOut`, 2026-10-22) | each frame's energy from its comment line, where it gives one - Meno's own `E = <n> Eh`, with no plugin, and the patterns of the plugins added (`utils/xyzEnergies.ts`; *XYZ written*, below); each frame's name, its comment line less Meno's own energy (`xyzFrameName`); an element in any case or as its atomic number; a frame cut short or with a place that does not read as a number (not Fortran's D, "nan", "Infinity" or hexadecimal) left out, with its energy, and the molecule says how many (`wholeXyzFrames`); blank lines between frames, and a line that is ">" alone (as in ORCA's .allxyz), passed over; a line after the frames that is no count of atoms (a separator, text at the end) ends the reading, and what follows is said as a frame left out (2026-10-14); a file a plugin knows as an optimisation's steps (`xyzSteps`: by its name - xtb's `xtbopt.log`, ORCA's `*_trj.xyz` - or, renamed, by its frames' comment lines) gives no entry, "No frame is an entry (convergence not stated in this file)" (docs/WORKFLOWS.md); none whole, the file refused, saying why of its first frame ("w.xyz could not be read: its first frame ends before its atoms do (it says 3, and gives 2).", "w.xyz could not be read: line 4 gives C a place that is not a number: …"); atoms in one place said too |
+| XYZ, many frames | `xyzFrames` (`utils/structureParsers.ts`) via `readStructures`; bonds from covalent radii (their single-bond radii together and a fifth over - a tenth before 2026-10-22, which left out every peroxide's O-O - or 0.15 Å over where that is more, as for H2; none between atoms within 0.1 Å; a metal's to what binds it: *Bonds by distance*, below), the first frame's (frame by frame where drawn) | Export: molecules in 3D only (`writeXyz`, `lib/chem/xyzWriter.ts`; *XYZ written*, below); it holds elements and positions only, so the Export card says, with counts, the charges, radicals, isotopes and bonds not written (`xyzLeavesOut`, 2026-10-22) | each frame's energy from its comment line, where it gives one - Meno's own `E = <n> Eh`, with no plugin, and the patterns of the plugins added (`utils/xyzEnergies.ts`; *XYZ written*, below); each frame's name, its comment line less Meno's own energy (`xyzFrameName`); an element in any case or as its atomic number; a frame cut short or with a place that does not read as a number (not Fortran's D, "nan", "Infinity" or hexadecimal) left out, with its energy, and the molecule says how many (`wholeXyzFrames`); blank lines between frames, and a line that is ">" alone (as in ORCA's .allxyz), passed over; a line after the frames that is no count of atoms (a separator, text at the end) ends the reading, and what follows is said as a frame left out (2026-10-14); a file a plugin knows as an optimisation's steps (`xyzSteps`: by its name - xtb's `xtbopt.log`, ORCA's `*_trj.xyz` - or, renamed, by its frames' comment lines) gives no entry, "No frame is an entry (convergence not stated in this file)" (docs/WORKFLOWS.md); none whole, the file refused, saying why of its first frame ("w.xyz could not be read: its first frame ends before its atoms do (it says 3, and gives 2).", "w.xyz could not be read: line 4 gives C a place that is not a number: …"); atoms in one place said too |
 | SMILES | Meno's own `lib/chem/smiles.ts`, every SMILES: typed, pasted, a step's, a name service's, an abbreviation's | Copy as SMILES (Meno's own `lib/chem/smiles.ts`, the text the structures table writes: `chem/drawnSmiles.ts`) | |
 | `.meno` | `readWorkspace` (`workspace.ts`) | Save | version 6: in a cage drawn in perspective, a stereocentre on a ring that looks flat shown by a wedge or hashes, not by the drawing alone (docs/EDITOR-2D.md, *Drawn in perspective*). Version 5 gave each drawn atom its kind of number shown (`numberShown`: `order`, `map` or `locant`; docs/WORKSPACE.md, *Atom numbers*), the number itself written again as it opens; a map's numbers plain numbers. An orbital, on an atom or a bond or by itself, is one of the page's relations, of the kind `orbital` (docs/EDITOR-2D.md, *Orbital lobes*), written since version 6 too: a Meno that reads up to version 5 refuses the file and says that a newer one saved it, so none opens it without its orbitals and saves it so. Version 4 said a conversation's calls and answers by its seven tools (CONVERSATIONS.md, *Saved with the workspace*). Version 3 held electron-pushing arrows as relations (docs/REFERENCES.md) and kept the page's counter of ids (`nextId`). Version 2 added each set's members - a structure by its atoms' ids, a molecule in 3D or a picture by its place in its list - and a result set kept out of the file by its count and collection hash (`notKept`). Version 1, whose sets kept no members, is read once: each set holds what lies inside its frame as it opens. Files of versions 1 to 5 are converted as they open (*Files saved by earlier builds*). A file of a version does not open in a Meno before it |
 | Meno record | `readRecord` (`utils/copyPaste.ts`) | Copy, Office | in the clipboard's own flavour, an EMF comment, a PNG text chunk, OLE streams; version 4: its electron-pushing arrows held as relations, its atoms' numbers of their kinds, its cages' centres marked as a workspace's - a record of versions 1 to 3, made by an earlier build, converted as it is read (*Files saved by earlier builds*) |
@@ -152,6 +152,42 @@ specification writes it, except at these places, each by one rule:
     short; refusing such a ring is Meno's own choice.
 
 Everything else follows the specification.
+
+### Bonds by distance
+
+A file that gives atoms and no bonds - an XYZ file, a calculation's output,
+most of a PDB entry - is given them by how near its atoms stand
+(`bondedPairs`, `utils/structureParsers.ts`): within the sum of their
+single-bond radii and a fifth over. A metal's radius is large, and so is its
+reach: 2.95 Å from calcium to a carbon, where the carbon of a carboxylate
+that holds it by both oxygens stands at 2.8. So a metal is bonded, of the
+atoms within its reach, to those that can bind it where they stand
+(`lib/chem/metalBonds.ts`, which names its sources):
+
+| Bonded to the metal | Not bonded to it |
+| --- | --- |
+| O, N, S, P, a halide, by a lone pair of their own | the N of a nitrate, the P of a phosphate, the S of a sulfate, the Cl of a perchlorate, the Si of a silylamide, behind the atom that binds |
+| a carbon of a carbonyl, an alkyl, an aryl, a carbene, bridging or not | the carbon of a carboxylate, a carbonate, an amide or an amidinate held by its O or N, and an alcohol's or a ketone's held by its O |
+| every carbon of a ring or a C=C bound by its face, a pyrrolyl's N with its carbons | a carbon with four bonds of its own, as across a metallacyclobutane |
+| the C and the O together of an eta-2 acyl, ketone or CO2, both at a bond's length | |
+| a hydride, bridging or not; the hydrogens of B-H-M, Si-H-M and H2 side on | the boron of a borohydride whose hydrogens it reaches; a hydrogen on C, N, O or another nonmetal, a water's and an amine's |
+
+- **An agostic C-H is drawn with no bond to the metal**, neither from its
+  hydrogen nor from its carbon: the C-H is a bond still, and the metal has the
+  alkyl's near carbon.
+- Metal to metal is by distance alone. So is which donors are near enough: the
+  waters round a sodium, a potassium or a calcium are bonded as they were.
+- A bond the file states, by a PDB file's CONECT record or a molfile's bond
+  block, is kept whatever it joins.
+- Where a file leaves its hydrogens out, a carbon's bonds are counted without
+  them. An agostic ethyl's far carbon then cannot be told from an ethene's,
+  and is bonded if it is in reach.
+
+Every reader of bonds by distance asks the same: a file as it opens, a
+trajectory frame by frame, *Compare bonding*, and whether a calculation left
+a compound the one it was given. Only whether two geometries are the same
+conformer goes by distance alone (`pairsInReach`), being asked how the atoms
+stand and not what is bonded.
 
 ### Coordinates in a text
 
@@ -1595,7 +1631,8 @@ work.meno (zip)
 - **Save takes every file a workspace keeps from where it is, never
   through the page.** The outputs its molecules were read from, its texts,
   its PDFs and its pictures are listed by the page, by their SHA-256, with
-  the workspace's JSON; Meno then adds each to the file being written from
+  the workspace's JSON - the pictures a step's earlier runs gave with those
+  on the page, each once; Meno then adds each to the file being written from
   wherever it finds it whole (`src-tauri/src/keptjobs.rs`,
   `kept_files_where`): the file saved over as it is now - whoever wrote
   it - the workspace file the canvas was last saved to, or opened from, a
@@ -1698,7 +1735,11 @@ work.meno (zip)
     among what the table says was not read; a table with no column that
     reads, whole. A number a set holds that is no finite number in a unit
     Meno knows; a field of what worked a value out, or where, that does
-    not read.
+    not read. Within a step's earlier run, a chart, a table or a number
+    it gave, as a set's are, and what an exit gave of no kind Meno knows (a
+    result of an earlier run): the run stays, with what of it reads. Its
+    molecules, structures and pictures that do not read are counted on the
+    run's own row of the step's card.
   - **Marks of which frames failed, or are no minimum, fail closed.** A
     molecule's marks of failure or of imaginary frequencies that do not
     read - not one for each frame, or one that is neither a mark nor
@@ -2545,7 +2586,8 @@ As step 7 was built - decided with the maintainer on 2026-10-06:
   - where an atom is given in more than one place, its residue's first
     alternate location;
   - bonds from CONECT records, and - for pairs CONECT does not speak for
-    both atoms of - from distances, as an XYZ file's: a standard
+    both atoms of - from distances, as an XYZ file's (*Bonds by
+    distance*): a standard
     residue's own bonds are in the Chemical Component Dictionary, not in
     the file. A serial number two atoms carry names neither, and a CONECT
     record that names one is not taken: the format numbers a model's atoms

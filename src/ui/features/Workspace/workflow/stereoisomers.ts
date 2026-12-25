@@ -30,7 +30,8 @@ export const STEREO_OPTIONS: readonly Option[] = [
  * its SMILES - or, the option says so, set aside. An allene's axis left
  * open is always set aside (no stereoisomer of it is given), and so is one
  * with more stereoisomers than `most`, whole: never some of them. One not
- * looked at within its time is set aside alone. A C=N whose E/Z is none of
+ * looked at within its time is set aside alone; one of whose stereoisomers
+ * some come back as another, set aside whole (`another`). A C=N whose E/Z is none of
  * its own is never enumerated, and said so on what it gives.
  */
 export async function stereoisomersAnswer(chem: ChemClient, molblocks: readonly string[], options: OptionValues, program: string): Promise<DrawnAnswer> {
@@ -66,6 +67,7 @@ export async function stereoisomersAnswer(chem: ChemClient, molblocks: readonly 
   const made = await stereoisomersOf(chem, molblocks, open, { most, whole: true, withinMs: within * 1000, drawings: !aside }, within * 1000 + 2 * 60_000);
   if ("tooMany" in made) return { aside: `more than the ${most} stereoisomers made of one (up to ${made.tooMany.bound})`, kind: "too many" };
   if ("tooLong" in made) return { aside: `took more than ${within} s to examine`, kind: "too long" };
+  if ("another" in made) return { aside: `${made.another} of its ${made.of} stereoisomers came back as another one, or still open`, kind: "another stereoisomer" };
   counted = made.said ?? [];
   const sorted = [...made.isomers].sort((p, q) => (p.smiles < q.smiles ? -1 : p.smiles > q.smiles ? 1 : 0));
   // (of a structure with groups: its halves, in Meno's order - each that is left open by SMILES, within it the half as drawn first -

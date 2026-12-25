@@ -7,7 +7,7 @@ import { readWorkspace, workspaceText } from "../utils/workspace";
 import { drawnOf, exportedDrawn, structureFileText } from "../fileActions";
 import { drawnOf as drawnRead } from "../utils/io";
 import { readStructures } from "../../../../lib/io/structures";
-import { drawnStructureBox, framesChipRoom, keptAgainstBox, tiedCaptionOf, tiedOpened, writtenPlace } from "../utils/tiedCaptions";
+import { drawnStructureBox, framesChipRoom, keptAgainstBox, tiedCaptionOf, tiedGone, tiedOpened, writtenPlace } from "../utils/tiedCaptions";
 import { CHIP } from "../pageGl/chips";
 import { FRAMES_CHIP_GAP } from "../utils/molecule3d";
 import { PAGE_PX } from "../utils/pageScale";
@@ -21,6 +21,19 @@ import { DURATION, easeOut } from "../../../theme/motion";
 
 const GLIDE = DURATION.move * 1000;
 import type { Molecule3D } from "./types";
+
+describe("words that belong to a structure of which nothing is left", () => {
+  const atom = (id: number) => ({ id, x: id, y: 0, r: 0.9, el: "C" });
+  const page = (of: number) => ({ model: { atoms: [atom(1), atom(2), atom(3)], bonds: [{ id: 9, a: 1, b: 2, order: 1 as const }] }, captions: [{ id: 5, x: 0, y: 0, text: "7", of: { atom: of } }] });
+  const left = (...ids: number[]) => ({ atoms: ids.map(atom), bonds: [] });
+  it("are those of a structure all of whose atoms go, and not of one with an atom left", () => {
+    expect(tiedGone(page(1) as never, left(3)).map((c) => c.id)).toEqual([5]);
+    expect(tiedGone(page(1) as never, left(2, 3))).toEqual([]);
+  });
+  it("are not words tied to an atom the page did not have: another structure deleted leaves them", () => {
+    expect(tiedGone(page(40) as never, left(3))).toEqual([]);
+  });
+});
 
 function editor() {
   const doc = createWorkspaceDocument();

@@ -796,6 +796,16 @@ describe("a molecule's bonds frame by frame", () => {
     expect(bondsAt(m, 0)[0].order).toBe(2);
   });
 
+  it("are a metal's to what binds it in every frame: a calcium passing from both O of a carboxylate to one, never its carbon", () => {
+    const acetate = [2.226, 1.093, 0, 2.226, -1.093, 0, 2.832, 0, 0, 4.352, 0, 0];
+    const at = (y: number) => [0, y, 0, ...acetate];
+    const [first, ...frames] = [at(0), at(0.6), at(0.75)];
+    const atoms = ["Ca", "O", "O", "C", "C"].map((el, i) => ({ el, x: first[3 * i], y: first[3 * i + 1], z: first[3 * i + 2] }));
+    const m = { atoms, bonds: bondsByDistance(atoms), frames, bondsFrom: "distance" as const };
+    const ofCalcium = (f: number) => bondsAt(m, f).filter((b) => b.a1 === 0).map((b) => b.a2);
+    expect([0, 1, 2].map(ofCalcium)).toEqual([[1, 2], [1, 2], [1]]);
+  });
+
   it("are its bonds, in every frame, where its file gave them", () => {
     expect(frameBondsOf(h2)).toBeNull();
     expect(bondsAt(h2, 1)).toBe(h2.bonds);

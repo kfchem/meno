@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from ".";
 import { addMolecule3d, createWorkspaceDocument } from "../document";
+import { questionNow } from "../workflow/deleteAsked";
 import { setMolecules } from "../workflow/entries";
 import { PASS, RAN_OUT, TIMES_ROUND } from "../workflow/repeatRun";
 import { offeredSteps } from "../workflow/offered";
@@ -77,6 +78,45 @@ describe("a Repeat run pass by pass", () => {
     ]);
   });
 
+  it("run again, keeps the run before with what each of its exits held, This pass as it was before the passes - all of it back where that run is shown", async () => {
+    const { st, r, f, exit } = page({ repeat: "times", times: 2 });
+    const names = ["out", "reached"].map((id) => exit(r, id));
+    const held = () => names.map((id) => setMolecules(st(), st().sets.find((b) => b.id === id)!).map((m) => m.properties?.[0]));
+    await st().runStep(r);
+    const was = held();
+    expect(was.map((x) => x.length)).toEqual([2, 2]);
+    // (the Filter inside run by hand with a condition it cannot read, then mended: a Repeat takes a step inside that failed as one to run)
+    st().updateStep(f, { options: { conditions: "this is no condition (((" } });
+    await st().runStep(f);
+    st().updateStep(f, { options: { conditions: "pass < 3" } });
+    st().updateStep(r, { options: { repeat: "until", most: 10 } });
+    await st().runStep(r);
+    const now = held();
+    const step = () => st().steps.find((s) => s.id === r)!;
+    expect(step().ran!.said).toBe("3 passes \u00b7 2 done");
+    expect([was, now].map((x) => x.map((exit) => exit.map((p) => p?.[PASS]?.value)))).toEqual([[[2, 2], [2, 2]], [[3, 3], [3, 3]]]);
+    expect(step().runs!.map((x) => x.said)).toEqual(["2 passes \u00b7 0 done \u00b7 2 still going round, out by Out"]);
+    st().showRun(r, 0);
+    expect(held()).toEqual(was);
+    st().showRun(r, 0);
+    expect(held()).toEqual(now);
+  });
+
+  it("run again and failing on its way, keeps the run before with This pass as that run left it", async () => {
+    const { st, r, f, exit } = page({ repeat: "times", times: 2 });
+    const passes = () => ["out", "reached"].map((id) => setMolecules(st(), st().sets.find((b) => b.id === exit(r, id))!).map((m) => props(m, PASS)));
+    await st().runStep(r);
+    expect(passes()).toEqual([[2, 2], [2, 2]]);
+    // (the Filter inside cannot read its condition: it fails in the first pass, This pass holding what came into that one)
+    st().updateStep(f, { options: { conditions: "this is no condition (((" } });
+    await st().runStep(f);
+    await st().runStep(r);
+    expect(st().steps.find((s) => s.id === r)!.ran).toMatchObject({ ok: false, said: expect.stringMatching(/^Filter failed in pass 1: /) });
+    expect(passes()).toEqual([[1, 1], [2, 2]]);
+    st().showRun(r, 0);
+    expect(passes()).toEqual([[2, 2], [2, 2]]);
+  });
+
   it("reads as run, not changed, once it has run: what its passes fill on Again and Done is not what it ran on (found in the GUI check)", async () => {
     const { st, r } = page({ repeat: "until", most: 10 });
     await st().runStep(r);
@@ -128,6 +168,62 @@ describe("a Repeat run pass by pass", () => {
     expect(seen.some((x) => x.startsWith("3"))).toBe(false);
     // (never read as run well: a run after it down the chain would go on from a Repeat stopped short)
     expect(st().steps.find((s) => s.id === r)!.ran).toMatchObject({ ok: false, stopped: true, said: expect.stringMatching(/^Stopped after 2 passes/) });
+  });
+
+  /** What `act` does in the second pass, between two runs of the Filter, and what is left once the run has ended; with the passes seen. */
+  const inSecondPass = async (act: (p: ReturnType<typeof page>) => void) => {
+    const p = page({ repeat: "times", times: 4 });
+    const seen: number[] = [];
+    const off = p.store.subscribe((now) => {
+      const at = now.repeatPasses[p.r]?.pass;
+      if (at == null || at === seen[seen.length - 1]) return;
+      seen.push(at);
+      if (at === 2) act(p);
+    });
+    await p.st().runStep(p.r);
+    off();
+    return { ...p, seen };
+  };
+
+  it("while it goes round, the step it holds and it are asked about before a Delete, and a cut leaves them: they run", async () => {
+    const asked: unknown[] = [];
+    const { st, r, f, seen } = await inSecondPass(({ st, r, f }) => {
+      expect(st().steps.map((s) => !!s.running)).toEqual([false, false]);
+      for (const steps of [[f], [r], [r, f]]) {
+        st().selectFlow({ sets: [], steps });
+        st().deleteSelection();
+        asked.push(st().askDelete?.steps, questionNow(st())?.message);
+        st().letDelete(false);
+        st().deleteDrawn({ atoms: [], bonds: [], flow: { sets: [], wires: [], steps: st().steps.filter((s) => steps.includes(s.id)) } });
+      }
+    });
+    expect(asked).toEqual([[f], "The Repeat that holds it is going round.", [r], "The Repeat's passes stop.", [r, f], "The Repeat's passes stop."]);
+    expect([st().steps.map((s) => s.id), seen]).toEqual([[r, f], [1, 2, 3]]);
+    // (its passes done: deleted unasked, as any step)
+    st().deleteSelection();
+    expect([st().askDelete, st().steps]).toEqual([null, []]);
+  });
+
+  it("deleted while it goes round, on the person's yes, makes no pass after it, and the step it held is not run again: as it was after the last pass", async () => {
+    let ran: unknown;
+    const { st, f, seen } = await inSecondPass(({ st, r, f }) => {
+      ran = st().steps.find((s) => s.id === f)!.ran;
+      st().removeStep(r);
+      expect(st().steps.map((s) => s.id)).toEqual([r, f]);
+      st().letDelete(true, questionNow(st())!);
+    });
+    expect([st().steps.map((s) => s.id), seen, st().repeatPasses]).toEqual([[f], [1, 2], {}]);
+    expect(ran).toMatchObject({ ok: true });
+    expect(st().steps[0].ran).toEqual(ran);
+  });
+
+  it("the step it holds, deleted from its own menu while it goes round, is asked about too", async () => {
+    const { st, r } = await inSecondPass(({ st, f, r }) => {
+      st().removeStep(f);
+      expect([st().steps.map((s) => s.id), questionNow(st())?.message]).toEqual([[r, f], "The Repeat that holds it is going round."]);
+      st().letDelete(true, questionNow(st())!);
+    });
+    expect(st().steps.map((s) => s.id)).toEqual([r]);
   });
 
   it("with its cap reached until none goes again: the cap's passes, the rest out by Out, marked", async () => {

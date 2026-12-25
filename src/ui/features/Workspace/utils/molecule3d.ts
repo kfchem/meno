@@ -538,9 +538,10 @@ export function frameBondsOf(m: Pick<Molecule3D, "atoms" | "bonds" | "frames" | 
   const bonds: ParsedBond[] = [];
   // (a bond its first frame has keeps the order found for it: utils/completeness)
   const ordered = new Map(m.bonds.map((b) => [keyOf(b.a1, b.a2), b.order]));
-  const radii = bondRadii(m.atoms.map((a) => a.el));
+  const els = m.atoms.map((a) => a.el);
+  const radii = bondRadii(els);
   const each = xyzs.map((xyz) => {
-    const pairs = bondedPairs(xyz, radii);
+    const pairs = bondedPairs(xyz, els, radii);
     const ks: number[] = [];
     for (let j = 0; j < pairs.length; j += 2) {
       const key = keyOf(pairs[j], pairs[j + 1]);

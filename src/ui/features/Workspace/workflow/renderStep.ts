@@ -10,9 +10,8 @@ import type { Carried3D, Molecule3D, PictureItem, Turn3D, WorkflowStep } from ".
 import { setMembers, type SetEntry } from "./entries";
 import { resultOf } from "./flow";
 import { ONE_EXIT } from "./kinds";
-import { BETWEEN, SET_PAD, SET_TOP } from "./look";
+import { BETWEEN, LEAST_W, ROW_MOST, SET_PAD, SET_TOP } from "./look";
 import { addSet, holdMembers, markMade, resizeSet } from "./model";
-import { LEAST_W, ROW_MOST } from "./run";
 import { placeAgain, placeFor, roomMadeFor } from "./place";
 
 /**

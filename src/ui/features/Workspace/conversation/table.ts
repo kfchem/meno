@@ -567,7 +567,7 @@ export const TABLE: readonly Entry[] = [
       "a workflow's steps, sets and wires (wire:14, as read gives a step's or a set's) - a wire taken away is the set unwired from the step.",
       "As the person's Delete key: a carbon left with no bond goes too; an arrow between atoms or an electron arrow whose end goes, goes with it; a structure's words and number go with it, or stay with what is left of it, on another of its atoms;",
       "a reaction arrow deleted leaves its words standing; a step's wires go with it, and the sets of its exits that hold nothing; a set's wires go with it, what it holds staying. A deleted name is never given again.",
-      "A step that is running, or a set that holds its molecules itself, is deleted only by the person.",
+      "A step that is running or has a run the person keeps, or a set that holds its molecules itself, is deleted only by the person.",
       "Refused, nothing changed, where any of that lies outside the frame: words tied to it there, an arrow to an atom there, a wire from a set there.",
       'The answer lists what went beyond what was named ("alsoDeleted", "removed"), words now on another atom ("retied"), what is left of each structure by its name now ("left"), a set that holds nothing now, with the steps that take it ("emptied"), and what reads otherwise.',
     ].join(" "),

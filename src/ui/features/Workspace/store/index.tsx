@@ -20,10 +20,10 @@ import type { Caption, Cycle, EditorState, Growing3D, Relation, PdfItem, Picture
 import type { StructureMap } from "../chem/structureMaps";
 import { createModelSlice } from "./slices/modelSlice";
 import { createSelectionSlice } from "./slices/selectionSlice";
-import { oneSelection } from "./oneSelection";
+import { oneSelection, type SelectionHeld } from "./oneSelection";
 import { superposedAsOne } from "./superposedAsOne";
 import { markOfKey } from "../utils/markPlaces";
-import { selectionFollowed } from "../utils/selection";
+import { drawingHeld, selectionFollowed } from "../utils/selection";
 import { createHoverSlice } from "./slices/hoverSlice";
 import { createInteractionSlice, ended as noStroke, noMoveDrag } from "./slices/interactionSlice";
 import { createUiSlice } from "./slices/uiSlice";
@@ -135,6 +135,47 @@ function picturesHeld(sel: Set<number>, pictures: readonly { id: number }[]): Se
   if (!sel.size) return sel;
   const ids = new Set(pictures.map((p) => p.id));
   return [...sel].every((id) => ids.has(id)) ? sel : new Set([...sel].filter((id) => ids.has(id)));
+}
+
+/** What is selected, kind by kind, kept to what is still on the page; the atoms and bonds, and the molecules in 3D, are kept apart. */
+function selectedHeld(prev: SelectionHeld, now: ReturnType<typeof mirrorOf>) {
+  return {
+    selFlow: flowHeld(prev.selFlow, now.sets, now.steps, now.wires),
+    // (the arrows on the atoms and the marks selected, kept to those still there)
+    selPushes: picturesHeld(prev.selPushes, now.relations),
+    selMarks: marksHeld(prev.selMarks, now.model),
+    selPictures: picturesHeld(prev.selPictures, now.pictures),
+    selPdfs: picturesHeld(prev.selPdfs, now.pdfs),
+    // (a page selected kept while its PDF lies spread with it - gathered, made an icon or taken away, let go)
+    selPdfPage: pdfPageHeld(prev.selPdfPage, now.pdfs),
+    selCaptions: picturesHeld(prev.selCaptions, now.captions ?? []),
+    selSlides: picturesHeld(prev.selSlides, now.slides),
+    selShapes: picturesHeld(prev.selShapes, now.shapes),
+    selCycles: picturesHeld(prev.selCycles, now.cycles),
+    // (conversations selected kept to those still on the page with a card: one made of the whole page has none)
+    selConversations: picturesHeld(prev.selConversations, now.conversations.filter(selectable)),
+    selArrows: picturesHeld(prev.selArrows, now.arrows),
+    selPluses: picturesHeld(prev.selPluses, now.pluses ?? []),
+    selInks: picturesHeld(prev.selInks, now.inks),
+    // (sheets selected kept to those still on the page)
+    selTexts: picturesHeld(prev.selTexts, (now.texts ?? []).filter((t) => t.at)),
+  };
+}
+
+/** `held`, of the PDF `held.id`: null once that PDF is gone. */
+const ofPdfThere = <T extends { id: number }>(held: T | null, pdfs: readonly { id: number }[]): T | null => (held && pdfs.some((p) => p.id === held.id) ? held : null);
+
+/** What is asked about before it is deleted, kept to what is still on the page: gone, it is asked about no more, and what comes by its id is another thing. */
+function askHeld(ask: EditorState["askDelete"], now: ReturnType<typeof mirrorOf>): EditorState["askDelete"] {
+  if (!ask) return null;
+  const { sets, steps } = flowHeld({ sets: new Set(ask.sets), steps: new Set(ask.steps) }, now.sets, now.steps, now.wires);
+  if (!sets.size && !steps.size) return null;
+  const was = ask.selected;
+  return {
+    sets: [...sets],
+    steps: [...steps],
+    ...(was ? { selected: { ...was, ...selectedHeld(was, now), sel: drawingHeld(was.sel, now.model), sel3d: picturesHeld(was.sel3d, now.molecules3d ?? []) } } : {}),
+  };
 }
 const NO_CAPTIONS: Caption[] = [];
 const NO_RELATIONS: readonly Relation[] = [];
@@ -271,40 +312,29 @@ export function connectStoreToDocument(
             (prev.moveDrag.bond != null && !mirrored.model.bonds.some((b) => b.id === prev.moveDrag.bond!.id)))
             ? noMoveDrag
             : prev.moveDrag,
-        selFlow: flowHeld(prev.selFlow, mirrored.sets, mirrored.steps, mirrored.wires),
-        // (the arrows on the atoms and the marks selected, kept to those still there)
-        selPushes: picturesHeld(prev.selPushes, mirrored.relations),
-        selMarks: marksHeld(prev.selMarks, mirrored.model),
+        ...selectedHeld(prev, mirrored),
+        // (words or a box selected in a PDF, and what was picked in it: gone with the PDF, whichever way it goes - an undo brings the PDF back with nothing selected in it)
+        pdfSel: ofPdfThere(prev.pdfSel, mirrored.pdfs),
+        pdfBox: ofPdfThere(prev.pdfBox, mirrored.pdfs),
+        pdfStructures: ofPdfThere(prev.pdfStructures, mirrored.pdfs),
+        // (what is asked about before it is deleted: of that, what is still there - and none of a file opened in its place)
+        askDelete: change === "reset" ? null : askHeld(prev.askDelete, mirrored),
         // (a step's options card, or a set chosen, an undo took away: shut - a redo
         // brought the card back, and a step pasted into the id it freed opened with it)
         openStep: prev.openStep != null && !mirrored.steps.some((x) => x.id === prev.openStep) ? null : prev.openStep,
         chosenSet: prev.chosenSet != null && !mirrored.sets.some((x) => x.id === prev.chosenSet) ? null : prev.chosenSet,
         // (Quick Add opened by a wire from a set or a step an undo took away: shut, its calculations being for nothing)
         quickAdd: prev.quickAdd?.wire && !wireEndThere(prev.quickAdd.wire, mirrored.sets) ? null : prev.quickAdd,
-        selPictures: picturesHeld(prev.selPictures, mirrored.pictures),
-        selPdfs: picturesHeld(prev.selPdfs, mirrored.pdfs),
-        // (a page selected kept while its PDF lies spread with it - gathered, made an icon or taken away, let go)
-        selPdfPage: pdfPageHeld(prev.selPdfPage, mirrored.pdfs),
-        selCaptions: picturesHeld(prev.selCaptions, mirrored.captions ?? []),
-        selSlides: picturesHeld(prev.selSlides, mirrored.slides),
-        selShapes: picturesHeld(prev.selShapes, mirrored.shapes),
-        selCycles: picturesHeld(prev.selCycles, mirrored.cycles),
         hoveredCycle: prev.hoveredCycle != null && !mirrored.cycles.some((c) => c.id === prev.hoveredCycle) ? null : prev.hoveredCycle,
-        // (conversations selected kept to those still on the page with a card: one made of the whole page has none)
-        selConversations: picturesHeld(prev.selConversations, mirrored.conversations.filter(selectable)),
         hoveredConversation: prev.hoveredConversation != null && !mirrored.conversations.some((c) => c.id === prev.hoveredConversation) ? null : prev.hoveredConversation,
         conversationShown: prev.conversationShown != null && !mirrored.conversations.some((c) => c.id === prev.conversationShown) ? null : prev.conversationShown,
-        selArrows: picturesHeld(prev.selArrows, mirrored.arrows),
-        selPluses: picturesHeld(prev.selPluses, mirrored.pluses ?? []),
-        selInks: picturesHeld(prev.selInks, mirrored.inks),
         hoveredInk: prev.hoveredInk != null && !mirrored.inks.some((k) => k.id === prev.hoveredInk) ? null : prev.hoveredInk,
         copied3d: copiedHeld(prev.copied3d, mirrored.molecules3d, doc.history()),
         hoveredShape: prev.hoveredShape != null && !mirrored.shapes.some((s) => s.id === prev.hoveredShape) ? null : prev.hoveredShape,
         hoveredSlide: prev.hoveredSlide != null && !mirrored.slides.some((s) => s.id === prev.hoveredSlide) ? null : prev.hoveredSlide,
         // (a talk given from slides an undo took away: ended; from fewer, at the last there is)
         presenting: !prev.presenting || !talkSlides ? null : prev.presenting.at < talkSlides ? prev.presenting : { at: talkSlides - 1 },
-        // (sheets selected kept to those still on the page - and the one under the pointer, if it still is)
-        selTexts: picturesHeld(prev.selTexts, (mirrored.texts ?? []).filter((t) => t.at)),
+        // (the sheet under the pointer, if it still is on the page)
         hoveredText: prev.hoveredText != null && !(mirrored.texts ?? []).some((t) => t.id === prev.hoveredText && t.at) ? null : prev.hoveredText,
       };
       if (turns) {
@@ -485,8 +515,7 @@ export function createEditorStore(
     wireRefused: null,
     workflowMenu: null,
     chipOver: null,
-    askDeleteStep: null,
-    askDeleteSet: null,
+    askDelete: null,
     askUndo: null,
     hoverPulse: { id: null, nonce: 0, until: 0 },
     atomPulse: { id: null, nonce: 0 },

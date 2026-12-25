@@ -2369,19 +2369,25 @@ V, as everywhere, and the same from the menus.
 
 - What is copied is the selection - its atoms, the H's that go along with
   them (*Selecting*) and every bond among them -
-  or, with nothing at all selected (`selectedOf`), the structure under the
+  or, with nothing at all selected (`anySelected`), the structure under the
   pointer: with a molecule in 3D selected, that molecule alone, wherever
   the pointer is. From a molecule in 3D's own menu, that molecule alone,
   whatever else is selected. A conversation, a wire and a mark are not
-  copied by themselves: with nothing else selected, a copy or a cut takes
-  nothing and says why ("Nothing to cut: a conversation cannot be cut.":
-  clipboardActions `nothingTaken`). With nothing
+  copied by themselves, nor are atoms selected in a molecule in 3D (with
+  the pointer over that molecule, it is taken, whole): with nothing else
+  selected, a copy or a cut takes nothing and says why
+  ("Nothing to cut: a conversation cannot be cut.": clipboardActions
+  `nothingTaken`). Words selected in a PDF are copied as words, and cut by
+  nothing. With nothing
   to copy there, or anywhere else in the app with no text selected, a copy
   leaves the clipboard as it was (on a Mac the Edit menu's Copy would
   otherwise have the webview write an empty item over it).
 - What a cut does not take of what is selected with the rest stays, and is
   said: a conversation, a step that is running, a set that holds its
-  molecules itself. Everything a cut takes is in Meno's own record, with or
+  molecules itself, a wire or a mark selected with nothing it belongs to.
+  Where nothing else is selected, the clipboard stays as it was. What goes
+  of a workflow, and what a step takes along: WORKFLOWS.md, *What a cut and
+  a Delete take*. Everything a cut takes is in Meno's own record, with or
   without a picture beside it - an arrow or a "+" alone too
   (utils/copyPaste `holdsAnything`). Known answers:
   cutTakesSelected.test.tsx.
@@ -2413,8 +2419,10 @@ V, as everywhere, and the same from the menus.
   - Words tied to a structure cut in part, whose rest goes with the part -
     the number of a methanol whose O alone is cut - are not on the clipboard:
     they stay where they stand, as words of their own (deleted, they go with
-    it). A bond cut alone takes the bare carbons at its ends along; where
-    one of them has changed since, the bond stays too.
+    it). A bond cut alone takes the bare carbons at its ends along, and
+    where that is the whole structure - two carbons and their bond - its
+    number and its other words; where one of them has changed since, the bond
+    stays too.
   - A copy begun after it and written first takes its place on the
     clipboard, and what was cut goes. Where that copy is not written, the
     cut leaves everything on the page. A *Copy as SMILES* that is refused
@@ -3469,8 +3477,8 @@ All hover-based, as above.
       which, a chair or Haworth ring of the chemist's kept) or *Flat* (every
       sugar ring flat with wedges, and a chair or Haworth ring of the
       chemist's laid flat, as *Draw flat* lays one; a cage drawn in
-      perspective stays so in both). Listed only where the structures hold
-      a sugar unit.
+      perspective stays so in both: *Perspective* says that). Listed only
+      where the structures hold a sugar unit.
     - *Way round* (between *Labels* and *Chairs*): *Standard* (the key's:
       the way round Meno's rules lay the structure, however it lay), *As
       it lies* (that drawing turned as a whole, by a step of the lattice -
@@ -3494,7 +3502,8 @@ All hover-based, as above.
       by hand, no R or S shown; the structure eases into place as for any
       Clean-up. Listed only where a turn can change something: never for a
       structure that holds a ring system in perspective - a chair, a cage,
-      a ring the chemist drew so - which is never turned. Where the drawing Clean-up
+      a ring the chemist drew so - which is never turned (a flat drawing with
+      a bridge across it, morphine's, is none of these). Where the drawing Clean-up
       makes holds one all the same (a sugar laid out as a chair, *Chairs*
       *Auto*), or the turn would have a ring read as drawn in perspective
       that is not read so where it lies (*Reaction*, below), nothing of
@@ -3527,6 +3536,19 @@ All hover-based, as above.
       (docs/LAYOUT-2D.md, *Fewer H's, or none*). Listed only where a
       structure holds a stereocentre carrying an H of its own, for whole
       structures.
+    - *Perspective* (between *Hydrogens* and *Chairs*): *Auto* (the key's:
+      a cage such as camphor's or cocaine's seen in space, a ring system
+      drawn in perspective by hand kept as it lies) or *Flat* (every ring
+      system of two rings or more laid flat with wedges, Meno's own cages
+      and the chemist's alike; a chair or a Haworth ring on its own is
+      *Chairs*' to say). Every centre is stated by its marks alone. A
+      structure that cannot be drawn so is left as it is, in the words of
+      what is wrong: "This structure cannot be drawn flat: bonds of its
+      rings would cross." (adamantane, cubane), "... parts of it would lie
+      on each other." (tetrodotoxin) or "... a stereocentre or a double
+      bond of it would not read as it is." (docs/LAYOUT-2D.md, *Drawn
+      flat because asked*). Listed only where a structure holds a bridged ring system,
+      for whole structures.
     - *Reaction* (last): *Each on its own* (the key's: each structure
       drawn as the other options draw it, whatever stands across an
       arrow from it) or *Alike across the arrow* (every structure of the

@@ -22,7 +22,7 @@ Meno looks for a program you installed where the system finds programs. Its plug
 
 - A plugin is set up the first time you add it or something needs it, and Meno asks first: *Download xTB?*, say, or *Set up the ORCA interface?* for an interface. *Allow and download* sets it up; *Not now* fetches nothing ([Plugins](plugins#adding)).
 - Where running a step again would take earlier runs out of the workspace, its menu says so with *Run*, before you choose it.
-- Deleting a step that is running asks first (*Delete a step that is running?*): *Delete step* stops its jobs, and their files go with it.
+- Deleting a step that is running asks first (*Delete a step that is running?*): *Delete step* stops its jobs, and their files go with it. Deleting a step with a run you marked *Keep* asks too, and says which runs go with it.
 
 ## Jobs {#jobs}
 

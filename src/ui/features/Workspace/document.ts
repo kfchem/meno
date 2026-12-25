@@ -711,9 +711,15 @@ export function deleteParts(
   atomIds: Iterable<number>,
   bondIds: Iterable<number>,
 ): WorkspaceDocument {
-  const { atoms, bonds } = doc.model;
+  const model = modelWithout(doc.model, atomIds, bondIds);
+  return model === doc.model ? doc : relationsOn({ ...doc, model }, doc);
+}
+
+/** A drawing without the atoms and bonds given, as `deleteParts` takes them out; itself where none of them is in it. */
+export function modelWithout(model: Model, atomIds: Iterable<number>, bondIds: Iterable<number>): Model {
+  const { atoms, bonds } = model;
   // (the H's at a stereocentre deleted say its configuration, and go with it, as an H on a wedge does)
-  const atomsGone = new Set(withTheirHydrogens(doc.model, { atoms: new Set(atomIds), bonds: new Set() }).atoms);
+  const atomsGone = new Set(withTheirHydrogens(model, { atoms: new Set(atomIds), bonds: new Set() }).atoms);
   const bondsGone = new Set(bondIds);
   for (const b of bonds) {
     if (atomsGone.has(b.a) || atomsGone.has(b.b)) bondsGone.add(b.id);
@@ -731,8 +737,7 @@ export function deleteParts(
     }
   }
   const kept = atoms.filter((a) => !atomsGone.has(a.id));
-  if (kept.length === atoms.length && left.length === bonds.length) return doc;
-  return relationsOn({ ...doc, model: { atoms: kept, bonds: left } }, doc);
+  return kept.length === atoms.length && left.length === bonds.length ? model : { atoms: kept, bonds: left };
 }
 
 /**
