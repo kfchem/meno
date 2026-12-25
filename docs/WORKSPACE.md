@@ -3174,20 +3174,19 @@ same way.
   symmetric core lies, the one that lies best, with what is outside it
   nearest what is outside the other's, then the one that moves its atoms
   least, so a ring turns the least it can.
-- **Going over** (`StackSwap2D`, 0.42 s, eased). Where the record let go of
-  and the next share a core, each atom of it goes from where it stood to
-  where it stands in the next, the drawing turned as one the shorter way
-  round and what that leaves of each atom's way taken in a straight line;
-  what either has outside the core rides with it, turned as one with it.
-  The next comes in over the first half while the one let go of stays, and
-  that one fades over the second, so what the two share stays solid all the
-  way, and what differs grows in or fades where it rides. Records sharing
-  too little - or past 300 atoms, or 120 for a core - cross where they
-  stand, never growing or shrinking. Steps through a stack faster than one
-  can follow fade alone. Each record is drawn on a layer of its own in the
-  drawing's style, and the drawing draws the next once it is there. The
-  record shown is kept ready on that layer, out of sight, so its labels are
-  set when it goes.
+- **Going over** (`StackSwap2D`, 0.42 s, eased). Where the record let go of and
+  the next share a core, the one is drawn becoming the other, as a talk draws
+  it (`utils/becoming`; docs/PRESENTING.md, *One thing becoming another*): what
+  the two share is one drawing all the way, each atom of it going from where it
+  stood to where it stands in the next, turned as one the shorter way round;
+  what only the first has goes first, and what only the next has comes last, so
+  no moment shows an atom with more bonds than it has in either. Records
+  sharing too little - or, where what they share does not lie in one place in
+  both, past 300 atoms, or 120 for a core - cross where they stand, never
+  growing or shrinking. Steps through a stack faster than one can follow fade
+  alone. Each record is drawn on a layer of its own in the drawing's style, and
+  the drawing draws the next once it is there. The record shown is kept ready
+  on that layer, out of sight, so its labels are set when it goes.
 - **A grid.** *Lay out as a grid* on a record's menu lays the records out
   round their middle, in rows about as many as its columns, each cell as
   wide as the widest record and as tall as the tallest, two bonds' room

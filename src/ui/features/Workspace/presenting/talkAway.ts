@@ -4,7 +4,7 @@
  * in the middle of a frame, as the page is drawn with one thing and then without it (./TalkPage) - with nothing of React's; the page
  * itself, and what is made of it, hears nothing.
  */
-import { useLayoutEffect, useRef, type RefObject } from "react";
+import { createContext, useContext, useLayoutEffect, useRef, type RefObject } from "react";
 import type * as THREE from "three";
 import { relationAtoms, type Relation } from "../../../../lib/chem/relation";
 import { useEditorStoreIfAny } from "../store";
@@ -86,10 +86,14 @@ export function talkAwayOf(store: { getState: () => EditorState }): TalkAway {
   return away;
 }
 
+/** Set round a drawing that is none of the page's own things - one of them on its way to being another (components/Becoming2D) -: nothing of it is ever away. */
+export const NeverAway = createContext(false);
+
 /** What is not there of the workspace drawn in, where there is one. */
 export function useTalkAway(): TalkAway | null {
   const store = useEditorStoreIfAny();
-  return store && talkAwayOf(store);
+  const never = useContext(NeverAway);
+  return store && !never ? talkAwayOf(store) : null;
 }
 
 /** The molecules not there, as one word: for what is worked out from all of them together. */

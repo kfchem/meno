@@ -73,6 +73,12 @@ export function seenFor(page: StackedPage): (t: Thing) => readonly Thing[] {
   };
 }
 
+/** The one thing seen where a thing is, for what is of one alone - a side of a morph, a small drawing: itself or, out of sight in its stack, the first of what the stack shows. */
+export function oneSeenFor(page: StackedPage): (t: Thing) => Thing {
+  const seen = seenFor(page);
+  return (t) => seen(t)[0] ?? t;
+}
+
 /**
  * A slide's steps as the talk goes through them: a step on one of a stack is on what the stack shows and on all of it that is out of
  * sight, so that nothing of the stack is seen before its step, whichever is shown by then. A morph, which is of one thing into one, is
@@ -81,7 +87,7 @@ export function seenFor(page: StackedPage): (t: Thing) => readonly Thing[] {
 export function stepsOnStacks(page: StackedPage): (steps: readonly SlideStep[]) => readonly SlideStep[] {
   const of = stoodOn(page);
   const seen = seenFor(page);
-  const one = (t: Thing) => seen(t)[0] ?? t;
+  const one = oneSeenFor(page);
   return (steps) =>
     steps.some((s) => thingsNamed(s).some(of))
       ? steps.map((s) => (s.into !== undefined ? { ...s, things: s.things.map(one), into: one(s.into) } : { ...s, things: s.things.flatMap((t) => [...seen(t), ...(of(t)?.hidden ?? [])]) }))

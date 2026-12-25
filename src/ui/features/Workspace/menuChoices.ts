@@ -11,7 +11,7 @@ import { MAGNIFICATIONS, magnificationText } from "./utils/magnified";
 import { faceFor, spacingFor } from "./utils/wordsFont";
 import type { Paper, StepMotion } from "./store/types";
 import { PAPER_CHOICES, paperName, samePaper } from "./presenting/printFrames";
-import { MOTIONS_OFFERED, MOTION_SAID } from "./presenting/slideSteps";
+import { MORPH_INTO, MOTIONS_OFFERED, MOTION_SAID } from "./presenting/slideSteps";
 import type { LineUpWay } from "./utils/lineUp";
 
 // Each set of choices of which one is on, in a right-click menu, as one row (MenuChoice): what the thing has now, and each
@@ -266,9 +266,10 @@ export function slideShapeChoice(slide: { standard: boolean; onShape: () => void
   return { name: "Shape", now: slide.standard ? "4:3" : "16:9", options };
 }
 
-/** A step of its slide made for what is selected (docs/PRESENTING.md, *Steps*): what it does, one of those a talk can do. None is on: each pressed makes one more. */
-export function stepChoice(onStep: (motion: StepMotion) => void): ChoiceSet {
-  return { name: "Add a step", now: "", options: MOTIONS_OFFERED.map((m) => ({ name: MOTION_SAID[m], on: false, pick: () => onStep(m) })) };
+/** A step of its slide made for what is selected (docs/PRESENTING.md, *Steps*): what it does, one of those a talk can do - and, where it can (`onMorph`), becoming something else. None is on: each pressed makes one more. */
+export function stepChoice(onStep: (motion: StepMotion) => void, onMorph?: () => void): ChoiceSet {
+  const options = MOTIONS_OFFERED.map((m) => ({ name: MOTION_SAID[m], on: false, pick: () => onStep(m) }));
+  return { name: "Add a step", now: "", options: [...options, ...(onMorph ? [{ name: MORPH_INTO, on: false, pick: onMorph }] : [])] };
 }
 
 /**

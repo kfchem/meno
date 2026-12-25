@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { bendThrough, endBase, linkOutlines, pointAt, pushMeasures, pushOutlines, type PushShape } from "../../../../lib/chem/pushArrow";
+import { bendThrough, endBase, pointAt, pushMeasures, pushOutlines, type PushShape } from "../../../../lib/chem/pushArrow";
 import { linkMeasures } from "../../../../lib/chem/relationArrow";
 import { ALPHA, COLORS } from "../../../theme/colors";
 import { DURATION, EASE, TAU, eased, follow } from "../../../theme/motion";
@@ -10,11 +10,11 @@ import { ATOM_HOVER_RING_RADIUS_RATIO, ATOM_PICK_RADIUS_RATIO, DOUBLE_CLICK_MS, 
 import { addsToSelection } from "../../../../lib/doc/shortcuts";
 import { useEditor, useEditorStore, type Relation } from "../store";
 import { magnifiedOptions } from "../../../../lib/chem/layoutStructures";
-import { arrowsOf, linkHeads } from "../../../../lib/chem/relation";
+import { arrowsOf } from "../../../../lib/chem/relation";
 import type { Ref } from "../../../../lib/chem/reference";
 import { pageAt } from "../utils/page";
 import { handleTakes } from "../utils/pushHandle";
-import { carriedShapes, endPlaces, laidKey, pushShapes, pushTargetAt } from "../utils/pushes";
+import { carriedShapes, carriedTo, endPlaces, laidKey, pushShapes, pushTargetAt } from "../utils/pushes";
 import { drawnHydrogenEnds, linkMiddle, linkShapes, linkTargetAt, linkWords, type LinkLaidOut } from "../utils/links";
 import { useHydrogensSaid } from "../chem/useHydrogensSaid";
 import PageTip from "./PageTip";
@@ -22,12 +22,12 @@ import { useConversationLit } from "./conversationLit";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { bySize, relationLevels, useRelationsGoing, type RelationLevel } from "./besideDrawing";
 import { useDrawnClock, useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
-import { polyTriangles } from "./polyTriangles";
+import { arrowsGeometry, shapesGeometry } from "./arrowsInk";
 import { pressSelects } from "../utils/pressSelects";
 import { showPushes } from "../utils/pushesShown";
 import { rightDragPush } from "../utils/rightDrag";
 import AwayGroup from "../presenting/AwayGroup";
-import { talkSteps } from "../presenting/talk";
+import { talkMoves } from "../presenting/talk";
 import { relationAway } from "../presenting/talkAway";
 import { SHADE } from "./selectionShade";
 
@@ -46,20 +46,6 @@ const HOLD = 0.16;
 const LIT = 0.18;
 /** How strongly the shade behind a selected arrow shows: as all else selected is shaded (components/selectionShade). */
 const CHOSEN = ALPHA.highlight * SHADE;
-
-/** Outlines and dots as one geometry of triangles. */
-function shapesGeometry(polys: readonly P[][], dots: readonly { c: P; r: number }[] = []): THREE.BufferGeometry {
-  const positions: number[] = [];
-  const add = (pts: readonly P[]) => {
-    if (pts.length < 3) return;
-    for (const i of polyTriangles(pts as P[])) positions.push(pts[i].x, pts[i].y, 0);
-  };
-  polys.forEach(add);
-  for (const d of dots) add(Array.from({ length: 20 }, (_, k) => ({ x: d.c.x + d.r * Math.cos((k * Math.PI) / 10), y: d.c.y + d.r * Math.sin((k * Math.PI) / 10) })));
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  return g;
-}
 
 /**
  * The electron-pushing arrows (docs/EDITOR-2D.md, *Electron-pushing
@@ -90,22 +76,6 @@ function useKept<T>(value: T, key: string): T {
   const kept = useRef({ key, value });
   if (kept.current.key !== key) kept.current = { key, value };
   return kept.current.value;
-}
-
-/**
- * A curve laid for ends at `was` carried to ends at `now` - turned, scaled and moved as the line between them was - so that one settling
- * keeps to its ends as they move.
- */
-function carriedTo(shape: PushShape, was: readonly [P, P], now: readonly [P, P]): PushShape {
-  const a = { x: was[1].x - was[0].x, y: was[1].y - was[0].y };
-  const b = { x: now[1].x - now[0].x, y: now[1].y - now[0].y };
-  const l2 = a.x * a.x + a.y * a.y;
-  if (l2 < 1e-18) return shape;
-  // (the turn and scale that takes a to b, as a complex number b / a)
-  const c = (b.x * a.x + b.y * a.y) / l2;
-  const sn = (b.y * a.x - b.x * a.y) / l2;
-  const pt = (p: P): P => ({ x: (p.x - was[0].x) * c - (p.y - was[0].y) * sn + now[0].x, y: (p.x - was[0].x) * sn + (p.y - was[0].y) * c + now[0].y });
-  return { start: pt(shape.start), c1: pt(shape.c1), c2: pt(shape.c2), end: pt(shape.end), dots: shape.dots.map((d) => ({ ...d, c: pt(d.c) })) };
 }
 
 /** How far apart two curves' control points come, at most. */
@@ -230,8 +200,8 @@ export default function PushArrows2D() {
   // it has come)
   const ink = opts.bondColor ?? "black";
   const linkInk = style.linkArrowColor ?? ink;
-  // (in a talk with steps, one for each arrow: one of them may be there and another not)
-  const apart = useEditor((s) => s.presenting != null && talkSteps(s.slides));
+  // (in a talk whose things come and go, one for each arrow: one of them may be there and another not)
+  const apart = useEditor((s) => s.presenting != null && talkMoves(s.slides));
   const drawn = useMemo(() => {
     const colourOf = (r: Relation) => r.color ?? (r.kind === "link" ? linkInk : ink);
     const meshes = (these: readonly { push: Relation; shape: PushShape }[], opacity: number, kind: string) => {
@@ -247,12 +217,7 @@ export default function PushArrows2D() {
         of: apart ? them[0].push : null,
         color: colourOf(them[0].push),
         opacity: opacity * level.strength,
-        geometry: shapesGeometry(
-          them.flatMap(({ push, shape }) =>
-            push.kind === "link" ? linkOutlines(shape, linkHeads(push), push.shape?.head === "filled" ? "full" : "open", !!push.shape?.dash, sized(level.k).lm) : pushOutlines(shape, !!push.shape?.half, sized(level.k).m),
-          ),
-          them.flatMap(({ shape }) => shape.dots),
-        ),
+        geometry: arrowsGeometry(them, sized(level.k)),
       }));
     };
     return [

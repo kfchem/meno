@@ -5,11 +5,17 @@ import { useEditorStore } from "../store";
 import { talkAwayOf } from "./talkAway";
 import { talkFadesOf } from "./talkFades";
 import { PageMix } from "./pageMix";
+import type { Away, Kept } from "./talkMotion";
+import { stageOf, type Black } from "./stage";
+import { TalkMorphs } from "./TalkMorphs";
+import { TalkTurns } from "./talkTurns";
 
 /**
  * The page drawn as a talk's steps have it (docs/PRESENTING.md, *Steps*): without the things that are not there and, as one comes or
  * goes, as a mix of pictures of the page with it and without it (./talkFades, ./pageMix) - so that whatever it is, and whatever it
- * lies over or casts its shadow on, it comes evenly, and nothing else changes. Nothing at all but while a talk with steps is given.
+ * lies over or casts its shadow on, it comes evenly, and nothing else changes. And a slide that comes by a fade, as a mix of the page
+ * seen there and a picture kept of what was seen before; and over it, each structure on its way to being another (./TalkMorphs).
+ * Nothing at all but while a talk with steps or such slides is given.
  */
 export default function TalkPage() {
   const store = useEditorStore();
@@ -44,10 +50,35 @@ function Drawn() {
     [away, get],
   );
 
+  const stage = stageOf(store);
+  const turns = useMemo(() => new TalkTurns(), []);
+  useEffect(() => {
+    fades.turner = { ready: (a, b) => turns.ready(a, b), setOut: (its, round) => turns.setOut(its, get().camera as THREE.OrthographicCamera, round) };
+    return () => void (fades.turner = null);
+  }, [fades, turns, get]);
   const draw = useCallback(
-    (scene: THREE.Scene, camera: THREE.Camera, still: boolean) => mix.draw(fades.seen(performance.now()), scene, camera, (x) => away.put(x), still),
-    [mix, fades, away],
+    (scene: THREE.Scene, camera: THREE.Camera, still: boolean, black: Black | null, without: Away = []) => {
+      const now = performance.now();
+      const seen = fades.seen(now);
+      mix.draw(without.length ? seen.map((x) => (x.kept ? x : { ...x, away: [...new Set([...x.away, ...without])].sort() })) : seen, scene, camera, (x) => away.put(x), still, black);
+      turns.draw(fades.turned(now).filter((x) => !without.includes(x.a)), camera as THREE.OrthographicCamera, (s, c) => mix.over(s, c), fades.round(now));
+    },
+    [mix, fades, away, turns],
   );
+  // (as a slide comes by a fade, what is black about it is drawn, not laid over the page - to the last of it: ./Presenter)
+  const blackNow = useCallback(() => (fades.keeps && store.getState().presenting ? stage.black : null), [fades, store, stage]);
+  // (the page as it is seen, kept as it is asked for: before anything of it has changed or the view has gone)
+  useEffect(() => {
+    const keeper = (as: Kept, without: Away) => {
+      const { scene, camera } = get();
+      const drawn = fades.keeps;
+      mix.keep(as, () => draw(scene, camera, false, drawn ? stage.black : null, without), drawn ? null : stage.black);
+    };
+    fades.keeper = keeper;
+    return () => {
+      if (fades.keeper === keeper) fades.keeper = null;
+    };
+  }, [mix, fades, draw, stage, get]);
 
   // While nothing else of the page changes, the pictures of it that are mixed are kept from one frame to the next, and only their
   // shares change: drawn here, frame by frame, with none of the canvas's work. A frame the canvas is asked for is drawn as ever.
@@ -59,7 +90,7 @@ function Drawn() {
       asked = requestAnimationFrame(frame);
       const { scene, camera, internal } = get();
       if (internal.frames > 0) return;
-      draw(scene, camera, true);
+      draw(scene, camera, true, blackNow());
     };
     const begin = () => {
       if (asked === null && fades.moving) asked = requestAnimationFrame(frame);
@@ -70,9 +101,9 @@ function Drawn() {
       stop();
       if (asked !== null) cancelAnimationFrame(asked);
     };
-  }, [fades, get, draw]);
+  }, [fades, get, draw, blackNow]);
 
   // (in the place of the canvas's own drawing, after all that is done for a frame)
-  useFrame(({ scene, camera }) => draw(scene, camera, false), 1);
-  return null;
+  useFrame(({ scene, camera }) => draw(scene, camera, false, blackNow()), 1);
+  return <TalkMorphs turns={turns} />;
 }

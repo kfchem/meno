@@ -52,6 +52,20 @@ describe("what a print frame prints", () => {
     expect(got.pdfs).toEqual([]);
   });
 
+  it("is all that lies on a slide, whatever its steps bring, take away or have become something else, and nothing of the steps", () => {
+    const { doc, state } = editor();
+    const style = styleOf(state().docStyle);
+    const f = frameOfPaper({ size: "a4" }, { x: 0, y: 0 }, pointOfStyle(state().docStyle));
+    for (const x of [-8, -2, 4]) state().addBondedPair({ x, y: 0 }, { x: x + 1.8, y: 0 });
+    state().addSlide({ x: 0, y: 0, w: f.w / 2, h: f.w / 4 });
+    const without = frameContents(state(), f, style);
+    const [a, b, c] = state().model.bonds.map((x) => ({ structure: x.a }));
+    doc.edit("steps", (d) => ({ ...d, slides: d.slides!.map((s) => ({ ...s, steps: [{ id: 1, motion: "in" as const, things: [a], start: "click" as const, seconds: 1 }, { id: 2, motion: "morph" as const, things: [a], into: b, start: "click" as const, seconds: 1 }, { id: 3, motion: "out" as const, things: [c], start: "click" as const, seconds: 1 }] })) }));
+    expect(state().slides[0].steps).toHaveLength(3);
+    expect(without.part!.atoms).toHaveLength(6);
+    expect(frameContents(state(), f, style)).toEqual(without);
+  });
+
   it("of an empty frame is nothing at all", () => {
     const { state } = editor();
     const f = frameOfPaper({ size: "a4" }, { x: 0, y: 0 }, pointOfStyle(state().docStyle));

@@ -506,8 +506,8 @@ function Inked({ d, made, ink, width, thin, phase, there = 1 }: { d: OrbitalDraw
   );
 }
 
-/** Orbitals as they stood, nothing to press: what a conversation took away, shown faint till it is kept (./ConversationGone2D). */
-export function LobesStill({ drawn, ink, width }: { drawn: readonly OrbitalDrawn[]; ink: string; width: number }) {
+/** Orbitals as they stood, as strong as `there`, nothing to press: what a conversation took away, shown faint till it is kept (./ConversationGone2D); those on a structure that becomes another (./RelationsOnWay). */
+export function LobesStill({ drawn, ink, width, there }: { drawn: readonly OrbitalDrawn[]; ink: string; width: number; there?: number }) {
   const thin = useMemo(() => new ThinStrokes(), []);
   const { camera } = useThree();
   const dpr = useThree((s) => s.viewport.dpr);
@@ -516,15 +516,15 @@ export function LobesStill({ drawn, ink, width }: { drawn: readonly OrbitalDrawn
     <>
       {drawn.map((d, i) => (
         <group key={d.orbital.id} position={[0, 0, Z + i * Z_STEP]}>
-          <Still d={d} ink={ink} width={width} thin={thin} />
+          <Still d={d} ink={ink} width={width} thin={thin} there={there} />
         </group>
       ))}
     </>
   );
 }
 
-function Still({ d, ink, width, thin }: { d: OrbitalDrawn; ink: string; width: number; thin: ThinStrokes }) {
-  return <Inked d={d} made={useLobes(d, width)} ink={ink} width={width} thin={thin} phase={d.orbital.shape?.swapped ? 0 : 1} />;
+function Still({ d, ink, width, thin, there }: { d: OrbitalDrawn; ink: string; width: number; thin: ThinStrokes; there?: number }) {
+  return <Inked d={d} made={useLobes(d, width)} ink={ink} width={width} thin={thin} phase={d.orbital.shape?.swapped ? 0 : 1} there={there} />;
 }
 
 /** A lobe's line: as wide as a bond's, and one thinner than a device pixel a device pixel wide and as much fainter (components/drawnInk). */

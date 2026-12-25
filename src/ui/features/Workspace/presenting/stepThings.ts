@@ -20,21 +20,21 @@ import { atomsTaken } from "../utils/selection";
 import { talkOf } from "./printFrames";
 import { eachOnce, structureNames, thingsNamed } from "./slideSteps";
 import { boxOf, slideInView } from "./slides";
-import { seenFor } from "./stepsOnStacks";
+import { oneSeenFor, seenFor } from "./stepsOnStacks";
 
-/** Each kind of thing a step names, by the selection that holds it and its place in a group. */
-const SELECTED: Record<ThingKind, { sel: (st: EditorState) => ReadonlySet<number>; group: keyof Group }> = {
-  molecule: { sel: (st) => st.sel3d, group: "molecules" },
-  picture: { sel: (st) => st.selPictures, group: "pictures" },
-  pdf: { sel: (st) => st.selPdfs, group: "pdfs" },
-  text: { sel: (st) => st.selTexts, group: "texts" },
-  arrow: { sel: (st) => st.selArrows, group: "arrows" },
-  plus: { sel: (st) => st.selPluses, group: "pluses" },
-  caption: { sel: (st) => st.selCaptions, group: "captions" },
-  shape: { sel: (st) => st.selShapes, group: "shapes" },
-  ink: { sel: (st) => st.selInks, group: "inks" },
-  cycle: { sel: (st) => st.selCycles, group: "cycles" },
-  relation: { sel: (st) => st.selPushes, group: "pushes" },
+/** Each kind of thing a step names, by the selection that holds it, its place in a group, and which of it is lit under the pointer. */
+const SELECTED: Record<ThingKind, { sel: (st: EditorState) => ReadonlySet<number>; group: keyof Group; lit: (st: EditorState) => number | null }> = {
+  molecule: { sel: (st) => st.sel3d, group: "molecules", lit: (st) => st.hovered3d?.id ?? null },
+  picture: { sel: (st) => st.selPictures, group: "pictures", lit: (st) => st.hoveredPicture },
+  pdf: { sel: (st) => st.selPdfs, group: "pdfs", lit: (st) => st.hoveredPdf },
+  text: { sel: (st) => st.selTexts, group: "texts", lit: (st) => st.hoveredText },
+  arrow: { sel: (st) => st.selArrows, group: "arrows", lit: (st) => st.hoveredArrow },
+  plus: { sel: (st) => st.selPluses, group: "pluses", lit: (st) => st.hoveredPlus },
+  caption: { sel: (st) => st.selCaptions, group: "captions", lit: (st) => st.hoveredCaption },
+  shape: { sel: (st) => st.selShapes, group: "shapes", lit: (st) => st.hoveredShape },
+  ink: { sel: (st) => st.selInks, group: "inks", lit: (st) => st.hoveredInk },
+  cycle: { sel: (st) => st.selCycles, group: "cycles", lit: (st) => st.hoveredCycle },
+  relation: { sel: (st) => st.selPushes, group: "pushes", lit: (st) => st.hoveredPush },
 };
 
 /** The structures any atom or bond of which is selected, by their lowest atoms. */
@@ -95,7 +95,7 @@ type Part = Pick<EditorState["model"], "atoms" | "bonds">;
 const parted = new WeakMap<object, Map<number, Part>>();
 
 /** The atoms and bonds of each structure of a drawing, by its lowest atom: worked out once for each state of the drawing. */
-function partsOf(model: EditorState["model"]): Map<number, Part> {
+export function partsOf(model: EditorState["model"]): Map<number, Part> {
   const had = parted.get(model);
   if (had) return had;
   const names = structureNames(model);
@@ -182,16 +182,24 @@ export function boxOfThing(st: EditorState, t: Thing, style: DrawingStyle = styl
   return solid ? boxKept(solid, [st.turns3d[solid.id], st.frames3d[solid.id], st.docStyle3d], style, work) : work();
 }
 
+export const middle = (b: Box): { x: number; y: number } => ({ x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 });
+const holdsPoint = (s: Pick<Slide, "x" | "y" | "w" | "h">, p: { x: number; y: number }): boolean => {
+  const b = boxOf(s);
+  return p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1;
+};
+
+/** Whether a thing lies on a slide: its middle in it. */
+export function liesIn(st: EditorState, t: Thing, slide: Pick<Slide, "x" | "y" | "w" | "h">): boolean {
+  const box = boxOfThing(st, t);
+  return !!box && holdsPoint(slide, middle(box));
+}
+
 /**
  * The slide of the talk a thing lies on - its middle in it: of several, one within another, the one most nearly what is seen (`view`),
  * or, that not known, the smallest. None where it lies on no slide.
  */
 export function slideUnder(slides: readonly Slide[], box: Box, view: Box | null): Slide | null {
-  const at = { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 };
-  const under = talkOf(slides).filter((s) => {
-    const b = boxOf(s);
-    return at.x >= b.x0 && at.x <= b.x1 && at.y >= b.y0 && at.y <= b.y1;
-  });
+  const under = talkOf(slides).filter((s) => holdsPoint(s, middle(box)));
   if (under.length < 2) return under[0] ?? null;
   return view ? under[Math.max(0, slideInView(under, view))] : under.reduce((a, b) => (b.w * b.h < a.w * a.h ? b : a));
 }
@@ -208,14 +216,52 @@ export function stepTargets(st: EditorState, view: Box | null, style: DrawingSty
   return talkOf(st.slides).flatMap((s) => (on.has(s.id) ? [{ slide: s.id, things: on.get(s.id)! }] : []));
 }
 
+/** Whether a thing is among what is selected: of a structure, any part of it. */
+export function thingLit(st: EditorState): (t: Thing) => boolean {
+  if (!anyThingSelected(st)) return () => false;
+  const taken = structuresTaken(st);
+  const names = taken.size ? structureNames(st.model) : null;
+  return (t) => ("structure" in t ? !!names && taken.has(names.get(t.structure) ?? -1) : SELECTED[t.thing].sel(st).has(t.id));
+}
+
+/** What but a molecule in 3D and the drawing is lit first where several are at one place: as a right-click takes them (Workspace `openMenu`). */
+const LIT_FIRST: readonly ThingKind[] = ["relation", "arrow", "caption", "text", "ink", "cycle", "shape", "picture", "pdf", "plus"];
+
+/**
+ * The thing lit under the pointer, as the page itself found it: a molecule in 3D; a structure, on an atom, a label, a bond or a mark of
+ * it; or any other thing a step can name. None, where nothing is lit.
+ */
+export function thingUnderPointer(st: EditorState): Thing | null {
+  const other = (thing: ThingKind): Thing | null => {
+    const id = SELECTED[thing].lit(st);
+    return id == null ? null : { thing, id };
+  };
+  const solid = other("molecule");
+  if (solid) return solid;
+  const [mark, { atomId, bondId }] = [st.hoveredMark, st.hovered];
+  const bond = mark ? ("bond" in mark ? mark.bond : null) : atomId == null ? bondId : null;
+  const atom = bond != null ? st.model.bonds.find((b) => b.id === bond)?.a : mark && "atom" in mark ? mark.atom : atomId;
+  if (atom != null) return { structure: structureNames(st.model).get(atom) ?? atom };
+  for (const thing of LIT_FIRST) {
+    const on = other(thing);
+    if (on) return on;
+  }
+  return null;
+}
+
 /** What of the page a step is on, as it is seen: of a stack, what it shows. */
 export const thingsSeen = (st: EditorState, step: SlideStep): Thing[] => thingsNamed(step).flatMap(seenFor(st));
 
-/** The steps any thing of which is selected - of a structure, any part of it: those lit in the list and on the page. */
+/** The steps any thing of which is selected: those lit in the list and on the page. */
 export function stepsLit(st: EditorState): number[] {
   if (!anyThingSelected(st) || !st.slides.some((s) => s.steps)) return [];
-  const taken = structuresTaken(st);
-  const names = taken.size ? structureNames(st.model) : null;
-  const on = (t: Thing) => ("structure" in t ? !!names && taken.has(names.get(t.structure) ?? -1) : SELECTED[t.thing].sel(st).has(t.id));
+  const on = thingLit(st);
   return st.slides.flatMap((s) => (s.steps ?? []).filter((x) => thingsSeen(st, x).some(on)).map((x) => x.id));
+}
+
+/** The same, of the pairs of the talk's coming to its slides: each slide's id, and the pair's place among them. */
+export function pairsLit(st: EditorState): string[] {
+  if (!anyThingSelected(st) || !st.slides.some((s) => s.change?.pairs)) return [];
+  const [on, seen] = [thingLit(st), oneSeenFor(st)];
+  return st.slides.flatMap((s) => (s.change?.pairs ?? []).flatMap((p, i) => (on(seen(p.from)) || on(seen(p.into)) ? [`${s.id}-${i}`] : [])));
 }

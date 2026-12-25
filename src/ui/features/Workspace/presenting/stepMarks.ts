@@ -6,10 +6,11 @@
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import type { EditorState, Slide, Thing } from "../store/types";
 import type { Box } from "../utils/extent";
+import { pairSeen } from "./morphs";
 import { talkOf } from "./printFrames";
 import { clicksOf, thingKeys } from "./slideSteps";
-import { boxOf } from "./slides";
-import { seenFor } from "./stepsOnStacks";
+import { boxOf, joinOf } from "./slides";
+import { oneSeenFor, seenFor } from "./stepsOnStacks";
 import { boxOfThing, thingsOnPage } from "./stepThings";
 
 /**
@@ -107,4 +108,28 @@ function marksOn(st: EditorState, slide: Slide, all: readonly { key: string; box
       return { key: `${steps[i].id}-${key}`, step: steps[i].id, n: clicks[i], out: steps[i].motion === "out", x: box.x0, y: box.y1, dx: x - box.x0, dy: (row.y0 + row.y1) / 2 - box.y1, wide };
     });
   });
+}
+
+type Pt = { x: number; y: number };
+
+/** The line from a box to another, from the edge of the one to the edge of the other; none where they meet. */
+export function lineBetween(a: Box, b: Box): { from: Pt; to: Pt } | null {
+  const as = (x: Box) => ({ x: (x.x0 + x.x1) / 2, y: (x.y0 + x.y1) / 2, w: x.x1 - x.x0, h: x.y1 - x.y0 });
+  return meet(a, b) ? null : joinOf(as(a), as(b));
+}
+
+/** The line from each thing of the talk to the one it goes over into, by a step or as the talk goes to the next slide, as they lie on the page; `h`, the height of the smaller of the slides it goes over on. One of a stack is what the stack shows; a pair the talk does not see (./morphs `pairSeen`) has none. */
+export function pairLines(st: EditorState, style: DrawingStyle): { key: string; from: Pt; to: Pt; h: number; things: [Thing, Thing] }[] {
+  const seen = oneSeenFor(st);
+  const line = (key: string, ...[first, second, h]: [Thing, Thing, number]) => {
+    const [from, into] = [seen(first), seen(second)];
+    const [a, b] = [boxOfThing(st, from, style), boxOfThing(st, into, style)];
+    const l = a && b && lineBetween(a, b);
+    return l ? [{ key, ...l, h, things: [from, into] as [Thing, Thing] }] : [];
+  };
+  const talk = talkOf(st.slides);
+  return talk.flatMap((s, i) => [
+    ...(i > 0 ? (s.change?.pairs ?? []) : []).flatMap((p, k) => (pairSeen(st, p, talk[i - 1], s) ? line(`change-${s.id}-${k}`, p.from, p.into, Math.min(s.h, talk[i - 1].h)) : [])),
+    ...(s.steps ?? []).flatMap((x) => (x.into !== undefined ? line(`step-${x.id}`, x.things[0], x.into, s.h) : [])),
+  ]);
 }

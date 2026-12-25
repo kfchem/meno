@@ -3,10 +3,9 @@
  * of the clicks on each are done; what going on, back and to a slide makes of it; and which things of the page are not there, then.
  * Pure: it reads a page, and changes nothing.
  */
-import type { EditorState, Presenting, Slide, Thing } from "../store/types";
+import type { EditorState, Presenting, Slide, SlideChange, Thing } from "../store/types";
 import { talkOf } from "./printFrames";
-import { boxOf } from "./slides";
-import { boxOfThing } from "./stepThings";
+import { liesIn } from "./stepThings";
 import { asItComes, clickCount, shownAt, thingKeys, thingsNamed } from "./slideSteps";
 import { seenFor, stepsOnStacks } from "./stepsOnStacks";
 
@@ -63,6 +62,20 @@ export function hasCome(p: Presenting, slides: readonly Slide[]): Presenting {
 /** Whether any slide of the talk has a step. */
 export const talkSteps = (slides: readonly Slide[]): boolean => talkOf(slides).some((s) => !!s.steps?.length);
 
+/** Whether anything of the talk is more than its slides, each whole, and the view's moves between them: a step, or a slide that comes by a fade. */
+export const talkMoves = (slides: readonly Slide[]): boolean => talkOf(slides).some((s, i) => !!s.steps?.length || (i > 0 && !!s.change));
+
+/**
+ * How the talk goes from one of its slides to another, by their places in it: to the next, as that one comes (`change`); to the one
+ * before (`back`), as the one left had come. None, where it says nothing or the two are not side by side - gone to by a number -: the
+ * view's move.
+ */
+export function changeBetween(slides: readonly Slide[], from: number, to: number): (SlideChange & { back: boolean }) | null {
+  const talk = talkOf(slides);
+  const change = Math.abs(to - from) === 1 && talk[Math.min(from, to)] ? talk[Math.max(from, to)]?.change : undefined;
+  return change ? { ...change, back: to < from } : null;
+}
+
 /**
  * The things not there with the talk where it is (`p`), by their keys (./slideSteps `thingKeys`), in order. What a thing's own slide
  * says of it is so; one named on several is as the slide shown says or, that one not naming it, there where it lies on the slide
@@ -83,7 +96,7 @@ export function thingsAway(st: EditorState, p: Presenting): string[] {
   const away = [...named].filter(([key, t]) => {
     const is = order.find((s) => s?.has(key))?.get(key) ?? true;
     // (what is out of sight in a stack lies where the stack does)
-    return !is && (here?.has(key) || !seen(t).some((x) => liesOn(st, x, talk[p.at])));
+    return !is && (here?.has(key) || !seen(t).some((x) => liesIn(st, x, talk[p.at])));
   });
   return away.map(([key]) => key).sort();
 }
@@ -93,13 +106,4 @@ export function thereNow(st: EditorState): (key: string) => boolean {
   if (!st.presenting || !talkSteps(st.slides)) return () => true;
   const away = new Set(thingsAway(st, st.presenting));
   return (key) => !away.has(key);
-}
-
-/** Whether a thing lies on a slide: its middle in it. */
-function liesOn(st: EditorState, t: Thing, slide: Slide | undefined): boolean {
-  const box = slide && boxOfThing(st, t);
-  if (!box) return false;
-  const on = boxOf(slide);
-  const [x, y] = [(box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2];
-  return x >= on.x0 && x <= on.x1 && y >= on.y0 && y <= on.y1;
 }

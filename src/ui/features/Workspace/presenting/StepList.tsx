@@ -7,30 +7,35 @@
  *   Its choices - when it starts, what it does, its length, deleting it - ease open under it.
  * - A row dragged goes elsewhere among its slide's steps, a slide's name elsewhere in the talk: a line shows where, the list moves on
  *   near its ends, Escape lets go of it.
+ * - The row between two slides says how the talk comes to the next, and eases open to its choices: the view's move or a fade, and how
+ *   long - and to what becomes something else as it does, each pair pressed as a step is.
+ * - A step, or a pair, of one structure becoming another shows the two drawings, with what stays in Meno's colour.
  * - A slide's steps are shown while it is the one most nearly in view, or what is selected has a step on it; opened or folded by hand,
  *   they stay so.
- * - At the foot, a step added for what is selected.
+ * - At the foot, a step added for what is selected; and, while a structure waits for the one it becomes, what to press.
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import clsx from "clsx";
 import { useShallow } from "zustand/react/shallow";
-import { ArrowDownIcon, ArrowLongRightIcon, ChatBubbleBottomCenterTextIcon, ChevronDownIcon, ClockIcon, CubeIcon, CursorArrowRaysIcon, DocumentTextIcon, PhotoIcon, PlayIcon, PlusIcon } from "@heroicons/react/24/outline";
+import { ArrowDownIcon, ArrowLongRightIcon, ChatBubbleBottomCenterTextIcon, ChevronDownIcon, ClockIcon, CubeIcon, CursorArrowRaysIcon, DocumentTextIcon, PhotoIcon, PlayIcon, PlusIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import NumberField from "../../../controls/NumberField";
 import { DURATION, EASE } from "../../../theme/motion";
 import MenuChoice, { ChoiceOptions, ChoicesEasing, ChoicesOpen } from "../MenuChoice";
 import { useEditor, useEditorStore } from "../store";
-import type { EditorState, Slide, SlideStep, StepStart, Thing } from "../store/types";
+import type { EditorState, PairOf, Slide, SlideStep, StepStart, Thing } from "../store/types";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { around } from "../utils/guiding";
+import { pairSeen } from "./morphs";
+import { morphOffered } from "./pairs";
 import { talkOf } from "./printFrames";
 import { movesOn, placeAmong } from "./rowDrag";
 import { boxOf } from "./slides";
-import { clicksOf, MOTION_SAID, MOTIONS_OFFERED, SECONDS_RANGE, START_SAID, startOf, startsOffered, STEP_SECONDS } from "./slideSteps";
-import { smallPicture, thingName } from "./stepPicture";
-import { seenFor } from "./stepsOnStacks";
-import { anyThingSelected, boxOfThing, stepsLit, stepTargets, thingsSeen } from "./stepThings";
+import { clicksOf, MORPH_INTO, MOTION_SAID, MOTIONS_OFFERED, SECONDS_RANGE, START_SAID, startOf, startsOffered, STEP_SECONDS, thingsNamed } from "./slideSteps";
+import { matchedPictures, smallPicture, thingName } from "./stepPicture";
+import { oneSeenFor, seenFor } from "./stepsOnStacks";
+import { anyThingSelected, boxOfThing, pairsLit, stepsLit, stepTargets } from "./stepThings";
 
 /** How far a press moves before it is a drag, in px. */
 const DRAG_PX = 4;
@@ -59,7 +64,7 @@ function useRestedPage(): EditorState {
 /** What a step is on, as a small drawing of it - or, of what has none, its kind and its name; of a stack, what it shows. */
 const Small = memo(function Small({ thing: named, page, wide }: { thing: Thing; page: EditorState; wide: boolean }) {
   const store = useEditorStore();
-  const thing = useMemo(() => seenFor(page)(named)[0] ?? named, [page, named]);
+  const thing = useMemo(() => oneSeenFor(page)(named), [page, named]);
   const style = useDrawingStyle();
   // (put on the page since it last rested: as it is now)
   const svg = useMemo(() => smallPicture(page, thing, style) ?? smallPicture(store.getState(), thing, style), [page, thing, style, store]);
@@ -71,6 +76,31 @@ const Small = memo(function Small({ thing: named, page, wide }: { thing: Thing; 
       {Icon && <Icon aria-hidden className="h-4 w-4 shrink-0 text-gh-gray" />}
       <span className="min-w-0 truncate">{thingName(store.getState(), thing)}</span>
     </span>
+  );
+});
+
+/** One structure and the one it becomes, side by side, what stays in Meno's colour: worked out once they are seen, each pair after the other, so that nothing waits for them. */
+const Matched = memo(function Matched({ from: first, into: second, page, before, slide }: PairOf<Thing> & { page: EditorState; before?: Slide; slide?: Slide }) {
+  const [from, into] = useMemo(() => [first, second].map(oneSeenFor(page)), [page, first, second]);
+  const style = useDrawingStyle();
+  const [of, setOf] = useState<ReturnType<typeof matchedPictures>>(null);
+  useEffect(() => {
+    const t = window.setTimeout(() => setOf(matchedPictures(page, from, into, style, before && slide ? { from: before, to: slide } : undefined)), 0);
+    return () => window.clearTimeout(t);
+  }, [page, from, into, style, before, slide]);
+  const plain = useMemo(() => [from, into].map((t) => smallPicture(page, t, style)), [page, from, into, style]);
+  const [a, b] = [of?.from ?? plain[0], of?.into ?? plain[1]];
+  if (!a || !b) return null;
+  const side = (svg: string) => <span aria-hidden className="h-16 flex-1 min-w-0 flex items-center justify-center overflow-hidden" dangerouslySetInnerHTML={{ __html: svg }} />;
+  return (
+    <div className="flex-1 min-w-0">
+      <div className="flex items-center gap-2">
+        {side(a)}
+        <ArrowLongRightIcon aria-hidden className="h-4 w-4 shrink-0 text-gh-gray" />
+        {side(b)}
+      </div>
+      {of && !of.alike && <div className="pb-1 text-gh-gray">Too different: one fades into the other</div>}
+    </div>
   );
 });
 
@@ -102,6 +132,15 @@ function Length({ of, value, onChange }: { of: string; value: number; onChange: 
   );
 }
 
+/** Something done to what the row is of. */
+function Does({ name, onPress }: { name: string; onPress: () => void }) {
+  return (
+    <button onClick={onPress} className="w-full h-8 px-3 flex items-center text-left transition-colors duration-150 ease-meno hover:bg-gh-base">
+      {name}
+    </button>
+  );
+}
+
 /** What eases open under a row: its choices, one of them open at a time. */
 function Under({ open, name, children }: { open: boolean; name: string; children: ReactNode }) {
   const [choice, setChoice] = useState<string | null>(null);
@@ -116,7 +155,7 @@ function Under({ open, name, children }: { open: boolean; name: string; children
 
 type RowDoes = {
   open: (key: string | null) => void;
-  show: (step: SlideStep) => void;
+  show: (things: readonly Thing[]) => void;
   press: (e: ReactPointerEvent, what: Carried) => void;
   /** Whether the press now ending dragged a row: no click of it. */
   dragged: () => boolean;
@@ -130,7 +169,7 @@ export const StepRow = memo(function StepRow({ step, click, start, first, last, 
   const said = `${MOTION_SAID[step.motion]}, ${START_SAID[start].toLowerCase()}`;
   const onKey = (e: KeyboardEvent) => {
     if (e.target !== e.currentTarget) return;
-    if (e.key === "Enter" || e.key === " ") does.show(step);
+    if (e.key === "Enter" || e.key === " ") does.show(thingsNamed(step));
     else if (e.key === "Delete" || e.key === "Backspace") st.removeSlideStep(step.id);
     else return;
     // (the list's: not the page's, whose keys act on what is selected there)
@@ -150,7 +189,7 @@ export const StepRow = memo(function StepRow({ step, click, start, first, last, 
         onClick={(e) => {
           if (does.dragged() || (e.target as Element).closest("button")) return;
           e.currentTarget.focus({ preventScroll: true });
-          does.show(step);
+          does.show(thingsNamed(step));
         }}
         className={clsx(
           "h-10 pl-3 pr-2 flex items-center gap-2 text-xs cursor-default outline-none transition-colors duration-150 ease-meno focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accel-base",
@@ -179,35 +218,72 @@ export const StepRow = memo(function StepRow({ step, click, start, first, last, 
         <Chevron open={open} name="Step's choices" onPress={() => does.open(open ? null : `step-${step.id}`)} />
       </div>
       <Under open={open} name="Step">
+        {step.into !== undefined && (
+          <div className="px-3 pt-1 flex">
+            <Matched from={step.things[0]} into={step.into} page={page} />
+          </div>
+        )}
         <MenuChoice set={{ name: "Starts", now: START_SAID[start], options: startsOffered(first).map((k) => ({ name: START_SAID[k], on: start === k, pick: () => st.changeSlideStep(step.id, { start: k }) })) }} />
         {offered && <MenuChoice set={{ name: "Motion", now: MOTION_SAID[step.motion], options: MOTIONS_OFFERED.map((k) => ({ name: MOTION_SAID[k], on: step.motion === k, pick: () => st.changeSlideStep(step.id, { motion: k }) })) }} />}
         <Length of="the step" value={step.seconds} onChange={(s) => st.changeSlideStep(step.id, { seconds: s })} />
-        <button onClick={() => st.removeSlideStep(step.id)} className="w-full h-8 px-3 flex items-center text-left transition-colors duration-150 ease-meno hover:bg-gh-base">
-          Delete step
-        </button>
+        {step.into !== undefined && <Does name="Swap the two" onPress={() => st.swapMorph(step.id)} />}
+        <Does name="Delete step" onPress={() => st.removeSlideStep(step.id)} />
       </Under>
     </div>
   );
 });
 
-/** How the talk comes to a slide from the one before it: the view's move - or, of a workspace that says so, a fade, and what goes over into what. */
-function ChangeRow({ slide, n, open, does }: { slide: Slide; n: number; open: boolean; does: RowDoes }) {
+/** Something of the slide before that becomes something of this one as the talk comes to it: the two drawings, pressed as a step's row is; and why not, where the talk cannot show it. */
+function PairRow({ pair, before, slide, seen, lit, page, onDelete, does }: { pair: PairOf<Thing>; before: Slide; slide: Slide; seen: boolean; lit: boolean; page: EditorState; onDelete: () => void; does: RowDoes }) {
+  const show = () => does.show([pair.from, pair.into]);
+  return (
+    <div role="listitem" className={clsx("pl-3 pr-2 flex items-center gap-2 transition-colors duration-150 ease-meno", lit && "bg-accel-lightbase/50")}>
+      <div
+        role="button"
+        tabIndex={0}
+        aria-label="Select the two"
+        aria-pressed={lit}
+        onClick={show}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") show();
+          else if (e.key === "Delete" || e.key === "Backspace") onDelete();
+          else return;
+          e.preventDefault();
+          e.stopPropagation();
+        }}
+        className={clsx("flex-1 min-w-0 cursor-default outline-none rounded focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accel-base", !seen && "text-gh-gray")}
+      >
+        <div className={clsx("flex", !seen && "opacity-50")}>
+          <Matched from={pair.from} into={pair.into} page={page} before={before} slide={slide} />
+        </div>
+        {!seen && <div className="pb-1">Not on these two slides now</div>}
+      </div>
+      <button aria-label="Delete morph" title="Delete morph" onClick={onDelete} className="h-6 w-6 shrink-0 rounded flex items-center justify-center text-gh-gray hover:bg-gh-line">
+        <XMarkIcon aria-hidden className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+}
+
+/** How the talk comes to a slide from the one before it (`before`): the view's move, or a fade as long as it says; and what becomes something else as it does. */
+export function ChangeRow({ slide, before, n, open, lit, page, does }: { slide: Slide; before: Slide; n: number; open: boolean; lit: ReadonlySet<string>; page: EditorState; does: RowDoes }) {
   const st = useEditorStore().getState();
   const { fade, pairs } = slide.change ?? {};
   const put = (to: number | undefined) => st.changeToSlide(slide.id, { ...(to ? { fade: to } : {}), ...(pairs ? { pairs } : {}) });
   return (
     <div className="border-t border-gh-line bg-white text-xs">
-      <div className="h-8 pl-3 pr-2 flex items-center gap-2 text-gh-gray">
+      <div className={clsx("h-8 pl-3 pr-2 flex items-center gap-2 text-gh-gray transition-colors duration-150 ease-meno", pairs?.some((_, i) => lit.has(`${slide.id}-${i}`)) && "bg-accel-lightbase/50")}>
         <span className="w-4 shrink-0" />
         <span className="w-4 shrink-0 flex justify-center">
           <ArrowDownIcon aria-hidden className="h-3.5 w-3.5" />
         </span>
         <span>To slide {n}</span>
-        <span className="ml-auto text-gh-black">{fade ? "Fade" : "Move"}</span>
+        {pairs && <span className="ml-auto whitespace-nowrap">{pairs.length === 1 ? "1 morph" : `${pairs.length} morphs`}</span>}
+        <span className={clsx("text-gh-black", !pairs && "ml-auto")}>{fade ? "Fade" : "Move"}</span>
         <span className="w-9 shrink-0 text-right tabular-nums">{fade ? seconds(fade) : ""}</span>
-        {slide.change ? <Chevron open={open} name={`How the talk goes to slide ${n}`} onPress={() => does.open(open ? null : `change-${slide.id}`)} /> : <span className="w-6 shrink-0" />}
+        <Chevron open={open} name={`How the talk goes to slide ${n}`} onPress={() => does.open(open ? null : `change-${slide.id}`)} />
       </div>
-      <Under open={open && !!slide.change} name="Change of slide">
+      <Under open={open} name="Change of slide">
         <MenuChoice
           set={{
             name: "Change of slide",
@@ -219,6 +295,9 @@ function ChangeRow({ slide, n, open, does }: { slide: Slide; n: number; open: bo
           }}
         />
         {!!fade && <Length of="the change" value={fade} onChange={put} />}
+        {pairs?.map((p, i) => (
+          <PairRow key={`${JSON.stringify(p.from)}-${JSON.stringify(p.into)}`} pair={p} before={before} slide={slide} seen={pairSeen(page, p, before, slide)} lit={lit.has(`${slide.id}-${i}`)} page={page} onDelete={() => st.removeSlidePair(slide.id, i)} does={does} />
+        ))}
       </Under>
     </div>
   );
@@ -230,24 +309,32 @@ function AddRow({ page }: { page: EditorState }) {
   const [open, setOpen] = useState(false);
   const selected = useEditor(useShallow((s) => [s.sel, s.sel3d, s.selPictures, s.selPdfs, s.selTexts, s.selArrows, s.selPluses, s.selCaptions, s.selShapes, s.selInks, s.selCycles, s.selPushes]));
   // (where it lies: asked as the selection changes, and once the page has rested)
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- (`selected` and `page` are what of the store it reads)
-  const can = useMemo(() => anyThingSelected(store.getState()) && stepTargets(store.getState(), null).length > 0, [selected, page, store]);
+  const [can, morphs] = useMemo(() => {
+    const st = store.getState();
+    return anyThingSelected(st) && stepTargets(st, null).length > 0 ? [true, !!morphOffered(st, null)] : [false, false];
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- (`selected` and `page` are what of the store it reads)
+  }, [selected, page, store]);
+  const waits = useEditor((s) => s.morphFrom != null);
   const seen = (): ReturnType<typeof boxOf> | null => {
     const st = store.getState();
     const slide = st.slides.find((s) => s.id === st.slideSeen);
     return slide ? boxOf(slide) : null;
   };
+  const options = [
+    ...MOTIONS_OFFERED.map((k) => ({ name: MOTION_SAID[k], on: false, pick: () => void store.getState().addStepsForSelection(k, seen()) })),
+    ...(morphs ? [{ name: MORPH_INTO, on: false, pick: () => store.getState().morphSelected(seen()) }] : []),
+  ];
   return (
     <div className="border-t border-gh-line text-xs">
       <button
-        disabled={!can}
+        disabled={!can || waits}
         aria-expanded={can && open}
         onClick={() => setOpen(!open)}
-        className={clsx("w-full h-9 pl-3 pr-2 flex items-center gap-2 text-left transition-colors duration-150 ease-meno", can ? "hover:bg-gh-base" : "text-gh-gray")}
+        className={clsx("w-full h-9 pl-3 pr-2 flex items-center gap-2 text-left transition-colors duration-150 ease-meno", waits ? "" : can ? "hover:bg-gh-base" : "text-gh-gray")}
       >
-        <PlusIcon aria-hidden className="h-4 w-4 shrink-0" />
-        <span className="min-w-0 truncate">{can ? "Add a step for what is selected" : "Select something on a slide to give it a step"}</span>
-        {can && (
+        {waits ? <ArrowLongRightIcon aria-hidden className="h-4 w-4 shrink-0" /> : <PlusIcon aria-hidden className="h-4 w-4 shrink-0" />}
+        <span aria-live="polite" className="min-w-0 truncate">{waits ? "Press the structure it becomes" : can ? "Add a step for what is selected" : "Select something on a slide to give it a step"}</span>
+        {can && !waits && (
           <span className="ml-auto h-6 w-6 shrink-0 flex items-center justify-center text-gh-gray">
             <ChevronDownIcon aria-hidden className={clsx("h-3.5 w-3.5 transition-transform duration-150 ease-meno", open && "rotate-180")} />
           </span>
@@ -255,7 +342,7 @@ function AddRow({ page }: { page: EditorState }) {
       </button>
       <ChoicesEasing open={can && open} name="Add a step">
         <div className="pl-3">
-          <ChoiceOptions options={MOTIONS_OFFERED.map((k) => ({ name: MOTION_SAID[k], on: false, pick: () => void store.getState().addStepsForSelection(k, seen()) }))} shut={() => setOpen(false)} />
+          <ChoiceOptions options={options} shut={() => setOpen(false)} />
         </div>
       </ChoicesEasing>
     </div>
@@ -269,6 +356,8 @@ export default function StepList() {
   const inView = useEditor((s) => s.slideSeen);
   const litNow = useEditor((s) => stepsLit(s).join());
   const lit = useMemo(() => new Set(litNow ? litNow.split(",").map(Number) : []), [litNow]);
+  const pairsNow = useEditor((s) => pairsLit(s).join());
+  const litPairs = useMemo(() => new Set(pairsNow.split(",")), [pairsNow]);
   const page = useRestedPage();
   // which slides were opened or folded by hand; and whose choices are open, one row's at a time
   const [byHand, setByHand] = useState<ReadonlyMap<number, boolean>>(() => new Map());
@@ -370,10 +459,10 @@ export default function StepList() {
   const does = useMemo<RowDoes>(
     () => ({
       open: setOpened,
-      show: (step) => {
-        store.getState().selectStepThings(step.id);
+      show: (things) => {
+        store.getState().selectThings(things);
         const st = store.getState();
-        bring(thingsSeen(st, step).map((t) => boxOfThing(st, t)));
+        bring(things.flatMap(seenFor(st)).map((t) => boxOfThing(st, t)));
       },
       press,
       dragged: () => wasDragged.current,
@@ -410,7 +499,7 @@ export default function StepList() {
             const dragged = carry?.kind === "slide" && carry.id === slide.id;
             return (
               <div key={slide.id} data-slide={slide.id} data-glide={`slide-${slide.id}`}>
-                {i > 0 && <ChangeRow slide={slide} n={i + 1} open={opened === `change-${slide.id}`} does={does} />}
+                {i > 0 && <ChangeRow slide={slide} before={talk[i - 1]} n={i + 1} open={opened === `change-${slide.id}`} lit={litPairs} page={page} does={does} />}
                 <div
                   onPointerDown={(e) => press(e, { kind: "slide", id: slide.id })}
                   onClick={(e) => {

@@ -6,7 +6,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { SlideStep, Thing } from "../store/types";
 import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { smallPicture, thingName } from "./stepPicture";
-import { boxOfThing, groupOfThings, slideUnder, stepsLit, stepTargets, thingsOnPage, thingsSelected } from "./stepThings";
+import { boxOfThing, groupOfThings, pairsLit, slideUnder, stepsLit, stepTargets, thingsOnPage, thingsSelected, thingUnderPointer } from "./stepThings";
 
 const C = (id: number, x: number, y = 0) => ({ id, el: "C", x, y, r: 0.3 });
 const picture = (id: number, x: number, y: number) => ({ id, name: `${id}.png`, sha256: "a".repeat(64), media: "image/png" as const, px: [10, 10] as [number, number], x, y, w: 2, h: 2 });
@@ -57,6 +57,26 @@ describe("what is selected, as a step names it", () => {
     const slides = [{ id: 1, x: 0, y: 0, w: 32, h: 18 }];
     const at = (x: number) => slideUnder(slides, { x0: x - 1, x1: x + 1, y0: 0, y1: 1 }, null)?.id ?? null;
     expect([at(15.9), at(16.1)]).toEqual([1, null]);
+  });
+});
+
+describe("what is lit under the pointer, as a step names it", () => {
+  const st = page()();
+  const lit = (more: Partial<typeof st>) => thingUnderPointer({ ...st, ...more });
+
+  it("is the structure on an atom, a bond or a mark of it, by its lowest atom, whatever lies behind it", () => {
+    expect(lit({})).toBeNull();
+    expect(lit({ hovered: { atomId: 2, bondId: null }, hoveredPicture: 1 })).toEqual({ structure: 1 });
+    expect(lit({ hovered: { atomId: null, bondId: 23 }, hoveredShape: 1 })).toEqual({ structure: 11 });
+    expect(lit({ hoveredMark: { atom: 12, kind: "charge" } })).toEqual({ structure: 11 });
+    expect(lit({ hoveredMark: { bond: 21 } })).toEqual({ structure: 1 });
+  });
+
+  it("is each other thing by its kind, a molecule in 3D before the drawing under it, words before the shape they lie on", () => {
+    const each = { picture: "hoveredPicture", pdf: "hoveredPdf", text: "hoveredText", arrow: "hoveredArrow", plus: "hoveredPlus", caption: "hoveredCaption", shape: "hoveredShape", ink: "hoveredInk", cycle: "hoveredCycle", relation: "hoveredPush" } as const;
+    for (const [thing, field] of Object.entries(each)) expect(lit({ [field]: 7 })).toEqual({ thing, id: 7 });
+    expect(lit({ hovered3d: { id: 7 }, hovered: { atomId: 2, bondId: null } })).toEqual({ thing: "molecule", id: 7 });
+    expect(lit({ hoveredShape: 1, hoveredCaption: 2, hoveredPicture: 3 })).toEqual({ thing: "caption", id: 2 });
   });
 });
 
@@ -117,6 +137,16 @@ describe("what a step names, on the page", () => {
     expect(lit()).toEqual([2, 3]);
     st().selectPictures([2]);
     expect(lit()).toEqual([]);
+  });
+
+  it("lights a pair of a change of slide with either of its two selected, by the slide it comes to and its place there", () => {
+    const st = page([], { slides: [{ id: 1, x: 0, y: 0, w: 32, h: 18 }, { id: 2, x: 50, y: 0, w: 32, h: 18, change: { pairs: [{ from: pic(1), into: pic(2) }, { from: { structure: 1 }, into: pic(2) }] } }] });
+    const lit = () => pairsLit(st());
+    expect(lit()).toEqual([]);
+    st().selectPictures([1]);
+    expect(lit()).toEqual(["2-0"]);
+    st().selectPictures([2]);
+    expect(lit()).toEqual(["2-0", "2-1"]);
   });
 
   it("has a box where it is on the page - a picture's its own, whatever else is selected - and none where it is not", () => {

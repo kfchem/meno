@@ -8,7 +8,9 @@
  * - from one slide to the next, the view zooms and moves at once along the
  *   way that asks least of the eye (zoomPath), out and in again the farther
  *   apart they are; come to a slide - laid below a Mac's notch - the page
- *   about it goes black, unless the slide shows the page about it;
+ *   about it goes black, unless the slide shows the page about it; a slide
+ *   that comes by a fade comes in its place on the screen, over the one left
+ *   (./TalkPage), and the view is on it at once;
  * - while it is given, a drag on a molecule in 3D turns it, coasting as on
  *   the page, and two clicks on one show it in its other look; a click on a
  *   film plays it or pauses it, and a film on a slide plays from its start
@@ -48,7 +50,7 @@ import { useCoasting } from "../components/useCoasting";
 import { isPinch, wheelReader } from "../../../../lib/input/wheel";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { MOV_PX } from "../constants";
-import { doneOn, thereNow } from "./talk";
+import { changeBetween, doneOn, thereNow } from "./talk";
 import { talkFadesOf } from "./talkFades";
 import { dropTurnsOnce, startTurnOnce, turnsBeforeOnce } from "../utils/turnOnce";
 import { TAU, follow } from "../../../theme/motion";
@@ -84,6 +86,8 @@ type Run = {
   /** The view on its way to a slide; or moved freely by the presenter (`free`, where it is going, eased there); or, neither, at the slide. */
   flight: { path: ZoomPath; start: number; ms: number; from: number | null } | null;
   free: ViewNow | null;
+  /** Whether the slide is coming by a fade: the view on it already. */
+  fading: boolean;
   veil: number;
   /** A press on the talk's surface: on a molecule in 3D (turning it), or not (a click going on, a drag moving the view). */
   press: { pointerId: number; sx: number; sy: number; x: number; y: number; t: number; moved: boolean; on: number | null; axis: THREE.Vector3; recent: { t: number; angle: number; dt: number }[] } | null;
@@ -137,10 +141,15 @@ export default function Presenter() {
       if (!s) return;
       const w = sizeNow.current.width;
       const h = sizeNow.current.height;
-      const path = zoomPath(viewOf(viewNow(), w), viewOf(slideFit(s, w, h, r.top), w));
-      const reduced = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      // (from the slide left, where there was one: the screen's frame goes from its to the next one's)
-      r.flight = { path, start: performance.now(), ms: reduced ? 1 : flightMs(path), from: from !== at ? from : null };
+      r.fading = from != null && !!changeBetween(st().slides, from, at)?.fade;
+      if (r.fading) r.flight = null;
+      else {
+        const path = zoomPath(viewOf(viewNow(), w), viewOf(slideFit(s, w, h, r.top), w));
+        const reduced = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        // (from the slide left, where there was one: the screen's frame goes from its to the next one's)
+        r.flight = { path, start: performance.now(), ms: reduced ? 1 : flightMs(path), from: from !== at ? from : null };
+        fades.flies(r.flight.ms);
+      }
       r.free = null;
       const b = boxOf(s);
       const there = thereNow(st());
@@ -198,8 +207,10 @@ export default function Presenter() {
     // the view moved freely, for a question: the veil goes, and the next key goes on from here
     const freeOf = (r: Run): ViewNow => {
       if (!r.free) r.free = viewNow();
-      if (r.flight) {
+      if (r.flight || r.fading) {
+        if (r.flight) fades.landed(performance.now());
         r.flight = null;
+        r.fading = false;
         come();
       }
       return r.free;
@@ -426,6 +437,7 @@ export default function Presenter() {
         top: 0,
         flight: null,
         free: null,
+        fading: false,
         veil: 0,
         press: null,
         spins: new Map(),
@@ -436,6 +448,7 @@ export default function Presenter() {
         detach: () => undefined,
       };
       run.current = r;
+      stage.top = 0;
       turningBack.current = null;
       setViewDriven(cam, true);
       if (s.textsOpen) s.closeTexts();
@@ -447,7 +460,7 @@ export default function Presenter() {
         }
         r.madeFull = made;
         if (top === r.top) return;
-        r.top = top;
+        r.top = stage.top = top;
         // (the slide on its way there laid below the notch from where the view now is; at rest, it eases there)
         if (r.flight) {
           const s = talkOf(st().slides)[st().presenting?.at ?? -1];
@@ -511,6 +524,10 @@ export default function Presenter() {
       invalidate();
     };
 
+    // (a slide that came by a fade is there: seen to in the next frame)
+    const stopFades = fades.on(() => {
+      if (run.current?.fading) invalidate();
+    });
     let was = store.getState().presenting;
     const unsubscribe = store.subscribe((s) => {
       const now = s.presenting;
@@ -529,6 +546,7 @@ export default function Presenter() {
     if (was && !run.current) begin(was.at);
     return () => {
       unsubscribe();
+      stopFades();
       if (run.current) finish(run.current, false);
     };
   }, [store, camera, gl, invalidate]);
@@ -556,6 +574,7 @@ export default function Presenter() {
     const w = size.width;
     const h = size.height;
     let moving = false;
+    const keeps = talkFadesOf(store).keeps;
     // the view: on its way to a slide, moved freely, or at the slide - following it as the canvas grows to the screen
     // (how far on its way the view is, and from which slide: the screen's frame goes with it)
     let flightT: number | null = null;
@@ -573,6 +592,16 @@ export default function Presenter() {
         st.presentCome();
       }
       moving = true;
+    } else if (r.fading && s) {
+      // (at the slide from the first, what was seen before gone from over it as the page is drawn: ./TalkPage)
+      const goal = slideFit(s, w, h, r.top);
+      cam.position.x = goal.x;
+      cam.position.y = goal.y;
+      cam.zoom = goal.zoom;
+      if (!keeps) {
+        r.fading = false;
+        st.presentCome();
+      }
     } else {
       const goal = r.free ?? (s ? slideFit(s, w, h, r.top) : null);
       if (goal) {
@@ -594,10 +623,11 @@ export default function Presenter() {
     const stage = stageOf(store);
     const left = flightFrom != null ? talkOf(st.slides)[flightFrom] : undefined;
     const veilTo = s && !r.free && (flightT != null ? !(s.around && (left?.around ?? true)) : !s.around) ? 1 : 0;
-    r.veil = Math.abs(r.veil - veilTo) < 0.002 ? veilTo : follow(r.veil, veilTo, Math.min(dt, 1 / 20), VEIL_TAU);
+    r.veil = r.fading || Math.abs(r.veil - veilTo) < 0.002 ? veilTo : follow(r.veil, veilTo, Math.min(dt, 1 / 20), VEIL_TAU);
     if (r.veil !== veilTo) moving = true;
     if (stage.veil && s) {
-      stage.veil.style.opacity = String(r.veil);
+      // (while a slide comes by a fade, the page is drawn with what is black about each of the two: ./TalkPage)
+      stage.veil.style.opacity = keeps ? "0" : String(r.veil);
       const z = cam.zoom;
       // (at a slide, where it is drawn; on the way, the screen's frame - where the slide left was shown, going to where the
       // next one will be, as the view goes - not where the slides are: the page is seen within it as the view moves)
@@ -605,6 +635,7 @@ export default function Presenter() {
         flightT != null
           ? rectBetween(frameOnScreen(left ?? s, w, h, r.top), frameOnScreen(s, w, h, r.top), easeInOut(flightT))
           : { left: w / 2 + (s.x - s.w / 2 - cam.position.x) * z, top: h / 2 - (s.y + s.h / 2 - cam.position.y) * z, width: s.w * z, height: s.h * z };
+      stage.black = { frame: rect, width: w, height: h, dark: r.veil };
       bandsAbout(rect, w, h).forEach(([x, y, bw, bh], i) => {
         const el = stage.bands[i];
         if (!el) return;

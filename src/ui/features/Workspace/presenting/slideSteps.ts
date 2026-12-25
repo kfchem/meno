@@ -18,14 +18,12 @@ import { structuresOf } from "../workflow/entries";
 export const STEP_SECONDS = 0.5;
 export const SECONDS_RANGE = [0.1, 60] as const;
 
-/**
- * What the talk does, of all that a step can say: what the list and the menus offer. The rest is kept as a file has it, and shown in
- * the list as what it is.
- */
+/** What the talk does with a thing alone, as the list and the menus offer it, each for the other in a step's own row. A step that makes one thing another is of two (./pairs). */
 export const MOTIONS_OFFERED: readonly StepMotion[] = ["in", "out"];
 
 /** What a step does, and when it starts, as they are said. */
 export const MOTION_SAID: Record<StepMotion, string> = { in: "Fade in", out: "Fade out", morph: "Morph" };
+export const MORPH_INTO = "Morph into…";
 export const START_SAID: Record<StepStart, string> = { click: "On click", with: "With the one before", after: "After the one before", come: "After the slide comes" };
 
 const MOTIONS: readonly StepMotion[] = ["in", "out", "morph"];

@@ -32,6 +32,21 @@ export function usePartFrame(work: PartFrame): void {
 }
 
 /**
+ * A part kept the same size on the screen at any zoom: `place` called with
+ * a pixel's size on the page as it changes - before the frame is drawn, never
+ * by drawing anything again - and once more where `deps` change.
+ */
+export function useScreenSize(place: (px: number) => void, deps: readonly unknown[]): void {
+  const at = useRef<{ px: number; deps: readonly unknown[] } | null>(null);
+  usePartFrame((px) => {
+    const was = at.current;
+    if (was && was.px === px && was.deps.length === deps.length && was.deps.every((d, i) => d === deps[i])) return;
+    at.current = { px, deps };
+    place(px);
+  });
+}
+
+/**
  * A slide's number: a disc in Meno's colour, its figures in white, as large
  * on the page at every zoom - but never more than a sixth of its slide's
  * height (`h`, the slide's on the page), smaller with a smaller slide

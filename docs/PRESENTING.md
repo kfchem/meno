@@ -173,9 +173,8 @@ click, and how.
 - **Only two motions exist, a fade and a morph**, whatever a step is on: a
   thing fades in, or fades out, or goes over into another. No thing flies,
   spins or bounces: what moves in a talk is what the chemistry says moves.
-  What is offered so far is *Fade in* and *Fade out*; a morph is made
-  by pairing two things on the page, and comes with the morph itself (see
-  *Later*).
+  *Fade in* and *Fade out* are of a thing alone; a morph is made by pairing
+  two things on the page (*One thing becoming another*).
 - **Things a step can name**: a structure, a molecule in 3D, a picture or a
   film, a PDF, a text's sheet, an arrow, a "+", words, a shape, writing by
   hand, a catalytic cycle, an arrow between atoms, an orbital - so that a
@@ -208,9 +207,18 @@ click, and how.
   writes nothing, and is no step to undo.
 - **A picture of the page, a print and an export** show all of a slide,
   whatever its steps.
-- **How the talk comes to a slide** is the slide's own (`change`): the
-  view's move, as *A talk* says, where it says nothing. It goes with the
+- **How the talk comes to a slide** is the slide's own (`change`), set for
+  each by itself in the list: *Move*, the view's move, as *A talk* says -
+  where it says nothing -, or *Fade*, as long as it says. It goes with the
   slide as the talk is put in another order.
+- **A fade from one slide to the next**: what was seen goes evenly as the
+  next slide comes in its place, everything on the two alike, and the view
+  does not travel. What is black about each of them goes and comes with it.
+  A thing seen at one place on both stays as it is; what is paired goes over
+  (*One thing becoming another*). Going back, the slide
+  left goes in 0.25 s, as a step taken back does. A click in the middle
+  ends it, and goes no further. By its number, from a slide not beside it, a slide
+  is come to by the view's move.
 
 **The list.** *Steps* on a slide's menu lists them in the column on the
 right, in place of a text or a PDF: one list for the whole talk, its slides
@@ -235,14 +243,16 @@ text shown in it closes the list.
 - **Folded and unfolded**: a slide's steps are shown while it is the slide
   most nearly in view, or what is selected has a step on it; opened or
   folded by hand, they stay so while the list is open.
-- **A step is added** for what is selected, from the row at the list's
-  foot or *Add a step* on the right-click menu - the selection's, beside
-  *Slide around these*, and one thing's own, last on it: *Fade in* or
-  *Fade out*. It goes last on its slide, on a click, and names
-  everything selected there. What is selected on several slides gets a
-  step on each, as one step of undo. What lies on no slide gets none:
-  the menu does not offer it, and the foot says to select something on a
-  slide.
+- **The row between two slides** says *Move* or *Fade*, a fade's length, and
+  how many morphs go with the change; its own chevron eases open to *Change
+  of slide*, the two, *Length*, and each pair.
+- **A step is added** for what is selected, from the row at the list's foot or
+  *Add a step* on the right-click menu - the selection's, beside *Slide around
+  these*, and one thing's own, last on it: *Fade in*, *Fade out* or, where what
+  is selected can, *Morph into...*. It goes last on its slide, on a click, and
+  names everything selected there. What is selected on several slides gets a
+  step on each, as one step of undo. What lies on no slide gets none: the menu
+  does not offer it, and the foot says to select something on a slide.
 
 **On the page**, while the list is shown, each thing a step names carries
 beside it the number of the click that brings the step - 0, of one that
@@ -297,6 +307,74 @@ list, and are never in a talk, a picture of the page or a print.
   file opened over the page, or once those things or their slide are
   deleted - a slide goes without those steps, and the same notice says how
   many.
+
+## One thing becoming another
+
+A morph: two structures that both lie on the page, the one drawn going over
+into the other in the talk, atom by atom.
+
+- **Within a slide** it is a step: the first is there until then, the second
+  is not, and at the click the one goes from where it lies to where the other
+  lies, and is the other from then on. It takes a second when made.
+- **From a slide to the next** it goes with the change of slide, for as long
+  as that takes: under *Move* the pair travels with the view, under *Fade* it
+  goes over in place while all that is not paired fades. A slide come to by
+  its number from one not beside it is come to with no morph.
+- **Paired** by *Morph into...*, beside *Fade in* and *Fade out*. Two
+  structures selected are paired with each other: of two on one slide, first
+  the one that is there by then, else the one more to the left; of two on two
+  slides, the earlier in the talk. As many selected on one slide as on the
+  next are paired by how much they share, each with one. With one selected, a
+  dashed line from it follows the pointer, and the next click on a structure
+  of its slide is what it becomes; on one of a slide beside it in the talk,
+  the two are paired, the earlier going over into the later. What is lit
+  under the pointer is what the click takes; where nothing is, the structure
+  whose box the pointer is in. That is no mode: a click on nothing, Escape, or
+  anything else done lets it go.
+- **A slide put beside its copy**: *Duplicate*, on a slide's menu, puts a copy
+  of it, with all on it, beside it and next in the talk, comes to it by a
+  fade, and pairs each structure with its copy. The copy is then edited: what
+  is left as it was stays still, what is changed goes over. It has no steps,
+  and holds what the first's steps leave there.
+- **Which atom is which**: what an atom map between the two says, where there
+  is one; else Meno's match over the largest part they share
+  (docs/WORKSPACE.md, *Stacks of drawings*), or what lies in one place in
+  both, of one element and bonded alike, where that is as much, nothing of it
+  moving. Beside two atoms that are one, two of one element left over are one
+  too: the O of a C=O is that of the C-OH it becomes.
+- **On its way**: what the two share is there all the way, turned as one the
+  shorter way round. What only the first has goes in the first two fifths;
+  then the letters that differ change; what only the second has comes in the
+  last two fifths. A double bond's second line shrinks as what goes, and
+  grows as what comes. So no moment shows an atom with more bonds than one of
+  the two has there. It begins as the first drawing and ends as the second,
+  line for line. What lies the other way round in the second - a ring whose
+  groups go round it the other way - is seen to turn over, edge-on half way.
+  What stands on the first and is none of its drawing - an arrow between
+  atoms, an electron-pushing arrow, an orbital, a hydrogen bond - goes along
+  with its atoms, and goes as what only the first has; the second's comes so.
+- **Too different**: where the two share less than 60 % of the smaller's atoms
+  other than hydrogens, the one fades as it goes to the other's place, and the
+  other fades in on it. The list says so.
+- **Seen before the talk**: the row of such a step, opened, shows the two
+  drawings with what stays in Meno's colour; an atom map between the two puts
+  a wrong match right. *Swap the two* turns it round. The row of a change of
+  slide lists its pairs, drawn the same way: one pressed selects its two and
+  brings them into view, and has a button to delete it.
+- **On the page**, while the list is shown, a dashed line joins the two of
+  each pair, from edge to edge, brighter with either selected. Never in a
+  talk, a picture of the page or a print.
+- **Kept as a step is** (*As the page changes*). A pair whose two no longer
+  lie on the two slides - moved off, or another slide put between - waits: the
+  list says it is not on these two slides now, and the talk leaves it out.
+- **One record of a stack** of drawings is paired for the stack, as in a step:
+  what goes over, or is come to, is the record the stack shows by then.
+- **On a slide with steps**: a pair goes over with the change of slide where
+  its first is there as the slide before is left, and its second as the next
+  one comes. A second that a step of its slide brings waits for that step, and
+  fades in at it.
+
+Structures only, so far.
 
 ## Text boxes
 
@@ -499,11 +577,9 @@ size: a figure for a paper, a page of a handout, a poster's panel.
   the slide's notes and the time, the talk itself on the other screen.
 - **Slides written as a PDF**, a page each whatever its steps, to send
   round or hand in.
-- **A morph**: two things paired on the page, the one going over into the
-  other - in a step, or as the slide changes. A drawing's atoms go to where
-  the other's lie; in 3D atoms move only within the same molecule, and two
+- **A morph of the other kinds**: words, arrows, shapes, pictures, and a
+  molecule in 3D, whose atoms move only within the same molecule; two
   molecules fade from one to the other.
-- **A change of slide by a fade**, chosen slide by slide in the list.
 - **Several print frames printed together**, a page each; more papers
   than A4 and Letter.
 
@@ -577,8 +653,9 @@ size: a figure for a paper, a page of a handout, a poster's panel.
   given, as the file is opened, what costs nothing to tell: where its atoms
   are and which molecule on the page it is of (`renderStep.ts`
   `picturesOfEntries`).
-- `presenting/stepsOnStacks.ts`: a step on one of a stack, as the talk, the
-  numbers on the page and the list take it: what the stack shows.
+- `presenting/stepsOnStacks.ts`: a step on one of a stack, or a pair of a
+  change of slide, as the talk, the numbers and the lines on the page and the
+  list take it: what the stack shows.
 - **A slide cut** is remembered with its steps by the page it was cut from
   (`store/slices/modelSlice.ts` `slidesCut`); its copy says which taking it
   is of and from which page (`Drawn.apart`), and a paste there gives them
@@ -612,7 +689,13 @@ size: a figure for a paper, a page of a handout, a poster's panel.
   each of its states, each kept as a picture while nothing else on it
   changes, and the pictures added up by their shares. So a molecule fades with
   its shadow and its light, and a letter over a line is no darker on its way.
-  Without a talk that has steps, nothing of this runs.
+  Without a talk that has steps, or a slide come to by a fade, nothing of
+  this runs.
+- **A slide come to by a fade** is the same mix, one of its pictures the page
+  as it was last seen, kept (`PageMix.keep`) the moment the talk goes on and
+  before the view is put on the next slide (`presenting/Presenter.tsx`).
+  While it lasts the black about the two slides is drawn with their
+  pictures rather than laid over the window, so that it mixes as they do.
 - `presenting/talkAway.ts` says what is not there; each of the page's layers
   hides its part of it at once, with no render of React's (`AwayGroup.tsx`,
   `components/inkAway.ts`). Structures share their layers: whose each line,
@@ -622,6 +705,37 @@ size: a figure for a paper, a page of a handout, a poster's panel.
   place it was parted to; and of more than eight states at once the least
   seen are left out.
 - `stepListShown` is the view's, as the column is: not saved, not undone.
+
+### One thing becoming another
+
+- `utils/becoming.ts`, pure: which atom of the one is which of the other
+  (`atomsShared`), and the drawing at every moment between the two
+  (`becomingOf`, `inkAt`). Both are laid out once, where they stand, and
+  their ink carried from there with their atoms. The records of a stack go
+  over by the same.
+- `presenting/pairs.ts`, pure: what is paired with what (`pairingOf`), a pair
+  turned round or taken away, a slide put beside its copy. A pair of one
+  slide is a step with `motion: "morph"` and `into`; one of a change is in
+  the later slide's `change.pairs`.
+- `presenting/morphs.ts`, pure: which pairs the talk comes to next, and what
+  an atom map says of them. `presenting/TalkMorphs.tsx` works them out while
+  the page rests, the nearest first, and keeps the next ones drawn ahead, out
+  of sight, their letters set. `presenting/talkTurns.ts` holds how far each is
+  on its way and the view it is seen in; `TalkPage.tsx` draws them over the
+  page. One that does not change on the way is drawn once.
+- `components/StepPairs2D.tsx`: the lines on the page, and the line of a
+  structure that waits for the one it becomes (`morphFrom`, the view's).
+- `components/RelationsOnWay.tsx`: the arrows and the orbitals on a pair, in
+  the pair's own scene: laid as the page lays them, carried with their atoms
+  (`standsAt`), as strong as what the one alone has (`standsStrong`), times
+  what the page says of them besides (`presenting/talkMotion.ts` `roundAt`):
+  a step of their own, or the structure at their other end coming or going.
+- **Limits**: a pair on its way is drawn over all else on the page. An arrow
+  or a hydrogen bond between two structures that both become others at one
+  click goes along with the one it starts on; its other end stays where it
+  was as it goes. An orbital that both have at one atom goes and comes again.
+  One not ready as it is come to - a talk clicked through faster than it is
+  worked out - fades across.
 
 ### Text boxes (second part, 2026-10-11)
 

@@ -499,6 +499,7 @@ export function createEditorStore(
     conversationShown: null,
     stepListShown: false,
     slideSeen: null,
+    morphFrom: null,
     talking: {},
     asked: null,
     selArrows: new Set<number>(),

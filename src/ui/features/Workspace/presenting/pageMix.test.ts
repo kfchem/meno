@@ -2,7 +2,8 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { PageMix } from "./pageMix";
-import type { Mix } from "./talkMotion";
+import type { Black } from "./stage";
+import type { Kept, Mix } from "./talkMotion";
 
 function page() {
   const said: string[] = [];
@@ -16,9 +17,10 @@ function page() {
     getDrawingBufferSize: (v: THREE.Vector2) => v.set(size[0], size[1]),
     render: (scene: THREE.Scene) => {
       if (scene === page) return void said.push(`page without ${away || "nothing"}`);
-      const { page: pages, share } = ((scene.children[0] as THREE.Mesh).material as THREE.ShaderMaterial).uniforms;
+      const { page: pages, share, frame, dark } = ((scene.children[0] as THREE.Mesh).material as THREE.ShaderMaterial).uniforms;
       const shares = (share.value as number[]).filter((v) => v > 0);
-      said.push(`mix ${shares.map((v) => +v.toFixed(3)).join(" ")}`);
+      const black = shares.map((_, i) => dark.value[i] && `${dark.value[i]} outside ${frame.value[i].toArray().map((v: number) => +v.toFixed(6)).join(" ")}`);
+      said.push(`mix ${shares.map((v) => +v.toFixed(3)).join(" ")}${black.some(Boolean) ? `, black ${black.join(", ")}` : ""}`);
       expect(new Set((pages.value as THREE.Texture[]).slice(0, shares.length)).size).toBe(shares.length);
       expect((pages.value as (THREE.Texture | null)[]).every(Boolean)).toBe(true);
     },
@@ -28,12 +30,17 @@ function page() {
     },
   };
   const mix = new PageMix(gl as never);
-  const draw = (parts: Mix, still = true) => {
+  const draw = (parts: Mix, still = true, black: Black | null = null) => {
     said.length = 0;
-    mix.draw(parts, page, camera, (a) => void (away = a.join()), still);
+    mix.draw(parts, page, camera, (a) => void (away = a.join()), still, black);
     return [...said];
   };
-  return { mix, draw, textures, resize: (w: number, h: number) => void (size = [w, h]) };
+  const keep = (as: Kept, parts: Mix, black: Black | null = null) => {
+    said.length = 0;
+    mix.keep(as, () => mix.draw(parts, page, camera, (a) => void (away = a.join()), false), black);
+    return [...said];
+  };
+  return { mix, draw, keep, textures, resize: (w: number, h: number) => void (size = [w, h]) };
 }
 const part = (share: number, ...away: string[]) => ({ share, away });
 
@@ -63,6 +70,30 @@ describe("the page as a mix of its states", () => {
     // (in pictures of that size)
     expect(textures.size).toBe(4);
     expect([...textures].slice(-1)[0].image).toMatchObject({ width: 200, height: 80 });
+  });
+
+  it("is, as a slide comes by a fade, the page there over a picture kept of what was seen before, each black about its own slide", () => {
+    const { draw, keep, textures } = page();
+    const [first, second]: Kept[] = [{ kept: "page" }, { kept: "page" }];
+    // (100 x 50 pixels: a slide with black at its sides, and one with black over and under it)
+    const at = (left: number, top: number, width: number, height: number): Black => ({ frame: { left, top, width, height }, width: 100, height: 50, dark: 1 });
+    expect(keep(first, [part(1, "plus:1")], at(25, 0, 50, 50))).toEqual(["page without plus:1", "taken"]);
+    const mixed = (share: number, of = first): Mix => [{ away: [], share: 1 - share, kept: of }, part(share)];
+    expect(draw(mixed(0.25), true, at(0, 10, 100, 30))).toEqual(["page without nothing", "taken", "mix 0.75 0.25, black 1 outside 0.25 0 0.75 1, 1 outside 0 0.2 1 0.8"]);
+    // (the page there drawn anew as it changes; the picture kept as it was)
+    expect(draw(mixed(0.5), false, at(0, 10, 100, 30))).toEqual(["page without nothing", "taken", "mix 0.5 0.5, black 1 outside 0.25 0 0.75 1, 1 outside 0 0.2 1 0.8"]);
+    // (kept in the middle of it, as it is drawn: the black already in it)
+    expect(keep(second, mixed(0.5)).slice(-2)).toEqual(["mix 0.5 0.5, black 1 outside 0.25 0 0.75 1, 0", "taken"]);
+    expect(draw(mixed(0.5, second)).slice(-1)).toEqual(["mix 0.5 0.5"]);
+    // (its last: the page alone, still black about its slide - then as ever)
+    expect(draw([part(1)], false, at(0, 10, 100, 30))).toEqual(["page without nothing", "taken", "mix 1, black 1 outside 0 0.2 1 0.8"]);
+    expect(draw([part(1)], false)).toEqual(["page without nothing"]);
+    expect(textures.size).toBeLessThanOrEqual(3);
+  });
+
+  it("leaves out a picture kept that it no longer has", () => {
+    const { draw } = page();
+    expect(draw([{ away: [], share: 0.9, kept: { kept: "page" } }, part(0.1)])).toEqual(["page without nothing", "taken", "mix 1"]);
   });
 
   it("is, of more states than eight, the eight with the most of it, adding up to a whole", () => {

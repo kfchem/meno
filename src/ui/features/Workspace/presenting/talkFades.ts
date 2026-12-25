@@ -1,34 +1,45 @@
 /**
  * The page as a talk goes on, step by step (docs/PRESENTING.md, *Steps*): which of its things are there, and how it goes over from the
- * ones to the others - as the talk's place changes, it begins (./talkMotion). What draws it (./TalkPage) asks for the page at each
- * moment; the talk's keys and clicks ask whether a step is under way, to end it (./Presenter). A workspace's own, found by its store.
+ * ones to the others, or from one slide to the next by a fade - as the talk's place changes, it begins (./talkMotion). What draws it
+ * (./TalkPage) asks for the page at each moment; the talk's keys and clicks ask whether a step is under way, to end it (./Presenter). A
+ * workspace's own, found by its store.
  */
-import { doneOn, talkSteps, thingsAway } from "./talk";
-import { atRest, comesTo, END_MS, goOver, GO_OVER_MS, HURRY_MS, isStepping, mixAt, sameAway, seenAt, stepping, type Away, type Mix, type Motion } from "./talkMotion";
+import { changeBetween, doneOn, talkMoves, thingsAway } from "./talk";
+import { atRest, comesTo, END_MS, fadingIn, goingOn, goOver, GO_OVER_MS, HURRY_MS, isDone, isStepping, keptOf, mixAt, roundAt, sameAway, seenAt, stepping, turnedAt, turnsTo, type Away, type Kept, type Mix, type Motion, type Round, type Turned, type Turning } from "./talkMotion";
 import { talkOf } from "./printFrames";
 import { playFilm, restartFilm } from "../components/pictureTextures";
-import { thingKeys } from "./slideSteps";
+import { clicksOf, thingKeys } from "./slideSteps";
 import { stepsOnStacks } from "./stepsOnStacks";
+import { turnsAt } from "./morphs";
 import type { EditorState } from "../store/types";
 
 export type TalkStore = { getState: () => EditorState; subscribe: (f: (s: EditorState, was: EditorState) => void) => () => void };
 
 const WHOLE: Away = [];
 
+/** What draws a structure on its way to being another (./TalkMorphs): whether it has the two ready, and told as some set out - before anything of the page has changed or the view has gone. */
+export type Turner = { ready: (a: string, b: string) => boolean; setOut: (turns: readonly Turning[], round: Round) => void };
+
 export class TalkFades {
   private motion: Motion = atRest(WHOLE);
+  /** When the page was last seen. */
+  private last = 0;
   private readonly heard = new Set<() => void>();
   /** The films not on the page now, by what they are read from. */
   private films: ReadonlySet<string> = new Set();
+  /** What draws the page (./TalkPage), asked to keep a picture of it as it is seen now; none, while nothing does. */
+  keeper: ((as: Kept, without: Away) => void) | null = null;
+  /** What draws those that become others; none, while nothing does: the one then fades as the other comes. */
+  turner: Turner | null = null;
 
   constructor(private readonly store: TalkStore) {
     store.subscribe((s, was) => this.took(s, was));
   }
 
-  /** Whether the page is drawn by what it is a mix of: from the beginning of a talk with steps until the page is whole again after it. */
+  /** Whether the page is drawn by what it is a mix of: from the beginning of a talk with steps or fades until the page is whole again after it. */
   get active(): boolean {
     const { presenting, slides } = this.store.getState();
-    return (!!presenting && talkSteps(slides)) || this.motion.legs.length > 0 || comesTo(this.motion).length > 0;
+    return (!!presenting && talkMoves(slides)) || this.motion.legs.length > 0 || comesTo(this.motion).length > 0;
   }
 
   /** Told as the page begins to go over to another, or is whole again. */
@@ -37,7 +48,20 @@ export class TalkFades {
     return () => void this.heard.delete(f);
   }
 
+  /** Whether a slide is coming by a fade over a picture of what was seen before, as the page was last seen. */
+  get keeps(): boolean {
+    return keptOf(this.motion) !== null;
+  }
+
+  /** The page as it is seen now, kept - but for what is drawn on its way to being something else (`turns`). */
+  private keep(turns: readonly Turning[] = []): Kept {
+    const kept: Kept = { kept: "page" };
+    this.keeper?.(kept, turns.flatMap((t) => [t.a, t.b]));
+    return kept;
+  }
+
   private go(m: Motion): void {
+    if (m.turns) this.turner?.setOut(m.turns, roundAt(m, this.last));
     this.motion = m;
     for (const f of [...this.heard]) f();
   }
@@ -46,26 +70,62 @@ export class TalkFades {
     const now = s.presenting;
     const before = was.presenting;
     if (!now) {
-      if (before && this.active) this.go(goOver(this.motion, WHOLE, END_MS));
+      // (in the middle of a fade from one slide to the next: from what is seen, the black about the slides in it)
+      if (before && this.active) this.go(this.keeps ? fadingIn(this.keep(), WHOLE, END_MS) : goOver(this.motion, WHOLE, END_MS));
       return;
     }
     if (now === before && s.slides === was.slides && s.model === was.model && s.stacksShown === was.stacksShown) return;
-    if (!talkSteps(s.slides) && !this.active) return;
+    if (!talkMoves(s.slides) && !this.active) return;
     const after = thingsAway(s, now);
+    const change = before && s.slides === was.slides ? changeBetween(s.slides, before.at, now.at) : null;
+    const keyOf = thingKeys(s.model);
+    const can = (a: string, b: string) => !!this.turner?.ready(a, b);
+    if (change) {
+      // (a pair whose one is not there as the slide is left, or whose other is not as it is come to, is none)
+      const [there, here] = change.back ? [after, thingsAway(s, before!)] : [thingsAway(s, before!), after];
+      const pairs = turnsAt(s, Math.max(before!.at, now.at)).filter((p) => !there.includes(p.a) && !here.includes(p.b) && can(p.a, p.b)).map((p) => ({ ...p, is: change.back ? 0 : 1 }));
+      const ms = change.back || !change.fade ? GO_OVER_MS : change.fade * 1000;
+      const turns = turnsTo(this.motion, this.last, pairs, ms);
+      if (change.fade) return this.go(fadingIn(this.keep(turns), after, ms, turns));
+      // (as long as the view takes to go there: ./Presenter tells it)
+      if (turns.length) return this.go(goOver(this.motion, after, ms, turns));
+    }
     const slide = talkOf(s.slides)[now.at];
+    const steps = stepsOnStacks(s)(slide?.steps ?? []);
     if (before && slide && before.at === now.at && s.slides === was.slides && doneOn(now, slide) === doneOn(before, slide) + 1) {
-      const m = stepping(this.motion, stepsOnStacks(s)(slide.steps ?? []), doneOn(now, slide), thingsAway(s, before), after, thingKeys(s.model));
+      const m = stepping(this.motion, steps, doneOn(now, slide), thingsAway(s, before), after, keyOf, can);
       // (a click that changes nothing to be seen takes no time, for the next to end)
       if (m.legs.some((l) => !sameAway(l.away, comesTo(this.motion)))) this.go(m);
       return;
     }
-    if (!before || !sameAway(after, comesTo(this.motion))) this.go(goOver(this.motion, after, GO_OVER_MS));
+    if (before && sameAway(after, comesTo(this.motion))) return;
+    // (a step taken back: what it made of a structure goes the way back)
+    const back = before && slide && before.at === now.at && s.slides === was.slides && doneOn(now, slide) === doneOn(before, slide) - 1 ? doneOn(before, slide) : null;
+    const undone = back === null ? [] : clicksOf(steps).flatMap((click, i) => {
+      const step = steps[i];
+      if (click !== back || step.into === undefined) return [];
+      const [a, b] = [keyOf(step.things[0]), keyOf(step.into)];
+      return !after.includes(a) && after.includes(b) && can(a, b) ? [{ a, b, is: 0 }] : [];
+    });
+    this.go(goOver(this.motion, after, GO_OVER_MS, turnsTo(this.motion, this.last, undone, GO_OVER_MS)));
+  }
+
+  /** The view goes to the slide come to, in `ms`: what becomes something else on the way takes as long. */
+  flies(ms: number): void {
+    const { turns, start, steps } = this.motion;
+    if (turns && start === null && !steps) this.motion = { ...this.motion, turns: turns.map((t) => ({ ...t, to: ms })) };
+  }
+
+  /** The view let go of on its way, at `now`: what was becoming something else on it fades into that where it is, in a moment. */
+  landed(now: number): void {
+    if (this.motion.turns && !this.motion.steps && !isDone(this.motion, now)) this.go(goOver(this.motion, comesTo(this.motion), HURRY_MS));
   }
 
   /** A click or a key that goes on, at `now`: the steps under way, if any are, ended at once - and no further gone. */
   hurried(now: number): boolean {
     if (!isStepping(this.motion, now)) return false;
-    this.go(goOver(this.motion, comesTo(this.motion), HURRY_MS));
+    const to = comesTo(this.motion);
+    this.go(goOver(this.motion, to, HURRY_MS, turnsTo(this.motion, now, goingOn(this.motion, now, to), HURRY_MS)));
     return true;
   }
 
@@ -86,6 +146,7 @@ export class TalkFades {
 
   /** The page at `now`, about to be drawn: what it is a mix of; a film that comes playing from its beginning, one gone stopped. */
   seen(now: number): Mix {
+    this.last = now;
     const was = this.moving;
     this.motion = seenAt(this.motion, now);
     const mix = mixAt(this.motion, now);
@@ -94,11 +155,21 @@ export class TalkFades {
     return mix;
   }
 
+  /** What is on its way to being something else at `now`, drawn over the page. */
+  turned(now: number): Turned[] {
+    return turnedAt(this.motion, now);
+  }
+
+  /** The page round those at `now`. */
+  round(now: number): Round {
+    return roundAt(this.motion, now);
+  }
+
   private play(mix: Mix): void {
     if (!this.films.size && !mix.some((x) => x.away.some((k) => k.startsWith("picture:")))) return;
     const gone = new Set<string>();
     const films = this.store.getState().pictures.filter((p) => p.media === "video/mp4");
-    const there = (id: number) => mix.some((x) => !x.away.includes(`picture:${id}`));
+    const there = (id: number) => mix.some((x) => !x.kept && !x.away.includes(`picture:${id}`));
     for (const p of films) if (!there(p.id)) gone.add(p.sha256);
     // (one film may lie on the page twice)
     for (const p of films) if (there(p.id)) gone.delete(p.sha256);

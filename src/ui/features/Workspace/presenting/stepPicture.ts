@@ -1,15 +1,19 @@
 /**
  * What a step is on, as the list of steps shows it (./StepList): a structure, an arrow and what else is drawn as a small picture, as
- * Export draws it; a molecule in 3D, a picture, a PDF and a text by its name.
+ * Export draws it; a molecule in 3D, a picture, a PDF and a text by its name. And two structures, the one of which becomes the other,
+ * each with what they have in common in Meno's colour.
  */
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { refAtoms } from "../../../../lib/chem/reference";
 import { isFree } from "../../../../lib/chem/relation";
+import { COLORS } from "../../../theme/colors";
 import { partOf } from "../chem/cleanUp";
 import { drawingSvg } from "../fileActions";
-import type { Drawn, EditorState, Thing } from "../store/types";
+import type { Drawn, EditorState, Slide, Thing } from "../store/types";
+import { atomsShared } from "../utils/becoming";
 import { refPageOf } from "../utils/relations";
 import { drawingKey } from "../workflow/entries";
+import { partsOfPair } from "./morphs";
 import { groupOfThings } from "./stepThings";
 
 type Page = Pick<EditorState, "model" | "arrows" | "pluses" | "captions" | "shapes" | "inks" | "cycles" | "relations" | "molecules3d" | "pictures" | "pdfs" | "texts" | "aromaticEnabled" | "aromaticRings">;
@@ -61,12 +65,17 @@ const DRAWN_KEPT = 300;
 export function smallPicture(page: Page, t: Thing, style: DrawingStyle): string | null {
   const of = drawnOfThing(page, t);
   if (!of) return null;
-  const key = `${of.key}|${JSON.stringify(style)}|${page.aromaticEnabled}|${JSON.stringify(page.aromaticRings)}`;
+  return pictureOf(page, of.part, of.key, style);
+}
+
+/** A drawing as a small picture, drawn once for each `of` it is the same by. */
+function pictureOf(page: Page, part: Drawn, of: string, style: DrawingStyle): string | null {
+  const key = `${of}|${JSON.stringify(style)}|${page.aromaticEnabled}|${JSON.stringify(page.aromaticRings)}`;
   const had = drawn.get(key);
   if (had !== undefined) return had;
   let svg: string | null = null;
   try {
-    svg = drawingSvg(of.part, { aromaticEnabled: page.aromaticEnabled, aromaticRings: page.aromaticRings }, style)
+    svg = drawingSvg(part, { aromaticEnabled: page.aromaticEnabled, aromaticRings: page.aromaticRings }, style)
       // (as large as there is room for)
       .replace(
         /^<svg([^>]*?) width="([\d.e+-]+)" height="([\d.e+-]+)"/,
@@ -78,6 +87,38 @@ export function smallPicture(page: Page, t: Thing, style: DrawingStyle): string 
   if (drawn.size >= DRAWN_KEPT) drawn.delete(drawn.keys().next().value!);
   drawn.set(key, svg);
   return svg;
+}
+
+/** A part with these of its atoms, and the bonds of it that `bonds` says, in Meno's colour, and nothing else of it in any. */
+function inCommon(part: Drawn, atoms: ReadonlySet<number>, bonds: (a: number, b: number) => boolean): Drawn {
+  const own = <T extends { color?: string; highlight?: string }>({ color: _c, highlight: _h, ...x }: T, common: boolean) => ({ ...x, ...(common ? { color: COLORS.base } : {}) }) as unknown as T;
+  return { ...part, atoms: part.atoms.map((a) => own(a, atoms.has(a.id))), bonds: part.bonds.map((b) => own(b, bonds(b.a, b.b))) };
+}
+
+/**
+ * Two structures as small pictures, the atoms of each that are atoms of the other, and the bonds between them that both have, in
+ * Meno's colour: what stays as the one becomes the other (utils/becoming). `alike` false, where they have too little in common and the
+ * one only fades into the other. None, where either is not on the page, or is no structure. `slides`, those of a pair of a change.
+ */
+export function matchedPictures(page: Page & Pick<EditorState, "structureMaps">, from: Thing, into: Thing, style: DrawingStyle, slides?: { from: Slide; to: Slide }): { from: string | null; into: string | null; alike: boolean } | null {
+  const [a, b] = "structure" in from && "structure" in into ? [drawnOfThing(page, from), drawnOfThing(page, into)] : [null, null];
+  if (!a || !b) return null;
+  const two = "structure" in from && "structure" in into ? partsOfPair(page, from.structure, into.structure, slides) : null;
+  const of = two && atomsShared(two.a, two.b, two.said);
+  // (each atom of the second that is one of the first, by id, and the other way round)
+  const inA = new Map((of ?? []).flatMap((i, j) => (i >= 0 ? [[two!.b.atoms[j].id, two!.a.atoms[i].id] as const] : [])));
+  const inB = new Map([...inA].map(([j, i]) => [i, j]));
+  const joins = (part: Drawn) => {
+    const all = new Set(part.bonds.flatMap((x) => [`${x.a} ${x.b}`, `${x.b} ${x.a}`]));
+    return (x: number | undefined, y: number | undefined) => x !== undefined && y !== undefined && all.has(`${x} ${y}`);
+  };
+  const [bondsA, bondsB] = [joins(a.part), joins(b.part)];
+  const said = [...inA].join(" ");
+  return {
+    from: pictureOf(page, inCommon(a.part, new Set(inB.keys()), (x, y) => bondsB(inB.get(x), inB.get(y))), `${a.key}|common ${said}`, style),
+    into: pictureOf(page, inCommon(b.part, new Set(inA.keys()), (x, y) => bondsA(inA.get(x), inA.get(y))), `${b.key}|common ${said}`, style),
+    alike: !!of,
+  };
 }
 
 /** What a thing is called where it has no small picture: its own name, or what it is. */

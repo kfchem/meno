@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from ".";
 import { createWorkspaceDocument } from "../document";
-import { doneOn, talkSteps, thereNow, thingsAway } from "../presenting/talk";
+import { changeBetween, doneOn, talkMoves, talkSteps, thereNow, thingsAway } from "../presenting/talk";
 import { workspaceText } from "../utils/workspace";
 import type { Atom, SlideStep, Thing } from "./types";
 
@@ -158,6 +158,22 @@ describe("a talk gone through step by step", () => {
   it("knows a talk with steps from one with none", () => {
     expect(talkSteps(three().state().slides)).toBe(true);
     expect(talkSteps(talk().state().slides)).toBe(false);
+  });
+});
+
+describe("the way from one slide of a talk to another", () => {
+  it("is what the later of two side by side says, going back too; none between others, nor of the first", () => {
+    const e = talk();
+    const change = { fade: 1.5 };
+    e.state().changeToSlide(1, { fade: 9 });
+    expect(talkMoves(e.state().slides)).toBe(false);
+    e.state().changeToSlide(2, change);
+    const { slides } = e.state();
+    // (a print frame between them on the page is no slide of the talk)
+    expect(changeBetween(slides, 0, 1)).toEqual({ fade: 1.5, back: false });
+    expect(changeBetween(slides, 1, 0)).toEqual({ fade: 1.5, back: true });
+    for (const [a, b] of [[1, 2], [2, 1], [0, 2], [2, 0], [1, 1], [0, -1]]) expect([a, b, changeBetween(slides, a, b)]).toEqual([a, b, null]);
+    expect([talkSteps(slides), talkMoves(slides)]).toEqual([false, true]);
   });
 });
 

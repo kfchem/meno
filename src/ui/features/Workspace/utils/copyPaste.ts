@@ -1270,7 +1270,7 @@ function boundingPoints(drawn: Drawn): Pt[] {
 }
 
 /** The middle of what a copy carries (of the box round it), or null where it carries nothing. */
-function middleOf(drawn: Drawn): Pt | null {
+export function middleOf(drawn: Drawn): Pt | null {
   const points = boundingPoints(drawn);
   if (!points.length) return null;
   const xs = points.map((a) => a.x);

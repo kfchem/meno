@@ -374,6 +374,7 @@ export default function PartMenu({
   slide,
   onSlideAround,
   onStep,
+  onMorph,
   printFrame,
   onPrintFrameAround,
   shape,
@@ -727,14 +728,16 @@ export default function PartMenu({
   /**
    * What the slide right-clicked can do (docs/PRESENTING.md): a talk given
    * from it; put earlier or later in the talk - none, where it is first or
-   * last; the page about it shown while it is, or not; the other
+   * last; put beside a copy of itself, next in the talk; the page about it shown while it is, or not; the other
    * proportions; and what is on it selected.
    */
-  slide?: { onPresent: () => void; onEarlier?: () => void; onLater?: () => void; around: boolean; onAround: () => void; standard: boolean; onShape: () => void; onSelectOn: () => void; onSteps: () => void };
+  slide?: { onPresent: () => void; onEarlier?: () => void; onLater?: () => void; onDuplicate: () => void; around: boolean; onAround: () => void; standard: boolean; onShape: () => void; onSelectOn: () => void; onSteps: () => void };
   /** A slide made round what is selected, last in the talk. */
   onSlideAround?: () => void;
   /** A step of its slide made for what is selected (docs/PRESENTING.md, *Steps*): fading in, or out. Unset, where none of it lies on a slide of the talk. */
   onStep?: (motion: StepMotion) => void;
+  /** What is selected made to become something else in the talk (docs/PRESENTING.md, *One thing becoming another*). Unset, where it cannot. */
+  onMorph?: () => void;
   /**
    * What the print frame right-clicked can do (docs/PRESENTING.md, *Print
    * frames*) - a slide with a paper, in its place: what lies in it printed,
@@ -1406,6 +1409,7 @@ export default function PartMenu({
           { name: "Later in the talk", keys: "", run: slide.onLater ?? (() => {}), icon: MENU_ICONS.later, disabled: !slide.onLater },
           { name: "Show the page around it", keys: "", run: slide.onAround, icon: MENU_ICONS.around, checked: slide.around },
           del("Delete slide"),
+          { name: "Duplicate", keys: "", run: slide.onDuplicate },
           // (its shape: one row, 16:9 and 4:3 easing open under it; what lies on it selected; a slide is made to be exported)
           choiceItem(slideShapeChoice(slide)),
           { name: "Select what is on it", keys: "", run: slide.onSelectOn },
@@ -1606,7 +1610,7 @@ export default function PartMenu({
   });
   // (a step in the talk for what stands alone on the page, an arrow or words or a molecule in 3D: last among its own rows, as the
   //  selection's rows - where the others have it - are not on its menu)
-  const own: Item[] = ownRule && (alone || molecule) && onStep ? [...ownRows, choiceItem(stepChoice(onStep))] : ownRows;
+  const own: Item[] = ownRule && (alone || molecule) && onStep ? [...ownRows, choiceItem(stepChoice(onStep, onMorph))] : ownRows;
   // (the selection's own: cut and copy, after the thing's icons - on empty space, its clean up, 3D, colour and Delete beside them -
   //  and its listed items under a line; none twice)
   // (by the rule: cut and copy beside what stands alone on the page - an arrow, a plus sign, words, structures - and not beside an
@@ -1649,7 +1653,7 @@ export default function PartMenu({
             ]
           : []),
         ...(onSlideAround ? [{ name: `Slide around ${these}`, keys: "", run: onSlideAround, divider: drawing || !lineUp }] : []),
-        ...(onStep ? [choiceItem(stepChoice(onStep), { divider: !onSlideAround && (drawing || !lineUp) })] : []),
+        ...(onStep ? [choiceItem(stepChoice(onStep, onMorph), { divider: !onSlideAround && (drawing || !lineUp) })] : []),
         ...(onPrintFrameAround ? [{ name: `Print frame around ${these}`, keys: "", run: onPrintFrameAround, divider: !onSlideAround && !onStep && (drawing || !lineUp) }] : []),
         ...(onBoxAround ? [{ name: `Box around ${these}`, keys: "", run: onBoxAround, divider: !onSlideAround && !onStep && !onPrintFrameAround && (drawing || !lineUp) }] : []),
         ...(onCombinePdfs ? [{ name: "Combine into one PDF", keys: "", run: onCombinePdfs, divider: true }] : []),

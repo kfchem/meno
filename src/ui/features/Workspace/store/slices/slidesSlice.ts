@@ -3,7 +3,7 @@ import type { StoreApi } from "zustand";
 import type { DocumentStore } from "../../../../../lib/doc";
 import * as ops from "../../document";
 import type { WorkspaceDocument } from "../../document";
-import type { EditorState, Presenting, Slide, SlideChange, SlideStep, StepMotion } from "../types";
+import type { Drawn, EditorState, Presenting, Slide, SlideChange, SlideStep, StepMotion, Thing } from "../types";
 import { arrowsIn, cyclesIn, inBox, molecules3dIn } from "../../utils/selection";
 import { sheetMiddle } from "../../utils/textSheets";
 import { pdfBounds, pointOf } from "../../../../../lib/pdf/layout";
@@ -12,9 +12,13 @@ import { conversationsIn } from "../../conversation/selected";
 import { boxOf } from "../../presenting/slides";
 import { talkOf } from "../../presenting/printFrames";
 import { strokesBounds } from "../../../../../lib/chem/ink";
+import { besideItsCopy, besideSlide, endsWith, morphOffered, paired, pairingOf, turnedRound, unpaired } from "../../presenting/pairs";
 import { addSlideStep, changeSlideStep, changeToSlide, orderSlideStep, removeSlideStep } from "../../presenting/slideSteps";
-import { groupOfThings, stepTargets, thingsSeen } from "../../presenting/stepThings";
+import { oneSeenFor, seenFor } from "../../presenting/stepsOnStacks";
+import { groupOfThings, stepTargets } from "../../presenting/stepThings";
 import { goneBack, goneOn, goneTo, hasCome } from "../../presenting/talk";
+import { centredAt, middleOf as middleOfPart } from "../../utils/copyPaste";
+import { partTaken } from "../../utils/partTaken";
 import { groupSelection } from "../../utils/smartSelect";
 import type { ShowBox } from "../../utils/viewShow";
 import { hiddenInStacks } from "../../utils/stacks";
@@ -128,9 +132,44 @@ export function createSlidesSlice(doc: DocumentStore<WorkspaceDocument>, set: Se
     orderSlideStep: (id: number, to: number) => doc.edit("reorder steps", (d) => orderSlideStep(d, id, to)),
     removeSlideStep: (id: number) => doc.edit("delete step", (d) => removeSlideStep(d, id)),
     changeToSlide: (id: number, change: SlideChange | null) => doc.edit("change of slide", (d) => changeToSlide(d, id, change)),
-    selectStepThings: (id: number) => {
-      const step = get().slides.flatMap((s) => s.steps ?? []).find((s) => s.id === id);
-      if (step) set((prev: EditorState) => ({ ...prev, ...groupSelection(groupOfThings(prev, thingsSeen(prev, step)), null) }));
+    selectThings: (things: readonly Thing[]) => set((prev: EditorState) => ({ ...prev, ...groupSelection(groupOfThings(prev, things.flatMap(seenFor(prev))), null) })),
+    morphSelected: (view: ShowBox | null) => {
+      const on = morphOffered(get(), view, true);
+      if (on && "from" in on) set((prev: EditorState) => ({ ...prev, morphFrom: on.from }));
+      else if (on) doc.edit("add morph", (d) => paired(d, on.pairs, oneSeenFor(get())));
+    },
+    morphInto: (into: Thing, view: ShowBox | null) => {
+      const st = get();
+      const pair = st.morphFrom && pairingOf(st, st.morphFrom, into, view, true);
+      st.dropMorph();
+      if (pair) doc.edit("add morph", (d) => paired(d, [pair], oneSeenFor(st)));
+    },
+    dropMorph: () => set((prev: EditorState) => (prev.morphFrom ? { ...prev, morphFrom: null } : prev)),
+    swapMorph: (step: number) => doc.edit("swap morph", (d) => turnedRound(d, step)),
+    removeSlidePair: (slide: number, at: number) => doc.edit("delete morph", (d) => unpaired(d, slide, at)),
+    duplicateSlide: (id: number) => {
+      const st = get();
+      const slide = st.slides.find((s) => s.id === id && !s.paper);
+      if (!slide) return null;
+      // (what is seen on it once its steps are done, and a workflow's parts, as a copy takes them - the selection left as it is until then)
+      const things = endsWith(st, slide);
+      const b = boxOf(slide);
+      const flow = flowIn(st, "box", [{ x: b.x0, y: b.y0 }, { x: b.x1, y: b.y1 }]);
+      const part = partTaken({ ...st, ...groupSelection({ ...groupOfThings(st, things), ...flow, slides: [id] }, null) })?.part;
+      const middle = part && middleOfPart(part);
+      if (!middle) return null;
+      const { steps: _steps, change: _change, ...bare } = slide;
+      const to = besideSlide(st, slide);
+      const put: Drawn = centredAt({ ...part, slides: [bare] }, { x: middle.x + to.x - slide.x, y: middle.y + to.y - slide.y });
+      const [start, copy] = [doc.getState().nextId, doc.getState().nextSlideId ?? 1];
+      st.pasteModel(put, "duplicate slide");
+      if (!get().slides.some((s) => s.id === copy)) return null;
+      // (its atoms are numbered on from `start`, in the part's order: store/slices/modelSlice)
+      const at = new Map(part.atoms.map((a, i) => [a.id, start + i]));
+      const copied = things.flatMap((from) => ("structure" in from && at.has(from.structure) ? [{ from, into: { structure: at.get(from.structure)! } }] : []));
+      doc.edit("duplicate slide", (d) => besideItsCopy(d, id, copy, copied, oneSeenFor(st)), { joinTop: true, onto: doc.getState() });
+      get().requestShow(boxOf({ ...slide, ...to }));
+      return copy;
     },
     // (a talk: begun at a slide, gone on to another, ended - the view's, never a step to undo)
     present: (from: number) => {

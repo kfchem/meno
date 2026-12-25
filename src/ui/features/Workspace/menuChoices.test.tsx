@@ -28,6 +28,14 @@ describe("a step added for what is selected", () => {
     pick(set, "Fade out");
     expect(calls({ made })).toEqual({ made: [["out"]] });
   });
+
+  it("is, too, becoming something else, where what is selected can", () => {
+    const morph = vi.fn();
+    const set = stepChoice(vi.fn(), morph);
+    expect(read(set).names).toEqual(["Fade in", "Fade out", "Morph into…"]);
+    pick(set, "Morph into…");
+    expect(morph).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("a reaction arrow's choices", () => {

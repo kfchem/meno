@@ -3,9 +3,9 @@ import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { createWorkspaceDocument } from "../document";
 import { EditorProvider, storeOf } from "../store";
-import type { EditorState, Slide, SlideStep } from "../store/types";
+import type { EditorState, Slide, SlideStep, Thing } from "../store/types";
 import { START_SAID, startsOffered } from "./slideSteps";
-import StepList, { StepRow } from "./StepList";
+import StepList, { ChangeRow, StepRow } from "./StepList";
 
 // Vitest runs in Node, with no page to mount on: the list as the server's renderer writes it - which reads a store as it began: here, as it stands.
 vi.mock("../store", async (importOriginal) => {
@@ -19,7 +19,7 @@ const slide = (id: number, more: Partial<Slide> = {}): Slide => ({ id, x: 50 * (
 
 function page(slides: Slide[]) {
   const doc = createWorkspaceDocument();
-  doc.reset({ ...doc.getState(), pictures: [picture(1), picture(2)], nextPictureId: 3, slides, nextSlideId: 9 });
+  doc.reset({ ...doc.getState(), model: { atoms: [{ id: 1, el: "O", x: 4, y: 4, r: 0.3 }], bonds: [] }, nextId: 2, pictures: [picture(1), picture(2)], nextPictureId: 3, slides, nextSlideId: 9 });
   return { doc, st: () => storeOf(doc).getState(), shown: (what: ReactNode) => renderToString(<EditorProvider tabId="step-list" document={doc}>{what}</EditorProvider>) };
 }
 /** The list of `slides`, once `then` is done on the page. */
@@ -101,6 +101,57 @@ describe("the list of the slides' steps", () => {
     const html = list([slide(1), slide(2, { change: { fade: 0.8 }, steps: [step(1, { motion: "morph", into: { thing: "picture", id: 2 } })] })], (st) => st.setSlideSeen(2));
     expect(words(html)).toEqual(expect.arrayContaining(["Fade", "0.8 s", "Morph"]));
     expect(rows(html)).toEqual(["Morph, on click"]);
+  });
+
+  it("opens the change to each slide but the first to its choices: the view's move or a fade, and only a fade's length", () => {
+    const names = (html: string) => [...html.matchAll(/aria-label="(How the talk goes to slide \d+)"/g)].map((m) => m[1]);
+    const html = list([slide(1, { change: { fade: 2 } }), slide(2), slide(3, { change: { fade: 0.8 } })]);
+    expect(names(html)).toEqual(["How the talk goes to slide 2", "How the talk goes to slide 3"]);
+    // (the first one comes from no slide: what it says is not asked)
+    expect(words(html).filter((w) => w === "Move" || w === "Fade" || w.endsWith(" s"))).toEqual(["Move", "Fade", "0.8 s"]);
+    const row = (of: Slide) => {
+      const { shown } = page([slide(1), of]);
+      return shown(<ChangeRow slide={of} before={slide(1)} n={2} open lit={new Set()} page={page([slide(1), of]).st()} does={{ open: () => {}, show: () => {}, press: () => {}, dragged: () => false }} />);
+    };
+    expect(row(slide(2))).toContain('data-choice="Change of slide"');
+    expect(row(slide(2))).not.toContain("Length of the change");
+    expect(row(slide(2, { change: { fade: 0.8 } }))).toContain('aria-label="Length of the change in seconds"');
+  });
+
+  it("has what becomes something else as the talk comes to a slide under its change, each pair to be taken away, and says where the talk cannot show one", () => {
+    const pic = (id: number): Thing => ({ thing: "picture", id });
+    const to = slide(2, { change: { fade: 1, pairs: [{ from: pic(1), into: pic(2) }] } });
+    const said = (first: Slide, lit: string[] = []) => {
+      const { st, shown } = page([first, to]);
+      return shown(<ChangeRow slide={to} before={first} n={2} open lit={new Set(lit)} page={st()} does={{ open: () => {}, show: () => {}, press: () => {}, dragged: () => false }} />);
+    };
+    // (both pictures lie on the first slide: the second of the pair is not on the one the talk comes to)
+    expect(words(said(slide(1)))).toEqual(expect.arrayContaining(["1 morph", "Fade", "Not on these two slides now"]));
+    expect(said(slide(1))).toContain('aria-label="Delete morph"');
+    expect([said(slide(1)), said(slide(1), ["2-0"])].map((h) => /aria-label="Select the two" aria-pressed="(true|false)"/.exec(h)?.[1])).toEqual(["false", "true"]);
+    expect(words(list([slide(1), slide(2)]))).not.toContain("1 morph");
+  });
+
+  it("opens a step of one thing becoming another to its two the other way round; and says what to press while one waits", () => {
+    expect(words(opened(step(1, { motion: "morph", into: { thing: "picture", id: 2 } }), 1))).toContain("Swap the two");
+    expect(words(opened(step(1), 1))).not.toContain("Swap the two");
+    const waits = list([slide(1)], (st) => {
+      st.setSel({ atoms: new Set([1]), bonds: new Set() });
+      st.morphSelected(null);
+    });
+    expect(words(waits).pop()).toBe("Press the structure it becomes");
+  });
+
+  it("draws, of one of a stack that becomes another, what the stack shows", () => {
+    const stacked = (id: number, el: string, record: number) => ({ id, el, x: 4, y: 4, r: 0.3, stack: { id: 7, record } });
+    const { doc, st, shown } = page([]);
+    const of = step(1, { motion: "morph", things: [{ structure: 1 }], into: { structure: 3 } });
+    doc.reset({ ...doc.getState(), model: { atoms: [stacked(1, "O", 0), stacked(2, "N", 1), { id: 3, el: "S", x: 8, y: 4, r: 0.3 }], bonds: [] }, nextId: 4, slides: [slide(1, { steps: [of] })] });
+    st().showRecord(7, 1);
+    const none = () => {};
+    const row = shown(<StepRow step={of} click={1} start="click" first last lit={false} open dy={null} page={st()} does={{ open: none, show: none, press: none, dragged: () => false }} />);
+    // (the two of the row itself, and the two larger ones it opens to)
+    expect([...row.matchAll(/<svg[^>]*>.*?<\/svg>/gs)].filter(([svg]) => svg.includes("<text")).map(([svg]) => svg.replace(/<[^>]*>/g, "").replace(/[^NOS]/g, ""))).toEqual(["N", "S", "N", "S"]);
   });
 
   it("says so where the page has no slide", () => {

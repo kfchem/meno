@@ -1,9 +1,12 @@
 /**
  * The page drawn as a mix of what it is with some of its things not there, and with others (./talkMotion `Mix`): each drawn whole and
- * taken as a picture, and the pictures added up, each by its share. Where they are alike, the page is as it was.
+ * taken as a picture, and the pictures added up, each by its share. Where they are alike, the page is as it was. A slide that comes by
+ * a fade is so mixed with a picture `keep` took of the page as it was seen before, from where it was seen; what is black about each of
+ * the two slides is black in its picture, so that it goes and comes with them.
  */
 import * as THREE from "three";
-import { sameAway, type Away, type Mix } from "./talkMotion";
+import { sameAway, type Away, type Kept, type Mix } from "./talkMotion";
+import type { Black } from "./stage";
 import { viewOf } from "../utils/sharedRenderer";
 
 /** How many pictures are added up at the most: of a mix of more, those with the least shares are left out. */
@@ -15,7 +18,10 @@ export class PageMix {
   /** The pictures taken since the page last changed otherwise, and others to take the next in. */
   private taken: Taken[] = [];
   private spare: THREE.FramebufferTexture[] = [];
+  /** The picture kept of the page as it was seen, and what is black of it. */
+  private kept: { of: Kept; texture: THREE.FramebufferTexture; black: Black | null } | null = null;
   private size = "";
+  private renewals = 0;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly material = mixing();
@@ -29,21 +35,27 @@ export class PageMix {
 
   /**
    * The page drawn as `mix` says, each state of it put (`put`) and drawn; `still`, nothing else of it has changed since the last time,
-   * and its pictures are taken once.
+   * and its pictures are taken once. `black`, what is black of it as it now is, where the page itself is drawn with it.
    */
-  draw(mix: Mix, scene: THREE.Scene, camera: THREE.Camera, put: (away: Away) => void, still: boolean): void {
+  draw(mix: Mix, scene: THREE.Scene, camera: THREE.Camera, put: (away: Away) => void, still: boolean, black: Black | null = null): void {
     this.fitted(still);
+    // (a picture kept that is no more - its renderer was made again - is left out)
+    const seen = mix.filter((p) => !p.kept || this.kept?.of === p.kept);
+    if (this.kept && !seen.some((p) => p.kept)) this.forget();
+    if (!seen.length) return;
     // (with nothing to add up, as it is: but the first of a mix to come, or the last of one, its picture is taken, or there)
-    if (mix.length === 1 && !still) {
-      put(mix[0].away);
+    if (seen.length === 1 && !seen[0].kept && !still && !black) {
+      put(seen[0].away);
       this.gl.render(scene, camera);
       return;
     }
-    const parts = mix.length > MOST ? [...mix].sort((a, b) => b.share - a.share).slice(0, MOST) : mix;
+    const parts = seen.length > MOST ? [...seen].sort((a, b) => b.share - a.share).slice(0, MOST) : seen;
     // (those of no part of it any more are taken in again)
-    for (const t of [...this.taken]) if (!parts.some((p) => sameAway(p.away, t.away))) this.letGo(t);
+    for (const t of [...this.taken]) if (!parts.some((p) => !p.kept && sameAway(p.away, t.away))) this.letGo(t);
     const whole = parts.reduce((s, p) => s + p.share, 0);
     parts.forEach((p, i) => {
+      this.material.uniforms.share.value[i] = p.share / whole;
+      if (p.kept) return this.show(i, this.kept!.texture, this.kept!.black);
       let t = this.taken.find((x) => sameAway(x.away, p.away));
       if (!t) {
         put(p.away);
@@ -52,14 +64,51 @@ export class PageMix {
         this.gl.copyFramebufferToTexture(t.texture);
         this.taken.push(t);
       }
-      this.material.uniforms.page.value[i] = t.texture;
-      this.material.uniforms.share.value[i] = p.share / whole;
+      this.show(i, t.texture, black);
     });
     for (let i = parts.length; i < MOST; i++) {
-      this.material.uniforms.page.value[i] = this.material.uniforms.page.value[0];
+      this.show(i, this.material.uniforms.page.value[0], null);
       this.material.uniforms.share.value[i] = 0;
     }
     this.gl.render(this.scene, this.camera);
+  }
+
+  /** Something more drawn over the page as it was just drawn. */
+  over(scene: THREE.Scene, camera: THREE.Camera): void {
+    this.gl.autoClear = false;
+    // (over it whatever it is, its ink painted once by a count of its own: components/structureStrength)
+    this.gl.clear(false, true, true);
+    this.gl.render(scene, camera);
+    this.gl.autoClear = true;
+  }
+
+  /** The page as `draw` draws it now, kept as a picture for the mixes it is a part of (`Mix`); `black`, what is black of it besides. */
+  keep(as: Kept, draw: () => void, black: Black | null): void {
+    draw();
+    const texture = this.spare.pop() ?? this.made();
+    this.gl.copyFramebufferToTexture(texture);
+    this.forget();
+    this.kept = { of: as, texture, black };
+  }
+
+  private show(i: number, texture: THREE.Texture, black: Black | null): void {
+    const { page, frame, dark } = this.material.uniforms;
+    page.value[i] = texture;
+    dark.value[i] = black?.dark ?? 0;
+    if (!black) return;
+    const { left, top, width, height } = black.frame;
+    // (from the picture's bottom left, as a texture is read)
+    frame.value[i].set(left / black.width, 1 - (top + height) / black.height, (left + width) / black.width, 1 - top / black.height);
+  }
+
+  private forget(): void {
+    if (!this.kept) return;
+    const { texture } = this.kept;
+    const at = this.gl.getDrawingBufferSize(new THREE.Vector2());
+    // (kept while the window was another size: of no use for the next)
+    if (texture.image.width === at.x && texture.image.height === at.y) this.spare.push(texture);
+    else texture.dispose();
+    this.kept = null;
   }
 
   private letGo(t: Taken): void {
@@ -76,6 +125,10 @@ export class PageMix {
     this.size = size;
     this.spare.forEach((t) => t.dispose());
     this.spare = [];
+    // (what it held of the page as it was is gone with the context; the window only made another size, it is seen on, over it)
+    const renewals = viewOf(this.gl)?.renewals ?? 0;
+    if (renewals !== this.renewals) this.kept = null;
+    this.renewals = renewals;
   }
 
   private made(): THREE.FramebufferTexture {
@@ -89,6 +142,8 @@ export class PageMix {
 
   dispose(): void {
     for (const t of [...this.taken.map((x) => x.texture), ...this.spare]) t.dispose();
+    this.kept?.texture.dispose();
+    this.kept = null;
     this.taken = [];
     this.spare = [];
     this.sheet.geometry.dispose();
@@ -96,14 +151,15 @@ export class PageMix {
   }
 }
 
-/** The pictures added up, each by its share: as they are on the screen, their colours neither turned nor mapped. */
+/** The pictures added up, each by its share and black outside its frame as far as it is (`dark`): as they are on the screen, their colours neither turned nor mapped. */
 function mixing(): THREE.ShaderMaterial {
   const of = Array.from({ length: MOST }, (_, i) => i);
   return new THREE.ShaderMaterial({
-    uniforms: { page: { value: of.map(() => null) }, share: { value: of.map(() => 0) } },
+    uniforms: { page: { value: of.map(() => null) }, share: { value: of.map(() => 0) }, frame: { value: of.map(() => new THREE.Vector4(0, 0, 1, 1)) }, dark: { value: of.map(() => 0) } },
     vertexShader: "varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
-    fragmentShader: `uniform sampler2D page[${MOST}]; uniform float share[${MOST}]; varying vec2 at;
-void main() { vec3 c = vec3(0.0); ${of.map((i) => `c += share[${i}] * texture2D(page[${i}], at).rgb;`).join(" ")} gl_FragColor = vec4(c, 1.0); }`,
+    fragmentShader: `uniform sampler2D page[${MOST}]; uniform float share[${MOST}]; uniform vec4 frame[${MOST}]; uniform float dark[${MOST}]; varying vec2 at;
+float seen(vec4 f, float d) { vec2 inside = step(f.xy, at) * step(at, f.zw); return 1.0 - d * (1.0 - inside.x * inside.y); }
+void main() { vec3 c = vec3(0.0); ${of.map((i) => `c += share[${i}] * seen(frame[${i}], dark[${i}]) * texture2D(page[${i}], at).rgb;`).join(" ")} gl_FragColor = vec4(c, 1.0); }`,
     depthTest: false,
     depthWrite: false,
     toneMapped: false,

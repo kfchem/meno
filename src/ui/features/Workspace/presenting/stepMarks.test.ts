@@ -4,7 +4,7 @@ import { ACS_1996 } from "../../../../lib/chem/style";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { EditorState, SlideStep, Thing } from "../store/types";
 import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
-import { marksOf, stepWide, type StepMark } from "./stepMarks";
+import { marksOf, pairLines, stepWide, type StepMark } from "./stepMarks";
 import { boxOfThing, thingsOnPage } from "./stepThings";
 
 const C = (id: number, x: number, y = 0) => ({ id, el: "C", x, y, r: 0.3 });
@@ -119,5 +119,31 @@ describe("how wide a number is", () => {
   it("is a twenty-fifth of its slide's height, to be read where the slide fills the view; on a smaller slide, no less than it is", () => {
     expect(stepWide(25, 0.4)).toBe(1);
     expect(stepWide(5, 0.4)).toBe(0.4);
+  });
+});
+
+describe("the lines from what becomes something else to what it becomes", () => {
+  const slides = (more: object, second: object = {}): Partial<WorkspaceDocument> => ({
+    slides: [{ id: 1, x: 0, y: 0, w: 32, h: 18, ...more }, { id: 2, x: 50, y: 0, w: 32, h: 9, ...second }],
+    pictures: [picture(1, 5, 0), picture(2, 50, 0)],
+  });
+  const lines = (more: Partial<WorkspaceDocument>) => pairLines(page([], more), ACS_1996);
+  const morph = (into: Thing): SlideStep => ({ id: 1, motion: "morph", things: [propane], into, start: "click", seconds: 1 });
+
+  it("go from the edge of the one to the edge of the other, for a step and for a change of slide, as large as the smaller slide's number", () => {
+    const got = lines(slides({ steps: [morph(pic(1))] }, { change: { pairs: [{ from: pic(1), into: pic(2) }] } }));
+    expect(got.map((l) => [l.key, l.h, l.things])).toEqual([["step-1", 18, [propane, pic(1)]], ["change-2-0", 9, [pic(1), pic(2)]]]);
+    // (a picture's box has the light round it: a little out from its own edge)
+    expect(got[1].from).toEqual({ x: expect.closeTo(6, 0), y: 0 });
+    expect(got[1].to).toEqual({ x: expect.closeTo(49, 0), y: 0 });
+    expect(got[0].from.x).toBeGreaterThan(-6.1);
+    expect(got[0].to.x).toBeCloseTo(4, 0);
+  });
+
+  it("are none between two that meet, nor for a pair the talk does not see", () => {
+    expect(lines({ ...slides({ steps: [morph(pic(1))] }), pictures: [picture(1, -7, 0), picture(2, 50, 0)] })).toEqual([]);
+    // (nor where the one lies within the other, off its middle)
+    expect(lines({ ...slides({ steps: [morph(pic(1))] }), pictures: [picture(1, -5, 1, 14, 12), picture(2, 50, 0)] })).toEqual([]);
+    expect(lines(slides({}, { change: { pairs: [{ from: pic(2), into: pic(1) }] } }))).toEqual([]);
   });
 });

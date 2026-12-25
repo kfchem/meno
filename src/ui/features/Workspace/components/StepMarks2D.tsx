@@ -2,7 +2,8 @@
  * The slides' steps on the page (docs/PRESENTING.md, *Steps*), while the column lists them: each thing a step names carries, beside
  * it (presenting/stepMarks), the number of the click that brings the step - as a slide carries its place in the talk; a ring where
  * the step takes the thing out of view. A step that starts with or after the one before has that one's number. They come and go
- * eased, as the list does, and go eased to another side of their thing; never in a talk, a picture of the page or a print.
+ * eased, as the list does, and go eased to another side of their thing; never in a talk, a picture of the page or a print. With them,
+ * the line from each thing to the one it becomes (./StepPairs2D).
  *
  * And the slide most nearly in view, for the list to hold open (`slideSeen`): told once the view has rested.
  */
@@ -18,6 +19,7 @@ import { stepsLit } from "../presenting/stepThings";
 import { useEditor, useEditorStore } from "../store";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { pageLength } from "../utils/pageScale";
+import StepPairs2D from "./StepPairs2D";
 import { NUMBER_PX, SlideNumber, usePartFrame } from "./slideNumber";
 
 /** How wide a slide's own number is, on a slide `h` tall; how wide a step's is at the least, beside it; and how much of its disc is seen, at rest and with what it is on selected. */
@@ -67,6 +69,7 @@ function Marks({ font, opacity }: { font: string | null; opacity: () => number }
   const rest = useCallback(() => REST * opacity(), [opacity]);
   return (
     <>
+      <StepPairs2D page={page} opacity={opacity} />
       {marks.map((m) => (
         <Mark key={m.key} x={m.x} y={m.y} dx={m.dx} dy={m.dy} n={m.n} out={m.out} wide={m.wide} font={font} opacity={bright.has(m.step) ? opacity : rest} figuresSeen={opacity} />
       ))}

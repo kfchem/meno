@@ -9,22 +9,36 @@ A slide is a frame on the page: what lies under it is what the audience sees. Ch
 - Its number stands at its upper left, and a dashed arrow leads on to the next slide. Neither shows in the talk, nor in any picture of the page.
 - Drag its number onto another slide to give it that slide's place in the talk; nothing moves on the page. *Earlier in the talk* and *Later in the talk*, on its right-click menu, move it one place.
 - Press and hold its edge, then drag, to move it. Click its edge to choose it, then drag a corner to make it larger or smaller.
-- Its right-click menu, on its edge or its number, also has *Shape*, which says 16:9 or 4:3 and opens to both, *Select what is on it*, *Show the page around it* and *Delete slide*.
+- Its right-click menu, on its edge or its number, also has *Shape*, which says 16:9 or 4:3 and opens to both, *Select what is on it*, *Show the page around it* and *Delete slide*. *Duplicate* puts a copy of the slide beside it, next in the talk ([One structure becoming another](#slide-morph)).
 
 ## Steps on a slide {#slide-steps}
 
 What is on a slide can come one thing after another. A step says what comes or goes, at which click, and how long it takes. A slide with no steps is shown whole.
 
-- Choose one thing on a slide, or several, right-click, and choose *Add a step*, which opens to *Fade in* and *Fade out*. The new step goes last on its slide.
+- Choose one thing on a slide, or several, right-click, and choose *Add a step*, which opens to *Fade in* and *Fade out* - and, for a structure, *Morph into…* ([One structure becoming another](#slide-morph)). The new step goes last on its slide.
 - *Steps*, on a slide's right-click menu, lists the steps of the whole talk at the right, slide by slide, in the order they happen. A number is the click that brings the step; a line marks a step that starts with the one before it, and a clock one that starts after it, or by itself after the slide comes.
 - The arrow at the end of a step opens *Starts* - *On click*, *With the one before* or *After the one before* - *Motion*, *Length*, in seconds, and *Delete step*. The first step of a slide starts *On click* or *After the slide comes*, by itself.
 - Drag a step to another place on its slide, or a slide's name to another place in the talk. Escape lets go of it.
+- Between two slides, the list says how the talk goes to the next: *Move*, the view moving across the page, or *Fade*, one slide fading into the other. The arrow at the end of that row opens the choice, and a fade's *Length*.
 - Click a step to choose what it is on. What is chosen on the page lights its steps in the list.
 - *Add a step for what is selected*, at the foot of the list, does what *Add a step* on the right-click menu does.
 - While the list is open, each thing with a step has the number of its click beside it on the page: on a disc where it comes, in a ring where it goes. The numbers show neither in the talk nor in any picture of the page.
 - Delete a thing and it leaves its steps; undo brings both back. A thing made again - a 3D structure, or a workflow step's results - keeps its steps. If nothing takes its place, such as when a workflow step gives fewer results than before, or results that cannot be told apart, a mark at the top right says how many steps lost something.
 - Molecules in one stack count as one thing in a step: the step brings whichever of them the stack shows.
 - A slide copied together with what is on it keeps its steps in the copy. A slide cut by itself has its steps again when you paste it on the same page. Where what a step showed is not on the page you paste on, the slide comes without that step, and the same mark says so.
+
+## One structure becoming another {#slide-morph}
+
+A structure can turn into another in front of the audience, atom by atom: what the two share stays and moves, what only the first has goes, and what only the second has comes.
+
+- On one slide: choose the two structures, right-click, and choose *Add a step*, then *Morph into…*. The click that brings the step turns the first into the second, which is not on the slide until then. Of the two, the first is the one more to the left; *Swap the two*, in the step's choices, turns it round.
+- Draw the two the same way round: what lies the other way round in the second is seen to turn over on its way. *Turn over left to right*, on a structure's right-click menu, puts it right; an edited copy of the first lies right from the start.
+- With one structure chosen, *Morph into…* leads a dashed line from it to the pointer: click the structure it becomes. A click on nothing, or Escape, lets it go.
+- From one slide to the next: choose one structure on each and do the same. They go over as the talk goes from the one slide to the other. The list of steps says so between the two slides; the arrow at the end of that row shows each pair, with a button to delete it.
+- To change a slide little by little, choose *Duplicate* on its right-click menu. The copy is the next slide, its structures paired with the first's, and the talk fades to it. Edit the copy: what you leave as it is stays still in the talk, and what you change goes over. The copy has no steps and holds what the slide shows after its last step.
+- Open the step, or the row between the two slides, to see what the two share, in Meno's colour. Where an atom is taken for the wrong one, choose the two, right-click, and choose *Atom map* ([3D structures](3d#linked)): that map comes first.
+- Two structures that share less than 60 % of the smaller one's atoms, hydrogens left out, fade one into the other; the list says so.
+- While the list is open, a dashed line on the page joins the two of each pair.
 
 ## Presenting {#presenting}
 

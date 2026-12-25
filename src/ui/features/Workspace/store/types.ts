@@ -535,7 +535,9 @@ export type SlideStep = StepOf<Thing> & { id: number };
  * How a talk comes to a slide from the one before it, where that is not the view's move as ever: a fade, and how long it takes, in
  * seconds; and the things of an earlier slide that go over into things of this one as it does.
  */
-export type ChangeOf<T> = { fade?: number; pairs?: readonly { from: T; into: T }[] };
+export type ChangeOf<T> = { fade?: number; pairs?: readonly PairOf<T>[] };
+/** Two things, the one of which goes over into the other. */
+export type PairOf<T> = { from: T; into: T };
 export type SlideChange = ChangeOf<Thing>;
 /** A slide as a file or a copy has it: its steps' things by their places. */
 export type SlideCarried = SlideNaming<ThingAt>;
@@ -2094,8 +2096,19 @@ export type EditorState = {
   removeSlideStep: (id: number) => void;
   /** How the talk comes to a slide from the one before it: null, by the view's move. */
   changeToSlide: (id: number, change: SlideChange | null) => void;
-  /** What a step names, selected on the page: it alone. */
-  selectStepThings: (id: number) => void;
+  /** What a step names, or a pair, selected on the page: it alone; of one out of sight in its stack, what the stack shows. */
+  selectThings: (things: readonly Thing[]) => void;
+  /** What is selected made to become something else in the talk (presenting/pairs `morphOffered`): two structures paired, as one step to undo; a single one, waiting for the one it becomes (`morphFrom`, the view's), which the next press on the page says. */
+  morphSelected: (view: ShowBox | null) => void;
+  morphFrom: Thing | null;
+  /** The structure waiting paired with `into`, where the two can be; and let go of, with nothing done. */
+  morphInto: (into: Thing, view: ShowBox | null) => void;
+  dropMorph: () => void;
+  /** A step's two things the other way round; and a pair of the talk's coming to a slide taken away, by its place among them. */
+  swapMorph: (step: number) => void;
+  removeSlidePair: (slide: number, at: number) => void;
+  /** A copy of a slide, with what its steps leave on it, put beside it and next in the talk, each structure on it becoming its copy (presenting/pairs), as one step to undo; its id. */
+  duplicateSlide: (id: number) => number | null;
   /** What is on a slide selected, the slide with it: all of it whose middle lies in it, as a box selects. */
   selectOnSlide: (id: number) => void;
   /** The shapes on the page, from the back (docs/PRESENTING.md, *Shapes*); which are selected, which is under the pointer, and one being drawn - the view's. */

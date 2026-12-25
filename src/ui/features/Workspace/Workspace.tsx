@@ -351,6 +351,7 @@ import { emptyPageLineShown, pageHoldsNothing, thingInHand } from "./utils/empty
 import { pageComing } from "./utils/pageComing";
 import { useWaitedFor, whileOnItsWay } from "../../views/onItsWay";
 import PresentLayer from "./presenting/PresentLayer";
+import { morphOffered } from "./presenting/pairs";
 import { stepTargets } from "./presenting/stepThings";
 import { isStandard, reshaped, slideAround, slideInView, slideOfView, STANDARD, WIDE } from "./presenting/slides";
 import { FIRST_PAPER, frameOfPaper, printFrameAround, talkOf, withPaper } from "./presenting/printFrames";
@@ -3121,6 +3122,7 @@ function WorkspaceContent({
               onPresent: () => st.present(i),
               ...(i > 0 ? { onEarlier: () => st.orderSlide(s.id, i - 1) } : {}),
               ...(i < talk.length - 1 ? { onLater: () => st.orderSlide(s.id, i + 1) } : {}),
+              onDuplicate: () => void st.duplicateSlide(s.id),
               around: !!s.around,
               onAround: () => st.updateSlide(s.id, { around: !s.around }),
               standard: isStandard(s),
@@ -3239,6 +3241,17 @@ function WorkspaceContent({
                   const st = store.getState();
                   closeMenu();
                   if (st.addStepsForSelection(motion, viewBox())) st.showStepList(true);
+                }
+              : undefined
+          }
+          onMorph={
+            menu.selection === "here" && morphOffered(store.getState(), viewBox())
+              ? () => {
+                  // (a single structure waits for the one it becomes: the list, shown, says what to press)
+                  const st = store.getState();
+                  closeMenu();
+                  st.showStepList(true);
+                  st.morphSelected(viewBox());
                 }
               : undefined
           }
@@ -3953,6 +3966,9 @@ function WorkspaceContent({
           <StackChips2D />
           <MagnifiedMarks2D />
           <FigureNotes2D />
+          {/* A talk's page, drawn as its slides' steps have it: what has not come yet not there, what comes or goes faded, one structure
+              becoming another drawn as the page's are (docs/PRESENTING.md, *Steps*) */}
+          <TalkPage />
         </DrawnLayoutProvider>
         {/* the page's scale, for chips drawn on it in HTML */}
         <PageScale />
@@ -3963,8 +3979,6 @@ function WorkspaceContent({
         <PanZoom2D />
         {/* a talk given from the slides: the view, the molecules turned in it, the keys (docs/PRESENTING.md) */}
         <Presenter />
-        {/* ... and the page drawn as its slides' steps have it: what has not come yet not there, what comes or goes faded (docs/PRESENTING.md, *Steps*) */}
-        <TalkPage />
         {/* (the page in step with the column over the canvas's right side, and with a panel beside it) */}
         <FollowCover />
         <FollowStyle />

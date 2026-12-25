@@ -457,3 +457,19 @@ export function partAt(p: P, atoms: readonly AtomAt[], bonds: readonly Pick<Bond
   }
   return bond ? { bond: bond.id } : null;
 }
+
+/**
+ * A curve laid for ends at `was` carried to ends at `now` - turned, scaled and moved as the line between them was - so that one settling
+ * keeps to its ends as they move.
+ */
+export function carriedTo(shape: PushShape, was: readonly [P, P], now: readonly [P, P]): PushShape {
+  const a = { x: was[1].x - was[0].x, y: was[1].y - was[0].y };
+  const b = { x: now[1].x - now[0].x, y: now[1].y - now[0].y };
+  const l2 = a.x * a.x + a.y * a.y;
+  if (l2 < 1e-18) return shape;
+  // (the turn and scale that takes a to b, as a complex number b / a)
+  const c = (b.x * a.x + b.y * a.y) / l2;
+  const sn = (b.y * a.x - b.x * a.y) / l2;
+  const pt = (p: P): P => ({ x: (p.x - was[0].x) * c - (p.y - was[0].y) * sn + now[0].x, y: (p.x - was[0].x) * sn + (p.y - was[0].y) * c + now[0].y });
+  return { start: pt(shape.start), c1: pt(shape.c1), c2: pt(shape.c2), end: pt(shape.end), dots: shape.dots.map((d) => ({ ...d, c: pt(d.c) })) };
+}

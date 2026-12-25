@@ -13,7 +13,14 @@ export type Stage = {
   bands: (HTMLDivElement | null)[];
   screen: HTMLDivElement | null;
   count: HTMLDivElement | null;
+  /** The black about the slide shown, as the veil has it - or, as a slide comes by a fade, as the page is drawn with it (./TalkPage): the slide's frame on the canvas, and how black what is outside it is, 0 to 1. */
+  black: Black | null;
+  /** How far down from the screen's top a slide keeps clear, in pixels (./Presenter). */
+  top: number;
 };
+
+/** What is black of a picture of the page `width` by `height` pixels: all outside `frame`, as much as `dark` says. */
+export type Black = { frame: OnScreen; width: number; height: number; dark: number };
 
 const stages = new WeakMap<EditorStore, Stage>();
 
@@ -21,7 +28,7 @@ const stages = new WeakMap<EditorStore, Stage>();
 export function stageOf(store: EditorStore): Stage {
   let s = stages.get(store);
   if (!s) {
-    s = { layer: null, veil: null, bands: [null, null, null, null], screen: null, count: null };
+    s = { layer: null, veil: null, bands: [null, null, null, null], screen: null, count: null, black: null, top: 0 };
     stages.set(store, s);
   }
   return s;

@@ -6,12 +6,14 @@ import { describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from ".";
 import { ACS_1996 } from "../../../../lib/chem/style";
 import { createWorkspaceDocument } from "../document";
-import { marksOf } from "../presenting/stepMarks";
+import { thingsNamed } from "../presenting/slideSteps";
+import { morphsNear, morphsOf, turnsAt } from "../presenting/morphs";
+import { marksOf, pairLines } from "../presenting/stepMarks";
 import { seenFor, stepsOnStacks } from "../presenting/stepsOnStacks";
-import { stepsLit } from "../presenting/stepThings";
+import { pairsLit, stepsLit } from "../presenting/stepThings";
 import { thereNow, thingsAway } from "../presenting/talk";
 import { talkFadesOf } from "../presenting/talkFades";
-import type { Atom, Molecule3D, SlideStep, Thing } from "./types";
+import type { Atom, Molecule3D, SlideChange, SlideStep, Thing } from "./types";
 
 const mol = (id: number): Thing => ({ thing: "molecule", id });
 const solid = (id: number, x: number, stack?: number, spread?: true): Molecule3D =>
@@ -108,7 +110,7 @@ describe("a step on a stack of molecules in 3D", () => {
     e.state().showInStack(5, 2);
     expect(seenFor(e.state())(mol(1))).toEqual([mol(2)]);
     expect(seenFor(e.state())(mol(4))).toEqual([mol(4)]);
-    e.state().selectStepThings(1);
+    e.state().selectThings(thingsNamed(e.state().slides[0].steps![0]));
     expect([...e.state().sel3d]).toEqual([2]);
     expect(stepsLit(e.state())).toEqual([1]);
     expect(marksOf(e.state(), ACS_1996, () => 1, () => 1).map((m) => m.key)).toEqual(["1-molecule:2"]);
@@ -156,7 +158,7 @@ describe("a step on a stack of drawings", () => {
     f.state().presentOn();
     expect(drawnThere(f)).toEqual([11, 13]);
     f.state().endPresenting();
-    f.state().selectStepThings(1);
+    f.state().selectThings(thingsNamed(f.state().slides[0].steps![0]));
     expect([...f.state().sel.atoms].sort((a, b) => a - b)).toEqual([11, 12, 13]);
     expect(stepsLit(f.state())).toEqual([1]);
   });
@@ -183,5 +185,77 @@ describe("a step on a stack of drawings", () => {
     expect(e.named()).toEqual([[{ structure: 21 }]]);
     e.doc.undo();
     expect(e.named()).toEqual([[{ structure: 11 }]]);
+  });
+});
+
+describe("a drawing of a stack that becomes another", () => {
+  const the = (structure: number): Thing => ({ structure });
+  /** The page, with a structure of one atom (51) on the second slide, and how the talk comes to that slide, or a step of the first. */
+  const with51 = ({ change, steps }: { change?: SlideChange; steps?: SlideStep[] }) => {
+    const e = page([]);
+    e.doc.edit("page", (d) => ({ ...d, model: { ...d.model, atoms: [...d.model.atoms, atom(51, 50), atom(61, -5)] }, slides: d.slides!.map((s) => (s.id === 2 ? { ...s, ...(change ? { change } : {}) } : { ...s, ...(steps ? { steps } : {}) })) }));
+    return e;
+  };
+
+  it("does so as what the stack shows, whichever that is as the talk goes to the next slide", () => {
+    const e = with51({ change: { pairs: [{ from: the(11), into: the(51) }] } });
+    for (const [record, shown] of [[1, 21], [2, 31]] as const) {
+      e.state().showRecord(7, record);
+      expect(turnsAt(e.state(), 1)).toEqual([{ a: `structure:${shown}`, b: "structure:51" }]);
+      expect(morphsNear(e.state(), { at: 0 }).map((m) => [m.from, m.into])).toEqual([[shown, 51]]);
+      expect(pairLines(e.state(), ACS_1996).map((l) => l.things)).toEqual([[the(shown), the(51)]]);
+      e.state().setSel({ atoms: new Set([shown]), bonds: new Set() });
+      expect(pairsLit(e.state())).toEqual(["2-0"]);
+    }
+  });
+
+  it("does so within a slide too, by a click and back, and its row and its line are of what is shown", () => {
+    const e = with51({ steps: [{ id: 1, motion: "morph", things: [the(11)], into: the(61), start: "click", seconds: 1 }] });
+    e.state().showRecord(7, 1);
+    const set: unknown[] = [];
+    const fades = talkFadesOf(e.store);
+    fades.turner = { ready: () => true, setOut: (t) => void set.push(...t.map((x) => [x.a, x.b, x.is])) };
+    for (const all of [morphsOf(e.state(), 0), morphsNear(e.state(), { at: 0 })]) expect(all.map((m) => [m.from, m.into])).toEqual([[21, 61]]);
+    expect(pairLines(e.state(), ACS_1996).map((l) => l.things)).toEqual([[the(21), the(61)]]);
+    e.state().present(0);
+    fades.seen(0);
+    fades.seen(1000);
+    e.state().presentOn();
+    fades.seen(2000);
+    fades.seen(4000);
+    e.state().presentBack();
+    expect(set).toEqual([["structure:21", "structure:61", 1], ["structure:21", "structure:61", 0]]);
+  });
+
+  it("is paired once: paired as another record is shown, what the stack was paired with there is let go of", () => {
+    const e = with51({ change: { fade: 2, pairs: [{ from: the(11), into: the(51) }] } });
+    e.doc.edit("page", (d) => ({ ...d, model: { ...d.model, atoms: [...d.model.atoms, atom(52, 55)] } }));
+    e.state().showRecord(7, 1);
+    e.state().setSel({ atoms: new Set([21, 52]), bonds: new Set() });
+    e.state().morphSelected(null);
+    expect(e.state().slides[1].change).toEqual({ fade: 2, pairs: [{ from: the(21), into: the(52) }] });
+  });
+
+  it("goes over to the slide after from a copy put between, though another record of the stack was named", () => {
+    const e = with51({ change: { pairs: [{ from: the(11), into: the(51) }] } });
+    e.state().showRecord(7, 1);
+    e.state().duplicateSlide(1);
+    const [, copy, next] = e.state().slides;
+    const into = copy.change!.pairs!.find((p) => "structure" in p.from && p.from.structure === 21)!.into;
+    expect(next.change!.pairs).toEqual([{ from: into, into: the(51) }]);
+    expect(turnsAt(e.state(), 2)).toHaveLength(1);
+  });
+
+  it("is what the slide's steps have made of the stack by then: brought by one, it goes first; taken away by one, it is on no copy", () => {
+    const fade = (motion: "in" | "out"): SlideStep => ({ id: 1, motion, things: [the(11)], start: "click", seconds: 1 });
+    const e = with51({ steps: [fade("in")] });
+    e.state().showRecord(7, 1);
+    e.state().setSel({ atoms: new Set([61, 21]), bonds: new Set() });
+    e.state().morphSelected(null);
+    expect(e.state().slides[0].steps![1]).toMatchObject({ motion: "morph", things: [the(21)], into: the(61) });
+    const gone = with51({ steps: [fade("out")] });
+    gone.state().showRecord(7, 1);
+    gone.state().duplicateSlide(1);
+    expect(gone.state().slides[1].change!.pairs!.map((p) => p.from)).toEqual([the(61)]);
   });
 });

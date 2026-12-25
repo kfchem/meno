@@ -109,7 +109,7 @@ describe("a step for what is selected", () => {
     const { state, put } = editor();
     put(0, { things: [{ structure: 11 }, pic(1)] });
     state().selectSlides([2]);
-    state().selectStepThings(1);
+    state().selectThings(thingsNamed(state().slides[0].steps![0]));
     expect([[...state().sel.atoms], [...state().selPictures], [...state().selSlides]]).toEqual([[11, 12], [1], []]);
   });
 });
