@@ -18,6 +18,8 @@ import type { StepKind } from "../../workflow/kinds";
 import type { Bound } from "../../../../../lib/boundOptions";
 import * as wf from "../../workflow/model";
 import { heldSets } from "../../workflow/onPage";
+import { flowLeaves } from "../../workflow/leaves";
+import { questionNow, type DeleteQuestion } from "../../workflow/deleteAsked";
 import { appendParts, partsBounds, type FlowParts } from "../../workflow/parts";
 import { GAP } from "../../workflow/look";
 import { placeCard } from "../../workflow/place";
@@ -25,7 +27,7 @@ import { proceduresSaved } from "../../workflow/procedures";
 import { fitResultSets, placeAsSet, type RunWith } from "../../workflow/run";
 import { framesSettled, setSized } from "../../workflow/fitFrames";
 import type { Side } from "../../pageGl/hits";
-import { holdsOwn, type Frame } from "../../workflow/entries";
+import type { Frame } from "../../workflow/entries";
 import type { DrawnRecord, EditorState, Molecule3D, WireEnd, WorkflowView } from "../types";
 import { createStepRuns } from "./stepRuns";
 import { positionIds } from "../../workflow/substituents";
@@ -172,11 +174,11 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
     removeSet: (id: number | readonly number[], asked = false) => {
       const ids = typeof id === "number" ? [id] : [...id];
       // (one that holds its molecules itself, on no page, is asked about first: they go with it)
-      if (!asked && ids.some((x) => holdsOwn(doc.getState().sets?.find((b) => b.id === x)))) return set({ askDeleteSet: ids });
+      if (!asked && flowLeaves(get(), { sets: ids, steps: [] }, "delete").stays.sets.length) return set({ askDelete: { sets: ids, steps: [] } });
       if (edit(ids.length > 1 ? "delete sets" : "delete set", (d) => ids.reduce((n, x) => wf.removeSet(n, x), d)))
         set((prev: EditorState) => ({
           ...prev,
-          askDeleteSet: null,
+          askDelete: null,
           setsRead: prev.setsRead.filter((s) => !ids.includes(s)),
           setTableShown: prev.setTableShown != null && ids.includes(prev.setTableShown) ? null : prev.setTableShown,
           hoveredSet: prev.hoveredSet != null && ids.includes(prev.hoveredSet) ? null : prev.hoveredSet,
@@ -254,17 +256,29 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
     removeStep: (id: number, asked = false) => {
       const step = doc.getState().steps?.find((s) => s.id === id);
       if (!step) return;
-      // (one running is asked about first: deleting it stops it)
-      if (step.running && !asked) return set({ askDeleteStep: id });
+      // (one running, or with a run the chemist keeps, is asked about first: workflow/leaves)
+      if (!asked && flowLeaves(get(), { sets: [], steps: [id] }, "delete").stays.steps.length) return set({ askDelete: { sets: [], steps: [id] } });
       if (edit("delete step", (d) => wf.removeStep(d, id))) {
         forgetJobs(step);
         set((prev: EditorState) => ({
           ...prev,
-          askDeleteStep: null,
+          askDelete: null,
           openStep: prev.openStep === id ? null : prev.openStep,
           hoveredStep: prev.hoveredStep === id ? null : prev.hoveredStep,
         }));
       }
+    },
+    letDelete: (go: boolean, shown?: DeleteQuestion) => {
+      const asked = get().askDelete;
+      // (a yes to words that no longer hold is none: the question stands, as it is now)
+      const now = go && shown ? questionNow(get()) : null;
+      if (shown && now && (now.title !== shown.title || now.message !== shown.message)) return;
+      set({ askDelete: null });
+      if (!asked || !go) return;
+      if (asked.selected) return get().deleteSelection(asked.selected);
+      // (asked of a card's or a set's own menu: one step, or sets)
+      asked.steps.forEach((id) => get().removeStep(id, true));
+      if (asked.sets.length) get().removeSet(asked.sets, true);
     },
     holdUndo: (by: number) => {
       // (where they would come to, however many: a step running now and not there is taken away)

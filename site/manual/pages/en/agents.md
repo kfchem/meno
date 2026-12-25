@@ -260,7 +260,7 @@ a reaction arrow deleted leaves its words standing;
 a step's wires go with it, and the sets of its exits that hold nothing;
 a set's wires go with it, what it holds staying.
 A deleted name is never given again.
-A step that is running, or a set that holds its molecules itself, is deleted only by the person.
+A step that is running or has a run the person keeps, or a set that holds its molecules itself, is deleted only by the person.
 Refused, nothing changed, where any of that lies outside the frame: words tied to it there, an arrow to an atom there, a wire from a set there.
 The answer lists what went beyond what was named ("alsoDeleted", "removed"), words now on another atom ("retied"), what is left of each structure by its name now ("left"), a set that holds nothing now, with the steps that take it ("emptied"), and what reads otherwise.
 "move": structures, atoms or bonds of a drawing, an orbital on no atom or bond, and a workflow's steps and sets, moved together "by" how far, as a drag moves them - `{"command": "move", "ids": ["structure:12"], "by": {"x": 4, "y": 0}}` - or atoms each put at its own place, "places" - `{"command": "move", "places": {"atom:3": {"x": 12.5, "y": 8}}}`.

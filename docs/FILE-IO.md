@@ -1595,7 +1595,8 @@ work.meno (zip)
 - **Save takes every file a workspace keeps from where it is, never
   through the page.** The outputs its molecules were read from, its texts,
   its PDFs and its pictures are listed by the page, by their SHA-256, with
-  the workspace's JSON; Meno then adds each to the file being written from
+  the workspace's JSON - the pictures a step's earlier runs gave with those
+  on the page, each once; Meno then adds each to the file being written from
   wherever it finds it whole (`src-tauri/src/keptjobs.rs`,
   `kept_files_where`): the file saved over as it is now - whoever wrote
   it - the workspace file the canvas was last saved to, or opened from, a
@@ -1698,7 +1699,11 @@ work.meno (zip)
     among what the table says was not read; a table with no column that
     reads, whole. A number a set holds that is no finite number in a unit
     Meno knows; a field of what worked a value out, or where, that does
-    not read.
+    not read. Within a step's earlier run, a chart, a table or a number
+    it gave, as a set's are, and what an exit gave of no kind Meno knows (a
+    result of an earlier run): the run stays, with what of it reads. Its
+    molecules, structures and pictures that do not read are counted on the
+    run's own row of the step's card.
   - **Marks of which frames failed, or are no minimum, fail closed.** A
     molecule's marks of failure or of imaginary frequencies that do not
     read - not one for each frame, or one that is neither a mark nor

@@ -33,6 +33,7 @@ import { gvmlImages, gvmlPicture } from "../../../lib/office/gvml";
 import { drawingLayout, type PictureState } from "./fileActions";
 import type { Drawn } from "./store/types";
 import { readRecord, recordText } from "./utils/copyPaste";
+import { withoutRuns } from "./workflow/parts";
 import { solidsDrawnInSteps, solidsImageOn, solidsPicture, type SolidsDrawn } from "./render3d";
 import { plexReady } from "./pageGl/valueChips";
 import { breath } from "./utils/breath";
@@ -79,8 +80,9 @@ const utf8 = new TextEncoder();
  * draws it: its molecules in 3D as seen, and the layout of the rest.
  */
 export function laidOut(part: Drawn, aromatic: PictureState, style: DrawingStyle) {
-  // (the bond's printed length always said: a copy pasted into a workspace of another style is converted)
-  const record = recordText({ ...part, bondPt: part.bondPt ?? style.bondLengthPt, labelPt: part.labelPt ?? inPoints(style.fontSize, style) });
+  // (the bond's printed length always said: a copy pasted into a workspace of another style is converted; the runs a step carries left to
+  //  the clipboard's own record: a picture in a document is kept with it, read back and drawn again each time it is opened there)
+  const record = recordText({ ...part, ...(part.flow ? { flow: withoutRuns(part.flow) } : {}), bondPt: part.bondPt ?? style.bondLengthPt, labelPt: part.labelPt ?? inPoints(style.fontSize, style) });
   // (the picture, of a stack, the one it shows - of a stack of drawings, the record; the record, all of it: utils/stacks)
   const drawing = seenDrawing(part);
   const seen = drawing.molecules3d ? { ...drawing, molecules3d: seenOnly(drawing.molecules3d) } : drawing;

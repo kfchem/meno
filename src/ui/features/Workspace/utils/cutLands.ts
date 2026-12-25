@@ -1,5 +1,5 @@
 import type { Bond, Drawn, EditorState, Model } from "../store/types";
-import { bareCarbon, type WorkspaceDocument } from "../document";
+import { bareCarbon } from "../document";
 import { relationAtoms } from "../../../../lib/chem/relation";
 import { styleOf } from "../../../../lib/chem/style";
 import { setMembers, structuresOf } from "../workflow/entries";
@@ -7,7 +7,9 @@ import { partsOf } from "../workflow/parts";
 import { numberTextOff } from "./atomNumbers";
 import { carriedByCycle, cycleThings } from "./cycles";
 import { drawnDeleted, flowCut } from "./drawnDeleted";
+import { runningSteps } from "../workflow/leaves";
 import type { partTaken } from "./partTaken";
+import { pageOf } from "./pageOf";
 import { refPageOf } from "./relations";
 import { fillsBroken } from "./rings";
 import { tiedCaptionsSettled } from "./tiedCaptions";
@@ -136,7 +138,11 @@ function thingsCut({ part, ids3d, ...taken }: Taken, was: EditorState, structure
   for (const id of steps)
     things.set(`steps ${id}`, (s) => {
       const [step] = partsOf(s, new Set(), new Set([id])).steps;
-      return step ? placed(step) : null;
+      if (!step) return null;
+      // (with the runs it had, each as it is: one that ended since is not on the clipboard)
+      const { ran, runs } = s.steps.find((x) => x.id === id)!;
+      const { as, at } = placed(step);
+      return { as: [...as, ran, ...(runs ?? [])], at };
     });
   return things;
 }
@@ -175,6 +181,12 @@ function joined(keys: Iterable<string>, cut: Drawn, was: EditorState, now: Edito
     for (const w of carried.captions) join(`captions ${w}`, `cycles ${c.id}`);
   }
   return root;
+}
+
+/** Whether a cut would take nothing at all off the page as it is: a step that is running, or a set that holds its molecules itself, alone. */
+export function takesNothing(taken: Taken, now: EditorState): boolean {
+  const page = pageOf(now);
+  return drawnDeleted(page, taken.cut ?? taken.part, taken.ids3d, runningSteps(now)) === page;
 }
 
 /**
@@ -226,12 +238,13 @@ export function cutLands(
     };
     if (came("atoms") || came("molecules") || came("pictures")) keep(`sets ${id}`);
   }
-  for (const { id } of cut.flow?.steps ?? []) if (now.steps.find((s) => s.id === id)?.running && !was.steps.find((s) => s.id === id)?.running) keep(`steps ${id}`);
+  const [ran, running] = [runningSteps(was), runningSteps(now)];
+  for (const { id } of cut.flow?.steps ?? []) if (running.has(id) && !ran.has(id)) keep(`steps ${id}`);
 
   // What goes, and what of the page would go with it: the bonds to its atoms, a carbon left with none, the arrows on them, the words
   // tied to them, the wires. Of that too nothing goes that is new or changed: what it is on stays with it.
   const goes = (key: string) => things.has(key) && !stays.has(together(key));
-  const page = { ...now, model: drawing(now), style: now.docStyle } as unknown as WorkspaceDocument;
+  const page = pageOf(now);
   const going = (): { part: Drawn; ids3d: number[] } => {
     const left = { atoms: new Set(drawing(now).atoms.map((a) => a.id)), bonds: new Set(drawing(now).bonds.map((b) => b.id)) };
     const structure = (atom: number) => goes(`structure ${structureOf.get(atom)}`);
@@ -267,9 +280,9 @@ export function cutLands(
   };
   for (;;) {
     const { part, ids3d } = going();
-    const after = drawnDeleted(page, part, ids3d);
+    const after = drawnDeleted(page, part, ids3d, running);
     // (nothing left to take - but a set the copy does not carry, which the deletion says it left)
-    if (after === page) return { part: flowCut(page, part).left.length ? part : null, ids3d: [], stay: count() };
+    if (after === page) return { part: flowCut(page, part, running).left.length ? part : null, ids3d: [], stay: count() };
     const rest = { ...now, ...tiedCaptionsSettled(after, page), fullModel: after.model } as unknown as EditorState;
     const stayed = new Set(stays);
     // (an atom the clipboard was not given never goes, changed since or not - an H that was between two atoms, say, and is on one of them

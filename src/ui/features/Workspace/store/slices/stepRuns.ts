@@ -47,7 +47,7 @@ import { conformersSought, conformersSoughtOf, roundsAsked, soughtNumber, sought
 import type { Conformers } from "../../../../../lib/roles/client";
 import { inRounds, roundsSaid } from "../../chem/conformerRounds";
 import { roundsJudge } from "../../chem/roundsJudge";
-import { allToRun, allWiresInto, chainTo, findSet, heldByRepeats, inputKey, inputOf, landing, repeatCrossing, repeatHolding, stepOf, stepsAfter, stepsBefore, type Flow } from "../../workflow/flow";
+import { allToRun, allWiresInto, chainTo, findSet, heldByRepeats, inputKey, inputOf, landing, repeatCrossing, repeatHolding, resultOf, stepOf, stepsAfter, stepsBefore, type Flow } from "../../workflow/flow";
 import { REPEAT_IN, REPEAT_OUT, repeatRead, THIS_PASS } from "../../workflow/repeat";
 import { lastPass, passEntries, ranOut, startsFrom } from "../../workflow/repeatRun";
 import { setMolecules } from "../../workflow/entries";
@@ -59,6 +59,7 @@ import { cubeGrid } from "../../../../../lib/calc/cube";
 import { resultKey, resultsOn } from "../../../../../lib/calc/results";
 import { firstFrame } from "../../utils/firstTurn";
 import { comingIntoView } from "../../utils/appear";
+import { drawnKept, exitHeld, moleculesKept } from "../../workflow/runGave";
 import { emptyIn, energiesBy, energyLevels, fillExit, inputEntries, keepRun, keptOf, keptRun, laidOver, LAID_OVER, seenAs, viewKeptOrFirst, ranAs, ranEmpty, resultsOf, runStep as runMenoStep, showRun, whyNot, withResults, type RunResults, type RunWith, type Worked } from "../../workflow/run";
 import { compoundKeysAsked, DRAWN_AND_3D, inTurns, runDuplicatesDrawnInTurns, runMenoInTurns } from "../../workflow/meno";
 import { ENUMERATE_STOPPED, enumerateStopped, runMenoDrawnOff } from "../../workflow/enumerateOff";
@@ -268,11 +269,11 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
 
 
   /** A step that could not run, said so - with what it was to run as. */
-  const fail = (id: number, said: string, at: number, input: string) =>
+  const fail = (id: number, said: string, at: number, input: string, was?: Parameters<typeof keepRun>[3]) =>
     edit("run step", (d) => {
       const step = stepOf(d, id);
       // (a run that could not start: nothing it did, so nothing dropped for it)
-      return step ? setRan(keepRun(d, step, false), id, { at, ok: false, said, input, kind: step.kind, ...(step.options ? { options: step.options } : {}) }) : d;
+      return step ? setRan(keepRun(d, step, false, was), id, { at, ok: false, said, input, kind: step.kind, ...(step.options ? { options: step.options } : {}) }) : d;
     });
 
   /**
@@ -319,6 +320,8 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     let ranOutCount = 0;
     let broken: string | null = null;
     menoStops.delete(id);
+    // (what *This pass* held before the passes write over it: what the run before this one is kept with)
+    const passWas = { [THIS_PASS]: exitHeld(d0, resultOf(d0, id, THIS_PASS)) };
     for (pass = 1; ; pass++) {
       const { go, spent } = passEntries(current, r, pass);
       out.push(...spent.map(ranOut));
@@ -353,7 +356,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       const { [id]: _done, ...rest } = prev.repeatPasses;
       return { ...prev, repeatPasses: rest };
     });
-    if (broken) return void fail(id, broken, at, key);
+    if (broken) return void fail(id, broken, at, key, passWas);
     // (still going round as its passes ran out - or as it was stopped: left by Out, marked so)
     const left = r.repeat === "until" && !again.length ? [] : again;
     out.push(...left.map(ranOut));
@@ -368,7 +371,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     edit("add results", (x) => {
       const s = stepOf(x, id);
       if (!s) return x;
-      return setRan(fillExit(keepRun(x, s), s, REPEAT_OUT, out, holds, undefined, w, outTurns), id, { at, ok: !stopped, said, input: key, took: Date.now() - at, kind: s.kind, ...(stopped ? { stopped: true } : {}), ...(s.options ? { options: s.options } : {}) });
+      return setRan(fillExit(keepRun(x, s, true, passWas), s, REPEAT_OUT, out, holds, undefined, w, outTurns), id, { at, ok: !stopped, said, input: key, took: Date.now() - at, kind: s.kind, ...(stopped ? { stopped: true } : {}), ...(s.options ? { options: s.options } : {}) });
     });
     viewsKept(d0, id, before);
   }
@@ -919,7 +922,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
 
   /** The drawings a step's results give that carry a record (workflow/entries `placedRecord`): what is to be known before they are put down. */
   function recorded(results: ReturnType<typeof resultsOf>): DrawnModel[] {
-    return [...(results.drawn?.made ?? []), ...(results.drawn?.rest ?? [])].filter((m) => m.record);
+    return drawnKept(results).filter((m) => m.record);
   }
 
   /** Molecules new on the page with a list to be opened at once - NCI's surfaces - shown with it open, its row chosen. */
@@ -949,8 +952,8 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
    * is (`viewKept`) - one a step moved or made seen as it is first seen, along its principal axes (workflow/run `seenAs`).
    */
   function turnsFor(d: WorkspaceDocument, id: number, kind: StepKind, results: RunResults): (Turn3D | undefined)[] | undefined {
-    // (those it gave, then those it set aside: the turns of both, in the order they are put down)
-    const all = [...results.molecules, ...results.rest];
+    // (every one its exits give - those it made, those it set aside: the turns of all, in the order they are put down)
+    const all = moleculesKept(results);
     const input = inputOf(d, id);
     if (!input || input.holds === "structures" || results.holds === "conformers") return seenAs(all);
     const turns = get().turns3d;
@@ -2644,6 +2647,8 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       waiters.delete(step.id);
       waiting.forEach((f) => f());
       for (const j of step.running?.jobs ?? []) if (!j.reused) void stopJob(j.id).catch(() => {});
+      // (a Repeat going round: no next pass of what it held)
+      if (get().repeatPasses[step.id]) menoStops.add(step.id);
     },
   };
 }

@@ -4,7 +4,8 @@ import { readRecord, recordText, centredAt } from "../utils/copyPaste";
 import { addSet, addStep, connect, setRan } from "./model";
 import { CARD_H, CARD_W } from "./look";
 import { resultOf } from "./flow";
-import { appendParts, flowIn, flowOf, partsBounds, partsOf, procedureParts, removeParts } from "./parts";
+import type { StepRunKept } from "../store/types";
+import { appendParts, flowIn, flowOf, partsBounds, partsOf, procedureParts, removeParts, runsRelinked, withoutRuns, type FlowParts } from "./parts";
 
 /**
  * A flow: an input set (1) wired (5) into an optimisation (2), whose exit's
@@ -132,5 +133,23 @@ describe("a whole flow", () => {
     expect(down.sets).toHaveLength(5);
     expect(down.steps!.map((s) => s.kind)).toEqual(["optimise", "energy"]);
     expect(down.wires).toHaveLength(2);
+  });
+});
+
+describe("the runs a copied step carries, as it is pasted", () => {
+  const drawn = (id?: number) => ({ atoms: [{ id: 1, el: "C", x: 0, y: 0, r: 0.9 }], bonds: [], record: { ...(id != null ? { id } : {}), name: "Product 1" } });
+  const run = (results: object) => ({ at: 1, ok: true, said: "", input: "", kind: "optimise", results }) as unknown as StepRunKept;
+  const parts = { sets: [], wires: [], steps: [{ id: 2, kind: "optimise", x: 6, y: 3, runs: [run({ molecules: [], rest: [], holds: "structures", drawn: { made: [drawn(7), drawn()], rest: [drawn(8)] } }), run({ molecules: [{ name: "a" }], rest: [{ name: "b" }], holds: "molecules" })] }] } as unknown as FlowParts;
+
+  it("give each structure drawn no lasting id of another's, and tie each molecule in 3D, of either exit, to the drawing pasted", () => {
+    const [structures, molecules] = runsRelinked(parts, (m) => ({ ...m, name: `${m.name}, tied` })).steps[0].runs!;
+    expect(structures.results!.drawn).toEqual({ made: [drawn(), drawn()], rest: [drawn()] });
+    expect([molecules.results!.molecules, molecules.results!.rest]).toEqual([[{ name: "a, tied" }], [{ name: "b, tied" }]]);
+    // (those it was given are as they were)
+    expect(parts.steps[0].runs![0].results!.drawn!.made[0]).toEqual(drawn(7));
+  });
+
+  it("are left out of a picture's record, the step and the rest as they are", () => {
+    expect(withoutRuns(parts)).toEqual({ sets: [], wires: [], steps: [{ id: 2, kind: "optimise", x: 6, y: 3 }] });
   });
 });
