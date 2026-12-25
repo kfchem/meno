@@ -18,7 +18,8 @@
  * are one group: written out with the place's atom marked on each, their configurations with them, one text (`canonicalWritten`) - a
  * map of the one onto the other, the rest kept, is then the swap; none, and no map keeps the place and takes one onto the other. A
  * group goes on through a metal's pi ligand, as identity's does (./units `withStars`): a ferrocenyl is all of the ferrocene. Two
- * groups joined round it (a ring's two branches), or a text not wholly searched, are asked of one search of the whole structure.
+ * groups joined round it (a ring's two branches) are asked of a search of that ring and what hangs from it alone, all past the place
+ * held; where they cannot stand alone, or that search or a text was not complete, of one search of the whole structure.
  *
  * Two end chalcogens of one element on a P, As, Sb, S, Se or Te - each bonded to nothing else, their bonds single or double - are alike
  * whatever their bonds, charges and hydrogens as drawn: they share them (../chalcogenEnds), so a phosphate diester's P, between its =O
@@ -33,9 +34,10 @@ import type { Alike } from "./compare";
 /**
  * The one test (`alikeIn`): whether two of the groups at `at` are alike, `besides` (its partner across a double bond, a cumulated run or
  * an axis) left out; and which pairs of them are, by atom (-1 a hydrogen not drawn), each pair once. `complete` is false once a search
- * asked has run out of steps before it found two groups alike: those it said were not may be.
+ * asked has run out of steps before it found two groups alike: those it said were not may be. `atAGlance`: whether two groups at `at`
+ * are alike by themselves, the whole not searched (`bareChains`, `ringOver`); no, and `pairs` may still find them so.
  */
-export type AlikeTest = Alike & { pairs: (at: number, besides?: number) => (readonly [number, number])[]; complete: () => boolean };
+export type AlikeTest = Alike & { pairs: (at: number, besides?: number) => (readonly [number, number])[]; complete: () => boolean; atAGlance: (at: number) => boolean };
 
 /** The structure with no configuration at all: its constitution. */
 const unconfigured = (g: SymmetryInput): SymmetryInput => ({
@@ -73,9 +75,8 @@ export function alikeIn(g: SymmetryInput): AlikeTest {
     }
     return seen;
   };
-  // (a group written out with `at` marked on it, its configurations with it; null where one of them reaches past it, or where the
-  //  search was not complete)
-  const textOf = (at: number, root: number, group: ReadonlySet<number>): string | null => {
+  // (a group with `at` marked on it, bonded to it by `roots`, its configurations with it; null where one of them reaches past it)
+  const alone = (at: number, roots: readonly number[], group: ReadonlySet<number>): SymmetryInput | null => {
     const atoms = [at, ...group];
     const index = new Map(atoms.map((a, i) => [a, i]));
     const out: SymmetryInput = {
@@ -85,7 +86,7 @@ export function alikeIn(g: SymmetryInput): AlikeTest {
         return tetra ? { ...rest, tetra: { ...tetra, neighbours: tetra.neighbours.map((m) => (m < 0 ? m : (index.get(m) ?? -2))) } } : rest;
       }),
       bonds: g.bonds.flatMap(({ stereo, ...b }) => {
-        if (!index.has(b.a) || !index.has(b.b) || (b.a === at && b.b !== root) || (b.b === at && b.a !== root)) return [];
+        if (!index.has(b.a) || !index.has(b.b) || (b.a === at && !roots.includes(b.b)) || (b.b === at && !roots.includes(b.a))) return [];
         const bond = { ...b, a: index.get(b.a)!, b: index.get(b.b)! };
         return stereo ? [{ ...bond, stereo: { ...stereo, refs: stereo.refs.map((m) => index.get(m) ?? -2) as unknown as readonly [number, number] } }] : [bond];
       }),
@@ -97,9 +98,55 @@ export function alikeIn(g: SymmetryInput): AlikeTest {
     //  in the group, but for `at`)
     const arrangements = (g.arrangements ?? []).flatMap((x) => (group.has(x.metal) ? [{ metal: index.get(x.metal)!, pairs: x.pairs.map(([p, q]) => [index.get(p) ?? -2, index.get(q) ?? -2] as const) }] : []));
     if (arrangements.some((x) => x.pairs.some(reaching))) return null;
-    const written = canonicalWritten(arrangements.length ? { ...out, arrangements } : out);
-    return written.complete ? written.text : null;
+    return { ...out, ...(arrangements.length ? { arrangements } : {}), ...(g.alikeByFirst ? { alikeByFirst: true } : {}) };
   };
+  // (the text of the group `root` begins, alone; null where it cannot stand alone, or where the search was not complete)
+  const textOf = (at: number, root: number, group: ReadonlySet<number>): string | null => {
+    const own = alone(at, [root], group);
+    const written = own && canonicalWritten(own);
+    return written?.complete ? written.text : null;
+  };
+  // (whether a symmetry of the one group `x` and `y` both begin - a ring's two branches - takes the one onto the other, `at` and all
+  //  past it held; null where it cannot stand alone, or was not told)
+  const turnsOver = (at: number, x: number, y: number, group: ReadonlySet<number>): boolean | null => {
+    const own = alone(at, [x, y], group);
+    if (!own) return null;
+    const index = [at, ...group];
+    const { orbit, complete } = symmetryOrbits(own);
+    return orbit[index.indexOf(x)] === orbit[index.indexOf(y)] || (complete ? false : null);
+  };
+  // (the atoms a configuration, an arrangement or a pi system names)
+  let named: Set<number> | null = null;
+  const naming = () =>
+    (named ??= new Set([
+      ...g.atoms.flatMap((a, i) => [...(a.tetra ? [i] : []), ...(a.pi?.length ? [i, ...a.pi] : [])]),
+      ...g.bonds.flatMap((b) => (b.stereo ? [b.a, b.b, ...b.stereo.refs] : [])),
+      ...[...(g.axes ?? []), ...(g.cumulated ?? [])].flatMap((x) => [...x.atoms, ...x.refs]),
+      ...(g.arrangements ?? []).flatMap((x) => [x.metal, ...x.pairs.flat()]),
+    ]));
+  // (whether the group `root` begins at `at` is a chain, branched or not, with no ring and nothing `naming` has)
+  const bare = (at: number, root: number): boolean => {
+    const todo = [[root, at]];
+    const seen = new Set([at]);
+    while (todo.length) {
+      const [x, from] = todo.pop()!;
+      if (seen.has(x) || naming().has(x)) return false;
+      seen.add(x);
+      for (const { to } of near[x]) if (to !== from) todo.push([to, x]);
+    }
+    return true;
+  };
+  // (two such chains whose first atoms share a class are one group: the classes of a chain with no ring tell it whole, however long)
+  const bareChains = (at: number, x: number, y: number): boolean => {
+    const order = (a: number) => near[at].find((e) => e.to === a)!.order;
+    return constitution()[x] === constitution()[y] && order(x) === order(y) && bare(at, x) && bare(at, y);
+  };
+  const ringOver = (at: number, x: number, y: number): boolean => {
+    if (constitution()[x] !== constitution()[y]) return false;
+    const group = hanging(at, x);
+    return !!group?.has(y) && !near[at].some(({ to }) => to !== x && to !== y && group.has(to)) && turnsOver(at, x, y, group) === true;
+  };
+  const atAGlance = (at: number): boolean => near[at].some(({ to: x }, i) => near[at].slice(i + 1).some(({ to: y }) => bareChains(at, x, y) || ringOver(at, x, y)));
   const pairs = (at: number, besides?: number): (readonly [number, number])[] => {
     if (at < 0 || at >= g.atoms.length) return [];
     const key = `${at},${besides ?? ""}`;
@@ -143,12 +190,19 @@ export function alikeIn(g: SymmetryInput): AlikeTest {
           const [x, y] = [groups[i], groups[j]];
           if (c[x] !== c[y] || ends.has(`${x},${y}`)) continue;
           pair = [x, y];
+          if (bareChains(at, x, y)) {
+            out.push([x, y]);
+            continue;
+          }
           // (each group alone where it hangs from `at`: alike where they write one text, not where they write two)
           const [gx, gy] = [hanging(at, x), hanging(at, y)];
           if (gx && gy && (gx.has(y) || [...gx].some((a) => held(a)) || [...gy].some((a) => held(a)))) {
             // (one part with the other, or holding an atom that stays where it is - the partner, another group: no map takes one
             //  onto the other but by a search; two parts, one holding an atom held, are never alike)
             if (!gx.has(y)) continue;
+            const turned = [...gx].some((a) => held(a)) ? null : turnsOver(at, x, y, gx);
+            if (turned) out.push([x, y]);
+            if (turned != null) continue;
           } else if (gx && gy) {
             const [tx, ty] = [textOf(at, x, gx), textOf(at, y, gy)];
             if (tx && ty) {
@@ -170,7 +224,7 @@ export function alikeIn(g: SymmetryInput): AlikeTest {
     known.set(key, out);
     return out;
   };
-  return Object.assign((at: number, besides?: number) => pairs(at, besides).length > 0, { pairs, complete: () => whole });
+  return Object.assign((at: number, besides?: number) => pairs(at, besides).length > 0, { pairs, complete: () => whole, atAGlance });
 }
 
 /** The most atoms a group may hold to be written out on its own: a larger one is asked of the whole structure's search. */

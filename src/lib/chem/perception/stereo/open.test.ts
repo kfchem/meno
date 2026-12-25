@@ -339,15 +339,15 @@ describe("one question for each class of places the symmetry joins", () => {
     expect(p.complete).toBe(true);
   });
 
-  it("a structure none of whose places has two groups of one class is asked nothing; one asked in two rounds, once a class a round", () => {
+  it("a structure none of whose places has two groups of one class is asked nothing, nor one whose alike groups are seen at a glance; a middle carbon after them is asked once", () => {
     expect(placesOf("OC[C@H]1OC(O)[C@H](O)[C@@H](O)[C@@H]1O").asks).toBe(0);
-    // (di-isopropylcarbinol: its two isopropyls' CH one class, asked once, and its carbinol; then the carbinol again)
-    expect(placesOf("CC(C)C(O)C(C)C").asks).toBe(3);
-    // (the star: its four isopropyl ends one class, and its middle carbon, then the middle carbon again - not five, then one)
+    // (di-isopropylcarbinol: its two isopropyls' CH are told at a glance, and its carbinol after them: nothing asked)
+    expect(placesOf("CC(C)C(O)C(C)C").asks).toBe(0);
+    // (the star: its four isopropyl ends told at a glance, then its middle carbon)
     const star = openIn(smilesInput(STAR));
     // (its middle carbon open too: each arm can come out many ways)
     expect(star.open).toHaveLength(4 * 18 + 1);
-    expect(star.asks).toBe(3);
+    expect(star.asks).toBe(1);
   });
 
   it("works out nothing until a place is asked", () => {

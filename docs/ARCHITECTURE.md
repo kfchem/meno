@@ -954,7 +954,7 @@ What is left before the editor counts as finished, and in what order, is in
   Enumerate and Substituents, for each product they make, and the constitution
   keys a step's grouping uses, still work theirs out on the drawing thread. A
   pasted structure is put down as soon as it is laid out; what stereo it leaves
-  open - which of its open places decide, many identities for a large structure -
+  open - which of its open places decide, told by the symmetry of the whole -
   is worked out once it is there, in a worker of its own
   (`chem/decidingWorker.ts`, asked through `chem/decidingOff.ts`) within 3 s, and
   said then (`utils/opensSaid.ts`). Every such worker goes by one rule: *Work off
