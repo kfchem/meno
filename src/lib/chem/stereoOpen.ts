@@ -131,11 +131,16 @@ export function distinctIsomers<T extends { configured: IsomerConfiguration }>(i
   });
 }
 
-/** What the plugin made of a structure's stereoisomers, as Meno asked for them (Workspace/chem/openStereo `stereoisomersOf`). */
+/**
+ * What the plugin made of a structure's stereoisomers, as Meno asked for them (Workspace/chem/openStereo `stereoisomersOf`) - `another`:
+ * so many `of` those asked for came back as another stereoisomer, or with no configuration where one was asked (./askedAs `isAsAsked`),
+ * and none is given.
+ */
 export type IsomersMade =
   | { isomers: { configured: IsomerConfiguration; smiles: string; molblock?: string; configuration?: IsomerConfiguration; error?: string }[]; free: boolean }
   | { tooMany: { counted: number; bound: number } }
-  | { tooLong: true };
+  | { tooLong: true }
+  | { another: number; of: number };
 
 /**
  * What a structure leaves open, as Meno decides it: its stereocentres and
