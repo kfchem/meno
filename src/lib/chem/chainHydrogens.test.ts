@@ -635,6 +635,19 @@ describe("where the hydrogens stand", () => {
     expect(Math.abs(torsionOf(at(m, 2, "CA"), at(m, 2, "CB"), at(m, 2, "OG"), second))).toBeCloseTo(60, 0);
     expect(apart(first, second)).toBeGreaterThan(1.4);
   });
+  it("takes a standard residue named with a fourth letter - a histidine by where its hydrogen is, a lysine with all of its own - for that residue", () => {
+    const m = inventedChain([{ name: "GLY" }, { name: "HIS" }, { name: "ILE" }, { name: "LYS", end: true }]);
+    const names = ["GLYX", "HISD", "ILEX", "LYSH"];
+    const four = { ...m, biopolymer: { ...m.biopolymer, residues: m.biopolymer.residues.map((r, i) => ({ ...r, name: names[i] })) } };
+    const [three, its] = [m, four].map((of) => chainsSurvey(of));
+    expect(its.sites).toEqual(three.sites);
+    const chosen = three.sites.map((s) => s.start ?? FORMS[s.kind][0].key);
+    expect(chainHydrogens(four, chosen)!.hydrogens.length).toBeGreaterThan(30);
+    expect(chainHydrogens(four, chosen)).toEqual(chainHydrogens(m, chosen));
+    // (one whose atoms are not that residue's is none)
+    const other = { ...four, biopolymer: { ...four.biopolymer, names: four.biopolymer.names.map((n) => (n === "NZ" ? "X1" : n)) } };
+    expect(chainsSurvey(other).sites.some((s) => s.kind === "lys")).toBe(false);
+  });
   it("goes through the residues in turns, one over at each at the least, and says how many it has been through", () => {
     const m = inventedChain([{ name: "ALA" }, { name: "SER" }, { name: "GLY" }, { name: "LYS", end: true }]);
     const chosen = chainsSurvey(m).sites.map((s) => s.start);

@@ -7,6 +7,7 @@
  */
 import * as THREE from "three";
 import { chainLayers, chainRuns, chainsChanged, traceKind, type BioResidue, type Biopolymer, type ChainsDrawn } from "../../../../lib/chem/biopolymer";
+import { recordsLeft } from "../../../../lib/chem/entryRecords";
 import { chainPlaces } from "../../../../lib/chem/chainHydrogens";
 import { currentName, RESIDUES } from "../../../../lib/chem/chainResidues";
 import { chainResidues } from "../../../../lib/chem/residueBonds";
@@ -65,23 +66,31 @@ function goingOn(m: Whole, bp: Biopolymer, at: ReadonlyMap<number, number>): Map
   );
 }
 
-/** An entry's names and residues for the atoms kept, in order, and where each residue left is now; none, where no backbone atom a chain is drawn by is among them. */
-function chainsOf(m: Whole, keep: readonly number[]): { biopolymer: Biopolymer; at: Map<number, number> } | null {
-  const bp = m.biopolymer;
-  if (!bp || !keep.some((i) => traceKind(bp.names[i], m.atoms[i].el))) return null;
+/** An entry's names and residues for the atoms kept, in order, with all its file says of them, and where each residue left is now. */
+function residuesKept(bp: Biopolymer, keep: readonly number[]): { biopolymer: Biopolymer; at: Map<number, number> } {
   const residues = residuesOfAtoms(bp, keep);
   const at = placesAmong(residues);
-  const beyond = goingOn(m, bp, at);
   return {
     biopolymer: {
+      ...bp,
       names: keep.map((i) => bp.names[i]),
       residueOf: keep.map((i) => at.get(bp.residueOf[i])!),
-      residues: residues.map((r) => (beyond.has(r) ? { ...bp.residues[r], unseen: beyond.get(r)! } : bp.residues[r])),
+      residues: residues.map((r) => bp.residues[r]),
       structure: residues.map((r) => bp.structure[r]),
-      ...(bp.linksRead ? { linksRead: true as const } : {}),
+      ...recordsLeft(bp, (list) => keep.map((i) => list[i])),
     },
     at,
   };
+}
+
+/** The same of an entry's chains, saying which go on beyond the residues left; none, where no backbone atom a chain is drawn by is among the atoms kept. */
+function chainsOf(m: Whole, keep: readonly number[]): { biopolymer: Biopolymer; at: Map<number, number> } | null {
+  const bp = m.biopolymer;
+  if (!bp || !keep.some((i) => traceKind(bp.names[i], m.atoms[i].el))) return null;
+  const { biopolymer, at } = residuesKept(bp, keep);
+  const beyond = goingOn(m, bp, at);
+  const residues = [...at].map(([was, r]) => (beyond.has(was) ? { ...biopolymer.residues[r], unseen: beyond.get(was)! } : biopolymer.residues[r]));
+  return { biopolymer: { ...biopolymer, residues }, at };
 }
 
 /** What is chosen to be seen of its chains, of the chains and the residues left: `bp`, them, `at`, where each residue of before is now. */
@@ -122,8 +131,10 @@ function keeping(m: Whole, keep: readonly number[], cut: ReadonlySet<number> = n
   const bondsKept = m.bonds.flatMap((b, i) => (at.has(b.a1) && at.has(b.a2) && !cut.has(i) ? [i] : []));
   const bondAt = placesAmong(bondsKept);
   const left = chainsOf(m, keep);
+  // (no chain of it left: its residues are kept for a file to be written by, as those of a ligand's own file are)
+  const residues = left ? undefined : m.biopolymer ?? m.fileResidues;
   const {
-    biopolymer: _bp, chainsDrawn, bondOrders: _orders, unknownOrders: _unknown, chainOrders, ligandOrders, hydrogensAdded,
+    biopolymer: _bp, fileResidues: _file, chainsDrawn, bondOrders: _orders, unknownOrders: _unknown, chainOrders, ligandOrders, hydrogensAdded,
     measures, centres, stereo, atomNumbers, locants, drawnFrom, frames, mapFrames, mirrors: _mirrors, ...rest
   } = m;
   const drawn = Object.fromEntries(LOOKS.flatMap((look) => {
@@ -144,6 +155,7 @@ function keeping(m: Whole, keep: readonly number[], cut: ReadonlySet<number> = n
     ...(frames ? { frames: frames.map(triples) } : {}),
     ...(mapFrames ? { mapFrames: mapFrames.map((f) => f && keep.map((i) => f[i])) } : {}),
     ...(left ? { biopolymer: left.biopolymer } : {}),
+    ...(residues ? { fileResidues: residuesKept(residues, keep).biopolymer } : {}),
     ...(Object.keys(drawn).length ? { chainsDrawn: drawn } : {}),
     ...ordersOf(m, keep, left, at),
     ...(left && chainOrders ? { chainOrders } : {}),

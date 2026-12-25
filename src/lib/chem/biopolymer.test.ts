@@ -101,6 +101,14 @@ describe("a PDB entry's chains", () => {
     expect(back).toEqual(bp);
     expect(readBiopolymer(bp, atoms.length - 1)).toBeUndefined();
     expect(readBiopolymer({ ...bp, structure: bp.structure.map(() => "sheet") }, atoms.length)).toBeUndefined();
+    // (where a chain ends, and a residue that ATOM records gave: said, or not at all)
+    const said = (r: object) => readBiopolymer({ ...bp, residues: bp.residues.map((x, i) => (i ? x : { ...x, ...r })) }, atoms.length);
+    expect(said({ ends: true, asAtoms: true })?.residues[0]).toMatchObject({ ends: true, asAtoms: true });
+    expect([said({ ends: 1 }), said({ asAtoms: "yes" })]).toEqual([undefined, undefined]);
+    // (and with it what its file says of its atoms and of the entry)
+    const kept = { ...bp, occupancies: atoms.map(() => 0.5), tempFactors: atoms.map((_, i) => i), entry: { title: "AN INVENTED ENTRY" } };
+    expect(readBiopolymer(JSON.parse(JSON.stringify(kept)), atoms.length)).toEqual(kept);
+    expect(readBiopolymer({ ...kept, occupancies: [0.5] }, atoms.length)).toBeUndefined();
   });
 });
 
@@ -160,7 +168,7 @@ describe("water, as dynamics programs name it", () => {
     // (the ligand, and residue 3's side chain about it: what is left drawn - named as no water, every water too)
     expect(hoh.count).toBeLessThan(10);
     expect(drawn([...base, ...waters("XWT")]).count).toBeGreaterThan(hoh.count + 290);
-    for (const [name, record] of [["SOL", "ATOM"], ["WAT", "HETATM"], ["TIP", "ATOM"]] as const) {
+    for (const [name, record] of [["SOL", "ATOM"], ["WAT", "HETATM"], ["TIP3", "ATOM"], ["TIP4", "ATOM"], ["TIP", "ATOM"]] as const) {
       const md = drawn([...base, ...waters(name, record)]);
       expect(md.count).toBe(hoh.count);
       expect(last(md.bp.residues)).toMatchObject({ name, water: true, standard: false });

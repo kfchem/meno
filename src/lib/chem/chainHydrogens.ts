@@ -19,7 +19,7 @@
  * Pure: over atoms, bonds and what the entry says of them.
  */
 import { chainRuns, hydrogensAlone, isWater, type Biopolymer } from "./biopolymer";
-import { currentName, hydrogenNames, RESIDUES, type ResidueKind } from "./chainResidues";
+import { currentName, hydrogenNames, residueKind, standardName, type ResidueKind } from "./chainResidues";
 import { metal } from "./perception/elements";
 import { D_ORBITAL_VALENCE, octetValence } from "./perception/hydrogens";
 import { angleOf, lengthOf, opposite, pairOn, staggered, turned, type Point, type Shape } from "./placeHydrogens";
@@ -116,6 +116,7 @@ export type ChainsSurvey = {
 type Given = {
   residue: number;
   kind: ResidueKind;
+  /** Its kind's name (./chainResidues `standardName`). */
   name: string;
   at: Map<string, number>;
   /** The table's bonds of it, and its end's (OXT, OP3). */
@@ -227,10 +228,10 @@ const ONWARD: Record<string, string> = { C: "N", N: "C", O: "P", P: "O" };
 export function bareOf(m: ChainMolecule): Bare {
   const bp = m.biopolymer;
   const inRun = new Set(chainRuns(bp, m.atoms).flatMap((run) => run.residues));
-  const chains = new Set(chainResidues(m).filter((r) => inRun.has(r) || RESIDUES.has(bp.residues[r].name)));
+  const chains = new Set(chainResidues(m).filter((r) => inRun.has(r) || residueKind(bp.residues[r].name)));
   const { near } = neighbours(m);
   const { has, loose } = residuesWithH(m, near);
-  const kindOf = (i: number) => RESIDUES.get(bp.residues[bp.residueOf[i]].name);
+  const kindOf = (i: number) => residueKind(bp.residues[bp.residueOf[i]].name);
   const nameOf = (i: number) => currentName(bp.residues[bp.residueOf[i]].name, bp.names[i]);
   // (a carbon with bonds to spare by its residue's kind, and none of them taken: by a hydrogen, another residue, or an atom its kind has not)
   const lacking = new Set<number>();
@@ -240,7 +241,7 @@ export function bareOf(m: ChainMolecule): Bare {
     const kind = kindOf(i);
     const n = nameOf(i);
     // (an arginine's CZ: its double bond is its form's - FORMS - and not its kind's)
-    if (!kind?.atoms.has(n) || n === kind.links.after || (bp.residues[r].name === "ARG" && n === "CZ")) return;
+    if (!kind?.atoms.has(n) || n === kind.links.after || (standardName(bp.residues[r].name) === "ARG" && n === "CZ")) return;
     const its = kind.bonds.filter((b) => b.a === n || b.b === n);
     if (near[i].some((j) => m.atoms[j].el === "H" || bp.residueOf[j] !== r || !its.some((b) => (b.a === n ? b.b : b.a) === nameOf(j)))) return;
     if (its.reduce((s, b) => s + b.order, 0) < 4) lacking.add(r);
@@ -324,7 +325,7 @@ function work(m: ChainMolecule): Worked {
       if (here.find((s) => bp.residues[s].name === name) === r) left("twice");
       continue;
     }
-    const kind = RESIDUES.get(name);
+    const kind = residueKind(name);
     if (!kind) {
       left("unknown");
       continue;
@@ -380,7 +381,8 @@ type Place = { before: readonly number[]; here: readonly number[]; after: readon
 /** One residue's atoms found by name and its bonds checked against the table's, or why it is left. */
 function given1(m: ChainMolecule, near: readonly number[][], r: number, kind: ResidueKind, atoms: readonly number[], places: ReadonlyMap<number, Place>): Given | { why: LeftResidue["why"]; names: string[] } {
   const bp = m.biopolymer;
-  const { name, unseen } = bp.residues[r];
+  const { unseen } = bp.residues[r];
+  const name = standardName(bp.residues[r].name);
   const { before, after } = places.get(r)!;
   // (whether its chain goes on either way, the entry with the next residue or without)
   const [goesBefore, goesAfter] = [before.length > 0 || unseen === "before" || unseen === "both", after.length > 0 || unseen === "after" || unseen === "both"];
@@ -512,7 +514,7 @@ function asked(m: ChainMolecule, near: readonly number[][], g: Given, sulfurs: R
         if (residue < other) survey.disulfides.push([residue, other]);
         continue;
       }
-      const theirs = RESIDUES.get(m.biopolymer.residues[other].name)?.links;
+      const theirs = residueKind(m.biopolymer.residues[other].name)?.links;
       const name = currentName(m.biopolymer.residues[other].name, m.biopolymer.names[j]);
       if (chains.has(other) && ((n === links.before && (!theirs || name === theirs.after)) || (n === links.after && (!theirs || name === theirs.before)))) continue;
       if (!survey.linked.some((pair) => pair.includes(residue) && pair.includes(other))) survey.linked.push([residue, other]);

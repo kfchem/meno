@@ -19,7 +19,7 @@
  */
 import { hydrogensAlone, isWater } from "./biopolymer";
 import { crowdedBy, neighbours, residuesWithH, ROOM_MOST, surroundings, type Around, type ChainMolecule, type PlacedHydrogen } from "./chainHydrogens";
-import { RESIDUES } from "./chainResidues";
+import { residueKind } from "./chainResidues";
 import { metal } from "./perception/elements";
 import { drained } from "../turns";
 import { bondingDistance, bondRadii } from "../../utils/structureParsers";
@@ -154,7 +154,7 @@ function accepts(m: ChainMolecule, near: readonly number[][], withH: readonly bo
   if (el !== "N" || !its.length || its.length > 3) return false;
   const { name } = m.biopolymer.residues[m.biopolymer.residueOf[i]];
   // (a chain's own nitrogen beside a gap: given no hydrogen, and it has one)
-  const inChain = RESIDUES.get(name)?.type === "protein" && m.biopolymer.names[i] === "N";
+  const inChain = residueKind(name)?.type === "protein" && m.biopolymer.names[i] === "N";
   if (!withH[m.biopolymer.residueOf[i]] || (inChain && !its.some((j) => m.atoms[j].el === "H"))) return false;
   const ways = its.map((j) => unit(sub(m.atoms[j], m.atoms[i])));
   // (three about it in a plane, or nearly: its pair is shared with a double bond beside it)

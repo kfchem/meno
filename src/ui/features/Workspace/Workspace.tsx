@@ -79,7 +79,6 @@ import { arrowsBeside } from "./components/drawnArrows";
 import { molblockArriving, OPEN_NOT_TOLD, openCentresAmong, smilesArriving, smilesSaid, withoutStereoOpen, type Arrived } from "./chem/fromSmiles";
 import { opensSaid } from "./utils/opensSaid";
 import ExportCard from "./ExportCard";
-import { pdbLeavesOut } from "../../../lib/chem/pdb";
 import { xyzLeavesOut } from "../../../lib/chem/xyzWriter";
 import OrdersCard from "./OrdersCard";
 import ProtonationCard from "./ProtonationCard";
@@ -87,7 +86,7 @@ import { addHydrogensAsChosen, addHydrogensFromDictionary, keptAsDictionary, pro
 import { addChainHydrogens, canAddToChains, canAddToWaters, canBeWholeWithoutH, chainsAsked, type ChainsAsked } from "./chem/chainProtonation";
 import ChainHydrogensCard from "./ChainHydrogensCard";
 import { canAddHydrogens, canAskDictionary, canGiveOrders, estimateOrders, hydrogensWaitForOrders, ordersFromDictionary, ordersFromSmiles, useBondOrders } from "./chem/bondOrders";
-import { isSkeleton } from "./utils/completeness";
+import { isSkeleton, skeletonsWritten } from "./utils/completeness";
 import { labelTextOf } from "./utils/labelTyping";
 import { findOutput, outputOf } from "../../../lib/calc/asks";
 import { isMarkdown } from "../../../lib/text/markdown";
@@ -188,7 +187,7 @@ import { cleanUpRowsAt } from "./chem/cleanUpRows";
 import { askedByKey, keyCleansSet, setsSelected, structuresOfSet } from "./chem/cleanUpAsked";
 import { useCleanUpUnderWay } from "./chem/useCleanUpUnderWay";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../lib/chem/cleanUpOptions";
-import { exportKindOf, exportKinds, holdsOfDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
+import { exportKindOf, exportKinds, holdsOfDrawn, pdbNotes, useFileActions, type FileActions, type Holds } from "./fileActions";
 import { setSavedPathOf, setSaver, setSaverAs } from "../../../lib/doc/savers";
 import { registerOutside } from "./conversation/outside";
 import { useReadings } from "../../../lib/calc/readings";
@@ -2592,7 +2591,11 @@ function WorkspaceContent({
               const state = store.getState();
               return carriedOf(state).filter((m, i) => ids.includes(state.molecules3d[i].id) && isSkeleton(m)).length;
             }}
-            said={(id) => (id === "pdb" ? pdbLeavesOut((exporting.part.part.molecules3d ?? []).flatMap((m) => m.atoms)) : id === "xyz" ? xyzLeavesOut(exporting.part.part.molecules3d ?? []) : null)}
+            bare={(ids, marked) => {
+              const state = store.getState();
+              return skeletonsWritten(carriedOf(state).filter((_, i) => ids.includes(state.molecules3d[i].id)), marked);
+            }}
+            said={(id) => (id === "pdb" ? pdbNotes(exporting.part.part.molecules3d ?? []) : id === "xyz" ? [xyzLeavesOut(exporting.part.part.molecules3d ?? [])].filter((s) => s !== null) : [])}
             onCancel={() => setExporting(null)}
             onExport={(writer, options, molecules) => {
               setExporting(null);

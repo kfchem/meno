@@ -241,6 +241,22 @@ describe("molecules in 3D on the clipboard", () => {
     expect(readRecord(recordText({ atoms: [], bonds: [], molecules3d: [one] }))?.molecules3d).toEqual([one]);
   });
 
+  it("keep their file's names and residues where it has no chain, and say so where they do not read", () => {
+    const fileResidues = {
+      names: ["O", "H1", "H2"],
+      residueOf: [0, 0, 0],
+      residues: [{ name: "HOH", chain: "A", seq: 7, iCode: "", standard: false, water: true as const }],
+      structure: [null],
+      tempFactors: [12.5, 0, 0],
+      entry: { title: "AN INVENTED ENTRY" },
+    };
+    const with_ = (x: unknown) => readRecord(recordText({ atoms: [], bonds: [], molecules3d: [{ ...water3d, fileResidues: x } as typeof water3d] }))!;
+    expect(with_(fileResidues).molecules3d).toEqual([{ ...water3d, fileResidues }]);
+    const bad = with_({ ...fileResidues, tempFactors: [12.5] });
+    expect(bad.molecules3d).toEqual([water3d]);
+    expect(JSON.stringify(bad.leftOut ?? null)).toContain("biopolymer");
+  });
+
   it("keep how many atoms their file left out, where it is some", () => {
     const back = (atomsLeftOut: unknown) => readRecord(recordText({ atoms: [], bonds: [], molecules3d: [{ ...water3d, atomsLeftOut } as typeof water3d] }))!.molecules3d![0].atomsLeftOut;
     expect(back(2)).toBe(2);

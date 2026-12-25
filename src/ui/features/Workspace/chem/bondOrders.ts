@@ -34,6 +34,7 @@ import { endedOnce, SmilesNotRead } from "../../../../lib/chem/smilesWhy";
 import { lacksHydrogens } from "../../../../lib/chem/skeleton";
 import { componentsNamed } from "../../../../lib/net/components";
 import { isWater } from "../../../../lib/chem/biopolymer";
+import { standardName } from "../../../../lib/chem/chainResidues";
 import { atomCalled, bondedOut, calledIn } from "./bondedOut";
 import { chargeWords } from "./make3d";
 import { offerOrders, type Offer } from "./ordersOffered";
@@ -308,7 +309,7 @@ export async function ordersFromDictionary(store: EditorStore, id: number): Prom
   const m = store.getState().molecules3d.find((x) => x.id === id);
   if (!m?.biopolymer) throw new Error("Only a PDB entry's residues are in the dictionary.");
   const residues = m.biopolymer.residues.filter((r) => !isWater(r));
-  const looked = await componentsNamed(residues.map((r) => r.name));
+  const looked = await componentsNamed(residues.map((r) => standardName(r.name)));
   if (!looked) return null;
   let given = 0;
   store.getState().changeMolecule3d("set bond orders", id, (cur) => {

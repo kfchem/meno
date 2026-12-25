@@ -113,13 +113,24 @@ export const RESIDUES: ReadonlyMap<string, ResidueKind> = new Map(
   }),
 );
 
+/**
+ * A residue's name as the dictionary has it: its own - but of four letters
+ * that begin with a standard residue's, that residue's: a form of it, as
+ * dynamics programs name a histidine by where its hydrogens are (HISD, HISE)
+ * or a lysine that has all of its own (LYSH). Its atoms still say whether it
+ * is one (./residueBonds `isKind`).
+ */
+export const standardName = (name: string): string => (name.length === 4 && !RESIDUES.has(name) && RESIDUES.has(name.slice(0, 3)) ? name.slice(0, 3) : name);
+/** The kind a residue's name says it is of; none, a residue the table has not. */
+export const residueKind = (name: string): ResidueKind | undefined => RESIDUES.get(standardName(name));
+
 /** Names older entries and other programs' files give some atoms, by what the entries give them now: a phosphate's O1P, a sugar's O5*, thymine's C5M, isoleucine's CD, an N-methyl cap's CH3. */
 export function currentName(residue: string, name: string): string {
   const n = name.replace(/\*/g, "'");
   const phosphate = /^O([123])P$/.exec(n);
   if (phosphate) return `OP${phosphate[1]}`;
   if (residue === "DT" && n === "C5M") return "C7";
-  if (residue === "ILE" && n === "CD") return "CD1";
+  if (standardName(residue) === "ILE" && n === "CD") return "CD1";
   if (residue === "NME" && n === "CH3") return "C";
   return n;
 }

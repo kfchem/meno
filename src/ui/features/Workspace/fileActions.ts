@@ -65,7 +65,9 @@ import { pluginById } from "../../../lib/calc/catalog";
 import { readerClient } from "../../../lib/calc/workers";
 import { writtenAtoms, writtenOf } from "./utils/written";
 import { writtenTogether } from "./utils/superposition3d";
-import { writePdb } from "../../../lib/chem/pdb";
+import { recordsIn, withEach } from "../../../lib/chem/entryRecords";
+import { pdbSaid } from "../../../lib/chem/pdbSaid";
+import { writePdb } from "../../../lib/chem/pdbWriter";
 import { writeXyz, xyzComment } from "../../../lib/chem/xyzWriter";
 import { firstFreeBeside, takenBeside, withEnding } from "../../../lib/io/beside";
 import { lobeFill, orbitalShapes } from "./utils/orbitals";
@@ -622,10 +624,12 @@ export function xyzFileText(molecules: readonly Carried3D[], title: string, opti
 }
 
 /**
- * Molecules in 3D as a PDB file holds them (lib/chem/pdb): each a residue of
- * its own, in the frame it shows - or, every frame, a model for each frame
+ * Molecules in 3D as a PDB file holds them (lib/chem/pdbWriter): what a PDB
+ * file gave, in its own residues and chains; any other, a residue of its
+ * own - each in the frame it shows, or, every frame, a model for each frame
  * there is, each molecule in its frame of that number, or in the frame it
- * shows where it has none of that number - with the bonds that frame has.
+ * shows where it has none of that number - with the bonds that frame has,
+ * and what the file says of its atoms in it.
  * One where its file had it; several, one system, as they stand on the
  * page, each turned and placed as it is seen, as a writer is given them
  * (utils/written `writtenAtoms`). The file's CONECT records serve every
@@ -639,10 +643,17 @@ export function pdbFileText(molecules: readonly Carried3D[], options: OptionValu
   const models = Array.from({ length: count }, (_, i) => {
     const frames = molecules.map((m) => (options.frames === "all" && i < framesOf(m) ? i : m.frame));
     // (superposed structures on each other in each model, as the page has them in each frame)
-    return writtenTogether(molecules, frames).map((m, k) => ({ atoms: writtenAtoms(m, frames[k], placed, style3d), bonds: bondsAt(m, frames[k]) }));
+    return writtenTogether(molecules, frames).map((m, k) => {
+      const bp = m.biopolymer ?? m.fileResidues;
+      return { atoms: writtenAtoms(m, frames[k], placed, style3d), bonds: bondsAt(m, frames[k]), ...(bp ? { biopolymer: withEach(bp, [recordsIn(bp, frames[k] ?? 0)]) } : {}) };
+    });
   });
-  return writePdb(models);
+  return writePdb(models, { inPlace: !placed });
 }
+
+/** What a PDB file of these molecules does not say as they are, a sentence for each thing (lib/chem/pdbSaid): said on the card before it is written. */
+export const pdbNotes = (molecules: readonly Carried3D[]): string[] =>
+  pdbSaid(molecules.map((m) => ({ atoms: m.atoms, biopolymer: m.biopolymer ?? m.fileResidues, name: m.title || (m.name ? stem(m.name) : undefined), hydrogensAdded: m.hydrogensAdded })));
 
 /** A molecule in 3D's atoms in one of its frames, where its file had them, in ångströms. */
 function frameAtoms(m: Carried3D, frame = 0): Atom3D[] {

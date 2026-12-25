@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { elementOf, MOST_ATOMS, pdbLeavesOut, readPdb, recordName, writePdb, type PdbWriteMolecule } from "./pdb";
-import sample from "../../samples/cholesterol.pdb?raw";
-
-/** Columns `from` to `to`, as the format numbers them. */
-const cols = (line: string, from: number, to: number) => line.substring(from - 1, to);
+import { elementOf, inOneCopy, readPdb, recordName } from "./pdb";
 
 /**
  * An ATOM or HETATM line with each field put in its columns, as the
@@ -12,12 +8,12 @@ const cols = (line: string, from: number, to: number) => line.substring(from - 1
  */
 function atomLine(f: {
   record?: "ATOM" | "HETATM";
-  serial: number;
+  serial: number | string;
   name: string;
   altLoc?: string;
   resName?: string;
   chainID?: string;
-  resSeq?: number;
+  resSeq?: number | string;
   iCode?: string;
   x: number;
   y: number;
@@ -47,7 +43,7 @@ function atomLine(f: {
   return line.join("").trimEnd();
 }
 
-const conect = (from: number, ...to: number[]) => "CONECT" + [from, ...to].map((n) => String(n).padStart(5)).join("");
+const conect = (from: number | string, ...to: (number | string)[]) => "CONECT" + [from, ...to].map((n) => String(n).padStart(5)).join("");
 
 describe("a PDB file, read", () => {
   it("reads an atom's fields from their columns", () => {
@@ -179,19 +175,50 @@ describe("a PDB file, read", () => {
     expect(entry.unread).toEqual({ REMARK: 1 });
   });
 
-  it("reads a LINK record's two atoms, and passes over one to a symmetry copy", () => {
+  it("reads a LINK record's two atoms, their symmetry operators and its length, and tells one to a symmetry copy", () => {
     const link = (a: string, b: string, s1 = "  1555", s2 = "  1555") => `LINK        ${a}${" ".repeat(15)}${b}  ${s1} ${s2}  1.45`;
     const [nd2, c1] = [" ND2AASN A 120B", " C1  NAG A 501 "];
     const entry = readPdb([link(nd2, c1), link("ZN    ZN A 300 ", " NE2 HIS A  63 ", "  1555", "  4545"), link(nd2, c1, "      ", "      "), "LINK         ND2 ASN A", "END"].join("\n"));
-    const pair = [
+    const ends = [
       { resName: "ASN", chainID: "A", seqNum: 120, iCode: "B", atom: "ND2", altLoc: "A" },
       { resName: "NAG", chainID: "A", seqNum: 501, iCode: "", atom: "C1", altLoc: "" },
     ];
-    // (a program's file may leave the operators blank)
-    expect(entry.links).toEqual([pair, pair]);
-    // (the residues it names, one to a symmetry copy's with them)
-    expect(entry.linked.map((r) => `${r.resName} ${r.chainID} ${r.seqNum}${r.iCode}`)).toEqual(["ASN A 120B", "NAG A 501", "ZN A 300", "HIS A 63", "ASN A 120B", "NAG A 501"]);
+    expect(entry.links).toEqual([
+      { ends, symmetry: ["1555", "1555"], length: 1.45 },
+      {
+        ends: [
+          { resName: "ZN", chainID: "A", seqNum: 300, iCode: "", atom: "ZN", altLoc: "" },
+          { resName: "HIS", chainID: "A", seqNum: 63, iCode: "", atom: "NE2", altLoc: "" },
+        ],
+        symmetry: ["1555", "4545"],
+        length: 1.45,
+      },
+      // (a program's file may leave the operators blank)
+      { ends, symmetry: ["", ""], length: 1.45 },
+    ]);
+    expect(entry.links.map(inOneCopy)).toEqual([true, false, true]);
     expect([entry.unread, entry.unreadable]).toEqual([{}, 1]);
+  });
+
+  it("reads a disulfide's two cysteines, their symmetry operators and its length from their columns (SSBOND)", () => {
+    const bond = fieldsLine("SSBOND", [[8, "  1"], [12, "CYS"], [16, "A"], [18, "   3"], [22, "B"], [26, "CYS"], [30, "C"], [32, "  40"], [60, "  1555"], [67, "  2655"], [74, " 2.04"]]);
+    const plain = fieldsLine("SSBOND", [[8, "  2"], [12, "CYS"], [16, "A"], [18, "  16"], [26, "CYS"], [30, "A"], [32, "  26"]]);
+    const entry = readPdb([bond, plain, fieldsLine("SSBOND", [[8, "  3"], [12, "CYS"], [18, "  xx"]]), "END"].join("\n"));
+    const cys = (chainID: string, seqNum: number, iCode = "") => ({ resName: "CYS", chainID, seqNum, iCode });
+    expect(entry.disulfides).toEqual([
+      { ends: [cys("A", 3, "B"), cys("C", 40)], symmetry: ["1555", "2655"], length: 2.04 },
+      { ends: [cys("A", 16), cys("A", 26)], symmetry: ["", ""] },
+    ]);
+    expect([entry.unread, entry.unreadable]).toEqual([{}, 1]);
+  });
+
+  it("reads the crystal's cell, its space group and how many chains it holds from their columns (CRYST1)", () => {
+    const cell = fieldsLine("CRYST1", [[7, "   52.000"], [16, "   58.600"], [25, "   61.900"], [34, "  90.00"], [41, " 104.50"], [48, "  90.00"], [56, "P 21 21 21"], [67, "   8"]]);
+    expect(readPdb(cell).cell).toEqual({ edges: [52, 58.6, 61.9], angles: [90, 104.5, 90], group: "P 21 21 21", z: 8 });
+    // (Z left out; an edge that does not read)
+    expect(readPdb(cell.slice(0, 66)).cell).toEqual({ edges: [52, 58.6, 61.9], angles: [90, 104.5, 90], group: "P 21 21 21" });
+    const none = readPdb(cell.replace("58.600", "58.x00"));
+    expect([none.cell, none.unreadable]).toEqual([undefined, 1]);
   });
 
   it("counts the records it does not read yet, and the lines that are none, and stops at END", () => {
@@ -199,7 +226,7 @@ describe("a PDB file, read", () => {
       [
         "REMARK   2 RESOLUTION. 1.50 ANGSTROMS.",
         "REMARK   3",
-        "CRYST1    1.000    1.000    1.000  90.00  90.00  90.00 P 1           1",
+        "ORIGX1      1.000000  0.000000  0.000000        0.00000",
         "not a record at all",
         // (an atom whose coordinates do not read)
         "ATOM      1  C   GLY A   1       x.xxx   0.000   0.000  1.00  0.00           C",
@@ -208,7 +235,7 @@ describe("a PDB file, read", () => {
         atomLine({ serial: 3, name: " C", x: 9, y: 9, z: 9, element: "C" }),
       ].join("\r\n"),
     );
-    expect(entry.unread).toEqual({ REMARK: 2, CRYST1: 1 });
+    expect(entry.unread).toEqual({ REMARK: 2, ORIGX1: 1 });
     expect(entry.unreadable).toBe(2);
     expect(entry.models[0].atoms.map((a) => a.serial)).toEqual([2]);
     // (the atom among them by its line, for the rest of Meno to say)
@@ -254,6 +281,135 @@ function fieldsLine(name: string, fields: [number, string][]): string {
   [[1, name.padEnd(6)] as [number, string], ...fields].forEach(([from, s]) => [...s].forEach((c, i) => (line[from - 1 + i] = c)));
   return line.join("").trimEnd();
 }
+
+describe("what files of large models have in a PDB file's columns, read", () => {
+  /** Atoms, a line each: its residue's name and number as they stand in the columns, and its own name. */
+  const atoms = (list: readonly { res?: string; seq?: string | number; name?: string; chain?: string; serial?: string | number; alt?: string }[]) =>
+    list.map((a, i) => atomLine({ serial: a.serial ?? i + 1, name: a.name ?? " O", altLoc: a.alt, resName: a.res ?? "HOH", resSeq: a.seq ?? 1, chainID: a.chain ?? "W", x: i, y: 0, z: 0, element: "O" }));
+  const read = (list: Parameters<typeof atoms>[0]) => readPdb(atoms(list).join("\n")).models[0].atoms;
+
+  it("reads a residue's name of four letters, the last over the column the format leaves blank, in every record that names it", () => {
+    expect(read([{ res: "POPC" }, { res: "TIP3" }, { res: "GLY" }, { res: " DA" }, { res: "  U" }, { res: "K  " }]).map((a) => [a.resName, a.chainID])).toEqual([["POPC", "W"], ["TIP3", "W"], ["GLY", "W"], ["DA", "W"], ["U", "W"], ["K", "W"]]);
+    const lines = [
+      "SEQRES   1 A    3  HISDGLY LYSH",
+      "REMARK 465   M RES C SSSEQI",
+      "REMARK 465     LYSHA     9",
+      "HELIX    1   1 HISDA    1  LYSHA    3  1                                   3",
+      "SHEET    1   S 1 HISDA   1  LYSHA   3  0",
+      "SSBOND   1 CYS2A    2    CYS2A    8",
+      `LINK         C   HISDA   1 ${" ".repeat(15)} N   LYSHA   3     1555   1555  1.33`,
+      atomLine({ serial: 1, name: " X", resName: "POPC", x: 0, y: 0, z: 0, element: "Xx" }),
+    ];
+    const e = readPdb(lines.join("\n"));
+    const named = (r: { resName: string; chainID: string; seqNum: number }) => `${r.resName} ${r.chainID} ${r.seqNum}`;
+    expect(e.sequences).toEqual({ A: ["HISD", "GLY", "LYSH"] });
+    expect(e.missing.map(named)).toEqual(["LYSH A 9"]);
+    expect([e.helices[0], e.strands[0]].map((x) => [named(x.init), named(x.end)])).toEqual([["HISD A 1", "LYSH A 3"], ["HISD A 1", "LYSH A 3"]]);
+    expect(e.disulfides[0].ends.map(named)).toEqual(["CYS2 A 2", "CYS2 A 8"]);
+    expect(e.links[0].ends.map(named)).toEqual(["HISD A 1", "LYSH A 3"]);
+    expect(e.unreadableAtoms.map((a) => a.resName)).toEqual(["POPC"]);
+  });
+
+  /** Lines of two chains of two letters, BA and CA, a residue's first atom each, with a serine whose element is none. */
+  const twoLetters = atoms([{ res: "SERB", chain: "A", seq: 1 }, { res: "GLYB", chain: "A", seq: 2 }, { res: "CYSB", chain: "A", seq: 3 }, { res: "CYSC", chain: "A", seq: 1 }, { res: "HISC", chain: "A", seq: 2 }]);
+  const named = (r: { resName: string; chainID: string; seqNum: number }) => `${r.resName} ${r.chainID} ${r.seqNum}`;
+
+  it("reads a chain of two letters, the first over the column the format leaves blank, in every record that names it", () => {
+    const e = readPdb(
+      [
+        "SEQRES   1BA    4  SER GLY CYS LYS",
+        "SEQRES   1CA    2  CYS HIS",
+        "SEQRES   1 A    1  GLY",
+        "REMARK 465   M RES C SSSEQI",
+        "REMARK 465     LYSBA     4",
+        "HELIX    1   1 SERBA    1  CYSBA    3  1                                   3",
+        "SHEET    1   S 1 SERBA   1  CYSBA   3  0",
+        fieldsLine("SHEET", [[8, "  2"], [12, "  S"], [15, " 2"], [18, "CYSCA   1"], [29, "HISCA   2"], [39, " 1"], [42, " N"], [46, "CYSCA   1"], [57, " O"], [61, "SERBA   1"]]),
+        "SSBOND   1 CYSBA    3    CYSCA    1",
+        `LINK         C   SERBA   1 ${" ".repeat(15)} N   HISCA   2     1555   1555  1.33`,
+        ...twoLetters,
+        "TER",
+        atomLine({ serial: 6, name: " X", resName: "SERB", resSeq: 4, x: 0, y: 0, z: 0, element: "Xx" }),
+      ].join("\n"),
+    );
+    expect(e.models[0].atoms.map((a) => `${a.resName} ${a.chainID} ${a.resSeq}`)).toEqual(["SER BA 1", "GLY BA 2", "CYS BA 3", "CYS CA 1", "HIS CA 2"]);
+    expect(e.sequences).toEqual({ BA: ["SER", "GLY", "CYS", "LYS"], CA: ["CYS", "HIS"], A: ["GLY"] });
+    expect(e.missing.map(named)).toEqual(["LYS BA 4"]);
+    expect([e.helices[0], ...e.strands].map((x) => [named(x.init), named(x.end)])).toEqual([["SER BA 1", "CYS BA 3"], ["SER BA 1", "CYS BA 3"], ["CYS CA 1", "HIS CA 2"]]);
+    expect(e.strands[1].registration).toMatchObject({ cur: { resName: "CYS", chainID: "CA" }, prev: { resName: "SER", chainID: "BA" } });
+    expect(e.disulfides[0].ends.map(named)).toEqual(["CYS BA 3", "CYS CA 1"]);
+    expect(e.links[0].ends.map(named)).toEqual(["SER BA 1", "HIS CA 2"]);
+    expect(e.unreadableAtoms.map((a) => a.resName)).toEqual(["SER"]);
+  });
+
+  it("takes a chain by its last letter, in records left as they were, for the one of two letters that ends with it", () => {
+    const records = ["SEQRES   1 A    3  SER GLY CYS", "HELIX    1   1 SER A    1  CYS A    3  1                                   3", "REMARK 465     LYS A     4"];
+    const one = readPdb([...records, ...twoLetters.slice(0, 3)].join("\n"));
+    expect([Object.keys(one.sequences), named(one.helices[0].init), named(one.helices[0].end), named(one.missing[0])]).toEqual([["BA"], "SER BA 1", "CYS BA 3", "LYS BA 4"]);
+    // (two that end with it; a chain of that letter; a file whose sequences have both letters)
+    const helixOf = (...lines: string[]) => named(readPdb(lines.join("\n")).helices[0].init);
+    expect(helixOf(records[1], ...twoLetters)).toBe("SER A 1");
+    expect(helixOf(records[1], ...twoLetters.slice(0, 3), atomLine({ serial: 9, name: " O", resName: "GLY", x: 9, y: 0, z: 0, element: "O" }))).toBe("SER A 1");
+    expect(helixOf("SEQRES   1BA    3  SER GLY CYS", records[1], ...twoLetters.slice(0, 3))).toBe("SER A 1");
+  });
+
+  it("reads a name of four letters in a record of a file whose atoms have none", () => {
+    expect(readPdb(["REMARK 465     HISDA     4", ...atoms([{ res: "GLY", chain: "A", seq: 1 }])].join("\n")).missing.map(named)).toEqual(["HISD A 4"]);
+  });
+
+  it("tells whose the letter is over the whole file: past its chains' ends and in each of its models, and not past its END", () => {
+    const models = readPdb(["MODEL        1", ...twoLetters.slice(0, 3), "TER", twoLetters[4], "ENDMDL", "MODEL        2", ...twoLetters.slice(0, 3), "TER", twoLetters[4], "ENDMDL"].join("\n")).models;
+    expect(models.map((m) => [...new Set(m.atoms.map((a) => a.chainID))])).toEqual([["BA", "CA"], ["BA", "CA"]]);
+    // (two residues whose numbers go on, without a chain's end between them and with one)
+    const lines = atoms([{ res: "GLY", chain: "A", seq: 1 }, { res: "ALAB", chain: "A", seq: 2 }]);
+    expect(readPdb(lines.join("\n")).models[0].atoms.map((a) => `${a.resName} ${a.chainID}`)).toEqual(["GLY A", "ALAB A"]);
+    expect(readPdb([lines[0], "TER", lines[1]].join("\n")).models[0].atoms.map((a) => `${a.resName} ${a.chainID}`)).toEqual(["GLY A", "ALA BA"]);
+    expect(readPdb([lines[0].replace("GLY A", "GLYBA"), "END", lines[0]].join("\n")).models[0].atoms.map((a) => a.chainID)).toEqual(["BA"]);
+  });
+
+  it("counts residues without numbers on by their chains of two letters", () => {
+    const water = (res: string, name: string) => ({ res, chain: "A", seq: " ", name });
+    expect(read([water("HOHB", " O"), water("HOHB", " H1"), water("HOHC", " O"), water("HOH", " O")]).map((a) => [a.chainID, a.resSeq])).toEqual([["BA", 1], ["BA", 1], ["CA", 2], ["A", 3]]);
+  });
+
+  it("reads residues' numbers past 9,999 with a letter first, or in base 16 after 9999", () => {
+    expect(read(["9999", "A000", "A001", "A002"].map((seq) => ({ seq }))).map((a) => a.resSeq)).toEqual([9999, 10000, 10001, 10002]);
+    expect(read(["9999", "2710", "2711", "271a", "2720"].map((seq) => ({ seq }))).map((a) => a.resSeq)).toEqual([9999, 10000, 10001, 10010, 10016]);
+    // (another model begins anew)
+    const two = readPdb(["MODEL        1", ...atoms([{ seq: "9999" }, { seq: "2710" }]), "ENDMDL", "MODEL        2", ...atoms([{ seq: "2710" }, { seq: "2711" }]), "ENDMDL"].join("\n"));
+    expect(two.models.map((m) => m.atoms.map((a) => a.resSeq))).toEqual([[9999, 10000], [2710, 2711]]);
+    // (in the records that name a residue, too)
+    const e = readPdb("HELIX    1   1 GLY A A000  GLY A A003  1                                   4");
+    expect([e.helices[0].init.seqNum, e.helices[0].end.seqNum]).toEqual([10000, 10003]);
+  });
+
+  it("counts residues on where their columns hold no number: each water another, never all of them number 0", () => {
+    const water = (seq: string) => ["O", "H1", "H2"].map((name) => ({ seq, name: ` ${name}` }));
+    expect(read([{ seq: "9999" }, ...water("****"), ...water("****")]).map((a) => a.resSeq)).toEqual([9999, 10000, 10000, 10000, 10001, 10001, 10001]);
+    // (another residue's name, another chain, a number again; an atom in two places is one)
+    expect(read([{ seq: "****", res: "SOL" }, { seq: "****", res: "NA" }, { seq: "****", res: "NA", chain: "X" }, { seq: "7" }, { seq: "****" }]).map((a) => a.resSeq)).toEqual([1, 2, 3, 7, 8]);
+    expect(read([{ seq: "****", alt: "A" }, { seq: "****", alt: "B" }]).map((a) => a.resSeq)).toEqual([1, 1]);
+    // (nothing there: a molecule whose atoms are named by element alone is one residue still)
+    expect(read([{ seq: " " }, { seq: " " }, { seq: " ", res: "LIG" }]).map((a) => a.resSeq)).toEqual([1, 1, 2]);
+    // (and a residue its file numbers 0 is 0)
+    expect(read([{ seq: "0" }]).map((a) => a.resSeq)).toEqual([0]);
+  });
+
+  it("reads atoms' numbers past 99,999 in both ways, and the bonds CONECT records give between them", () => {
+    const bonds = (serials: (string | number)[], ...records: string[]) => {
+      const e = readPdb([...atoms(serials.map((serial, k) => ({ serial, seq: k + 1 }))), ...records].join("\n"));
+      return { serials: e.models[0].atoms.map((a) => a.serial), conect: e.conect, unreadable: e.unreadable };
+    };
+    expect(bonds([99_999, "A0000", "A0001"], conect(99_999, "A0000"), conect("A0000", 99_999, "A0001"))).toEqual({ serials: [99_999, 100_000, 100_001], conect: [[99_999, 100_000], [100_000, 100_001]], unreadable: 0 });
+    // (in base 16: 18700 is 100,096 there - and where atom 18,700 is there too, either: no bond of it is taken)
+    const past = [99_999, "186a0", "186ff", "18700"];
+    expect(bonds(past, conect("186a0", "18700"), conect("18700", "186a0"))).toEqual({ serials: [99_999, 100_000, 100_095, 100_096], conect: [[100_000, 100_096]], unreadable: 0 });
+    expect(bonds([18_700, ...past], conect("186a0", "186ff", "18700"), conect("18700", "186a0"))).toEqual({ serials: [18_700, 99_999, 100_000, 100_095, 100_096], conect: [[100_000, 100_095]], unreadable: 2 });
+    expect(bonds([18_700, 18_701, "186a0"], conect(18_700, 18_701))).toEqual({ serials: [18_700, 18_701, 100_000], conect: [[18_700, 18_701]], unreadable: 0 });
+    // (the file's numbers in figures alone: as they stand)
+    expect(bonds([18_700, 18_701], conect(18_700, 18_701)).conect).toEqual([[18_700, 18_701]]);
+  });
+});
 
 describe("a PDB file's secondary structure, read", () => {
   it("reads a helix's residues, class, comment and length from their columns (HELIX)", () => {
@@ -312,149 +468,5 @@ describe("a PDB file's secondary structure, read", () => {
     const entry = readPdb(fieldsLine("HELIX", [[8, "  1"], [16, "ALA"], [22, "  xx"]]));
     expect(entry.helices).toEqual([]);
     expect(entry.unreadable).toBe(1);
-  });
-});
-
-describe("a PDB file, written", () => {
-  const water: PdbWriteMolecule = {
-    atoms: [
-      { el: "O", x: 0, y: 0, z: 0 },
-      { el: "H", x: 0.757, y: 0.586, z: 0 },
-      { el: "H", x: -0.757, y: 0.586, z: 0 },
-    ],
-    bonds: [
-      { a1: 0, a2: 1 },
-      { a1: 0, a2: 2 },
-    ],
-  };
-
-  it("puts each field of an atom's record in its columns, every line 80 columns", () => {
-    const lines = writePdb([[water, { atoms: [{ el: "Fe", x: -123.4567, y: 1, z: 2, charge: 3 }], bonds: [] }]]).split("\n");
-    expect(lines.slice(0, -1).every((l) => l.length === 80)).toBe(true);
-    const [o, h1, , fe] = lines;
-    expect(cols(o, 1, 6)).toBe("HETATM");
-    expect(cols(o, 7, 11)).toBe("    1");
-    expect(cols(o, 13, 16)).toBe(" O1 ");
-    expect(cols(h1, 13, 16)).toBe(" H1 ");
-    expect(cols(o, 18, 20)).toBe("UNL");
-    expect(cols(o, 22, 22)).toBe("A");
-    expect(cols(o, 23, 26)).toBe("   1");
-    expect(cols(h1, 31, 38)).toBe("   0.757");
-    expect(cols(h1, 39, 46)).toBe("   0.586");
-    expect(cols(o, 55, 60)).toBe("  1.00");
-    expect(cols(o, 61, 66)).toBe("  0.00");
-    expect(cols(o, 77, 78)).toBe(" O");
-    expect(cols(o, 79, 80)).toBe("  ");
-    // (a two-letter element's name from column 13; a molecule a residue of its own; a charge as a digit and its sign)
-    expect(cols(fe, 13, 16)).toBe("FE1 ");
-    expect(cols(fe, 23, 26)).toBe("   2");
-    expect(cols(fe, 31, 38)).toBe("-123.457");
-    expect(cols(fe, 77, 80)).toBe("FE3+");
-  });
-
-  it("writes a coordinate that rounds to nothing as 0.000, never -0.000", () => {
-    const [line] = writePdb([[{ atoms: [{ el: "C", x: -0.0004, y: -1e-12, z: -0.0005 }], bonds: [] }]]).split("\n");
-    expect(cols(line, 31, 38)).toBe("   0.000");
-    expect(cols(line, 39, 46)).toBe("   0.000");
-    // (one that rounds to a thousandth keeps its sign)
-    expect(cols(line, 47, 54)).toBe("  -0.001");
-  });
-
-  it("names an atom by its element alone where its number among them does not fit", () => {
-    const carbons = Array.from({ length: 100 }, (_, i) => ({ el: "C", x: i, y: 0, z: 0 }));
-    const lines = writePdb([[{ atoms: carbons, bonds: [] }]]).split("\n");
-    expect(cols(lines[98], 13, 16)).toBe(" C99");
-    expect(cols(lines[99], 13, 16)).toBe(" C  ");
-  });
-
-  it("gives every bond in CONECT records from both its atoms, in increasing order, four to a record, after the coordinates", () => {
-    const hub = {
-      atoms: Array.from({ length: 6 }, (_, i) => ({ el: "C", x: i, y: 0, z: 0 })),
-      bonds: [5, 1, 3, 2, 4].map((n) => ({ a1: 0, a2: n })),
-    };
-    const lines = writePdb([[hub]]).split("\n").map((l) => l.trimEnd());
-    expect(lines.filter((l) => l.startsWith("CONECT"))).toEqual([
-      conect(1, 2, 3, 4, 5),
-      conect(1, 6),
-      conect(2, 1),
-      conect(3, 1),
-      conect(4, 1),
-      conect(5, 1),
-      conect(6, 1),
-    ]);
-    expect(lines[lines.length - 2]).toBe("END");
-  });
-
-  it("writes MODEL and ENDMDL records only where there is more than one model", () => {
-    expect(writePdb([[water]])).not.toMatch(/^MODEL/m);
-    const two = writePdb([[water], [water]]).split("\n").map((l) => l.trimEnd());
-    expect(two.filter((l) => /^(MODEL|ENDMDL)/.test(l))).toEqual(["MODEL        1", "ENDMDL", "MODEL        2", "ENDMDL"]);
-    // (each model's atoms numbered from 1, so that one set of CONECT records serves them all)
-    expect(two.filter((l) => l.startsWith("CONECT"))).toHaveLength(3);
-  });
-
-  it("refuses what the format cannot hold", () => {
-    expect(() => writePdb([[{ atoms: [{ el: "Ph", x: 0, y: 0, z: 0 }], bonds: [] }]])).toThrow(/no element/);
-    expect(() => writePdb([[{ atoms: [{ el: "C", x: 12345.678, y: 0, z: 0 }], bonds: [] }]])).toThrow(/does not fit/);
-    const many = Array.from({ length: MOST_ATOMS + 1 }, () => ({ el: "H", x: 0, y: 0, z: 0 }));
-    expect(() => writePdb([[{ atoms: many, bonds: [] }]])).toThrow(/at most 99,999 atoms/);
-  });
-
-  it("reads back as it was written", () => {
-    const entry = readPdb(writePdb([[water, { atoms: [{ el: "Fe", x: 4, y: 5, z: 6, charge: 2 }], bonds: [] }]]));
-    expect(entry.models[0].atoms.map((a) => [a.element, a.x, a.y, a.z, a.charge, a.resSeq])).toEqual([
-      ["O", 0, 0, 0, undefined, 1],
-      ["H", 0.757, 0.586, 0, undefined, 1],
-      ["H", -0.757, 0.586, 0, undefined, 1],
-      ["Fe", 4, 5, 6, 2, 2],
-    ]);
-    expect(entry.conect).toEqual([[1, 2], [1, 3]]);
-    expect(entry.unreadable).toBe(0);
-  });
-
-  it("writes deuterium and tritium as D and T, named by them, and reads them back as hydrogen of their mass", () => {
-    const heavy: PdbWriteMolecule = { ...water, atoms: water.atoms.map((a, i) => (i ? { ...a, isotope: 2 } : a)) };
-    const lines = writePdb([[heavy, { atoms: [{ el: "H", x: 3, y: 0, z: 0, isotope: 3 }, { el: "H", x: 4, y: 0, z: 0 }], bonds: [] }]]).split("\n");
-    expect(lines.slice(0, 5).map((l) => [cols(l, 13, 16), cols(l, 77, 78)])).toEqual([
-      [" O1 ", " O"],
-      [" D1 ", " D"],
-      [" D2 ", " D"],
-      [" T1 ", " T"],
-      [" H1 ", " H"],
-    ]);
-    const entry = readPdb(lines.join("\n"));
-    expect(entry.models[0].atoms.map((a) => [a.element, a.isotope])).toEqual([["O", undefined], ["H", 2], ["H", 2], ["H", 3], ["H", undefined]]);
-    expect(entry.conect).toEqual([[1, 2], [1, 3]]);
-    // (a mass number the format has no symbol for goes unwritten: a carbon-13 is a carbon)
-    const [c13] = writePdb([[{ atoms: [{ el: "C", x: 0, y: 0, z: 0, isotope: 13 }], bonds: [] }]]).split("\n");
-    expect([cols(c13, 13, 16), cols(c13, 77, 78)]).toEqual([" C1 ", " C"]);
-  });
-
-  it("is how Meno's sample is written: cholesterol's atoms and bonds", () => {
-    const entry = readPdb(sample);
-    expect(entry.models[0].atoms).toHaveLength(74);
-    expect(entry.conect).toHaveLength(77);
-  });
-});
-
-describe("what a PDB file cannot hold, said (pdbLeavesOut)", () => {
-  it("says a mass number other than hydrogen's D and T, and a charge past 9, and how many atoms lose each", () => {
-    const atoms = [
-      { el: "C", isotope: 13 },
-      { el: "C", isotope: 13 },
-      { el: "O", isotope: 18 },
-      { el: "H", isotope: 2 },
-      { el: "Fe", charge: 10 },
-    ];
-    expect(pdbLeavesOut(atoms)).toBe("A PDB file cannot hold 3 atoms' isotopes (13C, 18O) - it holds hydrogen's D and T only; or 1 atom's charge - it holds charges up to 9 either way: left out.");
-    // (and the file written leaves them out, as said: the carbon written C, the iron's charge blank)
-    const text = writePdb([[{ atoms: atoms.map((a, i) => ({ ...a, x: i, y: 0, z: 0 })), bonds: [] }]]);
-    const lines = text.split("\n").filter((l) => l.startsWith("HETATM") || l.startsWith("ATOM"));
-    expect(lines.map((l) => l.slice(76, 78).trim())).toEqual(["C", "C", "O", "D", "FE"]);
-    expect(lines[4].slice(78, 80)).toBe("  ");
-  });
-
-  it("says nothing where it holds it all: D, T and charges up to 9", () => {
-    expect(pdbLeavesOut([{ el: "H", isotope: 2 }, { el: "H", isotope: 3 }, { el: "N", charge: 1 }, { el: "U", charge: -9 }, { el: "C" }])).toBeNull();
   });
 });

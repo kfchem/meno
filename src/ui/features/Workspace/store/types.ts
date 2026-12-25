@@ -709,6 +709,8 @@ export type Molecule3D = {
   magnified?: number;
   /** Its atoms' names and residues and its secondary structure, where it is a PDB entry's chains: drawn as ribbons (lib/chem/biopolymer). */
   biopolymer?: Biopolymer;
+  /** The same of a PDB file that holds no chain (lib/io/structures `FileMolecule3D`): what a PDB file written of it is written by, and nothing else. */
+  fileResidues?: Biopolymer;
   /**
    * What the chemist has chosen to see of its chains - their ribbon, their
    * atoms - in each of the 3D style's two looks (docs/WORKSPACE.md,

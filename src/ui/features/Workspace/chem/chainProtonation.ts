@@ -12,7 +12,7 @@
 import { chainHydrogensInTurns, chainsHaveHydrogens, chainsSurvey, chainsTotal, FORMS, type ChainHydrogens, type ChainMolecule, type ChainsSurvey, type Chosen, type LeftResidue, type PlacedHydrogen, type SiteKind } from "../../../../lib/chem/chainHydrogens";
 import { chainResidues, isCap } from "../../../../lib/chem/residueBonds";
 import { atomsOfWaters, waterHydrogensInTurns, watersSurvey, type WatersSurvey } from "../../../../lib/chem/waterHydrogens";
-import type { BioResidue } from "../../../../lib/chem/biopolymer";
+import { withAdded, type BioResidue } from "../../../../lib/chem/biopolymer";
 import type { EditorStore } from "../store";
 import type { Molecule3D } from "../store/types";
 import { isSkeleton, stillBare, stillUnknown } from "../utils/completeness";
@@ -252,14 +252,13 @@ function withWaters(m: Molecule3D, p: ChainsAsked, as: WatersAs, placed: readonl
 
 /** A molecule with more hydrogens: after its atoms, each bonded to its own and in its residue. */
 function withPlaced(m: Molecule3D, hydrogens: readonly PlacedHydrogen[]): Molecule3D {
-  const bp = m.biopolymer!;
   const n = m.atoms.length;
   return {
     ...m,
     atoms: [...m.atoms, ...hydrogens.map((h) => ({ el: "H", x: h.x, y: h.y, z: h.z, ...(h.isotope ? { isotope: h.isotope } : {}) }))],
     bonds: [...m.bonds, ...hydrogens.map((h, k) => ({ a1: h.on, a2: n + k, order: 1 }))],
     ...(m.drawnFrom ? { drawnFrom: [...m.drawnFrom, ...hydrogens.map(() => null)] } : {}),
-    biopolymer: { ...bp, names: [...bp.names, ...hydrogens.map((h) => h.name)], residueOf: [...bp.residueOf, ...hydrogens.map((h) => bp.residueOf[h.on])] },
+    biopolymer: withAdded(m.biopolymer!, hydrogens),
   };
 }
 

@@ -237,6 +237,13 @@ describe("a residue's hydrogens", () => {
     ]);
     expect(said(m, bondsOfEntry(m, m.near)).filter((t) => t.includes(".H"))).toEqual(["1.CA 1.HA", "1.CB 1.HB1", "9.CD1 9.HD11"]);
   });
+  it("are each on the atom their names say, where that is near, though the ring is so badly placed that another is nearer", () => {
+    const atoms = { ...back(0), CB: [2, -1.4, 0], CG: [1, -1.4, 0.9], CD: [0, -1.2, 0.3], HG3: [0.45, -0.5, 0.75], HG9: [0.45, -0.45, 0.75] } as Record<string, Place>;
+    const m = entry([{ name: "PRO", seq: 1, atoms }]);
+    // (HG3 is the CG's, its nitrogen nearer; one of no name the kind has, the nearest's)
+    const near = pairs(m, "1.N-1.HG3", "1.CG-1.HG3", "1.N-1.HG9", "1.CG-1.HG9");
+    for (const listed of [near, [...near].reverse()]) expect(said(m, bondsOfEntry(m, listed)).filter((t) => t.includes(".H"))).toEqual(["1.CG 1.HG3", "1.HG9 1.N"]);
+  });
   it("listed after all other atoms, in their residues' names or in one of their own, are each on the nearest atom there is", () => {
     const heavy: Group[] = [{ name: "ALA", seq: 1, atoms: { ...back(0), CB: [1.4, -1.5, 0] } }, { name: "GLY", seq: 2, atoms: back(4.2) }, { name: "HOH", seq: 5, het: true, atoms: { O: [1.4, 0, 2.2] } }];
     const h: Record<string, Place>[] = [{ HA: [1.4, 0, 1.1], HB1: [1.4, -1.5, 1.1] }, { H: [4.2, 1, 0], HA2: [5.6, 0, 1.1] }, { H1: [1.4, 1, 2.2], H2: [1.4, -0.5, 3] }];

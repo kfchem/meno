@@ -459,7 +459,9 @@ Taken while stage 1 was built, on 2026-10-03:
     (`lib/io/writers.ts`), and, for molecules in 3D, what the plugins
     added write. An SD file holds each 3D molecule as a record in 3D
     beside the drawing, in the frame shown or every frame a record; a PDB
-    file holds the molecules in 3D alone.
+    file holds the molecules in 3D alone, an entry's atoms in their
+    residues and chains as its own file has them (docs/FILE-IO.md, *What is
+    written*).
 - **Calculation readers** (the maintainer): reading what calculation
   programs write is to be plugins, added and removed online. Meno itself
   reads geometry. The one reader so far, energies on an XYZ file's comment
@@ -2681,10 +2683,11 @@ reading in Meno is.
   its `share/top/residuetypes.dat`); WAT, Amber's, as tleap writes it (its
   tutorial *Adding Water and Ions with tleap*:
   https://ambermd.org/tutorials/advanced/tutorial8/loop4.php;
-  `residuetypes.dat`); and TIP, CHARMM's TIP3 as a PDB file's residue
-  name (columns 18-20) reads it, and its TIP4 and TIP5 (CHARMM's *io*
+  `residuetypes.dat`); and CHARMM's TIP3, TIP4 and TIP5 (CHARMM's *io*
   documentation: https://academiccharmm.org/documentation/version/c48b2/io;
-  `residuetypes.dat`). The atoms are asked as well because SOL is also a
+  `residuetypes.dat`), their fourth letter read with the format's three
+  (docs/FILE-IO.md, *What is read*) - or TIP, of a file that has three, and
+  of a workspace saved before the fourth was read. The atoms are asked as well because SOL is also a
   dictionary component, L-sorbose. Names that are components and no
   program documents as water are never water: T3P (thymidine
   3'-phosphate), SPC, T4P, T5P, OHH and T3H (all in
@@ -4260,7 +4263,9 @@ that draws a molecule in 3D as a formula). Pure logic in
   without its H is written 2, never 3 as one and a half each would say;
   the atom block's vvv, 15 for none; V3000's VAL, -1 for none, "CTfile
   Formats"), so that no reader adds hydrogens - and an XYZ or PDB file as
-  it is, Export saying it has none. Estimated orders on a skeleton say so
+  it is, Export saying that it has none, or, of an entry that has some, what
+  has none: *3 residues and 58 waters without hydrogens*
+  (`skeletonsWritten`). Estimated orders on a skeleton say so
   over it, their formal charges only those its heavy atoms set (a nitro
   group's, an azide's). The way on is its hydrogens added, the chemist
   choosing how it is protonated - or, for a PDB ligand, the CCD's (*How it

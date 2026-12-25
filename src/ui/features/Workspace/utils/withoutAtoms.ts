@@ -5,6 +5,7 @@
  */
 import { atomsTogether } from "../../../../utils/structureParsers";
 import type { Biopolymer } from "../../../../lib/chem/biopolymer";
+import { recordsLeft } from "../../../../lib/chem/entryRecords";
 import type { Molecule3D } from "../store/types";
 import { drawnOf } from "./partOf3d";
 
@@ -24,10 +25,18 @@ const nowBy = <T>(said: Record<number, T>, to: readonly (number | null)[]): Reco
 
 /** An entry's chains and residues without some atoms: a residue none of whose atoms is left goes with them. */
 function biopolymerWithout(bp: Biopolymer, to: readonly (number | null)[]): { bp: Biopolymer; residues: (number | null)[] } {
-  const still = new Set(kept(bp.residueOf, to));
+  const { names, residueOf, structure } = bp;
+  const still = new Set(kept(residueOf, to));
   const residues = placesWithout(bp.residues.length, new Set(bp.residues.flatMap((_, r) => (still.has(r) ? [] : [r]))));
   return {
-    bp: { ...bp, names: kept(bp.names, to), residueOf: kept(bp.residueOf, to).map((r) => residues[r]!), residues: kept(bp.residues, residues), structure: kept(bp.structure, residues) },
+    bp: {
+      ...bp,
+      names: kept(names, to),
+      residueOf: kept(residueOf, to).map((r) => residues[r]!),
+      residues: kept(bp.residues, residues),
+      structure: kept(structure, residues),
+      ...recordsLeft(bp, (list) => kept(list, to)),
+    },
     residues,
   };
 }
@@ -44,7 +53,7 @@ export function withoutAtoms(m: Molecule3D, gone: ReadonlySet<number>): Molecule
   const to = placesWithout(m.atoms.length, gone);
   const isGone = (i: number) => to[i] == null;
   const bondTo = placesWithout(m.bonds.length, new Set(m.bonds.flatMap((b, k) => (isGone(b.a1) || isGone(b.a2) ? [k] : []))));
-  const { frames, biopolymer, chainsDrawn, hydrogensAdded, ligandOrders, unknownOrders, measures, drawnFrom, centres, stereo, atomNumbers, mapFrames, locants, mirrors, together, calc: _calc, energies: _energies, zero: _zero, converged: _converged, imaginary: _imaginary, ...rest } = m;
+  const { frames, biopolymer, fileResidues, chainsDrawn, hydrogensAdded, ligandOrders, unknownOrders, measures, drawnFrom, centres, stereo, atomNumbers, mapFrames, locants, mirrors, together, calc: _calc, energies: _energies, zero: _zero, converged: _converged, imaginary: _imaginary, ...rest } = m;
   const atoms = kept(m.atoms, to);
   const chains = biopolymer && biopolymerWithout(biopolymer, to);
   // (what is chosen to be seen of its chains, in either look: said of the residues that are left)
@@ -63,6 +72,7 @@ export function withoutAtoms(m: Molecule3D, gone: ReadonlySet<number>): Molecule
     bonds: kept(m.bonds, bondTo).map((b) => ({ ...b, a1: to[b.a1]!, a2: to[b.a2]! })),
     ...(frames ? { frames: frames.map((xyz) => xyz.filter((_, k) => !isGone(Math.floor(k / 3)))) } : {}),
     ...(chains ? { biopolymer: chains.bp } : {}),
+    ...(fileResidues ? { fileResidues: biopolymerWithout(fileResidues, to).bp } : {}),
     ...(drawn.length ? { chainsDrawn: Object.fromEntries(drawn) } : {}),
     ...(added?.length ? { hydrogensAdded: added } : {}),
     ...(ligandOrders ? { ligandOrders: chains ? nowBy(ligandOrders, chains.residues) : ligandOrders } : {}),

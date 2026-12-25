@@ -6,6 +6,7 @@
  * work secondary structure out itself. Read as the wwPDB's "Atomic
  * Coordinate Entry Format Version 3.3" lays it out (./pdb).
  */
+import { readRecords, recordsOfAdded, type EntryRecords, type FrameRecords } from "./entryRecords";
 import type { PdbAtom, PdbHelix, PdbResidue, PdbStrand } from "./pdb";
 
 /**
@@ -23,16 +24,19 @@ import type { PdbAtom, PdbHelix, PdbResidue, PdbStrand } from "./pdb";
  * (`tip`). Neither, and it is not known: the entry does not say, or it was
  * saved before Meno kept it. Of a water, whether a LINK record of the entry
  * names it (`linked`): a bond of its own, if only to a symmetry copy's atom,
- * which is not among these.
+ * which is not among these. And, to write it as it was given, whether a
+ * TER record ends its chain after it (`ends`), and whether ATOM records gave
+ * it though it is no standard residue (`asAtoms`), as a dynamics program
+ * gives its water.
  */
-export type BioResidue = { name: string; chain: string; seq: number; iCode: string; standard: boolean; water?: true; tag?: true; unseen?: Unseen; tip?: Tip; linked?: true };
+export type BioResidue = { name: string; chain: string; seq: number; iCode: string; standard: boolean; water?: true; tag?: true; unseen?: Unseen; tip?: Tip; linked?: true; ends?: true; asAtoms?: true };
 export type Unseen = "before" | "after" | "both";
 export type Tip = "first" | "last" | "both";
 
 /** A residue's secondary structure, where a record gives one. */
 export type Structure = "helix" | "strand";
 
-export type Biopolymer = {
+export type Biopolymer = FrameRecords & {
   /** Each atom's name (13-16), blanks trimmed. */
   names: string[];
   /** Each atom's residue, by its place in `residues`. */
@@ -41,6 +45,8 @@ export type Biopolymer = {
   residues: BioResidue[];
   /** Each residue's secondary structure; null, a HELIX or SHEET record takes in none. */
   structure: (Structure | null)[];
+  /** The entry's other records, as its file gives them: what a PDB file written of it says again (./entryRecords). None: saved before Meno kept them, nor what the file says of each atom. */
+  entry?: EntryRecords;
   /** Whether the entry's LINK records were looked at for its waters (`linked`) as it was read: of one saved before Meno did, which of its waters they name is not known. */
   linksRead?: true;
 };
@@ -54,10 +60,9 @@ const keyOfRecord = (r: PdbResidue) => keyOf(r.chainID, r.seqNum, r.iCode);
  * format lists a residue's atoms together, its residues in order (ATOM,
  * *Details*), so a residue is a run of atoms - not every atom in a file
  * that shares its number. A file of more residues than the format numbers
- * in four columns (ATOM, resSeq: 23-26), or of more atoms than the 99,999
- * it numbers (MODEL, *Details*) - a molecular dynamics frame in its water -
- * numbers them over again, or past the columns, and gives one number to
- * residues far apart.
+ * in four columns (ATOM, resSeq: 23-26) - a molecular dynamics frame in its
+ * water - may number them over again, and give one number to residues far
+ * apart; or go on past the columns (./pdbNumbers).
  */
 export const sameResidue = (a: PdbAtom, before: PdbAtom | undefined): boolean =>
   before !== undefined && a.chainID === before.chainID && a.resSeq === before.resSeq && a.iCode === before.iCode && a.resName === before.resName;
@@ -147,7 +152,7 @@ export function entryResidues(atoms: readonly PdbAtom[], helices: readonly PdbHe
   const members: PdbAtom[][] = residues.map(() => []);
   atoms.forEach((a, i) => members[residueOf[i]].push(a));
   residues.forEach((r, i) => {
-    if (MD_WATER.has(r.name) && mdWater(members[i])) {
+    if (mdNamed(r.name) && mdWater(members[i])) {
       r.water = true;
       r.standard = false;
     }
@@ -178,15 +183,18 @@ export function traceKind(name: string, element: string): "protein" | "nucleic" 
  * the names their own documentation gives (docs/WORKSPACE.md, *Water*):
  * GROMACS's SOL (its reference manual, *Topology file*; its
  * share/top/residuetypes.dat), Amber's WAT (tleap, as its own tutorial
- * shows it; residuetypes.dat), and CHARMM's TIP3 - read, as a PDB file's
- * residue name is, from columns 18-20 as TIP, as CHARMM's TIP4 and TIP5
- * are (CHARMM's io documentation; residuetypes.dat). SOL is also a
+ * shows it; residuetypes.dat), and CHARMM's TIP3, TIP4 and TIP5 (CHARMM's
+ * io documentation; residuetypes.dat) - TIP alone too, of a file with the
+ * format's three columns for a name. By their first three letters
+ * (`mdNamed`): a workspace saved while a PDB file's fourth was not read has
+ * those. SOL is also a
  * component of the wwPDB's dictionary, L-sorbose: these are water only where
  * a residue's atoms are water's (`mdWater`). Names that are components and
  * no program's documented water (T3P, thymidine 3'-phosphate; SPC; T4P,
  * T5P, OHH, T3H), or no program documents (H2O), are none.
  */
 const MD_WATER = new Set(["SOL", "WAT", "TIP"]);
+const mdNamed = (resName: string) => resName.length <= 4 && MD_WATER.has(resName.slice(0, 3));
 
 /** Whether a residue's atoms are a water molecule's: one oxygen, and otherwise only hydrogens, two at most (a TIP4P or TIP5P model's massless sites have no element, and are not read: ./pdb, and lib/io/structures, which leaves them out unsaid). */
 function mdWater(atoms: readonly Pick<PdbAtom, "element">[]): boolean {
@@ -219,8 +227,21 @@ export function hydrogensAlone(bp: Pick<Biopolymer, "residues" | "residueOf">, a
   return alone;
 }
 
-/** Whether a residue's name is water's, as the dictionary or a dynamics program names it (`isWater`, `MD_WATER`), whatever its atoms. */
-export const namedWater = (resName: string) => resName === "HOH" || resName === "DOD" || MD_WATER.has(resName);
+/** Whether a residue's name is water's, as the dictionary or a dynamics program names it (`isWater`, `mdNamed`), whatever its atoms. */
+export const namedWater = (resName: string) => resName === "HOH" || resName === "DOD" || mdNamed(resName);
+
+/**
+ * A biopolymer with more hydrogens, after its molecule's atoms: each by its
+ * name, and in the residue of the atom it is on (`on`, by place).
+ */
+export function withAdded(bp: Biopolymer, hydrogens: readonly { name: string; on: number }[]): Biopolymer {
+  return {
+    ...bp,
+    names: [...bp.names, ...hydrogens.map((h) => h.name)],
+    residueOf: [...bp.residueOf, ...hydrogens.map((h) => bp.residueOf[h.on])],
+    ...recordsOfAdded(bp, hydrogens.map((h) => h.on)),
+  };
+}
 
 /** A biopolymer as it reads back from a copy or a saved workspace, for a molecule of `n` atoms; undefined where it does not read. */
 export function readBiopolymer(raw: unknown, n: number): Biopolymer | undefined {
@@ -243,16 +264,20 @@ export function readBiopolymer(raw: unknown, n: number): Biopolymer | undefined 
       (v.tag === undefined || v.tag === true) &&
       (v.unseen === undefined || v.unseen === "before" || v.unseen === "after" || v.unseen === "both") &&
       (v.tip === undefined || v.tip === "first" || v.tip === "last" || v.tip === "both") &&
-      (v.linked === undefined || v.linked === true)
+      (v.linked === undefined || v.linked === true) &&
+      (v.ends === undefined || v.ends === true) &&
+      (v.asAtoms === undefined || v.asAtoms === true)
     );
   };
   if (!residues.every(fine)) return undefined;
   if (!structure.every((s) => s === null || s === "helix" || s === "strand")) return undefined;
+  const records = readRecords(r, n);
+  if (!records) return undefined;
   if (linksRead !== undefined && linksRead !== true) return undefined;
   return {
     names: names as string[],
     residueOf: residueOf as number[],
-    residues: (residues as BioResidue[]).map(({ name, chain, seq, iCode, standard, water, tag, unseen, tip, linked }) => ({
+    residues: (residues as BioResidue[]).map(({ name, chain, seq, iCode, standard, water, tag, unseen, tip, linked, ends, asAtoms }) => ({
       name,
       chain,
       seq,
@@ -263,8 +288,11 @@ export function readBiopolymer(raw: unknown, n: number): Biopolymer | undefined 
       ...(unseen ? { unseen } : {}),
       ...(tip ? { tip } : {}),
       ...(linked ? { linked } : {}),
+      ...(ends ? { ends } : {}),
+      ...(asAtoms ? { asAtoms } : {}),
     })),
     structure: structure as (Structure | null)[],
+    ...records,
     ...(linksRead ? { linksRead } : {}),
   };
 }

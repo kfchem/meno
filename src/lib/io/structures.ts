@@ -14,9 +14,11 @@ import { xyzStepsFile } from "../plugins/manifest";
 import type { Unmarked } from "../calc/output";
 import { atomsTogether, bondsByDistance, wholeXyzFrames } from "../../utils/structureParsers";
 import type { Molecule, ParsedAtom, ParsedBond } from "../chem/molecule";
-import { readPdb, type PdbAtom, type PdbEntry, type PdbLinkEnd, type PdbModel, type PdbUnreadableAtom } from "../chem/pdb";
+import { inOneCopy, readPdb, type PdbAtom, type PdbEntry, type PdbLinkEnd, type PdbModel, type PdbUnreadableAtom } from "../chem/pdb";
 import { readRxnfile } from "../chem/ctfile";
-import { biopolymerOf, entryResidues, namedWater, sameResidue, withLinkedWaters, type Biopolymer } from "../chem/biopolymer";
+import { withRecords } from "../chem/entryRecords";
+import { inOnePlace } from "../chem/onePlace";
+import { biopolymerOf, entryResidues, namedWater, withLinkedWaters, type Biopolymer } from "../chem/biopolymer";
 import { withUnseen } from "../chem/chainEnds";
 import { bondsOfEntry } from "../chem/residueBonds";
 import { laidOutAsRead, laidOutWhereUnplaced } from "./unplaced";
@@ -45,6 +47,8 @@ export type FileMolecule3D = {
   bondsFrom?: "distance";
   /** Its atoms' names and residues, and its secondary structure: a PDB entry's chains (lib/chem/biopolymer). */
   biopolymer?: Biopolymer;
+  /** The same of a PDB file that holds no chain: a ligand's by itself, say. Nothing is drawn by it; a PDB file written of the molecule is (lib/chem/pdbWriter). */
+  fileResidues?: Biopolymer;
   /** Its bonds' orders "unknown": its file gives coordinates alone (an XYZ or PDB file). */
   bondOrders?: "unknown";
   /** How many of its file's frames were left out - cut short, or with an atom whose place does not read - as the molecule says over it. */
@@ -424,23 +428,6 @@ export function readStructures(kind: StructureKind, filename: string, content: s
 }
 
 /**
- * The atoms of a model Meno shows: each in one place - where an atom is
- * given in more than one, the first alternate location its residue gives
- * (ATOM, *Details*: a residue's atoms in one conformation share their
- * indicator). A residue is a run of atoms listed one after another
- * (`sameResidue`), not every atom in the file that shares its number.
- */
-function inOnePlace(atoms: readonly PdbAtom[]): PdbAtom[] {
-  let chosen = "";
-  return atoms.filter((a, i) => {
-    if (!sameResidue(a, atoms[i - 1])) chosen = "";
-    if (!a.altLoc) return true;
-    chosen ||= a.altLoc;
-    return chosen === a.altLoc;
-  });
-}
-
-/**
  * A model's bonds: those its CONECT records give, and - where they do not
  * speak for both atoms of a pair - those of its chains' residues, by their
  * kinds, and of those its atoms' distances give, as an XYZ file's, the ones
@@ -449,12 +436,11 @@ function inOnePlace(atoms: readonly PdbAtom[]): PdbAtom[] {
  * residue's own bonds are not in the file, but known by its name.
  *
  * A serial number two atoms carry names neither. The format numbers a
- * model's atoms in five columns (ATOM, serial: 7-11), and so a model holds
- * at most 99,999 (MODEL, *Details*); a file of more - a molecular dynamics
- * frame in its water - numbers them over again from 0 or 1, or past
- * 99,999 in hexadecimal or hybrid-36, which can read as an earlier atom's
- * number, or fills the columns with stars. A CONECT record that names such
- * a number is not taken, and its atoms are not spoken for by it: their
+ * model's atoms in five columns (ATOM, serial: 7-11); a file of more than
+ * 99,999 - a molecular dynamics frame in its water - goes on past them with
+ * letters (lib/chem/pdbNumbers), or numbers its atoms over again from 0 or
+ * 1, or fills the columns with stars. A CONECT record that names a number
+ * two have is not taken, and its atoms are not spoken for by it: their
  * bonds are those their distances give.
  */
 function pdbBonds(atoms: readonly PdbAtom[], { conect, links }: Pick<PdbEntry, "conect" | "links">): ParsedBond[] {
@@ -487,7 +473,8 @@ function linksOf(atoms: readonly PdbAtom[], links: PdbEntry["links"]): [number, 
   if (!links.length) return [];
   const at = new Map(atoms.map((a, i) => [[a.chainID, a.resSeq, a.iCode, a.resName, a.name, a.altLoc].join("|"), i]));
   const of = (l: PdbLinkEnd) => at.get([l.chainID, l.seqNum, l.iCode, l.resName, l.atom, l.altLoc].join("|"));
-  return links.flatMap(([a, b]): [number, number][] => {
+  // (a bond to a symmetry copy's atom is none between these)
+  return links.filter(inOneCopy).flatMap(({ ends: [a, b] }): [number, number][] => {
     const [p, q] = [of(a), of(b)];
     return p != null && q != null ? [[p, q]] : [];
   });
@@ -509,25 +496,34 @@ const parsedAtom = (a: PdbAtom): ParsedAtom => ({
   ...(a.isotope ? { isotope: a.isotope } : {}),
 });
 
+/** Whether two atoms, one of each of two models, are one atom of their molecule: of one element, and by one name in one residue. */
+const sameAtom = (a: PdbAtom, b: PdbAtom) =>
+  a.element === b.element && a.name === b.name && a.resName === b.resName && a.chainID === b.chainID && a.resSeq === b.resSeq && a.iCode === b.iCode;
+
 /**
  * A PDB file's molecules in 3D: its models one molecule's frames, where
  * each holds the same atoms (MODEL, *Details*: an ensemble's models are
- * alike); else each model a molecule of its own. All a model holds - its
+ * alike), by their names and residues (`sameAtom`), what the file says of
+ * them in each model kept of each frame (lib/chem/entryRecords); else each
+ * model a molecule of its own. All a model holds - its
  * chains, hetero groups, waters - is one molecule in 3D, as an XYZ file's
  * atoms are; each saying how many atoms it leaves out (`leftOutOf`).
  */
 function pdbMolecules(entry: PdbEntry, filename: string): FileMolecule3D[] {
-  const read = entry.models.map((m) => ({ atoms: inOnePlace(m.atoms), leftOut: leftOutOf(m) })).filter((m) => m.atoms.length);
+  const read = entry.models.map((m) => ({ ...inOnePlace(m), leftOut: leftOutOf(m) })).filter((m) => m.atoms.length);
   if (!read.length) return [];
   const models = read.map((m) => m.atoms);
   const said = (leftOut: number) => (leftOut ? { atomsLeftOut: leftOut } : {});
   const [first, ...rest] = models;
-  const alike = rest.every((atoms) => atoms.length === first.length && atoms.every((a, i) => a.element === first[i].element));
+  const alike = rest.every((atoms) => atoms.length === first.length && atoms.every((a, i) => sameAtom(a, first[i])));
   const named = filename ? { name: filename } : {};
-  // (its chains, residues and secondary structure: what it is drawn as a biopolymer by)
-  const biopolymer = (atoms: readonly PdbAtom[]) => {
+  const linked = entry.links.flatMap((l) => l.ends);
+  // (its chains, residues and secondary structure: what it is drawn as a biopolymer by, and what it is written by)
+  const residues = (its: typeof read): Pick<FileMolecule3D, "biopolymer" | "fileResidues"> => {
+    const [{ atoms, chainEnds }] = its;
     const bp = biopolymerOf(atoms, entry.helices, entry.strands, entry.tags);
-    return bp ? { biopolymer: withLinkedWaters(withUnseen(bp, atoms.map(parsedAtom), entry), entry.linked) } : {};
+    const said = withRecords(bp ?? entryResidues(atoms), its.map((m) => m.atoms), chainEnds, entry, its.reduce((most, m) => Math.max(most, m.elsewhere), 0));
+    return bp ? { biopolymer: withLinkedWaters(withUnseen(said, atoms.map(parsedAtom), entry), linked) } : { fileResidues: said };
   };
   if (alike) {
     return [
@@ -536,7 +532,7 @@ function pdbMolecules(entry: PdbEntry, filename: string): FileMolecule3D[] {
         bonds: pdbBonds(first, entry),
         ...(rest.length ? { frames: rest.map((atoms) => atoms.flatMap((a) => [a.x, a.y, a.z])) } : {}),
         ...named,
-        ...biopolymer(first),
+        ...residues(read),
         // (a PDB file gives no bond orders: CONECT records say which atoms are bonded, not how)
         bondOrders: "unknown" as const,
         // (the most any of its models leaves out)
@@ -545,7 +541,7 @@ function pdbMolecules(entry: PdbEntry, filename: string): FileMolecule3D[] {
       },
     ];
   }
-  return read.map(({ atoms, leftOut }) => ({ atoms: atoms.map(parsedAtom), bonds: pdbBonds(atoms, entry), ...named, ...biopolymer(atoms), bondOrders: "unknown" as const, ...said(leftOut), ...togetherIn(atoms) }));
+  return read.map((m) => ({ atoms: m.atoms.map(parsedAtom), bonds: pdbBonds(m.atoms, entry), ...named, ...residues([m]), bondOrders: "unknown" as const, ...said(m.leftOut), ...togetherIn(m.atoms) }));
 }
 
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);

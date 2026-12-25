@@ -26,6 +26,7 @@ import type { Model } from "./store/types";
 import { readStructures } from "../../../lib/io/structures";
 import type { OptionValues } from "../../../lib/options";
 import { readPdb } from "../../../lib/chem/pdb";
+import { inventedPdb } from "../../../testing/inventedChain";
 import { readMolfile } from "../../../lib/chem/ctfile";
 
 // (the molecules in 3D drawn as the canvas draws them - a test has no WebGL: an image of them where they are, or, `drawn` false, none)
@@ -705,6 +706,28 @@ describe("an SD file of a canvas with molecules in 3D", () => {
     const back = await processFileContent("d2o.pdb", text);
     expect(back.molecules3d![0].atoms.map((a) => [a.el, a.isotope])).toEqual([["O", undefined], ["H", 2], ["H", 2]]);
     expect(back.molecules3d![0].bonds.map((b) => [b.a1, b.a2])).toEqual([[0, 1], [0, 2]]);
+  });
+
+  it("writes a PDB entry as an entry, beside a molecule of one's own or not, its crystal said where it stands as its file has it", async () => {
+    const { processFileContent } = await import("./utils/io");
+    // (a bond to the next cell's water, too: said only with the crystal)
+    const head = ["TITLE     AN INVENTED ENTRY", "LINK         OG  SER A   1                 O   HOH A 990     1555   2655  2.70", "CRYST1   52.000   58.600   61.900  90.00  90.00  90.00 P 21 21 21    4"];
+    const file = inventedPdb([{ name: "SER" }, { name: "GLY" }], { water: true, head });
+    const placed = async (name: string, of: string) => ({ ...(await processFileContent(name, of)).molecules3d![0], at: { x: 0, y: 0, z: 0 } });
+    const entry = await placed("entry.pdb", file);
+    const ligand = await placed("ligand.pdb", file.replace(/^ATOM.*\n/gm, "").replace(/HOH A 990/g, "LIG L 301"));
+    const text = (...molecules3d: (typeof entry)[]) => structureFileText({ atoms: [], bonds: [], molecules3d }, "/tmp/entry.pdb");
+    // (their serial numbers aside: its chain's end, which the file does not give, is numbered with them)
+    const atoms = (of: string) => of.split("\n").filter((l) => /^(ATOM|HETATM)/.test(l)).map((l) => l.slice(0, 6) + l.slice(11).padEnd(69));
+    const alone = text(entry);
+    expect(atoms(alone)).toEqual(atoms(file));
+    expect(alone.split("\n").filter((l) => /^(TITLE|LINK|CRYST1)/.test(l)).map((l) => l.trimEnd())).toEqual(head);
+    // (a file with no chain keeps its residue too; a molecule of one's own is UNL, in a chain of its own)
+    expect(atoms(text(ligand)).map((l) => l.slice(7, 21))).toEqual([" O   LIG L 301"]);
+    const own = { ...entry, at: { x: 40, y: 0, z: 0 }, atoms: [{ el: "O", x: 0, y: 0, z: 0 }], bonds: [], biopolymer: undefined };
+    const both = text(entry, own);
+    expect(atoms(both).slice(-2).map((l) => l.slice(7, 21))).toEqual([" O   HOH A 990", " O1  UNL B   1"]);
+    expect(both).not.toMatch(/^(LINK|CRYST1)/m);
   });
 });
 

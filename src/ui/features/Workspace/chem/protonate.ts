@@ -11,6 +11,8 @@
  * is changed, and why is said. Nothing is asked of a plugin.
  */
 import { create } from "zustand";
+import { withAdded } from "../../../../lib/chem/biopolymer";
+import { standardName } from "../../../../lib/chem/chainResidues";
 import { chargeText, COORDINATION_BOND, mostBonds } from "../../../../lib/chem/molecule";
 import { componentsNamed } from "../../../../lib/net/components";
 import { hydrogensFromComponent, type GivenHydrogen, type ResidueAtom } from "../../../../lib/chem/ccdHydrogens";
@@ -345,7 +347,7 @@ export async function addHydrogensFromDictionary(store: EditorStore, p: Protonat
   const bp0 = m0.biopolymer;
   if (!bp0) throw new Error("Only a PDB entry's ligands are in the CCD.");
   const residues = [...new Set(p.atoms.map((i) => bp0.residueOf[i]))];
-  const looked = await componentsNamed(residues.map((r) => bp0.residues[r].name));
+  const looked = await componentsNamed(residues.map((r) => standardName(bp0.residues[r].name)));
   if (!looked) throw new Error("The CCD was not looked up: nothing was added.");
   const m = moleculeNow(store, p);
   const bp = m.biopolymer!;
@@ -354,7 +356,7 @@ export async function addHydrogensFromDictionary(store: EditorStore, p: Protonat
   const residueAtoms = residues.map((r) => m.atoms.flatMap((_, i) => (bp.residueOf[i] === r ? [i] : [])));
   for (const [k, r] of residues.entries()) {
     const name = bp.residues[r].name;
-    const component = looked.components.get(name);
+    const component = looked.components.get(standardName(name));
     if (!component) throw new Error(`${name} is not in the CCD: nothing was added.`);
     const inResidue = residueAtoms[k];
     const atoms: ResidueAtom[] = inResidue.map((i) => ({ name: bp.names[i], el: m.atoms[i].el, x: m.atoms[i].x, y: m.atoms[i].y, z: m.atoms[i].z }));
@@ -390,7 +392,7 @@ export async function addHydrogensFromDictionary(store: EditorStore, p: Protonat
     atoms: [...m.atoms, ...given.map((h) => ({ el: "H", x: h.x, y: h.y, z: h.z }))],
     bonds: [...m.bonds, ...given.map((h, k) => ({ a1: h.on, a2: n + k, order: 1 }))],
     ...(m.drawnFrom ? { drawnFrom: [...m.drawnFrom, ...given.map(() => null)] } : {}),
-    biopolymer: { ...bp, names: [...bp.names, ...given.map((h) => h.name)], residueOf: [...bp.residueOf, ...given.map((h) => bp.residueOf[h.on])] },
+    biopolymer: withAdded(bp, given),
     hydrogensAdded: [...(m.hydrogensAdded ?? []), { by: "dictionary", atoms: p.atoms }],
   }));
 }

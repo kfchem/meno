@@ -4,6 +4,7 @@ import { mixedEntry } from "../../../../test/mixedEntry";
 import { byResidue, inventedChain, listedEntry, wholeChain, type InventedResidue, type ListedAtom } from "../../../../testing/inventedChain";
 import { chainLayers, chainRuns } from "../../../../lib/chem/biopolymer";
 import { atomSaid, partsNamed } from "../../../../lib/chem/entryParts";
+import { readStructures } from "../../../../lib/io/structures";
 import { canAddHydrogens, canGiveOrders } from "../chem/bondOrders";
 import { addChainHydrogens, chainsAsked, saidOfChains } from "../chem/chainProtonation";
 import { addMolecule3d, createWorkspaceDocument } from "../document";
@@ -11,6 +12,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Molecule3D, Turn3D } from "../store/types";
 import { ligandGroups, stillUnknown } from "./completeness";
 import { partCopied, withoutParts } from "./partOf3d";
+import { pdbFileText } from "../fileActions";
 import { WORLD_PER_ANGSTROM } from "./molecule3d";
 
 const ribbons = () => true;
@@ -190,6 +192,60 @@ describe("some of a PDB entry's atoms copied", () => {
     const m = mixedEntry();
     expect(partCopied(m, [], ribbons)).toBeNull();
     expect(partCopied({ ...m, biopolymer: undefined }, [0], ribbons)).toBeNull();
+  });
+});
+
+describe("a part of a PDB entry written as a PDB file", () => {
+  /** The entry, of one model or two, each atom with an occupancy and a temperature factor of its own in either. */
+  const entry = (models = 1): Molecule3D => {
+    const { biopolymer: bp, ...m } = mixedEntry({}, models);
+    const said = (from: number, whole: number) => ({ occupancies: m.atoms.map((_, i) => (i % 3 ? whole : 0.5)), tempFactors: m.atoms.map((_, i) => from + i) });
+    return { ...m, biopolymer: { ...bp!, ...said(10, 1), ...(models > 1 ? { models: [said(60, 0.75)] } : {}) } };
+  };
+  const again = (m: Omit<Molecule3D, "id">) => readStructures("pdb", "part.pdb", pdbFileText([m], { frames: "all" })).molecules3d![0];
+  /** Each atom as its file says it: its name, residue and chain, its element, place, occupancy and factor. */
+  const saidIn = (x: Pick<Molecule3D, "atoms" | "biopolymer" | "fileResidues">) => {
+    const bp = x.biopolymer ?? x.fileResidues!;
+    return x.atoms.map((a, i) => [atomSaid(bp, i), a.el, a.x, a.y, a.z, bp.occupancies?.[i] ?? 1, bp.tempFactors![i]]);
+  };
+  const joined = (x: Pick<Molecule3D, "bonds" | "biopolymer" | "fileResidues">) => x.bonds.map((b) => [b.a1, b.a2].map((i) => atomSaid(x.biopolymer ?? x.fileResidues!, i)).sort().join(" - ")).sort();
+
+  it("reads back with its atoms' names, residues and chain, and what the file says of each: a chain, a ligand and a residue copied", () => {
+    const m = entry();
+    const all = saidIn(m);
+    for (const [text, residues] of [["chain A", 9], ["STI 201 H", 1], ["HIS 57", 1]] as const) {
+      const atoms = of(m, text);
+      const part = partCopied(m, atoms, ribbons)!;
+      const back = again(part);
+      expect((back.biopolymer ?? back.fileResidues)!.residues).toHaveLength(residues);
+      expect(saidIn(back)).toEqual(atoms.map((i) => all[i]));
+      expect(joined(back)).toEqual(joined(part));
+    }
+    // (by a ligand no chain is drawn: its residue is kept for the file alone)
+    const ligand = partCopied(m, of(m, "STI 201 H"), ribbons)!;
+    expect([ligand.biopolymer, ligand.fileResidues!.residues.map((r) => `${r.name} ${r.seq} ${r.chain}`)]).toEqual([undefined, ["STI 201 H"]]);
+  });
+
+  it("is of the frame shown, with what its model says of the atoms", () => {
+    const m = entry(2);
+    const second = m.biopolymer!.models![0];
+    for (const text of ["chain A", "STI 201 H"]) {
+      const atoms = of(m, text);
+      const back = saidIn(again(partCopied(m, atoms, ribbons, undefined, 1)!));
+      expect(back.map((a) => a.slice(5))).toEqual(atoms.map((i) => [second.occupancies![i], second.tempFactors![i]]));
+      expect(back.map((a) => a[4])).toEqual(atoms.map((i) => m.frames![0][3 * i + 2]));
+    }
+  });
+
+  it("reads back without what was deleted, the others as they were; and so where atoms go from a ligand's file, which has no chain", () => {
+    const m = entry();
+    const gone = [...of(m, "HIS 57"), ...of(m, "STI 201 H")];
+    const left = withoutParts(m, { atoms: gone }, ribbons)!;
+    expect(saidIn(again(left))).toEqual(saidIn(m).filter((_, i) => !gone.includes(i)));
+    const alone = { ...partCopied(m, of(m, "STI 201 H"), ribbons)!, id: 1 } as Molecule3D;
+    expect(alone.atoms).toHaveLength(2);
+    const one = withoutParts(alone, { atoms: [0] }, ribbons)!;
+    expect(saidIn(again(one))).toEqual(saidIn(alone).slice(1));
   });
 });
 

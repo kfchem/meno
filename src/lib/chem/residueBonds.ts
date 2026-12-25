@@ -12,7 +12,7 @@
  * give.
  */
 import { chainRuns, hydrogensAlone, isWater, type Biopolymer, type BioResidue } from "./biopolymer";
-import { currentName, RESIDUES, type ResidueKind } from "./chainResidues";
+import { currentName, hydrogenNames, residueKind, type ResidueKind } from "./chainResidues";
 import { metal } from "./perception/elements";
 
 type Placed = { el: string; x: number; y: number; z: number };
@@ -44,7 +44,7 @@ const ONE_PLACE = 0.1;
 export const apart = (a: Omit<Placed, "el">, b: Omit<Placed, "el">) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 /** Whether a residue's name is a cap's: a small group that closes a protein's chain (./chainResidues). */
-export const isCap = (name: string) => RESIDUES.get(name)?.type === "cap";
+export const isCap = (name: string) => residueKind(name)?.type === "cap";
 
 /** The elements that carry hydrogens in what an entry holds: a residue of none of them - an ion's - has none to be without. */
 const CARRY = new Set(["C", "N", "O", "P", "S", "Se"]);
@@ -76,7 +76,7 @@ function chainCaps(m: Pick<NamedAtoms, "biopolymer" | "atoms">, inChain: Uint8Ar
   const by = { N: named("N", (r) => isIts.has(r)), C: named("C", (r) => isIts.has(r)) };
   return caps.filter((r) => {
     // (an acetyl's C on a residue's N; an amide's N on a residue's C)
-    const [mine, theirs] = RESIDUES.get(bp.residues[r].name)!.links.after ? [by.C, ends.N] : [by.N, ends.C];
+    const [mine, theirs] = residueKind(bp.residues[r].name)!.links.after ? [by.C, ends.N] : [by.N, ends.C];
     return mine.some((i) => bp.residueOf[i] === r && theirs.some((j) => bp.residues[bp.residueOf[j]].chain === bp.residues[r].chain && apart(m.atoms[i], m.atoms[j]) <= LINK_REACH));
   });
 }
@@ -112,7 +112,7 @@ function read(m: NamedAtoms): { residues: Read[]; of: Int32Array; names: (string
     if (k == null) {
       k = residues.length;
       here.set(r.name, k);
-      residues.push({ k, kind: RESIDUES.get(r.name) ?? null, at: new Map(), chain: r.chain, place, ofChain: false });
+      residues.push({ k, kind: residueKind(r.name) ?? null, at: new Map(), chain: r.chain, place, ofChain: false });
       twice.push(false);
       heavy.push(0);
     }
@@ -232,7 +232,8 @@ const TAKES_ACYL = new Set(["N", "NZ", "OG", "OG1", "OH", "SG"]);
  * entry's own records link (`linked`). A carbonyl or a phosphate with all of
  * its own atoms has room for no link, and two residues else are only too
  * near each other.
- * A residue's hydrogen has only the nearest atom of its residue; one listed
+ * A residue's hydrogen has one atom of its residue: of those near it the one
+ * its name says it is on, or else the nearest; one listed
  * apart from its residue's other atoms (./biopolymer `hydrogensAlone`), the
  * nearest atom there is, water's too; water, else, a metal alone; and two
  * atoms of different alternate locations, never there at once, no bond.
@@ -264,10 +265,22 @@ export function bondsOfEntry(m: NamedAtoms, near: readonly (readonly [number, nu
   const ofHydrogen = new Map<number, [number, number]>();
   // (two hydrogens near each other and no other atom: a molecule of hydrogen)
   const ofTwo: [number, number][] = [];
-  /** A hydrogen's bond to an atom, where none before it is nearer. */
+  /** Whether an atom's own hydrogens are called as this one of its residue is, by their residue's kind. */
+  const calledOf = (h: number, o: number) => {
+    const { kind, place } = residues[of[o]];
+    const name = names[o];
+    if (!kind || name == null || place !== residues[of[h]].place || (kind.hydrogens && !kind.hydrogens[name])) return false;
+    return [1, 2, 3].some((n) => hydrogenNames(kind, name, n).includes(bp.names[h]));
+  };
+  /** A hydrogen's bond to an atom, where none before it is nearer - or by its name is the one it is on. */
   const nearest = (h: number, o: number) => {
     const was = ofHydrogen.get(h);
-    if (!was || apart(m.atoms[h], m.atoms[o]) < apart(m.atoms[was[0]], m.atoms[was[1]])) ofHydrogen.set(h, [Math.min(h, o), Math.max(h, o)]);
+    if (was) {
+      const before = was[0] === h ? was[1] : was[0];
+      const called = calledOf(h, before);
+      if (called !== calledOf(h, o) ? called : apart(m.atoms[h], m.atoms[before]) <= apart(m.atoms[h], m.atoms[o])) return;
+    }
+    ofHydrogen.set(h, [Math.min(h, o), Math.max(h, o)]);
   };
   const out = [...known];
   for (const [p, q] of near) {

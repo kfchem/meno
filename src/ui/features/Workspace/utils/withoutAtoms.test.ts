@@ -64,6 +64,16 @@ describe("a molecule in 3D with some of its atoms taken out", () => {
     expect([m.id, m.at, m.name]).toEqual([3, { x: 1, y: 2 }, "seven"]);
   });
 
+  it("has what the file says of the ones left, their names and residues too where it has no chain", () => {
+    const entry = { title: "AN INVENTED ENTRY" };
+    const said = { ...full.biopolymer!, altLocs: ["", "", "", "A", "A", "B", ""], occupancies: [1, 1, 1, 0.5, 0.5, 0.25, 1], tempFactors: [1, 2, 3, 4, 5, 6, 7], entry };
+    const left = { altLocs: ["", "", "A", "A", ""], occupancies: [1, 1, 0.5, 0.5, 1], tempFactors: [1, 2, 4, 5, 7], entry };
+    expect(withoutAtoms({ ...full, biopolymer: said }, GONE).biopolymer).toEqual({ ...m.biopolymer, ...left });
+    const { biopolymer: _, ...plain } = full;
+    const alone = withoutAtoms({ ...plain, fileResidues: said }, GONE);
+    expect([alone.fileResidues, alone.biopolymer]).toEqual([{ ...m.biopolymer, ...left }, undefined]);
+  });
+
   it("without a measure of one that is gone, or what a calculation said of them all", () => {
     expect(m.measures!.map((x) => [x.id, by(x.atoms)])).toEqual([[1, ["C", "F"]], [3, ["Cl", "P", "F"]]]);
     expect([m.calc, m.energies, m.zero, m.converged, m.imaginary]).toEqual([undefined, undefined, undefined, undefined, undefined]);

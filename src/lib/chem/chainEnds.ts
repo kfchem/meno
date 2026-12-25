@@ -14,6 +14,7 @@
  */
 import type { Biopolymer, BioResidue } from "./biopolymer";
 import type { PdbEntry } from "./pdb";
+import { standardName } from "./chainResidues";
 import { chainResidues } from "./residueBonds";
 
 type Numbered = { seq: number; iCode: string };
@@ -67,7 +68,7 @@ export function withUnseen(bp: Biopolymer, atoms: readonly { el: string; x: numb
     let after = listed ? gone.some((r) => earlier(last, r)) || noneBeyond(last) : undefined;
     const sequence = entry.sequences[chain];
     if (sequence) {
-      const names = steps.map((s) => s.map((r) => bp.residues[r].name));
+      const names = steps.map((s) => s.flatMap((r) => [bp.residues[r].name, standardName(bp.residues[r].name)]));
       const next = (k: number) => at[k + 1].seq === at[k].seq || at[k + 1].seq === at[k].seq + 1;
       // (its first and its last stretch with no number passed over: longer than one residue, seldom in two places)
       let [head, tail] = [1, steps.length - 1];
