@@ -2,7 +2,7 @@
  * Which open places of a structure decide (lib/chem/isomers `decidingWaited`) worked out off the thread the drawing runs on
  * (decidingWorker.ts), within a time, by the one rule such workers go by (lib/work/keptWorker): the symmetry of a large structure
  * can take a good part of a second, which the page is never held for. Where there are no workers - tests - it is worked out here,
- * the page given back before it and after.
+ * the page given back before a large one and after.
  */
 import { decidingWaited, type OpenDeciding } from "../../../../lib/chem/isomers";
 import type { IdentityInput } from "../../../../lib/chem/identity";
@@ -29,14 +29,14 @@ const worker = keptWorker<{ input: IdentityInput; until: number }, { deciding: O
 export async function decidingOff(input: IdentityInput, within: number, signal?: AbortSignal): Promise<OpenDeciding | null> {
   const until = Date.now() + within;
   if (typeof Worker === "undefined") {
-    return decidingWaited(
-      input,
-      async () => {
-        if (signal?.aborted) throw new LetGo();
-        if (Date.now() > until) throw new NotInTime();
-        await nextFrame();
-      },
-    );
+    const wanted = () => {
+      if (signal?.aborted) throw new LetGo();
+      if (Date.now() >= until) throw new NotInTime();
+    };
+    wanted();
+    const found = await decidingWaited(input, nextFrame);
+    wanted();
+    return found;
   }
   return (await worker.ask({ input, until }, { signal, most: within })).deciding;
 }

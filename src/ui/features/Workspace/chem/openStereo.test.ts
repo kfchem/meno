@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ChemClient } from "../../../../lib/roles/client";
 import { v2000 } from "../../../../lib/chem/testdata/v2000";
 import { isomersToMake, openStereo, withChosen } from "./openStereo";
+import { decidingOff } from "./decidingOff";
+import { blocksRead } from "./menoIsomers";
 import { writeMolfile } from "../../../../lib/chem/molWriter";
 import { NOT_COUNTED_CAGE, NOT_COUNTED_JOINED } from "../../../../lib/chem/isomers";
 import { drawnFromSmiles } from "./testdata/identityCases";
@@ -19,13 +21,31 @@ function plugin(makes = false) {
 }
 
 describe("what a structure leaves open, and the stereoisomers to make of it", () => {
-  it("gives up the reading past the time it is waited for, at its next pause: refused, and the page's thread no longer held for it", async () => {
-    // (4,4-diethylheptane-2,3,5,6-tetrol, drawn flat: five open places, 32 ways written before its first pause - lib/chem/isomers
-    //  `decidingWaited`; with no time to spare, refused there; with time, read: its four alike-ended centres open, C4 none)
+  it("gives up the reading past the time it is waited for: refused, and the page's thread no longer held for it", async () => {
+    // (4,4-diethylheptane-2,3,5,6-tetrol, drawn flat: with no time to spare, refused; with time, read: its four alike-ended centres
+    //  open, C4 none)
     const block = writeMolfile(drawnFromSmiles("CC(O)C(O)C(CC)(CC)C(O)C(O)C"));
     await expect(openStereo(null, [block], undefined, undefined, undefined, 0)).rejects.toThrow("Meno did not read it in time");
     expect((await openStereo(null, [block], undefined, undefined, undefined, 60_000)).left.atoms).toHaveLength(4);
     expect((await openStereo(null, [block])).left.atoms).toHaveLength(4);
+  });
+
+  it("reads a large set of small structures with no wait for a frame of the page for any of them", async () => {
+    // (aryl ethers R1-O-C6H4-R2, 3 x 17 = 51: each told in well under a millisecond, where a wait is a frame, or 50 ms with none drawn)
+    const r2 = ["F", "Cl", "Br", "I", "C", "CC", "CCC", "C(C)C", "C#N", "N", "C=O", "C(F)(F)F", "S", "C(=O)C", "N(C)C", "C=C", "C#C"];
+    const blocks = ["C", "CC", "CCC"].flatMap((r1) => r2.map((r) => writeMolfile(drawnFromSmiles(`${r1}Oc1ccc(${r})cc1`))));
+    const timers = vi.spyOn(globalThis, "setTimeout");
+    const frames = vi.fn();
+    vi.stubGlobal("requestAnimationFrame", frames);
+    try {
+      for (const block of blocks) expect((await openStereo(null, [block])).left).toMatchObject({ atoms: [], bonds: [] });
+      // (nor within a time, where there is no worker to ask)
+      for (const block of blocks) expect(await decidingOff(blocksRead([block])!.input, 60_000)).toEqual({ atoms: [], bonds: [], runs: [] });
+      expect([blocks.length, timers.mock.calls.length, frames.mock.calls.length]).toEqual([51, 0, 0]);
+    } finally {
+      timers.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("reads a centre's configuration from places made before, and leaves nothing open of it", async () => {

@@ -91,16 +91,20 @@ describe("whether any open place decides the compound", () => {
     expect(written).toBe(8);
     let pauses = 0;
     expect(await decidingWaited(input(smiles), async () => void pauses++)).toEqual(whole.deciding);
-    expect(pauses).toBe(2);
+    expect(pauses).toBe(0);
   });
 
-  it("gives the caller's thread back before it works the places out and after, and is given up where that throws", async () => {
-    // (4,4-diethylheptane-2,3,5,6-tetrol: C4 holds two ethyls, never a centre; no stereoisomer is written)
-    const smiles = "CC(O)C(O)C(CC)(CC)C(O)C(O)C";
+  it("gives the caller's thread back before it works a large structure's places out and after, and is given up where that throws; a small one is told at once", async () => {
     let pauses = 0;
+    const pause = async () => void pauses++;
+    // (4,4-diethylheptane-2,3,5,6-tetrol: C4 holds two ethyls, never a centre; no stereoisomer is written)
     written = 0;
-    expect((await decidingWaited(input(smiles), async () => void pauses++))!.atoms).toEqual([1, 3, 10, 12]);
+    expect((await decidingWaited(input("CC(O)C(O)C(CC)(CC)C(O)C(O)C"), pause))!.atoms).toEqual([1, 3, 10, 12]);
+    expect([written, pauses]).toEqual([0, 0]);
+    // (a chain of thirty serines, 30 x 6 + 1 atoms, the first with no configuration given)
+    const large = `NC(CO)C(=O)${"N[C@@H](CO)C(=O)".repeat(29)}O`;
+    expect((await decidingWaited(input(large), pause))!.atoms).toEqual([1]);
     expect([written, pauses]).toEqual([0, 2]);
-    await expect(decidingWaited(input(smiles), () => Promise.reject(new Error("late")))).rejects.toThrow("late");
+    await expect(decidingWaited(input(large), () => Promise.reject(new Error("late")))).rejects.toThrow("late");
   });
 });

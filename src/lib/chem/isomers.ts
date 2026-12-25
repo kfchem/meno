@@ -365,11 +365,19 @@ export function openDeciding(input: IdentityInput): OpenDeciding | null {
   return { ...decidingAmong(left), ...(left.length && !places.complete ? { cut: true as const } : {}) };
 }
 
-/** `openDeciding`, `pause` awaited before it and after: the caller's thread given back, or the answer given up where `pause` throws. */
+/** The most atoms, hydrogens not counted, of a structure told in less than a frame of the page (2 to 8 ms at a hundred, measured): `decidingWaited` waits for nothing there. */
+const AT_ONCE = 100;
+
+/**
+ * `openDeciding`, `pause` awaited before it and after where the structure is large (past `AT_ONCE`): the caller's thread given back, or
+ * the answer given up where `pause` throws. A small one is told at once: a wait for a frame is many times what it takes to tell, and a
+ * large set of small structures would wait for two of each.
+ */
 export async function decidingWaited(input: IdentityInput, pause: () => Promise<void>): Promise<OpenDeciding | null> {
-  await pause();
+  const large = input.atoms.filter((a) => a.el !== "H").length > AT_ONCE;
+  if (large) await pause();
   const found = openDeciding(input);
-  await pause();
+  if (large) await pause();
   return found;
 }
 
