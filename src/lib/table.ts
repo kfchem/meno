@@ -277,6 +277,8 @@ export type ConstitutionOf = (input: IdentityInput) => string;
 
 /** A cell whose value is being worked out, off the drawing thread: not given yet, and last in a sort (`noValue`). */
 export const NOT_YET = "not worked out: still being worked out";
+/** A cell whose value was asked for and did not come, in its time or at all: last in a sort as well. */
+export const NO_ANSWER_CAME = "not worked out: no answer in time";
 
 /** What a table's columns are made of, for a row: its properties, and its own geometry's key (`geometryKey`) - asked for only where a property says the geometry it is at. */
 export type RowProperties = { properties: Readonly<Record<string, Property>>; own: () => string | undefined };

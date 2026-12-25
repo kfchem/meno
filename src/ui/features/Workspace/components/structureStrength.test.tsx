@@ -8,7 +8,7 @@ import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { Bonds2D } from "./Bonds2D";
 import JoinCaps2D from "./JoinCaps2D";
 import Wedges2D from "./Wedges2D";
-import { FAINT_INK_REF, partStrengths } from "./structureStrength";
+import { FAINT_INK_REF, circleAtoms, partStrengths } from "./structureStrength";
 import { widenedMaterial } from "./instances";
 import { strengthAt } from "../utils/appear";
 
@@ -82,8 +82,8 @@ const drawnAt = (growing?: Map<number, number>, held?: Set<number>, whole?: bool
         ? {}
         : {
             parts: [
-              { atom: 0, lines: 2, polys: 2, fills: 2, texts: 0 },
-              { atom: 2, lines: 3, polys: 3, fills: 3, texts: 0 },
+              { atom: 0, lines: 2, polys: 2, fills: 2, under: 0, circles: 0, texts: 0 },
+              { atom: 2, lines: 3, polys: 3, fills: 3, under: 0, circles: 0, texts: 0 },
             ],
           }),
     },
@@ -209,16 +209,24 @@ describe("the drawing's lines and caps at no strength", () => {
 describe("partStrengths", () => {
   it("tells each item its structure's strength by where the parts end, and nothing where nothing comes or goes", () => {
     const atoms = [{ id: 1 }, { id: 2 }, { id: 3 }];
-    const layout = { parts: [{ atom: 0, lines: 1, polys: 0, fills: 0, texts: 0 }, { atom: 2, lines: 4, polys: 0, fills: 0, texts: 0 }] };
+    const layout = { parts: [{ atom: 0, lines: 1, polys: 0, fills: 0, under: 0, circles: 0, texts: 0 }, { atom: 2, lines: 4, polys: 0, fills: 0, under: 0, circles: 0, texts: 0 }] };
     expect([...partStrengths(layout, "lines", 4, atoms, new Map([[3, 0.25]]))!]).toEqual([1, 0.5, 0.5, 0.5]);
     expect([...partStrengths(layout, "lines", 4, atoms, new Map([[1, 0.25]]))!]).toEqual([0.5, 1, 1, 1]);
     expect(partStrengths(layout, "lines", 4, atoms, new Map())).toBeNull();
     expect([...partStrengths(layout, "lines", 4, atoms, undefined, new Set([1]))!]).toEqual([0, 1, 1, 1]);
     // (each kind of item by its own list's ends)
-    const kinds = { parts: [{ atom: 0, lines: 3, polys: 1, fills: 2, texts: 0 }, { atom: 2, lines: 4, polys: 3, fills: 3, texts: 0 }] };
+    const kinds = { parts: [{ atom: 0, lines: 3, polys: 1, fills: 2, under: 1, circles: 0, texts: 0 }, { atom: 2, lines: 4, polys: 3, fills: 3, under: 2, circles: 2, texts: 0 }] };
     const late = new Map([[3, 0.25]]);
     expect([...partStrengths(kinds, "lines", 4, atoms, late)!]).toEqual([1, 1, 1, 0.5]);
     expect([...partStrengths(kinds, "polys", 3, atoms, late)!]).toEqual([1, 0.5, 0.5]);
     expect([...partStrengths(kinds, "fills", 3, atoms, late)!]).toEqual([1, 1, 0.5]);
+    expect([...partStrengths(kinds, "under", 2, atoms, late)!]).toEqual([1, 0.5]);
+    expect([...partStrengths(kinds, "circles", 2, atoms, late)!]).toEqual([0.5, 0.5]);
+  });
+  it("tells whose structure each ring's circle is, by its first atom", () => {
+    const parts = [{ atom: 0, lines: 0, polys: 0, fills: 0, under: 0, circles: 1, texts: 0 }, { atom: 1, lines: 0, polys: 0, fills: 0, under: 0, circles: 1, texts: 0 }, { atom: 2, lines: 0, polys: 0, fills: 0, under: 0, circles: 3, texts: 0 }];
+    const c = { c: { x: 0, y: 0 }, r: 1 };
+    expect(circleAtoms({ parts, circles: [c, c, c] }, [{ id: 10 }, { id: 11 }, { id: 12 }])).toEqual([10, 12, 12]);
+    expect(circleAtoms({ circles: [c] } as never, [])).toEqual([NaN]);
   });
 });

@@ -20,6 +20,7 @@ import { SEES, saidToSend, scopeOf, TOLD_REST, toldFor } from "./turn";
 import { readConversations } from "./saved";
 import { conversationTabs, statusOf } from "./tabs";
 import { entryOf, TOOL_NAMES, toolsFor, type Args } from "./table";
+import { NOT_SAID } from "./unread";
 import {
   cancelSession,
   callScope,
@@ -205,6 +206,41 @@ describe("a session joined to a conversation", () => {
     }
   });
 
+  it("4b. a switch turned between two changes, or after them, leaves the set open: one step, one Discard, and the switch as it was turned", async () => {
+    const r = await rig();
+    const p = await r.join(r.A);
+    const was = r.page();
+    const depth = r.doc.history().undoDepth;
+    expect((await r.call(p, r.A, "change", { command: "rewrite", id: r.structureOf(r.A), smiles: TO_MESYLATE }))?.ok).toBe(true);
+    r.store.getState().updateConversation(r.A, { rights: { read: false } });
+    expect((await r.call(p, r.A, "change", { command: "delete", ids: ["arrow:1"] }))?.ok).toBe(true);
+    expect(r.store.getState().talking[r.A]?.changed).toBe(`conversation:${r.A}:outside:1`);
+    expect(r.doc.history()).toMatchObject({ undoDepth: depth + 1, undoBy: "a session outside Meno" });
+    r.store.getState().updateConversation(r.A, { rights: { propose: false } });
+    r.store.getState().discardConversationChanges(r.A);
+    expect(r.page()).toBe(was);
+    expect(r.conv(r.A).rights).toEqual({ read: false, propose: false });
+  });
+
+  it("4c. with May read off, a change tells the session what was done and nothing of the page it did not write; the card keeps all of it", async () => {
+    const r = await rig();
+    const p = await r.join(r.A);
+    const id = r.structureOf(r.A);
+    r.store.getState().updateConversation(r.A, { rights: { read: false } });
+    const got = await r.call(p, r.A, "change", { command: "rewrite", id, smiles: TO_MESYLATE });
+    expect(got?.ok).toBe(true);
+    expect(got?.text).toContain(`"rewritten":"${id}"`);
+    expect(got?.text).not.toMatch(/smiles|CH3/i);
+    const row = r.conv(r.A).said.filter((s) => s.by === "tool").pop() as { answer: unknown };
+    expect(JSON.stringify(row.answer)).toMatch(/smiles/i);
+    // (refused over what stands there: that it was not done, and no more)
+    const no = await r.call(p, r.A, "change", { command: "set", id: "arrow:1", order: "double" });
+    expect(no?.ok).toBe(false);
+    expect(no?.text).toContain(NOT_SAID);
+    r.store.getState().updateConversation(r.A, { rights: { read: true } });
+    expect((await r.call(p, r.A, "change", { command: "delete", ids: ["arrow:1"] }))?.text).not.toContain(NOT_SAID);
+  });
+
   it("5. ask gives the atom the person picks by its name; look's picture is handed on as it was given", async () => {
     const r = await rig();
     const p = await r.join(r.A);
@@ -228,6 +264,22 @@ describe("a session joined to a conversation", () => {
     const written = await r.call(p, r.A, "read", { id: ref, as: "molfile" });
     expect(written?.ok).toBe(true);
     expect(parsed(written?.text)).toMatchObject({ ref, as: "molfile", text: expect.stringContaining(" V2000\n") });
+  });
+
+  it("5a. a reading that fails once May read is off: the session is told that it may not read, not over what it failed; with it on, why", async () => {
+    for (const read of [false, true]) {
+      const r = await rig();
+      const p = await r.join(r.A);
+      const found = entryOf({ tool: "read", args: { id: r.structureOf(r.A) } }, true);
+      if (!("entry" in found)) throw new Error("no such call");
+      const plan = vi.spyOn(found.entry as unknown as { plan: () => unknown }, "plan").mockImplementation(async () => {
+        r.store.getState().updateConversation(r.A, { rights: { read } });
+        throw new Error("atom:7 has no place");
+      });
+      const got = await r.call(p, r.A, "read", { id: r.structureOf(r.A) });
+      plan.mockRestore();
+      expect(got).toMatchObject({ ok: false, text: read ? "The call stopped: atom:7 has no place" : "This conversation may not read the page" });
+    }
   });
 
   it("5b. an atom picked once its structure has left the frame is not given: the session is told the structure is there no more", async () => {
@@ -425,7 +477,7 @@ describe("ends", () => {
       else if (how === "End") endSession(r.store, C);
       else if (how === "deleted") r.store.getState().removeConversation(C);
       else {
-        // (C's making undone: what came after it - its rights - first)
+        // (C's making undone: what came after it first)
         while (r.doc.getState().conversations!.some((c) => c.id === C)) r.doc.undo();
       }
       await outsideIdle();

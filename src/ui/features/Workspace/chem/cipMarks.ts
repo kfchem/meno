@@ -36,7 +36,7 @@ export type CipMarks = {
 };
 
 /** Why a unit has none: the CIP's reasons, a protonated amine's N that keeps no configuration (`exchanges`), or a unit with none drawn (`undrawn`). */
-export type CipNone = CipWhy | "exchanges" | "undrawn" | "flat";
+export type CipNone = CipWhy | "exchanges" | "undrawn" | "flat" | "late";
 /** A unit's answer: its descriptor, or why it has none (`axis` where the unit is an allene's axis, not a double bond's E or Z). */
 export type CipAnswer = CipResult | { why: CipNone; axis?: true };
 
@@ -209,6 +209,8 @@ export function cipSaid(why: CipNone, unit: "centre" | "bond" | "axis"): string 
       return `No ${what}: a group it depends on cannot be told from the drawing.`;
     case "large":
       return `No ${what}: the structure is too large to work it out.`;
+    case "late":
+      return `No ${what}: it was not worked out in time.`;
     // (a cage's bridgehead or a small fused bicycle's junction drawn the way round its rings cannot take: perception/stereo/ties)
     case "impossible":
       return "No R or S: drawn the way round its rings cannot take (in,out, or joined trans).";

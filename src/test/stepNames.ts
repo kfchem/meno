@@ -64,7 +64,9 @@ export function stepNames(root: string): StepNames {
       const f = n.expression;
       const called = ts.isPropertyAccessExpression(f) ? f.name.text : ts.isIdentifier(f) ? f.text : "";
       // (a document's own edits - not those of a text being typed, whose words are its own: `this.edit`, `this.ed.edit`)
-      const own = (called === "edit" || called === "actAs") && ts.isPropertyAccessExpression(f) && !/^(this|super)\b/.test(f.expression.getText());
+      // (and an edit told that it brings structures into view, `edit`, a name for the document's own: store/slices/stepRuns, workflowSlice)
+      const handedOn = called === "edit" && n.arguments.length === 1 && ts.isSpreadElement(n.arguments[0]);
+      const own = !handedOn && (called === "edit" || called === "actAs") && (ts.isIdentifier(f) || !/^(this|super)\b/.test((f as ts.PropertyAccessExpression).expression.getText()));
       const k = own ? 0 : Object.prototype.hasOwnProperty.call(TAKES, called) ? TAKES[called] : -1;
       const arg = k < 0 ? undefined : n.arguments[k];
       if (called === "pasteModel" && (!arg || arg.getText() === "undefined")) out.unnamed.push(at(n).replace(/:\d+$/, ""));

@@ -3,7 +3,7 @@ import { holdOutputsOf } from "../../src/lib/calc/asks";
 import { readMenoFile } from "../../src/lib/doc/menoFile";
 import { createWorkspaceDocument } from "../../src/ui/features/Workspace/document";
 import { connectStoreToDocument, createEditorStore } from "../../src/ui/features/Workspace/store";
-import { keptNamedIn, readKept, readWorkspace } from "../../src/ui/features/Workspace/utils/workspace";
+import { keptNamedIn, readKept, readWorkspace, workspaceFile, WORKSPACE_VERSION } from "../../src/ui/features/Workspace/utils/workspace";
 import { drawnOf } from "../../src/ui/features/Workspace/fileActions";
 import { centredAt, partToCopy, readRecord, recordText } from "../../src/ui/features/Workspace/utils/copyPaste";
 import { tiedCaptionOf } from "../../src/ui/features/Workspace/utils/tiedCaptions";
@@ -90,6 +90,14 @@ describe("a workspace built from a manifest", () => {
     expect(doc.nextMolecule3dId).toBe(2);
   });
 
+  it("is written in the form this Meno saves, whatever the manifest's version says: opened, nothing of it is set right, and saved again it is the same", async () => {
+    // (its structures from files alone, a reaction's with its arrow among them: a manifest names no workspace)
+    const { file, state } = await builtAndOpened({ version: 1, ...MANIFEST, entries: [...MANIFEST.entries, { structure: "scheme.rxn", id: "A" }] });
+    const saved = JSON.parse(file.workspace) as Record<string, unknown>;
+    expect(saved.version).toBe(WORKSPACE_VERSION);
+    expect(JSON.parse(readMenoFile((await workspaceFile(state())).bytes, keptNamedIn).workspace)).toEqual(saved);
+  });
+
   it("puts the entries down in reading order, a row at a time, none over another and all under the title", async () => {
     const { built } = await buildDocument(MANIFEST, read).then((b) => ({ built: b }));
     const { boxes, title } = built;
@@ -157,12 +165,12 @@ describe("a workspace built from a manifest", () => {
   it("refuses a wrong manifest with a sentence naming the entry", async () => {
     const wrong = (entries: unknown[], extra: object = {}) => buildDocument({ title: "t", entries, ...extra }, read);
     await expect(wrong([{ text: "intro.md" }, { structure: "absent.mol" }])).rejects.toThrow(new DocumentError(`Entry 2 (absent.mol): the file "absent.mol" cannot be read (is it missing?).`));
-    await expect(wrong([{ structure: "propane.mol", caption: "1" }])).rejects.toThrow(`Entry 1 (propane.mol): unknown key "caption"`);
+    await expect(wrong([{ structure: "propane.mol", caption: "1" }])).rejects.toThrow(`Entry 1 (propane.mol): "caption" is not a field here; the fields are structure, id, record, keepLayout.`);
     await expect(wrong([{ molecule3d: "mixed.xyz", conformers: true }])).rejects.toThrow(
       "Entry 1 (mixed.xyz): frame 2 has other atoms than frame 1, so the frames are not conformers of one molecule.",
     );
-    await expect(wrong([{ text: "intro.md" }], { colour: "red" })).rejects.toThrow(`The manifest: unknown key "colour"`);
-    await expect(buildDocument({ entries: [{ text: "intro.md" }] }, read)).rejects.toThrow(`The manifest needs a "title".`);
+    await expect(wrong([{ text: "intro.md" }], { colour: "red" })).rejects.toThrow(`The manifest: "colour" is not a field here; the fields are version, title, out, style, width, entries.`);
+    await expect(buildDocument({ entries: [{ text: "intro.md" }] }, read)).rejects.toThrow(`The manifest: "title" is missing; it takes the words over everything.`);
   });
 
   it("says of a text that goes on past its sheet where the sheet leaves off, by its entry - the text kept whole", async () => {

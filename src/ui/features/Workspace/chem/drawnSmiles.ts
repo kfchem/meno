@@ -119,6 +119,12 @@ export const drawnSmiles = (drawn: Model): string => drawnWritten(drawn).smiles;
 /** Whether a structure's drawing carries stereo that its SMILES from the drawing does not write (`drawnWritten`). */
 export const drawnStereo = (drawn: Model): boolean => drawnWritten(drawn).left;
 
+/** A structure drawn as SMILES to be copied (`drawnWritten`), and the atoms at which the drawing states stereo it does not write, a bond by its two ends. */
+export function smilesToCopy(drawn: Model): { smiles: string; left: number[] } {
+  const { smiles, unwritten } = drawnWritten(drawn);
+  return { smiles, left: [...new Set([...unwritten.atoms, ...drawn.bonds.flatMap((b) => (unwritten.bonds.includes(b.id) ? [b.a, b.b] : []))])] };
+}
+
 /**
  * The bonds of an axis or a run of cumulated double bonds between its two end atoms `p` and `q`: the bond between them, where they
  * are bonded (a biaryl's), else the double bonds that run from one to the other (an allene's two, a butatriene's three).

@@ -36,6 +36,24 @@ export function wordsUnderWay(s: EditorState): boolean {
 }
 
 /**
+ * `put` run now - or, with a gesture or typing under way on the page, as soon as it has ended: what arrives by itself, a paste laid out,
+ * a compound looked up, goes on the page between two of the chemist's steps, never into one. What it gives lets it go.
+ */
+export function onceFree(page: { getState(): EditorState; subscribe(told: (now: EditorState) => void): () => void }, put: () => void): () => void {
+  const busy = (s: EditorState) => gestureUnderWay(s) || wordsUnderWay(s);
+  if (!busy(page.getState())) {
+    put();
+    return () => {};
+  }
+  const off = page.subscribe((s) => {
+    if (busy(s)) return;
+    off();
+    put();
+  });
+  return off;
+}
+
+/**
  * A gesture lost - the window left (`blur`), the pointer taken from it
  * (`pointercancel`): let go by its own Escape, `escape`, as undo lets it
  * go, and any flag it leaves cleared - or every undo after would be taken

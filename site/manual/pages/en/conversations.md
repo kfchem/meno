@@ -7,7 +7,7 @@ How to ask a language model about what you put in a frame on the page: it reads 
 1. Double-click empty space, and choose *Conversation* in the row of icons ([Starting on empty space](drawing#quick-add)).
 2. An empty frame is put down in free room near where you double-clicked, with a card against its right edge: the card is where you ask, and where what was said is shown. The column on the right stays as it was: a conversation is read there only when you open it there.
 
-Nothing on the page is in it yet, even what you had selected. One undo takes it away; moving it, sizing it and each switch turned are steps to undo of their own, taken back first.
+Nothing on the page is in it yet, even what you had selected. One undo takes it away; moving it, sizing it and turning *Sees the whole page* on or off are steps to undo of their own, taken back first. The two switches for what it may do are not: undo leaves them as you set them.
 
 ## What it sees {#frame}
 
@@ -18,7 +18,7 @@ The frame is what the conversation sees. Drag a structure, a molecule in 3D, a t
 - Double-click the tab or the card to read the conversation in the column on the right. A click on the tab chooses the conversation, as a click on the card does; a click on it again does nothing more.
 - Click the card to choose the conversation, as you choose anything else on the page; ⌘-click (Ctrl-click on Windows) the card or the tab to add it to what is chosen or take it out. Chosen, it moves with the rest of what is chosen - dragged, or with the arrow keys - just as dragging its tab moves it; dragged, all that is chosen lines up with what is near as one. Delete deletes it with the rest, unless it is talking. What you type in the card keeps its keys.
 
-In the column, three switches say what it may do: *May read what lies inside its frame*, on for a new one; *May propose changes there*, off until you turn it on; and *Sees the whole page*, off unless you turn it on. Turned off, either of the first two holds at once, in the middle of a reply too: nothing more is read, or nothing more is changed. What the conversation read before that stays in it and still goes to the model. With *Sees the whole page* on, the conversation sees everything on the page: the frame and its card go, and only the tab stays, saying *Sees the whole page*. The first switch then says *May read what lies on the page*.
+In the column, three switches say what it may do: *May read what lies inside its frame*, on for a new one; *May propose changes there*, off until you turn it on; and *Sees the whole page*, off unless you turn it on. Turned off, either of the first two holds at once, in the middle of a reply too: nothing more is read, or nothing more is changed. What it read and had not sent yet is not sent, and a question it was asking you about an atom goes. What it had read before and the model had stays in the conversation and still goes to that model, but not to another one you choose later. With *May propose changes there* on and *May read what lies inside its frame* off, it can still change what is there, but of each change the model is told only that it was done, by the names of what it put there and in the words of its own request; the card shows you all of it. With *Sees the whole page* on, the conversation sees everything on the page: the frame and its card go, and only the tab stays, saying *Sees the whole page*. The first switch then says *May read what lies on the page*.
 
 ## Asking {#asking}
 

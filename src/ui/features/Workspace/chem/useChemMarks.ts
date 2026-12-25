@@ -40,20 +40,20 @@ export function useChemMarks(model: Model, active: boolean): ChemMarks | null {
 
   useEffect(() => {
     if (!cipWanted) return;
-    let live = true;
+    const live = new AbortController();
     const t = setTimeout(() => {
       const asked = stereoAskedOf(model);
-      void cipMarksAsked(model)
+      void cipMarksAsked(model, undefined, live.signal)
         .then((marks) => {
-          if (live) setCip({ marks, asked, model });
+          if (!live.signal.aborted) setCip({ marks, asked, model });
         })
         .catch(() => {
           // (a structure the CIP could not read: none shown, rather than ones left over)
-          if (live) setCip({ marks: { centres: new Map(), doubleBonds: new Map(), said: new Map() }, asked, model });
+          if (!live.signal.aborted) setCip({ marks: { centres: new Map(), doubleBonds: new Map(), said: new Map() }, asked, model });
         });
     }, SETTLE_MS);
     return () => {
-      live = false;
+      live.abort();
       clearTimeout(t);
     };
   }, [model, cipWanted]);

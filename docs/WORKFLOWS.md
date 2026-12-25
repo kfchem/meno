@@ -3828,6 +3828,12 @@ page could not be read after one run.
     there by the drawing. So wires run together as little as there is room
     for: where a way has no room for lanes, or the runs are into their
     wires' ends, they still do.
+  - **It goes round a set where that is going** (look `goneRound`): a set
+    on its way to its place - a result's frame opening - passes over what
+    lies between, and a wire that went round it at each place on the way
+    swung out below it, then over the top of the set it comes from, and
+    back. It goes at once the way it goes in the end, its own ends always
+    at the frames as they are drawn.
   - **It keeps its way** while that is still clear: the side it passed
     what it goes round, unless the other side has become a fifth shorter.
     A card dragged past a set makes its wire change way twice at most.
@@ -4352,14 +4358,21 @@ molecules in 3D does: *Open as a table* on its menu (workflow
   it joins written apart after a dot; each wedged centre's
   `@` or `@@` and each double bond's `/` and `\` as Meno reads them of
   the drawing - lib/layout `readStereo`, as a structure's identity does -
-  and none where the drawing leaves one open). What that SMILES does not
+  and none where the drawing leaves one open. A centre with a lone pair,
+  an aziridine's N or a cage's, is written after another atom and its
+  rings are closed elsewhere, whichever atom was drawn first: readers
+  differ on the rest, docs/FILE-IO.md, *What is unclear today*). What
+  that SMILES does not
   write - an axis, an odd cumulene's cis or trans, a metal's donors across
   from each other where they tell isomers apart, centres drawn in an AND
   or OR group (a SMILES would state one configuration of them), wedges
   that do not read, and a centre or double bond the text cannot state
   without stating another one wrong (lib/chem/smiles `smilesWritten`, which
-  reads its own text back) - its row says in *stereo in the drawing*
-  ("stereo drawn, not written here"). The two SMILES are
+  reads its own text back), or so that readers take it alike - one N of a
+  diaziridine whose two are both given: every bond of its ring is on one
+  of them - its row says in *stereo in the drawing*
+  ("stereo drawn, not written here"), and *Copy as SMILES*, a compound
+  set's table and a conversation's list say the same. The two SMILES are
   never mixed in one column, and two enantiomers never read alike
   unsaid.
   Then its state - "finished", "failed: <why>", or "edited

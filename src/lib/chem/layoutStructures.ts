@@ -15,8 +15,9 @@ import { layoutMolecule, movedBy, type Atom, type Bond, type Circle, type Layout
  * it. So structures are laid out together where these can reach from one
  * to another - their boxes, each widened by what its names and notes reach,
  * meet - and alone elsewhere, where nothing of one can change the other.
- * A bracket (an S-group) may take in several structures, and is numbered
- * across the drawing: a drawing with one is laid out whole.
+ * A bracket or a note of a file's (an S-group) may take in several
+ * structures, and the notes stand clear of one another across the drawing:
+ * the structures with one are laid out together, wherever they stand.
  *
  * While a gesture is under way (`moving`), a structure only carried - each
  * of its atoms where one turn and one shift take it, nothing else of it
@@ -44,10 +45,6 @@ export function layoutByStructure(
   if (now.length !== kept.given.length || now.some((v, i) => v !== kept.given[i])) {
     kept.given = now;
     kept.laid = new Map();
-  }
-  if (atoms.some((a) => a.sgroups?.length)) {
-    kept.laid = new Map();
-    return layoutMolecule(atoms, bonds, opts, zoom);
   }
   const was = kept.laid;
   const laid = new Map<number, Laid>();
@@ -108,7 +105,7 @@ export function layoutByStructure(
     for (const x of l.under ?? []) under.push(x);
     for (const x of l.crowded ?? []) crowded.push(x);
     // (where its own end: what draws the drawing tells by them which structure each line, shape and filled circle is of)
-    parts.push({ atom: part.atoms[0], lines: lines.length, polys: polys.length, fills: fills.length, texts: texts.length });
+    parts.push({ atom: part.atoms[0], lines: lines.length, polys: polys.length, fills: fills.length, under: under.length, circles: circles.length, texts: texts.length });
     part.bonds.forEach((k, j) => (reach[k] = l.reach[j]));
     bounds.min.x = Math.min(bounds.min.x, l.bounds.min.x);
     bounds.min.y = Math.min(bounds.min.y, l.bounds.min.y);
@@ -147,13 +144,16 @@ export function magnifiedOptions(opts: LayoutOptions, k: number): LayoutOptions 
   return out as LayoutOptions;
 }
 
-/** A part to be laid out, split where its structures are shown at different magnifications: each laid out at its own. */
+/** Whether two atoms are of structures laid out as one: shown at one magnification, and neither set `apart` from the other. */
+const shownAlike = (a: Atom, b: Atom): boolean => (a.magnified ?? 1) === (b.magnified ?? 1) && (a.apart ?? 0) === (b.apart ?? 0);
+
+/** A part to be laid out, split where its structures are shown at different magnifications, or set apart: each laid out at its own. */
 function byMagnification(part: Part, atoms: readonly Atom[], bonds: readonly Bond[]): Part[] {
-  const k0 = atoms[part.atoms[0]].magnified ?? 1;
-  if (part.atoms.every((i) => (atoms[i].magnified ?? 1) === k0)) return [part];
-  const groups = new Map<number, number[]>();
+  const first = atoms[part.atoms[0]];
+  if (part.atoms.every((i) => shownAlike(atoms[i], first))) return [part];
+  const groups = new Map<string, number[]>();
   for (const i of part.atoms) {
-    const k = atoms[i].magnified ?? 1;
+    const k = `${atoms[i].magnified ?? 1}:${atoms[i].apart ?? 0}`;
     const g = groups.get(k);
     if (g) g.push(i);
     else groups.set(k, [i]);
@@ -375,6 +375,8 @@ export function clustersOf(atoms: readonly Atom[], bonds: readonly Bond[]): Part
   const names = new Float64Array(n);
   const notes = new Uint8Array(n);
   const roots: number[] = [];
+  // (the structures with a bracket or a note of a file's, laid out together)
+  const bracketed = new Set<number>();
   for (let i = 0; i < n; i++) {
     const r = top(i);
     root[i] = r;
@@ -388,6 +390,10 @@ export function clustersOf(atoms: readonly Atom[], bonds: readonly Bond[]): Part
       if (a.x > x1[r]) x1[r] = a.x;
       if (a.y < y0[r]) y0[r] = a.y;
       if (a.y > y1[r]) y1[r] = a.y;
+    }
+    if (a.sgroups?.length) {
+      bracketed.add(r);
+      notes[r] = 1;
     }
     // (in bond lengths, a name's letters and the room kept round them: lib/layout/names)
     if (a.el !== "C" && isName(a.el)) names[r] = Math.max(names[r], Math.max(-nameBox(a.el, true).x0, nameBox(a.el, false).x1) + 0.45);
@@ -422,8 +428,8 @@ export function clustersOf(atoms: readonly Atom[], bonds: readonly Bond[]): Part
     const left = x0[r] - reach[r];
     open = open.filter((o) => x1[o] + reach[o] >= left);
     for (const o of open) {
-      // (structures shown at different magnifications are laid out apart, whatever they near: byMagnification)
-      if ((atoms[o].magnified ?? 1) !== (atoms[r].magnified ?? 1)) continue;
+      // (structures shown at different magnifications, or set apart, are laid out apart, whatever they near: byMagnification)
+      if (!shownAlike(atoms[o], atoms[r])) continue;
       if (y0[o] - reach[o] <= y1[r] + reach[r] && y0[r] - reach[r] <= y1[o] + reach[o]) {
         const a = groupTop(o);
         const b = groupTop(r);
@@ -431,6 +437,14 @@ export function clustersOf(atoms: readonly Atom[], bonds: readonly Bond[]): Part
       }
     }
     open.push(r);
+  }
+  // (those bracketed, wherever they stand - but at the magnification each is shown at)
+  let first = -1;
+  for (const r of bracketed) {
+    if (first < 0) first = r;
+    const a = groupTop(first);
+    const b = groupTop(r);
+    if (a !== b) group[Math.max(a, b)] = Math.min(a, b);
   }
   const parts: Part[] = [];
   const partOf = new Int32Array(n).fill(-1);

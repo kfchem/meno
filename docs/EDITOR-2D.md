@@ -3951,7 +3951,10 @@ All hover-based, as above.
   whose drawn depth states no configuration; nor while
   a gesture is still going (a drag says it once, as it ends), nor for undo
   or redo, which give a drawing back with its configuration, nor for a
-  file opened, a drawing put in anew. Another
+  file opened, a drawing put in anew. Whether a place sets something is
+  asked only where a note would be said of it, and of the structure that
+  holds it alone: a page wiped, or a structure put down, asks no
+  identity. Another
   centre's R or S may follow an inverted one without its own configuration
   changing (its groups' ranks moved): its mark changes, and no note calls
   it changed. The note asks nothing and stops nothing: the drawing wins,
@@ -5239,7 +5242,8 @@ lipids each have their own way of being drawn, which it should know.
    A first pass is in, measured on the benchmark.
 3. Clean-up and SMILES import moved onto it: `chem/cleanUp.ts` and
    `chem/engineLayout.ts`, the engine in a worker of its own
-   (`chem/layoutWorker.ts`), as a large structure takes it up to a second.
+   (`chem/layoutWorker.ts`), as a large structure takes it up to a second,
+   and a long chain far more (*Laid out while you draw*, below).
    - What the engine is given is read out of the drawing itself
      (`lib/layout/drawn.ts`): each centre's configuration from its wedges,
      each read at its narrow end, its centre's: the atom at the wide end
@@ -6188,6 +6192,38 @@ lipids each have their own way of being drawn, which it should know.
        bond, and takes a place only where the group still says what it
        said. The groups of the labels beside it stay as they lie
        (`heldBesideKept`).
+
+**Laid out while you draw.** Most structures are laid out in far under a
+second. A chain of ninety residues takes half a minute or more, one of a
+hundred some minutes, so a layout a person asked for has ten
+(`LAYOUT_MOST_MS`), and the page stays free meanwhile.
+
+- *It is said.* From a quarter of a second on: for a structure typed, under
+  Quick Add's field - "Laying out the structure…", how long, and *Stop*; for
+  a paste and a compound found by its name once Quick Add has closed, on a
+  line at the bottom right of the page, "Laying out 2 structures…", with the
+  same two. A Clean-up and *Draw flat*, whose drawing stands on the page
+  meanwhile, are said there from a second on: "Cleaning up…", "Drawing
+  flat…" (`chem/useCleanUpUnderWay.ts`). One line a kind, and nothing twice:
+  what the field or a look-up's own card says is not said again
+  (`layingOut.ts`).
+- *Stop lets it go, and says nothing more.* The page is as it was; a
+  structure typed stays in the field, to be changed or tried again. Escape
+  and a press elsewhere let a typed one go with the field, as before.
+- *An undo takes the latest thing.* A bond drawn while a paste is being laid
+  out goes first, and the paste still comes; the undo after that, or the
+  first where nothing was done since, takes the paste - of several, the last
+  one. A paste that came counts as something done for those still to come. A
+  step chosen further back in the history than where the paste began drops it
+  and goes there (`lib/doc/begun.ts`).
+- *It comes to whatever page is there.* A drawing deleted or a page wiped
+  meanwhile does not keep it from coming: it was asked for in its own right.
+  It never comes inside a gesture or a word being typed, and is a step to
+  undo of its own.
+- *Clean-up and Draw flat are of the drawing they were asked of*: any change
+  to it ends them, and the drawing stays as it is.
+- Layouts are worked out one after another: what is asked for behind a long
+  one waits for it, and says so in the same way.
 
 Its code is Meno's own: nothing taken from other depiction code, nothing
 traced from reference drawings.

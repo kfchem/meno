@@ -63,6 +63,7 @@ vi.mock("../pyEnv", () => ({
 }));
 
 import type { PythonPlugin } from "../calc/catalog";
+import { ChemNotAsked } from "../roles/client";
 import { IDLE_MS } from "./idle";
 import { onWorkerStopped, stopWorker, workerOf, workerRunning } from "./process";
 
@@ -97,9 +98,11 @@ describe("a model plugin's worker asked to converse", () => {
     backend.keyless = true;
     const w = workerOf(plugin);
     await vi.advanceTimersByTimeAsync(20);
-    const answer = (await w).chem.request("converse", asked).catch((e: Error) => e.message);
+    const answer = (await w).chem.request("converse", asked).catch((e: Error) => e);
     await vi.advanceTimersByTimeAsync(0);
-    expect(await answer).toBe("No key is kept for cclib: add it in Settings, Conversations");
+    expect(await answer).toMatchObject({ message: "No key is kept for cclib: add it in Settings, Conversations" });
+    // (and as one its worker was never handed: what it held went nowhere)
+    expect(await answer).toBeInstanceOf(ChemNotAsked);
   });
 });
 

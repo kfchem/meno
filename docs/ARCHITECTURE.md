@@ -113,7 +113,8 @@ src/
                           projection/cageWords through `fitsRead`; where a cage's atom has its free places is read from the solid the drawing itself shows, projection/drawnSolid), stereo/senses.ts (a volume and an axis's turn as drawn, a
                           tetrahedron's free corners; the layout imports them back), ringAxis.ts (a lone six-ring that is its piece's parent, its one pair of opposite atoms that both carry a group, the end on top and the ring atom whose principal group is to the right: what the layout stands the ring upright by), symmetry.ts (a structure's symmetry classes,
                           its orbits under the automorphisms found, and its canonical ranks and text: the one refinement and search,
-                          which identity and the layout's own orders (lib/layout/canonical) take). Two rules, each kept by a test: it imports nothing of the layout's,
+                          which identity and the layout's own orders (lib/layout/canonical) take; a drawing of several molecules searched with what each says of itself, so that
+                          like ones are not tried against each other, the text the same), parts.ts (a drawing's parts - its molecules and ions - each as a structure of its own). Two rules, each kept by a test: it imports nothing of the layout's,
                           the UI's or any other lib/chem file but the element table, and of the rest of lib nothing but lib/ownMath, arithmetic as pure as it is (boundary.test.ts), and a concept it is to define
                           has no new copy outside it (oneDefinition.test.ts: the copies still standing are listed, each with the part
                           that moves it, and the list only shrinks). The layout and the rest of lib/chem import from it, never the reverse.
@@ -194,6 +195,9 @@ site/                     the website, kfchem.github.io/meno: plain HTML, CSS an
                           frames/ holds the app's pictures its story steps through
   manual/                 the manual, in English and Japanese, built from its Markdown into the
                           website by scripts/site/manual.mjs (docs/MANUAL.md)
+scripts/figure/draw, scripts/figure/still, scripts/document
+                          figures as SVG, pictures in 3D as PNG and a workspace, each made from a manifest
+                          by the app's own code, without the app (docs/MANIFESTS.md)
 ```
 
 ## Tabs and views
@@ -725,6 +729,62 @@ what a drag there does, not what grabs it, and none is a hand:
   set them up (size, colour). Clickable rows and buttons show the arrow,
   as a desktop program's do, not a pointing hand.
 
+## Work off the drawing thread
+
+What takes longer than a frame is worked out in a web worker, and every worker
+kept for one kind of job goes by one rule, written once
+(`lib/work/keptWorker.ts`):
+
+- **A job is worked out as long as somebody waits for it.** Who asks may leave
+  (an `AbortSignal`): the drawing it was asked of is changed or gone, the paste
+  is undone or stopped, the step is stopped, the view closed. A job the last of them has
+  left is dropped - at once while it waits its turn; where the worker is at it, it
+  has a moment more to end (a quarter of a second), and then the worker is let go
+  and a new one made for the rest.
+- **A job has a limit suited to what it is**, counted from its own turn, never
+  from its asking. Past it the worker is let go and the job refused, and that is
+  said where its result would stand.
+- **A worker that fails takes the job it was at with it, and no other.** The rest
+  go to a new one.
+- **What did not come is not begun again in a circle.** A job with a name (`key`)
+  that failed or ran out of time is refused for a minute; asked anew after that it
+  is tried again, and each time it fails once more the wait is twice as long, so
+  that two structures that never end cannot take turns for ever. An answer
+  forgets it. Who keeps answers by name keeps no failure past that
+  (`givenUp`).
+- **What a person asked for comes, within its limit.** A structure pasted,
+  typed or found by its name arrives also where the page was edited, or wiped,
+  meanwhile; it is dropped by an undo, by *Stop* and by the workspace closed, and
+  one typed in Quick Add by its closing. An undo takes the latest thing: what was
+  done on the page since the paste began first, and the paste only when nothing
+  of it is left (`lib/doc/begun.ts`). It comes in between two of the chemist's
+  own edits, never inside a drag or a word being typed (`store/gesture.ts`
+  `onceFree`). Longer than a moment, it is said on the page (EDITOR-2D.md, *Laid
+  out while you draw*).
+- **Nothing falls back on the drawing thread.** What is worked out there is small
+  by a count: a structure's identity up to 16 atoms (weighed by its AND and OR
+  groups), a file's grammar that a worker made in 50 ms or less, one tile of a
+  PDF's page.
+- **A worker with nothing to do is let go** after a minute, and its memory with it.
+
+| Worker | What it works out | Limit | Dropped when | Where it did not come |
+| --- | --- | --- | --- | --- |
+| `chem/identityWorker.ts` | a structure's identity, its constitution's key, a cage's labels | 60 s | who asked left; what is only shown: nobody read it for 3 s | a table's cell says so; a record is kept by its drawing; the structure is the same as no other |
+| `chem/cipWorker.ts` | R/S and E/Z of a structure | 30 s | the drawing changed | no label; its tip: "No R or S: it was not worked out in time." |
+| `chem/layoutWorker.ts` | a structure laid out; its next trial beside it | 10 min: a chain of a hundred residues takes some minutes | stopped by the person, the paste undone, the Quick Add it was typed in closed, the workspace closed; for Clean up and *Draw flat* the drawing changed | "It was not laid out in time."; Clean up leaves the drawing as it was |
+| `chem/decidingWorker.ts` | which open places decide | 3 s for a paste | the structure gone from the page; edited, or brought back by redo, it is counted anew | "Whether it leaves any stereochemistry open was not worked out." |
+| `chem/pageConformersWorker.ts` | conformers set side by side for the page | 60 s | - (most of a second for thousands of them; let go with its last job) | the step or the card says why |
+| `conversation/rewriteWorker.ts` | a rewrite's new drawing | 60 s | the answer stopped | the reply says it |
+| `projections/cageTipWorker.ts` | which corners of a cage are free, for the pointer's tip | 10 s | the pointer elsewhere | no tip |
+| `utils/occlusionWorker.ts` | the shade in a molecule in 3D | 30 s | the molecule gone, its look changed | drawn without it |
+| `utils/surfaceWorker.ts` | a grid's surface | 60 s | the molecule gone | no surface is drawn |
+| `utils/pictureWorker.ts`, `utils/structuresWorker.ts` | a figure read from a picture; the structures in a PDF's figure | 60 s | - (a PDF's kept for the next look at it) | the column says it was not read; the pointer shows none |
+| `lib/pdf/decodeWorker.ts` | a tile of a PDF's page | 10 s | - | that one tile is decoded on the drawing thread: a page is never left without its pictures |
+| `lib/doc/menoFileWorker.ts` | the workspace file written | 5 min | - | the save fails, saying why; the file on disk as it was |
+| `lib/calc/builtinWorker.ts` | a calculation's output read | 10 min | - | the reading fails, saying why |
+| `lib/text/grammarWorker.ts` | a plugin's grammar tried | 5 s | - | the text is shown without colours |
+| `chem/atomMapWorker.ts`, `chem/productsMapWorker.ts`, `chem/roundsWorker.ts`, `chem/growingWorker.ts`, `workflow/enumerateWorker.ts` | a step's or a card's own work | none | its step stopped, its card closed: the worker ended with it | the step or card says why |
+
 ## 2D structure editor (`ui/features/Workspace`)
 
 What is left before the editor counts as finished, and in what order, is in
@@ -885,23 +945,23 @@ What is left before the editor counts as finished, and in what order, is in
   (`lib/chem/identity`) is worked out in a web worker of its own
   (`chem/identityWorker.ts`, asked through `chem/identityOff.ts`), each
   answer kept by the structure's content: on the drawing thread a structure
-  not yet answered is worked out in place only where it is small, and is
-  otherwise pending - a record kept as it stands, a table's cell said to be
-  still worked out, re-made as the answer lands, as is an open menu's
-  *Join as conformers* (`PartMenu`, kept in its row) - while a step putting its
-  structures down, Re-bond (the constitution keys of the entries it
-  bonds onto, `workflow/structureSteps.ts#rebondKeysAsked`), a file
-  being written, a 3D make and a conversation's search ask first and
-  wait. A worker that fails, or says nothing for a
-  minute while anything waits on it, is let go and what waited is worked
-  out in place; the minute is counted from its last answer, so structures
-  asked together wait behind each other. Enumerate and Substituents, for each product
-  they make, and the constitution keys a step's grouping uses, still work
-  theirs out on the drawing thread. Which of a pasted structure's open
-  places decide - the stereo a SMILES leaves open, many identities for a
-  large structure - is worked out in a worker of its own
-  (`chem/decidingWorker.ts`, asked through `chem/decidingOff.ts`) within
-  the 3 s a paste waits for it, and given up there past them.
+  not yet answered is worked out in place only where it is small
+  (`IN_PLACE_MOST`), and is otherwise pending - a record kept as it stands, a
+  table's cell said to be still worked out, re-made as the answer lands, as is
+  an open menu's *Join as conformers* (`PartMenu`, kept in its row) - while a
+  step putting its structures down, Re-bond (the constitution keys of the
+  entries it bonds onto, `workflow/structureSteps.ts#rebondKeysAsked`), a file
+  being written, a 3D make and a conversation's search ask first and wait. One
+  that could not be worked out, or not in its minute, is an answer too: the same
+  as no other structure, a table's cell saying so, a record kept by its drawing.
+  Enumerate and Substituents, for each product they make, and the constitution
+  keys a step's grouping uses, still work theirs out on the drawing thread. A
+  pasted structure is put down as soon as it is laid out; what stereo it leaves
+  open - which of its open places decide, many identities for a large structure -
+  is worked out once it is there, in a worker of its own
+  (`chem/decidingWorker.ts`, asked through `chem/decidingOff.ts`) within 3 s, and
+  said then (`utils/opensSaid.ts`). Every such worker goes by one rule: *Work off
+  the drawing thread*, below.
 - **Frame loop**: the canvas runs `frameloop="demand"` at a fixed `CANVAS_DPR`
   (2x). React commits (store changes) request a frame automatically; anything
   that animates or mutates the scene imperatively must call `invalidate()`

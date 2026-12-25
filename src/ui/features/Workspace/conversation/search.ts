@@ -7,7 +7,6 @@
  */
 import { holdsSubstructure } from "../../../../lib/chem/substructure";
 import type { WorkspaceDocument } from "../document";
-import { identity } from "../../../../lib/chem/identity";
 import type { identityInputOf } from "../chem/identityOf";
 import { identitiesAsked, identityKnown } from "../chem/identityOff";
 import type { Model } from "../store/types";
@@ -35,8 +34,11 @@ function structureOf(d: WorkspaceDocument, ids: readonly number[]): Model {
  */
 const inputOf = (d: WorkspaceDocument, s: InScope, id: number): Input => structureInputOf(structureOf(d, s.structureAtoms.get(id)!)).input;
 
-/** What a structure is, as "same" compares it: its identity, as the worker answered it where it has (`searchAsked`). */
-const sameAs = (input: Input): string => (identityKnown(input) ?? identity(input)).text;
+/** What a structure is, as "same" compares it: its identity, as the worker answered it (`searchAsked`); undefined where none came. */
+const sameAs = (input: Input): string | undefined => {
+  const found = identityKnown(input);
+  return found?.late ? undefined : found?.text;
+};
 
 /**
  * The identities a "same" search reads - the SMILES's and each structure's in scope - asked of the worker first
@@ -67,11 +69,13 @@ export function search(d: WorkspaceDocument, s: InScope, smiles: string, how: "s
   const looked = s.structure.slice(0, SEARCH_MOST);
   const found: SeenId[] = [];
   const couldNotTell: SeenId[] = [];
-  const sameText = how === "same" ? sameAs(query) : undefined;
+  const queried = how === "same" ? sameAs(query) : undefined;
   for (const id of looked) {
     const target = inputOf(d, s, id);
-    if (sameText !== undefined) {
-      if (sameAs(target) === sameText) found.push(seenId("structure", id));
+    if (how === "same") {
+      const text = queried && sameAs(target);
+      if (!text) couldNotTell.push(seenId("structure", id));
+      else if (text === queried) found.push(seenId("structure", id));
       continue;
     }
     const held = holdsSubstructure(query, target);

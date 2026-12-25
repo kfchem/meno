@@ -72,6 +72,24 @@ afterEach(() => {
 });
 
 describe("a PDF's compounds as a set, filled as it is read", () => {
+  it("brings each page's compounds into view eased, as a structure put down, and they leave so with the set", async () => {
+    readPage = async (p) => [{ figure: FIGURE, labels: [drawn(p, String(p + 1))] }];
+    const { store, pdf, rows, fill } = workspace();
+    const unmarked: number[] = [];
+    store.subscribe((s) => {
+      for (const a of s.model.atoms) if (s.appeared[a.id] == null) unmarked.push(a.id);
+    });
+    const id = compoundsAsSet(store, pdf)!;
+    await vi.waitFor(() => expect(rows(id)).toBe(3));
+    await vi.waitFor(() => expect(fill(id).reading).toBe(false));
+    const ids = store.getState().model.atoms.map((a) => a.id);
+    expect(ids).toHaveLength(9);
+    expect(unmarked).toEqual([]);
+    documentOf(store)!.undo();
+    expect(store.getState().model.atoms).toEqual([]);
+    expect(store.getState().leaving.flatMap((l) => l.atoms.map((a) => a.id)).sort((a, b) => a - b)).toEqual([...ids].sort((a, b) => a - b));
+  });
+
   it("goes through a page that could not be read again when asked for again, and fills to the end", async () => {
     // (a compound on each page; the second page cannot be read the first time it is gone through)
     const failing = new Set([1]);

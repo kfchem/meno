@@ -7,7 +7,8 @@
  *
  * A click selects one, as a click selects anything (docs/EDITOR-2D.md, *Selecting*). One laid otherwise than it was - caught by an atom,
  * turned a step, its phases swapped, its size chosen, its drawing cleaned up - goes there from where it is shown (utils/orbitalMotion):
- * it never jumps.
+ * it never jumps. One on a structure coming into view is as large and as strong as that is, and one on a structure leaving the page
+ * leaves with it (./besideDrawing).
  */
 import * as THREE from "three";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -29,6 +30,7 @@ import { pageAt } from "../utils/page";
 import { pressWithKeys } from "../utils/dragCopy";
 import { waitsToSee } from "../utils/pressKeys";
 import { pressSelects } from "../utils/pressSelects";
+import { relationLevels, useRelationsGoing } from "./besideDrawing";
 import { useConversationLit } from "./conversationLit";
 import { pairMiddles, ThinStrokes, thinStroke, widensAbout } from "./drawnInk";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
@@ -107,12 +109,49 @@ export default function Lobes2D() {
   useEffect(() => {
     if (!orbitals.length) showOrbitals(store, []);
   }, [store, orbitals]);
-  return orbitals.length ? <Lobes orbitals={orbitals} draft={draft} /> : null;
+  // (those of a structure leaving the page: with it)
+  const bonds = useEditor((s) => s.model.bonds);
+  const going = useRelationsGoing(bonds);
+  const left = going.relations.length ? orbitalsOf(going.relations) : NO_ORBITALS;
+  return (
+    <>
+      {orbitals.length > 0 && <Lobes orbitals={orbitals} draft={draft} />}
+      {left.length > 0 && <LobesLeaving orbitals={left} bonds={going.bonds} />}
+    </>
+  );
+}
+
+/** The orbitals of the structures leaving the page, as large and as strong as those are drawn: nothing of them takes the pointer. */
+function LobesLeaving({ orbitals, bonds }: { orbitals: readonly Relation[]; bonds: Parameters<typeof orbitalShapes>[2] }) {
+  const { atoms, layout, opts, growing, held, faded } = useDrawnLayout();
+  const { camera } = useThree();
+  const thin = useMemo(() => new ThinStrokes(), []);
+  const dpr = useThree((s) => s.viewport.dpr);
+  useFrame(() => thin.at(1 / Math.max((camera as THREE.OrthographicCamera).zoom * dpr, 1e-6)));
+  const levelOf = relationLevels(bonds, { growing, held, faded });
+  const drawn = useMemo(() => orbitalShapes(orbitals, atoms, bonds, layout, opts, opts.fontPx, NOMINAL_BOND_LENGTH), [orbitals, bonds, atoms, layout, opts]);
+  return (
+    <group>
+      {drawn.map((d, i) => {
+        const { k, strength } = levelOf(d.orbital);
+        return <LobesInked key={d.orbital.id} d={d} z={Z + i * Z_STEP} ink={opts.bondColor ?? COLORS.bond} width={opts.lineWidthPx * k} thin={thin} strength={strength} />;
+      })}
+    </group>
+  );
+}
+
+function LobesInked({ d, z, ink, width, thin, strength }: { d: OrbitalDrawn; z: number; ink: string; width: number; thin: ThinStrokes; strength: number }) {
+  const made = useLobes(d, width);
+  return (
+    <group name={`orbital-${d.orbital.id}-leaving`} position={[0, 0, z]}>
+      <Inked d={d} made={made} ink={ink} width={width} thin={thin} phase={d.orbital.shape?.swapped ? 0 : 1} there={strength} />
+    </group>
+  );
 }
 
 function Lobes({ orbitals, draft }: { orbitals: readonly Relation[]; draft: OrbitalDraft | null }) {
   const store = useEditorStore();
-  const { atoms, bonds, layout, opts } = useDrawnLayout();
+  const { atoms, bonds, layout, opts, growing, held: unlettered, faded } = useDrawnLayout();
   const { camera, gl, invalidate } = useThree();
   const modelBonds = useEditor((s) => s.model.bonds);
   const held = useEditor((s) => s.panHold.active);
@@ -144,6 +183,8 @@ function Lobes({ orbitals, draft }: { orbitals: readonly Relation[]; draft: Orbi
     // (moved by the pointer or the arrow keys, with what moves; else eased, as the drawing goes anywhere)
     return held || pressHeld() || selectionMoving.active || selectionMoving.apart ? "with" : "glide";
   };
+  // (one on a structure coming into view: as strong as that is, and as large, by its atom's size)
+  const levelOf = useMemo(() => relationLevels(modelBonds, { growing, held: unlettered, faded }), [modelBonds, growing, unlettered, faded]);
   const drawn = useMemo(() => {
     const shown = shownBy.current;
     // (put down from Quick Add: the orbital that was in hand, from where it is shown)
@@ -285,17 +326,18 @@ function Lobes({ orbitals, draft }: { orbitals: readonly Relation[]; draft: Orbi
     <group>
       {drawn.map((d, i) => {
         const l = levels.current.get(d.orbital.id) ?? { lit: 0, chosen: 0, said: 0 };
+        const { k, strength } = levelOf(d.orbital);
         return (
           <LobesOf
             key={d.orbital.id}
             d={d}
             z={Z + i * Z_STEP}
             ink={ink}
-            width={opts.lineWidthPx}
+            width={opts.lineWidthPx * k}
             thin={thin}
             phase={shownBy.current.get(d.orbital.id)?.phase ?? 1}
-            there={shownBy.current.get(d.orbital.id)?.there ?? 1}
-            light={Math.max(LIT * Math.max(l.lit, l.said), CHOSEN * l.chosen)}
+            there={(shownBy.current.get(d.orbital.id)?.there ?? 1) * strength}
+            light={Math.max(LIT * Math.max(l.lit, l.said), CHOSEN * l.chosen) * strength}
             level={l.lit}
             handle={handle}
             onOver={(e) => {
@@ -447,7 +489,7 @@ function Inked({ d, made, ink, width, thin, phase, there = 1 }: { d: OrbitalDraw
           ] as const
         ).map(([k, fill, share]) =>
           fill && share > 0 ? (
-            <mesh key={`${i}${k}`} geometry={made.fills[i]} frustumCulled={false} raycast={NO_RAYCAST}>
+            <mesh key={`${i}${k}`} name="orbital-fill" geometry={made.fills[i]} frustumCulled={false} raycast={NO_RAYCAST}>
               <meshBasicMaterial color={fill} transparent opacity={share * there} depthWrite={false} toneMapped={false} side={THREE.DoubleSide} />
             </mesh>
           ) : null,

@@ -507,6 +507,13 @@ function symbolInAnyCase(typed: string, reads: Reads): string | null {
 type Best = { shown: string; kept: string; rank: number[]; whole: boolean; cost: number };
 
 /**
+ * The most characters a text may have to be tried written otherwise than typed: several times the longest name there is. Every way of
+ * writing one costs with its length, on the drawing's own thread at each key - a pasted SMILES of eight large molecules held it for
+ * more than a second, and is no label however it is written.
+ */
+const TRIED_MOST = 80;
+
+/**
  * The reading chosen for what was typed: the writing shown, and the label it
  * is kept as. Part of a structure before a whole molecule - a label stands
  * for part of one - then a heteroatom with its H or a group, as drawn on a
@@ -526,6 +533,7 @@ function chosen(typed: string, reads: Reads): { shown: string; kept: string } {
   // (what reads as it is typed is that - a whole molecule but for HN before a group: HNiPr is NHiPr)
   // (O2NO, typed as on a bond's left, is ONO2 from it - ./abbreviations `writtenFromBond` - and ClZn ZnCl: ./labelTurned `metalFirst`)
   if (own) return { shown: typed, kept: (own.whole && heteroatomFirst(typed, reads)[0]) || (metalFirst(typed) ?? writtenFromBond(typed)) };
+  if (typed.length > TRIED_MOST) return { shown: typed, kept: typed };
   let best: Best | null = null;
   const spans = namesIn(typed);
   const ways = writings(typed);
