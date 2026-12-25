@@ -10,7 +10,8 @@
  * - A label that reads there as a whole molecule or as nothing, and writes
  *   an atom, its H and what it carries: that atom (`atomWritten`) - CHOH,
  *   CHOMe, CHF, SiMe2, CO, SO2 - or a salt's anion and its metal
- *   (`saltWritten`): CO2Na.
+ *   (`saltWritten`), CO2Na, or a phosphonium and its halide
+ *   (`oniumWritten`), PPh3Br.
  * - A whole molecule on a bond that is a pair lent - to a metal, by a dative
  *   arrow, between a B and an N, an O, a P or an S -, by the one atom of it
  *   that can: the molecule, with all its H (MeOH on a palladium, BF3 on an
@@ -19,6 +20,8 @@
  * - Any other whole molecule - MeOH, THF or K2CO3 on a carbon: none.
  * - An atom written so (`atomWritten`) with fewer bonds than it takes - CHOH
  *   or CO at an end: none yet, words until the other is drawn (`bondsWanted`).
+ * - A piece of a chain - OCH2O, C(O)O -: between two atoms, one bond to each
+ *   of its ends (`readBetween`); on one bond, words as those are.
  *
  * An atom keeps the H its label writes. Bonds past those it takes - OMe or
  * CHO between two - are not made to fit by dropping an H or opening a double
@@ -31,7 +34,10 @@
  */
 import { abbreviationOf, abbreviationStructure, bondedAbbreviationOf, bondedAbbreviationStructure, smilesGroup } from "./abbreviations";
 import { ligandStructure, namedLigand, type GroupStructure } from "./ligands";
+import { linkerOf, type Linker } from "./labelBetween";
 import type { AbbreviationStructure } from "./molecule";
+import { BAND } from "../layout/names";
+import * as ownMath from "../ownMath";
 import { metal, notMetal, takesPairGroup13 } from "./perception/elements";
 import { FORMULA_VALENCE, implicitHydrogens, LABEL_VALENCES, valenceOrder, type ValenceBond } from "./perception/hydrogens";
 import { reagentOf } from "./reagents";
@@ -40,7 +46,7 @@ import { reagentOf } from "./reagents";
 export type BondOut = Partial<ValenceBond> & { to?: { el: string; abbrev?: Pick<AbbreviationStructure, "atoms" | "attach"> } };
 
 /** A label: its letters, or its atom with the charge set at it - the + of NMe3 on a chain, which is its first atom's. */
-export type Labelled = string | { el: string; charge?: number };
+export type Labelled = string | { el: string; charge?: number; labelSide?: string };
 const lettersOf = (label: Labelled) => (typeof label === "string" ? label : label.el).trim();
 const chargeOf = (label: Labelled) => (typeof label === "string" ? 0 : (label.charge ?? 0));
 
@@ -63,7 +69,7 @@ export function hydrogensKept(typed: string, bonded: boolean): boolean {
 }
 
 /** Whether a label no name or rule of the dictionary's reads writes a group atom by atom - CHF, SiMe2, SO3Na -, as it is on its bonds. */
-export const writesGroup = (label: string): boolean => (saltWritten(label.trim()) ?? atomWritten(label.trim())) != null;
+export const writesGroup = (label: string): boolean => (ionsWritten(label.trim()) ?? atomWritten(label.trim())) != null;
 
 /**
  * How many bonds an atom written with what it carries takes - two, CHOH or CO, and NMe2 with a + -, and how many it has, where that is
@@ -72,7 +78,9 @@ export const writesGroup = (label: string): boolean => (saltWritten(label.trim()
 export function bondsWanted(label: Labelled, bonds: readonly BondOut[]): { takes: number; has: number } | null {
   if (bonds.some(toMetal) || readOnBonds(label, bonds)) return null;
   const [text, charge, has] = [lettersOf(label), chargeOf(label), ordersOf(bonds)];
-  const takes = (charge ? groupWith(text, charge) : null)?.takes ?? atomWritten(text, charge)?.takes;
+  // (an acid's group is the more likely its anion, at an end - CO2, OSO2O -: `chargeWanted`)
+  const linker = charge ? null : linkerOf(text);
+  const takes = (charge ? groupWith(text, charge) : null)?.takes ?? atomWritten(text, charge)?.takes ?? (linker && !linker.acid ? 2 : null);
   return takes != null && has < takes ? { takes, has } : null;
 }
 
@@ -83,6 +91,9 @@ export function bondsWanted(label: Labelled, bonds: readonly BondOut[]): { takes
 export function chargeWanted(label: Labelled, bonds: readonly BondOut[]): 1 | -1 | null {
   if (!bonds.length || chargeOf(label) || readOnBonds(label, bonds)) return null;
   const el = lettersOf(label);
+  // (a piece of a chain wants its other bond, not a charge: OCH2O)
+  const linker = linkerOf(el);
+  if (linker && (!linker.acid || bonds.length > 1)) return null;
   for (const charge of [1, -1] as const) {
     const s = readOnBonds({ el, charge }, bonds)?.s;
     const at = s?.atoms[s.attach[0]];
@@ -119,10 +130,34 @@ export function readOnBonds(label: Labelled, bonds: readonly BondOut[]): OnBonds
     const { anionic, double, ...ligand } = ligandStructure(bound.ligand, bound.descriptor);
     if (!ligand.haptic?.length && !anionic[0] && !double[0]) return { s: { ...ligand, lends: [true] }, takes: null };
   }
-  const written = (charge ? null : saltWritten(text)) ?? atomWritten(text, charge);
+  const written = (charge ? null : ionsWritten(text)) ?? atomWritten(text, charge);
   if (!written || ordersOf(bonds) < written.takes) return null;
   return kept(smilesGroup(written.smiles), written.takes, bonds);
 }
+
+/** The piece of a chain a label writes, where it is between two atoms, by a single bond to each - none to a metal, and no pair lent. */
+function between(label: Labelled, bonds: readonly BondOut[]): Linker | null {
+  if (bonds.length !== 2 || chargeOf(label) || bonds.some((b) => (b.order ?? 1) !== 1 || drawnLent(b) || toMetal(b) || toMetalSign(b))) return null;
+  return readOnBonds(label, bonds) ? null : linkerOf(lettersOf(label));
+}
+
+/**
+ * A piece of a chain between the two atoms its label is bonded to (./labelBetween), a bond to each of its ends: the end written first is on
+ * the bond at the label's left, the last on the one at its right. One that is the same from both ends is on them either way round; any
+ * other only with one bond on each side, the label not set to run the other way: else null, words (`endsUntold`).
+ */
+export function readBetween(label: Labelled, ways: readonly (BondOut & { x: number; y: number })[]): OnBonds | null {
+  const linker = between(label, ways);
+  if (!linker) return null;
+  const [p, q] = ways.map((w) => w.x / (ownMath.hypot(w.x, w.y) || 1));
+  const told = typeof label === "string" || label.labelSide !== "left" ? (p < -BAND && q > BAND ? 1 : q < -BAND && p > BAND ? -1 : 0) : 0;
+  if (!told && !linker.same) return null;
+  const back = told ? told < 0 : p > q;
+  return { s: back ? { ...linker.s, attach: [...linker.s.attach].reverse(), chain: [...linker.s.chain].reverse() } : linker.s, takes: 2 };
+}
+
+/** Whether a label is a piece of a chain between two atoms that does not say which of its ends is on which bond: C(O)O with both on one side. */
+export const endsUntold = (label: Labelled, ways: readonly (BondOut & { x: number; y: number })[]): boolean => !readBetween(label, ways) && !!between(label, ways);
 
 /** Names of a molecule that are its group's too, where it is bonded: 9-BBN, its B on a carbon in the place of its H. */
 const GROUP_TOO: Record<string, string> = { "9-BBN": "*B1C2CCCC1CCC2" };
@@ -311,7 +346,7 @@ function elementAt(b: BondOut): string | null {
 
 /** The group a label no name or rule reads writes atom by atom (`saltWritten`, `atomWritten`), or null. */
 function structureWritten(text: string): GroupStructure | null {
-  const written = saltWritten(text) ?? atomWritten(text);
+  const written = ionsWritten(text) ?? atomWritten(text);
   return written && smilesGroup(written.smiles);
 }
 
@@ -340,6 +375,8 @@ function standsOnBonds(text: string, s: GroupStructure, bonds: readonly BondOut[
   if (metal.has(el)) {
     // (sodium's of CO2Na is no atom that carries two CO)
     if (ALKALI.has(el) && !text.startsWith(el)) return false;
+    // (an O or an S written before the metal is what is bonded here, the metal on it: OAg, ONp are no metal with an =O)
+    if (/^[OS][A-Z]/.test(text) && s.bonds.some((b) => b.order === 2 && (b.a1 === at || b.a2 === at) && OXO_FIRST.has(s.atoms[b.a1 === at ? b.a2 : b.a1].el))) return false;
     const most = FORMULA_VALENCE[el];
     // (full - AlCl3, MgBr2 - it takes a pair, from an O or an N, and is bonded to nothing else)
     return most == null || ownBonds(s, at) + (s.atoms[at].hs ?? 0) < most ? !charge || bonds.every((b) => lent(b, el)) : bonds.every((b) => b.dative || b.coordination || LENDS.has(elementAt(b) ?? ""));
@@ -360,19 +397,39 @@ function inParts(s: GroupStructure): boolean {
   return seen.size < s.atoms.length;
 }
 
+/** What a label may begin with before the metal on it: O, S. */
+const OXO_FIRST: ReadonlySet<string> = new Set(["O", "S"]);
+
 const ALKALI: ReadonlySet<string> = new Set(["Li", "Na", "K", "Rb", "Cs"]);
 
 /**
- * A salt of a group's acid, its metal written last - CO2Na, COONa, SO3K, PO3Na2 -: the group the acid's label is, each OH a metal takes
+ * A salt of a group's acid, its metal written last - CO2Na, COONa, SO3K, PO3Na2, CO2Ag -: the group the acid's label is, each OH a metal takes
  * the place of an O-, and the metals beside it as their ions, as ONa has them. Null where the acid is no group Meno reads.
  */
 function saltWritten(text: string): { smiles: string; takes: number } | null {
-  const m = /^(.*O\d?)(Li|Na|K|Rb|Cs)(\d?)$/.exec(text);
+  const m = /^(.*O\d?)(Li|Na|K|Rb|Cs|Ag|Tl)(\d?)$/.exec(text);
   if (!m) return null;
   const n = m[3] ? Number(m[3]) : 1;
+  // (an alkoxide's silver, as ./abbreviations has an alkali metal's: OAg)
+  if (m[1] === "O") return n === 1 ? { smiles: `*[O-].[${m[2]}+]`, takes: 1 } : null;
   const smiles = acidWithout(m[1], n, n);
   return smiles ? { smiles: smiles + `.[${m[2]}+]`.repeat(n), takes: 1 } : null;
 }
+
+/**
+ * A phosphonium's or an arsonium's halide, the halogen written last - PPh3Br, CH2PPh3Br, PBu3I -: its P+ with its three groups, and the
+ * halide beside it as its ion. Null with a halogen, an =O or an H among the three: PCl4 and PPh2Cl2 are as they say.
+ */
+function oniumWritten(text: string): { smiles: string; takes: number } | null {
+  const m = /^((?:CH2)*)(P|As)([A-Z(].*?)(Cl|Br|I)$/.exec(text);
+  if (!m) return null;
+  for (const carried of carriedOn(m[3], m[2]))
+    if (carried.length === 3 && !carried.some((g) => /^(?:=|F$|Cl$|Br$|I$)/.test(g))) return { smiles: `*${"C".repeat(m[1].length / 3)}[${m[2]}+]${carried.map((g) => `(${g})`).join("")}.[${m[4]}-]`, takes: 1 };
+  return null;
+}
+
+/** A label on one bond that is an ion with its counterion beside it (`saltWritten`, `oniumWritten`), or null. */
+const ionsWritten = (text: string) => saltWritten(text) ?? oniumWritten(text);
 
 /** An acid's group written without the H its minus stands for - PO3H with a -, CO2 and SO3 with one, PO3 with two -: as SMILES, its charge on its O. */
 function anionWritten(text: string, charge: number): string | null {

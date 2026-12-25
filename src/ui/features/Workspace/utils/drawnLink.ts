@@ -1,9 +1,12 @@
 import { isElementSymbol } from "../../../../lib/roles/molblock";
+import { labelRead, standingBeside } from "../../../../lib/chem/abbreviationPlace";
+import { linkerOf } from "../../../../lib/chem/labelBetween";
 import { orderSaid } from "../../../../lib/chem/perception/graph";
 import { readStereo } from "../../../../lib/layout/drawn";
 import { drawingOf } from "../chem/drawing";
 import { keepsAny, keptBondMoved, keptCentreMoved, statedOf } from "../configuration/kept";
-import { identityInputOf } from "../chem/identityOf";
+import { facesText, holdsMetal } from "../chem/facesDrawn";
+import { identityInputOf, lentFormDrawn } from "../chem/identityOf";
 import { ownPlace, unitsOf, type GivenPlace, type IdentityInput } from "../../../../lib/chem/identity";
 import { keptRecent } from "../../../../lib/core/keptRecent";
 import type { ArrowAtomMap, Model, Molecule3D } from "../store/types";
@@ -70,25 +73,133 @@ export function signedAtoms(model: Model, ids: Iterable<number>): Set<number> {
   return of;
 }
 
+/** What a signature that says all of `signatureOf` begins with. One written before Meno said more than `structureText` begins with an atom. */
+const SAID_WHOLE = "2;";
+
 /**
- * What a drawn structure is, as its molecules in 3D were made from it: its
+ * What a drawn structure is, as its molecules in 3D and its atom maps are made from it: its atoms, bonds and configurations
+ * (`structureText`), and what else makes it another compound with those the same (`moreSaid`). A molecule in 3D whose drawing no longer
+ * says the same is its drawing's no longer.
+ *
+ * That it says all this stands in every signature (`SAID_WHOLE`), also where there is nothing more to say: a workspace saved before
+ * holds signatures that do not, and of a structure without a radical those two would else be one text, so that a radical drawn since
+ * could not be told from one that was there and not said. Two are compared by `signedAs`, never as texts.
+ */
+export function signatureOf(model: Model, ids: Iterable<number>): string {
+  const of = [...ids];
+  return `${SAID_WHOLE}${moreSaid(model, of).join(",")};${structureText(model, of)}`;
+}
+
+/** The part of a signature `structureText` writes: all of one written before Meno said more. */
+const structureIn = (signature: string) => (signature.startsWith(SAID_WHOLE) ? signature.slice(signature.indexOf(";", SAID_WHOLE.length) + 1) : signature);
+
+/** Whether the structure of `ids` says what `signature` says of it: by as much as was said when it was written. */
+export function signedAs(signature: string, model: Model, ids: Iterable<number>): boolean {
+  const of = [...ids];
+  return (signature.startsWith(SAID_WHOLE) ? signatureOf(model, of) : structureText(model, of, false)) === signature;
+}
+
+/** The one signature `signatures` are, those written before Meno said more by what they say: the one that says most. None where any two differ, or one is none. */
+export function signedAlike(signatures: readonly (string | undefined)[]): string | undefined {
+  const given = new Set(signatures);
+  if (given.has(undefined) || new Set([...given].map((s) => structureIn(s!))).size !== 1) return undefined;
+  const whole = [...given].filter((s) => s!.startsWith(SAID_WHOLE));
+  return whole.length > 1 ? undefined : (whole[0] ?? signatures[0]);
+}
+
+/**
+ * What a workspace saved before says of its drawings, said whole (`signatureOf`), as it is opened: each molecule in 3D and each atom map
+ * whose drawing is still as it was signed is signed anew, so that a radical drawn from now on is a change. One whose drawing had
+ * changed stays as it is. The same molecules and arrows where nothing is so.
+ */
+export function signedAnew<M extends Pick<Molecule3D, "drawnFrom" | "drawnAs">, A extends { atomMap?: ArrowAtomMap }>(
+  model: Model,
+  molecules: readonly M[],
+  arrows: readonly A[],
+): { molecules: M[]; arrows: A[] } {
+  const anew = (was: string | undefined, from: readonly (number | null)[]) => {
+    if (was == null || was.startsWith(SAID_WHOLE)) return null;
+    const ids = from.filter((id): id is number => id != null);
+    return signedAs(was, model, ids) ? signatureOf(model, ids) : null;
+  };
+  return {
+    molecules: molecules.map((m) => {
+      const drawnAs = m.drawnFrom && anew(m.drawnAs, m.drawnFrom);
+      return drawnAs ? { ...m, drawnAs } : m;
+    }),
+    arrows: arrows.map((a) => {
+      const drawnAs = a.atomMap && anew(a.atomMap.drawnAs, [...a.atomMap.reactant.drawnFrom, ...a.atomMap.product.drawnFrom]);
+      return drawnAs ? { ...a, atomMap: { ...a.atomMap!, drawnAs } } : a;
+    }),
+  };
+}
+
+/**
+ * What makes a structure another compound, or a compound said otherwise, with its atoms, bonds and configurations (`structureText`) the
+ * same, by its atoms' ids: each atom's unpaired electrons, and the valence it is given; each lent bond from the atom that lends its pair
+ * to the one that takes it, drawn as an arrow or as a coordination line (chem/identityOf `lentFormDrawn`); which centres are
+ * drawn as an AND or an OR group together, not by the group's number; and on which face of a ring of unlike groups its metal is
+ * (chem/facesDrawn `facesText`), which is all that a planar hand turned over changes.
+ */
+function moreSaid(model: Model, ids: readonly number[]): string[] {
+  const known = moreKept.get(model) ?? new Map<string, string[]>();
+  moreKept.set(model, known);
+  const asked = ids.join(",");
+  const had = known.get(asked);
+  if (had) return had;
+  const { byId, bondsOf } = pageIndex(model);
+  const of = signedAtoms(model, ids);
+  const atoms = [...of].flatMap((id) => byId.get(id) ?? []);
+  const said: string[] = [];
+  const groups = new Map<string, number[]>();
+  for (const a of atoms) {
+    if (a.radical) said.push(`r${a.id}:${a.radical}`);
+    if (a.valence != null) said.push(`v${a.id}:${a.valence}`);
+    const g = a.stereoGroup;
+    if (g && g.kind !== "abs") groups.set(`${g.kind}${g.n ?? 1}`, [...(groups.get(`${g.kind}${g.n ?? 1}`) ?? []), a.id]);
+  }
+  for (const [name, on] of groups) said.push(`${name.startsWith("and") ? "and" : "or"}:${on.sort((p, q) => p - q).join(" ")}`);
+  const metal = holdsMetal(atoms);
+  const lent = atoms.some((a) => (bondsOf.get(a.id) ?? []).some((b) => (b.dative || b.coordination) && of.has(b.a) && of.has(b.b)));
+  if (metal || lent) {
+    const part = { atoms, bonds: [...new Set(atoms.flatMap((a) => bondsOf.get(a.id) ?? []))].filter((b) => of.has(b.a) && of.has(b.b)) } as Model;
+    if (lent) {
+      const form = lentFormDrawn(part);
+      const was = new Map(part.bonds.map((b) => [b.id, b]));
+      for (const b of form.bonds) if (b.dative || b.coordination) said.push(`l${b.a}-${b.b}`);
+      // (one between two main-group atoms, whose one form is charges: by those, on the two atoms it joins)
+      const lends = new Set(form.bonds.filter((b) => !b.dative && !b.coordination && (was.get(b.id)!.dative || was.get(b.id)!.coordination)).flatMap((b) => [b.a, b.b]));
+      for (const a of form.atoms) if (lends.has(a.id)) said.push(`l${a.id}:${a.charge ?? 0}`);
+    }
+    if (metal) said.push(...facesText(part));
+  }
+  known.set(asked, said.sort());
+  return said;
+}
+const moreKept = new WeakMap<Model, Map<string, string[]>>();
+
+/**
+ * What a drawn structure is by its atoms, bonds and configurations: its
  * atoms (by id: element, charge, mass), its bonds (order, a quadruple one told from a triple, and what a
  * haptic bond binds; a wedge only on one that leaves it), and each configuration
  * its drawing states as identity reads it (`configurationsOf`: R or S,
  * E or Z, an axis's sense, by its atoms' ids) - so that a configuration
  * changed by moving atoms, not wedges, is a change - and not otherwise
  * where anything is drawn, nor a hydrogen bond, which is no bond of a structure (one drawn
- * or taken away changes no molecule made from it). A molecule in 3D whose
- * drawing no longer says the same is its drawing's no longer. Read through
+ * or taken away changes no molecule made from it). Read through
  * the drawing's index (`pageIndex`): the structure's own atoms and bonds
- * alone, however many others the page holds.
+ * alone, however many others the page holds. A step's key begins with it
+ * (workflow/entries `drawnKey`), so its text stays what it is: what else
+ * a signature says goes in `moreSaid`. A label that is a piece of a chain is
+ * written as it runs from its one neighbour to the other (`linkerSaid`), but
+ * as it stands (`linkersRead` false) in a signature written before Meno read one.
  */
-export function signatureOf(model: Model, ids: Iterable<number>): string {
+export function structureText(model: Model, ids: Iterable<number>, linkersRead = true): string {
   const { byId, bondsOf } = pageIndex(model);
   const of = signedAtoms(model, ids);
   const atoms = [...of]
     .flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []))
-    .map((a) => `${a.id}:${atomSaid(a)}`)
+    .map((a) => `${a.id}:${atomSaid((linkersRead && linkerSaid(model, a)) || a)}`)
     .sort();
   // (a plain hydrogen drawn on one of its atoms and on nothing else - as Clean-up draws one on a centre to wedge it: the
   //  structure's, as identity folds it in, so drawn or not it is the same structure and its wedge is read with the centre)
@@ -125,8 +236,31 @@ export function signatureOf(model: Model, ids: Iterable<number>): string {
   return [...atoms, "|", ...bonds, ...(read.said.length ? ["|", ...read.said] : [])].join(",");
 }
 
+/**
+ * An atom whose label is a piece of a chain between two atoms and not the same from both its ends (lib/chem/labelBetween), with its label as it
+ * runs from the neighbour of the lower id: C(O)O turned round is written OC(O) (chem/labelOutward `linkersKept`), and is the ester it was. Null
+ * for any other.
+ */
+function linkerSaid(model: Model, a: Atom): Atom | null {
+  const l = linkerOf(a.el);
+  if (!l || l.same) return null;
+  const ways = standingBeside(model)(a.id);
+  const s = ways.length === 2 ? (a.abbrev ?? labelRead(a, ways)) : null;
+  if (s?.attach.length !== 2) return null;
+  // (a group held has its atoms as the label had them when it was put under it, which may be written from its other end since)
+  const as = [a.el, l.back].find((text) => {
+    const w = linkerOf(text)!.s;
+    return w.atoms.length === s.atoms.length && w.atoms.every((x, i) => x.el === s.atoms[i].el) && w.bonds.every((b, i) => b.a1 === s.bonds[i]?.a1 && b.a2 === s.bonds[i]?.a2 && b.order === s.bonds[i]?.order);
+  });
+  if (!as) return null;
+  const from = s.attach[ways[0].id < ways[1].id ? 0 : 1];
+  const el = from === linkerOf(as)!.s.attach[0] ? as : linkerOf(as)!.back;
+  return el === a.el ? a : { ...a, el };
+}
+
 /** What a signature (`signatureOf`) says of its drawing's atoms, by id: what each is, as `atomSaid` writes it, and the bonds between two of them. Null where it is none. */
-export function signatureRead(signature: string): { atoms: Map<number, string>; bonds: { a: number; b: number; said: string; binds: number[] }[] } | null {
+export function signatureRead(signed: string): { atoms: Map<number, string>; bonds: { a: number; b: number; said: string; binds: number[] }[] } | null {
+  const signature = structureIn(signed);
   const at = signature.indexOf(",|");
   if (at < 0) return null;
   // (a label may hold a comma: an atom ends where the next one's id begins)
@@ -276,7 +410,7 @@ export function linkOf(m: Pick<Molecule3D, "drawnFrom" | "drawnAs">, model: Mode
   const ids = m.drawnFrom.filter((id): id is number => id != null);
   const { byId } = pageIndex(model);
   if (!ids.some((id) => byId.has(id))) return "gone";
-  return m.drawnAs != null && signatureOf(model, ids) !== m.drawnAs ? "changed" : "live";
+  return m.drawnAs != null && !signedAs(m.drawnAs, model, ids) ? "changed" : "live";
 }
 
 /**
@@ -341,7 +475,7 @@ export function mapRelinked(map: ArrowAtomMap, part: Model, model: Model, idOf: 
     ...of,
     ...(leftHere.length ? { left: leftHere } : {}),
     ...(doubtedHere.length ? { doubted: doubtedHere } : {}),
-    ...(signatureOf(part, ids) === map.drawnAs ? { drawnAs: signatureOf(model, ids.map((id) => idOf(id)!)) } : {}),
+    ...(signedAs(map.drawnAs, part, ids) ? { drawnAs: signatureOf(model, ids.map((id) => idOf(id)!)) } : {}),
     reactant: tied(map.reactant),
     product: tied(map.product),
   };

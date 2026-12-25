@@ -313,6 +313,33 @@ describe("a molecule in 3D's bond orders, sought from its shape", () => {
     });
   });
 
+  it("are learnt where the answer keeps a hydrogen as an atom: benzaldimine's and benzamidine's =N-H, H2 beside ethene", async () => {
+    // (a phenyl, its C-7 on it; each bond by the two atoms, double in the Kekule form written by hand)
+    const phenyl: [string, number, number, number][] = [["C", 0, 0, 0], ["C", 0, 1.39, 60], ["C", 1, 1.39, 0], ["C", 2, 1.39, -60], ["C", 3, 1.39, -120], ["C", 4, 1.39, 180], ["C", 0, 1.47, 180]];
+    const ringHs: [string, number, number, number][] = [["H", 1, 1.08, 120], ["H", 2, 1.08, 60], ["H", 3, 1.08, 0], ["H", 4, 1.08, -60], ["H", 5, 1.08, -120]];
+    const ring = ["0=1", "2=3", "4=5"];
+    const cases: [string, Omit<Molecule3D, "id">, number[], string[]][] = [
+      ["benzaldimine", flat([...phenyl, ["N", 6, 1.28, 120], ["H", 6, 1.09, 240], ["H", 7, 1.02, 180], ...ringHs]), [0, 1, 2, 3, 4, 5, 6, 7, 9], [...ring, "6=7"]],
+      ["benzamidine", flat([...phenyl, ["N", 6, 1.29, 120], ["N", 6, 1.37, 240], ["H", 7, 1.02, 180], ["H", 8, 1.01, 180], ["H", 8, 1.01, 300], ...ringHs]), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], [...ring, "6=7"]],
+      ["benzamidine, a C-N as long as the other and the ring's bonds drawn out", flat([...phenyl.map(([el, on, length, way]) => [el, on, length && length + 0.05, way] as [string, number, number, number]), ["N", 6, 1.34, 120], ["N", 6, 1.34, 240], ["H", 7, 1.02, 180], ["H", 8, 1.01, 180], ["H", 8, 1.01, 300], ...ringHs]), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], [...ring, "6=7"]],
+      ["ethene and H2", flat([["C", 0, 0, 0], ["C", 0, 1.33, 0], ["H", 0, 1.09, 120], ["H", 0, 1.09, 240], ["H", 1, 1.09, 60], ["H", 1, 1.09, -60], ["H", 0, 6, 180], ["H", 6, 0.74, 180]]), [0, 1, 6, 7], ["0=1"]],
+    ];
+    for (const [name, given, kept, doubles] of cases) {
+      const apart = (b: { a1: number; a2: number }) => Math.hypot(given.atoms[b.a1].x - given.atoms[b.a2].x, given.atoms[b.a1].y - given.atoms[b.a2].y);
+      // (the ring closed; H2 bonded to nothing else)
+      const whole = { ...given, bonds: [...given.bonds, ...(kept.length > 4 ? [{ a1: 0, a2: 5, order: 1 }] : [])].filter((b) => apart(b) < 2) };
+      // (drawing_of's answer: the heavy atoms and that hydrogen, in their order, each bond of the molecule between two of them)
+      answers.drawing_of = () => ({
+        perceived: true,
+        molblock: writeMolfile3d(kept.map((i) => whole.atoms[i]), whole.bonds.flatMap((b) => (kept.includes(b.a1) && kept.includes(b.a2) ? [{ a1: kept.indexOf(b.a1), a2: kept.indexOf(b.a2), order: doubles.includes(`${b.a1}=${b.a2}`) ? 2 : 1 }] : []))),
+      });
+      const { store, molecule } = editor(whole);
+      await perceiveOrders(store, molecule(), fake);
+      expect([name, molecule().bondOrders, molecule().bonds.flatMap((b) => (b.order === 2 ? [`${b.a1}=${b.a2}`] : [])).sort()]).toEqual([name, "perceived", doubles]);
+      expect(molecule().bonds.length).toBe(whole.bonds.length);
+    }
+  });
+
   it("are Meno's own reading where the plugin does not find them, or does not answer, and unknown where that is not settled", async () => {
     const between = flat([["O", 0, 0, 0], ["C", 0, 1.43, 60], ["C", 1, 1.45, 0], ["O", 2, 1.43, 60], ["H", 0, 0.97, 180], ["H", 3, 0.97, 0]]);
     const silent = () => {

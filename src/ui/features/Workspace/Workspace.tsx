@@ -269,7 +269,7 @@ import { pictureRegion, readStructure } from "./components/readStructure";
 import { isFilm } from "../../../lib/picture/image";
 import { placedBeside } from "./utils/figures";
 import { useNotices } from "../../notices";
-import { asksFirst, bareAtomsOf, bareWords, blocksOf, blocksStill, boxOf, conformersGrowing, conformersOnPage, doubtfulWords, formulaOf, growOn, type Growth, formulaPlace, likeOf, linkOf, moleculeOf, openIn, pageRounds, rowFrom, turnedOver, withinWindow, type Block, type Box, type Open, type Turned } from "./chem/make3d";
+import { asksFirst, bareAtomsOf, bareWords, blocksOf, blocksStill, boxOf, conformersGrowing, conformersOnPage, formulaSaid, formulaOf, growOn, type Growth, formulaPlace, likeOf, linkOf, moleculeOf, openIn, pageRounds, rowFrom, turnedOver, withinWindow, type Block, type Box, type Open, type Turned } from "./chem/make3d";
 import { placeBeside } from "./chem/besideDrawings";
 import { isomersToMake } from "./chem/openStereo";
 import { asked3d, stereoAsked } from "./chem/asked3d";
@@ -297,7 +297,7 @@ import { orbitalsTurned, orbitalsWith, type OrbitalPatch } from "./utils/orbital
 import { isScopedKind, menuScope, pageScope, partsScope, reachedOf, structuresSelected, unselectedScope } from "./utils/menuScope";
 import { chainRows, ribbonToColour } from "./utils/chainRows";
 import { selectRow } from "./utils/selectRow";
-import { atomsSelected, completedFrom, entryPartSelected, menuOn3d, partsTaken, wholeOn3d } from "./utils/menuOn3d";
+import { atomsSelected, completedFrom, completesChains, entryPartSelected, menuOn3d, partsTaken, wholeOn3d } from "./utils/menuOn3d";
 import { viewPanning } from "./components/viewGoal";
 import { gestureUnderWay, letLostGesturesGo, wordsUnderWay } from "./store/gesture";
 import { watchPressSteps } from "./store/pressStep";
@@ -342,6 +342,7 @@ import { arrowFrom } from "./components/arrowFrom";
 import { roundedOfBondPt, roundedPt, roundestOf } from "../../../lib/chem/shapes";
 import { HEADS_MOST, isBlankDocument, pdfsInRow, picturesInRow, SHAPE_PAD, textsInRow } from "./document";
 import { atomLabelOffered } from "./chem/wordsAsLabel";
+import { drawWordsOffered } from "./utils/drawWords";
 import { freePlace, pageBoxes, takenBy3d } from "./utils/freePlace";
 import { compoundsAsSet } from "./utils/compoundSetFill";
 import { sheetRoom } from "./utils/textSheets";
@@ -1025,11 +1026,9 @@ function WorkspaceContent({
           store.getState().clearSel();
           store.getState().setSel({ atoms: uncertain, bonds: new Set(store.getState().model.bonds.filter((b) => uncertain.has(b.a) && uncertain.has(b.b)).map((b) => b.id)) });
         }
-        const doubt = doubtfulWords(mol, doubtful);
-        // (its bonds drawn single where their orders could not be had: said)
-        // (and what the drawing does not say of the molecule: said once, beside it)
-        const say = [...(ordersUnknown ? ["Bond orders unknown: the formula is drawn with every bond single."] : []), ...(doubt ? [doubt] : []), ...unsaid];
-        if (say.length) setChemError(say.join(" "));
+        // (said of the drawing, so gone with it as it is undone: utils/tiedSaying)
+        const say = formulaSaid(mol, { ordersUnknown, unsaid, doubtful });
+        if (say) sayAbout(say, (drawnFrom ?? []).filter((a): a is number => a != null));
         // (shown: the view moved to take it in, where it is not seen whole - utils/viewShow)
         const box = addedBox(Number.NEGATIVE_INFINITY, placed);
         if (box) store.getState().requestShow(box);
@@ -1039,7 +1038,7 @@ function WorkspaceContent({
         setWorking3d(null);
       }
     },
-    [store],
+    [store, sayAbout],
   );
   // A molecule in 3D turned to lie as its drawing does, as it did as it rose
   const turnLikeDrawing = useCallback(
@@ -1623,6 +1622,7 @@ function WorkspaceContent({
       : undefined;
   // (what of it the menu completes - its bond orders, its hydrogens: utils/menuOn3d)
   const { atom: menuAtom3d, part: menuPart } = menuMolecule && menu ? completedFrom(menuMolecule, menu, chosen3d) : { atom: null, part: null };
+  const menuChains = !!menu && completesChains(menu, menuPart);
   // (what is selected of it, or the measurement right-clicked, can be set: utils/edit3d)
   const frameShown = (id: number) => store.getState().frames3d[id] ?? 0;
   // (of a PDB entry, the residue, the ligand, the chain its atoms selected are of, each to be selected: found again only as the menu, the entry or its selection changes, not at every render)
@@ -1807,8 +1807,8 @@ function WorkspaceContent({
               },
             }
           : {}),
-        // (its chains' own, with its waters', on any atom of it but a ligand's; its waters' alone, its chains having theirs)
-        ...(!menuPart && !addingHydrogens && (canAddToChains(menuMolecule) || canAddToWaters(menuMolecule))
+        // (its chains' own, with its waters', on the entry's own menu and on any atom of it but a ligand's; its waters' alone, its chains having theirs)
+        ...(menuChains && !addingHydrogens && (canAddToChains(menuMolecule) || canAddToWaters(menuMolecule))
           ? {
               [canAddToChains(menuMolecule) ? "onAddToChains" : "onAddToWaters"]: () => {
                 setProtonating(null);
@@ -1817,7 +1817,7 @@ function WorkspaceContent({
             }
           : {}),
         // (a skeleton that has no hydrogens to add - carbon dioxide's atoms, say, where Meno could not tell: whole, as the chemist says; a PDB entry's chains, where they cannot be given theirs, and on any atom of it but a ligand's)
-        ...(!(menuMolecule.biopolymer && menuPart) && canBeWholeWithoutH(menuMolecule)
+        ...((!menuMolecule.biopolymer || menuChains) && canBeWholeWithoutH(menuMolecule)
           ? { onWholeWithoutH: () => store.getState().changeMolecule3d("complete without hydrogens", menuMolecule.id, (m) => ({ ...m, wholeWithoutH: true })) }
           : {}),
         ...(resultsOn(menuMolecule.calc?.results, "list").length
@@ -2630,6 +2630,7 @@ function WorkspaceContent({
             steps={offeredSteps(store.getState(), quickAdd.wire)}
             wired={!!quickAdd.wire}
             typed={!!quickAdd.typed}
+            given={quickAdd.given}
             // (a group typed in its field - a ring's size, a group the dictionary has, a SMILES with its "*" - however Quick Add opened:
             //  named as it goes where the field is aimed, and drawn there on Enter, one step - utils/quickAddSmiles `groupTyped`)
             onGroup={groupTyped(store, quickAdd)}
@@ -3109,6 +3110,15 @@ function WorkspaceContent({
             return c?.of ? () => store.getState().freeCaption(c.id) : undefined;
           })()}
           asLabel={menu.kind === "caption" && menu.id != null ? atomLabelOffered(store, menu.id) : undefined}
+          // (the field Space pressed twice opens, beside the words, with them in it)
+          onDrawWords={
+            menu.kind === "caption" && menu.id != null
+              ? drawWordsOffered(store, menu.id, (at) => {
+                  const [on, r] = [menuAnchor.project(at), domRef.current?.getBoundingClientRect()];
+                  return on && r ? { ...on, within: { width: r.width, height: r.height } } : null;
+                })
+              : undefined
+          }
           picture={(() => {
             const p = menu.kind === "picture" ? store.getState().pictures.find((x) => x.id === menu.id) : undefined;
             if (!p) return undefined;

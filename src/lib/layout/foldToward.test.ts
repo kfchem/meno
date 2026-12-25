@@ -176,6 +176,22 @@ describe("a drawing folded toward a shape", { timeout: measured(3000) }, () => {
     expect(worse(input, plain, out!)).toEqual([]);
   });
 
+  it("leaves as it is what lies the way asked already, and folds no nearer: gramicidin S, a third wider than high, and tetracene, more than three times", () => {
+    const half = "N[C@@H](C(C)C)C(=O)N[C@@H](CCCN)C(=O)N[C@@H](CC(C)C)C(=O)N[C@H](Cc2ccccc2)C(=O)N2CCC[C@H]2C(=O)";
+    const gramicidin = `N1${half.slice(1)}${half}`.replace(/C\(=O\)$/, "C1=O");
+    for (const [smiles, from, to] of [[gramicidin, 1.25, 1.4], ["c1ccc2cc3cc4ccccc4cc3cc2c1", 3, 4]] as const) {
+      const { plain, out } = folded(smiles, WIDE);
+      expect(ratio(plain)).toBeGreaterThan(from);
+      expect(ratio(plain)).toBeLessThan(to);
+      expect([...out!.x, ...out!.y]).toEqual([...plain.x, ...plain.y]);
+      expect(out!.wedges).toEqual(plain.wedges);
+      // (and asked for the other way round it is not taken for that)
+      const tall = folded(smiles, { w: 1, h: 2 }).out;
+      expect(tall === null || ratio(tall) < 1).toBe(true);
+    }
+    expect(folded("c1ccc2cc3cc4ccccc4cc3cc2c1", SQUARE).out).toBeNull();
+  });
+
   it("refuses benzene asked wide: neither a turn nor a fold comes nearer; and draws it as it comes, asked square", () => {
     expect(folded("c1ccccc1", WIDE).out).toBeNull();
     const { plain, out } = folded("c1ccccc1", SQUARE);

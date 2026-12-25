@@ -18,6 +18,7 @@ import { CHAIR_CHANGED, withChair } from "../../projections/fromFlat";
 import { sameStereo } from "../../chem/engineLayout";
 import { HAWORTH_SCALE, haworthDrawing } from "../../projections/haworth";
 import { centresMovedShown } from "../../projections/shownByPlace";
+import { withDoubleHydrogens } from "../../configuration/doubleHydrogens";
 import { useAppSettings } from "../../../../../lib/settings/appSettings";
 import { bondKeyPatch, bondKindPatchOn, bondKindStepPatch, doubleClickPatch, patchChangesNothing, type BondKey, type BondKindName } from "../../utils/bondKinds";
 import { gestureStep } from "../../../../../lib/doc/document";
@@ -454,7 +455,7 @@ export const createModelSlice = (
     const among = selectionScheme(st, moving);
     const shifted = (p: { id: number; x: number; y: number }) => ({ id: p.id, x: p.x + by.x, y: p.y + by.y });
     const gesture = `move-${++drawnMoves}`;
-    get().moveAtoms(st.model.atoms.filter((a) => moving.has(a.id)).map(shifted), gesture, {
+    get().moveAtoms(withDoubleHydrogens(st.model, st.model.atoms.filter((a) => moving.has(a.id)).map(shifted)), gesture, {
       arrows: among.arrows.map(shifted),
       pluses: among.pluses.map(shifted),
       captions: among.captions.map(shifted),

@@ -492,11 +492,24 @@ own, and stay as they were picked, as does an H on a metal that is no
 stereocentre and an H of H2. An H with two bonds, between two atoms, never
 goes along (a hydrogen bond is not counted), and an H picked alone is taken
 alone. One atom dragged by itself moves in its structure, its H left where
-it is, as its other neighbours are. What the part taken states where a
+it is, as its other neighbours are - but at a double bond (below). What the part taken states where a
 bond of a centre is cut is read from what is left of it: a centre of four
 groups copied without one of them has three, and may state a configuration
 of its own with an H in that group's place. Known answers:
-hydrogensTaken.test.ts. Delete, the menu's Delete and Cut
+hydrogensTaken.test.ts. Every H drawn at an end of a double bond drawn cis
+or trans goes along the same way, an imine's N-H among them, and where an
+end of the double bond is dragged - alone, as a bond, among what is
+selected, by the arrow keys or in a conversation - its H's are laid out
+from where the double bond and the end's other group now are
+(`withDoubleHydrogens`, configuration/doubleHydrogens): in the wide angle
+the two leave, as far across it as the H was, so that a person who gives a
+carbon a new place has E stay E, and a carbon led across its other group's
+line reads as it would with no H drawn. At an end with H's alone the H is
+what says it, and it keeps to the side that keeps E or Z. All of it is the
+drag's one undo step, and the H is shown there while the drag lasts. An H
+dragged itself goes where it is put, and one at a double bond that says
+neither (in a small ring, ending in CH2, drawn either) is as at any other
+atom. Known answers: doubleHydrogens.test.ts. Delete, the menu's Delete and Cut
 take the bond alone - a bare carbon end left with no bond goes with it, as
 a carbon on its own is nothing drawn (`deleteParts`); one that says
 anything of its own, a charge, a mass number, its H's written out, stays,
@@ -3390,7 +3403,9 @@ All hover-based, as above.
   a bond or a charge is changed under it:
   - "MeOH is a compound, not a group" - MeOH, THF or K2CO3 on a carbon;
   - "CHOH takes two bonds, and this atom has one: it is kept as words
-    until the other is drawn" - also CO, and NMe2 with a +;
+    until the other is drawn" - also CO, OCH2O, and NMe2 with a +;
+  - "C(O)O does not say which of its ends is on which bond" - both its
+    bonds on one side, or upright;
   - "NMe3 takes this bond only as NMe3+: it is kept as words until its +
     is set" - PPh3 and SMe2 too, and BF3 with its -;
   - "PPh3+ does not fit its bonds" - a charge set where it leaves no
@@ -3406,6 +3421,14 @@ All hover-based, as above.
   write NHMe" - the second only where the label with its H reads there as
   the same group: NHiPr for NiPr, none for POMe, as PHOMe is read as
   HP(=O)Me. The mark stops no file, no calculation and no conversation.
+  A piece of a chain - OCH2O, OCH2CH2O, CH2OCH2, C(O)O, CONH - between two
+  atoms is bonded to each by one of its ends (`lib/chem/labelBetween.ts`):
+  on two neighbours of a benzene OCH2O is the methylenedioxy. The end
+  written first is on the bond at the label's left. *Expand abbreviation*
+  draws it on an arc from the one atom to the other. Moved, turned or
+  cleaned up it stays the compound it was: with its two neighbours on
+  each other's side, C(O)O is written OC(O), and laid upright it holds
+  its group (`chem/labelOutward` `linkersKept`).
   A label with too many bonds - OMe, CHO or NHBoc in a chain - keeps its
   H and is marked as an atom with too many is. NH3, OH2, PH3 or BH3 typed
   on an atom that has bonds keeps its letters: on a metal, or on boron
@@ -3666,7 +3689,32 @@ All hover-based, as above.
       part drawn afresh between the rest's atoms, and the whole turned
       again where the part moved the bond, so that it lies so exactly;
       every atom outside the part keeps its distance to every other.
-    - *Hydrogens* (between *Way round* and *Chairs*): how many of their
+    - *Skeleton* (between *Way round* and *Hydrogens*): *Auto* (the key's:
+      laid out as the rules have it, with all the rest) or *As it lies*
+      (the structure's rings, its longest chain and what joins them stay
+      exactly where they are, each bond of them with its look, a chair a
+      chair; only the groups on them are laid out again, round them, as
+      *Clean up this part* lays a part: cholesterol's side chain, bent by
+      hand, stays bent, and its hydroxyl and methyls stand as they should).
+      Groups on a ring drawn in space, such as a chair or camphor's cage,
+      stay as they are drawn.
+      So a skeleton laid as the chemist wants it is kept when one group on
+      it is changed. Beside a ring a chain is skeleton where it has as many
+      atoms as the largest ring or more; a shorter one, an anisole's
+      methoxy or an isobutyl, is a group. A group written as a label, or
+      drawn out of one, is a group too, and *Labels* is done as asked. An
+      atom that says how the skeleton lies stays with it: a metal and what
+      is bound to it, the two sides of a double bond or of an axis of
+      chirality at its edge. *This bond level* and *This bond upright* turn
+      the whole as one; *Standard* and *As it lies* of *Way round* turn
+      nothing. With *Alike across the arrow* the structure before the arrow
+      keeps its skeleton and those after it follow. A *Shape*, *Fewer* or
+      no H's, or a ring in perspective drawn flat, asked for as well, is
+      not done, and Meno says "The skeleton stays as it lies: its shape,
+      its H's and its rings are as they were drawn." Listed for whole
+      structures one of which has a group on its skeleton
+      (`chem/skeletonKept`).
+    - *Hydrogens* (between *Skeleton* and *Chairs*): how many of their
       stereocentres' own H's are drawn. *Auto* (the key's: an H at a ring
       atom whose every bond is in a ring, as a steroid's fusion H's, and
       wherever else it states a centre more surely than a wedge), *Fewer*
@@ -3718,7 +3766,8 @@ All hover-based, as above.
       keep the shape asked for." The
       structure stays about its own middle and eases into place, one undo
       step; what is tied to its atoms goes with them. A drawing that has the
-      shape already is drawn as *As it comes* draws it; a structure that
+      shape already, or lies that way and comes no nearer (tetracene
+      *Wide*), is drawn as *As it comes* draws it; any other that
       comes no nearer (benzene *Wide*) is left as it is on the page, and
       Meno says "This structure does not fold to that shape." The next plain
       Clean-up gives the usual drawing again: no shape is kept. A
@@ -5460,6 +5509,20 @@ All hover-based, as above.
     written: draw it to give it its structure*. A grey row of a list is
     named from round it, as a grey icon is: a disabled button is not
     sent the pointer in every engine. Nothing is said as it is done.
+  - **Drawn as a structure** (`utils/drawWords`): a name or a SMILES that
+    stands as text on the page is drawn by *Draw as structure*, under
+    *Make atom label* on its menu. The field Space pressed twice opens is
+    opened beside the words, with them typed in it on one line, and entered
+    once: there is one reading of what is typed, that field's (*Space
+    twice*), and no other. A SMILES, a name or a group Meno has is drawn
+    at once, with nothing asked of the network, and the field closes. Words
+    that read more than one way (NBS) stay in the field with their
+    readings, for a choice and Enter; a name only a look-up reads stays
+    there with that row chosen, and goes out on the chemist's Enter alone;
+    what cannot be read is said under the field in its own words, the words
+    in it to be put right. Drawn just right of the words, or in the free
+    room nearest there, over nothing. The words stay as they are, and one
+    undo takes the drawing back.
 - Copy and paste, within Meno and between tabs. (PR #68, as above; and
   between Meno and other programs, through the system clipboard.)
   A copy or a cut with nothing selected and no structure under the
@@ -5927,7 +5990,9 @@ lipids each have their own way of being drawn, which it should know.
      deleted, or changed (an atom of them moved or changed, a bond at them
      added or taken away). An undo or a redo that brings them back as
      they were brings the words back with them; its X lets them go for
-     good (`utils/tiedSaying.ts`). So too *Save as abbreviation*'s words
+     good (`utils/tiedSaying.ts`). So too what is said of a formula drawn
+     from 3D (chem/make3d `formulaSaid`), as that O=O does not say oxygen's
+     two unpaired electrons: gone with the drawing as it is undone. So too *Save as abbreviation*'s words
      on a selection it cannot save; with nothing selected, its words are
      about nothing in particular and stay until dismissed. A centre whose fourth group is a lone pair
      that keeps its configuration (*Centres by a lone pair*) - a sulfoxide's

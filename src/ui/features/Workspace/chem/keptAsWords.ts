@@ -5,7 +5,7 @@
  */
 import { labelOnBonds, labelRead, standingBeside, type WayOut } from "../../../../lib/chem/abbreviationPlace";
 import { abbreviationOf, readsAsNothing } from "../../../../lib/chem/abbreviations";
-import { bondsWanted, bondsWantedAlone, chargeWanted, shortOfBonds, withHydrogens, type OnBonds } from "../../../../lib/chem/labelOnBonds";
+import { bondsWanted, bondsWantedAlone, chargeWanted, endsUntold, shortOfBonds, withHydrogens, type OnBonds } from "../../../../lib/chem/labelOnBonds";
 import { sameStructure } from "../../../../lib/chem/labelTurned";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { Model } from "../store/types";
@@ -14,9 +14,10 @@ import { labelTextOf } from "../utils/labelTyping";
 /**
  * Why a label is words (`keptAsWords`): letters that read as `"nothing"`; a `"compound"` on a bond; `"+"` or `"-"`, a compound's that is a
  * group with that charge - NMe3, BF3; `"charged"`, one that is nothing there with the charge set at it; or an atom with what it carries
- * that has fewer bonds than it takes - CHOH or CO at an end, NMe2 with a + -, a group once the rest are drawn.
+ * that has fewer bonds than it takes - CHOH, CO or OCH2O at an end, NMe2 with a + -, a group once the rest are drawn; or
+ * `"ends"`, a piece of a chain that does not say which of its ends is on which of its two bonds - C(O)O with both on one side.
  */
-export type Words = "nothing" | "compound" | "charged" | "+" | "-" | { takes: number; has: number };
+export type Words = "nothing" | "compound" | "charged" | "ends" | "+" | "-" | { takes: number; has: number };
 
 /** A group that has fewer bonds than it takes, and is read all the same (`shortLabel`): NMe or CHPh at the end of a chain. `full`, how it is written with the H it lacks: NHMe, CH2Ph. */
 export type Short = { takes: number; has: number; short: true; full?: string };
@@ -31,6 +32,7 @@ export function wordsSaid(label: string, as: Exclude<Words, "nothing"> | Short, 
   if (typeof as === "object" && "short" in as) return `${label} takes ${COUNTS[as.takes]} bonds, and ${has} ${COUNTS[as.has]}: draw the other${as.takes - as.has > 1 ? "s" : ""}${as.full ? `, or write ${as.full}` : ""}.`;
   if (typeof as === "object") return `${label} takes ${COUNTS[as.takes]} bonds, and ${has} ${COUNTS[as.has]}: it is kept as words until the other${as.takes - as.has > 1 ? "s are" : " is"} drawn.`;
   if (as === "+" || as === "-") return `${label} takes ${on} bond only as ${label}${as}: it is kept as words until its ${as} is set.`;
+  if (as === "ends") return `${label} does not say which of its ends is on which bond: it is kept as words until one bond is on its left and one on its right.`;
   if (as === "charged") return `${label} does not fit its bonds: it is kept as words.`;
   return `${label} is a compound, not a group, so with ${on} bond on it, it is kept as words.`;
 }
@@ -81,6 +83,7 @@ export function keptAsWords(model: Pick<Model, "atoms" | "bonds">, id: number, b
   const alone = ways.length ? null : bondsWantedAlone(a.el);
   const short = alone != null ? { takes: alone, has: 0 } : ways.length ? bondsWanted(a, ways) : null;
   if (short) return short;
+  if (endsUntold(a, ways)) return "ends";
   const charge = chargeWanted(a, ways);
   if (charge) return charge > 0 ? "+" : "-";
   if (readsAsNothing(a.el)) return "nothing";

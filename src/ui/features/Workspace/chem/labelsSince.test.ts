@@ -43,7 +43,7 @@ describe("whether a label reads otherwise than an earlier version read it", () =
     for (const label of ["MeOH", "THF"]) expect(otherwise(on(label, []))).toBe(false);
   });
 
-  it.each([["NiPr", ["C", "C"]], ["PtBu", ["C", "C"]], ["COSiPr", ["C"]], ["O2SPh", ["C"]], ["O2NO", ["C"]]] as const)("%s, a metal's symbol or a turned name then: a group now", (label, beside) => {
+  it.each([["NiPr", ["C", "C"]], ["PtBu", ["C", "C"]], ["COSiPr", ["C"]], ["O2SPh", ["C"]], ["O2NO", ["C"]], ["PO2H2", ["C"]], ["OPO2H2", ["C"]]] as const)("%s, a metal's symbol or a turned name then: a group now", (label, beside) => {
     expect(otherwise(on(label, beside))).toBe(true);
   });
 

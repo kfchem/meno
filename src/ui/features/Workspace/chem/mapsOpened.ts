@@ -13,7 +13,7 @@ import { plainHydrogenAtoms } from "../../../../lib/chem/perception/fold";
 import { orderSaid } from "../../../../lib/chem/perception/graph";
 import { arrowEnds, reactionRoles } from "../../../../lib/chem/reactionScheme";
 import type { Arrow, ArrowAtomMap, Drawn, Model } from "../store/types";
-import { atomSaid, mapRelinked, pageIndex, renumbered, signatureOf, signatureRead } from "../utils/drawnLink";
+import { atomSaid, mapRelinked, pageIndex, renumbered, signatureRead, signedAs } from "../utils/drawnLink";
 import { withoutMapsLeft } from "../utils/mapsCopied";
 import { leftOut } from "../utils/readNotes";
 import { mapAtoms, mapShows, mapStanding, reactionOf } from "./atomMap";
@@ -730,7 +730,7 @@ function notTwice(mapped: readonly Mapped[], settled: Map<number, ArrowAtomMap |
 /**
  * `map` on the structures its arrow takes, by the numbers they show: each of its structures the one there that shows its numbers, on its
  * side - the nearest to the arrow's end, where one further on shows them too - and one that shows none as `unnumbered` has it. None where
- * any has no such structure, or two as near, or where the structures so found are not the map's (utils/drawnLink `signatureOf`).
+ * any has no such structure, or two as near, or where the structures so found are not the map's (utils/drawnLink `signedAs`).
  */
 function asCopied(map: ArrowAtomMap, n: Shown, sides: [Taken, Taken], all: ReadonlySet<number>, model: Model): ArrowAtomMap | null {
   const { byId } = pageIndex(model);
@@ -785,7 +785,7 @@ function ofOnePaste(map: ArrowAtomMap, to: ReadonlyMap<number, number>, model: M
   });
 }
 
-/** `map` on the atoms each of its own is given in `to`; none where their structures are not the map's, bond for bond (utils/drawnLink `signatureOf`). */
+/** `map` on the atoms each of its own is given in `to`; none where their structures are not the map's, bond for bond (utils/drawnLink `signedAs`). */
 function relinkedTo(map: ArrowAtomMap, to: ReadonlyMap<number, number>, model: Model): ArrowAtomMap | null {
   if (!to.size || new Set(to.values()).size !== to.size || !ofOnePaste(map, to, model)) return null;
   // (the copy's structures under the map's ids, an atom that is none of the map's under one no atom has)
@@ -798,7 +798,7 @@ function relinkedTo(map: ArrowAtomMap, to: ReadonlyMap<number, number>, model: M
   // (a plain bond written from the end the map has it from: two atoms that changed places are bonded the other way round, and no less)
   const from = new Set(signatureRead(map.drawnAs)?.bonds.map((b) => `${b.a}-${b.b}`));
   const renamed = { ...part, bonds: part.bonds.map((b) => (!b.dative && !b.endpoints && (!b.stereo || b.stereo === "none") && from.has(`${b.b}-${b.a}`) ? { ...b, a: b.b, b: b.a } : b)) };
-  if (signatureOf(renamed, mapAtoms(map)) !== map.drawnAs) return null;
+  if (!signedAs(map.drawnAs, renamed, mapAtoms(map))) return null;
   // (a label by its name is what it was; what it stands for, drawn out, is what the map was made of)
   const heavy = (atoms: readonly { el: string }[]) => elementsOf(atoms.filter((a) => a.el !== "H" && a.el !== "*"));
   for (const k of [0, 1] as const) {

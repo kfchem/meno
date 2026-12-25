@@ -80,6 +80,7 @@
  */
 import { lonePairCentres, pyramidal } from "./lonePairs";
 import { AROMATIC_BOND, valenceOrders } from "../kekule";
+import { ELEMENTS } from "../../elements";
 import { drawnAxisSense, drawnVolume, freeCorners } from "./senses";
 import type { Axial, CisTrans, Cumulated, Tetrahedral } from "./types";
 import { parity } from "./geometry";
@@ -762,11 +763,14 @@ function readStereoOf(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], 
     return kekule.get(b) ?? 1;
   };
   const axes: Axial[] = [];
+  const ofWords = (el = "C") => el !== "*" && !ELEMENTS.some((e) => e.symbol === el);
   // (whether a mark at end `i` of the bond to `j` can be read as the bond's axis's)
   const axisEnd = (i: number, j: number) => {
     const near = neighbours[i].filter((n) => n !== j);
     const far = neighbours[j].filter((n) => n !== i);
     if (near.length !== 2 || far.length !== 2 || atoms[i].hs || atoms[j].hs || tetra.has(i)) return false;
+    // (an atom of words - CF, R - is no end of one: what it is, is not known, and its wedge is the group's in it)
+    if (ofWords(atoms[i].el) || ofWords(atoms[j].el)) return false;
     // (a wedge out of an allene's end states the allene's axis and nothing else - ST-1.6: with the far end in the page,
     // it has the double bond in the page, which the single bond's axis would need behind it. The single bond's own axis
     // is still read from its other end's wedges, as a hindered biaryl's is - ST-1.7, by analogy)

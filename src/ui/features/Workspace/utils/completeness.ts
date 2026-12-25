@@ -21,6 +21,7 @@ import type { Component } from "../../../../lib/chem/ccd";
 import type { ParsedBond } from "../../../../lib/chem/molecule";
 import { isQuadruple } from "../../../../lib/chem/perception/graph";
 import { NO_BOND } from "../../../../lib/chem/ordersFromSmiles";
+import { tiedAtoms } from "../../../../lib/chem/tiedAtoms";
 import type { Radical } from "../../../../lib/chem/perception/hydrogens";
 import type { Molecule3D } from "../store/types";
 
@@ -297,17 +298,16 @@ const ofOrder = ({ quadruple: _was, ...b }: ParsedBond, order: number): ParsedBo
 
 /**
  * A molecule given the bond orders, and the charges, the worker found or
- * was given for some of its atoms (`atoms`, the block's in their order;
- * hydrogens it left out come after the heavy ones, as `drawing_of` gives
- * them back, or not at all): each bond between two of them the block's,
- * the rest as they were.
+ * was given for some of its atoms (`atoms`, the block's in their order; or,
+ * `heavyOnly`, the atoms of a drawing, which leaves out its hydrogens but
+ * those it keeps as atoms: `ofDrawing`): each bond between two of them the
+ * block's, the rest as they were.
  */
 export function withOrders(m: Molecule3D, atoms: readonly number[], molblock: string, heavyOnly = false): Molecule3D | null {
   const ct = readMolfile(molblock);
   if (!ct) return null;
-  // (the block's atoms in their order - or its heavy ones, where it left the hydrogens out)
-  const which = heavyOnly ? atoms.filter((i) => m.atoms[i].el !== "H") : [...atoms];
-  if (ct.atoms.length !== which.length) return null;
+  const which = heavyOnly ? ofDrawing(m, atoms, ct) : [...atoms];
+  if (!which || ct.atoms.length !== which.length) return null;
   const order = new Map<string, number>();
   for (const b of ct.bonds) {
     const p = which[b.a1];
@@ -319,7 +319,7 @@ export function withOrders(m: Molecule3D, atoms: readonly number[], molblock: st
     const o = order.get(b.a1 < b.a2 ? `${b.a1} ${b.a2}` : `${b.a2} ${b.a1}`);
     return o != null && o !== b.order ? ofOrder(b, o) : b;
   });
-  const charged = new Map(which.map((i, k) => [i, ct.atoms[k].charge ?? 0]));
+  const charged = new Map(which.flatMap((i, k) => (i == null ? [] : [[i, ct.atoms[k].charge ?? 0] as const])));
   const atomsNow = m.atoms.map((a, i) => {
     const c = charged.get(i);
     if (c == null || c === (a.charge ?? 0)) return a;
@@ -327,6 +327,21 @@ export function withOrders(m: Molecule3D, atoms: readonly number[], molblock: st
     return c ? { ...rest, charge: c } : rest;
   });
   return { ...m, atoms: atomsNow, bonds };
+}
+
+/**
+ * Which atom of the molecule each atom of its drawing (`ct`, as `drawing_of` gives it) is, of those asked of (`atoms`): its heavy atoms,
+ * and the hydrogens it keeps as atoms - an imine's N-H, H2's (lib/chem/tiedAtoms) - none for one of several alike. Null where the heavy
+ * atoms are not the molecule's.
+ */
+function ofDrawing(m: Molecule3D, atoms: readonly number[], ct: NonNullable<ReturnType<typeof readMolfile>>): (number | null)[] | null {
+  const tied = tiedAtoms(
+    { atoms: atoms.map((i) => m.atoms[i]), bonds: bondsAmong(m, atoms) },
+    { atoms: ct.atoms.map((a, id) => ({ id, el: a.symbol, isotope: a.mass })), bonds: ct.bonds.map((b) => ({ a: b.a1, b: b.a2 })) },
+  );
+  const out: (number | null)[] = ct.atoms.map(() => null);
+  tied.forEach((k, i) => k != null && (out[k] = atoms[i]));
+  return out.every((i, k) => i != null || ct.atoms[k].symbol === "H") && ct.atoms.length ? out : null;
 }
 
 /**

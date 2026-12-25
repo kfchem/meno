@@ -4,6 +4,7 @@ import { mappedSteps } from "./alikeAcross";
 import { piecesAsked } from "./cleanUp";
 import { stereoOf } from "./engineLayout";
 import { bridgedRingAtoms, ringFactsOf } from "./perspectiveAsked";
+import { groupsOnSkeleton } from "./skeletonKept";
 import { inPerspective } from "./wayRound";
 
 /** The atoms of a structure's sugar units' rings (lib/chem/perception/sugars), by id. */
@@ -56,5 +57,5 @@ export function cleanUpRowsAt(
   const atoms = new Set(parts.flatMap((p) => p.atoms.map((a) => a.id)));
   // (the maps first: a page whose arrows keep none is read no further)
   const mapped = scheme.arrows.some((a) => a.atomMap) && mappedSteps(model, scheme.arrows, scheme.pluses).some((s) => [...s.before, ...s.after].some((ids) => ids.some((id) => atoms.has(id))));
-  return rowsFor({ whole: !asked.part, sugar: parts.some(holdsSugar), turnable: parts.some((p) => p.bonds.length > 0) && !parts.some(inPerspective), bond, reaction: mapped, stereoH: !asked.part && parts.some(holdsStereoH), foldable: !asked.part && parts.some(foldable), bridged: !asked.part && parts.some(holdsBridged) });
+  return rowsFor({ whole: !asked.part, sugar: parts.some(holdsSugar), turnable: parts.some((p) => p.bonds.length > 0) && !parts.some(inPerspective), bond, reaction: mapped, stereoH: !asked.part && parts.some(holdsStereoH), foldable: !asked.part && parts.some(foldable), bridged: !asked.part && parts.some(holdsBridged), groups: !asked.part && parts.some(groupsOnSkeleton) });
 }

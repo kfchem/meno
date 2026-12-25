@@ -366,6 +366,8 @@ export function moleculeOf(c: Conformers & { partsAlone?: true }, block: Block, 
   const bondAt = new Map(bondsKept.map((i, k) => [i, k]));
   const places = (f: number[]) => kept.flatMap((i) => [f[3 * i] ?? 0, f[3 * i + 1] ?? 0, f[3 * i + 2] ?? 0]);
   const first = places(c.frames[0] ?? []);
+  // (the isotopes as the block says them, atom for atom, those of a label drawn out in it among them: the plugin's answer names none)
+  const isotopes = /\bMASS=|^M {2}ISO/m.test(block.molblock) ? (readMolfile(block.molblock)?.atoms.map((a) => a.mass) ?? []) : [];
   const renumbered = (r: Record<string, string> | undefined, at: Map<number, number>) =>
     Object.fromEntries(Object.entries(r ?? {}).flatMap(([k, v]) => (at.has(Number(k)) ? [[String(at.get(Number(k))), v]] : [])));
   const chosen = { atoms: renumbered(c.chosen.atoms, atomAt), bonds: renumbered(c.chosen.bonds, bondAt) };
@@ -379,6 +381,7 @@ export function moleculeOf(c: Conformers & { partsAlone?: true }, block: Block, 
         ...(a.charge ? { charge: a.charge } : {}),
         // (a radical as drawn: the plugin's answer says none, and a triplet is no singlet)
         ...(i < block.part.atoms.length && block.part.atoms[i].radical ? { radical: block.part.atoms[i].radical } : {}),
+        ...(isotopes[i] ? { isotope: isotopes[i] } : {}),
         x: first[3 * k],
         y: first[3 * k + 1],
         z: first[3 * k + 2],
@@ -1372,6 +1375,15 @@ export function unsaidWords({ axes, metals, hands, faces, ions, charge, oxygen, 
     ...(oxygen ? ["O2 has two unpaired electrons, which O=O does not say."] : []),
     ...(ran ? [`The formula does not have the ${[["charge", ran.charge], ["multiplicity", ran.multiplicity]].flatMap(([n, v]) => (v == null ? [] : [`${n} ${v}`])).join(" and ")} the molecule was calculated with.`] : []),
   ];
+}
+
+/**
+ * What is said once a molecule in 3D has been drawn, of its drawing: that its bonds are drawn single where their orders could not be had,
+ * which bonds' orders its places do not tell for certain, and what the drawing does not say of the molecule. Null where there is nothing.
+ */
+export function formulaSaid(m: Molecule3D, { ordersUnknown, unsaid, doubtful }: Pick<Formula, "ordersUnknown" | "unsaid" | "doubtful">): string | null {
+  const doubt = doubtfulWords(m, doubtful);
+  return [...(ordersUnknown ? ["Bond orders unknown: the formula is drawn with every bond single."] : []), ...(doubt ? [doubt] : []), ...unsaid].join(" ") || null;
 }
 
 /** A molecule in 3D drawn from the plugin's drawing of it, laid out by Meno's engine: where Meno's own reading refuses it (`formulaOf`). */

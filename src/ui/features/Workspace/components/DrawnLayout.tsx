@@ -26,6 +26,7 @@ import { pressHeld } from "./pressHeld";
 import { selectionMoving } from "../utils/dragSelection";
 import { nearZoom, SETTLE_MS, zoomedLarge } from "../utils/largeZoom";
 import { starsAtTheirAtoms } from "../chem/eta";
+import { withDoubleHydrogens } from "../configuration/doubleHydrogens";
 import { APPEAR_MS, HELD_MOST_MS, LEAVE_MS, appearedOnClock, fadedLeft, fadedOf, grownIn, leftOnClock, shrunkOut, stillAppearing, stillLeaving, strengthOf, type Appeared, type Left } from "../utils/appear";
 import { tellPageComing } from "../utils/pageComing";
 import { nextWriteStep, writeMoving, writingAt, writtenLetters, type WriteStep } from "../utils/writtenLetters";
@@ -197,10 +198,17 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   const takenBonds = useRef(new WeakMap<Bond, LBond>());
   const atoms: LAtom[] = useMemo(() => {
     const kept = takenAtoms.current;
-    const dragged = withId != null ? model.atoms.find((a) => a.id === draggedId) : undefined;
+    const dragged = draggedId != null ? model.atoms.find((a) => a.id === draggedId) : undefined;
+    const mate = withId != null ? model.atoms.find((a) => a.id === withId) : undefined;
+    // (what is dragged where it is led, with the H's drawn at a double bond it is an end of: configuration/doubleHydrogens)
+    const ledTo = new Map(
+      dragged && dragX != null && dragY != null
+        ? withDoubleHydrogens(model, [{ id: dragged.id, x: dragX, y: dragY }, ...(mate ? [{ id: mate.id, x: mate.x + dragX - dragged.x, y: mate.y + dragY - dragged.y }] : [])]).map((m) => [m.id, m])
+        : [],
+    );
     const out: LAtom[] = model.atoms.map((a) => {
-      if (a.id === draggedId && dragX != null && dragY != null) return layoutAtomOf(a, { x: dragX, y: dragY });
-      if (a.id === withId && dragged && dragX != null && dragY != null) return layoutAtomOf(a, { x: a.x + dragX - dragged.x, y: a.y + dragY - dragged.y });
+      const place = ledTo.get(a.id);
+      if (place) return layoutAtomOf(a, { x: place.x, y: place.y });
       let l = kept.get(a);
       if (!l) kept.set(a, (l = layoutAtomOf(a)));
       return l;
@@ -219,7 +227,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
       out.push({ id: EXTENDING_ATOM_ID - 1000, x: preview.x, y: preview.y, el: "C" });
     }
     return out;
-  }, [model.atoms, draggedId, withId, dragX, dragY, stroke, preview, growStep]);
+  }, [model, draggedId, withId, dragX, dragY, stroke, preview, growStep]);
   // Where each atom is drawn: where it is, or - after a Clean-up, an undo, a
   // snap - on its way there, each structure turning as a whole and settling
   // into its new shape (utils/glide) rather than jumping. An atom being

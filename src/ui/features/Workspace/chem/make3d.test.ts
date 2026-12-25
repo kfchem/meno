@@ -418,6 +418,17 @@ describe("a molecule in 3D drawn as a formula", () => {
   });
 });
 
+describe("the isotopes of a drawing", () => {
+  it("are its 3D structure's, a label's too: CD3-CH2-OH typed as CD3 on a carbon has three deuteriums, no other atom one", () => {
+    const block = blockOf({ ...ethanol, atoms: ethanol.atoms.map((a) => (a.id === 11 ? { ...a, el: "CD3" } : a)) });
+    const written = readMolfile(block.molblock)!.atoms;
+    // (the plugin's answer: the block's atoms in the block's order and the H's it made, each an element alone)
+    const atoms = [...written.map((a) => a.symbol), "H", "H", "H"].map((el) => ({ el, charge: 0 }));
+    const made = moleculeOf({ ...answer, atoms, bonds: [], frames: [atoms.flatMap((_, i) => [i, 0, 0])] }, block);
+    expect(made.atoms.map((a) => `${a.isotope ?? ""}${a.el}`).sort()).toEqual(["2H", "2H", "2H", "C", "C", "H", "H", "H", "O"]);
+  });
+});
+
 describe("withinWindow", () => {
   // (four conformers, lowest first, as the plugin gives them: 0, 1.2, 66 and 77 kcal/mol up - cyclooctane's two trapped KF1 minima)
   const kcal = factor("kcal/mol", "Eh");

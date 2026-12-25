@@ -469,6 +469,8 @@ describe("the menu of a molecule in 3D, and of a measurement on one", () => {
     // (on a chain's atom, its chains' hydrogens - as on the entry's own menu)
     expect(onParts("This atom", 1, { atom: 2 }, { molecule3d: molecule3d({ chosen: 1, ofLigand: true, onAddToChains: none }) }).listed).toEqual(["Add hydrogens to chains…"]);
     expect(onMolecule({ molecule3d: molecule3d({ ofLigand: true, onOrdersFromDictionary: none, onAddToChains: none }) }).listed).toEqual(["Reset orientation", "Bond orders from the CCD", "Add hydrogens to chains…"]);
+    // (an entry with one ligand: the ligand's and the chains' on the one menu, each by its name)
+    expect(onMolecule({ molecule3d: molecule3d({ ofLigand: true, onAddHydrogens: none, onAddToChains: none }) }).listed).toEqual(["Reset orientation", "Add hydrogens to ligand…", "Add hydrogens to chains…"]);
     // (its waters' alone, its chains having theirs)
     expect(onParts("This atom", 1, { atom: 2 }, { molecule3d: molecule3d({ chosen: 1, ofLigand: true, onAddToWaters: none }) }).listed).toEqual(["Add hydrogens to waters…"]);
     expect(onMolecule({ molecule3d: molecule3d({ ofLigand: true, onOrdersFromDictionary: none, onAddToWaters: none }) }).listed).toEqual(["Reset orientation", "Bond orders from the CCD", "Add hydrogens to waters…"]);

@@ -16,6 +16,21 @@ import { implicitHydrogens } from "./perception/hydrogens";
 
 /** The texts a label typed as on a bond's left may be kept as, the first the likeliest. */
 export function turnedRound(label: string): string[] {
+  return turnedTexts(label).filter((text) => !nameByChance(label, text));
+}
+
+/**
+ * Whether a label turned round spells, by chance, a ligand's or a reagent's name that is one word - DOC cyclooctadiene's COD, FMD
+ * dimethylformamide's DMF: a formula is written the other way round on a bond's left, a name never.
+ */
+function nameByChance(label: string, turned: string): boolean {
+  // (a cyanate or its like the other way round is meant so: SCN on a bond's left is NCS, though that alone is a reagent)
+  const known = turned === label || LEFT_OF_BOND[label] === turned ? undefined : abbreviationOf(turned);
+  return (known?.kind === "ligand" || known?.kind === "reagent") && labelUnits(turned).length === 1 && labelUnits(label).length > 1;
+}
+
+/** `turnedRound`, a name spelt by chance among them. */
+function turnedTexts(label: string): string[] {
   const back = writtenFromBond(reversedLabel(label));
   // (an H on an S with its O's is written so by nobody: HSO2 is no SO2H)
   if (twoWays(label) || /^H(?:S|Se)O\d/.test(label)) return [];

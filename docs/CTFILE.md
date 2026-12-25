@@ -338,11 +338,19 @@ place (*Copy as SMILES*, the formula, *Expand abbreviation*, 3D):
 |---|---|---|
 | A group: OMe, CO2H, CHO, NBoc | the group, an H where its bond would be | the group, its H's as they are written |
 | An atom with what it carries: CHOH, CHOMe, CHNH2, CHF, C(OH)Me, CMe2, CF2, SiMe2, NOH, CO, SO, SO2 | words, its two bonds not drawn: CHOH is no formaldehyde, which is HCHO | the atom and what hangs on it, between two bonds or on a double one |
+| A piece of a chain, both ends open: OCH2O, OCH2CH2O, CH2OCH2, C(O)O, CO2, CONH, SO2NH, O(CH2)3O | a formula, or words | between two atoms, by a single bond to each: its first atom on the bond at the label's left, its last on the one at its right. One not the same from both ends, with no bond on one of its sides, is words; so is any on one bond, and OCO, which can be read two ways |
 | A P or an As with an O or an S after it: PO2H, POOH, PO2Me, POPh, POCl, PONH2, PS2H, AsO2H | a formula, or words | its =O or =S, and an OH, an SH or the group on it: P(=O)OH, P(=O)OMe, P(=O)Ph, P(=O)Cl |
-| A salt of a group's acid: CO2Na, COONa, SO3K, PO3Na2 | a metal's formula (CO2Na, PO3Na2), or words | the group's anion, its metals beside it as ions |
+| A salt of a group's acid: CO2Na, COONa, SO3K, PO3Na2, CO2Ag, OAg | a metal's formula (CO2Na, PO3Na2), or words | the group's anion, its metals beside it as ions |
+| A phosphonium's or an arsonium's halide: PPh3Br, CH2PPh3Cl, PBu3I | words | the P+ or As+ with its three groups, the halide beside it as its ion; PCl4, PPh2Cl2 and PPh3F keep five bonds |
+| A P's two O and two H: PO2H2, OPO2H2 | the group, an H where its bond would be | a phosphinic acid's, P(=O)(H)OH; P(OH)2 is as it is written |
 | 9-BBN | the reagent | on a carbon, the group, its B in the place of its H |
 | A whole molecule: MeOH, THF, NH3, PPh3, BF3 | the molecule | on a metal, by an arrow, or between boron and a donor: the molecule, all its H kept, bound by its one donor atom; on a double bond PPh3, PH3 and SMe2 are an ylide's; elsewhere words |
 | CO on one bond to a metal | - | carbon monoxide |
+
+An O or an S written before a metal is what is bonded: OAg is an alkoxide's
+silver, OCu and ONp are words, never the metal on the carbon with the O
+doubly bonded to it. And a label typed as on a bond's left is never a name
+it spells backwards: DOC is no COD.
 
 A charge set at a label is on the atom bonded there, and changes the bonds
 it takes as it does an element's: NMe3, PPh3 and py with a + take one,

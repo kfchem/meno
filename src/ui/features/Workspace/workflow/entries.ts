@@ -11,7 +11,7 @@ import { COORDINATION_BOND, type ParsedAtom, type ParsedBond } from "../../../..
 import type { CalcInfo } from "../../../../lib/calc/output";
 import { FREQUENCY, geometryKey, propertyIn, type At, type By, type Entry, type EntryAtom, type EntryStatus, type EntryStereo, type Property } from "../../../../lib/entry";
 import { leftOut, readEach } from "../utils/readNotes";
-import { pageIndex, signatureOf } from "../utils/drawnLink";
+import { pageIndex, signedAlike, structureText } from "../utils/drawnLink";
 import { identityInputOf, labelsDrawnOut, withGroups } from "../chem/identityOf";
 import { identitiesAsked, identityKnown } from "../chem/identityOff";
 import { orderSaid } from "../../../../lib/chem/perception/graph";
@@ -461,7 +461,7 @@ export function hash(text: string, h = 0x811c9dc5): number {
 /**
  * What a drawn structure adds to a step's key, as text: what it is - its
  * atoms' elements, charges, masses and radicals, its bonds' orders, wedges
- * and dative bonds (`signatureOf`) - and what its drawing says by where
+ * and dative bonds (utils/drawnLink `structureText`) - and what its drawing says by where
  * things lie: on which side of each double bond each neighbour is, the
  * other end's taken together (cis or trans), and the order the neighbours
  * go round each atom a wedge starts from. Not where it is drawn: moved
@@ -525,7 +525,7 @@ function drawnAs(model: Model, ids: readonly number[]): string {
       said.push(`w${b.a}:${[...round.slice(first), ...round.slice(0, first)].join(">")}`);
     }
   }
-  const key = `${signatureOf(model, ids)}|${said.sort().join(",")}`;
+  const key = `${structureText(model, ids)}|${said.sort().join(",")}`;
   known.set(name, key);
   return key;
 }
@@ -1096,7 +1096,11 @@ export function keptAlike(g: readonly SetEntry[]): Kept {
   };
   for (const k of ["drawnFrom", "drawnAs", "stereo", "made", "centres"] as const) {
     const first = g[0]?.keep?.[k];
-    if (first !== undefined && g.every((e) => stableJson(listed(e.keep, k)) === stableJson(listed(g[0].keep, k)))) out[k] = first;
+    // (signed whole or as before Meno said more: utils/drawnLink)
+    if (k === "drawnAs") {
+      const signed = signedAlike(g.map((e) => e.keep?.drawnAs));
+      if (signed !== undefined) out[k] = signed;
+    } else if (first !== undefined && g.every((e) => stableJson(listed(e.keep, k)) === stableJson(listed(g[0].keep, k)))) out[k] = first;
   }
   return out as Kept;
 }

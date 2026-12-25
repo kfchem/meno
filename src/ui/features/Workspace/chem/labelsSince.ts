@@ -16,11 +16,11 @@ const TURNED = /^O[23]S[A-Z]/;
 /**
  * The names that version read as something else, whatever they were on: a propyl or a butyl with its prefix on an N, a P, a B or a CH -
  * the atom and the prefix read as a metal's symbol (NiPr and NiBu as nickel, PtBu as platinum) or as no name at all (NnBu, Nt-Bu) - and
- * COSiPr, CONiPr; CHOH and CHOMe as an aldehyde, a nitrate turned round (O2NO), and zinc's chloride and bromide written with the metal
- * last. By how such a name is made, which is how it is read now (lib/chem/abbreviations `carryingGroupOf`), not by a list of them; for
+ * COSiPr, CONiPr; CHOH and CHOMe as an aldehyde, a nitrate turned round (O2NO), zinc's chloride and bromide written with the metal
+ * last, and PO2H2 as P(OH)2. By how such a name is made, which is how it is read now (lib/chem/abbreviations `carryingGroupOf`), not by a list of them; for
  * this alone, the rest is read by the bonds.
  */
-const NAMED_OTHERWISE = /(?:(?<!CO)(?:[NPB]|CH)(?:[inst]|sec|tert)-?|CO[NS]i)(?:Pr|Bu)(?!\d)|^CHO[A-Z]|^O2NO$|^(?:Cl|Br)Zn$/;
+const NAMED_OTHERWISE = /(?:(?<!CO)(?:[NPB]|CH)(?:[inst]|sec|tert)-?|CO[NS]i)(?:Pr|Bu)(?!\d)|^CHO[A-Z]|^O2NO$|^(?:Cl|Br)Zn$|PO2[HD]2$/;
 /** Those it read as the formula of a metal where they stand alone on the page. */
 const SALT_ALONE = /^(?:CO2|PO3)(?:Li|Na|K|Cs)2?$/;
 

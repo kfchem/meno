@@ -220,10 +220,15 @@ describe("an H the page refers to stays drawn", () => {
       }
       const s = standing(after, 900, c17);
       expect(s, JSON.stringify(options)).toMatchObject({ bonded: true, wedged: false });
-      // (measured under every choice: a bond long, its nearest atom and nearest bond each 0.908 of a bond off)
+      // (measured under every choice: a bond long, its nearest atom and nearest bond each 0.908 of a bond off; with the skeleton as it lies
+      // the OH turned aside for it, further off)
       expect(s.length, JSON.stringify(options)).toBeCloseTo(1, 6);
-      expect(s.near, JSON.stringify(options)).toBeCloseTo(0.908, 3);
-      expect(s.clear, JSON.stringify(options)).toBeCloseTo(0.908, 3);
+      if (options.skeleton === "asItLies") {
+        expect(Math.min(s.near, s.clear), JSON.stringify(options)).toBeGreaterThan(0.9);
+      } else {
+        expect(s.near, JSON.stringify(options)).toBeCloseTo(0.908, 3);
+        expect(s.clear, JSON.stringify(options)).toBeCloseTo(0.908, 3);
+      }
       expect(doc.getState().relations, JSON.stringify(options)).toHaveLength(1);
       expect(compared(stereoOf(before), stereoOf(after)), JSON.stringify(options)).toEqual([]);
     }

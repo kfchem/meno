@@ -291,12 +291,15 @@ export default function QuickAdd({
   onClose,
   anchor,
   typed = false,
+  given,
   onGroup,
   onTemplate,
   onPart,
 }: {
   /** Opened by Space pressed twice: its field for a SMILES or a name alone, the caret in it, the card standing about (`x`, `y`) - the middle of the view - rather than up and to the right of it. */
   typed?: boolean;
+  /** Words its field opens with, entered once as the chemist's Enter would - but where they read more than one way, or only a look-up reads them: those wait for the choice and for Enter. */
+  given?: string;
   /** A group typed in its field - a ring's size, a group the dictionary has, a SMILES with its "*" - offered by its name, and drawn on Enter where the field is aimed (utils/quickAddSmiles `groupTyped`). */
   onGroup?: GroupTyped;
   /** A template of the chemist's own by its name typed in its field, offered with its formula, and put down on Enter exactly as it was laid (utils/quickAddSmiles `templateTyped`). */
@@ -386,7 +389,7 @@ export default function QuickAdd({
   }, [onClose, leaving, ask, onGoesOn]);
   // (a key typed with no icon chosen: the SMILES field opens with it - typing is what a first-time chemist tries - an input
   //  method's composing there: ./quickAddLeave `typedIntoQuickAdd`)
-  const [seed, setSeed] = useState<{ text: string; n: number } | null>(null);
+  const [seed, setSeed] = useState<{ text: string; n: number; enter?: true } | null>(given ? { text: given, n: 0, enter: true } : null);
   useEffect(() => {
     if (leaving || wired) return;
     const onType = (e: KeyboardEvent) => {
@@ -585,8 +588,8 @@ function SmilesField({
   open: boolean;
   /** The card's field alone, no row over it: no rule above it. */
   alone?: boolean;
-  /** A key typed in Quick Add with no icon chosen: the field begun with it (each its own `n`). */
-  seed?: { text: string; n: number } | null;
+  /** A key typed in Quick Add with no icon chosen: the field begun with it (each its own `n`) - or words it was opened with, entered once too (`enter`). */
+  seed?: { text: string; n: number; enter?: true } | null;
   onSmiles: (smiles: string, drawing: AbortController) => Promise<void>;
   onNamed?: (label: string) => void;
   onFound?: (found: NamedStructure, service: string, ask: QuickAddAsk, drawing: AbortController) => Promise<void>;
@@ -758,6 +761,28 @@ function SmilesField({
   const going = !!looked && "going" in looked;
   // (the lines under the field, each said once here: the services with none by this name, together; each error)
   const said = answers ? answersSaid(answers) : null;
+  /** What Enter does: what the text reads as, drawn or put down, or looked up. */
+  const enter = () => {
+    const smiles = text.trim();
+    // (a group refused: nothing drawn - its chip says why)
+    if (!smiles || busy || going || reading.current || refused) return;
+    const does = enterDoes(shown, choice, !!several, group);
+    if (does === "group" && group) onGroup!.draw(group);
+    else if (does === "template" && chosen?.as === "template") onTemplate!.draw(chosen);
+    else if (does === "part" && chosen?.as === "part") onPart!.draw(chosen);
+    else if (does === "found") draw(several![Math.min(pick, several!.length - 1)], looked!.name);
+    else if (does === "look up") lookUp(smiles);
+    else if (does === "named" && chosen?.as === "label") onNamed!(chosen.label);
+    else read(smiles);
+  };
+  // (words it was opened with, entered once they stand in the field: read as typed ones are - but nothing goes out on its own, and of
+  //  several readings none is taken for the chemist: those wait there for a choice and for Enter)
+  const entered = useRef(false);
+  useEffect(() => {
+    if (!seed?.enter || entered.current || text !== seed.text) return;
+    entered.current = true;
+    if (offered.length < 2 && !lookupChosen) enter();
+  });
   const nothingFound = said?.none ?? null;
   const lookupErrors = said?.errors ?? [];
   const standing = !error && !needs ? chemistryLine(chem, share, card, fetched) : null;
@@ -769,17 +794,7 @@ function SmilesField({
       style={{ width }}
       onSubmit={(e) => {
         e.preventDefault();
-        const smiles = text.trim();
-        // (a group refused: nothing drawn - its chip says why)
-        if (!smiles || busy || going || reading.current || refused) return;
-        const does = enterDoes(shown, choice, !!several, group);
-        if (does === "group" && group) onGroup!.draw(group);
-        else if (does === "template" && chosen?.as === "template") onTemplate!.draw(chosen);
-        else if (does === "part" && chosen?.as === "part") onPart!.draw(chosen);
-        else if (does === "found") draw(several![Math.min(pick, several!.length - 1)], looked!.name);
-        else if (does === "look up") lookUp(smiles);
-        else if (does === "named" && chosen?.as === "label") onNamed!(chosen.label);
-        else read(smiles);
+        enter();
       }}
     >
       <input

@@ -22,6 +22,7 @@ import { freeOrbitalBox } from "../utils/orbitals";
 import { refPageOf } from "../utils/relations";
 import { atomsMiddle } from "../utils/turnBy";
 import { atomsTaken, turned } from "../utils/selection";
+import { withDoubleHydrogens } from "../configuration/doubleHydrogens";
 import { stepBox } from "../utils/frameAlone";
 import type { Box } from "../utils/extent";
 import { inside, setMembers } from "../workflow/entries";
@@ -491,7 +492,8 @@ export function makeMove(d: () => WorkspaceDocument, calls: PageCalls, scope: Sc
     if (free.length) calls.moveAtoms([], gesture, { orbitals: free.map((r) => ({ id: r.id, x: r.at.x + by.x, y: r.at.y + by.y })) });
   } else {
     const gesture = `conversation-move-${++moves}`;
-    calls.moveAtoms(p.places!, gesture);
+    // (and the H's drawn at a double bond it moves an end of, as a drag leads them: configuration/doubleHydrogens)
+    calls.moveAtoms(withDoubleHydrogens(before.model, p.places!), gesture);
     calls.settleMove(gesture, moving);
   }
   const put = d();

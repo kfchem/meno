@@ -192,7 +192,7 @@ describe("a conversation changes one bond or one atom of a drawing where it is",
     expect(change({ id: "bond:8", drawn: "wedge" })).toEqual({ ok: false, why: "The C-O bond is drawn so already: nothing was changed" });
     expect(change({ id: "bond:8", drawn: "toString" })).toMatchObject({ ok: false, why: expect.stringContaining('"drawn" is one of "plain", "wedge", "hashed wedge"') });
     expect(change({ id: "atom:3/h", label: "OD" })).toEqual({ ok: false, why: `The H's written in a label are set with their atom. Set it on atom:3: {"command": "set", "id": "atom:3", "label": "..."}` });
-    expect(change({ id: "atom:3", label: "CH2CH2" })).toMatchObject({ ok: false, why: expect.stringContaining('Meno reads "CH2CH2" as neither an element nor a group it knows') });
+    expect(change({ id: "atom:3", label: "CH2C" })).toMatchObject({ ok: false, why: expect.stringContaining('Meno reads "CH2C" as neither an element nor a group it knows') });
     // (nor one that is two compounds: both ways to write it are said)
     expect(change({ id: "atom:3", label: "Ph2PO" })).toMatchObject({ ok: false, why: "Ph2PO may be OPPh2 or P(O)Ph2: write the one meant" });
     expect(change({ id: "atom:3", label: "O" })).toEqual({ ok: false, why: "The O is labelled so already: nothing was changed" });

@@ -68,3 +68,10 @@ export function completedFrom(
   // (a metal of the ligand's residue that no bond joins to it: an atom of the ligand says which it is, for what is done to it - `partOf`)
   return { atom: part && atom != null && !part.includes(atom) ? part[0] : atom, part };
 }
+
+/**
+ * Whether a menu on a PDB entry completes what is none of its ligands' - its chains' hydrogens, its waters': the entry's own menu
+ * always, as on its ribbon, beside the ligand it may complete too (`part`, of `completedFrom`); that of the atoms selected in it, where
+ * they are not a ligand's.
+ */
+export const completesChains = (menu: Pick<MenuTarget, "parts3d">, part: number[] | null): boolean => !menu.parts3d || !part;

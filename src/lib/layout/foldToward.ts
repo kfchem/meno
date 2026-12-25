@@ -189,7 +189,9 @@ function inOwnOrder(input: LayoutInput, laid: Layout2D, asked: ShapeAsked): Layo
     return drawn.find((d) => readsAs(input, laid, d.out));
   };
   const best = bestOf(found);
-  if (!best) return r0.off <= THERE ? drawnAs(mol, laid, plain, search.folds, m) : null;
+  // (one that lies the way asked already - wide, asked wide, whether less so or more -, by more than an outline taken for square: as it is)
+  const lies = ln(r0.w / r0.h) * Math.sign(asked.w - asked.h) > AT_IT;
+  if (!best) return r0.off <= THERE || lies ? drawnAs(mol, laid, plain, search.folds, m) : null;
   if (search.readsAsText(best.s)) return best.out;
   // (a peptide's that does not read as lines of text do: the best that does and has the shape, or is as near it, of all of them turned over or
   //  round; or else what comes nearest to that)

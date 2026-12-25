@@ -335,6 +335,7 @@ export default function PartMenu({
   onAddText,
   onFreeText,
   asLabel,
+  onDrawWords,
   onShowSource,
   onFitWords,
   captionAlign,
@@ -461,6 +462,8 @@ export default function PartMenu({
   onFreeText?: () => void;
   /** The words right-clicked made one atom carrying them as its label, where they read as one (chem/wordsAsLabel): to do it, or why it is not offered. */
   asLabel?: { run: () => void } | { why: string };
+  /** The words right-clicked read as the Space-twice field reads what is typed in it, and drawn beside them (utils/drawWords). */
+  onDrawWords?: () => void;
   /** Words taken out of a PDF: where they came from shown, marked, in the column. */
   onShowSource?: () => void;
   /** Words made as wide as something: as wide as their words again, a line for each line typed. */
@@ -1332,6 +1335,8 @@ export default function PartMenu({
             ...(onShowSource ? [{ name: "Show in the PDF", keys: "", run: onShowSource }] : []),
           // (made an atom's label - grey where the words read as no label, why in its tip)
           ...(asLabel ? [{ name: "Make atom label", keys: "", run: "run" in asLabel ? asLabel.run : () => {}, ...("why" in asLabel ? { disabled: true, tip: asLabel.why } : {}) }] : []),
+          // (a name or a SMILES, drawn beside the words, which stay)
+          ...(onDrawWords ? [{ name: "Draw as structure", keys: "", run: onDrawWords }] : []),
           ]),
         ]
       : target.kind === "pdf"

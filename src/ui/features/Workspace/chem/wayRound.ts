@@ -33,7 +33,7 @@ export const NOT_TURNED = "it holds a ring system drawn in perspective, which is
 export const BOND_NOT_DRAWN = "the bond named is not drawn once it is cleaned up, so nothing was moved";
 
 /** The structure's own heavy atoms and bonds as the core reads them, by index, with their ids. */
-function heavyGraph(part: Model) {
+export function heavyGraph(part: Model) {
   const atoms = part.atoms.filter((a) => readAs(a) !== "H");
   const index = new Map(atoms.map((a, i) => [a.id, i]));
   const bonds = part.bonds.filter((b) => ofTheStructure(b) && index.has(b.a) && index.has(b.b) && b.a !== b.b);
@@ -54,13 +54,18 @@ export function principalPart(part: Model): number[] {
   }
   // (the longest chain: the farthest atom from any, then the farthest from that - in the largest piece, a structure of several parts)
   const piece = facts.pieces.reduce((best, p) => (p.length > best.length ? p : best));
-  const far = (from: number) => {
-    const back = new Map<number, number>([[from, -1]]);
-    let last = from;
-    for (const todo = [from]; todo.length; ) {
+  return longestChain(facts.around, piece[0]).map((i) => ids[i]);
+}
+
+/** The longest chain through what `from` is bonded to, in no ring, end to end: `around`, each atom's neighbours; only through those `may` allows. */
+export function longestChain(around: readonly (readonly number[])[], from: number, may: (i: number) => boolean = () => true): number[] {
+  const far = (start: number) => {
+    const back = new Map<number, number>([[start, -1]]);
+    let last = start;
+    for (const todo = [start]; todo.length; ) {
       last = todo.shift()!;
-      for (const n of facts.around[last]) {
-        if (back.has(n)) continue;
+      for (const n of around[last]) {
+        if (back.has(n) || !may(n)) continue;
         back.set(n, last);
         todo.push(n);
       }
@@ -69,7 +74,7 @@ export function principalPart(part: Model): number[] {
     for (let at = last; at !== -1; at = back.get(at)!) path.push(at);
     return path;
   };
-  return far(far(piece[0])[0]).map((i) => ids[i]);
+  return far(far(from)[0]);
 }
 
 /**

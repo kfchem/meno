@@ -1521,6 +1521,14 @@ they hang from.
   be taken for a Fischer projection (`assemble.ts` `isFourCentre`,
   `centreRoles`; scored so in `metrics.ts`, and its bonds not turned to
   make room for labels).
+- **A bond between two metals ends at their symbols.** Lying along the
+  line at a bond's own length, the symbols of (AcO)2Mo and Mo(OAc)2 leave
+  nothing of the bond between them, and its lines ran over the o of one
+  (a bond is seen for a third of itself whatever its labels). Clean-up and
+  a SMILES's first drawing set the smaller side out whole along such a
+  bond, where no ring holds it, till that third is seen clear of both
+  symbols (Workspace/chem/engineLayout `roomForLabels`), as they do for a
+  label at a chain's end. A bond as drawn by hand is not touched.
 - **Straight through, as asked**: an atom given `linear` (`perceive.ts`;
   Clean-up gives it to the end of a double bond drawn straight, its
   configuration not given - IUPAC 2006 ST-4.4) is drawn straight through,
@@ -3383,6 +3391,12 @@ open the same way for both kinds.
   so one choice is one drawing whichever way it was asked. The door
   never asks who called.
 
+- **The skeleton as it lies** (*Skeleton*): nothing is laid out whole. The door writes the
+  groups as *Labels* asks (`drawnAfresh`, that drawing's places let go),
+  then every group on the skeleton is one part, the skeleton the rest held
+  (`FixedDrawing.held`, *The rest held*): `chem/skeletonKept.ts` says which
+  atoms are which, and takes a double bond from a group to the skeleton
+  as a single one while the group is set down.
 - **The rest of the page is as it was.** What is drawn out of a label takes
   ids free on the whole page (`From.ids`, chem/cleanUp `freeIdsOf`), one
   run of them for all the structures laid out in one step: the first id
@@ -3561,6 +3575,12 @@ leaves in doubt (EDITOR-2D.md, *A group held under its label*).
   the structure's mark alone - no ring on the H: "1 H drawn though none
   was asked: nothing else states its centre". The mark goes once the H or
   its bond is changed, or Clean-up draws the structure again otherwise.
+
+A label Meno reads as words - CF, COH, CMe on three bonds - is no centre it
+can read, but its wedge is the chemist's word for the group in it: where the
+three bonds go all round it before and after, the wedge is kept, the other
+kind where they now go round the other way (chem/engineLayout
+`wedgesOfWords`), and nothing is said. Known answers: cleanUpWords.test.ts.
 
 ## The same drawing in every engine
 
@@ -3780,7 +3800,10 @@ drawn anew.
   or a double bond reads otherwise than in the drawing it came from.
 - **When it is not folded.** A drawing within a fifth of the shape is left
   as it is. One within 1.4 times is taken as having it where nothing comes
-  nearer by a fifth. Farther off, and with neither a fold a fifth nearer nor
+  nearer by a fifth. So is one that lies the way asked already, more than a
+  fifth wider than high or higher than wide, though less so than asked or
+  more: gramicidin S and tetracene, asked wide, stay as they are. Farther
+  off, and with neither a fold a fifth nearer nor
   a turn two fifths nearer (benzene asked wide), there is none: the
   structure stays as it was drawn on the page and Meno says "This structure
   does not fold to that shape."

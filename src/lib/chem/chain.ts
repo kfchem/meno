@@ -186,6 +186,10 @@ function linkedAsWritten(r: Read): boolean {
   const single = (a: Atom, i: number) => a.used - 2 * many(i).filter((b) => b.order === 2).length;
   const halogens = (i: number) => many(i).filter((b) => HANGING.has(r.atoms[b.a === i ? b.b : b.a].el)).length;
   if (r.atoms.some((a, i) => (a.el === "S" || a.el === "Se") && single(a, i) > 2 && halogens(i) < (r.groups.some((g) => g.on === i) ? 4 : 3))) return false;
+  // (three groups and a chlorine, a bromine or an iodine on a P or an As that has a bond out are a phosphonium's, its halide beside it -
+  //  ./labelOnBonds `oniumWritten` -, no P with five bonds; five with a fluorine, or with two halogens or more, are)
+  const heavy = (i: number) => many(i).filter((b) => /^(?:Cl|Br|I)$/.test(r.atoms[b.a === i ? b.b : b.a].el)).length;
+  if (r.atoms.some((a, i) => (a.el === "P" || a.el === "As") && single(a, i) === 5 && a.used === 5 && heavy(i) === 1 && halogens(i) === 1)) return false;
   const near = (i: number) => r.bonds.flatMap((b) => (b.a === i ? [{ to: b.b, b }] : b.b === i ? [{ to: b.a, b }] : []));
   return r.bonds.every((b) => {
     const el = r.atoms[b.a].el;
@@ -200,7 +204,8 @@ function linkedAsWritten(r: Read): boolean {
 /**
  * Oxygens with hydrogens written after them, as an acid's are (CO2H, SO3H,
  * PO3H2): each H - or D - on an O of its own, the rest of them =O as before
- * (P(=O)(OH)2), never the H on the atom they hang on. The first atom, the
+ * (P(=O)(OH)2), never the H on the atom they hang on - but one of a P's
+ * two behind two O (PO2H2). The first atom, the
  * one bound, is left as it is.
  */
 function acids(items: Item[]): Item[] {
@@ -213,6 +218,14 @@ function acids(items: Item[]): Item[] {
     while (isEl(items[h], "H", "D")) h++;
     const os = o - k;
     const hs = h - o;
+    // (a P's two O and two H - PO2H2, OPO2H2 - are the H on the P of a phosphinic acid or an H-phosphonate, P(=O)(H)OH, its =O and its
+    //  OH: the P(OH)2 it is hardly ever is written so)
+    const on = items[k - 1];
+    if (os === 2 && hs === 2 && isEl(on, "P") && on.of === 1) {
+      out.push(items[o + 1], items[k], { kind: "branch", items: [items[k + 1], items[o]] });
+      k = h;
+      continue;
+    }
     if (os && hs && hs <= os) {
       for (let j = 0; j < os - hs; j++) out.push(items[k + j]);
       for (let j = 0; j < hs; j++) out.push({ kind: "branch", items: [items[o - hs + j], items[o + j]] });

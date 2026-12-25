@@ -311,6 +311,12 @@ anisole's ring drawn, its OMe written;
 "asItLies" (As it lies): the standard drawing turned by steps of 30 degrees to lie nearest to how it lay - its largest ring system, else its longest chain, moved least;
 for a whole structure; `{"bond": "bond:7", "lies": "level"}` (This bond level): the standard drawing turned until the bond named lies level, by the smaller of the two turns that do it;
 with a part named, its structure turned as one and then the part cleaned up; `{"bond": "bond:7", "lies": "upright"}` (This bond upright): the same, the bond named upright.
+"skeleton" - Skeleton: a structure's rings, its longest chain and what joins them;
+beside a ring, a chain shorter than the largest ring is a group on it.
+"auto" (Auto): laid out as Meno's rules draw it, with all the rest;
+"asItLies" (As it lies): left as it is drawn, and only the groups on it laid out round it, written by name or drawn out as asked;
+a shape, fewer H's or a ring drawn flat asked for as well is not done, which is said;
+for a whole structure.
 "hydrogens" - Hydrogens: stereocentres that carry an H of their own.
 "auto" (Auto): an H drawn, to carry the wedge, at a ring atom whose every bond is in a ring, and at any other centre where it states the configuration more surely than a wedge on one of its bonds;
 "fewer" (Fewer): an H drawn only at a ring atom whose every bond is in a ring;
@@ -360,7 +366,7 @@ Gives the structure as it is now, its mapped SMILES, and the new atoms' names.
 - `"label": {"type": "string", "maxLength": 40}`
 - `"charge": {"type": "integer", "minimum": -15, "maximum": 15}`
 - `"radical": {"type": "boolean"}`
-- `"options": {"type": "object"}` - Options by name. For "set", a step's, checked as its card checks them; for "clean_up", one Clean-up's, "labels", "wayRound", "hydrogens", "perspective", "chairs", "shape", "reaction", each as clean_up says
+- `"options": {"type": "object"}` - Options by name. For "set", a step's, checked as its card checks them; for "clean_up", one Clean-up's, "labels", "wayRound", "skeleton", "hydrogens", "perspective", "chairs", "shape", "reaction", each as clean_up says
 - `"colour": {"type": "string", "maxLength": 20}` - A colour as #rrggbb, or "none"
 - `"highlight": {"type": "string", "maxLength": 20}` - A colour as #rrggbb, or "none"
 - `"kind": {"type": "string", "enum": ["reaction arrow", "equilibrium", "retrosynthetic", "no reaction", "dipole"]}`

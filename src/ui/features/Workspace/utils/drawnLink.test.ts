@@ -3,14 +3,14 @@ import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { Model } from "../store/types";
 import { drawnFromSmiles } from "../chem/testdata/identityCases";
 import { drawnKey } from "../workflow/entries";
-import { linkOf, pageIndex, signatureOf } from "./drawnLink";
+import { linkOf, pageIndex, signatureOf, structureText } from "./drawnLink";
 import { laidOut } from "../chem/cleanUp";
 import { MENO } from "../../../../lib/chem/style";
 import { keptFrom, withKept } from "../configuration/kept";
 import { readingOf } from "../configuration/changes";
 import { identityOfDrawn } from "../chem/identityOf";
 
-/** signatureOf as it was before it read through the drawing's index (`pageIndex`): what it gives now is held to it. */
+/** structureText as it was before it read through the drawing's index (`pageIndex`): what it gives now is held to it. */
 function signatureBefore(model: Model, ids: Iterable<number>): string {
   const of = new Set(ids);
   // (a haptic bond's star with the metal it is bound to: no atom of a
@@ -109,14 +109,14 @@ describe("a drawn structure's signature, read through the drawing's index", () =
       drawnFromSmiles("C1CC[N+](C)(C)CC1.[Cl-]"),
       drawnFromSmiles("OC1=CC=CC=C1"),
     );
-    for (const ids of structures) expect(atomsAndBonds(signatureOf(model, ids))).toBe(unwedged(signatureBefore(model, ids)));
+    for (const ids of structures) expect(atomsAndBonds(structureText(model, ids))).toBe(unwedged(signatureBefore(model, ids)));
     // (a label bonded to it but not asked for - Cp on the iron - and a star: reached as before)
     const iron = structures[2].filter((id) => model.atoms.find((a) => a.id === id)!.el !== "Cp");
     expect(iron.length).toBe(structures[2].length - 1);
-    expect(atomsAndBonds(signatureOf(model, iron))).toBe(unwedged(signatureBefore(model, iron)));
+    expect(atomsAndBonds(structureText(model, iron))).toBe(unwedged(signatureBefore(model, iron)));
     // (and of a part of one, or of atoms not on the page: the same as before)
-    expect(atomsAndBonds(signatureOf(model, structures[0].slice(0, 3)))).toBe(unwedged(signatureBefore(model, structures[0].slice(0, 3))));
-    expect(atomsAndBonds(signatureOf(model, [999, ...structures[1]]))).toBe(unwedged(signatureBefore(model, [999, ...structures[1]])));
+    expect(atomsAndBonds(structureText(model, structures[0].slice(0, 3)))).toBe(unwedged(signatureBefore(model, structures[0].slice(0, 3))));
+    expect(atomsAndBonds(structureText(model, [999, ...structures[1]]))).toBe(unwedged(signatureBefore(model, [999, ...structures[1]])));
   });
 
   it("reads the drawing once: its index is the same for every structure asked of it, another for another drawing", () => {
@@ -141,8 +141,8 @@ describe("a drawn structure's signature, read through the drawing's index", () =
     // (a wedge's neighbours in order round it, and each neighbour's side of a double bond: there, and not where nothing is)
     expect(drawnKey(model, structures[0])).toMatch(/\|.*w\d+:/);
     expect(drawnKey(model, structures[1])).toMatch(/~\d+:-?1/);
-    expect(drawnKey(model, structures[0]).startsWith(`${signatureOf(model, structures[0])}|`)).toBe(true);
-    expect(atomsAndBonds(signatureOf(model, structures[0]))).toBe(unwedged(signatureBefore(model, structures[0])));
+    expect(drawnKey(model, structures[0]).startsWith(`${structureText(model, structures[0])}|`)).toBe(true);
+    expect(atomsAndBonds(structureText(model, structures[0]))).toBe(unwedged(signatureBefore(model, structures[0])));
   });
 });
 
@@ -287,7 +287,7 @@ describe("a cage Clean-up draws in perspective, its centres stated by depth with
 });
 
 describe("a structure that states no configuration keeps its key", () => {
-  const key = (m: Model) => signatureOf(m, m.atoms.map((a) => a.id));
+  const key = (m: Model) => structureText(m, m.atoms.map((a) => a.id));
   /** `m` with the bond from the first `centre` atom to the first `other` atom marked `stereo`, narrow at that atom. */
   const marked = (m: Model, centre: string, other: string, stereo: "up" | "down" | "wavy"): Model => {
     const o = m.atoms.find((a) => a.el === other)!;
