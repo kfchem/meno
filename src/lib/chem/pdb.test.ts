@@ -179,6 +179,19 @@ describe("a PDB file, read", () => {
     expect(entry.unread).toEqual({ REMARK: 1 });
   });
 
+  it("reads a LINK record's two atoms, and passes over one to a symmetry copy", () => {
+    const link = (a: string, b: string, s1 = "  1555", s2 = "  1555") => `LINK        ${a}${" ".repeat(15)}${b}  ${s1} ${s2}  1.45`;
+    const [nd2, c1] = [" ND2AASN A 120B", " C1  NAG A 501 "];
+    const entry = readPdb([link(nd2, c1), link("ZN    ZN A 300 ", " NE2 HIS A  63 ", "  1555", "  4545"), link(nd2, c1, "      ", "      "), "LINK         ND2 ASN A", "END"].join("\n"));
+    const pair = [
+      { resName: "ASN", chainID: "A", seqNum: 120, iCode: "B", atom: "ND2", altLoc: "A" },
+      { resName: "NAG", chainID: "A", seqNum: 501, iCode: "", atom: "C1", altLoc: "" },
+    ];
+    // (a program's file may leave the operators blank)
+    expect(entry.links).toEqual([pair, pair]);
+    expect([entry.unread, entry.unreadable]).toEqual([{}, 1]);
+  });
+
   it("counts the records it does not read yet, and the lines that are none, and stops at END", () => {
     const entry = readPdb(
       [

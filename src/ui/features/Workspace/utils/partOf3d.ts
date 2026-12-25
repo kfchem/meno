@@ -7,8 +7,9 @@
  */
 import * as THREE from "three";
 import { chainLayers, chainRuns, chainsChanged, traceKind, type BioResidue, type Biopolymer, type ChainsDrawn } from "../../../../lib/chem/biopolymer";
-import { chainPlaces, chainResidues } from "../../../../lib/chem/chainHydrogens";
+import { chainPlaces } from "../../../../lib/chem/chainHydrogens";
 import { currentName, RESIDUES } from "../../../../lib/chem/chainResidues";
+import { chainResidues } from "../../../../lib/chem/residueBonds";
 import { atomsOfResidues, residueInChain, residuesOfAtoms, residuesOfChains } from "../../../../lib/chem/entryParts";
 import type { Carried3D, Molecule3D, Turn3D } from "../store/types";
 import { ligandGroups, stillUnknown } from "./completeness";

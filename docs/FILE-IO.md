@@ -2615,20 +2615,16 @@ As step 7 was built - decided with the maintainer on 2026-10-06:
     columns. A HELIX or SHEET record's residue is the first so numbered;
   - where an atom is given in more than one place, its residue's first
     alternate location;
-  - bonds from CONECT records, and - for pairs CONECT does not speak for
-    both atoms of - from distances, as an XYZ file's (*Bonds by
-    distance*): a standard
-    residue's own bonds are in the Chemical Component Dictionary, not in
-    the file. A serial number two atoms carry names neither, and a CONECT
+  - bonds from CONECT records; and, for pairs CONECT does not speak for
+    both atoms of, by the residues' kinds (*A PDB entry's bonds*, below) and
+    from distances (*Bonds by distance*, above). A serial number two atoms
+    carry names neither, and a CONECT
     record that names one is not taken: the format numbers a model's atoms
     in five columns (ATOM, serial: 7-11) and so holds at most 99,999 of
     them (MODEL, *Details*), and a file of more - a molecular dynamics
     frame in its water - numbers them over again, or past the columns in
-    a count of its own, or with stars. Those atoms' bonds are by distance.
-    By distance, water is bonded to nothing but a metal and its own
-    hydrogens - of those a file lists after its other atoms, the ones
-    nearer to it than to any other atom - and two atoms of different alternate locations are not
-    bonded, but for one residue's link to the next in its chain;
+    a count of its own, or with stars. Those atoms' bonds are found as if
+    no CONECT record named them;
   - REMARK 465's residues not located and SEQRES's sequences, for whether a
     chain's first and last residue with atoms are its ends
     (docs/WORKSPACE.md, *A protein's hydrogens*): marked on the residue
@@ -2647,9 +2643,42 @@ As step 7 was built - decided with the maintainer on 2026-10-06:
   entry in about 0.2 s, its bonds found cube by cube
   (`bondsByDistance`).
 - **What is read can grow.** Each record read has a handler of its own;
-  every other record is counted by name. Reading one more - LINK
-  and SSBOND - is a handler more, and what the atoms already keep is there
-  for it.
+  every other record is counted by name. Reading one more - SSBOND, say -
+  is a handler more, and what the atoms already keep is there for it.
+- **A PDB entry's bonds** (`lib/chem/residueBonds.ts`). The file gives no
+  bond of a standard residue: they are the residue's by its name. Meno has
+  a table of its own of the residues chains are made of - the twenty amino
+  acids, selenomethionine, the nucleotides of DNA and RNA and four caps
+  (`lib/chem/chainResidues.ts`) - and takes their bonds from it, by their
+  atoms' names:
+  - a residue's own, where its two atoms stand up to 3.0 Å apart
+    (`OWN_REACH`), twice a single bond between carbons. An old entry has
+    bonds far longer than distances find, and by distances alone such a
+    side chain would be drawn beside its chain, bonded to nothing; the two
+    atoms' names say that they are bonded, and mean no other atom;
+  - its link to the next one in its chain, up to 2.5 Å (`LINK_REACH`), as
+    far as two atoms with one between them stand: here the chain's order
+    says it, and further apart there is a gap;
+  - between two atoms the table knows, of those near enough to be bonded:
+    a disulfide; a chain's link where the entry's order does not follow it -
+    a ring of residues closed; an amide, ester or thioester of a side chain,
+    on a carbonyl that lacks the atom it lost; and any that a LINK record
+    names, both atoms in the entry itself and not one in a symmetry copy.
+    No other: two residues are only too near each other, and so are two
+    atoms of one that its kind does not bond;
+  - a residue's hydrogen, to the nearest atom of its residue, whether it is
+    listed with it or after all the entry's other atoms in its residue's
+    name (`ownResidues`, `lib/chem/biopolymer.ts`); one of such a list that
+    is not found to be a residue's - the file names them otherwise - to the
+    nearest atom there is, a water's too;
+  - water, to nothing but a metal and its own hydrogens; and two atoms of
+    different alternate locations, never there at once, not to each other,
+    but for a chain's link or a LINK record's;
+  - for all the table does not know - a ligand, a sugar, a metal, a modified
+    residue, a residue whose atoms are not named as the table has them - by
+    distance, as an XYZ file's.
+  They are found as the file is opened. A workspace saved before keeps the
+  bonds it was saved with.
 - **What is written** (Export, molecules in 3D only): HETATM records, each
   molecule a residue of its own named UNL - the Chemical Component
   Dictionary's unknown ligand - in chain A; a MODEL for each frame where

@@ -12,9 +12,9 @@
  *
  * Pure: over residues.
  */
-import { chainResidues } from "./chainHydrogens";
 import type { Biopolymer, BioResidue } from "./biopolymer";
 import type { PdbEntry } from "./pdb";
+import { chainResidues } from "./residueBonds";
 
 type Numbered = { seq: number; iCode: string };
 

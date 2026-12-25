@@ -20,6 +20,7 @@ import { knownOf } from "../../../../lib/io/writers";
 import type { EditorStore } from "../store";
 import type { Molecule3D } from "../store/types";
 import { partOf, withHydrogens } from "../utils/completeness";
+import { heldAt } from "../utils/molecule3d";
 import { canAddHydrogens } from "./bondOrders";
 import { atomCalled, boundAmong, bondedOut, HYDROGEN_BOND, roundOf } from "./bondedOut";
 import { hydrogensPlaced } from "./hydrogensOff";
@@ -249,6 +250,23 @@ const STILL = 1e-4;
 const movedSince = (was: Molecule3D, m: Molecule3D, atoms: readonly number[]) =>
   atoms.some((i) => Math.abs(m.atoms[i].x - was.atoms[i].x) > STILL || Math.abs(m.atoms[i].y - was.atoms[i].y) > STILL || Math.abs(m.atoms[i].z - was.atoms[i].z) > STILL);
 
+/** How many hydrogens each of a part's atoms carries in a molecule: those bonded to it. */
+function hydrogensOn(m: Molecule3D, atoms: readonly number[]): number[] {
+  const at = new Map(atoms.map((a, k) => [a, k]));
+  const count = atoms.map(() => 0);
+  for (const b of m.bonds) {
+    if (at.has(b.a1) && m.atoms[b.a2]?.el === "H") count[at.get(b.a1)!]++;
+    else if (at.has(b.a2) && m.atoms[b.a1]?.el === "H") count[at.get(b.a2)!]++;
+  }
+  return count;
+}
+
+/** Why the hydrogens a part was given are not those it should have, by the atoms whose are not: none where they all are. */
+function mismatch(p: Protonation, have: readonly number[], want: readonly number[]): string | null {
+  const off = want.flatMap((w, k) => (have[k] !== w ? [p.labels[k]] : []));
+  return off.length ? `${off.join(", ")} would not have the hydrogens chosen for ${off.length === 1 ? "it" : "them"}: nothing was added.` : null;
+}
+
 /** How far from a part's own atoms, in ångströms, one about it is still told of as its hydrogens are placed: past the longest bond to one and as far as it is kept clear beyond. */
 const ABOUT = 5;
 
@@ -268,9 +286,10 @@ function atomsAbout(m: Molecule3D, all: readonly number[]): Molecule3D["atoms"] 
  * A part protonated as chosen, as one undo step: its bonds' orders and its
  * atoms' charges as the forms chosen draw them, and the hydrogens they
  * leave room for, each where its atom's element, shape and neighbours put
- * it (lib/chem/hydrogensByShape), clear of the atoms about the part. Throws,
- * changing nothing, where they cannot be drawn together or an atom would
- * have more bonds than it can.
+ * it (lib/chem/hydrogensByShape), clear of the atoms about the part; what
+ * is there is seen where it was. Throws, changing nothing, where they
+ * cannot be drawn together, the hydrogens placed are not those chosen, or
+ * an atom would have more bonds than it can.
  */
 export async function addHydrogensAsChosen(store: EditorStore, p: Protonation, chosen: Chosen): Promise<void> {
   if (p.why) throw new Error(p.why);
@@ -305,7 +324,11 @@ export async function addHydrogensAsChosen(store: EditorStore, p: Protonation, c
     }),
   };
   const next = withHydrogens(drawn, placed.map((h) => ({ ...h, on: all[h.on] })));
-  store.getState().changeMolecule3d("add hydrogens", p.id, () => ({ ...next, hydrogensAdded: [...(m.hydrogensAdded ?? []), { by: "chosen", atoms: p.atoms }] }));
+  const why = mismatch(p, hydrogensOn(next, p.atoms), r.hydrogens.slice(0, p.atoms.length));
+  if (why) throw new Error(why);
+  // (what is there seen where it was: drawn about the middle of its atoms, which the hydrogens move)
+  const stands = heldAt(m, next.atoms.slice(m.atoms.length), store.getState().turns3d[p.id]);
+  store.getState().changeMolecule3d("add hydrogens", p.id, () => ({ ...next, at: stands, hydrogensAdded: [...(m.hydrogensAdded ?? []), { by: "chosen", atoms: p.atoms }] }));
 }
 
 /**
@@ -360,8 +383,10 @@ export async function addHydrogensFromDictionary(store: EditorStore, p: Protonat
   const off = want.flatMap((w, k) => (!w.includes(have[k]) ? [labelOf(placedOn[k])] : []));
   if (off.length) throw new Error(`The CCD's hydrogens do not fit ${off.join(", ")} as ${off.length === 1 ? "its bonds are" : "their bonds are"} drawn: nothing was added.`);
   const n = m.atoms.length;
+  const at = heldAt(m, given, store.getState().turns3d[p.id]);
   store.getState().changeMolecule3d("add hydrogens", p.id, () => ({
     ...m,
+    at,
     atoms: [...m.atoms, ...given.map((h) => ({ el: "H", x: h.x, y: h.y, z: h.z }))],
     bonds: [...m.bonds, ...given.map((h, k) => ({ a1: h.on, a2: n + k, order: 1 }))],
     ...(m.drawnFrom ? { drawnFrom: [...m.drawnFrom, ...given.map(() => null)] } : {}),

@@ -632,6 +632,22 @@ export function magnifiedOf(m: Pick<Molecule3D, "magnified">): number {
   return k != null && Number.isFinite(k) && k > 0 ? k : 1;
 }
 
+/**
+ * Where on the page a molecule stands once `added` are among its atoms, so
+ * that the atoms it has are seen where they were: it is drawn, and turned,
+ * about the middle of its atoms, and more atoms move that middle.
+ */
+export function heldAt(m: Molecule3D, added: readonly { x: number; y: number; z: number }[], turn?: Turn3D): Molecule3D["at"] {
+  const middle = (atoms: readonly { x: number; y: number; z: number }[]) => {
+    const sum = new THREE.Vector3();
+    for (const { x, y, z } of atoms) sum.add(new THREE.Vector3(x, y, z));
+    return sum.divideScalar(atoms.length || 1);
+  };
+  const by = middle([...m.atoms, ...added]).sub(middle(m.atoms)).multiplyScalar(WORLD_PER_ANGSTROM * magnifiedOf(m));
+  if (turn) by.applyQuaternion(new THREE.Quaternion(...turn));
+  return { x: m.at.x + by.x, y: m.at.y + by.y, ...(m.at.z != null ? { z: m.at.z + by.z } : {}) };
+}
+
 /** How far a molecule reaches about its centre, in the look shown, as large as it is shown. */
 export function reachOf(m: Pick<Molecule3D, "magnified">, s: Solid, look: Look): number {
   return s.reach[look] * magnifiedOf(m);

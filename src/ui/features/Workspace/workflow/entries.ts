@@ -20,7 +20,7 @@ import { stereoKnown } from "./configurations";
 import { NUMBERING, OWN_NUMBERING } from "../../../../lib/steps/restraints";
 import { speciesOf } from "../../../../lib/io/writers";
 import { isSkeleton, ordersUnknown } from "../utils/completeness";
-import { chainResidues } from "../../../../lib/chem/chainHydrogens";
+import { chainResidues } from "../../../../lib/chem/residueBonds";
 import { groupLetter } from "../../../../lib/nodes/base";
 import { aboveText, numberText, resultsRenumbered } from "../../../../lib/calc/results";
 import type { Arrow, CompoundSource, DrawnRecord, Member, Model, Molecule3D, PictureItem, Plus, WorkflowSet } from "../store/types";

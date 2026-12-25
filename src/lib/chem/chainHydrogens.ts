@@ -23,6 +23,7 @@ import { currentName, hydrogenNames, RESIDUES, type ResidueKind } from "./chainR
 import { metal } from "./perception/elements";
 import { D_ORBITAL_VALENCE, octetValence } from "./perception/hydrogens";
 import { angleOf, lengthOf, opposite, pairOn, staggered, turned, type Point, type Shape } from "./placeHydrogens";
+import { apart, chainResidues, endOf, isCap, kindBonds, LINK_REACH } from "./residueBonds";
 
 /** A molecule with chains, as much of it as is read here. */
 export type ChainMolecule = {
@@ -102,7 +103,7 @@ export type ChainsSurvey = {
   onMetal: number[];
   /** Residues bonded to another beside their chain, but no disulfide, each with that other: an asparagine and its sugar. */
   linked: [number, number][];
-  /** Bonds the residues' kinds have and the molecule had not, its atoms further apart than its bonds were found by: given with the hydrogens. */
+  /** Bonds the residues' kinds have and the molecule had not - opened when its bonds were found by distance alone: given with the hydrogens. */
   bonds: [number, number][];
   /** Residues beside a gap in their chain, or at an end that is not the chain's - its last atom, or by the entry's own word whole residues, not there: nothing is put on the atom the next one is bonded to. */
   open: number[];
@@ -132,54 +133,8 @@ type Given = {
 /** How many bonds a residue's atom makes with its charge: by its octet (N+ 4, O- 1); a sulfur or a selenium two, a phosphate's phosphorus five, and its charge. */
 const bondsMade = (el: string, charge: number) => octetValence(el, charge) ?? (el === "P" ? 5 : D_ORBITAL_VALENCE[el]) + charge;
 
-/**
- * How far apart, in ångströms, two atoms of a residue may stand and still
- * be bonded as its kind has them: as far as atoms with one between them do
- * (propane's ends). Bonds found by distance end well short of it, and an
- * old entry's worst places do not.
- */
-const STRETCHED = 2.5;
-
 /** The hydroxyls that may hold a metal with their hydrogen or without: by residue, the atom, and the way it stands at first - a phenol loses its own to a metal, an alcohol keeps it. */
 const HYDROXYLS: Record<string, [string, string]> = { SER: ["OG", "oh"], THR: ["OG1", "oh"], TYR: ["OH", "o"] };
-
-/** Whether a residue's name is a cap's: a small group that closes a protein's chain (./chainResidues). */
-export const isCap = (name: string) => RESIDUES.get(name)?.type === "cap";
-
-/** The elements that carry hydrogens in what an entry holds: a residue of none of them - an ion's - has none to be without. */
-const CARRY = new Set(["C", "N", "O", "P", "S", "Se"]);
-
-/** The chains' residues, by place: those the entry's ATOM records give, any in a run of a chain (a selenomethionine's HETATM records), and the caps on its ends; no water, and no ion, which a dynamics program writes among the ATOM records. */
-export function chainResidues(m: Pick<ChainMolecule, "biopolymer" | "atoms">): number[] {
-  const bp = m.biopolymer;
-  const inChain = new Uint8Array(bp.residues.length);
-  for (const run of chainRuns(bp, m.atoms)) for (const r of run.residues) inChain[r] = 1;
-  const carries = new Uint8Array(bp.residues.length);
-  m.atoms.forEach((a, i) => {
-    if (CARRY.has(a.el)) carries[bp.residueOf[i]] = 1;
-  });
-  bp.residues.forEach((r, i) => {
-    inChain[i] = ((r.standard && carries[i]) || inChain[i]) && !isWater(r) ? 1 : 0;
-  });
-  for (const r of chainCaps(m, inChain)) inChain[r] = 1;
-  return bp.residues.flatMap((_, i) => (inChain[i] ? [i] : []));
-}
-
-/** The caps an entry's HETATM records give (./chainResidues): each as near a residue's nitrogen, or its carbonyl's carbon, of its own chain as a bond is. */
-function chainCaps(m: Pick<ChainMolecule, "biopolymer" | "atoms">, inChain: Uint8Array): number[] {
-  const bp = m.biopolymer;
-  const caps = bp.residues.flatMap((r, i) => (!inChain[i] && isCap(r.name) ? [i] : []));
-  if (!caps.length) return [];
-  const named = (n: string, of: (r: number) => boolean) => m.atoms.flatMap((_, i) => (bp.names[i] === n && of(bp.residueOf[i]) ? [i] : []));
-  const ends = { N: named("N", (r) => !!inChain[r]), C: named("C", (r) => !!inChain[r]) };
-  const isIts = new Set(caps);
-  const by = { N: named("N", (r) => isIts.has(r)), C: named("C", (r) => isIts.has(r)) };
-  return caps.filter((r) => {
-    // (an acetyl's C on a residue's N; an amide's N on a residue's C)
-    const [mine, theirs] = RESIDUES.get(bp.residues[r].name)!.links.after ? [by.C, ends.N] : [by.N, ends.C];
-    return mine.some((i) => bp.residueOf[i] === r && theirs.some((j) => bp.residues[bp.residueOf[j]].chain === bp.residues[r].chain && apart(m.atoms[i], m.atoms[j]) <= STRETCHED));
-  });
-}
 
 /** Each chain's residues of `chains` (`chainResidues`), in order, by the place they stand at in it, by its letter: where the entry finds two residues at one, by alternate locations, both are of that place - listed one after the other, or in turn, atom by atom. */
 export function chainPlaces(bp: Biopolymer, chains: readonly number[]): Map<string, number[][]> {
@@ -194,8 +149,6 @@ export function chainPlaces(bp: Biopolymer, chains: readonly number[]): Map<stri
   }
   return order;
 }
-
-const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 /** Each atom's neighbours, as a molecule's bonds have them - but water is no neighbour of another residue's, whatever the bonds say: a molecule opened when they were found by distance alone may have one so. And which bonds those are (`none`), by place. A hydrogen listed apart from its residue's other atoms (./biopolymer `hydrogensAlone`) is water's own, where it is bonded to it. */
 function neighbours(m: ChainMolecule): { near: number[][]; none: number[] } {
@@ -321,7 +274,7 @@ export function bareOf(m: ChainMolecule): Bare {
   });
   const isCut = (i: number) => {
     const r = bp.residueOf[i];
-    return has[r] && !lacking.has(r) && !loose[r] && !loosely.some((j) => bp.residueOf[j] !== r && m.atoms[j].el === ONWARD[m.atoms[i].el] && apart(m.atoms[i], m.atoms[j]) <= STRETCHED);
+    return has[r] && !lacking.has(r) && !loose[r] && !loosely.some((j) => bp.residueOf[j] !== r && m.atoms[j].el === ONWARD[m.atoms[i].el] && apart(m.atoms[i], m.atoms[j]) <= LINK_REACH);
   };
   const ends = new Set(open.filter(isCut).map((i) => bp.residueOf[i])).size;
   return { residues, ends, waters, others };
@@ -352,28 +305,13 @@ function work(m: ChainMolecule): Worked {
   const order = chainPlaces(bp, chains);
   const places = new Map<number, Place>();
   for (const steps of order.values()) steps.forEach((here, k) => here.forEach((r) => places.set(r, { before: steps[k - 1] ?? [], here, after: steps[k + 1] ?? [] })));
-  // (a residue's bonds, and one residue's to the next, are known by their kinds: one longer than bonds are found by is there all the same)
-  const byName = new Map(chains.map((r) => [r, new Map(members.get(r)!.map((i) => [currentName(bp.residues[r].name, bp.names[i]), i]))]));
-  const bond = (p: number | undefined, q: number | undefined) => {
-    if (p == null || q == null || near[p].includes(q) || apart(m.atoms[p], m.atoms[q]) > STRETCHED) return;
+  // (a residue's bonds, and one residue's to the next, are known by their kinds: one the molecule has not is there all the same)
+  for (const [p, q] of kindBonds(m)) {
+    if (near[p].includes(q)) continue;
     near[p].push(q);
     near[q].push(p);
     survey.bonds.push([p, q]);
-  };
-  /** The atoms by which a place is linked to the one before it, or after: one, or one of each residue found there. */
-  const linksAt = (place: readonly number[], where: "before" | "after") =>
-    place.flatMap((r) => {
-      const n = RESIDUES.get(bp.residues[r].name)?.links[where];
-      const i = n == null ? undefined : byName.get(r)!.get(n);
-      return i == null ? [] : [i];
-    });
-  for (const steps of order.values())
-    steps.forEach((here, k) => {
-      for (const r of here) for (const b of RESIDUES.get(bp.residues[r].name)?.bonds ?? []) bond(byName.get(r)!.get(b.a), byName.get(r)!.get(b.b));
-      const [from, to] = [linksAt(here, "after"), linksAt(steps[k + 1] ?? [], "before")];
-      // (a carbonyl and a nitrogen, a sugar's oxygen and a phosphorus: not one of each)
-      if (from.length && to.length && (m.atoms[from[0]].el === "C") === (m.atoms[to[0]].el === "N") && !from.some((p) => to.some((q) => near[p].includes(q)))) bond(from[0], to[0]);
-    });
+  }
 
   const given: Given[] = [];
   for (const r of chains) {
@@ -447,7 +385,7 @@ function given1(m: ChainMolecule, near: readonly number[][], r: number, kind: Re
   const [goesBefore, goesAfter] = [before.length > 0 || unseen === "before" || unseen === "both", after.length > 0 || unseen === "after" || unseen === "both"];
   const at = new Map<string, number>();
   const strange: string[] = [];
-  const end = kind.type === "protein" ? "OXT" : kind.type === "nucleic" ? "OP3" : null;
+  const end = endOf(kind);
   for (const i of atoms) {
     const n = currentName(name, bp.names[i]);
     const el = kind.atoms.get(n) ?? (n === end ? "O" : null);

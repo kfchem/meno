@@ -3926,6 +3926,10 @@ that draws a molecule in 3D as a formula). Pure logic in
     that of an atom that left (a peptide's carbon, its OXT gone). Where an atom of the
     component that does not leave is missing from the entry, it is not
     made whole: the card says which, and nothing is added.
+    Either way the atoms there were are seen where they were: a molecule
+    is drawn and turned about the middle of its atoms, which more atoms
+    move, and its place on the page makes up for it (`heldAt`,
+    `utils/molecule3d.ts`), as for a protein's chains.
   - **Checked before anything is written.** Each atom must then have the
     hydrogens its form gives it - its valence met by its bonds and its
     hydrogens, a donor's bond to a metal in place of a hydrogen or not
@@ -4081,14 +4085,14 @@ that draws a molecule in 3D as a formula). Pure logic in
     that residue. An entry so refused that the card can do no more for can
     be said to be whole by the chemist (*Complete without hydrogens*,
     below).
-  - **Bonds.** An entry gives no bonds for its standard residues, and they
-    are found from distances. Where two atoms of a residue that are bonded
-    stand too far apart to be found so - in an old entry - the bond is
-    known all the same, as is one residue's to the next, up to 2.5 Å; it is
-    given with the hydrogens. With them too go the bonds' orders and the
-    atoms' charges, so that the chains no longer say their orders are
-    unknown (`chainOrders` *chosen*); the dictionary, asked afterwards,
-    leaves a residue so given as it was chosen.
+  - **Bonds.** A residue's bonds, and its link to the next, are known by its
+    kind as the entry is opened, up to 3.0 and 2.5 Å (docs/FILE-IO.md, *A
+    PDB entry's bonds*). A molecule saved before they were, its bonds found from
+    distances alone, may lack one between two atoms too far apart to be
+    found so: it is given with the hydrogens. With them too go the bonds'
+    orders and the atoms' charges, so that the chains no longer say their
+    orders are unknown (`chainOrders` *chosen*); the dictionary, asked
+    afterwards, leaves a residue so given as it was chosen.
   - **Where a hydrogen stands** (`lib/chem/placeHydrogens.ts`). At the
     length between the nuclei, by its atom's element and shape: C-H 1.09 Å,
     on a flat carbon 1.08; N-H 1.01, on a flat nitrogen of a charged group

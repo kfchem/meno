@@ -729,10 +729,12 @@ function WorkspaceContent({
   useEffect(() => {
     adding.current = addingHydrogens;
   }, [addingHydrogens]);
+  // (one function always: the card listens for Escape by it, and one made anew as that key also lets go of what is chosen would miss it)
+  const shutProtonation = useCallback(() => setProtonating(null), []);
   const markProtonated = useCallback((atoms: number[] | null) => useProtonationMark.getState().mark(atoms && protonating ? { id: protonating.id, atoms } : null), [protonating]);
   // a PDB entry's chains' hydrogens, added as the chemist chooses, kind of residue by kind of residue - as one undo step
   const [askingChains, setAskingChains] = useState<ChainsAsked | null>(null);
-  // (one function always: the card listens for Escape by it, and one made anew as that key also lets go of what is selected would miss it)
+  // (one function always, as `shutProtonation`)
   const shutChains = useCallback(() => setAskingChains(null), []);
   const markChains = useCallback((atoms: number[] | null) => useProtonationMark.getState().mark(atoms && askingChains ? { id: askingChains.id, atoms } : null), [askingChains]);
   // a PDB entry's residues given their orders from the wwPDB's dictionary - as one undo step
@@ -2503,7 +2505,7 @@ function WorkspaceContent({
           <ProtonationCard
             key={`protonation-${protonatingTurn}`}
             protonation={protonating}
-            onCancel={() => setProtonating(null)}
+            onCancel={shutProtonation}
             onMark={markProtonated}
             onAdd={async (forms, charges) => {
               const chosen = { forms, charges };

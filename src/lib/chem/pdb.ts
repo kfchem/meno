@@ -72,6 +72,8 @@ export type PdbModel = {
 
 /** A residue, as a secondary structure record names one: its name, its chain, its sequence number and insertion code. */
 export type PdbResidue = { resName: string; chainID: string; seqNum: number; iCode: string };
+/** An atom, as a LINK record names one: its residue, its name, and its alternate location, blank for an atom in one place. */
+export type PdbLinkEnd = PdbResidue & { atom: string; altLoc: string };
 // (HELIX and SHEET as the format's Secondary Structure Section lays them out:
 // what lib/chem/biopolymer makes a molecule's chains' ribbons from)
 
@@ -119,6 +121,8 @@ export type PdbEntry = {
   models: PdbModel[];
   /** CONECT: the bonds it gives, each once, between atoms by serial number, the lower first. */
   conect: [number, number][];
+  /** LINK: the bonds between residues it lists, beside a chain's own - those within the entry's own atoms, and none to a symmetry copy of them. */
+  links: [PdbLinkEnd, PdbLinkEnd][];
   /** HELIX and SHEET: its helices, and its sheets' strands, as listed. */
   helices: PdbHelix[];
   strands: PdbStrand[];
@@ -308,6 +312,16 @@ const RECORDS: Record<string, Handler> = {
       r.bonds.add(from < to ? `${from} ${to}` : `${to} ${from}`);
     }
   },
+  // (its two atoms' names at 13 and 43, their symmetry operators at 60 and 67 - Connectivity Annotation Section)
+  LINK: (line, r) => {
+    const [a, b] = [13, 43].map((k): PdbLinkEnd | null => {
+      const its = residueAt(line, k + 5, k + 9, k + 10, k + 14);
+      const atom = text(line, k, k + 3);
+      return its && atom ? { ...its, atom, altLoc: text(line, k + 4, k + 4) } : null;
+    });
+    if (!a || !b) return void r.unreadable++;
+    if (text(line, 60, 65) === text(line, 67, 72)) r.links.push([a, b]);
+  },
   END: () => "end",
   // how an entry's sequence differs from its database's: of what it gives for that, the tags alone
   SEQADV: (line, r) => {
@@ -378,7 +392,7 @@ function residueAt(line: string, name: number, chain: number, seq: number, code:
 
 /** A PDB file's records, as far as Meno reads them; the rest counted. */
 export function readPdb(content: string): PdbEntry {
-  const r: Reading = { models: [], conect: [], helices: [], strands: [], tags: [], missing: [], sequences: {}, unread: {}, unreadable: 0, unreadableAtoms: [], model: null, titleParts: [], bonds: new Set(), at: 0 };
+  const r: Reading = { models: [], conect: [], links: [], helices: [], strands: [], tags: [], missing: [], sequences: {}, unread: {}, unreadable: 0, unreadableAtoms: [], model: null, titleParts: [], bonds: new Set(), at: 0 };
   for (const raw of content.split("\n")) {
     r.at++;
     const line = raw.replace(/\r$/, "");
@@ -398,6 +412,7 @@ export function readPdb(content: string): PdbEntry {
     // (a MODEL record with no atoms after it is no model)
     models: r.models.filter((m) => m.atoms.length),
     conect: [...r.bonds].map((k) => k.split(" ").map(Number) as [number, number]).sort((p, q) => p[0] - q[0] || p[1] - q[1]),
+    links: r.links,
     helices: r.helices,
     strands: r.strands,
     tags: r.tags,

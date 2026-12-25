@@ -6,13 +6,13 @@
  * and bond orders that go with them - as one undo step, no atom that is
  * there moved (lib/chem/chainHydrogens).
  */
-import * as THREE from "three";
-import { chainHydrogens, chainResidues, chainsHaveHydrogens, chainsSurvey, chainsTotal, FORMS, isCap, type ChainMolecule, type ChainsSurvey, type Chosen, type LeftResidue, type SiteKind } from "../../../../lib/chem/chainHydrogens";
+import { chainHydrogens, chainsHaveHydrogens, chainsSurvey, chainsTotal, FORMS, type ChainMolecule, type ChainsSurvey, type Chosen, type LeftResidue, type SiteKind } from "../../../../lib/chem/chainHydrogens";
+import { chainResidues, isCap } from "../../../../lib/chem/residueBonds";
 import type { BioResidue } from "../../../../lib/chem/biopolymer";
 import type { EditorStore } from "../store";
-import type { Molecule3D, Turn3D } from "../store/types";
+import type { Molecule3D } from "../store/types";
 import { isSkeleton, stillUnknown } from "../utils/completeness";
-import { magnifiedOf, WORLD_PER_ANGSTROM } from "../utils/molecule3d";
+import { heldAt } from "../utils/molecule3d";
 
 /** An entry's chains as its card was shown them: the molecule as it was then, and what is asked and said of it. */
 export type ChainsAsked = { id: number; of: ChainMolecule; survey: ChainsSurvey };
@@ -130,22 +130,6 @@ export function saidOfChains(p: ChainsAsked): SaidOfResidues[] {
 
 /** How many hydrogens would be put as chosen, and the charge of the residues given them; null until each is chosen. */
 export const totalOf = (p: ChainsAsked, chosen: Chosen) => chainsTotal(p.of, chosen);
-
-/**
- * Where on the page a molecule stands once `added` are among its atoms, so
- * that the atoms it has are seen where they were: it is drawn, and turned,
- * about the middle of its atoms, and more atoms move that middle.
- */
-function heldAt(m: Molecule3D, added: readonly { x: number; y: number; z: number }[], turn?: Turn3D): Molecule3D["at"] {
-  const middle = (atoms: readonly { x: number; y: number; z: number }[]) => {
-    const sum = new THREE.Vector3();
-    for (const { x, y, z } of atoms) sum.add(new THREE.Vector3(x, y, z));
-    return sum.divideScalar(atoms.length || 1);
-  };
-  const by = middle([...m.atoms, ...added]).sub(middle(m.atoms)).multiplyScalar(WORLD_PER_ANGSTROM * magnifiedOf(m));
-  if (turn) by.applyQuaternion(new THREE.Quaternion(...turn));
-  return { x: m.at.x + by.x, y: m.at.y + by.y, ...(m.at.z != null ? { z: m.at.z + by.z } : {}) };
-}
 
 const CHANGED = "The molecule changed while this was open: nothing was added. Ask for its hydrogens again.";
 

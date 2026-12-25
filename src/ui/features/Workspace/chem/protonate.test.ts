@@ -1,10 +1,13 @@
+import * as THREE from "three";
 import { describe, expect, it, vi } from "vitest";
 import { readComponent, type Component } from "../../../../lib/chem/ccd";
 import { protonated } from "../../../../lib/chem/protonation";
 import { byLengths } from "../../../../testing/byLengths";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { addMolecule3d, createWorkspaceDocument } from "../document";
-import type { Molecule3D } from "../store/types";
+import type { Molecule3D, Turn3D } from "../store/types";
+import { STYLE_3D } from "../../../../lib/chem/style3d";
+import { poseOf, seenOnPage, solidOf } from "../utils/molecule3d";
 import { isSkeleton } from "../utils/completeness";
 import { readCarried3D } from "../utils/copyPaste";
 import type { HydrogensAsked } from "./hydrogensOff";
@@ -15,13 +18,16 @@ import { addHydrogensAsChosen, addHydrogensFromDictionary, keptAsDictionary, pro
 let meanwhile: (() => void) | null = null;
 /** What was asked for the hydrogens' places, as it was asked. */
 const asked: HydrogensAsked[] = [];
+/** How many of the hydrogens placed do not come back, as a test has it. */
+let short = 0;
 vi.mock("./hydrogensOff", async (own) => {
   const { hydrogensPlaced } = await own<typeof import("./hydrogensOff")>();
   return {
-    hydrogensPlaced: (...ask: HydrogensAsked) => {
+    hydrogensPlaced: async (...ask: HydrogensAsked) => {
       asked.push(ask);
       meanwhile?.();
-      return hydrogensPlaced(...ask);
+      const placed = await hydrogensPlaced(...ask);
+      return placed.slice(0, placed.length - short);
     },
   };
 });
@@ -57,7 +63,38 @@ function editor(m: Omit<Molecule3D, "id">) {
   return { doc, store, molecule: () => store.getState().molecules3d[0] };
 }
 
+/** How far the farthest of the atoms a molecule had is seen from where it was, once `add` has given it hydrogens; the molecule turned, magnified and off the page's middle. */
+async function seenOff(m: Omit<Molecule3D, "id">, add: (store: ReturnType<typeof editor>["store"], p: NonNullable<ReturnType<typeof protonationOf>>) => Promise<void>, atom: number | null) {
+  const { store, molecule } = editor({ ...m, at: { x: 40, y: -7, z: 90 }, magnified: 2 });
+  store.getState().setTurn3d(molecule().id, new THREE.Quaternion().setFromEuler(new THREE.Euler(0.4, 1.1, -0.7)).toArray() as Turn3D);
+  const seen = () => seenOnPage(poseOf(molecule(), solidOf(molecule(), STYLE_3D), "primary", store.getState().turns3d[molecule().id])).map(({ x, y, z }) => ({ x, y, z }));
+  const before = seen();
+  await add(store, protonationOf(molecule(), atom)!);
+  const after = seen();
+  expect(after.length).toBeGreaterThan(before.length);
+  expect(molecule().at).not.toEqual({ x: 40, y: -7, z: 90 });
+  return Math.max(...before.map((a, i) => Math.hypot(a.x - after[i].x, a.y - after[i].y, a.z - after[i].z)));
+}
+
 describe("a molecule whose orders were estimated from distances, protonated as chosen", () => {
+  it("is given nothing where the hydrogens that come back are not those chosen, and the atom is named", async () => {
+    const { store, molecule } = editor(glycine);
+    const before = molecule();
+    const p = protonationOf(before, null)!;
+    short = 1;
+    try {
+      await expect(addHydrogensAsChosen(store, p, { forms: p.sites.map(() => 0), charges: new Map() })).rejects.toThrow(/^[NCO]\d would not have the hydrogens chosen for it: nothing was added\.$/);
+    } finally {
+      short = 0;
+    }
+    expect(molecule()).toBe(before);
+  });
+
+  it("has every atom that was there where it was seen", async () => {
+    const off = await seenOff(glycine, (store, p) => addHydrogensAsChosen(store, p, { forms: p.sites.map(() => 0), charges: new Map() }), null);
+    expect(off).toBeLessThan(1e-3);
+  });
+
   it("starts with no site chosen, and adds no hydrogen until each is", () => {
     const { molecule } = editor(glycine);
     const p = protonationOf(molecule(), null)!;
@@ -394,6 +431,11 @@ function entryOf(names: string[], charges: Record<string, number> = {}): Omit<Mo
 }
 
 describe("a PDB entry's ligand whose orders the CCD gave", () => {
+  it("has every atom that was there where it was seen, given the CCD's hydrogens", async () => {
+    looked = { components: new Map([["ZZG", ZZG]]), absent: [] };
+    expect(await seenOff(entryOf(["N", "CA", "C", "O", "OXT"]), addHydrogensFromDictionary, 0)).toBeLessThan(1e-3);
+  });
+
   it("starts as the CCD defines it, and is given the CCD's own hydrogens - by their names, where its shape puts them - as one undo step", async () => {
     const { doc, store, molecule } = editor(entryOf(["N", "CA", "C", "O", "OXT"]));
     looked = { components: new Map([["ZZG", ZZG]]), absent: [] };
