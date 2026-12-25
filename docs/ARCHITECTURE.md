@@ -175,7 +175,11 @@ src-tauri/
   src/logfile.rs          Meno's log, `<app data>/logs/meno.log` (see *Meno's log*)
   src/pinch.rs            Windows: the main window made with WebView2's pinch let through, before its page loads
                           (EDITOR-2D.md, *Touch and pinch*); elsewhere it is made from its config in setup
-  capabilities/           permission sets for the main window
+  src/present.rs          a talk's windows: the main one made to cover the audience's screen, and the presenter's
+                          view's on the other (PRESENTING.md, *The presenter's view*)
+  src/screens.rs          which screen is whose in a talk, and as they were swapped, kept in `talk-screens.json`
+  build.rs                one permission of all of Meno's commands, made from lib.rs's list, for the main window alone
+  capabilities/           permission sets for the main window, and for the presenter's view's (events alone)
   (no plugins)            Meno carries none: each is got online (kfchem/meno-plugins), and in
                           place is <local app data>/plugins/<id>/<version>/ (src/installed.rs,
                           PLUGINS.md *Where plugins are*): manifest.json, its worker, its lock
@@ -1969,7 +1973,8 @@ closing quits Meno once they have been asked to stop.
 | `net_set_offline`, `net_grant`, `net_revoke` | `lib/net/network.ts` | Offline mode; a purpose's leave to use the network, given or withdrawn. |
 | `net_note_blocked` | `lib/net/network.ts` | Records a connection the window was kept from making. |
 | `ccd_components` | `lib/net/components.ts` | Chemical components by id: those kept, and - asked to - the rest fetched from the wwPDB under the purpose `ccd` and kept, else listed as missing (`ccd.rs`). |
-| `present_window` | `ui/presenting.ts` | The window made to cover its screen for a talk, or back; whether that changed it (`present.rs`). |
+| `present_window` | `ui/presenting.ts` | The window made to cover its screen for a talk, or back; whether that changed it, how far down from the top a slide keeps clear of, and whether the presenter has a view on another screen (`present.rs`). |
+| `present_swap` | `ui/presenting.ts` | The talk's window and the presenter's view each put on the other's screen, and so again the next time these screens are there (`present.rs`, `screens.rs`). |
 | `opened_files` | `lib/openedFiles.ts` | The workspace files opened from outside Meno that the page has not taken yet, taken (`opened.rs`; `opened-files` as one comes). |
 | `update_state`, `update_check`, `update_restart_check`, `update_restart` | `lib/update.ts` | Where keeping Meno up to date is; a look (and download) through the proxy; whether a restart into the update downloaded may be asked for (not while jobs wait or run that installing would stop); that restart, once the window is left for good - Meno quits, the update installed as it does, and is started again. |
 | `window_seen` | `ui/features/Workspace/pageGl/windowSeen.ts` | Whether the main window can be seen now - not where its own state says it is minimised or hidden (`windowseen.rs`; `window:seen` as it changes): the page's running marks ask no frames while it cannot. |
@@ -1993,6 +1998,9 @@ to the main window: `enter`, `over`, `leave`, `drop` or `gone`, and where the
 drag is, in the page's coordinates); `ole-open` and `ole-close` (a structure's
 id), as Office opens one of Meno's structures or closes it; `ole-idle` (no
 payload), once Office has let go of the last of them in a Meno it started.
+Between the pages of a talk's two windows, not from the backend: `talk:told`
+(to the presenter's view) and `talk:asked` (from it), in the forms of
+`ui/presenter/talk.ts`.
 
 The tools that make the environments - uv, and pixi for those that need
 conda-forge - are not bundled (docs/WORKSPACE.md, stage 3d): `tools.rs`

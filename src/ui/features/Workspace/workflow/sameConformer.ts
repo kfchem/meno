@@ -185,6 +185,35 @@ export class Sameness {
   }
 
   /**
+   * Which atom of geometry `b` each of `a` is, the two laid over each other however far apart they lie, at the least over the ways
+   * tried that `stands` lets be - it is given each as found, and may take what hangs on one atom each to another of its kind; none,
+   * where it lets no way be.
+   */
+  over(a: readonly number[], b: readonly number[], stands: (to: number[]) => boolean): number[] | null {
+    const m = this.core.length;
+    const about = (xyz: readonly number[], atoms: readonly number[]) => {
+      const c = centreOf(xyz, this.n, atoms);
+      return { c, at: Float64Array.from(atoms.flatMap((i) => [xyz[3 * i] - c[0], xyz[3 * i + 1] - c[1], xyz[3 * i + 2] - c[2]])) };
+    };
+    const { c: ca, at: P } = about(a, this.core);
+    const tried = this.ways.map((w) => {
+      const to = w.map((k) => this.core[k]);
+      const { c: cb, at: Q } = about(b, to);
+      return { to, cb, ...bestTurn(P, Q) };
+    });
+    // (each way's own atoms are all of them: the larger what they have in common, the less they lie apart)
+    tried.sort((x, y) => y.lambda - x.lambda);
+    for (const t of tried) {
+      const laid = new Float64Array(3 * this.n);
+      for (let i = 0; i < this.n; i++) for (let d = 0; d < 3; d++) laid[3 * i + d] = t.cb[d] + [0, 1, 2].reduce((s, e) => s + t.turn[d][e] * (a[3 * i + e] - ca[e]), 0);
+      const to = Array.from({ length: this.n }, (_, i) => i);
+      for (let k = 0; k < m; k++) to[this.core[k]] = t.to[k];
+      if (this.hang(laid, b, to) && stands(to)) return to;
+    }
+    return null;
+  }
+
+  /**
    * Each atom that hangs on one of the core taken to the nearest free one of its kind on the atom that one is taken
    * to (`to`, filled in); false where those do not hang alike. (Greedy, not the best match: it can only find two
    * conformers apart that are the same, never make two different ones the same.)

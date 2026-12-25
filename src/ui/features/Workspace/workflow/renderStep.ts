@@ -7,12 +7,14 @@
  */
 import { addPicture, removePictures, type WorkspaceDocument } from "../document";
 import type { Carried3D, Molecule3D, PictureItem, Turn3D, WorkflowStep } from "../store/types";
-import { setMembers, type SetEntry } from "./entries";
-import { resultOf } from "./flow";
+import { byOf } from "./doers";
+import { setEntries, setMembers, type SetEntry } from "./entries";
+import { inputKey, inputOf, resultOf, type Flow } from "./flow";
 import { ONE_EXIT } from "./kinds";
 import { BETWEEN, LEAST_W, ROW_MOST, SET_PAD, SET_TOP } from "./look";
 import { addSet, holdMembers, markMade, resizeSet } from "./model";
 import { placeAgain, placeFor, roomMadeFor } from "./place";
+import { placesMark } from "./sameEntry";
 
 /**
  * An entry as a render takes it: its atoms and bonds at its own geometry -
@@ -29,6 +31,33 @@ export function entryCarried(e: SetEntry, source: Pick<Molecule3D, "look"> | und
     ...(source?.look ? { look: source.look } : {}),
     ...(turn ? { turn } : {}),
   };
+}
+
+/** The entries a Render step renders, a picture of each: the molecules in 3D that come in. */
+export function renderEntries(doc: Flow, step: number): SetEntry[] {
+  const input = inputOf(doc, step);
+  return !input || input.holds === "structures" ? [] : setEntries(input.molecules, input.holds);
+}
+
+/**
+ * `doc`, as a file opens, with each picture its Render steps made saying which entry it is of (`PictureItem.entry`), where its file does
+ * not - a file whose slides have no steps, or one saved before pictures said it - and what comes into its step is still what it was
+ * rendered of. Its name says which of them it is: `Render <step>.<place>.png`, as the step names it.
+ */
+export function picturesOfEntries(doc: WorkspaceDocument): WorkspaceDocument {
+  const marks = new Map<number, PictureItem["entry"]>();
+  for (const step of doc.steps ?? []) {
+    const set = step.kind === "render" ? resultOf(doc, step.id) : undefined;
+    const made = new Set(set ? setMembers(doc, set).pictures : []);
+    const bare = (doc.pictures ?? []).filter((p) => made.has(p.id) && !p.entry);
+    if (!bare.length || !step.ran || inputKey(doc, step, byOf(step)) !== step.ran.input) continue;
+    const entries = renderEntries(doc, step.id);
+    for (const p of bare) {
+      const entry = entries[Number(/^Render \d+\.(\d+)\.png$/.exec(p.name)?.[1]) - 1];
+      if (entry) marks.set(p.id, placesMark(entry));
+    }
+  }
+  return marks.size ? { ...doc, pictures: doc.pictures!.map((p) => (marks.has(p.id) ? { ...p, entry: marks.get(p.id)! } : p)) } : doc;
 }
 
 /** A picture a Render step made: the picture, and the size it takes on the page - as large as its molecules are drawn. */

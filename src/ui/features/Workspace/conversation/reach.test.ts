@@ -221,6 +221,20 @@ describe("a conversation in a frame still makes", () => {
     expect(outside()).toBe(was);
   });
 
+  it("a structure of a slide's step changed, that keeps its step while any of it is there, and the step gone with it", async () => {
+    const step = { id: 1, motion: "in" as const, things: [{ structure: 1 }], start: "click" as const, seconds: 0.5 };
+    const p = page(ethanolAt(10, 10), { slides: [{ id: 1, x: 12, y: 10, w: 32, h: 18, steps: [step] }], nextSlideId: 2 });
+    const named = () => p.doc.getState().slides![0].steps?.map((s) => s.things);
+    expect((await p.change({ command: "rewrite", id: "structure:1", smiles: "[CH3:1][CH2:2][O:3]C(C)=O" })).ok).toBe(true);
+    expect(named()).toEqual([[{ structure: 1 }]]);
+    // (the atom that named it gone: named by one of those left)
+    expect((await p.change({ command: "delete", ids: ["atom:1"] })).ok).toBe(true);
+    const [[now]] = named() as [[{ structure: number }]];
+    expect(p.doc.getState().model.atoms.some((a) => a.id === now.structure)).toBe(true);
+    expect((await p.change({ command: "delete", ids: p.doc.getState().model.atoms.map((a) => `atom:${a.id}`) })).ok).toBe(true);
+    expect(p.doc.getState().slides).toEqual([{ id: 1, x: 12, y: 10, w: 32, h: 18 }]);
+  });
+
   it("a bond's order set where its structure's words lie outside the frame: they do not move", async () => {
     const p = page(ethanolAt(10, 10), wordsOutside(3));
     expect((await p.change({ command: "set", id: "bond:4", order: "double" })).ok).toBe(true);
@@ -327,6 +341,15 @@ describe("reachedPast", () => {
     const lying = (x: number) => ({ ...d, relations: [{ id: 5, kind: "orbital" as const, ends: [], at: { x, y: 10 }, shape: { form: "p" as const, way: 90 } }] });
     for (const [was, now] of [[lying(200), lying(201)], [lying(200), { ...d, relations: [] }]]) expect(reachedPast(was, now, FRAMED)).toBe(true);
     for (const [was, now] of [[lying(20), lying(21)], [lying(20), { ...d, relations: [] }]]) expect(reachedPast(was, now, FRAMED)).toBe(false);
+  });
+
+  it("is not past it for the steps of a slide that go with a thing in the frame taken away; past it, for the slide itself", () => {
+    const step = { id: 1, motion: "in" as const, things: [{ structure: 1 }], start: "click" as const, seconds: 0.5 };
+    const slide = { id: 1, x: 10, y: 10, w: 32, h: 18 };
+    const d = { ...base(), slides: [{ ...slide, steps: [step] }] };
+    expect(reachedPast(d, { ...d, slides: [slide] }, FRAMED)).toBe(false);
+    expect(reachedPast(d, { ...d, slides: [{ ...slide, w: 24, steps: [step] }] }, FRAMED)).toBe(true);
+    expect(reachedPast(d, { ...d, slides: [] }, FRAMED)).toBe(true);
   });
 
   it("is never past the whole page", () => {

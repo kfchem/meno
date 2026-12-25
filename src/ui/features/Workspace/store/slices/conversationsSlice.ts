@@ -130,7 +130,7 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
         }));
     },
     /** A conversation read in the column, over what it showed. */
-    readConversation: (id: number) => set({ conversationShown: id, textsOpen: true, pdfShown: null, setTableShown: null }),
+    readConversation: (id: number) => set({ conversationShown: id, textsOpen: true, pdfShown: null, setTableShown: null, stepListShown: false }),
     stopReadingConversation: () =>
       set((prev: EditorState) => {
         const nothing = prev.pdfShown == null && prev.setTableShown == null && !prev.texts.some((t) => t.id === prev.textShown && t.reading !== false) && !prev.textsLost.some((t) => t.id === prev.textShown);

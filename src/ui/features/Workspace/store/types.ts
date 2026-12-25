@@ -479,11 +479,19 @@ export type PictureItem = {
   turn?: number;
   /** Where it was cut out of a PDF, if it was (docs/PDF.md, *Taking things out*). */
   from?: PictureFrom;
+  /** A Render step's: the entry it is of, as its run knew it (workflow/sameEntry), so that the slides' steps on it are on the picture of the same entry when it is rendered again. */
+  entry?: EntryMark;
   /** A film on a transparent background (docs/RENDER.md): where its alpha lies in each frame of its video (lib/picture/matte). */
   matte?: Matte;
   /** A film on a transparent background: its film with transparency, by its SHA-256 - a QuickTime file, its alpha kept - held and kept beside it. */
   forSlides?: string;
 };
+
+/**
+ * What tells one entry of a step from another (workflow/sameEntry), each a short key: where its atoms are; what it was made from, and
+ * is; what it is, by its name and which stereoisomer - and, while the page is open, which frame of which of its molecules (`from`).
+ */
+export type EntryMark = { at: string; from?: string; made?: string; is?: string };
 
 /** Where a picture was cut out of a PDF: the PDF, by its SHA-256, the page, and the box, in points from the page's top left. */
 export type PictureFrom = { sha256: string; page: number; box: [number, number, number, number] };
@@ -495,12 +503,49 @@ export type PictureFrom = { sha256: string; page: number; box: [number, number, 
  * what is shown. The slides' order is the talk's. `around`: while it is
  * shown, the page about it is seen too, not veiled.
  *
+ * `steps`: what fades in or out on it, or goes over into something else, in
+ * order, as the talk is clicked on (docs/PRESENTING.md, *Steps*); `change`:
+ * how the talk comes to it. None of either, what lies in it is all there.
+ *
+ * `notes`: what whoever gives the talk wants to read while it is shown (docs/PRESENTING.md, *Notes*): theirs alone, never on the
+ * page or on the slide.
+ *
  * With a `paper`, it is a print frame (docs/PRESENTING.md, *Print frames*):
  * a frame as large as that paper at its true size - 1 pt on the page is 1 pt
  * on paper - its width and height always the paper's in the page's units;
  * never in the talk, numbered or shown in it.
  */
-export type Slide = { id: number; x: number; y: number; w: number; h: number; around?: true; paper?: Paper };
+export type Slide = { id: number; x: number; y: number; w: number; h: number; around?: true; paper?: Paper; steps?: readonly SlideStep[]; change?: SlideChange; notes?: string };
+
+/** What a slide's step can name besides a structure (presenting/slideSteps): any of these, by its kind and its id. A `relation` is an arrow between atoms, or an electron-pushing arrow. */
+export type ThingKind = "molecule" | "picture" | "pdf" | "text" | "arrow" | "plus" | "caption" | "shape" | "ink" | "cycle" | "relation";
+/** A thing a slide's step shows, takes away or turns into another, named as references name things (lib/chem/reference): a structure by one of its atoms, any other by its kind and id. */
+export type Thing = { structure: number } | { thing: ThingKind; id: number };
+/** The same as a file or a copy has it: a structure by its atom, any other by its place in its list, from 0 - only atoms keep their ids as a file is opened or a copy pasted. */
+export type ThingAt = { structure: number } | { thing: ThingKind; at: number };
+/** What a step does: its things fade in, or out, or the one it names goes over into another. */
+export type StepMotion = "in" | "out" | "morph";
+/** What a step waits for: a click, or the step before it - beside it, or after it; or, of a slide's first, nothing but the slide coming into view. */
+export type StepStart = "click" | "with" | "after" | "come";
+/**
+ * One thing that happens on a slide while it is shown (docs/PRESENTING.md, *Steps*): what fades in or out together, or - a morph,
+ * of one thing alone - goes over into another (`into`); what it waits for; and how long it takes, in seconds.
+ */
+export type StepOf<T> = { motion: StepMotion; things: readonly T[]; into?: T; start: StepStart; seconds: number };
+/** A slide's step, by an id of its own among all the slides' steps: the page's own, not saved. */
+export type SlideStep = StepOf<Thing> & { id: number };
+/**
+ * How a talk comes to a slide from the one before it, where that is not the view's move as ever: a fade, and how long it takes, in
+ * seconds; and the things of an earlier slide that go over into things of this one as it does.
+ */
+export type ChangeOf<T> = { fade?: number; pairs?: readonly PairOf<T>[] };
+/** Two things, the one of which goes over into the other. */
+export type PairOf<T> = { from: T; into: T };
+export type SlideChange = ChangeOf<Thing>;
+/** A slide as a file or a copy has it: its steps' things by their places. */
+export type SlideCarried = SlideNaming<ThingAt>;
+/** A slide whose steps name their things as `T` does. */
+export type SlideNaming<T> = Omit<Slide, "steps" | "change"> & { steps?: readonly StepOf<T>[]; change?: ChangeOf<T> };
 
 /** The papers a print frame can be: ISO A4, or US Letter. */
 export type PaperSize = "a4" | "letter";
@@ -546,8 +591,11 @@ export type InkLook = Pick<Ink, "pen" | "width" | "color">;
 /** Writing with a mouse or a trackpad, its card open: what writes - a pen, a marker or the eraser - in what colour and width. */
 export type InkMode = { tool: InkPen | "eraser"; color: string | null; width: 0 | 1 | 2 };
 
-/** A talk being given from the slides: the slide shown, by its place in the talk's order (presenting/printFrames `talkOf`: print frames not among them). */
-export type Presenting = { at: number };
+/**
+ * A talk being given from the slides: the slide shown, by its place in the talk's order (presenting/printFrames `talkOf`: print
+ * frames not among them); and how many clicks of its steps are done on each slide, by its id, that is not as it comes (presenting/talk).
+ */
+export type Presenting = { at: number; done?: Readonly<Record<number, number>> };
 
 /** A box drawn on a PDF's page, to be taken out as a picture: the PDF, the page, and the box, in points from its top left. */
 export type PdfBox = { id: number; page: number; box: [number, number, number, number] };
@@ -1386,8 +1434,14 @@ export type Drawn = Model & {
   pdfs?: PdfItem[];
   /** Texts' sheets carried: each text whole, where its sheet lies. */
   sheets?: WorkspaceText[];
-  /** Slides carried, in their order (docs/PRESENTING.md). */
-  slides?: Slide[];
+  /** Slides carried, in their order (docs/PRESENTING.md), their steps' things by their places among those carried. */
+  slides?: SlideCarried[];
+  /**
+   * Where their steps show things that are not carried: what this one taking of them is known by, the page they are of
+   * (`EditorState.pageKey`), and of each such slide how many of its steps do. The slides cut by it, and pasted there again, have their
+   * steps on those too; pasted where they are not, the steps left without are said (store/slices/modelSlice `pasteModel`).
+   */
+  apart?: { taken: string; page: string; slides: { slide: number; steps: number }[] };
   /** Shapes carried, from the back (docs/PRESENTING.md, *Shapes*). */
   shapes?: Shape[];
   /** Writing by hand carried, each piece whole (docs/PRESENTING.md, *Handwriting*). */
@@ -1410,6 +1464,9 @@ export type Drawn = Model & {
   /** Of what is exported, the names of the PDFs on the page, by SHA-256: written with the compounds that came from them (utils/compoundItems). Never kept or pasted. */
   pdfNames?: Record<string, string>;
 };
+
+/** What a copy took of the page: the part, the molecules in 3D that went with it, and the page as it was then (utils/partTaken `partTaken`). */
+export type CopyTaken = { part: Drawn; ids3d: readonly number[]; page: Pick<EditorState, "fullModel" | "molecules3d"> };
 
 export type EditorState = {
   /** The drawing as it is shown: of each stack of drawings, the record it shows, and the rest (utils/stacks `shownModel`). What the canvas draws and works on. */
@@ -2028,6 +2085,35 @@ export type EditorState = {
   /** A slide put at `to` in the talk's order (from 0, among the slides in it), the others moving up or down one. */
   orderSlide: (id: number, to: number) => void;
   removeSlide: (id: number) => void;
+  /** The steps of the talk's slides (presenting/slideSteps), listed in the column over what it showed: whether it shows them - and the slide most nearly in view meanwhile, which the list holds open. The view's. */
+  stepListShown: boolean;
+  slideSeen: number | null;
+  setSlideSeen: (id: number | null) => void;
+  /** The column showing the steps' list, or back to what it showed before - shut, where that was nothing. */
+  showStepList: (shown: boolean) => void;
+  /** A step added for what is selected, on each slide it lies on (presenting/stepThings `stepTargets`, `view` what is seen of the page), as one step to undo; whether there was any. */
+  addStepsForSelection: (motion: StepMotion, view: ShowBox | null) => boolean;
+  /** A step's start, length or motion changed; put at `to` among its slide's, from 0; taken away. */
+  changeSlideStep: (id: number, patch: Partial<Pick<SlideStep, "start" | "seconds" | "motion">>) => void;
+  orderSlideStep: (id: number, to: number) => void;
+  removeSlideStep: (id: number) => void;
+  /** How the talk comes to a slide from the one before it: null, by the view's move. */
+  changeToSlide: (id: number, change: SlideChange | null) => void;
+  /** A slide's notes as they are typed: a run of typing is one step to undo. None, where there are no words. */
+  noteSlide: (id: number, notes: string) => void;
+  /** What a step names, or a pair, selected on the page: it alone; of one out of sight in its stack, what the stack shows. */
+  selectThings: (things: readonly Thing[]) => void;
+  /** What is selected made to become something else in the talk (presenting/pairs `morphOffered`): two things, or several each with its own kind, paired, as one step to undo; a single one, waiting for the one it becomes (`morphFrom`, the view's), which the next press on the page says. */
+  morphSelected: (view: ShowBox | null) => void;
+  morphFrom: Thing | null;
+  /** The structure waiting paired with `into`, where the two can be; and let go of, with nothing done. */
+  morphInto: (into: Thing, view: ShowBox | null) => void;
+  dropMorph: () => void;
+  /** A step's two things the other way round; and a pair of the talk's coming to a slide taken away, by its place among them. */
+  swapMorph: (step: number) => void;
+  removeSlidePair: (slide: number, at: number) => void;
+  /** A copy of a slide, with what its steps leave on it, put beside it and next in the talk, each structure on it becoming its copy (presenting/pairs), as one step to undo; its id. */
+  duplicateSlide: (id: number) => number | null;
   /** What is on a slide selected, the slide with it: all of it whose middle lies in it, as a box selects. */
   selectOnSlide: (id: number) => void;
   /** The shapes on the page, from the back (docs/PRESENTING.md, *Shapes*); which are selected, which is under the pointer, and one being drawn - the view's. */
@@ -2140,13 +2226,19 @@ export type EditorState = {
   talkInk: { look: InkLook; stroke: InkStroke }[];
   writeTalkStroke: (look: InkLook, stroke: InkStroke) => void;
   eraseTalkStrokes: (indices: readonly number[]) => void;
-  /** A talk being given from the slides, or none; begun at a slide, gone on to another, ended. */
+  /** A talk being given from the slides, or none; begun at a slide, gone on and back by its steps, to a slide as it comes, ended. */
   presenting: Presenting | null;
+  /** The page this is, in this window: told from every other, and another once a file is opened in its place. Never saved. */
+  pageKey: string;
   /** What a move or a resize under way lines up with, shown as guides (presenting/guides) - the view's. */
   guides: GuideMarks | null;
   setGuides: (guides: GuideMarks | null) => void;
   present: (from: number) => void;
   presentAt: (at: number) => void;
+  presentOn: () => void;
+  presentBack: () => void;
+  /** The slide shown has come: what comes by itself after it does. */
+  presentCome: () => void;
   endPresenting: () => void;
   setHoveredCaption: (id: number | null) => void;
   /** Words on the page selected, each as one thing (a long press on them): deleted, copied and moved with the rest of the selection. */
@@ -2982,8 +3074,8 @@ export type EditorState = {
   removePlus: (id: number) => void;
   /** What a cut takes, gone as one undo step: atoms, bonds, arrows and pluses. */
   /** What a cut took, gone: the drawn part, and the molecules in 3D by id, in one step. */
-  /** `part` deleted, as a cut deletes what it copied; how many sets among it that hold their molecules themselves were left, which a copy does not carry. */
-  deleteDrawn: (part: Drawn, molecules3d?: number[]) => number;
+  /** `part` deleted, as a cut deletes what it copied; how many sets among it that hold their molecules themselves were left, which a copy does not carry. (`copied`: all that was copied, where a cut deletes less of it, and the page it was copied from.) */
+  deleteDrawn: (part: Drawn, molecules3d?: number[], copied?: CopyTaken) => number;
   /** An abbreviation drawn out as the atoms it stands for, as one undo step. */
   expandAbbreviation: (id: number) => void;
   /** A group of atoms shown as one atom labelled `label`, holding them, as one undo step. */

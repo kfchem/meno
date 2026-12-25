@@ -451,7 +451,9 @@ Taken while stage 1 was built, on 2026-10-03:
     (Ctrl/Cmd+Shift+S) and *Open…* (Ctrl/Cmd+O), each with its keys - Save
     and Save As… shown but not to be chosen where the tab in front is no
     workspace (the maintainer: they had been on the menu on empty space,
-    among the page's own; `layouts/SaveButton`).
+    among the page's own; `layouts/SaveButton`). Where the workspace has
+    slides, *Slides as PDF…* stands above *Open…* (docs/PRESENTING.md,
+    *Slides as a PDF*).
   - Save and Save As write `.meno`, and nothing else (since 2026-10-06,
     #151; before, with 3D molecules on the canvas, Save offered a
     workspace or an SD file). Other kinds are written by *Export…*, on
@@ -535,7 +537,8 @@ Taken on 2026-10-07:
     and is as wide as its left edge is dragged;
   - since 2026-10-09 it lies over the canvas's right side, the view
     moving with it and what was seen whole kept whole, and the PDFs read
-    there are named among its texts (docs/PDF.md, step 2).
+    there are named among its texts (docs/PDF.md, step 2); the steps of the
+    talk's slides are listed there too (docs/PRESENTING.md, *Steps*).
   - **it fills the workspace** (the maintainer, 2026-10-17): *Fill the
     workspace*, the column's button beside *Hide texts*, or Ctrl/Cmd+Shift+F,
     has the PDF or text it shows cover the whole canvas, easing out to it as
@@ -3173,20 +3176,19 @@ same way.
   symmetric core lies, the one that lies best, with what is outside it
   nearest what is outside the other's, then the one that moves its atoms
   least, so a ring turns the least it can.
-- **Going over** (`StackSwap2D`, 0.42 s, eased). Where the record let go of
-  and the next share a core, each atom of it goes from where it stood to
-  where it stands in the next, the drawing turned as one the shorter way
-  round and what that leaves of each atom's way taken in a straight line;
-  what either has outside the core rides with it, turned as one with it.
-  The next comes in over the first half while the one let go of stays, and
-  that one fades over the second, so what the two share stays solid all the
-  way, and what differs grows in or fades where it rides. Records sharing
-  too little - or past 300 atoms, or 120 for a core - cross where they
-  stand, never growing or shrinking. Steps through a stack faster than one
-  can follow fade alone. Each record is drawn on a layer of its own in the
-  drawing's style, and the drawing draws the next once it is there. The
-  record shown is kept ready on that layer, out of sight, so its labels are
-  set when it goes.
+- **Going over** (`StackSwap2D`, 0.42 s, eased). Where the record let go of and
+  the next share a core, the one is drawn becoming the other, as a talk draws
+  it (`utils/becoming`; docs/PRESENTING.md, *One thing becoming another*): what
+  the two share is one drawing all the way, each atom of it going from where it
+  stood to where it stands in the next, turned as one the shorter way round;
+  what only the first has goes first, and what only the next has comes last, so
+  no moment shows an atom with more bonds than it has in either. Records
+  sharing too little - or, where what they share does not lie in one place in
+  both, past 300 atoms, or 120 for a core - cross where they stand, never
+  growing or shrinking. Steps through a stack faster than one can follow fade
+  alone. Each record is drawn on a layer of its own in the drawing's style, and
+  the drawing draws the next once it is there. The record shown is kept ready
+  on that layer, out of sight, so its labels are set when it goes.
 - **A grid.** *Lay out as a grid* on a record's menu lays the records out
   round their middle, in rows about as many as its columns, each cell as
   wide as the widest record and as tall as the tallest, two bonds' room
@@ -3302,7 +3304,8 @@ that draws a molecule in 3D as a formula). Pure logic in
   figure*). None where there is nothing to say. Every
   picture made of it (SVG, PNG, EMF) says them over it in words, centred
   over its highest atom, moved up or sideways only as far as it must to
-  stand clear of a measurement's value (*Measurements*, above).
+  stand clear of a measurement's value (*Measurements*, above) - but not
+  the slides' PDF (docs/PRESENTING.md, *Slides as a PDF*).
 - **A drawing of a molecule in 3D** (*Draw as formula*) is read by Meno
   itself (`lib/chem/drawingFrom3d`, `chem/make3d` `formulaOf`) and laid
   out as a SMILES of the same compound is, by the same call, so the two

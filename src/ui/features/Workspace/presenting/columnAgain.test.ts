@@ -33,6 +33,19 @@ describe("the column as a talk ends", () => {
     expect(state().pdfFlight).toBeNull();
   });
 
+  it("opens again on the list of the slides' steps, over the text it was opened from", () => {
+    const state = editor();
+    state().showStepList(true);
+    const was = { open: state().textsOpen, pdf: state().pdfShown, text: state().textShown, steps: state().stepListShown, cover: 352 };
+    state().closeTexts();
+    expect(state().textsOpen).toBe(false);
+    const again = columnAgain(state(), was);
+    expect(again).toEqual({ steps: true });
+    openColumnAgain(state(), again!);
+    expect([state().textsOpen, state().stepListShown]).toEqual([true, true]);
+    expect(columnAgain(state(), { ...was, open: false })).toBeNull();
+  });
+
   it("stays shut where it was shut, or where what it showed is gone", () => {
     const state = editor();
     expect(columnAgain(state(), { open: false, pdf: null, text: null, cover: 0 })).toBeNull();

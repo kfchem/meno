@@ -20,6 +20,7 @@ import { isFree, orbitalsOf, type Relation } from "../../../../lib/chem/relation
 import { flattenedCurve, strokeTriangles } from "../../../../lib/chem/shapes";
 import { ALPHA, COLORS } from "../../../theme/colors";
 import { DURATION, TAU, easeOut, follow } from "../../../theme/motion";
+import { RelationGroup } from "../presenting/AwayGroup";
 import { useEditor, useEditorStore } from "../store";
 import { selectionMoves } from "../store/slices/selectionSlice";
 import { selectionMoving } from "../utils/dragSelection";
@@ -153,7 +154,8 @@ function Lobes({ orbitals, draft }: { orbitals: readonly Relation[]; draft: Orbi
   const store = useEditorStore();
   const { atoms, bonds, layout, opts, growing, held: unlettered, faded } = useDrawnLayout();
   const { camera, gl, invalidate } = useThree();
-  const modelBonds = useEditor((s) => s.model.bonds);
+  const model = useEditor((s) => s.model);
+  const modelBonds = model.bonds;
   const held = useEditor((s) => s.panHold.active);
   const hovered = useEditor((s) => s.hoveredPush);
   const chosen = useEditor((s) => s.selPushes);
@@ -328,37 +330,38 @@ function Lobes({ orbitals, draft }: { orbitals: readonly Relation[]; draft: Orbi
         const l = levels.current.get(d.orbital.id) ?? { lit: 0, chosen: 0, said: 0 };
         const { k, strength } = levelOf(d.orbital);
         return (
-          <LobesOf
-            key={d.orbital.id}
-            d={d}
-            z={Z + i * Z_STEP}
-            ink={ink}
-            width={opts.lineWidthPx * k}
-            thin={thin}
-            phase={shownBy.current.get(d.orbital.id)?.phase ?? 1}
-            there={(shownBy.current.get(d.orbital.id)?.there ?? 1) * strength}
-            light={Math.max(LIT * Math.max(l.lit, l.said), CHOSEN * l.chosen) * strength}
-            level={l.lit}
-            handle={handle}
-            onOver={(e) => {
-              const s = store.getState();
-              // (one in hand from Quick Add goes over the rest, and lights none)
-              if (s.orbitalDraft) return;
-              const over = s.hovered.atomId != null || s.hovered.bondId != null;
-              // (of lobes one over another, the one on top)
-              if (!over) e.stopPropagation();
-              if (over ? s.hoveredPush === d.orbital.id : s.hoveredPush !== d.orbital.id) s.setHoveredPush(over ? null : d.orbital.id);
-            }}
-            onOut={() => {
-              if (store.getState().hoveredPush === d.orbital.id) store.getState().setHoveredPush(null);
-            }}
-            onPress={(e, grip) => press(d, e, grip)}
-            onGrip={() => {
-              const s = store.getState();
-              s.clearHovered();
-              if (s.hoveredPush !== d.orbital.id) s.setHoveredPush(d.orbital.id);
-            }}
-          />
+          <RelationGroup key={d.orbital.id} r={d.orbital} model={model}>
+            <LobesOf
+              d={d}
+              z={Z + i * Z_STEP}
+              ink={ink}
+              width={opts.lineWidthPx * k}
+              thin={thin}
+              phase={shownBy.current.get(d.orbital.id)?.phase ?? 1}
+              there={(shownBy.current.get(d.orbital.id)?.there ?? 1) * strength}
+              light={Math.max(LIT * Math.max(l.lit, l.said), CHOSEN * l.chosen) * strength}
+              level={l.lit}
+              handle={handle}
+              onOver={(e) => {
+                const s = store.getState();
+                // (one in hand from Quick Add goes over the rest, and lights none)
+                if (s.orbitalDraft) return;
+                const over = s.hovered.atomId != null || s.hovered.bondId != null;
+                // (of lobes one over another, the one on top)
+                if (!over) e.stopPropagation();
+                if (over ? s.hoveredPush === d.orbital.id : s.hoveredPush !== d.orbital.id) s.setHoveredPush(over ? null : d.orbital.id);
+              }}
+              onOut={() => {
+                if (store.getState().hoveredPush === d.orbital.id) store.getState().setHoveredPush(null);
+              }}
+              onPress={(e, grip) => press(d, e, grip)}
+              onGrip={() => {
+                const s = store.getState();
+                s.clearHovered();
+                if (s.hoveredPush !== d.orbital.id) s.setHoveredPush(d.orbital.id);
+              }}
+            />
+          </RelationGroup>
         );
       })}
     </group>
@@ -502,8 +505,8 @@ function Inked({ d, made, ink, width, thin, phase, there = 1 }: { d: OrbitalDraw
   );
 }
 
-/** Orbitals as they stood, nothing to press: what a conversation took away, shown faint till it is kept (./ConversationGone2D). */
-export function LobesStill({ drawn, ink, width }: { drawn: readonly OrbitalDrawn[]; ink: string; width: number }) {
+/** Orbitals as they stood, as strong as `there`, nothing to press: what a conversation took away, shown faint till it is kept (./ConversationGone2D); those on a structure that becomes another (./RelationsOnWay). */
+export function LobesStill({ drawn, ink, width, there }: { drawn: readonly OrbitalDrawn[]; ink: string; width: number; there?: number }) {
   const thin = useMemo(() => new ThinStrokes(), []);
   const { camera } = useThree();
   const dpr = useThree((s) => s.viewport.dpr);
@@ -512,15 +515,15 @@ export function LobesStill({ drawn, ink, width }: { drawn: readonly OrbitalDrawn
     <>
       {drawn.map((d, i) => (
         <group key={d.orbital.id} position={[0, 0, Z + i * Z_STEP]}>
-          <Still d={d} ink={ink} width={width} thin={thin} />
+          <Still d={d} ink={ink} width={width} thin={thin} there={there} />
         </group>
       ))}
     </>
   );
 }
 
-function Still({ d, ink, width, thin }: { d: OrbitalDrawn; ink: string; width: number; thin: ThinStrokes }) {
-  return <Inked d={d} made={useLobes(d, width)} ink={ink} width={width} thin={thin} phase={d.orbital.shape?.swapped ? 0 : 1} />;
+function Still({ d, ink, width, thin, there }: { d: OrbitalDrawn; ink: string; width: number; thin: ThinStrokes; there?: number }) {
+  return <Inked d={d} made={useLobes(d, width)} ink={ink} width={width} thin={thin} phase={d.orbital.shape?.swapped ? 0 : 1} there={there} />;
 }
 
 /** A lobe's line: as wide as a bond's, and one thinner than a device pixel a device pixel wide and as much fainter (components/drawnInk). */

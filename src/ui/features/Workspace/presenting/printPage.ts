@@ -27,10 +27,10 @@ import { freeOrbitals } from "../../../../lib/chem/relation";
 const REACH = 2 * NOMINAL_BOND_LENGTH;
 
 /** A frame's box on the page. */
-const boxOfFrame = (f: Pick<Slide, "x" | "y" | "w" | "h">): Box => ({ x0: f.x - f.w / 2, x1: f.x + f.w / 2, y0: f.y - f.h / 2, y1: f.y + f.h / 2 });
+export const boxOfFrame = (f: Pick<Slide, "x" | "y" | "w" | "h">): Box => ({ x0: f.x - f.w / 2, x1: f.x + f.w / 2, y0: f.y - f.h / 2, y1: f.y + f.h / 2 });
 
 /** Whether two boxes share more than an edge. */
-const meet = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+export const meet = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 
 /** What lies in a print frame: the drawing's part - copied as a copy takes it, its molecules in 3D as they are shown - and the pictures and PDFs, from the back. */
 export type FrameContents = { part: Drawn | null; pictures: PictureItem[]; pdfs: PdfItem[] };
@@ -139,10 +139,11 @@ export function inPlace(svg: string): string {
  * the frame's - so that what is `point` units of the page is 1 pt on it -
  * holding the images laid under the drawing (`under`, from the back) and the
  * drawing over them (`drawing`, its SVG as `inPlace` puts it). The frame's
- * edge and name are no part of it: an empty frame is an empty page.
+ * edge and name are no part of it: an empty frame is an empty page. (`size`:
+ * a slide's, which has no paper.)
  */
-export function paperSvg(f: Pick<Slide, "x" | "y" | "w" | "h" | "paper">, under: readonly Laid[], drawing: string | null): string {
-  const [w, h] = f.paper ? paperPt(f.paper) : [f.w, f.h];
+export function paperSvg(f: Pick<Slide, "x" | "y" | "w" | "h" | "paper">, under: readonly Laid[], drawing: string | null, size?: readonly [number, number]): string {
+  const [w, h] = size ?? (f.paper ? paperPt(f.paper) : [f.w, f.h]);
   const b = boxOfFrame(f);
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" class="meno-paper" width="${num(w)}pt" height="${num(h)}pt" viewBox="${num(b.x0)} ${num(-b.y1)} ${num(f.w)} ${num(f.h)}" preserveAspectRatio="xMidYMid meet" overflow="hidden">` +
@@ -176,8 +177,18 @@ export type PageDeps = {
   hold: (bytes: Uint8Array, media: string) => string;
 };
 
-/** The print document of a frame, and what was left out of it: the PDFs whose authors do not allow printing, by name. */
-export type PrintPage = { svg: string; refused: string[] };
+/** The print document of a frame, and what was left out of it: the PDFs whose authors do not allow printing, by name; and the pictures whose image could not be had ("a picture", "2 films"). */
+export type PrintPage = { svg: string; refused: string[]; missing: string[] };
+
+/** One thing's name, and that of more of them. */
+export type Name = readonly [one: string, more: string];
+
+/** Things left out, by name, each name once: "a table", "2 tables". */
+export function named(names: readonly Name[]): string[] {
+  const all = new Map<string, { more: string; n: number }>();
+  for (const [one, more] of names) all.set(one, { more, n: (all.get(one)?.n ?? 0) + 1 });
+  return [...all].map(([one, { more, n }]) => (n > 1 ? `${n} ${more}` : one));
+}
 
 /** The resolution molecules in 3D are drawn at for the printer, in dots an inch (lib/pdf/print `PRINT_DPI`). */
 export const PAPER_DPI = 300;
@@ -186,11 +197,12 @@ export const PAPER_DPI = 300;
  * The print document of the frame `f` (`paperSvg`) from what lies in it
  * (`frameContents`): the pages of PDFs drawn as their authors allow - one
  * that may not be printed left out, and said - the pictures as they show,
- * and the drawing over them.
+ * and the drawing over them, its molecules in 3D at `dpi`.
  */
-export async function printPage(contents: FrameContents, f: Pick<Slide, "x" | "y" | "w" | "h" | "paper">, deps: PageDeps): Promise<PrintPage> {
+export async function printPage(contents: FrameContents, f: Pick<Slide, "x" | "y" | "w" | "h" | "paper">, deps: PageDeps, size?: readonly [number, number], dpi = PAPER_DPI): Promise<PrintPage> {
   const under: Laid[] = [];
   const refused: string[] = [];
+  const missing: Name[] = [];
   for (const p of contents.pdfs) {
     const allowed = await deps.allowed(p.sha256);
     if (allowed === "no") {
@@ -204,8 +216,9 @@ export async function printPage(contents: FrameContents, f: Pick<Slide, "x" | "y
   }
   for (const p of contents.pictures) {
     const had = await deps.picture(p);
-    if (had) under.push({ href: deps.hold(had.bytes, had.media), x: p.x, y: p.y, w: p.w, h: p.h, turn: p.turn });
+    if (!had) missing.push(p.media === "video/mp4" ? ["a film", "films"] : ["a picture", "pictures"]);
+    else under.push({ href: deps.hold(had.bytes, had.media), x: p.x, y: p.y, w: p.w, h: p.h, turn: p.turn });
   }
-  const drawing = contents.part ? await deps.drawing(contents.part, PAPER_DPI) : null;
-  return { svg: paperSvg(f, under, drawing), refused };
+  const drawing = contents.part ? await deps.drawing(contents.part, dpi) : null;
+  return { svg: paperSvg(f, under, drawing, size), refused, missing: named(missing) };
 }

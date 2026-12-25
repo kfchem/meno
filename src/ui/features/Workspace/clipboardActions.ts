@@ -149,9 +149,8 @@ export function useClipboardActions(
   //  last one came onto the clipboard)
   const begun = useRef(0);
   const last = useRef<Promise<boolean>>(Promise.resolve(false));
-  const copyNow = useCallback(async (only?: number) => {
+  const copyNow = useCallback(async (only?: number, taken = part(only)) => {
     if (busy()) return false;
-    const taken = part(only);
     // (nothing selected and no structure under the pointer: said, rather than the clipboard left as it was without a word)
     if (!taken) {
       onError(nothingTaken(store.getState(), false));
@@ -216,10 +215,10 @@ export function useClipboardActions(
   }, [part, busy, onError, store]);
   // (what is selected now, put on the clipboard once its pictures are drawn: a paste meanwhile waits for it)
   const copy = useCallback(
-    (only?: number) =>
+    (only?: number, taken?: ReturnType<typeof part>) =>
       copying(() => {
         const before = begun.current;
-        const made = copyNow(only);
+        const made = copyNow(only, taken);
         if (begun.current !== before) last.current = made;
         return made;
       }),
@@ -239,7 +238,8 @@ export function useClipboardActions(
     const { landings } = cuts.current;
     const done = landings.length;
     cuts.current.waiting++;
-    const copied = await copy(only);
+    // (what is cut is what the clipboard has, one taking of it: a slide cut alone knows its own copy by it - utils/partTaken `apart`)
+    const copied = await copy(only, taken);
     if (!--cuts.current.waiting) cuts.current.landings = [];
     if (!copied) return;
     // what was copied is what goes: the selection, or the structure, and
@@ -259,7 +259,7 @@ export function useClipboardActions(
       return;
     }
     const { part: goes, ids3d, stay } = cutLands(taken, was, before, { landings: landings.slice(done), inHand });
-    const left = goes ? before.deleteDrawn(goes, ids3d) : 0;
+    const left = goes ? before.deleteDrawn(goes, ids3d, { ...taken, page: was }) : 0;
     const now = store.getState();
     landings.push([before, now]);
     // (what a cut leaves where it was, said where it is on the page still: a set that holds its molecules itself, on no page, and a

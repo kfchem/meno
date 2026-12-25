@@ -52,6 +52,7 @@ import { make3dPut, MADE3D_EXAMPLE, MAKING_3D, ONE_EXAMPLE, plan3d, type Made3DP
 import { FIGURE_EXAMPLE, figureWorking, makeFigure, planFigure, REGION_EXAMPLE, type FigurePlan } from "./figure";
 import { COMPOUNDS_EXAMPLE, makeCompounds, planCompounds, readAwhile, type CompoundsPlan } from "./compounds";
 import { makeProcedure, planProcedure, PROCEDURE_EXAMPLE, type ProcedurePlan } from "./procedure";
+import { withStepsGone } from "./changesSaid";
 import { SAID, SELECTOR } from "./said";
 import { inScope, SEEN_KINDS, seenId, type Scope, type Selected } from "./scope";
 import { search, searchAsked } from "./search";
@@ -808,5 +809,8 @@ export function changeTool(d: () => WorkspaceDocument, calls: PageCalls, scope: 
   const c: Context = { page: d, scope: () => scope, conversation: 0, calls };
   const planned = e.plan(c, args);
   if (planned instanceof Promise) throw new Error("A plan that waits is made through a turn");
-  return planned.ok ? e.make(c, planned.plan) : planned;
+  if (!planned.ok) return planned;
+  const before = d();
+  const made = e.make(c, planned.plan);
+  return made.ok ? { ...made, value: withStepsGone(before, d(), made.value) } : made;
 }

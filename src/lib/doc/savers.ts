@@ -41,6 +41,25 @@ export function saverAsOf(id: string): (() => Promise<boolean>) | undefined {
 }
 
 /**
+ * What writes the slides of each tab's talk to a PDF, by the tab's id: set as `setSaver` is, asked for as the save icon's menu
+ * opens - none, where the tab holds no slides then.
+ */
+const slidesPdfs = new Map<string, () => (() => void) | undefined>();
+
+/** Sets what writes tab `id`'s slides to a PDF; the function returned takes it away again. */
+export function setSlidesPdf(id: string, make: () => (() => void) | undefined): () => void {
+  slidesPdfs.set(id, make);
+  return () => {
+    if (slidesPdfs.get(id) === make) slidesPdfs.delete(id);
+  };
+}
+
+/** What writes tab `id`'s slides to a PDF, where it holds any now. */
+export function slidesPdfOf(id: string): (() => void) | undefined {
+  return slidesPdfs.get(id)?.();
+}
+
+/**
  * Where each tab's workspace is saved, by the tab's id (its `savedPath`):
  * set by the tab's view as `setSaver` is, so that a workspace file opened
  * again - pasted, dropped, double-clicked, picked in Open - brings forward

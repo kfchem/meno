@@ -44,6 +44,7 @@ import { useMarkdownType } from "../../TextEditor/markdownType";
 import { pictureKey, sheetDrawing } from "../utils/sheetPicture";
 import { pictureMaterial, useSheetPicture, useViewStill } from "./sheetPictures";
 import plexMono from "../../../../assets/fonts/IBMPlexMono-Regular.ttf?url";
+import { ThingGroup } from "../presenting/AwayGroup";
 
 /** Over the PDFs, under the pictures and the drawing; each put there later a step over the one before. */
 const Z = -0.35;
@@ -82,7 +83,9 @@ export default function TextSheets2D() {
   return (
     <group>
       {sheets.map((t, i) => (
-        <Sheet key={t.id} t={t} z={Z + i * Z_STEP} selected={selTexts.has(t.id)} hovered={hovered === t.id} nameFont={nameFont ?? undefined} nameFamily={opts.fontFamily ?? "Arial"} nameSize={opts.fontPx} toWorld={toWorld} />
+        <ThingGroup key={t.id} thing={`text:${t.id}`}>
+          <Sheet t={t} z={Z + i * Z_STEP} selected={selTexts.has(t.id)} hovered={hovered === t.id} nameFont={nameFont ?? undefined} nameFamily={opts.fontFamily ?? "Arial"} nameSize={opts.fontPx} toWorld={toWorld} />
+        </ThingGroup>
       ))}
     </group>
   );
@@ -110,7 +113,7 @@ function Sheet({
   const store = useEditorStore();
   const { invalidate, gl } = useThree();
   // (being edited: shown in the column, open, its words typed there)
-  const editing = useEditor((st) => st.textsOpen && st.textShown === t.id) && t.reading !== false;
+  const editing = useEditor((st) => st.textsOpen && !st.stepListShown && st.textShown === t.id) && t.reading !== false;
   // (the view's zoom as the drawing takes it up: drawn again as it changes - drawnLayoutContext `useDrawnZoom`)
   const zoom = useDrawnZoom();
   // (kept by its text - a Markdown text's laid out again once its type has come)

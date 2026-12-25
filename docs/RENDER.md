@@ -275,7 +275,9 @@ maintainer to change later:
   again, the set's pictures are replaced by the new ones - with what it
   did - as **one step to undo**; a run that makes none leaves them as they
   were and says why. An earlier run kept on the card keeps its pictures
-  with what it did, and *Show* brings them back.
+  with what it did, and *Show* brings them back. Each picture keeps which
+  entry it is of, so that a slide's step on one is on the same molecule's
+  once it is rendered again (PRESENTING.md, *Steps*).
 - Its jobs are a step's: they wait their turn with the others, and a
   workspace opened again picks them up (the size each picture takes on
   the page kept with its job).

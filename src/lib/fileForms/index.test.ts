@@ -281,6 +281,21 @@ describe("the converter of a mapped arrow to one with its own map", () => {
   });
 });
 
+describe("a page and a copy saved before a slide could have steps", () => {
+  const slides = [{ id: 1, x: 0, y: 0, w: 32, h: 18 }, { id: 2, x: 40, y: 0, w: 21, h: 29.7, paper: { size: "A4" } }];
+  const saved = { atoms: [{ id: 1, el: "O", x: 0, y: 0 }], bonds: [], slides };
+
+  it("are read as they are, and the page opens with its slides as they were: each shows all of itself, come to by a move", () => {
+    for (const kind of [WORKSPACE, RECORD] as const) {
+      const given = { ...saved, format: kind, version: currentForm(kind) };
+      const before = structuredClone(given);
+      expect(converted(given, kind)).toEqual(before);
+    }
+    const page = readWorkspace(JSON.stringify({ ...saved, pictures: [], format: WORKSPACE, version: currentForm(WORKSPACE) }));
+    expect(page?.drawn.slides?.map((s) => [s.w, s.h, s.steps, s.change])).toEqual([[32, 18, undefined, undefined], [21, 29.7, undefined, undefined]]);
+  });
+});
+
 describe("a copy of the second form, its map numbers shown", () => {
   it("reads with each map number shown as a plain number", () => {
     const saved = { ...SN2_MAPPED_4, format: RECORD, version: 2 };

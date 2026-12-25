@@ -160,7 +160,7 @@ const fileUrl = (bytes: ArrayBuffer) => URL.createObjectURL(new Blob([bytes], { 
  * tens of thousands. The reader logs every table it passes over, a line
  * each; that is kept out of the console.
  */
-async function readFont(bytes: ArrayBuffer) {
+export async function readFont(bytes: ArrayBuffer) {
   const { parse } = await import("opentype.js/dist/opentype.mjs");
   const log = console.log;
   console.log = () => {};

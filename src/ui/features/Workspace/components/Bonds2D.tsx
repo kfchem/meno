@@ -4,6 +4,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { useDrawnLayout } from "./drawnLayoutContext";
 import { colorInstances, wholeInstances, whiteInstances, widenedMaterial } from "./instances";
+import { awayStrengths, useInkAway } from "./inkAway";
 import { inkOnceWhileFaint, partStrengths, strengthInstances } from "./structureStrength";
 import { lineWidening } from "../utils/largeZoom";
 import { drawnInk, inkOnce } from "./drawnInk";
@@ -88,6 +89,12 @@ export function Bonds2D() {
     // and nothing else would draw it again until the view moved)
     invalidate();
   }, [layout, countCap, tmpM, tmpQ, opts.bondColor, invalidate, atoms, growing, held]);
+
+  // (none of a structure not there in a talk)
+  useInkAway((ink) => {
+    const m = inst.current;
+    if (m) strengthInstances(m, awayStrengths(partStrengths(layout, "lines", layout.lines.length, atoms, growing, held), ink?.owners.lines ?? [], ink));
+  });
 
   return (
     <instancedMesh

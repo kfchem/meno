@@ -302,6 +302,7 @@ export function createInteractionSlice(set: SetState, get: GetState) {
         hoveredShape: null,
         shapeDraft: null,
         orbitalDraft: null,
+        morphFrom: null,
         hoveredInk: null,
         inkDraft: null,
         arrowDraft: null,

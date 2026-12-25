@@ -39,6 +39,9 @@ const NOUNS = {
   saidCut: ["end past 500 characters of a note of what a text said of a molecule", "ends past 500 characters of notes of what texts said of molecules"],
   picture: ["picture", "pictures"],
   slide: ["slide", "slides"],
+  slideStep: ["step of a slide", "steps of slides"],
+  // (of a step that is on others too, and stays with them)
+  slideStepThing: ["thing a slide's step was on", "things slides' steps were on"],
   cycle: ["catalytic cycle", "catalytic cycles"],
   arrowMap: ["reaction arrow's atom map", "reaction arrows' atom maps"],
   copiedMap: ["copied reaction's atom map", "copied reactions' atom maps"],
@@ -91,14 +94,20 @@ export function noting<T>(read: () => T): { value: T; left: LeftOut } {
   }
 }
 
-/** Of a list a file holds, each item that reads (`read`), in order - each that does not left out as `kind`; none where it is no list. */
-export function readEach<T>(list: unknown, read: (v: unknown) => T | null | undefined, kind: LeftOutKind): T[] {
+/**
+ * Of a list a file holds, each item that reads (`read`), in order - each that does not left out as `kind`; none where it is no list.
+ * `at` is given each one's place in the file's list, for what the file names by it.
+ */
+export function readEach<T>(list: unknown, read: (v: unknown) => T | null | undefined, kind: LeftOutKind, at?: number[]): T[] {
   if (!Array.isArray(list)) return [];
   const out: T[] = [];
-  for (const v of list) {
+  for (const [i, v] of list.entries()) {
     const r = read(v);
     if (r == null) leftOut(kind);
-    else out.push(r);
+    else {
+      out.push(r);
+      at?.push(i);
+    }
   }
   return out;
 }

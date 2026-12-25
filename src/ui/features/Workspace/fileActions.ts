@@ -80,6 +80,9 @@ import { mapNumbersWritten } from "./utils/mapNumbersWritten";
 import { COMPOUND_ITEMS, compoundItems, compoundTitle } from "./utils/compoundItems";
 import { rowCheck } from "./utils/rowCheck";
 
+/** Where to write a file, asked, and whether one is there already, for what else writes one (presenting/useSlidesPdf): the shell is reached here (docs/ARCHITECTURE.md, *Meno in a browser page*). */
+export { exists, saveDialog };
+
 /** A file's name without its folder. */
 export function fileNameOf(path: string): string {
   return path.split(/[\\/]/).pop() ?? "";

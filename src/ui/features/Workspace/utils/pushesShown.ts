@@ -7,8 +7,8 @@ import { inPlace } from "./selection";
 
 type Pt = { x: number; y: number };
 
-/** An arrow on the atoms as it is drawn: by id, its curve. */
-export type PushShown = { id: number; shape: Pick<PushShape, "start" | "c1" | "c2" | "end"> };
+/** An arrow on the atoms as it is drawn: by id, its curve - with the dots at its tail, for what draws it again (presenting/TalkMorphs). */
+export type PushShown = { id: number; shape: Pick<PushShape, "start" | "c1" | "c2" | "end"> & Partial<Pick<PushShape, "dots">> };
 
 /** How many pieces a curve is looked along in for the top of its bend. */
 const PIECES = 32;

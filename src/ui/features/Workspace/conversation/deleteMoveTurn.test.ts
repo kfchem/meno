@@ -10,12 +10,13 @@ import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Bond, Model } from "../store/types";
 import { cardBlocks } from "../pageGl/conversationCard";
-import { changesCounted } from "./changesSaid";
+import { changesCounted, withStepsGone } from "./changesSaid";
 import { setConnectionMaker } from "./connections";
 import { OUTSIDE_TOO } from "./reach";
 import { refusalSaid } from "./said";
 import { scriptedModel } from "./scripted";
 import { callTool } from "./tools";
+import { changeTool } from "./table";
 import { scopeOf } from "./turn";
 
 const AT = { x: 10, y: 10 };
@@ -215,6 +216,41 @@ describe("a conversation deletes", () => {
     expect(now.of).not.toEqual({ atom: 3 });
     expect(answer.retied).toEqual([{ id: "caption:1", words: "1", of: `atom:${(now.of as { atom: number }).atom}` }]);
     expect(answer.removed).toBeUndefined();
+  });
+
+  it("says what went of the slides' steps with it: a step whose only thing it was, and one that shows less - and nothing where none did", async () => {
+    // (ethanol, and an arrow beside it: one step on each, and one on both)
+    const structure = { structure: 1 } as const;
+    const arrow = { thing: "arrow" as const, id: 1 };
+    const steps = [[structure], [arrow], [structure, arrow]].map((things, i) => ({ id: i + 1, motion: "in" as const, things, start: "click" as const, seconds: 0.5 }));
+    const talk = () => page(ethanol(), { arrows: [{ id: 1, x: 40, y: 10, angle: 0, length: 6 }], nextArrowId: 2, slides: [{ id: 1, x: 40, y: 15, w: 160, h: 90, steps }], nextSlideId: 2 });
+    const p = talk();
+    const before = p.doc.getState().slides;
+    await p.turn({ command: "delete", ids: ["arrow:1"] });
+    expect(p.answers()[0]).toEqual({ ok: true, answer: { deleted: ["arrow:1"], slideSteps: "1 step of the talk's slides went with what it showed; 1 step of the talk's slides shows less than before" } });
+    expect(p.talking().changes).toBe("Changed a slide's step and removed an arrow and a slide's step, as one undo step.");
+    expect(p.doc.getState().slides![0].steps!.map((s) => s.things)).toEqual([[structure], [structure]]);
+    p.store.getState().keepConversationChanges(p.id);
+    p.doc.undo();
+    expect(p.doc.getState().slides).toEqual(before);
+    // (called at once, not in a turn: the same is said)
+    expect(changeTool(() => p.doc.getState(), p.store.getState(), scopeOf(p.doc.getState().conversations![0]), "change", { command: "delete", ids: ["arrow:1"] })).toMatchObject({ ok: true, value: { slideSteps: "1 step of the talk's slides went with what it showed; 1 step of the talk's slides shows less than before" } });
+    // (an atom of the structure alone: each step is on what is left of it, and nothing is said)
+    const q = talk();
+    await q.turn({ command: "delete", ids: ["atom:1"] });
+    expect(q.answers()[0]).toMatchObject({ ok: true, answer: { deleted: ["atom:1"] } });
+    expect((q.answers()[0].answer as Record<string, unknown>).slideSteps).toBeUndefined();
+    expect(q.doc.getState().slides![0].steps!.map((s) => s.things.length)).toEqual([1, 1, 2]);
+  });
+
+  it("says nothing went of a step on two structures that become one: it shows both still", () => {
+    const step = (things: { structure: number }[]) => ({ slides: [{ id: 1, x: 40, y: 15, w: 160, h: 90, steps: [{ id: 1, motion: "in" as const, things, start: "click" as const, seconds: 0.5 }] }] });
+    const two = { atoms: [...ethanol().atoms, { id: 21, el: "C", ...at(0, -8), r: 0.3 }], bonds: ethanol().bonds };
+    const blank = createWorkspaceDocument().getState();
+    const was = { ...blank, model: two, ...step([{ structure: 1 }, { structure: 21 }]) };
+    const joined = { ...blank, model: { ...two, bonds: [...two.bonds, { id: 30, a: 1, b: 21, order: 1 as const }] }, ...step([{ structure: 1 }]) };
+    expect(withStepsGone(was, joined, { added: ["bond:30"] })).toEqual({ added: ["bond:30"] });
+    expect(withStepsGone(was, { ...joined, model: ethanol() }, {})).toEqual({ slideSteps: "1 step of the talk's slides shows less than before" });
   });
 
   it("refuses in plain words what it does not delete, naming nothing on the card - the page untouched", async () => {

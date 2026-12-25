@@ -34,7 +34,7 @@ async function filmFrame(p: PictureItem): Promise<Uint8Array | null> {
 }
 
 /** What the print document is made with in the app: the page as it is, and each address it holds kept in `held`. */
-function pageDeps(st: EditorState, style: DrawingStyle, held: string[]): PageDeps {
+export function pageDeps(st: EditorState, style: DrawingStyle, held: string[]): PageDeps {
   return {
     drawing: (part, dpi) => seenDrawingSvg(part, st, style, true, dpi),
     allowed: learnPrinting,

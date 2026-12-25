@@ -36,7 +36,7 @@ import { useNamesBeingWritten } from "./lib/doc/beingWritten";
 import { editFromMenu, editMenuState, fieldStep, tellEditMenu, watchEditMenu, watchFocus } from "./lib/doc/editMenu";
 import { takeSteps } from "./lib/doc/takeSteps";
 import { chosenFromMenu } from "./ui/features/Workspace/components/pressHeld";
-import { openEachOnce, saverAsOf, saverOf, setTabsListed } from "./lib/doc/savers";
+import { openEachOnce, saverAsOf, saverOf, setTabsListed, slidesPdfOf } from "./lib/doc/savers";
 import { useFilesAsked } from "./ui/layouts/commands";
 import { isBlankDocument, type WorkspaceDocument } from "./ui/features/Workspace/document";
 import { workspaceProblem } from "./ui/features/Workspace/utils/workspace";
@@ -839,7 +839,7 @@ export default function App() {
     },
     // (the workspace in front, as Ctrl/Cmd+S saves it)
     ...(state.activeId && state.tabsById[state.activeId]?.content.kind === "workspace"
-      ? { save: () => void saverOf(state.activeId!)?.(), saveAs: () => void saverAsOf(state.activeId!)?.() }
+      ? { save: () => void saverOf(state.activeId!)?.(), saveAs: () => void saverAsOf(state.activeId!)?.(), slidesPdf: () => slidesPdfOf(state.activeId!) }
       : {}),
     openByKind: async (kind: TabKind, opts?: { label?: string }) => {
       // There is one Settings tab: asking again brings it to the front. (Opened, it is the user's first action, where nothing came before it: lib/firstAction.)
