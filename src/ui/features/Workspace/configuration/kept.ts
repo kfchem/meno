@@ -7,6 +7,7 @@
  * say (`keptAsDrawn`): identity and R and S (chem/identityOf), Clean-up's layout (chem/engineLayout `layoutJob`), and 3D and the
  * files (chem/drawing `forFlatReaders`). Pure: no DOM, no store.
  */
+import { fragmentsOf } from "../../../../lib/chem/fragments";
 import { lowestOthers, saidOf, type Said } from "../../../../lib/chem/perception/stereo/compare";
 import type { DrawnStereo } from "../../../../lib/chem/perception/stereo/from2d";
 import { readStereo } from "../../../../lib/layout/drawn";
@@ -120,6 +121,19 @@ export function keepsAny(part: Model): boolean {
 }
 
 /**
+ * The atoms of the structures of `part` that keep a configuration, by id: each structure - the atoms its bonds join - keeps what it states
+ * or, not changed since its drawing was opened, nothing, whatever stands beside it.
+ */
+export function atomsKeeping(part: Model): ReadonlySet<number> {
+  const keeps = new Set([...part.atoms.flatMap((a) => (a.config != null ? [a.id] : [])), ...part.bonds.flatMap((b) => (b.config != null ? [b.a] : []))]);
+  if (!keeps.size) return keeps;
+  const at = new Map(part.atoms.map((a, i) => [a.id, i]));
+  const joined = part.bonds.map((b) => ({ a1: at.get(b.a) ?? -1, a2: at.get(b.b) ?? -1 }));
+  const structures = fragmentsOf(part.atoms.length, joined).map((f) => f.map((i) => part.atoms[i].id));
+  return new Set(structures.filter((ids) => ids.some((id) => keeps.has(id))).flat());
+}
+
+/**
  * The two refs a unit is kept with, `p`'s first and then `q`'s, its two ends: each matched to the end it is bonded to in `part`, never by
  * its place in the pair - the pair was listed from the end of the lower id then, whichever way round its bond is listed, and renumbered
  * the other end may have the lower. As they are listed where the bonds do not tell.
@@ -131,7 +145,8 @@ function refsFrom(part: Model, [r, s]: readonly [number, number], p: number, q: 
 
 /**
  * What `part` keeps, read as a reading is (`Reading`): its centres, double bonds and axes as kept, its unread atoms with their why - the
- * H's and plain H's as `now` has them, the same atoms.
+ * H's and plain H's as `now`, what its marks say, has them, the same atoms. A structure of it that keeps none, beside one that does, is
+ * read as `now` has it whole (`atomsKeeping`): what one structure keeps says nothing of another.
  */
 export function keptReading(part: Model, now: Said): Reading {
   const centres: Said["centres"] = new Map();
@@ -171,6 +186,11 @@ export function keptReading(part: Model, now: Said): Reading {
       doubles.set(keyOf(p, q), { refs: refsFrom(part, k.set.refs, p, q), cis: k.set.cis });
     }
   }
+  const keeping = atomsKeeping(part);
+  const byMarks = (key: string) => !keeping.has(Number(key.split(",")[0]));
+  for (const [c, t] of now.centres) if (!keeping.has(c)) centres.set(c, t);
+  for (const [key, d] of now.doubles) if (byMarks(key)) doubles.set(key, d);
+  for (const [key, sense] of now.axes) if (byMarks(key)) axes.set(key, sense);
   return { said: { centres, doubles, axes, hydrogens: now.hydrogens, plain: now.plain }, unread, open };
 }
 
@@ -255,14 +275,16 @@ export function keptBondMoved(k: KeptBond, to: ReadonlyMap<number, number>): Kep
 }
 
 /**
- * `drawn`, `was` with labels of it drawn out as the atoms `group`, those keeping what their own marks say wherever `was` keeps any: a
- * label's atom keeps none of its group's, and a reader of what is kept would take each of its centres and double bonds as not stated.
+ * `drawn`, a drawing with labels of it drawn out as the atoms `group`, those keeping what their own marks say wherever the structure they
+ * are in keeps any: a label's atom keeps none of its group's, and a reader of what is kept would take each of its centres and double bonds
+ * as not stated. In a structure that keeps none they keep none either: the rest of it is still to be read from its marks.
  */
-export function groupsKept(drawn: Model, was: Model, group: ReadonlySet<number>): Model {
-  if (!group.size || !keepsAny(was)) return drawn;
+export function groupsKept(drawn: Model, group: ReadonlySet<number>): Model {
+  if (!group.size || !keepsAny(drawn)) return drawn;
+  const keeping = atomsKeeping(drawn);
   const { atoms, bonds } = drawingOf(drawn);
   const said = saidOf(atoms, bonds, drawn.atoms.map((a) => a.id), () => false, readStereo(atoms, bonds));
-  return withKept(drawn, group, keptFrom(drawn, { said, unread: new Map(), open: new Set() }));
+  return withKept(drawn, new Set([...group].filter((id) => keeping.has(id))), keptFrom(drawn, { said, unread: new Map(), open: new Set() }));
 }
 
 /**

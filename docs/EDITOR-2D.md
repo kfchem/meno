@@ -4039,9 +4039,12 @@ All hover-based, as above.
   back only where it is whole and of the drawing's own atoms, and goes
   with a drawing pasted, on its new ids. **Identity, and R and S with it,
   take what is kept** (part 15, phase 3; chem/identityOf
-  `identityInputOf`, configuration/kept `keptAsDrawn`): a drawing that
+  `identityInputOf`, configuration/kept `keptAsDrawn`): a structure that
   keeps its configuration is read from it, and one that keeps none - from
-  before this, or new - from its marks. The note's own descriptors are
+  before this, or new - from its marks, **each structure by itself**,
+  whatever the others on the page keep (`atomsKeeping`): of two in a file
+  just opened, one changed, the other still says what it said, copied
+  with it or written with it into one file. The note's own descriptors are
   read from the marks, what is kept set aside (`marksOnly`), for it says
   what the marks turned to against what was kept. The configuration
   corpus (configuration/corpus) checks that the two agree after every one
@@ -4053,9 +4056,9 @@ All hover-based, as above.
   a wedge from what is kept, for a reader that knows only wedges.
   **A label's atom keeps none of its group's**: wherever the group is drawn
   out to be read or laid out - its identity, the copied SMILES, Clean-up -
-  its atoms keep what their own marks say (configuration/kept
-  `groupsKept`), so that it is the same compound beside a structure that
-  keeps some.
+  its atoms keep what their own marks say where the structure they are in
+  keeps any (configuration/kept `groupsKept`), so that it is the same
+  compound on a structure that keeps some.
 - **Nothing is said on a wedge or an atom for what the drawing states**
   (the maintainer's report on 0.1.27: a chip on a wedge nobody
   understood; before, the pointer resting on a wedge, a bond or an atom

@@ -941,7 +941,7 @@ async function labelsOut(m: Model, ids: FreeIds, style: DrawingStyle | undefined
     const { expanded: _drawnOut, ...rest } = next;
     doc = rest;
   }
-  return { model: out.length ? groupsKept(doc.model, m, new Set(out.flatMap((l) => [...l.ids]))) : m, out };
+  return { model: out.length ? groupsKept(doc.model, new Set(out.flatMap((l) => [...l.ids]))) : m, out };
 }
 
 /** Whether these atoms, a group drawn out, are more than one piece: some that no bond joins to the rest. */

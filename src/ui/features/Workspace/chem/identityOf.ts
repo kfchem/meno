@@ -258,7 +258,7 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before =
   const into = bonds.some((b) => b.order === 2 && b.id >= 0 && (laidOut.has(b.a) || laidOut.has(b.b)));
   const sided = new Set(into ? atoms.flatMap((a) => (["C", "N"].includes(readAs(a)) ? [a.id] : [])) : []);
   const opened = into ? bonds.map((b) => (b.order === 2 && (laidOut.has(b.a) || laidOut.has(b.b)) && sided.has(b.a) && sided.has(b.b) && b.id >= 0 ? { ...b, stereo: "either" as const } : b)) : bonds;
-  return groupsKept(labelsMarked({ atoms, bonds: opened }, untold), part, group);
+  return groupsKept(labelsMarked({ atoms, bonds: opened }, untold), group);
 }
 
 /**
