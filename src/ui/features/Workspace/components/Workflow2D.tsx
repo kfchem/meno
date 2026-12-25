@@ -19,6 +19,7 @@ import { easeWire, patchWire, wireLook, wireUniforms, type WireUniforms } from "
 import { positionBadge, recordLabel } from "../pageGl/workflowMarks";
 import QuestionCard2D from "./QuestionCard2D";
 import { ASK, asks, waitingAt, type Waiting } from "../workflow/asked";
+import { stepWithin } from "../conversation/scope";
 import { ASKED_GAP } from "../workflow/askedCard";
 import StepCard, { Port, lineOf, shareOf, type PortLook, type RunView } from "../workflow/StepCard";
 import { runRows } from "../workflow/runRows";
@@ -1098,6 +1099,12 @@ export default function Workflow2D() {
   const flow = useMemo(() => ({ model, molecules3d, sets, steps, wires, pictures, arrows, pluses }), [model, molecules3d, sets, steps, wires, pictures, arrows, pluses]);
   const waits = useMemo(() => new Map(steps.filter((s) => s.ran?.asked && !s.running).map((s) => [s.id, waitingAt(flow, s)])), [flow, steps]);
   const stepById = useMemo(() => new Map(steps.map((s) => [s.id, s])), [steps]);
+  // (which conversations' frames hold a step that asks, and which its questions are handed to: one taken away since holds none)
+  const conversations = useEditor((s) => s.conversations);
+  const handing = useMemo(
+    () => new Map(steps.filter((s) => waits.has(s.id)).map((s) => [s.id, { holding: conversations.filter((c) => stepWithin(s, c.wholePage ? { page: true } : { frame: c })).map((c) => c.id), ...(conversations.some((c) => c.id === s.handed) ? { handed: s.handed } : {}) }])),
+    [steps, waits, conversations],
+  );
   const setById = useMemo(() => new Map(sets.map((b) => [b.id, b])), [sets]);
   // (each step's exits' sets, by step and exit: a port drawn for each)
   const exitSets = useMemo(() => new Map(sets.flatMap((b) => (b.made ? [[`${b.made.step}:${b.made.exit}`, b] as const] : []))), [sets]);
@@ -1824,7 +1831,7 @@ export default function Workflow2D() {
       <PageLayer shapes={cards.shapes} texts={cards.texts} icons={cards.icons} regions={cards.regions} on={onCard} tip={cards.tip} order={CARDS_ORDER} />
       {/* what a step asks, a card under its own: drawn with the page, over the steps' cards (ASKED_ORDER) */}
       {askedCards.map(({ key, item: q, opacity, leaving }) => (
-        <QuestionCard2D key={key} step={q.step} x={q.x} y={q.y} waiting={q.waiting} of={q.of} order={ASKED_ORDER} opacity={opacity} going={leaving} onAnswer={(answers) => store.getState().answerQuestions(q.step, answers)} />
+        <QuestionCard2D key={key} step={q.step} x={q.x} y={q.y} waiting={q.waiting} of={q.of} order={ASKED_ORDER} opacity={opacity} going={leaving} onAnswer={(answers) => store.getState().answerQuestions(q.step, answers)} proposed={stepById.get(q.step)?.proposed} {...handing.get(q.step)} onHand={(id) => store.getState().handQuestions(q.step, id)} onSettle={(how, keys) => store.getState()[how === "keep" ? "keepProposed" : "discardProposed"](q.step, keys)} />
       ))}
       {/* why a step failed or cannot run: the mark beside its card's top right corner, its words in its tip, its menu the card's */}
       {whys.map(({ key, item, leaving }) => (

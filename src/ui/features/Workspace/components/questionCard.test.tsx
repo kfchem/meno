@@ -13,13 +13,13 @@ import type { Atom, Bond, Model } from "../store/types";
 import { smilesMadeDrawn } from "../chem/fromSmiles";
 import { cameIn } from "../workflow/flow";
 import { questionOf, waitingAt } from "../workflow/asked";
-import { answerLines, answersHigh, answersLaid, ASKED, ASKED_GAP, CHOICE_AT, linesOf, type Offered, ASKED_W, askedHigh, firstShown, rowsLaid } from "../workflow/askedCard";
+import { answerLines, answersHigh, answersLaid, ASKED, ASKED_GAP, CHOICE_AT, linesOf, type Offered, ASKED_W, askedHigh, firstShown, FOOT, proposedHigh, rowsLaid, whyLines, type ProposedShown } from "../workflow/askedCard";
 import { placeCard } from "../workflow/place";
 import { CARD_TALL, PX } from "../workflow/look";
-import { hitAt } from "../pageGl/hits";
+import { hitAt, type Rect } from "../pageGl/hits";
 import { placed } from "../pageGl/texts";
 import PageHits from "../pageGl/PageHits";
-import { questionCard, type QuestionCardOf } from "../pageGl/questionCard";
+import { answerPart, questionCard, type QuestionCardOf } from "../pageGl/questionCard";
 import { DrawnLayoutContext, drawnZoomOf, DrawnZoomContext, type DrawnLayout } from "./drawnLayoutContext";
 import { fittedModel } from "./fittedModel";
 import QuestionCard2D, { ChoiceButtons } from "./QuestionCard2D";
@@ -227,6 +227,83 @@ describe("the card of what a step asks", () => {
     expect(answersLaid(offered).map((a) => [a.top, a.h])).toEqual([[4, 72], [4, 72], [80, 24], [80, 24]]);
   });
 
+  it("what is pressed is what is drawn there: each unseen button lies on its own row or answer, none on the next one's", async () => {
+    const now = (await asked(2, 7)).read();
+    const key = now.waiting[0].question.key;
+    const card = opened(now, 1);
+    const html = renderToStaticMarkup(<ChoiceButtons label="Choose for structure 1" offered={offered} at={card.choices.get(key)!} onShut={() => {}} onPick={() => {}} onPoint={() => {}} />);
+    // (each box as the page has it, in page px: from its layer's place, y down)
+    const px = [...html.matchAll(/style="([^"]*)"/g)].map(([, style]) => ["left", "top", "width", "height"].map((k) => parseFloat(style.match(new RegExp(`(?:^|;)${k}:([-\\d.e]+)`))?.[1] ?? "0")));
+    const [[x, y], ...buttons] = px;
+    const pressed = buttons.map(([left, top, w, h]) => [x + left, y + top, w, h]);
+    const boxOf = (part: string) => card.shapes.find((b) => b.key.endsWith(part)) as { x0: number; x1: number; y0: number; y1: number };
+    const drawn = [`choice:${key}`, ...answersLaid(offered).map((_a, i) => answerPart(key, i))].map(boxOf).map((b) => [b.x0, -b.y1, b.x1 - b.x0, b.y1 - b.y0].map((v) => v / PX));
+    expect(pressed).toHaveLength(5);
+    pressed.forEach((box, i) => box.forEach((v, k) => expect(v).toBeCloseTo(drawn[i][k])));
+  });
+
+  /** The card with `p` proposed for its first row, as far as it is there. */
+  const withProposed = (now: ReturnType<typeof waitingAt>, p: ProposedShown, there = 1, more?: Partial<QuestionCardOf>) =>
+    rest(now, { rows: now.waiting.map((w, slot) => ({ key: w.question.key, slot, more: slot ? 0 : there * proposedHigh(p), ...(slot ? {} : { block: there * proposedHigh(p), proposed: p }), place: w.place, said: w.question.said, there: 1, onPage: true })), ...more });
+
+  it("shows what a conversation proposes under its row's choices, drawn, with why, Keep and Discard; the row under it moves down by it", async () => {
+    const now = (await asked(2, 7)).read();
+    const [first, second] = now.waiting.map((w) => w.question);
+    const why = "The procedure beside it names the R compound, and the drawing of the product agrees";
+    // (its lengths, in page px: a gap of 4, 6 over and under, a drawing's 46, 14 a line of why)
+    expect(whyLines(why).join(" ")).toBe(why);
+    expect(whyLines(why).length).toBeGreaterThan(1);
+    const p = { choice: first.choices[0], why };
+    expect(proposedHigh(p)).toBe(4 + 12 + 46 + 14 * whyLines(why).length);
+    const [card, plain] = [withProposed(now, p), rest(now)];
+    expect(plain.rect.y0 - card.rect.y0).toBeCloseTo(proposedHigh(p) * PX);
+    expect(plain.drawings.get(second.key)!.y1 - card.drawings.get(second.key)!.y1).toBeCloseTo(proposedHigh(p) * PX);
+    expect(card.answers.map((a) => a.choice)).toEqual([first.choices[0]]);
+    const said = card.texts.map((t) => t.text);
+    expect(said).toEqual(expect.arrayContaining([...whyLines(why), "Keep", "Discard"]));
+    // (kept and discarded by itself: each where its word is, inside the card, clear of the row's choices)
+    const parts = card.regions.map((r) => r.part);
+    expect(parts).toEqual(expect.arrayContaining([`keep:${first.key}`, `discard:${first.key}`]));
+    expect(parts).not.toContain(`keep:${second.key}`);
+    const box = (part: string) => (card.regions.find((r) => r.part === part) as { rect: Rect }).rect;
+    expect(box(`keep:${first.key}`).x1).toBeLessThanOrEqual(box(`discard:${first.key}`).x0);
+    expect(box(`keep:${first.key}`).y1).toBeLessThanOrEqual(box(`choice:${first.key}`).y0);
+    expect(box(`keep:${first.key}`).y0).toBeGreaterThanOrEqual(card.drawings.get(second.key)!.y1);
+    // (the answers there are, not out, take none of its room)
+    const shut = rest(now, { rows: [{ key: first.key, slot: 0, more: proposedHigh(p), block: proposedHigh(p), proposed: p, out: 0, offered: { pictures: first.choices, words: [] }, place: 0, said: first.said, there: 1, onPage: true }], count: 1 });
+    expect(shut.answers.map((a) => a.key)).toEqual([`proposed:${first.key}:${first.choices[0]}`]);
+    // (on its way out: weaker, and nothing of it to press)
+    expect(withProposed(now, p, 0.4).regions.map((r) => r.part)).not.toContain(`keep:${first.key}`);
+  });
+
+  it("says why a question was left open, with nothing to keep; and an answer in words by its words", async () => {
+    const now = (await asked(1, 1)).read();
+    const key = now.waiting[0].question.key;
+    const open = withProposed(now, { why: "Nothing on the page tells" });
+    expect(open.texts.map((t) => t.text)).toEqual(expect.arrayContaining(["Left open", "Nothing on the page tells"]));
+    expect(open.regions.map((r) => r.part)).not.toContain(`keep:${key}`);
+    const both = withProposed(now, { choice: "every", name: "Both" });
+    expect([both.texts.map((t) => t.text).includes("Both"), both.answers.length]).toEqual([true, 0]);
+  });
+
+  it("at its foot hands its questions to a conversation, or takes them back, and keeps or discards all that is proposed", async () => {
+    const now = (await asked(2, 7)).read();
+    const hand = { there: 1, handed: 0, with: "Conversation 1", more: 0, offered: { pictures: [], words: [["1", "Conversation 1"]] as const } };
+    const to = rest(now, { foot: { all: { there: 0, n: 0 }, hand } });
+    expect(rest(now).rect.y0 - to.rect.y0).toBeCloseTo(FOOT.line * PX);
+    expect(to.texts.map((t) => t.text)).toContain("Hand to a conversation");
+    expect(to.regions.map((r) => r.part)).toContain("choice:hand");
+    const back = rest(now, { foot: { all: { there: 1, n: 2 }, hand: { ...hand, handed: 1 } } });
+    expect(rest(now).rect.y0 - back.rect.y0).toBeCloseTo(2 * FOOT.line * PX);
+    expect(back.texts.map((t) => t.text)).toEqual(expect.arrayContaining(["2 answers proposed", "Keep all", "Discard all", "With Conversation 1", "Take back"]));
+    const parts = back.regions.map((r) => r.part);
+    expect(parts).toEqual(expect.arrayContaining(["keep:all", "discard:all", "back"]));
+    expect(parts).not.toContain("choice:hand");
+    // (each line of it under the last row)
+    const last = back.drawings.get(now.waiting[1].question.key)!;
+    expect(back.regions.filter((r) => ["keep:all", "back"].includes(r.part)).every((r) => "rect" in r && r.rect.y1 < last.y0 && r.rect.y0 >= back.rect.y0)).toBe(true);
+  });
+
   it("stands in a scene: its rows' structures drawn by the page's layers, over the card and under its words", async () => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     extend(THREE as never);
@@ -244,7 +321,7 @@ describe("the card of what a step asks", () => {
           <DrawnZoomContext.Provider value={drawnZoomOf(20)}>
             <DrawnLayoutContext.Provider value={page}>
               <PageHits>
-                <QuestionCard2D step={step} x={0} y={0} waiting={waiting} of={of} order={106} onAnswer={() => {}} />
+                <QuestionCard2D step={step} x={0} y={0} waiting={waiting} of={of} order={106} onAnswer={() => {}} onHand={() => {}} onSettle={() => {}} holding={[1]} handed={1} proposed={{ [waiting[0].question.key]: { choice: "every", why: "Asked for", by: 1, at: 1 } }} />
               </PageHits>
             </DrawnLayoutContext.Provider>
           </DrawnZoomContext.Provider>

@@ -26,10 +26,22 @@ export const ASKED_GAP = BETWEEN / 2;
 /** Whether it offers one answer for all that wait: where more wait than it shows. */
 export const answersAll = (waiting: number): boolean => waiting > ROWS_SHOWN;
 
-/** How tall it is with `waiting` questions, every row closed, in the page's units. */
-export function askedHigh(waiting: number): number {
+/** What a conversation proposes for a row, as the card shows it under the row's choices: the answer, by its SMILES or its words - none, it left the question open - and why. */
+export type ProposedShown = { choice?: string; name?: string; why?: string };
+/** Its lengths, in page px: the gap over it, its room inside, how tall its answer is and how wide - a drawing's, beside Keep and Discard -, a line of its words and their size. */
+export const PROPOSED = { gap: 4, side: 6, answer: 46, answerW: 112, line: 14, size: 11 } as const;
+/** Why it is proposed, in lines as wide as the row. */
+export const whyLines = (why: string | undefined): string[] => (why ? wrapText(why, PROPOSED.size, ASKED_W / PX - 2 * ASKED.side - 2 * PROPOSED.side).map((l) => l.text) : []);
+/** How tall it is, the gap over it too, in page px. */
+export const proposedHigh = (p: ProposedShown): number => PROPOSED.gap + 2 * PROPOSED.side + (p.choice != null ? PROPOSED.answer : PROPOSED.line) + whyLines(p.why).length * PROPOSED.line;
+
+/** A line at the card's foot, in page px: the answers proposed, all at once; and the conversation its questions are handed to. */
+export const FOOT = { line: 28, box: 24 } as const;
+
+/** How tall it is with `waiting` questions, every row closed, in the page's units; `more`, what is proposed in the rows it shows and its foot make it taller by, in page px. */
+export function askedHigh(waiting: number, more = 0): number {
   const rows = Math.min(waiting, ROWS_SHOWN);
-  return (ASKED.head + (answersAll(waiting) ? ASKED.all + ASKED.more : 0) + rows * ASKED.row + 2 * ASKED.pad) * PX;
+  return (ASKED.head + (answersAll(waiting) ? ASKED.all + ASKED.more : 0) + rows * ASKED.row + more + 2 * ASKED.pad) * PX;
 }
 
 /** The first row it shows, asked to show from `first`: never past the last ones, so that rows answered bring those before them back. */
@@ -66,13 +78,14 @@ export type RowNow = { key: string; slot: number; more: number };
  * it is: `rows` of them counted, `all` how far the row that answers all is
  * there (0 to 1) and `allMore` how much taller its open answers make it.
  * What is open above a row moves it down; a row on its way past another is
- * moved by as much of it as it has passed.
+ * moved by as much of it as it has passed. `foot`: how tall the lines under
+ * them all are now.
  */
-export function rowsLaid(now: readonly RowNow[], rows: number, all: number, allMore: number): { tops: Map<string, number>; high: number } {
+export function rowsLaid(now: readonly RowNow[], rows: number, all: number, allMore: number, foot = 0): { tops: Map<string, number>; high: number } {
   const from = ASKED.head + ASKED.pad + all * ASKED.all + allMore;
   const above = (r: RowNow) => now.reduce((sum, o) => (o === r ? sum : sum + o.more * Math.min(1, Math.max(0, r.slot - o.slot))), 0);
   return {
     tops: new Map(now.map((r) => [r.key, from + r.slot * ASKED.row + above(r)])),
-    high: from + rows * ASKED.row + now.reduce((sum, r) => sum + r.more, 0) + all * ASKED.more + ASKED.pad,
+    high: from + rows * ASKED.row + now.reduce((sum, r) => sum + r.more, 0) + all * ASKED.more + foot + ASKED.pad,
   };
 }

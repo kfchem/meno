@@ -571,8 +571,9 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
           const q = questionOf(e, { ...a.ask, atoms: a.ask.atoms.filter(known).map((i) => at[i]), bonds: a.ask.bonds.filter((b) => b.every(known)).map(([p, r]) => [at[p], at[r]]) });
           met.add(q.key);
           const given = answerTo(step.answers, q);
-          const done = given ? asAnswered(a, given.choice) : null;
-          if (!done) asked.push(q);
+          const done = given ? asAnswered(a, given.choice, given.by) : null;
+          // (one structure that came in twice, from two sets: one question, its answer both rows')
+          if (!done && !asked.some((o) => o.key === q.key)) asked.push(q);
           answers.push(done);
         }
         working({ done: k + 1 });
@@ -593,7 +594,8 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     }
     // (those that wait: in none of its exits)
     const said = entries.flatMap((e, i) => (answers[i] ? [{ e, a: answers[i] }] : []));
-    return putDrawn(id, at, key, "stereoisomers", said.map((x) => x.e), said.map((x) => x.a), by, { asked, met });
+    // (one that does not ask meets no question: the answers it has are left as they are, for when it asks again)
+    return putDrawn(id, at, key, "stereoisomers", said.map((x) => x.e), said.map((x) => x.a), by, asks(step.kind, own) ? { asked, met } : undefined);
   }
 
   /**
@@ -1409,7 +1411,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
         properties: {
           made: said(a.chosen ? `${a.chosen.at + 1} of ${a.chosen.of}` : `${k + 1} of ${a.made.length}`),
           // (its configuration the person's to say, not worked out: on its record, for a Filter to go by)
-          ...(a.chosen ? { configuration_chosen: { value: "chosen by you", unit: "none" as const, label: true as const, status: "computed" as const } } : {}),
+          ...(a.chosen ? { configuration_chosen: { value: a.chosen.by ? "chosen in a conversation, kept by you" : "chosen by you", unit: "none" as const, label: true as const, status: "computed" as const } } : {}),
           ...(a.smiles ? { smiles: said(a.smiles[k]) } : {}),
           // (what the step worked out of each it made: a C=N whose E/Z it left alone, say, and why)
           ...Object.fromEntries(Object.entries(a.properties ?? {}).map(([name, p]) => [name, valueOf(p)])),

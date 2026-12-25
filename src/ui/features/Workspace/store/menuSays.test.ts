@@ -39,7 +39,7 @@ const AS_THEY_ARE = new Set([
   "keep raw outputs", "keep run", "keep set in file", "keep set out of file", "lay out as a grid", "length of step", "make atom label", "make five-membered ring",
   "make one structure", "make six-membered ring", "map atoms", "mark as checked", "mark as not checked", "mark text", "measure angle",
   "measure distance", "measure torsion angle", "merge atoms", "minimize PDF", "minimize text", "motion of step", "number compounds", "open results", "open structure",
-  "open text", "open texts", "open workspace", "pair conformers", "paste", "place structures", "put bond behind", "put bond in front",
+  "open text", "open texts", "open workspace", "pair conformers", "paste", "place structures", "propose answers", "put bond behind", "put bond in front",
   "put down procedure", "put mark back", "put page back", "put pages in rows", "read as a Fischer projection", "read structure",
   "remove arrow head", "remove unpaired electron", "rename set", "render picture", "renumber atoms", "reorder slides", "reorder steps", "repeat steps", "resize conversation",
   "resize picture", "resize set", "resize shape", "resize slide", "resize text", "rewrite structure", "round shape's corners", "rub out", "run step",

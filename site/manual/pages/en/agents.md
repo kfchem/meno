@@ -96,6 +96,9 @@ and its mapped SMILES (mappedSmiles), each atom mapped by its name - `[CH3:12]` 
 A set gives its rows by name;
 a PDF its compounds' numbers with regions of its pages (`pdf:<SHA-256>/<page>/<left>,<top>,<right>,<bottom>`).
 A molecule in 3D gives its atoms in their order, numbered from 1 as measure names them, how it is turned (turn, a quaternion `[x, y, z, w]`), the frame it shows of how many (frame, frames), and its measures with their values in that frame.
+A step whose questions the person handed to you gives them (questions): each by its name, the row it is about, what is open in it and its choices, for "answer" - a stereoisomer by its SMILES, with the R or S, E or Z it gives (stereo), each by the place of its atoms in that SMILES, counted from 1;
+"every" one, or "aside", the row set aside.
+With more than read gives at once (moreQuestions), answer those, then read again.
 An arrow between atoms or an electron arrow (relation:5) gives its ends and where its middle lies;
 a reaction arrow its form, its words, and the structures at its tail and past its point;
 words what they say, where they lie, and the arrow or structure they go with.
@@ -363,8 +366,17 @@ numbers there already are written anew.
 on a bond, only a ring, fused on it - the bond one of its sides - on the side the bonds at its ends crowd less.
 Benzene on an atom is "Ph".
 Gives the structure as it is now, its mapped SMILES, and the new atoms' names.
+"answer": the questions of a step the person handed to you, as read of the step gives them - `{"command": "answer", "id": "step:4", "answers": [{"question": "1k2j3-9x8y7", "choice": "C[C@H](O)CO", "why": "The name on the page says so"}]}`.
+"answers" holds each "question" with one of its "choices" exactly as read writes it, and "why" in at most 160 characters.
+Answer only what the page or the person tells you, never a guess.
+Its "why" says where that is told, never an R or S that is not written there: the person is shown none unless they ask.
+One you cannot tell stays open - leave it out, or give its "why" with no "choice", or ask the person.
+Each is proposed: the person keeps or discards it, and nothing runs on it before.
+One the person has answered is theirs.
+Refused, nothing put down, where any of them is not asked now, or its choice is none of its own.
+Gives how many are "proposed", "leftOpen" with a reason, and "notAnswered".
 
-- `"command": {"type": "string", "enum": ["set", "delete", "move", "turn", "layer", "rewrite", "clean_up", "number", "grow"]}`
+- `"command": {"type": "string", "enum": ["set", "delete", "move", "turn", "layer", "rewrite", "clean_up", "number", "grow", "answer"]}`
 - `"id": {"type": "string", "maxLength": 200}` - A name as list and read give it. A kind and a number: structure:12, atom:12, bond:7, step:3
 - `"drawn": {"type": "string", "enum": ["plain", "wedge", "hashed wedge", "wavy", "bold", "hashed", "dashed"]}`
 - `"narrow": {"type": "string", "maxLength": 40}`
@@ -396,6 +408,7 @@ Gives the structure as it is now, its mapped SMILES, and the new atoms' names.
 - `"smiles": {"type": "string", "maxLength": 4000}` - The structure's mapped SMILES as read gives it (mappedSmiles), edited: each atom kept by its map, a new one with none
 - `"from": {"type": "integer", "minimum": 1, "maximum": 9999}`
 - `"group": {"type": "string", "maxLength": 200}` - What grows, as the person types it in the Space-twice field: a group by its label (Me, Et, Ph, OMe, Boc, CO2Et), an element (Cl), a ring's size from 3 to 20 (6) or "spiro 6" for a ring the atom itself is in, or a SMILES with one star where it is joined, as `{"group": "*C(=O)C"}`
+- `"answers": {"type": "array", "items": {"type": "object"}, "minItems": 1, "maxItems": 40}` - Each a "question" as read gives it, a "choice" of its choices as written there, and "why", in a line
 - `"key": {"type": "string"}` - The key join gave this chat.
 - `"required": ["command", "key"], "additionalProperties": false`
 

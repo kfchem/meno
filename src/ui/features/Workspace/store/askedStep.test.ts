@@ -169,6 +169,35 @@ describe("Stereoisomers set to ask", () => {
     expect(p.wait().waiting).toEqual([]);
   });
 
+  it("keeps its answers while it is set to do otherwise, however often it runs so", async () => {
+    const p = await page([IBUPROFEN, NAPROXEN]);
+    await p.run();
+    p.st().answerQuestions(p.step, [answer(p, 0, (c) => c[0]), answer(p, 1, () => "aside")]);
+    const answers = p.at().answers;
+    p.st().updateStep(p.step, { options: { open: "every" } });
+    await p.run();
+    await p.run();
+    expect([p.at().ran!.said, p.state()]).toEqual(["2 in \u00b7 4 out \u00b7 4 made from 2", "done"]);
+    p.st().updateStep(p.step, { options: { open: "ask" } });
+    await p.run();
+    expect([p.at().ran!.said, p.at().answers, p.state()]).toEqual(["2 in \u00b7 1 out \u00b7 1 made from 1 \u00b7 1 set aside (1: stereo open)", answers, "done"]);
+  });
+
+  it("asks once about a structure that comes in twice, from two sets", async () => {
+    const p = await page([IBUPROFEN, PHENOL], "aside");
+    await p.run();
+    const { sets } = p.doc.getState();
+    const two = p.st().addStep("stereoisomers", "meno", 60, 60);
+    p.st().updateStep(two, { options: { open: "ask" } });
+    for (const b of [sets!.find((x) => !x.made)!, resultOf(p.doc.getState(), p.step, "rest")!]) p.st().connect({ set: b.id }, two);
+    await p.st().runStep(two);
+    const at = () => p.doc.getState().steps!.find((s) => s.id === two)!;
+    expect([at().ran!.said, waitingAt(p.doc.getState(), at()).waiting.length, waitingAt(p.doc.getState(), at()).of]).toEqual(["1 kept \u00b7 1 to answer", 1, 3]);
+    p.st().answerQuestions(two, [{ key: at().ran!.asked![0].key, choice: "aside" }]);
+    await p.st().runStep(two);
+    expect(at().ran!.said).toBe("1 of 3 kept \u00b7 2 set aside (2: stereo open)");
+  });
+
   it("inside a Repeat asks nothing and says why; every one of them is made there as anywhere", async () => {
     const p = await page([IBUPROFEN]);
     p.doc.edit("put in a Repeat", (d) => ({ ...d, steps: [...d.steps!, { id: 900, kind: "repeat", by: "meno", x: -20, y: 20, holds: [p.step] } as WorkflowStep] }));

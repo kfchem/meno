@@ -14,7 +14,7 @@ import type { OptionValues } from "../../../../lib/options";
 import type { Bound } from "../../../../lib/boundOptions";
 import type { KeptRole } from "../../../../lib/jobs";
 import { KINDS, type SetHolds, type SetKind, type StepKind } from "./kinds";
-import { readAnswers, readAsked } from "./asked";
+import { readAnswers, readAsked, readProposed } from "./asked";
 import { SET_KINDS } from "../../../../lib/plugins/steps";
 import { readDrawnRecord, structureMember } from "./entries";
 import { NAMED_KEPT, readRefused } from "./programs";
@@ -427,6 +427,7 @@ function readStep(v: unknown): WorkflowStep | null {
   const running = readRunning(s.running);
   const runs = readEach(s.runs, readKept, "run");
   const answers = readAnswers(s.answers);
+  const proposed = readProposed(s.proposed);
   return {
     id: s.id,
     kind: s.kind as StepKind,
@@ -439,6 +440,8 @@ function readStep(v: unknown): WorkflowStep | null {
     ...(runs.length ? { runs } : {}),
     ...(running ? { running } : {}),
     ...(answers ? { answers } : {}),
+    ...(isId(s.handed) ? { handed: s.handed } : {}),
+    ...(proposed ? { proposed } : {}),
     ...(s.keepRaw === false ? { keepRaw: false as const } : {}),
     ...(frame ? { frame } : {}),
     ...(holds.length ? { holds } : {}),

@@ -991,18 +991,18 @@ export type DrawnAnswer =
   | DrawnMade
   | { aside: string; kind: string };
 /** Structures made of one drawn (`DrawnAnswer`). `chosen`: the one of so many the person chose, its place among them from 0 (workflow/asked). */
-export type DrawnMade = { made: string[]; smiles?: string[]; configurations?: (IsomerConfiguration | undefined)[]; properties?: Record<string, DrawnValue>; chosen?: { at: number; of: number } };
+export type DrawnMade = { made: string[]; smiles?: string[]; configurations?: (IsomerConfiguration | undefined)[]; properties?: Record<string, DrawnValue>; chosen?: { at: number; of: number; by?: "conversation" } };
 /** What one of Meno's own steps that asks says of one: what is open in it, and all that could be made of it, for the answer to choose from (workflow/asked). A plugin never answers so. */
 export type DrawnAsked = { ask: Open; made: DrawnMade };
 
-/** An asking step's row as the person answered it: all that could be made of it, the one chosen, or itself set aside; none, where the answer is not one of its own. */
-export function asAnswered(a: DrawnAsked, choice: string): DrawnAnswer | null {
+/** An asking step's row as it was answered - by the person, or by a conversation (`by`), kept by them: all that could be made of it, the one chosen, or itself set aside; none, where the answer is not one of its own. */
+export function asAnswered(a: DrawnAsked, choice: string, by?: "conversation"): DrawnAnswer | null {
   const { made } = a;
   if (choice === EVERY) return made;
   if (choice === ASIDE) return { aside: `stereo left open: ${made.made.length} stereoisomers, set aside when asked`, kind: "stereo open" };
   const k = made.smiles?.indexOf(choice) ?? -1;
   if (k < 0) return null;
-  return { ...made, made: [made.made[k]], smiles: [choice], ...(made.configurations ? { configurations: [made.configurations[k]] } : {}), chosen: { at: k, of: made.made.length } };
+  return { ...made, made: [made.made[k]], smiles: [choice], ...(made.configurations ? { configurations: [made.configurations[k]] } : {}), chosen: { at: k, of: made.made.length, ...(by ? { by } : {}) } };
 }
 /** A value a step worked out of a structure drawn, or of an entry in 3D, as its plugin says it: a number, a text or true/false, its unit from Meno's units table or "none", and how it was worked out. */
 export type DrawnValue = { value: number | string | boolean; unit: Unit | "none"; method?: string };

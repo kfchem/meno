@@ -5,7 +5,7 @@ import { styleOf } from "../../../../lib/chem/style";
 import { COLORS } from "../../../theme/colors";
 import { EASE, eased } from "../../../theme/motion";
 import { MOV_PX } from "../constants";
-import { answersAll, answersHigh, answersLaid, ASKED, ASKED_W, firstShown, linesOf, ROWS_SHOWN, type Offered } from "../workflow/askedCard";
+import { answersAll, answersHigh, answersLaid, ASKED, ASKED_W, firstShown, linesOf, proposedHigh, ROWS_SHOWN, type Offered, type ProposedShown } from "../workflow/askedCard";
 import { ASIDE, EVERY, everyOf, type Waiting } from "../workflow/asked";
 import { HTML_DISTANCE, onLayer, PX } from "../workflow/look";
 import { useEasedValues, useFaded } from "../pageGl/faded";
@@ -18,7 +18,7 @@ import PageHtml from "./PageHtml";
 import { POINTED_SHADE } from "./selectionShade";
 import SelectionShade2D from "./SelectionShade2D";
 import { useEditorStore, useEditor } from "../store";
-import type { Model } from "../store/types";
+import type { Model, ProposedAnswer } from "../store/types";
 
 /** Answers laid out once, by their SMILES and the style they are drawn in - none, one that cannot be; the oldest let go past so many. */
 const laidOut = new Map<string, Model | null>();
@@ -58,6 +58,14 @@ function useAnswersDrawn(smiles: readonly string[]): (smiles: string) => Model |
 }
 
 const offeredOf = ({ question: q }: Waiting): Offered => ({ pictures: q.choices, words: [[EVERY, q.every === 2 ? "Both" : `Every stereoisomer \u00b7 ${q.every}`], [ASIDE, "Set aside"]] });
+/** What is proposed for a question, as its row shows it: a stereoisomer drawn, or the answer's words as they are offered. */
+const proposedShown = (w: Waiting, p: ProposedAnswer | undefined): ProposedShown | undefined => {
+  if (!p) return undefined;
+  const name = offeredOf(w).words.find(([choice]) => choice === p.choice)?.[1];
+  return { ...(p.choice != null ? { choice: p.choice } : {}), ...(name ? { name } : {}), ...(p.why ? { why: p.why } : {}) };
+};
+/** A conversation as the card names it. */
+const conversationNamed = (id: number): string => `Conversation ${id}`;
 const offeredAll = (waiting: readonly Waiting[]): Offered => ({ pictures: [], words: [[EVERY, `Every stereoisomer \u00b7 ${structures(everyOf(waiting.map((w) => w.question)))}`], [ASIDE, "Set aside"]] });
 
 /**
@@ -108,8 +116,13 @@ function RowLit({ ids }: { ids: readonly number[] | undefined }) {
  * layer; its structures and the answers by the drawing's own, CardDrawing2D)
  * from `order`, at every zoom; HTML only the unseen buttons over an open
  * row's answers. A row pointed at lights its structure on the page.
+ *
+ * At its foot its questions are handed to a conversation whose frame holds
+ * the step (`holding`), or taken back; what that one proposes (`proposed`)
+ * stands under each row's choices, with why, kept or discarded there or all
+ * at once, and folded away while the row is open.
  */
-export default function QuestionCard2D({ step, x, y, waiting, of, order, opacity = 1, going = false, onAnswer }: { step: number; x: number; y: number; waiting: readonly Waiting[]; of: number; order: number; opacity?: number; going?: boolean; onAnswer: (answers: { key: string; choice: string }[]) => void }) {
+export default function QuestionCard2D({ step, x, y, waiting, of, order, opacity = 1, going = false, proposed, handed, holding = NO_ONE, onAnswer, onHand, onSettle }: { step: number; x: number; y: number; waiting: readonly Waiting[]; of: number; order: number; opacity?: number; going?: boolean; proposed?: Readonly<Record<string, ProposedAnswer>>; handed?: number; holding?: readonly number[]; onAnswer: (answers: { key: string; choice: string }[]) => void; onHand?: (conversation: number | null) => void; onSettle?: (how: "keep" | "discard", keys: string[]) => void }) {
   const store = useEditorStore();
   const invalidate = useThree((st) => st.invalidate);
   const model = useEditor((st) => st.model);
@@ -129,12 +142,35 @@ export default function QuestionCard2D({ step, x, y, waiting, of, order, opacity
   const rows = useFaded(shown.map((w, slot) => ({ w, slot })), (r) => r.w.question.key);
   // (what an open row offers drawn: laid out as it opens, each coming as it is)
   const openRow = shown.find((w) => w.question.key === open);
-  const answerModel = useAnswersDrawn(openRow?.question.choices ?? NONE);
+  // (and what is proposed in the rows shown)
+  const drawnNow = JSON.stringify([...(openRow?.question.choices ?? []), ...shown.flatMap((w) => proposed?.[w.question.key]?.choice ?? []).filter((x) => x !== EVERY && x !== ASIDE)]);
+  const answerModel = useAnswersDrawn(useMemo(() => JSON.parse(drawnNow) as string[], [drawnNow]));
+  // (what stands proposed on the rows, each kept as it last was while it goes; and on all of them, those with an answer to keep)
+  const blocks = useRef(new Map<string, ProposedShown>());
+  for (const r of rows) {
+    const now = proposedShown(r.item.w, proposed?.[r.key]);
+    if (now) blocks.current.set(r.key, now);
+  }
+  for (const key of [...blocks.current.keys()]) if (!rows.some((r) => r.key === key)) blocks.current.delete(key);
+  const standing = waiting.flatMap((w) => (proposed?.[w.question.key]?.choice != null ? [w.question.key] : []));
+  const standingWas = useRef(standing.length);
+  if (standing.length > 1) standingWas.current = standing.length;
+  // (whom its questions may be handed to, or are)
+  const handOffered = useRef<Offered>({ pictures: [], words: [] });
+  if (holding.length) handOffered.current = { pictures: [], words: holding.map((id) => [String(id), conversationNamed(id)] as const) };
+  const handedWas = useRef(handed);
+  if (handed != null) handedWas.current = handed;
+  const canHand = !!onHand && (handed != null || holding.length > 0);
   const values = useEasedValues(
     new Map([
       ["rows", shown.length],
       ["all", all ? 1 : 0],
       ["open:all", all && open === "all" ? 1 : 0],
+      ["foot:all", standing.length > 1 ? 1 : 0],
+      ["foot:hand", canHand ? 1 : 0],
+      ["handed", handed != null ? 1 : 0],
+      ["open:hand", handed == null && holding.length && open === "hand" ? 1 : 0],
+      ...rows.map((r): [string, number] => [`proposed:${r.key}`, proposed?.[r.key] ? 1 : 0]),
       ...rows.flatMap((r): [string, number][] => [[`slot:${r.key}`, r.item.slot], [`open:${r.key}`, !r.leaving && open === r.key ? 1 : 0]]),
       ...rows.flatMap((r) => r.item.w.question.choices.map((choice): [string, number] => [`drawn:${choice}`, answerModel(choice) ? 1 : 0])),
     ]),
@@ -142,7 +178,7 @@ export default function QuestionCard2D({ step, x, y, waiting, of, order, opacity
   );
   // (how far each row's answers are out; those of one going, as far as they were and gone with the row, by its own fade)
   const outWas = useRef(new Map<string, number>());
-  const levels = new Map<string, number>([["all", eased(EASE, values.get("open:all") ?? 0)]]);
+  const levels = new Map<string, number>(["all", "hand"].map((k) => [k, eased(EASE, values.get(`open:${k}`) ?? 0)]));
   for (const r of rows) levels.set(r.key, r.leaving ? (outWas.current.get(r.key) ?? 0) * r.opacity : eased(EASE, values.get(`open:${r.key}`) ?? 0));
   for (const r of rows) if (!r.leaving) outWas.current.set(r.key, levels.get(r.key)!);
   for (const key of [...outWas.current.keys()]) if (!levels.has(key)) outWas.current.delete(key);
@@ -150,9 +186,15 @@ export default function QuestionCard2D({ step, x, y, waiting, of, order, opacity
   // (what the row that answers all offers, kept as it last was while it goes)
   const allOffered = useRef<Offered>({ pictures: [], words: [] });
   if (all) allOffered.current = offeredAll(waiting);
-  const offers = new Map<string, Offered>([["all", allOffered.current], ...rows.map((r): [string, Offered] => [r.key, offeredOf(r.item.w)])]);
+  const offers = new Map<string, Offered>([["all", allOffered.current], ["hand", handOffered.current], ...rows.map((r): [string, Offered] => [r.key, offeredOf(r.item.w)])]);
   const pointable = [...offers].flatMap(([key, o]) => [`choice:${key}`, ...(out(key) > 0 ? answersLaid(o).map((_a, i) => answerPart(key, i)) : [])]);
-  const lights = useEasedValues(new Map(["earlier", "later", ...pointable].map((p) => [p, pointed === p ? 1 : 0])));
+  /** How much of a row what is proposed for it takes now, in page px: folded away as the row opens. */
+  const blockOf = (key: string) => {
+    const p = blocks.current.get(key);
+    return p ? (values.get(`proposed:${key}`) ?? 0) * (1 - out(key)) * proposedHigh(p) : 0;
+  };
+  const settles = [...rows.map((r) => r.key), "all"].flatMap((key) => [`keep:${key}`, `discard:${key}`]);
+  const lights = useEasedValues(new Map(["earlier", "later", "back", ...settles, ...pointable].map((p) => [p, pointed === p ? 1 : 0])));
   const card = questionCard({
     key: `asked:${step}`,
     x,
@@ -162,7 +204,9 @@ export default function QuestionCard2D({ step, x, y, waiting, of, order, opacity
     rows: rows.map(({ key, item: { w, slot }, opacity: there, leaving }) => ({
       key,
       slot: values.get(`slot:${key}`) ?? slot,
-      more: out(key) * answersHigh(linesOf(offers.get(key)!)),
+      more: out(key) * answersHigh(linesOf(offers.get(key)!)) + blockOf(key),
+      block: blockOf(key),
+      proposed: blocks.current.get(key),
       out: out(key),
       offered: offers.get(key),
       place: w.place,
@@ -173,6 +217,10 @@ export default function QuestionCard2D({ step, x, y, waiting, of, order, opacity
     })),
     count: values.get("rows")!,
     all: { there: values.get("all")!, more: out("all") * answersHigh(linesOf(allOffered.current)), out: out("all"), offered: allOffered.current },
+    foot: {
+      all: { there: values.get("foot:all")!, n: standingWas.current },
+      hand: { there: values.get("foot:hand")!, handed: values.get("handed")!, with: conversationNamed(handedWas.current ?? 0), more: out("hand") * answersHigh(linesOf(handOffered.current)), out: out("hand"), offered: handOffered.current },
+    },
     earlier: first,
     later: waiting.length - first - shown.length,
     pointed: (part) => lights.get(part) ?? 0,
@@ -200,8 +248,10 @@ export default function QuestionCard2D({ step, x, y, waiting, of, order, opacity
   const act = (part: string) => {
     if (part === "earlier") return go(-ROWS_SHOWN);
     if (part === "later") return go(ROWS_SHOWN);
+    if (part === "back") return onHand?.(null);
     const [what, key] = [part.slice(0, part.indexOf(":")), part.slice(part.indexOf(":") + 1)];
     if (what === "choice") return toggle(key);
+    if (what === "keep" || what === "discard") return onSettle?.(what, key === "all" ? standing : [key]);
     const ids = what === "show" ? shown.find((w) => w.question.key === key)?.ids : undefined;
     const atoms = ids ? store.getState().model.atoms.filter((a) => ids.includes(a.id)) : [];
     if (!atoms.length) return;
@@ -220,7 +270,7 @@ export default function QuestionCard2D({ step, x, y, waiting, of, order, opacity
       window.addEventListener("pointerup", up, true);
     },
   };
-  const pointedRow = pointed?.match(/^(?:row|show|choice|answer\d+):(.*)$/s)?.[1];
+  const pointedRow = pointed?.match(/^(?:row|show|choice|keep|discard|answer\d+):(.*)$/s)?.[1];
   const lit = going ? undefined : shown.find((w) => w.question.key === pointedRow)?.ids;
   const answering = going
     ? null
@@ -228,7 +278,24 @@ export default function QuestionCard2D({ step, x, y, waiting, of, order, opacity
       ? { row: openRow.question.key, label: `Choose for structure ${openRow.place + 1}`, pick: (choice: string) => onAnswer([{ key: openRow.question.key, choice }]) }
       : open === "all" && all
         ? { row: open, label: `Answer all ${waiting.length}`, pick: (choice: string) => onAnswer(waiting.map((w) => ({ key: w.question.key, choice }))) }
-        : null;
+        : open === "hand" && handed == null && holding.length
+          ? {
+              row: open,
+              label: "Hand to a conversation",
+              pick: (id: string) => {
+                setOpen(null);
+                setPointed(null);
+                onHand?.(Number(id));
+              },
+            }
+          : null;
+  // (a conversation pointed at among those it may be handed to: its frame lit, as its own card pointed at lights it)
+  const frame = answering?.row === "hand" ? holding.find((_id, i) => pointed === answerPart("hand", i)) : undefined;
+  useEffect(() => {
+    if (frame == null) return;
+    store.getState().setHoveredConversation(frame);
+    return () => store.getState().setHoveredConversation(null);
+  }, [frame, store]);
   return (
     <>
       <RowLit ids={lit} />
@@ -259,7 +326,7 @@ export default function QuestionCard2D({ step, x, y, waiting, of, order, opacity
   );
 }
 
-const NONE: readonly string[] = [];
+const NO_ONE: readonly number[] = [];
 
 /** What is pointed at once the pointer comes onto `part` or leaves it. */
 const pointedNow = (was: string | null, part: string, over: boolean): string | null => (over ? part : was === part ? null : was);

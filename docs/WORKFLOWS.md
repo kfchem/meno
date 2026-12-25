@@ -1086,11 +1086,28 @@ stereoisomer is meant, and only of the structures that leave something open.
   runs on (flow `inputKey`): the step, and those after it, say *Changed*, and
   *Run* carries it out. The structure made says *chosen by you* on its record
   (`configuration_chosen`), and which of how many it is.
+- **Handed to a conversation**, by the person and on the card: *Hand to a
+  conversation* at its foot opens on those whose frame holds the step, each
+  lit on the page as it is pointed at, and *Take back* ends it. That one
+  conversation reads the questions and proposes answers
+  (docs/CONVERSATIONS.md, *A step's questions*). A proposal stands under its
+  row's choices on the light a conversation's changes have - the answer drawn
+  or in words, why in a line, *Keep* and *Discard* - and folds away while the
+  row is open. A question left open with a reason says *Left open* and the
+  reason. Two or more are kept or discarded at the card's foot as well, all at
+  once. A proposal is no answer: the row waits as before, the step does not
+  say *Changed*, and nothing runs on it until it is kept. Kept or discarded,
+  one row or all, is one step of the history; a structure made of one kept
+  says *chosen in a conversation, kept by you* on its record.
 - **What an answer holds for** is the question's key: the row by its lasting
   id, the atoms and bonds asked about, and the answers there are. A structure
   moved, or an edit elsewhere, changes none of them. A structure drawn as
   another asks nothing until the next run, and is then asked about anew. An
-  answer no question matched in two runs, one after the other, is dropped.
+  answer no question matched in two runs that asked, one after the other, is
+  dropped; set to do otherwise, the step keeps its answers for when it asks
+  again. A structure that comes in twice, from two sets, is asked about once,
+  and the answer is both rows'. A procedure saved of the step has none of its
+  answers.
 - **Not asked**: what is set aside for another reason (an allene's axis, more
   than *At most*, too long to examine). Of a structure with AND or OR groups
   only *Every stereoisomer* and *Set aside* are offered, its halves being no

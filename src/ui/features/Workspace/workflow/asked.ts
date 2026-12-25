@@ -10,7 +10,7 @@
  */
 import type { WorkspaceDocument } from "../document";
 import type { StepKind } from "./kinds";
-import type { AskedAnswer, AskedQuestion, DrawnRecord, WorkflowStep } from "../store/types";
+import type { AskedAnswer, AskedQuestion, DrawnRecord, ProposedAnswer, WorkflowStep } from "../store/types";
 import type { OptionValues } from "../../../../lib/options";
 import { drawnKey, hash, structureIdAt, type DrawnEntry } from "./entries";
 import { cameIn, stepOf, type Flow } from "./flow";
@@ -71,7 +71,7 @@ export function answersKept(answers: WorkflowStep["answers"], met: ReadonlySet<s
   return kept.length ? Object.fromEntries(kept) : undefined;
 }
 
-/** A question that waits: with its row's place among what comes into the step now, from 0, its atoms on the page where it is drawn there, and what it is drawn as where it is held off it. */
+/** A question that waits: with its row's place among what comes into the step now, from 0, its atoms on the page where it is drawn there - in no order: a question's places are those of the page's -, and what it is drawn as where it is held off it. */
 export type Waiting = { question: AskedQuestion; place: number; ids?: readonly number[]; held?: DrawnEntry["drawn"] };
 
 /** The questions of a step's last run not answered since, whatever became of their rows: none where the step no longer asks. */
@@ -100,14 +100,115 @@ export function waitingAt(doc: Flow, step: WorkflowStep): { waiting: Waiting[]; 
   return { waiting: waiting.sort((p, q) => p.place - q.place), of: rows.length };
 }
 
-/** `doc` with questions of a step answered, each with its choice: those it does not ask, or does not offer, left out - `doc` itself where none is left. `at`: when. */
-export function answered(doc: WorkspaceDocument, id: number, given: readonly { key: string; choice: string }[], at: number): WorkspaceDocument {
+/** `step` without what was proposed for the questions `keys`: itself, where nothing was. */
+function proposedLess(step: WorkflowStep, keys: Iterable<string>): WorkflowStep {
+  const gone = new Set(keys);
+  const { proposed, ...rest } = step;
+  const left = Object.entries(proposed ?? {}).filter(([key]) => !gone.has(key));
+  if (left.length === Object.keys(proposed ?? {}).length) return step;
+  return left.length ? { ...rest, proposed: Object.fromEntries(left) } : rest;
+}
+
+/** `doc` with questions of a step answered, each with its choice: those it does not ask, or does not offer, left out - `doc` itself where none is left. `at`: when; `by`: a conversation's, kept. What was proposed for them goes. */
+export function answered(doc: WorkspaceDocument, id: number, given: readonly { key: string; choice: string }[], at: number, by?: "conversation"): WorkspaceDocument {
   const step = stepOf(doc, id);
-  const by = new Map((step?.ran?.asked ?? []).map((q) => [q.key, q]));
-  const good = given.filter((g) => by.has(g.key) && offers(by.get(g.key)!, g.choice) && step?.answers?.[g.key]?.choice !== g.choice);
+  const askedNow = new Map((step?.ran?.asked ?? []).map((q) => [q.key, q]));
+  const good = given.filter((g) => askedNow.has(g.key) && offers(askedNow.get(g.key)!, g.choice) && step?.answers?.[g.key]?.choice !== g.choice);
   if (!step || !good.length) return doc;
-  const answers = { ...step.answers, ...Object.fromEntries(good.map((g) => [g.key, { choice: g.choice, at }])) };
-  return { ...doc, steps: doc.steps!.map((s) => (s.id === id ? { ...s, answers } : s)) };
+  const answers = { ...step.answers, ...Object.fromEntries(good.map((g) => [g.key, { choice: g.choice, at, ...(by ? { by } : {}) }])) };
+  return { ...doc, steps: doc.steps!.map((s) => (s.id === id ? { ...proposedLess(s, good.map((g) => g.key)), answers } : s)) };
+}
+
+/**
+ * `doc` with step `id`'s questions handed to a conversation, or to none: one
+ * at a time holds them. To none in a state of the page that has no such
+ * conversation - before it was made, or once it is deleted -: another may
+ * be given its number there, and was handed nothing.
+ */
+export function handedTo(doc: WorkspaceDocument, id: number, conversation: number | null): WorkspaceDocument {
+  const step = stepOf(doc, id);
+  const to = conversation != null && doc.conversations?.some((c) => c.id === conversation) ? conversation : undefined;
+  if (!step || step.handed === to) return doc;
+  const { handed: _handed, ...rest } = step;
+  return { ...doc, steps: doc.steps!.map((s) => (s.id === id ? { ...rest, ...(to != null ? { handed: to } : {}) } : s)) };
+}
+
+/** Who proposed what a conversation no longer there did: none's number (they begin at 1). */
+const NO_CONVERSATION = 0;
+
+/** `steps` with the conversations they name - handed their questions, or having proposed for them - each by the number `to` gives it: handed to none where it gives none, what that one proposed kept for the person. A file numbers its conversations by their places (conversation/saved). */
+export function conversationsNumbered(steps: readonly WorkflowStep[], to: (id: number) => number | undefined): WorkflowStep[] {
+  return steps.map((step) => {
+    if (step.handed == null && !step.proposed) return step;
+    const { handed, proposed: said, ...rest } = step;
+    const now = handed != null ? to(handed) : undefined;
+    return { ...rest, ...(now != null ? { handed: now } : {}), ...(said ? { proposed: Object.fromEntries(Object.entries(said).map(([key, p]) => [key, { ...p, by: to(p.by) ?? NO_CONVERSATION }])) } : {}) };
+  });
+}
+
+/**
+ * `doc` with what conversation `by` says of step `id`'s questions put down as
+ * proposed: each question that still waits and that no other conversation's
+ * proposal stands on, its choice one it offers - or none, left open. The
+ * person's own answer is never written over: a question they answered waits
+ * no more.
+ */
+export function proposed(doc: WorkspaceDocument, id: number, by: number, said: readonly { key: string; choice?: string; why?: string }[], at: number): WorkspaceDocument {
+  const step = stepOf(doc, id);
+  if (!step || step.handed !== by) return doc;
+  const open = new Map(waitingAt(doc, step).waiting.map((w) => [w.question.key, w.question]));
+  const good = said.filter((g) => {
+    const q = open.get(g.key);
+    const other = step.proposed?.[g.key];
+    return q && (g.choice == null || offers(q, g.choice)) && (!other || other.by === by);
+  });
+  if (!good.length) return doc;
+  const now = { ...step.proposed, ...Object.fromEntries(good.map((g): [string, ProposedAnswer] => [g.key, { ...(g.choice != null ? { choice: g.choice } : {}), ...(g.why ? { why: g.why } : {}), by, at }])) };
+  return { ...doc, steps: doc.steps!.map((s) => (s.id === id ? { ...s, proposed: now } : s)) };
+}
+
+/** `doc` with the answers proposed for the questions `keys` kept as the step's: those whose question still waits as it was then; one that has changed or gone since is let go, and one left open stays so, with why. */
+export function proposedKept(doc: WorkspaceDocument, id: number, keys: readonly string[], at: number): WorkspaceDocument {
+  const step = stepOf(doc, id);
+  if (!step) return doc;
+  const open = new Set(waitingAt(doc, step).waiting.map((w) => w.question.key));
+  const given = keys.flatMap((key) => (open.has(key) && step.proposed?.[key]?.choice != null ? [{ key, choice: step.proposed[key].choice }] : []));
+  return proposedDiscarded(given.length ? answered(doc, id, given, at, "conversation") : doc, id, keys.filter((key) => !open.has(key)));
+}
+
+/** `doc` with what was proposed for the questions `keys` let go: they wait as before. */
+export function proposedDiscarded(doc: WorkspaceDocument, id: number, keys: readonly string[]): WorkspaceDocument {
+  const step = stepOf(doc, id);
+  const less = step && proposedLess(step, keys);
+  return !step || less === step ? doc : { ...doc, steps: doc.steps!.map((s) => (s.id === id ? less! : s)) };
+}
+
+
+type Steps = { steps?: WorkflowStep[] };
+
+/** Whether two states of a page differ in what is proposed for steps' questions alone, whatever was said in its conversations. */
+function onlyProposed(was: WorkspaceDocument, now: WorkspaceDocument): boolean {
+  const same = (a: object, b: object, but: readonly string[]) => [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => but.includes(k) || (a as Record<string, unknown>)[k] === (b as Record<string, unknown>)[k]);
+  const [p, q] = [was.steps ?? [], now.steps ?? []];
+  return same(was, now, ["conversations", "steps"]) && p.length === q.length && p.every((s, i) => same(s, q[i], ["proposed"]));
+}
+
+/** What a turn proposed for steps' questions, by step - its *Keep* and *Discard* are of those too -, and whether that is all it did to the page. */
+export type Proposed = { of: { step: number; keys: string[] }[]; alone: boolean };
+export const proposedOf = (was: WorkspaceDocument, now: WorkspaceDocument): Proposed | undefined => {
+  const of = proposedBetween(was, now);
+  return of.length ? { of, alone: onlyProposed(was, now) } : undefined;
+};
+
+/** The questions proposed answers were put down for between two states of a page, by step: what a turn's Keep and Discard are of. */
+export function proposedBetween(was: Steps, now: Steps): { step: number; keys: string[] }[] {
+  const before = new Map((was.steps ?? []).map((s) => [s.id, s.proposed]));
+  return (now.steps ?? []).flatMap((s) => {
+    const had = before.get(s.id);
+    if (!s.proposed || s.proposed === had) return [];
+    const keys = Object.entries(s.proposed).flatMap(([key, p]) => (had?.[key] === p ? [] : [key]));
+    return keys.length ? [{ step: s.id, keys }] : [];
+  });
 }
 
 /** `doc` with what step `id`'s run left waiting kept with that run, and its answers settled by the questions it met. */
@@ -116,7 +217,8 @@ export function askedKept(doc: WorkspaceDocument, id: number, asked: readonly As
     ...doc,
     steps: doc.steps?.map((s) => {
       if (s.id !== id || !s.ran) return s;
-      const { answers, ...rest } = s;
+      // (what was proposed, for the questions met again alone: one no longer asked has nothing to be kept for)
+      const { answers, ...rest } = proposedLess(s, Object.keys(s.proposed ?? {}).filter((key) => !met.has(key)));
       const kept = answersKept(answers, met);
       return { ...rest, ran: { ...s.ran, ...(asked.length ? { asked: [...asked] } : {}) }, ...(kept ? { answers: kept } : {}) };
     }),
@@ -130,6 +232,8 @@ const isText = (v: unknown, most: number): v is string => typeof v === "string" 
 const isPlace = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
 const KEY = 40;
 const SMILES_MOST = 4000;
+/** How long why an answer is proposed may be: a line or two on the card. */
+export const WHY_MOST = 160;
 
 /** The questions a file kept with a run: each whole, or left out. */
 export function readAsked(v: unknown): AskedQuestion[] {
@@ -146,8 +250,20 @@ export function readAsked(v: unknown): AskedQuestion[] {
 export function readAnswers(v: unknown): WorkflowStep["answers"] {
   if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
   const all = Object.entries(v as Record<string, Partial<Record<keyof AskedAnswer, unknown>> | null>).flatMap(([key, a]): [string, AskedAnswer][] =>
-    isText(key, KEY) && a && isText(a.choice, SMILES_MOST) && typeof a.at === "number" && Number.isFinite(a.at) ? [[key, { choice: a.choice, at: a.at, ...(a.missed === true ? { missed: true as const } : {}) }]] : [],
+    isText(key, KEY) && a && isText(a.choice, SMILES_MOST) && typeof a.at === "number" && Number.isFinite(a.at) ? [[key, { choice: a.choice, at: a.at, ...(a.by === "conversation" ? { by: "conversation" as const } : {}), ...(a.missed === true ? { missed: true as const } : {}) }]] : [],
   );
+  return all.length ? Object.fromEntries(all) : undefined;
+}
+
+/** What a file kept as proposed for a step's questions: each whole, or left out; none, where there is none. */
+export function readProposed(v: unknown): WorkflowStep["proposed"] {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
+  const all = Object.entries(v as Record<string, Partial<Record<keyof ProposedAnswer, unknown>> | null>).flatMap(([key, p]): [string, ProposedAnswer][] => {
+    if (!isText(key, KEY) || !p || !isPlace(p.by) || typeof p.at !== "number" || !Number.isFinite(p.at)) return [];
+    const [choice, why] = [isText(p.choice, SMILES_MOST) ? p.choice : undefined, isText(p.why, WHY_MOST) ? p.why : undefined];
+    if (p.choice !== undefined && choice === undefined) return [];
+    return [[key, { ...(choice ? { choice } : {}), ...(why ? { why } : {}), by: p.by, at: p.at }]];
+  });
   return all.length ? Object.fromEntries(all) : undefined;
 }
 

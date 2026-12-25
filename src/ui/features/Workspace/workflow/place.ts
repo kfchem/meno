@@ -8,7 +8,7 @@
  * card a wire from an exit or a set brought.
  */
 import { unanswered } from "./asked";
-import { ASKED_GAP, ASKED_W, askedHigh } from "./askedCard";
+import { ASKED_GAP, ASKED_W, askedHigh, FOOT, proposedHigh, ROWS_SHOWN } from "./askedCard";
 import type { WorkspaceDocument } from "../document";
 import type { WireEnd, WorkflowSet, WorkflowStep } from "../store/types";
 import { inside, setMembers, structuresOf, type Frame } from "./entries";
@@ -96,7 +96,11 @@ const INK_REACH = 8 * NOMINAL_BOND_LENGTH;
 /** Where the questions a step's run left waiting stand (workflow/askedCard): under the step's card, as tall as they are closed; none where none waits. */
 function askedFrame(s: WorkflowStep): Frame[] {
   const n = unanswered(s).length;
-  return n ? [frameAt(s.x, s.y - CARD_TALL - ASKED_GAP, ASKED_W, askedHigh(n))] : [];
+  if (!n) return [];
+  // (and what is proposed in the rows it shows, at its tallest, and its foot)
+  const proposed = Object.values(s.proposed ?? {}).map(proposedHigh).sort((a, b) => b - a).slice(0, ROWS_SHOWN);
+  const more = proposed.reduce((sum, h) => sum + h, 0) + (proposed.length > 1 ? FOOT.line : 0) + (s.handed != null ? FOOT.line : 0);
+  return [frameAt(s.x, s.y - CARD_TALL - ASKED_GAP, ASKED_W, askedHigh(n, more))];
 }
 
 /**
