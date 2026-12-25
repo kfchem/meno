@@ -6,12 +6,15 @@
  * a row, arrows tied to atoms - and the whole drawn as the app draws a copy
  * of its drawing (`drawingSvg`).
  *
- * Nothing here is part of the app, and its input may change.
+ * Nothing here is part of the app; its input is a promised interface
+ * (docs/MANIFESTS.md), held to manifest-v1.schema.json.
  */
 import { captionSet } from "../../../src/lib/chem/captions";
 import { arrowsWithWords, ARROW_CLEAR } from "../../../src/lib/chem/captions";
 import { labelSetOf } from "../../../src/lib/chem/layout2d";
 import { gridOf } from "../../../src/lib/layout/many";
+import { heldTo, type Path, type Schema } from "../manifest";
+import v1 from "./manifest-v1.schema.json";
 import type { Ref } from "../../../src/lib/chem/reference";
 import { endsTaken, linkArrows, relationAtoms, type Relation, type RelationKind, type RelationShape } from "../../../src/lib/chem/relation";
 import { writtenH } from "../../../src/lib/chem/relationArrow";
@@ -29,7 +32,7 @@ import { movedBy, onNumbers } from "../../../src/ui/features/Workspace/utils/ren
 
 /** Words over and under the arrow after an item: each line of them is a line of the text. */
 export type ArrowWords = { over?: string; under?: string };
-/** What is highlighted in an item, by number from 1 in its file's order, and the colour (#rrggbb) it is highlighted in. */
+/** What is highlighted in an item in one colour, by number from 1 in its file's order, and that colour (#rrggbb). */
 export type Highlight = { atoms?: number[]; bonds?: number[]; color?: string };
 /**
  * An end of an arrow tied to the drawing, by number from 1 in its file's order, as a highlight's are: an atom - its number, or
@@ -49,14 +52,15 @@ export type ItemSpec = {
   /** The structure's file (.mol, .sdf or .rxn), by its path from the manifest's folder. */
   file: string;
   /** The caption's first line, centred under the structure. */
-  id?: string;
-  /** Its second line: a value, say. */
-  value?: string;
+  id?: string | number;
+  /** The lines after it: a value, say, or several, a line each. */
+  value?: string | number | (string | number)[];
   /** Which record of an .sdf file (from 1; the first unless said). */
   record?: number;
   /** The file's own coordinates, as they are (scaled to the bond length): not Meno's layout. An .rxn file is always drawn as it is. */
   keepLayout?: boolean;
-  highlight?: Highlight;
+  /** What is highlighted: in one colour, or - a list - each part in its own. */
+  highlight?: Highlight | Highlight[];
   /** An arrow from this item to the next, with these words over it and under it. */
   arrowAfter?: ArrowWords;
   /** Arrows between atoms of this item, in the order they are laid. */
@@ -74,6 +78,8 @@ export type FigureSpec = {
   style?: string;
 };
 export type Manifest = {
+  /** The manifest's version; unset, 1. */
+  version?: number;
   /** A style preset's id (`STYLE_PRESETS`); unset, the first. */
   style?: string;
   /** The folder the SVG files go to, from the manifest's folder (default: that folder). */
@@ -87,8 +93,6 @@ export type FigureDrawn = { name: string; svg: string; drawn: Drawn; ties: Tie[]
 /** Something in the manifest that cannot be drawn: it says which figure, and which item. */
 export class FigureError extends Error {}
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const COLOR = /^#[0-9a-fA-F]{6}$/;
 const DEFAULT_HIGHLIGHT = "#ffd400";
 /** World units: between items, and between a structure and its caption. */
 const GAP = 3.6;
@@ -97,11 +101,10 @@ const CAPTION_GAP = 0.8;
 const ARROW_BONDS = 3;
 const ARROW_GAP = 1;
 
-const where = (figure: string, item?: number, spec?: ItemSpec) =>
-  item == null ? `figure "${figure}"` : `figure "${figure}", item ${item + 1}${spec?.id ? ` ("${spec.id}")` : spec?.file ? ` (${spec.file})` : ""}`;
+/** What tells an item from the others beside its number: its name, else its file. */
+const itemSaid = (spec: Partial<ItemSpec> | null | undefined) => (spec?.id ? ` ("${spec.id}")` : spec?.file ? ` (${spec.file})` : "");
 
 type ArrowList = "links" | "electrons";
-const ARROW_FIELDS: Record<ArrowList, readonly string[]> = { links: ["from", "to", "heads", "head", "dash", "side", "color"], electrons: ["from", "to", "half", "color"] };
 const HEADS: Record<string, readonly [boolean, boolean]> = { both: [true, true], from: [true, false], to: [false, true], none: [false, false] };
 
 /** What an arrow's end may name: an atom, the H's written in its label, a bond, or a gap. */
@@ -109,104 +112,76 @@ type EndRef = Extract<Ref, { atom: number } | { bond: number } | { gap: readonly
 /** An arrow of an item as its manifest gives it: a relation whose ends name the file's atoms and bonds by number from 1, not yet by id - and, for what is said of it, which arrow it is. */
 type ArrowGiven = { kind: RelationKind; ends: EndRef[]; shape?: RelationShape; color?: string; which: string };
 
-/** One end of an arrow as the manifest writes it (`EndSpec`), by the file's numbers - or the mistake, said of `which` end. */
-function endGiven(v: unknown, list: ArrowList, which: string): EndRef {
-  let end: EndRef | null = null;
-  if (typeof v === "number") end = { atom: v };
-  else if (isObject(v)) {
-    const keys = Object.keys(v).sort().join(" ");
-    if (keys === "atom") end = { atom: v.atom as number };
-    else if (keys === "atom h" && typeof v.h === "boolean") end = v.h ? { atom: v.atom as number, h: true } : { atom: v.atom as number };
-    else if (keys === "bond") end = { bond: v.bond as number };
-    else if (keys === "gap" && Array.isArray(v.gap) && v.gap.length === 2) end = { gap: [v.gap[0] as number, v.gap[1] as number] };
-  }
-  if (!end)
-    throw new FigureError(`${which}: an end is an atom's number, {"atom": n}, {"atom": n, "h": true}, {"bond": n} or {"gap": [a, b]}, by number from 1 in the file's order - not ${JSON.stringify(v)}.`);
-  if (list === "links" && !("atom" in end)) throw new FigureError(`${which}: an arrow between atoms ends on an atom or the H's written in its label, not on a ${"bond" in end ? "bond" : "gap"}.`);
-  if (list === "electrons" && "atom" in end && end.h) throw new FigureError(`${which}: an electron-pushing arrow ends on an atom, a bond or a gap, not on the H's written in a label.`);
-  return end;
-}
+/** One end of an arrow as the manifest writes it (`EndSpec`), by the file's numbers. */
+const endGiven = (end: EndSpec): EndRef => (typeof end === "number" ? { atom: end } : "atom" in end ? { atom: end.atom, ...(end.h ? { h: true as const } : {}) } : end);
 
 /** The arrows an item lists (`links`, then `electrons`), as relations on the file's numbers: each checked as far as it can be without the file. */
 function arrowsGiven(spec: ItemSpec, at: string): ArrowGiven[] {
-  const out: ArrowGiven[] = [];
-  for (const list of ["links", "electrons"] as const) {
-    const listed: unknown = spec[list];
-    if (listed == null) continue;
-    if (!Array.isArray(listed)) throw new FigureError(`${at}: "${list}" must be a list of arrows ({"from": ..., "to": ...}).`);
-    listed.forEach((v: unknown, k) => {
-      const which = `${at}: arrow ${k + 1} of "${list}"`;
-      if (!isObject(v)) throw new FigureError(`${which} must be an object ({"from": ..., "to": ...}).`);
-      const odd = Object.keys(v).find((key) => !ARROW_FIELDS[list].includes(key));
-      if (odd) throw new FigureError(`${which}: "${odd}" is not one of its fields (${ARROW_FIELDS[list].join(", ")}).`);
-      if (v.from == null || v.to == null) throw new FigureError(`${which} needs a "from" and a "to".`);
-      const ends = [endGiven(v.from, list, `${which}, its "from"`), endGiven(v.to, list, `${which}, its "to"`)];
-      const kind: RelationKind = list === "links" ? "link" : "electrons";
-      // (two ends as its kind takes them, asked as the page asks it: never the same end twice, an arrow between atoms on two atoms)
-      if (!endsTaken(kind, ends)) throw new FigureError(`${which}: its two ends are ${list === "links" ? "on one atom; it ties two" : "the same"}.`);
-      if (v.color != null && !(typeof v.color === "string" && COLOR.test(v.color))) throw new FigureError(`${which}: "color" is #rrggbb.`);
-      const flag = (key: string) => {
-        if (v[key] != null && typeof v[key] !== "boolean") throw new FigureError(`${which}: "${key}" is true or false.`);
-        return v[key] === true;
-      };
-      let shape: RelationShape;
-      if (list === "links") {
-        const word = (key: string, words: readonly string[]) => {
-          if (v[key] != null && !words.includes(v[key] as string)) throw new FigureError(`${which}: "${key}" is ${words.map((w) => `"${w}"`).join(", ")}.`);
-          return v[key] as string | undefined;
-        };
-        const heads = HEADS[word("heads", Object.keys(HEADS)) ?? "both"];
-        const head = word("head", ["open", "filled"]);
-        const side = word("side", ["left", "right"]);
-        // (as the page keeps one: only what differs from how Meno draws one - lib/chem/relation `RelationShape`)
-        shape = {
-          ...(heads[0] && heads[1] ? {} : { heads }),
-          ...(head === "filled" ? { head: "filled" as const } : {}),
-          ...(flag("dash") ? { dash: true as const } : {}),
-          ...(side ? { side: side === "left" ? (1 as const) : (-1 as const) } : {}),
-        };
-      } else {
-        shape = flag("half") ? { half: true } : {};
-      }
-      out.push({ kind, ends, ...(Object.keys(shape).length ? { shape } : {}), ...(v.color ? { color: v.color as string } : {}), which });
-    });
-  }
-  return out;
+  // (two ends as its kind takes them, asked as the page asks it: never the same end twice, an arrow between atoms on two atoms)
+  const ended = (list: ArrowList, k: number, given: { from: EndSpec; to: EndSpec }) => {
+    const which = `${at}: arrow ${k + 1} of "${list}"`;
+    const ends = [endGiven(given.from), endGiven(given.to)];
+    if (!endsTaken(list === "links" ? "link" : "electrons", ends)) throw new FigureError(`${which}: its two ends are ${list === "links" ? "on one atom; it ties two" : "the same"}.`);
+    return { which, ends };
+  };
+  const links = (spec.links ?? []).map((v, k): ArrowGiven => {
+    const heads = HEADS[v.heads ?? "both"];
+    // (as the page keeps one: only what differs from how Meno draws one - lib/chem/relation `RelationShape`)
+    const shape: RelationShape = {
+      ...(heads[0] && heads[1] ? {} : { heads }),
+      ...(v.head === "filled" ? { head: "filled" as const } : {}),
+      ...(v.dash ? { dash: true as const } : {}),
+      ...(v.side ? { side: v.side === "left" ? (1 as const) : (-1 as const) } : {}),
+    };
+    return { kind: "link", ...ended("links", k, v), ...(Object.keys(shape).length ? { shape } : {}), ...(v.color ? { color: v.color } : {}) };
+  });
+  const electrons = (spec.electrons ?? []).map((v, k): ArrowGiven => ({ kind: "electrons", ...ended("electrons", k, v), ...(v.half ? { shape: { half: true } } : {}), ...(v.color ? { color: v.color } : {}) }));
+  return [...links, ...electrons];
 }
 
-/** The manifest's own mistakes, found before any file is read. */
-function checked(manifest: unknown): Manifest {
-  if (!isObject(manifest) || !Array.isArray(manifest.figures)) throw new FigureError(`The manifest must be an object with a "figures" list.`);
-  const presets = STYLE_PRESETS.map((p) => p.id);
-  const preset = (id: unknown, at: string) => {
-    if (id != null && (typeof id !== "string" || !presets.includes(id))) throw new FigureError(`${at}: unknown style ${JSON.stringify(id)} (presets: ${presets.join(", ")}).`);
+/** The part of the manifest a fault is in, as every refusal here names it: the figure, by its name where it has one, and the item. */
+function placeIn(manifest: unknown): (path: Path) => { said: string; length: number } {
+  return (path) => {
+    if (path[0] !== "figures" || typeof path[1] !== "number") return { said: "The manifest", length: 0 };
+    const figure = (manifest as { figures: (Partial<FigureSpec> | null)[] }).figures[path[1]];
+    const name = typeof figure?.name === "string" && figure.name ? `figure "${figure.name}"` : `figure ${path[1] + 1}`;
+    if (path[2] !== "items" || typeof path[3] !== "number") return { said: name, length: 2 };
+    const item = figure!.items![path[3]] as ItemSpec | null;
+    return { said: `${name}, item ${path[3] + 1}${itemSaid(item)}`, length: 4 };
   };
-  preset(manifest.style, "The manifest");
+}
+
+/**
+ * The manifest's own mistakes, found before any file is read. An unknown field of a manifest that says no version is passed over, as
+ * it was before there was one, and `said` is told; but never one of an arrow tied to atoms, which was always refused.
+ */
+function checked(manifest: unknown, said: (line: string) => void): Manifest {
+  const where = placeIn(manifest);
+  const unversioned = (manifest as Partial<Manifest> | null)?.version == null;
+  const given = heldTo<Manifest>({ 1: v1 as Schema }, manifest, {
+    where,
+    refused: (words) => new FigureError(words),
+    passedOver: (fault, words) => {
+      if (fault.what !== "unknown" || !unversioned || fault.path.includes("links") || fault.path.includes("electrons")) return false;
+      said(`${words} It is passed over; a manifest with "version": 1 is refused for it.`);
+      return true;
+    },
+  });
   const names = new Set<string>();
-  manifest.figures.forEach((f: unknown, i) => {
-    if (!isObject(f)) throw new FigureError(`Figure ${i + 1} is not an object.`);
-    const name = typeof f.name === "string" ? f.name : "";
-    if (!/^[\w.-]+$/.test(name)) throw new FigureError(`Figure ${i + 1} needs a "name" of letters, digits, "_", "-" and "." (it is the file's name).`);
-    if (names.has(name)) throw new FigureError(`${where(name)}: the name is used twice.`);
-    names.add(name);
-    preset(f.style, where(name));
-    const listed = f.items;
-    if (!Array.isArray(listed) || !listed.length) throw new FigureError(`${where(name)}: "items" must be a list with at least one item.`);
-    if (f.columns != null && (!Number.isInteger(f.columns) || (f.columns as number) < 1)) throw new FigureError(`${where(name)}: "columns" must be a whole number of 1 or more.`);
-    listed.forEach((it: unknown, j) => {
-      const spec = it as ItemSpec;
-      if (!isObject(it) || typeof it.file !== "string" || !it.file) throw new FigureError(`${where(name, j)}: an item needs a "file".`);
-      if (!/\.(mol|sdf|rxn)$/i.test(it.file)) throw new FigureError(`${where(name, j, spec)}: "${it.file}" is not a .mol, .sdf or .rxn file.`);
-      if (it.arrowAfter != null) {
-        if (f.columns != null) throw new FigureError(`${where(name, j, spec)}: an arrow stands between items of a row; this figure is a grid ("columns").`);
-        if (j === listed.length - 1) throw new FigureError(`${where(name, j, spec)}: "arrowAfter" on the last item has no item to point to.`);
+  given.figures.forEach((f, i) => {
+    if (names.has(f.name)) throw new FigureError(`figure "${f.name}": the name is used twice.`);
+    names.add(f.name);
+    f.items.forEach((item, j) => {
+      const at = where(["figures", i, "items", j]).said;
+      if (item.arrowAfter) {
+        if (f.columns != null) throw new FigureError(`${at}: "arrowAfter" stands between items of a row; this figure is a grid ("columns").`);
+        if (j === f.items.length - 1) throw new FigureError(`${at}: "arrowAfter" on the last item has no item to point to.`);
       }
-      const h = it.highlight;
-      if (h != null && (!isObject(h) || (h.color != null && !(typeof h.color === "string" && COLOR.test(h.color))))) throw new FigureError(`${where(name, j, spec)}: "highlight" is {atoms, bonds, color}, the colour as #rrggbb.`);
-      arrowsGiven(spec, where(name, j, spec));
+      if (item.record != null && !/\.sdf$/i.test(item.file)) throw new FigureError(`${at}: "record" is for an .sdf file.`);
+      arrowsGiven(item, at);
     });
   });
-  return manifest as unknown as Manifest;
+  return given;
 }
 
 /** A number of a file's atoms or bonds, from 1: it must be one the file has. */
@@ -215,6 +190,22 @@ function numbered(list: readonly number[] | undefined, count: number, what: stri
     if (!Number.isInteger(n) || n < 1 || n > count) throw new FigureError(`${at}: ${what} ${JSON.stringify(n)} is not in the file, which has ${count} (numbered from 1).`);
     return n;
   });
+}
+
+/** The colour of each atom, or bond, of an item that is highlighted, by its id: a list's parts each in their own, none in two. */
+function highlighted(spec: ItemSpec, which: "atoms" | "bonds", list: readonly { id: number }[], at: string): Map<number, string> {
+  const parts = spec.highlight == null ? [] : Array.isArray(spec.highlight) ? spec.highlight : [spec.highlight];
+  const what = which === "atoms" ? "atom" : "bond";
+  const colours = new Map<number, string>();
+  for (const part of parts) {
+    const color = part.color ?? DEFAULT_HIGHLIGHT;
+    for (const n of numbered(part[which], list.length, what, at)) {
+      const before = colours.get(list[n - 1].id);
+      if (before != null && before.toLowerCase() !== color.toLowerCase()) throw new FigureError(`${at}: "highlight" has ${what} ${n} in two colours, ${before} and ${color}.`);
+      colours.set(list[n - 1].id, color);
+    }
+  }
+  return colours;
 }
 
 type Aromatic = { aromaticEnabled: boolean; aromaticRings: Record<string, boolean> };
@@ -237,8 +228,6 @@ async function drawnItem(spec: ItemSpec, at: string, read: (path: string) => str
     if (!Number.isInteger(n) || n < 1 || n > records.length) throw new FigureError(`${at}: "${spec.file}" has ${records.length} record${records.length === 1 ? "" : "s"}; record ${JSON.stringify(n)} is not one of them.`);
     text = records[n - 1];
     name = "record.mol";
-  } else if (spec.record != null) {
-    throw new FigureError(`${at}: "record" is for an .sdf file.`);
   }
   let drawn: Drawn;
   try {
@@ -247,8 +236,8 @@ async function drawnItem(spec: ItemSpec, at: string, read: (path: string) => str
     throw new FigureError(`${at}: ${e instanceof Error ? e.message : String(e)}`);
   }
   if (!drawn.atoms.length) throw new FigureError(`${at}: "${spec.file}" holds no flat structure (a 3D structure is not drawn here).`);
-  const atomIds = numbered(spec.highlight?.atoms, drawn.atoms.length, "atom", at).map((n) => drawn.atoms[n - 1].id);
-  const bondIds = numbered(spec.highlight?.bonds, drawn.bonds.length, "bond", at).map((n) => drawn.bonds[n - 1].id);
+  const atomColours = highlighted(spec, "atoms", drawn.atoms, at);
+  const bondColours = highlighted(spec, "bonds", drawn.bonds, at);
   // (the arrows between atoms a MOL or SD file holds - as data on their two atoms, as Meno writes them - taken off its atoms as opening
   //  it on the page takes them, those on its atoms kept: utils/relations `linksRead`, `relationsOpened`)
   const opened = linksRead(drawn);
@@ -276,13 +265,10 @@ async function drawnItem(spec: ItemSpec, at: string, read: (path: string) => str
     }
     drawn = { ...drawn, atoms: model.atoms, bonds: model.bonds };
   }
-  const color = spec.highlight?.color ?? DEFAULT_HIGHLIGHT;
-  const aSet = new Set(atomIds);
-  const bSet = new Set(bondIds);
   // (by id, which the layout keeps: a file's atom is the same atom after it)
-  const atoms = drawn.atoms.map((a) => (aSet.has(a.id) ? { ...a, highlight: color } : a));
-  const bonds = drawn.bonds.map((b) => (bSet.has(b.id) ? { ...b, highlight: color } : b));
-  if (aSet.size !== atoms.filter((a) => a.highlight === color && aSet.has(a.id)).length || bSet.size !== bonds.filter((b) => bSet.has(b.id)).length)
+  const atoms = drawn.atoms.map((a) => (atomColours.has(a.id) ? { ...a, highlight: atomColours.get(a.id) } : a));
+  const bonds = drawn.bonds.map((b) => (bondColours.has(b.id) ? { ...b, highlight: bondColours.get(b.id) } : b));
+  if (atomColours.size !== atoms.filter((a) => atomColours.has(a.id)).length || bondColours.size !== bonds.filter((b) => bondColours.has(b.id)).length)
     throw new FigureError(`${at}: Meno's layout did not keep the atoms or bonds to highlight.`);
   const laid = { atoms, bonds };
   if (relations.some((r) => !relationAtoms(r, refPageOf(laid)))) throw new FigureError(`${at}: Meno's layout did not keep the atoms an arrow is tied to.`);
@@ -302,7 +288,7 @@ async function drawnItem(spec: ItemSpec, at: string, read: (path: string) => str
   return { drawn: out, bounds: layout.bounds };
 }
 
-type Placed = { drawn: Drawn; w: number; h: number; cx: number; cy: number; id?: string; caption?: { text: string; halfW: number; halfH: number } };
+type Placed = { drawn: Drawn; w: number; h: number; cx: number; cy: number; caption?: { text: string; halfW: number; halfH: number } };
 
 /** An arrow's end on ids raised by the first free ones: an atom's, a gap's two atoms', a bond's. */
 function raisedEnd(e: Ref, atomBase: number, bondBase: number): Ref {
@@ -335,11 +321,11 @@ async function drawnFigure(fig: FigureSpec, style: DrawingStyle, read: (path: st
   const aromatic = { aromaticEnabled: doc.aromaticEnabled, aromaticRings: doc.aromaticRings };
   const items: Placed[] = [];
   for (const [j, spec] of fig.items.entries()) {
-    const at = where(fig.name, j, spec);
+    const at = `figure "${fig.name}", item ${j + 1}${itemSaid(spec)}`;
     // (how far it reaches with its arrows: an arc outside the skeleton is kept clear of the next item and of the caption)
     const { drawn, bounds } = await drawnItem(spec, at, read, style, aromatic);
     const { min, max } = bounds;
-    items.push({ drawn, w: max.x - min.x, h: max.y - min.y, cx: (min.x + max.x) / 2, cy: (min.y + max.y) / 2, ...(spec.id ? { id: spec.id } : {}) });
+    items.push({ drawn, w: max.x - min.x, h: max.y - min.y, cx: (min.x + max.x) / 2, cy: (min.y + max.y) / 2, });
   }
   // (the size of the labels, as the drawing sets them)
   const opts = drawingLayout({ atoms: [], bonds: [] }, aromatic, style).opts;
@@ -349,7 +335,7 @@ async function drawnFigure(fig: FigureSpec, style: DrawingStyle, read: (path: st
     return { text, halfW: s.halfW, halfH: s.halfH };
   };
   fig.items.forEach((spec, j) => {
-    const text = [spec.id, spec.value].filter((l): l is string => !!l).join("\n");
+    const text = [spec.id, spec.value].flat().filter((l) => l != null && l !== "").join("\n");
     if (text) items[j].caption = wordsOf(text);
   });
   const structH = Math.max(...items.map((p) => p.h));
@@ -463,10 +449,10 @@ async function tiesOf(drawn: Drawn, itemOf: readonly number[]): Promise<Tie[]> {
  * what each of its arrows between atoms ties. `read` gives a file's text by
  * its path from the manifest's folder, and throws where it cannot. A
  * mistake in the manifest or a file is a `FigureError` naming the figure
- * and the item.
+ * and the item; `said` is told what is passed over in one.
  */
-export async function drawFigures(manifest: unknown, read: (path: string) => string): Promise<FigureDrawn[]> {
-  const given = checked(manifest);
+export async function drawFigures(manifest: unknown, read: (path: string) => string, said: (line: string) => void = () => {}): Promise<FigureDrawn[]> {
+  const given = checked(manifest, said);
   const doc = emptyWorkspaceDocument();
   const aromatic = { aromaticEnabled: doc.aromaticEnabled, aromaticRings: doc.aromaticRings };
   const out: FigureDrawn[] = [];

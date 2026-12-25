@@ -11,7 +11,8 @@
  * (`workspaceText`, `menoFileBytes`) - so that a change to the document breaks
  * this build or its test, never quietly a file.
  *
- * Nothing here is part of the app, and its input may change.
+ * Nothing here is part of the app; its input is a promised interface
+ * (docs/MANIFESTS.md), held to manifest-v1.schema.json.
  */
 import { NOMINAL_BOND_LENGTH as L } from "../../src/lib/chem/acs";
 import { STYLE_PRESETS, styleOf, type StyleChoice } from "../../src/lib/chem/style";
@@ -30,6 +31,8 @@ import { sendPieces } from "../../src/ui/features/Workspace/workflow/keptJobs";
 import { withFilesAdded } from "../../src/lib/doc/menoFile";
 import { xyzFrames } from "../../src/utils/structureParsers";
 import { isMarkdown } from "../../src/lib/text/markdown";
+import { heldTo, type Path, type Schema } from "../figure/manifest";
+import v1 from "./manifest-v1.schema.json";
 
 /** A Markdown text, put on the page as its sheet and listed in the text column. */
 export type TextEntry = { text: string; name?: string };
@@ -42,6 +45,8 @@ export type BreakEntry = { break: true };
 export type Entry = TextEntry | StructureEntry | Molecule3dEntry | BreakEntry;
 
 export type Manifest = {
+  /** The manifest's version; unset, 1. */
+  version?: number;
   /** Over everything, as a heading. */
   title: string;
   /** The file written, from the manifest's folder (the stage's; the builder itself writes nothing). */
@@ -65,56 +70,22 @@ export const WIDTH = 100;
 /** The title's size, in points. */
 const TITLE_PT = 18;
 
-const KEYS = {
-  manifest: ["title", "out", "style", "width", "entries"],
-  text: ["text", "name"],
-  structure: ["structure", "id", "record", "keepLayout"],
-  molecule3d: ["molecule3d", "name", "conformers"],
-  break: ["break"],
-} as const;
-
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const kindOf = (e: Record<string, unknown>) => (["text", "structure", "molecule3d", "break"] as const).filter((k) => k in e);
-const where = (i: number, e?: Record<string, unknown>) => {
-  const file = e && (["text", "structure", "molecule3d"] as const).map((k) => e[k]).find((v) => typeof v === "string");
+const where = (i: number, e?: unknown) => {
+  const file = (["text", "structure", "molecule3d"] as const).map((k) => (e as Record<string, unknown> | null | undefined)?.[k]).find((v) => typeof v === "string");
   return `Entry ${i + 1}${file ? ` (${file})` : ""}`;
 };
-const unknownKeys = (o: Record<string, unknown>, known: readonly string[]) => Object.keys(o).filter((k) => !known.includes(k));
+/** The part of the manifest a fault is in, as every refusal here names it: the entry, by its number and its file. */
+const placeIn = (manifest: unknown) => (path: Path) =>
+  path[0] === "entries" && typeof path[1] === "number" ? { said: where(path[1], (manifest as { entries: unknown[] }).entries[path[1]]), length: 2 } : { said: "The manifest", length: 0 };
 
 /** The manifest's own mistakes, found before any file is read. */
 export function checked(manifest: unknown): Manifest {
-  if (!isObject(manifest)) throw new DocumentError("The manifest must be an object.");
-  const extra = unknownKeys(manifest, KEYS.manifest);
-  if (extra.length) throw new DocumentError(`The manifest: unknown key ${JSON.stringify(extra[0])} (it takes ${KEYS.manifest.join(", ")}).`);
-  if (typeof manifest.title !== "string" || !manifest.title.trim()) throw new DocumentError(`The manifest needs a "title".`);
-  const presets = STYLE_PRESETS.map((p) => p.id);
-  if (manifest.style != null && (typeof manifest.style !== "string" || !presets.includes(manifest.style)))
-    throw new DocumentError(`The manifest: unknown style ${JSON.stringify(manifest.style)} (presets: ${presets.join(", ")}).`);
-  if (manifest.width != null && !(typeof manifest.width === "number" && manifest.width > 0)) throw new DocumentError(`The manifest: "width" must be a number of bond lengths over 0.`);
-  if (manifest.out != null && (typeof manifest.out !== "string" || !/\.meno$/i.test(manifest.out))) throw new DocumentError(`The manifest: "out" must be a file's path ending .meno.`);
-  if (!Array.isArray(manifest.entries) || !manifest.entries.length) throw new DocumentError(`The manifest needs "entries", a list of at least one.`);
-  manifest.entries.forEach((e: unknown, i) => {
-    if (!isObject(e)) throw new DocumentError(`Entry ${i + 1} is not an object.`);
-    const kinds = kindOf(e);
-    if (kinds.length !== 1) throw new DocumentError(`${where(i, e)}: an entry is one of "text", "structure", "molecule3d" or "break".`);
-    const kind = kinds[0];
-    const extra = unknownKeys(e, KEYS[kind]);
-    if (extra.length) throw new DocumentError(`${where(i, e)}: unknown key ${JSON.stringify(extra[0])} (a ${kind} entry takes ${KEYS[kind].join(", ")}).`);
-    if (kind === "break") {
-      if (e.break !== true) throw new DocumentError(`${where(i, e)}: "break" is true.`);
-      return;
-    }
-    const file = e[kind];
-    if (typeof file !== "string" || !file) throw new DocumentError(`${where(i, e)}: "${kind}" is a file's path.`);
-    if (kind === "text" && !/\.(md|markdown)$/i.test(file)) throw new DocumentError(`${where(i, e)}: a text is a Markdown file (.md).`);
-    if (kind === "structure" && !/\.(mol|sdf|rxn)$/i.test(file)) throw new DocumentError(`${where(i, e)}: a structure is a .mol, .sdf or .rxn file.`);
-    if (kind === "molecule3d" && !/\.xyz$/i.test(file)) throw new DocumentError(`${where(i, e)}: a molecule in 3D is an .xyz file (a calculation's output is read in the app, by its plugin).`);
-    for (const k of ["name", "id"] as const) if (e[k] != null && typeof e[k] !== "string") throw new DocumentError(`${where(i, e)}: "${k}" is a text.`);
-    for (const k of ["keepLayout", "conformers"] as const) if (e[k] != null && typeof e[k] !== "boolean") throw new DocumentError(`${where(i, e)}: "${k}" is true or false.`);
-    if (e.record != null && !(Number.isInteger(e.record) && (e.record as number) >= 1)) throw new DocumentError(`${where(i, e)}: "record" is a whole number from 1.`);
-    if (e.record != null && !/\.sdf$/i.test(file)) throw new DocumentError(`${where(i, e)}: "record" is for an .sdf file.`);
+  // (by way of unknown: read as a type, its list of the kinds of entry gives each the others' fields as undefined)
+  const given = heldTo<Manifest>({ 1: v1 as unknown as Schema }, manifest, { where: placeIn(manifest), refused: (words) => new DocumentError(words) });
+  given.entries.forEach((e, i) => {
+    if ("structure" in e && e.record != null && !/\.sdf$/i.test(e.structure)) throw new DocumentError(`${where(i, e)}: "record" is for an .sdf file.`);
   });
-  return manifest as unknown as Manifest;
+  return given;
 }
 
 /**
@@ -191,7 +162,7 @@ export async function buildDocument(manifest: unknown, read: (path: string) => s
   const ready: (Ready | "break")[] = [];
   const notes: string[] = [];
   for (const [i, raw] of given.entries.entries()) {
-    const at = where(i, raw as Record<string, unknown>);
+    const at = where(i, raw);
     if ("break" in raw) {
       ready.push("break");
     } else if ("text" in raw) {

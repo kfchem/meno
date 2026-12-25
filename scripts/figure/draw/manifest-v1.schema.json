@@ -1,0 +1,126 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "an object with a \"figures\" list",
+  "description": "The manifest of `npm run draw-figures`, version 1: figures of structures, each written as an SVG file (scripts/figure/draw/README.md). Every path is from the manifest's folder. An optional field given as null is read as one left out.",
+  "type": "object",
+  "required": ["figures"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string", "description": "This schema's path or address, for an editor that checks a file by it. Meno reads nothing from it." },
+    "version": { "const": 1, "description": "The manifest's version. Left out, it is 1." },
+    "style": { "$ref": "#/definitions/style" },
+    "out": { "type": "string", "title": "a folder's path", "description": "The folder the SVG files are written to; left out, the manifest's own." },
+    "figures": { "type": "array", "title": "a list of figures", "items": { "$ref": "#/definitions/figure" } }
+  },
+  "definitions": {
+    "style": {
+      "enum": ["meno", "acs1996", "rsc", "wiley", "nature"],
+      "description": "The drawing style, by its name in this list. A figure's own stands over the manifest's; left out in both, \"meno\"."
+    },
+    "count": { "type": "integer", "minimum": 1, "description": "A number counted from 1: an atom's or a bond's in the order of its file, a record's, the items to a row." },
+    "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "title": "a colour written #rrggbb" },
+    "figure": {
+      "type": "object",
+      "title": "an object with a \"name\" and \"items\"",
+      "required": ["name", "items"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+$", "title": "a file name of letters, digits, \"_\", \"-\" and \".\"", "description": "The file is <name>.svg. No two figures have the same." },
+        "style": { "$ref": "#/definitions/style" },
+        "columns": { "type": "integer", "minimum": 1, "description": "The items in a grid of this many to a row; left out, they stand in one row." },
+        "items": { "type": "array", "minItems": 1, "title": "a list of at least one item", "items": { "$ref": "#/definitions/item" } }
+      }
+    },
+    "item": {
+      "type": "object",
+      "title": "an object with a \"file\"",
+      "required": ["file"],
+      "additionalProperties": false,
+      "properties": {
+        "file": { "type": "string", "pattern": "\\.([Mm][Oo][Ll]|[Ss][Dd][Ff]|[Rr][Xx][Nn])$", "title": "the path of a .mol, .sdf or .rxn file" },
+        "record": { "type": "integer", "minimum": 1, "description": "Which record of an .sdf file, from 1; left out, the first. For no other file." },
+        "keepLayout": { "type": "boolean", "description": "true keeps the file's own coordinates, scaled to the style's bond length; left out, Meno lays the structure out. An .rxn file is always drawn as it is." },
+        "id": { "type": ["string", "number"], "description": "The first line under the structure." },
+        "value": {
+          "title": "text, a number, or a list of them, a line each",
+          "description": "The lines under the structure after the first: one, or several.",
+          "anyOf": [{ "type": ["string", "number"] }, { "type": "array", "items": { "type": ["string", "number"] } }]
+        },
+        "highlight": {
+          "title": "an object of \"atoms\", \"bonds\" and \"color\", or a list of them",
+          "description": "Atoms and bonds with a colour behind them; a list, for more colours than one. No atom or bond stands in two colours.",
+          "anyOf": [{ "$ref": "#/definitions/highlight" }, { "type": "array", "items": { "$ref": "#/definitions/highlight" } }]
+        },
+        "arrowAfter": { "$ref": "#/definitions/arrowAfter" },
+        "links": { "type": "array", "title": "a list of arrows", "description": "Arrows between atoms of this item.", "items": { "$ref": "#/definitions/link" } },
+        "electrons": { "type": "array", "title": "a list of arrows", "description": "Electron-pushing arrows of this item.", "items": { "$ref": "#/definitions/electrons" } }
+      }
+    },
+    "highlight": {
+      "type": "object",
+      "title": "an object of \"atoms\", \"bonds\" and \"color\"",
+      "description": "Atoms and bonds, and the colour behind them; no colour said, #ffd400.",
+      "additionalProperties": false,
+      "properties": {
+        "atoms": { "type": "array", "title": "a list of atoms' numbers", "items": { "$ref": "#/definitions/count" } },
+        "bonds": { "type": "array", "title": "a list of bonds' numbers", "items": { "$ref": "#/definitions/count" } },
+        "color": { "$ref": "#/definitions/color" }
+      }
+    },
+    "arrowAfter": {
+      "type": "object",
+      "title": "an object of \"over\" and \"under\"",
+      "description": "A reaction arrow from this item to the next, with these words over it and under it. In a row alone, and not on its last item.",
+      "additionalProperties": false,
+      "properties": { "over": { "type": "string" }, "under": { "type": "string" } }
+    },
+    "link": {
+      "type": "object",
+      "title": "an object with a \"from\" and a \"to\"",
+      "required": ["from", "to"],
+      "additionalProperties": false,
+      "properties": {
+        "from": { "$ref": "#/definitions/linkEnd" },
+        "to": { "$ref": "#/definitions/linkEnd" },
+        "heads": { "enum": ["both", "from", "to", "none"], "description": "Which ends have a head; left out, both." },
+        "head": { "enum": ["open", "filled"], "description": "How a head is drawn; left out, open." },
+        "dash": { "type": "boolean", "description": "true draws the line dashed." },
+        "side": { "enum": ["left", "right"], "description": "The side of the line from \"from\" to \"to\" its arc stands on; left out, as Meno lays it." },
+        "color": { "$ref": "#/definitions/color" }
+      }
+    },
+    "electrons": {
+      "type": "object",
+      "title": "an object with a \"from\" and a \"to\"",
+      "required": ["from", "to"],
+      "additionalProperties": false,
+      "properties": {
+        "from": { "$ref": "#/definitions/electronsEnd" },
+        "to": { "$ref": "#/definitions/electronsEnd" },
+        "half": { "type": "boolean", "description": "true moves one electron: a half head." },
+        "color": { "$ref": "#/definitions/color" }
+      }
+    },
+    "linkEnd": {
+      "title": "an atom's number, {\"atom\": n}, or {\"atom\": n, \"h\": true} for the H's written in its label",
+      "anyOf": [
+        { "$ref": "#/definitions/count" },
+        { "type": "object", "required": ["atom"], "additionalProperties": false, "properties": { "atom": { "$ref": "#/definitions/count" }, "h": { "type": "boolean" } } }
+      ]
+    },
+    "electronsEnd": {
+      "title": "an atom's number, {\"atom\": n}, {\"bond\": n}, or {\"gap\": [a, b]} for the gap between two atoms",
+      "anyOf": [
+        { "$ref": "#/definitions/count" },
+        { "type": "object", "required": ["atom"], "additionalProperties": false, "properties": { "atom": { "$ref": "#/definitions/count" }, "h": { "const": false } } },
+        { "type": "object", "required": ["bond"], "additionalProperties": false, "properties": { "bond": { "$ref": "#/definitions/count" } } },
+        {
+          "type": "object",
+          "required": ["gap"],
+          "additionalProperties": false,
+          "properties": { "gap": { "type": "array", "title": "a list of two atoms' numbers", "minItems": 2, "maxItems": 2, "items": { "$ref": "#/definitions/count" } } }
+        }
+      ]
+    }
+  }
+}
