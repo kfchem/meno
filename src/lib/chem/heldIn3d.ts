@@ -50,8 +50,11 @@ export function boundThrough(all: readonly { el: string; charge?: number; hs?: n
   });
 }
 
-/** Of each metal bound to a ring or chain through all its atoms (`bound`), on one face of it: its element, where the other face would be another molecule (`identity`, its double bonds left out: they may stand either way round) - a ferrocene of two unlike groups side by side. */
-export function facesOf(input: IdentityInput, bound: readonly Pick<Bound, "metal" | "atoms">[], places: readonly Place[]): string[] {
+/** A metal bound to a ring or chain whose other face would make another molecule: its element, and it and the ring's atoms by their places in the drawing. */
+export type FaceApart = { el: string; metal: number; atoms: number[] };
+
+/** Of each metal bound to a ring or chain through all its atoms (`bound`), on one face of it: it and those atoms, where the other face would be another molecule (`identity`, its double bonds left out: they may stand either way round) - a ferrocene of two unlike groups side by side. */
+export function facesOf(input: IdentityInput, bound: readonly Pick<Bound, "metal" | "atoms">[], places: readonly Place[]): FaceApart[] {
   if (!bound.length) return [];
   const around: number[][] = input.atoms.map(() => []);
   for (const b of input.bonds) { around[b.a].push(b.b); around[b.b].push(b.a); }
@@ -69,7 +72,7 @@ export function facesOf(input: IdentityInput, bound: readonly Pick<Bound, "metal
     return identity({ atoms: input.atoms.map((a, i) => (faces.has(i) ? { ...a, tetra: faces.get(i)! } : a)), bonds: input.bonds.map((b) => ({ a: b.a, b: b.b, order: 1 as const })) }).text;
   };
   const as = text(-1);
-  return bound.flatMap((r, k) => (text(k) === as ? [] : [input.atoms[r.metal].el]));
+  return bound.flatMap((r, k) => (text(k) === as ? [] : [{ el: input.atoms[r.metal].el, metal: r.metal, atoms: [...r.atoms] }]));
 }
 
 /**

@@ -770,11 +770,11 @@ describe("a ring or chain bound to a metal through all its atoms", () => {
   });
 
   it("which face of a ring the metal is on is said, where the other is another molecule", () => {
-    expect(whole(cp({ 0: "Br", 1: "Cl" })).unsaid.faces).toEqual(["Fe"]);
-    expect(whole(cp({ 0: "Br", 2: "Cl" })).unsaid.faces).toEqual(["Fe"]);
+    expect(whole(cp({ 0: "Br", 1: "Cl" })).unsaid.faces.map((f) => f.el)).toEqual(["Fe"]);
+    expect(whole(cp({ 0: "Br", 2: "Cl" })).unsaid.faces.map((f) => f.el)).toEqual(["Fe"]);
     expect(whole(cp({ 0: "Cl", 1: "Cl" })).unsaid.faces).toEqual([]);
     expect(whole(cp({ 0: "Cl" })).unsaid.faces).toEqual([]);
-    expect(unsaidWords({ axes: 0, metals: [], hands: [], faces: ["Fe"], ions: [], charge: null, oxygen: false, ran: null })).toEqual(["The formula does not say on which face of its ring or chain Fe is."]);
+    expect(unsaidWords({ axes: 0, metals: [], hands: [], faces: [{ el: "Fe", metal: 0, atoms: [1, 2, 3, 4, 5] }], ions: [], charge: null, oxygen: false, ran: null })).toEqual(["The formula does not say on which face of its ring or chain Fe is."]);
   });
 });
 

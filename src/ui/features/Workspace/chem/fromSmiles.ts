@@ -5,6 +5,7 @@ import type { Model } from "../store/types";
 import { editorModelOf, processFileContent } from "../utils/io";
 import { fragmentsHolding, laidOut, notShownOf, openAsCame, partOf, runsAsCame, type OpenDoubles } from "./cleanUp";
 import { givenOf, type Given } from "./givenConfiguration";
+import type { FaceHand } from "../../../../lib/chem/perception/faceHands";
 import type { LayoutInput } from "../../../../lib/layout/perceive";
 import type { ConfiguredCentre, IsomerConfiguration } from "../../../../lib/chem/stereoOpen";
 import { arrangementsMarked } from "./arrangementsMarked";
@@ -337,9 +338,10 @@ async function ownLaidOut(smiles: string, style?: DrawingStyle, signal?: AbortSi
 
 /**
  * A structure Meno has read and nobody has drawn yet - a SMILES's, a molecule in 3D's (make3d `formulaOf`) - laid out as `ownLaidOut` says:
- * `model`, its atoms on one point, and `input`, all that is known of it, atom for atom. One path, so that a compound has one drawing.
+ * `model`, its atoms on one point, and `input`, all that is known of it, atom for atom; and `faces`, which face of its rings bound face-on
+ * their metals are on, where the molecule in 3D shows it (a SMILES says it by its marks: chem/facesDrawn). One path, so that a compound has one drawing.
  */
-export async function unplacedLaidOut({ model, input }: { model: Model; input: LayoutInput }, style?: DrawingStyle, signal?: AbortSignal): Promise<{ model: Model; lost: NotShown | null }> {
+export async function unplacedLaidOut({ model, input, faces }: { model: Model; input: LayoutInput; faces?: readonly FaceHand[] }, style?: DrawingStyle, signal?: AbortSignal): Promise<{ model: Model; lost: NotShown | null }> {
   if (!model.bonds.length) return { model: await setOutOff(model, input, signal), lost: null };
   // (the page given back between reading the text and the door's own work before the engine: never one stretch)
   await turn();
@@ -350,7 +352,7 @@ export async function unplacedLaidOut({ model, input }: { model: Model; input: L
     a.tetra ? [{ atom, neighbours: a.tetra.neighbours.filter((n) => n !== -1), sense: a.tetra.volume } satisfies ConfiguredCentre] : [],
   );
   const doubles = input.bonds.flatMap((b, bond) => (b.stereo ? [{ bond, ends: [b.stereo.refs[0], b.stereo.refs[1]] as [number, number], cis: b.stereo.cis }] : []));
-  const given: Given = { axes: input.axes ?? [], cumulated: input.cumulated ?? [], configuration: { centres, doubles } };
+  const given: Given = { axes: input.axes ?? [], cumulated: input.cumulated ?? [], configuration: { centres, doubles }, ...(faces?.length ? { faces } : {}) };
   const open = openDoubleBonds(input);
   const opened = open.straight.length || open.either.length ? open : undefined;
   // (a metal whose marked pairs the engine cannot lay out - a chelate of a metal of four across it, or side by side by a ring too wide

@@ -1587,7 +1587,10 @@ face it is on in 3D (`chem/facesDrawn` `facesInSpace`); it says whether it found
 Meno reads the molecule itself (`lib/chem/drawingFrom3d`), and asks
 `drawing_of` only where its own reading does not settle the bonds'
 orders or its engine refuses the layout, and the plugin is at hand
-(`chem/make3d` `formulaOf`). Which atom of the drawing each atom of the
+(`chem/make3d` `formulaOf`). Its reading takes a bond to the middle of a
+ring as one to each of the ring's atoms, and either way the layout is given
+the faces the molecule's places show: a drawing with a metal on the other
+face is never taken. Which atom of the drawing each atom of the
 molecule is, Meno's own reading says itself; else, and wherever a drawing
 and a molecule stand side by side later, it is read from both
 (`lib/chem/tiedAtoms`): the heavy

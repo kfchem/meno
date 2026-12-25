@@ -9,7 +9,7 @@
 import { configuredIn3d, unreadIn3d } from "./cip/in3d";
 import { electronsNear } from "./electronsNear";
 import { elementOf } from "./elements";
-import { ACROSS, boundThrough, degreesAt, facesOf, heldAxes, metalsIn, type Around, type Bound } from "./heldIn3d";
+import { ACROSS, boundThrough, degreesAt, facesOf, heldAxes, metalsIn, type Around, type Bound, type FaceApart } from "./heldIn3d";
 import { identity, type IdentityInput } from "./identity";
 import { disagreement, lengthsOff } from "./lengthsOff";
 import { loneIons } from "./loneIons";
@@ -43,7 +43,7 @@ export type ReadBond = { a: number; b: number; order: 1 | 2 | 3; coordination?: 
 export type Run = { charge?: number; multiplicity?: number };
 
 /** What a molecule in 3D has that its drawing does not say: bonds that hold two rings turned, metals by element, metals on one face of a ring or chain whose two differ, metals whose charge no file of coordinates gives and the rest of the molecule asks for one, a net charge its reading needs and no file gives (`charge`), a molecule of oxygen, O=O, whose two unpaired electrons no bond's order says (`oxygen`: not where its calculation says its multiplicity), the charge and multiplicity its calculation was run at where it has not those. */
-export type Unsaid = { axes: number; metals: string[]; hands: string[]; faces: string[]; ions: string[]; charge: NetCharge | null; oxygen: boolean; ran: Run | null };
+export type Unsaid = { axes: number; metals: string[]; hands: string[]; faces: FaceApart[]; ions: string[]; charge: NetCharge | null; oxygen: boolean; ran: Run | null };
 /** The charge a molecule is read with (`read`) where the file gives another (`given`; 0, none); `radical`: with the file's, its electrons are odd. */
 export type NetCharge = { read: number; given: number; radical: boolean };
 

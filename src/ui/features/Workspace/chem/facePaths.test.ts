@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildEditorModelFromRXN, moleculesToEditorModel, readMoleculesFromText } from "../../../../utils/importers";
 import { writeMolfile, writeRxnfile, writeSdf } from "../../../../lib/chem/molWriter";
 import { RING_FIELD, saysFront } from "../../../../lib/chem/frontEdgeSgroup";
-import { styleOf } from "../../../../lib/chem/style";
+import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
 import { setConnectionMaker } from "../conversation/connections";
 import { scriptedModel } from "../conversation/scripted";
 import { callTool } from "../conversation/tools";
@@ -19,6 +19,7 @@ import { nextFree } from "./engineLayout";
 import { facesDrawn } from "./facesDrawn";
 import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
 import { formulaOf } from "./make3d";
+import { GROUPS, inSpace, plugin, type Ring } from "./testdata/complexIn3d";
 import { CASES, CP, hands, inEachRing, josiphos, mirrored, pair, turned } from "./testdata/planarChiral";
 
 // (no plugin at hand: a SMILES is Meno's own to read and draw)
@@ -28,6 +29,14 @@ vi.mock("../../../../lib/roles/worker", () => ({
     throw new Error("no plugin is asked here");
   },
 }));
+
+// (where a test says so: Meno's own drawing of a molecule in 3D refused, the formula then the plugin's answer laid out; or that drawing made
+//  without the faces it is given)
+const own = vi.hoisted(() => ({ refused: false, faceless: false }));
+vi.mock("./fromSmiles", async (actual) => {
+  const all = await actual<typeof import("./fromSmiles")>();
+  return { ...all, unplacedLaidOut: ({ faces, ...of }: Parameters<typeof all.unplacedLaidOut>[0], ...given: [DrawingStyle?]) => (own.refused ? Promise.reject(new Error("refused")) : all.unplacedLaidOut({ ...of, ...(own.faceless ? {} : { faces }) }, ...given)) };
+});
 
 const style = styleOf(createWorkspaceDocument().getState().style);
 const placed = async (smiles: string) => withoutStereoOpen(await structureFromSmiles(smiles, style)) as Model;
@@ -181,37 +190,61 @@ describe("a SMILES copied says the face of a ring its metal is on", () => {
 });
 
 describe("a molecule in 3D is drawn with its metal on the face it is on", () => {
-  /** 2-methylferrocenecarbaldehyde in 3D without its hydrogens, its substituted ring over the iron, its atoms from C3 on against the clock seen from above (`way` 1) or with it; turned out of the axes. */
-  const inSpace = (way: 1 | -1, lines: boolean) => {
-    const at = (r: number, k: number, z: number) => [r * Math.cos((way * 2 * Math.PI * k) / 5), r * Math.sin((way * 2 * Math.PI * k) / 5), z];
-    const places = [at(3.3, 0, 1.65), at(2.7, 0, 1.65), ...[0, 1, 2, 3, 4].map((k) => at(1.2, k, 1.65)), at(2.7, 4, 1.65), [0, 0, 0], ...[0, 1, 2, 3, 4].map((k) => at(1.2, k + 0.2, -1.65))];
-    const [c, s] = [Math.cos(0.7), Math.sin(0.7)];
-    const turn = ([x, y, z]: number[]) => ({ x: x * c - z * s, y: (y * c - (x * s + z * c) * s), z: y * s + (x * s + z * c) * c });
-    const el = ["O", "C", "C", "C", "C", "C", "C", "C", "Fe", "C", "C", "C", "C", "C"];
-    const rings = [[2, 3, 4, 5, 6], [9, 10, 11, 12, 13]];
-    const round = rings.flatMap((r) => r.map((a, k) => ({ a1: a, a2: r[(k + 1) % 5], order: 1 })));
-    const bonds = [{ a1: 0, a2: 1, order: 2 }, { a1: 1, a2: 2, order: 1 }, { a1: 6, a2: 7, order: 1 }, ...round, ...(lines ? rings.flat().map((a) => ({ a1: 8, a2: a, order: 1 })) : [])];
-    return { id: 1, at: { x: 0, y: 0 }, atoms: places.map((p, i) => ({ el: el[i], charge: 0, ...turn(p) })), bonds, ...(lines ? {} : { centres: rings.map((atoms) => ({ metal: 8, atoms })) }), wholeWithoutH: true as const };
+  afterEach(() => void Object.assign(own, { refused: false, faceless: false }));
+  /** The hands `hands` tells of the molecule's rings: from under a ring its order against the clock from above runs with it, from over it against it. Its ring's first atom by its place among the heavy ones. */
+  const expected = (m: ReturnType<typeof inSpace>, rings: Ring[]) => {
+    const places = m.atoms.map((_, i) => m.atoms.slice(0, i + 1).filter((a) => a.el !== "H").length);
+    let start = 0;
+    return rings.flatMap(({ n, up, way, groups }) => {
+      const first = places[start];
+      start += Array.from({ length: n }, (_, k) => 1 + GROUPS[groups[k] ?? "H"].length).reduce((p, q) => p + q, 0);
+      return Object.keys(groups).length ? [`${first}${up * way > 0 ? "-" : "+"}`] : [];
+    }).sort().join(" ");
   };
-  /** The plugin's answer: the heavy atoms in their order, flat as they are seen, with the bonds it was sent. */
-  const plugin = (m: ReturnType<typeof inSpace>) => ({
-    request: async () => ({
-      molblock: writeMolfile({ atoms: m.atoms.map((a, i) => ({ id: i + 1, x: a.x, y: a.y, el: a.el })), bonds: m.bonds.map((b) => ({ a: b.a1 + 1, b: b.a2 + 1, order: b.order as 1 | 2 })) }),
-      perceived: true,
-    }),
-  });
+  const both = [1, -1] as const;
+  const plain = (up: 1 | -1): Ring => ({ n: 5, up, way: 1, groups: {} });
+  const cp = (up: 1 | -1, way: 1 | -1, last = "CH3"): Ring => ({ n: 5, up, way, groups: { 0: last === "CH3" ? "CHO" : last, 4: last } });
+  const COMPLEXES: [string, string, Ring[][], boolean][] = [
+    ["2-methylferrocenecarbaldehyde", "Fe", both.map((way) => [cp(1, way), plain(-1)]), false],
+    ["a hand in each ring on one iron, alike and meso", "Fe", both.flatMap((p) => both.map((q) => [cp(1, p), cp(-1, q)])), false],
+    ["(o-methylanisole)Cr(CO)3", "Cr", both.map((way) => [{ n: 6, up: 1, way, groups: { 0: "OCH3", 5: "CH3" } }]), true],
+  ];
 
-  for (const lines of [false, true])
-    it(`bound to the ring's ${lines ? "atoms, each by a line" : "middle"}`, async () => {
-      // (seen from the iron, under the ring, the order against the clock from above runs with it)
-      for (const [way, hand] of [[1, "3-"], [-1, "3+"]] as const) {
-        const m = inSpace(way, lines);
-        const { model } = await formulaOf(plugin(m) as never, m as never, 0, style);
-        expect(hands(model)).toBe(hand);
-        expect(stars(model).size).toBe(2);
-        expect(hands(await cleaned(model))).toBe(hand);
-      }
-    }, 60_000);
+  for (const [name, metal, forms, carbonyls] of COMPLEXES)
+    for (const lines of [false, true])
+      it(`${name}, bound to the ${lines ? "atoms of its rings, each by a line" : "middles of its rings"}: read by Meno, and by the plugin where Meno's is refused`, async () => {
+        for (const rings of forms) {
+          const m = inSpace(metal, rings, lines, carbonyls);
+          const hand = expected(m, rings);
+          for (const refused of [false, true]) {
+            own.refused = refused;
+            const { model, unsaid } = await formulaOf(async () => (refused ? plugin(m) : null) as never, m as never, 0, style);
+            expect([hands(model), stars(model).size, unsaid], `${refused}`).toEqual([hand, rings.length, []]);
+            expect(hands(await cleaned(model))).toBe(hand);
+          }
+        }
+      }, 60_000);
+
+  it("is never drawn with its metal on the other face: refused, or left to the plugin", async () => {
+    const forms = both.map((way) => inSpace("Fe", [cp(1, way), plain(-1)], true));
+    own.faceless = true;
+    const drawn = await Promise.allSettled(forms.map((m) => formulaOf(async () => null, m as never, 0, style)));
+    // (the layout alone gives both one hand: right for one of them)
+    expect(drawn.map((d) => d.status).sort()).toEqual(["fulfilled", "rejected"]);
+    for (const [k, hand] of ["1-", "1+"].entries()) expect(hands((await formulaOf(async () => plugin(forms[k]) as never, forms[k] as never, 0, style)).model)).toBe(hand);
+  }, 60_000);
+
+  it("says nothing of a ring with like groups, and says what the formula does not: the face of a chain", async () => {
+    for (const lines of [false, true]) {
+      const { model, unsaid } = await formulaOf(async () => null, inSpace("Fe", [cp(1, 1, "H"), plain(-1)], lines) as never, 0, style);
+      expect([hands(model), stars(model).size, unsaid]).toEqual(["", 2, []]);
+    }
+    // (an allyl with a methyl at one end, over its palladium)
+    const places: [string, number, number, number][] = [["Pd", 0, 0, 0], ["C", -1.2, 0, 1.75], ["C", 0, 0.65, 1.95], ["C", 1.2, 0, 1.75], ["Cl", 1.65, 0, -1.6], ["Cl", -1.65, 0, -1.6], ["C", -2.5, 0.75, 1.8], ["H", 0, 1.7, 2.1], ["H", -1.25, -1.05, 1.6], ["H", 2.1, 0.55, 1.8], ["H", 1.25, -1.05, 1.6], ["H", -3.3, 0.02, 1.75], ["H", -2.6, 1.35, 2.7], ["H", -2.6, 1.4, 0.92]];
+    const pairs = [[0, 1], [0, 2], [0, 3], [0, 4], [0, 5], [1, 2], [2, 3], [1, 6], [2, 7], [1, 8], [3, 9], [3, 10], [6, 11], [6, 12], [6, 13]];
+    const allyl = { id: 1, at: { x: 0, y: 0 }, atoms: places.map(([el, x, y, z]) => ({ el, x, y, z })), bonds: pairs.map(([a1, a2]) => ({ a1, a2, order: 1 })) };
+    expect((await formulaOf(async () => null, allyl as never, 0, style)).unsaid).toContain("The formula does not say on which face of its ring or chain Pd is.");
+  }, 60_000);
 });
 
 describe("a conversation keeps the face of a ring its metal is on", () => {

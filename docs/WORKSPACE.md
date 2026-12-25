@@ -3382,8 +3382,10 @@ that draws a molecule in 3D as a formula). Pure logic in
     its own is an end as a carbon is, as in methaqualone; no barrier is
     reckoned: a limit); a
     metal's donors arranged in no flat square or octahedron; the way three
-    chelates turn round a metal; which face of a ring a metal is on, where
-    the other would be another molecule; a metal's charge (below); a charge
+    chelates turn round a metal; which face of a chain a metal is on, where
+    the other would be another molecule (a ring's is drawn, by its front
+    edge: docs/LAYOUT-2D.md, section 7, *Which face the metal is on*; said
+    where the drawing has none); a metal's charge (below); a charge
     or multiplicity it was calculated with that the formula does not have.
   - **A metal's charge** is not given by a file of coordinates (one metal,
     in a calculation's output, is given what is left of the charge it was
