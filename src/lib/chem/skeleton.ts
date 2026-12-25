@@ -22,13 +22,14 @@ export type SkeletonBond = { a1: number; a2: number; order: number };
 /**
  * Why `count` molecules without their hydrogens are not taken further, as
  * every step and writer that needs whole molecules says it - and what to
- * do: their hydrogens added, the chemist choosing how each is protonated,
- * or one that has none marked whole without any.
+ * do: their hydrogens added, the chemist choosing how each is protonated -
+ * or, of a PDB entry's waters, that they are taken off - or one that has
+ * none marked whole without any.
  */
 export function skeletonWhy(count = 1): string {
   return count === 1
-    ? "This molecule has no hydrogens, or lacks some, so its charge and spin are not known. Add its hydrogens, choosing how it is protonated - or, if it has none, mark it complete without hydrogens."
-    : `${count.toLocaleString("en")} of these molecules have no hydrogens, or lack some, so their charge and spin are not known. Add their hydrogens, choosing how each is protonated - or, where one has none, mark it complete without hydrogens.`;
+    ? "This molecule has no hydrogens, or lacks some, so its charge and spin are not known. Add its hydrogens, choosing how it is protonated - a PDB entry's waters can be taken off instead - or, if it has none, mark it complete without hydrogens."
+    : `${count.toLocaleString("en")} of these molecules have no hydrogens, or lack some, so their charge and spin are not known. Add their hydrogens, choosing how each is protonated - a PDB entry's waters can be taken off instead - or, where one has none, mark it complete without hydrogens.`;
 }
 
 /** Two of a carbon's neighbours further round it than this, in degrees, stand in a line with it. */

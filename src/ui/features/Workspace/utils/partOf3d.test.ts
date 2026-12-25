@@ -159,7 +159,16 @@ describe("some of a PDB entry's atoms copied", () => {
     expect(drawnAtoms(polymer)).toEqual(drawnAtoms(m).filter((name) => /^(HIS|GLY|SER|TYR|ASP)/.test(name)));
   });
 
-  it("are a side chain, no chain by itself: its bond orders not known, and once the chains are given their hydrogens, the ones given with them", () => {
+  it("are a chain that knows still which of its waters the entry's own links name; and so does what is left without a residue", () => {
+    const { biopolymer: bp, ...rest } = mixedEntry();
+    const m: Molecule3D = { ...rest, biopolymer: { ...bp!, residues: bp!.residues.map((r) => (r.name === "HOH" && r.seq === 57 ? { ...r, linked: true } : r)) } };
+    for (const some of [partCopied(m, of(m, "chain A"), ribbons)!, withoutParts(m, { atoms: of(m, "HIS 57") }, ribbons)!]) {
+      expect(some.biopolymer!.linksRead).toBe(true);
+      expect(some.biopolymer!.residues.filter((r) => r.linked).map((r) => `${r.name} ${r.seq}`)).toEqual(["HOH 57"]);
+    }
+  });
+
+  it("are a side chain, no chain by itself: its bond orders not known, and once the chains are given their hydrogens, the ones given with them", async () => {
     const doc = createWorkspaceDocument();
     doc.edit("add", (d) => addMolecule3d(d, { ...inventedChain([{ name: "GLY" }, { name: "LYS" }, { name: "ALA", end: true }]), at: { x: 0, y: 0 } } as Omit<Molecule3D, "id">));
     const store = createEditorStore(doc);
@@ -172,7 +181,7 @@ describe("some of a PDB entry's atoms copied", () => {
     };
     expect([copied().atoms.length, copied().bondOrders]).toEqual([5, "unknown"]);
     const p = chainsAsked(store.getState().molecules3d[0])!;
-    addChainHydrogens(store, p, p.survey.sites.map((s) => s.start));
+    await addChainHydrogens(store, p, p.survey.sites.map((s) => s.start));
     // (CB, CG, CD and CE with two each, NZ with three)
     expect([copied().atoms.length, copied().bondOrders]).toEqual([16, "assigned"]);
   });
@@ -186,13 +195,13 @@ describe("some of a PDB entry's atoms copied", () => {
 
 const placed = (m: Omit<Molecule3D, "id" | "at">): Molecule3D => ({ ...m, id: 1, at: { x: 0, y: 0 } });
 /** The entry given its chains' hydrogens as its card stands at first. */
-const withHydrogens = (m: Omit<Molecule3D, "id">): Molecule3D => {
+const withHydrogens = async (m: Omit<Molecule3D, "id">): Promise<Molecule3D> => {
   const doc = createWorkspaceDocument();
   doc.edit("add", (d) => addMolecule3d(d, m));
   const store = createEditorStore(doc);
   connectStoreToDocument(store, doc);
   const p = chainsAsked(store.getState().molecules3d[0])!;
-  addChainHydrogens(store, p, p.survey.sites.map((s) => s.start));
+  await addChainHydrogens(store, p, p.survey.sites.map((s) => s.start));
   return store.getState().molecules3d[0];
 };
 /** The atoms an atom - the first so said - is bonded to, by what each is, and by what order. */
@@ -215,7 +224,7 @@ describe("the bond orders of a residue left with no other beside it", () => {
   const m = given([...heavy, atom("C1", "C", 6, 30), atom("O1", "O", 7.2, 30)]);
   const groupOf = (x: Omit<Molecule3D, "id">, name: string) => ligandGroups(x).find((g) => g.some((i) => atomSaid(x.biopolymer!, i).startsWith(name)))!;
 
-  it("are not known, copied or with its neighbours deleted: it is offered no hydrogens by them, and the ligand beside it keeps its own", () => {
+  it("are not known, copied or with its neighbours deleted: it is offered no hydrogens by them, and the ligand beside it keeps its own", async () => {
     expect(stillUnknown(m)).toEqual([]);
     const both = [...of(m, "MET 2"), ...of(m, "LIG")];
     for (const part of [partCopied(m, both, ribbons)!, withoutParts(m, { atoms: [...of(m, "GLY 1"), ...of(m, "GLY 3")] }, ribbons)!]) {
@@ -228,7 +237,7 @@ describe("the bond orders of a residue left with no other beside it", () => {
       expect([canAddHydrogens(x, ligand), canGiveOrders(x, ligand), bondedTo(x, "LIG 201 (A) C1")]).toEqual([true, false, ["LIG 201 (A) O1 2"]]);
       expect(Object.values(x.ligandOrders!)).toEqual(["estimated"]);
       // (given as its chain's: its carbonyl is one, with no hydrogen on either atom)
-      const whole = withHydrogens(x);
+      const whole = await withHydrogens(x);
       expect(bondedTo(whole, "MET 2 (A) C")).toEqual(["MET 2 (A) CA 1", "MET 2 (A) O 2"]);
       expect(bondedTo(whole, "MET 2 (A) O")).toEqual(["MET 2 (A) C 2"]);
       expect(stillUnknown(whole)).toEqual([]);
@@ -287,14 +296,14 @@ describe("a chain cut, its end deleted or a part of it copied", () => {
   const OPEN = "Beside a gap in the chain, or its end not in the entry";
   const START = "Not known whether this is the chain's start";
 
-  it("does not begin with the residue left first: no hydrogens and no charge made up on its nitrogen, and the card says so", () => {
+  it("does not begin with the residue left first: no hydrogens and no charge made up on its nitrogen, and the card says so", async () => {
     const m = chain([{ name: "GLY" }, { name: "LYS" }, { name: "SER" }, { name: "ALA" }, { name: "GLY", end: true }]);
     expect([starts(m), said(m)[START], said(m)[OPEN]]).toEqual([[1], ["GLY 1 (A)"], undefined]);
     const left = withoutParts(m, { atoms: [...of(m, "GLY 1"), ...of(m, "LYS 2")] }, ribbons)!;
     const part = partCopied(m, [...of(m, "SER 3"), ...of(m, "ALA 4"), ...of(m, "GLY 5")], ribbons)!;
     for (const x of [left, part as Omit<Molecule3D, "id">]) {
       expect([starts(x), said(x)[START], said(x)[OPEN]]).toEqual([[], undefined, ["SER 3 (A)"]]);
-      const whole = withHydrogens(x);
+      const whole = await withHydrogens(x);
       expect(bondedTo(whole, "SER 3 (A) N")).toEqual(["SER 3 (A) CA 1"]);
       expect(whole.atoms[whole.biopolymer!.names.indexOf("N")].charge ?? 0).toBe(0);
     }

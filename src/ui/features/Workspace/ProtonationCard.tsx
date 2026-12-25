@@ -1,10 +1,9 @@
 import { motion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
-import { useInFront } from "../../layouts/inFront";
 import { chargeText } from "../../../lib/chem/molecule";
 import { formName, keptAsDictionary, protonatedSpecies, siteName, type Protonation } from "./chem/protonate";
 import Select from "../../controls/Select";
-import { escapeLeft } from "../../controls/keys";
+import { useCardEscape } from "../../controls/useCardEscape";
 
 const SPINS = ["", "singlet", "doublet", "triplet", "quartet"];
 
@@ -35,20 +34,10 @@ export default function ProtonationCard({
   const [error, setError] = useState<string | null>(null);
   const chosen = useMemo(() => ({ forms, charges }), [forms, charges]);
   const species = useMemo(() => protonatedSpecies(p, chosen), [p, chosen]);
-  // (Escape lets it go while its tab is in front - not while its hydrogens are being added: they would be added after it had gone)
-  const inFront = useInFront();
-  useEffect(() => {
-    if (!inFront) return;
-    // (not an Escape one of its lists has had, closing it; taken, so that nothing behind the card - the column - answers it too;
-    //  while its hydrogens are added, taken and nothing done)
-    const onKey = (e: KeyboardEvent) => {
-      if (!escapeLeft(e)) return;
-      e.preventDefault();
-      if (!busy) onCancel();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onCancel, inFront, busy]);
+  // (Escape lets it go - but not while its hydrogens are being added: they would be added after it had gone)
+  useCardEscape(() => {
+    if (!busy) onCancel();
+  });
   // (the molecule's atoms lit no more as the card goes)
   useEffect(() => () => onMark(null), [onMark]);
   const kept = forms.every((f, k) => f === p.start[k]) && !charges.size;

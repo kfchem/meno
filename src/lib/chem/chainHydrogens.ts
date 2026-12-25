@@ -24,6 +24,7 @@ import { metal } from "./perception/elements";
 import { D_ORBITAL_VALENCE, octetValence } from "./perception/hydrogens";
 import { angleOf, lengthOf, opposite, pairOn, staggered, turned, type Point, type Shape } from "./placeHydrogens";
 import { apart, chainResidues, endOf, isCap, kindBonds, LINK_REACH } from "./residueBonds";
+import { drained } from "../turns";
 
 /** A molecule with chains, as much of it as is read here. */
 export type ChainMolecule = {
@@ -151,7 +152,7 @@ export function chainPlaces(bp: Biopolymer, chains: readonly number[]): Map<stri
 }
 
 /** Each atom's neighbours, as a molecule's bonds have them - but water is no neighbour of another residue's, whatever the bonds say: a molecule opened when they were found by distance alone may have one so. And which bonds those are (`none`), by place. A hydrogen listed apart from its residue's other atoms (./biopolymer `hydrogensAlone`) is water's own, where it is bonded to it. */
-function neighbours(m: ChainMolecule): { near: number[][]; none: number[] } {
+export function neighbours(m: ChainMolecule): { near: number[][]; none: number[] } {
   const bp = m.biopolymer;
   const water = bp.residues.map(isWater);
   const alone = hydrogensAlone(bp, m.atoms);
@@ -176,7 +177,7 @@ function neighbours(m: ChainMolecule): { near: number[][]; none: number[] } {
  * (./biopolymer `hydrogensAlone`), the residue's whose atom it is bonded to,
  * or else, bonded to none, of every residue with its name and number.
  */
-function residuesWithH(m: ChainMolecule, near: readonly number[][]): { has: boolean[]; loose: boolean[] } {
+export function residuesWithH(m: ChainMolecule, near: readonly number[][]): { has: boolean[]; loose: boolean[] } {
   const bp = m.biopolymer;
   const alone = hydrogensAlone(bp, m.atoms);
   const has = bp.residues.map(() => false);
@@ -573,8 +574,8 @@ export function chainsTotal(m: ChainMolecule, chosen: Chosen): { hydrogens: numb
   return { hydrogens, charge };
 }
 
-/** A hydrogen put on an atom: which, its name in the entry, and where it stands. */
-export type PlacedHydrogen = Point & { on: number; name: string };
+/** A hydrogen put on an atom: which, its name in the entry, and where it stands; a deuterium, its mass number. */
+export type PlacedHydrogen = Point & { on: number; name: string; isotope?: 2 };
 
 /** The chains' hydrogens as chosen, in the order of their atoms; the charge of every atom of a residue given them, and the order of every bond within one, by place; the bonds given with them (`ChainsSurvey` `bonds`); and those the molecule has that are none, by place: a residue's to water; and the residues that could not be given any after all, as chosen (`failed`). Null until every site is chosen. */
 export type ChainHydrogens = { hydrogens: PlacedHydrogen[]; charges: Map<number, number>; orders: Map<number, 1 | 2>; bonds: { a1: number; a2: number; order: 1 | 2 }[]; none: ReadonlySet<number>; failed: number[] };
@@ -582,11 +583,28 @@ export type ChainHydrogens = { hydrogens: PlacedHydrogen[]; charges: Map<number,
 /** How near a hydrogen comes to another atom before they are in each other's way, in ångströms: under their radii's sum, as an O-H…O's own hydrogen is nearer. */
 const ROOM: Record<string, number> = { H: 2.0, C: 2.4, N: 1.7, O: 1.7, S: 2.3 };
 const ROOM_ELSE = 2.3;
+/** The widest of them. */
+export const ROOM_MOST = Math.max(ROOM_ELSE, ...Object.values(ROOM));
 const REACH = 2.5;
+
+/** An atom about a point: its element, its number (-1, a hydrogen put there) and its place. */
+export type Around = Point & { el: string; id: number };
+
+/** How much a hydrogen at `p` is in the way of some atoms (`among`) but `apart`: nought, it has room. */
+export function crowdedBy(p: Point, among: readonly Around[], apart: readonly number[]): number {
+  let sum = 0;
+  for (const q of among) {
+    const [x, y, z] = [p.x - q.x, p.y - q.y, p.z - q.z];
+    const room = ROOM[q.el] ?? ROOM_ELSE;
+    const far = x * x + y * y + z * z;
+    if (far < room * room && !apart.includes(q.id)) sum += (room - Math.sqrt(far)) ** 2;
+  }
+  return sum;
+}
 
 /** The atoms about a point, found by cells as wide as `REACH`. */
 export function surroundings() {
-  const cells = new Map<number, (Point & { el: string; id: number })[]>();
+  const cells = new Map<number, Around[]>();
   const cell = (v: number) => Math.floor(v / REACH);
   // (a cell by one number: two far apart may share it, and their atoms are then too far to count)
   const keyOf = (i: number, j: number, k: number) => ((i & 1023) << 20) | ((j & 1023) << 10) | (k & 1023);
@@ -598,17 +616,25 @@ export function surroundings() {
       if (there) there.push(atom);
       else cells.set(key, [atom]);
     },
+    /** The atoms within `reach` of `p`, in ångströms, the nearest first. */
+    within(p: Point, reach: number): (Around & { far: number })[] {
+      const n = Math.ceil(reach / REACH);
+      const out: (Around & { far: number })[] = [];
+      for (let i = -n; i <= n; i++)
+        for (let j = -n; j <= n; j++)
+          for (let k = -n; k <= n; k++)
+            for (const q of cells.get(keyOf(cell(p.x) + i, cell(p.y) + j, cell(p.z) + k)) ?? []) {
+              const far = Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
+              if (far <= reach) out.push({ ...q, far });
+            }
+      return out.sort((a, b) => a.far - b.far || a.id - b.id);
+    },
     /** How much a hydrogen at `p` is in the way of the atoms there but `apart`: nought, it has room. */
     crowding(p: Point, apart: readonly number[]): number {
       let sum = 0;
       for (let i = -1; i <= 1; i++)
         for (let j = -1; j <= 1; j++)
-          for (let k = -1; k <= 1; k++)
-            for (const q of cells.get(keyOf(cell(p.x) + i, cell(p.y) + j, cell(p.z) + k)) ?? []) {
-              if (apart.includes(q.id)) continue;
-              const short = (ROOM[q.el] ?? ROOM_ELSE) - Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
-              if (short > 0) sum += short * short;
-            }
+          for (let k = -1; k <= 1; k++) sum += crowdedBy(p, cells.get(keyOf(cell(p.x) + i, cell(p.y) + j, cell(p.z) + k)) ?? [], apart);
       return sum;
     },
   };
@@ -684,13 +710,18 @@ function placesOn(m: ChainMolecule, near: readonly number[][], g: Given, d: Retu
  * staggered place - a hydroxyl's, a thiol's, a neutral amine's - each in
  * the first with room, half a turn from the chain before the others, or
  * the one with the most.
+ *
+ * In turns, each over once it is `due`: after each, how many residues it
+ * has been through.
  */
-export function chainHydrogens(m: ChainMolecule, chosen: Chosen): ChainHydrogens | null {
+export function* chainHydrogensInTurns(m: ChainMolecule, chosen: Chosen, due: () => boolean): Generator<number, ChainHydrogens | null> {
   const { survey, given, near, none } = workedThrough(m);
   const by = formsByResidue(survey, chosen);
   if (!by) return null;
+  if (due()) yield 0;
   const around = surroundings();
   m.atoms.forEach((a, i) => around.put(a, a.el, i));
+  if (due()) yield 0;
   const charges = new Map<number, number>();
   const orders = new Map<number, 1 | 2>();
   const bondAt = new Map<string, number>();
@@ -705,7 +736,10 @@ export function chainHydrogens(m: ChainMolecule, chosen: Chosen): ChainHydrogens
   };
   const later: Extract<Places, { of: Point[] }>[] = [];
   const failed: number[] = [];
+  let done = 0;
   for (const g of given) {
+    if (due()) yield done;
+    done++;
     const d = drawnAs(g, [...g.fixed, ...(by.get(g.residue) ?? [])]);
     const places = placesOf(m, near, g, d);
     if (!places) {
@@ -726,11 +760,13 @@ export function chainHydrogens(m: ChainMolecule, chosen: Chosen): ChainHydrogens
     }
   }
   for (const p of later) {
+    if (due()) yield done;
     const c = p.of.map((q) => around.crowding(q, p.apart));
     // (one, where there is most room; two of three, all but where there is least)
     const [most, least] = [c.indexOf(Math.min(...c)), c.lastIndexOf(Math.max(...c))];
     give(p, p.count === 1 ? [p.of[most]] : p.of.filter((_, k) => k !== least));
   }
+  if (due()) yield done;
   const its = new Set(survey.given.filter((r) => !failed.includes(r)));
   const ofIts = (i: number) => its.has(m.biopolymer.residueOf[i]);
   return {
@@ -742,3 +778,6 @@ export function chainHydrogens(m: ChainMolecule, chosen: Chosen): ChainHydrogens
     failed,
   };
 }
+
+/** `chainHydrogensInTurns`, all at once. */
+export const chainHydrogens = (m: ChainMolecule, chosen: Chosen): ChainHydrogens | null => drained(chainHydrogensInTurns(m, chosen, () => false));

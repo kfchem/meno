@@ -35,6 +35,8 @@ export type NamedAtoms = { atoms: readonly Placed[]; biopolymer: Biopolymer; alt
  */
 export const LINK_REACH = 2.5;
 export const OWN_REACH = 3;
+/** The longest bonds a residue has as it should be, in ångströms, and a little more: a selenomethionine's from its selenium to carbon. Two atoms with one between them stand further apart. */
+const LONGEST = 2.1;
 /** Nearer than this two atoms are in one place, and no bond: as distances have it (utils/structureParsers, `ONE_PLACE`). */
 const ONE_PLACE = 0.1;
 
@@ -129,12 +131,38 @@ function read(m: NamedAtoms): { residues: Read[]; of: Int32Array; names: (string
     r.at.set(name, i);
     return name;
   });
-  // (a name of the table's by itself says little: a program may call any molecule A or C. Of the kind, where half its
-  // atoms bear the kind's names, each once)
   residues.forEach((r, k) => {
-    if (r.kind && (twice[k] || r.at.size * 2 < heavy[k])) r.kind = null;
+    if (r.kind && (twice[k] || r.at.size * 2 < heavy[k] || !isKind(m, residues, r))) r.kind = null;
   });
   return { residues, of, names: names.map((n, i) => (residues[of[i]].kind ? n : null)) };
+}
+
+/** The atom in the middle of a kind's link of its chain, whichever residue of the kind: what every one of them has, and little else has by that name. */
+const MIDDLE: Partial<Record<ResidueKind["type"], string>> = { protein: "CA", nucleic: "C4'" };
+
+/**
+ * Whether a residue is of the kind its name says, by its atoms. The name by
+ * itself says little: a program may call any molecule A or C, or ALA. It is
+ * of the kind only where at least half its atoms bear the kind's names, each
+ * once (`read`), and one of them is the middle one of its chain (`MIDDLE`) -
+ * an imidazole's N1 to C5 are all adenine's names, and not its ring; and
+ * where the atoms the kind bonds stand as bonded ones do, at least half of
+ * the pairs no further apart than bonds are long (`LONGEST`), and none too
+ * far to be one (`OWN_REACH`): what bears the names in another order has
+ * most of them two bonds apart, and more. A residue that is not has its
+ * bonds by distance. (Of two residues at one place, the atoms both have may
+ * be listed with the other.)
+ */
+function isKind(m: NamedAtoms, residues: readonly Read[], r: Read): boolean {
+  const kind = r.kind!;
+  const has = (n: string) => [r, residues[r.k - 1], residues[r.k + 1]].some((o) => o?.place === r.place && o.at.has(n));
+  const middle = MIDDLE[kind.type];
+  if (middle && !has(middle)) return false;
+  const lengths = kind.bonds.flatMap((b) => {
+    const [p, q] = [r.at.get(b.a), r.at.get(b.b)];
+    return p == null || q == null || !together(m, p, q) ? [] : [apart(m.atoms[p], m.atoms[q])];
+  });
+  return lengths.every((d) => d <= OWN_REACH) && lengths.filter((d) => d <= LONGEST).length * 2 >= lengths.length;
 }
 
 /** The atom a kind has only at a chain's end - a protein's last oxygen, a nucleic acid's first phosphate's third - and the atom it is on; a cap has none. */

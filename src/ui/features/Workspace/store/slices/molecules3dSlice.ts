@@ -723,7 +723,7 @@ function chosenWith(
  */
 const seenAsLetGo = new WeakMap<Molecule3D, { turn?: Turn3D; frame?: number; overlay?: true; byShare?: true }>();
 
-/** Whether the atoms and bonds selected in a molecule are still the ones they were, by their places in it: an undo that brings atoms back, or a redo that takes them, puts others there. */
+/** Whether the atoms and bonds selected in a molecule are still the ones they were, by their places in it: an entry's waters taken off, an undo that brings atoms back, or a redo that takes them, puts others there. */
 function chosenStill(c: NonNullable<EditorState["chosen3d"]>, was: Molecule3D | undefined, now: Molecule3D | undefined): boolean {
   if (!now) return false;
   const residue = (m: Molecule3D, i: number) => {

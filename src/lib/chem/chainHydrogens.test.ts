@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { inventedChain, type InventedResidue } from "../../testing/inventedChain";
-import { bareOf, chainHydrogens, chainsSurvey, chainsTotal, FORMS, type ChainMolecule, type Chosen, type SiteKind } from "./chainHydrogens";
+import { bareOf, chainHydrogens, chainHydrogensInTurns, chainsSurvey, chainsTotal, FORMS, type ChainMolecule, type Chosen, type SiteKind } from "./chainHydrogens";
 import { RESIDUES } from "./chainResidues";
 import { chainResidues } from "./residueBonds";
 import { opposite, torsionOf, type Point } from "./placeHydrogens";
@@ -634,5 +634,17 @@ describe("where the hydrogens stand", () => {
     const second = put(crowded).of(2).find((h) => h.name === "HG")!;
     expect(Math.abs(torsionOf(at(m, 2, "CA"), at(m, 2, "CB"), at(m, 2, "OG"), second))).toBeCloseTo(60, 0);
     expect(apart(first, second)).toBeGreaterThan(1.4);
+  });
+  it("goes through the residues in turns, one over at each at the least, and says how many it has been through", () => {
+    const m = inventedChain([{ name: "ALA" }, { name: "SER" }, { name: "GLY" }, { name: "LYS", end: true }]);
+    const chosen = chainsSurvey(m).sites.map((s) => s.start);
+    const each = chainHydrogensInTurns(m, chosen, () => true);
+    const said: number[] = [];
+    let last = each.next();
+    for (; !last.done; last = each.next()) said.push(last.value);
+    expect([...new Set(said)]).toEqual([0, 1, 2, 3, 4]);
+    // (never due: all at once, and the same)
+    expect(chainHydrogensInTurns(m, chosen, () => false).next()).toEqual({ done: true, value: last.value });
+    expect(last.value).toEqual(chainHydrogens(m, chosen));
   });
 });

@@ -16,7 +16,7 @@ import { atomsTogether, bondsByDistance, wholeXyzFrames } from "../../utils/stru
 import type { Molecule, ParsedAtom, ParsedBond } from "../chem/molecule";
 import { readPdb, type PdbAtom, type PdbEntry, type PdbLinkEnd, type PdbModel, type PdbUnreadableAtom } from "../chem/pdb";
 import { readRxnfile } from "../chem/ctfile";
-import { biopolymerOf, entryResidues, namedWater, sameResidue, type Biopolymer } from "../chem/biopolymer";
+import { biopolymerOf, entryResidues, namedWater, sameResidue, withLinkedWaters, type Biopolymer } from "../chem/biopolymer";
 import { withUnseen } from "../chem/chainEnds";
 import { bondsOfEntry } from "../chem/residueBonds";
 import { laidOutAsRead, laidOutWhereUnplaced } from "./unplaced";
@@ -527,7 +527,7 @@ function pdbMolecules(entry: PdbEntry, filename: string): FileMolecule3D[] {
   // (its chains, residues and secondary structure: what it is drawn as a biopolymer by)
   const biopolymer = (atoms: readonly PdbAtom[]) => {
     const bp = biopolymerOf(atoms, entry.helices, entry.strands, entry.tags);
-    return bp ? { biopolymer: withUnseen(bp, atoms.map(parsedAtom), entry) } : {};
+    return bp ? { biopolymer: withLinkedWaters(withUnseen(bp, atoms.map(parsedAtom), entry), entry.linked) } : {};
   };
   if (alike) {
     return [

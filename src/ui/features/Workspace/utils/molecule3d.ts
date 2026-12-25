@@ -637,13 +637,16 @@ export function magnifiedOf(m: Pick<Molecule3D, "magnified">): number {
  * that the atoms it has are seen where they were: it is drawn, and turned,
  * about the middle of its atoms, and more atoms move that middle.
  */
-export function heldAt(m: Molecule3D, added: readonly { x: number; y: number; z: number }[], turn?: Turn3D): Molecule3D["at"] {
+export const heldAt = (m: Molecule3D, added: readonly { x: number; y: number; z: number }[], turn?: Turn3D): Molecule3D["at"] => heldAs(m, [...m.atoms, ...added], turn);
+
+/** Where on the page a molecule stands once its atoms are `atoms` - more of them, or fewer - so that those it keeps are seen where they were (`heldAt`). */
+export function heldAs(m: Molecule3D, now: readonly { x: number; y: number; z: number }[], turn?: Turn3D): Molecule3D["at"] {
   const middle = (atoms: readonly { x: number; y: number; z: number }[]) => {
     const sum = new THREE.Vector3();
     for (const { x, y, z } of atoms) sum.add(new THREE.Vector3(x, y, z));
     return sum.divideScalar(atoms.length || 1);
   };
-  const by = middle([...m.atoms, ...added]).sub(middle(m.atoms)).multiplyScalar(WORLD_PER_ANGSTROM * magnifiedOf(m));
+  const by = middle(now).sub(middle(m.atoms)).multiplyScalar(WORLD_PER_ANGSTROM * magnifiedOf(m));
   if (turn) by.applyQuaternion(new THREE.Quaternion(...turn));
   return { x: m.at.x + by.x, y: m.at.y + by.y, ...(m.at.z != null ? { z: m.at.z + by.z } : {}) };
 }

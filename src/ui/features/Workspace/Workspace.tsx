@@ -84,7 +84,7 @@ import { xyzLeavesOut } from "../../../lib/chem/xyzWriter";
 import OrdersCard from "./OrdersCard";
 import ProtonationCard from "./ProtonationCard";
 import { addHydrogensAsChosen, addHydrogensFromDictionary, keptAsDictionary, protonationOf, useProtonationMark, type Protonation } from "./chem/protonate";
-import { addChainHydrogens, canAddToChains, canBeWholeWithoutH, chainsAsked, type ChainsAsked } from "./chem/chainProtonation";
+import { addChainHydrogens, canAddToChains, canAddToWaters, canBeWholeWithoutH, chainsAsked, type ChainsAsked } from "./chem/chainProtonation";
 import ChainHydrogensCard from "./ChainHydrogensCard";
 import { canAddHydrogens, canAskDictionary, canGiveOrders, estimateOrders, hydrogensWaitForOrders, ordersFromDictionary, ordersFromSmiles, useBondOrders } from "./chem/bondOrders";
 import { isSkeleton } from "./utils/completeness";
@@ -729,13 +729,15 @@ function WorkspaceContent({
   useEffect(() => {
     adding.current = addingHydrogens;
   }, [addingHydrogens]);
-  // (one function always: the card listens for Escape by it, and one made anew as that key also lets go of what is chosen would miss it)
-  const shutProtonation = useCallback(() => setProtonating(null), []);
   const markProtonated = useCallback((atoms: number[] | null) => useProtonationMark.getState().mark(atoms && protonating ? { id: protonating.id, atoms } : null), [protonating]);
   // a PDB entry's chains' hydrogens, added as the chemist chooses, kind of residue by kind of residue - as one undo step
   const [askingChains, setAskingChains] = useState<ChainsAsked | null>(null);
-  // (one function always, as `shutProtonation`)
-  const shutChains = useCallback(() => setAskingChains(null), []);
+  // (while they are being worked out and none is on the page yet: how it is ended - by an undo, which takes nothing else, or by the card let go)
+  const landingChains = useRef<(() => void) | null>(null);
+  const letChainsGo = useCallback(() => {
+    landingChains.current?.();
+    setAskingChains(null);
+  }, []);
   const markChains = useCallback((atoms: number[] | null) => useProtonationMark.getState().mark(atoms && askingChains ? { id: askingChains.id, atoms } : null), [askingChains]);
   // a PDB entry's residues given their orders from the wwPDB's dictionary - as one undo step
   const lookUpComponents = useCallback(
@@ -1438,10 +1440,10 @@ function WorkspaceContent({
     setCornersCard(null);
     setNaming(null);
     setGivingOrders(null);
-    setAskingChains(null);
+    letChainsGo();
     // (not while its hydrogens are being added: they would be added after it had gone)
     if (!adding.current) setProtonating(null);
-  }, [talking]);
+  }, [talking, letChainsGo]);
   // (a label begun - a letter typed over the atom right-clicked - shuts the menu: the label is
   // being written, and the menu would stay open over it, its keys and the label's at odds)
   const labelBegun = useEditor((s) => s.labelEdit.active);
@@ -1486,7 +1488,7 @@ function WorkspaceContent({
       // (nor a drag that says nothing of itself to the store: a set's, a step's, a conversation's)
       if (press.letGo()) return true;
       // (a 3D structure being made, none of it on the page yet: an undo ends the making - what was drawn is not taken away for it)
-      if (undoEndsMaking(n, landing3d.current)) return true;
+      if (undoEndsMaking(n, landing3d.current ?? landingChains.current)) return true;
       // (nor for a paste none of which is on the page yet and since which nothing was done: an undo drops it)
       if (dropPaste(n)) return true;
       return s.holdUndo(n);
@@ -1794,10 +1796,10 @@ function WorkspaceContent({
               },
             }
           : {}),
-        // (its chains' own, on any atom of it but a ligand's)
-        ...(!menuPart && !addingHydrogens && canAddToChains(menuMolecule)
+        // (its chains' own, with its waters', on any atom of it but a ligand's; its waters' alone, its chains having theirs)
+        ...(!menuPart && !addingHydrogens && (canAddToChains(menuMolecule) || canAddToWaters(menuMolecule))
           ? {
-              onAddToChains: () => {
+              [canAddToChains(menuMolecule) ? "onAddToChains" : "onAddToWaters"]: () => {
                 setProtonating(null);
                 setAskingChains(chainsAsked(menuMolecule));
               },
@@ -2505,7 +2507,7 @@ function WorkspaceContent({
           <ProtonationCard
             key={`protonation-${protonatingTurn}`}
             protonation={protonating}
-            onCancel={shutProtonation}
+            onCancel={() => setProtonating(null)}
             onMark={markProtonated}
             onAdd={async (forms, charges) => {
               const chosen = { forms, charges };
@@ -2526,11 +2528,22 @@ function WorkspaceContent({
           <ChainHydrogensCard
             key={`chains-${askingChains.id}`}
             asked={askingChains}
-            onCancel={shutChains}
+            onCancel={letChainsGo}
             onMark={markChains}
-            onAdd={(chosen) => {
-              addChainHydrogens(store, askingChains, chosen);
-              setAskingChains(null);
+            onAdd={async (chosen, waters) => {
+              setAddingHydrogens(true);
+              const sign = beforeLanding(() => {
+                landingChains.current = null;
+                setAddingHydrogens(false);
+              });
+              landingChains.current = sign.end;
+              try {
+                // (what is being done said first)
+                await afterPaint();
+                if (await addChainHydrogens(store, askingChains, chosen, waters, { stopped: sign.cancelled })) setAskingChains(null);
+              } finally {
+                sign.clear();
+              }
             }}
           />
         )}

@@ -2630,6 +2630,11 @@ As step 7 was built - decided with the maintainer on 2026-10-06:
     (docs/WORKSPACE.md, *A protein's hydrogens*): marked on the residue
     (`BioResidue` `unseen` where the chain goes on, `tip` where it does
     not, neither where the entry does not say), and not kept otherwise;
+  - which waters a LINK record names, one bonded to a symmetry copy's atom
+    with them: marked on the water (`BioResidue` `linked`), which then stays
+    where the entry's waters are taken off (docs/WORKSPACE.md, *A protein's
+    waters*), and on the entry that they were looked at (`Biopolymer`
+    `linksRead`), which one saved before does not say;
   - HEADER's ID code and TITLE, kept for later;
   - HELIX and SHEET records (Secondary Structure Section, since
     2026-10-10), every field kept, and with them each atom's name and
@@ -2650,7 +2655,14 @@ As step 7 was built - decided with the maintainer on 2026-10-06:
   a table of its own of the residues chains are made of - the twenty amino
   acids, selenomethionine, the nucleotides of DNA and RNA and four caps
   (`lib/chem/chainResidues.ts`) - and takes their bonds from it, by their
-  atoms' names:
+  atoms' names, for every pair CONECT does not speak for. A name by itself
+  says little - a program may call any molecule A, or ALA - so a residue is
+  the table's only where its atoms say so too (`isKind`): at least half of
+  them bear the names the table has, each once, its alpha carbon or C4'
+  among them; and of the pairs the table bonds none stands over 3.0 Å
+  apart, and at least half as near as bonds are long (2.1 Å, `LONGEST`).
+  An imidazole called A, its atoms numbered N1 to C5, all of them adenine's
+  names, is an imidazole. Of a residue that is:
   - a residue's own, where its two atoms stand up to 3.0 Å apart
     (`OWN_REACH`), twice a single bond between carbons. An old entry has
     bonds far longer than distances find, and by distances alone such a
@@ -2675,8 +2687,8 @@ As step 7 was built - decided with the maintainer on 2026-10-06:
     different alternate locations, never there at once, not to each other,
     but for a chain's link or a LINK record's;
   - for all the table does not know - a ligand, a sugar, a metal, a modified
-    residue, a residue whose atoms are not named as the table has them - by
-    distance, as an XYZ file's.
+    residue, a residue whose atoms do not bear out its name - by distance,
+    as an XYZ file's.
   They are found as the file is opened. A workspace saved before keeps the
   bonds it was saved with.
 - **What is written** (Export, molecules in 3D only): HETATM records, each

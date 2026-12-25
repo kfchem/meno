@@ -78,13 +78,14 @@ function chainsOf(m: Whole, keep: readonly number[]): { biopolymer: Biopolymer; 
       residueOf: keep.map((i) => at.get(bp.residueOf[i])!),
       residues: residues.map((r) => (beyond.has(r) ? { ...bp.residues[r], unseen: beyond.get(r)! } : bp.residues[r])),
       structure: residues.map((r) => bp.structure[r]),
+      ...(bp.linksRead ? { linksRead: true as const } : {}),
     },
     at,
   };
 }
 
-/** What is chosen to be seen of its chains, of the chains and the residues left. */
-function drawnOf(said: ChainsDrawn, bp: Biopolymer, at: ReadonlyMap<number, number>): ChainsDrawn | undefined {
+/** What is chosen to be seen of its chains, of the chains and the residues left: `bp`, them, `at`, where each residue of before is now. */
+export function drawnOf(said: ChainsDrawn, bp: Biopolymer, at: ReadonlyMap<number, number>): ChainsDrawn | undefined {
   const { chains: ofChains, residues: ofResidues, ...entry } = said;
   const chains = ofChains?.filter((c) => bp.residues.some((r) => r.chain === c.chain));
   const [shown, hidden] = [listed(ofResidues?.shown ?? [], at), listed(ofResidues?.hidden ?? [], at)];

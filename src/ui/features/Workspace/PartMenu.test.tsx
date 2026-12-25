@@ -451,6 +451,9 @@ describe("the menu of a molecule in 3D, and of a measurement on one", () => {
     // (on a chain's atom, its chains' hydrogens - as on the entry's own menu)
     expect(onParts("This atom", 1, { atom: 2 }, { molecule3d: molecule3d({ chosen: 1, ofLigand: true, onAddToChains: none }) }).listed).toEqual(["Add hydrogens to chains…"]);
     expect(onMolecule({ molecule3d: molecule3d({ ofLigand: true, onOrdersFromDictionary: none, onAddToChains: none }) }).listed).toEqual(["Reset orientation", "Bond orders from the CCD", "Add hydrogens to chains…"]);
+    // (its waters' alone, its chains having theirs)
+    expect(onParts("This atom", 1, { atom: 2 }, { molecule3d: molecule3d({ chosen: 1, ofLigand: true, onAddToWaters: none }) }).listed).toEqual(["Add hydrogens to waters…"]);
+    expect(onMolecule({ molecule3d: molecule3d({ ofLigand: true, onOrdersFromDictionary: none, onAddToWaters: none }) }).listed).toEqual(["Reset orientation", "Bond orders from the CCD", "Add hydrogens to waters…"]);
     // (or that it is whole without, where they cannot be given theirs - in the same place on both)
     expect(onParts("This atom", 1, { atom: 2 }, { molecule3d: molecule3d({ chosen: 1, ofLigand: true, onWholeWithoutH: none }) }).listed).toEqual(["Complete without hydrogens"]);
     expect(onMolecule({ molecule3d: molecule3d({ ofLigand: true, onOrdersFromDictionary: none, onWholeWithoutH: none }) }).listed).toEqual(["Reset orientation", "Bond orders from the CCD", "Complete without hydrogens"]);

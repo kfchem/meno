@@ -44,23 +44,28 @@ describe("a residue's own bonds", () => {
       expect(said(m, bondsOfEntry(m, [])), name).toEqual(want);
     }
   });
-  it("go up to 3 angstroms, and there is none between two atoms in one place", () => {
-    const at = (d: number) => entry([{ name: "ALA", seq: 1, atoms: { N: [0, 0, 9], CA: [0, 0, 0], CB: [d, 0, 0] } }]);
-    expect([0.05, 0.2, 1.83, 2.51, 2.99, 3.01].map((d) => kindBonds(at(d)).length)).toEqual([0, 1, 1, 1, 1, 0]);
+  it("go up to 3 angstroms - further, and none of it is by its kind - and there is none between two atoms in one place", () => {
+    const at = (d: number) => entry([{ name: "ALA", seq: 1, atoms: { N: [0, 0, 1.4], CA: [0, 0, 0], C: [0, 1.5, 0], CB: [d, 0, 0] } }]);
+    expect([0.05, 0.2, 1.83, 2.51, 2.99, 3.01].map((d) => said(at(d), kindBonds(at(d))).join(", "))).toEqual(["1.C 1.CA, 1.CA 1.N", ...Array(4).fill("1.C 1.CA, 1.CA 1.CB, 1.CA 1.N"), ""]);
     // (a chain's last oxygen as the rest)
-    const end = (d: number) => entry([{ name: "ALA", seq: 1, atoms: { CA: [0, 0, 9], C: [0, 0, 0], OXT: [d, 0, 0] } }]);
-    expect([1.3, 2.7, 3.01].map((d) => said(end(d), kindBonds(end(d))))).toEqual([["1.C 1.OXT"], ["1.C 1.OXT"], []]);
+    const end = (d: number) => entry([{ name: "ALA", seq: 1, atoms: { CA: [0, 0, 1.5], C: [0, 0, 0], O: [0, 1.2, 0], OXT: [d, 0, 0] } }]);
+    expect([1.3, 2.7, 3.01].map((d) => said(end(d), kindBonds(end(d))).includes("1.C 1.OXT"))).toEqual([true, true, false]);
   });
   it("are none between two alternate locations of it, however near", () => {
     const of = (atoms: Record<string, Place>, alt?: string): Group => ({ name: "SER", seq: 1, atoms, ...(alt ? { alt } : {}) });
     const m = entry([of({ N: [0, 0, 0], CA: [1.5, 0, 0], C: [2.3, 1.2, 0] }), of({ CB: [2.2, -1.2, 0] }, "A"), of({ OG: [2.2, -2.6, 0] }, "B")]);
     expect(said(m, bondsOfEntry(m, m.near))).toEqual(["1.C 1.CA", "1.CA 1.N", "1.CA 1A.CB"]);
   });
+  it("are its kind's though its middle atom is listed with the other residue at its place", () => {
+    const at = { name: "SER", seq: 1 };
+    const m = entry([{ ...at, atoms: { N: [0, 0, 0], CA: [1.5, 0, 0], C: [2.3, 1.2, 0] } }, { ...at, alt: "A", atoms: { CB: [2.2, -1.2, 0], OG: [2.2, -2.6, 0] } }, { ...at, name: "THR", alt: "B", atoms: { CB: [1.5, -2.3, 0], OG1: [1.5, -3.7, 0], CG2: [0.1, -2.3, 0] } }]);
+    expect(said(m, kindBonds(m))).toEqual(["1.C 1.CA", "1.CA 1.N", "1.CA 1A.CB", "1.CA 1B.CB", "1A.CB 1A.OG", "1B.CB 1B.CG2", "1B.CB 1B.OG1"]);
+  });
   it("have a chain's last oxygen, a first phosphate's third, and the names older entries give", () => {
-    const ends = entry([{ name: "GLY", seq: 1, atoms: heap("GLY", [0, 0, 0], ["OXT"]) }, { name: "DA", seq: 1, chain: "B", atoms: { P: [0, 0, 0], OP3: [1, 0, 0] } }]);
+    const ends = entry([{ name: "GLY", seq: 1, atoms: heap("GLY", [0, 0, 0], ["OXT"]) }, { name: "DA", seq: 1, chain: "B", atoms: { P: [0, 0, 0], OP3: [1, 0, 0], "C4'": [0, 4, 0] } }]);
     expect(said(ends, kindBonds(ends))).toEqual(expect.arrayContaining(["1.C 1.OXT", "1.OP3 1.P"]));
-    const old = entry([{ name: "DT", seq: 1, atoms: { P: [0, 0, 0], O1P: [1, 0, 0], "O5*": [0, 1, 0], "C5*": [0, 2, 0] } }]);
-    expect(said(old, kindBonds(old))).toEqual(["1.C5* 1.O5*", "1.O1P 1.P", "1.O5* 1.P"]);
+    const old = entry([{ name: "DT", seq: 1, atoms: { P: [0, 0, 0], O1P: [1, 0, 0], "O5*": [0, 1, 0], "C5*": [0, 2, 0], "C4*": [0, 3, 0] } }]);
+    expect(said(old, kindBonds(old))).toEqual(["1.C4* 1.C5*", "1.C5* 1.O5*", "1.O1P 1.P", "1.O5* 1.P"]);
   });
   it("are by distance where a name of the table's is another molecule's, or an atom's name comes twice", () => {
     // (a program's molecule called A, its atoms numbered; a glycine with two CAs)
@@ -72,6 +77,46 @@ describe("a residue's own bonds", () => {
     expect(said(few, bondsOfEntry(few, pairs(few, "1.C1-1.C2", "1.C2-1.C4", "1.C4-1.C9", "1.C9-1.C10")))).toEqual(["1.C1 1.C2", "1.C10 1.C9", "1.C2 1.C4", "1.C4 1.C9"]);
     const twice: NamedAtoms = { atoms: atoms.map((a) => ({ el: a.element, x: a.x, y: 0, z: 0 })), biopolymer: entryResidues(atoms) };
     expect(bondsOfEntry(twice, [[0, 1], [1, 2], [2, 3]])).toEqual([[0, 1], [1, 2], [2, 3]]);
+  });
+});
+
+describe("a small molecule that bears a residue's name", () => {
+  /** Atoms of one element or another, each named, as a molecule of an entry (`name`), with what its CONECT records say (`conect`, by the atoms' places); its bonds as Meno opens it. */
+  const opened = (name: string, atoms: [string, number, number][], conect: [number, number][] = [], record = "HETATM") => {
+    const lines = atoms.map(([n, x, y], i) => `${record.padEnd(6)}${String(i + 1).padStart(5)}  ${n.padEnd(3)} ${name.padStart(3)} A   1    ${x.toFixed(3).padStart(8)}${y.toFixed(3).padStart(8)}${"0.000".padStart(8)}  1.00 10.00          ${n[0].padStart(2)}`);
+    const bonds = conect.map(([p, q]) => `CONECT${String(p + 1).padStart(5)}${String(q + 1).padStart(5)}`);
+    const m = readStructures("pdb", "small.pdb", [...lines, ...bonds, "END", ""].join("\n")).molecules3d![0];
+    return m.bonds.map((b) => `${atoms[b.a1][0]}-${atoms[b.a2][0]}`).sort();
+  };
+  /** A flat ring of bonds 1.38 angstroms long, its atoms in the order they are named. */
+  const ring = (...names: string[]) => names.map((n, i): [string, number, number] => [n, ...([Math.cos, Math.sin].map((f) => (0.69 / Math.sin(Math.PI / names.length)) * f((2 * Math.PI * i) / names.length)) as [number, number])]);
+  /** A chain of atoms, each 1.5 angstroms from the one before and 2.5 from the one before that. */
+  const zigzag = (...names: string[]) => names.map((n, i): [string, number, number] => [n, i * 1.25, i % 2 ? 0.83 : 0]);
+  const inOrder = (names: string[], closed: boolean) => names.flatMap((n, i) => (i + 1 < names.length ? [[n, names[i + 1]]] : closed ? [[names[0], n]] : [])).map((p) => p.join("-")).sort();
+
+  it("has the bonds its atoms' places say: an imidazole and a pyrimidine called A, all their atoms named as adenine's", () => {
+    for (const record of ["HETATM", "ATOM"]) {
+      expect(opened("A", ring("N1", "C2", "N3", "C4", "C5"), [], record)).toEqual(inOrder(["N1", "C2", "N3", "C4", "C5"], true));
+      // (its numbers not going round it)
+      const names = ["N1", "C4", "C2", "C5", "N3", "C6"];
+      expect(opened("A", ring(...names), [], record)).toEqual(inOrder(names, true));
+    }
+  });
+  it("so too with an alanine's names in another order: some of the atoms alanine bonds too far apart, or most of them two bonds apart", () => {
+    for (const names of [["N", "O", "C", "CB", "CA"], ["N", "C", "CA", "O", "CB"]]) expect(opened("ALA", zigzag(...names)), names.join()).toEqual(inOrder(names, false));
+    // (and an alanine is one, drawn out of shape as old entries have some: half of its bonds as long as bonds are, and no more)
+    expect(opened("ALA", [["N", 0, 0], ["CA", 2.3, 0], ["CB", 2.3, 2.6], ["C", 3.8, 0], ["O", 3.8, -1.23]], [], "ATOM")).toEqual(["C-O", "CA-C", "CA-CB", "N-CA"]);
+    expect(opened("ALA", [["N", 0, 0], ["CA", 1.25, 0.83], ["CB", 1.25, 2.36], ["C", 2.5, 0], ["O", 2.5, -1.23]])).toEqual(["C-O", "CA-C", "CA-CB", "N-CA"]);
+  });
+  it("so too with a few of its atoms named as a glycine's, near enough to be one: a small ring of them, and the rest of the molecule", () => {
+    const rest: [string, number, number][] = [["C4", 2.3, 0], ["C5", 3, 1.3], ["O6", 4.4, 1.3], ["C7", 3, -1.3]];
+    expect(opened("GLY", [...ring("N", "CA", "C"), ...rest])).toEqual([...inOrder(["N", "CA", "C"], true), "C4-C5", "C4-C7", "C5-O6", "N-C4"].sort());
+  });
+  it("has the bonds its file gives before any others, by kind or by distance", () => {
+    // (each atom spoken for: a bond more than its places say, and one fewer; and an order of alanine's names that places alone do not tell from alanine's)
+    const names = ["CB", "N", "CA", "O", "C"];
+    expect(opened("ALA", zigzag(...names), [[0, 1], [1, 2], [2, 3], [3, 4]])).toEqual(inOrder(names, false));
+    expect(opened("ALA", zigzag("N", "CA", "C", "O", "CB"), [[0, 1], [1, 2], [2, 3], [0, 4]])).toEqual(["C-O", "CA-C", "N-CA", "N-CB"]);
   });
 });
 
@@ -91,12 +136,12 @@ describe("a chain's links", () => {
     // (its own bonds go further)
     const [glycines, nucleotides] = [
       (d: number) => entry([{ name: "GLY", seq: 1, atoms: back(0) }, { name: "GLY", seq: 2, atoms: back(2.8 + d) }]),
-      (d: number) => entry([{ name: "DA", seq: 1, atoms: { "C3'": [0, 0, 0], "O3'": [1.4, 0, 0] } }, { name: "DC", seq: 2, atoms: { P: [1.4 + d, 0, 0], OP1: [1.4 + d, 1.5, 0] } }]),
+      (d: number) => entry([{ name: "DA", seq: 1, atoms: { "C4'": [0, 1.5, 0], "C3'": [0, 0, 0], "O3'": [1.4, 0, 0] } }, { name: "DC", seq: 2, atoms: { P: [1.4 + d, 0, 0], OP1: [1.4 + d, 1.5, 0], "C4'": [4.4 + d, 0, 0] } }]),
     ];
     for (const of of [glycines, nucleotides]) expect([1.33, 2.49, 2.51, 2.7].map((d) => said(of(d), bondsOfEntry(of(d), [])).filter((t) => t.includes("1.") && t.includes("2.")).length)).toEqual([1, 1, 0, 0]);
   });
   it("are a nucleotide's O3' to the next one's phosphorus, a cap's to the end it closes, and none of a protein's to a nucleotide", () => {
-    const dna = entry([{ name: "DA", seq: 1, atoms: { P: [0, 0, 0], "O3'": [3, 0, 0], "C3'": [3, 1, 0] } }, { name: "DC", seq: 2, atoms: { P: [5, 0, 0], "O5'": [6, 0, 0] } }]);
+    const dna = entry([{ name: "DA", seq: 1, atoms: { P: [0, 0, 0], "O3'": [3, 0, 0], "C3'": [3, 1, 0], "C4'": [3, 2, 0] } }, { name: "DC", seq: 2, atoms: { P: [5, 0, 0], "O5'": [6, 0, 0], "C4'": [8, 0, 0] } }]);
     expect(said(dna, kindBonds(dna))).toContain("1.O3' 2.P");
     const capped = entry([
       { name: "ACE", seq: 0, het: true, atoms: { CH3: [-3, 0, 0], C: [-1.5, 0, 0], O: [-1.5, 1, 0] } },
@@ -106,7 +151,7 @@ describe("a chain's links", () => {
     ]);
     expect(chainResidues(capped)).toEqual([0, 1, 2, 3]);
     expect(said(capped, kindBonds(capped))).toEqual(expect.arrayContaining(["0.C 0.CH3", "0.C 1.N", "2.C 3.N"]));
-    const mixed = entry([{ name: "GLY", seq: 1, atoms: back(0) }, { name: "DA", seq: 2, atoms: { P: [4, 0, 0], "O5'": [5.5, 0, 0] } }]);
+    const mixed = entry([{ name: "GLY", seq: 1, atoms: back(0) }, { name: "DA", seq: 2, atoms: { P: [4, 0, 0], "O5'": [5.5, 0, 0], "C4'": [8, 0, 0] } }]);
     expect(said(mixed, kindBonds(mixed)).filter((t) => t.includes("2.P") && t.includes("1."))).toEqual([]);
   });
   it("go from either of two residues at one place to the next, listed one after the other or in turn", () => {
@@ -188,7 +233,7 @@ describe("a residue's hydrogens", () => {
   it("are each on the nearest atom of their residue, and on no other", () => {
     const m = entry([
       { name: "ALA", seq: 1, atoms: { ...back(0), CB: [1.4, -1.5, 0], HA: [1.4, 0.2, 1], HB1: [1.4, -1.4, 1] } },
-      { name: "LEU", seq: 9, chain: "B", atoms: { CD1: [1.4, 0.3, 1.5], HD11: [1.4, 0.3, 1.2] } },
+      { name: "LEU", seq: 9, chain: "B", atoms: { CA: [9, 0, 0], CD1: [1.4, 0.3, 1.5], HD11: [1.4, 0.3, 1.2] } },
     ]);
     expect(said(m, bondsOfEntry(m, m.near)).filter((t) => t.includes(".H"))).toEqual(["1.CA 1.HA", "1.CB 1.HB1", "9.CD1 9.HD11"]);
   });

@@ -189,6 +189,8 @@ describe("a PDB file, read", () => {
     ];
     // (a program's file may leave the operators blank)
     expect(entry.links).toEqual([pair, pair]);
+    // (the residues it names, one to a symmetry copy's with them)
+    expect(entry.linked.map((r) => `${r.resName} ${r.chainID} ${r.seqNum}${r.iCode}`)).toEqual(["ASN A 120B", "NAG A 501", "ZN A 300", "HIS A 63", "ASN A 120B", "NAG A 501"]);
     expect([entry.unread, entry.unreadable]).toEqual([{}, 1]);
   });
 

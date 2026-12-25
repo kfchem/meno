@@ -166,6 +166,8 @@ export type MenuMolecule3D = {
   onAddHydrogens?: () => void;
   /** The hydrogens its file leaves out of its chains - a PDB entry's - added, the chemist choosing how each kind of residue is protonated (ChainHydrogensCard): unset, where they have them, or a ligand is pointed at. */
   onAddToChains?: () => void;
+  /** Its waters' hydrogens added, or its waters taken off, on the same card: unset, where they have them, its chains have none - asked with them - or a ligand is pointed at. */
+  onAddToWaters?: () => void;
   /** Its hydrogens wait for its bond orders - its ligand's - which are not known: said so in the place of *Add hydrogens…*, not to be pressed. */
   hydrogensWait?: boolean;
   /** Its bond orders and its hydrogens are its ligand's - a PDB entry's - and their rows say so: a chain's are not among them. */
@@ -982,6 +984,7 @@ export default function PartMenu({
             ? [{ name: ligand ? "Add hydrogens to ligand… (needs its bond orders)" : "Add hydrogens… (needs its bond orders)", keys: "", run: () => {}, disabled: true }]
             : []),
         ...(molecule3d.onAddToChains ? [{ name: "Add hydrogens to chains…", keys: "", run: molecule3d.onAddToChains }] : []),
+        ...(molecule3d.onAddToWaters ? [{ name: "Add hydrogens to waters…", keys: "", run: molecule3d.onAddToWaters }] : []),
         ...(molecule3d.onWholeWithoutH ? [{ name: "Complete without hydrogens", keys: "", run: molecule3d.onWholeWithoutH }] : []),
       ]
     : [];

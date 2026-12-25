@@ -123,6 +123,8 @@ export type PdbEntry = {
   conect: [number, number][];
   /** LINK: the bonds between residues it lists, beside a chain's own - those within the entry's own atoms, and none to a symmetry copy of them. */
   links: [PdbLinkEnd, PdbLinkEnd][];
+  /** Every residue a LINK record names, a bond to a symmetry copy's too. */
+  linked: PdbResidue[];
   /** HELIX and SHEET: its helices, and its sheets' strands, as listed. */
   helices: PdbHelix[];
   strands: PdbStrand[];
@@ -320,6 +322,7 @@ const RECORDS: Record<string, Handler> = {
       return its && atom ? { ...its, atom, altLoc: text(line, k + 4, k + 4) } : null;
     });
     if (!a || !b) return void r.unreadable++;
+    r.linked.push(...[a, b].map(({ resName, chainID, seqNum, iCode }) => ({ resName, chainID, seqNum, iCode })));
     if (text(line, 60, 65) === text(line, 67, 72)) r.links.push([a, b]);
   },
   END: () => "end",
@@ -392,7 +395,7 @@ function residueAt(line: string, name: number, chain: number, seq: number, code:
 
 /** A PDB file's records, as far as Meno reads them; the rest counted. */
 export function readPdb(content: string): PdbEntry {
-  const r: Reading = { models: [], conect: [], links: [], helices: [], strands: [], tags: [], missing: [], sequences: {}, unread: {}, unreadable: 0, unreadableAtoms: [], model: null, titleParts: [], bonds: new Set(), at: 0 };
+  const r: Reading = { models: [], conect: [], links: [], linked: [], helices: [], strands: [], tags: [], missing: [], sequences: {}, unread: {}, unreadable: 0, unreadableAtoms: [], model: null, titleParts: [], bonds: new Set(), at: 0 };
   for (const raw of content.split("\n")) {
     r.at++;
     const line = raw.replace(/\r$/, "");
@@ -413,6 +416,7 @@ export function readPdb(content: string): PdbEntry {
     models: r.models.filter((m) => m.atoms.length),
     conect: [...r.bonds].map((k) => k.split(" ").map(Number) as [number, number]).sort((p, q) => p[0] - q[0] || p[1] - q[1]),
     links: r.links,
+    linked: r.linked,
     helices: r.helices,
     strands: r.strands,
     tags: r.tags,

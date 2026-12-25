@@ -135,7 +135,7 @@ function judged(read: ReadStructure, keep: ReadonlySet<Check>): Checked {
 /**
  * Structures drawn read and checked one after another (`readOf`, `checked`),
  * in turns that let the page go on between two of them where one is up
- * (`due`; ./meno `inTurns`): how many are done, at each.
+ * (`due`; ../utils/inTurns): how many are done, at each.
  */
 export function* checkedInTurns(drawn: readonly Model[], keep: ReadonlySet<Check>, due: () => boolean): Generator<number, Checked[]> {
   const answers: Checked[] = [];

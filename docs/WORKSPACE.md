@@ -4065,9 +4065,64 @@ that draws a molecule in 3D as a formula). Pure logic in
     not in the entry, are given nothing where the next residue would be.
     Whatever is odd about one residue, the others are given theirs: one
     whose hydrogens cannot be worked out is left and named like these.
-    Water, ligands and ions are not touched: a ligand has its own card
-    (above). Atoms in two places are read in the first, as the whole entry
-    is.
+    Ligands and ions are not touched: a ligand has its own card (above).
+    Atoms in two places are read in the first, as the whole entry is.
+  - **A protein's waters.** Where the entry has waters, the card's last row
+    is theirs, with how many there are (`lib/chem/waterHydrogens.ts`), and
+    opens in place like the others: *As in the entry*, as it stands at
+    first; *With hydrogens*; *Taken off*. It is done with the chains'
+    hydrogens, in the same undo step. Where the chains have hydrogens
+    already and a water has none, the entry's menu has *Add hydrogens to
+    waters…* instead, and the card that row alone.
+    - The hydrogens are worked out in turns that let the page go on
+      (`utils/inTurns.ts`), and nothing is changed before all of them are
+      there. Meanwhile the card says what is being done (*Adding 17,800
+      hydrogens…*), its choices still. *Cancel*, Escape or an undo leaves the
+      molecule as it was: the first two shut the card, and an undo, which
+      takes nothing else back, leaves it open with what was chosen. A
+      molecule moved meanwhile is given them where it is now; one whose atoms
+      changed is given none, and the card says so.
+    - *With hydrogens* gives each water that has none its two. The entry
+      says where a water's oxygen is and not how the molecule is turned:
+      its hydrogens are placed, not measured, a start for an optimisation.
+      Each water has the free molecule's bond length and angle (0.958 Å,
+      104.48°; NIST CCCBDB, after Hoy and Bunker 1979). A hydrogen points
+      at an atom with a lone pair for it - an oxygen, a nitrogen whose
+      neighbours and hydrogens leave it one, a halide ion - within the
+      limits a hydrogen bond of water is commonly told by: 3.5 Å from
+      oxygen to that atom, and at most 30° off the line between them
+      (Luzar and Chandler 1996). Both point at one where two stand at such
+      an angle, the nearest two of several; else one points straight at the
+      nearest it has room to, or bent past it where straight there is none;
+      with none in reach they point away from what is near. No hydrogen is
+      put nearer to another atom than the chains' own are (`surroundings`),
+      if there is any way to turn the water so; the atom it points at is not
+      in its way. A water on a metal keeps a lone pair to it: each hydrogen
+      is at least 105° from the metal, seen from the oxygen. The waters are
+      turned one after another, in the entry's order, after the chains have
+      their hydrogens, and once all have theirs, one whose hydrogen is still
+      in some atom's way is turned anew where that leaves it more room; the
+      copies of the entry beside it in the crystal are not looked at. A
+      heavy water's (DOD) are deuterium.
+    - A water less than 2.2 Å from another atom that is neither a hydrogen
+      nor a metal cannot be there with it - one of the two is there at a
+      time, in the crystal's different molecules - and is given none: the
+      card names it. Of a water listed in two places itself, the first is
+      read, as for every atom, and it is one water.
+    - *Taken off* takes all but two kinds, and the card says how many stay,
+      why, and which: one on a metal, which is part of how the metal is
+      held; and one that a LINK record names - to a residue, or to a copy of
+      the entry beside it, which is not on the page. Of an entry in a
+      workspace saved before Meno kept what LINK records say of its waters,
+      they are not known (`linksRead`): one as near a metal as a bond is
+      stays, as in its file opened now, and the card says that a water the
+      entry's own links name goes with the others unless its file is opened
+      again. These stay as they are,
+      without hydrogens; the card opened again gives them theirs. What is
+      said of the other atoms - measures, names, orders, stereo labels - is
+      said of them still (`utils/withoutAtoms.ts`), and they are seen where
+      they were; a measure to a water taken off goes, and so does a
+      selection of atoms that are no longer the same.
   - **What still has none.** While anything that should carry hydrogens has
     none, the entry's mark says what (*3 residues, 2 cut chain ends, 58
     waters without hydrogens*, `stillBareMark`), and it is still a skeleton

@@ -21,9 +21,11 @@ import type { PdbAtom, PdbHelix, PdbResidue, PdbStrand } from "./pdb";
  * gives no atoms of, or that were taken away or not copied with it
  * (Workspace/utils/partOf3d) - `unseen` - or that the chain begins, or ends, with it
  * (`tip`). Neither, and it is not known: the entry does not say, or it was
- * saved before Meno kept it.
+ * saved before Meno kept it. Of a water, whether a LINK record of the entry
+ * names it (`linked`): a bond of its own, if only to a symmetry copy's atom,
+ * which is not among these.
  */
-export type BioResidue = { name: string; chain: string; seq: number; iCode: string; standard: boolean; water?: true; tag?: true; unseen?: Unseen; tip?: Tip };
+export type BioResidue = { name: string; chain: string; seq: number; iCode: string; standard: boolean; water?: true; tag?: true; unseen?: Unseen; tip?: Tip; linked?: true };
 export type Unseen = "before" | "after" | "both";
 export type Tip = "first" | "last" | "both";
 
@@ -39,6 +41,8 @@ export type Biopolymer = {
   residues: BioResidue[];
   /** Each residue's secondary structure; null, a HELIX or SHEET record takes in none. */
   structure: (Structure | null)[];
+  /** Whether the entry's LINK records were looked at for its waters (`linked`) as it was read: of one saved before Meno did, which of its waters they name is not known. */
+  linksRead?: true;
 };
 
 const keyOf = (chain: string, seq: number, iCode: string) => `${chain}|${seq}|${iCode}`;
@@ -199,6 +203,13 @@ function mdWater(atoms: readonly Pick<PdbAtom, "element">[]): boolean {
 /** Water: by its residue name in the wwPDB's Chemical Component Dictionary (HOH, DOD), as the format's examples write it - or as a dynamics program names it, its atoms water's (`biopolymerOf`). */
 export const isWater = (r: Pick<BioResidue, "name" | "water">) => r.name === "HOH" || r.name === "DOD" || r.water === true;
 
+/** A biopolymer with its waters marked that a LINK record names (`BioResidue` `linked`), `named` the residues those records name; and that they were looked at (`linksRead`). */
+export function withLinkedWaters(bp: Biopolymer, named: readonly PdbResidue[]): Biopolymer {
+  if (!named.length) return { ...bp, linksRead: true };
+  const those = new Set(named.map((r) => `${keyOfRecord(r)}|${r.resName}`));
+  return { ...bp, linksRead: true, residues: bp.residues.map((r) => (isWater(r) && those.has(`${keyOf(r.chain, r.seq, r.iCode)}|${r.name}`) ? { ...r, linked: true } : r)) };
+}
+
 /** Whether each residue is hydrogens alone: a file may list its hydrogens after all its other atoms as a residue of another name, or far from their own (`ownResidues`), and a workspace saved before those were known for their residue's has them so - which atoms these are of, their bonds say, or their residue's name and number. */
 export function hydrogensAlone(bp: Pick<Biopolymer, "residues" | "residueOf">, atoms: readonly { el: string }[]): boolean[] {
   const alone = bp.residues.map(() => true);
@@ -215,7 +226,7 @@ export const namedWater = (resName: string) => resName === "HOH" || resName === 
 export function readBiopolymer(raw: unknown, n: number): Biopolymer | undefined {
   if (typeof raw !== "object" || raw === null) return undefined;
   const r = raw as Partial<Record<keyof Biopolymer, unknown>>;
-  const { names, residueOf, residues, structure } = r;
+  const { names, residueOf, residues, structure, linksRead } = r;
   if (!Array.isArray(names) || !Array.isArray(residueOf) || !Array.isArray(residues) || !Array.isArray(structure)) return undefined;
   if (names.length !== n || residueOf.length !== n || structure.length !== residues.length) return undefined;
   if (!names.every((s) => typeof s === "string")) return undefined;
@@ -231,15 +242,17 @@ export function readBiopolymer(raw: unknown, n: number): Biopolymer | undefined 
       (v.water === undefined || v.water === true) &&
       (v.tag === undefined || v.tag === true) &&
       (v.unseen === undefined || v.unseen === "before" || v.unseen === "after" || v.unseen === "both") &&
-      (v.tip === undefined || v.tip === "first" || v.tip === "last" || v.tip === "both")
+      (v.tip === undefined || v.tip === "first" || v.tip === "last" || v.tip === "both") &&
+      (v.linked === undefined || v.linked === true)
     );
   };
   if (!residues.every(fine)) return undefined;
   if (!structure.every((s) => s === null || s === "helix" || s === "strand")) return undefined;
+  if (linksRead !== undefined && linksRead !== true) return undefined;
   return {
     names: names as string[],
     residueOf: residueOf as number[],
-    residues: (residues as BioResidue[]).map(({ name, chain, seq, iCode, standard, water, tag, unseen, tip }) => ({
+    residues: (residues as BioResidue[]).map(({ name, chain, seq, iCode, standard, water, tag, unseen, tip, linked }) => ({
       name,
       chain,
       seq,
@@ -249,8 +262,10 @@ export function readBiopolymer(raw: unknown, n: number): Biopolymer | undefined 
       ...(tag ? { tag } : {}),
       ...(unseen ? { unseen } : {}),
       ...(tip ? { tip } : {}),
+      ...(linked ? { linked } : {}),
     })),
     structure: structure as (Structure | null)[],
+    ...(linksRead ? { linksRead } : {}),
   };
 }
 
