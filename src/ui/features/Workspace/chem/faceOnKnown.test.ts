@@ -327,7 +327,7 @@ describe("each place that reads a drawing's hydrogens has the ligand's, drawn by
   /** A drawing as the layout holds it: its bonds by their atoms' places. */
   const toLayOut = ({ atoms, bonds }: Model): { atoms: LayoutAtom[]; bonds: LayoutBond[] } => ({
     atoms: atoms as LayoutAtom[],
-    bonds: bonds.map(({ a, b, endpoints, ...x }) => ({ ...x, a1: a - 1, a2: b - 1, ...(endpoints ? { endpoints: endpoints.map((i) => i - 1) } : {}) }) as LayoutBond),
+    bonds: bonds.map(({ a, b, ...x }) => ({ ...x, a1: a - 1, a2: b - 1 }) as LayoutBond),
   });
   it.each(EACH)("%s: a carbon's label has them", (_, drawn, faces) => {
     const { atoms, bonds } = toLayOut(drawn().model);

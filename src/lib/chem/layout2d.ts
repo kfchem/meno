@@ -2535,7 +2535,10 @@ export function bondValenceSums(atoms: readonly Atom[], bonds: readonly Bond[]):
   const setSum = new Map<number, number>();
   const toMetals = new Map<number, number>();
   const add = (to: Map<number, number>, i: number, order: number) => void to.set(i, (to.get(i) ?? 0) + order);
-  const [lines, orders] = [bonds.map((b) => ({ ...b, a: b.a1, b: b.a2, dative: bondKind(b) === "dative", ...(b.stereo === "up" || b.stereo === "down" ? { wedgeAt: b.narrow ?? b.a1 } : {}) })), bonds.map((b) => b.order)];
+  // (a bond to a ring's centre names the ring's atoms by id, and is counted by their places; a wedge's narrow end is a place already)
+  const placeOf = bonds.some((b) => b.endpoints?.length) ? new Map(atoms.map((a, i) => [a.id, i])) : null;
+  const bound = (b: Bond) => (placeOf && b.endpoints?.length ? { endpoints: b.endpoints.flatMap((id) => placeOf.get(id) ?? []) } : {});
+  const [lines, orders] = [bonds.map((b) => ({ ...b, a: b.a1, b: b.a2, dative: bondKind(b) === "dative", ...bound(b), ...(b.stereo === "up" || b.stereo === "down" ? { wedgeAt: b.narrow ?? b.a1 } : {}) })), bonds.map((b) => b.order)];
   for (const b of lines) for (const i of [b.a, b.b]) add(setSum, i, setValenceOrder(b, atoms[i]?.el));
   // (its hydrogens told of an atom a file sets the valence of: a BH3's count with its boron's bonds, an alkene's with its carbon's)
   const told = atoms.map((a, i) => (a.valence != null ? { ...a, hs: Math.max(0, a.valence - (setSum.get(i) ?? 0)) } : a));

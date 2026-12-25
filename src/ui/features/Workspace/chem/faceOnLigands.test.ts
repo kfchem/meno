@@ -92,15 +92,28 @@ const hsOf = (m: Model, ids: readonly number[]) => ids.map((i) => undrawnHydroge
 const read = (text: string) => moleculesToEditorModel(readMoleculesFromText(text, "mol")).model as Model;
 const cleaned = (m: Model) => laidOut(m, styleOf(DEFAULT_STYLE_CHOICE));
 
+/** Each atom's hydrogens as its label on the page writes them, where they are not those the page counts: none. */
+function labelsApart(m: Model): string[] {
+  const at = new Map(m.atoms.map((a, i) => [a.id, i]));
+  const bonds = m.bonds.map(({ a, b, narrow, ...x }) => ({ ...x, a1: at.get(a)!, a2: at.get(b)!, ...(narrow == null ? {} : { narrow: at.get(narrow) }) }) as LayoutBond);
+  const [sums, hs] = [bondValenceSums(m.atoms as LayoutAtom[], bonds), undrawnHydrogens(m)];
+  return m.atoms.flatMap((a, i) => {
+    const said = a.el === "*" ? 0 : labelHydrogens(a as LayoutAtom, i, sums, {});
+    return said === (hs.get(a.id) ?? 0) ? [] : [`${a.el}${a.id}: ${said} on its label, ${hs.get(a.id) ?? 0} counted`];
+  });
+}
+
 /** The formula by every way out of a drawing and in again; `centre`: a SMILES has no bond to a centre. */
 async function everywhere(m: Model, known: string, centre: boolean): Promise<void> {
   expect(formula(m), "as drawn").toBe(known);
+  expect(labelsApart(m), "the labels as drawn").toEqual([]);
   expect([...overBondedDrawn(m)]).toEqual([]);
   if (!centre) expect(formula(drawnFromSmiles(drawnSmiles(m), "flat", true)), "SMILES").toBe(known);
   for (const version of ["V2000", "V3000"] as const) expect(formula(read(writeMolfile(m, { version }))), version).toBe(known);
   expect(formula(read(blockOf(m).molblock)), "the block a plugin is asked with").toBe(known);
   const laid = await cleaned(m);
   expect(formula(laid), "Clean-up").toBe(known);
+  expect(labelsApart(laid), "the labels, cleaned up").toEqual([]);
   for (const version of ["V2000", "V3000"] as const) expect(formula(read(writeMolfile(laid, { version }))), `${version}, cleaned up`).toBe(known);
 }
 
