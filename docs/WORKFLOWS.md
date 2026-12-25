@@ -1396,7 +1396,9 @@ came into First and Second*. No job is started and no plugin asked, and
 every step after it goes on the same way, so a chain of rounds runs to
 its end however many rounds had nothing left to do. A step still fails
 where its empty input is a set no step gave (one drawn by hand), or
-where the step before it failed. A port of a set of a PDF's compounds
+where the step before it failed. A Repeat is asked of what comes into
+it alone: its *Again* and *Done* hold what its last run left there, so one
+that has run runs again. A port of a set of a PDF's compounds
 that gives nothing - *To check* with every row answered, or the set's own
 port with every row still to check - is such a branch, and the step ends
 at once, *Nothing came in* (*A set that sets aside what is unsure*). A Merge whose other input is not empty

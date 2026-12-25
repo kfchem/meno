@@ -67,6 +67,7 @@ import type { InkStroke } from "../../../lib/chem/ink";
 import type { LabelSide } from "../../../lib/layout/names";
 import { ICON_NAME_WIDTH, pdfRoom, POINT, scaleOf } from "../../../lib/pdf/layout";
 import { withTheirHydrogens } from "./utils/selection";
+import { withDoubleHydrogens } from "./configuration/doubleHydrogens";
 import { sheetOf, sheetRoom } from "./utils/textSheets";
 import { tiedCaptionsSettled } from "./utils/tiedCaptions";
 import { PICTURE_MEDIA, printedSize } from "../../../lib/picture/image";
@@ -578,13 +579,11 @@ export function moveAtom(
   x: number,
   y: number,
 ): WorkspaceDocument {
-  const atoms = doc.model.atoms;
-  const index = atoms.findIndex((a) => a.id === id);
-  if (index < 0) return doc;
-  const atom = atoms[index];
-  if (atom.x === x && atom.y === y) return doc;
-  const next = atoms.slice();
-  next[index] = { ...atom, x, y };
+  const atom = doc.model.atoms.find((a) => a.id === id);
+  if (!atom || (atom.x === x && atom.y === y)) return doc;
+  // (with the H's drawn at a double bond it is an end of: configuration/doubleHydrogens)
+  const to = new Map(withDoubleHydrogens(doc.model, [{ id, x, y }]).map((m) => [m.id, m]));
+  const next = doc.model.atoms.map((a) => (to.has(a.id) ? { ...a, x: to.get(a.id)!.x, y: to.get(a.id)!.y } : a));
   // (a group drawn on a cage where its place says nothing, led to one that does: projections/shownByPlace)
   return heldAsMoved(doc, { ...doc, model: centresMovedShown({ atoms: next, bonds: doc.model.bonds }, new Set([id])) });
 }

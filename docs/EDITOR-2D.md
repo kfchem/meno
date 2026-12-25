@@ -492,11 +492,24 @@ own, and stay as they were picked, as does an H on a metal that is no
 stereocentre and an H of H2. An H with two bonds, between two atoms, never
 goes along (a hydrogen bond is not counted), and an H picked alone is taken
 alone. One atom dragged by itself moves in its structure, its H left where
-it is, as its other neighbours are. What the part taken states where a
+it is, as its other neighbours are - but at a double bond (below). What the part taken states where a
 bond of a centre is cut is read from what is left of it: a centre of four
 groups copied without one of them has three, and may state a configuration
 of its own with an H in that group's place. Known answers:
-hydrogensTaken.test.ts. Delete, the menu's Delete and Cut
+hydrogensTaken.test.ts. Every H drawn at an end of a double bond drawn cis
+or trans goes along the same way, an imine's N-H among them, and where an
+end of the double bond is dragged - alone, as a bond, among what is
+selected, by the arrow keys or in a conversation - its H's are laid out
+from where the double bond and the end's other group now are
+(`withDoubleHydrogens`, configuration/doubleHydrogens): in the wide angle
+the two leave, as far across it as the H was, so that a person who gives a
+carbon a new place has E stay E, and a carbon led across its other group's
+line reads as it would with no H drawn. At an end with H's alone the H is
+what says it, and it keeps to the side that keeps E or Z. All of it is the
+drag's one undo step, and the H is shown there while the drag lasts. An H
+dragged itself goes where it is put, and one at a double bond that says
+neither (in a small ring, ending in CH2, drawn either) is as at any other
+atom. Known answers: doubleHydrogens.test.ts. Delete, the menu's Delete and Cut
 take the bond alone - a bare carbon end left with no bond goes with it, as
 a carbon on its own is nothing drawn (`deleteParts`); one that says
 anything of its own, a charge, a mass number, its H's written out, stays,

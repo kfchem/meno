@@ -899,6 +899,11 @@ Taken on 2026-10-13:
     then on is a change. That they are said whole stands in each of them,
     also where there is nothing more to say, or the two could not be told
     apart. A step's key keeps the first part as it was (`structureText`).
+- **The isotopes drawn are its isotopes** (chem/make3d `moleculeOf`): a 13C, a
+  D or a T of the drawing, and those of a label drawn out for it (CD3, OD),
+  as the block that was asked with names them (MASS=), since the program that
+  makes the places answers with elements alone; a file written of the 3D
+  structure says them. Known answers: made3d.test.ts, make3d.test.ts.
 - **A 3D structure made from a drawing is a starting geometry**
   (the maintainer, 2026-10-18): embedded and tidied by a force field, with
   only what that force field cannot say held - a metal's bonds at their

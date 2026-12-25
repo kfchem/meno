@@ -38,10 +38,11 @@ import { relayout, emptyWorkspaceDocument, type Relayout } from "../document";
 import { lying, onEachOther } from "../utils/onEachOther";
 import type { LaidGaps } from "./crossings";
 import type { Bond, Model } from "../store/types";
-import { degrees, drawingOf, linesStating, readAs } from "./drawing";
+import { degrees, drawingOf, linesStating, narrowEnd, readAs } from "./drawing";
 import { atLabelOfSeveral, heldSaysMore, heldSaysOther } from "./heldGroup";
 import { plainHydrogensOf, stereoOf } from "./stereoOf";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
+import { IN_LINE } from "../../../../lib/chem/perception/stereo/from2d";
 import { factsOf } from "../../../../lib/chem/perception/facts";
 import { editorLayoutOptions, layoutBonds } from "../layoutOptions";
 import { greatest } from "../../../../lib/chem/lists";
@@ -224,6 +225,34 @@ export function unreadWedges(drawing: ReturnType<typeof drawingOf>, stereo: Retu
     if ((n >= 3 && drawing.atoms[c].hs <= 1) || (n === 2 && drawing.atoms[c].hs === 1 && keepsPyramid(c))) out.add(c);
   }
   return [...out];
+}
+
+/** A label's words that begin with an atom that can be a stereocentre, and more after it: CF, COH, SiPh - not an element's symbol, Cs or Cl. */
+const WORDS_CENTRE = /^(C|Si|Ge|Sn|P|S)(?![a-z])./;
+
+/**
+ * The wedges, by bond, of an atom of `model` with three bonds (`id`) that say, with its atoms where `now` puts them, what those it has say:
+ * a wedge as it is where its three bonds go round it the same way, else the other kind. None where its bonds, before or now, do not
+ * go all round it, each less than half a turn from the next (perception/stereo/from2d `IN_LINE`): there a wedge would say another thing.
+ */
+function wedgesOfWords(model: Model, id: number, now: (id: number) => { x: number; y: number }): Map<number, "up" | "down"> | null {
+  const on = model.bonds.filter((b) => (b.a === id || b.b === id) && ofTheStructure(b));
+  if (on.length !== 3) return null;
+  const was = new Map(model.atoms.map((a) => [a.id, a]));
+  const ends = on.map((b) => (b.a === id ? b.b : b.a));
+  /** Which way round the three go: 1 anticlockwise, -1 clockwise, 0 where they leave half a turn free. */
+  const round = (at: (id: number) => { x: number; y: number }) => {
+    const c = at(id);
+    const angles = ends.map((e) => ownMath.atan2(at(e).y - c.y, at(e).x - c.x));
+    const gaps = angles.map((a, k) => (((angles[(k + 1) % 3] - a) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI));
+    if (gaps.every((g) => g < Math.PI - IN_LINE)) return 1;
+    return gaps.every((g) => g > Math.PI + IN_LINE) ? -1 : 0;
+  };
+  const way = round((j) => was.get(j)!) * round(now);
+  if (!way) return null;
+  const degree = degrees(model.bonds);
+  const own = on.flatMap((b) => ((b.stereo === "up" || b.stereo === "down") && narrowEnd(b, degree) === id ? [[b.id, way > 0 ? b.stereo : b.stereo === "up" ? "down" : "up"] as const] : []));
+  return own.length ? new Map(own) : null;
 }
 
 /**
@@ -707,6 +736,16 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   //  engine's wedge stating that centre, so that no centre is stated twice: chem/drawing `linesStating`)
   const wedgedHere = new Set(laid.wedges.filter((w) => !kept.projected.has(w.from)).map((w) => ids[w.from]));
   const stated = linesStating(part);
+  // (a label Meno reads as words - none that holds a group of its own -, on three bonds, its first letter a carbon's, say: what its wedge says of the group in it is the
+  //  chemist's, and is kept as they drew it, the other way up where its three bonds now go round the other way)
+  for (const id of job.unwedged?.keys() ?? []) {
+    const i = indexOf.get(id);
+    const own = i == null || byId.get(id)!.abbrev || !WORDS_CENTRE.test(byId.get(id)!.el) ? null : wedgesOfWords(model, id, (j) => atoms[indexOf.get(j)!]);
+    if (!own) continue;
+    for (const [bond, stereo] of own) wedgeOn.set(bond, { stereo, narrow: id });
+    const { unwedged: _said, ...rest } = atoms[i!];
+    atoms[i!] = rest;
+  }
   const bonds: Relayout["bonds"] = model.bonds.flatMap((b): Relayout["bonds"] => {
     if (!inPart.has(b.a) || !inPart.has(b.b) || gone.has(b.a) || gone.has(b.b)) return [];
     const w = wedgeOn.get(b.id);

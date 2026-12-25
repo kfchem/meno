@@ -2594,3 +2594,41 @@ describe("a plugin's step with an option taken from a property, entry by entry (
     ]);
   });
 });
+
+describe("a step made another kind once it has run", () => {
+  it("keeps what the run it was set aside: Filter made Tag, run, and Filter again", async () => {
+    // (two waters and a hydrogen sulfide, each with a mark typed: "mark < 2" keeps the waters and sets the sulfide aside)
+    const doc = createWorkspaceDocument();
+    for (const [x, el, mark] of [[0, "O", 1], [3, "O", 1], [6, "S", 2]] as const)
+      doc.edit("add", (d) =>
+        addMolecule3d(d, {
+          atoms: [{ el, x, y: 0, z: 0 }, { el: "H", x, y: 0.76, z: 0.59 }, { el: "H", x, y: -0.76, z: 0.59 }],
+          bonds: [{ a1: 0, a2: 1, order: 1 }, { a1: 0, a2: 2, order: 1 }],
+          at: { x, y: 0 },
+          properties: [{ mark: { value: mark, unit: "none" as const, status: "computed" as const } }],
+        }),
+      );
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    const st = () => store.getState();
+    const f = st().addStep("filter", "meno", 12, 0);
+    st().connect({ set: st().addSet({ x0: -3, y0: -3, x1: 9, y1: 3 }) }, f);
+    st().updateStep(f, { options: { conditions: "mark < 2" } });
+    const step = () => st().steps.find((s) => s.id === f)!;
+    await st().runStep(f);
+    expect(step().ran!.said).toMatch(/^2 of 3/);
+    const kept = () => step().runs!.map((r) => [r.kind, r.results?.molecules.length, r.results?.rest.map((m) => m.atoms[0].el)]);
+    st().keepRunOf(f, -1, true);
+    st().updateStep(f, { kind: "tag" });
+    st().updateStep(f, { options: { name: "seen" } });
+    await st().runStep(f);
+    expect(kept()).toEqual([["filter", 2, ["S"]]]);
+    st().updateStep(f, { kind: "filter" });
+    st().updateStep(f, { options: { conditions: "mark < 2" } });
+    await st().runStep(f);
+    await st().runStep(f);
+    // (every kept run of the Filter's still has its sulfide)
+    for (const run of kept().filter(([kind]) => kind === "filter")) expect(run).toEqual(["filter", 2, ["S"]]);
+    expect(kept().length).toBeGreaterThan(1);
+  });
+});

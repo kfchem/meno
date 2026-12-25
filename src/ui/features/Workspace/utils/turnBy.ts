@@ -2,6 +2,7 @@ import type { MarkPlaces } from "../document";
 import type { EditorState } from "../store/types";
 import { marksAtOf, turned, turnedArrows, turnedBy } from "./selection";
 import { selectionScheme, wordsLeft } from "./selectionScheme";
+import { withDoubleHydrogens } from "../configuration/doubleHydrogens";
 
 type Pt = { x: number; y: number };
 type Of = Pick<EditorState, "model" | "sel" | "arrows" | "pluses" | "captions" | "selArrows" | "selPluses" | "selCaptions">;
@@ -30,7 +31,7 @@ export function turnOf(st: Of, turning: ReadonlySet<number>, about: Pt): (angle:
       ...(scheme ? { arrows: turnedArrows(among.arrows, about, angle), pluses: turned(among.pluses, about, angle), captions: turned(words, about, angle), wordsLeft: left } : {}),
       ...(markAts ? { markAts } : {}),
     };
-    return { moves: turned(from, about, angle), ...(Object.keys(marks).length ? { marks } : {}) };
+    return { moves: withDoubleHydrogens(model0, turned(from, about, angle)), ...(Object.keys(marks).length ? { marks } : {}) };
   };
 }
 

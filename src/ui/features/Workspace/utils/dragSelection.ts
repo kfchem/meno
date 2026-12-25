@@ -9,6 +9,7 @@ import { strokeMoved } from "../../../../lib/chem/ink";
 import { styleOf } from "../../../../lib/chem/style";
 import { carriedByCycle, cycleThings, snapToCycles } from "./cycles";
 import { atomsTaken } from "./selection";
+import { withDoubleHydrogens } from "../configuration/doubleHydrogens";
 import { partTaken } from "./partTaken";
 import { freeSelected } from "./orbitals";
 import { MOV_PX } from "../constants";
@@ -382,7 +383,8 @@ export function selectionMover(store: EditorStore, gesture: string, leave?: Leav
   /** All of it put (`dx`, `dy`) from where it was as the move began: an edit of the move's one step. */
   const to = (dx: number, dy: number) => {
     const { atoms, marks } = placesAt(dx, dy);
-    store.getState().moveAtoms(atoms, gesture, { ...marks, ...(marksAt ? { markAts: marksAt(dx, dy) } : {}) });
+    // (from where the drag began, so that a place it only passed, a group in line with its double bond there, leaves nothing behind)
+    store.getState().moveAtoms(withDoubleHydrogens(st.model, atoms), gesture, { ...marks, ...(marksAt ? { markAts: marksAt(dx, dy) } : {}) });
   };
   /**
    * A structure alone, or words alone, let go near a catalytic cycle's line -

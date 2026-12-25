@@ -3576,6 +3576,12 @@ leaves in doubt (EDITOR-2D.md, *A group held under its label*).
   was asked: nothing else states its centre". The mark goes once the H or
   its bond is changed, or Clean-up draws the structure again otherwise.
 
+A label Meno reads as words - CF, COH, CMe on three bonds - is no centre it
+can read, but its wedge is the chemist's word for the group in it: where the
+three bonds go all round it before and after, the wedge is kept, the other
+kind where they now go round the other way (chem/engineLayout
+`wedgesOfWords`), and nothing is said. Known answers: cleanUpWords.test.ts.
+
 ## The same drawing in every engine
 
 The Mac app's web view runs one JavaScript engine; the Windows app's web
