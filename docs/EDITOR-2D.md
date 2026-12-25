@@ -3294,8 +3294,14 @@ All hover-based, as above.
   redo or any other edit made while Clean-up is still working ends it
   quietly: nothing of it is applied and nothing is said. A drawing
   Clean-up lays out just as it is - cleaned up already - is left as it
-  is, with no undo step: a place within a millionth of a bond of the
-  atom's own is the same place, document `relayout`. What it draws anew
+  is, with no undo step: a structure whose every atom lies within a ten
+  thousandth of a bond of where it is laid out - one cleaned up, its places
+  then written with four decimals, as a molfile has them - is drawn so
+  already, and where one of its atoms lies further off, every one is laid
+  out exactly (document `relayout`). The middle of its atoms is put back
+  where it was after all else the layout moves - a metal's bond to a double
+  bond or an allyl, an end atom set out for its label (Mg-Br, O-D) -
+  chem/engineLayout `relayoutFrom`. What it draws anew
   on a structure selected whole - an H to carry a wedge, the atoms of a
   label drawn out - is selected with it, so it is whole still. Of a
   structure whose bonds are not all selected - its atoms Ctrl/Cmd-clicked
@@ -3377,6 +3383,10 @@ All hover-based, as above.
       label already on the page kept, with its words, no other written,
       the rest laid out round them). A label Meno cannot draw out - R, X,
       words it has no group for, NH4+ - stays as it is in every choice.
+      Asked for by name, a group left drawn for an arrow, an orbital, an
+      atom map, or a colour, a number or a mark on part of it, and, where
+      every one was to be drawn out, a label kept for an atom map or for the
+      mark on it, are said in one line: how many, and why.
       Listed for whole structures, and for a label alone on the page that
       Meno can draw out.
     - *Chairs*: *Auto* (the key's: each sugar a chair where it is known
@@ -3879,7 +3889,10 @@ All hover-based, as above.
   whose drawn depth states no configuration; nor while
   a gesture is still going (a drag says it once, as it ends), nor for undo
   or redo, which give a drawing back with its configuration, nor for a
-  file opened, a drawing put in anew. Another
+  file opened, a drawing put in anew. Whether a place sets something is
+  asked only where a note would be said of it, and of the structure that
+  holds it alone: a page wiped, or a structure put down, asks no
+  identity. Another
   centre's R or S may follow an inverted one without its own configuration
   changing (its groups' ranks moved): its mark changes, and no note calls
   it changed. The note asks nothing and stops nothing: the drawing wins,
@@ -5137,6 +5150,8 @@ All hover-based, as above.
   - **How the number is kept true.** It is saved with the workspace. A
     number left on one piece only, after a delete or as read from a file, is
     dropped.
+    A label drawn out gives it to all its atoms, and a group written by
+    name to its label: a salt's PF6-, drawn out, stays a part of the salt.
 
 ### 4a. A layout engine of Meno's own
 
@@ -5165,7 +5180,8 @@ lipids each have their own way of being drawn, which it should know.
    A first pass is in, measured on the benchmark.
 3. Clean-up and SMILES import moved onto it: `chem/cleanUp.ts` and
    `chem/engineLayout.ts`, the engine in a worker of its own
-   (`chem/layoutWorker.ts`), as a large structure takes it up to a second.
+   (`chem/layoutWorker.ts`), as a large structure takes it up to a second,
+   and a long chain far more (*Laid out while you draw*, below).
    - What the engine is given is read out of the drawing itself
      (`lib/layout/drawn.ts`): each centre's configuration from its wedges,
      each read at its narrow end, its centre's: the atom at the wide end
@@ -5899,6 +5915,10 @@ lipids each have their own way of being drawn, which it should know.
        SMILES's structure has on every Si) says nothing more, and leaves
        TMS and OTBS written by name; any other set valence keeps it drawn.
        So is what holds a bond that is a query or a reacting centre;
+     - a group whose atoms something on the page is tied to or put on - an
+       arrow, an orbital, an atom map that stands, a colour, a number or a
+       mark on part of it - is drawn, that group alone
+       ([LAYOUT-2D.md](LAYOUT-2D.md), *What a group is left drawn for*);
      - an H drawn as an atom that has something of its own goes into no
        label, its atom's neither: a deuterium or a tritium (Boc on N-D is
        Boc, N and D), an H with a map number, one an arrow points to, one
@@ -5952,6 +5972,38 @@ lipids each have their own way of being drawn, which it should know.
      It is one undo step with the layout. The dictionary's pictures of
      reagents, complexes and counter-anions (BArF's CF3) follow the same
      rules; a group's or a ligand's own picture is drawn out.
+
+**Laid out while you draw.** Most structures are laid out in far under a
+second. A chain of ninety residues takes half a minute or more, one of a
+hundred some minutes, so a layout a person asked for has ten
+(`LAYOUT_MOST_MS`), and the page stays free meanwhile.
+
+- *It is said.* From a quarter of a second on: for a structure typed, under
+  Quick Add's field - "Laying out the structure…", how long, and *Stop*; for
+  a paste and a compound found by its name once Quick Add has closed, on a
+  line at the bottom right of the page, "Laying out 2 structures…", with the
+  same two. A Clean-up and *Draw flat*, whose drawing stands on the page
+  meanwhile, are said there from a second on: "Cleaning up…", "Drawing
+  flat…" (`chem/useCleanUpUnderWay.ts`). One line a kind, and nothing twice:
+  what the field or a look-up's own card says is not said again
+  (`layingOut.ts`).
+- *Stop lets it go, and says nothing more.* The page is as it was; a
+  structure typed stays in the field, to be changed or tried again. Escape
+  and a press elsewhere let a typed one go with the field, as before.
+- *An undo takes the latest thing.* A bond drawn while a paste is being laid
+  out goes first, and the paste still comes; the undo after that, or the
+  first where nothing was done since, takes the paste - of several, the last
+  one. A paste that came counts as something done for those still to come. A
+  step chosen further back in the history than where the paste began drops it
+  and goes there (`lib/doc/begun.ts`).
+- *It comes to whatever page is there.* A drawing deleted or a page wiped
+  meanwhile does not keep it from coming: it was asked for in its own right.
+  It never comes inside a gesture or a word being typed, and is a step to
+  undo of its own.
+- *Clean-up and Draw flat are of the drawing they were asked of*: any change
+  to it ends them, and the drawing stays as it is.
+- Layouts are worked out one after another: what is asked for behind a long
+  one waits for it, and says so in the same way.
 
 Its code is Meno's own: nothing taken from other depiction code, nothing
 traced from reference drawings.

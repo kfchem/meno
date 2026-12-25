@@ -10,6 +10,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { it } from "vitest";
 import { registerShippedFaces } from "../../fonts/embeddableFaces";
+import { manifestIn } from "../manifest";
 import { drawFigures, type Manifest } from "./figures";
 
 it("draws the manifest's figures", async () => {
@@ -18,8 +19,8 @@ it("draws the manifest's figures", async () => {
   const file = resolve(process.cwd(), path);
   const folder = dirname(file);
   registerShippedFaces();
-  const manifest = JSON.parse(readFileSync(file, "utf8")) as Manifest;
-  const figures = await drawFigures(manifest, (p) => readFileSync(resolve(folder, p), "utf8"));
+  const manifest = manifestIn(file) as Manifest;
+  const figures = await drawFigures(manifest, (p) => readFileSync(resolve(folder, p), "utf8"), (line) => console.warn(line));
   const out = resolve(folder, manifest.out ?? ".");
   mkdirSync(out, { recursive: true });
   for (const [i, f] of figures.entries()) {

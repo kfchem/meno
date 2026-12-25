@@ -63,6 +63,9 @@ export function portCount(p: PortAt, count: number, tone: number, opacity = 1): 
 /** What the page's tip says of an input several wires come into, pointed at: each set wired in, numbered in the order its entries are taken (flow `wiresInto`) - "1 Round 1 · 2 Round 2". */
 export const sourcesSaid = (names: readonly string[]): string => names.map((n, k) => `${k + 1} ${n}`).join(" \u00b7 ");
 
+/** The selection's port's key: what is selected, as an input. */
+export const SELECTION_PORT = "port:selection";
+
 /** A set's port's key: its own (`port:give:3`), or its *To check* (`port:give:3:check`, flow `TO_CHECK`). */
 export const giveKey = (end: WireEnd): string => `port:give:${end.set}${end.exit ? `:${end.exit}` : ""}`;
 

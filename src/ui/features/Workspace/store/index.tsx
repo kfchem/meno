@@ -21,6 +21,7 @@ import type { StructureMap } from "../chem/structureMaps";
 import { createModelSlice } from "./slices/modelSlice";
 import { createSelectionSlice } from "./slices/selectionSlice";
 import { oneSelection } from "./oneSelection";
+import { superposedAsOne } from "./superposedAsOne";
 import { markOfKey } from "../utils/markPlaces";
 import { selectionFollowed } from "../utils/selection";
 import { createHoverSlice } from "./slices/hoverSlice";
@@ -39,7 +40,7 @@ import { createConversationsSlice } from "./slices/conversationsSlice";
 import { createInksSlice } from "./slices/inksSlice";
 import { createRecordsSlice } from "./slices/recordsSlice";
 import { shownModel } from "../utils/stacks";
-import { leftNow, returnedNow } from "../utils/appear";
+import { bringingNow, leftNow, relationsLeft, returnedNow, ringsLeft } from "../utils/appear";
 import { pdfPageHeld } from "../utils/pdfPage";
 import { withGrowth, withLooks, type Look } from "../utils/molecule3d";
 import { turnsAcross } from "./turnJournal";
@@ -244,9 +245,13 @@ export function connectStoreToDocument(
       was = now;
       // (a structure taken off the page - by a deletion, a cut, an undo, a conversation - leaves eased: kept, as it was, for the drawing to shrink; not where a file is opened)
       const change = doc.lastChange();
-      const leaving = change === "edit" || change === "travel" ? leftNow(prev.leaving, prev.model, mirrored.model, performance.now(), prev.appeared, prev.sel) : prev.leaving;
-      // (and one an undo or a redo brought back comes into view, as a put-down does)
-      const appeared = change === "travel" ? returnedNow(prev.appeared, prev.model, mirrored.model, performance.now()) : prev.appeared;
+      // (and one an undo or a redo brought back comes into view, as a put-down does; so does what an edit brings by itself - a step's results, a PDF's compounds)
+      const through = change === "travel" || (change !== "reset" && bringingNow());
+      const at = performance.now();
+      const left = change === "edit" || through ? leftNow(prev.leaving, prev.model, mirrored.model, at, prev.appeared, prev.sel, through) : prev.leaving;
+      const ringed = ringsLeft(left, prev.leaving, { circles: prev.aromaticRings, fills: prev.ringFills }, { circles: mirrored.aromaticRings, fills: mirrored.ringFills });
+      const leaving = left === prev.leaving ? left : relationsLeft(ringed, prev.leaving, prev.relations, mirrored.relations, () => new Map(prev.model.bonds.map((b) => [b.id, b])));
+      const appeared = through ? returnedNow(prev.appeared, prev.model, mirrored.model, at) : prev.appeared;
       // (the slides a talk is given from, by their place in it: print frames not among them)
       const talkSlides = talkOf(mirrored.slides).length;
       const held = {
@@ -356,8 +361,8 @@ function trialOf(doc: DocumentStore<WorkspaceDocument>, view: View3D): Trial {
 export function createEditorStore(
   doc: DocumentStore<WorkspaceDocument>,
 ): EditorStore {
-  // (one selection on the page, whatever changes it: ./oneSelection)
-  const store = create<EditorState>()(oneSelection((set, get) => ({
+  // (one selection on the page, whatever changes it: ./oneSelection; and structures laid on each other standing as one: ./superposedAsOne)
+  const store = create<EditorState>()(superposedAsOne(oneSelection((set, get) => ({
     // Document state, mirrored. Never written directly: the slices edit the
     // document and the subscription below brings the change back here.
     ...mirrorOf(doc.getState(), NO_RECORDS),
@@ -530,7 +535,7 @@ export function createEditorStore(
     ...createConversationsSlice(doc, set, get, trialOf),
     ...createInksSlice(doc, set),
     ...createRecordsSlice(doc, set, get),
-  })));
+  }))));
 
   return store;
 }

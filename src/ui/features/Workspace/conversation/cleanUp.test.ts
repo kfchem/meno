@@ -10,13 +10,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { CLEAN_UP_DEFAULTS, CLEAN_UP_ROWS, type CleanUpField } from "../../../../lib/chem/cleanUpOptions";
 import { styleOf } from "../../../../lib/chem/style";
+import { measured } from "../../../../testing/timeouts";
 import { askedOf, type Picks } from "../cleanUpChoices";
-import { cleanUp } from "../chem/cleanUp";
+import { cleanUp, NotAllAsAsked } from "../chem/cleanUp";
 import { newmanDrawing } from "../projections/newman";
 import { structureFromSmiles, withoutStereoOpen } from "../chem/fromSmiles";
 import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Arrow, Bond, Model } from "../store/types";
+import { ringThere } from "../utils/rings";
 import { schemeOf } from "../chem/testdata/reactionStep";
 import { setConnectionMaker } from "./connections";
 import { changesCounted } from "./changesSaid";
@@ -267,6 +269,29 @@ describe("clean_up: what it keeps, what it takes by a part, and what it refuses"
     expect(pageOf(q.doc.getState())).toEqual(was);
   });
 
+  it("names apart what is drawn so already: of two structures one is moved, lit and cleaned, the other unchanged", async () => {
+    // (the pentenol as Clean-up draws it, a hexanol drawn awry beside it - its atoms and bonds numbered on)
+    const drawn = await screen(pentenol(), (store) => cleanUp(store, 1));
+    const h = hexanol();
+    const beside: Model = { atoms: [...drawn.atoms, ...h.atoms.map((a) => ({ ...a, id: a.id + 100 }))], bonds: [...drawn.bonds, ...h.bonds.map((b) => ({ ...b, id: b.id + 100, a: b.a + 100, b: b.b + 100 }))] };
+    const p = page(beside);
+    await p.cleanUpCalled({ ids: ["structure:1", "structure:101"] });
+    expect(p.answers()).toEqual([{ ok: true, answer: { cleaned: ["structure:101"], unchanged: ["structure:1"] } }]);
+    expect(p.talking().lit?.atoms.sort((a, b) => a - b)).toEqual([101, 102, 103, 104, 105, 106, 107]);
+    expect(p.doc.getState().model.atoms.filter((a) => a.id < 100)).toEqual(drawn.atoms);
+    // (no atom of it moved, but a mark put by hand put back where the drawing puts it: a change too)
+    const marked: Model = { ...beside, atoms: beside.atoms.map((a) => (a.id === 1 ? { ...a, stereoAt: { x: 0.5, y: 0.5 } } : a)) };
+    const q = page(marked);
+    await q.cleanUpCalled({ ids: ["structure:1", "structure:101"] });
+    expect(q.answers()).toEqual([{ ok: true, answer: { cleaned: ["structure:1", "structure:101"] } }]);
+    expect(q.doc.getState().model.atoms.filter((a) => a.id < 100)).toEqual(drawn.atoms);
+    // (two atoms of a hexanol drawn so already, a part laid out as it lies: unchanged, and no part of it said to be cleaned up)
+    const lies = await screen(hexanol(), (store) => cleanUp(store, 1));
+    const part = page({ atoms: [...lies.atoms, ...h.atoms.map((a) => ({ ...a, id: a.id + 100, y: a.y - 20 }))], bonds: [...lies.bonds, ...h.bonds.map((b) => ({ ...b, id: b.id + 100, a: b.a + 100, b: b.b + 100 }))] });
+    await part.cleanUpCalled({ ids: ["atom:3", "atom:4", "structure:101"] });
+    expect(part.answers()).toEqual([{ ok: true, answer: { cleaned: ["structure:101"], unchanged: ["structure:1"] } }]);
+  });
+
   it("by a part: two atoms of hexanol's chain clean up that part alone, as the Clean-up key does with them selected; one atom, all of it", async () => {
     const p = page(hexanol());
     await p.cleanUpCalled({ ids: ["atom:3", "atom:4"] });
@@ -396,6 +421,110 @@ describe("clean_up: what it keeps, what it takes by a part, and what it refuses"
     connectStoreToDocument(store, doc);
     await cleanUp(store, 1);
     expect(atomForAtom(mine)).toEqual(atomForAtom(doc.getState().model));
+  });
+
+  it("leaves a group an arrow is drawn to drawn out, the arrow on it, and says so where every group was asked for by name - the screen's drawing atom for atom (docs/LAYOUT-2D.md, *What a group is left drawn for*)", async () => {
+    // (4-(tert-butyldimethylsilyloxy)butanol, a fluoride beside it: an arrow from the F to the Si)
+    const silyl = await awry(FOR.labels);
+    const si = silyl.atoms.find((a) => a.el === "Si")!;
+    const m: Model = { atoms: [...silyl.atoms, { id: 90, el: "F", x: si.x + L, y: si.y + 3 * L, r: 0.3, charge: -1 }], bonds: silyl.bonds };
+    const relations = [{ id: 1, kind: "electrons" as const, ends: [{ atom: 90 }, { atom: si.id }] }];
+    const p = page(m);
+    p.doc.reset({ ...p.doc.getState(), relations, nextRelationId: 2 });
+    await p.cleanUpCalled({ ids: ["structure:1"], options: { labels: "byName" } });
+    const said = "1 group was left drawn out, because of an arrow drawn to it.";
+    expect(p.answers()).toEqual([{ ok: true, answer: expect.objectContaining({ left: said }) }]);
+    const mine = p.doc.getState();
+    // (what is on the Si written by its own name)
+    expect(mine.model.atoms.map((a) => a.el).sort()).toEqual(["C", "C", "C", "C", "F", "Me", "Me", "O", "O", "Si", "t-Bu"]);
+    expect(mine.relations).toEqual(relations);
+    const doc = createWorkspaceDocument();
+    doc.reset({ ...doc.getState(), model: m, relations, nextRelationId: 2, nextId: 200 });
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    await expect(cleanUp(store, si.id, askedOf({ labels: "byName" }))).rejects.toThrow(said);
+    expect(atomForAtom(mine.model)).toEqual(atomForAtom(doc.getState().model));
+    // (no arrow: the group is written, and nothing is said)
+    const q = page(m);
+    await q.cleanUpCalled({ ids: ["structure:1"], options: { labels: "byName" } });
+    expect(q.answers()).toEqual([{ ok: true, answer: expect.not.objectContaining({ left: expect.anything() }) }]);
+    expect(q.doc.getState().model.atoms.some((a) => a.el === "OTBS")).toBe(true);
+  });
+
+  it("keeps what is tied to a structure and put on it - an arrow, an orbital, a ring's fill, a colour, numbers, its words - asked in every way, on the screen and by a conversation alike, after an Undo and a Redo too", async () => {
+    // (a Boc-NH 1 to 8, a benzoate's C=O 12 and 13 and ring 14 to 19, a tosylate's S 23, two of its ring 26 and 27, a silyl ether's O 35, Si 36 and a methyl of its t-Bu 40 - as the SMILES writes them, from 1)
+    const m = await awry("CC(C)(C)OC(=O)NCC(OC(=O)c1ccccc1)CC(OS(=O)(=O)c1ccc(C)cc1)CCO[Si](C)(C)C(C)(C)C");
+    const on = (id: number) => m.atoms.find((a) => a.id === id)!.el;
+    expect([7, 8, 13, 14, 23, 26, 35, 36, 40].map(on)).toEqual(["O", "N", "O", "C", "S", "C", "O", "Si", "C"]);
+    const carbonyl = m.bonds.find((b) => b.a + b.b === 13 && Math.min(b.a, b.b) === 6)!;
+    expect(carbonyl.order).toBe(2);
+    const drawn: Model = { ...m, atoms: m.atoms.map((a) => (a.id === 23 ? { ...a, color: "#cc0000" } : a.id === 26 || a.id === 27 ? { ...a, numberShown: "order" as const } : a)) };
+    const put = {
+      relations: [{ id: 1, kind: "electrons" as const, ends: [{ bond: carbonyl.id }, { atom: 7 }] }, { id: 2, kind: "orbital" as const, ends: [{ atom: 15 }], shape: { form: "p" as const } }],
+      nextRelationId: 3,
+      ringFills: { "14-15-16-17-18-19": "#ffee00" },
+      captions: [{ id: 900, x: 20, y: 5, text: "4a", of: { atom: 40 } }],
+    };
+    /** What is tied to the drawing, or put on it, and still seen: its own words, its fill, its numbers by atom. */
+    const kept = (d: WorkspaceDocument) => {
+      const atoms = new Set(d.model.atoms.map((a) => a.id));
+      const bonds = new Set(d.model.bonds.map((b) => b.id));
+      const words = d.captions!.map((c) => [c.text, !!c.of && "atom" in c.of && atoms.has(c.of.atom)]);
+      return {
+        ends: (d.relations ?? []).map((r) => [r.id, r.ends.every((e) => ("bond" in e ? bonds.has(e.bond) : "atom" in e && atoms.has(e.atom)))]),
+        filled: Object.keys(d.ringFills ?? {}).filter((key) => ringThere(d.model, key)),
+        red: d.model.atoms.filter((a) => a.color).map((a) => a.id),
+        numbered: d.model.atoms.filter((a) => a.numberShown).map((a) => a.id),
+        words,
+      };
+    };
+    const all = { ends: [[1, true], [2, true]], filled: ["14-15-16-17-18-19"], red: [23], numbered: [26, 27], words: [["4a", true]] };
+    const written: Record<string, string[]> = { auto: ["OTBS"], byName: ["OTBS"], kept: [], drawnOut: [] };
+    for (const [how, labels] of Object.entries(written)) {
+      const p = page(drawn);
+      p.doc.reset({ ...p.doc.getState(), ...put });
+      const start = p.doc.getState();
+      expect([how, kept(start)]).toEqual([how, all]);
+      await p.cleanUpCalled({ ids: ["structure:1"], options: { labels: how } });
+      const mine = p.doc.getState();
+      expect([how, kept(mine)]).toEqual([how, all]);
+      // (the silyl ether alone is written: its words name the structure, and are at an atom of it that is left)
+      expect([how, mine.model.atoms.map((a) => a.el).filter((el) => ["NHBoc", "OBz", "OTs", "OTBS", "Boc", "Bz", "Ts", "TBS"].includes(el))]).toEqual([how, labels]);
+      // (the person's, the key and *Clean up with options*: atom for atom, and its words, the same)
+      const doc = createWorkspaceDocument();
+      doc.reset({ ...doc.getState(), model: drawn, nextId: start.nextId, ...put });
+      const store = createEditorStore(doc);
+      connectStoreToDocument(store, doc);
+      await cleanUp(store, 1, askedOf({ labels: how } as Picks)).catch((e: unknown) => {
+        if (!(e instanceof NotAllAsAsked)) throw e;
+      });
+      const theirs = doc.getState();
+      expect([how, atomForAtom(theirs.model), theirs.captions, theirs.relations]).toEqual([how, atomForAtom(mine.model), mine.captions, mine.relations]);
+      // (undone, the drawing as it was, with all that was on it; done again, as it was cleaned up)
+      doc.undo();
+      expect([how, atomForAtom(doc.getState().model), doc.getState().captions, kept(doc.getState())]).toEqual([how, atomForAtom(drawn), put.captions, all]);
+      doc.redo();
+      expect([how, atomForAtom(doc.getState().model), doc.getState().captions, kept(doc.getState())]).toEqual([how, atomForAtom(theirs.model), theirs.captions, all]);
+    }
+  }, measured(3_000));
+
+  it.each([
+    ["filled with a colour", { ringFills: { "7-8-9-10-12-13": "#ffee00" } }],
+    ["given a circle", { aromaticRings: { "7-8-9-10-12-13": true } }],
+  ])("leaves a ring %s drawn, its group with it", async (_what, ring) => {
+    // (ethyl tosylate: its O 3, S 4, the ring 7 to 10, 12 and 13)
+    const m = await awry("CCOS(=O)(=O)c1ccc(C)cc1");
+    const none: { ringFills?: Record<string, string>; aromaticRings?: Record<string, boolean> } = {};
+    for (const put of [none, { ...none, ...ring }]) {
+      const p = page(m);
+      p.doc.reset({ ...p.doc.getState(), ...put });
+      await p.cleanUpCalled({ ids: ["structure:1"], options: { labels: "byName" } });
+      const { model, ringFills, aromaticRings } = p.doc.getState();
+      const kept = !!put.ringFills || !!put.aromaticRings;
+      expect(model.atoms.some((a) => a.el === "OTs")).toBe(!kept);
+      expect(ringThere(model, "7-8-9-10-12-13")).toBe(kept);
+      if (kept) expect({ ...ringFills, ...aromaticRings }).toEqual({ ...put.ringFills, ...put.aromaticRings });
+    }
   });
 
   it("lays an arrow with an end on what it moved again, as the screen does: its bend and side let go, what it means kept (docs/REFERENCES.md, *Move, turn, Clean-up*)", async () => {

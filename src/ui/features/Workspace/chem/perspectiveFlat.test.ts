@@ -15,7 +15,7 @@ import { createWorkspaceDocument, emptyWorkspaceDocument, relayout } from "../do
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Arrow, Model } from "../store/types";
 import { relayoutTurnedOver } from "./alikeAcross";
-import { cleanUp, CleanUpRefused, NotDrawnAlike } from "./cleanUp";
+import { cleanUp, CleanUpRefused, NotAllAsAsked } from "./cleanUp";
 import { layoutJob, nextFree, stereoOf } from "./engineLayout";
 import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
 import { NOT_DRAWN_FLAT, ringsAskedFlat, withRingsAsAsked } from "./perspectiveAsked";
@@ -187,9 +187,9 @@ describe("Perspective Flat, with Reaction Alike across the arrow", () => {
       };
       expect(stereoOf(product(model)).centres.size).toBe(centres);
       const { doc, store } = canvas(model, scheme.arrows);
-      await cleanUp(store, null, { ...CLEAN_UP_DEFAULTS, reaction: "alike" }).catch((e: unknown) => expect(e).toBeInstanceOf(NotDrawnAlike));
+      await cleanUp(store, null, { ...CLEAN_UP_DEFAULTS, reaction: "alike" }).catch((e: unknown) => expect(e).toBeInstanceOf(NotAllAsAsked));
       expect(inSolid(product(doc.getState().model))).toBeGreaterThan(0);
-      await cleanUp(store, null, { ...FLAT, reaction: "alike" }).catch((e: unknown) => expect(e).toBeInstanceOf(NotDrawnAlike));
+      await cleanUp(store, null, { ...FLAT, reaction: "alike" }).catch((e: unknown) => expect(e).toBeInstanceOf(NotAllAsAsked));
       const flat = product(doc.getState().model);
       expect(inSolid(flat)).toBe(0);
       expect(stereoOf(marksAlone(flat)).centres.size).toBe(centres);

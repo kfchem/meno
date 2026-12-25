@@ -52,6 +52,11 @@ import { showsOneAtATime } from "../workflow/heldView";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { editorLayoutOptions } from "../layoutOptions";
 import { MARK_SCALE } from "../chem/marks";
+import { superpositionsIn, wholesOf } from "../utils/superposition3d";
+import { SuperposedGlide } from "../utils/superposedGlide";
+import { memberStyle } from "../utils/memberLook";
+import SuperposedChip3D from "./SuperposedChip3D";
+import { buttonHeld, movedByKeys } from "./buttonHeld";
 import { fontStack, labelSetOf } from "../../../../lib/chem/layout2d";
 
 /** How far back the moves go that say how fast a molecule was turning when let go, in ms. */
@@ -169,6 +174,12 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
     }
     return feet;
   }, [sets]);
+  // structures superposed: each superposition's, the first first; and where each is drawn, on its way there and as they turn, as one body
+  const laid = useMemo(() => [...superpositionsIn(molecules).values()], [molecules]);
+  const glide = useMemo(() => new SuperposedGlide(), []);
+  // (told apart by paleness, all but the first are drawn paler)
+  const paler = useMemo(() => new Set(laid.flatMap((of) => (of[0].superposed!.pale ? of.slice(1).map((m) => m.id) : []))), [laid]);
+  useEffect(() => glide.keep(new Set(molecules.map((m) => m.id))), [glide, molecules]);
   const turns = useEditor((s) => s.turns3d);
   const rising = useEditor((s) => s.rising3d);
   // (the 3D structures whose search goes on: their chips say so)
@@ -530,7 +541,8 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       // (a set selected takes what it holds along, selected or not)
       const sets = st.sets.filter((b) => st.selFlow.sets.has(b.id));
       const held = sets.map((b) => setMembers(st, b));
-      const takenSolids = new Set([...st.sel3d, ...held.flatMap((h) => h.molecules)]);
+      // (one of a superposition selected takes the others along: utils/superposition3d)
+      const takenSolids = new Set(wholesOf(st.molecules3d, [...st.sel3d, ...held.flatMap((h) => h.molecules)]));
       const takenAtoms = new Set([...atomsTaken(st.model, st.sel), ...held.flatMap((h) => h.structures.flat())]);
       const group = st.molecules3d.filter((x) => takenSolids.has(x.id)).map((x) => x.id);
       const withDrawing = takenAtoms.size > 0;
@@ -856,6 +868,14 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
     () => movedUnderPointer(camera),
   );
 
+  // superposed structures brought on their way (utils/superposedGlide): after what turns them this frame, before any is drawn
+  const inHand = useRef<ReadonlySet<number>>(new Set());
+  inHand.current = new Set(active?.kind === "move" ? active.group : []);
+  useFrame((_, dt) => {
+    const atOnce = (ids: readonly number[]) => buttonHeld() || movedByKeys() || ids.some((id) => inHand.current.has(id));
+    if (glide.step(store.getState(), atOnce, Math.min(dt, 1 / 30))) invalidate();
+  }, FRAME_ORDER.turning + 0.1);
+
   // a list opened under a molecule with no room for it below: the view
   // glides - zooming out, where it must - until the molecule and the list,
   // at its full height, are both seen (`bottom`, where the list's card
@@ -875,6 +895,11 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
 
   // (with no molecule in 3D on the page as well: its lights, and the shaders made ready under them - WarmShaders3D -
   //  so that the first one made is drawn as the page already stands, never waiting a frame on a shader)
+  // (which of its superposition's own chips each structure's is, from the top: those always shown first)
+  const chipRows = useMemo(
+    () => new Map(laid.flatMap((of) => [...of.filter(hasFrames), ...of.filter((m) => !hasFrames(m))].map((m, i): [number, number] => [m.id, i]))),
+    [laid],
+  );
   const litOf = (id: number): number => {
     if (active) return active.group.includes(id) ? (active.kind === "move" ? 2 : 1) : 0;
     return hovered?.id === id || freshCopy === id ? 1 : 0;
@@ -919,11 +944,14 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
           <Molecule3DView
             key={m.id}
             m={m}
-            style={style}
+            style={memberStyle(style, m)}
             look={lookOf(m)}
             frame={frames[m.id] ?? 0}
             turn={turns[m.id]}
             turnOf={turnOf}
+            glide={glide}
+            pale={paler.has(m.id)}
+            chipRow={chipRows.get(m.id)}
             lit={litOf(m.id)}
             selected={sel3d.has(m.id)}
             waiting={waiting.has(m.id)}
@@ -1013,11 +1041,16 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
           />
         );
       })}
+      {/* each superposition's chip, below the lowest of its structures: their own chips under it */}
+      {laid.map((of) => (
+        <SuperposedChip3D key={`superposed-${of[0].superposed!.id}`} laid={of} frames={frames} glide={glide} open={of.some((m) => hovered?.id === m.id || sel3d.has(m.id))} />
+      ))}
       {receding.map(({ m, turn, frame, start }) => (
         <Molecule3DView
           key={`receding-${m.id}-${start}`}
           m={m}
-          style={style}
+          style={memberStyle(style, m)}
+          pale={isPaler(m)}
           look={lookOf(m)}
           frame={frame}
           turn={turn}
@@ -1040,7 +1073,8 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
         <Molecule3DView
           key={`leaving-${m.id}`}
           m={m}
-          style={style}
+          style={memberStyle(style, m)}
+          pale={isPaler(m)}
           look={lookOf(m)}
           frame={frame}
           turn={turn}
@@ -1065,6 +1099,10 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
 }
 
 const NONE: number[] = [];
+/** Whether a molecule on its way off the page was drawn paler: one laid on another, told apart so. */
+const isPaler = ({ superposed: s }: Molecule3D) => !!s?.pale && !!(s.fit || s.move);
+/** Whether a molecule has frames to go through: its chip is always seen, not only as it is pointed at. */
+const hasFrames = (m: Molecule3D) => !!m.frames?.length || !!m.conformerSet;
 
 /** How a molecule's stereo marks are written, as the drawing writes its own (StereoInk3D). */
 export function useStereoFont() {

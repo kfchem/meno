@@ -192,22 +192,34 @@ export function changesAgainstKept(
 
 /**
  * Whether `unit` is, in `part`, a place whose configuration sets something (chem/candidatesDrawn: the core's candidates, then
- * identity's units) - a centre by its atom, a double bond by the bond between its ends; an axis or a run is taken to be one.
+ * identity's units) - a centre by its atom, a double bond by the bond between its ends; an axis or a run is taken to be one. Asked of
+ * the structure that holds the unit alone, not of all of them written as one: what stands beside it settles nothing of it, and to write
+ * eight molecules for each centre of one takes as many times longer.
  */
 function setsSomethingIn(part: Model): (unit: ConfigurationUnit) => boolean {
-  let places: ReturnType<typeof candidatesDrawn> | null = null;
+  const known = new Map<number, ReturnType<typeof candidatesDrawn>>();
+  const placesAt = (atom: number) => {
+    const had = known.get(atom);
+    if (had) return had;
+    const [ids] = fragmentsHolding(part, [atom]);
+    const places = candidatesDrawn(ids ? partOf(part, ids) : part);
+    for (const id of ids ?? [atom]) known.set(id, places);
+    return places;
+  };
   return (unit) => {
-    places ??= candidatesDrawn(part);
-    if (unit.kind === "centre") return places.atom(unit.at);
+    if (unit.kind === "axis") return true;
+    if (unit.kind === "centre") return placesAt(unit.at).atom(unit.at);
     const [p, q] = unit.at;
     const bond = part.bonds.find((b) => (b.a === p && b.b === q) || (b.a === q && b.b === p));
-    return unit.kind === "axis" || !bond || places.bond(bond.id);
+    return !bond || placesAt(p).bond(bond.id);
   };
 }
 
 /**
  * How `now` differs from `was`, as the header says it, of the parts `parts` - nothing said of a unit `answered` gives (`turnedByHand`: the
- * chemist's own turn of a stereo bond there), nor of one that sets nothing before the edit or after it (`setsSomethingIn`).
+ * chemist's own turn of a stereo bond there), nor of one that sets nothing before the edit or after it (`setsSomethingIn`). Whether a
+ * unit sets something is asked last, and only of one something would be said of: a unit gone with its atoms, or simply new, says
+ * nothing whatever the answer - and that answer is identities written, for a drawing wiped all of its centres' at once.
  */
 function changesBetween(was: Reading, now: Reading, parts: { was: Model; now: Model }, answered?: (unit: ConfigurationUnit) => boolean): ConfigurationChange[] {
   const before = setsSomethingIn(parts.was);
@@ -232,8 +244,9 @@ function changesBetween(was: Reading, now: Reading, parts: { was: Model; now: Mo
     if (added.length === 1 && !now.said.plain.has(added[0]) && t.neighbours.every((n) => n === -1 || u.neighbours.includes(n))) took.set(c, added[0]);
   }
   const out: ConfigurationChange[] = [];
-  // (the centres stated now that were not, and those stated no longer: a ring's that a turn has read as drawn in perspective, or no longer,
-  //  are said by one line - `ofRingsTurned`)
+  // (the centres stated now that were not, and those stated no longer, their atoms there before and after: a ring's that a turn has read as
+  //  drawn in perspective, or no longer, are said by one line - `ofRingsTurned`, which asks whether they set anything of those alone)
+  const atomsWas = new Set(parts.was.atoms.map((a) => a.id));
   const [come, gone] = [new Set<number>(), new Set<number>()];
   // (the chemical question: was a configuration changed. A unit at an atom two of whose groups are alike, either side, is left out
   //  below as one that sets nothing: candidatesDrawn asks the one test of where groups are alike - lib/chem/identity `groupsAlike` - so
@@ -241,23 +254,24 @@ function changesBetween(was: Reading, now: Reading, parts: { was: Model; now: Mo
   for (const d of compared(was.said, now.said, took, undefined, "configuration changed")) {
     const { how: _how, ...unit } = d;
     if (answered?.(unit)) continue;
-    // (a centre a turn's reading gives need set something only where it is stated: one of 4-methylcyclohexanol's two sets something only
-    //  while the other is stated too, so that neither does before the ring is read, nor once it is read no longer)
-    if (unit.kind === "centre" && d.how === "closed" && after(unit)) come.add(unit.at);
-    if (unit.kind === "centre" && d.how === "opened" && kept(unit) && before(unit)) gone.add(unit.at);
+    const change = ((): ConfigurationChange | null => {
+      if (d.how === "inverted") return { unit, how: "inverted" };
+      if (d.how === "opened" && kept(unit)) {
+        const why = unitAtoms(unit)
+          .map((id) => now.unread.get(id))
+          .find((w) => w != null);
+        const notKnown = unitAtoms(unit).some((id) => now.open.has(id));
+        return notKnown ? { unit, how: "unknown" } : why == null ? { unit, how: "opened" } : { unit, how: "unread", why };
+      }
+      return d.how === "closed" && unitAtoms(unit).some((id) => was.unread.has(id)) ? { unit, how: "read" } : null;
+    })();
+    if (unit.kind === "centre" && d.how === "closed" && atomsWas.has(unit.at)) come.add(unit.at);
+    if (unit.kind === "centre" && d.how === "opened" && kept(unit)) gone.add(unit.at);
     // (a place that sets nothing before the edit or after it - a Newman's atom with two like groups, a ring's C with two methyls -
     //  states nothing to change: its marks or its depth said what is no configuration)
-    if (!before(unit) || !after(unit)) continue;
-    if (d.how === "inverted") out.push({ unit, how: "inverted" });
-    else if (d.how === "opened" && kept(unit)) {
-      const why = unitAtoms(unit)
-        .map((id) => now.unread.get(id))
-        .find((w) => w != null);
-      const notKnown = unitAtoms(unit).some((id) => now.open.has(id));
-      out.push(notKnown ? { unit, how: "unknown" } : why == null ? { unit, how: "opened" } : { unit, how: "unread", why });
-    } else if (d.how === "closed" && unitAtoms(unit).some((id) => was.unread.has(id))) out.push({ unit, how: "read" });
+    if (change && before(unit) && after(unit)) out.push(change);
   }
-  const byTurn = [...ofRingsTurned(parts.now, parts.was, come, "ringsRead"), ...ofRingsTurned(parts.was, parts.now, gone, "ringsUnread")];
+  const byTurn = [...ofRingsTurned(parts.now, parts.was, come, after, "ringsRead"), ...ofRingsTurned(parts.was, parts.now, gone, before, "ringsUnread")];
   if (byTurn.length) {
     const said = new Set(byTurn.flatMap((t) => t.centres));
     return [...byTurn.map((t) => t.change), ...out.filter((c) => c.unit.kind !== "centre" || !said.has(c.unit.at))];
@@ -271,12 +285,15 @@ function changesBetween(was: Reading, now: Reading, parts: { was: Model; now: Mo
 
 /**
  * One change for each structure of `one` with a ring that a turn has read as drawn in perspective there and not in `other` (./ringsTurned),
- * and that gives any of `centres`, those stated in `one` alone: the change, and which of them it speaks for.
+ * and that gives any of `centres`, those stated in `one` alone, that sets something there (`sets`, asked of no other: it is identities
+ * written): the change, and which of them it speaks for. A centre a turn's reading gives need set something only where it is stated: one
+ * of 4-methylcyclohexanol's two sets something only while the other is stated too, so that neither does before the ring is read, nor
+ * once it is read no longer.
  */
-function ofRingsTurned(one: Model, other: Model, centres: ReadonlySet<number>, how: "ringsRead" | "ringsUnread"): { change: ConfigurationChange; centres: number[] }[] {
+function ofRingsTurned(one: Model, other: Model, centres: ReadonlySet<number>, sets: (unit: ConfigurationUnit) => boolean, how: "ringsRead" | "ringsUnread"): { change: ConfigurationChange; centres: number[] }[] {
   if (!centres.size) return [];
   const read = ringsReadOnlyIn(one, other)
-    .map((r) => ({ ...r, centres: r.atoms.filter((id) => centres.has(id)) }))
+    .map((r) => ({ ...r, centres: r.atoms.filter((id) => centres.has(id) && sets({ kind: "centre", at: id })) }))
     .filter((r) => r.centres.length);
   if (!read.length) return [];
   return fragmentsHolding(one, read.flatMap((r) => r.centres)).map((structure) => {

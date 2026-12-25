@@ -370,6 +370,9 @@ describe("a structure read: what is drawn and how Meno reads it, each part by it
     doc.edit("and", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => (a.id === 1 ? { ...a, stereoGroup: { kind: "and" as const, n: 1 } } : a)) } }));
     const { value } = read("structure:1") as { ok: true; value: Read & { smiles: string; notInSmiles?: string[] } };
     expect([value.smiles, value.atoms.find((a) => a.ref === "atom:1"), value.notInSmiles]).toEqual(["CC(O)/C=C/C", expect.objectContaining({ rs: "R", stereoGroup: "and1" }), ["atom:1"]]);
+    // (and the list of what the frame holds, its SMILES alone, says that there is some)
+    const { things } = listOf(callTool(doc.getState(), { frame: about({ x: 0, y: 0 }, 20) }, { tool: "list" }));
+    expect(things.map((t) => t.line)).toEqual(["a structure drawn: CC(O)/C=C/C · stereo drawn, not written here"]);
   });
 
   it("keeps each name on the same atom and bond after a move, a Clean-up and an undo", async () => {

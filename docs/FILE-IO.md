@@ -48,7 +48,7 @@ built* below.
 | **A promise asked for** (a list row chosen) | the result's key | the reader that gave the promise, sent the output again (`askFor`, `lib/calc/asks.ts`) | a grid, drawn as a surface |
 | **`.meno`** (Open, drop) | the extension | `readWorkspace` (every version up to 6, older ones converted as they are read: *Files saved by earlier builds*); its results checked as a reader's answers are | the workspace, in a tab of its own - dropped too. Dropped from the Finder, or pasted from the Finder or Explorer, it is opened by its path, as from the system, and Save writes it back (`open_workspaces_from`, `src-tauri/src/clipboard.rs`); one already open in a tab, by where it is saved - its one true path, however the path it came by was written (*One file, one tab*) - brings that tab forward rather than a second one (`tabHolding`, `lib/doc/savers.ts`); a drop on Windows is read by what it holds, the webview naming no path, and Save asks where |
 | **`.meno` from the system** (double-clicked, dropped on Meno's icon) | the extension (`src-tauri/src/opened.rs`) | as Open (`openPaths`, `App.tsx`) | a tab of its own, as Open opens a `.meno` |
-| **SMILES** typed or pasted | the panel; text that looks like SMILES | Meno's own reader (`lib/chem/smiles.ts`), laid out by Meno's engine - on its worker, off the page's thread - through the one door (`chem/fromSmiles.ts` `structureFromSmiles`); no plugin asked; its atom classes kept as map numbers and an atom written short of its H's a radical (item 13 below). Only where the engine cannot lay it out, or the drawing kept would leave out what the text gives, and the plugin that reads SMILES is at hand already is it drawn as that plugin draws it; with none, "It could not be laid out." | added to the page (one Meno's reader refuses is not: its words are said, and in Quick Add's field the characters at fault are selected) - and, where it leaves stereocentres or double bonds without a configuration, said where a paste says what it left out: "1 stereocentre not specified", "2 stereocentres and 1 double bond not specified", "1 axis not specified" - a run of cumulated double bonds one element, an allene's axis or a butatriene's cis or trans (`stereoOpenSaid`, by Meno's candidates read from the molfile itself - chem/openStereo, the one definition a step refusing a structure for open stereo uses; which of its open places decide worked out on a worker of its own, off the page's thread, so that a large structure never holds the page; nothing said where it cannot be read or has not answered within 3 s, its reading then given up). With the pointer on that notice, the stereocentres it counts are ringed on the canvas, the rings easing in and out. Drawn as it is, nothing chosen for it; a word made into a structure from Meno's own dictionary is not looked at |
+| **SMILES** typed or pasted | the panel; text that looks like SMILES | Meno's own reader (`lib/chem/smiles.ts`), laid out by Meno's engine - on its worker, off the page's thread - through the one door (`chem/fromSmiles.ts` `smilesArriving`), for ten minutes at most, said on the page with *Stop* where it takes longer than a moment, and coming also where the page was edited or wiped meanwhile (EDITOR-2D.md, *Laid out while you draw*); no plugin asked; its atom classes kept as map numbers and an atom written short of its H's a radical (item 13 below). Only where the engine cannot lay it out, or the drawing kept would leave out what the text gives, and the plugin that reads SMILES is at hand already is it drawn as that plugin draws it; with none, "It could not be laid out." | added to the page (one Meno's reader refuses is not: its words are said, and in Quick Add's field the characters at fault are selected) - and, where it leaves stereocentres or double bonds without a configuration, said where a paste says what it left out: "1 stereocentre not specified", "2 stereocentres and 1 double bond not specified", "1 axis not specified" - a run of cumulated double bonds one element, an allene's axis or a butatriene's cis or trans (`stereoOpenSaid`, by Meno's candidates read from the molfile itself - chem/openStereo, the one definition a step refusing a structure for open stereo uses; which of its open places decide worked out on a worker of its own, off the page's thread, once the structure is on the page: the drawing never waits for it, and it is said a moment after; dropped where the structure is undone or deleted meanwhile, counted anew where it is edited or brought back by redo, and where it cannot be told, or not within 3 s, "Whether it leaves any stereochemistry open was not worked out."). With the pointer on that notice, the stereocentres it counts are ringed on the canvas, the rings easing in and out. Drawn as it is, nothing chosen for it; a word made into a structure from Meno's own dictionary is not looked at |
 
 ### Structure formats
 
@@ -320,7 +320,7 @@ finds is kept as its own (`combine`); Meno checks every answer (`checked`,
 | **Save, Save As** (`fileActions.ts`) | main thread, then Meno's writer of documents (`writeDocument`, `src-tauri/src/savefile.rs`) | `.meno` only | everything on the page, with the files it keeps |
 | **Export…** (the selection's menu; `fileActions.ts`, `lib/io/writers.ts`) | main thread, or the plugin that writes the kind | MOL, SDF, RXN, PDB, XYZ and SVG by Meno; for molecules in 3D, what the added plugins write | the selection: the drawing; SDF each molecule in 3D at the frame shown, or every frame a record; PDB the molecules in 3D alone; XYZ the molecules in 3D alone, their atoms only, a block a frame; SVG the page as drawn, molecules in 3D as the picture Meno draws of them - where that cannot be drawn, no file, and said (the maintainer, 2026-12-02; docs/WORKSPACE.md, *Measurements*) - no record |
 | **Copy, Cut** (`clipboardActions.ts`) | TS makes each flavour but the DIB, Rust makes the DIB from the PNG (`dib.rs`) and puts them all on the clipboard (`clipboard.rs`) | Mac: the record, MOL, RXN, GVML (with EMF; with the PNG for molecules in 3D alone), PNG. Windows: the record, MDLCT and MOL, RXN, GVML, PNG, EMF, DIB, or an OLE object in place of GVML and PNG | the record carries molecules in 3D and their results; a surface promised stays a promise |
-| **Copy as SMILES** | Meno's own writer, then the clipboard as text: no plugin is asked | SMILES as Meno writes it from the drawing, the text the structures table shows (`drawnWritten`, docs/WORKFLOWS.md, *A structures set as a table*): Kekule, as drawn, not a canonical text - toluene `CC1=CC=CC=C1` - each label written as its group's atoms, configurations as Meno reads them of the drawing; a reaction SMILES, "reactants>agents>products", where the selection shows one reaction - its molecules in their roles as an RXN file has them, each written so, those of one role after a dot, an atom mapped by the arrow's atom map with its number (`reactionForSmiles`) - and refused, saying why, where it shows more than one arrow, an arrow that means no reaction, or nothing on one side of it: never its molecules as one mixture (2026-10-22); refused too, saying so, where a metal's ligands are not stated or a bond goes to a whole ring ("Copy as SMILES: a bond to a whole ring has no SMILES.") | the selection's structure |
+| **Copy as SMILES** | Meno's own writer, then the clipboard as text: no plugin is asked | SMILES as Meno writes it from the drawing, the text the structures table shows (`drawnWritten`, docs/WORKFLOWS.md, *A structures set as a table*): Kekule, as drawn, not a canonical text - toluene `CC1=CC=CC=C1` - each label written as its group's atoms, configurations as Meno reads them of the drawing - and where the drawing states stereo that this SMILES does not write (an allene's, a square-planar metal's, an AND or OR group's, one N of a diaziridine's two), the rest is copied and it is said at the atoms: "Copy as SMILES: stereo drawn, not written here."; a reaction SMILES, "reactants>agents>products", where the selection shows one reaction - its molecules in their roles as an RXN file has them, each written so, those of one role after a dot, an atom mapped by the arrow's atom map with its number (`reactionForSmiles`) - and refused, saying why, where it shows more than one arrow, an arrow that means no reaction, or nothing on one side of it: never its molecules as one mixture (2026-10-22); refused too, saying so, where a metal's ligands are not stated or a bond goes to a whole ring ("Copy as SMILES: a bond to a whole ring has no SMILES.") | the selection's structure |
 | **Office live link** (Windows) | TS, then Rust `ole_update` | the record and EMF in the object | as `.meno` does, the surface shown included |
 
 **The label fonts.** A copied picture's EMF names its labels' font -
@@ -1009,10 +1009,11 @@ How these behave:
   made to reach the disk, then put in its place in one step. A save that fails
   part way - the disk full, the drive taken away - leaves the file that was
   there byte for byte as it was, and nothing of its own beside it; the
-  failure is said. Meno stopped as it writes leaves the file as it was too,
-  its hidden copy perhaps beside it; the next save of that file takes away
-  such a copy left more than six hours before (`sweep_parts`): one can be as
-  large as the file. The page that asked for a save stopping under Meno
+  failure is said. Meno closed as it writes: *Not closed on a file being
+  written*, below. Meno stopped by force, or the computer, leaves the file
+  as it was too, its hidden copy perhaps beside it; the next save of that file
+  takes away such a copy left more than six hours before (`sweep_parts`): one
+  can be as large as the file. The page that asked for a save stopping under Meno
   stops nothing of it: bytes handed over are written to the end, and the
   file is as saved - or, where the write then fails, as it was; bytes not
   yet handed over are never written after it, and the file is as it was.
@@ -1110,7 +1111,84 @@ How these behave:
   once - however many times it was asked for meanwhile - writing the
   workspace as it is when it begins; one that fails does not stop the next.
   Ctrl/Cmd+S held down saves once, as it is pressed. What changes while a
-  save writes is still unsaved after it, as before.
+  save writes is still unsaved after it, as before - but not for what is no
+  change to be saved, a conversation scrolled say, which leaves a saved
+  workspace saved too (`quietlyAmended`, `lib/doc/document.ts`).
+- **Not closed on a file being written** (`lib/doc/closing.ts`,
+  `lib/doc/beingWritten.ts`, `ui/views/leaving.ts`, and
+  `src-tauri/src/underway.rs`). A large
+  workspace takes seconds or minutes to save, and Meno's going ended the
+  save where it was, unsaid. Now closing the window - its button, Alt+F4, the
+  last tab's ×, Cmd+Q, a restart into an update - with a file still being
+  written waits for it: "Closing once Large.meno is saved", shown where it
+  takes more than 0.4 s, and Meno closes by itself as soon as it is. A file is
+  being written from the moment its save begins, the time the page takes to
+  pack it with it, and whichever tab it is of, one closed since too; an
+  exported file as well, from when its bytes are handed over: what the page
+  takes to make them is not known as a file being written. While a save asks
+  something (*Save it all*?), nothing is being written, and the wait makes way
+  for its question, its tab brought in front - also where what was changed in
+  that tab since the save began was let go of, for the save itself was not.
+  Only a tab let go of whole, its save asking already, takes that question with
+  it. One whose tab is closed with its question standing is taken for
+  cancelled, so that none is left asking.
+  - *Cancel* - Escape, a press beside it - keeps Meno open, the save going on.
+  - *Leave at once* gives the save up: the file stays as it was, unless it was
+    just being put in place, and the changes since are lost, as the words over
+    the button say; the jobs of a workspace so left are stopped, as *Close
+    without saving* stops them. Called off before Meno is gone, nothing is
+    given up.
+  - **The question names everything that would go**, and comes first: every tab
+    with changes, one being saved too where it was changed since that save
+    began, and each job they run, for a workspace closed without being saved
+    does not pick its jobs up again. Whichever way it is answered, the save
+    under way is waited for, as the question says. *Save* saves a tab changed
+    since its save began once more.
+  - **An answer is for what the question named**, no more. What came up after
+    it - a tab changed while its save, or another's, was written, a job begun -
+    is asked about in its turn, that alone, once nothing is being written; none
+    of its jobs is stopped before. What the chemist let go stays let go. So too
+    where a tab is saved as it closes, and changed again while that is written.
+    An answer about what was changed since a save began counts once that save is
+    written: one that is not written was not let go of with it. What is no change
+    to be saved (a conversation scrolled) is not asked about.
+  - Where all that came of a tab since its save began is how the jobs its file
+    names went on - the log shown of one grew, say -, it is not asked about,
+    and they are not stopped: the file says that they run, and opened again it
+    picks them up, those done too (`onlyJobsSince`; WORKFLOWS.md, *When Meno
+    closes*). Results that came onto the page are a change as any other.
+  - A save that fails keeps the window, its tab in front, which says why. Where
+    the tab is closed, or what was written is an export: "Meno is still open:
+    Large.meno was not saved." One that failed and is then written after all -
+    asked for once more, or tried again within the save - keeps nothing: Meno
+    closes, as it said.
+  - A save that fails, or comes to ask something, while the closing question
+    stands makes it a question of its own, which names that first -
+    "Large.meno was not saved.", "Large.meno is not saved yet: its save asks
+    something first." - for all that its tab holds would go by now. It comes in
+    anew and takes no press for a moment, as one that comes after an answer.
+  - **However Meno goes** (`RunEvent::Exit`; macOS, a quit let go at once), its
+    back end sees to what is still being written, for a page that has stopped
+    or a computer shutting down asks nothing: each write is given a moment to
+    end (2.5 s; a document none, where *Leave at once* was pressed), and else
+    given up. What it had made is then taken away - each file by the very name
+    that write made it under, never by a pattern, never what a link leads to,
+    and a copy kept beside the document (`.bak`) only while the document is
+    there; a write so given up takes nothing more away itself, for another
+    Meno may have a file of that name by then. The file that was there is whole at every step: a new file is only
+    ever put in its place in one, and one being put in place as Meno goes is
+    let finish. In all this holds Meno's going 4 s at the most, whatever the
+    disk does; what a disk that no longer answers has not let be taken away by
+    then stays beside the file.
+  - **The computer shutting down** is not asked to wait: Windows gives a
+    program some five seconds, a Mac asks as for a quit. A save that is not
+    done within the 2.5 s is given up on Windows, the file as it was before
+    it, and the changes since are lost, as they are for any work not saved
+    then.
+  - Copies earlier versions of Meno left (`.Large.meno.<id>.part`, beside
+    `Large.meno`) are not looked for: nothing tells whose they are. The next
+    save of that file takes away those six hours old, as above; else a person
+    may.
 - **The save keys, from wherever the keys are** (`saveKey.ts`,
   `ui/controls/keptOnLeaving.ts`). Ctrl/Cmd+S and Ctrl/Cmd+Shift+S are heard
   in every field too. A field typed in on the page - a question's, a set's
@@ -1571,6 +1649,18 @@ work.meno (zip)
   workspace's JSON is kept - by what it is known by, which the file then
   does not hold, nor list - so that, opened again, it is named again,
   never taken for a file that is there.
+- **A structure that lies nowhere on the page is not written.** An atom's
+  place that is no number has no word in JSON: written as nothing, it kept
+  the whole file from opening, with everything else in it. So a structure
+  one of whose atoms has no place is left out whole, from the drawing and
+  from the sets it is in (`utils/workspace` `lyingNowhere`), and the rest
+  is saved. The page shows nothing of such a structure. It is not laid out
+  anew: its wedges would then state a configuration nobody drew. Save says
+  it, until dismissed: "Saved, but 1 structure is not in the file: it has
+  no place on the page, where nothing of it is seen." Nothing Meno does is
+  known to make one. A ring on a metal did, laid out by a step: the layout
+  was given the ring's atoms by their places in the list, where it looks
+  them up by id (`src/utils/importers` `layoutOf`).
 - **What a molecule in 3D was made from** is written with it, on the
   page or in a large result set's collection, and read back
   (`Molecule3D.madeOf`): the entries it was made from, by id - its
@@ -1591,9 +1681,13 @@ work.meno (zip)
     electron-pushing arrows, molecules in 3D and their measurements,
     pictures, slides, catalytic cycles, handwriting and its strokes, texts,
     PDFs, their pages laid apart and the writing on them, sets, steps, wires,
-    a step's earlier runs and jobs under way. Ties whose other end is not
-    there: a set's member, a result set's step, a text's molecule and words
-    tied to an arrow. Within a molecule in 3D: a calculation's record, its
+    a step's earlier runs and jobs under way. An atom map, an arrow's
+    (the arrow stays) or one between structures: one with any value that
+    is none of a map's, in a copy's record one of atoms the record does not
+    hold, and one an arrow holds of the reaction it was copied from
+    (docs/ATOM-MAPPING.md, *Files saved before*). Ties whose other end is
+    not there: a set's member, a result set's step, a text's molecule and
+    words tied to an arrow. Within a molecule in 3D: a calculation's record, its
     results and its notes of what could not be read, and each property of
     a frame (`Molecule3D.properties`) that does not read, and each entry
     it was made from that is no text. Within a
@@ -1688,10 +1782,12 @@ opens: it is converted to the form this build saves as it is read, once.
   | Workspace | 4 | 5 | each drawn atom with a map number shows it (`numberShown: "map"`), as the drawing showed it; what an atom, a molecule in 3D or a renumbered map held in a number's place - a locant, 4a (`mapText`, `mapTexts`, `texts`) - leaves: a map's numbers are plain numbers, the locants a kind of their own |
   | Workspace | 5 | 6 | in a cage, each stereocentre on a ring that looks flat, saved with a plain bond and said to be shown by the drawing (`stereoCentre`), gets the wedge or hashes that state the configuration it keeps (`config`), and is no longer said so; in a flat drawing kept under a chair (`flatKept`) as well |
   | Workspace | 6 | 7 | what the form left unsaid of the arrangement round a main-group atom of six bonds, and round a square-planar metal with an H drawn on it unless its bonds lay as an X, is said to be unsaid (`arrangementUntold`, `ofUntold`), and settled as the file opens (below); a group folded under a label says so of its own atom (`arrangementOpen`) |
+  | Workspace | 7 | 8 | nothing in the data: a page with a mapped reaction arrow has its arrows' maps gone through as it opens, each to be of the arrow's own structures (docs/ATOM-MAPPING.md, *A mapped reaction copied*) |
   | Record | 1 | 2 | the same as workspace 2 to 3, for the arrows a copy carries |
   | Record | 2 | 3 | the same as workspace 4 to 5, for the atoms, molecules and maps a copy carries |
   | Record | 3 | 4 | the same as workspace 5 to 6, for the structures a copy carries |
   | Record | 4 | 5 | the same as workspace 6 to 7, for the structures a copy carries |
+  | Record | 5 | 6 | the same as workspace 7 to 8, for the arrows a copy carries |
 
   Forms up to 6 come from a Meno that did not read these arrangements from
   a drawing, and so did not mark every one it drew with none given. The
@@ -1738,6 +1834,23 @@ opens: it is converted to the form this build saves as it is read, once.
   as a chair put down by the tool keeps nothing, and *Draw flat* lays
   them out as it lays out any such chair.
 
+  A molecule in 3D that is one of a superposition says so likewise
+  (`superposed`, docs/WORKSPACE.md, *Superposition*), in a workspace and
+  in a record: which superposition, its number in it, its colour, and what
+  it was laid by - the structure it is on, the pairs of atoms and how they
+  were found - or, without that, its rigid move. Its atoms are its file's
+  own, never the moved ones, and where it stands and how it is turned are
+  saved as every molecule's are; no RMSD is saved, being worked out from
+  the pairs. The form stays here too: a file saved before holds none. It
+  is read strictly (`utils/superposedRead`): where one of the structures
+  is missing, or a pair names an atom that is not there, or a turn's
+  length is not 1 (within 0.000001), or structures are laid on each other
+  in a circle, there is no superposition, each molecule stands by itself
+  where the file has it, and the workspace says that a superposition was
+  left out. One structure copied without the others is that molecule by
+  itself, and nothing is said; two or more copied without the one they
+  are laid on are written with their moves in place of the pairs.
+
   A record's aromatic circles (`aromaticRings`, by the ring's atoms, as its
   fills are) are such a field too: a copy or a picture made before a record
   held them is read as it is, without. A circle of a ring the record does
@@ -1754,6 +1867,13 @@ opens: it is converted to the form this build saves as it is read, once.
   where the mark would point against the side the depth has the group on, or
   the group leaves the page by less than 10 degrees and its side is not sure:
   Clean-up draws and marks the H there.
+
+  Workspace 7 to 8 marks such a page and no more, as which map is whose is
+  read from the drawing: `chem/mapsOpened` does so as the page opens, once,
+  and the mark is not kept. A page of form 8 says by its form that each
+  arrow's map is its own, and opens with every map as it was saved: gone
+  through again, two reactions close together would be in doubt at every
+  opening.
 
 ### A step's jobs
 
@@ -2083,8 +2203,8 @@ style.meno (zip)
   and the conformer mark - through the page's own actions and Save's own
   writing, so that a change to the document breaks its build or test rather
   than a file. A structure's name is written as the text that belongs to that
-  structure, as "Add text" ties it. Its manifest is not a promised format: it may change with
-  Meno's versions. It reads no calculation's output; the app's plugins do.
+  structure, as "Add text" ties it. Its manifest is a promised format, with a
+  version and a written schema (docs/MANIFESTS.md). It reads no calculation's output; the app's plugins do.
 
 ### Opening a workspace file from the system
 
@@ -2471,6 +2591,8 @@ As step 7 was built - decided with the maintainer on 2026-10-06:
   turned and placed as it is seen, its ångströms kept - as a plugin's
   writer is given them (utils/written `writtenAtoms`; *Which molecule*,
   below), not each where its file had it, on top of one another.
+  Superposed structures are written on each other, in every model
+  (docs/WORKSPACE.md, *Superposition*).
 
 As step 7's writer was built - decided with the maintainer on
 2026-10-06:

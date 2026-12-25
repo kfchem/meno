@@ -1297,11 +1297,15 @@ they hang from.
   whichever its bonds lie nearer to, for every metal (`LayoutAtom.fourForm`):
   drawn upright, it is held upright; drawn as an X, it is never turned
   upright, held to the X only where it would be anyway and otherwise left
-  as drawn. A drawing nobody made - a step's structure, a molecule in 3D
-  drawn as a formula, a SMILES's - is laid out as new: its metal by the
-  rule above, not in whichever form its coordinates happen to have, nor
-  with its donors opposite each other as they happen to lie there
-  (`laidOut`'s `asNew`) - but at a metal whose arrangement the SMILES
+  as drawn. One bound to a pi system's centre or to another metal is
+  laid out with its cross on any step of the lattice, and so is read by
+  those steps, 30 degrees apart: Zeise's anion and (butadiene)Fe(CO)3
+  cleaned up twice are the drawing the first Clean-up made. A drawing
+  nobody made - a step's structure, a molecule in 3D drawn as a formula,
+  a SMILES's - is laid out as new: its metal by the rule above, not in
+  whichever form its coordinates happen to have, nor with its donors
+  opposite each other as they happen to lie there (`laidOut`'s
+  `asNew`) - but at a metal whose arrangement the SMILES
   gives, a mark at the metal's own atom (@SP1 to @SP3 on four neighbours,
   @OH1 to @OH30 on six, a bare @ or @@ on six read as @OH1 or @OH2; any
   other mark states no pairs, and the metal is not given - a bare @ at
@@ -2658,6 +2662,76 @@ chem/cleanUp `hydrogensReferredTo`).
   exactly as before. A caption names a structure, not an atom of it, and
   does not keep an H drawn.
 
+### What a group is left drawn for
+
+Clean-up writes a group by its name by taking its atoms off the page but
+one, the label's. What was tied to the atoms taken away, or put on them,
+would go with them, and nobody would be told. So a group stays drawn out
+where the page has something on its atoms - that group alone; the others
+of the same structure are written as before (chem/cleanUp `heldDrawn`,
+chem/tiedTo):
+
+- **An arrow.** The atom an electron-pushing arrow or an arrow between
+  atoms has an end on goes into no label, nor do the two atoms of a gap;
+  of a bond with an end on it, no label takes in both atoms. With an
+  arrow from the C=O of a Boc-NH to its O, the Boc-NH is drawn and an OTBS
+  in the same structure is written; with one from the N to the N-C bond,
+  the N is drawn and Boc is written on it. A bond that leaves a group
+  stays where the label is written, and holds nothing: an arrow on the
+  bond from the chain to an OTBS leaves the OTBS to be written. A ring
+  drawn bonded to a metal atom by atom, which Clean-up draws as one bond
+  to the ring, takes an arrow on one of those bonds over to that one
+  (document `relayout`), and it holds nothing.
+- **An orbital.** The atom one is on goes into no label, and of a bond one
+  is on, no label takes in both atoms: a phenyl with a p orbital on one of
+  its atoms is drawn, and the rest of its structure written as before. One
+  free on the page holds nothing.
+- **An atom map that stands**, on a reaction arrow or between two
+  structures without one: every atom of the drawings it was made of. A
+  label it was made of stays that label, in every choice, for drawn out it
+  would be other atoms; only *Drawn out*, which asks for it, says so. A
+  map that no longer stands - a structure of it changed since, its arrow
+  crossed out - holds nothing back.
+- **What is put on part of a group**: a colour, a highlight or a number
+  shown that is not one and the same on all of it, a ring filled with a
+  colour or given a circle, which no label has, a mark of what was hard to
+  read, a single bond drawn bold, hashed or dashed. The mark while the page
+  shows it (utils/readMarks): a part changed since has none, and one said
+  to be checked against its figure shows none; and Clean-up's own on an
+  atom that lay on another holds nothing, for the new layout answers it,
+  nor does one of an arrangement nobody gave, for a label says none either
+  (SF4Cl drawn out is written SF4Cl again). A mark that stands goes on
+  standing where Clean-up draws the wedge of a centre on another of its
+  bonds: the structure is the one that was read (document `relayout`). A
+  group all of one look is written, and its label takes it; a label drawn
+  out gives its colour and highlight to the atoms and bonds it becomes
+  (document `writtenAsLabels`, `expandAbbreviation`).
+
+A label on the page with any of these goes into no larger one: Boc with an
+arrow on it, on an N, stays Boc and does not become NHBoc. It is judged as
+any other label for the rest: one the rules would not write - Ph, CO2Me or
+Me on a carbon - is drawn out by the key too, and so is every one by
+*Drawn out*; an arrow's end on the label is then on the atom it is attached
+by, and its number shown on that atom alone. So a structure numbered whole,
+with its labels drawn out, has Boc and TBS written on a numbered N and O by
+the next Clean-up, not NHBoc and OTBS: the atoms drawn out carry no number.
+But a label with a mark of what was hard to read stays that label, in every
+choice, for the mark is about its words.
+
+The key says nothing of a group left drawn: it writes a group only where
+that reads better. Asked for every group by its name, or for every label to
+be drawn out, Clean-up says how many it left and why, in one line, on the
+screen and in a conversation's answer: "2 groups were left drawn out,
+because of arrows drawn to them.", "1 label was left written, because of a
+mark on it." (tiedTo `staySaid`). A group of which only one atom stays
+drawn - Boc written beside its N - is not counted.
+
+Words near an atom hold nothing: a caption names the structure, by one of
+its atoms, and is kept beside it whichever atoms are written by name - an
+atom a label takes in handing it on to the label's (document
+`writtenAsLabels`), so that it stays where every atom the structure had is
+written anew: a phenyl with the label CO2Et, made an ethyl with OBz.
+
 ### Fewer H's, or none
 
 *Clean up with options*, *Hydrogens*, says how many of its stereocentres'
@@ -2800,7 +2874,9 @@ round, as elements either).
   each bonded to the metal, an allyl, but not two, a three-membered ring
   with the metal being how a metallacyclopropane is drawn as well; an
   η3-allyl, once laid out, posed with its middle carbon away from the
-  metal and its delocalisation curve inside it, EDITOR-2D.md *An η3-allyl*): the metal on its axis, a bond
+  metal and its delocalisation curve inside it, one whose three carbons
+  came out in a line posed square to them, EDITOR-2D.md *An η3-allyl*):
+  the metal on its axis, a bond
   from its centre, the ring seen from a little above its plane (about 24
   degrees), so that it is drawn as deep as 0.4 of its width - a flattened
   polygon. Its lower half on the page is nearer - whichever side of it the
@@ -3154,6 +3230,15 @@ open the same way for both kinds.
   out is its first choice; an unknown option or value is refused, named),
   so one choice is one drawing whichever way it was asked. The door
   never asks who called.
+
+- **The rest of the page is as it was.** What is drawn out of a label takes
+  ids free on the whole page (`From.ids`, chem/cleanUp `freeIdsOf`), one
+  run of them for all the structures laid out in one step: the first id
+  free in the structure alone may be an atom of the one beside it, which
+  would be moved with it, its arrows laid again. A structure on the page
+  cannot be given to the door without them. And each way of asking hands
+  the page the labels that were drawn out with the layout, so that *Draw
+  flat* and a conversation's `clean_up` draw what the key draws.
 
 - **What its drawing is held to.** The stereochemistry as it was drawn or
   given (`chem/engineLayout.ts`, `relayoutFrom`), and the atoms: as many of

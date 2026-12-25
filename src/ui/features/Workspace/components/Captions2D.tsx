@@ -20,7 +20,7 @@ import { dragSelection } from "../utils/dragSelection";
 import { holdLight } from "../utils/holdPress";
 import { seenWithWordsAlone, wordsClick, wordsDrag, wordsFound, wordsSelectedAlone, type WordsFound } from "../utils/wordsPress";
 import { pageAt } from "../utils/page";
-import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
+import { useDrawnClock, useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { GLIDE_MS } from "./DrawnLayout";
 import { pressHeld } from "./pressHeld";
 import { markGlideStep, type MarkGlides } from "../utils/markGlide";
@@ -91,27 +91,21 @@ export default function Captions2D() {
   const set = useMemo(() => labelSetOf(opts), [opts]);
   // (words that belong to a structure travel as it eases to a new place - an undo, a redo, a clean-up - on its curve and in its time,
   //  rather than arrive at once; with a button held - dragged, turned by the handle - at once, as it is: DrawnLayout, utils/markGlide)
-  const invalidate = useThree((st) => st.invalidate);
   const glides = useRef<MarkGlides>(new Map());
   const [glideFrame, setGlideFrame] = useState(0);
+  // (counted by the clock the drawing goes by: a step in each frame, the same one - drawnLayoutContext `DrawnClock`)
+  const [onTheWay, setOnTheWay] = useState(false);
+  const step = useCallback(() => setGlideFrame((n) => n + 1), []);
+  const clock = useDrawnClock(onTheWay, step);
   const tied = useMemo(() => captions.filter((c) => c.of).map((c) => ({ key: String(c.id), id: c.id, x: c.x, y: c.y })), [captions]);
   const glided = useMemo(
-    () => markGlideStep(glides.current, tied, performance.now(), pressHeld, GLIDE_MS, easeOut),
+    () => markGlideStep(glides.current, tied, clock.now(), pressHeld, GLIDE_MS, easeOut),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- glideFrame: a frame of the way there, drawn again
-    [tied, glideFrame],
+    [tied, glideFrame, clock],
   );
-  // (each caption's work at each frame done from this one callback: partFrames - and, while words are on their way, theirs)
+  if (onTheWay !== glided.moving) setOnTheWay(glided.moving);
+  // (each caption's work at each frame done from this one callback: partFrames)
   const parts = usePartFrames();
-  const onTheWay = useCallback(() => {
-    setGlideFrame((n) => n + 1);
-    invalidate();
-  }, [invalidate]);
-  useEffect(() => {
-    if (!glided.moving) return;
-    parts.add(onTheWay);
-    invalidate();
-    return () => void parts.delete(onTheWay);
-  }, [glided.moving, parts, onTheWay, invalidate]);
   const drawnAt = useMemo(() => new Map(glided.marks.map((m) => [m.id, m])), [glided]);
   const shownOf = (c: Caption): Caption => {
     const m = drawnAt.get(c.id);

@@ -307,14 +307,17 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), u
       }
     }
     if (donors.slice(1).some((d) => reached.has(d))) return;
-    const off = (offset: number) =>
-      mine.reduce((sum, k) => {
-        const b = drawing.bonds[k];
-        const o = part.atoms[b.a === i ? b.b : b.a];
+    // (bound to a pi system's centre or to another metal, it is laid out with its cross on any step of the lattice, 30 degrees apart, as
+    //  `relayoutFrom` lets it be: read by those steps, so that the drawing Clean-up made is read as the form it was made in, and made
+    //  the same again)
+    const onSteps = donors.some((d) => readAs(part.atoms[d]) === "*" || drawnRoundMetal.has(readAs(part.atoms[d])));
+    const off = (offset: number, step: number) =>
+      donors.reduce((sum, d) => {
+        const o = part.atoms[d];
         const t = (ownMath.atan2(o.y - a.y, o.x - a.x) * 180) / Math.PI - offset;
-        return sum + Math.abs(t - 90 * Math.round(t / 90));
+        return sum + Math.abs(t - step * Math.round(t / step));
       }, 0);
-    fourForm.set(i, off(45) < off(0) ? "x" : "cross");
+    fourForm.set(i, off(45, 90) < off(0, onSteps ? 30 : 90) ? "x" : "cross");
   });
   // A wedge at an atom that could be a stereocentre, but says nothing the
   // engine can take: laid out, it would be lost, so it is not laid out.
@@ -751,20 +754,29 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   const eta: NonNullable<Relayout["eta"]> = [];
   if (job.bound?.length) {
     const placedAt = new Map(atoms.map((a) => [a.id, a]));
-    for (const sys of job.bound) {
+    for (const [i, sys] of job.bound.entries()) {
       const inSys = new Set(sys.atoms);
       const drop = part.bonds.filter((b) => (b.a === sys.metal && inSys.has(b.b)) || (b.b === sys.metal && inSys.has(b.a))).map((b) => b.id);
       const at = sys.atoms.map((id) => placedAt.get(id)!);
       const chain = allylChain({ endpoints: sys.atoms }, part.bonds);
       const metal = placedAt.get(sys.metal);
       const centre = chain && metal ? allylCurve(placedAt.get(chain[0])!, placedAt.get(chain[1])!, placedAt.get(chain[2])!).middle : { x: mid(at.map((a) => a.x)), y: mid(at.map((a) => a.y)) };
-      eta.push({ metal: sys.metal, atoms: sys.atoms, bonds: drop, ...centre });
+      // (in depth with its ring, as the engine's star is: Clean-up done again would else give it one, an undo step for nothing moved)
+      const depth = laid.depth[n + i];
+      eta.push({ metal: sys.metal, atoms: sys.atoms, bonds: drop, ...centre, ...(depth != null ? { z: depth * k } : {}) });
     }
   }
   const dropped = new Set(eta.flatMap((e) => e.bonds));
   const change: Relayout = { atoms, bonds: dropped.size ? bonds.filter((b) => !dropped.has(b.id)) : bonds, added, removed, ...(eta.length ? { eta } : {}) };
   if (style) roomForLabels(part, change, style);
   if (style && posed.length) allylLinesSeen(part, change, style, posed);
+  // (its middle kept: what was moved since it was put there - a star to its pi system's centre, an allyl posed, a terminal atom set out for
+  //  its label - moves the middle too, and Clean-up done again would move the whole by as much each time. Of the atoms it was put there by,
+  //  the drawing's own, first in the list. A ring kept in perspective is where it was, and the rest is on it)
+  if (!placed && !kept.places.size) {
+    const now = change.atoms.slice(0, n);
+    movedBy(change, ox - mid(now.map((a) => a.x)), oy - mid(now.map((a) => a.y)));
+  }
   change.gaps = gapsOf(part, job, change, laid.wedges.filter((w) => w.to >= 0 && w.to < n && !kept.projected.has(w.from)));
   // (and never a layout with two atoms on each other, or an atom on a bond,
   // where the drawing had none: a picture that misstates the structure - a
@@ -948,7 +960,13 @@ function poseAllyls(
     const d = ownMath.hypot(cx, cy);
     if (d < 1e-9) continue;
     const u = { x: cx / d, y: cy / d };
-    const theta = ownMath.atan2(u.y, u.x) - ownMath.atan2(m.y - c.y, m.x - c.x);
+    // (a chain laid out straight - cinnamyl's, its phenyl beside it - points no way by its middle carbon, which lies between its ends but
+    //  for rounding: square to the chain then, on the side away from the metal, so that it is posed the same each time)
+    const square = { x: (e1.y - e2.y) / chord, y: (e2.x - e1.x) / chord };
+    const straight = ownMath.hypot(m.x - c.x, m.y - c.y) < 1e-6 * bond;
+    const side = square.x * u.x + square.y * u.y < -1e-6 ? -1 : 1;
+    const points = straight ? { x: side * square.x, y: side * square.y } : { x: m.x - c.x, y: m.y - c.y };
+    const theta = ownMath.atan2(u.y, u.x) - ownMath.atan2(points.y, points.x);
     const cos = ownMath.cos(theta);
     const sin = ownMath.sin(theta);
     // (turned about the end carbons' middle; then moved so that the metal's line is seen LINE_SEEN of a bond long between
@@ -974,7 +992,7 @@ function poseAllyls(
       if (i != null) atoms[i] = { ...atoms[i], ...move(atoms[i]) };
     }
     for (const h of added) if (ligand.has(h.on)) Object.assign(h, move(h));
-    posed.push({ metal: sys.metal, chain, ligand: [...ligand], u });
+    posed.push({ metal: sys.metal, chain, ligand: [...ligand, ...(sys.star != null ? [sys.star] : [])], u });
     if (sys.star != null && at.has(sys.star)) {
       const [f1, fm, f2] = chain.map(p);
       atoms[at.get(sys.star)!] = { ...atoms[at.get(sys.star)!], ...allylCurve(f1, fm, f2).middle };
@@ -983,7 +1001,7 @@ function poseAllyls(
   return posed;
 }
 
-/** An η3-allyl `poseAllyls` posed: its metal, its chain, the ligand it is part of, and the way from the metal to it. */
+/** An η3-allyl `poseAllyls` posed: its metal, its chain, the ligand it is part of - its star with it - and the way from the metal to it. */
 type Posed = { metal: number; chain: number[]; ligand: number[]; u: { x: number; y: number } };
 
 /**
@@ -1016,6 +1034,12 @@ function allylLinesSeen(part: Model, change: Relayout, style: DrawingStyle, pose
     for (const h of change.added ?? []) if (own.has(h.on)) Object.assign(h, shift(h));
     for (const e of change.eta ?? []) if (e.metal === metal && e.atoms.every((id) => own.has(id))) Object.assign(e, shift(e));
   }
+}
+
+/** Everything `change` places moved by (`dx`, `dy`); as it is where that is nothing but rounding. */
+function movedBy(change: Relayout, dx: number, dy: number): void {
+  if (ownMath.hypot(dx, dy) < 1e-12 * NOMINAL_BOND_LENGTH) return;
+  for (const q of [...change.atoms, ...(change.added ?? []), ...(change.eta ?? [])]) Object.assign(q, { x: q.x + dx, y: q.y + dy });
 }
 
 /**

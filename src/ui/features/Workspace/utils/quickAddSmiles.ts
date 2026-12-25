@@ -4,7 +4,7 @@ import { styleOf } from "../../../../lib/chem/style";
 import { cycleThings, snapToCycles } from "./cycles";
 import { emptyWorkspaceDocument, expandAbbreviation, GROUP_STEP } from "../document";
 import { drawnFoot, freeRoomFor } from "./freePlace";
-import { gestureUnderWay, wordsUnderWay } from "../store/gesture";
+import { onceFree } from "../store/gesture";
 import { selectedOf } from "../store/slices/selectionSlice";
 import { ringAtPoint } from "./ringBySize";
 import { grownBy, putGrown, RING_STEP } from "./grow";
@@ -40,6 +40,26 @@ export function putDownSmiles(store: { getState(): EditorState }, asked: EditorS
 }
 
 /**
+ * What is read for the Quick Add `asked` (`make`) while it is open: with it gone - Escape, a press elsewhere, another opened - nobody
+ * waits for it any more, and it is dropped (null; lib/work/keptWorker `LetGo`), not worked at to its end. So is what is let go of with
+ * `gone`: by Stop in its field.
+ */
+export async function whileOpen<T>(store: Pick<FoundStore, "getState" | "subscribe">, asked: EditorState["quickAdd"], make: (signal: AbortSignal) => Promise<T>, gone = new AbortController()): Promise<T | null> {
+  const off = store.subscribe((st) => {
+    if (st.quickAdd !== asked) gone.abort();
+  });
+  try {
+    const made = await make(gone.signal);
+    return gone.signal.aborted ? null : made;
+  } catch (e) {
+    if (gone.signal.aborted) return null;
+    throw e;
+  } finally {
+    off();
+  }
+}
+
+/**
  * A compound found by a name looked up from Quick Add (`asked`, the Quick
  * Add it was asked in), put down where that Quick Add was opened. With that
  * Quick Add still open, as a SMILES read is (`putDownSmiles`). Gone - a
@@ -57,18 +77,8 @@ export function putDownSmiles(store: { getState(): EditorState }, asked: EditorS
 export function putDownFound(store: FoundStore, asked: EditorState["quickAdd"], drawn: Model, step: string, dropped: () => boolean): boolean {
   if (!asked || dropped()) return false;
   if (store.getState().quickAdd === asked) return putDownSmiles(store, asked, drawn, step);
-  const busy = (st: EditorState) => gestureUnderWay(st) || wordsUnderWay(st);
-  const put = () => {
+  onceFree(store, () => {
     if (!dropped()) arrivedAt(store, asked.at, drawn, step);
-  };
-  if (!busy(store.getState())) {
-    put();
-    return true;
-  }
-  const off = store.subscribe((st) => {
-    if (busy(st)) return;
-    off();
-    put();
   });
   return true;
 }

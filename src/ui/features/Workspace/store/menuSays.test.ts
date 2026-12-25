@@ -43,9 +43,10 @@ const AS_THEY_ARE = new Set([
   "put down procedure", "put mark back", "put page back", "put pages in rows", "read as a Fischer projection", "read structure",
   "remove unpaired electron", "rename set", "render picture", "renumber atoms", "reorder slides", "repeat steps", "resize conversation",
   "resize picture", "resize set", "resize shape", "resize slide", "resize text", "rewrite structure", "round shape's corners", "rub out", "run step",
-  "send shapes to back", "set ...", "set bond orders", "show R/S", "show another atom map", "show as abbreviation", "show atom map",
+  "send shapes to back", "separate", "set ...", "set bond orders", "show R/S", "show another atom map", "show as abbreviation", "show atom map",
   "show atom numbers", "show frame", "show frames", "show run", "show the chair's other view", "show the page about a slide", "spread pages",
-  "stop keeping raw outputs", "stop keeping run", "stop step", "swap groups", "take an option from a property", "treat frames as conformers",
+  "stop keeping raw outputs", "stop keeping run", "stop step", "superpose", "swap groups", "take an option from a property", "tell apart by colour",
+  "tell apart by paleness", "treat frames as conformers",
   "treat frames as separate", "turn cycle round", "turn molecule", "turn molecules", "turn over", "turn page", "turn picture", "type text",
   "use primary style", "use secondary style", "write by hand",
 ]);

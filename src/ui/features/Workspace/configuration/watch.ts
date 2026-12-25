@@ -85,6 +85,7 @@ export async function notesOf(
   by: string | undefined,
   ask: typeof cipMarksAsked = cipMarksAsked,
   name: typeof atomNamesAsked = atomNamesAsked,
+  signal?: AbortSignal,
 ): Promise<{ text: string; atoms: number[]; rings?: true }[]> {
   // (a mirror image, and a ring read by the way it lies, are said with no atom's name and no descriptor)
   const byName = changes.filter((c) => c.how !== "mirror" && !c.rings);
@@ -93,7 +94,7 @@ export async function notesOf(
   // (each drawing's descriptors as its marks say them, what it keeps set aside: a note says what the marks turned to, against what was
   //  kept, and the CIP, given a drawing that keeps, takes what is kept - chem/identityOf)
   const [was, now, names] = named
-    ? await Promise.all([ask(marksOnly(before), unitsAsked(before, changes)), ask(marksOnly(after), unitsAsked(after, changes)), name(after, ids).catch(() => undefined)])
+    ? await Promise.all([ask(marksOnly(before), unitsAsked(before, changes), signal), ask(marksOnly(after), unitsAsked(after, changes), signal), name(after, ids, signal).catch(() => undefined)])
     : [null, null, undefined];
   const present = new Set(after.atoms.map((a) => a.id));
   return changes.flatMap((c) => {
@@ -128,6 +129,8 @@ export function watchConfiguration(store: EditorStore, doc: DocumentStore<Worksp
   // (what is kept being written: no change of the chemist's to look at)
   let keeping = false;
   let timer: (() => void) | null = null;
+  // (what a note is being worded for, left as the drawing changes again: what it would say is gone with it)
+  let wording = new AbortController();
   // (each note as last looked at: utils/configurationNotes `notesAfter`)
   const seen: NotesSeen = new Map();
   /** The notes brought up to the drawing as it now is (`travelled`: gone back or forward to): each said while its structure is as it was said of. */
@@ -198,7 +201,7 @@ export function watchConfiguration(store: EditorStore, doc: DocumentStore<Worksp
       const by = step.label ? MENO_MOVES[step.label] : undefined;
       // (one of Meno's moves changed what the drawing states: never silent - said, and logged: ui/lib log `KNOWN`)
       if (by && changes.some((c) => !c.rings)) console.warn(`Meno: ${by} changed a configuration`);
-      void notesOf(step.before, step.after, changes, by, ask).then(
+      void notesOf(step.before, step.after, changes, by, ask, undefined, wording.signal).then(
         (notes) => {
           // (the drawing changed again meanwhile: what they say is gone with it)
           if (!notes.length || doc.getState().model !== now) return;
@@ -242,6 +245,10 @@ export function watchConfiguration(store: EditorStore, doc: DocumentStore<Worksp
     // (undone or redone, a file opened, the history rewritten: the drawing as it now is, with nothing to say - only an edit is said; the
     //  notes said stay, each shown while its structure is as it was said of - but none of a drawing put in anew)
     const change = doc.lastChange();
+    if (state.model !== stable) {
+      wording.abort();
+      wording = new AbortController();
+    }
     if (change === "reset") {
       seen.clear();
       if (store.getState().configurationNotes.length) store.setState({ configurationNotes: [] });
@@ -276,6 +283,7 @@ export function watchConfiguration(store: EditorStore, doc: DocumentStore<Worksp
   return () => {
     offDoc();
     offStore();
+    wording.abort();
     timer?.();
   };
 }

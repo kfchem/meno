@@ -2506,6 +2506,18 @@ as R and S are, cannot be told from its neighbours'.
   an atom's number of a kind (`atomNumberSaid`) and one writes the card's
   head (`atomCardHead`, utils/atomNumbers); a kind added to the list gets
   its row there.
+- **In a row kept with it.** What Meno keeps with a molecule in 3D of the
+  configurations its making did not hold names each atom by its number in
+  the molecule's own order, and says that it is that (`chem/placesSaid`):
+  "configuration at atoms 9 and 18 (atom order) not kept in 3D", "the
+  double bond 3=4 (atom order)". A haptic bond's star (*) is no atom, and
+  is not counted; nor is a label bound to a metal through its ring or its
+  pi system (Cp, cod), whose own atoms come after the drawing's
+  (`chem/atomOrder`, which numbers the drawing's *Atom order* too, the
+  same before and after its 3D structure is made). No element is joined
+  to the number. Not its atom map
+  number, whatever the drawing shows: the map may be made again or taken
+  away, and the row stays.
 - **How they are drawn.** In the balls' own shader (utils/occlusionMaterial,
   `withBallNumbers`), from a picture of the digits 0 to 9: upright and
   facing the viewer whichever way the molecule is turned, so that they
@@ -2676,8 +2688,9 @@ reading in Meno is.
 
 One structure in 3D laid on another: which atoms of the two correspond,
 the one rigid move - a turn and a shift - that brings them nearest, and
-how near that is. The reckoning is built and its answers are checked
-(`lib/chem/superpose.ts`, pure); the page does not offer it yet.
+how near that is. The reckoning is pure (`lib/chem/superpose.ts`), its
+answers checked; the page offers it for whole molecules (*On the page*,
+below).
 
 - **The move.** The least sum of squared distances between the atoms
   paired, by the quaternion method (`lib/chem/rigidFit.ts`, the sources
@@ -2807,9 +2820,9 @@ how near that is. The reckoning is built and its answers are checked
 
   Chains alike only where they repeat come before those alike in fold;
   those alike only at their ends, or by being short, after all others.
-  Otherwise there is no superposition, and the sequences are said to be
-  unlike. A residue whose kind the entry does not know is never counted as
-  the same as another.
+  Otherwise there is no superposition, and it is said that no two of the
+  chains are alike enough. A residue whose kind the entry does not know
+  is never counted as the same as another.
 - **Chains of repeats** go on each other in more ways than one, one repeat
   along or more. Each is tried and the nearest taken; where others lie as
   well, it is said in how many.
@@ -2831,6 +2844,103 @@ how near that is. The reckoning is built and its answers are checked
 - **The RMSD** is always over exactly the pairs the fit is of, and given
   with their number. It is not the number by which two conformers are one
   (every atom, in the file's order: docs/WORKFLOWS.md), and never feeds it.
+
+### On the page
+
+- **Asked for.** *Superpose*, on the menu of two or more molecules in 3D
+  selected, beside *Join as conformers*. The one right-clicked stays where
+  it is and turned as it is; from the page beside them, the first in the
+  page's order. The others glide onto it. What each is laid by follows
+  from what they are, in the order above; nothing is asked. One that
+  cannot be laid stays where it is, and why is said in one sentence;
+  where several cannot, each for a reason of its own, each reason has the
+  names of those it is of.
+- **Never in the way.** The reckoning runs in a worker
+  (`utils/superposeOff.ts`): the page goes on being drawn and worked on,
+  and the glide begins when it is done. A page changed meanwhile so that
+  one of them is gone or is another structure: nothing is laid.
+- **What it is.** The structures stay molecules of their own, each with
+  its file's coordinates; what is added to each
+  (`Molecule3D.superposed`) is which superposition it is of, its colour,
+  its move, and what it was laid by: the pairs of atoms, not the number.
+  The RMSD is worked out of the pairs and the frames shown each time it is
+  said, so it cannot be left standing wrong: another frame shown, and it
+  and the place follow; an atom deleted, and what was laid by it changes
+  (below).
+- **As one.** Selected, dragged, moved by the arrow keys, turned, lined up
+  or magnified, one of them takes them all, and they stay on each other at
+  every moment of a glide or a turn (`utils/superposedGlide.ts`). A press
+  selects one, for its own menu, style and Delete.
+- **Told apart.** By colour: each has a colour of its own, taken by its
+  carbons and its ribbon, the other elements keeping theirs - teal,
+  orange, purple, and so on (`LAID_COLOURS`): the first of them those that
+  no common element has, so that a carbon is not taken for a nitrogen.
+  Iron, copper, phosphorus and selenium are drawn in colours near the
+  orange: where one of the structures has such an atom, orange is given
+  after all the others. Or by paleness: the first as it is and the others
+  paler, as conformers shown together are. *Told apart by* on their menu chooses. Each keeps its own
+  look either way, and separated, its own colours are back.
+- **Its chip**, under the lowest of them, says the RMSD and over how many
+  atoms - for chains, over the alpha carbons kept - and for three or more,
+  from the least to the most. Clicked, it has a row for each by its
+  colour, with its RMSD, and under it, a line each and only where there
+  is such a thing to say:
+  - how many pairs of two chains were left out as more than 2.0 Å apart,
+    and the RMSD if the two are laid over all that were aligned; or that
+    too few came near for any to be left out;
+  - what it was laid by: the same atoms and bonds, the same skeleton, the
+    part they share; which chain is on which, by sequence or by residue
+    numbers, and how many of the residues are identical; for two alike in
+    fold alone, that they are, and not shown to be related; for two alike
+    only where they repeat or only at their ends, that, and not shown to be
+    related, or that they are too short to show it (`chains.doubt`) - of
+    several chains on several, that not all are shown to be; for chains of
+    repeats, in how many other places along them they fitted nearly as
+    well;
+  - what the two hold otherwise: centres, double bonds and axes the other
+    way round, metals arranged otherwise;
+  - what was not compared: a metal's arrangement, a place's handedness;
+  - that they are mirror images as they stand, where nothing that Meno
+    reads is the other way round;
+  - that another pairing, a larger part or two other chains could do
+    better, where not all could be tried.
+
+  Each line is true by itself and short enough for the width of the
+  chip, since any of them can stand together. The numbers, and what
+  differs, are said of the two as they are now: worked out anew in
+  another frame shown, or once an atom is moved. What was found of the
+  shapes as they were laid - how many came near, other places along
+  repeats - is said as past. The row says its name too, so a chip of its
+  own that says no more than the name fades out while they are
+  superposed. One with frames keeps its own, under the one they share,
+  and the signs of their notices stand in one row at the corner of them
+  all. The chips' room counts as theirs: what is put on the page later
+  is put clear of it.
+- **Changed after.** An atom deleted that was one of a pair: the pairs
+  left are what it is laid by now, and the number is theirs; of a chain,
+  or with fewer than three pairs left, there is no number any more, and
+  the chip says so. The structure stays where it is seen. The one the
+  others are on deleted: the others stay as they are, without a number.
+  One left alone is a molecule as any other.
+- **Taken apart.** *Separate*, on their menu: each goes to the free place
+  nearest the first, over nothing on the page, turned as it is seen. *Superpose* again lays them anew. Each is
+  one step to undo.
+- **Copied and saved.** Copied and pasted, all of them are superposed; one
+  alone is a molecule by itself. Some of them, without the one they are
+  laid on, are superposed still, as they lie, by the moves they are seen
+  by: without an RMSD, as where that one is deleted. A picture and a film
+  show them as the page does; in a film through their frames they are laid
+  anew at each moment, by where their atoms are then (docs/RENDER.md).
+  Written in one set of coordinates - copied as structures for another
+  program, a PDB file, what a plugin's writer is given - each has its move
+  applied, so that they are superposed there too: the atoms are written at
+  their true size, and so are their distances from the first, however
+  large they are shown (`utils/superposition3d.ts` `writtenTogether`); and
+  so in each model of a PDB file of every frame. A workspace file keeps
+  each one's own coordinates and its move (docs/FILE-IO.md).
+- **Not yet.** Atoms chosen in each of them as what to lay them by, and
+  chains whose residues are paired by their shapes where their sequences
+  do not align them.
 
 ## Under the pointer in 3D
 
@@ -2976,7 +3086,8 @@ same way.
 - **A grid.** *Lay out as a grid* on a record's menu lays the records out
   round their middle, in rows about as many as its columns, each cell as
   wide as the widest record and as tall as the tallest, two bonds' room
-  between; the records come out of the stack to their places. *Stack again*
+  between; the records come out of the stack to their places, those that
+  were out of sight growing on the way. *Stack again*
   stacks them where the grid stood, the record chosen shown; the others
   fade where they stood.
 - **Out of the canvas.** A picture shows the record shown. An SD export
@@ -3741,14 +3852,20 @@ the store's `appeared`): a file dropped or opened, several files, a record, a
 SMILES or a name or a group typed in Quick Add or the Space-twice field (a
 name from the Japanese names plugin too), a paste, a structure read from a
 figure or carried out of a PDF, a molecule in 3D drawn as a formula
-(`drawFormula3d`), a conversation's drawing. The drawing
+(`drawFormula3d`), a conversation's drawing, what a workflow's step makes, a
+set or a held result opened on the page, a PDF's compounds as its set fills.
+The drawing
 (`components/DrawnLayout`) draws each structure all of whose atoms are so
-marked at its share of its size, about the middle of its atoms, its letters
+marked at its share of its size, about the middle of its atoms - a metal and
+the rings bound to it as a whole, ferrocene, are one structure -, its letters
 and lines as small (`magnified`, as a structure shown smaller is), at each
 frame until the time is up. Hit areas follow the document's atoms, not the
 drawn ones, so that a structure can be pressed and dragged at once, and one
 the pointer has hold of is drawn whole. A put-down of more than 400 atoms
-comes in at once: it would be laid out afresh at each frame. Not a put-down,
+(`APPEAR_MOST`) would be laid out afresh at each frame: it comes in at its
+size, by its strength alone, as strong at each frame as one that grows
+(`Faded`) - and goes the same way; one of more than 4,000 (`FADE_MOST`) comes
+and goes at once. Not a put-down,
 so not marked: a copy dragged (in hand), an atom or bond drawn, a structure
 grown on one there and Clean-up. An Undo or Redo that brings a whole
 structure back marks it too (below).
@@ -3765,14 +3882,22 @@ with no call of its own: Delete and Backspace, the menu's Delete, a cut, a
 conversation's delete, an Undo of a put-down and a Redo of a delete. Each
 structure none of whose atoms is left is kept when the step put nothing on
 the page; a part of a structure taken (an atom, a bond), a structure made
-over, a file opened and a deletion of more than 400 atoms are not, and go at
-once. A structure still coming in leaves from how far it had come, and one
+over, a file opened and a deletion of more than 4,000 atoms are not, and go at
+once - but where a step of a workflow run again, an Undo or a Redo takes some
+structures and brings others, those that go leave as those that come grow in
+(those standing exactly where they stood neither go nor come). A structure still coming in leaves from how far it had come, and one
 put down in the same place meanwhile is not held up (the copy shares no id
 with it). Undo of a delete and
 Redo of a put-down, which bring a structure back, grow it in as a put-down
-does: the store marks each wholly new structure of a step that took nothing
-off the page, for an undo or a redo only (`returnedNow`, in the same place as
-`leftNow`; at most 400 atoms, a file opened is not one).
+does: the store marks each wholly new structure of the step (`returnedNow`,
+in the same place as `leftNow`). An edit that brings structures by itself -
+a step's results, a set opened, a page of a PDF's compounds - says so round
+its edit (`comingIntoView`), and is marked in the same place: the mark is
+there before the first frame with the structure on the page. The store keeps a
+mark, and a structure that has left, ten seconds by the page's own time
+(`MARK_KEPT_MS`): how far each has come is the drawing's to count, by its
+frames, and a mark let go sooner put a structure halfway in at its size at
+once where the frames were slow.
 
 Both ways are counted by the frames the canvas draws of them, from the first
 frame that draws the structure - not from when the store marked it
@@ -3782,7 +3907,16 @@ takes none of the 220 ms, so the first frame shows a structure coming in at
 a twentieth of its size and one going at the size it was last drawn at; each
 frame after is a step on, a sixtieth of a second at most, so a frame slow to
 come takes it no further than one on time would and none is skipped. Each
-step is worked out before its frame is drawn (`flushSync` in the canvas's
+step is worked out before its frame is drawn. Another put down, or taken off,
+meanwhile starts at its own first step in the frame that first draws it, and
+holds up none of those on their way. What moves on the page - the atoms going
+to where a Clean-up or an Undo put them, the words tied to them, R and S, an
+electron arrow let go - is counted by frames too, by one clock of the
+drawing's (`DrawnClock`, `useDrawnClock`): a move sets off as its first frame
+is drawn, however long the new drawing took to work out, each frame a step on
+(a fifteenth of a second at most, so that a drawing slow to lay out gets
+there in fewer), and the words are as far along as the structure they are
+tied to. A step is worked out before its frame (`flushSync` in the canvas's
 frame): left to React's own time, it may come after that frame, which then
 shows the step before again. Every layer of the structure - its lines, joins,
 wedges and the shade of its selection, sized as its atoms are drawn - is
@@ -3796,14 +3930,25 @@ the drawing, not a frame after its lines.
 In every frame of the way in and out, everything of a structure has one size
 and one strength: its bonds, wedges, hashes and the caps where they meet, its
 letters and the marks of its labels (a charge's sign and circle, a radical's
-dots), and the shade of its selection. Its strength is the square root of its
+dots), the circles in its rings and the colours under them, the shade of its
+selection and the light of what a conversation drew. What stands by it, its
+turn handle, its 3D button and its port, is as strong as it is, and as near
+its middle (`components/besideDrawing`); the number under one that a step
+numbered is as strong as it too, in its own place, and stays till its
+structure has left the page. The electron-pushing arrows, the arrows between
+atoms and the orbitals on it are as large and as strong as it, one between two
+structures as the less of the two, and leave the page with it, though the
+document lets go of them at once (`relationsLeft`, `relationLevels`). Where nothing else is on the page,
+the words of the empty one go by what it is short of whole
+(`utils/pageComing`), and by their own fade where it is there whole at once,
+one drawn by hand. Its strength is the square root of its
 size (`strengthAt`, given each part by `strengthOf`, the one rule): about a
 fifth at the first frame, so the grow is seen from it, a half at a quarter of
 its size, whole at its size; going out by the mirror of it, as it is told the
 size and nothing else. Nothing of it has a schedule of its own. The layout
-tells which structure each line, shape and filled circle is of (`parts`,
-lib/chem/layoutStructures; a drawing with an abbreviation's group laid out
-whole tells none, and is drawn whole). While any of the drawing is fainter
+tells which structure each line, shape, filled circle, ring's colour and ring's
+circle is of (`parts`, lib/chem/layoutStructures; structures an abbreviation's
+group joins are laid out as one). While any of the drawing is fainter
 than whole, its ink is painted once: the first of it to reach a pixel writes
 the stencil there and the rest is turned away (components/structureStrength,
 by a stencil value of its own, as the move preview blends once), so its bonds
@@ -3842,6 +3987,6 @@ Meno's first steps (`lib/guide`, `ui/guide/GuideCard.tsx`): steps of plain text 
 - **The steps:** double-click on empty space for Quick Add; Chain and SMILES there; press and hold to select a structure; a right-click menu and its row of icons; Save, with Settings beside it; plugins, added in Settings, *Plugins*, each set up only when added, after Meno asks.
 - **Where a step points** (`at`) is a part Meno names, never how the window is built: `page`, `quick-add` (once open), `structure` (the one selected, else the last drawn), `menu` (a right-click menu, once open), `save`, `settings`. None, or a part not there now, and the card sits low in the middle of the page. A step that points at a part, while neither it nor any page is seen (Settings the tab in front), waits out of sight until a workspace is in front again.
 - **What a step waits for** (`until`), Meno names too: `quick-add` opened, a structure `selected`, a `menu` opened. A moment after the chemist does it, the guide goes on by itself; Next does as well.
-- **An empty page says two short lines under a quiet mark** in the middle of what is seen: a small dot with one faint thin ring round it, in Meno's colour, and under them *Double-click to add* and, smaller, *or drop a file* - where the page in view holds nothing at all and nothing is in hand or being made on it (a chain or bond being drawn out, a text being written, an arrow or a shape being dragged out, a curved arrow begun, the pen's card open), eased out as the first thing is put on it or taken in hand and back where it is emptied or let go; not while anything is on its way to the page - the file a tab was opened with, a file opened into Meno (with Open, or from the system's file manager, Meno started with it or not), given to it, dropped or pasted, still being read: the page only waits for it, and Meno started by the system waits until it knows whether a file was opened with it (`ui/views/onItsWay`) - nor while a card says what could not be read, Quick Add or a menu is open, something is dragged over the window, or a talk is given (`components/EmptyPageLine`, `utils/emptyPage`). It comes in gently: only once the page has been empty, with nothing on its way, for a still while, and then it fades in (with less motion, at once after the same still while). Once it has come in it shows a double-click drawn as water - the dot dips twice, a double-click apart, and at each dip a ripple is born at it and spreads to the mark's edge, fading as it slows, so that for a moment the second is seen inside the first - and twice more a few seconds apart, then the mark rests still; where the system asks for less motion it only rests. Only the ripples' and the dot's size and strength move; the faint ring and the lines stay as they are (`EMPTY_PAGE_MARK`). Where the pointer rests inside the mark, it wakes: the dot and the ring brighten and one ripple spreads, and it stays bright and still until the pointer leaves - the page under it still hears every double-click, drag, wheel and right-click as anywhere else (with less motion, the brightening only; a touch has no hover). A screen reader is given the whole sentence. It is not on the page: never saved, exported, printed, selected or filmed, and still as the page is zoomed or moved. No other tip is shown.
+- **An empty page says two short lines under a quiet mark** in the middle of what is seen: a small dot with one faint thin ring round it, in Meno's colour, and under them *Double-click to add* and, smaller, *or drop a file* - where the page in view holds nothing at all and nothing is in hand or being made on it (a chain or bond being drawn out, a text being written, an arrow or a shape being dragged out, a curved arrow begun, the pen's card open), eased out as the first thing is put on it - where that is a structure in 2D, by as much at each frame as the structure has come in, so that neither is read over the other - or taken in hand and back where it is emptied or let go; not while anything is on its way to the page - the file a tab was opened with, a file opened into Meno (with Open, or from the system's file manager, Meno started with it or not), given to it, dropped or pasted, still being read: the page only waits for it, and Meno started by the system waits until it knows whether a file was opened with it (`ui/views/onItsWay`) - nor while a card says what could not be read, Quick Add or a menu is open, something is dragged over the window, or a talk is given (`components/EmptyPageLine`, `utils/emptyPage`). It comes in gently: only once the page has been empty, with nothing on its way, for a still while, and then it fades in (with less motion, at once after the same still while). Once it has come in it shows a double-click drawn as water - the dot dips twice, a double-click apart, and at each dip a ripple is born at it and spreads to the mark's edge, fading as it slows, so that for a moment the second is seen inside the first - and twice more a few seconds apart, then the mark rests still; where the system asks for less motion it only rests. Only the ripples' and the dot's size and strength move; the faint ring and the lines stay as they are (`EMPTY_PAGE_MARK`). Where the pointer rests inside the mark, it wakes: the dot and the ring brighten and one ripple spreads, and it stays bright and still until the pointer leaves - the page under it still hears every double-click, drag, wheel and right-click as anywhere else (with less motion, the brightening only; a touch has no hover). A screen reader is given the whole sentence. It is not on the page: never saved, exported, printed, selected or filmed, and still as the page is zoomed or moved. No other tip is shown.
 - **Only when asked:** from Settings, *General*, *First steps* (*Show*), with a workspace brought to the front - never of itself: not on Meno's first start (2026-10-24). They close when gone through or skipped - Skip, or Escape where nothing else takes it (the maintainer, 2026-10-13).
 - **Meno's question about keeping itself up to date** waits until they are closed (it comes after the user's first action: `lib/firstAction.ts`).
