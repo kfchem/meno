@@ -3,6 +3,7 @@ import type { Molecule, ParsedAtom, ParsedBond, StereoGroup } from "../lib/chem/
 import { readSDfile, type CtMolecule } from "../lib/chem/ctfile";
 import { withoutUnbound } from "../lib/chem/metalBonds";
 import { stereoGroupNamed } from "../lib/chem/perception/stereo/configuration";
+import { frontsRead } from "../lib/chem/frontEdgeSgroup";
 import { quadrupleOf } from "../lib/chem/quadrupleSgroup";
 
 // (a file's molecule is the one in lib/chem/molecule; the names it had here)
@@ -40,10 +41,12 @@ export function fromCtfile(ct: CtMolecule): Molecule {
     ...(a.exactChange ? { exactChange: true } : {}),
     ...(groups.atoms.get(i) ? { stereoGroup: groups.atoms.get(i) } : {}),
   }));
+  // (the front edges of its rings bound to a metal face-on, which the file says beside its bonds)
+  const front = frontsRead(ct.sgroups, ct.atoms, ct.bonds).bonds;
   const bonds: Bond[] = ct.bonds.map((b, k) => {
     const code =
       b.stereo === "up" ? 1 : b.stereo === "down" ? 6 : b.stereo === "either" ? (b.type === 2 ? 3 : 4) : undefined;
-    return { a1: b.a1, a2: b.a2, order: b.type, ...(code ? { stereoCode: code } : {}), ...(quadruple.has(k) ? { quadruple: true as const } : {}) };
+    return { a1: b.a1, a2: b.a2, order: b.type, ...(code ? { stereoCode: code } : {}), ...(quadruple.has(k) ? { quadruple: true as const } : {}), ...front.get(k) };
   });
   return { atoms, bonds, ct };
 }

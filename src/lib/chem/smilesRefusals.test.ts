@@ -70,6 +70,7 @@ const REFUSALS: Refusal[] = [
   ["ring-percent", "C%1C", 1, 2, "% is followed by two digits: %12"],
   ["directions-conflict", "F/C(\\Cl)=C/F", 4, 1, "the / and \\ at its 2nd atom put two groups on the same side of the double bond"],
   ["directions-conflict", "C/1CCCC/1", 7, 2, "ring 1 has a / at both ends, which point it opposite ways: write it at one end only, or \\ at the other"],
+  ["faces-conflict", "O=C[C@]12[CH]3[CH]4[CH]5[C@]1(C)[Fe]23451678[CH]2[CH]1[CH]6[CH]7[CH]28", 24, 4, "the marks at its 3rd and 7th atoms put Fe on the two faces of one ring"],
   ["mark-unknown", "[C@@@H]", 2, 3, "[C@@@H] has a mark SMILES does not have"],
   ["mark-unknown", "[C@TH3]", 2, 4, "[C@TH3] has a mark SMILES does not have"],
   ["mark-unknown", "[Pt@SP4]", 3, 4, "[Pt@SP4] has a mark SMILES does not have"],
@@ -122,7 +123,7 @@ describe("a SMILES refused: its code, its place and its words", () => {
 
   it("has an example for every code, and no code without one", () => {
     expect([...new Set(REFUSALS.map(([code]) => code))].sort()).toEqual([...SMILES_ERROR_CODES].sort());
-    expect(SMILES_ERROR_CODES).toHaveLength(35);
+    expect(SMILES_ERROR_CODES).toHaveLength(36);
   });
 
   it("gives the first fault in the text, where there are two", () => {
@@ -197,6 +198,20 @@ describe("SO-Q2 (A): any other atom with more bonds than it can take, refused wi
   it("refuses a carbon of five or six, and an N of four written plainly", () => {
     expect(refusal("CC(C)(C)(C)(C)C")?.code).toBe("too-many-bonds");
     expect(refusal("CN(C)(C)C")).toMatchObject({ code: "too-many-bonds", at: 1, length: 1, message: "its 2nd atom, N, has 4 bonds, more than it can take" });
+  });
+
+  it("reads an oxide written with its =O and its charges both - its atom marked on the page, not refused - and no atom of a bond more", () => {
+    for (const smiles of ["C[P+](=O)(C)(C)[O-]", "C[As+](=O)(C)(C)[O-]", "C[S+](=O)(=O)(C)[O-]", "[O-][S+2](=O)(C)(C)[O-]", "[O-][Cl+](=O)(=O)=O"]) expect(refusal(smiles), smiles).toBeNull();
+    expect(refusal("C[P+](=O)(=O)(C)[O-]")).toMatchObject({ code: "too-many-bonds", at: 1, message: "its 2nd atom, P+, has 7 bonds, more than it can take" });
+    expect(refusal("C[S+](=O)(=O)(=O)[O-]")).toMatchObject({ code: "too-many-bonds", at: 1, message: "its 2nd atom, S+, has 8 bonds, more than it can take" });
+    // (an N+, an O+: four bonds and three, as on the page)
+    expect(refusal("C[N+](C)(C)(C)C")?.code).toBe("too-many-bonds");
+    expect(refusal("C[O+](C)(C)C")?.code).toBe("too-many-bonds");
+  });
+
+  it("reads an adduct of an S(VI) or a P(V) with a borane, its bond the pair's; an N of four other bonds, no", () => {
+    for (const smiles of ["CS(C)(=O)(=O)[BH3]", "CP(C)(=O)(O)[B](F)(F)F", "C[N](C)(C)[BH3]"]) expect(refusal(smiles), smiles).toBeNull();
+    expect(refusal("CN(C)(C)(C)[BH3]")).toMatchObject({ code: "too-many-bonds", at: 1, message: "its 2nd atom, N, has 4 bonds, more than it can take" });
   });
 
   it("reads what Meno's page takes: P(V), S(VI), an N+ of four, a bracket atom with its H written", () => {

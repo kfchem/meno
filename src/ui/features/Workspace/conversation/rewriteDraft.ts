@@ -39,6 +39,7 @@ import type { StructureEdit } from "../document";
 import { degrees, drawingOf, narrowEnd, readAs, undrawnHydrogens } from "../chem/drawing";
 import { identityInputOf, labelsDrawnOut } from "../chem/identityOf";
 import { drawnWritten } from "../chem/drawnSmiles";
+import { facesShown } from "../chem/facesDrawn";
 import { keepsAny, keptFrom, marksOnly, withKept } from "../configuration/kept";
 import { readingOf } from "../configuration/changes";
 import { newBondFrom } from "../utils/geometry";
@@ -133,7 +134,8 @@ export function rewritten(model: Model, nextId: number, ids: readonly number[], 
   const stepwise = 'Change it a bond or an atom at a time with "set"';
   if (part.bonds.some((b) => !inPart.has(b.a) || !inPart.has(b.b) || b.dative || b.hydrogen || b.coordination || b.endpoints?.length))
     return refused("A structure with a dative, coordination or hydrogen bond, or a bond to a ring as a whole, is not rewritten in place", `${name} has one - ${stepwise}`, SET_EXAMPLE);
-  if (part.atoms.some((a) => a.z != null)) return refused("A structure drawn in perspective is not rewritten in place", `${name} is - ${stepwise}`, SET_EXAMPLE);
+  // (in depth, or by the edge in front of a ring bound to a metal face-on, which says which face the metal is on: chem/facesDrawn)
+  if (part.atoms.some((a) => a.z != null) || facesShown(part).length) return refused("A structure drawn in perspective is not rewritten in place", `${name} is - ${stepwise}`, SET_EXAMPLE);
 
   // the form, read by Meno's own reader - its bonds Kekule (lib/layout/smilesInput)
   let s: SmilesRead;

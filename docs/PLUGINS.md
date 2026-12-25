@@ -850,7 +850,9 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   two such bonds onto one acceptor. From RDKit plugin 0.1.15.
 - **What a metal complex is held to is Meno's** (lib/chem/metalHolds; the
   plugin boundary, 2026-10-31): its metals' bonds at their covalent
-  lengths, an η ring's atoms 0.15 Å beyond theirs, its ligands kept apart,
+  lengths, an η ring's atoms 0.15 Å beyond theirs (0.5 Å at a metal of the
+  p block; a main-group metal is held where it has such a ring, and
+  otherwise not), its ligands kept apart,
   which four-coordinate metals are square planar, its bridging halides'
   angles and a square-planar metal's trans pairs held as embedded, a
   metal's hydrides, and which lighter metal stands in where the force
@@ -937,7 +939,8 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   its oxidation state - its charge and one for each anionic donor (a
   halide, an aryl, an amide's N), a dative bond's donor neutral whatever
   its charge says, a phosphine, an amine or a carbonyl's C drawn [C-]#[O+]
-  neutral. d8 (Pd(II), Pt(II), Ni(II), Au(III)) is held square planar, as
+  neutral, a halide between metals one anion shared by its plain lines
+  ([PdCl(PMe3)(μ-Cl)]2 is Pd(II)). d8 (Pd(II), Pt(II), Ni(II), Au(III)) is held square planar, as
   UFF types it; d10 (Pd(0), Pt(0), Ni(0), Zn(II)) is not: Pd(PPh3)4 and
   Ni(CO)4, which UFF types square planar for want of a tetrahedral type,
   are not held so in Meno's holds (2026-11-04). The RDKit plugin's own

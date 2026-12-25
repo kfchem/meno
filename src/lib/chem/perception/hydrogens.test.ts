@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { readSmiles } from "../smiles";
-import { canTakeBond, hydrogenCounts, hydrogensOn, implicitHydrogens, mostBonds, valenceOrder, valencesAt, type CountedAtom, type CountedBond } from "./hydrogens";
+import { canTakeBond, hydrogenCounts, hydrogensOn, implicitHydrogens, mostBonds, mostRead, valenceOrder, valencesAt, type CountedAtom, type CountedBond } from "./hydrogens";
 
 describe("implicitHydrogens", () => {
   it("moves the valence with the charge the way the electrons go", () => {
@@ -54,7 +54,17 @@ describe("mostBonds", () => {
     expect([mostBonds("C"), mostBonds("O"), mostBonds("N", 1), mostBonds("O", -1), mostBonds("B", -1)]).toEqual([4, 2, 4, 1, 4]);
     expect([mostBonds("S"), mostBonds("P"), mostBonds("I"), mostBonds("Si"), mostBonds("P", -1), mostBonds("Si", -1), mostBonds("Si", -2), mostBonds("Si", 1)]).toEqual([6, 5, 7, 4, 6, 5, 6, 4]);
     expect([mostBonds("C", 0, "doublet"), mostBonds("C", 0, "singlet"), mostBonds("C", 1)]).toEqual([3, 2, 3]);
+    // (one fewer for a positive charge: PR4+ and AsPh4+ four, Me3S=O+ five, a sulfone drawn S2+ with two O- four, perchlorate drawn Cl3+ four)
+    expect([mostBonds("P", 1), mostBonds("As", 1), mostBonds("S", 1), mostBonds("S", 2), mostBonds("Cl", 3)]).toEqual([4, 4, 5, 4, 4]);
     expect(mostBonds("Pd")).toBeNull();
+  });
+});
+
+describe("mostRead", () => {
+  it("is the most of a mark, but of a heavier element with a positive charge a bond more, not fewer: what a reader refuses past", () => {
+    expect([mostRead("P", 1), mostRead("As", 1), mostRead("S", 1), mostRead("S", 2), mostRead("Cl", 1)]).toEqual([6, 6, 7, 8, 8]);
+    for (const [el, charge] of [["P", 0], ["P", -1], ["S", 0], ["C", 0], ["C", 1], ["N", 1], ["O", 1], ["Si", 1], ["Si", -2], ["B", -1]] as const) expect(mostRead(el, charge), `${el} ${charge}`).toBe(mostBonds(el, charge));
+    expect(mostRead("Pd")).toBeNull();
   });
 });
 

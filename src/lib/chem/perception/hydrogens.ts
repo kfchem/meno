@@ -44,7 +44,9 @@
  */
 import { bondingPairs, isQuadruple } from "./graph";
 import { metal, notMetal, takesLentPair } from "./elements";
+import { faceOnValence } from "./faceOn";
 import { valenceOrders } from "./kekule";
+import { plainPairs, type PlainPair } from "./plainPair";
 
 /**
  * An atom with electrons of its own unpaired: one (a doublet, the usual
@@ -184,8 +186,9 @@ const HIGHEST: Record<string, number> = { P: 5, As: 5, Sb: 5, S: 6, Se: 6, Te: 6
 /**
  * The most an atom's bonds' orders can sum to: its element's valence as its
  * charge and an unpaired electron leave it, counted as `implicitHydrogens`
- * counts them - or a heavier one's highest (P(V), S(VI), I(VII)), a charge
- * either way taking it further (PF6-), and a silicon's one more for each
+ * counts them - or a heavier one's highest (P(V), S(VI), I(VII)), one more
+ * for each negative charge (PF6-'s six) and one fewer for each positive one
+ * (a phosphonium's four, a sulfoxonium's five), and a silicon's one more for each
  * negative charge, to six (SiF6 2-); null for an element with no valence
  * here, a metal.
  */
@@ -195,9 +198,18 @@ export function mostBonds(el: string, charge = 0, radical?: Radical): number | n
   // (a silicon's or a germanium's four, and one more for each negative charge, to six: a siliconate's five, SiF6 2-'s and GeF6 2-'s
   //  six - a neutral one none past four)
   if (el === "Si" || el === "Ge") return Math.min(6, 4 + Math.max(0, -charge)) - (radical === "doublet" ? 1 : radical ? 2 : 0);
-  // (a heavier one's highest, its charge either way taking it further: PF6-'s six, a sulfonium's)
+  // (a heavier one's highest is its every valence electron in a bond: an electron more, one bond more - PF6-'s six; one fewer, one
+  //  fewer - a phosphonium's four, trimethylsulfoxonium's five)
   const highest = HIGHEST[el];
-  return highest != null ? highest + Math.abs(charge) - (radical === "doublet" ? 1 : radical ? 2 : 0) : valenceAs(v, v.valence, charge, radical);
+  return highest != null ? highest - charge - (radical === "doublet" ? 1 : radical ? 2 : 0) : valenceAs(v, v.valence, charge, radical);
+}
+
+/**
+ * The most an atom is read with: `mostBonds`, but of a heavier one a positive charge's bonds more, not fewer. An oxide written with its =O
+ * and its charges both, C[P+](=O)(C)(C)[O-], is a drawing people make: it is read as it is written, and its atom marked (./overBonded).
+ */
+export function mostRead(el: string, charge = 0, radical?: Radical): number | null {
+  return mostBonds(el, HIGHEST[el] != null ? -Math.abs(charge) : charge, radical);
 }
 
 /**
@@ -211,43 +223,74 @@ export function canTakeBond(el: string, bondOrderSum: number, charge = 0, radica
   return VALENCE[el] ? implicitHydrogens(el, bondOrderSum, charge, radical) > 0 : true;
 }
 
-/** An atom as the one count reads it: its element, charge and unpaired electrons, and its hydrogens where they are given. */
-export type CountedAtom = { el: string; charge?: number; hs?: number; radical?: Radical };
-/** A bond as the one count reads it: its atoms by index, its order (4 aromatic; past 4, a file's bond types that take nothing) and its kind. */
-export type CountedBond = { a: number; b: number } & ValenceBond;
+/** An atom as the one count reads it: its element, charge and unpaired electrons, its hydrogens where they are given, and where it is drawn (./faceOn: an alkene's two groups). */
+export type CountedAtom = { el: string; charge?: number; hs?: number; radical?: Radical; x?: number; y?: number };
+/**
+ * A bond as the one count reads it: its atoms by index, its order (4 aromatic; past 4, a file's bond types that take nothing) and its
+ * kind; and, of a multi-centre bond, the atoms it binds, by index too (`attach` "any": one of them, not said which - none counted).
+ */
+export type CountedBond = { a: number; b: number; endpoints?: readonly number[]; attach?: "all" | "any"; wedgeAt?: number } & ValenceBond;
 
 /**
  * Each atom's hydrogens that are no atoms of their own, the one count: those given (`hs`), else those its valence leaves
  * (`implicitHydrogens`) over its bonds - a single, double or triple bond by its order, an aromatic one (order 4) always by the order a
  * Kekulé structure gives it (./kekule `valenceOrders`; a pyrrole's N keeps its H, a pyridine's has none), a dative, coordination or hydrogen
- * bond as `valenceOrder` counts it, and any other bond type nothing.
+ * bond as `valenceOrder` counts it, and any other bond type nothing. A metal that binds a ring, a chain or a C=C face-on takes no bond of
+ * each of its atoms (./faceOn): ferrocene drawn with a line from the iron to each carbon has its ten hydrogens. A plain line that holds a
+ * donor's pair (./plainPair) counts as the arrow it stands for: Me3P-BH3's phosphorus and the carbene carbon of (IMe)AgCl have none.
  */
 export function hydrogenCounts(atoms: readonly CountedAtom[], bonds: readonly CountedBond[]): number[] {
   return valenceCounts(atoms, bonds).hs;
 }
 
 /**
- * The one count, with what it is counted from: each atom's bonds' orders summed (`sum`), the share of them to metals (`toMetals`),
- * and its hydrogens (`hs`, `hydrogenCounts`) - so that a writer can say the valence the core gives an atom (lib/chem/molWriter).
+ * The one count, with what it is counted from: each atom's valence its bonds take (`sum`: their orders, but of a line to a metal that binds
+ * its ligand face-on what the metal takes, ./faceOn, and of one that holds a donor's pair what an arrow takes, ./plainPair, those `pairs`
+ * with it), the share of it that goes to metals (`toMetals`), and its hydrogens (`hs`, `hydrogenCounts`) - so that a writer can say the
+ * valence the core gives an atom (lib/chem/molWriter); and its bonds' orders as they are drawn, such a line one as any other, a pair a
+ * carbon lends a metal none (`drawn`): what a valence a file or a SMILES states is counted against.
  */
-export function valenceCounts(atoms: readonly CountedAtom[], bonds: readonly CountedBond[]): { sum: number[]; toMetals: number[]; hs: number[] } {
+export function valenceCounts(atoms: readonly CountedAtom[], bonds: readonly CountedBond[]): { sum: number[]; drawn: number[]; toMetals: number[]; hs: number[]; pairs: PlainPair[] } {
   const sum = atoms.map(() => 0);
   // (and of it, each atom's bonds to metals: a P, S or Se's valence step is chosen by its other bonds - `implicitHydrogens`)
   const toMetals = atoms.map(() => 0);
   const orders = valenceOrders(atoms, bonds);
+  const faceOn = faceOnValence(atoms, bonds, orders);
+  const drawn = atoms.map(() => 0);
   bonds.forEach((b, k) => {
     const kind = b.dative || b.coordination || b.hydrogen || isQuadruple(b);
     for (const [end, other] of [
       [b.a, b.b],
       [b.b, b.a],
     ]) {
-      const o = kind ? valenceOrder(b, atoms[end]?.el, end === b.b && end !== b.a ? atoms[other]?.el : undefined) : orders[k] <= 3 ? orders[k] : 0;
+      const asDrawn = kind ? valenceOrder(b, atoms[end]?.el, end === b.b && end !== b.a ? atoms[other]?.el : undefined) : orders[k] <= 3 ? orders[k] : 0;
+      const o = faceOn?.lines.get(k) ?? asDrawn;
       sum[end] += o;
-      if (metal.has(atoms[other]?.el ?? "")) toMetals[end] += o;
+      const onMetal = metal.has(atoms[other]?.el ?? "");
+      drawn[end] += kind && onMetal && atoms[end]?.el === "C" ? 0 : asDrawn;
+      if (onMetal) toMetals[end] += o;
     }
   });
-  return { sum, toMetals, hs: atoms.map((a, i) => a.hs ?? implicitHydrogens(a.el, Math.round(sum[i]), a.charge ?? 0, a.radical, Math.round(toMetals[i]))) };
+  faceOn?.held.forEach((o, i) => {
+    sum[i] += o;
+    toMetals[i] += o;
+  });
+  const pairs = plainPairs(atoms, bonds, orders, sum, faceOn?.lines);
+  for (const { donor, taker, told } of pairs) {
+    if (!told) continue;
+    const more = lentMore(atoms[donor].el);
+    sum[donor] += more;
+    if (metal.has(atoms[taker].el)) toMetals[donor] += more;
+    sum[taker] -= 1;
+  }
+  return { sum, drawn, toMetals, pairs, hs: atoms.map((a, i) => a.hs ?? implicitHydrogens(a.el, Math.round(sum[i]), a.charge ?? 0, a.radical, Math.round(toMetals[i]))) };
 }
+
+/**
+ * How much more of its donor's valence, an atom of `el`, a plain line that holds the donor's pair (./plainPair) takes as the arrow it stands
+ * for (`valenceOrder`) than as the one bond it is drawn as: one more of a carbene carbon's, one less of any other's. Of its taker's, one less.
+ */
+export const lentMore = (el: string): number => valenceOrder({ order: 1, dative: true }, el) - 1;
 
 /** Whether an atom of `el` takes a higher valence by its bonds to non-metals alone (`LADDER`): a P, S or Se. */
 export const ladderElement = (el: string): boolean => el in LADDER;

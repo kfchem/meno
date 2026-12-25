@@ -210,8 +210,10 @@ export function bondChem(b: BondChem): BondChem {
  * written VAL=4, two bonds to Cl and two to its NH3, and has no H. (Counted
  * as nothing there, the valence it set was left two short, and Pt was given
  * two H nobody wrote.) At any other atom it counts nothing, a carbon
- * among them, as Meno itself writes it: a carbene's CH(OMe) on a metal is
- * VAL=2, its bond to the O and its H.
+ * among them, as Meno itself writes it and as the file's valence leaves it
+ * out there: a carbene's CH(OMe) on a metal is VAL=2, its bond to the O and
+ * its H; a ferrocene's CH, its line to the iron dashed, VAL=4, three to its
+ * ring and its H.
  */
 export function setValenceOrder(b: Omit<BondChem, "quadruple"> & { order: number; dative?: boolean; quadruple?: boolean }, el?: string): number {
   if (b.dative || b.coordination) return el && elementOf(el) && !notMetal.has(el) ? b.order || 1 : 0;
@@ -232,7 +234,7 @@ export type ParsedAtom = AtomChem & { x: number; y: number; z: number; alias?: t
  * lends its pair - as a molecule in 3D holds one made from a drawing's
  * dative arrow or coordination bond, too: one way for both.
  */
-export type ParsedBond = { a1: number; a2: number; order: number; stereoCode?: number; /** With order 3: a quadruple bond, as `BondChem` holds it. */ quadruple?: true };
+export type ParsedBond = { a1: number; a2: number; order: number; stereoCode?: number; /** With order 3: a quadruple bond, as `BondChem` holds it. */ quadruple?: true; /** A bond of a ring's front edge, as the drawing shows it (./frontEdgeSgroup): bold, or a wedge narrow at the atom `narrow`. */ display?: "bold" | "wedge"; narrow?: number };
 
 /** The CTfile's bond type for a coordination (dative) bond ("CTfile Formats", the bond block). */
 export const COORDINATION_BOND = 9;

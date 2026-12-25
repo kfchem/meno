@@ -1,5 +1,6 @@
 import { labelBox, labelSetOf, markCircle, markExtent, placeLabel, type Layout, type LayoutOptions, type TextItem } from "../../../../lib/chem/layout2d";
 import { pointAt, pushShape, type PushEndAt, type PushMeasures, type PushScene, type PushShape } from "../../../../lib/chem/pushArrow";
+import { boundAt } from "../../../../lib/chem/perception/faceOn";
 import { electronsBonded, lonePairsAt, unpairedOf } from "../../../../lib/chem/perception/lonePairs";
 import { abbreviationStructure, bondedAbbreviationStructure, customAbbreviations, labelUnits, readUnits, reversedLabel } from "../../../../lib/chem/abbreviations";
 import type { AtomChem } from "../../../../lib/chem/molecule";
@@ -110,7 +111,7 @@ function pairsOf(atoms: readonly AtomAt[], bonds: readonly BondAt[]): ReadonlyMa
     counted.atoms.map((a) => ({ el: a.el, hs: hs.get(a.id) ?? 0, ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}) })),
     counted.bonds.flatMap((b) => {
       const [p, q] = [index.get(b.a), index.get(b.b)];
-      return p == null || q == null ? [] : [{ ...b, a: p, b: q }];
+      return p == null || q == null ? [] : [{ ...b, a: p, b: q, ...boundAt(b, index) }];
     }),
   );
   const pairs = new Map(

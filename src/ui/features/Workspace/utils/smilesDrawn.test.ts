@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { centresStatingNothingDropped, drawnFromSmiles } from "./smilesDrawn";
 import { readSmiles } from "../../../../lib/chem/smiles";
+import { overBondedDrawn } from "../../../../lib/chem/molWriter";
 import type { IdentityInput } from "../../../../lib/chem/identity";
 import { partsOf } from "../../../../lib/chem/perception/parts";
 import { severalParts } from "../../../../lib/chem/testdata/severalParts";
@@ -17,7 +18,8 @@ const valences = (smiles: string) => drawnFromSmiles(smiles).atoms.map((a) => `$
 describe("a SMILES drawn by the engine", () => {
   it("writes an NH3 on a metal with valence 4, a BH3 on an N with 4, an OH2 on a copper with 3 - the H's written, and the bond", () => {
     expect(valences("[NH3][Pt](Cl)(Cl)[NH3]")).toEqual(["N4", "Pt-", "Cl-", "Cl-", "N4"]);
-    expect(valences("C[NH2][BH3]")).toEqual(["C-", "N4", "B4"]);
+    // (the N's two H's are the page's own count, its pair the boron's: perception/plainPair)
+    expect(valences("C[NH2][BH3]")).toEqual(["C-", "N-", "B4"]);
     expect(valences("[OH2][Cu]Cl")).toEqual(["O3", "Cu-", "Cl-"]);
   });
 
@@ -25,6 +27,15 @@ describe("a SMILES drawn by the engine", () => {
     expect(valences("[NH4+]")).toEqual(["N-"]);
     expect(valences("[OH3+]")).toEqual(["O-"]);
     expect(valences("[CH4]")).toEqual(["C-"]);
+  });
+});
+
+describe("a SMILES of an atom with a bond too many that Meno reads", () => {
+  it("is drawn as it is written, that atom marked: a phosphine oxide with its =O and its charges both", () => {
+    const m = drawnFromSmiles("C[P+](=O)(C)(C)[O-]");
+    expect(m.atoms.map((a) => `${a.el}${a.charge ?? ""}`)).toEqual(["C", "P1", "O", "C", "C", "O-1"]);
+    expect(m.bonds.map((b) => b.order).sort()).toEqual([1, 1, 1, 1, 2]);
+    expect(overBondedDrawn(m)).toEqual(new Map([[m.atoms[1].id, { valence: 6, most: 4 }]]));
   });
 });
 

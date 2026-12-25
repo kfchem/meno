@@ -24,14 +24,39 @@ import { READ_AS_HAWORTH, READ_IN_PERSPECTIVE } from "../../../../lib/chem/perce
 import type { Bond, Model } from "../store/types";
 import { byStructure, type StructureValues } from "../utils/byStructure";
 import { greatest } from "../../../../lib/chem/lists";
-import { degrees, drawingOf, narrowEnd, type DrawingAtom, type DrawingBond } from "../../../../lib/layout/drawingOf";
+import { degrees, drawingOf, narrowEnd, readAs, statedHydrogens, type DrawingAtom, type DrawingBond } from "../../../../lib/layout/drawingOf";
 import { structureCentre } from "../../../../lib/chem/perception/stereo/from2d";
+import { boundAt } from "../../../../lib/chem/perception/faceOn";
+import { valenceCounts, type Radical } from "../../../../lib/chem/perception/hydrogens";
 import * as ownMath from "../../../../lib/ownMath";
 import { leftInLine } from "../../../../lib/chem/openAtLabel";
 
 // (the structure as a drawing, and what an atom is to a reader of elements: one way from a structure to the reader, the page's and a
 //  figure's - lib/layout/drawingOf)
 export { degrees, drawingOf, narrowEnd, readAs, undrawnHydrogens } from "../../../../lib/layout/drawingOf";
+
+/**
+ * What its bonds take of an atom's valence, as its hydrogens are counted (lib/chem/perception/hydrogens `valenceCounts`): what a new bond
+ * has to find room beside (`canTakeBond`). A carbon of a ferrocene's ring drawn with a line to the iron has room for a group; H3N-BH3's
+ * nitrogen, its pair lent by a plain line (lib/chem/perception/plainPair), has room for three.
+ */
+export function valenceTakenAt(
+  id: number,
+  model: { atoms: readonly { id: number; x?: number; y?: number; el?: string; abbrev?: unknown; charge?: number; radical?: Radical; valence?: number }[]; bonds: readonly (Omit<DrawingBond, "order" | "id"> & { order?: number })[] },
+): number {
+  const at = new Map(model.atoms.map((a, i) => [a.id, i]));
+  const i = at.get(id);
+  if (i == null) return 0;
+  const stated = statedHydrogens(model);
+  const { sum } = valenceCounts(
+    model.atoms.map((a) => ({ el: readAs({ el: a.el ?? "C", abbrev: a.abbrev }), x: a.x, y: a.y, ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}), ...(stated.has(a.id) ? { hs: stated.get(a.id) } : {}) })),
+    model.bonds.flatMap((b) => {
+      const [p, q] = [at.get(b.a), at.get(b.b)];
+      return p == null || q == null ? [] : [{ ...b, order: b.order ?? 1, a: p, b: q, ...boundAt(b, at) }];
+    }),
+  );
+  return Math.round(sum[i]);
+}
 
 /**
  * Where a wedge or hashed wedge freshly given to bond `b` of `model` is narrow, by atom id (docs/EDITOR-2D.md, *Where a fresh wedge is

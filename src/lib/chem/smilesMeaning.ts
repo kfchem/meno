@@ -11,8 +11,9 @@ import { elementOf } from "./elements";
 import { lonePairCentres } from "./lonePairCentres";
 import { implicitHydrogens } from "./molecule";
 import { arrangedCentre, metal } from "./perception/elements";
+import { ringsFaceOn, ringsUnlike, senseMarked } from "./perception/faceHands";
 import { bondingPairs, isQuadruple } from "./perception/graph";
-import { NORMAL_VALENCES, valenceOrder } from "./perception/hydrogens";
+import { mostRead, NORMAL_VALENCES, valenceOrder } from "./perception/hydrogens";
 import { kekulized, kekulizedBySystem, outsideRingRefused, outsideRingSaid, systemLeft } from "./perception/kekule";
 import { symmetryClasses } from "./perception/symmetry";
 import { lentForm } from "./perception/lentBond";
@@ -352,13 +353,15 @@ export function fiveBondNitrogen(atoms: SmilesAtom[], bonds: SmilesBond[]): void
 /**
  * The atoms with more bonds than they take (SO-Q2, A): Meno's one rule (./perception/overBonded `overBonded`), each atom's bonds'
  * orders and its H summed against the most its element takes at its charge - a carbon of five bonds, an uncharged N of four. Each said
- * by its place: "its 2nd atom, C, has 6 bonds, more than it can take". An atom with a charge past what any atom carries and no most
- * said is not judged here.
+ * by its place: "its 2nd atom, C, has 6 bonds, more than it can take". One of an oxide written with its =O and its charges both, the P+
+ * of C[P+](=O)(C)(C)[O-], is read (./perception/hydrogens `mostRead`), and marked on the page. An atom with a charge past what any atom
+ * carries and no most said is not judged here.
  */
 export function tooManyBonds(g: Pick<Graph, "atoms" | "bonds" | "atomPlaces">, hydrogens: readonly number[], orders: readonly number[]): SmilesError[] {
   const over = overBonded(
     g.atoms.map((a, i) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}), hs: hydrogens[i] })),
     g.bonds.map((b, k) => ({ a: b.a1, b: b.a2, order: orders[k], ...(b.coordination ? { coordination: true } : {}), ...(isQuadruple(b) ? { quadruple: true } : {}) })),
+    mostRead,
   );
   return [...over].flatMap(([i, { valence, most }]) =>
     most == null ? [] : [new SmilesError("too-many-bonds", `its ${ordinal(i + 1)} atom, ${withCharge(g.atoms[i].el, g.atoms[i].charge ?? 0)}, has ${valence} bonds, more than it can take`, g.atomPlaces[i], i)],
@@ -370,6 +373,27 @@ export function notShownSaid(mark: Pick<StereoMark, "atom" | "class">, written: 
   if (mark.class === "TB") return `${atomSaid(mark.atom, written)}, is marked with the arrangement of a trigonal bipyramid, which the drawing does not show`;
   if (mark.class === "OH") return `the drawing shows which groups at ${atomSaid(mark.atom, written)}, are across, but not which of two mirror images it is`;
   return null;
+}
+
+/**
+ * The marks that contradict each other round a ring bound to a metal face-on, its atoms each bonded to it: each marked atom says which face
+ * of the ring the metal is on (./perception/faceHands), and there is one metal, on one face. Judged where the ring's groups make its two
+ * faces unlike, each ring's first mark against the next that says the other.
+ */
+function facesConflict(g: Graph, hydrogens: readonly number[]): SmilesError[] {
+  const { atoms } = g;
+  if (!atoms.some((a) => a.tetra) || !atoms.some((a) => metal.has(a.el))) return [];
+  const bonds = g.bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order, ...(b.coordination ? { coordination: true } : {}) }));
+  const rings = ringsFaceOn(atoms, bonds).filter(({ ring }) => ring.filter((a) => atoms[a].tetra).length > 1);
+  const graph = { atoms: atoms.map((a, i) => ({ el: a.el, hs: hydrogens[i], ...(a.charge ? { charge: a.charge } : {}), ...(a.isotope ? { isotope: a.isotope } : {}) })), bonds };
+  return ringsUnlike(graph, rings).flatMap(({ metal: m, ring }) => {
+    const said = [...ring].sort((p, q) => p - q).flatMap((a) => {
+      const sense = atoms[a].tetra && senseMarked(ring, m, a, atoms[a].tetra);
+      return sense ? [{ a, sense }] : [];
+    });
+    const other = said.find((x) => x.sense !== said[0].sense);
+    return other ? [new SmilesError("faces-conflict", `the marks at its ${ordinal(said[0].a + 1)} and ${ordinal(other.a + 1)} atoms put ${atoms[m].el} on the two faces of one ring`, g.atomPlaces[other.a], other.a)] : [];
+  });
 }
 
 /**
@@ -453,6 +477,7 @@ function stereoRead(g: Graph, hydrogens: readonly number[]): { axes: Axial[]; cu
       faults.push(e);
     }
   }
+  faults.push(...facesConflict(g, hydrogens));
   // A double bond's cis or trans (OpenSMILES, *Cis/Trans Configuration of Double Bonds*): a directional bond on each end; a neighbour
   // written before its end with "/" lies below it, one written after it above, "\" the other way; the two the same side, cis (F/C=C/F
   // trans, F/C=C\F cis). Two at one end must put its two neighbours on opposite sides: C(/F)(/Cl)=C, F/C(\Cl)=C refused

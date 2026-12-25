@@ -3005,6 +3005,28 @@ round, as elements either).
   each way, and the one that reads best kept; a ring with nothing hanging
   from it, seen with a corner nearest, is spun half a step to have an edge
   there instead.
+- **Which face the metal is on.** A ring bound face-on with unlike groups
+  on it (2-methylferrocenecarbaldehyde, (o-methylanisole)Cr(CO)3) is
+  another compound with its metal on the other face: planar chirality
+  (`src/lib/chem/perception/faceHands.ts`). The drawing says which by the
+  edge in front - the ring's bonds drawn bold, and as wedges broad toward
+  the reader, else the depth its atoms are kept with - and the metal above
+  or below; a SMILES by its marks at the ring's atoms. The engine is given
+  it (`LayoutInput.faces`), and a ring that comes out the other way is laid
+  mirrored: it and what hangs from it about the line to its metal, or the
+  whole drawing, or the metal and all beyond it put on its other side,
+  whichever the drawing is least at fault by (`src/lib/layout/facesKept.ts`).
+  The drawing laid is read back, and one that shows another face is not
+  taken: Clean-up says so and leaves the structure as drawn. Two faces are
+  unlike where the ring's atoms, by what hangs from each, read otherwise one
+  way round than the other; which of its double bonds are drawn does not
+  count. A ring drawn flat, with no edge in front, says nothing, and nothing
+  is made up for it: Clean-up lays it one way or the other. *Turn over* moves
+  the edge in front to the one that was behind, so that the ring is the same
+  compound seen from its other side. A MOL, SD or RXN file carries the
+  edge as data on the ring's atoms in front (docs/CTFILE.md, *Drawing*), a
+  SMILES copied marks the ring's atoms, and a molecule in 3D drawn as a
+  formula gives the face it has in space.
 - **Drawn as Haworth drew rings.** A ring in perspective - bound face-on,
   or a phenyl turned on its bond (below) - has a bond with both its atoms
   near drawn bold (the edge in front), a bond running from its far half
@@ -3121,6 +3143,14 @@ round, as elements either).
 - **A chelate that closes at a metal** - dppf's two P on Pd, through the
   ferrocene - has the metal at the apex over its two donors, its bonds
   alike and as long as a square angle there needs.
+  Its two donors are one ligand's, joined through the rings bound face-on
+  and their metal: where Clean-up has donors change places round a metal, to
+  keep across each other those the drawing has across, they go round it
+  together, the ferrocene with them (`oppositesKept`). A ring so bound has
+  the same hydrogens to the engine whether each of its atoms has a bond to
+  the metal, as a SMILES writes it, or one bond goes to its centre, as
+  Clean-up leaves it (`layoutJob`), so that what is pasted and what
+  Clean-up makes of it are one drawing.
 - **A metal that two chelates or more close at** - a salen's Mn, three
   rings through it; a bisphosphine's and a cyclometallated benzoate's on
   Krische's catalyst's Ir - is drawn as a metal is, not as an atom shared

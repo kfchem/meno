@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { overBonded } from "./overBonded";
-import type { CountedAtom, CountedBond } from "./hydrogens";
+import { mostRead, type CountedAtom, type CountedBond } from "./hydrogens";
 
 /** A graph from atoms written "el", "el+", "el-", "el2+", "el." (a doublet), "elH3" (its hydrogens stated), and bonds [a, b, order, kind?]. */
 function graph(atoms: string[], bonds: [number, number, number, ("dative" | "coordination")?][]): [CountedAtom[], CountedBond[]] {
@@ -36,6 +36,14 @@ describe("overBonded: too many bonds, the one rule", () => {
     expect(marked(star("P", [["C", 1], ["C", 1], ["C", 1], ["O", 2]]))).toEqual([]);
     expect(marked(star("S", [["C", 1], ["C", 1], ["C", 1]]))).toEqual([]);
     expect(marked(star("P", [["C", 1], ["C", 1], ["C", 1], ["C", 1]]))).toEqual([]);
+    // (charged, one fewer for a positive charge, one more for a negative one: a phosphonium's P+ of four and Me3S=O+'s S+ of five are right,
+    //  PF6-'s P- of six; a P+ of five, of six - an oxide's =O and a charge both drawn - and an S+ of six are not)
+    expect(marked(star("P+", [["C", 1], ["C", 1], ["C", 1], ["C", 1]]))).toEqual([]);
+    expect(marked(star("S+", [["C", 1], ["C", 1], ["C", 1], ["O", 2]]))).toEqual([]);
+    expect(marked(star("P-", Array.from({ length: 6 }, (): [string, number] => ["F", 1])))).toEqual([]);
+    expect(overBonded(...star("P+", [["C", 1], ["C", 1], ["C", 1], ["O", 2]]))).toEqual(new Map([[0, { valence: 5, most: 4 }]]));
+    expect(marked(star("P+", [["C", 1], ["C", 1], ["C", 1], ["O", 2], ["O-", 1]]))).toEqual([0]);
+    expect(marked(star("S+", [["C", 1], ["C", 1], ["O", 2], ["O", 2]]))).toEqual([0]);
     // (a perchlorate's Cl of seven to O; a diaryliodonium's I+ of two to C; PhI(OAc)2's I of three; PhICl2's)
     expect(marked(star("Cl", [["O", 2], ["O", 2], ["O", 2], ["O-", 1]]))).toEqual([]);
     expect(marked(star("I+", [["C", 1], ["C", 1]]))).toEqual([]);
@@ -91,6 +99,28 @@ describe("overBonded: too many bonds, the one rule", () => {
     // (but a B of four carbons, uncharged - a borate's charge not drawn - and a B of five are marked: no pair is lent there)
     expect(marked(star("B", [["C", 1], ["C", 1], ["C", 1], ["C", 1]]))).toEqual([0]);
     expect(marked(graph(["B", "N", "C", "C", "C", "C"], [[0, 1, 1], [0, 2, 1], [0, 3, 1], [0, 4, 1], [0, 5, 1]]))).toEqual([0]);
+  });
+
+  it("marks no atom that only its bond to a borane takes past its most, the pair its own: a sulfone's S, a phosphinic acid's P", () => {
+    // (dimethyl sulfone on BH3: the S's six bonds and the borane's)
+    const sulfone = graph(["S", "C", "C", "O", "O", "BH3"], [[0, 1, 1], [0, 2, 1], [0, 3, 2], [0, 4, 2], [0, 5, 1]]);
+    expect(marked(sulfone)).toEqual([]);
+    // (and beside another donor on the same boron, whose pair the hydrogens are counted by, the S written last)
+    expect(marked(graph(["P", "BH2", "S", "C", "C", "O", "O", "C", "C"], [[0, 1, 1], [0, 7, 1], [0, 8, 1], [1, 2, 1], [2, 3, 1], [2, 4, 1], [2, 5, 2], [2, 6, 2]]))).toEqual([]);
+    // (one bond is one pair: a second S past its most on that boron is marked, and an N of five)
+    const S = (from: number): [number, number, number][] => [[from, from + 1, 1], [from, from + 2, 1], [from, from + 3, 2], [from, from + 4, 2]];
+    const two = graph(["BH2", "S", "C", "C", "O", "O", "S", "C", "C", "O", "O"], [[0, 1, 1], [0, 6, 1], ...S(1), ...S(6)]);
+    expect(marked(two)).toEqual([6]);
+    expect(marked(graph(["N", "C", "C", "C", "C", "BH3"], [[0, 1, 1], [0, 2, 1], [0, 3, 1], [0, 4, 1], [0, 5, 1]]))).toEqual([0]);
+    // (two ethers' O on one BH2, uncharged: the one that lends is right, the other is of a bond too many)
+    expect(marked(graph(["BH2", "O", "C", "C", "O", "C", "C"], [[0, 1, 1], [0, 4, 1], [1, 2, 1], [1, 3, 1], [4, 5, 1], [4, 6, 1]]))).toEqual([4]);
+  });
+
+  it("asks by the most a reader takes where it is given: an oxide with its =O and its charges both marked, and read", () => {
+    const oxide = star("P+", [["C", 1], ["C", 1], ["C", 1], ["O", 2], ["O-", 1]]);
+    expect(overBonded(...oxide)).toEqual(new Map([[0, { valence: 6, most: 4 }]]));
+    expect(overBonded(...oxide, mostRead)).toEqual(new Map());
+    expect(overBonded(...star("P+", [["C", 1], ["C", 1], ["O", 2], ["O", 2], ["O-", 1]]), mostRead)).toEqual(new Map([[0, { valence: 7, most: 6 }]]));
   });
 
   it("counts a pair lent to an atom with no empty place as two of its valence: Me3N->O is right, Me3N->O-CH3 is not", () => {

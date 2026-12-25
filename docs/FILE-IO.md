@@ -75,7 +75,10 @@ specification writes it, except at these places, each by one rule:
    specification reads an N with five bonds.
 2. An atom with more bonds than Meno's page allows is refused, named
    (`tooManyBonds`). The specification reads it, and gives an N with four
-   bonds one H.
+   bonds one H. An atom the page marks is read all the same where it is a
+   P⁺ of up to six bonds or an S⁺ of up to seven, and the elements below
+   them: an oxide written with its =O and its charges both,
+   `C[P+](=O)(C)(C)[O-]` (`mostRead`).
 3. A neutral C#O bonded by its C to a metal - written as Meno writes it,
    `[Ni]<-[C]#O`, or plainly, `O#C[Ni]` - is read as the page's carbonyl
    ligand, its C lending its pair to the metal (`carbonylLigands`); one
@@ -93,8 +96,10 @@ specification writes it, except at these places, each by one rule:
 7. The lent bonds `->`, lent by the atom before it, and `<-`, by the atom
    after it, at a ring's digit too, are read: to a metal a coordination
    bond, between two main-group atoms a single bond with its charges
-   (`lib/chem/perception/lentBond.ts`). Meno writes them. The specification
-   has no such bond.
+   (`lib/chem/perception/lentBond.ts`) - but from the atoms of a ring or a
+   chain to a tin, a lead or a bismuth that binds it face-on, a stannocene
+   drawn with dashed lines, as to any metal: lent, and no charge. Meno
+   writes them. The specification has no such bond.
 8. `te` is read as an aromatic symbol in brackets. The specification's list
    ends at `se` and `as`.
 9. A `/` or `\` at both ends of one ring bond is read by what it says at
@@ -121,6 +126,11 @@ specification writes it, except at these places, each by one rule:
     centre of three neighbours with its own H among them, `[C@H](C)C`, a
     centre with two H, an allene with two H on one end - is refused. The
     specification allows it.
+    So are the marks at the atoms of one ring bound to a metal by all of
+    them, where they put the metal on both faces of it and its groups make
+    the two unlike, `the marks at its 3rd and 7th atoms put Fe on the two
+    faces of one ring` (`perception/faceHands` `senseMarked`). The
+    specification does not speak of it.
 14. An H written inside the bracket of an `@SP`, `@TB` or `@OH` centre,
     `[Pt@SP1H]`, is refused, asking for it as an atom, `[H]`, so that its
     place among the neighbours is written. The specification counts a
@@ -356,7 +366,7 @@ finds is kept as its own (`combine`); Meno checks every answer (`checked`,
 | **Save, Save As** (`fileActions.ts`) | main thread, then Meno's writer of documents (`writeDocument`, `src-tauri/src/savefile.rs`) | `.meno` only | everything on the page, with the files it keeps |
 | **Export…** (the selection's menu; `fileActions.ts`, `lib/io/writers.ts`) | main thread, or the plugin that writes the kind | MOL, SDF, RXN, PDB, XYZ and SVG by Meno; for molecules in 3D, what the added plugins write | the selection: the drawing; SDF each molecule in 3D at the frame shown, or every frame a record; PDB the molecules in 3D alone; XYZ the molecules in 3D alone, their atoms only, a block a frame; SVG the page as drawn, molecules in 3D as the picture Meno draws of them - where that cannot be drawn, no file, and said (the maintainer, 2026-12-02; docs/WORKSPACE.md, *Measurements*) - no record |
 | **Copy, Cut** (`clipboardActions.ts`) | TS makes each flavour but the DIB, Rust makes the DIB from the PNG (`dib.rs`) and puts them all on the clipboard (`clipboard.rs`) | Mac: the record, MOL, RXN, GVML (with EMF; with the PNG for molecules in 3D alone), PNG. Windows: the record, MDLCT and MOL, RXN, GVML, PNG, EMF, DIB, or an OLE object in place of GVML and PNG | the record carries molecules in 3D and their results; a surface promised stays a promise |
-| **Copy as SMILES** | Meno's own writer, then the clipboard as text: no plugin is asked | SMILES as Meno writes it from the drawing, the text the structures table shows (`drawnWritten`, docs/WORKFLOWS.md, *A structures set as a table*): Kekule, as drawn, not a canonical text - toluene `CC1=CC=CC=C1` - each label written as its group's atoms, configurations as Meno reads them of the drawing - and where the drawing states stereo that this SMILES does not write (an allene's, a square-planar metal's, an AND or OR group's, one N of a diaziridine's two), the rest is copied and it is said at the atoms: "Copy as SMILES: stereo drawn, not written here."; a reaction SMILES, "reactants>agents>products", where the selection shows one reaction - its molecules in their roles as an RXN file has them, each written so, those of one role after a dot, an atom mapped by the arrow's atom map with its number (`reactionForSmiles`) - and refused, saying why, where it shows more than one arrow, an arrow that means no reaction, or nothing on one side of it: never its molecules as one mixture (2026-10-22); refused too, saying so, where a metal's ligands are not stated or a bond goes to a whole ring ("Copy as SMILES: a bond to a whole ring has no SMILES.") | the selection's structure |
+| **Copy as SMILES** | Meno's own writer, then the clipboard as text: no plugin is asked | SMILES as Meno writes it from the drawing, the text the structures table shows (`drawnWritten`, docs/WORKFLOWS.md, *A structures set as a table*): Kekule, as drawn, not a canonical text - toluene `CC1=CC=CC=C1` - each label written as its group's atoms, configurations as Meno reads them of the drawing - and where the drawing states stereo that this SMILES does not write (an allene's, a square-planar metal's, an AND or OR group's, one N of a diaziridine's two), the rest is copied and it is said at the atoms: "Copy as SMILES: stereo drawn, not written here."; a reaction SMILES, "reactants>agents>products", where the selection shows one reaction - its molecules in their roles as an RXN file has them, each written so, those of one role after a dot, an atom mapped by the arrow's atom map with its number (`reactionForSmiles`) - and refused, saying why, where it shows more than one arrow, an arrow that means no reaction, or nothing on one side of it: never its molecules as one mixture (2026-10-22); refused too, saying so, where a metal's ligands are not stated or a bond goes to a whole ring ("Copy as SMILES: a bond to a whole ring has no SMILES.") - except where the ring's groups make its two faces unlike and the drawing shows which one its metal is on: that structure is written with a bond from the metal to each atom of its rings, each atom of the unlike ring marked `@` or `@@`, and is read back as the same hand | the selection's structure |
 | **Office live link** (Windows) | TS, then Rust `ole_update` | the record and EMF in the object | as `.meno` does, the surface shown included |
 
 **The label fonts.** A copied picture's EMF names its labels' font -
@@ -724,8 +734,24 @@ Each point is resolved by the plan below (see *Every point resolved*).
       made by a step keeps each atom class as its atom's map number
       (`[CH3:1]`), and a bracket atom one or two short of the H's the
       page counts there is a radical - one unpaired electron a doublet
-      (TEMPO's `[O]`, `[CH3]`), two a triplet (`[CH2]`), as a MOL file's
-      RAD gives them; more, none (`[C]`). The plugin that reads SMILES
+      (TEMPO's `[O]`, `[CH3]`), two a triplet for any element but these
+      (`[O]`, `[NH]`), as a MOL file's RAD gives them; more, none (`[C]`).
+      A carbene's carbon two short is a singlet, its two electrons a pair,
+      where an atom beside it has a lone pair to give it - an N, an O, a
+      sulfide's S, an F, a Cl or a Br: an N-heterocyclic carbene
+      (`CN1C=CN(C)[C]1`), a methoxycarbene, CO written `[C]=O`,
+      dichlorocarbene - and so is a silylene and a germylene. Any other
+      (`[CH2]`, `CC[C]CC`) may be a singlet or a triplet: the drawing marks
+      neither, and it is said, "Its 1st atom, [CH2], is a carbene, and
+      whether a singlet or a triplet is not given: a calculation takes a
+      singlet unless given its multiplicity." A carbon short beside a metal
+      (`CN1C=CN(C)[C]1[Ag]Cl`) has no electron of its own: it is a carbene
+      on that metal, its pair the metal's
+      (lib/chem/perception/lonePairs `pairedAsDrawn`). So are the atoms of
+      an adduct written by a plain bond (`C[P](C)(C)[BH3]`,
+      `CN1C=CN(C)[C]1[BH3]`): the donor has the H's it is written with and
+      no electron of its own (docs/EDITOR-2D.md, *A pair lent by a plain
+      line*). The plugin that reads SMILES
       draws one only where Meno's engine cannot lay it out - or where
       its drawing would leave out what the text gives - and that plugin
       is at hand already, said "Drawn as it came"; nothing is set up or

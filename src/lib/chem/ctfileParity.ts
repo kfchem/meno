@@ -8,6 +8,7 @@
  * hydrogen the highest numbered; the centre seen with the bond to atom 4 behind the plane of 1, 2 and 3; 1, 2, 3 clockwise is 1 (odd),
  * counterclockwise 2 (even); a centre with an either bond 3.
  */
+import { boundAt } from "./perception/faceOn";
 import { valenceCounts } from "./perception/hydrogens";
 import { hydrogensFolded, plainHydrogenAtoms } from "./perception/fold";
 import { ofTheStructure } from "./perception/graph";
@@ -40,10 +41,10 @@ export function atomParities(model: WriterModel): Map<number, 1 | 2 | 3> {
     return p == null || q == null ? [] : [{ b, p, q }];
   });
   const counts = valenceCounts(
-    model.atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}) })),
-    ends.map(({ b, p, q }) => ({ a: p, b: q, order: b.order, ...(b.dative ? { dative: true } : {}), ...(b.coordination ? { coordination: true } : {}), ...(b.hydrogen ? { hydrogen: true } : {}) })),
+    model.atoms.map((a) => ({ el: a.el, x: a.x, y: a.y, ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}) })),
+    ends.map(({ b, p, q }) => ({ a: p, b: q, order: b.order, ...(b.dative ? { dative: true } : {}), ...(b.coordination ? { coordination: true } : {}), ...(b.hydrogen ? { hydrogen: true } : {}), ...boundAt(b, index) })),
   );
-  const hs = model.atoms.map((a, i) => (a.valence != null ? Math.max(0, a.valence - Math.round(counts.sum[i])) : counts.hs[i]));
+  const hs = model.atoms.map((a, i) => (a.valence != null ? Math.max(0, a.valence - Math.round(counts.drawn[i])) : counts.hs[i]));
   const atoms: DrawnAtom[] = model.atoms.map((a, i) => ({ x: a.x, y: a.y, el: a.el, hs: hs[i], ...(a.charge ? { charge: a.charge } : {}), ...(a.isotope ? { isotope: a.isotope } : {}), ...(a.radical ? { radical: a.radical } : {}) }));
   const bonds: DrawnBond[] = ends.map(({ b, p, q }) => {
     const wedge = b.stereo === "up" || b.stereo === "down" ? { narrow: index.get(narrowOf(b))!, stereo: b.stereo } : undefined;

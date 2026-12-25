@@ -8,7 +8,7 @@ import { isWorkspaceFile } from "./utils/workspace";
 import { styleOf } from "../../../lib/chem/style";
 import { labelPtOf } from "./restyle";
 import { reactionForSmiles } from "./chem/reactionFile";
-import { smilesToCopy } from "./chem/drawnSmiles";
+import { smilesToCopy, wholeRingLeft } from "./chem/drawnSmiles";
 import { STEREO_NOT_WRITTEN } from "./workflow/structuresTable";
 import { quadrupleCopied } from "./chem/quadrupleWritten";
 import { useNotices } from "../../notices";
@@ -376,8 +376,9 @@ export function useClipboardActions(
             onError(`Copy as SMILES: ${[...new Set(unstated.map((a) => a.el))].join(", ")}: ${NOT_STATED_WHY}.`);
             return;
           }
-          // (a bond to a whole ring - a ferrocene's iron to its rings - is no bond between two atoms, which is all a SMILES holds)
-          if (p.bonds.some((b) => b.endpoints?.length)) {
+          // (a bond to a whole ring - a ferrocene's iron to its rings - is no bond between two atoms, which is all a SMILES holds; one whose
+          //  drawing shows which of two unlike faces its metal is on is written as bonds to its atoms, which say it: chem/drawnSmiles)
+          if (wholeRingLeft(p)) {
             onError("Copy as SMILES: a bond to a whole ring has no SMILES.");
             return;
           }

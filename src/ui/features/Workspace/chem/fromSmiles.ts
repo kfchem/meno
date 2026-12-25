@@ -1,4 +1,5 @@
 import { chemAtHand, chemWorker } from "../../../../lib/roles/worker";
+import { atomSaid } from "../../../../lib/chem/smilesStereo";
 import { SmilesNotRead } from "../../../../lib/chem/smilesWhy";
 import type { Model } from "../store/types";
 import { editorModelOf, processFileContent } from "../utils/io";
@@ -16,7 +17,7 @@ import { identityInputOf } from "./identityOf";
 import { openStereo } from "./openStereo";
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { identityText } from "../../../../lib/chem/identity";
-import { drawnFromSmilesOff, setOutOff, smilesUnplaced } from "../utils/smilesDrawn";
+import { drawnFromSmilesOff, ownElectrons, setOutOff, smilesUnplaced } from "../utils/smilesDrawn";
 import { blockOf } from "./make3d";
 import { keepGiven } from "./givenKept";
 import { LetGo, NotInTime } from "../../../../lib/work/keptWorker";
@@ -126,7 +127,7 @@ function smilesOf(text: string): string {
 /**
  * A SMILES drawn as `structureFromSmiles` draws it, without the stereo it leaves open: read by Meno's reader - refused in its words,
  * with where (`SmilesNotRead`) - and laid out once, through the one door, from what the reader reads (`ownLaidOut`); what its marks
- * state that the drawing does not show said in a sentence each (`unshown`: a trigonal bipyramid's arrangement, an octahedron's hand).
+ * state that the drawing does not show, and a carbene it gives as neither a singlet nor a triplet, said in a sentence each (`unshown`).
  * Should Meno's engine not lay it out, the plugin that reads SMILES draws it as it came - only where that plugin is at hand already,
  * nothing set up or asked for it (`asItCame`); with none, it fails, "It could not be laid out."
  */
@@ -138,7 +139,9 @@ export async function smilesDrawing(text: string, style?: DrawingStyle, after: A
     throw e instanceof SmilesError ? new SmilesNotRead(e) : e;
   }
   const smiles = smilesOf(text);
-  const unshown = read.notShown.map((n) => endedOnce(n.said.charAt(0).toUpperCase() + n.said.slice(1)));
+  // (a carbene nothing in the text says is a singlet or a triplet: said so, never taken as either unsaid)
+  const open = [...ownElectrons(read)].flatMap(([i, own]) => (own === "open" ? [carbeneOpenSaid(i, text.slice(read.places.atoms[i].at, read.places.atoms[i].at + read.places.atoms[i].length))] : []));
+  const unshown = [...read.notShown.map((n) => n.said), ...open].map((said) => endedOnce(said.charAt(0).toUpperCase() + said.slice(1)));
   const said = <M extends Model>(m: M): M & { unshown?: string[] } => (unshown.length ? { ...m, unshown } : m);
   let placed: { model: Model; lost: NotShown | null };
   try {
@@ -168,6 +171,10 @@ export async function smilesBlock(text: string): Promise<string | null> {
     return null;
   }
 }
+
+/** What is said of a carbene, the SMILES's atom `i` as `written` there, that may be a singlet or a triplet (utils/smilesDrawn `ownElectrons`). */
+const carbeneOpenSaid = (i: number, written: string): string =>
+  `${atomSaid(i, written)}, is a carbene, and whether a singlet or a triplet is not given: a calculation takes a singlet unless given its multiplicity`;
 
 /** A sentence given one mark at its end: a full stop, unless it already ends on one. */
 const endedOnce = (s: string): string => (/[.?!]$/.test(s) ? s : `${s}.`);

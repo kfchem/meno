@@ -117,7 +117,8 @@ export function lentFormDrawn(part: Model, within?: ReadonlySet<number>): Model 
   const lentHere = (b: Model["bonds"][number]) => (b.dative || b.coordination) && (!within || (within.has(b.a) && within.has(b.b)));
   if (!part.bonds.some(lentHere)) return part;
   const index = new Map(part.atoms.map((a, i) => [a.id, i]));
-  const bonds = part.bonds.filter((b) => lentHere(b) && index.has(b.a) && index.has(b.b));
+  // (every bond, the lent ones told by their kind: which atoms of a ligand are bound to a metal face-on is asked of the whole structure)
+  const bonds = part.bonds.filter((b) => index.has(b.a) && index.has(b.b)).map((b) => (lentHere(b) ? b : { ...b, dative: undefined, coordination: undefined }));
   const form = lentForm(
     // (each atom as a reader of elements takes it: a label, or a group held under an element's symbol, is no element)
     part.atoms.map((a) => ({ el: readAs(a), charge: a.charge })),
@@ -234,11 +235,15 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before =
     for (const [i, b] of bonds.entries()) {
       if (before || (b.a !== a.id && b.b !== a.id)) continue;
       const lends = !a.abbrev && s.lends?.[way] && !b.dative;
-      const to = ids[s.attach[way++] ?? head];
+      const by = s.attach[way++] ?? head;
+      const to = ids[by];
       const at = b.a === a.id ? b.b : b.a;
       // (a donor that lends its pair to an atom that takes one keeps all its H - a water on a metal: as the file writer has it)
       if (lends && takesLabelPair(part.atoms.find((x) => x.id === at))) bonds[i] = { ...b, coordination: true, a: to, b: at, ...(b.narrow === a.id ? { narrow: to } : {}) };
       else if (to !== a.id) bonds[i] = { ...b, ...(b.a === a.id ? { a: to } : { b: to }), ...(b.narrow === a.id ? { narrow: to } : {}) };
+      // (a ring a file bonds to a metal by all its atoms, the bond named at one of them: bound by them all, as it is drawn out)
+      const pi = s.atoms[by].el === "*" ? undefined : s.haptic?.find((h) => h.star === by);
+      if (pi) bonds[i] = { ...bonds[i], endpoints: pi.atoms.map((k) => ids[k]), attach: "all", coordination: true };
     }
     for (const id of ids) {
       group.add(id);

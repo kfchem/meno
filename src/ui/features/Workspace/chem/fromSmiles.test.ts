@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { WILEY } from "../../../../lib/chem/style";
+import type { Model } from "../store/types";
 import { measured } from "../../../../testing/timeouts";
 
 // (the plugin that reads SMILES stood in for - at hand or not, and its drawing of ethanol - and the one door's layout watched, made to
@@ -98,12 +99,13 @@ describe("a structure from its SMILES, read by Meno itself", () => {
     expect(drawn.atoms.map((a) => a.el)).toEqual(["C", "C", "O"]);
   });
 
-  it("numbers each atom with its atom class, and marks an atom left short of its H's a radical: one unpaired electron a doublet, two a triplet", async () => {
+  it("numbers each atom with its atom class, and marks an atom left short of its H's a radical: one unpaired electron a doublet, an oxygen atom's two a triplet", async () => {
     const { structureFromSmiles } = await import("./fromSmiles");
     expect((await structureFromSmiles("[CH3:1][CH2:2][OH:3]")).atoms.map((a) => a.map)).toEqual([1, 2, 3]);
     const tempo = await structureFromSmiles("CC1(C)CCCC(C)(C)N1[O]");
     expect(tempo.atoms.flatMap((a) => (a.radical ? [[a.el, a.radical]] : []))).toEqual([["O", "doublet"]]);
-    expect((await structureFromSmiles("[CH2]")).atoms[0].radical).toBe("triplet");
+    expect((await structureFromSmiles("[O]")).atoms[0].radical).toBe("triplet");
+    expect((await structureFromSmiles("[NH]")).atoms[0].radical).toBe("triplet");
     // (more than two short, none: a MOL file's RAD says no more; and an atom whose H's are all written, or a cation's, is none)
     expect((await structureFromSmiles("[C]")).atoms[0].radical).toBeUndefined();
     expect((await structureFromSmiles("[CH4:0]")).atoms[0]).not.toHaveProperty("map");
@@ -112,6 +114,78 @@ describe("a structure from its SMILES, read by Meno itself", () => {
     expect((await structureFromSmiles("[SH4]")).atoms[0]).toMatchObject({ el: "S", valence: 4 });
     expect((await structureFromSmiles("[SH4]")).atoms[0].radical).toBeUndefined();
   });
+
+  it("reads a carbene as the singlet it is where an N, an O, an S or a halogen stands beside it, and says it is not given where nothing does", async () => {
+    const { structureFromSmiles, smilesSaid, withoutStereoOpen } = await import("./fromSmiles");
+    const { blockOf } = await import("./make3d");
+    const { speciesOf } = await import("../../../../lib/io/writers");
+    const { undrawnHydrogens } = await import("./drawing");
+    // (its multiplicity as a calculation is given it: of its atoms, hydrogens and all)
+    const multiplicity = (m: Model) => {
+      const hydrogens = [...undrawnHydrogens(m).values()].reduce((n, h) => n + h, 0);
+      const atoms = [...m.atoms.map((a) => ({ ...a, z: 0 })), ...Array.from({ length: hydrogens }, () => ({ el: "H", x: 0, y: 0, z: 0 }))];
+      return speciesOf({ atoms, bonds: [] })!.multiplicity;
+    };
+    const read = async (smiles: string) => {
+      const drawn = await structureFromSmiles(smiles);
+      const m = withoutStereoOpen(drawn) as Model;
+      return { radicals: m.atoms.flatMap((a) => (a.radical ? [a.radical] : [])), multiplicity: multiplicity(m), rad: /RAD=(\d)/.exec(blockOf(m).molblock)?.[1], said: smilesSaid(drawn) };
+    };
+    // N-heterocyclic carbenes, unsaturated and saturated, a thiazolylidene; methoxymethylcarbene; CO, CS and an isocyanide written with a double bond; dichlorocarbene; silylene
+    for (const smiles of ["CN1C=CN(C)[C]1", "CN1CCN(C)[C]1", "CN1C=CS[C]1", "CO[C]C", "[C]=O", "[C]=S", "CN=[C]", "Cl[C]Cl", "[SiH2]"])
+      expect(await read(smiles), smiles).toEqual({ radicals: ["singlet"], multiplicity: 1, rad: "1", said: "" });
+    // methylene, a dialkyl- and a diarylcarbene, one beside an ammonium's N, which has no lone pair: not given, said so, and never made a triplet
+    for (const [smiles, where] of [
+      ["[CH2]", "1st atom, [CH2]"],
+      ["CC[C]CC", "3rd atom, [C]"],
+      ["c1ccccc1[C]c1ccccc1", "7th atom, [C]"],
+      ["C[N+](C)(C)[CH]", "5th atom, [CH]"],
+    ])
+      expect(await read(smiles), smiles).toEqual({
+        radicals: [],
+        multiplicity: 1,
+        rad: undefined,
+        said: `Its ${where}, is a carbene, and whether a singlet or a triplet is not given: a calculation takes a singlet unless given its multiplicity.`,
+      });
+    // a carbene on a metal, its line plain or lent: its pair the metal's, no electron unpaired, no hydrogen
+    for (const smiles of ["CN1C=CN(C)[C]1[Ag]Cl", "CN1C=CN(C)[C]1->[Ag]Cl"]) expect(await read(smiles), smiles).toEqual({ radicals: [], multiplicity: 1, rad: undefined, said: "" });
+    // the oxygen atom, the triplet it is
+    expect(await read("[O]")).toEqual({ radicals: ["triplet"], multiplicity: 3, rad: "3", said: "" });
+  });
+
+  it("gives a carbon that lends its pair to a metal no unpaired electron and no hydrogen more, typed or pasted, cleaned up, and written and read again", async () => {
+    const { structureFromSmiles, withoutStereoOpen } = await import("./fromSmiles");
+    const { blockOf } = await import("./make3d");
+    const { laidOut: cleaned } = await import("./cleanUp");
+    const { drawnSmiles } = await import("./drawnSmiles");
+    const { undrawnHydrogens } = await import("./drawing");
+    // (its atoms, hydrogens and all, and the electrons said unpaired of any)
+    const of = (m: Model) => {
+      const counts: Record<string, number> = { H: [...undrawnHydrogens(m).values()].reduce((n, h) => n + h, 0) };
+      for (const { el } of m.atoms) counts[el] = (counts[el] ?? 0) + 1;
+      return { counts, radicals: m.atoms.flatMap((a) => (a.radical ? [a.radical] : [])), rad: /RAD=/.test(blockOf(m).molblock) };
+    };
+    const plain = async (smiles: string, after?: "ignore") => withoutStereoOpen(await structureFromSmiles(smiles, undefined, after)) as Model;
+    for (const [smiles, counts] of [
+      // the silver chloride of a dimesityl and the gold chloride of a bis(diisopropylphenyl) imidazolylidene
+      ["Cc1cc(C)cc(C)c1N1C=CN(c2c(C)cc(C)cc2C)[C]1->[Ag]Cl", { C: 21, H: 24, Ag: 1, Cl: 1, N: 2 }],
+      ["CC(C)c1cccc(C(C)C)c1N1C=CN(c2c(C(C)C)cccc2C(C)C)[C]1->[Au]Cl", { C: 27, H: 36, Au: 1, Cl: 1, N: 2 }],
+      ["[CH2]->[Fe]", { C: 1, H: 2, Fe: 1 }],
+      ["[C-](#[O+])->[Fe]", { C: 1, H: 0, O: 1, Fe: 1 }],
+      ["C[N+]#[C-]->[Au]Cl", { C: 2, H: 3, N: 1, Au: 1, Cl: 1 }],
+    ] as const) {
+      const known = { counts, radicals: [], rad: false };
+      const typed = await plain(smiles);
+      expect(of(typed), smiles).toEqual(known);
+      expect(of(await plain(`${smiles} a name`, "ignore")), `${smiles}, pasted`).toEqual(known);
+      const after = await cleaned(typed, WILEY);
+      expect(of(after), `${smiles}, cleaned up`).toEqual(known);
+      const written = drawnSmiles(after);
+      const again = await plain(written);
+      expect(of(again), `${written}, read again`).toEqual(known);
+      expect(drawnSmiles(again)).toBe(written);
+    }
+  }, 60_000);
 
   it("keeps a configuration only an isotope makes, and draws it: each hand its own", { timeout: 120000 }, async () => {
     const { structureFromSmiles, withoutStereoOpen } = await import("./fromSmiles");

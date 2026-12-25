@@ -37,7 +37,7 @@ export function ordersSaid(r: ToSay, name: Name, called: string, out: Round["out
     ...(shared.length ? [`${sharedSaid(shared, name)}.`] : []),
     ...pairsSaid(r.radicals ?? [], name),
     ...unclearSaid(r.unclear ?? [], name, called),
-    ...elsewhere.map(({ x, its }) => (its.length ? `${sharedSaid(its, name)}, ${x.against ? "but the bond lengths speak for" : "and could as well be on"} ${listed(x.or.map(name), "or")}: ${ALIKE}` : x.has === "triplet" && r.radicals && !x.on.some((i) => r.radicals![i]) ? pairElsewhereSaid(x, name) : elsewhereSaid(x, name))),
+    ...elsewhere.map(({ x, its }) => (its.length ? `${sharedSaid(its, name)}, ${x.against ? "but the bond lengths speak for" : "and could as well be on"} ${listed(x.or.map(name), "or")}: ${ALIKE}` : x.has === "triplet" && r.radicals && !x.on.some((i) => r.radicals![i]) ? pairElsewhereSaid(x, name) : elsewhereSaid(x, name, x.on.every((i) => r.radicals?.[i] === "singlet")))),
     ...(r.arranged?.length ? [`how the ligands stand round ${listed(r.arranged.map(name))} is not compared with the SMILES.`] : []),
     ...(r.isotopes ? ["the isotopes of the SMILES are left out."] : []),
   ];
@@ -133,8 +133,10 @@ function pairElsewhereSaid({ on, or }: Elsewhere, name: Name): string {
 }
 
 /** Charges, or unpaired electrons, that groups alike could as well have; or whose place metals have decided, between groups that are both at one, or where the lengths speak for another. */
-function elsewhereSaid({ has, on, or, metals, against }: Elsewhere, name: Name): string {
+function elsewhereSaid({ has, on, or, metals, against }: Elsewhere, name: Name, paired = false): string {
   const one = on.length === 1;
+  // (a carbene's two that are its pair, an N-heterocyclic carbene's: one electron pair, none unpaired)
+  if (has === "triplet" && paired && !metals) return `the electron ${one ? "pair" : "pairs"} on ${listed(on.map(name))} could as well be on ${listed(or.map(name), "or")}: ${ALIKE}`;
   const [what, its] = typeof has === "number" ? [Math.abs(has) > 1 ? `${chargeOf(has)} ` : has > 0 ? "plus " : "minus ", "charge"] : [has === "doublet" ? "unpaired " : "two unpaired ", one && has === "doublet" ? "electron" : "electrons"];
   const these = `the ${what}${its}${its === "charge" && !one ? "s" : ""}`;
   const [here, there] = [listed(on.map(name)), listed(or.map(name), "or")];

@@ -40,7 +40,7 @@ import { molecules3dOf, numbers3d, pageMaps, pageSchemes, sameMap, schemeOfMap, 
 import { freshJoined, joinedStructures, joinsSettled, separatedStructures } from "./utils/joinedParts";
 import { besideOn, renumbered, type NamedBeside } from "./utils/renumbered";
 import type { Numbers } from "../../../utils/renumbered";
-import { etaHeld } from "./chem/eta";
+import { alkenesKept, etaHeld, valencesKept } from "./chem/eta";
 import { wedgesHeld } from "./chem/drawing";
 import { bondWordsHeld } from "./chem/bondWord";
 import { heldBesideKept, heldMoved, heldSaying, heldWaysKept, inLineSettled, openWhereInLine, saySame } from "./chem/heldGroup";
@@ -1013,6 +1013,15 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
     // (stated lower than the bonds drawn, it left no H: nor does it now)
     atoms[i] = { ...a, valence: Math.max(Math.floor(bonded), a.valence - lost) };
   }
+  // (last, its valence none of those just lowered: an atom that would gain an H by its line to the metal going, a pyrrolyl's N or a
+  //  phosphole's P, states the valence it has: chem/eta)
+  if (change.eta?.length) {
+    const kept = valencesKept(doc.model, doc.model.bonds.filter((b) => !unbonded.has(b.id)), change.eta);
+    if (kept.size) for (const [i, a] of atoms.entries()) if (kept.has(a.id)) atoms[i] = { ...a, valence: kept.get(a.id)! };
+  }
+  // (nor does a C=C on a metal by two plain lines become an alkene, or an alkyne's complex, by where its groups are put: chem/eta)
+  const alkenes = alkenesKept(doc.model, { atoms, bonds });
+  if (alkenes.size) for (const [i, a] of atoms.entries()) if (alkenes.has(a.id)) atoms[i] = { ...a, valence: alkenes.get(a.id)! };
   // (a mark of what was hard to read that stood: it stands on its part laid out anew, whatever wedge is drawn there now - the structure is
   //  the one that was read. Clean-up's own marks, each of the drawing as it was laid out, are put above)
   if ([...doc.model.atoms, ...doc.model.bonds].some((x) => x.unsure)) {

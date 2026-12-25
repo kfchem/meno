@@ -575,7 +575,13 @@ Where the drawing does not say, the step says so and does not guess:
   otherwise the structure is kept and the step's line counts it: *2 not checked
   for radicals (Fe, Co)*. Where all its electrons are an odd number (CuCl2,
   FeCl3, VCl4) one at least is unpaired, and it is kept with that said: *1 kept
-  with an odd number of electrons (Cu)*. A structure with an R, or with a label
+  with an odd number of electrons (Cu)*. One with a ring on a metal whose N
+  may have its hydrogen or not (EDITOR-2D.md, *A ring, a chain or an alkene
+  bound to a metal face-on*) is kept as it is counted, with that said: *1 with
+  hydrogens the drawing leaves open (N)*; and so is one with a C=C and two
+  plain lines to a metal, which may have been meant for an alkene: *1 with a
+  C=C on a metal read as an alkyne complex (an alkene: one line to the middle
+  of the C=C, or dashed lines)*. A structure with an R, or with a label
   Meno does not know, is kept and counted as not checked. Zinc, cadmium and mercury are counted as a
   main-group metal is, and an atom bonded to a metal that donors coordinate is
   judged only by the dots drawn on it.
@@ -4460,7 +4466,11 @@ molecules in 3D does: *Open as a table* on its menu (workflow
   it joins written apart after a dot; each wedged centre's
   `@` or `@@` and each double bond's `/` and `\` as Meno reads them of
   the drawing - lib/layout `readStereo`, as a structure's identity does -
-  and none where the drawing leaves one open. A centre with a lone pair,
+  and none where the drawing leaves one open; a ring bound to a metal
+  face-on whose groups make its two faces unlike, drawn with its front
+  edge (docs/LAYOUT-2D.md, section 7, *Which face the metal is on*), bound
+  atom by atom with every ring of its structure bound so, each of its atoms
+  marked `@` or `@@` by the face the metal is on. A centre with a lone pair,
   an aziridine's N or a cage's, is written after another atom and its
   rings are closed elsewhere, whichever atom was drawn first: readers
   differ on the rest, docs/FILE-IO.md, *What is unclear today*). What
@@ -4468,7 +4478,8 @@ molecules in 3D does: *Open as a table* on its menu (workflow
   write - an axis, an odd cumulene's cis or trans, a metal's donors across
   from each other where they tell isomers apart, centres drawn in an AND
   or OR group (a SMILES would state one configuration of them), wedges
-  that do not read, and a centre or double bond the text cannot state
+  that do not read, the face of such a ring drawn with a charge or a double
+  bond out of it, and a centre or double bond the text cannot state
   without stating another one wrong (lib/chem/smiles `smilesWritten`, which
   reads its own text back), or so that readers take it alike - one N of a
   diaziridine whose two are both given: every bond of its ring is on one

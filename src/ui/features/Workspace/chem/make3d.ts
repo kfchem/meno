@@ -39,6 +39,8 @@ import { laidOut, runsAsCame, structuresIn } from "./cleanUp";
 import { runsIn3dOf } from "../../../../lib/chem/cip/in3d";
 import { tiedAtoms } from "../../../../lib/chem/tiedAtoms";
 import { givenOf, type Given } from "./givenConfiguration";
+import { boundToMiddles, facesInSpace } from "./facesDrawn";
+import type { FaceHand } from "../../../../lib/chem/perception/faceHands";
 import { arrangementsMarked } from "./arrangementsMarked";
 import { isQuadruple } from "../../../../lib/chem/perception/graph";
 import { readsQuadruple } from "../../../../lib/chem/quadrupleSgroup";
@@ -227,9 +229,11 @@ export function structuresMade(model: Model, atoms: Iterable<number>): Model[] {
 export function blockOf(part: Model): Block {
   // (a ring or chain bound to a metal through all its atoms, as one multi-centre bond: etaBound. A bare atom - Na+, a
   //  lone metal - as Meno counts it, with no hydrogens, which a reader would add to a lone Na: its valence written,
-  //  none, where the drawing sets none of its own)
+  //  none, where the drawing sets none of its own. A water or a methane beside one, as a text of several parts gives
+  //  them, keeps its own)
   const bare = !standsForMolecule(part);
-  const asked = etaBound(bare ? { ...part, atoms: part.atoms.map((a) => ({ ...a, valence: a.valence ?? 0 })) } : part);
+  const hs = undrawnHydrogens(part);
+  const asked = etaBound(bare ? { ...part, atoms: part.atoms.map((a) => (hs.get(a.id) ? a : { ...a, valence: a.valence ?? 0 })) } : part);
   const index = molIndex(asked);
   // (a centre the drawing shows by depth alone - a cage in perspective, no wedge - given the wedge that says it, as a file is:
   //  chem/drawing `forFlatReaders`. It adds an H where the engine drew one, after every atom and bond of the part and its
@@ -1252,18 +1256,32 @@ export function likeOf(block: Block, before: Pick<Molecule3D, "atoms" | "drawnFr
  * every atom is protonated, and a skeleton does not (lib/chem/skeleton).
  */
 export async function formulaOf(chem: ChemClient, m: Molecule3D, frame: number, style?: DrawingStyle): Promise<{ model: Model; link: (number | null)[]; ordersUnknown: boolean }> {
-  const { drawn, ordersUnknown, configuration } = await drawnOf(chem, m, frame);
+  const { drawn: answer, ordersUnknown, configuration } = await drawnOf(chem, m, frame);
   // (its heavy atoms came back in their order, and among them the hydrogens a drawing keeps as atoms)
-  const at = tiedAtoms({ atoms: m.atoms, bonds: bondsAt(m, frame) }, drawn);
-  const link = at.map((i) => (i == null ? null : drawn.atoms[i].id));
+  const at = tiedAtoms({ atoms: m.atoms, bonds: bondsAt(m, frame) }, answer);
+  const link = at.map((i) => (i == null ? null : answer.atoms[i].id));
+  // (its bonds from a metal to the middle of a ring, which the plugin's block does not carry: drawn as the drawing it was made from has them)
+  const drawn = boundToMiddles(answer, (m.centres ?? []).map((c) => ({ metal: link[c.metal] ?? -1, atoms: c.atoms.map((a) => link[a] ?? -1) })));
   // (its allenes' axes and odd cumulenes' cis or trans, which the plugin's block cannot carry, read from its places - and given to the
   //  layout as a SMILES's own reading gives them: else every such run would be drawn open, the molecule's own configuration lost)
   // (and the configuration the plugin read of it in 3D, where it sends it - not its drawing's wedges)
-  const given = givenOf(runsGivenIn3d(m, frame, drawn, at), configuration);
+  const given = givenOf(runsGivenIn3d(m, frame, drawn, at), configuration, [], facesGivenIn3d(m, frame, drawn, link));
   // (its coordinates nobody's drawing: laid out as new - or, where it cannot be, kept as it came, its square-planar centres marked as a layout
   //  would mark them, and a run it shows other than the places give marked unsaid)
   const model = await laidOut(drawn, style, given, undefined, true).catch(() => arrangementsMarked(runsAsCame(drawn, given)));
   return { model, link, ordersUnknown };
+}
+
+/** Which face of each ring bound face-on with unlike groups its metal is on in 3D (chem/facesDrawn), by the drawing's atoms' places in it. */
+function facesGivenIn3d(m: Molecule3D, frame: number, drawn: Model, link: readonly (number | null)[]): FaceHand[] {
+  const place = new Map(drawn.atoms.map((a, i) => [a.id, i]));
+  const xyz = placesOf(m, frame);
+  const from = new Map(link.flatMap((id, i) => (id == null ? [] : [[id, i] as const])));
+  const at = (id: number) => {
+    const i = from.get(id);
+    return i == null ? null : { x: xyz[3 * i], y: xyz[3 * i + 1], z: xyz[3 * i + 2] };
+  };
+  return facesInSpace(drawn, at).map((f) => ({ ...f, metal: place.get(f.metal)!, ring: f.ring.map((id) => place.get(id)!) }));
 }
 
 /**

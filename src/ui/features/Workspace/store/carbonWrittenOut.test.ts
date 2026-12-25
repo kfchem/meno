@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { createWorkspaceDocument } from "../document";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
+import { undrawnHydrogens } from "../chem/drawing";
 import { drawingLayout } from "../fileActions";
 import { MENO } from "../../../../lib/chem/style";
 import { keptLabel } from "../../../../lib/chem/smartLabel";
@@ -37,11 +38,22 @@ function typing(smiles: string) {
     return s().model.atoms.find((a) => a.id === id)!;
   };
   const labels = () => drawingLayout(s().model as Model, { aromaticEnabled: false, aromaticRings: {} }, MENO).layout.texts.map((t) => t.text);
-  return { s, type, begun, labels };
+  return { doc, s, type, begun, labels };
 }
 
 describe("a carbon typed with its hydrogens", () => {
   beforeEach(() => useNotices.setState({ notices: [] }));
+
+  it("CH typed on a C=C with two plain lines to a metal says that it is an alkene: both carbons have their hydrogen, in one step", () => {
+    const t = typing("[Pt]1C(C)=C1C");
+    const hs = () => [1, 3].map((i) => undrawnHydrogens(t.s().model).get(t.s().model.atoms[i].id));
+    expect(hs()).toEqual([0, 0]);
+    t.type(1, "CH");
+    expect(hs()).toEqual([1, 1]);
+    expect(useNotices.getState().notices).toEqual([]);
+    t.doc.undo();
+    expect(hs()).toEqual([0, 0]);
+  });
 
   it("is written out, the compound as it was: CH2 inside a chain, CH3 at its end, CH2 in a ring, CH on a double bond", () => {
     for (const [smiles, index, typed, drawn] of [

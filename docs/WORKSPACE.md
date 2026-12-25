@@ -847,9 +847,14 @@ Taken on 2026-10-13:
   star at the ring's centre, ENDPTS its atoms, ATTACH=ALL - however it is
   drawn: a haptic bond; a label on the metal that names a ligand bound so
   in a complex (Cp, allyl - and CO, NH3 and the rest of the ligands named
-  only in a complex, as those ligands); or a ring with a bond from the metal
-  to each of its atoms (ferrocene by hand). The plugin holds each of its
-  atoms at the covalent length plus 0.15 Å from the metal, counts a ring of
+  only in a complex, as those ligands); or a ring, a chain or an alkene with
+  a bond from the metal to each of its atoms (ferrocene by hand;
+  lib/chem/perception/faceOn), its double bonds given it where it is drawn
+  with single bonds alone. Each of its
+  atoms is held at the covalent length plus 0.15 Å from the metal - plus
+  0.5 Å from a metal of the p block, Tl, In, Sn or Pb, which binds a ring in
+  its low oxidation state, further out - a main-group metal's ring as a
+  transition metal's (magnesocene's Mg-C 2.29 Å). The plugin counts a ring of
   five or a chain of three drawn neutral as the cyclopentadienide or allyl
   anion it is bound as (not a CH2, nor radical carbons), and gives no
   energies; the star is no atom of the molecule in 3D. Two rings of one
@@ -3380,9 +3385,11 @@ that draws a molecule in 3D as a formula). Pure logic in
   - *Unpaired electrons.* A radical's is written by a hydrogen fewer than
     the atom has room for: the O of `CC1(C)CCCC(C)(C)N1[O]`, TEMPO. The atom
     is given it, as one drawn from the SMILES is (`radicalWritten`), and so
-    no hydrogen is added there. A carbene's or a nitrene's two are taken as
-    a triplet, and the card says that the SMILES does not say whether they
-    are paired. An unpaired electron the SMILES does not write is taken
+    no hydrogen is added there. A carbene's two are a pair, a singlet, where
+    an atom beside the carbon has a lone pair to give it, as an
+    N-heterocyclic carbene's are and as they are drawn (`pairedAsDrawn`);
+    any other's, and a nitrene's, are taken as a triplet, and the card says
+    that the SMILES does not say whether they are paired. An unpaired electron the SMILES does not write is taken
     away, as a charge is. On an atom bonded to a metal, a carbene's two are
     the pair it lends, and one is shared with the metal, the nearest where
     it holds several, in a single bond, as the card says
