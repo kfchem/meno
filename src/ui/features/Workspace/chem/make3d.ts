@@ -43,10 +43,9 @@ import { boundToMiddles, facesInSpace } from "./facesDrawn";
 import type { FaceHand } from "../../../../lib/chem/perception/faceHands";
 import { arrangementsMarked } from "./arrangementsMarked";
 import { unplacedLaidOut } from "./fromSmiles";
-import { centresStatingNothingDropped } from "../utils/smilesDrawn";
-import { drawingFrom3d, netCharge, type DrawingFrom3d, type NetCharge, type Unsaid } from "../../../../lib/chem/drawingFrom3d";
+import { formulaReadOff, MOST_DRAWN } from "./formulaReadOff";
+import { netCharge, type DrawingFrom3d, type NetCharge, type Unsaid } from "../../../../lib/chem/drawingFrom3d";
 import { metal } from "../../../../lib/chem/perception/elements";
-import type { LayoutInput } from "../../../../lib/layout/perceive";
 import { isQuadruple } from "../../../../lib/chem/perception/graph";
 import { readsQuadruple } from "../../../../lib/chem/quadrupleSgroup";
 import { forFlatReaders, undrawnHydrogens } from "./drawing";
@@ -1259,14 +1258,16 @@ export type Formula = { model: Model; link: (number | null)[]; ordersUnknown: bo
  * it goes into, where one is given. What the drawing does not say of the molecule is said beside it (`unsaid`), and where its orders
  * are read but not for certain (`doubtful`). Where Meno does not tell
  * its bonds' orders from its shape, or cannot lay it out keeping its configuration, the plugin that draws one is asked - only where it is
- * at hand (`plugin`: none, else); with none, its bonds are drawn single and said to be unknown, or it fails, saying why. A skeleton - its
+ * at hand (`plugin`: none, else); with none, its bonds are drawn single and said to be unknown, or it fails, saying why. One of more
+ * atoms than are read in about half a second (`MOST_DRAWN`) is not drawn, and says so. A skeleton - its
  * hydrogens not there - is not drawn: a formula says how every atom is protonated, and a skeleton does not (lib/chem/skeleton).
  * Which of the formula's atoms each of the molecule's is, the reading itself says; of the plugin's answer it is read from both
  * (lib/chem/tiedAtoms).
  */
 export async function formulaOf(plugin: () => Promise<ChemClient | null>, m: Molecule3D, frame: number, style?: DrawingStyle): Promise<Formula> {
+  if (m.atoms.length > MOST_DRAWN) throw new Error(`It has ${m.atoms.length.toLocaleString("en")} atoms, and a formula is drawn of a molecule of ${MOST_DRAWN} at the most.`);
   if (isSkeleton(m)) throw new Error(skeletonWhy());
-  const read = drawingFrom3d(m.atoms, bondsAt(m, frame), placesOf(m, frame), m.wholeWithoutH, m.biopolymer ? undefined : m.calc);
+  const { read, model, input } = await formulaReadOff(m.atoms, bondsAt(m, frame), placesOf(m, frame), m.wholeWithoutH, m.biopolymer ? undefined : m.calc);
   const asked = async () => {
     const chem = await plugin().catch(() => null);
     return chem && pluginFormula(chem, m, frame, style).catch((e: unknown) => void console.warn("the plugin did not draw the molecule in 3D either", e));
@@ -1275,7 +1276,6 @@ export async function formulaOf(plugin: () => Promise<ChemClient | null>, m: Mol
     const drawn = await asked();
     if (drawn && !drawn.ordersUnknown) return drawn;
   }
-  const { model, input } = unplacedOf(read);
   let failed: unknown;
   try {
     const laid = await unplacedLaidOut({ model, input }, style);
@@ -1292,19 +1292,6 @@ export async function formulaOf(plugin: () => Promise<ChemClient | null>, m: Mol
   const drawn = read.ordersUnknown ? null : await asked();
   if (drawn) return drawn;
   throw failed;
-}
-
-/**
- * What `drawingFrom3d` read as the page holds a drawing nobody has laid out (utils/smilesDrawn `smilesUnplaced`, a SMILES's): its atoms on
- * one point, the engine's input beside it, each configuration that states nothing left out.
- */
-export function unplacedOf(read: DrawingFrom3d): { model: Model; input: LayoutInput } {
-  const atoms = read.atoms.map((a, i) => ({
-    id: i + 1, el: a.el, x: 0, y: 0, r: 0.9,
-    ...(a.charge ? { charge: a.charge } : {}), ...(a.isotope ? { isotope: a.isotope } : {}), ...(a.radical ? { radical: a.radical } : {}), ...(a.valence != null ? { valence: a.valence } : {}),
-  })) as Model["atoms"];
-  const bonds = read.bonds.map((b, k) => ({ id: 1000 + k, a: b.a + 1, b: b.b + 1, order: b.order, ...(b.quadruple ? { quadruple: true } : {}), ...(b.coordination ? { coordination: true } : {}) })) as Model["bonds"];
-  return { model: { atoms, bonds }, input: centresStatingNothingDropped(read.input as LayoutInput, atoms) };
 }
 
 /** The most atoms a sentence names; more are counted. */
@@ -1339,7 +1326,7 @@ export function unreadWords(m: Pick<Molecule3D, "atoms" | "biopolymer">, { centr
 }
 
 /** What a drawing of a molecule in 3D does not say of it, a sentence each. */
-export function unsaidWords({ axes, metals, hands, faces, ions, charge, ran }: Unsaid): string[] {
+export function unsaidWords({ axes, metals, hands, faces, ions, charge, oxygen, ran }: Unsaid): string[] {
   const named = (els: readonly string[]) => [...new Set(els)].join(" and ");
   return [
     ...(charge ? [chargeWords(charge)] : []),
@@ -1348,6 +1335,7 @@ export function unsaidWords({ axes, metals, hands, faces, ions, charge, ran }: U
     ...(hands.length ? [`The formula does not say which way the ligands turn round ${named(hands)}.`] : []),
     ...(faces.length ? [`The formula does not say on which face of its ring or chain ${named(faces)} is.`] : []),
     ...(ions.length ? [`The file gives no charge for ${named(ions)}, and the formula shows none.`] : []),
+    ...(oxygen ? ["O2 has two unpaired electrons, which O=O does not say."] : []),
     ...(ran ? [`The formula does not have the ${[["charge", ran.charge], ["multiplicity", ran.multiplicity]].flatMap(([n, v]) => (v == null ? [] : [`${n} ${v}`])).join(" and ")} the molecule was calculated with.`] : []),
   ];
 }

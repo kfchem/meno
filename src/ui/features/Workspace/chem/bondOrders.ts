@@ -29,7 +29,7 @@ import { COORDINATION_BOND } from "../../../../lib/chem/molecule";
 import { ordersFromGeometry } from "../../../../lib/chem/ordersFromGeometry";
 import { isQuadruple } from "../../../../lib/chem/perception/graph";
 import { metal } from "../../../../lib/chem/perception/elements";
-import { ordersFromSmiles as ordersOfSmiles, SmilesNotIts } from "../../../../lib/chem/ordersFromSmiles";
+import { NO_BOND, ordersFromSmiles as ordersOfSmiles, SmilesNotIts } from "../../../../lib/chem/ordersFromSmiles";
 import { endedOnce, SmilesNotRead } from "../../../../lib/chem/smilesWhy";
 import { lacksHydrogens } from "../../../../lib/chem/skeleton";
 import { componentsNamed } from "../../../../lib/net/components";
@@ -62,7 +62,7 @@ function ordersRead(m: Molecule3D, atoms: number[]): (Found & { charge?: Offer["
   if (read.unsaid.ran || read.unsaid.ions.length) return null;
   const key = (p: number, q: number) => (p < q ? `${p} ${q}` : `${q} ${p}`);
   const orders = new Map(read.bonds.map((b) => [key(read.atoms[b.a].from, read.atoms[b.b].from), b.coordination ? COORDINATION_BOND : b.order]));
-  const given = bonds.map((b) => orders.get(key(b.a1, b.a2)) ?? b.order);
+  const given = bonds.map((b, k) => (read.unbonded.includes(k) ? NO_BOND : (orders.get(key(b.a1, b.a2)) ?? b.order)));
   // (a metal's coordination bond from the atom that lends the pair, as everywhere)
   const first = bonds.map((b, k) => (given[k] === COORDINATION_BOND && metal.has(part[b.a1].el) && !metal.has(part[b.a2].el) ? b.a2 : b.a1));
   return { atoms, own: true, give: (cur) => withPartOrders(cur, atoms, given, charges, first), ...(read.unsaid.charge ? { charge: read.unsaid.charge } : {}) };

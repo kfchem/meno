@@ -23,4 +23,19 @@ describe("a molecule in 3D drawn as a formula", () => {
     // (Meno reads it itself: no plugin is asked)
     expect(plugin).not.toHaveBeenCalled();
   });
+
+  it("of more atoms than are read in half a second is refused in words, hydrogens or none, and nothing read or asked", async () => {
+    const { formulaOf } = await import("./make3d");
+    const plugin = vi.fn(async () => null);
+    const waters = (n: number, hs: boolean) => ({
+      id: 1,
+      at: { x: 0, y: 0 },
+      atoms: Array.from({ length: n }, (_, k) => [{ el: "O", x: 4 * k, y: 0, z: 0 }, ...(hs ? [{ el: "H", x: 4 * k + 0.76, y: 0.59, z: 0 }, { el: "H", x: 4 * k - 0.76, y: 0.59, z: 0 }] : [])]).flat(),
+      bonds: hs ? Array.from({ length: n }, (_, k) => [{ a1: 3 * k, a2: 3 * k + 1, order: 1 }, { a1: 3 * k, a2: 3 * k + 2, order: 1 }]).flat() : [],
+    });
+    await expect(formulaOf(plugin, waters(400, true), 0)).rejects.toThrow("It has 1,200 atoms, and a formula is drawn of a molecule of 750 at the most.");
+    // (not told to add its hydrogens first, which would not help)
+    await expect(formulaOf(plugin, waters(751, false), 0)).rejects.toThrow("It has 751 atoms, and a formula is drawn of a molecule of 750 at the most.");
+    expect(plugin).not.toHaveBeenCalled();
+  });
 });

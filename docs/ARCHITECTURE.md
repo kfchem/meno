@@ -960,7 +960,9 @@ What is left before the editor counts as finished, and in what order, is in
   open - which of its open places decide, told by the symmetry of the whole -
   is worked out once it is there, in a worker of its own
   (`chem/decidingWorker.ts`, asked through `chem/decidingOff.ts`) within 3 s, and
-  said then (`utils/opensSaid.ts`). Every such worker goes by one rule: *Work off
+  said then (`utils/opensSaid.ts`). A molecule in 3D of more than 150 atoms is
+  read as a formula in a worker too (`chem/formulaReadWorker.ts`, asked through
+  `chem/formulaReadOff.ts`). Every such worker goes by one rule: *Work off
   the drawing thread*, below.
 - **Frame loop**: the canvas runs `frameloop="demand"` at a fixed `CANVAS_DPR`
   (2x). React commits (store changes) request a frame automatically; anything

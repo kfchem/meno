@@ -357,12 +357,14 @@ describe("a molecule in 3D drawn as a formula", () => {
     wholeWithoutH: true as const,
   });
 
-  /** A perchlorate's five atoms and four single bonds, whose orders and charges its shape does not settle. */
-  const unsettled = {
+  /** An atom with four oxygens round it, each `d` along the three axes, by single bonds and with no charge. */
+  const oxides = (el: string, d: number) => ({
     ...chain(1),
-    atoms: [{ el: "Cl", x: 0, y: 0, z: 0 }, ...[[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]].map(([x, y, z]) => ({ el: "O", x: 0.83 * x, y: 0.83 * y, z: 0.83 * z }))],
+    atoms: [{ el, x: 0, y: 0, z: 0 }, ...[[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]].map(([x, y, z]) => ({ el: "O", x: d * x, y: d * y, z: d * z }))],
     bonds: [1, 2, 3, 4].map((a2) => ({ a1: 0, a2, order: 1 })),
-  };
+  });
+  /** A periodate's five atoms, whose orders and charges its shape does not settle. */
+  const unsettled = oxides("I", 1.03);
 
   it("is not drawn of a skeleton - its hydrogens not there - and nothing is asked", async () => {
     const asked = worker(true);
@@ -388,6 +390,13 @@ describe("a molecule in 3D drawn as a formula", () => {
     const given = { ...unsettled, atoms: unsettled.atoms.map((a, i) => (i === 4 ? { ...a, charge: -1 } : a)), bonds: unsettled.bonds.map((b, k) => (k < 3 ? { ...b, order: 2 } : b)) };
     expect((await formulaOf(async () => known.chem, given, 0)).ordersUnknown).toBe(false);
     expect(known.asked).toEqual([]);
+  });
+
+  it("asks nothing for a lone perchlorate, which is read as the ion it is", async () => {
+    const asked = worker(true);
+    const drawn = await formulaOf(async () => asked.chem, oxides("Cl", 0.83), 0);
+    expect([drawn.ordersUnknown, drawn.model.atoms.reduce((sum, a) => sum + (a.charge ?? 0), 0)]).toEqual([false, -1]);
+    expect(asked.asked).toEqual([]);
   });
 
   it("is drawn with the bonds the frame drawn has, where they go frame by frame", async () => {

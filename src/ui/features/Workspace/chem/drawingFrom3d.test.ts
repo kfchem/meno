@@ -9,7 +9,8 @@ import { readStereo } from "../../../../lib/layout/drawn";
 import type { Molecule3D } from "../store/types";
 import { smilesUnplaced } from "../utils/smilesDrawn";
 import { structureFromSmiles } from "./fromSmiles";
-import { chargeWords, doubtfulWords, formulaOf, unplacedOf, unreadWords, unsaidWords } from "./make3d";
+import { unplacedOf } from "./formulaRead";
+import { chargeWords, doubtfulWords, formulaOf, unreadWords, unsaidWords } from "./make3d";
 import { drawingOf as drawingOfModel } from "./drawing";
 import { noPlugin, seedIn3d } from "./testdata/flatSeed";
 
@@ -259,6 +260,27 @@ describe("a molecule in 3D whose file gives no bond orders", () => {
     expect(outcome(ringed([["N", 1.39, ["H", 1.01]], ["C", 1.35, ["H", 1.08]], ["C", 1.39, ["H", 1.08]], ["N", 1.37, ["H", 1.01]], ["C", 1.37]]))).toBe("unknown");
   });
 
+  it("oxygen is O=O, its two unpaired electrons said - alone and beside water - unless its calculation says its multiplicity; not a peroxide's, a superoxide's or a carbonyl's oxygens", () => {
+    const says = "O2 has two unpaired electrons, which O=O does not say.";
+    const words = (atoms: string[], pairs: [number, number][], run?: Run) => {
+      const m = placed(atoms, pairs);
+      const r = drawingFrom3d(m.atoms, m.bonds, m.atoms.flatMap((a) => [a.x, a.y, a.z]), false, run);
+      return [identity(unplacedOf(r).input).text, unsaidWords(r.unsaid)] as const;
+    };
+    const water = ["O 0 0 9", "H 0.76 0 9.59", "H -0.76 0 9.59"];
+    expect(words(["O 0 0 0", "O 1.21 0 0"], [[0, 1]])).toEqual([said("O=O"), [says]]);
+    expect(words(["O 0 0 0", "O 1.21 0 0", ...water], [[0, 1], [2, 3], [2, 4]])).toEqual([said("O=O.O"), [says]]);
+    expect(words(["O 0 0 0", "O 1.21 0 0"], [[0, 1]], { multiplicity: 1 })[1]).toEqual([]);
+    expect(words(["O 0 0 0", "O 1.21 0 0"], [[0, 1]], { charge: 0, multiplicity: 3 })[1]).toEqual(["The formula does not have the charge 0 and multiplicity 3 the molecule was calculated with."]);
+    // (nor of one that a metal holds, whose electrons are the two's)
+    const onIron = placed(["Fe -1.8 0 0", "O 0 0 0", "O 0.7 1.0 0"], [[0, 1], [1, 2]]);
+    onIron.bonds[1] = { ...onIron.bonds[1], order: 2 };
+    expect(read(onIron, true).unsaid.oxygen).toBe(false);
+    // (hydrogen peroxide, carbon dioxide, ozone)
+    for (const [atoms, pairs] of [[["O 0 0 0", "O 1.45 0 0", "H -0.25 0.93 0", "H 1.7 -0.3 0.88"], [[0, 1], [0, 2], [1, 3]]], [["O -1.16 0 0", "C 0 0 0", "O 1.16 0 0"], [[0, 1], [1, 2]]], [["O -1.09 0.67 0", "O 0 0 0", "O 1.09 0.67 0"], [[0, 1], [1, 2]]]] as [string[], [number, number][]][])
+      expect(words(atoms, pairs)[1].filter((w) => w === says)).toEqual([]);
+  });
+
   it("a molecule of no hydrogen beside one that has some is read by itself: carbon monoxide, and no dichloromethane of a dichlorocarbene", () => {
     const water = ["O 0 0 9", "H 0.76 0 9.59", "H -0.76 0 9.59"];
     const beside = (atoms: string[], pairs: [number, number][]) => placed([...atoms, ...water], [...pairs, [atoms.length, atoms.length + 1], [atoms.length, atoms.length + 2]]);
@@ -398,8 +420,8 @@ describe("a molecule in 3D whose file gives no bond orders", () => {
   });
 
   it("is left with them unknown, every bond single and no charge guessed, where its shape does not settle them", () => {
-    const perchlorate = placed(["Cl 0 0 0", "O 0.83 0.83 0.83", "O 0.83 -0.83 -0.83", "O -0.83 0.83 -0.83", "O -0.83 -0.83 0.83"], [[0, 1], [0, 2], [0, 3], [0, 4]]);
-    const r = read(perchlorate, true);
+    const periodate = placed(["I 0 0 0", "O 1.03 1.03 1.03", "O 1.03 -1.03 -1.03", "O -1.03 1.03 -1.03", "O -1.03 -1.03 1.03"], [[0, 1], [0, 2], [0, 3], [0, 4]]);
+    const r = read(periodate, true);
     expect([r.ordersUnknown, r.bonds.map((b) => b.order), r.atoms.some((a) => a.charge)]).toEqual([true, [1, 1, 1, 1], false]);
   });
 });
@@ -450,7 +472,7 @@ describe("what a drawing does not say of a molecule in 3D", () => {
     // (its four ortho places alike: turned or not, one molecule; and a fluorine holds no ring turned)
     expect(read(biaryl(["Cl", "Cl", "Cl", "Cl"]), true).unsaid.axes).toBe(0);
     expect(read(biaryl(["Cl", "F", "Cl", "F"]), true).unsaid.axes).toBe(0);
-    expect(unsaidWords({ axes: 1, metals: [], hands: [], faces: [], ions: [], charge: null, ran: null })).toEqual(["The formula does not say which way the rings are turned about one bond that holds them."]);
+    expect(unsaidWords({ axes: 1, metals: [], hands: [], faces: [], ions: [], charge: null, oxygen: false, ran: null })).toEqual(["The formula does not say which way the rings are turned about one bond that holds them."]);
   });
 
   it("two rings held turned about a ring's N, which has no double bond of its own: an N-arylmaleimide's; not an N-arylpyrrolidine's, whose N is no flat end", () => {
@@ -544,7 +566,7 @@ describe("what a drawing does not say of a molecule in 3D", () => {
     const [cis, trans] = [read(PT(["N", "N", "Cl", "Cl"])), read(PT(["N", "Cl", "N", "Cl"]))];
     expect(cis.bonds.map((b) => !!b.coordination)).toEqual([true, true, false, false]);
     expect(cis.ordersUnknown).toBe(false);
-    expect(cis.unsaid).toEqual({ axes: 0, metals: [], hands: [], faces: [], ions: [], charge: null, ran: null });
+    expect(cis.unsaid).toEqual({ axes: 0, metals: [], hands: [], faces: [], ions: [], charge: null, oxygen: false, ran: null });
     expect(identity(cis.input).text).not.toBe(identity(trans.input).text);
   });
 
@@ -706,7 +728,7 @@ describe("a ring or chain bound to a metal through all its atoms", () => {
     const { atoms, pairs } = cp();
     const m = placed(atoms, pairs);
     const r = read(m);
-    expect([r.ordersUnknown, doubles(r), r.unread, r.unsaid]).toEqual([false, 4, { centres: [], doubles: [], axes: [] }, { axes: 0, metals: [], hands: [], faces: [], ions: [], charge: null, ran: null }]);
+    expect([r.ordersUnknown, doubles(r), r.unread, r.unsaid]).toEqual([false, 4, { centres: [], doubles: [], axes: [] }, { axes: 0, metals: [], hands: [], faces: [], ions: [], charge: null, oxygen: false, ran: null }]);
     expect(r.atoms.map((a) => `${a.el}${a.hs}${a.charge ?? ""}`)).toEqual(["Fe0", ...Array.from({ length: 10 }, () => "C1")]);
     const { model, unsaid } = await formulaOf(noPlugin, { id: 1, at: { x: 0, y: 0 }, ...m } as unknown as Molecule3D, 0);
     expect([model.bonds.filter((b) => b.endpoints?.length === 5).length, model.bonds.filter((b) => [b.a, b.b].includes(1)).length, unsaid]).toEqual([2, 2, []]);
@@ -752,7 +774,193 @@ describe("a ring or chain bound to a metal through all its atoms", () => {
     expect(whole(cp({ 0: "Br", 2: "Cl" })).unsaid.faces).toEqual(["Fe"]);
     expect(whole(cp({ 0: "Cl", 1: "Cl" })).unsaid.faces).toEqual([]);
     expect(whole(cp({ 0: "Cl" })).unsaid.faces).toEqual([]);
-    expect(unsaidWords({ axes: 0, metals: [], hands: [], faces: ["Fe"], ions: [], charge: null, ran: null })).toEqual(["The formula does not say on which face of its ring or chain Fe is."]);
+    expect(unsaidWords({ axes: 0, metals: [], hands: [], faces: ["Fe"], ions: [], charge: null, oxygen: false, ran: null })).toEqual(["The formula does not say on which face of its ring or chain Fe is."]);
+  });
+});
+
+describe("a quadruple bond of two metals", () => {
+  it("is one in what the layout and the identity are given too, and none of a triple bond so said between carbons", () => {
+    const of = (el: string, on: string) => read({ ...placed([`${on} -0.8 -2.1 0`, `${el} 0 0 0`, `${el} 2.1 0 0`, `${on} 2.9 -2.1 0`], []), bonds: [{ a1: 0, a2: 1, order: 1 }, { a1: 1, a2: 2, order: 3, quadruple: true }, { a1: 2, a2: 3, order: 1 }] }, true);
+    expect(identity(of("Mo", "Cl").input).text).toBe(said("Cl[Mo]$[Mo]Cl"));
+    expect(identity(of("C", "Cl").input).text).toBe(said("ClC#CCl"));
+  });
+});
+
+describe("a metal held by two atoms of one group, as near the atom between them as a bonded one", () => {
+  // (the group's middle atom at the origin; the metal beyond the two, 2.3 A from each)
+  const methyl = ["C -1.52 0 0", "H -1.9 1.02 0", "H -1.9 -0.51 0.88", "H -1.9 -0.51 -0.88"];
+  const onMethyl: [number, number][] = [[1, 2], [1, 3], [1, 4]];
+  const acetate = ["C 0 0 0", ...methyl, "O 0.62 1.1 0", "O 0.62 -1.1 0"];
+
+  it("sodium acetate: held by its two oxygens, not bonded to the carbon", () => {
+    const r = read(placed([...acetate, "Na 2.64 0 0"], [[0, 1], ...onMethyl, [0, 5], [0, 6], [5, 7], [6, 7], [0, 7]]));
+    expect(r.unbonded).toEqual([8]);
+    expect([r.ordersUnknown, r.doubtful, r.unsaid.ions, r.unsaid.charge]).toEqual([false, [], [], null]);
+    expect(identity(unplacedOf(r).input).text).toBe(said("CC1=[O]->[Na]O1"));
+  });
+
+  it("sodium nitrate: nor to the nitrogen; its metal's charge is said to be the file's to give", () => {
+    const r = read(placed(["N 0 0 0", "O -1.22 0 0", "O 0.62 1.1 0", "O 0.62 -1.1 0", "Na 2.64 0 0"], [[0, 1], [0, 2], [0, 3], [2, 4], [3, 4], [0, 4]]), true);
+    expect([r.unbonded, r.unsaid.ions]).toEqual([[5], ["Na"]]);
+  });
+
+  it("not where the metal is on the face of the ring the two are in; nor by one oxygen alone, as the carbon has every bond it can", () => {
+    const five = Array.from({ length: 5 }, (_, k) => [1.15 * Math.cos((2 * Math.PI * k) / 5), 1.15 * Math.sin((2 * Math.PI * k) / 5)]);
+    const ring = (metal: string) => [...five.map(([x, y], k) => `${k === 1 || k === 4 ? "N" : "C"} ${x} ${y} 0`), ...[0, 2, 3].map((k) => `H ${five[k][0] * 1.94} ${five[k][1] * 1.94} 0`), metal];
+    const round: [number, number][] = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 0], [0, 5], [2, 6], [3, 7]];
+    expect(read(placed(ring("Fe 0 0 1.75"), [...round, ...[0, 1, 2, 3, 4].map((k): [number, number] => [k, 8])]), true).unbonded).toEqual([]);
+    expect(read(placed([...acetate, "Na 1.6 1.9 0"], [[0, 1], ...onMethyl, [0, 5], [0, 6], [5, 7], [0, 7]]), true).unbonded).toEqual([7]);
+  });
+
+  /** An atom with others of one kind round it, so far from it, and a metal on some of them (`on`), so far from each: a line from it to each of those, and to the atom in the middle. */
+  const heldBy = (el: string, outer: string, way: readonly number[][], far: number, metal: string, on: readonly number[], toMetal: number) => {
+    const at = way.map((v) => v.map((x) => (x * far) / Math.hypot(...v)));
+    const sum = [0, 1, 2].map((d) => on.reduce((n, k) => n + at[k][d], 0) / on.length);
+    const [mid, aside] = [Math.hypot(...sum), Math.hypot(...sum.map((x, d) => x - at[on[0]][d]))];
+    const out = (mid + Math.sqrt(toMetal ** 2 - aside ** 2)) / mid;
+    return placed([`${el} 0 0 0`, ...at.map((v) => `${outer} ${v.join(" ")}`), `${metal} ${sum.map((x) => x * out).join(" ")}`], [...at.map((_, k): [number, number] => [0, k + 1]), ...on.map((k): [number, number] => [k + 1, at.length + 1]), [0, at.length + 1]]);
+  };
+  const four = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]];
+  const six = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [-1, 0, 0], [0, -1, 0], [0, 0, -1]];
+
+  it("a salt's metal folded out of the plane of an acetate's two oxygens: held by them as in it", () => {
+    for (const [metal, far] of [["Li", 2.0], ["Na", 2.4], ["K", 2.75], ["Mg", 2.1], ["Ca", 2.45], ["La", 2.55]] as const)
+      for (const fold of [20, 40, 60]) {
+        const [m, turn] = [Math.sqrt(far ** 2 - 1.21), (fold * Math.PI) / 180];
+        const r = read(placed([...acetate, `${metal} ${0.62 + m * Math.cos(turn)} 0 ${m * Math.sin(turn)}`], [[0, 1], ...onMethyl, [0, 5], [0, 6], [5, 7], [6, 7], [0, 7]]));
+        expect([r.unbonded, r.ordersUnknown, identity(unplacedOf(r).input).text], `${metal} ${fold}`).toEqual([[8], false, said(`CC1=[O]->[${metal}]O1`)]);
+      }
+  });
+
+  it("nor bonded to the middle of a sulfate, a phosphate, a perchlorate, a tetrafluoroborate or a hexafluorophosphate, by two of its atoms or three", () => {
+    for (const metal of ["Na", "K", "Ca", "La"])
+      for (const [el, outer, way, far, sets] of [["S", "O", four, 1.49, [[0, 1], [0, 1, 2]]], ["P", "O", four, 1.55, [[0, 1], [0, 1, 2]]], ["Cl", "O", four, 1.44, [[0, 1], [0, 1, 2]]], ["B", "F", four, 1.4, [[0, 1], [0, 1, 2]]], ["P", "F", six, 1.6, [[0, 1], [0, 1, 2]]]] as const)
+        for (const on of sets) expect(read(heldBy(el, outer, way, far, metal, on, 2.45), true).unbonded, `${metal} ${el}${outer} ${on}`).toEqual([way.length + on.length]);
+  });
+
+  it("bonded to every atom of a carborane's open face, whose atoms have more bonds than four", () => {
+    // (an icosahedron with the metal at one of its twelve places: C2B9H11, its two carbons beside each other on the open face)
+    const g = (1 + Math.sqrt(5)) / 2;
+    const at = [-1, 1].flatMap((a) => [-g, g].flatMap((b) => [[0, a, b], [a, b, 0], [b, 0, a]])).map((v) => v.map((x) => x * 0.885));
+    const apart = (p: readonly number[], q: readonly number[]) => Math.hypot(...p.map((x, k) => x - q[k]));
+    const [top, ...cage] = at;
+    const face = cage.flatMap((v, i) => (apart(v, top) < 2 ? [i] : []));
+    const second = face.find((i) => i !== face[0] && apart(cage[i], cage[face[0]]) < 2)!;
+    const el = (i: number) => (i === face[0] || i === second ? "C" : "B");
+    for (const [metal, out] of [["Li", 1.2], ["Mg", 1.25], ["Y", 1.45], ["La", 1.55]] as const) {
+      const lines: [number, number][] = cage.flatMap((v, i) => [[i, i + 11] as [number, number], ...cage.flatMap((w, j) => (j > i && apart(v, w) < 2 ? [[i, j] as [number, number]] : []))]);
+      const m = placed(
+        [...cage.map((v, i) => `${el(i)} ${v.join(" ")}`), ...cage.map((v) => `H ${v.map((x) => x * 1.7).join(" ")}`), `${metal} ${top.map((x) => x * out).join(" ")}`],
+        [...lines, ...face.map((i): [number, number] => [i, 22])],
+      );
+      expect([face.length, read(m, true).unbonded], metal).toEqual([5, []]);
+    }
+  });
+
+  it("two sodiums across an alkoxide's oxygens are not bonded to each other; two that hold each other alone are left as they are", () => {
+    const pair = placed(["O 1.6 0 0", "O -1.6 0 0", "Na 0 1.6 0", "Na 0 -1.6 0", "H 2.56 0 0", "H -2.56 0 0"], [[0, 2], [0, 3], [1, 2], [1, 3], [2, 3], [0, 4], [1, 5]]);
+    expect(read(pair).unbonded).toEqual([4]);
+    expect(read(placed(["Na 0 0 0", "Na 3.08 0 0", "K 9 0 0", "Cl 11.7 0 0"], [[0, 1], [2, 3]])).unbonded).toEqual([]);
+    // (two magnesiums that are bonded, each held by a chlorine)
+    expect(read(placed(["Mg 0 0 0", "Mg 2.85 0 0", "Cl -2.2 0 0", "Cl 5.05 0 0"], [[0, 1], [0, 2], [1, 3]])).unbonded).toEqual([]);
+  });
+
+  it("every bond of a metal to a carbon is kept: an alkyl's, an aryl's, a trifluoromethyl's, a carbonyl's, a carbon dioxide's; and a sulfinate's by its sulfur to palladium", () => {
+    const alkyl = (metal: string, far: number) => placed([...methyl, `${metal} ${far - 1.52} 0 0`], [[0, 1], [0, 2], [0, 3], [0, 4]]);
+    for (const [metal, far] of [["Li", 2.0], ["Na", 2.4], ["Mg", 2.1], ["Ca", 2.5], ["La", 2.5], ["Zn", 1.95]] as const) expect(read(alkyl(metal, far)).unbonded, metal).toEqual([]);
+    const phenyl = Array.from({ length: 6 }, (_, k) => [Math.cos((k * Math.PI) / 3), Math.sin((k * Math.PI) / 3)]);
+    expect(read(placed([...phenyl.map(([x, y]) => `C ${1.39 * x} ${1.39 * y} 0`), ...phenyl.slice(1).map(([x, y]) => `H ${2.48 * x} ${2.48 * y} 0`), "Li 3.39 0 0"], [...phenyl.map((_, k): [number, number] => [k, (k + 1) % 6]), ...[1, 2, 3, 4, 5].map((k): [number, number] => [k, k + 5]), [0, 11]])).unbonded).toEqual([]);
+    expect(read(placed(["C 0 0 0", "Li -2.1 0 0", "F 0.45 1.27 0", "F 0.45 -0.64 1.1", "F 0.45 -0.64 -1.1"], [[0, 1], [0, 2], [0, 3], [0, 4]]), true).unbonded).toEqual([]);
+    expect(read(placed(["C 0 0 0", "O 1.15 0 0", "Ca -2.5 0 0"], [[0, 1], [0, 2]]), true).unbonded).toEqual([]);
+    expect(read(placed(["C 0 0 0", "O 0.62 1.1 0", "O 0.62 -1.1 0", "Mg -2.2 0 0"], [[0, 1], [0, 2], [0, 3]]), true).unbonded).toEqual([]);
+    expect(read(placed(["S 0 0 0", "O 0.5 1.35 0", "O 0.5 -0.68 1.2", "C 0.6 -0.9 -1.4", "Pd -2.25 0 0"], [[0, 1], [0, 2], [0, 3], [0, 4]]), true).unbonded).toEqual([]);
+  });
+});
+
+describe("a salt, its anion beside its cation", () => {
+  const WAYS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+  const CORNERS = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]].map((w) => w.map((x) => x / Math.sqrt(3)));
+  const round = (middle: string, outer: string, ways: number[][], d: number) => [`${middle} 0 0 0`, ...ways.map((w) => `${outer} ${w.map((x) => x * d).join(" ")}`)];
+  const ANIONS: Record<string, string[]> = { "[Cl-]": ["Cl 0 0 0"], "[Br-]": ["Br 0 0 0"], "[I-]": ["I 0 0 0"], "F[B-](F)(F)F": round("B", "F", CORNERS, 1.39), "F[P-](F)(F)(F)(F)F": round("P", "F", WAYS, 1.6), "[O-]Cl(=O)(=O)=O": round("Cl", "O", CORNERS, 1.44) };
+
+  type Solid = { atoms: (SolidAtom & { x: number; y: number; z: number })[]; bonds: SolidBond[] };
+  /** `m` as coordinates alone give it - no charge, every bond single - with `anions` along x, 4 angstroms and more off it. */
+  const salt = (m: Solid, ...anions: string[]): Solid => {
+    const atoms = m.atoms.map(({ el, x, y, z }) => ({ el, x, y, z }));
+    const bonds = m.bonds.map(({ a1, a2 }) => ({ a1, a2, order: 1 }));
+    for (const smiles of anions) {
+      const [from, x] = [atoms.length, Math.max(...atoms.map((a) => a.x)) + 5];
+      const ion = placed(ANIONS[smiles], ANIONS[smiles].slice(1).map((_, k) => [0, k + 1]));
+      atoms.push(...ion.atoms.map((a) => ({ ...a, x: a.x + x })));
+      bonds.push(...ion.bonds.map((b) => ({ a1: b.a1 + from, a2: b.a2 + from, order: 1 })));
+    }
+    return { atoms, bonds };
+  };
+  const quiet = (m: Solid) => {
+    const r = read(m);
+    return [identity(unplacedOf(r).input).text, r.ordersUnknown, r.unsaid.charge];
+  };
+
+  it.each([
+    ["methylammonium chloride", "C[NH3+]", "[Cl-]"],
+    ["triethylamine hydrobromide", "CC[NH+](CC)CC", "[Br-]"],
+    ["S-methylmethionine's iodide", "C[S+](C)CC[C@H](N)C(=O)O", "[I-]"],
+    ["guanidinium perchlorate", "NC(N)=[NH2+]", "[O-]Cl(=O)(=O)=O"],
+    ["benzenediazonium tetrafluoroborate", "c1ccccc1[N+]#N", "F[B-](F)(F)F"],
+    ["1,3-dimethylimidazolium hexafluorophosphate", "Cn1cc[n+](C)c1", "F[P-](F)(F)(F)(F)F"],
+  ])("%s", (_name, cation, anion) => {
+    const m = salt(seedIn3d(cation), anion);
+    expect(quiet(m)).toEqual([said(`${cation}.${anion}`), false, null]);
+  });
+
+  it("a hydrochloride whose carbons' hydrogens are not in the file", () => {
+    const cation = "Oc1ccc(C[NH3+])cc1";
+    expect(quiet(salt(polarOnly(seedIn3d(cation)), "[Cl-]"))).toEqual([said(`${cation}.[Cl-]`), false, null]);
+  });
+
+  it("two chlorides beside a cation of two charges; with one, the charge left is said", () => {
+    const cation = "[NH3+]CC[NH3+]";
+    expect(quiet(salt(seedIn3d(cation), "[Cl-]", "[Cl-]"))).toEqual([said(`${cation}.[Cl-].[Cl-]`), false, null]);
+    expect(read(salt(seedIn3d(cation), "[Cl-]")).unsaid.charge).toEqual({ read: 1, given: 0, radical: true });
+  });
+
+  it("a perchlorate alone in its file, with no hydrogen missing: the ion, its charge said", () => {
+    const m = placed(ANIONS["[O-]Cl(=O)(=O)=O"], [[0, 1], [0, 2], [0, 3], [0, 4]]);
+    const r = read(m, true);
+    expect([identity(unplacedOf(r).input).text, r.ordersUnknown, r.unsaid.charge]).toEqual([said("[O-]Cl(=O)(=O)=O"), false, { read: -1, given: 0, radical: true }]);
+  });
+
+  it("beside a molecule of no charge, the anion's is said", () => {
+    const r = read(salt(seedIn3d("c1ccccc1"), "[Cl-]"));
+    expect([r.ordersUnknown, r.unsaid.charge]).toEqual([false, { read: -1, given: 0, radical: true }]);
+  });
+
+  it("methylene blue: of the cation and the anion of the same atoms, the one that goes with the chloride", () => {
+    const cation = "CN(C)c1ccc2N=C3C=CC(=[N+](C)C)C=C3Sc2c1";
+    expect(quiet(salt(seedIn3d(cation), "[Cl-]"))).toEqual([said(`${cation}.[Cl-]`), false, null]);
+  });
+
+  it("a hydrogen half way to a chloride may be either's, and is said", () => {
+    const m = salt(seedIn3d("C[NH3+]"), "[Cl-]");
+    const [n, cl] = [m.atoms.findIndex((a) => a.el === "N"), m.atoms.findIndex((a) => a.el === "Cl")];
+    const h = m.atoms[m.bonds.flatMap((b) => (b.a1 === n ? [b.a2] : b.a2 === n ? [b.a1] : [])).find((i) => m.atoms[i].el === "H")!];
+    const beyond = (d: number) => Object.fromEntries((["x", "y", "z"] as const).map((k) => [k, h[k] + (d * (h[k] - m.atoms[n][k])) / Math.hypot(h.x - m.atoms[n].x, h.y - m.atoms[n].y, h.z - m.atoms[n].z)]));
+    const near = (d: number) => read({ ...m, atoms: m.atoms.map((a, i) => (i === cl ? { ...a, ...beyond(d) } : a)) });
+    expect(near(1.7).doubtful.length).toBeGreaterThan(0);
+    expect(near(2.2).doubtful).toEqual([]);
+  });
+
+  it("a carbon with three bonds beside a chloride is not guessed at", () => {
+    const r = read(salt(seedIn3d("C[C+](C)C"), "[Cl-]"));
+    expect([r.ordersUnknown, r.atoms.some((a) => a.charge)]).toEqual([true, false]);
+  });
+
+  it("ferrocene's ion beside a hexafluorophosphate: the metal's charge is said, not the file's", () => {
+    const five = [0, 1, 2, 3, 4].map((k) => [Math.cos((2 * Math.PI * k) / 5), Math.sin((2 * Math.PI * k) / 5)]);
+    const ring = (z: number) => [...five.map(([x, y]) => `C ${1.208 * x} ${1.208 * y} ${z}`), ...five.map(([x, y]) => `H ${2.288 * x} ${2.288 * y} ${z}`)];
+    const pairs = [1, 11].flatMap((s) => five.flatMap((_, k): [number, number][] => [[0, s + k], [s + k, s + ((k + 1) % 5)], [s + k, s + k + 5]]));
+    const r = read(salt(placed(["Fe 0 0 0", ...ring(1.66), ...ring(-1.66)], pairs), "F[P-](F)(F)(F)(F)F"));
+    expect([r.ordersUnknown, r.unsaid.ions, r.unsaid.charge]).toEqual([false, ["Fe"], null]);
   });
 });
 

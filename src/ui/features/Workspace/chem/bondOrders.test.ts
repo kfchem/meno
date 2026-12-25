@@ -269,6 +269,15 @@ describe("a molecule in 3D's bond orders, read by Meno where no plugin is at han
     for (const m of [acetic, nitroethene, onMetal("Cr", 6, 1.41)]) expect(drawn((await learnt(m)).molecule)).toEqual(drawn(m));
   });
 
+  it("takes the line from sodium to an acetate's carbon away as the orders are learnt: its two oxygens hold it", async () => {
+    const at = [["C", 0, 0, 0], ["C", -1.52, 0, 0], ["H", -1.9, 1.02, 0], ["H", -1.9, -0.51, 0.88], ["H", -1.9, -0.51, -0.88], ["O", 0.62, 1.1, 0], ["O", 0.62, -1.1, 0], ["Na", 2.64, 0, 0]] as [string, number, number, number][];
+    const lines = [[0, 1], [1, 2], [1, 3], [1, 4], [0, 5], [0, 6], [0, 7], [5, 7], [6, 7]];
+    const { by, molecule } = await learnt({ atoms: at.map(([el, x, y, z]) => ({ el, x, y, z })), bonds: lines.map(([a1, a2]) => ({ a1, a2, order: 1 })), at: { x: 0, y: 0 }, bondOrders: "unknown" });
+    expect(by).toBe("perceived");
+    expect(molecule.bonds.some((b) => [b.a1, b.a2].sort().join() === "0,7")).toBe(false);
+    expect(molecule.bonds.map((b) => b.order).sort((p, q) => p - q)).toEqual([1, 1, 1, 1, 1, 1, 2, 9]);
+  });
+
   it("leaves a residue taken alone from its chain as it was: the bonds to the chain are cut, and no orders are read of what is left, nor offered", async () => {
     // (an alanine of an extended chain, its hydrogens there: N has one, and C an oxygen alone)
     const its: [string, string, number, number, number][] = [["N", "N", 0, 0, 0], ["H", "H", -0.1, 1, 0], ["CA", "C", 1.196, -0.837, 0], ["HA", "H", 1.196, -1.467, 0.89], ["CB", "C", 1.196, -1.717, -1.24], ["HB1", "H", 2.096, -2.217, -1.64], ["HB2", "H", 0.296, -2.217, -1.64], ["HB3", "H", 1.196, -1.117, -2.14], ["C", "C", 2.46, 0.015, 0], ["O", "O", 2.31, 1.235, 0]];

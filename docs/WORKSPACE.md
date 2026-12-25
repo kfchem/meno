@@ -3225,9 +3225,15 @@ that draws a molecule in 3D as a formula). Pure logic in
     atom then has the hydrogens the molecule shows. Where they are not, a
     plugin that draws one is asked if it is at hand; else the bonds are
     drawn single, no charge is guessed, and Meno says the orders are
-    unknown. Each molecule of a file is read by itself: one with no
-    hydrogen beside one that has some, carbon monoxide in water, is held to
-    that it has none.
+    unknown. A molecule of oxygen is O=O, and it is said that it has two
+    unpaired electrons, which that does not say. A molecule of more than
+    750 atoms, hydrogens counted, is refused and the number said
+    (`chem/formulaReadOff` `MOST_DRAWN`): as many are read in 30 ms, or in
+    half a second where every carbon might be a stereocentre, and the time
+    grows by far more than the atoms. One of more than 150 is read in a
+    worker, while the page draws on. Each molecule of a file is read by
+    itself: one with no hydrogen beside one that has some, carbon monoxide
+    in water, is held to that it has none.
   - **Its charge.** A neutral molecule before an ion: a reading of no net
     charge is taken before any that has one - a nitro group's, an N-oxide's
     or a zwitterion's charges make none. Where only one with a net charge
@@ -3238,6 +3244,36 @@ that draws a molecule in 3D as a formula). Pure logic in
     acetate from an acetyloxyl radical. A charge the file or its
     calculation gives is used, and said where the reading has another. With
     a metal, the metal's is what is said (below).
+  - **A salt's anion** beside its cation is read as what it is
+    (`lib/chem/loneIons`): a chloride, bromide or iodide, one atom with no
+    bond; a tetrafluoroborate, a hexafluorophosphate, a perchlorate. Its
+    charge is counted as if the file gave it, so that a hydrochloride has no
+    net charge and nothing is said; where the rest does not balance it, the
+    net charge is said as above. The other molecule is read as ever, but of
+    two readings with a charge the one that goes with the anion is taken:
+    methylene blue's cation, not the anion of the same atoms. A halogen
+    nearer to another atom than 0.7 A over a bond's length is leaving it or
+    coming to it, and is no ion; a hydrogen between a cation and a halide,
+    closer to the halide than 1.9 to 2.2 A, may be either's, and is told.
+    Where the other molecule cannot be read, neither is given a charge.
+    Other anions of no hydrogens - a sulfate, a phosphate, a cyanide - are
+    not told by their atoms alone, but by their valences, as any molecule
+    is: beside their cations they are read with their charges.
+  - **A metal held by two atoms of one group.** Sodium 2.3 A from both
+    oxygens of an acetate is 2.6 A from its carbon, as near as a bonded
+    atom may be to so large a metal, and a file's distances bond them. The
+    metal is held by the two, in the plane of the three: the line to the
+    atom between them is no bond (`heldBetween` in
+    `lib/chem/drawingFrom3d`), and goes as the orders are learnt. A ring's
+    atom between two nitrogens, with the metal on the ring's face, keeps
+    its own. An alkali or alkaline earth metal or a lanthanide has no line
+    to the middle atom of an anion however it stands to it, folded out of
+    that plane or held by one of its atoms or three: a carboxylate, a
+    nitrate, a sulfate, a phosphate, a perchlorate, a tetrafluoroborate, a
+    hexafluorophosphate, whose middle atom has every bond it can. Nor has
+    an alkali metal one to another such metal, each held by an atom that is
+    no metal: two sodiums across an alkoxide's oxygens. A bond of a metal
+    to an alkyl's, an aryl's or a carbonyl's carbon is none of these.
   - An estimate is no answer where the lengths do not settle it
     (`lib/chem/orderSettled`): where the same hydrogens fit a compound two
     electrons away - a hydroquinone's dianion and its quinone, squarate,
