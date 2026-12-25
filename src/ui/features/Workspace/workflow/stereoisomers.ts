@@ -1,20 +1,23 @@
-import { EXAMINE_MS, MOST_ISOMERS } from "../../../../lib/chem/stereoOpen";
+import { EXAMINE_MS, MOST_ISOMERS, stereoGraphOf } from "../../../../lib/chem/stereoOpen";
 import type { Option, OptionValues } from "../../../../lib/options";
 import type { ChemClient } from "../../../../lib/roles/client";
 import { anyGroup, anyOpen, halvesMade, openStereo, StereoNotRead, stereoisomersOf } from "../chem/openStereo";
 import { onBondSaid } from "../chem/groupHalves";
-import { MADE_OF_ONE, type DrawnAnswer, type DrawnValue } from "./programs";
+import { MADE_OF_ONE, type DrawnAnswer, type DrawnAsked, type DrawnValue } from "./programs";
+import { ASK } from "./asked";
+import { stereoOpenSaid } from "../chem/fromSmiles";
 
 /**
  * *Stereoisomers*' options, Meno's: what is done with a structure that
- * leaves stereo open, and its two bounds - how many stereoisomers one may
+ * leaves stereo open - every stereoisomer of it made, itself set aside, or
+ * the chemist asked which (workflow/asked) -, and its two bounds - how many stereoisomers one may
  * be made into (lib/chem/stereoOpen `MOST_ISOMERS`, its basis there; up to
  * the most a step on structures drawn makes of one, workflow/programs
  * `MADE_OF_ONE`) and how long one is looked at (`EXAMINE_MS`; up to ten
  * minutes, the most a step on structures drawn waits at once).
  */
 export const STEREO_OPTIONS: readonly Option[] = [
-  { id: "open", label: "Stereo left open", type: "choice", choices: [{ value: "every", label: "Every stereoisomer" }, { value: "aside", label: "Set aside" }], default: "every" },
+  { id: "open", label: "Stereo left open", type: "choice", choices: [{ value: "every", label: "Every stereoisomer" }, { value: "aside", label: "Set aside" }, { value: ASK, label: "Ask" }], default: "every" },
   { id: "most", label: "At most", type: "number", default: MOST_ISOMERS, min: 1, max: MADE_OF_ONE, step: 1 },
   { id: "within", label: "Time for one", type: "number", default: EXAMINE_MS / 1000, min: 1, max: 600, step: 1, unit: "s" },
 ];
@@ -27,14 +30,17 @@ export const STEREO_OPTIONS: readonly Option[] = [
  * in 3D (a bridgehead its rings fix; a strained cage none of whose forms
  * holds); else each stereoisomer that can be made in 3D, every open
  * stereocentre and double bond given, as a drawing, in a fixed order - by
- * its SMILES - or, the option says so, set aside. An allene's axis left
+ * its SMILES - or, the option says so, set aside, or asked about: the
+ * question, with each stereoisomer it could be, and what *Every* makes of
+ * it. Of a structure with AND or OR groups, whose halves are no answers to
+ * what is left open, only all of them or none is asked. An allene's axis left
  * open is always set aside (no stereoisomer of it is given), and so is one
  * with more stereoisomers than `most`, whole: never some of them. One not
  * looked at within its time is set aside alone; one of whose stereoisomers
  * some come back as another, set aside whole (`another`). A C=N whose E/Z is none of
  * its own is never enumerated, and said so on what it gives.
  */
-export async function stereoisomersAnswer(chem: ChemClient, molblocks: readonly string[], options: OptionValues, program: string): Promise<DrawnAnswer> {
+export async function stereoisomersAnswer(chem: ChemClient, molblocks: readonly string[], options: OptionValues, program: string): Promise<DrawnAnswer | DrawnAsked> {
   const most = Number(options.most ?? MOST_ISOMERS);
   const within = Number(options.within ?? EXAMINE_MS / 1000);
   let open;
@@ -81,10 +87,24 @@ export async function stereoisomersAnswer(chem: ChemClient, molblocks: readonly 
   const failed = ordered.find((i) => i.error != null || i.molblock == null);
   if (failed) return { aside: failed.error ?? "what it was made into could not be drawn", kind: "drawing" };
   // (each with the configuration the plugin made it with, where it sends it: Meno lays its drawing out from that, not from its wedges)
-  return {
+  const every = {
     made: ordered.map((i) => i.molblock!),
     smiles: ordered.map((i) => i.smiles),
     ...(ordered.some((i) => i.configuration) ? { configurations: ordered.map((i) => i.configuration) } : {}),
     ...note(lines),
+  };
+  if (options.open !== ASK || !anyOpen(open.left)) return every;
+  const bondsOf = stereoGraphOf(molblocks)?.bonds ?? [];
+  const { atoms, bonds: doubles } = open.left;
+  return {
+    ask: {
+      kind: "stereo",
+      said: stereoOpenSaid({ centres: atoms.length, bonds: doubles.length }) ?? "its stereo not specified",
+      atoms: [...atoms],
+      bonds: doubles.flatMap((i): [number, number][] => (bondsOf[i] ? [[bondsOf[i].a, bondsOf[i].b]] : [])),
+      choices: grouped ? [] : every.smiles,
+      every: every.made.length,
+    },
+    made: every,
   };
 }

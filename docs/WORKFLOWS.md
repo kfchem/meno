@@ -1050,6 +1050,50 @@ step's options are its own: it starts with the defaults Settings,
 in it changes it alone - the defaults are set in Settings and nowhere
 else (decided: 17).
 
+### A step that asks
+
+*Stereoisomers* set to *Stereo left open: Ask* asks the chemist which
+stereoisomer is meant, and only of the structures that leave something open.
+*Every stereoisomer* stays the default: nothing is asked unless it is chosen.
+
+- **A row that is open waits; the rest goes on.** It is in none of the
+  step's exits. The step ends done, its line saying *4 kept · 3 to answer*,
+  and the steps after it run on what came out. No job waits: a question is
+  data, kept with the run that left it (`StepRan.asked`, workflow/asked), so
+  that Undo of a run, an earlier run shown again and a file opened bring back
+  that run's questions, with no run.
+- **The card** stands under the step's (components/QuestionCard2D): three
+  rows at a time, each as it is drawn, what is open in it highlighted and
+  said, its number, and one row of choices that opens in place - each
+  stereoisomer as a drawing, *Both* or *Every stereoisomer*, *Set aside*.
+  R and S are not shown. Its drawing pressed, the view goes to the structure
+  on the page. Where more than three wait, one row answers them all, saying
+  how many structures *Every stereoisomer* would make. What is put on the
+  page keeps clear of the card (workflow/place).
+- **The card is drawn with the page**, by WebGL, as a conversation's card is
+  (pageGl/questionCard, by `PageLayer`; WORKSPACE.md, *Drawn by WebGL*), each
+  row's structure by the drawing's own layers, no larger than its place holds
+  (components/CardDrawing2D): all of it scales with the page. The wheel over it
+  zooms; the rows past the three are reached by *Earlier* and *Later*. A row
+  pointed at lights its structure on the page. Only the choices of a row that
+  is open are HTML - buttons a keyboard and a screen reader reach - laid over
+  the drawn ones; the rows under them move down, and back, eased.
+- **An answer** is one step of the history, however many rows it answers. It
+  is kept with the step (`WorkflowStep.answers`) and is part of what the step
+  runs on (flow `inputKey`): the step, and those after it, say *Changed*, and
+  *Run* carries it out. The structure made says *chosen by you* on its record
+  (`configuration_chosen`), and which of how many it is.
+- **What an answer holds for** is the question's key: the row by its lasting
+  id, the atoms and bonds asked about, and the answers there are. A structure
+  moved, or an edit elsewhere, changes none of them. A structure drawn as
+  another asks nothing until the next run, and is then asked about anew. An
+  answer no question matched in two runs, one after the other, is dropped.
+- **Not asked**: what is set aside for another reason (an allene's axis, more
+  than *At most*, too long to examine). Of a structure with AND or OR groups
+  only *Every stereoisomer* and *Set aside* are offered, its halves being no
+  answers to what is left open. Inside a Repeat the choice is not offered,
+  and a step set to ask before it was put there says that it cannot.
+
 ### Selected, then opened
 
 A step and a set are selected by a click, as everything on the page is,

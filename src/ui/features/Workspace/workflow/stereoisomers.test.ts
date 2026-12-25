@@ -125,7 +125,7 @@ describe("Stereoisomers of a structure with AND and OR groups (foundation part 7
     const { chem, asked } = plugin(() => null, { isomers: [half(true, "turned", "a"), half(false, "drawn", "b")], free: false });
     const answer = await stereoisomersAnswer(chem, [RACEMATE], DEFAULTS, "Sketchkit");
     expect(answer).toMatchObject({ made: ["drawn", "turned"] });
-    expect("made" in answer && answer.properties?.stereo_groups?.value).toBe("in order: and1 as drawn; and1 turned over");
+    expect("made" in answer && "properties" in answer && answer.properties?.stereo_groups?.value).toBe("in order: and1 as drawn; and1 turned over");
     // (the groups' centres asked back; nothing open, so set aside never applies to them)
     expect((asked[0].args.open as { atoms: number[] }).atoms).toEqual([0, 1]);
     const aside = await stereoisomersAnswer(plugin(() => null, { isomers: [half(true, "turned", "a"), half(false, "drawn", "b")], free: false }).chem, [RACEMATE], optionsOf(STEREO_OPTIONS, { open: "aside" }), "Sketchkit");

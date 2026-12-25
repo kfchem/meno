@@ -1,0 +1,65 @@
+/**
+ * The card of the questions a step left waiting (components/QuestionCard2D):
+ * how large it is, which of its rows it shows and where each lies, apart
+ * from how it is drawn (pageGl/questionCard), so that what is put on the
+ * page keeps clear of it (workflow/place). Its lengths are in page pixels,
+ * as a step's card's are (pageGl/cardFace).
+ */
+import { wrapText } from "../pageGl/texts";
+import { BETWEEN, CARD_W, GAP, PX } from "./look";
+
+/** How many rows it shows at a time. */
+export const ROWS_SHOWN = 3;
+
+/** Its lengths, in page px: its head; the row that answers all; a row - its drawing, so wide, and what is open, then its choices closed; the chips that go on to more; its room above and below, and at its sides. */
+export const ASKED = { head: 46, all: 48, row: 84, drawing: 46, drawingW: 104, choice: 24, more: 22, pad: 8, side: 12 } as const;
+/** How far below its top a row's choices are: under its drawing; the row's that answers all, under its words. */
+export const CHOICE_AT = { row: ASKED.drawing + 8, all: 20 } as const;
+/** An open row's answers, two beside each other, in page px: a drawing's height, a line of words and the least height of words, their size and the room at their sides, the gap between. */
+export const ANSWERS = { drawing: 72, line: 16, words: 24, size: 11, side: 4, gap: 4 } as const;
+
+/** How wide it is: wider than its step's card, short of the set the step gives beside it. */
+export const ASKED_W = CARD_W + GAP - 8 * PX;
+/** How far under its step's card it stands. */
+export const ASKED_GAP = BETWEEN / 2;
+
+/** Whether it offers one answer for all that wait: where more wait than it shows. */
+export const answersAll = (waiting: number): boolean => waiting > ROWS_SHOWN;
+
+/** How tall it is with `waiting` questions, every row closed, in the page's units. */
+export function askedHigh(waiting: number): number {
+  const rows = Math.min(waiting, ROWS_SHOWN);
+  return (ASKED.head + (answersAll(waiting) ? ASKED.all + ASKED.more : 0) + rows * ASKED.row + 2 * ASKED.pad) * PX;
+}
+
+/** The first row it shows, asked to show from `first`: never past the last ones, so that rows answered bring those before them back. */
+export const firstShown = (first: number, waiting: number): number => Math.max(0, Math.min(first, waiting - ROWS_SHOWN));
+
+/** How tall each line of an open row's answers is, in page px: `pictures` drawings, then `words`, two beside each other. */
+export function answerLines(pictures: number, words: readonly string[]): number[] {
+  const wide = (ASKED_W / PX - 2 * ASKED.side - ANSWERS.gap) / 2 - 2 * ANSWERS.side;
+  const each = [...Array.from({ length: pictures }, () => ANSWERS.drawing as number), ...words.map((w) => Math.max(ANSWERS.words, wrapText(w, ANSWERS.size, wide).length * ANSWERS.line))];
+  return Array.from({ length: Math.ceil(each.length / 2) }, (_, i) => Math.max(each[2 * i], each[2 * i + 1] ?? 0));
+}
+
+/** How far a row's choices reach below their closed row, all of them open, in page px. */
+export const answersHigh = (lines: readonly number[]): number => lines.reduce((sum, h) => sum + ANSWERS.gap + h, 0);
+
+/** A row where it is now: its place among those shown - between two while it goes from one to the other - and how much taller its open answers make it, in page px. */
+export type RowNow = { key: string; slot: number; more: number };
+
+/**
+ * Where the card's rows lie now, in page px down from its top, and how tall
+ * it is: `rows` of them counted, `all` how far the row that answers all is
+ * there (0 to 1) and `allMore` how much taller its open answers make it.
+ * What is open above a row moves it down; a row on its way past another is
+ * moved by as much of it as it has passed.
+ */
+export function rowsLaid(now: readonly RowNow[], rows: number, all: number, allMore: number): { tops: Map<string, number>; high: number } {
+  const from = ASKED.head + ASKED.pad + all * ASKED.all + allMore;
+  const above = (r: RowNow) => now.reduce((sum, o) => (o === r ? sum : sum + o.more * Math.min(1, Math.max(0, r.slot - o.slot))), 0);
+  return {
+    tops: new Map(now.map((r) => [r.key, from + r.slot * ASKED.row + above(r)])),
+    high: from + rows * ASKED.row + now.reduce((sum, r) => sum + r.more, 0) + all * ASKED.more + ASKED.pad,
+  };
+}

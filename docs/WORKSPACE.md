@@ -2010,6 +2010,11 @@ it, in `features/Workspace/pageGl/`:
   (`workflowMarks`): an Enumerate step's positions, a structure's number
   with how it was made in the tip. Frames under cards
   under chips under ports, all over the molecules, as their HTML lay.
+- **What a step asks** (`questionCard`, drawn by components/QuestionCard2D):
+  a card under the step's (WORKFLOWS.md, *A step that asks*), over the steps'
+  cards and under the molecules' chips. Its rows' structures are drawn by the
+  drawing's own layers, before every molecule in 3D (components/
+  CardDrawing2D); an open row's choices are HTML over it.
 - **Measurements' values** (`valueChip`, `valueChips`, components/ValueChips3D):
   each a chip as its HTML was - white at 90 %, the page's hairline round
   it, its number in Plex at 11 page pixels on an 18 px line, 6 px either

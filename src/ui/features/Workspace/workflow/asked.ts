@@ -1,0 +1,155 @@
+/**
+ * What a step asks the chemist (docs/WORKFLOWS.md, *A step that asks*): a
+ * row that came in with something left open that only the person can say is
+ * neither kept nor set aside - it waits, and all the rest goes on. What
+ * waits is a line of data, kept with the run that left it waiting
+ * (`StepRan.asked`), so that Undo, an earlier run shown again and a file
+ * opened bring back the questions of that run; what the person answered is
+ * kept with the step (`WorkflowStep.answers`), and is part of what the step
+ * runs on (flow `inputKey`).
+ */
+import type { WorkspaceDocument } from "../document";
+import type { StepKind } from "./kinds";
+import type { AskedAnswer, AskedQuestion, DrawnRecord, WorkflowStep } from "../store/types";
+import type { OptionValues } from "../../../../lib/options";
+import { drawnKey, hash, structureIdAt, type DrawnEntry } from "./entries";
+import { cameIn, stepOf, type Flow } from "./flow";
+import { stepValues } from "./doers";
+
+/** The value of the option by which a step asks. */
+export const ASK = "ask";
+/** The answers a question has in words, beside those it draws: every one of what it could be made into, or set aside. */
+export const EVERY = "every";
+export const ASIDE = "aside";
+/** The kinds that can ask, each with the option that says so. */
+const ASKS: Partial<Record<StepKind, string>> = { stereoisomers: "open" };
+
+/** Whether a step of `kind` so set asks. */
+export const asks = (kind: StepKind, options: OptionValues | undefined): boolean => ASKS[kind] != null && options?.[ASKS[kind]!] === ASK;
+
+/** What a step finds open in a row, before it is known which row: the kind of question, what is open in plain words, its atoms and bonds by their places in the structure, and each answer it can draw, by its SMILES - with how many *Every* makes. */
+export type Open = Pick<AskedQuestion, "kind" | "said" | "atoms" | "bonds" | "choices" | "every">;
+
+/** What a row is known by: its lasting id - another once its drawing says another structure (workflow/entries `memberRecord`) - or, with none, its place and its drawing. */
+export function rowOf(e: Pick<DrawnEntry, "place" | "drawn" | "record">): string {
+  return e.record?.id ?? structureIdAt("row", e.place, drawnKey(e.drawn, e.drawn.atoms.map((a) => a.id)));
+}
+
+/**
+ * The question about one row. Its key says all an answer hangs on: the kind,
+ * the row - another as soon as its drawing is -, the parts asked about and
+ * the answers there are. So an answer holds for as long as the question is
+ * the same one, and is never carried over to another.
+ */
+export function questionOf(e: DrawnEntry, open: Open): AskedQuestion {
+  const row = rowOf(e);
+  const text = JSON.stringify([open.kind, row, open.atoms, open.bonds, open.choices, open.every]);
+  return { key: `${hash(text).toString(36)}-${hash(text, 0x01000193).toString(36)}`, row, ...open };
+}
+
+/** The answer to a question, where it has one it still offers. */
+export function answerTo(answers: WorkflowStep["answers"], q: AskedQuestion): AskedAnswer | undefined {
+  const a = answers?.[q.key];
+  return a && offers(q, a.choice) ? a : undefined;
+}
+
+/** Whether a question offers an answer. */
+export const offers = (q: Pick<AskedQuestion, "choices">, choice: string): boolean => choice === EVERY || choice === ASIDE || q.choices.includes(choice);
+
+/** What a step's answers add to the key of what it runs on: nothing where it does not ask, or has none. */
+export function answersStamp(step: Pick<WorkflowStep, "kind" | "answers">, options: OptionValues): string {
+  const all = asks(step.kind, options) ? Object.entries(step.answers ?? {}) : [];
+  return all.length ? `|answers${JSON.stringify(all.map(([key, a]) => [key, a.choice]).sort())}` : "";
+}
+
+/** A step's answers after a run that met the questions `met`, answered or not: one no question of this run matched, nor of the run before it, dropped; one missed for the first time kept, for an edit undone brings its question back. */
+export function answersKept(answers: WorkflowStep["answers"], met: ReadonlySet<string>): WorkflowStep["answers"] {
+  const kept = Object.entries(answers ?? {}).flatMap(([key, a]): [string, AskedAnswer][] => {
+    const { missed, ...rest } = a;
+    return met.has(key) ? [[key, rest]] : missed ? [] : [[key, { ...rest, missed: true }]];
+  });
+  return kept.length ? Object.fromEntries(kept) : undefined;
+}
+
+/** A question that waits: with its row's place among what comes into the step now, from 0, its atoms on the page where it is drawn there, and what it is drawn as where it is held off it. */
+export type Waiting = { question: AskedQuestion; place: number; ids?: readonly number[]; held?: DrawnEntry["drawn"] };
+
+/** The questions of a step's last run not answered since, whatever became of their rows: none where the step no longer asks. */
+export function unanswered(step: Pick<WorkflowStep, "kind" | "ran" | "answers" | "options">): AskedQuestion[] {
+  if (!step.ran?.asked?.length || !asks(step.kind, stepValues(step))) return [];
+  return step.ran.asked.filter((q) => !answerTo(step.answers, q));
+}
+
+/**
+ * What waits for an answer at a step, and of how many rows: the questions its
+ * last run left, not answered since, each whose row still comes in as it was
+ * drawn then. One whose row was drawn as another, or taken away, asks
+ * nothing any more; the next run says what is open in it now.
+ */
+export function waitingAt(doc: Flow, step: WorkflowStep): { waiting: Waiting[]; of: number } {
+  const open = unanswered(step);
+  if (!open.length) return { waiting: [], of: 0 };
+  const rows = cameIn(doc, step.id);
+  const at = new Map(rows.map((r, i) => [r.id ?? "", i]));
+  const waiting = open.flatMap((question): Waiting[] => {
+    // (one with no lasting id: known by its place and its drawing, worked out for those alone)
+    const place = at.get(question.row) ?? rows.findIndex((r, i) => r.id == null && rowOf({ place: i, drawn: r.drawn() }) === question.row);
+    const row = rows[place];
+    return row ? [{ question, place, ...(row.ids ? { ids: row.ids } : { held: row.drawn() }) }] : [];
+  });
+  return { waiting: waiting.sort((p, q) => p.place - q.place), of: rows.length };
+}
+
+/** `doc` with questions of a step answered, each with its choice: those it does not ask, or does not offer, left out - `doc` itself where none is left. `at`: when. */
+export function answered(doc: WorkspaceDocument, id: number, given: readonly { key: string; choice: string }[], at: number): WorkspaceDocument {
+  const step = stepOf(doc, id);
+  const by = new Map((step?.ran?.asked ?? []).map((q) => [q.key, q]));
+  const good = given.filter((g) => by.has(g.key) && offers(by.get(g.key)!, g.choice) && step?.answers?.[g.key]?.choice !== g.choice);
+  if (!step || !good.length) return doc;
+  const answers = { ...step.answers, ...Object.fromEntries(good.map((g) => [g.key, { choice: g.choice, at }])) };
+  return { ...doc, steps: doc.steps!.map((s) => (s.id === id ? { ...s, answers } : s)) };
+}
+
+/** `doc` with what step `id`'s run left waiting kept with that run, and its answers settled by the questions it met. */
+export function askedKept(doc: WorkspaceDocument, id: number, asked: readonly AskedQuestion[], met: ReadonlySet<string>): WorkspaceDocument {
+  return {
+    ...doc,
+    steps: doc.steps?.map((s) => {
+      if (s.id !== id || !s.ran) return s;
+      const { answers, ...rest } = s;
+      const kept = answersKept(answers, met);
+      return { ...rest, ran: { ...s.ran, ...(asked.length ? { asked: [...asked] } : {}) }, ...(kept ? { answers: kept } : {}) };
+    }),
+  };
+}
+
+/** How many structures *Every* makes of all of `questions`, as the row that answers them all says it. */
+export const everyOf = (questions: readonly Pick<AskedQuestion, "every">[]): number => questions.reduce((n, q) => n + q.every, 0);
+
+const isText = (v: unknown, most: number): v is string => typeof v === "string" && v.length > 0 && v.length <= most;
+const isPlace = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
+const KEY = 40;
+const SMILES_MOST = 4000;
+
+/** The questions a file kept with a run: each whole, or left out. */
+export function readAsked(v: unknown): AskedQuestion[] {
+  if (!Array.isArray(v)) return [];
+  return v.flatMap((q: Partial<Record<keyof AskedQuestion, unknown>> | null): AskedQuestion[] => {
+    if (!q || !isText(q.key, KEY) || q.kind !== "stereo" || !isText(q.row, 200) || !isText(q.said, 400) || !isPlace(q.every)) return [];
+    if (!Array.isArray(q.atoms) || !q.atoms.every(isPlace) || !Array.isArray(q.bonds) || !q.bonds.every((b) => Array.isArray(b) && b.length === 2 && b.every(isPlace))) return [];
+    if (!Array.isArray(q.choices) || !q.choices.every((c) => isText(c, SMILES_MOST))) return [];
+    return [{ key: q.key, kind: q.kind, row: q.row, said: q.said, atoms: [...(q.atoms as number[])], bonds: (q.bonds as [number, number][]).map(([a, b]) => [a, b]), choices: [...(q.choices as string[])], every: q.every }];
+  });
+}
+
+/** The answers a file kept with a step: each whole, or left out; none, where there are none. */
+export function readAnswers(v: unknown): WorkflowStep["answers"] {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
+  const all = Object.entries(v as Record<string, Partial<Record<keyof AskedAnswer, unknown>> | null>).flatMap(([key, a]): [string, AskedAnswer][] =>
+    isText(key, KEY) && a && isText(a.choice, SMILES_MOST) && typeof a.at === "number" && Number.isFinite(a.at) ? [[key, { choice: a.choice, at: a.at, ...(a.missed === true ? { missed: true as const } : {}) }]] : [],
+  );
+  return all.length ? Object.fromEntries(all) : undefined;
+}
+
+/** A row as what comes into a step has it: its lasting id, its atoms on the page where it is drawn there, and itself, drawn. */
+export type RowIn = { id?: string; ids?: readonly number[]; drawn: () => DrawnEntry["drawn"]; record?: DrawnRecord };

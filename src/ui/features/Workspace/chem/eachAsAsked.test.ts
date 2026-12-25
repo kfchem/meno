@@ -1,6 +1,6 @@
 /**
  * Each stereoisomer asked for is the one given, from a plugin that keeps its answers by the block alone and takes a wavy bond over what is
- * given (./testdata/keepingPlugin): what *Stereoisomers* makes, what a 3D structure is made of, and what a
+ * given (./testdata/keepingPlugin): what *Stereoisomers* makes and offers to choose from, what a 3D structure is made of, and what a
  * search of conformers is asked - each against stereoisomers written by hand as SMILES, compared by Meno's identity.
  */
 import { describe, expect, it } from "vitest";
@@ -8,6 +8,7 @@ import { identityKey } from "../../../../lib/chem/identity";
 import type { IsomerConfiguration } from "../../../../lib/chem/stereoOpen";
 import { chemMolblock } from "../../../../lib/roles/molblock";
 import type { Model } from "../store/types";
+import { ASK } from "../workflow/asked";
 import { optionsOf } from "../workflow/kinds";
 import { STEREO_OPTIONS, stereoisomersAnswer } from "../workflow/stereoisomers";
 import { searchedFor } from "./make3d";
@@ -63,16 +64,18 @@ describe("each stereoisomer asked for, of a plugin that keeps its answers by the
     const block = drawn(smiles, marks);
     const byHand = sorted(each.map(keyOf));
 
-    it(`${name}: each of its ${each.length} once from Stereoisomers, whichever was asked first`, async () => {
+    it(`${name}: each of its ${each.length} once from Stereoisomers, the same to choose from, whichever was asked first`, async () => {
       expect(new Set(byHand).size).toBe(each.length);
       const { chem } = keepingPlugin();
-      for (let again = 0; again < 2; again++) {
-        const every = await stereoisomersAnswer(chem, [block], EVERY, "Sketchkit");
-        if (!("made" in every)) throw new Error(JSON.stringify(every));
+      for (const options of [EVERY, { ...EVERY, open: ASK }, EVERY]) {
+        const got = await stereoisomersAnswer(chem, [block], options, "Sketchkit");
+        const every = "ask" in got ? got.made : got;
+        if (!("made" in every)) throw new Error(JSON.stringify(got));
         expect(sorted(every.configurations!.map((c) => madeKey(block, c!)))).toEqual(byHand);
         // (each a drawing of its own, named as the drawing asked about is)
         expect(new Set(every.made).size).toBe(each.length);
         expect(every.made.map((b) => b.split("\n")[0])).toEqual(every.made.map(() => block.split("\n")[0]));
+        if ("ask" in got) expect(new Set((got.ask as { choices: string[] }).choices).size).toBe(each.length);
       }
     });
 

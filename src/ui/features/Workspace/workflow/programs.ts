@@ -23,6 +23,7 @@ import { LINE_WITHIN, restraintSaid } from "../../../../lib/steps/restraints";
 import type { JobFile } from "../../../../lib/jobs";
 import { CALC_CARRIED, calcProperties, setEntries, withoutCarried, type SetEntry } from "./entries";
 import { convergedAt, convergedOf, heldSaid } from "./converged";
+import { ASIDE, EVERY, type Open } from "./asked";
 import { inputOf, type Flow } from "./flow";
 import { levelKey, levelSaid, matchesOf, mostOf, pairEntries, PATH_PAIR, sideUnlike, type PairAs } from "./pairs";
 import type { OptionValues } from "../../../../lib/options";
@@ -987,8 +988,22 @@ export function jobEntries(kind: StepKind, entries: readonly SetEntry[], holds: 
  */
 export type DrawnAnswer =
   | { as: "drawn"; properties?: Record<string, DrawnValue> }
-  | { made: string[]; smiles?: string[]; configurations?: (IsomerConfiguration | undefined)[]; properties?: Record<string, DrawnValue> }
+  | DrawnMade
   | { aside: string; kind: string };
+/** Structures made of one drawn (`DrawnAnswer`). `chosen`: the one of so many the person chose, its place among them from 0 (workflow/asked). */
+export type DrawnMade = { made: string[]; smiles?: string[]; configurations?: (IsomerConfiguration | undefined)[]; properties?: Record<string, DrawnValue>; chosen?: { at: number; of: number } };
+/** What one of Meno's own steps that asks says of one: what is open in it, and all that could be made of it, for the answer to choose from (workflow/asked). A plugin never answers so. */
+export type DrawnAsked = { ask: Open; made: DrawnMade };
+
+/** An asking step's row as the person answered it: all that could be made of it, the one chosen, or itself set aside; none, where the answer is not one of its own. */
+export function asAnswered(a: DrawnAsked, choice: string): DrawnAnswer | null {
+  const { made } = a;
+  if (choice === EVERY) return made;
+  if (choice === ASIDE) return { aside: `stereo left open: ${made.made.length} stereoisomers, set aside when asked`, kind: "stereo open" };
+  const k = made.smiles?.indexOf(choice) ?? -1;
+  if (k < 0) return null;
+  return { ...made, made: [made.made[k]], smiles: [choice], ...(made.configurations ? { configurations: [made.configurations[k]] } : {}), chosen: { at: k, of: made.made.length } };
+}
 /** A value a step worked out of a structure drawn, or of an entry in 3D, as its plugin says it: a number, a text or true/false, its unit from Meno's units table or "none", and how it was worked out. */
 export type DrawnValue = { value: number | string | boolean; unit: Unit | "none"; method?: string };
 
@@ -1097,9 +1112,11 @@ export function valuesSaid(kinds: Iterable<readonly [why: string, count: number]
  * many, or - where it made any anew - how many came in and went out, and
  * how many it made of how many; and how many it set aside, by kind,
  * the most first: *40 in · 52 out · 14 made from 2 · 3 set aside (2:
- * stereo open; 1: too many)*.
+ * stereo open; 1: too many)*. While some wait for an answer (`waiting`,
+ * workflow/asked), how many it kept and how many are to answer: *4 kept ·
+ * 3 to answer*.
  */
-export function drawnSaid(answers: readonly DrawnAnswer[]): string {
+export function drawnSaid(answers: readonly DrawnAnswer[], waiting = 0): string {
   const n = answers.length;
   const made = answers.filter((a): a is { made: string[] } => "made" in a);
   const madeCount = made.reduce((k, a) => k + a.made.length, 0);
@@ -1107,7 +1124,7 @@ export function drawnSaid(answers: readonly DrawnAnswer[]): string {
   const kinds = new Map<string, number>();
   for (const a of answers) if ("aside" in a) kinds.set(a.kind, (kinds.get(a.kind) ?? 0) + 1);
   const aside = n - answers.filter((a) => !("aside" in a)).length;
-  const head = made.length ? `${n} in \u00b7 ${kept} out \u00b7 ${madeCount} made from ${made.length}` : `${kept} of ${n} kept`;
+  const head = waiting ? `${kept} kept \u00b7 ${waiting} to answer` : made.length ? `${n} in \u00b7 ${kept} out \u00b7 ${madeCount} made from ${made.length}` : `${kept} of ${n} kept`;
   return aside ? `${head} \u00b7 ${aside} set aside ${whyCounted([...kinds].sort((a, b) => b[1] - a[1]))}` : head;
 }
 

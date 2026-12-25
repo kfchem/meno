@@ -17,6 +17,9 @@ import { dashAdvance } from "../pageGl/runningTick";
 import { useRunningMotion } from "../pageGl/useRunningMotion";
 import { easeWire, patchWire, wireLook, wireUniforms, type WireUniforms } from "../pageGl/wireLook";
 import { positionBadge, recordLabel } from "../pageGl/workflowMarks";
+import QuestionCard2D from "./QuestionCard2D";
+import { ASK, asks, waitingAt, type Waiting } from "../workflow/asked";
+import { ASKED_GAP } from "../workflow/askedCard";
 import StepCard, { Port, lineOf, shareOf, type PortLook, type RunView } from "../workflow/StepCard";
 import { runRows } from "../workflow/runRows";
 import { clickedOpen, type CardClick } from "../workflow/cardOpen";
@@ -45,7 +48,7 @@ import { pressMovedUnder } from "./viewGoal";
 import { NoticeAt } from "./NotesMark3D";
 import { FADE_MS } from "../pageGl/presence";
 import { DURATION, EASE, eased } from "../../../theme/motion";
-import { canWire, entryOnPage, givesOf, inputOf, newestWire, sameEnd, setsAside, sourcesInto, stateOf, stepsRun, TO_CHECK, TO_CHECK_NAME, wiredMembers, wiresInto, wireRefusal } from "../workflow/flow";
+import { canWire, entryOnPage, givesOf, inputOf, newestWire, sameEnd, setsAside, sourcesInto, stateOf, stepsRun, TO_CHECK, TO_CHECK_NAME, wiredMembers, wiresInto, wireRefusal, repeatHolding } from "../workflow/flow";
 import { bindable } from "../../../../lib/boundOptions";
 import { addHow } from "../workflow/addStep";
 import { droppedBy } from "../workflow/earlierRuns";
@@ -65,7 +68,7 @@ import PageField from "../pageGl/PageField";
 import PageLayer from "../pageGl/PageLayer";
 import { FRAME_CURSOR, FRAME_PX, lookShaped, tabStart } from "../pageGl/frameParts";
 import { holdCursor, type CursorName } from "../../../theme/cursors";
-import { cardFace, edgeColour, ofShares, shares, TONE, type CardFaceOf } from "../pageGl/cardFace";
+import { cardFace, cardLines, edgeColour, ofShares, shares, TONE, type CardFaceOf } from "../pageGl/cardFace";
 import { dropOn, giveKey, portCount, portOfKey, portParts, SELECTION_PORT, sourcesSaid, type PortAt } from "../pageGl/ports";
 import { PAGE_GL_ORDER } from "../pageGl/PageShapes";
 import { devicePx, thinLine } from "../pageGl/units";
@@ -519,6 +522,8 @@ const CardsLayer = memo(function CardsLayer({ layer, children }: { layer: RefObj
 
 /** Where the steps' shut cards are drawn among the page's WebGL: over the sets' frames (FrameTabs `FRAMES_ORDER`), under the molecules' chips (PAGE_GL_ORDER) - as their HTML lay. */
 const CARDS_ORDER = PAGE_GL_ORDER - 6;
+/** Where what a step asks is drawn: over the steps' cards and their words, under the molecules' chips. */
+const ASKED_ORDER = CARDS_ORDER + 2;
 /** How close two presses on a set's tab come to name it anew, in ms: a double-click's. */
 const DOUBLE_MS = 400;
 /** Where a workflow's small marks are drawn: under the sets' frames (FrameTabs `FRAMES_ORDER`), as their HTML lay before the sets. */
@@ -528,6 +533,9 @@ const PORTS_ORDER = PAGE_GL_ORDER + 4;
 
 /** Frame `f` drawn `k` of the way out from `p` (1 itself, 0 the point): a result set folding into its exit's port. */
 const towards = (f: Frame, p: { x: number; y: number }, k: number): Frame => ({ x0: p.x + (f.x0 - p.x) * k, x1: p.x + (f.x1 - p.x) * k, y0: p.y + (f.y0 - p.y) * k, y1: p.y + (f.y1 - p.y) * k });
+
+/** A step with nothing left to answer. */
+const NONE_WAIT: ReturnType<typeof waitingAt> = { waiting: [], of: 0 };
 
 /** A step's id from its card's key ("step:12"). */
 const stepOfKey = (key: string) => Number(key.slice(key.indexOf(":") + 1));
@@ -1088,6 +1096,7 @@ export default function Workflow2D() {
 
   // --- what is drawn ---------------------------------------------------------
   const flow = useMemo(() => ({ model, molecules3d, sets, steps, wires, pictures, arrows, pluses }), [model, molecules3d, sets, steps, wires, pictures, arrows, pluses]);
+  const waits = useMemo(() => new Map(steps.filter((s) => s.ran?.asked && !s.running).map((s) => [s.id, waitingAt(flow, s)])), [flow, steps]);
   const stepById = useMemo(() => new Map(steps.map((s) => [s.id, s])), [steps]);
   const setById = useMemo(() => new Map(sets.map((b) => [b.id, b])), [sets]);
   // (each step's exits' sets, by step and exit: a port drawn for each)
@@ -1278,6 +1287,7 @@ export default function Workflow2D() {
   );
   // sets and steps, each drawn as it is - and those just gone, as they last were, fading out; the steps' cards shut drawn by WebGL
   const faceList: CardFaceOf[] = [];
+  const askedList: { step: number; x: number; y: number; waiting: readonly Waiting[]; of: number }[] = [];
   // (and of each step that failed or cannot run, why: said in the mark beside its card's top right corner - NotesMark3D)
   const whyList: { key: number; why: string; x: number; y: number }[] = [];
   const parts = [
@@ -1309,7 +1319,9 @@ export default function Workflow2D() {
       // (Duplicates' on structures drawn: without its mirror images, which identity decides - kept for when molecules in 3D come in again)
       const into = info.notOnDrawn ? wiresInto(flow, s.id)[0] : undefined;
       const onDrawn = into ? givesOf(flow, into.from) === "structures" : false;
-      const takes = diagram ? diagramOptions(flow, s, stepOptions(s)) : onDrawn ? optionsTaking(s.kind, stepOptions(s), "structures") : stepOptions(s);
+      const offered = diagram ? diagramOptions(flow, s, stepOptions(s)) : onDrawn ? optionsTaking(s.kind, stepOptions(s), "structures") : stepOptions(s);
+      // (inside a Repeat none asks, one so set before it was put there still saying it is: workflow/asked)
+      const takes = repeatHolding(flow, s.id) != null && !asks(s.kind, s.options) ? offered.map((o) => (o.type === "choice" ? { ...o, choices: o.choices.filter((c) => c.value !== ASK) } : o)) : offered;
       const own = diagram ? diagramValues(takes, s.options) : s.options;
       // (Add's: its formula, the number wired into its Number with it, where one is)
       const how = s.kind === "add" ? addHow(optionsOf(takes, own), wiresInto(flow, s.id, "number").length > 0) : howOf(takes, own, byOf(s) === "meno" ? info.how : undefined, s.bound);
@@ -1342,6 +1354,9 @@ export default function Workflow2D() {
           high: cardHighOf(s.kind) / PX,
         });
       }
+      // (what its last run left for the person to say: a card of its own under this one, whatever its height now - workflow/asked)
+      const { waiting, of } = waits.get(s.id) ?? NONE_WAIT;
+      if (waiting.length) askedList.push({ step: s.id, x: s.x, y: s.y - cardLines(faceList[faceList.length - 1]).height * PX - ASKED_GAP, waiting, of });
       if (openStep !== s.id && shutting !== s.id) return [];
       return [
         // (its top at its place: the card grows downwards as it opens - over the cards below it)
@@ -1541,6 +1556,7 @@ export default function Workflow2D() {
   };
   // the shut cards, coming and going as their HTML did, drawn by WebGL in one layer over the wires (pageGl/cardFace)
   const faces = useFaded(faceList, (f) => f.key);
+  const askedCards = useFaded(askedList, (q) => String(q.step));
   // (how far its jobs are, eased as its HTML bar's width was, its state's colour eased from one tone to the next, as its words' were,
   //  and its edge's as it is chosen or let go)
   const cardEased = useEasedValues(
@@ -1806,6 +1822,10 @@ export default function Workflow2D() {
       {repeatTabs.length > 0 && <FrameTabs items={repeatTabs.map(levelOf)} on={onRepeatTabs} />}
       {/* the steps' cards, shut, by WebGL: over the wires and the drawing, under the molecules' chips (CARDS_ORDER) */}
       <PageLayer shapes={cards.shapes} texts={cards.texts} icons={cards.icons} regions={cards.regions} on={onCard} tip={cards.tip} order={CARDS_ORDER} />
+      {/* what a step asks, a card under its own: drawn with the page, over the steps' cards (ASKED_ORDER) */}
+      {askedCards.map(({ key, item: q, opacity, leaving }) => (
+        <QuestionCard2D key={key} step={q.step} x={q.x} y={q.y} waiting={q.waiting} of={q.of} order={ASKED_ORDER} opacity={opacity} going={leaving} onAnswer={(answers) => store.getState().answerQuestions(q.step, answers)} />
+      ))}
       {/* why a step failed or cannot run: the mark beside its card's top right corner, its words in its tip, its menu the card's */}
       {whys.map(({ key, item, leaving }) => (
         <NoticeAt key={key} at={[item.x, item.y, 0]} notes={leaving ? NO_WHY : [item.why]} onMenu={(e) => stepMenu(item.key, e.clientX, e.clientY)} />
