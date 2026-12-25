@@ -10,6 +10,8 @@ import type { Kept, Mix } from "./talkMotion";
 import { blackDrawn, stageOf, type Black } from "./stage";
 import { TalkMorphs } from "./TalkMorphs";
 import { TalkTurns } from "./talkTurns";
+import { renderPage } from "../pageGl/levels";
+import { anyLevel } from "../utils/pageOrder";
 
 /**
  * The page drawn as a talk's steps have it (docs/PRESENTING.md, *Steps*): without the things that are not there and, as one comes or
@@ -40,7 +42,8 @@ function Drawn() {
   const away = talkAwayOf(store);
   const get = useThree((s) => s.get);
   const gl = useThree((s) => s.gl);
-  const mix = useMemo(() => new PageMix(gl), [gl]);
+  // (each picture of it drawn as its things lie over one another: docs/EDITOR-2D.md, *Front and back*)
+  const mix = useMemo(() => new PageMix(gl, (scene, camera) => renderPage(gl, scene, camera, anyLevel(store.getState()))), [gl, store]);
   useEffect(() => () => mix.dispose(), [mix]);
   // (whole again, and drawn so once this no longer draws it)
   useLayoutEffect(

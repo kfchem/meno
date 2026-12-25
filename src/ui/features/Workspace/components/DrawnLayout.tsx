@@ -15,7 +15,8 @@ import type { Atom, Bond } from "../store/types";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { needsFallback, useTypefaces } from "../../../fonts/typefaces";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
-import { DrawnClock, DrawnClockContext, DrawnLayoutContext, DrawnZoomContext, LettersWaiting, drawnZoomOf } from "./drawnLayoutContext";
+import { DrawnClock, DrawnClockContext, DrawnLayoutContext, DrawnZoomContext, LettersWaiting, drawnZoomOf, type DrawnLayout } from "./drawnLayoutContext";
+import { atomLevels } from "../utils/pageOrder";
 import { NEW_ATOM, startAlone, type StrokeNode } from "../utils/stroke";
 import { ChainGrow } from "../utils/chainGrow";
 import { CHAIN_EASE } from "../constants";
@@ -29,6 +30,7 @@ import { starsAtTheirAtoms } from "../chem/eta";
 import { withDoubleHydrogens } from "../configuration/doubleHydrogens";
 import { APPEAR_MS, HELD_MOST_MS, LEAVE_MS, appearedOnClock, fadedLeft, fadedOf, grownIn, leftOnClock, shrunkOut, stillAppearing, stillLeaving, strengthOf, type Appeared, type Left } from "../utils/appear";
 import { tellPageComing } from "../utils/pageComing";
+import { bracketsSaid } from "../utils/bracketsRound";
 import { nextWriteStep, writeMoving, writingAt, writtenLetters, type WriteStep } from "../utils/writtenLetters";
 
 /**
@@ -61,6 +63,9 @@ function sameList<T>(a: readonly T[], b: readonly T[]): boolean {
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
   return true;
 }
+
+/** Whether two say the same level of each atom. */
+const sameLevels = (a: ReadonlyMap<number, number>, b: ReadonlyMap<number, number>): boolean => a.size === b.size && [...a].every(([id, level]) => b.get(id) === level);
 
 /** The id the atom a bond is being drawn out to goes by until it is made. */
 export const EXTENDING_ATOM_ID = -1;
@@ -196,6 +201,11 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   // bonds changed is taken again - lib/chem/layoutStructures)
   const takenAtoms = useRef(new WeakMap<Atom, LAtom>());
   const takenBonds = useRef(new WeakMap<Bond, LBond>());
+  // (the atoms whose charges stand at brackets round them, not at themselves: utils/bracketsRound)
+  const shapes = useEditor((s) => s.shapes);
+  const aside = useMemo(() => bracketsSaid(shapes, model).aside, [shapes, model]);
+  // (a repeat unit whose count is being written: the field stands where its count did, blank under it - components/BracketWord2D)
+  const counting = useEditor((s) => (s.bracketTyping && "unit" in s.bracketTyping ? s.bracketTyping.unit : null));
   const atoms: LAtom[] = useMemo(() => {
     const kept = takenAtoms.current;
     const dragged = draggedId != null ? model.atoms.find((a) => a.id === draggedId) : undefined;
@@ -206,12 +216,13 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
         ? withDoubleHydrogens(model, [{ id: dragged.id, x: dragX, y: dragY }, ...(mate ? [{ id: mate.id, x: mate.x + dragX - dragged.x, y: mate.y + dragY - dragged.y }] : [])]).map((m) => [m.id, m])
         : [],
     );
+    const taken = (a: Atom, at?: Pt): LAtom => (aside.has(a.id) ? { ...layoutAtomOf(a, at), chargeAside: true } : layoutAtomOf(a, at));
     const out: LAtom[] = model.atoms.map((a) => {
       const place = ledTo.get(a.id);
-      if (place) return layoutAtomOf(a, { x: place.x, y: place.y });
+      if (place) return taken(a, { x: place.x, y: place.y });
       let l = kept.get(a);
-      if (!l) kept.set(a, (l = layoutAtomOf(a)));
-      return l;
+      if (!l || !!l.chargeAside !== aside.has(a.id)) kept.set(a, (l = taken(a)));
+      return counting != null && l.sgroups?.some((g) => g.id === counting) ? { ...l, sgroups: l.sgroups.map((g) => (g.id === counting ? { ...g, label: " " } : g)) } : l;
     });
     // (a stroke on empty space: its own new atom where it starts - once it has a bond: alone, it is a bare vertex with its mark, never a
     //  lone CH4 - StrokeStart2D)
@@ -227,7 +238,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
       out.push({ id: EXTENDING_ATOM_ID - 1000, x: preview.x, y: preview.y, el: "C" });
     }
     return out;
-  }, [model, draggedId, withId, dragX, dragY, stroke, preview, growStep]);
+  }, [model, aside, counting, draggedId, withId, dragX, dragY, stroke, preview, growStep]);
   // Where each atom is drawn: where it is, or - after a Clean-up, an undo, a
   // snap - on its way there, each structure turning as a whole and settling
   // into its new shape (utils/glide) rather than jumping. An atom being
@@ -673,16 +684,31 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     laidAt.current != null && sameAtZooms(opts, shownBonds, laidAt.current, zoom) ? laidAt.current : zoom;
   laidAt.current = layoutZoom;
   const laid = useRef(structureLayouts());
+  // (the level of the page each structure is on - one leaving the page, on the one it was on)
+  const levelsWere = useRef<ReadonlyMap<number, number>>(new Map());
+  const atomLevel = useMemo(() => {
+    const now = atomLevels(model);
+    const gone = [...levelsWere.current].filter(([id]) => leavers.current.has(id) && !now.has(id));
+    const all = gone.length ? new Map([...now, ...gone]) : now;
+    // (the same where nothing of it changed: the drawing is not laid out again)
+    return sameLevels(all, levelsWere.current) ? levelsWere.current : (levelsWere.current = all);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- drawnAtoms: which are leaving
+  }, [model, drawnAtoms]);
   // (a press held - a selection turned by its handle, or dragged, or an atom dragged: what it only carries keeps its layout, carried, and is
   //  laid out again once it is let go; what it reshapes reads its configuration as last read until then)
   const moving = useEditor((s) => s.panHold.active || s.moveDrag.active);
   const layout = useMemo(
-    () => layoutByStructure(written, shownBonds, opts, layoutZoom, laid.current, [fonts, abbreviations], moving),
-    [written, shownBonds, opts, layoutZoom, fonts, abbreviations, moving],
+    () => layoutByStructure(written, shownBonds, opts, layoutZoom, laid.current, [fonts, abbreviations], moving, atomLevel),
+    [written, shownBonds, opts, layoutZoom, fonts, abbreviations, moving, atomLevel],
   );
   lastLaid.current = { atoms: written, layout };
   const value = useMemo(
-    () => ({ atoms: written, bonds: shownBonds, opts, layout, laidAt: layoutZoom, growing: levels.current, leaving: leavers.current, faded: faded.current, held: heldAtoms.current, letters }),
+    () => {
+      const whole: DrawnLayout = { atoms: written, bonds: shownBonds, opts, layout, laidAt: layoutZoom, growing: levels.current, leaving: leavers.current, faded: faded.current, held: heldAtoms.current, letters };
+      if (!layout.byLevel) return { ...whole, levels: [{ level: 0, drawn: whole }] };
+      const levelled = [...layout.byLevel].sort((a, b) => a[0] - b[0]);
+      return { ...whole, levels: levelled.map(([level, part]) => ({ level, drawn: { ...whole, layout: part, letters: letters.shareOf(level) } })) };
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- levels, held: worked out with the atoms, each a new one as it changes; leaving and faded change with the levels
     [written, shownBonds, opts, layout, layoutZoom, levels.current, heldAtoms.current],
   );
@@ -691,11 +717,18 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     let strongest = 0;
     for (const { id } of value.atoms) {
-      if (!value.leaving.has(id)) strongest = Math.max(strongest, strengthOf(id, value.growing, value.held));
+      if (!value.leaving?.has(id)) strongest = Math.max(strongest, strengthOf(id, value.growing, value.held));
       if (strongest >= 1) break;
     }
     tellPageComing(store, strongest);
   }, [store, value]);
+  // (a level gone, or the drawing on one again: none of its letters waited for)
+  const levelsDrawn = useRef<readonly unknown[]>([letters]);
+  useLayoutEffect(() => {
+    const now: readonly unknown[] = value.levels.map((l) => (l.drawn.letters === letters ? letters : l.level));
+    for (const was of levelsDrawn.current) if (!now.includes(was)) letters.leave(was);
+    levelsDrawn.current = now;
+  }, [value, letters]);
   return (
     <DrawnZoomContext.Provider value={drawnZoom}>
       <DrawnClockContext.Provider value={moveClock}>

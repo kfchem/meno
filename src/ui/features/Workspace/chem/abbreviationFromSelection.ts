@@ -7,6 +7,7 @@ import { contractToAbbreviation, emptyWorkspaceDocument, expandAbbreviation } fr
 import { readStereo } from "../../../../lib/layout/drawn";
 import { drawingOf, undrawnHydrogens } from "./drawing";
 import { lentFormDrawn } from "./identityOf";
+import { holdsUnit } from "../../../../lib/chem/repeatCount";
 import { isQuadruple } from "../../../../lib/chem/perception/graph";
 import { lentBond } from "../../../../lib/chem/perception/lentBond";
 
@@ -47,6 +48,7 @@ export function abbreviationFromSelection(
   }
   const labelled = inside.find((a) => !isElementSymbol(a.el) || a.abbrev || a.list || a.rgroups?.length);
   if (labelled) return { problem: `${labelled.el} is a label, not an element: expand it first.` };
+  if (holdsUnit(inside)) return { problem: "It has a repeat unit in brackets, whose count an abbreviation does not say." };
   const inner = model.bonds.filter((b) => ids.has(b.a) && ids.has(b.b));
   // held together?
   const reached = new Set([inside[0].id]);

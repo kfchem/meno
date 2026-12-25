@@ -576,10 +576,52 @@ words, a width they break into lines at, and how their lines lie.
   shape: Quick Add's *Arrow* draws it, with its kinds, heads, dashes,
   weight, colour and corners in its menu (docs/EDITOR-2D.md, *Arrows*). A
   plain line with no head stays a shape.
-- **Under the drawing, over pictures and PDFs**: a shape never hides a
-  bond. A shape with no fill lets a press inside it through to what is
+- **Under the drawing, over pictures and PDFs**, unless it, or what it lies
+  on, is brought to the front or sent to the back (docs/EDITOR-2D.md, *Front
+  and back*). A shape with no fill lets a press inside it through to what is
   under it; its line is its own.
 - **Saved, copied, undone, and in pictures as vectors.**
+
+### Brackets
+
+Brackets are a shape too: a pair of them, square or round, round whole
+structures or round any part of the page, with a word at their upper right.
+(Round a part of a chain, across two of its bonds, they are a repeat unit's,
+which belong to the drawing: docs/EDITOR-2D.md, *Brackets round a repeat
+unit*.)
+
+- **From the menu**: *Brackets around these*, beside *Box around these*, for
+  atoms and bonds, whole structures and whatever else is selected.
+- **From Quick Add**: *Brackets*, in *Marks on the page*. They come along
+  under the pointer and ease onto what is under it - what was selected as
+  Quick Add was opened, or a structure - and off it again; held still on one
+  a while they come free of it. A click puts them down, a drag on the page
+  draws them out by their corners, Escape lets them go, and nothing stays
+  on after.
+- **They follow what they are round** (`Shape.around`): a third of a bond
+  clear of it as it is drawn, wherever it is moved, turned, drawn on or laid
+  out anew, and gone with the last of it. Dragged by their line, moved with
+  the arrow keys or sized by a corner, they stay as they are put, and follow
+  nothing. Deleted, they take nothing with them.
+- **The word at the upper right** (*At the corner* in their menu, or a click
+  on it): a double dagger, a charge, nothing, or a word typed. A double
+  dagger and a word are as large as the drawing's labels, a charge as small
+  as an atom's.
+- **The charge of what is inside.** Round whole structures that are charged
+  together, brackets show the charge of all of them by themselves, and the
+  atoms are drawn without theirs, so that it is said once. That is the
+  drawing's alone: the atoms keep their charges, and a file, a SMILES and a
+  formula have them. With a double dagger there the charges stay at the
+  atoms.
+- **A charge typed is a word**, and changes no atom's charge. Where it is
+  not the charge of what is inside, the atoms are drawn with theirs and the
+  brackets have the small mark (docs/WORKSPACE.md, *A thing's notice*), which
+  says both charges.
+- **Their line**: square or round (*Form*, one row), its width, dashed, and
+  its colour as a box has them; no fill.
+- **In every picture** of the page, on slides and in copies, as a shape is.
+  A MOL or SD file has no place for them, and does not have them. A
+  conversation neither reads nor sets them, as it does no shape.
 
 ## Guides
 
@@ -701,7 +743,9 @@ size: a figure for a paper, a page of a handout, a poster's panel.
   - pictures as they show (a film as the frame it shows); the pages of
     PDFs as they lie, as their authors allow printing them - one that may
     not be printed is left out of the print, and that is said.
-  Under the drawing: the PDFs' pages, then the pictures. Nothing else of
+  Under the drawing: the PDFs' pages, then the pictures - and where things
+  were brought to the front or sent to the back, all of them in that order
+  (docs/EDITOR-2D.md, *Front and back*). Nothing else of
   the page is printed: no slide or other print frame, text's sheet,
   workflow or conversation.
 - **One frame is printed at a time.** Several print frames printed as one
@@ -1047,7 +1091,7 @@ Shift+Enter, since Enter keeps the words, as it did before.
 - `store/types.ts` `Shape` (its kind, two corners or two ends, a callout's
   tail, its weight, dashed, its line's colour - or
   `"none"` - and its fill) and `Caption.shape`, the shape words are in;
-  `document.ts` `addShape`, `updateShape`, `restyleShapes`, `orderShapes`,
+  `document.ts` `addShape`, `updateShape`, `restyleShapes`, `orderThings`,
   `removeShapes` (their words with them), `withShapeWords` (words about the
   shape's middle, as wide as it is inside, less a third of a bond either
   side - the rectangle within an ellipse) and `MarkPlaces.shapes`;
@@ -1072,7 +1116,9 @@ Shift+Enter, since Enter keeps the words, as it did before.
   shapes: *Line* (*None*, no line), *Fill* and *Light fill* (each colour a
   quarter of the way from white).
 - Pictures of the page (`Layout.shapes`): SVG paths and EMF polygons and
-  pens, under everything else, from the back. An ellipse, and a rounded
+  pens, under everything else, from the back - but for things brought to the
+  front or sent to the back: the page's levels are written one after
+  another, each whole (`lib/chem/levelledPicture`). An ellipse, and a rounded
   rectangle's or a callout's corners, go as the curves they are
   (`outlineCurve`: cubic Bezier segments, begun at a smooth point so that a
   line drawn round meets itself with no seam) - SVG curves, EMF+

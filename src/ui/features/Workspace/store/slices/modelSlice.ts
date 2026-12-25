@@ -3,10 +3,11 @@ import { leftTogether } from "../../utils/readNotes";
 import { useNotices } from "../../../../notices";
 import { cutShort, madeWords, wordsHead, wordsSaid } from "../../chem/keptAsWords";
 import { tieRenumbered, wordsNotCutFreed } from "../../utils/tiedCaptions";
+import { aroundRenumbered } from "../../utils/bracketsRound";
 import { styleOf } from "../../../../../lib/chem/style";
 import type { Ref } from "../../../../../lib/chem/reference";
 import { wordsSet } from "../../../../../lib/chem/captions";
-import { labelSetOf } from "../../../../../lib/chem/layout2d";
+import { labelSetOf, type LabelWeight } from "../../../../../lib/chem/layout2d";
 import type { LabelSide } from "../../../../../lib/layout/names";
 import { labelSidesIn, labelSidesKept } from "../../utils/labelSide";
 import type { ShowBox } from "../../utils/viewShow";
@@ -480,7 +481,7 @@ export const createModelSlice = (
   },
 
   putMark: (of: ops.MarkOf, at: MarkAt | null, gesture?: string) => {
-    doc.edit(at ? "move mark" : "put mark back", (d) => ops.putMark(d, of, at), gesture ? gestureStep(`mark:${gesture}`) : undefined);
+    doc.edit(at ? "move mark" : "unit" in of ? "delete brackets" : "put mark back", (d) => ops.putMark(d, of, at), gesture ? gestureStep(`mark:${gesture}`) : undefined);
   },
 
   deleteSelection: (asked?: SelectionHeld) => {
@@ -715,6 +716,11 @@ export const createModelSlice = (
     doc.edit("label side", (d) => ops.setLabelSides(d, taking, side));
   },
 
+  // (the labels of a part set bold from its menu, as one step; null, regular again)
+  setLabelWeight: (ids: Iterable<number>, weight: LabelWeight | null) => {
+    doc.edit("label weight", (d) => ops.setLabelWeight(d, ids, weight));
+  },
+
   deleteAtom: (id: number) => {
     if (editBonds(doc, "delete atom", (d) => ops.deleteParts(d, [id], []), "deleted")) {
       forgetDeleted(set);
@@ -879,7 +885,7 @@ export const createModelSlice = (
     // and those whose words could not be read after them, numbered on, kept as the file named them: store/types `LostText`)
     const read = ws.texts.filter((t) => t.text != null);
     const unread = ws.texts.filter((t) => t.text == null);
-    const placed = (t: SavedText) => ({ ...(t.markdown ? { markdown: true as const } : {}), ...(t.at ? { at: t.at } : {}), ...(t.point != null ? { point: t.point } : {}), ...(t.reading === false ? { reading: false as const } : {}), ...(t.icon ? { icon: true as const } : {}), ...(t.of ? { of: "step" in t.of ? t.of : { molecule: t.of.molecule + 1 } } : {}) });
+    const placed = (t: SavedText) => ({ ...(t.markdown ? { markdown: true as const } : {}), ...(t.at ? { at: t.at } : {}), ...(t.point != null ? { point: t.point } : {}), ...(t.reading === false ? { reading: false as const } : {}), ...(t.icon ? { icon: true as const } : {}), ...(t.level ? { level: t.level } : {}), ...(t.of ? { of: "step" in t.of ? t.of : { molecule: t.of.molecule + 1 } } : {}) });
     const texts = read.map((t, i) => ({ id: i + 1, name: t.name, text: t.text!, ...placed(t) }));
     const textsLost = unread.map((t, i) => ({ id: read.length + i + 1, name: t.name, sha256: t.sha256, ...placed(t) }));
     const shownSaved = ws.textShown != null ? ws.texts[ws.textShown] : undefined;
@@ -1209,6 +1215,8 @@ export const createModelSlice = (
         molecules3d,
         ...(arrows.length ? { arrows: mapped } : {}),
         ...(cycles.length ? { cycles: cycles.map((c) => endsRenamed(c, atomOf, (id) => wordsOf.get(id))) } : {}),
+        // (and brackets round atoms pasted with them, round the pasted ones)
+        ...(shapes.some((s) => s.around) ? { shapes: shapes.map((s) => aroundRenumbered(s, atomOf)) } : {}),
         ...(words.some((w) => w.of) ? { captions: words.map((w) => tieRenumbered(w, atomOf, (k) => (k < carried.length ? k : undefined))) } : {}),
       };
       // (the drawing put down already, its free orbitals with it: here, what else lies on the page)

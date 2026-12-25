@@ -22,6 +22,7 @@ import { atomLitAt } from "../utils/labelHits";
 import { bondInFront } from "../utils/inFront";
 import { typedIntoField } from "./pageField";
 import { selectionIsBond } from "../store/slices/selectionSlice";
+import { atomLevels } from "../utils/pageOrder";
 
 export default function BondsPick2D() {
   const { camera, gl } = useThree();
@@ -285,6 +286,8 @@ export default function BondsPick2D() {
       key={remountKey}
       args={[undefined as any, undefined as any, countCap]}
       frustumCulled={false}
+      // (the level of the page a bond's structure is on: what is over it there takes the pointer - pageGl/PageLevels)
+      userData={{ pageLevelOf: (i?: number) => (i == null ? 0 : (atomLevels(model).get(model.bonds[i]?.a) ?? 0)) }}
       onDoubleClick={(e) => {
         const idx = (e as any).instanceId as number | undefined;
         if (idx == null || idx < 0) return; // skip if not this mesh

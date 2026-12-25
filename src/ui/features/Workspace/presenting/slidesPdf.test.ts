@@ -42,7 +42,7 @@ beforeAll(async () => {
 /** What the PDF is made with here: the drawing as Export draws it, the letters Meno's own, a picture one red pixel. */
 function deps(st: () => ReturnType<ReturnType<typeof editor>["state"]>, seen: string[] = []): PageDeps & PagesDeps {
   return {
-    drawing: async (part, dpi) => (seen.push(`drawn at ${dpi}`), drawingSvg({ ...part, molecules3d: undefined }, st(), styleOf(st().docStyle))),
+    drawing: async (part, dpi) => (seen.push(`drawn at ${dpi}`), [{ level: 0, svg: drawingSvg({ ...part, molecules3d: undefined }, st(), styleOf(st().docStyle)) }]),
     allowed: async (sha) => (sha.startsWith("n") ? "no" : "full"),
     pdfPage: async () => new Uint8Array(1),
     picture: async (p) => ({ bytes: new Uint8Array([p.id]), media: p.media }),
@@ -171,7 +171,7 @@ describe("the slides as a PDF", () => {
     const style = styleOf(state().docStyle);
     const exported = await seenDrawingSvg(part, state(), style);
     expect(exported).toContain(">Bond orders unknown</text>");
-    const drawn = await slideDrawing(state(), style)(part, 300);
+    const drawn = (await slideDrawing(state(), style)(part, 300)).map((d) => d.svg).join();
     expect(drawn).toContain("<image ");
     expect(drawn).not.toContain("<text");
   });

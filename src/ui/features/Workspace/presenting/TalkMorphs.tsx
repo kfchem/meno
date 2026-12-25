@@ -30,6 +30,8 @@ import { slideFit } from "./slides";
 import { stageOf } from "./stage";
 import { talkFadesOf } from "./talkFades";
 import { Turn, type TalkTurns } from "./talkTurns";
+import { atLevel } from "../pageGl/levels";
+import { levelOfThing } from "../utils/pageOrder";
 
 /** How long the page rests, in ms, before the next pair of the talk is made ready: a click on goes before it. */
 const REST_MS = 60;
@@ -208,9 +210,11 @@ function OneTurn({ m, made, turns, style }: { m: Morph; made: Made; turns: TalkT
     },
     [turn, told],
   );
+  // (on the level of the page each of the two lies on; one drawing of both, on the higher, so that nothing under either comes over it)
+  const lies = [one, other].map((t) => levelOfThing(store.getState(), t));
   if ("between" in made && made.as === "one") {
     return (
-      <Unseen put={(g) => void (turn.drawn = g)}>
+      <Unseen level={Math.max(...lies)} put={(g) => void (turn.drawn = g)}>
         <InBetween way={made.between} side={0} turn={turn} ready={() => ready(0)} />
       </Unseen>
     );
@@ -221,7 +225,7 @@ function OneTurn({ m, made, turns, style }: { m: Morph; made: Made; turns: TalkT
         const way = "stand" in made ? made.stand[i] : null;
         if ("stand" in made && !way) return null;
         return (
-          <Unseen key={i} put={(g) => void (turn.stand[i] = g)}>
+          <Unseen key={i} level={lies[i]} put={(g) => void (turn.stand[i] = g)}>
             {"between" in made ? <InBetween way={made.between} side={i} turn={turn} ready={() => ready(i)} /> : <Becoming2D way={way!} t={0} u={0} ready={() => ready(i)} />}
           </Unseen>
         );
@@ -231,12 +235,12 @@ function OneTurn({ m, made, turns, style }: { m: Morph; made: Made; turns: TalkT
 }
 
 /** A group put on the page by what draws it, and not there till then. */
-function Unseen({ put, children }: { put: (g: THREE.Group | null) => void; children: ReactNode }) {
+function Unseen({ level, put, children }: { level: number; put: (g: THREE.Group | null) => void; children: ReactNode }) {
   const latest = useRef(put);
   latest.current = put;
   const ref = useCallback((g: THREE.Group | null) => {
     if (g) g.visible = false;
     latest.current(g);
   }, []);
-  return <group ref={ref}>{children}</group>;
+  return <group ref={ref} userData={atLevel(level)}>{children}</group>;
 }

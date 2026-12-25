@@ -23,13 +23,14 @@ function ringAtoms(c: { c: { x: number; y: number }; key?: string }, atoms: read
   const far = (a: { x: number; y: number }) => Math.hypot(a.x - c.c.x, a.y - c.c.y);
   return atoms.length ? [atoms.reduce((n, a) => (far(a) < far(n) ? a : n)).id] : [];
 }
+import { atLevel } from "../pageGl/levels";
 
 export default function AromaticCircles2D() {
   const { camera, invalidate } = useThree();
   const style = useDrawingStyle();
   const { toggleRing } = useEditor();
   // the rings' circles come with the rest of the drawing
-  const { atoms, bonds, opts, layout, growing, leaving, faded, held } = useDrawnLayout();
+  const { atoms, bonds, opts, layout, growing, leaving, faded, held, levels } = useDrawnLayout();
   const [now, setNow] = useState(0);
   // each circle as last laid out, with how far it is in view; the preview's
   // last place, with how far it is in view
@@ -278,6 +279,8 @@ export default function AromaticCircles2D() {
   if (preview) previewSeen.current.last = preview;
   previewSeen.current.on = !!preview;
   const lastPreview = previewSeen.current.last;
+  // (each on the level of the page its structure is on)
+  const levelled = new Map(levels?.flatMap((l) => l.drawn.layout.circles.map((c) => [c as unknown, l.level] as const)));
   return (
     <group>
       {[...circleSeen.current.entries()].map(([k, { level, c, atom }]) => {
@@ -297,6 +300,7 @@ export default function AromaticCircles2D() {
         const thin = thinLine(lw * size, 1 / Math.max(dpr, 1));
         return (
           <JoinedGroup key={k} atoms={() => ringAtoms(c, atoms)}>
+          <group userData={atLevel(levelled.get(c))}>
           <CapJoinLine
             points={pts}
             color={c.color ?? opts.bondColor ?? "black"}
@@ -309,6 +313,7 @@ export default function AromaticCircles2D() {
             renderOrder={25}
             opacity={level * strengthOf(atom, growing, held) * drawnInk(opts, zoom, dpr).ink}
           />
+          </group>
           </JoinedGroup>
         );
       })}

@@ -261,8 +261,8 @@ function keptDrawn(part: Model, expanded: ReadonlySet<number>, referred: Readonl
  * put on part of it (docs/LAYOUT-2D.md, *What a group is left drawn for*), each with why. Atoms: each an arrow has an end on or an orbital
  * is on, a map that stands was made of, or a mark that stands is on. Bonds, no label taking in both atoms of one: each an arrow has an end
  * on or an orbital is on, each of a ring filled with a colour or given a circle, each with such a mark, each single one drawn bold, hashed
- * or dashed but the front edge of a ring in perspective, and each whose atoms or itself are not all of one colour and highlight, or not all
- * numbered, so that a group written is of one look, which its label takes. A label on the page with any of these goes into no larger one.
+ * or dashed but the front edge of a ring in perspective, and each whose atoms or itself are not all of one colour and highlight, or whose
+ * atoms are not all bold or numbered alike, so that a group written is of one look, which its label takes. A label on the page with any of these goes into no larger one.
  */
 function heldDrawn(m: Model, out: readonly LabelOut[], tied: Tied | undefined): { atoms: Map<number, Stayed["why"]>; bonds: Map<number, Stayed["why"]> } {
   const atoms = new Map<number, Stayed["why"]>();
@@ -282,7 +282,7 @@ function heldDrawn(m: Model, out: readonly LabelOut[], tied: Tied | undefined): 
   for (const b of m.bonds) {
     const [p, q] = [at.get(b.a)!, at.get(b.b)!];
     if (p.el === "H" || q.el === "H") continue;
-    const unlike = numbered(p) !== numbered(q) || (["color", "highlight"] as const).some((k) => p[k] !== q[k] || (!!b[k] && b[k] !== p[k]));
+    const unlike = numbered(p) !== numbered(q) || p.weight !== q.weight || (["color", "highlight"] as const).some((k) => p[k] !== q[k] || (!!b[k] && b[k] !== p[k]));
     // (a double bond's "bold" is only the line its second one lies beside, Clean-up's own)
     const line = b.order === 1 && (b.display === "hashed" || b.display === "dashed" || (b.display === "bold" && !(widens(b, b.a) && widens(b, b.b))));
     if (unlike || line) bonds.set(b.id, "mark");

@@ -1,5 +1,6 @@
 import type { JobState } from "../../../../../lib/jobs";
-import { LIGANDS_NOT_STATED, NOT_STATED_WHY } from "../../../../../lib/chem/ligandsNotStated";
+import { NOT_STATED_WHY } from "../../../../../lib/chem/ligandsNotStated";
+import { REPEATS_WHY } from "../../../../../lib/chem/repeatCount";
 import type { StoreApi } from "zustand";
 import { join } from "@tauri-apps/api/path";
 import { readFile } from "@tauri-apps/plugin-fs";
@@ -24,7 +25,7 @@ import { styleOf } from "../../../../../lib/chem/style";
 import { useAppSettings } from "../../../../../lib/settings/appSettings";
 import * as ops from "../../document";
 import type { WorkspaceDocument } from "../../document";
-import { bareAtomsOf, bareNames, blocksOf, isNotStated, notStatedIn, blockOf, CONFORMERS_MS, drawnBlocksOf, moleculeOf, searchedFor, stereoRows } from "../../chem/make3d";
+import { bareAtomsOf, bareNames, blocksOf, leftWhy, notStatedWhy, blockOf, CONFORMERS_MS, drawnBlocksOf, moleculeOf, searchedFor, stereoRows } from "../../chem/make3d";
 import { FaceNotMade, facesMade } from "../../chem/facesMade";
 import { stereoAsked } from "../../chem/asked3d";
 import { anyOpen, isomersToMake, openStereo, withChosen, withOwnCip } from "../../chem/openStereo";
@@ -177,21 +178,25 @@ export const BARE_WHY = "one atom alone has no 3D structure";
 export const NOT_MADE_WHY = "could not be made in 3D";
 /** Why a step on structures drawn sets aside one with a metal whose ligands are not stated: it has no formula, so no mass or other value from one (lib/chem/ligandsNotStated). */
 export const NOT_STATED_COMPOSITION_WHY = `no formula: ${NOT_STATED_WHY}`;
+/** What a step answers for a structure whose composition is not stated - its ligands, or how often a repeat unit comes (chem/make3d `notStatedWhy`): `said`, what it did not work out, and why. */
+const notStatedAnswer =
+  (said: string) =>
+  ({ why, state }: { why: string; state: string }) => ({ aside: `${said}: ${why}`, kind: state });
 /** Why *Check structures* sets aside one with a metal whose ligands are not stated: there is nothing whole to count (lib/chem/ligandsNotStated). */
 export const NOT_STATED_CHECK_WHY = `not checked: ${NOT_STATED_WHY}`;
 
 /**
- * What a step on structures drawn answers for each of `drawn`: those with a metal whose ligands are not stated (lib/chem/ligandsNotStated)
- * never asked about - each answered `aside` - and the rest asked of `ask` together, in their order (none asked where none is left).
+ * What a step on structures drawn answers for each of `drawn`: those whose composition is not stated - a metal's ligands, a repeat
+ * unit's count (chem/make3d `notStatedWhy`) - never asked about - each answered `aside`, told why - and the rest asked of `ask` together, in their order (none asked where none is left).
  * Where `ask` says why it could not answer, that.
  */
-export async function notStatedAside<A>(drawn: readonly Model[], ask: (asked: Model[]) => Promise<A[] | string>, aside: A): Promise<A[] | string> {
-  const unstated = drawn.map((m) => notStatedIn(m).length > 0);
+export async function notStatedAside<A>(drawn: readonly Model[], ask: (asked: Model[]) => Promise<A[] | string>, aside: (why: { why: string; state: string }) => A): Promise<A[] | string> {
+  const unstated = drawn.map((m) => notStatedWhy(m));
   const asked = drawn.filter((_, i) => !unstated[i]);
   const said = asked.length ? await ask(asked) : [];
   if (typeof said === "string") return said;
   let k = 0;
-  return drawn.map((_, i) => (unstated[i] ? aside : said[k++]));
+  return drawn.map((_, i) => (unstated[i] ? aside(unstated[i]!) : said[k++]));
 }
 
 /** Why a structure drawn with a metal whose ligands are not stated was not made in 3D (lib/chem/ligandsNotStated). */
@@ -202,10 +207,14 @@ export function bareLeft(places: readonly number[], of: number): string {
   return `${structuresAt(places)} of ${of} left out: one atom alone has no 3D structure`;
 }
 
-/** The structures not made in 3D because each holds a metal whose ligands are not stated (lib/chem/ligandsNotStated), by their places among `of`. */
-export function notStatedLeft(places: readonly number[], of: number): string {
-  return `${structuresAt(places)} of ${of} left out: ${places.length === 1 ? NOT_STATED_WHY : "their ligands are not stated"}`;
+/** The structures not made in 3D because the composition of each is not stated (chem/make3d `notStatedWhy`), by their places among `of`, and the one why of them all. */
+export function notStatedLeft(places: readonly number[], of: number, why: string = NOT_STATED_WHY): string {
+  return `${structuresAt(places)} of ${of} left out: ${places.length === 1 ? why : (WHY_OF_SEVERAL.get(why) ?? why)}`;
 }
+const WHY_OF_SEVERAL: ReadonlyMap<string, string> = new Map([
+  [NOT_STATED_WHY, "their ligands are not stated"],
+  [REPEATS_WHY.count, "how many times their repeat units come is not stated"],
+]);
 
 /** A structure made in 3D without some of its parts, by its place: its lone ions named, any other part counted - only its first is made. */
 export function partsLeft(place: number, bare: string | undefined, others: number): string {
@@ -471,11 +480,11 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     let answers: Checked[] | null;
     working({ done: 0 });
     try {
-      // (a structure with a metal whose ligands are not stated is not read: set aside, and said why - lib/chem/ligandsNotStated)
+      // (a structure whose composition is not stated is not read: set aside, and said why - chem/make3d `notStatedWhy`)
       const said = await notStatedAside<Checked>(
         entries.map((e) => e.drawn),
         async (asked) => (await checkedOff(asked, keep, how, id)) ?? "",
-        { aside: NOT_STATED_CHECK_WHY, kind: LIGANDS_NOT_STATED },
+        notStatedAnswer("not checked"),
       );
       // (stopped between two: no answers)
       answers = typeof said === "string" ? null : said;
@@ -1102,8 +1111,8 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     const free: number[] = [];
     // (those that are a lone atom or ion alone, by their places: one atom alone has no 3D structure - left out, and said so)
     const bareOnly: number[] = [];
-    // (those with a metal whose ligands are not stated, by their places: no composition, so no 3D structure - left out, and said so)
-    const unstatedOnly: number[] = [];
+    // (those whose composition is not stated, by why, each its places: no 3D structure - left out, and said so)
+    const unstatedOnly = new Map<string, number[]>();
     // (those made without some of their parts - a salt's counter-ion, which has no 3D structure; any part past the first: said, each by its place)
     const partly: string[] = [];
     // (each structure drawn not made, as it came, with why: in the step's Failed exit, to be followed and wired on - into Stereoisomers, one left open)
@@ -1136,10 +1145,11 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
           notMadeDrawn.push({ place, drawn: partOf(model, new Set(atoms)), record: { ...kept, status: { failed: earlier ? `${why} (earlier: ${earlier})` : why } } });
         };
         if (!block) {
-          if (bare.some(isNotStated)) unstatedOnly.push(place + 1);
+          const why = bare.map(leftWhy).find((w) => w);
+          if (why) unstatedOnly.set(why, [...(unstatedOnly.get(why) ?? []), place + 1]);
           else if (bare.length) bareOnly.push(place + 1);
           else failed.push(place + 1);
-          asideAs(bare.some(isNotStated) ? NOT_STATED_3D_WHY : bare.length ? BARE_WHY : NOT_MADE_WHY);
+          asideAs(why ? `no 3D structure: ${why}` : bare.length ? BARE_WHY : NOT_MADE_WHY);
           continue;
         }
         let made;
@@ -1246,7 +1256,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     }
     const of = drawnIn(input);
     // (each not made said: those that could not be, and those whose stereo is left open)
-    const unmade = [...(failed.length ? [notMade(failed, of)] : []), ...(open.length ? [stereoOpen(open, of)] : []), ...(bareOnly.length ? [bareLeft(bareOnly, of)] : []), ...(unstatedOnly.length ? [notStatedLeft(unstatedOnly, of)] : [])];
+    const unmade = [...(failed.length ? [notMade(failed, of)] : []), ...(open.length ? [stereoOpen(open, of)] : []), ...(bareOnly.length ? [bareLeft(bareOnly, of)] : []), ...[...unstatedOnly].map(([why, places]) => notStatedLeft(places, of, why))];
     // (made, but said: their stereo not held - only those that were made)
     const freed = free.filter((p) => !failed.includes(p));
     // (none made, and none to set aside: nothing came that could be - else those not made, in the Failed exit, each saying why)
@@ -1296,15 +1306,15 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     try {
       const client = await pluginClient(plugin);
       // (each as its entry draws it: on the page, then held - inputEntries)
-      // (a structure with a metal whose ligands are not stated has no composition to give the plugin: set aside, and said why -
-      //  lib/chem/ligandsNotStated; the plugin is asked about the rest)
+      // (a structure whose composition is not stated has none to give the plugin: set aside, and said why - chem/make3d
+      //  `notStatedWhy`; the plugin is asked about the rest)
       const said = await notStatedAside(
         entries.map((e) => e.drawn),
         async (asked) => {
           const given = asked.map((drawn) => ({ molblocks: drawnBlocksOf(drawn, drawn.atoms.map((a) => a.id)).map((b) => b.molblock) }));
           return readDrawnAnswers(await client.run(step.kind, given, options, "structures", drawnMs(given.length)), asked.length);
         },
-        { aside: NOT_STATED_COMPOSITION_WHY, kind: LIGANDS_NOT_STATED },
+        notStatedAnswer("no formula"),
       );
       if (typeof said === "string") return void fail(id, said, at, key);
       answers = said;

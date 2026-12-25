@@ -5,7 +5,7 @@ import { acsWorldOptions, NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { wordSpace } from "../../../../lib/chem/captions";
 import { labelSetOf, layoutMolecule, runsPlaces, runsWidth, type Atom as LAtom, type TextRun } from "../../../../lib/chem/layout2d";
 import { clickSpread, DRAW_BACK_MS, SPREAD_MS } from "../components/selectionShade";
-import { WRITE_MS, writeMoving, writingAt, writtenLetters } from "../utils/writtenLetters";
+import { lettersOver, WRITE_MS, writeMoving, writingAt, writtenLetters } from "../utils/writtenLetters";
 import { frameClock } from "../../../theme/motion";
 
 /** Runs set alike side by side as one. */
@@ -106,6 +106,15 @@ describe("a label written over an atom: begun, kept and let go", () => {
 describe("a label's letters as they are written over its atom", () => {
   const o = acsWorldOptions([], [], { units: "world" });
   const set = labelSetOf(o);
+  it("are bold over an atom whose label is, where they are regular over another: as the label is drawn once kept", () => {
+    const { items } = writtenLetters("NH2", o.fontPx, set);
+    const over = lettersOver({ weight: "bold" }, items);
+    expect(over.flatMap((t) => t.runs ?? []).map((r) => r.bold)).toEqual(over.flatMap((t) => t.runs ?? []).map(() => true));
+    expect(over.map((t) => [t.text, t.x, t.y])).toEqual(items.map((t) => [t.text, t.x, t.y]));
+    expect(lettersOver({}, items)).toBe(items);
+    expect(lettersOver(undefined, items)).toBe(items);
+  });
+
   it("sets its first letter on the atom - a two-letter symbol's middle", () => {
     const one = writtenLetters("O", o.fontPx, set);
     expect(one.dx).toBeCloseTo(0, 9);

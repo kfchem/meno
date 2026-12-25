@@ -48,6 +48,7 @@ import { spotMoving, spotOn } from "./figureTie";
 import { atomAtSpot } from "../utils/figures";
 import { greatest, least } from "../../../../lib/chem/lists";
 import { ThingGroup } from "../presenting/AwayGroup";
+import { atLevel } from "../pageGl/levels";
 
 /** Where pictures lie: under the drawing and its selection's shade, over the PDFs (Pdfs2D's -0.4); each put there later a little over the one before - far enough apart for the depth buffer to tell them apart. */
 const Z = -0.3;
@@ -383,7 +384,7 @@ const Picture = memo(function Picture({
   return (
     <>
     <ThingGroup thing={`picture:${p.id}`}>
-    <group position={[p.x, p.y, z]} rotation={[0, 0, p.turn ?? 0]} visible={!hidden}>
+    <group position={[p.x, p.y, z]} rotation={[0, 0, p.turn ?? 0]} visible={!hidden} userData={atLevel(p.level)}>
       {glowing && <LightRound p={p} on={hovered} out={() => setGlowing(false)} />}
       <mesh
         scale={[p.w, p.h, 1]}

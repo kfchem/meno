@@ -27,12 +27,15 @@ export type TemplateOf = { atoms: readonly number[]; arrows: readonly number[]; 
 /** The state a template is taken from. */
 type Page = Pick<EditorState, "model" | "relations" | "ringFills" | "aromaticEnabled" | "aromaticRings" | "arrows" | "pluses" | "captions" | "docStyle">;
 
-/** What the selection gives a template (`TemplateOf`) - and whether anything selected is not of the drawing, and so is not kept (`more`: a molecule in 3D, a picture, a step, an orbital free on the page). */
+/** What the selection gives a template (`TemplateOf`) - and whether anything selected is not of the drawing, and so is not kept (`more`: a molecule in 3D, a picture, a step, an orbital free on the page, brackets round the atoms). */
 export function templateSelected(st: EditorState): { of: TemplateOf; more: boolean } {
   const others = [st.sel3d, st.selPictures, st.selPdfs, st.selSlides, st.selShapes, st.selInks, st.selCycles, st.selTexts, st.selFlow.sets, st.selFlow.steps];
+  const atoms = atomsTaken(st.model, st.sel);
+  // (brackets round the atoms, all of them there, go with a copy of them, selected or not: utils/partTaken)
+  const bracketed = st.shapes.some((s) => s.around?.length && s.around.every((id) => atoms.has(id)));
   return {
-    of: { atoms: [...atomsTaken(st.model, st.sel)], arrows: [...st.selArrows], pluses: [...st.selPluses], captions: [...st.selCaptions] },
-    more: others.some((s) => s.size > 0) || freeSelected(st).length > 0,
+    of: { atoms: [...atoms], arrows: [...st.selArrows], pluses: [...st.selPluses], captions: [...st.selCaptions] },
+    more: others.some((s) => s.size > 0) || freeSelected(st).length > 0 || bracketed,
   };
 }
 
@@ -103,7 +106,7 @@ export function templateDrawing(t: SavedTemplate): Drawn | null {
   return drawn;
 }
 
-/** A drawing's formula, its labels drawn out - all its structures together; "" where a label of it is none Meno knows. */
+/** A drawing's formula, its labels drawn out - all its structures together; "" where a label of it is none Meno knows, or a repeat unit's count is not stated. */
 export function templateFormula(drawn: Model): string {
   const f = formulaOfDrawn(labelsDrawnOut({ atoms: drawn.atoms, bonds: drawn.bonds }));
   return f ? formulaWritten(f) : "";

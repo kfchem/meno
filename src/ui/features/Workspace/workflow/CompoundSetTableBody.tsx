@@ -33,8 +33,8 @@ const BEYOND = 4;
 /** How large a caption's picture is shown at most, in px. */
 const CAPTION_MOST = { width: 88, height: 40 };
 
-/** One row: a structure the set holds, by its first atom's id (`at`: the same row whatever is put in the set or taken out of it), its atoms, its record with its sources, what it is written as - and whether the drawing states stereo that this does not write (`left`) -, and why it is to be checked, where it is. */
-type Row = { at: number; ids: number[]; record?: DrawnRecord; part: Model; key: string; sources: CompoundSource[]; smiles: string; left: boolean; check: string | null };
+/** One row: a structure the set holds, by its first atom's id (`at`: the same row whatever is put in the set or taken out of it), its atoms, its record with its sources, what it is written as - and whether the drawing states stereo that this does not write (`left`) - or why it is written as none (`noSmiles`: a repeat unit whose count is a letter), and why it is to be checked, where it is. */
+type Row = { at: number; ids: number[]; record?: DrawnRecord; part: Model; key: string; sources: CompoundSource[]; smiles: string; left: boolean; noSmiles?: string; check: string | null };
 
 /** The structures drawn as small pictures, by their drawing and look: drawn once, as each comes into view. */
 const drawn = new Map<string, string>();
@@ -115,8 +115,8 @@ export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
       const part = partOf(model, new Set(ids));
       const sources = held.records[k]?.sources ?? [];
       // (to check by the rule the set's To check exit goes by: the sign marks the rows it gives)
-      const { smiles, left } = drawnWritten(part);
-      return { at: ids[0], ids, record: held.records[k], part, key: drawingKey(model, ids), sources, smiles, left, check: rowCheck(model, ids, sources) };
+      const { smiles, left, why } = drawnWritten(part);
+      return { at: ids[0], ids, record: held.records[k], part, key: drawingKey(model, ids), sources, smiles, left, noSmiles: why, check: rowCheck(model, ids, sources) };
     });
   }, [store, model, set]);
   // (in the order of a column, as its name was last pressed - by number as it opens)
@@ -267,9 +267,14 @@ export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
                 </div>
                 <div role="gridcell" className="min-w-0 p-1 flex items-center justify-center overflow-hidden" dangerouslySetInnerHTML={{ __html: structurePicture(`${row.key}|${JSON.stringify(docStyle)}|${aromaticEnabled}`, row.part, { aromaticEnabled, aromaticRings }, style) }} />
                 <div role="gridcell" className="min-w-0 px-2 flex items-center">
-                  <span className="break-all line-clamp-3 font-mono text-[11px] leading-[14px]" title={row.left ? `${row.smiles}\n${STEREO_NOT_WRITTEN}` : row.smiles}>
-                    {row.smiles}
-                  </span>
+                  {/* (none, where a repeat unit's count is a letter: why, in its place) */}
+                  {row.noSmiles ? (
+                    <span className="line-clamp-3 text-[11px] leading-[14px] text-gh-gray" title={`No SMILES: ${row.noSmiles}`}>{`No SMILES: ${row.noSmiles}`}</span>
+                  ) : (
+                    <span className="break-all line-clamp-3 font-mono text-[11px] leading-[14px]" title={row.left ? `${row.smiles}\n${STEREO_NOT_WRITTEN}` : row.smiles}>
+                      {row.smiles}
+                    </span>
+                  )}
                 </div>
                 <div role="gridcell" className="min-w-0 px-2 flex items-center flex-wrap gap-x-1 whitespace-nowrap">
                   {rowPages(row.sources).map((page, k) => {

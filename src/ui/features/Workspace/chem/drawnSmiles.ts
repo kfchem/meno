@@ -9,6 +9,7 @@ import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { Model } from "../store/types";
 import { undrawnHydrogens } from "./drawing";
 import { boundByAtoms, facesShown } from "./facesDrawn";
+import { unitsWritten } from "./repeatUnits";
 import { identityInputOf, labelsDrawnOut, lentFormDrawn, withGroups } from "./identityOf";
 import { isQuadruple, ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { lentBond } from "../../../../lib/chem/perception/lentBond";
@@ -36,15 +37,25 @@ import { lentBond } from "../../../../lib/chem/perception/lentBond";
  * (a SMILES would state one configuration of them), wedges that do not
  * read, and any centre or double bond the writer cannot state
  * (lib/chem/smiles `smilesWritten`). An atom mapped to a reaction's atom
- * is written with its map number in its bracket ([CH3:1]).
+ * is written with its map number in its bracket ([CH3:1]). A repeat unit
+ * is written as often as its count says (chem/repeatUnits); where that is
+ * not stated, or it cannot be, nothing is, and why is said (`why`) - or,
+ * `units` "as drawn", it is written once: for what is to write the drawing
+ * again, never for what says which compound it is.
  */
-export function drawnWritten(given: Model): DrawnWritten {
+export function drawnWritten(given: Model, units: "counted" | "as drawn" = "counted"): DrawnWritten {
   if (!given.atoms.length) return { smiles: "", left: false, order: [], unwritten: { atoms: [], bonds: [] } };
-  // (each atom drawn out of a label, by the label's atom: the atom it is drawn in)
+  const counted = units === "counted" ? unitsWritten(given) : null;
+  if (counted && "why" in counted) return { smiles: "", left: false, order: [], unwritten: { atoms: [], bonds: [] }, why: counted.why };
+  const part = counted?.model ?? given;
+  // (each atom drawn out of a label, by the label's atom: the atom it is drawn in - and each of a repeat unit's copies by the atom it is a copy of)
   const from = new Map<number, number>();
-  const { stood, hs, byAtoms } = ringsByAtoms(given, from);
+  const { stood, hs, byAtoms } = ringsByAtoms(part, from);
   const drawn = byAtoms?.model ?? stood;
-  const shownAs = (id: number) => from.get(id) ?? id;
+  const shownAs = (id: number) => {
+    const at = from.get(id) ?? id;
+    return counted?.atomOf.get(at) ?? at;
+  };
   const index = new Map(drawn.atoms.map((a, i) => [a.id, i]));
   const read = identityInputOf(drawn);
   const unread = byAtoms ? read.unread.filter((id) => !byAtoms.ringAtoms.has(id)) : read.unread;
@@ -96,7 +107,7 @@ export function drawnWritten(given: Model): DrawnWritten {
     ...ringsLeft.flat().map(shownAs),
   ]);
   const leftBonds = new Set<number>();
-  const leftBond = (id: number, a: number) => (id > 0 ? leftBonds.add(id) : leftAtoms.add(shownAs(a)));
+  const leftBond = (id: number, a: number) => (id > 0 ? leftBonds.add(counted?.bondOf.get(id) ?? id) : leftAtoms.add(shownAs(a)));
   for (const k of written.unwritten.bonds) leftBond(bondIds[k], drawn.atoms[bonds[k].a1].id);
   for (const unit of [...(input.axes ?? []), ...(input.cumulated ?? [])]) for (const b of runBetween(drawn, drawn.atoms[unit.atoms[0]].id, drawn.atoms[unit.atoms[1]].id)) leftBond(b.id, b.a);
   const unwritten = () => ({ atoms: [...leftAtoms].sort((p, q) => p - q), bonds: [...leftBonds].sort((p, q) => p - q) });
@@ -121,7 +132,14 @@ export function drawnWritten(given: Model): DrawnWritten {
  * (`left`), and which (`unwritten`: atoms and bonds by id); and the atoms in the order the SMILES writes them, by id (`order`) - an
  * atom written out of a label (OH's O is the label's own atom; Ph's six carbons) by the label's atom, once for each atom written.
  */
-export type DrawnWritten = { smiles: string; left: boolean; order: number[]; unwritten: { atoms: number[]; bonds: number[] } };
+export type DrawnWritten = {
+  smiles: string;
+  left: boolean;
+  order: number[];
+  unwritten: { atoms: number[]; bonds: number[] };
+  /** Why nothing is written: a repeat unit whose count is not stated, or that cannot be written out - in a sentence's end. */
+  why?: string;
+};
 
 /** The drawing as its SMILES writes it (`stood`), with its hydrogens - and, of a structure with a ring bound to a metal face-on whose groups make its two faces unlike, drawn with its front edge, that structure bound atom by atom, each of the ring's marked (chem/facesDrawn). */
 function ringsByAtoms(given: Model, from?: Map<number, number>) {

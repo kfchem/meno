@@ -358,6 +358,8 @@ const CASES: readonly Case[] = [
     outside: () => set({ id: "structure:31", highlight: "#ffe082" }),
     person: (s) => s.colourParts({ atoms: PYRIDINE, bonds: [17, 18, 19, 20, 21, 22] }, "highlight", "#ffe082"),
   },
+  // (a label bold: as its menu's Label weight makes it)
+  { entry: "change set", args: () => set({ id: "atom:3", bold: true }), outside: () => set({ id: "atom:33", bold: true }), person: (s) => s.setLabelWeight([3], "bold") },
   // (a molecule in 3D's: as the selection's handle turns it, its frames chip shows another, and Measure and Set distance... measure it)
   {
     entry: "change set",
@@ -496,6 +498,15 @@ const CASES: readonly Case[] = [
     touches: PYRIDINE,
   },
   {
+    entry: "change layer",
+    marked: true,
+    // (the words' menu's Send to back)
+    args: (p) => ({ command: "layer", ids: [`caption:${p.marks.words}`], to: "back" }),
+    outside: () => ({ command: "layer", ids: ["structure:31"], to: "back" }),
+    named: true,
+    person: (s, p) => s.orderThings({ captions: [p.marks.words] }, false),
+  },
+  {
     entry: "change rewrite",
     args: () => ({ command: "rewrite", id: "structure:1", smiles: "[CH3:1][CH2:2][O:3]C(C)=O" }),
     outside: () => ({ command: "rewrite", id: "structure:31", smiles: "[CH3:31][CH2:32][O:33]C(C)=O" }),
@@ -601,7 +612,7 @@ describe("the one table of commands, swept", () => {
     const given = toolsFor({ rights: { read: true, propose: true } }, true);
     expect(given.map((t) => t.name)).toEqual(["list", "read", "search", "look", "ask", "put", "change"]);
     expect(given.find((t) => t.name === "put")!.takes).toMatchObject({ required: ["what"], properties: { what: { enum: ["structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "orbital", "words", "3D structure", "structure from a figure", "compounds as a set"] } } });
-    expect(given.find((t) => t.name === "change")!.takes).toMatchObject({ required: ["command"], properties: { command: { enum: ["set", "delete", "move", "turn", "rewrite", "clean_up", "number", "grow"] } } });
+    expect(given.find((t) => t.name === "change")!.takes).toMatchObject({ required: ["command"], properties: { command: { enum: ["set", "delete", "move", "turn", "layer", "rewrite", "clean_up", "number", "grow"] } } });
     // (what Meno tells the model each go: still short, and now that its changes wait, names last, and to read first)
     expect(TOLD.split("\n")).toHaveLength(4);
     expect(TOLD).toContain("keep or discard");
@@ -779,7 +790,7 @@ describe("the one table of commands, swept", () => {
       [false, 'Say what to put: "what" is one of "structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "orbital", "words", "3D structure", "structure from a figure", "compounds as a set"'],
       [false, '"what" is one of "structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "orbital", "words", "3D structure", "structure from a figure", "compounds as a set": {"what": "structure", "smiles": "CCO"}'],
       [false, 'It takes no "at": only "what", "smiles", as {"what": "structure", "smiles": "CCO"}'],
-      [false, 'Say what to change: "command" is one of "set", "delete", "move", "turn", "rewrite", "clean_up", "number", "grow"'],
+      [false, 'Say what to change: "command" is one of "set", "delete", "move", "turn", "layer", "rewrite", "clean_up", "number", "grow"'],
       [false, '"charge" is a whole number from -15 to 15: {"command": "set", "id": "atom:3", "charge": -1}'],
       [false, '"radical" is true or false: {"command": "set", "id": "atom:3", "radical": true}'],
       [false, 'Give its arguments as an object: {"id": "structure:12"}'],

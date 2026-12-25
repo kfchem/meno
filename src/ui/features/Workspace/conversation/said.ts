@@ -56,6 +56,8 @@ function setSaid(a: Args, orbitals: Orbitals = NONE): string {
   const its = thing === "words" ? "the words'" : `${thing.replace(/^an? /, "the ")}'s`;
   if (own("colour")) return textOf(a, "colour").toLowerCase() === "none" ? `Took ${its} colour away` : `Coloured ${thing}`;
   if (own("highlight")) return textOf(a, "highlight").toLowerCase() === "none" ? `Took ${its} highlight away` : `Highlighted ${thing}`;
+  if (a.bold === true) return `Set ${its} label${thing === "a structure" ? "s" : ""} bold`;
+  if (a.bold === false) return `Set ${its} label${thing === "a structure" ? "s" : ""} regular`;
   if (own("kind") && Object.prototype.hasOwnProperty.call(KIND_SAID, textOf(a, "kind"))) return `Made an arrow ${KIND_SAID[textOf(a, "kind")]}`;
   if (own("heads")) return "Changed an arrow's heads";
   if (own("lengths")) return "Changed the lengths of an equilibrium's lines";
@@ -77,6 +79,10 @@ const NOUN: Record<string, readonly [string, string]> = {
   orbital: ["orbital", "orbitals"],
   plus: ['"+"', '"+" signs'],
   caption: ["set of words", "sets of words"],
+  picture: ["picture", "pictures"],
+  text: ["text", "texts"],
+  pdf: ["PDF", "PDFs"],
+  molecule: ["3D structure", "3D structures"],
   step: ["step", "steps"],
   set: ["set", "sets"],
   wire: ["wire", "wires"],
@@ -98,11 +104,14 @@ function namesCounted(v: unknown, orbitals: Orbitals = NONE): string {
   return parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 }
 
-/** A group or a ring grown, as the exchange says it: what grew, and on what - a ring by its size, fused on a bond or joined to an atom. */
+/** A group or a ring grown, as the exchange says it: what grew, and on what - a ring by its size, fused on a bond, joined to an atom, or with the atom in it. */
 function growSaid(a: Args): string {
   const what = textOf(a, "group").normalize("NFKC").trim();
   const onBond = textOf(a, "id").startsWith("bond:");
   if (/^\d+$/.test(what)) return onBond ? `Fused a ring of ${what} on a bond` : `Joined a ring of ${what} to an atom`;
+  const spiro = /^spiro\s*(\d+)$/i.exec(what);
+  // (what it is asked for by - "spiro 5" - says not whether the atom was in a ring already: said so that it holds either way)
+  if (spiro) return `Drew a ring of ${spiro[1]} through ${onBond ? "a bond" : "an atom"}`;
   return what ? `Joined ${what} to ${onBond ? "a bond" : "an atom"}` : "Grew a group";
 }
 
@@ -145,6 +154,7 @@ export const SAID: Readonly<Record<string, (a: Args, orbitals?: Orbitals, page?:
   "change delete": (a, orbitals = NONE, page) => `Deleted ${namesCounted(a.ids, orbitals) || `things ${there(page)}`}`,
   "change move": (a, _, page) => `Moved ${namesCounted(a.ids ?? a.places, relationsOf(a.ids)) || `things ${there(page)}`}`,
   "change turn": turnSaid,
+  "change layer": (a) => `${a.to === "back" ? "Sent" : "Brought"} ${namesCounted(a.ids) || "things"} to the ${a.to === "back" ? "back" : "front"}`,
   "change rewrite": () => "Rewrote a structure",
   "change clean_up": (a) => {
     const names = Array.isArray(a.ids) ? a.ids.filter((n): n is string => typeof n === "string") : [];

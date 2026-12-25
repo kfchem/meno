@@ -42,6 +42,9 @@ import { askFor, askKey, findOutput, givenValue, useAsks, type AskError } from "
 import { titled } from "../../../../lib/calc/sources";
 import { gridAbout, isoOf, type GridPlace } from "../../../../lib/calc/grids";
 import type { CalcInfo } from "../../../../lib/calc/output";
+import { levelOf } from "../../../../lib/doc/level";
+import { solidAt } from "../pageGl/levels";
+import { topLevelAt } from "../utils/onTop";
 import Molecule3DView, { type Split3D } from "./Molecule3DView";
 import { useConversationLit } from "./conversationLit";
 import { stereoShownOf } from "../document";
@@ -385,12 +388,16 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       const hidden = hiddenInStacks(st.molecules3d, st.stacksShown);
       const shown = st.molecules3d.filter((m) => !hidden.has(m.id));
       ray.setFromCamera(at.set(...pointerOver(e.clientX, e.clientY, dom.getBoundingClientRect())), camera);
-      const front = frontOf(shown, style, (m) => ({ turn: st.turns3d[m.id], frame: st.frames3d[m.id] }), ray);
-      if (front) return { id: front.molecule.id, atom: front.part.atom, bond: front.part.bond };
+      // (those on the highest level of the page first, and none where something lies over it - utils/pageOrder)
+      const levels = [...new Set(shown.map(levelOf))].sort((a, b) => b - a);
       const p = pageOf(e);
-      for (let i = shown.length - 1; i >= 0; i--) {
-        const m = shown[i];
-        if (onMolecule(m, poseNow(m), eyeOf(camera), p.x, p.y, camera.zoom, bondRadiusOf(style[lookOf(m)]))) return { id: m.id, atom: null, bond: null };
+      for (const level of levels) {
+        const on = shown.filter((m) => levelOf(m) === level);
+        const front = frontOf(on, style, (m) => ({ turn: st.turns3d[m.id], frame: st.frames3d[m.id] }), ray);
+        const met = front
+          ? { id: front.molecule.id, atom: front.part.atom, bond: front.part.bond }
+          : [...on].reverse().find((m) => onMolecule(m, poseNow(m), eyeOf(camera), p.x, p.y, camera.zoom, bondRadiusOf(style[lookOf(m)])));
+        if (met) return topLevelAt(store, p) > level ? null : { atom: null, bond: null, ...("atom" in met ? met : { id: met.id }) };
       }
       return null;
     };
@@ -948,6 +955,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
         const on = moleculeHandlers(handlersKept.current, m.id, store);
         return (
           <ThingGroup key={m.id} thing={`molecule:${m.id}`}>
+          <group userData={solidAt(m.level)}>
           <Molecule3DView
             m={m}
             style={memberStyle(style, m)}
@@ -1029,6 +1037,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
               ) : undefined
             }
           />
+          </group>
           </ThingGroup>
         );
       })}
@@ -1056,8 +1065,8 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
         <SuperposedChip3D key={`superposed-${of[0].superposed!.id}`} laid={of} frames={frames} glide={glide} open={of.some((m) => hovered?.id === m.id || sel3d.has(m.id))} />
       ))}
       {receding.map(({ m, turn, frame, start }) => (
+        <group key={`receding-${m.id}-${start}`} userData={solidAt(m.level)}>
         <Molecule3DView
-          key={`receding-${m.id}-${start}`}
           m={m}
           style={memberStyle(style, m)}
           pale={isPaler(m)}
@@ -1078,10 +1087,11 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
           swap={{ dir: "out", start }}
           onSwapped={() => setReceding((r) => r.filter((x) => x.start !== start || x.m !== m))}
         />
+        </group>
       ))}
       {leaving.map(({ m, turn, frame, split }) => (
+        <group key={`leaving-${m.id}`} userData={solidAt(m.level)}>
         <Molecule3DView
-          key={`leaving-${m.id}`}
           m={m}
           style={memberStyle(style, m)}
           pale={isPaler(m)}
@@ -1102,6 +1112,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
           stereoShown={null}
           stereoFont={stereoFont}
         />
+        </group>
       ))}
       <ValueChips3D board={board} drawn={valuesDrawn} />
     </group>

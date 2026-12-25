@@ -31,7 +31,7 @@ function talk(...steps: Partial<SlideStep>[][]) {
 
 /** What a picture is made with here: the drawing as Export draws it, what it is given kept in `parts`. */
 const deps = (st: EditorState, parts: Drawn[] = []): PageDeps => ({
-  drawing: async (part) => (parts.push(part), drawingSvg({ ...part, molecules3d: undefined }, st, styleOf(st.docStyle))),
+  drawing: async (part) => (parts.push(part), [{ level: 0, svg: drawingSvg({ ...part, molecules3d: undefined }, st, styleOf(st.docStyle)) }]),
   allowed: async () => "full",
   pdfPage: async () => new Uint8Array(1),
   picture: async (p) => ({ bytes: new Uint8Array([p.id]), media: p.media }),

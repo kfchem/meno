@@ -8,7 +8,7 @@ import { useEditor, useEditorStore } from "./store";
 import { colourTargetGone } from "./utils/menuTarget";
 import { stylesOf } from "../../../lib/chem/captions";
 import { twoPhased } from "../../../lib/chem/orbitals";
-import { isBox, tintOf } from "../../../lib/chem/shapes";
+import { isFilled, tintOf } from "../../../lib/chem/shapes";
 import { markerColour } from "../../../lib/chem/ink";
 
 /** What a colour card is for: the atoms and bonds it colours or highlights, the rings it fills, by key, the electron-pushing arrows, arrows, words on the page, writing by hand and catalytic cycles it colours, the shapes whose line it colours and which it fills, and the chains of a PDB entry whose ribbon it colours. */
@@ -101,7 +101,7 @@ export default function ColourCard({
   // (shapes: their line's colour - none, no line - and, boxes among them, their fill, a colour or a light one)
   const shapeIds = target.shapes ?? [];
   const shapes = useEditor((s) => s.shapes).filter((x) => shapeIds.includes(x.id));
-  const boxes = shapes.filter((x) => isBox(x.kind));
+  const boxes = shapes.filter((x) => isFilled(x.kind));
   // (writing by hand: its colour)
   const inkIds = target.inks ?? [];
   const inks = useEditor((s) => s.inks).filter((k) => inkIds.includes(k.id));

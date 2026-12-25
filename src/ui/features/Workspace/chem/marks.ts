@@ -70,12 +70,15 @@ export const NO_MARKS: ChemMarks = {
  * written of the drawing has it (lib/chem/molWriter `overBondedDrawn`:
  * each label as the atoms it stands for, a halide bridging two metals or a
  * donor on a metal not marked, a pair lent counted at the atom it is lent
- * to). No plugin is asked: the ring comes with the drawing. Asked for the
- * page's rings (`short`), a label with fewer bonds than it takes beside
- * them (lib/chem/labelOnBonds `shortOfBonds`): no fault of a structure that
- * a file, a calculation or a conversation stops at.
+ * to). No plugin is asked: the ring comes with the drawing. An atom that
+ * has too many only with its dashed bonds counted - a transition state's -
+ * is given none, but where `written`: what a file or a plugin is given of
+ * it has five bonds on a carbon all the same. Asked for the page's rings
+ * (`short`), a label with fewer bonds than it takes beside them
+ * (lib/chem/labelOnBonds `shortOfBonds`): no fault of a structure that a
+ * file, a calculation or a conversation stops at.
  */
-export function marksOf(model: Model, { short: shortToo = false }: { short?: boolean } = {}): ChemMarks {
+export function marksOf(model: Model, { short: shortToo = false, written = false }: { short?: boolean; written?: boolean } = {}): ChemMarks {
   const marks: ChemMarks = { valence: new Map(), centres: new Map(), doubleBonds: new Map() };
   const over = overBondedDrawn(model);
   // (a label's S or P with a valence it does not have - SPh, PPh2 between two bonds -, which an atom drawn is given an H for)
@@ -92,13 +95,13 @@ export function marksOf(model: Model, { short: shortToo = false }: { short?: boo
   }
   if (!over.size) return marks;
   // (each label's element as written out - the group's atom in its place: made once, and only where a label has too many bonds)
-  let written: Map<number, string> | undefined;
+  let elements: Map<number, string> | undefined;
   const byId = new Map(model.atoms.map((a) => [a.id, a]));
   for (const [id, o] of over) {
     const atom = byId.get(id);
-    if (!atom) continue;
+    if (!atom || (o.partial && !written)) continue;
     const label = atom.abbrev || !isElementSymbol(atom.el);
-    const as = label ? (written ??= writtenElements(model)).get(id) : undefined;
+    const as = label ? (elements ??= writtenElements(model)).get(id) : undefined;
     marks.valence.set(id, { valence: o.valence, ...(o.most != null ? { most: o.most } : {}), ...(as ? { as } : {}) });
   }
   return marks;
@@ -620,7 +623,8 @@ export function stereoTextEms(cip: string, parentheses: boolean): number {
  * italics, an axis's a smaller and lower, in parentheses where the style says
  * so, in the labels' colour. `atoms` as the layout laid them, in its order
  * (`texts[].atom` indexes them); `model` the drawing they are of; `marks`
- * those it shows, by id - any not in it left out.
+ * those it shows, by id - any not in it left out. Each with its name
+ * (`stereoPlaces`), which says what it is of.
  */
 export function stereoPictureItems(o: {
   atoms: readonly { id: number; x: number; y: number }[];
@@ -628,7 +632,7 @@ export function stereoPictureItems(o: {
   marks: Pick<ChemMarks, "centres" | "doubleBonds">;
   texts: readonly TextItem[];
   opts: LayoutOptions;
-}): TextItem[] {
+}): { key: string; item: TextItem }[] {
   const { atoms, model, opts } = o;
   const ids = new Set(model.atoms.map((a) => a.id));
   const bondIds = new Set(model.bonds.map((b) => b.id));
@@ -677,7 +681,7 @@ export function stereoPictureItems(o: {
     fixed,
     notes: notesBoxes(o.texts, (t) => t.fontPx, set),
   });
-  return places.map((p) => stereoTextItem(p, size, opts));
+  return places.map((p) => ({ key: p.key, item: stereoTextItem(p, size, opts) }));
 }
 
 /**

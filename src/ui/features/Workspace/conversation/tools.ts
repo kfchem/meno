@@ -49,11 +49,13 @@ import { stepBox } from "../utils/frameAlone";
 import { degrees, narrowEnd, undrawnHydrogens } from "../chem/drawing";
 import { drawnWritten } from "../chem/drawnSmiles";
 import { reactionsRead } from "../chem/atomMap";
+import { unitsDrawn } from "../chem/repeatUnits";
 import { cipAnswersOf, cipJobsOf, cipMarksFrom, cipSaid } from "../chem/cipMarks";
 import { labelTextOf } from "../utils/labelTyping";
 import { indexGoing, indexWhole, numbersRead } from "../utils/compoundIndex";
 import { inScope, nameRead, seenId, selectedIn, structureHolding, wordsSeen, type InScope, type Scope, type Selected, type SeenId, type SeenKind } from "./scope";
 import { isFree, linkHeads, relationAtoms, type Relation } from "../../../../lib/chem/relation";
+import { anyLevel, atomLevels, thingsOrdered } from "../utils/pageOrder";
 import { refPageOf } from "../utils/relations";
 import { layoutByStructure, structureLayouts } from "../../../../lib/chem/layoutStructures";
 import { pointAt, pushMeasures } from "../../../../lib/chem/pushArrow";
@@ -91,15 +93,25 @@ function structureModel(d: WorkspaceDocument, ids: readonly number[]): Model {
   return { atoms: d.model.atoms.filter((a) => mine.has(a.id)), bonds: d.model.bonds.filter((b) => mine.has(b.a) && mine.has(b.b)) };
 }
 
+/** A structure in a line: its SMILES, or why it has none - and whether the drawing states stereo it does not write (`left`). */
+function structureSaid(drawn: Model): { said: string; left: boolean } {
+  const { smiles, why, left } = drawnWritten(drawn);
+  return { said: smiles || (why ? `no SMILES: ${why}` : "no atoms"), left };
+}
+
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 /** Each thing in scope, as a line. */
 export function listed(d: WorkspaceDocument, s: InScope): Listed[] {
   const out: Listed[] = [];
-  const add = (kind: SeenKind, id: number, line: string) => out.push({ id: seenId(kind, id), kind, line });
+  const over = anyLevel(d) ? new Map(thingsOrdered(d).map((t) => [`${t.kind}:${t.id}`, t.level])) : null;
+  // (brought to the front or sent to the back, said after what it is: docs/EDITOR-2D.md, *Front and back*)
+  const lying = (line: string, level: number | undefined) => (level ? `${line} · ${level > 0 ? "brought to the front" : "sent to the back"}` : line);
+  const add = (kind: SeenKind, id: number, line: string) =>
+    out.push({ id: seenId(kind, id), kind, line: lying(line, over ? (kind === "structure" ? atomLevels(d.model).get(id) : over.get(`${kind}:${id}`)) : 0) });
   for (const id of s.structure) {
-    const { smiles, left } = drawnWritten(structureModel(d, s.structureAtoms.get(id)!));
-    add("structure", id, [`a structure drawn: ${smiles || "no atoms"}`, left ? STEREO_NOT_WRITTEN : ""].filter(Boolean).join(" · "));
+    const { said, left } = structureSaid(structureModel(d, s.structureAtoms.get(id)!));
+    add("structure", id, [`a structure drawn: ${said}`, left ? STEREO_NOT_WRITTEN : ""].filter(Boolean).join(" · "));
   }
   for (const id of s.molecule) {
     const m = d.molecules3d!.find((x) => x.id === id)!;
@@ -125,7 +137,7 @@ export function listed(d: WorkspaceDocument, s: InScope): Listed[] {
     add("step", id, [`a step: ${kindInfo(t.kind).name}`, `by ${t.by ?? "meno"}`, t.ran ? (t.ran.ok ? "done" : "failed") : "not run"].join(" · "));
   }
   // (an orbital on an atom or a bond is read with its structure: one free on the page is on none)
-  for (const id of s.orbitals) out.push({ id: `relation:${id}`, kind: "orbital", line: `an orbital: ${d.relations!.find((r) => r.id === id)!.shape?.form} · on no atom or bond` });
+  for (const id of s.orbitals) out.push({ id: `relation:${id}`, kind: "orbital", line: lying(`an orbital: ${d.relations!.find((r) => r.id === id)!.shape?.form} · on no atom or bond`, over?.get(`orbital:${id}`)) });
   return out;
 }
 
@@ -154,7 +166,8 @@ function drawnAs(b: Model["bonds"][number]): string | null {
  * carries (in its label, `atom:12/h`, where it has one), each bond's wedge or other line and a wedge's narrow end; Meno's reading - each
  * centre's R or S and each double bond's E or Z (an axis's Ra or Sa), as the page works them out for its marks (chem/cipMarks), with
  * the page's words where a drawn unit has none; and its SMILES as Meno writes it (chem/drawnSmiles `drawnWritten`), with its atoms
- * in the order it writes them and what of the drawing it does not write.
+ * in the order it writes them and what of the drawing it does not write - or why it has none - and its repeat units, each with its
+ * atoms and the count its brackets have; `mappedSmiles` writes each once, as it is drawn.
  */
 export function structureRead(d: WorkspaceDocument, id: number, ids: readonly number[], s?: InScope) {
   const drawn = structureModel(d, ids);
@@ -174,10 +187,14 @@ export function structureRead(d: WorkspaceDocument, id: number, ids: readonly nu
     return said && !NONE_DRAWN.has(said) ? { note: said } : {};
   };
   const atom = (n: number) => refText({ atom: n });
+  const units = unitsDrawn(drawn);
   const notInSmiles = [...written.unwritten.atoms.map(atom), ...written.unwritten.bonds.map((n) => refText({ bond: n }))];
   return {
     ref: refText({ structure: id }),
     smiles: written.smiles,
+    // (none, where a repeat unit's count is a letter, or it cannot be written out: why)
+    ...(written.why ? { noSmiles: written.why } : {}),
+    ...(units.length ? { repeatUnits: units.map((u) => ({ atoms: u.atoms.map(atom), count: u.count })) } : {}),
     mappedSmiles: mappedSmiles(drawn),
     smilesOrder: written.order.map(atom),
     atoms: drawn.atoms.map((a) => {
@@ -202,6 +219,7 @@ export function structureRead(d: WorkspaceDocument, id: number, ids: readonly nu
         ...(a.charge ? { charge: a.charge } : {}),
         ...(a.color ? { colour: a.color } : {}),
         ...(a.highlight ? { highlight: a.highlight } : {}),
+        ...(a.weight && label ? { bold: true } : {}),
         ...(rs ? { rs } : {}),
         ...(g ? { stereoGroup: g.kind === "abs" ? "abs" : `${g.kind}${g.n ?? 1}` } : {}),
         ...note(`centre-${a.id}`),

@@ -458,8 +458,8 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
     //  as NC is typed (the maintainer, 2026-10-11), so the reading is kept and the doubt said)
     const text = label && "as" in label && label.as ? label.as : a.label;
     // (a text turned round that splits into the units of two compounds, CltBuP: read as one of them, the other said - and what one not read,
-    //  MeO2SiPrN, is by another split)
-    const others = !a.el && text && label && (!label.read || fromRightAt[i] || label.el !== text) ? otherReadings(text, label.el) : [];
+    //  MeO2SiPrN, is by another split: not what the same units say turned round, MeOCO's OCOMe, which is no other split and another compound)
+    const others = !a.el && text && label && (!label.read || fromRightAt[i] || label.el !== text) ? otherReadings(text, label.read ? label.el : reversedLabel(text)) : [];
     if (others.length) unsure.push(`${label!.read ? `Read as ${label!.el}, but ` : ""}${text} written here may be ${others.join(" or ")}: its letters can be split either way.`);
     if (!a.el && label?.read && text === "NC" && !fromRightAt[i]) unsure.push("Read as a nitrile (CN), but NC written here may be an isocyanide, bonded at its N.");
     // (a whole molecule's name with a bond to it, to no metal - an Me and its number 2, read as Me2 - names no group: DMF on a palladium is its ligand)

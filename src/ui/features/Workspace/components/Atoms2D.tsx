@@ -24,6 +24,7 @@ import { useDrawnLayout } from "./drawnLayoutContext";
 import { labelReach } from "../workflow/selectionSet";
 import { atomLitAt, setLabelReach } from "../utils/labelHits";
 import { hapticStars } from "../chem/eta";
+import { atomLevels } from "../utils/pageOrder";
 
 // The hit area is world-fixed, the size of the hover ring
 // (ATOM_PICK_RADIUS_RATIO), so what lights up is what can be picked.
@@ -374,6 +375,9 @@ export function Atoms2D() {
     commitInstanceMatrices(m);
   }, [labelled, tmpM]);
 
+  // (the level of the page an atom's structure is on, by the atom's place: what is over it there takes the pointer - pageGl/PageLevels)
+  const levelOf = (i: number | undefined): number => (i == null ? 0 : (atomLevels(model).get(model.atoms[i]?.id) ?? 0));
+
   // (what a press, a move or a double-click on an atom does: on its disc, or on its
   // label's other letters - the H of HO is the O - `indexOf` taking what was hit to the atom's index)
   // (each pointer event handled once, whichever of the atom's meshes it met first)
@@ -628,6 +632,7 @@ export function Atoms2D() {
       ref={inst}
       key={remountKey}
       args={[undefined as any, undefined as any, countCap]}
+      userData={{ pageLevelOf: (hit?: number) => levelOf(hit) }}
       {...atomEvents((hit) => hit)}
     >
       <circleGeometry args={[1, 48]} />
@@ -648,6 +653,7 @@ export function Atoms2D() {
       ref={labels}
       key={`labels-${labelled.length}`}
       args={[undefined as any, undefined as any, Math.max(labelled.length, 1)]}
+      userData={{ pageLevelOf: (hit?: number) => levelOf(hit == null ? undefined : labelled[hit]?.idx) }}
       {...atomEvents((hit) => (hit == null ? undefined : labelled[hit]?.idx))}
     >
       <planeGeometry args={[1, 1]} />

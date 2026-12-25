@@ -1,6 +1,7 @@
 import { standingBeside } from "../lib/chem/abbreviationPlace";
 import { NOMINAL_BOND_LENGTH } from "../lib/chem/acs";
 import { kekulized } from "../lib/chem/kekulize";
+import { isRepeated } from "../lib/chem/repeatCount";
 import {
   bondChem,
   chemistry,
@@ -461,6 +462,8 @@ function contractAbbreviations(
     const head = atoms.find((a) => a.id === idOf(ends[0] ?? g.atoms[0]));
     if (!head) continue;
     const ids = new Map(g.atoms.map((a, k) => [idOf(a), k]));
+    // (one with a repeat unit in it stays drawn out: its label says no count)
+    if (ct.sgroups.some((u) => isRepeated(u) && u.atoms.some((a) => inside.has(a)) && g.atoms.some((a) => !u.atoms.includes(a)))) continue;
     // (its bonds out to a pi system's star of it, bound through all that system's atoms - ENDPTS - by the drawing's
     // atoms at each end, with the system's atoms by their place in the structure)
     const piOf = new Map<string, number[]>();

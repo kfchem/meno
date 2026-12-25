@@ -12,6 +12,8 @@ import Fills2D from "./Fills2D";
 import { Texts2D } from "./Labels2D";
 import { recordsOf, shownRecord, STACK_SWAP_MS } from "../utils/stacks";
 import type { LayoutOptions } from "../../../../lib/chem/layout2d";
+import { highestLevel } from "../../../../lib/doc/level";
+import { atLevel } from "../pageGl/levels";
 import { layoutByStructure, structureLayouts } from "../../../../lib/chem/layoutStructures";
 import { becomingOf, type Becoming } from "../utils/becoming";
 import { Becoming2D } from "./Becoming2D";
@@ -123,7 +125,9 @@ export default function StackSwap2D() {
         <RecordGoing key={key} going={g} model={g.as ?? full} />
       ))}
       {[...ways.current.entries()].map(([key, w]) => (
-        <OnTheWay key={key} way={w} />
+        <group key={key} userData={atLevel(highestLevel(full.atoms.filter((a) => a.stack?.id === w.stack)))}>
+          <OnTheWay way={w} />
+        </group>
       ))}
     </>
   );
@@ -214,7 +218,7 @@ function RecordGoing({ going, model }: { going: Going; model: Model }) {
     if (t < 1) invalidate();
   });
   return (
-    <group ref={outer} visible={false}>
+    <group ref={outer} visible={false} userData={atLevel(highestLevel(part.atoms))}>
       <group ref={inner}>
         <DrawnLayoutContext.Provider value={value}>
           <Fills2D />

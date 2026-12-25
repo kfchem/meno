@@ -49,6 +49,7 @@ const SHAPE_ICONS: Record<ShapeKind, ReactNode> = {
   rect: <rect x="3" y="5" width="14" height="10" />,
   ellipse: <ellipse cx="10" cy="10" rx="7.5" ry="5.2" />,
   line: <path d="M3.5 15.5 L16.5 4.5" />,
+  brackets: <path d="M6.5 3.5 H3.5 V16.5 H6.5 M13.5 3.5 H16.5 V16.5 H13.5" />,
 };
 
 /**
@@ -622,7 +623,7 @@ function SmilesField({
   // (a group - a ring's size, a group the dictionary has, a SMILES with its "*" - read by the same reader, named and offered as the
   //  dictionary's molecules are, as it goes where the field is aimed; refused where it cannot go there: its chip says why, and Enter
   //  draws nothing - ./quickAddSmiles `fieldReadings`)
-  const { readings, group, refused } = useMemo(() => fieldReadings(text, named, onGroup, onTemplate, onPart), [text, named, onGroup, onTemplate, onPart]);
+  const { readings, group, refused, beside } = useMemo(() => fieldReadings(text, named, onGroup, onTemplate, onPart), [text, named, onGroup, onTemplate, onPart]);
   // (the plugins that look names up, and of them those that take the text; the network's state, for a lookup that cannot go out)
   const finders = onFound ? nameFinders() : [];
   const fit = fitting(text, finders);
@@ -770,6 +771,7 @@ function SmilesField({
     if (does === "group" && group) onGroup!.draw(group);
     else if (does === "template" && chosen?.as === "template") onTemplate!.draw(chosen);
     else if (does === "part" && chosen?.as === "part") onPart!.draw(chosen);
+    else if (does === "spiro" && chosen?.as === "ring") onGroup!.draw(chosen);
     else if (does === "found") draw(several![Math.min(pick, several!.length - 1)], looked!.name);
     else if (does === "look up") lookUp(smiles);
     else if (does === "named" && chosen?.as === "label") onNamed!(chosen.label);
@@ -860,8 +862,9 @@ function SmilesField({
           }
         />
       </Under>
-      {/* (a group typed that cannot go where the field is aimed: why, in its chip - nothing to choose, and Enter draws nothing) */}
-      <Under shown={!!refused && !several}>{refused && <RefusedChip refused={refused} />}</Under>
+      {/* (a group typed that cannot go where the field is aimed: why, in its chip - nothing to choose, and Enter draws nothing; and why a
+          ring with the atom in it is not offered beside the one joined to it, which Enter draws) */}
+      <Under shown={!!(refused ?? beside) && !several}>{(refused || beside) && <RefusedChip refused={(refused ?? beside)!} />}</Under>
       <Under shown={!!several && !!answers}>
         {several && answers && (
           <FoundRows

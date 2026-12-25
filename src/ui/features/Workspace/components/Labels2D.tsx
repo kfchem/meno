@@ -9,6 +9,7 @@ import { labelSetOf, placeLabel, sameTexts, type TextItem } from "../../../../li
 import { needsFallback, useCutUrls, useLabelFontUrl, useRunFontUrls } from "../../../fonts/typefaces";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
+import OnEachLevel from "./OnEachLevel";
 import { drawnInk } from "./drawnInk";
 import { useEditor, useEditorStore } from "../store";
 import { selectionMoving } from "../utils/dragSelection";
@@ -49,7 +50,7 @@ const LEAP = 0.25 * NOMINAL_BOND_LENGTH;
  * other label's letters again. A label just written is told when it is
  * drawn (LabelTyping2D), drawn over until then by what was written.
  */
-export default function Labels2D() {
+function LevelLabels() {
   const { layout, atoms, opts, growing, faded, leaving: going, held: holding, letters } = useDrawnLayout();
   // (as faint as the bonds far out, read at each frame: components/drawnInk)
   const get = useThree((st) => st.get);
@@ -663,4 +664,8 @@ export function WholeTexts2D({
   );
   first.current = false;
   return out;
+}
+
+export default function Labels2D() {
+  return <OnEachLevel part={LevelLabels} />;
 }

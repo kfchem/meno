@@ -120,7 +120,7 @@ export async function plan3d(
     }
     // (each beside its own drawing, as the person's are, clear of what stands on the page - as the page measures it, where it is
     //  given that - inside the frame: chem/besideDrawings, the frame a view that does not move)
-    const drawings = fromDrawings.map((d) => boxOf(d.block.part));
+    const drawings = fromDrawings.map((d) => boxOf(d.block.drawn ?? d.block.part));
     const taken = [
       ...takenOnPage(page, blocks.flatMap((b) => b.atoms), solids),
       ...drawings,

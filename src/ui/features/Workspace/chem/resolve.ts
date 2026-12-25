@@ -20,7 +20,8 @@
  * Quick Add's field asks for ring sizes too (`rings`): a whole number alone,
  * 3 to 20, is the cycloalkane of that many carbons, by its name and formula,
  * as a molecule the dictionary has is - or, where the ring is joined to an
- * atom, the cycloalkyl group. Not the dictionary's (lib/chem/abbreviations):
+ * atom, the cycloalkyl group; and beside that one, the ring the atom itself
+ * is in (`spiroReading`). Not the dictionary's (lib/chem/abbreviations):
  * an atom labelled 8 on the canvas is no ring.
  */
 import { abbreviationOf, abbreviationStructure, bondedAbbreviationOf, bondedAbbreviationStructure, smilesGroup, structureProblem } from "../../../../lib/chem/abbreviations";
@@ -40,12 +41,14 @@ export type Where = "group" | "molecule";
  * What a string reads as: an element's atom; or a structure - a label's,
  * by the dictionary and the label grammar, or a SMILES - with its formula,
  * and, for a group or a molecule the dictionary has, its name. A group's
- * structure is attached where its "*" was; a molecule's by none of its atoms.
+ * structure is attached where its "*" was; a molecule's by none of its atoms;
+ * a ring the atom it is put on is itself in (`spiro`), by the two on either
+ * side of that atom.
  */
 export type Reading =
   | { typed: string; as: "element"; el: string; charge?: number; isotope?: number; formula: string }
   | { typed: string; as: "label" | "smiles"; label: string; group: GroupStructure; formula: string; name?: string }
-  | { typed: string; as: "ring"; label: string; group: GroupStructure; formula: string; name: string; size: number };
+  | { typed: string; as: "ring"; label: string; group: GroupStructure; formula: string; name: string; size: number; spiro?: true };
 
 /** What a string reads as where it is typed, the first what that place takes it as; or, where it reads as nothing there, why. */
 export type Resolved = { readings: Reading[]; problem?: string };
@@ -108,10 +111,31 @@ export function ringReading(typed: string, where: Where): Extract<Reading, { as:
   return { typed, as: "ring", label: String(size), group, formula, name: ringName(size, where === "group"), size };
 }
 
-/** A group's formula, its bond out counted as a bond (structureFormula counts no star): CH3 for Me. */
+/** The size of the ring a text asks for through the atom itself, in so many words - "spiro 5" - or null for any other text. */
+function spiroSizeTyped(text: string): number | null {
+  const said = /^spiro\s*(\d+)$/i.exec(text.normalize("NFKC").trim());
+  return said && ringSizeTyped(said[1]);
+}
+
+/**
+ * A ring's size typed read as the ring of that size with the atom it is put on in it (utils/ringBySize `ringThroughAtom`), its other
+ * atoms carbons, attached to that atom at both ends: what a number alone may mean beside the cycloalkyl, and what "spiro 5" says.
+ * Named by what it makes: *Spiro ring of 5* where that atom is in a ring already (`spiro`), *Ring of 5 with this atom* where it is in
+ * none, as on a chain. None for any other text.
+ */
+export function spiroReading(typed: string, spiro: boolean): Extract<Reading, { as: "ring" }> | null {
+  const size = ringSizeTyped(typed) ?? spiroSizeTyped(typed);
+  if (size == null) return null;
+  const atoms = Array.from({ length: size - 1 }, () => ({ el: "C" }));
+  const bonds = atoms.slice(1).map((_, i) => ({ a1: i, a2: i + 1, order: 1 }));
+  const group: GroupStructure = { atoms, bonds, attach: [0, size - 2] };
+  return { typed, as: "ring", label: String(size), group, formula: groupFormula(group), name: spiro ? `Spiro ring of ${size}` : `Ring of ${size} with this atom`, size, spiro: true };
+}
+
+/** A group's formula, its bonds out counted as bonds (structureFormula counts no star): CH3 for Me. */
 export function groupFormula(g: GroupStructure): string {
   const star = g.atoms.length;
-  return structureFormula({ ...g, atoms: [...g.atoms, { el: "*" }], bonds: [...g.bonds, { a1: g.attach[0], a2: star, order: 1 }] });
+  return structureFormula({ ...g, atoms: [...g.atoms, ...g.attach.map(() => ({ el: "*" }))], bonds: [...g.bonds, ...g.attach.map((a, k) => ({ a1: a, a2: star + k, order: 1 }))] });
 }
 
 /**

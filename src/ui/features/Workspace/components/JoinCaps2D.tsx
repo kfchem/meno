@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useDrawnLayout } from "./drawnLayoutContext";
+import OnEachLevel from "./OnEachLevel";
 import { colorInstances, wholeInstances, whiteInstances, widenedMaterial } from "./instances";
 import { awayStrengths, useInkAway } from "./inkAway";
 import { inkOnceWhileFaint, partStrengths, strengthInstances } from "./structureStrength";
@@ -18,7 +19,7 @@ import { drawnInk, inkOnce } from "./drawnInk";
  * for each made a drawing of thousands of atoms take seconds to put up and
  * every frame of it slow to draw.
  */
-export default function JoinCaps2D() {
+function LevelJoinCaps() {
   const { layout, opts, atoms, growing, held } = useDrawnLayout();
   const inst = useRef<THREE.InstancedMesh>(null!);
   // (any of the drawing fainter than whole: painted once with the bonds - components/structureStrength)
@@ -97,4 +98,8 @@ export default function JoinCaps2D() {
       <instancedBufferAttribute attach="instanceColor" args={[white, 3]} />
     </instancedMesh>
   );
+}
+
+export default function JoinCaps2D() {
+  return <OnEachLevel part={LevelJoinCaps} />;
 }

@@ -35,6 +35,7 @@ import { captionPointer } from "./captionPointer";
 import { NO_RAYCAST, PartFramesProvider, SQUARE, UNSEEN, usePartFrame, usePartFrames } from "./partFrames";
 import { pageLength, reachAt } from "../utils/pageScale";
 import { useThingRef } from "../presenting/talkAway";
+import { atLevel, OVER_ALL, UNDER_INK } from "../pageGl/levels";
 
 type Pt = { x: number; y: number };
 
@@ -172,7 +173,7 @@ const CaptionWords = memo(function CaptionWords({ c, set, selected, hovered, wri
   // (each typeface's words drawn by their own, kept as they were while they go: none of them set anew)
   const faces = [...(going && going.font !== face ? [{ font: going.font, items: going.items, opacity: leaving }] : []), { font: face, items: laid.items, opacity: going ? coming : undefined }];
   return (
-    <group ref={there} position={[c.x, c.y, 0]}>
+    <group ref={there} position={[c.x, c.y, 0]} userData={atLevel(c.level)}>
       {faces.map((f) => (
         <WholeTexts2D
           key={f.font ?? ""}
@@ -536,7 +537,7 @@ function LitAndShaded({ w, h, lit, shaded, gone }: { w: number; h: number; lit: 
   const invalidate = useThree((st) => st.invalidate);
   const light = useMemo(() => new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false }), []);
   // (shaded as a structure is, under the drawing: the page's white going over to the shade - opaque, so behind the bonds)
-  const shade = useMemo(() => new THREE.MeshBasicMaterial({ color: "#ffffff", visible: false, toneMapped: false }), []);
+  const shade = useMemo(() => new THREE.MeshBasicMaterial({ color: "#ffffff", visible: false, toneMapped: false, ...UNDER_INK }), []);
   useEffect(
     () => () => {
       light.dispose();
@@ -567,8 +568,8 @@ function LitAndShaded({ w, h, lit, shaded, gone }: { w: number; h: number; lit: 
   });
   return (
     <>
-      {/* (the selection's shade, under the words and the drawing) */}
-      <mesh args={[SQUARE, shade]} position={[0, 0, -0.05]} scale={[w, h, 1]} raycast={NO_RAYCAST} />
+      {/* (the selection's shade, under the words and the drawing - and seen on whatever covers them) */}
+      <mesh args={[SQUARE, shade]} position={[0, 0, -0.05]} scale={[w, h, 1]} userData={OVER_ALL} raycast={NO_RAYCAST} />
       <mesh args={[SQUARE, light]} renderOrder={5} scale={[w, h, 1]} raycast={NO_RAYCAST} />
     </>
   );
@@ -612,6 +613,7 @@ function CaptionEdge({
   return (
     <group
       position={[side * (halfW + margin), 0, 0.001]}
+      userData={OVER_ALL}
       onPointerOver={() => onPointer(true)}
       onPointerOut={() => onPointer(false)}
       onPointerDown={(e) => {

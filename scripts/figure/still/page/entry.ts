@@ -46,7 +46,8 @@ async function stillPicture(input: StillInput): Promise<StillOutput> {
   const drawn = await solidsDrawnInSteps(molecules3d, layout, style3dOf(picture), input.dpi, reach);
   if (!drawn) return { why: `Meno did not draw the molecule (WebGL: ${gl})` };
   if (!onlySolids(layout)) return { why: "the picture holds more than the molecule in 3D" };
-  const own = await solidsPng(layout, opts, drawn, input.dpi);
+  // (one molecule, on one level of the page: one canvas)
+  const own = await solidsPng(layout, opts, [drawn], input.dpi);
   if (!own) return { why: `Meno did not make the picture (WebGL: ${gl})` };
   const png = withDpi(own.png, own.dpi);
   let text = "";

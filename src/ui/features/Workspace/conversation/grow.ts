@@ -18,7 +18,7 @@ import { triedNow } from "../../../tried";
 export const GROW_EXAMPLE = '{"command": "grow", "id": "atom:12", "group": "Ph"}';
 
 /** What may be grown, as the person types it in the Space-twice field: said where what was given is none of it. */
-export const GROUP_KINDS = 'a group by its label (Me, Et, Ph, OMe, Boc, CO2Et), an element (Cl), a ring\'s size from 3 to 20 (6), or a SMILES with one star where it is joined, as {"group": "*C(=O)C"}';
+export const GROUP_KINDS = 'a group by its label (Me, Et, Ph, OMe, Boc, CO2Et), an element (Cl), a ring\'s size from 3 to 20 (6) or "spiro 6" for a ring the atom itself is in, or a SMILES with one star where it is joined, as {"group": "*C(=O)C"}';
 
 /** A grow planned: the atom or bond it is on, by its name; an atom of the structure it grows; the edit to make. */
 export type GrowPlan = { name: string; on: GrowOn; at: number; edit: GrowEdit };

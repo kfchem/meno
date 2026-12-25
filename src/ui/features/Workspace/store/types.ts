@@ -1,3 +1,5 @@
+import type { ChosenThings } from "../utils/pageOrder";
+import type { Levelled } from "../../../../lib/doc/level";
 import type { Appeared, Left } from "../utils/appear";
 import type { DeleteQuestion } from "../workflow/deleteAsked";
 import type { Conversation } from "../conversation/types";
@@ -58,6 +60,7 @@ import type { JobState, KeptRole } from "../../../../lib/jobs";
 import type { PagePlace } from "../../../../lib/pdf/layout";
 import type { KeptBond, KeptCentre } from "../configuration/kept";
 import type { LabelSide } from "../../../../lib/layout/names";
+import type { LabelWeight } from "../../../../lib/chem/layout2d";
 
 /** An atom as the editor holds it: its chemistry (lib/chem/molecule), where it is, and more. */
 export type Atom = EditorAtom & {
@@ -83,6 +86,8 @@ export type Atom = EditorAtom & {
    * ring's labels; unset, Meno decides.
    */
   labelSide?: LabelSide;
+  /** The level of the page its structure lies on, one for all of its atoms (utils/pageOrder). */
+  level?: number;
   /**
    * How near the viewer the atom is, where its structure is drawn in
    * perspective - a cage, as Clean-up draws one: a bond passing behind
@@ -114,6 +119,8 @@ export type Atom = EditorAtom & {
   color?: string;
   /** The colour it is highlighted in, behind the drawing, where it is (#rrggbb; drawn as a light tint). */
   highlight?: string;
+  /** Its label - its charge with it - set bold, for emphasis (docs/EDITOR-2D.md, *Label weight*): a look, no chemistry. Unset, regular. */
+  weight?: LabelWeight;
   /** Where it was drawn in the figure it was read from - a PDF's, or a picture (docs/PDF.md, *Stage 5*): lit there while it is under the pointer, and it while that place is. */
   seen?: FigureSpot;
   /** What was unsure of it as it was read from a figure: marked until it is changed. */
@@ -279,7 +286,7 @@ export type RingCircles = Record<string, true>;
  * turns at (lib/chem/reactionArrow `ArrowForm`); its colour (#rrggbb; none
  * of its own, the bonds' ink).
  */
-export type Arrow = ArrowForm & {
+export type Arrow = ArrowForm & Levelled & {
   id: number;
   x: number;
   y: number;
@@ -340,7 +347,7 @@ export type ArrowFormPatch = {
   color?: string | null;
 };
 /** A "+" between two structures of a reaction scheme: where its middle is. */
-export type Plus = { id: number; x: number; y: number };
+export type Plus = Levelled & { id: number; x: number; y: number };
 /**
  * A relation on the page - an electron-pushing arrow, its ends references to the drawing (lib/chem/relation, docs/REFERENCES.md):
  * where it leaves, an atom - from its lone pair, where one is drawn there - or a bond; where it goes, an atom, a bond or the gap
@@ -356,7 +363,7 @@ export type CaptionPress = { at: { x: number; y: number }; client: { x: number; 
  * `arrow`, going where it goes.
  */
 /** Words on the page: where their middle is, what they say, the arrow they are over, - made as wide as something - how wide they are, broken into lines at it, how their lines lie in it, centred unless said (lib/chem/captions), and - taken out of a PDF - where they came from. */
-export type Caption = {
+export type Caption = Levelled & {
   id: number;
   x: number;
   y: number;
@@ -429,7 +436,7 @@ export type WordsFrom = { sha256: string; from: WordPlace; to: WordPlace };
  * width and height in points, where the middle of its top page lies, which
  * page is on top, and whether its pages are spread out (lib/pdf/layout).
  */
-export type PdfItem = {
+export type PdfItem = Levelled & {
   id: number;
   name: string;
   sha256: string;
@@ -467,7 +474,7 @@ export type PdfItem = {
  * how wide and tall it is drawn, in the page's units; and how far it is
  * turned, anticlockwise, in radians.
  */
-export type PictureItem = {
+export type PictureItem = Levelled & {
   id: number;
   name: string;
   sha256: string;
@@ -558,22 +565,38 @@ export type Paper = { size: PaperSize; landscape?: true };
  * corners square or rounded - an ellipse or a line, where and how
  * lib/chem/shapes says - and its line's colour (none of its own, the
  * drawing's ink; "none", no line) and its fill (none of its own, none).
- * A shape is a shape: no words in it. Each lies over those before it.
+ * A shape is a shape: no words in it, but for the word at the upper right
+ * of brackets (`word`: a double dagger, a charge; none said, the charge of
+ * what is inside where it has one, and "" for nothing written). Brackets
+ * round atoms (`around`, by id) lie round them wherever they go, until
+ * moved or sized by hand (utils/bracketsRound). Each lies over those before it.
  */
-export type Shape = ShapeGeometry & { id: number; stroke?: string; fill?: string };
+export type Shape = ShapeGeometry & Levelled & { id: number; stroke?: string; fill?: string; word?: string; around?: number[] };
 /**
  * A change to a shape: where it lies, its corners' radius (0, square), its
  * line's width in points (null, as the drawing's bonds), dashed or not, its
- * line's colour and its fill (null, none of its own).
+ * line's colour and its fill (null, none of its own); brackets round or
+ * square, and the word at their upper right (null, as they say by themselves).
  */
 export type ShapePatch = Partial<Pick<ShapeGeometry, "x0" | "y0" | "x1" | "y1" | "radius">> & {
   width?: number | null;
   dash?: boolean;
   stroke?: string | null;
   fill?: string | null;
+  round?: boolean;
+  word?: string | null;
 };
-/** A shape being drawn from Quick Add: its kind, where it was begun, where the pointer is, and whether Shift keeps it even. */
-export type ShapeDraft = { kind: ShapeKind; from: { x: number; y: number }; to: { x: number; y: number }; even: boolean };
+/**
+ * A shape being drawn from Quick Add: its kind, where it was begun, where the pointer is, and whether Shift keeps it even. A
+ * pair of brackets coming along under the pointer, its two lines as they would stand (`pair`), and what they are at (`key`).
+ */
+export type ShapeDraft = {
+  kind: ShapeKind;
+  from: { x: number; y: number };
+  to: { x: number; y: number };
+  even: boolean;
+  pair?: { lines: { x: number; y: number }[][]; key: string };
+};
 
 /**
  * A piece of writing by hand on the page (docs/PRESENTING.md,
@@ -584,7 +607,7 @@ export type ShapeDraft = { kind: ShapeKind; from: { x: number; y: number }; to: 
  * none, a pen's is the drawing's ink and a marker's the first of the colour
  * set in use (lib/chem/ink `markerColour`).
  */
-export type Ink = { id: number; pen: InkPen; width: 0 | 1 | 2; color?: string; strokes: InkStroke[] };
+export type Ink = Levelled & { id: number; pen: InkPen; width: 0 | 1 | 2; color?: string; strokes: InkStroke[] };
 /** A piece of writing by hand on a PDF's page: as one on the page (`Ink`, but numbered by its place among its PDF's), on page `page`, its strokes' points in that page's points from its top left. */
 export type PdfInk = Omit<Ink, "id"> & { page: number };
 /** What a stroke is written in: the pen, its width, its colour. */
@@ -693,7 +716,7 @@ export type SuperposedFit = {
  * which frame is shown, are the view's (`turns3d`, `frames3d`), not the
  * document's: they change nothing about it.
  */
-export type Molecule3D = {
+export type Molecule3D = Levelled & {
   id: number;
   atoms: ParsedAtom[];
   bonds: ParsedBond[];
@@ -1039,7 +1062,7 @@ export type WordsFlight = {
  * or a step's log, has no sheet: that molecule, or its step, is its body
  * (`of`) - what it rises out of into the column, and goes back into.
  */
-export type WorkspaceText = { id: number; name: string; text: string; path?: string; markdown?: true; at?: { x: number; y: number }; point?: number; reading?: false; icon?: true; of?: TextOf };
+export type WorkspaceText = Levelled & { id: number; name: string; text: string; path?: string; markdown?: true; at?: { x: number; y: number }; point?: number; reading?: false; icon?: true; of?: TextOf };
 /**
  * A text its workspace's file was to hold whose words could not be read -
  * damaged there, or not there (docs/FILE-IO.md, *The workspace file*): kept
@@ -2124,6 +2147,8 @@ export type EditorState = {
   selShapes: Set<number>;
   hoveredShape: number | null;
   shapeDraft: ShapeDraft | null;
+  /** The brackets whose word is being typed where it stands: a shape's, or a repeat unit's count, by its id. */
+  bracketTyping: { shape: number } | { unit: number } | null;
   /** An orbital being carried from Quick Add, as it would be put down now (components/orbitalFrom) - the view's. */
   orbitalDraft: OrbitalDraft | null;
   /** The conversations on the page, each in its frame (conversation/types); which are selected (by their cards: conversation/selected), which is under the pointer, which is read in the column, and each one's turn - the view's. */
@@ -2197,11 +2222,16 @@ export type EditorState = {
   dropShapeChange: (id: number, gesture: string) => void;
   updateShape: (id: number, patch: ShapePatch, gesture?: string) => void;
   /** The shapes `ids` given the same look - their lines' width, dashed or not - as one step. */
-  styleShapes: (ids: readonly number[], patch: Pick<ShapePatch, "width" | "dash">) => void;
+  setBracketTyping: (at: { shape: number } | { unit: number } | null) => void;
+  /** Brackets put round a repeat unit, the atoms `ids`: the unit's id, or null where they have brackets already. */
+  bracketUnit: (ids: Iterable<number>) => number | null;
+  /** A repeat unit's count (nothing written, n), or its brackets round or square. */
+  updateUnit: (id: number, patch: { count?: string; round?: boolean }) => void;
+  styleShapes: (ids: readonly number[], patch: Pick<ShapePatch, "width" | "dash" | "round">) => void;
   /** The shapes `ids` given a colour for their line or their fill - or none of their own - as one step; one for all a chooser gives (`gesture`). */
   colourShapes: (ids: readonly number[], which: "stroke" | "fill", color: string | null, gesture?: string) => void;
-  /** The shapes `ids` brought over all the others, or put under them. */
-  orderShapes: (ids: readonly number[], front: boolean) => void;
+  /** The things chosen, of any kind, brought over everything else on the page, or put under it (utils/pageOrder). */
+  orderThings: (things: ChosenThings, front: boolean) => void;
   removeShape: (id: number) => void;
   /** Writing by hand on the page (docs/PRESENTING.md, *Handwriting*): its pieces, which are selected and which is under the pointer; the pen's card, open or not; and a stroke being written - the view's. */
   inks: Ink[];
@@ -2347,12 +2377,18 @@ export type EditorState = {
     typed?: true;
     /** The words it was opened with, typed in its field and entered once (*Draw as structure* on a text's menu: utils/drawWords). */
     given?: string;
+    /** What was selected until the double-click that opened it let it go: brackets taken from Quick Add still go round it (components/bracketsFrom). */
+    had?: Pick<Sel, "atoms" | "bonds">;
     /** Opened by Space pressed twice: what a group or a ring typed in its field is put on - the atom or bond selected or under the pointer, or the pointer's point (utils/fieldAim `fieldAimOf`); none, where Quick Add puts what it draws. */
     aim?: FieldAim;
     /** And the PDB entry whose residues and chains a name typed in it is read of first: the one selected, or under the pointer (utils/entryTyped `entryAimed`). */
     entry?: EntryAim;
   } | null;
   setQuickAdd: (q: EditorState["quickAdd"]) => void;
+  /** The atoms and bonds a click on nothing let go last, and when (`letSelGo`). */
+  selLetGo: { sel: Pick<Sel, "atoms" | "bonds">; at: number } | null;
+  /** A click on nothing: the selection let go (`clearSel`), its atoms and bonds kept in mind for the double-click it may be the first of. */
+  letSelGo: () => void;
   /**
    * A double-click on empty space: Quick Add there - or, with the column
    * open beside the canvas, the column shut, the work coming back to the
@@ -2714,6 +2750,8 @@ export type EditorState = {
   setRadicals: (ids: Iterable<number>, on: boolean) => void;
   /** The side the label of every atom of `ids` runs to, set by the chemist (`Atom.labelSide`), one step; null, Meno decides again. */
   setLabelSides: (ids: Iterable<number>, side: LabelSide | null) => void;
+  /** The labels of the atoms `ids` set bold (`Atom.weight`), one step; null, regular again. */
+  setLabelWeight: (ids: Iterable<number>, weight: LabelWeight | null) => void;
   deleteAtom: (id: number) => void;
   deleteBond: (id: number) => void;
   /**

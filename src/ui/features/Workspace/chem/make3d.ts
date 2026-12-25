@@ -5,7 +5,9 @@
  * it - and comes to rest beside it, tied to it atom by atom
  * (docs/WORKSPACE.md, stage 2).
  */
-import { metalNotStated, notStatedAt, NOT_STATED_WHY } from "../../../../lib/chem/ligandsNotStated";
+import { LIGANDS_NOT_STATED, metalNotStated, notStatedAt, NOT_STATED_WHY } from "../../../../lib/chem/ligandsNotStated";
+import { repeatState } from "../../../../lib/chem/repeatCount";
+import { repeatsWhy, unitsWritten, WRITTEN_MOST, WRITTEN_MOST_3D } from "./repeatUnits";
 import { placesOf } from "../utils/edit3d";
 import * as THREE from "three";
 import { arrowReach } from "../../../../lib/chem/arrowBranches";
@@ -89,9 +91,13 @@ export type Block = {
   atoms: number[];
   bonds: number[];
   part: Model;
+  /** The structure as it is drawn, where `part` is it with its repeat units written out; else `part` is. */
+  drawn?: Model;
   like?: Like;
   /** Its bonds from a metal to a star at a ring's, chain's or double bond's centre, by atom place in the block as written: the metal and the atoms (`centresIn`). */
   centres?: { metal: number; atoms: number[] }[];
+  /** The atoms its repeat units' further copies are of, by id (chem/repeatUnits): the block's after its drawing's own, each no atom of the drawing. */
+  copies?: number[];
   /** Its coordination bonds - drawn as a dative arrow or as a coordination bond, a donor's to its metal - by place among its bonds as written, each written from the atom that lends its pair. */
   coordination?: number[];
   /** Its quadruple bonds, by place among its bonds as written, each written as a triple bond with the word on its two atoms (lib/chem/quadrupleSgroup). */
@@ -109,7 +115,7 @@ export type Block = {
 export function blocksStill(blocks: readonly Block[], model: Model): boolean {
   // (a hydrogen bond drawn or taken away meanwhile changes no structure: no block holds one, `blocksOf`)
   const structure = { ...model, bonds: model.bonds.filter((b) => !b.hydrogen) };
-  return blocks.every((b) => groupShape(b.part, b.atoms) === groupShape(structure, b.atoms));
+  return blocks.every((b) => groupShape(b.drawn ?? b.part, b.atoms) === groupShape(structure, b.atoms));
 }
 
 /**
@@ -118,10 +124,16 @@ export function blocksStill(blocks: readonly Block[], model: Model): boolean {
  * 2026-10-13) - an element with the H it carries (C is CH4, O H2O, N NH3),
  * or a label Meno knows, written out as what it stands for (THF, DMSO,
  * MeOH, Et3N). A bare atom - Na+, Cl-, a lone metal, a label of nothing
- * known - is no molecule to make.
+ * known - is no molecule to make. Nor is one whose composition its
+ * drawing does not state (`notStatedWhy`), or that has more than `most`
+ * atoms drawn once its repeat units are written out.
  */
-export function standsForMolecule(part: Model): boolean {
-  if (notStatedIn(part).length) return false;
+export function standsForMolecule(part: Model, most = WRITTEN_MOST_3D): boolean {
+  return !notStatedWhy(part, most) && moleculeDrawn(part);
+}
+
+/** Whether a structure as drawn is a molecule, whatever its composition: any but a bare atom. */
+function moleculeDrawn(part: Model): boolean {
   if (part.bonds.length > 0) return true;
   if (part.atoms.length !== 1) return false;
   const [a] = part.atoms;
@@ -129,19 +141,32 @@ export function standsForMolecule(part: Model): boolean {
   return (undrawnHydrogens(part).get(a.id) ?? 0) > 0;
 }
 
+/**
+ * Why a structure's composition is not stated - a metal's ligands (lib/chem/ligandsNotStated), or how often a repeat unit comes
+ * (lib/chem/repeatCount; its units that cannot be written out within `most` atoms too) - in a sentence's end, and the state's name,
+ * where a step counts what it set aside; null where it is. What claims a composition asks this first: none is given where it says why.
+ */
+export function notStatedWhy(part: Model, most = WRITTEN_MOST): { why: string; state: string } | null {
+  if (notStatedIn(part).length) return { why: NOT_STATED_WHY, state: LIGANDS_NOT_STATED };
+  const why = repeatsWhy(part, most);
+  return why ? { why, state: repeatState(why) } : null;
+}
+
 /** The bare atoms among the structures that hold these atoms (`structuresIn`): left out of a 3D structure, one atom alone having none. */
 export function bareAtomsOf(model: Model, atoms: Iterable<number>): Model["atoms"] {
   return structuresIn(model, atoms)
     .filter((part) => !standsForMolecule(part))
     .map((part) => {
-      const unstated = notStatedIn(part)[0];
-      if (unstated) leftNotStated.add(unstated);
-      return unstated ?? part.atoms[0];
+      const metal = notStatedIn(part)[0];
+      const left = metal ?? part.atoms[0];
+      const why = notStatedWhy(part, WRITTEN_MOST_3D);
+      if (why) leftNotStated.set(left, metal ? { why: why.why } : { why: why.why, unit: true });
+      return left;
     });
 }
 
-/** The atoms `bareAtomsOf` gave for a structure left out because its ligands are not stated, not for one atom alone: what `bareWords` says of each. */
-const leftNotStated = new WeakSet<Model["atoms"][number]>();
+/** The atoms `bareAtomsOf` gave for a structure left out because its composition is not stated, not for one atom alone: why, and whether for its repeat units, which no one atom of it names. */
+const leftNotStated = new WeakMap<Model["atoms"][number], { why: string; unit?: true }>();
 
 /**
  * The atoms of a structure that are a metal whose ligands are not stated (lib/chem/ligandsNotStated): LnPd, MgX, or a metal an L
@@ -159,7 +184,10 @@ export function notStatedIn(part: Model): Model["atoms"] {
   return notStatedAt(labels, bonds).map((i) => part.atoms[i]);
 }
 
-/** Whether an atom left out of a 3D structure (`bareAtomsOf`) is a metal whose ligands are not stated, rather than one atom alone. */
+/** Why the structure an atom left out of a 3D structure (`bareAtomsOf`) stands for was left out, where its composition is not stated. */
+export const leftWhy = (a: Model["atoms"][number]): string | null => leftNotStated.get(a)?.why ?? (isNotStated(a) ? NOT_STATED_WHY : null);
+
+/** Whether an atom left out of a 3D structure (`bareAtomsOf`) stands for a structure whose composition is not stated, rather than for one atom alone. */
 export const isNotStated = (a: Model["atoms"][number]): boolean => leftNotStated.has(a) || (!a.list && !!metalNotStated(a.el));
 
 /** A bare atom as the chemist is told of it: its label and its charge - Na+, Cl−, Ca2+. */
@@ -174,9 +202,13 @@ function nameOf(a: Model["atoms"][number]): string {
  * else named, as counter-ions left out of a salt made in 3D.
  */
 export function bareWords(bare: Model["atoms"], madeAny: boolean): string {
-  const unstated = bare.filter(isNotStated);
+  const units = bare.filter((a) => leftNotStated.get(a)?.unit);
+  const unstated = bare.filter((a) => isNotStated(a) && !units.includes(a));
   const lone = bare.filter((a) => !isNotStated(a));
   const said: string[] = [];
+  // (a structure with repeat units by them, no one atom of it naming it: each reason once)
+  const others = madeAny || lone.length > 0 || unstated.length > 0;
+  for (const why of new Set(units.map((a) => leftNotStated.get(a)!.why))) said.push(others ? `A structure was left out: ${why}.` : `No 3D structure: ${why}.`);
   if (lone.length) said.push(madeAny || unstated.length ? `${bareNames(lone)} ${lone.length > 1 ? "were" : "was"} left out: one atom alone has no 3D structure.${madeAny ? takenAlong(lone) : ""}` : "One atom alone has no 3D structure.");
   if (unstated.length) said.push(`${bareNames(unstated)} ${madeAny || lone.length ? (unstated.length > 1 ? "were left out" : "was left out") : unstated.length > 1 ? "have no 3D structure" : "has no 3D structure"}: ${NOT_STATED_THEIR(unstated.length)}.`);
   return said.join(" ");
@@ -211,7 +243,8 @@ export function bareNames(bare: Model["atoms"]): string {
  * element to give.
  */
 export function asDrawn(part: Model): boolean {
-  if (standsForMolecule(part)) return true;
+  if (standsForMolecule(part, WRITTEN_MOST)) return true;
+  if (repeatsWhy(part)) return false;
   const [a] = part.atoms;
   return part.atoms.length === 1 && !a.abbrev && isElementSymbol(a.el);
 }
@@ -223,22 +256,39 @@ export function asDrawn(part: Model): boolean {
  */
 export function blocksOf(model: Model, atoms: Iterable<number>, keep: (part: Model) => boolean = standsForMolecule): Block[] {
   return structuresIn(model, atoms)
-    .filter(keep)
-    .map(blockOf);
+    .filter((part) => keep(part))
+    .map(countedBlockOf);
 }
 
 /** The structures `blocksOf` makes blocks of for these atoms, each as a part of the drawing, with nothing asked of them: what a 3D structure of them would make. */
 export function structuresMade(model: Model, atoms: Iterable<number>): Model[] {
-  return structuresIn(model, atoms).filter(standsForMolecule);
+  return structuresIn(model, atoms).filter((part) => standsForMolecule(part));
 }
 
-/** A structure drawn, as the plugin is asked about it (`blocksOf`). */
+/**
+ * A structure drawn as `blockOf` gives it, its repeat units there as often as their counts say (./repeatUnits): the drawing's own atoms
+ * first, in their order, as in any block; the copies after them (`copies`), each no atom of the drawing in what is made.
+ */
+function countedBlockOf(part: Model): Block {
+  const written = unitsWritten(part);
+  if ("why" in written || !written.atomOf.size) return blockOf(part);
+  const block = blockOf(written.model);
+  return {
+    ...block,
+    atoms: part.atoms.map((a) => a.id),
+    bonds: block.bonds.map((id) => written.bondOf.get(id) ?? id),
+    copies: written.model.atoms.slice(part.atoms.length).map((a) => written.atomOf.get(a.id)!),
+    drawn: part,
+  };
+}
+
+/** A structure drawn, as the plugin is asked about it (`blocksOf`): as it is drawn, a repeat unit once. */
 export function blockOf(part: Model): Block {
   // (a ring or chain bound to a metal through all its atoms, as one multi-centre bond: etaBound. A bare atom - Na+, a
   //  lone metal - as Meno counts it, with no hydrogens, which a reader would add to a lone Na: its valence written,
   //  none, where the drawing sets none of its own. A water or a methane beside one, as a text of several parts gives
   //  them, keeps its own)
-  const bare = !standsForMolecule(part);
+  const bare = !moleculeDrawn(part);
   const hs = undrawnHydrogens(part);
   const asked = etaBound(bare ? { ...part, atoms: part.atoms.map((a) => (hs.get(a.id) ? a : { ...a, valence: a.valence ?? 0 })) } : part);
   const index = molIndex(asked);
@@ -290,8 +340,10 @@ export type Open = { atoms: number[]; bonds: number[]; runs?: number[][]; groups
 
 /** What a block leaves open (chem/openStereo `isomersToMake`), in the drawing's ids. */
 export function openIn(block: Block, made: { open: OpenStereo; count: number; upTo?: true }): Open {
+  // (one of a repeat unit's copies by the atom it is a copy of: counted for each)
+  const drawn = [...block.atoms, ...(block.copies ?? [])];
   return {
-    atoms: made.open.left.atoms.map((i) => block.atoms[i]).filter((id) => id != null),
+    atoms: made.open.left.atoms.map((i) => drawn[i]).filter((id) => id != null),
     bonds: made.open.left.bonds.map((i) => block.bonds[i]).filter((id) => id != null),
     runs: made.open.left.cumulated.map((r) => r.map((i) => block.bonds[i]).filter((id) => id != null)).filter((r) => r.length > 0),
     groups: made.open.groups.groups.map((g) => ({ kind: g.kind, name: groupName(g) })),
@@ -398,8 +450,8 @@ export function moleculeOf(c: Conformers & { partsAlone?: true }, block: Block, 
     ...centresOf(block, atomAt),
     ...(c.frames.length > 1 ? { frames: c.frames.slice(1).map(places) } : {}),
     energies: c.energies,
-    drawnFrom: kept.map((i) => (i < block.part.atoms.length ? block.atoms[i] : null)),
-    drawnAs: signatureOf(block.part, block.atoms),
+    drawnFrom: kept.map((i) => block.atoms[i] ?? null),
+    drawnAs: signatureOf(block.drawn ?? block.part, block.atoms),
     conformerSet: true,
     // (a structure of several parts, each searched alone: no shares of the whole - chem/partsAlone)
     ...(c.partsAlone ? { partsAlone: true as const } : {}),

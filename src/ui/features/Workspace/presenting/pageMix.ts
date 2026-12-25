@@ -30,7 +30,11 @@ export class PageMix {
   private readonly material = mixing();
   private readonly sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.material);
 
-  constructor(private readonly gl: THREE.WebGLRenderer) {
+  /** `page`: how the page is drawn - as its things lie over one another (pageGl/levels `renderPage`). */
+  constructor(
+    private readonly gl: THREE.WebGLRenderer,
+    private readonly page: (scene: THREE.Scene, camera: THREE.Camera) => void = (scene, camera) => gl.render(scene, camera),
+  ) {
     this.sheet.frustumCulled = false;
     this.scene.add(this.sheet);
     this.gl.compile(this.scene, this.camera);
@@ -51,7 +55,7 @@ export class PageMix {
     const [only] = seen;
     if (seen.length === 1 && !only.kept && !only.held && !black && (!still || only.turned)) {
       put(only, camera);
-      this.gl.render(scene, camera);
+      this.page(scene, camera);
       return;
     }
     const parts = seen.length > MOST ? [...seen].sort((a, b) => b.share - a.share).slice(0, MOST) : seen;
@@ -65,7 +69,7 @@ export class PageMix {
       if (!t) {
         const by = p.held ? this.from(camera, p.held) : camera;
         put(p, by);
-        this.gl.render(scene, by);
+        this.page(scene, by);
         t = { of: p, texture: this.spare.pop() ?? this.made() };
         this.gl.copyFramebufferToTexture(t.texture);
         this.taken.push(t);

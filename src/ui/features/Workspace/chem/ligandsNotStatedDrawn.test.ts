@@ -60,7 +60,7 @@ describe("a drawn metal whose ligands are not stated", () => {
     expect(notStatedIn(typed).map((a) => a.el)).toEqual(["MgX"]);
     // (as Check structures asks: those two set aside, never sent; the plain one asked)
     const asked: Model[][] = [];
-    const out = await notStatedAside([xOnMg, typed, methane], async (m) => (asked.push(m), m.map(() => "checked")), "aside");
+    const out = await notStatedAside([xOnMg, typed, methane], async (m) => (asked.push(m), m.map(() => "checked")), () => "aside");
     expect(out).toEqual(["aside", "aside", "checked"]);
     expect(asked).toEqual([[methane]]);
     // (as Duplicates reads them: identity is never complete, and never the same as another's)

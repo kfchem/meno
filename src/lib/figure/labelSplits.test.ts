@@ -54,6 +54,12 @@ describe("a turned label two compounds are written as", () => {
     expect(said("CltBuP", -30)).toHaveLength(1);
   });
 
+  // (MeOCO is MeO-C(O)-, never the acetate its units say from the other end; and none of these has a second split)
+  it.each(["MeOCO", "MeSO2C", "Ph2PO", "Cl2PO", "Ph2AsO", "PhOS"])("%s, not read from its left, is said to be nothing else: its letters split one way", (text) => {
+    expect(readAs(text, -30).el).toBe(text);
+    expect(said(text, -30)).toEqual([]);
+  });
+
   // (Me O2 S iPr N is N(iPr)SO2Me; Me O2 Si Pr N, its likelier units, is no group: two O's and a methyl leave a silicon no bond for the N)
   it.each([30, -30])("MeO2SiPrN, not read by its likelier units, says what it is by the other split (its bond's other end at %d)", (at) => {
     expect(readAs("MeO2SiPrN", at).el).toBe("MeO2SiPrN");

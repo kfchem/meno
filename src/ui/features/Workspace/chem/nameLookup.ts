@@ -12,6 +12,7 @@
  * (./foundWorkedOut). Plain, to be tested without a page. The service is
  * named by its plugin's own name: Meno's core names none.
  */
+import { timesOf } from "./repeatUnits";
 import type { PythonPlugin } from "../../../../lib/calc/catalog";
 import { fits } from "../../../../lib/plugins/accepts";
 import type { ConsentRequest } from "../../../../lib/net/network";
@@ -304,18 +305,24 @@ export function formulaRead(written: string): Formula | null {
   return counts.size ? { counts, charge } : null;
 }
 
-/** What Meno reads a drawing as: each element's count - its hydrogens too, drawn or not - and its charge; null where an atom is no element. */
+/**
+ * What Meno reads a drawing as: each element's count - its hydrogens too, drawn or not, a repeat unit's atoms as often as its count
+ * says - and its charge; null where an atom is no element, or a unit's count is not stated (./repeatUnits).
+ */
 export function formulaOfDrawn(model: Model): Formula | null {
+  const units = timesOf(model);
+  if ("why" in units) return null;
   const hs = undrawnHydrogens(model);
   const counts = new Map<string, number>();
   let charge = 0;
   for (const a of model.atoms) {
     const el = HYDROGEN_ISOTOPES.has(a.el) ? "H" : a.el;
     if (!isElementSymbol(el) || a.abbrev) return null;
-    counts.set(el, (counts.get(el) ?? 0) + 1);
+    const times = units.times.get(a.id) ?? 1;
+    counts.set(el, (counts.get(el) ?? 0) + times);
     const h = hs.get(a.id) ?? 0;
-    if (h) counts.set("H", (counts.get("H") ?? 0) + h);
-    charge += a.charge ?? 0;
+    if (h) counts.set("H", (counts.get("H") ?? 0) + times * h);
+    charge += times * (a.charge ?? 0);
   }
   return { counts, charge };
 }

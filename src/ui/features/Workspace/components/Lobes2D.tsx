@@ -21,6 +21,7 @@ import { flattenedCurve, strokeTriangles } from "../../../../lib/chem/shapes";
 import { ALPHA, COLORS } from "../../../theme/colors";
 import { DURATION, TAU, easeOut, follow } from "../../../theme/motion";
 import { RelationGroup } from "../presenting/AwayGroup";
+import { AS_ITS_OWN, atLevel, OVER_ALL, UNDER_INK } from "../pageGl/levels";
 import { useEditor, useEditorStore } from "../store";
 import { selectionMoves } from "../store/slices/selectionSlice";
 import { selectionMoving } from "../utils/dragSelection";
@@ -28,6 +29,7 @@ import { AT_REST, laidShown, lyingOf, orbitalFrame, orbitalMoved, type OrbitalGo
 import { DRAFT_ORBITAL, lobeFill, orbitalShapes, type OrbitalDraft, type OrbitalDrawn, type OrbitalLaid } from "../utils/orbitals";
 import { showOrbitals } from "../utils/pushesShown";
 import { pageAt } from "../utils/page";
+import { atomLevels, relationLevel } from "../utils/pageOrder";
 import { pressWithKeys } from "../utils/dragCopy";
 import { waitsToSee } from "../utils/pressKeys";
 import { pressSelects } from "../utils/pressSelects";
@@ -156,6 +158,8 @@ function Lobes({ orbitals, draft }: { orbitals: readonly Relation[]; draft: Orbi
   const { camera, gl, invalidate } = useThree();
   const model = useEditor((s) => s.model);
   const modelBonds = model.bonds;
+  // (the level of the page each lies on: utils/pageOrder)
+  const lying = atomLevels(model);
   const held = useEditor((s) => s.panHold.active);
   const hovered = useEditor((s) => s.hoveredPush);
   const chosen = useEditor((s) => s.selPushes);
@@ -340,6 +344,9 @@ function Lobes({ orbitals, draft }: { orbitals: readonly Relation[]; draft: Orbi
               phase={shownBy.current.get(d.orbital.id)?.phase ?? 1}
               there={(shownBy.current.get(d.orbital.id)?.there ?? 1) * strength}
               light={Math.max(LIT * Math.max(l.lit, l.said), CHOSEN * l.chosen) * strength}
+              chosen={chosen.has(d.orbital.id)}
+              // (one in hand over the page is over everything on it, as it will be over what it is put on)
+              on={d.orbital.id === DRAFT_ORBITAL && isFree(d.orbital) ? OVER_ALL : atLevel(relationLevel(d.orbital, lying, model))}
               level={l.lit}
               handle={handle}
               onOver={(e) => {
@@ -378,6 +385,8 @@ function LobesOf({
   phase,
   there,
   light,
+  chosen,
+  on,
   level,
   handle,
   onOver,
@@ -395,6 +404,10 @@ function LobesOf({
   /** How strongly it shows: whole, or paler on its way from Quick Add, when the pointer takes nothing of it. */
   there: number;
   light: number;
+  /** Whether it is selected: its light is over all that covers it, as its handle is. */
+  chosen: boolean;
+  /** The level of the page it lies on. */
+  on: ReturnType<typeof atLevel> | typeof OVER_ALL;
   level: number;
   handle: number;
   onOver: (e: { stopPropagation: () => void }) => void;
@@ -407,10 +420,10 @@ function LobesOf({
   const r = d.orbital;
   return (
     <group>
-      <group position={[0, 0, z]}>
-        <mesh geometry={made.halo} position={[0, 0, -Z_STEP / 2]} frustumCulled={false} raycast={NO_RAYCAST} visible={light > 0}>
+      <group position={[0, 0, z]} userData={on}>
+        <mesh geometry={made.halo} position={[0, 0, -Z_STEP / 2]} frustumCulled={false} userData={chosen ? OVER_ALL : AS_ITS_OWN} raycast={NO_RAYCAST} visible={light > 0}>
           {/* (the depth it leaves keeps it one shade where the two lobes' light meets, at the atom) */}
-          <meshBasicMaterial color={COLORS.highlight} transparent opacity={light} depthFunc={THREE.LessDepth} toneMapped={false} side={THREE.DoubleSide} />
+          <meshBasicMaterial {...UNDER_INK} color={COLORS.highlight} transparent opacity={light} depthFunc={THREE.LessDepth} toneMapped={false} side={THREE.DoubleSide} />
         </mesh>
         <Inked d={d} made={made} ink={ink} width={width} thin={thin} phase={phase} there={there} />
         {r.id !== DRAFT_ORBITAL && (
@@ -427,6 +440,7 @@ function LobesOf({
           </mesh>
         )}
       </group>
+      {/* (on no level: over everything on the page) */}
       {level > 0 && (
         <group position={[at.x, at.y, 0.03]} scale={handle * (0.6 + 0.4 * level)}>
           <mesh

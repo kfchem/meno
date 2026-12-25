@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { bandStep, type BandClock } from "./hoverBand";
 import { useEditor } from "../store";
+import { hoveredLit } from "../store/gesture";
 import { BLUE_MARK, markDepth, markStrength } from "./blueMark";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { ATOM_HOVER_RING_RADIUS_RATIO } from "../constants";
@@ -23,7 +24,7 @@ const DUR_OUT = RING_OUT;
  * pulses its band: narrower, brighter, and back (`atomPulse`).
  */
 export default function AtomsHoverRings2D() {
-  const hovered = useEditor((s) => s.hovered);
+  const hovered = useEditor(hoveredLit);
   // (none behind a label being written: its letters stand on the page alone - docs/EDITOR-2D.md, *Labels typed in place*)
   const writing = useEditor((s) => (s.labelEdit.active ? s.labelEdit.atomId : null));
   const drawn = useDrawnLayout();

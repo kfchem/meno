@@ -41,14 +41,15 @@ describe("a metal whose ligands are not stated, kept and set aside", () => {
       return rest.map(() => ({ as: "drawn" as const }));
     };
     const aside = { aside: NOT_STATED_CHECK_WHY, kind: "ligands not stated" };
-    const said = await notStatedAside<{ as: "drawn" } | { aside: string; kind: string }>([onMethyl, ethane, pdX], ask, aside);
+    const set = ({ why, state }: { why: string; state: string }) => ({ aside: `not checked: ${why}`, kind: state });
+    const said = await notStatedAside<{ as: "drawn" } | { aside: string; kind: string }>([onMethyl, ethane, pdX], ask, set);
     expect(said).toEqual([aside, { as: "drawn" }, aside]);
     expect(asked).toEqual([[ethane]]);
     // (none left to ask: nothing asked)
-    expect(await notStatedAside<{ as: "drawn" } | { aside: string; kind: string }>([pdX], ask, aside)).toEqual([aside]);
+    expect(await notStatedAside<{ as: "drawn" } | { aside: string; kind: string }>([pdX], ask, set)).toEqual([aside]);
     expect(asked).toHaveLength(1);
     // (what the plugin says it could not answer, said)
-    expect(await notStatedAside([ethane], async () => "answered for 0 of 1", aside)).toBe("answered for 0 of 1");
+    expect(await notStatedAside([ethane], async () => "answered for 0 of 1", set)).toBe("answered for 0 of 1");
     expect(NOT_STATED_CHECK_WHY).toBe("not checked: its ligands are not stated");
     expect(NOT_STATED_COMPOSITION_WHY).toBe("no formula: its ligands are not stated");
   });

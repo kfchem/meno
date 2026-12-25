@@ -1,8 +1,8 @@
-import * as ownMath from "../ownMath";
 import { NOMINAL_BOND_LENGTH } from "./acs";
 import { wedgeNarrowAtom } from "./layout2d";
 import { abbreviationStructure } from "./abbreviations";
 import { heldAsItLies, placedAbbreviation, standingBeside, unplacedAbbreviation } from "./abbreviationPlace";
+import { unitsOnto } from "./repeatCount";
 import { COORDINATION_BOND, type AbbreviationStructure, type AtomChem, type BondChem, type SgroupMark } from "./molecule";
 import { hydrogenCounts, implicitHydrogens, ladderElement, valenceCounts, valencesAt, type CountedAtom, type CountedBond, type Radical } from "./perception/hydrogens";
 import { boundAt, faceOnSystems } from "./perception/faceOn";
@@ -16,8 +16,9 @@ import { frontField, frontsToWrite, ringInFront, saysFront } from "./frontEdgeSg
 import { ringsFaceOn } from "./perception/faceHands";
 import { QUADRUPLE_FIELD, readsQuadruple, saysQuadruple } from "./quadrupleSgroup";
 import { atTrueSize, structuresOf } from "./magnified2d";
-import { greatest, least } from "./lists";
+import { greatest } from "./lists";
 import type { DrawingBond } from "../layout/drawingOf";
+import { groupBrackets } from "./brackets";
 import { isMetal } from "../layout/perceive";
 import { openDoubleBonds } from "../layout/drawn";
 import { takesLentPair } from "./perception/elements";
@@ -35,7 +36,7 @@ export type WriterBond = BondChem & {
   stereo?: "up" | "down" | "wavy" | "either" | "none";
   /** The atom (by id, `a` or `b`) a wedge is narrow at; none given, the end with more bonds. */
   narrow?: number;
-  /** How it is drawn beyond what it is: a ring's front edge bold, and wedges to it. */
+  /** How it is drawn beyond what it is: a ring's front edge bold, and wedges to it; a plain single one dashed is half a bond where bonds are counted for a mark (`overBondedDrawn`). */
   display?: DrawingBond["display"];
   dative?: boolean;
 };
@@ -218,7 +219,8 @@ function prepared(model: WriterModel, placed = true): { model: WriterModel; sups
     if (!a.abbrev && first) delete at.charge;
     structure.atoms.forEach((s, k) => {
       const { x, y, ...chem } = s;
-      const atom = { ...chem, id: ids[k], x: a.x + x, y: a.y + y };
+      // (in the repeat units its label is in; the atom the label stands on keeps its groups, where the group's has none)
+      const atom = { ...chem, ...(k === head && !chem.sgroups ? {} : unitsOnto(chem.sgroups, a.sgroups)), id: ids[k], x: a.x + x, y: a.y + y };
       if (k === head) Object.assign(at, { ...atom, abbrev: undefined, rgroups: undefined });
       else atoms.push(atom);
     });
@@ -369,6 +371,24 @@ function hydrogensStated(atoms: readonly WriterAtom[], bonds: readonly CountedBo
 }
 
 /**
+ * The charge at each atom drawn that has one, by id, as a file of the drawing has it: a label's, that of the atoms it stands for
+ * together (NMe3+, BF4-, SO3-; a nitro group's, none).
+ */
+export function chargesWritten(model: WriterModel): Map<number, number> {
+  const { model: out, sups } = model.atoms.every(writtenAsIs) ? { model, sups: [] } : prepared(model);
+  const drawn = new Map<number, number>();
+  for (const s of sups) for (const id of s.atoms) drawn.set(id, s.atoms[0]);
+  const charges = new Map<number, number>();
+  for (const a of out.atoms) {
+    const id = drawn.get(a.id) ?? a.id;
+    if (a.charge) charges.set(id, (charges.get(id) ?? 0) + a.charge);
+  }
+  for (const [id, c] of charges) if (!c) charges.delete(id);
+  return charges;
+}
+
+
+/**
  * A drawing as the core counts it: its atoms written out as a file has them - each label as the atoms it stands for - with the hydrogens
  * stated of each (`hCount`, or what a valence set leaves past its bonds; none where neither says), and its bonds by index. `at`: the atom
  * drawn each one is in, by id, a label's for each of its atoms. `unnamed`: those that are no element's - a label Meno does not know, an R,
@@ -376,7 +396,8 @@ function hydrogensStated(atoms: readonly WriterAtom[], bonds: readonly CountedBo
  */
 export type CountedDrawn = {
   atoms: CountedAtom[];
-  bonds: (CountedBond & { endpoints?: number[]; attach?: "any" })[];
+  /** `dashed`: a plain single bond drawn dashed, one half made or half broken. */
+  bonds: (CountedBond & { endpoints?: number[]; attach?: "any"; dashed?: true })[];
   at: number[];
   unnamed: Map<number, string>;
   stars: Set<number>;
@@ -411,6 +432,7 @@ export function countedDrawn(model: WriterModel): CountedDrawn {
         ...(b.dative ? { dative: true } : {}),
         ...(b.coordination ? { coordination: true } : {}),
         ...(b.hydrogen ? { hydrogen: true } : {}),
+        ...(b.display === "dashed" && b.order === 1 ? { dashed: true as const } : {}),
         ...(endpoints?.length ? { endpoints, ...(b.attach === "any" ? { attach: "any" as const } : {}) } : {}),
         ...(b.stereo === "up" || b.stereo === "down" ? { wedgeAt: index.get(b.narrow ?? b.a) } : {}),
       },
@@ -436,12 +458,21 @@ export function countedDrawn(model: WriterModel): CountedDrawn {
  * have an atom with too many bonds, by the core's one rule
  * (./perception/overBonded): by id, a label's for any atom of it, each
  * with the valence and the most it takes of its first such atom. An atom's
- * hydrogens stated count with its bonds.
+ * hydrogens stated count with its bonds. One that has too many only with its
+ * dashed bonds counted - the carbon of a substitution's transition state, the
+ * hydrogen handed over in another's - is said to be (`partial`): a file has
+ * those bonds as bonds, and the page draws them as the half bonds of a
+ * transition state.
  */
 export function overBondedDrawn(model: WriterModel): Map<number, OverBond> {
   const { atoms, bonds, at } = countedDrawn(model);
   const over = new Map<number, OverBond>();
-  for (const [i, o] of overBonded(atoms, bonds)) if (!over.has(at[i])) over.set(at[i], o);
+  const whole = bonds.some((b) => b.dashed) ? overBonded(atoms, bonds.filter((b) => !b.dashed)) : null;
+  for (const [i, o] of overBonded(atoms, bonds)) {
+    const said = whole && !whole.has(i) ? { ...o, partial: true as const } : o;
+    // (a label's atoms: one over by its whole bonds before one over by dashed ones)
+    if (!over.has(at[i]) || (over.get(at[i])!.partial && !said.partial)) over.set(at[i], said);
+  }
   return over;
 }
 
@@ -576,28 +607,19 @@ const BRACKETED = new Set(["SRU", "COP", "MON", "MER", "CRO", "MOD", "GRA", "COM
 function bracketsOf(model: WriterModel, g: Group, scale: number): { x1: number; y1: number; x2: number; y2: number }[] {
   const inside = new Set(g.atoms);
   const byId = new Map(model.atoms.map((a) => [a.id, a]));
-  const out: { x1: number; y1: number; x2: number; y2: number }[] = [];
-  for (const b of model.bonds) {
-    if (inside.has(b.a) === inside.has(b.b) || b.endpoints?.length) continue;
-    const p = byId.get(b.a);
-    const q = byId.get(b.b);
-    if (!p || !q) continue;
-    const len = ownMath.hypot(q.x - p.x, q.y - p.y) || 1;
-    const n = { x: -(q.y - p.y) / len, y: (q.x - p.x) / len };
-    const c = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
-    const h = len * 0.35;
-    out.push({ x1: (c.x - n.x * h) * scale, y1: (c.y - n.y * h) * scale, x2: (c.x + n.x * h) * scale, y2: (c.y + n.y * h) * scale });
-  }
-  if (!out.length && g.atoms.length) {
-    const ats = g.atoms.map((id) => byId.get(id)!).filter(Boolean);
-    const xs = ats.map((a) => a.x);
-    const ys = ats.map((a) => a.y);
-    const pad = NOMINAL_BOND_LENGTH * 0.5;
-    const [x0, x1, y0, y1] = [least(xs) - pad, greatest(xs) + pad, least(ys) - pad, greatest(ys) + pad];
-    out.push({ x1: x0 * scale, y1: y0 * scale, x2: x0 * scale, y2: y1 * scale });
-    out.push({ x1: x1 * scale, y1: y0 * scale, x2: x1 * scale, y2: y1 * scale });
-  }
-  return out;
+  const out = model.bonds.flatMap((b) => {
+    if (inside.has(b.a) === inside.has(b.b) || b.endpoints?.length) return [];
+    const p = byId.get(inside.has(b.a) ? b.a : b.b);
+    const q = byId.get(inside.has(b.a) ? b.b : b.a);
+    return p && q ? [{ inside: p, outside: q }] : [];
+  });
+  const at = g.atoms.flatMap((id) => byId.get(id) ?? []);
+  return groupBrackets(out, at, NOMINAL_BOND_LENGTH, NOMINAL_BOND_LENGTH * 0.5, !!g.paren).map(({ c, n, half }) => ({
+    x1: (c.x - n.x * half) * scale,
+    y1: (c.y - n.y * half) * scale,
+    x2: (c.x + n.x * half) * scale,
+    y2: (c.y + n.y * half) * scale,
+  }));
 }
 
 /** An atom's type as written: its element, a reserved type, a star for a label, L for a list. */

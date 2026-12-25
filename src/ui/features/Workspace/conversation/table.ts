@@ -45,6 +45,7 @@ import {
 } from "./marks";
 import { ATOM_ORBITALS, BOND_ORBITALS, ORBITAL_LEAST, ORBITAL_MOST } from "../../../../lib/chem/orbitals";
 import { makeDelete, makeMove, makeTurn, NAMES_MOST, OVER, planDelete, planMove, planTurn, type DeletePlan, type MovePlan, type TurnPlan } from "./deleteMoveTurn";
+import { LAYER_EXAMPLE, LAYERS, makeLayer, planLayer, type LayerPlan } from "./layer";
 import { makeRewrite, planRewriteOffThread, REWRITE_EXAMPLE, type RewritePlan } from "./rewrite";
 import { GROUP_KINDS, GROW_EXAMPLE, makeGrow, planGrow, type GrowPlan } from "./grow";
 import { CLEAN_UP_EXAMPLE, CLEAN_UP_FIELDS, CLEAN_UP_OPTIONS_SAID, makeCleanUp, planCleanUp, type CleanUpPlan } from "./cleanUp";
@@ -516,6 +517,7 @@ export const TABLE: readonly Entry[] = [
         kind: { type: "string", enum: Object.keys(ARROW_KINDS) },
         heads: { type: "string", enum: HEADS_WORDS },
         head: { type: "string", enum: HEAD_WORDS },
+        bold: { type: "boolean" },
         line: { type: "string", enum: LINE_WORDS },
         lengths: { type: "string", enum: Object.keys(ARROW_LENGTHS) },
         dash: { type: "boolean" },
@@ -538,6 +540,7 @@ export const TABLE: readonly Entry[] = [
       '"options" - a step\'s options, checked as its card checks them; some are left to the person;',
       '"colour" - "#rrggbb" or "none", of an atom, a bond, a structure, an arrow of any kind or words; "highlight" likewise, of an atom, a bond or a structure;',
       `"kind" - a reaction arrow's, ${Object.keys(ARROW_KINDS).map((k) => `"${k}"`).join(" | ")}; "line" - a reaction arrow's, ${LINE_WORDS.map((k) => `"${k}"`).join(" | ")};`,
+      '"bold" - true sets an atom\'s label, or a structure\'s labels, bold, false regular: for emphasis, nothing of chemistry;',
       '"heads" - a reaction arrow\'s "at the end" | "at both ends", an equilibrium\'s "half" | "full"; an arrow between atoms\' "at both ends" | "at the first end" | "at the second end" | "none";',
       `"lengths" - an equilibrium's two lines, ${Object.keys(ARROW_LENGTHS).map((k) => `"${k}"`).join(" | ")};`,
       '"head" - an arrow between atoms\' "open" | "filled", an electron arrow\'s "full" | "fishhook"; "dash" - true dashes a reaction arrow\'s or an arrow between atoms\' line, false makes it whole;',
@@ -632,6 +635,21 @@ export const TABLE: readonly Entry[] = [
     make: (c, p) => makeTurn(c.page, c.calls, c.scope(), p),
     said: SAID["change turn"],
   }),
+  changing<LayerPlan>({
+    tool: "change",
+    command: "layer",
+    right: "propose",
+    takes: object({ command: one("layer"), ids: NAMES, to: { type: "string", enum: [...LAYERS] } }, ["command", "ids", "to"]),
+    does: [
+      `"layer": things brought over everything else on the page, or sent under it, "to" "front" | "back" - ${LAYER_EXAMPLE}:`,
+      'words over a filled box or a picture, a structure over a highlight. A structure (its marks, highlights and electron arrows with it), words, an arrow, a "+", a picture, a PDF, a text, a molecule in 3D.',
+      "Several keep their order among themselves, and nothing moves. A filled thing in front hides what is under it: look after.",
+    ].join(" "),
+    example: LAYER_EXAMPLE,
+    plan: (c, args) => planLayer(c.page(), c.scope(), args),
+    make: (c, p) => makeLayer(c.page, c.calls, p),
+    said: SAID["change layer"],
+  }),
   changing<RewritePlan>({
     tool: "change",
     command: "rewrite",
@@ -695,7 +713,7 @@ export const TABLE: readonly Entry[] = [
     takes: object({ command: one("grow"), id: NAME, group: text(200, `What grows, as the person types it in the Space-twice field: ${GROUP_KINDS}`) }, ["command", "id", "group"]),
     does: [
       '"grow": a group or a ring added at one place, as the person\'s Space-twice field adds what is typed in it there, {"command": "grow", "id": "atom:12", "group": "Ph"} -',
-      'on an atom, joined to it by a new single bond where there is room, drawn out as its atoms and bonds, a ring\'s size a cycloalkyl;',
+      'on an atom, joined to it by a new single bond where there is room, drawn out as its atoms and bonds, a ring\'s size a cycloalkyl; "spiro 5" is the ring of 5 the atom itself is in, two new bonds of its own;',
       'on a bond, only a ring, fused on it - the bond one of its sides - on the side the bonds at its ends crowd less. Benzene on an atom is "Ph".',
       "Gives the structure as it is now, its mapped SMILES, and the new atoms' names.",
     ].join(" "),

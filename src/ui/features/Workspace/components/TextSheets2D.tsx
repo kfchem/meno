@@ -45,6 +45,7 @@ import { pictureKey, sheetDrawing } from "../utils/sheetPicture";
 import { pictureMaterial, useSheetPicture, useViewStill } from "./sheetPictures";
 import plexMono from "../../../../assets/fonts/IBMPlexMono-Regular.ttf?url";
 import { ThingGroup } from "../presenting/AwayGroup";
+import { AS_ITS_OWN, atLevel, OVER_ALL } from "../pageGl/levels";
 
 /** Over the PDFs, under the pictures and the drawing; each put there later a step over the one before. */
 const Z = -0.35;
@@ -294,7 +295,7 @@ function Sheet({
   const nameGap = full.gap * (1 - iconness) + 0.4 * nameSize * iconness;
   const nameWidth = full.width * (1 - iconness) + ICON_NAME_WIDTH * scaleOf(t) * iconness;
   return (
-    <group position={[0, 0, z]}>
+    <group position={[0, 0, z]} userData={atLevel(t.level)}>
       {/* (round it, not under it, as a picture's) */}
       {[
         [mid.x, b.y1 + lit / 2, w + 2 * lit, lit],
@@ -376,7 +377,7 @@ function Sheet({
         [b.x0, mid.y, edge, h],
         [b.x1, mid.y, edge, h],
       ].map(([x, y, ww, hh], i) => (
-        <mesh key={`edge${i}`} position={[x, y, Z_STEP / 3]} scale={[ww + edge * chosen, hh + edge * chosen, 1]} raycast={noRaycast}>
+        <mesh key={`edge${i}`} position={[x, y, Z_STEP / 3]} scale={[ww + edge * chosen, hh + edge * chosen, 1]} userData={selected ? OVER_ALL : AS_ITS_OWN} raycast={noRaycast}>
           <planeGeometry args={[1, 1]} />
           <meshBasicMaterial color={colourMix(EDGE, COLORS.highlight, chosen)} transparent opacity={edgeLine.ink} toneMapped={false} />
         </mesh>

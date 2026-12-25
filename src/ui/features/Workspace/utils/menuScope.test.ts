@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
-import { menuScope, pageScope, reachedOf, structuresSelected, unselectedScope, wholeStructures } from "./menuScope";
+import { menuScope, pageScope, reachedOf, structuresSelected, unitScope, unselectedScope, wholeStructures } from "./menuScope";
 
 // A right-click menu's first line: what it acts on (docs/EDITOR-2D.md, *Selecting*).
 
@@ -238,5 +238,20 @@ describe("what a menu's own items reach", () => {
     expect(st().captions.map((c) => c.size)).toEqual([14, 14]);
     doc.undo();
     expect(st().captions.map((c) => c.size ?? null)).toEqual([null, null]);
+  });
+});
+
+describe("brackets in a menu's first line", () => {
+  it("are named as brackets, and counted in pairs; with a box among them, shapes", () => {
+    const { st } = page();
+    const [p, q] = [0, 10].map((x) => st().addShape({ kind: "brackets", x0: x, y0: 0, x1: x + 5, y1: 5 })!);
+    st().selectAlone("shape", p);
+    expect(menuScope(st(), "shape", p)).toMatchObject({ menu: "thing", thing: "These brackets", count: "These brackets", more: false });
+    st().selectShapes([p, q]);
+    expect(menuScope(st(), "shape", p)).toMatchObject({ menu: "kind", count: "2 pairs of brackets" });
+    const box = st().addShape({ kind: "rect", x0: 20, y0: 0, x1: 25, y1: 5 })!;
+    st().selectShapes([p, box]);
+    expect(menuScope(st(), "shape", p)).toMatchObject({ count: "2 shapes" });
+    expect(unitScope()).toMatchObject({ menu: "thing", thing: "These brackets", more: false });
   });
 });

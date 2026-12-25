@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { PageMix } from "./pageMix";
+import { atLevel, renderPage } from "../pageGl/levels";
 import type { Black } from "./stage";
 import type { Kept, Mix, Part } from "./talkMotion";
 
@@ -44,7 +45,36 @@ function page() {
 }
 const part = (share: number, ...away: string[]) => ({ share, away });
 
+/** What of a page with a box on level 1 and a bond on 0 a talk's page is drawn of, one pass after another. */
+function levelled(parts: Mix, still: boolean) {
+  const scene = new THREE.Scene();
+  const thing = (name: string, level: number) => {
+    const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
+    mesh.name = name;
+    mesh.userData = atLevel(level);
+    return mesh;
+  };
+  scene.add(thing("box", 1), thing("bond", 0));
+  const said: string[] = [];
+  const gl = {
+    compile: () => undefined,
+    clear: () => undefined,
+    shadowMap: {},
+    getDrawingBufferSize: (v: THREE.Vector2) => v.set(100, 50),
+    render: (s: THREE.Scene) => void said.push(s === scene ? s.children.filter((o) => o.layers.mask).map((o) => o.name).join() : "mix"),
+    copyFramebufferToTexture: () => void said.push("taken"),
+  } as unknown as THREE.WebGLRenderer;
+  const mix = new PageMix(gl, (s, camera) => renderPage(gl, s, camera, true));
+  mix.draw(parts, scene, new THREE.OrthographicCamera(), () => undefined, still);
+  return said;
+}
+
 describe("the page as a mix of its states", () => {
+  it("is drawn a level at a time, whole or as a picture to be mixed: a thing brought to the front over the rest in a talk too", () => {
+    expect(levelled([part(1, "plus:1")], false)).toEqual(["bond", "box"]);
+    expect(levelled([part(0.75, "plus:1"), part(0.25)], true)).toEqual(["bond", "box", "taken", "bond", "box", "taken", "mix"]);
+  });
+
   it("is drawn once as it is, where it is one of them alone", () => {
     const { draw } = page();
     expect(draw([part(1, "plus:1")], false)).toEqual(["page without plus:1"]);

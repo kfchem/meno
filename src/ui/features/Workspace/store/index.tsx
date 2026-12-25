@@ -12,7 +12,7 @@ import type { Trial } from "../conversation/turn";
 import type { View3D } from "../conversation/tools";
 import { tried } from "../../../tried";
 import type { DocumentStore } from "../../../../lib/doc";
-import { createWorkspaceDocument, opensReadingFilled, type WorkspaceDocument } from "../document";
+import { createWorkspaceDocument, opensReadingFilled, type MarkOf, type WorkspaceDocument } from "../document";
 import { extentIn } from "../style3dOf";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { DEFAULT_WORKSPACE_3D, workspace3dOf } from "../../../../lib/chem/workspaceStyle3d";
@@ -112,12 +112,21 @@ function flowHeld(sel: SelFlow, sets: readonly WorkflowSet[], steps: readonly Wo
   return { sets: new Set([...sel.sets].filter((id) => setIds.has(id))), steps: new Set([...sel.steps].filter((id) => stepIds.has(id))), wires: new Set([...(sel.wires ?? [])].filter((id) => wireIds.has(id))) };
 }
 
-/** The marks selected, kept to those whose atom or bond the drawing still has (utils/markPlaces `markOfKey`). */
-function marksHeld(sel: Set<string>, model: { atoms: readonly { id: number }[]; bonds: readonly { id: number }[] }): Set<string> {
+/** A drawing as its marks are looked for in it. */
+type Marked = { atoms: readonly { id: number; sgroups?: readonly { id: number }[] }[]; bonds: readonly { id: number }[] };
+
+/** Whether what a mark is of - an atom, a bond, a repeat unit in brackets - is still in the drawing. */
+function markThere(of: MarkOf, model: Marked): boolean {
+  if ("unit" in of) return model.atoms.some((a) => a.sgroups?.some((g) => g.id === of.unit));
+  return "bond" in of ? model.bonds.some((b) => b.id === of.bond) : model.atoms.some((a) => a.id === of.atom);
+}
+
+/** The marks selected, kept to those whose atom, bond or unit the drawing still has (utils/markPlaces `markOfKey`). */
+function marksHeld(sel: Set<string>, model: Marked): Set<string> {
   if (!sel.size) return sel;
   const there = (key: string) => {
     const of = markOfKey(key);
-    return !!of && ("bond" in of ? model.bonds.some((b) => b.id === of.bond) : model.atoms.some((a) => a.id === of.atom));
+    return !!of && markThere(of, model);
   };
   return [...sel].every(there) ? sel : new Set([...sel].filter(there));
 }
@@ -255,7 +264,7 @@ function hoversHeld(prev: EditorState, now: ReturnType<typeof mirrorOf>, travell
     hovered3d: m3d && !molecule(m3d.id) ? null : m3d,
     hoveredAtom3d: a3d && !((molecule(a3d.id)?.atoms.length ?? 0) > a3d.atom) ? null : a3d,
     hoveredMeasure3d: q3d && !molecule(q3d.id)?.measures?.some((x) => x.id === q3d.measure) ? null : q3d,
-    hoveredMark: mark && ("bond" in mark ? !bonds.some((b) => b.id === mark.bond) : !atoms.some((a) => a.id === mark.atom)) ? null : mark,
+    hoveredMark: mark && !markThere(mark, now.model) ? null : mark,
   };
 }
 
@@ -506,6 +515,8 @@ export function createEditorStore(
     selPluses: new Set<number>(),
     hoveredShape: null,
     shapeDraft: null,
+    bracketTyping: null,
+    selLetGo: null,
     orbitalDraft: null,
     selInks: new Set<number>(),
     hoveredInk: null,

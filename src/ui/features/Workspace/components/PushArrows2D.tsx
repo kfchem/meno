@@ -30,6 +30,8 @@ import { rightDragPush } from "../utils/rightDrag";
 import { RelationGroup } from "../presenting/AwayGroup";
 import { talkMoves } from "../presenting/talk";
 import { SHADE } from "./selectionShade";
+import { atLevel, litOverAll, UNDER_INK } from "../pageGl/levels";
+import { atomLevels, relationLevel } from "../utils/pageOrder";
 
 type P = { x: number; y: number };
 const NONE_LAID: readonly Laid[] = [];
@@ -202,20 +204,26 @@ export default function PushArrows2D() {
   const linkInk = style.linkArrowColor ?? ink;
   // (in a talk whose things come and go, one for each arrow: one of them may be there and another not)
   const apart = useEditor((s) => s.presenting != null && talkMoves(s.slides));
+  // (and one for each level of the page they lie on: utils/pageOrder)
+  const pageLevels = atomLevels(model);
+  const levelNow = (r: Relation) => relationLevel(r, pageLevels, model);
+  const lying = [...shown.now, ...shown.going, ...goingShapes].map((x) => levelNow(x.push)).join();
   const drawn = useMemo(() => {
     const colourOf = (r: Relation) => r.color ?? (r.kind === "link" ? linkInk : ink);
     const meshes = (these: readonly { push: Relation; shape: PushShape }[], opacity: number, kind: string) => {
       // (each by itself where a talk's steps bring and take them, one by one; and those on a structure on its way into view, or out of it, apart: each structure at its own size and strength)
-      const alike = new Map<string, { of: (typeof these)[number][]; level: RelationLevel }>();
+      const alike = new Map<string, { of: (typeof these)[number][]; level: RelationLevel; on: number }>();
       for (const one of these) {
         const level = levelOf(one.push);
-        const key = `${colourOf(one.push)}${!apart && level.k === 1 && level.strength === 1 ? "" : `:${one.push.id}`}`;
-        alike.set(key, { of: [...(alike.get(key)?.of ?? []), one], level });
+        const on = levelNow(one.push);
+        const key = `${colourOf(one.push)}:${on}${!apart && level.k === 1 && level.strength === 1 ? "" : `:${one.push.id}`}`;
+        alike.set(key, { of: [...(alike.get(key)?.of ?? []), one], level, on });
       }
-      return [...alike].map(([key, { of: them, level }]) => ({
+      return [...alike].map(([key, { of: them, level, on }]) => ({
         key: `${kind}:${key}`,
         of: apart ? them[0].push : null,
         color: colourOf(them[0].push),
+        on,
         opacity: opacity * level.strength,
         geometry: arrowsGeometry(them, sized(level.k)),
       }));
@@ -226,8 +234,9 @@ export default function PushArrows2D() {
       ...meshes(shown.going, 1 - shown.u, "going"),
       ...meshes(goingShapes, 1, "left"),
     ];
+    // (`levelNow` by what it gives: the levels, not the model, which every drag makes anew)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- sized: by m, lm
-  }, [shown, goingShapes, m, lm, levelOf, ink, linkInk, apart]);
+  }, [shown, goingShapes, m, lm, levelOf, ink, linkInk, apart, lying]);
   useEffect(() => () => drawn.forEach((d) => d.geometry.dispose()), [drawn]);
 
   const toWorld = (cx: number, cy: number): P => {
@@ -428,9 +437,9 @@ export default function PushArrows2D() {
   return (
     <group>
       <PageTip at={tip} zoom={zoom} />
-      {drawn.map(({ key, of, color, opacity, geometry }) => (
+      {drawn.map(({ key, of, color, on, opacity, geometry }) => (
         <RelationGroup key={key} r={of} model={model}>
-        <mesh name="arrows-drawn" geometry={geometry} renderOrder={21} frustumCulled={false} raycast={() => {}}>
+        <mesh name="arrows-drawn" geometry={geometry} renderOrder={21} frustumCulled={false} userData={atLevel(on)} raycast={() => {}}>
           <meshBasicMaterial color={color} opacity={opacity} toneMapped={false} depthTest={false} depthWrite={false} transparent side={THREE.DoubleSide} />
         </mesh>
         </RelationGroup>
@@ -450,6 +459,7 @@ export default function PushArrows2D() {
         <PushHold
           key={push.id}
           id={push.id}
+          on={levelNow(push)}
           shape={shape}
           level={level.current.get(push.id) ?? 0}
           shade={litBy.current.get(push.id) ?? 0}
@@ -489,6 +499,7 @@ export default function PushArrows2D() {
 /** Where an arrow is taken hold of: round its line, lit while the pointer is on it - and its handles, at its middle and its ends. */
 function PushHold({
   id,
+  on,
   shape,
   level,
   shade,
@@ -504,6 +515,8 @@ function PushHold({
   onHold,
 }: {
   id: number;
+  /** The level of the page it lies on (utils/pageOrder): its handles are over everything. */
+  on: number;
   shape: PushShape;
   level: number;
   /** How far its light alone is in view: a conversation's change to it waiting to be kept or discarded. */
@@ -573,8 +586,8 @@ function PushHold({
         onPointerOut={onLeave}
       >
         {/* (taking the pointer always, drawn only while lit: unlit, it is nothing to see, and drawing it cost every frame) */}
-        <mesh geometry={band} position={[0, 0, -0.01]} renderOrder={-1} frustumCulled={false} onPointerDown={onBend}>
-          <meshBasicMaterial color={COLORS.highlight} transparent opacity={Math.max(LIT * Math.max(level, shade), CHOSEN * chosen)} visible={level > 0 || shade > 0 || chosen > 0} depthWrite={false} toneMapped={false} side={THREE.DoubleSide} />
+        <mesh geometry={band} position={[0, 0, -0.01]} renderOrder={-1} frustumCulled={false} userData={chosen > 0 ? litOverAll(on) : atLevel(on)} onPointerDown={onBend}>
+          <meshBasicMaterial {...UNDER_INK} color={COLORS.highlight} transparent opacity={Math.max(LIT * Math.max(level, shade), CHOSEN * chosen)} visible={level > 0 || shade > 0 || chosen > 0} depthWrite={false} toneMapped={false} side={THREE.DoubleSide} />
         </mesh>
         {/* (the handles' grabs, taking the pointer lit or not, as large as a lit handle's - never drawn) */}
         {handles.map(([key, at]) => (
