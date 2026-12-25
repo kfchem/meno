@@ -564,6 +564,7 @@ function readWorkspaceNoting(text: string): Workspace | null {
   // (one saved in an earlier form brought to the form this Meno writes, before anything of it is read: lib/fileForms)
   const current = inCurrentForm(parsed, WORKSPACE);
   if ("problem" in current) return null;
+  leftOut("earlier", current.unread ?? 0);
   // (and what an earlier form left unsaid of its centres' arrangements settled, by the chemistry it was drawn with: utils/arrangementsSettled)
   const data = arrangementsSettled(current.data, readDrawn);
   const r = data as {

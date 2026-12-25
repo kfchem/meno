@@ -1577,6 +1577,8 @@ export type EditorState = {
   askExport: (ask: EditorState["exportAsk"]) => void;
   /** The structures of these atoms said to have been checked against the figure they were read from, or not: one step to undo. */
   setFigureChecked: (atoms: readonly number[], checked: boolean) => void;
+  /** The labels among these atoms that an earlier Meno's file left in doubt (utils/labelMarks) said to have been checked: one step to undo. */
+  setLabelsChecked: (atoms: readonly number[]) => void;
   /** Words being carried out of a PDF, as Meno's own, peeling off it. */
   pdfWords: WordsFlight | null;
   setPdfWords: (words: WordsFlight | null) => void;

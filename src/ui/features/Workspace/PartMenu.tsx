@@ -312,6 +312,7 @@ export default function PartMenu({
   asChair,
   fischer,
   figure,
+  labels,
   numbers,
   onDelete,
   onCleanUp,
@@ -786,6 +787,8 @@ export default function PartMenu({
   fischer?: { run: () => void };
   /** The structure right-clicked read from a figure (utils/figureNotes): where it came from - and, not yet said to be checked against it, saying so. */
   figure?: { from: string; run?: () => void };
+  /** The structure right-clicked has labels marked to be checked (utils/labelMarks), `n` of them: saying they are; and `here`, the one right-clicked. */
+  labels?: { n: number; run: () => void; here?: () => void };
   /** Atom numbers on the molecules in 3D right-clicked, or chosen or selected there, and on the structures or drawn atoms the menu is on: shown or hidden, in the words each says, and the kinds offered (utils/atomNumbersShown); unset, where there is none. */
   numbers?: { items: { name: string; run: () => void }[]; kinds: { name: string; checked: boolean; run: () => void }[] };
   /** A measurement right-clicked that can be set: how many atoms it is of, and its value opened to be typed. */
@@ -911,6 +914,8 @@ export default function PartMenu({
   // (a colour, a highlight or a ring's fill, for what is drawn)
   const colour: Item[] = onColour ? [{ name: "Colour…", keys: "", run: onColour, icon: MENU_ICONS.colour }] : [];
   // (a record of a stack of drawings: its stack laid out as a grid, or stacked again)
+  // (its labels an earlier Meno's file left in doubt said to have been checked: their marks go)
+  const labelItems: Item[] = labels ? [{ name: labels.n === 1 ? "Label checked" : "Labels checked", keys: "", run: labels.run, divider: !figure }] : [];
   const stackItem: Item[] = records ? [{ name: records.spread ? "Stack again" : "Lay out as a grid", keys: "", run: records.run, divider: true }] : [];
   // (atom maps between structures on the page: made from two or more selected; those its structure is in, shown or hidden, another taken, written in 3D)
   const mapsHeld = pageMap?.held;
@@ -1096,6 +1101,7 @@ export default function PartMenu({
     { name: radical ? "No unpaired electron" : "Unpaired electron", keys: "", run: onRadical },
     ...(onExpand ? [{ name: "Expand abbreviation", keys: "", run: onExpand }] : []),
     ...(asTyped ? [{ name: `As typed: ${asTyped.typed}`, keys: "", run: asTyped.run }] : []),
+    ...(labels?.here ? [{ name: "Label checked", keys: "", run: labels.here }] : []),
     ...(stereo ? [{ name: stereo.name, keys: "", run: stereo.run, divider: true }] : []),
     ...numberItems(!!stereo),
   ];
@@ -1180,6 +1186,7 @@ export default function PartMenu({
     ...(oneStructure && parts?.onSeparate ? [{ name: "Separate", keys: "", run: parts.onSeparate, divider: !parts.onJoin }] : []),
     ...pageMapItems,
     ...(oneStructure && figure ? [{ name: figure.from, keys: "", run: () => {}, disabled: true, divider: true }, ...(figure.run ? [{ name: "Checked against the figure", keys: "", run: figure.run }] : [])] : []),
+    ...(oneStructure ? labelItems : []),
     ...(oneStructure ? stackItem : []),
   ];
 
@@ -1593,6 +1600,7 @@ export default function PartMenu({
           ...pageMapItems,
           ...(onAddText && !wholeSel ? [{ name: "Add text", keys: "", run: onAddText }] : []),
           ...(figure ? [{ name: figure.from, keys: "", run: () => {}, disabled: true, divider: true }, ...(figure.run ? [{ name: "Checked against the figure", keys: "", run: figure.run }] : [])] : []),
+          ...labelItems,
           ...stackItem,
           ...magnifyItems,
         ];

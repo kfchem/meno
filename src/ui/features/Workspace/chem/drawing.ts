@@ -234,6 +234,8 @@ export function withWedgeChange(b: Bond, c: WedgeChange): Bond {
  * hashes, it would be read as stating the centre at its wide end, a configuration never drawn.
  */
 export function wedgesExchanged(model: Model, ids: ReadonlySet<number>): WedgeChange[] {
+  // (none of them drawn as more than a line: nothing to exchange, and the drawing not read for it)
+  if (!model.bonds.some((b) => ids.has(b.id) && ((b.stereo && b.stereo !== "none") || b.display))) return [];
   const stating = wedgesStating(model);
   return wedgesTurned(model, model.bonds.flatMap((b) => {
     const s = ids.has(b.id) ? stating.get(b.id) : undefined;

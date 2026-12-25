@@ -1285,6 +1285,15 @@ describe("frames and molecules taken as conformers, on the menu", () => {
     expect(read.answers.every((pick) => pick({ answered: 3 }) === pick({ answered: 4 }))).toBe(true);
   });
 
+  it("lists Label checked on a label marked as one to check, and on its structure, all of them at once", () => {
+    const labels = { n: 2, run: none };
+    expect(menu(target({ kind: "atom", id: 1 }), { labels: { ...labels, here: none } }).listed).toEqual(["Unpaired electron", "Label checked"]);
+    expect(menu(target({ kind: "atom", id: 1 }), { labels }).listed).toEqual(["Unpaired electron"]);
+    expect(onStructure({ labels }).listed).toEqual(["Labels checked", ...SELECTION_ROWS]);
+    expect(onStructure({ labels: { ...labels, n: 1 } }).listed).toEqual(["Label checked", ...SELECTION_ROWS]);
+    expect(onStructure({ labels }, "2 structures").listed).toEqual(SELECTION_ROWS);
+  });
+
   it("on a cycle, dims the row adding an arrow of a way one near there already goes, and keeps the other way's", () => {
     const cycle = { onIn: none, onOut: none, ccw: false, onTurn: none, gap: 0.5, setGap: none };
     const at = (extra: object) => menu(target({ kind: "cycle", id: 1 }), { cycle: { ...cycle, ...extra } }).html;

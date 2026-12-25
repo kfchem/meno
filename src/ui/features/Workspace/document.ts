@@ -25,6 +25,7 @@ import { onAnAtom, waysOut } from "./utils/ringBySize";
 import { arrangementAs, arrangementMarked, arrangementSaid } from "./utils/arrangement";
 import { labelsMarked } from "./chem/arrangementsMarked";
 import { atomAs } from "./utils/atomAs";
+import { doubtsOf, labelMarksKept } from "./utils/labelMarks";
 import { besideInLine, H_KEPT, hKeptMark, inLineMark, onAnotherMark, unwedgedMark } from "./utils/layoutMarks";
 import { bondAs, readMarks } from "./utils/readMarks";
 import { mayBecome } from "./utils/dropMerge";
@@ -376,6 +377,18 @@ export function setFigureChecked(doc: WorkspaceDocument, ids: readonly number[],
     return { ...a, seen: checked ? { ...seen, checked: true as const } : seen };
   });
   return changed ? { ...doc, model: { ...doc.model, atoms } } : doc;
+}
+
+/** `doc` with the labels among `ids` that an earlier Meno's file left in doubt (utils/labelMarks) said to have been checked: their marks gone. */
+export function setLabelsChecked(doc: WorkspaceDocument, ids: readonly number[]): WorkspaceDocument {
+  const these = new Set(ids);
+  if (!doc.model.atoms.some((a) => these.has(a.id) && doubtsOf(a).length)) return doc;
+  const atoms = doc.model.atoms.map((a) => {
+    if (!these.has(a.id) || !doubtsOf(a).length) return a;
+    const { unsure: _said, ...rest } = a;
+    return rest;
+  });
+  return { ...doc, model: { ...doc.model, atoms } };
 }
 
 /** `doc` with its stacks of drawings kept whole as an edit leaves them (utils/stacks `settledRecords`). */
@@ -1004,6 +1017,8 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
       atoms[i] = rest;
     }
   }
+  // (what a label was marked to be checked for is no more known in the new drawing: its mark stays, with any of these)
+  atoms.splice(0, atoms.length, ...labelMarksKept(doc.model, { atoms, bonds }));
   const toRing = new Map<number, number>();
   for (const e of change.eta ?? []) {
     const star = nextId++;

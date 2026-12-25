@@ -328,6 +328,7 @@ import MagnifiedMarks2D from "./components/MagnifiedMarks2D";
 import FigureNotes2D from "./components/FigureNotes2D";
 import { watchConfiguration } from "./configuration/watch";
 import { figureNoteSource, figureNotesOf } from "./utils/figureNotes";
+import { layoutNotesOf } from "./utils/layoutNotes";
 import StackChips2D from "./components/StackChips2D";
 import StackSwap2D from "./components/StackSwap2D";
 import Shapes2D from "./components/Shapes2D";
@@ -3473,6 +3474,16 @@ function WorkspaceContent({
             if (!note) return undefined;
             const from = st.pdfs.find((p) => p.sha256 === note.sha256)?.name ?? st.pictures.find((p) => p.sha256 === note.sha256)?.name ?? "the figure";
             return { from: figureNoteSource(from, note.page), ...(note.checked ? {} : { run: () => st.setFigureChecked([...atoms], true) }) };
+          })()}
+          labels={(() => {
+            // (its structure's labels an earlier Meno's file left in doubt: said to have been checked, one step)
+            const at = structureOfMenu(menu);
+            if (at == null) return undefined;
+            const st = store.getState();
+            const note = layoutNotesOf(st.model).find((n) => n.atoms.has(at));
+            if (!note?.labels.size) return undefined;
+            const here = menu.kind === "atom" && note.labels.has(at) ? () => st.setLabelsChecked([at]) : undefined;
+            return { n: note.labels.size, run: () => st.setLabelsChecked([...note.labels.keys()]), here };
           })()}
           stereo={stereoAtMenu ? { name: stereoAtMenu.name, run: () => showStereo(stereoAtMenu) } : undefined}
           fischer={(() => {

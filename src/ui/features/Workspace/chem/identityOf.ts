@@ -188,9 +188,11 @@ export function withGroups(input: IdentityInput, part: Model): IdentityInput {
  * where given, is told each atom drawn out of a label, by its id, the
  * label's atom's id: the atom it is drawn in on the page. `before`: as Meno
  * read a label before it did any of this - for what an older file's keys
- * were made with (utils/arrangementsSettled).
+ * were made with (utils/arrangementsSettled), which had every bond of a
+ * label at one atom; or, "each bond its own", as its files and Copy as
+ * SMILES had it, each bond at the atom it leaves by (./labelsSince).
  */
-export function labelsDrawnOut(part: Model, from?: Map<number, number>, before = false): Model {
+export function labelsDrawnOut(part: Model, from?: Map<number, number>, before: boolean | "each bond its own" = false): Model {
   if (!part.atoms.some((a) => a.abbrev || !isElementSymbol(a.el))) return part;
   // (its ids below -1, which names the H of a centre in what is kept: configuration/kept)
   let next = -2;
@@ -233,8 +235,8 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before =
     // (each bond out from the atom it leaves by, in the order of the bonds: a residue between two amides, from its N and from its C=O)
     let way = 0;
     for (const [i, b] of bonds.entries()) {
-      if (before || (b.a !== a.id && b.b !== a.id)) continue;
-      const lends = !a.abbrev && s.lends?.[way] && !b.dative;
+      if (before === true || (b.a !== a.id && b.b !== a.id)) continue;
+      const lends = !before && !a.abbrev && s.lends?.[way] && !b.dative;
       const by = s.attach[way++] ?? head;
       const to = ids[by];
       const at = b.a === a.id ? b.b : b.a;

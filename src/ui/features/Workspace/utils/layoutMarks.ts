@@ -21,9 +21,10 @@ export const H_KEPT = "H kept|";
 /** What the ring at an atom put down on another says. */
 export const ON_ANOTHER_SAID = "This atom lies on another atom or on a bond: the layout could not keep them apart. Move it clear, or draw it another way.";
 
-/** What the ring at a centre whose wedges Clean-up took off says, `why` the reader's words (lib/layout/drawn `unreadWhy`). */
+/** What the ring at a centre whose wedges Clean-up took off says, `why` the reader's words (lib/layout/drawn `unreadWhy`); and how it begins. */
+export const UNWEDGED_SAID = "Its wedges were taken off:";
 export function unwedgedSaid(why: string): string {
-  return `Its wedges were taken off: they did not say its configuration (${why}).`;
+  return `${UNWEDGED_SAID} they did not say its configuration (${why}).`;
 }
 
 /** The mark an atom put down on another is given, its bonds `bonds`. */

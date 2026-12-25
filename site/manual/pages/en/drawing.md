@@ -223,6 +223,8 @@ Where a centre's wedges say no configuration - a wedge and hashes drawn crossed,
 
 Now and then a structure put down from a SMILES or a name cannot be laid out without an atom lying on another atom or on a bond. It is put down all the same, each such atom ringed, dashed, with a small mark at the structure's top right saying how many. Move a ringed atom clear and its ring goes. A structure put down as it came, because it could not be laid out, is tidied from what was read with it, until you change it.
 
+A workspace saved by Meno 0.1.37 or an earlier version may not tell whether a label that holds a group, such as one made with *Save as abbreviation…*, had been turned over, or which atom of the group each of its bonds is at. Where that leaves E or Z, R or S, or which atom each bond is at to be checked, the label is ringed, dashed, as the workspace opens, with the same small mark at the structure's top right. A label that such a version read as another group, or as a group where it is only words now, is ringed too: it says to check what the label stands for. Point at the ring, or at the mark, to read what to check; *Expand abbreviation*, on the label's right-click menu, draws the group out. If it is right as it is, choose *Label checked* on the same menu, and the ring goes; *Labels checked*, on the structure's own menu, does so for all of its labels.
+
 ## Undo {#undo}
 
 ⌘Z (Ctrl+Z on Windows) takes back the last thing done. In the middle of a stroke - a chain, an arrow, a box being drawn - it lets that stroke go and nothing more. On a Mac, *Undo* and *Redo* in the Edit menu say what they will do, such as *Undo Move* or *Redo Clean-up*.

@@ -168,6 +168,17 @@ function across(model: Model, g: DrawnOut): { to: Map<number, Placed>; changes: 
   return { to, changes: new Map(wedgesExchanged(model, new Set(g.bonds)).map((c) => [c.id, c])) };
 }
 
+/** `model` with the groups the labels at `ids` hold lying turned over about their first bonds out, each where it is told which way that bond goes. */
+export function heldTurnedAcross(model: Model, ids: ReadonlySet<number>): Model {
+  const out = heldDrawnOut(model, ids);
+  const held = new Map<number, AbbreviationStructure>();
+  for (const [id, g] of out.groups) {
+    const over = across(out.model, g);
+    if (over) held.set(id, heldAgain(g, g.at, over.to, over.changes, g.group.toward));
+  }
+  return { atoms: model.atoms.map((a) => (held.has(a.id) ? { ...a, abbrev: held.get(a.id)! } : a)), bonds: model.bonds };
+}
+
 /**
  * `after` with each bond out of a label that holds a group with several ways out - a residue's N and its C=O, a linker's two ends - still
  * leaving by the atom it left by in `before`: a group is left by its `attach` in the order of the label's bonds, which a bond taken away,
