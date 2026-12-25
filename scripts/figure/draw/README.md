@@ -6,8 +6,8 @@ words over and under it, atoms and bonds highlighted, arrows between atoms and
 electron-pushing arrows - as SVG, with Meno's own drawing code and without the
 app. The use is a report's figures and tables of structures.
 
-It is not part of the app, and its input is not a promised interface: **the
-manifest's fields may change** from one version of Meno to the next.
+It is not part of the app. Its manifest is a promised interface: one written
+today is read by later versions of Meno too (*The version*, below).
 
 ## Running it
 
@@ -27,6 +27,7 @@ in Export, each SVG carries the letters it uses of the typefaces Meno ships
 ## The manifest
 
     {
+      "version": 1,
       "style": "meno",
       "out": "figures",
       "figures": [
@@ -59,6 +60,7 @@ in Export, each SVG carries the letters it uses of the typefaces Meno ships
 
 Paths are from the manifest's folder.
 
+- `version`: the version the manifest is written in, 1; left out, it is 1.
 - `style` (manifest, and a figure's own over it): a style preset's id as the
   app's styles list has them (`meno`, `acs1996`, `rsc`, `wiley`, `nature`); the
   first where none is given.
@@ -66,16 +68,34 @@ Paths are from the manifest's folder.
 - A figure: `name` (the file's name: letters, digits, `_`, `-`, `.`), `items`, and
   `columns` to put the items in a grid of that many to a row; without it they stand
   in one row.
-- An item: `file` (.mol, .sdf or .rxn), `id` and `value` (the caption's first and
-  second line, centred under the structure), `record` (an .sdf file's record, from
-  1; the first unless said), `keepLayout`, `highlight`, `arrowAfter`, `links` and
+- An item: `file` (.mol, .sdf or .rxn), `id` and `value` (the caption's lines,
+  centred under the structure), `record` (an .sdf file's record, from 1; the
+  first unless said), `keepLayout`, `highlight`, `arrowAfter`, `links` and
   `electrons`.
+- `id` is the caption's first line, `value` the next, each a text or a number.
+  `value` may be a list, a line for each: one energy by each of three methods,
+  say.
 - `highlight`: `atoms` and `bonds`, by number from 1 in the file's order (a MOL
   file's atom block and bond block; in an .rxn file, its molecules one after the
-  other), and `color` (#rrggbb; yellow where not given).
+  other), and `color` (#rrggbb; yellow where not given). For more colours than
+  one, a list of them, each part in its own:
+  `"highlight": [{ "atoms": [1, 2], "color": "#ffd400" }, { "atoms": [5], "color": "#9ecbff" }]`.
+  An atom or a bond in two colours is refused.
 - `arrowAfter`: an arrow from this item to the next one of a row, with its words
   `over` and `under` it. The arrow is as long as its words need. Arrows are for
   rows: an item of a grid, or the last item of a row, cannot have one.
+
+### The version
+
+The manifest's form is written down in `manifest-v1.schema.json`, a JSON Schema,
+and the script checks a manifest by that file. A field of version 1 keeps its
+name and what it does from one version of Meno to the next, and a manifest that
+says no version is read as version 1, for good; docs/MANIFESTS.md says what is
+kept and what is not. An editor that checks JSON by a schema finds it where the
+manifest names it, in `"$schema"`: Meno reads nothing from that field.
+
+A field the form does not have is refused by name. In a manifest that says no
+version it is passed over, as it was before there was one, and the run says so.
 
 ### Arrows tied to atoms
 
@@ -138,11 +158,13 @@ and the run stops and says so.
   centred on its own.
 - An item's size is its structure's with its arrows tied to atoms: an arc laid
   outside the skeleton keeps clear of the next item and of the caption.
-- A figure with a mistake - a missing file, an atom or bond number the file does
-  not have, an unknown style, a file that is not a flat structure, an arrow's
-  end its kind does not take - stops the run with a message naming the figure
-  and the item, and for an arrow which one and which end:
+- A mistake stops the run with a message naming the figure and the item: in the
+  manifest, the field, what it takes and what it was given, before any file is
+  read; in a file, what is wrong with it - it is missing, it has no such atom,
+  bond or record, it is not a flat structure:
 
+      figure "f", item 1 ("1a"): "columns" is not a field here; the fields are file, record, keepLayout, id, value, highlight, arrowAfter, links, electrons.
+      figure "f", item 2 ("1b"): "color" of "highlight" takes a colour written #rrggbb, not "red".
       figure "f", item 2 ("1b"): arrow 1 of "links", its "to": atom 9 is not in the file, which has 5 (numbered from 1).
 
   Nothing is skipped without saying so.
@@ -165,4 +187,6 @@ by Meno's own measure of the text.
 answers are worked by hand, in their comments, from small molfiles typed in
 `fixtures.ts`. Those of arrows tied to atoms (`arrows.test.ts`) also lay the
 same arrow on the same file opened on a page, by the page's own calls, and
-find the canvas's lines and heads in the SVG.
+find the canvas's lines and heads in the SVG. Those of the manifest's form,
+every field once right and once wrong, are with the other scripts' in
+`scripts/figure/manifest.test.ts`.

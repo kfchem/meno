@@ -77,9 +77,9 @@ export async function decidingAwaited(read: BlocksRead, pause: () => Promise<voi
   if (!decidingKept.has(read)) decidingKept.set(read, await decidingWaited(read.input, pause));
 }
 
-/** `decidingFor`, worked out off the page within `within` ms (./decidingOff), refused past them: kept for `leftByMeno` to read. */
-export async function decidingWithin(read: BlocksRead, within: number): Promise<void> {
-  if (!decidingKept.has(read)) decidingKept.set(read, await decidingOff(read.input, within));
+/** `decidingFor`, worked out off the page within `within` ms (./decidingOff), refused past them, dropped where who asks leaves (`signal`): kept for `leftByMeno` to read. */
+export async function decidingWithin(read: BlocksRead, within: number, signal?: AbortSignal): Promise<void> {
+  if (!decidingKept.has(read)) decidingKept.set(read, await decidingOff(read.input, within, signal));
 }
 
 /**

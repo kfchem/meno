@@ -14,7 +14,7 @@ import { SEVERAL_SMILES, structureOnClipboard } from "./fromClipboard";
 const asked: string[] = [];
 const after: (string | undefined)[] = [];
 vi.mock("./fromSmiles", () => ({
-  structureFromSmiles: async (smiles: string, _style?: unknown, space?: string): Promise<Model> => {
+  smilesArriving: async (smiles: string, _style?: unknown, space?: string): Promise<Model> => {
     asked.push(smiles);
     after.push(space);
     return { atoms: [...smiles].map((c, i) => ({ id: i + 1, x: i, y: 0, r: 0.9, el: c })), bonds: [] };

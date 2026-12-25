@@ -3,8 +3,9 @@ import type { Bond, Model } from "../store/types";
 import { emptyWorkspaceDocument, setFigureChecked } from "../document";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { drawnBox } from "../../../../utils/importers";
-import { figureNoteLines, figureNotePlaces, figureNoteSays, figureNoteShown, readMarksShown, figureNotesKey, figureNoteSource, figureNotesOf, type NotePlaces } from "./figureNotes";
+import { figureNoteLines, figureNotePlaces, figureNoteSays, figureNoteShown, figureNotesKey, figureNoteSource, figureNotesOf, type NotePlaces } from "./figureNotes";
 import { atomAs, bondAs, readMarks } from "./figures";
+import { readMarksShown } from "./readMarks";
 import { INFO_SIGN, NOTES_MARK_GAP_PX, NOTES_MARK_PX, NOTES_SIGN, noticeOf, notesTip } from "./molecule3d";
 import { pageLength } from "./pageScale";
 

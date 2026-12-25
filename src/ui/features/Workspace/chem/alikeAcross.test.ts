@@ -18,7 +18,7 @@ import { identity } from "../../../../lib/chem/identity";
 import { chair, haworth } from "../../../../lib/layout/testdata/projections";
 import { ALIKE_NOT_TURNED, mappedSteps, saysWayRound, SHARE_TOO_LITTLE, stepsHolding } from "./alikeAcross";
 import { reactionOf } from "./atomMap";
-import { cleanUp, CleanUpRefused, NotDrawnAlike } from "./cleanUp";
+import { cleanUp, CleanUpRefused, NotAllAsAsked } from "./cleanUp";
 import { cleanUpRowsAt } from "./cleanUpRows";
 import { nextFree } from "./engineLayout";
 import { keepGiven } from "./givenKept";
@@ -239,9 +239,9 @@ describe("Alike across the arrow: what is not drawn alike", () => {
       const { model, arrows } = schemeOf(smiles, [n]);
       const own = await cleaned(model, arrows, OWN);
       const alike = await cleaned(model, arrows, ALIKE);
-      expect(alike.said, what).toBeInstanceOf(NotDrawnAlike);
+      expect(alike.said, what).toBeInstanceOf(NotAllAsAsked);
       expect(alike.said!.message, what).toBe(SHARE_TOO_LITTLE);
-      expect([...(alike.said as NotDrawnAlike).atoms].sort((a, b) => a - b), what).toEqual(alike.model.atoms.map((a) => a.id).sort((a, b) => a - b));
+      expect([...(alike.said as NotAllAsAsked).atoms].sort((a, b) => a - b), what).toEqual(alike.model.atoms.map((a) => a.id).sort((a, b) => a - b));
       expect(alike.model, what).toEqual(own.model);
     }
   });
@@ -268,7 +268,7 @@ describe("Alike across the arrow: what is not drawn alike", () => {
     const arrow = { ...levelArrow(9001, 4 * k, 8 * k, 0), atomMap: heldMap(model, ids(left), ids(right), new Map(ids(right).map((id, j) => [id, ids(left)[j]]))) };
     const own = await cleaned(model, [arrow], OWN);
     const alike = await cleaned(model, [arrow], ALIKE);
-    expect(alike.said).toBeInstanceOf(NotDrawnAlike);
+    expect(alike.said).toBeInstanceOf(NotAllAsAsked);
     expect(alike.said!.message).toBe(ALIKE_NOT_TURNED);
     expect(alike.model).toEqual(own.model);
   });
@@ -395,7 +395,7 @@ describe("Alike across the arrow: what is not drawn alike", () => {
       expect(centresIn(identityOf(alike.model, 101))).toBe(0);
       expect(identityOf(alike.model, 101)).toBe(identityOf(model, 101));
       if (held) {
-        expect(alike.said).toBeInstanceOf(NotDrawnAlike);
+        expect(alike.said).toBeInstanceOf(NotAllAsAsked);
         expect(alike.said!.message).toBe(ALIKE_NOT_TURNED);
         expect(alike.model).toEqual(own.model);
       } else {
@@ -445,22 +445,23 @@ describe("Clean up with options lists Reaction only where a step is mapped", () 
 });
 
 describe("Alike across the arrow: the skeleton both structures share held where it lies in the starting material", () => {
-  // phenylalanine, its amine protected: the product comes out with its amine up, where the starting material's is down
-  const PROTECTION = ["N[C@@H](Cc1ccccc1)C(=O)O", "N([C@@H](Cc1ccccc1)C(=O)O)C(=O)OC(C)(C)C"];
-  // a mesylate displaced by cyanide with inversion: nine carbons kept, the centre the other hand
-  const INVERSION = ["CCCCCC[C@@H](C)OS(C)(=O)=O", "CCCCCC[C@H](C)C#N"];
+  // phenylalanine's methyl ester, its amine protected, the group drawn out for the atom map: the product comes out with ten of the thirteen
+  // atoms they share elsewhere than they lie in the starting material
+  const PROTECTION = ["N[C@@H](Cc1ccccc1)C(=O)OC", "N([C@@H](Cc1ccccc1)C(=O)OC)C(=O)OC(C)(C)C"];
+  // a mesylate displaced by cyanide with inversion: eight carbons kept, the centre the other hand
+  const INVERSION = ["CCCCC[C@@H](CC)OS(C)(=O)=O", "CCCCC[C@H](CC)C#N"];
   // a ketone reduced, then the alcohol made the chloride: one skeleton through two steps
   const ONE_SKELETON = ["CC(c1ccc(CC(C)C)cc1)=O", "CC(c1ccc(CC(C)C)cc1)O", "CC(c1ccc(CC(C)C)cc1)Cl"];
   // a ring ketone widened to a seven-ring lactone: the ring is another ring, and what is left beside it is less than half the product
   const WIDENED = ["CC(C)C1CCC(C)CC1=O", "CC(C)C1CCC(C)CC(O1)=O"];
 
   it("a group put on leaves every atom of the starting material at its place, the same compound", async () => {
-    const { model, arrows, ids } = schemeOf(PROTECTION, [12]);
+    const { model, arrows, ids } = schemeOf(PROTECTION, [13]);
     const own = await cleaned(model, arrows, OWN);
     const alike = await cleaned(model, arrows, ALIKE);
     expect(alike.said).toBeNull();
-    expect(r3(offAlike(own.model, ids[1], ids[0], 12))).toBeGreaterThan(1);
-    expect(r3(offAlike(alike.model, ids[1], ids[0], 12))).toBe(0);
+    expect(liesAsBefore(own.model, ids[1], ids[0], 13)).toBe(3);
+    expect(r3(offAlike(alike.model, ids[1], ids[0], 13))).toBe(0);
     expect(identityOf(alike.model, 101)).toBe(identityOf(own.model, 101));
   });
 
@@ -469,6 +470,7 @@ describe("Alike across the arrow: the skeleton both structures share held where 
     const own = await cleaned(model, arrows, OWN);
     const alike = await cleaned(model, arrows, ALIKE);
     expect(alike.said).toBeNull();
+    expect(liesAsBefore(own.model, ids[1], ids[0], 8)).toBe(3);
     expect(r3(offAlike(alike.model, ids[1], ids[0], 8))).toBe(0);
     expect(identityOf(alike.model, 101)).toBe(identityOf(own.model, 101));
     const wedge = (from: number) => pieceOf(alike.model, from).bonds.flatMap((b) => (b.stereo ? [b.stereo] : []));
@@ -507,7 +509,7 @@ describe("Alike across the arrow: the skeleton both structures share held where 
 describe("Alike across the arrow: the skeleton held whatever else the two structures are drawn with", () => {
   // the skeletons these reactions keep, written first: an epoxide opened to its trans diol; a mesylate displaced with inversion
   const EPOXIDE = ["C[C@]12CC[C@@H](C(C)=C)C[C@H]1O2", "C[C@]12CC[C@@H](C(C)=C)C[C@@H]1O.O2"];
-  const INVERSION = ["CCCCCC[C@@H](C)OS(C)(=O)=O", "CCCCCC[C@H](C)C#N"];
+  const INVERSION = ["CCCCC[C@@H](CC)OS(C)(=O)=O", "CCCCC[C@H](CC)C#N"];
 
   /** `m` with the H of each centre whose one wedge is on another bond drawn, in the widest gap about the centre, and the wedge moved onto it: the same compound. */
   const hydrogensDrawn = (m: Model): Model => {
@@ -605,18 +607,18 @@ describe("Alike across the arrow: the skeleton held whatever else the two struct
     const level = { ...epoxide.arrows[0], x: (from + to) / 2, y: o.y, length: to - from };
     expect((await heldBeside(epoxide, 11, { arrow: level })).lie).toBe(9);
 
-    // (a plus, and words, where the nitrile's N stands with the skeleton held, and no atom without)
-    const scheme = schemeOf(INVERSION, [8]);
-    const held = await heldBeside(scheme, 8, {});
-    expect(held.lie).toBe(8);
-    const { x, y } = held.model.atoms.find((a) => a.id === scheme.ids[1][9])!;
+    // (heptan-3-yl mesylate made the nitrile: a plus, and words, where its N stands with the skeleton held, and no atom without)
+    const scheme = schemeOf(["CCCC[C@@H](CC)OS(C)(=O)=O", "CCCC[C@H](CC)C#N"], [7]);
+    const held = await heldBeside(scheme, 7, {});
+    expect(held.lie).toBe(7);
+    const { x, y } = held.model.atoms.find((a) => a.id === scheme.ids[1][8])!;
     for (const beside of [{ pluses: [{ id: 9400, x, y }] }, { captions: [{ id: 9400, x, y, text: "a" }] }]) {
-      const { model, lie } = await heldBeside(scheme, 8, beside);
-      expect(lie).toBeLessThan(8);
+      const { model, lie } = await heldBeside(scheme, 7, beside);
+      expect(lie).toBeLessThan(7);
       expect(Math.min(...pieceOf(model, 101).atoms.map((a) => Math.hypot(a.x - x, a.y - y))) / k).toBeGreaterThan(0.5);
     }
     // (words that belong to a structure go with it)
-    expect((await heldBeside(scheme, 8, { captions: [{ id: 9400, x, y, text: "a", of: { atom: 101 } }] })).lie).toBe(8);
+    expect((await heldBeside(scheme, 7, { captions: [{ id: 9400, x, y, text: "a", of: { atom: 101 } }] })).lie).toBe(7);
   }, 60_000);
 });
 
@@ -697,8 +699,9 @@ describe("Alike across the arrow: the skeleton held in a drawing made as the oth
   const RING = "CCC[C@@H]2[C@@H]1CC[C@H](C2)c3ccccc3)";
   const KETONE = `C1(${RING}=O`;
   const MADE = [`C1(/${RING}=C/C`, `C1(\\${RING}=C/C`];
-  // phenylalanine, its amine protected: the product comes out with its amine up, where the starting material's is down
-  const PROTECTION = ["N[C@@H](Cc1ccccc1)C(=O)O", "N([C@@H](Cc1ccccc1)C(=O)O)C(=O)OC(C)(C)C"];
+  // phenylalanine's methyl ester, its amine protected, the group drawn out for the atom map: the product comes out with ten of the thirteen
+  // atoms they share elsewhere than they lie in the starting material
+  const PROTECTION = ["N[C@@H](Cc1ccccc1)C(=O)OC", "N([C@@H](Cc1ccccc1)C(=O)OC)C(=O)OC(C)(C)C"];
   /** The first step's arrow of a scheme whose drawing was changed by hand to `model`, its map made again of it. */
   const mapped = (model: Model, { arrows, ids }: ReturnType<typeof schemeOf>, n: number) => [{ ...arrows[0], atomMap: heldMap(model, ids[0], ids[1], new Map(ids[1].slice(0, n).map((id, j) => [id, ids[0][j]]))) }];
 
@@ -754,32 +757,33 @@ describe("Alike across the arrow: the skeleton held in a drawing made as the oth
   });
 
   it("an H an electron-pushing arrow points at stays, the same atom, at the centre held", async () => {
-    const scheme = schemeOf(PROTECTION, [12]);
+    const scheme = schemeOf(PROTECTION, [13]);
     const c = scheme.model.atoms.find((a) => a.id === 102)!;
     const model: Model = {
       atoms: [...scheme.model.atoms, { id: 190, x: c.x + 0.3 * k, y: c.y - 0.9 * k, r: 0.9, el: "H" }],
       bonds: [...scheme.model.bonds, { id: 191, a: 102, b: 190, order: 1 }],
     };
-    const { doc, store } = canvas(model, mapped(model, scheme, 12));
+    const { doc, store } = canvas(model, mapped(model, scheme, 13));
     const relations = [{ id: 9500, kind: "electrons" as const, ends: [{ atom: 101 }, { atom: 190 }] }];
     doc.reset({ ...doc.getState(), relations });
     await cleanUp(store, null, ALIKE);
     const after = store.getState().model;
     expect(after.bonds.filter((b) => b.a === 190 || b.b === 190).map((b) => [b.a, b.b].sort((p, q) => p - q))).toEqual([[102, 190]]);
     expect(store.getState().relations).toEqual(relations);
-    expect(r3(offAlike(after, scheme.ids[1], scheme.ids[0], 12))).toBe(0);
+    expect(r3(offAlike(after, scheme.ids[1], scheme.ids[0], 13))).toBe(0);
   });
 
   it("a drawing kept as it came keeps the configuration it was given, either hand, its skeleton held", async () => {
-    const scheme = schemeOf(PROTECTION, [12]);
+    const scheme = schemeOf(PROTECTION, [13]);
     // (its wedge taken off: only what it was given says its centre)
     const model: Model = { ...scheme.model, bonds: scheme.model.bonds.map(({ stereo, narrow, ...b }) => (b.a < 100 && stereo ? { ...b, stereo, narrow } : b)) };
     const read = new Set<string>();
     for (const sense of [1, -1] as const) {
       keepGiven(pieceOf(model, 101), { axes: [], cumulated: [], own: [{ atom: 1, neighbours: [0, 2, 9], sense }] });
-      const own = await cleaned(model, mapped(model, scheme, 12), OWN);
-      const alike = await cleaned(model, mapped(model, scheme, 12), ALIKE);
-      expect(r3(offAlike(alike.model, scheme.ids[1], scheme.ids[0], 12))).toBe(0);
+      const own = await cleaned(model, mapped(model, scheme, 13), OWN);
+      const alike = await cleaned(model, mapped(model, scheme, 13), ALIKE);
+      expect(r3(offAlike(own.model, scheme.ids[1], scheme.ids[0], 13))).toBeGreaterThan(1);
+      expect(r3(offAlike(alike.model, scheme.ids[1], scheme.ids[0], 13))).toBe(0);
       expect(pieceOf(alike.model, 101).bonds.filter((b) => b.stereo).length).toBe(1);
       expect(identityOf(alike.model, 101)).toBe(identityOf(own.model, 101));
       read.add(identityOf(alike.model, 101));

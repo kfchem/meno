@@ -7,7 +7,7 @@ import { outlineMaterial } from "../utils/outlineMaterial";
 import { domeGeometry, paleRibbonMaterial, paleUniforms, withPale } from "../utils/paleMaterial";
 import { ribbonMesh } from "../utils/ribbon";
 import { bentStickGeometry } from "../utils/stickBend";
-import { BENT_RINGS, cappedAt, frameKey, framesDrawn, framesMost, laidFrame, partsOf, rimSegments, roundnessOf, strengthsOf, thinned, type Laid, type Parts } from "../utils/together3d";
+import { ALIKE, BENT_RINGS, cappedAt, frameKey, framesDrawn, framesMost, laidFrame, partsOf, rimSegments, roundnessOf, strengthsOf, thinned, type Laid, type Parts } from "../utils/together3d";
 
 /**
  * When a molecule's other conformers are drawn: over the page, before the
@@ -30,7 +30,7 @@ export type Alike = {
   /** What its balls' and sticks' materials are taught (components/shading3d): their fades, lines and colours shared. */
   atomsTaught: Occluded;
   bondsTaught: Occluded | null;
-  outlines: Record<"atoms" | "bonds" | "bent", { material: THREE.MeshBasicMaterial; width: { value: number } }>;
+  outlines: Record<"atoms" | "bonds" | "bent", { material: THREE.MeshBasicMaterial; width: { value: number }; /** How strong it is of itself, where the molecule is drawn less than that. */ ink?: number }>;
   /** Whether its style's line is drawn now. */
   outlined: boolean;
   /** Its atoms' colours as they are drawn now: linear RGB, three to an atom; and which of their balls carry the style's lines (1, or 0). */
@@ -52,6 +52,8 @@ export type Shown = {
   byShare: boolean;
   /** The frame the molecule itself stands in - null, on its way from one to another. */
   resting: number | null;
+  /** This frame alone, going over to another as it changes: the molecule itself, drawn paler (utils/memberLook). None, every frame. */
+  only?: number | null;
   like: Alike;
 };
 
@@ -160,9 +162,11 @@ class Kind {
 type Block = { id: string; key: string; frame: number; strength: number; usual: number; share: number; drawn?: number; leaving?: true };
 
 /** Frames being laid out: those to be drawn, and what of them has been laid. */
-type Plan = Pick<Shown, "solid" | "drawn" | "style" | "look" | "fb" | "weights"> & { parts: Parts; lineBond: number[]; blocks: Block[]; laid: Laid[]; next: number; first: boolean };
+type Plan = Pick<Shown, "solid" | "drawn" | "style" | "look" | "fb" | "weights" | "only"> & { parts: Parts; lineBond: number[]; blocks: Block[]; laid: Laid[]; next: number; first: boolean };
 
 const KINDS = ["balls", "straight", "bent"] as const;
+/** What the one frame drawn alone is told by. */
+const ONLY = "only";
 
 /**
  * A molecule's other conformers, drawn (utils/together3d; the pale materials,
@@ -251,7 +255,7 @@ export default class TogetherLayer {
     const k = 1 - Math.exp(-step / TAU);
     const was = this.asked;
     // (what is being laid out, laid to its end first - a set growing faster than its frames are laid still shows them - unless it is of other atoms)
-    const other = !was || was.solid !== o.solid || was.drawn !== o.drawn || was.style !== o.style || was.look !== o.look || was.weights !== o.weights;
+    const other = !was || was.solid !== o.solid || was.drawn !== o.drawn || was.style !== o.style || was.look !== o.look || was.weights !== o.weights || (was.only ?? null) !== (o.only ?? null);
     if (other && (!this.plan || was!.drawn.atoms.length !== o.drawn.atoms.length)) this.replan(o);
     if (this.plan) this.lay();
     let moving = !!this.plan || other;
@@ -298,6 +302,10 @@ export default class TogetherLayer {
     this.follow(o, seenBy);
     return { moving, gone: false };
   }
+  /** Whether any of it is to be seen now. */
+  get seen(): boolean {
+    return this.ready && this.blocks.length > 0 && this.level > 0;
+  }
   /** More of its frames laid since they were last given their strengths; the instances made anew, all their strengths and their colours to be given. */
   private fresh = true;
   private moved = true;
@@ -313,14 +321,16 @@ export default class TogetherLayer {
     const usual = strengthsOf(solid.frames.length, o.weights);
     const shares = strengthsOf(solid.frames.length, o.weights, true);
     const alike = new Map<string, number>();
-    const blocks = framesDrawn(solid.frames.length, most, o.weights).map((frame): Block => {
+    const only = o.only ?? null;
+    // (one frame alone: the same one whichever it is, so that it goes from where it was to where it is)
+    const blocks = only != null ? [{ frame: only, key: ONLY, id: ONLY, strength: ALIKE, usual: ALIKE, share: ALIKE }] : framesDrawn(solid.frames.length, most, o.weights).map((frame): Block => {
       const key = frameKey(solid.frames[frame]);
       const nth = alike.get(key) ?? 0;
       alike.set(key, nth + 1);
       return { frame, key, id: `${key}#${nth}`, strength: (o.byShare ? shares : usual)[frame], usual: usual[frame], share: shares[frame] };
     });
     this.away = false;
-    this.asked = this.plan = { solid, drawn, style: o.style, look, fb: o.fb, weights: o.weights, parts, lineBond, blocks, laid: [], next: 0, first: !this.blocks.length };
+    this.asked = this.plan = { solid, drawn, style: o.style, look, fb: o.fb, weights: o.weights, only, parts, lineBond, blocks, laid: [], next: 0, first: !this.blocks.length };
   }
 
   /** Whether a molecule has the atoms and the bonds of the one its instances are for. */
@@ -546,7 +556,7 @@ export default class TogetherLayer {
       const of = rims[k >> 1];
       r.width.value = of.width.value;
       r.material.color.copy(of.material.color);
-      r.material.opacity = seenBy > 0 ? of.material.opacity / seenBy : 0;
+      r.material.opacity = of.ink ?? (seenBy > 0 ? of.material.opacity / seenBy : 0);
     });
     const n = this.blocks.length;
     // (as round as there is room for, all of them laid - so that none changes as more come in - and never rounder than the molecule's own)

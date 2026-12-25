@@ -39,8 +39,9 @@ An atom or a double bond whose R, S, E or Z you asked for, and which has none, s
 - "No R or S: this N does not keep a configuration."
 - "No R or S: drawn the way round its rings cannot take (in,out, or joined trans)."
 - "No R or S: the structure is too large to work it out."
+- "No R or S: it was not worked out in time." - a change to the structure has it worked out again.
 
-A structure read from a SMILES, typed or pasted, that leaves a configuration open says so in a notice as it comes onto the page, as "1 stereocentre not specified".
+A structure read from a SMILES, typed or pasted, that leaves a configuration open says so in a notice once it is on the page, as "1 stereocentre not specified". For a very large one the notice may be "Whether it leaves any stereochemistry open was not worked out.": check its centres yourself.
 
 Where an E or Z turns into the other in the mirror image, resting the pointer on it says so: "This Z becomes E in the mirror image: the two groups at one of its ends are mirror images of each other."
 

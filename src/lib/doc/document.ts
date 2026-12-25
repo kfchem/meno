@@ -209,9 +209,12 @@ export interface DocumentStore<T> {
   /**
    * Marks the current state as the saved one - or `state`, the one that
    * was written, where the document may have changed while it was: what
-   * changed meanwhile is then still unsaved.
+   * changed meanwhile is then still unsaved - but for what is no change to
+   * be saved (`amend`).
    */
   markSaved(state?: T): void;
+  /** The state marked as the saved one: what the file holds, whatever was changed since. */
+  saved(): T;
   history(): HistoryInfo;
   /**
    * The step that came to `state` named `label` anew - what it is said to have done, known only once it is done (a change of
@@ -230,6 +233,11 @@ export interface DocumentStore<T> {
    * document put in anew (`reset`: a file opened); or its states rewritten in place (`amend`). A reader of what edits do takes only edits.
    */
   lastChange(): "edit" | "travel" | "reset" | "amend";
+  /**
+   * How many edits have been made to it so far, those that only joined the step on top (`EditMeta.joinTop`) not among them: whether
+   * anybody has changed it since, apart from what settled by itself.
+   */
+  editsMade(): number;
   /**
    * A document of its own, made as this one was - what follows from an
    * edit, what a step costs, the count undo does not take back - holding its
@@ -286,8 +294,12 @@ export type DocumentOptions<T = unknown> = {
   onward?: { of: (state: T) => number; to: (state: T, count: number) => T };
 };
 
-/** Each state an amend replaced, and what it became (`DocumentStore.amend`). */
-const amendedTo = new WeakMap<object, unknown>();
+/** What a state became through an amend (`DocumentStore.amend`); `quiet`, where that left the document as saved as it was. */
+type Amended = { to: unknown; quiet: boolean };
+
+/** Each state an amend replaced, and what it became. */
+const amendedTo = new WeakMap<object, Amended>();
+const amendOf = (state: unknown): Amended | undefined => (typeof state === "object" && state !== null ? amendedTo.get(state) : undefined);
 
 /**
  * What a state has become through amends - the state itself if none has
@@ -297,8 +309,29 @@ const amendedTo = new WeakMap<object, unknown>();
  */
 export function amendedState<T>(state: T): T {
   let s: unknown = state;
-  while (typeof s === "object" && s !== null && amendedTo.has(s)) s = amendedTo.get(s);
+  for (let a = amendOf(s); a; a = amendOf(s)) s = a.to;
   return s as T;
+}
+
+/**
+ * What a state has become through amends that are no change to be saved - a conversation scrolled -, up to the first that is one: a
+ * state written to a file is, as that, in the file still.
+ */
+export function quietlyAmended<T>(state: T): T {
+  let s: unknown = state;
+  for (let a = amendOf(s); a?.quiet; a = amendOf(s)) s = a.to;
+  return s as T;
+}
+
+/** The changes to be saved that amends made of a state, each from what it was to what it became. */
+export function amendsOf<T>(state: T): [from: T, to: T][] {
+  const made: [T, T][] = [];
+  let s = state;
+  for (let a = amendOf(s); a; a = amendOf(s)) {
+    if (!a.quiet) made.push([s, a.to as T]);
+    s = a.to as T;
+  }
+  return made;
 }
 
 export function createDocument<T>(
@@ -320,6 +353,7 @@ export function createDocument<T>(
   // (the edit under way one that may yet be taken out: marked so as it is made, before any is told of it - `trial`)
   let trying: Entry<T>["trial"] | null = null;
   let edits = 0;
+  let madeEdits = 0;
   let resets = 0;
   // (nothing of the history gone back on while a change set runs)
   const unmoved = () => {
@@ -337,7 +371,7 @@ export function createDocument<T>(
   const carried = (e: Entry<T>): Entry<T> => {
     const state = lifted(e.state);
     if (Object.is(state, e.state)) return e;
-    if (typeof e.state === "object" && e.state !== null) amendedTo.set(e.state, state);
+    if (typeof e.state === "object" && e.state !== null) amendedTo.set(e.state, { to: state, quiet: true });
     if (Object.is(savedState, e.state)) savedState = state;
     return { ...e, state };
   };
@@ -372,15 +406,16 @@ export function createDocument<T>(
 
   /**
    * States made anew by `to`, each once - one held twice, the saved one is one of the history's, is still the same state after: a state
-   * (`next`), a step (`map`) - with what a trial's edit put out of the history to redo after it, and (`older`) before it.
+   * (`next`), a step (`map`) - with what a trial's edit put out of the history to redo after it, and (`older`) before it. `quiet`, where
+   * that is no change to be saved.
    */
-  const rewriting = (to: (state: T) => T, older: boolean) => {
+  const rewriting = (to: (state: T) => T, older: boolean, quiet: boolean) => {
     const done = new Map<T, T>();
     const next = (state: T) => {
       if (!done.has(state)) {
         const became = to(state);
         done.set(state, became);
-        if (typeof state === "object" && state !== null && !Object.is(became, state)) amendedTo.set(state, became);
+        if (typeof state === "object" && state !== null && !Object.is(became, state)) amendedTo.set(state, { to: became, quiet });
       }
       return done.get(state)!;
     };
@@ -448,6 +483,7 @@ export function createDocument<T>(
       future = [];
       if (acting) acting.made = true;
       edits++;
+      if (!joins) madeEdits++;
       notify();
       return true;
     },
@@ -528,7 +564,7 @@ export function createDocument<T>(
         const at = all.findIndex((e) => e.trial === trial);
         if (at < 0 && !(trial.gone && begun === resets)) return;
         trial.gone = false;
-        const { map } = rewriting(without, false);
+        const { map } = rewriting(without, false, false);
         // (the step before it, or it too, gone from a full history since: every state there is stays, without what it did)
         const oldest = at <= 0;
         const since = all.slice(oldest ? 0 : at + 1).map(map);
@@ -611,13 +647,13 @@ export function createDocument<T>(
 
     amend(updater, meta = {}) {
       const was = present.state;
-      const { next, map } = rewriting(updater, true);
+      const { next, map } = rewriting(updater, true, !meta.unsaved);
       past = past.map(map);
       future = future.map(map);
       present = map(present);
       reached(present.state);
-      // (the saved state amended too - but not with what is not saved yet)
-      if (!meta.unsaved) savedState = next(savedState);
+      // (the saved state amended too - but not with what is not saved yet, nor once it has become another by that: nothing comes back to it)
+      if (!meta.unsaved && amendOf(savedState)?.quiet !== false) savedState = next(savedState);
       if (!Object.is(present.state, was)) {
         travelled = false;
         last = "amend";
@@ -626,12 +662,15 @@ export function createDocument<T>(
     },
 
     markSaved(state) {
-      savedState = state ?? present.state;
+      savedState = quietlyAmended(state ?? present.state);
       notify();
     },
 
+    saved: () => savedState,
+
     travelled: () => travelled,
     lastChange: () => last,
+    editsMade: () => madeEdits,
 
     fork: () => createDocument(lifted(present.state), options),
 

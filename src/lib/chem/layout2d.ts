@@ -77,6 +77,8 @@ export type Atom = AtomChem & {
   highlight?: string;
   /** How large its structure is shown: laid out in the style so many times over (layoutStructures `magnifiedOptions`). Unset, 1. */
   magnified?: number;
+  /** Laid out apart from what is near it, with those of the same number alone (layoutStructures): its structure drawn by a strength of its own for now, coming into view or leaving. */
+  apart?: number;
   /**
    * A label being written over it, or just kept or let go (the canvas's
    * LabelTyping2D): what its bonds stop short of, on its way there.
@@ -727,15 +729,15 @@ export type Layout = {
   crowded?: Crowded[];
   /**
    * Where each structure's part of the lists ends, in the order they were laid out (lib/chem/layoutStructures `layoutByStructure`):
-   * the first atom of it, by its place in the drawing, and the length of `lines`, `polys`, `fills` and `texts` once its own are in -
-   * so that what draws the drawing can tell which structure each line, shape and filled circle is of. None where the drawing was
-   * laid out whole.
+   * the first atom of it, by its place in the drawing, and the length of `lines`, `polys`, `fills`, `under`, `circles` and `texts`
+   * once its own are in - so that what draws the drawing can tell which structure each line, shape and filled circle is of. None
+   * where the drawing was laid out whole.
    */
   parts?: LayoutPart[];
 };
 
-/** A structure's part of a layout: its first atom, by its place in the drawing, and where its lines, shapes, filled circles and texts end. */
-export type LayoutPart = { atom: number; lines: number; polys: number; fills: number; texts: number };
+/** A structure's part of a layout: its first atom, by its place in the drawing, and where its lines, shapes, filled circles, what lies behind it (`under`), rings' circles and texts end. */
+export type LayoutPart = { atom: number; lines: number; polys: number; fills: number; under: number; circles: number; texts: number };
 
 /** A bond between two labels too short for them: its atoms' ids, and the length they fit in. */
 export type Crowded = { atoms: [number, number]; need: number };

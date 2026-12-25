@@ -12,8 +12,10 @@ import { addConversation, updateConversation } from "./ops";
 import { callLine, exchangeRows } from "./said";
 import { scriptedModel } from "./scripted";
 import { entryOf, type Args, type Entry } from "./table";
-import { stoppedBefore, type ModelReply, type ModelRequest } from "./turn";
+import { readNotSent, stoppedBefore, thingsIn, WITHHELD_OF_PAGE, type ModelReply, type ModelRequest } from "./turn";
 import type { ToolCall } from "./tools";
+import type { Conversation, Said } from "./types";
+import { readWorkspace, workspaceText } from "../utils/workspace";
 
 const ASK: ToolCall = { tool: "ask", args: { id: "structure:1", question: "Which atom is the oxygen?" } };
 const READ: ToolCall = { tool: "read", args: { id: "structure:1" } };
@@ -288,5 +290,481 @@ describe("a right switched off while a call waits", () => {
       await p.send([{ text: "", calls: [PUT] }, { text: "There." }]);
       expect(p.atoms()).toBe(5);
     }
+  });
+});
+
+/** A connection that waits before each request goes out, as one does for the person's yes: let go, the request is asked for and answered. */
+function waiting(replies: readonly ModelReply[], went: ModelRequest[]) {
+  const gates: (() => void)[] = [];
+  let k = 0;
+  setConnectionMaker(() => ({
+    id: "waits",
+    to: "api.example.com",
+    send: async (request) => {
+      await new Promise<void>((r) => gates.push(r));
+      went.push(request());
+      return replies[k++] ?? { text: "" };
+    },
+  }));
+  return { gates, go: async (n: number) => (await vi.waitFor(() => expect(gates.length).toBeGreaterThan(n)), gates[n]()) };
+}
+const answersIn = (r: ModelRequest) => r.said.flatMap((s) => (s.by === "tool" ? [[s.tool, s.ok ? "given" : s.answer]] : []));
+
+describe("May read switched off after something was read", () => {
+  it("before it was sent: the model is told that it may not read, once for each reading, and the send log names nothing of the page", async () => {
+    const p = page();
+    const done = p.send([{ text: "", calls: [READ, PUT, { tool: "read", args: { id: "structure:99" } }, ASK] }, { text: "I see." }, { text: "Still." }]);
+    await vi.waitFor(() => expect(p.store.getState().asked).not.toBeNull());
+    allow(p, { read: false });
+    await done;
+    const told = [["read", NOT_READ], ["put", "given"], ["read", NOT_READ], ["ask", NOT_READ]];
+    expect(answersIn(p.requests[1])).toEqual(told);
+    expect(JSON.stringify(p.requests[1].said)).not.toMatch(/atom:[12]\b|"smiles":"CO"/);
+    expect(p.requests[1].tools.map((t) => t.name)).toEqual(["put", "change"]);
+    expect(p.doc.getState().conversations![0].sent.flatMap((s) => s.things)).toEqual([]);
+    // (the card says the same of each)
+    expect(p.lines().filter((l) => l === `Not done: ${NOT_READ}`)).toHaveLength(3);
+    // (and it stays so: switched on again, what was held back is not sent after all)
+    allow(p, { read: true });
+    await p.store.getState().sendToConversation(1, "And now?");
+    expect(answersIn(p.requests[2])).toEqual(told);
+  });
+
+  it("before it was sent, its turn stopped meanwhile: the next message does not send it either", async () => {
+    const p = page();
+    const done = p.send([{ text: "", calls: [READ, ASK] }]);
+    await vi.waitFor(() => expect(p.store.getState().asked).not.toBeNull());
+    p.stop();
+    await done;
+    allow(p, { read: false });
+    await p.send([{ text: "Yes." }]);
+    expect(answersIn(p.requests[1])).toEqual([["read", NOT_READ], ["ask", NOT_READ]]);
+    expect(JSON.stringify(p.requests[1].said)).not.toContain("atom:");
+  });
+
+  it("after it was sent: it stays in the conversation, as what was said does", async () => {
+    const p = page();
+    await p.send([{ text: "", calls: [READ] }, { text: "Methanol." }]);
+    allow(p, { read: false });
+    await p.send([{ text: "Yes." }]);
+    expect(answersIn(p.requests[2])).toEqual([["read", "given"]]);
+    expect(p.lines()[0]).not.toContain("Not done");
+  });
+
+  it("off and on again before anything goes out: it is sent, as it may be", async () => {
+    const p = page();
+    const done = p.send([{ text: "", calls: [READ, ASK] }, { text: "I see." }]);
+    await vi.waitFor(() => expect(p.store.getState().asked).not.toBeNull());
+    allow(p, { read: false });
+    allow(p, { read: true });
+    await done;
+    expect(answersIn(p.requests[1])[0]).toEqual(["read", "given"]);
+    expect(p.doc.getState().conversations![0].sent.flatMap((s) => s.things).map((t) => t.id)).toEqual(["structure:1"]);
+  });
+
+  it("as the request waits to go out, on the person's yes: nothing read is in it, nor in the send log", async () => {
+    const p = page();
+    const went: ModelRequest[] = [];
+    const { go } = waiting([{ text: "", calls: [READ] }, { text: "I see." }], went);
+    const done = p.store.getState().sendToConversation(1, "Go on.");
+    await go(0);
+    await vi.waitFor(() => expect(p.said().some((s) => s.by === "tool")).toBe(true));
+    await new Promise((r) => setTimeout(r, 0));
+    allow(p, { read: false });
+    await go(1);
+    await done;
+    expect(answersIn(went[1])).toEqual([["read", NOT_READ]]);
+    expect(went[1].tools.map((t) => t.name)).toEqual(["put", "change"]);
+    expect(p.doc.getState().conversations![0].sent.map((s) => s.things)).toEqual([[], []]);
+  });
+
+  it("as the request waits to go out, a structure moved out of the frame or the conversation taken away: neither goes", async () => {
+    for (const gone of [false, true]) {
+      const p = page();
+      const went: ModelRequest[] = [];
+      const { go } = waiting([{ text: "", calls: [READ] }, { text: "I see." }], went);
+      const done = p.store.getState().sendToConversation(1, "Go on.");
+      await go(0);
+      await vi.waitFor(() => expect(p.said().some((s) => s.by === "tool")).toBe(true));
+      await new Promise((r) => setTimeout(r, 0));
+      if (gone) while (p.doc.undo());
+      else p.doc.edit("move", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => ({ ...a, x: a.x + 500 })) } }));
+      await go(1);
+      await done;
+      expect(went.slice(1).map(answersIn)).toEqual(gone ? [] : [[["read", "given"]]]);
+      expect(JSON.stringify(went[1]?.said ?? [])).not.toContain("atom:");
+      expect(p.store.getState().talking[1]).toMatchObject({ running: false });
+      // (brought back: as it was, nothing said of a request that was never made, none logged)
+      if (gone) while (p.doc.redo());
+      const c = p.doc.getState().conversations![0];
+      expect(c.sent).toHaveLength(gone ? 1 : 2);
+      expect(c.said.filter((s) => s.by === "meno")).toEqual([]);
+      expect(marks(c.said)).toEqual([false]);
+    }
+  });
+
+  it("an orbital, a structure as a file's text, what is selected and what is found: every reading there is, held back alike, and named in the send log where it goes", async () => {
+    const DRAWN = [
+      { id: 20, kind: "orbital" as const, ends: [], at: { x: 10, y: 10 }, shape: { form: "p" as const, way: 45 } },
+      { id: 21, kind: "orbital" as const, ends: [{ atom: 2 }], shape: { form: "sp3" as const } },
+    ];
+    const relation = (id: number): ToolCall => ({ tool: "read", args: { id: `relation:${id}` } });
+    const calls: ToolCall[] = [{ tool: "list" }, READ, relation(20), relation(21), { tool: "read", args: { id: "structure:1", as: "molfile" } }, { tool: "search", args: { smiles: "CO", how: "same" } }, ASK];
+    const asked = async (read: boolean) => {
+      const p = page();
+      p.doc.edit("orbitals", (d) => ({ ...d, relations: DRAWN }) as never);
+      p.store.setState({ sel: { atoms: new Set([1, 2]), bonds: new Set([3]) } } as never);
+      const done = p.send([{ text: "", calls }, { text: "I see." }]);
+      // (a search is waited for: longer where the machine is busy)
+      await vi.waitFor(() => expect(p.store.getState().asked).not.toBeNull(), 20_000);
+      allow(p, { read });
+      p.store.getState().answerAsk(2);
+      await done;
+      return p;
+    };
+    const names = (p: ReturnType<typeof page>) => p.doc.getState().conversations![0].sent.flatMap((s) => s.things.map((t) => t.id));
+    const OF_THE_PAGE = /relation:|orbital|V2000|selected|atom:\d|structure:\d|"CO"/;
+    const p = await asked(false);
+    expect(answersIn(p.requests[1]).map((a) => a[1])).toEqual(calls.map(() => NOT_READ));
+    // (the calls are the model's own words, and go: no answer does)
+    expect(JSON.stringify(p.requests[1].said.filter((s) => s.by !== "model"))).not.toMatch(OF_THE_PAGE);
+    expect(names(p)).toEqual([]);
+    const q = await asked(true);
+    expect(answersIn(q.requests[1]).map((a) => a[1])).toEqual(calls.map(() => "given"));
+    expect(q.requests[1].said.flatMap((s) => (s.by === "tool" ? [OF_THE_PAGE.test(JSON.stringify(s.answer))] : []))).toEqual(calls.map(() => true));
+    expect(JSON.stringify(q.requests[1].said)).toContain('"selected"');
+    expect(names(q)).toEqual(["structure:1", "relation:20", "structure:1", "relation:20", "relation:21", "structure:1", "structure:1", "structure:1"]);
+  }, 60_000);
+
+  it("of the whole page: a thing taken off it is said to be there no more, once it is read and before it goes", async () => {
+    const p = page();
+    p.doc.edit("whole", (d) => updateConversation(d, 1, { wholePage: true }));
+    const done = p.send([{ text: "", calls: [READ, ASK] }, { text: "I see." }]);
+    await vi.waitFor(() => expect(p.store.getState().asked).not.toBeNull());
+    p.doc.edit("cut", (d) => ({ ...d, model: { atoms: [], bonds: [] } }));
+    p.store.getState().answerAsk(null);
+    await done;
+    expect(p.requests[1].said.flatMap((s) => (s.by === "tool" ? [s.answer] : []))[0]).toBe(WITHHELD_OF_PAGE);
+    expect(marks(p.said())[0]).toBe(false);
+    expect(p.doc.getState().conversations![0].sent.flatMap((s) => s.things)).toEqual([]);
+  });
+
+  it("the question before the person goes from the page at once - this conversation's alone", async () => {
+    const p = page();
+    p.doc.edit("conversation", (d) => addConversation(d, { x0: 100, y0: -5, x1: 160, y1: 40 }));
+    const done = p.send([{ text: "", calls: [ASK] }, { text: "I see." }]);
+    await vi.waitFor(() => expect(p.store.getState().asked).not.toBeNull());
+    p.store.getState().updateConversation(2, { rights: { read: false } });
+    allow(p, { propose: false });
+    expect(p.store.getState().asked).not.toBeNull();
+    allow(p, { read: false });
+    expect(p.store.getState().asked).toBeNull();
+    await done;
+    expect(p.lines()).toEqual([`Not done: ${NOT_READ}`]);
+  });
+});
+
+/** What each row of a conversation's tools is marked as: sent, or not. */
+const marks = (said: readonly Said[]) => said.flatMap((s) => (s.by === "tool" ? [!!s.sent] : []));
+/** The structures moved `by` across the page: out of the frame, or back into it. */
+const shift = (p: ReturnType<typeof page>, by: number) => p.doc.edit("move", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => ({ ...a, x: a.x + by })) } }));
+
+describe("what was read and is not sent yet", () => {
+  const tool = (name: string, at: number, more: object = {}) => ({ by: "tool", tool: name, answer: { n: at }, ok: true, at, ...more }) as Said;
+  const model = (at: number, more: object = {}) => ({ by: "model", text: "", at, ...more }) as Said;
+  const HAD = { sent: [{ id: "x", to: "h", had: true }] };
+  const of = (said: Said[]) => readNotSent({ said } as unknown as Conversation, { id: "x", to: "h" }).map((s) => s.at);
+
+  it("the readings not marked as sent, given or refused, whatever was said after them; never a change, nor what a session outside Meno read", () => {
+    expect(of([])).toEqual([]);
+    expect(of([tool("read", 1), tool("list", 2, HAD)])).toEqual([1]);
+    expect(of([model(1), tool("read", 2, HAD), model(3), tool("list", 4), tool("put", 5), tool("ask", 6, { ok: false }), { by: "meno", text: "Stopped, as asked.", at: 7 }])).toEqual([4, 6]);
+    // (a reply after it says nothing of whether it went)
+    expect(of([model(1), tool("read", 2), model(3)])).toEqual([2]);
+    expect(of([model(1), tool("read", 2), model(3, { outside: true }), tool("read", 4, { outside: true })])).toEqual([2]);
+    expect(of([tool("read", 1, { ok: false, answer: NOT_READ })])).toEqual([]);
+  });
+
+  it("each answer is marked as it goes out whole, and the marks are not sent", async () => {
+    const p = page();
+    await p.send([{ text: "", calls: [READ, PUT] }, { text: "", calls: [READ] }, { text: "I see." }]);
+    expect(marks(p.said())).toEqual([true, true, true]);
+    expect(JSON.stringify(p.requests[2].said)).not.toContain('"sent"');
+    // (read, and its turn at its limit before the next request: not sent)
+    const q = page();
+    const done = q.send([{ text: "", calls: [READ, ASK] }]);
+    await vi.waitFor(() => expect(q.store.getState().asked).not.toBeNull());
+    q.stop();
+    await done;
+    expect(marks(q.said())).toEqual([false, false]);
+  });
+});
+
+describe("a reading its request withheld, as its structure lay outside the frame", () => {
+  const read = (r: ModelRequest) => JSON.stringify(r.said).includes("mappedSmiles");
+
+  it("is not sent though the model replied since: with May read off, the structure back or the whole page seen, it does not go", async () => {
+    for (const how of ["the structure moved back", "the whole page seen", "switched off before it is moved back"]) {
+      const p = page();
+      const done = p.send([{ text: "", calls: [READ, ASK] }, { text: "I see." }]);
+      await vi.waitFor(() => expect(p.store.getState().asked).not.toBeNull());
+      shift(p, 5000);
+      p.store.getState().answerAsk(null);
+      await done;
+      expect(p.requests.map(read)).toEqual([false, false]);
+      expect(marks(p.said())).toEqual([false, true]);
+      if (how.startsWith("switched")) allow(p, { read: false });
+      if (how === "the whole page seen") p.store.getState().updateConversation(1, { wholePage: true });
+      else shift(p, -5000);
+      allow(p, { read: false });
+      await p.send([{ text: "Yes." }]);
+      expect(read(p.requests[2]), how).toBe(false);
+      expect(answersIn(p.requests[2])[0]).toEqual(["read", NOT_READ]);
+      expect(p.lines()[0]).toBe(`Not done: ${NOT_READ}`);
+    }
+  });
+
+  it("goes with the first request after it is back, where May read is on - and from then on it is sent", async () => {
+    const p = page();
+    const done = p.send([{ text: "", calls: [READ, ASK] }, { text: "I see." }]);
+    await vi.waitFor(() => expect(p.store.getState().asked).not.toBeNull());
+    shift(p, 5000);
+    p.store.getState().answerAsk(null);
+    await done;
+    shift(p, -5000);
+    await p.send([{ text: "Yes." }]);
+    expect(read(p.requests[2])).toBe(true);
+    expect(marks(p.said())).toEqual([true, true]);
+    allow(p, { read: false });
+    await p.send([{ text: "Yes." }]);
+    expect(read(p.requests[3])).toBe(true);
+    expect(p.lines()[0]).not.toContain("Not done");
+  });
+});
+
+describe("a reading that went, and no reply came", () => {
+  /** A model that asks for a reading, then takes the next request and gives no reply to it: hanging till Stop, or failing - after some words, or none. */
+  function lost(how: "Stop" | "failure", words: string, went: ModelRequest[]) {
+    let end: ((e: Error) => void) | null = null;
+    setConnectionMaker(() => ({
+      id: "lost",
+      to: "api.example.com",
+      stop: (why) => end?.(new Error(why)),
+      send: async (request, heard) => {
+        went.push(request());
+        if (went.length === 1) return { text: "", calls: [READ] };
+        if (words) heard?.(words);
+        if (how === "failure") throw new Error("the connection was lost");
+        return new Promise<ModelReply>((_reply, fail) => (end = fail));
+      },
+    }));
+  }
+
+  it.each([["Stop", ""], ["Stop", "I see an al"], ["failure", ""], ["failure", "I see an al"]] as const)("is said to have been read and sent, and goes again where a word of its reply came: after %s, with the words %j", async (how, words) => {
+    const p = page();
+    const went: ModelRequest[] = [];
+    lost(how, words, went);
+    const done = p.store.getState().sendToConversation(1, "Go on.");
+    await vi.waitFor(() => expect(went).toHaveLength(2));
+    await new Promise((r) => setTimeout(r, 0));
+    if (how === "Stop") p.stop();
+    await done;
+    expect(answersIn(went[1])).toEqual([["read", "given"]]);
+    allow(p, { read: false });
+    // (the next message, to the same model)
+    setConnectionMaker(() => ({ id: "lost", to: "api.example.com", send: async (request) => (went.push(request()), { text: "Yes." }) }));
+    await p.store.getState().sendToConversation(1, "And now?");
+    // (it was handed over: the card says it was read. With no word of a reply it is not known to have come, and does not go again: sentTo.test.ts)
+    expect(p.lines()).toEqual(["Read a structure in the frame · Done"]);
+    expect(answersIn(went[2])).toEqual([["read", words ? "given" : NOT_READ]]);
+    expect(p.doc.getState().conversations![0].sent.map((s) => s.things.map((t) => t.id))).toEqual([[], ["structure:1"], []]);
+  });
+});
+
+describe("the send log says what a request held", () => {
+  const log = (p: ReturnType<typeof page>) => p.doc.getState().conversations![0].sent.map((s) => s.things.map((t) => t.id));
+
+  it("names nothing that the request withheld, and names it with the one that holds it", async () => {
+    const p = page();
+    const done = p.send([{ text: "", calls: [READ, ASK] }, { text: "I see." }]);
+    await vi.waitFor(() => expect(p.store.getState().asked).not.toBeNull());
+    shift(p, 5000);
+    p.store.getState().answerAsk(null);
+    await done;
+    expect(log(p)).toEqual([[], []]);
+    shift(p, -5000);
+    await p.send([{ text: "Yes." }]);
+    expect(log(p)).toEqual([[], [], ["structure:1"]]);
+    // (sent again with what was said, as all of it is: named once, with the request that first held it)
+    await p.send([{ text: "Yes." }]);
+    expect(log(p)).toEqual([[], [], ["structure:1"], []]);
+  });
+
+  it("names what a stopped reply had read, with the next message", async () => {
+    const p = page();
+    const done = p.send([{ text: "", calls: [{ tool: "list" }, READ, ASK] }]);
+    await vi.waitFor(() => expect(p.store.getState().asked).not.toBeNull());
+    p.stop();
+    await done;
+    expect(log(p)).toEqual([[]]);
+    await p.send([{ text: "Yes." }]);
+    expect(answersIn(p.requests[1]).map((a) => a[1])).toEqual(["given", "given", "given"]);
+    expect(log(p)).toEqual([[], ["structure:1", "structure:1"]]);
+  });
+
+  it("counts of each thing what its answer holds of it, for each tool that reads", async () => {
+    const p = page();
+    const done = p.send([{ text: "", calls: [{ tool: "list" }, READ, { tool: "read", args: { id: "structure:2" } }, { tool: "search", args: { smiles: "CO", how: "same" } }, { tool: "read", args: { id: "structure:99" } }, ASK, PUT] }, { text: "I see." }]);
+    // (a search is waited for: longer where the machine is busy)
+    await vi.waitFor(() => expect(p.store.getState().asked).not.toBeNull(), 20_000);
+    p.store.getState().answerAsk(2);
+    await done;
+    const rows = p.said().flatMap((s) => (s.by === "tool" ? [s] : []));
+    expect(rows.map((r) => r.ok)).toEqual([true, true, true, true, false, true, true]);
+    const length = (v: unknown) => JSON.stringify(v).length;
+    expect(p.doc.getState().conversations![0].sent[1].things).toEqual([
+      { id: "structure:1", chars: "a structure drawn: CO".length },
+      { id: "structure:1", chars: length(rows[1].answer) },
+      { id: "structure:1", chars: length(rows[2].answer) },
+      { id: "structure:1", chars: "structure:1".length },
+      { id: "structure:1", chars: length({ atom: "atom:2", el: "O" }) },
+    ]);
+    expect(thingsIn(rows[6])).toEqual([]);
+  }, 30_000);
+});
+
+describe("what was sent, kept with the file", () => {
+  /** The page saved, its text changed as `as` says, and opened again: its one conversation, in a page of its own. */
+  function reopened(p: ReturnType<typeof page>, as: (text: string) => string = (t) => t) {
+    const back = readWorkspace(as(workspaceText(p.store.getState())))!;
+    const q = page();
+    q.doc.edit("open", (d) => ({ ...d, conversations: [{ ...back.conversations![0], id: 1 }] }));
+    return q;
+  }
+
+  it("the mark is saved, and holds as before; a file without it holds back what was read, May read off", async () => {
+    const p = page();
+    await p.send([{ text: "", calls: [READ] }, { text: "Methanol." }]);
+    const as = reopened(p);
+    expect(marks(as.said())).toEqual([true]);
+    allow(as, { read: false });
+    await as.send([{ text: "Yes." }]);
+    expect(answersIn(as.requests[0])).toEqual([["read", "given"]]);
+    // (none; or one that does not say to whom, or that it came)
+    for (const mark of [undefined, true, [{ id: "scripted-test-model" }], [{ id: "scripted-test-model", to: "this computer" }]]) {
+      const older = reopened(p, (t) => {
+        const file = JSON.parse(t) as { conversations: { said: { by: string; sent?: unknown }[] }[] };
+        for (const s of file.conversations[0].said) if (s.by === "tool") s.sent = mark;
+        return JSON.stringify(file);
+      });
+      expect(marks(older.said())).toEqual([Array.isArray(mark) && "to" in mark[0]]);
+      allow(older, { read: false });
+      await older.send([{ text: "Yes." }]);
+      expect(answersIn(older.requests[0])).toEqual([["read", NOT_READ]]);
+    }
+  });
+});
+
+describe("what a conversation may do is no part of the page's history", () => {
+  const rights = (p: ReturnType<typeof page>, id = 1) => p.doc.getState().conversations!.find((c) => c.id === id)!.rights;
+
+  it("switching adds no step and clears no redo; undo and redo leave it; the file is to be saved", () => {
+    const p = page();
+    p.doc.edit("draw", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => ({ ...a, x: a.x + 1 })) } }));
+    p.doc.undo();
+    p.doc.markSaved();
+    const was = p.doc.history();
+    allow(p, { propose: false });
+    expect(p.doc.history()).toEqual({ ...was, dirty: true });
+    p.doc.redo();
+    expect(rights(p)).toEqual({ read: true, propose: false });
+    p.doc.undo();
+    p.doc.undo();
+    expect(rights(p)).toEqual({ read: true, propose: false });
+    // (undone past where it was put down and done again: as it was switched last)
+    while (p.doc.undo());
+    expect(p.doc.getState().conversations ?? []).toEqual([]);
+    while (p.doc.redo());
+    expect(rights(p)).toEqual({ read: true, propose: false });
+  });
+
+  it("taken away, and brought back by undo: as it was switched last", () => {
+    const p = page();
+    allow(p, { read: false });
+    p.store.getState().removeConversation(1);
+    p.doc.undo();
+    expect(rights(p)).toEqual({ read: false, propose: true });
+  });
+
+  it("switched while a turn makes changes: they are one step still, and Discard takes back all the card counts, and leaves the switch", async () => {
+    const p = page();
+    const before = p.doc.getState().model;
+    const done = p.send([{ text: "", calls: [PUT, ASK] }, { text: "", calls: [PUT] }, { text: "There." }]);
+    await vi.waitFor(() => expect(p.store.getState().asked).not.toBeNull());
+    allow(p, { read: false });
+    await done;
+    expect(p.atoms()).toBe(8);
+    expect(p.store.getState().talking[1].changes).toBe("Put down 2 structures, as one undo step.");
+    expect(p.store.getState().discardConversationChanges(1)).toBe("dropped");
+    expect(p.doc.getState().model).toBe(before);
+    expect(rights(p)).toEqual({ read: false, propose: true });
+  });
+
+  it("the page changed otherwise between two of a turn's changes - what it sees switched, an edit of the person's: the card counts what Discard takes, the change after it", async () => {
+    const between = {
+      "what it sees": (p: ReturnType<typeof page>) => p.store.getState().updateConversation(1, { wholePage: true }),
+      "an edit": (p: ReturnType<typeof page>) => shift(p, 0.5),
+      "undone": (p: ReturnType<typeof page>) => p.doc.undo(),
+    };
+    for (const [what, change] of Object.entries(between)) {
+      const p = page();
+      const done = p.send([{ text: "", calls: [PUT, ASK] }, { text: "", calls: [PUT, PUT] }, { text: "There." }]);
+      await vi.waitFor(() => expect(p.store.getState().asked).not.toBeNull());
+      change(p);
+      const [was, atoms] = [p.doc.getState().model, p.atoms()];
+      p.store.getState().answerAsk(null);
+      await done;
+      expect(p.atoms(), what).toBe(atoms + 6);
+      const { changes, lit } = p.store.getState().talking[1];
+      expect(changes, what).toBe("Put down 2 structures, as one undo step.");
+      expect(lit!.atoms, what).toHaveLength(6);
+      expect(p.store.getState().discardConversationChanges(1), what).toBe("dropped");
+      expect(p.doc.getState().model, what).toBe(was);
+      // (and no more: what it put before is kept, and undo's)
+      expect(p.store.getState().discardConversationChanges(1), what).toBe("none");
+    }
+  });
+
+  it("the step it made last undone, and the one between: Discard takes nothing the card does not count", async () => {
+    const p = page();
+    const done = p.send([{ text: "", calls: [PUT, ASK] }, { text: "", calls: [PUT] }, { text: "There." }]);
+    await vi.waitFor(() => expect(p.store.getState().asked).not.toBeNull());
+    p.store.getState().updateConversation(1, { wholePage: true });
+    p.store.getState().answerAsk(null);
+    await done;
+    p.doc.undo();
+    p.doc.undo();
+    expect(p.atoms()).toBe(5);
+    expect(p.store.getState().discardConversationChanges(1)).toBe("since");
+    expect(p.atoms()).toBe(5);
+  });
+
+  it("switched between Discard's changes and Discard: it still takes them back", async () => {
+    const p = page();
+    const before = p.doc.getState().model;
+    await p.send([{ text: "", calls: [PUT] }, { text: "There." }]);
+    allow(p, { propose: false });
+    expect(p.store.getState().discardConversationChanges(1)).toBe("dropped");
+    expect(p.doc.getState().model).toBe(before);
+    expect(rights(p).propose).toBe(false);
+  });
+
+  it("whether it sees the whole page, which it reaches, is a step as before", () => {
+    const p = page();
+    const { undoDepth } = p.doc.history();
+    p.store.getState().updateConversation(1, { wholePage: true });
+    expect(p.doc.history().undoDepth).toBe(undoDepth + 1);
+    p.doc.undo();
+    expect(p.doc.getState().conversations![0].wholePage).toBeUndefined();
   });
 });

@@ -7,7 +7,7 @@ import { drawnOf, processFileContent } from "../utils/io";
 import { readWorkspace } from "../utils/workspace";
 import { kindOfFile } from "../../../../lib/calc/probe";
 import { kindOf, MENO_KINDS, type Kind } from "../../../../lib/io/kinds";
-import { structureFromSmiles } from "./fromSmiles";
+import { smilesArriving, type Arrived } from "./fromSmiles";
 
 /**
  * The structure on the clipboard, if there is one, from the first of:
@@ -21,10 +21,13 @@ import { structureFromSmiles } from "./fromSmiles";
  * - a SMILES, given as one;
  * - plain text, read as what it is (lib/io/kinds) - an RXN, MOL, SD or XYZ
  *   file, a calculation's output, Meno's own record - or else as a SMILES.
- * Null when there is nothing that reads as a structure.
+ * Null when there is nothing that reads as a structure. A SMILES comes laid
+ * out, the stereo it leaves open still to be asked (`Arrived.opens`); what
+ * is worked out for it is dropped with `signal`, and `laying` told as its
+ * layout begins.
  */
-export async function structureOnClipboard(style?: DrawingStyle): Promise<Drawn | null> {
-  return structureIn(readClipboard, true, style);
+export async function structureOnClipboard(style?: DrawingStyle, signal?: AbortSignal, laying?: () => void): Promise<(Drawn & Partial<Arrived>) | null> {
+  return structureIn(readClipboard, true, style, signal, laying);
 }
 
 /**
@@ -40,7 +43,9 @@ async function structureIn(
   read: (flavors: Flavor[]) => Promise<ClipItem | null>,
   withText: boolean,
   style?: DrawingStyle,
-): Promise<Drawn | null> {
+  signal?: AbortSignal,
+  laying?: () => void,
+): Promise<(Drawn & Partial<Arrived>) | null> {
   const own = await read(["meno", "embed"]);
   const record = own?.text != null ? readRecord(own.text) : null;
   if (record) return record;
@@ -63,13 +68,17 @@ async function structureIn(
   const item = await read(["mol", "smiles", "text"]);
   const text = item?.text;
   if (!item || text == null) return null;
-  if (item.flavor === "smiles") return smilesGiven(text, style);
+  const arriving = (smiles: string) => {
+    laying?.();
+    return smilesArriving(smiles, style, "ignore", signal);
+  };
+  if (item.flavor === "smiles") return smilesGiven(text, arriving);
   // (a MOL file's flavour holding an RXN file is read as one: it starts $RXN;
   // told as Open and a drop tell it - a calculation's output a plugin not
   // added reads named so, to be added)
   const kind = (await kindOfFile("", text)) ?? (item.flavor === "mol" ? MENO_KINDS.mol : null);
   if (kind) return asKind(text, kind, "clipboard");
-  if (looksLikeSmiles(text)) return structureFromSmiles(text.trim(), style, "ignore");
+  if (looksLikeSmiles(text)) return arriving(text.trim());
   return null;
 }
 
@@ -94,8 +103,8 @@ export const SEVERAL_SMILES = "The clipboard holds more than one SMILES; copy on
  * writes one, and left unread; none where it is empty; refused, saying so,
  * where it holds more than one line.
  */
-async function smilesGiven(text: string, style?: DrawingStyle): Promise<Drawn | null> {
+async function smilesGiven(text: string, arriving: (smiles: string) => Promise<Arrived>): Promise<Arrived | null> {
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   if (lines.length > 1) throw new Error(SEVERAL_SMILES);
-  return lines.length ? structureFromSmiles(lines[0], style, "ignore") : null;
+  return lines.length ? arriving(lines[0]) : null;
 }

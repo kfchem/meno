@@ -31,7 +31,7 @@ vi.mock("../../../../lib/roles/worker", async (actual) => ({
   }),
 }));
 
-import { connectStoreToDocument, createEditorStore } from ".";
+import { connectStoreToDocument, documentOf, storeOf } from ".";
 import { createWorkspaceDocument } from "../document";
 import { template } from "../workflow/testdata/enumerationCases";
 
@@ -39,7 +39,7 @@ import { template } from "../workflow/testdata/enumerationCases";
 function page(lists: string, smiles = "*c1ccccc1") {
   const doc = createWorkspaceDocument();
   doc.edit("draw", (d) => ({ ...d, model: template(smiles), nextId: 5000 }));
-  const store = createEditorStore(doc);
+  const store = storeOf(doc);
   connectStoreToDocument(store, doc);
   const st = () => store.getState();
   const set = st().addSet({ x0: -50, y0: -50, x1: 50, y1: 50 });
@@ -105,5 +105,37 @@ describe("Enumerate as a step, its checks at hand", () => {
     const { st, step } = page("R1: Me\nCl");
     await st().runStep(step);
     expect(st().steps.find((s) => s.id === step)!.ran!.said).toMatch(/ · No configuration left open$/);
+  });
+
+  it("brings its products into view eased, as a structure put down: each marked before it is on the page - and what stood there is not", async () => {
+    const { st, step, store } = page("R1: Me\nCl");
+    const before = new Set(st().model.atoms.map((a) => a.id));
+    const unmarked: number[] = [];
+    store.subscribe((s) => {
+      for (const a of s.model.atoms) if (!before.has(a.id) && s.appeared[a.id] == null) unmarked.push(a.id);
+    });
+    await st().runStep(step);
+    const made = st().model.atoms.filter((a) => !before.has(a.id));
+    expect(made.length).toBeGreaterThan(10);
+    expect(unmarked).toEqual([]);
+    expect(st().model.atoms.filter((a) => before.has(a.id) && st().appeared[a.id] != null)).toEqual([]);
+  });
+
+  it("run again, its first products leave eased as the new ones come in, and an undo brings the first back in the same way", async () => {
+    const { st, step, store } = page("R1: Me\nCl");
+    const here = new Set(st().model.atoms.map((a) => a.id));
+    await st().runStep(step);
+    const first = st().model.atoms.filter((a) => !here.has(a.id)).map((a) => a.id);
+    st().updateStep(step, { options: { lists: "R1: Br\nF\nI" } });
+    await st().runStep(step);
+    const left = new Set(st().leaving.flatMap((l) => l.atoms.map((a) => a.id)));
+    const second = st().model.atoms.filter((a) => !here.has(a.id)).map((a) => a.id);
+    expect(second.some((id) => first.includes(id))).toBe(false);
+    expect(first.every((id) => left.has(id))).toBe(true);
+    expect(second.every((id) => st().appeared[id] != null)).toBe(true);
+    documentOf(store)!.undo();
+    expect(st().model.atoms.map((a) => a.id)).toEqual(expect.arrayContaining(first));
+    expect(first.every((id) => st().appeared[id] != null)).toBe(true);
+    expect(second.every((id) => st().leaving.some((l) => l.atoms.some((a) => a.id === id)))).toBe(true);
   });
 });

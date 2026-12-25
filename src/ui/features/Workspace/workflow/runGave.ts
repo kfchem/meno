@@ -29,7 +29,7 @@ export const drawnModel = (e: DrawnEntry): DrawnModel => ({ ...e.drawn, ...(e.re
 
 const unreadOf = (set: WorkflowSet) => (set.unread ? { unread: set.unread } : {});
 /** Molecules in 3D: the set's own, where it holds them itself, else those on the page. */
-const read3D = (holds: Holds3D) => (doc: WorkspaceDocument, set: WorkflowSet): ExitKept => ({ holds, molecules: set.collection ?? setMolecules(doc, set).map(({ id: _id, at: _at, ...m }) => m), ...unreadOf(set) });
+const read3D = (holds: Holds3D) => (doc: WorkspaceDocument, set: WorkflowSet): ExitKept => ({ holds, molecules: set.collection ?? setMolecules(doc, set).map(({ id: _id, at: _at, superposed: _with, ...m }) => m), ...unreadOf(set) });
 
 /** How each kind of thing a set holds is read as a run kept keeps it. */
 const READ: Record<SetHolds, (doc: WorkspaceDocument, set: WorkflowSet) => ExitKept> = {

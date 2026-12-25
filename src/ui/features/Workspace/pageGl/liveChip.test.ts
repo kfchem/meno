@@ -234,6 +234,32 @@ describe("a single geometry's chip", () => {
   });
 });
 
+describe("rows told apart by a colour", () => {
+  const rows = [
+    { label: "first", text: "The one the others are on", dot: "#112233" },
+    { label: "Structure 2", text: "0.31 Å over 24 atoms", dot: "#445566" },
+    { label: "", text: "The same structure" },
+  ];
+  const c: ChipFacts = { count: 1, frame: 0, title: "RMSD 0.31 Å", groups: [{ group: "RMSD after superposing", rows }] };
+  const dots = (d: ReturnType<typeof liveChip>) => d.shapes.filter((s) => s.kind === "ring");
+
+  it("have it as a dot before their names, the names one room further in - and one without it has none", () => {
+    const d = liveChip(opened(c), { x: 0, y: 0 }, VIEW);
+    expect(dots(d).map((s) => (s as { fill: string }).fill)).toEqual(["#112233", "#445566"]);
+    const names = ["first", "Structure 2"].map((t) => d.texts.find((x) => x.text === t)!);
+    dots(d).forEach((s, i) => expect(names[i].x - (s as { x: number }).x).toBeCloseTo(pagePx(LIVE.dot / 2 + LIVE.dotGap), 6));
+    // (its room is counted: a row is that much wider than without it)
+    const plain: ChipFacts = { ...c, groups: [{ ...c.groups![0], rows: rows.map(({ dot: _, ...r }) => r) }] };
+    expect(chipMeasures(c, 0).details.width - chipMeasures(plain, 0).details.width).toBeCloseTo(LIVE.dot + LIVE.dotGap, 6);
+  });
+
+  it("shut, show none of it; opening, it comes in with the words", () => {
+    expect(dots(liveChip(state(c), { x: 0, y: 0 }, VIEW))).toEqual([]);
+    const half = liveChip(opened(c, { read: { grown: 1, shown: 0.5 } }), { x: 0, y: 0 }, VIEW);
+    expect(dots(half).map((s) => (s as { opacity: number }).opacity)).toEqual([0.5, 0.5]);
+  });
+});
+
 describe("words laid in lines", () => {
   it("break after a hyphen inside a word as CSS's do - never before a figure", () => {
     const w = textWidth("Method: GFN2-", 11) + 1;

@@ -32,7 +32,7 @@ import { marksOf, stylesOf, WORDS_SIZE_RANGE, WORDS_SPACING_RANGE, type WordsMar
 import { isBox, moved as shapeMoved, roundedBeforePt, SHAPE_KINDS, type ShapeKind } from "../../../../lib/chem/shapes";
 import { strokeMoved, strokesBounds } from "../../../../lib/chem/ink";
 import { readInkPiece } from "./inkRecord";
-import type { Arrow, Atom, AtomStack, Bond, Caption, CaptionBranch, CaptionOf, Carried3D, CarriedList, Drawn, FigureSpot, Look3D, Measure3D, Molecule3D, PictureItem, Plus, Sel, Shape, Ink, Slide, Turn3D, Unsure, WordsFrom, Paper, PaperSize } from "../store/types";
+import type { Arrow, ArrowAtomMap, Atom, AtomStack, Bond, Caption, CaptionBranch, CaptionOf, Carried3D, CarriedList, Drawn, FigureSpot, Look3D, Measure3D, Molecule3D, PictureItem, Plus, Sel, Shape, Ink, Slide, Turn3D, Unsure, WordsFrom, Paper, PaperSize } from "../store/types";
 import { PAPERS } from "../presenting/printFrames";
 import { sameBranch, type Cycle, type CycleBranch } from "../../../../lib/chem/cycle";
 import { restyled } from "../restyle";
@@ -50,8 +50,14 @@ import type { Style3D } from "../../../../lib/chem/style3d";
 import { failureKindOf, WORDS_MOST, type Failure } from "../workflow/failures";
 import { convergedIn, type Converged } from "../workflow/converged";
 import { anyLeftOut, leftOut, noting, readEach } from "./readNotes";
+import { superposedRead, superpositionsRead } from "./superposedRead";
+import { writtenTogether } from "./superposition3d";
 import { tiedAmong } from "./tiedCaptions";
 import { mapNumbersWritten } from "./mapNumbersWritten";
+import { withoutMapsLeft } from "./mapsCopied";
+import { readMap, readStructureMaps } from "../chem/structureMaps";
+import { mapAtoms } from "../chem/atomMap";
+import { mapsOfOwnArrows } from "../chem/mapsOpened";
 import { LABEL_SIDES, type LabelSide } from "../../../../lib/layout/names";
 import { flatKeptRead } from "./flatMemory";
 
@@ -196,7 +202,8 @@ export function clipItems(part: Drawn): ClipItem[] {
     // (a skeleton - its hydrogens not there - written as one: its atoms' valences set, so that no reader adds any)
     // (each with the bonds the frame it shows has, and each ring bound to a metal through all its atoms as a file holds one - lib/chem/molWriter)
     // (in each one's own order, each mapped atom's number in the frame it shows in the mapping column: utils/mapNumbersWritten)
-    const written = ms.map((m) => {
+    // (superposed structures on each other, however large they are shown)
+    const written = writtenTogether(ms).map((m) => {
       const seen = mapNumbersWritten(asSeen(m, m.turn, m.frame, placed), m, m.frame);
       const atoms = isSkeleton(m) ? seen.map((a) => ({ ...a, noImplicitH: true })) : seen;
       return withRingStars(atoms, bondsAt(m, m.frame), m.centres ?? []);
@@ -227,7 +234,9 @@ export function clipItems(part: Drawn): ClipItem[] {
  * too. A reaction's arrows and pluses go with it, where it has them; a
  * reader that knows nothing of them reads the structures.
  */
-export function recordText(part: Drawn): string {
+export function recordText(given: Drawn): string {
+  // (nothing of an atom map that did not go whole with it: utils/mapsCopied)
+  const part = withoutMapsLeft(given);
   return JSON.stringify({
     format: RECORD,
     version: VERSION,
@@ -249,6 +258,7 @@ export function recordText(part: Drawn): string {
     ...(part.shapes?.length ? { shapes: part.shapes } : {}),
     ...(part.inks?.length ? { inks: part.inks } : {}),
     ...(part.cycles?.length ? { cycles: part.cycles } : {}),
+    ...(part.structureMaps?.length ? { structureMaps: part.structureMaps.map(({ map }) => ({ map })) } : {}),
     // (PDFs as they lie, by their SHA-256 - not where they were read; texts' sheets with their words, each as large as it is laid)
     ...(part.pdfs?.length ? { pdfs: part.pdfs.map(({ id: _, reading: _r, ...p }) => p) } : {}),
     ...(part.sheets?.length ? { sheets: part.sheets.map((t) => ({ name: t.name, text: t.text, ...(t.markdown ? { markdown: true } : {}), at: t.at, ...(t.point != null ? { point: t.point } : {}), ...(t.icon ? { icon: true } : {}) })) } : {}),
@@ -260,7 +270,7 @@ export const hasFlow = (part: Pick<Drawn, "flow">) => !!(part.flow?.sets.length 
 
 /** The lists of a part whose entries are things on the page of their own: every one of them, but those said here to be of its atoms, of its workflow or of how it is written. */
 const THINGS = { arrows: 0, pluses: 0, captions: 0, molecules3d: 0, pictures: 0, pdfs: 0, sheets: 0, slides: 0, shapes: 0, inks: 0, cycles: 0 } satisfies Record<
-  Exclude<keyof Drawn, "atoms" | "bonds" | "relations" | "ringFills" | "aromaticRings" | "flow" | "bondPt" | "labelPt" | "leftOut" | "held" | "mapNumbers" | "pdfNames">,
+  Exclude<keyof Drawn, "atoms" | "bonds" | "relations" | "ringFills" | "aromaticRings" | "flow" | "bondPt" | "labelPt" | "leftOut" | "held" | "mapNumbers" | "structureMaps" | "mapsLeft" | "pdfNames">,
   0
 >;
 
@@ -298,8 +308,11 @@ function arrowLookOf(look: unknown): ArrowLook | null {
 
 /** An arrow as it reads: its kind, heads, longer line, dashes, weight, corners, colour and what it sets for itself kept only where each is one Meno knows. */
 function withArrowForm(a: Arrow): Arrow {
-  const { kind, heads, full, longer, dash, weight, corners, color, look, ...rest } = a;
+  const { kind, heads, full, longer, dash, weight, corners, color, look, atomMap, ...rest } = a;
   const own = arrowLookOf(look);
+  // (its atom map read whole as one between structures is, or left out and said: chem/structureMaps)
+  const map = atomMap == null ? null : readMap(atomMap);
+  if (atomMap != null && !map) leftOut("arrowMap");
   const turns = Array.isArray(corners) ? corners.filter((c) => c && isNum(c.along) && isNum(c.across)).slice(0, CORNERS_MOST).map((c) => ({ along: c.along, across: c.across })) : [];
   return {
     ...rest,
@@ -312,6 +325,7 @@ function withArrowForm(a: Arrow): Arrow {
     ...(turns.length ? { corners: turns } : {}),
     ...(isColour(color) ? { color } : {}),
     ...(own ? { look: own } : {}),
+    ...(map ? { atomMap: map } : {}),
   };
 }
 
@@ -341,11 +355,13 @@ function readRecordNoting(text: string): Drawn | null {
   if ("problem" in current) return null;
   // (and what an earlier form left unsaid of its centres' arrangements settled: utils/arrangementsSettled)
   const data = arrangementsSettled(current.data, readDrawn);
-  const r = data as { pdfs?: unknown; sheets?: unknown; bondPt?: unknown; labelPt?: unknown };
+  const r = data as { pdfs?: unknown; sheets?: unknown; bondPt?: unknown; labelPt?: unknown; structureMaps?: unknown };
   // (the bond's printed length in the style it was copied in, where it says: a record without one pastes as it is)
   const bondPt = isNum(r.bondPt) && r.bondPt > 0 ? r.bondPt : undefined;
-  const drawn = readDrawn(data, bondPt ? pointFor(bondPt) : POINT);
-  if (!drawn) return null;
+  const given = readDrawn(data, bondPt ? pointFor(bondPt) : POINT);
+  if (!given) return null;
+  // (one of an earlier form: an arrow's atom map of another arrow's structures, as a paste left it, set right - chem/mapsOpened)
+  const drawn = data.mapsOfEarlierForm === true ? mapsOfOwnArrows(given) : given;
   // (a copy's PDFs and texts' sheets: a workspace's file keeps its own, apart)
   const pdfs = readPdfs(r.pdfs).map((p, i) => ({ ...p, id: i + 1 }));
   const sheets = readEach(r.sheets, (v) => {
@@ -355,7 +371,19 @@ function readRecordNoting(text: string): Drawn | null {
       : null;
   }, "text").map((t, i) => ({ id: i + 1, ...t }));
   const labelPt = isNum(r.labelPt) && r.labelPt > 0 ? r.labelPt : undefined;
-  return { ...drawn, ...(bondPt ? { bondPt } : {}), ...(labelPt ? { labelPt } : {}), ...(pdfs.length ? { pdfs } : {}), ...(sheets.length ? { sheets } : {}) };
+  // (its atom maps, an arrow's and those between structures: one of structures the record has not is a map of nothing it holds, left out and said)
+  const held = new Set(drawn.atoms.map((a) => a.id));
+  const whole = (map: ArrowAtomMap) => [...mapAtoms(map)].every((id) => held.has(id));
+  const read = readStructureMaps(r.structureMaps);
+  const between = read.maps.filter((m) => whole(m.map));
+  leftOut("structureMap", read.left + read.maps.length - between.length);
+  const arrows = drawn.arrows?.map((a) => {
+    if (!a.atomMap || whole(a.atomMap)) return a;
+    leftOut("arrowMap");
+    const { atomMap: _map, ...rest } = a;
+    return rest;
+  });
+  return { ...drawn, ...(arrows ? { arrows } : {}), ...(between.length ? { structureMaps: between } : {}), ...(bondPt ? { bondPt } : {}), ...(labelPt ? { labelPt } : {}), ...(pdfs.length ? { pdfs } : {}), ...(sheets.length ? { sheets } : {}) };
 }
 
 /**
@@ -449,7 +477,8 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
       }
     );
   }, "caption");
-  const molecules3d = readEach(r.molecules3d, readCarried3D, "molecule3d");
+  // (and the superpositions among them, each whole or none: utils/superposedRead)
+  const molecules3d = superpositionsRead(r.molecules3d, readEach(r.molecules3d, readCarried3D, "molecule3d"));
   // (the words of a cycle's arrow not there are free)
   const cycles = readEach(r.cycles, readCycle, "cycle");
   for (const [i, c] of captions.entries()) {
@@ -877,6 +906,7 @@ export function readCarried3D(given: unknown): Carried3D | null {
   const stereo = readStereo(m.stereo, n, bonds.length);
   const numbers = readAtomNumbers(m.atomNumbers, n);
   const biopolymer = readBiopolymer(m.biopolymer, n);
+  const superposed = superposedRead(m.superposed, n);
   if (m.biopolymer !== undefined && !biopolymer) leftOut("biopolymer");
   // (what is chosen to be seen of its chains, in each look: one that does not read is as the look has it, and said)
   const chainsDrawn: Partial<Record<Look3D, ChainsDrawn>> = {};
@@ -925,6 +955,7 @@ export function readCarried3D(given: unknown): Carried3D | null {
     ...(typeof m.name === "string" ? { name: m.name } : {}),
     ...(typeof m.title === "string" && m.title ? { title: m.title } : {}),
     ...(stackOf(m.stack) ? { stack: stackOf(m.stack) } : {}),
+    ...(superposed ? { superposed } : {}),
     ...(m.shown === true ? { shown: true as const } : {}),
     ...(turn ? { turn } : {}),
     ...(frame != null ? { frame } : {}),

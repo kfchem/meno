@@ -80,6 +80,7 @@ export function linkToOffice(
     const same =
       s.model === prev.model &&
       s.arrows === prev.arrows &&
+      s.structureMaps === prev.structureMaps &&
       s.pluses === prev.pluses &&
       s.captions === prev.captions &&
       s.shapes === prev.shapes &&

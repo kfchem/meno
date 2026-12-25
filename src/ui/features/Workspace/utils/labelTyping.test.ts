@@ -412,3 +412,18 @@ describe("labelTextOf", () => {
     expect(labelTextOf({ el: "O" })).toBe("O");
   });
 });
+
+describe("a long text typed", () => {
+  it("is asked for as it is typed, and in no other writing: a SMILES of several molecules is no label however it is written", () => {
+    const asked: string[] = [];
+    const reads = (label: string) => (asked.push(label), null);
+    const long = Array(8).fill("CC(=O)Oc1ccccc1C(=O)O").join(".");
+    expect(keptLabel(long, reads)).toBe(long);
+    expect(liveLabel(long, reads)).toBe(long);
+    expect(new Set(asked)).toEqual(new Set([long]));
+    // (a short one is tried in its other writings, as ever)
+    asked.length = 0;
+    keptLabel("npent", reads);
+    expect(asked.length).toBeGreaterThan(3);
+  });
+});

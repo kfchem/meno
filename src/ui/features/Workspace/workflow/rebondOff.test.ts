@@ -20,7 +20,7 @@ vi.mock("../../../../lib/chem/identity", async (actual) => {
 });
 
 import { constitutionKey } from "../../../../lib/chem/identity";
-import { forgetIdentities } from "../chem/identityOff";
+import { forgetIdentities, SHOWN_MS } from "../chem/identityOff";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { addMolecule3d, createWorkspaceDocument, emptyWorkspaceDocument } from "../document";
 import type { Molecule3D } from "../store/types";
@@ -112,8 +112,12 @@ describe("Re-bond run on the page, with workers", () => {
         this.onmessage?.({ data: { id: m.id, ok: true, found: { text, complete: true } } });
       });
     }
-    terminate() {}
+    terminate() {
+      letGo++;
+    }
   }
+  /** How many of them were let go of. */
+  let letGo = 0;
   beforeEach(() => vi.stubGlobal("Worker", StandIn));
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -152,6 +156,7 @@ describe("Re-bond run on the page, with workers", () => {
     expect(held.length).toBe(1);
     expect(worked.here).toBe(0);
     answer();
+    await tick();
     await rebondKeysAsked(metal);
     expect([rebondKeysKnown(metal), worked]).toEqual([true, { all: 1, here: 0 }]);
     // (triphenylphosphine, 34 atoms and no metal: in place, nothing asked)
@@ -235,5 +240,23 @@ describe("Re-bond run on the page, with workers", () => {
     // (run again: its key known now, it runs at once, clean)
     await st().runStep(step);
     expect([ranOf(st, step)?.ok, ranOf(st, step)?.said]).toEqual([true, expect.any(String)]);
+  });
+
+  it("stopped, its key is not worked out to its end: the worker at it is let go of, once nobody has read it for a few seconds", async () => {
+    vi.useFakeTimers();
+    try {
+      const { d, step } = page();
+      const { st } = opened(d, step);
+      const run = st().runStep(step);
+      await vi.advanceTimersByTimeAsync(ASK_WORKING_AFTER_MS + 50);
+      const before = letGo;
+      st().stopStep(step);
+      await run;
+      // (read as the step looked whether it is known: kept at for those that show it, till it is seen that none does)
+      await vi.advanceTimersByTimeAsync(2 * SHOWN_MS);
+      expect(letGo).toBe(before + 1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

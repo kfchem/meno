@@ -56,8 +56,9 @@ export type Watch = { sent(id: number): void; settled(id: number): void; overdue
 
 /**
  * A question as a worker's queue on the host takes it (lib/plugins/queue):
- * its id, its request's name and its line; whether it gives way to one
- * that does not (`yields`: a later round of a search); and what its client
+ * its id, its request's name and its line - or how its line is made, once,
+ * as it is handed over, where what it holds is to be as it is then; whether
+ * it gives way to one that does not (`yields`: a later round of a search); and what its client
  * is told - handed over (`begun`, with the promise of its sending where that
  * can fail in words), its time running from then; taken back from a worker
  * stopped to let another go first (`paused`), its time stopped till it is
@@ -66,7 +67,7 @@ export type Watch = { sent(id: number): void; settled(id: number): void; overdue
 export type Asked = {
   id: number;
   op: string;
-  line: string;
+  line: string | (() => string);
   yields?: boolean;
   begun(sent: unknown): void;
   paused(): void;

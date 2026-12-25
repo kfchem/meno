@@ -34,6 +34,7 @@ import type { Drawn } from "../pageGl/PagePlaced";
 import PagePlaced, { usePlaced } from "../pageGl/PagePlaced";
 import type { PageText } from "../pageGl/texts";
 import { useDrawnLayout } from "./drawnLayoutContext";
+import { useNumbersBeside, useRidingPort } from "./besideDrawing";
 import { useShownFrames } from "./useShownFrames";
 import { useSetSigns } from "./useSetSigns";
 import { hairWritten, PAGE_PX, zoomWritten } from "../utils/pageScale";
@@ -53,7 +54,7 @@ import { cardFrameOf, exitStart } from "../workflow/place";
 import { useReaders } from "../../../../lib/calc/workers";
 import { QUIET_AFTER_MIN, useAppSettings } from "../../../../lib/settings/appSettings";
 import { finished, quietFor } from "../../../../lib/jobs";
-import { CARD_H, CARD_W, checkGives, framesHash, givesAt, HTML_DISTANCE, inputLead, nearWire, onLayer, portDown, PORT_PAGE_PX, PX, setTakes, shuttingCard, stepTakes as portTakes, underCard, byTurn, FrameBudget, pointsFor, roundedWay, WIRE_LANE, WireEasing, wireLanes, wireRoute, wireKey, type WireRouted } from "../workflow/look";
+import { CARD_H, CARD_W, checkGives, framesHash, givesAt, HTML_DISTANCE, goneRound, inputLead, onLayer, portDown, PORT_PAGE_PX, PX, setTakes, shuttingCard, stepTakes as portTakes, underCard, byTurn, FrameBudget, pointsFor, roundedWay, WIRE_LANE, WireEasing, wireLanes, wireRoute, wireKey, type WireRouted } from "../workflow/look";
 import { byOf, doerOf, inputsFor, installedFor, kindsOf, notReadyFor, optionsNeed, setName, stepOptions, takesNothingBy } from "../workflow/doers";
 import { diagramKept, diagramNeeds, diagramOptions, diagramValues } from "../workflow/diagramOptions";
 import { lookFor, useInstalled } from "../../../../lib/plugins/installed";
@@ -65,7 +66,7 @@ import PageLayer from "../pageGl/PageLayer";
 import { FRAME_CURSOR, FRAME_PX, lookShaped, tabStart } from "../pageGl/frameParts";
 import { holdCursor, type CursorName } from "../../../theme/cursors";
 import { cardFace, edgeColour, ofShares, shares, TONE, type CardFaceOf } from "../pageGl/cardFace";
-import { dropOn, giveKey, portCount, portOfKey, portParts, sourcesSaid, type PortAt } from "../pageGl/ports";
+import { dropOn, giveKey, portCount, portOfKey, portParts, SELECTION_PORT, sourcesSaid, type PortAt } from "../pageGl/ports";
 import { PAGE_GL_ORDER } from "../pageGl/PageShapes";
 import { devicePx, thinLine } from "../pageGl/units";
 import { stepToward, useEasedValues, useFaded } from "../pageGl/faded";
@@ -601,6 +602,7 @@ export default function Workflow2D() {
   const wireRefused = useEditor((s) => s.wireRefused);
   const sel = useEditor((s) => s.sel);
   const sel3d = useEditor((s) => s.sel3d);
+  const selPictures = useEditor((s) => s.selPictures);
   const turns3d = useEditor((s) => s.turns3d);
   const frames3d = useEditor((s) => s.frames3d);
   const jobsSeen = useEditor((s) => s.jobsSeen);
@@ -631,6 +633,8 @@ export default function Workflow2D() {
   const shownOf = (b: WorkflowSet): Frame => shownSets.get(b.id) ?? b;
   // (each structure a step numbered - Enumerate's - its number under it, how it was made on pointing at it)
   const numbered = useMemo(() => numberedOn({ model }, sets), [model, sets]);
+  // (each with its structure as that comes into view or leaves the page: ./besideDrawing)
+  const numbersShown = useNumbersBeside(numbered);
   // (the positions an Enumerate step by substituents has chosen, numbered, while it is selected, open, or being chosen for)
   const positions = useMemo(
     () => positionMarks(model, steps, new Set([...selFlow.steps, ...(openStep != null ? [openStep] : []), ...(choosingAtoms ? [choosingAtoms.step] : [])])),
@@ -1419,10 +1423,10 @@ export default function Workflow2D() {
     marks.shapes.push(b.shape);
     marks.texts.push(b.text);
   }
-  for (const n of numbered) {
+  for (const { item: n, strength, left } of numbersShown) {
     const tip = [recordHow(n.record), recordWhy(n.record)].filter(Boolean).join(" \u00b7 ");
-    const r = recordLabel(`record:${n.key}`, n.x, n.y - NOMINAL_BOND_LENGTH / 2, `#${recordNumber(n.record)}`, !!tip);
-    marks.texts.push(r.text);
+    const r = recordLabel(`record:${n.key}`, n.x, n.y - NOMINAL_BOND_LENGTH / 2, `#${recordNumber(n.record)}`, !!tip && !left);
+    marks.texts.push(strength < 1 ? { ...r.text, opacity: strength } : r.text);
     if (r.region) marks.regions.push(r.region);
     if (recordPointed === r.text.key && r.region) {
       const q = "rect" in r.region ? r.region.rect : null;
@@ -1636,7 +1640,10 @@ export default function Workflow2D() {
   }
   // (an exit's port by the set it made: the set wires are drawn out of)
   const exitSet = (of: { step: number; exit: string }) => exitSets.get(`${of.step}:${of.exit}`);
-  if (asSet && !wireDrag) portList.push({ key: "port:selection", x: asSet.x1, y: (asSet.y0 + asSet.y1) / 2, ofPx: (asSet.y1 - asSet.y0) / PX, label: "Set as input" });
+  const selPort = useMemo<PortAt | null>(() => (asSet ? { key: SELECTION_PORT, x: asSet.x1, y: (asSet.y0 + asSet.y1) / 2, ofPx: (asSet.y1 - asSet.y0) / PX, label: "Set as input" } : null), [asSet]);
+  // (its structures on their way into view, or out of it: with them, not on a fade of its own - ./besideDrawing)
+  const portRides = useRidingPort(selPort, !sel3d.size && !selPictures.size);
+  if (selPort && !wireDrag) portList.push(selPort);
   // (each port's tone - lit where a wire being drawn may join it, pointed at, at rest - eased as it changes)
   const toneOf = (p: PortAt): number => {
     const of = portOfKey(p.key);
@@ -1659,7 +1666,13 @@ export default function Workflow2D() {
   // (and beside one several wires come into, how many - the sets they come from, in order, in the page's tip as it is pointed at)
   const portCounts: PageText[] = [];
   let portTip: PageTipAt | null = null;
+  if (portRides && !wireDrag) {
+    const parts = portParts(portRides.port, portTones.get(SELECTION_PORT) ?? 0, portRides.strength);
+    portRings.push(parts.ring);
+    if (parts.region && !portRides.left) portRegions.push(parts.region);
+  }
   for (const { item, opacity, leaving } of portsShown) {
+    if (portRides && item.key === SELECTION_PORT) continue;
     const tone = portTones.get(item.key) ?? 0;
     const parts = portParts(item, tone, opacity);
     portRings.push(parts.ring);
@@ -1709,11 +1722,12 @@ export default function Workflow2D() {
 
   // the wires: each drawn, and each step's to the set it made - each going round what it leaves and comes into, where it comes back (a step's card as it stands shut: where wires join it, look `wireCurve`)
   const cardFrame = (s: WorkflowStep): Frame => cardFrameOf(s);
-  const around = [...onPage.map(shownOf), ...steps.map(cardFrame)];
+  // (each set where the document has it, not where it is drawn on its way there: look `goneRound`)
+  const around: Frame[] = [...onPage, ...steps.map(cardFrame)];
 
-  // (each wire with the sets and cards near it, which it may go round, and those as one number: worked out again only where it or they moved - look `nearWire`, `wireKey`)
-  const endsNear = (p: Pt, q: Pt, e: Ends): Ends => {
-    const near = nearWire(p, q, e, around);
+  // (each wire with the sets and cards near it, which it may go round, but the set `own` it leaves or comes into, and those as one number: worked out again only where it or they moved - look `goneRound`, `wireKey`)
+  const endsNear = (p: Pt, q: Pt, e: Ends, own?: WorkflowSet): Ends => {
+    const near = goneRound(p, q, e, around, own);
     return { ...e, around: near, aroundKey: framesHash(near) };
   };
   // (into a card that names its inputs: in level under the name - look `inputLead`)
@@ -1754,7 +1768,7 @@ export default function Workflow2D() {
           key: `w${w.id}`,
           p,
           q: stepTakes(s, w.to.port),
-          ends: endsNear(p, stepTakes(s, w.to.port), { ...(by ? { from: cardFrame(by) } : from ? { from: shownOf(from) } : {}), to: cardFrame(s), ...leadInto(s, w.to.port) }),
+          ends: endsNear(p, stepTakes(s, w.to.port), { ...(by ? { from: cardFrame(by) } : from ? { from: shownOf(from) } : {}), to: cardFrame(s), ...leadInto(s, w.to.port) }, by ? undefined : from),
           ...wireLook({ running: !!s.running, lit: hoveredWire === w.id || !!selFlow.wires?.has(w.id), failed }, { wire: WIRE, lit: COLORS.highlight, failed: ATTENTION }),
           onHover: (on: boolean) => (on ? hover({ hoveredWire: w.id }) : unhover("hoveredWire", w.id)),
           onPress: (ev: PointerEvent) => pressWire(w.id, ev),
@@ -1764,7 +1778,7 @@ export default function Workflow2D() {
     ...onPage.flatMap((b) => {
       const s = b.made ? stepById.get(b.made.step) : undefined;
       const p = exitGives(b);
-      return s && p ? [{ key: `m${b.id}`, p, q: setTakes(shownOf(b)), ends: endsNear(p, setTakes(shownOf(b)), { from: cardFrame(s), to: shownOf(b) }), moving: false, color: WIRE, onHover: undefined, onPress: undefined }] : [];
+      return s && p ? [{ key: `m${b.id}`, p, q: setTakes(shownOf(b)), ends: endsNear(p, setTakes(shownOf(b)), { from: cardFrame(s), to: shownOf(b) }, b), moving: false, color: WIRE, onHover: undefined, onPress: undefined }] : [];
     }),
   ];
   const shownWires = usePresence(wireParts, (w) => w.key);

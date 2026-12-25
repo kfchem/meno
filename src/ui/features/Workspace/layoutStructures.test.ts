@@ -307,14 +307,30 @@ describe("a drawing laid out a structure at a time", () => {
     expect((l.fills ?? []).length).toBeGreaterThan(0);
   });
 
-  it("lays out whole a drawing with a bracket, which may take in several structures", () => {
+  it("lays out together the structures with a bracket, which may take in several, and any other apart from them", () => {
     const m = row([cholesterol, cholesterol], 3);
     const { atoms, bonds } = laidOut(m);
     const n = cholesterol.atoms.length;
     // (one group over an atom of each)
     const sgroup = { id: 1, type: "COM", componentNumber: 1 } as const;
     const marked = atoms.map((a, i) => (i === 2 || i === n + 2 ? { ...a, sgroups: [sgroup] } : a));
-    expect(layoutByStructure(marked, bonds, opts, ZOOM, structureLayouts())).toEqual(layoutMolecule(marked, bonds, opts, ZOOM));
+    const { parts, ...whole } = layoutByStructure(marked, bonds, opts, ZOOM, structureLayouts());
+    expect(whole).toEqual(layoutMolecule(marked, bonds, opts, ZOOM));
+    expect(parts!.map((p) => [p.atom, p.lines])).toEqual([[0, whole.lines.length]]);
+    // (a third beside them, with none: a part of its own, so that it comes and goes at its own strength)
+    const three = laidOut(row([cholesterol, cholesterol, cholesterol], 12));
+    const some = three.atoms.map((x, i) => (i === 2 || i === n + 2 ? { ...x, sgroups: [sgroup] } : x));
+    expect(layoutByStructure(some, three.bonds, opts, ZOOM, structureLayouts()).parts!.map((p) => p.atom)).toEqual([0, 2 * n]);
+  });
+
+  it("lays out a structure set apart by itself, whatever is near it: a part of its own to come and go by its strength, those set apart alike together", () => {
+    const { atoms, bonds } = laidOut(nameBesideAnother);
+    const firsts = (as: LAtom[]) => layoutByStructure(as, bonds, opts, ZOOM, structureLayouts()).parts!.map((p) => p.atom);
+    const set = (...ns: (number | undefined)[]) => atoms.map((x, i) => ({ ...x, apart: ns[i < 2 ? 0 : 1] }));
+    expect(firsts(atoms)).toEqual([0]);
+    expect(firsts(set(undefined, 5))).toEqual([0, 2]);
+    expect(firsts(set(5, 9))).toEqual([0, 2]);
+    expect(firsts(set(5, 5))).toEqual([0]);
   });
 
   it("lays out one structure of a thousand moved in a small share of the work the thousand take", () => {
