@@ -1,4 +1,6 @@
 /** What is said of a molecule in 3D as it is drawn is said of that drawing: gone with it as it is undone, there again with it as it is redone. */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
@@ -43,4 +45,16 @@ it("what is said is every sentence there is, in one line, and nothing where ther
   expect(formulaSaid(m, { ordersUnknown: true, unsaid: [OXYGEN], doubtful: [0] })).toBe(
     `Bond orders unknown: the formula is drawn with every bond single. Bond orders not certain at one atom: O1. It is selected in the formula. ${OXYGEN}`,
   );
+});
+
+it("the page says it so: what a formula drawn from 3D says is tied to the atoms drawn, and never put up by itself", () => {
+  // (the page's own handler, which no test here can press: its lines, read from the source)
+  const page = readFileSync(join(process.cwd(), "src/ui/features/Workspace/Workspace.tsx"), "utf8");
+  const drawn = page.slice(page.indexOf("const say = formulaSaid("));
+  const handler = drawn.slice(0, drawn.indexOf("[store, sayAbout]"));
+  expect(handler.length).toBeLessThan(1500);
+  expect(handler).toContain("const say = formulaSaid(mol, { ordersUnknown, unsaid, doubtful });");
+  expect(handler).toContain("if (say) sayAbout(say, (drawnFrom ?? []).filter((a): a is number => a != null));");
+  expect(handler).not.toMatch(/setChemError\(\s*say/);
+  expect(page).toContain("sayAbout, about: chemAbout } = useTiedSaying(");
 });

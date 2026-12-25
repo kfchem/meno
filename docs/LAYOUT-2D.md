@@ -3800,7 +3800,10 @@ drawn anew.
   or a double bond reads otherwise than in the drawing it came from.
 - **When it is not folded.** A drawing within a fifth of the shape is left
   as it is. One within 1.4 times is taken as having it where nothing comes
-  nearer by a fifth. Farther off, and with neither a fold a fifth nearer nor
+  nearer by a fifth. So is one that lies the way asked already, more than a
+  fifth wider than high or higher than wide, though less so than asked or
+  more: gramicidin S and tetracene, asked wide, stay as they are. Farther
+  off, and with neither a fold a fifth nearer nor
   a turn two fifths nearer (benzene asked wide), there is none: the
   structure stays as it was drawn on the page and Meno says "This structure
   does not fold to that shape."

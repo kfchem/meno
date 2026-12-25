@@ -20,6 +20,8 @@
  * - Any other whole molecule - MeOH, THF or K2CO3 on a carbon: none.
  * - An atom written so (`atomWritten`) with fewer bonds than it takes - CHOH
  *   or CO at an end: none yet, words until the other is drawn (`bondsWanted`).
+ * - A piece of a chain - OCH2O, C(O)O -: between two atoms, one bond to each
+ *   of its ends (`readBetween`); on one bond, words as those are.
  *
  * An atom keeps the H its label writes. Bonds past those it takes - OMe or
  * CHO between two - are not made to fit by dropping an H or opening a double
@@ -32,7 +34,10 @@
  */
 import { abbreviationOf, abbreviationStructure, bondedAbbreviationOf, bondedAbbreviationStructure, smilesGroup } from "./abbreviations";
 import { ligandStructure, namedLigand, type GroupStructure } from "./ligands";
+import { linkerOf, type Linker } from "./labelBetween";
 import type { AbbreviationStructure } from "./molecule";
+import { BAND } from "../layout/names";
+import * as ownMath from "../ownMath";
 import { metal, notMetal, takesPairGroup13 } from "./perception/elements";
 import { FORMULA_VALENCE, implicitHydrogens, LABEL_VALENCES, valenceOrder, type ValenceBond } from "./perception/hydrogens";
 import { reagentOf } from "./reagents";
@@ -41,7 +46,7 @@ import { reagentOf } from "./reagents";
 export type BondOut = Partial<ValenceBond> & { to?: { el: string; abbrev?: Pick<AbbreviationStructure, "atoms" | "attach"> } };
 
 /** A label: its letters, or its atom with the charge set at it - the + of NMe3 on a chain, which is its first atom's. */
-export type Labelled = string | { el: string; charge?: number };
+export type Labelled = string | { el: string; charge?: number; labelSide?: string };
 const lettersOf = (label: Labelled) => (typeof label === "string" ? label : label.el).trim();
 const chargeOf = (label: Labelled) => (typeof label === "string" ? 0 : (label.charge ?? 0));
 
@@ -73,7 +78,9 @@ export const writesGroup = (label: string): boolean => (ionsWritten(label.trim()
 export function bondsWanted(label: Labelled, bonds: readonly BondOut[]): { takes: number; has: number } | null {
   if (bonds.some(toMetal) || readOnBonds(label, bonds)) return null;
   const [text, charge, has] = [lettersOf(label), chargeOf(label), ordersOf(bonds)];
-  const takes = (charge ? groupWith(text, charge) : null)?.takes ?? atomWritten(text, charge)?.takes;
+  // (an acid's group is the more likely its anion, at an end - CO2, OSO2O -: `chargeWanted`)
+  const linker = charge ? null : linkerOf(text);
+  const takes = (charge ? groupWith(text, charge) : null)?.takes ?? atomWritten(text, charge)?.takes ?? (linker && !linker.acid ? 2 : null);
   return takes != null && has < takes ? { takes, has } : null;
 }
 
@@ -84,6 +91,9 @@ export function bondsWanted(label: Labelled, bonds: readonly BondOut[]): { takes
 export function chargeWanted(label: Labelled, bonds: readonly BondOut[]): 1 | -1 | null {
   if (!bonds.length || chargeOf(label) || readOnBonds(label, bonds)) return null;
   const el = lettersOf(label);
+  // (a piece of a chain wants its other bond, not a charge: OCH2O)
+  const linker = linkerOf(el);
+  if (linker && (!linker.acid || bonds.length > 1)) return null;
   for (const charge of [1, -1] as const) {
     const s = readOnBonds({ el, charge }, bonds)?.s;
     const at = s?.atoms[s.attach[0]];
@@ -124,6 +134,30 @@ export function readOnBonds(label: Labelled, bonds: readonly BondOut[]): OnBonds
   if (!written || ordersOf(bonds) < written.takes) return null;
   return kept(smilesGroup(written.smiles), written.takes, bonds);
 }
+
+/** The piece of a chain a label writes, where it is between two atoms, by a single bond to each - none to a metal, and no pair lent. */
+function between(label: Labelled, bonds: readonly BondOut[]): Linker | null {
+  if (bonds.length !== 2 || chargeOf(label) || bonds.some((b) => (b.order ?? 1) !== 1 || drawnLent(b) || toMetal(b) || toMetalSign(b))) return null;
+  return readOnBonds(label, bonds) ? null : linkerOf(lettersOf(label));
+}
+
+/**
+ * A piece of a chain between the two atoms its label is bonded to (./labelBetween), a bond to each of its ends: the end written first is on
+ * the bond at the label's left, the last on the one at its right. One that is the same from both ends is on them either way round; any
+ * other only with one bond on each side, the label not set to run the other way: else null, words (`endsUntold`).
+ */
+export function readBetween(label: Labelled, ways: readonly (BondOut & { x: number; y: number })[]): OnBonds | null {
+  const linker = between(label, ways);
+  if (!linker) return null;
+  const [p, q] = ways.map((w) => w.x / (ownMath.hypot(w.x, w.y) || 1));
+  const told = typeof label === "string" || label.labelSide !== "left" ? (p < -BAND && q > BAND ? 1 : q < -BAND && p > BAND ? -1 : 0) : 0;
+  if (!told && !linker.same) return null;
+  const back = told ? told < 0 : p > q;
+  return { s: back ? { ...linker.s, attach: [...linker.s.attach].reverse(), chain: [...linker.s.chain].reverse() } : linker.s, takes: 2 };
+}
+
+/** Whether a label is a piece of a chain between two atoms that does not say which of its ends is on which bond: C(O)O with both on one side. */
+export const endsUntold = (label: Labelled, ways: readonly (BondOut & { x: number; y: number })[]): boolean => !readBetween(label, ways) && !!between(label, ways);
 
 /** Names of a molecule that are its group's too, where it is bonded: 9-BBN, its B on a carbon in the place of its H. */
 const GROUP_TOO: Record<string, string> = { "9-BBN": "*B1C2CCCC1CCC2" };

@@ -338,6 +338,7 @@ place (*Copy as SMILES*, the formula, *Expand abbreviation*, 3D):
 |---|---|---|
 | A group: OMe, CO2H, CHO, NBoc | the group, an H where its bond would be | the group, its H's as they are written |
 | An atom with what it carries: CHOH, CHOMe, CHNH2, CHF, C(OH)Me, CMe2, CF2, SiMe2, NOH, CO, SO, SO2 | words, its two bonds not drawn: CHOH is no formaldehyde, which is HCHO | the atom and what hangs on it, between two bonds or on a double one |
+| A piece of a chain, both ends open: OCH2O, OCH2CH2O, CH2OCH2, C(O)O, CO2, CONH, SO2NH, O(CH2)3O | a formula, or words | between two atoms, by a single bond to each: its first atom on the bond at the label's left, its last on the one at its right. One not the same from both ends, with no bond on one of its sides, is words; so is any on one bond, and OCO, which can be read two ways |
 | A P or an As with an O or an S after it: PO2H, POOH, PO2Me, POPh, POCl, PONH2, PS2H, AsO2H | a formula, or words | its =O or =S, and an OH, an SH or the group on it: P(=O)OH, P(=O)OMe, P(=O)Ph, P(=O)Cl |
 | A salt of a group's acid: CO2Na, COONa, SO3K, PO3Na2, CO2Ag, OAg | a metal's formula (CO2Na, PO3Na2), or words | the group's anion, its metals beside it as ions |
 | A phosphonium's or an arsonium's halide: PPh3Br, CH2PPh3Cl, PBu3I | words | the P+ or As+ with its three groups, the halide beside it as its ion; PCl4, PPh2Cl2 and PPh3F keep five bonds |

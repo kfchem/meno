@@ -3403,7 +3403,9 @@ All hover-based, as above.
   a bond or a charge is changed under it:
   - "MeOH is a compound, not a group" - MeOH, THF or K2CO3 on a carbon;
   - "CHOH takes two bonds, and this atom has one: it is kept as words
-    until the other is drawn" - also CO, and NMe2 with a +;
+    until the other is drawn" - also CO, OCH2O, and NMe2 with a +;
+  - "C(O)O does not say which of its ends is on which bond" - both its
+    bonds on one side, or upright;
   - "NMe3 takes this bond only as NMe3+: it is kept as words until its +
     is set" - PPh3 and SMe2 too, and BF3 with its -;
   - "PPh3+ does not fit its bonds" - a charge set where it leaves no
@@ -3419,6 +3421,14 @@ All hover-based, as above.
   write NHMe" - the second only where the label with its H reads there as
   the same group: NHiPr for NiPr, none for POMe, as PHOMe is read as
   HP(=O)Me. The mark stops no file, no calculation and no conversation.
+  A piece of a chain - OCH2O, OCH2CH2O, CH2OCH2, C(O)O, CONH - between two
+  atoms is bonded to each by one of its ends (`lib/chem/labelBetween.ts`):
+  on two neighbours of a benzene OCH2O is the methylenedioxy. The end
+  written first is on the bond at the label's left. *Expand abbreviation*
+  draws it on an arc from the one atom to the other. Moved, turned or
+  cleaned up it stays the compound it was: with its two neighbours on
+  each other's side, C(O)O is written OC(O), and laid upright it holds
+  its group (`chem/labelOutward` `linkersKept`).
   A label with too many bonds - OMe, CHO or NHBoc in a chain - keeps its
   H and is marked as an atom with too many is. NH3, OH2, PH3 or BH3 typed
   on an atom that has bonds keeps its letters: on a metal, or on boron
@@ -3686,6 +3696,8 @@ All hover-based, as above.
       chair; only the groups on them are laid out again, round them, as
       *Clean up this part* lays a part: cholesterol's side chain, bent by
       hand, stays bent, and its hydroxyl and methyls stand as they should).
+      Groups on a ring drawn in space, such as a chair or camphor's cage,
+      stay as they are drawn.
       So a skeleton laid as the chemist wants it is kept when one group on
       it is changed. Beside a ring a chain is skeleton where it has as many
       atoms as the largest ring or more; a shorter one, an anisole's
@@ -3754,7 +3766,8 @@ All hover-based, as above.
       keep the shape asked for." The
       structure stays about its own middle and eases into place, one undo
       step; what is tied to its atoms goes with them. A drawing that has the
-      shape already is drawn as *As it comes* draws it; a structure that
+      shape already, or lies that way and comes no nearer (tetracene
+      *Wide*), is drawn as *As it comes* draws it; any other that
       comes no nearer (benzene *Wide*) is left as it is on the page, and
       Meno says "This structure does not fold to that shape." The next plain
       Clean-up gives the usual drawing again: no shape is kept. A

@@ -1,4 +1,6 @@
 import { isElementSymbol } from "../../../../lib/roles/molblock";
+import { labelRead, standingBeside } from "../../../../lib/chem/abbreviationPlace";
+import { linkerOf } from "../../../../lib/chem/labelBetween";
 import { orderSaid } from "../../../../lib/chem/perception/graph";
 import { readStereo } from "../../../../lib/layout/drawn";
 import { drawingOf } from "../chem/drawing";
@@ -94,7 +96,7 @@ const structureIn = (signature: string) => (signature.startsWith(SAID_WHOLE) ? s
 /** Whether the structure of `ids` says what `signature` says of it: by as much as was said when it was written. */
 export function signedAs(signature: string, model: Model, ids: Iterable<number>): boolean {
   const of = [...ids];
-  return (signature.startsWith(SAID_WHOLE) ? signatureOf(model, of) : structureText(model, of)) === signature;
+  return (signature.startsWith(SAID_WHOLE) ? signatureOf(model, of) : structureText(model, of, false)) === signature;
 }
 
 /** The one signature `signatures` are, those written before Meno said more by what they say: the one that says most. None where any two differ, or one is none. */
@@ -188,14 +190,16 @@ const moreKept = new WeakMap<Model, Map<string, string[]>>();
  * the drawing's index (`pageIndex`): the structure's own atoms and bonds
  * alone, however many others the page holds. A step's key begins with it
  * (workflow/entries `drawnKey`), so its text stays what it is: what else
- * a signature says goes in `moreSaid`.
+ * a signature says goes in `moreSaid`. A label that is a piece of a chain is
+ * written as it runs from its one neighbour to the other (`linkerSaid`), but
+ * as it stands (`linkersRead` false) in a signature written before Meno read one.
  */
-export function structureText(model: Model, ids: Iterable<number>): string {
+export function structureText(model: Model, ids: Iterable<number>, linkersRead = true): string {
   const { byId, bondsOf } = pageIndex(model);
   const of = signedAtoms(model, ids);
   const atoms = [...of]
     .flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []))
-    .map((a) => `${a.id}:${atomSaid(a)}`)
+    .map((a) => `${a.id}:${atomSaid((linkersRead && linkerSaid(model, a)) || a)}`)
     .sort();
   // (a plain hydrogen drawn on one of its atoms and on nothing else - as Clean-up draws one on a centre to wedge it: the
   //  structure's, as identity folds it in, so drawn or not it is the same structure and its wedge is read with the centre)
@@ -230,6 +234,28 @@ export function structureText(model: Model, ids: Iterable<number>): string {
     })
     .sort();
   return [...atoms, "|", ...bonds, ...(read.said.length ? ["|", ...read.said] : [])].join(",");
+}
+
+/**
+ * An atom whose label is a piece of a chain between two atoms and not the same from both its ends (lib/chem/labelBetween), with its label as it
+ * runs from the neighbour of the lower id: C(O)O turned round is written OC(O) (chem/labelOutward `linkersKept`), and is the ester it was. Null
+ * for any other.
+ */
+function linkerSaid(model: Model, a: Atom): Atom | null {
+  const l = linkerOf(a.el);
+  if (!l || l.same) return null;
+  const ways = standingBeside(model)(a.id);
+  const s = ways.length === 2 ? (a.abbrev ?? labelRead(a, ways)) : null;
+  if (s?.attach.length !== 2) return null;
+  // (a group held has its atoms as the label had them when it was put under it, which may be written from its other end since)
+  const as = [a.el, l.back].find((text) => {
+    const w = linkerOf(text)!.s;
+    return w.atoms.length === s.atoms.length && w.atoms.every((x, i) => x.el === s.atoms[i].el) && w.bonds.every((b, i) => b.a1 === s.bonds[i]?.a1 && b.a2 === s.bonds[i]?.a2 && b.order === s.bonds[i]?.order);
+  });
+  if (!as) return null;
+  const from = s.attach[ways[0].id < ways[1].id ? 0 : 1];
+  const el = from === linkerOf(as)!.s.attach[0] ? as : linkerOf(as)!.back;
+  return el === a.el ? a : { ...a, el };
 }
 
 /** What a signature (`signatureOf`) says of its drawing's atoms, by id: what each is, as `atomSaid` writes it, and the bonds between two of them. Null where it is none. */

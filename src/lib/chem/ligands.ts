@@ -66,6 +66,8 @@ export type GroupStructure = {
   lends?: boolean[];
   /** Its axes of chirality, with the configuration it has (BINAP's, a descriptor before it said). */
   axes?: Axial[];
+  /** A piece of a chain between two atoms (./labelBetween), OCH2O: its atoms from the one end to the other. */
+  chain?: number[];
 };
 
 export type Ligand = {

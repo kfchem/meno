@@ -201,14 +201,14 @@ describe("letters that read as nothing, typed over an atom", () => {
   beforeEach(() => useNotices.setState({ notices: [] }));
   const said = () => useNotices.getState().notices.find((n) => n.id === "label-read-as-nothing")?.text;
 
-  it("are kept as typed, and Meno says the atom is no longer what it was: CH2CH2 over a carbon, over an N", () => {
+  it("are kept as typed, and Meno says the atom is no longer what it was: CH2C over a carbon, over an N", () => {
     const t = typing("CCCCC");
-    expect(t.type(2, "CH2CH2").el).toBe("CH2CH2");
-    expect(said()).toBe("CH2CH2 is not an element or a group Meno reads, so it is kept as words, and this atom is no longer a carbon. Undo brings the carbon back.");
+    expect(t.type(2, "CH2C").el).toBe("CH2C");
+    expect(said()).toBe("CH2C is not an element or a group Meno reads, so it is kept as words, and this atom is no longer a carbon. Undo brings the carbon back.");
     useNotices.setState({ notices: [] });
     const n = typing("CCNCC");
-    expect(n.type(2, "CH2CH2").el).toBe("CH2CH2");
-    expect(said()).toBe("CH2CH2 is not an element or a group Meno reads, so it is kept as words, and this atom is no longer N. Undo brings the N back.");
+    expect(n.type(2, "CH2C").el).toBe("CH2C");
+    expect(said()).toBe("CH2C is not an element or a group Meno reads, so it is kept as words, and this atom is no longer N. Undo brings the N back.");
   }, measured(3000));
 
   it("are drawn in the order typed at either end of a chain - never turned round as a group at a left end is", () => {
@@ -242,9 +242,9 @@ describe("letters that read as nothing, typed over an atom", () => {
       expect(said(), typed).toBeUndefined();
     }
     const t = typing("CCCCC");
-    t.type(2, "CH2CH2");
+    t.type(2, "CH2C");
     useNotices.setState({ notices: [] });
-    expect(t.type(2, "CH2CH2CH2").el).toBe("CH2CH2CH2");
+    expect(t.type(2, "CH2CC").el).toBe("CH2CC");
     expect(said()).toBeUndefined();
   }, measured(3000));
 });

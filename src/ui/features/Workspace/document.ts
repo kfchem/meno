@@ -45,7 +45,7 @@ import { alkenesKept, etaHeld, valencesKept } from "./chem/eta";
 import { wedgesHeld } from "./chem/drawing";
 import { bondWordsHeld } from "./chem/bondWord";
 import { heldBesideKept, heldMoved, heldSaying, heldWaysKept, inLineSettled, openWhereInLine, saySame } from "./chem/heldGroup";
-import { labelsOutward } from "./chem/labelOutward";
+import { labelsOutward, linkersKept } from "./chem/labelOutward";
 import { pickedSidesTurned } from "./chem/pickedSides";
 import { crossingsHeld, gapsLaid, movingNow, orderedCrossing, withMarks, type LaidGaps } from "./chem/crossings";
 import { labelSidesKept } from "./utils/labelSide";
@@ -585,7 +585,9 @@ export function moveAtom(
   const to = new Map(withDoubleHydrogens(doc.model, [{ id, x, y }]).map((m) => [m.id, m]));
   const next = doc.model.atoms.map((a) => (to.has(a.id) ? { ...a, x: to.get(a.id)!.x, y: to.get(a.id)!.y } : a));
   // (a group drawn on a cage where its place says nothing, led to one that does: projections/shownByPlace)
-  return heldAsMoved(doc, { ...doc, model: centresMovedShown({ atoms: next, bonds: doc.model.bonds }, new Set([id])) });
+  // (and a piece of a chain, C(O)O, between the atoms it was between: chem/labelOutward)
+  const placed = linkersKept(doc.model, { atoms: next, bonds: doc.model.bonds });
+  return heldAsMoved(doc, { ...doc, model: centresMovedShown({ atoms: placed, bonds: doc.model.bonds }, new Set([id])) });
 }
 
 /**
@@ -660,7 +662,8 @@ export function placeAtoms(
     if (out !== b) changed = true;
     return out;
   });
-  return changed ? { ...doc, model: { atoms, bonds } } : doc;
+  // (a piece of a chain, C(O)O, between the atoms it was between: chem/labelOutward)
+  return changed ? { ...doc, model: { atoms: linkersKept(doc.model, { atoms, bonds }), bonds } } : doc;
 }
 
 /**

@@ -6,7 +6,8 @@ import { abbreviationStructure } from "./abbreviations";
 import { contractGraph, contractionTrials, hiddenIn, type Contraction } from "./contract";
 import type { GroupStructure, StructureBond } from "./ligands";
 import { kekuleOrders } from "./kekulize";
-import { bondsWantedAlone, readOnBonds, type BondOut, type Labelled, type OnBonds } from "./labelOnBonds";
+import { bondsWantedAlone, readBetween, readOnBonds, type BondOut, type Labelled, type OnBonds } from "./labelOnBonds";
+import { placedBetween } from "./labelBetween";
 import { turnedRound } from "./labelTurned";
 import { metal, takesPairGroup13 } from "./perception/elements";
 import { implicitHydrogens, setValenceOrder, valenceOrder, type AbbreviationStructure, type AtomChem } from "./molecule";
@@ -67,7 +68,8 @@ export function unplacedAbbreviation(label: Labelled, neighbour: WayOut | readon
  * is written, or, read outward from a bond on its right - PhHC, BocN,
  * MeO2C - the group written the other way round. Only there: its bonded atom
  * is the symbol at the bond's end (IUPAC GR-2.1.6), and NCO right of its
- * bond is no cyanate. On no bond, what the label stands for alone. Null for
+ * bond is no cyanate. Between two atoms, a piece of a chain by both its ends
+ * (OCH2O). On no bond, what the label stands for alone. Null for
  * a label that says nothing there: a CHOH alone, whose two bonds are gone.
  */
 export function labelRead(label: Labelled, ways: readonly WayOut[]): GroupStructure | null {
@@ -80,7 +82,7 @@ export function labelRead(label: Labelled, ways: readonly WayOut[]): GroupStruct
 export function labelOnBonds(label: Labelled, ways: readonly WayOut[]): OnBonds | null {
   if (!ways.length) return null;
   // (the one test of a label's side, the page's names' and the figure reader's)
-  const read = readOnBonds(label, ways);
+  const read = readOnBonds(label, ways) ?? readBetween(label, ways);
   if (read || !bondsFromRight(ways)) return read;
   // (turned round only into the same group: ./labelTurned)
   for (const el of turnedRound(typeof label === "string" ? label : label.el)) {
@@ -107,6 +109,16 @@ const waysOf = (neighbour: WayOut | readonly WayOut[] | null): readonly WayOut[]
  */
 export function placedStructure(given: GroupStructure, neighbour: WayOut | readonly WayOut[] | null, bondLength: number, goesOn = true): AbbreviationStructure {
   const said = drawnAsSaid(given, waysOf(neighbour));
+  // (a piece of a chain, from the one of its two neighbours to the other: ./labelBetween)
+  const ways = waysOf(neighbour);
+  if (given.chain && ways.length === 2) {
+    const laid = placedBetween({ ...given, chain: given.chain }, ways[0], ways[1], bondLength);
+    return {
+      atoms: said.atoms.map(({ hs: _hs, tetra: _tetra, aromatic: _aromatic, cls: _cls, ...chem }, i) => ({ ...chem, ...laid[i] })),
+      bonds: said.bonds.map((b) => ({ a1: b.a1, a2: b.a2, order: b.order as 1 | 2 | 3 })),
+      attach: said.attach,
+    };
+  }
   const out = Array.isArray(neighbour) && neighbour.length === 0 ? "none" : goesOn ? "on" : "end";
   // (the carbon `inputFor` puts after its atoms, an H, or no one atom)
   const outside = Array.isArray(neighbour) && neighbour.length > 1 ? undefined : out === "none" ? -1 : said.atoms.length;
