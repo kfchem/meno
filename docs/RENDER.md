@@ -226,9 +226,10 @@ the film follows from what it begins and ends with.
 Under *Moving* the card then shows the film as a list, top to bottom as it
 plays (`render/SeveralMotions.tsx`, its rules in `render/filmSteps.ts`):
 
-- **Each molecule**, by its name - its formula, where it has none - to drag
-  by the handle beside it, or to move with the up and down arrows there;
-  the cross takes it out while another is left.
+- **Each molecule**, by its title, as the page says it - its file's name,
+  or with neither its formula - to drag by the handle beside it, or to move
+  with the up and down arrows there; the cross takes it out while another
+  is left.
 - Under it its choices, each one row that opens in place: *Opens with*, on
   the first - a motion that begins with nothing, or in the dark, and ends
   with the molecule whole; *Shows*, a motion that begins and ends with it

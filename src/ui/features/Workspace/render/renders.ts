@@ -419,16 +419,18 @@ function renderName(store: EditorStore, ids: readonly number[], extension: strin
 }
 
 /**
- * What the Render card calls each of the molecules rendered: its name, a file's ending gone - or, with none, its formula; the
- * second of a name numbered, and the third, so that no two are called the same.
+ * What the Render card calls each of the molecules rendered: its title, as the page says it below the molecule - or, with none,
+ * the name of its file, that file's ending gone - or its formula; the second of a name numbered, and the third, so that no two
+ * are called the same.
  */
-export function moleculeNames(ms: readonly Pick<Molecule3D, "name" | "atoms">[]): MoleculeName[] {
+export function moleculeNames(ms: readonly Pick<Molecule3D, "name" | "title" | "atoms">[]): MoleculeName[] {
   const seen = new Map<string, number>();
   return ms.map((m) => {
-    const text = m.name ? withEnding(m.name, "").replace(/\.$/, "") : formulaOf(m.atoms);
+    const name = m.title || (m.name ? withEnding(m.name, "").replace(/\.$/, "") : "");
+    const text = name || formulaOf(m.atoms);
     const n = (seen.get(text) ?? 0) + 1;
     seen.set(text, n);
-    return n > 1 ? { text: `${text} (${n})` } : { text, ...(m.name ? {} : { formula: true as const }) };
+    return n > 1 ? { text: `${text} (${n})` } : { text, ...(name ? {} : { formula: true as const }) };
   });
 }
 
