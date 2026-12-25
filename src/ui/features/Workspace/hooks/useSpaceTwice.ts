@@ -3,6 +3,7 @@ import type { EditorState } from "../store/types";
 import { gestureUnderWay, wordsUnderWay } from "../store/gesture";
 import { viewPanning } from "../components/viewGoal";
 import { heardTwice, pageHasKeys, type Twice } from "../utils/spaceTwice";
+import { entryAimed } from "../utils/entryTyped";
 import { fieldAimOf } from "../utils/fieldAim";
 
 /** What the page is asked of to open the field: the canvas, where a point on the screen is on the page, and whether a menu or a card of its own is open. */
@@ -28,7 +29,9 @@ export function pageFree(s: EditorState): boolean {
  * the middle of the view - of what of the canvas the column leaves seen -
  * what is typed put down there. A group or a ring typed there goes on the
  * atom or bond selected, else on the one under the pointer, else at the
- * pointer's point (utils/fieldAim `fieldAimOf`), read as the field opens. An
+ * pointer's point (utils/fieldAim `fieldAimOf`); a residue or a chain named
+ * there is of the PDB entry selected, else of the one under the pointer
+ * (utils/entryTyped `entryAimed`): both read as the field opens. An
  * ordinary key does no more than forget a first press.
  */
 export function useSpaceTwice(active: boolean, page: SpaceTwicePage): void {
@@ -58,7 +61,8 @@ export function useSpaceTwice(active: boolean, page: SpaceTwicePage): void {
       e.preventDefault();
       const on = pointer && pointer.x >= r.left && pointer.x <= r.right - st.cover && pointer.y >= r.top && pointer.y <= r.bottom ? toWorld(pointer.x, pointer.y) : null;
       const aim = fieldAimOf(st, on);
-      st.setQuickAdd({ at, x, y, within: { width: r.width, height: r.height }, typed: true, ...(aim ? { aim } : {}) });
+      const entry = entryAimed(st, aim);
+      st.setQuickAdd({ at, x, y, within: { width: r.width, height: r.height }, typed: true, ...(aim ? { aim } : {}), ...(entry ? { entry } : {}) });
     };
     const moved = (e: PointerEvent) => void (pointer = { x: e.clientX, y: e.clientY });
     const up = (e: KeyboardEvent) => void (was = heardTwice(was, { kind: "up", key: e.key }).next);

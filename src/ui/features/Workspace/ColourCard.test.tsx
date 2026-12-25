@@ -5,7 +5,7 @@ import { OKABE_ITO_SET } from "../../../lib/chem/palette";
 import ColourCard from "./ColourCard";
 import PenCard from "./PenCard";
 import { EditorProvider } from "./store";
-import { addShape, createWorkspaceDocument } from "./document";
+import { addMolecule3d, addShape, createWorkspaceDocument } from "./document";
 import { withTool } from "./utils/penTool";
 
 // Vitest runs in Node, with no page to mount on: the cards as the server's
@@ -66,6 +66,29 @@ describe("Okabe and Ito's yellow, for fills and highlights only", () => {
     );
     expect(swatches(html, "Line").find((s) => s.label.startsWith(YELLOW))).toEqual({ label: `${YELLOW}, for fills and highlights only`, disabled: true });
     expect(swatches(html, "Fill").find((s) => s.label === YELLOW)).toEqual({ label: YELLOW, disabled: false });
+  });
+
+  it("is offered for a chain's ribbon, a band of colour: a row of its own, the one it has now ringed", () => {
+    const doc = createWorkspaceDocument();
+    const residues = [1, 2].map((seq) => ({ name: "ALA", chain: "A", seq, iCode: "", standard: true }));
+    doc.reset(
+      addMolecule3d(doc.getState(), {
+        atoms: [0, 3.8].map((x) => ({ el: "C", x, y: 0, z: 0 })),
+        bonds: [],
+        at: { x: 0, y: 0 },
+        biopolymer: { names: ["CA", "CA"], residueOf: [0, 1], residues, structure: [null, null] },
+        chainsDrawn: { primary: { chains: [{ chain: "A", colour: "#0072b2" }] } },
+      }),
+    );
+    const html = renderToString(
+      <EditorProvider tabId="colour-card-ribbon" document={doc}>
+        <ColourCard target={{ atoms: [], bonds: [], rings: [], ribbons: { molecule: doc.getState().molecules3d![0].id, chains: ["A"] } }} x={0} y={0} within={{ width: 800, height: 600 }} onClose={() => {}} />
+      </EditorProvider>,
+    );
+    expect(html.match(/role="group"/g)).toHaveLength(1);
+    expect(swatches(html, "Ribbon").find((s) => s.label === YELLOW)).toEqual({ label: YELLOW, disabled: false });
+    expect(/<button aria-label="#0072b2"[^>]*class="([^"]*)"/.exec(html)?.[1]).toContain("ring-2");
+    expect(/<button aria-label="None"[^>]*class="([^"]*)"/.exec(html)?.[1]).not.toContain("ring-2");
   });
 
   it("gives the pen its own colour when it is taken up with the marker's yellow, and keeps any other", () => {

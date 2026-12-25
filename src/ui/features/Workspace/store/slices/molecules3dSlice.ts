@@ -2,13 +2,14 @@ import { appearedNow } from "../../utils/appear";
 import type { StoreApi } from "zustand";
 import { setsOnPage } from "../../workflow/onPage";
 import type { DocumentStore } from "../../../../../lib/doc";
-import { gestureStep } from "../../../../../lib/doc/document";
+import { gestureStep, type EditMeta } from "../../../../../lib/doc/document";
 import * as ops from "../../document";
 import type { WorkspaceDocument } from "../../document";
 import type { ChainsChange } from "../../../../../lib/chem/biopolymer";
 import type { EditorState, Growing3D, Grown3D, Look3D, Model, Molecule3D, Rising3D, Turn3D } from "../types";
 import { chosenPath, lookOf, reachOf, solidOf, bondsAt, reachOverFrames, withGrowth, withLooks } from "../../utils/molecule3d";
 import { editedCopy, isResult, movingAtoms, placesOf, stereoAfter, withValue } from "../../utils/edit3d";
+import { withoutParts } from "../../utils/partOf3d";
 import { kindOf } from "../../utils/measure3d";
 import { style3dOf } from "../../style3dOf";
 import { NOMINAL_BOND_LENGTH } from "../../../../../lib/chem/acs";
@@ -88,6 +89,24 @@ let kept = 0;
  * (or made again) are undone with their turns (../turnJournal).
  */
 export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, set: SetState, get: GetState) {
+  /**
+   * A result is never edited: the edit is a copy of it, `copy`, beside it - out of any set it would fall in - turned as it is; one
+   * step, `label`. The copy's id.
+   */
+  const copyBeside = (m: Molecule3D, copy: Omit<Molecule3D, "id">, label: string, meta?: EditMeta): number => {
+    const style = style3dOf(get());
+    const reach = (k: Molecule3D) => reachOf(k, solidOf(k, style), lookOf(k));
+    const own = reach({ ...copy, id: 0 });
+    const y = m.at.y;
+    let left = m.at.x + reach(m) + NOMINAL_BOND_LENGTH + own;
+    // (a set drawn nowhere lies nowhere: workflow/held)
+    for (const b of setsOnPage(doc.getState(), doc.getState().sets ?? [])) if (left >= b.x0 && left <= b.x1 && y >= b.y0 && y <= b.y1) left = b.x1 + NOMINAL_BOND_LENGTH + own;
+    const newId = doc.getState().nextMolecule3dId ?? 1;
+    doc.edit(label, (d) => ops.addMolecule3d(d, { ...copy, at: { x: left, y } }), meta);
+    const turn = get().turns3d[m.id];
+    set((prev) => ({ ...prev, ...(turn ? { turns3d: { ...prev.turns3d, [newId]: turn } } : {}), copied3d: { from: m.id, copy: newId, at: performance.now() } }));
+    return newId;
+  };
   return {
     setHovered3d: (h: { id: number } | null) =>
       set((prev) => (prev.hovered3d?.id === h?.id ? prev : { ...prev, hovered3d: h })),
@@ -288,6 +307,12 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       }),
     chooseAtom3d: (id: number, atom: number) =>
       set((prev) => ({ ...prev, chosen3d: chosenWith(prev.chosen3d, id, "atoms", atom, MOST_CHOSEN) })),
+    chooseAtoms3d: (id: number, atoms: Iterable<number>) =>
+      set((prev) => {
+        const m = prev.molecules3d.find((x) => x.id === id);
+        const of = m ? [...new Set(atoms)].filter((i) => i >= 0 && i < m.atoms.length) : [];
+        return of.length ? { ...prev, chosen3d: { id, atoms: of, bonds: [] } } : prev;
+      }),
     chooseBond3d: (id: number, bond: number) =>
       set((prev) => ({ ...prev, chosen3d: chosenWith(prev.chosen3d, id, "bonds", bond, MOST_BONDS) })),
     turnMolecules3d: (
@@ -358,6 +383,26 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
     removeMolecule3d: (id: number) => {
       doc.edit("delete molecule", (d) => ops.removeMolecule3d(d, id));
     },
+    removeParts3d: (id: number, gone: { atoms: readonly number[]; bonds?: readonly number[] }) => {
+      const st = get();
+      const m = st.molecules3d.find((x) => x.id === id);
+      if (!m || !(gone.atoms.length || gone.bonds?.length)) return;
+      const [turn, frame, style] = [st.turns3d[id], st.frames3d[id] ?? 0, style3dOf(st)];
+      const ribbons = (look: "primary" | "secondary") => style[look].biopolymers === "ribbons";
+      const label = gone.atoms.length ? "delete atoms" : "delete bond";
+      if (!isResult(m)) {
+        doc.edit(label, (d) => {
+          const was = d.molecules3d?.find((x) => x.id === id);
+          const left = was && withoutParts(was, gone, ribbons, turn);
+          return left ? ops.changeMolecule3d(d, id, () => ({ ...left, id })) : ops.removeMolecule3d(d, id);
+        });
+        return;
+      }
+      const left = withoutParts(m, gone, ribbons, turn, frame);
+      if (left) copyBeside(m, left, label);
+      else doc.edit("delete molecule", (d) => ops.removeMolecule3d(d, id));
+      set((prev) => (prev.chosen3d?.id === id ? { ...prev, chosen3d: null } : prev));
+    },
     setLook3d: (ids: number[], look: Look3D) => {
       // (a result set they no longer fit in that look laid out again, its frame widened: the same step to undo)
       const style = style3dOf(get());
@@ -388,10 +433,15 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
         gesture ? { coalesceKey: `magnify:${gesture}` } : undefined,
       );
     },
-    setChainsDrawn: (ids: number[], change: ChainsChange) => {
+    setChainsDrawn: (ids: number[], change: ChainsChange, gesture?: string) => {
       // (a result set they no longer fit laid out again, its frame widened: the same step to undo)
       const style = style3dOf(get());
       const { turns3d } = get();
+      // (a chain's colour changes nothing of the room taken)
+      if ("colour" in change) {
+        doc.edit("colour ribbon", (d) => ops.setChainsDrawn(d, ids, change, (look) => style[look].biopolymers === "ribbons"), gesture ? gestureStep(`ribbon:${gesture}`) : undefined);
+        return;
+      }
       const on = "ribbon" in change ? change.ribbon : change.atoms !== false && change.atoms !== "hidden";
       const what = "ribbon" in change ? "ribbon" : change.atoms === "near" ? "atoms near what is bound" : "atoms";
       doc.edit(`${on ? "show" : "hide"} ${what}`, (d) =>
@@ -627,21 +677,7 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
         doc.edit(label, (d) => ops.setPlaces3d(d, id, frame, after, stereo), meta);
         return id;
       }
-      // a result is never edited: the edit is a copy of it, beside it -
-      // out of any set it would fall in - turned as it is
-      const copy = editedCopy(m, frame, after, stereo, { x: 0, y: 0 });
-      const style = style3dOf(get());
-      const reach = (k: Molecule3D) => reachOf(k, solidOf(k, style), lookOf(k));
-      const own = reach({ ...copy, id: 0 });
-      const y = m.at.y;
-      let left = m.at.x + reach(m) + NOMINAL_BOND_LENGTH + own;
-      // (a set drawn nowhere lies nowhere: workflow/held)
-      for (const b of setsOnPage(doc.getState(), doc.getState().sets ?? [])) if (left >= b.x0 && left <= b.x1 && y >= b.y0 && y <= b.y1) left = b.x1 + NOMINAL_BOND_LENGTH + own;
-      const newId = doc.getState().nextMolecule3dId ?? 1;
-      doc.edit(label, (d) => ops.addMolecule3d(d, { ...copy, at: { x: left, y } }), meta);
-      const turn = get().turns3d[id];
-      set((prev) => ({ ...prev, ...(turn ? { turns3d: { ...prev.turns3d, [newId]: turn } } : {}), copied3d: { from: id, copy: newId, at: performance.now() } }));
-      return newId;
+      return copyBeside(m, editedCopy(m, frame, after, stereo, { x: 0, y: 0 }), label, meta);
     },
     setChosen3d: () => {
       const { chosen3d: chosen, molecules3d } = get();
@@ -661,7 +697,8 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
 /**
  * What is selected in a molecule in 3D with an atom or a bond (`kind`, by
  * index) clicked too: or let go, if it was; one in another molecule, or one
- * more than `most` of its kind, starts afresh.
+ * more than `most` of its kind, starts afresh - as any does on a selection
+ * larger than clicks make, a residue's or a chain's.
  */
 function chosenWith(
   was: EditorState["chosen3d"],
@@ -672,7 +709,7 @@ function chosenWith(
 ): EditorState["chosen3d"] {
   const here = was?.id === id ? was : { id, atoms: [], bonds: [] };
   const list = here[kind];
-  const next = list.includes(index) ? list.filter((i) => i !== index) : list.length >= most ? null : [...list, index];
+  const next = list.length > most ? null : list.includes(index) ? list.filter((i) => i !== index) : list.length >= most ? null : [...list, index];
   const chosen = next ? { ...here, [kind]: next } : { id, atoms: [], bonds: [], [kind]: [index] };
   return chosen.atoms.length || chosen.bonds.length ? chosen : null;
 }
@@ -685,6 +722,17 @@ function chosenWith(
  * new is seen as its file has it.)
  */
 const seenAsLetGo = new WeakMap<Molecule3D, { turn?: Turn3D; frame?: number; overlay?: true; byShare?: true }>();
+
+/** Whether the atoms and bonds selected in a molecule are still the ones they were, by their places in it: an entry's waters taken off, an undo that brings atoms back, or a redo that takes them, puts others there. */
+function chosenStill(c: NonNullable<EditorState["chosen3d"]>, was: Molecule3D | undefined, now: Molecule3D | undefined): boolean {
+  if (!now) return false;
+  const residue = (m: Molecule3D, i: number) => {
+    const r = m.biopolymer?.residues[m.biopolymer.residueOf[i]];
+    return r ? `${r.name} ${r.chain} ${r.seq} ${r.iCode} ${m.biopolymer!.names[i]}` : "";
+  };
+  const atom = (i: number) => i < now.atoms.length && (!was || was.atoms === now.atoms || (was.atoms[i]?.el === now.atoms[i].el && residue(was, i) === residue(now, i)));
+  return c.atoms.every(atom) && c.bonds.every((b) => b < now.bonds.length && (!was || was.bonds === now.bonds || (atom(now.bonds[b].a1) && atom(now.bonds[b].a2) && was.bonds[b]?.a1 === now.bonds[b].a1 && was.bonds[b].a2 === now.bonds[b].a2)));
+}
 
 /**
  * The view's hold on molecules in 3D, kept to those the document still has:
@@ -723,8 +771,7 @@ export function heldOf(prev: EditorState, molecules: Molecule3D[]): Partial<Edit
   }
   const sel3d = [...prev.sel3d].every((id) => by.has(id)) ? prev.sel3d : new Set([...prev.sel3d].filter((id) => by.has(id)));
   const c = prev.chosen3d;
-  const chosenStays =
-    !c || (by.has(c.id) && c.atoms.every((a) => a < by.get(c.id)!.atoms.length) && c.bonds.every((b) => b < by.get(c.id)!.bonds.length));
+  const chosenStays = !c || chosenStill(c, prev.molecules3d.find((m) => m.id === c.id), by.get(c.id));
   const hm = prev.hoveredMeasure3d;
   const measureStays = !hm || (by.get(hm.id)?.measures ?? []).some((x) => x.id === hm.measure);
   const em = prev.measureEdit3d;

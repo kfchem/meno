@@ -61,7 +61,7 @@ built* below.
 | SMILES | Meno's own `lib/chem/smiles.ts`, every SMILES: typed, pasted, a step's, a name service's, an abbreviation's | Copy as SMILES (Meno's own `lib/chem/smiles.ts`, the text the structures table writes: `chem/drawnSmiles.ts`) | |
 | `.meno` | `readWorkspace` (`workspace.ts`) | Save | version 6: in a cage drawn in perspective, a stereocentre on a ring that looks flat shown by a wedge or hashes, not by the drawing alone (docs/EDITOR-2D.md, *Drawn in perspective*). Version 5 gave each drawn atom its kind of number shown (`numberShown`: `order`, `map` or `locant`; docs/WORKSPACE.md, *Atom numbers*), the number itself written again as it opens; a map's numbers plain numbers. An orbital, on an atom or a bond or by itself, is one of the page's relations, of the kind `orbital` (docs/EDITOR-2D.md, *Orbital lobes*), written since version 6 too: a Meno that reads up to version 5 refuses the file and says that a newer one saved it, so none opens it without its orbitals and saves it so. Version 4 said a conversation's calls and answers by its seven tools (CONVERSATIONS.md, *Saved with the workspace*). Version 3 held electron-pushing arrows as relations (docs/REFERENCES.md) and kept the page's counter of ids (`nextId`). Version 2 added each set's members - a structure by its atoms' ids, a molecule in 3D or a picture by its place in its list - and a result set kept out of the file by its count and collection hash (`notKept`). Version 1, whose sets kept no members, is read once: each set holds what lies inside its frame as it opens. Files of versions 1 to 5 are converted as they open (*Files saved by earlier builds*). A file of a version does not open in a Meno before it |
 | Meno record | `readRecord` (`utils/copyPaste.ts`) | Copy, Office | in the clipboard's own flavour, an EMF comment, a PNG text chunk, OLE streams; version 4: its electron-pushing arrows held as relations, its atoms' numbers of their kinds, its cages' centres marked as a workspace's - a record of versions 1 to 3, made by an earlier build, converted as it is read (*Files saved by earlier builds*) |
-| PDB | `readPdb` (`lib/chem/pdb.ts`) via `readStructures`, in Meno's worker: every atom, MODELs as frames, bonds from CONECT and distances | Export: molecules in 3D only (`writePdb`); a mass number but hydrogen's D and T, and a charge past 9 either way, are left out, and the Export card says so before it is written, with how many atoms lose each (`pdbLeavesOut`, 2026-10-22) | wwPDB Format v3.3; see *As step 7 was built* |
+| PDB | `readPdb` (`lib/chem/pdb.ts`) via `readStructures`, in Meno's worker: every atom, MODELs as frames, bonds from CONECT, the residues' kinds and distances | Export: molecules in 3D only (`writePdb`, `lib/chem/pdbWriter.ts`), an entry's atoms in their residues by their names, with the records still true of them (*What is written*, below); a mass number but hydrogen's D and T, and a charge past 9 either way, are left out, and the Export card says so before it is written, with how many atoms lose each, and what else a chemist would not expect of the file (`pdbSaid`; *What the card says*, below) | wwPDB Format v3.3; see *As step 7 was built* |
 | KET | not read | never | Open does not offer it; one dropped says "not supported yet" |
 
 ### Where Meno's reading goes beyond the specification
@@ -364,7 +364,7 @@ finds is kept as its own (`combine`); Meno checks every answer (`checked`,
 | Way out | Written by, where | Kinds | Carries |
 | --- | --- | --- | --- |
 | **Save, Save As** (`fileActions.ts`) | main thread, then Meno's writer of documents (`writeDocument`, `src-tauri/src/savefile.rs`) | `.meno` only | everything on the page, with the files it keeps |
-| **Export…** (the selection's menu; `fileActions.ts`, `lib/io/writers.ts`) | main thread, or the plugin that writes the kind | MOL, SDF, RXN, PDB, XYZ and SVG by Meno; for molecules in 3D, what the added plugins write | the selection: the drawing; SDF each molecule in 3D at the frame shown, or every frame a record; PDB the molecules in 3D alone; XYZ the molecules in 3D alone, their atoms only, a block a frame; SVG the page as drawn, molecules in 3D as the picture Meno draws of them - where that cannot be drawn, no file, and said (the maintainer, 2026-12-02; docs/WORKSPACE.md, *Measurements*) - no record |
+| **Export…** (the selection's menu; `fileActions.ts`, `lib/io/writers.ts`) | main thread, or the plugin that writes the kind | MOL, SDF, RXN, PDB, XYZ and SVG by Meno; for molecules in 3D, what the added plugins write | the selection: the drawing; SDF each molecule in 3D at the frame shown, or every frame a record; PDB the molecules in 3D alone, an entry's in its residues; XYZ the molecules in 3D alone, their atoms only, a block a frame; SVG the page as drawn, molecules in 3D as the picture Meno draws of them - where that cannot be drawn, no file, and said (the maintainer, 2026-12-02; docs/WORKSPACE.md, *Measurements*) - no record |
 | **Copy, Cut** (`clipboardActions.ts`) | TS makes each flavour but the DIB, Rust makes the DIB from the PNG (`dib.rs`) and puts them all on the clipboard (`clipboard.rs`) | Mac: the record, MOL, RXN, GVML (with EMF; with the PNG for molecules in 3D alone), PNG. Windows: the record, MDLCT and MOL, RXN, GVML, PNG, EMF, DIB, or an OLE object in place of GVML and PNG | the record carries molecules in 3D and their results; a surface promised stays a promise |
 | **Copy as SMILES** | Meno's own writer, then the clipboard as text: no plugin is asked | SMILES as Meno writes it from the drawing, the text the structures table shows (`drawnWritten`, docs/WORKFLOWS.md, *A structures set as a table*): Kekule, as drawn, not a canonical text - toluene `CC1=CC=CC=C1` - each label written as its group's atoms, configurations as Meno reads them of the drawing - and where the drawing states stereo that this SMILES does not write (an allene's, a square-planar metal's, an AND or OR group's, one N of a diaziridine's two), the rest is copied and it is said at the atoms: "Copy as SMILES: stereo drawn, not written here."; a reaction SMILES, "reactants>agents>products", where the selection shows one reaction - its molecules in their roles as an RXN file has them, each written so, those of one role after a dot, an atom mapped by the arrow's atom map with its number (`reactionForSmiles`) - and refused, saying why, where it shows more than one arrow, an arrow that means no reaction, or nothing on one side of it: never its molecules as one mixture (2026-10-22); refused too, saying so, where a metal's ligands are not stated or a bond goes to a whole ring ("Copy as SMILES: a bond to a whole ring has no SMILES.") - except where the ring's groups make its two faces unlike and the drawing shows which one its metal is on: that structure is written with a bond from the metal to each atom of its rings, each atom of the unlike ring marked `@` or `@@`, and is read back as the same hand | the selection's structure |
 | **Office live link** (Windows) | TS, then Rust `ole_update` | the record and EMF in the object | as `.meno` does, the surface shown included |
@@ -1542,11 +1542,13 @@ work.meno (zip)
   *Ribbons*) is kept on its molecule in 3D: `chainsDrawn`, under `primary`
   and `secondary`, the look it was chosen in - `ribbon` (true or false) and
   `atoms` (`"near"`, `"shown"` or `"hidden"`) of the entry; `chains`, each
-  `{ chain, ribbon, atoms }` where it is otherwise; and `residues`, those
+  `{ chain, ribbon, atoms }` where it is otherwise, and its ribbon's own
+  `colour` (`#rrggbb`) where it was given one; and `residues`, those
   `shown` and those `hidden` alone, by their place among the entry's
   residues. Each is left out where it is as the look has it, so a file
-  saved before this could be chosen opens as it was shown. One that does
-  not read - a chain or a residue the entry has not - is left out, and said.
+  saved before this could be chosen opens as it was shown, and one before a
+  chain could have a colour has none. One that does not read - a chain or a
+  residue the entry has not, a colour that is none - is left out, and said.
 - **A workspace's texts are kept in it too** (the maintainer, 2026-10-07:
   held in the workspace, editable, written back by Export). Each is a file
   kept, `text/plain`, by its SHA-256 - one that is an output's words kept
@@ -2594,49 +2596,110 @@ As step 7 was built - decided with the maintainer on 2026-10-06:
       first by its line;
     - its element none Meno knows (columns 77-78, or its name where they
       are blank), in a residue named as water is - HOH, DOD, SOL, WAT,
-      TIP (`namedWater`, lib/chem/biopolymer) - a TIP4P or TIP5P water
+      TIP3, TIP4, TIP5 (`namedWater`, lib/chem/biopolymer) - such a water
       model's massless site (MW, LP, EP, OM): no atom, and left out;
     - its element none Meno knows, anywhere else - a wwPDB entry's
       unknown atom (element X, residue UNX), an old file's name with
       its element columns blank: the atom is left out and the molecule
       says how many, *1 atom left out* (`atomsLeftOut`;
       docs/WORKSPACE.md, *Said over it*);
-  - MODELs as one molecule's frames, where each holds the same atoms;
-    else each model a molecule of its own;
+  - MODELs as one molecule's frames, where each holds the same atoms: as
+    many, each of the same element and name, in a residue of the same name,
+    chain, number and insertion code. Else each model a molecule of its own,
+    under its own names. What the file says of the atoms in each model - an
+    alternate location, an occupancy, a temperature factor - is kept of each
+    frame, where any model says otherwise than the first (`FrameRecords`
+    `models`, `lib/chem/entryRecords.ts`);
   - a residue as the atoms listed one after another with the same chain,
     sequence number, insertion code and residue name: the format lists a
     residue's atoms together, its residues in order (ATOM, *Details*).
-    Not every atom in the file of that number: the format numbers
-    residues in four columns (ATOM, resSeq: 23-26), and a file of more
-    than 9,999 of them, or of more than 99,999 atoms - a molecular
-    dynamics frame in its water - numbers them over again, or past the
-    columns. A HELIX or SHEET record's residue is the first so numbered;
-  - where an atom is given in more than one place, its residue's first
-    alternate location;
-  - bonds from CONECT records, and - for pairs CONECT does not speak for
-    both atoms of - from distances, as an XYZ file's (*Bonds by
-    distance*): a standard
-    residue's own bonds are in the Chemical Component Dictionary, not in
-    the file. A serial number two atoms carry names neither, and a CONECT
-    record that names one is not taken: the format numbers a model's atoms
-    in five columns (ATOM, serial: 7-11) and so holds at most 99,999 of
-    them (MODEL, *Details*), and a file of more - a molecular dynamics
-    frame in its water - numbers them over again, or past the columns in
-    a count of its own, or with stars. Those atoms' bonds are by distance.
-    By distance, water is bonded to nothing but a metal and its own
-    hydrogens - of those a file lists after its other atoms, the ones
-    nearer to it than to any other atom - and two atoms of different alternate locations are not
-    bonded, but for one residue's link to the next in its chain;
+    Not every atom in the file of that number: a file of more residues than
+    its columns number may number them over again. A HELIX or SHEET record's
+    residue is the first so numbered;
+  - a residue's name of four letters, which simulation programs' files have
+    (POPC, TIP3), and a chain's of two, which programs for models of many
+    chains write (BA): the format gives a name three columns (18-20) and a
+    chain one (22), and leaves column 21 between them blank. Files with
+    either fill it, and the file as a whole says whose the letter there is
+    (`lib/chem/pdbColumn21.ts`):
+    - the chain's, where every residue of a stretch of it - up to a TER
+      record, or to where its numbers begin again - has the same letter:
+      DC, DG, DA of chain BA. A ligand or a water apart from the stretch,
+      with the same two letters, is of that chain too;
+    - the name's, where a residue has it among others of its chain without
+      it, or with another: HISD and LYSH in chain A, or a file with its
+      names set to the right in four columns. The name's where the chain's
+      own column is blank, ALAD with no chain: such a chain has no second
+      letter. And the name's in a file with no chain of two letters;
+    - neither's, where the file has both and nothing tells: the name's three
+      columns and the chain's one are read, as they were before either was.
+    What it says holds in every record that names a residue. A record that
+    has a chain's last letter alone, as the atoms had it before they were
+    given two, is taken for the one chain that ends with it. A ligand in a
+    chain of two letters, in a file where no protein or nucleic acid has
+    one, is not told from a name of four. Nor are several residues of one
+    name, which may be as many molecules of one kind (METH, a methane): a
+    chain BA of nothing but alanine, alone in its file, is read as ALAB of
+    chain A. One such molecule by itself in a chain A is read as a residue:
+    METH as MET of chain HA. A standard residue's name with a
+    letter more is still that residue (`standardName`), where its atoms say
+    so;
+  - numbers past what figures say in their columns, 9,999 of residues and
+    99,999 of atoms (`lib/chem/pdbNumbers.ts`), in both ways large files go
+    on: with a letter first, in base 36, A000 the residue after 9999; or in
+    base 16, 2710 the residue after 9999 - which is that, and not the
+    residue 2,710, where it follows the numbers before it. A residue with
+    asterisks or nothing for a number is counted on from the one before it:
+    another where the name or the chain is another's or, of asterisks,
+    where its atoms' names begin again. No residue is given the number 0
+    for want of one;
+  - where a residue is given in more than one place, one of them
+    (`lib/chem/onePlace.ts`): the first alternate location that has every
+    atom of it. Where none has, the first - and with it the atoms another
+    place alone gives, where they are on an atom that has one place, or on
+    each other: an amine's hydrogens on its nitrogen. Not those on an atom
+    that is shown elsewhere, off which they would stand, nor a proton that
+    has only moved, from one of a histidine's nitrogens to the other or
+    between an acid's oxygens: with both, the residue would be neither of
+    its forms. How many are not shown is kept (`EntryRecords` `elsewhere`)
+    and said as the entry is written. Until 2026-12-24 it was the first
+    location whatever it lacked;
+  - bonds from CONECT records; and, for pairs CONECT does not speak for
+    both atoms of, by the residues' kinds (*A PDB entry's bonds*, below) and
+    from distances (*Bonds by distance*, above). A serial number two atoms
+    carry names neither, and a CONECT
+    record that names one is not taken: a file of more than 99,999 atoms - a
+    molecular dynamics frame in its water - may number them over again, or
+    with stars. Nor is one whose number may be either of two atoms', in a
+    file that goes on in base 16. Those atoms' bonds are found as if no
+    CONECT record named them;
   - REMARK 465's residues not located and SEQRES's sequences, for whether a
     chain's first and last residue with atoms are its ends
     (docs/WORKSPACE.md, *A protein's hydrogens*): marked on the residue
     (`BioResidue` `unseen` where the chain goes on, `tip` where it does
     not, neither where the entry does not say), and not kept otherwise;
-  - HEADER's ID code and TITLE, kept for later;
+  - which waters a LINK record names, one bonded to a symmetry copy's atom
+    with them: marked on the water (`BioResidue` `linked`), which then stays
+    where the entry's waters are taken off (docs/WORKSPACE.md, *A protein's
+    waters*), and on the entry that they were looked at (`Biopolymer`
+    `linksRead`), which one saved before does not say;
+  - HEADER's ID code and TITLE;
   - HELIX and SHEET records (Secondary Structure Section, since
     2026-10-10), every field kept, and with them each atom's name and
     residue on the molecule in 3D: its chains drawn as ribbons
     (docs/WORKSPACE.md, *Ribbons*);
+  - SSBOND, LINK and CRYST1 records, every field, those to a symmetry
+    copy's atom with them. With the title, the sequences, the helices and
+    the strands they are kept on the molecule as the file gives them
+    (`EntryRecords`, `lib/chem/entryRecords.ts`), with each atom's
+    alternate location, occupancy and temperature factor, where a TER
+    record ends a chain, and which residues ATOM records give though they
+    are no standard ones: nothing is drawn from them, and they are there
+    to be written again (*What is written*, below). They are saved with the
+    workspace and copied with the molecule, and go with the atoms left
+    where some are taken off. A workspace saved before they were kept has
+    none: its entries are written without them, and the card says so (*What
+    the card says*, below).
   - of the SEQADV records, those that say a residue is an expression
     tag's, kept with that residue: such residues take no part in laying
     one entry's chain on another's (docs/WORKSPACE.md, *Superposition*).
@@ -2645,22 +2708,142 @@ As step 7 was built - decided with the maintainer on 2026-10-06:
   entry in about 0.2 s, its bonds found cube by cube
   (`bondsByDistance`).
 - **What is read can grow.** Each record read has a handler of its own;
-  every other record is counted by name. Reading one more - LINK
-  and SSBOND - is a handler more, and what the atoms already keep is there
-  for it.
-- **What is written** (Export, molecules in 3D only): HETATM records, each
-  molecule a residue of its own named UNL - the Chemical Component
-  Dictionary's unknown ligand - in chain A; a MODEL for each frame where
-  the writer's options ask; every bond the frame written has in CONECT
-  records - one set of them serves every model, so with a MODEL for each
-  frame, the first frame's; END. No HEADER, CRYST1 or MASTER: a file of
-  coordinates, not an entry of the archive. A coordinate that rounds to
-  nothing in its three decimals is written 0.000, never -0.000, as a MOL
-  file's never has -0.0000. One molecule is written where
-  its file had it; several, one system, as they stand on the page - each
-  turned and placed as it is seen, its ångströms kept - as a plugin's
-  writer is given them (utils/written `writtenAtoms`; *Which molecule*,
-  below), not each where its file had it, on top of one another.
+  every other record is counted by name. Reading one more - CISPEP, say -
+  is a handler more, and what the atoms already keep is there for it.
+- **A PDB entry's bonds** (`lib/chem/residueBonds.ts`). The file gives no
+  bond of a standard residue: they are the residue's by its name. Meno has
+  a table of its own of the residues chains are made of - the twenty amino
+  acids, selenomethionine, the nucleotides of DNA and RNA and four caps
+  (`lib/chem/chainResidues.ts`) - and takes their bonds from it, by their
+  atoms' names, for every pair CONECT does not speak for. A name by itself
+  says little - a program may call any molecule A, or ALA - so a residue is
+  the table's only where its atoms say so too (`isKind`): at least half of
+  them bear the names the table has, each once, its alpha carbon or C4'
+  among them; and of the pairs the table bonds none stands over 3.0 Å
+  apart, and at least half as near as bonds are long (2.1 Å, `LONGEST`).
+  An imidazole called A, its atoms numbered N1 to C5, all of them adenine's
+  names, is an imidazole. Of a residue that is:
+  - a residue's own, where its two atoms stand up to 3.0 Å apart
+    (`OWN_REACH`), twice a single bond between carbons. An old entry has
+    bonds far longer than distances find, and by distances alone such a
+    side chain would be drawn beside its chain, bonded to nothing; the two
+    atoms' names say that they are bonded, and mean no other atom;
+  - its link to the next one in its chain, up to 2.5 Å (`LINK_REACH`), as
+    far as two atoms with one between them stand: here the chain's order
+    says it, and further apart there is a gap;
+  - between two atoms the table knows, of those near enough to be bonded:
+    a disulfide; a chain's link where the entry's order does not follow it -
+    a ring of residues closed; an amide, ester or thioester of a side chain,
+    on a carbonyl that lacks the atom it lost; and any that a LINK record
+    names, both atoms in the entry itself and not one in a symmetry copy.
+    No other: two residues are only too near each other, and so are two
+    atoms of one that its kind does not bond;
+  - a residue's hydrogen, to one atom of its residue, whether it is listed
+    with it or after all the entry's other atoms in its residue's name
+    (`ownResidues`, `lib/chem/biopolymer.ts`): of those near it the one its
+    name says it is on, or else the nearest; one of such a list that is not
+    found to be a residue's - the file names them otherwise - to the
+    nearest atom there is, a water's too;
+  - water, to nothing but a metal and its own hydrogens; and two atoms of
+    different alternate locations, never there at once, not to each other,
+    but for a chain's link or a LINK record's;
+  - for all the table does not know - a ligand, a sugar, a metal, a modified
+    residue, a residue whose atoms do not bear out its name - by distance,
+    as an XYZ file's.
+  They are found as the file is opened. A workspace saved before keeps the
+  bonds it was saved with.
+- **What is written** (Export, molecules in 3D only;
+  `lib/chem/pdbWriter.ts`), each record in its columns and the records in
+  their order, as the format has them:
+  - **An entry's atoms as the entry has them.** Each by its own record
+    (ATOM or HETATM), name, alternate location, residue, chain, number and
+    insertion code, occupancy and temperature factor; each chain ended by a
+    TER record where the file ends it - or, where it does not, or that
+    residue is gone, after the chain's last residue. A ligand's file with no
+    chain keeps its residue's names too (`fileResidues`), and so do what is
+    left of an entry when atoms are taken off and a part of one copied: a
+    chain, or a ligand or a residue by itself.
+  - **Hydrogens given to it, in their residues**, after the residue's own
+    atoms and before its chain's end. A chain's and a water's have the
+    dictionary's names (`hydrogenNames`, `lib/chem/chainResidues.ts`), a
+    ligand's from the CCD the names it has there, and any other the
+    first of H, H1, H2 and so on not in use in the residue. The residue's
+    name stays the entry's: a histidine is HIS however it is protonated, and
+    its hydrogens say how. A hydrogen has the occupancy and the alternate
+    location of the atom it is on, and 0.00 for its temperature factor, for
+    none is known.
+  - **Occupancies and temperature factors as the file gave them**, to two
+    decimals; one too large for the six columns so, with one decimal or none
+    (1234.5, -100.5).
+  - **No name twice in one residue.** An atom with no name, one too long for
+    the four columns, or one another atom of its residue has already, gets the
+    first free one: its element's symbol and a number.
+  - **The entry's records, where they are true of what is written**
+    (`headOf`): TITLE, of an entry by itself; SEQRES, of each chain with
+    atoms there; HELIX and SHEET, where the residues they begin and end with
+    are there - a sheet that has lost a strand is written as the sheets left
+    on either side of it; SSBOND, where both sulfurs are there and bonded;
+    LINK, where both atoms are there, by the alternate location it names;
+    and CRYST1, with the SSBOND and LINK records to a symmetry copy, only of
+    one molecule written where its file has it. A bond's length is the
+    file's where its atoms have not moved, and else as it stands.
+  - **Left out:** HEADER, REMARK and the rest of the title section, which
+    tell of an entry of the archive and how it was made, and not of a file
+    changed since; MODRES, HET, HETNAM and FORMUL, which the dictionary says
+    of each name; CISPEP and SITE, which Meno does not read; ORIGX, SCALE and
+    MTRIX, which turn the atoms into other frames or into copies not there;
+    ANISOU, which is not kept; and MASTER, a count of records for the
+    archive's own check. Two things are lost with them: where a chain's
+    sequence does not say by itself that the chain goes on beyond the atoms
+    there are, a file written no longer does (REMARK 465); nor does it say
+    which residues are an expression tag's (SEQADV).
+  - **CONECT**, each bond from both its atoms, as the format asks: every bond
+    of a HETATM residue but water's own; disulfides; and any other bond the
+    residues' names do not say (*A PDB entry's bonds*, above). A bond the
+    names do say is given too where both its atoms are in others of these
+    records, since a reader may take an atom's records for all of its bonds.
+  - **A molecule of one's own** is a residue named UNL - the dictionary's
+    unknown ligand - of HETATM records, all its bonds in CONECT records: in
+    chain A, or beside an entry in a letter no chain of the entry has.
+  - **Two entries with a chain of one letter**, whatever its residues'
+    numbers: the second's is written with the next letter that no chain has,
+    in every record that names it (`chainLetters`). Two chains of one letter
+    would be one chain to whoever reads the file.
+  - **A chain of two letters** over its own column and the blank one before
+    it, in every record that names it, where no residue's name of the file
+    has four letters and the file will say that the letter is the chain's,
+    as it does when read. Else with one: its second, or, where another chain
+    has that, the next that no chain has.
+  - **A name of four letters** over its three columns and the blank one after
+    them, as it is read; and **numbers past the columns' figures** with a
+    letter first, residues from A000 and atoms, their chains' ends numbered
+    among them, from A0000.
+  - **Frames.** A MODEL for each frame where the writer's options ask, each
+    with its own places, alternate locations, occupancies and factors; the
+    frame shown alone, with its own. One set of CONECT records serves every
+    model, the first frame's bonds. END.
+  - **What the card says** before the file is written (`pdbSaid`,
+    `lib/chem/pdbSaid.ts`), a sentence for each, where there is anything to
+    say: how many atoms lose a mass number or a charge; that occupancies and
+    B factors are not known, where a workspace saved by an earlier Meno has
+    none, or the file opened leaves them out, and that 1.00 and 0.00 are
+    written for them; that atoms given in more than one place are written in
+    the one shown, and how many are not shown and not written; which chain is
+    written with another letter, and which with two; which residues' names
+    have four letters, and that numbers go on with a letter; that the
+    hydrogens added to a ligand have names of Meno's own and not the
+    dictionary's; and that no B factor is known of the hydrogens added.
+  - **Refused, saying why, and never cut short:** more than 9,999 models;
+    more chains than the 62 letters and digits; a residue's name of more than
+    four letters, a chain's of more than two, or a number past what a letter
+    first can say; a coordinate, or a temperature factor, that does not fit,
+    naming the atom.
+  A coordinate that rounds to nothing in its three decimals is written
+  0.000, never -0.000, as a MOL file's never has -0.0000. One molecule is
+  written where its file had it; several, one system, as they stand on the
+  page - each turned and placed as it is seen, its ångströms kept - as a
+  plugin's writer is given them (utils/written `writtenAtoms`; *Which
+  molecule*, below), not each where its file had it, on top of one another.
   Superposed structures are written on each other, in every model
   (docs/WORKSPACE.md, *Superposition*).
 

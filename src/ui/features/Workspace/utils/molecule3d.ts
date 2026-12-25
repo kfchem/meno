@@ -10,7 +10,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { PAGE_PX } from "./pageScale";
 import { atomColour, atomRadius, bondRadiusOf, countedAtoms, hiddenAtoms, hidesCarbonHydrogens, HIDDEN_MARK, HIDDEN_MARK_COLOUR, layersOf, ribbonsOf, type BondEnds, type MoleculeLook, type Role3D, type Style3D } from "../../../../lib/chem/style3d";
 import type { ChainRun } from "../../../../lib/chem/biopolymer";
-import { ribbonPoints } from "./ribbon";
+import { ribbonPoints, ribbonsBy } from "./ribbon";
 import { ADDED_MARK, atomsLeftOutMark, CCD_HYDROGENS_MARK, ESTIMATED_MARK, leftOutMark, NO_H_MARK, noHydrogensInFile, ORDERS_MARK, ordersUnknown, stillBareMark, entriesMark, notConvergedMark, TOGETHER_MARK } from "./completeness";
 import { measureLabelBox, type MeasureMark, type SolidMark } from "../../../../lib/chem/layout2d";
 import { seenAt, type Eye } from "./page";
@@ -630,6 +630,25 @@ export function heightOf(m: Pick<Molecule3D, "at" | "magnified">, s: Solid, look
 export function magnifiedOf(m: Pick<Molecule3D, "magnified">): number {
   const k = m.magnified;
   return k != null && Number.isFinite(k) && k > 0 ? k : 1;
+}
+
+/**
+ * Where on the page a molecule stands once `added` are among its atoms, so
+ * that the atoms it has are seen where they were: it is drawn, and turned,
+ * about the middle of its atoms, and more atoms move that middle.
+ */
+export const heldAt = (m: Molecule3D, added: readonly { x: number; y: number; z: number }[], turn?: Turn3D): Molecule3D["at"] => heldAs(m, [...m.atoms, ...added], turn);
+
+/** Where on the page a molecule stands once its atoms are `atoms` - more of them, or fewer - so that those it keeps are seen where they were (`heldAt`). */
+export function heldAs(m: Molecule3D, now: readonly { x: number; y: number; z: number }[], turn?: Turn3D): Molecule3D["at"] {
+  const middle = (atoms: readonly { x: number; y: number; z: number }[]) => {
+    const sum = new THREE.Vector3();
+    for (const { x, y, z } of atoms) sum.add(new THREE.Vector3(x, y, z));
+    return sum.divideScalar(atoms.length || 1);
+  };
+  const by = middle(now).sub(middle(m.atoms)).multiplyScalar(WORLD_PER_ANGSTROM * magnifiedOf(m));
+  if (turn) by.applyQuaternion(new THREE.Quaternion(...turn));
+  return { x: m.at.x + by.x, y: m.at.y + by.y, ...(m.at.z != null ? { z: m.at.z + by.z } : {}) };
 }
 
 /** How far a molecule reaches about its centre, in the look shown, as large as it is shown. */
@@ -1287,7 +1306,7 @@ export function pictureMarks(m: Carried3D, style: Style3D, eye?: Eye): SolidMark
     for (let i = 0; i < radii.length; i++) at(i).toArray(turned, 3 * i);
     const { runs, through } = solid.bands[look];
     for (const run of runs) {
-      const line = ribbonPoints(turned, run, m.biopolymer, style.ribbonColours, 1, WORLD_PER_ANGSTROM, 2, undefined, through);
+      const line = ribbonPoints(turned, run, m.biopolymer, ribbonsBy(style.ribbonColours, m.chainsDrawn?.[look]), 1, WORLD_PER_ANGSTROM, 2, undefined, through);
       for (let j = 0; j + 1 < line.length; j++) {
         const a = seen(line[j].at);
         const b = seen(line[j + 1].at);

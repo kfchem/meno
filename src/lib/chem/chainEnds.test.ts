@@ -96,3 +96,30 @@ describe("whether a chain goes on beyond its atoms", () => {
     expect(unseen(CHAIN, [])).toEqual([]);
   });
 });
+
+describe("a water a LINK record names", () => {
+  const link = (water: string, to: string, operators = "  1555   1555") => `LINK         O   ${water}${" ".repeat(15)}${to}  ${operators}  2.10`;
+  const linked = (head: string[]) => {
+    const { biopolymer, atoms } = inventedChain([{ name: "GLY" }, { name: "SER", end: true }], { waters: [[0, "O", 2.8], [1, "OG", 2.8]], head });
+    expect(readBiopolymer(JSON.parse(JSON.stringify(biopolymer)), atoms.length)).toEqual(biopolymer);
+    return biopolymer.residues.flatMap((r) => (r.linked ? [`${r.name} ${r.seq}`] : []));
+  };
+  it("is told, to a copy of the entry beside it too, through a saved file; another residue is not", () => {
+    expect(linked([])).toEqual([]);
+    expect(linked([link("HOH A 951 ", " OG  SER A   2 ", "  1555   3655")])).toEqual(["HOH 951"]);
+    expect(linked([link("HOH A 950 ", " O   HOH A 951 ")])).toEqual(["HOH 950", "HOH 951"]);
+    // (no water of that number, or by that letter)
+    expect(linked([link("HOH A 952 ", " OG  SER A   2 "), link("HOH A 950B", " OG  SER A   2 "), link("HOH B 950 ", " OG  SER A   2 ")])).toEqual([]);
+  });
+  it("is no such word but true", () => {
+    const { biopolymer: bp, atoms } = inventedChain([{ name: "GLY", end: true }], { water: true });
+    expect(readBiopolymer({ ...bp, residues: bp.residues.map((r) => ({ ...r, linked: "yes" })) }, atoms.length)).toBeUndefined();
+    expect(readBiopolymer({ ...bp, linksRead: "yes" }, atoms.length)).toBeUndefined();
+  });
+  it("is looked for in every entry opened; of one saved before, it is not known, and it opens as it is", () => {
+    for (const head of [[], [link("HOH A 951 ", " OG  SER A   2 ")]]) expect(inventedChain([{ name: "GLY", end: true }], { water: true, head }).biopolymer.linksRead).toBe(true);
+    const { biopolymer, atoms } = inventedChain([{ name: "GLY", end: true }], { water: true });
+    const { linksRead: _, ...before } = biopolymer;
+    expect(readBiopolymer(JSON.parse(JSON.stringify(before)), atoms.length)).toEqual(before);
+  });
+});

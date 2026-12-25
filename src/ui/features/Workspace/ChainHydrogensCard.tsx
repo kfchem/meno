@@ -1,12 +1,11 @@
 import { motion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
-import { useInFront } from "../../layouts/inFront";
-import { escapeLeft } from "../../controls/keys";
+import { useCardEscape } from "../../controls/useCardEscape";
 import { chargeText } from "../../../lib/chem/molecule";
 import { FORMS, type SiteKind } from "../../../lib/chem/chainHydrogens";
 import MenuChoice, { ChoicesEasing, type ChoiceSet } from "./MenuChoice";
 import { ChoicesOpen } from "./choicesOpen";
-import { chosenOf, EACH, KIND_NAME, residueName, rowsOf, saidOfChains, totalOf, type ChainsAsked } from "./chem/chainProtonation";
+import { chosenOf, EACH, KIND_NAME, residueName, rowsOf, saidOfChains, saidOfWaters, totalOf, WATERS_AS, type ChainsAsked, type WatersAs } from "./chem/chainProtonation";
 
 /**
  * A PDB entry's chains' hydrogens, chosen before they are added
@@ -18,34 +17,36 @@ import { chosenOf, EACH, KIND_NAME, residueName, rowsOf, saidOfChains, totalOf, 
  * histidine, and the hydrogens are added only once that is. It stands at the
  * canvas's side, the residues it lights beside it. Under the rows,
  * what of the chains is left as it is, by name; and the hydrogens and the
- * charge the choice gives.
+ * charge the choice gives. An entry with waters has a row for them, last:
+ * as in the entry, with hydrogens, or taken off - alone, where its chains
+ * have hydrogens already. While they are added it says what is being done,
+ * its choices still; let go then, nothing is added.
  */
-export default function ChainHydrogensCard({ asked: p, onAdd, onCancel, onMark }: { asked: ChainsAsked; onAdd: (chosen: (string | null)[]) => void; onCancel: () => void; onMark: (atoms: number[] | null) => void }) {
+export default function ChainHydrogensCard({ asked: p, onAdd, onCancel, onMark }: { asked: ChainsAsked; onAdd: (chosen: (string | null)[], waters: WatersAs) => Promise<void>; onCancel: () => void; onMark: (atoms: number[] | null) => void }) {
   const { sites } = p.survey;
   const [chosen, setChosen] = useState<(string | null)[]>(() => sites.map((s) => s.start));
+  const [watersAs, setWatersAs] = useState<WatersAs>("entry");
   // (the kinds whose residues are shown one by one; the row open among the kinds', and among each kind's residues)
   const [each, setEach] = useState<ReadonlySet<SiteKind>>(new Set());
   const [open, setOpen] = useState<string | null>(null);
   const [openIn, setOpenIn] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const rows = useMemo(() => rowsOf(p.survey), [p]);
-  const said = useMemo(() => saidOfChains(p), [p]);
-  const total = useMemo(() => totalOf(p, chosen), [p, chosen]);
+  const said = useMemo(() => [...saidOfChains(p), ...saidOfWaters(p, watersAs)], [p, watersAs]);
+  const total = useMemo(() => totalOf(p, chosen, watersAs), [p, chosen, watersAs]);
+  const waters = useMemo(() => {
+    const all = new Set(p.waters.all);
+    return p.of.biopolymer.residueOf.flatMap((r, i) => (all.has(r) ? [i] : []));
+  }, [p]);
   const left = chosen.filter((c) => c == null).length;
-  // (Escape shuts the row open, then lets the card go, while its tab is in front)
-  const inFront = useInFront();
-  useEffect(() => {
-    if (!inFront) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (!escapeLeft(e)) return;
-      e.preventDefault();
-      if (openIn) setOpenIn(null);
-      else if (open) setOpen(null);
-      else onCancel();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onCancel, inFront, open, openIn]);
+  // (Escape shuts the row open, then lets the card go; while they are added, the card, and with it what is being done)
+  useCardEscape(() => {
+    if (busy) onCancel();
+    else if (openIn) setOpenIn(null);
+    else if (open) setOpen(null);
+    else onCancel();
+  });
   // (the molecule's atoms lit no more as the card goes)
   useEffect(() => () => onMark(null), [onMark]);
 
@@ -79,6 +80,31 @@ export default function ChainHydrogensCard({ asked: p, onAdd, onCancel, onMark }
       ],
     };
   };
+  /** What the choice gives: the hydrogens, with the charge of the chains given them, and the waters taken off. */
+  const counted = ({ hydrogens, charge, off }: NonNullable<typeof total>) =>
+    [
+      ...(p.chains || hydrogens || !off ? [`${hydrogens.toLocaleString("en")} hydrogen${hydrogens === 1 ? "" : "s"}`] : []),
+      ...(p.chains ? [`charge ${charge ? chargeText(charge) : "0"}`] : []),
+      ...(off ? [`${off.toLocaleString("en")} water${off === 1 ? "" : "s"} taken off`] : []),
+    ].join(", ");
+  /** What is being done, while it is. */
+  const doing = ({ hydrogens, off }: NonNullable<typeof total>) => {
+    const [h, w] = [`${hydrogens.toLocaleString("en")} hydrogen${hydrogens === 1 ? "" : "s"}`, `${off.toLocaleString("en")} water${off === 1 ? "" : "s"}`];
+    return hydrogens && off ? `Adding ${h}, taking off ${w}…` : off ? `Taking off ${w}…` : `Adding ${h}…`;
+  };
+  const add = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    onMark(null);
+    try {
+      await onAdd(chosen, watersAs);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
   const lit = (which: readonly number[]) => ({ onMouseEnter: () => onMark(which.flatMap((k) => sites[k].atoms)), onMouseLeave: () => onMark(null) });
   return (
     <motion.div
@@ -93,9 +119,9 @@ export default function ChainHydrogensCard({ asked: p, onAdd, onCancel, onMark }
       onClick={(e) => e.stopPropagation()}
     >
       <h2 id="chain-hydrogens-title" className="font-semibold mb-1">
-        Hydrogens of its chains
+        {p.chains ? "Hydrogens of its chains" : "Hydrogens of its waters"}
       </h2>
-      <div className="overflow-y-auto min-h-0 -mx-3">
+      <div className={`overflow-y-auto min-h-0 -mx-3 transition-opacity duration-150 ease-meno ${busy ? "opacity-50" : ""}`} inert={busy}>
         <ChoicesOpen value={{ open, setOpen }}>
           {rows.map(({ kind, sites: its }) => (
             <div key={kind}>
@@ -122,10 +148,22 @@ export default function ChainHydrogensCard({ asked: p, onAdd, onCancel, onMark }
               </ChoicesEasing>
             </div>
           ))}
+          {p.waters.all.length > 0 && (
+            <div onMouseEnter={() => onMark(waters)} onMouseLeave={() => onMark(null)}>
+              <MenuChoice
+                set={{
+                  name: `Waters, ${p.waters.all.length.toLocaleString("en")}`,
+                  now: WATERS_AS.find((w) => w.key === watersAs)!.name,
+                  options: WATERS_AS.map((w) => ({ name: w.name, on: watersAs === w.key, pick: () => setWatersAs(w.key) })),
+                }}
+              />
+            </div>
+          )}
         </ChoicesOpen>
         {said.map((s) => (
           <p key={s.said} className="px-3 mt-2 text-xs text-gh-gray">
-            {s.said}:{" "}
+            {s.said}
+            {s.residues.length ? ": " : ""}
             {s.residues.map((r, k) => (
               <span key={`${r.name} ${k}`} onMouseEnter={() => onMark(r.atoms)} onMouseLeave={() => onMark(null)} className="hover:text-gh-black">
                 {r.name}
@@ -138,7 +176,7 @@ export default function ChainHydrogensCard({ asked: p, onAdd, onCancel, onMark }
       </div>
       <p className="mt-2 text-xs" aria-live="polite">
         {total ? (
-          `${total.hydrogens.toLocaleString("en")} hydrogen${total.hydrogens === 1 ? "" : "s"}, charge ${total.charge ? chargeText(total.charge) : "0"}`
+          busy ? doing(total) : counted(total)
         ) : (
           <span className="text-gh-gray">{`${left.toLocaleString("en")} histidine${left === 1 ? "" : "s"} to choose`}</span>
         )}
@@ -149,17 +187,11 @@ export default function ChainHydrogensCard({ asked: p, onAdd, onCancel, onMark }
           Cancel
         </button>
         <button
-          onClick={() => {
-            try {
-              onAdd(chosen);
-            } catch (e: unknown) {
-              setError(e instanceof Error ? e.message : String(e));
-            }
-          }}
-          disabled={!total?.hydrogens}
+          onClick={() => void add()}
+          disabled={busy || (!total?.hydrogens && !total?.off)}
           className="h-7 px-3 rounded-md bg-accel-base text-white text-xs hover:opacity-90 disabled:opacity-40"
         >
-          Add hydrogens
+          {!p.chains && watersAs === "off" ? "Take off" : "Add hydrogens"}
         </button>
       </div>
     </motion.div>

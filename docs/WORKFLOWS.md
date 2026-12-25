@@ -592,7 +592,7 @@ A multiplicity follows from the same count, one more than the unpaired
 electrons, and is none where the drawing leaves them open (`electronsOf`).
 
 A long set is read in turns that let the page go on, as *Duplicates* is
-(`workflow/meno` `inTurns`): the step's card says how many it has been through,
+(`utils/inTurns.ts`): the step's card says how many it has been through,
 and *Stop* gives it up, with nothing put in.
 
 ### Path search

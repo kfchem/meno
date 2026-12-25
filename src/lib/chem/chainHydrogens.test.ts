@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { inventedChain, type InventedResidue } from "../../testing/inventedChain";
-import { bareOf, chainHydrogens, chainResidues, chainsSurvey, chainsTotal, FORMS, type ChainMolecule, type Chosen, type SiteKind } from "./chainHydrogens";
+import { bareOf, chainHydrogens, chainHydrogensInTurns, chainsSurvey, chainsTotal, FORMS, type ChainMolecule, type Chosen, type SiteKind } from "./chainHydrogens";
 import { RESIDUES } from "./chainResidues";
+import { chainResidues } from "./residueBonds";
 import { opposite, torsionOf, type Point } from "./placeHydrogens";
 
 /** The chains' hydrogens with each site as it stands at first, a histidine's on its delta nitrogen - or by kind. */
@@ -377,7 +378,7 @@ describe("what is not in the entry", () => {
     const j = m.atoms.findIndex((_, k) => bp.residueOf[k] === 3 && bp.names[k] === "CG2");
     expect(chainsSurvey({ ...m, bonds: [...m.bonds, { a1: i, a2: j, order: 1 }] }).left).toEqual([{ residue: 3, why: "bonds", names: ["CG1", "CG2"] }]);
   });
-  it("takes a residue's bond as its kind has it where its atoms stand too far apart for one to be found, and not further than two atoms a third between", () => {
+  it("takes a residue's bond as its kind has it where its atoms stand too far apart for one to be found, and not further than 3 angstroms", () => {
     const m = inventedChain(three("LYS"));
     const nz = m.atoms.indexOf(at(m, 2, "NZ"));
     const ce = at(m, 2, "CE");
@@ -388,12 +389,14 @@ describe("what is not in the entry", () => {
       const atoms = m.atoms.map((a, i) => (i === nz ? { ...a, x: ce.x + (n.x - ce.x) * k, y: ce.y + (n.y - ce.y) * k, z: ce.z + (n.z - ce.z) * k } : a));
       return { ...m, atoms, bonds: m.bonds.filter((b) => b.a1 !== nz && b.a2 !== nz) };
     };
-    const r = put(out(2.2));
-    expect(r.survey.left).toEqual([]);
-    expect(r.bonds.map((b) => [m.biopolymer.names[b.a1], m.biopolymer.names[b.a2], b.order])).toEqual([["CE", "NZ", 1]]);
-    expect(r.names(2).filter((n) => n.startsWith("HZ"))).toEqual(["HZ1", "HZ2", "HZ3"]);
+    for (const d of [2.2, 2.7, 2.99]) {
+      const r = put(out(d));
+      expect(r.survey.left).toEqual([]);
+      expect(r.bonds.map((b) => [m.biopolymer.names[b.a1], m.biopolymer.names[b.a2], b.order])).toEqual([["CE", "NZ", 1]]);
+      expect(r.names(2).filter((n) => n.startsWith("HZ"))).toEqual(["HZ1", "HZ2", "HZ3"]);
+    }
     expect(put(m).bonds).toEqual([]);
-    const far = put(out(2.6));
+    const far = put(out(3.01));
     expect(far.survey.left).toEqual([{ residue: 1, why: "bonds", names: ["CE", "NZ"] }]);
     expect(far.bonds).toEqual([]);
   });
@@ -631,5 +634,30 @@ describe("where the hydrogens stand", () => {
     const second = put(crowded).of(2).find((h) => h.name === "HG")!;
     expect(Math.abs(torsionOf(at(m, 2, "CA"), at(m, 2, "CB"), at(m, 2, "OG"), second))).toBeCloseTo(60, 0);
     expect(apart(first, second)).toBeGreaterThan(1.4);
+  });
+  it("takes a standard residue named with a fourth letter - a histidine by where its hydrogen is, a lysine with all of its own - for that residue", () => {
+    const m = inventedChain([{ name: "GLY" }, { name: "HIS" }, { name: "ILE" }, { name: "LYS", end: true }]);
+    const names = ["GLYX", "HISD", "ILEX", "LYSH"];
+    const four = { ...m, biopolymer: { ...m.biopolymer, residues: m.biopolymer.residues.map((r, i) => ({ ...r, name: names[i] })) } };
+    const [three, its] = [m, four].map((of) => chainsSurvey(of));
+    expect(its.sites).toEqual(three.sites);
+    const chosen = three.sites.map((s) => s.start ?? FORMS[s.kind][0].key);
+    expect(chainHydrogens(four, chosen)!.hydrogens.length).toBeGreaterThan(30);
+    expect(chainHydrogens(four, chosen)).toEqual(chainHydrogens(m, chosen));
+    // (one whose atoms are not that residue's is none)
+    const other = { ...four, biopolymer: { ...four.biopolymer, names: four.biopolymer.names.map((n) => (n === "NZ" ? "X1" : n)) } };
+    expect(chainsSurvey(other).sites.some((s) => s.kind === "lys")).toBe(false);
+  });
+  it("goes through the residues in turns, one over at each at the least, and says how many it has been through", () => {
+    const m = inventedChain([{ name: "ALA" }, { name: "SER" }, { name: "GLY" }, { name: "LYS", end: true }]);
+    const chosen = chainsSurvey(m).sites.map((s) => s.start);
+    const each = chainHydrogensInTurns(m, chosen, () => true);
+    const said: number[] = [];
+    let last = each.next();
+    for (; !last.done; last = each.next()) said.push(last.value);
+    expect([...new Set(said)]).toEqual([0, 1, 2, 3, 4]);
+    // (never due: all at once, and the same)
+    expect(chainHydrogensInTurns(m, chosen, () => false).next()).toEqual({ done: true, value: last.value });
+    expect(last.value).toEqual(chainHydrogens(m, chosen));
   });
 });

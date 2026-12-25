@@ -46,6 +46,8 @@ describe("a right-click on a molecule in 3D", () => {
     for (const atom of [3, 1, 2, 0]) st().chooseAtom3d(id, atom);
     const { menu, line } = rightClick({ atom: 2 });
     expect(menu).toMatchObject({ kind: "molecule3d", id, parts3d: true, atom: 2 });
+    // (the atoms it opened on, whatever is selected from it since)
+    expect(menu.atoms3d).toEqual([3, 1, 2, 0]);
     expect(line).toBe("4 atoms");
     expect(st().chosen3d).toEqual({ id, atoms: [3, 1, 2, 0], bonds: [] });
     expect(st().sel3d.size).toBe(0);
@@ -72,6 +74,7 @@ describe("a right-click on a molecule in 3D", () => {
     st().chooseAtom3d(id, 3);
     const { menu, line } = rightClick({ bond: 1 });
     expect(menu).toMatchObject({ parts3d: true, bond: 1 });
+    expect(menu.atoms3d).toEqual([1, 2]);
     expect(menu.atom).toBeUndefined();
     expect(line).toBe("This bond");
     expect(st().chosen3d).toEqual({ id, atoms: [], bonds: [1] });

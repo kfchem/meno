@@ -2,24 +2,16 @@
  * Meno's Duplicates and As conformers run from the page in turns (workflow/meno
  * `runMenoInTurns`): its card says it is running, and how far, while it
  * works; its results go in at the end as one edit; Run pressed again
- * meanwhile starts nothing more. Check structures the same (`inTurns`).
+ * meanwhile starts nothing more. Check structures the same (utils/inTurns).
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /** Its turns, as the test has them: one an entry, each waiting to be let go where the gate is shut. */
 const gate = { shut: false, waiting: [] as (() => void)[] };
-vi.mock("../workflow/meno", async (actual) => {
-  const meno = await actual<typeof import("../workflow/meno")>();
+vi.mock("../utils/inTurns", async (actual) => {
+  const turns = await actual<typeof import("../utils/inTurns")>();
   const held = { slice: 0, tell: 0, pause: () => (gate.shut ? new Promise<void>((go) => gate.waiting.push(go)) : Promise.resolve()) };
-  return {
-    ...meno,
-    inTurns: (...[make, how]: Parameters<typeof meno.inTurns>) => meno.inTurns(make, { ...how, ...held }),
-    runMenoInTurns: (...args: Parameters<typeof meno.runMenoInTurns>) =>
-      meno.runMenoInTurns(args[0], args[1], args[2], args[3], args[4], {
-        ...args[5],
-        ...held,
-      }),
-  };
+  return { ...turns, inTurns: (...[make, how]: Parameters<typeof turns.inTurns>) => turns.inTurns(make, { ...how, ...held }) };
 });
 
 /** What tells As conformers which stereoisomer each is, stood in for: all one, after what the test does meanwhile, and what it waits for. */

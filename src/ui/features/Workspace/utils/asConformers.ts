@@ -9,6 +9,8 @@
  * ./framesOfFiles).
  */
 import type { Molecule3D } from "../store/types";
+import type { Biopolymer } from "../../../../lib/chem/biopolymer";
+import { recordsIn, withEach } from "../../../../lib/chem/entryRecords";
 import { frameBondsOf } from "./molecule3d";
 import { asConformers, compoundKey, compoundKeysAsked } from "../workflow/meno";
 import { frameXyz, howUnlike, recordOfSet, setEntries } from "../workflow/entries";
@@ -245,10 +247,20 @@ function framesJoined(ms: readonly Molecule3D[], placed: (m: Molecule3D, xyz: nu
     title: _title,
     calc: _calc,
     conformerSet: _conformerSet,
+    biopolymer,
+    fileResidues,
     ...rest
   } = base;
+  // (what each one's file says of its atoms, frame by frame, by the names and residues the first has them in)
+  const ofEach = (bp: Biopolymer): Biopolymer => {
+    const files = each.map(({ m, f }) => ({ of: m.biopolymer ?? m.fileResidues, f }));
+    const known = files.every(({ of }) => of?.entry && !of.entry.blank);
+    return withEach(bp.entry && !known ? { ...bp, entry: { ...bp.entry, blank: true } } : bp, files.map(({ of, f }) => (of ? recordsIn(of, f) : {})));
+  };
   return {
     ...rest,
+    ...(biopolymer ? { biopolymer: ofEach(biopolymer) } : {}),
+    ...(fileResidues ? { fileResidues: ofEach(fileResidues) } : {}),
     atoms: base.atoms.map((a, k) => ({ ...a, x: xyz[0][3 * k], y: xyz[0][3 * k + 1], z: xyz[0][3 * k + 2] })),
     frames: xyz.slice(1),
     ...(energies.some(Number.isFinite) ? { energies } : {}),

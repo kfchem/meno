@@ -383,5 +383,18 @@ describe("a molecule's other conformers drawn with it", () => {
     await hidden.frames(30);
     expect(heights(hidden)).toHaveLength(0);
     expect(hidden.balls(5).length).toBeGreaterThan(0);
+    // the ribbon in a colour of its own, each frame's
+    const colours = (o: typeof smooth) => {
+      const found = new Set<string>();
+      (o.everything() as THREE.Scene).traverse((x) => {
+        const at = (x as THREE.Mesh).isMesh && !(x as THREE.InstancedMesh).isInstancedMesh ? (x as THREE.Mesh).geometry.getAttribute("color") : null;
+        for (let i = 0; i < (at?.count ?? 0); i++) found.add(`#${new THREE.Color(at!.getX(i), at!.getY(i), at!.getZ(i)).getHexString()}`);
+      });
+      return [...found];
+    };
+    expect(colours(smooth)).not.toContain("#0072b2");
+    const blue = await overlay({ m: { ...m, chainsDrawn: { primary: { chains: [{ chain: "A", colour: "#0072b2" }] } } }, on: true });
+    await blue.frames(30);
+    expect(colours(blue)).toEqual(["#0072b2"]);
   });
 });

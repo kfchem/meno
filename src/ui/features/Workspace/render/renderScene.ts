@@ -17,7 +17,7 @@ import { writeGltf, type GltfAnimation, type GltfChannel, type GltfMaterial, typ
 import { tubeAlong, unitCylinder, unitRing, unitSphere, type Shape as Solid } from "../../../../lib/scene/shapes";
 import type { Mesh } from "../utils/isosurface";
 import { bentPieces } from "../utils/stickBend";
-import { ribbonMesh } from "../utils/ribbon";
+import { ribbonMesh, ribbonsBy } from "../utils/ribbon";
 import { memberStyle, paled, paledPoints } from "../utils/memberLook";
 import { framesThrough, laidWith, placesAmong } from "../utils/superposition3d";
 import { ALIKE } from "../utils/together3d";
@@ -515,7 +515,7 @@ export function renderScene(shown: readonly Shown3D[], style: Style3D, ask: Rend
       const mat = kept(`ribbon ${made} ${drawn.roughness} ${drawn.metalness}`, () => ({ ...moleculeMaterial("#ffffff", drawn, made), name: `ribbon ${made}` }));
       const ribbonOf = (x: Sample) => {
         // (ribbonMesh sizes the ribbon in its places' units to the ångström: here ångströms)
-        const r = ribbonMesh(x.places, runs, bp, own.ribbonColours, 1, 1, through);
+        const r = ribbonMesh(x.places, runs, bp, ribbonsBy(own.ribbonColours, m.chainsDrawn?.[look]), 1, 1, through);
         if (pale) paledPoints(r.colours, ALIKE);
         const at = meshes.length;
         meshes.push({ name: `ribbon ${materials[mat].name}`, positions: r.positions, normals: r.normals, indices: r.indices, ...(plain ? {} : { colours: rgba(r.colours) }), material: mat });

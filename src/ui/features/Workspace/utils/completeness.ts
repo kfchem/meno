@@ -12,8 +12,10 @@ import { lacksHydrogens as lacking } from "../../../../lib/chem/skeleton";
 import type { Unmarked } from "../../../../lib/calc/output";
 import { writeMolfile3d } from "../../../../lib/chem/molWriter";
 import { readMolfile } from "../../../../lib/chem/ctfile";
-import { chainRuns, isWater, type Biopolymer } from "../../../../lib/chem/biopolymer";
-import { bareOf, chainResidues, chainsHaveHydrogens, isCap, type Bare } from "../../../../lib/chem/chainHydrogens";
+import { chainRuns, isWater, withAdded, type Biopolymer } from "../../../../lib/chem/biopolymer";
+import { bareOf, chainsHaveHydrogens, type Bare } from "../../../../lib/chem/chainHydrogens";
+import { residueKind, standardName } from "../../../../lib/chem/chainResidues";
+import { chainResidues, isCap } from "../../../../lib/chem/residueBonds";
 import { metal } from "../../../../lib/chem/perception/elements";
 import type { Component } from "../../../../lib/chem/ccd";
 import type { ParsedBond } from "../../../../lib/chem/molecule";
@@ -239,6 +241,32 @@ export function stillBareMark(m: Pick<Molecule3D, "atoms" | "bonds" | "biopolyme
   return some ? withoutHMark(bare) : null;
 }
 
+/**
+ * What is said of skeletons among the molecules written to a file of
+ * coordinates, before it is: that they have no hydrogens - or, of one that
+ * has some, what of it has none, an entry's waters, say - and that they are
+ * written so: in an SD file (`marked`), so that no reader adds any. Null
+ * where none is a skeleton.
+ */
+export function skeletonsWritten(ms: readonly (Known & Pick<Molecule3D, "wholeWithoutH">)[], marked: boolean): string | null {
+  const lacking = ms.filter(isSkeleton);
+  if (!lacking.length) return null;
+  const n = lacking.length;
+  if (n > 1) return `${n.toLocaleString("en")} molecules written have no hydrogens${lacking.some((m) => hasHydrogens(m)) ? ", or lack some" : ""}: they are written ${marked ? "as skeletons, so that no reader adds any" : "as they are"}.`;
+  const [m] = lacking;
+  const as = `it is written ${marked ? "as a skeleton, so that no reader adds any" : "as it is"}.`;
+  if (!hasHydrogens(m)) return `A molecule written has no hydrogens: ${as}`;
+  const { residues, ends, waters, others } = stillBare(m);
+  const open = new Set(stillUnknown(m));
+  // (a nucleotide by itself, in no run of a chain, is a residue among those counted, and no ligand as well)
+  const inChains = new Set(m.biopolymer ? chainResidues({ atoms: m.atoms, biopolymer: m.biopolymer }).filter((r) => residueKind(m.biopolymer!.residues[r].name)) : []);
+  const ligands = ligandGroups(m).filter((g) => lacksHydrogens(m, g, open.has(g[0])) && !g.every((i) => inChains.has(m.biopolymer!.residueOf[i]))).length;
+  const what = [...counted(residues, "residue"), ...counted(ends, "cut chain end"), ...counted(ligands, "ligand"), ...counted(waters, "water"), ...counted(others, "other atom")];
+  if (!what.length) return `A molecule written lacks some of its hydrogens: ${as}`;
+  const last = what.pop()!;
+  return `A molecule written has ${what.length ? `${what.join(", ")} and ` : ""}${last} without hydrogens: ${as}`;
+}
+
 /** Whether some of the molecule, or of `atoms`, has hydrogens: bond orders are sought from its shape only then. */
 export function hasHydrogens(m: Pick<Molecule3D, "atoms">, atoms?: readonly number[]): boolean {
   return (atoms ?? m.atoms.map((_, i) => i)).some((i) => m.atoms[i]?.el === "H");
@@ -349,18 +377,21 @@ export function bondsAmong(m: Pick<Molecule3D, "bonds">, atoms: readonly number[
 /**
  * A molecule given hydrogens (`given`: the atom each is on, and where it
  * stands), after its atoms: each bonded to its atom, in the same residue of
- * a biopolymer, tied to no atom of a drawing. Asked of a molecule of one
- * frame: any other would have none of them.
+ * a biopolymer, or of the residues its file told of; tied to no atom of a
+ * drawing. Asked of a molecule of one frame: any other would have none of
+ * them.
  */
 export function withHydrogens(m: Molecule3D, given: readonly { on: number; x: number; y: number; z: number }[]): Molecule3D {
   const n = m.atoms.length;
-  const bp = m.biopolymer;
+  // (each by the atom it is on, and by its element's symbol alone: a PDB file written gives it a name free in its residue)
+  const inResidues = given.map(({ on }) => ({ name: "H", on }));
   return {
     ...m,
     atoms: [...m.atoms, ...given.map(({ x, y, z }) => ({ el: "H", x, y, z }))],
     bonds: [...m.bonds, ...given.map((h, k) => ({ a1: h.on, a2: n + k, order: 1 }))],
     ...(m.drawnFrom ? { drawnFrom: [...m.drawnFrom, ...given.map(() => null)] } : {}),
-    ...(bp ? { biopolymer: { ...bp, names: [...bp.names, ...given.map(() => "H")], residueOf: [...bp.residueOf, ...given.map((h) => bp.residueOf[h.on])] } } : {}),
+    ...(m.biopolymer ? { biopolymer: withAdded(m.biopolymer, inResidues) } : {}),
+    ...(m.fileResidues ? { fileResidues: withAdded(m.fileResidues, inResidues) } : {}),
   };
 }
 
@@ -393,7 +424,7 @@ export function withComponents(m: Molecule3D, components: ReadonlyMap<string, Co
   const given: number[] = [];
   const chosen = new Set((m.hydrogensAdded ?? []).flatMap((g) => (g.by === "chosen" ? g.atoms.map((i) => bp.residueOf[i]) : [])));
   bp.residues.forEach((residue, r) => {
-    const c = components.get(residue.name);
+    const c = components.get(standardName(residue.name));
     if (!c || chosen.has(r) || isWater(residue) || !members[r].length) return;
     const atomOf = new Map(c.atoms.map((a) => [a.name, a]));
     const named = members[r].map((i) => atomOf.get(bp.names[i]));

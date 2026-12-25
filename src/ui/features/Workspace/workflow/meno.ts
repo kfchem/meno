@@ -32,6 +32,8 @@ import { displaceRead, kindInfo, optionsOf, WINDOW_NEEDED, type Holds3D, type St
 import { rmsd } from "../../../../lib/chem/rigidFit";
 import { AlikeWhereTheyStand, cappedSaid, openSaid, SAME_CONFORMER, Sameness } from "./sameConformer";
 import { least } from "../../../../lib/chem/lists";
+import { inTurns, type Turns } from "../utils/inTurns";
+import { drained } from "../../../../lib/turns";
 import { boltzmann } from "../../../../lib/boltzmann";
 import { factor } from "../../../../lib/units";
 import { imaginaryWords, levelOf, type CalcInfo } from "../../../../lib/calc/output";
@@ -67,7 +69,7 @@ export function runMeno(kind: StepKind, entries: readonly SetEntry[], holds: Hol
     case "energy-window":
       return options.within === "each value" ? energyWindowByValue(entries, holds, windowOf(options.window), String(options.groupBy ?? "")) : energyWindow(entries, windowOf(options.window), holds);
     case "duplicates":
-      return drain(duplicates(entries, holds, mirrorsOf(options), never, options.within === "each value" ? String(options.groupBy ?? "") : undefined, levels));
+      return drained(duplicates(entries, holds, mirrorsOf(options), never, options.within === "each value" ? String(options.groupBy ?? "") : undefined, levels));
     case "populations":
       return populations(entries, Number(options.temperature));
     case "choose":
@@ -177,7 +179,7 @@ export function runMenoDrawn(kind: StepKind, entries: readonly DrawnEntry[], own
     }
     case "duplicates": {
       const options = optionsOf(kindInfo(kind).options ?? [], own);
-      return drain(duplicatesDrawn(entries, never, options.within === "each value" ? String(options.groupBy ?? "") : undefined));
+      return drained(duplicatesDrawn(entries, never, options.within === "each value" ? String(options.groupBy ?? "") : undefined));
     }
     default:
       return { ok: false, said: "Meno does not do this itself on structures drawn" };
@@ -213,14 +215,6 @@ export function enumerateOutcome(r: Enumerated, entries: readonly DrawnEntry[], 
 
 
 /**
- * How a step done in turns goes: each turn as long as `slice` by the clock
- * `now` (milliseconds), the turns let go between (`pause`), told how many
- * entries it has been through at most every `tell` (`onDone`), and given
- * up where it is `stopped`.
- */
-export type Turns = { onDone?: (done: number) => void; pause?: () => Promise<void>; slice?: number; tell?: number; now?: () => number; stopped?: () => boolean };
-
-/**
  * `runMeno`, Duplicates and As conformers done in turns that let the page
  * go on between them - thousands of conformers alike, or hundreds whose
  * atoms are listed in as many orders, take seconds - saying after each how
@@ -244,64 +238,6 @@ export async function runDuplicatesDrawnInTurns(entries: readonly DrawnEntry[], 
   if (!entries.length) return { ok: false, said: "Nothing came in" };
   const options = optionsOf(kindInfo("duplicates").options ?? [], own);
   return inTurns((due) => duplicatesDrawn(entries, due, options.within === "each value" ? String(options.groupBy ?? "") : undefined), how);
-}
-
-/**
- * Work done in turns that let the page go on between them (`make`, told
- * when its turn is up: `due`), saying after each how many entries it has
- * been through, and given up between two where it is stopped: null.
- */
-export async function inTurns<T>(make: (due: () => boolean) => Generator<number, T>, how: Turns): Promise<T | null> {
-  const now = how.now ?? (() => performance.now());
-  const least = how.slice ?? TURN_MS;
-  let slice = least;
-  let began = now();
-  let told = began;
-  const turns = make(() => now() - began >= slice);
-  for (;;) {
-    const turn = turns.next();
-    if (turn.done) return turn.value;
-    // (said at most so often: each saying draws the card again)
-    if (now() - told >= (how.tell ?? TELL_MS)) {
-      how.onDone?.(turn.value);
-      told = now();
-    }
-    const left = now();
-    await (how.pause ?? nextTurn)();
-    if (how.stopped?.()) return null;
-    began = now();
-    // (the page's own turn taken into account - a frame drawn, say: each slice at least four times as long as it took, so that the work has four fifths of the time, up to TURN_MOST_MS, the page still answering within a frame or three)
-    slice = Math.min(TURN_MOST_MS, Math.max(least, 4 * (began - left)));
-  }
-}
-
-/** How long a turn of Duplicates' is before it lets the page go on, at least and at most, and how often at most it says how far it is, in milliseconds. */
-export const TURN_MS = 11;
-export const TURN_MOST_MS = 50;
-export const TELL_MS = 100;
-
-/**
- * The next turn of the page's - what waits to be drawn, or pointed at,
- * done first - by a message posted to itself: a timer of nought, set again
- * and again, is held to four milliseconds at the least, and the turns cost
- * more than the work.
- */
-const nextTurn = () =>
-  new Promise<void>((resolve) => {
-    const { port1, port2 } = new MessageChannel();
-    port1.onmessage = () => {
-      port1.close();
-      resolve();
-    };
-    port2.postMessage(null);
-  });
-
-/** What work done in turns comes to, done all at once. */
-function drain<T>(turns: Generator<number, T>): T {
-  for (;;) {
-    const turn = turns.next();
-    if (turn.done) return turn.value;
-  }
 }
 
 /**
@@ -352,7 +288,7 @@ export function pushTo<K, V>(groups: Map<K, V[]>, key: K, value: V): Map<K, V[]>
 }
 
 /** `asConformersInTurns`, done at once. */
-export const asConformers = (entries: readonly SetEntry[]): Outcome3D => drain(asConformersInTurns(entries, never));
+export const asConformers = (entries: readonly SetEntry[]): Outcome3D => drained(asConformersInTurns(entries, never));
 
 /**
  * A compound set as a conformer set: entries of the same constitution, as
@@ -1001,7 +937,7 @@ const bondsOf = (e: SetEntry) => e.bonds.map((b) => `${Math.min(b.a1, b.a2)}-${M
  * conformers took minutes. `measure` is the RMSD (counted, in a test).
  */
 export function keptApart(order: readonly SetEntry[], most: number, measure: (p: readonly number[], q: readonly number[]) => number = rmsd): SetEntry[] {
-  return drain(keptApartInTurns(order, most, measure, never));
+  return drained(keptApartInTurns(order, most, measure, never));
 }
 
 /** A turn that is never over: work done at once. */

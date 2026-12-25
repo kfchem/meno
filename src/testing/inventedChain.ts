@@ -24,6 +24,7 @@ export type InventedResidue = {
 export type InventedLink = [number, string, number, string];
 export type InventedMetal = { el: string; to: [number, string][] };
 export type InventedExtra = {
+  /** Bonds between residues beside the chain's own, each in a LINK record too, as an entry has them. */
   links?: InventedLink[];
   metals?: InventedMetal[];
   /** A water far from the chain. */
@@ -131,6 +132,10 @@ export function inventedPdb(residues: InventedResidue[], extra: InventedExtra = 
       b.z -= z * k;
     }
   const lines: string[] = [...(extra.head ?? [])];
+  for (const [r, a, s, b] of extra.links ?? []) {
+    const [p, q] = [[r, a] as const, [s, b] as const].map(([k, n]) => `${` ${n}`.padEnd(4)} ${residues[k].name.padStart(3)} ${residues[k].chain ?? "A"}${String(residues[k].seq ?? k + 1).padStart(4)} `);
+    lines.push(`LINK        ${p}${" ".repeat(15)}${q}     1555   1555`);
+  }
   let serial = 0;
   const write = (record: string, name: string, alt: string, res: string, chain: string, seq: number, p: P, el: string, occupancy = 1) => lines.push(atomLine(++serial, { record, name, alt, res, chain, seq, at: p, el, occupancy }));
   atoms.forEach((a) => {

@@ -13,7 +13,7 @@
  * atoms are drawn at, about its centre, in the page's units.
  */
 import * as THREE from "three";
-import type { Biopolymer, ChainRun, Structure } from "../../../../lib/chem/biopolymer";
+import type { Biopolymer, ChainRun, ChainsDrawn, Structure } from "../../../../lib/chem/biopolymer";
 
 /** How wide and how thick the band is, in ångströms: through a helix, a strand and elsewhere; and how wide a strand's arrowhead starts. */
 export const RIBBON_SIZE = {
@@ -25,6 +25,15 @@ export const RIBBON_SIZE = {
 
 /** A ribbon's colours: by its secondary structure, its chain, or along its sequence - or one colour (lib/chem/style3d). */
 export type RibbonColours = "structure" | "chain" | "sequence" | `#${string}`;
+
+/** What a molecule's ribbons are coloured by: the style's way - but for the chains the chemist has given a colour of their own, by their letters. */
+export type RibbonsBy = RibbonColours | { rest: RibbonColours; chains: ReadonlyMap<string, string> };
+
+/** How a molecule's ribbons are coloured in a look: `by`, the style's way, and the colours chosen for its chains there (`said`, `Molecule3D.chainsDrawn`). */
+export function ribbonsBy(by: RibbonColours, said: ChainsDrawn | undefined): RibbonsBy {
+  const own = (said?.chains ?? []).flatMap((c) => (c.colour ? [[c.chain, c.colour] as const] : []));
+  return own.length ? { rest: by, chains: new Map(own) } : by;
+}
 
 /** Each kind's colour: muted, as the surfaces' are (lib/chem/style3d). */
 export const STRUCTURE_COLOURS: Record<Structure | "coil", string> = { helix: "#c75a6b", strand: "#e2b04a", coil: "#a8adb3" };
@@ -39,7 +48,9 @@ const SIDES = 10;
 export type RibbonPoint = { at: THREE.Vector3; along: THREE.Vector3; across: THREE.Vector3; w: number; h: number; colour: THREE.Color; residue: number };
 
 /** Each residue's colour in a run, as `by` says. */
-function coloursOf(bp: Biopolymer, run: ChainRun, by: RibbonColours, chainIndex: Map<string, number>): THREE.Color[] {
+function coloursOf(bp: Biopolymer, run: ChainRun, all: RibbonsBy, chainIndex: Map<string, number>): THREE.Color[] {
+  // (a run is one chain's)
+  const by = typeof all === "string" ? all : ((all.chains.get(bp.residues[run.residues[0]].chain) as `#${string}` | undefined) ?? all.rest);
   return run.residues.map((r, i) => {
     if (by === "chain") return new THREE.Color(CHAIN_COLOURS[(chainIndex.get(bp.residues[r].chain) ?? 0) % CHAIN_COLOURS.length]);
     // (from blue at its start to red at its end)
@@ -92,7 +103,7 @@ export function ribbonPoints(
   places: ArrayLike<number>,
   run: ChainRun,
   bp: Biopolymer,
-  by: RibbonColours,
+  by: RibbonsBy,
   scale: number,
   k: number,
   steps = STEPS,
@@ -186,7 +197,7 @@ function cornerOf(pt: RibbonPoint, up: THREE.Vector3, s: number): { at: THREE.Ve
 }
 
 /** The ribbons of a molecule's runs, drawn round their points (`ribbonPoints`): a band of `SIDES` sides, each end closed - at `scale` of their full size, or each run at its own, none for one at 0. */
-export function ribbonMesh(places: ArrayLike<number>, runs: readonly ChainRun[], bp: Biopolymer, by: RibbonColours, scale: number | ArrayLike<number>, k: number, through: Through = null): RibbonMesh {
+export function ribbonMesh(places: ArrayLike<number>, runs: readonly ChainRun[], bp: Biopolymer, by: RibbonsBy, scale: number | ArrayLike<number>, k: number, through: Through = null): RibbonMesh {
   const chainIndex = chainsOf(bp);
   const sizeOf = (i: number) => (typeof scale === "number" ? scale : scale[i]);
   const lines = runs.map((run, i) => (sizeOf(i) > 0 ? ribbonPoints(places, run, bp, by, sizeOf(i), k, STEPS, chainIndex, through) : [])).filter((l) => l.length >= 2);

@@ -6,7 +6,8 @@
 import { keptBondRead, keptCentreRead } from "../configuration/kept";
 import { crossingsHeld } from "../chem/crossings";
 import { ATOM_NUMBER_KINDS, isNumberKind, numberTextOff, type AtomNumberKind } from "./atomNumbers";
-import { readBiopolymer, readChainsDrawn, type ChainsDrawn } from "../../../../lib/chem/biopolymer";
+import { readBiopolymer, readChainsDrawn, type Biopolymer, type ChainsDrawn } from "../../../../lib/chem/biopolymer";
+import { recordsIn, withEach, withFramesLeft } from "../../../../lib/chem/entryRecords";
 import { propertiesIn } from "../../../../lib/entry";
 import type { ClipItem } from "../../../../lib/clipboard";
 import { MARK_REACH } from "../document";
@@ -923,9 +924,17 @@ export function readCarried3D(given: unknown): Carried3D | null {
       : undefined;
   const stereo = readStereo(m.stereo, n, bonds.length);
   const numbers = readAtomNumbers(m.atomNumbers, n);
-  const biopolymer = readBiopolymer(m.biopolymer, n);
+  // (what its file says of the atoms in each frame, of the frames that read; not for as many as it has, it is what the first says of all)
+  const inFrames = (bp: Biopolymer | undefined) => {
+    const kept = bp && withFramesLeft(bp, keep);
+    if (!bp || kept) return kept;
+    leftOut("frameValues");
+    return withEach(bp, [recordsIn(bp, 0)]);
+  };
+  const biopolymer = inFrames(readBiopolymer(m.biopolymer, n));
+  const fileResidues = inFrames(readBiopolymer(m.fileResidues, n));
+  if ((m.biopolymer !== undefined && !biopolymer) || (m.fileResidues !== undefined && !fileResidues)) leftOut("biopolymer");
   const superposed = superposedRead(m.superposed, n);
-  if (m.biopolymer !== undefined && !biopolymer) leftOut("biopolymer");
   // (what is chosen to be seen of its chains, in each look: one that does not read is as the look has it, and said)
   const chainsDrawn: Partial<Record<Look3D, ChainsDrawn>> = {};
   if (m.chainsDrawn !== undefined && biopolymer) {
@@ -985,6 +994,7 @@ export function readCarried3D(given: unknown): Carried3D | null {
     ...(m.partsAlone === true ? { partsAlone: true as const } : {}),
     ...(centresOf(m.centres, n) ? { centres: centresOf(m.centres, n) } : {}),
     ...(biopolymer ? { biopolymer } : {}),
+    ...(fileResidues ? { fileResidues } : {}),
     ...(Object.keys(chainsDrawn).length ? { chainsDrawn } : {}),
     ...(bondOrders ? { bondOrders } : {}),
     ...(m.chainOrders === "dictionary" || m.chainOrders === "chosen" ? { chainOrders: m.chainOrders } : {}),

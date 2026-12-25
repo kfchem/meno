@@ -32,6 +32,7 @@ export default function ExportCard({
   selected,
   known,
   skeletons,
+  bare,
   said,
   beside,
   onExport,
@@ -49,8 +50,10 @@ export default function ExportCard({
   known: (ids: readonly number[]) => Partial<Record<Known, string | number>>;
   /** How many of the molecules in 3D, by their ids, are skeletons - their hydrogens not there (lib/chem/skeleton). */
   skeletons: (ids: readonly number[]) => number;
-  /** What a kind of file cannot hold of what is written, said in plain words over its options; none where it holds it all. */
-  said?: (writerId: string) => string | null;
+  /** What is said of the skeletons among them as they are written, and whether the file marks them as such (utils/completeness `skeletonsWritten`). */
+  bare: (ids: readonly number[], marked: boolean) => string | null;
+  /** What a kind of file does not say of what is written as it is, in plain words over its options, a sentence for each thing; none where it says it all. */
+  said?: (writerId: string) => readonly string[];
   /** Where it stands beside the button that asked for it, over other words than the page's: solid there. None: over the middle of the canvas. */
   beside?: CardBeside;
   onExport: (writer: Writer, values: OptionValues, molecules: number[]) => void;
@@ -71,6 +74,7 @@ export default function ExportCard({
   const lacking = writer.takes === "molecule" ? skeletons(given) : what.solid && WRITES_3D.has(writer.id) ? skeletons(selected) : 0;
   const refused = writer.takes === "molecule" && lacking > 0;
   const ready = (writer.takes !== "molecule" || given.length > 0) && !refused;
+  const notes = refused ? [] : (said?.(writer.id) ?? []);
 
   const exportRef = useRef<HTMLButtonElement>(null);
   // (the keys given to Export as it opens, once: given again each time the
@@ -134,18 +138,16 @@ export default function ExportCard({
       {/* (said first, above the options: in view however many there are) */}
       {lacking > 0 && (
         <p role="note" className={`mb-3 text-xs ${refused ? "text-red-700" : "text-gh-gray"}`}>
-          {refused
-            ? skeletonWhy(lacking)
-            : lacking === 1
-              ? `A molecule written has no hydrogens: it is written ${writer.id === "sdf" ? "as a skeleton, so that no reader adds any" : "as it is"}.`
-              : `${lacking.toLocaleString("en")} molecules written have no hydrogens: they are written ${writer.id === "sdf" ? "as skeletons, so that no reader adds any" : "as they are"}.`}
+          {refused ? skeletonWhy(lacking) : bare(selected, writer.id === "sdf")}
         </p>
       )}
       {/* (what this kind cannot hold of it, and so leaves out: said before it is written, never silently) */}
-      {!refused && said?.(writer.id) && (
-        <p role="note" className="text-xs text-gh-gray mb-3">
-          {said(writer.id)}
-        </p>
+      {notes.length > 0 && (
+        <div role="note" className="mb-3 space-y-1.5 text-xs text-gh-gray">
+          {notes.map((s) => (
+            <p key={s}>{s}</p>
+          ))}
+        </div>
       )}
       {shown.length > 0 && !refused && (
         <motion.div key={`${writer.id}:${given.join(",")}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.16 }} className="mb-3">

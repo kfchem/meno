@@ -5,8 +5,8 @@ import { drawnFromSmiles } from "../chem/testdata/identityCases";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
+import { inTurns } from "../utils/inTurns";
 import { checked, checkedInTurns, overOf, partFormula, readOf, untoldSaid, type Check } from "./checkStructures";
-import { inTurns } from "./meno";
 
 const none = new Set<Check>();
 /** What the step says of a drawing, its options at their defaults but for those kept. */

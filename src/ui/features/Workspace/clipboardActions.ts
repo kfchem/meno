@@ -28,7 +28,7 @@ import { buttonHeld } from "./components/buttonHeld";
 import { cutLands, takesNothing } from "./utils/cutLands";
 import { selectionMoving } from "./utils/dragSelection";
 import { markOfKey } from "./utils/markPlaces";
-import { partTaken } from "./utils/partTaken";
+import { entryPartTaken, partTaken } from "./utils/partTaken";
 import { selects } from "./utils/pdfSelection";
 import { centredAt, clipItems, drawsPicture, hasFlow, holdsAnything, pastePlace, type PastesAt } from "./utils/copyPaste";
 import { pictureOnClipboard, picturePng, pictureToAdd } from "./utils/pictures";
@@ -40,6 +40,8 @@ type Pt = { x: number; y: number };
 export const NOTHING_TO_COPY = "Nothing to copy: select something, or point at a structure.";
 /** What a cut says likewise. */
 export const NOTHING_TO_CUT = "Nothing to cut: select something, or point at a structure.";
+/** What a cut of a part of a PDB entry says where the entry was changed while the copy was made. */
+export const ENTRY_CHANGED = "The entry changed while a part of it was being copied, and was left as it is.";
 /** What a cut says of the things it left, changed while its copy was being made: the clipboard does not hold them as they are. */
 export const changedNotCut = (things: number) =>
   things === 1 ? "One thing changed while it was being copied, and was left on the page." : `${things} things changed while they were being copied, and were left on the page.`;
@@ -138,8 +140,9 @@ export function useClipboardActions(
   // selected, or with nothing selected the one under the pointer - as they
   // are shown; and those molecules' ids, for a cut.
   // (`only`: one molecule in 3D, alone - what its own menu was opened on)
-  const part = useCallback((only?: number): { part: Drawn; ids3d: number[]; cut?: Drawn } | null => {
-    return partTaken(store.getState(), only);
+  // (and with atoms or bonds selected in a PDB entry, those atoms, as a molecule of their own; `parts3d`, what of the entry a cut takes away)
+  const part = useCallback((only?: number): { part: Drawn; ids3d: number[]; cut?: Drawn; parts3d?: { id: number; atoms: number[]; bonds: number[] } } | null => {
+    return (only == null ? entryPartTaken(store.getState()) : null) ?? partTaken(store.getState(), only);
   }, [store]);
 
   // (which copy was begun last - a copy, a SMILES, a picture: one begun before it, done later, writes nothing over it - and whether that
@@ -244,7 +247,18 @@ export function useClipboardActions(
     // (a bond selected alone goes alone, as Delete takes it: its two atoms, copied with it, stay - utils/partTaken `cut`)
     // (only as the clipboard was given it: what changed meanwhile stays, and is said to; what is gone already is not asked after)
     const before = store.getState();
-    const { part: goes, ids3d, stay } = cutLands(taken, was, before, { landings: landings.slice(done), inHand: buttonHeld() || selectionMoving.active });
+    const inHand = buttonHeld() || selectionMoving.active;
+    // (atoms of a PDB entry by their places in it: one changed meanwhile has others there, by another cut too - and one in hand is let be)
+    if (taken.parts3d) {
+      const { id } = taken.parts3d;
+      const [had, has] = [was, before].map((s) => s.molecules3d.find((m) => m.id === id));
+      if (!has) return;
+      if (has.atoms !== had?.atoms || has.bonds !== had.bonds || (inHand && (has.at.x !== had.at.x || has.at.y !== had.at.y))) return onError(ENTRY_CHANGED);
+      before.removeParts3d(id, taken.parts3d);
+      landings.push([before, store.getState()]);
+      return;
+    }
+    const { part: goes, ids3d, stay } = cutLands(taken, was, before, { landings: landings.slice(done), inHand });
     const left = goes ? before.deleteDrawn(goes, ids3d) : 0;
     const now = store.getState();
     landings.push([before, now]);

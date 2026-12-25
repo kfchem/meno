@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from "../store";
-import { createWorkspaceDocument } from "../document";
+import { addMolecule3d, createWorkspaceDocument } from "../document";
 import { aboutDrawing, colourTargetGone, menuTargetGone, pushFromMenu } from "./menuTarget";
 import { ringKeyOf } from "./rings";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
@@ -121,6 +121,13 @@ describe("a colour card over what an undo took away (it closes; a ring is filled
     doc.undo();
     expect(colourTargetGone({ atoms: [again[0]], bonds: [], rings: [] }, store.getState())).toBe(true);
     expect(colourTargetGone({ atoms: [], bonds: [bond], rings: [] }, store.getState())).toBe(true);
+    // and the PDB entry of a card for its chains
+    doc.edit("add", (d) => addMolecule3d(d, { atoms: [{ el: "C", x: 0, y: 0, z: 0 }], bonds: [], at: { x: 0, y: 0 } }));
+    const entry = state().molecules3d[0].id;
+    const ribbons = { atoms: [], bonds: [], rings: [], ribbons: { molecule: entry, chains: ["A"] } };
+    expect(colourTargetGone(ribbons, store.getState())).toBe(false);
+    state().removeMolecule3d(entry);
+    expect(colourTargetGone(ribbons, store.getState())).toBe(true);
   });
 });
 

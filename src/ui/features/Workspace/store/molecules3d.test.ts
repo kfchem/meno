@@ -155,6 +155,24 @@ describe("molecules in 3D, chosen and selected", () => {
     expect(state().chosen3d).toEqual({ id: 2, atoms: [0], bonds: [] });
   });
 
+  it("choose many at once, in the place of what was; an atom clicked then starts afresh, though it is one of them", () => {
+    const { state } = editor();
+    state().chooseAtom3d(2, 0);
+    // (each once, and none the molecule has not)
+    state().chooseAtoms3d(1, [4, 2, 2, 0, 1, 3, 99, -1]);
+    expect(state().chosen3d).toEqual({ id: 1, atoms: [4, 2, 0, 1, 3], bonds: [] });
+    state().chooseAtom3d(1, 2);
+    expect(state().chosen3d).toEqual({ id: 1, atoms: [2], bonds: [] });
+    // (none at all, or no molecule: the selection as it is)
+    state().chooseAtoms3d(1, [99]);
+    state().chooseAtoms3d(77, [0]);
+    expect(state().chosen3d).toEqual({ id: 1, atoms: [2], bonds: [] });
+    // (one selection: the molecules selected let go)
+    state().selectMolecules3d([2]);
+    state().chooseAtoms3d(1, [0, 1]);
+    expect(state().sel3d.size).toBe(0);
+  });
+
   it("choose bonds too, with atoms, and let them go likewise", () => {
     const { state } = editor();
     state().chooseBond3d(1, 0);
@@ -817,5 +835,17 @@ describe("what is seen of a PDB entry's chains, chosen", () => {
     const depth = doc.history().undoDepth;
     st().setChainsDrawn([1], { atoms: "hidden" });
     expect(doc.history().undoDepth).toBe(depth);
+    // a ribbon's colour: each swatch a step, a run of colours in the system's chooser one
+    st().setChainsDrawn([2], { chains: ["A"], colour: "#d55e00" });
+    expect(label()).toBe("colour ribbon");
+    st().setChainsDrawn([2], { chains: ["A"], colour: "#0072b2" });
+    for (const colour of ["#111111", "#222222", "#333333"]) st().setChainsDrawn([2], { chains: ["A"], colour }, "chooser");
+    expect(doc.history().undoDepth).toBe(depth + 3);
+    expect(now()[1]).toEqual({ primary: { atoms: "shown", chains: [{ chain: "A", colour: "#333333" }] } });
+    doc.undo();
+    doc.undo();
+    expect(now()[1]).toEqual({ primary: { atoms: "shown", chains: [{ chain: "A", colour: "#d55e00" }] } });
+    doc.undo();
+    expect(now()[1]).toEqual({ primary: { atoms: "shown" } });
   });
 });
