@@ -85,6 +85,19 @@ export function asWords(text: string, where: string): string {
   return out;
 }
 
+/**
+ * Words as `asWords` gives them, in the lines of one paragraph: a line for each sentence, and for each part of one that ends with a
+ * semicolon. The manual shows them as before, a space between two lines; but two changes that each say something new of a tool in a
+ * sentence of its own then touch two lines, and Git lays them together, where one long line has them clash. Nothing in code is parted,
+ * nor is a line begun as the manual's Markdown begins a block.
+ */
+export function inLines(words: string): string {
+  return words
+    .split("`")
+    .map((part, k) => (k % 2 ? part : part.replace(/([.;]) (?=\S)(?!#|- |\d+\. |>|<|\||\+ |---|___|!\[)/g, "$1\n")))
+    .join("`");
+}
+
 /** A tool's form, a line for each property - its JSON Schema, then its words - and last what it requires. */
 function formLines(t: OutsideTool): string[] {
   const f = t.inputSchema;
@@ -102,7 +115,7 @@ export function toolsMade(made: { greeting: string; tools: OutsideTool[] } = out
   const parts = [`> ${asWords(made.greeting, "the greeting")}`];
   for (const t of made.tools) {
     if (!/^[a-z0-9-]+$/.test(t.name)) throw new Error(`${t.name}: a tool's name in a-z, 0-9 and -, as a section's id takes it`);
-    parts.push(`### \`${t.name}\` {#${toolId(t.name)}}`, asWords(t.description, t.name), formLines(t).join("\n"));
+    parts.push(`### \`${t.name}\` {#${toolId(t.name)}}`, inLines(asWords(t.description, t.name)), formLines(t).join("\n"));
   }
   return parts.join("\n\n");
 }
