@@ -390,10 +390,51 @@ file being read - again once the wait is over, at one place for every
 call (`conversation/turn` `answer`). A pick made after *May read* was
 switched off is not given, and a change still being planned as *May
 propose changes* was switched off is not made; the model is told that it
-may not, and no more. What was read before *May read* was switched off is
-in the conversation and goes to the model with it as before - what was
-read earlier in the same turn too, which the model gets with its next
-request, for the first time.
+may not, and no more. A question of the conversation's own before the
+person (`ask`) goes from the page as *May read* is switched off.
+What was read and has not gone to the model yet does not go: as its next
+request goes out with *May read* off, each reading that this model is not
+known to have had (`turn` `readNotSent`) is answered as a reading refused
+is, and the send log names nothing of it. That is so for a reading a
+stopped turn left behind too. What the model had before is in the
+conversation and goes to it again with it.
+One mark tells the two apart: a tool's answer is marked (`sent`,
+conversation/types) as a request that holds it whole is handed over, there
+and nowhere else - never by when it was read. An answer its request
+withheld, its structure outside the frame then, is not marked, and does not
+go once the structure is back. The mark says to whom: the plugin, by its
+id, and where it sends. Another plugin chosen in Settings, or the same one
+naming other hosts, is another model, and has had nothing. The mark is kept
+in the file; what was read in a file without it counts as not sent.
+Two questions are asked of it, and in doubt each is answered on the safe
+side:
+- **May it go again, *May read* off?** Only where that model has shown that
+  it had the request: a word of its reply came, or a tool it called (`had`).
+  A request that was stopped or lost before that may never have come, and
+  what it held is not sent again.
+- **Was it sent?** From the hand-over on: the card goes on saying that it
+  was read, and the send log names it, whatever came of the request. Only
+  what was handed over to no model is refused on the card as well. A
+  request that surely never left was not sent (*The send log*).
+
+A conversation may propose changes and not read. A change it makes then
+answers with what was done, and with nothing of the page that the model did
+not write itself: the names of what it put there, so that it can go on with
+them, and what its call asked for, in the call's own words - never a SMILES
+of the page, what went or was left, or how a thing stands now. Of a change
+not made it says why only where the call alone says it, as a SMILES that is
+not read, or the words name nothing of the page, as that there is no room;
+else, that it was not done, and to ask the person. A turn that failed says
+to the model that it stopped, not over what. One place says it for every
+change of the table (`conversation/unread`), to a conversation's own model
+and to a session outside Meno. The person's card keeps the whole answer. An
+answer that the model had whole while *May read* was on goes to it again
+with the conversation; one that it did not goes whole once *May read* is on.
+What it may do is what the person lets it, no part of the page's history:
+switching a right adds no step and clears no redo, no undo and no *Discard*
+takes it back, and a turn it is switched in is one step still. A file keeps
+it as it is when saved. What the conversation reaches - its frame, or the
+whole page - is of the page, and a step to undo.
 In stage 1, running is no right a conversation can have. A right to run,
 given by the person for one conversation, is a question for stage 2: not
 ruled out, and not built now.
@@ -413,9 +454,20 @@ reply says that it was not made.
 
 - For each turn the log records what was sent: each thing by its name
   (`structure:1`, `molecule:3`), how much of it, and how many characters.
-  A structure read by another of its atoms is logged under its own name. It also records where it went
-  (the connection and its host, or the outside program) and when. The
-  words sent are in the exchange, not the log; *Clear* empties both
+  A structure read by another of its atoms is logged under its own name.
+  An entry is made with its request, from the answers in it: it names each
+  thing with the first request that holds it - what a stopped reply had
+  read, with the next message - and nothing that a request withheld. What
+  goes again with what was said is not named again; where another model is
+  given it, it is named for that one too. A request that surely never left
+  has no entry, and the conversation says that nothing was sent: no key is
+  kept for the plugin, or the network's record shows that it tried to
+  connect and that no connection was made and no byte went, as where the
+  host is not found or Meno was set to work offline meanwhile
+  (conversation/modelConnection `nothingWent`). In doubt it counts as sent.
+  The log also records
+  where it went (the connection and its host, or the outside program) and
+  when. The words sent are in the exchange, not the log; *Clear* empties both
   together. A picture sent has a line of its own under its request: its
   size in pixels and bytes, and the things it shows, by name; its bytes
   are not among the characters.
@@ -691,8 +743,9 @@ A conversation is kept with the page (`conversation/types`,
 `conversation/ops`): its frame, or the whole page; its rights - a new one
 may read and proposes nothing until the person lets it; the plugin it
 talks through, by its id; what was said; and what was sent where. Put
-down, changed and taken away, it is a step of the page's history. What is
-said and sent is not: undo takes none of it back, and *Clear* empties both.
+down, moved, sized, made to see the whole page and taken away, it is a step
+of the page's history. What is said and sent is not: undo takes none of it
+back, and *Clear* empties both. Nor are its rights (*Rights*).
 A workspace's file saves it all (`conversations`), and opening one reads it
 back strictly (`conversation/saved`): one not as Meno writes it is left out
 and said, as is a thing said that is not.
@@ -731,8 +784,8 @@ person's click: no tool picks one, and `ask` only asks.
   the drawing's history or a change to the file.
 - **Escape** answers none, wherever the keys are - the message box just
   sent from, too - but while a word is being composed; a field typed in
-  hears it as well. *Stop* answers none, and the turn stops: nothing more
-  of that reply is done (*Talked to from the page*). A structure
+  hears it as well. *May read* switched off takes the question away. *Stop*
+  answers none, and the turn stops: nothing more of that reply is done (*Talked to from the page*). A structure
   taken away while it is asked about (undone, deleted) answers none.
 - **One question at a time.** Another, while one waits, is told the person
   has a question before them already.
@@ -1615,9 +1668,11 @@ and takes the model's replies in turn (`conversation/turn`):
   changes, to keep or discard.
 - **The send log** has an entry for each go: what of the page it carried
   - each thing by its id and characters - how many characters in all, and
-  where it went. The entry is made as the request goes out (`Connection`
-  `send`, its `went`), so one that was stopped or not allowed before that
-  has none.
+  where it went. The request is made as it goes out (`Connection` `send`
+  asks for it then), after the person's yes, its plugin's start and the
+  requests of other conversations that plugin is on, and the entry with it: what was moved out of the frame or switched off till
+  then is not in it, and one that was stopped or not allowed before that
+  has no entry.
 
 ### The scripted test model (2026-11-05)
 
@@ -1637,8 +1692,9 @@ which its card and its column are built:
   sent, and why is kept to say), the person's words and the replies kept
   outside the page's history. While it talks it is marked so, the words of
   a reply shown as they come, and *Stop* ends the turn: a reply under way
-  where it is (its plugin's worker stopped, and started afresh for the
-  next), else where it is in the reply's calls.
+  where it is, else where it is in the reply's calls. It ends that
+  conversation's turn and no other's, where another talks through the same
+  plugin (*Talking through a plugin*, *Stopped*).
 - **After *Stop*, nothing more of that reply is done**: no call left in it
   is made, and one that waits - on a program, a PDF being read, the person -
   gives nothing and makes nothing once its wait is over. Each says so on
@@ -1650,7 +1706,11 @@ which its card and its column are built:
 - **A turn's changes** are one step, marked: *Keep* lets the mark go;
   *Discard* undoes that step - refused, and why, where a step it added is
   running, or where the page has changed since: then undo is the
-  person's, step by step. The steps done before whose options it changed
+  person's, step by step. Where the page changes otherwise between two of
+  a turn's changes - *Sees the whole page* is switched, the person draws -
+  the changes after it are a step of their own: they are what the card
+  counts, what is lit and what *Discard* takes back; those before it are
+  taken as kept, and are undo's. The steps done before whose options it changed
   are named, as those that will run again when next run.
 - **What was said, as rows** (`conversation/said`): each person's and
   model's words, each tool called with what came of it on its line - what
@@ -1688,6 +1748,11 @@ the next message, which can be sent at once and goes out as its own. The
 person's words stay in the exchange with *Stopped, as asked.* after them,
 as they do when a reply under way is stopped.
 
+**Stopped.** *Stop* lets go of that conversation's request alone. Waiting
+behind another conversation's, it is taken out of the queue, and the
+other's reply comes as it would. Under way, its reply ends where it is: the
+worker it is on is stopped, and what waits goes to one started afresh.
+
 **A turn, sent.** A request goes to the worker as `converse` - Meno's
 words to the model, what has been said, the tools and the plugin's
 options - by the one way the backend takes it (`ext_converse`), which
@@ -1697,7 +1762,11 @@ other requests go: to a model plugin's worker, that way takes only whole
 lines, each a JSON object, none of them a `converse`. Meno asks for the
 reply's words as they come (`stream`), and a plugin that can sends them so,
 a part a line, before its answer (PLUGINS.md, *converse*); a plugin that
-does not gives its reply whole, and it is shown whole. Meno waits up to 10 minutes - as
+does not gives its reply whole, and it is shown whole. A plugin's worker is
+on one request at a time: where two conversations talk through one plugin,
+the second's waits, and is made as it is handed over (lib/plugins/queue
+`Asked.line`), so that what is switched off or moved out of the frame while
+it waits is not in it. Meno waits up to 10 minutes - as
 long as a model service's own SDK waits for one request by default - for
 the reply whole, or from the last part of it that came; a plugin gives up
 within that, in words (`REPLY_MS`). It is as long between two parts as
