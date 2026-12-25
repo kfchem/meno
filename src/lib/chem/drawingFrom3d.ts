@@ -63,10 +63,17 @@ export type DrawingFrom3d = {
   ordersUnknown: boolean;
   /** The drawing's atoms where another compound, a double bond, a proton or two electrons away, fits the molecule's places about as well. */
   doubtful: number[];
+  /** Whether its orders may be taken for the molecule's own: known, none doubtful, and no other compound near (`CLEAR`). */
+  clear: boolean;
   unsaid: Unsaid;
 };
 
 const HYDROGEN_BOND = 10;
+/**
+ * How much better than the nearest compound beside it a reading must fit to be taken for the molecule's own orders, where the hydrogens on
+ * its carbons are not there: twice what a drawing asks, which is looked at, and these go on into files (`orderRivals`, `margin`).
+ */
+const CLEAR = 10;
 /** Two donors across from each other: their angle at the metal at least this, in degrees (180 across, 90 beside; 109.5 at a tetrahedron's corner). */
 const ACROSS = 150;
 /** An atom of two double bonds, or of a triple one, has its two neighbours at an angle of at least this, in degrees: 180, and little less in a ring - 163 of cyclonona-1,2-diene's allene, 156 of cyclooctyne's; a carbene's is 100 to 115. */
@@ -158,6 +165,7 @@ export function drawingFrom3d(given: readonly SolidAtom[], bondsIn: readonly Sol
   let ordersUnknown = false;
   // (null, where its orders are the file's own, or its valences' with every hydrogen there to say them)
   let doubtful: number[] | null = single && whole ? [] : null;
+  let margin = Infinity;
   const whollySingle = fits(read, charges);
   const open = parts.map((p) => single && !(p.every(complete) && p.every(whollySingle)));
   if (kept.length && open.some(Boolean)) {
@@ -241,7 +249,11 @@ export function drawingFrom3d(given: readonly SolidAtom[], bondsIn: readonly Sol
       on.forEach((k, j) => (orders[k] = rival.orders[j]));
       charges = rival.charges;
       read = counted(orders, charges);
-      doubtful.push(...rival.doubtful);
+      // (an oxygen with no hydrogen left alone on a saturated carbon, no metal on it: no crystal has that ion free, a carbonyl drawn long has it)
+      const double = new Set(read.list.flatMap((b) => (b.order === 2 ? [b.a, b.b] : [])));
+      const alone = all.flatMap((a, i) => (a.el === "O" && !stated[i] && charges[i] < 0 && !toMetal[i].length && near[i].length === 1 && all[near[i][0]].el === "C" && !double.has(near[i][0]) ? [near[i][0], i] : []));
+      doubtful.push(...rival.doubtful, ...alone);
+      margin = rival.margin;
     }
   }
 
@@ -262,7 +274,9 @@ export function drawingFrom3d(given: readonly SolidAtom[], bondsIn: readonly Sol
       }
     }
     const again = drawingFrom3d(atomsWith, bondsWith, placesWith, true, run);
-    return doubtful ? { ...again, doubtful: again.atoms.flatMap((a, k) => (doubtful!.includes(a.from) || again.doubtful.includes(k) ? [k] : [])) } : again;
+    if (!doubtful) return again;
+    const told = again.atoms.flatMap((a, k) => (doubtful!.includes(a.from) || again.doubtful.includes(k) ? [k] : []));
+    return { ...again, doubtful: told, clear: again.clear && !told.length && margin >= CLEAR };
   }
 
   // (a metal's charge, which no file of coordinates gives: what is left of the one its calculation was run at, where it is the only metal;
@@ -354,6 +368,7 @@ export function drawingFrom3d(given: readonly SolidAtom[], bondsIn: readonly Sol
     unread: { centres, doubles: ends(doubles), axes: ends(axes) },
     ordersUnknown,
     doubtful: ordersUnknown ? [] : from.flatMap((i, k) => (doubtful?.includes(i) ? [k] : [])),
+    clear: !ordersUnknown && !doubtful?.length,
     unsaid: { axes: heldAxes(input, from.map(place)), metals: arranged.unsaid, hands: arranged.hands, faces: facesOf(input, bound.map((r) => ({ metal: to.get(r.metal)!, atoms: r.atoms.map((i) => to.get(i)!) })), from.map(place)), ions, charge, ran },
   };
 }

@@ -52,6 +52,17 @@ describe("a reading and the compounds near it", () => {
     expect(held(four([1.55, 1.43, 1.55], 117), [1, 1, 1])[2]).toBe("1 2");
   });
 
+  it("says how far off the nearest of them is, whether it is told or not", () => {
+    const margin = (middle: number) => {
+      const { atoms, pairs } = four([1.53, middle, 1.53], 112);
+      return rivalled(atoms, pairs.map(([p, q]) => ({ a: p, b: q, order: 1 })), [0, 0, 0, 0], [3, 2, 2, 3], [true, true, true, true]).margin;
+    };
+    expect(margin(1.53)).toBeGreaterThan(margin(1.46));
+    expect(margin(1.46)).toBeGreaterThan(margin(1.42));
+    // (methane: none at all)
+    expect(rivalled([{ el: "C", x: 0, y: 0, z: 0 }], [], [0], [4], [true]).margin).toBe(Infinity);
+  });
+
   it("does not take a double bond as long as a single one, however flat its carbons lie: it tells them", () => {
     // (ethane-1,1,2,2-tetrol, all in one plane)
     const flat = laid([["C", 0, 0, 0], ["C", 0, 1.5, 0], ["O", 0, 1.5, 120], ["O", 0, 1.5, 240], ["O", 1, 1.5, 60], ["O", 1, 1.5, 300], ["H", 2, 1, 180], ["H", 3, 1, 180], ["H", 4, 1, 0], ["H", 5, 1, 0]]);

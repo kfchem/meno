@@ -54,7 +54,8 @@ const LONGEST = 5;
 
 const outside = (x: number, [least, most]: Band) => (x < least ? least - x : x > most ? x - most : 0);
 
-export type Rivalled = { orders: number[]; charges: number[]; doubtful: number[] };
+/** `margin`: how much better the reading fits than the nearest compound beside it, as `MARGIN` has it; Infinity, where there is none. */
+export type Rivalled = { orders: number[]; charges: number[]; doubtful: number[]; margin: number };
 
 /** `orders` and `charges` (every bond single or double, or a triple one left as it is) as they fit best, `hs` the hydrogens each of the `open` carbons is given by them. */
 export function rivalled(atoms: readonly At[], bonds: readonly Bond[], charges: readonly number[], hs: readonly number[], open: readonly boolean[]): Rivalled {
@@ -235,13 +236,15 @@ export function rivalled(atoms: readonly At[], bonds: readonly Bond[], charges: 
   };
 
   let doubtful: number[] = [];
+  let margin = Infinity;
   for (let round = 0; round < 12; round++) {
     spread = spreadNow();
     const by = runs().map(compared);
     const best = by.reduce<(typeof by)[number] | null>((p, q) => (!q.never && (!p || q.worse < p.worse) ? q : p), null);
+    margin = Math.min(...by.map((x) => x.worse));
     doubtful = [...new Set(by.filter((x) => x.worse < MARGIN).flatMap((x) => x.run.atoms))].sort((p, q) => p - q);
     if (!best || best.worse >= 0 || round === 11) break;
     flip(best.run);
   }
-  return { orders: o, charges: c, doubtful };
+  return { orders: o, charges: c, doubtful, margin };
 }

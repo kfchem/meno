@@ -123,6 +123,10 @@ describe("a molecule in 3D as it is drawn", () => {
     expect(moleculeSays(m, solid, "primary", { drawingChanged: true })).toEqual({ warnings: ["Its drawing has changed", "No H in file"], info: [] });
     const edited: Molecule3D = { ...m, edited: { from: "opt.log" } };
     expect(moleculeSays(edited, solid, "primary")).toEqual({ warnings: ["No H in file"], info: ["Edited from opt.log"] });
+    // (orders read with a charge its file does not give: under what they are read for, and only there)
+    const offered = ["Read with charge -1: the file gives none."];
+    expect(moleculeSays({ ...m, bondOrders: "unknown" }, solid, "primary", { offered }).warnings).toEqual(["No H in file", "Bond orders unknown", ...offered]);
+    expect(moleculeSays(m, solid, "primary", { offered }).warnings).toEqual(["No H in file"]);
     const both = moleculeSays(edited, solid, "primary", { drawingChanged: true });
     expect(noticeOf(both.warnings, both.info)).toEqual({ sign: NOTES_SIGN, words: "Its drawing has changed\nNo H in file\nEdited from opt.log" });
     // (nothing wrong, only what it was edited from: the grey ring)

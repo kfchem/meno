@@ -3261,7 +3261,10 @@ that draws a molecule in 3D as a formula). Pure logic in
     outside the range of the order it is drawn with (`lib/chem/lengthsOff`),
     the atoms are told: *Bond orders not certain at 3 atoms: O1, C4 and C5*,
     and they are selected on the formula. A double bond as long as a single
-    one is never taken, however flat its carbons lie: told.
+    one is never taken, however flat its carbons lie: told. Told too is an
+    oxygen with no hydrogen on a carbon with no double bond, unless a metal
+    is on it: its ion is in no crystal by itself, and a C=O placed too far
+    from its carbon looks so.
     The ranges are the usual ones of organic molecules; the weights and the
     margin were set by measuring: over 79 neutral molecules with polar
     hydrogens alone, their bonds taken by distance as an XYZ file's are,
@@ -3385,17 +3388,52 @@ that draws a molecule in 3D as a formula). Pure logic in
     acid, half of an oxamide as formamide, half of a bitetrazole as
     tetrazole.
 - **Found from its shape.** As a molecule comes in, opened or pasted,
-  with its orders unknown, they are sought once - with the plugin's
+  with its orders unknown, they are sought once: with the plugin's
   request that draws one (`drawing_of`, `perceive`: RDKit's
-  `DetermineBondOrders`) - where the plugin is set up already: nothing is
-  set up because a file was opened. What is found is learnt of the
-  molecule, with no undo step of its own; the 3D view draws it. A PDB
-  entry's ligands are each sought alone; its chains are not.
-- **Only with its hydrogens.** Meno asks for a molecule's orders, or a
-  ligand's, from its shape only where it has its full set of atoms,
-  hydrogens included, and no more than 400 of them; otherwise it says
-  they are unknown. Such a molecule's orders can be estimated from its
-  distances, asked for (below).
+  `DetermineBondOrders`) where the plugin is set up already, and by Meno
+  where it is not, or where the plugin does not find them - its own
+  reading, the one a drawing of the molecule is
+  made from (above; `chem/bondOrders.ts` `ordersRead`). Nothing is set up
+  because a file was opened. What is found is learnt of the molecule, with
+  no undo step of its own: the 3D view draws it, and what is copied,
+  exported or calculated from the molecule has it. A PDB entry's ligands
+  are each sought alone; its chains are not.
+- **Only what is settled.** By the plugin, a molecule's orders, or a
+  ligand's, are sought only where it has hydrogens. By Meno, they are
+  given only where its reading is certain at every atom, with the charge
+  the file or its calculation gives (none, where they give none) - and,
+  where the
+  molecule has its polar hydrogens alone, fits its places twice as clearly
+  better than any compound beside it as a drawing asks (`CLEAR`), since they
+  go on into its files and calculations; else they stay
+  unknown, every bond single and no charge given, and the molecule is
+  marked so. What no reader can tell is a molecule whose places are
+  another's: a double bond modelled with a single one's length and angles
+  is given as single. Left unknown too are a molecule whose charge or multiplicity,
+  as its calculation has them, is not the one read; one with a metal whose
+  charge the file should give and does not (above, what a drawing says of
+  it); a ligand bonded to a chain, which is not whole
+  without it; and a ring or chain of an odd number of atoms on a metal,
+  ferrocene's, whose atom without a double bond a file has no word for. A
+  metal's bond to a donor that is whole without it is a coordination bond,
+  from the donor. A plugin's answer with another charge than the file's or
+  its calculation's is not taken either: Meno's own reading is, or none.
+  Neither way seeks them for more than 400 atoms, nor of a file whose
+  frames have not all the same bonds - a reaction's path, a scan that
+  breaks one: no one set of orders is all of its frames'. The
+  orders of a molecule left unknown can be given from a SMILES, or
+  estimated from its distances, asked for (below).
+- **With a charge the file does not give.** Orders Meno reads only with a
+  net charge, an acetate's as well as a radical's, are not given by
+  themselves (`chem/ordersOffered.ts`). The mark stays, and says them under
+  *Bond orders unknown*: *Read with charge -1: the file gives none. With
+  none, this is a radical.* and *Click to set its bond orders with this
+  charge.* A click on the mark, its pointer a hand then, gives them with
+  their charges, as one undo step (*set bond orders*). Of a PDB entry's
+  ligands each is said by its name, three of them, then how many more; the
+  click gives them all. What was read is kept beside the document, not in
+  it: an edit of the atoms or bonds drops it, and the molecule is read
+  again as it then is, as it is when the file is opened again.
 - **Estimated from distances** (asked for by the maintainer, 2026-10-11:
   from the menu, worded as an estimate, and no mark once made). *Estimate
   bond orders from distances* on a ligand, or a molecule, works without
