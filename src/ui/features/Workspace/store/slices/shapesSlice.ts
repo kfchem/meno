@@ -3,6 +3,7 @@ import type { StoreApi } from "zustand";
 import type { DocumentStore } from "../../../../../lib/doc";
 import * as ops from "../../document";
 import type { WorkspaceDocument } from "../../document";
+import { orderedThings, type ChosenThings } from "../../utils/pageOrder";
 import type { EditorState, Shape, ShapePatch } from "../types";
 
 type SetState = StoreApi<EditorState>["setState"];
@@ -50,7 +51,7 @@ export function createShapesSlice(doc: DocumentStore<WorkspaceDocument>, set: Se
     styleShapes: (ids: readonly number[], patch: Pick<ShapePatch, "width" | "dash" | "round">) => doc.edit(patch.round === undefined ? "change shapes' lines" : "change brackets", (d) => ops.restyleShapes(d, ids, patch)),
     colourShapes: (ids: readonly number[], which: "stroke" | "fill", color: string | null, gesture?: string) =>
       doc.edit(which === "fill" ? "fill shapes" : "colour shapes' lines", (d) => ops.restyleShapes(d, ids, { [which]: color }), gesture ? gestureStep(`colour-shapes:${gesture}`) : undefined),
-    orderShapes: (ids: readonly number[], front: boolean) => doc.edit(front ? "bring shapes to front" : "send shapes to back", (d) => ops.orderShapes(d, ids, front)),
+    orderThings: (things: ChosenThings, front: boolean) => doc.edit(front ? "bring to front" : "send to back", (d) => orderedThings(d, things, front)),
     removeShape: (id: number) => {
       if (doc.edit("delete shape", (d) => ops.removeShapes(d, [id])))
         set((prev: EditorState) => ({ ...prev, hoveredShape: prev.hoveredShape === id ? null : prev.hoveredShape }));

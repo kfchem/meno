@@ -1,3 +1,5 @@
+import type { ChosenThings } from "../utils/pageOrder";
+import type { Levelled } from "../../../../lib/doc/level";
 import type { Appeared, Left } from "../utils/appear";
 import type { DeleteQuestion } from "../workflow/deleteAsked";
 import type { Conversation } from "../conversation/types";
@@ -84,6 +86,8 @@ export type Atom = EditorAtom & {
    * ring's labels; unset, Meno decides.
    */
   labelSide?: LabelSide;
+  /** The level of the page its structure lies on, one for all of its atoms (utils/pageOrder). */
+  level?: number;
   /**
    * How near the viewer the atom is, where its structure is drawn in
    * perspective - a cage, as Clean-up draws one: a bond passing behind
@@ -282,7 +286,7 @@ export type RingCircles = Record<string, true>;
  * turns at (lib/chem/reactionArrow `ArrowForm`); its colour (#rrggbb; none
  * of its own, the bonds' ink).
  */
-export type Arrow = ArrowForm & {
+export type Arrow = ArrowForm & Levelled & {
   id: number;
   x: number;
   y: number;
@@ -343,7 +347,7 @@ export type ArrowFormPatch = {
   color?: string | null;
 };
 /** A "+" between two structures of a reaction scheme: where its middle is. */
-export type Plus = { id: number; x: number; y: number };
+export type Plus = Levelled & { id: number; x: number; y: number };
 /**
  * A relation on the page - an electron-pushing arrow, its ends references to the drawing (lib/chem/relation, docs/REFERENCES.md):
  * where it leaves, an atom - from its lone pair, where one is drawn there - or a bond; where it goes, an atom, a bond or the gap
@@ -359,7 +363,7 @@ export type CaptionPress = { at: { x: number; y: number }; client: { x: number; 
  * `arrow`, going where it goes.
  */
 /** Words on the page: where their middle is, what they say, the arrow they are over, - made as wide as something - how wide they are, broken into lines at it, how their lines lie in it, centred unless said (lib/chem/captions), and - taken out of a PDF - where they came from. */
-export type Caption = {
+export type Caption = Levelled & {
   id: number;
   x: number;
   y: number;
@@ -432,7 +436,7 @@ export type WordsFrom = { sha256: string; from: WordPlace; to: WordPlace };
  * width and height in points, where the middle of its top page lies, which
  * page is on top, and whether its pages are spread out (lib/pdf/layout).
  */
-export type PdfItem = {
+export type PdfItem = Levelled & {
   id: number;
   name: string;
   sha256: string;
@@ -470,7 +474,7 @@ export type PdfItem = {
  * how wide and tall it is drawn, in the page's units; and how far it is
  * turned, anticlockwise, in radians.
  */
-export type PictureItem = {
+export type PictureItem = Levelled & {
   id: number;
   name: string;
   sha256: string;
@@ -567,7 +571,7 @@ export type Paper = { size: PaperSize; landscape?: true };
  * round atoms (`around`, by id) lie round them wherever they go, until
  * moved or sized by hand (utils/bracketsRound). Each lies over those before it.
  */
-export type Shape = ShapeGeometry & { id: number; stroke?: string; fill?: string; word?: string; around?: number[] };
+export type Shape = ShapeGeometry & Levelled & { id: number; stroke?: string; fill?: string; word?: string; around?: number[] };
 /**
  * A change to a shape: where it lies, its corners' radius (0, square), its
  * line's width in points (null, as the drawing's bonds), dashed or not, its
@@ -603,7 +607,7 @@ export type ShapeDraft = {
  * none, a pen's is the drawing's ink and a marker's the first of the colour
  * set in use (lib/chem/ink `markerColour`).
  */
-export type Ink = { id: number; pen: InkPen; width: 0 | 1 | 2; color?: string; strokes: InkStroke[] };
+export type Ink = Levelled & { id: number; pen: InkPen; width: 0 | 1 | 2; color?: string; strokes: InkStroke[] };
 /** A piece of writing by hand on a PDF's page: as one on the page (`Ink`, but numbered by its place among its PDF's), on page `page`, its strokes' points in that page's points from its top left. */
 export type PdfInk = Omit<Ink, "id"> & { page: number };
 /** What a stroke is written in: the pen, its width, its colour. */
@@ -712,7 +716,7 @@ export type SuperposedFit = {
  * which frame is shown, are the view's (`turns3d`, `frames3d`), not the
  * document's: they change nothing about it.
  */
-export type Molecule3D = {
+export type Molecule3D = Levelled & {
   id: number;
   atoms: ParsedAtom[];
   bonds: ParsedBond[];
@@ -1058,7 +1062,7 @@ export type WordsFlight = {
  * or a step's log, has no sheet: that molecule, or its step, is its body
  * (`of`) - what it rises out of into the column, and goes back into.
  */
-export type WorkspaceText = { id: number; name: string; text: string; path?: string; markdown?: true; at?: { x: number; y: number }; point?: number; reading?: false; icon?: true; of?: TextOf };
+export type WorkspaceText = Levelled & { id: number; name: string; text: string; path?: string; markdown?: true; at?: { x: number; y: number }; point?: number; reading?: false; icon?: true; of?: TextOf };
 /**
  * A text its workspace's file was to hold whose words could not be read -
  * damaged there, or not there (docs/FILE-IO.md, *The workspace file*): kept
@@ -2226,8 +2230,8 @@ export type EditorState = {
   styleShapes: (ids: readonly number[], patch: Pick<ShapePatch, "width" | "dash" | "round">) => void;
   /** The shapes `ids` given a colour for their line or their fill - or none of their own - as one step; one for all a chooser gives (`gesture`). */
   colourShapes: (ids: readonly number[], which: "stroke" | "fill", color: string | null, gesture?: string) => void;
-  /** The shapes `ids` brought over all the others, or put under them. */
-  orderShapes: (ids: readonly number[], front: boolean) => void;
+  /** The things chosen, of any kind, brought over everything else on the page, or put under it (utils/pageOrder). */
+  orderThings: (things: ChosenThings, front: boolean) => void;
   removeShape: (id: number) => void;
   /** Writing by hand on the page (docs/PRESENTING.md, *Handwriting*): its pieces, which are selected and which is under the pointer; the pen's card, open or not; and a stroke being written - the view's. */
   inks: Ink[];

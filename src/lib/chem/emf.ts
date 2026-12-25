@@ -23,6 +23,7 @@
  * multiple of four, which PowerPoint's reader is strict about.
  */
 import { letterPlaces } from "./labelFonts";
+import { levelParts, type PictureLayout } from "./levelledPicture";
 import { greatest, least } from "./lists";
 import { ANY_CHARSET, drawnAsNothing, facesAmong, halfALetter, inkReach, lineAscent, markLift, SIGN_MARKS, takesRoom, type ReaderFace } from "./readerFaces";
 import {
@@ -223,22 +224,27 @@ export function plainSize(width: number, height: number, held: number): { width:
  * after EMF+'s header), and its size in points; its molecules in 3D the
  * bitmap `solids`, for EMF+ and GDI alike. A layout that holds molecules in
  * 3D is refused (`SolidsNotDrawn`) without that bitmap, or with its pixels
- * not the size it says.
+ * not the size it says. A picture whose things lie on several levels of the
+ * page (./levelledPicture) is drawn a level at a time, from the back, each
+ * with the bitmap of its own molecules: `solids`, one for each of its parts.
  */
 export function layoutEmf(
-  layout: Layout,
+  layout: PictureLayout,
   opts: LayoutOptions,
   comment?: Uint8Array,
-  solids?: SolidsPicture,
+  solids?: SolidsPicture | readonly (SolidsPicture | undefined)[],
 ): { emf: Uint8Array; widthPt: number; heightPt: number } {
-  const plain = solids && (solids.rgbaSize ?? { width: solids.width, height: solids.height });
-  if (solidsHeld(layout) && !(solids && plain && solids.rgba.length === plain.width * plain.height * 4)) throw new SolidsNotDrawn();
+  const images = solids && "png" in solids ? [solids] : (solids ?? []);
+  const parts = levelParts(layout).map((p, i) => ({ layout: p.layout, solids: images[i] }));
+  for (const p of parts) {
+    const plain = p.solids && plainOf(p.solids);
+    if (solidsHeld(p.layout) && !(p.solids && plain && p.solids.rgba.length === plain.width * plain.height * 4)) throw new SolidsNotDrawn();
+  }
   const zoom = layout.zoom > 0 ? layout.zoom : 1;
   const pad = opts.paddingPx / zoom;
   const min = { x: layout.bounds.min.x - pad, y: layout.bounds.min.y - pad };
   const max = { x: layout.bounds.max.x + pad, y: layout.bounds.max.y + pad };
   const L = (world: number) => Math.round(world * zoom * S);
-  const stroke = colorRef(opts.bondColor);
   const ink = colorRef(opts.labelColor);
 
   // the words first, before anything is written: the picture is as large as
@@ -246,10 +252,6 @@ export function layoutEmf(
   const set = labelSetOf(opts);
   const family = set.fontFamily ?? "Arial";
   const edge = INK_EDGE / zoom;
-  /** Letters of a run in one typeface: where each stands, and where the last ends, in logical units from the run's start, and how far over its baseline they are set. */
-  type SetPart = { text: string; places: number[]; up: number; as?: ReaderFace };
-  /** A run as it is written. */
-  type SetRun = { x: number; y: number; size: number; italic?: boolean; bold?: boolean; text: string; height: number; color: number; family: string; parts: SetPart[] };
   /** The words read already, by typeface: their lines and runs ask for them one by one. */
   const read = new Map<string, Map<string, ReturnType<typeof facesAmong>>>();
   const readAmong = (among: string, own: string) => {
@@ -346,21 +348,21 @@ export function layoutEmf(
       return done;
     });
   };
-  const labels = setTexts(layout.texts);
-  // (what is said over the molecules in 3D, each on its white ground: their measurements' values are in the molecules' bitmap)
-  const measures = (layout.measures ?? [])
-    .filter((m) => !m.chip)
-    .map((m) => {
-      const box = measureLabelBox(m, family);
-      return { box, run: setRun({ x: box.baseline.x, y: box.baseline.y, size: m.size, text: m.text }, colorRef(m.color)).run };
-    });
-  const overSolids = setTexts(layout.solidsTexts ?? []);
+  const words = parts.map(({ layout }): WordsSet => ({
+    labels: setTexts(layout.texts),
+    // (what is said over the molecules in 3D, each on its white ground: their measurements' values are in the molecules' bitmap)
+    measures: (layout.measures ?? [])
+      .filter((m) => !m.chip)
+      .map((m) => {
+        const box = measureLabelBox(m, family);
+        return { box, run: setRun({ x: box.baseline.x, y: box.baseline.y, size: m.size, text: m.text }, colorRef(m.color)).run };
+      }),
+    overSolids: setTexts(layout.solidsTexts ?? []),
+  }));
 
   const widthPx = (max.x - min.x) * zoom;
   const heightPx = (max.y - min.y) * zoom;
-  // world to logical units: y down, from the top left
-  const X = (x: number) => Math.round((x - min.x) * zoom * S);
-  const Y = (y: number) => Math.round((max.y - y) * zoom * S);
+
 
   const w = new Writer();
   // EMF+'s header comes first of all, as it must, saying that the records
@@ -392,6 +394,88 @@ export function layoutEmf(
   });
   w.add(EMR.SETBKMODE, 4, (v) => v.setUint32(0, 1, true)); // TRANSPARENT
   w.add(EMR.SETPOLYFILLMODE, 4, (v) => v.setUint32(0, 2, true)); // WINDING
+
+  // (its pens, fonts and pictures for EMF+, by what each is: ones for all of it)
+  const objects = new Map<string, number>();
+  parts.forEach((p, i) => draw(w, p.layout, words[i], opts, { min, max, zoom, objects }, p.solids));
+  w.plus(PLUS.END_OF_FILE, 0, 0, () => {});
+  w.add(EMR.EOF, 12, (v) => {
+    v.setUint32(0, 0, true);
+    v.setUint32(4, 16, true);
+    v.setUint32(8, 20, true);
+  });
+
+  // the header, now that the rest is known
+  const description = [..."Meno\0structure\0\0"].map((c) => c.charCodeAt(0));
+  const descBytes = description.length * 2 + ((4 - ((description.length * 2) % 4)) % 4);
+  const headerSize = 108;
+  const header = new Uint8Array(headerSize + descBytes);
+  const h = new DataView(header.buffer);
+  const body = w.records;
+  const total = header.length + body.reduce((n, r) => n + r.length, 0);
+  h.setUint32(0, EMR.HEADER, true);
+  h.setUint32(4, header.length, true);
+  h.setInt32(8, 0, true);
+  h.setInt32(12, 0, true);
+  h.setInt32(16, Math.max(0, Math.ceil(widthPx) - 1), true);
+  h.setInt32(20, Math.max(0, Math.ceil(heightPx) - 1), true);
+  h.setInt32(24, 0, true);
+  h.setInt32(28, 0, true);
+  h.setInt32(32, Math.round((widthPx * 2540) / 96), true);
+  h.setInt32(36, Math.round((heightPx * 2540) / 96), true);
+  h.setUint32(40, 0x464d4520, true); // " EMF"
+  h.setUint32(44, 0x10000, true);
+  h.setUint32(48, total, true);
+  h.setUint32(52, body.length + 1, true);
+  h.setUint16(56, w.handles + 1, true);
+  h.setUint32(60, description.length, true);
+  h.setUint32(64, headerSize, true);
+  h.setUint32(68, 0, true);
+  h.setInt32(72, DEVICE.px[0], true);
+  h.setInt32(76, DEVICE.px[1], true);
+  h.setInt32(80, DEVICE.mm[0], true);
+  h.setInt32(84, DEVICE.mm[1], true);
+  // no pixel format, not OpenGL (88..99)
+  h.setInt32(100, DEVICE.um[0], true);
+  h.setInt32(104, DEVICE.um[1], true);
+  description.forEach((c, i) => h.setUint16(headerSize + 2 * i, c, true));
+
+  const emf = new Uint8Array(total);
+  emf.set(header, 0);
+  let at = header.length;
+  for (const r of body) {
+    emf.set(r, at);
+    at += r.length;
+  }
+  return { emf, widthPt: (widthPx * 72) / 96, heightPt: (heightPx * 72) / 96 };
+}
+
+/** The pixels of a picture's GDI bitmap: how many it is across and down. */
+const plainOf = (solids: SolidsPicture) => solids.rgbaSize ?? { width: solids.width, height: solids.height };
+
+/** Letters of a run in one typeface: where each stands, and where the last ends, in logical units from the run's start, and how far over its baseline they are set. */
+type SetPart = { text: string; places: number[]; up: number; as?: ReaderFace };
+/** A run as it is written. */
+type SetRun = { x: number; y: number; size: number; italic?: boolean; bold?: boolean; text: string; height: number; color: number; family: string; parts: SetPart[] };
+/** The words of a layout, set: its labels' and words' runs, and what is said over its molecules in 3D - measurements' values, each on its white ground, and the runs over those. */
+type WordsSet = { labels: SetRun[]; measures: { box: ReturnType<typeof measureLabelBox>; run: SetRun }[]; overSolids: SetRun[] };
+
+/** What `layout` holds, its words set (`words`), written into an EMF, from the back, over what is in it: `min` and `max` the picture's corners, `objects` the EMF+ objects it has so far. */
+function draw(
+  w: Writer,
+  layout: Layout,
+  { labels, measures, overSolids }: WordsSet,
+  opts: LayoutOptions,
+  { min, max, zoom, objects }: { min: { x: number; y: number }; max: { x: number; y: number }; zoom: number; objects: Map<string, number> },
+  solids: SolidsPicture | undefined,
+): void {
+  const plain = solids && plainOf(solids);
+  // world to logical units: y down, from the top left
+  const X = (x: number) => Math.round((x - min.x) * zoom * S);
+  const Y = (y: number) => Math.round((max.y - y) * zoom * S);
+  const L = (world: number) => Math.round(world * zoom * S);
+  const stroke = colorRef(opts.bondColor);
+  const family = opts.fontFamily ?? "Arial";
 
   const select = (h: number) => w.add(EMR.SELECTOBJECT, 4, (v) => v.setUint32(0, h, true));
   const remove = (h: number) => w.add(EMR.DELETEOBJECT, 4, (v) => v.setUint32(0, h, true));
@@ -459,16 +543,19 @@ export function layoutEmf(
     [l, t, rt - l, b - t].forEach((n, i) => v.setFloat32(at + 4 * i, px(n), true));
   };
   // its pens and fonts, each in a slot of its own while there are slots
-  // enough (there always are); past that, the last slot is defined afresh
-  const objects = new Map<string, number>();
+  // enough; past that, one of the last two is defined afresh, never the one
+  // asked for just before: a record that names two objects - a picture and
+  // its attributes - finds both
+  let used = -1;
+  const slot = () => (objects.size < PLUS_SLOTS ? objects.size : used === PLUS_SLOTS - 1 ? PLUS_SLOTS - 2 : PLUS_SLOTS - 1);
   const object = (key: string, type: number, size: number, fill: (v: DataView) => void) => {
     let id = objects.get(key);
-    if (id != null) return id;
-    id = Math.min(objects.size, PLUS_SLOTS - 1);
+    if (id != null) return (used = id);
+    id = slot();
     for (const [k, i] of objects) if (i === id) objects.delete(k);
     w.plus(PLUS.OBJECT, (type << 8) | id, size, fill);
     objects.set(key, id);
-    return id;
+    return (used = id);
   };
   // an object too large for one record - a picture - goes in parts, each
   // record saying how large the whole is ([MS-EMFPLUS] 2.3.5.1, EmfPlusObject:
@@ -481,7 +568,7 @@ export function layoutEmf(
   // its last chunk and ignores the zeros after it.
   const largeObject = (key: string, type: number, data: Uint8Array) => {
     if (data.length <= OBJECT_PART) return object(key, type, data.length, (v) => new Uint8Array(v.buffer, v.byteOffset, data.length).set(data));
-    const id = Math.min(objects.size, PLUS_SLOTS - 1);
+    const id = slot();
     for (const [k, i] of objects) if (i === id) objects.delete(k);
     const whole = new Uint8Array(data.length + ((4 - (data.length % 4)) % 4));
     whole.set(data);
@@ -493,7 +580,7 @@ export function layoutEmf(
       });
     }
     objects.set(key, id);
-    return id;
+    return (used = id);
   };
   const plusPen = (widthLogical: number, color = stroke, round = false) =>
     object(`pen ${widthLogical} ${color}${round ? " round" : ""}`, PLUS_OBJECT.PEN, round ? 40 : 32, (v) => {
@@ -830,7 +917,8 @@ export function layoutEmf(
     iv.setUint32(20, 0x0026200a, true); // PixelFormat32bppARGB
     iv.setUint32(24, 1, true); // BitmapDataTypeCompressed: the PNG as it is
     image.set(solids.png, 28);
-    const id = largeObject("solids", PLUS_OBJECT.IMAGE, image);
+    // (named by its own place in the file: with every slot taken, how many there are stays the same from one picture to the next)
+    const id = largeObject(`solids ${w.records.length}`, PLUS_OBJECT.IMAGE, image);
     const l = X(solids.bounds.min.x);
     const t = Y(solids.bounds.max.y);
     const r = X(solids.bounds.max.x);
@@ -931,56 +1019,6 @@ export function layoutEmf(
 
   // a pen's writing, over everything
   inkFills(true);
-  w.plus(PLUS.END_OF_FILE, 0, 0, () => {});
-  w.add(EMR.EOF, 12, (v) => {
-    v.setUint32(0, 0, true);
-    v.setUint32(4, 16, true);
-    v.setUint32(8, 20, true);
-  });
-
-  // the header, now that the rest is known
-  const description = [..."Meno\0structure\0\0"].map((c) => c.charCodeAt(0));
-  const descBytes = description.length * 2 + ((4 - ((description.length * 2) % 4)) % 4);
-  const headerSize = 108;
-  const header = new Uint8Array(headerSize + descBytes);
-  const h = new DataView(header.buffer);
-  const body = w.records;
-  const total = header.length + body.reduce((n, r) => n + r.length, 0);
-  h.setUint32(0, EMR.HEADER, true);
-  h.setUint32(4, header.length, true);
-  h.setInt32(8, 0, true);
-  h.setInt32(12, 0, true);
-  h.setInt32(16, Math.max(0, Math.ceil(widthPx) - 1), true);
-  h.setInt32(20, Math.max(0, Math.ceil(heightPx) - 1), true);
-  h.setInt32(24, 0, true);
-  h.setInt32(28, 0, true);
-  h.setInt32(32, Math.round((widthPx * 2540) / 96), true);
-  h.setInt32(36, Math.round((heightPx * 2540) / 96), true);
-  h.setUint32(40, 0x464d4520, true); // " EMF"
-  h.setUint32(44, 0x10000, true);
-  h.setUint32(48, total, true);
-  h.setUint32(52, body.length + 1, true);
-  h.setUint16(56, w.handles + 1, true);
-  h.setUint32(60, description.length, true);
-  h.setUint32(64, headerSize, true);
-  h.setUint32(68, 0, true);
-  h.setInt32(72, DEVICE.px[0], true);
-  h.setInt32(76, DEVICE.px[1], true);
-  h.setInt32(80, DEVICE.mm[0], true);
-  h.setInt32(84, DEVICE.mm[1], true);
-  // no pixel format, not OpenGL (88..99)
-  h.setInt32(100, DEVICE.um[0], true);
-  h.setInt32(104, DEVICE.um[1], true);
-  description.forEach((c, i) => h.setUint16(headerSize + 2 * i, c, true));
-
-  const emf = new Uint8Array(total);
-  emf.set(header, 0);
-  let at = header.length;
-  for (const r of body) {
-    emf.set(r, at);
-    at += r.length;
-  }
-  return { emf, widthPt: (widthPx * 72) / 96, heightPt: (heightPx * 72) / 96 };
 }
 
 /** The records of an EMF, as type and body; null if it is not one. */

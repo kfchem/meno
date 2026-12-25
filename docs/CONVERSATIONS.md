@@ -249,7 +249,7 @@ or drawing rule of its own.
 | `look` | read | - (where its model is given pictures) |
 | `ask` | read | - |
 | `put` | propose | `structure`, `arrow`, `plus`, `text`, `step`, `wire`, `procedure`, `arrow between atoms`, `electron arrow`, `orbital`, `words`, `3D structure`, `structure from a figure`, `compounds as a set` |
-| `change` | propose | `set`, `delete`, `move`, `turn`, `rewrite`, `clean_up`, `number`, `grow` |
+| `change` | propose | `set`, `delete`, `move`, `turn`, `layer`, `rewrite`, `clean_up`, `number`, `grow` |
 
 A thing only the person does is refused as that - *Running is the person's
 click: ask them to run it* - never as a tool Meno does not have, where the
@@ -295,7 +295,7 @@ model could ask the person instead.
 
 **To change**
 - Put a structure, from SMILES, inside the frame and clear of what is there; put an arrow, a plus or a text sheet (`put`).
-- Delete atoms, bonds, structures, reaction arrows, "+" signs, words, arrows between atoms and orbitals, and a workflow's steps, sets and wires (`change`'s `delete`); move structures or atoms, orbitals on none of them, steps and sets (`move`); turn a structure, or turn it over (`turn`) - each as the person's own key, drag or menu does it (*To delete, move and turn*, as built).
+- Delete atoms, bonds, structures, reaction arrows, "+" signs, words, arrows between atoms and orbitals, and a workflow's steps, sets and wires (`change`'s `delete`); move structures or atoms, orbitals on none of them, steps and sets (`move`); turn a structure, or turn it over (`turn`); bring things to the front or send them to the back (`layer`) - each as the person's own key, drag or menu does it (*To delete, move and turn*, as built).
 - Clean up structures, or a part of one (`change`'s `clean_up`): drawn anew by the call the person's Clean-up key and *Clean up with options* run, with the options that screen takes, read from the same table (*To clean up*, as built).
 - Grow a group or a ring at one atom or bond (`change`'s `grow`), as the Space-twice field grows what is typed in it there: a group by its label, an element, a SMILES with its "*", or a ring's size - by the field's own call, so the same text at the same place draws the same (*To grow a group or a ring*, as built).
 - Rewrite a structure in place (`change`'s `rewrite`): its mapped SMILES, edited, made the structure in one step - a group swapped, a ring added, a centre inverted - every atom mapped kept by its name and in its place, every configuration the SMILES states drawn as it states it (*To rewrite a structure*, as built).
@@ -953,7 +953,8 @@ and says it reads E, as it is drawn.
 
 ### To delete, move and turn
 
-`change`'s `delete`, `move` and `turn` (`conversation/deleteMoveTurn`) act
+`change`'s `delete`, `move` and `turn` (`conversation/deleteMoveTurn`) and
+`layer` (`conversation/layer`) act
 on what lies in the frame, named as `list` and `read` name it, each through
 the call the person's own key, drag or menu ends in - with nothing else
 selected, and the person's selection never touched. Each is in the turn's
@@ -1041,6 +1042,16 @@ one change set.
   bottom"`, as the menu's *Turn over* does. Every configuration is kept, R
   and S, E and Z, which H a drawn H is; an arrow between atoms goes along,
   turned over with it, its side mirrored.
+- **Bring to the front or send to the back**, `{"command": "layer", "ids":
+  ["caption:4"], "to": "front"}` or `"to": "back"`: what the menu's *Bring to
+  front* and *Send to back* do (docs/EDITOR-2D.md, *Front and back*) with
+  structures, words, arrows, orbitals, "+" signs, pictures, PDFs, texts and
+  molecules in 3D in the frame. They go over or under what lies outside the frame as
+  well - the page has one order - but nothing not named changes its place
+  among the rest: that the things outside lie over one another as they did
+  is part of what is tried first (below), the numbers of their levels not
+  counted. `list` says of each thing not where its kind lies that it was
+  "brought to the front" or "sent to the back".
 - **Refused in plain words**, and nothing changed: a name not in the frame
   ("There is no such object" - the model told which); the H's of a label
   (`atom:12/h`), written anew by `set` instead; a part of a drawing that is

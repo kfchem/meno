@@ -5,7 +5,7 @@ import { _roots, advance, createRoot, extend } from "@react-three/fiber";
 import { EditorProvider, storeOf } from "../store";
 import { createWorkspaceDocument } from "../document";
 import { DrawnLayoutProvider } from "./DrawnLayout";
-import { useDrawnLayout, type LettersWaiting } from "./drawnLayoutContext";
+import { useDrawnLayout, type Letters } from "./drawnLayoutContext";
 import { APPEAR_FROM, APPEAR_MOST, APPEAR_MS, HELD_MOST_MS, appearLevel, leaveLevel } from "../utils/appear";
 import { easeOut } from "../../../theme/motion";
 import type { Drawn, Model } from "../store/types";
@@ -75,7 +75,7 @@ async function page(before?: (st: () => ReturnType<ReturnType<typeof storeOf>["g
   const st = () => store.getState();
   // (what was done before the drawing was made)
   if (before) await act(async () => before(st));
-  const latest: { growing?: ReadonlyMap<number, number>; held?: ReadonlySet<number>; letters?: LettersWaiting; atoms: readonly { id: number; x: number; y: number; magnified?: number }[] } = { atoms: [] };
+  const latest: { growing?: ReadonlyMap<number, number>; held?: ReadonlySet<number>; letters?: Letters; atoms: readonly { id: number; x: number; y: number; magnified?: number }[] } = { atoms: [] };
   function Seen() {
     const drawn = useDrawnLayout();
     useLayoutEffect(() => {

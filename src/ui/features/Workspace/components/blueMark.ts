@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { ALPHA, COLORS } from "../../../theme/colors";
 import { BLEND_ONCE } from "./blendOnce";
 import { easeOutCubic } from "./ringTiming";
+import { UNDER_INK } from "../pageGl/levels";
 
 /**
  * The one blue of what the pointer does on the drawing (docs/LOOK.md,
@@ -26,6 +27,7 @@ export const BLUE_MARK = {
   depthWrite: false,
   depthTest: true,
   toneMapped: false,
+  ...UNDER_INK,
   ...BLEND_ONCE,
 } as const satisfies THREE.MeshBasicMaterialParameters;
 

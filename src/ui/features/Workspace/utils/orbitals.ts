@@ -9,6 +9,7 @@ import { boxClear, writtenH } from "../../../../lib/chem/relationArrow";
 import { freeOrbitals, isFree, orbitalShape, orbitalsOf, relationAtoms, type FreeOrbital, type Relation } from "../../../../lib/chem/relation";
 import { flattenedCurve } from "../../../../lib/chem/shapes";
 import { sameRef, type Ref } from "../../../../lib/chem/reference";
+import { levelOf, onLevel } from "../../../../lib/doc/level";
 import { ACS_1996 } from "../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import type { MarkPlaces, WorkspaceDocument } from "../document";
@@ -120,7 +121,8 @@ function putWhere(model: Pick<Model, "atoms" | "bonds">, r: Relation, to: Orbita
     const left = (-(b.y - a.y) * Math.cos(filled) + (b.x - a.x) * Math.sin(filled)) / len;
     swapped = Math.abs(left) > 1e-6 ? left < 0 : !firstIsUp({ model }, to.on.bond);
   }
-  return { ...rest, ends: [to.on], shape: orbitalShape({ ...s, way: to.way, size, swapped: swapped || undefined } as Parameters<typeof orbitalShape>[0]) };
+  // (put on an atom or a bond, it lies as that does, whatever it lay over free: ./pageOrder)
+  return { ...(isFree(r) ? onLevel(rest, 0) : rest), ends: [to.on], shape: orbitalShape({ ...s, way: to.way, size, swapped: swapped || undefined } as Parameters<typeof orbitalShape>[0]) };
 }
 
 /** Relations laid by the edit that made them: not laid again from how they were a step of the same drag before (`orbitalsDocSettled`). */
@@ -159,10 +161,13 @@ export function putOrbital(doc: WorkspaceDocument, form: OrbitalForm, to: Orbita
 export function placeOrbital(doc: WorkspaceDocument, id: number, to: OrbitalPut, was: readonly Relation[] = doc.relations ?? []): WorkspaceDocument {
   const relations = doc.relations ?? [];
   const began = new Map(was.map((r) => [r.id, r]));
-  const own = began.get(id) ?? relations.find((r) => r.id === id);
-  if (own?.kind !== "orbital" || !relations.some((r) => r.id === id)) return doc;
-  const put = putWhere(doc.model, own, to);
-  if (!put) return doc;
+  const now = relations.find((r) => r.id === id);
+  const own = began.get(id) ?? now;
+  if (own?.kind !== "orbital" || !now) return doc;
+  const laid = putWhere(doc.model, own, to);
+  if (!laid) return doc;
+  // (free already, it stays on the level it lies on: ./newOnTop)
+  const put = isFree(laid) && isFree(now) ? onLevel(laid, levelOf(now)) : laid;
   // (the others the way they pointed as it began)
   const base = relations.map((r) => {
     const w = began.get(r.id);

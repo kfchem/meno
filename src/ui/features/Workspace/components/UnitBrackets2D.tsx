@@ -25,6 +25,8 @@ import { pressSelects } from "../utils/pressSelects";
 import { useDrawnLayout } from "./drawnLayoutContext";
 import { boxRaycast, PartFramesProvider, pixelNow, SQUARE, UNSEEN, usePartFrames } from "./partFrames";
 import { LightAlong } from "./Shapes2D";
+import { atLevel } from "../pageGl/levels";
+import { atomLevels } from "../utils/pageOrder";
 
 type Pt = { x: number; y: number };
 
@@ -55,12 +57,18 @@ const NO_GROUPS: readonly BracketedGroup[] = [];
 export default function UnitBrackets2D() {
   const groups = useUnitBrackets();
   const parts = usePartFrames();
+  // (each lies as its structure does: utils/pageOrder)
+  const levels = atomLevels(useEditor((s) => s.model));
+  const { atoms } = useDrawnLayout();
+  const levelOf = (g: BracketedGroup) => (levels.size ? (levels.get(atoms.find((a) => a.sgroups?.some((x) => x.id === g.id))?.id ?? -1) ?? 0) : 0);
   if (!groups.length) return null;
   return (
     <PartFramesProvider value={parts}>
       <group position={[0, 0, Z]}>
         {groups.map((g) => (
-          <UnitItem key={g.id} g={g} />
+          <group key={g.id} userData={atLevel(levelOf(g))}>
+            <UnitItem g={g} />
+          </group>
         ))}
       </group>
     </PartFramesProvider>
@@ -108,6 +116,7 @@ const UnitItem = memo(function UnitItem({ g }: { g: BracketedGroup }) {
           along={() => g.lines.map((points) => ({ points, closed: false }))}
           made={JSON.stringify(g.lines)}
           width={bondLinePtOf(opts) * (opts.pointPx ?? NOMINAL_BOND_LENGTH / 14.4)}
+          chosen={selected}
           to={selected ? CHOSEN : hovered ? LIT : 0}
           gone={() => setGlowing(false)}
         />
@@ -115,6 +124,7 @@ const UnitItem = memo(function UnitItem({ g }: { g: BracketedGroup }) {
       <mesh
         args={[SQUARE, UNSEEN]}
         raycast={raycast}
+        userData={{ takes: on }}
         onPointerMove={(e: { point: THREE.Vector3; stopPropagation: () => void }) => {
           const st = store.getState();
           if (drawingHas(st) || !on(e.point)) return leave();

@@ -12,6 +12,7 @@
  * the canvas and in every picture - as reaction arrows are
  * (lib/chem/reactionArrow), their corners points along the curve.
  */
+import type { Levelled } from "../doc/level";
 import { cornerAt, type ArrowForm } from "./reactionArrow";
 
 type P = { x: number; y: number };
@@ -30,7 +31,7 @@ export const sameBranch = (a: CycleBranch, b: CycleBranch) => a.at === b.at && a
  * on it, in bonds (`gap`; none, `MARGIN`), and, set by hand, how far each
  * end does (`ends`, by what it is of and which side: `endKey`).
  */
-export type Cycle = { id: number; x: number; y: number; r: number; ccw?: true; branches?: CycleBranch[]; color?: string; gap?: number; ends?: Record<string, number> };
+export type Cycle = Levelled & { id: number; x: number; y: number; r: number; ccw?: true; branches?: CycleBranch[]; color?: string; gap?: number; ends?: Record<string, number> };
 
 /** Which end of an arrow a gap set by hand is kept for: what is on the cycle (a name of its own, kept as it is moved) and the side of it - clockwise (`lo`) or anticlockwise (`hi`). */
 export const endKey = (thing: string, side: "lo" | "hi") => `${thing}:${side}`;

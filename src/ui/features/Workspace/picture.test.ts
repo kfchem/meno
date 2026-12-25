@@ -121,7 +121,7 @@ describe("pictures of a structure", () => {
       const { layout, opts } = laidOut(words("Arial"), aromatic, ACS_1996);
       drawn.length = 0;
       const canvas = { width: 10, height: 10 } as HTMLCanvasElement;
-      await solidsPng({ ...layout, solidsTexts: layout.texts }, opts, { canvas, bounds: { min: { x: 0, y: 0 }, max: { x: 1, y: 1 } }, pxPerWorld: 1 }, 300);
+      await solidsPng({ ...layout, solidsTexts: layout.texts }, opts, [{ canvas, bounds: { min: { x: 0, y: 0 }, max: { x: 1, y: 1 } }, pxPerWorld: 1 }], 300);
       const [over] = drawn.filter((b) => b.type === "image/svg+xml");
       expect(await over.text()).toContain("<path");
       expect(await over.text()).not.toMatch(/<text|@font-face|font-family/);

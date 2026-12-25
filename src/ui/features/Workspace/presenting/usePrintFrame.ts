@@ -13,7 +13,7 @@ import { boxPicture } from "../../../../lib/pdf/reader";
 import { pictureBytes } from "../../../../lib/picture/held";
 import { embeddableFacesReady } from "../../../fonts/embeddableFaces";
 import { textures } from "../components/pictureTextures";
-import { seenDrawingSvg } from "../fileActions";
+import { seenDrawingSvgs } from "../fileActions";
 import type { EditorStore } from "../store";
 import type { EditorState, PictureItem } from "../store/types";
 import { paperPt } from "./printFrames";
@@ -36,7 +36,7 @@ async function filmFrame(p: PictureItem): Promise<Uint8Array | null> {
 /** What the print document is made with in the app: the page as it is, and each address it holds kept in `held`. */
 export function pageDeps(st: EditorState, style: DrawingStyle, held: string[]): PageDeps {
   return {
-    drawing: (part, dpi) => seenDrawingSvg(part, st, style, true, dpi),
+    drawing: (part, dpi) => seenDrawingSvgs(part, st, style, true, dpi),
     allowed: learnPrinting,
     pdfPage: async (sha256, page, size, printing) => (await boxPicture(sha256, page, [0, 0, size[0], size[1]], printDpi(printing, size))).png,
     picture: async (p) => {

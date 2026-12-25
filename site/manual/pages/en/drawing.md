@@ -176,6 +176,7 @@ On an atom or a bond, p orbitals on neighbouring atoms stand side by side, and a
 
 - Drag a lobe to turn an orbital on an atom; drag the round handle at the tip of its lobe to make it larger or smaller as well. One that lies by itself is turned by the handle. A turn catches at the ways that matter - as Meno lays it, along and across the bonds, as its neighbours' orbitals point, level and upright - and otherwise goes in steps of 15°; the size catches at the regular one and at its neighbours'. Hold the pointer still for a moment, and both go freely. Escape before you let go puts it back.
 - Right-click it for *Swap phases*, which fills the other lobe, *Colour…* and *Delete orbital*. *Orbital* makes it another one, *Size* sets it *Small*, *Regular* or *Large*, and *Lay as Meno does* takes back a turn made by hand.
+- An orbital lies behind the atom or bond it is on. *Bring to front*, on the same menu, puts it before them - the near lobes of a ring seen at a slant, say - and *Send to back* puts it behind again.
 - *Colour…* has a colour for each phase: *Filled* and *Open*. The line round the lobes stays as the bonds are.
 - With several chosen, turning one or using its menu does the same to all of them.
 

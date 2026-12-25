@@ -282,6 +282,10 @@ Every configuration is kept, R and S, E and Z, which H a drawn H is;
 its words, number and arrows go along.
 Never out of the frame, nor under its card - nor anything that goes along.
 Refused, nothing changed, where anything that would go along lies outside the frame.
+"layer": things brought over everything else on the page, or sent under it, "to" "front" | "back" - `{"command": "layer", "ids": ["caption:4"], "to": "front"}`: words over a filled box or a picture, a structure over a highlight.
+A structure (its marks, highlights and electron arrows with it), words, an arrow, a "+", a picture, a PDF, a text, a molecule in 3D.
+Several keep their order among themselves, and nothing moves.
+A filled thing in front hides what is under it: look after.
 "rewrite": one structure made as it should be, in one step - a group swapped, a ring added, a centre inverted: `{"command": "rewrite", "id": "structure:1", "smiles": "[CH3:1][CH2:2][O:3]C(C)=O"}`.
 "smiles" is the structure's "mappedSmiles" from read, edited: an atom mapped (`[CH3:7]` is atom:7) keeps its name and its place;
 one with no map is new, placed beside the atoms it is bonded to;
@@ -360,7 +364,7 @@ on a bond, only a ring, fused on it - the bond one of its sides - on the side th
 Benzene on an atom is "Ph".
 Gives the structure as it is now, its mapped SMILES, and the new atoms' names.
 
-- `"command": {"type": "string", "enum": ["set", "delete", "move", "turn", "rewrite", "clean_up", "number", "grow"]}`
+- `"command": {"type": "string", "enum": ["set", "delete", "move", "turn", "layer", "rewrite", "clean_up", "number", "grow"]}`
 - `"id": {"type": "string", "maxLength": 200}` - A name as list and read give it. A kind and a number: structure:12, atom:12, bond:7, step:3
 - `"drawn": {"type": "string", "enum": ["plain", "wedge", "hashed wedge", "wavy", "bold", "hashed", "dashed"]}`
 - `"narrow": {"type": "string", "maxLength": 40}`
@@ -388,6 +392,7 @@ Gives the structure as it is now, its mapped SMILES, and the new atoms' names.
 - `"places": {"type": "object"}` - Each atom's place by its name, as read gives places: `{"atom:3": {"x": 12.5, "y": 8}}`
 - `"angle": {"type": "number", "minimum": -360, "maximum": 360}` - Degrees, anticlockwise as the page is seen
 - `"over": {"type": "string", "enum": ["left to right", "top to bottom"]}`
+- `"to": {"type": "string", "enum": ["front", "back"]}`
 - `"smiles": {"type": "string", "maxLength": 4000}` - The structure's mapped SMILES as read gives it (mappedSmiles), edited: each atom kept by its map, a new one with none
 - `"from": {"type": "integer", "minimum": 1, "maximum": 9999}`
 - `"group": {"type": "string", "maxLength": 200}` - What grows, as the person types it in the Space-twice field: a group by its label (Me, Et, Ph, OMe, Boc, CO2Et), an element (Cl), a ring's size from 3 to 20 (6) or "spiro 6" for a ring the atom itself is in, or a SMILES with one star where it is joined, as `{"group": "*C(=O)C"}`

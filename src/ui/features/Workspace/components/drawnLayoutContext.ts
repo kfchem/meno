@@ -29,7 +29,21 @@ export type DrawnLayout = {
   /** The atoms of the structures put down and held till their letters are drawn (utils/appear `appearedOnClock`): drawn at no strength, not started. */
   held?: ReadonlySet<number>;
   /** The atoms whose letters are asked for and not drawn yet (`LettersWaiting`): a structure coming into view is held for them. */
-  letters?: LettersWaiting;
+  letters?: Letters;
+  /** What of the drawing is on each level of the page (docs/EDITOR-2D.md, *Front and back*), from the back: all of it on 0, till something is brought to the front. */
+  levels?: readonly DrawnLevel[];
+};
+
+/** What of the drawing is on one level of the page: its atoms and bonds the whole drawing's, its layout that of the structures there. */
+export type DrawnLevel = { level: number; drawn: DrawnLayout };
+
+const NO_IDS: ReadonlySet<number> = new Set();
+
+/** The letters waited for (`LettersWaiting`), as what draws them tells and hears of them. */
+export type Letters = {
+  get(): ReadonlySet<number>;
+  set(ids: ReadonlySet<number>): void;
+  hear(f: () => void): () => void;
 };
 
 /**
@@ -42,18 +56,31 @@ export type DrawnLayout = {
  * frame shows its bonds or a + with no letters beside them. Those told hear
  * of each change at once, in the same commit or as the letters are drawn.
  */
-export class LettersWaiting {
+export class LettersWaiting implements Letters {
   private ids: ReadonlySet<number> = new Set();
+  /** What each that draws a share of the letters waits for: the letters of each level of the page are drawn by one of its own. */
+  private readonly shares = new Map<unknown, ReadonlySet<number>>();
   private readonly heard = new Set<() => void>();
   /** The atoms waiting now. */
   get(): ReadonlySet<number> {
     return this.ids;
   }
-  /** The atoms waiting now `ids`: those told where that changed. */
-  set(ids: ReadonlySet<number>): void {
+  /** The atoms waiting now `ids` - of those `from` draws the letters of, where others draw the rest: those told where that changed. */
+  set(ids: ReadonlySet<number>, from: unknown = this): void {
+    this.shares.set(from, ids);
+    if (this.shares.size > 1) ids = new Set([...this.shares.values()].flatMap((s) => [...s]));
     if (ids.size === this.ids.size && [...ids].every((id) => this.ids.has(id))) return;
     this.ids = ids;
     for (const f of [...this.heard]) f();
+  }
+  /** `from` draws no more letters: none of its waited for. */
+  leave(from: unknown): void {
+    if (!this.shares.delete(from)) return;
+    this.set(this.shares.get(this) ?? NO_IDS);
+  }
+  /** What `from`, which draws a share of the letters, tells of them, and hears of them all. */
+  shareOf(from: unknown): Letters {
+    return { get: () => this.get(), set: (ids) => this.set(ids, from), hear: (f) => this.hear(f) };
   }
   /** `f` told of each change; what stops it. */
   hear(f: () => void): () => void {

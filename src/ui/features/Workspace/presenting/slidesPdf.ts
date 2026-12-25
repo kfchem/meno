@@ -10,7 +10,7 @@
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { pdfOfPages, type PagesDeps } from "../../../../lib/pdf/drawnPages";
 import { withEnding } from "../../../../lib/io/beside";
-import { holdsOf, seenDrawingSvg, suggestedExportPath, type PictureState } from "../fileActions";
+import { holdsOf, seenDrawingSvgs, suggestedExportPath, type PictureState } from "../fileActions";
 import { pointOfStyle } from "../restyle";
 import type { EditorState, Slide } from "../store/types";
 import { talkOf } from "./printFrames";
@@ -34,7 +34,7 @@ export const pageDpi = (width: number): number => Math.max(PAPER_DPI, Math.ceil(
  * ("Bond orders unknown") - Meno's words, not the slide's, which shows them on the page only where its mark is pointed at.
  */
 export function slideDrawing(st: PictureState, style: DrawingStyle): PageDeps["drawing"] {
-  return (part, dpi) => seenDrawingSvg(part, { ...st, notes: false }, style, false, dpi);
+  return (part, dpi) => seenDrawingSvgs(part, { ...st, notes: false }, style, false, dpi);
 }
 
 /** What was left out of a PDF, or drawn otherwise, in a line; null where nothing was. */

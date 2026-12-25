@@ -50,6 +50,7 @@ import { measureText } from "../../TextEditor/markdownType";
 import { spotMoving } from "./figureTie";
 import { inkOnPage } from "../utils/pdfInk";
 import { useLocked } from "../../../../lib/doc/locked";
+import { drawPage } from "../pageGl/drawPage";
 
 /** How long a page takes between the page and the column, in ms; and a text's lines, once settled, to hand over to the column's own. */
 export const FLIGHT_MS = 420;
@@ -332,7 +333,7 @@ function ColumnPass({
       r.setScissorTest(true);
       r.setScissor(0, 0, Math.max(0, W - covered), H);
     }
-    r.render(page, camera);
+    if (drawPage(store, r, page, camera)) invalidate();
     r.setScissorTest(false);
     if ((pdf || text) && covered > 0.5) {
       cam.left = 0;

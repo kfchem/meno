@@ -750,8 +750,8 @@ export type Layout = {
   parts?: LayoutPart[];
 };
 
-/** A structure's part of a layout: its first atom, by its place in the drawing, and where its lines, shapes, filled circles, what lies behind it (`under`), rings' circles and texts end. */
-export type LayoutPart = { atom: number; lines: number; polys: number; fills: number; under: number; circles: number; texts: number };
+/** A structure's part of a layout: its first atom - and all its atoms and bonds (`its`), where it is one of a drawing's -, by their places in the drawing, and where its lines, shapes, filled circles, what lies behind it (`under`), rings' circles and texts end. */
+export type LayoutPart = { atom: number; its?: { atoms: readonly number[]; bonds: readonly number[] }; lines: number; polys: number; fills: number; under: number; circles: number; texts: number };
 
 /** A bond between two labels too short for them: its atoms' ids, and the length they fit in. */
 export type Crowded = { atoms: [number, number]; need: number };

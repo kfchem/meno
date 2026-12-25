@@ -56,6 +56,7 @@ import { convergedIn, type Converged } from "../workflow/converged";
 import { anyLeftOut, leftOut, noting, readEach } from "./readNotes";
 import { superposedRead, superpositionsRead } from "./superposedRead";
 import { writtenTogether } from "./superposition3d";
+import { levelRead, type Levelled } from "../../../../lib/doc/level";
 import { tiedAmong } from "./tiedCaptions";
 import { aroundRenumbered } from "./bracketsRound";
 import { mapNumbersWritten } from "./mapNumbersWritten";
@@ -268,7 +269,7 @@ export function recordText(given: Drawn): string {
     ...(part.structureMaps?.length ? { structureMaps: part.structureMaps.map(({ map }) => ({ map })) } : {}),
     // (PDFs as they lie, by their SHA-256 - not where they were read; texts' sheets with their words, each as large as it is laid)
     ...(part.pdfs?.length ? { pdfs: part.pdfs.map(({ id: _, reading: _r, ...p }) => p) } : {}),
-    ...(part.sheets?.length ? { sheets: part.sheets.map((t) => ({ name: t.name, text: t.text, ...(t.markdown ? { markdown: true } : {}), at: t.at, ...(t.point != null ? { point: t.point } : {}), ...(t.icon ? { icon: true } : {}) })) } : {}),
+    ...(part.sheets?.length ? { sheets: part.sheets.map((t) => ({ name: t.name, text: t.text, ...(t.markdown ? { markdown: true } : {}), at: t.at, ...(t.point != null ? { point: t.point } : {}), ...(t.icon ? { icon: true } : {}), ...levelRead(t) })) } : {}),
   });
 }
 
@@ -395,7 +396,7 @@ function readRecordNoting(text: string): Drawn | null {
   const sheets = readEach(r.sheets, (v) => {
     const t = v as { name?: unknown; text?: unknown; at?: { x?: unknown; y?: unknown }; point?: unknown; icon?: unknown; markdown?: unknown } | null;
     return typeof t?.name === "string" && typeof t.text === "string" && isNum(t.at?.x) && isNum(t.at?.y)
-      ? { name: t.name.slice(0, 260), text: t.text, ...(t.markdown === true ? { markdown: true as const } : {}), at: { x: t.at.x, y: t.at.y }, ...(isNum(t.point) && t.point > 0 ? { point: t.point } : {}), ...(t.icon === true ? { icon: true as const } : {}) }
+      ? { name: t.name.slice(0, 260), text: t.text, ...(t.markdown === true ? { markdown: true as const } : {}), at: { x: t.at.x, y: t.at.y }, ...(isNum(t.point) && t.point > 0 ? { point: t.point } : {}), ...(t.icon === true ? { icon: true as const } : {}), ...levelRead(t) }
       : null;
   }, "text", sheetsAt).map((t, i) => ({ id: i + 1, ...t }));
   // (what a slide's steps name of them, by the places of those that read)
@@ -426,6 +427,16 @@ export function placesRead(data: unknown): { molecules3d: number[]; pictures: nu
   const places = (list: unknown, reads: (v: unknown) => unknown) => (Array.isArray(list) ? list.flatMap((v, i) => (reads(v) ? [i] : [])) : []);
   // (read again only to be placed: what they leave out is said where they are read for the page)
   return noting(() => ({ molecules3d: places(r?.molecules3d, readCarried3D), pictures: places(r?.pictures, readPicture) })).value;
+}
+
+/** A list as `readEach` reads it, each item on the level it says (lib/doc/level), where that reads. */
+function readOnLevels<T extends object>(list: unknown, read: (v: unknown) => (T & Levelled) | null | undefined, kind: Parameters<typeof readEach>[2], at?: number[]): T[] {
+  return readEach<T>(list, (v) => {
+    const r = read(v);
+    if (!r) return r;
+    const { level: _raw, ...rest } = r;
+    return { ...rest, ...levelRead(v) } as T;
+  }, kind, at);
 }
 
 /**
@@ -466,20 +477,20 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
   // (each kind's places in the file's list, of those that read: what a slide's steps name them by)
   const at = { arrow: [], plus: [], shape: [], caption: [], molecule: [], cycle: [], picture: [], relation: [], ink: [] } as Record<Exclude<ThingKind, "pdf" | "text">, number[]>;
   // (arrows and pluses that do not read are left out, not the structure)
-  const arrows = readEach(r.arrows, (v) => {
+  const arrows = readOnLevels(r.arrows, (v) => {
     const a = v as Partial<Arrow>;
     return isEntry(a) && isNum(a.id) && isNum(a.x) && isNum(a.y) && isNum(a.angle) && isNum(a.length) ? withArrowForm(a as Arrow) : null;
   }, "arrow", at.arrow);
-  const pluses = readEach(r.pluses, (v) => {
+  const pluses = readOnLevels(r.pluses, (v) => {
     const p = v as Partial<Plus>;
     return isEntry(p) && isNum(p.id) && isNum(p.x) && isNum(p.y) ? (p as Plus) : null;
   }, "plus", at.plus);
   // (words over an arrow that is not there are over none)
   const arrowIds = new Set(arrows.map((a) => a.id));
   // (brackets round atoms that are not all there: where they are, round none)
-  const shapes = readEach(r.shapes, (x) => readShape(x, pointPx), "shape", at.shape).map((s) => aroundRenumbered(s, (id) => (ids.has(id) ? id : undefined)));
+  const shapes = readOnLevels(r.shapes, (x) => readShape(x, pointPx), "shape", at.shape).map((s) => aroundRenumbered(s, (id) => (ids.has(id) ? id : undefined)));
   // (words written in a shape before 2026-10-19 - a shape is a shape now - words on the page as they were: where, as wide and as large, beside it)
-  const captions = readEach(r.captions, (v): Caption | null => {
+  const captions = readOnLevels(r.captions, (v): Caption | null => {
     const c = v as Partial<Caption>;
     if (!isEntry(c) || !isNum(c.id) || !isNum(c.x) || !isNum(c.y) || typeof c.text !== "string" || !c.text.trim()) return null;
     const from = wordsFromOf(c.from);
@@ -512,9 +523,9 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     );
   }, "caption", at.caption);
   // (and the superpositions among them, each whole or none: utils/superposedRead)
-  const molecules3d = superpositionsRead(r.molecules3d, readEach(r.molecules3d, readCarried3D, "molecule3d", at.molecule));
+  const molecules3d = superpositionsRead(r.molecules3d, readOnLevels(r.molecules3d, readCarried3D, "molecule3d", at.molecule));
   // (the words of a cycle's arrow not there are free)
-  const cycles = readEach(r.cycles, readCycle, "cycle", at.cycle);
+  const cycles = readOnLevels(r.cycles, readCycle, "cycle", at.cycle);
   for (const [i, c] of captions.entries()) {
     if (c.branch && !cycles.some((cy) => cy.id === c.branch!.cycle && cy.branches?.some((b) => sameBranch(b, c.branch!)))) {
       const { branch: _b, ...free } = c;
@@ -531,8 +542,8 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
   // (a workflow's parts, read as a workspace's are: a copy of a step has not run, and carries the runs it copies - workflow/run `runsCarried`)
   const read = r.flow ? readWorkflow(r.flow) : undefined;
   const flow = read ? { ...read, steps: read.steps.map(({ ran: _r, running: _g, ...s }) => s) } : undefined;
-  const pictures = readEach(r.pictures, readPicture, "picture", at.picture);
-  const inks = readEach(r.inks, readInk, "ink", at.ink);
+  const pictures = readOnLevels(r.pictures, readPicture, "picture", at.picture);
+  const inks = readOnLevels(r.inks, readInk, "ink", at.ink);
   // (a mark put by hand where it reads as a place, else where the drawing puts it)
   const markAt = (p: unknown) => {
     const q = p as { x?: unknown; y?: unknown } | undefined;
@@ -615,6 +626,11 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     if (!LABEL_SIDES.includes(x.labelSide as LabelSide)) delete out.labelSide;
     return out;
   };
+  // (the level of the page its structure lies on: utils/pageOrder)
+  const withLevel = <T extends { level?: unknown }>(x: T): T => {
+    const { level: _raw, ...rest } = x;
+    return { ...rest, ...levelRead(x) } as T;
+  };
   // (the kind of atom number it shows, where it reads as one; what it shows is written again from it, never read: utils/drawnNumbers)
   const withNumber = <T extends { numberShown?: unknown; numberText?: unknown }>(x: T): T => {
     const { numberText: _t, ...out } = x;
@@ -659,7 +675,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
   // (what a file of an earlier form leaves unsaid of the groups its labels hold, settled as it is read: chem/groupsSince)
   return groupsSettled({
     // (a flat drawing kept for *Draw flat* to give back, where each part of it is whole: utils/flatMemory)
-    atoms: atoms.map((a) => flatKeptRead(withNumber(withSide(withCentreKept(withMagnified(withStack(withRead(withWeight(withColours(withMarks({ r: 0.9, ...a }, ["chargeAt", "stereoAt"]))))))))), "atom") as Atom),
+    atoms: atoms.map((a) => flatKeptRead(withNumber(withSide(withCentreKept(withLevel(withMagnified(withStack(withRead(withWeight(withColours(withMarks({ r: 0.9, ...a }, ["chargeAt", "stereoAt"])))))))))), "atom") as Atom),
     bonds: crossingsHeld({ atoms: [], bonds: bonds.map((b) => flatKeptRead(withBondKept(withCrossingsRead(withRead(withColours(withMarks(b, ["stereoAt"]))))), "bond")) as Bond[] }).bonds,
     ...(relations.length ? { relations } : {}),
     ...(Object.keys(ringFills).length ? { ringFills } : {}),

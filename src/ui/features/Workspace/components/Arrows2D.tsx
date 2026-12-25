@@ -25,6 +25,7 @@ import { useConversationLit } from "./conversationLit";
 import { useDrawnArrows, wordsKeptBy } from "./drawnArrows";
 import { TAU, follow } from "../../../theme/motion";
 import { useDrawnLayout } from "./drawnLayoutContext";
+import { atLevel, OVER_ALL, UNDER_INK } from "../pageGl/levels";
 import { glidden, poseOf, type Pose } from "../utils/arrowGlide";
 import { ThingGroup } from "../presenting/AwayGroup";
 
@@ -609,6 +610,7 @@ export default function Arrows2D() {
           <ThingGroup key={a.id} thing={`arrow:${a.id}`}>
           <group
             position={[0, 0, 0.02]}
+            userData={atLevel(a.level)}
             // (the arrow under the pointer is the one a right-click's menu is for - and, of several heads, the one whose own line it is)
             onPointerOver={(e) => store.getState().setHoveredArrow(a.id, several ? headBy(made, toWorld(e.nativeEvent.clientX, e.nativeEvent.clientY)) : null)}
             onPointerMove={several ? (e) => store.getState().setHoveredArrow(a.id, headBy(made, toWorld(e.nativeEvent.clientX, e.nativeEvent.clientY))) : undefined}
@@ -676,7 +678,7 @@ function ArrowLight({ points, shown }: { points: readonly { x: number; y: number
 /** The light itself, there only while it shows or goes: `gone` told once it has gone. */
 function ArrowLightDrawn({ points, shown, gone }: { points: readonly { x: number; y: number }[]; shown: boolean; gone: () => void }) {
   const invalidate = useThree((st) => st.invalidate);
-  const material = useMemo(() => new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), []);
+  const material = useMemo(() => new THREE.MeshBasicMaterial({ ...UNDER_INK, color: COLORS.highlight, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), []);
   useEffect(() => () => material.dispose(), [material]);
   useEffect(() => invalidate(), [shown, invalidate]);
   useFrame((_, dt) => {
@@ -699,6 +701,6 @@ function ArrowLightDrawn({ points, shown, gone }: { points: readonly { x: number
   }, [key]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   return (
-    <mesh geometry={geometry} material={material} position={[0, 0, -0.005]} frustumCulled={false} raycast={() => {}} />
+    <mesh geometry={geometry} material={material} userData={OVER_ALL} position={[0, 0, -0.005]} frustumCulled={false} raycast={() => {}} />
   );
 }

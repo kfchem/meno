@@ -24,6 +24,7 @@ import { anySelected, selectedOf } from "./store/slices/selectionSlice";
 import { useStructureEvents } from "./hooks/useStructureEvents";
 import { useCanvasSetup } from "./hooks/useCanvasSetup";
 import PageHits from "./pageGl/PageHits";
+import PageLevels from "./pageGl/PageLevels";
 import PagePlaced from "./pageGl/PagePlaced";
 import ConversationFrames from "./conversation/ConversationFrames";
 import {
@@ -370,6 +371,7 @@ import { useSlidesPdf } from "./presenting/useSlidesPdf";
 import { selectedBox } from "./utils/extent";
 import { roomSelected } from "./utils/roomSelected";
 import { LINED_UP_BY, lineUpOf, type LineUpWay } from "./utils/lineUp";
+import { frontBackOf } from "./utils/frontBack";
 import { lineUp, liningUp } from "./utils/lineUpMove";
 import { drawnStructureBox, framesChipRoom, tiedCaptionOf } from "./utils/tiedCaptions";
 import { cycleCompounds, numberedFrom, schemeArrows } from "./utils/compoundNumbers";
@@ -1696,6 +1698,8 @@ function WorkspaceContent({
       if (!liningUp() && LINED_UP_BY.some((k) => s[k] !== was[k])) setLinedUp((n) => n + 1);
     });
   }, [menuLines, store]);
+  // (over everything else on the page, or under it, where what the menu is of overlaps anything: asked once, as the menu opens)
+  const menuFrontBack = useMemo(() => (menu ? frontBackOf(store, documentOf(store)?.getState(), menu) : undefined), [menu, store]);
   const menuMagnify = magnifyFirst ? { now: magnifyFirst.magnified ?? 1, set: (k: number) => store.getState().setMagnified(magnifyAtoms, magnifyIds, k) } : undefined;
   // (the molecules selected, one compound: *Join as conformers*, on any of them or on the page beside them, as the menu opened - `joinIds`)
   const onJoinConformers = joinIds.length
@@ -2902,6 +2906,7 @@ function WorkspaceContent({
           measure3d={measure3dMenu}
           magnify={menuMagnify}
           lineUp={menuLineUp}
+          onFrontBack={menuFrontBack}
           onArrowStyle={() => {
             if (menu.kind === "arrow" && menu.id != null) openArrowStyle(menu.id);
           }}
@@ -3274,8 +3279,6 @@ function WorkspaceContent({
               onWidth: (width) => st.styleShapes(ofKind(menu, st.selShapes, sh.id), { width }),
               dash: !!sh.dash,
               onDash: () => st.styleShapes(ofKind(menu, st.selShapes, sh.id), { dash: !sh.dash }),
-              onFront: () => st.orderShapes(ofKind(menu, st.selShapes, sh.id), true),
-              onBack: () => st.orderShapes(ofKind(menu, st.selShapes, sh.id), false),
               ...(sh.kind === "brackets"
                 ? {
                     brackets: {
@@ -3998,6 +4001,7 @@ function WorkspaceContent({
         <color attach="background" args={["#ffffff"]} />
         {/* What WebGL draws on the page takes the pointer before anything else on the canvas, as the page's HTML did (pageGl/PageHits) */}
         <PageHits>
+        <PageLevels />
         {/* ... and what is placed on it by what moves - the molecules' and stacks' frames chips - drawn with it at once (pageGl/PagePlaced) */}
         <PagePlaced>
         <FitToContent2D trigger={fitNonce} />

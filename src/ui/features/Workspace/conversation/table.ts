@@ -45,6 +45,7 @@ import {
 } from "./marks";
 import { ATOM_ORBITALS, BOND_ORBITALS, ORBITAL_LEAST, ORBITAL_MOST } from "../../../../lib/chem/orbitals";
 import { makeDelete, makeMove, makeTurn, NAMES_MOST, OVER, planDelete, planMove, planTurn, type DeletePlan, type MovePlan, type TurnPlan } from "./deleteMoveTurn";
+import { LAYER_EXAMPLE, LAYERS, makeLayer, planLayer, type LayerPlan } from "./layer";
 import { makeRewrite, planRewriteOffThread, REWRITE_EXAMPLE, type RewritePlan } from "./rewrite";
 import { GROUP_KINDS, GROW_EXAMPLE, makeGrow, planGrow, type GrowPlan } from "./grow";
 import { CLEAN_UP_EXAMPLE, CLEAN_UP_FIELDS, CLEAN_UP_OPTIONS_SAID, makeCleanUp, planCleanUp, type CleanUpPlan } from "./cleanUp";
@@ -633,6 +634,21 @@ export const TABLE: readonly Entry[] = [
     plan: (c, args) => planTurn(c.page(), c.scope(), args),
     make: (c, p) => makeTurn(c.page, c.calls, c.scope(), p),
     said: SAID["change turn"],
+  }),
+  changing<LayerPlan>({
+    tool: "change",
+    command: "layer",
+    right: "propose",
+    takes: object({ command: one("layer"), ids: NAMES, to: { type: "string", enum: [...LAYERS] } }, ["command", "ids", "to"]),
+    does: [
+      `"layer": things brought over everything else on the page, or sent under it, "to" "front" | "back" - ${LAYER_EXAMPLE}:`,
+      'words over a filled box or a picture, a structure over a highlight. A structure (its marks, highlights and electron arrows with it), words, an arrow, a "+", a picture, a PDF, a text, a molecule in 3D.',
+      "Several keep their order among themselves, and nothing moves. A filled thing in front hides what is under it: look after.",
+    ].join(" "),
+    example: LAYER_EXAMPLE,
+    plan: (c, args) => planLayer(c.page(), c.scope(), args),
+    make: (c, p) => makeLayer(c.page, c.calls, p),
+    said: SAID["change layer"],
   }),
   changing<RewritePlan>({
     tool: "change",

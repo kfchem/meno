@@ -1611,7 +1611,12 @@ work.meno (zip)
   each stroke's points as x, y and pressure, three numbers to a point
   (docs/PRESENTING.md, *Handwriting*); writing on a PDF's page is kept with
   the PDF (`pdfs[].inks`, each piece with its page, its points the page's
-  from its top left).
+  from its top left). What was brought to the front or sent to the back
+  has its `level`, a whole number, over 0 or under it - an atom (each of
+  its structure's), a relation, and whatever is listed for the page: a
+  shape, words, an arrow, a "+", a cycle, writing, a picture, a PDF, a text,
+  a molecule in 3D (docs/EDITOR-2D.md, *Front and back*). None is 0; one
+  that is no whole number reads as none.
 - **Written off the page.** The files kept are compressed in a worker of
   their own as the workspace is saved (`lib/doc/menoFileWorker.ts`), so a
   long output never holds the canvas up.

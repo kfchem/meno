@@ -27,7 +27,7 @@ function page(has: (d: WorkspaceDocument) => WorkspaceDocument) {
   const style = styleOf(st.docStyle);
   const deps: PageDeps = {
     // (molecules in 3D by their atoms: a test has no WebGL)
-    drawing: async (part) => drawingSvg({ ...part, molecules3d: undefined }, st, style) + (part.molecules3d ?? []).map((m) => `<!-- ${m.atoms.length} atoms in 3D -->`).join(""),
+    drawing: async (part) => [{ level: 0, svg: drawingSvg({ ...part, molecules3d: undefined }, st, style) + (part.molecules3d ?? []).map((m) => `<!-- ${m.atoms.length} atoms in 3D -->`).join("") }],
     allowed: async (sha) => (sha.startsWith("n") ? "no" : "full"),
     pdfPage: async () => new Uint8Array(1),
     picture: async (p) => (p.sha256.startsWith("n") ? null : { bytes: new Uint8Array(1), media: "image/png" }),

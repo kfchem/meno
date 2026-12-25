@@ -49,6 +49,7 @@ import { labelsOutward, linkersKept } from "./chem/labelOutward";
 import { pickedSidesTurned } from "./chem/pickedSides";
 import { crossingsHeld, gapsLaid, movingNow, orderedCrossing, withMarks, type LaidGaps } from "./chem/crossings";
 import { labelSidesKept } from "./utils/labelSide";
+import { newOnTop } from "./utils/newOnTop";
 import { flatKeptLetGo } from "./utils/flatMemory";
 import { editorLayoutOptions } from "./layoutOptions";
 import { byItsAtoms, nextStepId, putInPlace, slideOpened, slideStepsSettled, withoutDrawing } from "./presenting/slideSteps";
@@ -288,7 +289,8 @@ export function createWorkspaceDocument(
       const model = inLineSettled(before?.model, before ? heldWaysKept(before.model, edited.model) : edited.model);
       const next = model === edited.model ? edited : { ...edited, model };
       const extentOf = extentIn?.(next);
-      const held = heldSettled(next, before, extentOf);
+      // (and what the edit put on the page over what it lies on: utils/newOnTop)
+      const held = newOnTop(heldSettled(next, before, extentOf), before, extentOf && ((m) => extentOf(m)));
       // (members as the edit leaves them, then each frame its members' room - where none is being dragged: workflow/fitFrames)
       // (structures laid on each other, standing as one, as the edit leaves them: utils/superposition3d - before their frames are looked at, which go by where they stand)
       // (and each orbital pointing as its atom's bonds now have it: utils/orbitals)
@@ -3384,16 +3386,6 @@ export function restyleShapes(doc: WorkspaceDocument, ids: Iterable<number>, pat
     return next;
   });
   return changed ? { ...doc, shapes } : doc;
-}
-
-/** `doc` with the shapes `ids` over all the others (`front`), or under them, in the order they were among themselves. */
-export function orderShapes(doc: WorkspaceDocument, ids: Iterable<number>, front: boolean): WorkspaceDocument {
-  const take = new Set(ids);
-  const shapes = doc.shapes ?? [];
-  const taken = shapes.filter((x) => take.has(x.id));
-  const rest = shapes.filter((x) => !take.has(x.id));
-  const next = front ? [...rest, ...taken] : [...taken, ...rest];
-  return next.every((x, i) => x === shapes[i]) ? doc : { ...doc, shapes: next };
 }
 
 // --- writing by hand -----------------------------------------------------------

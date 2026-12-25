@@ -355,8 +355,8 @@ describe("the right-click menu", () => {
   });
 
   it("offers a shape its colour and Delete as icons - no words: a shape is a shape - and a rectangle's corners, its line and its place among the shapes listed", () => {
-    const shape = { onCorners: none, width: 2, onWidth: none, dash: false, onDash: none, onFront: none, onBack: none };
-    const { icons, listed, chosen } = menu(target({ kind: "shape", id: 1 }), { shape, onColour: none });
+    const shape = { onCorners: none, width: 2, onWidth: none, dash: false, onDash: none };
+    const { icons, listed, chosen } = menu(target({ kind: "shape", id: 1 }), { shape, onColour: none, onFrontBack: none });
     expect(icons).toEqual(["Colour…", "Delete shape"]);
     expect(listed).toEqual(["Line", "Dashed line", "Corners…", "Bring to front", "Send to back"]);
     expect(chosen).toEqual({ Line: "2 pt" });
@@ -914,15 +914,15 @@ describe("the right-click's one rule (docs/EDITOR-2D.md, *Selecting*)", () => {
   });
 
   it("on a shape selected with more is the shape's menu under one line counting the selection: its own items reaching the shapes selected, Delete the selection", () => {
-    const shape = { onCorners: none, width: 2, onWidth: none, dash: false, onDash: none, onFront: none, onBack: none };
+    const shape = { onCorners: none, width: 2, onWidth: none, dash: false, onDash: none };
     const scope = { menu: "mixed" as const, thing: "This shape", count: "2 atoms, 1 shape", more: true, ofKind: "1 shape", whole: false };
-    const m = menu({ ...target({ selection: "here", drawing: true }), kind: "shape", id: 1 }, { scope, shape, onColour: none });
+    const m = menu({ ...target({ selection: "here", drawing: true }), kind: "shape", id: 1 }, { scope, shape, onColour: none, onFrontBack: none });
     expect(m.lines).toEqual(["2 atoms, 1 shape"]);
     expect(m.icons).toEqual(["Colour…", "Delete selection"]);
     expect(m.selIcons).toEqual(["Cut", "Copy"]);
     // (one line: the shape's colour, then cut and copy, Delete at the right end)
     expect(m.rows).toEqual([["Colour…", "Cut", "Copy", "Delete selection"]]);
-    expect(m.listed).toEqual(["Line", "Dashed line", "Corners…", "Bring to front", "Send to back", "Copy as SMILES", "Turn over left to right", "Turn over top to bottom", "Save as abbreviation…", "Save as template…"]);
+    expect(m.listed).toEqual(["Line", "Dashed line", "Corners…", "Copy as SMILES", "Bring to front", "Send to back", "Turn over left to right", "Turn over top to bottom", "Save as abbreviation…", "Save as template…"]);
   });
 });
 
@@ -945,7 +945,7 @@ describe("a menu's icons on one line", () => {
   });
 
   it("keeps a menu of few icons at its least width, 240 px", () => {
-    const m = menu({ ...target({ selection: "here", drawing: true }), kind: "shape", id: 1 }, { scope: { menu: "mixed", thing: "This shape", count: "2 atoms, 1 shape", more: true, ofKind: "1 shape", whole: false }, onColour: none, shape: { onCorners: none, width: 2, onWidth: none, dash: false, onDash: none, onFront: none, onBack: none } });
+    const m = menu({ ...target({ selection: "here", drawing: true }), kind: "shape", id: 1 }, { scope: { menu: "mixed", thing: "This shape", count: "2 atoms, 1 shape", more: true, ofKind: "1 shape", whole: false }, onColour: none, shape: { onCorners: none, width: 2, onWidth: none, dash: false, onDash: none } });
     expect(m.html).toContain("min-width:240px");
   });
 });
@@ -1091,14 +1091,14 @@ describe("a thing's menu holds only its own rows (docs/EDITOR-2D.md, *What a rig
     const lineUp = { ways: [{ way: "middle" as const, on: true }], set: none };
     const arrow = { kind: null, setKind: none, heads: 1, setHeads: none, full: false, setFull: none, dash: false, setDash: none, weight: "regular", setWeight: none } as never;
     const words = { font: <div aria-label="Font rows">rows</div>, bold: false, italic: false, list: false, onBold: none, onItalic: none, onList: none };
-    const shape = { width: null, onWidth: none, dash: false, onDash: none, onFront: none, onBack: none };
+    const shape = { width: null, onWidth: none, dash: false, onDash: none };
     const cycle = { onIn: none, onOut: none, ccw: false, onTurn: none, gap: 0.75, setGap: none };
     const extra = { ...selection, onColour: none, arrow, words, shape, cycle, captionAlign: { now: "left" as const, set: none }, onFitWords: none, lineUp };
     const listed = {
       arrow: ["Kind", "Heads", "Line", "Dashed line", "Line up", "Arrow style…"],
       plus: ["Line up"],
       caption: ["Align", "Line up", "As wide as its words"],
-      shape: ["Line", "Dashed line", "Line up", "Bring to front", "Send to back"],
+      shape: ["Line", "Dashed line", "Line up"],
       cycle: ["Arrow coming in", "Arrow going out", "Line up", "Turn anticlockwise", "Arrows"],
     } as const;
     for (const kind of ["arrow", "plus", "caption", "shape", "cycle"] as const) {
@@ -1108,6 +1108,40 @@ describe("a thing's menu holds only its own rows (docs/EDITOR-2D.md, *What a rig
       expect(m.chosen, kind).toMatchObject({ "Line up": "Middles" });
       expect(menu(at, { ...extra, ...own }).listed, kind).not.toContain("Line up");
     }
+  });
+
+  it("over everything else, or under it: on every kind that lies on the page, once - with how it is lined up, where that is there", () => {
+    const FRONT_BACK = ["Bring to front", "Send to back"];
+    const run: boolean[] = [];
+    const extra = {
+      ...selection,
+      onColour: none,
+      onFrontBack: (front: boolean) => run.push(front),
+      shape: { width: null, onWidth: none, dash: false, onDash: none },
+      cycle: { onIn: none, onOut: none, ccw: false, onTurn: none, gap: 0.75, setGap: none },
+      push: { half: false, setHalf: none },
+    };
+    const own = { menu: "thing" as const, thing: "This", count: "This", more: false, ofKind: "1 of it", whole: false };
+    for (const kind of ["arrow", "plus", "caption", "shape", "cycle", "ink", "picture", "pdf", "text", "push"] as const) {
+      const at = { ...target({ selection: kind === "push" ? "none" : "here" }), kind, id: 1 };
+      const listed = menu(at, { ...extra, scope: own }).listed;
+      expect(listed.filter((n) => FRONT_BACK.includes(n)), kind).toEqual(FRONT_BACK);
+      // (where it overlaps nothing: not there)
+      expect(menu(at, { ...extra, onFrontBack: undefined, scope: own }).listed, kind).toEqual(listed.filter((n) => !FRONT_BACK.includes(n)));
+    }
+    // (several of one kind; several kinds together, right-clicked on one of them: the selection's, once)
+    const lineUp = { ways: [{ way: "middle" as const, on: true }], set: none };
+    const [plus] = one("plus", "This");
+    expect(menu(plus, { ...extra, lineUp, scope: { ...own, menu: "kind", more: true } }).listed).toEqual(["Line up", ...FRONT_BACK]);
+    const mixed = menu(plus, { ...extra, lineUp, scope: { ...own, menu: "mixed", more: true } }).listed;
+    expect(mixed.filter((n) => FRONT_BACK.includes(n))).toEqual(FRONT_BACK);
+    expect(mixed.indexOf("Bring to front")).toBe(mixed.indexOf("Line up") + 1);
+    // (whole structures', on one of them; not an atom's or a bond's, parts of one)
+    expect(onStructure({ onFrontBack: none }).listed).toEqual(expect.arrayContaining(FRONT_BACK));
+    for (const kind of ["atom", "bond", "ring"] as const) expect(menu(target({ kind, id: 1 }), { ...extra, scope: own }).listed, kind).not.toContain("Bring to front");
+    const molecule3d = { otherLook: { name: "Balls and sticks", atoms: "balls" as const, run: none }, onTurnOnce: none, onResetTurn: none, onCut: none, onCopy: none, chosen: 0, onMeasure: none } as never;
+    const molecule = target({ kind: "molecule3d", id: 1, selection: "here", drawing: false });
+    expect(menu(molecule, { molecule3d, scope: own, onFrontBack: none }).listed).toEqual(["Reset orientation", ...FRONT_BACK]);
   });
 
   it("a plus sign: cut, copy, Delete - nothing listed", () => {
@@ -1181,6 +1215,8 @@ describe("a thing's menu holds only its own rows (docs/EDITOR-2D.md, *What a rig
     // (an s has one phase, and points no way)
     const s = menu(target({ kind: "push", id: 1 }), { ...selection, onColour: none, orbital: { ...orbital, form: "s", onSwap: undefined, onLay: undefined } });
     expect([s.icons, s.listed]).toEqual([["Colour\u2026", "Delete orbital"], ["Orbital", "Size"]]);
+    // (over what it is on, or under it)
+    expect(menu(target({ kind: "push", id: 1 }), { ...selection, onColour: none, orbital, onFrontBack: none }).listed).toEqual(["Orbital", "Size", "Lay as Meno does", "Bring to front", "Send to back"]);
   });
 
   it("an electron-pushing arrow from a negative charge: where it leaves from, one row", () => {

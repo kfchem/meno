@@ -73,6 +73,7 @@ import { roundHandleAt, roundInOf, roundsOf } from "./shapeRounds";
 import { pageLength, reachAt } from "../utils/pageScale";
 import { boxRaycast, NO_RAYCAST, PartFramesProvider, pixelNow, SQUARE, UNSEEN, usePartFrame, usePartFrames } from "./partFrames";
 import { useThingRef } from "../presenting/talkAway";
+import { AS_ITS_OWN, atLevel, OVER_ALL, UNDER_INK } from "../pageGl/levels";
 
 /** How far off its line a press still takes a shape, in screen pixels; how far either side of its line the light along it reaches, in page pixels. */
 const EDGE_PX = 5;
@@ -362,7 +363,8 @@ const ShapeItem = memo(function ShapeItem({
   const filled = !!s.fill && isFilled(s.kind);
   const lined = s.stroke !== "none";
   const inWord = (p: Pt) => !!wordBox && p.x >= wordBox.x0 && p.x <= wordBox.x1 && p.y >= wordBox.y0 && p.y <= wordBox.y1;
-  const takes = (p: Pt) => inWord(p) || shapeHit(s, { x: p.x, y: p.y }, slack(), pointPx, filled, lined);
+  // (whether a press at `p`, in the box round it, is on it)
+  const takes = (p: Pt): boolean => inWord(p) || !!shapeHit(s, { x: p.x, y: p.y }, slack(), pointPx, filled, lined);
   // (what is drawn on the page over it is pressed, not it)
   const drawingHas = () => {
     const st = store.getState();
@@ -459,13 +461,13 @@ const ShapeItem = memo(function ShapeItem({
   };
 
   return (
-    <group ref={there} position={[0, 0, z]}>
-      {glowing && <LightAlong along={() => outlinesOf(look, pointPx)} made={`${JSON.stringify(look)}@${pointPx}`} width={lineWidthOf(look, pointPx)} to={selected ? CHOSEN : hovered ? LIT : 0} gone={() => setGlowing(false)} />}
+    <group ref={there} position={[0, 0, z]} userData={atLevel(s.level)}>
+      {glowing && <LightAlong along={() => outlinesOf(look, pointPx)} made={`${JSON.stringify(look)}@${pointPx}`} width={lineWidthOf(look, pointPx)} chosen={selected} to={selected ? CHOSEN : hovered ? LIT : 0} gone={() => setGlowing(false)} />}
       <ShapeLook s={look} pointPx={pointPx} ink={ink} />
       {s.kind === "brackets" && (word || wrong) && <BracketsWord s={word === look.word ? look : { ...look, word }} wrong={wrong} />}
       {going && <BoxEase key={`${s.x0},${s.y0},${s.x1},${s.y1}`} from={shownBox} to={s} onStep={setShownBox} />}
       {easing && <RoundEase from={shownRound} to={toRound} onStep={setShownRound} />}
-      <mesh args={[SQUARE, UNSEEN]} position={[0, 0, SHAPES_STEP / 2]} raycast={raycast} onPointerMove={onMove} onPointerOut={out} onPointerDown={onDown} />
+      <mesh args={[SQUARE, UNSEEN]} position={[0, 0, SHAPES_STEP / 2]} raycast={raycast} userData={{ takes }} onPointerMove={onMove} onPointerOut={out} onPointerDown={onDown} />
       {held && (
         <group position={[m.x, m.y, 0]}>
           <HeldGlow held={held} b={{ x0: b.x0 - m.x, x1: b.x1 - m.x, y0: b.y0 - m.y, y1: b.y1 - m.y }} at={held} z={SHAPES_STEP / 3} gone={() => setHeld(null)} />
@@ -526,10 +528,11 @@ function RoundEase({ from, to, onStep }: { from: number; to: number; onStep: (r:
  * The light along a line `width` wide - a shape's, a repeat unit's brackets'
  * (UnitBrackets2D) - under it: coming as it is lit (`to`) and going as it is
  * not - `gone` told once gone; made again as what it is made from (`made`) changes.
+ * One `chosen` is lit over all that covers it.
  */
-export function LightAlong({ along, made, width, to, gone }: { along: () => readonly { points: Pt[]; closed: boolean }[]; made: string; width: number; to: number; gone: () => void }) {
+export function LightAlong({ along, made, width, chosen, to, gone }: { along: () => readonly { points: Pt[]; closed: boolean }[]; made: string; width: number; chosen: boolean; to: number; gone: () => void }) {
   const invalidate = useThree((st) => st.invalidate);
-  const material = useMemo(() => new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), []);
+  const material = useMemo(() => new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, ...UNDER_INK }), []);
   useEffect(() => () => material.dispose(), [material]);
   const band = useMemo(
     () => shapeGeometry(lines(along(), width + 2 * pageLength(LIT_PX))),
@@ -547,7 +550,7 @@ export function LightAlong({ along, made, width, to, gone }: { along: () => read
     material.opacity = follow(material.opacity, to, Math.min(dt, 1 / 20), TAU.quick);
     invalidate();
   });
-  return <mesh geometry={band} material={material} position={[0, 0, -SHAPES_STEP / 4]} frustumCulled={false} raycast={NO_RAYCAST} />;
+  return <mesh geometry={band} material={material} position={[0, 0, -SHAPES_STEP / 4]} frustumCulled={false} userData={chosen ? OVER_ALL : AS_ITS_OWN} raycast={NO_RAYCAST} />;
 }
 
 /** The pointer each handle shows: a corner's, as it points on the screen; a side's - and the one that rounds the corners - across or up and down; an end's, the move. */

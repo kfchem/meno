@@ -5,14 +5,16 @@
  * name. The drawing and its words are drawn as an Export to SVG draws them,
  * lines as lines and words as words; molecules in 3D as the canvas draws
  * them, in pixels at the printer's resolution; pictures and the pages of
- * PDFs as they lie, under the drawing - a PDF only as its author allows
- * printing it (lib/pdf/print). Whatever lies partly in the frame is printed
+ * PDFs as they lie, under the drawing - or over what they were brought in
+ * front of (utils/pageOrder) - a PDF only as its author allows printing it
+ * (lib/pdf/print). Whatever lies partly in the frame is printed
  * whole, the paper's edge cutting it where the frame's does.
  */
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { structuresOf } from "../../../../lib/chem/magnified2d";
 import { shownSheet, spreadOrder, type Sheet } from "../../../../lib/pdf/layout";
+import { levelOf } from "../../../../lib/doc/level";
 import type { Printing } from "../../../../lib/pdf/print";
 import type { Drawn, EditorState, PdfItem, PictureItem, Slide } from "../store/types";
 import { withNothingSelected } from "../store/oneSelection";
@@ -137,18 +139,16 @@ export function inPlace(svg: string): string {
 /**
  * The print document's one page: an SVG the paper's size, in points, its view
  * the frame's - so that what is `point` units of the page is 1 pt on it -
- * holding the images laid under the drawing (`under`, from the back) and the
- * drawing over them (`drawing`, its SVG as `inPlace` puts it). The frame's
- * edge and name are no part of it: an empty frame is an empty page. (`size`:
- * a slide's, which has no paper.)
+ * holding, from the back, the images laid on it and the drawing - an SVG, as
+ * `inPlace` puts it. The frame's edge and name are no part of it: an empty
+ * frame is an empty page. (`size`: a slide's, which has no paper.)
  */
-export function paperSvg(f: Pick<Slide, "x" | "y" | "w" | "h" | "paper">, under: readonly Laid[], drawing: string | null, size?: readonly [number, number]): string {
+export function paperSvg(f: Pick<Slide, "x" | "y" | "w" | "h" | "paper">, laid: readonly (Laid | string)[], size?: readonly [number, number]): string {
   const [w, h] = size ?? (f.paper ? paperPt(f.paper) : [f.w, f.h]);
   const b = boxOfFrame(f);
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" class="meno-paper" width="${num(w)}pt" height="${num(h)}pt" viewBox="${num(b.x0)} ${num(-b.y1)} ${num(f.w)} ${num(f.h)}" preserveAspectRatio="xMidYMid meet" overflow="hidden">` +
-    under.map(laidSvg).join("") +
-    (drawing ? inPlace(drawing) : "") +
+    laid.map((l) => (typeof l === "string" ? inPlace(l) : laidSvg(l))).join("") +
     `</svg>`
   );
 }
@@ -165,8 +165,8 @@ export function pagesShown(p: PdfItem, f: Pick<Slide, "x" | "y" | "w" | "h">): {
 
 /** What making the print document needs of the window - each a part that a test can put in its place. */
 export type PageDeps = {
-  /** The drawing's SVG, its molecules in 3D drawn at `dpi`, its words carrying the letters of their typefaces. */
-  drawing: (part: Drawn, dpi: number) => Promise<string>;
+  /** The drawing's SVG, its molecules in 3D drawn at `dpi`, its words carrying the letters of their typefaces: one for each level of the page its things lie on, from the back. */
+  drawing: (part: Drawn, dpi: number) => Promise<{ level: number; svg: string }[]>;
   /** What a PDF's author allows of printing it. */
   allowed: (sha256: string) => Promise<Printing>;
   /** A page of a PDF drawn at `dpi`: its PNG. */
@@ -197,10 +197,11 @@ export const PAPER_DPI = 300;
  * The print document of the frame `f` (`paperSvg`) from what lies in it
  * (`frameContents`): the pages of PDFs drawn as their authors allow - one
  * that may not be printed left out, and said - the pictures as they show,
- * and the drawing over them, its molecules in 3D at `dpi`.
+ * and the drawing over them, its molecules in 3D at `dpi`: on each level of
+ * the page, from the back.
  */
 export async function printPage(contents: FrameContents, f: Pick<Slide, "x" | "y" | "w" | "h" | "paper">, deps: PageDeps, size?: readonly [number, number], dpi = PAPER_DPI): Promise<PrintPage> {
-  const under: Laid[] = [];
+  const laid: { level: number; it: Laid | string }[] = [];
   const refused: string[] = [];
   const missing: Name[] = [];
   for (const p of contents.pdfs) {
@@ -211,14 +212,16 @@ export async function printPage(contents: FrameContents, f: Pick<Slide, "x" | "y
     }
     for (const { page, sheet } of pagesShown(p, f)) {
       const png = await deps.pdfPage(p.sha256, page, p.pages[page], allowed);
-      under.push({ href: deps.hold(png, "image/png"), x: sheet.x, y: sheet.y, w: sheet.w, h: sheet.h });
+      laid.push({ level: levelOf(p), it: { href: deps.hold(png, "image/png"), x: sheet.x, y: sheet.y, w: sheet.w, h: sheet.h } });
     }
   }
   for (const p of contents.pictures) {
     const had = await deps.picture(p);
     if (!had) missing.push(p.media === "video/mp4" ? ["a film", "films"] : ["a picture", "pictures"]);
-    else under.push({ href: deps.hold(had.bytes, had.media), x: p.x, y: p.y, w: p.w, h: p.h, turn: p.turn });
+    else laid.push({ level: levelOf(p), it: { href: deps.hold(had.bytes, had.media), x: p.x, y: p.y, w: p.w, h: p.h, turn: p.turn } });
   }
-  const drawing = contents.part ? await deps.drawing(contents.part, dpi) : null;
-  return { svg: paperSvg(f, under, drawing, size), refused, missing: named(missing) };
+  for (const { level, svg } of contents.part ? await deps.drawing(contents.part, dpi) : []) laid.push({ level, it: svg });
+  // (on a level, as they were put here: PDFs, pictures, the drawing - a sort that keeps that)
+  laid.sort((a, b) => a.level - b.level);
+  return { svg: paperSvg(f, laid.map((l) => l.it), size), refused, missing: named(missing) };
 }

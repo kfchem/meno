@@ -6,11 +6,13 @@
  * while its bonds are as they were. And each H drawn though *Hydrogens* *None* asked for none (utils/layoutMarks `H_KEPT`), said by the
  * structure's mark alone - no ring on it - while it is as it was left. And each label an earlier Meno's file does not tell the whole of
  * (utils/labelMarks). Pure. The same mark says the changes of configuration an edit
- * made in the structure (utils/configurationNotes), while it is as the edit left it.
+ * made in the structure (utils/configurationNotes), while it is as the edit left it, and that something covers a part of it
+ * (utils/covered), while it does.
  */
 import { structuresOf } from "../../../../lib/chem/magnified2d";
 import type { Atom, Model } from "../store/types";
 import type { StructureChanges } from "./configurationNotes";
+import { coveredLine, type CoveredNote } from "./covered";
 import { figureNoteSays, figureNotesOf, type FigureNote } from "./figureNotes";
 import { doubtsOf, DOUBTS, LABEL, labelsSaid, type LabelDoubt } from "./labelMarks";
 import { H_KEPT, hKeptStands, ON_ANOTHER, ON_ANOTHER_SAID, UNWEDGED, UNWEDGED_SAID } from "./layoutMarks";
@@ -73,18 +75,19 @@ export function layoutNoteLines(note: LayoutNote): string[] {
 /**
  * A structure's note, as its one mark at its top right says it (components/FigureNotes2D): its atoms, and what it says - that an edit
  * changed a configuration it states (`changes`, each change's words: utils/configurationNotes), that it was read from a figure (`figure`,
- * utils/figureNotes), that the layout could not draw it right (`layout`) - any of them together.
+ * utils/figureNotes), that the layout could not draw it right (`layout`), that something covers it (`covered`, utils/covered) - any of
+ * them together.
  */
-export type StructureNote = { atoms: ReadonlySet<number>; figure: FigureNote | null; layout: LayoutNote | null; changes: readonly string[] };
+export type StructureNote = { atoms: ReadonlySet<number>; figure: FigureNote | null; layout: LayoutNote | null; changes: readonly string[]; covered?: CoveredNote };
 
 /** No changes of configuration said. */
 const NO_CHANGES: readonly string[] = [];
 
 /**
  * Each structure of `model` with a note, the figure's, the layout's and the changes of configuration said of one structure (`changes`:
- * utils/configurationNotes `changesByStructure`) as one note.
+ * utils/configurationNotes `changesByStructure`), and that it is covered (`covered`), as one note.
  */
-export function structureNotesOf(model: Model, changes: readonly StructureChanges[] = []): StructureNote[] {
+export function structureNotesOf(model: Model, changes: readonly StructureChanges[] = [], covered: readonly CoveredNote[] = []): StructureNote[] {
   const out = new Map<number, StructureNote>();
   for (const figure of figureNotesOf(model)) out.set(Math.min(...figure.atoms), { atoms: figure.atoms, figure, layout: null, changes: NO_CHANGES });
   for (const layout of layoutNotesOf(model)) {
@@ -97,6 +100,10 @@ export function structureNotesOf(model: Model, changes: readonly StructureChange
     const had = out.get(k);
     out.set(k, had ? { ...had, changes: c.lines } : { atoms: c.atoms, figure: null, layout: null, changes: c.lines });
   }
+  for (const c of covered) {
+    const k = Math.min(...c.atoms);
+    out.set(k, { ...(out.get(k) ?? { atoms: c.atoms, figure: null, layout: null, changes: NO_CHANGES }), covered: c });
+  }
   return [...out.values()];
 }
 
@@ -106,5 +113,5 @@ export function structureNotesOf(model: Model, changes: readonly StructureChange
  */
 export function structureNoteSays(note: StructureNote, from: string): { warnings: string[]; info: string[] } {
   const figure = note.figure ? figureNoteSays(note.figure, from) : { warnings: [], info: [] };
-  return { warnings: [...note.changes, ...(note.layout ? layoutNoteLines(note.layout) : []), ...figure.warnings], info: figure.info };
+  return { warnings: [...note.changes, ...(note.layout ? layoutNoteLines(note.layout) : []), ...figure.warnings], info: [...(note.covered ? [coveredLine(note.covered)] : []), ...figure.info] };
 }

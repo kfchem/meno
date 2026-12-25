@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import type { Poly } from "../../../../lib/chem/layout2d";
 import { polyTriangles } from "./polyTriangles";
 import { useDrawnLayout } from "./drawnLayoutContext";
+import OnEachLevel from "./OnEachLevel";
 import { drawnInk, inkOnce } from "./drawnInk";
 import { awayStrengths, useInkAway } from "./inkAway";
 import { inkOnceWhileFaint, partStrengths } from "./structureStrength";
@@ -20,7 +21,7 @@ import { inkOnceWhileFaint, partStrengths } from "./structureStrength";
  * sit behind the lines, which hide them by depth. Drawn with the opaque
  * layers, before every see-through one, it would have them on top.
  */
-export default function Wedges2D() {
+function LevelWedges() {
   const { layout, opts, atoms, growing, held } = useDrawnLayout();
   // (any of the drawing fainter than whole: painted once with the bonds - components/structureStrength)
   const faint = useRef(false);
@@ -120,4 +121,8 @@ export default function Wedges2D() {
       />
     </mesh>
   );
+}
+
+export default function Wedges2D() {
+  return <OnEachLevel part={LevelWedges} />;
 }

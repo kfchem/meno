@@ -46,6 +46,7 @@ export const SAYS: Readonly<Record<string, Says>> = {
   "change delete": (a) => ({ deleted: a.ids }),
   "change move": (a) => ({ moved: a.ids ?? Object.keys((a.places ?? {}) as object), ...(a.by ? { by: a.by } : {}) }),
   "change turn": (a) => ({ turned: a.id, ...(a.over !== undefined ? { over: a.over } : { angle: a.angle }) }),
+  "change layer": (a) => ({ [a.to === "front" ? "front" : "back"]: a.ids }),
   "change rewrite": (a, v) => ({ rewritten: a.id, ...added(v) }),
   // (never said to have cleaned up what it left as drawn)
   "change clean_up": (a, v) => ({ cleaned: a.ids, ...(v.left ? { left: "Some of it is left as drawn" } : {}) }),

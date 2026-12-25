@@ -720,7 +720,7 @@ which looks like no other part of Meno and was not shown in every view).
 | A PDF | read, previous page, next page (its pages stacked), an icon or full size, cut, copy (selected); Delete | in groups, each where it applies: what is picked on it - copy words (words selected; the key that copies them beside it), copy structures and put structures on the page (structures picked), copy picture and put picture on the page (a box drawn); what is read of it - read as structure (a box), 3D structures, compounds as a set; its pages - spread or gather pages, put pages in rows (spread, some in places of their own), page numbers, pages, write on it; it as a file - save as PDF, print (greyed where its author does not allow printing), add a step (one row; on a slide) |
 | A text's sheet | read, an icon or full size, cut, copy; Delete | 3D structures (coordinates in it), put on the page as a table (a table in it), add a step (one row; on a slide) |
 | A picture or a film | cut, copy - for Meno, and as itself for other programs; Delete | save picture or save film, read as structure (not a film), show in the PDF (one cut out of a PDF), play or pause (a film), add a step (one row; on a slide) |
-| A shape | colour, cut, copy; Delete | line - as bonds, 1 pt or 2 pt (one row), dashed line, corners (a rectangle), form - square or round, and at the corner - the charge inside, a double dagger, nothing or a word written (brackets; each one row), line up (several; one row), bring to front, send to back |
+| A shape | colour, cut, copy; Delete | line - as bonds, 1 pt or 2 pt (one row), dashed line, corners (a rectangle), form - square or round, and at the corner - the charge inside, a double dagger, nothing or a word written (brackets; each one row), line up (several; one row), bring to front, send to back (below) |
 | A repeat unit's brackets - "These brackets" | Delete brackets (the atoms stay) | write count, form - square or round (one row), select what is in them, add a step (one row; on a slide) |
 | Writing by hand | colour, cut, copy; Delete | add a step (one row; on a slide) |
 | A slide's edge or number | present from here, earlier, later, show the page around it, cut, copy; Delete | shape - 16:9 or 4:3 (one row), select what is on it, steps (docs/PRESENTING.md, *Steps*), export |
@@ -733,6 +733,12 @@ which looks like no other part of Meno and was not shown in every view).
 | A measurement | Delete | set its distance, angle or torsion angle |
 | A "+" | cut, copy; Delete | line up (several; one row), add a step (one row; on a slide) |
 | A set, a wire | Delete | of a set: clean up its structures, open as a table (each where it holds any), save as procedure |
+
+*Bring to front* and *Send to back* are listed after *Line up*, or where it
+would be, for a shape always and for whole structures, arrows of every kind,
+"+" signs, words, writing, cycles, pictures, PDFs, texts' sheets, molecules
+in 3D and a selection of any of these where they overlap something else
+(*Front and back*, below).
 
 Where one of several is chosen - an arrow's kind, heads and line, words'
 size, line spacing, typeface and alignment, a shape's line, a cycle's
@@ -1029,6 +1035,81 @@ first.
   nothing drawn selected, above *Slide around these*; for several arrows,
   "+" signs, words, shapes or cycles, on their own menu. Not where part of
   a structure is selected: lining up changes no drawing.
+
+**Front and back** (`utils/pageOrder`, `utils/frontBack`; drawn by
+`pageGl/levels`). Everything on the page lies over or under everything
+else in one order, whatever kind it is: words on a filled box, a structure
+on a highlight, one arrow over another.
+
+- *The order.* Each thing lies on a level, a whole number (`level` in the
+  document; none is 0), and on a level by its kind, from the back: PDFs,
+  texts' sheets, pictures, shapes, orbitals, a marker's writing, structures,
+  electron arrows and arrows between atoms, catalytic cycles, reaction arrows,
+  "+" signs, words, a pen's writing, molecules in 3D - and within its kind as
+  the document lists them. A page on which nothing was ever moved has
+  everything on level 0, and so has every file from before: it looks as it
+  did.
+- *Bring to front* puts what is chosen over everything else on the page,
+  *Send to back* under everything, several in the order they were in among
+  themselves; one undo step. The levels are then closed up: two that show
+  the same order as one are made one, so that a page keeps as few as it
+  needs, and shapes among themselves stay an order of their list.
+- *What goes together.* A structure lies on one level, all of it, and takes
+  along what is drawn on it: its labels, charges, highlights and fills, R, S,
+  E and Z, and its electron arrows and arrows between atoms, unless one of
+  those was moved itself. A repeat unit's or a group's brackets and what is
+  written at them lie with it too, and structures that one group stands
+  round lie as one, as molecules in 3D superposed do. Brackets put down as
+  a shape are a thing by themselves, the charge at their corner with them.
+  An orbital on an atom or a bond goes with its structure as well, under
+  it: brought to the front by itself it lies over it, as the near lobes
+  of a ring's orbitals do while the far ones lie under it. One free on the page
+  is a thing by itself; put on an atom or a bond it lies as that does. A
+  reaction arrow and its words are two things,
+  each moved by itself. A cut structure's parts stay where it was; two
+  joined are on the higher one's level. A copy pasted keeps the order among
+  what was copied.
+- *What is put down new* - drawn, typed, pasted, dropped, from Quick Add -
+  lies on the highest level of what it is put down on (`utils/newOnTop`), so
+  that nothing is put down out of sight.
+- *Where it is.* On the right-click menu, after *Line up*: a shape's always;
+  another kind's where it overlaps something, or is not where its kind lies
+  (`canReorder`), so that no menu has the two for nothing. On a selection's
+  menu they act on all that is selected, of every kind. Not on an atom's, a
+  bond's or a ring's, parts of one structure (*crossing* says which of two
+  bonds is in front); nor on a set's, a step's, a frame's, a slide's or a
+  conversation's: those are drawn round or beside the page's things, and
+  lie over them always.
+- *What is marked is never hidden.* What is selected or lit, handles, carets,
+  previews, guides, frames, cards and chips are drawn last, over every
+  level; the shade of what is selected looks as pale over what covers it as
+  it does under the ink. The light round a molecule in 3D is not yet: it
+  lies where the molecule does, its handles over every level.
+- *The pointer takes what is seen on top*: of what lies under it, what is on
+  the highest level, and there as ever. What that covers takes nothing; a
+  shape with no fill covers only where its line is.
+- *A structure something covers* says so in its one mark at its top right
+  (docs/WORKSPACE.md, *A thing's notice*; `utils/covered`), the grey ring:
+  "Part of this structure is covered", or "This structure is covered" where
+  nothing of it is left in sight - what is seen of it could be read as
+  another molecule. It is asked of what is drawn - lines, wedges, letters -
+  and not of the box round it. A filled shape covers what is within its
+  edge, a picture its whole frame, a PDF and a text their sheets; a shape
+  with no fill, a line, a film on a transparent background, and an orbital,
+  which is brought over bonds to be seen before them, cover nothing. The mark
+  goes as soon as nothing covers the structure any more. It is on the screen
+  only, in no picture and no print, and none is shown in a talk, where a part
+  may be kept back on purpose.
+- *A talk* draws the page in the same order, a step's coming and going
+  included; what turns into another thing goes over on the higher of the two
+  levels (docs/PRESENTING.md, *Steps*).
+- *Pictures, copies and prints* keep the order (docs/PRESENTING.md, *Shapes*):
+  SVG, PNG, PDF and EMF are written a level at a time from the back.
+- *How it is drawn.* With everything on one level, in one go, as before
+  there were levels. Else a level at a time, the depth cleared between
+  (`renderPage`): what is drawn for many structures at once - bonds, joins,
+  wedges, labels - is drawn once for each level that has any
+  (`components/OnEachLevel`).
 
 A press on a thing with Ctrl or ⌘, Shift, or the copy key held is a click or
 a drag as the pointer says: let go before it has gone a click's wobble
@@ -4765,8 +4846,9 @@ All hover-based, as above.
     *Filled* and *Open*, each exactly the colour chosen, with the pale
     ones for a fill offered. The line round a lobe stays the bonds', so a
     pale lobe is still seen whole. Swapped, the colours change places.
-  - Drawn under the drawing, the same on the canvas, in an SVG, a PDF, a
-    PNG, an EMF and an Office copy, where each lobe is a shape with curves
+  - Drawn under the drawing, till it is brought to the front (*Front and
+    back*), the same on the canvas, in an SVG, a PDF, a PNG, an EMF and an
+    Office copy, where each lobe is a shape with curves
     for its edge. Saved with the workspace. A MOL or SD file holds none:
     the format has no place for one.
   - The page holds it as a relation of the kind `orbital`, with one end, or

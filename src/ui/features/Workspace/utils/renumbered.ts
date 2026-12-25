@@ -34,6 +34,7 @@ export const ATOM: Carried<Atom> = {
   stack: APART,
   joined: APART,
   magnified: SAME,
+  level: SAME,
   // (told apart within a structure; its places are the page's as it was then)
   flatKept: SAME,
 };

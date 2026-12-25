@@ -238,6 +238,30 @@ describe("an orbital put on what is there, and off it", () => {
     expect(one(st, p)).toMatchObject({ ends: [], at: { x: -4, y: 1 }, shape: { form: "p", way: 90, size: 1.35 } });
   });
 
+  it("lies as its atom does once it is on it, and on what it is put down on off it: seen all the way", () => {
+    const { st } = editor();
+    const { a } = ethene(st);
+    const box = st().addShape({ kind: "rect", x0: 20, y0: -5, x1: 30, y1: 5, fill: "#ffe08a" })!;
+    st().orderThings({ shapes: [box] }, true);
+    const p = st().putOrbital("p", { at: { x: 25, y: 0 } })!;
+    expect(one(st, p).level).toBe(1);
+    st().placeOrbital(p, { on: { atom: a } }, "g", st().relations);
+    expect(one(st, p).level).toBeUndefined();
+    // (off its atom, over the box: each step of the drag from where it began)
+    const was = st().relations;
+    for (const x of [24, 25, 26]) {
+      st().placeOrbital(p, { at: { x, y: 0 } }, "h", was);
+      expect([x, one(st, p).level]).toEqual([x, 1]);
+    }
+    // (one brought over its atom stays so as it is turned there)
+    st().placeOrbital(p, { on: { atom: a } }, "i", st().relations);
+    st().orderThings({ relations: [p] }, true);
+    const over = one(st, p).level!;
+    expect(over).toBeGreaterThan(0);
+    st().placeOrbital(p, { on: { atom: a }, way: 30 }, "j", st().relations);
+    expect(one(st, p)).toMatchObject({ level: over, shape: { way: 30 } });
+  });
+
   it("carried over an atom and on, all one step, is as it was; the atom's own orbitals too", () => {
     const { doc, st } = editor();
     const c = st().addAtom(0, 0, "C");

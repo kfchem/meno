@@ -623,7 +623,8 @@ export function stereoTextEms(cip: string, parentheses: boolean): number {
  * italics, an axis's a smaller and lower, in parentheses where the style says
  * so, in the labels' colour. `atoms` as the layout laid them, in its order
  * (`texts[].atom` indexes them); `model` the drawing they are of; `marks`
- * those it shows, by id - any not in it left out.
+ * those it shows, by id - any not in it left out. Each with its name
+ * (`stereoPlaces`), which says what it is of.
  */
 export function stereoPictureItems(o: {
   atoms: readonly { id: number; x: number; y: number }[];
@@ -631,7 +632,7 @@ export function stereoPictureItems(o: {
   marks: Pick<ChemMarks, "centres" | "doubleBonds">;
   texts: readonly TextItem[];
   opts: LayoutOptions;
-}): TextItem[] {
+}): { key: string; item: TextItem }[] {
   const { atoms, model, opts } = o;
   const ids = new Set(model.atoms.map((a) => a.id));
   const bondIds = new Set(model.bonds.map((b) => b.id));
@@ -680,7 +681,7 @@ export function stereoPictureItems(o: {
     fixed,
     notes: notesBoxes(o.texts, (t) => t.fontPx, set),
   });
-  return places.map((p) => stereoTextItem(p, size, opts));
+  return places.map((p) => ({ key: p.key, item: stereoTextItem(p, size, opts) }));
 }
 
 /**

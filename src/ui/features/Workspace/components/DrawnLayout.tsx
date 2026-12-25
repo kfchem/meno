@@ -15,7 +15,8 @@ import type { Atom, Bond } from "../store/types";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { needsFallback, useTypefaces } from "../../../fonts/typefaces";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
-import { DrawnClock, DrawnClockContext, DrawnLayoutContext, DrawnZoomContext, LettersWaiting, drawnZoomOf } from "./drawnLayoutContext";
+import { DrawnClock, DrawnClockContext, DrawnLayoutContext, DrawnZoomContext, LettersWaiting, drawnZoomOf, type DrawnLayout } from "./drawnLayoutContext";
+import { atomLevels } from "../utils/pageOrder";
 import { NEW_ATOM, startAlone, type StrokeNode } from "../utils/stroke";
 import { ChainGrow } from "../utils/chainGrow";
 import { CHAIN_EASE } from "../constants";
@@ -62,6 +63,9 @@ function sameList<T>(a: readonly T[], b: readonly T[]): boolean {
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
   return true;
 }
+
+/** Whether two say the same level of each atom. */
+const sameLevels = (a: ReadonlyMap<number, number>, b: ReadonlyMap<number, number>): boolean => a.size === b.size && [...a].every(([id, level]) => b.get(id) === level);
 
 /** The id the atom a bond is being drawn out to goes by until it is made. */
 export const EXTENDING_ATOM_ID = -1;
@@ -680,16 +684,31 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     laidAt.current != null && sameAtZooms(opts, shownBonds, laidAt.current, zoom) ? laidAt.current : zoom;
   laidAt.current = layoutZoom;
   const laid = useRef(structureLayouts());
+  // (the level of the page each structure is on - one leaving the page, on the one it was on)
+  const levelsWere = useRef<ReadonlyMap<number, number>>(new Map());
+  const atomLevel = useMemo(() => {
+    const now = atomLevels(model);
+    const gone = [...levelsWere.current].filter(([id]) => leavers.current.has(id) && !now.has(id));
+    const all = gone.length ? new Map([...now, ...gone]) : now;
+    // (the same where nothing of it changed: the drawing is not laid out again)
+    return sameLevels(all, levelsWere.current) ? levelsWere.current : (levelsWere.current = all);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- drawnAtoms: which are leaving
+  }, [model, drawnAtoms]);
   // (a press held - a selection turned by its handle, or dragged, or an atom dragged: what it only carries keeps its layout, carried, and is
   //  laid out again once it is let go; what it reshapes reads its configuration as last read until then)
   const moving = useEditor((s) => s.panHold.active || s.moveDrag.active);
   const layout = useMemo(
-    () => layoutByStructure(written, shownBonds, opts, layoutZoom, laid.current, [fonts, abbreviations], moving),
-    [written, shownBonds, opts, layoutZoom, fonts, abbreviations, moving],
+    () => layoutByStructure(written, shownBonds, opts, layoutZoom, laid.current, [fonts, abbreviations], moving, atomLevel),
+    [written, shownBonds, opts, layoutZoom, fonts, abbreviations, moving, atomLevel],
   );
   lastLaid.current = { atoms: written, layout };
   const value = useMemo(
-    () => ({ atoms: written, bonds: shownBonds, opts, layout, laidAt: layoutZoom, growing: levels.current, leaving: leavers.current, faded: faded.current, held: heldAtoms.current, letters }),
+    () => {
+      const whole: DrawnLayout = { atoms: written, bonds: shownBonds, opts, layout, laidAt: layoutZoom, growing: levels.current, leaving: leavers.current, faded: faded.current, held: heldAtoms.current, letters };
+      if (!layout.byLevel) return { ...whole, levels: [{ level: 0, drawn: whole }] };
+      const levelled = [...layout.byLevel].sort((a, b) => a[0] - b[0]);
+      return { ...whole, levels: levelled.map(([level, part]) => ({ level, drawn: { ...whole, layout: part, letters: letters.shareOf(level) } })) };
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- levels, held: worked out with the atoms, each a new one as it changes; leaving and faded change with the levels
     [written, shownBonds, opts, layout, layoutZoom, levels.current, heldAtoms.current],
   );
@@ -698,11 +717,18 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     let strongest = 0;
     for (const { id } of value.atoms) {
-      if (!value.leaving.has(id)) strongest = Math.max(strongest, strengthOf(id, value.growing, value.held));
+      if (!value.leaving?.has(id)) strongest = Math.max(strongest, strengthOf(id, value.growing, value.held));
       if (strongest >= 1) break;
     }
     tellPageComing(store, strongest);
   }, [store, value]);
+  // (a level gone, or the drawing on one again: none of its letters waited for)
+  const levelsDrawn = useRef<readonly unknown[]>([letters]);
+  useLayoutEffect(() => {
+    const now: readonly unknown[] = value.levels.map((l) => (l.drawn.letters === letters ? letters : l.level));
+    for (const was of levelsDrawn.current) if (!now.includes(was)) letters.leave(was);
+    levelsDrawn.current = now;
+  }, [value, letters]);
   return (
     <DrawnZoomContext.Provider value={drawnZoom}>
       <DrawnClockContext.Provider value={moveClock}>

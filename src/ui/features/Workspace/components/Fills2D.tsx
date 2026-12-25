@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { useEffect, useMemo } from "react";
 import { polyTriangles } from "./polyTriangles";
 import { useDrawnLayout } from "./drawnLayoutContext";
+import OnEachLevel from "./OnEachLevel";
 import { useInkAway } from "./inkAway";
 import { partStrengths } from "./structureStrength";
 
@@ -21,7 +22,7 @@ export const FAINT_FILL_REF = 3;
  * overlap it is no darker - and still in the pass of what is opaque, under
  * all that lies over it.
  */
-export default function Fills2D() {
+function LevelFills() {
   const { layout, atoms, growing, held } = useDrawnLayout();
   const { geometry, faint } = useMemo(() => {
     const under = layout.under ?? [];
@@ -90,4 +91,8 @@ export default function Fills2D() {
       />
     </mesh>
   );
+}
+
+export default function Fills2D() {
+  return <OnEachLevel part={LevelFills} />;
 }

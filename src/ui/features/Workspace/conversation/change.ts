@@ -110,6 +110,7 @@ export type PageCalls = Pick<
   | "settleMove"
   | "turnDrawn"
   | "turnOver"
+  | "orderThings"
   | "addLink"
   | "addPush"
   | "putOrbital"

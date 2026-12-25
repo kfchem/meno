@@ -74,6 +74,8 @@ describe("what a tool call did, as the exchange says it", () => {
     expect(change({ command: "turn", id: "structure:1", angle: 90 })).toBe("Turned a structure by 90 degrees");
     expect(change({ command: "turn", id: "structure:1", over: "left to right" })).toBe("Turned a structure over, left to right");
     expect(change({ command: "turn", id: "structure:1", over: "inside out" })).toBe("Turned a structure");
+    expect(change({ command: "layer", ids: ["caption:4", "structure:1"], to: "front" })).toBe("Brought a set of words and a structure to the front");
+    expect(change({ command: "layer", ids: ["picture:4"], to: "back" })).toBe("Sent a picture to the back");
     // (every entry of the table said without a tool's name, an argument's or a thing's)
     const calls: [string, Record<string, unknown>][] = [
       ["list", {}],

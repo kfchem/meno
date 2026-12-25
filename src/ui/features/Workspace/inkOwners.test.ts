@@ -20,6 +20,19 @@ function laid(m: M): { atoms: LAtom[]; bonds: LBond[] } {
   return { atoms, bonds: layoutBonds(m.bonds, new Map(atoms.map((a, i) => [a.id, i]))) };
 }
 
+/** Two ethanols near enough to be laid out together, the second on level 1: each level's part of the drawing, and whose each piece of it is. */
+function onLevels() {
+  const ethanol = (id: number, x: number) => [at(id, x, 0), at(id + 1, x + 0.87, 0.5), at(id + 2, x + 1.73, 0, { el: "O" })];
+  const m: M = { atoms: [...ethanol(1, 0), ...ethanol(11, 1.9)], bonds: [bond(21, 1, 2), bond(22, 2, 3), bond(23, 11, 12), bond(24, 12, 13)] };
+  const { atoms, bonds } = laid(m);
+  const named = (id: number) => (id > 10 ? 11 : 1);
+  const layout = layoutByStructure(atoms, bonds, opts, ZOOM, structureLayouts(), [], false, new Map([[11, 1], [12, 1], [13, 1]]));
+  return [layout, ...layout.byLevel!.values()].map((l) => {
+    const { lines, texts } = inkOwners(l, atoms, bonds, opts, named);
+    return { lines: [...new Set(lines)], told: lines.length === l.lines.length && lines.length > 0, texts: [...new Set(texts.values())] };
+  });
+}
+
 /** A drawing on the page and whose each piece of it is, each structure named by its lowest atom. */
 function owners(m: M, over: Partial<typeof opts> = {}, whole = false) {
   const { atoms, bonds } = laid(m);
@@ -65,6 +78,14 @@ function row(parts: M[], gap: number): M {
 }
 
 describe("whose each piece of a drawing is", () => {
+  it("is told of each level of the page by itself: a structure brought over another is its own there", () => {
+    const [whole, under, over] = onLevels();
+    expect(whole.lines).toEqual([1, 11]);
+    expect(under).toMatchObject({ lines: [1], texts: [1] });
+    expect(over).toMatchObject({ lines: [11], texts: [11] });
+    for (const l of [whole, under, over]) expect(l.told).toBe(true);
+  });
+
   it("is the structure it is drawn for, each laid out by itself or together with those beside it", () => {
     // (a name on the first, whose letters reach across: they are laid out together)
     const named = { ...cholesterol, atoms: cholesterol.atoms.map((a) => (a.el === "O" ? { ...a, el: "OTBS" } : a)) };

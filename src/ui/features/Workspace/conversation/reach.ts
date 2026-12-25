@@ -15,6 +15,7 @@ import { relationAtoms } from "../../../../lib/chem/relation";
 import { styleOf } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
 import { captionBox } from "../utils/extent";
+import { anyLevel, nameOf, structuresHeld, thingsOrdered, underneath, type OrderedThing } from "../utils/pageOrder";
 import { refPageOf } from "../utils/relations";
 import { cornersOf } from "../utils/selection";
 import { sheetOfText } from "../utils/textSheets";
@@ -22,7 +23,7 @@ import { inside } from "../workflow/entries";
 import { partsBounds } from "../workflow/parts";
 import { repeatBox } from "../workflow/repeat";
 import { roomOf, seenRelations } from "./deleteMoveTurn";
-import { inScope, structureHolding, wordsSeen, type InScope, type Scope } from "./scope";
+import { inScope, SEEN_KINDS, structureHolding, wordsSeen, type InScope, type Scope, type SeenKind } from "./scope";
 import { laidRelations } from "./tools";
 
 /** A refusal's words where something outside the frame would go with a change: said to the model, and shown to the person, whole. */
@@ -34,14 +35,45 @@ export const PAST_THE_FRAME = "That would take something outside the frame: noth
 /** Whether two states of one thing are the same: the same object, or one made anew the same in every field. */
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
+/** A thing without the number of the level it lies on: what is over what is judged on its own (`othersReordered`), not by that number. */
+const unlevelled = <T extends object>(x: T): T => ("level" in x ? { ...x, level: undefined } : x);
+/** What else a page holds as it is judged, by its name: things unlevelled - and shapes by id, as their list's order is what is over what. */
+const asJudged = (key: string, v: unknown): unknown => {
+  if (!Array.isArray(v)) return v;
+  const things = v.map((x: unknown) => (x && typeof x === "object" ? unlevelled(x) : x));
+  return key === "shapes" ? (things as { id: number }[]).sort((a, b) => a.id - b.id) : things;
+};
+
 /** The things of `before` that `after` holds otherwise, or not at all - by id. */
 function changed<T extends { id: number }>(before: readonly T[] | undefined, after: readonly T[] | undefined): T[] {
   if (before === after) return [];
   const now = new Map((after ?? []).map((x) => [x.id, x]));
   return (before ?? []).filter((x) => {
     const y = now.get(x.id);
-    return !y || !same(x, y);
+    return !y || (x !== y && !same(unlevelled(x), unlevelled(y)));
   });
+}
+
+/** Whether things not in the reach of `s` lie over one another otherwise in `after` than in `before`: what a conversation brings to the front goes over them, and leaves them as they were among themselves. */
+function othersReordered(before: WorkspaceDocument, after: WorkspaceDocument, s: InScope): boolean {
+  if (before.shapes === after.shapes && !anyLevel(before) && !anyLevel(after)) return false;
+  const mine = (t: OrderedThing): boolean => {
+    if (t.kind === "structure") return !partOutside.has(t.id);
+    if (t.kind === "caption") return wordsSeen(before, s, t.id);
+    if (t.kind === "relation" || t.kind === "orbital") return seen.has(t.id);
+    return (SEEN_KINDS as readonly string[]).includes(t.kind) && s[t.kind as SeenKind].includes(t.id);
+  };
+  const seen = seenRelations(before, s);
+  // (structures that one group's brackets stand round go as one: the frame's only where all of them are)
+  const { atoms, bonds } = before.model;
+  const partOutside = new Set(structuresHeld(atoms, bonds).flatMap((all) => (all.every((i) => structureHolding(s, atoms[i].id) !== undefined) ? [] : [atoms[all[0]].id])));
+  const was = thingsOrdered(before).filter((t) => !mine(t));
+  const names = new Set(was.map(nameOf));
+  const inOrder = (things: readonly OrderedThing[]) => things.filter((t) => names.has(nameOf(t))).sort(underneath).map(nameOf);
+  const now = inOrder(thingsOrdered(after));
+  // (one that is gone is judged where its list is)
+  const left = new Set(now);
+  return !same(inOrder(was).filter((n) => left.has(n)), now);
 }
 
 /** The keys of a record - a ring's fill, by its ring's key - that `after` holds otherwise, or not at all. */
@@ -93,9 +125,10 @@ export function reachedPast(before: WorkspaceDocument, after: WorkspaceDocument,
   const rest = new Set([...Object.keys(before), ...Object.keys(after)]);
   for (const k of rest) {
     if (JUDGED.has(k) || NOT_THE_PAGE.has(k) || /^next[A-Z]/.test(k)) continue;
-    if (!same((before as Record<string, unknown>)[k], (after as Record<string, unknown>)[k])) return true;
+    const [was, now] = [(before as Record<string, unknown>)[k], (after as Record<string, unknown>)[k]];
+    if (was !== now && !same(asJudged(k, was), asJudged(k, now))) return true;
   }
-  return false;
+  return othersReordered(before, after, s);
 }
 
 type Pt = { x: number; y: number };

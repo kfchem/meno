@@ -79,6 +79,10 @@ const NOUN: Record<string, readonly [string, string]> = {
   orbital: ["orbital", "orbitals"],
   plus: ['"+"', '"+" signs'],
   caption: ["set of words", "sets of words"],
+  picture: ["picture", "pictures"],
+  text: ["text", "texts"],
+  pdf: ["PDF", "PDFs"],
+  molecule: ["3D structure", "3D structures"],
   step: ["step", "steps"],
   set: ["set", "sets"],
   wire: ["wire", "wires"],
@@ -150,6 +154,7 @@ export const SAID: Readonly<Record<string, (a: Args, orbitals?: Orbitals, page?:
   "change delete": (a, orbitals = NONE, page) => `Deleted ${namesCounted(a.ids, orbitals) || `things ${there(page)}`}`,
   "change move": (a, _, page) => `Moved ${namesCounted(a.ids ?? a.places, relationsOf(a.ids)) || `things ${there(page)}`}`,
   "change turn": turnSaid,
+  "change layer": (a) => `${a.to === "back" ? "Sent" : "Brought"} ${namesCounted(a.ids) || "things"} to the ${a.to === "back" ? "back" : "front"}`,
   "change rewrite": () => "Rewrote a structure",
   "change clean_up": (a) => {
     const names = Array.isArray(a.ids) ? a.ids.filter((n): n is string => typeof n === "string") : [];

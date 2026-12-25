@@ -55,6 +55,7 @@ import { labelTextOf } from "../utils/labelTyping";
 import { indexGoing, indexWhole, numbersRead } from "../utils/compoundIndex";
 import { inScope, nameRead, seenId, selectedIn, structureHolding, wordsSeen, type InScope, type Scope, type Selected, type SeenId, type SeenKind } from "./scope";
 import { isFree, linkHeads, relationAtoms, type Relation } from "../../../../lib/chem/relation";
+import { anyLevel, atomLevels, thingsOrdered } from "../utils/pageOrder";
 import { refPageOf } from "../utils/relations";
 import { layoutByStructure, structureLayouts } from "../../../../lib/chem/layoutStructures";
 import { pointAt, pushMeasures } from "../../../../lib/chem/pushArrow";
@@ -103,7 +104,11 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 /** Each thing in scope, as a line. */
 export function listed(d: WorkspaceDocument, s: InScope): Listed[] {
   const out: Listed[] = [];
-  const add = (kind: SeenKind, id: number, line: string) => out.push({ id: seenId(kind, id), kind, line });
+  const over = anyLevel(d) ? new Map(thingsOrdered(d).map((t) => [`${t.kind}:${t.id}`, t.level])) : null;
+  // (brought to the front or sent to the back, said after what it is: docs/EDITOR-2D.md, *Front and back*)
+  const lying = (line: string, level: number | undefined) => (level ? `${line} · ${level > 0 ? "brought to the front" : "sent to the back"}` : line);
+  const add = (kind: SeenKind, id: number, line: string) =>
+    out.push({ id: seenId(kind, id), kind, line: lying(line, over ? (kind === "structure" ? atomLevels(d.model).get(id) : over.get(`${kind}:${id}`)) : 0) });
   for (const id of s.structure) {
     const { said, left } = structureSaid(structureModel(d, s.structureAtoms.get(id)!));
     add("structure", id, [`a structure drawn: ${said}`, left ? STEREO_NOT_WRITTEN : ""].filter(Boolean).join(" · "));
@@ -132,7 +137,7 @@ export function listed(d: WorkspaceDocument, s: InScope): Listed[] {
     add("step", id, [`a step: ${kindInfo(t.kind).name}`, `by ${t.by ?? "meno"}`, t.ran ? (t.ran.ok ? "done" : "failed") : "not run"].join(" · "));
   }
   // (an orbital on an atom or a bond is read with its structure: one free on the page is on none)
-  for (const id of s.orbitals) out.push({ id: `relation:${id}`, kind: "orbital", line: `an orbital: ${d.relations!.find((r) => r.id === id)!.shape?.form} · on no atom or bond` });
+  for (const id of s.orbitals) out.push({ id: `relation:${id}`, kind: "orbital", line: lying(`an orbital: ${d.relations!.find((r) => r.id === id)!.shape?.form} · on no atom or bond`, over?.get(`orbital:${id}`)) });
   return out;
 }
 

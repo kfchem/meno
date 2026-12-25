@@ -5,7 +5,7 @@
  * which every line and shape of it then has, whatever it is drawn over; and a mark that takes no colour is the nearest structure's.
  */
 import { layoutMolecule, type Atom, type Bond, type Layout, type LayoutOptions, type TextItem, type Vec2 } from "./layout2d";
-import { magnifiedOptions, partBond, partsLaid } from "./layoutStructures";
+import { magnifiedOptions, partBond } from "./layoutStructures";
 
 /** The structure something drawn is of, by its name; or the two of a bond that joins none: a hydrogen bond from one to another. */
 export type Owner = number | readonly [number, number];
@@ -21,7 +21,7 @@ export function inkOwners(layout: Layout, atoms: Atom[], bonds: Bond[], opts: La
   const out: Record<Kind, Owner[]> = { lines: [], polys: [], fills: [], under: [], texts: [] };
   const all = { atoms: atoms.map((_, i) => i), bonds: bonds.map((_, k) => k) };
   // (a drawing laid out whole tells no parts: one, of all of it)
-  const parts = layout.parts ? partsLaid(atoms, bonds) : [all];
+  const parts = layout.parts?.map((p) => p.its ?? { atoms: [p.atom], bonds: [] }) ?? [all];
   const local = new Int32Array(atoms.length);
   const from: Record<Kind, number> = { lines: 0, polys: 0, fills: 0, under: 0, texts: 0 };
   parts.forEach((part, p) => {

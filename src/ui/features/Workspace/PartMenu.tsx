@@ -385,6 +385,7 @@ export default function PartMenu({
   onBoxAround,
   onBracketsAround,
   lineUp,
+  onFrontBack,
   onCombinePdfs,
   canvas = [],
   clipboard,
@@ -767,8 +768,6 @@ export default function PartMenu({
     onWidth: (width: number | null) => void;
     dash: boolean;
     onDash: () => void;
-    onFront: () => void;
-    onBack: () => void;
     /** Brackets (docs/PRESENTING.md, *Brackets*): square or round, and - one pair right-clicked - what stands at their upper right. */
     brackets?: { round: boolean; onRound: (round: boolean) => void; corner?: Parameters<typeof bracketWordChoice>[0] };
   };
@@ -782,6 +781,8 @@ export default function PartMenu({
   onBracketsAround?: () => void;
   /** What is selected lined up with each other (utils/lineUp): the ways there are, which it is lined up by already, and doing it; unset, where there are not two things to line up. */
   lineUp?: { ways: readonly { way: LineUpWay; on: boolean }[]; set: (way: LineUpWay) => void };
+  /** What the menu acts on brought over everything else on the page (true), or sent under it: unset, where it overlaps nothing (utils/frontBack). */
+  onFrontBack?: (front: boolean) => void;
   /** What the workspace does as a whole - open, save as, fit, R and S, its style - offered on empty space. */
   canvas?: CanvasCommand[];
   clipboard: MenuClipboard;
@@ -1141,6 +1142,15 @@ export default function PartMenu({
           },
         ]
       : [];
+  // (over everything else on the page, or under it: on a thing's own menu, on its kind's, on a structure's and on the selection's -
+  //  there for all of the selection, once - with how it is lined up)
+  const orderItems: Item[] = onFrontBack
+    ? [
+        { name: "Bring to front", keys: "", run: () => onFrontBack(true) },
+        { name: "Send to back", keys: "", run: () => onFrontBack(false) },
+      ]
+    : [];
+  const lieOwn = (): Item[] => [...lineUpOwn(), ...(mixed ? [] : orderItems)];
   const paste: Item = { name: "Paste", keys: shortcut("V"), run: clipboard.onPaste, icon: MENU_ICONS.paste };
   // an atom's own: its charge - the + and - keys do it too - the arrows from it, its colour; its label and its electron
   const atomOwn: Item[] = [
@@ -1294,6 +1304,7 @@ export default function PartMenu({
             // (rendered, by a plugin added that renders)
             ...(onRender ? [{ name: "Render…", keys: "", run: onRender }] : []),
             ...magnifyItems.map((i) => ({ ...i, divider: false })),
+            ...lieOwn(),
             // (a picture of it is made to be exported; and it taken into a workflow)
             ...(onExport ? [{ name: "Export…", keys: "", run: onExport }] : []),
             ...(onUseAsInput ? [{ name: "Use as input", keys: "", run: onUseAsInput }] : []),
@@ -1332,11 +1343,10 @@ export default function PartMenu({
             : []),
           // (its scheme's compounds numbered in reading order: where one is drawn by it)
           ...numberRow(arrow?.numberCompounds),
-          ...lineUpOwn({ divider: true }),
-          { name: "Arrow style…", keys: "", run: onArrowStyle, divider: !lineUpOwn().length },
+          ...group([...lieOwn(), { name: "Arrow style…", keys: "", run: onArrowStyle }]),
         ]
       : target.kind === "plus"
-      ? [del("Delete plus"), ...lineUpOwn()]
+      ? [del("Delete plus"), ...lieOwn()]
       : target.kind === "caption"
       ? [
           { name: "Edit text", keys: "", run: onEditText, icon: MENU_ICONS.edit },
@@ -1353,7 +1363,7 @@ export default function PartMenu({
           //  open under it; raised and lowered letters are the keys' and the menu's of words being written)
           ...(captionAlign ? [choiceItem(alignChoice(captionAlign))] : []),
           ...group([
-            ...lineUpOwn(),
+            ...lieOwn(),
             ...(onFreeText ? [{ name: "Free from its structure", keys: "", run: onFreeText }] : []),
             ...(onFitWords ? [{ name: "As wide as its words", keys: "", run: onFitWords }] : []),
             ...(onShowSource ? [{ name: "Show in the PDF", keys: "", run: onShowSource }] : []),
@@ -1404,6 +1414,7 @@ export default function PartMenu({
             ...(pdf ? [{ name: "Page numbers…", keys: "", run: pdf.onNumbers }, { name: "Pages…", keys: "", run: pdf.onPages }] : []),
             ...(pdf?.onWrite && !pdf.icon ? [{ name: "Write on it", keys: "", run: pdf.onWrite }] : []),
           ]),
+          ...group(lieOwn()),
           // (it as a file: saved, printed - greyed where its author does not allow printing, why said in the manual)
           ...group([
             ...(pdf ? [{ name: "Save as PDF…", keys: "", run: pdf.onSave }] : []),
@@ -1422,6 +1433,7 @@ export default function PartMenu({
               ]
             : []),
           del("Delete text"),
+          ...group(lieOwn()),
         ]
       : target.kind === "picture"
       ? [
@@ -1432,6 +1444,7 @@ export default function PartMenu({
           ...(onReadStructure ? [{ name: "Read as structure", keys: "", run: onReadStructure }] : []),
           ...(onShowSource ? [{ name: "Show in the PDF", keys: "", run: onShowSource }] : []),
           ...(picture?.film && picture.playing != null ? [{ name: picture.playing ? "Pause" : "Play", keys: "", run: () => picture.onPlay(!picture.playing) }] : []),
+          ...group(lieOwn()),
         ]
       : target.kind === "slide" && printFrame
       ? [
@@ -1467,9 +1480,7 @@ export default function PartMenu({
           ...(shape.brackets ? [choiceItem(bracketFormChoice(shape.brackets)), ...(shape.brackets.corner ? [choiceItem(bracketWordChoice(shape.brackets.corner))] : [])] : []),
           { name: "Dashed line", keys: "", run: shape.onDash, checked: shape.dash, keep: true },
           ...(shape.onCorners ? [{ name: "Corners…", keys: "", run: shape.onCorners }] : []),
-          ...lineUpOwn({ divider: true }),
-          { name: "Bring to front", keys: "", run: shape.onFront, divider: !lineUpOwn().length },
-          { name: "Send to back", keys: "", run: shape.onBack },
+          ...group(lieOwn()),
         ]
       : target.kind === "unit" && unit
       ? [
@@ -1479,7 +1490,7 @@ export default function PartMenu({
           { name: "Select what is in them", keys: "", run: unit.onSelect },
         ]
       : target.kind === "ink"
-      ? [...colour, del("Delete writing")]
+      ? [...colour, del("Delete writing"), ...lieOwn()]
       : target.kind === "conversation" && conversation
       ? [
           // (what a click on its tab and the key do there: read in the column, deleted - not while it talks, as the key does not)
@@ -1504,8 +1515,7 @@ export default function PartMenu({
             : []),
           // (the structures on it numbered, from the top round)
           ...numberRow(cycle.numberCompounds),
-          ...lineUpOwn({ divider: true }),
-          { name: cycle.ccw ? "Turn clockwise" : "Turn anticlockwise", keys: "", run: cycle.onTurn, divider: !lineUpOwn().length },
+          ...group([...lieOwn(), { name: cycle.ccw ? "Turn clockwise" : "Turn anticlockwise", keys: "", run: cycle.onTurn }]),
           // (how far its arrows stop short of what is on it: one row, the gaps easing open under it)
           choiceItem(cycleGapChoice(cycle), { divider: true }),
           // (ends set by hand given back the cycle's gap: the arrow's right-clicked, or all)
@@ -1558,6 +1568,7 @@ export default function PartMenu({
             // (which it is and how large: each one row the choices ease open under)
             ...orbitalChoices(orbital).map((set) => choiceItem(set)),
             ...(orbital.onLay ? [{ name: "Lay as Meno does", keys: "", run: orbital.onLay, divider: true }] : []),
+            ...group(mixed ? [] : orderItems),
           ]
       : target.kind === "push" && link
         ? [
@@ -1567,6 +1578,7 @@ export default function PartMenu({
             ...colour,
             del("Delete arrow", keys),
             ...(link.onUnside ? [{ name: "Lay as Meno does", keys: "", run: link.onUnside, divider: true }] : []),
+            ...group(lieOwn()),
           ]
       : target.kind === "push" && push
         ? [
@@ -1577,6 +1589,7 @@ export default function PartMenu({
             ...(push.source ? [choiceItem(pushSourceChoice(push.source))] : []),
             ...(push.pair ? [{ name: "Lone pair", keys: "", run: () => push.pair!.set(!push.pair!.shown), checked: push.pair.shown, keep: true }] : []),
             ...(push.onUnbend ? [{ name: "Bend as Meno does", keys: "", run: push.onUnbend }] : []),
+            ...group(lieOwn()),
           ]
       : target.kind === "ring"
         ? [...colour, ...labelWeightItems({ divider: true }), ...ringRows]
@@ -1697,6 +1710,7 @@ export default function PartMenu({
       ]
     : []
   ).filter((i) => !ownNames.has(i.name));
+  const lies = !!lineUp || orderItems.length > 0;
   const selList: Item[] = listsSelection
     ? [
         // (on empty space: the selection's own clean up with options first, under its Clean-up among the icons)
@@ -1706,18 +1720,18 @@ export default function PartMenu({
         ...(drawing ? [{ name: "Copy as SMILES", keys: "", run: clipboard.onCopySmiles }] : []),
         ...(onExport ? [{ name: "Export…", keys: "", run: onExport }] : []),
         ...(onRender ? [{ name: "Render…", keys: "", run: onRender }] : []),
-        // (how it lies on the page: lined up, turned over - with no drawing in it, lined up and what is made round it, one group)
-        ...lineUpItem({ divider: true }),
+        // (how it lies on the page: lined up, over the rest or under it, turned over - with no drawing in it, lined up and what is made round it, one group)
+        ...group([...lineUpItem(), ...orderItems]),
         ...(drawing
           ? [
-              { name: "Turn over left to right", keys: "", run: () => onTurnOver("vertical"), divider: !lineUp },
+              { name: "Turn over left to right", keys: "", run: () => onTurnOver("vertical"), divider: !lies },
               { name: "Turn over top to bottom", keys: "", run: () => onTurnOver("horizontal") },
             ]
           : []),
-        ...(onSlideAround ? [{ name: `Slide around ${these}`, keys: "", run: onSlideAround, divider: drawing || !lineUp }] : []),
-        ...(onStep ? [choiceItem(stepChoice(onStep, onMorph), { divider: !onSlideAround && (drawing || !lineUp) })] : []),
-        ...(onPrintFrameAround ? [{ name: `Print frame around ${these}`, keys: "", run: onPrintFrameAround, divider: !onSlideAround && !onStep && (drawing || !lineUp) }] : []),
-        ...(onBoxAround ? [{ name: `Box around ${these}`, keys: "", run: onBoxAround, divider: !onSlideAround && !onStep && !onPrintFrameAround && (drawing || !lineUp) }] : []),
+        ...(onSlideAround ? [{ name: `Slide around ${these}`, keys: "", run: onSlideAround, divider: drawing || !lies }] : []),
+        ...(onStep ? [choiceItem(stepChoice(onStep, onMorph), { divider: !onSlideAround && (drawing || !lies) })] : []),
+        ...(onPrintFrameAround ? [{ name: `Print frame around ${these}`, keys: "", run: onPrintFrameAround, divider: !onSlideAround && !onStep && (drawing || !lies) }] : []),
+        ...(onBoxAround ? [{ name: `Box around ${these}`, keys: "", run: onBoxAround, divider: !onSlideAround && !onStep && !onPrintFrameAround && (drawing || !lies) }] : []),
         ...(onBracketsAround ? [{ name: `Brackets around ${these}`, keys: "", run: onBracketsAround }] : []),
         ...(onCombinePdfs ? [{ name: "Combine into one PDF", keys: "", run: onCombinePdfs, divider: true }] : []),
         ...(target.kind == null ? group([...(onJoinConformers ? [joinItem(onJoinConformers)] : []), ...superposeItems(onSuperpose, superposition)]) : []),

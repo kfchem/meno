@@ -19,6 +19,7 @@ import { useDrawnZoom } from "./drawnLayoutContext";
 import { holdLight, holdOrMove } from "../utils/holdPress";
 import { pressMovedUnder } from "./viewGoal";
 import { ThingGroup } from "../presenting/AwayGroup";
+import { AS_ITS_OWN, atLevel, OVER_ALL, UNDER_INK } from "../pageGl/levels";
 
 type Pt = { x: number; y: number };
 
@@ -298,7 +299,7 @@ function CycleItem({ c, things, selected, hovered, zoom, toWorld }: { c: Cycle; 
   };
   const lit = selected ? 0.35 : hovered ? 0.18 : 0;
   return (
-    <group position={[0, 0, Z]}>
+    <group position={[0, 0, Z]} userData={atLevel(c.level)}>
       {arrows.map((a, i) => {
         const dx = (Math.cos(a.angle) * a.length) / 2;
         const dy = (Math.sin(a.angle) * a.length) / 2;
@@ -306,18 +307,18 @@ function CycleItem({ c, things, selected, hovered, zoom, toWorld }: { c: Cycle; 
       })}
       {/* (lit along its line under the pointer, and more while it is selected) */}
       {lit > 0 && (
-        <mesh position={[c.x, c.y, -0.001]}>
+        <mesh position={[c.x, c.y, -0.001]} userData={selected ? OVER_ALL : AS_ITS_OWN}>
           <ringGeometry args={[Math.max(0, c.r - litWide * 0.7), c.r + litWide * 0.7, 128]} />
-          <meshBasicMaterial color={COLORS.highlight} transparent opacity={lit} depthTest={false} depthWrite={false} toneMapped={false} />
+          <meshBasicMaterial {...UNDER_INK} color={COLORS.highlight} transparent opacity={lit} depthTest={false} depthWrite={false} toneMapped={false} />
         </mesh>
       )}
       {/* (what takes a press on its line: unseen) */}
-      <mesh position={[c.x, c.y, 0.001]} onPointerMove={onMove} onPointerOut={out} onPointerDown={onDown}>
+      <mesh position={[c.x, c.y, 0.001]} userData={{ takes: onLine }} onPointerMove={onMove} onPointerOut={out} onPointerDown={onDown}>
         <ringGeometry args={[Math.max(0, c.r - slack), c.r + slack, 128]} />
         <meshBasicMaterial transparent opacity={0} depthTest={false} depthWrite={false} />
       </mesh>
       {ends.map((end) => (
-        <group key={end.key} position={[c.x + c.r * Math.cos(end.at), c.y + c.r * Math.sin(end.at), 0.002]} onPointerDown={(e) => onEnd(e, end)}>
+        <group key={end.key} position={[c.x + c.r * Math.cos(end.at), c.y + c.r * Math.sin(end.at), 0.002]} userData={OVER_ALL} onPointerDown={(e) => onEnd(e, end)}>
           {/* (what a press takes: the hand's reach on the screen, unseen) */}
           <mesh>
             <circleGeometry args={[reach * 0.8, 20]} />
@@ -330,7 +331,7 @@ function CycleItem({ c, things, selected, hovered, zoom, toWorld }: { c: Cycle; 
         </group>
       ))}
       {selected && (
-        <group position={[hp.x, hp.y, 0.002]} onPointerDown={onHandle}>
+        <group position={[hp.x, hp.y, 0.002]} userData={OVER_ALL} onPointerDown={onHandle}>
           {/* (what a press takes: the hand's reach on the screen, unseen) */}
           <mesh>
             <circleGeometry args={[reach, 24]} />

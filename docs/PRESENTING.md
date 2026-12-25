@@ -576,8 +576,9 @@ words, a width they break into lines at, and how their lines lie.
   shape: Quick Add's *Arrow* draws it, with its kinds, heads, dashes,
   weight, colour and corners in its menu (docs/EDITOR-2D.md, *Arrows*). A
   plain line with no head stays a shape.
-- **Under the drawing, over pictures and PDFs**: a shape never hides a
-  bond. A shape with no fill lets a press inside it through to what is
+- **Under the drawing, over pictures and PDFs**, unless it, or what it lies
+  on, is brought to the front or sent to the back (docs/EDITOR-2D.md, *Front
+  and back*). A shape with no fill lets a press inside it through to what is
   under it; its line is its own.
 - **Saved, copied, undone, and in pictures as vectors.**
 
@@ -742,7 +743,9 @@ size: a figure for a paper, a page of a handout, a poster's panel.
   - pictures as they show (a film as the frame it shows); the pages of
     PDFs as they lie, as their authors allow printing them - one that may
     not be printed is left out of the print, and that is said.
-  Under the drawing: the PDFs' pages, then the pictures. Nothing else of
+  Under the drawing: the PDFs' pages, then the pictures - and where things
+  were brought to the front or sent to the back, all of them in that order
+  (docs/EDITOR-2D.md, *Front and back*). Nothing else of
   the page is printed: no slide or other print frame, text's sheet,
   workflow or conversation.
 - **One frame is printed at a time.** Several print frames printed as one
@@ -1088,7 +1091,7 @@ Shift+Enter, since Enter keeps the words, as it did before.
 - `store/types.ts` `Shape` (its kind, two corners or two ends, a callout's
   tail, its weight, dashed, its line's colour - or
   `"none"` - and its fill) and `Caption.shape`, the shape words are in;
-  `document.ts` `addShape`, `updateShape`, `restyleShapes`, `orderShapes`,
+  `document.ts` `addShape`, `updateShape`, `restyleShapes`, `orderThings`,
   `removeShapes` (their words with them), `withShapeWords` (words about the
   shape's middle, as wide as it is inside, less a third of a bond either
   side - the rectangle within an ellipse) and `MarkPlaces.shapes`;
@@ -1113,7 +1116,9 @@ Shift+Enter, since Enter keeps the words, as it did before.
   shapes: *Line* (*None*, no line), *Fill* and *Light fill* (each colour a
   quarter of the way from white).
 - Pictures of the page (`Layout.shapes`): SVG paths and EMF polygons and
-  pens, under everything else, from the back. An ellipse, and a rounded
+  pens, under everything else, from the back - but for things brought to the
+  front or sent to the back: the page's levels are written one after
+  another, each whole (`lib/chem/levelledPicture`). An ellipse, and a rounded
   rectangle's or a callout's corners, go as the curves they are
   (`outlineCurve`: cubic Bezier segments, begun at a smooth point so that a
   line drawn round meets itself with no seam) - SVG curves, EMF+

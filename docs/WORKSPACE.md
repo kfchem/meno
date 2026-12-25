@@ -3266,6 +3266,8 @@ in a band, a pill or a line of words under or over it (the maintainer,
   - Brackets: a charge written at them that is not the charge of what is
     inside, *2+ is written, but what is inside has the charge +*
     (PRESENTING.md, *Brackets*).
+  - A structure in 2D something covers, a part of it or all: in grey, while
+    it does, and not in a talk (EDITOR-2D.md, *Front and back*).
   - A picture or a PDF that could not be had: *Could not be read from the
     workspace*, its cross kept (FILE-IO.md); a picture had whose image or
     film could not be opened: *Its image could not be opened*.
