@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { outsideTools } from "../../src/ui/features/Workspace/conversation/outside";
-import { ANSWERS, answersMade, answersOf, asWords, madeAgain, PAGE, toolsMade, toolsRead } from "./agents";
+import { ANSWERS, answersMade, answersOf, asWords, inLines, madeAgain, PAGE, toolsMade, toolsRead } from "./agents";
 
 const ROOT = resolve(__dirname, "../..");
 const read = (path: string) => readFileSync(resolve(ROOT, path), "utf8");
@@ -55,7 +55,8 @@ describe("the page for agents", () => {
 
   it("gives what a session is told first, and each tool's words, as the program is given them", () => {
     const page = pageOf("en");
-    const words = (s: string) => s.replace(/`/g, "");
+    // (a paragraph's lines are one, a space between them)
+    const words = (s: string) => s.replace(/`/g, "").replace(/([.;])\n(?=\S)/g, "$1 ");
     expect(words(page)).toContain(`> ${outsideTools().greeting}`);
     for (const t of outsideTools().tools) expect(words(page)).toContain(`\n${t.description}\n`);
   });
@@ -90,6 +91,15 @@ describe("words a program is given, as the manual shows them", () => {
     expect(asWords("regions (pdf:<SHA-256>/<page>/<left>,<top>). Then", "t")).toBe("regions (`pdf:<SHA-256>/<page>/<left>,<top>`). Then");
     expect(asWords('{"smiles": "[CH3:1]C(C)=O", "how": "same" | "holds"}', "t")).toBe('`{"smiles": "[CH3:1]C(C)=O", "how": "same" | "holds"}`');
     expect(asWords('"plain" | "wedge", #rrggbb', "t")).toBe('"plain" | "wedge", #rrggbb');
+  });
+
+  it("gives a tool's words a line for each sentence and each part that ends with a semicolon, none parted in code or begun as a block", () => {
+    expect(inLines('One of: "drawn" - a bond; "order" - its order. Then `{"a": 1; 2. 3}` as it is. - no list; 2. nor this. #no heading')).toBe(
+      'One of: "drawn" - a bond;\n"order" - its order.\nThen `{"a": 1; 2. 3}` as it is. - no list; 2.\nnor this. #no heading',
+    );
+    const lines = pageOf("en").split("\n");
+    const change = lines.indexOf("### `change` {#tool-change}");
+    expect(lines.slice(change + 2, lines.indexOf("", change + 2)).length).toBeGreaterThan(20);
   });
 
   it("refuses what the manual's Markdown would read as its own", () => {

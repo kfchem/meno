@@ -21,7 +21,7 @@ import { scaledAbout, strengthAt } from "../utils/appear";
 import Labels2D from "./Labels2D";
 
 // (the page's typeface, read)
-vi.mock("../../../fonts/typefaces", () => ({ useLabelFontUrl: () => "typeface-a.woff", useRunFontUrls: () => ({}), needsFallback: () => false }));
+vi.mock("../../../fonts/typefaces", () => ({ useLabelFontUrl: () => "typeface-a.woff", useRunFontUrls: () => ({}), useCutUrls: () => ({}), cutName: () => "", needsFallback: () => false }));
 // (the batch the labels are drawn by: what it holds, and drawn as the test says - troika sets letters off the page's thread)
 const batch = vi.hoisted(() => ({
   held: new Map<string, unknown>(),
@@ -218,6 +218,17 @@ describe("the letters of a structure coming into view and leaving", () => {
     // (leaving: the mirror, by its size)
     for (const k of [0.7723, 0.4197, 0.25, 0.05]) {
       await render(drawnAt(letters, both(k), new Set([10, 11])));
+      expect(batch.level.get("atom-11")! / whole).toBeCloseTo(strengthAt(k), 6);
+    }
+  });
+  it("are drawn at their size where the structure is, one too large to be laid out at each size: as strong as it, and no smaller", async () => {
+    const letters = new LettersWaiting();
+    const render = await mount(drawnAt(letters, new Map([[10, 0.05], [11, 0.05]])));
+    await render(drawnAt(letters));
+    const whole = batch.level.get("atom-11")!;
+    for (const k of [0.05, 0.25, 0.7723]) {
+      await render({ ...drawnAt(letters), growing: new Map([[10, k], [11, k]]), faded: new Set([10, 11]) });
+      expect(batch.runs.get("atom-11")!.every((r) => (r.scale ?? 1) === 1)).toBe(true);
       expect(batch.level.get("atom-11")! / whole).toBeCloseTo(strengthAt(k), 6);
     }
   });

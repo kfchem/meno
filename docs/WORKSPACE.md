@@ -613,7 +613,9 @@ Taken on 2026-10-13:
   only for a place not yet shown to decide, so finding them does not
   need every stereoisomer; the stereoisomers are counted only where their
   number is asked for. Each is
-  made as a conformer set (RDKit's ETKDG, then MMFF94, MMFF94s or UFF as
+  made as a conformer set (RDKit's ETKDG, half the tries free of its rules
+  for torsions - PLUGINS.md, *No rule of the plugin's leaves a conformer
+  out* - then MMFF94, MMFF94s or UFF as
   chosen - where MMFF has no parameters for the molecule, UFF in its place,
   said in how it was made, or the molecule refused, as Settings' *Where
   MMFF has no parameters* says: UFF unless chosen otherwise) and comes
@@ -871,7 +873,7 @@ Taken on 2026-10-13:
   covalent lengths, an eta ring at its distance over its metal, two rings
   apart, a square-planar metal's angles - never a shape it is expected to
   have. How it was made is said in one line with it, in the plugin's
-  words (`method`: "ETKDG v3 + UFF; restrained: eta rings: metal-ring
+  words (`method`: "ETKDG v3 and KDG + UFF; restrained: eta rings: metal-ring
   atom distances, rings ≥ 2.9 Å apart"), first under *How it was made*
   where it is pointed at, and kept with it in a workspace. Shut, *How it
   was made* takes no room: the card it is on is as wide as what it shows,
@@ -1096,7 +1098,13 @@ Taken on 2026-10-13:
   single file is read. Several files dropped or pasted together that are
   each read as a molecule in 3D with the same atoms in the same order -
   whatever their formats - are asked about every time (the maintainer,
-  2026-12-02; `utils/framesOfFiles.ts`): *Each on its own*, a molecule of
+  2026-12-02; `utils/framesOfFiles.ts`). The same atoms in the same order is
+  the same elements down the list, which a reaction's path has, and also two
+  files of one molecule that list its atoms otherwise. Where the atoms are
+  bonded otherwise in some of the files than in the first, the card names
+  those files, says that it is a path or another order, and that as frames
+  each atom is the one at its place in the list (`bondedOtherwise`). The
+  answers: *Each on its own*, a molecule of
   each file, side by side; or *As frames of one molecule*, one molecule
   whose frames are the files', in their names' order (numbers in names
   counted as numbers: a2 before a10), each frame named by its file - not
@@ -1139,8 +1147,17 @@ Taken on 2026-10-13:
     frame's own, else its record's title) and the energy it had - none
     where it had none, so that, as for a file, shares are given only
     where every frame has an energy - each frame at its file's
-    coordinates (none is turned onto another) - a one-frame XYZ file's
-    name and energy too, read from its comment line (docs/FILE-IO.md). Where they are not one compound they are not
+    coordinates (none is turned onto another), each atom on the one of the
+    first that it is: two files that list the atoms alike down to the
+    elements and bonds may still have a CH2's two hydrogens, or two like
+    branches, in each other's place, and those are matched by where they
+    stand, as *As conformers* matches them (docs/ATOM-MAPPING.md, *One
+    compound, its atoms in another order*) - a one-frame XYZ file's
+    name and energy too, read from its comment line (docs/FILE-IO.md). Where
+    atoms were matched so, one line says of how many frames, and what the
+    step would say of them (a nearer way could be missed; atoms left as
+    listed): *Joined as conformers: atoms of 1 frame put in the first's
+    order.* Where they are not one compound they are not
     joined, and why is said in one plain sentence of the molecules
     selected - not all one compound; not all the same stereoisomer; nothing added tells which
     stereoisomer they are; one's stereoisomer could not be told; one has
@@ -1155,7 +1172,8 @@ Taken on 2026-10-13:
     every frame has an energy; shares where every frame has one; its
     conformers numbered. What was worked out of the molecules as wholes -
     a calculation's results, numbers, shares - is not carried into a
-    joined set. No card, no setting, no notice.
+    joined set. No card, no setting; and nothing is said where every atom
+    was at its place already.
 
 Taken on 2026-10-04, for stage 2:
 
@@ -1556,7 +1574,9 @@ what it converts, the style's place and its card, and the molecules in
   canvas, *Settings has a new style*, naming what differs: "Drawing: this
   workspace is drawn in ACS 1996; Settings now has RSC", "3D: this
   workspace shows Ball and stick and Space-filling; Settings now has …".
-  *Apply to this workspace* (the default, Enter) takes them as one step to
+  *Apply to this workspace* (highlighted as it opens; Enter gives the
+  highlighted answer, and Tab goes to the other, the highlight with it -
+  so for every question of this kind) takes them as one step to
   undo - the drawing style as a preset chosen in its card is, its bond
   eased in; its two looks as a slot's style is, its molecules eased over,
   its light its own; *Keep its style* - and Escape, or a press elsewhere -
@@ -2486,6 +2506,18 @@ as R and S are, cannot be told from its neighbours'.
   an atom's number of a kind (`atomNumberSaid`) and one writes the card's
   head (`atomCardHead`, utils/atomNumbers); a kind added to the list gets
   its row there.
+- **In a row kept with it.** What Meno keeps with a molecule in 3D of the
+  configurations its making did not hold names each atom by its number in
+  the molecule's own order, and says that it is that (`chem/placesSaid`):
+  "configuration at atoms 9 and 18 (atom order) not kept in 3D", "the
+  double bond 3=4 (atom order)". A haptic bond's star (*) is no atom, and
+  is not counted; nor is a label bound to a metal through its ring or its
+  pi system (Cp, cod), whose own atoms come after the drawing's
+  (`chem/atomOrder`, which numbers the drawing's *Atom order* too, the
+  same before and after its 3D structure is made). No element is joined
+  to the number. Not its atom map
+  number, whatever the drawing shows: the map may be made again or taken
+  away, and the row stays.
 - **How they are drawn.** In the balls' own shader (utils/occlusionMaterial,
   `withBallNumbers`), from a picture of the digits 0 to 9: upright and
   facing the viewer whichever way the molecule is turned, so that they
@@ -2656,8 +2688,9 @@ reading in Meno is.
 
 One structure in 3D laid on another: which atoms of the two correspond,
 the one rigid move - a turn and a shift - that brings them nearest, and
-how near that is. The reckoning is built and its answers are checked
-(`lib/chem/superpose.ts`, pure); the page does not offer it yet.
+how near that is. The reckoning is pure (`lib/chem/superpose.ts`), its
+answers checked; the page offers it for whole molecules (*On the page*,
+below).
 
 - **The move.** The least sum of squared distances between the atoms
   paired, by the quaternion method (`lib/chem/rigidFit.ts`, the sources
@@ -2787,9 +2820,9 @@ how near that is. The reckoning is built and its answers are checked
 
   Chains alike only where they repeat come before those alike in fold;
   those alike only at their ends, or by being short, after all others.
-  Otherwise there is no superposition, and the sequences are said to be
-  unlike. A residue whose kind the entry does not know is never counted as
-  the same as another.
+  Otherwise there is no superposition, and it is said that no two of the
+  chains are alike enough. A residue whose kind the entry does not know
+  is never counted as the same as another.
 - **Chains of repeats** go on each other in more ways than one, one repeat
   along or more. Each is tried and the nearest taken; where others lie as
   well, it is said in how many.
@@ -2811,6 +2844,103 @@ how near that is. The reckoning is built and its answers are checked
 - **The RMSD** is always over exactly the pairs the fit is of, and given
   with their number. It is not the number by which two conformers are one
   (every atom, in the file's order: docs/WORKFLOWS.md), and never feeds it.
+
+### On the page
+
+- **Asked for.** *Superpose*, on the menu of two or more molecules in 3D
+  selected, beside *Join as conformers*. The one right-clicked stays where
+  it is and turned as it is; from the page beside them, the first in the
+  page's order. The others glide onto it. What each is laid by follows
+  from what they are, in the order above; nothing is asked. One that
+  cannot be laid stays where it is, and why is said in one sentence;
+  where several cannot, each for a reason of its own, each reason has the
+  names of those it is of.
+- **Never in the way.** The reckoning runs in a worker
+  (`utils/superposeOff.ts`): the page goes on being drawn and worked on,
+  and the glide begins when it is done. A page changed meanwhile so that
+  one of them is gone or is another structure: nothing is laid.
+- **What it is.** The structures stay molecules of their own, each with
+  its file's coordinates; what is added to each
+  (`Molecule3D.superposed`) is which superposition it is of, its colour,
+  its move, and what it was laid by: the pairs of atoms, not the number.
+  The RMSD is worked out of the pairs and the frames shown each time it is
+  said, so it cannot be left standing wrong: another frame shown, and it
+  and the place follow; an atom deleted, and what was laid by it changes
+  (below).
+- **As one.** Selected, dragged, moved by the arrow keys, turned, lined up
+  or magnified, one of them takes them all, and they stay on each other at
+  every moment of a glide or a turn (`utils/superposedGlide.ts`). A press
+  selects one, for its own menu, style and Delete.
+- **Told apart.** By colour: each has a colour of its own, taken by its
+  carbons and its ribbon, the other elements keeping theirs - teal,
+  orange, purple, and so on (`LAID_COLOURS`): the first of them those that
+  no common element has, so that a carbon is not taken for a nitrogen.
+  Iron, copper, phosphorus and selenium are drawn in colours near the
+  orange: where one of the structures has such an atom, orange is given
+  after all the others. Or by paleness: the first as it is and the others
+  paler, as conformers shown together are. *Told apart by* on their menu chooses. Each keeps its own
+  look either way, and separated, its own colours are back.
+- **Its chip**, under the lowest of them, says the RMSD and over how many
+  atoms - for chains, over the alpha carbons kept - and for three or more,
+  from the least to the most. Clicked, it has a row for each by its
+  colour, with its RMSD, and under it, a line each and only where there
+  is such a thing to say:
+  - how many pairs of two chains were left out as more than 2.0 Å apart,
+    and the RMSD if the two are laid over all that were aligned; or that
+    too few came near for any to be left out;
+  - what it was laid by: the same atoms and bonds, the same skeleton, the
+    part they share; which chain is on which, by sequence or by residue
+    numbers, and how many of the residues are identical; for two alike in
+    fold alone, that they are, and not shown to be related; for two alike
+    only where they repeat or only at their ends, that, and not shown to be
+    related, or that they are too short to show it (`chains.doubt`) - of
+    several chains on several, that not all are shown to be; for chains of
+    repeats, in how many other places along them they fitted nearly as
+    well;
+  - what the two hold otherwise: centres, double bonds and axes the other
+    way round, metals arranged otherwise;
+  - what was not compared: a metal's arrangement, a place's handedness;
+  - that they are mirror images as they stand, where nothing that Meno
+    reads is the other way round;
+  - that another pairing, a larger part or two other chains could do
+    better, where not all could be tried.
+
+  Each line is true by itself and short enough for the width of the
+  chip, since any of them can stand together. The numbers, and what
+  differs, are said of the two as they are now: worked out anew in
+  another frame shown, or once an atom is moved. What was found of the
+  shapes as they were laid - how many came near, other places along
+  repeats - is said as past. The row says its name too, so a chip of its
+  own that says no more than the name fades out while they are
+  superposed. One with frames keeps its own, under the one they share,
+  and the signs of their notices stand in one row at the corner of them
+  all. The chips' room counts as theirs: what is put on the page later
+  is put clear of it.
+- **Changed after.** An atom deleted that was one of a pair: the pairs
+  left are what it is laid by now, and the number is theirs; of a chain,
+  or with fewer than three pairs left, there is no number any more, and
+  the chip says so. The structure stays where it is seen. The one the
+  others are on deleted: the others stay as they are, without a number.
+  One left alone is a molecule as any other.
+- **Taken apart.** *Separate*, on their menu: each goes to the free place
+  nearest the first, over nothing on the page, turned as it is seen. *Superpose* again lays them anew. Each is
+  one step to undo.
+- **Copied and saved.** Copied and pasted, all of them are superposed; one
+  alone is a molecule by itself. Some of them, without the one they are
+  laid on, are superposed still, as they lie, by the moves they are seen
+  by: without an RMSD, as where that one is deleted. A picture and a film
+  show them as the page does; in a film through their frames they are laid
+  anew at each moment, by where their atoms are then (docs/RENDER.md).
+  Written in one set of coordinates - copied as structures for another
+  program, a PDB file, what a plugin's writer is given - each has its move
+  applied, so that they are superposed there too: the atoms are written at
+  their true size, and so are their distances from the first, however
+  large they are shown (`utils/superposition3d.ts` `writtenTogether`); and
+  so in each model of a PDB file of every frame. A workspace file keeps
+  each one's own coordinates and its move (docs/FILE-IO.md).
+- **Not yet.** Atoms chosen in each of them as what to lay them by, and
+  chains whose residues are paired by their shapes where their sequences
+  do not align them.
 
 ## Under the pointer in 3D
 
@@ -2956,7 +3086,8 @@ same way.
 - **A grid.** *Lay out as a grid* on a record's menu lays the records out
   round their middle, in rows about as many as its columns, each cell as
   wide as the widest record and as tall as the tallest, two bonds' room
-  between; the records come out of the stack to their places. *Stack again*
+  between; the records come out of the stack to their places, those that
+  were out of sight growing on the way. *Stack again*
   stacks them where the grid stood, the record chosen shown; the others
   fade where they stood.
 - **Out of the canvas.** A picture shows the record shown. An SD export
@@ -2993,7 +3124,10 @@ in a band, a pill or a line of words under or over it (the maintainer,
 - **What says what.**
   - A molecule in 3D: what its data lacks (*Hydrogens and bond orders*,
     below), and *Its drawing has changed* where the drawing it was made
-    from has changed since - *Make again from the drawing* is in its menu;
+    from has changed since - *Make again from the drawing* is in its menu
+    (which bonded atoms lie across from each other at a metal, or at a
+    main-group atom of six bonds, is not looked at: a cis complex redrawn
+    trans leaves its molecule in 3D as it was, unsaid);
     in grey, *Edited from conformer 7* (*Editing in 3D*) and how many of
     its frames are entries.
   - A structure in 2D read from a figure: its parts still unsure; in grey,
@@ -3023,10 +3157,11 @@ Built on 2026-10-11, as the maintainer asked: a file of
 coordinates - XYZ, PDB, a calculation's output - gives no bond orders, and
 an X-ray entry no hydrogens. A molecule drawn as if they were known
 misleads as one with its hydrogens hidden does, so a molecule says what is
-missing, and what can be found is found, through the RDKit plugin's own
-requests (its worker's; the role that draws a molecule in 3D as a
-formula). Pure logic in `utils/completeness.ts`, the requests in
-`chem/bondOrders.ts`.
+missing, and what can be found is found: bond orders from a SMILES, from
+distances and from the CCD by Meno itself; from the molecule's shape, and
+hydrogens, through the RDKit plugin's own requests (its worker's; the role
+that draws a molecule in 3D as a formula). Pure logic in
+`utils/completeness.ts`, the requests in `chem/bondOrders.ts`.
 
 - **Said over it.** *No H in file* where the molecule - for a PDB entry,
   its chains while they are drawn as atoms, or a ligand - has no
@@ -3140,10 +3275,170 @@ formula). Pure logic in `utils/completeness.ts`, the requests in
   orders are missing, the row for the hydrogens is there, greyed: *Add
   hydrogens to ligand… (needs its bond orders)*.
 - **Given from a SMILES.** *Bond orders from SMILES…*, or a ligand's: a
-  card over the canvas takes its SMILES, and RDKit's
-  `AssignBondOrdersFromTemplate` gives each bond the order the SMILES has
-  for it, and each atom its charge. The SMILES must be the ligand's heavy atoms and bonds, all of
-  them; else the card says so and nothing changes. One undo step.
+  card over the canvas takes its SMILES, and each bond has the order the
+  SMILES has for it, each atom its charge. One undo step. Meno reads the
+  SMILES and lays it on the molecule itself, with no plugin
+  (`lib/chem/ordersFromSmiles.ts`, `lib/chem/wholeMatch.ts`); the
+  molecule may be several apart, a salt or its water with it.
+  - *Which atom is which.* The SMILES must be the ligand's heavy atoms and
+    bonds, all of them. Where it can be laid on them in several ways, the
+    hydrogens the molecule has say which - an acid's OH is the oxygen with
+    the hydrogen - then the configurations the SMILES writes (below), and
+    then the lengths: the shorter C-O is the C=O, the
+    longer C-N of an imidazole's N-C-N the NH's. The orders are weighed by
+    `orderFromLength`, a ring's bond that differs between its Kekulé
+    structures as one and a half, and so a bond over which a charge or an
+    unpaired electron spreads: a phenolate's C-O is shorter than a
+    phenol's. Of atoms alike, one of them at a metal, that one has the
+    minus charge, or the unpaired electron, that binds it (`metalCost`,
+    below). Where the lengths are alike too, one of the ways is taken, the
+    same each time. A charge or an unpaired electron that a group alike
+    could as well have - on one of a citrate's two outer acids, at one end
+    of a butyl radical, with no hydrogen in the file to tell them by - is
+    said, with the atoms: the SMILES is laid again with it on the other
+    group, on whichever of its atoms, and that fits the file as well, or
+    nearly (`elsewhereAsWell`, `LENGTHS_TELL`). Where metals hold both
+    groups, a malonate's two ends on one copper, a hydroxide on a zinc
+    beside a water on a potassium, which has the charge goes by the metals
+    and their bonds (*Metals*, below), and the other is always said, however
+    many of a group's atoms are at metals, unless the lengths within the
+    groups, their C-O, P-O or S-O, tell the two apart. One pair is told by
+    the bonds to the metal alone, an oxide and a water at the same kind of
+    metal, the oxide's the shorter by 0.35 angstroms or more
+    (`oxideTold`): vanadyl's among its waters, not an oxide between two
+    irons, and never a hydroxide and a water. Where a metal holds one group alone, that has the charge; and
+    where the lengths are plainly those of the other choice - a C=O and a
+    C-OH at the metal, two C-O alike on the group that is free - the card
+    names both (`LENGTHS_AGAINST`).
+  - *Lengths that disagree.* A SMILES of another compound with the same
+    skeleton fits a molecule without hydrogens as well as its own does:
+    benzene's on cyclohexane, a nitrile's on an amine. The lengths tell
+    (`lib/chem/lengthsOff.ts`): each bond between C, N, O and S has a range
+    for the order it is given and for what stands beside it, an amide's C-N
+    shorter than an amine's. Where one bond lies 0.10 angstroms or more
+    outside its range, or two lie 0.06 or more (`LENGTHS_DISAGREE`), or a
+    double bond is nearer a triple one's length between atoms that could
+    have one - carbon monoxide's, given as `[C]=O` - the
+    orders are given all the same and the card says which ring or bond it
+    is, its length, and the order that length fits: the molecule may be
+    another compound than the SMILES's, or its coordinates may be rough
+    there. The bound is set by public entries' ligands: 6 of 103 were told
+    so with their own SMILES, all of them models with a bond no compound
+    has, and three in four SMILES of another compound were told. Not told:
+    a bond whose length lies between two orders, a ring with one or two
+    saturated atoms against its aromatic form where the lengths differ by
+    less than that (NADH and NAD+), and an amide against its imidic acid,
+    whose C-O and C-N are too nearly alike.
+  - *Configurations.* A SMILES that writes them (`@`, `/`, `\`) is held
+    against the molecule's coordinates, and one of another stereoisomer -
+    the mirror image, an epimer, the other of a cis-trans pair - is
+    refused at the first place that differs, with how many others there
+    are. To give its bond orders all the same, leave the marks out: a
+    centre or a double bond without them is not compared. Compared are
+    the tetrahedral centres of every element, a sulfoxide's and a
+    phosphorus among them, by their neighbours other than hydrogen;
+    double bonds; and an allene or a longer run of double bonds. What the
+    coordinates do not show clearly refuses nothing, and is said: a
+    centre flatter than a quarter of a tetrahedron (a carbon some 0.1
+    angstroms or less off the plane of three carbons;
+    `clearSenseAt`), a double bond's groups within 30 degrees of a quarter
+    turn (`clearTurnAt`). The orders are given, and the card stays to say
+    which atoms those are, by their names in the entry, and whether they
+    lean to the opposite configuration from the SMILES's: the ligand in 3D
+    may then be another stereoisomer than the one named
+    (`chem/ordersSaid.ts`, which has every sentence the card says of orders
+    it gave).
+    Not compared: a metal's arrangement (`@SP`,
+    `@TB`, `@OH`), which the card says, a centre with fewer than three
+    neighbours other than hydrogen (one marked for its deuterium), and an
+    atropisomer's axis, which a SMILES has no mark for. Of two groups that
+    differ in their bond orders alone, in a file without hydrogens - the CHO and
+    the CH2OH of glyceraldehyde - the lengths say which is which where
+    they show it plainly, and the configuration is then compared: past one
+    bond order's difference in all (`LENGTHS_PLAIN`).
+  - *Hydrogens.* A molecule with none takes the SMILES's charges as they
+    are. One that has its hydrogens is protonated as it is: a SMILES with
+    others is refused, naming the atom. A file may have a part of them:
+    those on N and O alone, or one here and there, as an entry's ligand
+    may. Orders and centres are then compared on the other atoms, the
+    hydrogens that are there are kept, and the SMILES's word is taken for
+    those that are not - carbons without the hydrogens the SMILES gives
+    them, with room left for them (`lacksSome`). An N, O, S or P without a
+    hydrogen the SMILES gives it, in a molecule that shows some on such
+    atoms, is named by the card, all of them in one sentence (`barer`): the
+    file may leave them out, or the molecule be another tautomer or
+    protonated another way. A hydrogen that is there and not
+    in the SMILES is refused, by its name and its atom's.
+  - *Unpaired electrons.* A radical's is written by a hydrogen fewer than
+    the atom has room for: the O of `CC1(C)CCCC(C)(C)N1[O]`, TEMPO. The atom
+    is given it, as one drawn from the SMILES is (`radicalWritten`), and so
+    no hydrogen is added there. A carbene's or a nitrene's two are taken as
+    a triplet, and the card says that the SMILES does not say whether they
+    are paired. An unpaired electron the SMILES does not write is taken
+    away, as a charge is. On an atom bonded to a metal, a carbene's two are
+    the pair it lends, and one is shared with the metal, the nearest where
+    it holds several, in a single bond, as the card says
+    (`SmilesOrders.shared`): `[Zn].[CH3].[CH3]` is dimethylzinc with no
+    electron unpaired, as with its charges written, and ferrocene is so of
+    two radical rings. Where a group alike could as well have that
+    electron, the same sentence says where.
+  - *Bonds to the chain.* A sugar on an asparagine, an inhibitor on a
+    serine: each bond out of the ligand is in place of a hydrogen or of a
+    group that left. The atom may be written with a hydrogen there or
+    without, not with the OH that left. A SMILES of the ligand as it was
+    before it reacted - an acrylamide's C=C, now bonded to a cysteine's
+    sulfur and as long as a single bond - is answered with that bond first,
+    and with the advice to write the ligand as it is bonded.
+  - *Metals.* A pair lent (`->`) is a coordination bond, from its donor. A
+    metal written as an ion apart, [Fe+2] beside a porphyrin of two [N-],
+    is laid on the metal the molecule has bonded, and each of those bonds
+    is a coordination bond from the ligand's atom
+    (`lib/chem/metalSites.ts`). Of the ligand's atoms alike, the one at the
+    metal is the one written to bind it: phenylpyridine's carbanion on its
+    iridium, a carboxylate's O- on its zinc, an allyl cation's C+ on its
+    palladium and not the CH3 beside it. Of several alike at metals
+    (`sitesOf`), the one at the metal of the higher charge in the SMILES
+    has the larger minus charge; at metals of one charge, the one whose
+    metal is no alkali or alkaline earth metal; a K-O of 2.65 angstroms
+    says nothing beside a Zn-O of 2.1. At metals alike in both the larger
+    charge has the shorter bonds, or more of them, as vanadyl's oxide among
+    its waters, an oxide between two irons; at a zinc and a copper each
+    bond is measured by the single bond of its own two elements. An oxide
+    whose bond, so measured, is shorter than the waters' by 0.35 angstroms
+    or more goes before the rule of the higher charge (`oxidesAt`):
+    vanadyl's beside a tungsten with waters. Before all this, as many
+    charged atoms as can be are at metals: of two groups, one at two
+    potassiums and one at a zinc, the first is the carbonate and the second
+    the hydrogencarbonate, where the other way round would leave a charge
+    at no metal.
+    What the bond is, `bondAt` says. An atom lends the metal a lone pair,
+    or the pair of a double or triple bond between carbons, or of the bond
+    of H2, that the metal stands over, or whose two ends it holds; one that
+    lies under the metal beside another it holds, and has a pi bond or an
+    empty orbital, is bonded too, as the C of a C=N in a pyridine flat on
+    its metal, a tropylium's C+ and the C of a side-on C=O. A bond that
+    distance alone gave another - the carbon of an acetate whose two
+    oxygens hold a sodium - is taken away, and the card says so. An atom
+    held by itself at a bond's length, for which the SMILES has no
+    electrons there - an iron's CO given as `C=O`, an iridium's phenyl
+    given as benzene, its pi bonds edge on - stays bonded, and the card
+    says that the two do not agree. Two metals near each other stay
+    bonded, and the card says that too.
+    Like metals of different charges written as ions apart, FeCl2 beside
+    FeCl3, have the higher charge where more anions are bonded, whatever
+    the order of the text (`statesLaid`); where the anions do not tell, the
+    first in the molecule has it. The card says which is given which, and
+    whether by the anions, since the SMILES does not say it.
+  - *Refused*, the molecule as it was: the card says why - what cannot be
+    read, by the sentence a SMILES has everywhere; other atoms, how many of
+    each; the same atoms joined in another way; other hydrogens; a hydrogen
+    with two bonds, which a SMILES cannot give it; another
+    stereoisomer; coordinates that are no numbers - and selects the
+    characters that show it in its field.
+    Where a ligand has fewer atoms than its SMILES it says that the entry
+    may lack some; or, where the one too many is an OH or a halogen and a
+    carbon, phosphorus or sulfur of the ligand is bonded to a residue, to
+    write the SMILES without it, by the names of the two atoms.
 - **How it is protonated** (the maintainer's decisions, 2026-10-21 and
   2026-10-22). Its orders known, a molecule without hydrogens has *Add
   hydrogens…* in its menu, and a PDB entry's ligand *Add hydrogens to
@@ -3196,22 +3491,36 @@ formula). Pure logic in `utils/completeness.ts`, the requests in
     hydrogen on a carbon (a pyrazolone's CH form). Not sites yet: acidic
     N-H groups - a sulfonamide's, an imide's, a barbiturate's - whose
     nitrogen can be given a charge of its own on the card.
-  - **Bonds to metals.** A bond to a metal from an atom that cannot give
-    it a pair of its own - a carbon's on tin or lithium, a chlorine's on
-    mercury - counts in that atom's valence. One from an atom that can (a
-    nitrogen, phosphorus, arsenic, oxygen, sulfur, selenium or tellurium)
-    may be in place of a hydrogen or not: where the two leave it different
-    hydrogens, it is a site of its own, *Bond to Zn*, its forms *Covalent
-    bond* (as drawn: an amido, a thiolate, a sodium carboxylate, a
-    pyrrolide) and *Dative bond* (an amine, a thiol, the acid), and no
-    other site moves its hydrogens. A pyridine's nitrogen on a metal has
-    none either way.
+  - **Bonds to metals.** A bond to a metal that is a pair lent (a
+    coordination bond, as a SMILES written as ions apart gives it) takes
+    nothing of the atom's valence: ethene's carbons on a platinum have two
+    hydrogens each, a cyclopentadienide's one. A carbene's carbon and
+    carbon monoxide's have none, by the SMILES (`ProtonAtom.valenceSet`)
+    or, in a structure drawn, as a drawing counts them. A single bond to a
+    metal from an atom that cannot give it a pair of its own - a carbon's
+    on tin or lithium, a chlorine's on mercury - counts in that atom's
+    valence. One from an atom that can (a nitrogen, phosphorus, arsenic,
+    oxygen, sulfur, selenium or tellurium) may be in place of a hydrogen
+    or not: where the two leave it different hydrogens, it is a site of
+    its own, *Bond to Zn*, its forms *Covalent bond* (as a single bond
+    draws it: an amido, a thiolate, a sodium carboxylate, a pyrrolide) and
+    *Dative bond* (as a pair lent draws it: an amine, a thiol, the acid),
+    and no other site moves its hydrogens. *Covalent bond* chosen for a
+    pair lent makes it a single bond. A pyridine's nitrogen on a metal has
+    no hydrogen either way.
+  - **A pair lent to an atom that is no metal** (a file's own coordination
+    bond, N->O) takes nothing of the atom that lends it, and of the atom it
+    is lent to what a drawing counts (the core's `valenceOrder`): two of an
+    N-oxide's or a sulfoxide's O, which has no hydrogen, and of an ylide's
+    C, which has two; nothing of a borane's B, which has an empty place
+    for it.
   - **A file whose rings are aromatic** (a molfile's bond type 4): its
-    rings are drawn with single and double bonds, its nitrogens' hydrogens
-    as few as Hückel's rule leaves (`lib/chem/kekulize.ts`); which nitrogen
-    carries one the file does not say, so every site starts unchosen. Where
-    a ring cannot be drawn so (a ring of five carbons), the card says which
-    atoms, and nothing can be added.
+    rings are drawn with single and double bonds, pairs lent kept as they
+    are, its nitrogens' hydrogens as few as Hückel's rule leaves
+    (`lib/chem/kekulize.ts`); which nitrogen carries one the file does not
+    say, so every site starts unchosen. Where a ring cannot be drawn so (a
+    ring of five carbons), the card says which atoms, and nothing can be
+    added.
   - **Where the card starts** (one function, `startingForms`). Where the
     orders and charges were given by a definition - the CCD's (*As the CCD
     defines it*), a SMILES' (*As the SMILES gives it*) or its own file's, a
@@ -3224,12 +3533,28 @@ formula). Pure logic in `utils/completeness.ts`, the requests in
     maintainer, 2026-10-23): a V2000 molfile has no dative bond, so a
     ligand such as water is often drawn with a single bond to its metal,
     which read as drawn would be a hydroxide.
+  - **Bonds to the chains.** A ligand's atom bonded to one outside it - a
+    glycan's C1 on an asparagine, a covalent inhibitor's carbon on a
+    cysteine, an ester's oxygen - has that bond counted with its others,
+    each as the molecule has it: by the file's CONECT records, or by
+    distance (`chem/bondedOut.ts`). So C1 there has one hydrogen, the
+    ester's oxygen none, and an acid whose oxygen the bond took is no
+    acid. A chain's own bond orders may be unknown: its carbonyl is known
+    by its length, so that a nitrogen on it is an amide's. No atom of the
+    chain is changed, or given a hydrogen. The bond itself counts as the
+    molecule has it, single: a lysine's imine is taken for its amine.
+    An atom that would have more bonds than it can
+    (`mostBonds`) - a ketone's carbon that a serine has added to, still
+    drawn C=O - is named on the card with the atom at the other end, and
+    nothing can be added until the bond orders, or the charge, are those
+    of the bound ligand.
   - **The hydrogens.** The forms chosen are drawn together - every site's
     bonds found again at once, the card saying so where they cannot all be
     drawn - and the hydrogens they leave room for are added by RDKit's
     `AddHs`, as many on each atom as its form gives (`add_hydrogens`'s
-    `hydrogens`), where the atoms' geometry puts them, bonded to their
-    atoms and in their residue. A PDB entry's ligand kept as the CCD defines it is
+    `hydrogens`), where the atoms' geometry puts them - the atoms it is
+    bonded to outside it sent with it, so that none is put where one of
+    those stands - bonded to their atoms and in their residue. A PDB entry's ligand kept as the CCD defines it is
     given the CCD's own hydrogens instead, by their names, each where the
     component's ideal shape puts it beside its atom: the component's atom
     and its neighbours - and theirs, until three not in a line - fitted
@@ -3527,14 +3852,20 @@ the store's `appeared`): a file dropped or opened, several files, a record, a
 SMILES or a name or a group typed in Quick Add or the Space-twice field (a
 name from the Japanese names plugin too), a paste, a structure read from a
 figure or carried out of a PDF, a molecule in 3D drawn as a formula
-(`drawFormula3d`), a conversation's drawing. The drawing
+(`drawFormula3d`), a conversation's drawing, what a workflow's step makes, a
+set or a held result opened on the page, a PDF's compounds as its set fills.
+The drawing
 (`components/DrawnLayout`) draws each structure all of whose atoms are so
-marked at its share of its size, about the middle of its atoms, its letters
+marked at its share of its size, about the middle of its atoms - a metal and
+the rings bound to it as a whole, ferrocene, are one structure -, its letters
 and lines as small (`magnified`, as a structure shown smaller is), at each
 frame until the time is up. Hit areas follow the document's atoms, not the
 drawn ones, so that a structure can be pressed and dragged at once, and one
 the pointer has hold of is drawn whole. A put-down of more than 400 atoms
-comes in at once: it would be laid out afresh at each frame. Not a put-down,
+(`APPEAR_MOST`) would be laid out afresh at each frame: it comes in at its
+size, by its strength alone, as strong at each frame as one that grows
+(`Faded`) - and goes the same way; one of more than 4,000 (`FADE_MOST`) comes
+and goes at once. Not a put-down,
 so not marked: a copy dragged (in hand), an atom or bond drawn, a structure
 grown on one there and Clean-up. An Undo or Redo that brings a whole
 structure back marks it too (below).
@@ -3551,14 +3882,22 @@ with no call of its own: Delete and Backspace, the menu's Delete, a cut, a
 conversation's delete, an Undo of a put-down and a Redo of a delete. Each
 structure none of whose atoms is left is kept when the step put nothing on
 the page; a part of a structure taken (an atom, a bond), a structure made
-over, a file opened and a deletion of more than 400 atoms are not, and go at
-once. A structure still coming in leaves from how far it had come, and one
+over, a file opened and a deletion of more than 4,000 atoms are not, and go at
+once - but where a step of a workflow run again, an Undo or a Redo takes some
+structures and brings others, those that go leave as those that come grow in
+(those standing exactly where they stood neither go nor come). A structure still coming in leaves from how far it had come, and one
 put down in the same place meanwhile is not held up (the copy shares no id
 with it). Undo of a delete and
 Redo of a put-down, which bring a structure back, grow it in as a put-down
-does: the store marks each wholly new structure of a step that took nothing
-off the page, for an undo or a redo only (`returnedNow`, in the same place as
-`leftNow`; at most 400 atoms, a file opened is not one).
+does: the store marks each wholly new structure of the step (`returnedNow`,
+in the same place as `leftNow`). An edit that brings structures by itself -
+a step's results, a set opened, a page of a PDF's compounds - says so round
+its edit (`comingIntoView`), and is marked in the same place: the mark is
+there before the first frame with the structure on the page. The store keeps a
+mark, and a structure that has left, ten seconds by the page's own time
+(`MARK_KEPT_MS`): how far each has come is the drawing's to count, by its
+frames, and a mark let go sooner put a structure halfway in at its size at
+once where the frames were slow.
 
 Both ways are counted by the frames the canvas draws of them, from the first
 frame that draws the structure - not from when the store marked it
@@ -3568,7 +3907,16 @@ takes none of the 220 ms, so the first frame shows a structure coming in at
 a twentieth of its size and one going at the size it was last drawn at; each
 frame after is a step on, a sixtieth of a second at most, so a frame slow to
 come takes it no further than one on time would and none is skipped. Each
-step is worked out before its frame is drawn (`flushSync` in the canvas's
+step is worked out before its frame is drawn. Another put down, or taken off,
+meanwhile starts at its own first step in the frame that first draws it, and
+holds up none of those on their way. What moves on the page - the atoms going
+to where a Clean-up or an Undo put them, the words tied to them, R and S, an
+electron arrow let go - is counted by frames too, by one clock of the
+drawing's (`DrawnClock`, `useDrawnClock`): a move sets off as its first frame
+is drawn, however long the new drawing took to work out, each frame a step on
+(a fifteenth of a second at most, so that a drawing slow to lay out gets
+there in fewer), and the words are as far along as the structure they are
+tied to. A step is worked out before its frame (`flushSync` in the canvas's
 frame): left to React's own time, it may come after that frame, which then
 shows the step before again. Every layer of the structure - its lines, joins,
 wedges and the shade of its selection, sized as its atoms are drawn - is
@@ -3582,14 +3930,25 @@ the drawing, not a frame after its lines.
 In every frame of the way in and out, everything of a structure has one size
 and one strength: its bonds, wedges, hashes and the caps where they meet, its
 letters and the marks of its labels (a charge's sign and circle, a radical's
-dots), and the shade of its selection. Its strength is the square root of its
+dots), the circles in its rings and the colours under them, the shade of its
+selection and the light of what a conversation drew. What stands by it, its
+turn handle, its 3D button and its port, is as strong as it is, and as near
+its middle (`components/besideDrawing`); the number under one that a step
+numbered is as strong as it too, in its own place, and stays till its
+structure has left the page. The electron-pushing arrows, the arrows between
+atoms and the orbitals on it are as large and as strong as it, one between two
+structures as the less of the two, and leave the page with it, though the
+document lets go of them at once (`relationsLeft`, `relationLevels`). Where nothing else is on the page,
+the words of the empty one go by what it is short of whole
+(`utils/pageComing`), and by their own fade where it is there whole at once,
+one drawn by hand. Its strength is the square root of its
 size (`strengthAt`, given each part by `strengthOf`, the one rule): about a
 fifth at the first frame, so the grow is seen from it, a half at a quarter of
 its size, whole at its size; going out by the mirror of it, as it is told the
 size and nothing else. Nothing of it has a schedule of its own. The layout
-tells which structure each line, shape and filled circle is of (`parts`,
-lib/chem/layoutStructures; a drawing with an abbreviation's group laid out
-whole tells none, and is drawn whole). While any of the drawing is fainter
+tells which structure each line, shape, filled circle, ring's colour and ring's
+circle is of (`parts`, lib/chem/layoutStructures; structures an abbreviation's
+group joins are laid out as one). While any of the drawing is fainter
 than whole, its ink is painted once: the first of it to reach a pixel writes
 the stencil there and the rest is turned away (components/structureStrength,
 by a stencil value of its own, as the move preview blends once), so its bonds
@@ -3628,6 +3987,6 @@ Meno's first steps (`lib/guide`, `ui/guide/GuideCard.tsx`): steps of plain text 
 - **The steps:** double-click on empty space for Quick Add; Chain and SMILES there; press and hold to select a structure; a right-click menu and its row of icons; Save, with Settings beside it; plugins, added in Settings, *Plugins*, each set up only when added, after Meno asks.
 - **Where a step points** (`at`) is a part Meno names, never how the window is built: `page`, `quick-add` (once open), `structure` (the one selected, else the last drawn), `menu` (a right-click menu, once open), `save`, `settings`. None, or a part not there now, and the card sits low in the middle of the page. A step that points at a part, while neither it nor any page is seen (Settings the tab in front), waits out of sight until a workspace is in front again.
 - **What a step waits for** (`until`), Meno names too: `quick-add` opened, a structure `selected`, a `menu` opened. A moment after the chemist does it, the guide goes on by itself; Next does as well.
-- **An empty page says two short lines under a quiet mark** in the middle of what is seen: a small dot with one faint thin ring round it, in Meno's colour, and under them *Double-click to add* and, smaller, *or drop a file* - where the page in view holds nothing at all and nothing is in hand or being made on it (a chain or bond being drawn out, a text being written, an arrow or a shape being dragged out, a curved arrow begun, the pen's card open), eased out as the first thing is put on it or taken in hand and back where it is emptied or let go; not while anything is on its way to the page - the file a tab was opened with, a file opened into Meno (with Open, or from the system's file manager, Meno started with it or not), given to it, dropped or pasted, still being read: the page only waits for it, and Meno started by the system waits until it knows whether a file was opened with it (`ui/views/onItsWay`) - nor while a card says what could not be read, Quick Add or a menu is open, something is dragged over the window, or a talk is given (`components/EmptyPageLine`, `utils/emptyPage`). It comes in gently: only once the page has been empty, with nothing on its way, for a still while, and then it fades in (with less motion, at once after the same still while). Once it has come in it shows a double-click drawn as water - the dot dips twice, a double-click apart, and at each dip a ripple is born at it and spreads to the mark's edge, fading as it slows, so that for a moment the second is seen inside the first - and twice more a few seconds apart, then the mark rests still; where the system asks for less motion it only rests. Only the ripples' and the dot's size and strength move; the faint ring and the lines stay as they are (`EMPTY_PAGE_MARK`). Where the pointer rests inside the mark, it wakes: the dot and the ring brighten and one ripple spreads, and it stays bright and still until the pointer leaves - the page under it still hears every double-click, drag, wheel and right-click as anywhere else (with less motion, the brightening only; a touch has no hover). A screen reader is given the whole sentence. It is not on the page: never saved, exported, printed, selected or filmed, and still as the page is zoomed or moved. No other tip is shown.
+- **An empty page says two short lines under a quiet mark** in the middle of what is seen: a small dot with one faint thin ring round it, in Meno's colour, and under them *Double-click to add* and, smaller, *or drop a file* - where the page in view holds nothing at all and nothing is in hand or being made on it (a chain or bond being drawn out, a text being written, an arrow or a shape being dragged out, a curved arrow begun, the pen's card open), eased out as the first thing is put on it - where that is a structure in 2D, by as much at each frame as the structure has come in, so that neither is read over the other - or taken in hand and back where it is emptied or let go; not while anything is on its way to the page - the file a tab was opened with, a file opened into Meno (with Open, or from the system's file manager, Meno started with it or not), given to it, dropped or pasted, still being read: the page only waits for it, and Meno started by the system waits until it knows whether a file was opened with it (`ui/views/onItsWay`) - nor while a card says what could not be read, Quick Add or a menu is open, something is dragged over the window, or a talk is given (`components/EmptyPageLine`, `utils/emptyPage`). It comes in gently: only once the page has been empty, with nothing on its way, for a still while, and then it fades in (with less motion, at once after the same still while). Once it has come in it shows a double-click drawn as water - the dot dips twice, a double-click apart, and at each dip a ripple is born at it and spreads to the mark's edge, fading as it slows, so that for a moment the second is seen inside the first - and twice more a few seconds apart, then the mark rests still; where the system asks for less motion it only rests. Only the ripples' and the dot's size and strength move; the faint ring and the lines stay as they are (`EMPTY_PAGE_MARK`). Where the pointer rests inside the mark, it wakes: the dot and the ring brighten and one ripple spreads, and it stays bright and still until the pointer leaves - the page under it still hears every double-click, drag, wheel and right-click as anywhere else (with less motion, the brightening only; a touch has no hover). A screen reader is given the whole sentence. It is not on the page: never saved, exported, printed, selected or filmed, and still as the page is zoomed or moved. No other tip is shown.
 - **Only when asked:** from Settings, *General*, *First steps* (*Show*), with a workspace brought to the front - never of itself: not on Meno's first start (2026-10-24). They close when gone through or skipped - Skip, or Escape where nothing else takes it (the maintainer, 2026-10-13).
 - **Meno's question about keeping itself up to date** waits until they are closed (it comes after the user's first action: `lib/firstAction.ts`).

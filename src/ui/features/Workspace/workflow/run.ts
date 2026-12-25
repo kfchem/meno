@@ -5,6 +5,7 @@
  * the one it made before, in place of what that held. One edit: an undo
  * takes the run's results away.
  */
+import { byItself } from "../utils/superposition3d";
 import { addMolecules3d, appendModel, moveMolecules3d, removeMolecules3d, removePictures, withoutAtoms, type WorkspaceDocument } from "../document";
 import type { DrawnModel, DrawnRecord, Member, Model, Molecule3D, SeriesCore, StepRunKept, Turn3D, WorkflowSet, WorkflowStep } from "../store/types";
 import { boxOf } from "../chem/make3d";
@@ -582,7 +583,7 @@ export function resultsNow(doc: WorkspaceDocument, step: WorkflowStep): RunResul
     };
   }
   // (each exit's set: its collection, where it holds one, else its molecules on the page)
-  const held = (b: WorkflowSet | undefined) => (b ? (b.collection ?? setMolecules(doc, b).map(({ id: _id, at: _at, ...m }) => m)) : []);
+  const held = (b: WorkflowSet | undefined) => (b ? (b.collection ?? setMolecules(doc, b).map(({ id: _id, at: _at, superposed: _with, ...m }) => m)) : []);
   const restSet = second ? resultOf(doc, step.id, second.id) : undefined;
   return {
     molecules: held(set),
@@ -818,9 +819,29 @@ export function viewKeptOrFirst(
 function keptFrom(molecules: readonly Pick<Molecule3D, "atoms" | "frames">[], entries: readonly SetEntry[]): number[] {
   // (each entry taken once, in order: copies of one molecule, its atoms where the other's are, each turned as its own was - found in review)
   const taken = new Set<number>();
+  // (one whose atoms a step put in another order - Atom map, As conformers - has them where they were too: told by the middle of them,
+  //  the same whatever their order, and then atom by atom)
+  const middles = new Map<ArrayLike<number>, number[]>();
+  const middle = (at: ArrayLike<number>) => {
+    const known = middles.get(at);
+    if (known) return known;
+    const sum = [0, 0, 0];
+    for (let j = 0; j < at.length; j++) sum[j % 3] += (3 * at[j]) / at.length;
+    middles.set(at, sum);
+    return sum;
+  };
+  const reordered = (e: SetEntry, m: Pick<Molecule3D, "atoms">, xyz: ArrayLike<number>) => {
+    if (e.atoms.length !== m.atoms.length || middle(e.xyz).some((v, j) => Math.abs(v - middle(xyz)[j]) > KEPT_AT)) return false;
+    const left = new Set(e.atoms.keys());
+    return m.atoms.every((a, j) => {
+      const same = [...left].find((i) => e.atoms[i].el === a.el && [0, 1, 2].every((d) => Math.abs(e.xyz[3 * i + d] - xyz[3 * j + d]) <= KEPT_AT));
+      return same != null && left.delete(same);
+    });
+  };
   return molecules.map((m) => {
     const xyz = frameXyz(m, framesOf(m) - 1);
-    const k = entries.findIndex((e, i) => !taken.has(i) && e.atoms.length === m.atoms.length && e.atoms.every((a, j) => a.el === m.atoms[j].el) && e.xyz.every((v, j) => Math.abs(v - xyz[j]) <= KEPT_AT));
+    const asItIs = entries.findIndex((e, i) => !taken.has(i) && e.atoms.length === m.atoms.length && e.atoms.every((a, j) => a.el === m.atoms[j].el) && e.xyz.every((v, j) => Math.abs(v - xyz[j]) <= KEPT_AT));
+    const k = asItIs >= 0 ? asItIs : entries.findIndex((e, i) => !taken.has(i) && reordered(e, m, xyz));
     if (k >= 0) taken.add(k);
     return k;
   });
@@ -935,7 +956,7 @@ export function fillExit(
   if (made.length > LARGE_SET || (was && isHeld(doc, was))) {
     // (its frame as large as the largest of them - of the first `HELD_SIZED`, as many as can be measured as a run is made - and their chips need: it shows one at a time)
     const sized = made.slice(0, HELD_SIZED).map((m, i) => roomOf(m, w.extentOf({ ...m, at: { x: 0, y: 0 } }, turns?.[i])));
-    return filled(doc, step, { exit, holds, unread, collection: [...made], view: heldFrame(sized, chipRows(made), HELD_LEAST_W) }, [], () => ({ doc, members: [] }));
+    return filled(doc, step, { exit, holds, unread, collection: made.map(byItself), view: heldFrame(sized, chipRows(made), HELD_LEAST_W) }, [], () => ({ doc, members: [] }));
   }
   const rooms = made.map((m, i) => roomOf(m, w.extentOf({ ...m, at: { x: 0, y: 0 } }, turns?.[i])));
   return filled(doc, step, { exit, holds, unread }, rooms, (d, at) => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { apart, carried } from "./rigidFit";
-import { entry, molecule, moved, numbers, onHelix, ring, turn, walk, type V } from "./superpose.fixtures";
-import { APART, superposed, superposedPairs, type Superposed } from "./superpose";
+import { entry, molecule, moved, numbers, onHelix, renumbered, ring, turn, walk, type V } from "./superpose.fixtures";
+import { APART, heldNow, superposed, superposedPairs, type Superposed } from "./superpose";
 
 const laid = (a: Superposed, b: Superposed, on?: number[]) => {
   const by = superposed(a, b, on);
@@ -172,6 +172,41 @@ describe("molecules laid on each other", () => {
     expect(by.rmsd).toBeLessThan(1e-9);
   });
 
+  it("over the atoms chosen, what differs elsewhere is said too, and the pairs besides them are given", () => {
+    // (a double bond with four unlike groups, those of the one end exchanged: its other end and one group of it chosen)
+    const alkene = (...groups: string[]) =>
+      molecule(
+        [["C", [0, 0, 0]], ["C", [0, 0, 1.34]], ...groups.map((el, k): [string, V] => [el, [k % 2 ? -1.3 : 1.3, 0, k < 2 ? -0.75 : 2.09]])],
+        [[0, 1, 2], [0, 2, 1], [0, 3, 1], [1, 4, 1], [1, 5, 1]],
+      );
+    const [a, b] = [moved(alkene("Br", "C", "C", "Cl")), alkene("Br", "C", "Cl", "C")];
+    const by = laid(a, b, [0, 1, 2]);
+    expect(by.pairs).toEqual([[0, 0], [1, 1], [2, 2]]);
+    expect(by.rest).toEqual([[3, 3], [5, 4], [4, 5]]);
+    expect(by.doubles).toEqual([[0, 1]]);
+    expect(by.rmsd).toBeLessThan(1e-9);
+    expect(laid(a, b).rest).toEqual([]);
+    // (asked again of the pairs, as the two are now: the same, either way round; and nothing, once the one has been turned about)
+    const every = [...by.pairs, ...by.rest];
+    const nothing = { opposite: [], doubles: [], axes: [], metals: [], metalsUntold: [], handsUntold: [] };
+    expect(heldNow(a, b, every)).toEqual({ ...nothing, doubles: [[0, 1]] });
+    expect(heldNow(b, a, every.map(([i, j]) => [j, i]))).toEqual({ ...nothing, doubles: [[0, 1]] });
+    const turned = { ...b, atoms: b.atoms.map((v, k) => (k > 3 ? { ...v, x: -v.x } : v)) };
+    expect(heldNow(a, turned, every)).toEqual(nothing);
+  });
+
+  it("a centre asked again of its pairs: as the two are now, a hydrogen paired or not", () => {
+    const nothing = { opposite: [], doubles: [], axes: [], metals: [], metalsUntold: [], handsUntold: [] };
+    const every = [0, 1, 2, 3, 4].map((i): [number, number] => [i, i]);
+    expect(heldNow(chiral(1), chiral(-1), every)).toEqual({ ...nothing, opposite: [0] });
+    expect(heldNow(chiral(1), chiral(-1), every.filter(([i]) => i !== 1))).toEqual({ ...nothing, opposite: [0] });
+    expect(heldNow(moved(chiral(1)), chiral(1), every)).toEqual(nothing);
+    // (by the atoms of the one that stays, whichever it is)
+    const listed = renumbered(chiral(-1), [4, 3, 2, 1, 0]);
+    expect(heldNow(chiral(1), listed, every.map(([i]) => [i, 4 - i])).opposite).toEqual([4]);
+    expect(heldNow(listed, chiral(1), every.map(([i]) => [4 - i, i])).opposite).toEqual([0]);
+  });
+
   it("gives the move whose RMSD it says, and changes neither structure", () => {
     const [a, b] = [moved(chiral(1)), chiral(1)];
     const kept = structuredClone([a, b]);
@@ -223,6 +258,7 @@ describe("chains laid on each other", () => {
     expect(over(moved(a), b, by)).toBeCloseTo(by.rmsd, 9);
     // (what is kept is within the bound under the fit made of it, what is left out is not)
     const kept = new Set(by.pairs.map(([i]) => i));
+    expect(by.rest).toEqual(moved(a).atoms.flatMap((_, i) => (kept.has(i) ? [] : [[i, i]])));
     moved(a).atoms.forEach((p, i) => expect(apart(carried(by.move, p), b.atoms[i]) <= APART).toBe(kept.has(i)));
   });
 
@@ -408,6 +444,18 @@ describe("chains laid on each other", () => {
     }
     const two = laid(moved(peptide("GA")), peptide("GA"));
     expect([two.basis, two.pairs.length, two.rmsd < 1e-9]).toEqual(["same", 9, true]);
+    // (an alanine of the other hand - its CB on one side of N, CA and C, or on the other -: named, and named again of the pairs, among all that is bonded)
+    const handed = (s: Superposed, hand: 1 | -1): Superposed => {
+      const [ca, cb] = [s.atoms[1], known.biopolymer!.names.indexOf("CB")];
+      const at = { el: "C", x: ca.x + hand * 0.8, y: ca.y + hand * 0.62, z: ca.z - hand * 1.11 };
+      return { ...s, atoms: s.atoms.map((a, k) => (k === cb ? at : a)) };
+    };
+    for (const [one, other] of [[known, unsaid], [unsaid, known]]) {
+      const [a, b] = [handed(one, 1), handed(other, -1)];
+      const by = laid(a, b);
+      expect([by.basis, by.opposite]).toEqual(["same", [1]]);
+      expect(heldNow(a, b, by.pairs).opposite).toEqual([1]);
+    }
     // (what a small molecule has in common with a stretch of a chain is not what it is laid on)
     const small = molecule([["N", [0, 0, 0]], ["C", [1.4, 0, 0]], ["C", [2, 1.4, 0]], ["O", [3.2, 1.6, 0]], ["Cl", [1, 2.8, 0]]], [[0, 1, 1], [1, 2, 1], [2, 3, 2], [2, 4, 1]]);
     expect(superposed(small, known)).toEqual({ none: "too few in common" });

@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { COLORS } from "../../../theme/colors";
 import { cardState } from "../workflow/cardState";
 import { CARD_H, CARD_W, PORT_STEP, portDown } from "../workflow/look";
-import { CARD, cardFace, cardLines, clamped, type CardFaceOf } from "./cardFace";
+import { CARD, cardFace, cardLines, clamped, edgeColour, ofShares, shares, TONE, type CardFaceOf } from "./cardFace";
+import { stepToward } from "./faded";
 import type { Box } from "./shapes";
 import { textWidth } from "./texts";
 import { pagePx } from "./units";
@@ -114,5 +115,21 @@ describe("a step's card at any zoom", () => {
     for (const gone of ["big", "mark", "tint", "nameNamed", "nameMarked"]) expect([...d.texts, ...d.icons, ...d.shapes].some((x) => x.key.endsWith(`:${gone}`))).toBe(false);
     // (its name 13 page px: 13 screen px at a page scale of 1, 5.85 at 0.45, 2.6 at 0.2)
     for (const scale of [1, 0.45, 0.2]) expect(d.texts[0].sizePx * scale).toBeCloseTo(13 * scale, 12);
+  });
+});
+
+describe("a card's colours as they ease", () => {
+  it("has its edge go from the hairline to the accent through the colours between", () => {
+    expect([edgeColour(0), edgeColour(0.5), edgeColour(1)]).toEqual([COLORS.hairline, "#81a8b5", COLORS.base]);
+    expect((cardFace(card({ lineColour: edgeColour(0.5) })).shapes[0] as Box).line?.color).toBe("#81a8b5");
+  });
+
+  it("takes its state's colour from one tone to the next within the ease's time, not a step of one in 255 a time", () => {
+    const from = shares(TONE.base);
+    const to = shares(TONE.attention);
+    // (frames of 20 ms of a 200 ms ease)
+    let at = from;
+    for (let t = 0; t < 200; t += 20) at = at.map((v, i) => stepToward(v, to[i]!, 20, 200)) as typeof at;
+    expect(ofShares(...at)).toBe(TONE.attention);
   });
 });

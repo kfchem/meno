@@ -49,8 +49,8 @@ export type PairedStructure = {
   bondOrders?: string;
 };
 
-/** Atoms paired: each pair an atom of the first molecule and its partner in the second, by their places in the lists; what they were paired by; what the first holds the other way round, by the second's atoms (./pairedUnits); and whether every way there is was looked at. */
-export type Paired = { pairs: [number, number][]; basis: "same" | "skeleton" | "shared"; searched: boolean } & Differing;
+/** Atoms paired: each pair an atom of the first molecule and its partner in the second, by their places in the lists - those the fit is of, and the rest (`rest`), paired but not chosen; what they were paired by; what the first holds the other way round, by the second's atoms (./pairedUnits); and whether every way there is was looked at. */
+export type Paired = { pairs: [number, number][]; rest: [number, number][]; basis: "same" | "skeleton" | "shared"; searched: boolean } & Differing;
 
 /** The most ways of pairing two molecules of one constitution that are all tried: the number a molecule's own ways onto itself are held to elsewhere. */
 const MOST_WAYS = 1000;
@@ -918,7 +918,33 @@ export type PairedBy = { first?: readonly number[]; second?: readonly number[]; 
 export function boundAlike(first: PairedStructure, second: PairedStructure, by: PairedBy = {}): Paired | null {
   if (by.on || !comesFirst(first, second)) return pairedBy(first, second, by);
   const turned = pairedBy(second, first, { ...by, first: by.second, second: by.first }, 1);
-  return turned && { ...turned, pairs: turned.pairs.map(([j, i]): [number, number] => [i, j]).sort((x, y) => x[1] - y[1]) };
+  return turned && { ...turned, pairs: theOtherWay(turned.pairs) };
+}
+
+/** Pairs told of from the other side, in the order of the second's atoms. */
+const theOtherWay = (pairs: readonly (readonly [number, number])[]) => pairs.map(([j, i]): [number, number] => [i, j]).sort((x, y) => x[1] - y[1]);
+
+/**
+ * What the first of two molecules holds otherwise than the second, its atoms paired with the second's as `pairs` say (./pairedUnits), by the
+ * second's atoms: as they stand in the coordinates given, so that a molecule changed since it was paired is judged as it is now. `among`, the
+ * atoms of each that take part, as `PairedBy` has them.
+ */
+export function heldOtherwise(first: PairedStructure, second: PairedStructure, pairs: readonly (readonly [number, number])[], among: Pick<PairedBy, "first" | "second"> = {}): Differing {
+  const of = comesFirst(first, second) ? 1 : 0;
+  if (of) [first, second, pairs, among] = [second, first, theOtherWay(pairs), { first: among.second, second: among.first }];
+  [first, second] = [written(first), written(second)];
+  const orders = !ordersUnknown(first) && !ordersUnknown(second);
+  const hydrogens = pairs.some(([, j]) => isHydrogen(second.atoms[j].el));
+  const [p, t] = ([[second, among.second], [first, among.first]] as const).map(([s, atoms]) =>
+    graphOf(s, atoms ?? s.atoms.map((_, i) => i), hydrogens, { orders, whole: true, mark: s.atoms.map(() => 0) }),
+  );
+  const [inP, inT] = [p, t].map((g) => new Map(g.of.map((i, k) => [i, k])));
+  const map = new Int32Array(p.of.length).fill(-1);
+  for (const [i, j] of pairs) {
+    const [k, l] = [inP.get(j), inT.get(i)];
+    if (k !== undefined && l !== undefined) map[k] = l;
+  }
+  return differing(p, t, map)[of];
 }
 
 /** Whether, of two structures, `a` is the one gone through for a partner to each of its atoms: the one with fewer atoms, or bonds; else by their atoms, one after another. */
@@ -941,6 +967,7 @@ function pairedBy(first: PairedStructure, second: PairedStructure, by: PairedBy,
   const measuredOf = (g: Graph) => g.of.flatMap((i, k) => (!chosen || chosen.has(i) ? [k] : []));
   const said = (p: Graph, t: Graph, map: ArrayLike<number>, measured: readonly number[], basis: Paired["basis"], searched: boolean): Paired => ({
     pairs: measured.flatMap((k): [number, number][] => (map[k] >= 0 ? [[t.of[map[k]], p.of[k]]] : [])),
+    rest: chosen ? p.of.flatMap((i, k): [number, number][] => (map[k] >= 0 && !chosen.has(i) ? [[t.of[map[k]], i]] : [])) : [],
     basis,
     searched,
     ...differing(p, t, map)[of],

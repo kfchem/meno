@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { readStereo as core, type CageFitter, type Vec3 } from "./from2d";
+import { fitsRead, readStereo as core, unreadWhy as whyCore, unsureStereo as unsureCore, type CageFitter, type Vec3 } from "./from2d";
 import { readStereo, sameConfiguration, straightEnds, unreadWhy, unsureStereo, wedgesForFlat, type DrawnAtom, type DrawnBond } from "../../../layout/drawn";
 import { readSmiles } from "../../smiles";
 import { cipLabels } from "../../cip";
@@ -1156,9 +1156,9 @@ describe("the core's reader on its own: the cage's fit handed in, and the drawn 
   const drawing = (depth: number): { atoms: DrawnAtom[]; bonds: DrawnBond[] } => ({
     atoms: [
       { x: 0, y: 0, z: 0, hs: 1, centre: true },
-      { x: 1, y: 0, z: depth, hs: 2 },
-      { x: -0.5, y: 0.866, z: depth, hs: 2 },
-      { x: -0.5, y: -0.866, z: depth, hs: 2 },
+      { x: 1, y: 0, z: depth, hs: 3 },
+      { x: -0.5, y: 0.866, z: depth, el: "N", hs: 2 },
+      { x: -0.5, y: -0.866, z: depth, el: "O", hs: 1 },
     ],
     bonds: [1, 2, 3].map((n) => ({ a: 0, b: n, order: 1 })),
   });
@@ -1170,15 +1170,103 @@ describe("the core's reader on its own: the cage's fit handed in, and the drawn 
   ]);
   const fit: CageFitter = (atoms) => new Map(atoms.map((_, i) => [i, { solid, map: (v: Vec3) => v, miss: 0 }]));
 
-  it("reads a centre whose cage bonds are drawn all but flat from the cage's solid, as handed in; drawn clearly, from the drawing", () => {
-    const flat = drawing(0.04);
-    const [byDrawing, bySolid] = [core(flat.atoms, flat.bonds).tetra.get(0), core(flat.atoms, flat.bonds, fit).tetra.get(0)];
-    expect(byDrawing).toBeDefined();
-    expect(bySolid).toBeDefined();
-    expect(bySolid!.volume).toBe(-byDrawing!.volume);
-    // (drawn deep enough to say it, the drawing's own way: the solid is not asked)
+  it("reads a centre whose cage bonds are drawn all but flat only where the drawing and the cage's solid say the same, and says why not; drawn clearly, from the drawing", () => {
+    // (a bare CH of three groups, its solid handed in, no real cage: the numbers alone are tried here. Until 2026-12-24 the solid was taken against the places, and with
+    //  it another solid - the same cage with a methyl more elsewhere - turned the centre without a word)
+    const why = "its bonds in the cage are drawn all but in one plane";
+    for (const depth of [0.04, 0.09, -0.04, -0.09]) {
+      const flat = drawing(depth);
+      const by = (f?: CageFitter) => core(flat.atoms, flat.bonds, f).tetra.get(0);
+      // (the solid handed in has the centre in front of its three neighbours, as a drawing of negative depth has it)
+      expect(by(fit), `${depth}`).toEqual(depth < 0 ? by() : undefined);
+      expect(by(), `${depth}`).toBeDefined();
+      const { atoms: marked, said } = unsureCore(flat.atoms, flat.bonds, fit);
+      expect([marked, said.get(0)], `${depth}`).toEqual(depth < 0 ? [[], undefined] : [[0], `No R or S: ${why}.`]);
+      if (depth > 0) expect(whyCore(flat.atoms, flat.bonds, 0, fit)).toBe(why);
+    }
+    // (deep enough for each of the four to be moved by a twentieth of a bond with the drawing still saying it, the drawing's own way: the solid is not asked)
+    for (const depth of [0.11, 0.4]) {
+      const deep = drawing(depth);
+      expect(core(deep.atoms, deep.bonds, fit).tetra.get(0), `${depth}`).toEqual(core(deep.atoms, deep.bonds).tetra.get(0));
+      expect(unsureCore(deep.atoms, deep.bonds, fit).atoms, `${depth}`).toEqual([]);
+    }
+  });
+
+  it("reads norbornane's bridgehead drawn all but flat as it can only be, pointing away from the other, whatever solid is handed in; drawn clearly the other way, as drawn", () => {
+    // C1 and C4 the bridgeheads, C7 the bridge of one; the plane of C1's three neighbours cuts the line of the bridgeheads at x = -0.468
+    const at = (x: number, c4 = 1.1): { atoms: DrawnAtom[]; bonds: DrawnBond[] } => {
+      const places: Vec3[] = [[x, 0, 0], [-0.78, 1.1, -0.6], [0.78, 1.1, -0.6], [c4, 0, 0], [0.78, -1.1, -0.6], [-0.78, -1.1, -0.6], [0, 0, 0.9]];
+      return {
+        atoms: places.map(([px, py, pz], i): DrawnAtom => ({ x: px, y: py, z: pz, el: "C", hs: i === 0 || i === 3 ? 1 : 2, ...(i === 0 ? { centre: true } : {}) })),
+        bonds: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [0, 6], [6, 3]].map(([a, b]) => ({ a, b, order: 1 })),
+      };
+    };
+    const handed = (x: number): CageFitter => (atoms) => {
+      const own = new Map(at(x).atoms.map((a, i): [number, Vec3] => [i, [a.x, a.y, a.z!]]));
+      return new Map(atoms.map((_, i) => [i, { solid: own, map: (v: Vec3) => v, miss: 0 }]));
+    };
+    const read = (d: { atoms: DrawnAtom[]; bonds: DrawnBond[] }, solid: number) => core(d.atoms, d.bonds, handed(solid)).tetra.get(0)?.volume;
+    // (norbornane as its model has it: C1 well outside the plane)
+    const out = read(at(-1.1), -1.1);
+    expect(out).toBeDefined();
+    for (const x of [-0.5, -0.468, -0.44]) for (const solid of [-1.1, 0.3]) expect(read(at(x), solid), `${x}, ${solid}`).toBe(out);
+    for (const solid of [-1.1, 0.3]) expect(read(at(0), solid)).toBe(-out!);
+    // (the other bridgehead near that plane too: it says no side, so the solid must agree)
+    expect(read(at(-0.44, -0.4), -1.1)).toBeUndefined();
+    // (and in a bicycle of more atoms the other bridgehead is not asked: C2-C3 a bridge of four atoms, seven in all)
+    const more = at(-0.44);
+    const longer = {
+      atoms: [...more.atoms, { x: -0.5, y: 1.9, z: -0.6, el: "C", hs: 2 }, { x: 0.5, y: 1.9, z: -0.6, el: "C", hs: 2 }],
+      bonds: [...more.bonds.filter((_, k) => k !== 1), { a: 1, b: 7, order: 1 }, { a: 7, b: 8, order: 1 }, { a: 8, b: 2, order: 1 }],
+    };
+    const wide: CageFitter = (atoms) => {
+      const own = new Map([...at(-1.1).atoms, ...longer.atoms.slice(7)].map((a, i): [number, Vec3] => [i, [a.x, a.y, a.z!]]));
+      return new Map(atoms.map((_, i) => [i, { solid: own, map: (v: Vec3) => v, miss: 0 }]));
+    };
+    expect(core(longer.atoms, longer.bonds, wide).tetra.get(0)).toBeUndefined();
+  });
+
+  it("reads a group on a cage's CH2 by the solid the drawing shows, whatever solid is handed in; where the drawing shows none, not at all", () => {
+    // bicyclo[2.2.2]octane as its model has it, every angle tetrahedral, tilted towards the viewer; an OH on C2, out along one of its two free places
+    const out = Math.sqrt(8) / 3;
+    const [c, s, C, S] = [Math.cos(0.4), Math.sin(0.4), Math.cos(0.6), Math.sin(0.6)];
+    const seen = ([x, y, z]: Vec3, deep: number) => {
+      const [u, v] = [c * x - s * y, s * x + c * y];
+      return { x: u, y: C * z + S * v, z: deep * (S * z - C * v) };
+    };
+    const about = (k: number, z: number): Vec3 => [out * Math.cos((2 * Math.PI * k) / 3), out * Math.sin((2 * Math.PI * k) / 3), z];
+    const places: Vec3[] = [[0, 0, 0], ...[0, 1, 2].flatMap((k) => [about(k, 1 / 3), about(k, 4 / 3)]), [0, 0, 5 / 3]];
+    const cage: [number, number][] = [[0, 1], [1, 2], [2, 7], [0, 3], [3, 4], [4, 7], [0, 5], [5, 6], [6, 7]];
+    const drawn = (side: 1 | -1, deep: number): { atoms: DrawnAtom[]; bonds: DrawnBond[] } => {
+      const { x, y } = seen([places[1][0] + 0.47, side * 0.82, places[1][2] - 0.33], deep);
+      return {
+        atoms: [...places.map((p, i): DrawnAtom => ({ ...seen(p, deep), el: "C", hs: i === 1 || i === 0 || i === 7 ? 1 : 2, ...(i === 1 ? { centre: true } : {}) })), { x, y, el: "O", hs: 1 }],
+        bonds: [...cage, [1, 8]].map(([a, b]) => ({ a, b, order: 1 })),
+      };
+    };
+    // (handed in: the solid's mirror image, each of whose places is the other)
+    const mirrored = new Map<number, Vec3>(places.map((p, i) => [i, [-p[0], p[1], p[2]]]));
+    const other: CageFitter = () => new Map(places.map((_, i) => [i, { solid: mirrored, map: (v: Vec3) => { const q = seen(v, 1); return [q.x, q.y, q.z]; }, miss: 0 }]));
+    const [one, two] = ([1, -1] as const).map((side) => drawn(side, 1)).map((d) => core(d.atoms, d.bonds, other).tetra.get(1));
+    expect(one!.neighbours).toEqual(two!.neighbours);
+    expect(one!.volume).toBe(-two!.volume);
+    // (C1, C3 and the OH as the model has them, by their own volume: the view is a turn, no mirror)
+    const ways = [0, 2].map((i) => [0, 1, 2].map((k) => places[i][k] - places[1][k]) as Vec3);
+    const oh: Vec3 = [0.47, 0.82, -0.33];
+    const [p, q] = ways;
+    const model = p[0] * (q[1] * oh[2] - q[2] * oh[1]) + p[1] * (q[2] * oh[0] - q[0] * oh[2]) + p[2] * (q[0] * oh[1] - q[1] * oh[0]);
+    const order = one!.neighbours.filter((n) => n >= 0);
+    expect(order).toEqual([0, 2, 8]);
+    expect(one!.volume).toBe(Math.sign(model));
+    const flat = drawn(1, 0);
+    expect(core(flat.atoms, flat.bonds, other).tetra.has(1)).toBe(false);
+  });
+
+  it("takes the solid fitted with the drawing's own centres held where it is the nearer picture, and the first where it is not", () => {
     const deep = drawing(0.4);
-    expect(core(deep.atoms, deep.bonds, fit).tetra.get(0)).toEqual(core(deep.atoms, deep.bonds).tetra.get(0));
+    const fitter = (heldMiss: number): CageFitter => (atoms, _, held) => new Map(atoms.map((_a, i) => [i, { solid, map: (v: Vec3) => v, miss: held?.has(0) ? heldMiss : 1 }]));
+    expect(fitsRead(deep.atoms, deep.bonds, fitter(0.5)).get(0)!.whole.miss).toBe(0.5);
+    expect(fitsRead(deep.atoms, deep.bonds, fitter(2)).get(0)!.whole.miss).toBe(1);
   });
 
   it.each([0.04, -0.04])("asks the solid of each structure of a drawing on its own, in that structure's own numbers, and reads each as it is read alone (depth %f)", (depth) => {

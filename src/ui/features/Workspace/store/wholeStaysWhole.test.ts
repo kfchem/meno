@@ -308,15 +308,17 @@ describe("a letter typed with all of a structure picked but an H", () => {
   };
   const wedge = { stereo: "down", narrow: 1 } as Partial<Bond>;
 
-  it("that carries the wedge: it is a whole structure, and the letter is for no atom", () => {
+  it("that carries the wedge, as a deuterium or a charged H too: it is a whole structure, and the letter is for no atom", () => {
     expect(but({}, wedge)).toBeNull();
     expect(but({}, { stereo: "up", narrow: 1 })).toBeNull();
+    expect(but({ isotope: 2 }, wedge)).toBeNull();
+    expect(but({ charge: 1 }, wedge)).toBeNull();
   });
-  it("that carries none, or is a deuterium or charged, or with another atom left out: a part, and the letter is for the atoms picked", () => {
+  it("that carries none, or with another atom left out: a part, and the letter is for the atoms picked", () => {
     const picked = { id: 1, atoms: [1, 2, 3, 4] };
     expect(but({}, {})).toEqual(picked);
-    expect(but({ isotope: 2 }, wedge)).toEqual(picked);
-    expect(but({ charge: 1 }, wedge)).toEqual(picked);
+    expect(but({ isotope: 2 }, {})).toEqual(picked);
+    expect(but({ charge: 1 }, {})).toEqual(picked);
     expect(but({}, wedge, [4, 5])).toEqual({ id: 1, atoms: [1, 2, 3] });
   });
   it("H2, with both its H's picked, is whole; one of them picked is one atom", () => {

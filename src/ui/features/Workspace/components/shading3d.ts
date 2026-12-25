@@ -113,18 +113,24 @@ export function useShading3d(o: {
   useEffect(() => {
     const now = { for: lines } as typeof got.current;
     got.current = now;
+    const left = new AbortController();
     for (const look of ["primary", "secondary"] as const) {
       const radii = solid.radii[look];
       const known = occlusionKnown(places, radii, lines[look]);
       if (known) now[look] = known;
       else
-        void askOcclusion(places, radii, lines[look]).then((occ) => {
-          if (got.current !== now) return;
-          now[look] = occ;
-          invalidate();
-        });
+        void askOcclusion(places, radii, lines[look], left.signal).then(
+          (occ) => {
+            if (got.current !== now) return;
+            now[look] = occ;
+            invalidate();
+          },
+          // (gone, or not worked out: drawn without its shade)
+          () => undefined,
+        );
     }
     invalidate();
+    return () => left.abort();
   }, [places, solid, lines, invalidate]);
 
   // the shade as drawn, on its way to what it is to be

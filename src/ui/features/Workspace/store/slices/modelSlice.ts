@@ -15,6 +15,7 @@ import { projectionBond } from "../../projections/extend";
 import { CHAIR_CHANGED, withChair } from "../../projections/fromFlat";
 import { sameStereo } from "../../chem/engineLayout";
 import { HAWORTH_SCALE, haworthDrawing } from "../../projections/haworth";
+import { centresMovedShown } from "../../projections/shownByPlace";
 import { useAppSettings } from "../../../../../lib/settings/appSettings";
 import { bondKeyPatch, bondKindPatchOn, bondKindStepPatch, doubleClickPatch, patchChangesNothing, type BondKey, type BondKindName } from "../../utils/bondKinds";
 import { gestureStep } from "../../../../../lib/doc/document";
@@ -44,7 +45,9 @@ import { endsRenamed } from "../../utils/cycles";
 import { drawnDeleted, flowCut } from "../../utils/drawnDeleted";
 import { selectionScheme, wordsLeft } from "../../utils/selectionScheme";
 import { atomsMiddle, turnOf } from "../../utils/turnBy";
-import { relinked } from "../../utils/drawnLink";
+import { mapRelinked, relinked } from "../../utils/drawnLink";
+import { withoutMapsLeft } from "../../utils/mapsCopied";
+import { pairsHeld } from "../../chem/structureMaps";
 import { pictureBytes } from "../../../../../lib/picture/held";
 import { resultKey } from "../../../../../lib/calc/results";
 import type { SavedText, Workspace } from "../../utils/workspace";
@@ -54,6 +57,7 @@ import { membersFound, removeWire } from "../../workflow/model";
 import { markOfKey } from "../../utils/markPlaces";
 import { heldSettled } from "../../workflow/held";
 import { framesFitted } from "../../workflow/fitFrames";
+import { namesFound, namesRenumbered } from "../../workflow/atomsNamed";
 import { appendParts, carriedRenumbered, NO_PARTS, removeParts } from "../../workflow/parts";
 import { holdsOwn } from "../../workflow/entries";
 import { recordsShownAdded, recordsShownOf, shownModel } from "../../utils/stacks";
@@ -326,7 +330,8 @@ export const createModelSlice = (
     // (and each label side set by hand the move has left on a bond let go, in the same step: utils/labelSide `labelSidesKept`)
     const moved = new Set(atoms);
     if (!moved.size) return;
-    const settled = (m: Model) => labelSidesKept(crossingsApart(m, moved), editorLayoutOptions(styleOf(doc.getState().style)));
+    // (and a group drawn on a cage where its place says nothing, led to one that does, shown by it: projections/shownByPlace)
+    const settled = (m: Model) => centresMovedShown(labelSidesKept(crossingsApart(m, moved), editorLayoutOptions(styleOf(doc.getState().style))), moved);
     if (settled(get().model) === get().model) return;
     doc.edit(gestureLabel(gesture), (d) => ({ ...d, model: settled(d.model) }), gestureStep(`move-atoms:${gesture}`));
   },
@@ -344,15 +349,17 @@ export const createModelSlice = (
   },
 
   turnOver: (atoms: ReadonlySet<number>, axis: "vertical" | "horizontal") => {
-    // (as a selection of those atoms and nothing else is turned over: the page's selection itself never touched)
-    const turning = new Set(atoms);
+    // (as a selection of those atoms and nothing else is turned over, the H's that go with them too: the page's selection itself never
+    //  touched)
+    const turning = atomsTaken(get().model, { atoms: new Set(atoms), bonds: new Set() });
     if (!turning.size) return;
     turnOverIn(doc, { ...get(), ...NOTHING_ELSE_SELECTED, sel: { atoms: turning, bonds: bondsAmong(get().model, turning) } }, turning, axis);
   },
 
   turnDrawn: (atoms: ReadonlySet<number>, angle: number) => {
-    // (as the turn handle turns a selection of those atoms and nothing else, let go at `angle`: about their middle - one step)
-    const turning = new Set(atoms);
+    // (as the turn handle turns a selection of those atoms and nothing else, let go at `angle`: about their middle, the H's that go with
+    //  them turned too - one step)
+    const turning = atomsTaken(get().model, { atoms: new Set(atoms), bonds: new Set() });
     const about = atomsMiddle(get().model, turning);
     if (!about || !angle) return;
     const gesture = `turn-${++drawnMoves}`;
@@ -363,9 +370,9 @@ export const createModelSlice = (
   },
 
   moveDrawn: (atoms: ReadonlySet<number>, by: { x: number; y: number }) => {
-    // (as a drag moves a selection of those atoms and nothing else: the arrows, "+" signs and words among them with them - the words
-    //  over an arrow carried that are not among them themselves left where they stand - one step)
-    const moving = new Set(atoms);
+    // (as a drag moves a selection of those atoms and nothing else: the H's that go with them, and the arrows, "+" signs and words among
+    //  them - the words over an arrow carried that are not among them themselves left where they stand - one step)
+    const moving = atomsTaken(get().model, { atoms: new Set(atoms), bonds: new Set() });
     if (!moving.size || (!by.x && !by.y)) return;
     const st = { ...get(), ...NOTHING_ELSE_SELECTED, sel: { atoms: moving, bonds: bondsAmong(get().model, moving) } };
     const among = selectionScheme(st, moving);
@@ -758,8 +765,10 @@ export const createModelSlice = (
    * - an Office document's object opened again - brings its slides and its
    * writing by hand with it, numbered from the first.
    */
-  openModel: (next: Model & Pick<Drawn, "inks" | "slides" | "molecules3d">, scheme?: ImportedScheme) => {
-    const opened = ops.withImportedScheme(ops.replaceModel(doc.getState(), next), scheme);
+  openModel: (next: Model & Pick<Drawn, "inks" | "slides" | "molecules3d" | "structureMaps">, scheme?: ImportedScheme) => {
+    const drawn = ops.withImportedScheme(ops.replaceModel(doc.getState(), next), scheme);
+    // (and its atom maps between structures, on the drawing's own atoms as they were)
+    const opened = next.structureMaps?.length ? ops.addStructureMaps(drawn, next.structureMaps.map((m) => m.map)).doc : drawn;
     const withSlides = (next.slides ?? []).reduce((d, { id: _, ...s }) => ops.addSlide(d, s), opened);
     doc.reset(
       (next.inks ?? []).reduce((d, { id: _, ...k }) => ops.addInk(d, k), withSlides),
@@ -806,8 +815,9 @@ export const createModelSlice = (
     const opened = (d: WorkspaceDocument) => {
       // (its counter of ids going on past the one its file kept, where it kept one: an id given before it was saved is not given again)
       const next = ops.withImportedScheme(ops.replaceModel(d, drawn, ws.nextId), ops.schemeOf(drawn));
-      // (a workflow's parts by their own ids, each set's members as the file said them: utils/workspace)
-      const workflow = ws.workflow ? { ...ws.workflow, nextWorkflowId: nextIdAfter(ws.workflow) } : {};
+      // (a workflow's parts by their own ids, each set's members as the file said them: utils/workspace - and a step naming atoms only where
+      //  the file has them: workflow/atomsNamed)
+      const workflow = ws.workflow ? { ...namesFound(ws.workflow, drawn), nextWorkflowId: nextIdAfter(ws.workflow) } : {};
       // (sets of a file saved before sets kept their members: what lies inside each frame, read once - and each result set
       //  wired on held off the page, as every edit keeps them: workflow/held - here too where it opens with no edit, start)
       const found = membersFound(ops.setDocumentStyle3d(ops.setDocumentStyle(
@@ -1007,7 +1017,9 @@ export const createModelSlice = (
     haworthPuts.set(get().model, { ids, at: { x: middle.x + shift.x, y: middle.y + shift.y }, size });
   },
 
-  pasteModel: (given: Drawn, step?: string, gesture?: string) => {
+  pasteModel: (asked: Drawn, step?: string, gesture?: string) => {
+    // (of a part of the page put down as it was taken - a copy dragged - nothing of an atom map that did not go whole with it: utils/mapsCopied)
+    const given = withoutMapsLeft(asked);
     // (from a workspace in another style: converted by its bond over this one's, about its middle - a record that says none, as it is)
     const converted = given.bondPt ? restyledDrawn(given, given.bondPt / bondPtOf(get().docStyle), style3dOf(get())) : given;
     // (and its words as large in print: those given no size at the labels' size it was copied in)
@@ -1060,14 +1072,28 @@ export const createModelSlice = (
       // (what is pasted with the drawing tied to the pasted drawing: a molecule in 3D, a cycle - its gaps set by hand kept for what they
       //  were of - and words that belong to a structure; to one not pasted, free. A workflow's parts numbered on from its counter, wired as they were)
       const wordsOf = new Map(words.map((w, k) => [w.id, startCaption + k]));
+      const molecules3d = carried.map((m) => relinked(m, next, drawing.doc.model, atomOf));
+      // (a mapped arrow's map of the pasted reaction, not of the one copied: utils/drawnLink)
+      const solids = molecules3d.map((m, i) => ({ ...m, id: start3d + i }));
+      const mapHere = (map: ArrowAtomMap) => {
+        const here = mapRelinked(map, next, drawing.doc.model, atomOf);
+        return here && pairsHeld(here, solids, drawing.doc.model);
+      };
+      const mapped = arrows.map(({ atomMap, ...a }) => {
+        const map = atomMap && mapHere(atomMap);
+        return map ? { ...a, atomMap: map } : a;
+      });
+      const between = (next.structureMaps ?? []).flatMap((m) => mapHere(m.map) ?? []);
       const tied = {
         ...next,
-        molecules3d: carried.map((m) => relinked(m, next, drawing.doc.model, atomOf)),
+        molecules3d,
+        ...(arrows.length ? { arrows: mapped } : {}),
         ...(cycles.length ? { cycles: cycles.map((c) => endsRenamed(c, atomOf, (id) => wordsOf.get(id))) } : {}),
         ...(words.some((w) => w.of) ? { captions: words.map((w) => tieRenumbered(w, atomOf, (k) => (k < carried.length ? k : undefined))) } : {}),
       };
       // (the drawing put down already, its free orbitals with it: here, what else lies on the page)
-      const model = next.atoms.length || carried.length || words.length || shapes.length || arrows.length || pluses.length || cycles.length ? ops.withImportedScheme(drawing.doc, ops.schemeOf(tied)) : drawing.doc;
+      const put = next.atoms.length || carried.length || words.length || shapes.length || arrows.length || pluses.length || cycles.length ? ops.withImportedScheme(drawing.doc, ops.schemeOf(tied)) : drawing.doc;
+      const model = between.length ? ops.addStructureMaps(put, between).doc : put;
       const withPictures = pictures.reduce((doc2, { id: _, ...p }) => ops.addPicture(doc2, p), model);
       const withPdfs = pdfs.reduce((doc2, { id: _, reading: _r, ...p }) => ops.addPdf(doc2, p), withPictures);
       const withSlides = inks.reduce((doc2, { id: _, ...k }) => ops.addInk(doc2, k), slides.reduce((doc2, { id: _, ...s }) => ops.addSlide(doc2, s), withPdfs));
@@ -1075,7 +1101,7 @@ export const createModelSlice = (
       sheetIds = sheetsAdded;
       if (!flow.sets.length && !flow.steps.length) return drawn;
       // (the records a set's structures carried, by their atoms' ids as pasted)
-      const added = appendParts(drawn, carriedRenumbered(flow, atomOf));
+      const added = appendParts(drawn, namesRenumbered(carriedRenumbered(flow, atomOf), atomOf, d.model));
       pastedFlow = added;
       return added.doc;
     }, gesture != null ? gestureStep(`move-atoms:${gesture}`) : undefined);

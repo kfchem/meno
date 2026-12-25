@@ -15,13 +15,21 @@ import { NOMINAL_BOND_LENGTH } from "../../../../../lib/chem/acs";
 import { noteTurns } from "../turnJournal";
 import { noteFrames } from "../frameJournal";
 import { firstTurn } from "../../utils/firstTurn";
+import { inDocument } from "../../utils/shownAs";
 import { signatureOf } from "../../utils/drawnLink";
 import { resultKey } from "../../../../../lib/calc/results";
 import { gridPlaces, middleOf, shownOf, stackMembers } from "../../utils/stacks";
 import { fitResultSets } from "../../workflow/run";
 import { heldViewId, shownIn } from "../../workflow/heldView";
+import { CHIP } from "../../workflow/look";
+import { freePlace, pageBoxes } from "../../utils/freePlace";
+import { styleOf } from "../../../../../lib/chem/style";
 import { whileMoving } from "../../chem/crossings";
 import { joinable, joined, lowestFrame, notOneCompound } from "../../utils/asConformers";
+import { asSuperposed, besideFirst, laidWith, wholesOf } from "../../utils/superposition3d";
+import { notLaidWords } from "../../utils/superposedSaid";
+import { superposedOff } from "../../utils/superposeOff";
+import type { Superposition } from "../../../../../lib/chem/superpose";
 import { askerFor } from "../../workflow/configurationsAsker";
 import type { Asker } from "../../workflow/configurations";
 
@@ -420,16 +428,70 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       // (what was selected may have changed while it was asked: joined only as they still are)
       const ms = get().molecules3d.filter((m) => ids.includes(m.id));
       if (!joinable(ms)) return null;
+      const made = joined(ms);
+      if ("why" in made) return made.why;
       const before = doc.getState();
       const shownBefore = Object.fromEntries(ms.map((x) => [x.id, get().frames3d[x.id]]));
-      doc.edit("join as conformers", (d) => ops.joinMolecules3d(d, ids, joined));
+      doc.edit("join as conformers", (d) => ops.joinMolecules3d(d, ids, () => made.set));
       const m = get().molecules3d.find((x) => x.id === ms[0].id);
       get().selectMolecules3d([ms[0].id]);
       const lowest = m ? lowestFrame(m) : null;
       get().setFrame3d(ms[0].id, lowest ?? 0);
       // (undone, each molecule shows again the frame it showed; redone, the joined one its lowest - ../frameJournal)
       noteFrames(doc, before, doc.getState(), shownBefore, { [ms[0].id]: get().frames3d[ms[0].id] });
-      return null;
+      return made.said;
+    },
+    superpose3d: async (stays: number, ids: readonly number[]) => {
+      const asked = get();
+      const one = asked.molecules3d.find((m) => m.id === stays);
+      const others = asked.molecules3d.filter((m) => m.id !== stays && ids.includes(m.id));
+      if (!one || !others.length) return null;
+      const all = [one, ...others];
+      const as = (m: Molecule3D) => asSuperposed(m, asked.frames3d[m.id]);
+      const answers = await superposedOff({ moves: others.map(as), stays: as(one) });
+      // (what was asked of may have changed while it was worked out - an atom deleted, another frame shown: then nothing is done)
+      const now = get();
+      const still = (m: Molecule3D) => {
+        const x = now.molecules3d.find((y) => y.id === m.id);
+        return x?.atoms === m.atoms && x.bonds === m.bonds && x.frames === m.frames && now.frames3d[m.id] === asked.frames3d[m.id];
+      };
+      if (!all.every(still)) return null;
+      const laid = new Map(answers.flatMap((a, i): [number, Superposition][] => ("none" in a ? [] : [[others[i].id, a]])));
+      const left = answers.flatMap((a, i) => ("none" in a ? [{ title: others[i].title, none: a.none }] : []));
+      if (laid.size) {
+        const before = doc.getState();
+        const turnsOf = (st: EditorState) => Object.fromEntries(wholesOf(st.molecules3d, all.map((m) => m.id)).map((id) => [id, st.turns3d[id]]));
+        const turnsBefore = turnsOf(now);
+        doc.edit("superpose", (d) => ops.superposeMolecules3d(d, stays, laid, now.frames3d, now.turns3d[stays]));
+        // (undone, each is turned again as it was: ../turnJournal)
+        noteTurns(doc, `superposed-${++kept}`, before, doc.getState(), turnsBefore, turnsOf(get()));
+      }
+      return notLaidWords(left, others.length);
+    },
+    separate3d: (id: number) => {
+      const st = get();
+      const laid = laidWith(st.molecules3d, st.molecules3d.find((m) => m.id === id));
+      if (laid.length < 2) return;
+      const style = style3dOf(st);
+      const reaches = laid.map((m) => reachOf(m, solidOf(m, style), lookOf(m)));
+      // (clear of all else on the page, and of each other: in the free place nearest, as a file opened goes)
+      const ids = new Set(laid.map((m) => m.id));
+      const taken = pageBoxes({ ...st, molecules3d: st.molecules3d.filter((m) => !ids.has(m.id)) }, styleOf(st.docStyle));
+      const round = (i: number, at: { x: number; y: number }) => ({ x0: at.x - reaches[i], y0: at.y - reaches[i] - CHIP, x1: at.x + reaches[i], y1: at.y + reaches[i] });
+      taken.push(round(0, laid[0].at));
+      const places = besideFirst(laid, reaches, NOMINAL_BOND_LENGTH, (i, wanted) => {
+        const at = freePlace(taken, round(i, { x: 0, y: 0 }), wanted, NOMINAL_BOND_LENGTH, NOMINAL_BOND_LENGTH / 2);
+        taken.push(round(i, at));
+        return at;
+      });
+      const before = doc.getState();
+      const turns = Object.fromEntries(laid.map((m) => [m.id, st.turns3d[m.id]]));
+      doc.edit("separate", (d) => ops.separateSuperposed(d, laid[0].superposed!.id, places));
+      noteTurns(doc, `separated-${++kept}`, before, doc.getState(), turns, turns);
+    },
+    tellApart3d: (id: number, pale: boolean) => {
+      const m = get().molecules3d.find((x) => x.id === id);
+      if (m?.superposed && !!m.superposed.pale !== pale) doc.edit(pale ? "tell apart by paleness" : "tell apart by colour", (d) => ops.tellSuperposedApart(d, m.superposed!.id, pale));
     },
     switchTalkLook3d: (id: number) =>
       set((prev) => {
@@ -644,9 +706,9 @@ export function heldOf(prev: EditorState, molecules: Molecule3D[]): Partial<Edit
   let overlay3d = keep(prev.overlay3d);
   let overlayByShare3d = keep(prev.overlayByShare3d);
   const had = new Set(prev.molecules3d.map((m) => m.id));
-  for (const m of prev.molecules3d) if (!by.has(m.id)) seenAsLetGo.set(m, { turn: prev.turns3d[m.id], frame: prev.frames3d[m.id], overlay: prev.overlay3d[m.id], byShare: prev.overlayByShare3d[m.id] });
+  for (const m of prev.molecules3d) if (!by.has(m.id)) seenAsLetGo.set(inDocument(m), { turn: prev.turns3d[m.id], frame: prev.frames3d[m.id], overlay: prev.overlay3d[m.id], byShare: prev.overlayByShare3d[m.id] });
   for (const m of molecules) {
-    const seen = had.has(m.id) ? undefined : seenAsLetGo.get(m);
+    const seen = had.has(m.id) ? undefined : seenAsLetGo.get(inDocument(m));
     if (seen?.turn) turns3d = { ...turns3d, [m.id]: seen.turn };
     if (seen?.frame != null) frames3d = { ...frames3d, [m.id]: seen.frame };
     if (seen?.overlay) overlay3d = { ...overlay3d, [m.id]: true };

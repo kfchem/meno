@@ -148,6 +148,25 @@ describe("a drawn reaction, copied as SMILES (reactionForSmiles)", () => {
     expect(reactionForSmiles(opened(sample).drawn)).toEqual({ smiles: "CC(=O)O.OCC>>CC(=O)OCC.O" });
   });
 
+  it("names the atoms at which a molecule states stereo the text does not write", () => {
+    // (4-methylhexa-2,3-diene, an end of it wedged - a hand of its axis, which Meno's SMILES does not write - before an arrow and ethane: said at the axis's three carbons)
+    const atom = (id: number, x: number, y: number) => ({ id, el: "C", x, y, r: 0.9 });
+    const drawn = {
+      atoms: [atom(1, 0, 0), atom(2, 1.3, 0.75), atom(3, 2.6, 0.75), atom(4, 3.9, 0.75), atom(5, 5.2, 0), atom(6, 5.2, 1.5), atom(7, 6.5, 2.25), atom(8, 14, 0), atom(9, 15.3, 0.75)],
+      bonds: [
+        { id: 10, a: 1, b: 2, order: 1 as const },
+        { id: 11, a: 2, b: 3, order: 2 as const },
+        { id: 12, a: 3, b: 4, order: 2 as const },
+        { id: 13, a: 4, b: 5, order: 1 as const, stereo: "up" as const, narrow: 4 },
+        { id: 14, a: 4, b: 6, order: 1 as const },
+        { id: 15, a: 6, b: 7, order: 1 as const },
+        { id: 16, a: 8, b: 9, order: 1 as const },
+      ],
+      arrows: [{ id: 1, x: 10, y: 0.75, angle: 0, length: 4 }],
+    } as never;
+    expect(reactionForSmiles(drawn)).toEqual({ smiles: "CC=C=C(C)CC>>CC", left: [2, 3, 4] });
+  });
+
   it("holds H2 as a reactant of its own: its two hydrogens a molecule, not hydrogens of another", () => {
     // (ethane drawn as two carbons and H2 to ethane: H2's two H written as atoms, [H][H], one molecule after a dot)
     const hydrogenation = writeRxnfile({ reactants: [chain(["C", "C"]), chain(["H", "H"])], products: [chain(["C", "C"])], reagents: [] });

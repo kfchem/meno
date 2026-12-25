@@ -1,6 +1,6 @@
 {
   "languages": ["en", "ja"],
-  "pages": ["installing", "drawing", "projections", "stereochemistry", "3d", "pictures", "workflows", "steps", "calculations", "conversations", "pdfs", "slides", "files", "plugins", "settings", "agents"],
+  "pages": ["installing", "drawing", "projections", "stereochemistry", "3d", "pictures", "workflows", "steps", "calculations", "conversations", "pdfs", "slides", "files", "figures-from-files", "plugins", "settings", "agents"],
   "words": {
     "en": {
       "language": "English",

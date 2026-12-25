@@ -66,7 +66,7 @@ export function selectionIsBond(st: Parameters<typeof selectedOf>[0], id: number
  * picture, a shape, words, a molecule in 3D. (Until 2026-10-13 only other atoms counted: an atom
  * selected with a picture was dragged off alone.)
  */
-export function dragsSelection(st: Parameters<typeof selectedOf>[0] & { model: Pick<EditorState["model"], "bonds"> }, id: number): boolean {
+export function dragsSelection(st: Parameters<typeof selectedOf>[0] & { model: Pick<EditorState["model"], "atoms" | "bonds"> }, id: number): boolean {
   // (an end of a bond selected is taken by its move, though not selected itself: utils/selection `atomsTaken`)
   const taken = atomsTaken(st.model, st.sel);
   if (!taken.has(id)) return false;

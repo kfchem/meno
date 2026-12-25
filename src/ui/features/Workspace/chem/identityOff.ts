@@ -1,19 +1,26 @@
 /**
  * Structures' identities (lib/chem/identity `identity`) worked out off the thread the drawing runs on
- * (identityWorker.ts), the worker started the first time it is asked for and kept; where there are no workers - tests - in
+ * (identityWorker.ts), by the one rule every such worker goes by (lib/work/keptWorker); where there are no workers - tests - in
  * place. Each answer is kept by what was asked - the structure's content, not where it lies - so the same structure drawn
  * again, moved or put in a set, is answered at once.
  *
  * Read on the drawing thread (`identityKnown`), a structure not yet answered is worked out in place only where it is small
  * (`IN_PLACE_MOST` atoms, a grouped structure weighed by its writings: `inPlaceWeight`); else it is asked of the worker and said pending (undefined), and whoever shows it is told when
  * the answer lands (`useIdentitiesAnswered`). A caller that may wait asks first (`identitiesAsked`) and then reads.
+ *
+ * What only somebody showing it waits for is worked out while it is shown: every `SHOWN_MS` those that show one are told to read
+ * again, and one nobody reads then is dropped. One not worked out in its time (`ANSWER_MOST_MS`), or that the worker failed on, is
+ * kept as that (`late`): the same as no other structure, never worked out on the drawing thread, and asked of the worker again only
+ * once it is read a while after (lib/work/keptWorker `AGAIN_MS`).
  */
 import { create } from "zustand";
 import { constitutionKey, identity, notStated, type IdentityInput } from "../../../../lib/chem/identity";
-import { NOT_YET } from "../../../../lib/table";
+import { keptWorker, LetGo } from "../../../../lib/work/keptWorker";
+import { NO_ANSWER_CAME, NOT_YET } from "../../../../lib/table";
 import { cageLabelled } from "./cageLabelled";
 
-export type Found = { text: string; complete: boolean };
+/** An identity found; `late`: not worked out, its `text` the same as no other's. */
+export type Found = { text: string; complete: boolean; late?: true };
 /**
  * What is asked of a structure: its identity, or its constitution's key (lib/chem/identity `constitutionKey`) as the text, or
  * which of its cage atoms the CIP labels (chem/cageLabelled).
@@ -34,21 +41,27 @@ export const IN_PLACE_MOST = 16;
 export const inPlaceWeight = (input: IdentityInput): number => input.atoms.length * 2 ** Math.min(input.groups?.length ?? 0, 8);
 
 /**
- * How long the worker may say nothing, while anything waits on it, before it is taken for stopped: every structure waiting is
- * then worked out in place, and the worker let go. Counted from its last answer - or from the ask, where nothing was waiting
- * - not from each structure's own ask: it answers one at a time, so structures asked together wait behind each other, and
- * none is taken from a worker still answering. Well past what the largest structures asked of it take (Pd(PPh3)4, a few
- * seconds), so that it is only a worker that has stopped.
+ * The longest one structure's identity may take the worker, in ms, from its own turn: well past what the largest structures asked
+ * of it take (Pd(PPh3)4, a few seconds). Past it, it is kept as not worked out (`late`).
  */
 export const ANSWER_MOST_MS = 60_000;
 
-/** How many answers are kept; past them, all are let go and asked again as needed. */
-const KEPT = 4096;
+/** How long what is asked only to be shown (`identityKnown`) is worked out before those that show it are told to read it again. */
+export const SHOWN_MS = 3000;
+/** How long they then have to: what nobody read is dropped. */
+const READ_AGAIN_MS = 1000;
 
+/** How much is kept, in characters of what was asked and answered; past it, what was read longest ago is let go, and asked again as needed. */
+const KEPT_MOST = 32e6;
+
+/** The answers kept, by what was asked (`keyOf`), the one read longest ago first. */
 const known = new Map<string, Found>();
-const asking = new Map<string, Promise<Found>>();
+let held = 0;
+/** What is asked only to be shown, by its key: when it was last read, and how to leave it. */
+const shown = new Map<string, { read: number; leave: AbortController }>();
+let telling: ReturnType<typeof setTimeout> | null = null;
 
-/** How many answers have landed since the app started: what shows an answer reads it, and renders again when it moves. */
+/** How many answers have landed since the app started, or been asked for again: what shows an answer reads it, and renders again when it moves. */
 export const useIdentitiesAnswered = create<{ answered: number }>(() => ({ answered: 0 }));
 
 const keyOf = (input: IdentityInput, kind: Asked) => `${kind}|${JSON.stringify(input)}`;
@@ -63,102 +76,93 @@ const hereNow = (input: IdentityInput, kind: Asked): Found =>
 const fresh = (input: IdentityInput, kind: Asked): boolean => kind !== "cage labels" && notStated(input);
 
 function keep(key: string, found: Found): Found {
-  if (known.size >= KEPT) known.clear();
+  known.set(key, found);
+  held += key.length + found.text.length;
+  for (const [k, f] of known) {
+    if (held <= KEPT_MOST || k === key) break;
+    known.delete(k);
+    held -= k.length + f.text.length;
+  }
+  return found;
+}
+
+/** What is kept under `key`, now the last to be let go: nothing, where it was not worked out and it is time to try it again. */
+function had(key: string): Found | undefined {
+  const found = known.get(key);
+  if (!found) return undefined;
+  known.delete(key);
+  if (found.late && !worker.givenUp(key)) {
+    held -= key.length + found.text.length;
+    return undefined;
+  }
   known.set(key, found);
   return found;
 }
 
-type Answer = { id: number; ok: true; found: Found } | { id: number; ok: false; error: string };
-let worker: Worker | null = null;
-let asked = 0;
-const waiting = new Map<number, { done: (f: Found) => void; fail: (e: Error) => void }>();
-/** The bound on the worker's silence while anything waits (`ANSWER_MOST_MS`); none while nothing does. */
-let silence: ReturnType<typeof setTimeout> | null = null;
+/** How many are handed to the worker at once: most take far under a frame. */
+const AHEAD = 16;
+const worker = keptWorker<{ input: IdentityInput; kind?: Asked }, { found: Found }>(() => new Worker(new URL("./identityWorker.ts", import.meta.url), { type: "module" }), {
+  most: ANSWER_MOST_MS,
+  ahead: AHEAD,
+});
 
-/** The worker's silence counted again from now, where anything waits on it; else not counted. */
-function heard(): void {
-  if (silence) clearTimeout(silence);
-  silence = waiting.size ? setTimeout(() => letGo(new Error(`no answer in ${ANSWER_MOST_MS / 1000} s`)), ANSWER_MOST_MS) : null;
-}
+let notWorkedOut = 0;
+const session = Math.random().toString(36).slice(2, 10);
+/** What stands for a structure whose identity was not worked out: a text no other has, another such one included. */
+const late = (): Found => ({ text: `?not-worked-out:${session}:${++notWorkedOut}`, complete: false, late: true });
 
-/** The worker let go: everything waiting on it failed with `why` - so worked out in place - and a new one made at the next ask. */
-function letGo(why: Error): void {
-  if (silence) clearTimeout(silence);
-  silence = null;
-  const failed = [...waiting.values()];
-  waiting.clear();
-  worker?.terminate();
-  worker = null;
-  for (const w8 of failed) w8.fail(why);
-}
+const landed = () => useIdentitiesAnswered.setState((s) => ({ answered: s.answered + 1 }));
 
-function started(): Worker {
-  if (worker) return worker;
-  const w = new Worker(new URL("./identityWorker.ts", import.meta.url), { type: "module" });
-  w.onmessage = (e: MessageEvent<Answer>) => {
-    if (w !== worker) return;
-    const a = e.data;
-    const w8 = waiting.get(a.id);
-    if (!w8) return;
-    waiting.delete(a.id);
-    heard();
-    if (a.ok) w8.done(a.found);
-    else w8.fail(new Error(a.error));
-  };
-  // (a worker that fails to run fails everything it was asked; another is made next time)
-  w.onerror = (e) => {
-    if (w === worker) letGo(new Error(e.message || "the identity worker stopped"));
-  };
-  worker = w;
-  return w;
-}
-
-/** `input`'s identity (or what else `kind` asks), from what is kept, or worked out in the worker - in place where there are no workers. */
-export function identityAsked(input: IdentityInput, kind: Asked = "identity"): Promise<Found> {
+/**
+ * `input`'s identity (or what else `kind` asks), from what is kept, or worked out in the worker - in place where there are no workers.
+ * Refused only where who asks leaves (`signal`): one that could not be worked out is an answer too (`late`).
+ */
+export function identityAsked(input: IdentityInput, kind: Asked = "identity", signal?: AbortSignal): Promise<Found> {
   if (fresh(input, kind)) return Promise.resolve(hereNow(input, kind));
   const key = keyOf(input, kind);
-  const had = known.get(key);
-  if (had) return Promise.resolve(had);
-  const going = asking.get(key);
-  if (going) return going;
-  // (where the worker cannot answer - not made, stopped, or failing on it - worked out here instead, after the task at hand:
-  //  late, never left pending with no end, nor a record of another structure kept as this one's)
-  const here = (why: unknown) => {
-    // (kept for whoever looks: why the drawing thread worked one out)
-    console.warn("an identity worked out in place: the identity worker did not answer -", why instanceof Error ? why.message : String(why));
-    return new Promise<Found>((done) => setTimeout(() => done(hereNow(input, kind)), 0));
-  };
+  const kept = had(key);
+  if (kept) return Promise.resolve(kept);
   const answer =
     typeof Worker === "undefined"
       ? Promise.resolve().then(() => hereNow(input, kind))
-      : new Promise<Found>((done, fail) => {
-          const id = ++asked;
-          try {
-            const w = started();
-            waiting.set(id, { done, fail });
-            // (the silence counted from this ask only where nothing else was waiting: else from the last answer)
-            if (!silence) heard();
-            w.postMessage({ id, input, ...(kind === "identity" ? {} : { kind }) });
-          } catch (e) {
-            waiting.delete(id);
-            if (!waiting.size) heard();
-            fail(e instanceof Error ? e : new Error(String(e)));
-          }
-        }).catch(here);
-  const settled = answer
-    .then((found) => {
-      keep(key, found);
-      useIdentitiesAnswered.setState((s) => ({ answered: s.answered + 1 }));
-      return found;
-    })
-    .finally(() => asking.delete(key));
-  asking.set(key, settled);
-  return settled;
+      : worker.ask({ input, ...(kind === "identity" ? {} : { kind }) }, { key, signal }).then(
+          (a) => a.found,
+          (why: unknown) => {
+            if (why instanceof LetGo) throw why;
+            // (a small one takes no time here; a larger one is never worked out on the drawing thread)
+            return inPlaceWeight(input) <= IN_PLACE_MOST ? hereNow(input, kind) : late();
+          },
+        );
+  return answer.then((found) => {
+    // (asked by several, it lands once)
+    const first = known.get(key);
+    if (first) return first;
+    keep(key, found);
+    landed();
+    return found;
+  });
+}
+
+/** Those that show what is still being worked out told to read it again; what none of them read within a moment dropped. */
+function tellThem(): void {
+  telling = setTimeout(() => {
+    const told = Date.now();
+    landed();
+    telling = setTimeout(() => {
+      telling = null;
+      for (const [key, one] of [...shown]) {
+        if (one.read >= told) continue;
+        shown.delete(key);
+        one.leave.abort();
+      }
+      if (shown.size) tellThem();
+    }, READ_AGAIN_MS);
+  }, SHOWN_MS);
 }
 
 /** Each of `inputs` answered (`identityAsked`): for a caller that may wait before it reads them (`identityKnown`). */
-export function identitiesAsked(inputs: readonly IdentityInput[]): Promise<Found[]> {
-  return Promise.all(inputs.map((input) => identityAsked(input)));
+export function identitiesAsked(inputs: readonly IdentityInput[], signal?: AbortSignal): Promise<Found[]> {
+  return Promise.all(inputs.map((input) => identityAsked(input, "identity", signal)));
 }
 
 /**
@@ -169,11 +173,25 @@ export function identitiesAsked(inputs: readonly IdentityInput[]): Promise<Found
 export function identityKnown(input: IdentityInput, kind: Asked = "identity", most = IN_PLACE_MOST): Found | undefined {
   if (fresh(input, kind)) return hereNow(input, kind);
   const key = keyOf(input, kind);
-  const had = known.get(key);
-  if (had) return had;
+  const kept = had(key);
+  if (kept) return kept;
   // (with no workers - tests - there is no drawing thread to keep free: worked out here, as before)
   if (inPlaceWeight(input) <= most || typeof Worker === "undefined") return keep(key, hereNow(input, kind));
-  void identityAsked(input, kind).catch(() => {});
+  const asked = shown.get(key);
+  if (asked) {
+    asked.read = Date.now();
+    return undefined;
+  }
+  const one = { read: Date.now(), leave: new AbortController() };
+  shown.set(key, one);
+  const done = () => {
+    if (shown.get(key) === one) shown.delete(key);
+    if (shown.size || !telling) return;
+    clearTimeout(telling);
+    telling = null;
+  };
+  identityAsked(input, kind, one.leave.signal).then(done, done);
+  if (!telling) tellThem();
   return undefined;
 }
 
@@ -182,20 +200,20 @@ export function identityKnown(input: IdentityInput, kind: Asked = "identity", mo
  * is.
  */
 export function forgetIdentities(): void {
-  if (silence) clearTimeout(silence);
-  silence = null;
-  waiting.clear();
-  worker?.terminate();
-  worker = null;
-  asking.clear();
+  if (telling) clearTimeout(telling);
+  telling = null;
+  shown.clear();
+  worker.letGo();
   known.clear();
+  held = 0;
 }
 
 /**
  * A table's constitution cell (lib/table `moleculesAsTable`) as the drawing thread may write it: the structure's
  * `constitutionKey` where it is known, or small enough to work out here; else the words that say it is still being worked
- * out, the worker asked.
+ * out, the worker asked - or that it was not worked out in time.
  */
 export function constitutionKnown(input: IdentityInput): string {
-  return identityKnown(input, "constitution")?.text ?? NOT_YET;
+  const found = identityKnown(input, "constitution");
+  return !found ? NOT_YET : found.late ? NO_ANSWER_CAME : found.text;
 }

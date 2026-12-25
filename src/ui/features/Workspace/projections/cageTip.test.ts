@@ -8,6 +8,7 @@ import { freeCorners } from "../../../../lib/chem/perception/stereo/senses";
 import { fitsRead, groupDepths as groupDepthsBy, readStereo } from "../../../../lib/chem/perception/stereo/from2d";
 import { drawingOf } from "../../../../lib/layout/drawingOf";
 import { groupDepths, readStereo as readStereoOfLayout } from "../../../../lib/layout/drawn";
+import { AGAIN_MS } from "../../../../lib/work/keptWorker";
 import { measured } from "../../../../testing/timeouts";
 import type { Model } from "../store/types";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
@@ -132,6 +133,24 @@ describe("the tip of a bond led out of a cage's atom", () => {
 });
 
 describe("the solid the tip speaks from is the one the drawing is read by", () => {
+  it("a ring closed by hand over the cage leaves both as they were: the depth of every group, by the core's fit and by the layout's", () => {
+    const drawn = drawnFromSmiles(COCAINE);
+    const inCage = cageFits(drawingOf(drawn).atoms, drawingOf(drawn).bonds);
+    const m: Model = { ...drawn, atoms: drawn.atoms.map(({ z, ...a }, i) => (inCage.has(i) ? { ...a, z } : a)) };
+    // (an O on the two CH2 of the bridge of two)
+    const [p, q] = [withAt(m, 4), withAt(m, 5)];
+    const closed: Model = {
+      atoms: [...m.atoms, { id: 900, el: "O", r: 0.9, x: (p.x + q.x) / 2 + (p.y - q.y), y: (p.y + q.y) / 2 + (q.x - p.x) }],
+      bonds: [...m.bonds, { id: 901, a: p.id, b: 900, order: 1 }, { id: 902, a: 900, b: q.id, order: 1 }],
+    };
+    const d = drawingOf(closed);
+    const was = drawingOf(m);
+    const theirs = groupDepths(was.atoms, was.bonds);
+    expect(theirs.size).toBeGreaterThan(10);
+    expect([...groupDepths(d.atoms, d.bonds)]).toEqual([...theirs]);
+    expect([...groupDepthsBy(d.atoms, d.bonds, cageFits)]).toEqual([...theirs]);
+  }, measured(400));
+
   it("the core's fit gives every group of a cage the depth the layout's reader gives it, to the last digit", () => {
     const names = ["Cocaine", "Morphine", "Tetrodotoxin", "Quinine", "Artemisinin", "Camphor"];
     // (scopolamine: two halves alike but for the centres held, which tell their atoms apart)
@@ -157,7 +176,7 @@ describe("the solid the tip speaks from is the one the drawing is read by", () =
       const [fits, free] = [fitsRead(d.atoms, d.bonds, cageFits), freeOfCage(d.atoms, d.bonds)];
       for (const [i, { places }] of free) {
         const a = m.atoms[i];
-        const fit = fits.get(i)!;
+        const fit = fits.get(i)!.drawn!;
         const at = fit.solid.get(i)!;
         const inCage = d.bonds.flatMap((b) => (b.a === i ? [b.b] : b.b === i ? [b.a] : [])).filter((n) => fit.solid.has(n));
         const corners = freeCorners(inCage.map((n) => { const p = fit.solid.get(n)!; const v = [p[0] - at[0], p[1] - at[1], p[2] - at[2]]; const l = Math.hypot(...v); return [v[0] / l, v[1] / l, v[2] / l]; }));
@@ -166,7 +185,7 @@ describe("the solid the tip speaks from is the one the drawing is read by", () =
           if (!t.position || t.atomId != null) continue;
           const led = drawingOf({ atoms: [...m.atoms, { id: 900, el: "C", r: 0.9, x: t.end.x, y: t.end.y }], bonds: [...m.bonds, { id: 901, a: a.id, b: 900, order: 1 as const }] });
           const depth = groupDepths(led.atoms, led.bonds).get(led.atoms.length - 1)!;
-          // (the depth the layout's reader gives it, against each place of the solid the core fitted)
+          // (the depth the layout's reader gives it, against each place of the solid the drawing shows)
           const off = corners.map((w) => { const [x, y, z] = fit.map(w); return Math.abs((z / Math.hypot(x, y, z)) * Math.hypot(t.end.x - a.x, t.end.y - a.y) - (depth - a.z!)); });
           const taken = off.indexOf(Math.min(...off));
           expect(places[taken].word).toBe(t.position);
@@ -192,15 +211,17 @@ describe("the solid found off the pointer's thread", () => {
       // (as a worker is given it, and gives it back: copied, or the call throws)
       this.posted.push(structuredClone(message));
     }
-    answer(k: number) {
+    terminate() {}
+    async answer(k: number) {
       const { id, atoms, bonds } = this.posted[k];
       this.onmessage?.({ data: structuredClone({ id, ok: true, free: freeOfCage(atoms, bonds) }) } as MessageEvent);
+      await Promise.resolve();
     }
   }
   afterEach(() => vi.unstubAllGlobals());
   const word = (m: Model, id: number) => cageWord(m, id, toward(30, withAt(m, id)));
 
-  it("is asked once for a structure as it is drawn, the tip empty until it is found; then every atom of it has its word", () => {
+  it("is asked once for a structure as it is drawn, the tip empty until it is found; then every atom of it has its word", async () => {
     vi.stubGlobal("Worker", FakeWorker);
     const m = drawnFromSmiles(ADAMANTANE);
     for (let frame = 0; frame < 3; frame++) expect(word(m, 2)).toBe("");
@@ -208,7 +229,7 @@ describe("the solid found off the pointer's thread", () => {
     expect(made).toHaveLength(1);
     expect(made[0].url.pathname).toMatch(/cageTipWorker\.ts$/);
     expect(made[0].posted).toHaveLength(1);
-    made[0].answer(0);
+    await made[0].answer(0);
     expect(word(m, 2)).toBe("equatorial");
     expect(word(m, 6)).toBe("equatorial");
     expect(word(m, 1)).toBe("");
@@ -217,20 +238,35 @@ describe("the solid found off the pointer's thread", () => {
     expect(word(more, 2)).toBe("");
     expect(made).toHaveLength(1);
     expect(made[0].posted).toHaveLength(2);
+    await made[0].answer(1);
+    expect(word(more, 2)).toBe("equatorial");
   });
 
-  it("stays unsaid where the worker fails, and the next drawing is asked of another", () => {
+  it("stays unsaid where the worker fails, and the next drawing is asked of another", async () => {
     vi.stubGlobal("Worker", FakeWorker);
     const m = drawnFromSmiles(ADAMANTANE);
     expect(word(m, 2)).toBe("");
     const failing = made[made.length - 1];
+    const sent = failing.posted.length;
     failing.onerror?.({ message: "no" } as ErrorEvent);
+    await Promise.resolve();
     expect(word(m, 2)).toBe("");
+    expect([made[made.length - 1], failing.posted.length]).toEqual([failing, sent]);
+    // (a minute after, the pointer there again asks anew)
+    const later = Date.now() + AGAIN_MS;
+    vi.spyOn(Date, "now").mockImplementation(() => later);
+    expect(word(m, 2)).toBe("");
+    vi.mocked(Date.now).mockRestore();
+    const second = made[made.length - 1];
+    expect(second).not.toBe(failing);
+    await second.answer(0);
+    expect(word(m, 2)).toBe("equatorial");
+    second.onerror?.({ message: "no" } as ErrorEvent);
     const again = drawnFromSmiles("C1CC2CCC(C1)C2");
     expect(word(again, 3)).toBe("");
     const next = made[made.length - 1];
     expect(next).not.toBe(failing);
-    next.answer(next.posted.length - 1);
+    await next.answer(next.posted.length - 1);
     expect(word(again, 3)).toBe("equatorial");
   });
 });

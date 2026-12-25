@@ -1,6 +1,6 @@
 import type { Table } from "../../../../../lib/table";
 import { moveSteps } from "../../../../../lib/doc/takeSteps";
-import { amendedState, gestureStep } from "../../../../../lib/doc/document";
+import { gestureStep } from "../../../../../lib/doc/document";
 import type { StoreApi } from "zustand";
 import type { DocumentStore } from "../../../../../lib/doc";
 import { givenOnly, valuesOf } from "../../../../../lib/options";
@@ -9,6 +9,7 @@ import type { WorkspaceDocument } from "../../document";
 import { extentIn, style3dOf } from "../../style3dOf";
 import { ONE_INPUT } from "../../workflow/kinds";
 import { reachOverFrames } from "../../utils/molecule3d";
+import { comingIntoView } from "../../utils/appear";
 import { freePlace, pageBoxes } from "../../utils/freePlace";
 import { styleOf } from "../../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../../../lib/chem/acs";
@@ -44,6 +45,8 @@ export { stepRole };
  */
 export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: SetState, get: GetState) {
   const coalesce = (what: string, id: number, gesture?: string) => (gesture ? gestureStep(`${what}:${id}:${gesture}`) : {});
+  /** An edit that brings a set's structures onto the page, or takes them off it: each comes into view, or leaves, eased (utils/appear). */
+  const edit: typeof doc.edit = (...a) => comingIntoView(() => doc.edit(...a));
   const { forgetJobs, ...runs } = createStepRuns(doc, set, get, { extentOf: (m, turn) => reachOverFrames({ ...m, id: 0 }, style3dOf(get()), turn) });
   return {
     ...runs,
@@ -64,7 +67,7 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
     placeAsSet: (ms: Omit<Molecule3D, "id" | "at">[], at: { x: number; y: number }, name?: string) => {
       const id = doc.getState().nextWorkflowId ?? 1;
       // (in free space nearest where it was asked for, as a file opened goes: utils/freePlace)
-      const made = doc.edit("place structures", (d) =>
+      const made = edit("place structures", (d) =>
         placeAsSet(d, ms, at, { extentOf: (m, turn) => reachOverFrames({ ...m, id: 0 }, style3dOf(get()), turn) }, (width, height) =>
           freePlace(pageBoxes(get(), styleOf(get().docStyle)), { x0: -width / 2, x1: width / 2, y0: -height / 2, y1: height / 2 }, at, NOMINAL_BOND_LENGTH),
           name,
@@ -75,7 +78,7 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
     placeChosen: (from: { x1: number; y1: number }, chosen: readonly { ids: readonly number[]; record?: DrawnRecord }[], name: string) => {
       const st = get();
       const id = doc.getState().nextWorkflowId ?? 1;
-      const made = doc.edit("place structures", (d) =>
+      const made = edit("place structures", (d) =>
         chosenAsSet(d, { ...st.model, relations: d.relations, ringFills: d.ringFills }, chosen, name, (w, h) =>
           freePlace(pageBoxes(st, styleOf(st.docStyle)), { x0: 0, x1: w, y0: -h, y1: 0 }, { x: from.x1 + GAP, y: from.y1 }, NOMINAL_BOND_LENGTH),
         ),
@@ -86,18 +89,18 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
     keepSet: (id: number, keep: boolean) => doc.edit(keep ? "keep set in file" : "keep set out of file", (d) => wf.keepSet(d, id, keep)),
     keepRawOutputs: (id: number, keep: boolean) => doc.edit(keep ? "keep raw outputs" : "stop keeping raw outputs", (d) => wf.keepRawOutputs(d, id, keep)),
     leaveRawOut: (ids: readonly number[]) => {
-      const kept = (d: WorkspaceDocument, keep: boolean) => ids.filter((id) => d.steps?.some((s) => s.id === id && (s.keepRaw !== false) === keep));
-      const [before, depth] = [doc.getState(), doc.history().undoDepth];
-      const were = kept(before, true);
-      if (!were.length) return () => undefined;
-      doc.edit("stop keeping raw outputs", (d) => were.reduce((at, id) => wf.keepRawOutputs(at, id, false), d));
-      const after = doc.getState();
-      return () => {
-        // (as if it had never been - but what was done since, while the file was being written, stays, taken back or not: then by an edit of its own)
-        if (doc.getState() === amendedState(after) && !doc.history().redoDepth) return void doc.takeBackTo(depth, amendedState(before));
-        const still = kept(doc.getState(), false).filter((id) => were.includes(id));
-        if (still.length) doc.edit("keep raw outputs", (d) => still.reduce((at, id) => wf.keepRawOutputs(at, id, true), d));
-      };
+      const keeping = (d: WorkspaceDocument, keep: boolean) => ids.filter((id) => d.steps?.some((s) => s.id === id && (s.keepRaw !== false) === keep));
+      let left = keeping(doc.getState(), true);
+      return doc.trial(
+        "stop keeping raw outputs",
+        (d) => left.reduce((at, id) => wf.keepRawOutputs(at, id, false), d),
+        // (a step whose raw outputs the person has since kept again: from there on theirs to choose)
+        (d) => {
+          const again = keeping(d, true);
+          left = left.filter((id) => !again.includes(id));
+          return keeping(d, false).reduce((at, id) => (left.includes(id) ? wf.keepRawOutputs(at, id, true) : at), d);
+        },
+      );
     },
     addSet: (frame: { x0: number; y0: number; x1: number; y1: number }) => {
       const id = doc.getState().nextWorkflowId ?? 1;
@@ -163,14 +166,14 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
       if (had != null && compoundsThere(doc.getState(), had, rows)) return null;
       const id = had ?? doc.getState().nextWorkflowId ?? 1;
       // (asked for by their numbers: put where they were taken out before, too)
-      const made = doc.edit("compounds as a set", (d) => compoundsFilled(had != null ? d : compoundSetAdded(d, at, p), id, rows, { again: true }));
+      const made = edit("compounds as a set", (d) => compoundsFilled(had != null ? d : compoundSetAdded(d, at, p), id, rows, { again: true }));
       return made ? id : null;
     },
     removeSet: (id: number | readonly number[], asked = false) => {
       const ids = typeof id === "number" ? [id] : [...id];
       // (one that holds its molecules itself, on no page, is asked about first: they go with it)
       if (!asked && ids.some((x) => holdsOwn(doc.getState().sets?.find((b) => b.id === x)))) return set({ askDeleteSet: ids });
-      if (doc.edit(ids.length > 1 ? "delete sets" : "delete set", (d) => ids.reduce((n, x) => wf.removeSet(n, x), d)))
+      if (edit(ids.length > 1 ? "delete sets" : "delete set", (d) => ids.reduce((n, x) => wf.removeSet(n, x), d)))
         set((prev: EditorState) => ({
           ...prev,
           askDeleteSet: null,
@@ -253,7 +256,7 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
       if (!step) return;
       // (one running is asked about first: deleting it stops it)
       if (step.running && !asked) return set({ askDeleteStep: id });
-      if (doc.edit("delete step", (d) => wf.removeStep(d, id))) {
+      if (edit("delete step", (d) => wf.removeStep(d, id))) {
         forgetJobs(step);
         set((prev: EditorState) => ({
           ...prev,
@@ -297,7 +300,7 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
       const dx = b ? x - (b.x0 + b.x1) / 2 : x;
       const dy = b ? y - (b.y0 + b.y1) / 2 : y;
       let added: { sets: number[]; steps: number[] } = { sets: [], steps: [] };
-      const done = doc.edit("put down procedure", (d) => {
+      const done = edit("put down procedure", (d) => {
         const r = appendParts(d, parts, dx, dy);
         added = r;
         return r.doc;
@@ -306,12 +309,12 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
     },
     connect: (from: Parameters<typeof wf.connect>[1], to: number, port?: string) => {
       const was = doc.getState();
-      doc.edit("add wire", (d) => wf.connect(d, from, to, port));
+      edit("add wire", (d) => wf.connect(d, from, to, port));
       return doc.getState() !== was;
     },
     /** A step's result set held off the page opened to be seen on it, or closed again (model `openedSet`, workflow/held): an edit, undone as one. */
     openHeld: (id: number, open: boolean) => {
-      doc.edit(open ? "open results" : "close results", (d) => wf.openedSet(d, id, open));
+      edit(open ? "open results" : "close results", (d) => wf.openedSet(d, id, open));
     },
     exitPortClicked: (id: number) => {
       const d = doc.getState();
@@ -333,16 +336,16 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
         const d = doc.getState();
         const held = heldSets(d);
         const into = (d.wires ?? []).filter((w) => w.to.step === step && held.has(w.from.set)).map((w) => w.from.set);
-        if (into.length) doc.edit("open results", (s) => into.reduce((x, id) => wf.openedSet(x, id, true), s));
+        if (into.length) edit("open results", (s) => into.reduce((x, id) => wf.openedSet(x, id, true), s));
       }
       set({ choosingAtoms: option ? { step, option } : null });
     },
     removeWire: (id: number) => {
-      if (doc.edit("delete wire", (d) => wf.removeWire(d, id)))
+      if (edit("delete wire", (d) => wf.removeWire(d, id)))
         set((prev: EditorState) => ({ ...prev, hoveredWire: prev.hoveredWire === id ? null : prev.hoveredWire }));
     },
     rewire: (id: number, to: number, port?: string) => {
-      doc.edit("add wire", (d) => {
+      edit("add wire", (d) => {
         const w = d.wires?.find((x) => x.id === id);
         const at = port ?? w?.to.port ?? ONE_INPUT;
         if (!w || (w.to.step === to && w.to.port === at)) return d;

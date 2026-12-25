@@ -8,6 +8,7 @@ import { parse, type Font } from "opentype.js/dist/opentype.mjs";
 import { describe, expect, it } from "vitest";
 import type { FigureDrawn, FigurePath, PathStep, Point } from "../../../../lib/figure/drawn";
 import { glyphShape, LETTERS, type GlyphShape } from "../../../../lib/figure/glyphs";
+import { BOLD_BAR } from "../../../../lib/figure/structure";
 import { painted } from "../../../../testing/paintedFigure";
 import { measured } from "../../../../testing/timeouts";
 import { partFormula } from "../chem/cleanUp";
@@ -223,7 +224,8 @@ describe("a picture's one bold bond", () => {
     const thick = (p: Point): FigurePath => ({ fill: null, stroke: "#000000ff", width: 5, d: [["M", p.x - 24, p.y], ["L", p.x - 36, p.y + 20.8]] });
     const [plain, bold] = [() => [], (p: Point) => [thick(p)]].map((more) => told(picture("OH", 0, "right", "Regular", 24, more)));
     expect(plain).toEqual(["C6H6O", []]);
-    expect(bold).toEqual(["C6H6O", ["One bond alone is read as drawn bold: it may be a wedge, a hash or two lines run together."]]);
+    // (as thick as that, it is said of the bond too that it may be a bar)
+    expect(bold).toEqual(["C6H6O", ["One bond alone is read as drawn bold: it may be a wedge, a hash or two lines run together.", BOLD_BAR]]);
   });
 });
 

@@ -9,21 +9,23 @@ import { linkHeads } from "../../../lib/chem/relation";
 import { exists } from "@tauri-apps/plugin-fs";
 import { fileNow, unstageJobFiles } from "../../../lib/jobs";
 import { writeDocument, writeDocumentNow, type Appended, type FileNow } from "../../../lib/io/writeDocument";
-import { cameToMore, clearSavedJobs, dropNotedSources, findJobFiles, jobFilesEarlierSaid, jobFilesNoRoomSaid, jobsToKeep, keptBesideSaid, sendPieces, LARGE_WORKSPACE_MB, noteJobFilesSaved, roomAsk, sizeAsk, takenFromElsewhereFailed, type SizeAnswer, type SizeAsk } from "./workflow/keptJobs";
+import { cameToMore, clearSavedJobs, dropNotedSources, findJobFiles, jobFilesEarlierSaid, jobFilesNoRoomSaid, jobsNotFoundSaid, jobsToKeep, keptBesideSaid, sendPieces, LARGE_WORKSPACE_MB, noteJobFilesSaved, roomAsk, sizeAsk, takenFromElsewhereFailed, type SizeAnswer, type SizeAsk } from "./workflow/keptJobs";
 import { truePath } from "../../../lib/io/truePath";
 import { turnsOf } from "../../../lib/doc/saveTurns";
 import { heldElsewhere, writingTo } from "../../../lib/doc/savers";
-import { savingTab, type Asking } from "../../../lib/doc/saving";
+import { beingWritten, tabWrites, type Asking } from "../../../lib/doc/beingWritten";
+import { savingTab } from "../../../lib/doc/saving";
 import { whileSaving } from "../../../lib/pageBack";
 import { exportOf, mappedPairSdf } from "./chem/atomMap";
 import { pageSchemes, pairedSdf, schemeOfMap } from "./chem/structureMaps";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import { asBonds, bondLinePtOf, fillOutline, flattenedCurve, lineWidthOf, outlineCurve, shapeBounds, strokePieces } from "../../../lib/chem/shapes";
 import { inkColour, inkWidth, markerColour, MARKER_OPACITY, strokeOutline, strokesBounds } from "../../../lib/chem/ink";
 import { setInUse } from "../../../lib/chem/palette";
 import { embeddableFacesReady } from "../../fonts/embeddableFaces";
-import { createSVG, HALO_EMS, labelBox, labelSetOf, measureLabelBox, SolidsNotDrawn, textSize, type Layout, type LayoutOptions, type MeasureMark } from "../../../lib/chem/layout2d";
+import { createSVG, HALO_EMS, labelBox, labelSetOf, measureLabelBox, SolidsNotDrawn, textSize, type Layout, type LayoutOptions, type MeasureMark, type SvgLetters } from "../../../lib/chem/layout2d";
+import { withLetters } from "./utils/withLetters";
 import { arrowsWithWords, wordsSet } from "../../../lib/chem/captions";
 import { arrowsOfCycles, cycleThings } from "./utils/cycles";
 import { withRingStars, writeMolfile, writeMolfile3d, writeSdf, type Atom3D } from "../../../lib/chem/molWriter";
@@ -31,7 +33,7 @@ import { forFlatReaders } from "./chem/drawing";
 import { reactionArrows, reactionFileText } from "./chem/reactionFile";
 import { styleOf, type DrawingStyle } from "../../../lib/chem/style";
 import { keepsJobFolders, useAppSettings } from "../../../lib/settings/appSettings";
-import { editorLayoutOptions, layoutBonds } from "./layoutOptions";
+import { editorLayoutOptions, layoutAtomOf, layoutBonds } from "./layoutOptions";
 import { circlesOf, circlesOn } from "./utils/rings";
 import { useEditorStore } from "./store";
 import type { Carried3D, Drawn, DrawnRecord, EditorState, Model } from "./store/types";
@@ -40,7 +42,7 @@ import { drawnHashesAsked, imaginaryOf, recordNow, recordNumber, structureInputO
 import { identitiesAsked } from "./chem/identityOff";
 import { partsOf } from "./workflow/parts";
 import { useNotices } from "../../notices";
-import { carriedOf, isWorkspaceFile, notKeptSaid, workspaceFile, type KeptWays } from "./utils/workspace";
+import { carriedOf, isWorkspaceFile, notKeptSaid, nowhereSaid, workspaceFile, type KeptWays } from "./utils/workspace";
 import { leftOutSavedSaid } from "./utils/readNotes";
 import { bondsAt, notePictureMarks, pictureMarks, stereoPictureSpots3d } from "./utils/molecule3d";
 import { isSkeleton } from "./utils/completeness";
@@ -55,13 +57,13 @@ import { style3dOf } from "./style3dOf";
 import { solidReach, solidsDrawnInSteps, solidsImageOn } from "./render3d";
 import { plexReady } from "./pageGl/valueChips";
 import { pictureSurface } from "./utils/surfaceMesh";
-import { chemistry } from "../../../lib/chem/molecule";
 import { schemePieces } from "../../../lib/chem/reactionScheme";
 import type { OptionValues } from "../../../lib/options";
 import { extensionOf, SD_CAPTION, SD_CHARGE, SD_ENERGY, SD_IMAGINARY, SD_MULTIPLICITY, speciesOf, type Writer, type WriterId } from "../../../lib/io/writers";
 import { pluginById } from "../../../lib/calc/catalog";
 import { readerClient } from "../../../lib/calc/workers";
 import { writtenAtoms, writtenOf } from "./utils/written";
+import { writtenTogether } from "./utils/superposition3d";
 import { writePdb } from "../../../lib/chem/pdb";
 import { writeXyz, xyzComment } from "../../../lib/chem/xyzWriter";
 import { firstFreeBeside, takenBeside, withEnding } from "../../../lib/io/beside";
@@ -628,12 +630,11 @@ export function pdbFileText(molecules: readonly Carried3D[], options: OptionValu
   const framesOf = (m: Carried3D) => 1 + (m.frames ?? []).filter((f) => f.length === 3 * m.atoms.length).length;
   const count = options.frames === "all" ? greatest(molecules.map(framesOf)) : 1;
   const placed = molecules.length > 1;
-  const models = Array.from({ length: count }, (_, i) =>
-    molecules.map((m) => {
-      const frame = options.frames === "all" && i < framesOf(m) ? i : m.frame;
-      return { atoms: writtenAtoms(m, frame, placed, style3d), bonds: bondsAt(m, frame) };
-    }),
-  );
+  const models = Array.from({ length: count }, (_, i) => {
+    const frames = molecules.map((m) => (options.frames === "all" && i < framesOf(m) ? i : m.frame));
+    // (superposed structures on each other in each model, as the page has them in each frame)
+    return writtenTogether(molecules, frames).map((m, k) => ({ atoms: writtenAtoms(m, frames[k], placed, style3d), bonds: bondsAt(m, frames[k]) }));
+  });
   return writePdb(models);
 }
 
@@ -690,20 +691,8 @@ export function drawingLayout(
   aromatic: PictureState,
   style: DrawingStyle,
 ): { layout: Layout; opts: LayoutOptions; reach: ReturnType<typeof solidReach>[] } {
-  const atoms = model.atoms.map((a) => ({
-    id: a.id,
-    x: a.x,
-    y: a.y,
-    el: a.el,
-    ...chemistry(a),
-    ...(a.z != null ? { z: a.z } : {}),
-    ...(a.chargeAt ? { chargeAt: a.chargeAt } : {}),
-    ...(a.reads ? { reads: a.reads } : {}),
-    ...(a.labelSide ? { labelSide: a.labelSide } : {}),
-    ...(a.numberText ? { numberText: a.numberText } : {}),
-    ...(a.color ? { color: a.color } : {}),
-    ...(a.highlight ? { highlight: a.highlight } : {}),
-  }));
+  // (each atom as the canvas hands it to the layout: its label's side, its number, its colour, how large its structure is shown)
+  const atoms = model.atoms.map((a) => layoutAtomOf(a));
   const index = new Map(model.atoms.map((a, i) => [a.id, i]));
   const bonds = layoutBonds(model.bonds, index);
   // (the rings the page has a circle in, and those the drawing brings with it: a copy's, a record's)
@@ -973,14 +962,15 @@ export function drawingLayout(
 /**
  * The drawing as SVG (drawingLayout). Molecules in 3D are in a picture only
  * as drawn (`seenDrawingSvg`): here, refused (lib/chem/layout2d
- * `SolidsNotDrawn`). With `embedFonts` - a file that is written - the
+ * `SolidsNotDrawn`). With `letters` true - a file that is written - the
  * picture carries the letters it uses of the typefaces Meno ships
  * (lib/chem/svgFonts), which the faces handed in (ui/fonts/embeddableFaces)
- * make possible.
+ * make possible; with "drawn" - one that is made a bitmap - they are shapes
+ * (lib/chem/svgOutlines).
  */
-export function drawingSvg(model: Drawn, aromatic: PictureState, style: DrawingStyle, embedFonts = false): string {
+export function drawingSvg(model: Drawn, aromatic: PictureState, style: DrawingStyle, letters: SvgLetters = false): string {
   const { layout, opts } = seenLayout(model, aromatic, style);
-  return createSVG(layout, opts, embedFonts);
+  return createSVG(layout, opts, letters);
 }
 
 /** The drawing laid out as a picture lays it out (drawingLayout): of a stack, the one it shows - of a stack of drawings, the record (utils/stacks). */
@@ -996,13 +986,14 @@ function seenLayout(model: Drawn, aromatic: PictureState, style: DrawingStyle) {
  * step at a time, the page drawn between steps. Where they cannot be drawn,
  * refused (`SolidsNotDrawn`).
  */
-export async function seenDrawingSvg(model: Drawn, aromatic: PictureState, style: DrawingStyle, embedFonts = false, dpi: number = useAppSettings.getState().pictures.dpi): Promise<string> {
+export async function seenDrawingSvg(model: Drawn, aromatic: PictureState, style: DrawingStyle, letters: SvgLetters = false, dpi: number = useAppSettings.getState().pictures.dpi): Promise<string> {
   // (a value's chip is as wide as its words in the app's typeface: ready to measure them)
   await plexReady();
-  const { layout, opts, reach } = seenLayout(model, aromatic, style);
+  const lay = () => seenLayout(model, aromatic, style);
+  const { layout, opts, reach } = letters === "drawn" ? await withLetters(lay) : lay();
   const drawn = await solidsDrawnInSteps(seenOnly(model.molecules3d ?? []), layout, style3dOf(aromatic), dpi, reach).catch(() => null);
   if (drawn) await solidsImageOn(drawn, layout);
-  return createSVG(layout, opts, embedFonts);
+  return createSVG(layout, opts, letters);
 }
 
 /**
@@ -1037,6 +1028,16 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
 
   // (the size warning, while it is asked: what it says, and how it is answered)
   const [sizeAsked, setSizeAsked] = useState<(SizeAsk & { answer: (a: SizeAnswer) => void }) | null>(null);
+  // (its tab closed, nobody is left to answer: as cancelled - its save over, not asking for ever, which Meno's closing would stop at: lib/doc/closing)
+  const unanswered = useRef<{ closed: boolean; answer?: (a: SizeAnswer) => void }>({ closed: false });
+  useEffect(() => {
+    const at = unanswered.current;
+    at.closed = false;
+    return () => {
+      at.closed = true;
+      at.answer?.("cancel");
+    };
+  }, []);
 
   // (whether it was saved: not, where the size warning was cancelled)
   const saveTo = useCallback(
@@ -1050,6 +1051,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
       const made = async () => {
         // (saved as it was as its writing began: what changes while it is written - typed on, a job's results - is still unsaved)
         const written = store.getState().writing();
+        tabWrites(tabId, written);
         // (a file it has, held nowhere, taken from where it was saved before - read before this one takes its place, Save As's too)
         const { savedPath, jobsSaved } = store.getState();
         // (its job files their folders do not give: each taken by Meno from wherever it finds it whole - only one found nowhere sent, alone)
@@ -1082,7 +1084,13 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
             const threshold = useAppSettings.getState().calculations.largeWorkspaceMB ?? LARGE_WORKSPACE_MB;
             const asked = roomAsk(steps, at.jobs, at.file.whole, threshold, agreed) ?? (sizeSaid ? null : sizeAsk(steps, at.jobs, at.file.bytes.length + at.file.adds, before, threshold));
             if (!asked) return true;
-            const answer = await asking(new Promise<SizeAnswer>((answer) => setSizeAsked({ ...asked, answer })));
+            const answer = await asking(
+              new Promise<SizeAnswer>((answer) => {
+                unanswered.current.answer = answer;
+                if (unanswered.current.closed) answer("cancel");
+                else setSizeAsked({ ...asked, answer });
+              }),
+            );
             setSizeAsked(null);
             if (answer === "cancel") return false;
             sizeSaid = true;
@@ -1090,14 +1098,21 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
               agreed = at.jobs.noRoom?.going ?? null;
               continue;
             }
-            putBack.push(store.getState().leaveRawOut(asked.steps.map((s) => s.id)));
+            putBack.push(store.getState().leaveRawOut(asked.steps.flatMap((s) => s.ids)));
             unstageAll(at);
             at = await made();
           }
         };
         if (!(await agreedTo())) return false;
+        // (the file it is saved over could not be looked in - another program held it - and would be kept beside it for that
+        //  alone: looked in once more, now that it is to be written)
+        if (at.file.shut) {
+          unstageAll(at);
+          at = await made();
+          if (!(await agreedTo())) return false;
+        }
         const write = async () => {
-          const { bytes, notKept, lastHolds, overHolds, appended } = at.file;
+          const { bytes, notKept, nowhere, lastHolds, overHolds, appended } = at.file;
           // (only now, the size warning answered, what Meno found nowhere sent from what the page holds of it - one at a time:
           //  what is sent is only what the answer keeps, and nothing is set down for a save cancelled)
           await sendPieces(at.jobs);
@@ -1118,7 +1133,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
             // (its own files and its steps' job files, each added by Meno from where it is as it is written)
             [...appended, ...at.jobs.appended],
           );
-          return { ...done, notKept };
+          return { ...done, notKept, nowhere };
         };
         let written: Awaited<ReturnType<typeof write>> | undefined;
         while (!written) {
@@ -1140,7 +1155,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
             if (!(await agreedTo())) return false;
           }
         }
-        const { kept, old, now, notKept } = written;
+        const { kept, old, now, notKept, nowhere } = written;
         putBack = [];
         store.getState().markSavedAs(kept, at.written, at.jobs.records);
         store.getState().markLeftKept();
@@ -1156,13 +1171,16 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         // (saved - new work is not lost for a file it could not keep - and each such file named, where Save's failures are, till dismissed; and, each time, what was left out as it opened)
         const keptAs = old && fileNameOf(old);
         // (and the job files it holds nothing of, found nowhere: counted, as what else it could not keep is said - and the file kept beside it said with them, as with the rest)
-        const said = [notKeptSaid(notKept, keptAs, at.jobs.notHad), leftOutSavedSaid(at.leftOnOpen?.left, notKept.length || at.jobs.notHad ? null : keptAs), jobFilesEarlierSaid(at.jobs.earlier)].filter(Boolean);
+        const said = [notKeptSaid(notKept, keptAs, at.jobs.notHad), leftOutSavedSaid(at.leftOnOpen?.left, notKept.length || at.jobs.notHad ? null : keptAs), jobFilesEarlierSaid(at.jobs.earlier), jobsNotFoundSaid(at.jobs.notFound)].filter(Boolean);
         // (and those the file had no room for: still in their jobs' folders, which stay)
         const raw = (store.getState().steps ?? []).some((s) => s.keepRaw !== false && at.jobs.steps.some((a) => a.step === s.id));
         const noRoom = jobFilesNoRoomSaid(at.jobs.noRoom, raw, said.length ? null : keptAs);
         if (noRoom) said.push(noRoom);
         // (a file kept beside it is always named)
         if (keptAs && !said.some((x) => x!.includes(keptAs))) said.push(keptBesideSaid(keptAs));
+        // (and the structures left out of it: they lie nowhere on the page)
+        const lost = nowhereSaid(nowhere);
+        if (lost) said.push(lost);
         setError(said.length ? said.join(" ") : null);
         return true;
       } finally {
@@ -1172,6 +1190,13 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
       }
     },
     [store, tabId],
+  );
+
+  // (one save, to `path`, from its beginning: its file noted as being written, which Meno's closing waits for, its tab saying "Saving…",
+  //  and the app told of it, should the page stop meanwhile (lib/pageBack) - and while it asks, neither being written nor said to be)
+  const written = useCallback(
+    (path: string) => beingWritten(path, (asking) => whileSaving(path, () => savingTab(tabId, (quiet) => saveTo(path, (answered) => asking(quiet(answered))))), tabId),
+    [saveTo, tabId],
   );
 
   /** The canvas saved as a workspace, where the chemist says; whether it was. */
@@ -1186,18 +1211,17 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         if (!picked) return false;
         // (a workspace, whatever it was called)
         const path = isWorkspaceFile(picked) ? picked : `${picked}.meno`;
-        // (the app told of it, should the page stop meanwhile: lib/pageBack)
-        return whileSaving(path, () => savingTab(tabId, (asking) => saveTo(path, asking)));
+        return written(path);
       })) === true,
-    [attempt, saveTo, store, tabId],
+    [attempt, store, written],
   );
 
   /** The canvas saved where it was saved last, or else where the chemist says; whether it was. */
   const saveNow = useCallback(async () => {
     const { savedPath: path } = store.getState();
-    if (path && isWorkspaceFile(path)) return (await attempt("Save", () => whileSaving(path, () => savingTab(tabId, (asking) => saveTo(path, asking))))) === true;
+    if (path && isWorkspaceFile(path)) return (await attempt("Save", () => written(path))) === true;
     return saveAsNow();
-  }, [attempt, saveAsNow, saveTo, store, tabId]);
+  }, [attempt, saveAsNow, store, written]);
 
   // (each in its turn: where it is last saved read as it begins, the workspace written as it is then)
   const saveAs = useCallback(() => turnsOf(store)("saveAs", saveAsNow), [saveAsNow, store]);
@@ -1226,7 +1250,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         if (writer.by !== "meno") {
           const plugin = pluginById(writer.by);
           if (!plugin) throw new Error(`${writer.name} is written by a plugin Meno does not know of.`);
-          const chosen = carriedOf(state).filter((_, i) => molecules.includes(state.molecules3d[i].id));
+          const chosen = carriedOf(state, molecules);
           if (!chosen.length) throw new Error(`There is no molecule in 3D to write as ${writer.name}.`);
           // (a plugin's writer is given the molecule with its charge and spin: a skeleton, which has none, is not given it - lib/chem/skeleton)
           const skeletons = chosen.filter(isSkeleton).length;
@@ -1340,5 +1364,6 @@ export function drawnOf(state: Pick<EditorState, "model" | "arrows" | "pluses" |
     ...(state.shapes?.length ? { shapes: state.shapes } : {}),
     ...(state.inks?.length ? { inks: state.inks } : {}),
     ...(state.cycles?.length ? { cycles: state.cycles } : {}),
+    ...(state.structureMaps?.length ? { structureMaps: state.structureMaps } : {}),
   };
 }

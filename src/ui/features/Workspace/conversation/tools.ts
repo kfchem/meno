@@ -34,17 +34,19 @@ import type { Arrow, Caption, EditorState, Model, Molecule3D, Turn3D } from "../
 import { placesOf, valueOf } from "../utils/edit3d";
 import { kindOf } from "../utils/measure3d";
 import { stylesOf } from "../../../../lib/chem/captions";
-import { arrowEnds, betweenStructures, stepSides } from "../../../../lib/chem/reactionScheme";
+import { arrowEnds, betweenStructures } from "../../../../lib/chem/reactionScheme";
 import type { ArrowKind, ArrowLonger } from "../../../../lib/chem/reactionArrow";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { readRef } from "../../../../lib/chem/reference";
 import { editorLayoutOptions, layoutAtomOf, layoutBonds } from "../layoutOptions";
 import { nameOf, setMembers } from "../workflow/entries";
 import { exitsOf, kindInfo } from "../workflow/kinds";
+import { STEREO_NOT_WRITTEN } from "../workflow/structuresTable";
 import { inputsFor, setName } from "../workflow/doers";
 import { stepBox } from "../utils/frameAlone";
 import { degrees, narrowEnd, undrawnHydrogens } from "../chem/drawing";
-import { drawnSmiles, drawnWritten } from "../chem/drawnSmiles";
+import { drawnWritten } from "../chem/drawnSmiles";
+import { reactionOf } from "../chem/atomMap";
 import { cipAnswersOf, cipJobsOf, cipMarksFrom, cipSaid } from "../chem/cipMarks";
 import { labelTextOf } from "../utils/labelTyping";
 import { indexGoing, indexWhole, numbersRead } from "../utils/compoundIndex";
@@ -93,7 +95,10 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 export function listed(d: WorkspaceDocument, s: InScope): Listed[] {
   const out: Listed[] = [];
   const add = (kind: SeenKind, id: number, line: string) => out.push({ id: seenId(kind, id), kind, line });
-  for (const id of s.structure) add("structure", id, `a structure drawn: ${drawnSmiles(structureModel(d, s.structureAtoms.get(id)!)) || "no atoms"}`);
+  for (const id of s.structure) {
+    const { smiles, left } = drawnWritten(structureModel(d, s.structureAtoms.get(id)!));
+    add("structure", id, [`a structure drawn: ${smiles || "no atoms"}`, left ? STEREO_NOT_WRITTEN : ""].filter(Boolean).join(" · "));
+  }
   for (const id of s.molecule) {
     const m = d.molecules3d!.find((x) => x.id === id)!;
     const frames = framesIn(m);
@@ -396,13 +401,14 @@ function wordsRead(s: InScope, c: Caption) {
 
 /**
  * A reaction arrow in full: its kind, heads, lengths, line and colour where not as first drawn; where its tail and its point lie; its words, by
- * name; and the structures in scope that lie at its tail and past its point, as Meno reads them from where things lie now (lib/chem/
- * reactionScheme `stepSides`) - none for a dipole arrow, which stands by a molecule - nothing kept on the arrow.
+ * name; and the structures in scope that lie at its tail and past its point, as Meno reads them from where things lie now, those its
+ * menu's *Atom map* takes (chem/atomMap `reactionOf`), with those it leaves out as the drawing does not say whose they are - none for a
+ * dipole arrow, which stands by a molecule - nothing kept on the arrow.
  */
 function arrowRead(d: WorkspaceDocument, s: InScope, id: number) {
   const a = d.arrows.find((x) => x.id === id)!;
   const { from, to } = arrowEnds(a);
-  const sides = betweenStructures(a) ? stepSides(d.model, a, d.pluses, NOMINAL_BOND_LENGTH) : { reactants: [], products: [] };
+  const sides = betweenStructures(a) ? reactionOf(d.model, a, d.pluses, d.arrows) : { reactants: [], products: [], left: [], either: [] };
   const named = (side: number[][]) => [...new Set(side.flatMap((ids) => ids.flatMap((at) => structureHolding(s, at) ?? [])))].map((n) => seenId("structure", n));
   return {
     ref: refText({ thing: "arrow", id }),
@@ -412,6 +418,10 @@ function arrowRead(d: WorkspaceDocument, s: InScope, id: number) {
     words: (d.captions ?? []).filter((c) => c.arrow === id).map((c) => ({ ref: refText({ thing: "caption", id: c.id }), text: c.text })),
     atTail: named(sides.reactants),
     pastPoint: named(sides.products),
+    // (no arrow's, the drawing not saying whose: said, so that it is not taken for one that is not there)
+    ...(sides.left.length ? { thisArrowsOrAnothers: named(sides.left) } : {}),
+    // (the next arrow's, before whose tail they stand; this one's product perhaps)
+    ...(sides.either.length ? { nextArrowsPerhapsMadeHere: named(sides.either) } : {}),
   };
 }
 

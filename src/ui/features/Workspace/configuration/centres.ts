@@ -1,0 +1,42 @@
+/**
+ * Which atoms of a drawing are stereocentres as it stands (docs/EDITOR-2D.md, *Selecting*): those that state a configuration - kept on
+ * them (./kept), or read off the drawing where nothing is kept yet, as in a file just opened - those a wavy bond says is not known, and
+ * those whose marks are drawn but cannot be read. Told by how its bonds are drawn alone: whether two of its groups are alike is not asked.
+ * Pure: no DOM, no store.
+ */
+import { degrees, narrowEnd } from "../chem/drawing";
+import { fragmentsHolding } from "../chem/cleanUp";
+import type { Model } from "../store/types";
+import { readingOf } from "./changes";
+
+type Drawing = Pick<Model, "atoms" | "bonds">;
+
+/** What was read of a drawing, by its list of atoms: each atom of the structures asked about, and whether it is a stereocentre. */
+const readOf = new WeakMap<Drawing["atoms"], { bonds: Drawing["bonds"]; centre: Map<number, boolean> }>();
+
+/**
+ * Those of the atoms `asked` that are stereocentres of `model`. Where an atom keeps its configuration it is asked of the atom alone; else
+ * its structure is read, once for a drawing.
+ */
+export function stereocentresAmong(model: Drawing, asked: ReadonlySet<number>): Set<number> {
+  const out = new Set<number>();
+  const toRead: number[] = [];
+  for (const a of model.atoms) {
+    if (!asked.has(a.id)) continue;
+    if (a.config != null) out.add(a.id);
+    else toRead.push(a.id);
+  }
+  if (!toRead.length) return out;
+  let read = readOf.get(model.atoms);
+  if (read?.bonds !== model.bonds) readOf.set(model.atoms, (read = { bonds: model.bonds, centre: new Map() }));
+  const { centre } = read;
+  for (const ids of fragmentsHolding(model, toRead.filter((id) => !centre.has(id)))) {
+    const part = { atoms: model.atoms.filter((a) => ids.has(a.id)), bonds: model.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)) };
+    const { said, unread } = readingOf(part);
+    const degree = degrees(part.bonds);
+    const open = new Set(part.bonds.flatMap((b) => (b.stereo === "wavy" ? [narrowEnd(b, degree)] : [])));
+    for (const id of ids) centre.set(id, said.centres.has(id) || unread.has(id) || open.has(id));
+  }
+  for (const id of toRead) if (centre.get(id)) out.add(id);
+  return out;
+}

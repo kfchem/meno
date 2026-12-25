@@ -29,7 +29,7 @@ import { crossedBehind, crossingsDrawn, type DrawnWedge } from "../../../../lib/
 import { drawnRoundMetal } from "../../../../lib/chem/perception/elements";
 import { plainHydrogenAtoms } from "../../../../lib/chem/perception/fold";
 import { alikeIn } from "./alikeGroups";
-import { ARRANGED, arrangementAs } from "../utils/arrangement";
+import { arrangementMarked } from "../utils/arrangement";
 import { arrangementNotGiven } from "./arrangementsMarked";
 import { allylCurve } from "../../../../lib/chem/allylArc";
 import { allylChain } from "./eta";
@@ -306,14 +306,17 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), u
       }
     }
     if (donors.slice(1).some((d) => reached.has(d))) return;
-    const off = (offset: number) =>
-      mine.reduce((sum, k) => {
-        const b = drawing.bonds[k];
-        const o = part.atoms[b.a === i ? b.b : b.a];
+    // (bound to a pi system's centre or to another metal, it is laid out with its cross on any step of the lattice, 30 degrees apart, as
+    //  `relayoutFrom` lets it be: read by those steps, so that the drawing Clean-up made is read as the form it was made in, and made
+    //  the same again)
+    const onSteps = donors.some((d) => readAs(part.atoms[d]) === "*" || drawnRoundMetal.has(readAs(part.atoms[d])));
+    const off = (offset: number, step: number) =>
+      donors.reduce((sum, d) => {
+        const o = part.atoms[d];
         const t = (ownMath.atan2(o.y - a.y, o.x - a.x) * 180) / Math.PI - offset;
-        return sum + Math.abs(t - 90 * Math.round(t / 90));
+        return sum + Math.abs(t - step * Math.round(t / step));
       }, 0);
-    fourForm.set(i, off(45) < off(0) ? "x" : "cross");
+    fourForm.set(i, off(45, 90) < off(0, onSteps ? 30 : 90) ? "x" : "cross");
   });
   // A wedge at an atom that could be a stereocentre, but says nothing the
   // engine can take: laid out, it would be lost, so it is not laid out.
@@ -547,7 +550,7 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   }
   const open = (i: number) => {
     const was = byId.get(ids[i]);
-    const marked = !!was?.unsure && was.unsure.as.startsWith(ARRANGED) && was.unsure.as === arrangementAs(was, model.atoms, model.bonds);
+    const marked = arrangementMarked(was, model.atoms, model.bonds);
     // (a metal as the chemist drew it - four donors in their form, six on a chemist's spokes - or whose arrangement the input gave:
     // never marked, but where it was marked already and is still as it was)
     // (a chelated square-planar centre has no form of its own to keep: drawn so where it was not laid out anew, as six donors are)
@@ -570,7 +573,8 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
         }
       return false;
     });
-    const drawnSo = nbOf[i].length === 6 || chelated ? !job.asNew : !!input.atoms[i].fourForm;
+    // (and one with a hydrogen counted on it, not drawn: no drawing of it says where that hydrogen is)
+    const drawnSo = !input.atoms[i].hs && (nbOf[i].length === 6 || chelated ? !job.asNew : !!input.atoms[i].fourForm);
     if ((drawnSo && !marked) || job.arranged?.has(ids[i])) return false;
     return arrangementNotGiven(input, view, i);
   };
@@ -744,20 +748,29 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   const eta: NonNullable<Relayout["eta"]> = [];
   if (job.bound?.length) {
     const placedAt = new Map(atoms.map((a) => [a.id, a]));
-    for (const sys of job.bound) {
+    for (const [i, sys] of job.bound.entries()) {
       const inSys = new Set(sys.atoms);
       const drop = part.bonds.filter((b) => (b.a === sys.metal && inSys.has(b.b)) || (b.b === sys.metal && inSys.has(b.a))).map((b) => b.id);
       const at = sys.atoms.map((id) => placedAt.get(id)!);
       const chain = allylChain({ endpoints: sys.atoms }, part.bonds);
       const metal = placedAt.get(sys.metal);
       const centre = chain && metal ? allylCurve(placedAt.get(chain[0])!, placedAt.get(chain[1])!, placedAt.get(chain[2])!).middle : { x: mid(at.map((a) => a.x)), y: mid(at.map((a) => a.y)) };
-      eta.push({ metal: sys.metal, atoms: sys.atoms, bonds: drop, ...centre });
+      // (in depth with its ring, as the engine's star is: Clean-up done again would else give it one, an undo step for nothing moved)
+      const depth = laid.depth[n + i];
+      eta.push({ metal: sys.metal, atoms: sys.atoms, bonds: drop, ...centre, ...(depth != null ? { z: depth * k } : {}) });
     }
   }
   const dropped = new Set(eta.flatMap((e) => e.bonds));
   const change: Relayout = { atoms, bonds: dropped.size ? bonds.filter((b) => !dropped.has(b.id)) : bonds, added, removed, ...(eta.length ? { eta } : {}) };
   if (style) roomForLabels(part, change, style);
   if (style && posed.length) allylLinesSeen(part, change, style, posed);
+  // (its middle kept: what was moved since it was put there - a star to its pi system's centre, an allyl posed, a terminal atom set out for
+  //  its label - moves the middle too, and Clean-up done again would move the whole by as much each time. Of the atoms it was put there by,
+  //  the drawing's own, first in the list. A ring kept in perspective is where it was, and the rest is on it)
+  if (!placed && !kept.places.size) {
+    const now = change.atoms.slice(0, n);
+    movedBy(change, ox - mid(now.map((a) => a.x)), oy - mid(now.map((a) => a.y)));
+  }
   change.gaps = gapsOf(part, job, change, laid.wedges.filter((w) => w.to >= 0 && w.to < n && !kept.projected.has(w.from)));
   // (and never a layout with two atoms on each other, or an atom on a bond,
   // where the drawing had none: a picture that misstates the structure - a
@@ -895,7 +908,7 @@ function poseAllyls(
   const posed: Posed[] = [];
   if (!systems.length) return posed;
   // (where the metal's line starts, past its label, and where it stops, short of the curve: as the drawing will have them)
-  const opts = style ? editorLayoutOptions(style, { minLinePx: 0 }) : null;
+  const opts = style ? editorLayoutOptions(style, { minLinePx: 0, ownCuts: false }) : null;
   const zoom = style ? (style.bondLengthPt * 96) / 72 / NOMINAL_BOND_LENGTH : 1;
   const past = (metalEl: string, u: { x: number; y: number }) =>
     opts
@@ -941,7 +954,13 @@ function poseAllyls(
     const d = ownMath.hypot(cx, cy);
     if (d < 1e-9) continue;
     const u = { x: cx / d, y: cy / d };
-    const theta = ownMath.atan2(u.y, u.x) - ownMath.atan2(m.y - c.y, m.x - c.x);
+    // (a chain laid out straight - cinnamyl's, its phenyl beside it - points no way by its middle carbon, which lies between its ends but
+    //  for rounding: square to the chain then, on the side away from the metal, so that it is posed the same each time)
+    const square = { x: (e1.y - e2.y) / chord, y: (e2.x - e1.x) / chord };
+    const straight = ownMath.hypot(m.x - c.x, m.y - c.y) < 1e-6 * bond;
+    const side = square.x * u.x + square.y * u.y < -1e-6 ? -1 : 1;
+    const points = straight ? { x: side * square.x, y: side * square.y } : { x: m.x - c.x, y: m.y - c.y };
+    const theta = ownMath.atan2(u.y, u.x) - ownMath.atan2(points.y, points.x);
     const cos = ownMath.cos(theta);
     const sin = ownMath.sin(theta);
     // (turned about the end carbons' middle; then moved so that the metal's line is seen LINE_SEEN of a bond long between
@@ -967,7 +986,7 @@ function poseAllyls(
       if (i != null) atoms[i] = { ...atoms[i], ...move(atoms[i]) };
     }
     for (const h of added) if (ligand.has(h.on)) Object.assign(h, move(h));
-    posed.push({ metal: sys.metal, chain, ligand: [...ligand], u });
+    posed.push({ metal: sys.metal, chain, ligand: [...ligand, ...(sys.star != null ? [sys.star] : [])], u });
     if (sys.star != null && at.has(sys.star)) {
       const [f1, fm, f2] = chain.map(p);
       atoms[at.get(sys.star)!] = { ...atoms[at.get(sys.star)!], ...allylCurve(f1, fm, f2).middle };
@@ -976,7 +995,7 @@ function poseAllyls(
   return posed;
 }
 
-/** An η3-allyl `poseAllyls` posed: its metal, its chain, the ligand it is part of, and the way from the metal to it. */
+/** An η3-allyl `poseAllyls` posed: its metal, its chain, the ligand it is part of - its star with it - and the way from the metal to it. */
 type Posed = { metal: number; chain: number[]; ligand: number[]; u: { x: number; y: number } };
 
 /**
@@ -988,7 +1007,7 @@ type Posed = { metal: number; chain: number[]; ligand: number[]; u: { x: number;
 function allylLinesSeen(part: Model, change: Relayout, style: DrawingStyle, posed: readonly Posed[]): void {
   const after = relayout({ ...emptyWorkspaceDocument(), model: part, nextId: nextFree(part) }, change).model;
   const lay = drawnAs(after, style);
-  const opts = editorLayoutOptions(style, { minLinePx: 0 });
+  const opts = editorLayoutOptions(style, { minLinePx: 0, ownCuts: false });
   const margin = opts.labelMarginPx ?? opts.fontPx * 0.16;
   const at = new Map(after.atoms.map((a) => [a.id, a]));
   const placed = new Map(change.atoms.map((a, i) => [a.id, i]));
@@ -1011,6 +1030,12 @@ function allylLinesSeen(part: Model, change: Relayout, style: DrawingStyle, pose
   }
 }
 
+/** Everything `change` places moved by (`dx`, `dy`); as it is where that is nothing but rounding. */
+function movedBy(change: Relayout, dx: number, dy: number): void {
+  if (ownMath.hypot(dx, dy) < 1e-12 * NOMINAL_BOND_LENGTH) return;
+  for (const q of [...change.atoms, ...(change.added ?? []), ...(change.eta ?? [])]) Object.assign(q, { x: q.x + dx, y: q.y + dy });
+}
+
 /**
  * A bond from a label to a label at a terminal atom - O-3H, Mg-Br - drawn
  * long enough for the two to keep their margins: where they would take
@@ -1022,7 +1047,7 @@ function allylLinesSeen(part: Model, change: Relayout, style: DrawingStyle, pose
  */
 function roomForLabels(part: Model, change: Relayout, style: DrawingStyle): void {
   // (none drawn out unless a label at a terminal atom has a label beside it: most structures have none)
-  const opts = editorLayoutOptions(style, { minLinePx: 0 });
+  const opts = editorLayoutOptions(style, { minLinePx: 0, ownCuts: false });
   const labelled = new Set(part.atoms.filter((a) => showsLabel({ el: a.el, ...chemistry(a) }, opts)).map((a) => a.id));
   const ends = degrees(part.bonds);
   if (!part.bonds.some((b) => labelled.has(b.a) && labelled.has(b.b) && (ends.get(b.a) === 1 || ends.get(b.b) === 1))) return;
@@ -1061,7 +1086,7 @@ function drawnAs(m: Model, style: DrawingStyle) {
   }));
   const bonds = layoutBonds(m.bonds, new Map(m.atoms.map((a, i) => [a.id, i])));
   // (at the style's own size on the page, as a picture of it is made)
-  return layoutMolecule(atoms, bonds, editorLayoutOptions(style, { minLinePx: 0 }), (style.bondLengthPt * 96) / 72 / NOMINAL_BOND_LENGTH);
+  return layoutMolecule(atoms, bonds, editorLayoutOptions(style, { minLinePx: 0, ownCuts: false }), (style.bondLengthPt * 96) / 72 / NOMINAL_BOND_LENGTH);
 }
 
 /**
@@ -1347,7 +1372,7 @@ export function labelsDrawn(model: Model, ids: readonly number[], style: Drawing
     model.bonds.filter((b) => index.has(b.a) && index.has(b.b)),
     index,
   );
-  const opts = editorLayoutOptions(style);
+  const opts = editorLayoutOptions(style, { ownCuts: false });
   const set = labelSetOf(opts);
   const k = NOMINAL_BOND_LENGTH;
   return (x, y) => {

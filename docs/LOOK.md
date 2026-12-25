@@ -191,13 +191,20 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   grows from its middle over `move` on an eased-out curve
   (`utils/appear`), as a molecule in 3D grows from its centre; every way
   of putting one down does the same (docs/WORKSPACE.md, *Putting things
-  down*). A whole structure taken off the page leaves the same way in
-  reverse: it shrinks to its own middle over `move`, eased in, bonds,
-  letters and the selection's shade together, at one size and one strength
+  down*), and so does what a workflow's step makes, a set opened on the
+  page and a PDF's compounds. A whole structure taken off the page leaves
+  the same way in reverse: it shrinks to its own middle over `move`,
+  eased in, bonds, letters and the selection's shade together, at one size
+  and one strength
   (`utils/appear` `leaveLevel`, `strengthAt`: the square root of its size,
   coming in and going out alike). Both are counted by the
   frames drawn of them, from the first: that frame shows it where it
-  starts, each frame after a step on, and every layer of it at one size.
+  starts, each frame after a step on, and every layer of it at one size
+  and one strength: its rings' circles and colours, what lights it, and
+  what stands by it, its turn handle, its 3D button and its port, with
+  its bonds and letters; and the number under one that a step numbered
+  is as strong as it. Nothing of a structure, or by it, has a time of
+  its own.
 - **Springs**: `SPRING_POP` for a button on the page coming into view: it
   swells a little past its size once and settles (the selection's 3D
   button); going, it shrinks eased, with no swell.

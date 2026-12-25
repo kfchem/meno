@@ -323,7 +323,7 @@ export function drawnBox(model: EditorModel, own?: ReadonlySet<number>): { minX:
 }
 
 /** A drawing laid out as the page lays it out, in Meno's style at its nominal bond length, and the size and set its labels are measured in. */
-function layoutOf(model: EditorModel) {
+export function layoutOf(model: EditorModel) {
   const index = new Map(model.atoms.map((a, i) => [a.id, i]));
   const atoms: LayoutAtom[] = model.atoms.map((a) => ({
     id: a.id,
@@ -338,11 +338,10 @@ function layoutOf(model: EditorModel) {
     const a1 = index.get(b.a);
     const a2 = index.get(b.b);
     if (a1 == null || a2 == null) continue;
-    // (a haptic bond's endpoints are atoms' ids, which the layout takes by
-    // index: as indices, or none where the part lacks its ring - read as
-    // indices, they put the box at NaN, and a set round it was dropped on saving)
+    // (a haptic bond's ends stay atoms' ids, by which the layout looks them up, though a bond's own two atoms are given by their places
+    // in the list: given by place, a ring was looked for among other atoms, or none, and the box was no number. None, where the part
+    // lacks some of its ring)
     const { endpoints, attach: _attach, ...chem } = bondChem(b);
-    const ends = endpoints?.map((e) => index.get(e));
     bonds.push({
       a1,
       a2,
@@ -350,7 +349,7 @@ function layoutOf(model: EditorModel) {
       stereo: b.stereo ?? "none",
       ...(b.dative ? { dative: true } : {}),
       ...chem,
-      ...(ends?.length && ends.every((e) => e != null) ? { endpoints: ends as number[], attach: b.attach ?? "all" } : {}),
+      ...(endpoints?.length && endpoints.every((e) => index.has(e)) ? { endpoints, attach: b.attach ?? "all" } : {}),
     });
   }
   const opts = layoutOptionsFor(MENO, NOMINAL_BOND_LENGTH, { units: "world" });

@@ -18,18 +18,22 @@
  * (`hydrogensFolded`) - an H on a main-group metal too (Li, Mg, Al, Sn:
  * its count kept, folded into the metal's, so that identity stays
  * stoichiometric), while one on a d- or f-block metal, a hydride ligands
- * are drawn round, stays an atom; and the end chalcogens on P, As, Sb, S, Se and Te
+ * are drawn round, stays an atom; which donors of a metal, and which of a
+ * main-group atom's six bonds, are across from each other where given; and the end chalcogens on P, As, Sb, S, Se and Te
  * as one form, whichever is drawn double or charged
  * (perception/chalcogenEnds); and, where centres are drawn in AND or OR
  * groups, the stereoisomers the drawing stands for (`grouped`).
  */
 import { canonicalWritten, symmetryOrbits as orbitsAsDrawn } from "./perception/symmetry";
-import { type Arranged, type LayoutAtom, type LayoutBond, type LayoutInput } from "../layout/perceive";
+import { isMetal, type Arranged, type LayoutAtom, type LayoutBond, type LayoutInput } from "../layout/perceive";
 import type { Axial, Cumulated } from "../layout/stereo";
 import type { Radical } from "./molecule";
 import { aromaticForm } from "./perception/aromatic";
+import { arrangedCentre } from "./perception/elements";
 import { hydrogensFolded, metalHydrogensDrawn, plainHydrogenAtoms } from "./perception/fold";
+import { partsOf } from "./perception/parts";
 import { endsShared, unchargedEnds } from "./perception/chalcogenEnds";
+import { donorsShared } from "./perception/donorEnds";
 import { blanksOf, filledIn, valuesOf } from "./perception/stereo/units";
 import { smallRingSidesDropped } from "./perception/stereo/candidates";
 import { alikeIn, type AlikeTest } from "./perception/stereo/alike";
@@ -79,9 +83,11 @@ export { hydrogensFolded };
  * test of "not given" for identity and for the layout's mark "Which donors
  * are next to each other is not given": two donors alike next to the
  * metal can be different ligands further out ([Pt(NH2Me)2(NH2Et)2]2+'s,
- * [Co(NH2Me)4(NH2Et)2]3+'s), and only the whole structure tells. False
- * for an atom that is no metal of four or six donors, and where no pairing
- * can be (a tripod's).
+ * [Co(NH2Me)4(NH2Et)2]3+'s), and only the whole structure tells. So too
+ * a main-group atom of six bonds (perception/elements `arrangedCentre`),
+ * its hydrogens and a metal's counted among them, drawn or not. False for
+ * an atom that is no such centre, and where no pairing can be (a
+ * tripod's).
  */
 export function arrangementOpen(input: IdentityInput, m: number): boolean {
   // (asked again and again of one structure as a layout is measured - by its metrics and by its assembly, each building the
@@ -108,7 +114,7 @@ function openKey(input: IdentityInput): string {
 const OPEN_KEPT = 1024;
 
 function openNow(input: IdentityInput, m: number): boolean {
-  const others = { ...input, arrangements: (input.arrangements ?? []).filter((x) => x.metal !== m) };
+  const others = hydrogensKeptOn({ ...input, arrangements: (input.arrangements ?? []).filter((x) => x.metal !== m) }, m);
   const folded = plainHydrogenAtoms(others);
   // (the metal's place once the plain hydrogens are folded in: none of them is it)
   const at = m - folded.slice(0, m).filter(Boolean).length;
@@ -123,10 +129,27 @@ function openNow(input: IdentityInput, m: number): boolean {
   // (two metals that set something only together - [Pd2Cl4(PMe3)2]'s cis and trans dimers - are filled in canonical order:
   //  the first alone sets nothing and is filled, the second is then left open. Each is asked alike: with another metal not
   //  given given each of its pairings in turn, is this one then left open. Up to `METALS_ASKED` others)
-  const metals = blanks.filter((b) => b.kind === "metal" && b.at !== at);
+  const metals = blanks.filter((b) => b.kind === "metal" && b.at !== at && !b.mainGroup?.given);
   if (metals.length > METALS_ASKED) return false;
   return metals.some((b) => valuesOf(g, b).some(leftOpen));
 }
+/**
+ * `input` with every hydrogen of main-group atom `m`, counted or drawn, an atom of its own where it has six bonds with them: which of
+ * its groups is across from which is asked of its hydrogens too ([PF4H2]-, its two H's drawn or counted). A metal's are so anyway.
+ */
+function hydrogensKeptOn(input: IdentityInput, m: number): IdentityInput {
+  const on = new Set(input.bonds.flatMap((b) => (b.a === m ? [b.b] : b.b === m ? [b.a] : [])));
+  const hs = input.atoms[m]?.hs ?? 0;
+  if (!input.atoms[m] || isMetal(input.atoms[m].el) || !arrangedCentre(input.atoms[m].el, on.size + hs)) return input;
+  const first = input.atoms.length;
+  const kept = { el: "H", hs: 0, mapped: true as const };
+  return {
+    ...input,
+    atoms: [...input.atoms.map((a, i) => (i === m ? { ...a, hs: 0 } : on.has(i) && a.el === "H" ? { ...a, mapped: true as const } : a)), ...Array.from({ length: hs }, () => kept)],
+    bonds: [...input.bonds, ...Array.from({ length: hs }, (_, k) => ({ a: m, b: first + k, order: 1 }))],
+  };
+}
+
 /** How many other metals not given `arrangementOpen` sets in turn: more, and only the canonical order's fill is asked. */
 const METALS_ASKED = 4;
 
@@ -135,17 +158,22 @@ const METALS_ASKED = 4;
  * (`hydrogensFolded`), each atom's mass number and unpaired electrons made
  * part of what it is, its end chalcogens on P, As, Sb, S, Se and Te in
  * their uncharged form (`unchargedEnds`), its aromatic form
- * (`aromaticForm`), and those ends sharing their double bonds, charges and
- * hydrogens (`endsShared`) - perception/chalcogenEnds.
+ * (`aromaticForm`), those ends sharing their double bonds, charges and
+ * hydrogens (`endsShared`) - perception/chalcogenEnds - and the donors of
+ * a delocalised ligand theirs (perception/donorEnds `donorsShared`).
+ * `before`: as Meno compared one before a ligand's donors shared
+ * (`identityBefore`).
  */
-function compared(input: IdentityInput): LayoutInput {
+function compared(input: IdentityInput, before = false): LayoutInput {
   // (its groups are identity's to write: `grouped`)
   const { groups: _groups, ...drawn } = input;
   // (a metal's hydrogens counted on it drawn as the atoms they are, as a hydride drawn is kept: [PdH]Cl2 is Cl2Pd-H)
   const folded = hydrogensFolded(metalHydrogensDrawn(drawn));
   const atoms = folded.atoms.map(({ isotope, radical, mapped: _mapped, ...a }) => ({ ...a, el: `${a.el}${isotope ? `^${isotope}` : ""}${radical ? `.${radical}` : ""}` }));
   // (no cis or trans on a double bond in a ring of seven or fewer: written there, it states nothing - perception/stereo/candidates)
-  return smallRingSidesDropped(endsShared(aromaticForm(unchargedEnds({ ...folded, atoms }))));
+  const plain = unchargedEnds({ ...folded, atoms });
+  const form = aromaticForm(plain);
+  return smallRingSidesDropped(before ? endsShared(form, true) : endsShared(donorsShared(plain, form)));
 }
 
 /**
@@ -162,6 +190,16 @@ export function identity(input: IdentityInput): { text: string; complete: boolea
   // (a metal whose ligands are not stated - LnPd, MgX: ./ligandsNotStated - is the same as nothing, another such one included)
   if (notStated(input)) return { text: notStatedText(), complete: false };
   const g = compared(input);
+  return input.groups?.length ? grouped(g, input) : written(g);
+}
+
+/**
+ * The identity a structure had before the donors of a delocalised ligand were compared alike, and an iodine's or a xenon's end oxygens
+ * at six bonds: what a file saved then says a step's structure is (ui utils/arrangementsSettled asks it, to take the file's word).
+ */
+export function identityBefore(input: IdentityInput): { text: string; complete: boolean } {
+  if (notStated(input)) return { text: notStatedText(), complete: false };
+  const g = compared(input, true);
   return input.groups?.length ? grouped(g, input) : written(g);
 }
 
@@ -192,17 +230,53 @@ export type Place = GivenPlace | { kind: "axis" | "cumulated"; ends: readonly [n
 /**
  * Which configurations given in `input` set something - its units (foundation part 13): turned over (`waysAt`), the structure writes
  * another identity. One that sets nothing (a wedge at an isopropyl's CH, a cis or trans drawn on a CH=C(CH3)2) writes the same; where
- * none is given, nothing is set. The structure as drawn is written once, on the first ask; each ask writes it turned. Where a search
+ * none is given, nothing is set. Each is asked of its own molecule (`ownPlace`), written as drawn once, on the first ask; each ask writes it turned. Where a search
  * was not complete two texts may be one structure, so a place is then taken to set something: never the other way. A place not given
  * is asked of `waysAt` - each sense of it written - as the page's menu asks it (chem/candidatesDrawn), off the drawing's thread.
  */
 export function unitsOf(input: IdentityInput): (place: Place) => boolean {
-  let drawn: string | null = null;
+  const of = ownPlace(input);
+  const drawn = new Map<IdentityInput, string>();
+  return (whole) => {
+    const found = of(whole);
+    if (!found) return false;
+    const { own, place } = found;
+    const ways = waysAt(own, place);
+    if (ways.length !== 2 || ways[0] !== own) return false;
+    let text = drawn.get(own);
+    if (text == null) drawn.set(own, (text = identity(own).text));
+    return identity(ways[1]).text !== text;
+  };
+}
+
+/**
+ * The molecule or ion of `input` a place is in, alone (perception/parts), with the place in it; null where it is in none. What a
+ * configuration sets is a question of its own molecule, whatever stands beside it, and is asked of that alone. A structure with AND or
+ * OR groups, which may hold centres of several molecules, or with a metal whose ligands are not stated, is asked whole.
+ */
+export function ownPlace(input: IdentityInput): (place: Place) => { own: IdentityInput; place: Place } | null {
+  const parts = input.groups?.length || notStated(input) ? [] : partsOf(input);
+  if (parts.length < 2) return (place) => ({ own: input, place });
+  // (each atom's part, and its place in it; and each bond's, axis's and run's place in its part, which holds them in the whole's order)
+  const part = new Int32Array(input.atoms.length);
+  const at = new Int32Array(input.atoms.length);
+  parts.forEach(({ atoms }, k) => atoms.forEach((a, i) => ((part[a] = k), (at[a] = i))));
+  const placed = (firsts: readonly number[]) => {
+    const n = parts.map(() => 0);
+    return firsts.map((a) => ({ k: part[a], i: n[part[a]]++ }));
+  };
+  const listed = {
+    bond: placed(input.bonds.map((b) => b.a)),
+    axis: placed((input.axes ?? []).map((x) => x.atoms[0])),
+    cumulated: placed((input.cumulated ?? []).map((x) => x.atoms[0])),
+  };
   return (place) => {
-    const ways = waysAt(input, place);
-    if (ways.length !== 2 || ways[0] !== input) return false;
-    drawn ??= identity(input).text;
-    return identity(ways[1]).text !== drawn;
+    if ("ends" in place) {
+      const [e, f] = place.ends;
+      return part[e] === part[f] ? { own: parts[part[e]].own, place: { ...place, ends: [at[e], at[f]] } } : null;
+    }
+    const found = place.kind === "centre" ? { k: part[place.at], i: at[place.at] } : listed[place.kind][place.at];
+    return found && parts[found.k] ? { own: parts[found.k].own, place: { kind: place.kind, at: found.i } } : null;
   };
 }
 

@@ -10,9 +10,10 @@ A wedge says that the bond comes towards you from the atom at its narrow end; a 
 - A bond's right-click menu - unless whole structures are selected, when the menu is theirs - has, among the icons at its top, a wedge and a hashed wedge (their tips: *Wedge*, *Hashed wedge*); pressed again, the icon turns the narrow end to the other atom ([Drawing](drawing#menus)).
 - A wedge you give a bond is narrow at its stereocentre. Where neither end is one, it is narrow at the ring's or the chain's atom, never at the centre of a group such as a tert-butyl's carbon: on tert-butylcyclohexane, at the ring's carbon.
 - A wedge keeps its narrow end at its atom while you draw on: bonds added at either end do not move it.
+- An H drawn at a stereocentre goes with the atom it is on, whether its bond is a wedge or plain, and so does a deuterium there. Choose part of a structure without such an H, and it is still copied, cut, moved, turned and deleted with its atom, so that the configuration comes along. At any other atom, an H on a wedge goes along too, but an H on a plain bond, a deuterium and an H with a charge go only where you choose them too.
 - *Wavy bond*, under *More kinds of bond*, says the configuration at that atom is not known.
 - A structure drawn as a Fischer projection - each stereocentre a cross of plain bonds, one above another - states nothing as drawn. Chosen whole - press and hold it - its right-click menu offers *Read as Fischer projection*: the level bonds at each cross become wedges, and the configuration is then the drawing's. One undo takes it back.
-- A bridged ring system drawn in perspective, such as adamantane or tetrodotoxin, shows the configuration at most of its atoms by the way their bonds point, and those bonds are plain. Where a group is on a ring that looks flat, such as the one at the back of adamantane, its bond is a wedge or a hashed wedge, as on any flat ring: a plain one would not say whether the group is in front of the ring or behind it. A workspace saved before Meno drew these wedges gets them as it opens, or with *Clean up this structure*; the compound is the same.
+- A bridged ring system drawn in perspective, such as adamantane or tetrodotoxin, shows the configuration at most of its atoms by the way their bonds point, and those bonds are plain. A bond you draw out of one of these atoms yourself counts the same way where the tip under the pointer says *axial* or *equatorial*. Where no tip appears, a plain bond says nothing, and Meno rings the atom, dashed: make the bond a wedge or a hashed wedge to say which way round it is. Where a group is on a ring that looks flat, such as the one at the back of adamantane, its bond is a wedge or a hashed wedge, as on any flat ring: a plain one would not say whether the group is in front of the ring or behind it. A workspace saved before Meno drew these wedges gets them as it opens, or with *Clean up this structure*; the compound is the same. An atom is ringed in the same way where the bonds at a stereocentre, as you have moved them, no longer say which way round it is. Point at the ring to read why.
 
 Where a wedge states its configuration only by how its bonds happen to fall - two of them in a line, say - or a double bond has a group almost in line with it, or both groups of one end on the same side of it, Meno rings the atom or the bond, dashed. Point at the ring: "This stereocentre can be read either way as drawn.", or "This double bond can be read as cis or trans as drawn." Move an atom until the ring goes.
 
@@ -38,8 +39,9 @@ An atom or a double bond whose R, S, E or Z you asked for, and which has none, s
 - "No R or S: this N does not keep a configuration."
 - "No R or S: drawn the way round its rings cannot take (in,out, or joined trans)."
 - "No R or S: the structure is too large to work it out."
+- "No R or S: it was not worked out in time." - a change to the structure has it worked out again.
 
-A structure read from a SMILES, typed or pasted, that leaves a configuration open says so in a notice as it comes onto the page, as "1 stereocentre not specified".
+A structure read from a SMILES, typed or pasted, that leaves a configuration open says so in a notice once it is on the page, as "1 stereocentre not specified". For a very large one the notice may be "Whether it leaves any stereochemistry open was not worked out.": check its centres yourself.
 
 Where an E or Z turns into the other in the mirror image, resting the pointer on it says so: "This Z becomes E in the mirror image: the two groups at one of its ends are mirror images of each other."
 
@@ -52,7 +54,8 @@ After each edit, Meno reads the structures it touched again. Where the edit turn
 - "C2: S, now marked unknown" - the drawing now says it is not known;
 - "C2: S, now unclear: " and why - its wedges are there, but say nothing that can be read;
 - "C2: now R" - stated again;
-- "Every stereocentre inverted: the mirror image" - every one of a structure at once.
+- "Every stereocentre inverted: the mirror image" - every one of a structure at once;
+- "This ring is now read as drawn in perspective: 3 stereocentres are given by it." - a chair or a Haworth ring you drew by hand, or read from a scan, that lay aslant and gave no configuration there: turned level, it gives one. If you did not mean that, ⌘Z (Ctrl+Z on Windows) takes the turn back; turning the ring back by hand does not, as it keeps what it was read as.
 
 A double bond is named by its two atoms, as "C4=C5", with E and Z in the same words. There is no mark for what you changed by hand on the bond itself - a wedge made hashed, made plain, turned about: its letter changes, and that is all. The mark asks nothing: the drawing stays as you made it. The mark stays until you edit that structure again; ⌘Z (Ctrl+Z on Windows) gives back the configuration, and the mark goes with the change. A structure that has a mark already keeps one, which lists the changes first.
 

@@ -743,6 +743,16 @@ describe("a set's menu", () => {
     expect(menu(set).listed).not.toContain("Show on the page");
   });
 
+  it("cleans up a set's structures, above its table - with the key where the key does the same, and only where it holds any", () => {
+    const set = target({ kind: "set", id: 4 });
+    const own = menu(set, { setCleanUp: { run: none, key: true }, onOpenAsTable: none, onSaveProcedure: none });
+    expect(own.listed).toEqual(["Clean up its structures", "Open as a table", "Save as procedure…"]);
+    expect(own.html).toMatch(/Clean up its structures<\/span><kbd[^>]*>(⇧⌘K|Ctrl\+Shift\+K)</);
+    // (something else selected: the key acts on that)
+    expect(menu(set, { setCleanUp: { run: none, key: false } }).html).not.toMatch(/⇧⌘K|Ctrl\+Shift\+K/);
+    expect(menu(set, { onOpenAsTable: none }).listed).not.toContain("Clean up its structures");
+  });
+
   it("offers on a wire from a result set held off the page to show its results, and Delete wire still", () => {
     const wire = target({ kind: "wire", id: 9 });
     const held = menu(wire, { shownOnPage: { shown: false, set: none } });
@@ -1134,6 +1144,33 @@ describe("a thing's menu holds only its own rows (docs/EDITOR-2D.md, *What a rig
     // (one group, set apart from the rows above it)
     const html = menu(at, { ...extra, projection: { flat: none, flip: none } }).html;
     expect(html.indexOf("Flip chair")).toBeGreaterThan(html.lastIndexOf('role="separator"'));
+  });
+});
+
+describe("structures superposed, on the menu", () => {
+  const base = { otherLook: { name: "Balls and sticks", atoms: "balls" as const, run: none }, onTurnOnce: none, chosen: 0, onMeasure: none, onResetTurn: none, onCut: none, onCopy: none };
+  const superposition = { pale: true, onPale: none, onSeparate: none };
+
+  it("lists Superpose beside a selection that offers it, and on a molecule of it - there once", () => {
+    const beside = target({ selection: "here", drawing: false });
+    expect(menu(beside, { onSuperpose: none }).listed).toContain("Superpose");
+    expect(menu(beside).listed).not.toContain("Superpose");
+    const on = target({ kind: "molecule3d", id: 1, selection: "here" });
+    const listed = menu(on, { onSuperpose: none, molecule3d: { ...base, onSuperpose: none } as never }).listed;
+    expect(listed.filter((name) => name === "Superpose")).toHaveLength(1);
+    expect(menu(on, { molecule3d: base as never }).listed).not.toContain("Superpose");
+  });
+
+  it("lists Separate for a superposition, and what its structures are told apart by as one row, its choices shut", () => {
+    for (const m of [
+      menu(target({ kind: "molecule3d", id: 1 }), { molecule3d: { ...base, superposition } as never }),
+      menu(target({ selection: "here", drawing: false }), { superposition }),
+    ]) {
+      expect(m.listed).toContain("Separate");
+      expect(m.listed).not.toContain("Superpose");
+      expect(m.chosen["Told apart by"]).toBe("Paleness");
+      expect(m.listed).not.toContain("Colour");
+    }
   });
 });
 

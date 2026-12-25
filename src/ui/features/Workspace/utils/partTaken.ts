@@ -3,11 +3,13 @@ import { drawnOf } from "../fileActions";
 import { styleOf } from "../../../../lib/chem/style";
 import { carriedByCycle, cycleThings } from "./cycles";
 import { partToCopy, schemeAmong } from "./copyPaste";
-import { atomsTaken, bondsAmong } from "./selection";
+import { withMapsTaken } from "./mapsCopied";
+import { atomsTaken, bondsAmong, withTheirHydrogens } from "./selection";
 import { selectedOf } from "../store/slices/selectionSlice";
 import { tieRenumbered } from "./tiedCaptions";
 import { carriedOf } from "./workspace";
 import { setMembers } from "../workflow/entries";
+import { namesCarried } from "../workflow/atomsNamed";
 import { partsOf } from "../workflow/parts";
 import { relationAtoms } from "../../../../lib/chem/relation";
 import { freeSelected } from "./orbitals";
@@ -63,11 +65,13 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
   const others = pictures.length + words.length + pdfs.length + sheets.length + slides.length + shapes.length + lone.length + lonePluses.length + inks.length + cycles.length + pushes.length > 0;
   const heldAtoms = new Set([...held.flatMap((h) => h.structures.flat()), ...onCycles.flatMap((o) => o.atoms)]);
   const own = only != null ? { atoms: new Set<number>(), bonds: new Set<number>() } : state.sel;
-  const sel = heldAtoms.size ? { atoms: new Set([...own.atoms, ...heldAtoms]), bonds: new Set([...own.bonds, ...bondsAmong(model, heldAtoms)]) } : own;
+  const chosen = heldAtoms.size ? { atoms: new Set([...own.atoms, ...heldAtoms]), bonds: new Set([...own.bonds, ...bondsAmong(model, heldAtoms)]) } : own;
+  // (and the H's at a stereocentre selected, which say its configuration, and those on a wedge: they go with it, as Delete takes them)
+  const sel = withTheirHydrogens(model, chosen);
   // (what the copy holds of the drawing: the selection, and the atoms of the arrows selected with it)
   const copied = pushAtoms.size ? { atoms: new Set([...sel.atoms, ...pushAtoms]), bonds: sel.bonds } : sel;
   const sel3d = new Set([...state.sel3d, ...held.flatMap((h) => h.molecules)]);
-  const flow = only != null || (!selFlow.sets.size && !selFlow.steps.size) ? undefined : partsOf(state, selFlow.sets, selFlow.steps);
+  const flow = only != null || (!selFlow.sets.size && !selFlow.steps.size) ? undefined : namesCarried(partsOf(state, selFlow.sets, selFlow.steps), state.fullModel);
   const pointed = only == null && !selectedOf(state).any;
   const around = pointed ? hovered.atomId ?? model.bonds.find((b) => b.id === hovered.bondId)?.a ?? null : null;
   const whole = partToCopy(drawnOf(state), copied, around);
@@ -75,7 +79,8 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
   //  arrow's atoms)
   const taken = atomsTaken(model, sel);
   const drawn = whole && pushAtoms.size ? withRelations(whole, (whole.relations ?? []).filter((r) => state.selPushes.has(r.id) || (relationAtoms(r, refPageOf(model)) ?? []).every((id) => taken.has(id)))) : whole;
-  // (the atoms the part holds only as the ends of a bond selected alone, or of an arrow selected for itself: copied, not cut)
+  // (the atoms the part holds only as the ends of a bond selected alone, or of an arrow selected for itself, and the H's that go with
+  //  those: copied, not cut)
   const ends = drawn ? new Set([...atomsTaken(model, copied)].filter((id) => !sel.atoms.has(id))) : new Set<number>();
   const ids3d =
     only != null ? [only] : sel3d.size ? [...sel3d] : pointed && hovered3d && !drawn ? [hovered3d.id] : [];
@@ -89,7 +94,7 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
   // (each arrow and "+" once: among the atoms, or selected for itself)
   const allArrows = [...(drawn?.arrows ?? []), ...lone.filter((a) => !drawn?.arrows?.some((x) => x.id === a.id))];
   const allPluses = [...(drawn?.pluses ?? []), ...lonePluses.filter((p) => !drawn?.pluses?.some((x) => x.id === p.id))];
-  const part: Drawn = {
+  const all: Drawn = {
     ...(drawn ?? { atoms: [], bonds: [] }),
     ...(allArrows.length ? { arrows: allArrows } : {}),
     ...(allPluses.length ? { pluses: allPluses } : {}),
@@ -105,6 +110,8 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
     ...(cycles.length ? { cycles } : {}),
     ...(orbitals.length ? { relations: [...(drawn?.relations ?? []), ...orbitals] } : {}),
   };
+  // (the atom maps that go whole with it, and what the others put on it: utils/mapsCopied)
+  const part = withMapsTaken(all, { ...state, model: state.fullModel ?? model }, ids3d);
   // (a bond between two such ends goes only where it is selected itself; one to an atom that goes, with that atom; an arrow on the atoms
   //  where it is selected itself, or with the atoms it is drawn on; and of the reaction arrows, "+" signs and words, those selected
   //  themselves and those among the atoms that go, as Delete takes them - not a compound's number, or an arrow, that only lies by such
@@ -136,5 +143,5 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
  * shows, as an export's do.
  */
 export function copiedMolecules(state: Parameters<typeof carriedOf>[0], ids: readonly number[]): Carried3D[] {
-  return carriedOf(state).filter((_, i) => ids.includes(state.molecules3d[i].id));
+  return carriedOf(state, ids);
 }

@@ -32,7 +32,8 @@ import { pagePx } from "./units";
  * words' most; the rows' gap, line and size, a group's name's size, the bars'
  * name's line; the slider's track, its room above and below, and its thumb;
  * the fold's chevron and how wide a press on it is taken; the dot a set's
- * chip is marked with, and how wide a press on it is taken.
+ * chip is marked with, and how wide a press on it is taken; the dot of a
+ * colour before a row's name, and the room between the two.
  */
 export const LIVE = {
   width: 196,
@@ -56,6 +57,8 @@ export const LIVE = {
   foldHit: 24,
   mark: 6,
   markHit: 14,
+  dot: 7,
+  dotGap: 5,
 } as const;
 
 /** The bars' colours: the frame shown, the one pointed at, the rest - its HTML's. */
@@ -78,7 +81,7 @@ export function chipMarkAt(box: Rect, heightPx: number): { x: number; y: number 
 const TONE: Record<SaidRun["tone"], string> = { quiet: COLORS.quiet, ink: COLORS.ink, attention: COLORS.attention };
 
 /** A row of a group as it is laid: its name, its value in as many lines as its column holds it, and where it starts below the details' top. */
-type LaidRow = { label: string; lines: string[]; marked?: boolean; top: number };
+type LaidRow = { label: string; lines: string[]; marked?: boolean; dot?: string; top: number };
 /** A group as it is laid: its reader's name and its own, where each starts below the details' top, its rows, and how wide its names' column is. */
 type LaidGroup = { source?: { text: string; top: number }; name: { text: string; top: number; folded: boolean }; rows: LaidRow[]; labels: number; value: number };
 
@@ -91,16 +94,18 @@ type LaidGroup = { source?: { text: string; top: number }; name: { text: string;
  */
 export type DetailsLaid = { width: number; height: number; groups: LaidGroup[]; made: { width: number; height: number; group: number } | null };
 
-/** The rows of a group in a column `most` wide: names whole, values wrapped in what is left; how wide that is and how tall. */
+/** The rows of a group in a column `most` wide: names whole, values wrapped in what is left - one that goes on under a name, having none itself, in the whole of it; how wide that is and how tall. */
 function laidRows(rows: CardGroups[number]["rows"], most: number, top: number): { rows: LaidRow[]; labels: number; value: number; width: number; height: number } {
-  const labels = rows.reduce((w, r) => Math.max(w, textWidth(r.label, LIVE.rowSize)), 0);
-  const values = rows.reduce((w, r) => Math.max(w, textWidth(r.text, LIVE.rowSize)), 0);
-  const width = Math.min(most, labels + LIVE.rowGap + values);
+  const labels = rows.reduce((w, r) => Math.max(w, textWidth(r.label, LIVE.rowSize) + (r.dot ? LIVE.dot + LIVE.dotGap : 0)), 0);
+  const goesOn = (r: (typeof rows)[number], k: number) => k > 0 && !r.label && !r.dot;
+  const values = rows.reduce((w, r, k) => Math.max(w, textWidth(r.text, LIVE.rowSize) + (goesOn(r, k) ? 0 : labels + LIVE.rowGap)), 0);
+  const width = Math.min(most, values);
   const value = Math.max(0, width - labels - LIVE.rowGap);
   let y = top;
-  const laid = rows.map((r) => {
-    const lines = value > 0 ? wrapText(r.text, LIVE.rowSize, value).map((l) => l.text) : [r.text];
-    const row = { label: r.label, lines: lines.length ? lines : [""], marked: r.marked, top: y };
+  const laid = rows.map((r, k) => {
+    const room = goesOn(r, k) ? width : value;
+    const lines = room > 0 ? wrapText(r.text, LIVE.rowSize, room).map((l) => l.text) : [r.text];
+    const row = { label: r.label, lines: lines.length ? lines : [""], marked: r.marked, ...(r.dot ? { dot: r.dot } : {}), top: y };
     y += row.lines.length * LIVE.rowLine;
     return row;
   });
@@ -409,7 +414,9 @@ export function liveChip(s: ChipState, at: { x: number; y: number }, view: PageV
 
   /** A row: its name at `left`, its value's lines ending at `left + inner`, from `top0` down. */
   function rowAt(key: string, left: number, top0: number, _labels: number, inner: number, r: LaidRow, shown: number): void {
-    text(`${key}:label`, left, top0, LIVE.rowLine, r.label, LIVE.rowSize, COLORS.quiet, shown);
+    if (r.dot && shown > 0)
+      shapes.push({ kind: "ring", key: `${s.key}:${key}:dot`, x: cx + P(left + LIVE.dot / 2), y: top - P(top0 + LIVE.rowLine / 2), diameterPx: LIVE.dot, fill: r.dot, opacity: o * shown, z: zBase + 1 });
+    text(`${key}:label`, left + (r.dot ? LIVE.dot + LIVE.dotGap : 0), top0, LIVE.rowLine, r.label, LIVE.rowSize, COLORS.quiet, shown);
     r.lines.forEach((l, i) => text(`${key}:${i}`, left + inner - textWidth(l, LIVE.rowSize), top0 + i * LIVE.rowLine, LIVE.rowLine, l, LIVE.rowSize, r.marked ? COLORS.attention : COLORS.ink, shown));
   }
 }

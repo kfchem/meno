@@ -44,7 +44,8 @@ src/
   lib/core/               tab state: types.ts (TabKind, State, Action), state.ts (reducer)
   lib/chem/               layout2d.ts (2D depiction primitives), style.ts / styleFields.ts (drawing style),
                           labelFonts.ts (label typefaces, letter by letter), kerning.ts (how a typeface's
-                          letters stand together, from its file), ctfile.ts (molfiles,
+                          letters stand together, from its file), readerFaces.ts (the typefaces a
+                          metafile names for letters its own has not: docs/FILE-IO.md), ctfile.ts (molfiles,
                           SDfiles and Rxnfiles read as CTfile Formats has them: docs/CTFILE.md),
                           pdb.ts (PDB files read and written as the wwPDB's format v3.3 has them)
   lib/platform/           shellTies.json: the files that reach the desktop shell (*Meno in a browser page*)
@@ -65,7 +66,8 @@ src/
   lib/entry.ts            the entry record a workflow's molecule is (docs/WORKFLOWS-FOUNDATION.md, PR 1)
   lib/chem/identity.ts    a structure's identity (its canonical text, Kekulé-free) and symmetry: orbits from the
                           automorphisms Clean-up's canonical search finds, and the group they generate, capped
-  lib/doc/                documents and undo; savers.ts; saving.ts: which tabs say "Saving…"; menoFile.ts: the workspace file, a zip
+  lib/doc/                documents and undo; savers.ts; saving.ts: which tabs say "Saving…"; beingWritten.ts, closing.ts:
+                          the files being written, and the window's closing, which waits for them; menoFile.ts: the workspace file, a zip
                           (mimetype, workspace.json, files kept by SHA-256), written off the page
                           (menoFileWorker.ts) - docs/FILE-IO.md, *The workspace file*
   lib/roles/              the roles' workers (RDKit's, for now): client, sidecar, the MOL blocks they are asked about
@@ -84,6 +86,11 @@ src/
                           (sameEverywhere) and src/lib/layout/sameEverywhere.test.ts hold it, `npm run layout-engines` measures it on a
                           Mac (docs/LAYOUT-2D.md, *The same drawing in every engine*)
   lib/chem/reactionMap.ts a reaction's full atom map in 3D, hydrogens included (accelMapper.ts: ACCeL's mapper, ported; docs/ATOM-MAPPING.md)
+  lib/chem/atomOrder.ts   two geometries of one compound listed in two atom orders: which atom of one is which of the other, by bonds and by
+                          where they stand, or why it is not certain (docs/ATOM-MAPPING.md, *One compound, its atoms in another order*)
+  lib/chem/equalAtoms.ts  of a molecule's equal atoms, which is which so that one geometry lies nearest another: the least RMSD, every
+                          atom counted, and whether every way was tried (the same place)
+  lib/chem/writtenForms.ts whether two ways one structure is written are one by resonance, told by its electrons (the same place)
   lib/chem/superpose.ts   one structure in 3D laid on another: which atoms correspond - by their bonds (pairing.ts), or chain on chain
                           (chainsOnto.ts: by their sequences, align.ts, where these are more alike than chance makes them, kinship.ts, and
                           not only by what repeats in them, repeatedStretches.ts; by their fold, foldFit.ts; by their numbers) - what
@@ -99,14 +106,15 @@ src/
   lib/chem/cip/           R/S and E/Z by Meno's own reading of the CIP rules: prepare.ts (the 1966 conventions), digraph.ts,
                           rank.ts (rules 1a to 5), in3d.ts (a molecule in 3D's) - docs/CIP.md; on the drawing by Workspace/chem/cipMarks (cipWorker.ts)
   lib/chem/perception/    the core of what the chemistry reads of a structure (one definition per concept): graph.ts (the graph the core
-                          reads), facts.ts (a graph's neighbours, bonds, pieces and rings, worked out once per graph object), rings.ts (the smallest set of smallest rings, every ring alike in size to one - `ringsAlike`, which `Facts.everyRing` gives for one ring system on its first asking, the same rings whatever the order of the atoms - and what two rings share: spiro, fused, bridged - `sharesThreeAtoms`, the one test of two rings bridged), cages.ts (whether rings are bridged as a set, whether a ring system is a cage and which part of one is its cage core - read from every smallest set of its rings - and a cage's atoms whose configurations are tied, with the sizes they are read at named once: the one answer the layout, the stereo count, the CIP and the UI ask), aromatic.ts (Meno's rule for an aromatic ring: an atom's pi electrons, counted 4n + 2 by ring and by pair of rings fused at a bond; its count of an atom's pi electrons, charge and all, is the one lib/chem/aromaticSides takes for a five-ring drawn as aromatic), elements.ts (what kind of element: the metals, the elements that are none, and each set a reader takes, under its name), hydrogens.ts (an atom's hydrogens that are no atoms of their own, counted once - hydrogenCounts, an aromatic bond by its Kekulé order - the valence they are counted against, and Meno's other valence tables side by side, each under its name - a formula's, a label's, a carrier's, OpenSMILES's, and the lone pair's and the CIP's valence electrons - each imported back by the file whose table it is; lib/chem/molecule re-exports the count), acyls.ts (an acyl carbon and its kind, read from what it is bound to, never a name: an acid, an ester, an anhydride, an amide, a carbamate, a carbonate, a urea, a thioester, an acyl halide, a ketone, an aldehyde, with the atom of its double bond - an O, or the S or N of a thioamide's or an amidine's - and whether it is in a ring; `Facts.acyls` gives it on its first asking, and `isAcidCarbonyl` is the one test of an acid's carbonyl the layout asks), residues.ts (at a peptide's alpha carbon, the neighbour that carries the backbone on: what the layout grows a peptide by), steroids.ts (the steroid skeletons of a structure, each of its seventeen carbons at its locant and C-18 and C-19, read from locantParents.ts's cyclopenta[a]phenanthrene: what the layout sets a steroid's frame by, `Facts.steroids`), ringPairs.ts (two ring systems on one bond, the only two of their piece, and the principal one of them by the graphical rules' four steps - more rings, larger rings, more multiple bonds, more heteroatoms: what the layout sets at the lower left of the other), macrolactones.ts (the rings of twelve or more with an ester in them, each ring numbered from each ester's carbonyl carbon away from its ring O: what the layout lays a macrolide's ester on the left by, and reads which way its ring runs by where two drawings score alike), skeletonParents.ts (the parent skeletons whose way of lying is a fact of the skeleton, not a rule - ingenane, saxitoxin, artemisinin, gibberellane, one line each: where a structure has one, found by the graph alone, its atom at each locant, and which of its parts lies at the left, which to the right rising so many degrees, and which below: what the layout sets the frame of a bridged or compact polycycle by), kekule.ts (Kekulé orders for aromatic bonds; lib/chem/kekulize re-exports them), fold.ts (the one test of a plain hydrogen, plainHydrogen, and the one fold of them into the atoms they are on, hydrogensFolded, its configuration carried; lib/chem/identity re-exports the fold), chalcogenEnds.ts (the end chalcogens on P, As, Sb, S, Se and Te as identity compares them: the uncharged form, and the ends of one centre sharing their double bonds, charges and - within one element - hydrogens), flatRings.ts (the rings a structure holds flat and its aromatic atoms as drawn, by aromatic.ts's rule: what a conformer search, what a structure leaves open and the lone-pair rule ask; lib/chem/aromaticity and lib/chem/conformersSought re-export them), stereo/units.ts (where a structure can carry a configuration and carries none, and identity's fill of each that sets nothing - filledIn; lib/chem/identity imports it back and re-exports it), stereo/candidates.ts (Meno's candidates by shape: every atom and bond that can carry a configuration, whether it carries one or not, each with why, and why not for a place asked that cannot - centres of four groups and of three with a lone pair, double bonds, runs of cumulated double bonds, axes the drawing states; the drawing's reader, stereo/from2d, reads a configuration only where it puts a centre), stereo/open.ts (which candidates are open - none read, and one would say something - and which read are stated, with what a centre's bonds and hydrogen are for its marks: the one answer, `openIn`, asked by identity's `placesOpen` by the input's atoms, and by stereo/from2d with nothing read for which end of a hashed or bold line is a stereocentre; docs/CIP.md, *Open places*), stereo/movingCN.ts (the C=N bonds whose E/Z is none of their own, with why; lib/chem/stereoOpen re-exports it), stereo/from3d.ts (a configuration read from atoms' places in space - a centre's sense, a double bond's side, an allene's axis and an odd cumulene's cis or trans - by stereo/geometry, each under its reader's named tolerance; lib/chem/stereoOpen re-exports `configuredFrom`, and the CIP's reading of a molecule in 3D reads its runs here), stereo/lonePairs.ts (which atoms of three keep a configuration by their lone pair - Meno's rule, with its known answers - the one test of a double bond's end as trigonal-planar, trigonalEnd, and the other callers' lists of atoms with a lone pair, each under its name; lib/chem/lonePairCentres re-exports the rule), stereo/types.ts (the
+                          reads), facts.ts (a graph's neighbours, bonds, pieces and rings, worked out once per graph object), rings.ts (the smallest set of smallest rings, every ring alike in size to one - `ringsAlike`, which `Facts.everyRing` gives for one ring system on its first asking, the same rings whatever the order of the atoms - and what two rings share: spiro, fused, bridged - `sharesThreeAtoms`, the one test of two rings bridged), cages.ts (whether rings are bridged as a set, whether a ring system is a cage and which part of one is its cage core - read from every smallest set of its rings - and a cage's atoms whose configurations are tied, with the sizes they are read at named once: the one answer the layout, the stereo count, the CIP and the UI ask), aromatic.ts (Meno's rule for an aromatic ring: an atom's pi electrons, counted 4n + 2 by ring and by pair of rings fused at a bond; its count of an atom's pi electrons, charge and all, is the one lib/chem/aromaticSides takes for a five-ring drawn as aromatic), elements.ts (what kind of element: the metals, the elements that are none, and each set a reader takes, under its name), hydrogens.ts (an atom's hydrogens that are no atoms of their own, counted once - hydrogenCounts, an aromatic bond by its Kekulé order - the valence they are counted against, and Meno's other valence tables side by side, each under its name - a formula's, a label's, a carrier's, OpenSMILES's, and the lone pair's and the CIP's valence electrons - each imported back by the file whose table it is; lib/chem/molecule re-exports the count), acyls.ts (an acyl carbon and its kind, read from what it is bound to, never a name: an acid, an ester, an anhydride, an amide, a carbamate, a carbonate, a urea, a thioester, an acyl halide, a ketone, an aldehyde, with the atom of its double bond - an O, or the S or N of a thioamide's or an amidine's - and whether it is in a ring; `Facts.acyls` gives it on its first asking, and `isAcidCarbonyl` is the one test of an acid's carbonyl the layout asks), residues.ts (at a peptide's alpha carbon, the neighbour that carries the backbone on: what the layout grows a peptide by), steroids.ts (the steroid skeletons of a structure, each of its seventeen carbons at its locant and C-18 and C-19, read from locantParents.ts's cyclopenta[a]phenanthrene: what the layout sets a steroid's frame by, `Facts.steroids`), ringPairs.ts (two ring systems on one bond, the only two of their piece, and the principal one of them by the graphical rules' four steps - more rings, larger rings, more multiple bonds, more heteroatoms: what the layout sets at the lower left of the other), macrolactones.ts (the rings of twelve or more with an ester in them, each ring numbered from each ester's carbonyl carbon away from its ring O: what the layout lays a macrolide's ester on the left by, and reads which way its ring runs by where two drawings score alike), skeletonParents.ts (the parent skeletons whose way of lying is a fact of the skeleton, not a rule - ingenane, saxitoxin, artemisinin, gibberellane, one line each: where a structure has one, found by the graph alone, its atom at each locant, and which of its parts lies at the left, which to the right rising so many degrees, and which below: what the layout sets the frame of a bridged or compact polycycle by), kekule.ts (Kekulé orders for aromatic bonds; lib/chem/kekulize re-exports them), fold.ts (the one test of a plain hydrogen, plainHydrogen, and the one fold of them into the atoms they are on, hydrogensFolded, its configuration carried; lib/chem/identity re-exports the fold), chalcogenEnds.ts (the end chalcogens on P, As, Sb, S, Se and Te as identity compares them: the uncharged form, and the ends of one centre sharing their double bonds, charges and - within one element - hydrogens), donorEnds.ts (the like donors of a delocalised ligand on a metal, or on a main-group atom of six bonds, as identity compares them: an acetylacetonate's two oxygens one kind, whichever is drawn with the double bond), flatRings.ts (the rings a structure holds flat and its aromatic atoms as drawn, by aromatic.ts's rule: what a conformer search, what a structure leaves open and the lone-pair rule ask; lib/chem/aromaticity and lib/chem/conformersSought re-export them), stereo/units.ts (where a structure can carry a configuration and carries none, and identity's fill of each that sets nothing - filledIn; lib/chem/identity imports it back and re-exports it), stereo/candidates.ts (Meno's candidates by shape: every atom and bond that can carry a configuration, whether it carries one or not, each with why, and why not for a place asked that cannot - centres of four groups and of three with a lone pair, double bonds, runs of cumulated double bonds, axes the drawing states; the drawing's reader, stereo/from2d, reads a configuration only where it puts a centre), stereo/open.ts (which candidates are open - none read, and one would say something - and which read are stated, with what a centre's bonds and hydrogen are for its marks: the one answer, `openIn`, asked by identity's `placesOpen` by the input's atoms, and by stereo/from2d with nothing read for which end of a hashed or bold line is a stereocentre; docs/CIP.md, *Open places*), stereo/movingCN.ts (the C=N bonds whose E/Z is none of their own, with why; lib/chem/stereoOpen re-exports it), stereo/from3d.ts (a configuration read from atoms' places in space - a centre's sense, a double bond's side, an allene's axis and an odd cumulene's cis or trans - by stereo/geometry, each under its reader's named tolerance; lib/chem/stereoOpen re-exports `configuredFrom`, and the CIP's reading of a molecule in 3D reads its runs here), stereo/lonePairs.ts (which atoms of three keep a configuration by their lone pair - Meno's rule, with its known answers - the one test of a double bond's end as trigonal-planar, trigonalEnd, and the other callers' lists of atoms with a lone pair, each under its name; lib/chem/lonePairCentres re-exports the rule), stereo/types.ts (the
                           types for a centre, a double bond, an axis and an odd cumulene), stereo/from2d.ts (the reader of a drawing's
                           configuration: wedges, depth, the lines that say none; a cage's solid fitted to the drawing is handed in by its caller -
                           the layout's by lib/layout/drawn, which keeps every name it had, the core's own, projection/cageFit, by
-                          projection/cageWords through `fitsRead`), stereo/senses.ts (a volume and an axis's turn as drawn, a
+                          projection/cageWords through `fitsRead`; where a cage's atom has its free places is read from the solid the drawing itself shows, projection/drawnSolid), stereo/senses.ts (a volume and an axis's turn as drawn, a
                           tetrahedron's free corners; the layout imports them back), ringAxis.ts (a lone six-ring that is its piece's parent, its one pair of opposite atoms that both carry a group, the end on top and the ring atom whose principal group is to the right: what the layout stands the ring upright by), symmetry.ts (a structure's symmetry classes,
                           its orbits under the automorphisms found, and its canonical ranks and text: the one refinement and search,
-                          which identity and the layout's own orders (lib/layout/canonical) take). Two rules, each kept by a test: it imports nothing of the layout's,
+                          which identity and the layout's own orders (lib/layout/canonical) take; a drawing of several molecules searched with what each says of itself, so that
+                          like ones are not tried against each other, the text the same), parts.ts (a drawing's parts - its molecules and ions - each as a structure of its own). Two rules, each kept by a test: it imports nothing of the layout's,
                           the UI's or any other lib/chem file but the element table, and of the rest of lib nothing but lib/ownMath, arithmetic as pure as it is (boundary.test.ts), and a concept it is to define
                           has no new copy outside it (oneDefinition.test.ts: the copies still standing are listed, each with the part
                           that moves it, and the list only shrinks). The layout and the rest of lib/chem import from it, never the reverse.
@@ -117,7 +125,7 @@ src/
                           half-chair, envelope, Haworth ring, Newman pair, rings fused on a chair - and views.ts - the standard views, the textbook's
                           chair and Haworth ring as drawn (`drawn`) and their depth - and embed.ts, the solid of a structure's rings found from its bonds alone (`embed`, `solidOf`: the order of
                           atoms the structure leaves alike is handed in), ringShape.ts, which ring of it is a chair, a boat or flat, and crossed.ts, which of two bonds that cross in a flat drawing is behind. The layout draws these solids and asks them of the core. cageFit.ts fits a cage's solid to a
-                          drawing of it in perspective, and cageWords.ts tells from it, and from how the rings are drawn, where a bond out of the cage is axial or equatorial (docs/EDITOR-2D.md,
+                          drawing of it in perspective, drawnSolid.ts gives the solid such a drawing shows by its own places alone, and cageWords.ts tells from that, and from how the rings are drawn, where a bond out of the cage is axial or equatorial (docs/EDITOR-2D.md,
                           *Projections*); the pointer's tip asks it in a worker (Workspace/projections/cageTip, cageTipWorker.ts). It imports nothing outside the core.
   samples/                textbook structures and reactions for the tests and the workflow's 3D node
                           (see samples/README.md)
@@ -146,6 +154,8 @@ src/
   ui/network/             consent dialog, activity cards, Settings › Network
   ui/views/registry       TabKind -> { Component, create } table
   ui/views/Deck           renders every open tab, hides inactive ones with CSS
+  ui/views/leaving        a tab, or the window, closing: what would go with it,
+                          what is asked, and what each answer does
   ui/views/openFile       a file to the tab it opens in: Open (Ctrl/Cmd+O)
   ui/features/
     Workspace/            the workspace: 2D editor, molecules in 3D, texts, PDFs, workflows (see below)
@@ -185,6 +195,9 @@ site/                     the website, kfchem.github.io/meno: plain HTML, CSS an
                           frames/ holds the app's pictures its story steps through
   manual/                 the manual, in English and Japanese, built from its Markdown into the
                           website by scripts/site/manual.mjs (docs/MANUAL.md)
+scripts/figure/draw, scripts/figure/still, scripts/document
+                          figures as SVG, pictures in 3D as PNG and a workspace, each made from a manifest
+                          by the app's own code, without the app (docs/MANIFESTS.md)
 ```
 
 ## Tabs and views
@@ -305,6 +318,14 @@ its own history (Ctrl+Z belongs to the active tab, not the whole app), edits
 sharing a `coalesceKey` inside a short window collapse into one step (a drag
 must not need one undo per frame), and the stack is capped.
 
+A choice taken for something that may yet not happen - raw outputs left out
+for a save that is then cancelled, or fails - is made with
+`trial(label, updater, without)`: one step like any other, and what takes it
+out of the history again wherever it is by then, as if it had never been.
+The steps made since stay, each state of theirs given without it, so that no
+Undo or Redo comes to a page with the choice still on; and where nothing was
+done since, what was there to redo before it is there again.
+
 On a Mac the app menu's Edit > Undo and Redo go the same way as the keys
 (`lib/doc/editMenu`, `src-tauri/src/editmenu.rs`): Tauri's own items undo only
 what the web view edits, so the two are Meno's. Choosing one tells the page,
@@ -342,8 +363,8 @@ A change set does its work at once. One whose `act` waits - returns a
 promise - is refused, by its type and as soon as it returns: what it edited
 after its wait would be told from no edit of the person's. What it made
 before stays one step, to drop. While a change set runs, nothing of the
-history may be gone back on (undo, redo, a drop, a take-back, a reset), so
-that none takes back a step it did not make. An edit a listener made as it
+history may be gone back on (undo, redo, a drop, a take-back, a trial, a
+reset), so that none takes back a step it did not make. An edit a listener made as it
 was told of one would be made within the change set too; no listener edits
 today.
 `subscribe` matches React's `useSyncExternalStore`; nothing in `lib/doc`
@@ -525,9 +546,10 @@ The page itself can stop under Meno: the system takes its process away
   window stopped working again, soon after it was started again." or
   "Meno's window stopped working.", what was not saved, the save, "Meno
   will close."), and Meno closes as a quit closes it once it is
-  dismissed (`RunEvent::Exit`: its sidecars ended; a running job goes on
-  apart from Meno, as after any quit). A save being written - the save of an
-  earlier page too - is waited for
+  dismissed (`RunEvent::Exit`: its sidecars ended, a file still being
+  written given a moment and else given up - `underway.rs`; a running job
+  goes on apart from Meno, as after any quit). A save being written - the
+  save of an earlier page too - is waited for
   first, at most `CLOSE_WAIT`, half a minute, as the window shows nothing
   meanwhile; past it the message says "that save had not ended: once Meno is
   started again, open Route.meno to see what it holds." Stops after Meno has
@@ -707,6 +729,62 @@ what a drag there does, not what grabs it, and none is a hand:
   set them up (size, colour). Clickable rows and buttons show the arrow,
   as a desktop program's do, not a pointing hand.
 
+## Work off the drawing thread
+
+What takes longer than a frame is worked out in a web worker, and every worker
+kept for one kind of job goes by one rule, written once
+(`lib/work/keptWorker.ts`):
+
+- **A job is worked out as long as somebody waits for it.** Who asks may leave
+  (an `AbortSignal`): the drawing it was asked of is changed or gone, the paste
+  is undone or stopped, the step is stopped, the view closed. A job the last of them has
+  left is dropped - at once while it waits its turn; where the worker is at it, it
+  has a moment more to end (a quarter of a second), and then the worker is let go
+  and a new one made for the rest.
+- **A job has a limit suited to what it is**, counted from its own turn, never
+  from its asking. Past it the worker is let go and the job refused, and that is
+  said where its result would stand.
+- **A worker that fails takes the job it was at with it, and no other.** The rest
+  go to a new one.
+- **What did not come is not begun again in a circle.** A job with a name (`key`)
+  that failed or ran out of time is refused for a minute; asked anew after that it
+  is tried again, and each time it fails once more the wait is twice as long, so
+  that two structures that never end cannot take turns for ever. An answer
+  forgets it. Who keeps answers by name keeps no failure past that
+  (`givenUp`).
+- **What a person asked for comes, within its limit.** A structure pasted,
+  typed or found by its name arrives also where the page was edited, or wiped,
+  meanwhile; it is dropped by an undo, by *Stop* and by the workspace closed, and
+  one typed in Quick Add by its closing. An undo takes the latest thing: what was
+  done on the page since the paste began first, and the paste only when nothing
+  of it is left (`lib/doc/begun.ts`). It comes in between two of the chemist's
+  own edits, never inside a drag or a word being typed (`store/gesture.ts`
+  `onceFree`). Longer than a moment, it is said on the page (EDITOR-2D.md, *Laid
+  out while you draw*).
+- **Nothing falls back on the drawing thread.** What is worked out there is small
+  by a count: a structure's identity up to 16 atoms (weighed by its AND and OR
+  groups), a file's grammar that a worker made in 50 ms or less, one tile of a
+  PDF's page.
+- **A worker with nothing to do is let go** after a minute, and its memory with it.
+
+| Worker | What it works out | Limit | Dropped when | Where it did not come |
+| --- | --- | --- | --- | --- |
+| `chem/identityWorker.ts` | a structure's identity, its constitution's key, a cage's labels | 60 s | who asked left; what is only shown: nobody read it for 3 s | a table's cell says so; a record is kept by its drawing; the structure is the same as no other |
+| `chem/cipWorker.ts` | R/S and E/Z of a structure | 30 s | the drawing changed | no label; its tip: "No R or S: it was not worked out in time." |
+| `chem/layoutWorker.ts` | a structure laid out; its next trial beside it | 10 min: a chain of a hundred residues takes some minutes | stopped by the person, the paste undone, the Quick Add it was typed in closed, the workspace closed; for Clean up and *Draw flat* the drawing changed | "It was not laid out in time."; Clean up leaves the drawing as it was |
+| `chem/decidingWorker.ts` | which open places decide | 3 s for a paste | the structure gone from the page; edited, or brought back by redo, it is counted anew | "Whether it leaves any stereochemistry open was not worked out." |
+| `chem/pageConformersWorker.ts` | conformers set side by side for the page | 60 s | - (most of a second for thousands of them; let go with its last job) | the step or the card says why |
+| `conversation/rewriteWorker.ts` | a rewrite's new drawing | 60 s | the answer stopped | the reply says it |
+| `projections/cageTipWorker.ts` | which corners of a cage are free, for the pointer's tip | 10 s | the pointer elsewhere | no tip |
+| `utils/occlusionWorker.ts` | the shade in a molecule in 3D | 30 s | the molecule gone, its look changed | drawn without it |
+| `utils/surfaceWorker.ts` | a grid's surface | 60 s | the molecule gone | no surface is drawn |
+| `utils/pictureWorker.ts`, `utils/structuresWorker.ts` | a figure read from a picture; the structures in a PDF's figure | 60 s | - (a PDF's kept for the next look at it) | the column says it was not read; the pointer shows none |
+| `lib/pdf/decodeWorker.ts` | a tile of a PDF's page | 10 s | - | that one tile is decoded on the drawing thread: a page is never left without its pictures |
+| `lib/doc/menoFileWorker.ts` | the workspace file written | 5 min | - | the save fails, saying why; the file on disk as it was |
+| `lib/calc/builtinWorker.ts` | a calculation's output read | 10 min | - | the reading fails, saying why |
+| `lib/text/grammarWorker.ts` | a plugin's grammar tried | 5 s | - | the text is shown without colours |
+| `chem/atomMapWorker.ts`, `chem/productsMapWorker.ts`, `chem/roundsWorker.ts`, `chem/growingWorker.ts`, `workflow/enumerateWorker.ts` | a step's or a card's own work | none | its step stopped, its card closed: the worker ended with it | the step or card says why |
+
 ## 2D structure editor (`ui/features/Workspace`)
 
 What is left before the editor counts as finished, and in what order, is in
@@ -803,7 +881,22 @@ What is left before the editor counts as finished, and in what order, is in
   text as it was placed. The faces are handed in - by the app from its own
   files (`ui/fonts/embeddableFaces.ts`), by the figure scripts from the
   same files (`scripts/fonts/embeddableFaces.ts`) - and `lib/chem` stays
-  pure. A typeface picked from the computer's own is only named.
+  pure. A typeface picked from the computer's own is only named. An SVG
+  that is itself made a bitmap - a copied PNG - has its letters drawn as
+  shapes in place of text (`lib/chem/svgOutlines.ts`; docs/FILE-IO.md).
+- **Bold and italic**: a run set bold, italic or both - a word's, a label's
+  prefix, R, S, E or Z - is drawn in the typeface's own file of it: Meno's
+  own for IBM Plex Sans, the system's for one of the system's (`font_file`),
+  read as the first letter is set so and never before
+  (`ui/fonts/typefaces.ts` `requestCut`). Until it is read, what was drawn
+  stays as it was, and a label new to the page is not drawn; then it fades
+  in, so no letter is seen in one form and then the other
+  (`components/letterCuts.ts`). A typeface with no such file, and a letter
+  the file lacks - a Japanese one in a Latin typeface - keep the upright
+  letters, thickened by an outline or leaned by 12 degrees. The drawing and
+  its pictures measure such runs by those letters (`LayoutOptions.ownCuts`,
+  which `editorLayoutOptions` sets); a clean-up measures labels by the
+  upright ones, so that it comes out the same whatever has been read.
 - **Hover, then act**: `hovered.atomId` / `hovered.bondId` is the subject
   of a key (Delete, the clean-up key) and of the menu a right-click opens at
   the pointer (`PartMenu.tsx`), which offers the same actions to the mouse
@@ -845,23 +938,23 @@ What is left before the editor counts as finished, and in what order, is in
   (`lib/chem/identity`) is worked out in a web worker of its own
   (`chem/identityWorker.ts`, asked through `chem/identityOff.ts`), each
   answer kept by the structure's content: on the drawing thread a structure
-  not yet answered is worked out in place only where it is small, and is
-  otherwise pending - a record kept as it stands, a table's cell said to be
-  still worked out, re-made as the answer lands, as is an open menu's
-  *Join as conformers* (`PartMenu`, kept in its row) - while a step putting its
-  structures down, Re-bond (the constitution keys of the entries it
-  bonds onto, `workflow/structureSteps.ts#rebondKeysAsked`), a file
-  being written, a 3D make and a conversation's search ask first and
-  wait. A worker that fails, or says nothing for a
-  minute while anything waits on it, is let go and what waited is worked
-  out in place; the minute is counted from its last answer, so structures
-  asked together wait behind each other. Enumerate and Substituents, for each product
-  they make, and the constitution keys a step's grouping uses, still work
-  theirs out on the drawing thread. Which of a pasted structure's open
-  places decide - the stereo a SMILES leaves open, many identities for a
-  large structure - is worked out in a worker of its own
-  (`chem/decidingWorker.ts`, asked through `chem/decidingOff.ts`) within
-  the 3 s a paste waits for it, and given up there past them.
+  not yet answered is worked out in place only where it is small
+  (`IN_PLACE_MOST`), and is otherwise pending - a record kept as it stands, a
+  table's cell said to be still worked out, re-made as the answer lands, as is
+  an open menu's *Join as conformers* (`PartMenu`, kept in its row) - while a
+  step putting its structures down, Re-bond (the constitution keys of the
+  entries it bonds onto, `workflow/structureSteps.ts#rebondKeysAsked`), a file
+  being written, a 3D make and a conversation's search ask first and wait. One
+  that could not be worked out, or not in its minute, is an answer too: the same
+  as no other structure, a table's cell saying so, a record kept by its drawing.
+  Enumerate and Substituents, for each product they make, and the constitution
+  keys a step's grouping uses, still work theirs out on the drawing thread. A
+  pasted structure is put down as soon as it is laid out; what stereo it leaves
+  open - which of its open places decide, many identities for a large structure -
+  is worked out once it is there, in a worker of its own
+  (`chem/decidingWorker.ts`, asked through `chem/decidingOff.ts`) within 3 s, and
+  said then (`utils/opensSaid.ts`). Every such worker goes by one rule: *Work off
+  the drawing thread*, below.
 - **Frame loop**: the canvas runs `frameloop="demand"` at a fixed `CANVAS_DPR`
   (2x). React commits (store changes) request a frame automatically; anything
   that animates or mutates the scene imperatively must call `invalidate()`
@@ -976,7 +1069,9 @@ not taken from either.
   key of what it ran on, kept with the run, tells *Changed*.
 - **Kinds and who does them** (`workflow/kinds.ts`, `workflow/doers.ts`):
   Meno's table of kinds; Meno does the steps on entries alone
-  (`workflow/meno.ts`, the RMSD in `lib/chem/rigidFit.ts`), and a run
+  (`workflow/meno.ts`, the RMSD in `lib/chem/rigidFit.ts`; an entry put in
+  another atom order, all it keeps by atom with it, in
+  `workflow/renumbered.ts`), and a run
   (`workflow/run.ts`) puts what it gave in a result set to the right of
   its step, in one edit. What came in, worked out by a program (*Optimise*,
   *Energy*, *Frequencies*), is then turned in the view (`turns3d`) to lie
@@ -1194,7 +1289,7 @@ A worker is a sidecar, started by `lib/roles/worker.ts` (`chemWorker(role)`:
 the plugin chosen for the role in Settings, else the first that fills it)
 and asked through `lib/roles/client.ts`: JSON lines, a fixed set of
 requests (to_smiles, rxn_to_smiles, from_smiles, analyse, read_picture, and for 3D
-stereo_elements, stereoisomers, conformers, drawing_of, orders_from_smiles and add_hydrogens;
+stereo_elements, stereoisomers, conformers, drawing_of, orders_from_smiles - which Meno no longer asks - and add_hydrogens;
 a render is a job, `render/renders.ts`; the worker says its version in its
 first line, ready), MOL blocks in (written by
 `lib/roles/molblock.ts`, a label that is not an element as `*`) and V3000
@@ -1380,7 +1475,7 @@ the kinds the plugins here or on offer online (their catalogue entries'
   tests - it answers in place, carried the same way. The worker has the
   label typefaces' ASCII tables only, not those the page reads from font
   files: an RXN file's reaction laid out round a label of other letters is
-  spaced by a capital's box for them.
+  spaced by a capital's box for them, a full-width one's an em wide.
 - Promises (stage 3d): a row's motion or surface may be `{ "ask": key }`.
   Chosen, it is asked for of the reader that gave it (`lib/calc/asks.ts`
   `askFor`), the output's text and kind sent again - each opened output is
@@ -1434,7 +1529,8 @@ blocks - chem/menoIsomers, foundation part 13), and Meno counts its
 stereoisomers (lib/chem/isomers `isomersOf`); `stereoisomers` makes each,
 given whole, or says it cannot be made in 3D - a structure with AND or OR
 groups, its halves, as the toolkit turns them; `conformers` makes each stereoisomer asked for
-(ETKDG, then MMFF94 or UFF, on every core - a metal complex held as Meno
+(ETKDG, half the tries free of its rules for torsions, then MMFF94 or UFF,
+on every core - a metal complex held as Meno
 works it out, `lib/chem/metalHolds.ts`, sent as `holds`: its bonds
 embedded at their covalent lengths and the metal typed for UFF, or, where
 UFF has no type for it, a lighter metal of its group standing in, its
@@ -1482,9 +1578,10 @@ atoms in their order, element for element, and a hydrogen the drawing keeps
 by the atoms it is bonded to. What the drawing shows of the molecule hangs on
 it - the ring on the atom pointed at in the other view, the numbers of the
 molecule's file, whether it is still its drawing, an allene's configuration -
-so where the two do not agree the atom is tied to none. `orders_from_smiles` and
-`add_hydrogens` complete a ligand there: its orders from a SMILES, its
-hydrogens added. These take as long as
+so where the two do not agree the atom is tied to none. `add_hydrogens` completes a
+ligand there, its hydrogens added; its orders from a SMILES are Meno's own
+(`lib/chem/ordersFromSmiles`: the SMILES read by `lib/chem/smiles`, laid on
+the molecule whole by `lib/chem/wholeMatch`). These take as long as
 they take (`CONFORMERS_MS`, fifteen minutes at most, as many conformers
 being tried as the molecule needs, or the chemist asks - Meno works the
 number out and sends it: `lib/chem/conformersSought`; Stop, while a 3D
@@ -1837,9 +1934,10 @@ closing quits Meno once they have been asked to stop.
 | `kept_apart` | `lib/defaultApps.ts` | Whether what this Meno writes in its folders is kept in another app's, which it was started from (Windows; `apart.rs`). |
 | `write_document` | `lib/io/writeDocument.ts` | A document the chemist chose where to put - saved, exported, a picture, a PDF - written whole or not at all: beside it first, then put in its place, the file there left as it was where anything fails, and what it had besides its bytes kept; with `keep-old`, the file there kept beside it first as `<name>.bak`; only where the fs plugin's scope lets the page write (`savefile.rs`; docs/FILE-IO.md, *Save and Export*). |
 | `write_app_file` | `lib/io/writeDocument.ts` | One of Meno's own files - its settings, its environments' notes - written whole or not at all, as a document is; only a path inside Meno's data folder or its local one, and in none of the folders whose contents Meno or a plugin runs (`savefile.rs`; `folders.rs` `RUN`). |
+| `leave_at_once` | `lib/doc/unsavedWork.ts` | `yes`: *Leave at once* pressed as Meno closes: the documents still being written are given up as it goes, not waited for; else that was called off (`underway.rs`; docs/FILE-IO.md, *Not closed on a file being written*). |
 | `opened_kept` | `lib/jobs.ts` | A copy of a workspace file that keeps steps' job files, made for the session as it is opened, so that the page need not hold the file (`openedcopy.rs`; docs/FILE-IO.md, *A step's jobs*). |
 | `font_families` | `ui/fonts/typefaces.ts` | Every typeface installed (fontdb), for the label typeface picker. |
-| `font_file` | `ui/fonts/typefaces.ts` | One family's regular face as a font file of its own - out of its collection, its character map made plain (`fonts.rs`). |
+| `font_file` | `ui/fonts/typefaces.ts` | One family's regular face - or its own bold, italic or bold italic, refused where it has none - as a font file of its own: out of its collection, its character map made plain (`fonts.rs`). |
 | `clipboard_write`, `clipboard_read`, `clipboard_takes` | `lib/clipboard.ts` | The system clipboard, for structures: what a copy puts on it, in place of what was there; the first of the kinds asked for that it holds; the kinds a copy may put on it on this platform (`clipboard.rs`). |
 | `clipboard_file_names`, `clipboard_file` | `lib/clipboard.ts` | The files copied in the Finder or Explorer: their names, in order, and one's bytes by its place - the page names no path. |
 | `drag_read` | `lib/clipboard.ts` | The first of the kinds asked for in what was just dropped - a picture or an object dragged out of Word or PowerPoint - read as the clipboard is: on a Mac the drag pasteboard, on Windows what Meno's window over the page read (`drop.rs`). |
@@ -2106,9 +2204,10 @@ to be able to work with nothing going out at all.
   from the app or from blobs it made. Anything it is kept from reaching is
   put on the record (`securitypolicyviolation`). A letter no typeface of
   Meno's has - an emoji - is drawn on the canvas as a white square, and
-  measured as one (`lib/chem/labelFonts` `STAND_IN`), so that the canvas's
-  text renderer never looks for it on the network, which the window does
-  not reach.
+  measured as one (`lib/chem/labelFonts` `STAND_IN`; one that is about an em
+  wide wherever it is had, an emoji or a Korean letter, as that em), so that
+  the canvas's text renderer never looks for it on the network, which the
+  window does not reach.
 - **Everything else goes through the app's proxy** (`src-tauri/src/net.rs`),
   on the loopback address. A child process that may use the network - uv
   or pixi setting up a plugin's environment - is begun as a *task* with a
@@ -2319,7 +2418,8 @@ to be able to work with nothing going out at all.
   now* closes the window, so that unsaved work is asked about first; the
   restart is kept by the page alone till the window is left for good
   (`windowLeft`, lib/update.ts: *Cancel*, or a save that does not happen,
-  forgets it), then asked of Meno (`update_restart`), which quits - the
+  forgets it; a file still being written is waited for first, as at any
+  closing), then asked of Meno (`update_restart`), which quits - the
   update installed as it does (`install_on_exit`) - and is started again by
   the quit itself, whatever the install came to. On Windows
   the installer is left in a folder of the temporary directory

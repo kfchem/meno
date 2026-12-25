@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CHIP, CHIP_HTML, CHIP_SHUT, chipLine } from "./chips";
 import { textWidth } from "./texts";
+import { CHIP_ROW, PX } from "../workflow/look";
 
 describe("a frames chip's line", () => {
   it("cuts its title at its most, after its room", () => {
@@ -24,6 +25,8 @@ describe("the chip's look in HTML", () => {
     expect(px("py")).toBe(CHIP.pad);
     expect(px("leading")).toBe(CHIP.line);
     expect(px("text")).toBe(CHIP.size);
+    // (and one hung under another clears it)
+    expect(CHIP_ROW / PX).toBeCloseTo(CHIP.line + 2 * (CHIP.pad + CHIP.border) + 4, 9);
     expect(CHIP_HTML).toContain(`bg-white/${Math.round(CHIP_SHUT.fill * 100)}`);
     expect(CHIP_HTML).toContain(`opacity-${Math.round(CHIP_SHUT.opacity * 100)}`);
     const css = readFileSync(join(__dirname, "../../../../App.css"), "utf8");

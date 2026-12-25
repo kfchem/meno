@@ -212,6 +212,18 @@ describe("a name looked up from Quick Add", () => {
     await sent;
   });
 
+  it("found and being laid out is let go of with its Quick Add - by Escape, by its look-up's Stop on the page - and goes on where it is only closed", () => {
+    for (const [how, over] of [["escape", true], ["press", false], ["press, then Stop", true]] as const) {
+      const { goingOn, lookUp } = editor();
+      const q = lookUp({ x: 0, y: 0 });
+      const drawing = (q.ask.drawing = new AbortController());
+      if (how === "escape") q.escape();
+      else q.press();
+      if (how === "press, then Stop") goingOn[0].stop();
+      expect(drawing.signal.aborted, how).toBe(over);
+    }
+  });
+
   it("taken back in the field, Quick Add open: nothing comes of it, and the next name sent from the same field does", async () => {
     const { field, goingOn, lookUp } = editor();
     const q = lookUp({ x: 0, y: 0 });

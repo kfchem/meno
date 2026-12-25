@@ -1,3 +1,4 @@
+import { LIKE_ARMS } from "./testdata/likeArms";
 import { describe, expect, it } from "vitest";
 import { symmetryClasses } from "../layout/canonical";
 import { fromSmiles } from "../layout/testdata/fromSmiles";
@@ -522,9 +523,16 @@ describe("a structure's identity, as found", () => {
     expect(identity(fromSmiles("CCO")).text).toBe(identityText(fromSmiles("CCO")));
   });
 
-  it("says so where the search ran out of steps - forty methanes apart, alike in every way - and still writes every atom", () => {
-    const found = identity(fromSmiles(Array(40).fill("C").join(".")));
+  it("says so where the search ran out of steps - arms alike within arms alike - and still writes every atom", () => {
+    const g = fromSmiles(LIKE_ARMS);
+    const found = identity(g);
     expect(found.complete).toBe(false);
+    expect(found.text.match(/(^|;)[CO]\|0\|/g)).toHaveLength(g.atoms.length);
+  });
+
+  it("is complete for forty methanes apart, alike in every way: like molecules are not tried against each other", () => {
+    const found = identity(fromSmiles(Array(40).fill("C").join(".")));
+    expect(found.complete).toBe(true);
     // (each a carbon with four hydrogens and no bonds)
     expect(found.text.match(/(^|;)C\|0\|4\|0\|/g)).toHaveLength(40);
   });
@@ -651,22 +659,21 @@ describe("a configuration that makes no stereo unit, in a structure's identity",
   });
 
   it("is kept, and the identity says it may not be the only one, where the search for alike groups ran out of steps before it found them", { timeout: measured(5_000) }, () => {
-    // (forty methanes beside cyclohexanol: the search cannot finish, and the ring's turn is not among what it found. Its
+    // (a cyclohexyl ether of so many like arms that the search cannot finish, and the ring's turn is not among what it found. Its
     // alike groups are the ring's two ways round, no groups of their own, so it is searched: two alike end atoms - an
-    // isopropanol's methyls - or groups alike as wholes - pentan-3-ol's ethyls - need no search)
-    const methanes = Array(40).fill("C").join(".");
-    const found = identity(fromSmiles(`${methanes}.O[C@H]1CCCCC1`));
+    // isopropyl's methyls - or groups alike as wholes - a pentan-3-yl's ethyls - need no search)
+    const found = identity(fromSmiles(`C1CCCC[C@H]1${LIKE_ARMS}`));
     expect(found.complete).toBe(false);
-    expect(found.text).not.toBe(identity(fromSmiles(`${methanes}.OC1CCCCC1`)).text);
-    expect(identity(fromSmiles(`${methanes}.CC[C@H](CC)O`)).text).toBe(identity(fromSmiles(`${methanes}.CCC(CC)O`)).text);
-    // (and with two alike end atoms, nothing is searched: the isopropanol is one structure, and complete as far as that goes)
-    expect(identity(fromSmiles(`${methanes}.C[C@H](C)O`)).text).toBe(identity(fromSmiles(`${methanes}.CC(C)O`)).text);
+    expect(found.text).not.toBe(identity(fromSmiles(`C1CCCCC1${LIKE_ARMS}`)).text);
+    expect(identity(fromSmiles(`CC[C@H](CC)${LIKE_ARMS}`)).text).toBe(identity(fromSmiles(`CCC(CC)${LIKE_ARMS}`)).text);
+    // (and with two alike end atoms, nothing is searched: the isopropyl ether is one structure, and complete as far as that goes)
+    expect(identity(fromSmiles(`C[C@H](C)${LIKE_ARMS}`)).text).toBe(identity(fromSmiles(`CC(C)${LIKE_ARMS}`)).text);
   });
 
   it("is set aside where a search that ran out of steps still found its groups alike: what it finds alike is", () => {
-    // (forty methanes beside a CHF2Cl: the search cannot finish, but takes the two F onto each other before it stops)
-    const methanes = Array(40).fill("C").join(".");
-    expect(identity(fromSmiles(`${methanes}.F[C@H](F)Cl`)).text).toBe(identity(fromSmiles(`${methanes}.FC(F)Cl`)).text);
+    // (a CHF2 ether of the same: the search cannot finish, but takes the two F onto each other before it stops)
+    expect(identity(fromSmiles(`F[C@H](F)${LIKE_ARMS}`)).complete).toBe(false);
+    expect(identity(fromSmiles(`F[C@H](F)${LIKE_ARMS}`)).text).toBe(identity(fromSmiles(`FC(F)${LIKE_ARMS}`)).text);
   });
 
   it("is ignored on an axis whose one end has two alike groups: a 2,6-dimethylphenyl's, against a 2-chlorophenyl", () => {

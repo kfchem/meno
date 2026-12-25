@@ -7,7 +7,8 @@
  * For a main-group atom: its valence electrons (./hydrogens `VALENCE_ELECTRONS`), less its charge, less the valence its bonds and
  * hydrogens take, less its unpaired electrons, in pairs. The count is formal, as the drawing has the atom: an amide's N has one, a
  * pyrrole's N one, whatever their rings or carbonyls make of them. None is said for an atom whose valence electrons the table does
- * not hold: a transition metal, an alkali or alkaline-earth metal, a label - a metal's d electrons are no lone pairs here.
+ * not hold: a transition metal, an alkali or alkaline-earth metal, a label - a metal's d electrons are no lone pairs here. (A label on
+ * the page is asked with its group drawn out, of the atom that carries its bonds: Workspace/utils/pushes `lonePairsOn`.)
  */
 import { lender, lentBond } from "./lentBond";
 import { VALENCE_ELECTRONS, valenceCounts, valenceOrder, type CountedAtom, type CountedBond, type Radical } from "./hydrogens";
