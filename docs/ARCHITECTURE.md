@@ -1585,7 +1585,9 @@ works from (docs/WORKSPACE.md, *Hydrogens and bond orders*) - for Meno's
 engine to draw, each metal bound to the middle of a ring as the molecule is
 (`centres`) and, where the ring's groups make its two faces unlike, on the
 face it is on in 3D (`chem/facesDrawn` `facesInSpace`); it says whether it found them (`perceived`), which the
-3D view takes too (`chem/bondOrders.ts`). A formula is drawn without it:
+3D view takes too (`chem/bondOrders.ts`). The other way, of what
+`conformers` gives of a drawing, those with the metal on the face drawn
+are kept (`chem/facesMade`). A formula is drawn without it:
 Meno reads the molecule itself (`lib/chem/drawingFrom3d`), and asks
 `drawing_of` only where its own reading does not settle the bonds'
 orders or its engine refuses the layout, and the plugin is at hand

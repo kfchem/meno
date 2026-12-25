@@ -19,7 +19,7 @@ import { drawnWith } from "../../../../lib/fileForms/arrangementsUntold";
 import { isMetal } from "../../../../lib/layout/perceive";
 import { arrangementsMarked } from "../chem/arrangementsMarked";
 import { partOf } from "../chem/cleanUp";
-import { drawingOf } from "../chem/drawing";
+import { drawingOf, undrawnHydrogens } from "../chem/drawing";
 import { arrangementsDrawn, identityInputOf, labelsDrawnOut } from "../chem/identityOf";
 import type { Model, Unsure } from "../store/types";
 import { drawingKey, hash, structureInputOf, structuresOf } from "../workflow/entries";
@@ -104,16 +104,28 @@ function keysSaid(read: Read, ids: readonly number[]): ReturnType<typeof keysOf>
 
 /**
  * What a step's record says the structure `ids` is (workflow/entries `drawnHash`), as the form before had it - its labels read as before
- * (`labelsDrawnOut`), with no arrangement at a main-group atom, and the donors of a delocalised ligand as drawn - and as this one has it,
- * where it is the same compound: none (`now`) where a group under a label is another as it is settled, or a label is read otherwise.
+ * (`labelsDrawnOut`), with no arrangement at a main-group atom, the donors of a delocalised ligand as drawn, and which face of a ring its metal
+ * is on left out, and one hydrogen too many at an atom bound by its ring's middle - and as this one has it, where it is the same compound: none (`now`) where a group under a label is another as it is settled, or a label is read otherwise.
  */
 function keysOf({ now: model, filed }: Read, ids: readonly number[]): { before: string; now: string | null } {
   const own = new Set(ids);
   const [part, had] = [partOf(model, own), partOf(filed, own)];
-  const key = (of: Model, unread: readonly number[], found: { text: string; complete: boolean }) =>
-    hash(found.complete && !unread.length ? found.text : `${found.text}|as drawn|${drawingKey(of, ids)}`).toString(36);
-  const [was, now] = [structureInputOf(labelsDrawnOut(had, undefined, true)), structureInputOf(part)];
+  const key = (of: Model, unread: readonly number[], found: { text: string; complete: boolean }, faces: boolean) =>
+    hash(found.complete && !unread.length ? found.text : `${found.text}|as drawn|${drawingKey(of, ids, faces)}`).toString(36);
+  const [was, now] = [hydrogensBefore(labelsDrawnOut(had, undefined, true)), structureInputOf(part)];
   const metals = (was.input.arrangements ?? []).filter((x) => isMetal(was.input.atoms[x.metal].el));
   const another = part.atoms.some((a) => doubtsOf(a).includes("read")) || (filed !== model && identity(structureInputOf(had).input).text !== identity(now.input).text);
-  return { before: key(filed, was.unread, identityBefore({ ...was.input, arrangements: metals })), now: another ? null : key(model, now.unread, identity(now.input)) };
+  return { before: key(filed, was.unread, identityBefore({ ...was.input, arrangements: metals }), false), now: another ? null : key(model, now.unread, identity(now.input), true) };
+}
+
+/**
+ * A structure as identity read it before (workflow/entries `structureInputOf`, no ring's faces), its labels drawn out: the hydrogens of an
+ * atom bound to a metal by the middle of its ring or chain counted as if it were not bound - one more at each such carbon of a ferrocene.
+ */
+function hydrogensBefore(whole: Model): ReturnType<typeof structureInputOf> {
+  const read = structureInputOf(whole, false);
+  if (!whole.bonds.some((b) => b.endpoints?.length)) return read;
+  const bound = new Set(whole.bonds.flatMap((b) => b.endpoints ?? []));
+  const hs = undrawnHydrogens({ ...whole, bonds: whole.bonds.filter((b) => !b.endpoints?.length) });
+  return { ...read, input: { ...read.input, atoms: read.input.atoms.map((a, i) => (bound.has(whole.atoms[i].id) ? { ...a, hs: hs.get(whole.atoms[i].id) ?? 0 } : a)) } };
 }

@@ -61,6 +61,8 @@ import { nextIdAfter } from "../../workflow/saved";
 import { membersFound, removeWire } from "../../workflow/model";
 import { markOfKey } from "../../utils/markPlaces";
 import { heldSettled } from "../../workflow/held";
+import { keysOfEarlierForm } from "../../workflow/flow";
+import { byOf } from "../../workflow/doers";
 import { picturesOfEntries } from "../../workflow/renderStep";
 import { framesFitted } from "../../workflow/fitFrames";
 import { namesFound, namesRenumbered } from "../../workflow/atomsNamed";
@@ -929,7 +931,8 @@ export const createModelSlice = (
       // (and each frame its members' room, as an edit leaves it: a file saved with frames sized by hand, or before molecules were drawn as they are now, is fitted as it opens)
       const settled = framesFitted(heldSettled(withSlides, undefined, extentIn(withSlides)), undefined, extentIn(withSlides));
       // (a molecule its sets hold off the page is in no talk: its steps go, as an edit's settling has them)
-      return slideStepsSettled(picturesOfEntries(settled), withSlides);
+      const all = slideStepsSettled(picturesOfEntries(settled), withSlides);
+      return ws.ofEarlierForm && ws.workflow ? { ...all, steps: keysOfEarlierForm(all, byOf) } : all;
     };
     if (start) doc.reset(opened(doc.getState()), "open workspace");
     else doc.edit("open workspace", opened);

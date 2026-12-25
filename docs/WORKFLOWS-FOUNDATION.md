@@ -1204,12 +1204,12 @@ drawn, aromatic rings as one form.* What that means, plainly:
   - the places round an atom of five bonds, a main-group one or a metal's:
     PF3Cl2 with its two Cl on the axis, or one of them round the middle,
     is one structure;
-  - a plane of chirality: which face of a ring a metal is on is not in what
-    identity reads, so the two hands of a ferrocene with two unlike groups
-    on one ring, or of an arene-Cr(CO)3 with two unlike groups next to each
-    other, are one structure. With a centre beside it (a
-    1-(diphenylphosphino)-2-(1-phosphinoethyl)ferrocene) the centre is read
-    and the plane is not: the two diastereomers are one structure.
+  - a plane of chirality other than a metal's on a ring: a cyclophane's, and
+    which face of an allyl's, a diene's or an alkene's chain a metal is on.
+    Which face of a ring it is on is read where the drawing shows it, by its
+    front edge (docs/LAYOUT-2D.md, section 7, *Which face the metal is on*):
+    the two hands of a ferrocene with two unlike groups on one ring are two,
+    and one drawn with no such edge is a third, its hand not given.
 
   For a step that judges structures drawn by identity - *Remove duplicates* on
   structures drawn, *Same as* - two such compounds are counted as one:

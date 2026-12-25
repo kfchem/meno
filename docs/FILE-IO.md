@@ -1908,7 +1908,12 @@ opens: it is converted to the form this build saves as it is read, once.
   - a step's record says which structure its values are of (`of`), made by
     that Meno with the arrangement of a main-group atom left out, a
     chelate's two like ends told apart by which was drawn with the double
-    bond, and a label read as the isomer it happened to be laid out as.
+    bond, a label read as the isomer it happened to be laid out as, one
+    hydrogen too many at each atom bound to a metal by its ring's middle,
+    and which face of a ring its metal is on left out, though the ring's
+    front edge says it. The last is left out of the key of what a step ran
+    on too, and put in as the file opens (`workflow/flow`
+    `keysOfEarlierForm`).
     Where the structure has a metal, such an atom or such a label and has
     not changed since, that is written as this Meno has it: a step finished
     then shows its result, its values and what it said as it did. Run

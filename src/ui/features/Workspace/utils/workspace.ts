@@ -59,6 +59,8 @@ export const WORKSPACE_VERSION = currentForm(WORKSPACE);
 
 /** What a workspace file holds, read. */
 export type Workspace = {
+  /** It was saved in an earlier form (lib/fileForms): what its steps ran on is told anew as it opens (workflow/flow `keysOfEarlierForm`). */
+  ofEarlierForm?: true;
   drawn: Drawn;
   /** The workspace's drawing style; a file saved without one (a procedure's) opens in Settings'. */
   style?: StyleChoice;
@@ -635,6 +637,7 @@ function readWorkspaceNoting(text: string): Workspace | null {
   const slides = drawn.slides?.map((s) => slideReplaced(s, placedAgain({ pdf: pdfsAt.map((p) => p.at), text: [...textAt.keys()] })));
   const nextId = Number.isSafeInteger(r.nextId) && (r.nextId as number) >= 1 ? (r.nextId as number) : undefined;
   return {
+    ...(current.data === parsed ? {} : { ofEarlierForm: true as const }),
     drawn: slides ? { ...drawn, slides } : drawn,
     ...(nextId ? { nextId } : {}),
     ...(workflow ? { workflow } : {}),

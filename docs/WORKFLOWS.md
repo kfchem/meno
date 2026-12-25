@@ -4380,7 +4380,8 @@ its `id` alone.
   the drawing's own key is in `of` too: any change to the drawing is taken
   for a change of structure.
   Edited since - an atom, a charge, a mass or a bond changed, an atom
-  taken away or added, the configuration turned to its mirror image, a
+  taken away or added, the configuration turned to its mirror image (a
+  ring's metal put on its other face among them), a
   group's label or what it holds changed, joined to a structure of the
   chemist's - the structure is another, and its properties and status were
   not worked out for it. They are taken away, and the record says so

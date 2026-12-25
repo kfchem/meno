@@ -24,6 +24,7 @@ import type { Model } from "../store/types";
 import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
 import { isQuadruple, ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { piSystems, unreadWedges } from "./engineLayout";
+import { facesShown } from "./facesDrawn";
 import { heldAsItLies, placedAbbreviation, placedStructure, standingBeside, type WayOut } from "../../../../lib/chem/abbreviationPlace";
 import { abbreviationStructure, bondedAbbreviationStructure, reversedLabel } from "../../../../lib/chem/abbreviations";
 import { bondsWantedAlone } from "../../../../lib/chem/labelOnBonds";
@@ -149,12 +150,14 @@ export function identityOfDrawn(part: Model): { text: string; complete: boolean;
 }
 
 /**
- * `input`, identity's input of `part` (`identityInputOf`, its atoms in `part`'s order), with the AND and OR groups `part`'s
- * centres are drawn in (lib/chem/identity `IdentityGroup`): for what says whether two structures drawn are the same structure
+ * `input`, identity's input of `part` (`identityInputOf`, its atoms in `part`'s order), with the face each ring bound to a metal has it on
+ * (`withFaces`) and the AND and OR groups `part`'s centres are drawn in (lib/chem/identity `IdentityGroup`): for what says whether two structures drawn are the same structure
  * (*Same as* in Enumerate and Substituents, a record's key, a search for the same compound). Not for what gives a structure one
  * configuration - a stereoisomer made, its mirror image - whose configuration is the whole of it. `input` itself where none is.
+ * `faces` false: as Meno had it before it read a ring's faces, for what an older file's keys were made with (utils/arrangementsSettled).
  */
-export function withGroups(input: IdentityInput, part: Model): IdentityInput {
+export function withGroups(given: IdentityInput, part: Model, faces = true): IdentityInput {
+  const input = faces ? withFaces(given, part) : given;
   const groups = new Map<string, IdentityGroup & { atoms: number[] }>();
   part.atoms.forEach((a, i) => {
     const g = a.stereoGroup;
@@ -165,6 +168,24 @@ export function withGroups(input: IdentityInput, part: Model): IdentityInput {
     groups.set(name, into);
   });
   return groups.size ? { ...input, groups: [...groups.values()] } : input;
+}
+
+/**
+ * `input` with the face each ring bound to a metal face-on has its metal on, where its groups make the two unlike and the drawing shows it
+ * (chem/facesDrawn): each of the ring's atoms marked by the two beside it, its metal and its own group or hydrogen, as its SMILES marks it.
+ */
+function withFaces(input: IdentityInput, part: Model): IdentityInput {
+  const faces = facesShown(part);
+  if (!faces.length) return input;
+  const place = new Map(part.atoms.map((a, i) => [a.id, i]));
+  const marks = new Map<number, NonNullable<IdentityInput["atoms"][number]["tetra"]>>();
+  for (const { metal, ring, sense } of faces)
+    ring.forEach((id, k) => {
+      const [i, before, after, m] = [id, ring[(k + ring.length - 1) % ring.length], ring[(k + 1) % ring.length], metal].map((a) => place.get(a)!);
+      const others = input.bonds.flatMap((b) => (b.a === i ? [b.b] : b.b === i ? [b.a] : [])).filter((o) => o !== before && o !== after && o !== m);
+      if (others.length <= 1) marks.set(i, { neighbours: [before, after, m, others[0] ?? -1], volume: sense === 1 ? -1 : 1 });
+    });
+  return { ...input, atoms: input.atoms.map((a, i) => (marks.has(i) ? { ...a, tetra: marks.get(i)! } : a)) };
 }
 
 /**

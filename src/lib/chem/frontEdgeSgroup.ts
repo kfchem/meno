@@ -21,12 +21,20 @@ export const RING_FIELD = "MENO_RING";
 const FRONT = "front";
 
 /** What a front edge's data Sgroup holds. */
-export const FRONT_FIELD: NonNullable<SgroupMark["field"]> = { name: RING_FIELD, data: [FRONT] };
+export const frontField = (way: "+" | "-" | null): NonNullable<SgroupMark["field"]> => ({ name: RING_FIELD, data: [way ? `${FRONT} ${way}` : FRONT] });
+
+/** Which way `ring` runs seen from its metal as it is drawn, told from its first atom in the file toward the earlier of the two beside it: what a reader that moves the atoms leaves as it was. */
+function wayOf(ring: readonly number[], sense: 1 | -1 | null): "+" | "-" | null {
+  if (sense == null) return null;
+  const n = ring.length;
+  const k = ring.indexOf(Math.min(...ring));
+  return (ring[(k + 1) % n] < ring[(k + n - 1) % n] ? sense : -sense) > 0 ? "+" : "-";
+}
 
 type Said = { type: string; field?: { name: string; data: readonly string[] } };
 
 /** Whether a data Sgroup, or the mark of one on an atom, is the word "front" under `RING_FIELD`. */
-export const saysFront = (g: Said): boolean => g.type === "DAT" && g.field?.name.trim() === RING_FIELD && g.field.data.join("").trim() === FRONT;
+export const saysFront = (g: Said): boolean => g.type === "DAT" && g.field?.name.trim() === RING_FIELD && /^front( [+-])?$/.test(g.field.data.join("").trim());
 
 /** The ring among `rings` whose front `atoms` can be: all of them its atoms, and not every one. */
 export const ringInFront = (rings: readonly { ring: number[] }[], atoms: readonly number[]): number[] | null =>
@@ -36,7 +44,7 @@ type FrontAtom = CountedAtom & { x: number; y: number; z?: number | null; isotop
 type FrontBond = CountedBond & FaceOnBond & EdgeDrawn;
 
 /** Each ring's atoms in front, by their places among `atoms`, to be written of the structures that have a ring bound face-on whose drawing shows which of its two unlike faces its metal is on. */
-export function frontsToWrite(atoms: readonly FrontAtom[], bonds: readonly FrontBond[]): number[][] {
+export function frontsToWrite(atoms: readonly FrontAtom[], bonds: readonly FrontBond[]): { atoms: number[]; way: "+" | "-" | null }[] {
   const rings = ringsFaceOn(atoms, bonds);
   if (!rings.length) return [];
   const hs = hydrogenCounts(atoms, bonds);
@@ -50,13 +58,13 @@ export function frontsToWrite(atoms: readonly FrontAtom[], bonds: readonly Front
   const shown = ringsUnlike(graph, rings).filter((r) => senseDrawn(r.ring, r.metal, at, bonds) != null);
   if (!shown.length) return [];
   const own = structuresOf(atoms.map((_, id) => ({ id })), bonds).filter((s) => shown.some((r) => s.includes(r.metal)));
-  const out = new Map<string, number[]>();
+  const out = new Map<string, { atoms: number[]; way: "+" | "-" | null }>();
   for (const r of rings) {
     if (!own.some((s) => s.includes(r.metal))) continue;
     // (one drawn with no edge in front, and kept in depth: what is nearer than its middle)
     const deep = shown.includes(r) ? overMiddle(r.ring, at) : [];
     const front = frontDrawn(r.ring, bonds) ?? new Set(r.ring.filter((_, k) => deep[k] > 0));
-    if (front.size) out.set([...r.ring].sort((p, q) => p - q).join(), r.ring.filter((a) => front.has(a)));
+    if (front.size) out.set([...r.ring].sort((p, q) => p - q).join(), { atoms: r.ring.filter((a) => front.has(a)), way: wayOf(r.ring, senseDrawn(r.ring, r.metal, at, bonds)) });
   }
   return [...out.values()];
 }
@@ -70,7 +78,7 @@ export type FrontBondRead = { display: "bold" } | { display: "wedge"; narrow: nu
  */
 export function frontsRead<G extends Said & { atoms: readonly number[] }>(
   groups: readonly G[],
-  atoms: readonly { symbol: string }[],
+  atoms: readonly { symbol: string; x: number; y: number }[],
   bonds: readonly { a1: number; a2: number; type: number; stereo?: string; endpoints?: number[]; attach?: "all" | "any" }[],
 ): { bonds: Map<number, FrontBondRead>; groups: Set<G> } {
   const read = { bonds: new Map<number, FrontBondRead>(), groups: new Set<G>() };
@@ -85,6 +93,11 @@ export function frontsRead<G extends Said & { atoms: readonly number[] }>(
     if (!ring) continue;
     read.groups.add(g);
     const [own, front] = [new Set(ring), new Set(g.atoms)];
+    // (its atoms moved by another program, so that the edge shows the metal on the other face, or on none: nothing is said of it)
+    const way = /[+-]$/.exec(g.field!.data.join("").trim())?.[0];
+    const metal = rings.find((r) => r.ring === ring)!.metal;
+    const ways = [...ring].map((a, i) => ({ a, b: ring[(i + 1) % ring.length], display: front.has(a) && front.has(ring[(i + 1) % ring.length]) ? "bold" : front.has(a) || front.has(ring[(i + 1) % ring.length]) ? "wedge" : undefined, narrow: front.has(a) ? ring[(i + 1) % ring.length] : a }));
+    if (way && wayOf(ring, senseDrawn(ring, metal, (a) => atoms[a], ways)) !== way) continue;
     bonds.forEach((b, k) => {
       // (a wedge the file has there is drawn as it is)
       if (b.endpoints?.length || b.stereo || !own.has(b.a1) || !own.has(b.a2)) return;

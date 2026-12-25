@@ -12,7 +12,7 @@ import { halogens, hydrogenIsotope, metal } from "./perception/elements";
 import { valenceOrders } from "./perception/kekule";
 import { ELEMENTS } from "./elements";
 import { TABLE_MASS } from "./ctfile";
-import { FRONT_FIELD, frontsToWrite, ringInFront, saysFront } from "./frontEdgeSgroup";
+import { frontField, frontsToWrite, ringInFront, saysFront } from "./frontEdgeSgroup";
 import { ringsFaceOn } from "./perception/faceHands";
 import { QUADRUPLE_FIELD, readsQuadruple, saysQuadruple } from "./quadrupleSgroup";
 import { atTrueSize, structuresOf } from "./magnified2d";
@@ -554,7 +554,7 @@ function groupsOf(model: WriterModel, sups: Sup[]): Group[] {
   for (const b of model.bonds) if (isQuadruple(b)) out.push({ type: "DAT", atoms: [b.a, b.b], field: QUADRUPLE_FIELD });
   if (model.bonds.some((b) => b.display || b.stereo === "up") || model.atoms.some((a) => a.z)) {
     const { atoms, bonds } = placed(model);
-    for (const front of frontsToWrite(atoms, bonds)) out.push({ type: "DAT", atoms: front.map((i) => atoms[i].id), field: FRONT_FIELD });
+    for (const front of frontsToWrite(atoms, bonds)) out.push({ type: "DAT", atoms: front.atoms.map((i) => atoms[i].id), field: frontField(front.way) });
   }
   return out;
 }
