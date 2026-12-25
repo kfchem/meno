@@ -1414,7 +1414,9 @@ As this part of step 5 was built (#155, from main beside step 3):
     is. A property of such a compound's under one of these four names is
     written with "(property)" after it, as for Meno's other items; of any
     other structure they are plain names, written as they are. A family's
-    generic drawing is written as drawn, its R group an atom named `R`.
+    generic drawing is written with the groups the PDF states for its
+    number, `To check` saying which were filled in; where it states none,
+    as drawn, its R group an atom named `R`.
   - **SVG** takes no options yet. Whatever a document gives it as text -
     labels, words, a typeface's name, a colour - is escaped, in elements
     and in attributes alike, and a character outside the range XML takes

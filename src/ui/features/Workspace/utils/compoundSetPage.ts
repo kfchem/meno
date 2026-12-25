@@ -20,6 +20,7 @@ import { BETWEEN, CARD_H, CARD_W, SET_PAD, SET_TOP } from "../workflow/look";
 import { addSet } from "../workflow/model";
 import { laidOut, LEAST_W, ROW_MOST } from "../workflow/run";
 import { regionOf, sameSources, type CompoundRow } from "./compoundSet";
+import { noteRoom } from "./figureNotes";
 import { relationsWithin } from "./relations";
 import { movedBy, numberedApart } from "./renumbered";
 import { fillsAmong } from "./rings";
@@ -190,15 +191,18 @@ type Drawing = Model & { relations?: readonly Relation[]; ringFills?: RingFills 
 export function chosenAsSet(doc: WorkspaceDocument, from: Drawing, chosen: readonly { ids: readonly number[]; record?: DrawnRecord }[], name: string, placed: (width: number, height: number) => { x: number; y: number }): WorkspaceDocument {
   if (!chosen.length) return doc;
   const parts = chosen.map((c) => partOf(from, new Set(c.ids)));
-  const lay = laidOut(parts.map((m) => ({ ...boxOf(m), chip: 0 })));
-  const at = placed(lay.width, lay.height);
+  const rooms = parts.map((m) => ({ ...boxOf(m), ...noteRoom(m.atoms), chip: 0 }));
+  const lay = laidOut(rooms);
+  // (its right side further out where a row's mark would come too near it, as the frame is fitted from then on: workflow/fitFrames `frameAround`)
+  const width = Math.max(lay.width, ...rooms.map((r, k) => lay.at[k].x + r.x1 + SET_PAD + (r.note ?? 0)));
+  const at = placed(width, lay.height);
   // (each moved to its place, all still on the ids they have on the page, which are apart: so all that names an atom by its id finds it as
   //  they are numbered anew)
   const by = new Map(parts.flatMap((m, k) => m.atoms.map((a) => [a.id, lay.at[k]] as const)));
   const copied = drawingOf(from, new Set(by.keys()));
   const atoms = copied.atoms.map((a) => ({ ...a, x: a.x + at.x + by.get(a.id)!.x, y: a.y + at.y + by.get(a.id)!.y }));
   const id = doc.nextWorkflowId ?? 1;
-  const framed = addSet(doc, { x0: at.x, x1: at.x + lay.width, y0: at.y - lay.height, y1: at.y }, undefined, name);
+  const framed = addSet(doc, { x0: at.x, x1: at.x + width, y0: at.y - lay.height, y1: at.y }, undefined, name);
   const next = appendModel(framed, { ...copied, atoms });
   // (the atoms it added, in the order they were given)
   const added = new Map(next.model.atoms.slice(framed.model.atoms.length).map((a, i) => [atoms[i].id, a.id]));

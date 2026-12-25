@@ -10,17 +10,20 @@ import { isNotStatedText } from "../../../../lib/chem/ligandsNotStated";
 import { pdfRoom } from "../../../../lib/pdf/layout";
 import { textOf } from "../../../../lib/pdf/text";
 import type { Box } from "../../../../lib/pdf/figures";
-import type { PdfItem } from "../store/types";
+import type { Model, PdfItem } from "../store/types";
 import { identitiesAsked, identityKnown } from "../chem/identityOff";
 import { structureInputOf } from "../workflow/entries";
 import { GAP } from "../workflow/look";
-import { figuresRead, hurryIndex, indexPdf, indexPlaces, indexWhole, type LabelPlace } from "./compoundIndex";
-import { compoundRows, mentionedOn, type CompoundRows, type Named, type StructureRead } from "./compoundSet";
+import { figuresRead, hurryIndex, indexGoing, indexPdf, indexPlaces, indexWhole, type LabelPlace } from "./compoundIndex";
+import { compoundRows, generic, mentionedOn, type CompoundRows, type Named, type StructureRead } from "./compoundSet";
 import { COMPOUND_SET_SIZE } from "./compoundSetPage";
 import { freePlace } from "./freePlace";
 import type { Box as PageBox } from "./extent";
 import { pdfNamed } from "./pdfReadingNotice";
+import { familyOf } from "./pageStructures";
 import { pdfPageLabels, pickedStructure, structuresKept } from "./pdfStructures";
+import { statedInCaption, statedOn, withGroupsStated, type StatedAt } from "./statedGroups";
+import { wordsInBox } from "./structuresRead";
 
 /** Where a set of PDF `p`'s compounds is made, its top left: to the PDF's right and level with its top, where that is clear of `taken` - else the clear room nearest. */
 export function compoundSetPlace(taken: readonly PageBox[], p: PdfItem): { x: number; y: number } {
@@ -46,8 +49,11 @@ export function readCompounds(sha256: string, name: string, pages: number): Prom
 function readOf(sha256: string, place: LabelPlace): (StructureRead & { asked: ReturnType<typeof structureInputOf> }) | null {
   const s = pickedStructure(sha256, place);
   if (!s || !("model" in s.read)) return null;
-  return { model: s.read.model, box: s.box, identity: null, asked: structureInputOf(s.read.model) };
+  return asRead(s.read.model, s.box);
 }
+
+/** A structure with what its identity is asked by, not worked out yet. */
+const asRead = (model: Model, box: Box): StructureRead & { asked: ReturnType<typeof structureInputOf> } => ({ model, box, identity: null, asked: structureInputOf(model) });
 
 /** The structures a PDF draws with no number, in the figures read so far but a picture's: each with an empty number, its place its own drawing's. */
 function unnumbered(sha256: string, numbered: readonly { place: LabelPlace }[]): { label: string; place: LabelPlace }[] {
@@ -58,32 +64,68 @@ function unnumbered(sha256: string, numbered: readonly { place: LabelPlace }[]):
     .flatMap((f) => (structuresKept(sha256, f.page, f.figure) ?? []).filter((s) => !has.has(id(f.page, f.figure, s.key))).map((s) => ({ label: "", place: { page: f.page, figure: f.figure, key: s.key, box: s.box, caption: s.box } })));
 }
 
-/** The members of each family a PDF's text names, page by page, as they are read: kept for the session. */
-const namedKept = new Map<string, Named[]>();
-async function namedIn(sha256: string, pages: number): Promise<Named[]> {
-  const had = namedKept.get(sha256);
+/** What a PDF's text says of its compounds: the numbers it names, and those whose groups it states (./statedGroups), each with its page from 0. */
+type Said = { named: Named[]; stated: (StatedAt & { page: number })[] };
+
+/** What each PDF's text says of its compounds, page by page, as they are read: kept for the session. */
+const saidKept = new Map<string, Said>();
+async function saidIn(sha256: string, pages: number, whole: boolean): Promise<Said> {
+  const had = saidKept.get(sha256);
   if (had) return had;
-  const all: Named[] = [];
-  for (let p = 0; p < pages; p++) {
-    const t = await textOf(sha256, p).catch(() => null);
-    if (t) all.push(...mentionedOn(sha256, p, t));
+  const all: Said = { named: [], stated: [] };
+  for (let page = 0; page < pages; page++) {
+    const t = await textOf(sha256, page).catch(() => null);
+    if (!t) continue;
+    all.named.push(...mentionedOn(sha256, page, t));
+    all.stated.push(...statedOn(t).map((s) => ({ ...s, page })));
   }
-  namedKept.set(sha256, all);
+  // (a number a table alone names, with its groups: named there too)
+  all.named.push(...all.stated.map((s) => ({ label: s.label, at: { pdf: sha256, page: s.page, box: s.box } })));
+  if (whole) saidKept.set(sha256, all);
   return all;
 }
 
 /**
+ * A family's generic drawing as number `label`'s own structure: with the groups the PDF states for it - its caption's line first, else what
+ * the rest of the PDF says (`said`), where all of it that fills the drawing says the same. None where nothing does.
+ */
+function filledFor(model: Model, label: string, line: { text: string; page: number } | null, said: Said | null): Model | null {
+  const own = line && withGroupsStated(model, statedInCaption(line.text, label), line.page + 1);
+  if (own) return own;
+  const made = (said?.stated ?? []).filter((s) => s.label === label).flatMap((s) => withGroupsStated(model, s.groups, s.page + 1) ?? []);
+  const groups = (m: Model) => m.atoms.map((a) => a.el).join("|");
+  return made.length && made.every((m) => groups(m) === groups(made[0])) ? made[0] : null;
+}
+
+/**
  * A PDF's compounds as rows (./compoundSet `compoundRows`), as Meno holds them now - nothing more of the PDF read for them but, for a
- * number that stands for its family alone once every page has been read, the members its text names: every structure numbered, then
- * every other one its figures read draw - none of a picture's, as none of its numbers is taken - each as it was read, its identity
- * asked of the worker.
+ * family's generic drawing, its text: what its numbers' groups are (./statedGroups), by the number's own line at once, else by the rest
+ * of the text once every page has been gone through - its row waiting till then - and, for a number that stands for its family alone,
+ * the members the text names. Every structure numbered, then every other one its figures read draw - none of a picture's, as none of its
+ * numbers is taken - each as it was read, its identity asked of the worker.
  */
 export async function compoundRowsNow(sha256: string, pages: number): Promise<CompoundRows> {
   const numbered = indexPlaces(sha256);
   const places = [...numbered, ...unnumbered(sha256, numbered)];
   const reads = new Map<LabelPlace, ReturnType<typeof readOf>>();
   for (const { place } of places) if (!place.picture && !reads.has(place)) reads.set(place, readOf(sha256, place));
-  const read = [...reads.values()].filter((r): r is NonNullable<typeof r> => !!r);
+  const whole = indexWhole(sha256);
+  // (every page gone through, those that could not be read left)
+  const gone = whole || !indexGoing(sha256);
+  const families = places.filter(({ label, place }) => label && reads.get(place) && generic(reads.get(place)!.model));
+  const said = families.length && gone ? await saidIn(sha256, pages, whole) : null;
+  // (each number's own structure, where its drawing is its family's and the PDF states its groups)
+  const own = new Map<string, ReturnType<typeof asRead>>();
+  for (const { label, place } of families) {
+    const text = place.shared ? null : await textOf(sha256, place.page).catch(() => null);
+    const line = text && { text: wordsInBox(text, place.caption), page: place.page };
+    for (const l of new Set([label, ...(place.generic ? (said?.named ?? []).filter((n) => familyOf(n.label) === label).map((n) => n.label) : [])])) {
+      const s = reads.get(place)!;
+      const model = filledFor(s.model, l, l === label ? line : null, said);
+      if (model) own.set(ownKey(place, l), asRead(model, s.box));
+    }
+  }
+  const read = [...reads.values(), ...own.values()].filter((r): r is NonNullable<typeof r> => !!r);
   // (each identity asked of the worker - never worked out on the drawing thread - and read once answered)
   await identitiesAsked(read.map((r) => r.asked.input)).catch(() => undefined);
   for (const r of read) {
@@ -91,12 +133,13 @@ export async function compoundRowsNow(sha256: string, pages: number): Promise<Co
     // (taken for the same structure only where its identity is whole and no wedge of it went unread - as Duplicates takes it)
     r.identity = found && found.complete && !r.asked.unread.length && !isNotStatedText(found.text) ? found.text : null;
   }
-  const whole = indexWhole(sha256);
-  const named = whole && places.some((x) => x.place.generic) ? await namedIn(sha256, pages) : [];
-  return compoundRows(sha256, places, (place) => reads.get(place) ?? null, whole, () => named);
+  return compoundRows(sha256, places, (place) => reads.get(place) ?? null, whole, () => said?.named ?? [], (place, label) => own.get(ownKey(place, label)) ?? (gone ? null : "wait"));
 }
 
-/** The members of each family the PDFs' texts name let go: for a workspace closed, and for tests. */
+/** A number's own structure by the drawing it is made from. */
+const ownKey = (place: LabelPlace, label: string) => `${place.page}:${place.figure.join(",")}:${place.key}#${label}`;
+
+/** What the PDFs' texts say of their compounds let go: for a workspace closed, and for tests. */
 export function forgetNamed(): void {
-  namedKept.clear();
+  saidKept.clear();
 }
