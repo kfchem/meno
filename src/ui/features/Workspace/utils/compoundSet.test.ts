@@ -94,6 +94,16 @@ describe("a PDF's compounds as rows", () => {
     expect(rowsCopied([{ numbers: ["1", "1'"], smiles: "CCO", pages: [1, 2] }, { numbers: ["2"], smiles: "CN", pages: [4] }])).toBe("Number\tSMILES\tPage\n1, 1'\tCCO\t1, 2\n2\tCN\t4");
   });
 
+  it("says of a row copied whose drawing states stereo its SMILES does not write that it does, in a column where any row has some", () => {
+    // (penta-2,3-diene drawn one hand: Meno's SMILES does not write the axis. Ethanol beside it states nothing)
+    expect(
+      rowsCopied([
+        { numbers: ["1"], smiles: "CC=C=CC", left: true, pages: [1] },
+        { numbers: ["2"], smiles: "CCO", left: false, pages: [2, 3] },
+      ]),
+    ).toBe("Number\tSMILES\tstereo in the drawing\tPage\n1\tCC=C=CC\tstereo drawn, not written here\t1\n2\tCCO\t\t2, 3");
+  });
+
   it("tells two lists of sources alike only where every place, number and mark is", () => {
     const at = regionText(sha, 0, [0, 0, 1, 1]);
     expect(sameSources([{ at, label: "1" }], [{ at, label: "1" }])).toBe(true);
