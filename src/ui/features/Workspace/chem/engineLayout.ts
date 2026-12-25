@@ -13,6 +13,7 @@
  * The new drawing is read back before anything is changed: it has to say
  * the stereochemistry the old one said.
  */
+import { facesShown } from "./facesDrawn";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { buildTextLabels, labelHulls, labelSetOf, labelTrims, layoutMolecule, showsLabel } from "../../../../lib/chem/layout2d";
 import { chemistry } from "../../../../lib/chem/molecule";
@@ -398,8 +399,11 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), u
   // (a six-bond metal's tridentate meridional or facial as drawn: which donors are across, for the layout to put them so - a picture
   //  made by turning its units round the metal could not make the one of the other)
   const across = tridentatesDrawn(built, kept.map((i) => part.atoms[i]));
-  const input: LayoutInput = across.length ? { ...built, arrangements: across } : built;
   const ids = kept.map((i) => part.atoms[i].id);
+  // (which face its metal is on of each ring bound face-on with unlike groups on it, as the drawing shows it: chem/facesDrawn)
+  const place = new Map(ids.map((id, k) => [id, k]));
+  const faces = unplaced ? [] : facesShown(part).flatMap((f) => ([f.metal, ...f.ring].every((id) => place.has(id)) ? [{ ...f, metal: place.get(f.metal)!, ring: f.ring.map((id) => place.get(id)!) }] : []));
+  const input: LayoutInput = across.length || faces.length ? { ...built, ...(across.length ? { arrangements: across } : {}), ...(faces.length ? { faces } : {}) } : built;
   // (a ring in perspective with no depth drawn: the depth the reading worked out, for Clean-up to keep it by)
   const seen = unplaced ? drawing.atoms : withRecognisedDepth(drawing.atoms, drawing.bonds, cageViews);
   // (and one taken for a ring in perspective but not read - its near and far not marked: kept where it is drawn too, since the words ask

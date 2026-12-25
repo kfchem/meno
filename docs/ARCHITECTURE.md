@@ -1578,7 +1578,9 @@ proton's, a hydride's on a metal, the one on an imine's nitrogen that says
 which side its groups are on), wedged as they are in 3D, its bonds' orders found where a file of
 coordinates gave none - where it has its hydrogens, which the method
 works from (docs/WORKSPACE.md, *Hydrogens and bond orders*) - for Meno's
-engine to draw; it says whether it found them (`perceived`), which the
+engine to draw, each metal bound to the middle of a ring as the molecule is
+(`centres`) and, where the ring's groups make its two faces unlike, on the
+face it is on in 3D (`chem/facesDrawn` `facesInSpace`); it says whether it found them (`perceived`), which the
 3D view takes too (`chem/bondOrders.ts`). Which atom of the drawing each
 atom of the molecule is, is read from both (`lib/chem/tiedAtoms`): the heavy
 atoms in their order, element for element, and a hydrogen the drawing keeps

@@ -12,9 +12,12 @@ import { halogens, metal } from "./perception/elements";
 import { valenceOrders } from "./perception/kekule";
 import { ELEMENTS } from "./elements";
 import { TABLE_MASS } from "./ctfile";
+import { FRONT_FIELD, frontsToWrite, ringInFront, saysFront } from "./frontEdgeSgroup";
+import { ringsFaceOn } from "./perception/faceHands";
 import { QUADRUPLE_FIELD, readsQuadruple, saysQuadruple } from "./quadrupleSgroup";
 import { atTrueSize, structuresOf } from "./magnified2d";
 import { greatest, least } from "./lists";
+import type { DrawingBond } from "../layout/drawingOf";
 import { isMetal } from "../layout/perceive";
 import { openDoubleBonds } from "../layout/drawn";
 import { takesLentPair } from "./perception/elements";
@@ -23,7 +26,7 @@ import { openInLine } from "./openAtLabel";
 import { atomParities } from "./ctfileParity";
 
 /** An atom to write: what it is (./molecule), and where, in the editor's world units. */
-export type WriterAtom = AtomChem & { id: number; x: number; y: number; magnified?: number };
+export type WriterAtom = AtomChem & { id: number; x: number; y: number; /** The depth a drawing in perspective keeps it at. */ z?: number; magnified?: number };
 /** A bond to write, between two atoms by id, as the editor holds it. */
 export type WriterBond = BondChem & {
   a: number;
@@ -32,6 +35,8 @@ export type WriterBond = BondChem & {
   stereo?: "up" | "down" | "wavy" | "either" | "none";
   /** The atom (by id, `a` or `b`) a wedge is narrow at; none given, the end with more bonds. */
   narrow?: number;
+  /** How it is drawn beyond what it is: a ring's front edge bold, and wedges to it. */
+  display?: DrawingBond["display"];
   dative?: boolean;
 };
 export type WriterModel = { atoms: WriterAtom[]; bonds: WriterBond[] };
@@ -466,6 +471,30 @@ type Group = {
   field?: SgroupMark["field"];
 };
 
+/** The structure by its atoms' places, for what reads it so. */
+function placed(model: WriterModel): { atoms: WriterAtom[]; bonds: (Omit<WriterBond, "endpoints"> & { endpoints?: readonly number[] })[] } {
+  const index = new Map(model.atoms.map((a, i) => [a.id, i]));
+  const bonds = model.bonds.flatMap((b) => {
+    const [p, q] = [index.get(b.a), index.get(b.b)];
+    if (p == null || q == null) return [];
+    const { narrow, endpoints: _ends, ...rest } = b;
+    return [{ ...rest, a: p, b: q, ...(narrow == null ? {} : { narrow: index.get(narrow) }), ...boundAt(b, index) }];
+  });
+  return { atoms: model.atoms, bonds };
+}
+
+/** The marks, by id, that say "front" of atoms of one ring bound to a metal face-on: the ring's bonds say themselves what of it is in front. */
+function frontsMisread(model: WriterModel): number[] {
+  const said = new Map<number, number[]>();
+  model.atoms.forEach((a, i) => {
+    for (const m of a.sgroups ?? []) if (saysFront(m)) said.set(m.id, [...(said.get(m.id) ?? []), i]);
+  });
+  if (!said.size) return [];
+  const { atoms, bonds } = placed(model);
+  const rings = ringsFaceOn(atoms, bonds);
+  return [...said].flatMap(([id, front]) => (ringInFront(rings, front) ? [id] : []));
+}
+
 /** The marks, by id, that say "quadruple" of two metals a triple bond joins: written, a file would be read as holding a quadruple bond there. A bond that is one says so itself. */
 function wordsMisread(model: WriterModel): Set<number> {
   const said = new Map<number, WriterAtom[]>();
@@ -478,12 +507,14 @@ function wordsMisread(model: WriterModel): Set<number> {
  * Every Sgroup to write: the abbreviations written out, then the groups
  * the atoms carry (SgroupMark), each once, in the order they first come,
  * then the data that says of a triple bond that it is a quadruple one
- * (./quadrupleSgroup) - and no such data the atoms carry from a file, where
- * the bond between them would be read by it as what it is not.
+ * (./quadrupleSgroup), and the atoms in front of a ring bound to a metal
+ * face-on (./frontEdgeSgroup) - and no such data the atoms carry from a
+ * file, where the bonds between them would be read by it as what they are
+ * not.
  */
 function groupsOf(model: WriterModel, sups: Sup[]): Group[] {
   const out: Group[] = sups.map((g) => ({ type: "SUP", atoms: g.atoms, label: g.label }));
-  const misread = wordsMisread(model);
+  const misread = new Set([...wordsMisread(model), ...frontsMisread(model)]);
   const at = new Map<number, number>();
   const parents: (number | undefined)[] = [];
   for (const a of model.atoms) {
@@ -516,6 +547,10 @@ function groupsOf(model: WriterModel, sups: Sup[]): Group[] {
     if (p != null && at.has(p)) out[k].parent = at.get(p);
   });
   for (const b of model.bonds) if (isQuadruple(b)) out.push({ type: "DAT", atoms: [b.a, b.b], field: QUADRUPLE_FIELD });
+  if (model.bonds.some((b) => b.display || b.stereo === "up") || model.atoms.some((a) => a.z)) {
+    const { atoms, bonds } = placed(model);
+    for (const front of frontsToWrite(atoms, bonds)) out.push({ type: "DAT", atoms: front.map((i) => atoms[i].id), field: FRONT_FIELD });
+  }
   return out;
 }
 

@@ -30,6 +30,7 @@ import {
   type Molecule as ParsedMol,
 } from "./structureParsers";
 import { readRxnfile } from "../lib/chem/ctfile";
+import { frontsRead } from "../lib/chem/frontEdgeSgroup";
 import { quadrupleOf } from "../lib/chem/quadrupleSgroup";
 import { ARROW_LENGTH_BONDS } from "../lib/chem/reactionScheme";
 import { ELEMENTS } from "../lib/chem/elements";
@@ -386,8 +387,9 @@ function markSgroups(
     bonds[k] = { ...bonds[k], endpoints: ends, attach: b.attach ?? "all" };
   });
   const ids = new Map<number, number>();
-  // (nor the data that says a bond is a quadruple one: the bond says it - bondOf)
-  const kept = ct.sgroups.filter((g) => !(g.type === "SUP" && !g.expanded) && quadrupleOf(g, ct.bonds, ct.atoms) == null);
+  // (nor the data that says a bond is a quadruple one, or a ring's front edge: the bonds say it - bondOf)
+  const front = frontsRead(ct.sgroups, ct.atoms, ct.bonds).groups;
+  const kept = ct.sgroups.filter((g) => !(g.type === "SUP" && !g.expanded) && quadrupleOf(g, ct.bonds, ct.atoms) == null && !front.has(g));
   for (const g of kept) ids.set(g.index, nextId++);
   for (const g of kept) {
     const id = ids.get(g.index)!;
@@ -576,6 +578,8 @@ function bondOf(
     ...(b.order === COORDINATION_BOND ? (arrow ? { dative: true } : { coordination: true }) : {}),
     ...(b.order === HYDROGEN_BOND ? { hydrogen: true } : {}),
     ...(b.quadruple ? { quadruple: true } : {}),
+    // (`first` is the id of its first atom, the file's atoms' ids in their order)
+    ...(b.display ? { display: b.display, ...(b.narrow != null ? { narrow: first + b.narrow - b.a1 } : {}) } : {}),
     ...(query ? { query } : {}),
     ...(centre ? { reactingCentre: centre } : {}),
     ...(group ? { stereoGroup: group } : {}),

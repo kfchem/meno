@@ -8,6 +8,7 @@ import { identityText } from "../../../../lib/chem/identity";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { Model } from "../store/types";
 import { undrawnHydrogens } from "./drawing";
+import { boundByAtoms, facesShown } from "./facesDrawn";
 import { identityInputOf, labelsDrawnOut, lentFormDrawn, withGroups } from "./identityOf";
 import { isQuadruple, ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { lentBond } from "../../../../lib/chem/perception/lentBond";
@@ -41,16 +42,19 @@ export function drawnWritten(given: Model): DrawnWritten {
   if (!given.atoms.length) return { smiles: "", left: false, order: [], unwritten: { atoms: [], bonds: [] } };
   // (each atom drawn out of a label, by the label's atom: the atom it is drawn in)
   const from = new Map<number, number>();
-  const drawn = lentFormDrawn(labelsDrawnOut(given, from));
+  const { stood, hs, byAtoms } = ringsByAtoms(given, from);
+  const drawn = byAtoms?.model ?? stood;
   const shownAs = (id: number) => from.get(id) ?? id;
   const index = new Map(drawn.atoms.map((a, i) => [a.id, i]));
-  const hs = undrawnHydrogens(drawn);
-  const { input, unread } = identityInputOf(drawn);
+  const read = identityInputOf(drawn);
+  const unread = byAtoms ? read.unread.filter((id) => !byAtoms.ringAtoms.has(id)) : read.unread;
+  const input = byAtoms ? { ...read.input, atoms: read.input.atoms.map((a, i) => (byAtoms.ringAtoms.has(drawn.atoms[i].id) ? { ...a, tetra: undefined } : a)) } : read.input;
   // (the AND and OR groups its centres are drawn in: the atoms' own marks, as a structure's identity takes them)
   const groups = withGroups(input, drawn).groups ?? [];
   const grouped = new Set(groups.flatMap((g) => g.atoms));
   const atoms: SmilesAtomOut[] = drawn.atoms.map((a, i) => {
-    const tetra = input.atoms[i]?.tetra;
+    const mark = byAtoms?.marks.get(a.id);
+    const tetra = mark ? { neighbours: mark.neighbours.map((n) => (n === -1 ? -1 : index.get(n)!)), volume: mark.volume } : input.atoms[i]?.tetra;
     return isElementSymbol(a.el) && !a.abbrev
       ? {
           el: a.el,
@@ -79,12 +83,17 @@ export function drawnWritten(given: Model): DrawnWritten {
   });
   const written = smilesWritten(atoms, bonds, 0, { groups });
   const order = written.order.map((i) => shownAs(drawn.atoms[i].id));
+  // (a ring's marks each say its one face: said by none of them, the ring is not written)
+  const centresLeft = written.unwritten.centres.filter((i) => !byAtoms?.marks.has(drawn.atoms[i].id));
+  const unsaid = new Set(written.unwritten.centres.map((i) => drawn.atoms[i].id));
+  const ringsLeft = byAtoms ? [...byAtoms.left, ...facesShown(stood).flatMap(({ ring }) => (ring.some((a) => byAtoms.marks.has(a)) && ring.every((a) => !byAtoms.marks.has(a) || unsaid.has(a)) ? [ring] : []))] : [];
   // (what the drawing states and the text does not write, by atom and bond as drawn: a centre not written - in an AND or OR group, on a
   //  label, or one the writer cannot state - one whose wedges do not read, a double bond not written, and each axis's and odd cumulene's
   //  bonds, which no SMILES writes; a bond within a label by the label's atom)
   const leftAtoms = new Set<number>([
     ...input.atoms.flatMap((a, i) => (a.tetra && (grouped.has(i) || !atoms[i].tetra || written.unwritten.centres.includes(i)) ? [shownAs(drawn.atoms[i].id)] : [])),
     ...unread.map(shownAs),
+    ...ringsLeft.flat().map(shownAs),
   ]);
   const leftBonds = new Set<number>();
   const leftBond = (id: number, a: number) => (id > 0 ? leftBonds.add(id) : leftAtoms.add(shownAs(a)));
@@ -93,8 +102,9 @@ export function drawnWritten(given: Model): DrawnWritten {
   const unwritten = () => ({ atoms: [...leftAtoms].sort((p, q) => p - q), bonds: [...leftBonds].sort((p, q) => p - q) });
   const notWritten =
     unread.length > 0 ||
+    ringsLeft.length > 0 ||
     input.atoms.some((a, i) => a.tetra && (grouped.has(i) || !atoms[i].tetra)) ||
-    written.unwritten.centres.length > 0 ||
+    centresLeft.length > 0 ||
     written.unwritten.bonds.length > 0 ||
     !!input.axes?.length ||
     !!input.cumulated?.length;
@@ -112,6 +122,20 @@ export function drawnWritten(given: Model): DrawnWritten {
  * atom written out of a label (OH's O is the label's own atom; Ph's six carbons) by the label's atom, once for each atom written.
  */
 export type DrawnWritten = { smiles: string; left: boolean; order: number[]; unwritten: { atoms: number[]; bonds: number[] } };
+
+/** The drawing as its SMILES writes it (`stood`), with its hydrogens - and, of a structure with a ring bound to a metal face-on whose groups make its two faces unlike, drawn with its front edge, that structure bound atom by atom, each of the ring's marked (chem/facesDrawn). */
+function ringsByAtoms(given: Model, from?: Map<number, number>) {
+  const stood = lentFormDrawn(labelsDrawnOut(given, from));
+  const hs = undrawnHydrogens(stood);
+  return { stood, hs, byAtoms: boundByAtoms(stood, facesShown(stood), (id) => hs.get(id) ?? 0) };
+}
+
+/** Whether a drawing has a bond to a whole ring, a chain or a double bond that its SMILES does not write as bonds to its atoms (`drawnWritten`): a ferrocene's iron to its rings. */
+export function wholeRingLeft(given: Model): boolean {
+  if (!given.bonds.some((b) => b.endpoints?.length)) return false;
+  const { stood, byAtoms } = ringsByAtoms(given);
+  return (byAtoms?.model ?? stood).bonds.some((b) => b.endpoints?.length);
+}
 
 /** A structure drawn as SMILES, as Meno writes it from the drawing (`drawnWritten`). */
 export const drawnSmiles = (drawn: Model): string => drawnWritten(drawn).smiles;

@@ -1183,7 +1183,8 @@ and sends it back, `{"command": "rewrite", "id": "structure:12",
   another structure (rewrite that one on its own) or of none ("There is no
   such object"); an atom mapped twice; an atom written with more or fewer
   H's than its bonds leave it; a form Meno does not read; a structure with
-  a dative or hydrogen bond, or drawn in perspective; new atoms that would
+  a dative or hydrogen bond, or drawn in perspective, a ring bound to a
+  metal by its front edge among them; new atoms that would
   reach outside the frame or under its card (the model told the room
   there is); a form drawn so already; one that would take, move or stretch
   anything outside the frame with it - an arrow drawn to an atom outside,

@@ -32,6 +32,8 @@ import type { Wedge } from "../../../../lib/layout/stereo";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
 import type { Relayout } from "../document";
+import { facesGiven, facesHeld, facesShown } from "./facesDrawn";
+import type { FaceHand } from "../../../../lib/chem/perception/faceHands";
 import { cisTransOfGiven, givenAtoms, tetraOfGiven, type Given } from "./givenConfiguration";
 import { movingCN, type ConfiguredCentre } from "../../../../lib/chem/stereoOpen";
 import { lonePairCentres } from "../../../../lib/chem/lonePairCentres";
@@ -719,7 +721,8 @@ type Read = Pick<From, "given" | "asNew" | "arranged" | "unplaced" | "unwedged" 
  */
 export async function drawnAfresh(part: Model, from: From, options: CleanUpOptions, style?: DrawingStyle): Promise<Cleaned> {
   const was = configurationStated(part, from);
-  const kept = (done: Cleaned) => configurationKept(was, part, drawnModel(done));
+  const faces = facesStated(part, from);
+  const kept = (done: Cleaned) => configurationKept(was, part, drawnModel(done)) && facesHeld(faces, drawnModel(done));
   let done = await laidAfresh(part, from, options, style);
   // (a label that says less than its group: laid out with none written, whichever it was - what stood written on the page stays so)
   if (!kept(done) && options.labels !== "kept") done = await laidAfresh(part, from, { ...options, labels: "kept" }, style);
@@ -743,6 +746,14 @@ function configurationStated(part: Model, from: From): Said {
   const said = job && givenFits(job, model) ? statedOf(withGiven(job, model, given), model) : stereoOf(model);
   if (!straight.size) return said;
   return { ...said, doubles: new Map([...said.doubles].filter(([key]) => !key.split(",").every((id) => straight.has(Number(id))))) };
+}
+
+/** Which face its metal is on of each ring bound face-on with unlike groups, by atom id: what the source gives, else what the drawing shows. */
+function facesStated(part: Model, from: From): FaceHand[] {
+  const job = from.given && layoutJob(part, givenAtoms(from.given), from.unplaced, from.unwedged, from.referred);
+  if (!job || !givenFits(job, part)) return facesShown(part);
+  const id = (k: number) => job.ids[k];
+  return (withGiven(job, part, from.given!).input.faces ?? []).map((f) => ({ ...f, metal: id(f.metal), ring: f.ring.map(id) }));
 }
 
 /**
@@ -1699,8 +1710,8 @@ export function partFormula(part: Model): string {
   return formulaOf(atoms) + (charge ? `${Math.abs(charge) > 1 ? ` ${Math.abs(charge)}` : ""}${charge > 0 ? "+" : "-"}` : "");
 }
 
-/** Whether `given`'s atom indices are the job's: none of the drawing's atoms folded into another's. */
-const givenFits = (job: LayoutJob, model: Model) => job.input.atoms.length === model.atoms.length;
+/** Whether `given`'s atom indices are the job's: none of the drawing's atoms folded into another's. (The stars the engine is given for rings bound atom by atom come after them.) */
+const givenFits = (job: LayoutJob, model: Model) => job.ids.length === model.atoms.length;
 
 /**
  * `job` given what the structure's source says of its configuration (`Given`) in place of what its drawing says: the text's axes and odd
@@ -1711,9 +1722,11 @@ const givenFits = (job: LayoutJob, model: Model) => job.input.atoms.length === m
  * then held to the whole of it (`LayoutJob.stated`).
  */
 function withGiven(job: LayoutJob, model: Model, given: Given, ungivenDoubles: "kept" | "dropped" = "kept"): LayoutJob {
-  const input = { ...job.input, ...(given.axes.length ? { axes: given.axes } : {}), ...(given.cumulated.length ? { cumulated: given.cumulated } : {}) };
   const c = given.configuration;
   const own = given.own ?? [];
+  // (and which face of a ring bound face-on its metal is on, where a molecule in 3D says it, or the text's marks at the ring's atoms: chem/facesDrawn)
+  const faces = given.faces ?? facesGiven(job.input, [...(c?.centres ?? []), ...own]);
+  const input = { ...job.input, ...(given.axes.length ? { axes: given.axes } : {}), ...(given.cumulated.length ? { cumulated: given.cumulated } : {}), ...(faces.length ? { faces } : {}) };
   if (!c && !own.length) return { ...job, given: true, stated: true, input };
   const n = job.ids.length;
   const pair = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);

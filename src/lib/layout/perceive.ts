@@ -5,6 +5,7 @@
  */
 import type { Cumulated, Tetrahedral } from "./stereo";
 import type { LabelSide } from "./names";
+import type { FaceHand } from "../chem/perception/faceHands";
 import { bridgesToMetal, drawnRoundMetal } from "../chem/perception/elements";
 import type { ChemAtom, ChemBond, ChemGraph } from "../chem/perception/graph";
 import { factsOf } from "../chem/perception/facts";
@@ -62,6 +63,8 @@ export type LayoutInput = Omit<ChemGraph, "atoms"> & {
   cumulated?: readonly Cumulated[];
   /** Which of a metal's donors are across from each other, where that is given (`Arranged`): identity's, not the layout's. */
   arrangements?: readonly Arranged[];
+  /** Which face its metal is on of each ring bound face-on whose groups make the two faces unlike, where that is known (chem/perception/faceHands). */
+  faces?: readonly FaceHand[];
   /** Its sugars drawn flat, never as chairs (the workspace's style says so, or *Draw flat* asks it): an instruction to the layout. */
   sugarsFlat?: true;
   /** Every ring system drawn flat, its centres marked, never as a solid seen in space (*Perspective* *Flat* asks it, engine `ringsLaidFlat`): an instruction to the layout. */

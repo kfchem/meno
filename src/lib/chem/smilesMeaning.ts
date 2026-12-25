@@ -11,6 +11,7 @@ import { elementOf } from "./elements";
 import { lonePairCentres } from "./lonePairCentres";
 import { implicitHydrogens } from "./molecule";
 import { arrangedCentre, metal } from "./perception/elements";
+import { ringsFaceOn, ringsUnlike, senseMarked } from "./perception/faceHands";
 import { bondingPairs, isQuadruple } from "./perception/graph";
 import { mostRead, NORMAL_VALENCES, valenceOrder } from "./perception/hydrogens";
 import { kekulized, kekulizedBySystem, outsideRingRefused, outsideRingSaid, systemLeft } from "./perception/kekule";
@@ -375,6 +376,27 @@ export function notShownSaid(mark: Pick<StereoMark, "atom" | "class">, written: 
 }
 
 /**
+ * The marks that contradict each other round a ring bound to a metal face-on, its atoms each bonded to it: each marked atom says which face
+ * of the ring the metal is on (./perception/faceHands), and there is one metal, on one face. Judged where the ring's groups make its two
+ * faces unlike, each ring's first mark against the next that says the other.
+ */
+function facesConflict(g: Graph, hydrogens: readonly number[]): SmilesError[] {
+  const { atoms } = g;
+  if (!atoms.some((a) => a.tetra) || !atoms.some((a) => metal.has(a.el))) return [];
+  const bonds = g.bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order, ...(b.coordination ? { coordination: true } : {}) }));
+  const rings = ringsFaceOn(atoms, bonds).filter(({ ring }) => ring.filter((a) => atoms[a].tetra).length > 1);
+  const graph = { atoms: atoms.map((a, i) => ({ el: a.el, hs: hydrogens[i], ...(a.charge ? { charge: a.charge } : {}), ...(a.isotope ? { isotope: a.isotope } : {}) })), bonds };
+  return ringsUnlike(graph, rings).flatMap(({ metal: m, ring }) => {
+    const said = [...ring].sort((p, q) => p - q).flatMap((a) => {
+      const sense = atoms[a].tetra && senseMarked(ring, m, a, atoms[a].tetra);
+      return sense ? [{ a, sense }] : [];
+    });
+    const other = said.find((x) => x.sense !== said[0].sense);
+    return other ? [new SmilesError("faces-conflict", `the marks at its ${ordinal(said[0].a + 1)} and ${ordinal(other.a + 1)} atoms put ${atoms[m].el} on the two faces of one ring`, g.atomPlaces[other.a], other.a)] : [];
+  });
+}
+
+/**
  * Every stereo mark read (./smilesStereo): a centre's configuration, an allene's axis, which of a metal's neighbours are across, a
  * trigonal bipyramid's axis and turn; and a double bond's cis or trans and an odd cumulene's, from the directional bonds at its ends -
  * two at one end that put their groups on one side refused. Each fault kept with its place.
@@ -455,6 +477,7 @@ function stereoRead(g: Graph, hydrogens: readonly number[]): { axes: Axial[]; cu
       faults.push(e);
     }
   }
+  faults.push(...facesConflict(g, hydrogens));
   // A double bond's cis or trans (OpenSMILES, *Cis/Trans Configuration of Double Bonds*): a directional bond on each end; a neighbour
   // written before its end with "/" lies below it, one written after it above, "\" the other way; the two the same side, cis (F/C=C/F
   // trans, F/C=C\F cis). Two at one end must put its two neighbours on opposite sides: C(/F)(/Cl)=C, F/C(\Cl)=C refused

@@ -60,6 +60,7 @@ import { turnedApart, type JoinedSide, type Seen } from "./joinedCages";
 import { ringShape } from "../chem/perception/projection/ringShape";
 import { groupDepths as drawnGroupDepths, hydrogensWhereUnread, readStereo, sameConfiguration, wedgesForFlat, type DrawnAtom, type DrawnBond } from "./drawn";
 import { axisWedge, placeStereo, type Stereo, type Tetrahedral } from "./stereo";
+import { facesKept, facesOf } from "./facesKept";
 import { etaSpins, PAIR_DEPTH, placeEta, placeUnit, unitVariants } from "./hapto";
 import type { Point } from "./geometry";
 import { drawnOf, misreadCentres, notAsGiven, turnedDoubleBonds } from "./readBack";
@@ -1731,6 +1732,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   // square to its metal)
   // (nor a group on a sugar's chair moved off the chair's place for it: its first atom is held where the chair puts it)
   const onChair = new Set(chairs ? [...chairs.values()].flatMap((c) => [...c.hints.values()].flatMap((m) => [...m.keys()])) : []);
+  const faces = facesOf(mol, input.faces ?? []);
   const fixed = (atoms: readonly number[]) =>
     atoms.some((a) => upright.has(mol.systemOf[a]) || etaOf.has(mol.systemOf[a]) || unitOf.has(mol.systemOf[a]) || onChair.has(a));
   const sides = sidesOf(mol);
@@ -2435,6 +2437,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       if (!fixed(piece) && !turned.some((side) => side.some((v) => here.has(v)))) squareUp(mol, piece, best.pos, drafted, squareBy);
       else standUp(mol, piece, best.pos);
     }
+    // (each ring bound face-on with its metal on the face it is on, where its groups make the two unlike: `facesKept`)
+    if (faces.length) for (const [a, p] of facesKept(mol, piece, best.pos, faces, drawnFlaws(mol, piece, depth, solid, keepsAnti))) best.pos.set(a, p);
     // (a cyclic peptide's tail, its ring laid as ever: laid as a regular zigzag on from its ring, where that brings nothing into the
     // way and bends nothing more - `tailLaid`)
     if (chainHere && onMacrocycle && !lift) {

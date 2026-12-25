@@ -8,6 +8,7 @@
  * - where the selected atoms go when the selection is turned about its
  *   middle, or turned over.
  */
+import { frontEdgesOver } from "../chem/facesDrawn";
 import { turnedOverCrossings, type TurnedMarks } from "../chem/crossings";
 import { isWedge, wedgesExchanged, type WedgeChange } from "../chem/drawing";
 import { pickedSidesTurnedOver } from "../chem/pickedSides";
@@ -561,5 +562,7 @@ export function turnedOver(
   for (const c of exchanged) byId.set(c.id, { ...byId.get(c.id), ...c });
   // (and the side picked for a double bond's second line, beside the same groups: chem/pickedSides)
   for (const c of pickedSidesTurnedOver(model, new Map(moved.map((a) => [a.id, a])))) byId.set(c.id, { ...byId.get(c.id), ...c });
+  // (and the edge in front of a ring bound face-on, now the one that was behind: chem/facesDrawn)
+  for (const c of frontEdgesOver(model, atoms)) byId.set(c.id, { ...byId.get(c.id), ...c });
   return { atoms: moved, bonds: [...byId.values()] };
 }

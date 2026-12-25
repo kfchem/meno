@@ -150,6 +150,32 @@ describe("Copy as SMILES", () => {
     expect(said).toEqual(["Copy as SMILES: a bond to a whole ring has no SMILES."]);
     expect((await readClipboard(["text"]))?.text).toBe("CCO");
   });
+
+  it("writes the ring atom by atom where its front edge and its groups say which face the metal is on, each hand its own", async () => {
+    const { store, said, clip } = await mounted();
+    // (a ring with CHO and CH3 side by side on it, seen from a little above, its iron below: C5-C6 in front)
+    const atoms = [[-1.7, 3.4, "O"], [-0.1, 2.5, "C"], [-0.1, 1.7, "C"], [-1.6, 1.3, "C"], [-1, 0.6, "C"], [0.8, 0.6, "C"], [1.3, 1.3, "C"], [3.1, 1.5, "C"], [-0.1, -0.7, "Fe"], [-0.1, 1.1, "*"]].map(([x, y, el], i) => ({ id: i + 1, x: x as number, y: y as number, el: el as string }));
+    const bonds = [
+      { id: 20, a: 1, b: 2, order: 2 },
+      { id: 21, a: 2, b: 3, order: 1 },
+      { id: 22, a: 3, b: 4, order: 1 },
+      { id: 23, a: 4, b: 5, order: 1, display: "wedge", narrow: 4 },
+      { id: 24, a: 5, b: 6, order: 1, display: "bold" },
+      { id: 25, a: 6, b: 7, order: 1, display: "wedge", narrow: 7 },
+      { id: 26, a: 7, b: 3, order: 1 },
+      { id: 27, a: 7, b: 8, order: 1 },
+      { id: 28, a: 9, b: 10, order: 1, coordination: true, endpoints: [3, 4, 5, 6, 7], attach: "all" },
+    ];
+    const copied: (string | undefined)[] = [];
+    for (const way of [1, -1]) {
+      const model = { atoms: atoms.map((a) => ({ ...a, x: way * a.x })), bonds };
+      store.setState({ model, fullModel: model, sel: { atoms: new Set(atoms.map((a) => a.id)), bonds: new Set(bonds.map((b) => b.id)) } } as never);
+      await act(async () => void (await clip.copySmiles()));
+      copied.push((await readClipboard(["text"]))?.text);
+    }
+    expect(said).toEqual([]);
+    expect(copied).toEqual(["O=C[C@]12[C@@H]3[C@@H]4[C@@H]5[C@@]1(C)[Fe]2345", "O=C[C@@]12[C@H]3[C@H]4[C@H]5[C@]1(C)[Fe]2345"]);
+  });
 });
 
 describe("Copy of a quadruple bond", () => {

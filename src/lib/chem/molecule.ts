@@ -234,7 +234,7 @@ export type ParsedAtom = AtomChem & { x: number; y: number; z: number; alias?: t
  * lends its pair - as a molecule in 3D holds one made from a drawing's
  * dative arrow or coordination bond, too: one way for both.
  */
-export type ParsedBond = { a1: number; a2: number; order: number; stereoCode?: number; /** With order 3: a quadruple bond, as `BondChem` holds it. */ quadruple?: true };
+export type ParsedBond = { a1: number; a2: number; order: number; stereoCode?: number; /** With order 3: a quadruple bond, as `BondChem` holds it. */ quadruple?: true; /** A bond of a ring's front edge, as the drawing shows it (./frontEdgeSgroup): bold, or a wedge narrow at the atom `narrow`. */ display?: "bold" | "wedge"; narrow?: number };
 
 /** The CTfile's bond type for a coordination (dative) bond ("CTfile Formats", the bond block). */
 export const COORDINATION_BOND = 9;
