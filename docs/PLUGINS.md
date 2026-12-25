@@ -1407,7 +1407,10 @@ The same for every plugin and for Meno's own parts:
     whole?, withinMs?, inThreeD, drawings?}` (the stereoisomers of what is
     unassigned once `configured` is made - each tried in 3D, with
     `inThreeD`, holding `axes` as `conformers` does - the C=N bonds `notEnumerated` held while the rest are
-    given and let go again; at most `most`, or, `whole`, `tooMany` past it
+    given and let go again, and what `configured` gives standing over what
+    a block marks as not known; an answer kept for the next request is kept
+    by all of what was asked, `configured` too, never by the block alone;
+    at most `most`, or, `whole`, `tooMany` past it
     with the toolkit's `bound`; `tooLong` past `withinMs`; else each its
     configuration of the `open` elements, its SMILES and, with `drawings`,
     a drawing of it - or why it cannot be one - and `free` where none

@@ -4015,6 +4015,22 @@ each as it is given it, whole, or says it cannot be made in 3D (PLUGINS.md,
 `stereoisomers`). One with an AND or OR group is made in its halves, as
 the toolkit turns them (below); one whose cage Meno does not count (a
 bridgehead left open) is made as the toolkit enumerates it, as before.
+
+What is asked for is what is given. The blocks sent say nothing else than
+the configuration beside them (lib/chem/askedAs): a wavy bond at a centre
+given is sent plain, one beside a double bond plain with the double bond
+marked as of either, and the first block's name says which of the double
+bonds given are cis - E and Z of one drawing are otherwise one block, and
+the RDKit plugin up to 0.1.27 kept what it had made by the block alone and
+gave Z for E. What comes back is held to what was asked (`isAsAsked`):
+where a double bond or a centre came back the other way, or an open one
+with none - (4-methylcyclohexylidene)acetic acid's two, whose ring carbon
+and double bond decide only together - *Stereoisomers* sets the structure aside, whole, and
+says so, never the same drawing twice. A 3D structure and *Conformers*
+take from that answer only whether each can be made; which it is stays
+Meno's, and the search of its conformers is asked by a block marked the
+same way (chem/make3d `searchedFor`).
+
 An axis's or a cumulated run's configuration is never given to the plugin
 in a stereoisomer's: the axes the drawing states, as Meno reads them from
 its wedges (perception/stereo/from2d) - a biaryl's - go beside the
