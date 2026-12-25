@@ -3,17 +3,15 @@
  * how it is protonated (docs/WORKSPACE.md, *How it is protonated*): its
  * sites and their forms (lib/chem/protonation), shown on a card
  * (ProtonationCard); the bonds and charges the forms chosen draw, and the
- * hydrogens they leave room for added where the atoms' geometry puts them,
- * by the plugin that draws a molecule as a formula ("add_hydrogens") - or,
- * for a PDB entry's ligand whose orders the CCD gave, kept as the CCD
- * defines it, the CCD's own hydrogens put on its atoms
- * (lib/chem/ccdHydrogens). Either way as one undo step, and only where
- * every atom then has the hydrogens its form gives it: else nothing is
- * changed, and why is said.
+ * hydrogens they leave room for put where the atoms' geometry has them
+ * (lib/chem/hydrogensByShape) - or, for a PDB entry's ligand whose orders
+ * the CCD gave, kept as the CCD defines it, the CCD's own hydrogens put on
+ * its atoms (lib/chem/ccdHydrogens). Either way as one undo step, and only
+ * where every atom then has the hydrogens its form gives it: else nothing
+ * is changed, and why is said. Nothing is asked of a plugin.
  */
 import { create } from "zustand";
 import { chargeText, COORDINATION_BOND, mostBonds } from "../../../../lib/chem/molecule";
-import { chemWorker } from "../../../../lib/roles/worker";
 import { componentsNamed } from "../../../../lib/net/components";
 import { hydrogensFromComponent, type GivenHydrogen, type ResidueAtom } from "../../../../lib/chem/ccdHydrogens";
 import { chargesFor, countsInValence, hydrogensRooms, protonated, protonationSites, startingForms, type Chosen, type OrdersBy, type ProtonAtom, type ProtonBond, type Site, valenceSums } from "../../../../lib/chem/protonation";
@@ -21,12 +19,10 @@ import { AROMATIC_BOND, kekulized } from "../../../../lib/chem/kekulize";
 import { knownOf } from "../../../../lib/io/writers";
 import type { EditorStore } from "../store";
 import type { Molecule3D } from "../store/types";
-import { blockOf, partOf, withHydrogens } from "../utils/completeness";
+import { partOf, withHydrogens } from "../utils/completeness";
 import { canAddHydrogens } from "./bondOrders";
 import { atomCalled, boundAmong, bondedOut, HYDROGEN_BOND, roundOf } from "./bondedOut";
-
-/** What is asked of the plugin, and how long it may take, in ms. */
-const ADD_MS = 30_000;
+import { hydrogensPlaced } from "./hydrogensOff";
 
 /** An atom outside every site that the chemist may charge: its place in the part, its name, the charges it can take, and its own now. */
 export type OtherAtom = { atom: number; label: string; charges: number[]; now: number };
@@ -249,70 +245,66 @@ function moleculeNow(store: EditorStore, p: Protonation): Molecule3D {
 /** How far, in ångströms, an atom may have gone and still be where it was: well under any digit a file writes. */
 const STILL = 1e-4;
 
-/** Whether any of `atoms` is not where it was in `was`: moved while the plugin put hydrogens where the atoms were. */
+/** Whether any of `atoms` is not where it was in `was`: moved while the hydrogens were being put where the atoms were. */
 const movedSince = (was: Molecule3D, m: Molecule3D, atoms: readonly number[]) =>
   atoms.some((i) => Math.abs(m.atoms[i].x - was.atoms[i].x) > STILL || Math.abs(m.atoms[i].y - was.atoms[i].y) > STILL || Math.abs(m.atoms[i].z - was.atoms[i].z) > STILL);
 
-/** How many hydrogens each of a part's atoms carries in a molecule: those bonded to it. */
-function hydrogensOn(m: Molecule3D, atoms: readonly number[]): number[] {
-  const at = new Map(atoms.map((a, k) => [a, k]));
-  const count = atoms.map(() => 0);
-  for (const b of m.bonds) {
-    if (at.has(b.a1) && m.atoms[b.a2]?.el === "H") count[at.get(b.a1)!]++;
-    else if (at.has(b.a2) && m.atoms[b.a1]?.el === "H") count[at.get(b.a2)!]++;
-  }
-  return count;
-}
+/** How far from a part's own atoms, in ångströms, one about it is still told of as its hydrogens are placed: past the longest bond to one and as far as it is kept clear beyond. */
+const ABOUT = 5;
 
-/** Why the hydrogens a part was given are not those it should have, by the atoms whose are not: none where they all are. */
-function mismatch(p: Protonation, have: readonly number[], want: readonly number[]): string | null {
-  const off = want.flatMap((w, k) => (have[k] !== w ? [p.labels[k]] : []));
-  return off.length ? `${off.join(", ")} would not have the hydrogens chosen for ${off.length === 1 ? "it" : "them"}: nothing was added.` : null;
+/** The atoms of a molecule about a part of it (`all`) that are not its own: what its hydrogens are kept clear of. */
+function atomsAbout(m: Molecule3D, all: readonly number[]): Molecule3D["atoms"] {
+  const own = new Set(all);
+  const span = (of: (a: Molecule3D["atoms"][number]) => number) => {
+    let [least, most] = [Infinity, -Infinity];
+    for (const i of all) [least, most] = [Math.min(least, of(m.atoms[i])), Math.max(most, of(m.atoms[i]))];
+    return (a: Molecule3D["atoms"][number]) => of(a) > least - ABOUT && of(a) < most + ABOUT;
+  };
+  const [x, y, z] = [span((a) => a.x), span((a) => a.y), span((a) => a.z)];
+  return m.atoms.filter((a, i) => !own.has(i) && x(a) && y(a) && z(a));
 }
 
 /**
  * A part protonated as chosen, as one undo step: its bonds' orders and its
  * atoms' charges as the forms chosen draw them, and the hydrogens they
- * leave room for added by the plugin where its atoms' geometry puts them,
- * clear of the atoms it is bonded to outside it. Throws, changing nothing,
- * where they cannot be drawn together, the plugin's hydrogens are not those
- * chosen, or an atom would have more bonds than it can.
+ * leave room for, each where its atom's element, shape and neighbours put
+ * it (lib/chem/hydrogensByShape), clear of the atoms about the part. Throws,
+ * changing nothing, where they cannot be drawn together or an atom would
+ * have more bonds than it can.
  */
 export async function addHydrogensAsChosen(store: EditorStore, p: Protonation, chosen: Chosen): Promise<void> {
   if (p.why) throw new Error(p.why);
   const r = drawnAs(p, chosen);
   if ("why" in r) throw new Error(r.why);
-  const chem = await chemWorker("drawing");
   const all = [...p.atoms, ...p.round];
-  // (the part's own bonds drawn anew - and, for the plugin alone, those round it as they were counted: an amide's nitrogen is flat)
-  const drawn = (m: Molecule3D, among = p.atoms.length): Molecule3D => {
-    const at = new Map(p.atoms.map((a, k) => [a, k]));
-    const orderOf = new Map(p.part.bonds.flatMap((b, k) => (b.a1 < among && b.a2 < among ? [[`${all[b.a1]},${all[b.a2]}`, r.orders[k]] as const] : [])));
-    return {
-      ...m,
-      atoms: m.atoms.map((a, i) => {
-        const j = at.get(i);
-        if (j == null || r.charges[j] === (a.charge ?? 0)) return a;
-        const { charge: _was, ...rest } = a;
-        return r.charges[j] ? { ...rest, charge: r.charges[j] } : rest;
-      }),
-      bonds: m.bonds.map((b) => {
-        const order = orderOf.get(`${b.a1},${b.a2}`) ?? orderOf.get(`${b.a2},${b.a1}`);
-        return order == null || order === b.order ? b : { ...b, order };
-      }),
-    };
-  };
-  const before = drawn(moleculeNow(store, p), all.length);
-  const block = blockOf(before, all);
-  // (each atom's hydrogens as chosen, in the block's order - the part's, and none on the atoms round it)
-  const answer = await chem.request("add_hydrogens", { molblock: block.molblock, hydrogens: all.map((_, k) => (k < p.atoms.length ? r.hydrogens[k] : 0)) }, ADD_MS);
+  const before = moleculeNow(store, p);
+  // (the bonds round the part as they were counted: an amide's nitrogen is flat, whoever has its carbonyl)
+  const placed = await hydrogensPlaced(
+    all.map((i, k) => ({ el: before.atoms[i].el, x: before.atoms[i].x, y: before.atoms[i].y, z: before.atoms[i].z, charge: r.charges[k], radical: before.atoms[i].radical })),
+    p.part.bonds.map((b, k) => ({ a1: b.a1, a2: b.a2, order: r.orders[k] })),
+    // (as many on each of the part's as chosen, and none on those round it)
+    all.map((_, k) => (k < p.atoms.length ? r.hydrogens[k] : 0)),
+    atomsAbout(before, all).map(({ el, x, y, z }) => ({ el, x, y, z })),
+  );
   const m = moleculeNow(store, p);
-  // (its hydrogens put where its atoms were as they were sent: one moved meanwhile would have them in the wrong place)
+  // (its hydrogens put where its atoms were as they were asked for: one moved meanwhile would have them in the wrong place)
   if (movedSince(before, m, all)) throw new Error(CHANGED);
-  const next = withHydrogens(drawn(m), block.atoms, answer.molblock);
-  if (!next) throw new Error("The hydrogens placed did not come back on this molecule's atoms: nothing was added.");
-  const why = mismatch(p, hydrogensOn(next, p.atoms), r.hydrogens.slice(0, p.atoms.length));
-  if (why) throw new Error(why);
+  const at = new Map(p.atoms.map((a, k) => [a, k]));
+  const orderOf = new Map(p.part.bonds.flatMap((b, k) => (b.a1 < p.atoms.length && b.a2 < p.atoms.length ? [[`${all[b.a1]},${all[b.a2]}`, r.orders[k]] as const] : [])));
+  const drawn: Molecule3D = {
+    ...m,
+    atoms: m.atoms.map((a, i) => {
+      const j = at.get(i);
+      if (j == null || r.charges[j] === (a.charge ?? 0)) return a;
+      const { charge: _was, ...rest } = a;
+      return r.charges[j] ? { ...rest, charge: r.charges[j] } : rest;
+    }),
+    bonds: m.bonds.map((b) => {
+      const order = orderOf.get(`${b.a1},${b.a2}`) ?? orderOf.get(`${b.a2},${b.a1}`);
+      return order == null || order === b.order ? b : { ...b, order };
+    }),
+  };
+  const next = withHydrogens(drawn, placed.map((h) => ({ ...h, on: all[h.on] })));
   store.getState().changeMolecule3d("add hydrogens", p.id, () => ({ ...next, hydrogensAdded: [...(m.hydrogensAdded ?? []), { by: "chosen", atoms: p.atoms }] }));
 }
 
@@ -363,7 +355,7 @@ export async function addHydrogensFromDictionary(store: EditorStore, p: Protonat
   const bonds = boundAmong(m, all);
   const counted: ProtonAtom[] = m.atoms.slice();
   for (const i of placedOn) counted[i] = { ...m.atoms[i], valenceSet: valenceOf(m, all, bonds, i, p.by) };
-  const want = placedOn.map((i) => hydrogensRooms(counted, bonds, i));
+  const want = hydrogensRooms(counted, bonds, placedOn);
   const have = placedOn.map((i) => given.filter((h) => h.on === i).length);
   const off = want.flatMap((w, k) => (!w.includes(have[k]) ? [labelOf(placedOn[k])] : []));
   if (off.length) throw new Error(`The CCD's hydrogens do not fit ${off.join(", ")} as ${off.length === 1 ? "its bonds are" : "their bonds are"} drawn: nothing was added.`);

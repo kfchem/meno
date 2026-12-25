@@ -230,7 +230,7 @@ export function runsFrom3d(
   around: readonly number[][],
   bonds: readonly { a1: number; a2: number; order: number }[],
   places: Readonly<Record<number, Place>>,
-  atoms: readonly { el: string; charge?: number }[],
+  atoms: readonly { el: string; charge?: number; hs?: number }[],
 ): {
   axes: Axial[];
   cumulated: Cumulated[];
@@ -260,7 +260,8 @@ export function runsFrom3d(
       if (j < i) continue;
       const near = around[i].filter((n) => n !== run[1]);
       const far = around[j].filter((n) => n !== run[run.length - 2]);
-      if (near.length !== 2 || far.length !== 2) continue;
+      // (one of an end's two may be a hydrogen counted on it, no atom of its own)
+      if (!near.length || !far.length || near.length + (atoms[i].hs ?? 0) !== 2 || far.length + (atoms[j].hs ?? 0) !== 2) continue;
       const [p, q] = [Math.min(...near), Math.min(...far)];
       if ([p, i, j, q].some((x) => !places[x])) continue;
       const [P, I, J, Q] = [places[p], places[i], places[j], places[q]];

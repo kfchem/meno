@@ -44,14 +44,17 @@
  * system's - are found again for it, so that each atom's valence is met;
  * where none can be found the form is not one. Two ways of drawing the
  * same hydrogens and charge (a carboxylate's two oxygens) are one form. A
- * bond to a metal counts in a carbon's or a halogen's valence; a donor's
- * may be in place of a hydrogen or not, its own site (`DONORS`). A bond by
- * a pair lent (`COORDINATION_BOND`) takes nothing of either atom's.
+ * bond to a metal counts in a carbon's or a halogen's valence - but a ring's
+ * or a C=C's that the metal binds face-on, each of whose carbons keeps its
+ * hydrogen (./perception/faceOn); a donor's may be in place of a hydrogen
+ * or not, its own site (`DONORS`). A bond by a pair lent
+ * (`COORDINATION_BOND`) takes nothing of either atom's.
  *
  * Pure: over atoms and bonds, as lib/chem/skeleton.
  */
 import { COORDINATION_BOND, implicitHydrogens, type Radical } from "./molecule";
 import { inValenceSums } from "./perception/elements";
+import { faceOnValence } from "./perception/faceOn";
 import { valenceOrder } from "./perception/hydrogens";
 import { GIVES_A_METAL_A_PAIR } from "./perception/stereo/lonePairs";
 
@@ -78,12 +81,13 @@ export type SiteKind =
 
 /**
  * A form of a site: the hydrogens and charge of each of its atoms that can
- * change (`at`), the orders its bonds then have (`orders`, by bond), its
+ * change (`at`; `metal`, how much of a donor's bonds to metals is in place
+ * of hydrogens), the orders its bonds then have (`orders`, by bond), its
  * charge, and what it is called - by what it is, and where its hydrogens
  * are (`name`, `where`).
  */
 export type Form = {
-  at: { atom: number; h: number; charge: number; metal?: boolean }[];
+  at: { atom: number; h: number; charge: number; metal?: number }[];
   orders: { bond: number; order: number }[];
   charge: number;
   name: string;
@@ -114,11 +118,14 @@ export function startingForms(by: OrdersBy, sites: readonly Site[], aromatic = f
   return sites.map((s) => (s.kind !== "metal bond" && definedBy(by) && !aromatic ? s.now : null));
 }
 
-/** An atom's hydrogens, its bonds' orders summed (`sum`), by the core's count: its valence's room, a phosphorus or sulfur taking its higher valences (5; 4 and 6) where its bonds go past the lower; or what they leave of the valence it is set. */
-export function hydrogensOf(a: ProtonAtom, sum: number): number {
+/**
+ * An atom's hydrogens, its bonds' orders summed (`sum`), by the core's count: its valence's room, a phosphorus or sulfur taking its
+ * higher valences (5; 4 and 6) where its bonds go past the lower - those to metals (`toMetals`, of `sum`) never lift it: a thiolate's
+ * sulfur between two metals has no hydrogen for being bonded to three atoms; or what they leave of the valence it is set.
+ */
+export function hydrogensOf(a: ProtonAtom, sum: number, toMetals = 0): number {
   if (a.valenceSet != null) return Math.max(0, a.valenceSet - sum);
-  // (its sum is the one its question asks - with or without its bonds to metals, each form its own: the higher valences on all of it)
-  return implicitHydrogens(a.el, sum, a.charge ?? 0, a.radical, 0);
+  return implicitHydrogens(a.el, sum, a.charge ?? 0, a.radical, toMetals);
 }
 
 /**
@@ -148,40 +155,74 @@ function takes(atoms: readonly ProtonAtom[], b: ProtonBond, i: number, order = b
   return i === b.a2 && countsInValence(by) ? valenceOrder({ order, dative: true }, atoms[i].el, by) : 0;
 }
 
-/** Each atom's bonds' orders summed, those that count in its valence (`countsFor`) alone, as `takes` has them; its bonds' orders `orders`, by bond, where given. */
+/**
+ * What each bond (`k`) takes of the valence of an atom it counts for (`countsFor`), of the whole molecule: a line from a metal to an atom
+ * of a ring, a chain or a C=C it binds face-on - ferrocene's ten - nothing, or the ligand's odd electron (./perception/faceOn); any other,
+ * as `takes` has it. Its bonds' orders `orders`, by bond, where given.
+ */
+function taken(atoms: readonly ProtonAtom[], bonds: readonly ProtonBond[], orders: readonly number[] = bonds.map((b) => b.order)): (k: number, i: number) => number {
+  // (asked only where a carbon is on a metal, or another atom whose line to one counts in its valence: a whole entry is read here too)
+  const some = bonds.some((b) => countsInValence(atoms[b.a1].el) !== countsInValence(atoms[b.a2].el) && countsFor(atoms, b, countsInValence(atoms[b.a1].el) ? b.a1 : b.a2));
+  const faceOn = some
+    ? faceOnValence(
+        atoms,
+        bonds.map((b, k) => ({ a: b.a1, b: b.a2, order: orders[k] === COORDINATION_BOND ? 1 : orders[k], ...(orders[k] === COORDINATION_BOND ? { coordination: true } : {}) })),
+        // (an aromatic ring's electrons are its own)
+        orders.map((o) => (o === 4 ? 2 : o)),
+      )
+    : null;
+  return (k, i) => faceOn?.lines.get(k) ?? takes(atoms, bonds[k], i, orders[k]);
+}
+
+/** Each atom's bonds' orders summed, those that count in its valence (`countsFor`) alone, each by what it takes of it (`taken`); its bonds' orders `orders`, by bond, where given. */
 export function valenceSums(atoms: readonly ProtonAtom[], bonds: readonly ProtonBond[], orders?: readonly number[]): Float64Array {
   const sum = new Float64Array(atoms.length);
+  const its = taken(atoms, bonds, orders);
   bonds.forEach((b, k) => {
-    const o = orders ? orders[k] : b.order;
-    for (const i of [b.a1, b.a2]) if (countsFor(atoms, b, i)) sum[i] += takes(atoms, b, i, o);
+    for (const i of [b.a1, b.a2]) if (countsFor(atoms, b, i)) sum[i] += its(k, i);
   });
   return sum;
 }
 
-/** Each atom's bonds to metals that may be in place of hydrogens or not, their orders summed: a donor's (`DONORS`) - one given as a pair lent, in place of one hydrogen. */
-function metalOrders(atoms: readonly ProtonAtom[], bonds: readonly ProtonBond[]): Float64Array {
-  const sum = new Float64Array(atoms.length);
-  for (const b of bonds) for (const i of [b.a1, b.a2]) if (!countsFor(atoms, b, i)) sum[i] += b.order === COORDINATION_BOND ? 1 : takes(atoms, b, i);
-  return sum;
+/** The orders of each atom's bonds to metals that may be in place of hydrogens or not: a donor's (`DONORS`) - one given as a pair lent, in place of one hydrogen. */
+function metalOrders(atoms: readonly ProtonAtom[], bonds: readonly ProtonBond[]): number[][] {
+  const of: number[][] = atoms.map(() => []);
+  for (const b of bonds) for (const i of [b.a1, b.a2]) if (!countsFor(atoms, b, i)) of[i].push(b.order === COORDINATION_BOND ? 1 : takes(atoms, b, i));
+  return of;
 }
 
 /** The hydrogens an atom's valence leaves room for (`hydrogensOf`), its bonds that count in it (`countsFor`) summed - not its bonds to hydrogens, which are what is counted. */
 export function hydrogensRoom(atoms: readonly ProtonAtom[], bonds: readonly ProtonBond[], i: number): number {
-  let sum = 0;
-  for (const b of bonds) {
-    const other = b.a1 === i ? b.a2 : b.a2 === i ? b.a1 : -1;
-    if (other >= 0 && atoms[other].el !== "H" && countsFor(atoms, b, i)) sum += takes(atoms, b, i);
-  }
-  return hydrogensOf(atoms[i], Math.round(sum));
+  return hydrogensRooms(atoms, bonds, [i])[0][0];
 }
 
-/** The hydrogens an atom may carry, its bonds drawn as they are (`hydrogensRoom`) - a donor's bonds to metals in place of hydrogens, or not: one number, where it has none, or the two come to the same. */
-export function hydrogensRooms(atoms: readonly ProtonAtom[], bonds: readonly ProtonBond[], i: number): number[] {
-  const without = hydrogensRoom(atoms, bonds, i);
-  const metal = metalOrders(atoms, bonds)[i];
-  if (!metal) return [without];
-  const withMetal = hydrogensOf(atoms[i], Math.round(valenceSums(atoms, bonds)[i] + metal));
-  return withMetal === without ? [without] : [without, withMetal];
+/** The hydrogens each of some atoms (`of`) may carry, its bonds drawn as they are (`hydrogensRoom`) - none of a donor's bonds to metals in place of hydrogens, or one, or more of them (`inPlace`): one number, where it has none, or all come to the same. The molecule's bonds are summed once, however many atoms are asked for. */
+export function hydrogensRooms(atoms: readonly ProtonAtom[], bonds: readonly ProtonBond[], of: readonly number[]): number[][] {
+  const sum = new Float64Array(atoms.length);
+  const its = taken(atoms, bonds);
+  bonds.forEach((b, k) => {
+    for (const [i, other] of [[b.a1, b.a2], [b.a2, b.a1]]) if (atoms[other].el !== "H" && countsFor(atoms, b, i)) sum[i] += its(k, i);
+  });
+  const metal = metalOrders(atoms, bonds);
+  return of.map((i) => inPlace(atoms[i], sum[i], metal[i]).map(({ h }) => h));
+}
+
+/**
+ * The hydrogens an atom may have for how many of its bonds to metals are in place of one, from none of them: each number once, with the
+ * fewest bonds that leave it (`bonds`) and their orders summed (`metal`) - a hydroxide's oxygen between two coppers two, one or none, a
+ * thiolate's sulfur between two zincs one or none. Its bonds that count in its valence are `sum`, those to metals `toMetals`, by order.
+ */
+function inPlace(a: ProtonAtom, sum: number, toMetals: readonly number[]): { h: number; bonds: number; metal: number }[] {
+  const ways = [{ h: hydrogensOf(a, Math.round(sum)), bonds: 0, metal: 0 }];
+  let metal = 0;
+  [...toMetals]
+    .sort((p, q) => q - p)
+    .forEach((order, k) => {
+      metal += order;
+      const h = hydrogensOf(a, Math.round(sum + metal), metal);
+      if (h < ways[ways.length - 1].h) ways.push({ h, bonds: k + 1, metal });
+    });
+  return ways;
 }
 
 /** The most steps a search for bond orders takes before it says none were found. */
@@ -191,11 +232,11 @@ const MOST_STEPS = 200_000;
  * A molecule's atoms' neighbours and bonds, none to a metal; each atom's
  * orders summed over the bonds that count in its valence (`sum`), its bonds
  * to metals among them (`held`: a carbon's, a halogen's); a donor's metals
- * and its bonds' orders to them (`metals`, `metalSum`); the atoms that lend
+ * and its bonds' orders to them (`metals`, `metalOrders`); the atoms that lend
  * one that is no metal a pair (`lending`: an amine's nitrogen on a borane),
  * that bond no neighbour's either; and its atoms other than hydrogens.
  */
-type Graph = { near: number[][]; bondOf: Map<string, number>; sum: Float64Array; held: Float64Array; metals: number[][]; metalSum: Float64Array; lending: Set<number>; heavy: number[] };
+type Graph = { near: number[][]; bondOf: Map<string, number>; sum: Float64Array; held: Float64Array; metals: number[][]; metalOrders: number[][]; lending: Set<number>; heavy: number[] };
 
 const key = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);
 
@@ -206,6 +247,7 @@ function graphOf(atoms: readonly ProtonAtom[], bonds: readonly ProtonBond[]): Gr
   const held = new Float64Array(atoms.length);
   const lending = new Set<number>();
   const bondOf = new Map<string, number>();
+  const its = taken(atoms, bonds);
   bonds.forEach((b, k) => {
     if (!countsInValence(atoms[b.a1].el) || !countsInValence(atoms[b.a2].el)) {
       for (const [p, q] of [
@@ -213,7 +255,7 @@ function graphOf(atoms: readonly ProtonAtom[], bonds: readonly ProtonBond[]): Gr
         [b.a2, b.a1],
       ]) {
         if (!countsInValence(atoms[p].el) || countsInValence(atoms[q].el)) continue;
-        if (countsFor(atoms, b, p)) held[p] += takes(atoms, b, p);
+        if (countsFor(atoms, b, p)) held[p] += its(k, p);
         else metals[p].push(q);
       }
       return;
@@ -223,7 +265,7 @@ function graphOf(atoms: readonly ProtonAtom[], bonds: readonly ProtonBond[]): Gr
     near[b.a2].push(b.a1);
     bondOf.set(key(b.a1, b.a2), k);
   });
-  return { near, bondOf, sum: valenceSums(atoms, bonds), held, metals, metalSum: metalOrders(atoms, bonds), lending, heavy: atoms.map((a, i) => (a.el === "H" ? -1 : i)).filter((i) => i >= 0) };
+  return { near, bondOf, sum: valenceSums(atoms, bonds), held, metals, metalOrders: metalOrders(atoms, bonds), lending, heavy: atoms.map((a, i) => (a.el === "H" ? -1 : i)).filter((i) => i >= 0) };
 }
 
 /** The rings of up to eight atoms through each bond, the smallest, each once, its atoms in order round it. */
@@ -280,7 +322,7 @@ function ordersFor(
   bonds: readonly ProtonBond[],
   g: Graph,
   region: readonly number[],
-  fixed: ReadonlyMap<number, { h: number; charge: number; metal?: boolean }>,
+  fixed: ReadonlyMap<number, { h: number; charge: number; metal?: number }>,
 ): Map<number, number> | null {
   const inRegion = new Set(region);
   // (each bond among the region's atoms single or double, as the search makes it)
@@ -302,7 +344,7 @@ function ordersFor(
     const valence = f ? hydrogensOf({ ...a, charge: f.charge }, 0) : drawn + hydrogensOf(a, drawn);
     const h = f ? f.h : hydrogensOf(a, drawn);
     // (less its bonds to metals that count in it - a carbon's always, a donor's where its form says they are in place of hydrogens)
-    need.set(i, valence - h - g.near[i].length - outside - g.held[i] - (f?.metal ? g.metalSum[i] : 0));
+    need.set(i, valence - h - g.near[i].length - outside - g.held[i] - (f?.metal ?? 0));
   }
   if ([...need.values()].some((x) => x < 0)) return null;
   const order = new Map<number, number>(free.map((b) => [b, 1]));
@@ -482,7 +524,7 @@ function sitesAmong(atoms: readonly ProtonAtom[], bonds: readonly ProtonBond[], 
     if (!among.has(i) || !g.metals[i].length) continue;
     taken.add(i);
     const a = atoms[i];
-    if (hydrogensOf(a, Math.round(g.sum[i])) === hydrogensOf(a, Math.round(g.sum[i] + g.metalSum[i]))) continue;
+    if (inPlace(a, g.sum[i], g.metalOrders[i]).length < 2) continue;
     const metals = [...new Set(g.metals[i].map((j) => atoms[j].el))].join(", ");
     const charge = a.charge ?? 0;
     found.push({ atoms: [i], changing: [i], region: [], charges: new Map([[i, [charge]]]), doubles: new Map([[i, [0]]]), ...simple("metal bond", [`Covalent bond to ${metals}`, "", ""], `Bond to ${metals}`) });
@@ -631,19 +673,21 @@ export function protonationSites(
   const sites: Site[] = [];
   for (const f of sitesAmong(atoms, bonds, g, inside)) {
     if (f.kind === "metal bond") {
-      // (its bond to the metal in place of a hydrogen - the form a single bond draws; or given by a lone pair of its own, its hydrogens as its other bonds leave room for - the one a pair lent draws)
+      // (its bond to the metal in place of a hydrogen - the form a single bond draws; or given by a lone pair of its own, its hydrogens as its other bonds leave room for - the one a pair lent draws; between two metals or more, as many of its bonds in place of hydrogens as leave it each number of them)
       const i = f.changing[0];
       const charge = atoms[i].charge ?? 0;
       const metals = f.title.slice("Bond to ".length);
-      const lent = bonds.every((b) => (b.a1 !== i && b.a2 !== i) || countsFor(atoms, b, i) || b.order === COORDINATION_BOND);
-      const forms = [
-        { h: hydrogensOf(atoms[i], Math.round(g.sum[i] + g.metalSum[i])), name: `Covalent bond to ${metals}`, metal: true },
-        { h: hydrogensOf(atoms[i], Math.round(g.sum[i])), name: `Dative bond to ${metals}`, metal: false },
-      ].map(({ h, name, metal }) => {
+      const all = g.metalOrders[i].length;
+      const lent = bonds.filter((b) => (b.a1 === i || b.a2 === i) && !countsFor(atoms, b, i) && b.order === COORDINATION_BOND).length;
+      const ways = inPlace(atoms[i], g.sum[i], g.metalOrders[i]).reverse();
+      const forms = ways.map(({ h, bonds: covalent, metal }) => {
+        const bond = (n: number) => (n > 1 ? "bonds" : "bond");
+        const name = !covalent ? `Dative ${bond(all)} to ${metals}` : covalent === all ? `Covalent ${bond(all)} to ${metals}` : `${covalent} covalent and ${all - covalent} dative ${bond(all - covalent)} to ${metals}`;
         const form: Form = { at: [{ atom: i, h, charge, ...(metal ? { metal } : {}) }], orders: [], charge, name, where: "" };
         return { ...form, where: whereOf(form, label) };
       });
-      sites.push({ kind: f.kind, title: f.title, atoms: f.atoms, changing: f.changing, forms, now: lent ? 1 : 0 });
+      // (the form it is drawn in now: as many of its bonds single as that form has, or more that leave it no fewer)
+      sites.push({ kind: f.kind, title: f.title, atoms: f.atoms, changing: f.changing, forms, now: ways.findIndex((w) => w.bonds <= all - lent) });
       continue;
     }
     const regionSet = new Set(f.region);
@@ -720,7 +764,7 @@ export function protonated(
 ): { charges: number[]; orders: number[]; hydrogens: number[] } | { why: string } {
   if (chosen.forms.some((f, k) => f == null && k < sites.length) || chosen.forms.length < sites.length) return { why: "Choose how each site is protonated." };
   const g = graphOf(atoms, bonds);
-  const fixed = new Map<number, { h: number; charge: number; metal?: boolean }>();
+  const fixed = new Map<number, { h: number; charge: number; metal?: number }>();
   const region = new Set<number>();
   sites.forEach((s, k) => {
     const form = s.forms[chosen.forms[k]!];
@@ -741,15 +785,18 @@ export function protonated(
     if (!found) return { why: "These choices cannot all be drawn together: choose again." };
     for (const [b, o] of found) orders[b] = o;
   }
-  // (a covalent bond to a metal, chosen for one given as a pair lent: a single one)
-  bonds.forEach((b, k) => {
-    if (b.order === COORDINATION_BOND && [b.a1, b.a2].some((i) => fixed.get(i)?.metal && !countsFor(atoms, b, i))) orders[k] = 1;
-  });
+  // (a covalent bond to a metal, chosen for one given as a pair lent: a single one - of a donor between metals, as many as are chosen covalent and not yet drawn so)
+  for (const [i, f] of fixed) {
+    if (!f.metal) continue;
+    const its = bonds.flatMap((b, k) => ((b.a1 === i || b.a2 === i) && !countsFor(atoms, b, i) ? [k] : []));
+    let more = f.metal - its.reduce((s, k) => s + (bonds[k].order === COORDINATION_BOND ? 0 : takes(atoms, bonds[k], i)), 0);
+    for (const k of its) if (bonds[k].order === COORDINATION_BOND && more-- > 0) orders[k] = 1;
+  }
   const charges = atoms.map((a, i) => fixed.get(i)?.charge ?? a.charge ?? 0);
   const sum = valenceSums(atoms, bonds, orders);
   const hydrogens = atoms.map((a, i) => (a.el === "H" ? 0 : (fixed.get(i)?.h ?? hydrogensOf({ ...a, charge: charges[i] }, Math.round(sum[i])))));
   // (every atom's valence met by its bonds and hydrogens: those changed, and those not)
   // (a donor on a metal: its bond to it in place of a hydrogen, or not - as its form says)
-  for (const [i, f] of fixed) if (hydrogensOf({ ...atoms[i], charge: f.charge }, Math.round(sum[i] + (f.metal ? g.metalSum[i] : 0))) !== f.h) return { why: "These choices cannot all be drawn together: choose again." };
+  for (const [i, f] of fixed) if (hydrogensOf({ ...atoms[i], charge: f.charge }, Math.round(sum[i] + (f.metal ?? 0)), f.metal) !== f.h) return { why: "These choices cannot all be drawn together: choose again." };
   return { charges, orders, hydrogens };
 }

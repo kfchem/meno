@@ -145,7 +145,7 @@ export type ChemRequests = {
    * it (docs/PDF.md, *Stage 5*): see `PictureRead`.
    */
   read_picture: { args: { picture: string }; result: PictureRead };
-  /** A molecule in 3D, its bond orders known, given the hydrogens its file leaves out (placed by geometry): its atoms in their order, the hydrogens after. */
+  /** A molecule in 3D, its bond orders known, given the hydrogens its file leaves out (placed by geometry): its atoms in their order, the hydrogens after. Meno no longer asks it: lib/chem/hydrogensByShape. */
   add_hydrogens: { args: { molblock: string; hydrogens?: number[] }; result: { molblock: string } };
 };
 

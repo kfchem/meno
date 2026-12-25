@@ -1296,7 +1296,7 @@ A worker is a sidecar, started by `lib/roles/worker.ts` (`chemWorker(role)`:
 the plugin chosen for the role in Settings, else the first that fills it)
 and asked through `lib/roles/client.ts`: JSON lines, a fixed set of
 requests (to_smiles, rxn_to_smiles, from_smiles, analyse, read_picture, and for 3D
-stereo_elements, stereoisomers, conformers, drawing_of, orders_from_smiles - which Meno no longer asks - and add_hydrogens;
+stereo_elements, stereoisomers, conformers, drawing_of, and orders_from_smiles and add_hydrogens, which Meno no longer asks;
 a render is a job, `render/renders.ts`; the worker says its version in its
 first line, ready), MOL blocks in (written by
 `lib/roles/molblock.ts`, a label that is not an element as `*`) and V3000
@@ -1593,10 +1593,11 @@ atoms in their order, element for element, and a hydrogen the drawing keeps
 by the atoms it is bonded to. What the drawing shows of the molecule hangs on
 it - the ring on the atom pointed at in the other view, the numbers of the
 molecule's file, whether it is still its drawing, an allene's configuration -
-so where the two do not agree the atom is tied to none. `add_hydrogens` completes a
-ligand there, its hydrogens added; its orders from a SMILES are Meno's own
-(`lib/chem/ordersFromSmiles`: the SMILES read by `lib/chem/smiles`, laid on
-the molecule whole by `lib/chem/wholeMatch`). These take as long as
+so where the two do not agree the atom is tied to none. A molecule's
+hydrogens are put on it by Meno itself (`lib/chem/hydrogensByShape`), and its
+orders from a SMILES are Meno's own (`lib/chem/ordersFromSmiles`: the SMILES
+read by `lib/chem/smiles`, laid on the molecule whole by
+`lib/chem/wholeMatch`). The plugin's answers take as long as
 they take (`CONFORMERS_MS`, fifteen minutes at most, as many conformers
 being tried as the molecule needs, or the chemist asks - Meno works the
 number out and sends it: `lib/chem/conformersSought`; Stop, while a 3D

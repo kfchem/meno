@@ -643,7 +643,7 @@ const ROOM_ELSE = 2.3;
 const REACH = 2.5;
 
 /** The atoms about a point, found by cells as wide as `REACH`. */
-function surroundings() {
+export function surroundings() {
   const cells = new Map<number, (Point & { el: string; id: number })[]>();
   const cell = (v: number) => Math.floor(v / REACH);
   // (a cell by one number: two far apart may share it, and their atoms are then too far to count)

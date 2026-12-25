@@ -606,6 +606,14 @@ describe("what a drawing does not say of a molecule in 3D", () => {
     expect(ions(groups("Ni", times(4, "CO"), CORNERS, 1.82))).toEqual([false, []]);
   });
 
+  it("a boron's adduct has its two charges, as its SMILES does: ammonia-borane, boron trifluoride with dimethyl ether", () => {
+    // (along x: three hydrogens or fluorines on the boron, staggered to the nitrogen's)
+    const three = (el: string, x: number, r: number, turn: number) => [0, 1, 2].map((k) => `${el} ${x} ${r * Math.cos(turn + (2 * Math.PI * k) / 3)} ${r * Math.sin(turn + (2 * Math.PI * k) / 3)}`);
+    const ammonia = placed(["B 0 0 0", "N 1.65 0 0", ...three("H", -0.35, 1.15, 0), ...three("H", 2.02, 0.95, Math.PI)], [[0, 1], [0, 2], [0, 3], [0, 4], [1, 5], [1, 6], [1, 7]]);
+    const ether = placed(["B 0 0 0", "O 1.62 0 0", ...three("F", -0.35, 1.3, 0), "C 2.2 1.3 0.35", "C 2.2 -1.3 0.35", ...methyl(2.2, 1.3, 0.35, 1), ...methyl(2.2, -1.3, 0.35, 1)], [[0, 1], [0, 2], [0, 3], [0, 4], [1, 5], [1, 6], ...[7, 8, 9].map((h): [number, number] => [5, h]), ...[10, 11, 12].map((h): [number, number] => [6, h])]);
+    for (const [m, smiles] of [[ammonia, "[NH3+][BH3-]"], [ether, "F[B-](F)(F)[O+](C)C"]] as const) expect(compound(m), smiles).toBe(said(smiles));
+  });
+
   it("a skeleton, its hydrogens left out, is refused as one, and not taken for a radical: propane's, benzene's; not a tetrachloromethane", async () => {
     const formula = (m: ReturnType<typeof placed>) => formulaOf(noPlugin, { id: 1, at: { x: 0, y: 0 }, bondOrders: "unknown", ...m } as unknown as Molecule3D, 0);
     const benzene = placed([0, 1, 2, 3, 4, 5].map((k) => `C ${1.39 * Math.cos((k * Math.PI) / 3)} ${1.39 * Math.sin((k * Math.PI) / 3)} 0`), [0, 1, 2, 3, 4, 5].map((k) => [k, (k + 1) % 6]));

@@ -381,12 +381,6 @@ describe("a molecule in 3D's bond orders, sought from its shape", () => {
     expect(stillUnknown(molecule())).toEqual([]);
     expect(doc.history().undoLabel).toBe("set bond orders");
 
-    answers.add_hydrogens = () => ({
-      molblock: writeMolfile3d(
-        [...entry.atoms.slice(2), { el: "H", x: -0.5, y: 9.9, z: 0 }, { el: "H", x: -0.5, y: 8.1, z: 0 }],
-        [{ a1: 0, a2: 1, order: 2 }, { a1: 0, a2: 2, order: 1 }, { a1: 0, a2: 3, order: 1 }],
-      ),
-    });
     expect(canAddHydrogens(molecule(), [2, 3])).toBe(true);
     expect(hydrogensWaitForOrders(molecule(), [2, 3])).toBe(false);
     // (formaldehyde: no site to choose)
@@ -394,6 +388,8 @@ describe("a molecule in 3D's bond orders, sought from its shape", () => {
     expect(p.sites).toEqual([]);
     await addHydrogensAsChosen(store, p, { forms: [], charges: new Map() });
     expect(molecule().atoms.length).toBe(6);
+    // (placed by Meno itself: no plugin asked)
+    expect(asked).toEqual([]);
     expect(doc.history().undoLabel).toBe("add hydrogens");
     expect(canAddHydrogens(molecule(), [2, 3, 4, 5])).toBe(false);
     // (sought again, as an edit of it makes it another: the orders given stay)
@@ -508,20 +504,17 @@ describe("a molecule in 3D's bond orders, sought from its shape", () => {
     expect((await refusal("  CC(=O)[O-] ")).place).toEqual({ at: 6, length: 4 });
   });
 
-  /** A molecule of a file without hydrogens, given a SMILES and then its hydrogens as its card starts: its unpaired electrons, how many hydrogens are asked for on each atom, and its multiplicity. */
+  /** A molecule of a file without hydrogens, given a SMILES and then its hydrogens as its card starts: its unpaired electrons, how many hydrogens are put on each atom, and its multiplicity. */
   const asRadical = async (atoms: string, bonds: string, smiles: string) => {
     const { store, molecule } = editor({ ...byLengths(atoms, bonds), at: { x: 0, y: 0 }, bondOrders: "unknown" });
     await ordersFromSmiles(store, molecule().id, null, smiles);
     const p = protonationOf(molecule(), null)!;
     const chosen = { forms: p.start, charges: new Map<number, number>() };
-    let hydrogens: unknown = null;
-    answers.add_hydrogens = (args) => {
-      hydrogens = args.hydrogens;
-      throw new Error("counted");
-    };
-    await addHydrogensAsChosen(store, p, chosen).catch(() => {});
+    const own = molecule().atoms.length;
+    await addHydrogensAsChosen(store, p, chosen);
+    const hydrogens = Array.from({ length: own }, (_, i) => molecule().bonds.filter((b) => b.a1 === i && b.a2 >= own).length);
     const species = protonatedSpecies(p, chosen);
-    return { radicals: molecule().atoms.flatMap((a, i) => (a.radical ? [`${a.el}${i + 1} ${a.radical}`] : [])), hydrogens: (hydrogens as number[] | null)?.join(" "), multiplicity: "multiplicity" in species ? species.multiplicity : species.why };
+    return { radicals: molecule().atoms.flatMap((a, i) => (a.radical ? [`${a.el}${i + 1} ${a.radical}`] : [])), hydrogens: hydrogens.join(" "), multiplicity: "multiplicity" in species ? species.multiplicity : species.why };
   };
 
   /** A ring of `n` atoms from `from` on, its bonds `d` long, each atom `far` from the metal. */

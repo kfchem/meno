@@ -280,7 +280,12 @@ group of each, and whether the two are on one side (`Cumulated`).
   N with no charge between two double bonds, or an S, is no allene's
   middle). A C=S or C=P whose S or P is no trigonal-planar end - a
   sulfonium ylide's S, a sulfoximine's, a phosphorus ylide's P - has no E
-  or Z in 3D either. A biaryl's axis
+  or Z in 3D either. A bond to an atom of a ring or chain bound to a
+  metal through all its atoms (lib/chem/heldIn3d `boundThrough`) is the
+  ring's, none of that atom's four: a ferrocene's ring carbons are no
+  centres. Hydrogens that are not in the molecule's file may be given as
+  each atom's count (`hs`): a CH's carbon is then a centre, read from
+  where its three other groups stand. A biaryl's axis
   is not read in 3D: every biaryl is twisted there, whether or not its
   turn is held. A stereoisomer made as its mirror image's reflection is
   read after it is reflected.

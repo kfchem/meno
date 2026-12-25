@@ -3724,15 +3724,25 @@ that draws a molecule in 3D as a formula). Pure logic in
     or, in a structure drawn, as a drawing counts them. A single bond to a
     metal from an atom that cannot give it a pair of its own - a carbon's
     on tin or lithium, a chlorine's on mercury - counts in that atom's
-    valence. One from an atom that can (a nitrogen, phosphorus, arsenic,
+    valence. Single lines from a metal to the atoms of a ring, a chain or a
+    C=C it binds face-on do not: each carbon of ferrocene's two rings keeps
+    its hydrogen, with ten lines drawn to the iron, and the ring's odd
+    electron is the one its metal takes (`lib/chem/perception/faceOn.ts`).
+    One from an atom that can (a nitrogen, phosphorus, arsenic,
     oxygen, sulfur, selenium or tellurium) may be in place of a hydrogen
     or not: where the two leave it different hydrogens, it is a site of
     its own, *Bond to Zn*, its forms *Covalent bond* (as a single bond
     draws it: an amido, a thiolate, a sodium carboxylate, a pyrrolide) and
     *Dative bond* (as a pair lent draws it: an amine, a thiol, the acid),
     and no other site moves its hydrogens. *Covalent bond* chosen for a
-    pair lent makes it a single bond. A pyridine's nitrogen on a metal has
-    no hydrogen either way.
+    pair lent makes it a single bond. Between two metals or more it has a
+    form for each number of hydrogens its bonds may leave it: a hydroxide's
+    oxygen between two coppers none (an oxide), one (*1 covalent and 1
+    dative bond to Cu*) or two (a water), a thiolate's sulfur between two
+    zincs none or one. A bond to a metal never lifts a phosphorus or a
+    sulfur to a higher valence, as in a drawing: a thioether's sulfur and a
+    phosphine's phosphorus on a metal have no hydrogen, and nothing is
+    asked. A pyridine's nitrogen on a metal has no hydrogen either way.
   - **A pair lent to an atom that is no metal** (a file's own coordination
     bond, N->O) takes nothing of the atom that lends it, and of the atom it
     is lent to what a drawing counts (the core's `valenceOrder`): two of an
@@ -3775,11 +3785,12 @@ that draws a molecule in 3D as a formula). Pure logic in
     of the bound ligand.
   - **The hydrogens.** The forms chosen are drawn together - every site's
     bonds found again at once, the card saying so where they cannot all be
-    drawn - and the hydrogens they leave room for are added by RDKit's
-    `AddHs`, as many on each atom as its form gives (`add_hydrogens`'s
-    `hydrogens`), where the atoms' geometry puts them - the atoms it is
-    bonded to outside it sent with it, so that none is put where one of
-    those stands - bonded to their atoms and in their residue. A PDB entry's ligand kept as the CCD defines it is
+    drawn - and the hydrogens they leave room for are added by Meno
+    itself, as many on each atom as its form gives, where the atoms'
+    geometry puts them (*Where its hydrogens stand*, below) - the atoms it
+    is bonded to outside it taken with it, so that none is put where one of
+    those stands - bonded to their atoms and in their residue. No plugin is
+    asked, and nothing is waited for. A PDB entry's ligand kept as the CCD defines it is
     given the CCD's own hydrogens instead, by their names, each where the
     component's ideal shape puts it beside its atom: the component's atom
     and its neighbours - and theirs, until three not in a line - fitted
@@ -3810,6 +3821,55 @@ that draws a molecule in 3D as a formula). Pure logic in
     as the chemist chose them and sees them (the maintainer, 2026-11-25). One undo step. Not for a molecule with other frames (an NMR
     entry's models, a trajectory), which would be left without them; nor,
     yet, for a set of many in a workflow, which waits for the pH model.
+  - **Where its hydrogens stand** (`lib/chem/hydrogensByShape.ts`; the
+    lengths and the places round one atom are those a protein's are given
+    by too, `lib/chem/placeHydrogens.ts`: *Where a hydrogen stands*,
+    below). No atom that is there is moved. Each atom is flat, a
+    tetrahedron or in a line by its bonds and what it is bonded to: flat
+    where it has a double bond, or where a nitrogen's or a carbanion's lone
+    pair stands beside one - an amide's nitrogen, an aniline's, a
+    guanidinium's three alike - but in a ring of three, whose nitrogen
+    stays a pyramid; a boron's three bonds and a cationic carbon's are flat
+    too. Its hydrogens are put opposite its other neighbours, at one angle
+    to each, so that a CH keeps the hand its three others give it, or a
+    tetrahedron's angle apart across two of them. A nitrogen, a phosphorus
+    or a sulfur whose hydrogen could stand on either side has it on the
+    side with more room.
+    - *What turns about a single bond* is staggered on what is at its other
+      end: a methyl, an ammonium, a hydroxyl. On a flat carbon a methyl has
+      one hydrogen over the double bond, as propene; an acid's hydroxyl
+      lies over its C=O, an enol's and a phenol's in the plane, an oxime's
+      away from its C=N; a peroxide's hydrogen is turned 115° from the bond
+      beyond, a disulfide's 90°. An alkyne and an allene are looked
+      through: the two ends of an allene stand at right angles. Where a
+      hydroxyl's or an amine's could stand in several of these places, it
+      has the one with the most room; it is not turned towards what it
+      could hydrogen-bond to, as a protein's is not.
+    - *Room.* What the molecule is among - the rest of its entry within
+      5 Å - counts, but is not changed. Where every staggered place has a
+      hydrogen nearer than 1.6 Å to an atom it is not bonded to, the group
+      is turned 15° at a time to the place that is clear, or the clearest.
+      Where the atoms' own places leave none - two groups pressed together
+      in the file - the hydrogens stand that near: an optimisation moves
+      them.
+    - *On a metal.* A metal bonded to an atom takes a corner of it, so that
+      a water's and an ammine's hydrogens point away from it. A metal over
+      a bond - bonded to two carbons that are bonded to each other, as a
+      cyclopentadienyl ring's or an ethene's - takes none: the hydrogens
+      stand in the plane of the ring.
+    - *The lengths* are those of *Where a hydrogen stands*, and an alkyne's
+      C-H 1.06 Å; for the other elements those measured in their simplest
+      hydrides: B-H 1.19 Å, Si-H 1.48, P-H 1.42, Ge-H 1.52, As-H 1.52,
+      Se-H 1.46, Sb-H 1.71, Te-H 1.65, and the hydrogen halides' 0.92,
+      1.27, 1.41 and 1.61. An atom by itself has the shape measured too:
+      water 0.96 Å and 104.5°, ammonia 106.7°, phosphine and hydrogen
+      sulfide near 92°. A hydrogen on any other element is not guessed at:
+      the card says that no length is known, and nothing is added.
+    - *Time.* A drug's are placed in one or two milliseconds, 500 atoms'
+      in 5 to 17, 4,000 atoms' in 90 to 130, and 1,000 waters', each
+      looked at every way it could be turned, in 70 to 95. So up to 500
+      atoms, those round it counted, they are placed at once, and more in a
+      worker of their own (`chem/hydrogensOff.ts`), while the page draws on.
 - **A protein's hydrogens.** *Add hydrogens to chains…*, on a PDB entry's
   menu and on that of an atom of its chains, where the chains have none
   (`ChainHydrogensCard`, `chem/chainProtonation.ts`,
