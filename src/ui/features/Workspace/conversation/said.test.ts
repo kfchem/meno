@@ -37,6 +37,7 @@ describe("what a tool call did, as the exchange says it", () => {
     expect(grow({ id: "atom:3", group: "Ph" })).toBe("Joined Ph to an atom");
     expect(grow({ id: "atom:3", group: "6" })).toBe("Joined a ring of 6 to an atom");
     expect(grow({ id: "bond:8", group: "\uff16" })).toBe("Fused a ring of 6 on a bond");
+    expect(grow({ id: "atom:3", group: "spiro 5" })).toBe("Drew a ring of 5 through an atom");
     expect(grow({ id: "atom:3" })).toBe("Grew a group");
     // (a mark's: its colour, its highlight, an arrow's form, words written anew)
     expect(set({ id: "atom:11", colour: "#1f5fbf" })).toBe("Coloured an atom");

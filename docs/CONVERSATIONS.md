@@ -1305,9 +1305,15 @@ text at the same place draws the same, and is refused in the same words.
   methyl), a SMILES with one "*" where it is joined (\*C(=O)C,
   \*c1ccncc1), or a ring's size, a whole number from 3 to 20. Benzene on
   an atom is Ph, or \*c1ccccc1; a ring's size is the cycloalkane's ring.
+  "spiro 5" is the ring of 5 the atom itself is in, the second the field
+  offers for a size typed on an atom: *Spiro ring of 5* there where the atom
+  is in a ring already, *Ring of 5 with this atom* where it is in none.
 - **On an atom**, it is joined by a new single bond where a bond out of the
   atom has room, drawn out as its atoms and bonds, as the field draws it
-  (store `joinGroup`); a ring's size, a cycloalkyl joined so.
+  (store `joinGroup`); a ring's size, a cycloalkyl joined so; "spiro 5", a
+  ring with the atom as one of its corners, by two new bonds (store
+  `addSolid`, utils/ringBySize `ringThroughAtom`): on a ring's CH2, spiro;
+  on a chain's, a ring that carbon is then in.
 - **On a bond**, only a ring: fused on it, the bond kept as one of its
   sides (store `addSolid`). With no pointer, it goes where the field puts
   it with none: on the side the other bonds at its ends crowd less; where
@@ -1326,8 +1332,10 @@ text at the same place draws the same, and is refused in the same words.
 - **Refused in plain words**, nothing changed, where the field refuses it -
   in the field's words: any group but a ring on a bond (*Only a ring is
   fused on a bond*, with the call that joins it to one of the bond's atoms
-  instead); an atom with no room for another bond (*C has no room for
-  another bond*); a ring with no free place (*there is no free place for it
+  instead), and a spiro ring there (*a spiro ring goes on an atom*); an atom
+  with no room for another bond (*C has no room for another bond*), or for
+  the two a ring with that atom in it takes (*C has no room for two more
+  bonds*); a ring with no free place (*there is no free place for it
   here*); a SMILES with a "*" that cannot be read - and where the
   text is no group (the reader's words, and what may be given), a whole
   number out of a ring's sizes, an atom's drawn H's named, a name not in

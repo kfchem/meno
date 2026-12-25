@@ -98,11 +98,14 @@ function namesCounted(v: unknown, orbitals: Orbitals = NONE): string {
   return parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 }
 
-/** A group or a ring grown, as the exchange says it: what grew, and on what - a ring by its size, fused on a bond or joined to an atom. */
+/** A group or a ring grown, as the exchange says it: what grew, and on what - a ring by its size, fused on a bond, joined to an atom, or with the atom in it. */
 function growSaid(a: Args): string {
   const what = textOf(a, "group").normalize("NFKC").trim();
   const onBond = textOf(a, "id").startsWith("bond:");
   if (/^\d+$/.test(what)) return onBond ? `Fused a ring of ${what} on a bond` : `Joined a ring of ${what} to an atom`;
+  const spiro = /^spiro\s*(\d+)$/i.exec(what);
+  // (what it is asked for by - "spiro 5" - says not whether the atom was in a ring already: said so that it holds either way)
+  if (spiro) return `Drew a ring of ${spiro[1]} through ${onBond ? "a bond" : "an atom"}`;
   return what ? `Joined ${what} to ${onBond ? "a bond" : "an atom"}` : "Grew a group";
 }
 

@@ -1210,6 +1210,32 @@ atom labelled 8 is no ring.
   it, then in the atom's others. Where nothing clears it, it goes where it is
   freest; where it would lie on an atom drawn whichever way it went, it is
   not drawn: *there is no free place for it here*.
+- **The same number offers a second ring there, with the atom itself in
+  it**, under the first, taken with the down arrow or a click (the
+  maintainer; Enter alone draws the first, as ever). It is named by what it
+  makes: *Spiro ring of 5* where the atom is in a ring already, *Ring of 5
+  with this atom* where it is in none, as on a chain (utils/grow
+  `inRingAlready`). The atom gets two new bonds and is one of the ring's corners, so a five adds four
+  carbons: on cyclohexane, spiro[4.5]decane; on a chain's CH2, a ring that
+  carbon is then in. It can be typed too, *spiro 5*, wherever the atom is,
+  and is then the one thing offered, under the same name. The ring is
+  regular, every side a bond long, its middle on
+  the middle of the room a bond out of the atom goes into, so its two bonds
+  leave even angles on either side (utils/ringBySize `ringThroughAtom`).
+  Where it would come within half a bond of what is drawn, it is turned
+  about the atom, by steps of 5 degrees and no further than clears it; then
+  it is tried in the atom's other rooms, and else goes where it is freest.
+  It never closes on an atom drawn already, as a ring fused does: that
+  would be another compound. Where it would lie on what is drawn wherever
+  it went, it says *there is no free place for it here*.
+- **It needs room for two bonds**, by the hydrogens the atom has: a CH2, a
+  CH3, an NH2, an N+ or a P+ of two bonds, an SiH2 have it; a ring's carbon
+  with a substituent, a piperidine's N, an ether's O have not. A neutral N
+  is not made a cation for it: put the charge on first. Where the atom has
+  room for one bond alone, the first ring is offered by itself and drawn
+  with Enter as ever, and under it stands why the second is not: *Spiro
+  ring of 5 · C has no room for two more bonds* (`fieldReadings`'
+  `beside`).
 - **An atom with no room for the bond is refused**: a carbon of four
   bonds, an O of two, a label for a group already bonded (`joinRefused`,
   by the hydrogens its bonds leave it - none left, no bond more). The ring
@@ -1238,8 +1264,9 @@ atom labelled 8 is no ring.
   bond, *cyclooctyl · C8H15* with an atom, the ring then a group joined by a
   bond of its own - IUPAC's names, cyclopropane to cycloicosane (undec- for
   eleven, icos- for twenty). Fused on a bond, it still says the ring's own
-  name and formula, not what the drawing becomes. Nothing is shown on the
-  page before Enter, as nothing is for a SMILES or a label (the
+  name and formula, not what the drawing becomes; a ring with the atom in it
+  is said by its size alone, as that atom is the drawing's. Nothing is shown
+  on the page before Enter, as nothing is for a SMILES or a label (the
   maintainer): the ring comes with Enter.
 - Any other text is read as before: a number out of range, a SMILES that
   begins with a digit (*8C*), a name. Digits of either width are read alike,

@@ -9,9 +9,10 @@ import { createWorkspaceDocument, GROUP_STEP } from "../document";
 import type { EditorState, Model } from "../store/types";
 import { groupTyped } from "./quickAddSmiles";
 import { enterDoes, fieldReadings, fieldRows } from "../quickAddSmiles";
-import { grow, grownBy, NO_ATOM, NO_BOND, NO_PLACE, ONLY_RINGS_FUSE, putGrown, RING_STEP, type GrowOn } from "./grow";
+import { grow, grownBy, NO_ATOM, NO_BOND, NO_PLACE, ONLY_RINGS_FUSE, putGrown, RING_STEP, SPIRO_ON_AN_ATOM, type GrowOn } from "./grow";
 import { ringAtPoint } from "./ringBySize";
 import { identityOfDrawn } from "../chem/identityOf";
+import { partFormula } from "../chem/cleanUp";
 import { drawnFromSmiles } from "./smilesDrawn";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 
@@ -115,6 +116,84 @@ describe("grow gives the field's own edit: on an atom, the group joined by a bon
     const both = bothWays((st) => ({ atom: sixDrawn(st)[0] }), "5");
     expect(both.call.model).toEqual(both.field.model);
     expect(isStructure(both.call.model, "C1CCC(CC1)C1CCCC1")).toBe(true);
+  });
+});
+
+describe("a ring with the atom in it, \"spiro 5\": the same page as the field draws, and a known answer", () => {
+  /** A regular ring of `n` drawn by hand, its first atom `el`, charged `charge`; that atom's id. */
+  const ringWith = (n: number, el = "C", charge = 0) => (st: St): GrowOn => {
+    const corners = ringAtPoint(n, { x: 0, y: 0 });
+    const ids = [st().addAtom(corners[0].x, corners[0].y, el)];
+    for (const p of corners.slice(1)) ids.push(st().addAtomBonded(ids[ids.length - 1], p.x, p.y));
+    st().connectAtoms(ids[n - 1], ids[0], 1);
+    if (charge) st().stepCharge(ids[0], charge as 1);
+    return { atom: ids[0] };
+  };
+  /** Two atoms joined by a bond of `order`: the second's id. */
+  const pair = (el: string, order: 1 | 2 = 1) => (st: St): GrowOn => {
+    const c1 = st().addAtom(0, 0, "C");
+    const x = st().addAtomBonded(c1, L, 0, el, order);
+    return { atom: x };
+  };
+  /** Propane drawn as a chain: its CH2. */
+  const propane = (st: St): GrowOn => {
+    const c1 = st().addAtom(0, 0, "C");
+    const c2 = st().addAtomBonded(c1, L * Math.cos(Math.PI / 6), L * Math.sin(Math.PI / 6));
+    st().addAtomBonded(c2, 2 * L * Math.cos(Math.PI / 6), 0);
+    return { atom: c2 };
+  };
+
+  // (each structure and formula written by hand: the ring adds one CH2 fewer than its size, and takes two H from the atom)
+  it.each<[string, (st: St) => GrowOn, string, string, string]>([
+    ["cyclohexane: spiro[4.5]decane", ringWith(6), "spiro 5", "C1CCC2(CC1)CCCC2", "C10H18"],
+    ["cyclopropane: spiropentane", ringWith(3), "spiro 3", "C1CC12CC2", "C5H8"],
+    ["cyclobutane: spiro[3.3]heptane", ringWith(4), "Spiro 4", "C1CC2(C1)CCC2", "C7H12"],
+    ["propane's CH2: 1,1-dimethylcyclopropane", propane, "spiro 3", "CC1(C)CC1", "C5H10"],
+    ["ethane's CH3: methylcyclohexane", pair("C"), "spiro6", "CC1CCCCC1", "C7H14"],
+    ["ethene's CH2: methylidenecyclopentane", pair("C", 2), "spiro 5", "C=C1CCCC1", "C6H10"],
+    ["methylamine's N: 1-methylpyrrolidine", pair("N"), "spiro 5", "CN1CCCC1", "C5H11N"],
+    ["piperidinium's N+, of two H: 5-azoniaspiro[4.5]decane", ringWith(6, "N", 1), "spiro 5", "C1CC[N+]2(CC1)CCCC2", "C9H18N+"],
+    ["silinane's Si: 5-silaspiro[4.5]decane", ringWith(6, "Si"), "spiro 5", "C1CC[Si]2(CC1)CCCC2", "C9H18Si"],
+    ["methylphosphine's P: 1-methylphospholane", pair("P"), "spiro 5", "CP1CCCC1", "C5H11P"],
+    ["phosphinanium's P+, of two H: a spirophosphonium", ringWith(6, "P", 1), "spiro 5", "C1CC[P+]2(CC1)CCCC2", "C9H18P+"],
+  ])("%s", (_, drawn, text, smiles, formula) => {
+    const both = bothWays(drawn, text);
+    expect(both.field.does).toBe("group");
+    expect(both.grown.ok).toBe(true);
+    expect(both.call.model).toEqual(both.field.model);
+    expect(isStructure(both.call.model, smiles)).toBe(true);
+    expect(partFormula(both.call.model)).toBe(formula);
+    expect([both.call.step, both.call.depth]).toEqual([both.field.step, both.field.depth]);
+    expect(both.call.step).toBe(RING_STEP);
+    // (spiro is said only of a compound that is: two rings, one atom in both)
+    const rings = both.call.model.bonds.length - both.call.model.atoms.length + 1;
+    expect(both.grown.reading).toMatchObject({ name: rings === 2 ? `Spiro ring of ${text.slice(-1)}` : `Ring of ${text.slice(-1)} with this atom` });
+  });
+
+  it.each<[string, (st: St) => GrowOn, string, string]>([
+    ["piperidine's N, of one H", ringWith(6, "N"), "Spiro ring of 5", "N has no room for two more bonds"],
+    ["phosphinane's P, of one H", ringWith(6, "P"), "Spiro ring of 5", "P has no room for two more bonds"],
+    ["thiane's S, of none", ringWith(6, "S"), "Spiro ring of 5", "S has no room for two more bonds"],
+    ["methanol's O, of one H", pair("O"), "Ring of 5 with this atom", "O has no room for two more bonds"],
+    ["a carbon of four bonds", (st) => ({ atom: quaternaryDrawn(st) }), "Ring of 5 with this atom", "C has no room for two more bonds"],
+    ["a bond", (st) => { const [a, b] = ethanolDrawn(st); return { bond: bondOf(st, a, b) }; }, "Spiro ring of 5", SPIRO_ON_AN_ATOM],
+  ])("%s refuses it, in the same words in the field: nothing drawn", (_, drawn, head, why) => {
+    const both = bothWays(drawn, "spiro 5");
+    expect(both.field.refused).toMatchObject({ head, why });
+    expect(both.grown).toMatchObject({ ok: false, why });
+    expect(both.call.model).toEqual(both.field.model);
+    expect(both.call.depth).toBe(both.field.depth);
+  });
+
+  it("where the page has no free place for it, says so, and draws nothing", () => {
+    const shut = (st: St): GrowOn => {
+      const c = st().addAtom(0, 0, "C");
+      for (let k = 0; k < 24; k++) st().addAtom(L * Math.cos((k * Math.PI) / 12), L * Math.sin((k * Math.PI) / 12), "C");
+      return { atom: c };
+    };
+    const both = bothWays(shut, "spiro 6");
+    expect(both.field.refused?.why).toBe(NO_PLACE);
+    expect(both.grown).toMatchObject({ ok: false, why: NO_PLACE });
   });
 });
 
@@ -310,6 +389,8 @@ describe("grow, given a text the field would read as something else, says why it
     expect(grow(model, { atom: c1 }, "xyz")).toEqual({ ok: false, why: '"xyz" is not a group, an element or a SMILES with "*"' });
     expect(grow(model, { atom: c1 }, "21")).toEqual({ ok: false, why: "A ring's size is a whole number from 3 to 20, not 21" });
     expect(grow(model, { atom: c1 }, "2")).toEqual({ ok: false, why: "A ring's size is a whole number from 3 to 20, not 2" });
+    expect(grow(model, { atom: c1 }, "spiro 21")).toEqual({ ok: false, why: "A ring's size is a whole number from 3 to 20, not 21" });
+    expect(grow(model, { atom: 999 }, "spiro 5")).toMatchObject({ ok: false, why: NO_ATOM });
     expect(grow(model, { bond: bondOf(st, c1, c2) }, "C")).toEqual({ ok: false, why: ONLY_RINGS_FUSE });
     expect(grow(model, { atom: c1 }, "benzene")).toEqual({ ok: false, why: "benzene is a whole molecule, not a group: it is attached by none of its atoms" });
     expect(grow(model, { atom: 999 }, "Ph")).toMatchObject({ ok: false, why: NO_ATOM });

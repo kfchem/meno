@@ -354,6 +354,7 @@ The answer names the structures cleaned up by their names now ("cleaned"), those
 Each number is words under its structure that belong to it;
 numbers there already are written anew.
 "grow": a group or a ring added at one place, as the person's Space-twice field adds what is typed in it there, `{"command": "grow", "id": "atom:12", "group": "Ph"}` - on an atom, joined to it by a new single bond where there is room, drawn out as its atoms and bonds, a ring's size a cycloalkyl;
+"spiro 5" is the ring of 5 the atom itself is in, two new bonds of its own;
 on a bond, only a ring, fused on it - the bond one of its sides - on the side the bonds at its ends crowd less.
 Benzene on an atom is "Ph".
 Gives the structure as it is now, its mapped SMILES, and the new atoms' names.
@@ -387,7 +388,7 @@ Gives the structure as it is now, its mapped SMILES, and the new atoms' names.
 - `"over": {"type": "string", "enum": ["left to right", "top to bottom"]}`
 - `"smiles": {"type": "string", "maxLength": 4000}` - The structure's mapped SMILES as read gives it (mappedSmiles), edited: each atom kept by its map, a new one with none
 - `"from": {"type": "integer", "minimum": 1, "maximum": 9999}`
-- `"group": {"type": "string", "maxLength": 200}` - What grows, as the person types it in the Space-twice field: a group by its label (Me, Et, Ph, OMe, Boc, CO2Et), an element (Cl), a ring's size from 3 to 20 (6), or a SMILES with one star where it is joined, as `{"group": "*C(=O)C"}`
+- `"group": {"type": "string", "maxLength": 200}` - What grows, as the person types it in the Space-twice field: a group by its label (Me, Et, Ph, OMe, Boc, CO2Et), an element (Cl), a ring's size from 3 to 20 (6) or "spiro 6" for a ring the atom itself is in, or a SMILES with one star where it is joined, as `{"group": "*C(=O)C"}`
 - `"key": {"type": "string"}` - The key join gave this chat.
 - `"required": ["command", "key"], "additionalProperties": false`
 

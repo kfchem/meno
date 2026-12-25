@@ -695,7 +695,7 @@ export const TABLE: readonly Entry[] = [
     takes: object({ command: one("grow"), id: NAME, group: text(200, `What grows, as the person types it in the Space-twice field: ${GROUP_KINDS}`) }, ["command", "id", "group"]),
     does: [
       '"grow": a group or a ring added at one place, as the person\'s Space-twice field adds what is typed in it there, {"command": "grow", "id": "atom:12", "group": "Ph"} -',
-      'on an atom, joined to it by a new single bond where there is room, drawn out as its atoms and bonds, a ring\'s size a cycloalkyl;',
+      'on an atom, joined to it by a new single bond where there is room, drawn out as its atoms and bonds, a ring\'s size a cycloalkyl; "spiro 5" is the ring of 5 the atom itself is in, two new bonds of its own;',
       'on a bond, only a ring, fused on it - the bond one of its sides - on the side the bonds at its ends crowd less. Benzene on an atom is "Ph".',
       "Gives the structure as it is now, its mapped SMILES, and the new atoms' names.",
     ].join(" "),
