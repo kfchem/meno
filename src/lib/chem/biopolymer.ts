@@ -11,13 +11,15 @@ import type { PdbAtom, PdbHelix, PdbResidue, PdbStrand } from "./pdb";
 /**
  * A residue: its name, chain, sequence number and insertion code (which,
  * together, are the residue: ATOM, *Details*) - the atoms listed one after
- * another that share them (`sameResidue`); whether a standard residue's
+ * another that share them (`sameResidue`), and its hydrogens where the file
+ * lists them apart from those (`ownResidues`); whether a standard residue's
  * ATOM records give it; whether it is water named as a molecular
  * dynamics program names it (`mdWater`), which its name alone does not say;
  * whether the entry says it is an expression tag's (SEQADV);
  * and, of a chain's first or last, what the entry says of its chain beyond
  * it (./chainEnds): that it has residues before it, or after, that the entry
- * gives no atoms of (`unseen`), or that the chain begins, or ends, with it
+ * gives no atoms of, or that were taken away or not copied with it
+ * (Workspace/utils/partOf3d) - `unseen` - or that the chain begins, or ends, with it
  * (`tip`). Neither, and it is not known: the entry does not say, or it was
  * saved before Meno kept it.
  */
@@ -80,18 +82,62 @@ export function biopolymerOf(atoms: readonly PdbAtom[], helices: readonly PdbHel
   return atoms.some((a) => traceKind(a.name, a.element)) ? entryResidues(atoms, helices, strands, tags) : undefined;
 }
 
+/** How far a hydrogen listed apart from its residue's other atoms may stand from the nearest of them and be its residue's, in ångströms: past any bond a hydrogen makes, and about as far as an atom one further off. */
+const HYDROGEN_REACH = 2.5;
+
+/**
+ * Each atom's residue, by the place of an atom listed in it: the atoms
+ * listed one after another that share its name, chain, number and insertion
+ * code (`sameResidue`) - and a hydrogen of a list of hydrogens alone, as a
+ * file has them that lists its hydrogens apart from all its other atoms, is
+ * of the residue so named, of its chain and number, that has the atom nearest
+ * to it, `HYDROGEN_REACH` away at the most. Where in the file it is listed
+ * says nothing of whose it is: a number may be two residues' far apart
+ * (`sameResidue`). One no such residue has an atom near is left as it is
+ * listed, with the hydrogens beside it: a residue of hydrogens alone
+ * (`hydrogensAlone`).
+ */
+function ownResidues(atoms: readonly PdbAtom[]): number[] {
+  const listed: number[] = [];
+  atoms.forEach((a, i) => listed.push(sameResidue(a, atoms[i - 1]) ? listed[i - 1] : i));
+  const whole = new Set(listed.filter((_, i) => atoms[i].element !== "H"));
+  if (listed.every((r) => whole.has(r))) return listed;
+  const called = (a: PdbAtom) => `${keyOf(a.chainID, a.resSeq, a.iCode)}|${a.resName}`;
+  const others = new Map<string, number[]>();
+  atoms.forEach((a, i) => {
+    if (a.element === "H") return;
+    const its = others.get(called(a));
+    if (its) its.push(i);
+    else others.set(called(a), [i]);
+  });
+  return atoms.map((a, i) => {
+    let [own, least] = [listed[i], HYDROGEN_REACH];
+    if (whole.has(own)) return own;
+    for (const j of others.get(called(a)) ?? []) {
+      const d = Math.hypot(a.x - atoms[j].x, a.y - atoms[j].y, a.z - atoms[j].z);
+      if (d <= least) [own, least] = [listed[j], d];
+    }
+    return own;
+  });
+}
+
 /** A model's atoms by name and residue, whether it has a chain to draw or none. */
 export function entryResidues(atoms: readonly PdbAtom[], helices: readonly PdbHelix[] = [], strands: readonly PdbStrand[] = [], tags: readonly PdbResidue[] = []): Biopolymer {
-  const residues: BioResidue[] = [];
+  const own = ownResidues(atoms);
+  // (in the order listed; a standard residue's as its own atoms' records say, not those of hydrogens listed elsewhere, which a program may write as it likes)
+  const first = [...new Set(own)].sort((a, b) => a - b);
+  const place = new Map(first.map((i, r) => [i, r]));
+  const residueOf = own.map((i) => place.get(i)!);
+  const residues = first.map((i): BioResidue => ({ name: atoms[i].resName, chain: atoms[i].chainID, seq: atoms[i].resSeq, iCode: atoms[i].iCode, standard: false }));
+  for (let i = 0, r = 0; i < atoms.length; i++) {
+    if (!sameResidue(atoms[i], atoms[i - 1])) r = i;
+    if (own[i] === r && atoms[i].record === "ATOM") residues[residueOf[i]].standard = true;
+  }
   // (each residue by its chain, number and insertion code, as HELIX and SHEET records name it: the first so numbered)
   const at = new Map<string, number>();
-  const residueOf = atoms.map((a, k) => {
-    if (!sameResidue(a, atoms[k - 1])) {
-      const key = keyOf(a.chainID, a.resSeq, a.iCode);
-      if (!at.has(key)) at.set(key, residues.length);
-      residues.push({ name: a.resName, chain: a.chainID, seq: a.resSeq, iCode: a.iCode, standard: a.record === "ATOM" });
-    } else if (a.record === "ATOM") residues[residues.length - 1].standard = true;
-    return residues.length - 1;
+  residues.forEach((r, i) => {
+    const key = keyOf(r.chain, r.seq, r.iCode);
+    if (!at.has(key)) at.set(key, i);
   });
   // (water as a dynamics program names it: so only where its atoms are water's - and no standard residue, ATOM records or not)
   const members: PdbAtom[][] = residues.map(() => []);
@@ -153,7 +199,7 @@ function mdWater(atoms: readonly Pick<PdbAtom, "element">[]): boolean {
 /** Water: by its residue name in the wwPDB's Chemical Component Dictionary (HOH, DOD), as the format's examples write it - or as a dynamics program names it, its atoms water's (`biopolymerOf`). */
 export const isWater = (r: Pick<BioResidue, "name" | "water">) => r.name === "HOH" || r.name === "DOD" || r.water === true;
 
-/** Whether each residue is hydrogens alone: a file may list its hydrogens after all its other atoms, and the atoms listed together are a residue (`sameResidue`) - which atoms these are of, their bonds say, or their residue's name and number. */
+/** Whether each residue is hydrogens alone: a file may list its hydrogens after all its other atoms as a residue of another name, or far from their own (`ownResidues`), and a workspace saved before those were known for their residue's has them so - which atoms these are of, their bonds say, or their residue's name and number. */
 export function hydrogensAlone(bp: Pick<Biopolymer, "residues" | "residueOf">, atoms: readonly { el: string }[]): boolean[] {
   const alone = bp.residues.map(() => true);
   atoms.forEach((a, i) => {
@@ -314,14 +360,15 @@ export type AtomsDrawn = "near" | "shown" | "hidden";
 /**
  * What the chemist has chosen to see of an entry's chains in one of its
  * looks (docs/WORKSPACE.md, *Ribbons*): its ribbon, and its chains' atoms,
- * each said of the entry, and otherwise of a chain, by its letter; and the
- * atoms of single residues, by their place in `residues`. What is not said
- * is as the look has it.
+ * each said of the entry, and otherwise of a chain, by its letter; the
+ * atoms of single residues, by their place in `residues`; and the colour a
+ * chain's ribbon is given of its own (`#rrggbb`). What is not said is as the
+ * look has it.
  */
 export type ChainsDrawn = {
   ribbon?: boolean;
   atoms?: AtomsDrawn;
-  chains?: { chain: string; ribbon?: boolean; atoms?: AtomsDrawn }[];
+  chains?: { chain: string; ribbon?: boolean; atoms?: AtomsDrawn; colour?: string }[];
   residues?: { shown?: number[]; hidden?: number[] };
 };
 
@@ -391,8 +438,8 @@ export function chainLayers(bp: Biopolymer, atoms: Placed, ribbons: boolean, sai
 /** The atoms not drawn as atoms in a look that draws ribbons, as it has them of itself (`chainLayers`). */
 export const ribbonAtoms = (bp: Biopolymer, atoms: Placed): Uint8Array => chainLayers(bp, atoms, true).left;
 
-/** A choice of what is seen of an entry's chains: of all of it, of some of its chains, or of some of its residues' atoms. */
-export type ChainsChange = { ribbon: boolean } | { atoms: AtomsDrawn } | { chains: readonly string[]; ribbon: boolean } | { chains: readonly string[]; atoms: AtomsDrawn } | { residues: readonly number[]; atoms: boolean };
+/** A choice of what is seen of an entry's chains: of all of it, of some of its chains - their ribbons' colour too, null for none of their own - or of some of its residues' atoms. */
+export type ChainsChange = { chains: readonly string[]; colour: string | null } | { ribbon: boolean } | { atoms: AtomsDrawn } | { chains: readonly string[]; ribbon: boolean } | { chains: readonly string[]; atoms: AtomsDrawn } | { residues: readonly number[]; atoms: boolean };
 
 /**
  * What the chemist has chosen to see (`said`) after another choice. One
@@ -422,7 +469,10 @@ export function chainsChanged(bp: Biopolymer, atoms: Placed, ribbons: boolean, s
     for (const chain of change.chains) {
       const c = chains.get(chain) ?? { chain };
       chains.set(chain, c);
-      if ("ribbon" in change) c.ribbon = change.ribbon;
+      if ("colour" in change) {
+        if (change.colour === null) delete c.colour;
+        else c.colour = change.colour.toLowerCase();
+      } else if ("ribbon" in change) c.ribbon = change.ribbon;
       else {
         c.atoms = change.atoms;
         for (const r of [...residues.keys()]) if (bp.residues[r]?.chain === chain) residues.delete(r);
@@ -443,7 +493,8 @@ export function chainsChanged(bp: Biopolymer, atoms: Placed, ribbons: boolean, s
       // (of a chain near nothing bound, those near it are none)
       const same = c.atoms === words.base || (!nearIn.has(c.chain) && c.atoms !== "shown" && words.base !== "shown");
       const its = c.atoms !== undefined && !same ? { atoms: c.atoms } : {};
-      return "ribbon" in own || "atoms" in its ? [{ chain: c.chain, ...own, ...its }] : [];
+      const ink = c.colour !== undefined ? { colour: c.colour } : {};
+      return "ribbon" in own || "atoms" in its || "colour" in ink ? [{ chain: c.chain, ...own, ...its, ...ink }] : [];
     });
     if (kept.length) out.chains = kept;
     const now = wordsOf(ribbons, out);
@@ -531,8 +582,8 @@ export function readChainsDrawn(raw: unknown, bp: Biopolymer): ChainsDrawn | und
   if (!flag(ribbon) || !which(atoms)) return undefined;
   const letters = new Set(bp.residues.map((r) => r.chain));
   const chainFine = (x: unknown): x is NonNullable<ChainsDrawn["chains"]>[number] => {
-    const c = x as Partial<Record<"chain" | "ribbon" | "atoms", unknown>> | null;
-    return typeof c === "object" && c !== null && typeof c.chain === "string" && letters.has(c.chain) && flag(c.ribbon) && which(c.atoms);
+    const c = x as Partial<Record<"chain" | "ribbon" | "atoms" | "colour", unknown>> | null;
+    return typeof c === "object" && c !== null && typeof c.chain === "string" && letters.has(c.chain) && flag(c.ribbon) && which(c.atoms) && (c.colour === undefined || (typeof c.colour === "string" && /^#[0-9a-f]{6}$/i.test(c.colour)));
   };
   if (chains !== undefined && !(Array.isArray(chains) && chains.every(chainFine))) return undefined;
   const list = (x: unknown): x is number[] | undefined => x === undefined || (Array.isArray(x) && x.every((r) => Number.isInteger(r) && r >= 0 && r < bp.residues.length));
@@ -542,7 +593,7 @@ export function readChainsDrawn(raw: unknown, bp: Biopolymer): ChainsDrawn | und
     ...(ribbon !== undefined ? { ribbon: ribbon as boolean } : {}),
     ...(atoms !== undefined ? { atoms: atoms as AtomsDrawn } : {}),
     ...(chains?.length
-      ? { chains: (chains as NonNullable<ChainsDrawn["chains"]>).map((c) => ({ chain: c.chain, ...(c.ribbon !== undefined ? { ribbon: c.ribbon } : {}), ...(c.atoms !== undefined ? { atoms: c.atoms } : {}) })) }
+      ? { chains: (chains as NonNullable<ChainsDrawn["chains"]>).map((c) => ({ chain: c.chain, ...(c.ribbon !== undefined ? { ribbon: c.ribbon } : {}), ...(c.atoms !== undefined ? { atoms: c.atoms } : {}), ...(c.colour !== undefined ? { colour: c.colour.toLowerCase() } : {}) })) }
       : {}),
     ...((r?.shown as number[] | undefined)?.length || (r?.hidden as number[] | undefined)?.length
       ? { residues: { ...((r!.shown as number[] | undefined)?.length ? { shown: [...(r!.shown as number[])] } : {}), ...((r!.hidden as number[] | undefined)?.length ? { hidden: [...(r!.hidden as number[])] } : {}) } }

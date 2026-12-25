@@ -181,6 +181,20 @@ function chainCaps(m: Pick<ChainMolecule, "biopolymer" | "atoms">, inChain: Uint
   });
 }
 
+/** Each chain's residues of `chains` (`chainResidues`), in order, by the place they stand at in it, by its letter: where the entry finds two residues at one, by alternate locations, both are of that place - listed one after the other, or in turn, atom by atom. */
+export function chainPlaces(bp: Biopolymer, chains: readonly number[]): Map<string, number[][]> {
+  const order = new Map<string, number[][]>();
+  const samePlace = (r: number, s: number) => bp.residues[r].seq === bp.residues[s].seq && bp.residues[r].iCode === bp.residues[s].iCode;
+  for (const r of chains) {
+    const steps = order.get(bp.residues[r].chain) ?? [];
+    order.set(bp.residues[r].chain, steps);
+    const last = steps[steps.length - 1];
+    if (last && samePlace(last[0], r)) last.push(r);
+    else steps.push([r]);
+  }
+  return order;
+}
+
 const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 /** Each atom's neighbours, as a molecule's bonds have them - but water is no neighbour of another residue's, whatever the bonds say: a molecule opened when they were found by distance alone may have one so. And which bonds those are (`none`), by place. A hydrogen listed apart from its residue's other atoms (./biopolymer `hydrogensAlone`) is water's own, where it is bonded to it. */
@@ -335,18 +349,8 @@ function work(m: ChainMolecule): Worked {
   m.atoms.forEach((_, i) => members.get(bp.residueOf[i])?.push(i));
   const { near, none } = neighbours(m);
   const { has: hydrogens } = residuesWithH(m, near);
-  // (each chain's residues of either kind, in order, by the place they stand at in it: where the entry finds two residues
-  // at one, by alternate locations, both are of that place - listed one after the other, or in turn, atom by atom)
-  const order = new Map<string, number[][]>();
-  const samePlace = (r: number, s: number) => bp.residues[r].seq === bp.residues[s].seq && bp.residues[r].iCode === bp.residues[s].iCode;
+  const order = chainPlaces(bp, chains);
   const places = new Map<number, Place>();
-  for (const r of chains) {
-    const steps = order.get(bp.residues[r].chain) ?? [];
-    order.set(bp.residues[r].chain, steps);
-    const last = steps[steps.length - 1];
-    if (last && samePlace(last[0], r)) last.push(r);
-    else steps.push([r]);
-  }
   for (const steps of order.values()) steps.forEach((here, k) => here.forEach((r) => places.set(r, { before: steps[k - 1] ?? [], here, after: steps[k + 1] ?? [] })));
   // (a residue's bonds, and one residue's to the next, are known by their kinds: one longer than bonds are found by is there all the same)
   const byName = new Map(chains.map((r) => [r, new Map(members.get(r)!.map((i) => [currentName(bp.residues[r].name, bp.names[i]), i]))]));

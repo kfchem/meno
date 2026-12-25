@@ -77,19 +77,26 @@ export function offerDone<F>(needs: RoleId, found: F | null, typed: string, read
 /** A template of the chemist's own whose name is typed in the field (utils/templates), read beside what else the text is: by its id, its name as it was given it, and its formula ("" for none). */
 export type TemplateReading = { typed: string; as: "template"; id: string; name: string; formula: string };
 
+/** A part of a PDB entry on the page named in the field (utils/entryTyped): what it is called - HIS 57 (A), Chain B - and its residues. */
+export type PartReading = { typed: string; as: "part"; name: string; residues: readonly number[] };
+
 /** What the field does with a template's name typed in it: read - and whether it is written as the name is, in its capitals (`exact`) - and, on Enter, put down whole as it was laid (utils/quickAddSmiles `templateTyped`). */
 export type TemplateTyped = { read: (text: string) => { reading: TemplateReading; exact: boolean } | null; draw: (r: TemplateReading) => void };
 
+/** What the field does with a part of an entry named in it: read - and whether it comes before what else the text is (`first`: the entry aimed at) - and, on Enter, selected (utils/entryTyped `partTyped`). */
+export type PartTyped = { read: (text: string) => { readings: PartReading[]; first: boolean }; draw: (r: PartReading) => void };
+
 /**
  * The rows offered under the field: each reading of the text - offered only
- * where the dictionary has it, or it is a template's name, or the text is a
+ * where the dictionary has it, or it is a template's name or a part's of an
+ * entry on the page, or the text is a
  * group typed (`group`, put where the field is aimed: `fieldReadings`), or
  * where a lookup is offered beside them - and
  * the lookup, last, where a plugin looks names up and the field is not
  * empty: first only where nothing else reads (docs/EDITOR-2D.md, *Quick Add*).
  */
 export function fieldRows(readings: readonly FieldReading[], lookable: boolean, group: FieldReading | null = null): { offered: readonly FieldReading[]; lookup: boolean; rows: number } {
-  const offered = readings.some((r) => r === group || r.as === "label" || r.as === "ring" || r.as === "template") || lookable ? readings : [];
+  const offered = readings.some((r) => r === group || r.as === "label" || r.as === "ring" || r.as === "template" || r.as === "part") || lookable ? readings : [];
   return { offered, lookup: lookable, rows: offered.length + (lookable ? 1 : 0) };
 }
 
@@ -108,8 +115,8 @@ export type OrbitalReading = { typed: string; as: "orbital"; form: OrbitalForm }
 /** What the field's text reads as that goes where the field is aimed: a structure, by the one reader of them (chem/resolve), or an orbital. */
 export type GroupReading = Reading | OrbitalReading;
 
-/** What the field's text reads as: one of those, or a template, which is put down as it was laid. */
-export type FieldReading = GroupReading | TemplateReading;
+/** What the field's text reads as: one of those; or a template, which is put down as it was laid; or a part of an entry, which is selected. */
+export type FieldReading = GroupReading | TemplateReading | PartReading;
 
 /** A group typed that cannot be put where the field is aimed: what it is, as its chip names it (`head`, a label in a formula's type where it is one), and why not (`why`). */
 export type Refused = { head: string; headIsFormula: boolean; why: string };
@@ -125,8 +132,18 @@ export type Refused = { head: string; headIsFormula: boolean; why: string };
  *
  * A template's name (`templates`), typed as it was given, is the template first, and what else the text is beside it - never refused,
  * wherever the field is aimed; typed in other capitals, it comes after what else the text is, as a label is (Ph, with one named "ph").
+ *
+ * A part of an entry (`parts`) comes first where the entry is what the field is aimed at, else last; a text that names one is never refused.
  */
-export function fieldReadings(text: string, named: boolean, typed?: GroupTyped, templates?: TemplateTyped): { readings: readonly FieldReading[]; group: GroupReading | null; refused: Refused | null } {
+export function fieldReadings(text: string, named: boolean, typed?: GroupTyped, templates?: TemplateTyped, parts?: PartTyped): { readings: readonly FieldReading[]; group: GroupReading | null; refused: Refused | null } {
+  const others = drawnReadings(text, named, typed, templates);
+  const { readings: of, first } = parts?.read(text) ?? { readings: [], first: false };
+  if (!of.length) return others;
+  return { readings: first ? [...of, ...others.readings] : [...others.readings, ...of], group: others.refused ? null : others.group, refused: null };
+}
+
+/** `fieldReadings` of what the text would put on the page: structures, an orbital, and a template. */
+function drawnReadings(text: string, named: boolean, typed?: GroupTyped, templates?: TemplateTyped): { readings: readonly FieldReading[]; group: GroupReading | null; refused: Refused | null } {
   const others = structureReadings(text, named, typed);
   const template = templates?.read(text) ?? null;
   if (!template) return others;
@@ -155,8 +172,8 @@ function structureReadings(text: string, named: boolean, typed?: GroupTyped): { 
   return { readings: typed.on === "atom" && read.as !== "ring" ? [read, ...molecules] : [read], group: read, refused: null };
 }
 
-/** What Enter does in the field: draws the group typed, puts a template down, draws one of several found, looks the text up, draws the dictionary's molecule, or reads the text as a SMILES. */
-export type EnterDoes = "group" | "template" | "found" | "look up" | "named" | "smiles";
+/** What Enter does in the field: draws the group typed, puts a template down, selects a part of an entry, draws one of several found, looks the text up, draws the dictionary's molecule, or reads the text as a SMILES. */
+export type EnterDoes = "group" | "template" | "part" | "found" | "look up" | "named" | "smiles";
 
 /**
  * What Enter does, with the row `choice` chosen among `rows`, and several
@@ -170,7 +187,7 @@ export function enterDoes(rows: ReturnType<typeof fieldRows>, choice: number, se
   const at = Math.min(choice, Math.max(0, rows.rows - 1));
   if (rows.lookup && at === rows.offered.length) return "look up";
   const r = rows.offered[at];
-  return r && r === group ? "group" : r?.as === "template" ? "template" : r?.as === "label" ? "named" : "smiles";
+  return r && r === group ? "group" : r?.as === "template" ? "template" : r?.as === "part" ? "part" : r?.as === "label" ? "named" : "smiles";
 }
 
 /**
@@ -198,8 +215,9 @@ export function chemistryLine(chem: ChemState, share: number | undefined, card?:
   return step ? `${step}.` : null;
 }
 
-/** What a reading under the SMILES field shows: its name (or "SMILES", or its label, or its formula) and its formula after it - none where the head is that formula already. A ring's size, as a molecule the dictionary has: its name - cyclooctane - and formula; a template, the name it was given and its formula. */
+/** What a reading under the SMILES field shows: its name (or "SMILES", or its label, or its formula) and its formula after it - none where the head is that formula already. A ring's size, as a molecule the dictionary has: its name - cyclooctane - and formula; a template, the name it was given and its formula; a part of an entry, its name. */
 export function readingParts(r: FieldReading): { head: string; headIsFormula: boolean; formula: string | null } {
+  if (r.as === "part") return { head: r.name, headIsFormula: false, formula: null };
   if (r.as === "template") return { head: r.name, headIsFormula: false, formula: r.formula || null };
   if (r.as === "orbital") return { head: orbitalName(r.form), headIsFormula: false, formula: null };
   const named = r.as === "smiles" ? "SMILES" : (r.as === "label" || r.as === "ring") && r.name ? r.name : null;

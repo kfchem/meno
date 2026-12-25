@@ -104,6 +104,42 @@ describe("a PDB entry's chains", () => {
   });
 });
 
+describe("hydrogens listed apart from their residues' other atoms", () => {
+  /** A residue's nitrogen and alpha carbon at `y`, and a hydrogen of each. */
+  const heavy = (seq: number, y: number, name = "ALA") => [atom("N", "N", name, "A", seq, 0, y), atom("CA", "C", name, "A", seq, 1.45, y)];
+  const theirs = (seq: number, y: number, name = "ALA") => [atom("H", "H", name, "A", seq, -0.6, y + 0.8), atom("HA", "H", name, "A", seq, 2, y + 0.9)];
+  const read = (listed: PdbAtom[]) => {
+    const { residues, residueOf } = biopolymerOf(listed, [], [])!;
+    return { residues: residues.map((r) => `${r.name} ${r.seq}`), residueOf };
+  };
+
+  it("are of the residue of their name, number and chain nearest them, wherever they are listed", () => {
+    const all = [...heavy(1, 0), ...heavy(2, 6), ...theirs(2, 6), ...theirs(1, 0)];
+    expect(read(all)).toEqual({ residues: ["ALA 1", "ALA 2"], residueOf: [0, 0, 1, 1, 1, 1, 0, 0] });
+    expect(read([...theirs(1, 0), ...heavy(2, 6), ...heavy(1, 0), ...theirs(2, 6)])).toEqual({ residues: ["ALA 2", "ALA 1"], residueOf: [1, 1, 0, 0, 1, 1, 0, 0] });
+    // (one number two residues' far apart, as a file past the format's numbers gives it)
+    const twice = [...heavy(1, 0), ...heavy(2, 6), ...heavy(1, 50), ...theirs(1, 50), ...theirs(2, 6), ...theirs(1, 0)];
+    expect(read(twice)).toEqual({ residues: ["ALA 1", "ALA 2", "ALA 1"], residueOf: [0, 0, 1, 1, 2, 2, 2, 2, 1, 1, 0, 0] });
+  });
+
+  it("stay as they are listed where no residue of their name, number and chain has an atom near", () => {
+    const [h, ha] = theirs(1, 0);
+    // (one 40 angstroms off; the other its residue's)
+    expect(read([...heavy(1, 0), ...heavy(2, 6), { ...h, z: 40 }, ha])).toEqual({ residues: ["ALA 1", "ALA 2", "ALA 1"], residueOf: [0, 0, 1, 1, 2, 0] });
+    // (as near, but said to be another residue's: by name, by number, by chain)
+    for (const other of [{ resName: "UNL" }, { resSeq: 7 }, { chainID: "B" }]) {
+      expect(read([...heavy(1, 0), ...heavy(2, 6), ...theirs(1, 0).map((a) => ({ ...a, ...other }))]).residueOf).toEqual([0, 0, 1, 1, 2, 2]);
+    }
+  });
+
+  it("make water of a dynamics program's water whole, and no chain's residue of a ligand by the records they are written in", () => {
+    const water = [atom("OW", "O", "SOL", "W", 9, 0, -20), atom("HW1", "H", "SOL", "W", 9, 0.96, -20), atom("HW2", "H", "SOL", "W", 9, -0.24, -19.07)];
+    const ligand = atom("C1", "C", "LIG", "A", 101, 0, 12, 0, "HETATM");
+    const bp = biopolymerOf([...heavy(1, 0), ligand, water[0], ...theirs(1, 0), atom("H1", "H", "LIG", "A", 101, 1, 12), atom("H2", "H", "LIG", "A", 101, -1, 12), ...water.slice(1)], [], [])!;
+    expect(bp.residues.map((r) => [r.name, r.standard, r.water])).toEqual([["ALA", true, undefined], ["LIG", false, undefined], ["SOL", false, true]]);
+  });
+});
+
 describe("water, as dynamics programs name it", () => {
   // the chain of five, with a ligand by residue 3 - and a hundred waters on a grid round it, each named as a program names it
   const base = [...atoms.slice(0, 15), atom("C1", "C", "LIG", "A", 101, 3.8 * 3, 3, 0, "HETATM")];
@@ -297,6 +333,24 @@ describe("what is seen of an entry's chains: its ribbon and its atoms, two layer
     const alone = biopolymerOf(all.slice(0, 36), [], [])!;
     expect(chainsShown(alone, xyz.slice(0, 36), true)).toEqual({ ribbon: "shown", atoms: "hidden", bound: false });
     expect(residuesAmong(bp, xyz, [6 * A5 + 4, 1, ION, 36])).toEqual({ residues: [0, A5, 6], chains: ["A", "B"] });
+  });
+
+  it("keeps the colour a chain's ribbon is given, whatever else is chosen of it, until it is given none", () => {
+    const red = change(true, undefined, { chains: ["A"], colour: "#D55E00" });
+    expect(red).toEqual({ chains: [{ chain: "A", colour: "#d55e00" }] });
+    // (it says nothing of what is drawn)
+    expect(chainsWithRibbon(true, red)).toEqual(["A", "B"]);
+    expect(drawn(true, red)).toEqual(drawn(true));
+    expect(chainsShown(bp, xyz, true, red)).toEqual(chainsShown(bp, xyz, true));
+    // hidden and shown again, of the chain and of the entry; its atoms too
+    expect(change(true, red, { chains: ["A"], ribbon: false })).toEqual({ chains: [{ chain: "A", ribbon: false, colour: "#d55e00" }] });
+    expect(change(true, red, { chains: ["A"], ribbon: false }, { chains: ["A"], ribbon: true }, { ribbon: false }, { ribbon: true }, { atoms: "shown" }, { atoms: "near" })).toEqual(red);
+    // two chains, one colour, then none of one
+    expect(change(true, red, { chains: ["A", "B"], colour: "#0072b2" }, { chains: ["A"], colour: null })).toEqual({ chains: [{ chain: "B", colour: "#0072b2" }] });
+    expect(change(true, red, { chains: ["A"], colour: null })).toBeUndefined();
+    // read back; and not, where it is no colour
+    expect(readChainsDrawn(JSON.parse(JSON.stringify({ chains: [{ chain: "A", colour: "#D55E00" }] })), bp)).toEqual(red);
+    for (const colour of ["red", "#d55e0", 3, null, "#d55e00;"]) expect(readChainsDrawn({ chains: [{ chain: "A", colour }] }, bp)).toBeUndefined();
   });
 
   it("reads back as it was, and not where it does not fit its entry", () => {

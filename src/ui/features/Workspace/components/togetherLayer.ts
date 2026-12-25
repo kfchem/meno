@@ -5,7 +5,7 @@ import { bentLinesOf, linesOf, WORLD_PER_ANGSTROM, type FrameBonds, type Look, t
 import { occludedMaterial, type Occluded } from "../utils/occlusionMaterial";
 import { outlineMaterial } from "../utils/outlineMaterial";
 import { domeGeometry, paleRibbonMaterial, paleUniforms, withPale } from "../utils/paleMaterial";
-import { ribbonMesh } from "../utils/ribbon";
+import { ribbonMesh, ribbonsBy } from "../utils/ribbon";
 import { bentStickGeometry } from "../utils/stickBend";
 import { ALIKE, BENT_RINGS, cappedAt, frameKey, framesDrawn, framesMost, laidFrame, partsOf, rimSegments, roundnessOf, strengthsOf, thinned, type Laid, type Parts } from "../utils/together3d";
 
@@ -448,7 +448,7 @@ export default class TogetherLayer {
     if (known) this.dropRibbon(b.id, known);
     const { runs, through } = plan.solid.bands[plan.look];
     if (!runs.length || !plan.drawn.biopolymer) return;
-    const made = ribbonMesh(plan.solid.frames[b.frame], runs, plan.drawn.biopolymer, plan.style.ribbonColours, 1, WORLD_PER_ANGSTROM, through);
+    const made = ribbonMesh(plan.solid.frames[b.frame], runs, plan.drawn.biopolymer, ribbonsBy(plan.style.ribbonColours, plan.drawn.chainsDrawn?.[plan.look]), 1, WORLD_PER_ANGSTROM, through);
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(made.positions, 3));
     g.setAttribute("normal", new THREE.BufferAttribute(made.normals, 3));

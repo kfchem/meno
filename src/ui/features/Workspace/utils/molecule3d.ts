@@ -10,7 +10,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { PAGE_PX } from "./pageScale";
 import { atomColour, atomRadius, bondRadiusOf, countedAtoms, hiddenAtoms, hidesCarbonHydrogens, HIDDEN_MARK, HIDDEN_MARK_COLOUR, layersOf, ribbonsOf, type BondEnds, type MoleculeLook, type Role3D, type Style3D } from "../../../../lib/chem/style3d";
 import type { ChainRun } from "../../../../lib/chem/biopolymer";
-import { ribbonPoints } from "./ribbon";
+import { ribbonPoints, ribbonsBy } from "./ribbon";
 import { ADDED_MARK, atomsLeftOutMark, CCD_HYDROGENS_MARK, ESTIMATED_MARK, leftOutMark, NO_H_MARK, noHydrogensInFile, ORDERS_MARK, ordersUnknown, stillBareMark, entriesMark, notConvergedMark, TOGETHER_MARK } from "./completeness";
 import { measureLabelBox, type MeasureMark, type SolidMark } from "../../../../lib/chem/layout2d";
 import { seenAt, type Eye } from "./page";
@@ -1287,7 +1287,7 @@ export function pictureMarks(m: Carried3D, style: Style3D, eye?: Eye): SolidMark
     for (let i = 0; i < radii.length; i++) at(i).toArray(turned, 3 * i);
     const { runs, through } = solid.bands[look];
     for (const run of runs) {
-      const line = ribbonPoints(turned, run, m.biopolymer, style.ribbonColours, 1, WORLD_PER_ANGSTROM, 2, undefined, through);
+      const line = ribbonPoints(turned, run, m.biopolymer, ribbonsBy(style.ribbonColours, m.chainsDrawn?.[look]), 1, WORLD_PER_ANGSTROM, 2, undefined, through);
       for (let j = 0; j + 1 < line.length; j++) {
         const a = seen(line[j].at);
         const b = seen(line[j + 1].at);

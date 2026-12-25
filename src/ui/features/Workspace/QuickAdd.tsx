@@ -20,7 +20,7 @@ import { quickAddLeaves, typedIntoQuickAdd } from "./quickAddLeave";
 import type { CoordinateStructure } from "../../../lib/io/coordinates";
 import { pastedAs } from "./quickAddPaste";
 import { useSinceAMoment } from "./layingOut";
-import { answersSaid, chemistryLine, faultInField, offerDone, enterDoes, fieldReadings, fieldRows, notDrawnSaid, quickAddAsk, quickAddClosed, readingParts, readingSaid, readSmiles, sendLookUp, type FieldReading, type GroupTyped, type LookUpUnderWay, type QuickAddAsk, type Refused, type TemplateTyped } from "./quickAddSmiles";
+import { answersSaid, chemistryLine, faultInField, offerDone, enterDoes, fieldReadings, fieldRows, notDrawnSaid, quickAddAsk, quickAddClosed, readingParts, readingSaid, readSmiles, sendLookUp, type FieldReading, type GroupTyped, type LookUpUnderWay, type QuickAddAsk, type Refused, type PartTyped, type TemplateTyped } from "./quickAddSmiles";
 import { useDownloads, useFetched } from "../../../lib/pyEnv";
 import { calcMadeWith, panelShows, toggledPanel, type QuickPanel } from "./quickAddPanel";
 import { ATOM_ORBITALS, BOND_ORBITALS, type OrbitalForm } from "../../../lib/chem/orbitals";
@@ -293,6 +293,7 @@ export default function QuickAdd({
   typed = false,
   onGroup,
   onTemplate,
+  onPart,
 }: {
   /** Opened by Space pressed twice: its field for a SMILES or a name alone, the caret in it, the card standing about (`x`, `y`) - the middle of the view - rather than up and to the right of it. */
   typed?: boolean;
@@ -300,6 +301,8 @@ export default function QuickAdd({
   onGroup?: GroupTyped;
   /** A template of the chemist's own by its name typed in its field, offered with its formula, and put down on Enter exactly as it was laid (utils/quickAddSmiles `templateTyped`). */
   onTemplate?: TemplateTyped;
+  /** A part of a PDB entry on the page named in its field - a residue by its number, a chain - offered by its name, and selected on Enter (utils/entryTyped `partTyped`). */
+  onPart?: PartTyped;
   /** The canvas, for it to stand at its point on the page and the view to ease along for it (useMenuAt). */
   anchor?: MenuAnchor;
   x: number;
@@ -471,7 +474,7 @@ export default function QuickAdd({
           {/* (clipped for the ease - but over the card's padding, so the field's focus ring shows whole: at its sides; alone, with no rule
                over it to leave room, above and below it too) */}
           <div className={typed ? "-m-1 p-1 overflow-hidden" : "-mx-1 px-1 overflow-hidden"} inert={open !== "smiles"}>
-            <SmilesField width={width - 8} open={open === "smiles"} alone={typed} seed={seed} onGroup={onGroup} onTemplate={onTemplate} onSmiles={onSmiles} onNamed={onNamed} onFound={onFound} onSaid={onSaid} ask={ask} onCoordinates={onCoordinates} onOutput={onOutput} />
+            <SmilesField width={width - 8} open={open === "smiles"} alone={typed} seed={seed} onGroup={onGroup} onTemplate={onTemplate} onPart={onPart} onSmiles={onSmiles} onNamed={onNamed} onFound={onFound} onSaid={onSaid} ask={ask} onCoordinates={onCoordinates} onOutput={onOutput} />
           </div>
         </div>
       )}
@@ -576,6 +579,7 @@ function SmilesField({
   onOutput,
   onGroup,
   onTemplate,
+  onPart,
 }: {
   width: number;
   open: boolean;
@@ -593,6 +597,7 @@ function SmilesField({
   onOutput?: (text: string) => void;
   onGroup?: GroupTyped;
   onTemplate?: TemplateTyped;
+  onPart?: PartTyped;
 }) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -614,7 +619,7 @@ function SmilesField({
   // (a group - a ring's size, a group the dictionary has, a SMILES with its "*" - read by the same reader, named and offered as the
   //  dictionary's molecules are, as it goes where the field is aimed; refused where it cannot go there: its chip says why, and Enter
   //  draws nothing - ./quickAddSmiles `fieldReadings`)
-  const { readings, group, refused } = useMemo(() => fieldReadings(text, named, onGroup, onTemplate), [text, named, onGroup, onTemplate]);
+  const { readings, group, refused } = useMemo(() => fieldReadings(text, named, onGroup, onTemplate, onPart), [text, named, onGroup, onTemplate, onPart]);
   // (the plugins that look names up, and of them those that take the text; the network's state, for a lookup that cannot go out)
   const finders = onFound ? nameFinders() : [];
   const fit = fitting(text, finders);
@@ -770,6 +775,7 @@ function SmilesField({
         const does = enterDoes(shown, choice, !!several, group);
         if (does === "group" && group) onGroup!.draw(group);
         else if (does === "template" && chosen?.as === "template") onTemplate!.draw(chosen);
+        else if (does === "part" && chosen?.as === "part") onPart!.draw(chosen);
         else if (does === "found") draw(several![Math.min(pick, several!.length - 1)], looked!.name);
         else if (does === "look up") lookUp(smiles);
         else if (does === "named" && chosen?.as === "label") onNamed!(chosen.label);
@@ -1025,9 +1031,16 @@ export function DrawAs({
   // (the typed text inside the lookup's words, where they hold it: shortened first, the words about it kept whole)
   const quoted = lookup?.typed ? lookup.text.indexOf(`“${lookup.typed}”`) : -1;
   const at = quoted < 0 ? -1 : quoted + 1;
+  const line = useRef<HTMLDivElement>(null);
+  const place = chosen ? offered.indexOf(chosen) : offered.length;
+  useEffect(() => {
+    const on = line.current?.children[place];
+    if (on instanceof HTMLElement) line.current!.scrollTo?.({ left: on.offsetLeft - line.current!.offsetLeft - (line.current!.clientWidth - on.offsetWidth) / 2, behavior: "smooth" });
+  }, [place]);
   return (
     // (one line, always - the card keeps its height from key to key: where the chips do not fit, the lookup gives way first, then the readings)
-    <div role="radiogroup" aria-label="Draw as" className="flex flex-nowrap gap-1 pt-1 overflow-hidden">
+    // (and the one the keys choose brought along into it, where the readings are more than fit: the residues of one number)
+    <div ref={line} role="radiogroup" aria-label={offered.some((r) => r.as === "part") ? "Select or draw as" : "Draw as"} className="flex flex-nowrap gap-1 pt-1 overflow-hidden">
       {offered.map((r, i) => (
         <button
           key={i}
@@ -1039,7 +1052,8 @@ export function DrawAs({
           // (the field keeps the keys: Enter still draws)
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => onChoose(i)}
-          className={`h-6 max-w-full truncate rounded-full border px-2 text-[11px] leading-6 transition-colors duration-150 ease-meno ${r === chosen ? "border-accel-base bg-accel-lightbase text-gh-black" : "border-gh-line text-gh-gray hover:bg-gh-base"}`}
+          // (a residue's name kept whole: one shortened is another's too)
+          className={`h-6 max-w-full truncate rounded-full border px-2 text-[11px] leading-6 transition-colors duration-150 ease-meno ${r.as === "part" ? "shrink-0" : ""} ${r === chosen ? "border-accel-base bg-accel-lightbase text-gh-black" : "border-gh-line text-gh-gray hover:bg-gh-base"}`}
         >
           {/* (what it shows and what it is named by, from one place: ./quickAddSmiles `readingParts`; a label that is its formula, PdCl2, said once) */}
           <ReadingShown r={r} />

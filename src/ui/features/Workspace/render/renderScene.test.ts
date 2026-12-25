@@ -395,6 +395,17 @@ describe("molecules in 3D written as a scene to render", () => {
       expect(meshNamed(other, "ribbon")).toHaveLength(1);
     });
 
+    it("draws a chain's ribbon in the colour it is given in the look drawn, one structure of several superposed too", () => {
+      const written = (over: Partial<Carried3D>) => Buffer.from(renderScene([{ m: chain(over) }], STYLE_3D, PICTURE).gltf).toString("latin1");
+      const said = { chains: [{ chain: chain().biopolymer!.residues[0].chain, colour: "#0072b2" }] };
+      const superposed = { id: 7, n: 1, colour: "#d55e00" };
+      expect(written({ chainsDrawn: { primary: said } })).not.toBe(written({}));
+      // (said of the other look: as the style has it)
+      expect(written({ chainsDrawn: { secondary: said } })).toBe(written({}));
+      expect(written({ superposed })).not.toBe(written({}));
+      expect(written({ superposed, chainsDrawn: { primary: said } })).toBe(written({ chainsDrawn: { primary: said } }));
+    });
+
     it("draws the ribbon through the alpha carbon of a residue shown alone, as the canvas does", () => {
       // (the fourth, 2 A out of line: a line smoothly past it goes two thirds of the way)
       const bent = (over: Partial<Carried3D>) => chain({ atoms: [0, 1, 2, 3, 4].map((i) => ({ el: "C", x: 3.8 * i, y: i === 3 ? 2 : 0, z: 0 })), ...over });

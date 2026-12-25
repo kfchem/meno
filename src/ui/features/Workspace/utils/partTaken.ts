@@ -18,6 +18,9 @@ import { pageOf } from "./pageOf";
 import { relationAtoms } from "../../../../lib/chem/relation";
 import { freeSelected } from "./orbitals";
 import { refPageOf } from "./relations";
+import { entryPartSelected } from "./menuOn3d";
+import { partCopied } from "./partOf3d";
+import { style3dOf } from "../style3dOf";
 
 /** `part` holding the arrows on the atoms `relations`, and no others. */
 function withRelations(part: Drawn, relations: NonNullable<Drawn["relations"]>): Drawn {
@@ -144,6 +147,19 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
 /** The words among `captions` tied to a structure of which nothing is left with `sel` deleted: a carbon left with no bond goes too. */
 function tiedToNothing(model: Model, sel: Pick<Sel, "atoms" | "bonds">, captions: readonly Caption[]): Caption[] {
   return captions.some((c) => c.of) ? tiedGone({ model, captions: captions as Caption[] }, modelWithout(model, sel.atoms, sel.bonds)) : [];
+}
+
+/**
+ * What a copy takes where atoms or bonds are selected in a PDB entry: those atoms, a bond's two with it, as a molecule of their own
+ * (utils/partOf3d `partCopied`) - and what of the entry a cut takes away, a bond selected alone going alone. Null, where none are.
+ */
+export function entryPartTaken(state: EditorState): { part: Drawn; ids3d: number[]; parts3d: { id: number; atoms: number[]; bonds: number[] } } | null {
+  const of = entryPartSelected(state);
+  if (!of) return null;
+  const style = style3dOf(state);
+  const { id } = of.m;
+  const carried = partCopied(of.m, of.copied, (look) => style[look].biopolymers === "ribbons", state.turns3d[id], state.frames3d[id] ?? 0);
+  return carried && { part: { atoms: [], bonds: [], molecules3d: [carried] }, ids3d: [], parts3d: { id, atoms: of.atoms, bonds: of.bonds } };
 }
 
 /**

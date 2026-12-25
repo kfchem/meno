@@ -575,6 +575,9 @@ describe("a biopolymer's molecule in 3D, its chains as ribbons", () => {
     const marks = pictureMarks(chain(), STYLE_3D);
     expect(marks.length).toBeGreaterThan(2);
     expect(marks.every((x) => x.kind === "stick")).toBe(true);
+    // (and in the colour its chain is given)
+    const blue = pictureMarks({ ...chain(), chainsDrawn: { primary: { chains: [{ chain: chain().biopolymer!.residues[0].chain, colour: "#0072b2" }] } } }, STYLE_3D);
+    expect(new Set(blue.map((x) => x.color.toLowerCase()))).toEqual(new Set(["#0072b2"]));
   });
 });
 

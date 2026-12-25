@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Biopolymer, ChainRun } from "../../../../lib/chem/biopolymer";
 import * as THREE from "three";
-import { fillStretches, residueOnRay, RIBBON_SIZE, ribbonBand, ribbonMesh, ribbonPoints, stretchesOf, STRUCTURE_COLOURS } from "./ribbon";
+import { fillStretches, residueOnRay, RIBBON_SIZE, ribbonBand, ribbonMesh, ribbonPoints, ribbonsBy, stretchesOf, STRUCTURE_COLOURS } from "./ribbon";
 
 /** Six residues along x, 3.8 Å apart, their guides (carbonyl oxygens) to +y: a helix, then a strand of three, then one more. */
 const places: number[] = [];
@@ -62,6 +62,20 @@ describe("a chain's ribbon", () => {
     const half = at([0, 0, 0.5, 0, 0, 0], 2).distanceTo(atom(2));
     expect(half).toBeGreaterThan(0.2);
     expect(half).toBeLessThan(0.8);
+  });
+
+  it("is in the colour its chain is given, whatever the style colours ribbons by; another chain's as the style has it", () => {
+    const two: Biopolymer = { ...bp, residues: bp.residues.map((r, k) => ({ ...r, chain: k < 3 ? "A" : "B" })) };
+    const part = (from: number): ChainRun => ({ kind: "protein", residues: [from, from + 1, from + 2], trace: trace.slice(from, from + 3), guide: guide.slice(from, from + 3) });
+    const colours = (by: "structure" | "chain" | "sequence" | "#4f7cc4", run: ChainRun, said?: Parameters<typeof ribbonsBy>[1]) => [...new Set(ribbonPoints(places, run, two, ribbonsBy(by, said), 1, 1, 4).map((p) => p.colour.getHexString()))];
+    const said = { chains: [{ chain: "A", colour: "#d55e00" }, { chain: "B", ribbon: true }] };
+    for (const by of ["structure", "chain", "sequence", "#4f7cc4"] as const) {
+      expect(colours(by, part(0), said), by).toEqual(["d55e00"]);
+      expect(colours(by, part(3), said), by).toEqual(colours(by, part(3)));
+    }
+    // (none given: the style's way itself)
+    expect(ribbonsBy("chain", { chains: [{ chain: "B", ribbon: true }] })).toBe("chain");
+    expect(ribbonsBy("chain", undefined)).toBe("chain");
   });
 
   it("is made for each run at its own size, none of one at no size", () => {

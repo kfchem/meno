@@ -147,7 +147,7 @@ import { style3dOf } from "./style3dOf";
 import { LARGE_ATOMS } from "./utils/largeDrawing";
 import { bondsAt, byShareOffered, chosenPath, frameOf, lookOf, notesOf, solidOf } from "./utils/molecule3d";
 import { madeRoom } from "./utils/fitExtent";
-import { movingAtoms, movingFor } from "./utils/edit3d";
+import { movingAtoms, movingFor, placesOf } from "./utils/edit3d";
 import { labelRead, standingBeside } from "../../../lib/chem/abbreviationPlace";
 import { ligandTyped } from "../../../lib/chem/labelOnBonds";
 import { numbersItemsFor } from "./utils/atomNumbersShown";
@@ -281,6 +281,7 @@ import { outputKindIn } from "../../../lib/calc/probe";
 import { NotRead } from "../../../lib/calc/read";
 import { Elapsed } from "../../controls/Elapsed";
 import { goesOnSaid } from "./lookUpUnderWay";
+import { partTyped } from "./utils/entryTyped";
 import { groupTyped, namedDrawn, putDownFound, putDownSmiles, templateTyped, whileOpen } from "./utils/quickAddSmiles";
 import { newmanDrawing } from "./projections/newman";
 import { isProjection, onlyStandardSugarChairs } from "./projections/projection";
@@ -295,8 +296,9 @@ import type { SelectableKind } from "./store/slices/selectionSlice";
 import { onBond, twoPhased, type OrbitalForm } from "../../../lib/chem/orbitals";
 import { orbitalsTurned, orbitalsWith, type OrbitalPatch } from "./utils/orbitals";
 import { isScopedKind, menuScope, pageScope, partsScope, reachedOf, structuresSelected, unselectedScope } from "./utils/menuScope";
-import { chainRows } from "./utils/chainRows";
-import { atomsSelected, completedFrom, menuOn3d, wholeOn3d } from "./utils/menuOn3d";
+import { chainRows, ribbonToColour } from "./utils/chainRows";
+import { selectRow } from "./utils/selectRow";
+import { atomsSelected, completedFrom, entryPartSelected, menuOn3d, partsTaken, wholeOn3d } from "./utils/menuOn3d";
 import { viewPanning } from "./components/viewGoal";
 import { gestureUnderWay, letLostGesturesGo, wordsUnderWay } from "./store/gesture";
 import { watchPressSteps } from "./store/pressStep";
@@ -1339,9 +1341,13 @@ function WorkspaceContent({
       } else if (isDeleteKey(e) && selected) {
         e.preventDefault();
         if (!busy) st.deleteSelection();
+      } else if (isDeleteKey(e) && entryPartSelected(st)) {
+        // atoms or bonds selected in a PDB entry: those, wherever the pointer is
+        e.preventDefault();
+        if (!busy) st.removeParts3d(st.chosen3d!.id, st.chosen3d!);
       } else if (isDeleteKey(e) && !busy && (pointedAt(st) || anySelected(st))) {
-        // the thing in front under the pointer, and nothing else - atoms selected in a molecule in 3D, or words in a PDF, as well: no
-        // part of either can go. Nothing there, that is said
+        // the thing in front under the pointer, and nothing else - atoms selected in a molecule in 3D that is no PDB entry, or words in a
+        // PDF, as well: no part of either can go. Nothing there, that is said
         e.preventDefault();
         const pointed = pointedAt(st);
         if (pointed) deletePointed(st, pointed);
@@ -1604,6 +1610,12 @@ function WorkspaceContent({
   const { atom: menuAtom3d, part: menuPart } = menuMolecule && menu ? completedFrom(menuMolecule, menu, chosen3d) : { atom: null, part: null };
   // (what is selected of it, or the measurement right-clicked, can be set: utils/edit3d)
   const frameShown = (id: number) => store.getState().frames3d[id] ?? 0;
+  // (of a PDB entry, the residue, the ligand, the chain its atoms selected are of, each to be selected: found again only as the menu, the entry or its selection changes, not at every render)
+  const menuFrom3d = menu?.parts3d ? menu.atoms3d : undefined;
+  const selectIn3d = useMemo(
+    () => (menuMolecule?.biopolymer && menuFrom3d ? selectRow(menuMolecule, menuFrom3d, atomsSelected(menuMolecule, chosen3d), placesOf(menuMolecule, store.getState().frames3d[menuMolecule.id] ?? 0), (atoms) => store.getState().chooseAtoms3d(menuMolecule.id, atoms)) : null),
+    [menuMolecule, menuFrom3d, chosen3d, store],
+  );
   const chosenPathOf = menuMolecule && chosen3d?.id === menuMolecule.id ? chosenPath(menuMolecule, chosen3d) : null;
   const chosenSettable =
     !!menuMolecule && !!chosenPathOf && !!movingAtoms({ atoms: menuMolecule.atoms, bonds: bondsAt(menuMolecule, frameShown(menuMolecule.id)) }, chosenPathOf);
@@ -1714,6 +1726,15 @@ function WorkspaceContent({
           );
           return chains.length ? { chains } : {};
         })(),
+        ...(selectIn3d ? { select: selectIn3d } : {}),
+        // (the colour of the ribbon of the chains the atoms selected are of: the card of colours where the menu was)
+        ...(() => {
+          const of = menu?.parts3d ? ribbonToColour(menuMolecule, (look) => style3d[look].biopolymers === "ribbons", atomsSelected(menuMolecule, chosen3d)) : null;
+          if (!of || !menu) return {};
+          const { x, y, within } = menu;
+          const target: ColourTarget = { atoms: [], bonds: [], rings: [], ribbons: { molecule: menuMolecule.id, chains: of.chains } };
+          return { ribbonColour: { name: of.name, run: () => setColourCard({ target, x, y, within }) } };
+        })(),
         chosen: chosen3d?.id === menuMolecule.id ? (chosenPath(menuMolecule, chosen3d)?.length ?? 0) : 0,
         onMeasure: () => store.getState().measureChosen3d(),
         ...(chosenSettable ? { onSetChosen: () => store.getState().setChosen3d() } : {}),
@@ -1738,8 +1759,10 @@ function WorkspaceContent({
               },
             }
           : {}),
-        onCut: () => void clip.cut(menuMolecule.id),
-        onCopy: () => void clip.copy(menuMolecule.id),
+        // (on the menu of the atoms selected in it - a PDB entry's - those atoms: utils/menuOn3d `partsTaken`)
+        onCut: () => void clip.cut(menu?.parts3d ? undefined : menuMolecule.id),
+        onCopy: () => void clip.copy(menu?.parts3d ? undefined : menuMolecule.id),
+        ...(menu?.parts3d && partsTaken(menuMolecule) ? { taken: true } : {}),
         ...(menuLink === "live" || menuLink === "changed" ? { onTurnLikeDrawing: () => turnLikeDrawing(menuMolecule.id) } : {}),
         ...(menuLink === "changed" ? { onRemake: () => remake3d(menuMolecule.id) } : {}),
         ...(menuLink == null || menuLink === "gone" ? { onDrawFormula: () => void drawFormula(menuMolecule.id) } : {}),
@@ -2582,6 +2605,8 @@ function WorkspaceContent({
             onGroup={groupTyped(store, quickAdd)}
             // (a template of the chemist's own by its name: put down as it was laid - utils/quickAddSmiles `templateTyped`)
             onTemplate={templateTyped(store, quickAdd)}
+            // (a residue, a chain or a ligand of a PDB entry by its name or its number: selected - utils/entryTyped `partTyped`)
+            onPart={partTyped(store, quickAdd)}
             onStep={(kind, by) => {
               const st = store.getState();
               const { at, wire } = quickAdd;

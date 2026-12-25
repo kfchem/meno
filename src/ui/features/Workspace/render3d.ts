@@ -7,7 +7,7 @@ import { withCentres, bondLines, bondsAt, frameOf, heightOf, linesOf, lookOf, ma
 import { outlineMaterial } from "./utils/outlineMaterial";
 import { MEASURE_FAN_OPACITY, MEASURE_RADIUS, measureMarks, piecesOf } from "./utils/measure3d";
 import { COLORS } from "../../theme/colors";
-import { ribbonMesh } from "./utils/ribbon";
+import { ribbonMesh, ribbonsBy } from "./utils/ribbon";
 import { memberStyle } from "./utils/memberLook";
 import { laidWith } from "./utils/superposition3d";
 import { ALIKE } from "./utils/together3d";
@@ -472,7 +472,7 @@ function* renderSteps(
         // its chains as ribbons, where its look draws them so
         if (solid.ribbons[look] && m.biopolymer) {
           const { runs, through } = solid.bands[look];
-          const made = ribbonMesh(places, runs, m.biopolymer, own.ribbonColours, 1, WORLD_PER_ANGSTROM, through);
+          const made = ribbonMesh(places, runs, m.biopolymer, ribbonsBy(own.ribbonColours, m.chainsDrawn?.[look]), 1, WORLD_PER_ANGSTROM, through);
           const geometry = new THREE.BufferGeometry();
           geometry.setAttribute("position", new THREE.BufferAttribute(made.positions, 3));
           geometry.setAttribute("normal", new THREE.BufferAttribute(made.normals, 3));

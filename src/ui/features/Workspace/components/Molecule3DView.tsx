@@ -41,8 +41,9 @@ import type { Grid } from "../../../../lib/calc/results";
 import { ISO_ORBITAL, isoOf } from "../../../../lib/calc/grids";
 import { dollyAt, dollyMatrix, RISE_ACROSS_FROM, RISE_END, RISE_GROW, RISE_UP } from "../utils/rise";
 import { chainRuns } from "../../../../lib/chem/biopolymer";
+import { atomSaid, bondSaid, residueInChain } from "../../../../lib/chem/entryParts";
 import { bandsDrawn, layersAtRest, layersTowards } from "../utils/layersShown";
-import { fillStretches, ribbonMesh, type RibbonMesh } from "../utils/ribbon";
+import { fillStretches, ribbonMesh, ribbonsBy, type RibbonMesh } from "../utils/ribbon";
 import { sameMoleculeProps } from "../utils/moleculeHandlers";
 import { haloMaterial, withStoodBack } from "../utils/paleMaterial";
 import { ALIKE } from "../utils/together3d";
@@ -790,7 +791,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
     invalidate();
   }, [marked, invalidate]);
 
-  // what a calculation found of an atom, or a bond, said beside it once it
+  // what a calculation found of an atom, or a bond - or, of a PDB entry's, which residue's it is - said beside it once it
   // has been pointed at a moment - at once, where something is said already
   const atomResults = useMemo(() => resultsOn(m.calc?.results, "atoms"), [m.calc]);
   const pairResults = useMemo(() => resultsOn(m.calc?.results, "pairs"), [m.calc]);
@@ -800,19 +801,21 @@ function Molecule3DView(props: Molecule3DViewProps) {
       const r = m.biopolymer?.residues[on.residue];
       const at = traceOf.get(on.residue);
       if (!r || at == null) return null;
-      return { title: `${r.name} ${r.seq}${r.iCode}${r.chain ? ` (${r.chain})` : ""}`, groups: [], atoms: [at] };
+      return { title: residueInChain(r), groups: [], atoms: [at] };
     }
     if ("atom" in on) {
       const i = on.atom;
-      if (!atomResults.length || i >= n) return null;
+      if (i >= n) return null;
+      // (of a PDB entry, its residue, its chain and its name in it; of any other molecule, nothing)
+      if (!atomResults.length) return m.biopolymer ? { title: atomSaid(m.biopolymer, i), groups: [], atoms: [i] } : null;
       const groups = cardGroupsOf(atomResults, (r) => ({ text: valueText(r.values[i], r), marked: isMarked(r.values[i], r) }));
       // (its element, then its numbers of each kind side by side, in the frame shown)
       return { ...atomCardHead(m, [i], frame), groups, atoms: [i] };
     }
     const b = m.bonds[on.bond];
-    if (!b || !pairResults.length) return null;
+    if (!b) return null;
     const known = pairResults.filter((r) => pairValue(r, b.a1, b.a2) !== undefined);
-    if (!known.length) return null;
+    if (!known.length) return m.biopolymer ? { title: bondSaid(m.biopolymer, b.a1, b.a2), groups: [], atoms: [b.a1, b.a2] } : null;
     const groups = cardGroupsOf(known, (r) => {
       const v = pairValue(r, b.a1, b.a2)!;
       return { text: valueText(v, r), marked: isMarked(v, r) };
@@ -1346,7 +1349,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
     const ribbonsShown = ribbonScale > 1e-3;
     let ribbonAfresh = false;
     if (ribbonsShown && m.biopolymer && (reshaped || dirty.current || !ribbonMade.current || ribbonMade.current.length !== ribbonSizes.length || ribbonSizes.some((x, i) => x !== ribbonMade.current![i]))) {
-      const made = ribbonMesh(p, runs, m.biopolymer, style.ribbonColours, ribbonSizes, WORLD_PER_ANGSTROM, bands.through);
+      const made = ribbonMesh(p, runs, m.biopolymer, ribbonsBy(style.ribbonColours, m.chainsDrawn?.[look]), ribbonSizes, WORLD_PER_ANGSTROM, bands.through);
       // (other colours than it is drawn in: gone over to, below)
       const ink = bandInk.current;
       if (ink && ink.now.length === made.colours.length) {

@@ -409,6 +409,20 @@ describe("the menu of a molecule in 3D, and of a measurement on one", () => {
     expect(four.html).not.toMatch(/[Mm]olecule/);
   });
 
+  it("on an atom of a PDB entry: the residue, what is near it, its chain, each to be selected, before what is seen of them", () => {
+    const row = (name: string) => ({ name, now: "", options: [{ name: "One", on: false, pick: none }] });
+    const one = onParts("This atom", 1, { atom: 2 }, { molecule3d: molecule3d({ chosen: 1, select: row("Select"), chains: [row("Atoms of HIS 57")] }) });
+    expect(one.listed.filter((x) => /^Select|^Atoms/.test(x))).toEqual(["Select", "Atoms of HIS 57"]);
+    // (the molecule's own menu has none: it is selected whole)
+    expect(onMolecule({ molecule3d: molecule3d({ select: row("Select") }) }).html).not.toContain('data-choice="Select"');
+  });
+
+  it("on an atom of a PDB entry: cut, copied and deleted by themselves, as no other molecule's are", () => {
+    const icons = (taken: boolean) => ["Cut", "Copy", "Delete"].filter((name) => onParts("This atom", 1, { atom: 2 }, { molecule3d: molecule3d({ chosen: 1, taken }) }).html.includes(`aria-label="${name}"`));
+    expect(icons(true)).toEqual(["Cut", "Copy", "Delete"]);
+    expect(icons(false)).toEqual([]);
+  });
+
   it("on a bond: its length measured and set", () => {
     const bond = onParts("This bond", 2, { bond: 0 });
     expect(bond.lines).toEqual(["This bond"]);
@@ -454,6 +468,9 @@ describe("the menu of a molecule in 3D, and of a measurement on one", () => {
     const part = onParts("This atom", 1, { atom: 2 }, { molecule3d: molecule3d({ chosen: 1, chains: [row("Atoms of PHE 43", "Hidden"), row("Ribbon of chain A", "")] }), numbers });
     expect(part.listed).toEqual(["Show this atom&#x27;s number", "Atoms of PHE 43", "Ribbon of chain A"]);
     expect(part.html).toMatch(/role="separator"[^>]*><\/div>.{0,200}Atoms of PHE 43/);
+    // (its chain's ribbon drawn: its colour, after them)
+    const coloured = onParts("This atom", 1, { atom: 2 }, { molecule3d: molecule3d({ chosen: 1, chains: [row("Ribbon of chain A", "Shown")], ribbonColour: { name: "Ribbon colour of chain A…", run: none } }) });
+    expect(coloured.listed).toEqual(["Ribbon of chain A", "Ribbon colour of chain A…"]);
   });
 
   it("on the menu of a molecule whose hydrogens wait for its bond orders: said so, in the place of Add hydrogens…", () => {

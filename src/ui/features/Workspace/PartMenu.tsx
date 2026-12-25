@@ -62,6 +62,8 @@ export type MenuTarget = {
    * own rows alone - nothing of the molecule's, which is not selected (`selection` none).
    */
   parts3d?: true;
+  /** The atoms selected in it as that menu opened, by index: what its *Select* row goes from, whatever has been picked in it since (utils/selectRow). */
+  atoms3d?: number[];
   /**
    * Whether there is a selection, and whether the menu is its: right-clicked
    * on something selected, or on nothing.
@@ -143,9 +145,11 @@ export type MenuMolecule3D = {
   onResetTurn: () => void;
   /** Turned once round about the screen's up, and back as it was - with the others selected with it, each about its own centre. */
   onTurnOnce: () => void;
-  /** It alone, cut or copied. */
+  /** It alone, cut or copied; on the menu of atoms selected in it, those. */
   onCut: () => void;
   onCopy: () => void;
+  /** The atoms selected in it are cut, copied and deleted by themselves, on their menu: a PDB entry's (utils/menuOn3d `partsTaken`). */
+  taken?: boolean;
   /** Turned to lie as the drawing it was made from does; unset, where it was made from none there is. */
   onTurnLikeDrawing?: () => void;
   /** Made again from its drawing, which has changed since; unset, where it has not. */
@@ -168,8 +172,12 @@ export type MenuMolecule3D = {
   ofLigand?: boolean;
   /** Said to be whole without hydrogens - it has none to add (lib/chem/skeleton): unset, where it is no skeleton; of a PDB entry, also where its chains can be given theirs, or a ligand is pointed at. */
   onWholeWithoutH?: () => void;
+  /** The residues, the ligand and the chain the atoms selected are of, each to be selected: on the menu of those atoms, of a PDB entry (utils/selectRow). */
+  select?: ChoiceSet;
   /** What is seen of a PDB entry's chains - their ribbon, their atoms: rows of the whole entry, or of the residues and the chains the atoms selected are of (utils/chainRows); unset, where it has none. */
   chains?: ChoiceSet[];
+  /** The ribbon of the chains the atoms selected are of given a colour, on a card of them (utils/chainRows `ribbonToColour`); unset, where none is drawn. */
+  ribbonColour?: { name: string; run: () => void };
   /** Its frames all shown at once, or one: unset, where it has one only; `conformers`, whether they are a conformer set's. */
   overlay?: { on: boolean; conformers: boolean; set: (on: boolean) => void };
   /** *Paleness by share*, while its conformers are shown together: ticked where each of the others is as strong as its share; unset, where they are not shown so or have no shares. */
@@ -1174,12 +1182,23 @@ export default function PartMenu({
           // an atom or a bond of it right-clicked: what acts on the atoms and bonds selected in it, and nothing of the molecule's -
           // its own menu is had off its atoms, on its mark, or on it selected whole by a long press (the maintainer, 2026-12-02 and
           // 2026-12-11): measured and set; R and S, and their numbers, shown or hidden on them - the kind of number is the molecule's;
-          // and, of a PDB entry, where they are a chain's, what is seen of their residues and their chain; and what is under them
-          // completed: their ligand - which of them, only its atoms can say - or the chains
+          // where they are a PDB entry's, their residue, their ligand, their chain selected, and what is seen of a chain's; and what is
+          // under them completed: their ligand - which of them, only its atoms can say - or the chains; and those of an entry cut,
+          // copied and deleted, as icons
+          ...(molecule3d.taken
+            ? [
+                { name: "Cut", keys: shortcut("X"), run: molecule3d.onCut, icon: MENU_ICONS.cut },
+                { name: "Copy", keys: shortcut("C"), run: molecule3d.onCopy, icon: MENU_ICONS.copy },
+                del("Delete"),
+              ]
+            : []),
           ...measureItems,
           ...(stereo ? [{ name: stereo.name, keys: "", run: stereo.run, divider: true }] : []),
           ...(numbers?.items ?? []).map((it, k) => ({ name: it.name, keys: "", run: it.run, ...(k === 0 && !stereo ? { divider: true } : {}) })),
-          ...group((molecule3d.chains ?? []).map((set) => choiceItem(set))),
+          ...group([
+            ...[...(molecule3d.select ? [molecule3d.select] : []), ...(molecule3d.chains ?? [])].map((set) => choiceItem(set)),
+            ...(molecule3d.ribbonColour ? [{ name: molecule3d.ribbonColour.name, keys: "", run: molecule3d.ribbonColour.run }] : []),
+          ]),
           ...group(ligand ? completing : []),
         ]
       : target.kind === "molecule3d" && molecule3d

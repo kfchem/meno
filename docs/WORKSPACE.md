@@ -2619,7 +2619,14 @@ reading in Meno is.
   C-terminal end; a 0.5 Å tube elsewhere, and all along a nucleic acid.
 - **Colour.** By helix and strand (muted rose and yellow, the rest grey),
   by chain, or along the sequence from blue to red: Settings, Molecules in
-  3D, *Every style*, *Ribbons*.
+  3D, *Every style*, *Ribbons*. A chain can be given a colour of its own:
+  *Ribbon colour of chain A…*, on the menu of atoms selected in it, opens
+  the card of colours a drawing's parts have, with one row, *Ribbon*; no
+  colour gives it back to the style. The colour is the ribbon's alone, not
+  the atoms', and is kept with what else is chosen of that chain in that
+  look (`ribbonsBy`): hiding the ribbon and showing it again keeps it. In a
+  superposition it is drawn in place of the structure's own colour, since
+  it was given to that chain.
 - **With the styles.** Each style says how it draws a PDB entry's chains:
   as ribbons - what is bound to them (ligands, ions) as atoms, with the
   side chains of the residues within 4.5 Å of them, drawn from their alpha
@@ -2699,6 +2706,84 @@ reading in Meno is.
   (the bitmap), with the atoms shown with them; where there is no WebGL, as
   sticks along each ribbon.
   NMR models and trajectories: the ribbon follows each frame.
+
+## Selecting in an entry
+
+A residue, a ligand or a chain of a PDB entry is selected by name instead of
+atom by atom, and what is selected is taken by itself. Atoms are the
+selection in 3D, here too: a residue selected is its atoms, and everything
+that is done to atoms selected - their numbers, their ribbon and their atoms
+shown or hidden - is done to them.
+
+- **Pointing.** An atom of an entry says beside it what it is, once pointed
+  at a moment: *HIS 87 (A) NE2* - its residue, its chain and its own name in
+  the file. A bond says its residue, or both. Where a calculation gave the
+  atom values, the card has those, as on any molecule. Of a molecule that is
+  no entry nothing is said.
+- **From the menu.** The menu of atoms selected in an entry has a row,
+  *Select*, whose choices open in place (utils/selectRow): what the atoms
+  are of (*HIS 87*, or *3 residues*), the *Whole ligand* where they are part
+  of one of several residues, what is *Near HIS 87*, and *Chain A* - or, of
+  water, *All water*. The menu stays open on the new selection, so that the
+  rows below it then act on that. The choices are those of the atoms the
+  menu was opened on, so another can be taken instead.
+  - *Near* is every residue, ligand and ion with an atom within 4.5 Å of
+    one of theirs in the frame shown, water and the residue itself left out:
+    the reach by which an entry opens with its side chains near what is
+    bound (`POCKET_REACH`).
+  - *A chain* is every residue the file gives its letter: the polymer, and
+    the ligands, ions and water numbered with it.
+  - *A residue's hydrogens* are its own wherever the file lists them, after
+    all its other atoms too (`ownResidues`, lib/chem/biopolymer): each is of
+    the residue of its name, number and chain with the atom nearest to it,
+    within 2.5 Å. One that fits none so - of another name, or far from every
+    atom of its residue - stays as the file lists it, a residue of hydrogens
+    alone.
+- **By name.** Typed in Quick Add's field, opened by Space pressed twice or
+  by a double-click (`partsNamed`, utils/entryTyped): a residue's number
+  (57), with its name (HIS 57, or H57), its chain (A 57) or both, in any
+  order, an insertion code after the number (100A); a residue's or a
+  ligand's name alone (HEM), every one of them or each; *chain B*; *water*;
+  *ligand*. What was found is named under the field, the likeliest first,
+  six at the most, and Enter selects it and brings it into view where it is
+  not seen whole; the entry is not turned.
+  - *Which entry.* The one with atoms selected, the one selected, or the one
+    under the pointer as Space is pressed: its parts then come before
+    anything else the text may be, those of the chain selected or pointed
+    at first. Otherwise the only entry on the page, its parts after the
+    rest, so that a structure's name still draws it. With an atom or a bond
+    of the drawing selected or under the pointer, the field is the
+    drawing's.
+  - *One letter* is an element's before it is a chain's: C draws methane,
+    and *chain C* is the chain.
+- **Copied, cut, deleted.** On atoms selected in an entry the menu's
+  icons, the keys and the Edit menu act on those alone (utils/partOf3d). A
+  copy is a molecule of its own, named by what it is of (*HEM 142 (A)*),
+  turned and drawn as it was in the entry; one without a chain's backbone
+  atoms is an ordinary molecule. Bond orders not known in the entry are not
+  known in it, and those of a residue taken from its chain with no other
+  beside it, or left so by a deletion, are its chain's: known only where
+  the chain's were given, whatever its ligands' are. Where a chain is cut,
+  what is left of it neither begins nor ends there: the card of its
+  hydrogens names the residue as beside a gap or an end not in the entry,
+  and puts nothing on the atom the next one was bonded to (`goingOn`).
+  After a deletion what is left stands where it stood, a
+  ligand's pocket still drawn with the ligand gone, and measurements of
+  atoms deleted go with them. All of it deleted, the molecule goes. Each is
+  one step to undo. A cut takes nothing from an entry that was changed
+  while the copy was made, and says so: other atoms may have those places.
+  - *A result is never edited* (*Editing in 3D*, above): from an entry with
+    several models, or a trajectory, what is deleted is deleted from a copy
+    of the frame shown, set beside it.
+  - *Only of an entry.* In any other molecule Delete takes the molecule
+    under the pointer, as before, and the menu of its atoms has no icons:
+    what it is made of is its drawing's business.
+- **In a superposition** (below) what is picked is picked in the one
+  structure pointed at, and moves none of them. Its atoms are shown or
+  hidden, its chain's ribbon is coloured, and its atoms are deleted, in that
+  structure alone. After a deletion all of them stand where they stood, and
+  what is said of the fit follows (*Changed after*, below). What is copied
+  is laid on nothing.
 
 ## Superposition
 
@@ -3988,9 +4073,10 @@ that draws a molecule in 3D as a formula). Pure logic in
     nothing in its place; a chain's end with neither a hydrogen nor a
     neighbour, and no residue within 2.5 Å that its link, too long to be
     found, would be to; an atom by itself that is no ion. An ion is not
-    counted, in whichever record a program writes it. A file may list its
-    hydrogens after all its other atoms: each is then the residue's whose
-    atom it is bonded to, or else the residue's that has its name and
+    counted, in whichever record a program writes it. Of hydrogens a file
+    lists after all its other atoms, one that is not found to be its
+    residue's (*Selecting in an entry*, above) is counted as the residue's
+    whose atom it is bonded to, or else the residue's that has its name and
     number - and where one is bonded to nothing, nothing else is said of
     that residue. An entry so refused that the card can do no more for can
     be said to be whole by the chemist (*Complete without hydrogens*,

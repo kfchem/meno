@@ -11,6 +11,7 @@ import type { Failure, FailureKind } from "../workflow/failures";
 import type { Converged } from "../workflow/converged";
 import type { LeftOut } from "../utils/readNotes";
 import type { ShowBox } from "../utils/viewShow";
+import type { EntryAim } from "../utils/entryTyped";
 import type { ChemMarks } from "../chem/marks";
 import type { AtomNumberKind, AtomNumbersShown, NumberText } from "../utils/atomNumbers";
 import type { StructureMap } from "../chem/structureMaps";
@@ -1801,6 +1802,8 @@ export type EditorState = {
    * another molecule, or a fifth, starts the selection afresh.
    */
   chooseAtom3d: (id: number, atom: number) => void;
+  /** Some atoms of a molecule in 3D selected, however many, in the place of what was: a residue's, a chain's (utils/selectRow). None it has: the selection as it is. */
+  chooseAtoms3d: (id: number, atoms: Iterable<number>) => void;
   /** A bond of a molecule in 3D selected, or let go if it was; likewise (a fourth). */
   chooseBond3d: (id: number, bond: number) => void;
   /**
@@ -1829,12 +1832,17 @@ export type EditorState = {
   /** Moves molecules in 3D on the page together; moves sharing `gesture` are one undo step. */
   moveMolecules3d: (moves: { id: number; at: { x: number; y: number; z?: number } }[], gesture?: string) => void;
   removeMolecule3d: (id: number) => void;
+  /**
+   * Some of a molecule in 3D's atoms and bonds deleted, one undo step, the rest standing where it is seen (utils/partOf3d
+   * `withoutParts`); the molecule itself, where no atom is left. A result is never edited: a copy of it without them, beside it.
+   */
+  removeParts3d: (id: number, gone: { atoms: readonly number[]; bonds?: readonly number[] }) => void;
   /** Molecules in 3D drawn in the primary look or the secondary, in one step. */
   setLook3d: (ids: number[], look: Look3D) => void;
   /** Molecules in 3D shown `k` times as large as they are, each about its own place (docs/WORKSPACE.md, *Magnified display*): one step - a drag's run of them in one `gesture`. */
   setMagnified3d: (ids: number[], k: number, gesture?: string) => void;
-  /** What is seen of PDB entries' chains chosen, in the look each is drawn in (lib/chem/biopolymer `chainsChanged`): one step. */
-  setChainsDrawn: (ids: number[], change: ChainsChange) => void;
+  /** What is seen of PDB entries' chains chosen, in the look each is drawn in (lib/chem/biopolymer `chainsChanged`): one step - a colour's run of them in one `gesture`. */
+  setChainsDrawn: (ids: number[], change: ChainsChange, gesture?: string) => void;
   /**
    * Structures in 2D - each holding one of `atoms` - and molecules in 3D shown
    * `k` times as large as they are, each about its own centre, in one step - a
@@ -2242,6 +2250,8 @@ export type EditorState = {
     typed?: true;
     /** Opened by Space pressed twice: what a group or a ring typed in its field is put on - the atom or bond selected or under the pointer, or the pointer's point (utils/fieldAim `fieldAimOf`); none, where Quick Add puts what it draws. */
     aim?: FieldAim;
+    /** And the PDB entry whose residues and chains a name typed in it is read of first: the one selected, or under the pointer (utils/entryTyped `entryAimed`). */
+    entry?: EntryAim;
   } | null;
   setQuickAdd: (q: EditorState["quickAdd"]) => void;
   /**
