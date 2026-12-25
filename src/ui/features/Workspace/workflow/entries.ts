@@ -194,9 +194,9 @@ export function setMembers(
  * Where each structure a step numbered lies on the page, with what the step
  * said of it (Enumerate's: its record, `numberedRecord`): the middle of its atoms across, and
  * its lowest atom - where its number is shown under it - for each structure
- * member of the page's sets that has one.
+ * member of the page's sets that has one, with the first of its atoms.
  */
-export function numberedOn(page: Page, sets: readonly WorkflowSet[]): { key: string; x: number; y: number; record: DrawnRecord }[] {
+export function numberedOn(page: Page, sets: readonly WorkflowSet[]): { key: string; atom: number; x: number; y: number; record: DrawnRecord }[] {
   const at = new Map(page.model.atoms.map((a) => [a.id, a]));
   return sets.flatMap((set) =>
     (set.members ?? []).flatMap((m) => {
@@ -204,7 +204,7 @@ export function numberedOn(page: Page, sets: readonly WorkflowSet[]): { key: str
       const atoms = m.structure.flatMap((id) => (at.has(id) ? [at.get(id)!] : []));
       if (!atoms.length) return [];
       const xs = atoms.map((a) => a.x);
-      return [{ key: `${set.id}:${m.structure[0]}`, x: (Math.min(...xs) + Math.max(...xs)) / 2, y: Math.min(...atoms.map((a) => a.y)), record: m.record! }];
+      return [{ key: `${set.id}:${m.structure[0]}`, atom: atoms[0].id, x: (Math.min(...xs) + Math.max(...xs)) / 2, y: Math.min(...atoms.map((a) => a.y)), record: m.record! }];
     }),
   );
 }

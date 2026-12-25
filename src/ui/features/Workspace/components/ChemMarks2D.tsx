@@ -1,5 +1,5 @@
-import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useThree } from "@react-three/fiber";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import {
   labelBox,
@@ -23,7 +23,7 @@ import { useEditor } from "../store";
 import type { Model } from "../store/types";
 import { pointedSaid } from "../configuration/pointedSaid";
 import { markGlideStep, type MarkGlides } from "../utils/markGlide";
-import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
+import { useDrawnClock, useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { usePresence } from "../../../theme/presence";
 import { MarkHold } from "./MarkHold2D";
 import MarkBoxes2D from "./MarkBoxes2D";
@@ -284,16 +284,16 @@ export default function ChemMarks2D({
   const held = useEditor((s) => s.panHold.active);
   const glides = useRef<MarkGlides>(new Map());
   const [glideFrame, setGlideFrame] = useState(0);
+  // (counted by the clock the drawing goes by: a step in each frame, the same one - drawnLayoutContext `DrawnClock`)
+  const [gliding, setGliding] = useState(false);
+  const glideStep = useCallback(() => setGlideFrame((n) => n + 1), []);
+  const clock = useDrawnClock(gliding, glideStep);
   const glided = useMemo(
-    () => markGlideStep(glides.current, stereo, performance.now(), (key) => held && fixed.has(key)),
+    () => markGlideStep(glides.current, stereo, clock.now(), (key) => held && fixed.has(key)),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- glideFrame: a frame of a glide under way, drawn again
-    [stereo, held, fixed, glideFrame],
+    [stereo, held, fixed, glideFrame, clock],
   );
-  const gliding = useRef(false);
-  gliding.current = glided.moving;
-  useEffect(() => {
-    if (glided.moving) invalidate();
-  }, [glided, invalidate]);
+  if (gliding !== glided.moving) setGliding(glided.moving);
   const stereoShown = usePresence(marks ? marksDrawn(glided.marks, growing, ends) : [], (m) => `${m.key}:${m.text}`);
 
   // R, S, E and Z as texts on the page, each its middle where it is placed,
@@ -314,9 +314,6 @@ export default function ChemMarks2D({
     return now;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- stereoKeys: as stereoShown
   }, [stereoShown, stereoLeaving]);
-  useFrame(() => {
-    if (gliding.current) setGlideFrame((n) => n + 1);
-  });
   const boxesLeaving = useMemo(() => new Set(valenceShown.filter((s) => s.leaving).map((s) => s.key)), [valenceShown]);
   const boxesNow = useMemo(() => valenceShown.map(({ item }) => item), [valenceShown]);
   const pointed = valenceShown.find(({ item: m, leaving }) => !leaving && (m.bond ? hoveredBond === m.id : hoveredAtom === m.id))?.item;

@@ -3828,6 +3828,12 @@ page could not be read after one run.
     there by the drawing. So wires run together as little as there is room
     for: where a way has no room for lanes, or the runs are into their
     wires' ends, they still do.
+  - **It goes round a set where that is going** (look `goneRound`): a set
+    on its way to its place - a result's frame opening - passes over what
+    lies between, and a wire that went round it at each place on the way
+    swung out below it, then over the top of the set it comes from, and
+    back. It goes at once the way it goes in the end, its own ends always
+    at the frames as they are drawn.
   - **It keeps its way** while that is still clear: the side it passed
     what it goes round, unless the other side has become a fifth shorter.
     A card dragged past a set makes its wire change way twice at most.
