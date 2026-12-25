@@ -9,7 +9,8 @@
  *   than their single-bond covalent radii (Pyykkö's) together, times the
  *   reach - 1.2 (`BOND_REACH`, the maintainer's of 2026-10-22, measured)
  *   unless the chemist sets another - and at least the floor over them,
- *   0.15 Å (`REACH_FLOOR`, the maintainer's of 2026-10-13) unless set.
+ *   0.15 Å (`REACH_FLOOR`, the maintainer's of 2026-10-13) unless set;
+ *   a metal's to those that can bind it (src/lib/chem/metalBonds.ts).
  *   Which atoms are bonded is compared, not bond orders.
  * - **Configuration in the fixed numbering.** As the two share one
  *   numbering, a centre has the reference's configuration where its
@@ -43,6 +44,7 @@ import type { Entry } from "../entry";
 import { BOND_REACH, bondRadii, bondedPairs, bondingDistance, REACH_FLOOR } from "../../utils/structureParsers";
 import { aromaticForm, symmetryOrbits } from "../chem/identity";
 import { AROMATIC_BOND } from "../chem/kekulize";
+import { metal } from "../chem/perception/elements";
 import { candidates } from "../chem/perception/stereo/candidates";
 import { senseAt, torsionSide } from "../chem/perception/stereo/from3d";
 
@@ -203,7 +205,7 @@ export function comparedBonding(e: Entry, reference: Entry, o: CompareOptions = 
   const radii = bondRadii(els);
   const reach = o.reach ?? BOND_REACH;
   const floor = o.floor ?? REACH_FLOOR;
-  const pairs = bondedPairs(xyz, radii, reach, floor);
+  const pairs = bondedPairs(xyz, els, radii, reach, floor);
   const here = new Set<string>();
   for (let k = 0; k < pairs.length; k += 2) here.add(key(pairs[k], pairs[k + 1]));
   const there = new Set(reference.structure.bonds.map((b) => key(b.a1, b.a2)));
@@ -212,7 +214,11 @@ export function comparedBonding(e: Entry, reference: Entry, o: CompareOptions = 
   const said = (p: number, q: number) => `${els[p]}${p + 1}-${els[q]}${q + 1}`;
   for (const b of reference.structure.bonds) {
     if (passed(b.a1, b.a2) || here.has(key(b.a1, b.a2))) continue;
-    differences.push(`${said(b.a1, b.a2)} is bonded in the reference, not here: ${d(b.a1, b.a2).toFixed(2)} Å apart, past ${bondingDistance(radii[b.a1], radii[b.a2], reach, floor).toFixed(2)} Å (${reachSaid(radii[b.a1] + radii[b.a2], reach, floor)}).`);
+    // (near enough, but the one has nothing to bind the other, a metal, with where it stands: lib/chem/metalBonds)
+    const near = metal.has(els[b.a1]) !== metal.has(els[b.a2]) && d(b.a1, b.a2) < bondingDistance(radii[b.a1], radii[b.a2], reach, floor);
+    const held = metal.has(els[b.a1]) ? b.a2 : b.a1;
+    if (near) differences.push(`${said(b.a1, b.a2)} is bonded in the reference, not here: ${d(b.a1, b.a2).toFixed(2)} Å apart, but as ${els[held]}${held + 1} stands here it binds no metal.`);
+    else differences.push(`${said(b.a1, b.a2)} is bonded in the reference, not here: ${d(b.a1, b.a2).toFixed(2)} Å apart, past ${bondingDistance(radii[b.a1], radii[b.a2], reach, floor).toFixed(2)} Å (${reachSaid(radii[b.a1] + radii[b.a2], reach, floor)}).`);
   }
   for (let k = 0; k < pairs.length; k += 2) {
     const [p, q] = [pairs[k], pairs[k + 1]];

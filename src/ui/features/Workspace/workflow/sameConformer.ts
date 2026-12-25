@@ -19,7 +19,7 @@
  * them: the ways of all its atoms are tried instead.
  */
 import { canonicalSearched, symmetryClasses } from "../../../../lib/layout/canonical";
-import { BOND_REACH, bondedPairs, bondingDistance, bondRadii, REACH_FLOOR } from "../../../../utils/structureParsers";
+import { BOND_REACH, bondingDistance, bondRadii, pairsInReach, REACH_FLOOR } from "../../../../utils/structureParsers";
 import { huckelBonds } from "../../../../lib/chem/huckel";
 import { bestTurn, rmsd } from "../../../../lib/chem/rigidFit";
 
@@ -240,7 +240,9 @@ type Way = { text: string; ranks: number[]; bonds: Bond[] };
  * conformer (`Sameness`) - by where their atoms stand, not by the numbers
  * or bonds they came with: a saddle point found from both directions is
  * numbered and bonded by each side's own map. Each is bonded by distance
- * (`bondedPairs`' reach, all single) and numbered in its own order
+ * alone (`pairsInReach`, all single, a metal's to every atom so near:
+ * what is asked is whether the two stand alike, not what the metal binds)
+ * and numbered in its own order
  * (`canonicalSearched`); a pair near the reach (`openBand`) - a bond half
  * made, as at a saddle point - is taken both as made and as not, a
  * numbering for each way (at most `OPEN_MOST` such pairs). Two geometries
@@ -277,7 +279,7 @@ export class AlikeWhereTheyStand {
     const [r0, r1] = [...radii].sort((x, y) => x - y);
     const least = r0 + r1;
     // (every pair within the reach and the band beyond it: at least as far as each pair's own reach, the band added)
-    const pairs = n > 1 ? bondedPairs(xyz, radii, BOND_REACH + band / least, REACH_FLOOR + band) : [];
+    const pairs = n > 1 ? pairsInReach(xyz, radii, BOND_REACH + band / least, REACH_FLOOR + band) : [];
     const made: Bond[] = [];
     const open: Bond[] = [];
     for (let k = 0; k < pairs.length; k += 2) {

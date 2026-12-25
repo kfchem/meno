@@ -268,6 +268,14 @@ describe("what a plugin reads back of a job", () => {
     expect(sameCompound(WATER, out.frames[1])).toBe(true);
   });
 
+  it("is the same compound where a calcium moves among its ligands' atoms, still held by the same two O of a carboxylate", () => {
+    const at = (x: number) => [x, 0, 0, 2.226, 1.093, 0, 2.226, -1.093, 0, 2.832, 0, 0, 4.352, 0, 0];
+    const held = { ...WATER, atoms: ["Ca", "O", "O", "C", "C"].map((el) => ({ el, x: 0, y: 0, z: 0 })), xyz: at(-0.1) };
+    // (the carboxylate's carbon, 2.93 A off and then 2.98, is bonded to it in neither)
+    expect(sameCompound(held, at(-0.15))).toBe(true);
+    expect(sameCompound(held, at(-0.6))).toBe(false);
+  });
+
   it("keeps conformers optimised linked to the structure drawn, through to their populations - what it was made from riding with them as properties", () => {
     // (a generated structure's provenance: a model's NLL, a descriptor, what it was made from)
     const properties = {

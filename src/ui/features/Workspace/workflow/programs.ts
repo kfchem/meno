@@ -26,7 +26,7 @@ import { convergedAt, convergedOf, heldSaid } from "./converged";
 import { inputOf, type Flow } from "./flow";
 import { levelKey, levelSaid, matchesOf, mostOf, pairEntries, PATH_PAIR, sideUnlike, type PairAs } from "./pairs";
 import type { OptionValues } from "../../../../lib/options";
-import { bondedPairs, bondRadii } from "../../../../utils/structureParsers";
+import { bondedPairs } from "../../../../utils/structureParsers";
 import type { Worked } from "./run";
 import { failureKindOf, WORDS_MOST, type Failure, type FailureKind } from "./failures";
 import { inputsOf, kindInfo, type Holds3D, type StepKind } from "./kinds";
@@ -408,8 +408,8 @@ export const UNLINKED_WHY = "its bonds or charge changed in the calculation: no 
  * formed, or another charge, is another compound.
  */
 export function sameCompound(entry: Pick<SetEntry, "atoms" | "xyz" | "charge" | "multiplicity" | "skeleton">, xyz: readonly number[], charge?: number | null): boolean {
-  const radii = bondRadii(entry.atoms.map((a) => a.el));
-  if (bondedPairs(entry.xyz, radii).join() !== bondedPairs(xyz, radii).join()) return false;
+  const els = entry.atoms.map((a) => a.el);
+  if (bondedPairs(entry.xyz, els).join() !== bondedPairs(xyz, els).join()) return false;
   if (charge == null) return true;
   const atoms = entry.atoms.map((a, i) => ({ ...a, x: entry.xyz[3 * i], y: entry.xyz[3 * i + 1], z: entry.xyz[3 * i + 2] }));
   return speciesOf({ atoms, bonds: [], ...(entry.skeleton ? { skeleton: true } : {}) }, entry)?.charge === charge;
