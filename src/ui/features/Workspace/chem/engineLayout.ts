@@ -1411,10 +1411,14 @@ export function oppositesKept(
   hydrogenBonds?: ReadonlySet<string>,
 ): Layout2D {
   const near = input.atoms.map(() => [] as number[]);
-  for (const { a, b } of input.bonds) {
-    near[a].push(b);
-    near[b].push(a);
-  }
+  const join = (p: number, q: number) => {
+    near[p].push(q);
+    near[q].push(p);
+  };
+  for (const { a, b } of input.bonds) join(a, b);
+  // (a ring bound face-on is held to its metal by the star at its centre: what is on the ring is one ligand with what is on the metal's
+  //  other ring - dppf's two P - and turned about another metal as one, the ferrocene with it)
+  input.atoms.forEach((s, i) => s.pi?.forEach((a) => join(i, a)));
   const x = [...laid.x];
   const y = [...laid.y];
   let hydrogens = laid.hydrogens;

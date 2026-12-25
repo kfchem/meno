@@ -3121,6 +3121,14 @@ round, as elements either).
 - **A chelate that closes at a metal** - dppf's two P on Pd, through the
   ferrocene - has the metal at the apex over its two donors, its bonds
   alike and as long as a square angle there needs.
+  Its two donors are one ligand's, joined through the rings bound face-on
+  and their metal: where Clean-up has donors change places round a metal, to
+  keep across each other those the drawing has across, they go round it
+  together, the ferrocene with them (`oppositesKept`). A ring so bound has
+  the same hydrogens to the engine whether each of its atoms has a bond to
+  the metal, as a SMILES writes it, or one bond goes to its centre, as
+  Clean-up leaves it (`layoutJob`), so that what is pasted and what
+  Clean-up makes of it are one drawing.
 - **A metal that two chelates or more close at** - a salen's Mn, three
   rings through it; a bisphosphine's and a cyclometallated benzoate's on
   Krische's catalyst's Ir - is drawn as a metal is, not as an atom shared
