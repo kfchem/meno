@@ -51,14 +51,15 @@ function changedKeys(before: Readonly<Record<string, unknown>> | undefined, afte
 }
 
 /** What of a page is judged below, kind by kind; and what is not the drawing's at all - the conversations, what is not saved, the counters of ids. */
-const JUDGED = new Set(["model", "arrows", "pluses", "relations", "captions", "sets", "steps", "wires", "molecules3d", "pictures", "texts", "pdfs", "aromaticRings", "ringFills"]);
-const NOT_THE_PAGE = new Set(["conversations", "expanded", "pageId"]);
+const JUDGED = new Set(["model", "arrows", "pluses", "relations", "captions", "sets", "steps", "wires", "molecules3d", "pictures", "texts", "pdfs", "aromaticRings", "ringFills", "slides"]);
+const NOT_THE_PAGE = new Set(["conversations", "expanded", "pageId", "slidesCut"]);
 
 /**
  * Whether going from `before` to `after` changes anything outside the reach of `scope` (as `before` holds it): an atom or bond not of
  * a structure in scope; a reaction arrow, "+", words, molecule in 3D, picture, text, PDF, set or step not in scope; an arrow between
  * atoms or an electron arrow not seen whole - or whose end it moves; a wire not between a set and a step in scope; a ring's fill or
- * circle on a ring not in scope; and anything a conversation never reaches - a slide, a shape, handwriting, a catalytic cycle, a map
+ * circle on a ring not in scope; and anything a conversation never reaches - a slide, but for the steps that go with a thing in scope
+ * taken away (presenting/slideSteps `slideStepsSettled`), a shape, handwriting, a catalytic cycle, a map
  * between structures, the page's own style. What `after` holds that `before` did not is not judged. Never, for the whole page.
  */
 export function reachedPast(before: WorkspaceDocument, after: WorkspaceDocument, scope: Scope): boolean {
@@ -85,6 +86,9 @@ export function reachedPast(before: WorkspaceDocument, after: WorkspaceDocument,
   const ringIn = (key: string) => key.split("-").every((id) => atomIn(Number(id)));
   if (changedKeys(before.aromaticRings, after.aromaticRings).some((k) => !ringIn(k))) return true;
   if (changedKeys(before.ringFills, after.ringFills).some((k) => !ringIn(k))) return true;
+  // (a slide: its steps go with what they are on, which is judged above, and with nothing else)
+  const bare = (doc: WorkspaceDocument) => doc.slides?.map(({ steps: _steps, change: _change, ...slide }) => slide);
+  if (before.slides !== after.slides && !same(bare(before), bare(after))) return true;
   // (and all else the page holds: what no conversation reaches)
   const rest = new Set([...Object.keys(before), ...Object.keys(after)]);
   for (const k of rest) {

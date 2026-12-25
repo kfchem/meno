@@ -9,8 +9,9 @@ import type { ChoiceOption, ChoiceSet } from "./MenuChoice";
 import { LABEL_SIDE_NAMES } from "./utils/labelSide";
 import { MAGNIFICATIONS, magnificationText } from "./utils/magnified";
 import { faceFor, spacingFor } from "./utils/wordsFont";
-import type { Paper } from "./store/types";
+import type { Paper, StepMotion } from "./store/types";
 import { PAPER_CHOICES, paperName, samePaper } from "./presenting/printFrames";
+import { MOTIONS_OFFERED, MOTION_SAID } from "./presenting/slideSteps";
 import type { LineUpWay } from "./utils/lineUp";
 
 // Each set of choices of which one is on, in a right-click menu, as one row (MenuChoice): what the thing has now, and each
@@ -263,6 +264,11 @@ export function slideShapeChoice(slide: { standard: boolean; onShape: () => void
     { name: "4:3", on: slide.standard, pick: slide.onShape },
   ];
   return { name: "Shape", now: slide.standard ? "4:3" : "16:9", options };
+}
+
+/** A step of its slide made for what is selected (docs/PRESENTING.md, *Steps*): what it does, one of those a talk can do. None is on: each pressed makes one more. */
+export function stepChoice(onStep: (motion: StepMotion) => void): ChoiceSet {
+  return { name: "Add a step", now: "", options: MOTIONS_OFFERED.map((m) => ({ name: MOTION_SAID[m], on: false, pick: () => onStep(m) })) };
 }
 
 /**

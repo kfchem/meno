@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import MenuChoice, { ChoicesOpen, type ChoiceSet } from "./MenuChoice";
-import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, orbitalChoices, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice, toldApartChoice, wordsFontChoices } from "./menuChoices";
+import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, lineUpChoice, magnifyChoice, numberKindChoice, orbitalChoices, paperChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice, stepChoice, toldApartChoice, wordsFontChoices } from "./menuChoices";
 import { MagnificationChoices } from "./components/MagnifiedMark";
 import { SystemTypefaces, TypefaceRow } from "../TextEditor/TextMenuHost";
 import { typefaceChoice } from "../TextEditor/textMenu";
@@ -19,6 +19,16 @@ const calls = (spies: Record<string, ReturnType<typeof vi.fn>>) => Object.fromEn
 
 /** The set's choice named `name` picked. */
 const pick = (set: ChoiceSet, name: string) => set.options.find((o) => o.name === name)!.pick();
+
+describe("a step added for what is selected", () => {
+  it("is one of what a talk can do, none of them on, each pressed making one of that", () => {
+    const made = vi.fn();
+    const set = stepChoice(made);
+    expect([set.name, read(set)]).toEqual(["Add a step", { now: "", on: [], names: ["Fade in", "Fade out"] }]);
+    pick(set, "Fade out");
+    expect(calls({ made })).toEqual({ made: [["out"]] });
+  });
+});
 
 describe("a reaction arrow's choices", () => {
   const spies = () => ({ setKind: vi.fn(), setHeads: vi.fn(), setFull: vi.fn(), setLonger: vi.fn(), setWeight: vi.fn() });

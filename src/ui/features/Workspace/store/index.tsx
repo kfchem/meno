@@ -49,6 +49,8 @@ import { COLUMN_WIDTH, columnOf, shownPdf, shownText } from "../utils/texts";
 import { readAsTable } from "../workflow/entries";
 import { isFilling } from "../utils/compoundFills";
 import { talkOf } from "../presenting/printFrames";
+import { stepsLost, stepsLostSaid } from "../presenting/slideSteps";
+import { useNotices } from "../../../notices";
 
 // Re-export types for backward compatibility
 export * from "./types";
@@ -277,7 +279,9 @@ export function connectStoreToDocument(
 ): () => void {
   let was = doc.getState();
   const follow = selectionFollowed();
-  const sync = () =>
+  const sync = () => {
+    // (steps of slides an edit left without what they showed, as nothing stands for it: said once, as nothing on the page shows it - presenting/slideSteps `putInPlace`)
+    const lost = doc.lastChange() === "edit" ? stepsLost(doc.getState(), was) : 0;
     store.setState((prev) => {
       const now = doc.getState();
       // (a search going on whose molecule is gone - an undo took it away, it was made again - let go: its search ends)
@@ -301,6 +305,7 @@ export function connectStoreToDocument(
       const talkSlides = talkOf(mirrored.slides).length;
       const held = {
         leaving,
+        ...(change === "reset" ? { pageKey: crypto.randomUUID() } : {}),
         ...(appeared !== prev.appeared ? { appeared } : {}),
         ...heldOf(prev, mirrored.molecules3d),
         // (a structure selected whole is so still, with what an edit, an undo or a redo - the person's or a conversation's - draws on it; not where a file is opened)
@@ -370,9 +375,13 @@ export function connectStoreToDocument(
         texts.open || pdf.open || prev.setTableShown == null ? null : setsRead.includes(prev.setTableShown) ? prev.setTableShown : (setsRead[setsRead.length - 1] ?? null);
       // (a conversation read there, while it is on the page: the column stays open on it - a text or a PDF come gives way to it no more than a table)
       const talk = held.conversationShown ?? null;
-      const textsOpen = (texts.shown != null || pdf.shown != null || setTableShown != null || talk != null) && (texts.open ?? pdf.open ?? prev.textsOpen);
-      return { ...prev, ...mirrored, ...held, textShown: texts.shown, pdfShown: pdf.shown, setsRead, setTableShown, textsOpen };
+      // (and the list of the slides' steps, until a text or a PDF comes: a slide taken away leaves it open)
+      const stepListShown = prev.stepListShown && !texts.open && !pdf.open;
+      const textsOpen = (texts.shown != null || pdf.shown != null || setTableShown != null || talk != null || stepListShown) && (texts.open ?? pdf.open ?? prev.textsOpen);
+      return { ...prev, ...mirrored, ...held, textShown: texts.shown, pdfShown: pdf.shown, setsRead, setTableShown, stepListShown, textsOpen };
     });
+    if (lost) useNotices.getState().show({ id: "slide-steps-lost", ...stepsLostSaid(lost) });
+  };
   sync();
   return doc.subscribe(sync);
 }
@@ -488,6 +497,8 @@ export function createEditorStore(
     selConversations: new Set<number>(),
     hoveredConversation: null,
     conversationShown: null,
+    stepListShown: false,
+    slideSeen: null,
     talking: {},
     asked: null,
     selArrows: new Set<number>(),
@@ -502,6 +513,7 @@ export function createEditorStore(
     talkInk: [],
     arrowDraft: null,
     presenting: null,
+    pageKey: crypto.randomUUID(),
     guides: null,
     setGuides: (guides: EditorState["guides"]) => set({ guides }),
     hoveredMark: null,

@@ -11,11 +11,27 @@ A slide is a frame on the page: what lies under it is what the audience sees. Ch
 - Press and hold its edge, then drag, to move it. Click its edge to choose it, then drag a corner to make it larger or smaller.
 - Its right-click menu, on its edge or its number, also has *Shape*, which says 16:9 or 4:3 and opens to both, *Select what is on it*, *Show the page around it* and *Delete slide*.
 
+## Steps on a slide {#slide-steps}
+
+What is on a slide can come one thing after another. A step says what comes or goes, at which click, and how long it takes. A slide with no steps is shown whole.
+
+- Choose one thing on a slide, or several, right-click, and choose *Add a step*, which opens to *Fade in* and *Fade out*. The new step goes last on its slide.
+- *Steps*, on a slide's right-click menu, lists the steps of the whole talk at the right, slide by slide, in the order they happen. A number is the click that brings the step; a line marks a step that starts with the one before it, and a clock one that starts after it, or by itself after the slide comes.
+- The arrow at the end of a step opens *Starts* - *On click*, *With the one before* or *After the one before* - *Motion*, *Length*, in seconds, and *Delete step*. The first step of a slide starts *On click* or *After the slide comes*, by itself.
+- Drag a step to another place on its slide, or a slide's name to another place in the talk. Escape lets go of it.
+- Click a step to choose what it is on. What is chosen on the page lights its steps in the list.
+- *Add a step for what is selected*, at the foot of the list, does what *Add a step* on the right-click menu does.
+- While the list is open, each thing with a step has the number of its click beside it on the page: on a disc where it comes, in a ring where it goes. The numbers show neither in the talk nor in any picture of the page.
+- Delete a thing and it leaves its steps; undo brings both back. A thing made again - a 3D structure, or a workflow step's results - keeps its steps. If nothing takes its place, such as when a workflow step gives fewer results than before, or results that cannot be told apart, a mark at the top right says how many steps lost something.
+- Molecules in one stack count as one thing in a step: the step brings whichever of them the stack shows.
+- A slide copied together with what is on it keeps its steps in the copy. A slide cut by itself has its steps again when you paste it on the same page. Where what a step showed is not on the page you paste on, the slide comes without that step, and the same mark says so.
+
 ## Presenting {#presenting}
 
 Once the page has a slide, right-click empty space and choose *Present* (⇧⌘↩ on a Mac, F5 on Windows) to begin at the first slide, or choose *Present from here* on a slide's menu. The window fills the screen, with black round the slide - or the page itself, where *Show the page around it* is on.
 
-- The next slide: a click, →, ↓, Space, Page Down, N or Enter. The one before: ←, ↑, Page Up, Backspace or P. Home and End go to the first and the last; a number and Enter, to that slide.
+- To go on: a click, →, ↓, Space, Page Down, N or Enter. That brings the slide's next step and, after its last, the next slide; while a step is under way, it finishes that step at once. To go back, a step or a slide: ←, ↑, Page Up, Backspace or P. Home and End go to the first slide and the last; a number and Enter, to that slide. A slide you go to this way is shown as it begins, before its steps.
+- To begin the talk at one slide, press the play button beside its name in the list of steps.
 - B blacks the screen out and W whites it; the same key brings the slide back.
 - Drag, turn the wheel or pinch to move round the page and zoom; the next key goes back to the slides.
 - Drag a molecule in 3D to turn it; double-click it for its other style. A right-press on it turns it round once.

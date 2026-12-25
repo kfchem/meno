@@ -39,10 +39,11 @@ import type { ImportedScheme, WorkspaceDocument } from "../../document";
 import type { GroupStructure } from "../../../../../lib/chem/ligands";
 import type { ArrowLook } from "../../../../../lib/chem/reactionArrow";
 import { ARROW_LENGTH_BONDS } from "../../../../../lib/chem/reactionScheme";
-import { EditorState, Atom, Bond, Arrow, Model, Drawn, type Molecule3D, type ArrowAtomMap, type ArrowFormPatch, type MarkAt } from "../types";
+import { EditorState, Atom, Bond, Arrow, Model, Drawn, type ArrowAtomMap, type ArrowFormPatch, type CopyTaken, type Molecule3D, type MarkAt, type Slide, type Thing, type ThingAt } from "../types";
 import { atomsTaken, bondsAmong, drawingHeld, marksAtOf, turnedOver, turnedOverArrows } from "../../utils/selection";
 import { turnedOverRest, turnOverMiddle } from "../../utils/turnOver";
 import { oneAtomOrBond } from "../../utils/menuScope";
+import { placesIn } from "../../utils/partTaken";
 import { fragmentOf, selectionAdded } from "../../chem/cleanUp";
 import { keepingCentres } from "../../configuration/turnedOver";
 import { endsRenamed } from "../../utils/cycles";
@@ -60,6 +61,7 @@ import { nextIdAfter } from "../../workflow/saved";
 import { membersFound, removeWire } from "../../workflow/model";
 import { markOfKey } from "../../utils/markPlaces";
 import { heldSettled } from "../../workflow/held";
+import { picturesOfEntries } from "../../workflow/renderStep";
 import { framesFitted } from "../../workflow/fitFrames";
 import { namesFound, namesRenumbered } from "../../workflow/atomsNamed";
 import { appendParts, carriedRenumbered, NO_PARTS, removeParts, runsRelinked } from "../../workflow/parts";
@@ -73,6 +75,7 @@ import { workspace3dOf } from "../../../../../lib/chem/workspaceStyle3d";
 import { firstTurn } from "../../utils/firstTurn";
 import { noteTurns } from "../turnJournal";
 import { fischerCentres, fischerWedges } from "../../utils/fischer";
+import { byItsAtoms, hasSteps, leftNamed, placedAgain, putInPlace, slideCut, slideReplaced, slideStepsSettled, standsOn, stepsNotPastedSaid, stepsWithout, thingBack, thingLists, thingOpened } from "../../presenting/slideSteps";
 import { freeOrbitals } from "../../../../../lib/chem/relation";
 
 type SetState = StoreApi<EditorState>["setState"];
@@ -174,6 +177,14 @@ const chairPuts = new WeakMap<Model, ChairPut>();
 /** A Haworth ring the Quick Add icon put down, by the model it left: its atoms' ids, its middle and its size - the same way as `chairPuts`. */
 type HaworthPut = { ids: number[]; at: { x: number; y: number }; size: 5 | 6 };
 const haworthPuts = new WeakMap<Model, HaworthPut>();
+
+/**
+ * The slides last cut from a page that had steps: which taking of them it was (`Drawn.apart`, `WorkspaceDocument.slidesCut`), so that
+ * only what was copied by it is them; each as it was, and its id once pasted, so that a paste after that is a copy of it; how the copy names what
+ * was cut with them (`on`); and what a structure left there is named by, its naming atom gone (`left`).
+ */
+type SlidesCut = { taken: string; on: (t: Thing) => ThingAt | null; left: ReturnType<typeof leftNamed>; slides: Map<number, { slide: Slide; now: number }> };
+const slidesCut = new WeakMap<DocumentStore<WorkspaceDocument>, SlidesCut>();
 
 /** How near the chair just put down Quick Add is opened for its icon to turn that chair, in bonds from its ring's middle: on it, not beside it. */
 const CHAIR_TURN_REACH = 2;
@@ -824,14 +835,14 @@ export const createModelSlice = (
    * writing by hand with it, numbered from the first.
    */
   openModel: (next: Model & Pick<Drawn, "inks" | "slides" | "molecules3d" | "structureMaps">, scheme?: ImportedScheme) => {
-    const drawn = ops.withImportedScheme(ops.replaceModel(doc.getState(), next), scheme);
+    const replaced = ops.replaceModel(doc.getState(), next);
+    const drawn = ops.withImportedScheme(replaced, scheme);
     // (and its atom maps between structures, on the drawing's own atoms as they were)
     const opened = next.structureMaps?.length ? ops.addStructureMaps(drawn, next.structureMaps.map((m) => m.map)).doc : drawn;
-    const withSlides = (next.slides ?? []).reduce((d, { id: _, ...s }) => ops.addSlide(d, s), opened);
-    doc.reset(
-      (next.inks ?? []).reduce((d, { id: _, ...k }) => ops.addInk(d, k), withSlides),
-      "open structure",
-    );
+    const withInks = (next.inks ?? []).reduce((d, { id: _, ...k }) => ops.addInk(d, k), opened);
+    // (its slides' steps on what it opens with them, not what stays of the page's: its pictures, PDFs and texts are not opened, nor so any step of theirs)
+    const brought = thingLists(withInks, { ...replaced, relations: [] });
+    doc.reset(ops.addSlides(withInks, next.slides ?? [], thingOpened((id) => id, brought)), "open structure");
     get().forgetInteraction();
     // (each molecule in 3D showing the frame its file says - numbered from
     // the first, in order, as replaceModel left them to be - and each stack
@@ -893,8 +904,8 @@ export const createModelSlice = (
           nextPdfId: ws.pdfs.length + 1,
           pictures: (drawn.pictures ?? []).map((p, i) => ({ ...p, id: i + 1 })),
           nextPictureId: (drawn.pictures ?? []).length + 1,
-          slides: (drawn.slides ?? []).map((s, i) => ({ ...s, id: i + 1 })),
-          nextSlideId: (drawn.slides ?? []).length + 1,
+          slides: [],
+          nextSlideId: 1,
           inks: (drawn.inks ?? []).map((k, i) => ({ ...k, id: i + 1 })),
           nextInkId: (drawn.inks ?? []).length + 1,
           // (its atom maps between structures, as it was saved: what they show is written again below, as every edit's settling writes it)
@@ -911,8 +922,14 @@ export const createModelSlice = (
       // (and what its atom maps show on its drawing and its molecules in 3D, as every edit's settling writes it: a file saved before an
       //  arrow's map numbered its molecules in 3D gets their numbers as it opens - no form of its own, the same code as after an edit)
       const mapped = ops.mapsSettledAsOpened(found);
+      // (its slides, their steps on what it opened with them: each thing by its place in its list - of the cycles, after any the page
+      //  had, which stay; of the texts, among those read and those that could not be)
+      const brought = { ...thingLists(mapped), cycle: (mapped.cycles ?? []).slice(d.cycles?.length ?? 0), text: ws.texts.map((t) => (t.text != null ? texts[read.indexOf(t)] : textsLost[unread.indexOf(t)])) };
+      const withSlides = ops.addSlides(mapped, drawn.slides ?? [], thingOpened((id) => id, brought));
       // (and each frame its members' room, as an edit leaves it: a file saved with frames sized by hand, or before molecules were drawn as they are now, is fitted as it opens)
-      return framesFitted(heldSettled(mapped, undefined, extentIn(mapped)), undefined, extentIn(mapped));
+      const settled = framesFitted(heldSettled(withSlides, undefined, extentIn(withSlides)), undefined, extentIn(withSlides));
+      // (a molecule its sets hold off the page is in no talk: its steps go, as an edit's settling has them)
+      return slideStepsSettled(picturesOfEntries(settled), withSlides);
     };
     if (start) doc.reset(opened(doc.getState()), "open workspace");
     else doc.edit("open workspace", opened);
@@ -942,7 +959,8 @@ export const createModelSlice = (
     const pdfShown = ws.pdfShown != null ? ws.pdfShown + 1 : null;
     // (what its file held that could not be read: said on every save - and, opened as the document, its file kept beside the first saved over it; opened into one, never its file to keep)
     const leftOnOpen = start ? (ws.leftOut ? { left: ws.leftOut, kept: false } : null) : ws.leftOut ? { left: leftTogether(get().leftOnOpen?.left, ws.leftOut), kept: true } : get().leftOnOpen;
-    set((prev: EditorState) => ({ ...prev, turns3d, frames3d, lists3d, stacksShown, heldShown, recordsShown, model: shownModel(prev.fullModel, recordsShown), textShown: shown ?? texts[0]?.id ?? textsLost[0]?.id ?? null, pdfShown, textsOpen: shown != null || pdfShown != null, leftOnOpen }));
+    // (another page, as one opened at the start is: store/index)
+    set((prev: EditorState) => ({ ...prev, pageKey: crypto.randomUUID(), turns3d, frames3d, lists3d, stacksShown, heldShown, recordsShown, model: shownModel(prev.fullModel, recordsShown), textShown: shown ?? texts[0]?.id ?? textsLost[0]?.id ?? null, pdfShown, textsOpen: shown != null || pdfShown != null, leftOnOpen }));
   },
 
   /** A file opened over what the canvas holds: one step, arrow and all. */
@@ -955,7 +973,8 @@ export const createModelSlice = (
     get().forgetInteraction();
     const recordsShown = recordsShownOf(next.atoms);
     const turns3d = shownTurns(scheme, 1, {});
-    set((prev: EditorState) => ({ ...prev, turns3d, recordsShown, model: shownModel(prev.fullModel, recordsShown) }));
+    // (another page: its atoms may have the ids of those it replaced)
+    set((prev: EditorState) => ({ ...prev, turns3d, recordsShown, model: shownModel(prev.fullModel, recordsShown), pageKey: crypto.randomUUID() }));
     // (an undo puts back how the molecules it replaced were turned - by hand or as they were first seen - and a redo
     //  how its own are: the turns go with the step, as a turn as one body's do)
     journalTurns(doc, before, turnsWere, turns3d);
@@ -976,6 +995,7 @@ export const createModelSlice = (
       // (sets read as tables: of the old document's sets)
       setsRead: [],
       setTableShown: null,
+      stepListShown: false,
       hoveredStep: null,
       hoveredWire: null,
       openStep: null,
@@ -1063,7 +1083,12 @@ export const createModelSlice = (
     const middle = was ? was.at : at;
     const drawing = haworthDrawing({ at: middle, size, firstId: 1, firstBondId: 1 });
     const before = new Set(get().model.atoms.map((a) => a.id));
-    if (was) doc.edit(size === 5 ? "make five-membered ring" : "make six-membered ring", (d) => ops.appendModel(ops.deleteParts(d, was.ids, []), drawing));
+    if (was)
+      doc.edit(size === 5 ? "make five-membered ring" : "make six-membered ring", (d) => {
+        // (a slide's steps on the ring: on the one put in its place, its atoms the last of the page)
+        const next = ops.appendModel(ops.deleteParts(d, was.ids, []), drawing);
+        return putInPlace(next, () => [{ was: byItsAtoms(was.ids), now: byItsAtoms(next.model.atoms.slice(-size).map((a) => a.id)) }]);
+      });
     else get().pasteModel(centredAt(drawing, at), "add Haworth ring");
     const added = get().model.atoms.filter((a) => !before.has(a.id));
     if (added.length !== size) return;
@@ -1118,6 +1143,29 @@ export const createModelSlice = (
     const startPicture = doc.getState().nextPictureId ?? 1;
     // (the pasted atoms' new numbers, as they are put down)
     let idOf: ReadonlyMap<number, number> = new Map();
+    const onPasted = placedAgain({
+      picture: (next.pictures ?? []).flatMap((p, i) => (pictures.includes(p) ? [i] : [])),
+      text: (next.sheets ?? []).flatMap((t, i) => (sheets.includes(t) ? [i] : [])),
+    });
+    // (a slide cut from this page and not on it now: its steps are on what is there still, too)
+    const apart = next.apart;
+    const last = slidesCut.get(doc);
+    const back = apart && last?.taken === apart.taken && doc.getState().slidesCut === apart.taken ? last : null;
+    // (there still, or again: the slide it was taken from, or the one it was pasted as)
+    const there = (s: { id: number }) => (back || apart?.page === get().pageKey) && get().slides.some((x) => hasSteps(x) && (x.id === s.id || x.id === back?.slides.get(s.id)?.now));
+    const cutHere = slides.map((s) => (there(s) ? null : (back?.slides.get(s.id) ?? null)));
+    const stands = standsOn(doc.getState());
+    const left = (t: Thing) => back!.left(t, stands);
+    // (its steps left without what they showed, on neither the page nor what is pasted: said - but of a copy of a slide that is there, which has them)
+    const without = slides.reduce((n, s, i) => {
+      if (there(s)) return n;
+      const was = cutHere[i];
+      const has = (t: Thing) => {
+        const at = back!.on(t);
+        return !!(at && onPasted(at)) || stands(left(t));
+      };
+      return n + (was ? stepsWithout(was.slide, has) : (apart?.slides.find((x) => x.slide === s.id)?.steps ?? 0));
+    }, 0);
     let pastedFlow: { sets: number[]; steps: number[] } = { sets: [], steps: [] };
     // (marked as coming into view before the drawing is put down, in the same render as it: one drawn whole first has its letters set at that size, a frame or
     //  more behind - and not a copy in hand, which is drawn where the pointer has it)
@@ -1155,9 +1203,14 @@ export const createModelSlice = (
       const model = between.length ? ops.addStructureMaps(put, between).doc : put;
       const withPictures = pictures.reduce((doc2, { id: _, ...p }) => ops.addPicture(doc2, p), model);
       const withPdfs = pdfs.reduce((doc2, { id: _, reading: _r, ...p }) => ops.addPdf(doc2, p), withPictures);
-      const withSlides = inks.reduce((doc2, { id: _, ...k }) => ops.addInk(doc2, k), slides.reduce((doc2, { id: _, ...s }) => ops.addSlide(doc2, s), withPdfs));
-      const { doc: drawn, ids: sheetsAdded } = ops.addSheets(withSlides, sheets.map(({ id: _, ...t }) => t));
+      const withInks = inks.reduce((doc2, { id: _, ...k }) => ops.addInk(doc2, k), withPdfs);
+      const { doc: withSheets, ids: sheetsAdded } = ops.addSheets(withInks, sheets.map(({ id: _, ...t }) => t));
       sheetIds = sheetsAdded;
+      // (the slides last, their steps on what was pasted with them - of its pictures and sheets, those that were)
+      const opened = thingBack(thingOpened((id) => idOf.get(id), thingLists(withSheets, d)));
+      const drawn = slides.length
+        ? ops.addSlides(withSheets, slides.map((s, i) => (cutHere[i] ? { ...slideCut(cutHere[i]!.slide, back!.on, onPasted, left), x: s.x, y: s.y, w: s.w, h: s.h } : slideReplaced(s, onPasted))), opened)
+        : withSheets;
       if (!flow.sets.length && !flow.steps.length) return drawn;
       // (the records a set's structures carried, by their atoms' ids as pasted)
       const added = appendParts(drawn, runsRelinked(namesRenumbered(carriedRenumbered(flow, atomOf), atomOf, d.model), tie, (p) => !!pictureBytes(p.sha256)));
@@ -1165,6 +1218,8 @@ export const createModelSlice = (
       return added.doc;
     }, gesture != null ? gestureStep(`move-atoms:${gesture}`) : undefined);
     if (!pasted) return;
+    cutHere.forEach((was, i) => was && (was.now = startSlide + i));
+    if (without) useNotices.getState().show({ id: "slide-steps-lost", ...stepsNotPastedSaid(without) });
     // (a label cut from one of its two bonds - CHOH, NMe - said, as it is where that bond is deleted: chem/keptAsWords)
     const cut = next.atoms.length ? cutShort(doc.getState().model, idOf.values()) : null;
     if (cut) useNotices.getState().show({ id: "label-read-as-nothing", title: wordsHead(cut.as), text: wordsSaid(cut.label, cut.as) });
@@ -1423,11 +1478,20 @@ export const createModelSlice = (
     doc.edit("delete plus", (d) => ops.removePlus(d, id));
   },
 
-  deleteDrawn: (part: Drawn, molecules3d: number[] = []) => {
+  deleteDrawn: (part: Drawn, molecules3d: number[] = [], copied?: CopyTaken) => {
+    // (the slides cut, their steps as they were: on what is left here too, once pasted back - each thing by its place in the copy, on
+    //  the page the copy was taken from: what was changed or deleted since does not move the others up)
+    const cut = get().slides.filter((s) => hasSteps(s) && part.slides?.some((x) => x.id === s.id));
+    const on = cut.length && copied?.part.apart ? placesIn(copied.part, copied.ids3d, copied.page) : null;
+    const taken = copied?.part.apart?.taken;
+    const named = on && leftNamed(doc.getState().model);
+    // (which cut it was, in the document: undone, its slides are not cut)
+    const noted = (d: WorkspaceDocument): WorkspaceDocument => (on ? { ...d, slidesCut: taken } : d);
     // (a workflow's parts cut with it, their steps' jobs forgotten: utils/drawnDeleted)
     const { steps, left } = flowCut(get(), part);
     const going = get().steps.filter((s) => steps.includes(s.id));
-    if (!doc.edit("cut", (d) => wordsNotCutFreed(drawnDeleted(d, part, molecules3d, runningSteps(get())), d))) return left.length;
+    if (!doc.edit("cut", (d) => noted(wordsNotCutFreed(drawnDeleted(d, part, molecules3d, runningSteps(get())), d)))) return left.length;
+    if (on) slidesCut.set(doc, { taken: taken!, on, left: named!, slides: new Map(cut.map((slide) => [slide.id, { slide, now: slide.id }])) });
     forgetDeleted(set);
     for (const s of going) get().forgetStepJobs(s);
     return left.length;

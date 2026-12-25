@@ -26,6 +26,9 @@ import { polyTriangles } from "./polyTriangles";
 import { pressSelects } from "../utils/pressSelects";
 import { showPushes } from "../utils/pushesShown";
 import { rightDragPush } from "../utils/rightDrag";
+import AwayGroup from "../presenting/AwayGroup";
+import { talkSteps } from "../presenting/talk";
+import { relationAway } from "../presenting/talkAway";
 import { SHADE } from "./selectionShade";
 
 type P = { x: number; y: number };
@@ -227,18 +230,21 @@ export default function PushArrows2D() {
   // it has come)
   const ink = opts.bondColor ?? "black";
   const linkInk = style.linkArrowColor ?? ink;
+  // (in a talk with steps, one for each arrow: one of them may be there and another not)
+  const apart = useEditor((s) => s.presenting != null && talkSteps(s.slides));
   const drawn = useMemo(() => {
     const colourOf = (r: Relation) => r.color ?? (r.kind === "link" ? linkInk : ink);
     const meshes = (these: readonly { push: Relation; shape: PushShape }[], opacity: number, kind: string) => {
-      // (those on a structure on its way into view, or out of it, apart: each structure at its own size and strength)
+      // (each by itself where a talk's steps bring and take them, one by one; and those on a structure on its way into view, or out of it, apart: each structure at its own size and strength)
       const alike = new Map<string, { of: (typeof these)[number][]; level: RelationLevel }>();
       for (const one of these) {
         const level = levelOf(one.push);
-        const key = `${colourOf(one.push)}${level.k === 1 && level.strength === 1 ? "" : `:${one.push.id}`}`;
+        const key = `${colourOf(one.push)}${!apart && level.k === 1 && level.strength === 1 ? "" : `:${one.push.id}`}`;
         alike.set(key, { of: [...(alike.get(key)?.of ?? []), one], level });
       }
       return [...alike].map(([key, { of: them, level }]) => ({
         key: `${kind}:${key}`,
+        of: apart ? them[0].push : null,
         color: colourOf(them[0].push),
         opacity: opacity * level.strength,
         geometry: shapesGeometry(
@@ -256,7 +262,7 @@ export default function PushArrows2D() {
       ...meshes(goingShapes, 1, "left"),
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps -- sized: by m, lm
-  }, [shown, goingShapes, m, lm, levelOf, ink, linkInk]);
+  }, [shown, goingShapes, m, lm, levelOf, ink, linkInk, apart]);
   useEffect(() => () => drawn.forEach((d) => d.geometry.dispose()), [drawn]);
 
   const toWorld = (cx: number, cy: number): P => {
@@ -457,10 +463,12 @@ export default function PushArrows2D() {
   return (
     <group>
       <PageTip at={tip} zoom={zoom} />
-      {drawn.map(({ key, color, opacity, geometry }) => (
-        <mesh key={key} name="arrows-drawn" geometry={geometry} renderOrder={21} frustumCulled={false} raycast={() => {}}>
+      {drawn.map(({ key, of, color, opacity, geometry }) => (
+        <AwayGroup key={key} away={(now) => !!of && relationAway(now, of, model)}>
+        <mesh name="arrows-drawn" geometry={geometry} renderOrder={21} frustumCulled={false} raycast={() => {}}>
           <meshBasicMaterial color={color} opacity={opacity} toneMapped={false} depthTest={false} depthWrite={false} transparent side={THREE.DoubleSide} />
         </mesh>
+        </AwayGroup>
       ))}
       {/* (an arrow between atoms lit: its two ends ringed, as an atom under the pointer is) */}
       {shapes.flatMap(({ push, from, to }) => {

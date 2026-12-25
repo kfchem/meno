@@ -1580,14 +1580,28 @@ work.meno (zip)
   `pictures`, each by its image's SHA-256 with its place, size and turn
   (docs/PDF.md, step 4a); one cut out of a PDF keeps where it came from
   (`pictures[].from`: the PDF's SHA-256, its page and the box on it;
-  step 4b). Slides are listed in `slides`, in the order a talk shows
-  them, each by its middle and its size, `around: true` where the page
+  step 4b); one a workflow's step rendered says, where a slide of the
+  workspace has steps, which entry it is of (`pictures[].entry`: hashes of
+  its atoms with their places, and of its name with its stereoisomer;
+  docs/PRESENTING.md, *Steps*). Slides are listed in `slides`, in the order
+  a talk shows them, each by its middle and its size, `around: true` where the page
   about it is shown while it is (docs/PRESENTING.md). A print frame is
   listed among them with its `paper` - its `size`, `a4` or `letter`, and
   `landscape: true` where it lies on its side - its width and height its
   paper's at the workspace's point (docs/PRESENTING.md, *Print frames*);
   a paper that does not read leaves a slide, and a file from before print
-  frames has none. Shapes are listed in
+  frames has none. A slide's `steps` (docs/PRESENTING.md, *Steps*) are in
+  the order they happen, each with its `things`, its `motion` (`in`, `out`
+  or `morph`, that with what it goes `into`), its `start` (`click`, `with`
+  or `after`; of a slide's first, also `come`: by itself, once the slide has
+  come) and its `seconds`; how the talk comes to the slide is its
+  `change` - a `fade`'s seconds, and the `pairs` that go over into each
+  other. A thing is named by its place, counted from 0: a structure by an
+  atom's in `atoms` (`{ "structure": 4 }`), any other by its place in the
+  list it is in (`{ "thing": "arrow", "at": 0 }`). A slide with neither has
+  no such field; a step that does not read is left out, and so is a thing
+  of a step that has others - a picture that does not read, say -, and
+  each is named among what was. Shapes are listed in
   `shapes`, from the back, each with its kind (a rectangle, an ellipse or a
   line - an arrow is in `arrows`), its corners or ends and what of its
   look is not as a shape is made: a rectangle's corners' `radius` and its
@@ -1926,6 +1940,13 @@ opens: it is converted to the form this build saves as it is read, once.
   fills are) are such a field too: a copy or a picture made before a record
   held them is read as it is, without. A circle of a ring the record does
   not hold is let go as it is read.
+
+  A slide's `steps` and its `change` (docs/PRESENTING.md, *Steps*), in a
+  workspace and in a record, and a rendered picture's `entry`, are such
+  fields as well, and the form stays: a file saved before holds none, and
+  each of its slides shows all that is on it from the first and is come to
+  by a move, as ever. A file whose slides have neither is written as it
+  always was.
 
   Workspace 5 to 6 judges a cage as it lies on its saved page, turned or
   not, moves no atom and adds none. A centre of a cage drawn by hand with its

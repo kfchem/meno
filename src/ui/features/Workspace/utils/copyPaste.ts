@@ -33,7 +33,7 @@ import { marksOf, stylesOf, WORDS_SIZE_RANGE, WORDS_SPACING_RANGE, type WordsMar
 import { isBox, moved as shapeMoved, roundedBeforePt, SHAPE_KINDS, type ShapeKind } from "../../../../lib/chem/shapes";
 import { strokeMoved, strokesBounds } from "../../../../lib/chem/ink";
 import { readInkPiece } from "./inkRecord";
-import type { Arrow, ArrowAtomMap, Atom, AtomStack, Bond, Caption, CaptionBranch, CaptionOf, Carried3D, CarriedList, Drawn, FigureSpot, Look3D, Measure3D, Molecule3D, PictureItem, Plus, Sel, Shape, Ink, Slide, Turn3D, Unsure, WordsFrom, Paper, PaperSize } from "../store/types";
+import type { Arrow, ArrowAtomMap, Atom, AtomStack, Bond, Caption, CaptionBranch, CaptionOf, Carried3D, CarriedList, Drawn, FigureSpot, Look3D, Measure3D, Molecule3D, PictureItem, Plus, Sel, Shape, Ink, Slide, SlideCarried, ThingKind, Turn3D, Unsure, WordsFrom, Paper, PaperSize } from "../store/types";
 import { PAPERS } from "../presenting/printFrames";
 import { sameBranch, type Cycle, type CycleBranch } from "../../../../lib/chem/cycle";
 import { restyled } from "../restyle";
@@ -41,7 +41,9 @@ import { asSeen, bondsAt } from "./molecule3d";
 import { imaginaryOf, readCalc, UNMARKED, type Unmarked } from "../../../../lib/calc/output";
 import { readWorkflow } from "../workflow/saved";
 import { partsBounds } from "../workflow/parts";
-import { readPdfs } from "./pdfItems";
+import { readPdfsAt } from "./pdfItems";
+import { placedAgain, slideReplaced, slideStepsRead } from "../presenting/slideSteps";
+import { entryMarkOf } from "./entryMarks";
 import { pdfBounds, POINT, pointFor } from "../../../../lib/pdf/layout";
 import { drawnSheetBox } from "./textSheets";
 import { greatest, least } from "../../../../lib/chem/lists";
@@ -255,7 +257,7 @@ export function recordText(given: Drawn): string {
     ...(part.molecules3d?.length ? { molecules3d: part.molecules3d } : {}),
     ...(hasFlow(part) ? { flow: part.flow } : {}),
     ...(part.pictures?.length ? { pictures: part.pictures } : {}),
-    ...(part.slides?.length ? { slides: part.slides } : {}),
+    ...(part.slides?.length ? { slides: part.slides, ...(part.apart ? { apart: part.apart } : {}) } : {}),
     ...(part.shapes?.length ? { shapes: part.shapes } : {}),
     ...(part.inks?.length ? { inks: part.inks } : {}),
     ...(part.cycles?.length ? { cycles: part.cycles } : {}),
@@ -271,7 +273,7 @@ export const hasFlow = (part: Pick<Drawn, "flow">) => !!(part.flow?.sets.length 
 
 /** The lists of a part whose entries are things on the page of their own: every one of them, but those said here to be of its atoms, of its workflow or of how it is written. */
 const THINGS = { arrows: 0, pluses: 0, captions: 0, molecules3d: 0, pictures: 0, pdfs: 0, sheets: 0, slides: 0, shapes: 0, inks: 0, cycles: 0 } satisfies Record<
-  Exclude<keyof Drawn, "atoms" | "bonds" | "relations" | "ringFills" | "aromaticRings" | "flow" | "bondPt" | "labelPt" | "leftOut" | "held" | "mapNumbers" | "structureMaps" | "mapsLeft" | "pdfNames">,
+  Exclude<keyof Drawn, "atoms" | "bonds" | "relations" | "ringFills" | "aromaticRings" | "flow" | "bondPt" | "labelPt" | "leftOut" | "held" | "mapNumbers" | "structureMaps" | "mapsLeft" | "pdfNames" | "apart">,
   0
 >;
 
@@ -382,13 +384,17 @@ function readRecordNoting(text: string): Drawn | null {
   // (one of an earlier form: an arrow's atom map of another arrow's structures, as a paste left it, set right - chem/mapsOpened)
   const drawn = data.mapsOfEarlierForm === true ? mapsOfOwnArrows(given) : given;
   // (a copy's PDFs and texts' sheets: a workspace's file keeps its own, apart)
-  const pdfs = readPdfs(r.pdfs).map((p, i) => ({ ...p, id: i + 1 }));
+  const pdfsAt = readPdfsAt(r.pdfs);
+  const pdfs = pdfsAt.map(({ pdf }, i) => ({ ...pdf, id: i + 1 }));
+  const sheetsAt: number[] = [];
   const sheets = readEach(r.sheets, (v) => {
     const t = v as { name?: unknown; text?: unknown; at?: { x?: unknown; y?: unknown }; point?: unknown; icon?: unknown; markdown?: unknown } | null;
     return typeof t?.name === "string" && typeof t.text === "string" && isNum(t.at?.x) && isNum(t.at?.y)
       ? { name: t.name.slice(0, 260), text: t.text, ...(t.markdown === true ? { markdown: true as const } : {}), at: { x: t.at.x, y: t.at.y }, ...(isNum(t.point) && t.point > 0 ? { point: t.point } : {}), ...(t.icon === true ? { icon: true as const } : {}) }
       : null;
-  }, "text").map((t, i) => ({ id: i + 1, ...t }));
+  }, "text", sheetsAt).map((t, i) => ({ id: i + 1, ...t }));
+  // (what a slide's steps name of them, by the places of those that read)
+  const slides = drawn.slides?.map((s) => slideReplaced(s, placedAgain({ pdf: pdfsAt.map((p) => p.at), text: sheetsAt })));
   const labelPt = isNum(r.labelPt) && r.labelPt > 0 ? r.labelPt : undefined;
   // (its atom maps, an arrow's and those between structures: one of structures the record has not is a map of nothing it holds, left out and said)
   const held = new Set(drawn.atoms.map((a) => a.id));
@@ -402,7 +408,7 @@ function readRecordNoting(text: string): Drawn | null {
     const { atomMap: _map, ...rest } = a;
     return rest;
   });
-  return { ...drawn, ...(arrows ? { arrows } : {}), ...(between.length ? { structureMaps: between } : {}), ...(bondPt ? { bondPt } : {}), ...(labelPt ? { labelPt } : {}), ...(pdfs.length ? { pdfs } : {}), ...(sheets.length ? { sheets } : {}) };
+  return { ...drawn, ...(slides ? { slides } : {}), ...(arrows ? { arrows } : {}), ...(between.length ? { structureMaps: between } : {}), ...(bondPt ? { bondPt } : {}), ...(labelPt ? { labelPt } : {}), ...(pdfs.length ? { pdfs } : {}), ...(sheets.length ? { sheets } : {}) };
 }
 
 /**
@@ -438,6 +444,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     flow?: unknown;
     pictures?: unknown;
     slides?: unknown;
+    apart?: unknown;
     shapes?: unknown;
     inks?: unknown;
     cycles?: unknown;
@@ -451,18 +458,20 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
   if (!bonds.every((b) => isEntry(b) && isNum(b.id) && ids.has(b.a) && ids.has(b.b) && [1, 2, 3].includes(b.order as number))) {
     return null;
   }
+  // (each kind's places in the file's list, of those that read: what a slide's steps name them by)
+  const at = { arrow: [], plus: [], shape: [], caption: [], molecule: [], cycle: [], picture: [], relation: [], ink: [] } as Record<Exclude<ThingKind, "pdf" | "text">, number[]>;
   // (arrows and pluses that do not read are left out, not the structure)
   const arrows = readEach(r.arrows, (v) => {
     const a = v as Partial<Arrow>;
     return isEntry(a) && isNum(a.id) && isNum(a.x) && isNum(a.y) && isNum(a.angle) && isNum(a.length) ? withArrowForm(a as Arrow) : null;
-  }, "arrow");
+  }, "arrow", at.arrow);
   const pluses = readEach(r.pluses, (v) => {
     const p = v as Partial<Plus>;
     return isEntry(p) && isNum(p.id) && isNum(p.x) && isNum(p.y) ? (p as Plus) : null;
-  }, "plus");
+  }, "plus", at.plus);
   // (words over an arrow that is not there are over none)
   const arrowIds = new Set(arrows.map((a) => a.id));
-  const shapes = readEach(r.shapes, (x) => readShape(x, pointPx), "shape");
+  const shapes = readEach(r.shapes, (x) => readShape(x, pointPx), "shape", at.shape);
   // (words written in a shape before 2026-10-19 - a shape is a shape now - words on the page as they were: where, as wide and as large, beside it)
   const captions = readEach(r.captions, (v): Caption | null => {
     const c = v as Partial<Caption>;
@@ -495,11 +504,11 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
         })(),
       }
     );
-  }, "caption");
+  }, "caption", at.caption);
   // (and the superpositions among them, each whole or none: utils/superposedRead)
-  const molecules3d = superpositionsRead(r.molecules3d, readEach(r.molecules3d, readCarried3D, "molecule3d"));
+  const molecules3d = superpositionsRead(r.molecules3d, readEach(r.molecules3d, readCarried3D, "molecule3d", at.molecule));
   // (the words of a cycle's arrow not there are free)
-  const cycles = readEach(r.cycles, readCycle, "cycle");
+  const cycles = readEach(r.cycles, readCycle, "cycle", at.cycle);
   for (const [i, c] of captions.entries()) {
     if (c.branch && !cycles.some((cy) => cy.id === c.branch!.cycle && cy.branches?.some((b) => sameBranch(b, c.branch!)))) {
       const { branch: _b, ...free } = c;
@@ -516,15 +525,8 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
   // (a workflow's parts, read as a workspace's are: a copy of a step has not run, and carries the runs it copies - workflow/run `runsCarried`)
   const read = r.flow ? readWorkflow(r.flow) : undefined;
   const flow = read ? { ...read, steps: read.steps.map(({ ran: _r, running: _g, ...s }) => s) } : undefined;
-  const pictures = readEach(r.pictures, readPicture, "picture");
-  // (slides where their place and size read, in their order; a print frame with its paper, where that reads as one - its size
-  //  the paper's, as it was written)
-  const slides = readEach(r.slides, (v): Slide | null => {
-    const s = v as Partial<Slide> | null;
-    if (!(isNum(s?.id) && isNum(s.x) && isNum(s.y) && isNum(s.w) && isNum(s.h) && s.w > 0 && s.h > 0)) return null;
-    const paper = readPaper(s.paper);
-    return { id: s.id, x: s.x, y: s.y, w: s.w, h: s.h, ...(paper ? { paper } : s.around === true ? { around: true as const } : {}) };
-  }, "slide");
+  const pictures = readEach(r.pictures, readPicture, "picture", at.picture);
+  const inks = readEach(r.inks, readInk, "ink", at.ink);
   // (a mark put by hand where it reads as a place, else where the drawing puts it)
   const markAt = (p: unknown) => {
     const q = p as { x?: unknown; y?: unknown } | undefined;
@@ -547,7 +549,19 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
   const relations = readEach(r.relations, (v) => {
     const read = relationRead(v);
     return read && relationAtoms(read, page) ? read : null;
-  }, "push");
+  }, "push", at.relation);
+  const apart = apartOf(r.apart);
+  // (slides where their place and size read, in their order; a print frame with its paper, where that reads as one - its size
+  //  the paper's, as it was written; and a slide's steps, on the things that read - those on a PDF or a text by its place in the
+  //  file's list yet, which is read apart)
+  const slides = readEach(r.slides, (v): SlideCarried | null => {
+    const s = v as Partial<Slide> | null;
+    if (!(isNum(s?.id) && isNum(s.x) && isNum(s.y) && isNum(s.w) && isNum(s.h) && s.w > 0 && s.h > 0)) return null;
+    const paper = readPaper(s.paper);
+    const place = { id: s.id, x: s.x, y: s.y, w: s.w, h: s.h };
+    if (paper) return { ...place, paper };
+    return slideReplaced({ ...place, ...(s.around === true ? { around: true as const } : {}), ...slideStepsRead(s, ids) }, placedAgain(at));
+  }, "slide");
   // (colours only as colours: what is not one is left out - it would go into a picture's markup)
   const withColours = <T extends { color?: unknown; highlight?: unknown }>(x: T): T => {
     const out = { ...x };
@@ -643,13 +657,10 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     ...(molecules3d.length ? { molecules3d } : {}),
     ...(flow ? { flow } : {}),
     ...(pictures.length ? { pictures } : {}),
-    ...(slides.length ? { slides } : {}),
+    ...(slides.length ? { slides, ...(apart ? { apart } : {}) } : {}),
     ...(shapes.length ? { shapes } : {}),
     ...(cycles.length ? { cycles } : {}),
-    ...(() => {
-      const inks = readEach(r.inks, readInk, "ink");
-      return inks.length ? { inks } : {};
-    })(),
+    ...(inks.length ? { inks } : {}),
   };
 }
 
@@ -735,6 +746,17 @@ function marksRead(v: unknown, length: number): WordsMark[] {
   return marksOf(stylesOf(length, read));
 }
 
+/** Which taking of a page's slides a copy is, where their steps show things it does not carry (`Drawn.apart`), as far as it reads. */
+function apartOf(v: unknown): Drawn["apart"] | null {
+  const a = v as { taken?: unknown; page?: unknown; slides?: unknown } | null | undefined;
+  if (!a || typeof a.taken !== "string" || typeof a.page !== "string" || !Array.isArray(a.slides)) return null;
+  const slides = a.slides.flatMap((x) => {
+    const s = x as { slide?: unknown; steps?: unknown } | null;
+    return Number.isInteger(s?.slide) && Number.isInteger(s?.steps) && (s!.steps as number) > 0 ? [{ slide: s!.slide as number, steps: s!.steps as number }] : [];
+  });
+  return slides.length ? { taken: a.taken, page: a.page, slides } : null;
+}
+
 /** A picture as a record or a workspace carries it, as far as it reads: what it is known by, what it is, its size in pixels, where it lies, how large and how turned. */
 export function readPicture(v: unknown): PictureItem | null {
   const p = v as Partial<PictureItem> | null;
@@ -743,6 +765,7 @@ export function readPicture(v: unknown): PictureItem | null {
   if (!Array.isArray(p.px) || p.px.length !== 2 || !p.px.every((n) => isNum(n) && n > 0)) return null;
   if (!isNum(p.x) || !isNum(p.y) || !isNum(p.w) || !isNum(p.h) || p.w <= 0 || p.h <= 0) return null;
   const from = pictureFromOf(p.from);
+  const entry = entryMarkOf(p.entry);
   return {
     id: p.id,
     name: p.name.slice(0, 260),
@@ -755,6 +778,7 @@ export function readPicture(v: unknown): PictureItem | null {
     h: p.h,
     ...(isNum(p.turn) && p.turn ? { turn: p.turn } : {}),
     ...(from ? { from } : {}),
+    ...(entry ? { entry } : {}),
     // (a film on a transparent background: where its alpha lies, and its film with transparency)
     ...(p.media === "video/mp4" && isMatte(p.matte) ? { matte: p.matte } : {}),
     ...(p.media === "video/mp4" && typeof p.forSlides === "string" && /^[0-9a-f]{64}$/.test(p.forSlides) ? { forSlides: p.forSlides } : {}),
@@ -1275,7 +1299,8 @@ export function restyledDrawn(drawn: Drawn, k: number, style3d?: Style3D): Drawn
       ...(drawn.pictures ? { pictures: drawn.pictures } : {}),
       ...(drawn.pdfs ? { pdfs: drawn.pdfs } : {}),
       ...(drawn.sheets ? { texts: drawn.sheets } : {}),
-      ...(drawn.slides ? { slides: drawn.slides } : {}),
+      // (their places alone: what their steps name goes along as it is)
+      ...(drawn.slides ? { slides: drawn.slides as unknown as Slide[] } : {}),
       ...(drawn.shapes ? { shapes: drawn.shapes } : {}),
       ...(drawn.inks ? { inks: drawn.inks } : {}),
       ...(drawn.cycles ? { cycles: drawn.cycles } : {}),
@@ -1297,7 +1322,7 @@ export function restyledDrawn(drawn: Drawn, k: number, style3d?: Style3D): Drawn
     ...(parts.pictures ? { pictures: parts.pictures } : {}),
     ...(parts.pdfs ? { pdfs: parts.pdfs } : {}),
     ...(parts.texts ? { sheets: parts.texts } : {}),
-    ...(parts.slides ? { slides: parts.slides } : {}),
+    ...(parts.slides ? { slides: parts.slides as unknown as SlideCarried[] } : {}),
     ...(parts.shapes ? { shapes: parts.shapes } : {}),
     ...(parts.inks ? { inks: parts.inks } : {}),
     ...(parts.cycles ? { cycles: parts.cycles } : {}),

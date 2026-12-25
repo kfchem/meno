@@ -20,6 +20,8 @@ import { isFree, orbitalsOf, type Relation } from "../../../../lib/chem/relation
 import { flattenedCurve, strokeTriangles } from "../../../../lib/chem/shapes";
 import { ALPHA, COLORS } from "../../../theme/colors";
 import { DURATION, TAU, easeOut, follow } from "../../../theme/motion";
+import AwayGroup from "../presenting/AwayGroup";
+import { relationAway } from "../presenting/talkAway";
 import { useEditor, useEditorStore } from "../store";
 import { selectionMoves } from "../store/slices/selectionSlice";
 import { selectionMoving } from "../utils/dragSelection";
@@ -153,7 +155,8 @@ function Lobes({ orbitals, draft }: { orbitals: readonly Relation[]; draft: Orbi
   const store = useEditorStore();
   const { atoms, bonds, layout, opts, growing, held: unlettered, faded } = useDrawnLayout();
   const { camera, gl, invalidate } = useThree();
-  const modelBonds = useEditor((s) => s.model.bonds);
+  const model = useEditor((s) => s.model);
+  const modelBonds = model.bonds;
   const held = useEditor((s) => s.panHold.active);
   const hovered = useEditor((s) => s.hoveredPush);
   const chosen = useEditor((s) => s.selPushes);
@@ -328,37 +331,38 @@ function Lobes({ orbitals, draft }: { orbitals: readonly Relation[]; draft: Orbi
         const l = levels.current.get(d.orbital.id) ?? { lit: 0, chosen: 0, said: 0 };
         const { k, strength } = levelOf(d.orbital);
         return (
-          <LobesOf
-            key={d.orbital.id}
-            d={d}
-            z={Z + i * Z_STEP}
-            ink={ink}
-            width={opts.lineWidthPx * k}
-            thin={thin}
-            phase={shownBy.current.get(d.orbital.id)?.phase ?? 1}
-            there={(shownBy.current.get(d.orbital.id)?.there ?? 1) * strength}
-            light={Math.max(LIT * Math.max(l.lit, l.said), CHOSEN * l.chosen) * strength}
-            level={l.lit}
-            handle={handle}
-            onOver={(e) => {
-              const s = store.getState();
-              // (one in hand from Quick Add goes over the rest, and lights none)
-              if (s.orbitalDraft) return;
-              const over = s.hovered.atomId != null || s.hovered.bondId != null;
-              // (of lobes one over another, the one on top)
-              if (!over) e.stopPropagation();
-              if (over ? s.hoveredPush === d.orbital.id : s.hoveredPush !== d.orbital.id) s.setHoveredPush(over ? null : d.orbital.id);
-            }}
-            onOut={() => {
-              if (store.getState().hoveredPush === d.orbital.id) store.getState().setHoveredPush(null);
-            }}
-            onPress={(e, grip) => press(d, e, grip)}
-            onGrip={() => {
-              const s = store.getState();
-              s.clearHovered();
-              if (s.hoveredPush !== d.orbital.id) s.setHoveredPush(d.orbital.id);
-            }}
-          />
+          <AwayGroup key={d.orbital.id} away={(now) => relationAway(now, d.orbital, model)}>
+            <LobesOf
+              d={d}
+              z={Z + i * Z_STEP}
+              ink={ink}
+              width={opts.lineWidthPx * k}
+              thin={thin}
+              phase={shownBy.current.get(d.orbital.id)?.phase ?? 1}
+              there={(shownBy.current.get(d.orbital.id)?.there ?? 1) * strength}
+              light={Math.max(LIT * Math.max(l.lit, l.said), CHOSEN * l.chosen) * strength}
+              level={l.lit}
+              handle={handle}
+              onOver={(e) => {
+                const s = store.getState();
+                // (one in hand from Quick Add goes over the rest, and lights none)
+                if (s.orbitalDraft) return;
+                const over = s.hovered.atomId != null || s.hovered.bondId != null;
+                // (of lobes one over another, the one on top)
+                if (!over) e.stopPropagation();
+                if (over ? s.hoveredPush === d.orbital.id : s.hoveredPush !== d.orbital.id) s.setHoveredPush(over ? null : d.orbital.id);
+              }}
+              onOut={() => {
+                if (store.getState().hoveredPush === d.orbital.id) store.getState().setHoveredPush(null);
+              }}
+              onPress={(e, grip) => press(d, e, grip)}
+              onGrip={() => {
+                const s = store.getState();
+                s.clearHovered();
+                if (s.hoveredPush !== d.orbital.id) s.setHoveredPush(d.orbital.id);
+              }}
+            />
+          </AwayGroup>
         );
       })}
     </group>

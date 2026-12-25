@@ -345,11 +345,13 @@ import { compoundsAsSet } from "./utils/compoundSetFill";
 import { sheetRoom } from "./utils/textSheets";
 import { styleOf } from "../../../lib/chem/style";
 import Presenter from "./presenting/Presenter";
+import TalkPage from "./presenting/TalkPage";
 import EmptyPageLine from "./components/EmptyPageLine";
 import { emptyPageLineShown, pageHoldsNothing, thingInHand } from "./utils/emptyPage";
 import { pageComing } from "./utils/pageComing";
 import { useWaitedFor, whileOnItsWay } from "../../views/onItsWay";
 import PresentLayer from "./presenting/PresentLayer";
+import { stepTargets } from "./presenting/stepThings";
 import { isStandard, reshaped, slideAround, slideInView, slideOfView, STANDARD, WIDE } from "./presenting/slides";
 import { FIRST_PAPER, frameOfPaper, printFrameAround, talkOf, withPaper } from "./presenting/printFrames";
 import { draws, slideExport } from "./presenting/printPage";
@@ -2243,7 +2245,7 @@ function WorkspaceContent({
         ]
       : []),
     // (a talk given from the slides on the page: docs/PRESENTING.md)
-    ...(slideCount ? [{ name: "Present", keys: IS_MAC ? shortcutLabel("\u21a9", true) : "F5", run: () => store.getState().present(0), divider: true }] : []),
+    ...(slideCount ? [{ name: "Present", keys: IS_MAC ? shortcutLabel("\u21a9", true) : "F5", run: () => store.getState().present(0), divider: true }, { name: "Steps", keys: "", run: () => store.getState().showStepList(true) }] : []),
     { name: "Fit to content", keys: shortcutLabel("1"), run: requestFit, divider: true },
     ...(texts.length || lostTexts || reading
       ? [
@@ -3127,6 +3129,7 @@ function WorkspaceContent({
                 st.updateSlide(s.id, { w: r.w, h: r.h });
               },
               onSelectOn: () => st.selectOnSlide(s.id),
+              onSteps: () => st.showStepList(true),
             };
           })()}
           printFrame={(() => {
@@ -3226,6 +3229,16 @@ function WorkspaceContent({
                   const cam = camRef.current;
                   const b = selectedBox(st, style, (cam as { zoom?: number } | null)?.zoom ?? 1, cam ? eyeOf(cam)?.z : undefined);
                   if (b) st.addSlide(slideAround(b));
+                }
+              : undefined
+          }
+          onStep={
+            menu.selection === "here" && stepTargets(store.getState(), viewBox()).length
+              ? (motion) => {
+                  // (a step more each time it is chosen: the menu shut, and the step shown where it stands among the others)
+                  const st = store.getState();
+                  closeMenu();
+                  if (st.addStepsForSelection(motion, viewBox())) st.showStepList(true);
                 }
               : undefined
           }
@@ -3950,6 +3963,8 @@ function WorkspaceContent({
         <PanZoom2D />
         {/* a talk given from the slides: the view, the molecules turned in it, the keys (docs/PRESENTING.md) */}
         <Presenter />
+        {/* ... and the page drawn as its slides' steps have it: what has not come yet not there, what comes or goes faded (docs/PRESENTING.md, *Steps*) */}
+        <TalkPage />
         {/* (the page in step with the column over the canvas's right side, and with a panel beside it) */}
         <FollowCover />
         <FollowStyle />

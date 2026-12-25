@@ -5,6 +5,7 @@ import type { Poly } from "../../../../lib/chem/layout2d";
 import { polyTriangles } from "./polyTriangles";
 import { useDrawnLayout } from "./drawnLayoutContext";
 import { drawnInk, inkOnce } from "./drawnInk";
+import { awayStrengths, useInkAway } from "./inkAway";
 import { inkOnceWhileFaint, partStrengths } from "./structureStrength";
 
 /**
@@ -77,6 +78,17 @@ export default function Wedges2D() {
     return g;
   }, [layout, opts.bondColor, atoms, growing, held]);
   useEffect(() => () => geometry.dispose(), [geometry]);
+  // (none of a structure not there in a talk)
+  useInkAway((ink) => {
+    const strengths = awayStrengths(partStrengths(layout, "polys", layout.polys.length, atoms, growing, held), ink?.owners.polys ?? [], ink);
+    const colors = geometry.getAttribute("color") as THREE.BufferAttribute;
+    let v = 0;
+    layout.polys.forEach((p, i) => {
+      const end = v + (triangles.current.get(p)?.length ?? 0) / 3;
+      for (; v < end; v++) colors.setW(v, strengths ? strengths[i] : 1);
+    });
+    colors.needsUpdate = true;
+  });
 
   // (as faint as the bonds, and painted once with them: components/drawnInk)
   const material = useRef<THREE.MeshBasicMaterial>(null);

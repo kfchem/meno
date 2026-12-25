@@ -91,6 +91,7 @@ import { NOT_HAD_SAID } from "./notHadCross";
 import { NoticeAt } from "./NotesMark3D";
 import { greatest } from "../../../../lib/chem/lists";
 import { keyedClick, selectsOnPdf } from "./pdfPress";
+import { ThingGroup } from "../presenting/AwayGroup";
 
 /** Eased in and out, cubic: what is lifted rises and settles. */
 export const ease = (u: number) => {
@@ -853,8 +854,8 @@ export default function Pdfs2D() {
   return (
     <group position={[0, 0, Z]}>
       {pdfs.map((p) => (
+        <ThingGroup key={p.id} thing={`pdf:${p.id}`}>
         <PdfStack
-          key={p.id}
           p={p}
           now={now}
           px={px}
@@ -885,6 +886,7 @@ export default function Pdfs2D() {
           size={size}
           type={{ size: opts.fontPx, font: nameFont, family }}
         />
+        </ThingGroup>
       ))}
     </group>
   );

@@ -65,7 +65,8 @@ page; a talk is a way through it.
   *Later in the talk*.
 - **Its menu**: *Present from here*, earlier, later, *Show the page around
   it* (ticked when it does), *Cut*, *Copy*, Delete; *Shape*, one row saying
-  16:9 or 4:3 that eases open to both, *Select what is on it*, *Export…*.
+  16:9 or 4:3 that eases open to both, *Select what is on it*, *Steps*
+  (*Steps*, below), *Export…*.
   *Export…* writes what lies on the slide - the slide itself is a frame, and
   draws nothing; a structure with an atom on it whole, and none beside it - or, where the slide is among other things selected, all of
   the selection; it is not there for a slide with nothing on it that Export
@@ -85,9 +86,10 @@ page; a talk is a way through it.
 ## A talk
 
 - **Begun** from the menu on empty space (*Present*, from the first) or a
-  slide's (*Present from here*), or by the keys slides software has:
-  Ctrl/Cmd+Shift+Enter or F5 from the first, Ctrl/Cmd+Enter or Shift+F5
-  from the slide that is most nearly what is seen.
+  slide's (*Present from here*, and the play sign on its row in the list of
+  *Steps*), or by the keys slides software has: Ctrl/Cmd+Shift+Enter or F5
+  from the first, Ctrl/Cmd+Enter or Shift+F5 from the slide that is most
+  nearly what is seen.
 - **The window is given over to it**, as slides software plays a talk
   (the maintainer, 2026-10-13: as PowerPoint does). On a Mac the page goes
   to a window of the talk's own over the whole of the screen the window is
@@ -124,14 +126,21 @@ page; a talk is a way through it.
   does on the page (docs/WORKSPACE.md), a press stopping it gently, and
   where it was turned once when the talk began it comes back to as the
   talk ends; a film plays from
-  its start as its slide comes, and a click on it pauses it or plays it on.
-  A click elsewhere goes on. A drag elsewhere, the wheel and a pinch move
-  and zoom the view freely - for a question; the veil goes meanwhile, and
-  the next key goes on from there. What works a molecule - its frames - is
-  not shown; what it says - a measurement's value - is.
+  its start as its slide comes, or as its step brings it, and a click on it
+  pauses it or plays it on. A click elsewhere goes on. A drag elsewhere, the
+  wheel and a pinch move and zoom the view freely - for a question; the veil
+  goes meanwhile, and the next key goes on from there. What works a
+  molecule - its frames - is not shown; what it says - a measurement's
+  value - is.
+- **On and back go by a slide's steps** (*Steps*): on brings the slide's next
+  step and, with the last of them done, the next slide; back takes the last
+  step back and, with none done, goes to the slide before, all of its steps
+  done. A click or a key that goes on while a step is under way ends it at
+  once, and goes no further.
 - **The keys** are slides software's, and those a clicker sends: on with
   Right, Down, Space, Page Down, N or Enter; back with Left, Up, Page Up,
-  Backspace or P; Home and End; a number and Enter goes to that slide; B or
+  Backspace or P; Home and End; a number and Enter goes to that slide - as
+  it is at its start, the slide shown too, as Home and End do; B or
   a full stop makes the screen black, W or a comma white, and back. Escape
   ends the talk. No other key does anything while a talk is given: nothing
   on the page can be changed by one.
@@ -152,6 +161,142 @@ page; a talk is a way through it.
 - **What the presenter sees, with one screen**: what the audience sees.
   With two, the window is on the screen it is on; the presenter's view on
   the other screen comes later (see *Later*).
+
+## Steps
+
+What a slide shows one after another. A slide with no steps is shown whole,
+as ever; a slide with steps says which things on it come or go at which
+click, and how.
+
+- **A step** names one or more things on the page, what they do, when they
+  start, and how long they take. It belongs to the slide it happens on.
+- **Only two motions exist, a fade and a morph**, whatever a step is on: a
+  thing fades in, or fades out, or goes over into another. No thing flies,
+  spins or bounces: what moves in a talk is what the chemistry says moves.
+  What is offered so far is *Fade in* and *Fade out*; a morph is made
+  by pairing two things on the page, and comes with the morph itself (see
+  *Later*).
+- **Things a step can name**: a structure, a molecule in 3D, a picture or a
+  film, a PDF, a text's sheet, an arrow, a "+", words, a shape, writing by
+  hand, a catalytic cycle, an arrow between atoms, an orbital - so that a
+  mechanism is shown an arrow at a time. A structure is named by an atom of
+  it and is the whole of it, however it is drawn on; the rest are named by
+  themselves. Workflows and conversations are not named.
+- **When it starts**: *On click*, *With the one before* - as that one
+  starts - or *After the one before* - once all that its click brought
+  before it is over. A slide's first step has none before it: it starts *On
+  click*, or *After the slide comes* - by itself, once the view has come to
+  the slide, and what goes with or after it follows. A click before then
+  brings them at once. Moved from the first place, such a step starts after
+  the one before it.
+- **How long it takes**: half a second when made; 0.1 to 60 seconds, typed.
+- **What is there at a click**: a thing whose first step brings it is not
+  there until that step; every other is there from the slide's beginning.
+  A thing that steps on several slides name is as the slide shown says; where
+  that one does not name it, it is there if it lies on that slide, and
+  elsewhere as the nearest slide before left it.
+- **Not there, a thing is not there at all** in the talk: not drawn, with no
+  light on it and no shadow of it, and under no press. A hydrogen bond
+  between two structures, an arrow between atoms, and an orbital on one, are
+  there only while the structures of their atoms are.
+- **A fade changes the thing alone, evenly**, whatever it lies over: at half
+  of a fade in, all of it - its lines, its letters, its light and its shadow -
+  is seen half. Nothing on the way flashes or jumps. Words beside a structure
+  are a thing of their own, and do not fade with it: *Add a step* on both
+  brings both.
+- **The page is as it was**, once the talk is over: going through its steps
+  writes nothing, and is no step to undo.
+- **A picture of the page, a print and an export** show all of a slide,
+  whatever its steps.
+- **How the talk comes to a slide** is the slide's own (`change`): the
+  view's move, as *A talk* says, where it says nothing. It goes with the
+  slide as the talk is put in another order.
+
+**The list.** *Steps* on a slide's menu lists them in the column on the
+right, in place of a text or a PDF: one list for the whole talk, its slides
+in their order, the steps of each under its name, and between two slides how
+the talk comes to the next. The column's own buttons work as ever; × or a
+text shown in it closes the list.
+
+- **A step's row** says the click that brings it - a number, where it waits
+  for one; a line, where it starts with the one before; a clock, where it
+  starts after it, or by itself after the slide comes - what it is on, drawn
+  small, how many more things, what they do, and how long. At its end it
+  eases open to its choices: *Starts* and *Motion*, one row each, *Length*,
+  and *Delete step*.
+- **The list and the page show each other**: a row pressed selects what it
+  is on and brings it into view; what is selected on the page - all of it,
+  or an atom of it - lights its rows, and brings the first into view.
+- **Dragged**, a row goes elsewhere among its slide's steps, and a
+  slide's name elsewhere in the talk. A line shows where; near the
+  list's top or foot the list moves on; Escape lets go; the rows glide
+  to their places. Delete or Backspace on a row deletes the step, not
+  what it is on.
+- **Folded and unfolded**: a slide's steps are shown while it is the slide
+  most nearly in view, or what is selected has a step on it; opened or
+  folded by hand, they stay so while the list is open.
+- **A step is added** for what is selected, from the row at the list's
+  foot or *Add a step* on the right-click menu - the selection's, beside
+  *Slide around these*, and one thing's own, last on it: *Fade in* or
+  *Fade out*. It goes last on its slide, on a click, and names
+  everything selected there. What is selected on several slides gets a
+  step on each, as one step of undo. What lies on no slide gets none:
+  the menu does not offer it, and the foot says to select something on a
+  slide.
+
+**On the page**, while the list is shown, each thing a step names carries
+beside it the number of the click that brings the step - 0, of one that
+comes by itself with the slide: a disc where the thing comes, a ring where it
+goes, one beside the other where it does both. They are a twenty-fifth of the
+slide's height across, to be read where the slide fills the view, and grow
+and shrink with the page as all on it. They stand over the thing from its
+left; where something is there, at its right, under it or at its side - so
+that no number covers the drawing, another number or the slide's own - and
+on the corner of a thing that fills its slide. As the page changes, one that
+goes over to another side is eased there. They come and go eased with the
+list, and are never in a talk, a picture of the page or a print.
+
+**As the page changes**, the steps go with it, in the same step of undo:
+
+- A thing deleted leaves the steps that name it, and a step left with none
+  goes; undone, thing and steps are back. Where a conversation deleted it,
+  its answer and its card say how many steps went.
+- **A thing put in the place of another has its steps**: the results of a
+  workflow's step run again, or of another of its runs shown; a molecule
+  in 3D made again - each stereoisomer, where one becomes several; a
+  molecule joined to another as conformers; a ring put again; a label drawn
+  out, or drawn in. What nothing stands for - fewer results, or
+  results no longer on the page - leaves the steps, and one notice says how
+  many lost something; undo brings them back.
+- **A step is never put on another result than its own.** A result is told
+  by what it is, never by its place among the others, whichever exit of the
+  step it comes out of now: by where its atoms are, as a step that chooses
+  among molecules passes them through; a structure drawn, by the one it came
+  from; else by its name with what it is made of and which stereoisomer it
+  is - R or S, E or Z, an axis, the arrangement round a metal. A rendered
+  picture is told by the molecule it is of. Alike in every respect, results
+  are taken in their order while there are as many as before. Where two fit
+  equally - two poses of one compound, both worked out anew - or nothing
+  does, the step leaves the slide, and the notice says so.
+- **A stack is one thing in a step**, whichever of it is shown: molecules in
+  3D, or records drawn flat, that stand in one place. Its step brings what
+  is seen there, and nothing of the stack is seen before - turned to another
+  before the talk or in it. One of them deleted, the step stays with the
+  rest. Laid out as a grid, each is itself again.
+- A structure cut in two keeps its steps on the piece that holds the atom
+  they name it by; two made one are one thing in a step. Cleaned up, turned
+  to a chair, or drawn on - by hand or in a conversation - it is the
+  same structure, and keeps them.
+- A slide copied or cut with what is on it is pasted with its steps, on the
+  things pasted. A thing copied without its slide takes none along, and a
+  slide copied takes only those of its steps' things that are copied too.
+- A slide cut without what is on it, and pasted on the same page, has all
+  its steps again: on the things it left there, and on those pasted with it.
+  Pasted once more, or once its cut is undone, it is a copy.
+- Pasted where what its steps showed is not - in another window, on another
+  file opened over the page, or once those things or their slide are
+  deleted - a slide goes without those steps, and the same notice says how
+  many.
 
 ## Text boxes
 
@@ -352,8 +497,13 @@ size: a figure for a paper, a page of a handout, a poster's panel.
 
 - **A presenter's view on a second screen**: the slide shown, the next one,
   the slide's notes and the time, the talk itself on the other screen.
-- **Slides written as a PDF**, a page each, to send round or hand in.
-- **Things in a slide shown one after another.**
+- **Slides written as a PDF**, a page each whatever its steps, to send
+  round or hand in.
+- **A morph**: two things paired on the page, the one going over into the
+  other - in a step, or as the slide changes. A drawing's atoms go to where
+  the other's lie; in 3D atoms move only within the same molecule, and two
+  molecules fade from one to the other.
+- **A change of slide by a fade**, chosen slide by slide in the list.
 - **Several print frames printed together**, a page each; more papers
   than A4 and Letter.
 
@@ -399,6 +549,79 @@ size: a figure for a paper, a page of a handout, a poster's panel.
   `since` and `ended`): NetworkToasts shows nothing meanwhile and then the
   cards of what ran during it, `ui/notices.ts` holds notices given
   meanwhile, ConsentDialog and UpdateNotice wait.
+
+### Steps
+
+- `store/types.ts` `SlideStep`, `Thing`, and `Slide.steps` and `.change`.
+  `presenting/slideSteps.ts`, pure: the clicks (`clicksOf`), when each step
+  starts and how long a click takes, what is there at a click (`shownAt`),
+  and steps added, put elsewhere, changed and settled.
+- **Settled on every edit** (`document.ts` `settle`): what is gone from the
+  page leaves the steps in the edit that took it, so no tool that deletes
+  has to know of steps, and one undo brings both back.
+- **One rule for what is replaced** (`slideSteps.ts` `putInPlace`): an edit
+  that takes a thing away and puts another in its place says which stands
+  for which, or that nothing does; the steps go over, and those that lost
+  something are counted for the notice (`stepsLost`, read as the edit is
+  made, never at an undo or a file opened). A step's results are matched in
+  the settling, whichever tool ran it (`workflow/inPlace.ts`): at one level
+  after another, the surest first, each asking that one alone says a thing
+  before and one alone now, among all the step gave, on the page and held
+  off it. What a molecule says is in `workflow/sameEntry.ts`; which
+  stereoisomer it is, from its places, in `lib/chem/configurationIn3d.ts` -
+  not said past 400 atoms, nor where the rules leave a centre undecided, so
+  that such a molecule is told by its places alone.
+- **A rendered picture keeps what tells its entry** (`PictureItem.entry`,
+  written by the run). In a file it is written only where slides have steps;
+  of pictures without it, one whose step's input has not changed since is
+  given, as the file is opened, what costs nothing to tell: where its atoms
+  are and which molecule on the page it is of (`renderStep.ts`
+  `picturesOfEntries`).
+- `presenting/stepsOnStacks.ts`: a step on one of a stack, as the talk, the
+  numbers on the page and the list take it: what the stack shows.
+- **A slide cut** is remembered with its steps by the page it was cut from
+  (`store/slices/modelSlice.ts` `slidesCut`); its copy says which taking it
+  is of and from which page (`Drawn.apart`), and a paste there gives them
+  back (`slideCut`, `thingBack`). The document names the taking that last cut
+  slides (`WorkspaceDocument.slidesCut`), so that an undone cut gives nothing
+  back. The page's name is this window's, and is another once a file is
+  opened in its place.
+- **Named by the page's ids in memory, by place in a file** and in a copy:
+  a structure by an atom's place, any other by its place in its list
+  (`ThingAt`; docs/FILE-IO.md). So a paste names what it pasted.
+- `presenting/stepThings.ts`: the selection as things and back, the slide a
+  thing lies on - the one its middle is in; of several, the one most nearly
+  in view - and the box round a thing as it is drawn.
+- `presenting/StepList.tsx`, the list; `presenting/rowDrag.ts`, where a row
+  dragged goes; `presenting/stepPicture.ts`, a thing drawn small, as Export
+  draws it, each kept by what it shows; the page behind them is read again
+  once it has rested 250 ms, so that drawing never waits for the list.
+- `components/StepMarks2D.tsx`, the numbers on the page, and which slide is
+  most nearly in view (`slideSeen`), told once the view has rested;
+  `presenting/stepMarks.ts`, where the numbers stand.
+- `presenting/talk.ts`, pure: the talk's place - the slide shown, and how
+  many of its clicks are done (`Presenting.done`) - what on, back and to a
+  slide make of it, and what is not there then (`thingsAway`).
+- `presenting/talkMotion.ts`, pure: how the page goes from what is there to
+  what is there next. A step under way is a share of the page with its thing
+  and a share of it without; several at once, a share of each of the pages
+  they make, all of them adding up to one. `presenting/talkFades.ts` begins
+  such a motion as the talk's place changes, ends one a click hurries, and
+  stops and restarts the films.
+- `presenting/TalkPage.tsx` and `pageMix.ts` draw it: the page drawn whole in
+  each of its states, each kept as a picture while nothing else on it
+  changes, and the pictures added up by their shares. So a molecule fades with
+  its shadow and its light, and a letter over a line is no darker on its way.
+  Without a talk that has steps, nothing of this runs.
+- `presenting/talkAway.ts` says what is not there; each of the page's layers
+  hides its part of it at once, with no render of React's (`AwayGroup.tsx`,
+  `components/inkAway.ts`). Structures share their layers: whose each line,
+  wedge, cap and letter is, is in `lib/chem/inkOwners.ts`.
+- **Limits**: a gap cut in a bond where another structure's bond passes over
+  it stays while that structure is away; a value a molecule shows keeps the
+  place it was parted to; and of more than eight states at once the least
+  seen are left out.
+- `stepListShown` is the view's, as the column is: not saved, not undone.
 
 ### Text boxes (second part, 2026-10-11)
 
