@@ -1,8 +1,10 @@
 /**
- * A structure found by its name, in a database outside Meno: the names role
- * (docs/PLUGINS.md, *Roles*; docs/EDITOR-2D.md, *Quick Add*). Several
- * plugins may fill it: each says what text it takes (lib/plugins/accepts),
- * and a name is asked of every one that takes it (`fitting`). What a plugin
+ * A structure found by its name, in a database outside Meno or in a
+ * dictionary on this computer: the two names roles (docs/PLUGINS.md,
+ * *Roles*; docs/EDITOR-2D.md, *Quick Add*). Several
+ * plugins may fill each: each says what text it takes (lib/plugins/accepts),
+ * and a name is asked of those that take it (`fitting`), in turn
+ * (`ASKED_IN_TURN`). What a plugin
  * answers is read here strictly - never guessed at - and what it gives is
  * checked before anything is drawn: where it gives a formula and charge, the
  * structure Meno reads must have them. A plugin may give the structure alone
@@ -17,8 +19,23 @@ import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { Model } from "../store/types";
 import { undrawnHydrogens } from "./drawing";
 
-/** The role (lib/plugins/roles). */
+/** The role of a plugin that looks names up at a service outside Meno (lib/plugins/roles). */
 export const NAMES_ROLE = "names" as const;
+
+/** The role of a plugin that finds them in a dictionary on this computer, and goes out nowhere (lib/plugins/roles). */
+export const NAMES_HERE_ROLE = "names-here" as const;
+
+/** A role that finds a structure by its name. */
+export type NamesRole = typeof NAMES_ROLE | typeof NAMES_HERE_ROLE;
+
+/**
+ * Whom a name is asked of, in turn: every plugin of a turn at once, and the
+ * next turn's only where none of them found it - so that a name a
+ * dictionary on this computer has goes out nowhere. The order is this line
+ * alone: the other way round, a dictionary is asked what no service found;
+ * both in one turn, all are asked at once.
+ */
+export const ASKED_IN_TURN: readonly (readonly NamesRole[])[] = [[NAMES_HERE_ROLE], [NAMES_ROLE]];
 
 /**
  * The most matches asked for: what a Quick Add list holds without
@@ -46,8 +63,29 @@ export const listSaid = (names: readonly string[]) => (names.length < 2 ? names.
  */
 export const lookupPurpose = (plugin: string, hosts: readonly string[]) => `lookup:${plugin}@${[...hosts].sort().join(",")}`;
 
-/** The hosts a names plugin talks to, as its manifest names them. */
+/** The hosts a names plugin talks to, as its manifest names them: none for a dictionary on this computer. */
 export const lookupHosts = (p: PythonPlugin): readonly string[] => p.roleHosts?.[NAMES_ROLE] ?? [];
+
+/**
+ * Whether a names plugin looks names up on this computer: it names no host, and its worker then has no way out (src-tauri/src/model.rs
+ * `hosted_of`). A plugin fills one of the two roles, never both (lib/plugins/roles `alone`).
+ */
+export const isHere = (p: PythonPlugin): boolean => !lookupHosts(p).length;
+
+/** The names role a plugin fills. */
+const namesRoleOf = (p: PythonPlugin): NamesRole => (isHere(p) ? NAMES_HERE_ROLE : NAMES_ROLE);
+
+/** `plugins` in the turns a name is asked of them (`ASKED_IN_TURN`), each turn's in the order given; no turn empty. */
+export const inTurn = (plugins: readonly PythonPlugin[], turns: readonly (readonly NamesRole[])[] = ASKED_IN_TURN): PythonPlugin[][] =>
+  turns.map((roles) => plugins.filter((p) => roles.includes(namesRoleOf(p)))).filter((turn) => turn.length > 0);
+
+/** Where a name is asked, in the order it is: "at PubChem and Nikkaji", "in Names dictionary, then at PubChem". */
+export function whereAsked(plugins: readonly PythonPlugin[], turns: readonly (readonly NamesRole[])[] = ASKED_IN_TURN): string {
+  const said = (word: string, ps: readonly PythonPlugin[]) => (ps.length ? [`${word} ${listSaid(ps.map((p) => p.name))}`] : []);
+  return inTurn(plugins, turns)
+    .map((turn) => listSaid([...said("in", turn.filter(isHere)), ...said("at", turn.filter((p) => !isHere(p)))]))
+    .join(", then ");
+}
 
 /** The question asked the first time a name is looked up: where it goes, and that nothing else does. */
 export function lookupConsentOf(p: PythonPlugin): ConsentRequest {
@@ -61,11 +99,20 @@ export function lookupConsentOf(p: PythonPlugin): ConsentRequest {
   };
 }
 
+/** What a look-up under way says and goes by: where the name is asked (`whereAsked`), and the purposes it may go out for - none for a dictionary on this computer. */
+export type LookUpAsked = { where: string; purposes: readonly string[] };
+
+/** A look-up of `plugins`, as it is said while it goes on. */
+export const lookUpAsked = (plugins: readonly PythonPlugin[]): LookUpAsked => ({
+  where: whereAsked(plugins),
+  purposes: plugins.filter((p) => !isHere(p)).map((p) => lookupPurpose(p.id, lookupHosts(p))),
+});
+
 /**
- * The plugins of `finders` (those that fill the role, in Meno's order) a text is asked of: each whose declaration it fits - every
+ * The plugins of `finders` (those that fill a names role, in Meno's order) a text is asked of: each whose declaration it fits - every
  * one that declares none - never one for an empty text.
  */
-export const fitting = (text: string, finders: readonly PythonPlugin[]): PythonPlugin[] => finders.filter((p) => fits(text, p.roleAccepts?.[NAMES_ROLE]));
+export const fitting = (text: string, finders: readonly PythonPlugin[]): PythonPlugin[] => finders.filter((p) => fits(text, p.roleAccepts?.[namesRoleOf(p)]));
 
 /** Defined and undefined, each a count. */
 type Pair = { defined: number; undefined: number };
@@ -74,8 +121,8 @@ type Pair = { defined: number; undefined: number };
 export type NamedStructure = {
   /** The service's own id for it, as the service writes it: "CID 2244". */
   id: string;
-  /** Its page at the service: https, on a host the plugin names. */
-  page: string;
+  /** Its page at the service: https, on a host the plugin names; none in a dictionary on this computer. */
+  page?: string;
   /** What the service calls it. */
   title: string;
   /** Its structure, one of the two: with its configurations and isotopes, as the service gives it. */
@@ -89,6 +136,8 @@ export type NamedStructure = {
   doubleBonds?: Pair;
   /** Covalently bound units. */
   parts?: number;
+  /** Under this name are entries of this one compound that contradict each other's configuration, and nothing there tells which is meant: each of them says so. */
+  configurationDiffers?: true;
   /** The service gave its structure alone: what else is said of it Meno worked out (./foundWorkedOut) - nothing to check it against. */
   structureOnly?: true;
 };
@@ -126,10 +175,10 @@ export const foundIn = (answers: readonly Answer[]): FoundBy[] => answers.flatMa
 /** How many entries under the name could not be looked up now, by all the answers. */
 export const unaskedIn = (answers: readonly Answer[]): number => answers.reduce((n, a) => n + ("found" in a.found ? (a.found.unasked?.length ?? 0) : 0), 0);
 
-/** The one compound found among all the answers, drawn with nothing to choose - none where several were, or where another could not be looked up: it is offered then, so that it is not taken for the only one. */
+/** The one compound found among all the answers, drawn with nothing to choose - none where several were, or where another could not be looked up or contradicts its configuration: it is offered then, so that it is not taken for the only one. */
 export function onlyFound(answers: readonly Answer[]): FoundBy | null {
   const all = foundIn(answers);
-  return all.length === 1 && !unaskedIn(answers) ? all[0] : null;
+  return all.length === 1 && !unaskedIn(answers) && !all[0].f.configurationDiffers ? all[0] : null;
 }
 
 /** That `n` entries under the name could not be looked up now. */
@@ -153,6 +202,9 @@ function pageOk(page: unknown, hosts: readonly string[]): page is string {
   }
 }
 
+/** A record's page as it is kept: one that is right (`pageOk`) - or, of a plugin that names no hosts, none, and the record none where it gives one; null where it is amiss. */
+const pageOf = (page: unknown, hosts: readonly string[]): { page?: string } | null => (hosts.length ? (pageOk(page, hosts) ? { page } : null) : page === undefined ? {} : null);
+
 /** Defined and undefined, each a count, as read. */
 function pairOf(v: unknown): Pair | null {
   return isRecord(v) && count(v.defined) && count(v.undefined) ? { defined: v.defined, undefined: v.undefined } : null;
@@ -165,23 +217,26 @@ const TOLD = ["formula", "charge", "centres", "doubleBonds", "parts"] as const;
  * One compound, read strictly; null where anything of it is amiss. Its
  * structure is a SMILES or a MOL block, one of them; what is said of it
  * besides - formula, charge, stereo and parts - all given, or none
- * (`structureOnly`): a record with some of it is amiss.
+ * (`structureOnly`): a record with some of it is amiss. That the entries
+ * differ on its configuration is said by true, or not at all.
  */
 function namedOf(v: unknown, hosts: readonly string[]): NamedStructure | null {
   if (!isRecord(v)) return null;
-  if (!text(v.id, ID_MOST) || !pageOk(v.page, hosts) || !text(v.title, TITLE_MOST)) return null;
+  const page = pageOf(v.page, hosts);
+  if (!text(v.id, ID_MOST) || !page || !text(v.title, TITLE_MOST)) return null;
   const smiles = v.smiles !== undefined;
   const block = v.molblock !== undefined;
   if (smiles === block || (smiles && !text(v.smiles, SMILES_MOST)) || (block && !text(v.molblock, MOLBLOCK_MOST))) return null;
-  const structure = smiles ? { smiles: v.smiles as string } : { molblock: v.molblock as string };
+  if (v.configurationDiffers !== undefined && v.configurationDiffers !== true) return null;
+  const structure = { ...(smiles ? { smiles: v.smiles as string } : { molblock: v.molblock as string }), ...(v.configurationDiffers ? { configurationDiffers: true as const } : {}) };
   const given = TOLD.filter((k) => v[k] !== undefined).length;
-  if (!given) return { id: v.id, page: v.page, title: v.title, ...structure, structureOnly: true };
+  if (!given) return { id: v.id, ...page, title: v.title, ...structure, structureOnly: true };
   // (some given and not all: refused below, each read strictly)
   const centres = pairOf(v.centres);
   const doubleBonds = pairOf(v.doubleBonds);
   if (!text(v.formula, FORMULA_MOST)) return null;
   if (typeof v.charge !== "number" || !Number.isInteger(v.charge) || Math.abs(v.charge) > COUNT_MOST || !centres || !doubleBonds || !count(v.parts) || v.parts < 1) return null;
-  return { id: v.id, page: v.page, title: v.title, ...structure, formula: v.formula, charge: v.charge, centres, doubleBonds, parts: v.parts };
+  return { id: v.id, ...page, title: v.title, ...structure, formula: v.formula, charge: v.charge, centres, doubleBonds, parts: v.parts };
 }
 
 /** The entries a plugin could not look up now, read strictly: each its id and name, no id twice; null where anything is amiss. */
@@ -193,7 +248,8 @@ function unaskedOf(v: unknown): Unasked[] | null {
 
 /**
  * A plugin's answer to `find_name`, read strictly: its matches - at most
- * `most`, each whole, its page on a host the plugin names - how many more
+ * `most`, each whole, its page on a host the plugin names (and none of one
+ * that names no hosts: a dictionary on this computer) - how many more
  * the service has, and the entries it could not look up now, where it says
  * them; none by this name; or its error in its words.
  * Anything else is refused whole (NOT_READ), never guessed at.
@@ -302,11 +358,12 @@ export function notDrawnWhy(drawn: Model, found: NamedStructure, service: string
 /** A charge as a chemist says it: "+1", "−2", "0". */
 const chargeSaid = (c: number) => (c ? `${c > 0 ? "+" : "−"}${Math.abs(c)}` : "0");
 
-/** What is not plain about a compound found, in words: its stereo left undefined, its parts, its charge. */
+/** What is not plain about a compound found, in words: that the entries of the name differ on its configuration, first, as the row's end may be cut; its stereo left undefined, its parts, its charge. */
 export function foundNotes(f: NamedStructure): string[] {
   const of = (p: Pair | undefined, one: string, many: string) =>
     p?.undefined ? `${p.undefined} of ${p.defined + p.undefined} ${p.defined + p.undefined === 1 ? one : many} not defined` : "";
   return [
+    f.configurationDiffers ? "Entries differ on the configuration" : "",
     of(f.centres, "stereocentre", "stereocentres"),
     of(f.doubleBonds, "stereo double bond", "stereo double bonds"),
     (f.parts ?? 1) > 1 ? `${f.parts} parts` : "",

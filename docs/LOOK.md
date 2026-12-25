@@ -227,7 +227,8 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   its bonds and its labels' letters, not only its atoms' centres - keeps
   at least half a bond (24 px at 48 px a bond) from the frame's line, and
   at least half a bond from the next structure's ink. A frame's name row
-  is 36 px.
+  is 36 px. A mark beside the ink - the sign of a structure read from a
+  figure - keeps a quarter of a bond from the line, clear of a port on it.
 - **Text in a control** keeps its padding; a label never touches a
   control's edge.
 - Agreed with the workspace's placement (#595): the values live in

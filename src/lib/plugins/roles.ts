@@ -19,7 +19,8 @@ export type Role = {
   hosts?: true;
   /**
    * Whether a plugin that fills it may declare, as data, what text it takes (`RoleDecl.accepts`: lib/plugins/accepts) - and then
-   * is asked only that, and every plugin that fills it and takes a text is asked it, not one chosen: A structure found by its name's.
+   * is asked only that, and every plugin that fills it and takes a text is asked it, not one chosen: the two of a structure found by
+   * its name.
    */
   accepts?: true;
   /**
@@ -46,6 +47,8 @@ export const ROLES = {
   render: { name: "Pictures and films of molecules in 3D, rendered", where: "molecules3d", options: true },
   "language-model": { name: "Talking with a model, in a conversation", where: "conversations", options: true, hosts: true },
   names: { name: "A structure found by its name, in a database outside Meno", where: "chemistry", hosts: true, accepts: true },
+  /** The same asked of a dictionary its plugin holds on this computer: no host named, so its worker is given no way out (docs/PLUGINS.md, *A name is looked up at every plugin that takes it*). */
+  "names-here": { name: "A structure found by its name, in a dictionary on this computer", where: "chemistry", accepts: true, alone: true },
   /**
    * The outside entrance (docs/CONVERSATIONS.md, *The outside entrance, as built*): Meno's backend listens, while a conversation
    * waits with a code or holds a pair, and hands each call a program outside Meno makes on to core, which answers it as it answers a

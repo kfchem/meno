@@ -118,6 +118,8 @@ describe("a structure given alone, worked out by Meno", () => {
     const reads = steps(async (s) => (read.push(s), butanol(false)));
     expect(await workedOut(found, reads)).toEqual({ ...found, formula: "C4H10O", charge: 0, parts: 1, centres: { defined: 0, undefined: 1 }, doubleBonds: { defined: 0, undefined: 0 } });
     expect(read).toEqual(["CCC(C)O"]);
+    // (what the answer says of it besides is kept)
+    expect(await workedOut({ ...found, configurationDiffers: true }, steps(async () => butanol(false)))).toMatchObject({ configurationDiffers: true, formula: "C4H10O" });
     const { smiles: _s, ...noSmiles } = found;
     expect(await workedOut({ ...noSmiles, molblock: SODIUM_ACETATE, title: "sodium acetate" }, steps(() => Promise.reject(new Error("never asked"))))).toMatchObject({ formula: "C2H3NaO2", parts: 2 });
     for (const none of [steps(async () => null), steps(() => Promise.reject(new Error("no plugin")))]) expect(await workedOut(found, none)).toEqual(found);

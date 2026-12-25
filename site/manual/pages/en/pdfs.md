@@ -68,6 +68,7 @@ Right-click a PDF and choose *Compounds as a set*. Every structure Meno reads fr
 
 - Click a number or a page to see that place in the PDF.
 - A warning sign before a number says the row is to be checked; rest the pointer on it to see why. Compare the structure with the figure. When it is right, right-click one of its atoms or bonds on the page and choose *Checked against the figure*.
+- Where a paper draws a family of compounds once, with an **R**, each number has a row of its own. If the PDF says what its R is, as "4a, R = Me" or in a table with an R column, the row is that compound's own structure with the group filled in, and has the warning sign until you have checked it. Where Meno finds no one group, the drawing keeps its R.
 - Figures that are pictures give no structures. The top of the table says how many there are, as "3 figures are pictures"; rest the pointer on it to see their pages.
 - To take a compound out, delete its structure on the page. It is not put back.
 

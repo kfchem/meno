@@ -10,7 +10,10 @@
 import { structuresOf } from "../../../../lib/chem/magnified2d";
 import { drawnBox } from "../../../../utils/importers";
 import type { Model } from "../store/types";
+import { SET_PAD } from "../workflow/look";
 import { atomAs, readMarks } from "./figures";
+import { NOTES_MARK_GAP_PX, NOTES_MARK_PX } from "./molecule3d";
+import { PAGE_PX } from "./pageScale";
 import { bondMark } from "./readMarks";
 
 /** A structure read from a figure: its atoms, where it was read from, how many parts of what is not said to be checked of it are still marked unsure, and whether all of it is said to be checked. */
@@ -66,6 +69,17 @@ export function figureNotesKey(model: Model): string {
 
 /** Where a note stands: its structure's ink's top right corner, its labels and all (y up) - its mark beside it. */
 export type NotePlace = { x: number; y: number };
+
+/**
+ * How much further than a set's padding (look `SET_PAD`) its frame stands
+ * off a structure's ink on the right, for the structure's mark to end a
+ * quarter of a bond short of it, clear of a port on it: else the two lay on
+ * each other wherever a port was at the mark's height. A structure with an
+ * atom read from a figure has its mark for good - the sign, then the ring -
+ * so its frame is the same once it is checked; any other has none.
+ */
+export const noteRoom = (atoms: readonly Pick<Model["atoms"][number], "seen">[]): { note?: number } =>
+  atoms.some((a) => a.seen) ? { note: (NOTES_MARK_GAP_PX + NOTES_MARK_PX) * PAGE_PX - SET_PAD / 2 } : {};
 
 /** Where notes stood, each with what its place was worked out from: kept between calls of `figureNotePlaces`. */
 export type NotePlaces = Map<number, { atoms: Model["atoms"]; bonds: Model["bonds"]; from: string; at: NotePlace }>;

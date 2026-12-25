@@ -682,7 +682,13 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   with its bond at the N (right of the bond, or upright) is read as a
   nitrile, as NC typed is, and the atom says it may be an isocyanide.
   ONO2 left of its bond is read as O-O-N=O, and the atom says it may be
-  a nitrate, which is written O2NO on that side.
+  a nitrate, which is written O2NO on that side. A label left of its bond
+  is written unit by unit from the bond outward, and some texts split into
+  units two ways: CltBuP is PtBuCl, by Cl and tBu, or PBuClt, by Clt (a
+  2-chlorotrityl) and Bu. Where both are groups Meno knows and are not one
+  compound, it is read as one of them and the atom says what else it may
+  be. MeO2SiPrN, no group by Si and Pr, is not read, and the atom says that
+  it may be NiPrSO2Me, by S and iPr.
 - **Its letters traced** (2026-11-18): a picture holds no text, so its
   letters are traced too and read by the matcher, as a PDF's letters
   drawn as outlines are (*Letters drawn as outlines*). Where a PDF writes
@@ -2651,7 +2657,7 @@ words are: by itself, not by a box drawn round it.
 
 **Read from a figure** (`utils/figureNotes`, `components/FigureNotes2D`; the look as LOOK set it, 2026-10-24; shown only while parts are unsure, the maintainer, 2026-10-24): every structure taken from a figure - picked out of a PDF, or read from a box of it or a picture - keeps where it came from with its atoms (`seen`), saved with the workspace. It has a notice (WORKSPACE.md, *A thing's notice*): a small mark at its top right, as a 3D molecule's notes are - the warning sign while parts of it are still marked unsure and it is not said to be checked, else the grey ring - its words in the page's tip as the mark is pointed at, the parts unsure first, then where it came from; and where it came from in its menu:
 - **What it says**: in the mark's tip, while the pointer rests on the mark, a line each: "Read from a figure: check it", and "2 parts unsure" - how many parts are still marked unsure (the dashed rings). How it was read is never said; where it came from is said in its menu (below).
-- **How it looks**: the mark of a 3D molecule's notes (WORKSPACE.md, *Notes*; `components/NotesMark3D`): the warning sign a compound set's table shows before a row to check, in the same accent colour, drawn by WebGL with the page and scaled with it - 18 page pixels square (`NOTES_SIGN_PX`; a bond is 48), its line growing with it so that its "!" reads - beside the top right corner of the structure's ink, its labels and all - 6 page pixels out, its top level with the ink's top (`figureNotePlaces`), so clear of a label at that corner, a nitrile's N; its words in the page's tip (`PageTip`), never under the drawing. It follows the structure as it is dragged, eased, as the magnification mark at that corner does; where the structure is shown magnified the two stand in one row, the sign first (WORKSPACE.md, *Magnified display*). It takes the pointer in a round a little wider than itself, as one of the page's regions: a set's port beside it is pressed first, never the mark, and an atom under it is the drawing's.
+- **How it looks**: the mark of a 3D molecule's notes (WORKSPACE.md, *Notes*; `components/NotesMark3D`): the warning sign a compound set's table shows before a row to check, in the same accent colour, drawn by WebGL with the page and scaled with it - 18 page pixels square (`NOTES_SIGN_PX`; a bond is 48), its line growing with it so that its "!" reads - beside the top right corner of the structure's ink, its labels and all - 6 page pixels out, its top level with the ink's top (`figureNotePlaces`), so clear of a label at that corner, a nitrile's N; its words in the page's tip (`PageTip`), never under the drawing. It follows the structure as it is dragged, eased, as the magnification mark at that corner does; where the structure is shown magnified the two stand in one row, the sign first (WORKSPACE.md, *Magnified display*). It takes the pointer in a round a little wider than itself, as one of the page's regions: a set's port beside it is pressed first, never the mark, and an atom under it is the drawing's. The frame of a set a chemist made, or of a PDF's compounds, stands a quarter of a bond past the mark, checked or not (`noteRoom`), so that a port at the mark's height does not lie on it.
 - **When it goes**: when no part of it is marked unsure any longer - each part's dashed ring goes as that part is changed - or when *Checked against the figure*, in the structure's menu (a right-click on the mark gives the same menu), says it was checked: one step to undo, kept with its atoms (`seen.checked`) and saved with the workspace; the mark fades over `DURATION.base`, as what leaves does, and the dashed rings of its parts with it - drawn only on what is not said to be checked, as they are counted (`readMarksShown`); they stay in the drawing, so undoing the check brings both back.
 - **Where it came from**: its mark's last line says "From <file>, p. <page>" - the grey ring's only line once none of it is unsure, or all of it is said to be checked. Its menu has the same words, greyed, over *Checked against the figure* (that item only while it is not said to be checked); the mark right-clicked opens the same menu.
 - **Joined to another**: a structure stays unchecked while any atom of it read from a figure is not said to be checked - a checked one bonded to an unchecked one leaves the unchecked one's mark - and its count of unsure parts, and where it was read from, are of the unchecked atoms.
@@ -3059,8 +3065,9 @@ certainty from the set's own port, those to check from its *To check*.
   wherever it stands, and why only while the pointer rests on the sign: a
   number the PDF sets under two different structures, a number whose
   caption names another number with it ("4a,b": its picture the whole
-  line), or a part of the drawing Meno did not read with certainty (its
-  mark on the page says which). There are no groups and no lines over
+  line), a group filled in from what the PDF says of the number (*Its
+  groups filled in*, below), or a part of the drawing Meno did not read
+  with certainty (its mark on the page says which). There are no groups and no lines over
   them; the table's head counts the compounds alone ("8 compounds"), the
   signs saying which to check.
 - **Sending rows on.** Rows are chosen as in any of the column's tables,
@@ -3130,12 +3137,42 @@ certainty from the set's own port, those to check from its *To check*.
 - **One number under two different structures** is two rows, each marked
   to check, naming the other's page.
 - **A family's generic drawing** - one with an R group or Ar - gives a row
-  for each number set under it ("4a, R = Me", "4b, R = Cl"), the same
-  drawing on each (the maintainer's ruling). A number that stands for its
-  family alone ("5" under it, *A compound's number*) gives a row for each
-  member the PDF's text names that has no drawing of its own ("compounds
-  5a and 5b"), else a row for the number itself - only once every page is
-  read, as a compound's card waits for it.
+  for each number set under it ("4a, R = Me", "4b, R = Cl"), its groups
+  filled in where the PDF states them (below), else the drawing as it is
+  (the maintainer's ruling). A number that stands for its family alone
+  ("5" under it, *A compound's number*) gives a row for each member the
+  PDF's text names that has no drawing of its own ("compounds 5a and 5b"),
+  else a row for the number itself - only once every page is read, as a
+  compound's card waits for it.
+- **Its groups filled in** (the maintainer's ruling). Where the PDF says
+  what a number's R is, its row is that compound's own structure: the
+  family's drawing with the group in the R's place, every other atom and
+  bond where the figure has it. So it goes on as any compound does - into
+  *Conformers*, into an SD file. It is always a row to check: the sign
+  says "To check: R = Me filled in (p. 3)", the page being the one that
+  says so, and the group has the dashed ring of a part not read with
+  certainty, until it is said to be checked or the group is changed.
+  - *Where it is said.* First the number's own line under the drawing
+    ("4a, R = Me", "4a (R1 = OMe, R2 = H), 85%"): its row comes filled in
+    as its page is read. Where that line says none, the rest of the PDF,
+    once every page has been gone through - the row waits till then,
+    rather than change: just after the number in the text ("Nitriles 5a
+    (R = OMe) and 5b (R = CF3)"), or in a table with a column headed by
+    the group's name (R, R1, R', Ar, X) and one of the compounds' numbers,
+    row by row. An *Entry* column's numbers are no compounds'.
+  - *What is filled in.* One group, whole, as a label typed on an atom is
+    read (Me, t-Bu, CO2Me, 4-MeOC6H4), or an element with its hydrogens
+    (H, Cl, OH, NH2, the O or NH of an X in a ring) where the bonds there
+    are as many as it has. Every place in the drawing with a group stated
+    is filled in by its name, in a label too: OR, SR, NHR, CO2R, RO.
+  - *What is never guessed.* A value that is no one group ("alkyl"), or a
+    list of several ("R = Me, Et"); a place with no group stated, the
+    others then left too - never half a structure; two places of the PDF
+    that disagree. The row is the family's drawing then, its R and all.
+  - *One with the same structure.* A compound filled in and one the PDF
+    draws whole are one row where their structures are the same, shown as
+    it is drawn whole. If the whole drawing has another number, the number
+    that was filled in is to check: "4a with R = Me filled in (p. 3)".
 - **Not made a row**: a structure in a figure that is a picture (numbers
   read from pictures are not taken, nor are their structures), and a
   structure that could not be read - a numbered one counted in the
@@ -3158,7 +3195,8 @@ page says it is filled from none.
 **How it is built.** `utils/compoundIndex` (the PDF's index of its
 numbers, which now says when it grows, how far through its pages it is
 and whether it is going through them now, and which figures were
-pictures), `utils/compoundSet` (the rows, pure),
+pictures), `utils/compoundSet` (the rows, pure), `utils/statedGroups` (what a page
+states of a number's groups, and a drawing with them filled in, pure),
 `utils/compoundSetPage` (the set on the page, filled), `utils/compoundSetFill`
 (the menu's command, and the filling as the index grows),
 `workflow/CompoundSetTableBody` (the table), `utils/compoundSetPage`
@@ -3172,8 +3210,14 @@ app's PDF reader (`utils/compoundSetPdf.test.ts`); the SD file written
 from its rows is read back atom by atom, by Meno's reader and by one that
 knows only a record's columns (`utils/compoundsSent.test.ts`).
 
-**Not yet.** A family's generic drawing goes into a step as drawn, its R group
-and all, so *Conformers* cannot make it in 3D. Each figure is read as the
+**Not yet.** A family's generic drawing whose groups are not filled in goes
+into a step as drawn, its R group and all, so *Conformers* cannot make it
+in 3D. Not filled in: a place written NR2, whose 2 may be how many; a group
+with two bonds that is no element (NMe, CMe2 at an X); a number that shares
+its line with another ("4a,b"); a group named before its number ("the
+methyl ester 4a", "R = Me (4a)"); a table set in two halves side by side.
+A set filled by an earlier Meno keeps its rows' drawings: emptied and asked
+for again, it is filled anew. Each figure is read as the
 column reads it, when the hands rest: a set asked for while the chemist
 goes on working fills a little later. The set grows downward as rows come,
 and may come to lie over what is under it. A row put from a drawing that

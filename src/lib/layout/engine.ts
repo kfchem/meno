@@ -35,10 +35,11 @@ import { bisectorMisses, hydrogenRunsInto, hydrogensMeet, hydrogenSpot, hydrogen
 import { atomDepth, boxesDepth, isName, namesLaid, segmentMeetsBox } from "./names";
 import { LABEL_CLEARANCE, landingOf, LANDS_WITHIN } from "./labelsRead";
 import { isMetal, key, METAL_BOND, orderOf, perceive, threeRingTip, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
-import { drawnAcross, extendRingSystem, isMacrocycle, largeRingHolds, MACROCYCLE, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants, roundFromSmall } from "./ringSystem";
+import { carbonylWaysOf, drawnAcross, extendRingSystem, isMacrocycle, largeRingHolds, MACROCYCLE, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants, roundFromSmall } from "./ringSystem";
 import { bridgeAcross } from "./bridge";
 import { cageFlat, cageRoundRing, onOneSide, offLatticeBy } from "./cageFlat";
 import { bridgesInside, insideBridges, insideDepth, insideExits, insideUnits, mainRingIndex, onMainRings, setInside, type BridgeInside, type HeldExit } from "./bridgeInside";
+import { askedWay, betterForCarbonyls, carbonylsAsked, mayBeBetter, ringRead, WAYS_TRIED } from "./carbonylsOut";
 import { drawnByClass, ringStood } from "./ringClasses";
 import { longSideChains, longSideChainsLaid } from "./longSideChain";
 import { nsMiddle, tetrapyrroleIn, tetrapyrroleMirrored, tetrapyrroleUpright } from "./tetrapyrrole";
@@ -67,7 +68,7 @@ import { canonicalRanks as canonicalOrderRanks, reordered, restored, symmetryOrb
 import { greatest, least } from "../chem/lists";
 import { angularCarbons, roomAtAngular, steroidsIn, steroidsLaid } from "./steroidFrame";
 import { skeletonsIn, skeletonsLaid } from "./skeletonFrame";
-import { lactonesCounterclockwise, lactonesIn, lactonesLaid, type LaidLactone } from "./lactoneFrame";
+import { lactonesCounterclockwise, lactonesIn, lactonesLaid, lactonesLow, type LaidLactone } from "./lactoneFrame";
 import { crowdingProlines } from "./prolineRoom";
 import { firstAndLaid, ringRowsIn, rowsLaid } from "./ringRows";
 import { apexFrames, nucleosidesIn, nucleosidesLaid, stackedDinucleotides } from "./nucleosideFrame";
@@ -161,13 +162,17 @@ export function layout2DFirst(input: LayoutInput): Layout2D | null {
     laidOutBefore.set(key, laid);
     return finished(input, given, laid, to);
   }
-  widerReading.could = false;
-  laid = laidOutKeepingToday(own);
-  if (formsFault(own, laid)) return null;
-  const could = widerReading.could || drawnByForms.has(laid);
-  laid = cagesMarked(own, givenWay(own, laid, { asBefore: laidOutKeepingToday, byRules: laidOutByRules }));
-  if (could) laid = byWiderReading(own, laid);
-  laid = groupsTurnedOff(own, laid);
+  const drawn = () => {
+    widerReading.could = false;
+    const laid = laidOutKeepingToday(own);
+    if (formsFault(own, laid)) return null;
+    const could = widerReading.could || drawnByForms.has(laid);
+    const marked = cagesMarked(own, givenWay(own, laid, { asBefore: laidOutKeepingToday, byRules: laidOutByRules }));
+    return could ? byWiderReading(own, marked) : marked;
+  };
+  const first = drawn();
+  if (!first) return null;
+  laid = groupsTurnedOff(own, carbonylsLaidOut(own, first, drawn));
   kept(key, laid);
   return finished(input, given, laid, to);
 }
@@ -271,11 +276,12 @@ function withoutForms(own: LayoutInput, rulesOn: boolean): WithoutForms {
 export function layout2DAfterForms(input: LayoutInput, fresh: WithoutForms, today: Layout2D | null): Layout2D {
   const { to, own, key } = ownOrder(input);
   const chosen = (of: LayoutInput, { laid, engaged }: WithoutForms, before: Layout2D | null) => (engaged ? keptOrToday(of, laid, before ?? withoutForms(of, false).laid) : laid);
-  const given = givenWay(own, chosen(own, fresh, today), {
+  const again: Again = {
     asBefore: (giving) => chosen(giving, withoutForms(giving, true), null),
     byRules: (caged) => withoutForms(caged, true).laid,
-  });
-  const laid = groupsTurnedOff(own, byWiderReading(own, cagesMarked(own, given)));
+  };
+  const drawn = (first: Layout2D) => byWiderReading(own, cagesMarked(own, givenWay(own, first, again)));
+  const laid = groupsTurnedOff(own, carbonylsLaidOut(own, drawn(chosen(own, fresh, today)), () => drawn(chosen(own, withoutForms(own, true), null))));
   kept(key, laid);
   return finished(input, JSON.stringify(input), laid, to);
 }
@@ -453,6 +459,34 @@ const TURNED_CLEAR = 0.75;
 /** How much wider sideways a cage in its forms may be drawn where it has a fault left (`restWithRoom`), in steps. */
 const WIDER = [1.05, 1.1, 1.15, 1.2, 1.25, 1.3, 1.35, 1.4];
 
+/**
+ * A molecule's finished drawing (`drawn`) - and where most C=O of a large ring that is not a cyclic peptide's point into it, or a
+ * double bond of it is turned, the molecule laid out again (`again`) in the outlines found for the ring (ringSystem.ts
+ * `carbonylWaysOf`) that can be better, the best first: the first kept whose drawing is (carbonylsOut.ts, the order of what is
+ * asked), and that a reader finds no worse (`readerCounts`).
+ */
+function carbonylsLaidOut(own: LayoutInput, drawn: Layout2D, again: () => Layout2D | null): Layout2D {
+  let laid = drawn;
+  const mol = perceive(own);
+  for (const sys of mol.systems) {
+    const asked = carbonylWaysOf(mol, sys);
+    if (!asked) continue;
+    const { ring } = asked;
+    const read = (of: Layout2D) => ringRead(mol, ring, (a) => ({ x: of.x[a], y: of.y[a] }), turnedDoubleBonds(own, of).length);
+    const before = read(laid);
+    if (!carbonylsAsked(mol, ring, before)) continue;
+    const counts = readerCounts(own, laid);
+    const ways = asked.ways(before.turned > 0).filter((way) => mayBeBetter(mol, ring, way, before));
+    for (const { shape } of ways.slice(0, WAYS_TRIED)) {
+      const next = askedWay(ring, shape, again);
+      if (!next || !betterForCarbonyls(read(next), before) || readerCounts(own, next).some((c, k) => c > counts[k])) continue;
+      laid = next;
+      break;
+    }
+  }
+  return laid;
+}
+
 /** `input` with its atoms in the molecule's own order (`layout2D`): the order, the molecule so, and it written as a key. */
 function ownOrder(input: LayoutInput): { to: number[]; own: LayoutInput; key: string } {
   const to = walkOrder(input, canonicalOrderRanks(input));
@@ -526,14 +560,14 @@ function marksAgainstSolid(input: LayoutInput, mol: Molecule, laid: Layout2D, na
 /** A molecule's drawing in its own order kept for later (`laidOutBefore`). */
 function kept(key: string, laid: Layout2D): void {
   laidOutBefore.set(key, laid);
-  if (laidOutBefore.size > LAID_OUT_KEPT) laidOutBefore.delete(laidOutBefore.keys().next().value!);
+  oldestLetGo(laidOutBefore);
 }
 
 /** A molecule's drawing in its own order handed back in the order `input` gives, as it finally stands, and kept for later. */
 function finished(input: LayoutInput, given: string, laid: Layout2D, to: number[]): Layout2D {
   const out = asItStands(input, restored(structuredClone(laid), to));
   laidOutAsGiven.set(given, structuredClone(out));
-  if (laidOutAsGiven.size > LAID_OUT_KEPT) laidOutAsGiven.delete(laidOutAsGiven.keys().next().value!);
+  oldestLetGo(laidOutAsGiven);
   return out;
 }
 
@@ -584,6 +618,19 @@ const laidOutBefore = new Map<string, Layout2D>();
 
 /** How many molecules `layout2D` keeps laid out, the least recently asked for going first. */
 const LAID_OUT_KEPT = 64;
+/** And how many atoms those may have in all: a drawing is kept with what it was measured by, over 2 kB an atom. The last two are kept whatever they have. */
+export const LAID_OUT_ATOMS = 6400;
+
+/** Lets go of the molecules laid out longest ago, past how many are kept and how many atoms they may have (`LAID_OUT_KEPT`, `LAID_OUT_ATOMS`). */
+export function oldestLetGo(kept: Map<string, Pick<Layout2D, "x">>): void {
+  let atoms = 0;
+  for (const laid of kept.values()) atoms += laid.x.length;
+  for (const [key, laid] of kept) {
+    if (kept.size <= 2 || (kept.size <= LAID_OUT_KEPT && atoms <= LAID_OUT_ATOMS)) break;
+    kept.delete(key);
+    atoms -= laid.x.length;
+  }
+}
 
 /**
  * Each six-bond atom laid out as three lines through it (`octahedronUpright`) with its donors back on their spokes: a single donor a
@@ -784,6 +831,9 @@ export function layout2DWithoutBridgesInside(input: LayoutInput): Layout2D {
     kept[1].forEach((v, k) => laidOutBefore.set(k, v));
   }
 }
+
+/** How many molecules `layout2D` keeps laid out (for tests). */
+export const laidOutHeld = (): number => laidOutBefore.size;
 
 /** Forget the molecules `layout2D` keeps laid out (for tests that lay the same molecule out in several orders). */
 export function forgetLaidOut(): void {
@@ -1383,6 +1433,9 @@ const CAGE_VIEW_MARGIN = 3;
 
 /** What a cage laid flat and seen from the side its crossing reads worse from (cageFlat.ts) adds to its drawing's score where its ways round are chosen between: more than any two of them differ by otherwise. */
 const TURNED_AWAY = 40;
+
+/** How much more a large ring laid out in an outline found for its C=O may cost with its ester at the lower left than otherwise and be drawn so. */
+const LOW_MARGIN = 1.5;
 
 /** What each heavy atom pointing into a large ring closed round from two small ones adds to its drawing's score where its ways round are chosen between: more than any two of them differ by otherwise. */
 const INSIDE_MARGIN = 20;
@@ -2303,10 +2356,18 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     // none in the other, and the wedge go on a ring bond instead. Of
     // those, the one that reads best with its stereochemistry drawn as it
     // will be; still alike, the first.
-    const tied = pool.filter((c) => c.score <= pool[0].score + 1e-9);
+    // (a ring laid out in an outline found for its C=O: with its ester at the lower left, where that costs little)
+    const anew = lactonesHere.filter((l) => askedWay.of(l.numbered));
+    const lowOf = (c: (typeof set)[number]) => lactonesLow(anew, (a) => c.pos.get(a)!);
+    const tiedOf = (of: typeof set) => {
+      const near = anew.length ? of.filter((c) => c.score <= of[0].score + LOW_MARGIN) : of;
+      const most = anew.length ? Math.max(...near.map(lowOf)) : 0;
+      const lowest = anew.length ? near.filter((c) => lowOf(c) === most) : near;
+      return lowest.filter((c) => c.score <= lowest[0].score + 1e-9);
+    };
+    const tied = tiedOf(pool);
     // (where the rules leave other drawings to choose among than today's choice does, they took part)
-    const today = rowsLaid(rowsHere, set);
-    const todayTied = today.filter((c) => c.score <= today[0].score + 1e-9);
+    const todayTied = tiedOf(rowsLaid(rowsHere, set));
     if (!again && (tied.length !== todayTied.length || tied.some((c, k) => c !== todayTied[k]))) rules.engaged = true;
     const centres = piece.filter((a) => mol.tetra.has(a) && !solid[a]);
     if (tied.length > 1 && centres.length) {
@@ -2319,7 +2380,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       });
       const k = drawn.reduce((b, v, i) => (v < drawn[b] - 1e-9 ? i : b), 0);
       best = each[k];
-    } else best = finished(pool[0]);
+    } else best = finished(tied[0]);
     if (best.k != null) picked.set(piece[0], best.k);
     const { lift } = best.m;
     const drafted = best.drafted ?? best.pos;

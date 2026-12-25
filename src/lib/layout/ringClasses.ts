@@ -20,7 +20,8 @@
  */
 import { type Point } from "./geometry";
 import type { RingDouble } from "./macrocycle";
-import { evenedOutline, latticeOutlines, oddOutlines, openedAtFour, outlinesOpenedTwice, rerank, rotationOrder, symmetricOutlines, turnsOutline, type Outline, type OutlineCosts, type OutlineTerms } from "./outline";
+import { evenedOutline, latticeOutlines, oddOutlines, openedAtFour, outlinesOpenedTwice, pocketed, rerank, rotationOrder, symmetricOutlines, turnsOutline, type Outline, type OutlineCosts, type OutlineTerms } from "./outline";
+import { groupsCost, O_TO_RING } from "./carbonylsOut";
 import { isMetal, type Molecule } from "./perceive";
 import { sharesThreeAtoms } from "../chem/perception/rings";
 import { atomClasses, ringKey, ringRank } from "./ranks";
@@ -207,8 +208,7 @@ function classCosts(mol: Molecule, ring: readonly number[], rings: readonly (rea
 function hingeCostFor(mol: Molecule, ring: readonly number[], rings: readonly (readonly number[])[]): (i: number) => number {
   const inRing = new Set(ring);
   const alphas = new Set([...mol.residues.values()].map((r) => r.alpha));
-  return (i) => {
-    const a = ring[i];
+  const bends = ring.map((a) => {
     const fused = rings.filter((r) => r !== ring && r.includes(a) && r.filter((v) => inRing.has(v)).length >= 2);
     if (fused.some((r) => r.length !== 5)) return Infinity;
     if (fused.length) return 0;
@@ -217,7 +217,8 @@ function hingeCostFor(mol: Molecule, ring: readonly number[], rings: readonly (r
     if (exo.length === 1 && carbonyl(mol, ring, a)) return 3;
     if (alphas.has(a)) return Infinity;
     return 6;
-  };
+  });
+  return (i) => bends[i];
 }
 
 /** Each ring atom's groups out of the ring and off any ring fused on, by their size in heavy atoms (each to 6; a C=O's O: 1). */
@@ -393,6 +394,86 @@ export function anglesOwn(ring: readonly number[], rings: readonly (readonly num
 export function lactoneTurnedIn(mol: Molecule, ring: readonly number[], convex: readonly boolean[]): boolean {
   const n = ring.length;
   return ring.some((c, i) => !convex[i] && carbonyl(mol, ring, c) && (mol.el[ring[(i + 1) % n]] === "O" || mol.el[ring[(i - 1 + n) % n]] === "O"));
+}
+
+/** What a C=O pointing into a large ring costs where its outline is searched for (`carbonylsOutOutlines`): more than anything but what is held. */
+const CARBONYL_IN = 60;
+
+/** How many times over its other groups cost there what they cost by their first atoms (`groupsCost`). */
+const GROUPS_IN = 2;
+
+/** How many outlines are offered of it: more than are laid out (carbonylsOut `WAYS_TRIED`), the best by the ring's own measure first. */
+const CARBONYLS_OFFERED = 12;
+
+/** What two neighbouring corners both pointing in cost there. */
+const DENT_IN = 1.5;
+
+/** Whether a large ring's C=O are to point out of it (`carbonylsOutOutlines`): any ring but a cyclic peptide's - two residues or more on it - with a C=O on it. */
+export function carbonylsWantOut(mol: Molecule, ring: readonly number[]): boolean {
+  const inRing = new Set(ring);
+  const residues = [...mol.residues.values()].filter((r) => inRing.has(r.alpha) && inRing.has(r.carbonyl)).length;
+  return residues < 2 && ring.some((a) => carbonylOut(mol, ring, a));
+}
+
+/** How many of a large ring's C=O its corners, each pointing out or not (`convex`), turn into it. */
+export function carbonylsTurnedIn(mol: Molecule, ring: readonly number[], convex: readonly boolean[]): number {
+  return ring.filter((a, i) => !convex[i] && carbonylOut(mol, ring, a)).length;
+}
+
+/** What a large ring's corners in cost by its other groups (`groupsCost`), what is fused on it apart. */
+export function groupsTurnedIn(mol: Molecule, ring: readonly number[], rings: readonly (readonly number[])[], convex: readonly boolean[]): number {
+  const fused = fusedOn(ring, rings);
+  return ring.reduce((s, a, i) => s + (convex[i] || fused.has(a) || carbonylOut(mol, ring, a) ? 0 : groupsCost(mol, ring, a)), 0);
+}
+
+/** How many of a closed shape's C=O pointing in, each corner pointing out or not (`convex`), lay their O nearer than 0.95 of a bond to a ring atom not its own. */
+export function carbonylsOnRing(mol: Molecule, ring: readonly number[], pts: readonly Point[], convex: readonly boolean[]): number {
+  return pocketed(pts, ring.map((a, i) => !convex[i] && carbonylOut(mol, ring, a)), O_TO_RING);
+}
+
+/**
+ * Outlines found for a large ring with as few of its C=O pointing in as its double bonds (`fixed`) and the small rings on it (`held`)
+ * leave: on the lattice, or an odd one closed off it (`oddOutlines`). Its other groups as they are weighed elsewhere, a methyl in
+ * costing little.
+ */
+export function carbonylsOutOutlines(mol: Molecule, ring: readonly number[], rings: readonly (readonly number[])[], fixed: readonly RingDouble[], held: readonly (boolean | undefined)[] | null, off: boolean): Point[][] {
+  const n = ring.length;
+  const base = oddMacrolideCosts(mol, ring, fixed);
+  const stiff = ring.map((a) => carbonylOut(mol, ring, a));
+  const groups = ring.map((a) => groupsCost(mol, ring, a));
+  const costs: OutlineCosts = {
+    atom: (i, convex) => (held && held[i] !== undefined && held[i] !== convex ? HELD : 0) + (convex ? 0 : stiff[i] ? CARBONYL_IN : GROUPS_IN * groups[i]),
+    pair: (i, here, next) => base.pair(i, here, next) + (!here && !next ? DENT_IN : 0),
+  };
+  const classesAll = atomClasses(mol);
+  const terms: OutlineTerms = {
+    area: 1,
+    aspect: 4,
+    target: 0.55,
+    symmetry: 0.1,
+    classes: ring.map((a) => classesAll[a]),
+    groups: groups.map((c, i) => (stiff[i] ? 1 : c)),
+    crowd: CROWD,
+    crowdLeast: CROWD_LEAST,
+    everyGap: true,
+  };
+  const hinge = hingeCostFor(mol, ring, rings);
+  const hingeCost = (i: number) => (held && held[i] !== undefined ? Infinity : hinge(i));
+  const breaks = (pts: readonly Point[]) => {
+    const convex = turnsOf(pts);
+    return convex.some((c, i) => costs.atom(i, c) + costs.pair(i, c, convex[(i + 1) % n]) >= HELD);
+  };
+  const holding = (outlines: Outline[]) => outlines.filter((o) => !breaks(o.pts));
+  if (n % 2) return holding(oddOutlines(n, costs, hingeCost, terms, CARBONYLS_OFFERED)).map((o) => o.pts);
+  const kept = holding(rerank(latticeOutlines(n, costs, terms.area, 40), terms, CARBONYLS_OFFERED));
+  if (kept.length || !off) return kept.map((o) => o.pts);
+  // (none of its size on the lattice: opened off it, as an outline held for the rings on it is (`heldOutlines`))
+  for (const o of holding(rerank(latticeOutlines(n, costs, terms.area, 40, 1), terms, CARBONYLS_OFFERED))) {
+    const pts = openedAtFour(o.pts, (i) => hingeCost(i) < Infinity, (i) => held?.[i] !== undefined, TOUCH_OPENED_TO);
+    if (pts) kept.push({ ...o, pts });
+    if (pts) break;
+  }
+  return [...holding(kept), ...holding(outlinesOpenedTwice(n, costs, hingeCost, terms, CARBONYLS_OFFERED))].map((o) => o.pts);
 }
 
 const heldCache = new WeakMap<Molecule, Map<string, Point[][] | null>>();

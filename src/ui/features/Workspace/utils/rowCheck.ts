@@ -6,14 +6,15 @@
  * no other. Pure.
  */
 import type { CompoundSource, Model, WorkflowSet } from "../store/types";
+import { filledIn } from "./filledMarks";
 import { readMarks } from "./readMarks";
 
 /** Whether a set holds a PDF's compounds: a member whose record has a source. */
 export const holdsCompounds = (set: WorkflowSet): boolean => (set.members ?? []).some((m) => "structure" in m && !!m.record?.sources?.length);
 
-/** Why a row is to be checked, in words, where it is: a number set under another structure too, or a part of its drawing Meno is unsure of. */
-export function toCheck(sources: readonly CompoundSource[], drawingUnsure: boolean): string | null {
-  const said = [...new Set(sources.flatMap((s) => (s.unsure ? [s.unsure] : [])))];
+/** Why a row is to be checked, in words, where it is: a number set under another structure too, a group filled in (`filled`: ./filledMarks), or a part of its drawing Meno is unsure of. */
+export function toCheck(sources: readonly CompoundSource[], drawingUnsure: boolean, filled: readonly string[] = []): string | null {
+  const said = [...new Set([...sources.flatMap((s) => (s.unsure ? [s.unsure] : [])), ...filled])];
   if (drawingUnsure) said.push("parts of its drawing were not read with certainty");
   return said.length ? said.join("; ") : null;
 }
@@ -35,8 +36,9 @@ function marksOf(model: Pick<Model, "atoms" | "bonds">, at: Indexed): ReturnType
 /**
  * Why the row whose structure is the atoms `ids` of `model` is to check, in
  * words (`toCheck`); none where it is not. A row is to check while one of
- * its sources says why (a number under two structures, a caption shared)
- * or a part of its drawing is still marked unsure - one of its atoms read
+ * its sources says why (a number under two structures, a caption shared),
+ * a group of it was filled in from what the PDF says (./statedGroups), or a
+ * part of its drawing is still marked unsure - one of its atoms read
  * from a figure and not said to be checked, or a bond to one, still as it
  * was read. It is answered, and no longer to check:
  * - by an edit, the chemist's or a conversation's: a part changed loses its
@@ -60,15 +62,23 @@ export function rowCheck(model: Pick<Model, "atoms" | "bonds">, ids: readonly nu
   // (all of it said to be checked: answered)
   if (read && !open.size) return null;
   let unsure = false;
+  const filled: string[] = [];
   if (open.size) {
     const marks = marksOf(model, at);
     const own = new Set(ids);
+    // (a group filled in is said by what it is; a mark that says anything else, as a part not read with certainty)
+    const other = (id: number) => {
+      const said = marks.atoms.has(id) ? at.atomOf.get(id)!.unsure!.said : [];
+      const put = said.flatMap((w) => filledIn(w) ?? []);
+      filled.push(...put);
+      return said.length > put.length;
+    };
     unsure =
-      [...open].some((id) => marks.atoms.has(id)) ||
+      [...open].filter(other).length > 0 ||
       [...marks.bonds.keys()].some((id) => {
         const b = at.bondOf.get(id);
         return !!b && own.has(b.a) && (open.has(b.a) || open.has(b.b));
       });
   }
-  return toCheck(sources, unsure);
+  return toCheck(sources, unsure, filled);
 }

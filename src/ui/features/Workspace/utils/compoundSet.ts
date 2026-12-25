@@ -20,7 +20,11 @@
  *   (the maintainer's ruling): each number set under it, or, for a number
  *   that stands for its family alone ("12" for 12a, 12b), each member the
  *   PDF's text names that has no drawing of its own, else the number
- *   itself - once every page has been read, as a compound's card shows it;
+ *   itself - once every page has been read, as a compound's card shows it.
+ *   Where the PDF states what a number's R is ("4a, R = Me"), its row is
+ *   that structure, the group filled in and marked as one to check
+ *   (./statedGroups) - a compound of its own, one row with any drawing of
+ *   the same structure;
  * - a structure in a figure that is a picture is left out (numbers read
  *   from pictures are not taken yet), and one not read is said, not made
  *   a row.
@@ -32,6 +36,7 @@ import type { Box } from "../../../../lib/pdf/figures";
 import type { CompoundSource, Model } from "../store/types";
 import { marksBetween, wordAt, type PageText } from "../../../../lib/pdf/text";
 import type { LabelPlace } from "./compoundIndex";
+import { filledIn } from "./filledMarks";
 import { mentionAt } from "./compoundMentions";
 import { familyOf, isVariableLabel } from "./pageStructures";
 import { STEREO_COLUMN, STEREO_NOT_WRITTEN } from "../workflow/structuresTable";
@@ -61,13 +66,14 @@ export function regionOf(text: string | undefined): PdfRegion | null {
 }
 
 /** Whether a drawing shows a variable group (pageStructures `isVariableLabel`): a family's generic drawing. */
-const generic = (m: Model) => m.atoms.some((a) => isVariableLabel(a.el));
+export const generic = (m: Model) => m.atoms.some((a) => isVariableLabel(a.el));
 
 /**
  * A PDF's compounds as rows (see above): from every number of its index with the structure it is set by (`places`, in the PDF's order),
  * and each structure it draws with no number (`label` empty: its place its drawing's own),
  * what each structure reads as (`readOf`: none where it is not read), and, for a number that stands for its family alone, the members its
- * text names (`named`) - asked only once the whole PDF has been read (`whole`).
+ * text names (`named`) - asked only once the whole PDF has been read (`whole`); and what a number's own structure is where its
+ * drawing is its family's and the PDF states its groups (`filled`: none where it states none - "wait" where a page not read yet may).
  */
 export function compoundRows(
   pdf: string,
@@ -75,6 +81,7 @@ export function compoundRows(
   readOf: (place: LabelPlace) => StructureRead | null,
   whole: boolean,
   named: (family: string) => readonly Named[] = () => [],
+  filled: (place: LabelPlace, label: string) => StructureRead | "wait" | null = () => null,
 ): CompoundRows {
   const unread: CompoundRows["unread"] = [];
   // (each drawing once - one may carry several numbers - in the PDF's order, with its numbers in theirs)
@@ -104,8 +111,16 @@ export function compoundRows(
   }
   for (const d of drawings.values()) if (!generic(d.read.model)) for (const l of d.labels) if (l.label) drawnOwn.add(l.label);
   const rows = new Map<string, CompoundRow>();
-  const add = (key: string, model: Model, source: CompoundSource) => {
-    const row = rows.get(key) ?? rows.set(key, { key, model, sources: [] }).get(key)!;
+  // (the rows shown as a family's drawing filled in; and, by each source of such a drawing, what was filled in for it)
+  const shownFilled = new Set<CompoundRow>();
+  const filledFor = new Map<CompoundSource, string>();
+  const add = (key: string, model: Model, source: CompoundSource, isFilled = false) => {
+    const had = rows.get(key);
+    const row = had ?? rows.set(key, { key, model, sources: [] }).get(key)!;
+    if (isFilled) filledFor.set(source, model.atoms.flatMap((a) => a.unsure?.said.flatMap((w) => filledIn(w) ?? []) ?? []).filter((w, i, all) => all.indexOf(w) === i).join(", "));
+    if (!had && isFilled) shownFilled.add(row);
+    // (a structure the PDF draws whole somewhere is shown as it is drawn there, not as its family's drawing filled in)
+    if (had && !isFilled && shownFilled.delete(row)) row.model = model;
     if (!row.sources.some((s) => s.at === source.at && s.label === source.label && s.named === source.named)) row.sources.push(source);
   };
   for (const d of drawings.values()) {
@@ -124,24 +139,36 @@ export function compoundRows(
       for (const l of d.labels) add(base, read.model, source(l));
       continue;
     }
-    // (a family's generic drawing: a row for each number it stands for, the same drawing on each)
+    // (a family's generic drawing: a row for each number it stands for - its own structure, where the PDF states its groups, else the
+    //  same drawing on each)
+    const addMember = (l: { label: string; place: LabelPlace }, from: CompoundSource) => {
+      const own = from.label ? filled(l.place, from.label) : null;
+      if (own === "wait") return;
+      add(own?.identity ?? (from.label ? `${base} #${from.label}` : base), own?.model ?? read.model, from, !!own);
+    };
     for (const l of d.labels) {
       if (!l.place.generic) {
-        add(l.label ? `${base} #${l.label}` : base, read.model, source(l));
+        addMember(l, source(l));
         continue;
       }
       // (a number standing for its family alone: each member the text names with no drawing of its own, else the number itself - only
       //  once every page is read, where a member's own drawing, or its name, may yet be)
       if (!whole) continue;
       const members = named(l.label).filter((m) => familyOf(m.label) === l.label && !drawnOwn.has(m.label));
-      if (!members.length) add(`${base} #${l.label}`, read.model, source(l));
+      if (!members.length) addMember(l, source(l));
       const firstOf = new Map<string, Named>();
       for (const m of members) if (!firstOf.has(m.label)) firstOf.set(m.label, m);
-      for (const m of firstOf.values()) add(`${base} #${m.label}`, read.model, { ...source(l), label: m.label, named: refText({ ...m.at, box: boxOf(m.at.box) }) });
+      for (const m of firstOf.values()) addMember(l, { ...source(l), label: m.label, named: refText({ ...m.at, box: boxOf(m.at.box) }) });
     }
   }
   // (a number on two rows - set under two structures that are not the same: each of its sources there unsure)
   const all = [...rows.values()];
+  // (a number whose groups were filled in, on the row of a structure drawn whole under other numbers alone: the tie is what was filled in - to check)
+  for (const r of all) {
+    if (shownFilled.has(r)) continue;
+    const drawnAs = new Set(r.sources.flatMap((s) => (s.label && !filledFor.has(s) ? [s.label] : [])));
+    r.sources = r.sources.map((s) => (filledFor.has(s) && !drawnAs.has(s.label!) ? { ...s, unsure: [s.unsure, `${s.label} with ${filledFor.get(s)}`].filter(Boolean).join("; ") } : s));
+  }
   const rowsOf = new Map<string, CompoundRow[]>();
   for (const r of all) for (const s of r.sources) if (s.label) rowsOf.set(s.label, [...new Set([...(rowsOf.get(s.label) ?? []), r])]);
   for (const r of all)

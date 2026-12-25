@@ -5,6 +5,7 @@ import { drawingOf } from "../chem/drawing";
 import { keepsAny, keptBondMoved, keptCentreMoved, statedOf } from "../configuration/kept";
 import { identityInputOf } from "../chem/identityOf";
 import { ownPlace, unitsOf, type GivenPlace, type IdentityInput } from "../../../../lib/chem/identity";
+import { keptRecent } from "../../../../lib/core/keptRecent";
 import type { ArrowAtomMap, Model, Molecule3D } from "../store/types";
 
 type Atom = Model["atoms"][number];
@@ -12,18 +13,29 @@ type Bond = Model["bonds"][number];
 
 /** A drawing's atoms by id, and each atom's bonds: made once for each drawing, so that a structure is read in the time its own atoms take, not the page's (`pageIndex`). */
 export type PageIndex = { byId: ReadonlyMap<number, Atom>; bondsOf: ReadonlyMap<number, readonly Bond[]> };
-const indexes = new WeakMap<Model, PageIndex>();
+/** How many atoms and bonds the drawings whose indexes are kept have in all: a page of ten thousand atoms keeps its last four. */
+export const INDEXED_MOST = 100_000;
+const indexes = keptRecent<Model, PageIndex>(INDEXED_MOST, (model) => model.atoms.length + model.bonds.length);
 
-/** A drawing's index (`PageIndex`), made the first time it is asked for and kept while the drawing is. */
+/**
+ * A drawing's index (`PageIndex`), made the first time it is asked for and kept while it is among the drawings asked about last
+ * (lib/core/keptRecent): each step of the undo history holds the drawing as it was, and would hold its index with it.
+ */
 export function pageIndex(model: Model): PageIndex {
   const had = indexes.get(model);
   if (had) return had;
   const byId = new Map(model.atoms.map((a) => [a.id, a]));
   const bondsOf = new Map<number, Bond[]>();
-  for (const b of model.bonds) for (const end of b.a === b.b ? [b.a] : [b.a, b.b]) bondsOf.set(end, [...(bondsOf.get(end) ?? []), b]);
-  const index = { byId, bondsOf };
-  indexes.set(model, index);
-  return index;
+  const add = (end: number, b: Bond) => {
+    const at = bondsOf.get(end);
+    if (at) at.push(b);
+    else bondsOf.set(end, [b]);
+  };
+  for (const b of model.bonds) {
+    add(b.a, b);
+    if (b.b !== b.a) add(b.b, b);
+  }
+  return indexes.keep(model, { byId, bondsOf });
 }
 
 /** The atoms `signatureOf` reads of a structure whose atoms are `ids`: those, and the stars and the labels bound to them. */
