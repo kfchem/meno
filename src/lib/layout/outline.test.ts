@@ -159,6 +159,130 @@ describe("an odd ring's outlines", () => {
   });
 });
 
+describe("the search for an odd ring's closures, done without working every one out", () => {
+  const [ring] = latticeOutlines(16, free, 1, 1);
+  /** Each way of bending the ring of 15 left by its atom 0 taken out: the two atoms beside the gap, and two more. */
+  const left = ring.pts.slice(1);
+  const n = left.length;
+  const ways = Array.from({ length: n }, (_, h3) => Array.from({ length: n }, (_, h4) => [h3, h4] as const))
+    .flat()
+    .filter(([h3, h4]) => h3 > 0 && h4 > h3 && h4 < n - 1);
+
+  /** What a closure's four bends cost, by the angles of the ring as closed: each its angle off 120 in tens, squared, and ten a degree past 108 to 135. */
+  const cost = (pts: readonly { x: number; y: number }[], hinges: readonly number[]) => {
+    const angles = bondAngles(pts);
+    return hinges.reduce((s, i) => s + ((angles[i] - 120) / 10) ** 2 + 10 * Math.max(0, 108 - angles[i], angles[i] - 135), 0);
+  };
+
+  /** How near two atoms not bonded of a ring come. */
+  const nearest = (pts: readonly { x: number; y: number }[]) =>
+    Math.min(...pts.flatMap((p, i) => pts.slice(i + 2).flatMap((q, k) => (i === 0 && i + 2 + k === pts.length - 1 ? [] : [dist(p, q)]))));
+
+  it("finds the four bends that cost least: no other way round the linkage, a degree at a time, costs less by more than a quarter of a degree's worth", () => {
+    // (the linkage by hand: b on the circle of one round a, h3 where b..h3 and h3..h4 keep their lengths, on the side it lies on)
+    const [a, b] = [n - 1, 0];
+    let closures = 0;
+    for (const [h3, h4] of ways) {
+      const closed = closeAtFour(left, a, b, h3, h4);
+      const [A, H4] = [left[a], left[h4]];
+      const [L1, L2] = [dist(left[b], left[h3]), dist(left[h3], left[h4])];
+      const side = Math.sign((left[h4].x - left[b].x) * (left[h3].y - left[b].y) - (left[h4].y - left[b].y) * (left[h3].x - left[b].x));
+      let least = Infinity;
+      let near = Infinity;
+      for (let deg = 0; deg < 360; deg++) {
+        const B = { x: A.x + Math.cos((deg * Math.PI) / 180), y: A.y + Math.sin((deg * Math.PI) / 180) };
+        const d = dist(B, H4);
+        if (d > L1 + L2 || d < Math.abs(L1 - L2) || d < 1e-9) continue;
+        const along = (L1 * L1 - L2 * L2 + d * d) / (2 * d);
+        const off = side * Math.sqrt(Math.max(0, L1 * L1 - along * along));
+        const H3 = { x: B.x + ((H4.x - B.x) * along - (H4.y - B.y) * off) / d, y: B.y + ((H4.y - B.y) * along + (H4.x - B.x) * off) / d };
+        const moved = (from0: (typeof left)[0], to0: (typeof left)[0], from: (typeof left)[0], to: (typeof left)[0]) => (p: (typeof left)[0]) => {
+          const t = Math.atan2(to.y - from.y, to.x - from.x) - Math.atan2(to0.y - from0.y, to0.x - from0.x);
+          return { x: from.x + Math.cos(t) * (p.x - from0.x) - Math.sin(t) * (p.y - from0.y), y: from.y + Math.sin(t) * (p.x - from0.x) + Math.cos(t) * (p.y - from0.y) };
+        };
+        const [m1, m2] = [moved(left[b], left[h3], B, H3), moved(left[h3], left[h4], H3, H4)];
+        const pts = left.map((p, i) => (i === b ? B : i === h3 ? H3 : i > b && i < h3 ? m1(p) : i > h3 && i < h4 ? m2(p) : p));
+        // (0 where the ring runs straight through the atom, whatever the last digits say)
+        const turnOf = (ps: readonly { x: number; y: number }[], i: number) => {
+          const turn = (ps[i].x - ps[(i - 1 + n) % n].x) * (ps[(i + 1) % n].y - ps[i].y) - (ps[i].y - ps[(i - 1 + n) % n].y) * (ps[(i + 1) % n].x - ps[i].x);
+          return Math.abs(turn) < 1e-6 ? 0 : Math.sign(turn);
+        };
+        if ([h3, h4].some((i) => turnOf(pts, i) !== turnOf(left, i))) continue;
+        if (cost(pts, [a, b, h3, h4]) < least) [least, near] = [cost(pts, [a, b, h3, h4]), nearest(pts)];
+      }
+      if (!closed) {
+        // (none only where no way round closes it with h3 and h4 turned as they were, or the best has two atoms too near)
+        expect(near === Infinity || near < 0.77, `${h3}, ${h4}: ${near}`).toBe(true);
+        continue;
+      }
+      closures++;
+      expect(cost(closed, [a, b, h3, h4]), `${h3}, ${h4}`).toBeLessThan(least + 2);
+    }
+    expect(closures).toBeGreaterThan(10);
+  });
+
+  it("passes over a closure that costs more than it may, and gives any other as it would have been", () => {
+    let over = 0;
+    for (const [h3, h4] of ways) {
+      const closed = closeAtFour(left, n - 1, 0, h3, h4);
+      if (!closed) continue;
+      // (as a closure is weighed against another: 0.3 for each bend's tens of degrees off 120, squared, 1 for each degree past 108 to
+      // 135, and 1.5 for each bond off the grid most of them lie on)
+      const hinges = [n - 1, 0, h3, h4];
+      const angles = bondAngles(closed);
+      const bent = hinges.reduce((s, i) => s + 0.3 * ((angles[i] - 120) / 10) ** 2 + Math.max(0, 108 - angles[i], angles[i] - 135), 0);
+      const way = closed.map((p, i) => (Math.atan2(closed[(i + 1) % n].y - p.y, closed[(i + 1) % n].x - p.x) * 180) / Math.PI);
+      const alike = (u: number, v: number) => Math.abs(((((u - v) % 30) + 45) % 30) - 15) < 1.5;
+      const own = bent + 1.5 * (n - Math.max(...way.map((u) => way.filter((v) => alike(u, v)).length)));
+      expect(closeAtFour(left, n - 1, 0, h3, h4, own + 0.01), `${h3}, ${h4}`).toEqual(closed);
+      if (closeAtFour(left, n - 1, 0, h3, h4, own - 0.01) === null) over++;
+    }
+    expect(over).toBeGreaterThan(10);
+  });
+
+  it("closes no ring so that two atoms not bonded come nearer than 0.75 of a bond", () => {
+    // (a ring of 18 folded so that, its atom 7 out, two ways of closing it bring atoms to 0.63 to 0.75)
+    const folded = latticeOutlines(18, free, 1, 8)[5].pts;
+    const open = [...folded.slice(8), ...folded.slice(0, 7)];
+    let closures = 0;
+    for (let h3 = 1; h3 < 15; h3++) {
+      for (let h4 = h3 + 1; h4 < 16; h4++) {
+        const closed = closeAtFour(open, 16, 0, h3, h4);
+        if (!closed) continue;
+        closures++;
+        expect(nearest(closed), `${h3}, ${h4}`).toBeGreaterThanOrEqual(0.75);
+      }
+    }
+    expect(closures).toBeGreaterThan(10);
+  });
+
+  it("asks what each atom's turn and each two neighbours' cost once, though every way round reads them", () => {
+    let atoms = 0;
+    let pairs = 0;
+    latticeOutlines(16, { atom: () => (atoms++, 0), pair: () => (pairs++, 0) }, 1, 5);
+    expect([atoms, pairs]).toEqual([2 * 16, 4 * 16]);
+  });
+
+  it("gives as many outlines as it is asked for while the ring has them, the best of them those it gives when asked for fewer", () => {
+    // (a 13-ring whose atoms 0, 1, 7 and 8 cost ten each pointing in)
+    const costs: OutlineCosts = { atom: (i, convex) => (!convex && [0, 1, 7, 8].includes(i) ? 10 : 0), pair: (_, here, next) => (here || next ? 0 : 1.5) };
+    const [three, twelve] = [3, 12].map((count) => oddOutlines(13, costs, () => 1, alike(13), count));
+    expect([three.length, twelve.length]).toEqual([3, 12]);
+    expect(twelve.slice(0, 3)).toEqual(three);
+    for (const o of twelve) expect(closedApart(o)).toBe(true);
+  }, measured(1_500));
+
+  it("closes a ring at every gap where it is asked to, not at the likeliest three alone: every dear atom out, where three gaps leave one in", () => {
+    // (a 13-ring whose atoms 0, 1, 2, 3, 8 and 11 cost ten each pointing in)
+    const costs: OutlineCosts = { atom: (i, convex) => (!convex && [0, 1, 2, 3, 8, 11].includes(i) ? 10 : 0), pair: (_, here, next) => (here || next ? 0 : 1.5) };
+    const fewestIn = (found: readonly Outline[]) => Math.min(...found.map((o) => o.convex.reduce((s, c, i) => s + costs.atom(i, c), 0)));
+    const every = oddOutlines(13, costs, () => 1, { ...alike(13), everyGap: true }, 3);
+    for (const o of every) expect(closedApart(o)).toBe(true);
+    expect(fewestIn(every)).toBe(0);
+    expect(fewestIn(oddOutlines(13, costs, () => 1, alike(13), 3))).toBe(10);
+  }, measured(1_450));
+});
+
 describe("an odd ring closed with no two corners side by side pointing in", () => {
   /** Whether each atom of a closed ring is a corner pointing out, read from its places alone. */
   const corners = (o: Outline) => {

@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { measured } from "../../testing/timeouts";
 import type { Grown } from "./assemble";
-import { esterOnLeft, lactoneBreaches, lactonesCounterclockwise, lactonesIn, lactonesLaid, numberedCounterclockwise, type LaidLactone } from "./lactoneFrame";
+import { esterOnLeft, lactoneBreaches, lactonesCounterclockwise, lactonesIn, lactonesLaid, lactonesLow, numberedCounterclockwise, type LaidLactone } from "./lactoneFrame";
 import { perceive } from "./perceive";
 import { fromSmiles } from "./testdata/fromSmiles";
 import { shuffled } from "./testdata/shuffled";
@@ -112,6 +112,17 @@ describe("where the ester lies and which way the numbering runs", () => {
     expect(lactonesCounterclockwise([twelve(false)], pos)).toBe(0);
     expect(lactonesCounterclockwise([twelve(true), twelve(false), twelve(true)], pos)).toBe(2);
     expect(lactonesCounterclockwise([], pos)).toBe(0);
+  });
+
+  it("how low the esters lie: two where C-1 and the ring O are both below the middle, one more where the C=O points left there, not down", () => {
+    // (numbered down, C-1 at `from` and its ring O, atom 1, 30 degrees on: at 190 and 220 both below, the C=O - straight out from C-1 -
+    // near level; at 225 and 255 both below, it points down as much as left; at 165 and 195 C-1 is above, at 150 and 180 both)
+    const low = (from: number) => lactonesLow([twelve(false)], (a) => ring(12, from).get(a)!);
+    expect([190, 225, 165, 150, 15].map(low)).toEqual([3, 2, 0, 0, 0]);
+    // (each ring by its own ester: the second's ring O, numbered up, at 160, above)
+    expect(lactonesLow([twelve(false), twelve(false)], (a) => ring(12, 190).get(a)!)).toBe(6);
+    expect(lactonesLow([twelve(false), twelve(true)], (a) => ring(12, 190).get(a)!)).toBe(3);
+    expect(lactonesLow([], (a) => ring(12, 190).get(a)!)).toBe(0);
   });
 
   it("the breaches counted, and of drawings those with the fewest kept in their order - all of them where they are alike", () => {
