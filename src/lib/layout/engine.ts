@@ -560,14 +560,14 @@ function marksAgainstSolid(input: LayoutInput, mol: Molecule, laid: Layout2D, na
 /** A molecule's drawing in its own order kept for later (`laidOutBefore`). */
 function kept(key: string, laid: Layout2D): void {
   laidOutBefore.set(key, laid);
-  if (laidOutBefore.size > LAID_OUT_KEPT) laidOutBefore.delete(laidOutBefore.keys().next().value!);
+  oldestLetGo(laidOutBefore);
 }
 
 /** A molecule's drawing in its own order handed back in the order `input` gives, as it finally stands, and kept for later. */
 function finished(input: LayoutInput, given: string, laid: Layout2D, to: number[]): Layout2D {
   const out = asItStands(input, restored(structuredClone(laid), to));
   laidOutAsGiven.set(given, structuredClone(out));
-  if (laidOutAsGiven.size > LAID_OUT_KEPT) laidOutAsGiven.delete(laidOutAsGiven.keys().next().value!);
+  oldestLetGo(laidOutAsGiven);
   return out;
 }
 
@@ -614,6 +614,19 @@ const laidOutBefore = new Map<string, Layout2D>();
 
 /** How many molecules `layout2D` keeps laid out, the least recently asked for going first. */
 const LAID_OUT_KEPT = 64;
+/** And how many atoms those may have in all: a drawing is kept with what it was measured by, over 2 kB an atom. The last two are kept whatever they have. */
+export const LAID_OUT_ATOMS = 6400;
+
+/** Lets go of the molecules laid out longest ago, past how many are kept and how many atoms they may have (`LAID_OUT_KEPT`, `LAID_OUT_ATOMS`). */
+export function oldestLetGo(kept: Map<string, Pick<Layout2D, "x">>): void {
+  let atoms = 0;
+  for (const laid of kept.values()) atoms += laid.x.length;
+  for (const [key, laid] of kept) {
+    if (kept.size <= 2 || (kept.size <= LAID_OUT_KEPT && atoms <= LAID_OUT_ATOMS)) break;
+    kept.delete(key);
+    atoms -= laid.x.length;
+  }
+}
 
 /**
  * Each six-bond atom laid out as three lines through it (`octahedronUpright`) with its donors back on their spokes: a single donor a
@@ -814,6 +827,9 @@ export function layout2DWithoutBridgesInside(input: LayoutInput): Layout2D {
     kept[1].forEach((v, k) => laidOutBefore.set(k, v));
   }
 }
+
+/** How many molecules `layout2D` keeps laid out (for tests). */
+export const laidOutHeld = (): number => laidOutBefore.size;
 
 /** Forget the molecules `layout2D` keeps laid out (for tests that lay the same molecule out in several orders). */
 export function forgetLaidOut(): void {

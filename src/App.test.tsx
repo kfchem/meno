@@ -5,6 +5,8 @@
  * draws besides is left out here.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import * as THREE from "three";
 import { act } from "react";
 import { createRoot, extend } from "@react-three/fiber";
@@ -85,6 +87,11 @@ extend({ Div: THREE.Group, Input: THREE.Group, Span: THREE.Group, Button: THREE.
 
 const canvas = () => ({ style: {}, width: 800, height: 600, addEventListener: () => undefined, removeEventListener: () => undefined }) as unknown as HTMLCanvasElement;
 const nothing = { render: () => {}, setPixelRatio: () => {}, setSize: () => {}, getPixelRatio: () => 1, shadowMap: {}, xr: { addEventListener: () => {}, removeEventListener: () => {}, setAnimationLoop: () => {} } };
+
+/** The engine's collector, asked to run now (Node's own way to it), and a holder that does not keep what it holds. */
+setFlagsFromString("--expose_gc");
+const collect = runInNewContext("gc") as () => void;
+const Weakly = (globalThis as unknown as { WeakRef: new (of: object) => { deref(): object | undefined } }).WeakRef;
 
 /** Meno's window, as the chemist has it. */
 async function shell() {
@@ -202,6 +209,36 @@ describe("the app's shell, left", () => {
     await ended();
     await w.waits(20);
     expect([w.asked(), app.left]).toEqual([null, ["none"]]);
+  });
+
+  it("lets go of a page's document once the page is closed, the first one's as any other's: its undo history goes with it", async () => {
+    const w = await shell();
+    const [first] = w.ctl().tabOrder;
+    // (only told whether it is still there: held by nothing here)
+    const docs = [new Weakly(w.docOf(first))];
+    await w.changes(first);
+    await w.does(() => w.ctl().add());
+    const second = w.ctl().tabOrder.find((id) => id !== first)!;
+    docs.push(new Weakly(w.docOf(second)));
+    await w.changes(second);
+    await w.does(() => w.ctl().add());
+    for (const id of [first, second]) {
+      await w.does(() => w.ctl().close(id));
+      await w.does(w.asked()!.onDiscard);
+    }
+    // (drawn again since, so that the drawing before is no longer React's own)
+    const [left] = w.ctl().tabOrder;
+    for (let i = 0; i < 3; i++) await w.changes(left);
+    await w.does(() => w.ctl().add());
+    await w.does(() => w.ctl().select(left));
+    let gone = 0;
+    for (let i = 0; i < 20 && gone < docs.length; i++) {
+      await w.waits(10);
+      collect();
+      gone = docs.filter((d) => d.deref() === undefined).length;
+    }
+    expect(gone).toBe(2);
+    expect(w.docOf(left).getState()).toBeTruthy();
   });
 
   it("brings in front the tab whose save was not written", async () => {

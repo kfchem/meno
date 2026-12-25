@@ -830,8 +830,13 @@ export default function App() {
       dispatch({ type: "ADD_TAB", tab: viewRegistry.workspace.create("Workspace") });
     },
     openFiles: pickFiles,
-    // (the tab in front's document, where its kind keeps one: Undo's, as the keys')
-    doc: state.activeId && state.tabsById[state.activeId] ? getDocument(state.tabsById[state.activeId]) : undefined,
+    // (the tab in front's document, where its kind keeps one: Undo's, as the keys'. Got as it is asked for, never held here: what the app's
+    //  first drawing made - `getDocument` itself - lasts as long as the app, and all of that drawing with it: the first page's document,
+    //  its whole history, would stay after the page was closed)
+    get doc() {
+      const front = state.activeId ? state.tabsById[state.activeId] : undefined;
+      return front && getDocument(front);
+    },
     // (the workspace in front, as Ctrl/Cmd+S saves it)
     ...(state.activeId && state.tabsById[state.activeId]?.content.kind === "workspace"
       ? { save: () => void saverOf(state.activeId!)?.(), saveAs: () => void saverAsOf(state.activeId!)?.() }
