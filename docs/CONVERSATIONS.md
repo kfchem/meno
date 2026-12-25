@@ -1019,7 +1019,11 @@ one change set.
   up*). A structure's words and number go with it, and arrows between atoms are
   laid again. Its answer says what reads otherwise now: a centre a substituent
   was moved across reads the other way (`centres`: C2 now S), a drawn H the
-  other of its pair (`hydrogens`).
+  other of its pair (`hydrogens`) - and what stayed where it was, named apart
+  (`notMoved`): an atom beside a label whose group would say another
+  configuration there (docs/EDITOR-2D.md, *A group held under its label*).
+  The atoms of one call move together or not at all; a step, a set or an
+  orbital on no atom named with them goes either way.
 - **Turn**, `{"command": "turn", "id": "structure:12", "angle": 90}`: one
   structure, named by itself or any of its atoms, turned about its middle
   by an angle in degrees, anticlockwise as the page is seen, as its turn

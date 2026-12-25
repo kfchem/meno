@@ -274,7 +274,8 @@ Refused, nothing changed, where anything that would go with it lies outside the 
 A set's frame follows what it holds;
 a structure moved clear out of its set's frame leaves the set (name the set to move both), and one moved into a set's frame joins it: a step runs on what its set holds then, so the answer names each ("leftSet", "joinedSet"), and a set that holds nothing now, with the steps that take it ("emptied"): tell the person.
 As after a drag, what no set holds is eased off a set's frame or a card it lies over, and a set that a frame grows over is moved clear: the answer names each, and how far ("movedAside").
-It says too what reads otherwise now: a centre a substituent was moved across, which H a drawn H is.
+It says too what reads otherwise now: a centre a substituent was moved across, which H a drawn H is;
+and what could not be moved and stayed ("notMoved").
 "turn": one structure turned about its middle by an "angle" in degrees, anticlockwise - `{"command": "turn", "id": "structure:12", "angle": 90}` - or turned over, "over" "left to right" | "top to bottom" - `{"command": "turn", "id": "structure:12", "over": "left to right"}`.
 Every configuration is kept, R and S, E and Z, which H a drawn H is;
 its words, number and arrows go along.

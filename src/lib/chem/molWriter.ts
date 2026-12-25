@@ -1,7 +1,7 @@
 import { NOMINAL_BOND_LENGTH } from "./acs";
 import { wedgeNarrowAtom } from "./layout2d";
 import { abbreviationOf, abbreviationStructure } from "./abbreviations";
-import { placedAbbreviation } from "./abbreviationPlace";
+import { heldAsItLies, placedAbbreviation, standingBeside } from "./abbreviationPlace";
 import { COORDINATION_BOND, type AbbreviationStructure, type AtomChem, type BondChem, type SgroupMark } from "./molecule";
 import { ladderElement, valenceCounts, valencesAt, type CountedAtom, type CountedBond, type Radical } from "./perception/hydrogens";
 import { overBonded, type OverBond } from "./perception/overBonded";
@@ -14,6 +14,7 @@ import { greatest, least } from "./lists";
 import { isMetal } from "../layout/perceive";
 import { takesLentPair } from "./perception/elements";
 import { boundLigandStructure } from "./boundLigand";
+import { openInLine } from "./openAtLabel";
 import { atomParities } from "./ctfileParity";
 
 /** An atom to write: what it is (./molecule), and where, in the editor's world units. */
@@ -170,8 +171,10 @@ function prepared(model: WriterModel): { model: WriterModel; sups: Sup[]; aliase
   const bonds = model.bonds.map((b) => ({ ...b }));
   const sups: Sup[] = [];
   const aliases = new Map<number, string>();
+  const held = new Set<number>();
   let nextId = Math.max(0, greatest(model.atoms.map((a) => a.id))) + 1;
   const byId = new Map(atoms.map((a) => [a.id, a]));
+  const beside = standingBeside(model);
   for (const a of model.atoms) {
     // (an element's atom, as most are, written as it is - without going through the bonds for it)
     if (writtenAsIs(a)) continue;
@@ -182,19 +185,16 @@ function prepared(model: WriterModel): { model: WriterModel; sups: Sup[]; aliase
     const bondless = NO_BONDS.has(a.el) && touching.length > 0;
     const variable = VARIABLES.has(a.el) && touching.length === 1 && !a.charge;
     if ((ELEMENT_SYMBOLS.has(a.el) && !a.abbrev && !bondless && !variable) || RESERVED.has(a.el) || a.list) continue;
-    const first = touching[0] ? byId.get(touching[0].a === a.id ? touching[0].b : touching[0].a) : undefined;
     // (bonded more than once - an NMe in a chain - laid out away from all its bonds, as a drawn substituent is)
-    const toward = touching.flatMap((b) => {
-      const o = byId.get(b.a === a.id ? b.b : b.a);
-      return o ? [{ x: o.x - a.x, y: o.y - a.y }] : [];
-    });
+    const toward = beside(a.id);
+    const first = toward.length ? toward[0] : null;
     // (a label on a metal that names a ligand bound so - Cp, allyl, CO - written out as bound: lib/chem/boundLigand)
-    const bound = !a.abbrev && touching.length === 1 && first && isMetal(first.el) ? boundLigandStructure(a.el, { x: first.x - a.x, y: first.y - a.y }) : null;
+    const bound = !a.abbrev && touching.length === 1 && first && isMetal(byId.get(first.id)!.el) ? boundLigandStructure(a.el, first) : null;
     const structure: AbbreviationStructure | null =
-      a.abbrev ??
+      (a.abbrev && heldAsItLies(a.abbrev, first)) ??
       bound ??
       (abbreviationOf(a.el)
-        ? placedAbbreviation(a.el, toward.length > 1 ? toward : first ? { x: first.x - a.x, y: first.y - a.y } : null, NOMINAL_BOND_LENGTH)
+        ? placedAbbreviation(a.el, toward.length > 1 ? toward : first, NOMINAL_BOND_LENGTH)
         : null);
     if (!structure || !structure.atoms.length) {
       aliases.set(a.id, a.el);
@@ -202,6 +202,7 @@ function prepared(model: WriterModel): { model: WriterModel; sups: Sup[]; aliase
     }
     const head = structure.attach[0] ?? 0;
     const ids = structure.atoms.map((_, k) => (k === head ? a.id : nextId++));
+    if (a.abbrev) for (const id of ids) held.add(id);
     const at = byId.get(a.id)!;
     structure.atoms.forEach((s, k) => {
       const { x, y, ...chem } = s;
@@ -239,7 +240,8 @@ function prepared(model: WriterModel): { model: WriterModel; sups: Sup[]; aliase
     }
     sups.push({ label: a.el, atoms: [a.id, ...ids.filter((id) => id !== a.id)] });
   }
-  return { model: { atoms, bonds }, sups, aliases };
+  // (a held group's double bond its label stands in line with: of neither E nor Z, as the page's own reading has it)
+  return { model: openInLine({ atoms, bonds }, held), sups, aliases };
 }
 
 /**

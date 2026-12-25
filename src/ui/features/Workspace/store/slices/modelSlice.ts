@@ -28,6 +28,7 @@ import type { DocumentStore } from "../../../../../lib/doc";
 import * as ops from "../../document";
 import { removeConversations } from "../../conversation/ops";
 import { depthStored, recognisedDepthOf } from "../../chem/depthHeld";
+import { heldDrawnOut, heldSaying, heldTurnedOver, heldTurnedSaying, labelsTurnedWhole } from "../../chem/heldGroup";
 import { renumbering } from "../../chem/atomMap";
 import { crossingsApart, whileMoving } from "../../chem/crossings";
 import { useReadings } from "../../../../../lib/calc/readings";
@@ -195,14 +196,33 @@ function turnOverIn(doc: DocumentStore<WorkspaceDocument>, st: EditorState, turn
   const mid = turnOverMiddle(st, { arrows: among.arrows, pluses: among.pluses, captions: words })!;
   // (a ring in perspective with no depth: its worked-out depth stored first, so that it is turned over as one drawn with depth is - the
   //  same compound seen from its other side, not its mirror image: chem/depthHeld)
-  const held = recognisedDepthOf(model, turning);
-  const base = held.size ? depthStored({ ...ops.emptyWorkspaceDocument(), model }, held).model : model;
+  // (the groups labels hold as they were drawn turned over with them, drawn out for it: chem/heldGroup)
+  const under = heldDrawnOut(model, labelsTurnedWhole(model, turning));
+  const all = under.groups.size ? new Set([...turning, ...[...under.groups.values()].flatMap((g) => g.atoms)]) : turning;
+  const held = recognisedDepthOf(under.model, all);
+  const base = held.size ? depthStored({ ...ops.emptyWorkspaceDocument(), model: under.model }, held).model : under.model;
   // (and each centre it turns with only some of its neighbours, or whose neighbour it turns, kept too: configuration/turnedOver)
-  const over = keepingCentres(base, turning, turnedOver(base, turning, axis, mid));
-  const mirrored = (p: { id: number; x: number; y: number }) => ({ id: p.id, x: axis === "vertical" ? 2 * mid.x - p.x : p.x, y: axis === "horizontal" ? 2 * mid.y - p.y : p.y });
+  const over = keepingCentres(base, all, turnedOver(base, all, axis, mid));
+  // (a label has no depth of its own: its group's is its group's)
+  const depths = new Map([...held].filter(([id]) => !under.groups.has(id)));
+  const mirroredAt = (p: { x: number; y: number }) => ({ x: axis === "vertical" ? 2 * mid.x - p.x : p.x, y: axis === "horizontal" ? 2 * mid.y - p.y : p.y });
+  const mirrored = (p: { id: number; x: number; y: number }) => ({ id: p.id, ...mirroredAt(p) });
+  const places = over.atoms.map((p) => (under.groups.has(p.id) ? { id: p.id, ...mirroredAt(under.groups.get(p.id)!.at) } : p));
+  const groups = heldTurnedOver(under, base, over, axis, mirroredAt);
   const scheme = { arrows: turnedOverArrows(among.arrows, mid, axis), pluses: among.pluses.map(mirrored), captions: words.map(mirrored) };
   // (and the electron-pushing arrows on it, each bent to its other side, and its orbitals, each as its image points)
-  doc.edit("turn over", (d) => ops.turnOrbitalsOver(ops.turnPushesOver(ops.placeMarks(ops.placeAtoms(depthStored(d, held), over.atoms, over.bonds), { markAts, ...scheme, ...turnedOverRest(st, axis, mid) }), turning), d, turning, axis));
+  const turned = (d: WorkspaceDocument) => {
+    const laid = ops.placeAtoms(ops.withHeldGroups(depthStored(d, depths), groups), places, over.bonds);
+    // (a group whose label is turned over without all its neighbours, or they without it: its centres say what they said, as `keepingCentres`
+    //  keeps those drawn, and a double bond what the page shows of it)
+    const said = heldTurnedSaying(d.model, laid.model, { atoms: turning, axis });
+    return said && { ...laid, model: said };
+  };
+  // (where no place of a group can say it, nothing is turned over, as nothing is moved: `heldAsMoved`)
+  doc.edit("turn over", (d) => {
+    const to = turned(d);
+    return !to ? d : ops.turnOrbitalsOver(ops.turnPushesOver(ops.placeMarks(to, { markAts, ...scheme, ...turnedOverRest(st, axis, mid) }), turning), d, turning, axis);
+  });
 }
 
 export const createModelSlice = (
@@ -296,11 +316,14 @@ export const createModelSlice = (
 
   moveAtoms: (moves: { id: number; x: number; y: number }[], gesture: string, marks?: ops.MarkPlaces) => {
     // (a frame of a drag or a turn: a mark between bonds it leaves apart kept until it ends - `settleMove`)
-    whileMoving(() => doc.edit(gestureLabel(gesture), (d) => ops.placeMarks(ops.placeAtoms(d, moves), marks), gestureStep(`move-atoms:${gesture}`)));
+    whileMoving(() => doc.edit(gestureLabel(gesture), (d) => ops.movedWith(d, moves, marks), gestureStep(`move-atoms:${gesture}`)));
   },
 
   placeSolid: (moves: { id: number; x: number; y: number; z?: number }[], name: string) => {
-    doc.edit(name, (d) => ops.placeAtoms(d, moves));
+    doc.edit(name, (d) => {
+      const laid = ops.placeAtoms(d, moves);
+      return laid === d ? d : { ...laid, model: heldSaying(d.model, laid.model) };
+    });
   },
 
   joinGroup: (atomId: number, group: GroupStructure) => {

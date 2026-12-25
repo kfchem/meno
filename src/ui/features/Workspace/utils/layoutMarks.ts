@@ -6,6 +6,7 @@
  * since nothing else states the centre (docs/LAYOUT-2D.md, *Fewer H's, or none*) - said by the structure's note alone, no ring on it.
  * Pure.
  */
+import { IN_LINE_MARK } from "../../../../lib/chem/openAtLabel";
 import type { Atom, Bond } from "../store/types";
 import { atomAs } from "./atomAs";
 
@@ -47,3 +48,13 @@ export function hKeptMark(a: Pick<Atom, "id" | "el" | "charge">, bonds: readonly
 export function hKeptStands(a: Pick<Atom, "id" | "el" | "charge" | "unsure">, bonds: readonly Bond[]): boolean {
   return !!a.unsure && a.unsure.as.startsWith(H_KEPT) && a.unsure.as === H_KEPT + atomAs(a, bonds);
 }
+
+/** What the page says of a double bond it shows no side of, or hardly one. */
+export const EITHER_SAID = "This double bond can be read as cis or trans as drawn.";
+
+/** The mark of a double bond a move left in line at a label's group (lib/chem/openAtLabel `leftInLine`), the mark it `had` kept within. */
+export const inLineMark = (had: NonNullable<Bond["unsure"]> | undefined): NonNullable<Bond["unsure"]> => ({ said: had?.said ?? [EITHER_SAID], as: IN_LINE_MARK + (had?.as ?? "") });
+
+/** A bond's mark but for that of a move that left it in line: what it had before, or none. */
+export const besideInLine = (mark: Bond["unsure"]): Bond["unsure"] =>
+  !mark?.as.startsWith(IN_LINE_MARK) ? mark : mark.as === IN_LINE_MARK ? undefined : { said: mark.said, as: mark.as.slice(IN_LINE_MARK.length) };

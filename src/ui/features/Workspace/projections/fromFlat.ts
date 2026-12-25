@@ -37,6 +37,7 @@ import { identityText } from "../../../../lib/chem/identity";
 import { canonicalRanks } from "../../../../lib/layout/canonical";
 import type { Tetrahedral } from "../../../../lib/layout/stereo";
 import { sameStereo, stereoOf } from "../chem/engineLayout";
+import { heldSaying } from "../chem/heldGroup";
 import { identityInputOf, identityOfDrawn, labelsDrawnOut } from "../chem/identityOf";
 import type { Atom, Bond, Model } from "../store/types";
 import { factsOf } from "../../../../lib/chem/perception/facts";
@@ -121,11 +122,11 @@ export type FromFlat = { atoms: Atom[]; bonds: Bond[] };
 /** Why *Draw as chair* is not offered on a ring that is otherwise one it would draw: its configuration is not drawn. */
 export const NOT_DRAWN = "Its configuration is not drawn: a chair would state one.";
 
-/** `model` with what *Draw as chair* changes put in, by id. */
+/** `model` with what *Draw as chair* changes put in, by id, the groups its labels hold saying what they said (chem/heldGroup). */
 export function withChair(model: Model, made: FromFlat): Model {
   const atoms = new Map(made.atoms.map((a) => [a.id, a]));
   const bonds = new Map(made.bonds.map((b) => [b.id, b]));
-  return { ...model, atoms: model.atoms.map((a) => atoms.get(a.id) ?? a), bonds: model.bonds.map((b) => bonds.get(b.id) ?? b) };
+  return heldSaying(model, { ...model, atoms: model.atoms.map((a) => atoms.get(a.id) ?? a), bonds: model.bonds.map((b) => bonds.get(b.id) ?? b) });
 }
 
 /** What is said where drawing a ring as a chair would have changed the compound: Meno's fault, nothing changed. */

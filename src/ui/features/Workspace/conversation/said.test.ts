@@ -139,6 +139,12 @@ describe("the exchange's rows", () => {
     expect(callLine(call, { ...refused, answer: '{"command": "set"}' })).toBe(NOT_DONE);
   });
 
+  it("says of a move what moved, and that the rest did not", () => {
+    const call = { tool: "change", args: { command: "move", ids: ["atom:5", "step:7"], by: { x: 1, y: 0 } } };
+    const moved = { by: "tool" as const, tool: "change", ok: true, answer: { moved: ["step:7"], notMoved: ["atom:5"], by: { x: 1, y: 0 } }, at: 1 };
+    expect(callLine(call, moved)).toBe("Moved a step · Could not be moved: an atom");
+    expect(callLine(call, { ...moved, answer: { moved: ["atom:5", "step:7"], by: { x: 1, y: 0 } } })).toBe("Moved an atom and a step · Done");
+  });
 });
 
 describe("a refusal, as the person reads it", () => {

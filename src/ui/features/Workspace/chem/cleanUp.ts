@@ -19,6 +19,7 @@ import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
 import { sameAtomsHeld } from "./atomsHeld";
 import { layoutJob, nextFree, overlapsMade, OverlapsRefused, relayoutFrom, segmentsCross, statedOf, stereoOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
 import { givenKept } from "./givenKept";
+import { atLabelOfSeveral, heldWaysKept } from "./heldGroup";
 import { withHydrogensAsAsked } from "./hydrogensAsked";
 import { bridgedRingAtoms, NOT_DRAWN_FLAT, withRingsAsAsked } from "./perspectiveAsked";
 import { openDoubleBonds, openRuns, readStereo } from "../../../../lib/layout/drawn";
@@ -146,11 +147,14 @@ export function piecesAsked(model: Model, around: number | Iterable<number> | nu
 
 /** Some of a structure: these atoms, and the bonds between them. */
 export function partOf(model: Model, ids: Set<number>): Model {
-  // (a haptic bond whose ring is not all in the part binds none in it)
-  return endpointsHeld({
-    atoms: model.atoms.filter((a) => ids.has(a.id)),
-    bonds: model.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)),
-  });
+  // (a haptic bond whose ring is not all in the part binds none in it; a residue under its label, taken with only what is at its C=O,
+  //  still bonded by that: chem/heldGroup)
+  return endpointsHeld(
+    heldWaysKept(model, {
+      atoms: model.atoms.filter((a) => ids.has(a.id)),
+      bonds: model.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)),
+    }),
+  );
 }
 
 /**
@@ -741,10 +745,12 @@ function configurationStated(part: Model, from: From): Said {
 /**
  * Whether `now`, `part` laid out afresh, shows all of the configuration stated of it (`was`): each centre, each double bond's E or Z and
  * each axis there as it was, by atom id - what a label stands for with it, or it would not be there (lib/chem/perception/stereo/compare
- * `compared`). What ./engineLayout `relayoutFrom` asks of the structure with its labels written, asked here of the one before them.
+ * `compared`). What ./engineLayout `relayoutFrom` asks of the structure with its labels written, asked here of the one before them - but
+ * of a group a label holds, which is asked there alone.
  */
 function configurationKept(was: Said, part: Model, now: Model): boolean {
-  return compared(was, stereoOf(now), new Map(), { was: alikeIn(part), now: alikeIn(now) }, "configuration changed").every((d) => d.how === "closed");
+  const atSuch = atLabelOfSeveral(part);
+  return compared(was, stereoOf(now), new Map(), { was: alikeIn(part), now: alikeIn(now) }, "configuration changed").every((d) => d.how === "closed" || atSuch(d));
 }
 
 /**
