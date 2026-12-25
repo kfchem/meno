@@ -17,7 +17,7 @@ import { arrangementMarked } from "../utils/arrangement";
 import { donorValence, labelsMarked } from "./arrangementsMarked";
 import { readStereo } from "../../../../lib/layout/drawn";
 import { saidOf } from "../../../../lib/chem/perception/stereo/compare";
-import { keepsAny, keptAsDrawn, keptReading } from "../configuration/kept";
+import { groupsKept, keepsAny, keptAsDrawn, keptReading } from "../configuration/kept";
 import { recognisedSaid } from "../../../../lib/chem/perception/projection/depth";
 import { cageViews } from "../../../../lib/layout/recognised";
 import type { Model } from "../store/types";
@@ -189,7 +189,9 @@ export function withGroups(input: IdentityInput, part: Model): IdentityInput {
  */
 export function labelsDrawnOut(part: Model, from?: Map<number, number>, before = false): Model {
   if (!part.atoms.some((a) => a.abbrev || !isElementSymbol(a.el))) return part;
-  let next = -1;
+  // (its ids below -1, which names the H of a centre in what is kept: configuration/kept)
+  let next = -2;
+  const group = new Set<number>();
   const atoms: Model["atoms"] = [];
   // (a double bond a move left in line: neither E nor Z, whatever the group still carries - lib/chem/openAtLabel)
   const bonds: Model["bonds"] = [...inLineOpen(part).bonds];
@@ -236,7 +238,10 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before =
       if (lends && takesLabelPair(part.atoms.find((x) => x.id === at))) bonds[i] = { ...b, coordination: true, a: to, b: at, ...(b.narrow === a.id ? { narrow: to } : {}) };
       else if (to !== a.id) bonds[i] = { ...b, ...(b.a === a.id ? { a: to } : { b: to }), ...(b.narrow === a.id ? { narrow: to } : {}) };
     }
-    for (const id of ids) if (id !== a.id) from?.set(id, a.id);
+    for (const id of ids) {
+      group.add(id);
+      if (id !== a.id) from?.set(id, a.id);
+    }
     // (a charge set at the label is its first atom's: as the file writer has it)
     s.atoms.forEach(({ x, y, arrangementOpen, ...chem }, k) => {
       atoms.push({ ...(k === head && !before ? setAtLabel(a, !a.abbrev && beside.length > 0) : {}), ...chem, id: ids[k], x: a.x + x, y: a.y + y, r: a.r });
@@ -253,7 +258,7 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before =
   const into = bonds.some((b) => b.order === 2 && b.id >= 0 && (laidOut.has(b.a) || laidOut.has(b.b)));
   const sided = new Set(into ? atoms.flatMap((a) => (["C", "N"].includes(readAs(a)) ? [a.id] : [])) : []);
   const opened = into ? bonds.map((b) => (b.order === 2 && (laidOut.has(b.a) || laidOut.has(b.b)) && sided.has(b.a) && sided.has(b.b) && b.id >= 0 ? { ...b, stereo: "either" as const } : b)) : bonds;
-  return labelsMarked({ atoms, bonds: opened }, untold);
+  return groupsKept(labelsMarked({ atoms, bonds: opened }, untold), group);
 }
 
 /**

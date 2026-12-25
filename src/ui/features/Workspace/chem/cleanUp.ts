@@ -47,6 +47,7 @@ import { arrangementMarked } from "../utils/arrangement";
 import { alikeIn } from "./alikeGroups";
 import { arrangementsMarked } from "./arrangementsMarked";
 import { labelsDrawnOut } from "./identityOf";
+import { groupsKept } from "../configuration/kept";
 import * as ownMath from "../../../../lib/ownMath";
 import { CLEAN_UP_DEFAULTS, type BondLies, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
 import { bondTurn, heldInDepth, inPerspective, NOT_TURNED, placesAfter, relayoutTurned, turnAsked, whereItLay } from "./wayRound";
@@ -940,7 +941,7 @@ async function labelsOut(m: Model, ids: FreeIds, style: DrawingStyle | undefined
     const { expanded: _drawnOut, ...rest } = next;
     doc = rest;
   }
-  return { model: out.length ? doc.model : m, out };
+  return { model: out.length ? groupsKept(doc.model, new Set(out.flatMap((l) => [...l.ids]))) : m, out };
 }
 
 /** Whether these atoms, a group drawn out, are more than one piece: some that no bond joins to the rest. */

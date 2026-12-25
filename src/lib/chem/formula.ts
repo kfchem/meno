@@ -1,6 +1,6 @@
 import type { GroupStructure, StructureBond } from "./ligands";
 import type { SmilesAtom } from "./smiles";
-import { movedBond } from "./structureBonds";
+import { movedAtom, movedBond } from "./structureBonds";
 import { FORMULA_HIGHER as HIGHER, FORMULA_OUTER as OUTER, FORMULA_VALENCE as VALENCE, SECOND_PERIOD } from "./perception/hydrogens";
 
 /**
@@ -144,8 +144,8 @@ export function anionOf(parts: readonly Part[], charge: number): GroupStructure 
         atoms.push({ el: p.el, hs: 0 });
         bonds.push({ a1: 0, a2: at, order: 1 });
       } else {
-        atoms.push(...p.s.atoms.map((a) => ({ ...a })));
-        // (attached to the first atom: a ref to the atom outside, that one)
+        // (attached to the first atom: a centre's neighbour outside, and a ref to the atom outside, that one)
+        atoms.push(...p.s.atoms.map((a) => movedAtom(a, (i) => i + at, 0)));
         bonds.push(...p.s.bonds.map((b) => movedBond(b, (i) => i + at, 0)), { a1: 0, a2: p.s.attach[0] + at, order: 1 });
       }
     }
