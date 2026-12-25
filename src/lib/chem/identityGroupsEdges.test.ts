@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { smilesInput } from "../layout/smilesInput";
 import { identity, type IdentityGroup, type IdentityInput } from "./identity";
+import { LIKE_ARMS } from "./testdata/likeArms";
 
 const input = (smiles: string) => smilesInput(smiles) as unknown as IdentityInput;
 const id = (smiles: string, groups: IdentityGroup[] = []) => identity({ ...input(smiles), ...(groups.length ? { groups } : {}) }).text;
@@ -15,11 +16,9 @@ const or = (...atoms: number[]): IdentityGroup => ({ kind: "or", atoms });
 const orders = <T,>(items: readonly T[]): T[][] => (items.length <= 1 ? [[...items]] : items.flatMap((x, i) => orders([...items.slice(0, i), ...items.slice(i + 1)]).map((rest) => [x, ...rest])));
 
 describe("identity with groups: what its tests leave unheld (found in review)", () => {
-  it("a search that ran out is said so for a grouped structure: forty methanes beside a ring with its centre in a group", () => {
-    // (the methanes alike in every way: the search for alike groups cannot finish - identity.test.ts; atoms 0-39 the methanes, 40 the O, 41 the centre)
-    const found = identity({ ...input(`${Array(40).fill("C").join(".")}.O[C@H]1CCCCC1`), groups: [and(41)] });
-    expect(found.complete).toBe(false);
-    expect(identity({ ...input(`${Array(40).fill("C").join(".")}.O[C@H]1CCCCC1`), groups: [or(41)] }).complete).toBe(false);
+  it("a search that ran out is said so for a grouped structure: a ring with its centre in a group on arms alike within arms alike", () => {
+    // (the search for alike groups cannot finish - identity.test.ts; atom 0 the centre)
+    for (const group of [and(0), or(0)]) expect(identity({ ...input(`[C@H]1(CCCCC1)${LIKE_ARMS}`), groups: [group] }).complete).toBe(false);
   }, 60_000);
 
   it("eight groups are written in full - 2^8 is the most: complete, the same text whichever hand is drawn at a centre", () => {

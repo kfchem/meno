@@ -6,6 +6,7 @@ import { atomsTaken, pathBetween } from "../../utils/selection";
 import { selectable } from "../../conversation/selected";
 import { smartSelection, type HeldThing } from "../../utils/smartSelect";
 import { selectionHeld } from "../oneSelection";
+import { freeSelected } from "../../utils/orbitals";
 
 type SetState = StoreApi<EditorState>["setState"];
 
@@ -65,7 +66,7 @@ export function selectionIsBond(st: Parameters<typeof selectedOf>[0], id: number
  * picture, a shape, words, a molecule in 3D. (Until 2026-10-13 only other atoms counted: an atom
  * selected with a picture was dragged off alone.)
  */
-export function dragsSelection(st: Parameters<typeof selectedOf>[0] & { model: Pick<EditorState["model"], "bonds"> }, id: number): boolean {
+export function dragsSelection(st: Parameters<typeof selectedOf>[0] & { model: Pick<EditorState["model"], "atoms" | "bonds"> }, id: number): boolean {
   // (an end of a bond selected is taken by its move, though not selected itself: utils/selection `atomsTaken`)
   const taken = atomsTaken(st.model, st.sel);
   if (!taken.has(id)) return false;
@@ -75,11 +76,12 @@ export function dragsSelection(st: Parameters<typeof selectedOf>[0] & { model: P
 const noFlow = (): SelFlow => ({ sets: new Set(), steps: new Set(), wires: new Set() });
 
 /**
- * Whether the selection holds anything with a place of its own - what the arrow keys or a drag move: all but the arrows on the atoms
- * and the wires, which follow what they join (docs/EDITOR-2D.md, *Selecting*).
+ * Whether the selection holds anything with a place of its own - what the arrow keys or a drag move: all but the arrows and the
+ * orbitals on the atoms, and the wires, which follow what they join (docs/EDITOR-2D.md, *Selecting*). An orbital free on the page has one.
  */
-export function selectionMoves(st: Parameters<typeof selectedOf>[0]): boolean {
-  return selectedOf({ ...st, selPushes: undefined, selFlow: { sets: st.selFlow.sets, steps: st.selFlow.steps } }).any;
+export function selectionMoves(st: Parameters<typeof selectedOf>[0] & Partial<Pick<EditorState, "relations">>): boolean {
+  const { relations, selPushes } = st;
+  return selectedOf({ ...st, selPushes: relations && selPushes ? new Set(freeSelected({ relations: relations, selPushes }).map((r) => r.id)) : undefined, selFlow: { sets: st.selFlow.sets, steps: st.selFlow.steps } }).any;
 }
 
 /** Nothing selected, of every kind the page selects (but `sel` and its anchor, set by who uses it). */

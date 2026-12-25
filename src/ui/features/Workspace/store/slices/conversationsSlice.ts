@@ -112,7 +112,14 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
     },
     resizeConversation: (id: number, frame: { x0: number; y0: number; x1: number; y1: number }, gesture?: string) =>
       doc.edit("resize conversation", (d) => updateConversation(d, id, { frame }), gesture ? gestureStep(`conversation-size:${id}:${gesture}`) : {}),
-    updateConversation: (id: number, patch: ConversationPatch) => doc.edit("change conversation", (d) => updateConversation(d, id, patch)),
+    // (what it may do is what the person lets it, not a thing on the page: no step - so that no undo and no Discard gives back what was
+    //  switched off, nor splits a turn's changes in two - and kept with the file)
+    updateConversation: (id: number, { rights, ...patch }: ConversationPatch) => {
+      if (rights) doc.amend((d) => updateConversation(d, id, { rights }), { unsaved: true });
+      // (a question of its own before the person: whatever they picked would not be given - it goes)
+      if (rights?.read === false && get().asked?.conversation === id) get().answerAsk(null);
+      if (Object.keys(patch).length) doc.edit("change conversation", (d) => updateConversation(d, id, patch));
+    },
     removeConversation: (id: number) => {
       if (get().talking[id]?.running) return;
       if (doc.edit("delete conversation", (d) => removeConversations(d, [id])))
@@ -198,7 +205,7 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
           // (what the person has selected when list is asked: never what lies outside the frame - conversation/scope `selectedIn`)
           selected: () => {
             const st = get();
-            return { atoms: st.sel.atoms, bonds: st.sel.bonds, arrows: st.selArrows, pluses: st.selPluses, captions: st.selCaptions, texts: st.selTexts, pictures: st.selPictures, pdfs: st.selPdfs, molecules: st.sel3d, sets: st.selFlow.sets, steps: st.selFlow.steps };
+            return { atoms: st.sel.atoms, bonds: st.sel.bonds, arrows: st.selArrows, pluses: st.selPluses, captions: st.selCaptions, texts: st.selTexts, pictures: st.selPictures, pdfs: st.selPdfs, molecules: st.sel3d, sets: st.selFlow.sets, steps: st.selFlow.steps, relations: st.selPushes };
           },
         });
       } finally {

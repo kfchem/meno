@@ -1,7 +1,7 @@
 import "./fonts";
 import { allylCurve } from "./allylArc";
 import { ARIAL } from "./arial";
-import { labelFont, type LabelFont } from "./labelFonts";
+import { labelFont, letterPlaces, THICKENED, type Cut as LetterCut, type LabelFont } from "./labelFonts";
 import { doubleBondSides } from "./doubleSides";
 import {
   chargeText,
@@ -13,10 +13,12 @@ import {
   type SgroupMark,
   type StereoGroup,
 } from "./molecule";
-import { italicUnits, labelRuns, labelUnits, namesRingFirst, readsAsNothing, reversedUnits, unitRuns } from "./abbreviations";
+import { italicUnits, labelRuns, labelUnits, namesRingFirst, readsAsNothing, reversedUnits, unitRuns, wholeLetters } from "./abbreviations";
 import { unitsAtBond } from "./ligandsNotStated";
 import { ELEMENTS } from "./elements";
 import { NOMINAL_BOND_LENGTH } from "./acs";
+import { countNearer } from "./countGap";
+import { insidePolygon } from "../layout/geometry";
 import { metal, notMetal } from "./perception/elements";
 import { readUnits } from "./abbreviations";
 import { factsOf } from "./perception/facts";
@@ -26,6 +28,7 @@ import { greatest, least, pushAll } from "./lists";
 import { groupDepths, readStereo, type DrawnAtom, type DrawnBond } from "../layout/drawn";
 import { clearRowSide, isName, LABEL_SIDE_CLEAR_DEG, namesLaid, rowClearer, type LabelSide } from "../layout/names";
 import { embeddedFonts, noteText, type TextUse } from "./svgFonts";
+import { outlinedRun } from "./svgOutlines";
 import { losesSpaces, svgPieces } from "./svgPieces";
 import * as ownMath from "../ownMath";
 
@@ -74,6 +77,8 @@ export type Atom = AtomChem & {
   highlight?: string;
   /** How large its structure is shown: laid out in the style so many times over (layoutStructures `magnifiedOptions`). Unset, 1. */
   magnified?: number;
+  /** Laid out apart from what is near it, with those of the same number alone (layoutStructures): its structure drawn by a strength of its own for now, coming into view or leaving. */
+  apart?: number;
   /**
    * A label being written over it, or just kept or let go (the canvas's
    * LabelTyping2D): what its bonds stop short of, on its way there.
@@ -207,6 +212,13 @@ export type LayoutOptions = {
   labelMarginPx?: number;
   /** The typeface labels are set in; Arial when unset. */
   fontFamily?: string;
+  /**
+   * Runs set bold or italic measured by the typeface's own bold and italic,
+   * once their files have been read (./labelFonts `registerCut`): as the
+   * page and a picture set them. Unset, by its upright letters, whatever has
+   * been read: what a clean-up goes by, the same every time.
+   */
+  ownCuts?: boolean;
   /** How a label is set, as fractions of its font size; ACS 1996's when unset. */
   labelSet?: LabelSet;
   /** The colours bonds and labels are drawn in, as CSS; black when unset. */
@@ -391,6 +403,8 @@ export type LabelSet = {
   superscriptRise?: number;
   stackSpacing: number;
   fontFamily?: string;
+  /** Its bold and italic runs measured by the typeface's own bold and italic: see `LayoutOptions`. */
+  ownCuts?: boolean;
 };
 
 /** ACS 1996's way of setting a label. */
@@ -403,10 +417,11 @@ export const ACS_LABEL_SET: LabelSet = {
 };
 
 /** How labels are set under these options. */
-export function labelSetOf(opts: Pick<LayoutOptions, "labelSet" | "fontFamily">): LabelSet {
+export function labelSetOf(opts: Pick<LayoutOptions, "labelSet" | "fontFamily" | "ownCuts">): LabelSet {
   return {
     ...(opts.labelSet ?? ACS_LABEL_SET),
     fontFamily: opts.labelSet?.fontFamily ?? opts.fontFamily ?? "Arial",
+    ...(opts.ownCuts ? { ownCuts: true } : {}),
   };
 }
 
@@ -464,6 +479,14 @@ export type TextItem = {
    * a molecule in 3D against the balls under them (StereoInk3D's halo).
    */
   halo?: string;
+  /**
+   * What it is a part of, where words on the page are set as several texts -
+   * a line each, or a spread line's words: the whole of them, and where in
+   * them it begins, in code units. A metafile tells by it the typeface of
+   * letters its own has not, the same from line to line (./emf). Set only
+   * for words that may have such letters.
+   */
+  among?: { text: string; at: number };
 };
 
 /** Whether two sets of texts are drawn alike: the same letters, set the same way, in the same places. */
@@ -706,15 +729,15 @@ export type Layout = {
   crowded?: Crowded[];
   /**
    * Where each structure's part of the lists ends, in the order they were laid out (lib/chem/layoutStructures `layoutByStructure`):
-   * the first atom of it, by its place in the drawing, and the length of `lines`, `polys`, `fills` and `texts` once its own are in -
-   * so that what draws the drawing can tell which structure each line, shape and filled circle is of. None where the drawing was
-   * laid out whole.
+   * the first atom of it, by its place in the drawing, and the length of `lines`, `polys`, `fills`, `under`, `circles` and `texts`
+   * once its own are in - so that what draws the drawing can tell which structure each line, shape and filled circle is of. None
+   * where the drawing was laid out whole.
    */
   parts?: LayoutPart[];
 };
 
-/** A structure's part of a layout: its first atom, by its place in the drawing, and where its lines, shapes, filled circles and texts end. */
-export type LayoutPart = { atom: number; lines: number; polys: number; fills: number; texts: number };
+/** A structure's part of a layout: its first atom, by its place in the drawing, and where its lines, shapes, filled circles, what lies behind it (`under`), rings' circles and texts end. */
+export type LayoutPart = { atom: number; lines: number; polys: number; fills: number; under: number; circles: number; texts: number };
 
 /** A bond between two labels too short for them: its atoms' ids, and the length they fit in. */
 export type Crowded = { atoms: [number, number]; need: number };
@@ -809,23 +832,28 @@ export function pxToWorld(px: number, zoom: number): number {
 }
 
 function runWidth(font: LabelFont, text: string, size: number): number {
-  let w = 0;
-  for (const ch of text) w += font.advance(ch) * size;
-  return w;
+  const places = letterPlaces(font, text);
+  return places[places.length - 1] * size;
 }
 
-/** The typeface a run is set in: its own (`TextRun.family`), or the label's, `font`. */
-function runFont(run: { family?: string }, font: LabelFont): LabelFont {
-  return run.family ? labelFont(run.family) : font;
+/** The letters a run is set in: of its own typeface (`TextRun.family`), or the label's - bold or italic, the typeface's own, where it is set so (`LayoutOptions.ownCuts`). */
+export function runFont(run: { family?: string; bold?: boolean; italic?: boolean }, set: Pick<LabelSet, "fontFamily" | "ownCuts">): LabelFont {
+  const font = labelFont(run.family ?? set.fontFamily);
+  return set.ownCuts ? font.cut(run) : font;
 }
 
-/** How wide `runs` come to set side by side at `fontSize`, as `placeLabel` sets them: each at its own size, a mark at its own width. */
+/** How much nearer to the run before it than that one's width has it run `i` is set, in ems of the label: a count after its bracket (./countGap), both in one typeface. */
+function nearerBy(runs: readonly TextRun[], i: number, set: LabelSet): number {
+  return runs[i]?.sub && runs[i].family === runs[i - 1]?.family ? countNearer(runFont(runs[i], set), runs[i - 1], runs[i], set) : 0;
+}
+
+/** How wide `runs` come to set side by side at `fontSize`, as `placeLabel` sets them: each at its own size, a mark at its own width, a count nearer to its bracket (`nearerBy`). */
 export function runsWidth(runs: readonly TextRun[], fontSize: number, set: LabelSet = ACS_LABEL_SET): number {
-  const font = labelFont(set.fontFamily);
   let w = 0;
-  for (const r of runs) {
+  for (const [i, r] of runs.entries()) {
     const size = fontSize * (r.sub || r.sup || r.mark ? set.subscriptSize : 1);
-    w += r.mark ? size * MARK_WIDTH : runWidth(runFont(r, font), r.text, size);
+    w -= nearerBy(runs, i, set) * fontSize;
+    w += r.mark ? size * MARK_WIDTH : runWidth(runFont(r, set), r.text, size);
   }
   return w;
 }
@@ -837,26 +865,27 @@ export function runsWidth(runs: readonly TextRun[], fontSize: number, set: Label
  * each place.
  */
 export function runsPlaces(runs: readonly TextRun[], fontSize: number, set: LabelSet = ACS_LABEL_SET): number[] {
-  const font = labelFont(set.fontFamily);
   const out = [0];
   // (the runs before, added up as runsWidth adds them, and the one cut, as runWidth adds its letters: the same sums, so the same numbers)
   let done = 0;
-  for (const r of runs) {
+  for (const [i, r] of runs.entries()) {
+    done -= nearerBy(runs, i, set) * fontSize;
     const size = fontSize * (r.sub || r.sup || r.mark ? set.subscriptSize : 1);
     let w = 0;
     if (r.mark) {
       w = size * MARK_WIDTH;
       for (let k = 1; k < r.text.length; k++) out.push(done + w);
     } else {
-      const face = runFont(r, font);
+      const face = runFont(r, set);
+      const places = letterPlaces(face, r.text);
       let k = 0;
       for (const ch of r.text) {
-        if (k > 0) out.push(done + w);
+        if (k > 0) out.push(done + places[k] * size);
         // (cut between the halves of a letter of two code units: the first half, as runWidth reads it)
-        if (ch.length === 2) out.push(done + (w + face.advance(ch[0]) * size));
-        w += face.advance(ch) * size;
-        k += ch.length;
+        if (ch.length === 2) out.push(done + (places[k] + face.advance(ch[0])) * size);
+        k++;
       }
+      w = places[places.length - 1] * size;
     }
     done += w;
     if (r.text.length) out.push(done);
@@ -896,10 +925,11 @@ export function placeLabel(
   const anchor = Math.min(t.anchorRun ?? 0, runs.length - 1);
   const small = (r: TextRun) => r.sub || r.sup || r.mark;
   const sizes = runs.map((r) => fontSize * (small(r) ? set.subscriptSize : 1));
-  const widths = runs.map((r, i) => (r.mark ? sizes[i] * MARK_WIDTH : runWidth(runFont(r, font), r.text, sizes[i])));
+  // (how far on from each the next one starts)
+  const widths = runs.map((r, i) => (r.mark ? sizes[i] * MARK_WIDTH : runWidth(runFont(r, set), r.text, sizes[i])) - nearerBy(runs, i + 1, set) * fontSize);
   /** Where a run starts so that its first letter (or its mark) is centred on the atom. */
   const centredOn = (i: number) =>
-    t.x - (runs[i].mark ? widths[i] : runFont(runs[i], font).advance([...runs[i].text][0] ?? " ") * sizes[i]) / 2;
+    t.x - (runs[i].mark ? widths[i] : runFont(runs[i], set).advance([...runs[i].text][0] ?? " ") * sizes[i]) / 2;
   /** Where the symbol starts: its first letter on the atom, or all of it. */
   const symbolAt = () =>
     t.centreSymbol ? t.x - widths[anchor] / 2 : centredOn(anchor);
@@ -966,9 +996,8 @@ export function placeLabel(
  * either way. A charge put beside an atom is centred so (`beside`).
  */
 export function markExtent(runs: readonly PlacedRun[], set: LabelSet = ACS_LABEL_SET): { x: number; y: number; halfW: number; halfH: number } {
-  const font = labelFont(set.fontFamily);
   const x0 = Math.min(...runs.map((r) => r.x));
-  const x1 = Math.max(...runs.map((r) => r.x + (r.mark ? r.size * MARK_WIDTH : runWidth(runFont(r, font), r.text, r.size))));
+  const x1 = Math.max(...runs.map((r) => r.x + (r.mark ? r.size * MARK_WIDTH : runWidth(runFont(r, set), r.text, r.size))));
   const first = runs[0];
   return {
     x: (x0 + x1) / 2,
@@ -996,16 +1025,16 @@ export function unpairedDots(t: TextItem, fontSize: number, set: LabelSet, lineW
   if (!two) return [];
   const run = placeLabel(t, fontSize, set)[t.anchorRun ?? 0];
   if (!run || run.mark) return [];
-  const font = labelFont(set.fontFamily);
-  let pen = run.x;
+  const font = runFont(run, set);
+  const places = letterPlaces(font, run.text);
   const xs: number[] = [];
   const ys: number[] = [];
-  for (const ch of run.text) {
+  for (const [k, ch] of [...run.text].entries()) {
+    const pen = run.x + places[k] * run.size;
     for (const p of font.hull(ch)) {
       xs.push(pen + p.x * run.size);
       ys.push(run.y + p.y * run.size);
     }
-    pen += font.advance(ch) * run.size;
   }
   if (!xs.length) return [];
   const r = Math.max(lineWorld * 1.25, fontSize * set.subscriptSize * 0.075);
@@ -1087,7 +1116,6 @@ export function labelHulls(
   set: LabelSet = ACS_LABEL_SET,
   tail = true,
 ): Vec2[][] {
-  const font = labelFont(set.fontFamily);
   const out: Vec2[][] = [];
   const anchor = t.anchorRun ?? 0;
   const runs = t.runs ?? [{ text: t.text }];
@@ -1095,7 +1123,6 @@ export function labelHulls(
     // (its charge and a radical's dots, which a bond is kept clear of by
     // where they are put, not by stopping short of them)
     if (!tail && isTail(runs, k, anchor)) continue;
-    let pen = run.x - t.x;
     if (run.mark) {
       const { c, r } = markCircle(run);
       out.push(
@@ -1106,14 +1133,15 @@ export function labelHulls(
       );
       continue;
     }
-    const face = runFont(run, font);
-    for (const ch of run.text) {
+    const face = runFont(run, set);
+    const places = letterPlaces(face, run.text);
+    for (const [i, ch] of [...run.text].entries()) {
+      const pen = run.x - t.x + places[i] * run.size;
       const hull = face.hull(ch).map((p) => ({
         x: pen + p.x * run.size,
         y: run.y - t.y + p.y * run.size,
       }));
       if (hull.length > 0) out.push(hull);
-      pen += face.advance(ch) * run.size;
     }
   }
   // (two electrons of the atom's own round its symbol, as a charge's circle is: a bond is kept clear of them by where they are put)
@@ -2635,8 +2663,8 @@ function specialLabel(a: Atom, fromRight: boolean): { runs: TextRun[]; anchor: n
     // a carbon to its right - is set before the bond, its last letter on
     // the atom
     const last = runs.map((r) => !r.sub && !r.sup && !r.mark).lastIndexOf(true);
-    if (!fromRight || last < 0 || [...runs[last].text].length + last < 2) return { runs, anchor: 0 };
-    const letters = [...runs[last].text];
+    const letters = last < 0 ? [] : wholeLetters(runs[last].text);
+    if (!fromRight || last < 0 || letters.length + last < 2) return { runs, anchor: 0 };
     const end = letters.pop()!;
     const split = [...(letters.length ? [{ ...runs[last], text: letters.join("") }] : []), { ...runs[last], text: end }];
     const out = [...runs.slice(0, last), ...split, ...runs.slice(last + 1)];
@@ -2721,34 +2749,47 @@ function besideVertex(
    * is not enough to tell: a way that covers fewer goes before any that covers more, whatever its angle.
    */
   covers?: (dir: Vec2, out: number) => number,
+  /** How much farther out it may go, nearest first, where close by it would cover something - as long as it is nearer this atom than those bonded to it: a clear place there goes before a covered one, after any clear one close by. */
+  farther: readonly number[] = [],
 ): TextItem {
   const deg = Math.PI / 180;
   let best = prefer * deg;
+  let bestMore = 0;
   let bestScore = -Infinity;
+  /** The angle between two ways, 0 to pi. */
+  const apart = (p: number, q: number) => Math.abs(p - q - 2 * Math.PI * Math.round((p - q) / (2 * Math.PI)));
+  const angles = ways.map((w) => ownMath.atan2(w.dir.y, w.dir.x));
   for (let k = 0; k < 24; k++) {
     const t = k * 15 * deg;
-    let room = 90 * deg;
-    for (const w of ways) {
-      const d = Math.abs(ownMath.atan2(ownMath.sin(t - ownMath.atan2(w.dir.y, w.dir.x)), ownMath.cos(t - ownMath.atan2(w.dir.y, w.dir.x))));
-      room = Math.min(room, d);
-    }
-    const off = Math.abs(ownMath.atan2(ownMath.sin(t - prefer * deg), ownMath.cos(t - prefer * deg)));
+    const room = angles.reduce((least, u) => Math.min(least, apart(t, u)), 90 * deg);
+    const off = apart(t, prefer * deg);
     // (each thing covered outweighs every angle: those score under 2)
     let covered = 0;
+    let more = 0;
     if (covers) {
       const d = { x: ownMath.cos(t), y: ownMath.sin(t) };
-      covered = covers(d, reach ? reach(d) : 0);
+      const close = reach ? reach(d) : 0;
+      covered = covers(d, close);
+      for (const m of covered >= 1 ? farther : []) {
+        // (nearer the atom at a bond's other end, it would read as that one's)
+        if (ways.some((w) => 2 * (close + m) * (d.x * w.dir.x + d.y * w.dir.y) > w.len)) break;
+        const c = covers(d, close + m);
+        if (c > covered - 1) continue;
+        covered = c;
+        more = m;
+      }
     }
-    const score = Math.min(room, 70 * deg) - 0.15 * off - 10 * covered;
+    const score = Math.min(room, 70 * deg) - 0.15 * off - 10 * covered - (more ? 2 : 0);
     if (score > bestScore + 1e-9) {
       bestScore = score;
       best = t;
+      bestMore = more;
     }
   }
   const lens = ways.map((w) => w.len).sort((p, q) => p - q);
   const dir = { x: ownMath.cos(best), y: ownMath.sin(best) };
   // (beside a label, clear of its letters: `reach` says how far they go that way)
-  const out = reach ? reach(dir) : 0.42 * (lens[lens.length >> 1] ?? 1);
+  const out = reach ? reach(dir) + bestMore : 0.42 * (lens[lens.length >> 1] ?? 1);
   return {
     x: a.x + out * ownMath.cos(best),
     y: a.y + out * ownMath.sin(best),
@@ -4621,10 +4662,10 @@ function depthsOf(atoms: Atom[], bonds: Bond[]): (i: number) => number | undefin
   return (i) => atoms[i]?.z ?? worked.get(i);
 }
 
-/** The drawing's atoms and `drawn` bonds as the one reader takes them (lib/layout/drawn): each atom's H as its bonds leave them, each wedge by its narrow end. */
+/** The drawing's atoms and `drawn` bonds as the one reader takes them (lib/layout/drawn): each atom's H as its bonds leave them, each wedge by its narrow end, a hydrogen bond said to be one - no bond of the structure, counted at neither end. */
 function drawnOf(atoms: Atom[], drawn: Bond[]): { atoms: DrawnAtom[]; bonds: DrawnBond[] } {
   const orderSum = new Map<number, number>();
-  for (const b of drawn) for (const i of [b.a1, b.a2]) orderSum.set(i, (orderSum.get(i) ?? 0) + (b.dative ? 0 : b.order));
+  for (const b of drawn) for (const i of [b.a1, b.a2]) orderSum.set(i, (orderSum.get(i) ?? 0) + (b.dative || b.hydrogen ? 0 : b.order));
   // (each atom's bonds to metals, of that sum: as the page counts its H)
   const toMetals = new Map<number, number>();
   for (const b of drawn)
@@ -4632,7 +4673,7 @@ function drawnOf(atoms: Atom[], drawn: Bond[]): { atoms: DrawnAtom[]; bonds: Dra
       [b.a1, b.a2],
       [b.a2, b.a1],
     ])
-      if (metal.has(atoms[j]?.el ?? "")) toMetals.set(i, (toMetals.get(i) ?? 0) + (b.dative ? 0 : b.order));
+      if (metal.has(atoms[j]?.el ?? "")) toMetals.set(i, (toMetals.get(i) ?? 0) + (b.dative || b.hydrogen ? 0 : b.order));
   const deg = degreeMap(drawn);
   return {
     atoms: atoms.map((a, i) => ({
@@ -4649,6 +4690,7 @@ function drawnOf(atoms: Atom[], drawn: Bond[]): { atoms: DrawnAtom[]; bonds: Dra
       order: b.order,
       ...(b.stereo === "up" || b.stereo === "down" ? { wedge: { narrow: wedgeNarrowAtom(b, deg), stereo: b.stereo } } : {}),
       ...(b.stereo === "wavy" ? { either: true } : {}),
+      ...(b.hydrogen ? { hydrogen: true } : {}),
     })),
   };
 }
@@ -5398,6 +5440,8 @@ function textBox(t: TextItem, halfW: number, halfH: number): Box2 {
 
 /** Whether the line from `p` to `q` meets the box `b` (Liang-Barsky clipping). */
 export function segmentMeetsBox(p: Vec2, q: Vec2, b: Box2): boolean {
+  // (most lie wholly to one side of it)
+  if (Math.max(p.x, q.x) < b.minX || Math.min(p.x, q.x) > b.maxX || Math.max(p.y, q.y) < b.minY || Math.min(p.y, q.y) > b.maxY) return false;
   const dx = q.x - p.x;
   const dy = q.y - p.y;
   let t0 = 0;
@@ -5519,26 +5563,11 @@ function atomNotes(
     });
     return { segs: [...segs], boxes: [...boxes] };
   };
-  // (the rings an atom is on, as the way to each ring's middle and how near to it the ring's own bonds point: a way nearer is inside)
+  // (the rings an atom is on, by the outlines they are drawn with)
   let facts: ReturnType<typeof factsOf> | null = null;
-  const ringsInward = (i: number): { x: number; y: number; least: number }[] => {
+  const ringsRound = (i: number): Vec2[][] => {
     facts ??= factsOf({ atoms: atoms.map((x) => ({ el: x.el })), bonds: bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })) });
-    return facts.ringsAt[i].flatMap((k) => {
-      const ring = facts!.rings[k];
-      const mx = ring.reduce((t, j) => t + atoms[j].x, 0) / ring.length - atoms[i].x;
-      const my = ring.reduce((t, j) => t + atoms[j].y, 0) / ring.length - atoms[i].y;
-      const len = ownMath.hypot(mx, my);
-      if (len < 1e-9) return [];
-      const c = { x: mx / len, y: my / len };
-      const at = ring.indexOf(i);
-      const near = [ring[(at + 1) % ring.length], ring[(at - 1 + ring.length) % ring.length]].map((j) => {
-        const dx = atoms[j].x - atoms[i].x;
-        const dy = atoms[j].y - atoms[i].y;
-        const d = ownMath.hypot(dx, dy) || 1;
-        return (dx * c.x + dy * c.y) / d;
-      });
-      return [{ ...c, least: Math.min(...near) }];
-    });
+    return facts.ringsAt[i].map((k) => facts!.rings[k].map((j) => atoms[j]));
   };
   // (each atom's own label, found once)
   const labelOf = new Map<number, TextItem>();
@@ -5557,20 +5586,21 @@ function atomNotes(
     const label = labelOf.get(i);
     // (its own letters' half width and half height, near enough to place it by)
     const size = font * ANNOTATION_SIZE * set.subscriptSize;
-    const halfW = size * 0.3 * text.length;
+    const halfW = size * 0.3 * (text.length + (supOf?.length ?? 0) * set.subscriptSize);
     const halfH = size * 0.4;
     // (as far as its box can reach from its atom, whichever way it goes: its label's letters, the gap, and its own letters twice over)
+    const letters = label ? labelHulls(label, font, set, true).flat() : [];
     const lb = label ? labelBox(label, font, set) : null;
-    const reachMost = (lb ? ownMath.hypot(Math.max(lb.left, lb.right), Math.max(lb.top, lb.bottom)) : 0) + font * 0.35 + 2 * (halfW + halfH + pad);
+    const reachMost = (lb ? ownMath.hypot(Math.max(lb.left, lb.right), Math.max(lb.top, lb.bottom)) : 0) + font * 0.65 + 2 * (halfW + halfH + pad);
     const around = near(a, reachMost);
-    // (a group's label - and1, or1 - reads as the ring's where it stands inside the ring its centre is on, beside another centre's R
-    //  or S: a way pointing into such a ring costs half a thing covered, so that it goes inside only where nothing outside is clear -
-    //  the maintainer's call, 2026-11-17)
     // (with a superscript: the rest set at the size a note's letters have, the superscript after the locant's own letters)
     const runs: TextRun[] = supOf
       ? [{ text: parts[0] }, { text: supOf, sup: true }, ...(parts.length > 1 ? [{ text: ` ${parts.slice(1).join(" ")}` }] : [])]
       : [{ text, sup: true }];
-    const insideRings = groupsAt.has(i) && a.stereoGroup ? ringsInward(i) : [];
+    // (what stands inside a ring its atom is on reads as the ring's, or as that of the atom across from it: a place in there costs half
+    //  a thing covered, so that a number, and1 or inv goes inside only where nothing outside is clear - the maintainer's call for a
+    //  group's label, 2026-11-17; a ring's numbers go round it the same way)
+    const rings = ringsRound(i);
     const item = besideVertex(
       a,
       ways.get(i) ?? [],
@@ -5579,9 +5609,7 @@ function atomNotes(
       (dir) => {
         // clear of its label's letters, or of the bare vertex, by half a capital
         let far = 0;
-        if (label) {
-          for (const hull of labelHulls(label, font, set, true)) for (const p of hull) far = Math.max(far, p.x * dir.x + p.y * dir.y);
-        }
+        for (const p of letters) far = Math.max(far, p.x * dir.x + p.y * dir.y);
         // and of its own letters: half their extent that way
         return far + font * 0.25 + Math.abs(dir.x) * halfW + Math.abs(dir.y) * halfH;
       },
@@ -5595,13 +5623,15 @@ function atomNotes(
         const box = { minX: c.x - halfW - pad, maxX: c.x + halfW + pad, minY: c.y - halfH - pad, maxY: c.y + halfH + pad };
         let n = 0;
         for (const k of around.segs) if (segmentMeetsBox(segments[k][0], segments[k][1], box)) n++;
-        if (insideRings.some((r) => dir.x * r.x + dir.y * r.y > r.least)) n += 0.5;
+        if (rings.some((r) => insidePolygon(c, r))) n += 0.5;
         for (const k of around.boxes) {
           const r = taken[k];
           if (r.of !== i && r.minX < box.maxX && box.minX < r.maxX && r.minY < box.maxY && box.minY < r.maxY) n++;
         }
         return n;
       },
+      // (between two bonds of rings that share one, 4a needs a little more room than close by)
+      [font * 0.15, font * 0.3],
     );
     taken.push(textBox(item, halfW, halfH));
     fileBox(taken.length - 1);
@@ -6078,14 +6108,41 @@ export function fontStack(family: string): string {
     .join(", ");
 }
 
-/** A run as an SVG's `<text>`, at (x, y), its baseline, y down: its spaces kept, and its letters where the canvas draws them (./svgPieces) - a reader told not to kern them again by itself, where Meno knows how they are kerned. */
-function svgText(x: number, y: number, size: number, text: string, font: LabelFont, attributes: string, cut = false): string {
-  const [first, ...rest] = svgPieces(font, text, cut);
+/**
+ * How a picture holds its letters: as text in typefaces it names (false), as
+ * text whose letters it carries too (true; ./svgFonts), or "drawn", as shapes
+ * (./svgOutlines) - for a picture that is made a bitmap, which is then whole
+ * at its first drawing.
+ */
+export type SvgLetters = boolean | "drawn";
+
+/** A run as an SVG writes it: where its baseline starts, y down, its size, what it is set in - as attributes say it, and the letters it is placed by - and its colour; `halo`, the ground round its letters in place of them. */
+type SvgRun = { x: number; y: number; size: number; text: string; font: LabelFont; typeface: string; as?: LetterCut; color: string; halo?: boolean };
+
+/** The paint of a run's letters, `thicker` ems further out all round where they are upright ones standing in for bold. */
+function paintOf({ color, halo, size }: SvgRun, thicker = 0): string {
+  const line = (ems: number) => `stroke="${xmlAttr(color)}" stroke-width="${ems * 2 * size}" stroke-linejoin="round"`;
+  if (halo) return `fill="none" ${line(HALO_EMS + thicker)}`;
+  return `fill="${xmlAttr(color)}" ${thicker ? line(thicker) : 'stroke="none"'}`;
+}
+
+/** A run as an SVG's `<text>`: its spaces kept, and its letters where the canvas draws them (./svgPieces) - a reader told not to kern them again by itself, where Meno knows how they are kerned. */
+function svgText(run: SvgRun): string {
+  const { x, y, size, text, font, as } = run;
+  const [first, ...rest] = svgPieces(font, text, !!(as?.bold || as?.italic));
   return (
-    `<text x="${x}" y="${y}"${losesSpaces(text) ? ' xml:space="preserve"' : ""}${font.places ? ' style="font-kerning:none"' : ""} ${attributes} text-anchor="start">${escapeXml(first.text)}` +
+    `<text x="${x}" y="${y}"${losesSpaces(text) ? ' xml:space="preserve"' : ""}${font.places ? ' style="font-kerning:none"' : ""} ${run.typeface} ${paintOf(run)} text-anchor="start">${escapeXml(first.text)}` +
     rest.map((p) => `<tspan x="${x + p.at * size}">${escapeXml(p.text)}</tspan>`).join("") +
     `</text>`
   );
+}
+
+/** A run with its letters drawn, as the canvas draws them (./svgOutlines); one with a letter no file has, still text. */
+function svgOutlined(run: SvgRun): string {
+  const drawn = outlinedRun(run.font, xmlChars(run.text), run.x, run.y, run.size, run.as);
+  if (!drawn) return svgText(run);
+  const { d, thickened } = drawn;
+  return (d ? `<path d="${d}" ${paintOf(run)} />` : "") + (thickened ? `<path d="${thickened}" ${paintOf(run, THICKENED)} />` : "");
 }
 
 /** How far a text's halo reaches out round its letters, in ems of them: as the canvas's (StereoInk3D, its outline's width). */
@@ -6097,6 +6154,7 @@ function svgLabel(
   fontSize: number,
   set: LabelSet,
   fill: string,
+  letters: SvgLetters,
   use?: TextUse,
 ): string {
   const family = set.fontFamily ?? "Arial";
@@ -6105,15 +6163,17 @@ function svgLabel(
   const runs = placeLabel(t, fontSize, set).filter((run) => !run.mark);
   // (each run in its typeface: its own, where it has one - letters of words marked so - or the label's)
   if (use) for (const run of runs) noteText(use, run.family ?? family, !!run.bold, !!run.italic, xmlChars(run.text));
-  const text = (run: (typeof runs)[number], paint: string) =>
-    svgText(run.x, -run.y, run.size, run.text, labelFont(run.family ?? family),
-      `font-family="${run.family ? xmlAttr(fontStack(run.family)) : fontFamily}"` +
-      ` font-size="${run.size}"${run.italic ? ' font-style="italic"' : ""}${run.bold ? ' font-weight="bold"' : ""} ${paint}`, run.italic || run.bold);
+  const written = (run: (typeof runs)[number], color: string, halo = false) =>
+    (letters === "drawn" ? svgOutlined : svgText)({
+      x: run.x, y: -run.y, size: run.size, text: run.text, font: runFont(run, set), as: { bold: run.bold, italic: run.italic }, color, halo,
+      typeface: `font-family="${run.family ? xmlAttr(fontStack(run.family)) : fontFamily}"` +
+        ` font-size="${run.size}"${run.italic ? ' font-style="italic"' : ""}${run.bold ? ' font-weight="bold"' : ""}`,
+    });
   // (a halo: a stroke round the letters, as far out round them as the canvas's outline - HALO_EMS of their size - every run's
   // first, then every run's letters, so that no halo lies over the letters of the run before it: one outline, as the canvas sets it)
-  if (t.halo) for (const run of runs) out += text(run, `fill="none" stroke="${xmlAttr(svgColor(t.halo, "white"))}" stroke-width="${HALO_EMS * 2 * run.size}" stroke-linejoin="round"`);
+  if (t.halo) for (const run of runs) out += written(run, svgColor(t.halo, "white"), true);
   // (a mark is drawn with the lines and shapes)
-  for (const run of runs) out += text(run, `fill="${xmlAttr(svgColor(run.color, fill))}" stroke="none"`);
+  for (const run of runs) out += written(run, svgColor(run.color, fill));
   return out;
 }
 
@@ -6140,9 +6200,10 @@ export function solidsHeld(layout: Pick<Layout, "solids" | "measures">): boolean
  * coordinates the layout is in: a line's width and a label's font size are
  * converted out of pixels with the zoom the layout was built for, so the
  * drawing keeps its proportions at any size it is shown at. The px size the
- * layout was built for is kept as the SVG's own width and height.
+ * layout was built for is kept as the SVG's own width and height. Its letters
+ * are text, named only, unless asked for otherwise (`SvgLetters`).
  */
-export function createSVG(layout: Layout, opts: LayoutOptions, embedFonts = false): string {
+export function createSVG(layout: Layout, opts: LayoutOptions, letters: SvgLetters = false): string {
   if (solidsHeld(layout) && !layout.solidsImage) throw new SolidsNotDrawn();
   const zoom = layout.zoom > 0 ? layout.zoom : 1;
   const toCoord = (px: number) => px / zoom;
@@ -6154,8 +6215,8 @@ export function createSVG(layout: Layout, opts: LayoutOptions, embedFonts = fals
   const fill = opts.labelColor ?? "black";
   const set = labelSetOf(opts);
   const strokeWidth = toWorld(opts.lineWidthPx, zoom, opts.units);
-  // (with `embedFonts`: the characters of the text, by typeface, for the letters the picture carries - ./svgFonts)
-  const use: TextUse | undefined = embedFonts ? new Map() : undefined;
+  // (the characters of the text, by typeface, for the letters the picture carries - ./svgFonts)
+  const use: TextUse | undefined = letters === true ? new Map() : undefined;
   let s = "";
   s += `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}"` +
     ` width="${width * zoom}" height="${height * zoom}" fill="none">`;
@@ -6236,7 +6297,7 @@ export function createSVG(layout: Layout, opts: LayoutOptions, embedFonts = fals
       ` stroke-linejoin="miter" stroke-miterlimit="2" />`;
   });
   for (const t of layout.texts) {
-    s += svgLabel(t, textSize(t, opts, zoom), t.family ? { ...set, fontFamily: t.family } : set, svgColor(t.color, fill), use);
+    s += svgLabel(t, textSize(t, opts, zoom), t.family ? { ...set, fontFamily: t.family } : set, svgColor(t.color, fill), letters, use);
   }
   const img = layout.solidsImage;
   // (an image with no href: the molecules are drawn under the SVG, not in it - a copy's picture lays what is over them on its own canvas)
@@ -6246,12 +6307,12 @@ export function createSVG(layout: Layout, opts: LayoutOptions, embedFonts = fals
   }
   // (R, S, E and Z on them, over them)
   for (const t of layout.solidsTexts ?? []) {
-    s += svgLabel(t, textSize(t, opts, zoom), t.family ? { ...set, fontFamily: t.family } : set, svgColor(t.color, fill), use);
+    s += svgLabel(t, textSize(t, opts, zoom), t.family ? { ...set, fontFamily: t.family } : set, svgColor(t.color, fill), letters, use);
   }
   // (their measurements' lines and fans are in the molecules' image, in
   // depth among the atoms, and their values' chips over them: only what is
   // said over a molecule is written over it)
-  for (const m of layout.measures ?? []) if (!m.chip) s += svgMeasure(m, set.fontFamily, use);
+  for (const m of layout.measures ?? []) if (!m.chip) s += svgMeasure(m, set.fontFamily, letters, use);
   // a pen's writing, over everything
   for (const k of layout.inks ?? []) if (k.over) s += svgInk(k);
   s += `</svg>`;
@@ -6270,13 +6331,16 @@ function svgColor(css: string | undefined, otherwise = "black"): string {
 }
 
 /** A measurement's value as an SVG writes it, on its white ground. */
-function svgMeasure(m: MeasureMark, family: string | undefined, use?: TextUse): string {
+function svgMeasure(m: MeasureMark, family: string | undefined, letters: SvgLetters, use?: TextUse): string {
   const box = measureLabelBox(m, family);
   if (use) noteText(use, family ?? "Arial", false, false, xmlChars(m.text));
   return (
     `<rect x="${box.min.x}" y="${-box.max.y}" width="${box.max.x - box.min.x}" height="${box.max.y - box.min.y}"` +
     ` rx="${(box.max.y - box.min.y) / 2}" fill="white" fill-opacity="0.9" stroke="none" />` +
-    svgText(box.baseline.x, -box.baseline.y, m.size, m.text, labelFont(family), `font-family="${xmlAttr(fontStack(family ?? "Arial"))}" font-size="${m.size}" fill="${xmlAttr(m.color)}" stroke="none"`)
+    (letters === "drawn" ? svgOutlined : svgText)({
+      x: box.baseline.x, y: -box.baseline.y, size: m.size, text: m.text, font: labelFont(family), color: m.color,
+      typeface: `font-family="${xmlAttr(fontStack(family ?? "Arial"))}" font-size="${m.size}"`,
+    })
   );
 }
 

@@ -19,7 +19,8 @@
  * *Duplicates* and *Rank* steps keep each once and order them, where asked.
  */
 import type { Conformers } from "../../../../lib/roles/client";
-import { bestTurn, SAME_CONFORMER, Sameness } from "../workflow/sameConformer";
+import { bestTurn } from "../../../../lib/chem/rigidFit";
+import { SAME_CONFORMER, Sameness } from "../workflow/sameConformer";
 import { settleEquivalents } from "./settle";
 
 export function asThePageShows(c: Conformers, onto?: readonly number[], rounds?: readonly number[]): Conformers {

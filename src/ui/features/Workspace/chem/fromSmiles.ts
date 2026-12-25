@@ -2,7 +2,7 @@ import { chemAtHand, chemWorker } from "../../../../lib/roles/worker";
 import { SmilesNotRead } from "../../../../lib/chem/smilesWhy";
 import type { Model } from "../store/types";
 import { editorModelOf, processFileContent } from "../utils/io";
-import { laidOut, notShownOf, openAsCame, runsAsCame, type OpenDoubles } from "./cleanUp";
+import { fragmentsHolding, laidOut, notShownOf, openAsCame, partOf, runsAsCame, type OpenDoubles } from "./cleanUp";
 import { givenOf, type Given } from "./givenConfiguration";
 import type { ConfiguredCentre, IsomerConfiguration } from "../../../../lib/chem/stereoOpen";
 import { arrangementsMarked } from "./arrangementsMarked";
@@ -19,12 +19,30 @@ import { identityText } from "../../../../lib/chem/identity";
 import { drawnFromSmilesOff, setOutOff, smilesUnplaced } from "../utils/smilesDrawn";
 import { blockOf } from "./make3d";
 import { keepGiven } from "./givenKept";
+import { LetGo, NotInTime } from "../../../../lib/work/keptWorker";
 
 /** What follows a space in a SMILES's text: refused, as in a field a person types in, or ignored, as a SMILES pasted, listed or sent with a name after it is (SO-Q4). */
 export type AfterSpace = NonNullable<ReadOptions["after"]>;
 
 /** A structure read from a SMILES, as it goes onto the page: its drawing, and what is said of it - the stereo it leaves open, that it came as it was drawn, and what its marks state that the drawing does not show (`unshown`, a sentence each). */
 export type SmilesDrawn = Model & { stereoOpen?: StereoOpen; asCame?: string; notShown?: NotShown; unshown?: string[] };
+
+/**
+ * A structure read from text, laid out and ready to go onto the page: what stereo it leaves open is worked out once it is there (`opens`,
+ * off the page's thread, within `STEREO_ASK_MS`; dropped with its `signal`) and said then - the drawing never waits for it.
+ */
+export type Arrived = Omit<SmilesDrawn, "stereoOpen"> & { opens?: Opens };
+
+/** What a structure put down leaves open: none where nothing is, `OPEN_NOT_TOLD` where it could not be told, or not in time. */
+export type Opens = (signal?: AbortSignal) => Promise<OpenTold | undefined>;
+export type OpenTold = StereoOpen | typeof OPEN_NOT_TOLD;
+export const OPEN_NOT_TOLD = "not told";
+
+/** What is said of a structure where what it leaves open was not told: never silence, which says that nothing is. */
+export const OPEN_NOT_TOLD_SAID = "Whether it leaves any stereochemistry open was not worked out.";
+
+/** What stands where a SMILES was not laid out within the longest a layout may take. */
+export const NOT_LAID_OUT_IN_TIME = "It was not laid out in time.";
 
 /** What stands where a SMILES Meno reads could not be laid out, and no drawing of it as it came is at hand. */
 export const NOT_LAID_OUT = "It could not be laid out.";
@@ -37,17 +55,59 @@ export const NOT_LAID_OUT = "It could not be laid out.";
  * `style` - the drawing's it goes into - or else the app's.
  */
 export async function structureFromSmiles(text: string, style?: DrawingStyle, after: AfterSpace = "refuse"): Promise<SmilesDrawn> {
-  const drawn = await smilesDrawing(text, style, after);
-  // (what it leaves open - read from the drawing itself, its block's atoms the drawing's own in order: none said where that is not
-  //  read in time, the structure coming all the same. The page given back between the drawing, its block and that reading - which
-  //  places decide worked out off it (chem/openStereo `within`) - so that none holds it for the next)
-  await turn();
-  const block = blockOf(withoutStereoOpen(drawn));
-  await turn();
-  const open = await withinTime(openStereo(null, [block.molblock], undefined, undefined, undefined, STEREO_ASK_MS).then((o) => o.left), STEREO_ASK_MS).catch(() => null);
-  const index = new Map(drawn.atoms.map((a, i) => [a.id, i]));
-  const stereoOpen = stereoOpenOf(open && { ...open, atoms: open.atoms.flatMap((i) => (index.has(block.atoms[i]) ? [index.get(block.atoms[i])!] : [])) });
-  return stereoOpen ? { ...drawn, stereoOpen } : drawn;
+  const { opens, ...drawn } = await smilesArriving(text, style, after);
+  const open = await opens!();
+  return open && open !== OPEN_NOT_TOLD ? { ...drawn, stereoOpen: open } : drawn;
+}
+
+/** `structureFromSmiles`, not waiting for the stereo it leaves open: that is asked once it is on the page (`Arrived.opens`). Dropped with `signal`. */
+export async function smilesArriving(text: string, style?: DrawingStyle, after: AfterSpace = "refuse", signal?: AbortSignal): Promise<Arrived> {
+  const drawn = await smilesDrawing(text, style, after, signal);
+  // (read from the drawing itself, its block's atoms the drawing's own in order. The page given back between the drawing, its block and
+  //  that reading - which places decide worked out off it (chem/openStereo `within`) - so that none holds it for the next)
+  const opens: Opens = async (stop) => {
+    await turn();
+    if (stop?.aborted) return undefined;
+    const block = blockOf(withoutStereoOpen(drawn));
+    await turn();
+    const index = new Map(drawn.atoms.map((a, i) => [a.id, i]));
+    const own = (open: { atoms: number[] }) => ({ ...open, atoms: open.atoms.flatMap((i) => (index.has(block.atoms[i]) ? [index.get(block.atoms[i])!] : [])) });
+    return opensOf(block.molblock, own, stop);
+  };
+  return { ...drawn, opens };
+}
+
+/**
+ * What the structures that hold `atoms` leave open as they are drawn on the page now, told of these atoms alone, each by its place among
+ * them - an edited paste's (utils/opensSaid) - as `smilesArriving` tells it of the structure as it came.
+ */
+export function opensAt(model: Model, atoms: readonly number[]): Opens {
+  return async (stop) => {
+    await turn();
+    if (stop?.aborted) return undefined;
+    const place = new Map(atoms.map((id, i) => [id, i]));
+    const part = partOf(model, new Set(fragmentsHolding(model, atoms).flatMap((f) => [...f])));
+    if (!part.atoms.length) return undefined;
+    const block = blockOf(part);
+    await turn();
+    const ends = new Map(part.bonds.map((b) => [b.id, [b.a, b.b]]));
+    const mine = (i: number) => (ends.get(block.bonds[i]) ?? [NaN]).every((id) => place.has(id));
+    const own = (open: { atoms: number[]; bonds?: number[]; cumulated?: number[][] }) => ({
+      atoms: open.atoms.flatMap((i) => (place.has(block.atoms[i]) ? [place.get(block.atoms[i])!] : [])),
+      bonds: (open.bonds ?? []).filter(mine),
+      cumulated: (open.cumulated ?? []).filter((run) => run.every(mine)),
+    });
+    return opensOf(block.molblock, own, stop);
+  };
+}
+
+/** What a structure's MOL block leaves open (chem/openStereo), its atoms told as `own` tells them: no answer in time is `OPEN_NOT_TOLD`. */
+async function opensOf(molblock: string, own: (open: { atoms: number[]; bonds?: number[]; cumulated?: number[][] }) => object, signal?: AbortSignal): ReturnType<Opens> {
+  const asked = openStereo(null, [molblock], undefined, undefined, undefined, STEREO_ASK_MS, signal).then((o) => o.left);
+  return withinTime(asked, STEREO_ASK_MS).then(
+    (open) => stereoOpenOf(own(open)),
+    () => OPEN_NOT_TOLD,
+  );
 }
 
 /**
@@ -70,7 +130,7 @@ function smilesOf(text: string): string {
  * Should Meno's engine not lay it out, the plugin that reads SMILES draws it as it came - only where that plugin is at hand already,
  * nothing set up or asked for it (`asItCame`); with none, it fails, "It could not be laid out."
  */
-export async function smilesDrawing(text: string, style?: DrawingStyle, after: AfterSpace = "refuse"): Promise<Model & { asCame?: string; notShown?: NotShown; unshown?: string[] }> {
+export async function smilesDrawing(text: string, style?: DrawingStyle, after: AfterSpace = "refuse", signal?: AbortSignal): Promise<Model & { asCame?: string; notShown?: NotShown; unshown?: string[] }> {
   let read: SmilesRead;
   try {
     read = readSmiles(text, { after });
@@ -82,12 +142,15 @@ export async function smilesDrawing(text: string, style?: DrawingStyle, after: A
   const said = <M extends Model>(m: M): M & { unshown?: string[] } => (unshown.length ? { ...m, unshown } : m);
   let placed: { model: Model; lost: NotShown | null };
   try {
-    placed = await ownLaidOut(smiles, style);
+    placed = await ownLaidOut(smiles, style, signal);
   } catch (e) {
+    // (nobody waits for it any more; or it took longer than any layout may, and is not begun again on another drawing of it)
+    if (e instanceof LetGo) throw e;
+    if (e instanceof NotInTime) throw new Error(NOT_LAID_OUT_IN_TIME);
     return said(await asItCame(smiles, style, e));
   }
-  // (a drawing that leaves out what the text gives - a sulfinate's S, a ring sulfoxide's, whose configuration the engine does not yet draw - is not laid
-  //  out: drawn as it came where the plugin is at hand, as Meno's engine failing is, else refused - never put down short of it unsaid)
+  // (a drawing that leaves out what the text gives - a centre with a lone pair it states no configuration at - is not laid out: drawn as it came where
+  //  the plugin is at hand, as Meno's engine failing is, else refused - never put down short of it unsaid)
   if (placed.lost) return said(await asItCame(smiles, style, new Error(`the drawing could not be laid out keeping its stereochemistry: ${JSON.stringify(placed.lost)}`)));
   return said(placed.model);
 }
@@ -131,17 +194,14 @@ async function asItCame(smiles: string, style: DrawingStyle | undefined, failed:
 /**
  * The structure a MOL block gives - a compound found by its name whose
  * service gave its drawing (chem/nameLookup) - drawn as a plugin's drawing
- * is (`drawingOf`), with the stereo it leaves open as Meno reads it
- * (chem/openStereo: no plugin asked), within the time a SMILES's is
- * waited for. Nothing is set up or asked for it.
+ * is (`drawingOf`), the stereo it leaves open asked once it is on the page
+ * (`Arrived.opens`; no plugin asked). Nothing is set up or asked for it. Dropped with `signal`.
  */
-export async function structureFromMolblock(molblock: string, style?: DrawingStyle): Promise<Model & { stereoOpen?: StereoOpen; asCame?: string; notShown?: NotShown }> {
-  const [open, drawn] = await Promise.all([withinTime(openStereo(null, [molblock], undefined, undefined, undefined, STEREO_ASK_MS).then((o) => o.left), STEREO_ASK_MS).catch(() => null), drawingOf(molblock, style)]);
-  const stereoOpen = stereoOpenOf(open);
-  return stereoOpen ? { ...drawn, stereoOpen } : drawn;
+export async function molblockArriving(molblock: string, style?: DrawingStyle, signal?: AbortSignal): Promise<Arrived> {
+  return { ...(await drawingOf(molblock, style, undefined, undefined, signal)), opens: (signal) => opensOf(molblock, (open) => open, signal) };
 }
 
-/** How long the stereo a SMILES leaves open is waited for, in ms: no longer than a paste should wait for what it says - and worked out no longer either. */
+/** How long the stereo a SMILES leaves open is waited for, in ms - and worked out no longer either. */
 export const STEREO_ASK_MS = 3000;
 
 /** A turn of the page's thread given back: what waits on it - a key pressed, a frame - goes first. */
@@ -209,8 +269,8 @@ export function stereoOpenSaid(open: StereoOpen | undefined): string | null {
 }
 
 /** A structure read from text without what it is told to be - the stereo it leaves open, that it came as it was drawn, what its marks state that it does not show: what goes onto the page. */
-export function withoutStereoOpen<T extends { stereoOpen?: StereoOpen; asCame?: string; notShown?: NotShown; unshown?: string[] }>(drawn: T): Omit<T, "stereoOpen" | "asCame" | "notShown" | "unshown"> {
-  const { stereoOpen: _open, asCame: _came, notShown: _lost, unshown: _marks, ...rest } = drawn;
+export function withoutStereoOpen<T extends { stereoOpen?: StereoOpen; opens?: Opens; asCame?: string; notShown?: NotShown; unshown?: string[] }>(drawn: T): Omit<T, "stereoOpen" | "opens" | "asCame" | "notShown" | "unshown"> {
+  const { stereoOpen: _open, opens: _opens, asCame: _came, notShown: _lost, unshown: _marks, ...rest } = drawn;
   return rest;
 }
 
@@ -221,13 +281,14 @@ export function withoutStereoOpen<T extends { stereoOpen?: StereoOpen; asCame?: 
  * engine fail. One way for every such drawing: the structures a step makes,
  * a compound found by its name as a MOL block, and a SMILES Meno's engine
  * could not lay out (`asItCame`) - laid out as new, not kept in forms the
- * plugin's coordinates happen to have (`laidOut`'s `asNew`).
+ * plugin's coordinates happen to have (`laidOut`'s `asNew`). Dropped with `signal`.
  */
-export async function drawingOf(molblock: string, style?: DrawingStyle, given?: Given, open?: OpenDoubles): Promise<Model & { asCame?: string; notShown?: NotShown }> {
+export async function drawingOf(molblock: string, style?: DrawingStyle, given?: Given, open?: OpenDoubles, signal?: AbortSignal): Promise<Model & { asCame?: string; notShown?: NotShown }> {
   const result = await processFileContent("drawing.mol", molblock);
   const drawn = editorModelOf(result.model);
   // (as it came, said why: put down, it is said - asCameSaid; its coordinates the plugin's, nobody's drawing: laid out as new)
-  return laidOut(drawn, style, given, open, true).catch((e: unknown) => {
+  return laidOut(drawn, style, given, open, true, undefined, undefined, signal).catch((e: unknown) => {
+    if (signal?.aborted) throw e;
     // (kept for whoever looks: what the sentence said plainly leaves out)
     console.warn("the structure is drawn as the plugin laid it out", e);
     // (and what that drawing does not show of what was given, read by the one reader: said, with the count - and a square-planar centre
@@ -262,9 +323,9 @@ export async function ownSmilesPlaced(smiles: string, style?: DrawingStyle): Pro
  * lone pair the text gives that the drawing states no configuration at is said (`lost`: `lonePairsUnshown`). A structure with no bond
  * - a salt's lone ions - is set out by the engine alone, as the door lays out nothing without a bond. Throws where it cannot be laid out.
  */
-async function ownLaidOut(smiles: string, style?: DrawingStyle): Promise<{ model: Model; lost: NotShown | null }> {
+async function ownLaidOut(smiles: string, style?: DrawingStyle, signal?: AbortSignal): Promise<{ model: Model; lost: NotShown | null }> {
   const { model, input } = smilesUnplaced(smiles);
-  if (!model.bonds.length) return { model: await setOutOff(model, input), lost: null };
+  if (!model.bonds.length) return { model: await setOutOff(model, input, signal), lost: null };
   // (the page given back between reading the text and the door's own work before the engine: never one stretch)
   await turn();
   const ids = model.atoms.map((a) => a.id);
@@ -280,14 +341,14 @@ async function ownLaidOut(smiles: string, style?: DrawingStyle): Promise<{ model
   // (a metal whose marked pairs the engine cannot lay out - a chelate of a metal of four across it, or side by side by a ring too wide
   //  for its corner - is laid out as one nobody gave the arrangement of, as Clean-up lays such a structure out, and then marked so where
   //  the pairs drawn are not the mark's: never another isomer unsaid, nor no drawing at all where Meno can make one)
-  const laid = await laidOut(marksSet(model, marks), style, given, opened, true, arranged, true).catch((e: unknown) => {
-    if (!marks.length) throw e;
+  const laid = await laidOut(marksSet(model, marks), style, given, opened, true, arranged, true, signal).catch((e: unknown) => {
+    if (!marks.length || e instanceof LetGo || e instanceof NotInTime) throw e;
     console.warn("the SMILES's marked metals are laid out as nobody gave their arrangement", e);
-    return laidOut(model, style, given, opened, true, new Set(), true);
+    return laidOut(model, style, given, opened, true, new Set(), true, signal);
   });
   const kept = marksKept(laid, marks);
   // (a centre with a lone pair the text gives that the drawing states no configuration at - the door laying a drawing out with what of
-  //  the text's given it can keep: alpha-amanitin's ring sulfoxide)
+  //  the text's given it can keep)
   const lonePairs = centres.filter((c) => c.neighbours.length === 3 && !(input.atoms[c.atom].hs ?? 0)).map((c) => ids[c.atom]);
   return { model: kept, lost: lonePairsUnshown(kept, lonePairs) };
 }
@@ -424,8 +485,8 @@ export function asCameSaid(drawn: { asCame?: string; notShown?: NotShown }): str
  * All that is said of a structure read from a SMILES as it goes onto the page, in one line: the stereo it leaves open, that it came as
  * it was drawn, and what its marks state that the drawing does not show, a sentence each - none where there is nothing to say.
  */
-export function smilesSaid(drawn: Pick<SmilesDrawn, "stereoOpen" | "asCame" | "notShown" | "unshown">): string {
-  return [stereoOpenSaid(drawn.stereoOpen), asCameSaid(drawn), ...(drawn.unshown ?? [])].filter(Boolean).join(" ");
+export function smilesSaid(drawn: Pick<SmilesDrawn, "asCame" | "notShown" | "unshown"> & { stereoOpen?: OpenTold }): string {
+  return [drawn.stereoOpen === OPEN_NOT_TOLD ? OPEN_NOT_TOLD_SAID : stereoOpenSaid(drawn.stereoOpen), asCameSaid(drawn), ...(drawn.unshown ?? [])].filter(Boolean).join(" ");
 }
 
 /** What a drawing kept as it came leaves unshown of what was given, in a sentence each: the count of each kind not shown, of how many. */

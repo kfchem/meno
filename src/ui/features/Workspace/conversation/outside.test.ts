@@ -15,15 +15,18 @@ import { setConnectionMaker } from "./connections";
 import { scriptedModel } from "./scripted";
 import { scriptedBackend } from "./scriptedBackend";
 import { callTool, NO_SUCH } from "./tools";
+import { callLine, exchangeRows } from "./said";
 import { SEES, saidToSend, scopeOf, TOLD_REST, toldFor } from "./turn";
 import { readConversations } from "./saved";
 import { conversationTabs, statusOf } from "./tabs";
-import { TOOL_NAMES, toolsFor } from "./table";
+import { entryOf, TOOL_NAMES, toolsFor, type Args } from "./table";
+import { NOT_SAID } from "./unread";
 import {
   cancelSession,
   callScope,
   cautionOf,
   commandLine,
+  commandToCopy,
   copiedLine,
   endPairIn,
   endSession,
@@ -42,6 +45,16 @@ import {
   SWITCHED,
   type Outside,
 } from "./outside";
+
+/** What setting its Python up was asked for: the profile, and how. */
+const pythonAsked = vi.hoisted(() => [] as unknown[][]);
+vi.mock("../../../../lib/pyEnv", async (actual) => ({
+  ...(await actual<typeof import("../../../../lib/pyEnv")>()),
+  ensurePyEnv: async (...asked: unknown[]) => {
+    pythonAsked.push(asked);
+    return "/d/uv/plugin-example-entrance/venv/bin/python";
+  },
+}));
 
 const TAB = "tab-1";
 const FA = { x0: -10, y0: -10, x1: 90, y1: 40 };
@@ -193,6 +206,41 @@ describe("a session joined to a conversation", () => {
     }
   });
 
+  it("4b. a switch turned between two changes, or after them, leaves the set open: one step, one Discard, and the switch as it was turned", async () => {
+    const r = await rig();
+    const p = await r.join(r.A);
+    const was = r.page();
+    const depth = r.doc.history().undoDepth;
+    expect((await r.call(p, r.A, "change", { command: "rewrite", id: r.structureOf(r.A), smiles: TO_MESYLATE }))?.ok).toBe(true);
+    r.store.getState().updateConversation(r.A, { rights: { read: false } });
+    expect((await r.call(p, r.A, "change", { command: "delete", ids: ["arrow:1"] }))?.ok).toBe(true);
+    expect(r.store.getState().talking[r.A]?.changed).toBe(`conversation:${r.A}:outside:1`);
+    expect(r.doc.history()).toMatchObject({ undoDepth: depth + 1, undoBy: "a session outside Meno" });
+    r.store.getState().updateConversation(r.A, { rights: { propose: false } });
+    r.store.getState().discardConversationChanges(r.A);
+    expect(r.page()).toBe(was);
+    expect(r.conv(r.A).rights).toEqual({ read: false, propose: false });
+  });
+
+  it("4c. with May read off, a change tells the session what was done and nothing of the page it did not write; the card keeps all of it", async () => {
+    const r = await rig();
+    const p = await r.join(r.A);
+    const id = r.structureOf(r.A);
+    r.store.getState().updateConversation(r.A, { rights: { read: false } });
+    const got = await r.call(p, r.A, "change", { command: "rewrite", id, smiles: TO_MESYLATE });
+    expect(got?.ok).toBe(true);
+    expect(got?.text).toContain(`"rewritten":"${id}"`);
+    expect(got?.text).not.toMatch(/smiles|CH3/i);
+    const row = r.conv(r.A).said.filter((s) => s.by === "tool").pop() as { answer: unknown };
+    expect(JSON.stringify(row.answer)).toMatch(/smiles/i);
+    // (refused over what stands there: that it was not done, and no more)
+    const no = await r.call(p, r.A, "change", { command: "set", id: "arrow:1", order: "double" });
+    expect(no?.ok).toBe(false);
+    expect(no?.text).toContain(NOT_SAID);
+    r.store.getState().updateConversation(r.A, { rights: { read: true } });
+    expect((await r.call(p, r.A, "change", { command: "delete", ids: ["arrow:1"] }))?.text).not.toContain(NOT_SAID);
+  });
+
   it("5. ask gives the atom the person picks by its name; look's picture is handed on as it was given", async () => {
     const r = await rig();
     const p = await r.join(r.A);
@@ -216,6 +264,35 @@ describe("a session joined to a conversation", () => {
     const written = await r.call(p, r.A, "read", { id: ref, as: "molfile" });
     expect(written?.ok).toBe(true);
     expect(parsed(written?.text)).toMatchObject({ ref, as: "molfile", text: expect.stringContaining(" V2000\n") });
+  });
+
+  it("5a. a reading that fails once May read is off: the session is told that it may not read, not over what it failed; with it on, why", async () => {
+    for (const read of [false, true]) {
+      const r = await rig();
+      const p = await r.join(r.A);
+      const found = entryOf({ tool: "read", args: { id: r.structureOf(r.A) } }, true);
+      if (!("entry" in found)) throw new Error("no such call");
+      const plan = vi.spyOn(found.entry as unknown as { plan: () => unknown }, "plan").mockImplementation(async () => {
+        r.store.getState().updateConversation(r.A, { rights: { read } });
+        throw new Error("atom:7 has no place");
+      });
+      const got = await r.call(p, r.A, "read", { id: r.structureOf(r.A) });
+      plan.mockRestore();
+      expect(got).toMatchObject({ ok: false, text: read ? "The call stopped: atom:7 has no place" : "This conversation may not read the page" });
+    }
+  });
+
+  it("5b. an atom picked once its structure has left the frame is not given: the session is told the structure is there no more", async () => {
+    const r = await rig();
+    const p = await r.join(r.A);
+    const k = r.send(p, r.A, "ask", { id: r.structureOf(r.A), question: "Which atom is the oxygen?" });
+    await vi.waitFor(() => expect(r.store.getState().asked).not.toBeNull());
+    // (all that is drawn, 500 lower: out of A's frame)
+    r.doc.edit("move", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => ({ ...a, y: a.y - 500 })) } }));
+    r.store.getState().answerAsk(3);
+    await outsideIdle();
+    expect(r.b.answers().find((a) => a.n === k)).toMatchObject({ ok: false, text: "The structure asked about is no longer in the frame" });
+    expect(r.conv(r.A).sent.slice(-1)[0].things).toEqual([]);
   });
 
   it("6. a name outside its frame is no such object; a call without its right, or not of its form, is refused in a model's words", async () => {
@@ -325,6 +402,36 @@ describe("ends", () => {
     expect(r.store.getState().talking[r.A]?.changed).toBe(`conversation:${r.A}:outside:1`);
   });
 
+  it("11b. a change still being planned as the person ends the pair, or switches May propose changes off, is not made, and its row says so", async () => {
+    for (const how of ["let be", "ended", "switched off"]) {
+      const ended = how === "ended";
+      const r = await rig();
+      const p = await r.join(r.A);
+      const was = r.page();
+      const found = entryOf({ tool: "put", args: { what: "structure" } }, false);
+      if (!("entry" in found)) throw new Error("no such call");
+      const plan = found.entry.plan as (c: never, a: Args) => unknown;
+      let go!: () => void;
+      const gate = new Promise<void>((done) => (go = done));
+      const spy = vi.spyOn(found.entry as { plan: (c: never, a: Args) => unknown }, "plan").mockImplementation(async (c, a) => {
+        const got = await plan(c, a);
+        await gate;
+        return got;
+      });
+      const k = r.send(p, r.A, "put", { what: "structure", smiles: "CCO" });
+      await vi.waitFor(() => expect(spy).toHaveBeenCalled());
+      if (ended) endPairIn(TAB, r.A);
+      if (how === "switched off") r.store.getState().updateConversation(r.A, { rights: { propose: false } });
+      go();
+      await outsideIdle();
+      spy.mockRestore();
+      expect(r.page() === was).toBe(how !== "let be");
+      expect(r.b.answers().find((a) => a.n === k)).toEqual(ended ? undefined : expect.objectContaining({ ok: how === "let be" }));
+      const why = ended ? "Stopped before this was put on the page" : "This conversation may not propose changes: the person has not let it";
+      if (how !== "let be") expect(r.conv(r.A).said.slice(-1)[0]).toMatchObject({ by: "tool", ok: false, answer: why });
+    }
+  });
+
   it("12. each of the six ends: the row back, a question answered none; why said for left and closed alone", async () => {
     for (const why of ["left", "ended", "closed", "reset", "window", "quit"]) {
       const r = await rig();
@@ -370,7 +477,7 @@ describe("ends", () => {
       else if (how === "End") endSession(r.store, C);
       else if (how === "deleted") r.store.getState().removeConversation(C);
       else {
-        // (C's making undone: what came after it - its rights - first)
+        // (C's making undone: what came after it first)
         while (r.doc.getState().conversations!.some((c) => c.id === C)) r.doc.undo();
       }
       await outsideIdle();
@@ -510,6 +617,9 @@ describe("what a session reaches is read at each call", () => {
     r.store.getState().updateConversation(r.A, { rights: { propose: true } });
     expect((await r.call(p, r.A, "change", { command: "delete", ids: ["arrow:1"] }))?.ok).toBe(true);
     expect((await r.call(p, r.A, "joined"))?.text).toContain("may read and propose changes");
+    // (the line the card says of it)
+    const row = exchangeRows(r.conv(r.A).said).filter((x) => x.kind === "call").slice(-1)[0];
+    expect(row.kind === "call" && callLine(row.call, row.answer)).toBe("Asked what it may do here · Done");
   });
 
   it("21. joined again with changes waiting: the open set goes on where nothing came between", async () => {
@@ -603,6 +713,14 @@ describe("words", () => {
   it("25. the command: four parts, each path quoted, and what a shell reads in quotes escaped", () => {
     expect(commandLine("/a b/python", "/a b/entrance/x/bridge.py", "/t/meno-entrance-501")).toBe('"/a b/python" -I "/a b/entrance/x/bridge.py" "/t/meno-entrance-501"');
     expect(commandLine('/q"$r', "/x`y\\z", "/r")).toBe('"/q\\"\\$r" -I "/x\\`y\\\\z" "/r"');
+  });
+
+  it("is copied with its Python made of what is here already, where that is all it needs: no download asked for then", async () => {
+    await setOutsideBackend(scriptedBackend().backend);
+    pythonAsked.length = 0;
+    const line = await commandToCopy({ profile: "plugin-example-entrance" } as never);
+    expect(line).toBe('"/d/uv/plugin-example-entrance/venv/bin/python" -I "/b/entrance/x/bridge.py" "/t/meno-entrance-501"');
+    expect(pythonAsked).toEqual([["plugin-example-entrance", { fromHere: true }]]);
   });
 
   it("the line Copy gives, for each scope; the joined line; the tab, which alone says it, and the field away while joined", () => {

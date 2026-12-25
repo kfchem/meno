@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { constitutionKey, identity } from "../../../../lib/chem/identity";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import type { Bond, Drawn } from "../store/types";
-import { drawnHash, drawnHashesAsked, placedRecord, structureInputOf, whenDrawnKnown } from "../workflow/entries";
+import { drawnHash, drawnHashesAsked, placedRecord, recordNow, structureInputOf, whenDrawnKnown } from "../workflow/entries";
 import { setRecordsAsked } from "../fileActions";
 import { forgetIdentities, identityKnown, IN_PLACE_MOST } from "./identityOff";
 
@@ -33,9 +33,9 @@ afterEach(() => {
 });
 // (an enol's O-H and a C=O beside it, which a hydrogen bond drawn between them holds: large enough to be asked of the worker)
 const ENOL = "OC(=CC(=O)c1ccccc1)c1ccccc1-c1ccccc1";
-const plainEnol = () => drawnFromSmiles(ENOL);
-const enol = () => {
-  const plain = plainEnol();
+const plainEnol = (smiles = ENOL) => drawnFromSmiles(smiles);
+const enol = (smiles = ENOL) => {
+  const plain = plainEnol(smiles);
   const [oh, co] = plain.atoms.filter((a) => a.el === "O").map((a) => a.id);
   const own = { id: Math.max(...plain.bonds.map((b) => b.id)) + 1, a: oh, b: co, order: 1, hydrogen: true } as Bond;
   return { ...plain, bonds: [...plain.bonds, own] };
@@ -67,14 +67,25 @@ describe("a structure with its own hydrogen bond drawn, at every ask and every r
     expect(asked).toBe(1);
     expect(identityKnown(structureInputOf(m).input)).toBeDefined();
   });
-  it("placedRecord, not asked first (worked out in place): the same key as the structure without its hydrogen bond", async () => {
+  it("placedRecord, asked first: the same key as the structure without its hydrogen bond", async () => {
     withWorker();
     const m = enol();
+    await new Promise<void>((go) => whenDrawnKnown([m], go));
     const put = placedRecord({}, m, ids(m), () => "given").of;
     expect(put).toBeDefined();
-    withWorker();
     const plain = plainEnol();
     await new Promise<void>((go) => whenDrawnKnown([plain], go));
     expect(put).toBe(drawnHash(plain, ids(plain)));
+  });
+  it("placedRecord, no identity known: kept by its drawing, none worked out here, and its record its own while it is drawn so", async () => {
+    withWorker();
+    // (one no other test here has asked of)
+    const m = enol(`C${ENOL}`);
+    const put = placedRecord({ properties: { x: { value: 4, unit: "none", status: "computed" } } }, m, ids(m), () => "given");
+    expect(identityKnown(structureInputOf(m).input)).toBeUndefined();
+    expect(put.of).toMatch(/^drawn:/);
+    expect(recordNow(put, m, ids(m))).toBe(put);
+    const other = { ...m, atoms: m.atoms.map((a, i) => (i ? a : { ...a, el: "S" })) };
+    expect(recordNow(put, other, ids(other))?.properties).toBeUndefined();
   });
 });

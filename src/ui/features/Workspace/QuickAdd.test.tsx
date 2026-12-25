@@ -3,7 +3,7 @@ import { renderToString } from "react-dom/server";
 import QuickAdd, { DrawAs, FoundRows, Under } from "./QuickAdd";
 import { CALC_MOST, CALC_ROW, LIST_LEAST, LIST_MOST, listWidth, stepsMost } from "./quickAddLabel";
 import { pastedAs } from "./quickAddPaste";
-import { calcMadeWith, toggledPanel } from "./quickAddPanel";
+import { calcMadeWith, panelShows, toggledPanel, type QuickPanel } from "./quickAddPanel";
 import { registerKinds } from "../../../lib/io/kinds";
 import { MANIFESTS } from "../../../lib/plugins/known";
 import { resolve } from "./chem/resolve";
@@ -22,15 +22,17 @@ function rows() {
   const first = html.match(/<div role="toolbar" aria-label="Add"[^>]*><div class="flex items-center gap-0.5">(.*?)<div class="mx-1/)?.[1] ?? "";
   const group = (name: string) => html.match(new RegExp(`<div role="group" aria-label="${name}"[^>]*>(.*?)</div>`))?.[1] ?? "";
   const names = (s: string) => [...s.matchAll(/<button[^>]*aria-label="([^"]+)"/g)].map((m) => m[1]);
-  return { first: names(first), scheme: names(group("Scheme")), marks: names(group("Marks on the page")), projections: names(group("Projections")) };
+  return { first: names(first), scheme: names(group("Scheme")), orbitals: names(group("Orbital")), marks: names(group("Marks on the page")), projections: names(group("Projections")) };
 }
 
 describe("Quick Add", () => {
   it("has in its first row what makes a structure and a scheme's words and arrow, then two groups - each opening a row of its own (layout A, 2026-10-29)", () => {
-    const { first, scheme, marks, projections } = rows();
+    const { first, scheme, orbitals, marks, projections } = rows();
     expect(first).toEqual(["Bond", "Chain", "SMILES", "Text", "Arrow", "Scheme", "Marks on the page", "Projections", "Conversation"]);
-    // (Scheme: the "+", the electron-pushing arrow, the catalytic cycle, the slide and the print frame beside it; one arrow on the page, the Arrow, in the first row)
-    expect(scheme).toEqual(["Plus", "Electron-pushing arrow", "Arrow between atoms", "Catalytic cycle", "Slide", "Print frame"]);
+    // (Scheme: the "+", the electron-pushing arrow, the orbitals, the catalytic cycle, the slide and the print frame beside it; one arrow on the page, the Arrow, in the first row)
+    expect(scheme).toEqual(["Plus", "Electron-pushing arrow", "Arrow between atoms", "Orbital", "Catalytic cycle", "Slide", "Print frame"]);
+    // (Orbital, a row under Scheme's: an atom's orbitals, then a bond's)
+    expect(orbitals).toEqual(["s orbital", "p orbital", "sp orbital", "sp\u00b2 orbital", "sp\u00b3 orbital", "\u03c3 orbital", "\u03c0 orbital"]);
     // (Marks on the page: the shapes - a rectangle, its corners rounded from its menu, an ellipse and a line - and the pen)
     expect(marks).toEqual(["Rectangle", "Ellipse", "Line", "Pen"]);
     // (Projections: the solids put down as a drawing is made of them - the chair first)
@@ -64,6 +66,15 @@ describe("Quick Add's groups", () => {
     expect(toggledPanel("smiles", "scheme")).toBe("scheme");
   });
 
+  it("the orbitals open a row under Scheme's, which stays: Orbital pressed again shuts its own alone, Scheme both", () => {
+    expect(toggledPanel("scheme", "orbitals")).toBe("orbitals");
+    expect(["scheme", "orbitals", "marks"].map((id) => panelShows("orbitals", id as QuickPanel))).toEqual([true, true, false]);
+    expect(toggledPanel("orbitals", "orbitals")).toBe("scheme");
+    expect(toggledPanel("orbitals", "scheme")).toBe("none");
+    expect(toggledPanel("orbitals", "marks")).toBe("marks");
+    expect(panelShows("scheme", "orbitals")).toBe(false);
+  });
+
   it("say they open and are shut, mark only themselves as opening a row, and keep a shut row out of the keys' reach", () => {
     const h = html();
     // (each of the first row's buttons, by name: what it says of opening, and whether it carries the corner mark)
@@ -75,9 +86,10 @@ describe("Quick Add's groups", () => {
     const of = (name: string) => buttons.find((b) => b.name === name)!;
     expect(of("Scheme")).toMatchObject({ expanded: "false", mark: true });
     expect(of("Marks on the page")).toMatchObject({ expanded: "false", mark: true });
-    for (const name of ["Bond", "Chain", "Text", "Arrow"]) expect(of(name), name).toMatchObject({ expanded: undefined, mark: false });
+    expect(of("Orbital")).toMatchObject({ expanded: "false", mark: true });
+    for (const name of ["Bond", "Chain", "Text", "Arrow", "Plus", "p orbital"]) expect(of(name), name).toMatchObject({ expanded: undefined, mark: false });
     // (a shut row is inert: hidden, it takes no focus)
-    for (const name of ["Scheme", "Marks on the page"]) expect(h, name).toMatch(new RegExp(`inert=""><div role="group" aria-label="${name}"`));
+    for (const name of ["Scheme", "Orbital", "Marks on the page"]) expect(h, name).toMatch(new RegExp(`inert=""><div role="group" aria-label="${name}"`));
   });
 });
 
@@ -312,13 +324,13 @@ describe("Quick Add opened by Space pressed twice", () => {
     expect(quick).toMatch(/<div class="-mx-1 px-1 overflow-hidden" inert=""><form class="mt-1 pt-1 pb-0.5 border-t border-gh-line"/);
   });
 
-  it("has each line under its field standing in what eases it: the chips, the compounds found, what a lookup or a reading said, where chemistry stands, the offer", () => {
+  it("has each line under its field standing in what eases it: the chips, the compounds found, what is being laid out, what a lookup or a reading said, where chemistry stands, the offer", () => {
     const html = typed();
     const after = /<form [^>]*><input [^>]*\/>(.*)<\/form>/.exec(html)?.[1] ?? "";
     const lines = [...after.matchAll(/<div class="grid transition-\[grid-template-rows,opacity\] duration-200 ease-meno motion-reduce:transition-none" style="grid-template-rows:0fr;opacity:0"><div class="min-h-0 overflow-hidden" inert="" aria-hidden="true"><\/div><\/div>/g)];
-    // (the chips - a group typed among them, as the dictionary's molecules are - a group refused, the compounds found, none found, a
-    //  lookup's error, where chemistry stands, an error, the name's offer, a plugin's offer - and nothing else)
-    expect(lines).toHaveLength(9);
+    // (the chips - a group typed among them, as the dictionary's molecules are - a group refused, the compounds found, what is
+    //  being laid out, none found, a lookup's error, where chemistry stands, an error, the name's offer, a plugin's offer - and nothing else)
+    expect(lines).toHaveLength(10);
     expect(lines.map((m) => m[0]).join("")).toBe(after);
   });
 

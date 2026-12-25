@@ -12,6 +12,7 @@ import type { Bond, Model } from "../store/types";
 import { cardBlocks } from "../pageGl/conversationCard";
 import { changesCounted } from "./changesSaid";
 import { setConnectionMaker } from "./connections";
+import { OUTSIDE_TOO } from "./reach";
 import { refusalSaid } from "./said";
 import { scriptedModel } from "./scripted";
 import { callTool } from "./tools";
@@ -250,6 +251,24 @@ describe("a conversation moves", () => {
     expect(p.talking().changes).toBe("Moved a structure, as one undo step.");
   });
 
+  it("moves two atoms of a structure, and the H's drawn at the one that says how they lie, though not named; lit with them", async () => {
+    // (the CH2 with its O, by a bond: its H's on a wedge and a hash with it, its methyl left)
+    const p = page(prochiral());
+    await p.turn({ command: "move", ids: ["bond:12"], by: { x: 5, y: -2 } });
+    expect(p.answers()[0]).toMatchObject({ ok: true, answer: { moved: ["bond:12"], by: { x: 5, y: -2 } } });
+    expect(p.doc.getState().model.atoms.filter((a, i) => a.x !== prochiral().atoms[i].x).map((a) => a.id)).toEqual([1, 3, 4, 5]);
+    expect(p.talking().lit!.atoms).toEqual([1, 3, 4, 5]);
+  });
+
+  it("refuses to move an atom's H out of the frame with it, though its own place is inside", async () => {
+    // (the frame's top at 40: the CH2 would come to just under it, the H above it a little over)
+    const p = page(prochiral());
+    const before = p.doc.getState();
+    await p.turn({ command: "move", ids: ["bond:12"], by: { x: 0, y: 40 - AT.y - L + 1 } });
+    expect(p.answers().map((x) => [x.ok, refusalSaid(String(x.answer))])).toEqual([[false, "It would reach outside the frame, or under its card: nothing was moved"]]);
+    expect(pageOf(p.doc.getState())).toEqual(pageOf(before));
+  });
+
   it("moves a structure's number with it", async () => {
     const p = page(ethanol(), { captions: [{ id: 1, x: 12, y: 8, text: "1", of: { atom: 2 }, number: true }], nextCaptionId: 2 });
     await p.turn({ command: "move", ids: ["structure:1"], by: { x: 5, y: -2 } });
@@ -264,6 +283,296 @@ describe("a conversation moves", () => {
     expect(p.answers()[0]).toEqual({ ok: true, answer: { moved: ["atom:2"], centres: { "atom:1": "S" } } });
     expect(centres(p.read())).toEqual(["atom:1 S"]);
     expect(p.talking().changes).toBe("Moved an atom, as one undo step.");
+  });
+
+  describe("a set's structure, the set's frame as a drag leaves it", () => {
+    /** Ethanol, atoms 1 to 3, alone in set 1 - and, with `two`, its copy 20 to the right, atoms 21 to 23, in the set with it - the set's frame fitted, as it stands on a page. */
+    const inSet = (two = false) => {
+      const a = ethanol();
+      const atoms = two ? [...a.atoms, ...a.atoms.map((x) => ({ ...x, id: x.id + 20, x: x.x + 20 }))] : a.atoms;
+      const bonds = two ? [...a.bonds, ...a.bonds.map((x) => ({ ...x, id: x.id + 20, a: x.a + 20, b: x.b + 20 }))] : a.bonds;
+      const members = [{ structure: [1, 2, 3] }, ...(two ? [{ structure: [21, 22, 23] }] : [])];
+      const p = page({ atoms, bonds }, { sets: [{ id: 1, name: "Set 1", x0: 8, y0: 8, x1: two ? 35 : 15, y1: 13, members }], nextWorkflowId: 2 });
+      p.store.getState().settleFrames(p.doc.getState());
+      return p;
+    };
+    type Page = ReturnType<typeof inSet>;
+    const set = (p: Page) => p.doc.getState().sets![0];
+    const frame = (p: Page) => [set(p).x0, set(p).y0, set(p).x1, set(p).y1];
+    /** The structure of atoms `first` to `first` + 2, `out` to the right of ethanol's place. */
+    const placedAt = (first = 1, out = 0) => ethanol().atoms.map((x) => ({ id: x.id + first - 1, x: x.x + out, y: x.y }));
+    /** A person's drag of it by `by` - what the pointer calls, in five moves of it, then let go. */
+    const dragged = (p: Page, by: { x: number; y: number }, of = placedAt()) => {
+      const down = p.doc.getState();
+      for (let k = 1; k <= 5; k++) p.store.getState().moveAtoms(of.map((x) => ({ id: x.id, x: x.x + (by.x * k) / 5, y: x.y + (by.y * k) / 5 })), "drag");
+      p.store.getState().settleMove("drag", of.map((x) => x.id));
+      p.store.getState().settleFrames(down);
+      return p;
+    };
+    /** The same by a conversation: the structure by how far, or each of its atoms at its place. */
+    const ways = (by: { x: number; y: number }, of = placedAt()) => [
+      { command: "move", ids: [`structure:${of[0].id}`], by },
+      { command: "move", places: Object.fromEntries(of.map((x) => [`atom:${x.id}`, { x: x.x + by.x, y: x.y + by.y }])) },
+    ];
+    /** What a structure's first atom and a set's corner were moved by from `was` to `now`, as an answer says it. */
+    const far = (was: { x: number; y: number }, now: { x: number; y: number }) => ({ x: Math.round((now.x - was.x) * 100) / 100 + 0, y: Math.round((now.y - was.y) * 100) / 100 + 0 });
+    /** A copy of ethanol, atoms 21 to 23, `x` to the right of it and `y` up - in set 2, its frame fitted, where `held`. */
+    const withCopy = (x: number, y: number, held: boolean) => {
+      const p = inSet();
+      const a = ethanol();
+      p.doc.edit("draw", (d) => ({
+        ...d,
+        model: { atoms: [...d.model.atoms, ...a.atoms.map((q) => ({ ...q, id: q.id + 20, x: q.x + x, y: q.y + y }))], bonds: [...d.model.bonds, ...a.bonds.map((b) => ({ ...b, id: b.id + 20, a: b.a + 20, b: b.b + 20 }))] },
+        ...(held ? { sets: [...d.sets!, { id: 2, name: "Set 2", x0: 9 + x, y0: 9 + y, x1: 14 + x, y1: 12 + y, members: [{ structure: [21, 22, 23] }] }], nextWorkflowId: 3 } : {}),
+      }));
+      if (held) p.store.getState().settleFrames(p.doc.getState());
+      return p;
+    };
+
+    it("goes with the only structure it holds, by as much - one undo step, Discard giving both back", async () => {
+      const by = { x: 2, y: -1 };
+      for (const args of ways(by)) {
+        const p = inSet();
+        const before = p.doc.getState();
+        const undo = p.doc.history().undoDepth;
+        await p.turn(args);
+        expect(p.answers()[0].ok).toBe(true);
+        frame(p).forEach((v, i) => expect(v).toBeCloseTo([before.sets![0].x0 + 2, before.sets![0].y0 - 1, before.sets![0].x1 + 2, before.sets![0].y1 - 1][i], 6));
+        expect(set(p)).toEqual(set(dragged(inSet(), by)));
+        expect(p.talking().changes).toBe("Moved a structure and a set, as one undo step.");
+        expect(p.doc.history().undoDepth).toBe(undo + 1);
+        expect(p.store.getState().discardConversationChanges(p.id)).toBe("dropped");
+        expect(pageOf(p.doc.getState())).toEqual(pageOf(before));
+      }
+    });
+
+    it("grows round one of two moved in it, the other side staying", async () => {
+      const by = { x: -1, y: 1.5 };
+      for (const args of ways(by)) {
+        const p = inSet(true);
+        const [x0, y0, x1, y1] = frame(p);
+        await p.turn(args);
+        frame(p).forEach((v, i) => expect(v).toBeCloseTo([x0 - 1, y0, x1, y1 + 1.5][i], 6));
+        expect(set(p)).toEqual(set(dragged(inSet(true), by)));
+      }
+    });
+
+    it("stays where it is, holding nothing, where its only structure is moved out of it", async () => {
+      const by = { x: 30, y: 0 };
+      for (const args of ways(by)) {
+        const p = inSet();
+        const was = frame(p);
+        await p.turn(args);
+        expect(set(p).members).toEqual([]);
+        expect(frame(p)).toEqual(was);
+        // (said, as a drag shows it: to the model by name, on the card by count)
+        expect(p.answers()[0]).toMatchObject({ ok: true, answer: { leftSet: [{ id: "structure:1", set: "set:1" }], emptied: [{ id: "set:1" }] } });
+        expect(p.answers()[0].answer).not.toHaveProperty("joinedSet");
+        expect(p.talking().changes).toBe("Moved a structure out of a set and left it empty, as one undo step.");
+        expect(set(p)).toEqual(set(dragged(inSet(), by)));
+      }
+    });
+
+    it("loses one of two moved clear out of it, the other still its row - said so, and no set said to be empty", async () => {
+      const by = { x: 0, y: 12 };
+      const want = dragged(inSet(true), by).doc.getState();
+      for (const args of ways(by)) {
+        const p = inSet(true);
+        await p.turn(args);
+        expect(p.doc.getState().sets).toEqual(want.sets);
+        expect(set(p).members!.map((m) => ("structure" in m ? m.structure : null))).toEqual([[21, 22, 23]]);
+        expect(p.answers()[0].answer).toMatchObject({ leftSet: [{ id: "structure:1", set: "set:1" }] });
+        expect(p.answers()[0].answer).not.toHaveProperty("emptied");
+        expect(p.talking().changes).toBe("Moved a structure out of a set, as one undo step.");
+      }
+      // (one moved within it is no row lost or gained: nothing said of it)
+      const p = inSet(true);
+      await p.turn(ways({ x: -1, y: 1.5 })[0]);
+      expect(Object.keys(p.answers()[0].answer as object)).toEqual(["moved", "by"]);
+    });
+
+    it("takes in a structure moved into it, as a drag's release does - said so", async () => {
+      const by = { x: -20, y: 1 };
+      const copy = placedAt(21, 20);
+      const want = dragged(withCopy(20, 0, false), by, copy).doc.getState();
+      for (const args of ways(by, copy)) {
+        const p = withCopy(20, 0, false);
+        await p.turn(args);
+        expect(p.doc.getState().sets).toEqual(want.sets);
+        expect(set(p).members!.flatMap((m) => ("structure" in m ? [m.structure[0]] : [])).sort((x, y) => x - y)).toEqual([1, 21]);
+        expect(p.answers()[0].answer).toMatchObject({ joinedSet: [{ id: "structure:21", set: "set:1" }] });
+        expect(p.answers()[0].answer).not.toHaveProperty("leftSet");
+        expect(p.talking().changes).toBe("Moved a structure into a set, as one undo step.");
+      }
+    });
+
+    it("hands a structure over to the set it is moved into, and says which is empty then", async () => {
+      const by = { x: 20, y: 1 };
+      const want = dragged(withCopy(20, 0, true), by).doc.getState();
+      for (const args of ways(by)) {
+        const p = withCopy(20, 0, true);
+        await p.turn(args);
+        expect(p.doc.getState().sets).toEqual(want.sets);
+        expect(p.answers()[0].answer).toMatchObject({ leftSet: [{ id: "structure:1", set: "set:1" }], joinedSet: [{ id: "structure:1", set: "set:2" }], emptied: [{ id: "set:1" }] });
+        expect(p.talking().changes).toBe("Moved a structure from one set to another and left a set empty, as one undo step.");
+      }
+    });
+
+    it("is said to be empty too where its only structure is deleted", async () => {
+      const p = inSet();
+      await p.turn({ command: "delete", ids: ["structure:1"] });
+      expect(p.answers()[0].answer).toMatchObject({ deleted: ["structure:1"], emptied: [{ id: "set:1" }] });
+      expect(p.talking().changes).toBe("Removed a structure and left a set empty, as one undo step.");
+    });
+
+    it("eases what it comes to lie over aside, as the drag's release does - the answer saying what, and by how far", async () => {
+      // (an ammonia, its N alone, just right of the frame, which no set holds)
+      const beside = () => {
+        const p = inSet();
+        const x1 = set(p).x1;
+        p.doc.edit("draw", (d) => ({ ...d, model: { ...d.model, atoms: [...d.model.atoms, { id: 31, el: "N", x: x1 + 1, y: AT.y, r: 0.3 }] } }));
+        return p;
+      };
+      const by = { x: 2, y: 0 };
+      const want = dragged(beside(), by).doc.getState();
+      const n = (d: WorkspaceDocument) => d.model.atoms.find((a) => a.id === 31)!;
+      expect(n(want).x).toBeGreaterThan(n(beside().doc.getState()).x);
+      for (const args of ways(by)) {
+        const p = beside();
+        await p.turn(args);
+        expect(p.doc.getState().model).toEqual(want.model);
+        expect(p.doc.getState().sets).toEqual(want.sets);
+        expect(p.answers()[0]).toMatchObject({ ok: true, answer: { movedAside: [{ id: "structure:31", by: far(n(beside().doc.getState()), n(want)) }] } });
+        // (lit with what was named, as what a command moved is)
+        expect([...p.talking().lit!.atoms].sort((x, y) => x - y)).toEqual([1, 2, 3, 31]);
+      }
+    });
+
+    it("keeps its frame clear of a structure put half over it from outside: that is eased off, and said to be", async () => {
+      // (the copy, in no set, brought from 20 to the right so that it lies over the frame's right edge, its middle outside)
+      const by = { x: -15, y: 0 };
+      const copy = placedAt(21, 20);
+      const want = dragged(withCopy(20, 0, false), by, copy).doc.getState();
+      const first = (d: WorkspaceDocument) => d.model.atoms.find((x) => x.id === 21)!;
+      const eased = far({ x: copy[0].x + by.x, y: copy[0].y }, first(want));
+      expect(eased.x).toBeGreaterThan(0);
+      for (const args of ways(by, copy)) {
+        const p = withCopy(20, 0, false);
+        const was = frame(p);
+        await p.turn(args);
+        expect(p.answers()[0]).toMatchObject({ ok: true, answer: { movedAside: [{ id: "structure:21", by: eased }] } });
+        expect(p.doc.getState().model).toEqual(want.model);
+        expect(p.doc.getState().sets).toEqual(want.sets);
+        expect(frame(p)).toEqual(was);
+      }
+    });
+
+    it("moves another set it grows over clear of it, as the drag's release does - the answer naming the set, not what it holds", async () => {
+      const by = { x: 3, y: 0 };
+      const want = dragged(withCopy(8, 0, true), by).doc.getState();
+      const second = (d: WorkspaceDocument) => ({ x: d.sets![1].x0, y: d.sets![1].y0 });
+      const aside = far(second(withCopy(8, 0, true).doc.getState()), second(want));
+      expect(aside.y).toBeLessThan(0);
+      for (const args of ways(by)) {
+        const p = withCopy(8, 0, true);
+        await p.turn(args);
+        expect(p.doc.getState().sets).toEqual(want.sets);
+        expect(p.doc.getState().model).toEqual(want.model);
+        expect((p.answers()[0].answer as { movedAside: unknown }).movedAside).toEqual([{ id: "set:2", by: aside }]);
+        expect(p.talking().changes).toBe("Moved 2 structures and 2 sets, as one undo step.");
+      }
+      // (one that holds nothing yet, likewise)
+      const p = withCopy(8, 0, true);
+      p.doc.edit("empty", (d) => ({ ...d, model: ethanol(), sets: [d.sets![0], { ...d.sets![1], members: [] }] }));
+      await p.turn(ways(by)[0]);
+      expect((p.answers()[0].answer as { movedAside: unknown }).movedAside).toEqual([{ id: "set:2", by: aside }]);
+    });
+
+    it("is fitted by places as read gives them, to a hundredth", async () => {
+      const r = (v: number) => Math.round(v * 100) / 100;
+      const p = inSet();
+      const places = Object.fromEntries(placedAt().map((x) => [`atom:${x.id}`, { x: r(x.x + 2), y: r(x.y - 1) }]));
+      const [x0, y0, x1, y1] = frame(p);
+      await p.turn({ command: "move", places });
+      expect(p.answers()[0].ok).toBe(true);
+      frame(p).forEach((v, i) => expect(Math.abs(v - [x0 + 2, y0 - 1, x1 + 2, y1 - 1][i])).toBeLessThan(0.011));
+      // (a structure moved, though each of its atoms is a rounding off - out of the set too, straight or turned by a quarter)
+      expect(p.talking().changes).toBe("Moved a structure and a set, as one undo step.");
+      const about = placedAt()[1];
+      const quarter = placedAt().map((x) => ({ id: x.id, x: r(about.x + 30 - (x.y - about.y)), y: r(about.y + (x.x - about.x)) }));
+      for (const [of, said] of [
+        [placedAt().map((x) => ({ id: x.id, x: r(x.x + 30), y: r(x.y - 1) })), "Moved a structure out of a set and left it empty, as one undo step."],
+        [quarter, "Moved a structure out of a set, left it empty and turned a structure, as one undo step."],
+      ] as const) {
+        const q = inSet();
+        await q.turn({ command: "move", places: Object.fromEntries(of.map((x) => [`atom:${x.id}`, { x: x.x, y: x.y }])) });
+        expect(q.answers()[0].answer).toMatchObject({ leftSet: [{ id: "structure:1", set: "set:1" }] });
+        expect(q.talking().changes).toBe(said);
+      }
+      // (one atom put a little aside is an atom moved, not its structure)
+      const one = page(ethanol());
+      await one.turn({ command: "move", places: { "atom:3": { x: r(placedAt()[2].x + 0.01), y: r(placedAt()[2].y) } } });
+      expect(one.talking().changes).toBe("Moved an atom, as one undo step.");
+    });
+
+    it("moves two sets named in one call at once: each keeps what it holds, though the one is put where the other stood", async () => {
+      for (const ids of [
+        ["set:1", "set:2"],
+        ["set:2", "set:1"],
+      ])
+        for (const by of [
+          { x: 20, y: 0 },
+          { x: 20, y: 1 },
+        ]) {
+          const p = withCopy(20, 0, true);
+          const was = p.doc.getState();
+          await p.turn({ command: "move", ids, by });
+          expect(p.answers()[0].ok).toBe(true);
+          expect(Object.keys(p.answers()[0].answer as object)).toEqual(["moved", "by"]);
+          const now = p.doc.getState();
+          expect(now.sets!.map((b) => b.members!.flatMap((m) => ("structure" in m ? m.structure : [])))).toEqual([
+            [1, 2, 3],
+            [21, 22, 23],
+          ]);
+          for (const a of now.model.atoms) expect(far(was.model.atoms.find((x) => x.id === a.id)!, a)).toEqual(by);
+          now.sets!.forEach((b, i) => expect(far({ x: was.sets![i].x0, y: was.sets![i].y0 }, { x: b.x0, y: b.y0 })).toEqual(by));
+          expect(p.talking().changes).toBe("Moved 2 structures and 2 sets, as one undo step.");
+        }
+    });
+
+    it("says which piece of a structure cut in the same reply left the set, the rest its row still", async () => {
+      // (ethanol cut between its CH2 and its O in one call, the O moved away in the next)
+      const cut = inSet();
+      await cut.turn({ command: "delete", ids: ["bond:5"] }, { command: "move", ids: ["structure:3"], by: { x: 0, y: 14 } });
+      expect(cut.answers()[1].answer).toMatchObject({ leftSet: [{ id: "structure:3", set: "set:1" }] });
+      expect(set(cut).members!.map((m) => ("structure" in m ? m.structure : null))).toEqual([[1, 2]]);
+      expect(cut.talking().changes).toBe("Moved a structure out of a set and removed a bond, as one undo step.");
+    });
+
+    it("is fitted where only its margin reaches past the conversation's frame, that side going no further out", async () => {
+      const by = { x: 0.2, y: 0 };
+      for (const args of ways(by)) {
+        const p = inSet();
+        const was = frame(p);
+        // (the ethanol whole in the conversation's frame, the set's left margin cut by it)
+        p.store.getState().updateConversation(p.id, { frame: { ...FRAME, x0: (was[0] + AT.x) / 2 } });
+        await p.turn(args);
+        expect(p.answers()[0].ok).toBe(true);
+        frame(p).forEach((v, i) => expect(v).toBeCloseTo([was[0] + 0.2, was[1], was[2] + 0.2, was[3]][i], 6));
+      }
+    });
+
+    it("is not moved where it lies outside the conversation's frame: the move is refused, the page untouched", async () => {
+      // (the conversation's frame drawn over the ethanol, the set's middle left of it)
+      for (const args of ways({ x: 2, y: 0 }, placedAt(21, 20))) {
+        const p = inSet(true);
+        p.store.getState().updateConversation(p.id, { frame: { x0: 28, y0: -10, x1: 90, y1: 40 } });
+        const before = p.doc.getState();
+        await p.turn(args);
+        expect(p.answers()[0]).toEqual({ ok: false, answer: OUTSIDE_TOO });
+        expect(pageOf(p.doc.getState())).toEqual(pageOf(before));
+      }
+    });
   });
 
   it("refuses to move out of the frame, or under its card, in plain words - the page untouched", async () => {
@@ -338,6 +647,29 @@ describe("the card's words for a turn's changes", () => {
     expect(changesCounted(was, was)).toBe("Changed the page, as one undo step.");
   });
 
+  it("counts a set moved where it took something in on its way, its frame grown - and none where one side of its frame stayed", () => {
+    const e = ethanol();
+    const other = e.atoms.map((a) => ({ ...a, id: a.id + 20, x: a.x + 30 }));
+    const bonds = [...e.bonds, ...e.bonds.map((b) => ({ ...b, id: b.id + 20, a: b.a + 20, b: b.b + 20 }))];
+    const [box, rows] = [{ x0: 8, x1: 15, y0: 8, y1: 13 }, [{ structure: [1, 2, 3] }]];
+    const was = { ...createWorkspaceDocument().getState(), model: { atoms: [...e.atoms, ...other], bonds }, sets: [{ id: 1, ...box, members: rows }] };
+    const now = (x0: number) => ({ ...was, model: { ...was.model, atoms: [...e.atoms.map((a) => ({ ...a, x: a.x + 25 })), ...other] }, sets: [{ id: 1, ...box, x0, x1: 45, members: [...rows, { structure: [21, 22, 23] }] }] });
+    expect(changesCounted(was, now(33))).toBe("Added a row to a set and moved a structure and a set, as one undo step.");
+    expect(changesCounted(was, now(8))).toBe("Added a row to a set and moved a structure, as one undo step.");
+    // (a picture let go, on the page still; and gone from it)
+    const picture = { id: 4, x: 0, y: 0 } as unknown as NonNullable<WorkspaceDocument["pictures"]>[number];
+    const held = { ...was, pictures: [picture], sets: [{ id: 1, ...box, members: [...rows, { picture: 4 }] }] };
+    const letGo = { ...held, sets: was.sets };
+    expect(changesCounted(held, letGo)).toBe("Took a row out of a set, as one undo step.");
+    expect(changesCounted(held, { ...letGo, pictures: [] })).toBe("Changed the page, as one undo step.");
+    // (two moved, one of them out of its set; and one out of a set another keeps, one into it)
+    const far = (ids: number[], by: number) => ({ ...was.model, atoms: was.model.atoms.map((a) => (ids.includes(a.id) ? { ...a, y: a.y + by } : a)) });
+    const loose = { ...was, model: far([1, 2, 3, 21, 22, 23], 20), sets: [{ id: 1, ...box, members: [] }] };
+    expect(changesCounted(was, loose)).toBe("Moved a structure, moved another structure out of a set and left it empty, as one undo step.");
+    const swapped = { ...loose, sets: [{ id: 1, ...box, members: [{ structure: [21, 22, 23] }] }] };
+    expect(changesCounted(was, swapped)).toBe("Moved a structure out of a set and moved another structure into a set, as one undo step.");
+  });
+
   it("counts the rows a set there was gained - never one it held whose atoms changed - as it counts a set added", () => {
     const frame = { x0: 0, x1: 10, y0: 0, y1: 10 };
     const was = { ...createWorkspaceDocument().getState(), model: ethanol(), sets: [{ id: 1, ...frame, members: [{ structure: [1, 2, 3] }, { molecule: 7 }] }, { id: 2, ...frame, members: [] }] };
@@ -347,6 +679,15 @@ describe("the card's words for a turn's changes", () => {
     const one = { ...was, sets: [{ ...was.sets[0], members: [...was.sets[0].members, { picture: 4 }] }, was.sets[1]] };
     expect(changesCounted(was, one)).toBe("Added a row to a set, as one undo step.");
     // (a set made with its rows: the set alone)
+    // (a structure of the page taken in or let go without being moved itself; two sets emptied, one or both taken by a step)
+    const none = { ...was, sets: was.sets.map((b) => ({ ...b, members: [] })) };
+    expect(changesCounted(none, was)).toBe("Added 2 rows to a set, as one undo step.");
+    expect(changesCounted(was, none)).toBe("Took a row out of a set and left a set empty, as one undo step.");
+    const both = { ...was, sets: [{ ...was.sets[0], members: [{ structure: [1, 2, 3] }] }, { ...was.sets[1], members: [{ structure: [1, 2, 3] }] }] };
+    const wires = (sets: number[]) => sets.map((set, k) => ({ id: k + 1, from: { set }, to: { step: 9, port: "set" } }));
+    const wired = (sets: number[]) => changesCounted({ ...both, wires: wires(sets) }, { ...none, wires: wires(sets) });
+    expect(wired([1])).toBe("Took 2 rows out of 2 sets and left 2 sets empty, though a step runs on one of them, as one undo step.");
+    expect(wired([1, 2])).toBe("Took 2 rows out of 2 sets and left 2 sets empty, though a step runs on them, as one undo step.");
     const made = { ...was, sets: [...was.sets, { id: 3, ...frame, members: [{ picture: 4 }] }] };
     expect(changesCounted(was, made)).toBe("Added a set, as one undo step.");
   });

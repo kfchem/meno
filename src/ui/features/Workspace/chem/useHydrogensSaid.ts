@@ -21,16 +21,16 @@ export function useHydrogensSaid(model: Model, relations: readonly Relation[]): 
   const [got, setGot] = useState<{ model: Model; key: string; said: ReadonlyMap<number, HydrogenSaid> } | null>(null);
   useEffect(() => {
     if (!ids.length) return;
-    let live = true;
+    const live = new AbortController();
     const t = setTimeout(() => {
       const done = (said: ReadonlyMap<number, HydrogenSaid>) => {
-        if (live) setGot({ model, key: ids.join(","), said });
+        if (!live.signal.aborted) setGot({ model, key: ids.join(","), said });
       };
       // (a structure the CIP could not read: nothing said of its H's, the tip shown with its plain words)
-      void hydrogensSaidAsked(model, ids).then(done, () => done(NONE));
+      void hydrogensSaidAsked(model, ids, live.signal).then(done, () => done(NONE));
     }, SETTLE_MS);
     return () => {
-      live = false;
+      live.abort();
       clearTimeout(t);
     };
   }, [model, ids]);

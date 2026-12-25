@@ -9,12 +9,11 @@
  * entry still, what was worked out at another structure or state never
  * carried. Each says what it did; nothing it does not pass on goes unsaid.
  */
-import { geometryKey, type Entry } from "../../../../lib/entry";
+import type { Entry } from "../../../../lib/entry";
 import { tag } from "../../../../lib/nodes/tag";
 import { merge } from "../../../../lib/nodes/merge";
 import { matchedOn, valuesOn } from "../../../../lib/nodes/match";
 import { rebonded } from "../../../../lib/steps/rebond";
-import { structureKey } from "../../../../lib/steps/restructure";
 import { constitutionOf } from "../../../../lib/nodes/group";
 import { metal } from "../../../../lib/chem/perception/elements";
 import { identityAsked, identityKnown } from "../chem/identityOff";
@@ -22,18 +21,19 @@ import { atomsFromOne, comparedBonding, matchingReference, type CompareOptions }
 import { combined } from "../../../../lib/steps/combine";
 import { measured, measurementName, measurementsTyped } from "../../../../lib/steps/measure";
 import { speciesNeeds, speciesTyped, withSpecies } from "../../../../lib/steps/species";
-import { keyNow, NONE_FOUND, NUMBERING, restraintRows, restraintsTable, torsionRowsFromReference, torsionRowsTyped, torsionsUnlike, torsionUnlikeText, type NothingRow, type RestraintRow } from "../../../../lib/steps/restraints";
+import { NONE_FOUND, restraintRows, restraintsTable, torsionRowsFromReference, torsionRowsTyped, torsionsUnlike, torsionUnlikeText, type NothingRow, type RestraintRow } from "../../../../lib/steps/restraints";
 import type { OptionValues } from "../../../../lib/options";
 import { atomMapNeeds, compareTorsionsNeeds, FLOOR_REFUSED, kindInfo, ONE_EXIT, REACH_REFUSED, restraintsTyped, torsionsRead } from "./kinds";
 import { boundValue, type Bound } from "../../../../lib/boundOptions";
 import { bondChangesTable, CHANGE, CHANGE_WORDS, MAPPED_ENTRY, renumberedEntry } from "../../../../lib/steps/reaction";
 import { MODE_NAMES, modeOnAtomsEntry } from "../../../../lib/steps/modeOnAtoms";
+import { inOneOrder, type Placed } from "../../../../lib/chem/atomOrder";
 import { mapOnto, type BondChangeRow } from "../../../../lib/chem/reactionMap";
 import type { Molecule } from "../../../../lib/chem/molecule";
 import { atomsOfRows, type Table } from "../../../../lib/table";
 import { displacedEntry } from "../../../../lib/steps/vibrations";
-import { CALC_CARRIED, calcRenumbered, compoundLetter, entryOfSet, entryState, FINISHED, keptRenumbered, numberingKey, numberingOf, setEntryOfEntry, type SetEntry } from "./entries";
-import { convergedOf } from "./converged";
+import { CALC_CARRIED, compoundLetter, entryOfSet, entryState, FINISHED, numberingOf, setEntryOfEntry, type SetEntry } from "./entries";
+import { countMatched, entryPlaced, entryRenumbered, matchedSaid, noneMatched, numberedAnew, orderedLike } from "./renumbered";
 import { ATOM_MAP_PAIR, matchesOf } from "./pairs";
 import type { Holds3D } from "./kinds";
 import type { Outcome3D } from "./meno";
@@ -209,9 +209,14 @@ export function mergedSet(first: readonly SetEntry[], second: readonly SetEntry[
 /**
  * A bonding entry's structure as its key (lib/steps/restructure `structureKey`), each re-bonded entry's that takes its bonds, as
  * the drawing thread may read it: known - asked first (`rebondKeysAsked`) - or small enough to work out here (chem/identityOff
- * `identityKnown`); else worked out here all the same, as where a caller could not ask first.
+ * `identityKnown`); else none, never worked out here all the same.
  */
-const rebondKey = (e: Entry): string => identityKnown(constitutionOf(e), "constitution", rebondInPlaceMost(e))?.text ?? structureKey(e);
+const rebondKey = (e: Entry): string | undefined => {
+  const found = identityKnown(constitutionOf(e), "constitution", rebondInPlaceMost(e));
+  return found?.late ? undefined : found?.text;
+};
+/** Why a geometry is not re-bonded onto an entry whose structure's key did not come. */
+const NO_KEY = "its structure was not worked out in time";
 
 /**
  * The most atoms a bonding entry not yet known may have for its key to be worked out on the drawing thread: a constitution's key
@@ -225,28 +230,29 @@ export const REBOND_IN_PLACE_MOST = 35;
  * metal (lib/chem/perception/elements `metal`). What a key costs is not its count of atoms: it is the like atoms it must tell
  * apart, and a metal with four or six like ligands round it, well under that size, took two or three frames where organic
  * structures as symmetric and as large took far under one. So an entry with a metal is always asked of the worker, and its short
- * wait shows nothing (`REBOND_WORKING_AFTER_MS`). The size of the largest set of like atoms was weighed too: it is itself the
+ * wait shows nothing (`ASK_WORKING_AFTER_MS`). The size of the largest set of like atoms was weighed too: it is itself the
  * work the key does, so it cannot be had cheaply before it.
  */
 export const rebondInPlaceMost = (e: Pick<Entry, "structure">): number => (e.structure.atoms.some((a) => metal.has(a.el)) ? 0 : REBOND_IN_PLACE_MOST);
 
 /**
- * How long Re-bond waits on its keys before it is shown working: as long as a copy is made before "Copying…" is shown
+ * How long a step waits on what it asks before it runs - Re-bond on its keys,
+ * As conformers on which stereoisomer each entry is - before it is shown working: as long as a copy is made before "Copying…" is shown
  * (clipboardActions `COPYING_SHOWN_AFTER_MS`), Meno's wait before it says a short piece of work is under way - so that one
  * done sooner flashes nothing.
  */
-export const REBOND_WORKING_AFTER_MS = 250;
+export const ASK_WORKING_AFTER_MS = 250;
 
 /**
  * Each of `bonding`'s structures as its key (`rebondKey`) asked off the drawing thread (chem/identityOff `identityAsked`) - a large
  * structure's, a metal's with its phosphines, taking long - `answered` told as each lands: for a caller that may wait before it
- * re-bonds onto them (`rebondedSet`). What cannot be asked is worked out as it is read.
+ * re-bonds onto them (`rebondedSet`). Left where `signal` aborts: a key nobody waits for is not worked out to its end.
  */
-export function rebondKeysAsked(bonding: readonly SetEntry[], answered?: (done: number) => void): Promise<void> {
+export function rebondKeysAsked(bonding: readonly SetEntry[], answered?: (done: number) => void, signal?: AbortSignal): Promise<void> {
   let done = 0;
   return Promise.all(
     bonding.map((e, i) =>
-      identityAsked(constitutionOf(entryOfSet(e, String(i))), "constitution")
+      identityAsked(constitutionOf(entryOfSet(e, String(i))), "constitution", signal)
         .catch(() => undefined)
         .then(() => answered?.(++done)),
     ),
@@ -283,8 +289,11 @@ export function rebondedSet(geometry: readonly SetEntry[], bonding: readonly Set
   // (the pairs: each with each, or each geometry with the one bonding entry of its value)
   const matched = pairs === "property" ? matchedOn(gs, bs, name, "Bonding") : null;
   // (each bonding entry's key read once, however many geometries take its bonds)
-  const keys = new Map<number, string>();
-  const keyOf = (k: number): string => keys.get(k) ?? keys.set(k, rebondKey(bs[k])).get(k)!;
+  const keys = new Map<number, string | undefined>();
+  const keyOf = (k: number): string | undefined => {
+    if (!keys.has(k)) keys.set(k, rebondKey(bs[k]));
+    return keys.get(k);
+  };
   const kept: SetEntry[] = [];
   const aside: SetEntry[] = [];
   const notes = new Set<string>();
@@ -296,9 +305,14 @@ export function rebondedSet(geometry: readonly SetEntry[], bonding: readonly Set
       return;
     }
     for (const k of onto) {
-      const r = rebonded(bare(gs[i]), bare(bs[k]), `${i}:${k}`, () => keyOf(k));
-      if ("failed" in r) {
-        aside.push(withSaid(g, SET_ASIDE, `onto ${named(bonding[k])}: ${r.failed}`));
+      let keyed = true;
+      const r = rebonded(bare(gs[i]), bare(bs[k]), `${i}:${k}`, () => {
+        const key = keyOf(k);
+        keyed = key != null;
+        return key ?? "";
+      });
+      if ("failed" in r || !keyed) {
+        aside.push(withSaid(g, SET_ASIDE, `onto ${named(bonding[k])}: ${"failed" in r ? r.failed : NO_KEY}`));
         continue;
       }
       r.said.forEach((n) => notes.add(n));
@@ -734,7 +748,12 @@ export function atomMapSet(entries: readonly SetEntry[], references: readonly Se
   let replaced = 0;
   let calc = 0;
   let partsOwn = 0;
+  const matched = noneMatched();
+  // (the first mapped of each compound's conformers, one for each reference numbered otherwise: what the others are numbered as)
+  const firsts = new Map<number, NumberedAs[]>();
   plan.groups.forEach((g, k) => {
+    const reference = g.reference.length === 1 ? references[g.reference[0]] : undefined;
+    const asReference = reference && !every ? { reference: k, entry: reference, order: orderedLike(reference), changes: [] } : undefined;
     const out = mapped?.[k] ?? mapOnto(g.reference.map((i) => moleculeOfEntry(references[i])), g.sides.map((side) => side.map((i) => moleculeOfEntry(entries[i]))), { bonds, every });
     for (const n of out.notMapped) why(g.sides[n.product], n.map != null && every ? `map ${n.map + 1}: ${n.reason}` : n.reason);
     const maps = new Map<number[], number>();
@@ -756,43 +775,50 @@ export function atomMapSet(entries: readonly SetEntry[], references: readonly Se
       const placed = side.length === 1 ? r : { ...r, geometry: { kind: "3d" as const, xyz: m.molecule.atoms.flatMap((a) => [a.x, a.y, a.z]) } };
       // (its own place - every map of it, where every one is given, numbered on in its compound)
       const number = every ? (maps.get(side) ?? 0) + 1 : first.number;
-      const e = setEntryOfEntry(placed, { compound: every ? side[0] : first.compound, number }, side.length === 1 ? first : undefined);
+      let e = setEntryOfEntry(placed, { compound: every ? side[0] : first.compound, number }, side.length === 1 ? first : undefined);
       if (!e) continue;
+      // (a map is of one geometry, its equivalent atoms where it put them there. Those of a species' conformers are frames of one
+      //  molecule: the first of them as the reference has them, where no bond changes, and each other as the first - a CH2's
+      //  hydrogens, a ring's faces, the hydrogen a reaction moves - lib/chem/atomOrder)
+      const frames = holds === "conformers" && !every ? (firsts.get(first.compound) ?? []) : null;
+      const mine = entryPlaced(e);
+      const before = frames?.find((f) => f.reference === k || inOneOrder(entryPlaced(f.entry), mine));
+      const as = before ?? (m.changes.length ? undefined : asReference);
+      const again = as?.order(mine);
+      if (before && again && "why" in again) {
+        why(side, `Its atoms and those of its compound's first conformer mapped: which is which is not certain, ${again.why}`);
+        continue;
+      }
+      const other = again && "order" in again && again.order.some((j, at) => j !== at) ? again.order : null;
+      const order = other ? other.map((j) => m.order[j]) : m.order;
+      if (again) countMatched(matched, again);
+      if (other && side.length > 1) {
+        const parts = entryRenumbered(e, other, as!.entry);
+        if ("entry" in parts) e = parts.entry;
+      }
+      const changes = other ? as!.changes : m.changes;
       maps.set(side, number);
       mappedSides.add(side);
-      done.push({ map: m.map, changes: m.changes, side });
-      const moved = m.order.some((j, at) => j !== at);
+      done.push({ map: m.map, changes, side });
+      const moved = order.some((j, at) => j !== at);
       let held = e;
+      if (side.length === 1 && !moved) held = { ...first, compound: e.compound, number: e.number };
       if (side.length === 1 && moved) {
-        // (renumbered, its energy and imaginary frequencies its geometry's, whatever its numbering: carried, and its thermochemistry
-        //  and vibrations as its own properties, renumbered with it; and what its energy is of - its calculation's program and
-        //  level, how it was made - with what else it keeps, renumbered: alike with its compound's conformers not renumbered, as
-        //  one molecule writes them, its energy in their list; its calculation's results renumbered, but those that cannot be and
-        //  the files they were read from. Where a run ended converged at its geometry, that too: the same places, renumbered - the
-        //  atoms it held with them)
-        const carried = Object.fromEntries(CALC_CARRIED.flatMap((key) => (r.properties[key] ? [[key, r.properties[key]]] : [])));
-        const now = new Array<number>(m.order.length);
-        m.order.forEach((j, at) => (now[j] = at));
-        const converged = convergedOf(first);
-        const ran = first.calc ? calcRenumbered(first.calc, m.order) : undefined;
-        const bondAt = new Map(e.bonds.map((b, i) => [`${Math.min(b.a1, b.a2)}-${Math.max(b.a1, b.a2)}`, i]));
-        const bondNow = first.bonds.map((b) => bondAt.get(`${Math.min(now[b.a1], now[b.a2])}-${Math.max(now[b.a1], now[b.a2])}`) ?? -1);
-        held = {
-          ...e,
-          properties: { ...e.properties, ...carried },
-          ...(first.energy != null ? { energy: first.energy } : {}),
-          ...(first.imaginary ? { imaginary: [...first.imaginary] } : {}),
-          ...(ran ? { calc: ran.calc } : {}),
-          ...(first.keep ? { keep: keptRenumbered(first.keep, m.order, now, bondNow) } : {}),
-          ...(converged ? { converged: { ...converged, geometry: geometryKey(e.xyz), ...(converged.held ? { held: converged.held.map((a) => now[a]) } : {}) } } : {}),
-        };
-        if (ran?.leftBehind) calc++;
+        // (renumbered, all it held is its geometry's, whatever its numbering: carried, what names atoms by number renumbered with
+        //  it - so that it stays alike with its compound's conformers not renumbered, its energy in their list - but the
+        //  results that cannot be, and the files they were read from: ./renumbered)
+        const now = entryRenumbered(first, order, other ? as!.entry : undefined);
+        if ("entry" in now) {
+          held = { ...now.entry, compound: e.compound, number: e.number };
+          if (now.leftBehind) calc++;
+        }
       }
       if (side.length > 1 && side.some((i) => entries[i].energy != null || entries[i].calc || Object.keys(entries[i].properties ?? {}).length)) partsOwn++;
       if (side.length === 1 && first.properties?.[MAPPED_ENTRY]) replaced++;
       // (numbered anew - its atoms in another order, or several made one: said in a label that rides on, each such map after the
       //  last, so that a restraint made in the numbering it had is never held on what are now other atoms - lib/steps NUMBERING)
       if (moved || side.length > 1) held = numberedAnew(held, first, g.reference.map((i) => references[i]));
+      if (frames && !before) firsts.set(first.compound, [...frames, { reference: k, entry: held, order: orderedLike(held), changes }]);
       kept.push(withSaid(held, MAPPED_ENTRY, sideKey(side, m.map)));
     }
   });
@@ -806,27 +832,37 @@ export function atomMapSet(entries: readonly SetEntry[], references: readonly Se
   if (plan.sides > mappedSides.size) line.push(`${plan.sides - mappedSides.size} not mapped`);
   if (calc) line.push(`part of ${calc === 1 ? "its calculation" : "their calculations"} not carried`);
   if (partsOwn) line.push("the parts' own values not carried");
+  line.push(...matchedSaid(matched));
+  const apart = holds === "conformers" ? bondedAlike(kept) : { entries: kept, more: 0 };
+  if (apart.more) line.push(`${plural(apart.more, "compound")} more, for maps that bond or number the atoms otherwise`);
   if (replaced) line.push(`the ${MAPPED_ENTRY} ${replaced === 1 ? "an entry" : `${replaced} entries`} carried replaced`);
-  return { ok: true, holds, kept, aside, said: line.join(", "), tables: { changes } };
+  return { ok: true, holds, kept: apart.entries, aside, said: line.join(", "), tables: { changes } };
 }
 
+/** What a conformer's atoms are numbered as: an entry - a reference, or one mapped onto it - how another's are matched with its, and the bonds its map changed. */
+type NumberedAs = { reference: number; entry: SetEntry; order: ReturnType<typeof orderedLike>; changes: BondChangeRow[] };
+
 /**
- * `e`, numbered anew by Atom map in `references`' numbering, with its
- * numbering said (lib/steps `NUMBERING`): the one it had (`was`'s) and,
- * after it, this one - the references by name and by the key of the
- * numbering they are in, so that two references of one compound number
- * alike, and two of different compounds never do. One reference's key is
- * the one its own numbering says now: numbered as a reference itself in a
- * reactant's numbering - a product's conformer as that product - an entry
- * is in the reactant's numbering too, atom for atom. Several together, the
- * key of their atoms and bonds. A label: it rides on as an ID does.
+ * The entries of a conformer set, a compound's those whose atoms are in one
+ * order and bonded alike (lib/chem/atomOrder `inOneOrder`) - the frames of
+ * one molecule, which has one list of atoms and one of bonds: the others of
+ * a compound - every map of one entry, each with bonds of its own; two
+ * conformers mapped onto two references numbered otherwise - compounds after
+ * the last, as many as they are of `more`.
  */
-function numberedAnew(e: SetEntry, was: SetEntry, references: readonly SetEntry[]): SetEntry {
-  const n = was.properties?.[NUMBERING];
-  const before = n?.status === "computed" && typeof n.value === "string" ? n.value : null;
-  const key = (references.length === 1 ? keyNow(numberingOf(references[0])) : null) ?? numberingKey(references);
-  const now = `as ${references.map((r) => r.name ?? named(r)).join(" + ")} (${key})`;
-  return { ...e, properties: { ...e.properties, [NUMBERING]: { value: before ? `${before}, then ${now}` : now, unit: "none", status: "computed", label: true } } };
+function bondedAlike(entries: readonly SetEntry[]): { entries: SetEntry[]; more: number } {
+  const groups = new Map<number, { compound: number; first: Placed }[]>();
+  const last = entries.reduce((n, e) => Math.max(n, e.compound), -1);
+  let more = 0;
+  const out = entries.map((e) => {
+    const alike = groups.get(e.compound) ?? [];
+    const mine = entryPlaced(e);
+    const found = alike.find((g) => inOneOrder(g.first, mine));
+    const compound = found?.compound ?? (alike.length ? last + ++more : e.compound);
+    if (!found) groups.set(e.compound, [...alike, { compound, first: mine }]);
+    return compound === e.compound ? e : { ...e, compound };
+  });
+  return { entries: out, more };
 }
 
 /**

@@ -37,6 +37,54 @@ describe("asking to use the network", () => {
     expect(useNetwork.getState().asking).toBeNull();
   });
 
+  it("takes a question back once what it was asked for is stopped - up, or waiting its turn - and asks the next", async () => {
+    const asked = (purpose: string, signal: AbortSignal) => askToConnect({ purpose, title: "", detail: "", sources: [], hosts: [] }, signal);
+    const [up, waits] = [new AbortController(), new AbortController()];
+    const a = asked("model:a@a.example.com", up.signal);
+    const b = asked("model:b@b.example.com", waits.signal);
+    const c = ask("python-env:plugin-sketchkit");
+    await settle();
+    expect(useNetwork.getState().asking?.purpose).toBe("model:a@a.example.com");
+    waits.abort();
+    up.abort();
+    expect(await a).toBe(false);
+    await settle();
+    // (the one waiting its turn never shown: the next is up)
+    expect(useNetwork.getState().asking?.purpose).toBe("python-env:plugin-sketchkit");
+    expect(await b).toBe(false);
+    // (stopped again, answered long since: the one up now stays)
+    up.abort();
+    expect(useNetwork.getState().asking?.purpose).toBe("python-env:plugin-sketchkit");
+    useNetwork.getState().asking!.answer(true);
+    expect(await c).toBe(true);
+    expect(useNetwork.getState().granted).toEqual(["python-env:plugin-sketchkit"]);
+  });
+
+  it("asks anew after one taken back, and a yes to the new one is its own", async () => {
+    const stop = new AbortController();
+    const first = askToConnect({ purpose: "model:a@a.example.com", title: "", detail: "", sources: [], hosts: [] }, stop.signal);
+    await settle();
+    stop.abort();
+    const second = ask("model:a@a.example.com");
+    expect(await first).toBe(false);
+    await settle();
+    expect(useNetwork.getState().asking?.purpose).toBe("model:a@a.example.com");
+    useNetwork.getState().asking!.answer(true);
+    expect(await second).toBe(true);
+  });
+
+  it("keeps a question another still waits for, though one that asked is stopped", async () => {
+    const stop = new AbortController();
+    void askToConnect({ purpose: "model:a@a.example.com", title: "", detail: "", sources: [], hosts: [] }, stop.signal);
+    const other = ask("model:a@a.example.com");
+    await settle();
+    stop.abort();
+    expect(useNetwork.getState().asking?.purpose).toBe("model:a@a.example.com");
+    useNetwork.getState().asking!.answer(true);
+    expect(await other).toBe(true);
+    expect(useNetwork.getState().asking).toBeNull();
+  });
+
   it("says no in offline mode without asking - and yes for a purpose allowed before", async () => {
     useNetwork.setState({ offline: true });
     expect(await ask("python-env:plugin-sketchkit")).toBe(false);

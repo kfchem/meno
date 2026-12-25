@@ -6,6 +6,7 @@ import { DrawnLayoutContext, type DrawnLayout } from "./drawnLayoutContext";
 import { editorLayoutOptions } from "../layoutOptions";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { Bonds2D } from "./Bonds2D";
+import CapJoinLine from "./CapJoinLine";
 
 // The drawing's lines are placed in the commit that brings the layout they come from, as its joins and wedges are (JoinCaps2D,
 // Wedges2D): a frame the canvas draws right after that commit - before React's later effects - shows each layer of one layout. Placed
@@ -76,5 +77,37 @@ describe("the drawing's lines", () => {
     // (the structure a step larger: its line placed as the new layout has it, in that commit)
     await act(async () => void root.render(drawn(lineTo(0.5))));
     expect(committed.x).toBeCloseTo(0.25, 6);
+  });
+});
+
+describe("a ring's circle", () => {
+  it("is where, as wide and as strong as it is given in the commit that brings it, the first one too: no frame shows it as it was", async () => {
+    const canvas = { style: {}, width: 800, height: 600, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
+    const root = createRoot(canvas);
+    let scene: THREE.Scene | null = null;
+    const committed: { x: number; opacity: number; wide: number }[] = [];
+    function Committed({ at }: { at: number }) {
+      useLayoutEffect(() => {
+        scene?.traverse((o) => {
+          const m = o as THREE.Mesh<THREE.BufferGeometry, THREE.Material & { isLineMaterial?: boolean; linewidth?: number }>;
+          if (m.material?.isLineMaterial) committed.push({ x: m.geometry.getAttribute("instanceEnd").getX(0), opacity: m.material.opacity, wide: m.material.linewidth! });
+        });
+      }, [at]);
+      return null;
+    }
+    const drawn = (at: number) => (
+      <>
+        <CapJoinLine points={[[0, 0, 0], [10 * at, 0, 0]]} lineWidth={2 * at} opacity={at} />
+        <Committed at={at} />
+      </>
+    );
+    await act(async () => {
+      await root.configure({ gl: nothingDrawn() as never, size: { width: 800, height: 600, top: 0, left: 0 }, frameloop: "never", orthographic: true });
+      scene = (_roots as unknown as Map<HTMLCanvasElement, { store: { getState(): { scene: THREE.Scene } } }>).get(canvas)!.store.getState().scene;
+      root.render(drawn(0.25));
+    });
+    mounted.push(() => act(async () => void root.unmount()));
+    await act(async () => void root.render(drawn(0.5)));
+    expect(committed).toEqual([{ x: 2.5, opacity: 0.25, wide: 0.5 }, { x: 5, opacity: 0.5, wide: 1 }]);
   });
 });

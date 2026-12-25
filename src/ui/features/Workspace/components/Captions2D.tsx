@@ -6,7 +6,7 @@ import { captionPlace, wordsFontPx, wordsSet, type CaptionSet } from "../../../.
 import { labelSetOf, type LabelSet, type TextItem } from "../../../../lib/chem/layout2d";
 import { useTypefaces } from "../../../fonts/typefaces";
 import { selectedOf } from "../store/slices/selectionSlice";
-import { copyTakesOver, pressWithKeys, withKeys } from "../utils/dragCopy";
+import { copyTakesOver, dragCopy, pressWithKeys, withKeys } from "../utils/dragCopy";
 import { asksForMenu, copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { waitsToSee } from "../utils/pressKeys";
 import { COLORS } from "../../../theme/colors";
@@ -20,7 +20,7 @@ import { dragSelection } from "../utils/dragSelection";
 import { holdLight } from "../utils/holdPress";
 import { seenWithWordsAlone, wordsClick, wordsDrag, wordsFound, wordsSelectedAlone, type WordsFound } from "../utils/wordsPress";
 import { pageAt } from "../utils/page";
-import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
+import { useDrawnClock, useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { GLIDE_MS } from "./DrawnLayout";
 import { pressHeld } from "./pressHeld";
 import { markGlideStep, type MarkGlides } from "../utils/markGlide";
@@ -91,27 +91,21 @@ export default function Captions2D() {
   const set = useMemo(() => labelSetOf(opts), [opts]);
   // (words that belong to a structure travel as it eases to a new place - an undo, a redo, a clean-up - on its curve and in its time,
   //  rather than arrive at once; with a button held - dragged, turned by the handle - at once, as it is: DrawnLayout, utils/markGlide)
-  const invalidate = useThree((st) => st.invalidate);
   const glides = useRef<MarkGlides>(new Map());
   const [glideFrame, setGlideFrame] = useState(0);
+  // (counted by the clock the drawing goes by: a step in each frame, the same one - drawnLayoutContext `DrawnClock`)
+  const [onTheWay, setOnTheWay] = useState(false);
+  const step = useCallback(() => setGlideFrame((n) => n + 1), []);
+  const clock = useDrawnClock(onTheWay, step);
   const tied = useMemo(() => captions.filter((c) => c.of).map((c) => ({ key: String(c.id), id: c.id, x: c.x, y: c.y })), [captions]);
   const glided = useMemo(
-    () => markGlideStep(glides.current, tied, performance.now(), pressHeld, GLIDE_MS, easeOut),
+    () => markGlideStep(glides.current, tied, clock.now(), pressHeld, GLIDE_MS, easeOut),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- glideFrame: a frame of the way there, drawn again
-    [tied, glideFrame],
+    [tied, glideFrame, clock],
   );
-  // (each caption's work at each frame done from this one callback: partFrames - and, while words are on their way, theirs)
+  if (onTheWay !== glided.moving) setOnTheWay(glided.moving);
+  // (each caption's work at each frame done from this one callback: partFrames)
   const parts = usePartFrames();
-  const onTheWay = useCallback(() => {
-    setGlideFrame((n) => n + 1);
-    invalidate();
-  }, [invalidate]);
-  useEffect(() => {
-    if (!glided.moving) return;
-    parts.add(onTheWay);
-    invalidate();
-    return () => void parts.delete(onTheWay);
-  }, [glided.moving, parts, onTheWay, invalidate]);
   const drawnAt = useMemo(() => new Map(glided.marks.map((m) => [m.id, m])), [glided]);
   const shownOf = (c: Caption): Caption => {
     const m = drawnAt.get(c.id);
@@ -293,8 +287,21 @@ function CaptionHold({ laid, selected, hovered, writes }: { laid: Laid; selected
       return { x: at.x + d.x + off.x, y: at.y + d.y + off.y };
     };
     let last: PointerEvent | null = null;
+    // (a copy dragged on instead, its button up: the press over, and no click on empty space)
+    const copied = (u: PointerEvent) => {
+      const s = store.getState();
+      s.endPanHold(u.pointerId);
+      setHeld((h) => (h && h.let == null ? { ...h, let: performance.now() } : h));
+      s.suppressDoubleClick(DOUBLE_CLICK_MS);
+    };
     const onMove = (ev: PointerEvent) => {
       if (letGo || (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < MOV_PX)) return;
+      // (the copy key pressed since the button went down: a copy, as from a press with it)
+      if (!moved && copiesOnDrag(ev, IS_MAC) && dragCopy(store, toWorld, { x: sx, y: sy }, { kind: "caption", id: c.id }, copied, ev)) {
+        quit();
+        guide.end();
+        return;
+      }
       moved = true;
       last = ev;
       // (taken from an arrow as it is moved: put down near one, it goes over it again)
@@ -323,12 +330,7 @@ function CaptionHold({ laid, selected, hovered, writes }: { laid: Laid; selected
       }
       if (copiesOnDrag(k, IS_MAC)) {
         const q = goes(last);
-        const took = copyTakesOver(store, toWorld, { x: sx, y: sy }, { kind: "caption", id: c.id }, { x: q.x - c.x, y: q.y - c.y }, withKeys(last, k), () => store.getState().dropGesture(`caption:${c.id}:${gesture}`), (u) => {
-          const s = store.getState();
-          s.endPanHold(u.pointerId);
-          setHeld((h) => (h && h.let == null ? { ...h, let: performance.now() } : h));
-          s.suppressDoubleClick(DOUBLE_CLICK_MS);
-        });
+        const took = copyTakesOver(store, toWorld, { x: sx, y: sy }, { kind: "caption", id: c.id }, { x: q.x - c.x, y: q.y - c.y }, withKeys(last, k), () => store.getState().dropGesture(`caption:${c.id}:${gesture}`), copied);
         if (took) {
           quit();
           guide.end();

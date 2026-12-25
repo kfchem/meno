@@ -19,7 +19,11 @@
  *   place in space, and a ring fused flat onto a cage is flat.
  * - A double bond's groups are on the side they are drawn on - but in a
  *   ring of seven atoms or fewer, which has them as its ring does (cis),
- *   however it is drawn: a benzene ring's bonds say nothing. Nor does one
+ *   however it is drawn: a benzene ring's bonds say nothing. With both
+ *   groups of an end on one side of the bond's line and well off it, the
+ *   drawing says neither; with one of the two about on the line, the other
+ *   is read. At an end in a ring, whose bonds stand as the ring has them,
+ *   the further of the two is read. Nor does one
  *   with an end whose two other groups are alike, however it is drawn:
  *   turned over, it is the same molecule (2-methylbut-2-ene's, a prenyl's,
  *   a cyclohexylidene's), so none is read there - and an odd cumulene's
@@ -63,6 +67,9 @@
  *   and `unreadWhy` says why.
  * - ST-0.4, ST-4.4: a wavy bond, a double bond's "either": that centre or
  *   bond is open.
+ * - ST-4.1: an end's two groups are not to be drawn on one side of the
+ *   bond's line. The text does not say how such a drawing is read: Meno's
+ *   own rule, whichever group is listed first (`groupRead`).
  * - ST-3.1 to ST-3.3: depth and crossings (`volumeInSpace`; a cage's solid
  *   fitted to the drawing is the layout's, handed in as `fit`).
  * - ST-1.1.9 to 1.1.11, four-bond depictions the text calls ambiguous: read
@@ -84,6 +91,7 @@ import { candidates, notCandidate } from "./candidates";
 import { openIn, type Places } from "./open";
 import { alikeIn } from "./alike";
 import { metal } from "../elements";
+import { drawnSolid, type DrawnSolid } from "../projection/drawnSolid";
 import * as ownMath from "../../../ownMath";
 
 /**
@@ -143,6 +151,9 @@ function lineCentres(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): 
     return places.centre(at.get(i)!) !== null;
   };
 }
+
+/** Whether each atom of a drawing is a stereocentre, by the structure's own bonds, whatever the drawing states: `structureCentre`'s `is`, for asking of many atoms. */
+export const stereocentresIn = (atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): ((at: number) => boolean) => lineCentres(atoms, structureOf(bonds).bonds);
 
 /**
  * Atom `at` of a drawing, by the structure's own bonds (a hydrogen bond drawn is none of them), whatever the drawing states:
@@ -209,7 +220,9 @@ export type DrawnAtom = {
   hs: number;
   /**
    * A stereocentre whose configuration the drawing shows without a wedge:
-   * one in a structure drawn in perspective.
+   * one in a structure drawn in perspective. False where a group was put
+   * at it by hand and its place shows nothing: open, and marked so, till a
+   * wedge says it.
    */
   centre?: boolean;
 };
@@ -268,34 +281,64 @@ const HALF_TETRAHEDRAL = ownMath.acos(-1 / 3) / 2;
 /** How far out of the page a wedge is taken to stand, as a share of its length. */
 const WEDGE_LIFT = 0.8;
 /**
- * The least volume three bonds of unit length into a cage span, drawn, for
- * the drawing to say which way round they go: less, and they lie all but in
- * one plane on the page, which way a matter of a hair (a tetrahedral
- * centre's three span 0.77).
+ * How far, as a share of a bond, each of the four atoms that say which way round a bridgehead goes - it and its three neighbours in the cage -
+ * may be moved, any way, with the drawing still saying the same: drawn with less to spare (`toFlat`), its bonds lie all but in one plane, and
+ * the drawing alone does not read it.
  */
-const HAIR = 0.2;
+const STEADY = 0.05;
+/**
+ * The most atoms three bridges have between them for a bicycle to have only one shape at its bridgeheads, both pointing out: norbornane's five,
+ * bicyclo[2.2.2]octane's and tropane's six. One bridgehead in and one out is known only with longer bridges.
+ */
+const SMALL_BICYCLE = 6;
 /**
  * How far a group of a perspective centre is drawn from half way between two free positions, as seen, to be unread there: the drawing says neither (by convention, as UNSURE_TURN; no text gives a number). Two free positions seen less than twice this apart leave a group between them unread, however it is drawn.
  */
 const BETWEEN = (12 * Math.PI) / 180;
+/**
+ * The same at an atom of a cage in perspective, whose two places are the solid's own, known from the whole drawing of it: only a group on the very
+ * middle of the two is not read, where the width of a line decides - and none where the two are seen less than `BETWEEN` apart.
+ */
+const BETWEEN_IN_CAGE = (2 * Math.PI) / 180;
 /** A bond is seen end-on where its length on the page is less than this share of its depth: a Newman projection's central bond. */
 const END_ON = 0.1;
 
 /**
  * How near two bonds' directions are taken to be one line, either way - in
- * line, or on top of each other: 10 degrees. Brecher 2006, ST-0.1: two bonds
- * between 170 and 190 degrees apart are in line, and two that look nearly in
- * line are taken as exactly in line. Drawn so, a centre's bonds state no
+ * line, or on top of each other: a twentieth of a degree under 10. Brecher
+ * 2006, ST-0.1: two bonds between 170 and 190 degrees apart are in line, and
+ * two that look nearly in line are taken as exactly in line. A drawing at the
+ * edge itself is read: large rings are laid out with corners of 170 degrees
+ * exactly, and a file keeps four decimals, which turn a bond of ordinary
+ * length by up to a hundredth of a degree - at a limit of 10 the rounding
+ * would choose which corners of one ring state something. The twentieth holds
+ * that rounding, for two bonds as short as 0.4 in the file's units, and a
+ * corner at 170.1 is in line as before. Drawn so, a centre's bonds state no
  * configuration - two of three in line are a T, not a tetrahedral centre
  * (ST-1.2.12), two on top of each other cannot be told apart -
  * and a double bond's group straight on from it states neither cis nor
  * trans (ST-4.4, the linear depiction of a double bond of unspecified
  * configuration).
  */
-export const IN_LINE = (10 * Math.PI) / 180;
+export const IN_LINE = (9.95 * Math.PI) / 180;
 
 /** How far apart two directions are, 0 to pi. */
 const apart = (t: number, u: number) => Math.abs(ownMath.atan2(ownMath.sin(t - u), ownMath.cos(t - u)));
+
+/** Why a centre drawn in space with no wedge is not read (`volumeInSpace`), in words that follow "No R or S:" - its group's bond half way between two places. */
+const BETWEEN_WHY = "its bond is drawn between its two free positions";
+/** - or the two places seen in about one direction, as on a ring drawn all but flat. */
+const ONE_WAY_WHY = "its two free positions are seen in one direction, so a plain bond says neither";
+/** - or a bridgehead's three bonds all but in one plane, and nothing else sure of it. */
+const FLAT_WHY = "its bonds in the cage are drawn all but in one plane";
+/** - or the drawing of its rings no picture of a solid. */
+const NO_SOLID_WHY = "its rings are not drawn as a solid seen from one side";
+/** - or the two ends of a ring of three to five closed by hand over a bond of the drawing, each at a place, that no such ring can join (`endsNoRingJoins`). */
+const ACROSS_WHY = "the small ring at it is drawn joined to opposite sides";
+/** - or its group put, by hand or typed, at a place said to show nothing (`DrawnAtom.centre` false): one of a cage's with no word. */
+const NO_PLACE_WHY = "a plain bond at it does not show which of its two free positions it takes";
+/** - or anything else: a Newman projection's groups on one line, too few of its bonds with a depth. */
+const NOT_SAID_WHY = "its bonds as drawn say neither way round";
 
 /** Two bonds in line, or on top of each other: which of them is which cannot be told, or the drawing is a T. */
 const IN_LINE_WHY = "two of its bonds in line or on top of each other";
@@ -406,6 +449,84 @@ function threeBondsSayNothing(at: { x: number; y: number }, around: readonly { x
   return null;
 }
 
+/** How far a group of a double bond's end is turned from straight on from the bond, -pi to pi: its sign, the side of the bond's line it is on. */
+const offTheLine = (atoms: readonly DrawnAtom[], end: number, other: number, n: number) => {
+  const t = ownMath.atan2(atoms[n].y - atoms[end].y, atoms[n].x - atoms[end].x) - ownMath.atan2(atoms[end].y - atoms[other].y, atoms[end].x - atoms[other].x);
+  return ownMath.atan2(ownMath.sin(t), ownMath.cos(t));
+};
+
+/** How far a group turned so is from the bond's line, which runs on both ways: straight on from the bond, and back along it. */
+const fromTheLine = (turn: number) => Math.min(Math.abs(turn), Math.PI - Math.abs(turn));
+
+/**
+ * How near a double bond's line one of an end's two groups is taken to be on it, so that the other, on the same side and clearly off it, says
+ * which side is which: 20 degrees. A group on the line moved off it by a third of a bond is 19.5 degrees from it, and the page's own steps
+ * set a group at 30 (by convention: no text gives a number).
+ */
+const ON_THE_LINE = (20 * Math.PI) / 180;
+
+/**
+ * Two groups of a double bond's end drawn on one side of its line, where they belong on either side (the text has no such drawing of an end
+ * that is in no ring, and does not say how to read one: ST-4.1): the one read, 0 or 1 - clearly off the line, the other about on it
+ * (`ON_THE_LINE`), and further off than it by `IN_LINE` - or `null`, neither cis nor trans, where both are off the line or both about on it.
+ * So a group led round the end never takes the bond from cis to trans without the drawing saying neither between.
+ */
+function offTheLineOnOneSide(t: number, u: number): 0 | 1 | null {
+  const [f, g] = [fromTheLine(t), fromTheLine(u)];
+  const read = (p: number, q: number) => p >= ON_THE_LINE && q < ON_THE_LINE && p - q >= IN_LINE;
+  return read(f, g) ? 0 : read(g, f) ? 1 : null;
+}
+
+/**
+ * The same at an end held by a ring - a ring of eight or more through the double bond, or a cage seen in perspective, whose bonds stand as the
+ * ring has them: the one further from the line, 0 or 1, is where it is drawn and the other has strayed over; `null` where neither is further,
+ * within `within`. Further from the line both ways: more turned from straight on, and further from the line carried on through the bond as
+ * well - a group drawn back along the bond is near its line too, and may as well be the one that strayed.
+ */
+function furtherOnOneSide(t: number, u: number, within = IN_LINE): 0 | 1 | null {
+  const [p, q] = [Math.abs(t), Math.abs(u)];
+  const [f, g] = [fromTheLine(t), fromTheLine(u)];
+  if (p > q && f - g >= within) return 0;
+  if (q > p && g - f >= within) return 1;
+  return null;
+}
+
+/** Whether an end's two groups, turned so, are on one side of the bond's line: one exactly straight on is on neither, one exactly back along the bond on both. */
+const onOneSide = (t: number, u: number) => {
+  const back = (x: number) => Math.PI - Math.abs(x) < 1e-6;
+  const on = (x: number) => Math.abs(x) < 1e-6;
+  return back(t) || back(u) || (t > 0 === u > 0 && !on(t) && !on(u));
+};
+
+/**
+ * The group of a double bond's end (`from`, the bond's other atom, or the run's next one) that its cis or trans is read from, of `groups`; -1
+ * where the drawing says neither there. One off the bond's line: straight on from it, within `IN_LINE`, a group states neither, nor drawn
+ * back along the bond itself. Of two on one side of the line, whichever is listed first, `offTheLineOnOneSide`'s. At an end `held` by a ring
+ * the ring says where its bonds go: only straight on states neither, and of two on one side the further is read (`furtherOnOneSide`).
+ */
+function groupRead(atoms: readonly DrawnAtom[], end: number, from: number, groups: readonly number[], held: boolean): number {
+  const turns = groups.map((n) => offTheLine(atoms, end, from, n));
+  if (groups.length === 2 && onOneSide(turns[0], turns[1]) && turns.some((t) => Math.abs(t) >= IN_LINE)) {
+    const one = held ? furtherOnOneSide(turns[0], turns[1]) : offTheLineOnOneSide(turns[0], turns[1]);
+    return one === null ? -1 : groups[one];
+  }
+  return groups.find((_, k) => (held ? Math.abs(turns[k]) : fromTheLine(turns[k])) >= IN_LINE) ?? -1;
+}
+
+/**
+ * Whether what is read at a double bond's end - an odd cumulene's likewise - is read, or not read, only as its groups happen to fall, so that
+ * the page marks the bond (`unsureStereo`): a group within `UNSURE_TURN` of the line; and every end whose groups say neither side, but one
+ * whose only group stands exactly straight on - the way a double bond of no known configuration is drawn (ST-4.4). At an end held by a ring,
+ * only two groups on one side with neither further by `UNSURE_TURN`, and, the end drawn flat, one so near straight on.
+ */
+function endByLuck(atoms: readonly DrawnAtom[], end: number, from: number, groups: readonly number[], held: boolean): boolean {
+  const turns = groups.map((n) => offTheLine(atoms, end, from, n));
+  const exact = (t: number) => Math.abs(t) <= 1e-3;
+  if (atoms[end].z == null && turns.some((t) => !exact(t) && (held ? Math.abs(t) : fromTheLine(t)) < UNSURE_TURN)) return true;
+  if (held) return turns.length === 2 && onOneSide(turns[0], turns[1]) && furtherOnOneSide(turns[0], turns[1], UNSURE_TURN) === null;
+  return groupRead(atoms, end, from, groups, held) < 0 && !(turns.length === 1 && exact(turns[0]));
+}
+
 /**
  * The ends of the double bonds a drawing draws straight - an end's one group
  * straight on from it, within `IN_LINE` - so that it states neither cis nor
@@ -484,7 +605,8 @@ function straightEndsOf(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]
  * solid fitted to it (`fit`, the layout's: asked once, and again with the centres the first reading fixed held). `readStereo` and
  * `groupDepths` both read from this, so a group's depth is the very choice that read its centre.
  */
-function readCentres(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], fit: CageFitter) {
+function readCentres(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], fitter: CageFitter) {
+  const fit = eachOnItsOwn(fitter);
   const neighbours: number[][] = atoms.map(() => []);
   const bondOf = new Map<string, DrawnBond>();
   bonds.forEach((b) => {
@@ -504,8 +626,11 @@ function readCentres(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], f
   // (where a configuration can be: the core's candidates - never a metal of the d or f block, nor an N+ with an H)
   const candidate = candidateCentres(atoms, [...bondOf.values()]);
 
-  const centres = (fits: Map<number, CageFit>) => {
+  // (each centre drawn in space with no wedge that is not read, and why)
+  let open = new Map<number, string>();
+  const centres = (fits: ReadonlyMap<number, CageRead>) => {
     const found = new Map<number, Tetrahedral>();
+    open = new Map();
     atoms.forEach((atom, c) => {
       const around = neighbours[c];
       // (a centre where the core's candidates put one: of four groups; or a sulfoxide's S, a phosphine's P, an aziridine's N,
@@ -516,13 +641,14 @@ function readCentres(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], f
       if (!lonePair && (atom.hs > 1 || around.length + atom.hs !== 4)) return;
       if (around.some((n) => bondOf.get(key(c, n))!.either)) return;
       const wedged = around.some((n) => lift(c, n) !== 0);
+      if (!wedged && atom.centre === false && atom.z != null) open.set(c, NO_PLACE_WHY);
       if (!wedged && !atom.centre) return;
       const inSpace = atom.centre && atom.z != null;
       // (drawn flat, its H left out, two of its bonds in line or on top of each other: no configuration stated)
       if (!inSpace && (atom.hs === 1 || lonePair) && around.length === 3 && threeBondsSayNothing(atom, around.map((n) => atoms[n]), around.map((n) => lift(c, n)))) return;
       if (!inSpace && around.length === 4 && fourBondsSayNothing(atom, around.map((n) => atoms[n]), around.map((n) => lift(c, n)))) return;
       const order = atom.hs ? [...around, -1] : around;
-      const volume = inSpace ? volumeInSpace(atoms, c, around, lift, fits.get(c)) : 0;
+      const volume = inSpace ? volumeInSpace(atoms, c, around, lift, fits.get(c), undefined, (why) => !wedged && open.set(c, why)) : 0;
       const v =
         volume ||
         drawnVolume(
@@ -532,6 +658,12 @@ function readCentres(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], f
         );
       if (v) found.set(c, { neighbours: order, volume: v > 0 ? 1 : -1 });
     });
+    // (each read by itself, the two ends of a small ring closed by hand can say what no molecule is: neither is then read - but one with a wedge)
+    for (const c of endsNoRingJoins(atoms, neighbours, found, fits)) {
+      if (neighbours[c].some((n) => lift(c, n) !== 0)) continue;
+      found.delete(c);
+      open.set(c, ACROSS_WHY);
+    }
     return found;
   };
   // (and a cage's solid shaped as the centres it fixes itself have it -
@@ -540,9 +672,10 @@ function readCentres(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], f
   // read again from it: a solid with no configuration at all can be
   // another isomer's, its free corners elsewhere - tetrodotoxin's C4, its
   // two corners drawn on one side, read by a hair)
+  const own = [...bondOf.values()];
   const first = fit(atoms, bonds);
-  let tetra = centres(first);
-  let fits = first;
+  let fits = withDrawnSolids(atoms, own, first);
+  let tetra = centres(fits);
   const fixed = new Map(
     [...tetra].filter(([c]) => {
       const fit = first.get(c);
@@ -553,11 +686,14 @@ function readCentres(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], f
     const second = fit(atoms, bonds, fixed);
     const nearer = new Map([...first].map(([a, f]) => [a, (second.get(a)?.miss ?? Infinity) < f.miss ? second.get(a)! : f]));
     if ([...nearer].some(([a, f]) => f !== first.get(a))) {
-      fits = nearer;
-      tetra = centres(nearer);
+      fits = withDrawnSolids(atoms, own, nearer);
+      const doubted = [...open].filter(([, why]) => why === FLAT_WHY);
+      tetra = centres(fits);
+      // (a bridgehead drawn all but flat, which the first solid had the other way, stays unread: the second was free to take it either way)
+      for (const [c, why] of doubted) if (tetra.delete(c)) open.set(c, why);
     }
   }
-  return { neighbours, bondOf, lift, keepsPyramid, tetra, fits };
+  return { neighbours, bondOf, lift, keepsPyramid, tetra, fits, open };
 }
 
 /**
@@ -574,7 +710,7 @@ export function readStereo(atoms: readonly DrawnAtom[], bonds: readonly DrawnBon
  * The solid each atom of a bridged system or a cage in perspective is read against, by atom: `fit`'s, or its second, the centres of the first
  * reading held, where that is the nearer picture of the drawing (`readCentres`) - the very one `readStereo` reads the atom's centre from.
  */
-export function fitsRead(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], fit: CageFitter = () => new Map()): ReadonlyMap<number, CageFit> {
+export function fitsRead(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], fit: CageFitter = () => new Map()): ReadonlyMap<number, CageRead> {
   return readCentres(atoms, linesRead(atoms, structureOf(bonds).bonds).bonds, fit).fits;
 }
 
@@ -582,18 +718,18 @@ function readStereoOf(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], 
   const { neighbours, bondOf, lift, keepsPyramid, tetra } = readCentres(atoms, bonds, fit);
   const inRingUnder = ringsOfDrawing(atoms, bonds);
 
+  // (the group an end is read by, a ring at the end holding its bonds or not)
+  const endRead = (end: number, from: number, groups: readonly number[]) => groupRead(atoms, end, from, groups, groups.some((n) => inRingUnder(end, n, Infinity)));
   const cisTrans = new Map<number, CisTrans>();
   // (its runs of cumulated double bonds: perception/stereo/runs, the reader's rule of what a run goes on through)
   const runs = runsOf({ atoms, bonds });
   bonds.forEach((bond, i) => {
     if (bond.order !== 2 || bondOf.get(key(bond.a, bond.b)) !== bond) return;
     const { a, b } = bond;
-    // (each end's group read off the bond's line: one straight on from it, within IN_LINE, states neither cis nor trans)
-    const straightOn = (end: number, other: number, n: number) =>
-      apart(ownMath.atan2(atoms[n].y - atoms[end].y, atoms[n].x - atoms[end].x), ownMath.atan2(atoms[end].y - atoms[other].y, atoms[end].x - atoms[other].x)) < IN_LINE;
-    const ra = neighbours[a].find((n) => n !== b && !straightOn(a, b, n));
-    const rb = neighbours[b].find((n) => n !== a && !straightOn(b, a, n));
-    if (ra == null || rb == null || inRingUnder(a, b, OPEN_RING)) return;
+    // (each end's group off the bond's line, and of two on one side of it `groupRead`'s)
+    if (inRingUnder(a, b, OPEN_RING)) return;
+    const [ra, rb] = [[a, b], [b, a]].map(([end, other]) => endRead(end, other, neighbours[end].filter((n) => n !== other)));
+    if (ra < 0 || rb < 0) return;
     // (an end with a second double bond, or a triple one - an azide's
     // middle N, an allene's middle C - is straight through, and the bond
     // has no cis or trans of its own, however the drawing bends it)
@@ -737,11 +873,8 @@ function readStereoOf(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], 
         const t = along.x * v.y - along.y * v.x;
         return Math.abs(t) < 1e-6 * (ownMath.hypot(along.x, along.y) * ownMath.hypot(v.x, v.y) || 1) ? 0 : Math.sign(t);
       };
-      const straightOn = (end: number, other: number, n: number) =>
-        apart(ownMath.atan2(atoms[n].y - atoms[end].y, atoms[n].x - atoms[end].x), ownMath.atan2(atoms[end].y - atoms[other].y, atoms[end].x - atoms[other].x)) < IN_LINE;
-      const ri = near.find((n) => !straightOn(i, ti, n));
-      const rj = far.find((n) => !straightOn(j, tj, n));
-      if (ri == null || rj == null) continue;
+      const [ri, rj] = [endRead(i, ti, near), endRead(j, tj, far)];
+      if (ri < 0 || rj < 0) continue;
       const [si, sj] = [side(ri, i), side(rj, j)];
       if (si && sj) odd.push({ atoms: [i, j], refs: [ri, rj], cis: si === sj });
     }
@@ -837,9 +970,14 @@ const turned = (p: { x: number; y: number }, c: { x: number; y: number }, t: num
  * of two alike groups (`settingCisTrans`), or wedges at its two ends that
  * say opposite ways.
  */
-export function unreadWhy(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], c: number): string {
+export function unreadWhy(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], c: number, fit: CageFitter = () => new Map()): string {
   const read = linesRead(atoms, structureOf(bonds).bonds);
-  return read.why.get(c) ?? unreadWhyOf(atoms, read.bonds, c);
+  return read.why.get(c) ?? unreadInSpace(atoms, read.bonds, fit).get(c) ?? unreadWhyOf(atoms, read.bonds, c);
+}
+
+/** The centres drawn in space with no wedge that are not read, and why, in words that follow "No R or S:" (`volumeInSpace`). */
+function unreadInSpace(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], fit: CageFitter): ReadonlyMap<number, string> {
+  return atoms.some((a) => a.centre != null && a.z != null) ? readCentres(atoms, bonds, fit).open : new Map();
 }
 
 function unreadWhyOf(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], c: number): string {
@@ -847,8 +985,6 @@ function unreadWhyOf(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], c
   const around = [...new Set(mine.map((b) => (b.a === c ? b.b : b.a)))];
   const atom = atoms[c];
   if (mine.some((b) => b.either)) return "a wavy bond at it says it is either";
-  // (a centre drawn in perspective with no wedge: a group drawn half way between the two ways it could point)
-  if (atom.centre && atom.z != null && !mine.some((b) => b.wedge)) return "its bond is drawn between its two free positions";
   // (an allene's end: its wedge says how the allene turns - or, wedged at both ends, the two say opposite ways)
   const doubles = (x: number) => bonds.filter((b) => b.order === 2 && (b.a === x || b.b === x));
   const run = doubles(c).map((b) => (b.a === c ? b.b : b.a)).find((m) => doubles(m).length === 2);
@@ -903,15 +1039,17 @@ function unreadWhyOf(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], c
  * their bonds in the page turned a little either way, or with every bond
  * in one half of the page (ibogaine's bridgehead, bilobalide's carbon,
  * drawn so); and the double bonds whose cis or trans changes so, a group
- * on one in line with it. A reader - RDKit, a chemist - may take either
- * the other way (docs/LAYOUT-2D-TUNING.md, *A wedge that reads by luck*).
+ * on one in line with it, or both groups of an end on one side of its line -
+ * a butatriene's among them, its end's own bond the one marked. Whoever
+ * reads the drawing may take either the other way (docs/LAYOUT-2D-TUNING.md, *A wedge that reads by luck*).
  * A centre with a lone pair for its fourth group - a sulfoxide's S, a
  * phosphine's P (lib/chem/lonePairCentres) - is asked so too: its
  * configuration read as readStereo reads it, from its three groups. A
  * double bond with no cis or trans to show - an end of two alike groups -
- * is none, however it is drawn.
+ * is none, however it is drawn. And, by atom, the stereocentres drawn in
+ * space with no wedge that are not read, `said` why; `fit` as `readStereo`'s.
  */
-export function unsureStereo(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): { atoms: number[]; bonds: number[]; said: Map<number, string> } {
+export function unsureStereo(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], fit: CageFitter = () => new Map()): { atoms: number[]; bonds: number[]; said: Map<number, string> } {
   const kept = structureOf(bonds);
   const read = linesRead(atoms, kept.bonds);
   const unsure = unsureStereoOf(atoms, read.bonds);
@@ -919,7 +1057,16 @@ export function unsureStereo(atoms: readonly DrawnAtom[], bonds: readonly DrawnB
   //  so, a ring's near edge drawn bold, which is no line out of the centre; a bold bond of a ring of three - to its hetero atom, or any
   //  of a cyclopropane's - is marked, a ring of three having no near edge to be read)
   const open = [...read.why].filter(([c, words]) => (words !== BOLD_RING || read.boldMarked.has(c)) && !unsure.atoms.includes(c));
-  return { atoms: [...unsure.atoms, ...open.map(([c]) => c)], bonds: unsure.bonds.map(kept.at), said: new Map(open.map(([c, words]) => [c, lineOpenSaid(words)])) };
+  // (and a stereocentre drawn in space, shown by its place with no wedge, whose place does not say it - `lineCentres`: a ring's tool shows
+  //  every one of its atoms by its place, methylcyclohexane's C1 too, whose configuration would say nothing)
+  const unread = [...unreadInSpace(atoms, read.bonds, fit)].filter(([c]) => !unsure.atoms.includes(c) && !open.some(([o]) => o === c));
+  const centre = unread.length ? lineCentres(atoms, read.bonds) : () => false;
+  const inSpace = unread.filter(([c]) => centre(c));
+  return {
+    atoms: [...unsure.atoms, ...open.map(([c]) => c), ...inSpace.map(([c]) => c)],
+    bonds: unsure.bonds.map(kept.at),
+    said: new Map([...open.map(([c, words]): [number, string] => [c, lineOpenSaid(words)]), ...inSpace.map(([c, words]): [number, string] => [c, `No R or S: ${words}.`])]),
+  };
 }
 
 function unsureStereoOf(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): { atoms: number[]; bonds: number[] } {
@@ -961,40 +1108,48 @@ function unsureStereoOf(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]
     const spread = around.length < 4 || widest < Math.PI - UNSURE_TURN;
     if (!v || !steady || !spread) centres.push(c);
   });
+  const groupsAt = (end: number, from: number) => neighbours[end].filter((n) => n !== from);
+  const either = (x: number) => neighbours[x].some((n) => bondOf.get(key(x, n))!.either);
+  // (whether the end's groups say one side only as they happen to fall, or neither: `endByLuck`)
+  const lucky = (end: number, from: number) => {
+    const groups = groupsAt(end, from);
+    return endByLuck(atoms, end, from, groups, groups.some((n) => inRingUnder(end, n, Infinity)));
+  };
   const doubles: number[] = [];
   bonds.forEach((bond, i) => {
     if (bond.order !== 2 || bondOf.get(key(bond.a, bond.b)) !== bond) return;
     const { a, b } = bond;
-    if (atoms[a].z != null || atoms[b].z != null || inRingUnder(a, b, OPEN_RING)) return;
-    if ([a, b].some((x) => neighbours[x].some((n) => bondOf.get(key(x, n))!.either))) return;
-    // (a group on either end within the turn of the bond's own line: cis and trans told apart by luck)
-    // (a group exactly in line says nothing, as an allene's middle does; one
-    // by a double or triple bond is no group of a stereo double bond)
-    const inLine = (end: number, other: number) =>
-      neighbours[end]
-        .filter((n) => n !== other && bondOf.get(key(end, n))!.order === 1)
-        .some((n) => {
-          const u = ownMath.atan2(atoms[n].y - atoms[end].y, atoms[n].x - atoms[end].x);
-          const w = ownMath.atan2(atoms[end].y - atoms[other].y, atoms[end].x - atoms[other].x);
-          const off = Math.abs(ownMath.atan2(ownMath.sin(u - w), ownMath.cos(u - w)));
-          return off > 1e-3 && off < UNSURE_TURN;
-        });
-    const groups = neighbours[a].some((n) => n !== b) && neighbours[b].some((n) => n !== a);
     // (nor one cumulated with another, which has none: readStereo)
-    const cumulated = runs.cumulatedAt(a, b) || runs.cumulatedAt(b, a);
-    if (groups && !cumulated && (inLine(a, b) || inLine(b, a))) doubles.push(i);
+    if (inRingUnder(a, b, OPEN_RING) || either(a) || either(b) || runs.cumulatedAt(a, b) || runs.cumulatedAt(b, a)) return;
+    if (groupsAt(a, b).length && groupsAt(b, a).length && (lucky(a, b) || lucky(b, a))) doubles.push(i);
   });
+  // (and an odd cumulene's, a butatriene's, whose cis or trans is read at the run's two ends: the mark on the end's own double bond)
+  const ended: { bond: number; ends: [number, number]; refs: [number, number] }[] = [];
+  for (const { atoms: run, odd } of runs.all) {
+    const [i, j] = [run[0], run[run.length - 1]];
+    const ends = [[i, run[1]], [j, run[run.length - 2]]] as const;
+    // (each end with two groups, an H among them at most: as readStereo reads one)
+    if (!odd || ends.some(([end, from]) => !groupsAt(end, from).length || groupsAt(end, from).length + atoms[end].hs !== 2 || either(end))) continue;
+    const refs: [number, number] = [groupsAt(i, run[1])[0], groupsAt(j, run[run.length - 2])[0]];
+    for (const [end, from] of ends) if (lucky(end, from)) ended.push({ bond: bonds.indexOf(bondOf.get(key(end, from))!), ends: [i, j], refs });
+  }
   // (none at a double bond that has no cis or trans to show - an end of two alike groups: perception/symmetry
   //  `settingCisTrans`, asked as readStereo asks it, with the bond given one, every other configuration as read)
-  if (!doubles.length) return { atoms: centres, bonds: doubles };
+  if (!doubles.length && !ended.length) return { atoms: centres, bonds: [] };
   const read = readStereo(atoms, bonds);
   const unit = doubles.filter((i) => {
     const { a, b } = bonds[i];
-    const refs: [number, number] = [neighbours[a].find((n) => n !== b)!, neighbours[b].find((n) => n !== a)!];
+    const refs: [number, number] = [groupsAt(a, b)[0], groupsAt(b, a)[0]];
     const { graph, bondAt } = drawnGraph(atoms, bonds, { ...read, cisTrans: new Map(read.cisTrans).set(i, { refs, cis: true }) });
     return !!settingCisTrans(graph).bonds[bondAt.indexOf(i)].stereo;
   });
-  return { atoms: centres, bonds: unit };
+  const run = ended.filter(({ ends, refs }) => {
+    const given: Cumulated = { atoms: ends, refs, cis: true };
+    const others = read.cumulated.filter((c) => !(c.atoms[0] === ends[0] && c.atoms[1] === ends[1]));
+    const { graph } = drawnGraph(atoms, bonds, { ...read, cumulated: [...others, given] });
+    return !!settingCisTrans(graph).cumulated?.includes(given);
+  });
+  return { atoms: centres, bonds: [...unit, ...run.map((r) => r.bond)] };
 }
 
 /**
@@ -1011,8 +1166,66 @@ export type CageFit = {
   miss: number;
 };
 
+/**
+ * What an atom of a cage in perspective is read against: `drawn`, the solid the drawing itself shows (../projection/drawnSolid), which says
+ * where the atom's free corners are; `whole`, the structure's solid fitted to the drawing, which a bridgehead whose three bonds are drawn all
+ * but in one plane must agree with to be read; and `bonded`, each of the cage's atoms' neighbours in it. No `drawn` where the drawing is no
+ * solid's picture: nothing is then read by a group's place.
+ *
+ * The corners are never the structure's solid's: it is found anew from the structure with every group on it, and with a methyl added it can be
+ * a boat where the drawing has a chair - the methyl read at the other place, or another centre of the cage turned.
+ */
+export type CageRead = { drawn: DrawnSolid | null; whole: CageFit; bonded: ReadonlyMap<number, readonly number[]> };
+
+/** Each cage of `fits` with the solid its drawing shows, one object for all its atoms. */
+function withDrawnSolids(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], fits: ReadonlyMap<number, CageFit>): Map<number, CageRead> {
+  const out = new Map<number, CageRead>();
+  for (const whole of new Set(fits.values())) {
+    const at = new Map([...whole.solid.keys()].map((i): [number, V3] => [i, [atoms[i].x, atoms[i].y, atoms[i].z!]]));
+    const own = bonds.flatMap((b): [number, number][] => (at.has(b.a) && at.has(b.b) ? [[b.a, b.b]] : []));
+    const bonded = new Map([...at.keys()].map((i): [number, number[]] => [i, own.flatMap(([a, b]) => (a === i ? [b] : b === i ? [a] : []))]));
+    const read: CageRead = { drawn: drawnSolid(at, own), whole, bonded };
+    for (const i of at.keys()) out.set(i, read);
+  }
+  return out;
+}
+
 /** How a cage's solid is fitted to a drawing, atom by atom (the layout's `cageFits`): the atoms, the bonds, and the centres it holds as read. */
 export type CageFitter = (atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], held?: ReadonlyMap<number, Tetrahedral>) => Map<number, CageFit>;
+
+/**
+ * `fit` asked of each structure of a drawing - its atoms joined by bonds - on its own, those with no depth not at all: the solid of a cage
+ * is found in the order of all it is given (projection/embed), so that asked of two structures at once, one could be read by another solid
+ * than it is alone.
+ */
+function eachOnItsOwn(fit: CageFitter): CageFitter {
+  return (atoms, bonds, held = new Map()) => {
+    const own = structuresOf(atoms, bonds);
+    if (own.length < 2) return fit(atoms, bonds, held);
+    const out = new Map<number, CageFit>();
+    for (const ids of own) {
+      if (!ids.some((i) => atoms[i].z != null)) continue;
+      const at = new Map(ids.map((i, k) => [i, k]));
+      const inside = (n: number) => at.get(n) ?? -1;
+      const found = fit(
+        ids.map((i) => atoms[i]),
+        bonds.flatMap((b) => (at.has(b.a) ? [{ ...b, a: inside(b.a), b: inside(b.b), ...(b.wedge ? { wedge: { ...b.wedge, narrow: inside(b.wedge.narrow) } } : {}) }] : [])),
+        new Map([...held].flatMap(([c, t]) => (at.has(c) ? [[at.get(c)!, { ...t, neighbours: t.neighbours.map(inside) }] as const] : []))),
+      );
+      // (one fit for all the atoms of a solid, as `fit` gives it)
+      const back = new Map<CageFit, CageFit>();
+      for (const [k, one] of found) {
+        if (!back.has(one)) back.set(one, { ...one, solid: new Map([...one.solid].map(([a, p]) => [ids[a], p])) });
+        out.set(ids[k], back.get(one)!);
+      }
+    }
+    return out;
+  };
+}
+
+/** The structures of a drawing (../facts `pieces`: the atoms its bonds join), each its atoms' indices in their order in the drawing. */
+const structuresOf = (atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): number[][] =>
+  factsOf({ atoms: atoms.map((a) => ({ el: a.el ?? "C" })), bonds }).pieces.map((piece) => [...piece].sort((p, q) => p - q));
 
 /** The linear part of the affine map that best takes `from` to `to`, or null where `from` is flat. */
 export function fitLinear(from: readonly V3[], to: readonly V3[]): ((v: V3) => V3) | null {
@@ -1045,6 +1258,109 @@ export function fitLinear(from: readonly V3[], to: readonly V3[]): ((v: V3) => V
   return (v) => [0, 1, 2].map((r) => L[r][0] * v[0] + L[r][1] * v[1] + L[r][2] * v[2]) as V3;
 }
 
+/** How far each of four points must at the least be moved for all four to lie in one plane: half the narrowest gap between two parallel planes that hold them, over one of their faces or between two edges across from each other. */
+function toFlat([p, q, r, s]: readonly V3[]): number {
+  const [pq, pr, ps] = [q, r, s].map((x) => sub3(x, p));
+  const [qr, qs, rs] = [sub3(r, q), sub3(s, q), sub3(s, r)];
+  const across = [cross3(pq, pr), cross3(pq, ps), cross3(pr, ps), cross3(qr, qs), cross3(pq, rs), cross3(pr, qs), cross3(ps, qr)];
+  const widest = Math.max(...across.map((v) => ownMath.hypot(v[0], v[1], v[2])));
+  return widest < 1e-12 ? 0 : Math.abs(det3(pq, pr, ps)) / widest / 2;
+}
+
+/**
+ * The sign of the volume a bridgehead's bonds to `three`, its neighbours in the cage, span where it can only be the one: the bridgehead of a
+ * bicycle of three bridges with `SMALL_BICYCLE` atoms between them at most, as norbornane's, points away from the other bridgehead - neither
+ * can point in - so `three` lie between the two, and the other, drawn clearly to one side of them, says on which side it is. 0 where it is in
+ * no such bicycle, or the other is not clearly to one side (`toFlat`, `steady` at the least), or two such bicycles say otherwise.
+ */
+function awayFromTheOther(atoms: readonly DrawnAtom[], c: number, three: readonly number[], bonded: ReadonlyMap<number, readonly number[]>, steady: number): number {
+  // (each way from one of the three on, by the atom it comes to: the bridges, c left out)
+  const bridges = three.map((first) => {
+    const to = new Map<number, number[][]>();
+    const walk = (bridge: number[]) => {
+      for (const n of bonded.get(bridge[bridge.length - 1]) ?? []) {
+        if (n === c || three.includes(n) || bridge.includes(n)) continue;
+        to.set(n, [...(to.get(n) ?? []), bridge]);
+        if (bridge.length < SMALL_BICYCLE - 2) walk([...bridge, n]);
+      }
+    };
+    walk([first]);
+    return to;
+  });
+  const place = (i: number): V3 => [atoms[i].x, atoms[i].y, atoms[i].z!];
+  const said = new Set<number>();
+  for (const [other, first] of bridges[0]) {
+    const [second, third] = [bridges[1].get(other), bridges[2].get(other)];
+    const apartFrom = (p: readonly number[], q: readonly number[]) => !p.some((n) => q.includes(n));
+    const joined = first.some((p) => second?.some((q) => apartFrom(p, q) && third?.some((r) => p.length + q.length + r.length <= SMALL_BICYCLE && apartFrom(p, r) && apartFrom(q, r))));
+    if (!joined) continue;
+    const ways = three.map((n) => sub3(place(n), place(other)));
+    said.add(toFlat([[0, 0, 0], ...ways]) < steady ? 0 : -Math.sign(det3(ways[0], ways[1], ways[2])));
+  }
+  return said.size === 1 ? [...said][0] : 0;
+}
+
+/** The most atoms of a ring closed over a bond of a drawing with depth whose two ends are asked whether it can join them (`endsNoRingJoins`). */
+const JOINS_ASKED = 5;
+
+/**
+ * The ends of each ring of three to five that atoms with no depth close over a bond of a ring drawn in space - an epoxide's O drawn by hand on a
+ * cage - where the two, as `read` each by the place its bond is at, are such as no such ring can join:
+ * - a ring of three, on opposite sides of the ring it is closed on: it is cis there, always, but on a ring of `OPEN_RING` atoms or more,
+ *   which can hold a trans one;
+ * - any of them, the two ways out more than a quarter turn apart about the bond, as two axial places next to each other are, or two trans ones
+ *   of norbornane's C2 and C3: a ring of four cannot turn so far about one of its bonds, nor one of five at a carbon's angles. (Closer than
+ *   that, trans as cis, both are compounds: trans-hydrindane.)
+ */
+function endsNoRingJoins(atoms: readonly DrawnAtom[], neighbours: readonly (readonly number[])[], read: ReadonlyMap<number, Tetrahedral>, fits: ReadonlyMap<number, CageRead>): Set<number> {
+  const out = new Set<number>();
+  const deep = (i: number) => atoms[i].z != null;
+  const inRing = (c: number) => fits.get(c)?.bonded.get(c) ?? neighbours[c].filter(deep);
+  const place = (c: number, n: number): V3 => fits.get(c)?.drawn?.solid.get(n) ?? [atoms[n].x, atoms[n].y, atoms[n].z!];
+  /** The ring over the bond of `i` and `j`, by its first atom from `i` and its last before `j`. */
+  const over = (i: number, j: number): { size: number; first: number; last: number } | null => {
+    let ends = neighbours[i].filter((n) => !deep(n)).map((n) => ({ first: n, last: n }));
+    for (let size = 3; size <= JOINS_ASKED; size++) {
+      const closed = ends.find(({ last }) => neighbours[last].includes(j));
+      if (closed) return { size, ...closed };
+      ends = ends.flatMap(({ first, last }) => neighbours[last].filter((n) => !deep(n)).map((n) => ({ first, last: n })));
+    }
+    return null;
+  };
+  /** Whether the bond of `i` and `j` is in a ring of the drawing in space of fewer than `OPEN_RING` atoms, `p` and `q` their other neighbours in it. */
+  const inSmall = (i: number, j: number, p: number, q: number) => {
+    let at = new Set([p]);
+    for (let size = 3; size < OPEN_RING; size++) {
+      if (at.has(q)) return true;
+      at = new Set([...at].flatMap((n) => inRing(n).filter((x) => x !== i && x !== j)));
+    }
+    return false;
+  };
+  for (const i of read.keys()) {
+    if (!deep(i) || inRing(i).length !== 2) continue;
+    for (const j of inRing(i)) {
+      if (j < i || !read.has(j) || inRing(j).length !== 2) continue;
+      const ring = over(i, j);
+      if (!ring) continue;
+      // (each end's bond to the small ring: which side of the drawn ring it is on, and its way out in space)
+      const end = (c: number, other: number, group: number) => {
+        const back = inRing(c).find((n) => n !== other)!;
+        const t = read.get(c)!;
+        const up = sameConfiguration(t, { neighbours: [other, back, group, ...t.neighbours.filter((n) => ![other, back, group].includes(n))], volume: 1 });
+        const [u, v] = [other, back].map((n) => unit3(sub3(place(c, n), place(c, c))));
+        const way = freeCorners([u, v]).find((w) => det3(u, v, w) > 0 === up) ?? u;
+        const along = dot3(way, u);
+        return { back, up, across: sub3(way, [along * u[0], along * u[1], along * u[2]]) };
+      };
+      const [p, q] = [end(i, j, ring.first), end(j, i, ring.last)];
+      // (one side seen from the one end and from the other: turned the one way at one, the other way at the other)
+      const trans = p.up === q.up;
+      if (dot3(p.across, q.across) < 0 || (trans && ring.size === 3 && inSmall(i, j, p.back, q.back))) [i, j].forEach((c) => out.add(c));
+    }
+  }
+  return out;
+}
+
 /**
  * The sign of the volume a perspective centre's first three bonds span, or
  * 0 where the drawing does not give enough of it in three dimensions. Bonds
@@ -1062,68 +1378,88 @@ function volumeInSpace(
   c: number,
   around: readonly number[],
   lift: (c: number, n: number) => number,
-  fit?: CageFit,
+  cage?: CageRead,
   /** Filled, where the centre is read, with the way each of its groups out of the ring (no depth, no wedge) was read to go: for `groupDepths`. */
   chosen?: Map<number, V3>,
+  /** Told why, where the centre is not read. */
+  unread: (why: string) => void = () => {},
 ): number {
+  const none = (why: string) => (unread(why), 0);
   const at: V3 = [atoms[c].x, atoms[c].y, atoms[c].z!];
+  const inCage = (n: number) => (cage ? cage.whole.solid.has(n) : atoms[n].z != null);
   const dirs = new Map<number, V3>();
   const unknown: number[] = [];
   for (const n of around) {
     const p = atoms[n];
     const flat: V3 = [p.x - at[0], p.y - at[1], 0];
     const l = lift(c, n);
-    const inCage = fit ? fit.solid.has(n) : p.z != null;
-    if (inCage && !l) dirs.set(n, sub3([p.x, p.y, p.z!], at));
+    if (inCage(n) && !l) dirs.set(n, sub3([p.x, p.y, p.z!], at));
     else if (l) dirs.set(n, [flat[0], flat[1], l * WEDGE_LIFT * ownMath.hypot(flat[0], flat[1])]);
     else unknown.push(n);
   }
-  const caged = around.filter((n) => (fit ? fit.solid.has(n) : atoms[n].z != null) && !lift(c, n));
+  const caged = around.filter((n) => inCage(n) && !lift(c, n));
   if (caged.length >= 3) {
     // (the volume of three, as the volume of the first three says it: the
     // same, or the other way, by which one is left out)
     const out = around.findIndex((n) => !caged.includes(n));
     const left = around.length === 4 && out >= 0 ? out : 3;
-    const three = around.filter((_, k) => k !== left).slice(0, 3);
+    // (four of them - in no cage's solid, a group is given its atom's own depth -: all four asked, never the first three listed)
+    const three = caged.length === 4 ? caged : around.filter((_, k) => k !== left).slice(0, 3);
     const sign = left % 2 === 1 ? 1 : -1;
+    const volume = (w: V3[]) => (w.length === 4 ? det3(sub3(w[0], w[3]), sub3(w[1], w[3]), sub3(w[2], w[3])) / 4 : det3(w[0], w[1], w[2]));
     // (a fourth group the three leave where they leave it: away from all three, as they were read)
     const fourth = (ways: V3[]) => {
       const group = unknown.length === 1 ? unknown[0] : null;
       if (chosen && group != null) chosen.set(group, unit3(ways.reduce((s, u) => sub3(s, unit3(u)), [0, 0, 0] as V3)));
     };
-    const d = det3(...(three.map((n) => unit3(dirs.get(n)!)) as [V3, V3, V3]));
-    if (Math.abs(d) >= HAIR || !fit) {
-      if (Math.abs(d) < 1e-6) return 0;
-      fourth(caged.map((n) => dirs.get(n)!));
-      return Math.sign(d) * sign;
+    const d = volume(three.map((n) => unit3(dirs.get(n)!)));
+    const drawn = Math.abs(d) < 1e-6 ? 0 : Math.sign(d);
+    const byDrawing = () => fourth(caged.map((n) => dirs.get(n)!));
+    const ways = three.map((n) => dirs.get(n)!);
+    const long = ways.reduce((sum, w) => sum + ownMath.hypot(w[0], w[1], w[2]), 0) / ways.length;
+    if (!cage || toFlat(ways.length === 4 ? ways : [[0, 0, 0], ...ways]) >= STEADY * long) {
+      if (!drawn) return none(FLAT_WHY);
+      byDrawing();
+      return drawn * sign;
     }
-    const s = fit.solid.get(c)!;
-    const f = det3(...(three.map((n) => unit3(fit.map(sub3(fit.solid.get(n)!, s)))) as [V3, V3, V3]));
-    if (Math.abs(f) < 1e-6) return 0;
-    fourth(caged.map((n) => fit.map(sub3(fit.solid.get(n)!, s))));
-    return Math.sign(f) * sign;
+    // (all but in one plane: which way a matter of a hair. In a small bicycle a bridgehead can only point away from the other, wherever that is
+    //  drawn; else the cage as a whole must say the same as the drawing does, or the centre is not read)
+    const outward = three.length === 3 ? awayFromTheOther(atoms, c, three, cage.bonded, STEADY * long) : 0;
+    const { solid, map } = cage.whole;
+    const s = solid.get(c)!;
+    const f = volume(three.map((n) => unit3(map(sub3(solid.get(n)!, s)))));
+    const whole = Math.abs(f) < 1e-6 ? 0 : Math.sign(f);
+    const said = outward || (drawn === whole ? drawn : 0);
+    if (!said) return none(FLAT_WHY);
+    if (said === whole) fourth(caged.map((n) => map(sub3(solid.get(n)!, s))));
+    else byDrawing();
+    return said * sign;
   }
   // a Newman projection's atom (docs/EDITOR-2D.md, *Drawn in perspective*): its one known bond end-on - the atom behind it, or before it, in the same place on the page - and its groups drawn about it at angles of their own: each leaves it away from that atom, at the angle it is drawn at, as a staggered or an eclipsed projection says
   if (dirs.size === 1 && unknown.length >= 2) {
     const d0 = [...dirs.values()][0];
-    if (ownMath.hypot(d0[0], d0[1]) >= END_ON * Math.abs(d0[2])) return 0;
+    if (ownMath.hypot(d0[0], d0[1]) >= END_ON * Math.abs(d0[2])) return none(NOT_SAID_WHY);
     const away = d0[2] > 0 ? -1 : 1;
     const t = ownMath.acos(-1 / 3);
     const angles = unknown.map((n) => ownMath.atan2(atoms[n].y - at[1], atoms[n].x - at[0]));
     // (two groups drawn on one line, or all but, say nothing of which is which)
-    for (let i = 0; i < angles.length; i++) for (let j = i + 1; j < angles.length; j++) if (apart(angles[i], angles[j]) < 2 * BETWEEN) return 0;
+    for (let i = 0; i < angles.length; i++) for (let j = i + 1; j < angles.length; j++) if (apart(angles[i], angles[j]) < 2 * BETWEEN) return none(NOT_SAID_WHY);
     unknown.forEach((n, i) => dirs.set(n, [ownMath.sin(t) * ownMath.cos(angles[i]), ownMath.sin(t) * ownMath.sin(angles[i]), away * -ownMath.cos(t)]));
     unknown.length = 0;
   }
-  if (dirs.size < 2) return 0;
+  if (dirs.size < 2) return none(NOT_SAID_WHY);
   if (unknown.length) {
     let free: V3[];
-    if (fit) {
-      // the solid's free corners at the centre, as the drawing shows them
-      const s = fit.solid.get(c)!;
-      const us = around.filter((n) => fit.solid.has(n)).map((n) => unit3(sub3(fit.solid.get(n)!, s)));
-      if (us.length < 2) return 0;
-      free = freeCorners(us).map((corner) => fit.map(corner));
+    if (cage) {
+      // the free corners at the centre in the solid the drawing shows, as the drawing has them - and none, nothing read, where it shows no solid
+      if (!cage.drawn) return none(NO_SOLID_WHY);
+      const { solid, map } = cage.drawn;
+      const s = solid.get(c)!;
+      const us = around.filter(inCage).map((n) => unit3(sub3(solid.get(n)!, s)));
+      if (us.length < 2) return none(NOT_SAID_WHY);
+      free = freeCorners(us).map((corner) => map(corner));
+      // (both seen in about one direction, as on a ring drawn all but flat: a plain bond says neither, wherever it is led)
+      if (free.length === 2 && apart(...(free.map((d) => ownMath.atan2(d[1], d[0])) as [number, number])) < BETWEEN) return none(ONE_WAY_WHY);
     } else if (dirs.size >= 3) {
       free = [unit3([...dirs.values()].reduce((s, u) => sub3(s, unit3(u)), [0, 0, 0] as V3))];
     } else {
@@ -1150,15 +1486,18 @@ function volumeInSpace(
     if (unknown.length === 1) {
       const [n] = unknown;
       // (drawn half way between its two nearest free ways, as seen, or between two seen close together: neither is said)
-      if (free.length >= 2 && !fit) {
+      if (free.length >= 2) {
+        const within = cage ? BETWEEN_IN_CAGE : BETWEEN;
         const seen = free.filter((d) => ownMath.hypot(d[0], d[1]) > 1e-9).map((d) => ownMath.atan2(d[1], d[0]));
         const group = ownMath.atan2(atoms[n].y - at[1], atoms[n].x - at[0]);
         const near = [...seen].sort((p, q) => apart(group, p) - apart(group, q)).slice(0, 2);
         if (near.length === 2) {
           const mid = ownMath.atan2(ownMath.sin(near[0]) + ownMath.sin(near[1]), ownMath.cos(near[0]) + ownMath.cos(near[1]));
           const between = apart(near[0], near[1]) < Math.PI && apart(group, near[0]) + apart(group, near[1]) <= apart(near[0], near[1]) + 1e-9;
-          if (apart(near[0], near[1]) < 2 * BETWEEN && between) return 0;
-          if (apart(group, mid) < BETWEEN && apart(near[0], near[1]) > 1e-9) return 0;
+          if (apart(near[0], near[1]) < 2 * within && between) return none(BETWEEN_WHY);
+          if (apart(group, mid) < within && apart(near[0], near[1]) > 1e-9) return none(BETWEEN_WHY);
+          // (and straight across from the middle, as far from the one as from the other)
+          if (apart(group, mid + Math.PI) < BETWEEN_IN_CAGE && apart(near[0], near[1]) > 1e-9) return none(BETWEEN_WHY);
         }
       }
       dirs.set(n, free.reduce((best, d) => (fitTo(n, d) > fitTo(n, best) ? d : best)));
@@ -1169,13 +1508,13 @@ function volumeInSpace(
       dirs.set(m, straight >= crossed ? free[0] : free[1]);
       dirs.set(n, straight >= crossed ? free[1] : free[0]);
     } else {
-      return 0;
+      return none(NOT_SAID_WHY);
     }
   }
   const [p, q, r] = around.slice(0, 3).map((n) => unit3(dirs.get(n)!));
   const d = det3(p, q, r);
-  if (Math.abs(d) < 1e-6) return 0;
-  if (chosen) for (const n of around) if (!lift(c, n) && !(fit ? fit.solid.has(n) : atoms[n].z != null)) chosen.set(n, unit3(dirs.get(n)!));
+  if (Math.abs(d) < 1e-6) return none(NOT_SAID_WHY);
+  if (chosen) for (const n of around) if (!lift(c, n) && !inCage(n)) chosen.set(n, unit3(dirs.get(n)!));
   return Math.sign(d);
 }
 
@@ -1207,11 +1546,13 @@ function groupDepthsOf(drawnAtoms: readonly DrawnAtom[], bonds: readonly DrawnBo
   const anchors = (c: number) => deep(c) && near[c].some((n) => !deep(n)) && (near[c].filter(deep).length >= 2 || near[c].some((n) => deep(n) && endOn(c, n)));
   if (!drawnAtoms.some((_, c) => anchors(c))) return out;
   const atoms = drawnAtoms;
+  // (asked of each structure on its own: one with no such atom has nothing to work out, whatever is beside it)
+  const asked = new Set(structuresOf(atoms, bonds).filter((own) => own.some(anchors)).flat());
   const { neighbours, bondOf, lift, fits } = readCentres(atoms, bonds, fit);
   const first = new Map<number, number>();
   const twice = new Set<number>();
   atoms.forEach((atom, c) => {
-    if (!deep(c)) return;
+    if (!deep(c) || !asked.has(c)) return;
     const around = neighbours[c];
     if (around.length > 4 || around.length + atom.hs > 4 || around.some((n) => bondOf.get(key(c, n))!.either)) return;
     const groups = around.filter((n) => !deep(n) && !lift(c, n));

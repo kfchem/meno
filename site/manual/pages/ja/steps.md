@@ -28,15 +28,15 @@
 ### フレームと配座 {#frames}
 
 - 「Take frames」は、フレームを持つ分子（経路、最適化の過程、スキャン）を受け取り、指定したフレームをそれぞれ独立した分子として出力します。「Take」は「The highest in energy」「The first」「The last」「Its entry frame」「The highest, and either side」のいずれかで、「The highest, and either side」では両側に取るフレームの数を「Either side」で指定します。「Keep from its molecule」には、各フレームが元の分子から引き継ぐプロパティを1行に1つずつ書きます。空欄の場合、各フレームは自身のプロパティだけを持ちます。
-- 「As conformers」は一覧にはありません。3D構造の分子のセットから接続線を引き出し、キャンバスの空白部分で離すと表示されます。原子どうしの結合のしかた（構成）、電荷、スピン、立体異性体が同じエントリーを、1つの配座のセットにまとめます。ただし、それらのエネルギーが同じ計算で求めた値である場合に限ります。そうでない場合は、配座のセットを作らずに理由を表示します。
+- 「As conformers」は一覧にはありません。3D構造の分子のセットから接続線を引き出し、キャンバスの空白部分で離すと表示されます。原子どうしの結合のしかた（構成）、電荷、スピン、立体異性体が同じエントリーを、1つの配座のセットにまとめます。ただし、それらのエネルギーが同じ計算で求めた値である場合に限ります。そうでない場合は、配座のセットを作らずに理由を表示します。異なるプログラムで書き出したレコードのように、同じ化合物のエントリーで原子の順序が異なっていてもかまいません。各エントリーの原子は、その化合物の最初のエントリーの順序に並べ替えられ、並べ替えたエントリーの数がステップに表示されます。すでに同じ順序のエントリーは、ニトロ基の二重結合がもう一方の酸素に書かれている場合のように、同じ構造が別の書き方で表されていても、そのまま使われます。順序が異なるエントリーでは、メチル基の水素のように同等な原子は、互いの位置が最も近くなるように対応づけられます。最も近いと確かめられなかった場合は、ステップにそう表示されます。原子の対応が確実に決まらない場合は、配座のセットを作らずにその理由を表示します。
 
 ### 構造式 {#drawn}
 
-これらのステップは、3D構造の分子ではなく構造式を受け取ります。「Check structures」と「Stereoisomers」には、3D構造の生成と同じく、化学のプラグインが必要です（[3D構造](3d#making)）。
+これらのステップは、3D構造の分子ではなく構造式を受け取ります。「Stereoisomers」には、3D構造の生成と同じく、化学のプラグインが必要です（[3D構造](3d#making)）。「Check structures」には必要ありません。
 
-- 「Check structures」は構造式を変更しません。各構造式を、描かれたまま「Checked」出力ポートに送るか、理由を付けて「Set aside」出力ポートに送ります。チェック項目ごとに設定項目があり、「Set aside」か「Keep」を選びます。チェック項目は「More than one part (a salt, a mixture)」、「An atom with more bonds than it can have」、「A part with no electrons (H+)」、「Radicals」です。「An atom with more bonds than it can have」だけは、「Keep」の代わりに「Keep as drawn」を選びます。
+- 「Check structures」は構造式を変更しません。各構造式を、描かれたまま「Checked」出力ポートに送るか、理由を付けて「Set aside」出力ポートに送ります。チェック項目ごとに設定項目があり、「Set aside」か「Keep」を選びます。チェック項目は「More than one part (a salt, a mixture)」、「An atom with more bonds than it can have」、「A part with no electrons (H+)」、「Radicals」です。「An atom with more bonds than it can have」だけは、「Keep」の代わりに「Keep as drawn」を選びます。ラジカルかどうかを構造式から判断できない場合は、その旨が表示されます。単独の炭素原子のように、結合に使われていない電子が対になっているかどうかわからない原子を含む構造式は、除外されます。Rを含む構造式や、金属の電子の状態が構造式からわからない構造式は、そのまま「Checked」出力ポートに送られ、その数がステップに「2 not checked for radicals (Fe, R)」のように表示されます。そのような金属を含み、電子の総数が奇数の構造式（塩化銅(II)など）については、代わりに「1 kept with an odd number of electrons (Cu)」のように表示されます。
 - 「Stereoisomers」は、立体中心や二重結合の立体配置が未指定の構造式から、3D構造にできるすべての立体異性体を生成し、それぞれを構造式として出力します。未指定の箇所がない構造式は、描かれたまま出力します。「Stereo left open」は「Every stereoisomer」か「Set aside」です。立体異性体の数が「At most」を超える構造式は、一部ではなく丸ごと除外されます。処理に「Time for one」（秒）より長くかかる構造式も除外されます。軸の立体配置が未指定のアレンも除外されます。
-- 「Enumerate」は、「Template」につないだ1つの構造式から、複数の構造式を生成します。「By」は「R groups」か「Substituents」です。「R groups」では、構造式にR1、R2などを描いておき、「R groups」に各Rとその置換基を`R1: Me, Et`のように書きます。すべての組み合わせが生成されます。「Substituents」では、「Choose on the drawing」で「Positions」の原子を選び（「Done」で終了）、「Groups, one to a line」に置換基を並べ、「Combine」で「One at a time」か「Together」を選びます。生成できなかった組み合わせは、理由を付けて「Aside」出力ポートに送られます。
+- 「Enumerate」は、「Template」につないだ1つの構造式から、複数の構造式を生成します。「By」は「R groups」か「Substituents」です。「R groups」では、構造式にR1、R2などを描いておき、「R groups」に各Rとその置換基を`R1: Me, Et`のように書きます。すべての組み合わせが生成されます。「Substituents」では、「Choose on the drawing」で「Positions」の原子を選び（「Done」で終了）、「Groups, one to a line」に置換基を並べ、「Combine」で「One at a time」か「Together」を選びます。構造式と一緒にステップをコピーすれば、「Positions」はコピー先の構造式でもそのまま使えます。構造式なしで別のワークスペースに貼り付けた場合や、「Save as procedure…」で保存した場合は、原子を選び直してください。生成できなかった組み合わせは、理由を付けて「Aside」出力ポートに送られます。
 
 ### ID、電荷、複合体 {#labels}
 
@@ -52,7 +52,7 @@
 - 「Pass the side with fewer」は、「First」のセットを「First's」出力ポートから、「Second」のセットを「Second's」出力ポートから出力します。どちらのセットも、丸ごと出力するか、まったく出力しないかのどちらかです。「Pass」は「The side with fewer, or both where alike」「Both」「First only」「Second only」のいずれかです。「The side with fewer, or both where alike」では、化合物あたりのエントリー数の差が両者の和の4分の1未満なら両方を、そうでなければ少ないほうだけを出力します。一方のセットが空のときは、もう一方を出力し、カードにそう表示します。何も出力されないときは、ステップは失敗します。
 - 「Re-bond」は、「Geometry」の各エントリーに、「Bonding」のエントリーの結合と電荷を与えます。原子の位置は変わりません。たとえば、反応物の配座に生成物の結合を与えます。2つの入力は、同じ原子を同じ番号付けで持っている必要があります（先に「Atom map」を使います）。「Pairs」は「Each with each」か「Matched on」（「Property」で指定）です。結合を付け替えられなかったエントリーは、理由を付けて「Not re-bonded」出力ポートに送られます。
 - 「Join」は、「From」のエントリーのプロパティを「Onto」のエントリーに付けます。「Onto」の各エントリーは、「Matched on」に書いたプロパティの値が同じ「From」のエントリー1つと対応づけられます。付けるプロパティは「Put on」に、1行に1つずつ、またはセミコロンで区切って書きます。`species as first end`のように書くと、別の名前で付けます。対応するエントリーがない、または2つ以上あるエントリーは、理由を付けて「Not joined」出力ポートに送られます。
-- 「Atom map」は、「Molecules」の各エントリーを水素原子まで含めて原子ごとに「Reference」に対応づけ、参照と同じ番号に付け直します。反応の生成物を反応物に、配座をその化学種に対応づける、といった使い方をします。どちらの入力も、すべての水素原子を持つ3D構造の分子である必要があります。「Molecules」と「Reference」はそれぞれ「Each its own」か「One side together」（たとえば2つの反応物を一方の側としてまとめる）で、「Bonds」は「May change (a reaction)」か「Stay the same (conformers)」です。この3つには初期値がなく、すべて選ぶまでカードに選択を求める表示が出ます。「Against」は「The one reference」「In order」、または「Matched on」（「Property」で指定）で、「Maps」は「First map」か「Every map」です。一方の側は、全電荷が同じ参照にだけ対応づけられます。「Mapped」出力ポートからは番号を付け直したエントリー、「Not mapped」出力ポートからは対応づけられなかったエントリーが理由付きで、「Bond changes」出力ポートからは形成・切断・変化した結合ごとの表が出力されます。
+- 「Atom map」は、「Molecules」の各エントリーを水素原子まで含めて原子ごとに「Reference」に対応づけ、参照と同じ番号に付け直します。反応の生成物を反応物に、配座をその化学種に対応づける、といった使い方をします。同じ化合物の配座は、CH2の2つの水素原子のような等価な原子も含めて、すべて同じ順序になります。どちらの入力も、すべての水素原子を持つ3D構造の分子である必要があります。「Molecules」と「Reference」はそれぞれ「Each its own」か「One side together」（たとえば2つの反応物を一方の側としてまとめる）で、「Bonds」は「May change (a reaction)」か「Stay the same (conformers)」です。この3つには初期値がなく、すべて選ぶまでカードに選択を求める表示が出ます。「Against」は「The one reference」「In order」、または「Matched on」（「Property」で指定）で、「Maps」は「First map」か「Every map」です。一方の側は、全電荷が同じ参照にだけ対応づけられます。「Mapped」出力ポートからは番号を付け直したエントリー、「Not mapped」出力ポートからは対応づけられなかったエントリーが理由付きで、「Bond changes」出力ポートからは形成・切断・変化した結合ごとの表が出力されます。
 
 ### 拘束 {#restraints}
 
@@ -95,7 +95,7 @@
 
 - 「Generate」は入力を受け取らず、生成モデルの出力から構造式を生成して出力します。
 - 「Conformers」は、構造式または3D構造の分子を「Structures」で受け取り、配座のセットを出力します。出力には、プログラムが生成した配座がすべて含まれ、エネルギー範囲による絞り込みは行いません（絞り込みは「Energy window」で行います）。試行する配座の数を指定できる探索では、「Conformers sought」で「As many as the molecule needs」か「This many」（「How many」で数を指定）を選びます。「As many as the molecule needs」では、探索を複数のラウンドに分けて行い、それまでに見つかった最低エネルギー配座から「New conformers within」以内に新しい配座が1つも見つからないラウンドがあれば、そこで探索を終えます。「New conformers within」の入力欄は値を入力するまで空欄で、下に説明が表示されます。
-- 「Descriptors」は、各構造式に、分子量など構造式から求めた数値を付けます。
+- 「Descriptors」は、各構造式、各3D構造の分子、各配座に、分子量など分子から求めた数値を付けます。いずれの数値も原子の位置からは求めないため、3D構造の分子には、同じ分子を構造式として描いた場合と同じ値が付きます。同位体で標識した分子の分子量は、標識した分子の値になります。結合次数が不明な分子、原子の位置から推定した結合次数を持つ分子、ファイルに水素が含まれていない分子は、その旨を付けて「Set aside」から出力され、残りの分子には数値が付きます。PDBエントリーでは鎖の結合次数も必要です。鎖の結合次数は、分子の右クリックメニューの「Bond orders from the CCD」か「Add hydrogens to chains…」で設定できます。結合次数を求めるか、水素を付加してから、ステップを実行し直してください。
 - 「Optimise」は、各分子の構造を最適化した3D構造を出力します。最適化の各段階の構造は、フレームとして含まれます。「Minimise with restraints」は、つないだ拘束を保ちながら、各分子のエネルギーを力場で最小化し、最小化した3D構造を出力します。「Energy」は、各分子にその構造でのエネルギーを付けます。「Frequencies」は、各分子に振動と熱補正を付けます。
 - 「Path search」は、同じ原子を同じ番号付けで持つ「Start」と「End」を受け取り、組ごとに分子を1つ出力します。その分子のフレームが経路で、分子そのものは経路上の最も高い点を精密化した構造です。「Pairs」は「In order」、「Each with each」（最大「At most, pairs」組）、または「Matched on」（「Property」で指定）です。
 - 「Optimise to a saddle point」は、「Guesses」の各3D構造を鞍点に向けて最適化し、最適化した3D構造を出力します。「Reactant side」と「Product side」は、両方つなぐか、どちらもつながないかのどちらかです。

@@ -4,13 +4,13 @@ import { styleOf } from "../../../../lib/chem/style";
 import { cycleThings, snapToCycles } from "./cycles";
 import { emptyWorkspaceDocument, expandAbbreviation, GROUP_STEP } from "../document";
 import { drawnFoot, freeRoomFor } from "./freePlace";
-import { gestureUnderWay, wordsUnderWay } from "../store/gesture";
+import { onceFree } from "../store/gesture";
 import { selectedOf } from "../store/slices/selectionSlice";
 import { ringAtPoint } from "./ringBySize";
 import { grownBy, putGrown, RING_STEP } from "./grow";
 import { drawnAfresh, drawnModel, PLACED } from "../chem/cleanUp";
-import type { GroupTyped, TemplateReading, TemplateTyped } from "../quickAddSmiles";
-import type { Reading } from "../chem/resolve";
+import type { GroupReading, GroupTyped, TemplateReading, TemplateTyped } from "../quickAddSmiles";
+import { orbitalEnds } from "./orbitals";
 import type { GroupStructure } from "../../../../lib/chem/ligands";
 import type { FieldAim } from "./fieldAim";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
@@ -26,10 +26,10 @@ import { templateDrawing, templateFormula, templateNamed } from "./templates";
  * is (lib/chem/cycle). Never over what is there: where something is, in
  * the free room nearest, clear of every frame too (./freePlace
  * `freeRoomFor`) - and, put further off, brought into view where it is not
- * seen whole. One step to undo, named `step` where it is not a paste.
+ * seen whole. One step to undo, named `step`.
  * Whether it was put down.
  */
-export function putDownSmiles(store: { getState(): EditorState }, asked: EditorState["quickAdd"], drawn: Model, step?: string): boolean {
+export function putDownSmiles(store: { getState(): EditorState }, asked: EditorState["quickAdd"], drawn: Model, step = "add structure"): boolean {
   const st = store.getState();
   if (!asked || st.quickAdd !== asked) return false;
   st.setQuickAdd(null);
@@ -37,6 +37,26 @@ export function putDownSmiles(store: { getState(): EditorState }, asked: EditorS
   // (put further off, it is brought into view where it is not seen whole, as a conversation's frame is)
   if (shown) st.requestShow(shown);
   return true;
+}
+
+/**
+ * What is read for the Quick Add `asked` (`make`) while it is open: with it gone - Escape, a press elsewhere, another opened - nobody
+ * waits for it any more, and it is dropped (null; lib/work/keptWorker `LetGo`), not worked at to its end. So is what is let go of with
+ * `gone`: by Stop in its field.
+ */
+export async function whileOpen<T>(store: Pick<FoundStore, "getState" | "subscribe">, asked: EditorState["quickAdd"], make: (signal: AbortSignal) => Promise<T>, gone = new AbortController()): Promise<T | null> {
+  const off = store.subscribe((st) => {
+    if (st.quickAdd !== asked) gone.abort();
+  });
+  try {
+    const made = await make(gone.signal);
+    return gone.signal.aborted ? null : made;
+  } catch (e) {
+    if (gone.signal.aborted) return null;
+    throw e;
+  } finally {
+    off();
+  }
 }
 
 /**
@@ -57,18 +77,8 @@ export function putDownSmiles(store: { getState(): EditorState }, asked: EditorS
 export function putDownFound(store: FoundStore, asked: EditorState["quickAdd"], drawn: Model, step: string, dropped: () => boolean): boolean {
   if (!asked || dropped()) return false;
   if (store.getState().quickAdd === asked) return putDownSmiles(store, asked, drawn, step);
-  const busy = (st: EditorState) => gestureUnderWay(st) || wordsUnderWay(st);
-  const put = () => {
+  onceFree(store, () => {
     if (!dropped()) arrivedAt(store, asked.at, drawn, step);
-  };
-  if (!busy(store.getState())) {
-    put();
-    return true;
-  }
-  const off = store.subscribe((st) => {
-    if (busy(st)) return;
-    off();
-    put();
   });
   return true;
 }
@@ -157,6 +167,9 @@ export function layRing(n: number, docStyle: EditorState["docStyle"]): Promise<M
   return laying;
 }
 
+/** Why a bond's orbital typed is not put on the atom the field is aimed at. */
+const ON_A_BOND = "goes on a bond: point at one, or select it";
+
 /** What Quick Add's field is aimed at (./fieldAim): as Space pressed twice found it, else the point Quick Add was opened at. */
 function aimOf(asked: NonNullable<EditorState["quickAdd"]>): FieldAim {
   return asked.aim ?? { at: asked.at };
@@ -168,8 +181,9 @@ function aimOf(asked: NonNullable<EditorState["quickAdd"]>): FieldAim {
  * (`ONLY_RINGS_FUSE`); on an atom, or a ring on a bond, an atom drawn already that a new bond of it goes to with no room for it
  * (./ringBySize `joinRefused`). Nothing is refused at a point: it is drawn on its own.
  */
-export function groupRefused(st: EditorState, asked: NonNullable<EditorState["quickAdd"]>, r: Reading): string | null {
+export function groupRefused(st: EditorState, asked: NonNullable<EditorState["quickAdd"]>, r: GroupReading): string | null {
   const aim = aimOf(asked);
+  if (r.as === "orbital") return orbitalEnds(st, aim, r.form).length || "at" in aim ? null : ON_A_BOND;
   if ("at" in aim) return null;
   const grown = grownBy(st.model, aim, r);
   return grown && !grown.ok ? grown.why : null;
@@ -184,10 +198,22 @@ export function groupRefused(st: EditorState, asked: NonNullable<EditorState["qu
  * off, as a SMILES read is. Unless that Quick Add has gone, as a SMILES read is (`putDownSmiles`), or it is refused: then nothing is
  * drawn, and the field stays, its chip saying why (`groupRefused`). Whether it was drawn, or will be.
  */
-export function putDownGroup(store: { getState(): EditorState }, asked: EditorState["quickAdd"], r: Reading): boolean {
+export function putDownGroup(store: { getState(): EditorState }, asked: EditorState["quickAdd"], r: GroupReading): boolean {
   const st = store.getState();
   if (!asked || st.quickAdd !== asked || r.as === "element") return false;
   const aim = aimOf(asked);
+  if (r.as === "orbital") {
+    const on = orbitalEnds(st, aim, r.form);
+    if (!on.length && !("at" in aim)) return false;
+    st.setQuickAdd(null);
+    // (at a point, with nothing selected to go on: there, free on the page - selected, as any other thing put down)
+    if (on.length || !("at" in aim)) st.addOrbitals(r.form, on);
+    else {
+      const id = st.putOrbital(r.form, { at: aim.at });
+      if (id != null) st.selectAlone("push", id);
+    }
+    return true;
+  }
   if ("at" in aim) {
     st.setQuickAdd(null);
     // (put down as a SMILES read is: at the point aimed at, else where Quick Add puts what it draws, never over what is there)

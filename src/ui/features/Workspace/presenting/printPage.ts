@@ -11,6 +11,7 @@
  */
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { structuresOf } from "../../../../lib/chem/magnified2d";
 import { shownSheet, spreadOrder, type Sheet } from "../../../../lib/pdf/layout";
 import type { Printing } from "../../../../lib/pdf/print";
 import type { Drawn, EditorState, PdfItem, PictureItem, Slide } from "../store/types";
@@ -20,6 +21,7 @@ import { selectedBox, type Box } from "../utils/extent";
 import { bondsAmong } from "../utils/selection";
 import { hiddenInStacks } from "../utils/stacks";
 import { paperPt } from "./printFrames";
+import { freeOrbitals } from "../../../../lib/chem/relation";
 
 /** How far past a print frame's edge an atom may lie and still be printed - its bonds, its label reaching in - in the page's units: two bonds. */
 const REACH = 2 * NOMINAL_BOND_LENGTH;
@@ -43,6 +45,32 @@ export type FrameContents = { part: Drawn | null; pictures: PictureItem[]; pdfs:
  * no slide, print frame, text, workflow or conversation.
  */
 export function frameContents(st: EditorState, f: Pick<Slide, "x" | "y" | "w" | "h">, style: DrawingStyle): FrameContents {
+  const { part: taken, meets } = lyingIn(st, f, style);
+  // (the pictures and PDFs drawn apart from the drawing, under it: not in its part)
+  const part = taken ? { ...taken.part, pictures: undefined, pdfs: undefined } : null;
+  return {
+    part: part && draws(part) ? part : null,
+    pictures: st.pictures.filter((p) => meets({ selPictures: new Set([p.id]) })),
+    pdfs: st.pdfs.filter((p) => meets({ selPdfs: new Set([p.id]) })),
+  };
+}
+
+/** Whether a part holds anything an Export draws: a structure, an arrow, a "+", words, a molecule in 3D, a shape, writing by hand, a catalytic cycle, an orbital free on the page. */
+export const draws = (part: Drawn): boolean =>
+  !!(part.atoms.length || part.arrows?.length || part.pluses?.length || part.captions?.length || part.molecules3d?.length || part.shapes?.length || part.inks?.length || part.cycles?.length || part.relations?.length);
+
+/**
+ * What *Export…* on a slide's own menu writes: what lies on the slide - the slide itself is a frame, and draws
+ * nothing - as `frameContents` finds it, but each structure whole, one with an atom on the slide, and none beside it: what is written may be a
+ * file of a compound, which half a structure is not. With the ids of its molecules in 3D; null where nothing there would be drawn.
+ */
+export function slideExport(st: EditorState, f: Pick<Slide, "x" | "y" | "w" | "h">, style: DrawingStyle): { part: Drawn; ids3d: number[] } | null {
+  const { part: taken } = lyingIn(st, f, style, true);
+  return taken && draws(taken.part) ? taken : null;
+}
+
+/** What a copy would take of the drawing lying in the frame `f` - its structures' atoms in it and a little beyond, for what a picture cuts at its edge, or `whole` structures, those with an atom in it - and whether something of the page's meets it. */
+function lyingIn(st: EditorState, f: Pick<Slide, "x" | "y" | "w" | "h">, style: DrawingStyle, whole = false) {
   const box = boxOfFrame(f);
   // (the page with nothing selected, under nothing: what each box is measured from)
   const bare = withNothingSelected(st);
@@ -51,7 +79,11 @@ export function frameContents(st: EditorState, f: Pick<Slide, "x" | "y" | "w" | 
     return !!b && meet(b, box);
   };
   const near = (p: { x: number; y: number }) => p.x > box.x0 - REACH && p.x < box.x1 + REACH && p.y > box.y0 - REACH && p.y < box.y1 + REACH;
-  const atoms = new Set(st.model.atoms.filter(near).map((a) => a.id));
+  const all = st.model.atoms;
+  const on = (a: { x: number; y: number }) => a.x >= box.x0 && a.x <= box.x1 && a.y >= box.y0 && a.y <= box.y1;
+  // (`structuresOf` gives each structure as its atoms' places in the drawing's list)
+  const taken = whole ? structuresOf(all, st.model.bonds).filter((at) => at.some((i) => on(all[i]))).flatMap((at) => at.map((i) => all[i])) : all.filter(near);
+  const atoms = new Set(taken.map((a) => a.id));
   const ids = <T extends { id: number }>(xs: readonly T[], key: keyof EditorState) => new Set(xs.filter((x) => meets({ [key]: new Set([x.id]) })).map((x) => x.id));
   const hidden = hiddenInStacks(st.molecules3d, st.stacksShown);
   const picked: EditorState = {
@@ -64,15 +96,10 @@ export function frameContents(st: EditorState, f: Pick<Slide, "x" | "y" | "w" | 
     selShapes: ids(st.shapes, "selShapes"),
     selInks: ids(st.inks, "selInks"),
     selCycles: ids(st.cycles ?? [], "selCycles"),
+    // (the orbitals free on the page; those on its atoms go with them)
+    selPushes: ids(freeOrbitals(st.relations), "selPushes"),
   };
-  const taken = partTaken(picked)?.part ?? null;
-  // (the pictures and PDFs drawn apart from the drawing, under it: not in its part)
-  const part = taken ? { ...taken, pictures: undefined, pdfs: undefined } : null;
-  return {
-    part: part && (part.atoms.length || part.arrows?.length || part.pluses?.length || part.captions?.length || part.molecules3d?.length || part.shapes?.length || part.inks?.length || part.cycles?.length) ? part : null,
-    pictures: st.pictures.filter((p) => meets({ selPictures: new Set([p.id]) })),
-    pdfs: st.pdfs.filter((p) => meets({ selPdfs: new Set([p.id]) })),
-  };
+  return { part: partTaken(picked), meets };
 }
 
 /** An image laid on the page: what it is drawn from, its middle, width and height in the page's units, and its turn, anticlockwise, in radians. */

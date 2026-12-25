@@ -6,19 +6,19 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { DURATION, EASE, TAU, eased, follow } from "../../../theme/motion";
 import { usePresence } from "../../../theme/presence";
 import { labelSetOf, placeLabel, sameTexts, type TextItem } from "../../../../lib/chem/layout2d";
-import { needsFallback, useLabelFontUrl, useRunFontUrls } from "../../../fonts/typefaces";
+import { needsFallback, useCutUrls, useLabelFontUrl, useRunFontUrls } from "../../../fonts/typefaces";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { labelFont } from "../../../../lib/chem/labelFonts";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { drawnInk } from "./drawnInk";
 import { useEditor, useEditorStore } from "../store";
 import { selectionMoving } from "../utils/dragSelection";
 import { fadeLetters, fadedOpacity, fadingOut } from "./labelFade";
+import { cutsIn, cutsKnown, drawnLetters } from "./letterCuts";
 import { BOLD, ITALIC_SLANT, TextBatch, atSize, type BatchRun } from "./textBatch";
 import { noTextSets, setDrawn, textsGiven } from "./textSets";
 
-// (how far an italic run leans - about a sans-serif italic's slant: the canvas leans the label's own
-// letters, a picture asks for the typeface's italic - and how much a bold run's letters are thickened, as
+// (a bold or an italic run is drawn in the typeface's own bold or italic: ./letterCuts. Where it has none, how
+// far its upright letters lean - about a sans-serif italic's slant - and how much they are thickened, as
 // Markdown's strong words are, components/MarkdownRows: ./textBatch)
 
 /** A run at (x, y), its baseline, leaning to the right above it. */
@@ -49,7 +49,7 @@ const LEAP = 0.25 * NOMINAL_BOND_LENGTH;
  * drawn (LabelTyping2D), drawn over until then by what was written.
  */
 export default function Labels2D() {
-  const { layout, atoms, opts, growing, leaving: going, held: holding, letters } = useDrawnLayout();
+  const { layout, atoms, opts, growing, faded, leaving: going, held: holding, letters } = useDrawnLayout();
   // (as faint as the bonds far out, read at each frame: components/drawnInk)
   const get = useThree((st) => st.get);
   const ink = useMemo(
@@ -167,11 +167,12 @@ export default function Labels2D() {
           return id != null ? strengthOf(id, growing, holding) : 1;
         }
       : undefined;
-  // (as large as the rest of it - by its letters' own transform, so that they are not set again at every size, a frame behind)
+  // (as large as the rest of it - by its letters' own transform, so that they are not set again at every size, a frame behind; at their
+  //  size where the rest is, a structure coming in or leaving by its strength alone)
   const scale = growing?.size
     ? (t: TextItem) => {
         const id = idOf(t);
-        return (id != null ? growing.get(id) : undefined) ?? 1;
+        return (id != null && !faded?.has(id) ? growing.get(id) : undefined) ?? 1;
       }
     : undefined;
   // (the atoms whose letters are asked for and not drawn yet: a structure put down is held for them - components/drawnLayoutContext `LettersWaiting`)
@@ -290,6 +291,9 @@ function EachText2D({
   // (and the files of the typefaces some of their letters are set in, those of their own)
   const families = useMemo(() => runFamilies(items), [items]);
   const runFonts = useRunFontUrls(families);
+  // (and those of the bold and italic of either that some are set in)
+  const cuts = useCutUrls(useMemo(() => cutsIn(items, family), [items, family]));
+  const lettersKnown = (t: TextItem) => runsKnown(t, runFonts) && cutsKnown(t, family, cuts);
   // Once the font is in, the labels fade in (TAU.quick) rather than appear:
   // each label's own opacity brought up a frame at a time, not the labels
   // drawn again - a drawing can have thousands.
@@ -306,8 +310,9 @@ function EachText2D({
       if (isText(o)) texts.push(o);
     });
     let told = false;
+    const known = items.every((t) => lettersKnown(t));
     const check = () => {
-      if (told || texts.some(setting)) return;
+      if (told || !known || texts.some(setting)) return;
       told = true;
       onDrawn(items);
     };
@@ -361,7 +366,6 @@ function EachText2D({
   const labels = useMemo(() => {
     if (font === null) return null;
     const set = setIn(opts, own);
-    const glyphs = labelFont(set.fontFamily);
     const fill = shadow || moved ? 0 : seen.current.level;
     const under = [opts, labelZoom, labelColor, font, moved, shadow, renderOrder, fill];
     if (under.some((v, k) => v !== made.current.under[k])) made.current = { under, texts: new WeakMap() };
@@ -370,17 +374,17 @@ function EachText2D({
       const key = keyOf ? keyOf(t, i) : `txt-${i}`;
       const was = kept.get(t);
       if (was && was.key === key) return was.label;
-      // (letters in a typeface of their own not yet read: drawn once it is, not first in another)
-      if (!runsKnown(t, runFonts)) return null;
+      // (letters in a typeface of their own, or a cut, not yet read: drawn once it is, not first in another)
+      if (!lettersKnown(t)) return null;
       const fontWorld = labelZoom != null ? t.fontPx / Math.max(labelZoom, 1e-6) : t.fontPx;
       const label = (
         <group key={key} name={key}>
           {/* (a mark - a charge's circle, a radical's dot - is drawn with the lines) */}
-          {placeLabel(t, fontWorld, set).map((run, k) => run.mark ? null : (
-            // (an italic run - the t of t-Bu - slanted about its baseline)
-            <group key={`run-${k}`} position={[run.x, run.y, 0]} matrixAutoUpdate={!run.italic} matrix={run.italic ? slanted(run.x, run.y) : undefined}>
+          {placeLabel(t, fontWorld, set).map((run, k) => run.mark ? null : drawnLetters(run, set, cuts, run.family && runFonts[run.family]).map((l, j) => (
+            // (leaned about its baseline, where it stands in for an italic)
+            <group key={`run-${k}-${j}`} position={[l.x, run.y, 0]} matrixAutoUpdate={!l.italic} matrix={l.italic ? slanted(l.x, run.y) : undefined}>
               <Text
-                font={run.family ? runFonts[run.family] : font}
+                font={l.font ?? font}
                 fontSize={run.size}
                 color={run.color ?? t.color ?? labelColor}
                 fillOpacity={fill}
@@ -389,25 +393,25 @@ function EachText2D({
                 renderOrder={renderOrder}
                 {...(shadow
                   ? { outlineBlur: shadow, outlineColor: "black", outlineOpacity: 0 }
-                  : run.bold
-                    ? // (bold: the letters thickened by an outline of their own colour, as Markdown's are - one face of each)
+                  : l.bold
+                    ? // (standing in for a bold: the letters thickened by an outline of their own colour, as Markdown's are)
                       { outlineWidth: BOLD, outlineColor: run.color ?? t.color ?? labelColor, outlineOpacity: fill }
                     : {})}
               >
-                {(run.family ? labelFont(run.family) : glyphs).shown(run.text)}
+                {l.text}
                 {/* (its own material, not `material-*` props: an outlined text's material is two - its outline's
                     and its letters' - and those props went to neither, so a bold run was drawn tone mapped, darker) */}
                 <meshBasicMaterial side={THREE.DoubleSide} transparent toneMapped={false} depthTest={false} depthWrite={false} />
               </Text>
             </group>
-          ))}
+          )))}
         </group>
       );
       kept.set(t, { key, label });
       return label;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyOf: what each is drawn by, as the texts are
-  }, [items, opts, own, labelZoom, labelColor, font, runFonts, moved, shadow, renderOrder]);
+  }, [items, opts, own, labelZoom, labelColor, font, runFonts, cuts, moved, shadow, renderOrder]);
   if (font === null) return null;
   return <group ref={group}>{labels}</group>;
 }
@@ -425,6 +429,9 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
   const font = useLabelFontUrl(family, fallback);
   const families = useMemo(() => runFamilies(items), [items]);
   const runFonts = useRunFontUrls(families);
+  // (and those of the bold and italic of either that some are set in)
+  const cuts = useCutUrls(useMemo(() => cutsIn(items, family), [items, family]));
+  const lettersKnown = (t: TextItem) => runsKnown(t, runFonts) && cutsKnown(t, family, cuts);
   const seen = useRef<{ font: string | null; level: number }>({ font: null, level: 0 });
   if (seen.current.font !== font) seen.current = { font, level: fade ? 0 : 1 };
   // (one batch for a typeface and the order it is drawn in; made again as either changes)
@@ -437,11 +444,12 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
   const under = useRef<unknown[]>([]);
   // (how far each label going, or coming back, has come: 1 whole, 0 gone)
   const out = useRef(new Map<string, number>());
+  // (the labels not drawn at all yet, for want of a file still being read)
+  const late = useRef(new Set<string>());
   useLayoutEffect(() => {
     const b = batch;
     if (!b) return;
     const set = setIn(opts, own);
-    const glyphs = labelFont(set.fontFamily);
     // (what every label is drawn by: all of them set again where it changes)
     const now = [opts, labelZoom, labelColor, b];
     if (now.some((v, k) => v !== under.current[k])) {
@@ -463,8 +471,13 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
         if (strength) b.fadeKey(key, fading != null ? Math.min(level, fadedOpacity(fading)) : level);
         return;
       }
-      // (letters in a typeface of their own not yet read: what was drawn there kept until it is, not drawn first in another)
-      if (!runsKnown(t, runFonts)) return;
+      // (letters in a typeface of their own, or a cut, not yet read: what was drawn there kept until it is, not drawn first in another)
+      if (!lettersKnown(t)) {
+        if (!b.holds(key)) late.current.add(key);
+        return;
+      }
+      // (come after the rest: faded in as they were, not there at once)
+      if (late.current.delete(key) && fade && !strength && !out.current.has(key)) out.current.set(key, 0);
       // (one coming back: from naught, or from as far as it had faded)
       if (arriving?.has(key) && !b.holds(key) && !out.current.has(key)) out.current.set(key, 0);
       const back = out.current.get(key);
@@ -473,23 +486,21 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
       const fontWorld = labelZoom != null ? t.fontPx / Math.max(labelZoom, 1e-6) : t.fontPx;
       const runs: BatchRun[] = placeLabel(t, fontWorld, set)
         .filter((run) => !run.mark)
-        .map((run) => ({
-          text: (run.family ? labelFont(run.family) : glyphs).shown(run.text),
-          x: run.x,
-          y: run.y,
-          size: k === 1 ? run.size : atSize(run.size, k),
-          ...(k === 1 ? {} : { scale: k }),
-          color: run.color ?? t.color ?? labelColor,
-          italic: !!run.italic,
-          bold: !!run.bold,
-          ...(run.family ? { font: runFonts[run.family] } : {}),
-        }));
+        .flatMap((run) =>
+          drawnLetters(run, set, cuts, run.family && runFonts[run.family]).map((l) => ({
+            ...l,
+            y: run.y,
+            size: k === 1 ? run.size : atSize(run.size, k),
+            ...(k === 1 ? {} : { scale: k }),
+            color: run.color ?? t.color ?? labelColor,
+          })),
+        );
       b.set(key, t, runs, back != null ? Math.min(level, fadedOpacity(back)) : level);
     });
     b.keepOnly(keep);
     invalidate();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyOf, strength, scale: what each is drawn by, as the texts are and as the structures come and go
-  }, [items, opts, own, labelZoom, labelColor, batch, runFonts, invalidate, growing, holding]);
+  }, [items, opts, own, labelZoom, labelColor, batch, runFonts, cuts, invalidate, growing, holding]);
   // (those asked for and not drawn yet, told in the commit that asks for them and as the batch draws them: the marks of a label wait for its letters)
   const tellWaiting = useRef(() => {});
   tellWaiting.current = () => {
@@ -509,8 +520,10 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
     const b = batch;
     if (!onDrawn || !b) return;
     let told = false;
+    // (letters whose file is still being read are not drawn: told once they are)
+    const known = items.every((t) => lettersKnown(t));
     const check = () => {
-      if (told || b.setting()) return;
+      if (told || !known || b.setting()) return;
       told = true;
       onDrawn(items);
     };

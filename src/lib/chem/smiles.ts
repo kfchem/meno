@@ -170,6 +170,35 @@ function sameConfiguration(p: Configuration, q: Configuration): boolean {
 }
 
 /**
+ * The bonds of `centres`, all of an atom's or none of them, with no ring among them: taken centre by centre in their order while
+ * they make none, then with each centre in turn taken first, where that holds more of them.
+ */
+function bondsHeld(centres: readonly number[], near: readonly (readonly { to: number; bond: number }[])[]): Set<number> {
+  const taken = (order: readonly number[]) => {
+    const held = new Set<number>();
+    // (each atom by the first of those its held bonds join it to)
+    let joined = near.map((_, i) => i);
+    let count = 0;
+    for (const i of order) {
+      const own = near[i].filter((e) => !held.has(e.bond));
+      const parts = [i, ...own.map((e) => e.to)].map((k) => joined[k]);
+      if (new Set(parts).size < parts.length) continue;
+      joined = joined.map((k) => (parts.includes(k) ? parts[0] : k));
+      own.forEach((e) => held.add(e.bond));
+      count++;
+    }
+    return { order, held, count };
+  };
+  let most = taken(centres);
+  for (const i of centres) {
+    if (most.count === centres.length) break;
+    const other = taken([i, ...most.order.filter((k) => k !== i)]);
+    if (other.count > most.count) most = other;
+  }
+  return most.held;
+}
+
+/**
  * Atoms and bonds as SMILES (OpenSMILES), from atom `start` - an
  * abbreviation's "*" first, as Meno writes them. Bonds are written as
  * their orders (Kekulé), an atom plainly where the organic subset's
@@ -194,7 +223,8 @@ export function writeSmiles(atoms: readonly SmilesAtomOut[], bonds: readonly Smi
  * after it - and a double bond's cis or trans by a / or \ on a single bond at each end, one bond's mark serving both double
  * bonds of a conjugated chain where it lies between them. What it cannot state so is left unwritten, and said
  * (`unwritten`), never written otherwise: a centre whose neighbours are not the atom's own; one with a lone pair the reader
- * would not take where the walk puts it (written first, or closing a ring at itself), where no other start avoids that; a
+ * would not take where the walk puts it (written first, or closing a ring at itself), where no other start and no other way
+ * round its rings avoids that - a ring whose every bond is on such a centre, a diaziridine's, closes at one; a
  * double bond with no single bond at an end, or whose marks would state another double bond's that is not given, or that
  * the text read back does not state as given. Its text is read back, and a mark that does not read as given is taken out and
  * the text written again, until all it states reads back as given - at most once for each configuration given and twice
@@ -238,37 +268,41 @@ export function smilesWritten(
       return atoms[i].hs === 0 && (ns.length === 4 || (ns.length === 3 && pyramid(i)));
     }),
   );
-  // (the walk: which bonds it goes along, the rest closing rings, and each atom's place in the text)
-  const plan = (first: number) => {
+  // (the walk: which bonds it goes along, the rest closing rings, and each atom's place in the text - and where bonds are to be `held`,
+  //  no ring among them, along every one: an atom taken in brings in with it the atoms they join to it, so that no ring closes on one of them)
+  const plan = (first: number, held?: ReadonlySet<number>) => {
     const seen = atoms.map(() => false);
     const tree = new Set<number>();
     const parent = atoms.map(() => -1);
     const place = atoms.map(() => -1);
     const roots: number[] = [];
     let count = 0;
-    const walk = (u: number) => {
+    const take = (u: number) => {
       seen[u] = true;
+      for (const e of near[u]) if (held?.has(e.bond) && !seen[e.to]) after(u, e);
+    };
+    const after = (u: number, e: { to: number; bond: number }) => {
+      tree.add(e.bond);
+      parent[e.to] = u;
+      take(e.to);
+    };
+    const walk = (u: number) => {
       place[u] = count++;
       // (its lent bonds first, each atom at their other end its child before any is walked on from: a chelate's ring then closes on
       //  one of the chelate's own bonds)
       const lent = near[u].filter((e) => bonds[e.bond].coordination && !seen[e.to]);
-      for (const e of lent) {
-        seen[e.to] = true;
-        tree.add(e.bond);
-        parent[e.to] = u;
-      }
-      for (const e of lent) walk(e.to);
-      for (const e of near[u]) {
-        if (!seen[e.to]) {
-          tree.add(e.bond);
-          parent[e.to] = u;
-          walk(e.to);
-        }
+      for (const e of lent) if (!seen[e.to]) after(u, e);
+      for (const e of [...lent, ...near[u]]) {
+        if (!seen[e.to]) after(u, e);
+        if (parent[e.to] === u && place[e.to] < 0) walk(e.to);
       }
     };
-    for (const r of [first, start, ...atoms.map((_, i) => i)]) {
+    // (where bonds are held, each part from an atom the reader takes written first)
+    const starts = [first, start, ...atoms.map((_, i) => i)];
+    for (const r of held ? [...starts.filter((i) => !centres.has(i) || !lonePair(i)), ...starts] : starts) {
       if (r >= 0 && r < atoms.length && !seen[r]) {
         roots.push(r);
+        take(r);
         walk(r);
       }
     }
@@ -279,6 +313,12 @@ export function smilesWritten(
   let walked = plan(-1);
   for (let r = 0; walked.refused.length && r < atoms.length; r++) {
     const other = plan(r);
+    if (other.refused.length < walked.refused.length) walked = other;
+  }
+  // (one refused from every start: a walk that holds the three bonds of each such centre. Where the bonds of several go round a ring - a
+  //  diaziridine's two N - one of them closes it, whatever the walk: as many held as can be)
+  if (walked.refused.length) {
+    const other = plan(-1, bondsHeld([...centres].filter((i) => lonePair(i) && !doubled[i]), near));
     if (other.refused.length < walked.refused.length) walked = other;
   }
   const { tree, parent, place, roots } = walked;

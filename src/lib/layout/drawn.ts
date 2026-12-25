@@ -23,13 +23,15 @@ import { huckelBonds } from "../chem/huckel";
 import { movingCN } from "../chem/stereoOpen";
 import { factsOf, OPEN_RING } from "../chem/perception/facts";
 import { runsOf } from "../chem/perception/stereo/runs";
+import { trigonalEnd } from "../chem/perception/stereo/lonePairs";
+import { cagesDrawn } from "../chem/perception/projection/cageFit";
 import { withRecognisedDepth } from "../chem/perception/projection/depth";
 import { cageViews } from "./recognised";
 import { placeStereo, type Stereo, type Wedge } from "./stereo";
 import type { Point } from "./geometry";
-import { IN_LINE, sameConfiguration, unsureStereo } from "../chem/perception/stereo/from2d";
+import { IN_LINE, sameConfiguration, unreadWhy as unreadWhyFrom2d, unsureStereo as unsureFrom2d } from "../chem/perception/stereo/from2d";
 
-export { IN_LINE, sameConfiguration, straightEnds, unreadWhy, unsureStereo, wedgesRead } from "../chem/perception/stereo/from2d";
+export { IN_LINE, sameConfiguration, straightEnds, wedgesRead } from "../chem/perception/stereo/from2d";
 import { linesOpen as linesOpenFrom2d } from "../chem/perception/stereo/from2d";
 import * as ownMath from "../ownMath";
 export type { DrawnAtom, DrawnBond, DrawnStereo };
@@ -57,12 +59,22 @@ export function groupDepths(atoms: readonly DrawnAtom[], bonds: readonly DrawnBo
   return groupDepthsFrom2d(atoms, bonds, cageFits);
 }
 
+/** What the drawing says of its stereochemistry only by luck, or not at all where it is drawn to say it (from2d `unsureStereo`), a bridged system or a cage read against its solid. */
+export function unsureStereo(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): ReturnType<typeof unsureFrom2d> {
+  return unsureFrom2d(atoms, bonds, cageFits);
+}
+
+/** Why atom `c` is read as no centre (from2d `unreadWhy`), a bridged system or a cage read against its solid. */
+export function unreadWhy(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], c: number): string {
+  return unreadWhyFrom2d(atoms, bonds, c, cageFits);
+}
+
 const sub3 = (p: Vec3, q: Vec3): Vec3 => [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
 const dot3 = (p: Vec3, q: Vec3) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
 
 /**
- * A cage drawn in perspective, as the solid it is drawn from (`CageFit`): for each atom of a ring system of four atoms or more, all with a
- * depth, the solid the engine takes it to be (cage.ts) and the map that takes it to where its atoms are drawn, fitted - as the engine may
+ * A cage drawn in perspective, as the solid it is drawn from (`CageFit`): for each atom of a ring system of four atoms or more, those of it with a
+ * depth (`cagesDrawn`), the solid the engine takes it to be (cage.ts) and the map that takes it to where its atoms are drawn, fitted - as the engine may
  * draw a cage the way textbooks do rather than exactly as it is seen.
  */
 function cageFits(
@@ -73,10 +85,7 @@ function cageFits(
 ): Map<number, CageFit> {
   const out = new Map<number, CageFit>();
   if (!atoms.some((a) => a.z != null)) return out;
-  const mol = perceive({
-    atoms: atoms.map((a, i) => ({ el: "C", hs: a.hs, ...(held.has(i) ? { tetra: held.get(i)! } : {}) })),
-    bonds: bonds.map(({ a, b, order }) => ({ a, b, order })),
-  });
+  const mol = perceive(cagesDrawn(atoms, bonds, held));
   for (const sys of mol.systems) {
     if (sys.atoms.length < 4 || sys.atoms.some((a) => atoms[a].z == null)) continue;
     // (the engine's solid is the right one for a bridged system or a cage, wrong for chairs fused - a decalin's is a chair and a twist-boat - and no
@@ -274,10 +283,11 @@ export function hydrogensWhereUnread(
  * eight atoms or more: a ring atom cannot be kept straight on), a wavy bond on a group (`either`, by bond: the bond's "either", drawn as a
  * wavy bond on a single group, a ring's bond beside it - `layout2d` `unspecifiedDoubles`). Never bent as if stated. Which double bonds could
  * have one is the reader's own test (`readStereo`): a group on each end, not in a ring of seven atoms or fewer, not cumulated, not a bond of
- * a Hückel ring (an aromatic macrocycle's: `huckelBonds`), not a C=N whose E/Z is none of its own (`movingCN`: an amidine's) - and not an
- * end with two groups that are alike (`symmetryOrbits`), which has none either way. One given a configuration (`LayoutBond.stereo`) is left
- * as it is. An odd cumulene's cis or trans, across its run's two ends, is open as a double bond's is, by its ends' groups (a run given one,
- * `LayoutInput.cumulated`, left as it is); an allene's axis is not a double bond's to open.
+ * a Hückel ring (an aromatic macrocycle's: `huckelBonds`), not a C=N whose E/Z is none of its own (`movingCN`: an amidine's), each end a
+ * trigonal-planar centre (`trigonalEnd`: not a sulfilimine's S) - and not an end with two groups that are alike (`symmetryOrbits`), which has
+ * none either way. One given a configuration (`LayoutBond.stereo`) is left as it is. An odd cumulene's cis or trans, across its run's two
+ * ends, is open as a double bond's is, by its ends' groups (a run given one, `LayoutInput.cumulated`, left as it is); an allene's axis is not
+ * a double bond's to open.
  */
 export function openDoubleBonds(input: LayoutInput): { straight: number[]; either: number[] } {
   return openOf(input, true);
@@ -312,13 +322,19 @@ function openOf(input: LayoutInput, doubles: boolean): { straight: number[]; eit
   let huckel: Set<string> | null = null;
   let moving: Map<number, unknown> | null = null;
   const alike = (p: number, q: number) => (orbits ??= symmetryOrbits(input).orbit)[p] === orbits[q];
+  // (each end a trigonal-planar centre, the core's rule: a sulfilimine's or a sulfonium ylide's S, its lone pair beside its three groups,
+  //  holds no cis or trans across its S=N or S=C, and a wavy bond there would take the place of the wedge that states the S)
+  const trigonal = (at: number) => {
+    const orders = neighbours[at].reduce((t, m) => t + order.get(key(at, m))!, 0);
+    return trigonalEnd(input.atoms[at].el, input.atoms[at].charge ?? 0, neighbours[at].length, orders, input.atoms[at].hs ?? 0);
+  };
   const straight = new Set<number>();
   const either: number[] = [];
   input.bonds.forEach((b, i) => {
     if (!doubles || b.order !== 2 || b.stereo) return;
     const groups = (end: number, other: number) => neighbours[end].filter((m) => m !== other);
     const [ga, gb] = [groups(b.a, b.b), groups(b.b, b.a)];
-    if (!ga.length || !gb.length || ga.length > 2 || gb.length > 2) return;
+    if (!ga.length || !gb.length || ga.length > 2 || gb.length > 2 || !trigonal(b.a) || !trigonal(b.b)) return;
     if (facts.inRingSmallerThan(bondOf(b.a, b.b), OPEN_RING) || runs.cumulatedAt(b.a, b.b) || runs.cumulatedAt(b.b, b.a)) return;
     // (a bond of a Hückel ring - an aromatic macrocycle's, a porphyrin's - has no cis or trans: its Kekulé form is only one way of writing it)
     if ((huckel ??= huckelBonds(n, input.bonds)).has(key(b.a, b.b))) return;

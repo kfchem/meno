@@ -10,6 +10,7 @@ import { chairDrawing, FIRST_FORM, seenPlaces } from "./chair";
 import { groupBend } from "./extend";
 import { fusedOn, SHORT_PLACE, SHORTER_PLACE, type FuseHow } from "./fuse";
 import { projectionsIn } from "./rings";
+import { measured } from "../../../../testing/timeouts";
 
 // Two groups of a chair's atom exchanged by dragging one onto the place the other holds (docs/EDITOR-2D.md, *Projections*), asked of
 // utils/dropOutcome as the page asks it and applied as the page applies it. The known answer, from what an exchange is: the two groups of a
@@ -163,7 +164,7 @@ describe("a chair's two groups exchanged: the exchanged centre reads the other c
     // (600 atoms with two places in the 76 drawings, some with a place drawn short; three chains at each)
     expect(exchanged).toBe(600 * 3);
     expect(short).toBeGreaterThan(0);
-  }, 180_000);
+  }, measured(47_000));
 
   it("on a fused pair with a group at every place - a ring-fusion atom's one group among them - each exchange turns its own centre alone", () => {
     for (const { said, m: m0 } of DRAWINGS.filter((d) => d.said.includes("fused"))) {
@@ -185,7 +186,7 @@ describe("a chair's two groups exchanged: the exchanged centre reads the other c
         expect(wrongAfter(m, after.m, at, ringAtoms(m0)), `${said}, atom ${at}`).toEqual([]);
       }
     }
-  }, 180_000);
+  }, measured(22_000));
 });
 
 describe("a chair's group let go toward its atom's other place, open: it goes there, however near the drawing's own atoms and places are", () => {
@@ -220,7 +221,7 @@ describe("a chair's group let go toward its atom's other place, open: it goes th
     // (600 atoms with two places, each both ways; 56 of the 72 fused pairs have a place drawn short)
     expect(gone).toBe(1200);
     expect(short.size).toBe(56);
-  }, 180_000);
+  }, measured(17_000));
 
   it("with a group at every other place of the drawing", () => {
     let gone = 0;
@@ -256,7 +257,7 @@ describe("a chair's group let go toward its atom's other place, open: it goes th
       }
     }
     expect([gone, read]).toEqual([1200, 152]);
-  }, 180_000);
+  }, measured(24_000));
 
   it("but not onto an atom drawn by hand on that place: the group stays where it was", () => {
     for (const p of PICTURES) {

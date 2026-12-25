@@ -57,6 +57,13 @@ describe("a PDB entry's chains", () => {
     expect(bp.structure.slice(0, 6)).toEqual([null, "helix", "helix", "helix", null, null]);
   });
 
+  it("keeps which residues the entry says are an expression tag's, and reads that back from a copy", () => {
+    const tagged = biopolymerOf(atoms, [], [], [res(2), res(77)])!;
+    expect(tagged.residues.map((r) => r.tag)).toEqual([undefined, true, ...Array(7).fill(undefined)]);
+    expect(readBiopolymer(JSON.parse(JSON.stringify(tagged)), atoms.length)).toEqual(tagged);
+    expect(readBiopolymer({ ...tagged, residues: tagged.residues.map((r) => ({ ...r, tag: 1 })) }, atoms.length)).toBeUndefined();
+  });
+
   it("is no biopolymer without an alpha carbon or a nucleic acid's phosphorus", () => {
     expect(biopolymerOf([atom("C1", "C", "LIG", "A", 1, 0, 0, 0, "HETATM")], [], [])).toBeUndefined();
     expect(traceKind("CA", "Ca")).toBeNull();

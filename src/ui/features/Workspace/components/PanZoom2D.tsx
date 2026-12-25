@@ -643,7 +643,10 @@ export function PanZoom2D() {
     // a fit on its way: the view going there - its zoom by ratio, so a large
     // change takes no longer than a small one
     const goal = viewGoalOf(camera);
-    if (goal && !dragging.current) {
+    if (goal?.beside && now < goal.beside) {
+      // (in step with the column, which takes it there: ./coverLayer)
+      invalidate();
+    } else if (goal && !dragging.current) {
       const d = Math.min(dt, 1 / 20);
       const zoom = Math.exp(follow(Math.log(cam.zoom || 1), Math.log(goal.zoom), d, TAU.move));
       const x = follow(pos.current.x, goal.x, d, TAU.move);

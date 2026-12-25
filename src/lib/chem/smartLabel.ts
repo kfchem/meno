@@ -467,6 +467,13 @@ function symbolInAnyCase(typed: string, reads: Reads): string | null {
   return reads(as)?.element === symbol ? as : null;
 }
 
+/**
+ * The most characters a text may have to be tried written otherwise than typed: several times the longest name there is. Every way of
+ * writing one costs with its length, on the drawing's own thread at each key - a pasted SMILES of eight large molecules held it for
+ * more than a second, and is no label however it is written.
+ */
+const TRIED_MOST = 80;
+
 function chosen(typed: string, reads: Reads): { shown: string; kept: string } {
   if (!typed) return { shown: typed, kept: typed };
   // (an element's symbol in another case: that element - rule 1)
@@ -475,6 +482,7 @@ function chosen(typed: string, reads: Reads): { shown: string; kept: string } {
   const own = reads(typed);
   // (what reads as it is typed is that - a whole molecule but for HN before a group: HNiPr is NHiPr)
   if (own) return { shown: typed, kept: (own.whole && heteroatomFirst(typed, reads)[0]) || typed };
+  if (typed.length > TRIED_MOST) return { shown: typed, kept: typed };
   let best: { shown: string; kept: string; rank: number[] } | null = null;
   const spans = namesIn(typed);
   const madeOf = new Map<string, { letters: number; across: number; heavy: number }>();

@@ -1,0 +1,100 @@
+/**
+ * A bond drawn by hand on a drawing with depth - a cage, a chair laid out from its flat structure (docs/EDITOR-2D.md, *Drawn in
+ * perspective*) - can make stereocentres: a methyl on a CH2 of bicyclo[3.2.1]octane makes its carbon one, and has its bridgeheads matter,
+ * whose configuration changed nothing before. Where each group is, the drawing shows; and it is read from there only at an atom said to
+ * show its configuration by its place (`stereoCentre`), as every atom of a ring the tool puts down is from the start, and as Clean-up says
+ * of the centres it is given. So the ones the bond makes are said to: a group put at an axial place is axial, and one put between two
+ * places has the page's mark. A centre that was open before, two compounds by its two ways, stays open: neither the drawing said it nor
+ * does the bond.
+ *
+ * On a cage a plain bond says a configuration only where it stands at a place that has a word, axial or equatorial, the one the pointer had
+ * as it was drawn (lib/chem/perception/projection/cageWords). Drawn elsewhere it can be off from where the compound's own drawing has it, and
+ * be read as the other epimer: Clean-up draws a methyl on some of these atoms with a wedge, or with the cage a little otherwise. So a centre
+ * the bond makes with its groups at no such place - on a boat, a ring of five, a ring that looks flat - is said to be shown by nothing
+ * (`stereoCentre` false): open, and marked so. What Clean-up draws is said by Clean-up, and never asked here.
+ *
+ * A bond drawn by no one's hand says nothing wherever it stands: a group typed with an atom selected goes out where there is room, and the bond
+ * of a C=O made single lies between the two places, where the double bond was. A centre such a bond makes is open, and marked, too.
+ */
+import { decidingOf } from "../../../../lib/chem/isomers";
+import { factsOf } from "../../../../lib/chem/perception/facts";
+import { plainHydrogenAtoms } from "../../../../lib/chem/perception/fold";
+import { groupPlaces, type GroupPlace } from "../../../../lib/chem/perception/projection/cageWords";
+import { stereocentresIn } from "../../../../lib/chem/perception/stereo/from2d";
+import { drawingOf } from "../../../../lib/layout/drawingOf";
+import { identityInputOf } from "../chem/identityOf";
+import type { Atom, Model } from "../store/types";
+import { structureWith } from "./rings";
+
+/** The most ways of giving a drawing's open centres that are gone through for which of them matter; past them every one is taken to. */
+const WAYS_TRIED = 64;
+
+/**
+ * The ring atoms of `part` at a depth that are stereocentres with no wedge. An atom between two cages has a depth too, only so that both
+ * can be drawn: which of its groups is in front is no one's word.
+ */
+function unwedgedIn(part: Model): Atom[] {
+  const drawing = drawingOf(part);
+  const is = stereocentresIn(drawing.atoms, drawing.bonds);
+  const { sizeAt } = factsOf({ atoms: part.atoms.map((x) => ({ el: x.el })), bonds: drawing.bonds });
+  const wedged = new Set(part.bonds.filter((b) => b.stereo === "up" || b.stereo === "down").map((b) => b.narrow));
+  return part.atoms.filter((a, i) => a.z != null && !wedged.has(a.id) && sizeAt(i) > 0 && is(i));
+}
+
+
+/** At what place an atom of `part`, by id, has its groups (lib/chem/perception/projection/cageWords `groupPlaces`). */
+function placeIn(part: Model): (id: number) => GroupPlace | null {
+  const { atoms, bonds, index } = drawingOf(part);
+  const places = groupPlaces(atoms, bonds);
+  return (id) => places(index.get(id)!);
+}
+
+/**
+ * The centres of `part` left open whose two ways are two compounds, by id. Not the bridgeheads of bicyclo[3.2.1]octane itself, whose cage closes
+ * one way only: the core's own question (lib/chem/perception/stereo/open) calls those open, and a methyl drawn there would leave them so.
+ */
+function leftOpenBy(part: Model): number[] {
+  const unsaid = unwedgedIn(part).filter((a) => !a.stereoCentre);
+  if (!unsaid.length) return [];
+  const { input } = identityInputOf(part);
+  const deciding = decidingOf(input, WAYS_TRIED);
+  if (!deciding) return unsaid.map((a) => a.id);
+  const plain = plainHydrogenAtoms(input);
+  const kept = part.atoms.filter((_, i) => !plain[i]);
+  return deciding.atoms.map((i) => kept[i].id);
+}
+
+/**
+ * `model`, a bond of it drawn from atom `a` to atom `b` just now, with each stereocentre that the bond made at an atom with a depth said to be
+ * shown by its place, or by nothing (this file's header); `before`, the drawing without it. `drawn` false: the bond put there by no hand, its
+ * group typed or its order made single.
+ */
+export function centresMadeShown(model: Model, before: Model, a: number, b: number, drawn = true): Model {
+  if (!before.atoms.some((x) => (x.id === a || x.id === b) && x.z != null)) return model;
+  const part = structureWith(model, a);
+  // (the atoms there were: a group typed is Meno's drawing, its own centres said by it)
+  const had = new Set(before.atoms.map((x) => x.id));
+  const centres = unwedgedIn(part).filter((x) => had.has(x.id));
+  if (!centres.length) return model;
+  const parts = [a, b].filter((end) => had.has(end)).map((end) => structureWith(before, end));
+  const was = new Set(parts.flatMap(unwedgedIn).map((x) => x.id));
+  const open = new Set(parts.flatMap(leftOpenBy));
+  // (an end that was no centre says nothing by a word left at it - a group taken off, and another drawn; nor one a bond drawn before left open)
+  const ends = new Set([a, b]);
+  const made = centres.filter((x) => (ends.has(x.id) && (!was.has(x.id) || x.stereoCentre === false)) || (x.stereoCentre == null && !open.has(x.id)));
+  if (!made.length) return model;
+  const place = placeIn(part);
+  // (at the end of a bond no hand drew: its one free place, or an atom of a ring the tool put down, which says so of every group)
+  const says = (x: Atom, at = place(x.id)) => (drawn || !ends.has(x.id) ? at !== "unnamed" : at === "only" || (at === null && x.stereoCentre === true));
+  const said = new Map(made.map((x) => [x.id, says(x)]));
+  return { ...model, atoms: model.atoms.map((x) => (said.has(x.id) ? { ...x, stereoCentre: said.get(x.id)! } : x)) };
+}
+
+/** `model`, its atoms `moved` put elsewhere just now: a centre said to be shown by nothing, a group of it led away from where it was drawn, is shown by its place where that has a word. */
+export function centresMovedShown(model: Model, moved: ReadonlySet<number>): Model {
+  const open = new Set(model.atoms.flatMap((x) => (x.stereoCentre === false ? [x.id] : [])));
+  if (!open.size) return model;
+  const led = new Set(model.bonds.flatMap((b) => (moved.has(b.a) === moved.has(b.b) ? [] : [b.a, b.b].filter((id) => open.has(id)))));
+  const shown = new Set([...led].filter((id) => placeIn(structureWith(model, id))(id) !== "unnamed"));
+  return shown.size ? { ...model, atoms: model.atoms.map((x) => (shown.has(x.id) ? { ...x, stereoCentre: true } : x)) } : model;
+}

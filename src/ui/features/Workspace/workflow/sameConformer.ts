@@ -21,7 +21,7 @@
 import { canonicalSearched, symmetryClasses } from "../../../../lib/layout/canonical";
 import { BOND_REACH, bondingDistance, bondRadii, pairsInReach, REACH_FLOOR } from "../../../../utils/structureParsers";
 import { huckelBonds } from "../../../../lib/chem/huckel";
-import { rmsd } from "./rmsd";
+import { bestTurn, rmsd } from "../../../../lib/chem/rigidFit";
 
 /** The most two geometries of one conformer lie apart, in ångströms: all atoms, hydrogens included (the maintainer, 2026-10-21: keeps OH and NH rotamers apart). */
 export const SAME_CONFORMER = 0.01;
@@ -494,74 +494,4 @@ function centreOf(xyz: readonly number[], n: number, atoms?: readonly number[]):
   const c: [number, number, number] = [0, 0, 0];
   for (const i of of) for (let d = 0; d < 3; d++) c[d] += xyz[3 * i + d] / of.length;
   return c;
-}
-
-/**
- * The turn that lays centred `p` over centred `q` at their best, and the
- * largest eigenvalue it comes from: the quaternion method (B. K. P. Horn,
- * J. Opt. Soc. Am. A 4, 629 (1987)), the eigenvector by Jacobi's rotations.
- * `turn` takes a point of `p` to its place over `q`.
- */
-export function bestTurn(p: Float64Array, q: Float64Array): { lambda: number; turn: number[][] } {
-  let xx = 0, xy = 0, xz = 0, yx = 0, yy = 0, yz = 0, zx = 0, zy = 0, zz = 0;
-  for (let i = 0; i < p.length; i += 3) {
-    xx += p[i] * q[i]; xy += p[i] * q[i + 1]; xz += p[i] * q[i + 2];
-    yx += p[i + 1] * q[i]; yy += p[i + 1] * q[i + 1]; yz += p[i + 1] * q[i + 2];
-    zx += p[i + 2] * q[i]; zy += p[i + 2] * q[i + 1]; zz += p[i + 2] * q[i + 2];
-  }
-  const m = [
-    [xx + yy + zz, yz - zy, zx - xz, xy - yx],
-    [yz - zy, xx - yy - zz, xy + yx, zx + xz],
-    [zx - xz, xy + yx, -xx + yy - zz, yz + zy],
-    [xy - yx, zx + xz, yz + zy, -xx - yy + zz],
-  ];
-  const { values, vectors } = eigen4(m);
-  let k = 0;
-  for (let i = 1; i < 4; i++) if (values[i] > values[k]) k = i;
-  const [w, x, y, z] = vectors.map((r) => r[k]);
-  const turn = [
-    [w * w + x * x - y * y - z * z, 2 * (x * y - w * z), 2 * (x * z + w * y)],
-    [2 * (x * y + w * z), w * w - x * x + y * y - z * z, 2 * (y * z - w * x)],
-    [2 * (x * z - w * y), 2 * (y * z + w * x), w * w - x * x - y * y + z * z],
-  ];
-  return { lambda: values[k], turn };
-}
-
-/** A symmetric 4 x 4 matrix's eigenvalues and eigenvectors (as columns), by Jacobi's rotations. */
-function eigen4(given: readonly (readonly number[])[]): { values: number[]; vectors: number[][] } {
-  const a = given.map((r) => r.slice());
-  const v: number[][] = [0, 1, 2, 3].map((i) => [0, 1, 2, 3].map((j) => (i === j ? 1 : 0)));
-  for (let sweep = 0; sweep < 60; sweep++) {
-    let off = 0;
-    for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) off += a[i][j] * a[i][j];
-    if (off < 1e-24) break;
-    for (let p = 0; p < 4; p++) {
-      for (let q = p + 1; q < 4; q++) {
-        if (Math.abs(a[p][q]) < 1e-300) continue;
-        const theta = (a[q][q] - a[p][p]) / (2 * a[p][q]);
-        const t = Math.sign(theta || 1) / (Math.abs(theta) + Math.sqrt(theta * theta + 1));
-        const c = 1 / Math.sqrt(t * t + 1);
-        const s = t * c;
-        for (let k = 0; k < 4; k++) {
-          const kp = a[k][p];
-          const kq = a[k][q];
-          a[k][p] = c * kp - s * kq;
-          a[k][q] = s * kp + c * kq;
-        }
-        for (let k = 0; k < 4; k++) {
-          const pk = a[p][k];
-          const qk = a[q][k];
-          a[p][k] = c * pk - s * qk;
-          a[q][k] = s * pk + c * qk;
-        }
-        for (let k = 0; k < 4; k++) {
-          const kp = v[k][p];
-          const kq = v[k][q];
-          v[k][p] = c * kp - s * kq;
-          v[k][q] = s * kp + c * kq;
-        }
-      }
-    }
-  }
-  return { values: a.map((r, i) => r[i]), vectors: v };
 }

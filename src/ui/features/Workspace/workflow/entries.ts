@@ -14,12 +14,12 @@ import { leftOut, readEach } from "../utils/readNotes";
 import { pageIndex, signatureOf } from "../utils/drawnLink";
 import { identityInputOf, labelsDrawnOut, withGroups } from "../chem/identityOf";
 import { identitiesAsked, identityKnown } from "../chem/identityOff";
-import { identity } from "../../../../lib/chem/identity";
 import { partOf } from "../chem/cleanUp";
 import { stereoKnown } from "./configurations";
 import { NUMBERING, OWN_NUMBERING } from "../../../../lib/steps/restraints";
 import { speciesOf } from "../../../../lib/io/writers";
-import { isSkeleton } from "../utils/completeness";
+import { isSkeleton, ordersUnknown } from "../utils/completeness";
+import { chainResidues } from "../../../../lib/chem/chainHydrogens";
 import { groupLetter } from "../../../../lib/nodes/base";
 import { aboveText, numberText, resultsRenumbered } from "../../../../lib/calc/results";
 import type { Arrow, CompoundSource, DrawnRecord, Member, Model, Molecule3D, PictureItem, Plus, WorkflowSet } from "../store/types";
@@ -194,9 +194,9 @@ export function setMembers(
  * Where each structure a step numbered lies on the page, with what the step
  * said of it (Enumerate's: its record, `numberedRecord`): the middle of its atoms across, and
  * its lowest atom - where its number is shown under it - for each structure
- * member of the page's sets that has one.
+ * member of the page's sets that has one, with the first of its atoms.
  */
-export function numberedOn(page: Page, sets: readonly WorkflowSet[]): { key: string; x: number; y: number; record: DrawnRecord }[] {
+export function numberedOn(page: Page, sets: readonly WorkflowSet[]): { key: string; atom: number; x: number; y: number; record: DrawnRecord }[] {
   const at = new Map(page.model.atoms.map((a) => [a.id, a]));
   return sets.flatMap((set) =>
     (set.members ?? []).flatMap((m) => {
@@ -204,7 +204,7 @@ export function numberedOn(page: Page, sets: readonly WorkflowSet[]): { key: str
       const atoms = m.structure.flatMap((id) => (at.has(id) ? [at.get(id)!] : []));
       if (!atoms.length) return [];
       const xs = atoms.map((a) => a.x);
-      return [{ key: `${set.id}:${m.structure[0]}`, x: (Math.min(...xs) + Math.max(...xs)) / 2, y: Math.min(...atoms.map((a) => a.y)), record: m.record! }];
+      return [{ key: `${set.id}:${m.structure[0]}`, atom: atoms[0].id, x: (Math.min(...xs) + Math.max(...xs)) / 2, y: Math.min(...atoms.map((a) => a.y)), record: m.record! }];
     }),
   );
 }
@@ -239,38 +239,42 @@ export function membersOf(found: {
  * Its identity is worked out off the drawing thread (chem/identityOff): not
  * yet answered, and too large to work out here, it is pending - undefined -
  * until the answer lands; a caller that may wait asks first
- * (`drawnHashesAsked`).
+ * (`drawnHashesAsked`). Undefined too where none came.
  */
 export function drawnHash(model: Model, ids: readonly number[]): string | undefined {
   // (worked out once for each structure as drawn: an edit elsewhere on the page leaves its drawing's key, and so this, as it was)
   const drawn = drawingKey(model, ids);
   const had = identities.get(drawn);
-  if (had != null) return had;
+  if (had != null || noneCame.has(drawn)) return had;
   // (wedges identity cannot read - crossed, or at an atom of three bonds that keeps no configuration, lib/chem/lonePairCentres - or a search it could not finish: its configuration
   // not in the identity, so the drawing itself is, and any change to it - Clean-up's too - is taken for a change of structure)
   // (a hydrogen bond in it - an enol's own - no bond of the structure, nor of its identity: `structureInputOf`)
   const { input, unread } = structureInputOf(partOf(model, new Set(ids)));
   const found = identityKnown(input);
-  if (!found) return undefined;
-  const key = hash(found.complete && !unread.length ? found.text : `${found.text}|as drawn|${drawn}`).toString(36);
   if (identities.size >= IDENTITIES_KEPT) identities.clear();
+  if (noneCame.size >= IDENTITIES_KEPT) noneCame.clear();
+  if (found?.late) noneCame.add(drawn);
+  if (!found || found.late) return undefined;
+  const key = hash(found.complete && !unread.length ? found.text : `${found.text}|as drawn|${drawn}`).toString(36);
   identities.set(drawn, key);
   return key;
 }
 
-/** `drawnHash`, worked out here where it is pending: only where a caller could not ask first (`drawnHashesAsked`). */
-function drawnHashNow(model: Model, ids: readonly number[]): string {
-  const { input, unread } = structureInputOf(partOf(model, new Set(ids)));
-  const found = identity(input);
-  const key = hash(found.complete && !unread.length ? found.text : `${found.text}|as drawn|${drawingKey(model, ids)}`).toString(36);
-  identities.set(drawingKey(model, ids), key);
-  return key;
-}
+/** What a record is of where its structure's identity did not come: the drawing as it is, any change to it another structure. */
+const asDrawn = (model: Model, ids: readonly number[]): string => `${DRAWN}${hash(drawingKey(model, ids)).toString(36)}`;
+const DRAWN = "drawn:";
+
+/**
+ * Whether the structure `ids`, whose identity is not known, is known all the same not to be the one a record is `of`: that was kept by
+ * its drawing, and is drawn otherwise; or no identity of this one came, though that one's did, for another drawing.
+ */
+const knownAnother = (of: string, model: Model, ids: readonly number[]): boolean =>
+  of.startsWith(DRAWN) || (noneCame.has(drawingKey(model, ids)) && [...identities.values()].includes(of));
 
 /**
  * `go`, once the identity of each of `models` - the drawings a step gives, each with its record - is known (`drawnHash`,
  * `placedRecord`): at once where each is, or is small enough to work out here; else once the worker has answered, so that the
- * drawing thread never works one out. Asked and failed, `go` all the same.
+ * drawing thread never works one out. Where none came, `go` all the same.
  */
 export function whenDrawnKnown(models: readonly Model[], go: () => void): void {
   const inputs = models.map((m) => structureInputOf(m).input);
@@ -295,6 +299,8 @@ export function structureInputOf(part: Model): ReturnType<typeof identityInputOf
 }
 const identities = new Map<string, string>();
 const IDENTITIES_KEPT = 4096;
+/** The drawings no identity came for (chem/identityOff `late`). */
+const noneCame = new Set<string>();
 
 /** A structure's drawing as one key (`drawnKey`), with what each of its labels holds: what its identity is kept by (`drawnHash`), and worked out at a fraction of its cost. */
 export function drawingKey(model: Model, ids: readonly number[]): string {
@@ -332,10 +338,10 @@ function joined(a: DrawnRecord | undefined, b: DrawnRecord): DrawnRecord | undef
 /** A record as its structure stands now: as it is, where that is the structure it was given for (or it does not say); else its properties and status taken away (`joined`) - and its lasting id, the structure being another. */
 export function recordNow(record: DrawnRecord | undefined, model: Model, ids: readonly number[]): DrawnRecord | undefined {
   if (!record?.of) return record;
-  // (its identity pending: kept as it stands - not known to be another is never taken for one)
   const now = drawnHash(model, ids);
-  if (now == null || record.of === now) return record;
-  return joined(undefined, record);
+  if (record.of === now || record.of === asDrawn(model, ids)) return record;
+  // (its identity pending, or none came: kept as it stands - not known to be another is never taken for one)
+  return now == null && !knownAnother(record.of, model, ids) ? record : joined(undefined, record);
 }
 
 /** How what is made of a structure drawn names it in its lineage (`SetEntry.madeOf`): by its lasting id (`DrawnRecord.id`). */
@@ -378,9 +384,8 @@ export function memberRecord(record: DrawnRecord | undefined, model: Model, ids:
  * (`structureIdAt`, at the step's exit and its place).
  */
 export function placedRecord(record: DrawnRecord, model: Model, ids: readonly number[], given: (now: string) => string): DrawnRecord {
-  // (asked before the step puts its structures down - workflow/run `madePut`'s caller - so known here; worked out in place only
-  //  where it was not)
-  const now = drawnHash(model, ids) ?? drawnHashNow(model, ids);
+  // (asked before the step puts its structures down - workflow/run `madePut`'s caller - so known here)
+  const now = drawnHash(model, ids) ?? asDrawn(model, ids);
   const id = record.id && (!record.of || record.of === now) ? record.id : given(now);
   return { ...record, id, of: now };
 }
@@ -437,7 +442,7 @@ export function numberingKey(references: readonly Pick<SetEntry, "atoms" | "bond
 }
 
 /** The numbering an entry is in now (lib/steps `NUMBERING`): the label Atom map wrote on it - or, never mapped, its own, with the key Atom map would give it as its reference. */
-export function numberingOf(e: SetEntry): string {
+export function numberingOf(e: Pick<SetEntry, "atoms" | "bonds" | "properties">): string {
   const n = e.properties?.[NUMBERING];
   return n?.status === "computed" && typeof n.value === "string" ? n.value : `${OWN_NUMBERING} (${numberingKey([e])})`;
 }
@@ -625,9 +630,16 @@ export const conformersOfOne = (m: Pick<Molecule3D, "conformerSet">) => m.confor
  * 3D. A set mixing the two is molecules in 3D, and no step takes it
  * (`plainAmong`).
  */
-/** Whether a set can be read as a table in the column: molecules in 3D it holds off the page, or structures drawn (structuresTable). */
+/** Whether a set can be read as a table in the column: a table it holds, molecules in 3D - on the page or held off it - or structures drawn (structuresTable). None of pictures, a number or a chart, nor of a set with nothing in it. */
 export function readAsTable(page: Page, set: WorkflowSet): boolean {
-  return !!set.collection || holdsOf(page, set) === "structures";
+  return !!set.table || holdsMolecules(page, set) || holdsOf(page, set) === "structures";
+}
+
+/** Whether a set holds molecules in 3D, any: on the page, or off it (`WorkflowSet.collection`). */
+export function holdsMolecules(page: Page, set: WorkflowSet): boolean {
+  if (set.collection) return true;
+  const holds = holdsOf(page, set);
+  return (holds === "molecules" || holds === "conformers") && setMolecules(page, set).length > 0;
 }
 
 export function holdsOf(page: Page, set: WorkflowSet): SetHolds {
@@ -862,6 +874,37 @@ export function skeletonsRefused(kind: StepKind, entries: readonly SetEntry[]): 
   return skeletons.size ? skeletonWhy(skeletons.size) : null;
 }
 
+/**
+ * Why a molecule's bond orders are not to be counted on, for values worked
+ * out of every bond it has (kinds `givesValues`): they are not known, as its
+ * own mark says it (utils/completeness `ordersUnknown`) - its file gave none
+ * and none have been found; for a PDB entry, a ligand's, or its chains', which
+ * no plugin finds and are given from the dictionary or with their hydrogens,
+ * whatever was found of its ligands - or some were estimated from where its
+ * atoms stand, which is a guess. None, where they are known: its file's,
+ * found from its shape, given from a SMILES or from the dictionary.
+ */
+export function ordersNotKnownWhy(m: Molecule3D): string | null {
+  if (ordersUnknown(m, false)) return "its bond orders are not known";
+  if (m.biopolymer && ordersUnknown(m, chainResidues({ atoms: m.atoms, biopolymer: m.biopolymer }).length > 0)) return "the bond orders of its chains are not known";
+  const estimated = m.bondOrders === "estimated" || Object.values(m.ligandOrders ?? {}).includes("estimated");
+  return estimated ? "its bond orders are estimated from where its atoms stand" : null;
+}
+
+/**
+ * Why a step that works values out of whole molecules (kinds `givesValues`)
+ * works none out of this one: its bond orders are not to be counted on
+ * (`ordersNotKnownWhy`), or its hydrogens, or some of them, are not in its
+ * file (lib/chem/skeleton) - or both, said together, so that the chemist
+ * mends both at once. Such an entry is set aside by name before anything is
+ * sent, never counted as the molecule it is not, and the rest are worked out.
+ */
+export function notDescribedWhy(m: Molecule3D): string | null {
+  const orders = ordersNotKnownWhy(m);
+  const hydrogens = isSkeleton(m) ? "its hydrogens are not in its file" : null;
+  return orders && hydrogens ? `${orders} and ${hydrogens}` : (orders ?? hydrogens);
+}
+
 /** What an entry's molecule knew of its bonds' orders and its hydrogens, as a molecule a step gives back keeps it: "Bond orders unknown" stays said over it. */
 export function keptKnown(e: Pick<SetEntry, "bondOrders" | "wholeWithoutH">): Pick<Molecule3D, "bondOrders" | "wholeWithoutH"> {
   return { ...(e.bondOrders ? { bondOrders: e.bondOrders } : {}), ...(e.wholeWithoutH ? { wholeWithoutH: true as const } : {}) };
@@ -972,11 +1015,11 @@ function stableJson(v: unknown): string {
   return JSON.stringify(v) ?? "null";
 }
 
-/** What a calculation was, without what is each entry's own: its results, its output, its job among several, its wavefunction, the readers that could not read it. */
+/** What a calculation was, without what is each entry's own: its results, its output, its job among several, its wavefunction, the readers that could not read it. The atoms it held in whatever order they are listed. */
 export function calcLevel(c: CalcInfo | undefined): string {
   if (!c) return "";
   const { results: _results, source: _source, job: _job, wavefunction: _wavefunction, unread: _unread, ...level } = c;
-  return stableJson(level);
+  return stableJson(level.held ? { ...level, held: [...level.held].sort((a, b) => a - b) } : level);
 }
 
 /** A calculation, or a way of making, in a few words: its program, method and basis, or what its energies are from. */
@@ -1020,9 +1063,18 @@ export function howUnlike(g: readonly SetEntry[]): "calculations" | "sources" | 
 /** What entries all keep alike (`SetEntry.keep`), part by part: a part one of them keeps otherwise - the drawing it was made from, how it was made - is kept by none. */
 export function keptAlike(g: readonly SetEntry[]): Kept {
   const out: Record<string, unknown> = {};
+  // (which atoms are bonded to a ring's centre, or have their labels shown, is no list in an order: an entry renumbered has them in another)
+  const sorted = (as: readonly number[]) => [...as].sort((a, b) => a - b);
+  const listed = (k: Kept | undefined, part: keyof Kept): unknown => {
+    if (part === "centres") return k?.centres?.map((c) => ({ metal: c.metal, atoms: sorted(c.atoms) })).sort((a, b) => a.metal - b.metal || a.atoms[0] - b.atoms[0]);
+    const st = part === "stereo" ? k?.stereo : undefined;
+    if (!st) return k?.[part];
+    const set = (l: { atoms: readonly number[]; bonds: readonly number[] } | undefined) => l && { atoms: sorted(l.atoms), bonds: sorted(l.bonds) };
+    return { ...st, chosen: set(st.chosen), shown: set(st.shown) };
+  };
   for (const k of ["drawnFrom", "drawnAs", "stereo", "made", "centres"] as const) {
     const first = g[0]?.keep?.[k];
-    if (first !== undefined && g.every((e) => stableJson(e.keep?.[k]) === stableJson(first))) out[k] = first;
+    if (first !== undefined && g.every((e) => stableJson(listed(e.keep, k)) === stableJson(listed(g[0].keep, k)))) out[k] = first;
   }
   return out as Kept;
 }
@@ -1198,7 +1250,7 @@ function readingOf(calc: SetEntry["calc"], id: string): number | string | undefi
  * it said it ("none", the gas phase stated; unsaid, not stated). Only an
  * energy in hartrees is taken.
  */
-function thermoOf(e: SetEntry, geometry: string): Partial<Record<(typeof THERMO_PROPERTIES)[number], Property>> {
+function thermoOf(e: Pick<SetEntry, "calc">, geometry: string): Partial<Record<(typeof THERMO_PROPERTIES)[number], Property>> {
   const calc = e.calc;
   if (!calc?.results?.length) return {};
   const kelvin = readingOf(calc, "thermo.temperature");
@@ -1360,7 +1412,7 @@ function convergedProperty(e: SetEntry): Partial<Record<"converged", Property>> 
  * them. Meno judges nothing by them: whether one is a minimum, or a saddle
  * point, is the chemist's to say.
  */
-function imaginaryProperties(e: SetEntry, at: At): Partial<Record<"imaginary" | "imaginary.first" | "imaginary.second", Property>> {
+function imaginaryProperties(e: Pick<SetEntry, "imaginary" | "calc" | "properties">, at: At): Partial<Record<"imaginary" | "imaginary.first" | "imaginary.second", Property>> {
   const found = imaginaryOf(e);
   if (found === "not computed") return {};
   const sizes = found.map(Math.abs).sort((p, q) => q - p);
@@ -1369,6 +1421,29 @@ function imaginaryProperties(e: SetEntry, at: At): Partial<Record<"imaginary" | 
     imaginary: of(sizes.length, "none"),
     ...(sizes.length > 0 ? { "imaginary.first": of(sizes[0], "cm-1") } : {}),
     ...(sizes.length > 1 ? { "imaginary.second": of(sizes[1], "cm-1") } : {}),
+  };
+}
+
+/**
+ * What was found of frame `f` of a molecule a set holds, beyond what its
+ * table's own columns say - its energy, name and number (workflow/setTable):
+ * its properties as its entry record has them (`entryOfSet`) - its own, a
+ * model's or a step's, and what it carries of its calculation - with its
+ * calculation's thermochemistry and how many imaginary frequencies it has.
+ * Read off the molecule itself, no entry made of it: a set's table opens
+ * on every entry at once. `key` is its geometry's (lib/entry
+ * `geometryKey`), asked for only where one of them is of a geometry.
+ */
+export function foundOf(m: Molecule3D, f: number, key: () => string): Record<string, Property> {
+  const n = framesOf(m);
+  const properties = m.properties?.length === n ? m.properties[f] : undefined;
+  const calc = m.calc && f === calcFrame(m, n) ? m.calc : undefined;
+  const e = { calc, properties, imaginary: imaginaryAt(m, f, n) };
+  const at = (): At => ({ geometry: key(), ...(calc?.solvation ? { solvent: calc.solvation } : {}) });
+  return {
+    ...Object.fromEntries(Object.entries(properties ?? {}).filter(([k]) => !MENO_OWN.has(k) || CALC_CARRIED.includes(k))),
+    ...(calc?.results?.some((r) => (THERMO_PROPERTIES as readonly string[]).includes(r.id)) ? thermoOf(e, key()) : {}),
+    ...(imaginaryOf(e) === "not computed" ? {} : imaginaryProperties(e, at())),
   };
 }
 

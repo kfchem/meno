@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../lib/chem/acs";
-import type { Layout } from "../../../lib/chem/layout2d";
+import { createSVG, type Layout } from "../../../lib/chem/layout2d";
 import { layoutByStructure, structureLayouts } from "../../../lib/chem/layoutStructures";
 import { centreOf, magnifiedTo } from "../../../lib/chem/magnified2d";
 import { ACS_1996 } from "../../../lib/chem/style";
+import { drawingLayout, drawingSvg } from "./fileActions";
 import { editorLayoutOptions, layoutAtomOf, layoutBonds } from "./layoutOptions";
 import type { Atom, Bond } from "./store/types";
 
@@ -72,5 +73,22 @@ describe("a structure shown magnified, as it is laid out", () => {
       expect(two.texts[i].y).toBeCloseTo(w.y, 6);
       expect(two.texts[i].fontPx).toBeCloseTo(K * t.fontPx, 6);
     });
+  });
+
+  it("is as large in a written picture as on the page: its lines, its letters, its number", () => {
+    const shown = magnifiedTo(atoms.map((a) => (a.id === 5 ? { ...a, numberText: { base: "3" } } : a)), bonds, new Set([1]), 2);
+    const { layout, opts } = drawingLayout({ atoms: shown, bonds }, { aromaticEnabled: false, aromaticRings: {} }, ACS_1996);
+    const page = laidOut(shown, layout.zoom);
+    expect(layout.texts.map((t) => [t.text, t.x, t.y, t.fontPx])).toEqual(page.texts.map((t) => [t.text, t.x, t.y, t.fontPx]));
+    expect(layout.texts.length).toBeGreaterThan(2);
+    // (the bonds of a picture keep their true width: the canvas's least width is for the screen, and is not reached at this zoom)
+    expect(layout.lines.map((l) => l.widthPx)).toEqual(page.lines.map((l) => l.widthPx));
+    const plain = drawingLayout({ atoms, bonds }, { aromaticEnabled: false, aromaticRings: {} }, ACS_1996).layout;
+    expect(layout.lines[0].widthPx).toBeCloseTo(2 * plain.lines[0].widthPx, 9);
+    // (and in the file: the label's letters twice as large)
+    const sizes = (svg: string) => [...svg.matchAll(/<text [^>]*font-size="([\d.]+)"[^>]*>O<\/text>/g)].map((m) => Number(m[1]));
+    const [two] = sizes(createSVG(layout, opts));
+    const [one] = sizes(drawingSvg({ atoms, bonds }, { aromaticEnabled: false, aromaticRings: {} }, ACS_1996));
+    expect(two / one).toBeCloseTo(2, 6);
   });
 });

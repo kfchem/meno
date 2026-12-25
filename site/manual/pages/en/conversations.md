@@ -7,7 +7,7 @@ How to ask a language model about what you put in a frame on the page: it reads 
 1. Double-click empty space, and choose *Conversation* in the row of icons ([Starting on empty space](drawing#quick-add)).
 2. An empty frame is put down in free room near where you double-clicked, with a card against its right edge: the card is where you ask, and where what was said is shown. The column on the right stays as it was: a conversation is read there only when you open it there.
 
-Nothing on the page is in it yet, even what you had selected. One undo takes it away; moving it, sizing it and each switch turned are steps to undo of their own, taken back first.
+Nothing on the page is in it yet, even what you had selected. One undo takes it away; moving it, sizing it and turning *Sees the whole page* on or off are steps to undo of their own, taken back first. The two switches for what it may do are not: undo leaves them as you set them.
 
 ## What it sees {#frame}
 
@@ -18,7 +18,7 @@ The frame is what the conversation sees. Drag a structure, a molecule in 3D, a t
 - Double-click the tab or the card to read the conversation in the column on the right. A click on the tab chooses the conversation, as a click on the card does; a click on it again does nothing more.
 - Click the card to choose the conversation, as you choose anything else on the page; ⌘-click (Ctrl-click on Windows) the card or the tab to add it to what is chosen or take it out. Chosen, it moves with the rest of what is chosen - dragged, or with the arrow keys - just as dragging its tab moves it; dragged, all that is chosen lines up with what is near as one. Delete deletes it with the rest, unless it is talking. What you type in the card keeps its keys.
 
-In the column, three switches say what it may do: *May read what lies inside its frame*, on for a new one; *May propose changes there*, off until you turn it on; and *Sees the whole page*, off unless you turn it on. Turned on, the conversation sees everything on the page: the frame and its card go, and only the tab stays, saying *Sees the whole page*.
+In the column, three switches say what it may do: *May read what lies inside its frame*, on for a new one; *May propose changes there*, off until you turn it on; and *Sees the whole page*, off unless you turn it on. Turned off, either of the first two holds at once, in the middle of a reply too: nothing more is read, or nothing more is changed. What it read and had not sent yet is not sent, and a question it was asking you about an atom goes. What it had read before and the model had stays in the conversation and still goes to that model, but not to another one you choose later. With *May propose changes there* on and *May read what lies inside its frame* off, it can still change what is there, but of each change the model is told only that it was done, by the names of what it put there and in the words of its own request; the card shows you all of it. With *Sees the whole page* on, the conversation sees everything on the page: the frame and its card go, and only the tab stays, saying *Sees the whole page*. The first switch then says *May read what lies on the page*.
 
 ## Asking {#asking}
 
@@ -26,20 +26,22 @@ Click the field at the foot of the card and type your question.
 
 - Enter asks. Shift+Enter starts another line. Escape leaves the field. Without a model plugin, Enter sends nothing and *Send* is greyed; the column says *Nothing is sent: no plugin for talking to a model is added. Add one in Settings, Plugins.*
 - The column has a field of its own at its foot, with *Send*.
-- While the model works, the field says *Working…*, the card says *Talking…*, and *Stop* is beside the field. *Stop* ends the turn; what it said so far is kept.
-- The card shows what was said in turn: your questions on the right, the replies under them, and each thing it looked at or did as a quiet line. A thing it asked for that was not done says so, in the colour of attention: *Not done:* and why, as *Not done: There is no such object*. Where it holds more than it shows, *Earlier* and *Latest* at its top and foot scroll it.
+- While the model works, the field says *Working…*, the card says *Talking…*, and *Stop* is beside the field. *Stop* ends the turn: nothing more of the reply is done, and each thing not done says so, as *Not done: Stopped before this was put on the page*. What it said and changed before *Stop* is kept. A model that says nothing for 10 minutes is waited for no longer: the turn ends, the conversation says so, and what was said and done before is kept.
+- The card shows what was said in turn: your questions on the right, the replies under them, and each thing it looked at or did as a quiet line. A file's text or a table in a reply keeps its spacing, on the card and in the column, and when it is copied from the column. A thing it asked for that was not done says so, in the colour of attention: *Not done:* and why, as *Not done: There is no such object*. Where it holds more than it shows, *Earlier* and *Latest* at its top and foot scroll it.
 - It may read a structure in the frame as the text *Export* writes of it, to hand it to another program: a structure as a *MOL file*, *SD file* or *SVG picture*, a molecule in 3D as an *SD file*, *XYZ file* or *SVG picture*. Its line says so, as *Read a structure in the frame as a molfile*, and how many characters the text has. Where its model is given pictures, it may look at the frame, or at one structure, arrow or set in it alone, drawn as *Export* draws it.
-- Each question has its limit, said in the column: *At most 8 replies and 24 tool calls for each message*.
+- Each question has its limit, said in the column: *At most 8 replies and 24 tool calls for each message*. What it asked for past that is not done, and each says so as after *Stop*.
 
 ## What an answer may change {#changes}
 
 Where you let it propose changes, an answer may put structures, arrows, pluses and texts inside the frame, add a workflow's steps, wire a set to a step or take a wire away, move or delete steps and sets, put down a procedure you saved, and set a step's options. Nothing is put outside the frame.
 
+A structure it moves out of a set's frame leaves the set, and one it moves into a set's frame joins it, as when you drag it ([Workflows](workflows#sets)). The card says so, and says too where a set is left empty though a step runs on it.
+
 A procedure it puts down is one you saved with *Save as procedure…*, by its name, put down wired as from *Calculations*. A setting a step leaves to you - a *Filter*'s *Conditions*, a program's keywords, atoms picked, a switch - is left at its default, and its line in the column, opened, says *Left for you to set*. It deletes no step that is running and no set that holds its own molecules: those are yours to delete.
 
 It may also rewrite a structure in the frame in one step: swap a group, add a ring, invert a centre. The structure stays where it is: each atom it keeps stays in its place, and a wedge stays as drawn wherever its centre keeps its configuration. What it changed is highlighted until you choose *Keep* or *Discard*.
 
-It may also tidy structures in the frame as *Clean up this structure* does, with the options of *Clean up with options* - *Labels* set to *Drawn out*, for example - or only part of one, as *Clean up this part* does ([Tidying a drawing](drawing#clean-up)). Each is drawn just as those menu items draw it. An option is taken only where the menu offers it: for a structure tidied whole, and *Chairs* only for one with a sugar ring. A structure it cannot tidy is left as drawn, and the answer says why. What it tidied is highlighted until you choose *Keep* or *Discard*.
+It may also tidy structures in the frame as *Clean up this structure* does, with the options of *Clean up with options* - *Labels* set to *Drawn out*, for example - or only part of one, as *Clean up this part* does ([Tidying a drawing](drawing#clean-up)). Each is drawn just as those menu items draw it. An option is taken only where the menu offers it: for a structure tidied whole, and *Chairs* only for one with a sugar ring. A structure it cannot tidy is left as drawn, and the answer says why; a label it cannot draw out stays written, and the answer says which. What it tidied is highlighted until you choose *Keep* or *Discard*.
 
 It may also add a group or a ring at one atom or bond in the frame, as the field that opens when you press Space twice adds one typed there: a label such as Ph or OMe, an element's symbol, a SMILES with one `*` where the group is attached, or a ring's size from 3 to 20. On an atom, the group is joined by a new bond; on a bond, only a ring, fused on it, on the side its neighbouring bonds crowd less. The same text on the same atom or bond draws what you would draw by typing it, and where the field would refuse it, it is refused in the same words. What it added is highlighted until you choose *Keep* or *Discard*.
 
@@ -65,7 +67,7 @@ The tab of a conversation's frame says where what lies inside may go:
 
 The first time you ask, Meno asks before anything goes: *Send this conversation to* the plugin's hosts, *for* the plugin, and what goes there. *Not now* sends nothing; *Allow* lets it go. Settings, *Network*, lists what you allowed, with *Withdraw* ([Settings](settings#network)).
 
-In the column, the fold under the field counts the requests sent, and lists each one: when, how many characters, and where to. What was sent cannot be recalled: a thing moved out of the frame is not sent again, but what went is gone.
+In the column, the fold under the field counts the requests sent, and lists each one: when, how many characters, and where to. *Stop* pressed before a request goes, while the plugin is still starting, say, sends nothing, and nothing is listed for it. What was sent cannot be recalled: a thing moved out of the frame is not sent again, but what went is gone.
 
 ## The plugin and its key {#key}
 

@@ -6,11 +6,10 @@
  * What is deliberately *not* here: hover, drag previews, the camera, the label
  * edit buffer, fit requests. Those belong to the view (see store/).
  */
-import { keptBondMoved, keptCentreMoved } from "./configuration/kept";
 import { numbersWith, type AtomNumberKind, type AtomNumbersShown } from "./utils/atomNumbers";
 import { groupsHolding, kindToShow, numbersSettled, type NumberGroup } from "./utils/drawnNumbers";
 import { createDocument, type DocumentStore } from "../../../lib/doc";
-import { bondChem, chemistry, type AtomChem } from "../../../lib/chem/molecule";
+import { bondChem, chemistry, setValenceOrder, type AtomChem } from "../../../lib/chem/molecule";
 import { placedAbbreviation, placedStructure } from "../../../lib/chem/abbreviationPlace";
 import { abbreviationStructure } from "../../../lib/chem/abbreviations";
 import type { GroupStructure } from "../../../lib/chem/ligands";
@@ -20,32 +19,39 @@ import { takesLabelPair } from "../../../lib/chem/molWriter";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import { DEFAULT_STYLE_CHOICE, styleOf, type DrawingStyle, type StyleChoice } from "../../../lib/chem/style";
 import { groupTurn } from "./utils/expandPlace";
-import { bondOutOf } from "./utils/ringBySize";
-import { arrangementAs, arrangementRenumbered, arrangementSaid } from "./utils/arrangement";
+import { onAnAtom, waysOut } from "./utils/ringBySize";
+import { arrangementAs, arrangementMarked, arrangementSaid } from "./utils/arrangement";
+import { labelsMarked } from "./chem/arrangementsMarked";
 import { atomAs } from "./utils/atomAs";
 import { H_KEPT, hKeptMark, onAnotherMark, unwedgedMark } from "./utils/layoutMarks";
+import { bondAs, readMarks } from "./utils/readMarks";
 import { mayBecome } from "./utils/dropMerge";
 import { magnificationWithin } from "./utils/magnified";
-import { magnifiedTo, oneMagnificationEach } from "../../../lib/chem/magnified2d";
+import { magnifiedTo, oneMagnificationEach, structuresOf } from "../../../lib/chem/magnified2d";
 import { DEFAULT_WORKSPACE_3D, type Workspace3D } from "../../../lib/chem/workspaceStyle3d";
 import { pathLength, pointAlong, type ArrowLook } from "../../../lib/chem/reactionArrow";
 import { arrowPoints, reactionMeant, wordsLine } from "../../../lib/chem/reactionScheme";
 import { mapAtoms, mapMarks, mapShows, mapStanding } from "./chem/atomMap";
-import { schemeWalks } from "./chem/schemeNumbers";
-import { numbers3d, pageMaps, pageSchemes, sameMap, schemeOfMap, sideMolecules, type MapKey, type PageMap, type StructureMap } from "./chem/structureMaps";
-import { joinedAdded, joinedStructures, joinsSettled, separatedStructures } from "./utils/joinedParts";
+import { schemeWalks, type MapNumbers } from "./chem/schemeNumbers";
+import { molecules3dOf, numbers3d, pageMaps, pageSchemes, sameMap, schemeOfMap, sideMolecules, type MapKey, type PageMap, type PageMapAt, type StructureMap } from "./chem/structureMaps";
+import { freshJoined, joinedStructures, joinsSettled, separatedStructures } from "./utils/joinedParts";
+import { besideOn, renumbered, type NamedBeside } from "./utils/renumbered";
+import type { Numbers } from "../../../utils/renumbered";
 import { etaHeld } from "./chem/eta";
 import { wedgesHeld } from "./chem/drawing";
+import { openAtLabel } from "./chem/openAtLabel";
 import { pickedSidesTurned } from "./chem/pickedSides";
-import { crossingsHeld, crossingsRemapped, gapsLaid, movingNow, orderedCrossing, withMarks, type LaidGaps } from "./chem/crossings";
+import { crossingsHeld, gapsLaid, movingNow, orderedCrossing, withMarks, type LaidGaps } from "./chem/crossings";
 import { labelSidesKept } from "./utils/labelSide";
 import { flatKeptLetGo } from "./utils/flatMemory";
 import { editorLayoutOptions } from "./layoutOptions";
 import { talkOf } from "./presenting/printFrames";
-import type { Arrow, ArrowAtomMap, ArrowFormPatch, Atom, Bond, Caption, CaptionBranch, CarriedList, Drawn, Look3D, MarkAt, Model, Molecule3D, PdfItem, PictureItem, PictureToAdd, Plus, Relation, RingFills, CaptionPatch, Ink, InkLook, Shape, ShapePatch, Slide, TextOf, Wire, WorkflowSet, WorkflowStep, WorkspaceText, LostText } from "./store/types";
+import type { Arrow, ArrowAtomMap, ArrowFormPatch, Atom, Bond, Caption, CaptionBranch, CarriedList, Drawn, Look3D, MarkAt, Model, Molecule3D, PdfItem, PictureItem, PictureToAdd, Plus, Relation, RingFills, CaptionPatch, Ink, InkLook, Shape, ShapePatch, Slide, TextOf, Wire, WorkflowSet, WorkflowStep, WorkspaceText, LostText, Turn3D } from "./store/types";
 import { sha256Hex } from "../../../lib/binary/sha256";
-import { ringKeyOf, ringThere } from "./utils/rings";
-import { addedStacks, freshRecordsId, freshStackId, settledRecords, unmarked } from "./utils/stacks";
+import { circlesOf, ringsRenumbered, ringThere } from "./utils/rings";
+import { freshRecordsId, freshStackId, settledRecords, unmarked } from "./utils/stacks";
+import { byItself, movedAsOne, separated, superposedAnew, superposedOn, superpositionsSettled, toldApartBy } from "./utils/superposition3d";
+import type { Superposition } from "../../../lib/chem/superpose";
 import { inArrowReach, wordsSet, type WordsMark } from "../../../lib/chem/captions";
 import { labelSetOf } from "../../../lib/chem/layout2d";
 import { isBox, moved as shapeMoved } from "../../../lib/chem/shapes";
@@ -53,6 +59,7 @@ import { GAP_MOST, sameBranch, type Cycle, type CycleBranch } from "../../../lib
 import type { InkStroke } from "../../../lib/chem/ink";
 import type { LabelSide } from "../../../lib/layout/names";
 import { ICON_NAME_WIDTH, pdfRoom, POINT, scaleOf } from "../../../lib/pdf/layout";
+import { withTheirHydrogens } from "./utils/selection";
 import { sheetOf, sheetRoom } from "./utils/textSheets";
 import { tiedCaptionsSettled } from "./utils/tiedCaptions";
 import { PICTURE_MEDIA, printedSize } from "../../../lib/picture/image";
@@ -67,6 +74,9 @@ import type { RunWith } from "./workflow/run";
 import type { Conversation } from "./conversation/types";
 import { updateConversation } from "./conversation/ops";
 import { straightenedGroup } from "./projections/extend";
+import { centresMadeShown, centresMovedShown } from "./projections/shownByPlace";
+import { orbitalsDocSettled, placeFreeOrbitals } from "./utils/orbitals";
+import { freeOrbitals } from "../../../lib/chem/relation";
 import { laidAgainWhereMoved, linksRead, relationsAdded, relationsOn, relationsOpened, writtenHsSettled } from "./utils/relations";
 import * as ownMath from "../../../lib/ownMath";
 
@@ -159,7 +169,7 @@ export type WorkspaceDocument = {
 /** What `isBlankDocument` looks at: every kind of thing a page holds. */
 export type PageHeld = Pick<
   WorkspaceDocument,
-  "model" | "arrows" | "pluses" | "captions" | "molecules3d" | "texts" | "textsLost" | "pdfs" | "pictures" | "slides" | "shapes" | "inks" | "cycles" | "conversations" | "sets" | "steps"
+  "model" | "arrows" | "pluses" | "captions" | "molecules3d" | "texts" | "textsLost" | "pdfs" | "pictures" | "slides" | "shapes" | "inks" | "cycles" | "conversations" | "sets" | "steps" | "relations"
 >;
 
 /** Whether it holds nothing: no structure, arrow, "+" sign or words drawn, no molecule in 3D, no text, no conversation, no workflow. */
@@ -178,6 +188,8 @@ export function isBlankDocument(doc: PageHeld): boolean {
     !doc.shapes?.length &&
     !doc.inks?.length &&
     !doc.cycles?.length &&
+    // (its relations are its structures' - but an orbital free on the page)
+    !doc.relations?.length &&
     !doc.conversations?.length &&
     !doc.sets?.length &&
     !doc.steps?.length
@@ -258,7 +270,9 @@ export function createWorkspaceDocument(
       const extentOf = extentIn?.(next);
       const held = heldSettled(next, before, extentOf);
       // (members as the edit leaves them, then each frame its members' room - where none is being dragged: workflow/fitFrames)
-      const members = repeatsSettled(membersSettled(withOneMagnification(held, before), before));
+      // (structures laid on each other, standing as one, as the edit leaves them: utils/superposition3d - before their frames are looked at, which go by where they stand)
+      // (and each orbital pointing as its atom's bonds now have it: utils/orbitals)
+      const members = repeatsSettled(membersSettled(withOneMagnification(orbitalsDocSettled(superpositionsHeld(held, before), before), before), before));
       // (and words that belong to a structure where it now is: utils/tiedCaptions)
       // (and each label side set by hand that can no longer be drawn let go, as the edit leaves it - not while a move goes on: at its end)
       // (and an arrow between atoms on an H written in a label gone with that H: utils/relations)
@@ -460,7 +474,8 @@ export function addBond(
   return {
     ...doc,
     nextId: doc.nextId + 1,
-    model: { atoms: doc.model.atoms, bonds: [...doc.model.bonds, bond] },
+    // (on a drawing with depth, the stereocentres it makes are shown by their places: projections/shownByPlace)
+    model: centresMadeShown({ atoms: doc.model.atoms, bonds: [...doc.model.bonds, bond] }, doc.model, a, b),
   };
 }
 
@@ -521,7 +536,8 @@ export function moveAtom(
   if (atom.x === x && atom.y === y) return doc;
   const next = atoms.slice();
   next[index] = { ...atom, x, y };
-  return { ...doc, model: { atoms: next, bonds: doc.model.bonds } };
+  // (a group drawn on a cage where its place says nothing, led to one that does: projections/shownByPlace)
+  return { ...doc, model: centresMovedShown({ atoms: next, bonds: doc.model.bonds }, new Set([id])) };
 }
 
 /**
@@ -629,19 +645,31 @@ export function addStrokeAt(
 }
 
 /**
+ * What makes a carbon more than the meeting of its bonds: what is said of it by itself. Not what a whole structure is given at once - a
+ * colour, a highlight, its numbers shown, an atom map: kept for those, each methyl of a coloured or mapped structure would stay behind as CH4.
+ */
+const CARBON_SAYS = ["charge", "radical", "isotope", "invRet", "exactChange", "shown", "typed"] as const satisfies readonly (keyof Atom)[];
+export const bareCarbon = (a: Atom): boolean => a.el === "C" && a.valence == null && a.hCount == null && CARBON_SAYS.every((k) => !a[k]);
+
+/**
  * Atoms and bonds taken out, in one edit: an atom goes with its bonds, and a
- * carbon those left with no bonds at all goes too - a carbon is only there
- * as the meeting of its bonds, and on its own would be drawn as CH4. A
- * labelled atom, an O or an N, stays where it was.
+ * bare carbon those left with no bonds at all goes too - it is only there
+ * as the meeting of its bonds, and on its own would be drawn as CH4. An
+ * atom with a label, an O or an N, stays where it was, and so does a carbon
+ * that says anything of its own (`CARBON_SAYS`): a charge, a mass number,
+ * its H's written out - not a colour or a map number. The H's drawn at a stereocentre
+ * taken out, and those on a wedge from an atom taken out, go with it
+ * (utils/selection `withTheirHydrogens`).
  */
 export function deleteParts(
   doc: WorkspaceDocument,
   atomIds: Iterable<number>,
   bondIds: Iterable<number>,
 ): WorkspaceDocument {
-  const atomsGone = new Set(atomIds);
-  const bondsGone = new Set(bondIds);
   const { atoms, bonds } = doc.model;
+  // (the H's at a stereocentre deleted say its configuration, and go with it, as an H on a wedge does)
+  const atomsGone = new Set(withTheirHydrogens(doc.model, { atoms: new Set(atomIds), bonds: new Set() }).atoms);
+  const bondsGone = new Set(bondIds);
   for (const b of bonds) {
     if (atomsGone.has(b.a) || atomsGone.has(b.b)) bondsGone.add(b.id);
   }
@@ -654,7 +682,7 @@ export function deleteParts(
     if (!bondsGone.has(b.id)) continue;
     for (const end of [b.a, b.b]) {
       const atom = byId.get(end);
-      if (atom && atom.el === "C" && !stillBonded.has(end)) atomsGone.add(end);
+      if (atom && !stillBonded.has(end) && bareCarbon(atom)) atomsGone.add(end);
     }
   }
   const kept = atoms.filter((a) => !atomsGone.has(a.id));
@@ -704,6 +732,34 @@ export function structureRewritten(doc: WorkspaceDocument, edit: StructureEdit):
   return relationsOn({ ...doc, model: { atoms: nextAtoms, bonds: nextBonds }, nextId: Math.max(doc.nextId, edit.nextId) }, doc);
 }
 
+/** How near (in bonds) a place laid out lies to where the atom is, to be the same place: a layout turned and set back about its middle comes back to its own places within rounding, some 1e-15 bonds. */
+const SAME_PLACE = 1e-9;
+
+/**
+ * How near (in bonds) every place of a structure lies to where its atoms are, for the structure to be drawn so already: what a file's
+ * four decimals take off a cleaned-up drawing is a third of it, and none of it can be seen. By the whole structure:
+ * where one of its atoms lies further off, every atom is laid out exactly, none left a little off beside the others.
+ */
+const SAME_DRAWING = 1e-4;
+
+/** Whether `p`, a place laid out, is within `off` bonds of where the atom `a` is drawn, its depth too. */
+function placedThere(a: Atom, p: { x: number; y: number; z?: number }, off: number): boolean {
+  const near = (u: number, v: number) => Math.abs(u - v) <= off * NOMINAL_BOND_LENGTH;
+  return near(a.x, p.x) && near(a.y, p.y) && (a.z == null || p.z == null ? a.z == null && p.z == null : near(a.z, p.z));
+}
+
+/** The atoms of the structures of `model` that `to`, each atom's place laid out, would draw as they are drawn (`SAME_DRAWING`). */
+function drawnSoAlready(model: Model, to: ReadonlyMap<number, { x: number; y: number; z?: number }>): Set<number> {
+  const there = (a: Atom) => {
+    const p = to.get(a.id);
+    return !p || placedThere(a, p, SAME_DRAWING);
+  };
+  return new Set(structuresOf(model.atoms, model.bonds).flatMap((ids) => (ids.every((i) => there(model.atoms[i])) ? ids.map((i) => model.atoms[i].id) : [])));
+}
+
+/** Whether two marks (Atom `unsure`) are one: the same said, of the same. */
+const sameMark = (p: Atom["unsure"], q: Atom["unsure"]): boolean => p === q || (!!p && !!q && p.as === q.as && p.said.join("\n") === q.said.join("\n"));
+
 /**
  * A new layout for some of the structure, as edits: where each atom goes
  * (and its depth, where it is drawn in perspective; none, where it is not),
@@ -751,9 +807,10 @@ export type Relayout = {
   /**
    * Rings and chains bound to a metal atom by atom, each made one bond from
    * the metal to a new star at (`x`, `y`), its endpoints `atoms`, for the
-   * bonds `bonds` (chem/eta).
+   * bonds `bonds` (chem/eta), what an arrow or an orbital had on one of
+   * those now on it.
    */
-  eta?: { metal: number; atoms: number[]; bonds: number[]; x: number; y: number }[];
+  eta?: { metal: number; atoms: number[]; bonds: number[]; x: number; y: number; z?: number }[];
   /** Which bond passes behind where two of the bonds laid out cross, from the configuration (chem/crossings `gapsLaid`); none given, those there stay. */
   gaps?: LaidGaps;
 };
@@ -761,19 +818,23 @@ export type Relayout = {
 /**
  * A new layout for some of the structure - a clean-up - in one edit: atoms
  * moved, wedges changed, H atoms added and taken away where the new layout
- * needs them. Nothing that would not change is touched.
+ * needs them. Nothing that would not change is touched: an atom laid out
+ * where it is stays exactly there, and where that is all, and each mark the
+ * layout leaves is there already, the document is the one given - no edit,
+ * and no undo step.
  */
 export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDocument {
   const to = new Map(change.atoms.map((a) => [a.id, a]));
   const gone = new Set(change.removed ?? []);
   const unbonded = new Set((change.eta ?? []).flatMap((e) => e.bonds));
   let changed = gone.size > 0 || (change.added?.length ?? 0) > 0 || (change.eta?.length ?? 0) > 0;
+  const drawnSo = drawnSoAlready(doc.model, to);
   // (marks put by hand, put back where the drawing puts them: they were put for the drawing as it was)
   const atoms = doc.model.atoms.flatMap((a): Atom[] => {
     if (gone.has(a.id)) return [];
     const p = to.get(a.id);
     if (!p) return [a];
-    if (p.x === a.x && p.y === a.y && p.z === a.z && !!p.stereoCentre === !!a.stereoCentre && !a.chargeAt && !a.stereoAt && p.reads === a.reads && !p.arrangementOpen && !p.configurationOpen) return [a];
+    if ((drawnSo.has(a.id) || placedThere(a, p, SAME_PLACE)) && p.stereoCentre === a.stereoCentre && !a.chargeAt && !a.stereoAt && p.reads === a.reads) return [a];
     changed = true;
     const { z: _z, stereoCentre: _c, chargeAt: _q, stereoAt: _s, reads: _r, ...rest } = a;
     return [
@@ -782,7 +843,7 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
         x: p.x,
         y: p.y,
         ...(p.z != null ? { z: p.z } : {}),
-        ...(p.stereoCentre ? { stereoCentre: true } : {}),
+        ...(p.stereoCentre != null ? { stereoCentre: p.stereoCentre } : {}),
         ...(p.reads ? { reads: p.reads } : {}),
       },
     ];
@@ -831,7 +892,6 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
       bonds.splice(0, bonds.length, ...laid);
     }
   }
-  if (!changed) return doc;
   // (a square-planar centre laid out with no arrangement given: marked "which donors are next to each other is not given", while
   // its neighbours lie round it as they do now - docs/LAYOUT-2D.md, *A metal with four bonds*)
   for (const [i, a] of atoms.entries()) {
@@ -867,13 +927,42 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
       atoms[i] = rest;
     }
   }
+  const toRing = new Map<number, number>();
   for (const e of change.eta ?? []) {
     const star = nextId++;
-    atoms.push({ id: star, x: e.x, y: e.y, r: 0.9, el: "*" });
-    bonds.push({ id: nextId++, a: e.metal, b: star, order: 1, coordination: true, endpoints: [...e.atoms], attach: "all", stereo: "none" });
+    atoms.push({ id: star, x: e.x, y: e.y, r: 0.9, el: "*", ...(e.z != null ? { z: e.z } : {}) });
+    const bond = nextId++;
+    bonds.push({ id: bond, a: e.metal, b: star, order: 1, coordination: true, endpoints: [...e.atoms], attach: "all", stereo: "none" });
+    for (const was of e.bonds) toRing.set(was, bond);
   }
+  // (a valence a file states there counts the bonds as they were drawn - ferrocene's iron ten, each CH of its rings five: it goes down with
+  //  them, so that the metal and every atom it binds has the H it had, none more made of the bonds fewer)
+  const fewer = new Map<number, number>();
+  for (const e of change.eta ?? []) fewer.set(e.metal, (fewer.get(e.metal) ?? 0) - 1);
+  const elements = new Map(fewer.size ? atoms.map((a) => [a.id, a.el]) : []);
+  for (const b of fewer.size ? doc.model.bonds : [])
+    if (unbonded.has(b.id)) for (const id of [b.a, b.b]) fewer.set(id, (fewer.get(id) ?? 0) + setValenceOrder(b, elements.get(id)));
+  for (const [i, a] of atoms.entries()) {
+    const lost = fewer.get(a.id);
+    if (a.valence == null || !lost) continue;
+    const bonded = bonds.reduce((n, b) => n + (b.a === a.id || b.b === a.id ? setValenceOrder(b, a.el) : 0), 0);
+    // (stated lower than the bonds drawn, it left no H: nor does it now)
+    atoms[i] = { ...a, valence: Math.max(Math.floor(bonded), a.valence - lost) };
+  }
+  // (a mark of what was hard to read that stood: it stands on its part laid out anew, whatever wedge is drawn there now - the structure is
+  //  the one that was read. Clean-up's own marks, each of the drawing as it was laid out, are put above)
+  if ([...doc.model.atoms, ...doc.model.bonds].some((x) => x.unsure)) {
+    const stood = readMarks(doc.model);
+    const asRead = new Map(doc.model.atoms.flatMap((a) => (stood.atoms.has(a.id) && a.unsure!.as === atomAs(a, doc.model.bonds) ? [[a.id, a.unsure!] as const] : [])));
+    for (const [i, a] of atoms.entries()) if (a.unsure && a.unsure === asRead.get(a.id)) atoms[i] = { ...a, unsure: { ...a.unsure, as: atomAs(a, bonds) } };
+    for (const [i, b] of bonds.entries()) if (b.unsure && stood.bonds.has(b.id)) bonds[i] = { ...b, unsure: { ...b.unsure, as: bondAs(b) } };
+  }
+  if (!changed && atoms.every((a, i) => sameMark(a.unsure, doc.model.atoms[i].unsure))) return doc;
   // (an arrow with an end on what moved laid again for the new drawing: its bend and side let go, as marks are put back)
-  const relations = laidAgainWhereMoved(doc.relations, doc.model, { atoms });
+  // (one on a bond from a metal to an atom of a ring now bound by one bond: on that one)
+  const laidAgain = laidAgainWhereMoved(doc.relations, doc.model, { atoms });
+  const onRing = (e: Relation["ends"][number]) => ("bond" in e && toRing.has(e.bond) ? { bond: toRing.get(e.bond)! } : e);
+  const relations = toRing.size ? laidAgain?.map((r) => (r.ends.some((e) => onRing(e) !== e) ? { ...r, ends: r.ends.map(onRing) } : r)) : laidAgain;
   return relationsOn({ ...doc, nextId, model: { atoms, bonds }, ...(relations ? { relations } : {}) }, doc);
 }
 
@@ -891,7 +980,14 @@ function oneAtom(a: Atom): boolean {
  * dictionary's are: what Enumerate joins each R group by
  * (workflow/enumerate), one function for both. Set down clear of the
  * labels as `style` draws them: the page's own, unless given (a structure
- * placed, drawn out in the style it is placed in - chem/cleanUp).
+ * placed, drawn out in the style it is placed in - chem/cleanUp). A centre
+ * whose arrangement the label does not say (SF4Cl's S) is marked "not
+ * given" (chem/arrangementsMarked `labelsMarked`), and a double bond into
+ * the label that could have an E and a Z is marked open, as the label
+ * showed neither (chem/openAtLabel) - but where the group lies as it was
+ * drawn (`abbrev`). Its atoms and bonds take the label's colour and
+ * highlight, and the atom it is attached by its number shown; all of them
+ * stay a part of the structure the label was a part of.
  */
 export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: GroupStructure, style: DrawingStyle = styleOf(doc.style)): WorkspaceDocument {
   const atoms = doc.model.atoms;
@@ -946,8 +1042,9 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
       return { x: h.x + x * ownMath.cos(t.turn) - y * ownMath.sin(t.turn), y: h.y + x * ownMath.sin(t.turn) + y * ownMath.cos(t.turn) };
     });
   })();
+  const look = group ? {} : { ...(a.color ? { color: a.color } : {}), ...(a.highlight ? { highlight: a.highlight } : {}) };
   const atomOf = (k: number): Atom => {
-    const { x: _x, y: _y, z, stereoCentre, ...chem } = s.atoms[k];
+    const { x: _x, y: _y, z, stereoCentre, arrangementOpen: _open, ...chem } = s.atoms[k];
     return {
       id: ids[k],
       x: placed[k].x,
@@ -958,6 +1055,9 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
       // (in perspective, as Clean-up draws a cage)
       ...(z != null ? { z } : {}),
       ...(stereoCentre ? { stereoCentre: true } : {}),
+      ...look,
+      ...(k === head && !group && a.numberShown ? { numberShown: a.numberShown } : {}),
+      ...(!group && a.joined != null ? { joined: a.joined } : {}),
     };
   };
   const nextAtoms = atoms.map((x) => (x.id === id ? atomOf(head) : x));
@@ -971,13 +1071,10 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
     const at = s.attach[k] ?? head;
     const to = ids[at];
     const moved = { ...(b.a === id ? { ...b, a: to } : { ...b, b: to }), ...(b.narrow === id ? { narrow: to } : {}) };
-    // to a pi system's star: a haptic bond, to all its atoms; to a donor
-    // that lends its pair to an atom that takes one, a coordination bond
-    // (drawn as it was); to any other atom, the bond as drawn
     const pi = s.haptic?.find((h) => h.star === at);
     if (pi) return { ...moved, endpoints: pi.atoms.map((e) => ids[e]), attach: "all" as const, coordination: true };
     const other = atoms.find((x) => x.id === (b.a === id ? b.b : b.a));
-    return s.lends?.[k] && !moved.dative && takesLabelPair(other) ? { ...moved, coordination: true } : moved;
+    return coordinatesDrawnOut(s, k, moved, other) ? { ...moved, coordination: true } : moved;
   });
   for (const b of s.bonds) {
     nextBonds.push({
@@ -990,9 +1087,22 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
       ...(b.display ? { display: b.display } : {}),
       ...bondChem(b),
       ...(b.endpoints ? { endpoints: b.endpoints.map((e) => ids[e]) } : {}),
+      ...look,
     });
   }
-  return { ...doc, nextId, model: { atoms: nextAtoms, bonds: nextBonds }, expanded: ids };
+  const untold = new Set(ids.filter((_, k) => !a.abbrev || group || a.abbrev.atoms[k].arrangementOpen));
+  const drawn: Model = { atoms: nextAtoms, bonds: nextBonds };
+  const opened = a.abbrev && !group ? drawn : openAtLabel(drawn, touching.map((b) => b.id));
+  return { ...doc, nextId, model: labelsMarked(opened, untold), expanded: ids };
+}
+
+/**
+ * Whether a label's bond `b`, its `k`-th, is a coordination bond once its group `s` is drawn out: to a pi system's star, a haptic bond, to
+ * all its atoms; and of a donor that lends its pair to an atom that takes one (`other`), drawn as it was. Any other is the bond as drawn.
+ */
+export function coordinatesDrawnOut(s: Pick<GroupStructure, "attach" | "haptic" | "lends">, k: number, b: Pick<Bond, "dative">, other: Pick<Atom, "el" | "abbrev"> | undefined): boolean {
+  const at = s.attach[k] ?? s.attach[0] ?? 0;
+  return !!s.haptic?.some((h) => h.star === at) || (!!s.lends?.[k] && !b.dative && takesLabelPair(other));
 }
 
 /** A label drawn out by a Clean-up before it judges it (chem/cleanUp `drawnAfresh`): the label's atom, and the first id its atoms and bonds took. */
@@ -1027,24 +1137,46 @@ export const GROUP_STEP = "draw group";
  * selected (utils/quickAddSmiles `putDownGroup`): the atom it is attached
  * by a bond out of `atomId` where there is room (utils/ringBySize
  * `bondOutOf`), the rest laid out on from that bond as an abbreviation
- * drawn out is (`expandAbbreviation`, one function for both). The drawing
- * as it was where there is no such atom.
+ * drawn out is (`expandAbbreviation`, one function for both). Where an atom
+ * of it would lie on one drawn, and so read as bonded to it, that bond is
+ * turned, as a ring's is (utils/ringBySize `waysOut`), the first way that
+ * lays none so. The drawing as it was where there is no such atom.
  */
 export function joinGroup(doc: WorkspaceDocument, atomId: number, group: GroupStructure): WorkspaceDocument {
   const from = doc.model.atoms.find((a) => a.id === atomId);
-  const out = bondOutOf(doc.model, atomId);
+  const out = waysOut(doc.model, atomId);
   const head = group.atoms[group.attach[0] ?? 0];
   if (!from || !out || !head) return doc;
   const id = doc.nextId;
-  const atom: Atom = { id, x: from.x + out.side * ownMath.cos(out.way), y: from.y + out.side * ownMath.sin(out.way), r: from.r, el: head.el };
-  const bond: Bond = { id: id + 1, a: atomId, b: id, order: 1, stereo: "none" };
+  const going = (way: number) => {
+    const atom: Atom = { id, x: from.x + out.side * ownMath.cos(way), y: from.y + out.side * ownMath.sin(way), r: from.r, el: head.el };
+    const bond: Bond = { id: id + 1, a: atomId, b: id, order: 1, stereo: "none" };
+    return expandAbbreviation({ ...doc, nextId: id + 2, model: { ...doc.model, atoms: [...doc.model.atoms, atom], bonds: [...doc.model.bonds, bond] } }, id, group);
+  };
+  const clear = (d: WorkspaceDocument) => !onAnAtom(doc.model.atoms, d.model.atoms.filter((a) => a.id >= id), out.side);
+  const first = going(out.ways[0]);
+  let laid = clear(first) ? first : null;
+  for (let k = 1; !laid && k < out.ways.length; k++) {
+    const next = going(out.ways[k]);
+    if (clear(next)) laid = next;
+  }
   // (no abbreviation was drawn out: what Clean-up leaves drawn out after one stays as it was - store `justExpanded`)
-  const { expanded: _drawnOut, ...joined } = expandAbbreviation({ ...doc, nextId: id + 2, model: { ...doc.model, atoms: [...doc.model.atoms, atom], bonds: [...doc.model.bonds, bond] } }, id, group);
-  return doc.expanded ? { ...joined, expanded: doc.expanded } : joined;
+  const { expanded: _drawnOut, ...joined } = laid ?? first;
+  // (on a drawing with depth it stands where there is room, at no place: projections/shownByPlace)
+  const model = centresMadeShown(joined.model, doc.model, atomId, id, false);
+  return { ...joined, model, ...(doc.expanded ? { expanded: doc.expanded } : {}) };
 }
 
 /** Atoms to show as one, labelled `label` where the atom `at` is (chem/cleanUp). */
 export type WrittenAsLabel = { atoms: readonly number[]; at: number; label: string };
+
+/**
+ * A Clean-up as it goes on the page, one edit (store `relayout`): the labels it drew out to judge them (`drawnOut`), the groups it
+ * writes by their names (`labels`), and the layout of the drawing with both made (`change`). One record, each of the three always
+ * given: a group written by name may hold atoms a label was drawn out as, so that the layout put on the page without them would lose
+ * the rest of what the label stood for. What passes a Clean-up on passes on the record.
+ */
+export type LaidAnew = { change: Relayout; labels: readonly WrittenAsLabel[]; drawnOut: readonly LabelDrawnOut[] };
 
 /**
  * Groups written by their labels, as Clean-up writes them: each group's
@@ -1052,10 +1184,17 @@ export type WrittenAsLabel = { atoms: readonly number[]; at: number; label: stri
  * whole ion written as its formula - shown as the one atom `at`, labelled,
  * standing for the group as the label does (drawn out again as the
  * dictionary draws it). A group that is not so attached is left as it is.
+ * A double bond into a label carries no mark of an open E or Z: a label
+ * shows neither (chem/openAtLabel). A label takes the colour, the
+ * highlight and the number shown of the atom it stands at: Clean-up writes
+ * a group of one look only. It stays a part of the structure the atom was
+ * a part of (`Atom.joined`). Words that name the structure by an atom of
+ * the group name it by the label's.
  */
 export function writtenAsLabels(doc: WorkspaceDocument, groups: readonly WrittenAsLabel[]): WorkspaceDocument {
   let atoms = doc.model.atoms;
   let bonds = doc.model.bonds;
+  let captions = doc.captions;
   for (const g of groups) {
     const ids = new Set(g.atoms);
     const crossing = bonds.filter((b) => ids.has(b.a) !== ids.has(b.b) || b.endpoints?.some((e) => ids.has(e) !== ids.has(b.a)));
@@ -1068,15 +1207,17 @@ export function writtenAsLabels(doc: WorkspaceDocument, groups: readonly Written
     const held = isElementSymbol(g.label) ? placedAbbreviation(g.label, toward, NOMINAL_BOND_LENGTH) : null;
     atoms = atoms.flatMap((a) =>
       a.id === g.at
-        ? [{ id: a.id, x: a.x, y: a.y, r: a.r, el: g.label, ...(held ? { abbrev: { ...held, ...(toward ? { toward } : {}) } } : {}) }]
+        ? [{ id: a.id, x: a.x, y: a.y, r: a.r, el: g.label, ...(a.color ? { color: a.color } : {}), ...(a.highlight ? { highlight: a.highlight } : {}), ...(a.numberShown ? { numberShown: a.numberShown } : {}), ...(a.joined != null ? { joined: a.joined } : {}), ...(held ? { abbrev: { ...held, ...(toward ? { toward } : {}) } } : {}) }]
         : ids.has(a.id)
           ? []
           : [a],
     );
-    bonds = bonds.filter((b) => !(ids.has(b.a) && ids.has(b.b)));
+    bonds = bonds.flatMap((b) => (ids.has(b.a) && ids.has(b.b) ? [] : ids.size > 1 && b.order === 2 && b.stereo === "either" && ids.has(b.a) !== ids.has(b.b) ? [{ ...b, stereo: "none" as const }] : [b]));
+    if (captions?.some((c) => c.of && "atom" in c.of && c.of.atom !== g.at && ids.has(c.of.atom)))
+      captions = captions.map((c) => (c.of && "atom" in c.of && ids.has(c.of.atom) ? { ...c, of: { atom: g.at } } : c));
   }
   if (atoms === doc.model.atoms) return doc;
-  return relationsOn({ ...doc, model: { atoms, bonds } }, doc);
+  return relationsOn({ ...doc, model: { atoms, bonds }, ...(captions ? { captions } : {}) }, doc);
 }
 
 /**
@@ -1104,7 +1245,8 @@ export function contractToAbbreviation(
   const abbrev = {
     atoms: inside.map((a) => {
       const { abbrev: _abbrev, ...chem } = chemistry(a);
-      return { el: a.el, ...chem, x: a.x - att.x, y: a.y - att.y };
+      const open = arrangementMarked(a, doc.model.atoms, doc.model.bonds);
+      return { el: a.el, ...chem, x: a.x - att.x, y: a.y - att.y, ...(open ? { arrangementOpen: true as const } : {}) };
     }),
     bonds: inner.map((b) => ({
       a1: index.get(b.a)!,
@@ -1231,7 +1373,9 @@ export function updateBond(
       if (moved) atoms = atoms.map((a) => (moved.has(a.id) ? { ...a, ...moved.get(a.id)! } : a));
     }
   }
-  return { ...doc, model: { atoms, bonds: next } };
+  const model = { atoms, bonds: next };
+  // (a double bond out of a drawing with depth made single: the centre it makes has its group between its two places - projections/shownByPlace)
+  return { ...doc, model: merged.order === 1 && bond.order > 1 ? centresMadeShown(model, doc.model, bond.a, bond.b, false) : model };
 }
 
 /**
@@ -1255,7 +1399,10 @@ export function replaceDraggedAtomWith(
   // (its electron-pushing arrows with it: an end on the atom dragged now on
   // the one it was dropped on, and those on a bond that collapsed, or come
   // to point at where they leave, gone - as a delete leaves them)
-  return relationsOn({ ...doc, model: { atoms, bonds } }, doc, new Map([[movingId, targetId]]));
+  const merged = relationsOn({ ...doc, model: { atoms, bonds } }, doc, new Map([[movingId, targetId]]));
+  // (and the fill and the circle of each ring it was in: the ring's still, the atom dropped on in its place)
+  const nowOf = (id: number) => (id === movingId ? targetId : id);
+  return { ...merged, aromaticRings: ringsRenumbered(doc.aromaticRings, nowOf), ...(doc.ringFills ? { ringFills: ringsRenumbered(doc.ringFills, nowOf) } : {}) };
 }
 
 // --- whole-model operations ------------------------------------------------
@@ -1267,7 +1414,7 @@ export function replaceDraggedAtomWith(
  */
 export function replaceModel(
   doc: WorkspaceDocument,
-  given: Model & { relations?: readonly Relation[]; ringFills?: RingFills },
+  given: Model & NamedBeside,
   counted = 1,
 ): WorkspaceDocument {
   // (the arrows between atoms a MOL or SD file wrote as data on its atoms: arrows again - utils/relations `linksRead`)
@@ -1296,7 +1443,7 @@ export function replaceModel(
     wires: [],
     nextWorkflowId: 1,
     aromaticEnabled: false,
-    aromaticRings: {},
+    aromaticRings: { ...(next.aromaticRings ?? {}) },
     ringFills: { ...(next.ringFills ?? {}) },
     nextId: Math.max(1, maxId + 1, counted),
   };
@@ -1321,94 +1468,43 @@ function ownIdsFree(model: Model, next: Model): boolean {
  * (a structure held off the page laid out again, workflow/held: what was
  * worked out from it names its atoms by them), renumbered where any is.
  */
-export function appendModel(
-  doc: WorkspaceDocument,
-  given: Model & { relations?: readonly Relation[]; ringFills?: RingFills },
-  keep = false,
-): WorkspaceDocument {
-  if (given.atoms.length === 0 && given.bonds.length === 0) return doc;
+export function appendModel(doc: WorkspaceDocument, given: Model & NamedBeside, keep = false): WorkspaceDocument {
+  return modelAppended(doc, given, keep).doc;
+}
+
+/**
+ * `appendModel`, with the new number of each atom, bond and group by its
+ * old one - for whatever else comes with the structure and names them (a
+ * paste's words, molecules in 3D, cycles and records): never counted on
+ * from the document's next number, as an atom may be left out (a haptic
+ * bond's star that came without its ring: utils/renumbered).
+ */
+export function modelAppended(doc: WorkspaceDocument, given: Model & NamedBeside, keep = false): { doc: WorkspaceDocument; to: Numbers } {
+  // (an orbital free on the page comes with no atom: utils/orbitals)
+  if (given.atoms.length === 0 && given.bonds.length === 0 && !freeOrbitals(given.relations ?? []).length) return { doc, to: { atoms: new Map(), bonds: new Map(), groups: new Map() } };
   // (the arrows between atoms a MOL or SD file wrote as data on its atoms: arrows again - utils/relations `linksRead`)
   const next = linksRead(given);
   const own = keep && ownIdsFree(doc.model, next);
-  const idMap = new Map<number, number>();
-  let cursor = doc.nextId;
-  for (const a of next.atoms) idMap.set(a.id, own ? a.id : cursor++);
-  // its Sgroups made its own, apart from any of the same id already here
-  const groups = new Map<number, number>();
-  const groupId = (g: number) => {
-    if (!groups.has(g)) groups.set(g, own ? g : cursor++);
-    return groups.get(g)!;
-  };
-  // (a stack of drawings it brings numbered after the document's own; one record copied out of its stack, that record alone)
-  // (and a structure of several parts it brings given a number of its own, joining nothing here - utils/joinedParts)
-  // (the configuration each keeps, on the new ids: one whose atoms did not all come with it dropped - configuration/kept)
-  const centreOf = (a: Atom) => {
-    const k = a.config && keptCentreMoved(a.config, idMap);
-    const { config: _c, ...rest } = a;
-    return k ? { ...rest, config: k } : rest;
-  };
-  const atoms = joinedAdded(addedStacks(next.atoms, freshRecordsId(doc.model.atoms)), doc.model.atoms).map((a) => ({
-    ...centreOf(a),
-    id: idMap.get(a.id)!,
-    // (an arrangement's mark said by its neighbours' new numbers: kept while they lie as they did - utils/arrangement)
-    ...(a.unsure ? { unsure: { ...a.unsure, as: arrangementRenumbered(a.unsure.as, (id) => idMap.get(id)) } } : {}),
-    ...(a.sgroups
-      ? {
-          sgroups: a.sgroups.map((g) => ({
-            ...g,
-            id: groupId(g.id),
-            ...(g.parent != null ? { parent: groupId(g.parent) } : {}),
-          })),
-        }
-      : {}),
-  }));
-  const bondMap = new Map<number, number>();
-  // (a haptic bond pasted without its whole ring goes, with its star: it
-  // would bind the ring copied from, and a star alone is no atom - chem/eta)
-  const starless = new Set<number>();
-  for (const b of next.bonds) {
-    if (!b.endpoints?.length || b.endpoints.every((e) => idMap.has(e))) continue;
-    for (const e of [b.a, b.b]) if (next.atoms.some((a) => a.id === e && a.el === "*")) starless.add(idMap.get(e)!);
-  }
-  const bonds = next.bonds.flatMap((b) => {
-    const { endpoints, attach, config, ...rest } = b;
-    const whole = !!endpoints?.length && endpoints.every((e) => idMap.has(e));
-    const kept = config && keptBondMoved(config, idMap);
-    const a = idMap.get(b.a) ?? b.a;
-    const z = idMap.get(b.b) ?? b.b;
-    if (starless.has(a) || starless.has(z)) return [];
-    const id = own ? b.id : cursor++;
-    bondMap.set(b.id, id);
-    return [
-      {
-        ...rest,
-        id,
-        a,
-        b: z,
-        ...(b.narrow != null ? { narrow: idMap.get(b.narrow) ?? b.narrow } : {}),
-        ...(whole ? { endpoints: endpoints!.map((e) => idMap.get(e)!), ...(attach ? { attach } : {}) } : {}),
-        ...(kept ? { config: kept } : {}),
-      },
-    ];
-  }).map((b) => {
-    // (the bonds each is said to pass behind, on their new ids: one whose bond did not come with it dropped - chem/crossings)
-    return crossingsRemapped(b, (id) => bondMap.get(id));
-  });
-  // (its rings' fills with it, by its atoms' new ids)
-  const fills = Object.entries(next.ringFills ?? {}).flatMap(([key, color]) => {
-    const ids = key.split("-").map((id) => idMap.get(Number(id)));
-    return ids.every((id) => id != null) ? [[ringKeyOf(ids as number[]), color] as const] : [];
-  });
+  // (on ids past the document's, with everything in it that names one of its atoms or bonds; a stack of drawings it brings and a
+  //  structure of several parts numbered after the document's own, joining nothing here - utils/renumbered)
+  const first = { id: doc.nextId, joined: freshJoined(doc.model.atoms), stack: freshRecordsId(doc.model.atoms) };
+  const { model: added, to, next: after } = renumbered(next, first, own);
+  // (its rings' fills and circles with it, by its atoms' new ids)
+  const { ringFills: fills, aromaticRings: named } = besideOn(next, to);
+  // (not on a page whose every aromatic ring has a circle, `aromaticEnabled`: they have theirs there, and one ring named would take it off all the others)
+  const everyRing = doc.aromaticEnabled && !Object.values(doc.aromaticRings).some(Boolean);
+  const circles = everyRing ? undefined : named;
   return {
-    ...doc,
-    nextId: own ? Math.max(cursor, 1 + Math.max(0, ...idsOf(next))) : cursor,
-    model: {
-      atoms: [...doc.model.atoms, ...(starless.size ? atoms.filter((a) => !starless.has(a.id)) : atoms)],
-      bonds: [...doc.model.bonds, ...bonds],
+    doc: {
+      ...doc,
+      nextId: after.id,
+      model: { atoms: [...doc.model.atoms, ...added.atoms], bonds: [...doc.model.bonds, ...added.bonds] },
+      // (its electron-pushing arrows and arrows between atoms with it, on its atoms' and bonds' new ids)
+      ...relationsAdded(doc, next.relations, to),
+      ...(fills ? { ringFills: { ...(doc.ringFills ?? {}), ...fills } } : {}),
+      ...(circles ? { aromaticRings: { ...doc.aromaticRings, ...circles } } : {}),
     },
-    // (its electron-pushing arrows and arrows between atoms with it, on its atoms' and bonds' new ids)
-    ...relationsAdded(doc, next.relations, idMap, bondMap),
-    ...(fills.length ? { ringFills: { ...(doc.ringFills ?? {}), ...Object.fromEntries(fills) } } : {}),
+    to,
   };
 }
 
@@ -1478,10 +1574,11 @@ export function withImportedScheme(
   const counts = new Map<number, number>();
   for (const m of scheme?.molecules3d ?? []) if (m.stack) counts.set(m.stack.id, (counts.get(m.stack.id) ?? 0) + 1);
   const stacks = new Map<number, number>();
-  for (const { frame: _frame, list: _list, shown: _shown, stack, ...m } of scheme?.molecules3d ?? []) {
+  // (and a superposition it brings, numbered after the page's own likewise - a structure of one, brought alone, by itself: utils/superposition3d)
+  for (const { frame: _frame, list: _list, shown: _shown, stack, ...m } of superposedAnew(scheme?.molecules3d ?? [], next.molecules3d ?? [])) {
     if (stack && (counts.get(stack.id) ?? 0) > 1 && !stacks.has(stack.id)) stacks.set(stack.id, freshStackId(next.molecules3d ?? []));
     const id = stack ? stacks.get(stack.id) : undefined;
-    next = addMolecule3d(next, stack && id != null ? { ...m, stack: { ...stack, id } } : m);
+    next = withMolecules3d(next, [stack && id != null ? { ...m, stack: { ...stack, id } } : m]);
   }
   return next;
 }
@@ -1492,8 +1589,12 @@ export function addMolecule3d(doc: WorkspaceDocument, m: Omit<Molecule3D, "id">)
   return addMolecules3d(doc, [m]);
 }
 
-/** Molecules in 3D added at once, each given the next id in turn: the page's molecules copied once, however many. */
+/** Molecules in 3D added at once, each given the next id in turn: the page's molecules copied once, however many. What is made of a structure of a superposition - a copy of it with an angle set, what a step makes of it - is no structure of that superposition. */
 export function addMolecules3d(doc: WorkspaceDocument, ms: readonly Omit<Molecule3D, "id">[]): WorkspaceDocument {
+  return withMolecules3d(doc, ms.map(byItself));
+}
+
+function withMolecules3d(doc: WorkspaceDocument, ms: readonly Omit<Molecule3D, "id">[]): WorkspaceDocument {
   if (!ms.length) return doc;
   const first = doc.nextMolecule3dId ?? 1;
   return { ...doc, molecules3d: [...(doc.molecules3d ?? []), ...ms.map((m, i) => ({ ...m, id: first + i }))], nextMolecule3dId: first + ms.length };
@@ -1572,7 +1673,8 @@ export function moveMolecules3d(
   doc: WorkspaceDocument,
   moves: { id: number; at: { x: number; y: number; z?: number } }[],
 ): WorkspaceDocument {
-  const to = new Map(moves.map((m) => [m.id, m.at]));
+  // (one of a superposition moved, all of it with it: utils/superposition3d)
+  const to = new Map(movedAsOne(doc.molecules3d ?? [], new Map(moves.map((m) => [m.id, m.at]))));
   // (one of a stack moved, the rest of it with it: they stand in one place - utils/stacks)
   const all = doc.molecules3d ?? [];
   const by = new Map<number, { dx: number; dy: number }>();
@@ -1612,17 +1714,42 @@ export function removeMolecules3d(doc: WorkspaceDocument, ids: Iterable<number>)
   const gone = new Set(ids);
   const kept = (doc.molecules3d ?? []).filter((m) => !gone.has(m.id));
   if (kept.length === (doc.molecules3d ?? []).length) return doc;
-  // (a stack left with one molecule is that molecule alone)
+  return { ...doc, molecules3d: stacksLeft(kept) };
+}
+
+/** Molecules, a stack left with one of them being that molecule alone. */
+function stacksLeft(kept: readonly Molecule3D[]): Molecule3D[] {
   const left = new Map<number, number>();
   for (const m of kept) if (m.stack) left.set(m.stack.id, (left.get(m.stack.id) ?? 0) + 1);
-  return {
-    ...doc,
-    molecules3d: kept.map((m) => {
-      if (!m.stack || (left.get(m.stack.id) ?? 0) > 1) return m;
-      const { stack: _alone, ...rest } = m;
-      return rest;
-    }),
-  };
+  return kept.map((m) => {
+    if (!m.stack || (left.get(m.stack.id) ?? 0) > 1) return m;
+    const { stack: _alone, ...rest } = m;
+    return rest;
+  });
+}
+
+/** `doc` with its molecules in 3D made others; itself where they are as they were. */
+const withThese3d = (doc: WorkspaceDocument, molecules: readonly Molecule3D[]): WorkspaceDocument =>
+  molecules === doc.molecules3d ? doc : { ...doc, molecules3d: molecules as Molecule3D[] };
+
+/** The structures laid on each other as an edit leaves them (utils/superposition3d `superpositionsSettled`). */
+const superpositionsHeld = (doc: WorkspaceDocument, before: WorkspaceDocument): WorkspaceDocument =>
+  doc.molecules3d ? withThese3d(doc, superpositionsSettled(doc.molecules3d, before.molecules3d ?? [])) : doc;
+
+/** Molecules laid on `stays`, each as `laid` says, by id: one superposition (utils/superposition3d `superposedOn`); `frames`, the frame each shows, and `turn`, how the one that stays is turned. */
+export function superposeMolecules3d(doc: WorkspaceDocument, stays: number, laid: ReadonlyMap<number, Superposition>, frames: Readonly<Record<number, number>> = {}, turn?: Turn3D): WorkspaceDocument {
+  const now = superposedOn(doc.molecules3d ?? [], stays, laid, frames, turn);
+  return now === doc.molecules3d ? doc : withThese3d(doc, stacksLeft(now));
+}
+
+/** A superposition undone, each of its structures standing by itself where `places` says, by id. */
+export function separateSuperposed(doc: WorkspaceDocument, id: number, places: ReadonlyMap<number, { x: number; y: number }>): WorkspaceDocument {
+  return withThese3d(doc, separated(doc.molecules3d ?? [], id, places));
+}
+
+/** A superposition's structures told apart by strength (`pale`), or by colour. */
+export function tellSuperposedApart(doc: WorkspaceDocument, id: number, pale: boolean): WorkspaceDocument {
+  return withThese3d(doc, toldApartBy(doc.molecules3d ?? [], id, pale));
 }
 
 /** A stack's molecules laid out as a grid: each where `places` says, by id, all of them shown (utils/stacks). */
@@ -1886,18 +2013,21 @@ export function numbersOnceMapped(_shown: AtomNumbersShown | undefined): AtomNum
  *   atom-map numbers where a map first numbers them (`numbersOnceMapped`),
  *   as they were where it numbered them already, and hidden with them where
  *   they are taken off.
+ *
+ * `among`, the maps whose drawn atoms are the only ones an edit can have
+ * changed the numbers of (`mapsTogether`): the others are left as they show.
  */
-function mapsWritten(doc: WorkspaceDocument, before: readonly PageMap[]): Pick<WorkspaceDocument, "model" | "molecules3d"> {
+function mapsWritten(doc: WorkspaceDocument, before: readonly PageMap[], among?: ReadonlySet<ArrowAtomMap>): Pick<WorkspaceDocument, "model" | "molecules3d"> {
   const schemes = pageSchemes(doc);
-  const maps = schemes.maps.map((m, k) => {
+  const maps = schemes.maps.flatMap((m, k) => {
+    if (among && !among.has(m.map)) return [];
     const n = schemes.of[k];
-    return n ? { ...m, numbers: n } : m;
+    return [n ? { ...m, numbers: n } : m];
   });
   const inside = new Set<number>([...before, ...maps].flatMap((m) => [...mapAtoms(m.map)]));
   const numbers = new Map<number, number>();
   const centres = new Map<number, number>();
-  for (const [k, { map }] of maps.entries()) {
-    const n = schemes.of[k];
+  for (const { map, numbers: n } of maps as (PageMap & { numbers?: MapNumbers })[]) {
     if (!map.shown || !n) continue;
     const marks = mapMarks(map, doc.model, n);
     for (const [id, v] of marks.numbers) numbers.set(id, v);
@@ -1923,7 +2053,7 @@ function mapsWritten(doc: WorkspaceDocument, before: readonly PageMap[]): Pick<W
   if (!molecules) return { model };
   // (a map that does not stand numbers nothing: given no scheme's numbers, numbers3d leaves its molecules bare)
   const now = numbers3d(maps, molecules, doc.model);
-  const touched = new Set([...numbers3d(before, molecules, doc.model).touched, ...now.touched]);
+  const touched = new Set([...molecules3dOf(before, molecules, doc.model), ...now.touched]);
   if (!touched.size) return { model, molecules3d: molecules };
   const molecules3d = molecules.map((m) => {
     if (!touched.has(m.id)) return m;
@@ -1950,6 +2080,18 @@ function mapsWritten(doc: WorkspaceDocument, before: readonly PageMap[]): Pick<W
     return same ? m : next;
   });
   return { model, molecules3d: molecules3d.some((m, i) => m !== molecules[i]) ? molecules3d : molecules };
+}
+
+/** Of a page's maps, those of `of` and every other that holds a drawn atom with one of them, one with another: no number of theirs is on another map's atoms. */
+function mapsTogether(maps: readonly PageMap[], of: (map: PageMap, k: number) => boolean): Set<ArrowAtomMap> {
+  const holders = new Map<number, number[]>();
+  maps.forEach(({ map }, k) => {
+    for (const id of mapAtoms(map)) holders.set(id, [...(holders.get(id) ?? []), k]);
+  });
+  const out = new Set(maps.flatMap((m, k) => (of(m, k) ? [k] : [])));
+  // (a set gone through while it grows goes on to what is added)
+  for (const k of out) for (const id of mapAtoms(maps[k].map)) for (const l of holders.get(id)!) out.add(l);
+  return new Set([...out].map((k) => maps[k].map));
 }
 
 /**
@@ -2056,15 +2198,11 @@ export function addStructureMaps(doc: WorkspaceDocument, made: readonly Structur
 function molecules3dTurned(maps: readonly PageMap[], next: WorkspaceDocument, before: WorkspaceDocument): boolean {
   const was = new Map((before.molecules3d ?? []).map((m) => [m.id, m]));
   const placed = (p: Molecule3D["atoms"], q: Molecule3D["atoms"]) => p === q || (p.length === q.length && p.every((a, i) => a.el === q[i].el && a.x === q[i].x && a.y === q[i].y && a.z === q[i].z));
-  return maps.some(({ map }) =>
-    [map.reactant, map.product].some((side) =>
-      [...sideMolecules(side, next.molecules3d ?? [], next.model).keys()].some((id) => {
-        const m = next.molecules3d!.find((x) => x.id === id)!;
-        const old = was.get(id);
-        return !old || old.frames !== m.frames || !placed(old.atoms, m.atoms);
-      }),
-    ),
-  );
+  const others = (next.molecules3d ?? []).filter((m) => {
+    const old = was.get(m.id);
+    return old !== m && (!old || old.frames !== m.frames || !placed(old.atoms, m.atoms));
+  });
+  return others.length > 0 && maps.some(({ map }) => [map.reactant, map.product].some((side) => sideMolecules(side, others, next.model).size > 0));
 }
 
 /** A structure of several parts kept to two pieces or more after an edit: a number left on one piece - the others deleted - taken off (utils/joinedParts). */
@@ -2101,16 +2239,25 @@ function mapsSettled(next: WorkspaceDocument, before: WorkspaceDocument): Worksp
   //  chem/structureMaps - a page map's and an arrow's alike)
   const remade = next.molecules3d !== before.molecules3d && molecules3dTurned(maps, next, before);
   const turned = (m: PageMap) => mapStanding({ atomMap: m.map, kind: m.kind, heads: m.heads }, next.model) !== mapStanding({ atomMap: m.map, kind: m.kind, heads: m.heads }, before.model);
-  // (a scheme whose order the page's reading order decides, its maps moved into another: numbered again, chem/schemeNumbers)
-  const reordered = () => maps.length > 1 && (next.model !== before.model || next.arrows !== before.arrows) && schemesRead(next) !== schemesRead(before);
-  if (!remade && !(next.model !== before.model && maps.some(turned)) && !reordered()) return next;
-  return { ...next, ...mapsWritten(next, maps) };
+  if (remade || (next.model !== before.model && maps.some(turned))) return { ...next, ...mapsWritten(next, maps) };
+  if (maps.length < 2 || (next.model === before.model && next.arrows === before.arrows)) return next;
+  // (a scheme whose order the page's reading order decides, its maps moved into another: numbered again, chem/schemeNumbers - it alone,
+  //  its numbers its own. A map deleted took its numbers with it, `withoutArrowsOf`)
+  const was = schemesRead(before, new Set(maps.map((m) => keyRead(m.key))));
+  const now = schemesRead(next);
+  const moved = new Set([...[...now].filter(([walk]) => !was.has(walk)), ...[...was].filter(([walk]) => !now.has(walk))].flatMap(([, keys]) => keys));
+  if (!moved.size) return next;
+  const together = mapsTogether(maps, (_m, k) => moved.has(keyRead(maps[k].key)));
+  return { ...next, ...mapsWritten(next, maps.filter((m) => together.has(m.map)), together) };
 }
 
-/** The page's schemes as their maps are walked (chem/schemeNumbers), in words: which maps, in which order. */
-function schemesRead(doc: WorkspaceDocument): string {
+const keyRead = (key: MapKey) => ("arrow" in key ? `arrow ${key.arrow}` : `map ${key.structureMap}`);
+
+/** The page's schemes as their maps are walked (chem/schemeNumbers), each in words - which maps, in which order; of those `among`, where given - with its maps. */
+function schemesRead(doc: WorkspaceDocument, among?: ReadonlySet<string>): Map<string, string[]> {
   const standing = pageMaps(doc).filter((m) => mapShows(mapStanding({ atomMap: m.map, kind: m.kind, heads: m.heads }, doc.model)));
-  return JSON.stringify(schemeWalks(standing).map((walk) => walk.map((k) => standing[k].key)));
+  const walks = schemeWalks(standing).map((walk) => walk.map((k) => keyRead(standing[k].key)).filter((key) => !among || among.has(key)));
+  return new Map(walks.map((keys) => [keys.join(", "), keys]));
 }
 
 /**
@@ -2333,12 +2480,13 @@ export function removeArrow(
   id: number,
 ): WorkspaceDocument {
   const arrows = doc.arrows.filter((a) => a.id !== id);
-  return arrows.length === doc.arrows.length ? doc : withoutArrowsOf({ ...doc, arrows }, new Set([id]));
+  return arrows.length === doc.arrows.length ? doc : withoutArrowsOf({ ...doc, arrows }, doc, new Set([id]));
 }
 
 // --- electron-pushing arrows: utils/relations -----------------------------
 
 export { addLink, addPush, laidAgainWhereMoved, removePush, turnPushesOver, updateLink, updatePush } from "./utils/relations";
+export { addOrbitals, placeOrbital, putOrbital, turnOrbitalsOver, updateOrbitals } from "./utils/orbitals";
 
 export function addPlus(doc: WorkspaceDocument, x: number, y: number): WorkspaceDocument {
   const pluses = doc.pluses ?? [];
@@ -2384,6 +2532,8 @@ export type MarkPlaces = {
   cycles?: { id: number; x: number; y: number; r?: number; ccw?: true; branches?: CycleBranch[]; ends?: Record<string, number> }[];
   /** Shapes moved or carried round with the rest: where each now lies. */
   shapes?: { id: number; x0: number; y0: number; x1: number; y1: number }[];
+  /** Orbitals free on the page moved, carried round or turned over with the rest: where each one's middle now is, and, where they are said, the way it points and its phases (utils/orbitals `placeFreeOrbitals`). */
+  orbitals?: { id: number; x: number; y: number; way?: number; swapped?: boolean }[];
   /**
    * Conversations moved with the rest, by their cards: where each one's frame now lies - its card with it, what lies inside left
    * where it is, as its tab drags it (conversation/selected).
@@ -2444,6 +2594,7 @@ export function placeMarks(doc: WorkspaceDocument, places?: MarkPlaces): Workspa
     };
     return placeMarks(placed, { ...places, shapes: [] });
   }
+  if (places?.orbitals?.length) return placeMarks(placeFreeOrbitals(doc, places.orbitals), { ...places, orbitals: [] });
   if (places?.slides?.length) {
     const at = new Map(places.slides.map((p) => [p.id, p]));
     const placed = { ...doc, slides: (doc.slides ?? []).map((s) => (at.has(s.id) ? { ...s, x: at.get(s.id)!.x, y: at.get(s.id)!.y } : s)) };
@@ -2599,7 +2750,7 @@ export function deleteDrawn(
   ) {
     return rest;
   }
-  return withoutArrowsOf({ ...rest, arrows: keptArrows, pluses: keptPluses, captions: keptCaptions }, arrows);
+  return withoutArrowsOf({ ...rest, arrows: keptArrows, pluses: keptPluses, captions: keptCaptions }, doc, arrows);
 }
 
 // --- words ---------------------------------------------------------------------
@@ -3138,8 +3289,16 @@ function withCaptionsBy(doc: WorkspaceDocument, by: Map<number, { x: number; y: 
   };
 }
 
-/** `doc` with the words over the arrows `gone` left where they are, over nothing. */
-function withoutArrowsOf(doc: WorkspaceDocument, gone: ReadonlySet<number>): WorkspaceDocument {
+/**
+ * `next`, which holds the arrows `gone` no more, with what they left behind made good: the numbers and reacting centres their atom maps
+ * showed (in `before`) taken off the drawing and its molecules in 3D, the maps that stay numbered in their schemes as they now are
+ * (`mapsWritten`), and the words over them left where they are, over nothing.
+ */
+function withoutArrowsOf(next: WorkspaceDocument, before: WorkspaceDocument, gone: ReadonlySet<number>): WorkspaceDocument {
+  const held = pageMaps(before);
+  const goes = (m: PageMapAt) => "arrow" in m.key && gone.has(m.key.arrow);
+  const mapped = held.filter(goes);
+  const doc = mapped.length ? { ...next, ...mapsWritten(next, mapped, mapsTogether(held, (_m, k) => goes(held[k]))) } : next;
   if (!doc.captions?.some((c) => c.arrow != null && gone.has(c.arrow))) return doc;
   return {
     ...doc,
@@ -3229,6 +3388,15 @@ export function setRingEnabled(
   return { ...doc, aromaticRings: { ...doc.aromaticRings, [key]: enabled } };
 }
 
+/**
+ * Ring `key`'s circle drawn, or taken off where it has one, every other ring as it is: on a page that gave every aromatic ring a circle
+ * (`aromaticEnabled`), each of the others has its own from here on.
+ */
+export function ringToggled(doc: WorkspaceDocument, key: string): WorkspaceDocument {
+  const on = circlesOf(doc);
+  return { ...doc, aromaticEnabled: false, aromaticRings: { ...doc.aromaticRings, ...on, [key]: !on[key] } };
+}
+
 // --- texts -------------------------------------------------------------------
 
 /** A text as it is held: its lines ended "\n", however its file ended them - Windows writes "\r\n". */
@@ -3315,8 +3483,8 @@ export function setTextOf(doc: WorkspaceDocument, id: number, of: TextOf): Works
 
 /**
  * Texts' sheets pasted: each a text of its own, even where the workspace
- * holds the same, its sheet where it says, not read in the column - its
- * id, as it is added, among `ids`.
+ * holds the same, its sheet where it says and as large as it says (`point`),
+ * not read in the column - its id, as it is added, among `ids`.
  */
 export function addSheets(doc: WorkspaceDocument, sheets: readonly Omit<WorkspaceText, "id">[]): { doc: WorkspaceDocument; ids: number[] } {
   const held = (doc.texts ?? []).slice();
@@ -3324,7 +3492,7 @@ export function addSheets(doc: WorkspaceDocument, sheets: readonly Omit<Workspac
   const ids: number[] = [];
   for (const t of sheets) {
     if (!t.at) continue;
-    held.push({ id: next, name: t.name || newTextName(held), text: heldText(t.text), ...(t.markdown ? { markdown: true as const } : {}), at: t.at, reading: false, ...(t.icon ? { icon: true as const } : {}) });
+    held.push({ id: next, name: t.name || newTextName(held), text: heldText(t.text), ...(t.markdown ? { markdown: true as const } : {}), at: t.at, ...(t.point != null ? { point: t.point } : {}), reading: false, ...(t.icon ? { icon: true as const } : {}) });
     ids.push(next++);
   }
   return ids.length ? { doc: { ...doc, texts: held, nextTextId: next }, ids } : { doc, ids };

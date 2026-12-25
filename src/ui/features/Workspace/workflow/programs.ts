@@ -988,35 +988,80 @@ export type DrawnAnswer =
   | { as: "drawn"; properties?: Record<string, DrawnValue> }
   | { made: string[]; smiles?: string[]; configurations?: (IsomerConfiguration | undefined)[]; properties?: Record<string, DrawnValue> }
   | { aside: string; kind: string };
-/** A value a step worked out of a structure drawn, as its plugin says it: a number, a text or true/false, its unit from Meno's units table or "none", and how it was worked out. */
+/** A value a step worked out of a structure drawn, or of an entry in 3D, as its plugin says it: a number, a text or true/false, its unit from Meno's units table or "none", and how it was worked out. */
 export type DrawnValue = { value: number | string | boolean; unit: Unit | "none"; method?: string };
+
+/** A value a step's plugin worked out, as a property of the entry or the record it is of: `computed` by that plugin, its version, the program it runs and how it was worked out. */
+export function workedOut(p: DrawnValue, by: { id: string; version: string; uses?: readonly { name: string; version: string }[] }): Property {
+  const program = by.uses?.[0] ? `${by.uses[0].name} ${by.uses[0].version}` : undefined;
+  return { value: p.value, unit: p.unit, status: "computed", by: { plugin: by.id, version: by.version, ...(program ? { program } : {}), ...(p.method ? { method: p.method } : {}) } };
+}
 
 /** The most structures a step on structures drawn makes of one. */
 export const MADE_OF_ONE = 64;
 
+/**
+ * The values a step's plugin says it worked out of one entry or structure,
+ * each its value, a unit Meno knows and how it was worked out; none, where
+ * it gave none; null where any of them is not one Meno can take - nothing
+ * taken in part.
+ */
+function valuesIn(given: unknown): Record<string, DrawnValue> | undefined | null {
+  if (given == null) return undefined;
+  if (typeof given !== "object" || Array.isArray(given)) return null;
+  const properties: Record<string, DrawnValue> = {};
+  for (const [name, p] of Object.entries(given as Record<string, { value?: unknown; unit?: unknown; method?: unknown }>)) {
+    const v = p?.value;
+    const value = typeof v === "number" ? (Number.isFinite(v) ? v : null) : typeof v === "string" || typeof v === "boolean" ? v : null;
+    const unit = p?.unit === "none" || (typeof p?.unit === "string" && isUnit(p.unit)) ? (p.unit as Unit | "none") : null;
+    if (value == null || unit == null || !name.trim()) return null;
+    properties[name] = { value, unit, ...(typeof p.method === "string" && p.method.trim() ? { method: p.method.trim().slice(0, 200) } : {}) };
+  }
+  return properties;
+}
+
+/**
+ * What a plugin's step that works values out of each entry in 3D said of
+ * each of `count`, in their order (`KindInfo.givesValues`, docs/PLUGINS.md,
+ * *Values worked out of each entry*): the values it worked out of it, or
+ * that it set it aside, why in a few plain words and a short kind to count
+ * it by. Why not, where it said nothing Meno can take - nothing taken in
+ * part.
+ */
+export function readValues(raw: unknown, count: number): ValuesAnswer[] | string {
+  const list = (raw as { entries?: unknown } | null)?.entries;
+  if (!Array.isArray(list) || list.length !== count) return NOTHING_TAKEN;
+  const out: ValuesAnswer[] = [];
+  for (const a of list as { properties?: unknown; aside?: unknown; kind?: unknown }[]) {
+    if (typeof a?.aside === "string" && a.aside.trim()) {
+      out.push({ aside: a.aside.trim().slice(0, ASIDE_MOST), kind: typeof a.kind === "string" && a.kind.trim() ? a.kind.trim().slice(0, KIND_MOST) : "other" });
+      continue;
+    }
+    const properties = valuesIn(a?.properties);
+    if (!properties || !Object.keys(properties).length) return NOTHING_TAKEN;
+    out.push({ properties });
+  }
+  return out;
+}
+
+/** What a plugin's step that works values out of each entry said of one: the values, or that it was set aside, why and a kind to count it by. */
+export type ValuesAnswer = { properties: Record<string, DrawnValue> } | { aside: string; kind: string };
+
+/** What a step says where its plugin answered something Meno cannot take, nothing taken in part. */
+const NOTHING_TAKEN = "It said nothing Meno can take";
+/** The most characters of why a plugin's step set an entry or a structure aside, and of the kind it counts those by. */
+const ASIDE_MOST = 200;
+const KIND_MOST = 40;
+
 /** What a plugin's step on structures drawn said of each of `count`, in their order; why not, where it said nothing Meno can take - nothing taken in part. */
 export function readDrawnAnswers(raw: unknown, count: number): DrawnAnswer[] | string {
   const list = (raw as { structures?: unknown } | null)?.structures;
-  if (!Array.isArray(list) || list.length !== count) return "It said nothing Meno can take";
+  if (!Array.isArray(list) || list.length !== count) return NOTHING_TAKEN;
   const out: DrawnAnswer[] = [];
-  // (the values a structure was given, each its value, a unit Meno knows and how; none, where none was given; null where any is not one)
-  const valuesIn = (given: unknown): Record<string, DrawnValue> | undefined | null => {
-    if (given == null) return undefined;
-    if (typeof given !== "object" || Array.isArray(given)) return null;
-    const properties: Record<string, DrawnValue> = {};
-    for (const [name, p] of Object.entries(given as Record<string, { value?: unknown; unit?: unknown; method?: unknown }>)) {
-      const v = p?.value;
-      const value = typeof v === "number" ? (Number.isFinite(v) ? v : null) : typeof v === "string" || typeof v === "boolean" ? v : null;
-      const unit = p?.unit === "none" || (typeof p?.unit === "string" && isUnit(p.unit)) ? (p.unit as Unit | "none") : null;
-      if (value == null || unit == null || !name.trim()) return null;
-      properties[name] = { value, unit, ...(typeof p.method === "string" && p.method.trim() ? { method: p.method.trim().slice(0, 200) } : {}) };
-    }
-    return properties;
-  };
   for (const a of list as { as?: unknown; made?: unknown; aside?: unknown; kind?: unknown; properties?: unknown }[]) {
     if (a?.as === "drawn") {
       const properties = valuesIn(a.properties);
-      if (properties === null) return "It said nothing Meno can take";
+      if (properties === null) return NOTHING_TAKEN;
       out.push(properties ? { as: "drawn", properties } : { as: "drawn" });
     }
     else if (Array.isArray(a?.made) && a.made.length && a.made.length <= MADE_OF_ONE && a.made.every((b) => typeof b === "string" && b.length)) {
@@ -1024,13 +1069,26 @@ export function readDrawnAnswers(raw: unknown, count: number): DrawnAnswer[] | s
       const smiles = (a as { smiles?: unknown }).smiles;
       const named = Array.isArray(smiles) && smiles.length === a.made.length && smiles.every((x) => typeof x === "string" && x.length && x.length <= 2000);
       const properties = valuesIn(a.properties);
-      if (properties === null) return "It said nothing Meno can take";
+      if (properties === null) return NOTHING_TAKEN;
       out.push({ made: a.made as string[], ...(named ? { smiles: smiles as string[] } : {}), ...(properties ? { properties } : {}) });
     }
-    else if (typeof a?.aside === "string" && a.aside.trim()) out.push({ aside: a.aside.trim().slice(0, 200), kind: typeof a.kind === "string" && a.kind.trim() ? a.kind.trim().slice(0, 40) : "other" });
-    else return "It said nothing Meno can take";
+    else if (typeof a?.aside === "string" && a.aside.trim()) out.push({ aside: a.aside.trim().slice(0, ASIDE_MOST), kind: typeof a.kind === "string" && a.kind.trim() ? a.kind.trim().slice(0, KIND_MOST) : "other" });
+    else return NOTHING_TAKEN;
   }
   return out;
+}
+
+/**
+ * What a step that works values out of each entry says it did: how many it
+ * was given values for of how many came in, and how many were set aside, by
+ * kind, the most first - those its plugin set aside and those Meno did not
+ * send it: *6 of 7 with values - 1 set aside (1: its bond orders are not
+ * known)*.
+ */
+export function valuesSaid(kinds: Iterable<readonly [why: string, count: number]>, kept: number, all: number): string {
+  const counted = [...kinds].sort((a, b) => b[1] - a[1]);
+  const aside = counted.reduce((n, [, k]) => n + k, 0);
+  return `${kept} of ${all} with values${aside ? ` \u00b7 ${aside} set aside ${whyCounted(counted)}` : ""}`;
 }
 
 /**

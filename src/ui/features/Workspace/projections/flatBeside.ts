@@ -13,8 +13,8 @@ import { atTrueSize } from "../../../../lib/chem/magnified2d";
 import { styleOf } from "../../../../lib/chem/style";
 import { parity } from "../../../../lib/chem/perception/stereo/geometry";
 import { linkAngleHeld, LINK_ANGLE } from "../../../../lib/layout/chairTurns";
-import type { Relayout, WrittenAsLabel } from "../document";
-import { CleanUpSuperseded, drawnAfresh, DRAWN_FLAT, hydrogensReferredTo, partOf, type CleanUpPage } from "../chem/cleanUp";
+import type { LabelDrawnOut, Relayout, WrittenAsLabel } from "../document";
+import { drawnAfresh, DRAWN_FLAT, freeIdsOf, partOf, tiesOf, whileUnchanged, type CleanUpPage } from "../chem/cleanUp";
 import { gapsOfAll, gapsWithin } from "../chem/crossings";
 import { identityOfDrawn } from "../chem/identityOf";
 import { stereoOf } from "../chem/engineLayout";
@@ -326,35 +326,48 @@ function withEdits(m: Model, edits: { atoms: Relayout["atoms"]; bonds: Relayout[
  * *Draw flat* on the rings `rings` of the page `store` (those drawn with depth): each structure that keeps no other projection laid out flat
  * whole through the one door, as Clean-up's *Draw flat* lays it out; in each that keeps one, the rings laid flat beside it (`flatBeside`) -
  * all of it one step (store `relayout`), at true size as every layout is. What is said where it cannot be done, nothing moved; null where it
- * was. Throws `CleanUpSuperseded` where the drawing changed while it was worked out (nothing moved, nothing said).
+ * was. Throws `CleanUpSuperseded` where the drawing changed while it was worked out, `CleanUpStopped` where `stop` ended (nothing moved,
+ * nothing said): what is asked of the engine is let go of then.
  */
-export async function drawnFlatOn(store: CleanUpPage, rings: readonly (readonly number[])[]): Promise<string | null> {
+export async function drawnFlatOn(store: CleanUpPage, rings: readonly (readonly number[])[], stop?: AbortSignal): Promise<string | null> {
   const held = store.getState().model;
   const model = atTrueSize(held);
   const { whole, beside } = flatSplit(model, rings);
   const style = styleOf(store.getState().docStyle);
   const expanded = store.getState().justExpanded();
   // (each H something on the page refers to drawn again, the same atom, as Clean-up draws it: chem/cleanUp `hydrogensReferredTo`)
-  const referred = hydrogensReferredTo(store.getState().relations, model);
+  // (and no group written that an arrow or an atom map on the page has atoms of)
+  const { referred, tied } = tiesOf(store.getState());
   const changes: Relayout[] = [];
   const labels: WrittenAsLabel[] = [];
-  for (const ids of whole) {
-    const c = await drawnAfresh(partOf(model, ids), { kind: "drawn", expanded, referred }, DRAWN_FLAT, style);
-    changes.push(c.change);
-    labels.push(...c.labels);
+  const drawnOut: LabelDrawnOut[] = [];
+  const ids = freeIdsOf(store.getState());
+  const { signal, over, end } = whileUnchanged(store, held, stop);
+  try {
+    for (const atoms of whole) {
+      const c = await drawnAfresh(partOf(model, atoms), { kind: "drawn", expanded, ids, referred, tied, signal }, DRAWN_FLAT, style);
+      changes.push(c.change);
+      labels.push(...c.labels);
+      drawnOut.push(...c.drawnOut);
+    }
+    for (const s of beside) {
+      const part = partOf(model, s.ids);
+      // (every group drawn out to be laid out: no label is written on what is laid flat beside what stays as drawn, and one written there
+      //  already stays as it is, moved with its atom - so nothing drawn out of a label goes on the page)
+      const c = await drawnAfresh(part, { kind: "drawn", expanded, ids, referred, tied, signal }, { ...DRAWN_FLAT, labels: "drawnOut" }, style);
+      if (c.labels.length) return FLAT_NOT_BESIDE;
+      const made = flatBeside(part, s.rings, c.change);
+      if ("refused" in made) return made.refused;
+      changes.push(made);
+    }
+  } catch (e) {
+    throw signal.aborted ? over() : e;
+  } finally {
+    end();
   }
-  for (const s of beside) {
-    const part = partOf(model, s.ids);
-    // (every group drawn out: no label is written on what is laid flat beside what stays as drawn)
-    const c = await drawnAfresh(part, { kind: "drawn", expanded, referred }, { ...DRAWN_FLAT, labels: "drawnOut" }, style);
-    if (c.labels.length) return FLAT_NOT_BESIDE;
-    const made = flatBeside(part, s.rings, c.change);
-    if ("refused" in made) return made.refused;
-    changes.push(made);
-  }
-  if (store.getState().model !== held) throw new CleanUpSuperseded();
-  store.getState().relayout(
-    {
+  if (signal.aborted || store.getState().model !== held) throw over();
+  store.getState().relayout({
+    change: {
       atoms: changes.flatMap((c) => c.atoms),
       bonds: changes.flatMap((c) => c.bonds),
       added: changes.flatMap((c) => c.added ?? []),
@@ -363,6 +376,7 @@ export async function drawnFlatOn(store: CleanUpPage, rings: readonly (readonly 
       ...gapsOfAll(changes),
     },
     labels,
-  );
+    drawnOut,
+  });
   return null;
 }

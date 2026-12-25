@@ -1,7 +1,9 @@
 import { onSearchEnded } from "./utils/searchEnded";
 import RoleOffer from "./RoleOffer";
 import { conformersOffered, joinKnownNot, joinOffered } from "./utils/asConformers";
+import { superposeOffered, superpositionOffered } from "./utils/superposeOffered";
 import IconTips from "./components/IconTips";
+import { cardBeside, EXPORT_CARD_W, type CardBeside } from "./components/cardBeside";
 import { noPluginSaid, useRoleOffer } from "../../../lib/roles/worker";
 import { canvasAlerts } from "./utils/alerts";
 import { bondKindMenu } from "./utils/bondKinds";
@@ -44,6 +46,7 @@ import {
   Wedges2D,
   PushArrows2D,
   PushDraw2D,
+  Lobes2D,
   Fills2D,
   Labels2D,
   LabelTyping2D,
@@ -60,22 +63,26 @@ import { rightPressDown, rightPressMoved, rightPressUp, type RightPress } from "
 import WarmShaders2D from "./components/WarmShaders2D";
 import { labelReachOf } from "./utils/labelHits";
 import { AnimatePresence, motion } from "motion/react";
-import { CANVAS_RESIZE, DURATION, EASE_SLIDE, FADE, LEAVE, RISE } from "../../theme/motion";
+import { DURATION, EASE_SLIDE, FADE, LEAVE, RISE } from "../../theme/motion";
 import { pageEvents } from "./utils/pageEvents";
 import DocumentStylePanel from "./DocumentStylePanel";
 import ArrowStylePanel from "./ArrowStylePanel";
 import SaveAbbreviationPanel from "./SaveAbbreviationPanel";
+import { useSaveKey } from "./saveKey";
 import SaveTemplatePanel from "./SaveTemplatePanel";
 import { templateSelected, type TemplateOf } from "./utils/templates";
 import { abbreviationFromSelection } from "./chem/abbreviationFromSelection";
 import { chainFrom } from "./components/chainFrom";
-import { openCentresAmong, smilesSaid, structureFromMolblock, structureFromSmiles, withoutStereoOpen, type SmilesDrawn, type StereoOpen } from "./chem/fromSmiles";
+import { molblockArriving, OPEN_NOT_TOLD, openCentresAmong, smilesArriving, smilesSaid, withoutStereoOpen, type Arrived } from "./chem/fromSmiles";
+import { opensSaid } from "./utils/opensSaid";
 import ExportCard from "./ExportCard";
 import { pdbLeavesOut } from "../../../lib/chem/pdb";
 import { xyzLeavesOut } from "../../../lib/chem/xyzWriter";
 import OrdersCard from "./OrdersCard";
 import ProtonationCard from "./ProtonationCard";
 import { addHydrogensAsChosen, addHydrogensFromDictionary, keptAsDictionary, protonationOf, useProtonationMark, type Protonation } from "./chem/protonate";
+import { addChainHydrogens, canAddToChains, canBeWholeWithoutH, chainsAsked, type ChainsAsked } from "./chem/chainProtonation";
+import ChainHydrogensCard from "./ChainHydrogensCard";
 import { canAddHydrogens, canAskDictionary, canGiveOrders, estimateOrders, hydrogensWaitForOrders, ordersFromDictionary, ordersFromSmiles, useBondOrders } from "./chem/bondOrders";
 import { isSkeleton } from "./utils/completeness";
 import { labelTextOf } from "./utils/labelTyping";
@@ -150,6 +157,8 @@ function expandable(a: { el: string; abbrev?: unknown } | undefined): boolean {
   return !!a && (!!a.abbrev || (!isElementSymbol(a.el) && !!abbreviationOf(a.el)));
 }
 import { useClipboardActions, useCopyingShown } from "./clipboardActions";
+import { layingLines, useLayingOut } from "./layingOut";
+import { ArrivingPill, LayingSaid } from "./components/LayingPill";
 import {
   chargeStep,
   clipboardIntent,
@@ -161,17 +170,18 @@ import {
   isSelectAllKey,
   IS_MAC,
   presentIntent,
-  saveIntent,
   shortcutLabel,
 } from "../../../lib/doc/shortcuts";
 import { chemWorker, useChem } from "../../../lib/roles/worker";
-import { useCheckingFiles, useDownloads } from "../../../lib/pyEnv";
+import { useCheckingFiles, useDownloads, useFetched } from "../../../lib/pyEnv";
 import { chemistryStep } from "./quickAddSmiles";
 import { useAppSettings, WINDOW_3D } from "../../../lib/settings/appSettings";
 import { runStereoItem, stereoItemFor, type StereoItem } from "./utils/stereoShown";
 import { fischerCentres } from "./utils/fischer";
-import { CleanUpRefused, cleanUp, DRAWN_FLAT, failureSaid, fragmentOf, fragmentsHolding, NotDrawnAlike, partSelected, type CleanUpAsked } from "./chem/cleanUp";
+import { CleanUpRefused, cleanUp, DRAWN_FLAT, failureSaid, fragmentOf, fragmentsHolding, NotAllAsAsked, partSelected, type CleanUpAsked } from "./chem/cleanUp";
 import { cleanUpRowsAt } from "./chem/cleanUpRows";
+import { askedByKey, keyCleansSet, setsSelected, structuresOfSet } from "./chem/cleanUpAsked";
+import { useCleanUpUnderWay } from "./chem/useCleanUpUnderWay";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../lib/chem/cleanUpOptions";
 import { exportKindOf, exportKinds, holdsOfDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
 import { setSavedPathOf, setSaver, setSaverAs } from "../../../lib/doc/savers";
@@ -211,13 +221,14 @@ import PdfColumn from "./components/PdfColumn";
 import { followLink, goBack, isBackKey, linkOnPdf, linkRow, readerOf } from "./components/pdfColumnReader";
 import { boxedPlaced, ordered, selectedPlaced, selectedText, selectedWords, selects } from "./utils/pdfSelection";
 import { runFind } from "./components/pdfFind";
+import { closeTextFind } from "./components/textFinding";
 import { setCanvasPlace } from "./components/wordsDrag";
 import { copyBox, putBox } from "./components/boxDrag";
 import { marksBetween, textOf } from "../../../lib/pdf/text";
 import { pdfRoom } from "../../../lib/pdf/layout";
 import { copying, readClipboard, writeClipboard } from "../../../lib/clipboard";
 import { PdfPictures } from "./components/pdfPictures";
-import { FollowCover, PAGE_HTML_LAYER, PageHtmlLayer, pageHtmlLayerStyle } from "./components/coverLayer";
+import { FollowCover, PAGE_CANVAS, PAGE_HTML_LAYER, PAGE_RESIZE, PageHtmlLayer, pageHtmlLayerStyle } from "./components/coverLayer";
 import { useKeepUnselected } from "./hooks/useKeepUnselected";
 import { FollowStyle } from "./components/FollowStyle";
 import { pointOfStyle } from "./restyle";
@@ -257,7 +268,7 @@ import { useNotices } from "../../notices";
 import { asksFirst, bareAtomsOf, bareWords, blocksOf, blocksStill, boxOf, conformersGrowing, conformersOnPage, formulaOf, growOn, type Growth, formulaPlace, likeOf, linkOf, moleculeOf, openIn, pageRounds, rowFrom, turnedOver, withinWindow, type Block, type Box, type Open, type Turned } from "./chem/make3d";
 import { placeBeside } from "./chem/besideDrawings";
 import { isomersToMake } from "./chem/openStereo";
-import { asked3d } from "./chem/asked3d";
+import { asked3d, stereoAsked } from "./chem/asked3d";
 import { centredAt, clipItems } from "./utils/copyPaste";
 import { structureInOutput } from "./chem/fromClipboard";
 import { leftOutSaid } from "./utils/readNotes";
@@ -265,7 +276,7 @@ import { outputKindIn } from "../../../lib/calc/probe";
 import { NotRead } from "../../../lib/calc/read";
 import { Elapsed } from "../../controls/Elapsed";
 import { goesOnSaid } from "./lookUpUnderWay";
-import { groupTyped, namedDrawn, putDownFound, putDownSmiles, templateTyped } from "./utils/quickAddSmiles";
+import { groupTyped, namedDrawn, putDownFound, putDownSmiles, templateTyped, whileOpen } from "./utils/quickAddSmiles";
 import { newmanDrawing } from "./projections/newman";
 import { isProjection, onlyStandardSugarChairs } from "./projections/projection";
 import { FUSE_WAYS, fusedOn } from "./projections/fuse";
@@ -276,17 +287,20 @@ import { flatsGivenBack } from "./projections/flatAgain";
 import { addedName, notDrawnWhy } from "./chem/nameLookup";
 import { addedBox } from "./store/slices/modelSlice";
 import type { SelectableKind } from "./store/slices/selectionSlice";
+import { onBond, twoPhased, type OrbitalForm } from "../../../lib/chem/orbitals";
+import { orbitalsTurned, orbitalsWith, type OrbitalPatch } from "./utils/orbitals";
 import { isScopedKind, menuScope, pageScope, partsScope, reachedOf, structuresSelected, unselectedScope } from "./utils/menuScope";
 import { chainRows } from "./utils/chainRows";
 import { atomsSelected, completedFrom, menuOn3d, wholeOn3d } from "./utils/menuOn3d";
 import { viewPanning } from "./components/viewGoal";
 import { gestureUnderWay, letLostGesturesGo, wordsUnderWay } from "./store/gesture";
+import { watchPressSteps } from "./store/pressStep";
 import { sendEscape, shutColumnOnceHeard } from "./columnEscape";
 import { useTiedSaying } from "./utils/tiedSaying";
 import { afterPaint, beforeLanding, undoEndsMaking } from "./utils/making3d";
 import { holdSteps } from "../../../lib/doc/takeSteps";
 import { Remake3D } from "./components/remake3d";
-import { closingSaid, mapAtoms, mapOffered, mapStanding, notNumberedSaid, numberingWords, reactionOf, reactionSelected, unpairedSaid } from "./chem/atomMap";
+import { closingSaid, mapAtoms, mapOffered, mapShows, mapStanding, notNumberedSaid, numberingWords, reactionOf, reactionSelected, unpairedSaid } from "./chem/atomMap";
 import { structuresOf } from "./workflow/entries";
 import { conformerPairs, conformersSaid, pageSchemes, schemeOfMap } from "./chem/structureMaps";
 import { partsOffered } from "./utils/joinedParts";
@@ -298,7 +312,7 @@ import { titled } from "../../../lib/calc/sources";
 import { byOf, MENO, missingFor } from "./workflow/doers";
 import { tableOfText } from "../../../lib/table";
 import { TABLE_SET } from "./workflow/model";
-import { heldOwn, holdsOf, holdsOwn } from "./workflow/entries";
+import { heldOwn, holdsMolecules, holdsOf, holdsOwn } from "./workflow/entries";
 import { setStructures } from "./workflow/run";
 import { openSettingsAt } from "../SettingsPanel/section";
 import Slides2D from "./components/Slides2D";
@@ -313,6 +327,7 @@ import Shapes2D from "./components/Shapes2D";
 import Inks2D from "./components/Inks2D";
 import InkWriting from "./components/InkWriting";
 import PenCard from "./PenCard";
+import { orbitalFrom } from "./components/orbitalFrom";
 import { shapeFrom } from "./components/shapeFrom";
 import { arrowFrom } from "./components/arrowFrom";
 import { roundedOfBondPt, roundedPt, roundestOf } from "../../../lib/chem/shapes";
@@ -325,10 +340,12 @@ import { styleOf } from "../../../lib/chem/style";
 import Presenter from "./presenting/Presenter";
 import EmptyPageLine from "./components/EmptyPageLine";
 import { emptyPageLineShown, pageHoldsNothing, thingInHand } from "./utils/emptyPage";
+import { pageComing } from "./utils/pageComing";
 import { useWaitedFor, whileOnItsWay } from "../../views/onItsWay";
 import PresentLayer from "./presenting/PresentLayer";
 import { isStandard, reshaped, slideAround, slideInView, slideOfView, STANDARD, WIDE } from "./presenting/slides";
 import { FIRST_PAPER, frameOfPaper, printFrameAround, talkOf, withPaper } from "./presenting/printFrames";
+import { draws, slideExport } from "./presenting/printPage";
 import { usePrintFrame } from "./presenting/usePrintFrame";
 import { selectedBox } from "./utils/extent";
 import { LINED_UP_BY, lineUpOf, type LineUpWay } from "./utils/lineUp";
@@ -337,6 +354,7 @@ import { drawnStructureBox, framesChipRoom, tiedCaptionOf } from "./utils/tiedCa
 import { numberedFrom, schemeArrows } from "./utils/compoundNumbers";
 import type { CaptionOf } from "./store/types";
 import { shownWith } from "./utils/viewShow";
+import { cleanedInView } from "./components/cleanedInView";
 
 function WorkspaceContent({
   active,
@@ -451,6 +469,7 @@ function WorkspaceContent({
   const talking = useEditor((s) => s.presenting != null);
   // (a page that holds nothing at all: its one quiet line - components/EmptyPageLine)
   const pageEmpty = useEditor(pageHoldsNothing);
+  const comingOnto = useMemo(() => pageComing(store), [store]);
   // (and nothing chosen from Quick Add or begun on it is in hand: the page's line waits for it)
   const inHand = useEditor(thingInHand);
   // (nor anything on its way to it - a file opened, given or pasted being read: ui/views/onItsWay)
@@ -508,6 +527,7 @@ function WorkspaceContent({
   const chem = useChem();
   // (a plugin's files besides its packages, as they come while it is set up)
   const chemShare = useDownloads((s) => (chem.state === "setting-up" ? s[chem.id] : undefined));
+  const chemFetched = useFetched((s) => (chem.state === "setting-up" ? s[chem.id] : undefined));
   // (a plugin's kept files read through for their fingerprints, where that takes more than a moment: a model's weights - said, as setting up is)
   const checkingFiles = useCheckingFiles((s) => Object.values(s)[0]);
   const [chemError, setChemError] = useState<string | null>(null);
@@ -517,11 +537,17 @@ function WorkspaceContent({
   const { shown: chemShown, sayAbout, about: chemAbout } = useTiedSaying(documentOf(store), chemError, setChemError);
   // (what a structure read from text leaves open, said about the centres it counts - lit while the pointer rests on the words, or said plainly
   //  where they are not on the page yet)
-  const sayOpen = useCallback(
-    (words: string, open: StereoOpen | undefined, had: ReadonlySet<number>) => {
-      const about = openCentresAmong(open, store.getState().model.atoms.filter((a) => !had.has(a.id)));
-      if (about.length) sayAbout(words, about);
-      else setChemError(words);
+  const sayPutDown = useCallback(
+    (read: Arrived, had: ReadonlySet<number>) => {
+      const words = smilesSaid(read);
+      if (words) setChemError(words);
+      const came = store.getState().model.atoms.filter((a) => !had.has(a.id));
+      void opensSaid(store, came.map((a) => a.id), read.opens, (open) => {
+        const about = open === OPEN_NOT_TOLD ? [] : openCentresAmong(open, came);
+        const all = smilesSaid({ ...read, stereoOpen: open });
+        if (about.length) sayAbout(all, about);
+        else setChemError(all);
+      });
     },
     [store, sayAbout],
   );
@@ -548,25 +574,38 @@ function WorkspaceContent({
   const [chemOffer, setChemOffer] = useState<{ what: string; run: () => void; beside: string | null } | null>(null);
   // (the role a chemistry asked of that no plugin here fills: what the line of its error offers plugins for)
   const offerRole = useRoleOffer((s) => s.role);
+  // (what is being laid out for the chemist - a paste, a compound found, a Clean-up - said in the page's corner once it takes longer
+  //  than a moment, each to be stopped there, and all let go of as the workspace closes: ./layingOut)
+  const laying = useLayingOut();
+  const { begun: layingBegun } = laying;
+  const layingNow = layingLines(laying.shown);
+  const arriving = layingNow.find((l) => l.what === "arriving");
+  // (a Clean-up or a drawing made flat, one at a time: `cleaningNow`)
+  const redrawn = layingNow.find((l) => l.what !== "arriving");
   const cleaningNow = useRef(false); // one clean-up at a time, keys included
+  // (one that takes over a second, or a drawing made flat, is said there too)
+  const { begin: beginCleaning, end: endCleaning } = useCleanUpUnderWay(layingBegun);
   const runCleanUp = useCallback(
     (aroundAtom: number | Iterable<number> | null, options: CleanUpOptions = CLEAN_UP_DEFAULTS, asked: CleanUpAsked = {}) => {
       if (cleaningNow.current) return;
       cleaningNow.current = true;
       setChemError(null);
-      cleanUp(store, aroundAtom, options, asked)
+      const shown = cleanedInView(store, camRef.current, domRef.current);
+      cleanUp(store, aroundAtom, options, { ...asked, stop: beginCleaning(options === DRAWN_FLAT ? "flat" : "clean-up") })
         .catch((e: unknown) => {
           // (what it left as drawn, named - the rest laid out: its own words, about those structures; a structure changed under it
           //  by the chemist, nothing said; anything else, a failure)
-          if (e instanceof CleanUpRefused || e instanceof NotDrawnAlike) return sayAbout(e.message, e.atoms);
+          if (e instanceof CleanUpRefused || e instanceof NotAllAsAsked) return sayAbout(e.message, e.atoms);
           const said = failureSaid(e);
           if (said) setChemError(said);
         })
         .finally(() => {
           cleaningNow.current = false;
+          endCleaning();
+          shown();
         });
     },
-    [store, sayAbout],
+    [store, sayAbout, camRef, domRef, beginCleaning, endCleaning],
   );
   // *Draw flat* on some rings: a structure each of whose rings asked keeps the flat drawing it was drawn as a chair from, the structure
   // the same since, given that drawing back - one step (projections/flatAgain); of the rest, a structure that keeps no other projection
@@ -590,7 +629,7 @@ function WorkspaceContent({
       if (cleaningNow.current) return;
       cleaningNow.current = true;
       setChemError(null);
-      drawnFlatOn(store, rings)
+      drawnFlatOn(store, rings, beginCleaning("flat"))
         .then((said) => {
           if (said) setChemError(said);
         })
@@ -600,9 +639,10 @@ function WorkspaceContent({
         })
         .finally(() => {
           cleaningNow.current = false;
+          endCleaning();
         });
     },
-    [store, runCleanUp],
+    [store, runCleanUp, beginCleaning, endCleaning],
   );
   // The page in view, in world units: what the camera sees of it
   const viewBox = useCallback((): Box | null => {
@@ -682,6 +722,11 @@ function WorkspaceContent({
     adding.current = addingHydrogens;
   }, [addingHydrogens]);
   const markProtonated = useCallback((atoms: number[] | null) => useProtonationMark.getState().mark(atoms && protonating ? { id: protonating.id, atoms } : null), [protonating]);
+  // a PDB entry's chains' hydrogens, added as the chemist chooses, kind of residue by kind of residue - as one undo step
+  const [askingChains, setAskingChains] = useState<ChainsAsked | null>(null);
+  // (one function always: the card listens for Escape by it, and one made anew as that key also lets go of what is selected would miss it)
+  const shutChains = useCallback(() => setAskingChains(null), []);
+  const markChains = useCallback((atoms: number[] | null) => useProtonationMark.getState().mark(atoms && askingChains ? { id: askingChains.id, atoms } : null), [askingChains]);
   // a PDB entry's residues given their orders from the wwPDB's dictionary - as one undo step
   const lookUpComponents = useCallback(
     async (id: number) => {
@@ -901,7 +946,8 @@ function WorkspaceContent({
       // (not Meno's own chair of a sugar, in the chair it draws: a standard drawing, no conformation chosen)
       if (blocks.some((b) => isProjection(model, new Set(b.atoms)) && !onlyStandardSugarChairs(model, new Set(b.atoms)))) useNotices.getState().show({ id: "projection-3d", title: "3D structure", text: "Made from the drawing's configuration. The conformation is not taken from the drawing." });
       try {
-        const chem = await chemWorker("stereoisomers");
+        // (the plugin for stereoisomers asked only of a drawing that leaves a configuration open: chem/asked3d)
+        const chem = stereoAsked();
         const open = await Promise.all(
           blocks.map(async (b) =>
             openIn(b, await isomersToMake(chem, b.molblock, b.like, "all")),
@@ -1165,7 +1211,7 @@ function WorkspaceContent({
     try {
       const found = await structureInOutput(text, kind, source);
       if (!found || (!found.atoms.length && !found.molecules3d?.length)) return void setChemError(`Nothing in ${source} reads as a structure.`);
-      store.getState().pasteModel(centredAt(found, at));
+      store.getState().pasteModel(centredAt(found, at), "add structure");
       const said = leftOutSaid(found.leftOut, "copy");
       if (said) setChemError(said);
     } catch (e) {
@@ -1194,6 +1240,7 @@ function WorkspaceContent({
         void readClipboard(["text"]).then((t) => t?.text && store.getState().addCaption(t.text.trim(), at.x, at.y));
       },
     }),
+    layingBegun,
   );
   const chargeAtom = useCallback(
     (id: number, step: 1 | -1) => {
@@ -1239,7 +1286,7 @@ function WorkspaceContent({
       const { hovered, sel } = st;
       const kind = hoveredPart();
       const id = kind === "atom" ? hovered.atomId : hovered.bondId;
-      const { drawing: drawingSelected, any: selected } = selectedOf(st);
+      const { any: selected } = selectedOf(st);
       const busy = st.labelEdit.active || st.moveDrag.active || st.extend.active;
       const talk = presentIntent(e);
       // (the arrows, where none other has them - a field, a list or a menu, a gesture under way, a talk, the pages of a PDF under the
@@ -1261,9 +1308,10 @@ function WorkspaceContent({
         else presentHere();
       } else if (isCleanUpKey(e)) {
         e.preventDefault();
-        // (a structure partly selected, by its part: docs/EDITOR-2D.md, *A part selected is cleaned alone*)
-        // (a bond selected by its two atoms: utils/selection `atomsTaken`)
-        runCleanUp(drawingSelected ? atomsTaken(st.model, sel) : structureAt(kind, id), CLEAN_UP_DEFAULTS, drawingSelected ? { part: sel } : {});
+        // (a structure partly selected, by its part: docs/EDITOR-2D.md, *A part selected is cleaned alone*; a set selected, its
+        //  structures: chem/cleanUpAsked `askedByKey`)
+        const { around, asked } = askedByKey(st, structureAt(kind, id));
+        runCleanUp(around, CLEAN_UP_DEFAULTS, asked);
       } else if (isFitKey(e)) {
         e.preventDefault();
         requestFit();
@@ -1397,6 +1445,9 @@ function WorkspaceContent({
       } else if (isDeselectKey(e) && st.pdfFind && !menu) {
         // (Esc closes the search of PDFs, wherever the keys are)
         st.setPdfFind(null);
+      } else if (isDeselectKey(e) && st.textFind && !menu) {
+        // (and the search of the text shown, the same way)
+        closeTextFind(store);
       } else if (isDeselectKey(e) && st.columnFilled && !menu) {
         // (then Esc takes the column filling the workspace back beside the canvas)
         st.setColumnFilled(false);
@@ -1422,6 +1473,7 @@ function WorkspaceContent({
     setCornersCard(null);
     setNaming(null);
     setGivingOrders(null);
+    setAskingChains(null);
     // (not while its hydrogens are being added: they would be added after it had gone)
     if (!adding.current) setProtonating(null);
   }, [talking]);
@@ -1443,6 +1495,7 @@ function WorkspaceContent({
   // Undo or its history, all one way (lib/doc/takeSteps) - are held first where they should be: an undo
   // or a redo that would take away a running step asks first what deleting it asks
   const askUndo = useEditor((s) => s.askUndo);
+  const { dropPaste } = clip;
   useEffect(() => {
     const doc = documentOf(store);
     if (!active || !doc) return;
@@ -1450,6 +1503,8 @@ function WorkspaceContent({
     const escape = () => {
       if (!store.getState().presenting) sendEscape();
     };
+    // (the step a press on the page makes: taken back by Escape and undo in the drag, and none left where it changed nothing - store/pressStep)
+    const press = watchPressSteps(doc, { quiet: () => !!store.getState().presenting });
     const held = holdSteps(doc, (n) => {
       const s = store.getState();
       // (asked from elsewhere while words are typed on the page - their field's undo is theirs: nothing, never the document's
@@ -1457,10 +1512,15 @@ function WorkspaceContent({
       const words = wordsUnderWay(s);
       if (words || gestureUnderWay(s) || viewPanning()) {
         if (!words) escape();
+        press.letGo();
         return true;
       }
+      // (nor a drag that says nothing of itself to the store: a set's, a step's, a conversation's)
+      if (press.letGo()) return true;
       // (a 3D structure being made, none of it on the page yet: an undo ends the making - what was drawn is not taken away for it)
       if (undoEndsMaking(n, landing3d.current)) return true;
+      // (nor for a paste none of which is on the page yet and since which nothing was done: an undo drops it)
+      if (dropPaste(n)) return true;
       return s.holdUndo(n);
     });
     // (a gesture lost - the window left, the pointer taken: let go, its flags with it)
@@ -1468,8 +1528,9 @@ function WorkspaceContent({
     return () => {
       held();
       lost();
+      press.off();
     };
-  }, [active, store]);
+  }, [active, store, dropPaste]);
   const closeQuickAdd = useCallback(() => store.getState().setQuickAdd(null), [store]);
   // (Space pressed twice on the page: Quick Add's field alone, in the middle of the view - not over a menu: hooks/useSpaceTwice)
   useSpaceTwice(active, { store, canvas: () => domRef.current, toWorld: clientToWorld, shut: () => !!menu });
@@ -1647,10 +1708,24 @@ function WorkspaceContent({
   const onJoinConformers = joinIds.length
     ? () => {
         setChemError(null);
-        // (where they are not one compound, why not, in one plain sentence - utils/asConformers `JOIN_REFUSED`)
-        void store.getState().joinAsConformers(joinIds).then((why) => why && setChemError(why));
+        // (where they are not one compound, why not, in one plain sentence - utils/asConformers `JOIN_REFUSED`; joined, any atoms put in another order)
+        void store.getState().joinAsConformers(joinIds).then((said) => said && setChemError(said));
       }
     : undefined;
+  // (the molecules selected laid on the one right-clicked, or on the first of them; and a superposition's own rows: utils/superposeOffered)
+  const superposing = menu ? superposeOffered(store.getState().molecules3d, store.getState().sel3d, menu) : null;
+  const onSuperpose = superposing
+    ? () => {
+        setChemError(null);
+        // (worked out off the page's thread; where one cannot be laid, why not, in one plain sentence)
+        void store.getState().superpose3d(superposing.stays, superposing.ids).then((why) => why && setChemError(why));
+      }
+    : undefined;
+  const superposed = menu ? superpositionOffered(store.getState().molecules3d, store.getState().sel3d, menu) : null;
+  const superposition = superposed
+    ? { pale: superposed.pale, onPale: (pale: boolean) => store.getState().tellApart3d(superposed.id, pale), onSeparate: () => store.getState().separate3d(superposed.id) }
+    : undefined;
+  const superposeRows = { ...(onSuperpose ? { onSuperpose } : {}), ...(superposition ? { superposition } : {}) };
   // (known since not to be one compound - a large one's constitution answered while the menu is open: asked by the menu as each answer lands)
   const joinNotNow = joinIds.length ? () => joinKnownNot(store.getState().molecules3d, joinIds) : undefined;
   const menu3d: MenuMolecule3D | undefined = menuMolecule
@@ -1729,12 +1804,22 @@ function WorkspaceContent({
           ? {
               onAddHydrogens: () => {
                 setProtonatingTurn((n) => n + 1);
+                setAskingChains(null);
                 setProtonating(protonationOf(menuMolecule, menuAtom3d));
               },
             }
           : {}),
-        // (a skeleton that has no hydrogens to add - carbon dioxide's atoms, say, where Meno could not tell: whole, as the chemist says; never a PDB entry's chains)
-        ...(!menuMolecule.biopolymer && isSkeleton(menuMolecule)
+        // (its chains' own, on any atom of it but a ligand's)
+        ...(!menuPart && !addingHydrogens && canAddToChains(menuMolecule)
+          ? {
+              onAddToChains: () => {
+                setProtonating(null);
+                setAskingChains(chainsAsked(menuMolecule));
+              },
+            }
+          : {}),
+        // (a skeleton that has no hydrogens to add - carbon dioxide's atoms, say, where Meno could not tell: whole, as the chemist says; a PDB entry's chains, where they cannot be given theirs, and on any atom of it but a ligand's)
+        ...(!(menuMolecule.biopolymer && menuPart) && canBeWholeWithoutH(menuMolecule)
           ? { onWholeWithoutH: () => store.getState().changeMolecule3d("complete without hydrogens", menuMolecule.id, (m) => ({ ...m, wholeWithoutH: true })) }
           : {}),
         ...(resultsOn(menuMolecule.calc?.results, "list").length
@@ -1754,6 +1839,7 @@ function WorkspaceContent({
           : {}),
         // (the molecules selected with it, one compound: joined as one set of conformers)
         ...(onJoinConformers ? { onJoinConformers } : {}),
+        ...superposeRows,
         ...((menuMolecule.frames?.length ?? 0) > 0
           ? {
               overlay: {
@@ -1822,7 +1908,7 @@ function WorkspaceContent({
       for (const type of ["pointerdown", "pointermove", "pointerup"] as const) window.removeEventListener(type, note, true);
     };
   }, []);
-  // (any other press starts afresh - a Ctrl-click on a Mac that draws no arrow too, its menu opened as the system asks for it)
+  // (any other press starts afresh; a Mac's Ctrl-press comes here as the right press it is: utils/ctrlPress)
   const onRightDown = (e: React.PointerEvent<HTMLDivElement>) => {
     rightPress.current = rightPressDown<MenuTarget>(e, store.getState(), e.target === domRef.current, IS_MAC);
   };
@@ -1854,7 +1940,7 @@ function WorkspaceContent({
     const open = (target: MenuTarget | (() => MenuTarget)) => {
       const made = typeof target === "function" ? target : () => target;
       if (r?.down) r.pending = made; // macOS: open on the way up
-      else if (!r?.moved) setMenu(made()); // Windows, or a Ctrl-click on a Mac
+      else if (!r?.moved) setMenu(made()); // Windows: asked for as the button comes up
     };
     // (the menu of the thing right-clicked, always its kind's; not in the selection, it is selected alone first - whatever was
     //  selected let go, as a file browser does - so that the menu acts on it and says so (the maintainer, 2026-11-14:
@@ -2013,7 +2099,7 @@ function WorkspaceContent({
           : m.kind === "bond" && m.id != null
             ? { atoms: [], bonds: [m.id], rings: [] }
             : m.kind === "push" && m.id != null
-            ? { atoms: [], bonds: [], rings: [], pushes: [m.id] }
+            ? { atoms: [], bonds: [], rings: [], pushes: orbitalsWith(st.relations, st.selPushes, m.id) }
             : m.kind === "arrow" && m.id != null
             ? { atoms: [], bonds: [], rings: [], arrows: [m.id] }
             : m.kind === "cycle" && m.id != null
@@ -2109,9 +2195,9 @@ function WorkspaceContent({
     setRendering({ ids: ms.map((m) => m.id), motions, surfaces: ms.some((m) => !!shownRow(m.id)?.surface) });
   };
   // Export: the kind and its options asked in a card over the canvas, then the file's name
-  const [exporting, setExporting] = useState<{ writers: Writer[]; from?: string; what: Holds; selected: number[]; part: { part: Drawn; ids3d: number[] } } | null>(null);
+  const [exporting, setExporting] = useState<{ writers: Writer[]; from?: string; what: Holds; selected: number[]; part: { part: Drawn; ids3d: number[] }; beside?: CardBeside } | null>(null);
   // (a card a menu's row opens holds the view where the menu had it, as the menu did: it goes back once the last of them has shut - menuRoom)
-  const cardOpen = holdingCardOpen({ ask3d, colourCard, coords, cornersCard, exporting, givingOrders, naming, pdfCard, protonating, rendering, inkMode, menu });
+  const cardOpen = holdingCardOpen({ ask3d, askingChains, colourCard, coords, cornersCard, exporting, givingOrders, naming, pdfCard, protonating, rendering, inkMode, menu });
   useEffect(() => (cardOpen ? menuAnchor.hold() : undefined), [cardOpen, menuAnchor]);
   // (a talk begun shuts Export's card and Render's: nothing over a talk, its keys the talk's)
   useEffect(() => {
@@ -2124,12 +2210,30 @@ function WorkspaceContent({
   // molecules in 3D - as Meno writes it, or a plugin added that writes
   // molecules in 3D, where it holds any (the maintainer, 2026-10-10: Export
   // is for the selection; the whole page, by Select all first)
-  const startExport = (taken: { part: Drawn; ids3d: number[] }) => {
+  const startExport = (taken: { part: Drawn; ids3d: number[] }, as?: string, beside?: CardBeside) => {
     const state = store.getState();
     const what = holdsOfDrawn(taken.part);
     const added = useReaders.getState().state;
     const theirs = what.solid ? pluginWriters(WRITER_PLUGINS.filter((p) => added[p.id] === "added")) : [];
-    setExporting({ writers: [...exportKinds(what).map((k) => WRITERS[k]), ...theirs], from: exportKindOf(state, what), what, selected: taken.ids3d, part: taken });
+    setExporting({ writers: [...exportKinds(what).map((k) => WRITERS[k]), ...theirs], from: as ?? exportKindOf(state, what), what, selected: taken.ids3d, part: taken, beside });
+  };
+  // (asked for from outside the canvas: the rows chosen in the table of a PDF's compounds)
+  const exportAsk = useEditor((s) => s.exportAsk);
+  useEffect(() => {
+    if (!exportAsk) return;
+    store.getState().askExport(null);
+    const box = dropRef.current?.getBoundingClientRect();
+    startExport({ part: exportAsk.part, ids3d: [] }, exportAsk.as, exportAsk.by && box ? cardBeside(exportAsk.by, box, EXPORT_CARD_W) : undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [exportAsk]);
+
+  // (a slide right-clicked: the selection it is among, where that draws anything - else, the slide alone being a frame, what lies on it)
+  const exportOnSlide = (id: number | null | undefined) => {
+    const taken = clip.part();
+    if (taken && draws(taken.part)) return taken;
+    const st = store.getState();
+    const slide = st.slides.find((x) => x.id === id);
+    return slide ? slideExport(st, slide, styleOf(st.docStyle)) : null;
   };
 
   // What the workspace does as a whole - opening, saving as, fitting, R and
@@ -2262,7 +2366,7 @@ function WorkspaceContent({
       {/* an empty page: one quiet line in the middle of what is seen - not while anything is on its way to it, a card
           says what could not be read, Quick Add or a menu is open, something is dragged over, a talk is given, or something is in hand
           (docs/WORKSPACE.md, *First steps*) */}
-      <EmptyPageLine show={emptyPageLineShown({ active, empty: pageEmpty, waiting: !opened || !!dropping || onItsWayHere, card: !!importError, quickAdd: !!quickAdd, menu: !!menu, draggedOver, talking, inHand })} right={cover} />
+      <EmptyPageLine show={emptyPageLineShown({ active, empty: pageEmpty, waiting: !opened || !!dropping || onItsWayHere, card: !!importError, quickAdd: !!quickAdd, menu: !!menu, draggedOver, talking, inHand })} right={cover} page={comingOnto} />
       {/* a file dropped being read: a quiet mark where it was dropped - come after a moment, so that a quick one shows
           none - until what it brings is placed, or the card saying why not takes its place */}
       <AnimatePresence>
@@ -2298,6 +2402,12 @@ function WorkspaceContent({
               </button>
             </CornerPill>
           )}
+          {active && arriving && <ArrivingPill key="arriving" line={arriving} />}
+          {active && redrawn && (
+            <CornerPill key="cleaning" said={redrawn.said} className="pl-3 pr-1.5 py-1">
+              <LayingSaid line={redrawn} />
+            </CornerPill>
+          )}
           {active && working && (
             <CornerPill
               key="working"
@@ -2308,7 +2418,7 @@ function WorkspaceContent({
                 <motion.span key={chem.state === "setting-up" || chem.state === "starting" ? chem.state : working3d ? "working" : copyingShown ? "copying" : "checking"} {...FADE} className="block">
                   {/* (where chemistry stands said as the line under Quick Add's SMILES field says it: one phrase, ./quickAddSmiles) */}
                   {chem.state === "setting-up" || chem.state === "starting"
-                    ? `${chemistryStep(chem, chemShare)}…`
+                    ? `${chemistryStep(chem, chemShare, undefined, chemFetched)}…`
                     : working3d || (copyingShown ? "Copying…" : `Checking ${checkingFiles}'s files…`)}
                 </motion.span>
               </AnimatePresence>
@@ -2379,7 +2489,8 @@ function WorkspaceContent({
             bytes={files.sizeAsked.bytes}
             threshold={files.sizeAsked.threshold}
             steps={files.sizeAsked.steps}
-            most={files.sizeAsked.most}
+            files={files.sizeAsked.files}
+            noRoom={files.sizeAsked.noRoom}
             onKeepNoRaw={() => files.sizeAsked?.answer("no raw")}
             onSaveAll={() => files.sizeAsked?.answer("all")}
             onCancel={() => files.sizeAsked?.answer("cancel")}
@@ -2426,14 +2537,25 @@ function WorkspaceContent({
         )}
       </AnimatePresence>
       <AnimatePresence>
+        {askingChains && (
+          <ChainHydrogensCard
+            key={`chains-${askingChains.id}`}
+            asked={askingChains}
+            onCancel={shutChains}
+            onMark={markChains}
+            onAdd={(chosen) => {
+              addChainHydrogens(store, askingChains, chosen);
+              setAskingChains(null);
+            }}
+          />
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
         {givingOrders && (
           <OrdersCard
             key="orders"
-            onCancel={() => setGivingOrders(null)}
-            onGive={async (smiles) => {
-              await ordersFromSmiles(store, givingOrders.id, givingOrders.atom, smiles);
-              setGivingOrders(null);
-            }}
+            onDone={() => setGivingOrders(null)}
+            onGive={(smiles) => ordersFromSmiles(store, givingOrders.id, givingOrders.atom, smiles)}
           />
         )}
       </AnimatePresence>
@@ -2462,9 +2584,10 @@ function WorkspaceContent({
             from={exporting.from}
             what={exporting.what}
             selected={exporting.selected}
+            beside={exporting.beside}
             known={(ids) => {
               const state = store.getState();
-              const chosen = carriedOf(state).filter((_, i) => ids.includes(state.molecules3d[i].id));
+              const chosen = carriedOf(state, ids);
               return chosen.length ? knownOfMolecules(chosen, style3dOf(store.getState())) : {};
             }}
             skeletons={(ids) => {
@@ -2536,33 +2659,40 @@ function WorkspaceContent({
               store.getState().setQuickAdd(null);
               shapeFrom(store, press, at, kind, clientToWorld);
             }}
-            onSmiles={async (smiles) => {
+            onOrbital={(form, press) => {
+              store.getState().setQuickAdd(null);
+              orbitalFrom(store, press, form, clientToWorld);
+            }}
+            onSmiles={async (smiles, drawing) => {
               // (read by Meno's own reader and drawn by its engine - there, selected, as a paste is; nothing, should this Quick Add
-              // have gone while it was read: utils/quickAddSmiles)
-              const read = await structureFromSmiles(smiles, style);
+              // have gone while it was read, or its Stop been pressed: utils/quickAddSmiles - its field says that it is laid out)
+              const done = laying.begun({ what: "arriving", stop: () => drawing.abort(), elsewhere: () => true });
+              const read = await whileOpen(store, quickAdd, (signal) => smilesArriving(smiles, style, "refuse", signal), drawing).finally(done);
+              if (!read) return;
               // (and the stereo it leaves open, said as a paste of it says it - about the centres, by the atoms it put down - and what
               //  its marks state that the drawing does not show)
-              const said = smilesSaid(read);
               const had = new Set(store.getState().model.atoms.map((a) => a.id));
-              if (putDownSmiles(store, quickAdd, withoutStereoOpen(read)) && said) sayOpen(said, read.stereoOpen, had);
+              if (putDownSmiles(store, quickAdd, withoutStereoOpen(read))) sayPutDown(read, had);
             }}
             onNamed={(label) => {
               // (a molecule the dictionary has, drawn from it - no plugin asked - and put down as a SMILES read is: chem/resolve)
               putDownSmiles(store, quickAdd, namedDrawn(label));
             }}
-            onFound={async (found, service, ask) => {
+            onFound={async (found, service, ask, drawing) => {
               // (a compound found by its name: its SMILES drawn as a typed one is, or its MOL block as a plugin's drawing is - but only
               //  where Meno reads it as the service's formula and charge, where the service gave those; its stereo left undefined there
               //  drawn open, and said, never given: chem/nameLookup)
-              const read: SmilesDrawn = found.smiles !== undefined ? await structureFromSmiles(found.smiles, style, "ignore") : await structureFromMolblock(found.molblock ?? "", style);
+              // (said to be laid out by the field, or by its look-up's own card - by the page where neither is there any more)
+              const done = laying.begun({ what: "arriving", stop: () => drawing.abort(), elsewhere: () => store.getState().quickAdd === quickAdd || !!ask.under });
+              const { signal } = drawing;
+              const read = await (found.smiles !== undefined ? smilesArriving(found.smiles, style, "ignore", signal) : molblockArriving(found.molblock ?? "", style, signal)).finally(done);
               const why = notDrawnWhy(read, found, service);
               if (why) throw new Error(why);
-              const said = smilesSaid(read);
               // (where Quick Add was opened, though it has closed since by anything but Escape - the view left where it is, a gesture
               //  or an edit under way let end first; nothing, should this workspace's tab have been closed: utils/quickAddSmiles `putDownFound`)
               if (!here.current) return;
               const had = new Set(store.getState().model.atoms.map((a) => a.id));
-              if (putDownFound(store, quickAdd, withoutStereoOpen(read), addedName(found), () => ask.cancelled || !here.current) && said) sayOpen(said, read.stereoOpen, had);
+              if (putDownFound(store, quickAdd, withoutStereoOpen(read), addedName(found), () => ask.cancelled || signal.aborted || !here.current)) sayPutDown(read, had);
             }}
             onSaid={(words) => {
               if (here.current) setChemError(words);
@@ -2624,7 +2754,7 @@ function WorkspaceContent({
               // (and a Haworth ring, a pyranose's of six; clicked again while it is as it was put down, a furanose's of five)
               else if (what === "haworth") st.putHaworth(at);
               // (and a Newman pair: the two carbons at one place, the circle round it drawn by the page)
-              else if (what === "newman") st.pasteModel(centredAt(newmanDrawing({ at, firstId: 1, firstBondId: 1 }), at));
+              else if (what === "newman") st.pasteModel(centredAt(newmanDrawing({ at, firstId: 1, firstBondId: 1 }), at), "add Newman projection");
               else st.addPlus(at.x, at.y);
             }}
           />
@@ -2826,8 +2956,15 @@ function WorkspaceContent({
             if (menu.kind !== "set" || menu.id == null) return undefined;
             const st = store.getState();
             const set = st.sets.find((b) => b.id === menu.id);
-            // (molecules in 3D it holds off the page; or structures drawn, any - on the page and off it, all read)
-            return set && (set.collection || (holdsOf(st, set) === "structures" && setStructures(st, set).length)) ? () => st.readSetTable(set.id) : undefined;
+            // (a table it holds; molecules in 3D or structures drawn, any - on the page and off it, all read)
+            return set && (set.table || holdsMolecules(st, set) || (holdsOf(st, set) === "structures" && setStructures(st, set).length)) ? () => st.readSetTable(set.id) : undefined;
+          })()}
+          setCleanUp={(() => {
+            if (menu.kind !== "set" || menu.id == null) return undefined;
+            const { id } = menu;
+            const st = store.getState();
+            if (!structuresOfSet(st, id).length) return undefined;
+            return { run: () => runCleanUp(structuresOfSet(store.getState(), id)), key: keyCleansSet(st, id) };
           })()}
           setHoldsOwn={(() => {
             if (menu.kind !== "set" || menu.id == null) return undefined;
@@ -2850,6 +2987,7 @@ function WorkspaceContent({
             return set?.made ? { kept: set.keep !== false, set: (keep: boolean) => store.getState().keepSet(set.id, keep) } : undefined;
           })()}
           onJoinConformers={menu.kind == null ? onJoinConformers : undefined}
+          {...(menu.kind == null ? superposeRows : {})}
           joinKnownNot={joinNotNow}
           onUseAsInput={menu.selection === "here" && selectionAsSet() ? () => {
             const frame = selectionAsSet();
@@ -3226,17 +3364,16 @@ function WorkspaceContent({
                 : {}),
             };
           })()}
-          onCleanUp={() =>
-            runCleanUp(
-              menu.selection === "here"
-                ? atomsTaken(store.getState().model, store.getState().sel)
-                : structureAt(menu.kind, menu.id),
-            )
-          }
+          onCleanUp={() => {
+            const st = store.getState();
+            // (beside the selection, what the key cleans, whole: the structures of a set selected with it too)
+            runCleanUp(menu.selection !== "here" ? structureAt(menu.kind, menu.id) : menu.kind == null ? askedByKey(st, null).around : atomsTaken(st.model, st.sel));
+          }}
           cleanUpWith={cleanUpWithAtMenu}
           keyCleansPart={(() => {
-            // (the key, with a selection, cleans each structure it holds only some of by its part)
+            // (the key, with a selection, cleans each structure it holds only some of by its part; with a set selected, the set's too)
             const { model, sel } = store.getState();
+            if (menu.kind != null && setsSelected(store.getState()).length) return true;
             if (!sel.atoms.size && !sel.bonds.size) return false;
             return fragmentsHolding(model, [...sel.atoms, ...model.bonds.filter((b) => sel.bonds.has(b.id)).map((b) => b.a)], false).some((f) => !!partSelected(model, f, sel.atoms, sel.bonds));
           })()}
@@ -3423,8 +3560,9 @@ function WorkspaceContent({
           crossing={menu.kind === "bond" && menu.id != null ? crossingMenu(store.getState().model, menu.id, menu.at, store.getState().orderCrossing) : undefined}
           canvas={canvasCommands(menu.at)}
           // (Export writes what is drawn: a selection of PDFs and texts' sheets alone has nothing for it)
-          onExport={menu.selection === "here" && selectedOf({ ...store.getState(), selPdfs: new Set(), selTexts: new Set() }).any ? () => {
-            const taken = clip.part();
+          // (on a slide that draws nothing itself, what lies on it - and offered where something does: presenting/printPage `slideExport`)
+          onExport={menu.selection === "here" && selectedOf({ ...store.getState(), selPdfs: new Set(), selTexts: new Set() }).any && (menu.kind !== "slide" || exportOnSlide(menu.id)) ? () => {
+            const taken = menu.kind === "slide" ? exportOnSlide(menu.id) : clip.part();
             if (taken) startExport(taken);
           } : undefined}
           // (an electron-pushing arrow, or a fishhook, from the atom or the bond right-clicked - utils/menuTarget#pushFromMenu)
@@ -3484,15 +3622,17 @@ function WorkspaceContent({
               })()),
               // (an arrow that means a reaction, with one drawn on either side: its atom map - and one made before it came to mean none, said so and taken off)
               ...((() => {
-                const sides = reactionOf(st.model, a, st.pluses);
-                if (!mapOffered(a, sides)) return {};
+                const sides = reactionOf(st.model, a, st.pluses, st.arrows);
+                const standing = mapStanding(a, st.model, sides);
+                // (a map that shows keeps its rows, whatever stands beside the arrow now)
+                if (!mapOffered(a, sides) && !mapShows(standing)) return {};
                 // (its map in its scheme - the maps that hold the same drawn atoms, numbered along them all: chem/schemeNumbers)
                 const scheme = a.atomMap ? schemeOfMap(pageSchemes(st), { arrow: a.id }) : null;
                 const numbering = scheme ? numberingWords(scheme.own) : null;
                 const sideWords = ["the reactants", "the products"] as const;
                 return {
                   atomMap: {
-                    standing: mapStanding(a, st.model),
+                    standing,
                     onRemove: () => store.getState().setAtomMap(a.id, null),
                     shown: scheme ? scheme.shown : !!a.atomMap?.shown,
                     maps: a.atomMap?.maps.length ?? 0,
@@ -3627,6 +3767,27 @@ function WorkspaceContent({
                 : {}),
             };
           })()}
+          // (an orbital, with those selected with it: what each choice is given to, as one step)
+          orbital={(() => {
+            if (menu.kind !== "push" || menu.id == null) return undefined;
+            const st = store.getState();
+            const at = st.relations.find((x) => x.id === menu.id && x.kind === "orbital");
+            if (!at) return undefined;
+            const taken = new Set(orbitalsWith(st.relations, st.selPushes, at.id));
+            const them = st.relations.filter((x) => x.kind === "orbital" && taken.has(x.id));
+            const same = <T,>(of: (r: (typeof them)[number]) => T): T | null => (them.every((r) => of(r) === of(at)) ? of(at) : null);
+            const set = (patch: OrbitalPatch | ((r: (typeof them)[number]) => OrbitalPatch)) => store.getState().updateOrbitals(them.map((r) => r.id), patch);
+            const form = at.shape!.form!;
+            return {
+              form: same((r) => r.shape!.form!),
+              setForm: (f: OrbitalForm) => set({ form: f }),
+              onBond: onBond(form),
+              size: same((r) => r.shape?.size ?? 1),
+              setSize: (size: number) => set({ size }),
+              ...(them.some((r) => twoPhased(r.shape!.form!)) ? { onSwap: () => set((r) => ({ swapped: !r.shape?.swapped })) } : {}),
+              ...(orbitalsTurned(st, them) ? { onLay: () => set({ way: null }) } : {}),
+            };
+          })()}
           push={(() => {
             if (menu.kind !== "push" || menu.id == null) return undefined;
             const st = store.getState();
@@ -3663,6 +3824,8 @@ function WorkspaceContent({
       <PageHtmlLayer.Provider value={htmlLayer}>
       <Canvas
         key={tabId}
+        // (no box a caret past its edge can scroll: the pointer stays on what it is on)
+        className={PAGE_CANVAS}
         // The page is seen straight from above, orthographically: the drawing
         // as ever, and a molecule in 3D as a picture of it shows it, however
         // high it stands. (A view that is to show depth can have a camera in
@@ -3675,7 +3838,7 @@ function WorkspaceContent({
         // instead of redrawing continuously while nothing changes.
         frameloop={active ? "demand" : "never"}
         // (following its box as the panel beside it slides)
-        resize={CANVAS_RESIZE}
+        resize={PAGE_RESIZE}
         dpr={canvasRatio}
         // (where the pointer is, from the screen: the same for a move of no distance Meno makes as for the system's - utils/pageEvents)
         events={pageEvents}
@@ -3705,6 +3868,8 @@ function WorkspaceContent({
           <Pictures2D />
           {/* Shapes, over the pictures and under the drawing (docs/PRESENTING.md, *Shapes*) */}
           <Shapes2D />
+          {/* Orbitals' lobes, over the shapes and under the drawing they are on (docs/EDITOR-2D.md, *Orbital lobes*) */}
+          <Lobes2D />
           {/* Writing by hand: a marker's under the drawing, a pen's over it (docs/PRESENTING.md, *Handwriting*) */}
           <Inks2D />
           <InkWriting />
@@ -3800,7 +3965,7 @@ function WorkspaceContent({
         <PanZoom2D />
         {/* a talk given from the slides: the view, the molecules turned in it, the keys (docs/PRESENTING.md) */}
         <Presenter />
-        {/* (the view following the column over the canvas's right side) */}
+        {/* (the page in step with the column over the canvas's right side, and with a panel beside it) */}
         <FollowCover />
         <FollowStyle />
         </PagePlaced>
@@ -3909,19 +4074,7 @@ function TabFiles({
   }, [ownTab, tabId, store]);
   // (where its workspace is saved, read as a file is opened: the same file opened again brings this tab forward)
   useEffect(() => (ownTab ? setSavedPathOf(tabId, () => store.getState().savedPath) : undefined), [ownTab, tabId, store]);
-  useEffect(() => {
-    if (!active) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      const intent = saveIntent(e);
-      // (the keys held: saved once, as they were pressed - and still not the webview's)
-      if (!intent && e.repeat && saveIntent({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey })) e.preventDefault();
-      if (!intent) return;
-      e.preventDefault();
-      void (intent === "save" ? save() : saveAs());
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [active, save, saveAs]);
+  useSaveKey(active, files);
   return <>{children(files)}</>;
 }
 

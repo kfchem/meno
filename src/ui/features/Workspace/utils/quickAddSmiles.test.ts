@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { createWorkspaceDocument } from "../document";
 import type { EditorState, Model, Molecule3D } from "../store/types";
-import { namedDrawn, putDownSmiles } from "./quickAddSmiles";
+import { namedDrawn, putDownSmiles, whileOpen } from "./quickAddSmiles";
 import { drawnFoot, freeRoomFor, pageBoxes } from "./freePlace";
 import { centredAt } from "./copyPaste";
 import { cycleThings, snapToCycles } from "./cycles";
@@ -39,11 +39,36 @@ const opened = (st: () => EditorState): NonNullable<EditorState["quickAdd"]> => 
 
 describe("a SMILES typed in Quick Add", () => {
   it("is drawn where Quick Add was opened, once read, and Quick Add closes", () => {
-    const { store, st } = editor();
+    const { doc, store, st } = editor();
     const asked = opened(st);
     expect(putDownSmiles(store, asked, ethanol())).toBe(true);
     expect(st().model.atoms).toHaveLength(3);
     expect(st().quickAdd).toBeNull();
+    // (undone by what was done, not as a paste)
+    expect(doc.history().undoLabel).toBe("add structure");
+  });
+
+  it("is dropped with its Quick Add, the work on it let go of - and what goes wrong while it is open is told", async () => {
+    const { store, st } = editor();
+    const asked = opened(st);
+    let left = 0;
+    const forever = (signal: AbortSignal) => new Promise<Model>((_, fail) => signal.addEventListener("abort", () => (left++, fail(new Error("let go of")))));
+    const reading = whileOpen(store, asked, forever);
+    expect(left).toBe(0);
+    opened(st);
+    expect(await reading).toBeNull();
+    expect(left).toBe(1);
+    const again = st().quickAdd;
+    expect(await whileOpen(store, again, async () => ethanol())).toEqual(ethanol());
+    await expect(whileOpen(store, again, async () => Promise.reject(new Error("not read")))).rejects.toThrow("not read");
+    // (stopped in its field, Quick Add left open: let go of too - and nothing of it put down, though it came just then)
+    const stop = new AbortController();
+    const stopped = whileOpen(store, again, forever, stop);
+    stop.abort();
+    expect(await stopped).toBeNull();
+    expect(left).toBe(2);
+    expect(await whileOpen(store, again, async () => ethanol(), stop)).toBeNull();
+    expect(st().quickAdd).toBe(again);
   });
 
   it("is not drawn should Quick Add go while it is read - Escape, a press elsewhere, another opened", () => {

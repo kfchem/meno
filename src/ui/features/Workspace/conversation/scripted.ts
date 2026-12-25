@@ -19,7 +19,8 @@ export function scriptedModel(replies: readonly ModelReply[] | ((request: ModelR
     to: THIS_COMPUTER,
     asked,
     ...(pictures ? { pictures: true } : {}),
-    send: async (request) => {
+    send: async (ask) => {
+      const request = ask();
       asked.push(request);
       const n = asked.length - 1;
       const reply = typeof replies === "function" ? replies(request, n) : replies[n];

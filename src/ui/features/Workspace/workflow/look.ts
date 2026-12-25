@@ -157,6 +157,8 @@ export const GAP = 64 * PX;
 export const BETWEEN = 24 * PX;
 /** The room a molecule's frames chip takes below it, where it has one: the chip and the gap above it (Frames3D). */
 export const CHIP = 40 * PX;
+/** How far a chip hangs under another above it: a chip shut, and room between the two (a superposition's own, over those of its structures: components/SuperposedChip3D). */
+export const CHIP_ROW = 32 * PX;
 /** A frames chip's text, about how wide a character of it is - generously - and the room either side of it (Frames3D: 11-pixel text, 10 pixels and a border each side). */
 export const CHIP_CHAR = 5.5 * PX;
 export const CHIP_SIDES = 22 * PX;
@@ -1001,7 +1003,7 @@ function inLanes(runs: readonly Run[], gap: number): (number[] & { of: readonly 
  * `WIRE_NEAR` more. What `wireCurve` is given as `around`, by the drawing
  * and by placement alike.
  */
-export function nearWire(p: Pt, q: Pt, ends: { from?: Side; to?: Side; lead?: number } | undefined, around: readonly Side[]): Side[] {
+export function nearWire<F extends Side>(p: Pt, q: Pt, ends: { from?: Side; to?: Side; lead?: number } | undefined, around: readonly F[]): F[] {
   const fs = [ends?.from, ends?.to].filter((f): f is Side => !!f);
   const swing = Math.max(Math.abs(q.x - p.x) / 2, 40 * PX) + (ends?.lead ?? 0) + WIRE_NEAR;
   const box = {
@@ -1011,6 +1013,15 @@ export function nearWire(p: Pt, q: Pt, ends: { from?: Side; to?: Side; lead?: nu
     y1: Math.max(p.y, q.y, ...fs.map((f) => f.y1)) + swing,
   };
   return around.filter((f) => f.x0 < box.x1 && f.x1 > box.x0 && f.y0 < box.y1 && f.y1 > box.y0);
+}
+/**
+ * What a wire is to go round (`nearWire`), as it is drawn: of the page's sets where the document has them and its cards, `around`, those
+ * near it but `own` - the set it leaves or comes into, which `ends` gives as it is drawn. A set on its way to its place
+ * (components/useShownFrames) is so gone round where it is going: the wire goes at once the way it goes in the end, and no other
+ * while the set passes over it.
+ */
+export function goneRound<F extends Side>(p: Pt, q: Pt, ends: { from?: Side; to?: Side; lead?: number }, around: readonly F[], own?: F): F[] {
+  return nearWire(p, q, ends, around).filter((f) => f !== own);
 }
 /** How much further than its swing a wire looks for what it may go round (`nearWire`): two cards' room. */
 const WIRE_NEAR = 2 * CARD_W;

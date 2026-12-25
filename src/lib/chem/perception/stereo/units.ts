@@ -6,8 +6,8 @@
  */
 import { AROMATIC } from "../aromatic";
 import { elementOf, endsAsDrawn } from "../chalcogenEnds";
-import { drawnRoundMetal } from "../elements";
-import { canonicalSearched, canonicalWritten, settingCisTrans, symmetryClasses, type SymmetryInput } from "../symmetry";
+import { arrangedCentre, cagesCorner, drawnRoundMetal } from "../elements";
+import { canonicalSearched, canonicalWritten, piLinks, settingCisTrans, symmetryClasses, type SymmetryInput } from "../symmetry";
 import { CENTRE_ELEMENTS, inSmallRing } from "./candidates";
 import { lonePairCentres, trigonalEnd } from "./lonePairs";
 import { runsOf } from "./runs";
@@ -24,7 +24,6 @@ export const CHELATE_RING = 7;
 /** A metal, as identity's fill asks: one ligands are drawn round (../elements `drawnRoundMetal`). */
 const isMetal = (el: string): boolean => drawnRoundMetal.has(el);
 
-
 /**
  * A place that could carry a configuration and carries none: a centre (its
  * neighbours in the order the configuration names them, a lone pair or an
@@ -37,7 +36,7 @@ export type Blank = (
   | { kind: "biaryl"; at: number }
   | { kind: "bond"; at: number; refs: [number, number] }
   | { kind: "axis" | "cumulated"; ends: [number, number]; refs: [number, number] }
-  | { kind: "metal"; at: number; pairings: (readonly [number, number])[][] }
+  | { kind: "metal"; at: number; pairings: (readonly [number, number])[][]; mainGroup?: { given: boolean } }
 ) & { own: number[]; sides: number[][] };
 
 /**
@@ -51,7 +50,10 @@ export type Blank = (
  * `trigonalEnd`), in no ring of seven or fewer (./candidates `inSmallRing`); and a
  * run of cumulated double bonds between two carbons, each with a group -
  * even, an axis; odd, a cis or trans. A biaryl's axis is none: only a
- * drawing states one (ST-1.7).
+ * drawing states one (ST-1.7). A main-group atom of six bonds
+ * (../elements `arrangedCentre`) stands among the metals, `mainGroup`, its
+ * arrangement given or not: given where it sets nothing, it is taken off
+ * (`filledIn`), as a biaryl's axis is.
  */
 export function blanksOf(g: SymmetryInput): Blank[] {
   const n = g.atoms.length;
@@ -111,19 +113,21 @@ export function blanksOf(g: SymmetryInput): Blank[] {
   //  across that the ligand joins by a ring of `CHELATE_RING` atoms or fewer, the metal counted - a chelate's two ends
   //  are never across, a porphyrin's opposite N may be. Bonds through the metal are not the ligand's: `ligandNear` from a
   //  donor walks no further than the metal)
-  const arranged = new Set((g.arrangements ?? []).map((x) => x.metal));
+  const ringed = starsOut(g);
+  const arranged = new Map((g.arrangements ?? []).map((x) => [x.metal, x.pairs]));
   const orderAt = new Map(g.bonds.map((b) => [b.a < b.b ? `${b.a},${b.b}` : `${b.b},${b.a}`, b.order]));
   for (let m = 0; m < n; m++) {
     const donors = around[m];
-    if (!isMetal(element(m)) || arranged.has(m) || hs(m) || (donors.length !== 4 && donors.length !== 6)) continue;
-    const joined = (p: number, q: number) => ligandNear(around, m, p, q, CHELATE_RING - 2);
+    const mainGroup = !isMetal(element(m));
+    if (!arrangedCentre(element(m), donors.length) || (mainGroup ? cagesCorner(donors, (i) => around[i]) : arranged.has(m)) || hs(m)) continue;
+    const joined = (p: number, q: number) => ligandNear(ringed, m, donorAtoms(g, p), donorAtoms(g, q), CHELATE_RING - 2);
     const unjoined = pairingsOf(donors).filter((pairing) => pairing.every(([p, q]) => !joined(p, q)));
     // (and two donors a third holds flat across from each other in every pairing: a porphyrin's opposite N, terpyridine's
     //  outer two - `heldFlat`. Pairs that cannot all be had together leave the pairings as they were: never closed by a fault)
     const held = donors.length === 6 ? heldFlat(m, donors, around, (p, q) => orderAt.get(p < q ? `${p},${q}` : `${q},${p}`) ?? 1, element) : [];
     const across = unjoined.filter((pairing) => held.every(([p, q]) => pairing.some(([x, y]) => (x === p && y === q) || (x === q && y === p))));
     const pairings = across.length ? across : unjoined;
-    if (pairings.length) out.push({ kind: "metal", at: m, pairings, own: [m], sides: [donors] });
+    if (pairings.length) out.push({ kind: "metal", at: m, pairings, own: [m], sides: [donors], ...(mainGroup ? { mainGroup: { given: arranged.has(m) } } : {}) });
   }
   // (a biaryl's axis drawn: no place of its own when blank - only a drawing states one - so where it sets nothing, its
   //  plain form is no axis at all, as a biaryl drawn with none)
@@ -149,7 +153,8 @@ export function given(g: SymmetryInput, b: Exclude<Blank, { kind: "metal" }>, up
  */
 export function valuesOf(g: SymmetryInput, b: Blank): SymmetryInput[] {
   if (b.kind !== "metal") return [given(g, b, true), given(g, b, false)];
-  return b.pairings.map((pairs) => ({ ...g, arrangements: [...(g.arrangements ?? []), { metal: b.at, pairs }] }));
+  const others = (g.arrangements ?? []).filter((x) => x.metal !== b.at);
+  return b.pairings.map((pairs) => ({ ...g, arrangements: [...others, { metal: b.at, pairs }] }));
 }
 
 /** Every way of pairing off `donors` (four: three ways; six: fifteen), each pair lower first. */
@@ -220,15 +225,34 @@ function heldFlat(m: number, donors: readonly number[], around: readonly number[
   return out;
 }
 
-/** Whether two donors `p` and `q` of metal `m` are joined, not through the metal, within `most` bonds. */
-function ligandNear(around: readonly number[][], m: number, p: number, q: number, most: number): boolean {
-  let at = [p];
-  const seen = new Set([p, m]);
+/**
+ * Each atom's neighbours as a chelate's ring counts them: the atoms of a metal's pi ligand each bonded to the metal, and the star that
+ * stands for them (`pi`) no atom of the ring - a 1,1'-bis(phosphino)ferrocene's is of six, the metal, P, C, Fe, C and P.
+ */
+function starsOut(g: SymmetryInput): number[][] {
+  const around: number[][] = g.atoms.map(() => []);
+  for (const b of g.bonds)
+    for (const p of donorAtoms(g, b.a))
+      for (const q of donorAtoms(g, b.b)) {
+        around[p].push(q);
+        around[q].push(p);
+      }
+  return around;
+}
+
+/** The atoms a metal's donor `d` binds by: a star's pi system (cyclooctadiene's C=C), else itself. */
+const donorAtoms = (g: SymmetryInput, d: number): readonly number[] => g.atoms[d].pi ?? [d];
+
+/** Whether two donors of metal `m`, binding by the atoms `from` and by the atoms `to`, are joined, not through the metal, within `most` bonds. */
+function ligandNear(around: readonly number[][], m: number, from: readonly number[], to: readonly number[], most: number): boolean {
+  let at = from;
+  const seen = new Set([...from, m]);
+  if (to.some((q) => seen.has(q))) return true;
   for (let d = 1; d <= most && at.length; d++) {
     const next: number[] = [];
     for (const x of at)
       for (const y of around[x]) {
-        if (y === q) return true;
+        if (to.includes(y)) return true;
         if (seen.has(y)) continue;
         seen.add(y);
         next.push(y);
@@ -291,7 +315,13 @@ function unconfigured(g: SymmetryInput): SymmetryInput {
  * its donors are across from each other - is such a place too, its values
  * every pairing that can be (none with a chelate's two ends across): filled
  * where all of them write one text (PtCl4 2-, Pt(en)Cl2, [Co(en)3]3+), open
- * where they do not (cisplatin with none given).
+ * where they do not (cisplatin with none given). A main-group atom of six
+ * bonds - SF6's, SF4Cl2's - is one too, but never filled: where every
+ * pairing writes one text it is written with none, one given there taken
+ * off (SF5Cl, a tris(catecholato)phosphate), so that a structure in which
+ * none is given is written as it is without any such reading; where they
+ * do not (cis- and trans-SF4Cl2), one given is written and none given is
+ * open.
  *
  * A biaryl's axis is no such place when blank - only a drawing states one -
  * so one drawn that sets nothing (a 2,6-dimethylphenyl's) is the one thing
@@ -327,25 +357,38 @@ export function filledIn(input: SymmetryInput): { input: SymmetryInput; complete
   //  sense picked by the order the atoms came in would where a search runs out of steps - Pd(PPh3)4, found in review)
   const every = blanksOf(unconfigured(g));
   const constitution = symmetryClasses(unconfigured(input));
-  const own = new Set(every.flatMap((b) => b.own));
+  const centres = new Set(every.flatMap((b) => (b.kind === "centre" ? [b.at] : [])));
+  // (a main-group atom of six bonds: a place of the groups that hold it only while its arrangement is given)
+  const plainSix = new Set<number>();
+  // (one given at a main-group atom that is no such place - a cage's corner, a tripod's - says nothing)
+  const six = new Set(every.flatMap((b) => (b.kind === "metal" && b.mainGroup ? [b.at] : [])));
+  const says = (m: number) => six.has(m) || isMetal(elementOf(g.atoms[m].el));
+  if (g.arrangements?.some((x) => !says(x.metal))) g = { ...g, arrangements: g.arrangements.filter((x) => says(x.metal)) };
+  const placed = (b: Blank) => b.kind !== "metal" || !b.mainGroup || (g.arrangements ?? []).some((x) => x.metal === b.at);
   const plainAt = new Set<number>();
   const plainBond = new Set<number>();
+  // (each group's text once written, kept from round to round: what is written holds no place and no configuration, and none comes to it)
+  const wrote = new Map<string, string>();
   const settledHere = (b: Blank) => (b.kind === "centre" && plainAt.has(b.at)) || (b.kind === "bond" && plainBond.has(b.at));
   // (asked again until nothing more settles: a place settled is no place for the groups that hold it - each sense of it one
   //  structure, so two groups alike but for it are alike - and three tert-butyls on one carbon settle it, their own centres
   //  settled first: tri-tert-butylmethanol. And a cage's bridgehead two of whose bridges are alike: `bridgesAlike`)
   for (;;) {
-    const places = new Set(every.filter((b) => !settledHere(b)).flatMap((b) => b.own));
-    const alike = groupsAlike(g, places, constitution);
-    const bridges = bridgesAlike(g, places, constitution);
+    const places = new Set(every.filter((b) => !settledHere(b) && placed(b)).flatMap((b) => b.own));
+    const alike = groupsAlike(g, places, constitution, wrote);
+    const bridges = bridgesAlike(g, places, constitution, centres, wrote);
     const more = every.filter(
       (b) => !settledHere(b) && (b.kind === "centre" || b.kind === "bond") && b.sides.some((side, k) => ends(side) || alike(b.own[k] ?? b.own[0], side) || bridges(b.own[k] ?? b.own[0], side)),
     );
-    if (!more.length) break;
+    // (and a main-group atom of six bonds all but one of whose groups are alike as wholes, as a metal's below: SF6, SF5Cl)
+    const moreSix = every.flatMap((b) => (b.kind === "metal" && b.mainGroup && !plainSix.has(b.at) && alike.allButOne(b.at, b.sides[0]) ? [b.at] : []));
+    if (!more.length && !moreSix.length) break;
     for (const b of more) {
       if (b.kind === "centre") plainAt.add(b.at);
       else if (b.kind === "bond") plainBond.add(b.at);
     }
+    for (const m of moreSix) plainSix.add(m);
+    if (g.arrangements?.some((x) => plainSix.has(x.metal))) g = { ...g, arrangements: g.arrangements.filter((x) => !plainSix.has(x.metal)) };
     g = { ...g, atoms: g.atoms.map(({ tetra, ...a }, i) => (plainAt.has(i) || !tetra ? a : { ...a, tetra })), bonds: g.bonds.map(({ stereo, ...b }, k) => (plainBond.has(k) || !stereo ? b : { ...b, stereo })) };
   }
   const settled = every.filter(settledHere);
@@ -354,8 +397,9 @@ export function filledIn(input: SymmetryInput): { input: SymmetryInput; complete
   //  carries no sense: one given taken off, none filled in, and no search - RhCl(PPh3)3's ran out of steps, found in review.
   //  A place inside those groups that
   //  sets nothing whatever else is given - each PPh3's P - is no place for this: however it is, the groups stay alike)
-  const loose = groupsAlike(g, new Set([...own].filter((x) => !settled.some((b) => b.own.includes(x)))), constitution);
-  const plainMetal = new Set(every.flatMap((b) => (b.kind === "metal" && loose.allButOne(b.at, b.sides[0]) ? [b.at] : [])));
+  const own = new Set(every.filter(placed).flatMap((b) => b.own));
+  const loose = groupsAlike(g, new Set([...own].filter((x) => !settled.some((b) => b.own.includes(x)))), constitution, wrote);
+  const plainMetal = new Set([...plainSix, ...every.flatMap((b) => (b.kind === "metal" && !b.mainGroup && loose.allButOne(b.at, b.sides[0]) ? [b.at] : []))]);
   if (plainMetal.size) g = { ...g, arrangements: (g.arrangements ?? []).filter((x) => !plainMetal.has(x.metal)) };
   // (said to whoever asks whether a metal is open - `arrangementOpen`: settled so, it is not)
   const settledMetals = [...plainMetal];
@@ -364,7 +408,8 @@ export function filledIn(input: SymmetryInput): { input: SymmetryInput; complete
   //  configuration again once another place was filled: (4-methylcyclohexylidene)acetic acid's C=C filled and then its C4,
   //  one enantiomer's text for a writing that states neither; an allene ending in that ring likewise)
   const leftNone = new Set<string>();
-  const noneKey = (b: Blank) => (b.kind === "bond" ? `b${b.at}` : b.kind === "cumulated" || b.kind === "axis" ? `${b.kind[0]}${b.ends.join(",")}` : null);
+  const noneKey = (b: Blank) =>
+    b.kind === "bond" ? `b${b.at}` : b.kind === "cumulated" || b.kind === "axis" ? `${b.kind[0]}${b.ends.join(",")}` : b.kind === "metal" && b.mainGroup ? `m${b.at}` : null;
   // (the places left: those not settled so)
   const open = (b: Blank) => !settledHere(b) && !(b.kind === "metal" && plainMetal.has(b.at)) && !leftNone.has(noneKey(b) ?? "");
   // (an axis or a cumulene of alike end atoms: filled, as before)
@@ -423,6 +468,15 @@ export function filledIn(input: SymmetryInput): { input: SymmetryInput; complete
       // (one text is one structure, whether the search finished or not: it writes the whole of it)
       if (!d) {
         const none = noneKey(b);
+        // (a main-group atom's arrangement that sets nothing: given, the structure is the one given none there, read again as that;
+        //  not given, left with none)
+        if (b.kind === "metal" && b.mainGroup) {
+          if (b.mainGroup.given) {
+            const again = filledIn({ ...input, arrangements: (input.arrangements ?? []).filter((x) => x.metal !== b.at) });
+            return { ...again, complete: again.complete && complete, searches: again.searches + searches };
+          }
+          settledMetals.push(b.at);
+        }
         if (none) leftNone.add(none);
         next = b.kind === "biaryl" ? { ...g, axes: g.axes!.filter((_, i) => i !== b.at) } : none ? g : values[0];
         text = b.kind === "biaryl" || none ? undefined : u.complete ? u.text : undefined;
@@ -465,50 +519,87 @@ function turnedOver(b: Exclude<Blank, { kind: "biaryl" | "metal" }>, automorphis
 }
 
 /**
+ * Each atom's neighbours by the bonds of `g`, each star's the atoms of its pi system too and theirs the star (../symmetry `piLinks`).
+ *
+ * What each walk of this file does at a metal, and why:
+ * - `groupsAlike` (and ./alike, which asks the same of a structure's symmetry) goes on through a metal and through a star: a group
+ *   hanging from an atom is all that moves with it when two are exchanged - a ferrocenyl is all of the ferrocene, not one ring of
+ *   it. Two groups a metal joins are two arms of one ring, as a cyclohexanol's are: no groups of their own, left to the search.
+ * - `bridgesAlike` does the same for a cage's bridges, but where a metal joins them - norbornadiene held by both its C=C - finds them
+ *   in the ligand by itself, through no metal and no star, and asks the whole structure.
+ * - `ligandNear` never goes through the metal whose donors it asks about, but through any other, each atom of a pi ligand bonded to its
+ *   metal and the star no atom of the ring (`starsOut`): how large a chelate's ring is is a matter of bonds.
+ * - `heldFlat` goes by the bonds alone and not through the metal asked: what holds two donors flat is a path of trigonal atoms, and a
+ *   star is none.
+ */
+export function withStars(g: SymmetryInput): number[][] {
+  const around = piLinks(g);
+  for (const b of g.bonds) {
+    around[b.a].push(b.b);
+    around[b.b].push(b.a);
+  }
+  return around;
+}
+
+/**
+ * `atom` as one of a group written as a molecule of its own, `index` its atoms' places there: a star's pi system by those places, an
+ * atom of it outside the group (a bridgehead, which the group's own atoms are marked by) left out.
+ */
+export function ofGroup({ pi, ...atom }: SymmetryInput["atoms"][number], index: ReadonlyMap<number, number>): SymmetryInput["atoms"][number] {
+  return pi ? { ...atom, pi: pi.flatMap((m) => index.get(m) ?? []) } : atom;
+}
+
+/**
  * Whether `at` is a bridgehead of a cage two of whose bridges are alike: every group of `side` a bridge to one other atom -
  * cut from `at` and that atom, each its own part - as quinuclidine's three to its N; and two of them alike as wholes, with no
  * place in them (`places`) and no configuration, written the same with the atoms on each bridgehead marked. Exchanging the
  * two turns both bridgeheads over and moves nothing else, and a cage's bridgeheads stand only one way to each other, so the
  * sense at `at` says nothing. Two arms of a ring are no cage (1,4-dimethylcyclohexane's cis and trans), nor are bridges to
  * different atoms (tropine's C3): a centre still (found in the chemistry check).
+ *
+ * In a metal's complex the bridges may be no parts of their own: joined by a metal that holds two of them (norbornadiene on one
+ * metal by both its C=C), or each on a metal whose own arrangement is open. The cage is then the ligand's by itself, its bridges
+ * found through no metal and no star, and the whole structure is written both ways round, everything else as given
+ * (`oneEitherWay`): one text, and the sense at `at` says nothing - PdCl2(norbornadiene); two, and it does - a bicyclooctadiene
+ * with a methyl next to one bridgehead on each C=C, on a metal with a Cl across from one C=C and a Br across from the other.
+ * `centres`: the atoms that could carry a sense.
  */
-function bridgesAlike(g: SymmetryInput, places: ReadonlySet<number>, classes: readonly number[]): (at: number, side: readonly number[]) => boolean {
-  const around: number[][] = g.atoms.map(() => []);
+function bridgesAlike(g: SymmetryInput, places: ReadonlySet<number>, classes: readonly number[], centres: ReadonlySet<number>, wrote: Map<string, string>): (at: number, side: readonly number[]) => boolean {
+  const around = withStars(g);
+  const bonded = starsOut(g);
   const order = new Map<string, number>();
   const key = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);
-  for (const b of g.bonds) {
-    around[b.a].push(b.b);
-    around[b.b].push(b.a);
-    order.set(key(b.a, b.b), b.order);
-  }
+  for (const b of g.bonds) order.set(key(b.a, b.b), b.order);
   const configured = new Set<number>();
   g.atoms.forEach((a, i) => a.tetra && configured.add(i));
   for (const b of g.bonds) if (b.stereo) [b.a, b.b].forEach((i) => configured.add(i));
   for (const x of [...(g.axes ?? []), ...(g.cumulated ?? [])]) x.atoms.forEach((i) => configured.add(i));
-  /** The part reached from `from`, never through `at` or `far`; null past GROUP_MOST atoms. */
-  const part = (from: number, at: number, far: number): number[] | null => {
+  // (the stars, and the metals: each atom ligands are drawn round, and each a star is on)
+  const metals = new Set(g.atoms.flatMap((a, i) => (a.pi ? around[i].filter((m) => !a.pi!.includes(m)).concat(i) : isMetal(elementOf(a.el)) ? [i] : [])));
+  /** The part reached from `from`, never through `at`, `far` or an atom of `held`; null past GROUP_MOST atoms. */
+  const part = (from: number, at: number, far: number, held: ReadonlySet<number>): number[] | null => {
     const seen = new Set([at, far, from]);
     const out = [from];
     for (let k = 0; k < out.length; k++)
       for (const y of around[out[k]]) {
-        if (seen.has(y)) continue;
+        if (seen.has(y) || held.has(y)) continue;
         if (out.length >= GROUP_MOST) return null;
         seen.add(y);
         out.push(y);
       }
     return out;
   };
-  /** How many atoms a bridge has along it: from its atom on `at`'s side (`from`) to the nearest of its atoms on `far`. */
+  /** How many atoms a bridge has along it, by its bonds: from its atom on `at`'s side (`from`) to the nearest of its atoms on `far`. A way through a metal's pi ligand is none. */
   const bridgeLength = (group: readonly number[], from: number, far: number): number => {
     const inGroup = new Set(group);
     let at = [from];
     const seen = new Set([from]);
     for (let d = 1; at.length; d++) {
-      if (at.some((a) => around[a].includes(far))) return d;
+      if (at.some((a) => bonded[a].includes(far))) return d;
       const next: number[] = [];
       for (const u of at)
         for (const v of around[u]) {
-          if (!inGroup.has(v) || seen.has(v)) continue;
+          if (!inGroup.has(v) || seen.has(v) || !order.has(key(u, v))) continue;
           seen.add(v);
           next.push(v);
         }
@@ -516,21 +607,28 @@ function bridgesAlike(g: SymmetryInput, places: ReadonlySet<number>, classes: re
     }
     return Infinity;
   };
-  const text = (group: readonly number[], at: number, far: number): string | null => {
+  /** A bridge written as a molecule of its own, each of its atoms bound to a bridgehead marked so - and to an atom of `held`, by which: null where a place or a configuration is in it. */
+  const text = (group: readonly number[], at: number, far: number, held: ReadonlySet<number>): string | null => {
     if (group.some((a) => places.has(a) || configured.has(a))) return null;
+    const k = `${at}>${group[0]}>${far}${held.size ? "|held" : ""}`;
+    const known = wrote.get(k);
+    if (known != null) return known;
     const index = new Map(group.map((a, i) => [a, i]));
-    const mark = (a: number) => [at, far].map((e, k) => (around[a].includes(e) ? `^${k ? "far" : "on"}${order.get(key(a, e))}` : "")).join("");
-    const atoms = group.map((a) => ({ ...g.atoms[a], el: `${g.atoms[a].el}${mark(a)}` }));
+    const mark = (a: number) =>
+      [at, far, ...around[a].filter((e) => held.has(e) && !index.has(e))].map((e, k) => (around[a].includes(e) ? `^${["on", "far"][k] ?? `held${e}`}${order.get(key(a, e)) ?? "pi"}` : "")).sort().join("");
+    const atoms = group.map((a) => ({ ...ofGroup(g.atoms[a], index), el: `${g.atoms[a].el}${mark(a)}` }));
     const bonds = g.bonds.filter((b) => index.has(b.a) && index.has(b.b)).map((b) => ({ a: index.get(b.a)!, b: index.get(b.b)!, order: b.order }));
-    return canonicalWritten({ atoms, bonds }).text;
+    const text = canonicalWritten({ atoms, bonds }).text;
+    wrote.set(k, text);
+    return text;
   };
-  return (at, side) => {
-    if (side.length < 3) return false;
+  /** The other bridgehead, and the bridge from each of `side` to it, no part through an atom of `held`; null where `at` heads no cage so. */
+  const bridgesOf = (at: number, side: readonly number[], held: ReadonlySet<number>): { far: number; own: number[][] } | null => {
+    if (side.length < 3 || side.some((n) => held.has(n))) return null;
     // (the other bridgehead: an atom of the first bridge every group of `at` reaches it by, each by its own part)
-    const first = part(side[0], at, -1);
-    if (!first) return false;
-    for (const far of first) {
-      const parts = side.map((n) => (n === far ? null : part(n, at, far)));
+    const first = part(side[0], at, -1, held);
+    for (const far of first ?? []) {
+      const parts = side.map((n) => (n === far ? null : part(n, at, far, held)));
       if (parts.some((q) => !q)) continue;
       const own = parts as number[][];
       // (each its own part, apart from the others, and each meeting the far bridgehead)
@@ -539,15 +637,58 @@ function bridgesAlike(g: SymmetryInput, places: ReadonlySet<number>, classes: re
       // (every bridge of BRIDGE_MOST atoms or fewer between the two bridgeheads, along it: a longer one lets the bridgeheads
       //  stand in or out - in,out-bicyclo[4.4.1]undecane - and their senses to each other say which)
       if (own.some((q, k) => bridgeLength(q, side[k], far) > BRIDGE_MOST)) continue;
-      for (let p = 0; p < side.length; p++)
-        for (let q = p + 1; q < side.length; q++) {
-          if (classes[side[p]] !== classes[side[q]]) continue;
-          const t = text(own[p], at, far);
-          if (t != null && t === text(own[q], at, far)) return true;
-        }
-      return false;
+      return { far, own };
     }
-    return false;
+    return null;
+  };
+  // (asked of the two bridgeheads of one cage, each of the other: written once)
+  const turned = new Map<string, boolean>();
+  /**
+   * Whether the structure is one whichever way round `at` and `far` stand, the rest as given: each written with its bridges in one
+   * order and the two of opposite sense, as a cage's bridgeheads stand to each other, and turned over together.
+   */
+  const oneEitherWay = (at: number, side: readonly number[], far: number, own: readonly (readonly number[])[]): boolean => {
+    const known = turned.get(key(at, far));
+    if (known != null) return known;
+    const plain = (a: number) => around[a].filter((x) => order.has(key(a, x)));
+    const ends = own.map((q) => q.filter((a) => order.has(key(a, far))));
+    const both = centres.has(far);
+    if (both && ends.some((e) => e.length !== 1)) return false;
+    const last = (a: number, bridges: readonly number[]) => [...bridges, ...plain(a).filter((x) => !bridges.includes(x)), ...(g.atoms[a].hs ? [-1] : [])];
+    const [near, beyond] = [last(at, side), last(far, ends.flat())];
+    const way = (volume: 1 | -1) =>
+      canonicalWritten({
+        ...g,
+        atoms: g.atoms.map((a, i) => (i === at ? { ...a, tetra: { neighbours: near, volume } } : both && i === far ? { ...a, tetra: { neighbours: beyond, volume: volume === 1 ? -1 : 1 } } : a)),
+      }).text;
+    const one = way(1) === way(-1);
+    turned.set(key(at, far), one);
+    return one;
+  };
+  // (a bridge with the stars that are its alone, whether a metal it is on has its donors' arrangement given, and whether one has a sense of
+  //  its own given: a zinc on two N of a cage, with a Cl and a Br)
+  const starred = (q: readonly number[]) => [...q, ...[...metals].filter((s) => g.atoms[s].pi?.every((a) => q.includes(a)))];
+  const arranged = (q: readonly number[]) => (g.arrangements ?? []).some((x) => x.pairs.flat().some((d) => q.includes(d) || g.atoms[d].pi?.some((a) => q.includes(a))));
+  const sensed = (q: readonly number[]) => starred(q).some((a) => around[a].some((m) => metals.has(m) && configured.has(m)));
+  return (at, side) => {
+    const whole = bridgesOf(at, side, new Set());
+    const cage = whole ?? (metals.size ? bridgesOf(at, side, metals) : null);
+    if (!cage) return false;
+    const { far, own } = cage;
+    const held: ReadonlySet<number> = whole ? new Set() : metals;
+    const pairs = side.flatMap((x, p) => side.slice(p + 1).flatMap((y, q) => (classes[x] === classes[y] ? [[own[p], own[p + 1 + q]]] : [])));
+    // (alike as wholes; or by themselves, each held by the same metals, which stay where they are with all else on them - unless which
+    //  of a metal's donors are across from each other is given, or its sense, which the exchange can change: that is for the whole
+    //  structure to say)
+    const alike = ([p, q]: number[][]) => {
+      if (!whole && (arranged(p) || sensed(p))) return false;
+      const t = text(starred(p), at, far, held);
+      return t != null && t === text(starred(q), at, far, held);
+    };
+    if (pairs.some(alike)) return true;
+    // (asked only where a metal is on one of the bridges: a metal elsewhere in the drawing says nothing of the cage)
+    const onMetal = own.some((q) => q.some((a) => metals.has(a) || around[a].some((m) => metals.has(m))));
+    return onMetal && pairs.length > 0 && oneEitherWay(at, side, far, own);
   };
 }
 
@@ -565,15 +706,12 @@ function groupsAlike(
   g: SymmetryInput,
   places: ReadonlySet<number>,
   classes: readonly number[],
+  wrote: Map<string, string>,
 ): ((at: number, side: readonly number[]) => boolean) & { all: (at: number, side: readonly number[]) => boolean; allButOne: (at: number, side: readonly number[]) => boolean } {
-  const around: number[][] = g.atoms.map(() => []);
+  const around = withStars(g);
   const order = new Map<string, number>();
   const key = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);
-  for (const b of g.bonds) {
-    around[b.a].push(b.b);
-    around[b.b].push(b.a);
-    order.set(key(b.a, b.b), b.order);
-  }
+  for (const b of g.bonds) order.set(key(b.a, b.b), b.order);
   const configured = new Set<number>();
   g.atoms.forEach((a, i) => a.tetra && configured.add(i));
   for (const b of g.bonds) if (b.stereo) [b.a, b.b].forEach((i) => configured.add(i));
@@ -582,7 +720,8 @@ function groupsAlike(
   const textOf = (at: number, root: number): string | null => {
     const k = `${at}>${root}`;
     if (texts.has(k)) return texts.get(k)!;
-    let text: string | null = null;
+    let text: string | null = wrote.get(k) ?? null;
+    if (text != null) return text;
     const group = [root];
     const seen = new Set([at, root]);
     let fits = !places.has(root) && !configured.has(root);
@@ -597,9 +736,10 @@ function groupsAlike(
       }
     if (fits) {
       const index = new Map(group.map((a, i) => [a, i]));
-      const atoms = group.map((a, i) => ({ ...g.atoms[a], el: i === 0 ? `${g.atoms[a].el}^on${order.get(key(at, root))}` : g.atoms[a].el }));
+      const atoms = group.map((a, i) => ({ ...ofGroup(g.atoms[a], index), el: i === 0 ? `${g.atoms[a].el}^on${order.get(key(at, root))}` : g.atoms[a].el }));
       const bonds = g.bonds.filter((b) => index.has(b.a) && index.has(b.b)).map((b) => ({ a: index.get(b.a)!, b: index.get(b.b)!, order: b.order }));
       text = canonicalWritten({ atoms, bonds }).text;
+      wrote.set(k, text);
     }
     texts.set(k, text);
     return text;
