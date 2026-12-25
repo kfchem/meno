@@ -121,6 +121,7 @@ export type PageCalls = Pick<
   | "numberCompounds"
   | "colourTogether"
   | "colourParts"
+  | "setLabelWeight"
   | "rewriteStructure"
   | "relayout"
   | "justExpanded"

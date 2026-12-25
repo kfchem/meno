@@ -194,6 +194,7 @@ import { useReadings } from "../../../lib/calc/readings";
 import { useCanvasRatio } from "./canvasRatio";
 import { editorLayoutOptions, startingZoom } from "./layoutOptions";
 import { labelSidesOf } from "./utils/labelSide";
+import { labelWeightOf } from "./utils/labelWeight";
 import type { LabelSide } from "../../../lib/layout/names";
 import { labelSetOf } from "../../../lib/chem/layout2d";
 import { useDrawingStyle } from "./useDrawingStyle";
@@ -2134,6 +2135,19 @@ function WorkspaceContent({
   // (the sides the right-clicked atom's label can be set to: worked out once as the menu opens, again only as its drawing changes)
   const menuSidesAtom = menu?.kind === "atom" && menu.id != null ? menu.id : null;
   const menuLabelSides = useMemo(() => (menuSidesAtom != null ? labelSidesOf(model, menuSidesAtom, layoutOpts) : null), [menuSidesAtom, model, layoutOpts]);
+  // (whether the labels right-clicked are bold, and all of them set so or regular: a selection's atoms, a ring's, or the one atom -
+  //  docs/EDITOR-2D.md, *Label weight*; worked out again only as the drawing changes)
+  const menuLabelWeight = useMemo(() => {
+    if (!menu || menu.parts3d) return undefined;
+    const ids =
+      menu.kind === "ring"
+        ? new Set(ringsOf(model).find((r) => r.key === menu.ring)?.ids ?? [])
+        : menu.selection === "here"
+          ? store.getState().sel.atoms
+          : new Set(menu.kind === "atom" && menu.id != null ? [menu.id] : []);
+    const now = labelWeightOf(model, ids, layoutOpts);
+    return now ? { ...now, set: (bold: boolean) => store.getState().setLabelWeight(ids, bold ? "bold" : null) } : undefined;
+  }, [menu, model, layoutOpts, store]);
   const keepTop = (c: Caption, next: Partial<Pick<Caption, "text" | "size" | "font" | "lines" | "marks">>): { y?: number } => {
     if (!c.width || c.arrow != null) return {};
     const set = labelSetOf(layoutOpts);
@@ -3598,6 +3612,7 @@ function WorkspaceContent({
             const bare = labelTextOf(a) === "";
             return () => store.getState().beginLabelEdit(a.id, bare ? "C" : "", { select: bare, ...(atoms ? { atoms } : {}) });
           })()}
+          labelWeight={menuLabelWeight}
           labelSide={(() => {
             // (the side its label runs to - on every atom selected with it whose label can be set so: one step)
             // (the store sets it only where it can be drawn so, in one pass: store setLabelSides)

@@ -546,7 +546,7 @@ describe("what is put on part of a group", () => {
     const amine = drawn("CNCCCCCCCC");
     const boc = (put: object): Model => ({ ...amine, atoms: amine.atoms.map((a) => (a.id === 1 ? { ...a, el: "Boc", ...put } : a)) });
     const mark = unsureAtom(boc({}), 1).atoms.find((a) => a.id === 1)!.unsure;
-    for (const put of [{ color: RED }, { highlight: YELLOW }, { unsure: mark }, { numberShown: "order" as const }]) {
+    for (const put of [{ color: RED }, { highlight: YELLOW }, { unsure: mark }, { numberShown: "order" as const }, { weight: "bold" as const }]) {
       const p = pageOf(boc(put));
       expect(await p.clean()).toBeNull();
       expect(labels(p.model())).toEqual({ 1: "Boc" });
@@ -557,22 +557,27 @@ describe("what is put on part of a group", () => {
     expect(await all.clean()).toBeNull();
     expect(labels(all.model())).toEqual({ 2: "NHBoc" });
     expect(all.model().atoms.every((a) => a.color === RED)).toBe(true);
+    const bold = pageOf({ ...red, atoms: red.atoms.map((a) => ({ ...a, weight: "bold" as const })) });
+    expect(await bold.clean()).toBeNull();
+    expect(labels(bold.model())).toEqual({ 2: "NHBoc" });
+    expect(bold.model().atoms.every((a) => a.weight === "bold")).toBe(true);
   });
 
-  it("a label drawn out gives its atoms and bonds its colour and highlight, and the atom it stands at its number", () => {
+  it("a label drawn out gives its atoms and bonds its colour and highlight, its atoms its weight, and the atom it stands at its number", () => {
     const { model, nextId } = { model: drawn("CCO"), nextId: 100 };
-    const doc = { ...createWorkspaceDocument().getState(), nextId, model: { ...model, atoms: model.atoms.map((a) => (a.id === 3 ? { ...a, el: "OTBS", color: RED, highlight: YELLOW, numberShown: "order" as const } : a)) } };
+    const doc = { ...createWorkspaceDocument().getState(), nextId, model: { ...model, atoms: model.atoms.map((a) => (a.id === 3 ? { ...a, el: "OTBS", color: RED, highlight: YELLOW, weight: "bold" as const, numberShown: "order" as const } : a)) } };
     const out = expandAbbreviation(doc, 3).model;
     // (O, Si and six C)
     const group = out.atoms.filter((a) => a.id === 3 || a.id >= 100);
     expect(group).toHaveLength(8);
-    expect(group.every((a) => a.color === RED && a.highlight === YELLOW)).toBe(true);
+    expect(group.every((a) => a.color === RED && a.highlight === YELLOW && a.weight === "bold")).toBe(true);
+    expect(out.bonds.some((b) => "weight" in b)).toBe(false);
     expect(out.bonds.filter((b) => b.color === RED && b.highlight === YELLOW)).toHaveLength(7);
     expect(out.atoms.filter((a) => a.color)).toHaveLength(8);
     expect(out.atoms.filter((a) => a.numberShown).map((a) => [a.id, a.el])).toEqual([[3, "O"]]);
     // (a group handed to it to put in the label's place - an R-group's choice - is that group, with nothing of the label's look)
     const own = expandAbbreviation(doc, 3, abbreviationStructure("OMe")!).model;
-    expect(own.atoms.filter((a) => a.color || a.highlight || a.numberShown)).toEqual([]);
+    expect(own.atoms.filter((a) => a.color || a.highlight || a.weight || a.numberShown)).toEqual([]);
     expect(own.bonds.filter((b) => b.color || b.highlight)).toEqual([]);
   });
 });

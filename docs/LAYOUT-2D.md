@@ -2816,8 +2816,8 @@ chem/tiedTo):
   would be other atoms; only *Drawn out*, which asks for it, says so. A
   map that no longer stands - a structure of it changed since, its arrow
   crossed out - holds nothing back.
-- **What is put on part of a group**: a colour, a highlight or a number
-  shown that is not one and the same on all of it, a ring filled with a
+- **What is put on part of a group**: a colour, a highlight, a label set
+  bold or a number shown that is not one and the same on all of it, a ring filled with a
   colour or given a circle, which no label has, a mark of what was hard to
   read, a single bond drawn bold, hashed or dashed. The mark while the page
   shows it (utils/readMarks): a part changed since has none, and one said
@@ -2828,7 +2828,8 @@ chem/tiedTo):
   standing where Clean-up draws the wedge of a centre on another of its
   bonds: the structure is the one that was read (document `relayout`). A
   group all of one look is written, and its label takes it; a label drawn
-  out gives its colour and highlight to the atoms and bonds it becomes
+  out gives its colour and highlight to the atoms and bonds it becomes, and
+  its weight to the atoms
   (document `writtenAsLabels`, `expandAbbreviation`).
 
 A label on the page with any of these goes into no larger one: Boc with an

@@ -358,6 +358,8 @@ const CASES: readonly Case[] = [
     outside: () => set({ id: "structure:31", highlight: "#ffe082" }),
     person: (s) => s.colourParts({ atoms: PYRIDINE, bonds: [17, 18, 19, 20, 21, 22] }, "highlight", "#ffe082"),
   },
+  // (a label bold: as its menu's Label weight makes it)
+  { entry: "change set", args: () => set({ id: "atom:3", bold: true }), outside: () => set({ id: "atom:33", bold: true }), person: (s) => s.setLabelWeight([3], "bold") },
   // (a molecule in 3D's: as the selection's handle turns it, its frames chip shows another, and Measure and Set distance... measure it)
   {
     entry: "change set",

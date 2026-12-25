@@ -238,6 +238,7 @@ some are left to the person;
 "highlight" likewise, of an atom, a bond or a structure;
 "kind" - a reaction arrow's, "reaction arrow" | "equilibrium" | "retrosynthetic" | "no reaction" | "dipole";
 "line" - a reaction arrow's, "thin" | "regular" | "thick";
+"bold" - true sets an atom's label, or a structure's labels, bold, false regular: for emphasis, nothing of chemistry;
 "heads" - a reaction arrow's "at the end" | "at both ends", an equilibrium's "half" | "full";
 an arrow between atoms' "at both ends" | "at the first end" | "at the second end" | "none";
 "lengths" - an equilibrium's two lines, "even" | "forward longer" | "backward longer";
@@ -373,6 +374,7 @@ Gives the structure as it is now, its mapped SMILES, and the new atoms' names.
 - `"kind": {"type": "string", "enum": ["reaction arrow", "equilibrium", "retrosynthetic", "no reaction", "dipole"]}`
 - `"heads": {"type": "string", "enum": ["at the end", "at both ends", "half", "full", "at the first end", "at the second end", "none"]}`
 - `"head": {"type": "string", "enum": ["open", "filled", "full", "fishhook"]}`
+- `"bold": {"type": "boolean"}`
 - `"line": {"type": "string", "enum": ["thin", "regular", "thick"]}`
 - `"lengths": {"type": "string", "enum": ["even", "forward longer", "backward longer"]}`
 - `"dash": {"type": "boolean"}`

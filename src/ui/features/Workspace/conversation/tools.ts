@@ -202,6 +202,7 @@ export function structureRead(d: WorkspaceDocument, id: number, ids: readonly nu
         ...(a.charge ? { charge: a.charge } : {}),
         ...(a.color ? { colour: a.color } : {}),
         ...(a.highlight ? { highlight: a.highlight } : {}),
+        ...(a.weight && label ? { bold: true } : {}),
         ...(rs ? { rs } : {}),
         ...(g ? { stereoGroup: g.kind === "abs" ? "abs" : `${g.kind}${g.n ?? 1}` } : {}),
         ...note(`centre-${a.id}`),

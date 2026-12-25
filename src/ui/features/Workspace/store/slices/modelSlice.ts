@@ -6,7 +6,7 @@ import { tieRenumbered, wordsNotCutFreed } from "../../utils/tiedCaptions";
 import { styleOf } from "../../../../../lib/chem/style";
 import type { Ref } from "../../../../../lib/chem/reference";
 import { wordsSet } from "../../../../../lib/chem/captions";
-import { labelSetOf } from "../../../../../lib/chem/layout2d";
+import { labelSetOf, type LabelWeight } from "../../../../../lib/chem/layout2d";
 import type { LabelSide } from "../../../../../lib/layout/names";
 import { labelSidesIn, labelSidesKept } from "../../utils/labelSide";
 import type { ShowBox } from "../../utils/viewShow";
@@ -713,6 +713,11 @@ export const createModelSlice = (
     const taking = free ? [...free].filter(([, sides]) => sides.includes(side!)).map(([id]) => id) : [...ids];
     if (!taking.length) return;
     doc.edit("label side", (d) => ops.setLabelSides(d, taking, side));
+  },
+
+  // (the labels of a part set bold from its menu, as one step; null, regular again)
+  setLabelWeight: (ids: Iterable<number>, weight: LabelWeight | null) => {
+    doc.edit("label weight", (d) => ops.setLabelWeight(d, ids, weight));
   },
 
   deleteAtom: (id: number) => {

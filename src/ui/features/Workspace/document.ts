@@ -60,7 +60,7 @@ import { freshRecordsId, freshStackId, settledRecords, unmarked } from "./utils/
 import { byItself, movedAsOne, separated, superposedAnew, superposedOn, superpositionsSettled, toldApartBy } from "./utils/superposition3d";
 import type { Superposition } from "../../../lib/chem/superpose";
 import { arrowsWithWords, inArrowReach, wordsSet, type WordsMark } from "../../../lib/chem/captions";
-import { labelSetOf } from "../../../lib/chem/layout2d";
+import { labelSetOf, type LabelWeight } from "../../../lib/chem/layout2d";
 import { isBox, moved as shapeMoved } from "../../../lib/chem/shapes";
 import { GAP_MOST, sameBranch, type Cycle, type CycleBranch } from "../../../lib/chem/cycle";
 import type { InkStroke } from "../../../lib/chem/ink";
@@ -363,6 +363,19 @@ export function setLabelSides(doc: WorkspaceDocument, ids: Iterable<number>, sid
     changed = true;
     const { labelSide: _was, ...rest } = a;
     return side ? { ...rest, labelSide: side } : rest;
+  });
+  return changed ? { ...doc, model: { ...doc.model, atoms } } : doc;
+}
+
+/** `doc` with the labels of the atoms `ids` set bold - or, `weight` null, regular again: a look alone (store/types `Atom.weight`; docs/EDITOR-2D.md, *Label weight*). */
+export function setLabelWeight(doc: WorkspaceDocument, ids: Iterable<number>, weight: LabelWeight | null): WorkspaceDocument {
+  const these = new Set(ids);
+  let changed = false;
+  const atoms = doc.model.atoms.map((a) => {
+    if (!these.has(a.id) || (a.weight ?? null) === weight) return a;
+    changed = true;
+    const { weight: _was, ...rest } = a;
+    return weight ? { ...rest, weight } : rest;
   });
   return changed ? { ...doc, model: { ...doc.model, atoms } } : doc;
 }
@@ -1079,6 +1092,9 @@ function oneAtom(a: Atom): boolean {
   return isElementSymbol(a.el) || (a.abbrev ?? abbreviationStructure(a.el))?.atoms.length === 1;
 }
 
+/** What an atom drawn in the place of `a` keeps of its look: its label bold (*Label weight*), as a group is drawn out of a label or written as one. */
+const asBold = (a: Pick<Atom, "weight">): Pick<Atom, "weight"> => (a.weight ? { weight: a.weight } : {});
+
 /**
  * An abbreviation drawn out as the atoms it stands for - as the file gave
  * them, turned to where its bond goes now, or the dictionary's, laid out
@@ -1094,7 +1110,8 @@ function oneAtom(a: Atom): boolean {
  * the label that could have an E and a Z is marked open, as the label
  * showed neither (lib/chem/openAtLabel) - but where the group lies as it
  * was drawn (`abbrev`), and the label not in line with that bond. Its
- * atoms and bonds take the label's colour and highlight, and the atom it
+ * atoms and bonds take the label's colour and highlight, its atoms its
+ * weight (`asBold`), and the atom it
  * is attached by its number shown; all of them stay a part of the
  * structure the label was a part of.
  */
@@ -1165,6 +1182,7 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
       ...(z != null ? { z } : {}),
       ...(stereoCentre ? { stereoCentre: true } : {}),
       ...look,
+      ...(group ? {} : asBold(a)),
       ...(k === head && !group && a.numberShown ? { numberShown: a.numberShown } : {}),
       ...(!group && a.joined != null ? { joined: a.joined } : {}),
     };
@@ -1318,7 +1336,7 @@ export function writtenAsLabels(doc: WorkspaceDocument, groups: readonly Written
     const held = isElementSymbol(g.label) ? placedAbbreviation(g.label, toward, NOMINAL_BOND_LENGTH) : null;
     atoms = atoms.flatMap((a) =>
       a.id === g.at
-        ? [{ id: a.id, x: a.x, y: a.y, r: a.r, el: g.label, ...(a.color ? { color: a.color } : {}), ...(a.highlight ? { highlight: a.highlight } : {}), ...(a.numberShown ? { numberShown: a.numberShown } : {}), ...(a.joined != null ? { joined: a.joined } : {}), ...(held ? { abbrev: { ...held, ...(toward ? { toward } : {}) } } : {}) }]
+        ? [{ id: a.id, x: a.x, y: a.y, r: a.r, el: g.label, ...(a.color ? { color: a.color } : {}), ...(a.highlight ? { highlight: a.highlight } : {}), ...asBold(a), ...(a.numberShown ? { numberShown: a.numberShown } : {}), ...(a.joined != null ? { joined: a.joined } : {}), ...(held ? { abbrev: { ...held, ...(toward ? { toward } : {}) } } : {}) }]
         : ids.has(a.id)
           ? []
           : [a],
@@ -1374,7 +1392,7 @@ export function contractToAbbreviation(
   };
   const atoms = doc.model.atoms
     .filter((a) => !ids.has(a.id) || a.id === attachId)
-    .map((a) => (a.id === attachId ? { id: a.id, x: a.x, y: a.y, r: a.r, el: label, abbrev } : a));
+    .map((a) => (a.id === attachId ? { id: a.id, x: a.x, y: a.y, r: a.r, el: label, ...asBold(a), abbrev } : a));
   const bonds = doc.model.bonds.filter((b) => !(ids.has(b.a) && ids.has(b.b)));
   return relationsOn({ ...doc, model: { atoms, bonds } }, doc);
 }

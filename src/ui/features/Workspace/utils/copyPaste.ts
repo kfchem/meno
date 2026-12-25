@@ -570,6 +570,12 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     for (const k of ["color", "highlight"] as const) if (!isColour(x[k])) delete out[k];
     return out;
   };
+  // (an atom's label bold, only where it reads as such: docs/EDITOR-2D.md, *Label weight*)
+  const withWeight = <T extends { weight?: unknown }>(x: T): T => {
+    const out = { ...x };
+    if (x.weight !== "bold") delete out.weight;
+    return out;
+  };
   // (where it was read from a figure, and what was unsure of it then, only where they read as such)
   const withRead = <T extends { seen?: unknown; unsure?: unknown }>(x: T): T => {
     const out = { ...x };
@@ -649,7 +655,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
   // (what a file of an earlier form leaves unsaid of the groups its labels hold, settled as it is read: chem/groupsSince)
   return groupsSettled({
     // (a flat drawing kept for *Draw flat* to give back, where each part of it is whole: utils/flatMemory)
-    atoms: atoms.map((a) => flatKeptRead(withNumber(withSide(withCentreKept(withMagnified(withStack(withRead(withColours(withMarks({ r: 0.9, ...a }, ["chargeAt", "stereoAt"])))))))), "atom") as Atom),
+    atoms: atoms.map((a) => flatKeptRead(withNumber(withSide(withCentreKept(withMagnified(withStack(withRead(withWeight(withColours(withMarks({ r: 0.9, ...a }, ["chargeAt", "stereoAt"]))))))))), "atom") as Atom),
     bonds: crossingsHeld({ atoms: [], bonds: bonds.map((b) => flatKeptRead(withBondKept(withCrossingsRead(withRead(withColours(withMarks(b, ["stereoAt"]))))), "bond")) as Bond[] }).bonds,
     ...(relations.length ? { relations } : {}),
     ...(Object.keys(ringFills).length ? { ringFills } : {}),
