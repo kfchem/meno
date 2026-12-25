@@ -42,7 +42,7 @@ import { drawnHashesAsked, imaginaryOf, recordNow, recordNumber, structureInputO
 import { identitiesAsked } from "./chem/identityOff";
 import { partsOf } from "./workflow/parts";
 import { useNotices } from "../../notices";
-import { carriedOf, isWorkspaceFile, notKeptSaid, workspaceFile, type KeptWays } from "./utils/workspace";
+import { carriedOf, isWorkspaceFile, notKeptSaid, nowhereSaid, workspaceFile, type KeptWays } from "./utils/workspace";
 import { leftOutSavedSaid } from "./utils/readNotes";
 import { bondsAt, notePictureMarks, pictureMarks, stereoPictureSpots3d } from "./utils/molecule3d";
 import { isSkeleton } from "./utils/completeness";
@@ -1112,7 +1112,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
           if (!(await agreedTo())) return false;
         }
         const write = async () => {
-          const { bytes, notKept, lastHolds, overHolds, appended } = at.file;
+          const { bytes, notKept, nowhere, lastHolds, overHolds, appended } = at.file;
           // (only now, the size warning answered, what Meno found nowhere sent from what the page holds of it - one at a time:
           //  what is sent is only what the answer keeps, and nothing is set down for a save cancelled)
           await sendPieces(at.jobs);
@@ -1133,7 +1133,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
             // (its own files and its steps' job files, each added by Meno from where it is as it is written)
             [...appended, ...at.jobs.appended],
           );
-          return { ...done, notKept };
+          return { ...done, notKept, nowhere };
         };
         let written: Awaited<ReturnType<typeof write>> | undefined;
         while (!written) {
@@ -1155,7 +1155,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
             if (!(await agreedTo())) return false;
           }
         }
-        const { kept, old, now, notKept } = written;
+        const { kept, old, now, notKept, nowhere } = written;
         putBack = [];
         store.getState().markSavedAs(kept, at.written, at.jobs.records);
         store.getState().markLeftKept();
@@ -1178,6 +1178,9 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         if (noRoom) said.push(noRoom);
         // (a file kept beside it is always named)
         if (keptAs && !said.some((x) => x!.includes(keptAs))) said.push(keptBesideSaid(keptAs));
+        // (and the structures left out of it: they lie nowhere on the page)
+        const lost = nowhereSaid(nowhere);
+        if (lost) said.push(lost);
         setError(said.length ? said.join(" ") : null);
         return true;
       } finally {

@@ -1,8 +1,9 @@
 /**
  * Conversations on the page, as edits to the document (conversation/types):
  * one put down, changed, taken away - each a step of the page's history -
- * and what is said and sent added to one, which is no step of it: undo
- * does not take back what was said, nor what was sent (`amend`).
+ * and what is said and sent added to one, and what it may do switched,
+ * which are no step of it: undo takes back neither what was said and sent,
+ * nor what the person lets it do (`amend`).
  */
 import type { WorkspaceDocument } from "../document";
 import { framedForCard } from "../pageGl/conversationCard";
@@ -21,6 +22,18 @@ export function addConversation(doc: WorkspaceDocument, frame: { x0: number; y0:
   const id = doc.nextConversationId ?? 1;
   const made: Conversation = { id, x0, y0, x1, y1, ...(wholePage ? { wholePage: true as const } : {}), rights: { ...NEW_RIGHTS }, said: [], sent: [] };
   return { ...doc, conversations: [...(doc.conversations ?? []), made], nextConversationId: id + 1 };
+}
+
+/** `doc` with rows of what was said in the conversation `id` each another instead, as `instead` gives it: a reading held back refused, an answer that went marked as sent. */
+export function saidInstead(doc: WorkspaceDocument, id: number, instead: ReadonlyMap<Said, Said>): WorkspaceDocument {
+  if (!instead.size || !doc.conversations?.some((c) => c.id === id)) return doc;
+  return { ...doc, conversations: doc.conversations.map((c) => (c.id === id ? { ...c, said: c.said.map((x) => instead.get(x) ?? x) } : c)) };
+}
+
+/** `doc` with `entry` taken out of the send log of the conversation `id`: a request that never left after all. */
+export function notSent(doc: WorkspaceDocument, id: number, entry: Sent): WorkspaceDocument {
+  if (!doc.conversations?.some((c) => c.id === id && c.sent.includes(entry))) return doc;
+  return { ...doc, conversations: doc.conversations.map((c) => (c.id === id ? { ...c, sent: c.sent.filter((x) => x !== entry) } : c)) };
 }
 
 /** What may be changed of a conversation: its frame (made as large as its card needs), whether it sees the whole page, its rights, its connection (null: none). */

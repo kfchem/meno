@@ -655,8 +655,8 @@ function* renderSteps(
  */
 const PICTURE_MOST_PIXELS = 48_000_000;
 
-/** A picture's molecules in 3D drawn (`solidsDrawnInSteps`): the canvas, where on the page it goes, and its pixels to the page's unit. */
-export type SolidsDrawn = { canvas: HTMLCanvasElement; bounds: Bounds; pxPerWorld: number };
+/** A picture's molecules in 3D drawn (`solidsDrawnInSteps`): the canvas, where on the page it goes, and its pixels to the page's unit; and how many of the atom numbers shown it leaves out, where it does. */
+export type SolidsDrawn = { canvas: HTMLCanvasElement; bounds: Bounds; pxPerWorld: number; numbersLeftOut?: number };
 
 /** A picture's layout, as far as its molecules in 3D are drawn from it: its zoom, their marks, and their measurements. */
 type SolidsLayout = { zoom: number; solids?: Parameters<typeof solidsBounds>[0]; measures?: readonly MeasureMark[] };
@@ -708,7 +708,7 @@ function solidsGiven(drawn: Rendered3D | null, pxPerWorld: number): SolidsDrawn 
   if (!drawn) return null;
   // (atom numbers too small in the picture to read, or with no room on their balls, are left out of it: how many, said in Meno's log)
   if (drawn.numbersLeftOut > 0) console.warn(`Meno: a picture of molecules in 3D left out ${drawn.numbersLeftOut} of their atom numbers, too small to read in it or with no room on their balls.`);
-  return { canvas: drawn.canvas, bounds: drawn.bounds, pxPerWorld };
+  return { canvas: drawn.canvas, bounds: drawn.bounds, pxPerWorld, ...(drawn.numbersLeftOut > 0 ? { numbersLeftOut: drawn.numbersLeftOut } : {}) };
 }
 
 /**

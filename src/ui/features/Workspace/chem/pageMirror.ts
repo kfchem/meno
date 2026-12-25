@@ -46,7 +46,7 @@ export function mirroredConfiguration<C extends IsomerConfiguration>(c: C): C {
  * image's identity comes first. Itself where they are one (no stereo, a
  * meso form), or where the drawing cannot be read whole - a wedge it does
  * not read, a label written out, a ring bound to a metal through a star -
- * so that nothing is taken for a mirror image that is not one.
+ * so that nothing is taken for a mirror image that is not one; nor where the two identities did not come.
  */
 export async function madeAs(part: Model, isomer: IsomerConfiguration): Promise<"itself" | "mirror"> {
   if (part.atoms.some((a) => !isElementSymbol(a.el) || a.abbrev) || part.bonds.some((b) => b.endpoints?.length)) return "itself";
@@ -55,8 +55,8 @@ export async function madeAs(part: Model, isomer: IsomerConfiguration): Promise<
   const own = withConfiguration(input, isomer);
   if (!own) return "itself";
   // (the two identities worked out off the drawing thread - chem/identityOff)
-  const [text, mirror] = (await identitiesAsked([own, turned(own)])).map((f) => f.text);
-  return mirror < text ? "mirror" : "itself";
+  const [text, mirror] = await identitiesAsked([own, turned(own)]);
+  return !text.late && !mirror.late && mirror.text < text.text ? "mirror" : "itself";
 }
 
 /** `input` with `isomer`'s centres and double bonds given their configurations - none where one names an atom or bond it does not have. */

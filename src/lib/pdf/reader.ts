@@ -14,6 +14,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { isLocked, markLocked, markUnlocked } from "../doc/locked";
 import { markHad, markNotHad } from "../doc/notHad";
 import { sha256Hex } from "../binary/sha256";
+import { keptWorker } from "../work/keptWorker";
 
 /**
  * A PDF held: what it is known by, its size, and each page's width and height, in points. One locked with a password it was
@@ -125,73 +126,36 @@ export type DrawnPart = { bitmap: ImageBitmap; w: number; h: number; ms: number 
 /** What is asked to be drawn: a page's part at a scale, in pixels a point. */
 export type PartAsk = { sha256: string; page: number; scale: number; x?: number; y?: number; w?: number; h?: number };
 
-/** A picture's PNG decoded here, on the drawing's thread: where there is no worker, or the worker cannot decode it. */
+/** A picture's PNG decoded here, on the drawing's thread: where there is no worker, or the worker did not decode it. One tile, a few ms at most. */
 const decodedHere = (body: Uint8Array): Promise<ImageBitmap> =>
   createImageBitmap(new Blob([body as BlobPart], { type: "image/png" }), { imageOrientation: "flipY", premultiplyAlpha: "none" });
 
-let decoder: Worker | null = null;
-/** The worker could not be started, or failed: every picture decoded here from then on, as before. */
-let decoderDead = false;
-let decodes = 0;
-const decoding = new Map<number, { body: Uint8Array; resolve: (b: ImageBitmap) => void; reject: (e: unknown) => void }>();
-
-/** The worker gone: the pictures waiting on it decoded here, and every one after. */
-function decoderFailed(): void {
-  decoderDead = true;
-  decoder?.terminate();
-  decoder = null;
-  for (const [id, w] of [...decoding]) {
-    decoding.delete(id);
-    decodedHere(w.body).then(w.resolve, w.reject);
-  }
-}
+/** How many parts are drawn at once: PDFium draws one at a time, and the rest are on their way. */
+const AT_ONCE = 4;
+/** The longest one picture may take to be decoded, in ms. */
+const DECODED_MOST_MS = 10_000;
+const decoder = keptWorker<{ body: Uint8Array }, { bitmap: ImageBitmap }>(() => new Worker(new URL("./decodeWorker.ts", import.meta.url), { type: "module" }), {
+  most: DECODED_MOST_MS,
+  ahead: AT_ONCE,
+});
 
 /**
  * A picture's PNG decoded in a worker (./decodeWorker), all of it, before it comes back: none of its decoding left for the frame it is put on
  * the graphics card in. The Mac's WebKit can leave a picture made on the main thread undecoded until its first use, which was the upload
- * inside a frame: the long frames of a heavy PDF's scroll. Where the worker cannot be had, or cannot decode one, it is decoded here, as
- * before: a PDF is never left without its pictures.
+ * inside a frame: the long frames of a heavy PDF's scroll. One the worker did not decode is decoded here: a PDF is never left without its
+ * pictures.
  */
 export function decodedOff(body: Uint8Array): Promise<ImageBitmap> {
-  if (typeof Worker === "undefined" || decoderDead) return decodedHere(body);
-  if (!decoder) {
-    try {
-      decoder = new Worker(new URL("./decodeWorker.ts", import.meta.url), { type: "module" });
-    } catch {
-      decoderDead = true;
-      return decodedHere(body);
-    }
-    decoder.onmessage = (e: MessageEvent<{ id: number; bitmap?: ImageBitmap; error?: string }>) => {
-      const w = decoding.get(e.data.id);
-      if (!w) return;
-      decoding.delete(e.data.id);
-      // (one the worker could not decode: decoded here)
-      if (e.data.bitmap) w.resolve(e.data.bitmap);
-      else decodedHere(w.body).then(w.resolve, w.reject);
-    };
-    decoder.onerror = decoderFailed;
-    decoder.onmessageerror = decoderFailed;
-  }
-  const id = ++decodes;
-  return new Promise((resolve, reject) => {
-    decoding.set(id, { body, resolve, reject });
-    const copy = body.slice();
-    try {
-      decoder!.postMessage({ id, body: copy }, [copy.buffer]);
-    } catch {
-      // (it could not be sent: decoded here)
-      decoding.delete(id);
-      decodedHere(body).then(resolve, reject);
-    }
-  });
+  if (typeof Worker === "undefined") return decodedHere(body);
+  // (sent as a copy: of these bytes alone, where they lie in more)
+  return decoder.ask({ body: body.byteLength === body.buffer.byteLength ? body : body.slice() }).then(
+    (a) => a.bitmap,
+    () => decodedHere(body),
+  );
 }
 
 /** For the tests: the worker let go, as a fresh start has it. */
-export function decoderForgotten(): void {
-  decoder = null;
-  decoderDead = false;
-  decoding.clear();
-}
+export const decoderForgotten = (): void => decoder.letGo();
 
 async function draw(ask: PartAsk): Promise<DrawnPart> {
   await holding.get(ask.sha256);
@@ -216,9 +180,6 @@ async function draw(ask: PartAsk): Promise<DrawnPart> {
     : await createImageBitmap(new ImageData(new Uint8ClampedArray(body.buffer, body.byteOffset, body.byteLength), w, h), { imageOrientation: "flipY" });
   return { bitmap, w, h, ms };
 }
-
-/** How many parts are drawn at once: PDFium draws one at a time, and the rest are on their way. */
-const AT_ONCE = 4;
 
 type Waiting = { ask: PartAsk; nearness: () => number; wanted: () => boolean; resolve: (d: DrawnPart | null) => void; reject: (e: unknown) => void };
 const queue: Waiting[] = [];

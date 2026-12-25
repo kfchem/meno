@@ -132,11 +132,12 @@ export const NO_BROWSER = `No Chromium-family browser was found: set ${BROWSER_V
 /**
  * A page in the browser: an expression evaluated in it, its value given
  * back; a command of the DevTools protocol sent to it (`send`: a key, the
- * pointer); and its events heard (`on`: what it says in its console).
+ * pointer), or to the whole browser (`browser`); and its events heard (`on`: what it says in its console).
  */
 export type Page = {
   evaluate<T>(expression: string): Promise<T>;
   send<T>(method: string, params?: object): Promise<T>;
+  browser<T>(method: string, params: object): Promise<T>;
   on(method: string, heard: (params: unknown) => void): void;
 };
 
@@ -162,6 +163,7 @@ export async function withBrowserPage<T>(path: string, url: string, ready: strin
       const { targetId } = await cdp.send<{ targetId: string }>("Target.createTarget", { url });
       const { sessionId } = await cdp.send<{ sessionId: string }>("Target.attachToTarget", { targetId, flatten: true });
       const page: Page = {
+        browser: (method, params) => cdp.send(method, params),
         async evaluate<V>(expression: string) {
           const r = await cdp.send<{ result: { value?: V }; exceptionDetails?: { text: string; exception?: { description?: string } } }>(
             "Runtime.evaluate",

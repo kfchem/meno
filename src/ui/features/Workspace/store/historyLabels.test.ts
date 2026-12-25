@@ -25,7 +25,7 @@ describe("a bond's change in the history", () => {
 describe("the other steps the history named in a way a chemist would not", () => {
   it("a run stopped is listed as stopped, not as run", () => {
     const runs = source("stepRuns.ts");
-    const stopped = [...runs.matchAll(/doc\.edit\("([^"]+)"[^\n]*stopped: true/g)].map((m) => m[1]);
+    const stopped = [...runs.matchAll(/\bedit\("([^"]+)"[^\n]*stopped: true/g)].map((m) => m[1]);
     expect(stopped.length).toBeGreaterThan(0);
     expect(new Set(stopped)).toEqual(new Set(["stop step"]));
   });

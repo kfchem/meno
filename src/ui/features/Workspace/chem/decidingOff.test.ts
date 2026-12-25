@@ -23,6 +23,7 @@ class FakeWorker {
   postMessage(message: { id: number; input: unknown; until: number }) {
     this.posted.push(message);
   }
+  terminate() {}
   answer(i: number, a: object) {
     this.onmessage?.({ data: { id: this.posted[i].id, ...a } } as MessageEvent);
   }
@@ -61,7 +62,7 @@ describe("which open places decide, worked out off the page within a time", () =
     vi.stubGlobal("Worker", FakeWorker);
     const { decidingOff, NOT_IN_TIME } = await import("./decidingOff");
     const late = decidingOff(smilesInput("CC(O)CC"), 3000);
-    made[0].answer(0, { ok: false, late: true });
+    made[0].answer(0, { ok: false, error: NOT_IN_TIME });
     await expect(late).rejects.toThrow(NOT_IN_TIME);
     const stopped = decidingOff(smilesInput("CC(O)CC"), 3000);
     made[0].onerror?.({ message: "gone" } as ErrorEvent);
@@ -101,7 +102,8 @@ describe("the worker that decides places", () => {
 
   it("gives it up past its time, at the first identity written, and says it was late - not that it failed", async () => {
     const ask = await workerScope();
-    expect(await ask({ id: 3, input: smilesInput("CC(O)CC"), until: Date.now() - 1 })).toEqual({ id: 3, ok: false, late: true });
+    const { NOT_IN_TIME } = await import("./decidingOff");
+    expect(await ask({ id: 3, input: smilesInput("CC(O)CC"), until: Date.now() - 1 })).toEqual({ id: 3, ok: false, error: NOT_IN_TIME });
   });
 });
 

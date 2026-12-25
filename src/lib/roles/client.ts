@@ -271,6 +271,9 @@ export class ChemError extends Error {}
 /** No answer in the time a request was given from its hand-over: the worker held on it is started afresh (lib/plugins/queue). */
 export class ChemTimeout extends ChemError {}
 
+/** A request its worker was never handed after all: the backend refused to, as a `converse` with no key kept, in the backend's words. */
+export class ChemNotAsked extends ChemError {}
+
 /** A request let go of by whoever asked it (`Ask.signal`): Stop on a 3D structure being made, say. */
 export class ChemStopped extends ChemError {}
 
@@ -385,9 +388,11 @@ export class ChemClient {
    * if given, for what takes long; or let go of by `signal`. With `heard`,
    * each part of the answer the worker sends as it comes (`{id, partial}`,
    * its words so far said on) is given to it, and the answer is waited for
-   * `ms` again from each.
+   * `ms` again from each. `args` may be how they are made: made once, as the
+   * request is handed over to the worker - after those it waits behind - so
+   * that they are as they are then; not to be made any more, it fails, saying why.
    */
-  request<Op extends ChemOp>(op: Op, args: ChemRequests[Op]["args"], ask: number | Ask = {}, heard?: (text: string) => void): Promise<ChemRequests[Op]["result"]> {
+  request<Op extends ChemOp>(op: Op, args: ChemRequests[Op]["args"] | (() => ChemRequests[Op]["args"]), ask: number | Ask = {}, heard?: (text: string) => void): Promise<ChemRequests[Op]["result"]> {
     const o: Ask = { ...this.more, ...(typeof ask === "number" ? { ms: ask } : ask) };
     const ms = o.ms ?? this.timeoutMs;
     // (its worker gone: asked of no one, so failing at once - not after its time, nor stopping the worker that runs now)
@@ -405,7 +410,9 @@ export class ChemClient {
       const p: Pending = { resolve: resolve as (v: unknown) => void, reject, ...(heard ? { heard, again: wait } : {}) };
       this.pending.set(id, p);
       const watch = this.watch;
-      const line = JSON.stringify({ id, op, ...this.always[op], ...args });
+      let made: string | undefined;
+      const lineOf = (asked: ChemRequests[Op]["args"]) => JSON.stringify({ id, op, ...this.always[op], ...asked });
+      const line = typeof args === "function" ? () => (made ??= lineOf(args())) : lineOf(args);
       // (handed over: its time runs from now - and a sending refused, a converse with no key kept, fails it at once, in the backend's words)
       const begun = (sent: unknown) => {
         if (this.pending.get(id) !== p) return;
@@ -416,7 +423,7 @@ export class ChemClient {
             if (this.pending.get(id) !== p) return;
             this.drop(id, p);
             this.watch?.settled(id);
-            reject(new ChemError(e instanceof Error ? e.message : String(e)));
+            reject(new ChemNotAsked(e instanceof Error ? e.message : String(e)));
           });
       };
       const signal = o.signal;
@@ -451,7 +458,13 @@ export class ChemClient {
         return;
       }
       watch?.sent(id);
-      begun(this.transport.send(line));
+      try {
+        begun(this.transport.send(typeof line === "string" ? line : line()));
+      } catch (e) {
+        this.drop(id, p);
+        watch?.settled(id);
+        reject(new ChemError(e instanceof Error ? e.message : String(e)));
+      }
     });
   }
 
