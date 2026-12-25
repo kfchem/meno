@@ -171,8 +171,8 @@ Every text file has LF line endings, on Windows too: `.gitattributes` sees
 to it, so git stores LF whatever an editor writes.
 
 CI (`.github/workflows/ci.yml`) runs all of the above on every pull request:
-typecheck, lint, tests and build on Ubuntu, and `cargo check` / `clippy` /
-`test` on Windows. Releases are built by `.github/workflows/release.yml`
+typecheck, lint and build on Ubuntu, the tests on Ubuntu and on Windows, and
+`cargo check` / `clippy` / `test` on Windows and on macOS. Releases are built by `.github/workflows/release.yml`
 ([`docs/RELEASING.md`](docs/RELEASING.md)). The website is in [`site/`](site/)
 and is published to GitHub Pages by `.github/workflows/pages.yml`, with
 the manual built into it ([`docs/MANUAL.md`](docs/MANUAL.md)).

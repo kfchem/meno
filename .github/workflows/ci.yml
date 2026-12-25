@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   frontend:
-    name: Frontend (typecheck, lint, test, build)
+    name: Frontend (typecheck, lint, build)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -28,7 +28,6 @@ jobs:
       - run: npm run check:tauri
       - run: npm run typecheck
       - run: npm run lint
-      - run: npm test
       - run: npm run build
       # Meno opened in a browser page, without the desktop shell, and worked
       # there (scripts/browser/README.md): the runner's own browser.
@@ -43,10 +42,35 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
 
-  frontend-windows:
-    name: Frontend tests on Windows
+  frontend-tests:
+    name: Frontend tests on ${{ matrix.system.name }}, part ${{ matrix.part }} of 6
+    # The tests in six parts side by side, each a sixth of the test files: in
+    # one row they took the hosted runners 35 to 55 minutes. A part that fails
+    # leaves the others running, so that one run names every failure.
     # Windows is the primary target, and some faults show only there: paths
     # written with backslashes, processor time counted in steps of ~15.6 ms.
+    strategy:
+      fail-fast: false
+      matrix:
+        system:
+          - { name: Linux, runner: ubuntu-latest }
+          - { name: Windows, runner: windows-latest }
+        part: [1, 2, 3, 4, 5, 6]
+    runs-on: ${{ matrix.system.runner }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # The time limit guards against a test that hangs; the hosted runners
+      # take several times longer than a desk machine on the heaviest exact
+      # checks, so each test here gets 20 s instead of the default 5 s.
+      - run: npm test -- --shard=${{ matrix.part }}/6 --testTimeout=20000
+
+  frontend-windows:
+    name: Frontend in a browser page on Windows
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -55,10 +79,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # The time limit guards against a test that hangs; the hosted Windows
-      # runner takes several times longer than a desk machine on the heaviest
-      # exact checks, so each test here gets 20 s instead of the default 5 s.
-      - run: npm test -- --testTimeout=20000
       - run: npm run browser-page
         timeout-minutes: 5
       # What a failed run of it left: what the page held, and a picture of it.
