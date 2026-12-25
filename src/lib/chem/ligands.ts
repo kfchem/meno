@@ -6,7 +6,7 @@ import { hydrogenCounts } from "./perception/hydrogens";
 import { readSmiles, type SmilesAtom, type SmilesBond } from "./smiles";
 import { ELEMENTS } from "./elements";
 import { coordinatedByDonors, drawnRoundMetal, labelNotElement, mainGroupMetal } from "./perception/elements";
-import { movedBond } from "./structureBonds";
+import { movedAtom, movedBond } from "./structureBonds";
 
 /**
  * The ligands of transition-metal chemistry, and the complexes written with
@@ -53,6 +53,9 @@ export const OCTAHEDRON_EDGES: readonly (readonly [number, number])[] = [
  * (`attach`: an atom, or the star at the centre of a pi system bound through
  * all its atoms - `haptic` says which), and its stars' pi systems. A group
  * is attached by one atom; a chelating ligand by several; a complex by none.
+ * A stereocentre's neighbours (`tetra`) are these atoms' indices, -1 its H -
+ * and, at the atom a group is attached by, `OUTSIDE` (./structureBonds) for
+ * the atom outside, which only what the group is put on knows.
  */
 export type GroupStructure = {
   atoms: SmilesAtom[];
@@ -735,15 +738,11 @@ export function complexStructure(
   const axes: Axial[] = [];
   const parts: string[] = [];
 
-  /** Adds `s`'s atoms and bonds; the index its first atom has now. */
-  const add = (s: GroupStructure): number => {
+  /** Adds `s`'s atoms and bonds, attached to the atom `outside` where it is a group; the index its first atom has now. */
+  const add = (s: GroupStructure, outside?: number): number => {
     const at = atoms.length;
     // (a centre's neighbours by index, moved with it)
-    atoms.push(
-      ...s.atoms.map((a) =>
-        a.tetra ? { ...a, tetra: { ...a.tetra, neighbours: a.tetra.neighbours.map((n) => (n < 0 ? n : n + at)) } } : { ...a },
-      ),
-    );
+    atoms.push(...s.atoms.map((a) => movedAtom(a, (i) => i + at, outside)));
     for (const b of s.bonds) bonds.push(movedBond(b, (i) => i + at));
     for (const h of s.haptic ?? []) haptic.push({ star: h.star + at, atoms: h.atoms.map((e) => e + at) });
     for (const ax of s.axes ?? []) {
@@ -801,7 +800,8 @@ export function complexStructure(
             const s: GroupStructure = ["F", "Cl", "Br", "I", "H", "O"].includes(it.label)
               ? { atoms: [{ el: it.label, hs: 0 }], bonds: [], attach: [0] }
               : groupOf(it.label)!;
-            const at = add(s);
+            // (a bridging one is on several metals: a centre on them all states nothing)
+            const at = add(s, it.bridging ? undefined : metal);
             const oxo = it.label === "O";
             // (an oxo: M=O - uranyl's O=U=O - or a μ-oxo, M-O-M: bound singly to each)
             bind(metal, s.attach[0] + at, true, oxo && !it.bridging);

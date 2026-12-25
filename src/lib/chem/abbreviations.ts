@@ -29,7 +29,7 @@ import { ELEMENTS as TABLE } from "./elements";
 import { notMetal } from "./perception/elements";
 import { VALENCE } from "./formula";
 import { CARRIERS } from "./perception/hydrogens";
-import { movedBond } from "./structureBonds";
+import { movedAtom, movedBond, OUTSIDE } from "./structureBonds";
 
 export type Abbreviation = {
   /** How it is written when its bond comes in from the left: OTBS, CO2Me. */
@@ -339,7 +339,7 @@ export function byRule(label: string): (GroupStructure & { name: string }) | nul
       if (!m || !s) return null;
       for (let k = 0; k < (m[1] ? Number(m[1]) : 1); k++) {
         const at = atoms.length;
-        atoms.push(...s.atoms.map((a) => (a.tetra ? { ...a, tetra: { ...a.tetra, neighbours: a.tetra.neighbours.map((n) => (n < 0 ? n : n + at)) } } : { ...a })));
+        atoms.push(...s.atoms.map((a) => movedAtom(a, (i) => i + at)));
         bonds.push(...s.bonds.map((b) => movedBond(b, (i) => i + at)));
         for (const ax of s.axes ?? []) {
           axes.push({ atoms: [ax.atoms[0] + at, ax.atoms[1] + at], refs: [ax.refs[0] + at, ax.refs[1] + at], sense: ax.sense });
@@ -495,7 +495,7 @@ function ionStructure(label: string): (GroupStructure & { name: string }) | null
     const bonds: GroupStructure["bonds"] = [];
     for (let k = 0; k < n; k++) {
       const at = atoms.length;
-      atoms.push(...one.atoms.map((a) => ({ ...a })));
+      atoms.push(...one.atoms.map((a) => movedAtom(a, (i) => i + at)));
       bonds.push(...one.bonds.map((b) => movedBond(b, (i) => i + at)));
     }
     return { atoms, bonds, attach: [], name: `${n} ${counted[1]}` };
@@ -1021,7 +1021,12 @@ export function bondedAbbreviationStructure(label: string): GroupStructure | nul
   return a ? smilesGroup(a.smiles) : null;
 }
 
-/** A group's SMILES, "*" first, as its structure. */
+/**
+ * A group's SMILES as its structure, the "*" taken out of it wherever it is
+ * written: every atom, and every neighbour a stereocentre or a double bond's
+ * cis or trans names, by its number without it - and a centre the "*" is
+ * bonded to with the atom outside (`OUTSIDE`) in its place.
+ */
 export function smilesGroup(smiles: string): GroupStructure {
   const read = readSmiles(smiles);
   const star = read.atoms.findIndex((x) => x.el === "*");
@@ -1061,7 +1066,7 @@ export function smilesGroup(smiles: string): GroupStructure {
   return {
     atoms: keep.map((i) => {
       const { aromatic: _aromatic, cls: _cls, ...atom } = read.atoms[i];
-      return atom;
+      return movedAtom(atom, (n) => (n === star ? OUTSIDE : index.get(n)));
     }),
     bonds,
     attach: [attach],

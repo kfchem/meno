@@ -9,6 +9,7 @@
  */
 import { lowestOthers, saidOf, type Said } from "../../../../lib/chem/perception/stereo/compare";
 import type { DrawnStereo } from "../../../../lib/chem/perception/stereo/from2d";
+import { readStereo } from "../../../../lib/layout/drawn";
 import type { CisTrans } from "../../../../lib/chem/perception/stereo/types";
 import { drawingOf } from "../chem/drawing";
 import type { Atom, Bond, Model } from "../store/types";
@@ -251,6 +252,17 @@ export function keptBondMoved(k: KeptBond, to: ReadonlyMap<number, number>): Kep
   if (!refs || ends === null) return undefined;
   const named = ends ? { ends } : {};
   return "axis" in k ? { axis: { refs, sense: k.axis.sense, ...named } } : { set: { refs, cis: k.set.cis, ...named } };
+}
+
+/**
+ * `drawn`, `was` with labels of it drawn out as the atoms `group`, those keeping what their own marks say wherever `was` keeps any: a
+ * label's atom keeps none of its group's, and a reader of what is kept would take each of its centres and double bonds as not stated.
+ */
+export function groupsKept(drawn: Model, was: Model, group: ReadonlySet<number>): Model {
+  if (!group.size || !keepsAny(was)) return drawn;
+  const { atoms, bonds } = drawingOf(drawn);
+  const said = saidOf(atoms, bonds, drawn.atoms.map((a) => a.id), () => false, readStereo(atoms, bonds));
+  return withKept(drawn, group, keptFrom(drawn, { said, unread: new Map(), open: new Set() }));
 }
 
 /**

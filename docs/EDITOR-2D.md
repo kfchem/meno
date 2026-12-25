@@ -4051,6 +4051,11 @@ All hover-based, as above.
   files, the clipboard's MOL and the copied SMILES** (chem/drawing
   `forFlatReaders`): each centre a perspective drawing shows is written as
   a wedge from what is kept, for a reader that knows only wedges.
+  **A label's atom keeps none of its group's**: wherever the group is drawn
+  out to be read or laid out - its identity, the copied SMILES, Clean-up -
+  its atoms keep what their own marks say (configuration/kept
+  `groupsKept`), so that it is the same compound beside a structure that
+  keeps some.
 - **Nothing is said on a wedge or an atom for what the drawing states**
   (the maintainer's report on 0.1.27: a chip on a wedge nobody
   understood; before, the pointer resting on a wedge, a bond or an atom
@@ -4516,8 +4521,17 @@ All hover-based, as above.
   panel *Save as abbreviation* opens is about the group as it was: it
   closes when the group changes under it - an undo taking an atom of it
   away, a bond among them, a charge (until 2026-10-13, Save then showed
-  the label on what was left: a "tBu" holding an isopropyl). An
-  abbreviation's structure has no stereo: where the group's bonds, or
+  the label on what was left: a "tBu" holding an isopropyl). The SMILES
+  typed for one in Settings keeps the centres it marks (@, @@) and its
+  double bonds' cis and trans, wherever its "*" stands: the atom the label
+  is bonded to is the "*"'s place among a centre's neighbours, an H where
+  it is bonded to nothing, and a centre there states nothing on two bonds
+  (lib/chem/structureBonds `movedAtom`, abbreviationPlace
+  `placedStructure`). Up to 0.1.37 such a centre could be drawn
+  inverted: a label is read anew by its SMILES, on an old page too, but a
+  group drawn out of one by then keeps the wedges it was given and is to
+  be looked at. One saved from a selection has no stereo: where the
+  group's bonds, or
   its one bond out, show any - a wedge or hash, a wavy bond, a double
   bond drawn crossed, or a double bond's cis or trans as it is drawn
   (read as Meno reads a drawing's stereo: a group off the bond's line at
