@@ -1501,7 +1501,15 @@ at` the services that take it, by their plugins' names, "PubChem" or
 "PubChem and …" - and first only where nothing else reads the text. Every
 plugin that takes it is asked, at once, and every answer waited for: none
 is chosen over another, and a plugin that takes nothing of it is asked
-nothing. The
+nothing. A dictionary on this computer (a plugin that fills *A structure
+found by its name, in a dictionary on this computer*) is asked before any
+service: a compound it has by that name is drawn, or several offered, and
+no service is asked - nothing goes out, and no question is put; where it
+has none, the services are asked as they are without it. The row says so:
+`Look up "aspirin" in` the dictionary, `then at` the services. That it had
+none is said only where nothing was found anywhere; a failure of its own
+is said, and the services asked all the same - as they are where it is
+taken away while the field is open. The
 rows stand on one line, always: where they do not fit, the typed text in
 the lookup's quotes is shortened first, with an ellipsis, the words about it
 whole, and a reading only after that. Nothing
@@ -1513,7 +1521,7 @@ look up goes there. Nothing else does."), for each service in turn,
 remembered as any purpose and withdrawn in Settings, *Network*; a no sends
 nothing there, and says so. What looks it up is started as the name is
 typed, where only a look-up reads the text and the person has allowed it
-before (`readyToLookUp`): nothing is sent by that, and sending the name
+before, or it is a dictionary on this computer (`readyToLookUp`): nothing is sent by that, and sending the name
 then waits for the service alone. While it is looked up the row says
 *Looking up…* beside a small turning mark, from two seconds on for how
 long, and *Stop* comes beside it after a moment. *Stop*, or another text
@@ -1553,11 +1561,14 @@ is, one step to undo named by its title and id ("Add aspirin (CID 2244)");
 several are offered, none chosen for the chemist, in the plugins' order and
 each service's own - under each service's name where more than one found
 any - each by its title, formula and id, and in words what is not plain
-about it (*1 of 3 stereocentres not defined*, *2 parts*, a charge), with
+about it (*Entries differ on the configuration*, where the plugin says that
+the name's entries of that compound contradict each other and nothing tells
+which is meant - never drawn at once, though it is the only one given; *1 of
+3 stereocentres not defined*, *2 parts*, a charge), with
 how many more each service has; the arrows go through them all. The
 services with none are said together ("PubChem and … have no compound by
 this name"), and each error in its plugin's words, after its name where
-several were asked. A service that gives a compound's structure alone, its
+several were asked and it does not begin with it. A service that gives a compound's structure alone, its
 SMILES or MOL block, gives nothing else of it: its formula, charge, parts
 and stereo are Meno's own reading of the structure (PLUGINS.md, *The
 contract*), worked out where several are offered and their rows say it -
@@ -1572,11 +1583,14 @@ formula is read as a database writes one, its charge at the end ("Fe+2");
 written as some write an ion ("Fe2+"), it reads as two irons and +1, and
 unlike the record's charge it is not drawn. Stereocentres or double bonds the service leaves
 undefined are drawn open, and said, never given a configuration. Offline,
-the row is dimmed and says the services need the network; where those
+the row is dimmed and says the services need the network - but with a
+dictionary on this computer that takes the text it is offered as ever,
+naming the dictionary alone, and a name it does not have is answered by
+that and by what each service needs; where those
 that take the text are all taken away, it is dimmed and says to add them.
 Where no plugin here takes the text as a name and nothing reads it, a
 quiet *Look it up as a name…* under what went wrong offers the plugins
-online that look names up; once one is added, what was typed is looked up
+online that look names up, a dictionary for this computer among them; once one is added, what was typed is looked up
 only on the chemist's Enter. Where a plugin says that some entries under
 the name could not be looked up now (PLUGINS.md, *The contract*, `unasked`),
 what was found is not the whole list: it is offered in rows, one compound

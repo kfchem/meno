@@ -6,10 +6,15 @@ import { systemHere } from "../../../lib/plugins/here";
 import type { System } from "../../../lib/plugins/manifest";
 import { listOnline } from "../../../lib/plugins/online";
 import type { RoleId } from "../../../lib/plugins/roles";
+import { ASKED_IN_TURN, NAMES_ROLE } from "./chem/nameLookup";
 
-/** The plugins online offered for a role: those of the list that fill it, made for this system and this Meno, and not here already (lib/plugins/catalogue `offersOf`). */
+/**
+ * The plugins online offered for a role: those of the list that fill it, made for this system and this Meno, and not here already
+ * (lib/plugins/catalogue `offersOf`). For a name to be looked up, those of either names role, in the order they would be asked.
+ */
 export function offeredHere(role: RoleId, catalogue: Catalogue, system: System | null = systemHere()): CatalogueEntry[] {
-  return offeredFor(role, offersOf(catalogue, new Map(ALL_PLUGINS.map((p) => [p.id, p.version])), system));
+  const offers = offersOf(catalogue, new Map(ALL_PLUGINS.map((p) => [p.id, p.version])), system);
+  return (role === NAMES_ROLE ? ASKED_IN_TURN.flat() : [role]).flatMap((r) => offeredFor(r, offers));
 }
 
 /**

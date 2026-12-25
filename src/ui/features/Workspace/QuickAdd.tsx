@@ -29,12 +29,11 @@ import { ORBITAL_ICONS, ORBITALS_ICON } from "./orbitalIcons";
 import { FormulaText } from "../../abbreviations/FormulaText";
 import { rolePlugin } from "../../../lib/roles/worker";
 import { useNetwork } from "../../../lib/net/network";
-import { fitting, foundIn, foundNotes, listSaid, lookupHosts, lookupPurpose, NAMES_ROLE, onlyFound, unaskedSaid, type Answer, type FoundBy, type NamedStructure } from "./chem/nameLookup";
-import { lookUpNames, notAddedSaid, offlineSaid, readyToLookUp } from "./chem/nameLookupRun";
+import { fitting, foundIn, foundNotes, listSaid, lookUpAsked, onlyFound, unaskedSaid, type Answer, type FoundBy, type NamedStructure } from "./chem/nameLookup";
+import { lookUpNames, lookUpRow, nameFinders, readyToLookUp } from "./chem/nameLookupRun";
 import { useReaders } from "../../../lib/calc/workers";
 import { ArrowPathIcon } from "@heroicons/react/24/outline";
 import { Elapsed } from "../../controls/Elapsed";
-import { pluginsFilling } from "../../../lib/calc/catalog";
 
 /** What Quick Add puts down where it was opened. */
 export type QuickAddChoice = "bond" | "text" | "arrow" | "plus" | "push" | "link" | "cycle" | "slide" | "print" | "pen" | "conversation" | "chair" | "haworth" | "newman";
@@ -345,7 +344,7 @@ export default function QuickAdd({
 }) {
   const [open, setOpen] = useState<QuickPanel>(wired ? "calculations" : typed ? "smiles" : "none");
   // (the SMILES icon named for names too, once a plugin looks them up)
-  const rowName = (c: { id: string; name: string }) => (c.id === "smiles" && onFound && pluginsFilling(NAMES_ROLE).length ? "SMILES or name" : c.name);
+  const rowName = (c: { id: string; name: string }) => (c.id === "smiles" && onFound && nameFinders().length ? "SMILES or name" : c.name);
   const calcOpen = open === "calculations";
   // (the Calculations rows made the first time they are opened - not as Quick Add opens, where they are shut and would
   //  only add to its first frame - and kept from then on, so that they ease shut whole)
@@ -617,14 +616,14 @@ function SmilesField({
   //  draws nothing - ./quickAddSmiles `fieldReadings`)
   const { readings, group, refused } = useMemo(() => fieldReadings(text, named, onGroup, onTemplate), [text, named, onGroup, onTemplate]);
   // (the plugins that look names up, and of them those that take the text; the network's state, for a lookup that cannot go out)
-  const finders = onFound ? pluginsFilling(NAMES_ROLE) : [];
+  const finders = onFound ? nameFinders() : [];
   const fit = fitting(text, finders);
   const offline = useNetwork((n) => n.offline);
   // (those known not to be added - taken away, or their set-up not done - left out; none else, and the lookup is offered as such: nothing asked of the network for it)
   const readers = useReaders((r) => r.state);
   const away = (id: string) => readers[id] === "absent" || readers[id] === "removing";
-  const reach = fit.filter((p) => !away(p.id));
-  const finderAway = fit.length > 0 && !reach.length;
+  // (what the row says, and who can answer now - offline, a dictionary on this computer all the same: chem/nameLookupRun)
+  const row = lookUpRow(text.trim(), fit, away, offline);
   // (a group typed is no name to look up)
   const lookable = fit.length > 0 && text.trim().length > 0 && !group && !refused;
   // (with a lookup offered, every reading is offered beside it - a SMILES alone too - and the lookup last: ./quickAddSmiles)
@@ -639,10 +638,10 @@ function SmilesField({
   const [pick, setPick] = useState(0);
   const answers = looked && "answers" in looked ? looked.answers : null;
   // (a name typed that only a look-up reads: what looks it up started now, before it is sent - nothing goes out: chem/nameLookupRun)
-  const early = lookupChosen && !offered.length && !offline ? reach : null;
+  const early = lookupChosen && !offered.length ? row.now : null;
   const earlyIds = early?.map((p) => p.id).join(" ") ?? "";
   useEffect(() => {
-    if (earlyIds) readyToLookUp(pluginsFilling(NAMES_ROLE).filter((p) => earlyIds.split(" ").includes(p.id)));
+    if (earlyIds) readyToLookUp(nameFinders().filter((p) => earlyIds.split(" ").includes(p.id)));
   }, [earlyIds]);
   const all = useMemo(() => (answers ? foundIn(answers) : []), [answers]);
   // (offered to choose from: several - or one, where another could not be looked up now: chem/nameLookup `onlyFound`)
@@ -718,10 +717,10 @@ function SmilesField({
         setBusy(false);
       });
   };
-  /** The text looked up at every plugin that takes it, as the chemist chose: one found among them all drawn at once, several offered, none or errors said - or, Quick Add closed since, said on the page. */
+  /** The text looked up at the plugins that take it, in turn, as the chemist chose: one found among them all drawn at once, several offered, none or errors said - or, Quick Add closed since, said on the page. */
   const lookUp = (name: string) => {
-    const asking = fitting(name, finders).filter((p) => !away(p.id));
-    if (!asking.length || offline) return;
+    const { asking, now } = lookUpRow(name, fitting(name, finders), away, offline);
+    if (!now.length) return;
     const mine = ++asked.current;
     setError(null);
     setNeeds(null);
@@ -729,7 +728,8 @@ function SmilesField({
     setLooked({ name, going: true, since: Date.now() });
     void sendLookUp(
       name,
-      asking.map((p) => ({ name: p.name, purpose: lookupPurpose(p.id, lookupHosts(p)) })),
+      // (offline, a service is asked too, after a dictionary that has nothing: its answer says that it needs the network)
+      lookUpAsked(now),
       (signal) => lookUpNames(asking, name, undefined, signal),
       ask,
       () => asked.current === mine,
@@ -824,10 +824,10 @@ function SmilesField({
           lookup={
             lookable
               ? {
-                  text: going ? "Looking up…" : offline ? offlineSaid(reach.length ? reach : fit) : finderAway ? notAddedSaid(fit) : `Look up “${text.trim()}” at ${listSaid(reach.map((p) => p.name))}`,
-                  typed: going || offline || finderAway ? undefined : text.trim(),
+                  text: going ? "Looking up…" : row.says,
+                  typed: going || !row.now.length ? undefined : text.trim(),
                   chosen: lookupChosen,
-                  dim: (offline || finderAway) && !going,
+                  dim: !row.now.length && !going,
                   since: looked && "going" in looked ? looked.since : undefined,
                   onStop: letGo,
                   onChoose: () => {

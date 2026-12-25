@@ -55,6 +55,12 @@ describe("the line's own steps", () => {
     expect(offeredHere("smiles", catalogue, "windows").map((e) => e.id)).toEqual(["any"]);
   });
 
+  it("offers, for a name to look up, a dictionary for this computer beside the services outside Meno - and for another role neither", () => {
+    const catalogue = listed([entry({ id: "far", name: "Far Names", roles: ["names"] }), entry({ id: "near", name: "Near Names", roles: ["names-here"] }), entry({ id: "sketch", name: "Sketch interface", roles: ["smiles"] })]).catalogue as Catalogue;
+    expect(offeredHere("names", catalogue, "macos").map((e) => e.id)).toEqual(["near", "far"]);
+    expect(offeredHere("smiles", catalogue, "macos").map((e) => e.id)).toEqual(["sketch"]);
+  });
+
   it("asks for the list, as it appears, never forcing a fetch: only the person's click does", async () => {
     const asked: (boolean | undefined)[] = [];
     await listShown(async (again) => void asked.push(again));
