@@ -1061,12 +1061,21 @@ A render plugin declares the motions it makes of a film in its role's `motions`,
 
 | Field | Meaning |
 |---|---|
-| `id` | The motion's id: lowercase letters, digits and hyphens; none of Meno's own (`turn`, `frames`, `vibration`). |
+| `id` | The motion's id: lowercase letters, digits and hyphens; none of Meno's own (`turn`, `frames`, `vibration`, `several`). |
 | `label` | What the card's *Moving* calls it. |
 | `description` | A short sentence saying what it is. |
 | `shortest` | How short a film of it can be and still be read, in seconds, from 0 to 600: `film`, a whole film's; `loop`, a Loop's, where that is longer; `change`, each change's, for a motion that changes one molecule into the next. Meno counts the changes - one fewer than the molecules, or as many in a Loop - and asks no film shorter (docs/RENDER.md, *How long a film can be*). |
 
 | `fixed` | The choices it is always made with, whatever was chosen: each `{id, value, why}` - an option of the role's, or Render's own, its value, and why, which the card says under it (`"This motion is made with light traced"`). The card offers that choice alone (docs/RENDER.md, *The card's parts*). |
+
+A motion that can be one of several in a film (docs/RENDER.md, *Several motions in one film*) says besides:
+
+| Field | Meaning |
+|---|---|
+| `starts` | What its film begins with: `whole`, the molecule as Meno wrote it, at rest; `empty`, none of it; or `dark`, the molecule out of the dark - then it can only be a film's first. |
+| `ends` | What its film ends with: `whole` or `empty`. |
+
+Both, or neither: with one left out, or one amiss, the motion is a whole film's alone, as every motion was before these fields. They are read of a preset's motions (*Presets*), which have a file for the renderer to run; and only where the interface they are brought through is of version 1.1.0 or later, from which a renderer takes the entry's `steps`: each `{from, motion: {id, file}, molecule, next?, frames}`, in order, their frames adding up to the film's. The entry's `presets` then holds every plugin a motion is `from`, and none of them says a `motion`. Each motion begins with what the one before it ended with.
 
 *Once or Loop* is Meno's, for every declared motion: the entry says it (`mode`: `once` or `loop`), and Meno counts a Loop's changes, and its `loop` length, by it.
 

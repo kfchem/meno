@@ -214,7 +214,7 @@ import Pictures2D from "./components/Pictures2D";
 import { filmPlaying, playFilm } from "./components/pictureTextures";
 import RenderCard from "./render/RenderCard";
 import Renders2D from "./render/Renders2D";
-import { renderer, startRender } from "./render/renders";
+import { moleculeNames, renderer, startRender } from "./render/renders";
 import type { Motion } from "./render/renderScene";
 import { savePictureFile } from "./render/savePicture";
 import TextSheets2D from "./components/TextSheets2D";
@@ -2513,6 +2513,7 @@ function WorkspaceContent({
             motions={rendering.motions}
             surfaces={rendering.surfaces}
             molecules={rendering.ids.length}
+            names={moleculeNames(store.getState().molecules3d.filter((m) => rendering.ids.includes(m.id)))}
             onCancel={() => setRendering(null)}
             onRender={(ask, options) => {
               const ids = rendering.ids;

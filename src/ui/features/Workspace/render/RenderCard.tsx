@@ -7,12 +7,18 @@ import OptionsForm from "../../../options/OptionsForm";
 import { presetsFor, type PythonPlugin } from "../../../../lib/calc/catalog";
 import { useReaders } from "../../../../lib/calc/workers";
 import type { Motion, RenderAsk } from "./renderScene";
-import { askOf, fixedChosen, bySection, filmLength, looksOffered, remembered, renderContext, renderOptions, withFixed, type Kind } from "./renderOptions";
-import { handOff, notOfferedSaid, presetOffer, presetOptionsKey, presetOptionsShown } from "./presets";
+import { asChosen, askOf, fixedChosen, bySection, filmLength, looksOffered, remembered, renderContext, renderOptions, withFixed, type Kind } from "./renderOptions";
+import SeveralMotions from "./SeveralMotions";
+import { firstList, SEVERAL, stepMotions, stepsAmiss, stepsOf, stepsOffered, type FilmList, type MoleculeName } from "./filmSteps";
+import { ChoicesEasing } from "../MenuChoice";
+import { asTaken, handOff, notOfferedSaid, presetOffer, presetOptionsKey, presetOptionsShown } from "./presets";
 import { PLAIN_STUDIO } from "../../../../lib/plugins/manifest";
 import { OPTION_SECTIONS, type OptionSection } from "../../../../lib/options";
 import { useInFront } from "../../../layouts/inFront";
 import { escapeLeft } from "../../../controls/keys";
+
+/** What a film of several motions is remembered under (lib/settings/appSettings `options`): how its molecules change, and what it opens and closes with. */
+const LIST_KEPT = "render:several";
 
 /** What each part of the card is called. */
 const PART_NAMES: Record<OptionSection, string> = { look: "Look", render: "Render", scene: "Scene", motion: "Motion" };
@@ -30,6 +36,7 @@ export default function RenderCard({
   motions,
   surfaces,
   molecules = 1,
+  names,
   onRender,
   onCancel,
 }: {
@@ -40,6 +47,8 @@ export default function RenderCard({
   surfaces: boolean;
   /** How many molecules are rendered: a film that changes one into the next is as long as its changes need. */
   molecules?: number;
+  /** What each of them is called, in the order the scene has them. */
+  names?: readonly MoleculeName[];
   onRender: (ask: RenderAsk, options: OptionValues) => void;
   onCancel: () => void;
 }) {
@@ -49,7 +58,7 @@ export default function RenderCard({
   // (what the plugins added bring it through its interface - looks, studios, motions - each offered once, after Meno's and its own)
   const readers = useReaders((s) => s.state);
   const added = new Set(Object.keys(readers).filter((id) => readers[id] === "added"));
-  const offered = presetsFor(plugin, added);
+  const offered = asTaken(presetsFor(plugin, added), plugin.interfaces);
   const ownMotions = plugin.roleMotions.render ?? [];
   const offer = presetOffer(
     offered,
@@ -67,21 +76,31 @@ export default function RenderCard({
   const [chosenPresets, setChosenPresets] = useState<Record<string, OptionValues>>({});
   const picked = chosen[kind] ?? valuesOf(plain, saved[remembered(kind)]);
   const theirValues = chosenTheirs ?? valuesOf(plugin.roleOptions.render ?? [], saved[roleOptionsRole("render")]);
+  // (several motions, one after another: the list of them, and what the renderer is handed of it)
+  const stepping = stepMotions(offer.motions);
+  const steppers = stepsOffered(stepping);
+  const [listed, setListed] = useState<FilmList | null>(null);
+  const list = listed ?? firstList(molecules, steppers, saved[LIST_KEPT] as OptionValues | undefined);
+  const several = kind === "film" && picked.motion === SEVERAL;
+  const loop = picked.mode === "loop";
+  const steps = several ? stepsOf(list, stepping, steppers, loop) : [];
+  const moved = [...new Set(steps.map((s) => s.motion.id))];
   // (a film no shorter than its motion can be read in - for a change, its changes' - a length chosen before raised to it)
-  const { length, values: lengthened } = filmLength(kind, picked, declared, molecules);
+  const { length, values: lengthened } = filmLength(kind, picked, declared, molecules, steps);
+  const amiss = several ? stepsAmiss(steps, Number(lengthened.seconds), Number(lengthened.fps)) : undefined;
   // (what the motion is always made with, and the background a studio is itself - shown so and said why, whatever was chosen)
-  const fixed = fixedChosen(kind, lengthened, declared, offer.studios);
+  const fixed = fixedChosen(kind, lengthened, declared, offer.studios, moved);
   const mine = withFixed(renderOptions(kind, motions, surfaces, looks, declared, length, offer.studios), lengthened, fixed);
   const yours = withFixed(theirs, theirValues, fixed);
   const values = mine.values;
   const own = mine.options;
   const ours = bySection(own);
-  const setMine = (v: OptionValues) => setChosen((c) => ({ ...c, [kind]: v }));
+  const setMine = (v: OptionValues) => setChosen((c) => ({ ...c, [kind]: asChosen(v, picked, values) }));
   // (the renderer's options are told the card's choices and what is rendered, `kind`; a part with none of them shown has no heading)
   const theirContext = renderContext(values, kind);
   const its = bySection(shownOptions(yours.options, yours.values, theirContext));
   // (the options of the plugins whose looks, studio or motion are chosen, each its own values: in the parts each says)
-  const picks = { look: String(values.look), studio: typeof values.studio === "string" ? values.studio : undefined, motion: kind === "film" ? String(values.motion) : undefined };
+  const picks = { look: String(values.look), studio: typeof values.studio === "string" ? values.studio : undefined, motion: kind === "film" ? String(values.motion) : undefined, ...(several ? { motions: moved } : {}) };
   const presetValues = Object.fromEntries(offered.map((o) => [o.from.id, chosenPresets[o.from.id] ?? valuesOf(o.presets.options, saved[presetOptionsKey(o.from.id)])]));
   const theirsShown = presetOptionsShown(offered, offer, picks, presetValues, theirContext).map((t) => ({ ...t, parts: bySection(t.options) }));
   // (a choice made last that nothing added brings now: said, in a line each, and the first used for this render)
@@ -117,8 +136,9 @@ export default function RenderCard({
     rememberOptions(remembered(kind), values);
     rememberOptions(roleOptionsRole("render"), theirValues);
     for (const o of offered) if (chosenPresets[o.from.id]) rememberOptions(presetOptionsKey(o.from.id), chosenPresets[o.from.id]);
+    if (several) rememberOptions(LIST_KEPT, { change: list.change, opens: list.opens, closes: list.closes });
     const presets = handOff(offered, offer, picks, presetValues);
-    onRender({ ...askOf(kind, values), ...(presets.length ? { presets } : {}) }, yours.values);
+    onRender({ ...askOf(kind, values), ...(several ? { steps } : {}), ...(presets.length ? { presets } : {}) }, yours.values);
   };
 
   return (
@@ -126,6 +146,7 @@ export default function RenderCard({
       role="dialog"
       aria-labelledby="render-title"
       layout
+      layoutScroll
       initial={{ opacity: 0, y: -4 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -4 }}
@@ -168,7 +189,14 @@ export default function RenderCard({
               <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-gh-gray">{part === "own" ? plugin.name : PART_NAMES[part]}</h3>
               {/* (Meno's own first, then the renderer's - a look's own choices just under it - and what Meno folds, last) */}
               <div className="space-y-3">
-                {ours[part].some((o) => !o.group) && <OptionsForm options={ours[part].filter((o) => !o.group)} values={values} onChange={setMine} context={yours.values} />}
+                {/* (the motion, and under it the list of several, before the film's length and rate) */}
+                {part === "motion" && ours.motion.some((o) => o.id === "motion") && <OptionsForm options={ours.motion.filter((o) => o.id === "motion")} values={values} onChange={setMine} context={yours.values} />}
+                {part === "motion" && stepping.length > 0 && (
+                  <ChoicesEasing open={several} name="The film's motions" className="-mx-3">
+                    <SeveralMotions list={list} names={names ?? Array.from({ length: molecules }, (_, i) => ({ text: `Molecule ${i + 1}` }))} offered={steppers} loop={loop} onChange={setListed} />
+                  </ChoicesEasing>
+                )}
+                {ours[part].some((o) => !o.group && o.id !== "motion") && <OptionsForm options={ours[part].filter((o) => !o.group && o.id !== "motion")} values={values} onChange={setMine} context={yours.values} />}
                 {its[part].length > 0 && <OptionsForm options={its[part]} values={yours.values} onChange={setChosenTheirs} context={theirContext} />}
                 {brought.map((t) => (
                   <OptionsForm key={t.from.id} options={t.parts[part as Exclude<typeof part, "own">]} values={presetValues[t.from.id]} onChange={(v) => setChosenPresets((c) => ({ ...c, [t.from.id]: v }))} context={theirContext} />
@@ -189,14 +217,16 @@ export default function RenderCard({
           ))}
       </motion.div>
       {/* (kept in view at the card's foot, however many options there are above: on its own ground, parted from them by a line, so that none shows through it) */}
-      <div className="sticky -bottom-3 -mx-3 -mb-3 flex justify-end gap-2 border-t border-gh-line bg-white px-3 pb-3 pt-3">
+      <div className="sticky -bottom-3 -mx-3 -mb-3 flex items-center justify-end gap-2 border-t border-gh-line bg-white px-3 pb-3 pt-3">
+        {amiss && <span className="mr-auto text-xs text-gh-gray">{amiss}</span>}
         <button onClick={onCancel} className="rounded-md border border-gh-line px-3 py-1.5 outline-none hover:bg-gh-base focus-visible:border-accel-base focus-visible:ring-2 focus-visible:ring-accel-lightbase">
           Cancel
         </button>
         <button
           ref={renderRef}
           onClick={go}
-          className="rounded-md border border-accel-base bg-accel-lightbase px-3 py-1.5 outline-none hover:brightness-95 focus-visible:ring-2 focus-visible:ring-accel-base/40"
+          disabled={!!amiss}
+          className="rounded-md border border-accel-base bg-accel-lightbase px-3 py-1.5 outline-none transition-opacity duration-150 ease-meno disabled:opacity-40 hover:brightness-95 focus-visible:ring-2 focus-visible:ring-accel-base/40"
         >
           Render
         </button>

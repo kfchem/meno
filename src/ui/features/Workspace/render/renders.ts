@@ -25,6 +25,8 @@ import { finished, jobFolder, jobOf, readJobLog, removeJob, runningOf, startJob,
 import type { OptionValues } from "../../../../lib/options";
 import { CANVAS_LOOK, finishEntry, motionEntry, tooShort } from "./renderOptions";
 import { withPresets } from "./presets";
+import type { MoleculeName } from "./filmSteps";
+import { formulaOf } from "../../../../lib/io/coordinates";
 import { lookFor, tooOld } from "../../../../lib/plugins/installed";
 import { holdFilm } from "../../../../lib/picture/held";
 import { FILM_FOR_SLIDES } from "../../../../lib/picture/image";
@@ -267,7 +269,7 @@ export async function startRender(store: EditorStore, ids: readonly number[], as
       paths.set(decl.name, where);
     }
     const client = await pluginClient(plugin);
-    const entry = withPresets({ scene: SCENE, film: ask.kind === "film", width: rendered.width, height: rendered.height, frames: rendered.frames, fps: rendered.fps, ...finishEntry(ask.finish), ...motionEntry(ask) }, ask.presets, CANVAS_LOOK.id);
+    const entry = withPresets({ scene: SCENE, film: ask.kind === "film", width: rendered.width, height: rendered.height, frames: rendered.frames, fps: rendered.fps, ...finishEntry(ask.finish), ...motionEntry(ask, rendered.frames) }, ask.presets, CANVAS_LOOK.id);
     const prepared = readPrepared(await client.prepare("render", [entry], options, cores), 1);
     if (typeof prepared === "string") return fail(prepared);
     const p = prepared[0];
@@ -324,7 +326,7 @@ export async function startRender(store: EditorStore, ids: readonly number[], as
   };
   try {
     const client = await pluginClient(plugin);
-    const entry = withPresets({ scene: SCENE, film: ask.kind === "film", width: rendered.width, height: rendered.height, frames: rendered.frames, fps: rendered.fps, ...finishEntry(ask.finish), ...motionEntry(ask) }, ask.presets, CANVAS_LOOK.id);
+    const entry = withPresets({ scene: SCENE, film: ask.kind === "film", width: rendered.width, height: rendered.height, frames: rendered.frames, fps: rendered.fps, ...finishEntry(ask.finish), ...motionEntry(ask, rendered.frames) }, ask.presets, CANVAS_LOOK.id);
     const said = (await client.collect("render", [entry], options, {}, log, state)) as { why?: unknown; made?: unknown };
     if (typeof said?.why === "string") return failed(said.why.trim().slice(0, 300) || "It did not say why");
     const { page: made, forSlides } = madeOf(said?.made);
@@ -414,6 +416,20 @@ export function stopRenders(store: EditorStore): Promise<void> {
 /** What a render is called: after the molecule rendered, where it is one with a name. */
 function renderName(store: EditorStore, ids: readonly number[], extension: string): string {
   return renderFileName(store.getState().molecules3d.filter((m) => ids.includes(m.id)), extension);
+}
+
+/**
+ * What the Render card calls each of the molecules rendered: its name, a file's ending gone - or, with none, its formula; the
+ * second of a name numbered, and the third, so that no two are called the same.
+ */
+export function moleculeNames(ms: readonly Pick<Molecule3D, "name" | "atoms">[]): MoleculeName[] {
+  const seen = new Map<string, number>();
+  return ms.map((m) => {
+    const text = m.name ? withEnding(m.name, "").replace(/\.$/, "") : formulaOf(m.atoms);
+    const n = (seen.get(text) ?? 0) + 1;
+    seen.set(text, n);
+    return n > 1 ? { text: `${text} (${n})` } : { text, ...(m.name ? {} : { formula: true as const }) };
+  });
 }
 
 /**

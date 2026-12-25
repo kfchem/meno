@@ -50,6 +50,19 @@ For a film, *Motion* holds:
 - *Length*, in seconds. A film is never shorter than its motion can be followed in: the card says the shortest under it, as *At least 3 s*. A length shorter than that is raised to it, and the card says so, as *Raised to 3 s, the shortest*.
 - *Frames a second*: *24*, *30* or *60*.
 
+### Several motions, one after another {#several}
+
+Where the motions added can follow one another, *Moving* also offers *Several, one after another*: one film in which a molecule comes, is shown, becomes the next, and the last goes. A list opens under it, in the order the film plays.
+
+- Drag a molecule by the handle beside its name to put it elsewhere in the film, or press the up and down arrows on the handle. The cross takes it out of the film.
+- *Opens with*, on the first molecule, and *Closes with*, on the last, are how the film begins and ends. *Shows* is a motion that shows the molecule and leaves it as it was. Each may be *Nothing*.
+- *Every change* is how every molecule becomes the next. To have one differ, choose it beside its own molecule, under *Becomes*; *As every change* takes that back.
+- *Show one again* puts a molecule in once more, at the end of the list. Put it right after itself to show it by two motions.
+
+With *Loop: seamless, over and over*, the last molecule becomes the first again, and the film has no opening and no closing. The shortest length is that of all the motions together, as *At least 10 s for its 3 motions*. While nothing in the list moves, *Render* cannot be pressed.
+
+### Its file, and more motions {#quality}
+
 *A film's quality*, under *Render*, sets how large the file is. The *Film looks and motions* plugin, added in Settings, *Plugins*, brings more looks, motions and a *Studio* to the card while it is added.
 
 ## While it renders {#rendering}

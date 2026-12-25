@@ -10,6 +10,7 @@
  */
 import type { Option, OptionSection, OptionValues } from "../../../../lib/options";
 import { MENO_MOTIONS, PLAIN_STUDIO, type FixedChoice, type LookDecl, type MotionDecl, type PresetStudio, type Shortest } from "../../../../lib/plugins/manifest";
+import { entrySteps, SEVERAL, shortestSteps, stepMotions, stepsAmiss, type EntryStep, type FilmStep } from "./filmSteps";
 import { studioOption } from "./presets";
 import type { Finish, Motion, MoleculeMaterial, Outlines, RenderAsk, Shading, Shape, Sticks, SurfaceMaterial } from "./renderScene";
 
@@ -26,7 +27,7 @@ const SHAPES: { value: Shape; label: string }[] = [
   { value: "1:1", label: "Square" },
 ];
 /** Meno's own motions, what the card calls them; those a renderer makes are its manifest's (`motions`), with their own labels. */
-const MOTIONS: Record<string, string> = { turn: "Turning once round", frames: "Through its frames", vibration: "In the vibration shown" };
+const MOTIONS: Record<string, string> = { turn: "Turning once round", frames: "Through its frames", vibration: "In the vibration shown", [SEVERAL]: "Several, one after another" };
 const MOLECULES: { value: MoleculeMaterial; label: string }[] = [
   { value: "meno", label: "As the 3D style draws them" },
   { value: "glossy", label: "Glossy" },
@@ -70,9 +71,9 @@ const ONCE_LOOP = [
   { value: "once", label: "Once: eases in and comes to rest" },
   { value: "loop", label: "Loop: seamless, over and over" },
 ];
-const LOOPING_OWN = ["turn"];
+const LOOPING_OWN = ["turn", SEVERAL];
 
-/** Whether a film of a motion can loop: Meno's turning, or one a renderer declares. */
+/** Whether a film of a motion can loop: Meno's turning, several one after another, or one a renderer declares. */
 function loops(motion: string | undefined, declared: readonly MotionDecl[] | undefined): boolean {
   return !!motion && (LOOPING_OWN.includes(motion) || !!declared?.some((d) => d.id === motion));
 }
@@ -92,16 +93,22 @@ export function shortestFilm(motion: string | undefined, declared: readonly Moti
   return Math.max(1, Math.ceil(film + (s.change ?? 0) * changes - 1e-9));
 }
 
-/** A film's length as the card bounds it: its shortest, how many molecules that is for (where it counts them), and whether a length chosen before was raised to it. */
-export type Length = { shortest: number; molecules?: number; raised?: boolean };
+/** A film's length as the card bounds it: its shortest, how many molecules - or how many motions, one after another - that is for (where it counts them), and whether a length chosen before was raised to it. */
+export type Length = { shortest: number; molecules?: number; motions?: number; raised?: boolean };
 
 /**
  * A film's length as the card asks it: the shortest its motion, Once or Loop and the `molecules` allow - and Render's choices
- * with the length raised to it, where it was chosen shorter. A picture's, unbounded.
+ * with the length raised to it, where it was chosen shorter. Of several motions (`steps`), each one's, together. A picture's,
+ * unbounded.
  */
-export function filmLength(kind: Kind, picked: OptionValues, declared: readonly MotionDecl[] | undefined, molecules: number): { length: Length; values: OptionValues } {
+export function filmLength(kind: Kind, picked: OptionValues, declared: readonly MotionDecl[] | undefined, molecules: number, steps: readonly FilmStep[] = []): { length: Length; values: OptionValues } {
   if (kind !== "film") return { length: { shortest: 1 }, values: picked };
   const motion = typeof picked.motion === "string" ? picked.motion : undefined;
+  if (motion === SEVERAL) {
+    const shortest = shortestSteps(steps, declared);
+    const raised = Number(picked.seconds) < shortest;
+    return { length: { shortest, ...(steps.length > 1 ? { motions: steps.length } : {}), raised }, values: raised ? { ...picked, seconds: shortest } : picked };
+  }
   const loop = picked.mode === "loop" && loops(motion, declared);
   const shortest = shortestFilm(motion, declared, molecules, loop);
   const raised = Number(picked.seconds) < shortest;
@@ -128,11 +135,13 @@ export function withFixed(options: readonly Option[], values: OptionValues, fixe
 
 /**
  * What the choices made fix, shown so and said why, whatever else was chosen: a film's motion's (`fixed`, the renderer it is
- * made with), and the studio's (the background it is itself) - each as its manifest declares it; none where nothing is fixed.
+ * made with) - of several, each one's (`several`, by id) - and the studio's (the background it is itself) - each as its manifest
+ * declares it; none where nothing is fixed.
  */
-export function fixedChosen(kind: Kind, values: OptionValues, motions: readonly MotionDecl[] | undefined, studios: readonly { id: string; fixed?: FixedChoice[] }[]): FixedChoice[] | undefined {
+export function fixedChosen(kind: Kind, values: OptionValues, motions: readonly MotionDecl[] | undefined, studios: readonly { id: string; fixed?: FixedChoice[] }[], several: readonly string[] = []): FixedChoice[] | undefined {
+  const moving = values.motion === SEVERAL ? several : [values.motion];
   const all = [
-    ...((kind === "film" ? motions?.find((d) => d.id === values.motion)?.fixed : undefined) ?? []),
+    ...(kind === "film" ? (motions ?? []).filter((d) => moving.includes(d.id)).flatMap((d) => d.fixed ?? []) : []),
     ...(studios.find((x) => x.id === values.studio)?.fixed ?? []),
   ];
   return all.length ? all : undefined;
@@ -149,17 +158,29 @@ export function bySection(options: readonly Option[]): Record<OptionSection | "o
  * Why a film is refused before it is begun, however it was asked for - the card, or an ask saved or written: shorter than its
  * motion can be read in (`filmLength`), said with how long it needs to be. None, where it is long enough or is a picture.
  */
-export function tooShort(ask: Pick<RenderAsk, "kind" | "motion" | "mode" | "seconds">, declared: readonly MotionDecl[] | undefined, molecules: number): string | undefined {
+export function tooShort(ask: Pick<RenderAsk, "kind" | "motion" | "mode" | "seconds" | "fps" | "steps">, declared: readonly MotionDecl[] | undefined, molecules: number): string | undefined {
   if (ask.kind !== "film") return undefined;
-  const { length } = filmLength("film", { motion: ask.motion ?? "", mode: ask.mode ?? "once", seconds: ask.seconds ?? 0 }, declared, molecules);
-  return length.raised ? `This film needs at least ${length.shortest} s${length.molecules ? ` for ${length.molecules} molecules` : ""}` : undefined;
+  const amiss = ask.motion === SEVERAL ? stepsAmiss(ask.steps ?? [], ask.seconds ?? 0, ask.fps ?? 30) : undefined;
+  if (amiss) return amiss;
+  const { length } = filmLength("film", { motion: ask.motion ?? "", mode: ask.mode ?? "once", seconds: ask.seconds ?? 0 }, declared, molecules, ask.steps);
+  return length.raised ? `This film needs at least ${length.shortest} s${lengthFor(length)}` : undefined;
 }
+
+/**
+ * The card's values as they are set (`set`), a length only raised for the film as it was (`shown`, where `picked` was chosen)
+ * left as it was chosen: a film made shorter again - looped, a molecule taken out - is then no longer than it needs or than was asked.
+ */
+export function asChosen(set: OptionValues, picked: OptionValues, shown: OptionValues): OptionValues {
+  return shown.seconds !== picked.seconds && set.seconds === shown.seconds ? { ...set, seconds: picked.seconds } : set;
+}
+
+/** What a film's shortest length is for, where it counts that: its molecules, or its motions. */
+const lengthFor = (l: Length) => (l.motions ? ` for its ${l.motions} motions` : l.molecules ? ` for ${l.molecules} molecules` : "");
 
 /** What the card says under a film's length: its shortest, and what it is for; or that the length was raised to it. */
 export function lengthNote(l: Length): string | undefined {
   if (l.shortest <= 1) return undefined;
-  const of = l.molecules ? ` for ${l.molecules} molecules` : "";
-  return l.raised ? `Raised to ${l.shortest} s, the shortest${of}` : `At least ${l.shortest} s${of}`;
+  return l.raised ? `Raised to ${l.shortest} s, the shortest${lengthFor(l)}` : `At least ${l.shortest} s${lengthFor(l)}`;
 }
 
 /** What a look is made of: each of its parts. */
@@ -233,8 +254,9 @@ export function renderOptions(
   studios: readonly PresetStudio[] = [],
 ): Option[] {
   const film = kind === "film";
-  // (Meno's own motions the molecules can make, then those the renderer declares, in its order: Meno keeps no list of them)
-  const moving = [...motions.map((m) => ({ value: m, label: MOTIONS[m] ?? m })), ...(declaredMotions ?? []).filter((d) => !motions.includes(d.id)).map((d) => ({ value: d.id, label: d.label, ...(d.description ? { description: d.description } : {}) }))];
+  // (Meno's own motions the molecules can make, then those the renderer declares, in its order: Meno keeps no list of them. Between
+  //  them, several of a plugin's in one film, where any can be one of several)
+  const moving = [...motions.map((m) => ({ value: m, label: MOTIONS[m] ?? m })), ...(stepMotions(declaredMotions ?? []).length ? [{ value: SEVERAL, label: MOTIONS[SEVERAL] }] : []), ...(declaredMotions ?? []).filter((d) => !motions.includes(d.id)).map((d) => ({ value: d.id, label: d.label, ...(d.description ? { description: d.description } : {}) }))];
   const offered = looksOffered(declared);
   const choices = lookChoices(offered);
   const seeThrough = offered.filter((l) => l.seeThrough).map((l) => l.id);
@@ -297,8 +319,12 @@ export function finishEntry(f: Finish | undefined) {
   return { look: MENO_LOOK_IDS.has(g.look) ? CANVAS_LOOK.id : g.look, shading: g.shading, outlines: g.outlines, outline: g.outline, outline_colour: g.outlineColour, band: g.band };
 }
 
-/** A film's motion as an entry says it to the renderer: a motion it declares, by id, which it makes itself, and Once or Loop; none for Meno's own, keyed into the scene. */
-export function motionEntry(ask: Pick<RenderAsk, "kind" | "motion" | "mode">): { motion?: string; mode?: "once" | "loop" } {
+/**
+ * A film's motion as an entry says it to the renderer: a motion it declares, by id, which it makes itself, and Once or Loop - or
+ * each of several, in order, with its share of the film's `frames` (`steps`); none for Meno's own, keyed into the scene.
+ */
+export function motionEntry(ask: Pick<RenderAsk, "kind" | "motion" | "mode" | "steps">, frames = 0): { motion?: string; mode?: "once" | "loop"; steps?: EntryStep[] } {
+  if (ask.kind === "film" && ask.motion === SEVERAL) return { mode: ask.mode ?? "once", steps: entrySteps(ask.steps ?? [], frames) };
   return ask.kind === "film" && ask.motion && !(MENO_MOTIONS as readonly string[]).includes(ask.motion) ? { motion: ask.motion, mode: ask.mode ?? "once" } : {};
 }
 
