@@ -14,6 +14,18 @@ export function sugarRingAtoms(part: Model): Set<number> {
 /** Whether a structure holds a sugar unit. */
 const holdsSugar = (part: Model) => sugarRingAtoms(part).size > 0;
 
+/** Whether a structure can be brought nearer a shape (*Shape*): turned whole - none held in perspective - or folded at a bond joining two parts of it. */
+function foldable(part: Model): boolean {
+  if (part.bonds.length < 2) return false;
+  if (!inPerspective(part)) return true;
+  const index = new Map(part.atoms.map((a, i) => [a.id, i]));
+  const { rings, around } = ringFactsOf(part);
+  return part.bonds.some(({ a, b, order }) => {
+    const [p, q] = [index.get(a), index.get(b)];
+    return order === 1 && p != null && q != null && !rings.some((r) => r.includes(p) && r.includes(q)) && around[p].length > 1 && around[q].length > 1;
+  });
+}
+
 /** Whether a structure holds a stereocentre its drawing states that carries an H of its own, drawn or not (*Hydrogens*). */
 function holdsStereoH(part: Model): boolean {
   const said = stereoOf(part);
@@ -44,5 +56,5 @@ export function cleanUpRowsAt(
   const atoms = new Set(parts.flatMap((p) => p.atoms.map((a) => a.id)));
   // (the maps first: a page whose arrows keep none is read no further)
   const mapped = scheme.arrows.some((a) => a.atomMap) && mappedSteps(model, scheme.arrows, scheme.pluses).some((s) => [...s.before, ...s.after].some((ids) => ids.some((id) => atoms.has(id))));
-  return rowsFor({ whole: !asked.part, sugar: parts.some(holdsSugar), turnable: parts.some((p) => p.bonds.length > 0) && !parts.some(inPerspective), bond, reaction: mapped, stereoH: !asked.part && parts.some(holdsStereoH), bridged: !asked.part && parts.some(holdsBridged) });
+  return rowsFor({ whole: !asked.part, sugar: parts.some(holdsSugar), turnable: parts.some((p) => p.bonds.length > 0) && !parts.some(inPerspective), bond, reaction: mapped, stereoH: !asked.part && parts.some(holdsStereoH), foldable: !asked.part && parts.some(foldable), bridged: !asked.part && parts.some(holdsBridged) });
 }

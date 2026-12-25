@@ -3549,6 +3549,35 @@ All hover-based, as above.
       bond of it would not read as it is." (docs/LAYOUT-2D.md, *Drawn
       flat because asked*). Listed only where a structure holds a bridged ring system,
       for whole structures.
+    - *Shape* (between *Chairs* and *Reaction*): *As it comes* (the key's),
+      *Square*, *Wide* (twice as wide as high) or *Tall* (twice as high as
+      wide): the drawing Clean-up makes, folded toward that outline so that
+      a long structure fits the place there is for it on the page, never
+      drawn smaller. Chains bend and rings hang the other way at single
+      bonds, as few as bring it there, and the whole is turned a quarter
+      where that serves: oleic acid *Square* is one U, cholesterol *Tall*
+      its usual drawing read from the top down, a peptide *Square* is read
+      as lines of text, from its N end at the top left. Every bond keeps its
+      length, every ring its shape, every double bond and centre its
+      configuration, and nothing lies on anything it did not
+      (docs/LAYOUT-2D.md, *A drawing folded toward a shape*). With *As it
+      lies*, *This bond level* or *This bond upright* picked besides, the
+      drawing is folded in that way round and not turned out of it. With
+      *Perspective* *Flat*, the flat drawing is folded. With *Reaction*
+      *Alike across the arrow*, each structure is folded and those after the
+      arrow then lie as the one before it: where one loses the shape by
+      that, Meno says "A structure drawn alike across the arrow does not
+      keep the shape asked for." The
+      structure stays about its own middle and eases into place, one undo
+      step; what is tied to its atoms goes with them. A drawing that has the
+      shape already is drawn as *As it comes* draws it; a structure that
+      comes no nearer (benzene *Wide*) is left as it is on the page, and
+      Meno says "This structure does not fold to that shape." The next plain
+      Clean-up gives the usual drawing again: no shape is kept. A
+      conversation may ask for any width to height, `{"shape": {"w": 3, "h":
+      2}}`. Listed for whole structures one of which can be turned or
+      folded: not for an atom alone, a structure of one bond, or a ring
+      system in perspective with nothing to fold beside it.
     - *Reaction* (last): *Each on its own* (the key's: each structure
       drawn as the other options draw it, whatever stands across an
       arrow from it) or *Alike across the arrow* (every structure of the
