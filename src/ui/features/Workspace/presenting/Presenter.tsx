@@ -20,7 +20,9 @@
  *   zoom the view freely, for a question - the next key goes on from there;
  * - what a slide's steps have not brought yet, or have taken away, is not
  *   there: not to be seen (./TalkPage), and under no press;
- * - the keys: those slides software has, and a clicker sends (presentAct);
+ * - the keys: those slides software has, and a clicker sends (presentAct) -
+ *   here or in the presenter's view on another screen, which asks for the
+ *   same of this one (./talkPresenter);
  * - ended, the view goes to the last slide shown, in the editing view, as
  *   slides software ends a talk; the molecules turn back as they were and
  *   the window is as it was: a talk changes nothing on the page.
@@ -33,13 +35,21 @@ import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEditorStore } from "../store";
 import type { EditorState, Turn3D } from "../store/types";
-import { boxOf, presentAct, slideFit, talkEnd, viewOf, zoomOf } from "./slides";
+import { boxOf, presentAct, slideFit, talkEnd, viewOf, zoomOf, type PresentAct } from "./slides";
 import { talkOf } from "./printFrames";
 import { columnAgain, openColumnAgain, type ColumnWas } from "./columnAgain";
 import { easeInOut, flightMs, zoomPath, type ZoomPath } from "./zoomPath";
-import { bandsAbout, frameOnScreen, rectBetween, stageOf } from "./stage";
+import { bandsAbout, frameOnScreen, layVeil, rectBetween, stageOf } from "./stage";
 import { besideColumn, setViewDriven, setViewGoal } from "../components/viewGoal";
-import { setPresentingWindow, windowFullScreen } from "../../../presenting";
+import { useNotices } from "../../../notices";
+import { screensSwapped, setPresentingWindow, windowFullScreen } from "../../../presenting";
+import { toPresenter, type Link } from "../../../presenter/link";
+import type { Told } from "../../../presenter/talk";
+import { styleOf } from "../../../../lib/chem/style";
+import { pageSeen } from "../utils/pageRenderer";
+import { presenterDeps, SEEN_PX, seenUrl, TalkImages } from "./presenterPictures";
+import { drawnAlike, scenePicture } from "./talkPictures";
+import { setTalkPresenter, TalkPresenter } from "./talkPresenter";
 import { filmPlaying, playFilm, restartFilm } from "../components/pictureTextures";
 import { style3dOf } from "../style3dOf";
 import { bondRadiusOf } from "../../../../lib/chem/style3d";
@@ -95,6 +105,12 @@ type Run = {
   /** A slide's number typed, to go to with Enter. */
   typed: string;
   screen: "black" | "white" | null;
+  /** What tells the presenter where the talk is, and the way to their view, where they have one on another screen. */
+  presenter: TalkPresenter;
+  /** Whether its screen and the audience's are being swapped. */
+  swapping?: boolean;
+  images: TalkImages;
+  link: Link<Told> | null;
   countTimer: number | null;
   pointerTimer: number | null;
   detach: () => void;
@@ -151,6 +167,7 @@ export default function Presenter() {
         fades.flies(r.flight.ms);
       }
       r.free = null;
+      r.presenter.moved(false);
       const b = boxOf(s);
       const there = thereNow(st());
       if (anew) for (const p of st().pictures) if (p.media === "video/mp4" && p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1 && there(`picture:${p.id}`)) restartFilm(p.sha256);
@@ -207,6 +224,7 @@ export default function Presenter() {
     // the view moved freely, for a question: the veil goes, and the next key goes on from here
     const freeOf = (r: Run): ViewNow => {
       if (!r.free) r.free = viewNow();
+      r.presenter.moved(true);
       if (r.flight || r.fading) {
         if (r.flight) fades.landed(performance.now());
         r.flight = null;
@@ -232,6 +250,92 @@ export default function Presenter() {
         cam.updateProjectionMatrix();
       }
       invalidate();
+    };
+
+    // how far down from the screen's top a slide is clear of what the screen keeps there, a Mac's notch
+    const clear = (r: Run, top: number) => {
+      if (top === r.top) return;
+      r.top = stage.top = top;
+      // (the slide on its way there laid below the notch from where the view now is; at rest, it eases there)
+      if (r.flight) {
+        const s = talkOf(st().slides)[st().presenting?.at ?? -1];
+        const w = sizeNow.current.width;
+        const h = sizeNow.current.height;
+        if (s) r.flight = { ...r.flight, path: zoomPath(viewOf(viewNow(), w), viewOf(slideFit(s, w, h, top), w)), start: performance.now() };
+      }
+      invalidate();
+    };
+
+    // what a key does, pressed here or in the presenter's view
+    const act = (r: Run, act: PresentAct) => {
+      const s = st();
+      if (!act || !s.presenting) return;
+      if ("end" in act) {
+        s.endPresenting();
+        return;
+      }
+      if ("notes" in act) {
+        r.presenter.hold(true);
+        return;
+      }
+      if ("swap" in act) {
+        // (one at a time, and only where the presenter has a screen of their own)
+        if (!r.link || r.swapping) return;
+        r.swapping = true;
+        void screensSwapped().then((now) => {
+          r.swapping = false;
+          if (now && run.current === r) clear(r, now.top);
+        });
+        return;
+      }
+      if ("screen" in act) {
+        r.screen = r.screen === act.screen ? null : act.screen;
+        if (stage.screen) {
+          stage.screen.style.background = act.screen === "black" ? "#000000" : "#ffffff";
+          stage.screen.style.opacity = r.screen ? "1" : "0";
+        }
+        r.presenter.screened(r.screen);
+        return;
+      }
+      if ("digit" in act) {
+        r.typed = (r.typed + String(act.digit)).slice(-4);
+        return;
+      }
+      const typed = r.typed;
+      r.typed = "";
+      // (a black or white screen let go before going anywhere)
+      if (r.screen) {
+        r.screen = null;
+        if (stage.screen) stage.screen.style.opacity = "0";
+        r.presenter.screened(null);
+        if (!("enter" in act) || !typed) return;
+      }
+      if ("enter" in act ? !typed : act.go === "next") return goOn();
+      if ("go" in act && act.go === "previous") return s.presentBack();
+      const n = talkOf(s.slides).length;
+      const at = s.presenting.at;
+      const to = "enter" in act ? Number(typed) - 1 : act.go === "first" ? 0 : n - 1;
+      if (to < 0 || to >= n) return;
+      s.presentAt(to);
+      // (the same slide: as it comes, and back to it after the view was moved freely)
+      if (to === at) goTo(r, at);
+    };
+
+    // what the presenter is told, and shown of the slides
+    const presenterFor = (images: TalkImages, now: () => Run | null): TalkPresenter => {
+      return new TalkPresenter({
+        state: st,
+        picture: (page, scene, image) => {
+          const style = styleOf(page.docStyle);
+          return scenePicture(page, scene, style, presenterDeps(page, scene.slide, style, images, image));
+        },
+        seen: (whole) => seenUrl(pageSeen(gl, whole || !stage.black ? { left: 0, top: 0, width: sizeNow.current.width, height: sizeNow.current.height } : stage.black.frame, SEEN_PX)),
+        still: () => {
+          const r = now();
+          return !!r && !r.flight && !r.fading && !r.press && !r.spins.size && !fades.moving;
+        },
+        send: (t) => now()?.link?.send(t),
+      });
     };
 
     const attach = (r: Run): (() => void) => {
@@ -364,43 +468,13 @@ export default function Presenter() {
       const onKey = (e: KeyboardEvent) => {
         e.stopPropagation();
         e.preventDefault();
-        const act = presentAct(e);
-        const s = st();
-        if (!act || !s.presenting) return;
-        if ("end" in act) {
-          s.endPresenting();
-          return;
-        }
-        if ("screen" in act) {
-          r.screen = r.screen === act.screen ? null : act.screen;
-          if (stage.screen) {
-            stage.screen.style.background = act.screen === "black" ? "#000000" : "#ffffff";
-            stage.screen.style.opacity = r.screen ? "1" : "0";
-          }
-          return;
-        }
-        if ("digit" in act) {
-          r.typed = (r.typed + String(act.digit)).slice(-4);
-          return;
-        }
-        const typed = r.typed;
-        r.typed = "";
-        // (a black or white screen let go before going anywhere)
-        if (r.screen) {
-          r.screen = null;
-          if (stage.screen) stage.screen.style.opacity = "0";
-          if (!("enter" in act) || !typed) return;
-        }
-        if ("enter" in act ? !typed : act.go === "next") return goOn();
-        if ("go" in act && act.go === "previous") return s.presentBack();
-        const n = talkOf(s.slides).length;
-        const at = s.presenting.at;
-        const to = "enter" in act ? Number(typed) - 1 : act.go === "first" ? 0 : n - 1;
-        if (to < 0 || to >= n) return;
-        s.presentAt(to);
-        // (the same slide: as it comes, and back to it after the view was moved freely)
-        if (to === at) goTo(r, at);
+        act(r, presentAct(e));
       };
+      // (the notes held over the slide: gone as S is let go of, or the window is left with it held)
+      const onKeyUp = (e: KeyboardEvent) => {
+        if (e.key === "s" || e.key === "S") r.presenter.hold(false);
+      };
+      const onBlur = () => r.presenter.hold(false);
       layer?.addEventListener("pointerdown", onDown);
       layer?.addEventListener("pointermove", onMove);
       layer?.addEventListener("pointerup", onUp);
@@ -411,6 +485,8 @@ export default function Presenter() {
       layer?.addEventListener("gesturechange", onGestureChange);
       layer?.addEventListener("gestureend", onGestureEnd);
       window.addEventListener("keydown", onKey, true);
+      window.addEventListener("keyup", onKeyUp, true);
+      window.addEventListener("blur", onBlur);
       return () => {
         layer?.removeEventListener("pointerdown", onDown);
         layer?.removeEventListener("pointermove", onMove);
@@ -422,11 +498,14 @@ export default function Presenter() {
         layer?.removeEventListener("gesturechange", onGestureChange);
         layer?.removeEventListener("gestureend", onGestureEnd);
         window.removeEventListener("keydown", onKey, true);
+        window.removeEventListener("keyup", onKeyUp, true);
+        window.removeEventListener("blur", onBlur);
       };
     };
 
     const begin = (at: number) => {
       const s = st();
+      const images = new TalkImages();
       const r: Run = {
         before: viewNow(),
         canvas: { w: sizeNow.current.width, h: sizeNow.current.height },
@@ -443,32 +522,34 @@ export default function Presenter() {
         spins: new Map(),
         typed: "",
         screen: null,
+        presenter: presenterFor(images, () => run.current),
+        images,
+        link: null,
         countTimer: null,
         pointerTimer: null,
         detach: () => undefined,
       };
       run.current = r;
+      setTalkPresenter(store, r.presenter);
       stage.top = 0;
       turningBack.current = null;
       setViewDriven(cam, true);
       if (s.textsOpen) s.closeTexts();
       setPresentingWindow(true);
-      void windowFullScreen(true).then(({ made, top }) => {
+      void windowFullScreen(true).then(({ made, top, presenter }) => {
         if (run.current !== r) {
-          if (made) void windowFullScreen(false);
+          if (made || presenter) void windowFullScreen(false);
           return;
         }
-        r.madeFull = made;
-        if (top === r.top) return;
-        r.top = stage.top = top;
-        // (the slide on its way there laid below the notch from where the view now is; at rest, it eases there)
-        if (r.flight) {
-          const s = talkOf(st().slides)[st().presenting?.at ?? -1];
-          const w = sizeNow.current.width;
-          const h = sizeNow.current.height;
-          if (s) r.flight = { ...r.flight, path: zoomPath(viewOf(viewNow(), w), viewOf(slideFit(s, w, h, top), w)), start: performance.now() };
+        r.madeFull = made || presenter;
+        r.presenter.given(presenter);
+        // (another screen, and the presenter's view on it: told where the talk is, and heard)
+        if (presenter) {
+          r.images.open();
+          r.link = toPresenter((a) => act(r, r.presenter.heard(a)));
+          void r.link.ready.then(() => r.presenter.say());
         }
-        invalidate();
+        clear(r, top);
       });
       if (stage.veil) stage.veil.style.transition = "";
       r.detach = attach(r);
@@ -479,6 +560,13 @@ export default function Presenter() {
     // ended - at the slide `last`, if it is there still: the window as it was, the view going to that slide, the molecules turning back
     const finish = (r: Run, settle: boolean, last?: number) => {
       r.detach();
+      // (said once the talk is over: src/ui/notices.ts)
+      if (r.presenter.missing) useNotices.getState().show({ id: "presenter's view", title: "No presenter's view", text: "The presenter's view did not open, so the notes were not shown." });
+      r.presenter.end();
+      setTalkPresenter(store, null);
+      r.link?.close();
+      // (once the page is back as it was: letting go of it takes a moment)
+      setTimeout(() => r.images.close(), 1000);
       // (one turning once is turned back as the others are)
       dropTurnsOnce(store);
       if (r.countTimer != null) window.clearTimeout(r.countTimer);
@@ -487,8 +575,8 @@ export default function Presenter() {
       if (stage.veil) {
         // (the veil going, not gone at once)
         stage.veil.style.transition = "opacity 220ms cubic-bezier(0.4, 0, 0.6, 1)";
-        stage.veil.style.opacity = "0";
       }
+      layVeil(stage, 0, false);
       if (stage.count) stage.count.style.opacity = "0";
       if (stage.screen) stage.screen.style.opacity = "0";
       if (stage.layer) stage.layer.style.cursor = "";
@@ -524,14 +612,17 @@ export default function Presenter() {
       invalidate();
     };
 
-    // (a slide that came by a fade is there: seen to in the next frame)
+    // (a slide that came by a fade is there: seen to in the next frame, and the veil laid again)
     const stopFades = fades.on(() => {
-      if (run.current?.fading) invalidate();
+      if (run.current && (run.current.fading || !stage.veiled)) invalidate();
     });
     let was = store.getState().presenting;
-    const unsubscribe = store.subscribe((s) => {
+    const unsubscribe = store.subscribe((s, last) => {
       const now = s.presenting;
-      if (now === was) return;
+      if (now === was) {
+        if (now && run.current && !drawnAlike(s, last)) run.current.presenter.say();
+        return;
+      }
       const before = was;
       was = now;
       if (now && !before) begin(now.at);
@@ -542,6 +633,7 @@ export default function Presenter() {
         else if (run.current.free && slide && doneOn(before, slide) >= 0) goTo(run.current, now.at, null, false);
       }
       else if (!now && run.current) finish(run.current, true, before?.at);
+      if (now) run.current?.presenter.say();
     });
     if (was && !run.current) begin(was.at);
     return () => {
@@ -627,7 +719,7 @@ export default function Presenter() {
     if (r.veil !== veilTo) moving = true;
     if (stage.veil && s) {
       // (while a slide comes by a fade, the page is drawn with what is black about each of the two: ./TalkPage)
-      stage.veil.style.opacity = keeps ? "0" : String(r.veil);
+      layVeil(stage, r.veil, keeps);
       const z = cam.zoom;
       // (at a slide, where it is drawn; on the way, the screen's frame - where the slide left was shown, going to where the
       // next one will be, as the view goes - not where the slides are: the page is seen within it as the view moves)

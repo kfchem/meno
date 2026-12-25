@@ -42,6 +42,7 @@ mod plugfiles;
 mod present;
 mod roaming;
 mod savefile;
+mod screens;
 mod setupstop;
 mod sysproxy;
 mod tools;
@@ -1397,6 +1398,10 @@ pub fn run() {
                 if let Some(outside) = w.try_state::<entrance::Entrance>() {
                     outside.window_gone(w.label(), entrance::Now::system());
                 }
+                // (a talk's window: its presenter's view with it - present.rs)
+                if w.label() == "main" {
+                    present::presenter_gone(w.app_handle());
+                }
             }
         })
         // (its page loaded anew - reloaded while a worker held the computer awake - holds nothing yet: let go)
@@ -1405,6 +1410,8 @@ pub fn run() {
                 if let Some(state) = webview.try_state::<jobs::WorkerAwake>() {
                     jobs::worker_let_go(&state);
                 }
+                // (nor is a talk given in it any more)
+                present::presenter_gone(webview.app_handle());
             }
             // (any window's page loaded anew holds no conversation's code or pair: ended - entrance.rs)
             if payload.event() == tauri::webview::PageLoadEvent::Started {
@@ -1572,6 +1579,7 @@ pub fn run() {
             plugin_jobs_running,
             // the window given over to a talk
             present::present_window,
+            present::present_swap,
             // workspace files opened from outside Meno
             opened::opened_files,
             // the page stopped under Meno: what it tells as it goes, and what it is told as it comes back

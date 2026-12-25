@@ -560,7 +560,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     const paper = readPaper(s.paper);
     const place = { id: s.id, x: s.x, y: s.y, w: s.w, h: s.h };
     if (paper) return { ...place, paper };
-    return slideReplaced({ ...place, ...(s.around === true ? { around: true as const } : {}), ...slideStepsRead(s, ids) }, placedAgain(at));
+    return slideReplaced({ ...place, ...(s.around === true ? { around: true as const } : {}), ...slideStepsRead(s, ids), ...(typeof s.notes === "string" && s.notes ? { notes: s.notes } : {}) }, placedAgain(at));
   }, "slide");
   // (colours only as colours: what is not one is left out - it would go into a picture's markup)
   const withColours = <T extends { color?: unknown; highlight?: unknown }>(x: T): T => {

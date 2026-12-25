@@ -53,6 +53,16 @@ describe("the list of the slides' steps", () => {
     expect(words(html).filter((w) => w.endsWith(" s"))).toEqual(["0.5 s", "1.2 s", "0.5 s"]);
   });
 
+  it("has a slide's notes under its steps, or where it has none, once it is open; and says of a folded one that it has some", () => {
+    const fields = (html: string) => [...html.matchAll(/<textarea aria-label="([^"]*)"[^>]*>([^<]*)</g)].map((m) => [m[1], m[2]]);
+    const noted = [slide(1, { steps: [step(1)], notes: "Slowly, twice" }), slide(2, { notes: " \n" })];
+    expect(fields(list(noted))).toEqual([]);
+    expect(words(list(noted)).filter((w) => w.includes("step"))).toContain("1 step, notes");
+    expect(words(list(noted))).toContain("No steps");
+    expect(fields(list(noted, (st) => st.setSlideSeen(1)))).toEqual([["Notes of slide 1", "Slowly, twice"]]);
+    expect(fields(list([slide(1), slide(2)], (st) => st.setSlideSeen(2)))).toEqual([["Notes of slide 2", ""]]);
+  });
+
   it("numbers a step by its click only where it waits for one", () => {
     const html = list([slide(1, { steps: [step(1), step(2, { start: "with" }), step(3, { start: "after" }), step(4)] })], (st) => st.setSlideSeen(1));
     // (the slide's own number, then the clicks)

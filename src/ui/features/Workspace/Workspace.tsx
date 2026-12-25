@@ -188,7 +188,7 @@ import { askedByKey, keyCleansSet, setsSelected, structuresOfSet } from "./chem/
 import { useCleanUpUnderWay } from "./chem/useCleanUpUnderWay";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../lib/chem/cleanUpOptions";
 import { exportKindOf, exportKinds, holdsOfDrawn, pdbNotes, useFileActions, type FileActions, type Holds } from "./fileActions";
-import { setSavedPathOf, setSaver, setSaverAs } from "../../../lib/doc/savers";
+import { setSavedPathOf, setSaver, setSaverAs, setSlidesPdf } from "../../../lib/doc/savers";
 import { registerOutside } from "./conversation/outside";
 import { useReadings } from "../../../lib/calc/readings";
 import { useCanvasRatio } from "./canvasRatio";
@@ -357,7 +357,9 @@ import { isStandard, reshaped, slideAround, slideInView, slideOfView, STANDARD, 
 import { FIRST_PAPER, frameOfPaper, printFrameAround, talkOf, withPaper } from "./presenting/printFrames";
 import { draws, slideExport } from "./presenting/printPage";
 import { usePrintFrame } from "./presenting/usePrintFrame";
+import { useSlidesPdf } from "./presenting/useSlidesPdf";
 import { selectedBox } from "./utils/extent";
+import { roomSelected } from "./utils/roomSelected";
 import { LINED_UP_BY, lineUpOf, type LineUpWay } from "./utils/lineUp";
 import { lineUp, liningUp } from "./utils/lineUpMove";
 import { drawnStructureBox, framesChipRoom, tiedCaptionOf } from "./utils/tiedCaptions";
@@ -701,6 +703,9 @@ function WorkspaceContent({
   const [ask3d, setAsk3d] = useState<{ blocks: Block[]; open: Open[]; replacing?: Molecule3D } | null>(null);
   // (what the plugin is doing for it, said meanwhile)
   const [working3d, setWorking3d] = useState<string | null>(null);
+  // (*Slides as PDF…*, on a slide's menu and on the save icon's: what was left out, or why there is none, said likewise)
+  const writeSlides = useSlidesPdf(store, setChemError, setWorking3d);
+  useEffect(() => (ownTab ? setSlidesPdf(tabId, () => (talkOf(store.getState().slides).length ? () => void writeSlides() : undefined)) : undefined), [ownTab, tabId, store, writeSlides]);
   // (a large copy being made: said, as the other work in hand is)
   const copyingShown = useCopyingShown();
   // (structures being made in 3D: since when, and how to stop it - what the plugin was asked for it let go of, nothing added)
@@ -3132,6 +3137,7 @@ function WorkspaceContent({
               },
               onSelectOn: () => st.selectOnSlide(s.id),
               onSteps: () => st.showStepList(true),
+              onPdf: () => void writeSlides(),
             };
           })()}
           printFrame={(() => {
@@ -3217,7 +3223,7 @@ function WorkspaceContent({
               ? () => {
                   const st = store.getState();
                   const cam = camRef.current;
-                  const b = selectedBox(st, style, (cam as { zoom?: number } | null)?.zoom ?? 1, cam ? eyeOf(cam)?.z : undefined);
+                  const b = roomSelected(st, style, (cam as { zoom?: number } | null)?.zoom ?? 1, cam ? eyeOf(cam)?.z : undefined);
                   // (a rectangle a third of a bond clear of it, its corners rounded)
                   const box = b && { kind: "rect" as const, x0: b.x0 - SHAPE_PAD, y0: b.y0 - SHAPE_PAD, x1: b.x1 + SHAPE_PAD, y1: b.y1 + SHAPE_PAD };
                   if (box) st.addShape({ ...box, radius: roundedPt(box.x1 - box.x0, box.y1 - box.y0, pointOfStyle(st.docStyle)) });
@@ -3229,7 +3235,7 @@ function WorkspaceContent({
               ? () => {
                   const st = store.getState();
                   const cam = camRef.current;
-                  const b = selectedBox(st, style, (cam as { zoom?: number } | null)?.zoom ?? 1, cam ? eyeOf(cam)?.z : undefined);
+                  const b = roomSelected(st, style, (cam as { zoom?: number } | null)?.zoom ?? 1, cam ? eyeOf(cam)?.z : undefined);
                   if (b) st.addSlide(slideAround(b));
                 }
               : undefined
@@ -3260,7 +3266,7 @@ function WorkspaceContent({
               ? () => {
                   const st = store.getState();
                   const cam = camRef.current;
-                  const b = selectedBox(st, style, (cam as { zoom?: number } | null)?.zoom ?? 1, cam ? eyeOf(cam)?.z : undefined);
+                  const b = roomSelected(st, style, (cam as { zoom?: number } | null)?.zoom ?? 1, cam ? eyeOf(cam)?.z : undefined);
                   // (centred on it, standing or on its side as it is taller or wider: never larger than its paper, nor anything made smaller)
                   if (b) st.addSlide(printFrameAround(b, pointOfStyle(st.docStyle)));
                 }

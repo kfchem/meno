@@ -132,6 +132,7 @@ export function createSlidesSlice(doc: DocumentStore<WorkspaceDocument>, set: Se
     orderSlideStep: (id: number, to: number) => doc.edit("reorder steps", (d) => orderSlideStep(d, id, to)),
     removeSlideStep: (id: number) => doc.edit("delete step", (d) => removeSlideStep(d, id)),
     changeToSlide: (id: number, change: SlideChange | null) => doc.edit("change of slide", (d) => changeToSlide(d, id, change)),
+    noteSlide: (id: number, notes: string) => doc.edit("edit notes", (d) => ops.noteSlide(d, id, notes), { coalesceKey: `slide-notes:${id}` }),
     selectThings: (things: readonly Thing[]) => set((prev: EditorState) => ({ ...prev, ...groupSelection(groupOfThings(prev, things.flatMap(seenFor(prev))), null) })),
     morphSelected: (view: ShowBox | null) => {
       const on = morphOffered(get(), view, true);

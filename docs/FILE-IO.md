@@ -1596,10 +1596,11 @@ work.meno (zip)
   or `after`; of a slide's first, also `come`: by itself, once the slide has
   come) and its `seconds`; how the talk comes to the slide is its
   `change` - a `fade`'s seconds, and the `pairs` that go over into each
-  other. A thing is named by its place, counted from 0: a structure by an
+  other. Its `notes`, where it has any, are the words of whoever gives the
+  talk (docs/PRESENTING.md, *Notes*). A thing is named by its place, counted from 0: a structure by an
   atom's in `atoms` (`{ "structure": 4 }`), any other by its place in the
-  list it is in (`{ "thing": "arrow", "at": 0 }`). A slide with neither has
-  no such field; a step that does not read is left out, and so is a thing
+  list it is in (`{ "thing": "arrow", "at": 0 }`). A slide with none of
+  these has no such field; a step that does not read is left out, and so is a thing
   of a step that has others - a picture that does not read, say -, and
   each is named among what was. Shapes are listed in
   `shapes`, from the back, each with its kind (a rectangle, an ellipse or a

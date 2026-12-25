@@ -12,6 +12,8 @@ export default defineConfig(async () => ({
   //
   // 1. prevent Vite from obscuring rust errors
   clearScreen: false,
+  // Meno's window, and the presenter's view of a talk, in a window of its own (docs/PRESENTING.md)
+  build: { rollupOptions: { input: ["index.html", "presenter.html"] } },
   // 2. tauri expects a fixed port, fail if that port is not available
   server: {
     port: 1420,

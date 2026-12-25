@@ -507,12 +507,15 @@ export type PictureFrom = { sha256: string; page: number; box: [number, number, 
  * order, as the talk is clicked on (docs/PRESENTING.md, *Steps*); `change`:
  * how the talk comes to it. None of either, what lies in it is all there.
  *
+ * `notes`: what whoever gives the talk wants to read while it is shown (docs/PRESENTING.md, *Notes*): theirs alone, never on the
+ * page or on the slide.
+ *
  * With a `paper`, it is a print frame (docs/PRESENTING.md, *Print frames*):
  * a frame as large as that paper at its true size - 1 pt on the page is 1 pt
  * on paper - its width and height always the paper's in the page's units;
  * never in the talk, numbered or shown in it.
  */
-export type Slide = { id: number; x: number; y: number; w: number; h: number; around?: true; paper?: Paper; steps?: readonly SlideStep[]; change?: SlideChange };
+export type Slide = { id: number; x: number; y: number; w: number; h: number; around?: true; paper?: Paper; steps?: readonly SlideStep[]; change?: SlideChange; notes?: string };
 
 /** What a slide's step can name besides a structure (presenting/slideSteps): any of these, by its kind and its id. A `relation` is an arrow between atoms, or an electron-pushing arrow. */
 export type ThingKind = "molecule" | "picture" | "pdf" | "text" | "arrow" | "plus" | "caption" | "shape" | "ink" | "cycle" | "relation";
@@ -2096,6 +2099,8 @@ export type EditorState = {
   removeSlideStep: (id: number) => void;
   /** How the talk comes to a slide from the one before it: null, by the view's move. */
   changeToSlide: (id: number, change: SlideChange | null) => void;
+  /** A slide's notes as they are typed: a run of typing is one step to undo. None, where there are no words. */
+  noteSlide: (id: number, notes: string) => void;
   /** What a step names, or a pair, selected on the page: it alone; of one out of sight in its stack, what the stack shows. */
   selectThings: (things: readonly Thing[]) => void;
   /** What is selected made to become something else in the talk (presenting/pairs `morphOffered`): two things, or several each with its own kind, paired, as one step to undo; a single one, waiting for the one it becomes (`morphFrom`, the view's), which the next press on the page says. */

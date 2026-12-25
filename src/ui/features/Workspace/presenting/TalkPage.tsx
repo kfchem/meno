@@ -7,7 +7,7 @@ import { talkAwayOf } from "./talkAway";
 import { talkFadesOf } from "./talkFades";
 import { PageMix } from "./pageMix";
 import type { Kept, Mix } from "./talkMotion";
-import { stageOf, type Black } from "./stage";
+import { blackDrawn, stageOf, type Black } from "./stage";
 import { TalkMorphs } from "./TalkMorphs";
 import { TalkTurns } from "./talkTurns";
 
@@ -80,14 +80,14 @@ function Drawn() {
     },
     [mix, away, turns],
   );
-  // (as a slide comes by a fade, what is black about it is drawn, not laid over the page - to the last of it: ./Presenter)
-  const blackNow = useCallback(() => (fades.keeps && store.getState().presenting ? stage.black : null), [fades, store, stage]);
+  // (as a slide comes by a fade, what is black about it is drawn, not laid over the page - until the veil is laid again: ./Presenter)
+  const blackNow = useCallback(() => (store.getState().presenting ? blackDrawn(stage) : null), [store, stage]);
   // (the page as it is seen, kept as it is asked for: before anything of it has changed or the view has gone)
   useEffect(() => {
     const keeper = (as: Kept) => {
       const { scene, camera } = get();
-      const drawn = fades.keeps;
-      mix.keep(as, () => draw(scene, camera, false, drawn ? stage.black : null, look(performance.now())), drawn ? null : stage.black);
+      const drawn = blackDrawn(stage);
+      mix.keep(as, () => draw(scene, camera, false, drawn, look(performance.now())), drawn ? null : stage.black);
     };
     fades.keeper = keeper;
     return () => {

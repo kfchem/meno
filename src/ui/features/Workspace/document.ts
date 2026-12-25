@@ -3204,6 +3204,14 @@ export function updateSlide(doc: WorkspaceDocument, id: number, patch: Partial<P
   return { ...doc, slides: doc.slides!.map((s) => (s.id === id ? next : s)) };
 }
 
+/** `doc` with a slide's notes these words; none, with no notes. A print frame is in no talk, and has none. */
+export function noteSlide(doc: WorkspaceDocument, id: number, words: string): WorkspaceDocument {
+  const was = doc.slides?.find((s) => s.id === id && !s.paper);
+  if (!was || (was.notes ?? "") === words) return doc;
+  const { notes: _, ...rest } = was;
+  return { ...doc, slides: doc.slides!.map((s) => (s === was ? { ...rest, ...(words ? { notes: words } : {}) } : s)) };
+}
+
 /**
  * `doc` with the slide `id` at `to` in the talk's order, from 0 - the others moving up or down one. The print frames are not in
  * the talk: each keeps its place among the slides, and one is never put in the talk's order.

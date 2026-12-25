@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "presenter",
+  "description": "Capability for the presenter's view of a talk: told of the talk by the main window, and asking it to go on (docs/PRESENTING.md)",
+  "windows": ["presenter"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten", "core:event:allow-emit-to"]
+}

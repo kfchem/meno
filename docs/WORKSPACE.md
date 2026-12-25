@@ -451,7 +451,9 @@ Taken while stage 1 was built, on 2026-10-03:
     (Ctrl/Cmd+Shift+S) and *Open…* (Ctrl/Cmd+O), each with its keys - Save
     and Save As… shown but not to be chosen where the tab in front is no
     workspace (the maintainer: they had been on the menu on empty space,
-    among the page's own; `layouts/SaveButton`).
+    among the page's own; `layouts/SaveButton`). Where the workspace has
+    slides, *Slides as PDF…* stands above *Open…* (docs/PRESENTING.md,
+    *Slides as a PDF*).
   - Save and Save As write `.meno`, and nothing else (since 2026-10-06,
     #151; before, with 3D molecules on the canvas, Save offered a
     workspace or an SD file). Other kinds are written by *Export…*, on
@@ -3302,7 +3304,8 @@ that draws a molecule in 3D as a formula). Pure logic in
   figure*). None where there is nothing to say. Every
   picture made of it (SVG, PNG, EMF) says them over it in words, centred
   over its highest atom, moved up or sideways only as far as it must to
-  stand clear of a measurement's value (*Measurements*, above).
+  stand clear of a measurement's value (*Measurements*, above) - but not
+  the slides' PDF (docs/PRESENTING.md, *Slides as a PDF*).
 - **A drawing of a molecule in 3D** (*Draw as formula*) is read by Meno
   itself (`lib/chem/drawingFrom3d`, `chem/make3d` `formulaOf`) and laid
   out as a SMILES of the same compound is, by the same call, so the two

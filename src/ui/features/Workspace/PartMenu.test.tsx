@@ -717,12 +717,12 @@ describe("the menu of a picture, a film, a text's sheet, a slide and writing by 
     expect(menu(target({ kind: "text", id: 1, selection: "here" }), { text: { ...text, icon: true, onStructures: undefined, onTable: undefined } }).listed).toEqual([]);
   });
 
-  it("a slide: its talk's icons, cut, copied and deleted; put beside its copy, its shape in one row, what is on it selected, its steps listed, and it exported", () => {
-    const slide = { onPresent: none, onLater: none, onDuplicate: none, around: false, onAround: none, standard: false, onShape: none, onSelectOn: none, onSteps: none };
+  it("a slide: its talk's icons, cut, copied and deleted; put beside its copy, its shape in one row, what is on it selected, its steps listed, it exported, and all the slides written as a PDF", () => {
+    const slide = { onPresent: none, onLater: none, onDuplicate: none, around: false, onAround: none, standard: false, onShape: none, onSelectOn: none, onSteps: none, onPdf: none };
     const m = menu(target({ kind: "slide", id: 1, selection: "here" }), { slide, onExport: none, onSlideAround: none, onBoxAround: none });
     expect(m.icons).toEqual(["Present from here", "Earlier in the talk", "Later in the talk", "Show the page around it", "Delete slide"]);
     expect(m.selIcons).toEqual(["Cut", "Copy"]);
-    expect(m.listed).toEqual(["Duplicate", "Shape", "Select what is on it", "Steps", "Export…"]);
+    expect(m.listed).toEqual(["Duplicate", "Shape", "Select what is on it", "Steps", "Export…", "Slides as PDF…"]);
     expect(m.chosen).toEqual({ Shape: "16:9" });
     expect(menu(target({ kind: "slide", id: 1, selection: "here" }), { slide: { ...slide, standard: true } }).chosen).toEqual({ Shape: "4:3" });
   });

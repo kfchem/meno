@@ -371,6 +371,43 @@ describe("what is drawn with the pictures' renderer", () => {
     expect(win.contexts[0].canvas.width).toBe(1);
   });
 
+  it("is drawn in the upper left corner of a canvas held open, which is made no other size by a smaller picture, nor once all are drawn - until it is let go of", async () => {
+    const shut = pictures.picturesHeldOpen(1400);
+    const real = win.contexts[0].canvas;
+    const sizes: number[][] = [];
+    const drew = vi.spyOn(FakeRenderer.prototype, "setDrawingBufferSize");
+    let drewIn: FakeRenderer["drewIn"] = null;
+    const render = vi.spyOn(FakeRenderer.prototype, "render").mockImplementation(function (this: FakeRenderer) {
+      const own = this as unknown as { viewport: number[]; scissor: number[]; scissored: boolean };
+      drewIn = { viewport: own.viewport, scissor: own.scissored ? own.scissor : null };
+    });
+    const picture = (w: number, h: number) =>
+      pictures.inPictureTurn(async () => {
+        const { gl, done } = pictures.pictureGl();
+        gl.setSize(w, h, false);
+        gl.render(scene("picture"), camera);
+        done();
+        sizes.push([real.width, real.height]);
+      });
+    await picture(500, 300);
+    // (from the bottom up, as the graphics card counts: the canvas's first rows)
+    expect(drewIn).toEqual({ viewport: [0, 1100, 500, 300], scissor: [0, 1100, 500, 300] });
+    await picture(900, 200);
+    expect(drew).not.toHaveBeenCalled();
+    // (a larger one: as much larger as it needs)
+    await picture(1600, 200);
+    expect(drewIn).toEqual({ viewport: [0, 1200, 1600, 200], scissor: [0, 1200, 1600, 200] });
+    expect(sizes).toEqual([[1400, 1400], [1400, 1400], [1600, 1400]]);
+    render.mockRestore();
+    drew.mockRestore();
+    shut();
+    shut();
+    expect(real.width).toBe(1);
+    const again = pictures.picturesHeldOpen(10);
+    again();
+    expect(real.width).toBe(1);
+  });
+
   it("draws nothing of a copy no longer wanted by the time its turn comes", async () => {
     const { solidsDrawnInSteps } = render3d;
     const { pictureMarks } = await import("./utils/molecule3d");

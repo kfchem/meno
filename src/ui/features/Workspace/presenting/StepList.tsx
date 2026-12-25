@@ -11,7 +11,7 @@
  *   long - and to what becomes something else as it does, each pair pressed as a step is.
  * - A step, or a pair, of one thing becoming another shows the two; of two structures, with what stays in Meno's colour.
  * - A slide's steps are shown while it is the one most nearly in view, or what is selected has a step on it; opened or folded by hand,
- *   they stay so.
+ *   they stay so. Under them, its notes (./SlideNotes).
  * - At the foot, a step added for what is selected; and, while a thing waits for the one it becomes, what to press.
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
@@ -33,6 +33,7 @@ import { talkOf } from "./printFrames";
 import { movesOn, placeAmong } from "./rowDrag";
 import { boxOf } from "./slides";
 import { clicksOf, MORPH_INTO, MOTION_SAID, MOTIONS_OFFERED, SECONDS_RANGE, START_SAID, startOf, startsOffered, STEP_SECONDS, thingsNamed } from "./slideSteps";
+import { SlideNotes } from "./SlideNotes";
 import { matchedPictures, smallPicture, thingName } from "./stepPicture";
 import { oneSeenFor, seenFor } from "./stepsOnStacks";
 import { anyThingSelected, boxOfThing, pairsLit, stepsLit, stepTargets } from "./stepThings";
@@ -533,17 +534,13 @@ export default function StepList() {
                     {i + 1}
                   </span>
                   <span className="font-medium">Slide {i + 1}</span>
-                  <span className="ml-auto text-gh-gray">{steps.length === 0 ? "No steps" : steps.length === 1 ? "1 step" : `${steps.length} steps`}</span>
+                  <span className="ml-auto text-gh-gray">{`${steps.length === 0 ? "No steps" : steps.length === 1 ? "1 step" : `${steps.length} steps`}${slide.notes?.trim() ? ", notes" : ""}`}</span>
                   <button aria-label={`Present from slide ${i + 1}`} title="Present from here" onClick={() => store.getState().present(i)} className="h-6 w-6 shrink-0 rounded flex items-center justify-center text-gh-gray hover:bg-gh-line">
                     <PlayIcon aria-hidden className="h-3.5 w-3.5" />
                   </button>
-                  {steps.length ? (
-                    <Chevron open={open} name={`${open ? "Fold" : "Show"} the steps of slide ${i + 1}`} onPress={() => setByHand((was) => new Map(was).set(slide.id, !open))} />
-                  ) : (
-                    <span className="w-6 shrink-0" />
-                  )}
+                  <Chevron open={open} name={`${open ? "Fold" : "Show"} the steps and notes of slide ${i + 1}`} onPress={() => setByHand((was) => new Map(was).set(slide.id, !open))} />
                 </div>
-                <ChoicesEasing open={open && steps.length > 0} name={`Slide ${i + 1}`}>
+                <ChoicesEasing open={open} name={`Slide ${i + 1}`}>
                   <AnimatePresence initial={false}>
                     {steps.map((step, k) => (
                       <motion.div key={step.id} initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: DURATION.base, ease: EASE }}>
@@ -562,6 +559,7 @@ export default function StepList() {
                       </motion.div>
                     ))}
                   </AnimatePresence>
+                  <SlideNotes slide={slide.id} n={i + 1} notes={slide.notes ?? ""} />
                 </ChoicesEasing>
               </div>
             );

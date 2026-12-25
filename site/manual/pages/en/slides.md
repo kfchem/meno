@@ -21,6 +21,7 @@ What is on a slide can come one thing after another. A step says what comes or g
 - Drag a step to another place on its slide, or a slide's name to another place in the talk. Escape lets go of it.
 - Between two slides, the list says how the talk goes to the next: *Move*, the view moving across the page, or *Fade*, one slide fading into the other. The arrow at the end of that row opens the choice, and a fade's *Length*.
 - Click a step to choose what it is on. What is chosen on the page lights its steps in the list.
+- Under a slide's steps is a field for its notes: what you want to read while you give the talk. Click it and type. Notes are saved with the workspace and copied with their slide; they show neither on the page nor in the talk, nor in the PDF of the slides.
 - *Add a step for what is selected*, at the foot of the list, does what *Add a step* on the right-click menu does.
 - While the list is open, each thing with a step has the number of its click beside it on the page: on a disc where it comes, in a ring where it goes. The numbers show neither in the talk nor in any picture of the page.
 - Delete a thing and it leaves its steps; undo brings both back. A thing made again - a 3D structure, or a workflow step's results - keeps its steps. If nothing takes its place, such as when a workflow step gives fewer results than before, or results that cannot be told apart, a mark at the top right says how many steps lost something.
@@ -56,6 +57,7 @@ Once the page has a slide, right-click empty space and choose *Present* (⇧⌘�
 - To go on: a click, →, ↓, Space, Page Down, N or Enter. That brings the slide's next step and, after its last, the next slide; while a step is under way, it finishes that step at once. To go back, a step or a slide: ←, ↑, Page Up, Backspace or P. Home and End go to the first slide and the last; a number and Enter, to that slide. A slide you go to this way is shown as it begins, before its steps.
 - To begin the talk at one slide, press the play button beside its name in the list of steps.
 - B blacks the screen out and W whites it; the same key brings the slide back.
+- X swaps the two screens, where you have a [presenter's view](#presenter-view).
 - Drag, turn the wheel or pinch to move round the page and zoom; the next key goes back to the slides.
 - Drag a molecule in 3D to turn it; double-click it for its other style. A right-press on it turns it round once.
 - Click a film to play it or pause it.
@@ -65,6 +67,24 @@ Once the page has a slide, right-click empty space and choose *Present* (⇧⌘�
 To give a slide to Word or PowerPoint, choose *Select what is on it* and copy (⌘C, or Ctrl+C): it pastes in as a picture of what is on it. PDFs and pictures on the slide are not drawn into it.
 
 A film rendered with its *Background* set to *Transparent* lies on the slide with what is under it showing through. *Save film…*, on its right-click menu, saves it with that transparency, but not every program reads such a film: where it must lie on another program's slide, render it on that slide's colour.
+
+## The presenter's view {#presenter-view}
+
+With a second screen, the talk goes to the one the audience sees, and you have a view of your own on the other. It is there as the talk begins and goes as the talk ends. Your screen is the computer's own; where none of them is, as with two monitors on a desk, it is the main display in the system's settings. If they are the wrong way about, press X, or the button beside *End the talk*: the two change places at once, and Meno remembers it for these screens. On a Mac, a window that is already full screen by its green button stays where it is and there is no second view: leave full screen first.
+
+- The view shows the slide as the audience has it, what the next click brings, the slide's notes, which slide and step the talk is at, the time, and how long the talk has gone on. Click that last time to start it again from 0:00.
+- The keys work whichever of the two windows you clicked last. The view also has *Back*, *Next*, *Swap the screens* and *End the talk*; a click on the slide in it goes on.
+- A film is shown as a still there. What stands under the next slide after "Not drawn here:" is on that slide, but not in its small picture.
+- With one screen, hold S to read the notes and see what the next click brings, over the lower part of the slide. They go as you let go of the key. The audience sees them too while they are there.
+
+## Slides as a PDF {#slides-pdf}
+
+To send a talk round or hand it in, right-click a slide and choose *Slides as PDF…*, or press and hold the *Save* button and choose it there. Every slide of the talk becomes a page, in the talk's order and at the slide's own proportions.
+
+- A page holds everything that lies on its slide, whatever its steps bring in or take away. Slide numbers, step numbers and the slide's edge are not in the PDF.
+- Words and atom labels stay text: they can be searched for, selected and copied. Molecules in 3D are pictures at 300 dots an inch, and a film is the frame it shows on the page.
+- Text files placed on the page, tables, charts, workflows and conversations are left out, and so is a PDF whose author does not allow printing. Meno says what was left out, and on which slide.
+- Where a typeface may not be put in a file, its words are in IBM Plex Sans instead, and Meno says so.
 
 ## Print frames {#print-frames}
 

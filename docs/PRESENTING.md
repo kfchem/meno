@@ -24,7 +24,7 @@ page; a talk is a way through it.
   so that a slide reads as a slide, or shown, so that the page goes on
   round it.
 - **A presenter's view on a second screen** - the next slide, notes, the
-  time - **comes later, as a pull request of its own.**
+  time - as a pull request of its own (*The presenter's view*).
 - **The order of the work**: slides and talks, then text boxes, shapes,
   guides, and handwriting.
 - **Nothing comes up over a talk**: what the window would say in its
@@ -49,7 +49,9 @@ page; a talk is a way through it.
   Gone while a talk is given, and never in a picture of the page. A number
   being dragged onto another slide is at its own size.
 - **Made** round what is selected (the selection's menu, *Slide around
-  these*: as wide as it needs, a little room about it), or from Quick Add
+  these*: as wide as it needs, a little room about it; a set of a workflow,
+  a table's too, by its frame, a step by its card - `utils/roomSelected.ts`,
+  for a print frame and a box round them as well), or from Quick Add
   (*Scheme*, *Slide*: a slide of what is seen, a little in from its edges); last in
   the talk.
 - **Only its edge and its number are the slide's.** A press inside it is
@@ -141,7 +143,8 @@ page; a talk is a way through it.
   Right, Down, Space, Page Down, N or Enter; back with Left, Up, Page Up,
   Backspace or P; Home and End; a number and Enter goes to that slide - as
   it is at its start, the slide shown too, as Home and End do; B or
-  a full stop makes the screen black, W or a comma white, and back. Escape
+  a full stop makes the screen black, W or a comma white, and back; X swaps
+  the audience's screen and the presenter's, where there are two. Escape
   ends the talk. No other key does anything while a talk is given: nothing
   on the page can be changed by one.
 - **Ended**, the page goes back to its window, at once ready for the
@@ -158,9 +161,9 @@ page; a talk is a way through it.
   about the network and an update ready to go in wait until the talk ends,
   and are shown then, each for its while; a question waited for holds
   what asked it. Every connection is still recorded as it is made.
-- **What the presenter sees, with one screen**: what the audience sees.
-  With two, the window is on the screen it is on; the presenter's view on
-  the other screen comes later (see *Later*).
+- **What the presenter sees**: with two screens, a view of their own on
+  theirs (*The presenter's view*); with one, what the audience sees, and
+  the notes while S is held (*With one screen*).
 
 ## Steps
 
@@ -307,6 +310,85 @@ list, and are never in a talk, a picture of the page or a print.
   file opened over the page, or once those things or their slide are
   deleted - a slide goes without those steps, and the same notice says how
   many.
+
+## Notes
+
+What whoever gives the talk wants to read while a slide is shown.
+
+- **A slide's notes are words of its own**, typed under its steps in the
+  list (*Steps*, *The list*), where the slide is opened - one with no
+  steps, too. The field is as tall as what is in it; a folded slide with
+  notes says so beside how many steps it has.
+- **They are the workspace's** as every other word is: saved in its file
+  (docs/FILE-IO.md), a run of typing one step to undo, copied, cut, pasted
+  and duplicated with their slide. A slide without any has no such field.
+- **Nobody else sees them in the talk**: they are not on the page, not on
+  the slide, and not in a picture, a print or the slides' PDF. They are in
+  the workspace's file, for whoever is given it to read.
+- **Whoever gives the talk reads them** in the presenter's view and, with
+  one screen, over the slide while S is held (below).
+
+## The presenter's view
+
+With a second screen, a talk is on the one the audience sees, and whoever
+gives it has a view of their own on the other. Nothing is chosen for it:
+it is there as the talk begins, and goes as the talk ends.
+
+- **Which screen is whose**: the presenter's is the computer's own, a
+  laptop's; where there is none, or the system does not say - two screens on
+  a desk, a laptop with its lid closed - the desktop's first. The audience's is
+  the one Meno's window is on, where that is another, else the first that is.
+  The window goes there for the
+  talk, and back to its place after it. One the system already shows full
+  screen (a Mac's green button) is left where it is, and has no presenter's
+  view.
+- **The other way about**: X, in either window, or *Swap the screens*, the
+  button beside *End the talk*, puts each of the two on the other's screen at
+  once, and the talk goes on where it is. The next talk with the same screens
+  begins as they were left. That is kept on this computer, not in the
+  workspace's file: a file opened elsewhere brings nothing of it along.
+- **The notes are never on the audience's screen** unless the wrong screen was
+  taken for the presenter's, which X puts right. With a second screen, S shows
+  nothing on the slide, whether the presenter's view is there yet or not.
+  Where that view does not open, the talk goes on without it, and Meno says so
+  once the talk is over.
+- **What it shows**: *Slide 2 of 9*, *Step 1 of 3*; the slide as the
+  audience has it **now**; small beside it, what the **next** click brings
+  - the slide with its next step done, or the next slide, or that the talk
+  ends there; the slide's notes, in letters to be read from where one
+  stands; the time, and how long the talk has gone on, begun again from
+  nothing by a click on it. *The screen is black* (or *white*) lies over the
+  slide while it is.
+- **The keys are the talk's in both windows** (*A talk*, *The keys*),
+  whichever of them has been clicked, a clicker's too, and each press is
+  done once. Its buttons are *Back*, *Next*, *Swap the screens* and *End the
+  talk*; a click on
+  the slide goes on, as one on the audience's does. Nothing else in it does
+  anything, and nothing in it changes the page.
+- **Where the talk leaves the slides** - the view dragged or zoomed for a
+  question - *now* shows what the audience sees, as it was when the view
+  last rested.
+- **Its pictures are drawings of the slides**, a film as a still, a molecule
+  as it lies on the page. What such a drawing has no form for - a text's
+  sheet, a workflow, a conversation's card, a PDF that may not be printed - is
+  shown in *now* as the audience's screen has it, and named under *next*
+  ("Not drawn here: ...").
+- **The audience's screen never waits for it.** A picture is made ahead of
+  time, one at a time, and only once nothing there has moved for 0.3 s; a
+  click that comes first is shown first, and the presenter's view follows
+  it.
+
+### With one screen
+
+Nothing of the presenter's may be on the only screen there is, but for a
+moment asked for: **while S is held**, the notes and what the next click
+brings are shown over the lower part of the slide, and go as the key is
+let go of, or as the window is left.
+
+- **Why S**: it is the speaker's, no other key of a talk is it, and a
+  clicker does not send it.
+- **Why held**: what is on only while a key is down cannot be left on in
+  front of an audience. With a presenter's view, S does nothing.
 
 ## One thing becoming another
 
@@ -631,12 +713,60 @@ size: a figure for a paper, a page of a handout, a poster's panel.
   moves with the page and its paper stays: it is as many points as before
   (docs/WORKSPACE.md, *Drawing style*).
 
+## Slides as a PDF
+
+The talk to send round, hand in, or give from a machine without Meno.
+
+- ***Slides as PDF…*** is on a slide's menu, under *Export…*, and on the
+  save icon's menu, between *Save As…* and *Open…*, while the workspace in
+  front has slides. It asks where: suggested beside the workspace, under
+  its name (`slides.pdf` where it has none yet), and never over a PDF the
+  workspace was opened from.
+- **A page to a slide**, all of them, in the talk's order, whichever slide
+  it was asked for on. A print frame is in no talk and is no page.
+- **A page is its slide's size** at the page's scale - 1 pt on the page is
+  1 pt on paper - to a hundredth of a point, so that slides alike are
+  pages alike: a 4:3 slide among 16:9 ones is a 4:3 page among them.
+- **All that lies on the slide, once, whatever its steps** bring, take
+  away or make of one another: a structure that becomes another is there,
+  and so is the other. A slide built in steps is one page, not one to a
+  step.
+- **What is drawn, and how, is a print frame's** (above): lines as lines,
+  molecules in 3D as the canvas draws them, pictures and the shown frame
+  of a film as they show, the pages of PDFs as their authors allow
+  printing them, the slide's edge cutting what reaches past it. Three
+  things differ, since this is a file and not a print:
+  - **Molecules in 3D are drawn for a screen the page fills**: 1920 pixels
+    across the slide, and 300 dots an inch at least. A slide round one
+    molecule may be 47 mm wide on the page, and 300 dots an inch of that
+    are 555 pixels, blurred on a screen.
+  - **Its words are words**: they can be searched, selected and copied,
+    each found as it is written - "H2SO4", "α", a name in Japanese - in
+    any reader. The letters are the typeface's own, only those used kept in
+    the file (*As built*). A typeface whose maker does not let it be put in
+    a file is drawn as IBM Plex Sans, and that is said.
+  - **Nothing of Meno's own**: no slide's edge or number, no step's, and
+    not what a molecule in 3D says of its file ("Bond orders unknown"),
+    which a picture made by Export writes over it.
+- **Left out, and said** once the file is written, each by its slide:
+  "Left out of the PDF: a text on slide 2, a table on slide 9." - a text's
+  sheet, a workflow, a wire that passes over the slide, a conversation's
+  card, and what a set holds in its frame (a table, a chart, an energy
+  diagram, a number, molecules that lie nowhere else on the page), which
+  have no form on paper yet, as for a print frame; a picture or film whose
+  image cannot be had; and a PDF that may not be printed, by its name. A
+  set whose members lie on the page is not said: they are drawn. **Nothing
+  on a slide is left out in silence**: each kind of thing a page holds is
+  drawn or said, and the presenter's view says the same of its pictures.
+- **Films do not play, and what a talk moves stands still.** What two
+  slides have between them - a fade, a morph - is not in the file.
+- **It is written by Meno itself**, not through the system's print dialog:
+  a print has one paper for all its pages, and what a print to a PDF
+  makes of the words is the system's own affair. It is the same file on
+  every system.
+
 ## Later
 
-- **A presenter's view on a second screen**: the slide shown, the next one,
-  the slide's notes and the time, the talk itself on the other screen.
-- **Slides written as a PDF**, a page each whatever its steps, to send
-  round or hand in.
 - **A morph of the other kinds**: words, arrows, shapes, pictures, and a
   molecule in 3D, whose atoms move only within the same molecule; two
   molecules fade from one to the other.
@@ -733,6 +863,8 @@ size: a figure for a paper, a page of a handout, a poster's panel.
   dragged goes; `presenting/stepPicture.ts`, a thing drawn small, as Export
   draws it, each kept by what it shows; the page behind them is read again
   once it has rested 250 ms, so that drawing never waits for the list.
+- `presenting/SlideNotes.tsx`, a slide's notes in the list
+  (`Slide.notes`, `noteSlide`; *Notes*).
 - `components/StepMarks2D.tsx`, the numbers on the page, and which slide is
   most nearly in view (`slideSeen`), told once the view has rested;
   `presenting/stepMarks.ts`, where the numbers stand.
@@ -757,6 +889,10 @@ size: a figure for a paper, a page of a handout, a poster's panel.
   before the view is put on the next slide (`presenting/Presenter.tsx`).
   While it lasts the black about the two slides is drawn with their
   pictures rather than laid over the window, so that it mixes as they do.
+  Which of the two has the black is one word of the talk's stage
+  (`presenting/stage.ts` `layVeil`, `blackDrawn`), changed in the frame that
+  lays the veil or takes it off: the page is drawn with the black until the
+  veil is there again.
 - `presenting/talkAway.ts` says what is not there; each of the page's layers
   hides its part of it at once, with no render of React's (`AwayGroup.tsx`,
   `components/inkAway.ts`). Structures share their layers: whose each line,
@@ -804,7 +940,10 @@ size: a figure for a paper, a page of a handout, a poster's panel.
   page that steps already use (*Steps*): in some of them the one is there, in
   the rest the other, both as far on their way, and the others' share of the
   whole is how far they are. So whatever lies over them or under them does so
-  all the way. Under *Fade* the slide left is drawn on, seen as it was, for
+  all the way. Taken back or on by a click in the middle, they go on from the
+  share they had, even over a slide still coming by a fade, whose picture kept
+  of the slide left has neither (`hasPlace`, `moreOf`); on their way in only
+  some of what is seen, they fade on from there. Under *Fade* the slide left is drawn on, seen as it was, for
   what is paired to lie in it too.
 - `components/StepPairs2D.tsx`: the lines on the page, and the line of a
   thing that waits for the one it becomes (`morphFrom`, the view's).
@@ -832,6 +971,63 @@ size: a figure for a paper, a page of a handout, a poster's panel.
     the one left is back on its own slide.
   - What a step cannot name - a conversation, a workflow's sets and cards -
     is not paired.
+
+### The presenter's view
+
+- **Two windows, one talk.** The main window holds the talk; the
+  presenter's view is a page of its own (`presenter.html`,
+  `src/presenter.tsx`, `ui/presenter/PresenterView.tsx`) that has nothing of
+  the workspace: it shows what it is told, and sends back what its keys and
+  buttons ask for. `ui/presenter/talk.ts`, pure: what the two say to each
+  other. Each thing asked for has a number and names its talk, and is done
+  once (`actsHeard`). `ui/presenter/link.ts`: the app's own events from one
+  window to the other (`talk:told`, `talk:asked`); in a page in a browser, a
+  channel, and a second browser window where there is a second screen.
+- **A key pressed is one window's**, the one that has the keys: the
+  presenter's page takes every key before anything in it does and asks the
+  talk for what it means (`presentAct`, the same as in the talk's window).
+- **Swapped** (`present_swap`): asked for by the talk's window alone, as every
+  act is. Each window is put over the other's screen, and whose the two were
+  goes, by the names of all the screens there, into `talk-screens.json` beside
+  the window's state (docs/ARCHITECTURE.md): the last 32 such sets. A screen is
+  known by its maker, make and number on a Mac, by the monitor's own path on
+  Windows, by its connector on Linux; with one that has no name, nothing is
+  kept.
+- **The windows** (`src-tauri/src/present.rs`): `present_window` says whether
+  there is a presenter's view. `src-tauri/src/screens.rs` says which screen is
+  whose (`chosen`): the computer's own is told by CoreGraphics on a Mac, by the
+  display configuration's output technology on Windows, and by the connector's
+  name on Linux (eDP, LVDS, DSI; not under Wayland, where the system gives
+  another name). On a Mac the talk's own window is made on the audience's screen;
+  elsewhere the main window is moved there before it is made full screen,
+  and its place, size and whether it was maximized are put back after. The
+  presenter's window is bare, over the whole of its screen, and does not
+  take the keys as it opens. It is made apart from the command that asks for
+  it, and closed as the talk ends, as the main window goes and as its page is
+  loaded anew. Of the system's permissions it has events alone - no file,
+  no dialog, no link (`capabilities/presenter.json`) - and of Meno's own
+  commands none: `build.rs` makes one permission, `every-command`, of the list
+  that `lib.rs` hands to Tauri, and the main window alone has it
+  (`capabilities/main.json`). A command added to that list is in it by itself.
+- `presenting/talkPictures.ts`, pure but for its drawing: a slide with the
+  talk where it is (`sceneAt`), what comes next (`nextOf`), and the drawing of
+  it, found and drawn as a print frame's page is, its images at most 1100
+  pixels wide and sent once however many drawings they are in
+  (`presenting/presenterPictures.ts`).
+- `presenting/talkPresenter.ts`: says where the talk is at once, and makes
+  the pictures - of now, the next click and the one after it - while the
+  audience's screen is still. One is made anew only where what is drawn on the
+  page has changed.
+- **The canvas pictures of molecules are drawn on is kept as large as the
+  largest of them** while there is a presenter's view (`picturesHeldOpen`,
+  `utils/pictureRenderer.ts`): made larger and smaller for each, as it is
+  otherwise, it held the page up for 25 to 130 ms a time.
+- `presenting/HeldNotes.tsx`: the notes while S is held, from the same.
+- **Measured** in a browser at 60 frames a second, both windows on one
+  thread and every picture made anew: a talk of 40 structures, one of a reaction, a molecule
+  in 3D and a film, and one of a small protein lost no frame clicked through
+  quickly; clicked through slowly, one frame in 540 came 17 ms late in the
+  second.
 
 ### Text boxes (second part, 2026-10-11)
 
@@ -1053,7 +1249,53 @@ Shift+Enter, since Enter keeps the words, as it did before.
   the talk ends.
 
 Not yet, and where it comes: writing in the column itself (what is written
-on the page shows there); a slide's notes, with the presenter's view.
+on the page shows there).
+
+### Slides as a PDF
+
+- `presenting/slidesPdf.ts`: the pages (`slidesPdf`): each slide of
+  `talkOf` through a print frame's own `frameContents` and `printPage`
+  (`paperSvg` with the slide's size for the paper's), so that what lies on
+  a slide is found and drawn as what lies in a frame is; `pageSize`,
+  `pageDpi` (what molecules in 3D are drawn at), `leftOutSaid` (what is
+  said), `suggestedPdfPath`, and `slideDrawing`, Export's drawing without
+  a molecule's own notes.
+- `presenting/notDrawn.ts` `ON_A_SLIDE`: for every kind of thing the
+  document holds, whether a slide's page draws it, or what it is called
+  where it does not (`notDrawnOn`, for the PDF and for the presenter's
+  pictures). A kind added to `WorkspaceDocument` without an answer there
+  does not compile, and its test, which reads the document's kinds from
+  its source, fails. `printPage` gives the pictures it could not have.
+  `useSlidesPdf.ts`: the dialog, the typefaces' files and the pictures'
+  pixels of the window, and the file written (`lib/io/writeDocument`).
+- `lib/pdf/drawnPages.ts` reads the page's SVG and writes it as a page's
+  content: the few elements and attributes `createSVG` and `paperSvg`
+  write, **and refuses any other** ("cannot be written as a page: …")
+  rather than leave it out unseen - a new kind of mark in `createSVG` is
+  taught to it too, and its test over every kind of mark says so. A word
+  is one text object from its first letter to its last, its letters where
+  the SVG puts them, so that a search finds "CH3" whole; a halo is drawn
+  but not read twice. Bold and italic are drawn as the canvas draws them
+  (components/textBatch `BOLD`, `ITALIC_SLANT`), from the upright face.
+- `lib/pdf/drawnFonts.ts`: a typeface's letters in the file: a TrueType
+  face cut to the letters used (`lib/chem/fontSubset`), its characters
+  kept with a map back to what was written; one of PostScript outlines
+  as the outlines used; what its maker allows read from the face itself
+  (`mayCarry`: OS/2 `fsType`).
+- `lib/pdf/write.ts`: the file - objects, streams packed, the table at its
+  end (PDF 1.7, ISO 32000-1) - with no producer, author or date in it.
+- `lib/picture/jpegParts.ts`: a JPEG goes in as it is, less what a camera
+  wrote beside the picture (where it was taken, a small copy); one that is
+  turned, or of colours a page's reader may not show alike, is drawn
+  first. Other pictures go in packed, what is see-through kept. A picture
+  on several slides is in the file once.
+- `PartMenu.tsx` (the slide's row), `layouts/saveMenu.ts` and
+  `SaveButton.tsx` (the save icon's), `lib/doc/savers` `setSlidesPdf`: the
+  tab's own, asked for as the menu opens.
+- Measured in the running page: 40 structures on one slide in about 0.06
+  s, 20 KB; nine slides of fifty steps in about 0.09 s, 22 KB. Nine
+  slides with a molecule in 3D on each, three 41 mm wide and six 81 mm:
+  1.04 MB, where 300 dots an inch throughout made 0.38 MB.
 
 ### Print frames
 

@@ -731,7 +731,7 @@ export default function PartMenu({
    * last; put beside a copy of itself, next in the talk; the page about it shown while it is, or not; the other
    * proportions; and what is on it selected.
    */
-  slide?: { onPresent: () => void; onEarlier?: () => void; onLater?: () => void; onDuplicate: () => void; around: boolean; onAround: () => void; standard: boolean; onShape: () => void; onSelectOn: () => void; onSteps: () => void };
+  slide?: { onPresent: () => void; onEarlier?: () => void; onLater?: () => void; onDuplicate: () => void; around: boolean; onAround: () => void; standard: boolean; onShape: () => void; onSelectOn: () => void; onSteps: () => void; onPdf: () => void };
   /** A slide made round what is selected, last in the talk. */
   onSlideAround?: () => void;
   /** A step of its slide made for what is selected (docs/PRESENTING.md, *Steps*): fading in, or out. Unset, where none of it lies on a slide of the talk. */
@@ -1415,6 +1415,8 @@ export default function PartMenu({
           { name: "Select what is on it", keys: "", run: slide.onSelectOn },
           { name: "Steps", keys: "", run: slide.onSteps },
           ...(onExport ? [{ name: "Export…", keys: "", run: onExport }] : []),
+          // (all the talk's, a page each: docs/PRESENTING.md, *Slides as a PDF*)
+          { name: "Slides as PDF…", keys: "", run: slide.onPdf },
         ]
       : target.kind === "shape" && shape
       ? [

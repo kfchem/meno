@@ -33,7 +33,7 @@ const AS_THEY_ARE = new Set([
   "delete arrow between atoms", "delete atom", "delete atoms", "delete bond", "delete conversation", "delete cycle", "delete electron arrow", "delete measurement",
   "delete molecule", "delete morph", "delete orbital", "delete picture", "delete plus", "delete print frame", "delete set", "delete sets", "delete shape", "delete slide",
   "delete step", "delete text", "delete texts", "delete wire", "delete writing", "detach text", "draw as chair", "draw as formula", "draw bond",
-  "draw chain", "draw flat", "draw group", "draw ring", "draw template", "duplicate slide", "edit text", "expand PDF", "expand abbreviation", "expand text",
+  "draw chain", "draw flat", "draw group", "draw ring", "draw template", "duplicate slide", "edit notes", "edit text", "expand PDF", "expand abbreviation", "expand text",
   "fill ring", "fill shapes", "fit frames", "flip chair", "fuse chair", "gather into a stack", "gather pages", "give an option its own value",
   "hide R/S", "hide atom map", "hide atom numbers", "highlight", "join as conformers", "keep configuration", "keep label as typed",
   "keep raw outputs", "keep run", "keep set in file", "keep set out of file", "lay out as a grid", "length of step", "make atom label", "make five-membered ring",
