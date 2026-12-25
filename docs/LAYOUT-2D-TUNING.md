@@ -585,9 +585,11 @@ and the held-out list takes new ones. What it showed, by kind:
   the cage on either side of the bond it shares it shows one of the two
   ring-junction carbons the other way round, from every view tried; and
   the OH in the middle of the cage reads O|H: a label's H goes on the
-  side away from its own bond, and a cage bond passes there; nudging the
-  OH round its bond finds no better place, and placing the H by the bonds
-  around it is the drawing's rule, not the engine's. Its orientation is
+  side away from its own bond, and a cage bond passes there; turned
+  21 degrees off that bond (2026-12-24, docs/LAYOUT-2D.md, *Room for a
+  cage's groups and labels*) it stands clear on both sides, the cage as it
+  was. Drawing the whole cage wider for its labels was tried and is not
+  done: its shape stays as it is. Its orientation is
   done (2026-10-13): of the template views alike, the level one, its
   guanidine ring beside the cage as in the usual drawing.
 - **The solids' rules still open** (the maintainer, 2026-10-12): quinine's
