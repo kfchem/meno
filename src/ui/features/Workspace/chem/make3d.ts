@@ -27,6 +27,7 @@ import { COORDINATION_BOND, type ParsedBond } from "../../../../lib/chem/molecul
 import { abbreviationOf } from "../../../../lib/chem/abbreviations";
 import { bondsWantedAlone } from "../../../../lib/chem/labelOnBonds";
 import { writeMolfile3d } from "../../../../lib/chem/molWriter";
+import { hydrogenIsotope } from "../../../../lib/chem/perception/elements";
 import { skeletonWhy } from "../../../../lib/chem/skeleton";
 import { isSkeleton } from "../utils/completeness";
 import { editorModelOf, processFileContent } from "../utils/io";
@@ -268,12 +269,13 @@ export function drawnBlocksOf(model: Model, atoms: Iterable<number>): Block[] {
 /**
  * The parts of a structure drawn as they are counted, with nothing written: what *Check structures* reads. Each is one of `asDrawn`'s, or
  * one structure of several pieces with no bond in any (*Make one structure*: Na+ and Cl-, two waters) where a piece is one of them. A ring
- * or chain bound to a metal through all its atoms is one multi-centre bond (etaBound), as in the block.
+ * or chain bound to a metal through all its atoms is one multi-centre bond (etaBound), as in the block. A lone D or T, hydrogen by its
+ * isotope's own symbol, is a part as a lone H is.
  */
 export function partsAsked(model: Model, atoms: Iterable<number>): Model[] {
   const pieces = (part: Model) => structuresIn({ ...part, atoms: part.atoms.map(({ joined: _, ...a }) => a) }, part.atoms.map((a) => a.id));
   return structuresIn(model, atoms)
-    .filter((part) => asDrawn(part) || (part.atoms.length > 1 && !notStatedIn(part).length && pieces(part).some(asDrawn)))
+    .filter((part) => asDrawn(part) || (part.atoms.length === 1 && hydrogenIsotope.has(part.atoms[0].el)) || (part.atoms.length > 1 && !notStatedIn(part).length && pieces(part).some(asDrawn)))
     .map(etaBound);
 }
 

@@ -48,8 +48,13 @@ manifest, the guide and the catalogue were tidied and added on 2026-10-10
   layout. Meno's own parts are not plugins and are not listed as plugins.
 - **Assignment** - which plugin, or Meno, fills a role. It is the
   chemist's choice, made in Settings, with a default Meno ships.
-- **Core role** - a role Meno's everyday drawing rests on: parsing
-  SMILES, the chemical checks, R/S and E/Z, a structure in 3D.
+- **Core role** - a role Meno's everyday drawing rests on: a structure in
+  3D, say. What a drawing says is no role: its hydrogens, valence, aromatic
+  rings and electrons (EDITOR-2D.md; WORKFLOWS.md, *What Check structures
+  counts*), its R/S, E/Z and Ra/Sa (CIP.md) are read by Meno itself. A role an
+  earlier Meno had for them, `checks`, may still be named in a manifest and in
+  a catalogue: it is passed over, and the plugin taken for the rest it does
+  (`lib/plugins/roles` `isRoleOrWas`).
 
 ## Roles
 
@@ -57,7 +62,6 @@ manifest, the guide and the catalogue were tidied and added on 2026-10-10
 | --- | --- | --- |
 | Files | read a kind; write a kind | Meno (MOL, SDF, RXN, XYZ, cube; MOL, SDF, RXN, SVG); each program's own plugin, for its program's outputs; cclib, as a reading of its own; PySCF - see FILE-IO.md |
 | Chemistry (core) | Structures from SMILES (Meno writes a structure's SMILES itself: *Copy as SMILES*, docs/FILE-IO.md) | Meno: every SMILES is read by its own reader and laid out by its engine (FILE-IO.md, item 13 of *What is unclear today*). RDKit (its worker's `from_smiles`) draws one only where Meno's engine cannot lay it out and it is at hand already: nothing is set up or asked for it |
-| Chemistry (core) | the checks: what the toolkit makes of a structure (one role since 2026-10-10). Meno asks it for none of them now: *Check structures* and *Enumerate* are Meno's own reading of the drawing (WORKFLOWS.md, *What Check structures counts*; EDITOR-2D.md, *Too many bonds is one rule*); R/S, E/Z and an axis's Ra/Sa are Meno's own too (docs/CIP.md), on the drawing and in 3D | RDKit (`analyse`, `structure_facts`, neither of which Meno asks now) |
 | Chemistry (core) | stereoisomers: each of Meno's stereoisomers made in 3D, given whole (and a structure with AND or OR groups, its halves) | RDKit (`stereoisomers`; `stereo_elements`, which Meno no longer asks) |
 | Workflows | new structures from a generative model: the step *Generate* (WORKFLOWS.md) | REINVENT 4 (`run` with no entries; its prior trained on PubChem downloaded besides, `downloads`), sampling on the CPU with the seed set - a whole number from 1 (REINVENT 4 takes 0 as no seed given) - so that the same asking gives the same SMILES; each handed on as sampled, with its NLL and SMILES_state - every one it samples, those it marks a duplicate or could not read among them (its own filter left off, `unique_molecules = false`: which are the same and which are kept are Meno's *Remove duplicates* and *Filter*), nothing made of it, nothing refused. An option outside what it may be is refused in words, never run as another (2026-11-02) (*Generate*, below) |
 | Chemistry | structures read from pictures (PDF.md, *Stage 5*, part B) | MolScribe, MolNexTR - each standing alone, the chemist choosing which (`read_picture`; a model's trained weights downloaded besides, `downloads`) |
@@ -1410,16 +1414,7 @@ The same for every plugin and for Meno's own parts:
     the block's wedges: the block is only places for Meno's engine to lay
     out again (LAYOUT-2D.md, *A structure from a plugin*). A plugin that
     sends none is read as before, its block's wedges read as a file's;
-    `analyse {molblock}`
-    (the checks, R/S and E/Z among them: no longer asked - too many bonds
-    is Meno's own rule); `structure_facts {structures:
-    [{molblocks}]}` (what the toolkit makes of each structure drawn, its
-    parts read as one, as facts: no longer asked, *Check structures* being
-    Meno's own reading - each atom's `el`, atomic number `z`, `charge`, its unpaired electrons
-    `radicals` and its `part`, and the `valence` it gives it and the
-    `most` it could be, which Meno does not read; and `problem`, what it
-    could not make sense of, in its words - or `{"read": false}`, none of
-    it judged); `stereo_elements {molblocks}` (every element of a
+    `stereo_elements {molblocks}` (every element of a
     structure that could be stereogenic, as the toolkit perceives it - its
     `kind`, the atom or bond it is `at` and its `state`: `specified`,
     `unspecified`, or `unknown`, drawn as not known - none left out; what
@@ -2009,8 +2004,8 @@ Each entry in `prepare`, `collect` and `run` is one molecule, as JSON:
   own parts show there as "Meno".
 - **The other roles are chosen where they are used:**
   - in *Chemistry* - what is done on a structure drawn, at once, and who
-    does it (the maintainer, 2026-10-17) - who parses SMILES, checks a
-    structure and assigns R/S, and, on a card of their own, *3D*, who
+    does it (the maintainer, 2026-10-17) - who parses SMILES, reads
+    pictures and looks names up, and, on a card of their own, *3D*, who
     makes a structure in 3D and its conformers, and by what method, its
     stereoisomers, a formula drawn from it, and its renders. (Settings'
     *3D* tab itself is how they look and turn; a workflow step's

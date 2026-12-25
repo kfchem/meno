@@ -7,7 +7,7 @@ import { DEPS, offerFirstSetUp, useFirstSetUp } from "./firstSetUp";
 
 const HEX = "a".repeat(64);
 const sketchkit = (version: string): CatalogueEntry => ({
-  id: "sketchkit", version, name: "Sketchkit", licence: "Apache-2.0", contract: 1, systems: [], roles: ["smiles", "checks", "conformers"], kinds: [], reads: [], fileKinds: [],
+  id: "sketchkit", version, name: "Sketchkit", licence: "Apache-2.0", contract: 1, systems: [], roles: ["smiles", "conformers"], kinds: [], reads: [], fileKinds: [],
   quotedTables: [], source: { url: `https://github.com/example/plugins/releases/download/sketchkit-v${version}/sketchkit-${version}.tar.gz`, sha256: HEX, bytes: 52_000 }, manifestSha256: HEX,
 });
 const listing = (version: string): Catalogue => ({ schema: 1, issued: "2026-11-14T00:00:00Z", plugins: [sketchkit(version)] });

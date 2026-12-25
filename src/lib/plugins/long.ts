@@ -2,7 +2,7 @@
  * The requests of a plugin's worker that can take long (docs/PLUGINS.md,
  * *When plugins run*, *A second worker for what takes long*): asked of a
  * second worker of the plugin's, so that what is quick - a SMILES put down,
- * a drawing checked - never waits behind them.
+ * a file's bond orders - never waits behind them.
  *
  * A plugin says which of its requests take long in its manifest (`long`);
  * one that does not say is taken to be as Meno's own table has it.
@@ -19,7 +19,7 @@ export const longOf = (p: Pick<PythonPlugin, "long">): ReadonlySet<string> => ne
 /**
  * Whether a plugin has requests of both kinds - some that take long, some
  * that are quick - and so a second worker for those that take long: a role
- * it fills that is not itself one of them (its checks, its SMILES), or a
+ * it fills that is not itself one of them (its SMILES, its drawing), or a
  * file it reads or writes. One whose requests are all of one kind keeps one
  * worker, so that what it loads - a model, say - is never loaded twice.
  */

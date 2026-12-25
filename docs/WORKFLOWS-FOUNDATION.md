@@ -753,7 +753,9 @@ Agreed 2026-10-21. Specified here before it is built (*In order: the PRs*,
 here, and runs no program. Its products are made off the thread the page
 draws on (`workflow/enumerateOff`, a worker of its own): each laid out and
 told from the others by its identity, a long list takes seconds, and the
-step shows its running state meanwhile; stopped then, nothing is put in. *Generate* stays a kind that plugins fill
+step shows its running state meanwhile; stopped then, nothing is put in. The
+same worker checks the structures of a large *Check structures* (WORKFLOWS.md,
+*What Check structures counts*). *Generate* stays a kind that plugins fill
 (*Kinds filled by plugins*). The two are told apart by what decides the
 structures:
 

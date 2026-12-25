@@ -1292,17 +1292,15 @@ waits goes to the one started in its place. What can take long
 (`lib/plugins/long.ts`) is asked of a second process, where the plugin
 asks for both kinds.
 
-The roles (`lib/plugins/roles.ts`: SMILES; the checks - hydrogens, valence,
-aromatic rings, R and S, E and Z, one role since R and S were folded into
-it; structures read from pictures; stereoisomers; conformers; a formula of
-a molecule in 3D; and pictures and films rendered) are filled by plugins
-that say so in their manifests - RDKit the chemistry roles, MolScribe and
-MolNexTR the pictures, Blender the renders - each a folder of its own like
-any plugin (`meno-plugins/plugins/rdkit/`, its environment `plugin-rdkit`).
+The roles (`lib/plugins/roles.ts`: SMILES; structures read from pictures;
+stereoisomers; conformers; a formula of a molecule in 3D; and pictures and
+films rendered) are filled by plugins that say so in their manifests - RDKit
+the chemistry roles, MolScribe and MolNexTR the pictures, Blender the
+renders - each a folder of its own like any plugin (`meno-plugins/plugins/rdkit/`, its environment `plugin-rdkit`).
 A worker is a sidecar, started by `lib/roles/worker.ts` (`chemWorker(role)`:
 the plugin chosen for the role in Settings, else the first that fills it)
 and asked through `lib/roles/client.ts`: JSON lines, a fixed set of
-requests (to_smiles, rxn_to_smiles, from_smiles, analyse, read_picture, and for 3D
+requests (to_smiles, rxn_to_smiles, from_smiles, read_picture, and for 3D
 stereo_elements, stereoisomers, conformers, drawing_of, and orders_from_smiles and add_hydrogens, which Meno no longer asks;
 a render is a job, `render/renders.ts`; the worker says its version in its
 first line, ready), MOL blocks in (written by
@@ -1524,12 +1522,11 @@ the kinds the plugins here or on offer online (their catalogue entries'
   set by a slider under the list (from 0.0001 to 0.5, by its logarithm),
   kept in `lists3d` as `iso`.
 
-On the 2D canvas (`Workspace/chem/`), `analyse` feeds the marks -
-valence problems, R/S and E/Z - which `ChemMarks2D` lays over the drawing
-as HTML, outside the drawing and so outside any export; they run only
-while RDKit is set up (`pyEnvReady`), so drawing never starts a download.
-`analyse` makes sense of each fragment on its own only where something is
-wrong somewhere; otherwise of the whole at once, which comes out the same.
+On the 2D canvas (`Workspace/chem/`), the marks - too many bonds
+(`chem/marks`), R/S and E/Z where asked for (`chem/cipMarks`) - are Meno's
+own reading of the drawing, laid over it as HTML by `ChemMarks2D`; no plugin
+is asked. *Check structures* reads a drawing by the same rules
+(`workflow/checkStructures`), many of them in a worker (`workflow/checkOff`).
 `clean` lays each fragment out afresh and then over the drawing - turned,
 turned over, and its chains turned over their single bonds, whichever
 lies closest - keeping the drawn wedges when they still say the same

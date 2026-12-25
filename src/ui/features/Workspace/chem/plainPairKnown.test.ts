@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { readMolfile } from "../../../../lib/chem/ctfile";
 import { bondValenceSums, labelHydrogens, type Atom as LayoutAtom, type Bond as LayoutBond } from "../../../../lib/chem/layout2d";
+import { elementOf } from "../../../../lib/chem/elements";
 import { overBondedDrawn, writeMolfile } from "../../../../lib/chem/molWriter";
 import { metal } from "../../../../lib/chem/perception/elements";
 import { canTakeBond, implicitHydrogens, type Radical } from "../../../../lib/chem/perception/hydrogens";
@@ -14,6 +15,7 @@ import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { moleculesToEditorModel, readMoleculesFromText } from "../../../../utils/importers";
 import type { Model } from "../store/types";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
+import { checked, readOf } from "../workflow/checkStructures";
 import { laidOut } from "./cleanUp";
 import { undrawnHydrogens, valenceTakenAt } from "./drawing";
 import { drawnSmiles } from "./drawnSmiles";
@@ -225,6 +227,13 @@ describe("a pair lent by a plain line, and what looks like one", () => {
     const sums = bondValenceSums(model.atoms as LayoutAtom[], bonds);
     expect(hill(model.atoms, model.atoms.map((a, i) => labelHydrogens(a as LayoutAtom, i, sums, {})))).toBe(known);
     expect([...overBondedDrawn(model)]).toEqual([]);
+  });
+
+  it.each(EACH)("%s: *Check structures* counts the electrons of its formula, finds none unpaired and keeps it", (_, drawn, known) => {
+    const electrons = [...known.matchAll(/([A-Z][a-z]?)(\d*)/g)].reduce((n, [, el, k]) => n + elementOf(el)!.number * Number(k || 1), known.endsWith("-") ? 1 : 0);
+    const read = readOf(drawn());
+    expect(read.pieces.map((p) => [p.electrons, p.unpaired])).toEqual([[electrons, []]]);
+    expect(checked(read, new Set())).toMatchObject({ as: "drawn" });
   });
 
   it.each(EACH)("%s: the SMILES written of it reads back to the same formula, with no unpaired electron", (_, drawn, known) => {

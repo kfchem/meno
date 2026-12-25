@@ -25,7 +25,7 @@
  */
 import { elementOf } from "./elements";
 import { dElectrons, groupOf } from "./metalHolds";
-import { transitionMetal } from "./perception/elements";
+import { hydrogenIsotope, transitionMetal } from "./perception/elements";
 import { VALENCE_ELECTRONS, valenceCounts, type CountedAtom, type CountedBond } from "./perception/hydrogens";
 import { valenceOrders } from "./perception/kekule";
 import { unpairedOf } from "./perception/lonePairs";
@@ -69,8 +69,8 @@ function standing(el: string, own: number, taken: number): "paired" | "unpaired"
 /** The metals of the second and third rows of the d block. */
 const heavier = (el: string): boolean => (elementOf(el)?.number ?? 0) >= 39;
 
-/** An atom's atomic number: a D's and a T's, hydrogen's own names for its isotopes, its one; none of what is no element. */
-const numberOf = (el: string): number | undefined => (el === "D" || el === "T" ? 1 : elementOf(el)?.number);
+/** An atom's atomic number; none of what is no element. */
+const numberOf = (el: string): number | undefined => elementOf(el)?.number;
 
 /** The elements whose atom bonded to a metal alone, by a double bond, is an oxo or its like: two charges. */
 const OXO = new Set(["O", "S", "Se", "Te"]);
@@ -166,13 +166,16 @@ function atOnePlace(atoms: readonly CountedAtom[], bonds: readonly ElectronBond[
 
 /**
  * The electrons of each connected piece of a structure (`PieceElectrons`), in the order of their first atoms. `unnamed`: its atoms that
- * are no element's; `stars`: those that stand for the centre of a pi system, whose `endpoints` its bond holds, and are no atoms.
+ * are no element's; `stars`: those that stand for the centre of a pi system, whose `endpoints` its bond holds, and are no atoms;
+ * `together`: atoms of one piece whatever bonds are drawn between them.
  */
 export function electronsOf(
-  drawnAtoms: readonly CountedAtom[],
+  givenAtoms: readonly CountedAtom[],
   drawnBonds: readonly ElectronBond[],
-  { unnamed = new Set(), stars = new Set() }: { unnamed?: ReadonlySet<number>; stars?: ReadonlySet<number> } = {},
+  { unnamed = new Set(), stars = new Set(), together = [] }: { unnamed?: ReadonlySet<number>; stars?: ReadonlySet<number>; together?: readonly number[] } = {},
 ): PieceElectrons[] {
+  // (a D and a T each a hydrogen, by its isotope's own symbol)
+  const drawnAtoms = givenAtoms.some((a) => hydrogenIsotope.has(a.el)) ? givenAtoms.map((a) => (hydrogenIsotope.has(a.el) ? { ...a, el: "H" } : a)) : givenAtoms;
   const { atoms, bonds } = drawnBonds.some((b) => b.attach === "any") ? atOnePlace(drawnAtoms, drawnBonds, stars) : { atoms: drawnAtoms, bonds: drawnBonds };
   // (each atom's hydrogens by the one count, which gives those of a ligand bound to a metal by its face)
   const { hs } = valenceCounts(atoms, bonds);
@@ -199,6 +202,7 @@ export function electronsOf(
       inPi.add(end);
     }
   }
+  for (const i of together) join(together[0], i);
   const pieces = new Map<number, number[]>();
   atoms.forEach((_, i) => {
     if (stars.has(i)) return;

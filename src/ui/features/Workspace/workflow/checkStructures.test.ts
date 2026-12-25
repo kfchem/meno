@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readMolfile } from "../../../../lib/chem/ctfile";
+import { writeMolfile } from "../../../../lib/chem/molWriter";
+import { moleculesToEditorModel, readMoleculesFromText } from "../../../../utils/importers";
 import { fromCtfile } from "../../../../utils/structureParsers";
 import { drawnFromSmiles } from "../chem/testdata/identityCases";
 import { createWorkspaceDocument } from "../document";
@@ -26,6 +28,12 @@ function typed(labels: readonly string[]): Model {
   doc.edit("draw", (d) => ({ ...d, model: { atoms, bonds: labels.slice(1).map((_, i) => bond(100 + i, 1, i + 2)) }, nextId: 1000 }));
   labels.forEach((label, i) => label !== "C" && store.getState().writeLabel([i + 1], label));
   return doc.getState().model;
+}
+
+/** `label` typed alone, with `charge` set on it. */
+function charged(label: string, charge: number): Model {
+  const drawn = typed([label]);
+  return { ...drawn, atoms: drawn.atoms.map((a) => ({ ...a, charge })) };
 }
 
 /** A V3000 file's one structure, its atoms' and its bonds' lines, as it comes into a drawing. */
@@ -59,7 +67,7 @@ describe("Check structures, Meno's", () => {
   });
 
   it("finds, in turn, more than one part, an atom with too many bonds, a part with no electrons, a radical", () => {
-    expect(of("[Na+].[Cl-]")).toEqual({ aside: "2 parts (a salt, or a mixture)", kind: "parts" });
+    expect(of("[Na+].[Cl-]")).toEqual({ aside: "2 parts (a salt, an adduct, or a mixture)", kind: "parts" });
     // (C with five bonds, an uncharged N with four)
     const five: Model = {
       atoms: [at(1, "C"), at(2, "C", 1.5), at(3, "N", 3), at(4, "C", 4.5), at(5, "C", 6), at(6, "C", 7.5)],
@@ -171,9 +179,165 @@ describe("Check structures, Meno's", () => {
     expect(checked({ parts: 0, over: [], pieces: [] }, none)).toEqual({ aside: "no structure to check", kind: "unreadable" });
   });
 
-  it("takes a D as a hydrogen", () => {
+  it("takes a D and a T as hydrogens: on a carbon, alone as a lone H is, and in HD two atoms", () => {
     expect(electrons(typed(["C", "D"]))).toEqual([10]);
     expect(ofDrawing(typed(["C", "D"]))).toEqual({ as: "drawn" });
+    for (const label of ["H", "D", "T"]) expect(ofDrawing(typed([label])), label).toEqual({ aside: `a radical: unpaired electrons on ${label}`, kind: "radical" });
+    expect(electrons(typed(["HD"]))).toEqual([2]);
+    expect(ofDrawing(typed(["HD"]))).toEqual({ as: "drawn" });
+  });
+
+  it("counts each ion and each molecule a label writes as a part", () => {
+    // (by hand: K+ 18, Na+ 10, Li+ 2, CO3(2-) 32, Cl- 18, AlH4- 18, SO4(2-) 50, Cu2+ 27, MnO4- 58, AcO- 32, TsOH 90, H2O 10)
+    const cases: [string, number[]][] = [
+      ["K2CO3", [18, 18, 32]],
+      ["NaCl", [10, 18]],
+      ["NaOAc", [32, 10]],
+      ["LiAlH4", [2, 18]],
+      ["CuSO4", [27, 50]],
+      ["KMnO4", [18, 58]],
+      ["TsOH\u00b7H2O", [90, 10]],
+    ];
+    for (const [label, counts] of cases) {
+      const drawn = typed([label]);
+      expect(electrons(drawn), label).toEqual(counts);
+      expect(ofDrawing(drawn), label).toEqual({ aside: `${counts.length} parts (a salt, an adduct, or a mixture)`, kind: "parts" });
+      expect(ofDrawing(drawn, new Set<Check>(["parts"])), label).toMatchObject({ as: "drawn" });
+      // (made one structure by the chemist: one)
+      expect(readOf({ ...drawn, atoms: drawn.atoms.map((a) => ({ ...a, joined: 1 })) }).parts, label).toBe(1);
+    }
+    // (a label that writes one molecule: one)
+    for (const label of ["Et3N", "HOAc", "Pd(PPh3)4", "OsO4"]) expect(readOf(typed([label])).parts, label).toBe(1);
+  });
+
+  it("counts a formula of several metals as one compound, main-group metals too, and its electrons together", () => {
+    // (by hand: Al 13, C 6, H 1, Cl 17, Ga 31, In 49, Mg 12, Be 4, Li 3, Zn 30, Rh 45, O 8, Ti 22; Al2Cl4's two AlCl2 and Zn2Cp2's two ZnCp have an odd number each)
+    const cases: [string, number][] = [
+      ["Al2Me6", 80],
+      ["Al2Cl6", 128],
+      ["Al2Et6", 128],
+      ["Et3Al2Cl3", 128],
+      ["Ga2Cl6", 164],
+      ["In2Cl6", 200],
+      ["Mg2Cl4", 92],
+      ["Be2Cl4", 76],
+      ["Li4Me4", 48],
+      ["[Al(OiPr)3]4", 448],
+      ["Al2Cl4", 94],
+      ["Zn2Cp2", 130],
+    ];
+    for (const [label, count] of cases) {
+      const drawn = typed([label]);
+      expect(readOf(drawn).parts, label).toBe(1);
+      expect(electrons(drawn), label).toEqual([count]);
+      expect(ofDrawing(drawn), label).toEqual({ as: "drawn" });
+    }
+    expect(electrons(typed(["Rh2(OAc)4"]))).toEqual([214]);
+    expect(ofDrawing(typed(["Rh2(OAc)4"]))).toEqual({ as: "drawn", untold: ["Rh"] });
+    // (an aluminium and a titanium held by a chloride and a CH2)
+    expect(ofDrawing(typed(["Cp2TiCH2ClAlMe2"]))).toEqual({ as: "drawn", untold: ["Ti"] });
+  });
+
+  it("counts an ion of several metals as one, the metal its charge is written on with the rest", () => {
+    // (by hand: Al2Cl7- 26 + 119 + 1, Al2Me5+ 26 + 45 - 1, Rh2(OAc)4+ 214 - 1; Ru 44, PF6- 70, Cl- 18)
+    const cases: [string, number, number, object][] = [
+      ["Al2Cl7", -1, 146, { as: "drawn" }],
+      ["Al2Me5", 1, 70, { as: "drawn" }],
+      ["Rh2(OAc)4", 1, 213, { as: "drawn", odd: ["Rh"] }],
+    ];
+    for (const [label, charge, count, said] of cases) {
+      const drawn = charged(label, charge);
+      expect(readOf(drawn).parts, label).toBe(1);
+      expect(electrons(drawn), label).toEqual([count]);
+      expect(ofDrawing(drawn), label).toEqual(said);
+    }
+    const parts = new Set<Check>(["parts"]);
+    for (const [label, counts, said] of [
+      ["[Rh2(OAc)4]PF6", [213, 70], { as: "drawn", odd: ["Rh"] }],
+      ["[Ru2(OAc)4]Cl", [211, 18], { as: "drawn", odd: ["Ru"] }],
+      ["[Al2Me5]PF6", [70, 70], { as: "drawn" }],
+    ] as const) {
+      expect(readOf(typed([label])).parts, label).toBe(2);
+      expect(electrons(typed([label])), label).toEqual(counts);
+      expect(ofDrawing(typed([label]), parts), label).toEqual(said);
+    }
+    // (ions each with its charge are as many: K+ and MgCl3-, two Al3+ and three SO4(2-), two Cu(NH3)4(2+) and four Cl-)
+    for (const [label, count] of [["KMgCl3", 2], ["Al2(SO4)3", 5], ["[Cu(NH3)4]2Cl4", 6]] as const) expect(readOf(typed([label])).parts, label).toBe(count);
+    // (nor is a metal ion alone taken in, as in a label a file gives its atoms: CH3MgCl with Li+ and Cl-)
+    const abbrev = {
+      atoms: ([["Mg", 0], ["Cl", 0], ["C", 0], ["Li", 1], ["Cl", -1]] as const).map(([el, charge], i) => ({ el, x: 1.5 * i, y: 0, ...(charge ? { charge } : {}) })),
+      bonds: [1, 2].map((a2) => ({ a1: 0, a2, order: 1 as const })),
+      attach: [0],
+    };
+    const given: Model = { atoms: [at(1, "RMgX", 0, { abbrev })], bonds: [] };
+    expect(readOf(given).parts).toBe(3);
+    expect(electrons(given)).toEqual([38, 2, 18]);
+  });
+
+  it("tells a salt of two metals from such a compound by the metal that is a cation", () => {
+    const parts = new Set<Check>(["parts"]);
+    const count = (label: string) => readOf(typed([label])).parts;
+    // (Na and K always; Li, Mg and Ba beside a metal of a later group)
+    for (const label of ["K2PtCl4", "Na2PdCl4", "Li2CuCl4", "Li2MgCl4"]) expect(count(label), label).toBe(3);
+    for (const label of ["BaPtCl4", "MgPtCl4", "KAuCl4", "LiAlH4"]) expect(count(label), label).toBe(2);
+    expect(count("K3Fe(CN)6")).toBe(4);
+    expect(count("Na2SO4")).toBe(3);
+    // (no metal but cations: each NaCl its two ions, each LiOMe too, as NaCl and LiOMe are)
+    for (const label of ["Na2Cl2", "Li2Cl2", "Li2(OMe)2"]) expect(count(label), label).toBe(4);
+    // (a lithium on carbon is none, whatever else it holds, nor one on a pi ligand)
+    for (const label of ["Li2Ph2", "Li2Ph2(THF)4", "Li4Me4(THF)4", "Li2Cp2"]) expect(count(label), label).toBe(1);
+    // (kept, its electrons the whole formula's: 2 x 19 + 78 + 4 x 17, and 2 x 3 + 29 + 4 x 17)
+    expect(electrons(typed(["K2PtCl4"]))).toEqual([184]);
+    expect(ofDrawing(typed(["K2PtCl4"]), parts)).toEqual({ as: "drawn", untold: ["Pt"] });
+    expect(electrons(typed(["Li2CuCl4"]))).toEqual([103]);
+    expect(ofDrawing(typed(["Li2CuCl4"]), parts)).toEqual({ as: "drawn", odd: ["Cu"] });
+  });
+
+  it("counts what a label writes on each side of a dot apart, and adds it up", () => {
+    const count = (label: string) => readOf(typed([label])).parts;
+    for (const label of ["CuCl\u00b7ZnCl2", "PdCl2\u00b7CuCl2", "SmI2\u00b7NiI2", "ZnCl2\u00b7MgCl2", "TiCl3\u00b7AlCl3", "CuCl.ZnCl2"]) expect(count(label), label).toBe(2);
+    expect(count("Rh2(OAc)4\u00b72H2O")).toBe(3);
+    expect(count("Al2Me6\u00b72THF")).toBe(3);
+    expect(count("K2PtCl4\u00b7CuCl2")).toBe(4);
+    expect(electrons(typed(["K2PtCl4\u00b7CuCl2"]))).toEqual([184, 63]);
+    expect(count("ZnCl2\u00b72LiCl")).toBe(5);
+    // (a reagent listed whole is the structure listed: two Na+, B2O8(2-) and six waters)
+    expect(count("NaBO3\u00b74H2O")).toBe(9);
+    // (a file that gives the label's atoms with it: the label still says which molecules they are)
+    const { model: read } = moleculesToEditorModel(readMoleculesFromText(writeMolfile(typed(["CuCl\u00b7ZnCl2"])), "mol"));
+    expect(read.atoms).toMatchObject([{ el: "CuCl\u00b7ZnCl2", abbrev: { atoms: { length: 5 } } }]);
+    expect(readOf(read)).toMatchObject({ parts: 2, pieces: [{ electrons: 46 }, { electrons: 64 }] });
+    // (a charge on the label is the first molecule's alone, by hand: CuCl+ 46 - 1, Rh2(OAc)4+ 214 - 1)
+    expect(electrons(charged("CuCl\u00b7ZnCl2", 1))).toEqual([45, 64]);
+    expect(ofDrawing(charged("CuCl\u00b7ZnCl2", 1), new Set<Check>(["parts"]))).toEqual({ as: "drawn", odd: ["Cu"] });
+    expect(readOf(charged("Rh2(OAc)4\u00b72H2O", 1)).pieces.map((p) => [partFormula(p.atoms), p.electrons])).toEqual([["Rh2O8C8+", 213], ["O", 10], ["O", 10]]);
+    expect(electrons(charged("2CuCl\u00b7ZnCl2", 1))).toEqual([45, 46, 64]);
+    // (dots on it too)
+    const dotted = typed(["CuCl\u00b7ZnCl2"]);
+    expect(readOf({ ...dotted, atoms: dotted.atoms.map((a) => ({ ...a, radical: "doublet" as const })) }).pieces.map((p) => p.unpaired.length)).toEqual([1, 0]);
+    // (on a carbon the label is one structure with it: one part)
+    expect(readOf(typed(["MgCl\u00b7MgCl2", "C"])).parts).toBe(1);
+    // (an adduct is set aside as two, and says it may be one)
+    for (const label of ["BF3\u00b7OEt2", "BH3\u00b7THF", "CuBr\u00b7SMe2"]) expect(ofDrawing(typed([label])), label).toEqual({ aside: "2 parts (a salt, an adduct, or a mixture)", kind: "parts" });
+  });
+
+  it("takes a pi ligand typed alone as the molecule it is, with nothing where a metal would be", () => {
+    // (by hand: C8H12, C7H8, C10H14, and dibenzylideneacetone's C17H14O)
+    for (const [label, count] of [["cod", 60], ["nbd", 50], ["p-cymene", 74], ["dba", 124]] as const) {
+      expect(electrons(typed([label])), label).toEqual([count]);
+      expect(readOf(typed([label])).parts, label).toBe(1);
+      expect(ofDrawing(typed([label])), label).toEqual({ as: "drawn" });
+    }
+  });
+
+  it("reads the charge an atom's label states, and says of a charged group it does not know that it cannot tell", () => {
+    // (on a carbon, by hand: CH3NH3+, CH3O-, CH3NH-, (CH3)OH2+)
+    for (const [label, count] of [["NH3+", 18], ["O-", 18], ["N-", 18], ["O+", 18]] as const) {
+      const drawn = typed(["C", label]);
+      expect(electrons(drawn), label).toEqual([count]);
+      expect(ofDrawing(drawn), label).toEqual({ as: "drawn" });
+    }
+    for (const label of ["CO2-", "PPh3+", "CH2\u2022"]) expect(ofDrawing(typed(["C", label])), label).toEqual({ as: "drawn", untold: [label] });
   });
 
   it("keeps a metal's odd number of electrons and says it is one, wherever the metal's own are not told", () => {

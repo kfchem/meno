@@ -12,8 +12,10 @@
 import { faceOnAsAlkyne, faceOnOpen } from "../../../../lib/chem/perception/faceOn";
 import { valenceOrders } from "../../../../lib/chem/perception/kekule";
 import type { Option } from "../../../../lib/options";
-import { electronsOf } from "../../../../lib/chem/electrons";
-import { countedDrawn } from "../../../../lib/chem/molWriter";
+import { adductOf } from "../../../../lib/chem/abbreviations";
+import { electronsOf, type PieceElectrons } from "../../../../lib/chem/electrons";
+import { countedDrawn, type CountedDrawn } from "../../../../lib/chem/molWriter";
+import { alwaysIonic, ionic, metal } from "../../../../lib/chem/perception/elements";
 import { partsAsked } from "../chem/make3d";
 import { marksOf } from "../chem/marks";
 import type { Model } from "../store/types";
@@ -24,7 +26,7 @@ export type Check = (typeof CHECKS)[number];
 
 /** Its options: each finding set aside, or kept. */
 export const CHECK_OPTIONS: readonly Option[] = [
-  { id: "parts", label: "More than one part (a salt, a mixture)", type: "choice", choices: [{ value: "aside", label: "Set aside" }, { value: "keep", label: "Keep" }], default: "aside" },
+  { id: "parts", label: "More than one part (a salt, an adduct, a mixture)", type: "choice", choices: [{ value: "aside", label: "Set aside" }, { value: "keep", label: "Keep" }], default: "aside" },
   { id: "valence", label: "An atom with more bonds than it can have", brief: "Too many bonds", type: "choice", choices: [{ value: "aside", label: "Set aside" }, { value: "keep", label: "Keep as drawn" }], default: "aside" },
   { id: "electrons", label: "A part with no electrons (H+)", brief: "No electrons", type: "choice", choices: [{ value: "aside", label: "Set aside" }, { value: "keep", label: "Keep" }], default: "aside" },
   { id: "radicals", label: "Radicals", type: "choice", choices: [{ value: "aside", label: "Set aside" }, { value: "keep", label: "Keep" }], default: "aside" },
@@ -68,30 +70,87 @@ export type ReadStructure = { parts: number; over: { el: string }[]; pieces: Rea
 
 /** A structure drawn as the step reads it. A label that is no structure alone - an R, one Meno does not know - is none of its parts. */
 export function readOf(drawn: Model): ReadStructure {
-  const parts = partsAsked(drawn, drawn.atoms.map((a) => a.id));
-  const pieces = parts.flatMap((part) => {
-    const { atoms, bonds, unnamed, stars } = countedDrawn(part);
-    const said = (i: number): ReadAtom => ({ el: unnamed.get(i) ?? atoms[i].el, charge: atoms[i].charge ?? 0 });
-    return electronsOf(atoms, bonds, { unnamed: new Set(unnamed.keys()), stars }).map((p) => ({
-      atoms: p.atoms.map(said),
-      electrons: p.electrons,
-      unpaired: p.unpaired.map(said),
-      either: p.either.map(said),
-      beyond: p.beyond.map(said),
-      multiplicity: p.multiplicity,
-    }));
-  });
+  const parts = partsAsked(drawn, drawn.atoms.map((a) => a.id)).map(partOf);
+  const pieces = parts.flatMap((p) => p.pieces);
   if (!parts.length) return { parts: 0, over: [], pieces, alone: [...countedDrawn(drawn).unnamed.values()].map((el) => ({ el })) };
   // (of the drawing itself: a part as it is asked about has a ligand's lines made one bond, which says that it is an alkene)
   const { atoms, bonds } = countedDrawn(drawn);
   const open = faceOnOpen(atoms, bonds, valenceOrders(atoms, bonds)).map((i) => ({ el: atoms[i].el }));
-  return { parts: parts.length, over: overOf(drawn), pieces, ...(open.length ? { open } : {}), ...(faceOnAsAlkyne(atoms, bonds).length ? { alkyne: true as const } : {}) };
+  return {
+    parts: parts.reduce((n, p) => n + p.count, 0),
+    over: overOf(drawn),
+    pieces,
+    ...(open.length ? { open } : {}),
+    ...(faceOnAsAlkyne(atoms, bonds).length ? { alkyne: true as const } : {}),
+  };
+}
+
+/**
+ * One structure drawn, as the page tells its structures apart: its pieces, its labels written out, and how many parts it is. What a label
+ * alone writes with a dot between is read apart and added up (CuCl·ZnCl2 is two parts); and of each, every ion and every molecule is
+ * one - K2CO3's two K+ and its CO3(2-) - and a formula of several metals as `compoundOf` says. Structures the chemist made one (`joined`)
+ * are one.
+ */
+function partOf(part: Model): { pieces: ReadPiece[]; count: number } {
+  const out = countedDrawn(part);
+  const { atoms, bonds, unnamed, stars } = out;
+  const said = (i: number): ReadAtom => ({ el: unnamed.get(i) ?? atoms[i].el, charge: atoms[i].charge ?? 0 });
+  const counted = (together: readonly number[] = []) => electronsOf(atoms, bonds, { unnamed: new Set(unnamed.keys()), stars, together });
+  const read = (p: PieceElectrons): ReadPiece => ({
+    atoms: p.atoms.map(said),
+    electrons: p.electrons,
+    unpaired: p.unpaired.map(said),
+    either: p.either.map(said),
+    beyond: p.beyond.map(said),
+    multiplicity: p.multiplicity,
+  });
+  const found = counted();
+  const pieces = found.map(read);
+  if (pieces.length < 2 || part.atoms.some((a) => a.joined != null)) return { pieces, count: 1 };
+  const { abbrev, ...a } = part.atoms[0];
+  const adduct = part.atoms.length === 1 ? adductOf(a.el) : null;
+  if (adduct) {
+    // (what is set on the label - a charge, dots, hydrogens - is on its first molecule alone, where the label written out has it)
+    const each = adduct
+      .flatMap(({ label, count }) => Array<string>(count).fill(label))
+      .map((el, n) => partOf({ ...part, atoms: [n ? { id: a.id, x: a.x, y: a.y, r: a.r, el } : { ...a, el }] }));
+    // (the atoms a file gave the label are its own: only which molecules they are is the text's to say)
+    return { pieces: abbrev ? pieces : each.flatMap((p) => p.pieces), count: each.reduce((n, p) => n + p.count, 0) };
+  }
+  const metals = found.filter((p) => p.atoms.some((i) => metal.has(atoms[i].el)));
+  // (an ion of several metals is written out with its charge on one of them: that half goes with the ones without. A metal ion alone is not one)
+  const held = metals.some((p) => !p.charge) ? metals.filter((p) => !p.charge || p.atoms.length > 1) : [];
+  if (held.length < 2) return { pieces, count: pieces.length };
+  const of = held.flatMap((p) => p.atoms);
+  const { cations, compound } = compoundOf(out, of);
+  const beside = pieces.length - held.length + cations;
+  // (one compound's electrons counted together: the formula does not say how they are shared out)
+  return compound ? { pieces: counted(of).map(read), count: beside + 1 } : { pieces, count: beside + held.length };
+}
+
+/**
+ * What a formula of several metals is that is written out as pieces each round one of them (their `atoms`), and not all of them charged:
+ * one compound or one ion, whose ligands hold its metals together though the formula does not say which (Rh2(OAc)4, Al2Me6, Li4Me4, the
+ * anion Al2Cl7). What tells a salt from it is a metal that is a cation, each a part of its own (`cations`): Na, K, Rb and Cs always, and Li
+ * bonded to no carbon, a pi ligand counted as carbon, as a condensed formula binds them (lib/chem/condensed); and any metal of group 1 or 2
+ * beside one of a later group, which holds the ligands: K2PtCl4 and Li2CuCl4 are three parts, BaPtCl4 two. With no metal but cations there
+ * is no `compound`: each piece's own is a part (Na2Cl2 is four).
+ */
+function compoundOf({ atoms, bonds, stars }: CountedDrawn, of: readonly number[]): { cations: number; compound: boolean } {
+  const metals = of.filter((i) => metal.has(atoms[i].el));
+  const group = (i: number) => ionic.get(atoms[i].el) ?? 3;
+  const latest = Math.max(...metals.map(group));
+  const carbon = (i: number) => atoms[i].el === "C" || stars.has(i);
+  const onCarbon = (i: number) => bonds.some((b) => (b.a === i && carbon(b.b)) || (b.b === i && carbon(b.a)));
+  const cations = metals.filter((i) => alwaysIonic.has(atoms[i].el) || group(i) < latest || (atoms[i].el === "Li" && !onCarbon(i))).length;
+  return { cations, compound: cations < metals.length };
 }
 
 /**
  * One structure checked: the first finding not kept, in this order - more
- * than one part (a salt, a mixture); an atom with more bonds than it can
- * have (those Meno's rule marks in the structure drawn, by their elements);
+ * than one part (a salt, an adduct, a mixture); an atom with more bonds than
+ * it can have (those Meno's rule marks in the structure drawn, by their
+ * elements);
  * a part with no electrons (H+); a radical - an atom with an electron
  * unpaired, or a part of an odd number of electrons; an atom with electrons
  * in no bond that the drawing does not say are paired - else kept as drawn,
@@ -113,7 +172,7 @@ export function checked(read: ReadStructure, keep: ReadonlySet<Check>): Checked 
 function judged(read: ReadStructure, keep: ReadonlySet<Check>): Checked {
   const { parts, over, pieces, alone } = read;
   if (!parts) return { aside: alone?.length ? `no structure to check: ${described(alone)} alone` : "no structure to check", kind: "unreadable" };
-  if (!keep.has("parts") && parts > 1) return { aside: `${parts} parts (a salt, or a mixture)`, kind: "parts" };
+  if (!keep.has("parts") && parts > 1) return { aside: `${parts} parts (a salt, an adduct, or a mixture)`, kind: "parts" };
   if (!keep.has("valence") && over.length) return { aside: `an atom with more bonds than it can have (${described(over)})`, kind: "valence" };
   if (!keep.has("electrons")) {
     const bare = pieces.find((p) => p.electrons != null && p.electrons <= 0);
@@ -127,7 +186,7 @@ function judged(read: ReadStructure, keep: ReadonlySet<Check>): Checked {
   if (either.length) return { aside: `electrons in no bond on ${described(either)}: paired or not, the drawing does not say`, kind: "radical or not" };
   const beyond = [...new Set(pieces.flatMap((p) => p.beyond.map((a) => a.el)))];
   if (!beyond.length) return { as: "drawn" };
-  // (all its pieces' together: a label's two halves, Rh2(OAc)4's, written out with no bond between them, are one structure's)
+  // (all its pieces' together, as one structure's)
   const electrons = pieces.reduce<number | null>((n, p) => (n == null || p.electrons == null ? null : n + p.electrons), 0);
   return electrons != null && electrons % 2 !== 0 ? { as: "drawn", odd: beyond } : { as: "drawn", untold: beyond };
 }

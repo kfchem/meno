@@ -6,8 +6,8 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/** Each request held until let go, where `hold` says so: the checks' and the stereoisomers'. */
-const held = { analyse: false, open: false, asked: [] as string[] };
+/** The stereoisomers' request, held until let go where `open` says so; and each request asked. */
+const held = { open: false, asked: [] as string[] };
 let letGo: Array<() => void> = [];
 const waitTurn = (hold: boolean) => (hold ? new Promise<void>((go) => letGo.push(go)) : Promise.resolve());
 
@@ -18,10 +18,6 @@ vi.mock("../../../../lib/roles/worker", async (actual) => ({
   chemWorker: async () => ({
     request: async (op: string) => {
       held.asked.push(op);
-      if (op === "analyse") {
-        await waitTurn(held.analyse);
-        return { atoms: [], bonds: [] };
-      }
       if (op === "stereo_elements") {
         await waitTurn(held.open);
         return { read: true, elements: [] };
@@ -51,7 +47,7 @@ function page(lists: string, smiles = "*c1ccccc1") {
 
 describe("Enumerate as a step, its checks at hand", () => {
   beforeEach(() => {
-    Object.assign(held, { analyse: false, open: false, asked: [] });
+    Object.assign(held, { open: false, asked: [] });
     letGo = [];
   });
 
@@ -62,7 +58,7 @@ describe("Enumerate as a step, its checks at hand", () => {
     expect(ran.ok).toBe(true);
     expect(ran.said).toMatch(/^2 made · Duplicates judged by Meno's identity/);
     expect(ran.said).toContain("Valence checked");
-    expect(held.asked).not.toContain("analyse");
+    expect(held.asked).toEqual([]);
     expect(st().sets.find((b) => b.made?.step === step && b.made.exit === "out")!.members).toHaveLength(2);
   });
 
