@@ -20,7 +20,7 @@ import { chainRuns, chainsChanged, type ChainsChange } from "../../../lib/chem/b
 import { takesLabelPair } from "../../../lib/chem/molWriter";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import { DEFAULT_STYLE_CHOICE, styleOf, type DrawingStyle, type StyleChoice } from "../../../lib/chem/style";
-import { groupTurn } from "./utils/expandPlace";
+import { groupTurn, turnsHeld } from "./utils/expandPlace";
 import { onAnAtom, waysOut } from "./utils/ringBySize";
 import { arrangementAs, arrangementMarked, arrangementSaid } from "./utils/arrangement";
 import { labelsMarked } from "./chem/arrangementsMarked";
@@ -1088,7 +1088,11 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
     if (!group.length) return laid;
     const mid = group.reduce((p, q) => ({ x: p.x + q.x / group.length, y: p.y + q.y / group.length }), { x: 0, y: 0 });
     const mirrorable = !s.bonds.some((b) => b.stereo && b.stereo !== "none") && !s.atoms.some((x) => x.stereoCentre);
-    const t = groupTurn(doc.model, id, laid[head], group, s.bonds.map((b) => [laid[b.a1], laid[b.a2]] as [{ x: number; y: number }, { x: number; y: number }]), { x: mid.x - laid[head].x, y: mid.y - laid[head].y }, style, mirrorable);
+    // (a centre at the atom it is attached by, shown with the bond out where it is: turned no farther than its wedges say the same)
+    const atHead = s.atoms[head].stereoCentre || s.bonds.some((b) => b.narrow === head && (b.stereo === "up" || b.stereo === "down"));
+    const own = s.bonds.flatMap((b) => (b.a1 === head || b.a2 === head ? [laid[b.a1 === head ? b.a2 : b.a1]] : [])).map((p) => ({ x: p.x - laid[head].x, y: p.y - laid[head].y }));
+    const held = atHead && now && all.length === 1 ? turnsHeld(now, own) : undefined;
+    const t = groupTurn(doc.model, id, laid[head], group, s.bonds.map((b) => [laid[b.a1], laid[b.a2]] as [{ x: number; y: number }, { x: number; y: number }]), { x: mid.x - laid[head].x, y: mid.y - laid[head].y }, style, mirrorable, held);
     if (!t.turn && !t.mirror) return laid;
     const h = laid[head];
     const ax = (() => {

@@ -121,9 +121,10 @@ function cageFits(
  * says it already. A ring in perspective drawn with no depth, recognised as
  * one (`withRecognisedDepth`), shows its centres as one drawn with depth
  * does: 3D and a file take the configuration read, never the shape drawn.
- * The drawing is left as it is.
+ * The drawing is left as it is. `kept`: bonds by their atoms that take no
+ * wedge - a group's bond out, which is not its own.
  */
-export function wedgesForFlat(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], given?: ReadonlyMap<number, Tetrahedral>): Stereo {
+export function wedgesForFlat(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], given?: ReadonlyMap<number, Tetrahedral>, kept: readonly (readonly [number, number])[] = []): Stereo {
   // (the centres' configuration: as given - what the drawing keeps, or read from the drawing as it stood where its atoms are then
   //  moved to be written - else as its marks and depth read)
   const tetra = given ?? readStereo(atoms, bonds).tetra;
@@ -141,7 +142,7 @@ export function wedgesForFlat(atoms: readonly DrawnAtom[], bonds: readonly Drawn
   const k = lengths[lengths.length >> 1] || 1;
   const pos = new Map(atoms.map((a, i) => [i, { x: a.x / k, y: a.y / k }]));
   // (on a bond no other centre's wedge is on: two on one bond, one is lost)
-  const taken = new Set(bonds.flatMap((b) => (b.wedge ? [key(b.a, b.b)] : [])));
+  const taken = new Set([...bonds.flatMap((b) => (b.wedge ? [key(b.a, b.b)] : [])), ...kept.map(([a, b]) => key(a, b))]);
   const placed = placeStereo(mol, pos, shown, taken);
   return hydrogensWhereUnread(atoms, bonds, shown, { wedges: placed.wedges, hydrogens: placed.hydrogens.map(({ on, at }) => ({ on, at: { x: at.x * k, y: at.y * k } })) }, k);
 }

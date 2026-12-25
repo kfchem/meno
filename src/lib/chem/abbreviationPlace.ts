@@ -1,5 +1,6 @@
 import { layout2D, type Layout2D } from "../layout/engine";
-import type { LayoutInput } from "../layout/perceive";
+import { key, perceive, type LayoutInput } from "../layout/perceive";
+import { placeStereo } from "../layout/stereo";
 import { bondsFromRight } from "../layout/names";
 import { abbreviationStructure } from "./abbreviations";
 import { contractGraph, contractionTrials, hiddenIn, type Contraction } from "./contract";
@@ -11,7 +12,7 @@ import { metal, takesPairGroup13 } from "./perception/elements";
 import { implicitHydrogens, setValenceOrder, valenceOrder, type AbbreviationStructure, type AtomChem } from "./molecule";
 import { LABEL_VALENCES, type ValenceBond } from "./perception/hydrogens";
 import { readSmiles, type SmilesAtom } from "./smiles";
-import { movedBond } from "./structureBonds";
+import { movedAtom, movedBond } from "./structureBonds";
 import * as ownMath from "../ownMath";
 
 type P = { x: number; y: number };
@@ -85,11 +86,35 @@ const waysOf = (neighbour: WayOut | readonly WayOut[] | null): readonly WayOut[]
  * molecule's upright cross). Given no neighbour at all - an empty list: a label bonded to nothing, drawn out as the molecule it
  * makes with an H where it would be attached - no room is kept for a bond out that is not there (a tert-butyl alone is
  * isobutane, three methyls 120 degrees apart). Given none said (`null`: a group pictured by itself), its bond out goes on.
+ *
+ * A stereocentre it is attached by has that carbon for its neighbour outside, and the H that stands there where it is bonded to
+ * nothing (*[C@H](C)CC alone is butane: no centre). Bonded to several atoms at that one, it states nothing there: which of them
+ * its SMILES's "*" was, nothing says.
  */
 export function placedStructure(given: GroupStructure, neighbour: WayOut | readonly WayOut[] | null, bondLength: number, goesOn = true): AbbreviationStructure {
-  const s = drawnAsSaid(given, waysOf(neighbour));
+  const said = drawnAsSaid(given, waysOf(neighbour));
   const out = Array.isArray(neighbour) && neighbour.length === 0 ? "none" : goesOn ? "on" : "end";
-  return placedFrom(given, s, layout2D(inputFor(s, out)), neighbour, bondLength);
+  // (the carbon `inputFor` puts after its atoms, an H, or no one atom)
+  const outside = Array.isArray(neighbour) && neighbour.length > 1 ? undefined : out === "none" ? -1 : said.atoms.length;
+  const s = { ...said, atoms: said.atoms.map((a) => movedAtom(a, (i) => i, outside)) };
+  const input = inputFor(s, out);
+  return placedFrom(given, s, markedWithin(input, layout2D(input), said.atoms.length), neighbour, bondLength);
+}
+
+/**
+ * A group's layout with every wedge on a bond of its own. The bond out is the drawing's, not the group's - it may hold a wedge of the
+ * atom at its other end - so a centre the engine marked on it, to `from`, is marked anew where it stands, on another of its bonds or on
+ * an H drawn for it: a wedge left there would be on no bond of the group, and the centre would say nothing.
+ */
+function markedWithin(input: LayoutInput, laid: Layout2D, from: number): Layout2D {
+  const at = laid.wedges.find((w) => w.to === from)?.from;
+  const tetra = at == null ? undefined : input.atoms[at].tetra;
+  if (at == null || !tetra) return laid;
+  const wedges = laid.wedges.filter((w) => w.from !== at);
+  const hydrogens = laid.hydrogens.filter((h) => h.on !== at);
+  const pos = new Map(laid.x.map((x, i) => [i, { x, y: laid.y[i] }]));
+  const anew = placeStereo(perceive(input), pos, new Map([[at, tetra]]), new Set([key(at, from)]), { stereo: { wedges, hydrogens } });
+  return { ...laid, wedges: [...wedges, ...anew.wedges], hydrogens: [...hydrogens, ...anew.hydrogens] };
 }
 
 /**
@@ -136,8 +161,7 @@ function writtenShort(given: GroupStructure, cs: readonly Contraction[]): GroupS
   return {
     atoms: kept.map((i): SmilesAtom => {
       if (label.has(i)) return { el: label.get(i)!, hs: 0 };
-      const a = given.atoms[i];
-      return a.tetra ? { ...a, tetra: { ...a.tetra, neighbours: a.tetra.neighbours.map((n) => (n < 0 ? n : to(n))) } } : a;
+      return movedAtom(given.atoms[i], (n) => at.get(n));
     }),
     bonds: given.bonds
       .filter((b) => !(groupOf.has(b.a1) && groupOf.get(b.a1) === groupOf.get(b.a2)))
