@@ -13,7 +13,7 @@ import { boxOf } from "../../presenting/slides";
 import { talkOf } from "../../presenting/printFrames";
 import { strokesBounds } from "../../../../../lib/chem/ink";
 import { besideItsCopy, besideSlide, endsWith, morphOffered, paired, pairingOf, turnedRound, unpaired } from "../../presenting/pairs";
-import { addSlideStep, changeSlideStep, changeToSlide, orderSlideStep, removeSlideStep } from "../../presenting/slideSteps";
+import { addSlideStep, changeSlideStep, changeToSlide, orderSlideStep, removeSlideStep, thingLists, thingOpened } from "../../presenting/slideSteps";
 import { oneSeenFor, seenFor } from "../../presenting/stepsOnStacks";
 import { groupOfThings, stepTargets } from "../../presenting/stepThings";
 import { goneBack, goneOn, goneTo, hasCome } from "../../presenting/talk";
@@ -155,18 +155,28 @@ export function createSlidesSlice(doc: DocumentStore<WorkspaceDocument>, set: Se
       const things = endsWith(st, slide);
       const b = boxOf(slide);
       const flow = flowIn(st, "box", [{ x: b.x0, y: b.y0 }, { x: b.x1, y: b.y1 }]);
-      const part = partTaken({ ...st, ...groupSelection({ ...groupOfThings(st, things), ...flow, slides: [id] }, null) })?.part;
+      const taken = partTaken({ ...st, ...groupSelection({ ...groupOfThings(st, things), ...flow, slides: [id] }, null) });
+      const part = taken?.part;
       const middle = part && middleOfPart(part);
       if (!middle) return null;
       const { steps: _steps, change: _change, ...bare } = slide;
       const to = besideSlide(st, slide);
       const put: Drawn = centredAt({ ...part, slides: [bare] }, { x: middle.x + to.x - slide.x, y: middle.y + to.y - slide.y });
-      const [start, copy] = [doc.getState().nextId, doc.getState().nextSlideId ?? 1];
+      const before = doc.getState();
+      const [start, copy] = [before.nextId, before.nextSlideId ?? 1];
       st.pasteModel(put, "duplicate slide");
       if (!get().slides.some((s) => s.id === copy)) return null;
-      // (its atoms are numbered on from `start`, in the part's order: store/slices/modelSlice)
-      const at = new Map(part.atoms.map((a, i) => [a.id, start + i]));
-      const copied = things.flatMap((from) => ("structure" in from && at.has(from.structure) ? [{ from, into: { structure: at.get(from.structure)! } }] : []));
+      // (its atoms are numbered on from `start`, in the part's order, and each other thing put down in its place among its kind - of a
+      //  kind of which any could not be, none is known: store/slices/modelSlice)
+      const atoms = new Map(part.atoms.map((a, i) => [a.id, start + i]));
+      const lists = thingLists(doc.getState(), before);
+      const all = lists.picture.length === (part.pictures?.length ?? 0) && lists.text.length === (part.sheets?.length ?? 0);
+      const opened = thingOpened((atom) => atoms.get(atom), all ? lists : { ...lists, picture: [], text: [] });
+      const copied = things.flatMap((from) => {
+        const at = taken.at?.(from);
+        const into = at && opened(at);
+        return into ? [{ from, into }] : [];
+      });
       doc.edit("duplicate slide", (d) => besideItsCopy(d, id, copy, copied, oneSeenFor(st)), { joinTop: true, onto: doc.getState() });
       get().requestShow(boxOf({ ...slide, ...to }));
       return copy;

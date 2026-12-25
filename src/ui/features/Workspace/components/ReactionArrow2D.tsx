@@ -9,6 +9,7 @@ import {
   type ArrowForm,
   type ArrowHalves,
   type ArrowLook,
+  type ArrowMeasures,
 } from "../../../../lib/chem/reactionArrow";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
@@ -23,7 +24,8 @@ import { devicePx, thinLine } from "../pageGl/units";
  * bonds' colour unless told otherwise. Its head may be drawn smaller, while
  * it comes or goes (`headScale`, a share of its size), and an equilibrium's
  * lines each as long as it has got to (`halves`), while they go over to what
- * its form says.
+ * its form says. `measures`, those it is drawn by whatever the style and its
+ * look have: one on its way to being another (presenting/drawnBetween).
  */
 export default function ReactionArrow2D({
   x1,
@@ -31,6 +33,7 @@ export default function ReactionArrow2D({
   x2,
   y2,
   look,
+  measures: own,
   form,
   color,
   headScale = 1,
@@ -42,6 +45,7 @@ export default function ReactionArrow2D({
   x2: number;
   y2: number;
   look?: ArrowLook;
+  measures?: ArrowMeasures;
   form?: ArrowForm;
   color?: string;
   headScale?: number;
@@ -53,7 +57,7 @@ export default function ReactionArrow2D({
   const fill = color ?? opts.bondColor ?? "black";
   // (its form by what it says, not by which object says it: drawn again only when it changes)
   const formKey = JSON.stringify(form ?? {});
-  const measures = useMemo(() => arrowMeasures(resolveStyle(style, look), NOMINAL_BOND_LENGTH), [style, look]);
+  const measures = useMemo(() => own ?? arrowMeasures(resolveStyle(style, look), NOMINAL_BOND_LENGTH), [own, style, look]);
   // thinner than a device pixel, a device pixel wide and as much fainter,
   // painted once (pageGl/units `thinLine`, components/drawnInk): a zoom
   // changes its shape only once the view is out far enough for that

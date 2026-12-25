@@ -3247,7 +3247,7 @@ function WorkspaceContent({
           onMorph={
             menu.selection === "here" && morphOffered(store.getState(), viewBox())
               ? () => {
-                  // (a single structure waits for the one it becomes: the list, shown, says what to press)
+                  // (a single thing waits for the one it becomes: the list, shown, says what to press)
                   const st = store.getState();
                   closeMenu();
                   st.showStepList(true);

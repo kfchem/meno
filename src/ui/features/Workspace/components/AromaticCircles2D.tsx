@@ -13,7 +13,7 @@ import { editorLayoutOptions } from "../layoutOptions";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { TAU, follow } from "../../../theme/motion";
-import AwayGroup from "../presenting/AwayGroup";
+import JoinedGroup from "../presenting/AwayGroup";
 import { strengthOf } from "../utils/appear";
 import { circleAtoms } from "./structureStrength";
 
@@ -296,7 +296,7 @@ export default function AromaticCircles2D() {
         // (thinner than a device pixel, a device pixel wide and as faint as the bonds: components/drawnInk)
         const thin = thinLine(lw * size, 1 / Math.max(dpr, 1));
         return (
-          <AwayGroup key={k} away={(now) => now.structures.size > 0 && now.anyOf(ringAtoms(c, atoms))}>
+          <JoinedGroup key={k} atoms={() => ringAtoms(c, atoms)}>
           <CapJoinLine
             points={pts}
             color={c.color ?? opts.bondColor ?? "black"}
@@ -309,7 +309,7 @@ export default function AromaticCircles2D() {
             renderOrder={25}
             opacity={level * strengthOf(atom, growing, held) * drawnInk(opts, zoom, dpr).ink}
           />
-          </AwayGroup>
+          </JoinedGroup>
         );
       })}
       {/* hover preview ring (gray), opening out as it fades in */}

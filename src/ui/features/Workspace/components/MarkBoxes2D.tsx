@@ -8,7 +8,7 @@ import { boxFill, outlineBand, type MarkBoxShape } from "./markBox";
 import { pageLength } from "../utils/pageScale";
 import { devicePx } from "../pageGl/units";
 import { thinStroke, widensAbout } from "./drawnInk";
-import AwayGroup from "../presenting/AwayGroup";
+import JoinedGroup from "../presenting/AwayGroup";
 
 /** A mark's box where it stands on the page, in the page's units: its middle, and its shape. */
 export type MarkBox = Omit<MarkBoxShape, "radius"> & { key: string; x: number; y: number; dashed?: boolean };
@@ -63,7 +63,7 @@ export default function MarkBoxes2D({ boxes, leaving, atomsOf }: { boxes: readon
   return (
     <group renderOrder={ORDER}>
       {boxes.map((b) => (
-        <AwayGroup key={b.key} away={(now) => now.structures.size > 0 && now.anyOf(atomsOf(b.key))}>
+        <JoinedGroup key={b.key} atoms={() => atomsOf(b.key)}>
         <Box
           box={b}
           width={pageLength(BORDER_PX)}
@@ -74,7 +74,7 @@ export default function MarkBoxes2D({ boxes, leaving, atomsOf }: { boxes: readon
             else materials.current.delete(b.key);
           }}
         />
-        </AwayGroup>
+        </JoinedGroup>
       ))}
     </group>
   );

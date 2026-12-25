@@ -60,6 +60,7 @@ import SuperposedChip3D from "./SuperposedChip3D";
 import { buttonHeld, movedByKeys } from "./buttonHeld";
 import { fontStack, labelSetOf } from "../../../../lib/chem/layout2d";
 import { ThingGroup } from "../presenting/AwayGroup";
+import { talkAwayOf } from "../presenting/talkAway";
 
 /** How far back the moves go that say how fast a molecule was turning when let go, in ms. */
 const RECENT_MS = 64;
@@ -229,6 +230,8 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
   useOffered();
   // (how each is turned now, as each frame is drawn: a turn set this frame - a molecule let go turning on - drawn in it)
   const turnOf = useCallback((id: number) => store.getState().turns3d[id], [store]);
+  // (and how it is on its way to being another in a talk: presenting/talkAway)
+  const onTheirWay = useCallback((id: number) => talkAwayOf(store).onTheirWay?.(`molecule:${id}`) ?? null, [store]);
   const { camera, gl, invalidate } = useThree();
   const dom = gl.domElement as HTMLCanvasElement;
   // the measurements' values of every molecule, told where each is put
@@ -952,6 +955,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
             frame={frames[m.id] ?? 0}
             turn={turns[m.id]}
             turnOf={turnOf}
+            onTheirWay={onTheirWay}
             glide={glide}
             pale={paler.has(m.id)}
             chipRow={chipRows.get(m.id)}

@@ -202,7 +202,7 @@ describe("a drawing of a stack that becomes another", () => {
     for (const [record, shown] of [[1, 21], [2, 31]] as const) {
       e.state().showRecord(7, record);
       expect(turnsAt(e.state(), 1)).toEqual([{ a: `structure:${shown}`, b: "structure:51" }]);
-      expect(morphsNear(e.state(), { at: 0 }).map((m) => [m.from, m.into])).toEqual([[shown, 51]]);
+      expect(morphsNear(e.state(), { at: 0 }).map((m) => [m.from, m.into])).toEqual([[the(shown), the(51)]]);
       expect(pairLines(e.state(), ACS_1996).map((l) => l.things)).toEqual([[the(shown), the(51)]]);
       e.state().setSel({ atoms: new Set([shown]), bonds: new Set() });
       expect(pairsLit(e.state())).toEqual(["2-0"]);
@@ -214,8 +214,8 @@ describe("a drawing of a stack that becomes another", () => {
     e.state().showRecord(7, 1);
     const set: unknown[] = [];
     const fades = talkFadesOf(e.store);
-    fades.turner = { ready: () => true, setOut: (t) => void set.push(...t.map((x) => [x.a, x.b, x.is])) };
-    for (const all of [morphsOf(e.state(), 0), morphsNear(e.state(), { at: 0 })]) expect(all.map((m) => [m.from, m.into])).toEqual([[21, 61]]);
+    fades.turner = { ready: () => "drawn", view: () => ({ x: 0, y: 0, zoom: 1, black: null }), setOut: (t) => void set.push(...t.map((x) => [x.a, x.b, x.is])) };
+    for (const all of [morphsOf(e.state(), 0), morphsNear(e.state(), { at: 0 })]) expect(all.map((m) => [m.from, m.into])).toEqual([[the(21), the(61)]]);
     expect(pairLines(e.state(), ACS_1996).map((l) => l.things)).toEqual([[the(21), the(61)]]);
     e.state().present(0);
     fades.seen(0);
@@ -256,6 +256,6 @@ describe("a drawing of a stack that becomes another", () => {
     const gone = with51({ steps: [fade("out")] });
     gone.state().showRecord(7, 1);
     gone.state().duplicateSlide(1);
-    expect(gone.state().slides[1].change!.pairs!.map((p) => p.from)).toEqual([the(61)]);
+    expect(gone.state().slides[1].change!.pairs!.map((p) => p.from)).toEqual([the(61), { thing: "molecule", id: 4 }]);
   });
 });

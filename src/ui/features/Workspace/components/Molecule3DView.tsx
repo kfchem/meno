@@ -56,6 +56,7 @@ import { placeAtoms, placeBonds, placePiece } from "./placed3d";
 import { commitInstanceMatrices } from "./instances";
 import { named3d } from "../workflow/selectionSet";
 import { usePlaced } from "../pageGl/PagePlaced";
+import type { OnItsWay } from "../presenting/moleculesBetween";
 import { FADE_MS } from "../pageGl/presence";
 import type { ChipFacts } from "../utils/chipSaid";
 import { refinedFrame } from "../workflow/takeFrames";
@@ -220,6 +221,12 @@ export type Molecule3DViewProps = {
    * during the frame - a molecule let go turning on (utils/coast) - is drawn in that frame, not the next, when the page is drawn again.
    */
   turnOf?: (id: number) => Turn3D | undefined;
+  /**
+   * How it is drawn while it is on its way to being another of its compound, or another to being it (presenting/moleculesBetween), read as
+   * each frame is drawn, by its id: its atoms between their places and the other's, it where it is by then - and, once there, at rest at
+   * once. None, at rest.
+   */
+  onTheirWay?: (id: number) => OnItsWay | null;
   /** Where it is drawn and how it is turned while it is one of several superposed, which go as one body (utils/superposedGlide): read as each frame is drawn - and told where it was drawn. */
   glide?: SuperposedGlide;
   /** One of several superposed that are told apart by paleness, and not the first of them: drawn paler (utils/memberLook). */
@@ -486,6 +493,8 @@ function Molecule3DView(props: Molecule3DViewProps) {
     phase: 0,
     offset: null,
   });
+  // whether it was on its way to being another as last drawn (`onTheirWay`): what it goes over to is then there with it, not eased after it
+  const onWay = useRef(false);
   // how far over to the secondary look it is drawn: 0 the primary, 1 the secondary
   const fill = useRef(look === "secondary" ? 1 : 0);
   // the segments round its balls: as many as their size on the screen wants,
@@ -867,6 +876,11 @@ function Molecule3DView(props: Molecule3DViewProps) {
   useFrame((_, dt) => {
     const step = Math.min(dt, 1 / 30);
     let moving = false;
+    // (on its way to being another, or just come to rest from it: all of it where that has it, at once)
+    const way = props.onTheirWay?.(m.id) ?? null;
+    const atOnce = way !== null || onWay.current;
+    onWay.current = way !== null;
+    const lookStep = atOnce ? Infinity : step;
     // (its balls' segments, by their size on the screen, never more than the style's - pixels a unit spans at the
     // molecule, for either camera: a perspective one's zoom, always 1, made every ball in Settings' previews a pixel)
     {
@@ -904,6 +918,11 @@ function Molecule3DView(props: Molecule3DViewProps) {
     const offset = v.offset;
     v.offset = null;
     let far = 0;
+    if (atOnce) {
+      if (way?.places.length === p.length) for (let i = 0; i < p.length; i++) p[i] = target[i] + (way.places[i] - target[i]) * way.off;
+      else p.set(target);
+      reshaped = true;
+    }
     const rising = props.rising;
     const riseT = rising ? (performance.now() - rising.start) / 1000 : 0;
     // splitting off the molecule it is a copy of: from that one's places to its own - or, undone, back
@@ -921,7 +940,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
       const u = easeInOutCubic(riseT / RISE_UP);
       for (let i = 0; i < p.length; i++) p[i] = rising.flat[i] + (target[i] - rising.flat[i]) * u;
       reshaped = moving = true;
-    } else {
+    } else if (!way) {
       for (let i = 0; i < p.length; i++) far = Math.max(far, Math.abs(p[i] - target[i]));
     }
     if (far > 1e-4) {
@@ -956,7 +975,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
     } else if (offset) reshaped = true;
     // the other look: its atoms grow or shrink, its bonds thicken or give
     // way, and its finish goes over to the other's
-    const f = follow(fill.current, look === "secondary" ? 1 : 0, step, LOOK_TAU);
+    const f = way ? way.fill : follow(fill.current, look === "secondary" ? 1 : 0, lookStep, LOOK_TAU);
     const refinish = f !== fill.current || dirty.current;
     if (f !== fill.current) {
       fill.current = f;
@@ -979,19 +998,19 @@ function Molecule3DView(props: Molecule3DViewProps) {
     }
     // (as large as it is shown, going over to it - every point of it so many times as far from its centre)
     {
-      const to = magnifiedOf(m);
+      const to = way ? way.size : magnifiedOf(m);
       const at = magShown.current;
       if (at !== to) {
-        const next = Math.exp(follow(Math.log(at), Math.log(to), step, LOOK_TAU));
+        const next = Math.exp(follow(Math.log(at), Math.log(to), lookStep, LOOK_TAU));
         magShown.current = Math.abs(Math.log(next / to)) < 1e-3 ? to : next;
         reshaped = moving = true;
       }
     }
     const mag = magShown.current;
     // (as high as it reaches - or where a turn of several put it)
-    const height = m.at.z ?? (solid.reach.primary + (solid.reach.secondary - solid.reach.primary) * fill.current) * mag;
+    const height = way ? way.at.z : (m.at.z ?? (solid.reach.primary + (solid.reach.secondary - solid.reach.primary) * fill.current) * mag);
     // where it stands: put back by an undo, it goes there rather than jumps
-    const goal = new THREE.Vector3(m.at.x, m.at.y, height);
+    const goal = new THREE.Vector3(way ? way.at.x : m.at.x, way ? way.at.y : m.at.y, height);
     const rise = props.rising;
     if (rise) {
       // rising out of its drawing: off the page, its depth growing, and over to beside it
@@ -1028,9 +1047,9 @@ function Molecule3DView(props: Molecule3DViewProps) {
       }
     }
     // (one of several superposed: with them, as one body)
-    else if (props.glide?.at(m.id)) (shown.current ??= new THREE.Vector3()).copy(props.glide.at(m.id)!.p);
+    else if (!way && props.glide?.at(m.id)) (shown.current ??= new THREE.Vector3()).copy(props.glide.at(m.id)!.p);
     // (a drag - its own, or the drawing's it is selected with - or the arrow keys moving it: it follows at once)
-    else if (!shown.current || following || buttonHeld() || movedByKeys()) shown.current = goal.clone();
+    else if (!shown.current || atOnce || following || buttonHeld() || movedByKeys()) shown.current = goal.clone();
     else if (shown.current.distanceToSquared(goal) > 1e-8) {
       shown.current.lerp(goal, 1 - Math.exp(-step / PLACE_TAU));
       moving = true;
@@ -1049,15 +1068,17 @@ function Molecule3DView(props: Molecule3DViewProps) {
       if (!read || read.of !== now) read = turnRead.current = { of: now, q: now ? new THREE.Quaternion(...now) : new THREE.Quaternion() };
       turnTo = read.q;
     }
-    const asOne = props.glide?.at(m.id);
+    if (way) turnTo = way.turn;
+    // (one of several superposed: as the one body has it - but while it goes to be another, or comes from being one)
+    const asOne = way ? null : props.glide?.at(m.id);
     if (asOne) (shownTurn.current ??= new THREE.Quaternion()).copy(asOne.q);
-    else if (!shownTurn.current || shownTurn.current.angleTo(turnTo) < TURN_FOLLOWED) {
+    else if (!shownTurn.current || atOnce || shownTurn.current.angleTo(turnTo) < TURN_FOLLOWED) {
       shownTurn.current = turnTo.clone();
     } else {
       shownTurn.current.slerp(turnTo, 1 - Math.exp(-step / PLACE_TAU));
       moving = true;
     }
-    props.glide?.saw(m.id, shown.current, shownTurn.current);
+    if (!way) props.glide?.saw(m.id, shown.current, shownTurn.current);
     turned.current.quaternion.copy(shownTurn.current);
     turned.current.scale.setScalar(mag);
     // coming into view from its centre, or going into it
@@ -1126,7 +1147,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
         for (let k = 0; k < cols.length; k++) {
           const to = atomGoals.primary[k] + (atomGoals.secondary[k] - atomGoals.primary[k]) * ff;
           if (cols[k] === to) continue;
-          cols[k] = follow(cols[k], to, step, LOOK_TAU);
+          cols[k] = follow(cols[k], to, lookStep, LOOK_TAU);
           if (cols[k] !== to) going = true;
         }
         for (let i = 0; i < n; i++) atoms.current.setColorAt(i, colour.fromArray(cols, 3 * i));
@@ -1148,11 +1169,11 @@ function Molecule3DView(props: Molecule3DViewProps) {
       const wantCircleWidth = P.ballLinesWidth + (S.ballLinesWidth - P.ballLinesWidth) * ff;
       const was = lineLook.current ?? { width: wantWidth, fade: wantFade, byAtom: wantByAtom, circles: wantCircles, circleWidth: wantCircleWidth };
       const ll = {
-        width: follow(was.width, wantWidth, step, LOOK_TAU),
-        fade: follow(was.fade, wantFade, step, LOOK_TAU),
-        byAtom: follow(was.byAtom, wantByAtom, step, LOOK_TAU),
-        circles: was.circles.map((c, a) => follow(c, wantCircles[a], step, LOOK_TAU)) as [number, number, number],
-        circleWidth: follow(was.circleWidth, wantCircleWidth, step, LOOK_TAU),
+        width: follow(was.width, wantWidth, lookStep, LOOK_TAU),
+        fade: follow(was.fade, wantFade, lookStep, LOOK_TAU),
+        byAtom: follow(was.byAtom, wantByAtom, lookStep, LOOK_TAU),
+        circles: was.circles.map((c, a) => follow(c, wantCircles[a], lookStep, LOOK_TAU)) as [number, number, number],
+        circleWidth: follow(was.circleWidth, wantCircleWidth, lookStep, LOOK_TAU),
       };
       if (ll.width !== wantWidth || ll.fade !== wantFade || ll.byAtom !== wantByAtom || ll.circleWidth !== wantCircleWidth || ll.circles.some((c, a) => c !== wantCircles[a])) moving = true;
       lineLook.current = ll;
@@ -1850,7 +1871,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
 
   // its hollows shaded and its shadow cast, as it stands now (after the frame
   // above has placed its atoms)
-  useShading3d({ turned, atoms, bonds, ribbon, atomsMat, bondsMat, m: drawn, solid, frame: frameOf(solid, frame), style, fill, bent: { geometry: bentGeometry, lines: bent } });
+  useShading3d({ turned, atoms, bonds, ribbon, atomsMat, bondsMat, m: drawn, solid, frame: frameOf(solid, frame), style, fill, atOnce: onWay, bent: { geometry: bentGeometry, lines: bent } });
 
   /** The atoms' and bonds' finish, `f` of the way from the primary look's to the secondary's. */
   const finish = (f: number) => {

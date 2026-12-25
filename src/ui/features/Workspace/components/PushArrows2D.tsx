@@ -22,13 +22,13 @@ import { useConversationLit } from "./conversationLit";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { bySize, relationLevels, useRelationsGoing, type RelationLevel } from "./besideDrawing";
 import { useDrawnClock, useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
-import { arrowsGeometry, shapesGeometry } from "./arrowsInk";
+import { arrowsGeometry } from "./arrowsInk";
+import { shapesGeometry } from "./pushInk";
 import { pressSelects } from "../utils/pressSelects";
 import { showPushes } from "../utils/pushesShown";
 import { rightDragPush } from "../utils/rightDrag";
-import AwayGroup from "../presenting/AwayGroup";
+import { RelationGroup } from "../presenting/AwayGroup";
 import { talkMoves } from "../presenting/talk";
-import { relationAway } from "../presenting/talkAway";
 import { SHADE } from "./selectionShade";
 
 type P = { x: number; y: number };
@@ -429,11 +429,11 @@ export default function PushArrows2D() {
     <group>
       <PageTip at={tip} zoom={zoom} />
       {drawn.map(({ key, of, color, opacity, geometry }) => (
-        <AwayGroup key={key} away={(now) => !!of && relationAway(now, of, model)}>
+        <RelationGroup key={key} r={of} model={model}>
         <mesh name="arrows-drawn" geometry={geometry} renderOrder={21} frustumCulled={false} raycast={() => {}}>
           <meshBasicMaterial color={color} opacity={opacity} toneMapped={false} depthTest={false} depthWrite={false} transparent side={THREE.DoubleSide} />
         </mesh>
-        </AwayGroup>
+        </RelationGroup>
       ))}
       {/* (an arrow between atoms lit: its two ends ringed, as an atom under the pointer is) */}
       {shapes.flatMap(({ push, from, to }) => {

@@ -9,10 +9,10 @@
  *   near its ends, Escape lets go of it.
  * - The row between two slides says how the talk comes to the next, and eases open to its choices: the view's move or a fade, and how
  *   long - and to what becomes something else as it does, each pair pressed as a step is.
- * - A step, or a pair, of one structure becoming another shows the two drawings, with what stays in Meno's colour.
+ * - A step, or a pair, of one thing becoming another shows the two; of two structures, with what stays in Meno's colour.
  * - A slide's steps are shown while it is the one most nearly in view, or what is selected has a step on it; opened or folded by hand,
  *   they stay so.
- * - At the foot, a step added for what is selected; and, while a structure waits for the one it becomes, what to press.
+ * - At the foot, a step added for what is selected; and, while a thing waits for the one it becomes, what to press.
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -61,6 +61,18 @@ function useRestedPage(): EditorState {
   return page;
 }
 
+/** What has no small drawing: its kind, and its name. */
+function Named({ thing }: { thing: Thing }) {
+  const store = useEditorStore();
+  const Icon = "structure" in thing ? null : thing.thing === "molecule" ? CubeIcon : thing.thing === "picture" ? PhotoIcon : thing.thing === "caption" ? ChatBubbleBottomCenterTextIcon : DocumentTextIcon;
+  return (
+    <>
+      {Icon && <Icon aria-hidden className="h-4 w-4 shrink-0 text-gh-gray" />}
+      <span className="min-w-0 truncate">{thingName(store.getState(), thing)}</span>
+    </>
+  );
+}
+
 /** What a step is on, as a small drawing of it - or, of what has none, its kind and its name; of a stack, what it shows. */
 const Small = memo(function Small({ thing: named, page, wide }: { thing: Thing; page: EditorState; wide: boolean }) {
   const store = useEditorStore();
@@ -70,16 +82,14 @@ const Small = memo(function Small({ thing: named, page, wide }: { thing: Thing; 
   const svg = useMemo(() => smallPicture(page, thing, style) ?? smallPicture(store.getState(), thing, style), [page, thing, style, store]);
   const box = clsx("shrink-0 h-8 flex items-center overflow-hidden", wide ? "w-24" : "w-14");
   if (svg) return <span aria-hidden className={clsx(box, "justify-center")} dangerouslySetInnerHTML={{ __html: svg }} />;
-  const Icon = "structure" in thing ? null : thing.thing === "molecule" ? CubeIcon : thing.thing === "picture" ? PhotoIcon : thing.thing === "caption" ? ChatBubbleBottomCenterTextIcon : DocumentTextIcon;
   return (
     <span className={clsx(box, "gap-1.5")}>
-      {Icon && <Icon aria-hidden className="h-4 w-4 shrink-0 text-gh-gray" />}
-      <span className="min-w-0 truncate">{thingName(store.getState(), thing)}</span>
+      <Named thing={thing} />
     </span>
   );
 });
 
-/** One structure and the one it becomes, side by side, what stays in Meno's colour: worked out once they are seen, each pair after the other, so that nothing waits for them. */
+/** One thing and the one it becomes, side by side - of two structures, what stays in Meno's colour: worked out once they are seen, each pair after the other, so that nothing waits for them. */
 const Matched = memo(function Matched({ from: first, into: second, page, before, slide }: PairOf<Thing> & { page: EditorState; before?: Slide; slide?: Slide }) {
   const [from, into] = useMemo(() => [first, second].map(oneSeenFor(page)), [page, first, second]);
   const style = useDrawingStyle();
@@ -90,14 +100,21 @@ const Matched = memo(function Matched({ from: first, into: second, page, before,
   }, [page, from, into, style, before, slide]);
   const plain = useMemo(() => [from, into].map((t) => smallPicture(page, t, style)), [page, from, into, style]);
   const [a, b] = [of?.from ?? plain[0], of?.into ?? plain[1]];
-  if (!a || !b) return null;
-  const side = (svg: string) => <span aria-hidden className="h-16 flex-1 min-w-0 flex items-center justify-center overflow-hidden" dangerouslySetInnerHTML={{ __html: svg }} />;
+  const sideBox = clsx(a || b ? "h-16" : "h-8", "flex-1 min-w-0 flex items-center overflow-hidden");
+  const side = (svg: string | null, thing: Thing) =>
+    svg ? (
+      <span aria-hidden className={clsx(sideBox, "justify-center")} dangerouslySetInnerHTML={{ __html: svg }} />
+    ) : (
+      <span className={clsx(sideBox, "gap-1.5")}>
+        <Named thing={thing} />
+      </span>
+    );
   return (
     <div className="flex-1 min-w-0">
       <div className="flex items-center gap-2">
-        {side(a)}
+        {side(a, from)}
         <ArrowLongRightIcon aria-hidden className="h-4 w-4 shrink-0 text-gh-gray" />
-        {side(b)}
+        {side(b, into)}
       </div>
       {of && !of.alike && <div className="pb-1 text-gh-gray">Too different: one fades into the other</div>}
     </div>
@@ -333,7 +350,7 @@ function AddRow({ page }: { page: EditorState }) {
         className={clsx("w-full h-9 pl-3 pr-2 flex items-center gap-2 text-left transition-colors duration-150 ease-meno", waits ? "" : can ? "hover:bg-gh-base" : "text-gh-gray")}
       >
         {waits ? <ArrowLongRightIcon aria-hidden className="h-4 w-4 shrink-0" /> : <PlusIcon aria-hidden className="h-4 w-4 shrink-0" />}
-        <span aria-live="polite" className="min-w-0 truncate">{waits ? "Press the structure it becomes" : can ? "Add a step for what is selected" : "Select something on a slide to give it a step"}</span>
+        <span aria-live="polite" className="min-w-0 truncate">{waits ? "Press what it becomes" : can ? "Add a step for what is selected" : "Select something on a slide to give it a step"}</span>
         {can && !waits && (
           <span className="ml-auto h-6 w-6 shrink-0 flex items-center justify-center text-gh-gray">
             <ChevronDownIcon aria-hidden className={clsx("h-3.5 w-3.5 transition-transform duration-150 ease-meno", open && "rotate-180")} />

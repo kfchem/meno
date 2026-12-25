@@ -310,8 +310,9 @@ list, and are never in a talk, a picture of the page or a print.
 
 ## One thing becoming another
 
-A morph: two structures that both lie on the page, the one drawn going over
-into the other in the talk, atom by atom.
+A morph: two things that both lie on the page, the one going over into the
+other in the talk - a structure atom by atom, anything else from the form,
+the size and the place it has to the other's.
 
 - **Within a slide** it is a step: the first is there until then, the second
   is not, and at the click the one goes from where it lies to where the other
@@ -320,28 +321,66 @@ into the other in the talk, atom by atom.
   as that takes: under *Move* the pair travels with the view, under *Fade* it
   goes over in place while all that is not paired fades. A slide come to by
   its number from one not beside it is come to with no morph.
-- **Paired** by *Morph into...*, beside *Fade in* and *Fade out*. Two
-  structures selected are paired with each other: of two on one slide, first
-  the one that is there by then, else the one more to the left; of two on two
-  slides, the earlier in the talk. As many selected on one slide as on the
-  next are paired by how much they share, each with one. With one selected, a
-  dashed line from it follows the pointer, and the next click on a structure
-  of its slide is what it becomes; on one of a slide beside it in the talk,
-  the two are paired, the earlier going over into the later. What is lit
-  under the pointer is what the click takes; where nothing is, the structure
-  whose box the pointer is in. That is no mode: a click on nothing, Escape, or
+- **Paired** by *Morph into...*, beside *Fade in* and *Fade out*. Two things
+  selected are paired with each other: of two on one slide, first the one
+  that is there by then, else the one more to the left; of two on two slides,
+  the earlier in the talk. With one selected, a dashed line from it follows
+  the pointer, and the next click on a thing of its slide is what it becomes;
+  on one of a slide beside it in the talk, the two are paired, the earlier
+  going over into the later. What is lit under the pointer is what the click
+  takes; where nothing is, the thing whose box the pointer is in. That is no mode: a click on nothing, Escape, or
   anything else done lets it go.
+- **Several at once**, some on a slide and some on the next: each kind with
+  its own - words with words, arrows with arrows. Structures by how much they
+  share, each with one; the rest first with what is the same - the same
+  words, the same picture, the same compound in 3D, an arrow of the same form
+  -, then with what lies nearest to it on its slide. What is left over is not
+  paired; one alone on each slide are a pair, whatever the two are. On one
+  slide, two of a kind are paired, and two of each of several kinds. All of
+  it is one step to undo.
 - **A slide put beside its copy**: *Duplicate*, on a slide's menu, puts a copy
   of it, with all on it, beside it and next in the talk, comes to it by a
-  fade, and pairs each structure with its copy. The copy is then edited: what
+  fade, and pairs each thing on it with its copy. The copy is then edited: what
   is left as it was stays still, what is changed goes over. It has no steps,
   and holds what the first's steps leave there.
+- **Seen before the talk**: the row of such a step, opened, shows the two -
+  of two structures, what stays in Meno's colour. *Swap the two* turns it
+  round. The row of a change of slide lists its pairs, drawn the same way: one
+  pressed selects its two and brings them into view, and has a button to
+  delete it.
+- **On the page**, while the list is shown, a dashed line joins the two of
+  each pair, from edge to edge, brighter with either selected. Never in a
+  talk, a picture of the page or a print.
+- **Kept as a step is** (*As the page changes*). A pair whose two no longer
+  lie on the two slides - moved off, or another slide put between - waits: the
+  list says it is not on these two slides now, and the talk leaves it out.
+- **One of a stack** is paired for the stack, as in a step: what goes over, or
+  is come to, is what the stack shows by then.
+- **On a slide with steps**: a pair goes over with the change of slide where
+  its first is there as the slide before is left, and its second as the next
+  one comes. A second that a step of its slide brings waits for that step, and
+  fades in at it.
+- **Clicked on quickly, back or on**: one on its way goes back, or on again,
+  from where it is by then; one whose turn in its click has not come stays as
+  it is. Where the first is still fading in as its pair would set out, or the
+  second still fading out, the two fade instead: nothing on the page is there
+  or gone at once.
+- **Only a picture**: what is seen on the way is nothing on the page. It
+  cannot be selected, measured, copied or saved.
+
+It begins as the first and ends as the second, to the pixel where nothing
+else on the page changes. What lies over the one or under it on the page
+does so on its way too.
+
+**Two structures**:
+
 - **Which atom is which**: what an atom map between the two says, where there
   is one; else Meno's match over the largest part they share
   (docs/WORKSPACE.md, *Stacks of drawings*), or what lies in one place in
   both, of one element and bonded alike, where that is as much, nothing of it
   moving. Beside two atoms that are one, two of one element left over are one
-  too: the O of a C=O is that of the C-OH it becomes.
+  too: the O of a C=O is that of the C-OH it becomes. An atom map between the
+  two puts a wrong match right.
 - **On its way**: what the two share is there all the way, turned as one the
   shorter way round. What only the first has goes in the first two fifths;
   then the letters that differ change; what only the second has comes in the
@@ -353,28 +392,49 @@ into the other in the talk, atom by atom.
   What stands on the first and is none of its drawing - an arrow between
   atoms, an electron-pushing arrow, an orbital, a hydrogen bond - goes along
   with its atoms, and goes as what only the first has; the second's comes so.
+  One that is paired itself - *Duplicate* pairs each with its copy - goes over
+  into its own other instead, there all the way.
 - **Too different**: where the two share less than 60 % of the smaller's atoms
   other than hydrogens, the one fades as it goes to the other's place, and the
   other fades in on it. The list says so.
-- **Seen before the talk**: the row of such a step, opened, shows the two
-  drawings with what stays in Meno's colour; an atom map between the two puts
-  a wrong match right. *Swap the two* turns it round. The row of a change of
-  slide lists its pairs, drawn the same way: one pressed selects its two and
-  brings them into view, and has a button to delete it.
-- **On the page**, while the list is shown, a dashed line joins the two of
-  each pair, from edge to edge, brighter with either selected. Never in a
-  talk, a picture of the page or a print.
-- **Kept as a step is** (*As the page changes*). A pair whose two no longer
-  lie on the two slides - moved off, or another slide put between - waits: the
-  list says it is not on these two slides now, and the talk leaves it out.
-- **One record of a stack** of drawings is paired for the stack, as in a step:
-  what goes over, or is come to, is the record the stack shows by then.
-- **On a slide with steps**: a pair goes over with the change of slide where
-  its first is there as the slide before is left, and its second as the next
-  one comes. A second that a step of its slide brings waits for that step, and
-  fades in at it.
 
-Structures only, so far.
+**Two of any other kind** go in a straight line, their size, their weight and
+their colour going evenly from the one's to the other's, and what is turned
+turns the shorter way:
+
+- **Arrows**: the ends, the corners, the head and the weight. An arrow that
+  bends gets its corners from the line of one that does not. Of two forms - a
+  reaction arrow and an equilibrium -, both go along the one way, the one
+  going as the other comes. Of several heads, each branch goes to the other's
+  in its place; not as many, or bent otherwise, and they are two forms.
+- **Curved arrows** - electron-pushing arrows, arrows between atoms and
+  hydrogen bonds - keep the bend they have to the line between their ends,
+  which turns; so one that points the other way in the second turns round and
+  is never shrunk to nothing. A fishhook and a full arrow are of two forms.
+- **Words**: the place, the size and the colour. A word both have, and each
+  letter two formulas share, goes to its own place in the other, there all
+  the way - and stands still where that is the same place; of the rest, the
+  one's goes as the other's comes. An arrow's words are things of their own,
+  and go by themselves.
+- **Shapes**: the outline, the line's width, the colours. A box becomes an
+  ellipse through all the forms between; a line goes to the nearer way round.
+- **Pictures, handwriting, a page of a PDF, sheets of text, cycles, orbitals
+  and "+"**:
+  each moved and sized to the other, the one going as the other comes. Two of
+  the same picture are only moved.
+- **Molecules in 3D** of one compound: the molecule turns the shorter way from
+  how the one lies to how the other does, and each atom goes from its place in
+  the one to its place in the other, the two laid over each other as well as
+  they go. Its bonds are the molecule's own; none is made up between. Size,
+  look and colours go over with it. One compound is the same atoms, charges,
+  isotopes and bonds, in whatever order, a ring's alternating bonds either way
+  about, and every stereocentre and double bond the same way. Of another,
+  each is moved and sized whole, as it is turned, the one going as the other
+  comes. A mirror image is another: no molecule is seen turned inside out.
+
+**Two of different kinds** - words and a picture, a structure and its molecule
+in 3D -: the one goes to the other's place, and to its size, as the other
+comes there.
 
 ## Text boxes
 
@@ -684,7 +744,8 @@ size: a figure for a paper, a page of a handout, a poster's panel.
   and a share of it without; several at once, a share of each of the pages
   they make, all of them adding up to one. `presenting/talkFades.ts` begins
   such a motion as the talk's place changes, ends one a click hurries, and
-  stops and restarts the films.
+  stops and restarts the films. From where a pair sets out, at whatever
+  moment it is asked to, is `standsAt`.
 - `presenting/TalkPage.tsx` and `pageMix.ts` draw it: the page drawn whole in
   each of its states, each kept as a picture while nothing else on it
   changes, and the pictures added up by their shares. So a molecule fades with
@@ -708,34 +769,69 @@ size: a figure for a paper, a page of a handout, a poster's panel.
 
 ### One thing becoming another
 
-- `utils/becoming.ts`, pure: which atom of the one is which of the other
-  (`atomsShared`), and the drawing at every moment between the two
+- `utils/becoming.ts`, pure: which atom of the one structure is which of the
+  other (`atomsShared`), and the drawing at every moment between the two
   (`becomingOf`, `inkAt`). Both are laid out once, where they stand, and
   their ink carried from there with their atoms. The records of a stack go
   over by the same.
-- `presenting/pairs.ts`, pure: what is paired with what (`pairingOf`), a pair
-  turned round or taken away, a slide put beside its copy. A pair of one
-  slide is a step with `motion: "morph"` and `into`; one of a change is in
-  the later slide's `change.pairs`.
+- `presenting/drawnBetween.ts`, `wordsBetween.ts`, pure: the arrow, the curved
+  arrow, the shape and the words between two of their kind, each as what the
+  page's own layers draw; `InBetween.tsx` draws it by them, over and under
+  the rest as the two are.
+- `utils/laidOver3d.ts`, pure: which atom of a molecule in 3D is which of
+  another of the same compound, in whatever order they are, and the turn that
+  lays them over each other best; none, for a mirror image or another
+  compound. `presenting/moleculesBetween.ts`: where each atom is on the way.
+  `components/Molecule3DView.tsx` draws the molecule with its atoms there,
+  and its light and shadow with it.
+- `presenting/placing.ts`, pure: where a thing of any kind lies (its middle,
+  its size, its turn), and the map of the page that takes it to where it is
+  on its way. What draws a thing on the page has it in a group of its own
+  (`AwayGroup.tsx`), and puts that where `TalkAway` says, frame by frame, with
+  nothing of React's.
+- `presenting/pairs.ts`, pure: what is paired with what (`pairingOf`), several
+  of several kinds at once, a pair turned round or taken away, a slide put
+  beside its copy. A pair of one slide is a step with `motion: "morph"` and
+  `into`; one of a change is in the later slide's `change.pairs`.
 - `presenting/morphs.ts`, pure: which pairs the talk comes to next, and what
-  an atom map says of them. `presenting/TalkMorphs.tsx` works them out while
-  the page rests, the nearest first, and keeps the next ones drawn ahead, out
-  of sight, their letters set. `presenting/talkTurns.ts` holds how far each is
-  on its way and the view it is seen in; `TalkPage.tsx` draws them over the
-  page. One that does not change on the way is drawn once.
+  an atom map says of them. `TalkMorphs.tsx` works them out while the page
+  rests, the nearest first, and keeps the next ones drawn ahead, out of
+  sight, their letters set. `talkTurns.ts` holds how far each is on its way,
+  how it is drawn (`DrawnAs`: by one drawing between the two, by one for each
+  of two forms, atom for atom, or each of the two itself moved) and the view
+  it is seen in.
+- **The one going as the other comes** is the mix of whole pictures of the
+  page that steps already use (*Steps*): in some of them the one is there, in
+  the rest the other, both as far on their way, and the others' share of the
+  whole is how far they are. So whatever lies over them or under them does so
+  all the way. Under *Fade* the slide left is drawn on, seen as it was, for
+  what is paired to lie in it too.
 - `components/StepPairs2D.tsx`: the lines on the page, and the line of a
-  structure that waits for the one it becomes (`morphFrom`, the view's).
-- `components/RelationsOnWay.tsx`: the arrows and the orbitals on a pair, in
-  the pair's own scene: laid as the page lays them, carried with their atoms
-  (`standsAt`), as strong as what the one alone has (`standsStrong`), times
-  what the page says of them besides (`presenting/talkMotion.ts` `roundAt`):
-  a step of their own, or the structure at their other end coming or going.
-- **Limits**: a pair on its way is drawn over all else on the page. An arrow
-  or a hydrogen bond between two structures that both become others at one
-  click goes along with the one it starts on; its other end stays where it
-  was as it goes. An orbital that both have at one atom goes and comes again.
-  One not ready as it is come to - a talk clicked through faster than it is
-  worked out - fades across.
+  thing that waits for the one it becomes (`morphFrom`, the view's).
+- `components/RelationsOnWay.tsx`: the arrows and the orbitals on a structure
+  on its way, drawn with it: laid as the page lays them, carried with their
+  atoms (`standsAt`), as strong as what the one alone has (`standsStrong`),
+  times what the page says of them besides (`presenting/talkMotion.ts`
+  `roundAt`): a step of their own, or the structure at their other end coming
+  or going. The page's own of them are not there meanwhile
+  (`presenting/talkAway.ts` `relationAway`). Marks and rings' circles stay
+  where they are, the one's going as the other's come.
+- **Limits**:
+  - One not ready as it is come to - a talk clicked through faster than it is
+    worked out - fades across.
+  - Where two slides overlap on the page, and one of a pair lies on both, it
+    is there again at once as the change is done.
+  - An arrow or a hydrogen bond between two structures that both become others
+    at one click goes along with the one it starts on; its other end stays
+    where it was as it goes. An orbital that both have at one atom goes and
+    comes again, where the two orbitals are not paired themselves.
+  - A page of a PDF on its way is drawn from what is held of it: one that
+    comes from the next slide is sharp once that slide is there.
+  - The shadow of molecules in 3D is worked out for all of them there
+    together, so its edge may change a little as a change of slide is done and
+    the one left is back on its own slide.
+  - What a step cannot name - a conversation, a workflow's sets and cards -
+    is not paired.
 
 ### Text boxes (second part, 2026-10-11)
 

@@ -99,6 +99,8 @@ export function useShading3d(o: {
   style: Style3D;
   /** How far over to the secondary look it is drawn. */
   fill: RefObject<number>;
+  /** Whether it is on its way to being another (Molecule3DView `onTheirWay`): its shade where that has it, at once. */
+  atOnce?: RefObject<boolean>;
   /** The sticks of the lines that curve in to a lone atom, drawn apart (utils/stickBend), and which lines they are: shaded as theirs. */
   bent?: { geometry: THREE.BufferGeometry | null; lines: readonly number[] | null };
 }) {
@@ -178,7 +180,7 @@ export function useShading3d(o: {
     const bonds = o.bonds.current;
     const bondsMat = o.bondsMat.current;
     const f = fill.current ?? 0;
-    const k = 1 - Math.exp(-Math.min(dt, 1 / 30) / SHADE_TAU);
+    const k = o.atOnce?.current ? 1 : 1 - Math.exp(-Math.min(dt, 1 / 30) / SHADE_TAU);
     let moving = false;
 
     // the casters: made where there are none, or none for these balls and sticks

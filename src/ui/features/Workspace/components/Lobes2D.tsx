@@ -20,8 +20,7 @@ import { isFree, orbitalsOf, type Relation } from "../../../../lib/chem/relation
 import { flattenedCurve, strokeTriangles } from "../../../../lib/chem/shapes";
 import { ALPHA, COLORS } from "../../../theme/colors";
 import { DURATION, TAU, easeOut, follow } from "../../../theme/motion";
-import AwayGroup from "../presenting/AwayGroup";
-import { relationAway } from "../presenting/talkAway";
+import { RelationGroup } from "../presenting/AwayGroup";
 import { useEditor, useEditorStore } from "../store";
 import { selectionMoves } from "../store/slices/selectionSlice";
 import { selectionMoving } from "../utils/dragSelection";
@@ -331,7 +330,7 @@ function Lobes({ orbitals, draft }: { orbitals: readonly Relation[]; draft: Orbi
         const l = levels.current.get(d.orbital.id) ?? { lit: 0, chosen: 0, said: 0 };
         const { k, strength } = levelOf(d.orbital);
         return (
-          <AwayGroup key={d.orbital.id} away={(now) => relationAway(now, d.orbital, model)}>
+          <RelationGroup key={d.orbital.id} r={d.orbital} model={model}>
             <LobesOf
               d={d}
               z={Z + i * Z_STEP}
@@ -362,7 +361,7 @@ function Lobes({ orbitals, draft }: { orbitals: readonly Relation[]; draft: Orbi
                 if (s.hoveredPush !== d.orbital.id) s.setHoveredPush(d.orbital.id);
               }}
             />
-          </AwayGroup>
+          </RelationGroup>
         );
       })}
     </group>

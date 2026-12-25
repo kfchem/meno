@@ -1,4 +1,4 @@
-/** The structures of a talk that become others (./morphs; docs/PRESENTING.md, *One thing becoming another*): which are next, and what a map says of their atoms. */
+/** The things of a talk that become others (./morphs; docs/PRESENTING.md, *One thing becoming another*): which are next, and what a map says of their atoms. */
 import { describe, expect, it } from "vitest";
 import { createWorkspaceDocument } from "../document";
 import { storeOf } from "../store";
@@ -18,7 +18,8 @@ function page(of: Slide[]): EditorState {
   return storeOf(doc).getState();
 }
 const st = page(slides);
-const pairs = (m: ReturnType<typeof morphsOf>) => m.map((x) => [x.from, x.into, x.slides ? [x.slides.from.id, x.slides.to.id] : null]);
+const atom = (t: Thing) => ("structure" in t ? t.structure : t.thing);
+const pairs = (m: ReturnType<typeof morphsOf>) => m.map((x) => [atom(x.from), atom(x.into), x.slides ? [x.slides.from.id, x.slides.to.id] : null]);
 
 describe("the pairs of a talk", () => {
   it("next are those of the click done and the click to come, and of the changes on either side", () => {
@@ -34,10 +35,10 @@ describe("the pairs of a talk", () => {
     expect(pairs(morphsOf(st, 1))).toEqual([[6, 7, [1, 2]], [1, 3, null], [3, 5, null]]);
   });
 
-  it("are of structures, each whole by any of its atoms; no thing becomes itself, and other things only fade", () => {
+  it("are of things of any kind, a structure whole by any of its atoms; no thing becomes itself", () => {
     const plus: Thing = { thing: "plus", id: 1 };
-    const to = (change: SlideChange) => turnsAt(page([slide(1, {}), slide(2, { change })]), 1);
-    expect(to({ pairs: [{ from: the(2), into: the(8) }, { from: the(7), into: the(8) }, { from: plus, into: the(7) }] })).toEqual([{ a: "structure:1", b: "structure:7" }]);
+    const to = (change: SlideChange) => turnsAt({ ...page([slide(1, {}), slide(2, { change })]), pluses: [{ id: 1, x: 40, y: 0 }] }, 1);
+    expect(to({ pairs: [{ from: the(2), into: the(8) }, { from: the(7), into: the(8) }, { from: plus, into: the(7) }] })).toEqual([{ a: "structure:1", b: "structure:7" }, { a: "plus:1", b: "structure:7" }]);
     expect(partOfStructure(model, 2)?.atoms.map((a) => a.id)).toEqual([1, 2]);
     expect(partOfStructure(model, 99)).toBeNull();
   });

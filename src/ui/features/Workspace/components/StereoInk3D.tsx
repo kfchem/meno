@@ -9,7 +9,7 @@ import { stereoTextItem } from "../chem/marks";
 import { cutsIn, cutsKnown, drawnLetters } from "./letterCuts";
 import { ITALIC_SLANT } from "./textBatch";
 import { fadeLetters } from "./labelFade";
-import AwayGroup from "../presenting/AwayGroup";
+import { ThingGroup } from "../presenting/AwayGroup";
 
 /** Where one of R, S, E and Z goes this frame: its middle on the screen, in pixels from the canvas's top left, its letters' size in pixels, and how opaque it is. */
 export type StereoInk = { place(at: { x: number; y: number }, fontPx: number, opacity: number): void };
@@ -63,7 +63,7 @@ export default function StereoInk3D({ of, text, opts, ink }: { of: number; text:
   if (font === null || !cutsKnown(item, family, cuts)) return null;
   return createPortal(
     // (on the page and not within its molecule: not there in a talk while the molecule is not)
-    <AwayGroup away={(now) => now.has(`molecule:${of}`)}>
+    <ThingGroup thing={`molecule:${of}`}>
     <group ref={group} visible={false} renderOrder={ORDER}>
       {runs
         .filter((r) => !r.mark)
@@ -89,7 +89,7 @@ export default function StereoInk3D({ of, text, opts, ink }: { of: number; text:
           </group>
         ))}
     </group>
-    </AwayGroup>,
+    </ThingGroup>,
     scene,
   );
 }

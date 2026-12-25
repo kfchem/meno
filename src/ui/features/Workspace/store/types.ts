@@ -2098,7 +2098,7 @@ export type EditorState = {
   changeToSlide: (id: number, change: SlideChange | null) => void;
   /** What a step names, or a pair, selected on the page: it alone; of one out of sight in its stack, what the stack shows. */
   selectThings: (things: readonly Thing[]) => void;
-  /** What is selected made to become something else in the talk (presenting/pairs `morphOffered`): two structures paired, as one step to undo; a single one, waiting for the one it becomes (`morphFrom`, the view's), which the next press on the page says. */
+  /** What is selected made to become something else in the talk (presenting/pairs `morphOffered`): two things, or several each with its own kind, paired, as one step to undo; a single one, waiting for the one it becomes (`morphFrom`, the view's), which the next press on the page says. */
   morphSelected: (view: ShowBox | null) => void;
   morphFrom: Thing | null;
   /** The structure waiting paired with `into`, where the two can be; and let go of, with nothing done. */

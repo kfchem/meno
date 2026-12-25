@@ -1,7 +1,7 @@
 /**
  * What stands on a structure that becomes another (docs/PRESENTING.md, *One thing becoming another*; ./RelationsOnWay): an arrow between
  * atoms, an orbital and a hydrogen bond, by the talk's own clock (presenting/talkFades) and the page's own layers. None of them is ever
- * there or gone at once - as much of each as is seen, in the page's pictures and on the way together, goes gently at every moment -,
+ * there or gone at once - as much of each as is seen, on the page and on the way together, goes gently at every moment -,
  * whichever way the talk goes; and they go along with their atoms.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -18,7 +18,7 @@ import type { Atom, Bond, SlideStep } from "../store/types";
 import { morphsOf, partsOfPair } from "../presenting/morphs";
 import { talkAwayOf } from "../presenting/talkAway";
 import { talkFadesOf } from "../presenting/talkFades";
-import { fadingIn, roundAt, seenAt } from "../presenting/talkMotion";
+import { fadingIn, roundAt, seenAt, type Part } from "../presenting/talkMotion";
 import { easeInOut } from "../presenting/zoomPath";
 import { becomingOf, standsAt } from "../utils/becoming";
 import Lobes2D from "./Lobes2D";
@@ -132,7 +132,7 @@ async function talk({ by = "click", steps = [], fade }: { by?: "click" | "change
   const [fades, away, st] = [talkFadesOf(store), talkAwayOf(store), () => store.getState()];
   const drawn = laid(model);
   const [m] = morphsOf(st(), 0);
-  const of = partsOfPair(st(), m.from, m.into, m.slides)!;
+  const of = partsOfPair(st(), pair.from.structure, pair.into.structure, m.slides)!;
   const way = becomingOf(of.a, of.b, drawn.opts, 20, of.said);
   let now = 0;
   const turn = () => fades.turned(now).find((t) => t.a === m.a && t.b === m.b);
@@ -144,7 +144,7 @@ async function talk({ by = "click", steps = [], fade }: { by?: "click" | "change
           <DrawnZoomContext.Provider value={drawnZoomOf(20)}>
             <PushArrows2D />
             <Lobes2D />
-            <RelationsOnWay way={way} a={m.a} b={m.b} from={m.slides?.from} to={m.slides?.to} t={t?.at ?? 0} u={easeInOut(t?.at ?? 0)} much={t?.much ?? 0} round={fades.round(now)} />
+            <RelationsOnWay way={way} a={m.a} b={m.b} from={m.slides?.from} to={m.slides?.to} t={t?.at ?? 0} u={easeInOut(t?.at ?? 0)} round={fades.round(now)} />
           </DrawnZoomContext.Provider>
         </DrawnLayoutContext.Provider>
       </EditorProvider>
@@ -168,18 +168,12 @@ async function talk({ by = "click", steps = [], fade }: { by?: "click" | "change
     const left = seen();
     return [id, [...whole].filter((o) => !left.has(o))] as const;
   }));
-  const pageHas = (gone: readonly string[], id: number) => {
-    away.put(gone);
+  const pageHas = (gone: readonly string[], id: number, moved: readonly string[] = []) => {
+    away.put(gone, new Map(moved.map((k) => [k, new THREE.Matrix4()])));
     return its.get(id)!.some((o) => seen().has(o)) ? 1 : 0;
   };
-  // (what draws them, as ../presenting/TalkPage does: ready always; the page kept as it was seen, without those on their way)
-  let kept: (id: number) => number = () => 0;
-  let last: readonly string[] = [];
-  fades.turner = { ready: () => true, setOut: () => {} };
-  fades.keeper = (_, without) => {
-    const gone = [...last, ...without];
-    kept = (id) => pageHas(gone, id);
-  };
+  // (what draws them, as ../presenting/TalkPage does: ready always, a structure by one drawing between the two, another thing by each of the two itself)
+  fades.turner = { ready: (a) => (a.startsWith("structure:") ? "drawn" : "mixed"), setOut: () => {}, view: () => ({ x: 0, y: 0, zoom: 20, black: null }) };
   /** How strongly each is drawn on the way, at the moment last looked at. */
   const onWay = (id: number): number => {
     const o = s.scene.getObjectByName(`arrow-${id}-on-its-way`) ?? s.scene.getObjectByName(`orbital-${id}-on-its-way`)!;
@@ -187,16 +181,17 @@ async function talk({ by = "click", steps = [], fade }: { by?: "click" | "change
     const mesh = o.name.startsWith("arrow") ? o : o.getObjectByName("orbital-fill")!;
     return ((mesh as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity;
   };
+  /** Which things are moved themselves in a picture of the page. */
+  const itself = (x: Part) => (x.turned ?? []).flatMap((y) => (y.way === "mixed" ? [y.side ? y.b : y.a] : []));
   /** How much of each is seen at `at`, on the way and in the pictures of its own slide. */
   const look = async (at: number) => {
     now = at;
     const mix = fades.seen(now);
-    last = mix.find((x) => !x.kept)?.away ?? last;
     await s.again(1);
     return new Map(ids.map((id) => {
-      const first = id < 10;
-      const pictures = mix.reduce((sum, x) => sum + x.share * (x.kept ? (first ? kept(id) : 0) : by === "change" && first && fades.moving ? 0 : pageHas(x.away, id)), 0);
-      return [id, onWay(id) + pictures] as const;
+      // (on the way it is drawn in the pictures that have the pair so)
+      const much = mix.reduce((sum, x) => sum + x.share * (x.turned?.some((y) => y.a === m.a && y.b === m.b) ? onWay(id) : 0), 0);
+      return [id, much + mix.reduce((sum, x) => sum + x.share * pageHas(x.away, id, itself(x)), 0)] as const;
     }));
   };
   return { ...s, doc, st, fades, look, onWay, way, turn };
@@ -328,6 +323,21 @@ describe("what stands on a structure that becomes another", () => {
     for (const at of [0, 500, 990]) expect([roundAt(m, at).there(["relation:1"]), roundAt(m, at).there(["relation:2"])]).toEqual([0, 1]);
   });
 
+  it.each(KINDS)("is seen whole all the way where it is paired itself: %s, by a click and back", async (_, kind) => {
+    const e = await talk({ steps: [{ motion: "morph", things: [{ thing: "relation", id: kind }], into: { thing: "relation", id: 10 + kind }, start: "with" }] });
+    const both = async (from: number, to: number, each: number) => {
+      for (let t = from; t <= to; t += each) {
+        const seen = await e.look(t);
+        expect([t, e.onWay(kind), e.onWay(10 + kind), seen.get(kind)! + seen.get(10 + kind)!]).toEqual([t, 0, 0, expect.closeTo(1, 2)]);
+      }
+    };
+    await act(async () => e.st().presentOn());
+    await both(2000, 2990, 90);
+    await e.look(3100);
+    await act(async () => e.st().presentBack());
+    await both(4000, 4240, 30);
+  });
+
   it("between two that both become others, is drawn once; from the one to what the other becomes, never", async () => {
     const e = await talk({ steps: [{ motion: "morph", things: [{ structure: 21 }], into: { structure: 31 }, start: "with" }] });
     await act(async () => e.st().presentOn());
@@ -340,7 +350,7 @@ describe("what stands on a structure that becomes another", () => {
         <EditorProvider tabId="t2" document={e.doc}>
           <DrawnLayoutContext.Provider value={laid(e.st().model)}>
             <DrawnZoomContext.Provider value={drawnZoomOf(20)}>
-              <RelationsOnWay way={e.way} a={a} b={b} t={0} u={0} much={1} round={e.fades.round(2000)} />
+              <RelationsOnWay way={e.way} a={a} b={b} t={0} u={0} round={e.fades.round(2000)} />
             </DrawnZoomContext.Provider>
           </DrawnLayoutContext.Provider>
         </EditorProvider>

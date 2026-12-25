@@ -1,11 +1,11 @@
 /**
  * What becomes what in the talk, on the page while the column lists its steps (docs/PRESENTING.md, *One thing becoming another*): a
- * dashed line from each structure to the one it becomes, from edge to edge, brighter with either of the two selected. Never in a
+ * dashed line from each thing to the one it becomes, from edge to edge, brighter with either of the two selected. Never in a
  * talk, a picture of the page or a print.
  *
- * And a structure waiting for the one it becomes (*Morph into*, with it alone selected): the line follows the pointer from it, and
- * comes to the edge of the structure under it that it can be paired with - what is lit there, else what the pointer is within the box
- * of; a click there pairs them. A click on nothing, Escape, or anything else done lets it go.
+ * And a thing waiting for the one it becomes (*Morph into*, with it alone selected): the line follows the pointer from it, and comes
+ * to the edge of the thing under it that it can be paired with - what is lit there, else what the pointer is within the box of; a
+ * click there pairs them. A click on nothing, Escape, or anything else done lets it go.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type * as THREE from "three";
@@ -28,6 +28,8 @@ import { usePartFrame } from "./slideNumber";
 
 /** How much of a line is seen with either of its two selected. */
 const LIT = 0.95;
+/** How far from a thing's box the pointer is on it still, in px: a line is no wider than it is drawn. */
+const NEAR_PX = 4;
 
 type Pt = { x: number; y: number };
 
@@ -51,7 +53,7 @@ export default function StepPairs2D({ page, opacity }: { page: readonly unknown[
   );
 }
 
-/** The line from the structure that waits to the pointer, or to the one under it. */
+/** The line from the thing that waits to the pointer, or to the one under it. */
 function Waiting({ opacity }: { opacity: () => number }) {
   const store = useEditorStore();
   const from = useEditor((s) => s.morphFrom);
@@ -88,7 +90,8 @@ function Waiting({ opacity }: { opacity: () => number }) {
       const lit = byKey.get(litKey(store.getState()) ?? "");
       if (lit) return lit;
       const area = (b: Box) => (b.x1 - b.x0) * (b.y1 - b.y0);
-      const on = can.filter(({ box: b }) => p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1);
+      const by = NEAR_PX / zoom;
+      const on = can.filter(({ box: b }) => p.x >= b.x0 - by && p.x <= b.x1 + by && p.y >= b.y0 - by && p.y <= b.y1 + by);
       return on.length ? on.reduce((a, b) => (area(b.box) < area(a.box) ? b : a)) : null;
     };
     let at: Pt | null = null;

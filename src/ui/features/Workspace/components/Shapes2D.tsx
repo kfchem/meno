@@ -31,7 +31,6 @@ import { TAU, follow } from "../../../theme/motion";
 import { setCursor, type CursorName } from "../../../theme/cursors";
 import { pressWithKeys } from "../utils/dragCopy";
 import { waitsToSee } from "../utils/pressKeys";
-import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import {
   asBonds,
   bondLinePtOf,
@@ -59,6 +58,7 @@ import { HeldGlow } from "./HeldLight";
 import { type Held } from "./held";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { polyTriangles } from "./polyTriangles";
+import { POINT_FALLBACK, SHAPES_STEP, SHAPES_Z } from "./shapeLayer";
 import { pairMiddles, ThinStrokes, ThinStrokesContext } from "./drawnInk";
 import { devicePx } from "../pageGl/units";
 import { roundHandleAt, roundInOf, roundsOf } from "./shapeRounds";
@@ -66,9 +66,6 @@ import { pageLength, reachAt } from "../utils/pageScale";
 import { boxRaycast, NO_RAYCAST, PartFramesProvider, pixelNow, SQUARE, UNSEEN, usePartFrame, usePartFrames } from "./partFrames";
 import { useThingRef } from "../presenting/talkAway";
 
-/** Where shapes lie: under the drawing and its fills (-0.05), over the pictures (Pictures2D's -0.3); each a little over the one before. */
-const Z = -0.2;
-const Z_STEP = 1e-4;
 /** How far off its line a press still takes a shape, in screen pixels; how far either side of its line the light along it reaches, in page pixels. */
 const EDGE_PX = 5;
 const LIT_PX = 4;
@@ -83,8 +80,6 @@ const LEAST_PX = 8;
 /** How far a press may move and still be a click, and before it moves the view (PanZoom2D's), in pixels. */
 const CLICK_PX = 4;
 const PAN_PX = 3;
-/** A label's size in points, ACS 1996's, for drawings that do not say how large a point is. */
-const POINT_FALLBACK = NOMINAL_BOND_LENGTH / 14.4;
 
 /**
  * What every selected shape's handles draw with, made once and shared: what
@@ -141,31 +136,14 @@ function lines(pieces: readonly { points: Pt[]; closed: boolean }[], width: numb
   return { positions, indices };
 }
 
-/** A shape as it is drawn: its fill and its line, at `z` among the shapes. */
-function ShapeLook({ s, pointPx, ink, opacity = 1 }: { s: ShapeGeometry & { stroke?: string; fill?: string }; pointPx: number; ink: string; opacity?: number }) {
-  const key = JSON.stringify(s);
-  const { fill, line } = useMemo(() => {
-    const area = s.fill ? fillOutline(s, pointPx) : null;
-    const lined = s.stroke !== "none";
-    return {
-      fill: area ? shapeGeometry(polygons([area])) : null,
-      line: lined ? shapeGeometry(lines(strokePieces(s, pointPx), lineWidthOf(s, pointPx)), true) : null,
-    };
-    // (made again when the shape changes, not when it is drawn again)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, pointPx]);
-  useEffect(
-    () => () => {
-      fill?.dispose();
-      line?.dispose();
-    },
-    [fill, line],
-  );
-  const lineColor = s.stroke && s.stroke !== "none" ? s.stroke : ink;
-  const see = opacity < 1;
+/** What is drawn of a shape: the area it fills, and over it its line - each of its `pieces`, `width` wide -, each in its own colour and as strong as it is. */
+export function ShapeInk({ area, pieces, width, fill: filled, line: lined }: { area: readonly Pt[] | null; pieces: readonly { points: Pt[]; closed: boolean }[] | null; width: number; fill: { color?: string; opacity: number }; line: { color: string; opacity: number } }) {
+  const fill = useMemo(() => (area ? shapeGeometry(polygons([area as Pt[]])) : null), [area]);
+  const line = useMemo(() => (pieces ? shapeGeometry(lines(pieces, width), true) : null), [pieces, width]);
+  useEffect(() => () => fill?.dispose(), [fill]);
+  useEffect(() => () => line?.dispose(), [line]);
   // its line thinner than a device pixel: a device pixel wide and as much fainter, as the drawing's (components/drawnInk)
   const thin = useContext(ThinStrokesContext);
-  const width = lineWidthOf(s, pointPx);
   const lineMaterial = useRef<THREE.Material | null>(null);
   const strokeRef = useCallback(
     (m: THREE.MeshBasicMaterial | null) => {
@@ -179,16 +157,28 @@ function ShapeLook({ s, pointPx, ink, opacity = 1 }: { s: ShapeGeometry & { stro
     <group>
       {fill && (
         <mesh geometry={fill} frustumCulled={false} raycast={NO_RAYCAST}>
-          <meshBasicMaterial color={s.fill} toneMapped={false} transparent={see} opacity={opacity} />
+          <meshBasicMaterial color={filled.color} toneMapped={false} transparent={filled.opacity < 1} opacity={filled.opacity} />
         </mesh>
       )}
       {line && (
-        <mesh geometry={line} position={[0, 0, Z_STEP / 4]} frustumCulled={false} raycast={NO_RAYCAST}>
-          <meshBasicMaterial ref={strokeRef} color={lineColor} toneMapped={false} transparent={see} opacity={opacity} side={THREE.DoubleSide} />
+        <mesh geometry={line} position={[0, 0, SHAPES_STEP / 4]} frustumCulled={false} raycast={NO_RAYCAST}>
+          <meshBasicMaterial ref={strokeRef} color={lined.color} toneMapped={false} transparent={lined.opacity < 1} opacity={lined.opacity} side={THREE.DoubleSide} />
         </mesh>
       )}
     </group>
   );
+}
+
+/** A shape as it is drawn: its fill and its line, at `z` among the shapes. */
+function ShapeLook({ s, pointPx, ink, opacity = 1 }: { s: ShapeGeometry & { stroke?: string; fill?: string }; pointPx: number; ink: string; opacity?: number }) {
+  const key = JSON.stringify(s);
+  const { area, pieces } = useMemo(
+    () => ({ area: s.fill ? fillOutline(s, pointPx) : null, pieces: s.stroke !== "none" ? strokePieces(s, pointPx) : null }),
+    // (made again when the shape changes, not when it is drawn again)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [key, pointPx],
+  );
+  return <ShapeInk area={area} pieces={pieces} width={lineWidthOf(s, pointPx)} fill={{ color: s.fill, opacity }} line={{ color: s.stroke && s.stroke !== "none" ? s.stroke : ink, opacity }} />;
 }
 
 export default function Shapes2D() {
@@ -225,17 +215,17 @@ export default function Shapes2D() {
     [gl, camera],
   );
   // (the selected ones, their handles drawn all together)
-  const chosen = useMemo(() => shapes.flatMap((s, i) => (selShapes.has(s.id) ? [{ s: asDrawn(s), z: Z + i * Z_STEP }] : [])), [shapes, selShapes, asDrawn]);
+  const chosen = useMemo(() => shapes.flatMap((s, i) => (selShapes.has(s.id) ? [{ s: asDrawn(s), z: SHAPES_Z + i * SHAPES_STEP }] : [])), [shapes, selShapes, asDrawn]);
   const drafted = draft ? asBonds({ kind: draft.kind, ...drawnShape(draft.kind, draft.from, draft.to, draft.even) }, bondLinePt) : null;
   return (
     <PartFramesProvider value={parts}>
       <ThinStrokesContext.Provider value={thin}>
       <group>
         {shapes.map((s, i) => (
-          <ShapeItem key={s.id} s={asDrawn(s)} z={Z + i * Z_STEP} pointPx={pointPx} ink={ink} selected={selShapes.has(s.id)} hovered={hovered === s.id} toWorld={toWorld} />
+          <ShapeItem key={s.id} s={asDrawn(s)} z={SHAPES_Z + i * SHAPES_STEP} pointPx={pointPx} ink={ink} selected={selShapes.has(s.id)} hovered={hovered === s.id} toWorld={toWorld} />
         ))}
         {drafted && (
-          <group position={[0, 0, Z + shapes.length * Z_STEP]}>
+          <group position={[0, 0, SHAPES_Z + shapes.length * SHAPES_STEP]}>
             <ShapeLook s={drafted} pointPx={pointPx} ink={ink} opacity={0.75} />
           </group>
         )}
@@ -394,10 +384,10 @@ const ShapeItem = memo(function ShapeItem({
       {glowing && <LightAlong s={look} pointPx={pointPx} to={selected ? CHOSEN : hovered ? LIT : 0} gone={() => setGlowing(false)} />}
       <ShapeLook s={look} pointPx={pointPx} ink={ink} />
       {easing && <RoundEase from={shownRound} to={toRound} onStep={setShownRound} />}
-      <mesh args={[SQUARE, UNSEEN]} position={[0, 0, Z_STEP / 2]} raycast={raycast} onPointerMove={onMove} onPointerOut={out} onPointerDown={onDown} />
+      <mesh args={[SQUARE, UNSEEN]} position={[0, 0, SHAPES_STEP / 2]} raycast={raycast} onPointerMove={onMove} onPointerOut={out} onPointerDown={onDown} />
       {held && (
         <group position={[m.x, m.y, 0]}>
-          <HeldGlow held={held} b={{ x0: b.x0 - m.x, x1: b.x1 - m.x, y0: b.y0 - m.y, y1: b.y1 - m.y }} at={held} z={Z_STEP / 3} gone={() => setHeld(null)} />
+          <HeldGlow held={held} b={{ x0: b.x0 - m.x, x1: b.x1 - m.x, y0: b.y0 - m.y, y1: b.y1 - m.y }} at={held} z={SHAPES_STEP / 3} gone={() => setHeld(null)} />
         </group>
       )}
     </group>
@@ -443,7 +433,7 @@ function LightAlong({ s, pointPx, to, gone }: { s: Shape; pointPx: number; to: n
     material.opacity = follow(material.opacity, to, Math.min(dt, 1 / 20), TAU.quick);
     invalidate();
   });
-  return <mesh geometry={band} material={material} position={[0, 0, -Z_STEP / 4]} frustumCulled={false} raycast={NO_RAYCAST} />;
+  return <mesh geometry={band} material={material} position={[0, 0, -SHAPES_STEP / 4]} frustumCulled={false} raycast={NO_RAYCAST} />;
 }
 
 /** The pointer each handle shows: a corner's, as it points on the screen; a side's - and the one that rounds the corners - across or up and down; an end's, the move. */

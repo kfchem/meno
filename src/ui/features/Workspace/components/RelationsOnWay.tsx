@@ -23,7 +23,7 @@ type P = { x: number; y: number };
 type Side = "a" | "b";
 /** One that stands on one of the two: which, and the structures it stands on, by their keys. */
 type Standing = { r: Relation; side: Side; keys: readonly string[] };
-type Props = { way: Becoming; a: string; b: string; from?: P; to?: P; t: number; u: number; much: number; round: Round };
+type Props = { way: Becoming; a: string; b: string; from?: P; to?: P; t: number; u: number; round: Round };
 
 /**
  * What stands on a structure on its way to being another and is none of its drawing (docs/PRESENTING.md, *One thing becoming another*):
@@ -49,13 +49,17 @@ export default function RelationsOnWay(props: Props) {
 }
 
 /** How strong one is on the way: none, where it is drawn with another on its way, or stands on what the page has not at the same time. */
-function strongAt({ r, side, keys }: Standing, { way, a, b, t, much, round }: Props): number {
-  const pair = (k: string) => round.on.find((x) => x.a === k || x.b === k);
+function strongAt({ r, side, keys }: Standing, { way, a, b, t, round }: Props): number {
+  const key = `relation:${r.id}`;
+  // (on its way itself, it is drawn so)
+  if (round.on.some((x) => x.a === key || x.b === key)) return 0;
+  // (drawn between two: one moved whole is there itself, as much as the page says)
+  const pair = (k: string) => round.on.find((x) => x.way !== "mixed" && (x.a === k || x.b === k));
   const own = side === "a" ? a : b;
   // (between two on their way, drawn once: with the one it stands on first)
   if ((keys.find(pair) ?? own) !== own) return 0;
   if (keys.some((k) => k !== own && pair(k) && (side === "a" ? pair(k)!.a : pair(k)!.b) !== k)) return 0;
-  return much * standsStrong(way, side, t) * round.there([`relation:${r.id}`, ...keys.filter((k) => k !== own && !pair(k))]);
+  return standsStrong(way, side, t) * round.there([key, ...keys.filter((k) => k !== own && !pair(k))]);
 }
 
 function Standing2D({ standing, ...props }: Props & { standing: readonly Standing[] }) {

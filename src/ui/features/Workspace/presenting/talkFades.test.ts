@@ -215,14 +215,14 @@ describe("the page of a talk", () => {
   it("has one structure become another by a click, back by a step back, and across a change of slide, by a fade or as the view goes there", () => {
     const [one, two, three] = [1, 2, 3].map((atom): Thing => ({ structure: atom }));
     const k = (n: number) => `structure:${n}`;
+    const held = { x: 0, y: 0, zoom: 1, black: null };
     const set = (fade?: number) => {
       const e = talkWith({ 2: { ...(fade ? { fade } : {}), pairs: [{ from: two, into: three }] } }, [{ motion: "morph", things: [one], into: two, seconds: 2 }], []);
       const out: unknown[] = [];
-      e.fades.turner = { ready: () => true, setOut: (t) => void out.push(t.map((x) => [x.a, x.b, x.was, x.is])) };
-      const without: unknown[] = [];
-      e.fades.keeper = (_, w) => void without.push(w);
+      e.fades.turner = { ready: () => "drawn", setOut: (t) => void out.push(t.map((x) => [x.a, x.b, x.was, x.is])), view: () => held };
+      e.fades.keeper = () => expect.unreachable();
       const at = (now: number) => (e.fades.seen(now), e.fades.turned(now).map((x) => [x.a, x.b, Math.round(x.at * 1e6) / 1e6]));
-      return { ...e, out, without, at };
+      return { ...e, out, at };
     };
     const e = set(2);
     e.s().present(0);
@@ -239,10 +239,9 @@ describe("the page of a talk", () => {
     expect(e.fades.hurried(5500)).toBe(true);
     expect([e.at(5500), e.at(5550), e.at(5600)]).toEqual([[[k(1), k(2), 0.25]], [[k(1), k(2), 0.625]], []]);
     e.s().presentOn();
-    // (neither in the picture of what was before, nor on the slide that comes)
-    expect(e.without).toEqual([[k(2), k(3)]]);
     expect([e.at(6000), e.at(7000)]).toEqual([[[k(2), k(3), 0]], [[k(2), k(3), 0.5]]]);
-    expect(e.fades.seen(7000).find((x) => !x.kept)?.away).toEqual(expect.arrayContaining([k(2), k(3)]));
+    // (over the page drawn on as it was seen: neither there on the slide left, nor on the one that comes)
+    expect(e.fades.seen(7000).map((x) => [x.held, x.away.filter((y) => y === k(2) || y === k(3))])).toEqual([[held, [k(2), k(3)]], [undefined, [k(2), k(3)]]]);
     e.at(8000);
     e.s().presentBack();
     expect([e.at(9000), e.at(9125), e.at(9250)]).toEqual([[[k(2), k(3), 1]], [[k(2), k(3), 0.5]], []]);
@@ -266,7 +265,7 @@ describe("the page of a talk", () => {
 
     // (one that cannot be drawn so: the one goes as the other comes)
     const f = set();
-    f.fades.turner = { ready: () => false, setOut: () => {} };
+    f.fades.turner = { ready: () => null, setOut: () => {}, view: () => held };
     f.s().present(0);
     f.at(0);
     f.at(300);
@@ -280,7 +279,7 @@ describe("the page of a talk", () => {
     const [two, three] = [2, 3].map((atom): Thing => ({ structure: atom }));
     const set = (change: SlideChange, ...own: Partial<SlideStep>[]) => {
       const e = talkWith({ 2: change }, [], own);
-      e.fades.turner = { ready: () => true, setOut: () => {} };
+      e.fades.turner = { ready: () => "drawn", setOut: () => {}, view: () => ({ x: 0, y: 0, zoom: 1, black: null }) };
       const turned = (now: number) => (e.fades.seen(now), e.fades.turned(now).map((x) => [x.a, x.b, Math.round(x.at * 1e6) / 1e6]));
       e.s().present(0);
       e.fades.seen(0);
@@ -293,7 +292,8 @@ describe("the page of a talk", () => {
     const f = set({ fade: 2, pairs }, itself);
     f.s().presentOn();
     expect([f.turned(1000), f.turned(2000)]).toEqual([[[k(2), k(3), 0]], [[k(2), k(3), 0.5]]]);
-    expect([f.seen(2000, 3), f.seen(2999, 3)]).toEqual([0.5, expect.closeTo(0, 6)]);
+    // (the slide left is drawn on, and what comes by itself is in neither)
+    expect([f.seen(2000, 3), f.seen(2999, 3)]).toEqual([0, 0]);
     expect([f.turned(3000), f.fades.keeps]).toEqual([[], false]);
     f.s().presentCome();
     expect([f.seen(4000, 3), f.seen(4500, 3), f.seen(5000, 3)]).toEqual([0, expect.closeTo(0.5, 6), 1]);

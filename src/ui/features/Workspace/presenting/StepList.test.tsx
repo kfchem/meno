@@ -127,6 +127,8 @@ describe("the list of the slides' steps", () => {
     };
     // (both pictures lie on the first slide: the second of the pair is not on the one the talk comes to)
     expect(words(said(slide(1)))).toEqual(expect.arrayContaining(["1 morph", "Fade", "Not on these two slides now"]));
+    // (what has no small drawing is named)
+    expect(words(said(slide(1)))).toEqual(expect.arrayContaining(["p1.png", "p2.png"]));
     expect(said(slide(1))).toContain('aria-label="Delete morph"');
     expect([said(slide(1)), said(slide(1), ["2-0"])].map((h) => /aria-label="Select the two" aria-pressed="(true|false)"/.exec(h)?.[1])).toEqual(["false", "true"]);
     expect(words(list([slide(1), slide(2)]))).not.toContain("1 morph");
@@ -139,7 +141,7 @@ describe("the list of the slides' steps", () => {
       st.setSel({ atoms: new Set([1]), bonds: new Set() });
       st.morphSelected(null);
     });
-    expect(words(waits).pop()).toBe("Press the structure it becomes");
+    expect(words(waits).pop()).toBe("Press what it becomes");
   });
 
   it("draws, of one of a stack that becomes another, what the stack shows", () => {

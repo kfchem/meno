@@ -1,7 +1,7 @@
 /**
- * The structures of a talk that become others (docs/PRESENTING.md, *One thing becoming another*): the pairs its steps and its changes
- * of slide have, which of them are next from where the talk is, and what each is made from - the two drawings, and what an atom map
- * between them says of their atoms. How one becomes the other is utils/becoming's. Pure: it reads a page, and changes nothing.
+ * The things of a talk that become others (docs/PRESENTING.md, *One thing becoming another*): the pairs its steps and its changes of
+ * slide have, which of them are next from where the talk is, and, of two structures, what the way from the one to the other is made
+ * from - the two drawings, and what an atom map between them says of their atoms. Pure: it reads a page, and changes nothing.
  */
 import { pageMaps } from "../chem/structureMaps";
 import { mapStanding } from "../chem/atomMap";
@@ -13,13 +13,12 @@ import { clicksOf, structureNames, thingKeys } from "./slideSteps";
 import { oneSeenFor, stepsOnStacks } from "./stepsOnStacks";
 import { liesIn, partsOf } from "./stepThings";
 
-/** Two structures, the one becoming the other, by their keys; and, where they do as the talk goes from one slide to the next, those slides. */
-export type Morph = { key: string; a: string; b: string; from: number; into: number; slides?: { from: Slide; to: Slide } };
+/** Two things, the one becoming the other, and their keys; and, where they do as the talk goes from one slide to the next, those slides. */
+export type Morph = { key: string; a: string; b: string; from: Thing; into: Thing; slides?: { from: Slide; to: Slide } };
 
 const morphOf = (keyOf: (t: Thing) => string, from: Thing, into: Thing, slides?: Morph["slides"]): Morph[] => {
-  if (!("structure" in from && "structure" in into)) return [];
   const [a, b] = [keyOf(from), keyOf(into)];
-  return a === b ? [] : [{ key: `${a} ${b}${slides ? ` ${slides.from.id} ${slides.to.id}` : ""}`, a, b, from: from.structure, into: into.structure, ...(slides ? { slides } : {}) }];
+  return a === b ? [] : [{ key: `${a} ${b}${slides ? ` ${slides.from.id} ${slides.to.id}` : ""}`, a, b, from, into, ...(slides ? { slides } : {}) }];
 };
 
 /** Whether the talk sees a pair as it comes to `slide` from `before`: the one on the slide it leaves, the other on the one it comes to, each of a stack as what the stack shows (./stepsOnStacks). Either moved off it since, or another slide put between, the pair waits: the list says so (./StepList), and the talk shows two things. */

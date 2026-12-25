@@ -41,8 +41,9 @@ function withRelations(part: Drawn, relations: NonNullable<Drawn["relations"]>):
  *  atoms are copied with it, a bond being nothing without them, and left where they are - docs/EDITOR-2D.md, *Selecting*; and so an
  *  electron-pushing arrow or an arrow between atoms selected for itself, with the atoms it is drawn on and the bonds among them. A
  *  structure of which that leaves nothing, two carbons and their bond, takes its number and its other words along, as deleted)
+ * (`at`: where in the part a thing of the page is, where the part has a slide)
  */
-export function partTaken(state: EditorState, only?: number): { part: Drawn; ids3d: number[]; cut?: Drawn } | null {
+export function partTaken(state: EditorState, only?: number): { part: Drawn; ids3d: number[]; cut?: Drawn; at?: (t: Thing) => ThingAt | null } | null {
   const { model, hovered, hovered3d, molecules3d, selFlow } = state;
   // (a set selected takes what it holds along, selected or not - as it does when dragged)
   const held = only != null ? [] : state.sets.filter((b) => selFlow.sets.has(b.id)).map((b) => setMembers(state, b));
@@ -124,8 +125,9 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
   const part = withMapsTaken(all, { ...state, model: state.fullModel ?? model }, ids3d);
   // (a slide's steps go with it, on what goes with it; and where they show more, the copy says which taking of them it is, and of which
   //  page: cut by it, and pasted there, it has them all again)
+  let at: ((t: Thing) => ThingAt | null) | undefined;
   if (slides.length) {
-    const on = placesIn(part, copied3d, state);
+    const on = (at = placesIn(part, copied3d, state));
     part.slides = slides.map((s) => slideCarried(s, on));
     const apart = slides.map((s) => ({ slide: s.id, steps: stepsWithout(s, (t) => !!on(t)) })).filter((x) => x.steps);
     if (apart.length) part.apart = { taken: crypto.randomUUID(), page: state.pageKey, slides: apart };
@@ -149,7 +151,7 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
         (part.relations ?? []).filter((r) => state.selPushes?.has(r.id) || (relationAtoms(r, refPageOf(model)) ?? []).every((id) => !ends.has(id))),
       )
     : undefined;
-  return { part, ids3d: molecules3d.filter((m) => ids3d.includes(m.id)).map((m) => m.id), ...(cut ? { cut } : {}) };
+  return { part, ids3d: molecules3d.filter((m) => ids3d.includes(m.id)).map((m) => m.id), ...(cut ? { cut } : {}), ...(at ? { at } : {}) };
 }
 
 /** How a copy `part` of the page - with the molecules in 3D `ids3d` - names a thing of it: by its place among those copied, a structure by an atom of it that is; null, of one it does not take. */
