@@ -18,8 +18,28 @@ export type ChemAtom = {
   pi?: readonly number[];
 };
 
-/** A bond between two atoms, by index, of an order - 4 is an aromatic bond, made only by the aromatic forms - and, a double bond, its configuration. */
-export type ChemBond = { a: number; b: number; order: number; stereo?: CisTrans };
+/**
+ * A bond between two atoms, by index, of an order - 4 is an aromatic bond, made only by the aromatic forms - and, a double bond, its
+ * configuration; a quadruple bond is of order 3, and said so (`isQuadruple`).
+ */
+export type ChemBond = { a: number; b: number; order: number; stereo?: CisTrans; quadruple?: true };
+
+/**
+ * Whether a bond is a quadruple bond: held as a bond of order 3 that is said to be one, never as an order of 4, which is an aromatic
+ * bond's everywhere - so that what knows of no such bond reads a triple one, a linear end and all. On a bond of any other order the word
+ * says nothing.
+ */
+export const isQuadruple = (b: { order?: number; quadruple?: boolean }): boolean => b.order === 3 && !!b.quadruple;
+
+/** The bonding pairs a bond of a whole order is: its order, and a quadruple bond's four. */
+export const bondingPairs = (b: { order: number; quadruple?: boolean }): number => (isQuadruple(b) ? 4 : b.order);
+
+/**
+ * A bond's order as a text tells it from another: its number, and for a quadruple bond, of order 3, "3q". What a structure's symmetry and
+ * identity read it by, and every key that says whether a structure has changed: a triple bond made a quadruple one is another structure,
+ * and a structure without such a bond has the key its bonds' orders alone give it.
+ */
+export const orderSaid = (b: { order: number; quadruple?: boolean }): string => (isQuadruple(b) ? "3q" : `${b.order}`);
 
 /**
  * Whether a drawn bond is a bond of the structure: a covalent bond is, and a coordination bond; a hydrogen bond, drawn between a donor's H

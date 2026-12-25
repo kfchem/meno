@@ -44,6 +44,7 @@
 import { aromaticForm, AROMATIC } from "./perception/aromatic";
 import { metal } from "./perception/elements";
 import { aromaticIn } from "./perception/flatRings";
+import { isQuadruple } from "./perception/graph";
 import { radicalWritten, valenceCounts, type Radical } from "./perception/hydrogens";
 import { electronsBonded, lonePairsAt } from "./perception/lonePairs";
 import { smallestRings } from "./perception/rings";
@@ -65,7 +66,7 @@ export type OrdersBond = { a1: number; a2: number; order?: number };
 
 /**
  * What a SMILES gives a molecule: each of its bonds, in their order, with the order it is given - a coordination bond's
- * (`COORDINATION_BOND`) `a1` the atom that lends its pair, as everywhere; `NO_BOND`, where the two are not bonded - and each of its atoms'
+ * (`COORDINATION_BOND`) `a1` the atom that lends its pair, as everywhere; a quadruple bond of order 3, and said so (./perception/graph `isQuadruple`); `NO_BOND`, where the two are not bonded - and each of its atoms'
  * formal charge and unpaired electrons. Beside them what is to be known of them, by the molecule's atoms:
  *
  * - `unclear`: the configurations the SMILES writes that the molecule's places do not show clearly, in the order it writes them;
@@ -80,7 +81,7 @@ export type OrdersBond = { a1: number; a2: number; order?: number };
  * - `arranged`: the metals whose ligands' arrangement the SMILES writes, which is not compared; `isotopes`, whether it writes any.
  */
 export type SmilesOrders = {
-  bonds: { a1: number; a2: number; order: number }[];
+  bonds: { a1: number; a2: number; order: number; quadruple?: true }[];
   charges: number[];
   radicals: (Radical | undefined)[];
   valences: (number | undefined)[];
@@ -363,11 +364,11 @@ export function ordersFromSmiles(atoms: readonly OrdersAtom[], bonds: readonly O
   const { on: laidOn, states } = statesLaid(read, s, m, match.atoms, apartIn);
   const charges = atoms.map(() => 0);
   laidOn.forEach((k, i) => (charges[m.of[k]] = read.atoms[s.of[i]].charge ?? 0));
-  const given = bonds.map((b) => ({ a1: b.a1, a2: b.a2, order: b.order === HYDROGEN_BOND ? HYDROGEN_BOND : 1 }));
+  const given: SmilesOrders["bonds"] = bonds.map((b) => ({ a1: b.a1, a2: b.a2, order: b.order === HYDROGEN_BOND ? HYDROGEN_BOND : 1 }));
   match.bonds.forEach((k, j) => {
     const [mine, its] = [real[m.bonds[mBonds[k]]], s.bonds[j]];
     const from = read.bonds[its];
-    given[mine] = from.coordination ? lentFrom(given[mine], m.of[laidOn[s.of.indexOf(from.a1)]]) : { ...given[mine], order: read.orders[its] };
+    given[mine] = from.coordination ? lentFrom(given[mine], m.of[laidOn[s.of.indexOf(from.a1)]]) : { ...given[mine], order: read.orders[its], ...(isQuadruple(from) ? { quadruple: true as const } : {}) };
   });
   // (an ion's bonds in the molecule: its ligand's atom lends each its pair, where it has one)
   const radicals: (Radical | undefined)[] = atoms.map(() => undefined);

@@ -42,6 +42,7 @@ import { besideOn, renumbered, type NamedBeside } from "./utils/renumbered";
 import type { Numbers } from "../../../utils/renumbered";
 import { etaHeld } from "./chem/eta";
 import { wedgesHeld } from "./chem/drawing";
+import { bondWordsHeld } from "./chem/bondWord";
 import { heldBesideKept, heldMoved, heldSaying, heldWaysKept, inLineSettled, openWhereInLine, saySame } from "./chem/heldGroup";
 import { labelsOutward } from "./chem/labelOutward";
 import { pickedSidesTurned } from "./chem/pickedSides";
@@ -372,8 +373,9 @@ export function withRecordsSettled(doc: WorkspaceDocument, before?: WorkspaceDoc
   if (before && doc.model === before.model) return doc;
   // (a haptic bond held to its ring, its star at the ring's centre: chem/eta;
   // and each wedge held narrow at the atom it was: chem/drawing)
-  // (and which bond is in front where two cross kept whole: chem/crossings)
-  const model = crossingsHeld(wedgesHeld(etaHeld(settledRecords(doc.model, before?.model), before?.model), before?.model), before?.model);
+  // (and which bond is in front where two cross kept whole: chem/crossings;
+  // and what a file said of a bond let go with the bond it was: chem/bondWord)
+  const model = bondWordsHeld(crossingsHeld(wedgesHeld(etaHeld(settledRecords(doc.model, before?.model), before?.model), before?.model), before?.model), before?.model);
   return model === doc.model ? doc : { ...doc, model };
 }
 
@@ -1422,6 +1424,8 @@ export function updateBond(
     for (const key of ["query", "hydrogen", "coordination"] as const) {
       if (!(key in patch)) delete merged[key];
     }
+    // (and that it was a quadruple bond, with its order: made a triple again, it is one)
+    if ("order" in patch && !patch.quadruple) delete merged.quadruple;
     if (merged.order !== 2 && merged.stereo === "either") merged.stereo = "none";
     // (a wedge, hashes or a wavy line say something of a single bond's end
     // alone: a double or triple bond made one, or given one, carries none -

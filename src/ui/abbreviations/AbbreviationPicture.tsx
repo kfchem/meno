@@ -24,6 +24,7 @@ function modelOf(s: GroupStructure): Model {
       ...(b.narrow != null ? { narrow: b.narrow + 1 } : {}),
       ...(b.display ? { display: b.display } : {}),
       ...(b.coordination ? { coordination: true } : {}),
+      ...(b.quadruple ? { quadruple: true as const } : {}),
       ...(b.endpoints ? { endpoints: b.endpoints.map((e) => e + 1), attach: "all" as const } : {}),
     })),
   };

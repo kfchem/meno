@@ -67,6 +67,7 @@ export const EDITOR_BOND: Carried<EditorBond> = {
   narrow: (id, to) => to.atoms.get(id) ?? id,
   endpoints: (ids, to) => among(ids, to.atoms),
   order: SAME,
+  quadruple: SAME,
   stereo: SAME,
   dative: SAME,
   query: SAME,

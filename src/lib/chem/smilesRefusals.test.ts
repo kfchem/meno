@@ -70,7 +70,6 @@ const REFUSALS: Refusal[] = [
   ["ring-percent", "C%1C", 1, 2, "% is followed by two digits: %12"],
   ["directions-conflict", "F/C(\\Cl)=C/F", 4, 1, "the / and \\ at its 2nd atom put two groups on the same side of the double bond"],
   ["directions-conflict", "C/1CCCC/1", 7, 2, "ring 1 has a / at both ends, which point it opposite ways: write it at one end only, or \\ at the other"],
-  ["quadruple", "C$C", 1, 1, "the $ at character 2 is a quadruple bond, which Meno does not draw"],
   ["mark-unknown", "[C@@@H]", 2, 3, "[C@@@H] has a mark SMILES does not have"],
   ["mark-unknown", "[C@TH3]", 2, 4, "[C@TH3] has a mark SMILES does not have"],
   ["mark-unknown", "[Pt@SP4]", 3, 4, "[Pt@SP4] has a mark SMILES does not have"],
@@ -123,7 +122,7 @@ describe("a SMILES refused: its code, its place and its words", () => {
 
   it("has an example for every code, and no code without one", () => {
     expect([...new Set(REFUSALS.map(([code]) => code))].sort()).toEqual([...SMILES_ERROR_CODES].sort());
-    expect(SMILES_ERROR_CODES).toHaveLength(36);
+    expect(SMILES_ERROR_CODES).toHaveLength(35);
   });
 
   it("gives the first fault in the text, where there are two", () => {

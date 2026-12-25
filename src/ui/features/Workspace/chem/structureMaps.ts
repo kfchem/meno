@@ -312,7 +312,7 @@ export function pairedSdf(map: ArrowAtomMap, molecules3d: readonly Molecule3D[],
     if (!xyz) return null;
     const atoms = new Array<{ el: string; x: number; y: number; z: number; charge?: number }>(m.atoms.length);
     m.atoms.forEach((a, i) => (atoms[f.numbers[i] - 1] = { el: a.el, x: xyz[3 * i], y: xyz[3 * i + 1], z: xyz[3 * i + 2], ...(a.charge ? { charge: a.charge } : {}) }));
-    const bonds = m.bonds.map((b) => ({ a1: f.numbers[b.a1] - 1, a2: f.numbers[b.a2] - 1, order: b.order }));
+    const bonds = m.bonds.map((b) => ({ a1: f.numbers[b.a1] - 1, a2: f.numbers[b.a2] - 1, order: b.order, ...(b.quadruple ? { quadruple: true as const } : {}) }));
     return writeMolfile3d(atoms, bonds, { title: `${title} ${name}` }) + "$$$$\n";
   };
   let out = "";
@@ -340,9 +340,9 @@ function sideRead(v: unknown): ArrowAtomMap["reactant"] | null {
     atoms.push({ el: a.el, x: a.x, y: a.y, z: a.z, ...(a.charge ? { charge: a.charge as number } : {}), ...(a.isotope ? { isotope: a.isotope as number } : {}) });
   }
   const bonds: ArrowAtomMap["reactant"]["bonds"] = [];
-  for (const b of s.bonds as { a1?: unknown; a2?: unknown; order?: unknown }[]) {
+  for (const b of s.bonds as { a1?: unknown; a2?: unknown; order?: unknown; quadruple?: unknown }[]) {
     if (!isIndex(b?.a1, n) || !isIndex(b.a2, n) || !isNum(b.order)) return null;
-    bonds.push({ a1: b.a1, a2: b.a2, order: b.order });
+    bonds.push({ a1: b.a1, a2: b.a2, order: b.order, ...(b.quadruple === true ? { quadruple: true } : {}) });
   }
   const drawnFrom = (s.drawnFrom as unknown[]).map((id) => (Number.isInteger(id) ? (id as number) : null));
   return { atoms, bonds, drawnFrom };

@@ -122,6 +122,22 @@ describe("a workspace the release saved with a mapped reaction pasted", () => {
     expect(numbersOn(copyWith((a) => a.forEach((x) => (x.map = x.map! + 10))).d, [1000, 1001, 1002, 1003])).toEqual([11, 12, 13, 14]);
   });
 
+  it("a quadruple bond in the structures: the copy has its own map, and none where one of the two has a triple bond there", () => {
+    type Bond = { a: number; b: number; order: number; quadruple?: true };
+    // (the first reaction's bond from atom 2 to atom 3, in its map as well, and the copy's)
+    const page = (first: boolean, copy: boolean) =>
+      copyWith((_, file) => {
+        const bonds = file.bonds as Bond[];
+        for (const [a, b, quadruple] of [[2, 3, first], [1001, 1002, copy]] as const) {
+          const bond = bonds.find((x) => Math.min(x.a, x.b) === a && Math.max(x.a, x.b) === b)!;
+          Object.assign(bond, { order: 3 }, quadruple ? { quadruple } : {});
+        }
+        for (const { atomMap } of file.arrows) atomMap!.drawnAs = atomMap!.drawnAs!.replace(/((?:2-3|3-2):)2:/, `$1${first ? "3q" : "3"}:`);
+      });
+    expect([page(true, true).maps, page(false, false).maps]).toEqual([["ready", "ready"], ["ready", "ready"]]);
+    expect([page(true, false).maps, page(false, true).maps]).toEqual([["ready", "none"], ["ready", "none"]]);
+  });
+
   it("acetone's two methyls, alike in the drawing: each under the number the copy shows it by, moved or turned about as the copy may be", () => {
     for (const [name, change] of [
       ["as pasted", () => {}],

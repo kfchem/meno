@@ -4,6 +4,7 @@
  * only that part. Pure, of the drawing alone, so that the workflow's flow
  * can ask it as the canvas does (utils/figures re-exports both).
  */
+import { orderSaid } from "../../../../lib/chem/perception/graph";
 import type { Bond, Model } from "../store/types";
 import { atomAs } from "./atomAs";
 import { ARRANGED, arrangementAs } from "./arrangement";
@@ -11,10 +12,10 @@ import { besideInLine, ON_ANOTHER, UNWEDGED } from "./layoutMarks";
 import { lyingOnAnother } from "./onEachOther";
 
 /** A bond's order, wedge, narrow end and look: what its mark stays while. */
-export function bondAs(b: Pick<Bond, "a" | "b" | "order" | "stereo" | "narrow" | "display">): string {
+export function bondAs(b: Pick<Bond, "a" | "b" | "order" | "quadruple" | "stereo" | "narrow" | "display">): string {
   // (its narrow end by which end it is, not by id: a bond pasted is still as it was read)
   const narrow = b.narrow === b.a ? "a" : b.narrow === b.b ? "b" : "";
-  return `${b.order}|${b.stereo ?? "none"}|${narrow}|${b.display ?? ""}`;
+  return `${orderSaid(b)}|${b.stereo ?? "none"}|${narrow}|${b.display ?? ""}`;
 }
 
 /** The mark of a bond, where it still stands: read from a figure, and still as it was read. That of a line a move left it in is none of these (./layoutMarks `inLineMark`). */

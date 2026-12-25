@@ -46,6 +46,7 @@ import { carriedOf, isWorkspaceFile, notKeptSaid, nowhereSaid, workspaceFile, ty
 import { leftOutSavedSaid } from "./utils/readNotes";
 import { bondsAt, notePictureMarks, pictureMarks, stereoPictureSpots3d } from "./utils/molecule3d";
 import { isSkeleton } from "./utils/completeness";
+import { quadrupleSaid } from "./chem/quadrupleWritten";
 import { FAILURE_WORDS, UNREAD_SAID } from "./workflow/failures";
 import { skeletonWhy } from "../../../lib/chem/skeleton";
 import { picturedValues } from "./utils/measure3d";
@@ -436,6 +437,11 @@ export function heldNotWritten(drawn: Drawn): string | null {
   return held.length === 1
     ? `${structures} this set holds off the page ${n === 1 ? "was" : "were"} not written; export the set as SD to write them all.`
     : `${structures} the sets hold off the page ${n === 1 ? "was" : "were"} not written; export the sets as SD to write them all.`;
+}
+
+/** What the file at `path` says of its quadruple bonds (chem/quadrupleWritten), shown; nothing where it says none. */
+function quadrupleNoticed(path: string, text: string | null): void {
+  if (text) useNotices.getState().show({ id: `quadruple-said ${path}`, title: "Quadruple bond in the file", text });
 }
 
 /** A data item's name as an SD file can hold it: on one line, no angle brackets (CTfile Formats, the SDfile's data header). */
@@ -1283,6 +1289,8 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         // (a MOL or RXN file - one molfile - cannot hold a set's records: what it holds off the page, said not written)
         const notWritten = kind === "mol" || kind === "rxn" ? heldNotWritten(drawn) : null;
         if (notWritten) useNotices.getState().show({ id: `held-not-written ${path}`, title: "Part of the set not written", text: notWritten });
+        // (a quadruple bond, which none of these kinds of file has: how it is written, said)
+        if (kind === "mol" || kind === "rxn" || kind === "sdf") quadrupleNoticed(path, quadrupleSaid(drawn, kind === "sdf"));
         // (an SD file: the properties it could not write, or wrote under another name, said)
         const properties = kind === "sdf" ? propertiesSaid(drawn) : [];
         if (properties.length) useNotices.getState().show({ id: `properties-said ${path}`, title: "Properties in the SD file", text: properties.join(" ") });
@@ -1320,6 +1328,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         if (!picked) return;
         const path = picked.toLowerCase().endsWith(".sdf") ? picked : `${picked}.sdf`;
         await writeDocument(path, paired ?? mappedPairSdf(map, name, numbers));
+        quadrupleNoticed(path, quadrupleSaid({ atoms: [], bonds: [], molecules3d: [map.reactant, map.product] }, true));
       }),
     [attempt, store],
   );

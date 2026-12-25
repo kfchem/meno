@@ -30,7 +30,7 @@
  * - no map with a reflection is held: a reader that needs those (mirror images laid over each other) cannot take them from
  *   orbits.
  */
-import type { ChemGraph } from "./graph";
+import { orderSaid, type ChemGraph } from "./graph";
 import { partsOf } from "./parts";
 import type { Cumulated } from "./stereo/types";
 import { parity } from "./stereo/geometry";
@@ -53,10 +53,11 @@ export type SymmetryInput = ChemGraph & {
 };
 
 const adjacency = (input: SymmetryInput) => {
-  const adj: { to: number; order: number }[][] = input.atoms.map(() => []);
+  const adj: { to: number; order: number; said: string }[][] = input.atoms.map(() => []);
   for (const b of input.bonds) {
-    adj[b.a].push({ to: b.b, order: b.order });
-    adj[b.b].push({ to: b.a, order: b.order });
+    const said = orderSaid(b);
+    adj[b.a].push({ to: b.b, order: b.order, said });
+    adj[b.b].push({ to: b.a, order: b.order, said });
   }
   return adj;
 };
@@ -158,14 +159,14 @@ function classedNow(input: SymmetryInput): Classed {
   // the label it stands for), charge, H count, bonds and their orders, a
   // star's pi system, a part in an axis of chirality - and nothing else
   const first = input.atoms.map((a, i) =>
-    [a.el, a.charge ?? 0, a.hs ?? -1, adj[i].length, adj[i].map((e) => e.order).sort((p, q) => p - q).join("."), a.pi?.length ?? 0, pis[i].length, onAxis[i]].join("|"),
+    [a.el, a.charge ?? 0, a.hs ?? -1, adj[i].length, [...adj[i]].sort((p, q) => p.order - q.order || p.said.length - q.said.length).map((e) => e.said).join("."), a.pi?.length ?? 0, pis[i].length, onAxis[i]].join("|"),
   );
   const rank = ranksOf(first);
   const refine = (r: number[]): number[] => {
     for (;;) {
       const now = r;
       const { next, after, before } = parted(now, (i) =>
-        [now[i], ...adj[i].map((e) => `${now[e.to]}:${e.order}`).sort(), ...pis[i].map((m) => `${now[m]}:pi`).sort()].join(","),
+        [now[i], ...adj[i].map((e) => `${now[e.to]}:${e.said}`).sort(), ...pis[i].map((m) => `${now[m]}:pi`).sort()].join(","),
       );
       if (after === before) return next;
       r = next;
@@ -399,7 +400,7 @@ export function settingCisTrans<T extends SymmetryInput>(input: T): T {
   const endAtom = (x: number, end: number): string | null => {
     const a = input.atoms[x];
     if (a.pi?.length || a.tetra || placed.has(x)) return null;
-    return [a.el, a.charge ?? 0, a.hs ?? -1, adj[end].find((t) => t.to === x)!.order].join("|");
+    return [a.el, a.charge ?? 0, a.hs ?? -1, adj[end].find((t) => t.to === x)!.said].join("|");
   };
   let constitution: number[] | null = null;
   const setsNothing = (u: (typeof units)[number]): boolean => {
@@ -614,7 +615,7 @@ function written(input: SymmetryInput, what: readonly string[], r: readonly numb
       // (cis or trans as its ends' lower-ranked neighbours have it, whichever neighbours it was given against: endSet)
       const refs = b.stereo ? refsByEnd(adj, b) : null;
       const st = b.stereo && refs ? `:${(b.stereo.cis ? 1 : -1) * endSet(adj, r, b.a, b.b, refs[0]) * endSet(adj, r, b.b, b.a, refs[1]) > 0 ? "c" : "t"}` : "";
-      return `${pad(r[p])}${pad(r[q])}:${b.order}${st}`;
+      return `${pad(r[p])}${pad(r[q])}:${orderSaid(b)}${st}`;
     })
     .sort();
   const pis = at.map((a) => (input.atoms[a].pi ?? []).map((m) => pad(r[m])).sort().join(".")).join(";");

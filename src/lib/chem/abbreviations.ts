@@ -1056,7 +1056,7 @@ export function smilesGroup(smiles: string): GroupStructure {
       cisTrans = { refs: [refs[0], refs[1]], cis };
     }
     // (a lent bond kept: a coordination bond, lent by its a1)
-    bonds.push({ a1: index.get(b.a1)!, a2: index.get(b.a2)!, order: orders[i], ...(b.coordination ? { coordination: true as const } : {}), ...(cisTrans ? { cisTrans } : {}) });
+    bonds.push({ a1: index.get(b.a1)!, a2: index.get(b.a2)!, order: orders[i], ...(b.coordination ? { coordination: true as const } : {}), ...(b.quadruple ? { quadruple: true as const } : {}), ...(cisTrans ? { cisTrans } : {}) });
   });
   return {
     atoms: keep.map((i) => {

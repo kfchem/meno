@@ -17,6 +17,7 @@ import { seenAt, type Eye } from "./page";
 import { MARK_SCALE, stereoTextEms } from "../chem/marks";
 import type { Carried3D, Growing3D, Molecule3D, Turn3D } from "../store/types";
 import type { ParsedBond } from "../../../../lib/chem/molecule";
+import { isQuadruple } from "../../../../lib/chem/perception/graph";
 import { bondedPairs, bondRadii } from "../../../../utils/structureParsers";
 import { least } from "../../../../lib/chem/lists";
 import { shapedBy } from "./memberLook";
@@ -537,7 +538,7 @@ export function frameBondsOf(m: Pick<Molecule3D, "atoms" | "bonds" | "frames" | 
   const index = new Map<number, number>();
   const bonds: ParsedBond[] = [];
   // (a bond its first frame has keeps the order found for it: utils/completeness)
-  const ordered = new Map(m.bonds.map((b) => [keyOf(b.a1, b.a2), b.order]));
+  const ordered = new Map(m.bonds.map((b) => [keyOf(b.a1, b.a2), b]));
   const els = m.atoms.map((a) => a.el);
   const radii = bondRadii(els);
   const each = xyzs.map((xyz) => {
@@ -549,7 +550,8 @@ export function frameBondsOf(m: Pick<Molecule3D, "atoms" | "bonds" | "frames" | 
       if (k === undefined) {
         k = bonds.length;
         index.set(key, k);
-        bonds.push({ a1: pairs[j], a2: pairs[j + 1], order: ordered.get(key) || 1 });
+        const found = ordered.get(key);
+        bonds.push({ a1: pairs[j], a2: pairs[j + 1], order: found?.order || 1, ...(found && isQuadruple(found) ? { quadruple: true as const } : {}) });
       }
       ks.push(k);
     }

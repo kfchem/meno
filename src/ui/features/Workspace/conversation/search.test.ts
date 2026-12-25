@@ -123,3 +123,14 @@ describe("a conversation's search asks a SMILES's mass numbers of what it search
     expect(search(tritiated.d, tritiated.s, "[3H]C", "holds")).toEqual({ found: [seenId("structure", 1)] });
   });
 });
+
+describe("a conversation's search tells a quadruple bond from a triple one", () => {
+  it("a structure of either holds the other's bond no more than it is the other compound", () => {
+    const [four, three] = ["Cl[Mo]$[Mo]Cl", "Cl[Mo]#[Mo]Cl"].map((smiles) => pageOf(drawnFromSmiles(smiles)));
+    const [there, not] = [{ found: [seenId("structure", 1)] }, { found: [] }];
+    for (const [how, a, b] of [["holds", "[Mo]$[Mo]", "[Mo]#[Mo]"], ["same", "Cl[Mo]$[Mo]Cl", "Cl[Mo]#[Mo]Cl"]] as const) {
+      expect([search(four.d, four.s, a, how), search(four.d, four.s, b, how)]).toEqual([there, not]);
+      expect([search(three.d, three.s, a, how), search(three.d, three.s, b, how)]).toEqual([not, there]);
+    }
+  });
+});

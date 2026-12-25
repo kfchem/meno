@@ -1391,7 +1391,7 @@ export function keptMap(model: Model, result: ReactionMap, reactants: readonly S
     .slice(0, MAPS_KEPT);
   const plain = (m: Molecule): Omit<ArrowAtomMap["reactant"], "drawnFrom"> => ({
     atoms: m.atoms.map((a) => ({ el: a.el, x: a.x, y: a.y, z: a.z, ...(a.charge ? { charge: a.charge } : {}), ...(a.isotope ? { isotope: a.isotope } : {}) })),
-    bonds: m.bonds.map((b) => ({ a1: b.a1, a2: b.a2, order: b.order })),
+    bonds: m.bonds.map((b) => ({ a1: b.a1, a2: b.a2, order: b.order, ...(b.quadruple ? { quadruple: true as const } : {}) })),
   });
   return {
     drawnAs: signatureOf(model, ids),
@@ -1780,15 +1780,15 @@ export function mappedPairSdf(map: ArrowAtomMap, title: string, numbers: readonl
       map.reactant.atoms.forEach((a, i) => (out[at(i)] = { ...a }));
       return out;
     })(),
-    bonds: map.reactant.bonds.map((b) => ({ a1: at(b.a1), a2: at(b.a2), order: b.order })),
+    bonds: map.reactant.bonds.map((b) => ({ ...b, a1: at(b.a1), a2: at(b.a2) })),
   };
   const atoms: ParsedAtom[] = new Array(map.reactant.atoms.length);
   mapping.forEach((r, j) => (atoms[at(r)] = { ...map.product.atoms[j] }));
-  const bonds: ParsedBond[] = map.product.bonds.map((b) => ({ a1: at(mapping[b.a1]), a2: at(mapping[b.a2]), order: b.order }));
+  const bonds: ParsedBond[] = map.product.bonds.map((b) => ({ ...b, a1: at(mapping[b.a1]), a2: at(mapping[b.a2]) }));
   const record = (name: string, as: readonly ParsedAtom[], bs: readonly ParsedBond[]) =>
     writeMolfile3d(
       as.map((a) => ({ el: a.el, x: a.x, y: a.y, z: a.z, ...(a.charge ? { charge: a.charge } : {}) })),
-      bs.map((b) => ({ a1: b.a1, a2: b.a2, order: b.order })),
+      bs.map((b) => ({ a1: b.a1, a2: b.a2, order: b.order, ...(b.quadruple ? { quadruple: true as const } : {}) })),
       { title: `${title} ${name}` },
     ) + "$$$$\n";
   return record("reactant", reactant.atoms, reactant.bonds) + record("product", atoms, bonds);

@@ -366,12 +366,11 @@ describe("where the reading goes beyond the specification (docs/FILE-IO.md), eac
   it("6: a trigonal bipyramid read, and said not to be shown", () => {
     expect(readSmiles("S[As@TB1](F)(Cl)(Br)N").notShown).toHaveLength(1);
   });
-  it("7-9: lent bonds read; $ refused; [te] aromatic", () => {
+  it("7-8: lent bonds read; [te] aromatic", () => {
     expect(lent("[Ni]<-N", "N", "Ni")).toBe(true);
-    expect(code("C$C")).toBe("quadruple");
     expect(code("c1cc[te]c1")).toBe("read");
   });
-  it("10-12: a / at both ends of a ring bond read where the two agree, refused where they do not; one at one end of a double bond states nothing; @SP only at a metal, @OH there and at a main-group atom that takes six bonds", () => {
+  it("9-11: a / at both ends of a ring bond read where the two agree, refused where they do not; one at one end of a double bond states nothing; @SP only at a metal, @OH there and at a main-group atom that takes six bonds", () => {
     expect(code("C/1CCCC/1")).toBe("directions-conflict");
     expect(code("C/1CCCC\\1")).toBe("read");
     expect(readSmiles("F/C=CF").bonds.find((b) => b.order === 2)!.cisTrans).toBeUndefined();
@@ -381,14 +380,14 @@ describe("where the reading goes beyond the specification (docs/FILE-IO.md), eac
     expect(code("C[S@OH1](F)(Cl)(Br)(I)N")).toBe("read");
     expect(code("F[Pt@SP1](Cl)(Br)I")).toBe("read");
   });
-  it("13-14: a lone pair in an H's place where the atom keeps a configuration; a mark that states none refused", () => {
+  it("12-13: a lone pair in an H's place where the atom keeps a configuration; a mark that states none refused", () => {
     expect(readSmiles("C[S@](=O)CC").marks).toHaveLength(1);
     expect(code("C[N@](CC)Cl")).toBe("centre-count");
     expect(code("[C@H2](F)Cl")).toBe("centre-count");
     expect(code("C=[C@]=CC")).toBe("mark-count");
     expect(code("[C@H](C)C")).toBe("centre-count");
   });
-  it("15-18: an own H at @SP, @TB or @OH refused; @TH on an allene's middle and @AL off one refused; nothing refused; every element read", () => {
+  it("14-17: an own H at @SP, @TB or @OH refused; @TH on an allene's middle and @AL off one refused; nothing refused; every element read", () => {
     expect(code("[Pt@SP1H](F)(Cl)Br")).toBe("mark-count");
     expect(code("S[As@TB1H](F)(Cl)Br")).toBe("mark-count");
     expect(code("OC(Cl)=[C@TH1]=C(C)F")).toBe("centre-count");

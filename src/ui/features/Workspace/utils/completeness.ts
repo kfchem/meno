@@ -16,6 +16,8 @@ import { chainRuns, isWater, type Biopolymer } from "../../../../lib/chem/biopol
 import { bareOf, chainResidues, chainsHaveHydrogens, isCap, type Bare } from "../../../../lib/chem/chainHydrogens";
 import { metal } from "../../../../lib/chem/perception/elements";
 import type { Component } from "../../../../lib/chem/ccd";
+import type { ParsedBond } from "../../../../lib/chem/molecule";
+import { isQuadruple } from "../../../../lib/chem/perception/graph";
 import { NO_BOND } from "../../../../lib/chem/ordersFromSmiles";
 import type { Radical } from "../../../../lib/chem/perception/hydrogens";
 import type { Molecule3D } from "../store/types";
@@ -262,6 +264,9 @@ export function blockOf(m: Pick<Molecule3D, "atoms" | "bonds">, atoms?: readonly
   return { molblock: block, atoms: which };
 }
 
+/** A bond given another order: what was said of the one it was, that it is a quadruple bond, goes with it. */
+const ofOrder = ({ quadruple: _was, ...b }: ParsedBond, order: number): ParsedBond => ({ ...b, order });
+
 /**
  * A molecule given the bond orders, and the charges, the worker found or
  * was given for some of its atoms (`atoms`, the block's in their order;
@@ -284,7 +289,7 @@ export function withOrders(m: Molecule3D, atoms: readonly number[], molblock: st
   }
   const bonds = m.bonds.map((b) => {
     const o = order.get(b.a1 < b.a2 ? `${b.a1} ${b.a2}` : `${b.a2} ${b.a1}`);
-    return o != null && o !== b.order ? { ...b, order: o } : b;
+    return o != null && o !== b.order ? ofOrder(b, o) : b;
   });
   const charged = new Map(which.map((i, k) => [i, ct.atoms[k].charge ?? 0]));
   const atomsNow = m.atoms.map((a, i) => {
@@ -306,19 +311,22 @@ export function withOrders(m: Molecule3D, atoms: readonly number[], molblock: st
  * `atoms`, bond by bond. A bond given the order `NO_BOND` is taken away.
  * `radicals`, each atom's unpaired electrons in turn, and `valences`, how
  * many bonds and hydrogens it has in all where its element and charge do not
- * say so, where they are given. Its other bonds and atoms as they were.
+ * say so, where they are given; `quadruple`, whether each bond, of order 3,
+ * is a quadruple one - not given, one that was and keeps its order still is.
+ * Its other bonds and atoms as they were.
  */
-export function withPartOrders(m: Molecule3D, atoms: readonly number[], orders: readonly number[], charges: readonly number[], first?: readonly number[], radicals?: readonly (Radical | undefined)[], valences?: readonly (number | undefined)[]): Molecule3D {
+export function withPartOrders(m: Molecule3D, atoms: readonly number[], orders: readonly number[], charges: readonly number[], first?: readonly number[], radicals?: readonly (Radical | undefined)[], valences?: readonly (number | undefined)[], quadruple?: readonly boolean[]): Molecule3D {
   const at = new Map(atoms.map((a, k) => [a, k]));
   let k = 0;
   const bonds = m.bonds.flatMap((b) => {
     if (!at.has(b.a1) || !at.has(b.a2)) return [b];
     const order = orders[k];
     const lent = first && atoms[first[k]] === b.a2;
+    const same = order === b.order && (!quadruple || quadruple[k] === isQuadruple(b));
+    const now = same ? b : { ...ofOrder(b, order), ...(quadruple?.[k] ? { quadruple: true as const } : {}) };
     k++;
     if (order === NO_BOND) return [];
-    if (lent) return [{ ...b, a1: b.a2, a2: b.a1, order }];
-    return [order === b.order ? b : { ...b, order }];
+    return [lent ? { ...now, a1: b.a2, a2: b.a1 } : now];
   });
   const atomsNow = m.atoms.map((a, i) => {
     const k = at.get(i);
@@ -429,7 +437,7 @@ export function withComponents(m: Molecule3D, components: ReadonlyMap<string, Co
   });
   const bonds = m.bonds.map((b, k) => {
     const order = orders.get(k);
-    return order != null && order !== b.order ? { ...b, order } : b;
+    return order != null && order !== b.order ? ofOrder(b, order) : b;
   });
   const atoms = m.atoms.map((a, i) => {
     const c = charges.get(i);

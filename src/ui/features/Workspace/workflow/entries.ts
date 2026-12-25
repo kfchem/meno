@@ -14,6 +14,7 @@ import { leftOut, readEach } from "../utils/readNotes";
 import { pageIndex, signatureOf } from "../utils/drawnLink";
 import { identityInputOf, labelsDrawnOut, withGroups } from "../chem/identityOf";
 import { identitiesAsked, identityKnown } from "../chem/identityOff";
+import { orderSaid } from "../../../../lib/chem/perception/graph";
 import { partOf } from "../chem/cleanUp";
 import { stereoKnown } from "./configurations";
 import { NUMBERING, OWN_NUMBERING } from "../../../../lib/steps/restraints";
@@ -437,7 +438,7 @@ export function recordWhy(r: DrawnRecord | undefined): string | undefined {
  * never do.
  */
 export function numberingKey(references: readonly Pick<SetEntry, "atoms" | "bonds">[]): string {
-  const graph = references.map((r) => `${r.atoms.map((a) => a.el).join(",")}|${r.bonds.map((b) => `${b.a1}-${b.a2}:${b.order}`).join(",")}`).join(" + ");
+  const graph = references.map((r) => `${r.atoms.map((a) => a.el).join(",")}|${r.bonds.map((b) => `${b.a1}-${b.a2}:${orderSaid(b)}`).join(",")}`).join(" + ");
   return hash(graph).toString(36);
 }
 
@@ -1525,7 +1526,7 @@ export function recordOfSet(e: SetEntry): Pick<Entry, "structure" | "species"> {
   const written = { atoms: atoms.map((a, i) => ({ ...a, x: e.xyz[3 * i], y: e.xyz[3 * i + 1], z: e.xyz[3 * i + 2] })), bonds: [], ...(e.skeleton ? { skeleton: true } : {}) };
   return {
     // (a coordination bond - the CTfile's type, as a molecule in 3D holds it - as the record marks one: single, so marked)
-    structure: { atoms, bonds: e.bonds.map((b) => (b.order === COORDINATION_BOND ? { a1: b.a1, a2: b.a2, order: 1 as const, coordination: true as const } : { a1: b.a1, a2: b.a2, order: b.order as 1 | 2 | 3 })) },
+    structure: { atoms, bonds: e.bonds.map((b) => (b.order === COORDINATION_BOND ? { a1: b.a1, a2: b.a2, order: 1 as const, coordination: true as const } : { a1: b.a1, a2: b.a2, order: b.order as 1 | 2 | 3, ...(b.quadruple ? { quadruple: true as const } : {}) })) },
     species: speciesOf(written, e),
   };
 }
@@ -1586,7 +1587,7 @@ export function setEntryOfEntry(e: Entry, place: { compound: number; number: num
     y: xyz[3 * i + 1],
     z: xyz[3 * i + 2],
   }));
-  const bonds: ParsedBond[] = e.structure.bonds.map((b) => ({ a1: b.a1, a2: b.a2, order: b.coordination ? COORDINATION_BOND : b.order }));
+  const bonds: ParsedBond[] = e.structure.bonds.map((b) => ({ a1: b.a1, a2: b.a2, order: b.coordination ? COORDINATION_BOND : b.order, ...(b.quadruple ? { quadruple: true as const } : {}) }));
   const own = Object.fromEntries(Object.entries(e.properties).filter(([k]) => !MENO_OWN.has(k)));
   // (its name where it stands - not one a step marked as of another structure)
   const name = e.properties.name?.status === "computed" ? e.properties.name.value : undefined;
@@ -1633,7 +1634,7 @@ function speciesNow(e: SetEntry): string {
 /** Whether two step's entries are one: the same atoms, in order, the same bonds, places, and charge and spin in use - one given that its atoms say already is the same. */
 function sameAs(a: SetEntry, b: SetEntry): boolean {
   const atom = (x: ParsedAtom) => `${x.el}|${x.isotope ?? ""}|${x.charge ?? 0}|${x.radical ?? ""}`;
-  const bond = (x: ParsedBond) => `${Math.min(x.a1, x.a2)}-${Math.max(x.a1, x.a2)}:${x.order}`;
+  const bond = (x: ParsedBond) => `${Math.min(x.a1, x.a2)}-${Math.max(x.a1, x.a2)}:${orderSaid(x)}`;
   return (
     a.atoms.length === b.atoms.length &&
     a.atoms.every((x, i) => atom(x) === atom(b.atoms[i])) &&
@@ -1659,13 +1660,13 @@ export function collectionHash(page: Page & { pictures?: readonly Pick<PictureIt
   for (const ids of structures) {
     const inIt = new Set(ids);
     const els = ids.map((id) => `${atoms.get(id)!.el}${atoms.get(id)!.charge ?? ""}`).join(",");
-    const bonds = page.model.bonds.filter((b) => inIt.has(b.a) && inIt.has(b.b)).map((b) => `${ids.indexOf(b.a)}-${ids.indexOf(b.b)}:${b.order}`).join(",");
+    const bonds = page.model.bonds.filter((b) => inIt.has(b.a) && inIt.has(b.b)).map((b) => `${ids.indexOf(b.a)}-${ids.indexOf(b.b)}:${orderSaid(b)}`).join(",");
     parts.push(`s|${els}|${bonds}`);
   }
   // (a large result set's, held off the page: each by its own atoms' order, as those on it are by theirs)
   for (const m of set.drawnCollection ?? []) {
     const at = new Map(m.atoms.map((a, i) => [a.id, i]));
-    parts.push(`s|${m.atoms.map((a) => `${a.el}${a.charge ?? ""}`).join(",")}|${m.bonds.map((b) => `${at.get(b.a)}-${at.get(b.b)}:${b.order}`).join(",")}`);
+    parts.push(`s|${m.atoms.map((a) => `${a.el}${a.charge ?? ""}`).join(",")}|${m.bonds.map((b) => `${at.get(b.a)}-${at.get(b.b)}:${orderSaid(b)}`).join(",")}`);
   }
   for (const m of setMolecules(page, set)) {
     const frames = Array.from({ length: framesOf(m) }, (_, f) => geometryKey(frameXyz(m, f))).join(",");

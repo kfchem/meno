@@ -1906,6 +1906,9 @@ Each entry in `prepare`, `collect` and `run` is one molecule, as JSON:
   maps it to what its program has (the RDKit plugin: RDKit's dative bond)
   or refuses the entry in words; it never takes it as a covalent single.
   A program given only atoms and places has no bonds to map.
+- A quadruple bond between two metals is `order` 3, as a triple bond is: an
+  entry a plugin is given has no word for it (the entry record's `EntryBond`
+  says `quadruple: true` of one).
 - `charge` and `multiplicity` are by Meno's one rule
   (`src/lib/io/writers.ts`, `speciesOf`): what the calculation the
   molecule was read from said, where it said; else what its atoms say.

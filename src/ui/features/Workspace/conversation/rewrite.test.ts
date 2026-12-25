@@ -395,6 +395,35 @@ describe("a rewrite refused", () => {
   });
 });
 
+describe("a rewrite with a quadruple bond", () => {
+  it("makes the bond it writes $ quadruple, one it writes # triple, and leaves the bond as it is where it writes it so", () => {
+    const pair = (quadruple: boolean): Model => ({
+      atoms: [
+        { id: 1, el: "Re", x: 0, y: 0, r: 0.3 },
+        { id: 2, el: "Re", x: L, y: 0, r: 0.3 },
+      ],
+      bonds: [{ id: 3, a: 1, b: 2, order: 3, stereo: "none", ...(quadruple ? { quadruple: true as const } : {}) }],
+    });
+    const bondMade = (model: Model, text: string) => {
+      const d = rewritten(model, 10, [1, 2], "structure:1", text, { room: null, roomSaid: "", inFrame: [] });
+      if (!d.ok) throw new Error(`${d.said} ${d.more}`);
+      return d.edit.bonds;
+    };
+    expect(mappedSmiles(pair(true))).toBe("[Re:1]$[Re:2]");
+    expect(bondMade(pair(false), "[Re:1]$[Re:2]")).toEqual([{ id: 3, a: 1, b: 2, order: 3, stereo: "none", quadruple: true }]);
+    expect(bondMade(pair(true), "[Re:1]#[Re:2]")).toEqual([{ id: 3, a: 1, b: 2, order: 3, stereo: "none" }]);
+    const four = pair(true);
+    expect(bondMade(four, "[Re:1]$[Re+:2]")[0]).toBe(four.bonds[0]);
+    // (a label written for its H is its element's once its bond is another, as a quadruple one is)
+    const alkyne: Model = { ...pair(false), atoms: pair(false).atoms.map((a) => ({ ...a, el: a.id === 1 ? "CH" : "C" })) };
+    const label = (text: string) => {
+      const d = rewritten(alkyne, 10, [1, 2], "structure:1", text, { room: null, roomSaid: "", inFrame: [] });
+      return d.ok ? d.edit.atoms.find((a) => a.id === 1)?.el : `${d.said} ${d.more}`;
+    };
+    expect(label("[C:1]$[C:2]")).toBe("C");
+  });
+});
+
 describe("a large rewrite", () => {
   it("plans a group on a 200-atom chain in work a plan made once can take - counted, not timed", () => {
     // (a zigzag chain of 200 carbons, an OH at its end: made a mesylate)

@@ -6,6 +6,7 @@
  */
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { labelSetOf } from "../../../../lib/chem/layout2d";
+import { isQuadruple } from "../../../../lib/chem/perception/graph";
 import { wordsSet } from "../../../../lib/chem/captions";
 import { branchWordsAt, sameBranch, cycleArrows, cycleMembers, endKey, ontoCycle, type Cycle, type CycleArrow, type CycleBox, type CycleBranch, type CycleInk, type CycleMember, type CycleMotion } from "../../../../lib/chem/cycle";
 import type { DrawingStyle } from "../../../../lib/chem/style";
@@ -88,7 +89,7 @@ export function cycleThings(model: Pick<Model, "atoms" | "bonds">, captions: rea
       const a2 = at.get(b.b);
       if (!a1 || !a2) return [];
       const half =
-        b.order === 3 ? opts.tripleOffsetPx + line
+        b.order === 3 ? (isQuadruple(b) ? 1.5 : 1) * opts.tripleOffsetPx + line
         : b.order === 2 ? opts.doubleOffsetPx + line
         : b.stereo === "wavy" ? opts.wavyAmpPx + line
         : b.stereo === "up" || b.stereo === "down" || (b.display && b.display !== "plain" && b.display !== "dashed") ? opts.wedgeWidthPx / 2

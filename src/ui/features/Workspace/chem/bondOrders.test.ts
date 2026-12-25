@@ -181,6 +181,28 @@ describe("a molecule in 3D's bond orders, sought from its shape", () => {
     expect(given()).toEqual(nitro);
   });
 
+  it("from a SMILES, a quadruple bond: octachlorodirhenate(III)'s, and a triple bond where the SMILES writes one", async () => {
+    // (as an XYZ file gives it: each rhenium with its four chlorines, those of the one over those of the other)
+    const chlorines = [-1, 1].flatMap((end) => [[1.58, 1.58], [-1.58, 1.58], [-1.58, -1.58], [1.58, -1.58]].map(([x, y]) => ({ el: "Cl", x, y, z: end * 1.67 })));
+    const { doc, store, molecule } = editor({
+      atoms: [{ el: "Re", x: 0, y: 0, z: -1.12 }, { el: "Re", x: 0, y: 0, z: 1.12 }, ...chlorines],
+      bonds: [{ a1: 0, a2: 1, order: 1 }, ...chlorines.map((_, k) => ({ a1: k < 4 ? 0 : 1, a2: 2 + k, order: 1 }))],
+      at: { x: 0, y: 0 },
+      bondOrders: "unknown",
+    });
+    const metals = () => molecule().bonds[0];
+    await ordersFromSmiles(store, molecule().id, null, "Cl[Re-](Cl)(Cl)(Cl)$[Re-](Cl)(Cl)(Cl)Cl");
+    expect(metals()).toEqual({ a1: 0, a2: 1, order: 3, quadruple: true });
+    expect(molecule().bonds.slice(1).every((b) => b.order === 1 && !("quadruple" in b))).toBe(true);
+    expect(molecule().atoms.map((a) => a.charge ?? 0)).toEqual([-1, -1, 0, 0, 0, 0, 0, 0, 0, 0]);
+    await ordersFromSmiles(store, molecule().id, null, "Cl[Re-](Cl)(Cl)(Cl)#[Re-](Cl)(Cl)(Cl)Cl");
+    expect(metals()).toEqual({ a1: 0, a2: 1, order: 3 });
+    doc.undo();
+    expect(metals()).toEqual({ a1: 0, a2: 1, order: 3, quadruple: true });
+    doc.undo();
+    expect(metals()).toEqual({ a1: 0, a2: 1, order: 1 });
+  });
+
   it("from a SMILES, one ligand of two: the other's stay unknown, and a pair lent to a metal is lent from its donor", async () => {
     // (a zinc with an ammonia on it, its bond written from the metal; and the formaldehyde beside it)
     const { store, molecule } = editor({

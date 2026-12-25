@@ -6,10 +6,12 @@ import { heldAsItLies, placedAbbreviation, standingBeside } from "./abbreviation
 import { COORDINATION_BOND, type AbbreviationStructure, type AtomChem, type BondChem, type SgroupMark } from "./molecule";
 import { ladderElement, valenceCounts, valencesAt, type CountedAtom, type CountedBond, type Radical } from "./perception/hydrogens";
 import { overBonded, type OverBond } from "./perception/overBonded";
+import { bondingPairs, isQuadruple } from "./perception/graph";
 import { halogens, metal } from "./perception/elements";
 import { valenceOrders } from "./perception/kekule";
 import { ELEMENTS } from "./elements";
 import { TABLE_MASS } from "./ctfile";
+import { QUADRUPLE_FIELD, readsQuadruple, saysQuadruple } from "./quadrupleSgroup";
 import { atTrueSize } from "./magnified2d";
 import { greatest, least } from "./lists";
 import { isMetal } from "../layout/perceive";
@@ -305,6 +307,8 @@ export function countedDrawn(model: WriterModel): CountedDrawn {
         a,
         b: c,
         order: b.order,
+        // (of order 3, and said to be one: four pairs at each end)
+        ...(isQuadruple(b) ? { quadruple: true } : {}),
         ...(b.dative ? { dative: true } : {}),
         ...(b.coordination ? { coordination: true } : {}),
         ...(b.hydrogen ? { hydrogen: true } : {}),
@@ -314,7 +318,7 @@ export function countedDrawn(model: WriterModel): CountedDrawn {
   });
   // (its hydrogens stated: a count set, or what a valence set leaves past its bonds - a [BH3]'s three)
   const orders = out.atoms.map(() => 0);
-  for (const b of bonds) if (!b.hydrogen) [orders[b.a], orders[b.b]] = [orders[b.a] + b.order, orders[b.b] + b.order];
+  for (const b of bonds) if (!b.hydrogen) [orders[b.a], orders[b.b]] = [orders[b.a] + bondingPairs(b), orders[b.b] + bondingPairs(b)];
   const stated = (a: WriterAtom, i: number) => a.hCount ?? (a.valence != null ? Math.max(0, a.valence - orders[i]) : undefined);
   const atoms = out.atoms.map((a, i) => {
     const hs = stated(a, i);
@@ -372,16 +376,29 @@ type Group = {
   field?: SgroupMark["field"];
 };
 
+/** The marks, by id, that say "quadruple" of two metals a triple bond joins: written, a file would be read as holding a quadruple bond there. A bond that is one says so itself. */
+function wordsMisread(model: WriterModel): Set<number> {
+  const said = new Map<number, WriterAtom[]>();
+  for (const a of model.atoms) for (const m of a.sgroups ?? []) if (saysQuadruple(m)) said.set(m.id, [...(said.get(m.id) ?? []), a]);
+  const joined = (p: number, q: number) => model.bonds.some((b) => b.order === 3 && ((b.a === p && b.b === q) || (b.a === q && b.b === p)));
+  return new Set([...said].flatMap(([id, [p, q, more]]) => (p && q && !more && readsQuadruple(p.el, q.el) && joined(p.id, q.id) ? [id] : [])));
+}
+
 /**
  * Every Sgroup to write: the abbreviations written out, then the groups
- * the atoms carry (SgroupMark), each once, in the order they first come.
+ * the atoms carry (SgroupMark), each once, in the order they first come,
+ * then the data that says of a triple bond that it is a quadruple one
+ * (./quadrupleSgroup) - and no such data the atoms carry from a file, where
+ * the bond between them would be read by it as what it is not.
  */
 function groupsOf(model: WriterModel, sups: Sup[]): Group[] {
   const out: Group[] = sups.map((g) => ({ type: "SUP", atoms: g.atoms, label: g.label }));
+  const misread = wordsMisread(model);
   const at = new Map<number, number>();
   const parents: (number | undefined)[] = [];
   for (const a of model.atoms) {
     for (const m of a.sgroups ?? []) {
+      if (misread.has(m.id)) continue;
       let k = at.get(m.id);
       if (k == null) {
         k = out.length;
@@ -408,6 +425,7 @@ function groupsOf(model: WriterModel, sups: Sup[]): Group[] {
   parents.forEach((p, k) => {
     if (p != null && at.has(p)) out[k].parent = at.get(p);
   });
+  for (const b of model.bonds) if (isQuadruple(b)) out.push({ type: "DAT", atoms: [b.a, b.b], field: QUADRUPLE_FIELD });
   return out;
 }
 
@@ -829,9 +847,13 @@ function readerOrder(type: number, el: string, first: boolean): number {
  * reader leaves are the core's. An atom whose valence or hydrogen count is set already keeps it; an H, and an atom that is no
  * element's (a label, a star, a list), states none. Not stated: an O that an N, S or P lends its pair to by an arrow - the core counts
  * the arrow two at it, a reader one - which a reader would read, its valence stated, as a radical: the file leaves it as drawn.
+ *
+ * An atom of a quadruple bond states its valence too, whatever its element: a file has a triple bond there (./quadrupleSgroup), and a
+ * reader would fill the fourth place with an H - C2's carbons read as ethyne's.
  */
 function statedValences(atoms: readonly StatedAtom[], bonds: readonly StatedBond[]): (number | null)[] {
   const { hs } = valenceCounts(atoms, bonds);
+  const onQuadruple = atoms.map(() => false);
   const written = atoms.map(() => 0);
   const lent = atoms.map(() => false);
   const onMetal = atoms.map(() => false);
@@ -841,6 +863,7 @@ function statedValences(atoms: readonly StatedAtom[], bonds: readonly StatedBond
       [b.b, b.a],
     ]) {
       written[end] += readerOrder(b.type, atoms[end].el, end === b.first);
+      if (isQuadruple(b)) onQuadruple[end] = true;
       // (an arrow lends from its first atom, a: perception/hydrogens `valenceOrder`)
       if ((b.dative || b.coordination) && (metal.has(atoms[other].el) || (b.dative && end === b.a))) lent[end] = true;
       if (metal.has(atoms[other].el)) onMetal[end] = true;
@@ -849,6 +872,7 @@ function statedValences(atoms: readonly StatedAtom[], bonds: readonly StatedBond
   return atoms.map((a, i) => {
     if (a.bare) return written[i];
     if (!a.element || a.set || a.el === "H") return null;
+    if (onQuadruple[i]) return written[i] + hs[i];
     const differs =
       valencesAt(a.el).length === 0 || (a.el === "C" && lent[i]) || (halogens.has(a.el) && written[i] > 1) || (ladderElement(a.el) && onMetal[i]);
     return differs ? written[i] + hs[i] : null;
@@ -869,6 +893,7 @@ function withStatedValences(model: WriterModel, aliases: Map<number, string>): W
         a,
         b: c,
         order: b.order,
+        ...(isQuadruple(b) ? { quadruple: true } : {}),
         ...(b.dative ? { dative: true } : {}),
         ...(b.coordination ? { coordination: true } : {}),
         ...(b.hydrogen ? { hydrogen: true } : {}),
@@ -887,6 +912,13 @@ function withStatedValences(model: WriterModel, aliases: Map<number, string>): W
     })),
     bonds,
   );
+  // (one set already, a quadruple bond of its atom counted as four: as the file has the bond, as three)
+  for (const b of bonds)
+    if (b.quadruple)
+      for (const end of [b.a, b.b]) {
+        const set = model.atoms[end].valence;
+        if (set != null) stated[end] = (stated[end] ?? set) - 1;
+      }
   return stated.some((v) => v != null) ? { ...model, atoms: model.atoms.map((a, i) => (stated[i] == null ? a : { ...a, valence: stated[i]! })) } : model;
 }
 
@@ -1000,8 +1032,8 @@ export function writeRxnfile(
  * atom-map number, written in the atom-atom mapping field; none, 0 there.
  */
 export type Atom3D = { el: string; x: number; y: number; z: number; charge?: number; radical?: Radical; isotope?: number; noImplicitH?: boolean; map?: number };
-/** A bond of a molecule in 3D, by its atoms' numbers from 0 - and, for a bond to several atoms at once (V3000 ENDPTS), those atoms, bound to all of them. */
-export type Bond3D = { a1: number; a2: number; order: number; endpoints?: number[] };
+/** A bond of a molecule in 3D, by its atoms' numbers from 0 - and, for a bond to several atoms at once (V3000 ENDPTS), those atoms, bound to all of them; a quadruple bond of order 3, and said so (./perception/graph `isQuadruple`). */
+export type Bond3D = { a1: number; a2: number; order: number; endpoints?: number[]; quadruple?: true };
 
 /**
  * A molecule in 3D with each ring or chain bound to a metal through all its
@@ -1062,7 +1094,8 @@ const mapField = (a: Atom3D): number => (a.map != null && Number.isInteger(a.map
  * ("CTfile Formats") - as the sum of its bonds' orders; and so has each
  * atom a reader would give hydrogens the core does not (`statedValences`:
  * a tin, a metal, a carbene's carbon, an iodine of two bonds, a P on a
- * metal), every H here an atom.
+ * metal), every H here an atom. A quadruple bond is written as a drawing's
+ * is: a triple bond, with the word on its two atoms (./quadrupleSgroup).
  */
 export function writeMolfile3d(
   atoms: Atom3D[],
@@ -1091,18 +1124,20 @@ export function writeMolfile3d(
       order: b.order,
       ...(b.order === COORDINATION_BOND ? { coordination: true } : {}),
       ...(b.order === HYDROGEN_BOND ? { hydrogen: true } : {}),
+      ...(isQuadruple(b) ? { quadruple: true } : {}),
       type: b.order === 4 ? orders[k] : b.order,
       first: b.a1,
     })),
   );
   const valenceWritten = (i: number) => stated[i] != null;
   const valenceOf = (i: number) => stated[i] ?? 0;
+  const quadruple = bonds.filter(isQuadruple);
   if (version === "V3000" || (version === "auto" && needsV3000In3d(atoms, bonds))) {
     const lines = [
       ...head,
       V3000_COUNTS,
       "M  V30 BEGIN CTAB",
-      `M  V30 COUNTS ${atoms.length} ${bonds.length} 0 0 0`,
+      `M  V30 COUNTS ${atoms.length} ${bonds.length} ${quadruple.length} 0 0`,
       "M  V30 BEGIN ATOM",
     ];
     atoms.forEach((a, i) =>
@@ -1124,6 +1159,11 @@ export function writeMolfile3d(
         ),
       );
       lines.push("M  V30 END BOND");
+    }
+    if (quadruple.length) {
+      lines.push("M  V30 BEGIN SGROUP");
+      quadruple.forEach((b, k) => lines.push(`M  V30 ${k + 1} DAT 0 ATOMS=(2 ${b.a1 + 1} ${b.a2 + 1}) FIELDNAME=${v30String(QUADRUPLE_FIELD.name)} FIELDDATA=${v30String(QUADRUPLE_FIELD.data[0])}`));
+      lines.push("M  V30 END SGROUP");
     }
     lines.push("M  V30 END CTAB", "M  END");
     return lines.flatMap(fitV3000).join("\n") + "\n";
@@ -1149,6 +1189,15 @@ export function writeMolfile3d(
   props("CHG", atoms.flatMap((a, i) => (a.charge ? [[i + 1, a.charge] as [number, number]] : [])));
   props("RAD", atoms.flatMap((a, i) => (a.radical ? [[i + 1, RADICAL_CODE[a.radical]] as [number, number]] : [])));
   props("ISO", atoms.flatMap((a, i) => (a.isotope ? [[i + 1, a.isotope] as [number, number]] : [])));
+  quadruple.forEach((b, k) => {
+    const n = i3(k + 1);
+    lines.push(
+      `M  STY${i3(1)} ${n} DAT`,
+      `M  SAL ${n}${i3(2)} ${i3(b.a1 + 1)} ${i3(b.a2 + 1)}`,
+      `M  SDT ${n} ${QUADRUPLE_FIELD.name.padEnd(SDT_NAME)}T${" ".repeat(SDT_UNITS)}`,
+      `M  SED ${n} ${QUADRUPLE_FIELD.data[0]}`,
+    );
+  });
   lines.push("M  END");
   return lines.join("\n") + "\n";
 }

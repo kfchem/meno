@@ -1,4 +1,5 @@
 import { isElementSymbol } from "../../../../lib/roles/molblock";
+import { orderSaid } from "../../../../lib/chem/perception/graph";
 import { readStereo } from "../../../../lib/layout/drawn";
 import { drawingOf } from "../chem/drawing";
 import { keepsAny, keptBondMoved, keptCentreMoved, statedOf } from "../configuration/kept";
@@ -59,7 +60,7 @@ export function signedAtoms(model: Model, ids: Iterable<number>): Set<number> {
 
 /**
  * What a drawn structure is, as its molecules in 3D were made from it: its
- * atoms (by id: element, charge, mass), its bonds (order, and what a
+ * atoms (by id: element, charge, mass), its bonds (order, a quadruple one told from a triple, and what a
  * haptic bond binds; a wedge only on one that leaves it), and each configuration
  * its drawing states as identity reads it (`configurationsOf`: R or S,
  * E or Z, an axis's sense, by its atoms' ids) - so that a configuration
@@ -106,7 +107,7 @@ export function signatureOf(model: Model, ids: Iterable<number>): string {
       //  the structure - is kept as drawn)
       // (":none" where no mark is kept: a part of the key's text that every bond carries)
       const wedge = !b.stereo || b.stereo === "none" || read.wedges.has(b.id) ? "none" : b.stereo;
-      return `${ends}:${b.order}:${wedge}${binds}`;
+      return `${ends}:${orderSaid(b)}:${wedge}${binds}`;
     })
     .sort();
   return [...atoms, "|", ...bonds, ...(read.said.length ? ["|", ...read.said] : [])].join(",");

@@ -321,15 +321,32 @@ describe("a conversation changes one bond's order where it is", () => {
     expect(out.doc.getState().model).toBe(was);
   });
 
+  it("makes a bond between two d-block metals quadruple, and reads it so", () => {
+    const { doc, change, read } = page([], {}, undefined, {
+      atoms: [
+        { id: 1, el: "Re", ...at(0, 0), r: 0.3 },
+        { id: 2, el: "Re", ...at(L, 0), r: 0.3 },
+      ],
+      bonds: [{ id: 7, a: 1, b: 2, order: 3 }],
+    });
+    expect(change({ id: "bond:7", order: "quadruple" })).toMatchObject({ ok: true, value: { id: "bond:7", order: "quadruple" } });
+    expect(doc.getState().model.bonds[0]).toMatchObject({ order: 3, quadruple: true });
+    expect(change({ id: "bond:7", order: "quadruple" })).toEqual({ ok: false, why: "The Re-Re bond is quadruple already: nothing was changed" });
+    expect(change({ id: "bond:7", drawn: "wedge" })).toMatchObject({ ok: false, why: expect.stringContaining("The Re-Re bond is quadruple: only a single bond is drawn as a wedge") });
+    expect(read()).toMatchObject({ smiles: "[Re]$[Re]", bonds: [{ ref: "bond:7", order: 4, drawn: "quadruple bond" }] });
+    expect(change({ id: "bond:7", order: "triple" })).toMatchObject({ ok: true, value: { id: "bond:7", order: "triple" } });
+    expect(doc.getState().model.bonds[0]).not.toHaveProperty("quadruple", true);
+  });
+
   it("refuses, saying why, an order it cannot set so", () => {
     const { doc, change, store } = page([]);
     const before = doc.getState().model;
     expect(change({ id: "bond:10", order: "double" })).toEqual({ ok: false, why: "The C-C bond is double already: nothing was changed" });
     expect(change({ id: "bond:10", order: "aromatic" })).toEqual({
       ok: false,
-      why: '"order" is one of "single", "double", "triple" - Meno draws no aromatic bond of its own: an aromatic ring is drawn in single and double bonds, each made so: {"command": "set", "id": "bond:7", "order": "double"}',
+      why: '"order" is one of "single", "double", "triple", "quadruple" - Meno draws no aromatic bond of its own: an aromatic ring is drawn in single and double bonds, each made so: {"command": "set", "id": "bond:7", "order": "double"}',
     });
-    expect(change({ id: "bond:10", order: "quadruple" })).toMatchObject({ ok: false, why: expect.stringContaining('"order" is one of "single", "double", "triple"') });
+    expect(change({ id: "bond:10", order: "quadruple" })).toEqual({ ok: false, why: "The C-C bond was not made quadruple: Meno draws a quadruple bond only between two d-block metals" });
     expect(change({ id: "bond:10", order: 4 })).toMatchObject({ ok: false, why: expect.stringContaining('"order" is one of') });
     expect(change({ id: "bond:8", order: "double", drawn: "wedge" })).toMatchObject({ ok: false, why: expect.stringContaining("one thing at a time") });
     expect(change({ id: "bond:10", drawn: "wedge" })).toEqual({ ok: false, why: 'The C-C bond is double: only a single bond is drawn as a wedge - make it single first, {"command": "set", "id": "bond:10", "order": "single"}' });

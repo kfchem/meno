@@ -39,6 +39,7 @@ import { aromaticForm, symmetryOrbits } from "./identity";
 import { AROMATIC_BOND } from "./kekulize";
 import type { EntryAtom, EntryBond } from "../entry";
 import type { Molecule } from "./molecule";
+import { orderSaid } from "./perception/graph";
 import { senseAt, torsionSide } from "./perception/stereo/from3d";
 
 /** A structure as its numbering is matched: its atoms and bonds, in the reference's numbering. */
@@ -261,7 +262,7 @@ export function matchedNumbering(centres: readonly NumberingCentre[], xyz: reado
  */
 export function numberedLike(reference: Molecule, conformers: readonly Molecule[]): ({ order: number[] } | { why: string })[] {
   const atom = (a: Molecule["atoms"][number]) => `${a.el}|${a.isotope ?? ""}|${a.charge ?? 0}|${a.radical ?? ""}`;
-  const bondKeys = (m: Molecule) => new Set(m.bonds.map((b) => `${Math.min(b.a1, b.a2)}-${Math.max(b.a1, b.a2)}:${b.order}`));
+  const bondKeys = (m: Molecule) => new Set(m.bonds.map((b) => `${Math.min(b.a1, b.a2)}-${Math.max(b.a1, b.a2)}:${orderSaid(b)}`));
   const s: NumberedStructure = {
     atoms: reference.atoms.map((a) => ({ el: a.el, ...(a.isotope ? { isotope: a.isotope } : {}), ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}) })),
     bonds: reference.bonds.map((b) => ({ a1: b.a1, a2: b.a2, order: b.order as EntryBond["order"] })),

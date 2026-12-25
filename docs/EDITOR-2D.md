@@ -618,7 +618,8 @@ and 3 set its kind, and a key pressed again goes on round:
   moves the second line to the next side as a double-click does - its own
   side, the middle, the other side, and its own again, three presses round,
   each one undo step (`doubleClickPatch`, shared with the double-click).
-- **3** makes it triple.
+- **3** makes it triple - a quadruple bond too, as 1 and 2 make it single and
+  double. No key makes a bond quadruple: its menu does.
 
 A key changes the one bond under the pointer and no other, selected or not,
 whatever is selected (the maintainer, 2026-11-14): the bond keys follow the
@@ -672,7 +673,7 @@ which looks like no other part of Meno and was not shown in every view).
 | Right-clicked | Icons | Listed |
 |---|---|---|
 | An atom | charge one up, one down, clean up the part selected (2 or more atoms of one structure), an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, colour; Delete | edit label, label side (one row: automatic, left, right, and above and below where the label has hydrogens; where the label has something to place), chain from here (where it can take a bond), unpaired electron (or none), expand an abbreviation, as typed (where it was read as something else), R/S shown or hidden (a stereocentre) |
-| A bond | its kind - single, double, triple, wedge, hashed wedge - and "more" (a second row, eased in, its icons as large as the first row's: wavy, bold, bold dashed, dashed, dative; shown at once where the bond is one of those), colour; Delete | an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, crossing - in front, behind or no gap (one row; two bonds crossing), E/Z shown or hidden, a chair fused on it (a chair's bond) |
+| A bond | its kind - single, double, triple, wedge, hashed wedge - and "more" (a second row, eased in, its icons as large as the first row's: quadruple, wavy, bold, bold dashed, dashed, dative; shown at once where the bond is one of those), colour; Delete | an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, crossing - in front, behind or no gap (one row; two bonds crossing), E/Z shown or hidden, a chair fused on it (a chair's bond) |
 | Whole structures selected, on one of them or the page beside them (*What a right-click gives*, below) | paste (on the page), clean up, 3D, colour, cut, copy; Delete | clean up with options (where an option can change something), add text (one structure), magnification, R/S, read as Fischer projection, flip chair or draw flat, make one structure, separate, atom maps, the figure it was read from, lay out as a grid or stack again (each where it applies; those about one structure only on one); then copy as SMILES, export, render, line up (one row; two or more things), turn over left to right and top to bottom, slide around this (these), print frame around this (these), box around this (these), use as input, save as abbreviation, save as template |
 | Atoms and bonds selected, part of a structure, and one of them right-clicked (or inside a ring they hold whole) | charge one up, one down (its atoms), the bonds' kind and "more", clean up this part, colour; Delete | unpaired electron (or none), magnification (one row); draw as chair, flip chair, draw flat - on the rings they hold whole |
 | An electron-pushing arrow | full head, fishhook (the one it has marked), colour; Delete | from: the charge or a lone pair (one row; from an atom with a negative charge and a lone pair), lone pair (where it leaves a lone pair: only an atom that has one, never an ammonium's N, a borohydride's B or a metal), bend as Meno does (where it was bent by hand) |
@@ -1593,10 +1594,7 @@ read as a structure by one reader wherever it is typed (`chem/resolve`):
 here as a whole molecule, in Enumerate's lists and Substituents' groups
 as a group (docs/WORKFLOWS-FOUNDATION.md, *Enumerate*); a label typed on
 an atom by the same label reader, kept a label. A quadruple bond ("$")
-is refused where Meno reads the SMILES itself - a group typed with its
-"*" - in words: "a quadruple bond, which Meno does not draw"
-(lib/chem/smiles); Meno has no bond of that order, and never reads it
-as another. Drawn once however fast Enter is pressed
+is drawn, whichever two atoms it joins (*A quadruple bond*, below). Drawn once however fast Enter is pressed
 again, and not at all should Quick Add be closed while it is read -
 Escape, a press elsewhere, another opened (`putDownSmiles`) - but a
 compound found by a name looked up, which comes all the same, unless by
@@ -2585,11 +2583,47 @@ Both go together, because both touch every layer.
 - **A bold bond's free end** is square, its corners rounded as a line's end
   is when ends are round - not a half circle (the maintainer, 2026-10-24).
 - **More bond types.** Besides single, double, triple, wedge, hashed wedge and
-  wavy: a plain bold bond, a bold dashed bond, a thin dashed bond, and a
-  dative (coordinate) bond. A wedge, hashes or a wavy line belong to a
+  wavy: a quadruple bond, a plain bold bond, a bold dashed bond, a thin dashed
+  bond, and a dative (coordinate) bond. A wedge, hashes or a wavy line belong to a
   single bond alone: a bond made double or triple loses its, and one is
   not given to a double or triple bond (2026-10-13; a double bond's
   either-configuration is its own).
+- **A quadruple bond**, as octachlorodirhenate(III) and the tetraacetates of
+  dimolybdenum and dichromium have between their metals. Held as a triple bond
+  that is said to be quadruple (`quadruple` on a bond of order 3;
+  `lib/chem/perception/graph` `isQuadruple`, `bondingPairs`), so that whatever
+  asks whether a bond is multiple has its answer unchanged, and never as order
+  4, which is an aromatic bond wherever orders are read from a file.
+  - Drawn as four parallel lines, as far apart as a triple bond's three, two on
+    either side of the line between the atoms: none lies on it, so none is
+    joined to another bond's end (`lib/chem/layout2d` `multipleLines`). It
+    takes the pointer as wide as they lie (`components/drawingUnder`
+    `pressWidth`).
+  - Its menu gives one between two metals of the d block only, groups 3 to 12
+    (`utils/bondKinds` `quadrupleNot`, `perception/elements` `dBlockMetal`).
+    Between any others its icon is grey, and says "Quadruple bond: only between
+    two d-block metals"; so it is where the menu acts on several bonds and one
+    of them is no such bond. A conversation's `set` asks the same.
+  - A SMILES holds it as `$`, read and written between any two atoms. It counts
+    four of an atom's valence: `C$C` has no hydrogens, and a metal takes none, as
+    ever. A quadruple and a triple bond are two compounds to Meno's identity,
+    and to whatever compares a structure with what it was - a step's record, the
+    link to a molecule in 3D, an atom map (`perception/graph` `orderSaid`); a
+    search for a structure that holds one of them does not find the other.
+  - A MOL, SD or RXN file has no such bond: it is written as a triple bond, with
+    a data Sgroup over its two atoms, its field `MENO_BOND` and its data
+    `quadruple`, which Meno reads back into the bond it was where both atoms
+    are metals (`lib/chem/quadrupleSgroup`); another program keeps a triple bond
+    with data on its two atoms. A notice says so as the file is written, and as
+    a copy is made, whose MOL file is the same (`chem/quadrupleWritten`).
+  - That word is of the bond as the file has it. On a bond that is no triple
+    bond, or joins an atom that is no metal, it is data and nothing else; and it
+    goes once that bond is given another order or kind, or is deleted, in Meno
+    (`chem/bondWord`), so that a bond made triple is written as a triple bond.
+  - A molecule in 3D holds it too: made from the drawing, and in its MOL file, a
+    step's entry and an atom map, it is said of the bond, and the molecule drawn
+    as a formula has it again where it joins two metals (`chem/make3d`). What
+    makes the 3D structure is given a triple bond, and in 3D it is drawn as one.
 - **Where a wedge is read.** A wedge or hashes narrow at an atom state a
   configuration only where Meno's candidates put a centre (four groups, or
   three and a lone pair it keeps: docs/WORKFLOWS-FOUNDATION.md;

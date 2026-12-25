@@ -7,6 +7,7 @@ import { groupsAlike, identity, type IdentityInput } from "../../../../lib/chem/
 import type { Radical } from "../../../../lib/chem/perception/hydrogens";
 import { layout2D, type Layout2D } from "../../../../lib/layout/engine";
 import type { LayoutInput } from "../../../../lib/layout/perceive";
+import { bondChem } from "../../../../lib/chem/molecule";
 import { smilesInput } from "../../../../lib/layout/smilesInput";
 import { emptyWorkspaceDocument, relayout } from "../document";
 import type { Model } from "../store/types";
@@ -184,13 +185,15 @@ function centresStatingNothing(input: LayoutInput, told: readonly Told[]): numbe
 /** What `drawnFromSmiles` lays out: its model, the engine's input and the job that reads the engine's answer back onto the model. */
 function toLay(smiles: string, sugars: "flat" | "chairs", typed: boolean) {
   const s = readSmiles(smiles);
-  const read = smilesInput(smiles);
+  const asLaid = smilesInput(smiles);
+  // (its quadruple bonds, which the engine's own input takes for triple ones, said of the bonds compared below)
+  const read: LayoutInput = { ...asLaid, bonds: asLaid.bonds.map((b, k) => ({ ...b, ...bondChem({ quadruple: s.bonds[k].quadruple }) })) };
   // (the H's the page counts on each atom of the drawing, as it counts them on any drawing - the core's one count over its bonds, a P's
   //  or an S's valence chosen by its bonds to non-metals - and its bonds' orders summed: an atom whose written H's are the page's own
   //  count keeps no valence, one whose are not keeps the sum and its H's)
   const counts = valenceCounts(
     s.atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}) })),
-    read.bonds.map((b) => ({ a: b.a, b: b.b, order: b.order })),
+    read.bonds.map((b, k) => ({ a: b.a, b: b.b, order: b.order, ...bondChem({ quadruple: s.bonds[k].quadruple }) })),
   );
   const written = (i: number) => {
     const { hs } = s.atoms[i];
@@ -205,7 +208,7 @@ function toLay(smiles: string, sugars: "flat" | "chairs", typed: boolean) {
   const atoms = s.atoms.map((a, i) => ({ id: i + 1, el: a.el, x: 0, y: 0, r: 0.9, ...(a.charge ? { charge: a.charge } : {}), ...(a.isotope ? { isotope: a.isotope } : {}), ...written(i), ...asTyped(i) })) as Model["atoms"];
   // (each configuration that states nothing left out, the atoms read as the drawing holds them)
   const input = centresStatingNothingDropped(read, atoms);
-  const model: Model = { atoms, bonds: input.bonds.map((b, k) => ({ id: 1000 + k, a: b.a + 1, b: b.b + 1, order: b.order as 1 | 2 | 3 })) };
+  const model: Model = { atoms, bonds: input.bonds.map((b, k) => ({ id: 1000 + k, a: b.a + 1, b: b.b + 1, order: b.order as 1 | 2 | 3, ...bondChem({ quadruple: s.bonds[k].quadruple }) })) };
   // (and which donors of a metal its mark puts across - for the engine to lay a chelated metal out so, where it can: lib/layout/ringSystem)
   const marked = s.arrangements ? { ...input, arrangements: s.arrangements } : input;
   const laid = sugars === "flat" ? { ...marked, sugarsFlat: true as const } : marked;
