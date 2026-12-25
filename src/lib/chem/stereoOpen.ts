@@ -7,6 +7,7 @@
  */
 import { readMolfile } from "./ctfile";
 import { implicitHydrogens } from "./molecule";
+import { takesPairGroup13 } from "./perception/elements";
 import { hydrogenCounts } from "./perception/hydrogens";
 import { runsOf } from "./perception/stereo/runs";
 import { configurationKey, groupsIn, type IsomerConfiguration, type ConfiguredCentre, type ConfiguredGroup, type GroupOnBond } from "./perception/stereo/configuration";
@@ -22,7 +23,7 @@ export { configurationKey, NO_CONFIGURATION, type Configuration, type IsomerConf
 /** An atom as the rules read it: its element and charge, and its hydrogens where they are given (else by its valence). */
 export type StereoAtom = { el: string; charge?: number; hs?: number };
 /** A bond as the rules read it: its atoms and order (4 aromatic). */
-export type StereoBond = { a: number; b: number; order: number };
+export type StereoBond = { a: number; b: number; order: number; endpoints?: readonly number[]; attach?: "all" | "any" };
 
 
 /** What a structure's C=N bonds left open whose E/Z is none of their own are, in a line - each reason once - or null. */
@@ -168,8 +169,10 @@ export function leftOver(left: StereoLeft, configured: IsomerConfiguration, bond
 /**
  * A structure's atoms and bonds as the rules read them, from its parts'
  * MOL blocks, one after another, as the plugin reads them as one: every
- * bond, in its order - a multi-centre one of no order - and each atom's
- * radical electrons taking the place of hydrogens. Null where a block
+ * bond, in its order - a multi-centre one of no order - each atom's
+ * radical electrons taking the place of hydrogens, and a boron's hydrogens
+ * as the block states its valence: a BH3's, by which the count knows the
+ * atom that lends it its pair (perception/plainPair). Null where a block
  * cannot be read.
  */
 export function stereoGraphOf(molblocks: readonly string[]): { atoms: StereoAtom[]; bonds: StereoBond[] } | null {
@@ -183,14 +186,16 @@ export function stereoGraphOf(molblocks: readonly string[]): { atoms: StereoAtom
     const sums = ct.atoms.map(() => 0);
     for (const b of ct.bonds) {
       const o = b.endpoints?.length ? 0 : b.type;
-      bonds.push({ a: b.a1 + at, b: b.a2 + at, order: o });
+      bonds.push({ a: b.a1 + at, b: b.a2 + at, order: o, ...(b.endpoints?.length ? { endpoints: b.endpoints.map((i) => i + at), attach: b.attach ?? "all" } : {}) });
       const v = o === 4 ? 1.5 : o >= 1 && o <= 3 ? o : 0;
       sums[b.a1] += v;
       sums[b.a2] += v;
     }
     ct.atoms.forEach((a, i) => {
       const r = radicals(a.radical);
-      atoms.push({ el: a.symbol, charge: a.charge ?? 0, ...(r ? { hs: implicitHydrogens(a.symbol, Math.round(sums[i]) + r, a.charge ?? 0) } : {}) });
+      const stated = takesPairGroup13.has(a.symbol) && a.valence != null ? Math.max(0, a.valence - Math.round(sums[i])) : undefined;
+      const hs = stated ?? (r ? implicitHydrogens(a.symbol, Math.round(sums[i]) + r, a.charge ?? 0) : undefined);
+      atoms.push({ el: a.symbol, charge: a.charge ?? 0, ...(hs != null ? { hs } : {}) });
     });
   }
   return { atoms, bonds };

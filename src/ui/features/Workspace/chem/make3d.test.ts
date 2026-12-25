@@ -18,7 +18,7 @@ import { vdwRadius } from "../../../../lib/chem/elements";
 import { growingJudge } from "./growing";
 import { blocksRead } from "./menoIsomers";
 import { biarylWedged } from "./testdata/axesDrawn";
-import { askWords, asksFirst, axesBeside, bareAtomsOf, bareWords, blocksOf, blocksStill, conformersGrowing, conformersOf, conformersOnPage, firstLookOf, growOn, LOOK_FROM, LOOK_MOST, pageCount, pageRounds, drawnBlocksOf, formulaOf, standsForMolecule, likeOf, linkOf, moleculeOf, placeRow, rowFrom, signatureOf, takenOnPage, turnedOver, withinWindow, type Box, type Turned } from "./make3d";
+import { askWords, asksFirst, axesBeside, bareAtomsOf, bareWords, blockOf, blocksOf, blocksStill, conformersGrowing, conformersOf, conformersOnPage, firstLookOf, growOn, LOOK_FROM, LOOK_MOST, pageCount, pageRounds, drawnBlocksOf, formulaOf, standsForMolecule, likeOf, linkOf, moleculeOf, placeRow, rowFrom, signatureOf, takenOnPage, turnedOver, withinWindow, type Box, type Turned } from "./make3d";
 
 /** Ethanol drawn: C1-C2-O3, a bond's length apart. */
 const ethanol: Model = {
@@ -85,6 +85,9 @@ describe("a lone atom made in 3D", () => {
     // (one that stands for a molecule as before - HCl - and a label of nothing known, none)
     expect(drawnBlocksOf(lone("Cl"), [1])[0].molblock).not.toContain("VAL=");
     expect(drawnBlocksOf(lone("R"), [1])).toEqual([]);
+    // (a water and a methane beside an iron(II) and its chlorides, as a text gives them: H2O and CH4, the ions with none)
+    const beside: Model = { atoms: (["O", "C", "Fe", "Cl"] as const).map((el, i) => ({ id: i + 1, x: 4 * i, y: 0, r: 0.9, el, ...(el === "Fe" ? { charge: 2 } : el === "Cl" ? { charge: -1 } : {}) })), bonds: [] };
+    expect(blockOf(beside).molblock.split("\n").filter((l) => /^M {2}V30 [1-4] (O|C|Fe|Cl) /.test(l)).map((l) => /VAL=(-?\d+)/.exec(l)?.[1] ?? "")).toEqual(["", "", "-1", "-1"]);
     // (a salt drawn as its ions: each a part, the cation's and the anion's)
     const salt: Model = {
       atoms: [

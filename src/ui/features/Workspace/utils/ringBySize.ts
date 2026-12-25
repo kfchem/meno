@@ -11,15 +11,15 @@
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { bondLengthFrom } from "./magnified";
 import { ringGraph, roomOutsideRings } from "./ringsByHand";
-import { canTakeBond, valenceOrder, type Radical } from "../../../../lib/chem/perception/hydrogens";
+import { canTakeBond, type Radical } from "../../../../lib/chem/perception/hydrogens";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
-import { readAs } from "../chem/drawing";
+import { readAs, valenceTakenAt } from "../chem/drawing";
 import * as ownMath from "../../../../lib/ownMath";
 
 type Pt = { x: number; y: number };
 type Drawing = {
   atoms: readonly { id: number; x: number; y: number; magnified?: number; el?: string; abbrev?: unknown; charge?: number; radical?: Radical }[];
-  bonds: readonly { id: number; a: number; b: number; order?: number; dative?: boolean; coordination?: boolean; hydrogen?: boolean; quadruple?: boolean }[];
+  bonds: readonly { id: number; a: number; b: number; order?: number; dative?: boolean; coordination?: boolean; hydrogen?: boolean; quadruple?: true; endpoints?: number[]; attach?: "all" | "any" }[];
 };
 
 /** How far a regular ring of `n`, its sides `side` long, has its corners from its middle. */
@@ -69,7 +69,7 @@ export function joinRefused(drawing: Drawing, made: RingJoined): string | null {
       if (mine.length) return `${x.el} has no room for another bond`;
       continue;
     }
-    const sum = mine.reduce((t, b) => t + valenceOrder({ order: b.order ?? 1, dative: b.dative, coordination: b.coordination, hydrogen: b.hydrogen, quadruple: b.quadruple }, x.el), 0);
+    const sum = valenceTakenAt(id, drawing);
     // (each new bond but the last taken as had: the last must still find room)
     if (!canTakeBond(readAs(atom), sum + more - 1, x.charge ?? 0, x.radical)) return `${x.el} has no room for another bond`;
   }

@@ -35,7 +35,8 @@
  * - **Unpaired electrons.** Those the SMILES writes, by hydrogens fewer than its atom's valence leaves room for, as a drawn structure's
  *   are read (./perception/hydrogens `radicalWritten`). An atom bonded to a metal shares its one with it, in a single bond (`shared`):
  *   zinc and two [CH3] are dimethylzinc, as zinc's ion and two [CH3-] are, with no electron unpaired. A carbene's or a nitrene's two are the
- *   pair it lends the metal; what bonds and hydrogens it has beside them is given with it (`valences`), since its element does not say it.
+ *   pair it lends the metal; in no bond they are a singlet's where an atom beside the carbon has a pair to give it, an N-heterocyclic
+ *   carbene's, as on the page, and else taken as a triplet's; what bonds and hydrogens it has beside them is given with it (`valences`), since its element does not say it.
  * - **Lengths that are another compound's.** Where the molecule has no hydrogens a SMILES of another compound of the same skeleton can be
  *   laid on it, benzene's on cyclohexane. It is taken, and what the lengths say against its orders is given back (`lengths`, ./lengthsOff).
  * - **Refused**, in a sentence, the molecule as it was: a SMILES that cannot be read, one with other atoms, one whose atoms are joined
@@ -45,8 +46,8 @@ import { aromaticForm, AROMATIC } from "./perception/aromatic";
 import { metal } from "./perception/elements";
 import { aromaticIn } from "./perception/flatRings";
 import { isQuadruple } from "./perception/graph";
-import { radicalWritten, valenceCounts, type Radical } from "./perception/hydrogens";
-import { electronsBonded, lonePairsAt } from "./perception/lonePairs";
+import { radicalWritten, type Radical } from "./perception/hydrogens";
+import { electronsBonded, lonePairsAt, pairedAsDrawn } from "./perception/lonePairs";
 import { smallestRings } from "./perception/rings";
 import { clearSenseAt, clearTurnAt, leaningSenseAt } from "./perception/stereo/from3d";
 import { LEANS } from "./perception/stereo/geometry";
@@ -56,6 +57,7 @@ import { bondAt, metalCost, oxidesAt, oxideTold, shortestOf, sitesOf, type Short
 import { orderFromLength } from "./ordersFromGeometry";
 import { hydrogensOf } from "./protonation";
 import { readSmiles, type SmilesRead } from "./smiles";
+import { pageCounts } from "./smilesCounts";
 import { SmilesError, type Place } from "./smilesError";
 import { ordinal, SmilesNotRead } from "./smilesWhy";
 import { wantsHydrogens } from "./skeleton";
@@ -76,7 +78,7 @@ export type OrdersBond = { a1: number; a2: number; order?: number };
  * - `leftOut`: a metal and an atom near it with nothing to lend, whose bond is left out; `against`: those whose bond stays, though the SMILES has nothing for it there;
  * - `contacts`: two metals whose bond stays, that the SMILES writes apart;
  * - `shared`: an atom the SMILES writes with an unpaired electron, and the metal it shares it with, in the single bond between them;
- * - `valences`: how many bonds and hydrogens an atom that lends a metal a pair has beside it, where its element and charge do not say so: 2, a carbene's carbon, and one of carbon monoxide written [C]=O;
+ * - `valences`: how many bonds and hydrogens an atom that lends a metal a pair has beside it, where its element and charge do not say so: 2, a carbene's carbon, and one of carbon monoxide written [C]=O; and so of an adduct's two atoms joined by a plain line, 4 of Me3P-BH3's phosphorus and 4 of its boron;
  * - `elsewhere`: charges and unpaired electrons that alike groups could as well have, or that a metal has put where the lengths would not (`elsewhereAsWell`);
  * - `arranged`: the metals whose ligands' arrangement the SMILES writes, which is not compared; `isotopes`, whether it writes any.
  */
@@ -279,7 +281,7 @@ export function ordersFromSmiles(atoms: readonly OrdersAtom[], bonds: readonly O
     bonds: s.joined.map((b, k) => ({ a: b.a1, b: b.a2, order: read.orders[s.bonds[k]] })),
   };
   const form = aromaticForm(drawn).bonds;
-  const { unpaired, lends, own, open, line } = electronsOf(read);
+  const { unpaired, paired: inPair, byLine, lends, own, open, line } = electronsOf(read);
   const written = s.of.map((i, k): Written => ({ el: s.el[k], charge: read.atoms[i].charge ?? 0, hs: s.hs[k], radical: unpaired(i, 0), lends: lends[i], own: own[i], open: open[i], line: line[i] }));
   const near = lengthsFit(form, written, atoms, m, mBonds);
   // (an atom told by its hydrogens: every one, none, or all but carbon's, which a file may leave out)
@@ -418,8 +420,10 @@ export function ordersFromSmiles(atoms: readonly OrdersAtom[], bonds: readonly O
     paired.add(atom);
   }
   for (const atom of paired) radicals[atom] = undefined;
+  // (a carbene's two in no bond: a pair, a singlet, where an atom beside it says so)
+  laidOn.forEach((k, i) => radicals[m.of[k]] === "triplet" && inPair(s.of[i]) && (radicals[m.of[k]] = "singlet"));
   const shared = [...sharing].map(([atom, { metal }]) => ({ metal, atom })).sort((p, q) => p.atom - q.atom);
-  // (an atom that lends a pair: its other bonds and its hydrogens as the SMILES has them, where its element, its charge and its unpaired electrons leave it others)
+  // (an atom that lends a pair, or one of the two of a pair lent by a plain line, Me3P-BH3's: its other bonds and its hydrogens as the SMILES has them, where its element, its charge and its unpaired electrons leave it others)
   const valences: (number | undefined)[] = atoms.map(() => undefined);
   const covalent = s.of.map(() => 0);
   s.joined.forEach((b, k) => {
@@ -429,7 +433,7 @@ export function ordersFromSmiles(atoms: readonly OrdersAtom[], bonds: readonly O
   laidOn.forEach((k, i) => {
     const atom = m.of[k];
     const sum = covalent[i] + (sharing.has(atom) && s.el[i] === "C" ? 1 : 0);
-    if (lending.has(atom) && !outside[k] && hydrogensOf({ el: s.el[i], charge: charges[atom], radical: radicals[atom] }, sum) !== s.hs[i]) valences[atom] = sum + s.hs[i];
+    if ((lending.has(atom) || byLine.has(s.of[i])) && !outside[k] && hydrogensOf({ el: s.el[i], charge: charges[atom], radical: radicals[atom] }, sum) !== s.hs[i]) valences[atom] = sum + s.hs[i];
   });
   // (an atom that is not bonded to the metal it lies near is no other place at a metal)
   const apartFrom = new Set(leftOut.flatMap(({ atom }) => (lending.has(atom) || sharing.has(atom) ? [] : [atom])));
@@ -448,15 +452,17 @@ export function ordersFromSmiles(atoms: readonly OrdersAtom[], bonds: readonly O
 
 /**
  * What a SMILES's atoms have of electrons beside their bonds: those `unpaired`, by its hydrogens (`radicalWritten`) and the bonds an atom
- * has to atoms `outside` the SMILES, each in place of one; whether an atom has a pair to lend a metal (`lends`) - one of its `own`, a
+ * has to atoms `outside` the SMILES, each in place of one, and whether a carbene's two are a pair (`paired`: ./perception/lonePairs
+ * `pairedAsDrawn`); the atoms that lend or take a pair by a plain line (`byLine`: ./perception/plainPair); whether an atom has a pair to lend a metal (`lends`) - one of its `own`, a
  * lone pair or a carbene's two electrons, or that of a double or triple bond between carbons or of the bond of H2; whether, with none, it has an orbital a
  * metal can bond to (`open`) - its pi bond's, a carbocation's or a borane's empty one; and whether it has two pi bonds, in a line (`line`).
  */
-function electronsOf(read: SmilesRead): { unpaired: (i: number, outside: number) => Radical | undefined; lends: boolean[]; own: boolean[]; open: boolean[]; line: boolean[] } {
+function electronsOf(read: SmilesRead): { unpaired: (i: number, outside: number) => Radical | undefined; paired: (i: number) => boolean; byLine: ReadonlySet<number>; lends: boolean[]; own: boolean[]; open: boolean[]; line: boolean[] } {
   const atoms = read.atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}) }));
-  const bonds = read.bonds.map((b, k) => ({ a: b.a1, b: b.a2, order: read.orders[k], ...(b.coordination ? { coordination: true } : {}) }));
-  const counted = valenceCounts(atoms, bonds).hs;
-  const taken = electronsBonded(atoms.map((a, i) => ({ ...a, hs: read.hydrogens[i] })), bonds);
+  const bonds = read.bonds.map((b, k) => ({ a: b.a1, b: b.a2, order: read.orders[k], ...(isQuadruple(b) ? { quadruple: true } : {}), ...(b.coordination ? { coordination: true } : {}) }));
+  const { hs: counted, pairs } = pageCounts(read, atoms, bonds);
+  const written = atoms.map((a, i) => ({ ...a, hs: read.hydrogens[i] }));
+  const taken = electronsBonded(written, bonds);
   const shared = new Set(bonds.flatMap((b) => ((b.order > 1 && atoms[b.a].el === "C" && atoms[b.b].el === "C") || (atoms[b.a].el === "H" && atoms[b.b].el === "H") ? [b.a, b.b] : [])));
   // (one unpaired electron is no pair; a carbene's two are counted as one)
   const own = atoms.map((a, i) => lonePairsAt(a.el, a.charge ?? 0, taken[i], 0) > 0);
@@ -464,6 +470,8 @@ function electronsOf(read: SmilesRead): { unpaired: (i: number, outside: number)
   for (const b of bonds) for (const i of b.coordination ? [] : [b.a, b.b]) pi[i] += b.order - 1;
   return {
     unpaired: (i, outside) => radicalWritten(read.atoms[i].hs, counted[i] - outside),
+    paired: (i) => pairedAsDrawn(i, written, bonds),
+    byLine: new Set(pairs.flatMap(({ donor, taker, told }) => (told ? [donor, taker] : []))),
     lends: own.map((has, i) => has || shared.has(i)),
     own,
     open: atoms.map((a, i) => (PI.has(a.el) && pi[i] > 0) || (a.el === "C" && (a.charge ?? 0) > 0) || (a.el === "B" && !a.charge && taken[i] < 4)),

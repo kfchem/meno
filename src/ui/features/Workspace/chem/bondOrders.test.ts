@@ -361,7 +361,11 @@ describe("a molecule in 3D's bond orders, sought from its shape", () => {
     const ring = (from: number) => [0, 1, 2, 3, 4, 5].map((k) => `${from + k}-${from + ((k + 1) % 6)}:1.40`).join(" ");
     expect(await asRadical(Array.from({ length: 19 }, () => "C").join(" "), `1-2:1.45 1-8:1.45 1-14:1.45 ${ring(2)} ${ring(8)} ${ring(14)}`, "[C](c1ccccc1)(c2ccccc2)c3ccccc3")).toEqual({ radicals: ["C1 doublet"], hydrogens: "0 0 1 1 1 1 1 0 1 1 1 1 1 0 1 1 1 1 1", multiplicity: 2 });
     // (an N-heterocyclic carbene: none on the carbon between the nitrogens; nitric oxide; superoxide; dimethylaminyl)
-    expect(await asRadical("C N C C N C C", "1-2:1.36 2-3:1.39 3-4:1.34 4-5:1.39 5-1:1.36 2-6:1.46 5-7:1.46", "[C]1N(C)C=CN1C")).toEqual({ radicals: ["C1 triplet"], hydrogens: "0 0 1 1 0 3 3", multiplicity: 3 });
+    expect(await asRadical("C N C C N C C", "1-2:1.36 2-3:1.39 3-4:1.34 4-5:1.39 5-1:1.36 2-6:1.46 5-7:1.46", "[C]1N(C)C=CN1C")).toEqual({ radicals: ["C1 singlet"], hydrogens: "0 0 1 1 0 3 3", multiplicity: 1 });
+    // (diphenylcarbene, a triplet in its ground state, which its SMILES does not say: taken as one, and said (./ordersSaid))
+    expect(await asRadical(Array.from({ length: 13 }, () => "C").join(" "), `1-2:1.43 1-8:1.43 ${ring(2)} ${ring(8)}`, "[C](c1ccccc1)c2ccccc2")).toEqual({ radicals: ["C1 triplet"], hydrogens: "0 0 1 1 1 1 1 0 1 1 1 1 1", multiplicity: 3 });
+    // (trimethylphosphine-borane, its line a pair lent: no electron unpaired on the P, as on the page)
+    expect(await asRadical("P B C C C", "1-2:1.90 1-3:1.82 1-4:1.82 1-5:1.82", "[P]([BH3])(C)(C)C")).toEqual({ radicals: [], hydrogens: "0 3 3 3 3", multiplicity: 1 });
     expect(await asRadical("N O", "1-2:1.15", "[N]=O")).toEqual({ radicals: ["N1 doublet"], hydrogens: "0 0", multiplicity: 2 });
     expect(await asRadical("O O", "1-2:1.33", "[O-][O]")).toMatchObject({ radicals: ["O2 doublet"], hydrogens: "0 0", multiplicity: 2 });
     expect(await asRadical("C N C", "1-2:1.45 2-3:1.45", "C[N]C")).toEqual({ radicals: ["N2 doublet"], hydrogens: "3 0 3", multiplicity: 2 });

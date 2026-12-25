@@ -6,7 +6,6 @@
 import { drawnAsSaid, labelRead, standingBeside } from "../../../../lib/chem/abbreviationPlace";
 import { chemistry, setAtLabel } from "../../../../lib/chem/molecule";
 import type { DrawingModel } from "../../../../lib/layout/drawingOf";
-import { etaBondedAtomByAtom } from "../../../../lib/layout/perceive";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { coordinatesDrawnOut } from "../document";
 import type { Model } from "../store/types";
@@ -17,7 +16,7 @@ type Drawing = Pick<Model, "atoms" | "bonds">;
 /** How many of each element and isotope `m` holds, by symbol, a mass number before it (2H, 13C); a label Meno has no group for as the label it is. */
 export function atomsHeld(m: Drawing): Map<string, number> {
   const { drawing: out } = labelsAsAtoms(m);
-  const undrawn = undrawnBound(out);
+  const undrawn = undrawnHydrogens(out);
   const held = new Map<string, number>();
   const add = (el: string, n: number) => n && held.set(el, (held.get(el) ?? 0) + n);
   for (const a of out.atoms) {
@@ -74,23 +73,6 @@ export function labelsAsAtoms(m: DrawingModel): { drawing: DrawingModel; heads: 
   const within = [...groups].flatMap(([id, s]) => s.bonds.map((b) => ({ ...b, a: first.get(id)! + b.a1, b: first.get(id)! + b.a2, order: b.order ?? 1 })));
   const heads = new Map([...groups].map(([id, s]) => [id, first.get(id)! + (s.attach[0] ?? 0)]));
   return { drawing: { atoms, bonds: [...bonds, ...within] as unknown as DrawingModel["bonds"] }, heads };
-}
-
-/**
- * The H of each atom of `m` not drawn - of a ring or a chain bonded to a metal atom by atom, ferrocene drawn with ten bonds, as of the
- * same bound by one bond to its centre, which Clean-up makes of it (./engineLayout, ./eta): none of its carbons an H fewer for a bond to
- * the metal. But where a valence is stated for one: its H are what all its bonds leave of it, the metal's too, and are held to that.
- */
-function undrawnBound(m: DrawingModel): Map<number, number> {
-  const undrawn = undrawnHydrogens(m);
-  const index = new Map(m.atoms.map((a, i) => [a.id, i]));
-  const bonds = m.bonds.map((b) => ({ a: index.get(b.a)!, b: index.get(b.b)!, order: b.order }));
-  const bound = etaBondedAtomByAtom({ atoms: m.atoms.map((a) => ({ el: readAs(a) })), bonds });
-  if (!bound.length) return undrawn;
-  const taken = new Set(bound.flatMap((r) => r.bonds));
-  const free = undrawnHydrogens({ ...m, bonds: m.bonds.filter((_, i) => !taken.has(i)) });
-  for (const i of bound.flatMap((r) => r.ring)) if (m.atoms[i].valence == null) undrawn.set(m.atoms[i].id, free.get(m.atoms[i].id) ?? 0);
-  return undrawn;
 }
 
 /** Whether `now` holds the atoms `was` holds: as many of each element and of each isotope. */

@@ -75,7 +75,10 @@ specification writes it, except at these places, each by one rule:
    specification reads an N with five bonds.
 2. An atom with more bonds than Meno's page allows is refused, named
    (`tooManyBonds`). The specification reads it, and gives an N with four
-   bonds one H.
+   bonds one H. An atom the page marks is read all the same where it is a
+   P⁺ of up to six bonds or an S⁺ of up to seven, and the elements below
+   them: an oxide written with its =O and its charges both,
+   `C[P+](=O)(C)(C)[O-]` (`mostRead`).
 3. A neutral C#O bonded by its C to a metal - written as Meno writes it,
    `[Ni]<-[C]#O`, or plainly, `O#C[Ni]` - is read as the page's carbonyl
    ligand, its C lending its pair to the metal (`carbonylLigands`); one
@@ -93,8 +96,10 @@ specification writes it, except at these places, each by one rule:
 7. The lent bonds `->`, lent by the atom before it, and `<-`, by the atom
    after it, at a ring's digit too, are read: to a metal a coordination
    bond, between two main-group atoms a single bond with its charges
-   (`lib/chem/perception/lentBond.ts`). Meno writes them. The specification
-   has no such bond.
+   (`lib/chem/perception/lentBond.ts`) - but from the atoms of a ring or a
+   chain to a tin, a lead or a bismuth that binds it face-on, a stannocene
+   drawn with dashed lines, as to any metal: lent, and no charge. Meno
+   writes them. The specification has no such bond.
 8. `te` is read as an aromatic symbol in brackets. The specification's list
    ends at `se` and `as`.
 9. A `/` or `\` at both ends of one ring bond is read by what it says at
@@ -724,8 +729,24 @@ Each point is resolved by the plan below (see *Every point resolved*).
       made by a step keeps each atom class as its atom's map number
       (`[CH3:1]`), and a bracket atom one or two short of the H's the
       page counts there is a radical - one unpaired electron a doublet
-      (TEMPO's `[O]`, `[CH3]`), two a triplet (`[CH2]`), as a MOL file's
-      RAD gives them; more, none (`[C]`). The plugin that reads SMILES
+      (TEMPO's `[O]`, `[CH3]`), two a triplet for any element but these
+      (`[O]`, `[NH]`), as a MOL file's RAD gives them; more, none (`[C]`).
+      A carbene's carbon two short is a singlet, its two electrons a pair,
+      where an atom beside it has a lone pair to give it - an N, an O, a
+      sulfide's S, an F, a Cl or a Br: an N-heterocyclic carbene
+      (`CN1C=CN(C)[C]1`), a methoxycarbene, CO written `[C]=O`,
+      dichlorocarbene - and so is a silylene and a germylene. Any other
+      (`[CH2]`, `CC[C]CC`) may be a singlet or a triplet: the drawing marks
+      neither, and it is said, "Its 1st atom, [CH2], is a carbene, and
+      whether a singlet or a triplet is not given: a calculation takes a
+      singlet unless given its multiplicity." A carbon short beside a metal
+      (`CN1C=CN(C)[C]1[Ag]Cl`) has no electron of its own: it is a carbene
+      on that metal, its pair the metal's
+      (lib/chem/perception/lonePairs `pairedAsDrawn`). So are the atoms of
+      an adduct written by a plain bond (`C[P](C)(C)[BH3]`,
+      `CN1C=CN(C)[C]1[BH3]`): the donor has the H's it is written with and
+      no electron of its own (docs/EDITOR-2D.md, *A pair lent by a plain
+      line*). The plugin that reads SMILES
       draws one only where Meno's engine cannot lay it out - or where
       its drawing would leave out what the text gives - and that plugin
       is at hand already, said "Drawn as it came"; nothing is set up or

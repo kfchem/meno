@@ -125,7 +125,7 @@ describe("what a drawing holds", () => {
     };
     const laid = await laidOut(ferrocene);
     expect(laid.bonds.filter((b) => b.endpoints?.length)).toHaveLength(2);
-    expect([said(ferrocene), said(laid)]).toEqual([{ Fe: 1, C: 10, H: 12 }, { Fe: 1, C: 10, H: 12 }]);
+    expect([said(ferrocene), said(laid)]).toEqual([{ Fe: 1, C: 10, H: 10 }, { Fe: 1, C: 10, H: 10 }]);
     // (a file that states each CH's valence, the bond to the iron in it - five, and four at the one with no double bond: C10H10Fe, and
     //  held to that - a carbon that lost its bond and kept its five would have two H)
     const five = (m: Model, less = 0): Model => ({ ...m, atoms: m.atoms.map((a) => (a.el === "C" ? { ...a, valence: ((a.id - 2) % 5 === 4 ? 4 : 5) - less } : a)) });

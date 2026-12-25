@@ -117,7 +117,8 @@ export function lentFormDrawn(part: Model, within?: ReadonlySet<number>): Model 
   const lentHere = (b: Model["bonds"][number]) => (b.dative || b.coordination) && (!within || (within.has(b.a) && within.has(b.b)));
   if (!part.bonds.some(lentHere)) return part;
   const index = new Map(part.atoms.map((a, i) => [a.id, i]));
-  const bonds = part.bonds.filter((b) => lentHere(b) && index.has(b.a) && index.has(b.b));
+  // (every bond, the lent ones told by their kind: which atoms of a ligand are bound to a metal face-on is asked of the whole structure)
+  const bonds = part.bonds.filter((b) => index.has(b.a) && index.has(b.b)).map((b) => (lentHere(b) ? b : { ...b, dative: undefined, coordination: undefined }));
   const form = lentForm(
     // (each atom as a reader of elements takes it: a label, or a group held under an element's symbol, is no element)
     part.atoms.map((a) => ({ el: readAs(a), charge: a.charge })),

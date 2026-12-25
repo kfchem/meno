@@ -20,6 +20,9 @@ import { NOMINAL_BOND_LENGTH } from "./acs";
 import { countNearer } from "./countGap";
 import { insidePolygon } from "../layout/geometry";
 import { metal, notMetal } from "./perception/elements";
+import { faceOnValence } from "./perception/faceOn";
+import { lentMore } from "./perception/hydrogens";
+import { plainPairs } from "./perception/plainPair";
 import { readUnits } from "./abbreviations";
 import { factsOf } from "./perception/facts";
 import { runsOf } from "./perception/stereo/runs";
@@ -2523,20 +2526,34 @@ const ELEMENT_SYMBOLS = new Set(ELEMENTS.map((e) => e.symbol));
 
 /**
  * Each atom's bond orders summed as its label's H are counted from them (`labelHydrogens`): toward its own valence (a dative bond
- * as perception/hydrogens `valenceOrder` counts it, at either end), toward a valence a file sets (molecule `setValenceOrder`), and
- * its bonds to metals.
+ * as perception/hydrogens `valenceOrder` counts it, at either end; a line to a metal that binds its ligand face-on what the metal takes,
+ * perception/faceOn; a plain line that holds a donor's pair what an arrow takes, perception/plainPair), toward a valence a file sets
+ * (molecule `setValenceOrder`), and its bonds to metals.
  */
 export function bondValenceSums(atoms: readonly Atom[], bonds: readonly Bond[]): { orderSum: Map<number, number>; setSum: Map<number, number>; toMetals: Map<number, number> } {
   const orderSum = new Map<number, number>();
   const setSum = new Map<number, number>();
   const toMetals = new Map<number, number>();
-  for (const b of bonds) {
-    const kind = { ...b, dative: bondKind(b) === "dative" };
-    for (const [i, j] of [[b.a1, b.a2], [b.a2, b.a1]] as const) {
-      orderSum.set(i, (orderSum.get(i) ?? 0) + valenceOrder(kind, atoms[i]?.el, i === b.a2 ? atoms[j]?.el : undefined));
-      if (metal.has(atoms[j]?.el ?? "")) toMetals.set(i, (toMetals.get(i) ?? 0) + valenceOrder(kind, atoms[i]?.el, i === b.a2 ? atoms[j]?.el : undefined));
-      setSum.set(i, (setSum.get(i) ?? 0) + setValenceOrder(kind, atoms[i]?.el));
+  const add = (to: Map<number, number>, i: number, order: number) => void to.set(i, (to.get(i) ?? 0) + order);
+  const [lines, orders] = [bonds.map((b) => ({ ...b, a: b.a1, b: b.a2, dative: bondKind(b) === "dative" })), bonds.map((b) => b.order)];
+  const faceOn = faceOnValence(atoms, lines, orders);
+  lines.forEach((b, k) => {
+    for (const [i, j] of [[b.a, b.b], [b.b, b.a]] as const) {
+      const order = faceOn?.lines.get(k) ?? valenceOrder(b, atoms[i]?.el, i === b.b ? atoms[j]?.el : undefined);
+      add(orderSum, i, order);
+      if (metal.has(atoms[j]?.el ?? "")) add(toMetals, i, order);
+      add(setSum, i, setValenceOrder(b, atoms[i]?.el, atoms[j]?.el));
     }
+  });
+  faceOn?.held.forEach((order, i) => [orderSum, toMetals].forEach((sum) => add(sum, i, order)));
+  // (its hydrogens told of an atom a file sets the valence of: a BH3's count with its boron's bonds)
+  const told = atoms.map((a, i) => (a.valence != null ? { ...a, hs: Math.max(0, a.valence - (setSum.get(i) ?? 0)) } : a));
+  for (const pair of plainPairs(told, lines, orders, atoms.map((_, i) => orderSum.get(i) ?? 0), faceOn?.lines)) {
+    if (!pair.told) continue;
+    const more = lentMore(atoms[pair.donor].el);
+    add(orderSum, pair.donor, more);
+    if (metal.has(atoms[pair.taker].el)) add(toMetals, pair.donor, more);
+    add(orderSum, pair.taker, -1);
   }
   return { orderSum, setSum, toMetals };
 }

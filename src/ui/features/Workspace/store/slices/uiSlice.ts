@@ -19,8 +19,8 @@ import { keptAsWords, madeWords, shortLabel, wordsHead, wordsSaid } from "../../
 import { typedOutward } from "../../chem/labelOutward";
 import { labelTextOf, readLabel } from "../../utils/labelTyping";
 import { abbreviationOf, labelRefused } from "../../../../../lib/chem/abbreviations";
+import { undrawnHydrogens } from "../../../../../lib/layout/drawingOf";
 import { hydrogensKept } from "../../../../../lib/chem/labelOnBonds";
-import { hydrogensOn } from "../../../../../lib/chem/perception/hydrogens";
 import { ELEMENTS } from "../../../../../lib/chem/elements";
 import { twoWays } from "../../../../../lib/chem/labelTurned";
 import { restyledDocument } from "../../restyle";
@@ -433,12 +433,7 @@ const HYDROGENS = ["no H", "one H", "two H", "three H", "four H"];
 
 const NAMES = new Map(ELEMENTS.map((e) => [e.symbol, e.name]));
 
-/** How many H an atom of `model` carries, as its bonds leave it (lib/chem/perception/hydrogens). */
+/** How many H an atom of `model` carries, as its bonds leave it (lib/layout/drawingOf). */
 function hydrogensDrawn(model: Pick<Model, "atoms" | "bonds">, a: Atom): number {
-  const at = new Map(model.atoms.map((x, i) => [x.id, i]));
-  return hydrogensOn(
-    model.atoms,
-    model.bonds.map((b) => ({ ...b, a: at.get(b.a)!, b: at.get(b.b)! })),
-    at.get(a.id)!,
-  );
+  return undrawnHydrogens(model).get(a.id) ?? 0;
 }

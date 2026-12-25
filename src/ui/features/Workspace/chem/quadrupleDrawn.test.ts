@@ -11,7 +11,9 @@ import { undrawnHydrogens } from "./drawing";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
-import { drawnFromSmiles } from "../utils/smilesDrawn";
+import { drawnFromSmiles, ownElectrons } from "../utils/smilesDrawn";
+import { ordersFromSmiles } from "../../../../lib/chem/ordersFromSmiles";
+import { readSmiles } from "../../../../lib/chem/smiles";
 import { bondKindMenu } from "../utils/bondKinds";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import { quadrupleCopied, quadrupleSaid } from "./quadrupleWritten";
@@ -61,8 +63,20 @@ describe("a quadruple bond on the page", () => {
     expect(identityOfDrawn(drawnFromSmiles(smiles.replace("$", "#"))).text).not.toBe(identityOfDrawn(m).text);
   });
 
+  it("leaves no electron unpaired on an atom written without a hydrogen: [C]$[C] typed is C2, and [C]#[C] has one on each carbon", () => {
+    const own = (smiles: string) => [...ownElectrons(readSmiles(smiles))];
+    expect(own("[C]$[C]")).toEqual([]);
+    expect(own("[C]#[C]")).toEqual([[0, "doublet"], [1, "doublet"]]);
+    const orders = (smiles: string) => ordersFromSmiles([{ el: "C", x: 0, y: 0, z: 0 }, { el: "C", x: 1.24, y: 0, z: 0 }], [{ a1: 0, a2: 1, order: 1 }], smiles);
+    expect(orders("[C]$[C]")).toMatchObject({ bonds: [{ order: 3, quadruple: true }], radicals: [undefined, undefined] });
+    expect(orders("[C]#[C]")).toMatchObject({ bonds: [{ order: 3 }], radicals: ["doublet", "doublet"] });
+  });
+
   it("takes four of a carbon's valence, and is one too many for a nitrogen", () => {
     expect(whatItIs(drawnFromSmiles("C$C"))).toMatchObject({ formula: "C2", quadruple: 1 });
+    // (a valence of four set on its carbons, as a file sets one: all of it the bond's, no hydrogen left, and no bond too many)
+    const c2 = drawnFromSmiles("C$C");
+    expect(overBondedDrawn({ ...c2, atoms: c2.atoms.map((a) => ({ ...a, valence: 4 })) }).size).toBe(0);
     const n2 = drawnFromSmiles("N#N");
     expect(overBondedDrawn(n2).size).toBe(0);
     expect([...overBondedDrawn({ ...n2, bonds: n2.bonds.map((b) => ({ ...b, quadruple: true as const })) }).values()]).toEqual([

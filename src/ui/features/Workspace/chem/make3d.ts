@@ -227,9 +227,11 @@ export function structuresMade(model: Model, atoms: Iterable<number>): Model[] {
 export function blockOf(part: Model): Block {
   // (a ring or chain bound to a metal through all its atoms, as one multi-centre bond: etaBound. A bare atom - Na+, a
   //  lone metal - as Meno counts it, with no hydrogens, which a reader would add to a lone Na: its valence written,
-  //  none, where the drawing sets none of its own)
+  //  none, where the drawing sets none of its own. A water or a methane beside one, as a text of several parts gives
+  //  them, keeps its own)
   const bare = !standsForMolecule(part);
-  const asked = etaBound(bare ? { ...part, atoms: part.atoms.map((a) => ({ ...a, valence: a.valence ?? 0 })) } : part);
+  const hs = undrawnHydrogens(part);
+  const asked = etaBound(bare ? { ...part, atoms: part.atoms.map((a) => (hs.get(a.id) ? a : { ...a, valence: a.valence ?? 0 })) } : part);
   const index = molIndex(asked);
   // (a centre the drawing shows by depth alone - a cage in perspective, no wedge - given the wedge that says it, as a file is:
   //  chem/drawing `forFlatReaders`. It adds an H where the engine drew one, after every atom and bond of the part and its

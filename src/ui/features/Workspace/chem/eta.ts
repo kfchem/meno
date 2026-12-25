@@ -10,6 +10,8 @@
 import { isMetal } from "../../../../lib/layout/perceive";
 import { readAs } from "./drawing";
 import { allylCurve } from "../../../../lib/chem/allylArc";
+import { boundAt } from "../../../../lib/chem/perception/faceOn";
+import { valenceCounts, type CountedBond } from "../../../../lib/chem/perception/hydrogens";
 import type { Atom, Bond, Model } from "../store/types";
 import { ringsOf } from "../utils/rings";
 
@@ -31,6 +33,37 @@ export function hapticStars(model: Graph): Set<number> {
   }
   starsOf.set(model.bonds, { atoms: model.atoms, stars });
   return stars;
+}
+
+/**
+ * What each atom of `systems` has to state as its valence, by id, to keep the hydrogens it has in `model` where a metal's lines to a ring or a
+ * chain become one bond to its centre, `left` the bonds that stay: a pyrrolyl's N or a phosphole's P drawn with a line to the metal has no
+ * H, the line one of its bonds, and one bond to the centre does not say so. None for an atom that keeps them as it is (a carbon), and none
+ * for one that states its valence already.
+ */
+export function valencesKept(model: Graph, left: readonly Bond[], systems: readonly { metal: number; atoms: readonly number[] }[]): Map<number, number> {
+  const index = new Map(model.atoms.map((a, i) => [a.id, i]));
+  // (the stars the new bonds end at, after the drawing's own atoms)
+  const atoms = [
+    ...model.atoms.map((a) => ({ el: readAs(a), ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}) })),
+    ...systems.map(() => ({ el: "*", hs: 0 })),
+  ];
+  const counted = (bonds: readonly Bond[]) => bonds.map((b): CountedBond => ({ ...b, a: index.get(b.a)!, b: index.get(b.b)!, ...boundAt(b, index) }));
+  const centred = systems.map(({ metal, atoms: at }, k): CountedBond => ({
+    a: index.get(metal)!,
+    b: model.atoms.length + k,
+    order: 1,
+    coordination: true,
+    endpoints: at.map((id) => index.get(id)!),
+  }));
+  const was = valenceCounts(atoms, counted(model.bonds));
+  const now = valenceCounts(atoms, [...counted(left), ...centred]);
+  const out = new Map<number, number>();
+  for (const id of new Set(systems.flatMap((s) => s.atoms))) {
+    const i = index.get(id)!;
+    if (model.atoms[i].valence == null && was.hs[i] !== now.hs[i]) out.set(id, Math.round(now.drawn[i]) + was.hs[i]);
+  }
+  return out;
 }
 
 /** The middle of `ids` among `at`, or null where any is missing. */

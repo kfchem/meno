@@ -703,6 +703,15 @@ and display (M  SDD, FIELDDISP) as its file gave them -
 the display as the file wrote it, its place not followed; a haptic bond
 with its endpoints (V3000).
 
+A label's group is written out as atoms, placed on from its bond. Where
+that bond is a double one - NBoc or NTs on a C=N - the group lies on one
+side of it only because it has to lie somewhere, and the label says no E or
+Z: the bond is written as either (V2000's stereo 3, V3000's CFG=2), so that
+no reader takes a side from the places of the atoms (`lib/chem/molWriter`
+`withSidesOpen`). Not one that has no cis or trans - two groups alike on
+the carbon, an S=N - and not one whose side the drawing says: a group held
+under its label as it was drawn, or another bond drawn on the label's atom.
+
 Mapping numbers, inversion and retention, exact change and reacting
 centres go in their fields. A V2000 atom's charge, doublet radical and
 mass difference go in the atom block's ccc and dd fields too, where they
@@ -786,7 +795,11 @@ so that it finds the hydrogens Meno counts and no more:
   it no further than its bonds, a reader on to a higher valence with an H;
 - a P, an S or an Se bonded to a metal: Meno chooses its valence by its
   bonds to non-metals alone (a phosphine on Pd is P(III), no H), a reader
-  by all of them (P(V), with an H).
+  by all of them (P(V), with an H);
+- an atom of a ring, a chain or an alkene bound to a metal face-on, and an
+  atom whose pair a plain line holds (a ring carbene's carbon on a metal,
+  the P of Me3P-BH3), where a reader's count of the lines gives another
+  number (docs/EDITOR-2D.md).
 
 The valence stated is the atom's bonds' orders as a reader sums them, and
 the hydrogens Meno counts: a single, double or triple bond its order; a

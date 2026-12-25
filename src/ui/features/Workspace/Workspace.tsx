@@ -10,7 +10,7 @@ import { bondKindMenu } from "./utils/bondKinds";
 import { crossingMenu } from "./chem/crossings";
 import { branchable, type ArrowKind, type ArrowLonger, type ArrowWeight } from "../../../lib/chem/reactionArrow";
 import { headBy, headsOf } from "../../../lib/chem/arrowBranches";
-import { canTakeBond, valenceOrder } from "../../../lib/chem/molecule";
+import { canTakeBond } from "../../../lib/chem/molecule";
 import { usePresentingWindow } from "../../presenting";
 import { typefaceRead } from "../../fonts/typefaces";
 import { Canvas } from "@react-three/fiber";
@@ -125,7 +125,7 @@ import PartMenu, { type CanvasCommand, type MenuMolecule3D, type MenuTarget } fr
 import { deleteFromMenu } from "./menuDelete";
 import { aboutDrawing, linkFromMenu, menuTargetGone, pushFromMenu } from "./utils/menuTarget";
 import { lonePairsOn, tailOf } from "./utils/pushes";
-import { readAs } from "./chem/drawing";
+import { readAs, valenceTakenAt } from "./chem/drawing";
 import ColourCard, { type ColourTarget } from "./ColourCard";
 import CornersCard from "./CornersCard";
 import SettingsStyleAsk from "./SettingsStyleAsk";
@@ -3435,8 +3435,7 @@ function WorkspaceContent({
           onChain={(() => {
             const a = menu.kind === "atom" && menu.id != null ? model.atoms.find((x) => x.id === menu.id) : undefined;
             if (!a) return undefined;
-            const sum = model.bonds.reduce((n, b) => (b.a === a.id || b.b === a.id ? n + valenceOrder(b, a.el) : n), 0);
-            return canTakeBond(readAs(a), sum, a.charge ?? 0, a.radical)
+            return canTakeBond(readAs(a), valenceTakenAt(a.id, model), a.charge ?? 0, a.radical)
               ? () => store.getState().startExtend(a.id, "chain", true)
               : undefined;
           })()}

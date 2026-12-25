@@ -12,7 +12,7 @@ import { lonePairCentres } from "./lonePairCentres";
 import { implicitHydrogens } from "./molecule";
 import { arrangedCentre, metal } from "./perception/elements";
 import { bondingPairs, isQuadruple } from "./perception/graph";
-import { NORMAL_VALENCES, valenceOrder } from "./perception/hydrogens";
+import { mostRead, NORMAL_VALENCES, valenceOrder } from "./perception/hydrogens";
 import { kekulized, kekulizedBySystem, outsideRingRefused, outsideRingSaid, systemLeft } from "./perception/kekule";
 import { symmetryClasses } from "./perception/symmetry";
 import { lentForm } from "./perception/lentBond";
@@ -352,13 +352,15 @@ export function fiveBondNitrogen(atoms: SmilesAtom[], bonds: SmilesBond[]): void
 /**
  * The atoms with more bonds than they take (SO-Q2, A): Meno's one rule (./perception/overBonded `overBonded`), each atom's bonds'
  * orders and its H summed against the most its element takes at its charge - a carbon of five bonds, an uncharged N of four. Each said
- * by its place: "its 2nd atom, C, has 6 bonds, more than it can take". An atom with a charge past what any atom carries and no most
- * said is not judged here.
+ * by its place: "its 2nd atom, C, has 6 bonds, more than it can take". One of an oxide written with its =O and its charges both, the P+
+ * of C[P+](=O)(C)(C)[O-], is read (./perception/hydrogens `mostRead`), and marked on the page. An atom with a charge past what any atom
+ * carries and no most said is not judged here.
  */
 export function tooManyBonds(g: Pick<Graph, "atoms" | "bonds" | "atomPlaces">, hydrogens: readonly number[], orders: readonly number[]): SmilesError[] {
   const over = overBonded(
     g.atoms.map((a, i) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}), hs: hydrogens[i] })),
     g.bonds.map((b, k) => ({ a: b.a1, b: b.a2, order: orders[k], ...(b.coordination ? { coordination: true } : {}), ...(isQuadruple(b) ? { quadruple: true } : {}) })),
+    mostRead,
   );
   return [...over].flatMap(([i, { valence, most }]) =>
     most == null ? [] : [new SmilesError("too-many-bonds", `its ${ordinal(i + 1)} atom, ${withCharge(g.atoms[i].el, g.atoms[i].charge ?? 0)}, has ${valence} bonds, more than it can take`, g.atomPlaces[i], i)],

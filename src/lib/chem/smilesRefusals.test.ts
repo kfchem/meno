@@ -199,6 +199,20 @@ describe("SO-Q2 (A): any other atom with more bonds than it can take, refused wi
     expect(refusal("CN(C)(C)C")).toMatchObject({ code: "too-many-bonds", at: 1, length: 1, message: "its 2nd atom, N, has 4 bonds, more than it can take" });
   });
 
+  it("reads an oxide written with its =O and its charges both - its atom marked on the page, not refused - and no atom of a bond more", () => {
+    for (const smiles of ["C[P+](=O)(C)(C)[O-]", "C[As+](=O)(C)(C)[O-]", "C[S+](=O)(=O)(C)[O-]", "[O-][S+2](=O)(C)(C)[O-]", "[O-][Cl+](=O)(=O)=O"]) expect(refusal(smiles), smiles).toBeNull();
+    expect(refusal("C[P+](=O)(=O)(C)[O-]")).toMatchObject({ code: "too-many-bonds", at: 1, message: "its 2nd atom, P+, has 7 bonds, more than it can take" });
+    expect(refusal("C[S+](=O)(=O)(=O)[O-]")).toMatchObject({ code: "too-many-bonds", at: 1, message: "its 2nd atom, S+, has 8 bonds, more than it can take" });
+    // (an N+, an O+: four bonds and three, as on the page)
+    expect(refusal("C[N+](C)(C)(C)C")?.code).toBe("too-many-bonds");
+    expect(refusal("C[O+](C)(C)C")?.code).toBe("too-many-bonds");
+  });
+
+  it("reads an adduct of an S(VI) or a P(V) with a borane, its bond the pair's; an N of four other bonds, no", () => {
+    for (const smiles of ["CS(C)(=O)(=O)[BH3]", "CP(C)(=O)(O)[B](F)(F)F", "C[N](C)(C)[BH3]"]) expect(refusal(smiles), smiles).toBeNull();
+    expect(refusal("CN(C)(C)(C)[BH3]")).toMatchObject({ code: "too-many-bonds", at: 1, message: "its 2nd atom, N, has 4 bonds, more than it can take" });
+  });
+
   it("reads what Meno's page takes: P(V), S(VI), an N+ of four, a bracket atom with its H written", () => {
     for (const smiles of ["CP(C)(C)(C)C", "FS(F)(F)(F)(F)F", "CS(C)(=O)=O", "C[N+](C)(C)C", "[SiH4]", "F[I](F)(F)(F)F"]) expect(refusal(smiles), smiles).toBeNull();
   });

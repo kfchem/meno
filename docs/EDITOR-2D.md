@@ -1466,6 +1466,53 @@ the file - a plugin asked for the structure's SMILES, a program it is
 opened in - lifts it by a rule of its own (lib/chem/molWriter
 `metalBoundValences`). In 3D, where its hydrogens are all atoms, its
 valence is its bonds.
+**A ring, a chain or an alkene bound to a metal face-on** has the
+hydrogens of the ligand it is, however it is drawn
+(lib/chem/perception/faceOn): ferrocene is C10H10Fe drawn with a line
+from the iron to each of the ten carbons, solid or dashed, its rings with
+their double bonds, with single bonds alone or as the ions, and drawn with
+one line to each ring's centre. The metal is bound to the ligand's
+electrons, not to each atom: a line to an atom with a double bond, a
+charge or an unpaired electron of its own takes nothing of that atom's
+valence, and an atom with none - the fifth carbon of a cyclopentadienyl,
+an allyl's end - shares one electron with the metal, once, however many
+metals the ring is on. A boron has none to share, all three of its
+electrons in its bonds: a borole's B-H on an iron keeps its hydrogen. A
+pyrrolyl's nitrogen or a phospholyl's phosphorus with a line to the metal
+has no hydrogen, the line its third bond; where the ligand's lines become
+one bond to its centre - by Clean-up, and in the block a plugin is asked
+with - such an atom states its valence, so that it gains none (chem/eta
+`valencesKept`). The metal is any metal: magnesocene and
+cyclopentadienylthallium are read as ferrocene is. Read so:
+- three or more atoms joined to one another, each with a single line to
+  the same metal. An aryl, an alkyl and a cyclopropyl have one line and a
+  metallacycle's two ends are not joined: these keep the hydrogens their
+  bonds leave them;
+- the two carbons of a C#C, and those of a C=C on a transition metal where
+  the drawing says it is an alkene and no metallacyclopropene (the same
+  lines): its two lines dative or dashed, no other group on either carbon
+  (ethylene, Zeise's anion), a carbon of it with two groups, or its ligand
+  bound to that metal face-on elsewhere too (cycloocta-1,5-diene). Any
+  other, a cyclooctene or a stilbene with two plain lines, stays as it is
+  drawn, a hydrogen short on each carbon; one line to the middle of the
+  C=C, or two arrows, says it is the alkene.
+So a ring's carbon with its line to the metal has room for one group more
+(a ring joined to it, *Chain from here*), and one with its group is not
+ringed for a bond too many. A valence a file or a SMILES states counts the
+bonds as they are drawn, such a line one: a [CH] of five bonds keeps its
+one hydrogen, and an iron's valence of ten its ten lines; a pair a carbon
+lends a metal, by a dative or a dashed line, counts none there.
+A MOL file Meno writes says these hydrogens to a reader that knows nothing
+of the rule and takes each line for a bond (lib/chem/molWriter
+`statedValences`): where that reader's own count would give another
+number, the atom states its valence - three on a carbene's carbon with a
+plain line to a silver and four on the phosphorus of Me3P-BH3, each read
+with a hydrogen otherwise (*A pair lent by a plain line*, below); five on a
+ferrocene's carbon with its double bond, its line and its hydrogen, which
+reads as a carbon with no hydrogen otherwise (C10H2Fe), and three on the
+fifth carbon of a ring bound by one line to its centre, which reads as a CH2
+(C10H12Fe). A charge, an unpaired electron and a valence already stated are
+written as they are.
 A dative bond, drawn as an arrow from the atom that lends its pair,
 takes none of the donor's valence, and two of the valence of the atom it
 points into - unless that atom has an empty place for the pair: B, Al,
@@ -1474,6 +1521,34 @@ Ga, In, or a metal donors coordinate (lib/chem/perception/hydrogens
 as Me3N⁺–O⁻ has none, and Me3P→S with an S; H3N→BH3 keeps all six
 hydrogens, and a Pt keeps its ammines' three each. A carbon at either end
 - a carbene's, CO's, an ylide's Ph3P→CH2 - takes two, as before.
+**A pair lent by a plain line** counts as the arrow would, where the
+drawing says that the line is one (lib/chem/perception/plainPair, the one
+rule that the hydrogens, the labels, the files and the mark for too many
+bonds ask):
+- a ring's carbene carbon on a metal: a carbon in a ring between two
+  nitrogens, or between a nitrogen and an oxygen or a sulfur, with one
+  line to a transition metal and no other bond, has no hydrogen. (IMe)AgCl
+  drawn with a plain line from the silver to the ring is C5H8AgClN2. Read
+  as drawn, with its hydrogen: such a carbon on lithium, magnesium or any
+  other main-group metal, a carbon between two sulfurs
+  (2-lithio-1,3-dithiane) and one between a nitrogen and a carbon (an
+  alpha-amino alkyl on copper). A 2-metallated thiazole, pyridine or
+  imidazole drawn with its C=N has four bonds at that carbon already;
+- an adduct of boron, aluminium, gallium or indium: uncharged, with one
+  bond more than its three, it holds one of them by its donor's pair, and
+  the donor has the hydrogens it has alone. Me3P-BH3 is C3H12BP, Me2S-BH3
+  C2H9BS, H3N-BF3 BF3H3N. The donor is the atom whose other bonds are
+  already all it takes (the ether's oxygen, the tertiary amine's nitrogen
+  among three amides), else a ring's carbene carbon, else the nitrogen or
+  phosphorus, and then the oxygen or sulfur, with the fewest other bonds:
+  B(OMe)3 on an amine holds the amine's pair. Where two are alike in that,
+  as in B(OH)4 drawn with no charge, each keeps the hydrogens its bonds
+  leave it. A boron's own hydrogens count among its bonds where they are
+  drawn or its valence is stated, as a SMILES's [BH3] states it; a B alone
+  at the end of a line is a BH2, and no adduct.
+A file written before this rule is read by it as well: its drawing is the
+same, and its hydrogens are counted as it is opened. An atom of it that
+states its valence keeps the hydrogens that states.
 The elements that carry hydrogens they are not drawn with: B, C, Si, Ge,
 N, P, As, Sb, O, S, Se, Te and the halogens to I, by their standard
 bonding numbers (IUPAC 2013, P-14.1.2) - "As" alone is AsH3, "Te" H2Te,
@@ -3766,12 +3841,16 @@ All hover-based, as above.
   - **Too many bonds is one rule, Meno's** (lib/chem/perception/
     overBonded): an atom is ringed where the valence its bonds and its
     written hydrogens take is more than its element takes at its charge -
-    N 3, N⁺ 4, O 2, a P's or an S's higher valences as drawn, a halogen's
+    N 3, N⁺ 4, O 2, a P's or an S's higher valences as drawn (to 5 and 6;
+    one fewer for each positive charge, a P⁺ 4 and an S⁺ 5, and one more
+    for each negative one, PF6⁻'s P 6), a halogen's
     only to O or F (an iodine's to C and the halogens too), a charge of
     more than four either way. The ring comes with the drawing, at once,
     with no plugin set up; *Check structures*, *Enumerate*, a MOL file
     written and a figure read ask the same rule, so a structure is never
-    fine in one of them and wrong in another. A nitro group drawn with an
+    fine in one of them and wrong in another. A SMILES is refused by it
+    too, but for a P⁺ of five or six bonds and an S⁺ of six or seven,
+    read and then marked (docs/FILE-IO.md). A nitro group drawn with an
     N of five bonds and no charges is ringed (the maintainer, 2026-12-03):
     it is N⁺ and O⁻; written as the label NO2 it is not.
   - **Said by the element.** What the mark says names the atom's element
@@ -3800,7 +3879,8 @@ All hover-based, as above.
   - **An adduct** - BH3 in H3N→BH3 by an arrow, or Me3N-BH3, Et2O-BF3
     drawn with a plain line, its charges not written - is not marked: the
     pair is the donor's, so the bond takes none of the B's valence, nor,
-    drawn plain, of the N's or the O's. An uncharged B of four with no
+    drawn plain, of the N's or the O's (lib/chem/perception/plainPair, above;
+    a ring carbene's on BH3 or BF3 the same). An uncharged B of four with no
     such donor - BF4 or BPh4 with its minus not written - is marked. An
     atom an arrow points into that has no empty place takes the pair as
     two of its valence: Me3N→O is right, Me3N→O-CH3 is marked at its O.

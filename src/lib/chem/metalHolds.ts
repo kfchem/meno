@@ -14,7 +14,7 @@
  */
 import { readMolfile } from "./ctfile";
 import { elementOf, vdwRadius } from "./elements";
-import { transitionMetal } from "./perception/elements";
+import { halogens, metal as anyMetal, transitionMetal } from "./perception/elements";
 import { valencesAt, type Radical } from "./molecule";
 import { hydrogensOn } from "./perception/hydrogens";
 
@@ -85,6 +85,16 @@ export const FLOOR_SLACK = 5;
  * against about 2.05, 2.19, 2.14 and 2.50 measured.
  */
 export const ETA_EXTRA = 0.15;
+/**
+ * The same for a metal of the p block (Al, Ga, In, Tl, Sn, Pb, Bi), which
+ * binds a ring in its low oxidation state, its s pair kept: far longer than
+ * its single-bond radius, that of its high one, says. Meno's own, one round
+ * number: it gives cyclopentadienylthallium's Tl-C as 2.69, the indium's
+ * 2.67, stannocene's Sn-C 2.65 and plumbocene's Pb-C 2.69, against about
+ * 2.71, 2.62, 2.71 and 2.78 measured in the gas phase.
+ */
+export const ETA_EXTRA_P_BLOCK = 0.5;
+const P_BLOCK_METALS = new Set(["Al", "Ga", "In", "Tl", "Sn", "Pb", "Bi", "Po"]);
 /**
  * How near an atom of an eta system and another ligand's donor of the same
  * metal may come (Å). Meno's own: a floor, not a length - 0.72 of a carbon's
@@ -161,13 +171,13 @@ export function covalentLength(a: string, b: string, order: number): number | nu
 /** An eta system: its metal, the star at its centre, and its atoms. */
 export type EtaSystem = { metal: number; star: number; atoms: number[] };
 
-/** The rings and chains bound to a metal through all their atoms - a bond from the metal to a star, its endpoints the atoms. */
+/** The rings and chains bound to a metal, a transition or a main-group one, through all their atoms - a bond from the metal to a star, its endpoints the atoms. */
 export function etaSystems(atoms: readonly HoldsAtom[], bonds: readonly HoldsBond[]): EtaSystem[] {
   const out: EtaSystem[] = [];
   for (const b of bonds) {
     if (!b.endpoints) continue;
     const [star, metal] = atoms[b.b]?.el === "*" ? [b.b, b.a] : [b.a, b.b];
-    if (atoms[star]?.el !== "*" || !transitionMetal.has(atoms[metal]?.el ?? "")) continue;
+    if (atoms[star]?.el !== "*" || !anyMetal.has(atoms[metal]?.el ?? "")) continue;
     if (b.endpoints.length >= 2 && b.endpoints.every((i) => i >= 0 && i < atoms.length)) out.push({ metal, star, atoms: [...b.endpoints] });
   }
   return out;
@@ -273,8 +283,10 @@ function donorCharge(atoms: readonly HoldsAtom[], bonds: readonly HoldsBond[], x
 /**
  * How many d electrons a metal with point donors alone has, by the ionic
  * count: its group, less its oxidation state - its charge and one for each
- * anionic donor, a dative bond's donor neutral whatever its charge says.
- * Null where a donor says neither, it has an eta ligand, or it is no d-block
+ * anionic donor, a dative bond's donor neutral whatever its charge says. A
+ * halide drawn with a plain line to each of the metals it bridges is one
+ * anion among them, half to each of two: di-mu-chlorido dimers of
+ * palladium(II) and rhodium(I) are d8. Null where a donor says neither, it has an eta ligand, or it is no d-block
  * metal.
  */
 export function dElectrons(atoms: readonly HoldsAtom[], bonds: readonly HoldsBond[], metal: number): number | null {
@@ -285,11 +297,13 @@ export function dElectrons(atoms: readonly HoldsAtom[], bonds: readonly HoldsBon
   let ox = atoms[metal].charge;
   for (const x of near) {
     const b = bonds.find((y) => (y.a === metal && y.b === x) || (y.b === metal && y.a === x))!;
-    const c = b.dative ? 0 : donorCharge(atoms, bonds, x, b.order);
+    const bridge = halogens.has(atoms[x].el) && !atoms[x].charge && around[x].length > 1 && around[x].every((y) => transitionMetal.has(atoms[y].el));
+    const c = b.dative ? 0 : bridge ? 1 / bonds.filter((y) => !y.dative && (y.a === x || y.b === x)).length : donorCharge(atoms, bonds, x, b.order);
     if (c == null) return null;
     ox += c;
   }
-  return group - ox;
+  // (three thirds of a halide between three metals are one)
+  return Math.round((group - ox) * 1e6) / 1e6;
 }
 
 /** The geometry a four-coordinate metal is held to: square planar where its count is d8, tetrahedral (never held square planar) where d10; none said otherwise. */
@@ -311,7 +325,10 @@ export function metalGeometries(atoms: readonly HoldsAtom[], bonds: readonly Hol
  * lengths, the floor pairs, its eta systems with their atoms' lengths, the
  * anions its eta rings are taken as, the geometries its d counts say, the
  * halides bridging two metals, the stand-ins, and the
- * rules' numbers. Null where it has no metal bonded to anything.
+ * rules' numbers. The metals are the transition metals, and a main-group
+ * one a ring or chain is bound to through all its atoms - magnesocene's,
+ * whose rings nothing else would put over it; another main-group metal is
+ * the force field's own. Null where it has no such metal bonded to anything.
  */
 export type MetalHolds = {
   slack: number;
@@ -338,12 +355,14 @@ const HALOGENS = new Set(["F", "Cl", "Br", "I"]);
 /** The holds of a structure with metals (`MetalHolds`), or null. */
 export function metalHolds(atoms: readonly HoldsAtom[], bonds: readonly HoldsBond[]): MetalHolds | null {
   const around = neighboursOf(atoms.length, bonds);
-  if (!atoms.some((a, i) => transitionMetal.has(a.el) && (around[i].length || a.hydrogens))) return null;
   const eta = etaSystems(atoms, bonds);
+  const etaMetals = new Set(eta.map((s) => s.metal));
+  const held = (i: number) => transitionMetal.has(atoms[i].el) || etaMetals.has(i);
+  if (!atoms.some((a, i) => held(i) && (around[i].length || a.hydrogens))) return null;
   const metalBonds = bonds.flatMap((b) => {
     if (b.endpoints) return [];
     const [x, y] = [atoms[b.a].el, atoms[b.b].el];
-    if (!transitionMetal.has(x) && !transitionMetal.has(y)) return [];
+    if (!held(b.a) && !held(b.b)) return [];
     const length = covalentLength(x, y, b.dative ? 1 : b.order);
     return length == null ? [] : [{ i: b.a, j: b.b, length }];
   });
@@ -366,7 +385,7 @@ export function metalHolds(atoms: readonly HoldsAtom[], bonds: readonly HoldsBon
     geometry: metalGeometries(atoms, bonds),
     planar: { trans: TRANS_AT_METAL, cis: CIS_AT_METAL },
     hydrides: atoms.flatMap((a, m) => {
-      const length = transitionMetal.has(a.el) && a.hydrogens ? covalentLength(a.el, "H", 1) : null;
+      const length = held(m) && a.hydrogens ? covalentLength(a.el, "H", 1) : null;
       return length == null ? [] : [{ metal: m, count: a.hydrogens!, length }];
     }),
     bridges,
@@ -375,10 +394,10 @@ export function metalHolds(atoms: readonly HoldsAtom[], bonds: readonly HoldsBon
   };
 }
 
-/** A metal's distance to an atom of an eta system it binds (Å): their single-bond radii and ETA_EXTRA; null where either has none. */
+/** A metal's distance to an atom of an eta system it binds (Å): their single-bond radii and ETA_EXTRA, a p-block metal's ETA_EXTRA_P_BLOCK; null where either has none. */
 export function etaLength(metal: string, atom: string): number | null {
   const d = covalentLength(metal, atom, 1);
-  return d == null ? null : d + ETA_EXTRA;
+  return d == null ? null : d + (P_BLOCK_METALS.has(metal) ? ETA_EXTRA_P_BLOCK : ETA_EXTRA);
 }
 
 /** A structure's atoms and bonds as the holds read them, from its MOL block; null where it cannot be read. */
@@ -524,7 +543,7 @@ export function madeChecks(atoms: readonly HoldsAtom[], bonds: readonly HoldsBon
     }
   // (a metal's point donors: those bonded to it alone of their ligands - none bound side on, nor a star)
   const held = (holds?.bonds ?? []).flatMap((b) => {
-    const [metal, atom] = transitionMetal.has(atoms[b.i].el) ? [b.i, b.j] : [b.j, b.i];
+    const [metal, atom] = anyMetal.has(atoms[b.i].el) ? [b.i, b.j] : [b.j, b.i];
     const near = around[metal];
     const sideOn = atoms[atom].el === "*" || near.some((y) => y !== atom && around[atom].includes(y));
     return sideOn ? [] : [{ metal, atom, length: b.length }];

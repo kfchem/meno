@@ -1,5 +1,7 @@
-import { readSmiles } from "../../../../lib/chem/smiles";
-import { radicalWritten, valenceCounts } from "../../../../lib/chem/perception/hydrogens";
+import { readSmiles, type SmilesRead } from "../../../../lib/chem/smiles";
+import { pageCounts } from "../../../../lib/chem/smilesCounts";
+import { metal } from "../../../../lib/chem/perception/elements";
+import { pairedAsDrawn } from "../../../../lib/chem/perception/lonePairs";
 import { plainHydrogenAtoms } from "../../../../lib/chem/perception/fold";
 import { partsOf } from "../../../../lib/chem/perception/parts";
 import { candidates } from "../../../../lib/chem/perception/stereo/candidates";
@@ -29,9 +31,8 @@ import { layOut } from "../chem/layOut";
  * `typed`: as a SMILES typed, pasted or made by a step goes onto the page
  * (chem/fromSmiles `smilesDrawing`) - each atom class its atom's map number
  * ([CH3:1]: *Atom Class* numbers its atom), and a bracket atom left one or
- * two short of the H's the page counts there a radical, one unpaired
- * electron a doublet ([O] of TEMPO, [CH3]), two a triplet ([CH2]), as a
- * MOL file's RAD gives them; more, none ([C]).
+ * two short of the H's the page counts there a radical (`ownElectrons`),
+ * as a MOL file's RAD gives them; more, none ([C]).
  */
 export function drawnFromSmiles(smiles: string, sugars: "flat" | "chairs" = "flat", typed = false): Model {
   const { model, laid, job } = toLay(smiles, sugars, typed);
@@ -182,6 +183,33 @@ function centresStatingNothing(input: LayoutInput, told: readonly Told[]): numbe
   return drop.length && written(drop) === base ? [...none, ...drop] : none;
 }
 
+/**
+ * The electrons a SMILES's bracket atoms keep to themselves, by index: an atom one short of the H's the page counts there a doublet, its
+ * electron unpaired ([O] of TEMPO, [CH3]); two short a singlet, the two paired, where the drawing says so (perception/lonePairs
+ * `pairedAsDrawn`: an N-heterocyclic carbene's [C]), a triplet for any other element than carbon ([O], [NH]), and "open" for a carbon
+ * where nothing says which it is ([CH2], a dialkylcarbene). None for one more than two short, and none for a carbon on a metal: a
+ * carbene there, its pair the metal's, with no electron of its own.
+ */
+export function ownElectrons(s: SmilesRead): Map<number, Radical | "open"> {
+  const atoms = s.atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}) }));
+  const bonds = s.bonds.map((b, k) => ({ a: b.a1, b: b.a2, order: s.orders[k], ...bondChem({ quadruple: b.quadruple }), ...(b.coordination ? { coordination: true as const } : {}) }));
+  const { hs } = pageCounts(
+    s,
+    atoms,
+    bonds.map(({ coordination: _lent, ...b }) => b),
+  );
+  const own = new Map<number, Radical | "open">();
+  s.atoms.forEach(({ el, hs: given }, i) => {
+    const short = given == null ? 0 : hs[i] - given;
+    if (short !== 1 && short !== 2) return;
+    if (el === "C" && bonds.some((b) => (b.a === i && metal.has(atoms[b.b].el)) || (b.b === i && metal.has(atoms[b.a].el)))) return;
+    if (short === 1) return void own.set(i, "doublet");
+    const written = atoms.map((a, k) => ({ ...a, hs: s.hydrogens[k] }));
+    own.set(i, pairedAsDrawn(i, written, bonds) ? "singlet" : el === "C" ? "open" : "triplet");
+  });
+  return own;
+}
+
 /** What `drawnFromSmiles` lays out: its model, the engine's input and the job that reads the engine's answer back onto the model. */
 function toLay(smiles: string, sugars: "flat" | "chairs", typed: boolean) {
   const s = readSmiles(smiles);
@@ -190,20 +218,25 @@ function toLay(smiles: string, sugars: "flat" | "chairs", typed: boolean) {
   const read: LayoutInput = { ...asLaid, bonds: asLaid.bonds.map((b, k) => ({ ...b, ...bondChem({ quadruple: s.bonds[k].quadruple }) })) };
   // (the H's the page counts on each atom of the drawing, as it counts them on any drawing - the core's one count over its bonds, a P's
   //  or an S's valence chosen by its bonds to non-metals - and its bonds' orders summed: an atom whose written H's are the page's own
-  //  count keeps no valence, one whose are not keeps the sum and its H's)
-  const counts = valenceCounts(
+  //  count keeps no valence, one whose are not keeps the sum and its H's - as does one written without brackets whose line to a metal the
+  //  page's count takes for a face-on ligand's (perception/faceOn), where it would give it an H the SMILES does not: read as it is written)
+  const counts = pageCounts(
+    s,
     s.atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}) })),
     read.bonds.map((b, k) => ({ a: b.a, b: b.b, order: b.order, ...bondChem({ quadruple: s.bonds[k].quadruple }) })),
   );
   const written = (i: number) => {
     const { hs } = s.atoms[i];
-    return hs == null || hs === counts.hs[i] ? {} : { valence: Math.round(counts.sum[i]) + hs };
+    const drawn = Math.round(counts.drawn[i]);
+    if (hs == null) return Math.round(counts.sum[i]) === drawn || s.hydrogens[i] === counts.hs[i] ? {} : { valence: drawn + s.hydrogens[i] };
+    return hs === counts.hs[i] ? {} : { valence: drawn + hs };
   };
+  const own = typed ? ownElectrons(s) : null;
   const asTyped = (i: number) => {
-    if (!typed) return {};
-    const { hs, cls } = s.atoms[i];
-    const radical = radicalWritten(hs, counts.hs[i]);
-    return { ...(cls ? { map: cls } : {}), ...(radical ? { radical } : {}) };
+    if (!own) return {};
+    const { cls } = s.atoms[i];
+    const radical = own.get(i);
+    return { ...(cls ? { map: cls } : {}), ...(radical && radical !== "open" ? { radical } : {}) };
   };
   const atoms = s.atoms.map((a, i) => ({ id: i + 1, el: a.el, x: 0, y: 0, r: 0.9, ...(a.charge ? { charge: a.charge } : {}), ...(a.isotope ? { isotope: a.isotope } : {}), ...written(i), ...asTyped(i) })) as Model["atoms"];
   // (each configuration that states nothing left out, the atoms read as the drawing holds them)

@@ -174,12 +174,10 @@ export function electronsOf(
   { unnamed = new Set(), stars = new Set() }: { unnamed?: ReadonlySet<number>; stars?: ReadonlySet<number> } = {},
 ): PieceElectrons[] {
   const { atoms, bonds } = drawnBonds.some((b) => b.attach === "any") ? atOnePlace(drawnAtoms, drawnBonds, stars) : { atoms: drawnAtoms, bonds: drawnBonds };
-  // (each atom's hydrogens by the one count, its multi-centre bonds left out of it; a carbon that gives a bond to a pi system bound to a
-  //  metal, with no charge nor unpaired electron drawn on it, one fewer)
-  const haptic = bonds.some((b) => b.endpoints?.length);
-  const given = haptic ? givenToPi(bonds, valenceOrders(atoms, bonds)) : new Set<number>();
-  const counted = valenceCounts(atoms, haptic ? bonds.map(({ endpoints: _e, attach: _a, ...b }) => b) : bonds).hs;
-  const hs = counted.map((n, i) => (n > 0 && given.has(i) && atoms[i].el === "C" && atoms[i].hs == null && !atoms[i].charge && !atoms[i].radical ? n - 1 : n));
+  // (each atom's hydrogens by the one count, which gives those of a ligand bound to a metal by its face)
+  const { hs } = valenceCounts(atoms, bonds);
+  // (the atoms that give a bond to a pi system bound to a metal: a doublet drawn on one is that bond's)
+  const given = bonds.some((b) => b.endpoints?.length) ? givenToPi(bonds, valenceOrders(atoms, bonds)) : new Set<number>();
   const taken = valenceTaken(atoms, bonds);
   const over = overBonded(atoms, bonds);
   // (each atom's piece, by its lowest atom: a star's with its pi system's)
