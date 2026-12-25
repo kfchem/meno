@@ -97,6 +97,7 @@ export const STILL_APART: Copy[] = [
   { concept: "valence", file: "lib/figure/read.ts", name: "BONDS_LEFT", part: 12 },
   // the lone pair: the CIP's own count stands apart by design
   { concept: "lone pair", file: "lib/chem/cip/prepare.ts", name: "lonePairs", part: "14 B", why: "the conventions' count, for describing a configuration given (a carbanion's lone pair counted with its charge, its fourth place a phantom): not which atoms keep one - the core's rule would refuse a carbanion's label (cip.test.ts); asked of the core's count (lonePairsAt) of the atom as the conventions leave it" },
+  { concept: "metals", file: "lib/chem/drawingFrom3d.ts", name: "IONIC", part: "stays", why: "a question of its own: the metals an anion's atoms hold as an ion where they stand in 3D, so that a line to the anion's middle atom is none - the lanthanides among them, zinc and aluminium not" },
   // the count of lone pairs: the layout's table and test, onto the core's count with the layout's own callers
   { concept: "lone pair count", file: "lib/layout/perceive.ts", name: "MAIN_GROUP_ELECTRONS", part: "to move", why: "the layout's own table of valence electrons, for twoLonePairsOnFour: goes once that asks the core's count (At and Rn, which only this table holds, added to the core's first)" },
   { concept: "lone pair count", file: "lib/layout/perceive.ts", name: "twoLonePairsOnFour", part: "to move", why: "whether an atom of four bonds keeps two lone pairs, for the layout's angles: to be asked of the core's count (lonePairsAt) with its callers" },

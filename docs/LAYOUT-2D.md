@@ -3038,7 +3038,9 @@ round, as elements either).
   perspective - for its pi system, not as a diene (Cp is never drawn with
   two double bonds). A charge its carbons carry is the circle's and is not
   drawn, nor is it on the metal: ferrocene, Fe²⁺ and two Cp⁻ as written,
-  is drawn neutral, as chemists draw it.
+  is drawn neutral, as chemists draw it. A valence stated at one of its
+  carbons - the odd one of a five-ring read from 3D, two bonds and one
+  hydrogen - writes no CH there either.
 - **Where the rings go.** A metal with two such rings - a sandwich - has
   them opposite each other, upright, one above it and one below; with
   other ligands too (Cp₂ZrCl₂), the rings lean 20 degrees away from them

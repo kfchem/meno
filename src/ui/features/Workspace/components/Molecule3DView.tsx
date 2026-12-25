@@ -14,6 +14,7 @@ import type { Look3D, Measure3D, Molecule3D, Rising3D, Turn3D } from "../store/t
 import { menoShader } from "../utils/menoShader";
 import { PAGE_PX, pagePx, pageScale, pageSized } from "../utils/pageScale";
 import { bentStickGeometry, stickBends, withStickBend } from "../utils/stickBend";
+import { ORDERS_MARK } from "../utils/completeness";
 import { FRAMES_CHIP_GAP, imaginaryShown, withCentres, fadeStep, bentLinesOf, bondLines, bondReach, frameBondsOf, linesBetween, moleculeSays, frameOf, framesChipAt, linesOf, magnifiedOf, seenShare, sharesOf, sharesWithheld, solidOf, spotFollowed, stereoMarks3d, stereoSpotsShown, valueSpots, WORLD_PER_ANGSTROM, type BondLine, type LabelBox, type LabelFade, type SpotAbout, type StereoMark3D, type Stick } from "../utils/molecule3d";
 import { LONG_PRESS_SHOW_MS } from "../constants";
 import { kindOf, MEASURE_FAN_OPACITY, MEASURE_RADIUS, measureMarks, measureText, measureValue, piecesOf } from "../utils/measure3d";
@@ -270,6 +271,9 @@ export type Molecule3DViewProps = {
   drawingChanged?: boolean;
   /** Its menu, asked for by its mark right-clicked. */
   onMenu?: (e: MouseEvent) => void;
+  /** What its mark says of bond orders read with a charge its file does not give (chem/ordersOffered), and what a press on the mark does: takes them. */
+  offered?: readonly string[];
+  onOrders?: () => void;
   /** Its other frames - conformers - drawn over the one it shows. */
   overlay?: boolean;
   /** Those each as strong as its share, not as is usual (Overlay3D). */
@@ -517,7 +521,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
   const seenOf = (...atoms: number[]) => seenShare(layers.current.unseen, atoms, fill.current);
   // what it says of itself, as it is drawn now - its mark's words (NotesMark3D): what is wrong, and what only says how it is,
   // in grey where nothing is wrong (utils/molecule3d `moleculeSays`)
-  const says = useMemo(() => moleculeSays(m, solid, look, { drawingChanged: props.drawingChanged, inSet: props.inSet }), [m, solid, look, props.drawingChanged, props.inSet]);
+  const says = useMemo(() => moleculeSays(m, solid, look, { drawingChanged: props.drawingChanged, inSet: props.inSet, offered: props.offered }), [m, solid, look, props.drawingChanged, props.inSet, props.offered]);
   // (its mark kept while it eases out - as long as its sign takes to fade: NotesMark3D)
   const markShown = usePresence(says.warnings.length || says.info.length ? ["notes"] : [], (k) => k, FADE_MS).length > 0;
   // (a bond to an atom a look leaves out is let go with it: whether either look leaves any out)
@@ -2318,7 +2322,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
           as it is right-clicked) */}
       {markShown && !props.rising && (
         <group ref={markAnchor}>
-          <NotesMark3D notes={says.warnings} info={says.info} inRow={magnifiedOf(m) !== 1 && !!props.onMagnify} onMenu={props.onMenu} />
+          <NotesMark3D notes={says.warnings} info={says.info} inRow={magnifiedOf(m) !== 1 && !!props.onMagnify} onMenu={props.onMenu} onPress={props.offered?.length && says.warnings.includes(ORDERS_MARK) ? props.onOrders : undefined} />
         </group>
       )}
     </group>

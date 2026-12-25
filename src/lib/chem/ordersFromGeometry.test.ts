@@ -216,6 +216,23 @@ describe("bond orders estimated from where atoms stand", () => {
     expect(r.decided).toBe(false);
     expect(r.orders).toEqual([1, 1, 1]);
   });
+  it("with its hydrogens: an ion's own valences only where they are asked for; the atoms it did not settle told", () => {
+    const methanethiolate: GeoAtom[] = [{ el: "C", x: 0, y: 0, z: 0 }, { el: "S", x: 1.83, y: 0, z: 0 }, ...[0, 1, 2].map((k) => ({ el: "H", x: -0.36, y: 1.03 * Math.cos((k * 2 * Math.PI) / 3), z: 1.03 * Math.sin((k * 2 * Math.PI) / 3) }))];
+    const bonds = [1, 2, 3, 4].map((a2) => ({ a1: 0, a2 }));
+    const cyanide: GeoAtom[] = [{ el: "C", x: 0, y: 0, z: 0 }, { el: "N", x: 1.16, y: 0, z: 0 }];
+    const read = (atoms: GeoAtom[], b: { a1: number; a2: number }[], ions: boolean) => { const r = ordersFromGeometry(atoms, b, { hydrogens: true, ions }); return [r.orders, r.charges, r.open]; };
+    expect(read(methanethiolate, bonds, true)).toEqual([[1, 1, 1, 1], [0, -1, 0, 0, 0], []]);
+    expect(read(cyanide, [{ a1: 0, a2: 1 }], true)).toEqual([[3], [-1, 0], []]);
+    expect(read(cyanide, [{ a1: 0, a2: 1 }], false)[2]).toEqual([0, 1]);
+  });
+
+  it("a search of no more nodes than it is given: the part it gave up on told, its bonds single", () => {
+    const f = MOLECULES.pyridine;
+    const r = ordersFromGeometry(atomsOf(f), bondsOf(f), { most: 3 });
+    expect([r.decided, new Set(r.tired).size, r.orders.every((o) => o === 1)]).toEqual([false, 6, true]);
+    expect(ordersFromGeometry(atomsOf(f), bondsOf(f), { most: 1000 }).tired).toEqual([]);
+  });
+
   it("estimates a large molecule in time in step with its size", () => {
     // (copies of an amide, pyridine and nitromethane 10 A apart, no H: each
     // part looked through every flat ring, and each oxygen held singly

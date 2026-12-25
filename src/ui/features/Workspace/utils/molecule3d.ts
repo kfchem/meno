@@ -1551,13 +1551,15 @@ export const editedFrom = (from: string) => `Edited from ${from}`;
  * and its notes about its data (`notesOf`) - and what only says how it is:
  * its entries' note where it is no problem (`plainNoteOf`; in a set, where
  * molecules stand close under its name, left to its frames chip, which says
- * its frames), and what it was edited from.
+ * its frames), and what it was edited from. Under *Bond orders unknown*,
+ * what is said of those read with a charge its file does not give
+ * (`offered`, chem/ordersOffered).
  */
-export function moleculeSays(m: Molecule3D, solid: Solid, look: Look, at: { drawingChanged?: boolean; inSet?: boolean } = {}): { warnings: string[]; info: string[] } {
+export function moleculeSays(m: Molecule3D, solid: Solid, look: Look, at: { drawingChanged?: boolean; inSet?: boolean; offered?: readonly string[] } = {}): { warnings: string[]; info: string[] } {
   const notes = notesOf(m, solid, look);
   const plain = plainNoteOf(m);
   return {
-    warnings: [...(at.drawingChanged ? [DRAWING_CHANGED] : []), ...notes.filter((t) => t !== plain)],
+    warnings: [...(at.drawingChanged ? [DRAWING_CHANGED] : []), ...notes.flatMap((t) => (t === plain ? [] : t === ORDERS_MARK && at.offered ? [t, ...at.offered] : [t]))],
     info: [...(plain && !at.inSet && notes.includes(plain) ? [plain] : []), ...(m.edited ? [editedFrom(m.edited.from)] : [])],
   };
 }

@@ -70,14 +70,35 @@ function volumesAt(centre: V3, neighbours: readonly V3[]): number[] {
   return threes.map(([p, q, r]) => signedVolume(u[p]!, u[q]!, u[r]!));
 }
 
+/** The sense that `enough` of a centre's `volumes` show over `CLEAR_CENTRE`, and none of them the other; else 0. */
+function senseShown(volumes: readonly number[], enough: number): 1 | -1 | 0 {
+  const [one, other] = [1, -1].map((sense) => volumes.filter((v) => v * sense > CLEAR_CENTRE).length);
+  return Math.max(one, other) < Math.max(enough, 1) || (one && other) ? 0 : one ? 1 : -1;
+}
+
 /**
  * A centre's sense where its places show it clearly, else 0: `senseAt` of its first three neighbours, by their directions, 0 under
- * `CLEAR_CENTRE`. With four neighbours, every three of them must show the same: a centre whose four all lie to one side of it, as a small
- * cage's may, has no sense that a reader and a writer would agree on.
+ * `CLEAR_CENTRE`. With four neighbours, every three of them must show the same: this refuses a SMILES of the other configuration
+ * (ordersFromSmiles), which nothing short of that should. What a molecule in 3D is labelled and drawn with asks less (`plainSenseAt`).
  */
 export function clearSenseAt(centre: V3, neighbours: readonly V3[]): 1 | -1 | 0 {
-  const senses = volumesAt(centre, neighbours).map((v) => (Math.abs(v) <= CLEAR_CENTRE ? 0 : v > 0 ? 1 : -1));
-  return senses.length && senses.every((x) => x === senses[0]) ? senses[0] : 0;
+  const volumes = volumesAt(centre, neighbours);
+  return senseShown(volumes, volumes.length);
+}
+
+/**
+ * The same, but of a centre's four threes three are enough, where the fourth does not show the other sense. Beside a small ring one three of
+ * a plain centre's is nearly flat - on a cyclopropane's carbon, its two groups and one of its ring's bonds - and the groups over and under
+ * it say which way round it is all the same. One whose four all lie to one side of it, as a small cage's may, has no sense that a reader
+ * and a writer would agree on. And where one of the four may stand over a flat centre (`over`, their numbers among them), the three others
+ * must show the sense by themselves: a hydrogen is most often put there by a program, on the side those three leave, and says no more than
+ * they do; a metal stands over the plane of a ring or a double bond that it binds, whose carbons are no centres.
+ */
+export function plainSenseAt(centre: V3, neighbours: readonly V3[], over: readonly number[] = []): 1 | -1 | 0 {
+  const volumes = volumesAt(centre, neighbours);
+  // (of the four threes the last leaves the first neighbour out, and so on)
+  if (volumes.length === 4 && over.some((k) => Math.abs(volumes[3 - k]) <= CLEAR_CENTRE)) return 0;
+  return senseShown(volumes, Math.min(volumes.length, 3));
 }
 
 /** The sense the places of a centre that does not show it clearly (`clearSenseAt`) lean to: the sign of its volumes' sum, 0 under `LEANS`. */
@@ -112,6 +133,16 @@ export function clearTurnAt(a: V3, b: V3, p: V3, q: V3, least = CLEAR_TURN): { c
 /** A bond as these read it: its atoms and order. */
 type PlacedBond = { a: number; b: number; order: number };
 
+/** Each atom's neighbours, in the order of its bonds, and whether an atom and all of them have a place. */
+function placedAround(bonds: readonly PlacedBond[], places: Readonly<Record<number, Place>>) {
+  const around = new Map<number, number[]>();
+  for (const b of bonds) {
+    around.set(b.a, [...(around.get(b.a) ?? []), b.b]);
+    around.set(b.b, [...(around.get(b.b) ?? []), b.a]);
+  }
+  return { around, placed: (x: number) => x in places && (around.get(x) ?? []).every((n) => n in places) };
+}
+
 /**
  * The configurations open stereocentres and double bonds have in places
  * made before (a molecule in 3D made from the same drawing: the page's
@@ -129,12 +160,7 @@ export function configuredFrom(
   openAtoms: readonly number[],
   openBonds: readonly number[],
 ): IsomerConfiguration {
-  const around = new Map<number, number[]>();
-  for (const b of bonds) {
-    around.set(b.a, [...(around.get(b.a) ?? []), b.b]);
-    around.set(b.b, [...(around.get(b.b) ?? []), b.a]);
-  }
-  const placed = (x: number) => x in places && (around.get(x) ?? []).every((n) => n in places);
+  const { around, placed } = placedAround(bonds, places);
   const centres = openAtoms.flatMap((c) => {
     const ns = around.get(c) ?? [];
     if (ns.length < 3 || !placed(c)) return [];
@@ -151,6 +177,26 @@ export function configuredFrom(
     return Math.abs(side) < FLAT_VOLUME_3D ? [] : [{ bond: i, ends: [na, nb] as [number, number], cis: side > 0 }];
   });
   return { centres, doubles };
+}
+
+/**
+ * The same, of a molecule in 3D as it came or as it was made: only the configurations its places show clearly (`plainSenseAt`,
+ * `clearTurnAt`) - none at a centre whose groups lie nearly in a plane, nor at a double bond whose two ends are turned nearly a right angle,
+ * where the last digit of a file's places would say which. (`configuredFrom`'s own bound stays for places Meno makes again from a drawing.)
+ * `over`: which atoms may stand over a flat centre, by number: the plain hydrogens and the metals.
+ */
+export function clearlyConfiguredFrom(bonds: readonly PlacedBond[], places: Readonly<Record<number, Place>>, openAtoms: readonly number[], openBonds: readonly number[], over: readonly boolean[] = []): IsomerConfiguration {
+  const { around, placed } = placedAround(bonds, places);
+  const { doubles } = configuredFrom(bonds, places, [], openBonds);
+  return {
+    // (by the sense its four show together: the first three may be the flat ones, whose own sign is nothing)
+    centres: openAtoms.flatMap((c) => {
+      const ns = around.get(c) ?? [];
+      const sense = ns.length < 3 || !placed(c) ? 0 : plainSenseAt(places[c], ns.map((n) => places[n]), ns.flatMap((n, k) => (over[n] ? [k] : [])));
+      return sense ? [{ atom: c, neighbours: ns, sense }] : [];
+    }),
+    doubles: doubles.filter(({ bond: i, ends: [p, q] }) => clearTurnAt(places[bonds[i].a], places[bonds[i].b], places[p], places[q]).cis != null),
+  };
 }
 
 /**
@@ -171,7 +217,8 @@ export const FLAT_ALLENE = 0.5;
  * twisted half way, as no such run is). Each with the first double bond of
  * its run, to be shown on. An allene left with no hand for being flat is
  * listed apart (`flat`), with the bond it would be shown on: it is an axis
- * whose places give it no sense, as a centre whose groups lie flat. A run
+ * whose places give it no sense, as a centre whose groups lie flat; and an
+ * odd cumulene left with no cis or trans for being square (`turned`). A run
  * goes on through an atom bonded by its two double bonds alone that they
  * leave with no lone pair, as the drawing's and the SMILES's runs do
  * (./runs, `linearMiddle`): an N with no charge
@@ -183,12 +230,13 @@ export function runsFrom3d(
   around: readonly number[][],
   bonds: readonly { a1: number; a2: number; order: number }[],
   places: Readonly<Record<number, Place>>,
-  atoms: readonly { el: string; charge?: number }[],
+  atoms: readonly { el: string; charge?: number; hs?: number }[],
 ): {
   axes: Axial[];
   cumulated: Cumulated[];
   shownOn: { axes: number[]; cumulated: number[] };
   flat: { atoms: [number, number]; refs: [number, number]; shownOn: number }[];
+  turned: { atoms: [number, number]; refs: [number, number]; shownOn: number }[];
 } {
   const orderOf = new Map(bonds.map((b, i) => [b.a1 < b.a2 ? `${b.a1},${b.a2}` : `${b.a2},${b.a1}`, i]));
   const bondOf = (a: number, b: number) => orderOf.get(a < b ? `${a},${b}` : `${b},${a}`);
@@ -201,6 +249,7 @@ export function runsFrom3d(
     cumulated: [] as Cumulated[],
     shownOn: { axes: [] as number[], cumulated: [] as number[] },
     flat: [] as { atoms: [number, number]; refs: [number, number]; shownOn: number }[],
+    turned: [] as { atoms: [number, number]; refs: [number, number]; shownOn: number }[],
   };
   around.forEach((_, i) => {
     if (middle(i)) return;
@@ -211,7 +260,8 @@ export function runsFrom3d(
       if (j < i) continue;
       const near = around[i].filter((n) => n !== run[1]);
       const far = around[j].filter((n) => n !== run[run.length - 2]);
-      if (near.length !== 2 || far.length !== 2) continue;
+      // (one of an end's two may be a hydrogen counted on it, no atom of its own)
+      if (!near.length || !far.length || near.length + (atoms[i].hs ?? 0) !== 2 || far.length + (atoms[j].hs ?? 0) !== 2) continue;
       const [p, q] = [Math.min(...near), Math.min(...far)];
       if ([p, i, j, q].some((x) => !places[x])) continue;
       const [P, I, J, Q] = [places[p], places[i], places[j], places[q]];
@@ -238,7 +288,10 @@ export function runsFrom3d(
         continue;
       }
       // (the two groups on the same side of the run: cis)
-      if (Math.abs(dot) < 0.5 * ownMath.hypotOf(u) * ownMath.hypotOf(w)) continue;
+      if (Math.abs(dot) < 0.5 * ownMath.hypotOf(u) * ownMath.hypotOf(w)) {
+        out.turned.push({ atoms: [i, j], refs: [p, q], shownOn: first });
+        continue;
+      }
       out.cumulated.push({ atoms: [i, j], refs: [p, q], cis: dot > 0 });
       out.shownOn.cumulated.push(first);
     }

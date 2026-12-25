@@ -960,7 +960,9 @@ What is left before the editor counts as finished, and in what order, is in
   open - which of its open places decide, told by the symmetry of the whole -
   is worked out once it is there, in a worker of its own
   (`chem/decidingWorker.ts`, asked through `chem/decidingOff.ts`) within 3 s, and
-  said then (`utils/opensSaid.ts`). Every such worker goes by one rule: *Work off
+  said then (`utils/opensSaid.ts`). A molecule in 3D of more than 150 atoms is
+  read as a formula in a worker too (`chem/formulaReadWorker.ts`, asked through
+  `chem/formulaReadOff.ts`). Every such worker goes by one rule: *Work off
   the drawing thread*, below.
 - **Frame loop**: the canvas runs `frameloop="demand"` at a fixed `CANVAS_DPR`
   (2x). React commits (store changes) request a frame automatically; anything
@@ -1296,7 +1298,7 @@ A worker is a sidecar, started by `lib/roles/worker.ts` (`chemWorker(role)`:
 the plugin chosen for the role in Settings, else the first that fills it)
 and asked through `lib/roles/client.ts`: JSON lines, a fixed set of
 requests (to_smiles, rxn_to_smiles, from_smiles, analyse, read_picture, and for 3D
-stereo_elements, stereoisomers, conformers, drawing_of, orders_from_smiles - which Meno no longer asks - and add_hydrogens;
+stereo_elements, stereoisomers, conformers, drawing_of, and orders_from_smiles and add_hydrogens, which Meno no longer asks;
 a render is a job, `render/renders.ts`; the worker says its version in its
 first line, ready), MOL blocks in (written by
 `lib/roles/molblock.ts`, a label that is not an element as `*`) and V3000
@@ -1581,16 +1583,26 @@ works from (docs/WORKSPACE.md, *Hydrogens and bond orders*) - for Meno's
 engine to draw, each metal bound to the middle of a ring as the molecule is
 (`centres`) and, where the ring's groups make its two faces unlike, on the
 face it is on in 3D (`chem/facesDrawn` `facesInSpace`); it says whether it found them (`perceived`), which the
-3D view takes too (`chem/bondOrders.ts`). Which atom of the drawing each
-atom of the molecule is, is read from both (`lib/chem/tiedAtoms`): the heavy
+3D view takes too (`chem/bondOrders.ts`). A formula is drawn without it:
+Meno reads the molecule itself (`lib/chem/drawingFrom3d`), and asks
+`drawing_of` only where its own reading does not settle the bonds'
+orders or its engine refuses the layout, and the plugin is at hand
+(`chem/make3d` `formulaOf`). Its reading takes a bond to the middle of a
+ring as one to each of the ring's atoms, and either way the layout is given
+the faces the molecule's places show: a drawing with a metal on the other
+face is never taken. Which atom of the drawing each atom of the
+molecule is, Meno's own reading says itself; else, and wherever a drawing
+and a molecule stand side by side later, it is read from both
+(`lib/chem/tiedAtoms`): the heavy
 atoms in their order, element for element, and a hydrogen the drawing keeps
 by the atoms it is bonded to. What the drawing shows of the molecule hangs on
 it - the ring on the atom pointed at in the other view, the numbers of the
 molecule's file, whether it is still its drawing, an allene's configuration -
-so where the two do not agree the atom is tied to none. `add_hydrogens` completes a
-ligand there, its hydrogens added; its orders from a SMILES are Meno's own
-(`lib/chem/ordersFromSmiles`: the SMILES read by `lib/chem/smiles`, laid on
-the molecule whole by `lib/chem/wholeMatch`). These take as long as
+so where the two do not agree the atom is tied to none. A molecule's
+hydrogens are put on it by Meno itself (`lib/chem/hydrogensByShape`), and its
+orders from a SMILES are Meno's own (`lib/chem/ordersFromSmiles`: the SMILES
+read by `lib/chem/smiles`, laid on the molecule whole by
+`lib/chem/wholeMatch`). The plugin's answers take as long as
 they take (`CONFORMERS_MS`, fifteen minutes at most, as many conformers
 being tried as the molecule needs, or the chemist asks - Meno works the
 number out and sends it: `lib/chem/conformersSought`; Stop, while a 3D

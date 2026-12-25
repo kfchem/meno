@@ -1,11 +1,11 @@
 import { NOMINAL_BOND_LENGTH } from "../../../../../lib/chem/acs";
 import { writeMolfile } from "../../../../../lib/chem/molWriter";
+import { signedVolume } from "../../../../../lib/chem/perception/stereo/geometry";
 import { layout2D } from "../../../../../lib/layout/engine";
 import type { LayoutInput } from "../../../../../lib/layout/perceive";
 import type { Tetrahedral } from "../../../../../lib/layout/stereo";
 import { fromSmiles } from "../../../../../lib/layout/testdata/fromSmiles";
-import type { Bond, Model } from "../../store/types";
-import { editorModelOf, processFileContent } from "../../utils/io";
+import type { Bond, Model, Molecule3D } from "../../store/types";
 import { forFlatReaders } from "../drawing";
 
 /**
@@ -46,24 +46,76 @@ export function flatMolfile(smiles: string): string {
   return writeMolfile({ atoms: flat.atoms.map(({ id, x, y, el, charge }) => atom(id, x, y, el, charge)), bonds: flat.bonds });
 }
 
+/** No plugin at hand to draw a molecule in 3D (chem/make3d `formulaOf`). */
+export const noPlugin = async () => null;
+
 /**
- * The structure `smiles` says as a molecule in 3D to draw as a formula (chem/make3d `formulaOf`), and the plugin that draws it: its heavy
- * atoms where the seed's flat drawing has them, in the page's plane (the bench has no allene, whose axis that would lose), the whole of
- * it without its H's; the plugin's drawing of it the seed's own (`flatMolfile`), with no configuration beside it.
+ * The structure `smiles` says as a molecule in 3D to draw as a formula (chem/make3d `formulaOf`), every hydrogen an atom of it: its atoms
+ * where the engine's flat drawing has them, moved off the page until each centre's places show the sense the SMILES gives it clearly, as
+ * they are read (lib/chem/perception/stereo/from3d `plainSenseAt`) - its bonds as long as single ones, its angles not (nothing asks: its
+ * bonds' orders are given). The bench has no allene, whose axis a flat drawing would lose.
  */
-export async function seedIn3d(smiles: string): Promise<{ molecule: object; chem: { request: () => Promise<{ molblock: string; perceived: true }> } }> {
-  const molblock = flatMolfile(smiles);
-  const seed = editorModelOf((await processFileContent("seed.mol", molblock)).model);
-  const heavy = seed.atoms.filter((a) => a.el !== "H");
-  const at = new Map(heavy.map((a, i) => [a.id, i]));
-  const molecule = {
+export function seedIn3d(smiles: string): Molecule3D {
+  const input = withoutH(fromSmiles(smiles));
+  const out = layout2D(input);
+  const heavy = input.atoms.length;
+  const places = input.atoms.map((_, i) => [out.x[i] * 1.5, out.y[i] * 1.5, 0] as [number, number, number]);
+  const bonds = input.bonds.map((b) => ({ a1: b.a, a2: b.b, order: b.order as number }));
+  const around = input.atoms.map((_, i) => input.bonds.flatMap((b) => (b.a === i ? [b.b] : b.b === i ? [b.a] : [])));
+  const hOf = new Map<number, number>();
+  input.atoms.forEach((a, i) => {
+    // (away from its atom's other bonds: where a double bond's H is)
+    const away = around[i].reduce((s, n) => [s[0] - out.x[n] + out.x[i], s[1] - out.y[n] + out.y[i]], [0, 0]);
+    const length = Math.hypot(...away) || 1;
+    for (let k = 0; k < (a.hs ?? 0); k++) {
+      if (!hOf.has(i)) hOf.set(i, places.length);
+      bonds.push({ a1: i, a2: places.length, order: 1 });
+      places.push([places[i][0] + away[0] / length, places[i][1] + away[1] / length, 0]);
+      around[i].push(places.length - 1);
+    }
+  });
+  const centres = input.atoms.flatMap((a, c) => {
+    if (!a.tetra) return [];
+    const told = a.tetra.neighbours.map((n) => (n === -1 ? hOf.get(c) ?? -1 : n));
+    // (`least`: a sulfoxide's three groups stand well off one plane, or it is read as flat; a lone pair last, as an H's is: none of the atoms round it)
+    const rank = (x: number) => (x === -1 ? around[c].length : around[c].indexOf(x));
+    const turned = told.flatMap((x, i) => told.slice(i + 1).filter((y) => rank(x) > rank(y))).length % 2 === 1;
+    const [p, q, r, s] = around[c];
+    // (every three of four, each in the order that gives a tetrahedron's one sign)
+    const threes = s == null ? [[p, q, r]] : [[p, q, r], [p, s, q], [p, r, s], [q, s, r]];
+    return threes.map((near) => ({ c, near, sense: turned ? -a.tetra!.volume : a.tetra!.volume, least: s == null ? 0.6 : 0.3 }));
+  });
+  // (each atom round a centre that does not show its sense yet, moved as turns it soonest)
+  for (let round = 0; round < 5000; round++) {
+    let settled = true;
+    for (const { c, near, sense, least } of centres) {
+      const toward = (i: number) => {
+        const u = [0, 1, 2].map((k) => places[i][k] - places[c][k]) as [number, number, number];
+        return u.map((x) => x / Math.hypot(...u)) as [number, number, number];
+      };
+      const volume = () => sense * signedVolume(toward(near[0]), toward(near[1]), toward(near[2]), [0, 0, 0]);
+      const now = volume();
+      if (now > least) continue;
+      settled = false;
+      const moved = [...near, c].flatMap((i) => [0, 1, 2].map((k) => [i, k]));
+      const slopes = moved.map(([i, k]) => {
+        places[i][k] += 0.01;
+        const slope = volume() - now;
+        places[i][k] -= 0.01;
+        return slope;
+      });
+      const steepest = Math.hypot(...slopes) || 1;
+      moved.forEach(([i, k], j) => (places[i][k] += (0.05 * slopes[j]) / steepest));
+    }
+    if (settled) break;
+    if (round === 4999) throw new Error(`no places with every centre's sense for ${smiles}`);
+  }
+  return {
     id: 1,
     at: { x: 0, y: 0 },
-    atoms: heavy.map((a) => ({ el: a.el, charge: a.charge ?? 0, x: a.x, y: a.y, z: 0 })),
-    bonds: seed.bonds.filter((b) => at.has(b.a) && at.has(b.b)).map((b) => ({ a1: at.get(b.a)!, a2: at.get(b.b)!, order: b.order })),
-    wholeWithoutH: true,
+    atoms: places.map(([x, y, z], i) => ({ el: i < heavy ? input.atoms[i].el : "H", charge: (i < heavy && input.atoms[i].charge) || 0, x, y, z })),
+    bonds,
   };
-  return { molecule, chem: { request: async () => ({ molblock, perceived: true }) } };
 }
 
 const atom = (id: number, x: number, y: number, el: string, charge?: number) => ({ id, x, y, r: 0.9, el, ...(charge ? { charge } : {}) });

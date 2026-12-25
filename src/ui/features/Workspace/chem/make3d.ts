@@ -23,7 +23,7 @@ import { WITHIN_3D, type CalculationSettings, type ChemistrySettings } from "../
 import { pageThreadsOf } from "../../../../lib/jobs";
 import { chemMolblock, isElementSymbol, molIndex } from "../../../../lib/roles/molblock";
 import { readMolfile } from "../../../../lib/chem/ctfile";
-import { COORDINATION_BOND } from "../../../../lib/chem/molecule";
+import { COORDINATION_BOND, type ParsedBond } from "../../../../lib/chem/molecule";
 import { abbreviationOf } from "../../../../lib/chem/abbreviations";
 import { bondsWantedAlone } from "../../../../lib/chem/labelOnBonds";
 import { writeMolfile3d } from "../../../../lib/chem/molWriter";
@@ -39,14 +39,19 @@ import { laidOut, runsAsCame, structuresIn } from "./cleanUp";
 import { runsIn3dOf } from "../../../../lib/chem/cip/in3d";
 import { tiedAtoms } from "../../../../lib/chem/tiedAtoms";
 import { givenOf, type Given } from "./givenConfiguration";
-import { boundToMiddles, facesInSpace } from "./facesDrawn";
+import { boundToMiddles, facesHeld, facesInSpace } from "./facesDrawn";
 import type { FaceHand } from "../../../../lib/chem/perception/faceHands";
 import { arrangementsMarked } from "./arrangementsMarked";
+import { unplacedLaidOut } from "./fromSmiles";
+import { formulaReadOff, MOST_DRAWN } from "./formulaReadOff";
+import { netCharge, type DrawingFrom3d, type NetCharge, type Unsaid } from "../../../../lib/chem/drawingFrom3d";
+import { metal } from "../../../../lib/chem/perception/elements";
 import { isQuadruple } from "../../../../lib/chem/perception/graph";
 import { readsQuadruple } from "../../../../lib/chem/quadrupleSgroup";
 import { forFlatReaders, undrawnHydrogens } from "./drawing";
 import { greatest, least } from "../../../../lib/chem/lists";
 import { drawnBox } from "../../../../utils/importers";
+import { atomCalled, calledIn } from "./bondedOut";
 import { etaBound } from "./etaBound";
 import { factor } from "../../../../lib/units";
 import { shownConformers } from "./shownConformers";
@@ -1244,18 +1249,108 @@ export function likeOf(block: Block, before: Pick<Molecule3D, "atoms" | "drawnFr
   return like;
 }
 
+/** A drawing of a molecule in 3D (`formulaOf`): which of its atoms each of the molecule's is - none for a hydrogen it does not draw - whether its bonds' orders are still unknown, what of the molecule it does not say, in a sentence each, and which of the molecule's atoms its places do not tell the orders at for certain (`doubtful`). */
+export type Formula = { model: Model; link: (number | null)[]; ordersUnknown: boolean; unsaid: string[]; doubtful: number[] };
+
 /**
- * A molecule in 3D drawn as a formula, by Meno's own engine (as a SMILES is):
- * the frame it shows, its heavy atoms, wedged as it is in 3D - its bonds'
- * orders found where it has none (all single, as a file of coordinates
- * gives them) - laid out in the style of the drawing it goes into, where
- * one is given. And which of the formula's atoms each of its atoms is: none
- * for a hydrogen the formula leaves out (lib/chem/tiedAtoms); and whether
- * its orders, wanted, are still unknown - not found, and so drawn single. A
- * skeleton - its hydrogens not there - is not drawn: a formula says how
- * every atom is protonated, and a skeleton does not (lib/chem/skeleton).
+ * A molecule in 3D drawn as a formula, the frame it shows: read by Meno (lib/chem/drawingFrom3d: its orders, charges and configuration, from
+ * where its atoms are) and laid out through the one door, as a SMILES of it is (fromSmiles `unplacedLaidOut`), in the style of the drawing
+ * it goes into, where one is given. What the drawing does not say of the molecule is said beside it (`unsaid`), and where its orders
+ * are read but not for certain (`doubtful`). Where Meno does not tell
+ * its bonds' orders from its shape, or cannot lay it out keeping its configuration, the plugin that draws one is asked - only where it is
+ * at hand (`plugin`: none, else); with none, its bonds are drawn single and said to be unknown, or it fails, saying why. One of more
+ * atoms than are read in about half a second (`MOST_DRAWN`) is not drawn, and says so. A skeleton - its
+ * hydrogens not there - is not drawn: a formula says how every atom is protonated, and a skeleton does not (lib/chem/skeleton).
+ * Which of the formula's atoms each of the molecule's is, the reading itself says; of the plugin's answer it is read from both
+ * (lib/chem/tiedAtoms).
  */
-export async function formulaOf(chem: ChemClient, m: Molecule3D, frame: number, style?: DrawingStyle): Promise<{ model: Model; link: (number | null)[]; ordersUnknown: boolean }> {
+export async function formulaOf(plugin: () => Promise<ChemClient | null>, m: Molecule3D, frame: number, style?: DrawingStyle): Promise<Formula> {
+  if (m.atoms.length > MOST_DRAWN) throw new Error(`It has ${m.atoms.length.toLocaleString("en")} atoms, and a formula is drawn of a molecule of ${MOST_DRAWN} at the most.`);
+  if (isSkeleton(m)) throw new Error(skeletonWhy());
+  const { read, model, input } = await formulaReadOff(m.atoms, boundAtomByAtom(m, frame), placesOf(m, frame), m.wholeWithoutH, m.biopolymer ? undefined : m.calc);
+  const asked = async () => {
+    const chem = await plugin().catch(() => null);
+    return chem && pluginFormula(chem, m, frame, style).catch((e: unknown) => void console.warn("the plugin did not draw the molecule in 3D either", e));
+  };
+  if (read.ordersUnknown) {
+    const drawn = await asked();
+    if (drawn && !drawn.ordersUnknown) return drawn;
+  }
+  let failed: unknown;
+  try {
+    const linked = (drawn: Model) => {
+      const link: (number | null)[] = m.atoms.map(() => null);
+      read.atoms.forEach((a, k) => (link[a.from] = drawn.atoms[k]?.id ?? null));
+      return link;
+    };
+    const faces = facesGivenIn3d(m, frame, model, linked(model));
+    const laid = await unplacedLaidOut({ model, input, faces: placedIn(model, faces) }, style);
+    // (never one with its metal on the other face: another molecule)
+    if (!laid.lost && facesHeld(faces, laid.model)) {
+      const link = linked(laid.model);
+      const id = (k: number) => model.atoms[k].id;
+      const said = (f: Unsaid["faces"][number]) => faces.some((g) => g.metal === id(f.metal) && g.ring.length === f.atoms.length && f.atoms.every((k) => g.ring.includes(id(k))));
+      const unsaid = { ...read.unsaid, faces: read.unsaid.faces.filter((f) => !said(f)) };
+      return { model: laid.model, link, ordersUnknown: read.ordersUnknown, unsaid: [...unsaidWords(unsaid), ...unreadWords(m, read.unread)], doubtful: read.doubtful.map((i) => read.atoms[i].from) };
+    }
+    failed = new Error("Its drawing could not be laid out keeping its stereochemistry.");
+  } catch (e) {
+    failed = e;
+  }
+  console.warn("Meno's engine could not lay the molecule in 3D out", failed);
+  const drawn = read.ordersUnknown ? null : await asked();
+  if (drawn) return drawn;
+  throw failed;
+}
+
+/** The most atoms a sentence names; more are counted. */
+const NAMED = 6;
+/** Names as a sentence lists them: "C2", "C2 and C5", "O1, C4 and C5". */
+const listed = (names: readonly string[]) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ` : "") + names[names.length - 1];
+/** What is said of a drawing's atoms whose bonds' orders the molecule's places do not tell for certain (`Formula` `doubtful`), which are selected on it; null, where there are none. */
+export function doubtfulWords(m: Pick<Molecule3D, "atoms" | "biopolymer">, doubtful: readonly number[]): string | null {
+  if (!doubtful.length) return null;
+  const names = doubtful.map((i) => atomCalled(m, i));
+  const named = names.length > NAMED ? "" : `: ${listed(names)}`;
+  return `Bond orders not certain at ${names.length === 1 ? "one atom" : `${names.length} atoms`}${named}. ${names.length === 1 ? "It is" : "They are"} selected in the formula.`;
+}
+
+/** What is said of a molecule read with a charge its file does not give it: right as it may be, no file of coordinates tells an acetate from the radical of the same atoms. */
+export function chargeWords({ read, given, radical }: NetCharge): string {
+  const signed = (q: number) => (q > 0 ? `+${q}` : `${q}`);
+  return `Read with charge ${signed(read)}: the file gives ${given ? signed(given) : "none"}.${radical ? ` With ${given ? "that" : "none"}, this is a radical.` : ""}`;
+}
+
+/** What is said of the centres and double bonds a drawing leaves open, the molecule's places showing no configuration of theirs clearly (`DrawingFrom3d` `unread`): a sentence for each kind, naming them by its atoms as its card does (utils/stereoSaid). */
+export function unreadWords(m: Pick<Molecule3D, "atoms" | "biopolymer">, { centres, doubles, axes }: DrawingFrom3d["unread"]): string[] {
+  const called = calledIn(m, m.atoms.map((_, i) => i));
+  const bond = ([a, b]: [number, number]) => `${called(a)}=${called(b)}`;
+  const of = (names: string[], kind: string, one: string, more: string) =>
+    names.length ? [`${names.length > NAMED ? `${names.length} ${kind}` : listed(names)} ${names.length === 1 ? one : more} in 3D, and ${names.length === 1 ? "is drawn without a configuration" : "are drawn without configurations"}.`] : [];
+  return [
+    ...of(centres.map(called), "stereocentres", "is nearly flat", "are nearly flat"),
+    ...of(doubles.map(bond), "double bonds", "is twisted nearly a right angle", "are twisted nearly a right angle"),
+    ...of(axes.map(bond), "allenes", "has the groups at its two ends nearly in one plane", "have the groups at their two ends nearly in one plane"),
+  ];
+}
+
+/** What a drawing of a molecule in 3D does not say of it, a sentence each. */
+export function unsaidWords({ axes, metals, hands, faces, ions, charge, oxygen, ran }: Unsaid): string[] {
+  const named = (els: readonly string[]) => [...new Set(els)].join(" and ");
+  return [
+    ...(charge ? [chargeWords(charge)] : []),
+    ...(axes ? [`The formula does not say which way the rings are turned about ${axes === 1 ? "one bond that holds" : `${axes} bonds that hold`} them.`] : []),
+    ...(metals.length ? [`The formula does not say how the groups on ${named(metals)} are arranged.`] : []),
+    ...(hands.length ? [`The formula does not say which way the ligands turn round ${named(hands)}.`] : []),
+    ...(faces.length ? [`The formula does not say on which face of its ring or chain ${named(faces.map((f) => f.el))} is.`] : []),
+    ...(ions.length ? [`The file gives no charge for ${named(ions)}, and the formula shows none.`] : []),
+    ...(oxygen ? ["O2 has two unpaired electrons, which O=O does not say."] : []),
+    ...(ran ? [`The formula does not have the ${[["charge", ran.charge], ["multiplicity", ran.multiplicity]].flatMap(([n, v]) => (v == null ? [] : [`${n} ${v}`])).join(" and ")} the molecule was calculated with.`] : []),
+  ];
+}
+
+/** A molecule in 3D drawn from the plugin's drawing of it, laid out by Meno's engine: where Meno's own reading refuses it (`formulaOf`). */
+async function pluginFormula(chem: ChemClient, m: Molecule3D, frame: number, style?: DrawingStyle): Promise<Formula> {
   const { drawn: answer, ordersUnknown, configuration } = await drawnOf(chem, m, frame);
   // (its heavy atoms came back in their order, and among them the hydrogens a drawing keeps as atoms)
   const at = tiedAtoms({ atoms: m.atoms, bonds: bondsAt(m, frame) }, answer);
@@ -1265,23 +1360,42 @@ export async function formulaOf(chem: ChemClient, m: Molecule3D, frame: number, 
   // (its allenes' axes and odd cumulenes' cis or trans, which the plugin's block cannot carry, read from its places - and given to the
   //  layout as a SMILES's own reading gives them: else every such run would be drawn open, the molecule's own configuration lost)
   // (and the configuration the plugin read of it in 3D, where it sends it - not its drawing's wedges)
-  const given = givenOf(runsGivenIn3d(m, frame, drawn, at), configuration, [], facesGivenIn3d(m, frame, drawn, link));
+  const faces = facesGivenIn3d(m, frame, drawn, link);
+  const given = givenOf(runsGivenIn3d(m, frame, drawn, at), configuration, [], placedIn(drawn, faces));
   // (its coordinates nobody's drawing: laid out as new - or, where it cannot be, kept as it came, its square-planar centres marked as a layout
   //  would mark them, and a run it shows other than the places give marked unsaid)
-  const model = await laidOut(drawn, style, given, undefined, true).catch(() => arrangementsMarked(runsAsCame(drawn, given)));
-  return { model, link, ordersUnknown };
+  //  (nor one with a metal on the other face of its ring, another molecule: the drawing as it came shows neither, and that is said)
+  const model = await laidOut(drawn, style, given, undefined, true)
+    .then((laid) => (facesHeld(faces, laid) ? laid : Promise.reject(new Error("a metal is on the other face of its ring"))))
+    .catch(() => arrangementsMarked(runsAsCame(drawn, given)));
+  const open = faces.filter((f) => !facesHeld([f], model)).map((f) => ({ el: drawn.atoms.find((a) => a.id === f.metal)!.el, metal: f.metal, atoms: f.ring }));
+  // (a charge it is read with that neither the file nor its run gives, said as of Meno's own reading)
+  const charge = ordersUnknown || m.calc?.charge != null || m.atoms.some((a) => metal.has(a.el)) ? null : netCharge(m.atoms, model.atoms);
+  return { model, link, ordersUnknown, unsaid: unsaidWords({ axes: 0, metals: [], hands: [], faces: open, ions: [], charge, oxygen: false, ran: null }), doubtful: [] };
 }
 
-/** Which face of each ring bound face-on with unlike groups its metal is on in 3D (chem/facesDrawn), by the drawing's atoms' places in it. */
+/** A molecule's bonds in a frame, each of its bonds from a metal to the middle of a ring, a chain or a double bond (`centres`) as one to each of its atoms, as a file of coordinates has them: what the reading of it takes (lib/chem/heldIn3d `boundThrough`). */
+function boundAtomByAtom(m: Molecule3D, frame: number): ParsedBond[] {
+  const bonds = bondsAt(m, frame);
+  const joined = (p: number, q: number) => bonds.some((b) => (b.a1 === p && b.a2 === q) || (b.a1 === q && b.a2 === p));
+  const more = (m.centres ?? []).flatMap(({ metal: centre, atoms }) => (atoms.some((a) => joined(centre, a)) ? [] : atoms.map((a): ParsedBond => ({ a1: centre, a2: a, order: 1 }))));
+  return more.length ? [...bonds, ...more] : bonds;
+}
+
+/** Which face of each ring bound face-on with unlike groups its metal is on in 3D (chem/facesDrawn), by the drawing's atoms' ids (`link`: that of each of the molecule's). */
 function facesGivenIn3d(m: Molecule3D, frame: number, drawn: Model, link: readonly (number | null)[]): FaceHand[] {
-  const place = new Map(drawn.atoms.map((a, i) => [a.id, i]));
   const xyz = placesOf(m, frame);
   const from = new Map(link.flatMap((id, i) => (id == null ? [] : [[id, i] as const])));
-  const at = (id: number) => {
+  return facesInSpace(drawn, (id) => {
     const i = from.get(id);
     return i == null ? null : { x: xyz[3 * i], y: xyz[3 * i + 1], z: xyz[3 * i + 2] };
-  };
-  return facesInSpace(drawn, at).map((f) => ({ ...f, metal: place.get(f.metal)!, ring: f.ring.map((id) => place.get(id)!) }));
+  });
+}
+
+/** The same `faces` by their atoms' places in the drawing, as the layout is given them. */
+function placedIn(drawn: Model, faces: readonly FaceHand[]): FaceHand[] {
+  const place = new Map(drawn.atoms.map((a, i) => [a.id, i]));
+  return faces.map((f) => ({ ...f, metal: place.get(f.metal)!, ring: f.ring.map((id) => place.get(id)!) }));
 }
 
 /**
@@ -1292,8 +1406,8 @@ function facesGivenIn3d(m: Molecule3D, frame: number, drawn: Model, link: readon
  * not there - is refused here, for every caller: a drawing says how each
  * atom is protonated, and a skeleton does not (lib/chem/skeleton).
  */
-export type Drawable = Pick<Molecule3D, "atoms" | "bonds" | "frames" | "bondsFrom" | "biopolymer" | "bondOrders" | "unknownOrders" | "chainOrders" | "wholeWithoutH">;
-export async function drawnOf(chem: ChemClient, m: Drawable, frame: number): Promise<{ drawn: Model; ordersUnknown: boolean; configuration?: IsomerConfiguration }> {
+type Drawable = Pick<Molecule3D, "atoms" | "bonds" | "frames" | "bondsFrom" | "biopolymer" | "bondOrders" | "unknownOrders" | "chainOrders" | "wholeWithoutH">;
+async function drawnOf(chem: ChemClient, m: Drawable, frame: number): Promise<{ drawn: Model; ordersUnknown: boolean; configuration?: IsomerConfiguration }> {
   if (isSkeleton(m)) throw new Error(skeletonWhy());
   // (the frame drawn: kept to the frames it has, as edit3d `placesOf`)
   const xyz = placesOf(m, frame);

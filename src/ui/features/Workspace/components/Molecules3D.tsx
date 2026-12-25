@@ -28,6 +28,7 @@ import ValueChips3D from "./ValueChips3D";
 import { valuesBoardOf, type ValueDrawn } from "./valuesBoard";
 import { linkOf } from "../chem/make3d";
 import { useProtonationMark } from "../chem/protonate";
+import { offeredWords, useOffered } from "../chem/ordersOffered";
 import { eyeOf, FRAME_ORDER, pageAt } from "../utils/page";
 import { coastFrom, type Coast } from "../utils/coast";
 import { useCoasting } from "./useCoasting";
@@ -224,6 +225,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
   const chosen = useEditor((s) => s.chosen3d);
   const hoveredMeasure = useEditor((s) => s.hoveredMeasure3d);
   const store = useEditorStore();
+  useOffered();
   // (how each is turned now, as each frame is drawn: a turn set this frame - a molecule let go turning on - drawn in it)
   const turnOf = useCallback((id: number) => store.getState().turns3d[id], [store]);
   const { camera, gl, invalidate } = useThree();
@@ -980,6 +982,8 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
             onHoverAtom={on.onHoverAtom}
             drawingChanged={!!remake && changedSince.has(m.id)}
             onMenu={on.onMenu}
+            offered={offeredWords(m)}
+            onOrders={on.onOrders}
             motion={motion?.value ?? null}
             surface={surface?.value ?? null}
             surfaceIso={open?.iso}

@@ -347,45 +347,20 @@ export function bondsAmong(m: Pick<Molecule3D, "bonds">, atoms: readonly number[
 }
 
 /**
- * A molecule given the hydrogens the worker added to some of its atoms
- * (`atoms`, the block's first ones in their order; its new hydrogens after
- * them): each put after the molecule's atoms, bonded to its atom - in the
- * same residue, for a biopolymer; tied to no atom of a drawing. Null where
- * the block is not those atoms and hydrogens, or the molecule has other
- * frames, which would have none.
+ * A molecule given hydrogens (`given`: the atom each is on, and where it
+ * stands), after its atoms: each bonded to its atom, in the same residue of
+ * a biopolymer, tied to no atom of a drawing. Asked of a molecule of one
+ * frame: any other would have none of them.
  */
-export function withHydrogens(m: Molecule3D, atoms: readonly number[], molblock: string): Molecule3D | null {
-  const ct = readMolfile(molblock);
-  if (!ct || m.frames?.length || ct.atoms.length < atoms.length) return null;
-  const added = ct.atoms.slice(atoms.length);
-  if (!added.every((a) => a.symbol === "H")) return null;
+export function withHydrogens(m: Molecule3D, given: readonly { on: number; x: number; y: number; z: number }[]): Molecule3D {
   const n = m.atoms.length;
-  const indexOf = (k: number) => (k < atoms.length ? atoms[k] : n + (k - atoms.length));
-  const newAtoms = added.map((a) => ({ el: "H", x: a.x, y: a.y, z: a.z }));
-  const newBonds = ct.bonds.filter((b) => b.a1 >= atoms.length || b.a2 >= atoms.length).map((b) => ({ a1: indexOf(b.a1), a2: indexOf(b.a2), order: 1 }));
   const bp = m.biopolymer;
-  const partner = (h: number) => newBonds.find((b) => b.a1 === h || b.a2 === h);
   return {
     ...m,
-    atoms: [...m.atoms, ...newAtoms],
-    bonds: [...m.bonds, ...newBonds],
-    ...(m.drawnFrom ? { drawnFrom: [...m.drawnFrom, ...newAtoms.map(() => null)] } : {}),
-    ...(bp
-      ? {
-          biopolymer: {
-            ...bp,
-            names: [...bp.names, ...newAtoms.map(() => "H")],
-            residueOf: [
-              ...bp.residueOf,
-              ...newAtoms.map((_, k) => {
-                const b = partner(n + k);
-                const heavy = b ? (b.a1 === n + k ? b.a2 : b.a1) : atoms[0];
-                return bp.residueOf[heavy] ?? bp.residueOf[atoms[0]];
-              }),
-            ],
-          },
-        }
-      : {}),
+    atoms: [...m.atoms, ...given.map(({ x, y, z }) => ({ el: "H", x, y, z }))],
+    bonds: [...m.bonds, ...given.map((h, k) => ({ a1: h.on, a2: n + k, order: 1 }))],
+    ...(m.drawnFrom ? { drawnFrom: [...m.drawnFrom, ...given.map(() => null)] } : {}),
+    ...(bp ? { biopolymer: { ...bp, names: [...bp.names, ...given.map(() => "H")], residueOf: [...bp.residueOf, ...given.map((h) => bp.residueOf[h.on])] } } : {}),
   };
 }
 

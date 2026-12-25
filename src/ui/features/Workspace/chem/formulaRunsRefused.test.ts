@@ -3,6 +3,7 @@ import { MENO } from "../../../../lib/chem/style";
 import type { ChemClient } from "../../../../lib/roles/client";
 import { readStereo } from "../../../../lib/layout/drawn";
 import { drawingOf } from "./drawing";
+import { inSpace, plugin } from "./testdata/complexIn3d";
 
 // (Meno's layout refusing, stood in for: the formula is kept as the plugin drew it)
 vi.mock("./cleanUp", async (actual) => ({ ...(await actual<typeof import("./cleanUp")>()), laidOut: () => Promise.reject(new Error("refused")) }));
@@ -51,7 +52,7 @@ describe("a molecule in 3D drawn as a formula that cannot be laid out, kept as t
     const { formulaOf } = await import("./make3d");
     const chem = { request: async () => ({ molblock: PICTURE, perceived: true }) } as unknown as ChemClient;
     const read = async (cis: boolean) => {
-      const { model } = await formulaOf(chem, triene(cis) as never, 0, MENO);
+      const { model } = await formulaOf(async () => chem, triene(cis) as never, 0, MENO);
       const d = drawingOf(model);
       return { runs: readStereo(d.atoms, d.bonds).cumulated.map((r) => r.cis), either: model.bonds.filter((b) => b.stereo === "either").length };
     };
@@ -59,5 +60,17 @@ describe("a molecule in 3D drawn as a formula that cannot be laid out, kept as t
     expect(await read(false)).toEqual({ runs: [], either: 1 });
     // (places cis, picture cis: kept)
     expect(await read(true)).toEqual({ runs: [true], either: 0 });
+  });
+
+  it("says that it does not show which face of its ring a metal is on, its ring drawn flat; and nothing of a ring with like groups", async () => {
+    const { formulaOf } = await import("./make3d");
+    const { facesDrawn } = await import("./facesDrawn");
+    const says = async (groups: Record<number, string>) => {
+      const m = inSpace("Fe", [{ n: 5, up: 1, way: 1, groups }, { n: 5, up: -1, way: 1, groups: {} }], true);
+      const { model, unsaid } = await formulaOf(async () => plugin(m) as unknown as ChemClient, m as never, 0, MENO);
+      return [facesDrawn(model).map((f) => f.sense), unsaid];
+    };
+    expect(await says({ 0: "CHO", 4: "CH3" })).toEqual([[null], ["The formula does not say on which face of its ring or chain Fe is."]]);
+    expect(await says({ 0: "CH3", 4: "CH3" })).toEqual([[], []]);
   });
 });

@@ -218,19 +218,15 @@ describe("what a molecule's file leaves out", () => {
     expect(blockOf(m, [3, 4]).molblock).toContain("M  RAD  1   2   2\n");
   });
 
-  it("takes the hydrogens the worker added: after its atoms, bonded to theirs, in their residue", () => {
-    const m = withLigand();
-    const answer = writeMolfile3d(
-      [{ el: "C", x: 0, y: 9, z: 0 }, { el: "O", x: 1.2, y: 9, z: 0 }, { el: "H", x: -1, y: 9, z: 0 }, { el: "H", x: 0, y: 10, z: 0 }],
-      [{ a1: 0, a2: 1, order: 2 }, { a1: 0, a2: 2, order: 1 }, { a1: 0, a2: 3, order: 1 }],
-    );
-    const next = withHydrogens(m, [3, 4], answer)!;
-    expect(next.atoms.slice(6).map((a) => a.el)).toEqual(["H", "H"]);
-    expect(next.bonds.slice(1)).toEqual([{ a1: 3, a2: 6, order: 1 }, { a1: 3, a2: 7, order: 1 }]);
+  it("takes hydrogens: after its atoms, bonded to theirs, in their residue, of no atom of a drawing", () => {
+    const m = { ...withLigand(), drawnFrom: withLigand().atoms.map((_, i) => i) };
+    const next = withHydrogens(m, [{ on: 3, x: -1, y: 9, z: 0 }, { on: 3, x: 0, y: 10, z: 0 }]);
+    expect(next.atoms.slice(0, 6)).toEqual(m.atoms);
+    expect(next.atoms.slice(6)).toEqual([{ el: "H", x: -1, y: 9, z: 0 }, { el: "H", x: 0, y: 10, z: 0 }]);
+    expect(next.bonds.slice(m.bonds.length)).toEqual([{ a1: 3, a2: 6, order: 1 }, { a1: 3, a2: 7, order: 1 }]);
     expect(next.biopolymer!.residueOf.slice(6)).toEqual([3, 3]);
     expect(next.biopolymer!.names.slice(6)).toEqual(["H", "H"]);
-    // (a molecule with other frames: they would have none - not added)
-    expect(withHydrogens({ ...m, frames: [[]] }, [3, 4], answer)).toBeNull();
+    expect(next.drawnFrom!.slice(6)).toEqual([null, null]);
   });
 
   it("is given its residues' orders and charges from the dictionary, where each residue is the component as drawn", () => {

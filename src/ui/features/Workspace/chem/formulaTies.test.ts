@@ -1,10 +1,11 @@
 /**
  * A formula drawn of a molecule in 3D and what is tied by its atoms: the numbers and the state its drawing shows, and the configuration
- * of an allene, read from the molecule's places. The plugin is stood in for as it answers: the heavy atoms in their order, and among them
+ * of an allene, read from the molecule's places - by Meno's own reading, and by the plugin's answer. The plugin is stood in for as it answers: the heavy atoms in their order, and among them
  * the hydrogens a drawing keeps as atoms - H2's, and the one on an imine's nitrogen.
  */
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { MENO } from "../../../../lib/chem/style";
+import { tiedAtoms } from "../../../../lib/chem/tiedAtoms";
 import { writeMolfile } from "../../../../lib/chem/molWriter";
 import { readStereo } from "../../../../lib/layout/drawn";
 import type { ChemClient } from "../../../../lib/roles/client";
@@ -15,6 +16,14 @@ import { linkOf } from "../utils/drawnLink";
 import { ownOrder } from "../utils/drawnNumbers";
 import { drawingOf } from "./drawing";
 import { formulaOf } from "./make3d";
+
+// (Meno's own reading refused, where a test says so: the formula is then the plugin's answer, laid out)
+const own = vi.hoisted(() => ({ refused: false }));
+vi.mock("./fromSmiles", async (actual) => {
+  const all = await actual<typeof import("./fromSmiles")>();
+  return { ...all, unplacedLaidOut: (...given: Parameters<typeof all.unplacedLaidOut>) => (own.refused ? Promise.reject(new Error("refused")) : all.unplacedLaidOut(...given)) };
+});
+afterEach(() => void (own.refused = false));
 
 type Places = Record<string, [string, number, number, number]>;
 type Bonds = [string, string, number][];
@@ -47,11 +56,26 @@ const ORDERS = [
 ];
 
 describe("a formula drawn of a molecule in 3D", () => {
-  it("is tied to the molecule atom by atom, an imine's hydrogen too: its atom order is the molecule's, whatever the order", async () => {
+  it("is tied to the molecule atom by atom as Meno reads it, the hydrogens it keeps as atoms too, wherever they stand among the rest", async () => {
+    // (H2 and HD before, among and after ethanol's atoms: each H of theirs drawn, ethanol's own not)
+    const places: Places = { p: ["H", 9, 0, 0], q: ["H", 9.74, 0, 0], c1: ["C", -1.27, 0.25, 0], c2: ["C", 0, -0.56, 0], o: ["O", 1.16, 0.26, 0], ho: ["H", 1.95, -0.3, 0], a: ["H", -2.15, -0.4, 0], b: ["H", -1.3, 0.89, 0.89], c: ["H", -1.3, 0.89, -0.89], d: ["H", 0.02, -1.2, 0.89], e: ["H", 0.02, -1.2, -0.89], r: ["D", 0, 9, 0], s: ["H", 0.74, 9, 0] };
+    const bonds: Bonds = [["p", "q", 1], ["c1", "c2", 1], ["c2", "o", 1], ["o", "ho", 1], ["c1", "a", 1], ["c1", "b", 1], ["c1", "c", 1], ["c2", "d", 1], ["c2", "e", 1], ["r", "s", 1]];
+    for (const order of [Object.keys(places), ["ho", "o", "r", "d", "p", "c2", "e", "s", "a", "c1", "q", "b", "c"]]) {
+      const { model, link, unsaid } = await formulaOf(async () => null, in3d(places, bonds, order), 0, MENO);
+      const drawn = order.filter((n) => ["p", "q", "c1", "c2", "o", "r", "s"].includes(n));
+      expect(unsaid).toEqual([]);
+      expect(model.atoms.map((x) => [x.el, x.isotope])).toEqual(drawn.map((n) => (n === "r" ? ["H", 2] : [places[n][0], undefined])));
+      expect(link).toEqual(order.map((n) => (drawn.includes(n) ? model.atoms[drawn.indexOf(n)].id : null)));
+      expect(tiedAtoms(in3d(places, bonds, order), model).map((k) => (k == null ? null : model.atoms[k].id))).toEqual(link);
+    }
+  });
+
+  it("is tied to the molecule atom by atom where the plugin drew it, an imine's hydrogen too: its atom order is the molecule's, whatever the order", async () => {
+    own.refused = true;
     for (const order of ORDERS) {
       const m = in3d(IMINE, IMINE_BONDS, order);
       const { names, chem } = answering(IMINE_BONDS, order, (n) => !["hc", "h1", "h2", "h3"].includes(n), IMINE);
-      const { model, link } = await formulaOf(chem, m, 0, MENO);
+      const { model, link } = await formulaOf(async () => chem, m, 0, MENO);
       expect(link, order.join(" ")).toEqual(order.map((n) => (names.includes(n) ? model.atoms[names.indexOf(n)].id : null)));
       const doc = createWorkspaceDocument();
       doc.edit("add", (d) => addMolecule3d(d, m));
@@ -78,7 +102,7 @@ describe("a formula drawn of a molecule in 3D", () => {
     const senses = async (s: 1 | -1, order: string[]) => {
       const all: Bonds = order.includes("p") ? [...bonds, ["p", "q", 1]] : bonds;
       const { names, chem } = answering(all, order, (n) => n !== "ha" && n !== "hb", penta(s));
-      const { model } = await formulaOf(chem, { ...in3d(penta(s), all, order), wholeWithoutH: true }, 0, MENO);
+      const { model } = await formulaOf(async () => chem, { ...in3d(penta(s), all, order), wholeWithoutH: true }, 0, MENO);
       const d = drawingOf(model);
       const place = (n: string) => names.indexOf(n);
       // (its sense, seen from the first of its ends, the methyl of each its group)

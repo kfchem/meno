@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import type { Molecule3D } from "../store/types";
+import { offerOrders } from "../chem/ordersOffered";
 import { moleculeHandlers, sameMoleculeProps, type MoleculeHandlers } from "./moleculeHandlers";
 
 function fakeStore() {
@@ -49,6 +51,18 @@ describe("a molecule's handlers", () => {
     const { calls, store } = fakeStore();
     moleculeHandlers(new Map(), 3, store).onMenu({ clientX: 40, clientY: 50 } as MouseEvent);
     expect(calls).toEqual([["menu", { id: 3, clientX: 40, clientY: 50, kind: "molecule3d" }]]);
+  });
+
+  it("take the orders read with a charge its file does not give, where there are any: its own, as its mark is pressed", () => {
+    const m = { id: 3, atoms: [{ el: "O", x: 0, y: 0, z: 0 }], bonds: [], at: { x: 0, y: 0 }, bondOrders: "unknown" } as Molecule3D;
+    const changed: unknown[] = [];
+    const store = { getState: () => ({ molecules3d: [m], changeMolecule3d: (label: string, id: number, by: (m: Molecule3D) => Molecule3D) => void changed.push([label, id, by(m).bondOrders]) }) as never };
+    moleculeHandlers(new Map(), 3, store).onOrders();
+    expect(changed).toEqual([]);
+    offerOrders(m, [{ atoms: [0], charge: { read: -2, given: 0, radical: false }, give: (x) => ({ ...x, atoms: [{ ...x.atoms[0], charge: -2 }] }) }], ["Read with charge -2."]);
+    moleculeHandlers(new Map(), 4, store).onOrders();
+    moleculeHandlers(new Map(), 3, store).onOrders();
+    expect(changed).toEqual([["set bond orders", 3, "perceived"]]);
   });
 });
 

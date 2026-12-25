@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readSmiles } from "./smiles";
-import { hydrogensRoom, protonated, protonationSites, startingForms, chargesFor, type ProtonAtom, type ProtonBond, type Site } from "./protonation";
+import { hydrogensRoom, hydrogensRooms, protonated, protonationSites, startingForms, chargesFor, type ProtonAtom, type ProtonBond, type Site } from "./protonation";
 
 // Each molecule written as a Kekulé SMILES and read without its hydrogens -
 // a skeleton whose orders and charges are known - and each form's molecule
@@ -202,6 +202,56 @@ describe("rings and groups with more to them: every form the molecule's own hydr
     expect(formsOf("[Fe]N1C=CC=C1", "metal bond").map((f) => f.formula)).toEqual(["C4H4FeN", "C4H5FeN"]);
   });
 
+  it("a donor between two metals: no hydrogen unasked, and a form for each number its bonds may leave it - a thiolate, an alkoxide, a hydroxide, an oxide, a selenolate, a phosphide", () => {
+    const between = (metal: string, group: string, lent = 0) => {
+      const { atoms, bonds } = skeleton(`[${metal}]${group.replace("*", `[${metal}]`)}`);
+      let left = lent;
+      const all = bonds.map((b) => ([b.a1, b.a2].some((i) => atoms[i].el === metal) && left-- > 0 ? { ...b, a1: b.a1 === 1 ? b.a1 : b.a2, a2: b.a1 === 1 ? b.a2 : b.a1, order: 9 } : b));
+      const sites = protonationSites(atoms, all, label(atoms));
+      expect(sites.map((s) => [s.kind, s.atoms]), group).toEqual([["metal bond", [1]]]);
+      expect(protonated(atoms, all, sites, { forms: startingForms(undefined, sites), charges: new Map() }), group).toEqual({ why: "Choose how each site is protonated." });
+      return sites[0].forms.map((f, k) => {
+        const r = protonated(atoms, all, sites, { forms: [k], charges: new Map() });
+        if ("why" in r) throw new Error(r.why);
+        const toMetal = all.flatMap((b, n) => ([b.a1, b.a2].some((i) => atoms[i].el === metal) ? [r.orders[n]] : []));
+        return `${f.name}: ${r.hydrogens[1]} H, ${toMetal.join(" ")}${sites[0].now === k ? ", now" : ""}`;
+      });
+    };
+    const two = (metal: string, was = ["1 1", "1 1"], now = 0) => [`1 covalent and 1 dative bond to ${metal}: 0 H, ${was[0]}`, `Dative bonds to ${metal}: 1 H, ${was[1]}`].map((x, k) => (k === now ? `${x}, now` : x));
+    for (const group of ["S(C)*", "O(C)*", "[Se](C)*", "P(C)(C)*", "[As](C)(C)*", "N(C)(C)*"]) expect(between("Zn", group), group).toEqual(two("Zn"));
+    expect(between("Fe", "S(CC)*")).toEqual(two("Fe"));
+    // (one of the two lent, or both: a single bond where one is chosen covalent)
+    expect(between("Zn", "S(C)*", 1)).toEqual(two("Zn", ["9 1", "9 1"]));
+    expect(between("Zn", "S(C)*", 2)).toEqual(two("Zn", ["1 9", "9 9"], 1));
+    // (a hydroxide without its hydrogen in the file, and an oxide, are one drawing: each to be chosen, and a water)
+    expect(between("Cu", "O*")).toEqual(["Covalent bonds to Cu: 0 H, 1 1, now", "1 covalent and 1 dative bond to Cu: 1 H, 1 1", "Dative bonds to Cu: 2 H, 1 1"]);
+    expect(between("Cu", "O*", 2)).toEqual(["Covalent bonds to Cu: 0 H, 1 1", "1 covalent and 1 dative bond to Cu: 1 H, 1 9", "Dative bonds to Cu: 2 H, 9 9, now"]);
+    // (the bonds the CCD's or a file's hydrogens may fit)
+    const oxygen = [{ el: "Cu" }, { el: "O" }, { el: "Cu" }];
+    expect(hydrogensRooms(oxygen, [{ a1: 0, a2: 1, order: 1 }, { a1: 1, a2: 2, order: 1 }], [1])).toEqual([[2, 1, 0]]);
+  });
+
+  it("a hydroxide between three metals: an oxide, a hydroxide or a water", () => {
+    const atoms = [{ el: "O" }, { el: "Fe" }, { el: "Fe" }, { el: "Fe" }];
+    const bonds = [1, 2, 3].map((a2) => ({ a1: 0, a2, order: 1 }));
+    const [site] = protonationSites(atoms, bonds, label(atoms));
+    expect(site.forms.map((f) => `${f.name}: ${f.where}`)).toEqual(["2 covalent and 1 dative bond to Fe: no H", "1 covalent and 2 dative bonds to Fe: H on O1", "Dative bonds to Fe: 2 H on O1"]);
+  });
+
+  it("a thiol on one metal asked as before; a thioether and a phosphine on one given none, and not asked; an S-bound sulfinate given none by its bond", () => {
+    expect(formsOf("[Zn]SC", "metal bond").map((f) => `${f.name}: ${f.where}`)).toEqual(["Covalent bond to Zn: no H", "Dative bond to Zn: H on S2"]);
+    for (const [smiles, donor] of [["[Zn]S(C)C", 1], ["[Pd]P(C)(C)C", 1], ["[Fe][Se](C)C", 1], ["[Ru]S(C)(C)=O", 1], ["C1CCCS1([Zn])[Zn]", 4]] as const) {
+      const { atoms, bonds } = skeleton(smiles);
+      const sites = protonationSites(atoms, bonds, label(atoms));
+      expect(sites, smiles).toEqual([]);
+      const r = protonated(atoms, bonds, sites, { forms: [], charges: new Map() });
+      expect("why" in r ? r.why : r.hydrogens[donor], smiles).toBe(0);
+    }
+    // (nor lifted to a higher valence by a double line to the metal)
+    expect(formsOf("[Mo]=SC", "metal bond").map((f) => f.where)).toEqual(["no H", "H on S2"]);
+    expect(formsOf("[Pd]S(C)(=O)=O", "metal bond").map((f) => `${f.name}: ${f.where}`)).toEqual(["Covalent bond to Pd: no H", "Dative bond to Pd: H on S2"]);
+  });
+
   it("an atom that cannot: its bond to the metal in its valence, no site - methylmercury chloride, butyllithium, tributyltin chloride", () => {
     for (const [smiles, formula] of [
       ["C[Hg]Cl", "CH3ClHg"],
@@ -215,6 +265,53 @@ describe("rings and groups with more to them: every form the molecule's own hydr
       const r = protonated(atoms, bonds, sites, { forms: [], charges: new Map() });
       if ("why" in r) throw new Error(r.why);
       expect(formulaOf(atoms, r.charges, r.hydrogens)).toBe(formula);
+    }
+  });
+
+  it("a ring a metal binds face-on, drawn with a line to each of its atoms: each carbon keeps its hydrogen, however the ring's own bonds and charge are drawn", () => {
+    /** A metal's lines to rings, each of so many carbons, their bonds' orders by turn and the charge on the last of them. */
+    const bound = (el: string, rings: { orders: number[]; charge?: number }[], line = 1, extra: ProtonAtom[] = []) => {
+      const atoms: ProtonAtom[] = [{ el }, ...extra];
+      const bonds: ProtonBond[] = extra.flatMap((_, k) => [{ a1: 0, a2: k + 1, order: 1 }]);
+      for (const { orders, charge } of rings) {
+        const first = atoms.length;
+        orders.forEach((order, k) => {
+          atoms.push({ el: "C", ...(charge && k === orders.length - 1 ? { charge } : {}) });
+          bonds.push({ a1: first + k, a2: first + ((k + 1) % orders.length), order }, { a1: 0, a2: first + k, order: line });
+        });
+      }
+      const sites = protonationSites(atoms, bonds, label(atoms));
+      expect(sites).toEqual([]);
+      const r = protonated(atoms, bonds, sites, { forms: [], charges: new Map() });
+      return "why" in r ? r.why : r.hydrogens.join("");
+    };
+    // (the ring's last atom the one with no double bond: between bonds 4 and 5)
+    const cp = [2, 1, 2, 1, 1];
+    expect(bound("Fe", [{ orders: cp }, { orders: cp }])).toBe("01111111111");
+    expect(bound("Fe", [{ orders: cp, charge: -1 }, { orders: cp, charge: -1 }])).toBe("01111111111");
+    expect(bound("Fe", [{ orders: [4, 4, 4, 4, 4] }, { orders: [4, 4, 4, 4, 4] }])).toBe("01111111111");
+    expect(bound("Fe", [{ orders: cp }, { orders: cp }], 9)).toBe("01111111111");
+    expect(bound("Cr", [{ orders: [2, 1, 2, 1, 2, 1] }, { orders: [2, 1, 2, 1, 2, 1] }])).toBe("0111111111111");
+    // (beside a chloride, whose bond is its own)
+    expect(bound("Ti", [{ orders: cp }], 1, [{ el: "Cl" }])).toBe("0011111");
+  });
+
+  it("an ethene and an allyl on a metal, a line to each carbon: C2H4 and C3H5", () => {
+    const on = (orders: number[]) => {
+      const atoms: ProtonAtom[] = [{ el: "Pd" }, ...Array.from({ length: orders.length + 1 }, () => ({ el: "C" }))];
+      const bonds: ProtonBond[] = [...orders.map((order, k) => ({ a1: k + 1, a2: k + 2, order })), ...atoms.slice(1).map((_, k) => ({ a1: 0, a2: k + 1, order: 1 }))];
+      const r = protonated(atoms, bonds, [], { forms: [], charges: new Map() });
+      return "why" in r ? r.why : r.hydrogens.join("");
+    };
+    expect(on([2])).toBe("022");
+    expect(on([2, 1])).toBe("0212");
+  });
+
+  it("a metal's aryl and alkyl keep their bond to it in their carbon's valence: phenyllithium, dimethylzinc", () => {
+    for (const [smiles, formula] of [["[Li]C1=CC=CC=C1", "C6H5Li"], ["C[Zn]C", "C2H6Zn"]]) {
+      const { atoms, bonds } = skeleton(smiles);
+      const r = protonated(atoms, bonds, [], { forms: [], charges: new Map() });
+      expect("why" in r ? r.why : formulaOf(atoms, r.charges, r.hydrogens)).toBe(formula);
     }
   });
 

@@ -5,15 +5,18 @@
  * ideal angle - a tetrahedron's, or a flat atom's 120° - as near as the
  * neighbours, which are not moved, leave it. What only turns about its own
  * bond is staggered; which of the staggered places a hydroxyl's hydrogen
- * takes is the caller's (./chainHydrogens).
+ * takes is the caller's (./chainHydrogens, ./hydrogensByShape).
  *
  * Pure: over points.
  */
 
 export type Point = { x: number; y: number; z: number };
 
-/** An atom's shape: its bonds to a tetrahedron's corners, or flat, three of them in a plane. */
-export type Shape = "tetrahedral" | "flat";
+/** An atom's shape: its bonds to a tetrahedron's corners; flat, three of them in a plane; or two in a line. */
+export type Shape = "tetrahedral" | "flat" | "linear";
+
+/** The other elements' (`lengthOf`): as measured in the hydride of each - BH3, SiH4, PH3, GeH4, AsH3, H2Se, SbH3, H2Te, HF, HCl, HBr, HI. */
+const HYDRIDES: Record<string, number> = { B: 1.19, Si: 1.48, P: 1.42, Ge: 1.52, As: 1.52, Se: 1.46, Sb: 1.71, Te: 1.65, F: 0.92, Cl: 1.27, Br: 1.41, I: 1.61 };
 
 /**
  * How long a bond to hydrogen is, in ångströms, by the element and its
@@ -24,10 +27,11 @@ export type Shape = "tetrahedral" | "flat";
  * docs/WORKSPACE.md, *Where a hydrogen stands*.
  */
 export function lengthOf(el: string, shape: Shape, charged = false): number {
-  if (el === "C") return shape === "flat" ? 1.08 : 1.09;
+  if (el === "C") return shape === "linear" ? 1.06 : shape === "flat" ? 1.08 : 1.09;
   if (el === "N") return shape === "flat" && charged ? 1.02 : 1.01;
   if (el === "O") return 0.97;
   if (el === "S") return 1.34;
+  if (HYDRIDES[el]) return HYDRIDES[el];
   throw new Error(`No length is known here for a bond from ${el} to hydrogen.`);
 }
 
@@ -40,7 +44,7 @@ export const FLAT = 120;
 export const THIOL = 96.5;
 
 /** The angle a hydrogen makes at its atom with the atom's one other bond, in degrees. */
-export const angleOf = (el: string, shape: Shape) => (el === "S" ? THIOL : shape === "flat" && el !== "O" ? FLAT : TETRAHEDRAL);
+export const angleOf = (el: string, shape: Shape) => (shape === "linear" ? 180 : el === "S" ? THIOL : shape === "flat" && el !== "O" ? FLAT : TETRAHEDRAL);
 
 const sub = (a: Point, b: Point): Point => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
 const add = (a: Point, b: Point): Point => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
