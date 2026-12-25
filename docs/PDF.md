@@ -682,7 +682,13 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   with its bond at the N (right of the bond, or upright) is read as a
   nitrile, as NC typed is, and the atom says it may be an isocyanide.
   ONO2 left of its bond is read as O-O-N=O, and the atom says it may be
-  a nitrate, which is written O2NO on that side.
+  a nitrate, which is written O2NO on that side. A label left of its bond
+  is written unit by unit from the bond outward, and some texts split into
+  units two ways: CltBuP is PtBuCl, by Cl and tBu, or PBuClt, by Clt (a
+  2-chlorotrityl) and Bu. Where both are groups Meno knows and are not one
+  compound, it is read as one of them and the atom says what else it may
+  be. MeO2SiPrN, no group by Si and Pr, is not read, and the atom says that
+  it may be NiPrSO2Me, by S and iPr.
 - **Its letters traced** (2026-11-18): a picture holds no text, so its
   letters are traced too and read by the matcher, as a PDF's letters
   drawn as outlines are (*Letters drawn as outlines*). Where a PDF writes

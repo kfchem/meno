@@ -21,6 +21,7 @@ import { linesOpen, readStereo, type DrawnAtom, type DrawnBond, type DrawnStereo
 import { placesOpen, type IdentityInput } from "../chem/identity";
 import type { Places } from "../chem/perception/stereo/open";
 import { bondLength, SUPERSCRIPTS, type FigureRead } from "./read";
+import { otherReadings } from "./labelSplits";
 
 /** What a stereocentre drawn as a cross of plain bonds on the page's axes says: a Fischer projection's, read so only when the chemist asks. */
 export const FISCHER_CROSS = "Drawn as a cross of plain bonds: no configuration is read. Read as Fischer projection, if it is one.";
@@ -456,6 +457,10 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
     // (NC with its bond at the N - right of the bond, or upright - shows an isocyanide, R-N#C, by GR-2.1.6; it is read as a nitrile,
     //  as NC is typed (the maintainer, 2026-10-11), so the reading is kept and the doubt said)
     const text = label && "as" in label && label.as ? label.as : a.label;
+    // (a text turned round that splits into the units of two compounds, CltBuP: read as one of them, the other said - and what one not read,
+    //  MeO2SiPrN, is by another split)
+    const others = !a.el && text && label && (!label.read || fromRightAt[i] || label.el !== text) ? otherReadings(text, label.el) : [];
+    if (others.length) unsure.push(`${label!.read ? `Read as ${label!.el}, but ` : ""}${text} written here may be ${others.join(" or ")}: its letters can be split either way.`);
     if (!a.el && label?.read && text === "NC" && !fromRightAt[i]) unsure.push("Read as a nitrile (CN), but NC written here may be an isocyanide, bonded at its N.");
     // (a whole molecule's name with a bond to it, to no metal - an Me and its number 2, read as Me2 - names no group: DMF on a palladium is its ligand)
     const bondedTo = read.bonds.flatMap((b) => (b.dative ? [] : b.a === i ? [b.b] : b.b === i ? [b.a] : []));
