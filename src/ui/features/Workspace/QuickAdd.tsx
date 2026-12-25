@@ -1,7 +1,7 @@
 import RoleOffer from "./RoleOffer";
 import type { RoleId } from "../../../lib/plugins/roles";
 import { motion } from "motion/react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { RISE } from "../../theme/motion";
 import { useLeaving } from "../../theme/leaving";
 import { CalculationsGlyph } from "./workflow/icons";
@@ -43,6 +43,8 @@ const SIZE = 36;
 const GAP = 2;
 /** How high the card is with its field alone (`typed`), in px: the field, 32, the room under it, 2, the card's padding and its border (the field's clip reaches over that padding, taking no room of its own). */
 const TYPED_HIGH = 32 + 2 + 8 + 2;
+/** How long words it was opened with are being drawn before it is seen, in ms, with its Stop: one seen sooner would come and go at once. */
+const WORDS_SEEN_AFTER_MS = 600;
 
 /** Each shape's icon, drawn as Quick Add's are, on a 20-unit square (lib/chem/shapes). An arrow is not one: the row's own *Arrow* draws it. */
 const SHAPE_ICONS: Record<ShapeKind, ReactNode> = {
@@ -361,6 +363,15 @@ export default function QuickAdd({
   const ref = useRef<HTMLDivElement>(null);
   // (going, chosen from or closed: it does nothing more as it fades - theme/leaving)
   const { leaving, held } = useLeaving();
+  // (opened with words, it is seen only once it has something to say of them or to choose from, or once drawing them has taken more
+  //  than a moment: words drawn at once show the drawing alone)
+  const [seen, setSeen] = useState(!given);
+  const show = useCallback(() => setSeen(true), []);
+  useEffect(() => {
+    if (seen || leaving) return;
+    const timer = setTimeout(show, WORDS_SEEN_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [seen, leaving, show]);
   // (what a name looked up from it hears of it: Escape lets the look-up go, any other closing only closes - ./quickAddSmiles)
   const [ask] = useState(quickAddAsk);
   useEffect(() => {
@@ -419,19 +430,21 @@ export default function QuickAdd({
   // (a wire's: as wide as its rows, or the words saying there are none)
   const width = wired ? (steps.length ? calcWidth + 8 : 200) : calcOpen ? Math.max(rowWidth, calcWidth + 8) : rowWidth;
   // opened at its point on the page, up and to the right, whatever its size; the view eases along where it would lie past the canvas (useMenuAt) -
-  // its field alone about its point, the point given as that up and to the right of which it would stand
-  const from = typed ? { x: x - width / 2 - MENU_OFF, y: y - TYPED_HIGH / 2 + MENU_OFF } : { x, y };
-  useMenuAt(ref, from, anchor);
+  // its field alone about its point, the point given as that up and to the right of which it would stand; opened with words, beside
+  // them, the point at their right edge, so that it covers none of them; and nothing eases along for one not seen
+  const from = typed ? { x: given ? x : x - width / 2 - MENU_OFF, y: y - TYPED_HIGH / 2 + MENU_OFF } : { x, y };
+  useMenuAt(ref, from, seen ? anchor : undefined);
   return (
     <motion.div
       ref={ref}
       {...RISE}
+      animate={seen ? RISE.animate : RISE.initial}
       {...held}
       role="toolbar"
       aria-label="Add"
       data-guide="quick-add"
       className="absolute z-50 rounded-lg border border-gh-line bg-white p-1 shadow-lg"
-      style={{ left: from.x + MENU_OFF, top: from.y - MENU_OFF, transformOrigin: typed ? "center" : "top left", maxHeight: within.height - 2 * MENU_MARGIN, overflowY: "auto" }}
+      style={{ left: from.x + MENU_OFF, top: from.y - MENU_OFF, transformOrigin: typed ? "center" : "top left", maxHeight: within.height - 2 * MENU_MARGIN, overflowY: "auto", ...(seen ? {} : { pointerEvents: "none" }) }}
     >
       {!wired && !typed && (
         <div className="flex items-center gap-0.5">
@@ -478,7 +491,7 @@ export default function QuickAdd({
           {/* (clipped for the ease - but over the card's padding, so the field's focus ring shows whole: at its sides; alone, with no rule
                over it to leave room, above and below it too) */}
           <div className={typed ? "-m-1 p-1 overflow-hidden" : "-mx-1 px-1 overflow-hidden"} inert={open !== "smiles"}>
-            <SmilesField width={width - 8} open={open === "smiles"} alone={typed} seed={seed} onGroup={onGroup} onTemplate={onTemplate} onPart={onPart} onSmiles={onSmiles} onNamed={onNamed} onFound={onFound} onSaid={onSaid} ask={ask} onCoordinates={onCoordinates} onOutput={onOutput} />
+            <SmilesField width={width - 8} open={open === "smiles"} alone={typed} seed={seed} onWaits={show} onGroup={onGroup} onTemplate={onTemplate} onPart={onPart} onSmiles={onSmiles} onNamed={onNamed} onFound={onFound} onSaid={onSaid} ask={ask} onCoordinates={onCoordinates} onOutput={onOutput} />
           </div>
         </div>
       )}
@@ -574,6 +587,7 @@ function SmilesField({
   open,
   alone = false,
   seed,
+  onWaits,
   onSmiles,
   onNamed,
   onFound,
@@ -591,6 +605,8 @@ function SmilesField({
   alone?: boolean;
   /** A key typed in Quick Add with no icon chosen: the field begun with it (each its own `n`) - or words it was opened with, entered once too (`enter`). */
   seed?: { text: string; n: number; enter?: true } | null;
+  /** The words it was opened with not drawn as they were entered: something of them is said, or there is a choice to make. */
+  onWaits?: () => void;
   onSmiles: (smiles: string, drawing: AbortController) => Promise<void>;
   onNamed?: (label: string) => void;
   onFound?: (found: NamedStructure, service: string, ask: QuickAddAsk, drawing: AbortController) => Promise<void>;
@@ -784,7 +800,13 @@ function SmilesField({
     if (!seed?.enter || entered.current || text !== seed.text) return;
     entered.current = true;
     if (offered.length < 2 && !lookupChosen) enter();
+    // (nothing entered: there is a choice to make, or what cannot be put there to say)
+    if (offered.length >= 2 || lookupChosen || refused) onWaits?.();
   });
+  // (and what could not be drawn is said)
+  useEffect(() => {
+    if (error || needs) onWaits?.();
+  }, [error, needs, onWaits]);
   const nothingFound = said?.none ?? null;
   const lookupErrors = said?.errors ?? [];
   const standing = !error && !needs ? chemistryLine(chem, share, card, fetched) : null;

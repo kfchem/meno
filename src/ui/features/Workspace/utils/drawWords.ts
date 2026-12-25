@@ -9,7 +9,7 @@ import type { EditorState } from "../store/types";
 import { editorLayoutOptions } from "../layoutOptions";
 import { captionBox } from "./extent";
 
-/** How far past the words' right edge, in bonds, what is drawn is put down - or in the free room nearest there, as all the field draws is. */
+/** How far past the words' right edge, in bonds, what is drawn is put down - or in the free room nearest there, as all the field draws is; the field stands beside the words, from that edge on. */
 const PAST = 3;
 
 /** Words as the field takes them: one line. */
@@ -30,8 +30,9 @@ export function drawWordsOffered(
   return () => {
     const st = store.getState();
     const box = captionBox(words, editorLayoutOptions(styleOf(st.docStyle)));
-    const at = { x: box.x1 + PAST * NOMINAL_BOND_LENGTH, y: (box.y0 + box.y1) / 2 };
-    const on = canvas(at);
+    const y = (box.y0 + box.y1) / 2;
+    const at = { x: box.x1 + PAST * NOMINAL_BOND_LENGTH, y };
+    const on = canvas({ x: box.x1, y });
     if (on) st.setQuickAdd({ at, ...on, typed: true, given, aim: { at } });
   };
 }

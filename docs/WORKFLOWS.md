@@ -1075,9 +1075,12 @@ stereoisomer is meant, and only of the structures that leave something open.
   row's structure by the drawing's own layers, no larger than its place holds
   (components/CardDrawing2D): all of it scales with the page. The wheel over it
   zooms; the rows past the three are reached by *Earlier* and *Later*. A row
-  pointed at lights its structure on the page. Only the choices of a row that
-  is open are HTML - buttons a keyboard and a screen reader reach - laid over
-  the drawn ones; the rows under them move down, and back, eased.
+  pointed at lights its structure on the page. What an open row offers is
+  drawn the same way, so that it is as sharp as the rest at every zoom; over
+  each answer lies an unseen button, HTML, that the hand, a keyboard and a
+  screen reader reach. The rows under them move down, and back, eased, and a
+  row answered goes with its answers, both as strong as each other. What is
+  open in a structure is said whole, on as many lines as it takes.
 - **An answer** is one step of the history, however many rows it answers. It
   is kept with the step (`WorkflowStep.answers`) and is part of what the step
   runs on (flow `inputKey`): the step, and those after it, say *Changed*, and
@@ -3941,7 +3944,10 @@ page could not be read after one run.
     the way down past all and back is no less over than the way straight
     in, only longer (where one of its ends lies within half a bond of
     another frame, frames laid over each other, by how many of its points
-    are over, as before). It never goes out past both its ends and
+    are over, as before). Where its input lies nearer than a bond to where
+    it leaves, too near for the curve - a step put down on the edge of its
+    set, or up against it and about level - it goes straight there: there is nothing to go
+    round between them. It never goes out past both its ends and
     back again round nothing (look `doublesBack`): where the way chosen
     would - every way passing too near something, as a gap of less than a
     bond between a card and the set beside it - it goes straight across

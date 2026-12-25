@@ -684,7 +684,8 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   where it lies within the chemist's window of the lowest found so far,
   by the search's own energies, and is none of those found before by
   Meno's one definition of the same conformer (WORKFLOWS.md, *The same
-  conformer*). It ends where a round brings none new, at the most it
+  conformer*; of a complex with a ring held over its metal, each piece by
+  itself: WORKSPACE.md, *The page's conformers*). It ends where a round brings none new, at the most it
   tries, or - on the page, where a search takes ten minutes at most, the
   maintainer's ruling of 2026-10-29 - where the next round would take it
   past its time; how it ended is said with how it was made (*Rounds*).

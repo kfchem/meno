@@ -1,7 +1,10 @@
 // A ring bound face-on whose substituent holds on to another metal, or to the other ring: pasted as SMILES, then cleaned up, one drawing.
 import { describe, expect, it, vi } from "vitest";
+import { labelSetOf, layoutMolecule, markCircle, placeLabel } from "../../../../lib/chem/layout2d";
+import { chemistry } from "../../../../lib/chem/molecule";
 import { styleOf } from "../../../../lib/chem/style";
 import { createWorkspaceDocument } from "../document";
+import { editorLayoutOptions, layoutBonds } from "../layoutOptions";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { arrangementMarked } from "../utils/arrangement";
@@ -64,6 +67,46 @@ const CASES: [string, string, number | null][] = [
   ["[3]ferrocenophane", "[Fe]%13%14%15%16%17%19%20%21%22%23.[C]%12%13(CCC%11)[CH]%14[CH]%15[CH]%16[CH]%12%17.[C]%11%18%19[CH]%20[CH]%21[CH]%22[CH]%18%23", 180],
   ["[(p-cymene)RuCl(en)]+", "[Ru+]%13%14%15%16%17%18%11(Cl)[NH2]CC[NH2]%11.[C]%12%13(C(C)C)[CH]%14[CH]%15[C]%16(C)[CH]%17[CH]%12%18", null],
 ];
+
+/** How near each charge's circle comes to the drawing's other ink - a bond's line, a ring's near edge - as a share of the circle's own radius: under 1 where they meet. */
+function chargesClear(m: Model): number[] {
+  const opts = editorLayoutOptions(style, { minLinePx: 0, ownCuts: false });
+  const atoms = m.atoms.map((a) => ({ id: a.id, x: a.x, y: a.y, el: a.el, ...chemistry(a), ...(a.z != null ? { z: a.z } : {}) }));
+  const drawing = layoutMolecule(atoms, layoutBonds(m.bonds, new Map(m.atoms.map((a, i) => [a.id, i]))), opts, 40);
+  return drawing.texts.flatMap((t) =>
+    placeLabel(t, opts.fontPx, labelSetOf(opts)).flatMap((run) => {
+      if (run.mark !== "charge") return [];
+      const { c, r } = markCircle(run);
+      const off = (p: { x: number; y: number }, q: { x: number; y: number }) => {
+        const [dx, dy] = [q.x - p.x, q.y - p.y];
+        const u = Math.max(0, Math.min(1, ((c.x - p.x) * dx + (c.y - p.y) * dy) / (dx * dx + dy * dy || 1)));
+        return Math.hypot(c.x - p.x - u * dx, c.y - p.y - u * dy);
+      };
+      // (its own circle and sign, which lie within it, are not the other ink)
+      const own = (points: { x: number; y: number }[]) => points.every((p) => Math.hypot(p.x - c.x, p.y - c.y) < r * 1.2);
+      const lines = drawing.lines.flatMap((l) => {
+        const [p, q] = [{ x: l.x1, y: l.y1 }, { x: l.x2, y: l.y2 }];
+        return own([p, q]) ? [] : [off(p, q)];
+      });
+      const edges = drawing.polys.flatMap((p) => (own(p.points) ? [] : p.points.map((q, k) => off(q, p.points[(k + 1) % p.points.length]))));
+      return [Math.min(...lines, ...edges) / r];
+    }),
+  );
+}
+
+describe("a complex written with its charges", () => {
+  it("PdCl2(dppf), its P+ and its Pd2-: no charge runs into a ring or a bond, pasted or cleaned up", async () => {
+    const charged = dichloride("Pd-2").replace(/\)P\(/, ")[P+](").replace(/P1\(/, "[P+]1(");
+    const P = await placed(charged);
+    const [once] = await keyed(P, 1);
+    for (const m of [P, once]) {
+      const near = chargesClear(m);
+      // (the two P+: the Pd's 2- is written plainly)
+      expect(near).toHaveLength(2);
+      expect(Math.min(...near)).toBeGreaterThan(1);
+    }
+  });
+});
 
 describe("a ring bound face-on and bridged, pasted as SMILES and cleaned up", () => {
   for (const [name, smiles, angle] of CASES)

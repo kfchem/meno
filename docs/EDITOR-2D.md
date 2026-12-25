@@ -3214,8 +3214,9 @@ All hover-based, as above.
   SMILES, kept and written back; the H an atom carries follow its charge.
   Drawn as the maintainer has it: a charge of one in its circle (⊕, ⊖),
   larger ones plainly (2+), after the label and above the line or, where a
-  bond runs there, beside it; a charged carbon a bare vertex with its
-  charge beside it; a radical a dot; a mass number before the symbol.
+  bond runs there - one of the atom's own, or another beside it, as the
+  near edge of the ring a phosphonium's P hangs from - beside it, where it
+  covers no bond; a charged carbon a bare vertex with its charge beside it; a radical a dot; a mass number before the symbol.
   Two electrons of an atom's own (Brecher 2008, GR-5.3): a triplet's two
   unpaired electrons on two opposite sides of the symbol, well apart -
   above and below, or left and right where a bond or its H is in the way;
@@ -5695,7 +5696,10 @@ All hover-based, as above.
     opened beside the words, with them typed in it on one line, and entered
     once: there is one reading of what is typed, that field's (*Space
     twice*), and no other. A SMILES, a name or a group Meno has is drawn
-    at once, with nothing asked of the network, and the field closes. Words
+    at once, with nothing asked of the network, and the field is not seen:
+    it comes only where it has something to say or to choose from, or where
+    drawing takes more than a moment, and then stands just right of the
+    words, over none of them. Words
     that read more than one way (NBS) stay in the field with their
     readings, for a choice and Enter; a name only a look-up reads stays
     there with that row chosen, and goes out on the chemist's Enter alone;
@@ -5924,7 +5928,11 @@ lipids each have their own way of being drawn, which it should know.
        "a plain bond at it does not show which of its two free positions it
        takes" or
        "its bonds as drawn say neither way round" (`unsureStereo`). An atom
-       that is no stereocentre, methylcyclohexane's C1, has none. Meno's own
+       that is no stereocentre, methylcyclohexane's C1, has none; nor has a
+       carbon of a ring bound to a metal through all its atoms, whatever
+       valence its file states: it has three groups, and what two unlike
+       groups on a ferrocene's ring give a hand is the ring's face
+       (`perception/faceHands`), not the carbon. Meno's own
        drawings have none: where a place would not say it, there is a wedge.
      - A bond drawn by hand on such a drawing says of each stereocentre it
        makes that its place shows it (`projections/shownByPlace`), as
@@ -6172,7 +6180,10 @@ lipids each have their own way of being drawn, which it should know.
      they were brings the words back with them; its X lets them go for
      good (`utils/tiedSaying.ts`). So too what is said of a formula drawn
      from 3D (chem/make3d `formulaSaid`), as that O=O does not say oxygen's
-     two unpaired electrons: gone with the drawing as it is undone. So too *Save as abbreviation*'s words
+     two unpaired electrons: gone with the drawing as it is undone. A
+     formula refused is said of the molecule in 3D it was asked of, and
+     goes with it, and comes back with it, whatever is done to it
+     meanwhile. So too *Save as abbreviation*'s words
      on a selection it cannot save; with nothing selected, its words are
      about nothing in particular and stay until dismissed. A centre whose fourth group is a lone pair
      that keeps its configuration (*Centres by a lone pair*) - a sulfoxide's

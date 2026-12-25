@@ -431,6 +431,16 @@ function oniumWritten(text: string): { smiles: string; takes: number } | null {
 /** A label on one bond that is an ion with its counterion beside it (`saltWritten`, `oniumWritten`), or null. */
 const ionsWritten = (text: string) => saltWritten(text) ?? oniumWritten(text);
 
+/**
+ * Whether a label that is no name of the dictionary's reads, as it is written, from its first atom, on bonds of `orders` in all: a salt's
+ * anion with its metal and an onium with its halide on one (CO2Ag, PPh3Br), an atom with what it carries on as many as it takes (SiMe2
+ * on two). Such a label is drawn with that atom at its bonds, whichever side they come in from.
+ */
+export function readsFromFirst(text: string, orders: number): boolean {
+  const written = ionsWritten(text) ?? atomWritten(text);
+  return !!written && written.takes <= orders;
+}
+
 /** An acid's group written without the H its minus stands for - PO3H with a -, CO2 and SO3 with one, PO3 with two -: as SMILES, its charge on its O. */
 function anionWritten(text: string, charge: number): string | null {
   const m = charge < 0 ? /^(.*O\d?)(?:H(\d?))?$/.exec(text) : null;

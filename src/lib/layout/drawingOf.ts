@@ -88,6 +88,7 @@ export function drawingOf(model: DrawingModel): { atoms: DrawnAtom[]; bonds: Dra
   const index = new Map(model.atoms.map((a, i) => [a.id, i]));
   const hs = undrawnHydrogens(model);
   const degree = degrees(model.bonds);
+  const faceOn = new Set(model.bonds.flatMap((b) => (b.attach === "all" ? (b.endpoints ?? []) : [])));
   const atoms: DrawnAtom[] = model.atoms.map((a) => ({
     x: a.x,
     y: a.y,
@@ -98,6 +99,7 @@ export function drawingOf(model: DrawingModel): { atoms: DrawnAtom[]; bonds: Dra
     ...(a.radical ? { radical: a.radical } : {}),
     ...(a.z != null ? { z: a.z } : {}),
     ...(a.stereoCentre != null ? { centre: a.stereoCentre } : {}),
+    ...(faceOn.has(a.id) ? { faceOn: true as const } : {}),
   }));
   const bonds: DrawnBond[] = model.bonds.flatMap((b) => {
     const a = index.get(b.a);

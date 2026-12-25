@@ -10,6 +10,9 @@ import { createWorkspaceDocument } from "./document";
 import QuickAdd from "./QuickAdd";
 import { connectStoreToDocument, createEditorStore } from "./store";
 import type { Model } from "./store/types";
+import { styleOf } from "../../../lib/chem/style";
+import { editorLayoutOptions } from "./layoutOptions";
+import { captionBox } from "./utils/extent";
 import { drawWordsOffered, wordsForField } from "./utils/drawWords";
 import { putDownSmiles } from "./utils/quickAddSmiles";
 import { structureFromSmiles } from "./chem/fromSmiles";
@@ -39,9 +42,13 @@ afterEach(async () => {
 });
 const all = (n: FakeNode): FakeNode[] => [n, ...n.childNodes.flatMap(all)];
 
+/** The card's own style: one not seen lets the pointer through. */
+const card = () => all(host).find((n) => n.attributes.role === "toolbar")!.style;
+const isSeen = () => card().pointerEvents !== "none";
+
 /** The field opened with `given`: what it drew by a SMILES, what by a name of the dictionary, and what it shows. */
-async function opened(given?: string, refuse?: string) {
-  const [smiles, named] = [vi.fn(async (_: string) => (refuse ? Promise.reject(new Error(refuse)) : undefined)), vi.fn((_: string) => {})];
+async function opened(given?: string, refuse?: string, drawing?: Promise<void>) {
+  const [smiles, named] = [vi.fn(async (_: string) => (refuse ? Promise.reject(new Error(refuse)) : drawing)), vi.fn((_: string) => {})];
   await act(async () => {
     root.render(<QuickAdd x={400} y={300} within={{ width: 800, height: 600 }} steps={[]} typed given={given} onChoose={none} onChain={none} onArrow={none} onShape={none} onSmiles={smiles} onNamed={named} onFound={online.takes ? async () => {} : undefined} onStep={none} onClose={none} />);
   });
@@ -91,6 +98,39 @@ describe("the field opened with words", () => {
 
   it("opened by Space twice, enters nothing", async () => {
     expect(await opened()).toMatchObject({ smiles: [], named: [], field: "" });
+    expect(isSeen()).toBe(true);
+  });
+
+  it("is not seen where the words are drawn at once, nor eased in and out again", async () => {
+    await opened("CC(=O)OC");
+    expect([isSeen(), card().opacity]).toEqual([false, 0]);
+  });
+
+  it("is seen where there is something to say or to choose from, or once drawing takes more than a moment", async () => {
+    vi.spyOn(console, "warn").mockImplementation(none);
+    await opened("NBS");
+    expect(isSeen()).toBe(true);
+    await act(async () => root.unmount());
+    root = createRoot(host as unknown as Element);
+    await opened("CC(C", "It could not be laid out.");
+    expect(isSeen()).toBe(true);
+    await act(async () => root.unmount());
+    root = createRoot(host as unknown as Element);
+    // (how long it has been going is told by the window's clock)
+    Object.assign(window, { setInterval, clearInterval });
+    await opened("CC(=O)OCC", undefined, new Promise(none));
+    expect(isSeen()).toBe(false);
+    await act(async () => void (await new Promise((r) => setTimeout(r, 650))));
+    expect(isSeen()).toBe(true);
+  });
+
+  it("stands beside the words, from their right edge on; opened by Space twice, about its point", async () => {
+    await opened("NBS");
+    expect(parseFloat(card().left)).toBeGreaterThan(400);
+    await act(async () => root.unmount());
+    root = createRoot(host as unknown as Element);
+    await opened();
+    expect(parseFloat(card().left)).toBeLessThan(400);
   });
 });
 
@@ -102,6 +142,10 @@ describe("Draw as structure, on words", () => {
     const q = store.getState().quickAdd!;
     expect(q).toMatchObject({ typed: true, given: "CCO", aim: { at: q.at }, within: { width: 800, height: 600 } });
     expect(q.at.x).toBeGreaterThan(0);
+    // (the field from the words' right edge on, what is drawn past it)
+    const words = captionBox(store.getState().captions[0], editorLayoutOptions(styleOf(store.getState().docStyle)));
+    expect(q.x).toBeCloseTo(400 + words.x1, 6);
+    expect(q.at.x).toBeGreaterThan(words.x1);
     expect(q.at.y).toBeCloseTo(0, 6);
     expect(drawWordsOffered(store, 8, canvas)).toBeUndefined();
     expect(drawWordsOffered(pageWith(" ").store, 7, canvas)).toBeUndefined();

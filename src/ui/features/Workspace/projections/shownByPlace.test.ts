@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { cipInput, cipOf } from "../../../../lib/chem/cip/testdata/cipFrom";
 import { identity } from "../../../../lib/chem/identity";
 import { readStereo, sameConfiguration } from "../../../../lib/layout/drawn";
-import { cleanUp } from "../chem/cleanUp";
+import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
+import { cleanUp, laidOut } from "../chem/cleanUp";
 import { drawnSmiles } from "../chem/drawnSmiles";
 import { drawingOf, unsureOf } from "../chem/drawing";
 import { addStroke, createWorkspaceDocument, deleteParts, emptyWorkspaceDocument, joinGroup, moveAtom, updateBond, type WorkspaceDocument } from "../document";
@@ -94,6 +95,29 @@ const METHYLOCTANE = "C[C@@H]1CC[C@@H]2CC[C@H]1C2";
 const NORBORNANE = "C1CC2CCC1C2";
 /** What the mark says of a centre whose group, drawn by hand, stands at a place with no word. */
 const NO_PLACE = "No R or S: a plain bond at it does not show which of its two free positions it takes.";
+
+describe("a methyl drawn by hand on a ring bound to a metal through all its atoms", () => {
+  /** A ferrocene as Clean-up lays it, by its SMILES, each carbon of its rings stating the valence a file may give it, 4. */
+  const laid = async (ring: string): Promise<Model> => {
+    const m = await laidOut(drawnFromSmiles(`${ring}[Fe]23451678[CH]2[CH]1[CH]6[CH]7[CH]28`), styleOf(DEFAULT_STYLE_CHOICE));
+    const held = new Set(m.bonds.flatMap((b) => b.endpoints ?? []));
+    expect(held.size).toBe(10);
+    return { ...m, atoms: m.atoms.map((a) => (held.has(a.id) ? { ...a, valence: 4 } : a)) };
+  };
+
+  it.each([
+    ["ferrocene", "[CH]12[CH]3[CH]4[CH]5[CH]1", 0],
+    // (two unlike groups: the ring's face has a hand, its carbons none)
+    ["ferrocenecarbaldehyde, beside its CHO", "O=C[C]12[CH]3[CH]4[CH]5[CH]1", 3],
+  ])("%s: its carbon is no tetrahedral centre, and has no mark, wherever the methyl is drawn", async (_, ring, i) => {
+    const m = await laid(ring);
+    for (let deg = 0; deg < 360; deg += 5) {
+      const [x, y] = [m.atoms[i].x + 1.5 * Math.cos((deg * Math.PI) / 180), m.atoms[i].y + 1.5 * Math.sin((deg * Math.PI) / 180)];
+      const w = methylTo(m, i, { x, y });
+      expect([[...unsureOf(w).said.values()], centresOf(w).size], `${deg}`).toEqual([[], 0]);
+    }
+  });
+});
 
 describe("a methyl drawn by hand on a cage or a chair in space", () => {
   it.each([

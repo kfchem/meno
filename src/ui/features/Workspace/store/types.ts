@@ -2389,7 +2389,7 @@ export type EditorState = {
     wire?: WireEnd;
     /** Opened by Space pressed twice: its field alone, standing about (`x`, `y`), the middle of the view (hooks/useSpaceTwice). */
     typed?: true;
-    /** The words it was opened with, typed in its field and entered once (*Draw as structure* on a text's menu: utils/drawWords). */
+    /** The words it was opened with, typed in its field and entered once (*Draw as structure* on a text's menu: utils/drawWords): it stands beside them, (`x`, `y`) the middle of their right edge. */
     given?: string;
     /** What was selected until the double-click that opened it let it go: brackets taken from Quick Add still go round it (components/bracketsFrom). */
     had?: Pick<Sel, "atoms" | "bonds">;

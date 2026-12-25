@@ -15,6 +15,7 @@ import {
   type StereoGroup,
 } from "./molecule";
 import { italicUnits, labelRuns, labelUnits, namesRingFirst, readsAsNothing, reversedUnits, unitRuns, wholeLetters } from "./abbreviations";
+import { readsFromFirst } from "./labelOnBonds";
 import { unitsAtBond } from "./ligandsNotStated";
 import { ELEMENTS } from "./elements";
 import { NOMINAL_BOND_LENGTH } from "./acs";
@@ -2643,9 +2644,9 @@ export function labelSidesFree(
  * R₁); an atom list in brackets (GR-9.1); any other label - an
  * abbreviation, a class such as Ar, a reserved atom type such as A or Q -
  * with its counts subscript, read outward from its bond where that comes in
- * from the right (GR-2.3.3, GR-2.1.6: TBSO). `anchor` is the run that sits on the atom.
+ * from the right (GR-2.3.3, GR-2.1.6: TBSO). `orders`, its bonds' orders in all. `anchor` is the run that sits on the atom.
  */
-function specialLabel(a: Atom, fromRight: boolean): { runs: TextRun[]; anchor: number } | null {
+function specialLabel(a: Atom, fromRight: boolean, orders: number): { runs: TextRun[]; anchor: number } | null {
   if (a.el === "R#" || (a.rgroups?.length && !ELEMENT_SYMBOLS.has(a.el))) {
     const n = a.rgroups?.join(",") ?? "";
     return { runs: n ? [{ text: "R" }, { text: n, sup: true, part: true }] : [{ text: "R" }], anchor: 0 };
@@ -2667,8 +2668,9 @@ function specialLabel(a: Atom, fromRight: boolean): { runs: TextRun[]; anchor: n
   }
   const ringFirst = namesRingFirst(a.el);
   // (words Meno does not read - CH2CH2, xyz - are drawn in the order typed, never turned round: one piece, its last letter on the
-  // atom where its bond comes in from the right, its counts as they were typed - asked only where a label would be turned round)
-  const turned = fromRight && !ringFirst && !readsAsNothing(a.el);
+  // atom where its bond comes in from the right, its counts as they were typed - asked only where a label would be turned round. One
+  // that reads on its bonds though it is no name - CO2Ag, PPh3Br, SiMe2 between two - is turned as a name is: the C, the P at the bond)
+  const turned = fromRight && !ringFirst && (!readsAsNothing(a.el) || readsFromFirst(a.el, orders));
   // (a label read as an atom with its H and groups is drawn in the units it is read in, the atom on the bond however typed: PtBu3,
   //  the phosphine, tBu3P at a left end; Ph3P as typed there, PPh3 at a right end)
   const allUnits =
@@ -2717,11 +2719,64 @@ function withoutCharge(units: readonly string[], sign: string): string[] {
 /** A charge as `labelRuns` sets it: the sign raised, a minus as the minus sign. */
 const chargeRun = (sign: string): TextRun => ({ text: sign.replace("-", "−"), sup: true });
 
+/** How far from a bond's middle line a label's charge is kept: half the line's width and a little, a double or triple bond's other lines besides, a bold near edge's own width. */
+function chargeRoom(opts: LayoutOptions, w: { order: number; bold?: boolean }): number {
+  const gap = opts.lineWidthPx * 0.5 + (opts.labelMarginPx ?? opts.fontPx * 0.16) * 0.35;
+  const more = w.order >= 3 ? outermost({ order: 3, quadruple: w.order > 3 }) * (opts.tripleOffsetPx ?? 0) : w.order === 2 ? (opts.doubleOffsetPx ?? 0) : 0;
+  return gap + more + (w.bold ? Math.max(0, (opts.boldWidthPx ?? (opts.wedgeWidthPx * 2) / 3) - opts.lineWidthPx) / 2 : 0);
+}
+
+/** A bond near an atom that is none of its own - a ring's edge its label's charge would run into - from end to end. */
+type OtherBond = { p: Vec2; q: Vec2; order: number; bold: boolean };
+
+/** How far a point is from a line between two others. */
+function offLine(c: Vec2, p: Vec2, q: Vec2): number {
+  const d = { x: q.x - p.x, y: q.y - p.y };
+  const long = d.x * d.x + d.y * d.y;
+  const along = long > 0 ? Math.max(0, Math.min(1, ((c.x - p.x) * d.x + (c.y - p.y) * d.y) / long)) : 0;
+  return ownMath.hypot(c.x - p.x - along * d.x, c.y - p.y - along * d.y);
+}
+
+/**
+ * Each atom's bonds that are none of its own but pass within `reach` of it, asked for an atom with a charge: the bonds filed by where they
+ * lie, once, the first time one is asked for, so that an entry's thousand charges do not each go through all its bonds.
+ */
+function otherBondsOf(atoms: readonly Atom[], bonds: readonly Bond[], reach: number): (i: number) => OtherBond[] {
+  let cells: Map<string, number[]> | null = null;
+  const cell = Math.max(reach, 1e-6);
+  const at = (v: number) => Math.floor(v / cell);
+  const filed = () => {
+    const out = new Map<string, number[]>();
+    bonds.forEach((b, k) => {
+      const [p, q] = [atoms[b.a1], atoms[b.a2]];
+      if (!p || !q) return;
+      const [x0, x1, y0, y1] = [at(Math.min(p.x, q.x)), at(Math.max(p.x, q.x)), at(Math.min(p.y, q.y)), at(Math.max(p.y, q.y))];
+      // (a line across the whole page, a hand's: no ring's edge, and too many cells to file)
+      if (!((x1 - x0 + 1) * (y1 - y0 + 1) <= 256)) return;
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) out.set(`${x},${y}`, [...(out.get(`${x},${y}`) ?? []), k]);
+    });
+    return out;
+  };
+  return (i) => {
+    cells ??= filed();
+    const a = atoms[i];
+    const found = new Set<number>();
+    for (let x = at(a.x) - 1; x <= at(a.x) + 1; x++) for (let y = at(a.y) - 1; y <= at(a.y) + 1; y++) for (const k of cells.get(`${x},${y}`) ?? []) found.add(k);
+    return [...found].flatMap((k): OtherBond[] => {
+      const b = bonds[k];
+      if (b.a1 === i || b.a2 === i) return [];
+      const [p, q] = [atoms[b.a1], atoms[b.a2]];
+      return offLine(a, p, q) <= reach ? [{ p, q, order: b.order ?? 1, bold: b.display === "bold" || b.display === "wedge" }] : [];
+    });
+  };
+}
+
 /**
  * Whether a label's charge, set after it above the line, would sit on one of
  * its atom's bonds (widened by a double bond's lines, and the labels'
- * clearance). Only where the drawing is in world units: elsewhere the size
- * of a label is not known here.
+ * clearance), or on another bond beside it (`others`: the edge of the ring a
+ * phosphonium's P hangs from). Only where the drawing is in world units:
+ * elsewhere the size of a label is not known here.
  */
 function tailClashes(
   item: TextItem,
@@ -2729,14 +2784,11 @@ function tailClashes(
   ways: readonly { dir: Vec2; len: number; order: number }[],
   a: Atom,
   opts: LayoutOptions,
+  others: readonly OtherBond[],
 ): boolean {
   if (opts.units !== "world" || !ways.length) return false;
   const set = labelSetOf(opts);
   const runs = item.runs ?? [];
-  // (a line's half width and a little; a double or triple bond's other lines besides)
-  const gap = opts.lineWidthPx * 0.5 + (opts.labelMarginPx ?? opts.fontPx * 0.16) * 0.35;
-  const room = (w: { order: number }) =>
-    gap + (w.order >= 3 ? outermost({ order: 3, quadruple: w.order > 3 }) * (opts.tripleOffsetPx ?? 0) : w.order === 2 ? (opts.doubleOffsetPx ?? 0) : 0);
   return placeLabel(item, opts.fontPx, set).some((run, k) => {
     if (!tail.includes(runs[k])) return false;
     const { c, r } = run.mark
@@ -2746,8 +2798,8 @@ function tailClashes(
       const v = { x: c.x - a.x, y: c.y - a.y };
       const along = Math.max(0, Math.min(w.len, v.x * w.dir.x + v.y * w.dir.y));
       const off = ownMath.hypot(v.x - along * w.dir.x, v.y - along * w.dir.y);
-      return off < r + room(w);
-    });
+      return off < r + chargeRoom(opts, w);
+    }) || others.some((o) => offLine(c, o.p, o.q) < r + chargeRoom(opts, o));
   });
 }
 
@@ -2991,6 +3043,8 @@ export function buildTextLabels(
         },
         lengthOfMost(),
       );
+  // (as far as a charge set beside a label of a few letters can reach)
+  const othersOf = otherBondsOf(atoms, bonds, 4 * opts.fontPx);
   const out: TextItem[] = [];
   for (let i = 0; i < atoms.length; i++) {
     const a = atoms[i];
@@ -3010,11 +3064,12 @@ export function buildTextLabels(
     // leave most room.
     // (put by hand: where it was put, whatever the drawing would do)
     const nudged = tail.length > 0 && a.chargeAt ? a.chargeAt : null;
+    const others = tail.length > 0 && !nudged && opts.units === "world" ? othersOf(i) : [];
     const push = (given: TextItem) => {
       // (its two electrons of its own, a triplet's or a singlet's pair: their sides chosen first, so that a charge set beside keeps clear of them)
       const two = twoElectronsAt(a, given, (ways.get(i) ?? []).map((w) => ownMath.atan2(w.dir.y, w.dir.x)));
       const item = two ? { ...given, twoElectrons: two } : given;
-      const clash = tail.length > 0 && (!!nudged || tailClashes(item, tail, ways.get(i) ?? [], a, opts));
+      const clash = tail.length > 0 && (!!nudged || tailClashes(item, tail, ways.get(i) ?? [], a, opts, others));
       if (!clash) {
         out.push(item);
         return;
@@ -3038,13 +3093,22 @@ export function buildTextLabels(
       const unit = { up: { x: 0, y: 1 }, down: { x: 0, y: -1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } } as const;
       const occupied = [...(ways.get(i) ?? []), ...(two?.sides ?? []).map((side) => ({ dir: unit[side], len: ways.get(i)?.[0]?.len ?? 1 }))];
       out.push({
-        ...besideVertex(a, occupied, tail, opts, (dir) => {
-          let far = 0;
-          for (const hull of labelHulls(bare, opts.fontPx, set, false)) {
-            for (const p of hull) far = Math.max(far, p.x * dir.x + p.y * dir.y);
-          }
-          return far + size * (MARK_RADIUS + 0.2) + more * Math.abs(dir.x);
-        }),
+        ...besideVertex(
+          a,
+          occupied,
+          tail,
+          opts,
+          (dir) => {
+            let far = 0;
+            for (const hull of labelHulls(bare, opts.fontPx, set, false)) {
+              for (const p of hull) far = Math.max(far, p.x * dir.x + p.y * dir.y);
+            }
+            return far + size * (MARK_RADIUS + 0.2) + more * Math.abs(dir.x);
+          },
+          undefined,
+          // (and off the bonds near it that are none of its own)
+          others.length ? (dir, far) => others.filter((o) => offLine({ x: a.x + dir.x * far, y: a.y + dir.y * far }, o.p, o.q) < size * MARK_RADIUS + more + chargeRoom(opts, o)).length : undefined,
+        ),
         markOf: i,
       });
     };
@@ -3064,7 +3128,7 @@ export function buildTextLabels(
     const fromRight =
       (sideOf(a, i) === "left" ? true : sideOf(a, i) === "right" ? false : undefined) ??
       names.get(i)?.left ?? ((ways.get(i)?.length ?? 0) >= 1 && !leftward.has(i) && towardAll.x > ownMath.hypot(towardAll.x, towardAll.y) * band);
-    const special = specialLabel(a, fromRight);
+    const special = specialLabel(a, fromRight, (ways.get(i) ?? []).reduce((sum, w) => sum + Math.max(1, Math.floor(w.order)), 0));
     if (special) {
       const runs = [...head, ...special.runs, ...tail];
       push({

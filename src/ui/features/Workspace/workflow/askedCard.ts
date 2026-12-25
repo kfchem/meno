@@ -45,6 +45,19 @@ export function answerLines(pictures: number, words: readonly string[]): number[
 /** How far a row's choices reach below their closed row, all of them open, in page px. */
 export const answersHigh = (lines: readonly number[]): number => lines.reduce((sum, h) => sum + ANSWERS.gap + h, 0);
 
+/** An open row's answers, as they are offered: the stereoisomers to be drawn, then those in words. */
+export type Offered = { pictures: readonly string[]; words: readonly (readonly [choice: string, name: string])[] };
+/** How tall each line of them is. */
+export const linesOf = (o: Offered): number[] => answerLines(o.pictures.length, o.words.map(([, name]) => name));
+
+/** Where each answer's box lies, all of them open, in the order they are offered: right of the choices' left edge and below their closed row, in page px. */
+export function answersLaid(o: Offered): { choice: string; name?: string; x: number; top: number; w: number; h: number }[] {
+  const lines = linesOf(o);
+  const w = (ASKED_W / PX - 2 * ASKED.side - ANSWERS.gap) / 2;
+  const each = [...o.pictures.map((choice) => ({ choice })), ...o.words.map(([choice, name]) => ({ choice, name }))];
+  return each.map((a, i) => ({ ...a, x: (i % 2) * (w + ANSWERS.gap), top: ANSWERS.gap + answersHigh(lines.slice(0, Math.floor(i / 2))), w, h: lines[Math.floor(i / 2)] }));
+}
+
 /** A row where it is now: its place among those shown - between two while it goes from one to the other - and how much taller its open answers make it, in page px. */
 export type RowNow = { key: string; slot: number; more: number };
 

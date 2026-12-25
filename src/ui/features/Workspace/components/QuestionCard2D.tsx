@@ -1,97 +1,87 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useThree } from "@react-three/fiber";
-import clsx from "clsx";
-import { ChevronDownIcon } from "@heroicons/react/24/outline";
 import { smilesMadeDrawn } from "../chem/fromSmiles";
-import { drawingSvg } from "../fileActions";
 import { styleOf } from "../../../../lib/chem/style";
 import { COLORS } from "../../../theme/colors";
 import { EASE, eased } from "../../../theme/motion";
 import { MOV_PX } from "../constants";
-import { answerLines, ANSWERS, answersAll, answersHigh, ASKED, ASKED_W, firstShown, ROWS_SHOWN } from "../workflow/askedCard";
+import { answersAll, answersHigh, answersLaid, ASKED, ASKED_W, firstShown, linesOf, ROWS_SHOWN, type Offered } from "../workflow/askedCard";
 import { ASIDE, EVERY, everyOf, type Waiting } from "../workflow/asked";
 import { HTML_DISTANCE, onLayer, PX } from "../workflow/look";
 import { useEasedValues, useFaded } from "../pageGl/faded";
 import type { HitHandlers } from "../pageGl/PageHits";
 import PageLayer from "../pageGl/PageLayer";
-import { CHOOSE, questionCard, structures } from "../pageGl/questionCard";
+import { answerPart, questionCard, structures } from "../pageGl/questionCard";
 import CardDrawing2D from "./CardDrawing2D";
 import { useLitShade } from "./litShade";
 import PageHtml from "./PageHtml";
 import { POINTED_SHADE } from "./selectionShade";
 import SelectionShade2D from "./SelectionShade2D";
-import { HAIR_LINE } from "../workflow/StepCard";
 import { useEditorStore, useEditor } from "../store";
 import type { Model } from "../store/types";
 
-type Look = Parameters<typeof drawingSvg>[1];
-type Style = ReturnType<typeof styleOf>;
+/** Answers laid out once, by their SMILES and the style they are drawn in - none, one that cannot be; the oldest let go past so many. */
+const laidOut = new Map<string, Model | null>();
+const LAID_KEPT = 300;
 
-/** Pictures drawn once, by what they are of and how they look; the oldest let go past so many. */
-const pictures = new Map<string, string>();
-const PICTURES_KEPT = 300;
-function pictureOf(key: string, part: () => Model, look: Look, style: Style): string {
-  const had = pictures.get(key);
-  if (had) return had;
-  const svg = drawingSvg(part(), look, style).replace(/^<svg([^>]*?) width="([\d.e+-]+)" height="([\d.e+-]+)"/, (_m, rest, w, h) => `<svg${rest} width="${w}" height="${h}" style="max-width:100%;max-height:100%;width:auto;height:auto"`);
-  if (pictures.size >= PICTURES_KEPT) pictures.delete(pictures.keys().next().value!);
-  pictures.set(key, svg);
-  return svg;
-}
-
-/** One answer as a drawing, laid out as the step will draw it: its room kept while it is drawn; one that cannot be drawn, its SMILES. */
-function ChoicePicture({ smiles, seen, look, style }: { smiles: string; seen: string; look: Look; style: Style }) {
-  const key = `${smiles}|${seen}`;
-  const [drawn, setDrawn] = useState<{ key: string; svg?: string } | null>(() => (pictures.has(key) ? { key, svg: pictures.get(key) } : null));
+/** The answers `smiles` as drawings, each laid out as the step will draw it: `undefined` till it is, `null` one that cannot be. */
+function useAnswersDrawn(smiles: readonly string[]): (smiles: string) => Model | null | undefined {
+  const docStyle = useEditor((st) => st.docStyle);
+  const style = useMemo(() => styleOf(docStyle), [docStyle]);
+  const seen = useMemo(() => JSON.stringify(docStyle), [docStyle]);
+  const [, came] = useReducer((n: number) => n + 1, 0);
+  // (those this card shows, kept as long as it does)
+  const own = useRef(new Map<string, Model | null>());
+  const asked = useRef(new Set<string>());
+  const keyOf = (one: string) => `${one}|${seen}`;
+  for (const one of smiles) if (!own.current.has(keyOf(one)) && laidOut.has(keyOf(one))) own.current.set(keyOf(one), laidOut.get(keyOf(one))!);
+  const there = useRef(true);
   useEffect(() => {
-    if (drawn?.key === key) return;
-    let on = true;
-    smilesMadeDrawn(smiles, style).then(
-      (m) => on && setDrawn({ key, svg: pictureOf(key, () => m, look, style) }),
-      () => on && setDrawn({ key }),
-    );
-    return () => void (on = false);
-  }, [drawn, key, smiles, look, style]);
-  if (drawn && !drawn.svg) return <span className="break-all text-[10px] leading-3">{smiles}</span>;
-  return <span className={clsx("flex h-full w-full items-center justify-center transition-opacity duration-200 ease-meno", drawn?.svg ? "opacity-100" : "opacity-0")} dangerouslySetInnerHTML={{ __html: drawn?.svg ?? "" }} />;
+    there.current = true;
+    return () => void (there.current = false);
+  }, []);
+  useEffect(() => {
+    for (const one of smiles) {
+      const key = `${one}|${seen}`;
+      if (own.current.has(key) || asked.current.has(key)) continue;
+      asked.current.add(key);
+      const put = (m: Model | null) => {
+        if (laidOut.size >= LAID_KEPT) laidOut.delete(laidOut.keys().next().value!);
+        laidOut.set(key, m);
+        own.current.set(key, m);
+        if (there.current) came();
+      };
+      smilesMadeDrawn(one, style).then(put, () => put(null));
+    }
+  }, [smiles, seen, style]);
+  return (one) => own.current.get(keyOf(one));
 }
-
-const EDGE = clsx("rounded-md bg-white text-gh-black transition-colors duration-150 ease-meno hover:bg-gh-base", HAIR_LINE);
-
-/** An open row's answers, as they are offered: the stereoisomers drawn, then those in words. */
-type Offered = { pictures: readonly string[]; words: readonly (readonly [choice: string, name: string])[] };
 
 const offeredOf = ({ question: q }: Waiting): Offered => ({ pictures: q.choices, words: [[EVERY, q.every === 2 ? "Both" : `Every stereoisomer \u00b7 ${q.every}`], [ASIDE, "Set aside"]] });
 const offeredAll = (waiting: readonly Waiting[]): Offered => ({ pictures: [], words: [[EVERY, `Every stereoisomer \u00b7 ${structures(everyOf(waiting.map((w) => w.question)))}`], [ASIDE, "Set aside"]] });
-const linesOf = (o: Offered) => answerLines(o.pictures.length, o.words.map(([, name]) => name));
 
 /**
- * A row of choices while it is open or on its way: its one line, over the
- * one drawn on the card, and its answers eased out below it (`level`, 0 to
- * 1), as tall as the card has made room for.
+ * An open row's choices for the hand, the keyboard and the screen reader:
+ * a button, itself unseen, over its one line and over each answer as the
+ * card draws them (`at`, the top left of what opens); the one pointed at or
+ * tabbed to is told (`onPoint`, an answer's place, or the line) and lit by
+ * the card.
  */
-export function OpenChoices({ label, offered, level, open, onShut, onPick, picture }: { label: string; offered: Offered; level: number; open: boolean; onShut: () => void; onPick: (choice: string) => void; picture: (smiles: string) => ReactNode }) {
-  const lines = linesOf(offered);
+export function ChoiceButtons({ label, offered, at, onShut, onPick, onPoint }: { label: string; offered: Offered; at: { x: number; y: number }; onShut: () => void; onPick: (choice: string) => void; onPoint: (what: number | "line", on: boolean) => void }) {
+  const button = (what: number | "line", box: { x: number; top: number; w: number; h: number }) => ({
+    className: "pointer-events-auto absolute cursor-pointer bg-transparent outline-none",
+    style: { left: box.x, top: box.top, width: box.w, height: box.h },
+    onPointerEnter: () => onPoint(what, true),
+    onPointerLeave: () => onPoint(what, false),
+    onFocus: () => onPoint(what, true),
+    onBlur: () => onPoint(what, false),
+  });
   return (
-    <div inert={!open} style={{ width: ASKED_W / PX - 2 * ASKED.side, pointerEvents: open ? "auto" : "none", opacity: Math.min(1, level * 2) }} onPointerDown={(e) => e.stopPropagation()}>
-      <button aria-label={label} aria-expanded={open} className={clsx("flex w-full items-center justify-between px-2 text-[11px] text-gh-gray", EDGE)} style={{ height: ASKED.choice }} onClick={onShut}>
-        {CHOOSE}
-        <ChevronDownIcon className="h-3 w-3" style={{ transform: `rotate(${180 * level}deg)` }} aria-hidden />
-      </button>
-      <div className="overflow-hidden" style={{ height: answersHigh(lines) * level }}>
-        <div className="grid grid-cols-2" style={{ gap: ANSWERS.gap, paddingTop: ANSWERS.gap, gridTemplateRows: lines.map((h) => `${h}px`).join(" ") }}>
-          {offered.pictures.map((smiles, k) => (
-            <button key={smiles} aria-label={`Stereoisomer ${k + 1} of ${offered.pictures.length}`} className={clsx("flex min-h-0 items-center justify-center p-1", EDGE)} onClick={() => onPick(smiles)}>
-              {picture(smiles)}
-            </button>
-          ))}
-          {offered.words.map(([choice, name]) => (
-            <button key={choice} className={clsx("px-1 text-[11px] leading-4", EDGE)} onClick={() => onPick(choice)}>
-              {name}
-            </button>
-          ))}
-        </div>
-      </div>
+    <div style={onLayer(at.x, at.y)} onPointerDown={(e) => e.stopPropagation()}>
+      <button aria-label={label} aria-expanded onClick={onShut} {...button("line", { x: 0, top: -ASKED.choice, w: ASKED_W / PX - 2 * ASKED.side, h: ASKED.choice })} />
+      {answersLaid(offered).map(({ choice, name, ...box }, i) => (
+        <button key={choice} aria-label={name ?? `Stereoisomer ${i + 1} of ${offered.pictures.length}`} onClick={() => onPick(choice)} {...button(i, box)} />
+      ))}
     </div>
   );
 }
@@ -115,20 +105,14 @@ function RowLit({ ids }: { ids: readonly number[] | undefined }) {
  * drawn, then those in words - and, where more wait than it shows, one row
  * that answers them all. An answer takes its row off the card; nothing more
  * is said of it. Drawn with the page (pageGl/questionCard, by the page's
- * layer; its structures by the drawing's own, CardDrawing2D) from `order`;
- * HTML only a row's choices while they are open. A row pointed at lights its
- * structure on the page.
+ * layer; its structures and the answers by the drawing's own, CardDrawing2D)
+ * from `order`, at every zoom; HTML only the unseen buttons over an open
+ * row's answers. A row pointed at lights its structure on the page.
  */
 export default function QuestionCard2D({ step, x, y, waiting, of, order, opacity = 1, going = false, onAnswer }: { step: number; x: number; y: number; waiting: readonly Waiting[]; of: number; order: number; opacity?: number; going?: boolean; onAnswer: (answers: { key: string; choice: string }[]) => void }) {
   const store = useEditorStore();
   const invalidate = useThree((st) => st.invalidate);
-  const docStyle = useEditor((st) => st.docStyle);
-  const aromaticEnabled = useEditor((st) => st.aromaticEnabled);
-  const aromaticRings = useEditor((st) => st.aromaticRings);
   const model = useEditor((st) => st.model);
-  const style = useMemo(() => styleOf(docStyle), [docStyle]);
-  const look = useMemo(() => ({ aromaticEnabled, aromaticRings }), [aromaticEnabled, aromaticRings]);
-  const seen = `${JSON.stringify(docStyle)}|${aromaticEnabled}`;
   const [from, setFrom] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
   const [pointed, setPointed] = useState<string | null>(null);
@@ -143,20 +127,32 @@ export default function QuestionCard2D({ step, x, y, waiting, of, order, opacity
 
   // (each row coming in and going out, those under one gone moving up, the card as tall as they make it: all eased, frame by frame)
   const rows = useFaded(shown.map((w, slot) => ({ w, slot })), (r) => r.w.question.key);
+  // (what an open row offers drawn: laid out as it opens, each coming as it is)
+  const openRow = shown.find((w) => w.question.key === open);
+  const answerModel = useAnswersDrawn(openRow?.question.choices ?? NONE);
   const values = useEasedValues(
     new Map([
       ["rows", shown.length],
       ["all", all ? 1 : 0],
       ["open:all", all && open === "all" ? 1 : 0],
       ...rows.flatMap((r): [string, number][] => [[`slot:${r.key}`, r.item.slot], [`open:${r.key}`, !r.leaving && open === r.key ? 1 : 0]]),
+      ...rows.flatMap((r) => r.item.w.question.choices.map((choice): [string, number] => [`drawn:${choice}`, answerModel(choice) ? 1 : 0])),
     ]),
     200,
   );
-  const lights = useEasedValues(new Map(["choice:all", "earlier", "later", ...rows.map((r) => `choice:${r.key}`)].map((p) => [p, pointed === p ? 1 : 0])));
-  const out = (key: string) => eased(EASE, values.get(`open:${key}`) ?? 0);
+  // (how far each row's answers are out; those of one going, as far as they were and gone with the row, by its own fade)
+  const outWas = useRef(new Map<string, number>());
+  const levels = new Map<string, number>([["all", eased(EASE, values.get("open:all") ?? 0)]]);
+  for (const r of rows) levels.set(r.key, r.leaving ? (outWas.current.get(r.key) ?? 0) * r.opacity : eased(EASE, values.get(`open:${r.key}`) ?? 0));
+  for (const r of rows) if (!r.leaving) outWas.current.set(r.key, levels.get(r.key)!);
+  for (const key of [...outWas.current.keys()]) if (!levels.has(key)) outWas.current.delete(key);
+  const out = (key: string) => levels.get(key) ?? 0;
   // (what the row that answers all offers, kept as it last was while it goes)
   const allOffered = useRef<Offered>({ pictures: [], words: [] });
   if (all) allOffered.current = offeredAll(waiting);
+  const offers = new Map<string, Offered>([["all", allOffered.current], ...rows.map((r): [string, Offered] => [r.key, offeredOf(r.item.w)])]);
+  const pointable = [...offers].flatMap(([key, o]) => [`choice:${key}`, ...(out(key) > 0 ? answersLaid(o).map((_a, i) => answerPart(key, i)) : [])]);
+  const lights = useEasedValues(new Map(["earlier", "later", ...pointable].map((p) => [p, pointed === p ? 1 : 0])));
   const card = questionCard({
     key: `asked:${step}`,
     x,
@@ -166,7 +162,9 @@ export default function QuestionCard2D({ step, x, y, waiting, of, order, opacity
     rows: rows.map(({ key, item: { w, slot }, opacity: there, leaving }) => ({
       key,
       slot: values.get(`slot:${key}`) ?? slot,
-      more: out(key) * answersHigh(linesOf(offeredOf(w))),
+      more: out(key) * answersHigh(linesOf(offers.get(key)!)),
+      out: out(key),
+      offered: offers.get(key),
       place: w.place,
       said: w.question.said,
       there,
@@ -174,10 +172,11 @@ export default function QuestionCard2D({ step, x, y, waiting, of, order, opacity
       going: leaving,
     })),
     count: values.get("rows")!,
-    all: { there: values.get("all")!, more: out("all") * answersHigh(linesOf(allOffered.current)) },
+    all: { there: values.get("all")!, more: out("all") * answersHigh(linesOf(allOffered.current)), out: out("all"), offered: allOffered.current },
     earlier: first,
     later: waiting.length - first - shown.length,
     pointed: (part) => lights.get(part) ?? 0,
+    drawn: (choice) => (answerModel(choice) === null ? null : (values.get(`drawn:${choice}`) ?? 0)),
     opacity,
     going,
   });
@@ -210,7 +209,7 @@ export default function QuestionCard2D({ step, x, y, waiting, of, order, opacity
     store.getState().requestShow({ x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) });
   };
   const on: HitHandlers = {
-    hover: (_key, part, over) => setPointed((was) => (over ? part : was === part ? null : was)),
+    hover: (_key, part, over) => setPointed((was) => pointedNow(was, part, over)),
     // (a press let go where it was: a click)
     down: (_key, part, e) => {
       if (part === "card" || part.startsWith("row:")) return;
@@ -221,13 +220,15 @@ export default function QuestionCard2D({ step, x, y, waiting, of, order, opacity
       window.addEventListener("pointerup", up, true);
     },
   };
-  const pointedRow = pointed?.match(/^(?:row|show|choice):(.*)$/s)?.[1];
+  const pointedRow = pointed?.match(/^(?:row|show|choice|answer\d+):(.*)$/s)?.[1];
   const lit = going ? undefined : shown.find((w) => w.question.key === pointedRow)?.ids;
-  const picture = (smiles: string) => <ChoicePicture smiles={smiles} seen={seen} look={look} style={style} />;
-  const opened = [
-    ...(card.choices.has("all") ? [{ key: "all", label: `Answer all ${waiting.length}`, offered: allOffered.current, pick: (choice: string) => onAnswer(waiting.map((w) => ({ key: w.question.key, choice }))) }] : []),
-    ...rows.map(({ key, item: { w } }) => ({ key, label: `Choose for structure ${w.place + 1}`, offered: offeredOf(w), pick: (choice: string) => onAnswer([{ key, choice }]) })),
-  ].filter((r) => out(r.key) > 0);
+  const answering = going
+    ? null
+    : openRow
+      ? { row: openRow.question.key, label: `Choose for structure ${openRow.place + 1}`, pick: (choice: string) => onAnswer([{ key: openRow.question.key, choice }]) }
+      : open === "all" && all
+        ? { row: open, label: `Answer all ${waiting.length}`, pick: (choice: string) => onAnswer(waiting.map((w) => ({ key: w.question.key, choice }))) }
+        : null;
   return (
     <>
       <RowLit ids={lit} />
@@ -235,23 +236,33 @@ export default function QuestionCard2D({ step, x, y, waiting, of, order, opacity
       {rows.map(({ key, item: { w }, opacity: there }) => (
         <CardDrawing2D key={key} part={partOf(key, w)} rect={card.drawings.get(key)!} order={order} opacity={opacity * there} />
       ))}
-      {opened.length > 0 && (
+      {card.answers.map((a) => {
+        const part = answerModel(a.choice);
+        return part && <CardDrawing2D key={a.key} part={part} rect={a.rect} order={order} opacity={a.opacity} />;
+      })}
+      {answering && (
         <PageHtml transform distanceFactor={HTML_DISTANCE} position={[0, 0, 0]} zIndexRange={[17, 17]} pointerEvents="none">
           <div style={{ position: "relative", width: 0, height: 0 }}>
-            {opened.map((r) => {
-              const at = card.choices.get(r.key)!;
-              return (
-                <div key={r.key} style={onLayer(at.x, at.y)}>
-                  <OpenChoices label={r.label} offered={r.offered} level={out(r.key)} open={!going && open === r.key} onShut={() => toggle(r.key)} onPick={r.pick} picture={picture} />
-                </div>
-              );
-            })}
+            <ChoiceButtons
+              key={answering.row}
+              label={answering.label}
+              offered={offers.get(answering.row)!}
+              at={card.choices.get(answering.row)!}
+              onShut={() => toggle(answering.row)}
+              onPick={answering.pick}
+              onPoint={(what, over) => setPointed((was) => pointedNow(was, what === "line" ? `choice:${answering.row}` : answerPart(answering.row, what), over))}
+            />
           </div>
         </PageHtml>
       )}
     </>
   );
 }
+
+const NONE: readonly string[] = [];
+
+/** What is pointed at once the pointer comes onto `part` or leaves it. */
+const pointedNow = (was: string | null, part: string, over: boolean): string | null => (over ? part : was === part ? null : was);
 
 /** The structure of atoms `ids` as the page draws it, its atoms in their order. */
 function drawnAt(model: Model, ids: readonly number[]): Model {

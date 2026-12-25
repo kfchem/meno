@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { act, useState } from "react";
 import { createRoot, extend } from "@react-three/fiber";
 import { connectStoreToDocument, createEditorStore } from "../store";
-import { createWorkspaceDocument } from "../document";
+import { addMolecule3d, createWorkspaceDocument } from "../document";
 import { tiedAfter, tiedTo, useTiedSaying } from "./tiedSaying";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -107,13 +107,14 @@ async function mounted() {
   const c1 = st().addAtom(0, 0, "C");
   const c2 = st().addAtom(1.5, 0, "C");
   st().addBond(c1, c2);
-  const out: { shown: string | null; about?: readonly number[]; sayAbout?: (text: string, atoms: Iterable<number>) => void } = { shown: null };
+  const out: { shown: string | null; about?: readonly number[]; sayAbout?: (text: string, atoms: Iterable<number>) => void; sayAboutMolecule?: (text: string, molecule: number) => void } = { shown: null };
   function Probe() {
     const [said, setSaid] = useState<string | null>(null);
-    const { shown, sayAbout, about } = useTiedSaying(doc, said, setSaid);
+    const { shown, sayAbout, sayAboutMolecule, about } = useTiedSaying(doc, said, setSaid);
     out.shown = shown;
     out.about = about;
     out.sayAbout = sayAbout;
+    out.sayAboutMolecule = sayAboutMolecule;
     return null;
   }
   const canvas = { style: {}, width: 10, height: 10, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
@@ -151,6 +152,23 @@ describe("the chemistry's line with a warning tied to a structure", () => {
     expect(out.shown).toBeNull();
     await act(async () => void doc.undo());
     expect(out.shown).toBe("Clean-up left C2H6 as drawn: made-up words.");
+  });
+
+  it("a warning about a molecule in 3D goes as an undo takes the molecule away, comes back with the redo, and stays as the molecule is moved", async () => {
+    const { doc, st, out } = await mounted();
+    const water = { atoms: [{ el: "O" }, { el: "H" }, { el: "H" }], bonds: [{ a: 0, b: 1, order: 1 }, { a: 0, b: 2, order: 1 }], frames: [[0, 0, 0, 0.96, 0, 0, -0.24, 0.93, 0]], at: { x: 0, y: 0 } };
+    await act(async () => void doc.edit("add", (d) => addMolecule3d(d, water as never)));
+    const id = st().molecules3d[0].id;
+    await act(async () => out.sayAboutMolecule!("The formula could not be drawn: made-up words.", id));
+    expect([out.shown, out.about]).toEqual(["The formula could not be drawn: made-up words.", []]);
+    await act(async () => st().moveMolecule3d(id, { x: 5, y: 5 }));
+    expect(out.shown).toBe("The formula could not be drawn: made-up words.");
+    await act(async () => void doc.undo());
+    await act(async () => void doc.undo());
+    expect(st().molecules3d).toHaveLength(0);
+    expect(out.shown).toBeNull();
+    await act(async () => void doc.redo());
+    expect(out.shown).toBe("The formula could not be drawn: made-up words.");
   });
 
   it("shows a warning about no atoms as any other", async () => {

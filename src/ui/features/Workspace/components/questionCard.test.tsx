@@ -13,15 +13,16 @@ import type { Atom, Bond, Model } from "../store/types";
 import { smilesMadeDrawn } from "../chem/fromSmiles";
 import { cameIn } from "../workflow/flow";
 import { questionOf, waitingAt } from "../workflow/asked";
-import { answerLines, answersHigh, ASKED, ASKED_GAP, ASKED_W, askedHigh, firstShown, rowsLaid } from "../workflow/askedCard";
+import { answerLines, answersHigh, answersLaid, ASKED, ASKED_GAP, CHOICE_AT, linesOf, type Offered, ASKED_W, askedHigh, firstShown, rowsLaid } from "../workflow/askedCard";
 import { placeCard } from "../workflow/place";
 import { CARD_TALL, PX } from "../workflow/look";
 import { hitAt } from "../pageGl/hits";
+import { placed } from "../pageGl/texts";
 import PageHits from "../pageGl/PageHits";
 import { questionCard, type QuestionCardOf } from "../pageGl/questionCard";
 import { DrawnLayoutContext, drawnZoomOf, DrawnZoomContext, type DrawnLayout } from "./drawnLayoutContext";
 import { fittedModel } from "./fittedModel";
-import QuestionCard2D, { OpenChoices } from "./QuestionCard2D";
+import QuestionCard2D, { ChoiceButtons } from "./QuestionCard2D";
 
 // (letters set by nothing here: a batch that holds none)
 vi.mock("./textBatch", async () => {
@@ -109,7 +110,7 @@ describe("the card of what a step asks", () => {
   it("says how many are to answer, each row's number and what is open in it, and its choices shut - drawn, nothing of R and S", async () => {
     const { read } = await asked(2, 7);
     const card = rest(read());
-    expect(card.texts.map((t) => t.text)).toEqual(["Which stereoisomer?", "2 of 7 structures to answer", "1", "1 stereocentre not specified", "Choose...", "2", "1 stereocentre not specified", "Choose..."]);
+    expect(card.texts.map((t) => t.text)).toEqual(["Which stereoisomer?", "2 of 7 structures to answer", "1", "1 stereocentre not", "specified", "Choose...", "2", "1 stereocentre not", "specified", "Choose..."]);
     expect(card.icons.map((i) => i.icon)).toEqual(["warning", "chevron-down", "chevron-down"]);
     // (as tall as what is put on the page keeps clear of, and all of it inside)
     expect(card.rect.y1 - card.rect.y0).toBeCloseTo(askedHigh(2), 9);
@@ -173,14 +174,57 @@ describe("the card of what a step asks", () => {
     expect(fittedModel(ethane, (m) => lay(m).bounds, 1e4, 1e4).atoms.map((a) => a.magnified)).toEqual([1, 1]);
   });
 
-  it("an open row's answers are HTML: two stereoisomers, then Both and Set aside, each a button by its name", () => {
-    const html = renderToStaticMarkup(
-      <OpenChoices label="Choose for structure 3" offered={{ pictures: ["C[C@H](O)CO", "C[C@@H](O)CO"], words: [["every", "Both"], ["aside", "Set aside"]] }} level={1} open onShut={() => {}} onPick={() => {}} picture={(s) => s} />,
-    );
+  it("says what is open in a structure whole, on as many lines as it takes, over its choices", async () => {
+    const now = (await asked(1, 1)).read();
+    for (const said of ["1 stereocentre not specified", "1 double bond not specified", "10 stereocentres and 12 double bonds not specified"]) {
+      const { texts } = rest({ ...now, waiting: now.waiting.map((w) => ({ ...w, question: { ...w.question, said } })) });
+      const lines = texts.filter((t) => t.key.includes(":said:"));
+      expect(lines.map((t) => placed(t).text).join(" ")).toBe(said);
+      const left = (ASKED.side + ASKED.drawingW + 8) * PX;
+      expect(lines.every((t) => t.x === left)).toBe(true);
+      expect(Math.min(...lines.map((t) => t.y))).toBeGreaterThan(-(ASKED.head + ASKED.pad + CHOICE_AT.row) * PX);
+    }
+  });
+
+  const offered: Offered = { pictures: ["C[C@H](O)CO", "C[C@@H](O)CO"], words: [["every", "Both"], ["aside", "Set aside"]] };
+  /** The card with its first row's answers `out` of the way out, the row `there` present. */
+  const opened = (now: ReturnType<typeof waitingAt>, out: number, there = 1, more?: Partial<QuestionCardOf>) =>
+    rest(now, { rows: now.waiting.map((w, slot) => ({ key: w.question.key, slot, place: w.place, said: w.question.said, onPage: true, there: slot ? 1 : there, ...(slot ? { more: 0 } : { out, offered, more: out * answersHigh(linesOf(offered)) }) })), ...more });
+
+  it("an open row's answers are drawn with the card: a box each, the stereoisomers' drawings in theirs, the words in theirs", async () => {
+    const now = (await asked(2, 7)).read();
+    const card = opened(now, 1);
+    const boxes = card.shapes.filter((b) => b.key.includes(":answer")) as { x0: number; x1: number; y0: number; y1: number }[];
+    expect(boxes.map((b) => Math.round((b.y1 - b.y0) / PX))).toEqual([72, 72, 24, 24]);
+    expect(card.answers.map((a) => [a.choice, a.opacity])).toEqual(offered.pictures.map((p) => [p, 1]));
+    card.answers.forEach(({ rect }, i) => expect([rect.x0 > boxes[i].x0, rect.x1 < boxes[i].x1, rect.y0 > boxes[i].y0, rect.y1 < boxes[i].y1]).toEqual([true, true, true, true]));
+    expect(card.texts.filter((t) => t.key.includes(":answer")).map((t) => t.text)).toEqual(["Both", "Set aside"]);
+    // (one still being laid out is not there yet; one that cannot be drawn is told by its SMILES)
+    expect(opened(now, 1, 1, { drawn: () => 0 }).answers.map((a) => a.opacity)).toEqual([0, 0]);
+    expect(opened(now, 1, 1, { drawn: () => null }).texts.map((t) => t.text)).toEqual(expect.arrayContaining([...offered.pictures]));
+  });
+
+  it("answered, a row's answers go as its drawing does: none stronger, none left at the end, none over the row under it", async () => {
+    const now = (await asked(2, 7)).read();
+    const strong = (there: number) => {
+      const card = opened(now, there, there);
+      const key = now.waiting[1].question.key;
+      const under = card.drawings.get(key)!.y1;
+      const boxes = card.shapes.filter((b) => b.key.includes(":answer"));
+      expect(boxes.every((b) => b.kind === "box" && b.y0 > under)).toBe(true);
+      return Math.max(0, ...boxes.map((b) => b.opacity!), ...card.answers.map((a) => a.opacity), ...card.texts.filter((t) => t.key.includes(":answer")).map((t) => t.opacity!));
+    };
+    expect([1, 0.8, 0.5, 0.2].map(strong)).toEqual([1, 0.8, 0.5, 0.2]);
+    expect(strong(0)).toBe(0);
+  });
+
+  it("over the answers drawn lie unseen buttons: the row's line, two stereoisomers, then Both and Set aside, each by its name", () => {
+    const html = renderToStaticMarkup(<ChoiceButtons label="Choose for structure 3" offered={offered} at={{ x: 0, y: 0 }} onShut={() => {}} onPick={() => {}} onPoint={() => {}} />);
     expect(html.match(/<button/g)).toHaveLength(5);
     expect(html).toContain('aria-label="Choose for structure 3" aria-expanded="true"');
-    expect(html).toContain("grid-template-rows:72px 24px");
-    expect(html).toMatch(/Stereoisomer 2 of 2.*Both.*Set aside/);
+    expect(html).toMatch(/Stereoisomer 1 of 2.*Stereoisomer 2 of 2.*Both.*Set aside/);
+    expect(html.replace(/<[^>]*>/g, "")).toBe("");
+    expect(answersLaid(offered).map((a) => [a.top, a.h])).toEqual([[4, 72], [4, 72], [80, 24], [80, 24]]);
   });
 
   it("stands in a scene: its rows' structures drawn by the page's layers, over the card and under its words", async () => {
