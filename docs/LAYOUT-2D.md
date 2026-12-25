@@ -1521,6 +1521,14 @@ they hang from.
   be taken for a Fischer projection (`assemble.ts` `isFourCentre`,
   `centreRoles`; scored so in `metrics.ts`, and its bonds not turned to
   make room for labels).
+- **A bond between two metals ends at their symbols.** Lying along the
+  line at a bond's own length, the symbols of (AcO)2Mo and Mo(OAc)2 leave
+  nothing of the bond between them, and its lines ran over the o of one
+  (a bond is seen for a third of itself whatever its labels). Clean-up and
+  a SMILES's first drawing set the smaller side out whole along such a
+  bond, where no ring holds it, till that third is seen clear of both
+  symbols (Workspace/chem/engineLayout `roomForLabels`), as they do for a
+  label at a chain's end. A bond as drawn by hand is not touched.
 - **Straight through, as asked**: an atom given `linear` (`perceive.ts`;
   Clean-up gives it to the end of a double bond drawn straight, its
   configuration not given - IUPAC 2006 ST-4.4) is drawn straight through,

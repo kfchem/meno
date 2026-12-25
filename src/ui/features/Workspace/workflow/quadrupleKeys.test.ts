@@ -11,7 +11,7 @@ import { exportRefusal, mapStanding } from "../chem/atomMap";
 import { givenKept, keepGiven } from "../chem/givenKept";
 import { changesCounted } from "../conversation/changesSaid";
 import { bondKindMenu, type BondKindName } from "../utils/bondKinds";
-import { linkOf, signatureOf } from "../utils/drawnLink";
+import { linkOf, signatureOf, structureText } from "../utils/drawnLink";
 import { atomAs } from "../utils/atomAs";
 import { groupShape } from "../utils/groupShape";
 import { bondAs, readMarks } from "../utils/readMarks";
@@ -149,8 +149,8 @@ describe("the other keys of a structure", () => {
 
 describe("a structure without a quadruple bond", () => {
   it("has the keys it had before Meno knew of one, to the letter: nothing of a workspace of before is marked changed", () => {
-    expect(signatureOf(PAGE, METALS)).toBe("1:Cl:0:,2:Mo:0:,3:Mo:0:,4:Cl:0:,|,1-2:1:none,2-3:3:none,3-4:1:none");
-    expect(signatureOf(PAGE, NITRILE)).toBe("5:C:0:,6:C:0:,7:N:0:,8:O:0:,9:F:0:,|,5-6:1:none,5-8:1:none,5-9:1:none,6-7:3:none,|,c5:1");
+    expect(structureText(PAGE, METALS)).toBe("1:Cl:0:,2:Mo:0:,3:Mo:0:,4:Cl:0:,|,1-2:1:none,2-3:3:none,3-4:1:none");
+    expect(structureText(PAGE, NITRILE)).toBe("5:C:0:,6:C:0:,7:N:0:,8:O:0:,9:F:0:,|,5-6:1:none,5-8:1:none,5-9:1:none,6-7:3:none,|,c5:1");
     expect([METALS, NITRILE].map((ids) => short(drawnKey(PAGE, ids)))).toEqual(["3ic2gs", "k8mvv2"]);
     expect([METALS, NITRILE].map((ids) => short(drawingKey(PAGE, ids)))).toEqual(["1snxhq8", "11i7uwm"]);
     expect([METALS, NITRILE].map((ids) => drawnHash(PAGE, ids))).toEqual(["1gevo7b", "1sobbq2"]);

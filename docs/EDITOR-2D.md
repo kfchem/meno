@@ -5964,7 +5964,9 @@ lipids each have their own way of being drawn, which it should know.
      deleted, or changed (an atom of them moved or changed, a bond at them
      added or taken away). An undo or a redo that brings them back as
      they were brings the words back with them; its X lets them go for
-     good (`utils/tiedSaying.ts`). So too *Save as abbreviation*'s words
+     good (`utils/tiedSaying.ts`). So too what is said of a formula drawn
+     from 3D (chem/make3d `formulaSaid`), as that O=O does not say oxygen's
+     two unpaired electrons: gone with the drawing as it is undone. So too *Save as abbreviation*'s words
      on a selection it cannot save; with nothing selected, its words are
      about nothing in particular and stay until dismissed. A centre whose fourth group is a lone pair
      that keeps its configuration (*Centres by a lone pair*) - a sulfoxide's

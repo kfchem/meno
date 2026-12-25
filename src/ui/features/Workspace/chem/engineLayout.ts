@@ -15,7 +15,7 @@
  */
 import { facesShown } from "./facesDrawn";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { buildTextLabels, labelHulls, labelSetOf, labelTrims, layoutMolecule, showsLabel } from "../../../../lib/chem/layout2d";
+import { BOND_SEEN_LEAST, buildTextLabels, labelHulls, labelSetOf, labelTrims, layoutMolecule, showsLabel } from "../../../../lib/chem/layout2d";
 import { chemistry } from "../../../../lib/chem/molecule";
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { readStereo, straightEnds, unreadWhy } from "../../../../lib/layout/drawn";
@@ -24,7 +24,7 @@ import { keepsAny, keptAsDrawn, keptReading } from "../configuration/kept";
 import { arrangedCentre, pairingDrawn } from "../../../../lib/chem/arrangement";
 import { lonePairCentres } from "../../../../lib/chem/lonePairCentres";
 import type { Layout2D, LayoutInput } from "../../../../lib/layout/engine";
-import { etaBondedAtomByAtom, perceive, type Arranged, type CisTrans } from "../../../../lib/layout/perceive";
+import { etaBondedAtomByAtom, isMetal, perceive, type Arranged, type CisTrans } from "../../../../lib/layout/perceive";
 import { byStructure } from "../../../../lib/layout/ranks";
 import { crossedBehind, crossingsDrawn, type DrawnWedge } from "../../../../lib/chem/perception/projection/crossed";
 import { drawnRoundMetal } from "../../../../lib/chem/perception/elements";
@@ -1031,17 +1031,21 @@ function movedBy(change: Relayout, dx: number, dy: number): void {
  * goes by), the terminal atom set out along it until they fit. The engine
  * lays out bonds of one length, knowing nothing of a style's labels; this is
  * Clean-up's, never done to a bond as drawn. Its way out stays as it was,
- * and so does what any centre says.
+ * and so does what any centre says. So too a bond between two metals that
+ * no ring holds, whichever atoms are on them: the smaller side set out
+ * whole along it, till a third of it is seen between the two - as a bond is
+ * whatever its labels (`BOND_SEEN_LEAST`), which else ran the lines of
+ * (RO)3Mo to Mo(OR)3, lying, over the o of one.
  */
 function roomForLabels(part: Model, change: Relayout, style: DrawingStyle): void {
   // (none drawn out unless a label at a terminal atom has a label beside it: most structures have none)
   const opts = editorLayoutOptions(style, { minLinePx: 0, ownCuts: false });
   const labelled = new Set(part.atoms.filter((a) => showsLabel({ el: a.el, ...chemistry(a) }, opts)).map((a) => a.id));
   const ends = degrees(part.bonds);
-  if (!part.bonds.some((b) => labelled.has(b.a) && labelled.has(b.b) && (ends.get(b.a) === 1 || ends.get(b.b) === 1))) return;
+  const metals = new Set(part.atoms.filter((a) => isMetal(readAs(a))).map((a) => a.id));
+  if (!part.bonds.some((b) => labelled.has(b.a) && labelled.has(b.b) && (ends.get(b.a) === 1 || ends.get(b.b) === 1 || (metals.has(b.a) && metals.has(b.b))))) return;
   const after = relayout({ ...emptyWorkspaceDocument(), model: part, nextId: nextFree(part) }, change).model;
-  const crowded = drawnAs(after, style).crowded;
-  if (!crowded?.length) return;
+  const crowded = drawnAs(after, style).crowded ?? [];
   const degree = degrees(after.bonds);
   const at = new Map(after.atoms.map((a) => [a.id, a]));
   const placed = new Map(change.atoms.map((a, i) => [a.id, i]));
@@ -1057,10 +1061,61 @@ function roomForLabels(part: Model, change: Relayout, style: DrawingStyle): void
     const s = (need * (1 + 1e-6)) / length;
     change.atoms[k] = { ...change.atoms[k], x: from.x + (to.x - from.x) * s, y: from.y + (to.y - from.y) * s };
   }
+  /** The atoms of `side`, at `p` or `q`, moved along the bond between those two till it is `long`, with the hydrogens drawn on them. */
+  const setOut = (side: ReadonlySet<number> | null, p: number, q: number, long: number) => {
+    if (!side) return;
+    const [from, to] = (side.has(q) ? [p, q] : [q, p]).map((id) => at.get(id)!);
+    const [dx, dy] = [to.x - from.x, to.y - from.y];
+    const length = ownMath.hypot(dx, dy);
+    if (length < 1e-9 || long <= length) return;
+    const by = (long * (1 + 1e-6)) / length - 1;
+    const moved = <T extends { x: number; y: number }>(a: T): T => ({ ...a, x: a.x + dx * by, y: a.y + dy * by });
+    for (const id of side) if (placed.has(id)) change.atoms[placed.get(id)!] = moved(change.atoms[placed.get(id)!]);
+    for (const h of change.added ?? []) if (side.has(h.on)) Object.assign(h, moved(h));
+    for (const e of change.eta ?? []) if (side.has(e.metal)) Object.assign(e, moved(e));
+    // (where a second such bond is asked of: from where these are now)
+    for (const id of side) at.set(id, moved(at.get(id)!));
+  };
+  const { atoms, bonds, opts: as, zoom } = asDrawnIn(after, style);
+  // (each symbol where it is written, the letter on its atom)
+  const shapes = new Map(buildTextLabels(atoms, as, bonds).flatMap((t) => (t.atom != null && !t.beside ? [[t.atom, labelHulls(t, as.fontPx, labelSetOf(as))] as const] : [])));
+  for (const b of bonds) {
+    const [p, q] = [atoms[b.a1].id, atoms[b.a2].id];
+    if (p === q || !metals.has(p) || !metals.has(q) || degree.get(p) === 1 || degree.get(q) === 1) continue;
+    const { a, b: other } = labelTrims(atoms, b, as, zoom, undefined, shapes);
+    setOut(sideToMove(after, p, q, placed), p, q, (a + other) / (1 - BOND_SEEN_LEAST));
+  }
 }
 
-/** `m` laid out as the canvas draws it in `style`: its labels where they are drawn, and the bonds they crowd. */
-function drawnAs(m: Model, style: DrawingStyle) {
+/**
+ * Which side of the bond between `p` and `q` moves as that is drawn out: of the two, the one of fewer atoms, `q`'s where they are as many.
+ * None where a ring holds the bond, or where a side has an atom Clean-up does not place (`placed`) - one of a drawing cleaned up in part -
+ * and the other has too.
+ */
+function sideToMove(m: Model, p: number, q: number, placed: ReadonlyMap<number, unknown>): Set<number> | null {
+  const near = new Map<number, number[]>();
+  const join = (a: number, b: number) => near.set(a, [...(near.get(a) ?? []), b]);
+  for (const b of m.bonds) {
+    if ((b.a === p && b.b === q) || (b.a === q && b.b === p)) continue;
+    for (const [x, y] of [[b.a, b.b], ...(b.endpoints ?? []).map((e) => [b.a, e])]) {
+      join(x, y);
+      join(y, x);
+    }
+  }
+  const given = new Set(m.atoms.filter((a) => placed.has(a.id)).map((a) => a.id));
+  const sides = [q, p].map((from) => {
+    const side = new Set([from]);
+    for (const id of side) for (const n of near.get(id) ?? []) side.add(n);
+    return side;
+  });
+  if (sides[0].has(p)) return null;
+  // (a hydrogen Clean-up draws is placed with its atom: `added`)
+  const free = sides.filter((side) => [...side].every((id) => given.has(id) || (near.get(id) ?? []).some((n) => given.has(n) && m.atoms.find((a) => a.id === id)?.el === "H")));
+  return free.sort((a, b) => a.size - b.size)[0] ?? null;
+}
+
+/** `m`'s atoms and bonds as the canvas has them drawn in `style`, and how: its options, at the style's own size on the page. */
+function asDrawnIn(m: Model, style: DrawingStyle) {
   const atoms = m.atoms.map((a) => ({
     id: a.id,
     x: a.x,
@@ -1074,7 +1129,13 @@ function drawnAs(m: Model, style: DrawingStyle) {
   }));
   const bonds = layoutBonds(m.bonds, new Map(m.atoms.map((a, i) => [a.id, i])));
   // (at the style's own size on the page, as a picture of it is made)
-  return layoutMolecule(atoms, bonds, editorLayoutOptions(style, { minLinePx: 0, ownCuts: false }), (style.bondLengthPt * 96) / 72 / NOMINAL_BOND_LENGTH);
+  return { atoms, bonds, opts: editorLayoutOptions(style, { minLinePx: 0, ownCuts: false }), zoom: (style.bondLengthPt * 96) / 72 / NOMINAL_BOND_LENGTH };
+}
+
+/** `m` laid out as the canvas draws it in `style`: its labels where they are drawn, and the bonds they crowd. */
+function drawnAs(m: Model, style: DrawingStyle) {
+  const { atoms, bonds, opts, zoom } = asDrawnIn(m, style);
+  return layoutMolecule(atoms, bonds, opts, zoom);
 }
 
 /**

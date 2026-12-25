@@ -885,6 +885,20 @@ Taken on 2026-10-13:
     and what it was made from takes in the labels bonded to its atoms
     (utils/drawnLink `signatureOf`), on making and since. Before, Cp2Fe
     and PtCl2(cod) drawn with labels said *Its drawing has changed* at once.
+  - What its drawing says of itself, for *Its drawing has changed*
+    (`signatureOf`): its atoms with their charges and masses, its bonds,
+    each configuration it states - and what makes it another compound with
+    all those the same (`moreSaid`): an atom's unpaired electrons, a
+    valence it is given, a pair lent (an arrow and a coordination line are
+    one), which centres are an AND or an OR group together (not the
+    group's number), and the face of a ring of unlike groups its metal is
+    on, so that such a ferrocene mirrored is a change. An atom map holds
+    the same of its reaction. A workspace saved before told the first part
+    only. Its ties are compared by that (`signedAs`), so none is lost, and
+    are said whole as it is opened (`signedAnew`): a radical drawn from
+    then on is a change. That they are said whole stands in each of them,
+    also where there is nothing more to say, or the two could not be told
+    apart. A step's key keeps the first part as it was (`structureText`).
 - **A 3D structure made from a drawing is a starting geometry**
   (the maintainer, 2026-10-18): embedded and tidied by a force field, with
   only what that force field cannot say held - a metal's bonds at their
@@ -4015,7 +4029,9 @@ that draws a molecule in 3D as a formula). Pure logic in
       atoms, those round it counted, they are placed at once, and more in a
       worker of their own (`chem/hydrogensOff.ts`), while the page draws on.
 - **A protein's hydrogens.** *Add hydrogens to chains…*, on a PDB entry's
-  menu and on that of an atom of its chains, where the chains have none
+  menu - its ligand's rows beside it, where it has one ligand
+  (utils/menuOn3d `completesChains`) - and on that of an atom of its
+  chains, where the chains have none
   (`ChainHydrogensCard`, `chem/chainProtonation.ts`,
   `lib/chem/chainHydrogens.ts`). Meno works out no protonation: it does not
   know the pH, and does not guess what a residue's surroundings make of it.

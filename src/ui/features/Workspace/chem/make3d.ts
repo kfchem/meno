@@ -1374,6 +1374,15 @@ export function unsaidWords({ axes, metals, hands, faces, ions, charge, oxygen, 
   ];
 }
 
+/**
+ * What is said once a molecule in 3D has been drawn, of its drawing: that its bonds are drawn single where their orders could not be had,
+ * which bonds' orders its places do not tell for certain, and what the drawing does not say of the molecule. Null where there is nothing.
+ */
+export function formulaSaid(m: Molecule3D, { ordersUnknown, unsaid, doubtful }: Pick<Formula, "ordersUnknown" | "unsaid" | "doubtful">): string | null {
+  const doubt = doubtfulWords(m, doubtful);
+  return [...(ordersUnknown ? ["Bond orders unknown: the formula is drawn with every bond single."] : []), ...(doubt ? [doubt] : []), ...unsaid].join(" ") || null;
+}
+
 /** A molecule in 3D drawn from the plugin's drawing of it, laid out by Meno's engine: where Meno's own reading refuses it (`formulaOf`). */
 async function pluginFormula(chem: ChemClient, m: Molecule3D, frame: number, style?: DrawingStyle): Promise<Formula> {
   const { drawn: answer, ordersUnknown, configuration } = await drawnOf(chem, m, frame);

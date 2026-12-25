@@ -8,7 +8,7 @@
  * those it named where they still are what they were, or none.
  */
 import type { Model, WorkflowStep } from "../store/types";
-import { signatureOf } from "../utils/drawnLink";
+import { signatureOf, signedAs } from "../utils/drawnLink";
 import { structuresOf } from "./entries";
 import { kindInfo } from "./kinds";
 import type { FlowParts } from "./parts";
@@ -52,7 +52,7 @@ export function namesCarried(parts: FlowParts, model: Model): FlowParts {
  */
 export function namesRenumbered(parts: FlowParts, idOf: (id: number) => number | undefined, page: Model): FlowParts {
   const steps = parts.steps.map(({ names, ...s }) => {
-    const here = names && signatureOf(page, names.atoms) === names.as ? new Set(names.atoms) : null;
+    const here = names && signedAs(names.as, page, names.atoms) ? new Set(names.atoms) : null;
     return renamed(s, (ids) => {
       const to = ids.flatMap((id) => idOf(id) ?? []);
       if (to.length) return to.length === ids.length ? to : [];

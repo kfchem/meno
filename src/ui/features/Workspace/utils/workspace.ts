@@ -31,6 +31,7 @@ import { picturesSaved } from "./entryMarks";
 import { anyLeftOut, leftOut, noting, type LeftOut } from "./readNotes";
 import { readStructureMaps, type StructureMap } from "../chem/structureMaps";
 import { mapsOfOwnArrows } from "../chem/mapsOpened";
+import { signedAnew } from "./drawnLink";
 import { pictureBytes, pictureBytesNow } from "../../../../lib/picture/held";
 import { FILM_FOR_SLIDES } from "../../../../lib/picture/image";
 import { placesRead, readDrawn } from "./copyPaste";
@@ -587,7 +588,10 @@ function readWorkspaceNoting(text: string): Workspace | null {
   const given = readDrawn(data, style ? pointFor(styleOf(style).bondLengthPt) : POINT);
   if (!given) return null;
   // (one of an earlier form: an arrow's atom map of another arrow's structures, as a paste left it, set right - chem/mapsOpened)
-  const drawn = data.mapsOfEarlierForm === true ? mapsOfOwnArrows(given) : given;
+  const mapped = data.mapsOfEarlierForm === true ? mapsOfOwnArrows(given) : given;
+  // (what its molecules in 3D and its maps say of their drawings said whole, where it was saved before they did: utils/drawnLink)
+  const signed = signedAnew({ atoms: mapped.atoms, bonds: mapped.bonds }, mapped.molecules3d ?? [], mapped.arrows ?? []);
+  const drawn = { ...mapped, ...(mapped.molecules3d ? { molecules3d: signed.molecules } : {}), ...(mapped.arrows ? { arrows: signed.arrows } : {}) };
   const rings: Record<string, boolean> = {};
   if (typeof r.aromaticRings === "object" && r.aromaticRings) {
     for (const [k, v] of Object.entries(r.aromaticRings)) if (typeof v === "boolean") rings[k] = v;
