@@ -52,6 +52,7 @@ import { labelsDrawnOut } from "./identityOf";
 import { groupsKept } from "../configuration/kept";
 import * as ownMath from "../../../../lib/ownMath";
 import { CLEAN_UP_DEFAULTS, ratioAsked, type BondLies, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
+import { groupsRound, skeletonOf } from "./skeletonKept";
 import { bondTurn, heldInDepth, inPerspective, NOT_TURNED, placesAfter, relayoutTurned, turnAsked, whereItLay } from "./wayRound";
 import { drawnAlike, mappedSteps, stepsHolding } from "./alikeAcross";
 import { staySaid, tiedOn, WHYS, type Stayed, type Tied } from "./tiedTo";
@@ -484,23 +485,30 @@ export function selectionAdded(before: Model, sel: Pick<Sel, "atoms" | "bonds">,
  * outside the part stays exactly where it is and every bond outside it keeps its look; a centre beside the part keeps its wedges on
  * its own bonds (lib/layout/around `FixedDrawing.held`). A ring system drawn in perspective is held with the rest. None where every
  * atom of the part comes back to its place (`AT_STANDARD_LENGTH`): the part is left exactly as drawn. Throws, moving nothing, where
- * the part cannot be cleaned up alone, saying why.
+ * the part cannot be cleaned up alone, saying why. `chosen`, `{round}`: every group on the skeleton those atoms are, which stays where it
+ * is (./skeletonKept `groupsRound`; *Skeleton* *As it lies*).
  */
-async function partCleaned(model: Model, piece: Model, chosen: readonly number[], style: DrawingStyle, referred: ReadonlySet<number>, signal?: AbortSignal): Promise<Relayout | null> {
-  const job = layoutJob(piece, undefined, false, false, referred);
-  const { input, ids } = job;
+async function partCleaned(model: Model, piece: Model, chosen: readonly number[] | { round: ReadonlySet<number> }, style: DrawingStyle, referred: ReadonlySet<number>, signal?: AbortSignal): Promise<Relayout | null> {
+  // (every group on a skeleton that stays as it lies: a centre there whose wedges say nothing stays as it is drawn too)
+  const round = "round" in chosen ? chosen.round : null;
+  const job = layoutJob(piece, undefined, false, !!round, referred);
+  const { ids } = job;
   const n = ids.length;
   const index = new Map(ids.map((id, i) => [id, i]));
   const byId = new Map(piece.atoms.map((a) => [a.id, a]));
   // (a ring system drawn in perspective - a chair, a cage's solid - is kept as it lies, as Clean-up of the whole keeps it: held with the rest)
   const deep = (i: number) => i < n && (byId.get(ids[i])?.z != null || !!job.recognised?.has(i));
-  const widened = partWidened(input, chosen.flatMap((id) => (index.has(id) ? [index.get(id)!] : [])));
+  const onSkeleton = round && groupsRound(job.input, new Set([...round].flatMap((id) => index.get(id) ?? [])), n);
+  if (onSkeleton && !onSkeleton.groups.length) return null;
+  const input = onSkeleton?.input ?? job.input;
+  const widened = onSkeleton?.groups ?? partWidened(input, (chosen as readonly number[]).flatMap((id) => (index.has(id) ? [index.get(id)!] : [])));
   const held = new Set(widened.filter(deep));
   if (held.size) {
     const systems = factsOf(input).ringSystems;
     for (const sys of systems) if (sys.atoms.some((a) => held.has(a))) for (const a of sys.atoms) held.add(a);
   }
   const part = widened.filter((a) => !held.has(a) && a < n);
+  if (!part.length && round) return null;
   if (!part.length) throw new PartRefused(PART_IN_PERSPECTIVE);
   // (where the drawing is, over the style's bond length: the part drawn at the standard length, never smaller)
   const k = NOMINAL_BOND_LENGTH;
@@ -529,7 +537,7 @@ async function partCleaned(model: Model, piece: Model, chosen: readonly number[]
   }
   const fixed: FixedDrawing = { at, stereo: { wedges, hydrogens }, unit: 1, held: true, deep: input.atoms.flatMap((_, i) => (deep(i) ? [i] : [])) };
   const r = await layOutAround(input, part, fixed, signal);
-  if ("refused" in r) throw new PartRefused(`${PART_NOT_ALONE}${r.refused}`);
+  if ("refused" in r) throw round ? new LayoutRefused(GROUPS_NOT_LAID, piece) : new PartRefused(`${PART_NOT_ALONE}${r.refused}`);
   // (a part that comes back where it was is left exactly as drawn: no bond's look, no drawn H changed - a clean part is never made worse)
   if (r.part.every((i) => !!at[i] && ownMath.hypot(r.layout.x[i] - at[i]!.x, r.layout.y[i] - at[i]!.y) <= AT_STANDARD_LENGTH)) return null;
   const change = relayoutFrom(model, piece, job, r.layout, style, false, true);
@@ -711,7 +719,9 @@ type Read = Pick<From, "given" | "asNew" | "arranged" | "unplaced" | "unwedged" 
  * drawing so made the way round Meno's rules lay it ("standard"), or turned as a whole about its middle (chem/wayRound) - by the step
  * of the lattice that leaves it nearest how it lay ("asItLies"), or until the bond named lies level or upright (`{bond, lies}`, the
  * bond's two atoms kept drawn, no label hiding them; a structure that does not hold the bond, the standard way round); a structure
- * that holds a ring system in perspective, which is never turned, refused, saying why. `shape`: that drawing as it comes ("asItComes"),
+ * that holds a ring system in perspective, which is never turned, refused, saying why. `skeleton`: laid out whole ("auto"), or, of a
+ * drawing on the page, its rings, its longest chain and what joins them left as they lie, only its groups laid out round them
+ * ("asItLies", `groupsLaid`); a structure with none of these as ever. `shape`: that drawing as it comes ("asItComes"),
  * or folded toward a width by a height, with the way round asked for its frame (chem/toShape); one that comes no nearer, refused.
  *
  * Laid out elsewhere, each for its reason: a part between fixed neighbours (`partCleaned`) moves only that part; a conversation's
@@ -723,6 +733,11 @@ export async function drawnAfresh(part: Model, from: From, options: CleanUpOptio
   const was = configurationStated(part, from);
   const faces = facesStated(part, from);
   const kept = (done: Cleaned) => configurationKept(was, part, drawnModel(done)) && facesHeld(faces, drawnModel(done));
+  if (options.skeleton === "asItLies" && from.kind === "drawn" && style) {
+    const done = await groupsLaid(part, from, options, style);
+    if (done && !(sameAtomsHeld(part, drawnModel(done)) && kept(done))) throw new LayoutRefused(GROUPS_NOT_LAID, part);
+    if (done) return done;
+  }
   let done = await laidAfresh(part, from, options, style);
   // (a label that says less than its group: laid out with none written, whichever it was - what stood written on the page stays so)
   if (!kept(done) && options.labels !== "kept") done = await laidAfresh(part, from, { ...options, labels: "kept" }, style);
@@ -730,6 +745,40 @@ export async function drawnAfresh(part: Model, from: From, options: CleanUpOptio
   if (!kept(done)) throw new LayoutRefused(NOT_ITS_CONFIGURATION, part);
   return done;
 }
+
+/**
+ * `part`, a drawing on the page, with its skeleton as it lies (*Skeleton*, ./skeletonKept `skeletonOf`): its groups written by name or
+ * drawn out as `options.labels` asks, as the door writes them, and then only its groups laid out, round the skeleton (`partCleaned`) - each
+ * ring, the longest chain and what joins them where they were, every bond of them with its look, a chair a chair. A bond named to lie
+ * level or upright: the whole then turned as one. Null, where `part` has no skeleton to keep: drawn as ever.
+ */
+async function groupsLaid(part: Model, from: From, options: CleanUpOptions, style: DrawingStyle): Promise<Cleaned | null> {
+  if (!skeletonOf(part).size) return null;
+  const done = await drawnAfresh(part, from, { ...CLEAN_UP_DEFAULTS, labels: options.labels }, style);
+  const there = new Set(part.atoms.map((a) => a.id));
+  const out = new Set(done.drawnOut.map((l) => l.at));
+  const labels = new Set(done.part.atoms.filter(labelJudged).map((a) => a.id));
+  const round = skeletonOf(done.part, (id) => !there.has(id) || out.has(id) || labels.has(id));
+  if (!round.size) return null;
+  const change = (await partCleaned(done.part, done.part, { round }, style, from.referred ?? new Set(), from.signal)) ?? { atoms: [], bonds: [] };
+  const laid = { ...done, change };
+  return typeof options.wayRound === "object" && laid.part.bonds.some((b) => b.id === (options.wayRound as BondLies).bond) ? wayRoundOf(part, laid, options.wayRound) : laid;
+}
+
+/** Why groups are not laid out round a skeleton that is to stay as it lies. */
+export const GROUPS_NOT_LAID = "its groups could not be laid out round its skeleton as it lies, so nothing was moved";
+
+/** What is said where something else was asked of a structure that a skeleton left as it lies does not take: a shape, fewer H's, a ring laid flat. */
+export const SKELETON_KEPT = "The skeleton stays as it lies: its shape, its H's and its rings are as they were drawn.";
+
+/** Whether a centre said (`said`) carries an H of its own. */
+const carriesH = (said: Said): boolean => [...said.centres.keys()].some((id) => (said.hydrogens.get(id) ?? 0) > 0);
+
+/** Whether `options` ask something of `part` that its skeleton, left as it lies, does not take (`SKELETON_KEPT`). */
+const skeletonAsked = (part: Model, o: CleanUpOptions): boolean =>
+  o.skeleton === "asItLies" &&
+  skeletonOf(part).size > 0 &&
+  (o.shape !== "asItComes" || (o.hydrogens !== "auto" && carriesH(stereoOf(part))) || ((o.chairs === "flat" || o.perspective === "flat") && inPerspective(part)));
 
 /** Why a drawing laid out afresh is not taken where it would not show the structure's configuration. */
 export const NOT_ITS_CONFIGURATION = "the structure could not be laid out keeping its stereochemistry, so nothing was moved";
@@ -1467,7 +1516,7 @@ export async function cleanUp(
   options: CleanUpOptions = CLEAN_UP_DEFAULTS,
   asked: CleanUpAsked = {},
 ): Promise<void> {
-  const flat = options.chairs === "flat";
+  const flat = options.chairs === "flat" && options.skeleton !== "asItLies";
   // (each structure shown magnified laid out at its true size, and shown as large again: store relayout, utils/trueSize)
   const held = store.getState().model;
   const model = atTrueSize(held);
@@ -1559,15 +1608,17 @@ export async function cleanUp(
   // (and what was laid out, but not all as asked: structures not alike across the arrow, groups left drawn out for what is tied to them)
   const stayed = cleaned.flatMap((c) => c.stayed ?? []);
   // (a shape asked for as well, and lost by the way round of the structure before the arrow: said, never dropped in silence)
-  const ratio = ratioAsked(options.shape);
+  const ratio = options.skeleton === "asItLies" ? null : ratioAsked(options.shape);
+  // (and what else was asked of a structure whose skeleton stays as it lies: said too)
+  const skeletons = wholes.flatMap((part, i) => (laid[i] && skeletonAsked(part, options) ? part.atoms.map((a) => a.id) : []));
   const unshaped = ratio ? laid.flatMap((c, i) => (c && alike?.changes[i] && shapeLostBy(c.part, c.change, alike.changes[i]!, ratio) ? c.part.atoms.map((a) => a.id) : [])) : [];
-  const also = [alike?.notAlike?.said, unshaped.length ? ALIKE_NOT_SHAPED : undefined, staySaid(stayed)].filter((x): x is string => !!x).join(" ");
+  const also = [alike?.notAlike?.said, unshaped.length ? ALIKE_NOT_SHAPED : undefined, skeletons.length ? SKELETON_KEPT : undefined, staySaid(stayed)].filter((x): x is string => !!x).join(" ");
   if (named.length) throw new CleanUpRefused(named, all.length, also || undefined);
   if (also) {
     // (about their atoms that are on the page: a smaller label written inside a group that stays - t-Bu on the Si of a silyl ether - has
     //  taken the others in, and a line about an atom that is gone is not shown: utils/tiedSaying)
     const there = new Set(store.getState().model.atoms.map((a) => a.id));
-    throw new NotAllAsAsked(also, [...(alike?.notAlike?.atoms ?? []), ...unshaped, ...stayed.flatMap((s) => s.atoms)].filter((id) => there.has(id)));
+    throw new NotAllAsAsked(also, [...(alike?.notAlike?.atoms ?? []), ...unshaped, ...skeletons, ...stayed.flatMap((s) => s.atoms)].filter((id) => there.has(id)));
   }
 }
 

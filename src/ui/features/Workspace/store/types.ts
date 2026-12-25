@@ -2345,6 +2345,8 @@ export type EditorState = {
     wire?: WireEnd;
     /** Opened by Space pressed twice: its field alone, standing about (`x`, `y`), the middle of the view (hooks/useSpaceTwice). */
     typed?: true;
+    /** The words it was opened with, typed in its field and entered once (*Draw as structure* on a text's menu: utils/drawWords). */
+    given?: string;
     /** Opened by Space pressed twice: what a group or a ring typed in its field is put on - the atom or bond selected or under the pointer, or the pointer's point (utils/fieldAim `fieldAimOf`); none, where Quick Add puts what it draws. */
     aim?: FieldAim;
     /** And the PDB entry whose residues and chains a name typed in it is read of first: the one selected, or under the pointer (utils/entryTyped `entryAimed`). */

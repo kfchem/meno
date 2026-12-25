@@ -3383,6 +3383,12 @@ open the same way for both kinds.
   so one choice is one drawing whichever way it was asked. The door
   never asks who called.
 
+- **The skeleton as it lies** (*Skeleton*): nothing is laid out whole. The door writes the
+  groups as *Labels* asks (`drawnAfresh`, that drawing's places let go),
+  then every group on the skeleton is one part, the skeleton the rest held
+  (`FixedDrawing.held`, *The rest held*): `chem/skeletonKept.ts` says which
+  atoms are which, and takes a double bond from a group to the skeleton
+  as a single one while the group is set down.
 - **The rest of the page is as it was.** What is drawn out of a label takes
   ids free on the whole page (`From.ids`, chem/cleanUp `freeIdsOf`), one
   run of them for all the structures laid out in one step: the first id

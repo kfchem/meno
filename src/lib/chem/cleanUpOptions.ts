@@ -32,6 +32,8 @@ export type CleanUpFacts = {
   foldable: boolean;
   /** One of them holds a bridged ring system: two of its rings share three atoms or more. */
   bridged: boolean;
+  /** One of them holds a group on its skeleton: an atom beside its rings, its longest chain and what joins them. */
+  groups: boolean;
 };
 
 /**
@@ -97,6 +99,16 @@ export const CLEAN_UP_ROWS = [
       },
     ],
     needs: [],
+  },
+  {
+    field: "skeleton",
+    name: "Skeleton",
+    says: "a structure's rings, its longest chain and what joins them; beside a ring, a chain shorter than the largest ring is a group on it",
+    choices: [
+      { value: "auto", name: "Auto", says: "laid out as Meno's rules draw it, with all the rest" },
+      { value: "asItLies", name: "As it lies", says: "left as it is drawn, and only the groups on it laid out round it, written by name or drawn out as asked; a shape, fewer H's or a ring drawn flat asked for as well is not done, which is said; for a whole structure" },
+    ],
+    needs: ["whole", "groups"],
   },
   {
     field: "hydrogens",

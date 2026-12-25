@@ -342,6 +342,7 @@ import { arrowFrom } from "./components/arrowFrom";
 import { roundedOfBondPt, roundedPt, roundestOf } from "../../../lib/chem/shapes";
 import { HEADS_MOST, isBlankDocument, pdfsInRow, picturesInRow, SHAPE_PAD, textsInRow } from "./document";
 import { atomLabelOffered } from "./chem/wordsAsLabel";
+import { drawWordsOffered } from "./utils/drawWords";
 import { freePlace, pageBoxes, takenBy3d } from "./utils/freePlace";
 import { compoundsAsSet } from "./utils/compoundSetFill";
 import { sheetRoom } from "./utils/textSheets";
@@ -2630,6 +2631,7 @@ function WorkspaceContent({
             steps={offeredSteps(store.getState(), quickAdd.wire)}
             wired={!!quickAdd.wire}
             typed={!!quickAdd.typed}
+            given={quickAdd.given}
             // (a group typed in its field - a ring's size, a group the dictionary has, a SMILES with its "*" - however Quick Add opened:
             //  named as it goes where the field is aimed, and drawn there on Enter, one step - utils/quickAddSmiles `groupTyped`)
             onGroup={groupTyped(store, quickAdd)}
@@ -3109,6 +3111,15 @@ function WorkspaceContent({
             return c?.of ? () => store.getState().freeCaption(c.id) : undefined;
           })()}
           asLabel={menu.kind === "caption" && menu.id != null ? atomLabelOffered(store, menu.id) : undefined}
+          // (the field Space pressed twice opens, beside the words, with them in it)
+          onDrawWords={
+            menu.kind === "caption" && menu.id != null
+              ? drawWordsOffered(store, menu.id, (at) => {
+                  const [on, r] = [menuAnchor.project(at), domRef.current?.getBoundingClientRect()];
+                  return on && r ? { ...on, within: { width: r.width, height: r.height } } : null;
+                })
+              : undefined
+          }
           picture={(() => {
             const p = menu.kind === "picture" ? store.getState().pictures.find((x) => x.id === menu.id) : undefined;
             if (!p) return undefined;

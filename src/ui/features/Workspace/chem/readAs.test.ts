@@ -25,6 +25,8 @@ const READ_ALREADY: Record<string, number> = {
   "ui/features/Workspace/utils/arrangement.ts": 1,
   // (identity's input, `structureInputOf`, made through readAs: which of its arrangements an older file's key was made with - keysOf)
   "ui/features/Workspace/utils/arrangementsSettled.ts": 1,
+  // (a layout's input, made by layoutJob through readAs: groupsRound)
+  "ui/features/Workspace/chem/skeletonKept.ts": 1,
 };
 
 // The other readers of an element's symbol - a valence (`canTakeBond`, `implicitHydrogens`, `valencesAt`) or a halogen (`HALOGEN.has`) - asked

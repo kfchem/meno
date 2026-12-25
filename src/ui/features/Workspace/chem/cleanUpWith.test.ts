@@ -292,7 +292,7 @@ describe("what one Clean-up is asked", () => {
     const P = await placed(smilesOf("Paclitaxel"));
     const { doc, store } = canvas(P);
     const before = JSON.parse(workspaceText(store.getState()));
-    await cleanUp(store, null, { labels: "drawnOut", wayRound: "standard", hydrogens: "auto", perspective: "auto", chairs: "flat", shape: "asItComes", reaction: "own" });
+    await cleanUp(store, null, { labels: "drawnOut", wayRound: "standard", skeleton: "auto", hydrogens: "auto", perspective: "auto", chairs: "flat", shape: "asItComes", reaction: "own" });
     const after = store.getState().model;
     const saved = JSON.parse(workspaceText(store.getState()));
     // (the file differs by the drawing alone: no option, no style item, nothing else written)
@@ -314,10 +314,10 @@ describe("what one Clean-up is asked", () => {
 });
 
 describe("the options listed for what was right-clicked", () => {
-  it("are Labels, Hydrogens where a stereocentre carries an H, Perspective where rings are bridged, Chairs where a sugar unit is held, Shape where one can be turned or folded - none on an empty page", async () => {
+  it("are Labels, Skeleton where a group lies on one, Hydrogens where a stereocentre carries an H, Perspective where rings are bridged, Chairs where a sugar unit is held, Shape where one can be turned or folded - none on an empty page", async () => {
     const names = (m: Model) => cleanUpRowsAt(m, null).map((r) => r.name);
-    expect(names(await placed(smilesOf("Paclitaxel")))).toEqual(["Labels", "Hydrogens", "Perspective", "Shape"]);
-    expect(names(await placed(smilesOf("Lactose")))).toEqual(["Labels", "Hydrogens", "Chairs", "Shape"]);
+    expect(names(await placed(smilesOf("Paclitaxel")))).toEqual(["Labels", "Skeleton", "Hydrogens", "Perspective", "Shape"]);
+    expect(names(await placed(smilesOf("Lactose")))).toEqual(["Labels", "Skeleton", "Hydrogens", "Chairs", "Shape"]);
     // (no configuration given: no Hydrogens)
     expect(names(await placed("CC(C)Cc1ccc(cc1)C(C)C(=O)O"))).not.toContain("Hydrogens");
     expect(names({ atoms: [], bonds: [] })).toEqual([]);

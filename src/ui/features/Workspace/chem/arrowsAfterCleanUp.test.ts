@@ -349,8 +349,8 @@ describe("arrows after a Clean-up: the same on every path", () => {
       expect(doc.getState().relations, path).toEqual(expected(relations, m, now));
       // (what comes no nearer a shape is left as it lay: the ring with its one group square, the methoxide's one bond wide)
       expect(left, path).toEqual({ "shape: square": ["C6H12O"], "shape: wide": ["CH3O-"] }[path] ?? []);
-      // (both arrows have an end on the ring, which every other path draws anew)
-      if (!left.includes("C6H12O")) expect(doc.getState().relations!.map((r) => [r.shape?.bend, r.shape?.side]), path).toEqual([
+      // (both arrows have an end on the ring, which every other path draws anew but the one that leaves the skeleton as it lies)
+      if (!left.includes("C6H12O") && path !== "skeleton: asItLies") expect(doc.getState().relations!.map((r) => [r.shape?.bend, r.shape?.side]), path).toEqual([
         [undefined, undefined],
         [undefined, undefined],
       ]);

@@ -3666,7 +3666,30 @@ All hover-based, as above.
       part drawn afresh between the rest's atoms, and the whole turned
       again where the part moved the bond, so that it lies so exactly;
       every atom outside the part keeps its distance to every other.
-    - *Hydrogens* (between *Way round* and *Chairs*): how many of their
+    - *Skeleton* (between *Way round* and *Hydrogens*): *Auto* (the key's:
+      laid out as the rules have it, with all the rest) or *As it lies*
+      (the structure's rings, its longest chain and what joins them stay
+      exactly where they are, each bond of them with its look, a chair a
+      chair; only the groups on them are laid out again, round them, as
+      *Clean up this part* lays a part: cholesterol's side chain, bent by
+      hand, stays bent, and its hydroxyl and methyls stand as they should).
+      So a skeleton laid as the chemist wants it is kept when one group on
+      it is changed. Beside a ring a chain is skeleton where it has as many
+      atoms as the largest ring or more; a shorter one, an anisole's
+      methoxy or an isobutyl, is a group. A group written as a label, or
+      drawn out of one, is a group too, and *Labels* is done as asked. An
+      atom that says how the skeleton lies stays with it: a metal and what
+      is bound to it, the two sides of a double bond or of an axis of
+      chirality at its edge. *This bond level* and *This bond upright* turn
+      the whole as one; *Standard* and *As it lies* of *Way round* turn
+      nothing. With *Alike across the arrow* the structure before the arrow
+      keeps its skeleton and those after it follow. A *Shape*, *Fewer* or
+      no H's, or a ring in perspective drawn flat, asked for as well, is
+      not done, and Meno says "The skeleton stays as it lies: its shape,
+      its H's and its rings are as they were drawn." Listed for whole
+      structures one of which has a group on its skeleton
+      (`chem/skeletonKept`).
+    - *Hydrogens* (between *Skeleton* and *Chairs*): how many of their
       stereocentres' own H's are drawn. *Auto* (the key's: an H at a ring
       atom whose every bond is in a ring, as a steroid's fusion H's, and
       wherever else it states a centre more surely than a wedge), *Fewer*
@@ -5460,6 +5483,20 @@ All hover-based, as above.
     written: draw it to give it its structure*. A grey row of a list is
     named from round it, as a grey icon is: a disabled button is not
     sent the pointer in every engine. Nothing is said as it is done.
+  - **Drawn as a structure** (`utils/drawWords`): a name or a SMILES that
+    stands as text on the page is drawn by *Draw as structure*, under
+    *Make atom label* on its menu. The field Space pressed twice opens is
+    opened beside the words, with them typed in it on one line, and entered
+    once: there is one reading of what is typed, that field's (*Space
+    twice*), and no other. A SMILES, a name or a group Meno has is drawn
+    at once, with nothing asked of the network, and the field closes. Words
+    that read more than one way (NBS) stay in the field with their
+    readings, for a choice and Enter; a name only a look-up reads stays
+    there with that row chosen, and goes out on the chemist's Enter alone;
+    what cannot be read is said under the field in its own words, the words
+    in it to be put right. Drawn just right of the words, or in the free
+    room nearest there, over nothing. The words stay as they are, and one
+    undo takes the drawing back.
 - Copy and paste, within Meno and between tabs. (PR #68, as above; and
   between Meno and other programs, through the system clipboard.)
   A copy or a cut with nothing selected and no structure under the
