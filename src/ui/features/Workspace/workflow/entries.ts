@@ -16,6 +16,7 @@ import { identityInputOf, labelsDrawnOut, withGroups } from "../chem/identityOf"
 import { identitiesAsked, identityKnown } from "../chem/identityOff";
 import { orderSaid } from "../../../../lib/chem/perception/graph";
 import { partOf } from "../chem/cleanUp";
+import { facesText, holdsMetal } from "../chem/facesDrawn";
 import { stereoKnown } from "./configurations";
 import { NUMBERING, OWN_NUMBERING } from "../../../../lib/steps/restraints";
 import { speciesOf } from "../../../../lib/io/writers";
@@ -293,10 +294,10 @@ export async function drawnHashesAsked(model: Model, structures: readonly (reado
  * it: `withGroups`): a hydrogen bond in it - an enol's own - is no bond of the structure, nor of its identity, which identity's input
  * leaves out itself. Each ask and each reading of a structure's identity (`drawnHash`) goes through it, so that what is asked is what is read.
  */
-export function structureInputOf(part: Model): ReturnType<typeof identityInputOf> {
+export function structureInputOf(part: Model, faces = true): ReturnType<typeof identityInputOf> {
   const drawn = labelsDrawnOut(part);
   const found = identityInputOf(drawn);
-  return { ...found, input: withGroups(found.input, drawn) };
+  return { ...found, input: withGroups(found.input, drawn, faces) };
 }
 const identities = new Map<string, string>();
 const IDENTITIES_KEPT = 4096;
@@ -304,10 +305,10 @@ const IDENTITIES_KEPT = 4096;
 const noneCame = new Set<string>();
 
 /** A structure's drawing as one key (`drawnKey`), with what each of its labels holds: what its identity is kept by (`drawnHash`), and worked out at a fraction of its cost. */
-export function drawingKey(model: Model, ids: readonly number[]): string {
+export function drawingKey(model: Model, ids: readonly number[], faces = true): string {
   const { byId } = pageIndex(model);
   const labels = ids.flatMap((id) => (byId.get(id)?.abbrev ? [byId.get(id)!] : [])).map((a) => `${a.id}:${JSON.stringify(a.abbrev)}`);
-  return `${drawnKey(model, ids)}|${labels.join(";")}`;
+  return `${drawnKey(model, ids, faces)}|${labels.join(";")}`;
 }
 
 /** What a record says once the structure it was given for has been edited: its properties and status taken away. */
@@ -465,10 +466,26 @@ export function hash(text: string, h = 0x811c9dc5): number {
  * other end's taken together (cis or trans), and the order the neighbours
  * go round each atom a wedge starts from. Not where it is drawn: moved
  * whole, turned, or an atom nudged without crossing a line that matters, it
- * is the same; mirrored, its wedged centres are not.
+ * is the same; mirrored, its wedged centres are not, nor a ring of unlike groups with its metal on one face (chem/facesDrawn `facesText`).
+ * `faces` false: as Meno had it before it read those, for what an older file's keys were made with.
  */
+export function drawnKey(model: Model, ids: readonly number[], faces = true): string {
+  const key = drawnAs(model, ids);
+  if (!faces) return key;
+  const known = facesKeyed.get(model) ?? new Map<string, string>();
+  facesKeyed.set(model, known);
+  const name = ids.join(",");
+  let said = known.get(name);
+  if (said == null) {
+    const { byId } = pageIndex(model);
+    known.set(name, (said = holdsMetal(ids.flatMap((id) => byId.get(id) ?? [])) ? facesText(partOf(model, new Set(ids))).sort().join(",") : ""));
+  }
+  return said ? `${key},${said}` : key;
+}
+const facesKeyed = new WeakMap<Model, Map<string, string>>();
+
 const drawnKeyed = new WeakMap<Model, Map<string, string>>();
-export function drawnKey(model: Model, ids: readonly number[]): string {
+function drawnAs(model: Model, ids: readonly number[]): string {
   const known = drawnKeyed.get(model) ?? new Map<string, string>();
   drawnKeyed.set(model, known);
   const name = ids.join(",");

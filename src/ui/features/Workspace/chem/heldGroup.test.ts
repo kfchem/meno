@@ -1279,6 +1279,7 @@ describe("labels bonded to each other, as a file has them contracted", () => {
       "/src/ui/features/Workspace/chem/heldGroup.ts",
       "/src/ui/features/Workspace/chem/identityOf.ts",
       "/src/ui/features/Workspace/document.ts",
+      "/src/ui/features/Workspace/utils/labelMarks.ts",
       "/src/utils/importers.ts",
     ]);
     // (and what a label says on its bonds is read from the same)

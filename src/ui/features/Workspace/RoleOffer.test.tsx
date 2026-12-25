@@ -36,7 +36,7 @@ const drawn = (online: Online) => {
 
 describe("the plugins offered for a role no plugin here fills", () => {
   it("are those online that fill it, each to add", () => {
-    const html = drawn(listed([entry({ id: "sketch", name: "Sketch interface", roles: ["smiles"] }), entry({ id: "other", name: "Other interface", roles: ["checks"] })]));
+    const html = drawn(listed([entry({ id: "sketch", name: "Sketch interface", roles: ["smiles"] }), entry({ id: "other", name: "Other interface", roles: ["pictures"] })]));
     expect(html).toMatch(/>Add Sketch interface</);
     expect(html).not.toContain("Other interface");
   });
@@ -44,7 +44,7 @@ describe("the plugins offered for a role no plugin here fills", () => {
   it("are listed first, on the person's click, where the list is not here - and say so where none online does it", () => {
     expect(drawn({ state: "unlisted" })).toMatch(/>List the plugins online</);
     expect(drawn({ state: "failed", problem: "Listing them needs the network: Meno is offline." })).toContain("Listing them needs the network");
-    expect(drawn(listed([entry({ id: "other", name: "Other interface", roles: ["checks"] })]))).toContain("No plugin online does it yet.");
+    expect(drawn(listed([entry({ id: "other", name: "Other interface", roles: ["pictures"] })]))).toContain("No plugin online does it yet.");
   });
 });
 

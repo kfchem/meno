@@ -72,6 +72,7 @@ export function createPdfsSlice(doc: DocumentStore<WorkspaceDocument>, set: SetS
     askExport: (ask: EditorState["exportAsk"]) => set({ exportAsk: ask }),
     setFigureChecked: (atoms: readonly number[], checked: boolean) =>
       doc.edit(checked ? "mark as checked" : "mark as not checked", (d) => ops.setFigureChecked(d, atoms, checked)),
+    setLabelsChecked: (atoms: readonly number[]) => doc.edit("mark as checked", (d) => ops.setLabelsChecked(d, atoms)),
     setPdfFlash: (flash: EditorState["pdfFlash"]) => set({ pdfFlash: flash }),
     setPdfWords: (words: EditorState["pdfWords"]) => set({ pdfWords: words }),
     // (words selected let the drawing's selection go: one selection, what is copied)

@@ -312,6 +312,7 @@ export default function PartMenu({
   asChair,
   fischer,
   figure,
+  labels,
   numbers,
   onDelete,
   onCleanUp,
@@ -763,8 +764,8 @@ export default function PartMenu({
     onFront: () => void;
     onBack: () => void;
   };
-  /** What a catalytic cycle right-clicked on its line can do there: an arrow coming in or going out, the arrow there taken away, the way it goes turned round (lib/chem/cycle). */
-  cycle?: { onIn: () => void; onOut: () => void; inHere?: boolean; outHere?: boolean; onRemoveArrow?: () => void; ccw: boolean; onTurn: () => void; gap: number; setGap: (gap: number) => void; onResetEnd?: () => void; onResetAll?: () => void };
+  /** What a catalytic cycle right-clicked on its line can do there: an arrow coming in or going out, the arrow there taken away, the atom map of its arrow there (chem/cycleMaps), the way it goes turned round (lib/chem/cycle). */
+  cycle?: { onIn: () => void; onOut: () => void; inHere?: boolean; outHere?: boolean; onRemoveArrow?: () => void; atomMap?: Omit<Parameters<typeof mapShownItems>[0], "standing"> & { standing: "none" | "changed" | "incomplete" | "ready"; onMake: () => void }; numberCompounds?: { from: number; run: (from: number) => void }; ccw: boolean; onTurn: () => void; gap: number; setGap: (gap: number) => void; onResetEnd?: () => void; onResetAll?: () => void };
   /** A rectangle, its corners rounded, made round what is selected. */
   onBoxAround?: () => void;
   /** What is selected lined up with each other (utils/lineUp): the ways there are, which it is lined up by already, and doing it; unset, where there are not two things to line up. */
@@ -786,6 +787,8 @@ export default function PartMenu({
   fischer?: { run: () => void };
   /** The structure right-clicked read from a figure (utils/figureNotes): where it came from - and, not yet said to be checked against it, saying so. */
   figure?: { from: string; run?: () => void };
+  /** The structure right-clicked has labels marked to be checked (utils/labelMarks), `n` of them: saying they are; and `here`, the one right-clicked. */
+  labels?: { n: number; run: () => void; here?: () => void };
   /** Atom numbers on the molecules in 3D right-clicked, or chosen or selected there, and on the structures or drawn atoms the menu is on: shown or hidden, in the words each says, and the kinds offered (utils/atomNumbersShown); unset, where there is none. */
   numbers?: { items: { name: string; run: () => void }[]; kinds: { name: string; checked: boolean; run: () => void }[] };
   /** A measurement right-clicked that can be set: how many atoms it is of, and its value opened to be typed. */
@@ -911,6 +914,8 @@ export default function PartMenu({
   // (a colour, a highlight or a ring's fill, for what is drawn)
   const colour: Item[] = onColour ? [{ name: "Colour…", keys: "", run: onColour, icon: MENU_ICONS.colour }] : [];
   // (a record of a stack of drawings: its stack laid out as a grid, or stacked again)
+  // (its labels an earlier Meno's file left in doubt said to have been checked: their marks go)
+  const labelItems: Item[] = labels ? [{ name: labels.n === 1 ? "Label checked" : "Labels checked", keys: "", run: labels.run, divider: !figure }] : [];
   const stackItem: Item[] = records ? [{ name: records.spread ? "Stack again" : "Lay out as a grid", keys: "", run: records.run, divider: true }] : [];
   // (atom maps between structures on the page: made from two or more selected; those its structure is in, shown or hidden, another taken, written in 3D)
   const mapsHeld = pageMap?.held;
@@ -1079,6 +1084,42 @@ export default function PartMenu({
   const these = (structures ? oneStructure : pageSelection && !scope?.more) ? "this" : "these";
   // (several of one kind - arrows, "+" signs, words, shapes, cycles - on whose own menu the selection's rows are not: lined up there)
   const lineUpOwn = (extra?: Partial<Item>): Item[] => (ownRule && menuOf === "kind" ? lineUpItem(extra) : []);
+  // (*Number compounds*, a scheme's by its arrow or a cycle's: from the number in a field under it, as it is pressed, given with Enter,
+  //  as a size typed in the words' menu is)
+  const numberRow = (numbered: { from: number; run: (from: number) => void } | undefined): Item[] =>
+    numbered
+      ? [
+          {
+            name: "Number compounds",
+            keys: "",
+            run: () => setNumbering((m) => !m),
+            keep: true,
+            divider: true,
+            after: (
+              <AnimatePresence initial={false}>
+                {numbering && (
+                  <motion.div
+                    key="numbered-from"
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: ROW2 + 4, opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.18, ease: [0.4, 0, 0.2, 1] }}
+                    className="flex items-center gap-2 px-3 overflow-hidden"
+                  >
+                    <StartAt
+                      from={numbered.from}
+                      onNumber={(from) => {
+                        onClose();
+                        numbered.run(from);
+                      }}
+                    />
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            ),
+          },
+        ]
+      : [];
   const paste: Item = { name: "Paste", keys: shortcut("V"), run: clipboard.onPaste, icon: MENU_ICONS.paste };
   // an atom's own: its charge - the + and - keys do it too - the arrows from it, its colour; its label and its electron
   const atomOwn: Item[] = [
@@ -1096,6 +1137,7 @@ export default function PartMenu({
     { name: radical ? "No unpaired electron" : "Unpaired electron", keys: "", run: onRadical },
     ...(onExpand ? [{ name: "Expand abbreviation", keys: "", run: onExpand }] : []),
     ...(asTyped ? [{ name: `As typed: ${asTyped.typed}`, keys: "", run: asTyped.run }] : []),
+    ...(labels?.here ? [{ name: "Label checked", keys: "", run: labels.here }] : []),
     ...(stereo ? [{ name: stereo.name, keys: "", run: stereo.run, divider: true }] : []),
     ...numberItems(!!stereo),
   ];
@@ -1180,6 +1222,7 @@ export default function PartMenu({
     ...(oneStructure && parts?.onSeparate ? [{ name: "Separate", keys: "", run: parts.onSeparate, divider: !parts.onJoin }] : []),
     ...pageMapItems,
     ...(oneStructure && figure ? [{ name: figure.from, keys: "", run: () => {}, disabled: true, divider: true }, ...(figure.run ? [{ name: "Checked against the figure", keys: "", run: figure.run }] : [])] : []),
+    ...(oneStructure ? labelItems : []),
     ...(oneStructure ? stackItem : []),
   ];
 
@@ -1260,41 +1303,8 @@ export default function PartMenu({
                   ...(arrow.atomMap.standing === "changed" && arrow.atomMap.shown ? [{ name: "Hide atom map", keys: "", run: () => arrow.atomMap!.onShow(false) }] : []),
                 ]
             : []),
-          // (its scheme's compounds numbered in reading order: where one is drawn by it - from the number in a field under it, as it
-          //  is pressed, given with Enter, as a size typed in the words' menu is)
-          ...(arrow?.numberCompounds
-            ? [
-                {
-                  name: "Number compounds",
-                  keys: "",
-                  run: () => setNumbering((m) => !m),
-                  keep: true,
-                  divider: true,
-                  after: (
-                    <AnimatePresence initial={false}>
-                      {numbering && (
-                        <motion.div
-                          key="numbered-from"
-                          initial={{ height: 0, opacity: 0 }}
-                          animate={{ height: ROW2 + 4, opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
-                          transition={{ duration: 0.18, ease: [0.4, 0, 0.2, 1] }}
-                          className="flex items-center gap-2 px-3 overflow-hidden"
-                        >
-                          <StartAt
-                            from={arrow.numberCompounds.from}
-                            onNumber={(from) => {
-                              onClose();
-                              arrow.numberCompounds!.run(from);
-                            }}
-                          />
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  ),
-                },
-              ]
-            : []),
+          // (its scheme's compounds numbered in reading order: where one is drawn by it)
+          ...numberRow(arrow?.numberCompounds),
           ...lineUpOwn({ divider: true }),
           { name: "Arrow style…", keys: "", run: onArrowStyle, divider: !lineUpOwn().length },
         ]
@@ -1446,6 +1456,17 @@ export default function PartMenu({
           cycle.inHere ? { name: "Arrow coming in (one is here)", keys: "", run: () => {}, disabled: true } : { name: "Arrow coming in", keys: "", run: cycle.onIn },
           cycle.outHere ? { name: "Arrow going out (one is here)", keys: "", run: () => {}, disabled: true } : { name: "Arrow going out", keys: "", run: cycle.onOut },
           ...(cycle.onRemoveArrow ? [{ name: "Remove this arrow", keys: "", run: cycle.onRemoveArrow }] : []),
+          // (the atom map of its arrow there: the rows a reaction arrow's has)
+          ...(cycle.atomMap
+            ? cycle.atomMap.standing === "ready" || cycle.atomMap.standing === "incomplete"
+              ? mapShownItems({ ...cycle.atomMap, standing: cycle.atomMap.standing }, true)
+              : [
+                  { name: "Atom map", keys: "", run: cycle.atomMap.onMake, divider: true },
+                  ...(cycle.atomMap.standing === "changed" && cycle.atomMap.shown ? [{ name: "Hide atom map", keys: "", run: () => cycle.atomMap!.onShow(false) }] : []),
+                ]
+            : []),
+          // (the structures on it numbered, from the top round)
+          ...numberRow(cycle.numberCompounds),
           ...lineUpOwn({ divider: true }),
           { name: cycle.ccw ? "Turn clockwise" : "Turn anticlockwise", keys: "", run: cycle.onTurn, divider: !lineUpOwn().length },
           // (how far its arrows stop short of what is on it: one row, the gaps easing open under it)
@@ -1593,6 +1614,7 @@ export default function PartMenu({
           ...pageMapItems,
           ...(onAddText && !wholeSel ? [{ name: "Add text", keys: "", run: onAddText }] : []),
           ...(figure ? [{ name: figure.from, keys: "", run: () => {}, disabled: true, divider: true }, ...(figure.run ? [{ name: "Checked against the figure", keys: "", run: figure.run }] : [])] : []),
+          ...labelItems,
           ...stackItem,
           ...magnifyItems,
         ];

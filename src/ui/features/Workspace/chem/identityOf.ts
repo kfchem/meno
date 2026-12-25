@@ -24,6 +24,7 @@ import type { Model } from "../store/types";
 import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
 import { isQuadruple, ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { piSystems, unreadWedges } from "./engineLayout";
+import { facesShown } from "./facesDrawn";
 import { heldAsItLies, placedAbbreviation, placedStructure, standingBeside, type WayOut } from "../../../../lib/chem/abbreviationPlace";
 import { abbreviationStructure, bondedAbbreviationStructure, reversedLabel } from "../../../../lib/chem/abbreviations";
 import { bondsWantedAlone } from "../../../../lib/chem/labelOnBonds";
@@ -149,12 +150,14 @@ export function identityOfDrawn(part: Model): { text: string; complete: boolean;
 }
 
 /**
- * `input`, identity's input of `part` (`identityInputOf`, its atoms in `part`'s order), with the AND and OR groups `part`'s
- * centres are drawn in (lib/chem/identity `IdentityGroup`): for what says whether two structures drawn are the same structure
+ * `input`, identity's input of `part` (`identityInputOf`, its atoms in `part`'s order), with the face each ring bound to a metal has it on
+ * (`withFaces`) and the AND and OR groups `part`'s centres are drawn in (lib/chem/identity `IdentityGroup`): for what says whether two structures drawn are the same structure
  * (*Same as* in Enumerate and Substituents, a record's key, a search for the same compound). Not for what gives a structure one
  * configuration - a stereoisomer made, its mirror image - whose configuration is the whole of it. `input` itself where none is.
+ * `faces` false: as Meno had it before it read a ring's faces, for what an older file's keys were made with (utils/arrangementsSettled).
  */
-export function withGroups(input: IdentityInput, part: Model): IdentityInput {
+export function withGroups(given: IdentityInput, part: Model, faces = true): IdentityInput {
+  const input = faces ? withFaces(given, part) : given;
   const groups = new Map<string, IdentityGroup & { atoms: number[] }>();
   part.atoms.forEach((a, i) => {
     const g = a.stereoGroup;
@@ -165,6 +168,24 @@ export function withGroups(input: IdentityInput, part: Model): IdentityInput {
     groups.set(name, into);
   });
   return groups.size ? { ...input, groups: [...groups.values()] } : input;
+}
+
+/**
+ * `input` with the face each ring bound to a metal face-on has its metal on, where its groups make the two unlike and the drawing shows it
+ * (chem/facesDrawn): each of the ring's atoms marked by the two beside it, its metal and its own group or hydrogen, as its SMILES marks it.
+ */
+function withFaces(input: IdentityInput, part: Model): IdentityInput {
+  const faces = facesShown(part);
+  if (!faces.length) return input;
+  const place = new Map(part.atoms.map((a, i) => [a.id, i]));
+  const marks = new Map<number, NonNullable<IdentityInput["atoms"][number]["tetra"]>>();
+  for (const { metal, ring, sense } of faces)
+    ring.forEach((id, k) => {
+      const [i, before, after, m] = [id, ring[(k + ring.length - 1) % ring.length], ring[(k + 1) % ring.length], metal].map((a) => place.get(a)!);
+      const others = input.bonds.flatMap((b) => (b.a === i ? [b.b] : b.b === i ? [b.a] : [])).filter((o) => o !== before && o !== after && o !== m);
+      if (others.length <= 1) marks.set(i, { neighbours: [before, after, m, others[0] ?? -1], volume: sense === 1 ? -1 : 1 });
+    });
+  return { ...input, atoms: input.atoms.map((a, i) => (marks.has(i) ? { ...a, tetra: marks.get(i)! } : a)) };
 }
 
 /**
@@ -188,9 +209,11 @@ export function withGroups(input: IdentityInput, part: Model): IdentityInput {
  * where given, is told each atom drawn out of a label, by its id, the
  * label's atom's id: the atom it is drawn in on the page. `before`: as Meno
  * read a label before it did any of this - for what an older file's keys
- * were made with (utils/arrangementsSettled).
+ * were made with (utils/arrangementsSettled), which had every bond of a
+ * label at one atom; or, "each bond its own", as its files and Copy as
+ * SMILES had it, each bond at the atom it leaves by (./labelsSince).
  */
-export function labelsDrawnOut(part: Model, from?: Map<number, number>, before = false): Model {
+export function labelsDrawnOut(part: Model, from?: Map<number, number>, before: boolean | "each bond its own" = false): Model {
   if (!part.atoms.some((a) => a.abbrev || !isElementSymbol(a.el))) return part;
   // (its ids below -1, which names the H of a centre in what is kept: configuration/kept)
   let next = -2;
@@ -233,8 +256,8 @@ export function labelsDrawnOut(part: Model, from?: Map<number, number>, before =
     // (each bond out from the atom it leaves by, in the order of the bonds: a residue between two amides, from its N and from its C=O)
     let way = 0;
     for (const [i, b] of bonds.entries()) {
-      if (before || (b.a !== a.id && b.b !== a.id)) continue;
-      const lends = !a.abbrev && s.lends?.[way] && !b.dative;
+      if (before === true || (b.a !== a.id && b.b !== a.id)) continue;
+      const lends = !before && !a.abbrev && s.lends?.[way] && !b.dative;
       const by = s.attach[way++] ?? head;
       const to = ids[by];
       const at = b.a === a.id ? b.b : b.a;

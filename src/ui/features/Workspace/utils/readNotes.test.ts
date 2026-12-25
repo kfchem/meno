@@ -63,6 +63,18 @@ describe("what a workspace's file holds that does not read", () => {
     expect(leftOutSavedSaid(null)).toBeNull();
   });
 
+  it("what could not be brought from an earlier version's form is said in words of its own, with what was left out", () => {
+    const part = "saved by an earlier version, could not be updated and is as it was: check what is drawn.";
+    expect(leftOutSaid({ earlier: 2 })).toBe(`Part of the file, ${part}`);
+    expect(leftOutSaid({ earlier: 1, arrow: 1 }, "copy")).toBe(`1 arrow in the copy could not be read and was left out. Part of the copy, ${part}`);
+    expect(leftOutSavedSaid({ earlier: 1 }, "a.meno.bak")).toBe(
+      "Saved, but part of it, saved by an earlier version, could not be updated when it opened. The file as it was is kept beside it as a.meno.bak.",
+    );
+    expect(leftOutSavedSaid({ earlier: 1, arrow: 1 })).toBe(
+      "Saved, but 1 arrow that could not be read when it opened is not in the file, and part of it, saved by an earlier version, could not be updated when it opened.",
+    );
+  });
+
   it("counts reads apart, one inside another", () => {
     const { value, left } = noting(() => {
       const inner = noting(() => readEach([1, null], (v) => v, "arrow"));

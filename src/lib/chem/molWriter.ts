@@ -2,17 +2,17 @@ import * as ownMath from "../ownMath";
 import { NOMINAL_BOND_LENGTH } from "./acs";
 import { wedgeNarrowAtom } from "./layout2d";
 import { abbreviationStructure } from "./abbreviations";
-import { heldAsItLies, placedAbbreviation, standingBeside } from "./abbreviationPlace";
+import { heldAsItLies, placedAbbreviation, standingBeside, unplacedAbbreviation } from "./abbreviationPlace";
 import { COORDINATION_BOND, type AbbreviationStructure, type AtomChem, type BondChem, type SgroupMark } from "./molecule";
 import { hydrogenCounts, implicitHydrogens, ladderElement, valenceCounts, valencesAt, type CountedAtom, type CountedBond, type Radical } from "./perception/hydrogens";
 import { boundAt, faceOnSystems } from "./perception/faceOn";
 import { overBonded, type OverBond } from "./perception/overBonded";
 import { bondingPairs, isQuadruple } from "./perception/graph";
-import { halogens, metal } from "./perception/elements";
+import { halogens, hydrogenIsotope, metal } from "./perception/elements";
 import { valenceOrders } from "./perception/kekule";
 import { ELEMENTS } from "./elements";
 import { TABLE_MASS } from "./ctfile";
-import { FRONT_FIELD, frontsToWrite, ringInFront, saysFront } from "./frontEdgeSgroup";
+import { frontField, frontsToWrite, ringInFront, saysFront } from "./frontEdgeSgroup";
 import { ringsFaceOn } from "./perception/faceHands";
 import { QUADRUPLE_FIELD, readsQuadruple, saysQuadruple } from "./quadrupleSgroup";
 import { atTrueSize, structuresOf } from "./magnified2d";
@@ -159,8 +159,6 @@ const VARIABLES = new Set(["Y"]);
 
 /** The atom types "CTfile Formats" reserves: written as they are. */
 const RESERVED = new Set(["A", "Q", "X", "M", "R", "*", "LP", "R#", "L"]);
-/** Hydrogen's isotopes by the symbols they alone have: D and T, each a hydrogen where a drawing is counted. */
-const HYDROGEN_ISOTOPES = new Set(["D", "T"]);
 
 /** An abbreviation Sgroup to write: its atoms by id (the labelled atom's first) and its label. */
 type Sup = { label: string; atoms: number[] };
@@ -174,11 +172,12 @@ const writtenAsIs = (a: WriterAtom): boolean => ELEMENT_SYMBOLS.has(a.el) && !a.
  * become the atom it is attached by, where it was, and the rest after the
  * drawing's atoms, so that those keep their places; the abbreviation
  * Sgroups that say how they were shown; and every other label that is not
- * an element nor a reserved type, an alias on a star atom. `sideless`: the
- * double bonds into a label the dictionary drew out, the group on one side
- * of them only because it has to lie somewhere (`withSidesOpen`).
+ * an element nor a reserved type, an alias on a star atom. `placed` false: its
+ * atoms and bonds alone, for what counts them - no abbreviation laid out.
+ * `sideless`: the double bonds into a label the dictionary drew out, the group
+ * on one side of them only because it has to lie somewhere (`withSidesOpen`).
  */
-function prepared(model: WriterModel): { model: WriterModel; sups: Sup[]; aliases: Map<number, string>; sideless: Set<WriterBond> } {
+function prepared(model: WriterModel, placed = true): { model: WriterModel; sups: Sup[]; aliases: Map<number, string>; sideless: Set<WriterBond> } {
   const atoms = model.atoms.map((a) => ({ ...a }));
   const bonds = model.bonds.map((b) => ({ ...b }));
   const sups: Sup[] = [];
@@ -206,7 +205,7 @@ function prepared(model: WriterModel): { model: WriterModel; sups: Sup[]; aliase
     const structure: AbbreviationStructure | null =
       (a.abbrev && heldAsItLies(a.abbrev, first)) ??
       bound ??
-      placedAbbreviation(a, toward.length > 1 ? toward : first, NOMINAL_BOND_LENGTH);
+      (placed ? placedAbbreviation(a, toward.length > 1 ? toward : first, NOMINAL_BOND_LENGTH) : unplacedAbbreviation(a, toward.length > 1 ? toward : first));
     if (!structure || !structure.atoms.length) {
       aliases.set(a.id, a.el);
       continue;
@@ -354,7 +353,7 @@ function withLinesForCentres(model: WriterModel, sups: Sup[]): { model: WriterMo
  * element - an alias, an R, a pi system's star - is not in it.
  */
 export function writtenElements(model: WriterModel): Map<number, string> {
-  const { model: out, aliases } = prepared(model);
+  const { model: out, aliases } = prepared(model, false);
   const drawn = new Set(model.atoms.map((a) => a.id));
   return new Map(out.atoms.filter((a) => drawn.has(a.id) && !aliases.has(a.id) && ELEMENT_SYMBOLS.has(a.el)).map((a) => [a.id, a.el]));
 }
@@ -392,7 +391,7 @@ function drawnAs(a: Pick<WriterAtom, "el" | "rgroups" | "list">): string {
 /** `model` as the core counts it (`CountedDrawn`). */
 export function countedDrawn(model: WriterModel): CountedDrawn {
   // (a drawing of elements' atoms alone, as most are, as it is: nothing to write out)
-  const { model: out, sups, aliases } = model.atoms.every(writtenAsIs) ? { model, sups: [], aliases: new Map<number, string>() } : prepared(model);
+  const { model: out, sups, aliases } = model.atoms.every(writtenAsIs) ? { model, sups: [], aliases: new Map<number, string>() } : prepared(model, false);
   const drawn = new Map<number, number>();
   for (const s of sups) for (const id of s.atoms) drawn.set(id, s.atoms[0]);
   const index = new Map(out.atoms.map((a, i) => [a.id, i]));
@@ -417,11 +416,17 @@ export function countedDrawn(model: WriterModel): CountedDrawn {
       },
     ];
   });
+  // (a label's star with no bond - cod's two, typed alone - is where a metal would be bound: no atom of the molecule)
+  const inBond = new Set(bonds.flatMap((b) => [b.a, b.b]));
+  for (const id of sups.flatMap((s) => s.atoms)) {
+    const i = index.get(id)!;
+    if (out.atoms[i].el === "*" && !inBond.has(i)) stars.add(i);
+  }
   const stated = hydrogensStated(out.atoms, bonds);
   const atoms = out.atoms.map((a, i) => ({ el: a.el, x: a.x, y: a.y, ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}), ...stated(a, i) }));
   const unnamed = new Map<number, string>();
   out.atoms.forEach((a, i) => {
-    if (!stars.has(i) && !HYDROGEN_ISOTOPES.has(a.el) && (aliases.has(a.id) || a.list || !ELEMENT_SYMBOLS.has(a.el))) unnamed.set(i, drawnAs(a));
+    if (!stars.has(i) && !hydrogenIsotope.has(a.el) && (aliases.has(a.id) || a.list || !ELEMENT_SYMBOLS.has(a.el))) unnamed.set(i, drawnAs(a));
   });
   return { atoms, bonds, at: out.atoms.map((a) => drawn.get(a.id) ?? a.id), unnamed, stars };
 }
@@ -549,7 +554,7 @@ function groupsOf(model: WriterModel, sups: Sup[]): Group[] {
   for (const b of model.bonds) if (isQuadruple(b)) out.push({ type: "DAT", atoms: [b.a, b.b], field: QUADRUPLE_FIELD });
   if (model.bonds.some((b) => b.display || b.stereo === "up") || model.atoms.some((a) => a.z)) {
     const { atoms, bonds } = placed(model);
-    for (const front of frontsToWrite(atoms, bonds)) out.push({ type: "DAT", atoms: front.map((i) => atoms[i].id), field: FRONT_FIELD });
+    for (const front of frontsToWrite(atoms, bonds)) out.push({ type: "DAT", atoms: front.atoms.map((i) => atoms[i].id), field: frontField(front.way) });
   }
   return out;
 }

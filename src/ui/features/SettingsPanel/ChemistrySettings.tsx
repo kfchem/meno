@@ -11,6 +11,7 @@ import { Fragment } from "react";
 import { notedParts, shownOptions, type Option, type OptionValues } from "../../../lib/options";
 import { clearOf } from "./CalculationSettings";
 import { pageSoughtOptions, soughtChosen, soughtValues } from "./soughtSettings";
+import { MAKES_3D, setUpSaid } from "./setUpSaid";
 import OptionRows from "../../options/OptionRows";
 import Switch from "../../controls/Switch";
 
@@ -32,41 +33,6 @@ const SWITCHES: { key: "valenceWarnings"; name: string; detail: string }[] = [
 export default function ChemistrySettings() {
   const chemistry = useAppSettings((s) => s.chemistry);
   const setChemistry = useAppSettings((s) => s.setChemistry);
-  const chem = useChem();
-  const removed = useAppSettings((s) => s.plugins.removed);
-  // (the plugin that does the checks, and whether the chemist took it away)
-  const who = rolePlugin("checks");
-  const name = who?.name ?? "A plugin";
-  const takenAway = who != null && removed.includes(who.id);
-  const [atHand, setAtHand] = useState<boolean | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    void chemAtHand().then((v) => {
-      if (live) setAtHand(v);
-    });
-    return () => {
-      live = false;
-    };
-  }, [chem.state]);
-
-  const status =
-    chem.state === "ready"
-      ? `${chem.plugin} ${chem.version} is running.`
-      : chem.state === "setting-up"
-        ? `Setting up ${chem.plugin}…`
-        : chem.state === "starting"
-          ? `Starting ${chem.plugin}…`
-          : atHand
-            ? `${name} is set up, and starts when something needs it.`
-            : takenAway
-              ? `${name} was taken away. Add it again in Settings, Plugins.`
-              : atHand === false
-                ? `${name} is not set up yet. Meno sets it up - asking before it downloads - the ` +
-                  "first time something needs it: a structure in 3D, stereoisomers, or a molecule in 3D " +
-                  "drawn as a formula."
-                : "";
-
   return (
     <div className="space-y-3">
       {SWITCHES.map((s) => (
@@ -81,34 +47,56 @@ export default function ChemistrySettings() {
           <Switch on={chemistry[s.key]} label={s.name} onChange={(v) => setChemistry({ ...chemistry, [s.key]: v })} />
         </div>
       ))}
-      <div className="flex items-start gap-3 px-1 pt-1 text-xs text-gh-gray">
-        <p key={`${chem.state}-${!!error}`} className="flex-1 meno-fade-in">
-          {status}
-          {chem.state === "failed" && <span className="text-accel-accent">{chem.message}</span>}
-          {error && <span className="block text-accel-accent">{error}</span>}
-        </p>
-        {atHand === false && !takenAway && chem.state === "idle" && (
-          <button
-            onClick={() => {
-              setError(null);
-              chemWorker().catch((e: unknown) =>
-                setError(e instanceof Error ? e.message : String(e)),
-              );
-            }}
-            className="h-7 shrink-0 rounded-md border border-gh-line bg-white px-3 text-xs text-gh-black hover:bg-gh-base meno-fade-in"
-          >
-            {/* (named where it is known; else said mid-sentence, never "A plugin") */}
-            Set up {who?.name ?? "the plugin"}
-          </button>
-        )}
-      </div>
       <RoleChoices where="chemistry" />
       {/* (who makes molecules in 3D: done on a structure drawn, at once, as the rest here) */}
       <div className="mt-6">
         <RoleChoices where="molecules3d" heading="3D" />
+        <SetUp />
         <Sought3D chemistry={chemistry} setChemistry={setChemistry} />
         <Window3D chemistry={chemistry} setChemistry={setChemistry} />
       </div>
+    </div>
+  );
+}
+
+/** Whether the plugin that makes structures in 3D is here to do it, and what sets it up. */
+function SetUp() {
+  const chem = useChem();
+  const removed = useAppSettings((s) => s.plugins.removed);
+  const who = rolePlugin(MAKES_3D);
+  const takenAway = who != null && removed.includes(who.id);
+  const [atHand, setAtHand] = useState<boolean | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void chemAtHand(MAKES_3D).then((v) => {
+      if (live) setAtHand(v);
+    });
+    return () => {
+      live = false;
+    };
+  }, [chem.state]);
+  return (
+    <div className="flex items-start gap-3 mt-2 px-1 text-xs text-gh-gray">
+      <p key={`${chem.state}-${!!error}`} className="flex-1 meno-fade-in">
+        {setUpSaid(chem, { name: who?.name ?? "A plugin", atHand, takenAway })}
+        {chem.state === "failed" && <span className="text-accel-accent">{chem.message}</span>}
+        {error && <span className="block text-accel-accent">{error}</span>}
+      </p>
+      {atHand === false && !takenAway && chem.state === "idle" && (
+        <button
+          onClick={() => {
+            setError(null);
+            chemWorker(MAKES_3D).catch((e: unknown) =>
+              setError(e instanceof Error ? e.message : String(e)),
+            );
+          }}
+          className="h-7 shrink-0 rounded-md border border-gh-line bg-white px-3 text-xs text-gh-black hover:bg-gh-base meno-fade-in"
+        >
+          {/* (named where it is known; else said mid-sentence, never "A plugin") */}
+          Set up {who?.name ?? "the plugin"}
+        </button>
+      )}
     </div>
   );
 }

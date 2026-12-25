@@ -25,6 +25,7 @@ import { useAppSettings } from "../../../../../lib/settings/appSettings";
 import * as ops from "../../document";
 import type { WorkspaceDocument } from "../../document";
 import { bareAtomsOf, bareNames, blocksOf, isNotStated, notStatedIn, blockOf, CONFORMERS_MS, drawnBlocksOf, moleculeOf, searchedFor, stereoRows } from "../../chem/make3d";
+import { FaceNotMade, facesMade } from "../../chem/facesMade";
 import { stereoAsked } from "../../chem/asked3d";
 import { anyOpen, isomersToMake, openStereo, withChosen, withOwnCip } from "../../chem/openStereo";
 import { axesSent, blocksRead, leavesOpen } from "../../chem/menoIsomers";
@@ -59,14 +60,14 @@ import { stoppedAt, clock, conformersWorked, splitByFailures, doneSaid, PAIRED, 
 import { cubeGrid } from "../../../../../lib/calc/cube";
 import { resultKey, resultsOn } from "../../../../../lib/calc/results";
 import { firstFrame } from "../../utils/firstTurn";
-import { inTurns } from "../../utils/inTurns";
 import { comingIntoView } from "../../utils/appear";
 import { drawnKept, exitHeld, moleculesKept } from "../../workflow/runGave";
 import { emptyIn, energiesBy, energyLevels, fillExit, inputEntries, keepRun, keptOf, keptRun, laidOver, LAID_OVER, seenAs, viewKeptOrFirst, ranAs, ranEmpty, resultsOf, runStep as runMenoStep, showRun, whyNot, withResults, type RunResults, type RunWith, type Worked } from "../../workflow/run";
 import { compoundKeysAsked, DRAWN_AND_3D, runDuplicatesDrawnInTurns, runMenoInTurns } from "../../workflow/meno";
 import { ENUMERATE_STOPPED, enumerateStopped, runMenoDrawnOff } from "../../workflow/enumerateOff";
 import { atomMapPlan, atomMapSet, moleculeOfEntry, rebondKeysAsked, rebondKeysKnown, ASK_WORKING_AFTER_MS, SET_ASIDE, withSaid, type EntriesMapped } from "../../workflow/structureSteps";
-import { CHECKS, checkedInTurns, untoldSaid, type Checked } from "../../workflow/checkStructures";
+import { CHECKS, untoldSaid, type Checked } from "../../workflow/checkStructures";
+import { checkedOff } from "../../workflow/checkOff";
 import { mapOntoOff } from "../../chem/mapProducts";
 import { valenceFlagged } from "../../workflow/enumerateChecks";
 import { perceiveStereo } from "../../workflow/configurations";
@@ -442,9 +443,9 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
    * *Check structures*, Meno's own reading of each structure drawn
    * (workflow/checkStructures): its parts, too many bonds, its electrons -
    * each kept as drawn or set aside, saying why, never one changed. It asks
-   * no plugin. Worked out in turns that let the page go on, as Duplicates
-   * is, its card saying how many it has been through; stopped, nothing is
-   * put in.
+   * no plugin. Many are worked out off the drawing thread, a few in turns
+   * that let the page go on (workflow/checkOff), its card saying how many it
+   * has been through; stopped, nothing is put in.
    */
   async function checkDrawn(id: number, at: number): Promise<void> {
     // (working already: Run pressed again meanwhile starts nothing)
@@ -473,7 +474,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       // (a structure with a metal whose ligands are not stated is not read: set aside, and said why - lib/chem/ligandsNotStated)
       const said = await notStatedAside<Checked>(
         entries.map((e) => e.drawn),
-        async (asked) => (await inTurns((due) => checkedInTurns(asked, keep, due), how)) ?? "",
+        async (asked) => (await checkedOff(asked, keep, how, id)) ?? "",
         { aside: NOT_STATED_CHECK_WHY, kind: LIGANDS_NOT_STATED },
       );
       // (stopped between two: no answers)
@@ -1170,8 +1171,12 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
           const holds = metalHoldsOf(block.molblock);
           // (the axes the drawing states, the only ones the plugin holds - chem/menoIsomers `axesSent`)
           const axes = axesSent(which.open.read);
-          const ask = async (count: number | null, draw?: number) =>
-            (await chem.request("conformers", { ...searchedFor(block.molblock, which.isomers), ...axes, ...(count != null ? { count } : {}), ...(draw != null ? { draw } : {}), ...(holds ? { holds } : {}), options: { ...options, threads: threadsOf(useAppSettings.getState().calculations) } }, CONFORMERS_MS)).isomers[0];
+          // (of each answer, those with the metal on the face of a ring the drawing has it on - chem/facesMade)
+          const faces = facesMade(block.part);
+          const ask = async (count: number | null, draw?: number) => {
+            const [c] = (await chem.request("conformers", { ...searchedFor(block.molblock, which.isomers), ...axes, ...(count != null ? { count } : {}), ...(draw != null ? { draw } : {}), ...(holds ? { holds } : {}), options: { ...options, threads: threadsOf(useAppSettings.getState().calculations) } }, CONFORMERS_MS)).isomers;
+            return c && faces.kept(c, which.isomers[0]);
+          };
           let got = rounds ? undefined : await ask(tries);
           if (rounds) {
             const round = async (n: number, draw: number) => {
@@ -1182,13 +1187,14 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
             const { made: all, run } = await inRounds(round, { ...rounds, draws: true }, (first) => roundsJudge(first, rounds.window));
             got = { ...all, how: [...(all.how ?? []), { label: "Rounds", text: roundsSaid(run, rounds) }] };
           }
+          if (got) faces.found(got);
           // (what is said of its stereo: the half of its groups made, and what is said of the structure - chem/groupHalves)
           made = got && partsSideBySide(keptMade(withChosen(withOwnCip({ ...got, how: [...(got.how ?? []), ...stereoRows(which, 0)] }), which.open), madeChecksOf(block.molblock, holds)), partsOf(got.atoms, got.bonds, holds?.eta));
-        } catch {
+        } catch (e) {
           if (menoStops.has(id)) break;
           // (said by its place, in words: what the plugin's library says of it is none of the chemist's to read)
           failed.push(place + 1);
-          asideAs(NOT_MADE_WHY);
+          asideAs(e instanceof FaceNotMade ? `${NOT_MADE_WHY}: ${e.message}` : NOT_MADE_WHY);
           // (its worker may have gone with it - held past its time, or stopped: the next is asked of the one running now, started afresh where need be)
           chem = await pluginWorker(plugin);
           continue;

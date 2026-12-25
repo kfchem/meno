@@ -27,6 +27,7 @@ import { COORDINATION_BOND, type ParsedBond } from "../../../../lib/chem/molecul
 import { abbreviationOf } from "../../../../lib/chem/abbreviations";
 import { bondsWantedAlone } from "../../../../lib/chem/labelOnBonds";
 import { writeMolfile3d } from "../../../../lib/chem/molWriter";
+import { hydrogenIsotope } from "../../../../lib/chem/perception/elements";
 import { skeletonWhy } from "../../../../lib/chem/skeleton";
 import { isSkeleton } from "../utils/completeness";
 import { editorModelOf, processFileContent } from "../utils/io";
@@ -40,6 +41,7 @@ import { runsIn3dOf } from "../../../../lib/chem/cip/in3d";
 import { tiedAtoms } from "../../../../lib/chem/tiedAtoms";
 import { givenOf, type Given } from "./givenConfiguration";
 import { boundToMiddles, facesHeld, facesInSpace } from "./facesDrawn";
+import { FaceNotMade, facesMade } from "./facesMade";
 import type { FaceHand } from "../../../../lib/chem/perception/faceHands";
 import { arrangementsMarked } from "./arrangementsMarked";
 import { unplacedLaidOut } from "./fromSmiles";
@@ -268,12 +270,13 @@ export function drawnBlocksOf(model: Model, atoms: Iterable<number>): Block[] {
 /**
  * The parts of a structure drawn as they are counted, with nothing written: what *Check structures* reads. Each is one of `asDrawn`'s, or
  * one structure of several pieces with no bond in any (*Make one structure*: Na+ and Cl-, two waters) where a piece is one of them. A ring
- * or chain bound to a metal through all its atoms is one multi-centre bond (etaBound), as in the block.
+ * or chain bound to a metal through all its atoms is one multi-centre bond (etaBound), as in the block. A lone D or T, hydrogen by its
+ * isotope's own symbol, is a part as a lone H is.
  */
 export function partsAsked(model: Model, atoms: Iterable<number>): Model[] {
   const pieces = (part: Model) => structuresIn({ ...part, atoms: part.atoms.map(({ joined: _, ...a }) => a) }, part.atoms.map((a) => a.id));
   return structuresIn(model, atoms)
-    .filter((part) => asDrawn(part) || (part.atoms.length > 1 && !notStatedIn(part).length && pieces(part).some(asDrawn)))
+    .filter((part) => asDrawn(part) || (part.atoms.length === 1 && hydrogenIsotope.has(part.atoms[0].el)) || (part.atoms.length > 1 && !notStatedIn(part).length && pieces(part).some(asDrawn)))
     .map(etaBound);
 }
 
@@ -725,12 +728,19 @@ type AtIsomer = { place: number | null };
  * of the others. They are made without it, and that is said on them
  * (`said`); asked for `one`, the next is made. The refusal stands, in the
  * words it came in, where none is left - the one a drawing states - and for
- * a group's halves.
+ * a group's halves. So it is where none of what came back has its metal on
+ * the face of a ring it is drawn on (chem/facesMade). Of such a drawing no
+ * half is another's reflection: that has the metal on the other face.
  */
 async function madeWithoutRefused<T>(stereo: StereoAsked, block: Block, which: "one" | "all", make: (made: ToMake, at: AtIsomer) => Promise<T>): Promise<T> {
-  let all = await isomersToMake(stereo, block.molblock, block.like, which, CONFORMERS_MS);
+  const isomers = async (of: "one" | "all") => {
+    const to = await isomersToMake(stereo, block.molblock, block.like, of, CONFORMERS_MS);
+    if (!to.halves?.some((h) => h?.mirrorOf != null) || !facesMade(block.part).any) return to;
+    return { ...to, halves: to.halves.map((h) => (h?.mirrorOf != null ? { turned: h.turned, name: h.name, plain: h.plain, words: h.plain } : h)) };
+  };
+  let all = await isomers(which);
   const refused = new Set<number>();
-  let first: ChemRefusal | undefined;
+  let first: ChemRefusal | FaceNotMade | undefined;
   for (;;) {
     const left = all.isomers.flatMap((_, i) => (refused.has(i) ? [] : [i]));
     if (first && !left.length) throw first;
@@ -740,9 +750,9 @@ async function madeWithoutRefused<T>(stereo: StereoAsked, block: Block, which: "
     try {
       return await make({ ...all, isomers: places.map((i) => all.isomers[i]), said }, at);
     } catch (e) {
-      if (!(e instanceof ChemRefusal) || at.place == null || all.halves) throw e;
+      if (!(e instanceof ChemRefusal || e instanceof FaceNotMade) || at.place == null || all.halves) throw e;
       // (asked for one: the others there are, only now that the first is refused)
-      if (!first && which === "one") all = await isomersToMake(stereo, block.molblock, block.like, "all", CONFORMERS_MS);
+      if (!first && which === "one") all = await isomers("all");
       first ??= e;
       refused.add(places[at.place]);
     }
@@ -807,10 +817,19 @@ async function conformersMade(
   const axesOf = axesBeside(block.molblock, made.open.read);
   // (which of those to make each configuration asked is: none for one's mirror image, which is asked for itself where that is refused)
   const placeOf = new Map<Configuration, number>(made.isomers.map((iso, i) => [iso, i]));
+  // (of each answer, those with the metal on the face of a ring the drawing has it on - chem/facesMade)
+  const faces = facesMade(block.part);
   const once = async (molblock: string, isomers: Configuration[]) => {
     const holds = held(molblock);
     at.place = isomers.length === 1 ? (placeOf.get(isomers[0]) ?? null) : null;
-    if (!rounds) return (await chem.request("conformers", { ...searchedFor(molblock, isomers), ...axesOf(molblock), ...tries, ...(holds ? { holds } : {}), options: sent }, CONFORMERS_MS)).isomers;
+    if (!rounds) {
+      const { isomers: got } = await chem.request("conformers", { ...searchedFor(molblock, isomers), ...axesOf(molblock), ...tries, ...(holds ? { holds } : {}), options: sent }, CONFORMERS_MS);
+      if (!faces.any || got.length !== isomers.length) return got;
+      return got.map((c, i) => {
+        at.place = placeOf.get(isomers[i]) ?? null;
+        return faces.found(faces.kept(c, isomers[i]));
+      });
+    }
     // (in rounds: each alone, as many as it needs, in what is left of the time the search takes at most - its first round always)
     const out: Omit<Conformers, "chosen">[] = [];
     for (const iso of isomers) {
@@ -818,11 +837,11 @@ async function conformersMade(
       const ask = async (n: number, draw: number) => {
         const [c] = (await chem.request("conformers", { ...searchedFor(molblock, [iso]), ...axesOf(molblock), count: n, draw, ...(holds ? { holds } : {}), options: sent }, CONFORMERS_MS)).isomers;
         if (!c) throw new Error("the search gave nothing for a round");
-        return c as Conformers;
+        return faces.kept(c as Conformers, iso);
       };
       const asked = { ...rounds, draws: true, budget: SEARCH_BUDGET_MS - (Date.now() - start) };
       const { made: c, run } = await inRounds(ask, asked, (first) => roundsJudge(first, rounds.window));
-      out.push({ ...c, how: [...(c.how ?? []), { label: "Rounds", text: roundsSaid(run, { ...rounds, budget: SEARCH_BUDGET_MS }) }] });
+      out.push({ ...faces.found(c), how: [...(c.how ?? []), { label: "Rounds", text: roundsSaid(run, { ...rounds, budget: SEARCH_BUDGET_MS }) }] });
     }
     return out;
   };
@@ -997,6 +1016,8 @@ async function growthOf(
   const checks = madeChecksOf(block.molblock, holds);
   // (the axes each block asked of states, sent beside it - chem/menoIsomers `axesSent`)
   const axesOf = axesBeside(block.molblock, made.open.read);
+  // (of each round, those with the metal on the face of a ring the drawing has it on - chem/facesMade)
+  const faces = facesMade(block.part);
   // (a structure of several parts: each part searched alone - chem/partsAlone)
   const parts = partsAlone(block.part, block);
   // (each search, and its judge, which makes what the page shows of it)
@@ -1011,7 +1032,7 @@ async function growthOf(
       //  look or round - and is asked again after: the same draw, so the same set - lib/plugins/queue)
       const [c] = (await chem.request("conformers", { ...searchedFor(molblock, [iso]), ...axesOf(molblock), count: n, draw, ...(asked ? { holds: asked } : {}), options: sent }, { ms: CONFORMERS_MS, yields: draw > 0 })).isomers;
       if (!c) throw new Error("the search gave nothing for a round");
-      return c as Conformers;
+      return faces.kept(c as Conformers, iso);
     };
     let judge: GrowingJudge | null = null;
     const self: { search?: RoundsSearch } = {};
@@ -1024,7 +1045,10 @@ async function growthOf(
     self.search = search;
     const l: Live = { search, rounds: r, judge: () => judge, let: () => judge?.end(), reflect, w };
     try {
-      await search.next();
+      // (none of its first rounds with the metal on the face drawn: the next asked, until one has it or the search ends)
+      let on = await search.next();
+      while (on && !search.made!.frames.length) on = await search.next();
+      faces.found(search.made!);
     } catch (e) {
       // (its first round failed: its judge, where one was made, let go with it - here, being none of the live ones yet)
       (judge as GrowingJudge | null)?.end();
@@ -1065,8 +1089,9 @@ async function growthOf(
       return "partsAlone" in theirs ? { ...c, partsAlone: true as const } : c;
     },
   });
-  // (a first look before the first rounds, where the structure is not small and not of parts searched alone: firstLookOf)
-  const k = parts ? 0 : (look ?? firstLookOf(block.molblock, sent.threads, rounds.first));
+  // (a first look before the first rounds, where the structure is not small and not of parts searched alone: firstLookOf - nor drawn with
+  //  its metal on one face of a ring, which none of a look's few may have)
+  const k = parts || faces.any ? 0 : (look ?? firstLookOf(block.molblock, sent.threads, rounds.first));
   const as = parts ? [] : await Promise.all(made.isomers.map((iso, i) => (made.halves?.[i]?.mirrorOf != null ? ("itself" as const) : madeAs(block.part, iso))));
   const mirrorBlock = as.includes("mirror") ? chemMolblock(etaBound(mirroredPart(block.part))) : "";
   // (a stereoisomer's search, its first round run - laid over its look, where it has one; a half that is another's reflection, that one's)

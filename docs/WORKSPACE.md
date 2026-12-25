@@ -3478,6 +3478,17 @@ that draws a molecule in 3D as a formula). Pure logic in
     edge: docs/LAYOUT-2D.md, section 7, *Which face the metal is on*; said
     where the drawing has none); a metal's charge (below); a charge
     or multiplicity it was calculated with that the formula does not have.
+  - **Which face of a ring in 3D.** A structure drawn with its metal on one
+    of a ring's two unlike faces is made in 3D with it there. The toolkit
+    that makes conformers has no word for it and gives both, so each that
+    comes back is read (`chem/facesMade`), round by round, before any is
+    counted, ranked or shown. One with the other face at each such ring is
+    the mirror image, and is reflected, where nothing else in the structure
+    has a hand; where a centre or an axis has one, it is a diastereomer, and
+    set aside. *How it was made* says how many came as drawn, reflected and
+    set aside (*Ring face*). None with the face drawn: no 3D structure is
+    made, and it says so. So on the page, in a conversation and in a
+    workflow's step. A ring drawn flat asks for neither face, and keeps both.
   - **A metal's charge** is not given by a file of coordinates (one metal,
     in a calculation's output, is given what is left of the charge it was
     run at). It is said not to be there where the metal has no bond, or

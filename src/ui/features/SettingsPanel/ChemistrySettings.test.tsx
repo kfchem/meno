@@ -2,15 +2,18 @@ import { describe, expect, it } from "vitest";
 import { renderToString } from "react-dom/server";
 import { notedParts, shownOptions } from "../../../lib/options";
 import { MOST_CONFORMERS, pageWithinGuide, RING_CONFORMERS, soughtOptions, WITHIN_GUIDE } from "../../../lib/chem/conformersSought";
-import { WITHIN_3D, type ChemistrySettings } from "../../../lib/settings/appSettings";
+import { WITHIN_3D, type ChemistrySettings as Settings } from "../../../lib/settings/appSettings";
 import type { ReactElement } from "react";
 import { clearOf } from "./CalculationSettings";
 import { pageSoughtOptions, soughtChosen, soughtValues } from "./soughtSettings";
+import ChemistrySettings from "./ChemistrySettings";
+import { MAKES_3D, setUpSaid } from "./setUpSaid";
+import { ROLES } from "../../../lib/plugins/roles";
 
 // Settings, Chemistry, 3D: how many conformers the page's 3D structure tries - as many as the molecule needs asked in
 // rounds, where its search takes draws (lib/chem/conformersSought, chem/conformerRounds).
 
-const plain: ChemistrySettings = { valenceWarnings: true };
+const plain: Settings = { valenceWarnings: true };
 
 describe("conformers sought on the page, in Settings", () => {
   it("shows the page's window for new conformers as Meno's, 5 kcal/mol until the chemist gives one, saying so - a step's still asks for its own", () => {
@@ -62,5 +65,27 @@ describe("conformers sought on the page, in Settings", () => {
     clear.props.onClick();
     expect(kept).toBe("cleared");
     expect(clearOf(within, { within: Number.NaN }, () => {})).toBeNull();
+  });
+});
+
+describe("Settings, Chemistry: who does what", () => {
+  it("lists the roles plugins fill for a drawing and for molecules in 3D, and nothing Meno does itself", () => {
+    const html = renderToString(<ChemistrySettings />);
+    const at = (where: string) => Object.values(ROLES).flatMap((r) => (r.where === where ? [r.name] : []));
+    expect(at("chemistry")).toEqual(["Structures from SMILES Meno cannot lay out", "Structures read from pictures", "A structure found by its name, in a database outside Meno", "A structure found by its name, in a dictionary on this computer"]);
+    for (const name of [...at("chemistry"), ...at("molecules3d")]) expect(html).toContain(`>${name}<`);
+    expect(html).not.toMatch(/Hydrogens, valence|aromatic rings/);
+  });
+
+  it("says of the plugin that makes structures in 3D what it is doing, else whether it is here to do it", () => {
+    expect(ROLES[MAKES_3D].where).toBe("molecules3d");
+    const at = (atHand: boolean | null, takenAway = false) => ({ name: "Sketchkit", atHand, takenAway });
+    expect(setUpSaid({ state: "ready", plugin: "Sketchkit", version: "2.1" }, at(true))).toBe("Sketchkit 2.1 is running.");
+    expect(setUpSaid({ state: "setting-up", plugin: "Sketchkit", id: "sketchkit" }, at(false))).toBe("Setting up Sketchkit…");
+    expect(setUpSaid({ state: "starting", plugin: "Sketchkit" }, at(true))).toBe("Starting Sketchkit…");
+    expect(setUpSaid({ state: "idle" }, at(true))).toBe("Sketchkit is set up, and starts when something needs it.");
+    expect(setUpSaid({ state: "idle" }, at(false, true))).toBe("Sketchkit was taken away. Add it again in Settings, Plugins, to make structures in 3D.");
+    expect(setUpSaid({ state: "idle" }, at(false))).toBe("Sketchkit is not set up yet. Meno sets it up - asking before it downloads - the first time something needs it: a structure in 3D, stereoisomers, or a molecule in 3D drawn as a formula.");
+    expect(setUpSaid({ state: "idle" }, at(null))).toBe("");
   });
 });

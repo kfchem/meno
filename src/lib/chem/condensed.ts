@@ -90,8 +90,10 @@ function moleculeOf(parts: Part[]): (GroupStructure & { name: string }) | null {
   const [hub, ...rest] =
     centres.length === 1 ? [centres[0], ...others] : isH(others[0]) && !isMetal(others[1]) ? [others[1], others[0]] : others;
   const at = add(hub);
+  // (a hub that is a hydrogen itself, HD's D, carries none: the H beside it is an atom)
+  const carries = atoms[at].el !== "H";
   for (const p of rest) {
-    if (isH(p) && !isMetal(hub) && !(isH(hub) && rest.length === 1)) {
+    if (isH(p) && !isMetal(hub) && carries) {
       // its hydrogens: the hub's own
       if (hub.kind === "element") atoms[at].hs = (atoms[at].hs ?? 0) + 1;
       else on(at, -1);

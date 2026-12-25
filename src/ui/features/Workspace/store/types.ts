@@ -5,6 +5,7 @@ import type { SelectionHeld } from "./oneSelection";
 import type { Asked, Picked } from "../conversation/ask";
 import type { Asker } from "../workflow/configurations";
 import type { ConversationPatch } from "../conversation/ops";
+import type { Numbered } from "../utils/compoundNumbers";
 import type { CompoundRow } from "../utils/compoundSet";
 import type { Talking } from "./slices/conversationsSlice";
 import type { Failure, FailureKind } from "../workflow/failures";
@@ -1577,6 +1578,8 @@ export type EditorState = {
   askExport: (ask: EditorState["exportAsk"]) => void;
   /** The structures of these atoms said to have been checked against the figure they were read from, or not: one step to undo. */
   setFigureChecked: (atoms: readonly number[], checked: boolean) => void;
+  /** The labels among these atoms that an earlier Meno's file left in doubt (utils/labelMarks) said to have been checked: one step to undo. */
+  setLabelsChecked: (atoms: readonly number[]) => void;
   /** Words being carried out of a PDF, as Meno's own, peeling off it. */
   pdfWords: WordsFlight | null;
   setPdfWords: (words: WordsFlight | null) => void;
@@ -2318,12 +2321,12 @@ export type EditorState = {
   /** The words `id` made free of the structure they belong to: free words, where they are - one step. */
   freeCaption: (id: number) => void;
   /**
-   * The compounds of the scheme of the arrows `arrows` numbered in reading
-   * order from `from` - 1, 2, 3 from 1 (unset), 5, 6, 7 from 5 - each number
+   * The compounds of a scheme, by its arrows' ids, or those on a catalytic
+   * cycle, by its id, numbered in reading order from `from` - 1, 2, 3 from 1 (unset), 5, 6, 7 from 5 - each number
    * words under its structure belonging to it (utils/compoundNumbers) - one
    * step; nothing where there is none.
    */
-  numberCompounds: (arrows: readonly number[], from?: number) => void;
+  numberCompounds: (of: Numbered, from?: number) => void;
   /** All the letters of the words `ids` in a colour, or (null) in none of their own - a gesture's changes one step. */
   colourWords: (ids: number[], color: string | null, gesture?: string) => void;
   /** All the letters of the words `ids` set bold, in italics, raised or lowered - or, every one of them so already, not. */
@@ -3046,8 +3049,8 @@ export type EditorState = {
   setArrowForm: (ids: readonly number[], patch: ArrowFormPatch, gesture?: string) => void;
   /** An arrow given its reaction's atom map, or its map taken away (null), what it shows on the drawing with it - one step (chem/atomMap). */
   setAtomMap: (arrowId: number, map: ArrowAtomMap | null) => void;
-  /** Maps between structures on the page added (chem/structureMaps), what they show put on the drawing and its molecules in 3D: one undo step. */
-  addStructureMaps: (maps: readonly ArrowAtomMap[], replacing?: readonly number[]) => void;
+  /** Maps between structures on the page added (chem/structureMaps), what they show put on the drawing and its molecules in 3D: one undo step. `cycles`: by their place, the catalytic cycle each is made on, where it is. */
+  addStructureMaps: (maps: readonly ArrowAtomMap[], replacing?: readonly number[], cycles?: readonly (number | undefined)[]) => void;
   /** The structures holding these atoms made one structure of several parts (utils/joinedParts): one undo step, nothing moved. */
   joinStructures: (ids: Iterable<number>) => void;
   /** The structures of several parts holding these atoms taken apart: one undo step. */

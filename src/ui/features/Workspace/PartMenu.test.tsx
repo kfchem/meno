@@ -1173,6 +1173,23 @@ describe("a thing's menu holds only its own rows (docs/EDITOR-2D.md, *What a rig
     expect(m.chosen).toEqual({ Arrows: "Apart" });
   });
 
+  it("a catalytic cycle's arrow: *Atom map* where it has none, and a reaction arrow's rows where it has one", () => {
+    const base = { onIn: none, onOut: none, onRemoveArrow: none, ccw: false, onTurn: none, gap: 0.75, setGap: none };
+    const made = { shown: true, maps: 2, chosen: 0, complete: true, onMake: none, onShow: none, onOther: none, onExport: none };
+    const rows = (atomMap: Partial<typeof made> & { standing: "none" | "changed" | "incomplete" | "ready" }) => menu(target({ kind: "cycle", id: 1 }), { ...selection, onColour: none, cycle: { ...base, atomMap: { ...made, ...atomMap } } }).listed;
+    const [before, after] = [["Arrow coming in", "Arrow going out", "Remove this arrow"], ["Turn anticlockwise", "Arrows"]];
+    expect(rows({ standing: "none", shown: false })).toEqual([...before, "Atom map", ...after]);
+    expect(rows({ standing: "changed" })).toEqual([...before, "Atom map", "Hide atom map", ...after]);
+    const ready = rows({ standing: "ready" });
+    expect(ready.slice(0, 3)).toEqual(before);
+    expect(ready.slice(-2)).toEqual(after);
+    expect(ready.slice(3, -2)).toEqual(["Hide atom map", "Other map", "Export reaction in 3D…"]);
+    expect(rows({ standing: "incomplete" })).not.toContain("Atom map");
+    // (the structures on it numbered: after its map's rows, where there are any to number)
+    const numbered = menu(target({ kind: "cycle", id: 1 }), { ...selection, onColour: none, cycle: { ...base, atomMap: { ...made, standing: "none" as const, shown: false }, numberCompounds: { from: 1, run: none } } }).listed;
+    expect(numbered).toEqual([...before, "Atom map", "Number compounds", ...after]);
+  });
+
   it("several bonds selected, and nothing else: the bond's menu, for them all - no keys beside the kinds", () => {
     const bondKind = { current: "single" as const, choose: none, one: false };
     const scope = { menu: "kind" as const, thing: "This bond", count: "2 bonds", more: true, ofKind: "2 bonds", whole: false };
@@ -1283,6 +1300,15 @@ describe("frames and molecules taken as conformers, on the menu", () => {
     read.answers.length = 0;
     menu(onMolecule, { molecule3d: base as never });
     expect(read.answers.every((pick) => pick({ answered: 3 }) === pick({ answered: 4 }))).toBe(true);
+  });
+
+  it("lists Label checked on a label marked as one to check, and on its structure, all of them at once", () => {
+    const labels = { n: 2, run: none };
+    expect(menu(target({ kind: "atom", id: 1 }), { labels: { ...labels, here: none } }).listed).toEqual(["Unpaired electron", "Label checked"]);
+    expect(menu(target({ kind: "atom", id: 1 }), { labels }).listed).toEqual(["Unpaired electron"]);
+    expect(onStructure({ labels }).listed).toEqual(["Labels checked", ...SELECTION_ROWS]);
+    expect(onStructure({ labels: { ...labels, n: 1 } }).listed).toEqual(["Label checked", ...SELECTION_ROWS]);
+    expect(onStructure({ labels }, "2 structures").listed).toEqual(SELECTION_ROWS);
   });
 
   it("on a cycle, dims the row adding an arrow of a way one near there already goes, and keeps the other way's", () => {

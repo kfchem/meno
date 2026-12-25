@@ -196,6 +196,8 @@ export class RoundsSearch {
       if (!this.o.draws) return this.end("one");
       const energies = roundEnergies(got);
       if (!energies) return this.end("unjudged");
+      // (a round none of whose conformers stood, and none before it: nothing to judge by yet, the next asked)
+      if (!this.made.frames.length) return this.rounds < this.sizes.length || this.end("most");
       this.judging ??= this.judge(got);
       if (!(await this.judging.add(got.frames, energies, got)) && this.made.frames.length) return this.end("settled");
       return this.rounds < this.sizes.length || this.end("most");

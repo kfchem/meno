@@ -317,6 +317,22 @@ function adductPieces(label: string): string[] {
   return joins ? parts : [label];
 }
 
+/** The parts of `adductPieces` as molecules, each its label and how many: CeCl3·7H2O's CeCl3 and seven H2O. Null where one is nothing but a count. */
+function countedPieces(pieces: readonly string[]): { label: string; count: number }[] | null {
+  const read = pieces.flatMap((piece) => {
+    const m = /^(\d*)(.+)$/.exec(piece.trim());
+    return m ? [{ label: m[2], count: m[1] ? Number(m[1]) : 1 }] : [];
+  });
+  return read.length === pieces.length ? read : null;
+}
+
+/** The molecules a label writes with a dot between them, each with how many, as `byRule` reads them (CuCl·ZnCl2, CeCl3·7H2O). Null for any other label, and for a reagent listed whole (NaBO3·4H2O), which is the structure listed. */
+export function adductOf(label: string): { label: string; count: number }[] | null {
+  const l = label.trim();
+  const pieces = adductPieces(l);
+  return pieces.length > 1 && abbreviationOf(l)?.kind === "reagent" && !reagentOf(l) ? countedPieces(pieces) : null;
+}
+
 /**
  * A whole molecule a label stands for by rule alone - what the reagent
  * dictionary need not hold: a Buchwald precatalyst (XPhos Pd G3,
@@ -333,11 +349,12 @@ export function byRule(label: string): (GroupStructure & { name: string }) | nul
     const bonds: GroupStructure["bonds"] = [];
     const names: string[] = [];
     const axes: NonNullable<GroupStructure["axes"]> = [];
-    for (const piece of pieces) {
-      const m = /^(\d*)(.+)$/.exec(piece.trim());
-      const s = m && moleculeOf(m[2]);
-      if (!m || !s) return null;
-      for (let k = 0; k < (m[1] ? Number(m[1]) : 1); k++) {
+    const counted = countedPieces(pieces);
+    if (!counted) return null;
+    for (const { label: one, count } of counted) {
+      const s = moleculeOf(one);
+      if (!s) return null;
+      for (let k = 0; k < count; k++) {
         const at = atoms.length;
         atoms.push(...s.atoms.map((a) => movedAtom(a, (i) => i + at)));
         bonds.push(...s.bonds.map((b) => movedBond(b, (i) => i + at)));
@@ -345,7 +362,7 @@ export function byRule(label: string): (GroupStructure & { name: string }) | nul
           axes.push({ atoms: [ax.atoms[0] + at, ax.atoms[1] + at], refs: [ax.refs[0] + at, ax.refs[1] + at], sense: ax.sense });
         }
       }
-      names.push(`${m[1] ? `${m[1]} ` : ""}${abbreviationOf(m[2])?.name ?? m[2]}`);
+      names.push(`${count === 1 ? "" : `${count} `}${abbreviationOf(one)?.name ?? one}`);
     }
     return { atoms, bonds, attach: [], ...(axes.length ? { axes } : {}), name: names.join(" · ") };
   }

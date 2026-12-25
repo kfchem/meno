@@ -309,6 +309,7 @@ import { Remake3D } from "./components/remake3d";
 import { closingSaid, mapAtoms, mapOffered, mapShows, mapStanding, notNumberedSaid, numberingWords, reactionOf, reactionSelected, unpairedSaid } from "./chem/atomMap";
 import { structuresOf } from "./workflow/entries";
 import { conformerPairs, conformersSaid, pageSchemes, schemeOfMap } from "./chem/structureMaps";
+import { stepMapAt, stepOfMap } from "./chem/cycleMaps";
 import { partsOffered } from "./utils/joinedParts";
 import { useAtomMaps } from "./chem/useAtomMaps";
 import { turnOnto } from "./utils/align3d";
@@ -328,6 +329,7 @@ import MagnifiedMarks2D from "./components/MagnifiedMarks2D";
 import FigureNotes2D from "./components/FigureNotes2D";
 import { watchConfiguration } from "./configuration/watch";
 import { figureNoteSource, figureNotesOf } from "./utils/figureNotes";
+import { layoutNotesOf } from "./utils/layoutNotes";
 import StackChips2D from "./components/StackChips2D";
 import StackSwap2D from "./components/StackSwap2D";
 import Shapes2D from "./components/Shapes2D";
@@ -363,7 +365,7 @@ import { roomSelected } from "./utils/roomSelected";
 import { LINED_UP_BY, lineUpOf, type LineUpWay } from "./utils/lineUp";
 import { lineUp, liningUp } from "./utils/lineUpMove";
 import { drawnStructureBox, framesChipRoom, tiedCaptionOf } from "./utils/tiedCaptions";
-import { numberedFrom, schemeArrows } from "./utils/compoundNumbers";
+import { cycleCompounds, numberedFrom, schemeArrows } from "./utils/compoundNumbers";
 import type { CaptionOf } from "./store/types";
 import { shownWith } from "./utils/viewShow";
 import { cleanedInView } from "./components/cleanedInView";
@@ -926,6 +928,8 @@ function WorkspaceContent({
     },
     [store, viewBox, camRef],
   );
+  // (a structure given its molecule in 3D beside it, one conformer: before a map between structures is made of it, chem/useAtomMaps)
+  const place3d = useCallback((atoms: number[], signal: AbortSignal) => build3d(blocksOf(store.getState().model, atoms), "one", undefined, undefined, signal), [build3d, store]);
   const make3d = useCallback(
     async (around: Iterable<number>, replacing?: Molecule3D) => {
       // (said from the press, before any of the work for it: what the plugin is asked about the structure's stereo can take long, and
@@ -3182,6 +3186,41 @@ function WorkspaceContent({
               onTurn: () => turnCycle(store, cy.id),
               gap: cy.gap ?? CYCLE_MARGIN,
               setGap: (gap: number) => st.updateCycles(ofKind(menu, st.selCycles, cy.id), { gap }),
+              // (the arrow right-clicked, between two structures on the circle: its atom map, as a reaction arrow's - chem/cycleMaps)
+              ...(() => {
+                const of = cyclePointed.id === cy.id ? stepMapAt(st, cy.id, at) : null;
+                if (!of) return {};
+                const { map, standing, replacing } = of;
+                const scheme = map ? schemeOfMap(pageSchemes(st), { structureMap: map.id }) : null;
+                const numbering = scheme ? numberingWords(scheme.own) : null;
+                const sideWords = ["the reactants", "the products"] as const;
+                const closing = scheme ? closingSaid(scheme.closing, scheme.ring) : null;
+                const notNumbered = scheme ? notNumberedSaid(scheme.notNumbered, sideWords) : null;
+                const ids = map ? [map.id] : replacing;
+                return {
+                  atomMap: {
+                    standing,
+                    shown: scheme ? scheme.shown : map ? map.map.shown : standing === "changed",
+                    maps: map?.map.maps.length ?? 0,
+                    chosen: map?.map.chosen ?? 0,
+                    onMake: () => void atomMaps.makeStructureMaps([{ ...of.step, cycle: cy.id }], place3d, replacing),
+                    onShow: (shown: boolean) => store.getState().showStructureMaps(ids, shown),
+                    onOther: () => store.getState().otherStructureMaps(ids),
+                    onRenumber: () => store.getState().renumberStructureMaps(ids),
+                    ...(numbering ? { numbering } : {}),
+                    onExport: () => map && void files.exportReaction3d({ structureMap: map.id }),
+                    ...(map ? { unpaired: unpairedSaid(map.map, sideWords) ?? undefined } : {}),
+                    ...(closing ? { closing } : {}),
+                    ...(notNumbered ? { notNumbered } : {}),
+                  },
+                };
+              })(),
+              // (the structures on it numbered, from the top round - utils/compoundNumbers)
+              ...(() => {
+                const page = { ...st, style: st.docStyle };
+                if (!cycleCompounds(page, cy.id).length) return {};
+                return { numberCompounds: { from: numberedFrom(page, { cycle: cy.id }), run: (from: number) => store.getState().numberCompounds({ cycle: cy.id }, from) } };
+              })(),
               // (ends set by hand: those of the arrow right-clicked, and all)
               ...(() => {
                 const set = Object.keys(cy.ends ?? {});
@@ -3474,6 +3513,16 @@ function WorkspaceContent({
             const from = st.pdfs.find((p) => p.sha256 === note.sha256)?.name ?? st.pictures.find((p) => p.sha256 === note.sha256)?.name ?? "the figure";
             return { from: figureNoteSource(from, note.page), ...(note.checked ? {} : { run: () => st.setFigureChecked([...atoms], true) }) };
           })()}
+          labels={(() => {
+            // (its structure's labels an earlier Meno's file left in doubt: said to have been checked, one step)
+            const at = structureOfMenu(menu);
+            if (at == null) return undefined;
+            const st = store.getState();
+            const note = layoutNotesOf(st.model).find((n) => n.atoms.has(at));
+            if (!note?.labels.size) return undefined;
+            const here = menu.kind === "atom" && note.labels.has(at) ? () => st.setLabelsChecked([at]) : undefined;
+            return { n: note.labels.size, run: () => st.setLabelsChecked([...note.labels.keys()]), here };
+          })()}
           stereo={stereoAtMenu ? { name: stereoAtMenu.name, run: () => showStereo(stereoAtMenu) } : undefined}
           fischer={(() => {
             // (the structure right-clicked drawn as a Fischer projection: read so, on the chemist's word - one step)
@@ -3722,9 +3771,7 @@ function WorkspaceContent({
                       reaction != null
                         ? () => void atomMaps.makeAtomMap(reaction)
                         : () =>
-                            void atomMaps.makeStructureMaps([...before], afters, (atoms, signal) =>
-                              build3d(blocksOf(store.getState().model, atoms), "one", undefined, undefined, signal),
-                            ),
+                            void atomMaps.makeStructureMaps(afters.map((after) => ({ before: [[...before]], after: [after] })), place3d),
                   }
                 : {}),
               ...(!first && scheme
@@ -3776,8 +3823,18 @@ function WorkspaceContent({
                           const id = (inBefore ? m.map.product : m.map.reactant).drawnFrom.find((x) => x != null && present.has(x));
                           return id == null ? null : [...fragmentOf(now, id)];
                         };
-                        const afters = maps.map(otherSide).filter((s): s is number[] => !!s && !s.some((id) => before.has(id)));
-                        void atomMaps.makeStructureMaps([...fragmentOf(now, at)], afters, (atoms, signal) => build3d(blocksOf(store.getState().model, atoms), "one", undefined, undefined, signal), ids);
+                        const here = [...fragmentOf(now, at)];
+                        void atomMaps.makeStructureMaps(
+                          maps.flatMap((m) => {
+                            // (one made on a cycle's arrow: its step again, the way the cycle goes)
+                            const step = stepOfMap(store.getState(), m);
+                            if (step) return [{ ...step, cycle: m.cycle }];
+                            const other = otherSide(m);
+                            return other && !other.some((id) => before.has(id)) ? [{ before: [here], after: [other] }] : [];
+                          }),
+                          place3d,
+                          ids,
+                        );
                       },
                     },
                   }

@@ -49,6 +49,20 @@ export function placedAbbreviation(
 }
 
 /**
+ * The atoms and bonds an abbreviation stands for as `placedAbbreviation` gives them, but not laid out - every atom at the label's own -
+ * for what counts a drawing and draws nothing: a large complex's formula (Pd(PPh3)4) takes the engine long, its atoms no time. The H the
+ * engine would draw to carry a wedge is one of its atom's own here.
+ */
+export function unplacedAbbreviation(label: Labelled, neighbour: WayOut | readonly WayOut[] | null): AbbreviationStructure | null {
+  const ways = waysOf(neighbour);
+  const s = labelRead(label, ways);
+  if (!s) return null;
+  const said = drawnAsSaid(s, ways);
+  const nowhere = said.atoms.map(() => 0);
+  return placedFrom(s, said, { x: nowhere, y: [...nowhere], depth: [], solid: [], bold: [], hydrogens: [], wedges: [], dashed: [], toward: [] }, neighbour, 1);
+}
+
+/**
  * The group a label drawn on these bonds stands for (./labelOnBonds): as it
  * is written, or, read outward from a bond on its right - PhHC, BocN,
  * MeO2C - the group written the other way round. Only there: its bonded atom

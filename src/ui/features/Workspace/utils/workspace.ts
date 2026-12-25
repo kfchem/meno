@@ -59,6 +59,8 @@ export const WORKSPACE_VERSION = currentForm(WORKSPACE);
 
 /** What a workspace file holds, read. */
 export type Workspace = {
+  /** It was saved in an earlier form (lib/fileForms): what its steps ran on is told anew as it opens (workflow/flow `keysOfEarlierForm`). */
+  ofEarlierForm?: true;
   drawn: Drawn;
   /** The workspace's drawing style; a file saved without one (a procedure's) opens in Settings'. */
   style?: StyleChoice;
@@ -263,7 +265,7 @@ export function workspaceText(given: Saved, kept: ReadonlySet<string> = new Set(
       // (catalytic cycles: lib/chem/cycle)
       ...(state.cycles?.length ? { cycles: state.cycles } : {}),
       // (atom maps between structures, each as it was made: chem/structureMaps)
-      ...(state.structureMaps?.length ? { structureMaps: state.structureMaps.map(({ map }) => ({ map })) } : {}),
+      ...(state.structureMaps?.length ? { structureMaps: state.structureMaps.map(({ map, cycle }) => ({ map, ...(cycle != null ? { cycle } : {}) })) } : {}),
       // (conversations, what was said and sent with them: saved by default - conversation/saved)
       // (what a model's plugin keeps of a reply, not: it is its own, for while the conversation is open; nor a picture a look made -
       //  it is made again by looking again)
@@ -564,6 +566,7 @@ function readWorkspaceNoting(text: string): Workspace | null {
   // (one saved in an earlier form brought to the form this Meno writes, before anything of it is read: lib/fileForms)
   const current = inCurrentForm(parsed, WORKSPACE);
   if ("problem" in current) return null;
+  leftOut("earlier", current.unread ?? 0);
   // (and what an earlier form left unsaid of its centres' arrangements settled, by the chemistry it was drawn with: utils/arrangementsSettled)
   const data = arrangementsSettled(current.data, readDrawn);
   const r = data as {
@@ -634,6 +637,7 @@ function readWorkspaceNoting(text: string): Workspace | null {
   const slides = drawn.slides?.map((s) => slideReplaced(s, placedAgain({ pdf: pdfsAt.map((p) => p.at), text: [...textAt.keys()] })));
   const nextId = Number.isSafeInteger(r.nextId) && (r.nextId as number) >= 1 ? (r.nextId as number) : undefined;
   return {
+    ...(current.data === parsed ? {} : { ofEarlierForm: true as const }),
     drawn: slides ? { ...drawn, slides } : drawn,
     ...(nextId ? { nextId } : {}),
     ...(workflow ? { workflow } : {}),

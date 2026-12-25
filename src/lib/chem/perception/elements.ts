@@ -149,3 +149,6 @@ export const alwaysIonic: ReadonlySet<string> = new Set([...ionic].filter(([el, 
  * left Sb out).
  */
 export const inValenceSums: ReadonlySet<string> = new Set("H B C N O F Si P S Cl Ge As Se Br Sb Te I".split(" "));
+
+/** Hydrogen's isotopes by the symbols they alone have: D and T, each a hydrogen where a drawing is counted. */
+export const hydrogenIsotope: ReadonlySet<string> = new Set(["D", "T"]);

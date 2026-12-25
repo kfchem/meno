@@ -697,7 +697,7 @@ which looks like no other part of Meno and was not shown in every view).
 | Conversations selected by their cards, with the rest - "1 conversation" in the selection's count | Delete selection takes them with the rest, but not one whose turn is running, which stays selected; cut, copy, copy-drag and paste never carry a conversation | |
 | A step | run and run from here (or stop, while it runs), options; Delete | show log, show files, save as procedure |
 | An arrow | colour, cut, copy; Delete | remove this head (one with several, pointed at on the line to one of them); add a head (a reaction arrow with its head at the end); kind - reaction arrow, equilibrium, retrosynthetic, no reaction or dipole; heads - at the end or at both ends (an equilibrium: half or full; a retrosynthetic or a dipole: none, and no row; an arrow with several heads: neither row); lengths, an equilibrium's alone - even, forward longer or backward longer; line - thin, regular or thick (each one row); dashed line; straighten (where it turns); atom map (a reaction drawn on either side of it: made; then show or hide it, other map, export reaction in 3D - or said incomplete); number compounds (a scheme's compounds by it, from the number typed in the field it opens); line up (several; one row); arrow style, add a step (one row; on a slide) |
-| A catalytic cycle | colour, cut, copy; Delete | an arrow coming in or going out where it was right-clicked, remove the arrow there (on one), line up (several; one row), turn clockwise or anticlockwise, arrows - how far they stop short of what is on it: close, a little apart, apart or well apart (one row), reset this arrow's gap (on one set by hand), reset all arrow gaps (where any is), add a step (one row; on a slide) |
+| A catalytic cycle | colour, cut, copy; Delete | an arrow coming in or going out where it was right-clicked, remove the arrow there (on one), the atom map of the arrow between two structures on it (docs/ATOM-MAPPING.md, *On a catalytic cycle*), number compounds (the structures on it, from the number typed in the field it opens), line up (several; one row), turn clockwise or anticlockwise, arrows - how far they stop short of what is on it: close, a little apart, apart or well apart (one row), reset this arrow's gap (on one set by hand), reset all arrow gaps (where any is), add a step (one row; on a slide) |
 | A measurement | Delete | set its distance, angle or torsion angle |
 | A "+" | cut, copy; Delete | line up (several; one row), add a step (one row; on a slide) |
 | A set, a wire | Delete | of a set: clean up its structures, open as a table (each where it holds any), save as procedure |
@@ -3422,7 +3422,9 @@ All hover-based, as above.
   written, unless every label is asked drawn out: its Na+ would stand
   apart, and 3D made of the structure would be without it. A page an
   earlier version saved opens as it was drawn, and its labels are read by
-  these rules.
+  these rules; one that version read as something else - PPh3 on a carbon,
+  CHOH alone, NiPr, NH3 on a metal - is ringed, once, as the page opens
+  (*A group held under its label*, `chem/labelsSince`).
 - **A label is drawn in the units it is read in.** A label Meno reads as
   an atom with its H and the groups on it is turned round at a left end
   unit by unit as it is read, each group spelled as typed: PtBu3 (read as
@@ -4987,6 +4989,16 @@ All hover-based, as above.
     It is selected with all, copied or cut alone or with the rest, and
     carried round or turned over with what is selected: turned over, it
     goes the other way and its arrows in and out join it mirrored.
+  - **Atom map**, right-clicked on an arrow between two structures on the
+    circle, maps the one before it onto the one after it, as on a reaction
+    arrow (docs/ATOM-MAPPING.md, *On a catalytic cycle*).
+  - **Number compounds**, where a structure is on it, numbers the
+    structures on it as a scheme's are numbered (*Numbering a scheme's
+    compounds*, below), from the top one on round the way the cycle goes,
+    so that each arrow leads from a number to the next: of two as high at
+    the top, to half a bond, the left one is first. A structure beside the
+    circle, at an arrow coming in or going out, is not numbered with it,
+    nor is a scheme that leads to the cycle or from it.
   - **Saved** in the .meno and in Meno's own copies, pasted and restyled
     as the rest of the drawing; in pictures - SVG, EMF, those copied - its
     arrows are reaction arrows, the curves as corners close along them.
@@ -6455,6 +6467,58 @@ lipids each have their own way of being drawn, which it should know.
        bond, and takes a place only where the group still says what it
        said. The groups of the labels beside it stay as they lie
        (`heldBesideKept`).
+     - A label with no group under it that version 0.1.37 or an earlier one
+       read as something else than Meno does now (`chem/labelsSince`: by its
+       name alone, not on its bonds) is ringed as its page, or a copy of
+       it, opens: "Check what this label stands for: an earlier version read
+       it as something else." The mark is kept, goes and is put away as the
+       marks below are.
+     - A file saved before all this - by version 0.1.37 or an earlier
+       one - holds its groups as they lay when they were put under their
+       labels, whatever was done to the page since, and the atoms they
+       are bonded at in an order of the group's own. Both are found from
+       the lengths of the bonds out as the file is opened
+       (`lib/fileForms/groupsBoundAsDrawn`): drawn right, each is as long
+       as the group's own bonds. A group whose bonds out tell it was
+       turned over with the page is turned over
+       (`chem/groupsSince.ts`), and one bonded to another label lies as
+       that one does. A label with one bond out tells nothing: turned
+       over or not, that bond is as long. It is left as the file has it.
+       A group all of whose bonds out leave by one atom tells nothing by
+       their lengths either. No group is read with a bond of its own
+       lying on a bond out, where it may lie another way; and one that may
+       lie several ways lies as those of its structure whose bonds tell it.
+       The file says which way one bond went, most often the label's first.
+       A bond as long as that one is taken for it before any other, and one
+       that goes exactly so first of all: that one never turned, though the
+       label's first was drawn again since, and the group lies as it was
+       put.
+     - A label with two or more bonds out, every one as long from the
+       label itself, was laid out anew as one atom, by Clean-up with
+       labels kept: its lengths tell nothing, even where some reading fits
+       them. Which atom each bond is at is asked, and so is an E or Z or an
+       R or S its group states at an atom a bond leaves by.
+     - Where what the file does not tell is an E or Z, an R or S, or
+       which atom each bond is at, the label is ringed as the file is
+       opened, and the structure's small mark says so: "Check E or Z
+       here: an earlier version may have lost it when this label was
+       turned over." (`utils/labelMarks.ts`). Copy, 3D and files give the
+       group as the page has it until then. A label is ringed only where
+       the two readings are two compounds, by the structure drawn out
+       whole; one whose bond is neither level nor upright and lies as it
+       did when the label was made was not turned over, and is not
+       ringed. One made with its bond level or upright cannot be told
+       from one turned over, and is. A group that says no way out - a
+       whole reagent under its label, a bond drawn to it since - is left
+       as it was and ringed, for which atom that bond is at, and so is a
+       label whose first bond goes to it. The ring is saved with the drawing
+       and stays through a turn, a turn over, a move and Clean-up, which
+       may put what is across its double bond on either side; what
+       Clean-up says of the label itself is said beside. It goes as the
+       label is drawn out, its bonds are changed, or what is across its
+       double bond is put on the other side; and by *Label checked*, on
+       the label's right-click menu, or *Labels checked* on the
+       structure's, one step to undo.
 
 **Laid out while you draw.** Most structures are laid out in far under a
 second. A chain of ninety residues takes half a minute or more, one of a

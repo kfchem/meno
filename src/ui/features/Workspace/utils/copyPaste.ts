@@ -5,6 +5,7 @@
  */
 import { keptBondRead, keptCentreRead } from "../configuration/kept";
 import { crossingsHeld } from "../chem/crossings";
+import { groupsSettled } from "../chem/groupsSince";
 import { ATOM_NUMBER_KINDS, isNumberKind, numberTextOff, type AtomNumberKind } from "./atomNumbers";
 import { readBiopolymer, readChainsDrawn, type Biopolymer, type ChainsDrawn } from "../../../../lib/chem/biopolymer";
 import { recordsIn, withEach, withFramesLeft } from "../../../../lib/chem/entryRecords";
@@ -374,6 +375,7 @@ function readRecordNoting(text: string): Drawn | null {
   // (one written in an earlier form brought to the form this Meno writes, before anything of it is read: lib/fileForms)
   const current = inCurrentForm(parsed, RECORD);
   if ("problem" in current) return null;
+  leftOut("earlier", current.unread ?? 0);
   // (and what an earlier form left unsaid of its centres' arrangements settled: utils/arrangementsSettled)
   const data = arrangementsSettled(current.data, readDrawn);
   const r = data as { pdfs?: unknown; sheets?: unknown; bondPt?: unknown; labelPt?: unknown; structureMaps?: unknown };
@@ -644,7 +646,8 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
   const ringFills = Object.fromEntries(byRing(r.ringFills).filter(([, color]) => isColour(color))) as Record<string, string>;
   // (and which rings have a circle, those said to: a workspace's file says of others that they have none)
   const aromaticRings = circlesOn(Object.fromEntries(byRing(r.aromaticRings).filter(([, on]) => on === true)) as Record<string, boolean>);
-  return {
+  // (what a file of an earlier form leaves unsaid of the groups its labels hold, settled as it is read: chem/groupsSince)
+  return groupsSettled({
     // (a flat drawing kept for *Draw flat* to give back, where each part of it is whole: utils/flatMemory)
     atoms: atoms.map((a) => flatKeptRead(withNumber(withSide(withCentreKept(withMagnified(withStack(withRead(withColours(withMarks({ r: 0.9, ...a }, ["chargeAt", "stereoAt"])))))))), "atom") as Atom),
     bonds: crossingsHeld({ atoms: [], bonds: bonds.map((b) => flatKeptRead(withBondKept(withCrossingsRead(withRead(withColours(withMarks(b, ["stereoAt"]))))), "bond")) as Bond[] }).bonds,
@@ -661,7 +664,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     ...(shapes.length ? { shapes } : {}),
     ...(cycles.length ? { cycles } : {}),
     ...(inks.length ? { inks } : {}),
-  };
+  }, () => leftOut("earlier"));
 }
 
 /** A piece of writing as a copy or a workspace carries it, where it reads: its pen, width and colour, and the strokes whose points read - three numbers to a point. */

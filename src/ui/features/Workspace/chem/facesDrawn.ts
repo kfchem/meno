@@ -13,9 +13,12 @@ import type { Bond, Model } from "../store/types";
 import { drawingOf, readAs } from "./drawing";
 import { tetraOfGiven } from "./givenConfiguration";
 
+/** Whether any of these atoms is a metal: without one, no ring is bound face-on. */
+export const holdsMetal = (atoms: Model["atoms"]): boolean => atoms.some((a) => isMetal(readAs(a)));
+
 /** The rings of `m` bound face-on through all their atoms, each in order round, by the atoms' places in it. */
 function faceOnIn(m: Model): { metal: number; ring: number[] }[] {
-  if (!m.atoms.some((a) => isMetal(readAs(a)))) return [];
+  if (!holdsMetal(m.atoms)) return [];
   const index = new Map(m.atoms.map((a, i) => [a.id, i]));
   const bonds = m.bonds.map((b) => ({ ...b, a: index.get(b.a)!, b: index.get(b.b)!, ...boundAt(b, index) }));
   return ringsFaceOn(m.atoms.map((a) => ({ el: readAs(a) })), bonds);
@@ -46,6 +49,17 @@ export function facesDrawn(m: Model): { metal: number; ring: number[]; sense: 1 
 
 /** Those of them the drawing shows. */
 export const facesShown = (m: Model): FaceHand[] => facesDrawn(m).flatMap((f) => (f.sense ? [{ ...f, sense: f.sense }] : []));
+
+/**
+ * What the drawing says of each such ring, as text, the same however it lies: its metal, its lowest atom, and which way it runs from there
+ * toward the lower of the two beside it - for a structure's key (workflow/entries `drawnKey`). None of a ring drawn flat.
+ */
+export const facesText = (m: Model): string[] =>
+  facesShown(m).map((f) => {
+    const [n, k] = [f.ring.length, f.ring.indexOf(Math.min(...f.ring))];
+    const lower = f.ring[(k + 1) % n] < f.ring[(k + n - 1) % n];
+    return `f${f.metal}-${f.ring[k]}:${lower === (f.sense === 1) ? "+" : "-"}`;
+  });
 
 /** Those of them by its atoms' places in space (`at`, by atom id): a molecule in 3D's drawing, not yet laid out. None of a ring with an atom that has no place. */
 export function facesInSpace(m: Model, at: (id: number) => { x: number; y: number; z: number } | null): FaceHand[] {

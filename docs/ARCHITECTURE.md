@@ -944,7 +944,8 @@ What is left before the editor counts as finished, and in what order, is in
   where the label's neighbours stand, `#standingBeside`; what a label
   reads as on the bonds it is drawn on, `#labelRead` there, by the rules
   of `lib/chem/labelOnBonds.ts`; what is said of one that is only words,
-  `chem/keptAsWords.ts`). A
+  `chem/keptAsWords.ts`; one from an earlier version's file,
+  `chem/groupsSince.ts`, its mark `utils/labelMarks.ts`). A
   structure's identity
   (`lib/chem/identity`) is worked out in a web worker of its own
   (`chem/identityWorker.ts`, asked through `chem/identityOff.ts`), each
@@ -1291,17 +1292,15 @@ waits goes to the one started in its place. What can take long
 (`lib/plugins/long.ts`) is asked of a second process, where the plugin
 asks for both kinds.
 
-The roles (`lib/plugins/roles.ts`: SMILES; the checks - hydrogens, valence,
-aromatic rings, R and S, E and Z, one role since R and S were folded into
-it; structures read from pictures; stereoisomers; conformers; a formula of
-a molecule in 3D; and pictures and films rendered) are filled by plugins
-that say so in their manifests - RDKit the chemistry roles, MolScribe and
-MolNexTR the pictures, Blender the renders - each a folder of its own like
-any plugin (`meno-plugins/plugins/rdkit/`, its environment `plugin-rdkit`).
+The roles (`lib/plugins/roles.ts`: SMILES; structures read from pictures;
+stereoisomers; conformers; a formula of a molecule in 3D; and pictures and
+films rendered) are filled by plugins that say so in their manifests - RDKit
+the chemistry roles, MolScribe and MolNexTR the pictures, Blender the
+renders - each a folder of its own like any plugin (`meno-plugins/plugins/rdkit/`, its environment `plugin-rdkit`).
 A worker is a sidecar, started by `lib/roles/worker.ts` (`chemWorker(role)`:
 the plugin chosen for the role in Settings, else the first that fills it)
 and asked through `lib/roles/client.ts`: JSON lines, a fixed set of
-requests (to_smiles, rxn_to_smiles, from_smiles, analyse, read_picture, and for 3D
+requests (to_smiles, rxn_to_smiles, from_smiles, read_picture, and for 3D
 stereo_elements, stereoisomers, conformers, drawing_of, and orders_from_smiles and add_hydrogens, which Meno no longer asks;
 a render is a job, `render/renders.ts`; the worker says its version in its
 first line, ready), MOL blocks in (written by
@@ -1523,12 +1522,11 @@ the kinds the plugins here or on offer online (their catalogue entries'
   set by a slider under the list (from 0.0001 to 0.5, by its logarithm),
   kept in `lists3d` as `iso`.
 
-On the 2D canvas (`Workspace/chem/`), `analyse` feeds the marks -
-valence problems, R/S and E/Z - which `ChemMarks2D` lays over the drawing
-as HTML, outside the drawing and so outside any export; they run only
-while RDKit is set up (`pyEnvReady`), so drawing never starts a download.
-`analyse` makes sense of each fragment on its own only where something is
-wrong somewhere; otherwise of the whole at once, which comes out the same.
+On the 2D canvas (`Workspace/chem/`), the marks - too many bonds
+(`chem/marks`), R/S and E/Z where asked for (`chem/cipMarks`) - are Meno's
+own reading of the drawing, laid over it as HTML by `ChemMarks2D`; no plugin
+is asked. *Check structures* reads a drawing by the same rules
+(`workflow/checkStructures`), many of them in a worker (`workflow/checkOff`).
 `clean` lays each fragment out afresh and then over the drawing - turned,
 turned over, and its chains turned over their single bonds, whichever
 lies closest - keeping the drawn wedges when they still say the same
@@ -1587,7 +1585,9 @@ works from (docs/WORKSPACE.md, *Hydrogens and bond orders*) - for Meno's
 engine to draw, each metal bound to the middle of a ring as the molecule is
 (`centres`) and, where the ring's groups make its two faces unlike, on the
 face it is on in 3D (`chem/facesDrawn` `facesInSpace`); it says whether it found them (`perceived`), which the
-3D view takes too (`chem/bondOrders.ts`). A formula is drawn without it:
+3D view takes too (`chem/bondOrders.ts`). The other way, of what
+`conformers` gives of a drawing, those with the metal on the face drawn
+are kept (`chem/facesMade`). A formula is drawn without it:
 Meno reads the molecule itself (`lib/chem/drawingFrom3d`), and asks
 `drawing_of` only where its own reading does not settle the bonds'
 orders or its engine refuses the layout, and the plugin is at hand

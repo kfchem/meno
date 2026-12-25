@@ -55,10 +55,6 @@ export type ChemRequests = {
   from_smiles: { args: { smiles: string }; result: { molblock: string; configuration?: IsomerConfiguration } };
   /** What the toolkit makes of a SMILES, as facts - whether it reads, whether it parses at all, the problems its own check finds. Kept in the contract; Meno asks it nothing now, its own reader saying why a SMILES is not read (lib/chem/smilesWhy). */
   smiles_read: { args: { smiles: string }; result: SmilesFacts };
-  /** Hydrogens, valence, aromaticity and stereo labels, per atom and bond. */
-  analyse: { args: { molblock: string }; result: Analysis };
-  /** What the toolkit makes of each structure drawn, its parts as MOL blocks, as facts (`StructureFacts`). Kept in the contract; Meno asks it nothing now, *Check structures* its own reading of the drawing (workflow/checkStructures). */
-  structure_facts: { args: { structures: { molblocks: string[] }[] }; result: { structures: StructureFacts[] } };
   /**
    * Every element of a structure that could be stereogenic, as the toolkit
    * perceives it - its parts' atoms and bonds in their order, one after
@@ -223,39 +219,7 @@ export type Conformers = {
   smiles: string;
 };
 
-/**
- * One atom of a structure drawn as the toolkit makes it: its element, atomic
- * number and charge; the valence it gives it, and the most it could be where
- * the toolkit knows (`most`: by the element's valences, or a charged atom's
- * by those of the element it then has the electrons of); its unpaired
- * electrons; and which part of the structure it is in, by number.
- */
-export type FactAtom = { el: string; z: number; charge: number; valence: number; most?: number; radicals: number; part: number };
-/** A structure drawn as the toolkit makes it: each atom (`FactAtom`), and what it could not make sense of, in its words (`problem`) - or not read at all. */
-export type StructureFacts = { read: false } | { read: true; atoms: FactAtom[]; problem?: string };
-
 export type ChemOp = keyof ChemRequests;
-
-export type Analysis = {
-  atoms: {
-    index: number;
-    hydrogens: number;
-    /**
-     * More bonds than the atom can have: its valence, and the most it can
-     * be, when that is known.
-     */
-    valenceError?: { valence: number; most?: number };
-    /** Its R or S as the plugin says - never read: Meno's own are (Workspace/chem/cipMarks). */
-    cip?: "R" | "S" | "r" | "s";
-    aromatic?: boolean;
-  }[];
-  /**
-   * Its bonds, and a descriptor on each as the plugin says (E or Z, an
-   * axis's M or P) - never read, Meno's own being the page's (docs/CIP.md);
-   * a plugin may send them or not, and any it sends are passed over.
-   */
-  bonds?: { index: number; aromatic?: boolean; cip?: string }[];
-};
 
 /** What carries lines to the worker and back. */
 export type ChemTransport = {

@@ -38,7 +38,6 @@ export type Role = {
 
 export const ROLES = {
   smiles: { name: "Structures from SMILES Meno cannot lay out", where: "chemistry" },
-  checks: { name: "Hydrogens, valence, aromatic rings, R and S, E and Z", where: "chemistry" },
   pictures: { name: "Structures read from pictures", where: "chemistry", unsure: true },
   stereoisomers: { name: "Stereoisomers of what is drawn without a configuration", where: "molecules3d" },
   configurations: { name: "Which stereoisomer each molecule in 3D is", where: "molecules3d" },
@@ -61,6 +60,16 @@ export type RoleId = keyof typeof ROLES;
 
 /** Whether an id is a role Meno defines. */
 export const isRole = (id: string): id is RoleId => Object.prototype.hasOwnProperty.call(ROLES, id);
+
+/**
+ * Roles an earlier Meno asked of a plugin and this one does itself: `checks`, what a structure drawn is made of (now
+ * workflow/checkStructures, lib/chem/perception, lib/chem/cip). A plugin that still names one is as any other for the rest it does -
+ * here and in the list online - and is not a newer Meno's.
+ */
+const DONE_BY_MENO: ReadonlySet<string> = new Set(["checks"]);
+
+/** Whether an id is a role this Meno or an earlier one defines: what a plugin may name and be taken for. */
+export const isRoleOrWas = (id: string): boolean => isRole(id) || DONE_BY_MENO.has(id);
 
 /** The role a role's options are remembered under (lib/settings/appSettings `options`): the plugin's that fills it, as Settings draws them. */
 export const roleOptionsRole = (role: RoleId) => `role:${role}`;

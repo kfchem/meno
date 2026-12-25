@@ -19,6 +19,7 @@ import type { ConfiguredAxis, ConfiguredRun } from "../../../../lib/chem/percept
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { Conformers } from "../../../../lib/roles/client";
 import type { Model } from "../store/types";
+import { facesShown } from "./facesDrawn";
 import { identityInputOf } from "./identityOf";
 import { placesSaid, type StructurePlace } from "./placesSaid";
 import { cisAt, senseAt } from "../../../../lib/chem/perception/stereo/from3d";
@@ -45,13 +46,14 @@ export function mirroredConfiguration<C extends IsomerConfiguration>(c: C): C {
  * itself or as its mirror image's reflection: `mirror` where its mirror
  * image's identity comes first. Itself where they are one (no stereo, a
  * meso form), or where the drawing cannot be read whole - a wedge it does
- * not read, a label written out, a ring bound to a metal through a star -
+ * not read, a label written out, a ring bound to a metal through a star, or
+ * with its metal on one of two unlike faces, which no wedge says (chem/facesMade) -
  * so that nothing is taken for a mirror image that is not one; nor where the two identities did not come.
  */
 export async function madeAs(part: Model, isomer: IsomerConfiguration): Promise<"itself" | "mirror"> {
   if (part.atoms.some((a) => !isElementSymbol(a.el) || a.abbrev) || part.bonds.some((b) => b.endpoints?.length)) return "itself";
   const { input, unread } = identityInputOf(part);
-  if (unread.length) return "itself";
+  if (unread.length || facesShown(part).length) return "itself";
   const own = withConfiguration(input, isomer);
   if (!own) return "itself";
   // (the two identities worked out off the drawing thread - chem/identityOff)

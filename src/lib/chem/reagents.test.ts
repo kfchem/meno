@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "./acs";
-import { abbreviationOf, abbreviationStructure, byRule, italicUnits, labelRuns, labelUnits, precatalystDrawn } from "./abbreviations";
+import { abbreviationOf, abbreviationStructure, adductOf, byRule, italicUnits, labelRuns, labelUnits, precatalystDrawn } from "./abbreviations";
 import { wedgeNarrowAtom } from "./layout2d";
 import { placedAbbreviation } from "./abbreviationPlace";
 import { structureFormula, type GroupStructure } from "./ligands";
@@ -293,6 +293,16 @@ describe("simple formulas, read by rule", () => {
     }
     // (a chelating one has no such palladacycle)
     expect(abbreviationOf("dppf Pd G3")).toBeUndefined();
+  });
+});
+
+describe("the molecules a label writes with a dot between them", () => {
+  it("are said with how many of each, and none of a label with no dot or one listed whole", () => {
+    expect(adductOf("CuCl\u00b7ZnCl2")).toEqual([{ label: "CuCl", count: 1 }, { label: "ZnCl2", count: 1 }]);
+    expect(adductOf("CeCl3\u00b77H2O")).toEqual([{ label: "CeCl3", count: 1 }, { label: "H2O", count: 7 }]);
+    // (a full stop typed for the dot)
+    expect(adductOf("BF3.OEt2")).toEqual([{ label: "BF3", count: 1 }, { label: "OEt2", count: 1 }]);
+    for (const label of ["K2PtCl4", "NaBO3\u00b74H2O", "SO3\u00b7py", "Foo\u00b7Bar", "Me"]) expect(adductOf(label), label).toBeNull();
   });
 });
 

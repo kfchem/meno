@@ -3513,7 +3513,8 @@ with nothing said, once its atom is no longer so, and comes back with an
 undo that brings it back. No mark is put for anything the chemist did.
 The same mark says a change of configuration an edit made in the
 structure, before these lines (EDITOR-2D.md, *When an edit changes a
-configuration*).
+configuration*); and, among them, the labels a file of an earlier version
+leaves in doubt (EDITOR-2D.md, *A group held under its label*).
 
 - **An atom on another, in a structure placed.** A structure placed - a
   SMILES, a name, a paste, a molecule from 3D drawn as a formula, a

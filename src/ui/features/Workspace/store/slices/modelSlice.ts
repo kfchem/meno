@@ -61,6 +61,8 @@ import { nextIdAfter } from "../../workflow/saved";
 import { membersFound, removeWire } from "../../workflow/model";
 import { markOfKey } from "../../utils/markPlaces";
 import { heldSettled } from "../../workflow/held";
+import { keysOfEarlierForm } from "../../workflow/flow";
+import { byOf } from "../../workflow/doers";
 import { picturesOfEntries } from "../../workflow/renderStep";
 import { framesFitted } from "../../workflow/fitFrames";
 import { namesFound, namesRenumbered } from "../../workflow/atomsNamed";
@@ -564,10 +566,10 @@ export const createModelSlice = (
     });
   },
 
-  addStructureMaps: (maps: readonly ArrowAtomMap[], replacing: readonly number[] = []) => {
+  addStructureMaps: (maps: readonly ArrowAtomMap[], replacing: readonly number[] = [], cycles: readonly (number | undefined)[] = []) => {
     if (maps.length)
       doc.edit("map atoms", (d) => {
-        const { doc: out, ids } = ops.addStructureMaps(d, maps, replacing);
+        const { doc: out, ids } = ops.addStructureMaps(d, maps, replacing, cycles);
         return ids.reduce((x, id) => (x.structureMaps?.find((m) => m.id === id)?.map.shown ? ops.schemeShownWith(x, { structureMap: id }) : x), out);
       });
   },
@@ -909,7 +911,16 @@ export const createModelSlice = (
           inks: (drawn.inks ?? []).map((k, i) => ({ ...k, id: i + 1 })),
           nextInkId: (drawn.inks ?? []).length + 1,
           // (its atom maps between structures, as it was saved: what they show is written again below, as every edit's settling writes it)
-          ...(ws.structureMaps?.length ? { structureMaps: ws.structureMaps, nextStructureMapId: ws.structureMaps.length + 1 } : {}),
+          // (one made on a catalytic cycle, of that cycle as it is numbered here - of one not read, of none)
+          ...(ws.structureMaps?.length
+            ? {
+                structureMaps: ws.structureMaps.map(({ cycle, ...m }) => {
+                  const at = cycle == null ? undefined : next.cycles?.[(drawn.cycles ?? []).findIndex((c) => c.id === cycle)]?.id;
+                  return at == null ? m : { ...m, cycle: at };
+                }),
+                nextStructureMapId: ws.structureMaps.length + 1,
+              }
+            : {}),
           conversations: (ws.conversations ?? []).map((c, i) => ({ ...c, id: i + 1 })),
           nextConversationId: (ws.conversations ?? []).length + 1,
         },
@@ -929,7 +940,8 @@ export const createModelSlice = (
       // (and each frame its members' room, as an edit leaves it: a file saved with frames sized by hand, or before molecules were drawn as they are now, is fitted as it opens)
       const settled = framesFitted(heldSettled(withSlides, undefined, extentIn(withSlides)), undefined, extentIn(withSlides));
       // (a molecule its sets hold off the page is in no talk: its steps go, as an edit's settling has them)
-      return slideStepsSettled(picturesOfEntries(settled), withSlides);
+      const all = slideStepsSettled(picturesOfEntries(settled), withSlides);
+      return ws.ofEarlierForm && ws.workflow ? { ...all, steps: keysOfEarlierForm(all, byOf) } : all;
     };
     if (start) doc.reset(opened(doc.getState()), "open workspace");
     else doc.edit("open workspace", opened);
