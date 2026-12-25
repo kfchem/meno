@@ -8,6 +8,7 @@
 import { cageCore, isCage } from "../../../../lib/chem/perception/cages";
 import { factsOf } from "../../../../lib/chem/perception/facts";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
+import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import type { BondLies } from "../../../../lib/chem/cleanUpOptions";
 import { emptyWorkspaceDocument, relayout, type Relayout } from "../document";
 import type { Model } from "../store/types";
@@ -73,7 +74,7 @@ export function principalPart(part: Model): number[] {
 
 /**
  * Whether a structure holds a ring system drawn in perspective, as it is on the page: an atom with a depth (a chair, a cage, a solid,
- * a ring the chemist drew so), a ring read as drawn in perspective with none (lib/chem/perception/projection/depth), or a cage, or a
+ * a ring the chemist drew so; not a flat drawing's bridge, in front or behind: `layersOnly`), a ring read as drawn in perspective with none (lib/chem/perception/projection/depth), or a cage, or a
  * cage inside a ring system, which the layout draws so (lib/chem/perception/cages). What the screen asks before it offers a turn;
  * Clean-up asks again of what it lays out (`heldInDepth`).
  */
@@ -87,10 +88,19 @@ export function inPerspective(part: Model): boolean {
 /** Whether a drawing shows a ring system in perspective (`atomsInDepth`). */
 const drawnInDepth = (part: Model): boolean => atomsInDepth(part).size > 0;
 
-/** The atoms, by id, of what a drawing shows in perspective: each with a depth, and each of a ring read as drawn so with none. */
+/**
+ * Whether the depths of a drawing say only which of two crossing bonds passes in front: a ring system laid flat with a bridge across it, one
+ * bond before the rest or behind (lib/layout/bridge, bridgeInside), no centre shown by them - morphine, and cocaine under *Perspective* *Flat*.
+ */
+const layersOnly = (part: Model): boolean => {
+  const is = (z: number, to: number) => Math.abs(z - to) < 1e-6 * NOMINAL_BOND_LENGTH;
+  return part.atoms.every((a) => !a.stereoCentre && (a.z == null || is(a.z, 0) || is(Math.abs(a.z), NOMINAL_BOND_LENGTH)));
+};
+
+/** The atoms, by id, of what a drawing shows in perspective: each with a depth, other than a flat drawing's (`layersOnly`), and each of a ring read as drawn so with none. */
 export function atomsInDepth(part: Model): Set<number> {
   const drawing = drawingOf(part);
-  return new Set([...part.atoms.filter((a) => a.z != null).map((a) => a.id), ...[...recognisedSaid(drawing.atoms, drawing.bonds, cageViews).keys()].map((i) => part.atoms[i].id)]);
+  return new Set([...(layersOnly(part) ? [] : part.atoms.filter((a) => a.z != null).map((a) => a.id)), ...[...recognisedSaid(drawing.atoms, drawing.bonds, cageViews).keys()].map((i) => part.atoms[i].id)]);
 }
 
 /**

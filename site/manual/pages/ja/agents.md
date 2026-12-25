@@ -318,6 +318,11 @@ an H an arrow on the page points at stays drawn;
 "none" (None): no H drawn at a stereocentre: a centre whose every bond is in a ring stated by a wedge on a ring bond;
 an H drawn only where no wedge can state its centre, which the structure's mark then says;
 an H an arrow on the page points at stays drawn.
+"perspective" - Perspective: bridged ring systems.
+"auto" (Auto): a cage seen in space, as the solid it is, where Meno's rules draw it so;
+a ring system drawn in perspective by hand kept;
+"flat" (Flat): every ring system of two rings or more flat with wedges, Meno's own cages and those drawn in perspective by hand alike;
+a structure that cannot be drawn so - bonds of its rings would cross, parts of it would lie on each other, or a stereocentre or a double bond of it would not read as it is - left as it is, and said why.
 "chairs" - Chairs: sugar rings.
 "auto" (Auto): each sugar ring a chair where it is known which chair, else flat with wedges;
 a chair or Haworth ring drawn by hand kept;
@@ -348,7 +353,7 @@ Gives the structure as it is now, its mapped SMILES, and the new atoms' names.
 - `"label": {"type": "string", "maxLength": 40}`
 - `"charge": {"type": "integer", "minimum": -15, "maximum": 15}`
 - `"radical": {"type": "boolean"}`
-- `"options": {"type": "object"}` - Options by name. For "set", a step's, checked as its card checks them; for "clean_up", one Clean-up's, "labels", "wayRound", "hydrogens", "chairs", "reaction", each as clean_up says
+- `"options": {"type": "object"}` - Options by name. For "set", a step's, checked as its card checks them; for "clean_up", one Clean-up's, "labels", "wayRound", "hydrogens", "perspective", "chairs", "reaction", each as clean_up says
 - `"colour": {"type": "string", "maxLength": 20}` - A colour as #rrggbb, or "none"
 - `"highlight": {"type": "string", "maxLength": 20}` - A colour as #rrggbb, or "none"
 - `"kind": {"type": "string", "enum": ["reaction arrow", "equilibrium", "retrosynthetic", "no reaction", "dipole"]}`

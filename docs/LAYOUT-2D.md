@@ -605,7 +605,7 @@ they hang from.
   group of its own: huperzine A's three-atom bridge laid round its
   ethylidene carbon left the ethylidene on the bridge; laid across the
   face of the ring, it leaves it room.
-- **A one-atom bridge inside its ring**: where one atom bridges a ring of five or six, and the system has a ring more fused onto that bicycle (solanoeclepin A's [2.2.1] bicycle and its oxa-[3.2.1] bicycle, benzonorbornene, tricyclo[5.2.1.0(1,6)]decane), the ring round the bridge, the cycle of the bicycle that leaves the bridge out, is drawn as a regular polygon, the base the rest of the system is fused onto, and the bridge sits inside it, 0.3 of a bond off the line between its bridgeheads, toward the ring's middle (for a ring whose bridgeheads stand across from each other, a 1,4 bridge of a hexagon, toward the side with more room). Of two one-atom bridges across one ring, the barer, the one with fewer bonds of its own, goes inside; the other is on the ring. A bicycle on its own and a cage are drawn as before (norbornane, camphor, adamantane). The bridge is a layer in front of the ring or behind it, as its stereocentres have it, its bridgeheads wedged on their bonds into it, no H drawn at them; a bond behind is drawn broken where a bond in front crosses it. A bridge with one group, a ketone's O, sends it straight away from the bridgeheads across the middle of the ring's far bond, its bond 1.3 long, so that the group stands 0.6 of a bond or more clear of that bond: 0.65 past a pentagon's, 0.73 past a hexagon's. A drawing with a bridge inside that has more faults, or reads fewer stereocentres, than the drawing without one is not kept: the drawing without it is.
+- **A one-atom bridge inside its ring**: where one atom bridges a ring of five or six, and the system has a ring more fused onto that bicycle (solanoeclepin A's [2.2.1] bicycle and its oxa-[3.2.1] bicycle, benzonorbornene, tricyclo[5.2.1.0(1,6)]decane), the ring round the bridge, the cycle of the bicycle that leaves the bridge out, is drawn as a regular polygon, the base the rest of the system is fused onto, and the bridge sits inside it, 0.3 of a bond off the line between its bridgeheads, toward the ring's middle (for a ring whose bridgeheads stand across from each other, a 1,4 bridge of a hexagon, toward the side with more room). Of two one-atom bridges across one ring, the barer, the one with fewer bonds of its own, goes inside; the other is on the ring. A bicycle on its own and a cage are drawn as before (norbornane, camphor, adamantane). The bridge is a layer in front of the ring or behind it, as its stereocentres have it, its bridgeheads wedged on their bonds into it, no H drawn at them (but where *Flat* is asked, below: cocaine and scopolamine have one); a bond behind is drawn broken where a bond in front crosses it. A bridge with one group, a ketone's O, sends it straight away from the bridgeheads across the middle of the ring's far bond, on the bridge's side of the ring (in front of that bond with a bridge in front, behind it with a bridge behind), its bond 1.3 long, so that the group stands 0.6 of a bond or more clear of that bond: 0.65 past a pentagon's, 0.73 past a hexagon's. A drawing with a bridge inside that has more faults, or reads fewer stereocentres, than the drawing without one is not kept: the drawing without it is.
 - **A macrocycle bridged across a small ring** - a tetrahydropyran bridged
   2,5 by a long chain, a paracyclophane: the small ring regular, the
   macrocycle round it taking the strain (GR-3.3.4). Where its shape, placed
@@ -2767,6 +2767,65 @@ cleaned up between fixed neighbours is drawn as *Auto*.
   (`"hydrogens": "auto" | "fewer" | "none"`); the same pick on the screen
   and by name gives the same drawing, atom for atom.
 
+### Drawn flat because asked
+
+*Clean up with options*, *Perspective*, says whether a bridged ring
+system may be seen in space (`LayoutInput.ringsFlat`, set by the door:
+chem/perspectiveAsked). *Auto* is the rules of this document, the drawing
+exactly as without the option. *Flat* lays every ring system of two rings
+or more flat with wedges - a cage Meno draws in space, and one the
+chemist drew in perspective, alike. A ring on its own, a chair or a
+Haworth ring, is not one of them: *Chairs* says what becomes of it. The
+row is offered for a whole structure holding a bridged ring system.
+
+- The structure is laid out as *Auto* lays it out, and each ring system
+  seen in space there is then laid flat in its place (`engine.ts`
+  `ringsLaidFlat`); what is flat already stays as it is, so morphine,
+  strychnine and penicillin G are drawn alike under both.
+- Its flat drawings (`flatOffers`) are its rings laid out from each other
+  with a one-atom bridge inside the ring it bridges (cocaine's and
+  camphor's), the same with no bridge inside, and its cage as an outline
+  with its bridges inside. A bridge drawn inside a five- or six-membered
+  ring goes, of two ways, on the side that carries less, and two groups
+  on it stand 36 degrees apart, clear of the ring. In a ring of seven it
+  goes toward the shorter side, its group into the longer; an NH with no
+  group on it, whose letters need that room, on the line between its
+  bridgeheads or a little to the longer side (`LETTERED_IN`: norcocaine,
+  epibatidine across a ring of six).
+- Each is finished with the whole structure round it and judged there, by
+  what a reader could not take in, worst first (`flatRead`): centres and
+  double bonds that do not read as given, more of them than in the
+  drawing as it was; bonds of the rings that cross with nothing to say
+  which is in front; an atom, a label (its letters where the page sets
+  them) or a group's bond on something not its own, or any other two
+  bonds, a group's over a ring's, that cross with no break in either
+  (`acrossUnbroken`, by what the page breaks a bond by: the depth of the
+  four atoms, else the configuration); labels too near each
+  other; crossings with the bond behind broken; the drawing's score.
+- Every centre of a system so laid is marked, and the marks alone read it
+  as given: a depth left in it says only which of two crossing bonds
+  passes in front, and with every depth taken out it reads the same. Such
+  a drawing, morphine's too, is not one in perspective (`wayRound.ts`
+  `atomsInDepth`): it is turned as any flat one, and turned over its
+  bridge in front is behind.
+- A bond the chemist drew bold as a near edge of the cage is plain in the
+  flat drawing, as it said only the depth that is gone.
+- **Where the best of them has any of the first three, it is refused**
+  and nothing moves (`Layout2D.notFlat`), in the words of what is wrong
+  with it: "This structure cannot be drawn flat: a stereocentre or a
+  double bond of it would not read as it is", "... bonds of its rings
+  would cross", "... parts of it would lie on each other". It is asked of
+  the drawing, not of the compound: adamantane, twistane and cubane have
+  ring bonds that cross in every flat drawing with no centre to mark the
+  one in front, and so has 1-(1-adamantyl)ethanol, whose one centre lies
+  outside the cage; tetrodotoxin's groups fall across its rings, and
+  inside the ring of seven of a protonated tropane there is no room for
+  both the N's methyl and the letters NH+; tiotropium's N-methyls and
+  ibogaine's ethyl fall across ring bonds with no break in either. A crossing with the bond behind broken is no fault: morphine has
+  one, and so have camphor's methyls and ioflupane's chain.
+- The conversation's `clean_up` takes the same choice by name
+  (`"perspective": "auto" | "flat"`), refused in the same words.
+
 ### Two bonds that cross outside a cage
 
 A cage is drawn with depth, and its crossings are broken by it (*Bridged systems*, above). A ring system that is no cage and still cannot lie flat without a crossing is drawn flat, no atom with a depth: ginkgolide B, three of whose rings share one bond, has its central lactone across two bonds of a ring. Which of the two bonds is in front is no choice of the drawing's: the configuration fixes it. So Clean-up breaks the one behind, with the band a cage's crossing has (above) - and moves nothing for it.
@@ -3144,9 +3203,11 @@ open the same way for both kinds.
   each sugar a chair where it is known which and a ring in perspective
   kept, or *Flat*, every sugar flat and a chair or Haworth ring the
   chemist drew laid out flat - *Draw flat*'s; a cage the engine draws in
-  perspective stays so in both. *Way round*: *Standard*, the layout's own
-  way round, or the drawing so made turned as a whole about its middle,
-  never mirrored (`src/ui/features/Workspace/chem/wayRound.ts`) - *As it
+  perspective stays so in both. *Perspective*: *Auto*, a cage seen in
+  space where the rules draw it so, or *Flat*, every ring system of two
+  rings or more flat (*Drawn flat because asked*). *Way round*:
+  *Standard*, the layout's own way round, or the drawing so made turned
+  as a whole about its middle, never mirrored (`src/ui/features/Workspace/chem/wayRound.ts`) - *As it
   lies*, by the step of the lattice (30 degrees) that leaves its
   principal part (the largest ring system, else the longest chain) moved
   least, as a sum of squares, from how it lay; or a bond named,
@@ -3276,8 +3337,11 @@ turn before an arrow and as placed after it, mapped atom to atom, then
 *As it lies* and *Alike across the arrow*: what is after the arrow is
 what is before it (R1); and *Hydrogens* *Fewer* and *None*, picked on the
 screen and given by name, one drawing, every configuration read from it
-as given, and under *None* each H still drawn marked (H1, H2). It says the ways agree, not that the drawing is right; that
-stays with the benchmark.
+as given, and under *None* each H still drawn marked (H1, H2); and
+*Perspective* *Flat* the same way, no atom of a bridged ring system left
+as part of a solid, or refused in its own words with nothing moved (P1).
+It says the ways agree, not that the drawing is right; that stays with
+the benchmark.
 
 ## When the layout cannot draw it right
 

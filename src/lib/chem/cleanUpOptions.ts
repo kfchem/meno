@@ -28,6 +28,8 @@ export type CleanUpFacts = {
   reaction: boolean;
   /** One of them holds a stereocentre its drawing states that carries an H of its own, drawn or not. */
   stereoH: boolean;
+  /** One of them holds a bridged ring system: two of its rings share three atoms or more. */
+  bridged: boolean;
 };
 
 /**
@@ -94,6 +96,20 @@ export const CLEAN_UP_ROWS = [
       { value: "none", name: "None", says: "no H drawn at a stereocentre: a centre whose every bond is in a ring stated by a wedge on a ring bond; an H drawn only where no wedge can state its centre, which the structure's mark then says; an H an arrow on the page points at stays drawn" },
     ],
     needs: ["whole", "stereoH"],
+  },
+  {
+    field: "perspective",
+    name: "Perspective",
+    says: "bridged ring systems",
+    choices: [
+      { value: "auto", name: "Auto", says: "a cage seen in space, as the solid it is, where Meno's rules draw it so; a ring system drawn in perspective by hand kept" },
+      {
+        value: "flat",
+        name: "Flat",
+        says: "every ring system of two rings or more flat with wedges, Meno's own cages and those drawn in perspective by hand alike; a structure that cannot be drawn so - bonds of its rings would cross, parts of it would lie on each other, or a stereocentre or a double bond of it would not read as it is - left as it is, and said why",
+      },
+    ],
+    needs: ["whole", "bridged"],
   },
   {
     field: "chairs",

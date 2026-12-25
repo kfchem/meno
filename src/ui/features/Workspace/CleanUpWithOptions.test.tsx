@@ -45,7 +45,7 @@ async function mounted(sugar = true, facts: Partial<CleanUpFacts> = {}, bond?: n
         <button role="menuitem" onClick={() => setOpen(open === "Beside" ? null : "Beside")}>
           <span>Beside</span>
         </button>
-        <CleanUpWithOptions rows={rowsFor({ whole: true, sugar, turnable: false, bond: false, reaction: false, stereoH: false, ...facts })} bond={bond} run={(o) => runs.push(o)} />
+        <CleanUpWithOptions rows={rowsFor({ whole: true, sugar, turnable: false, bond: false, reaction: false, stereoH: false, bridged: false, ...facts })} bond={bond} run={(o) => runs.push(o)} />
       </ChoicesOpen>
     );
   }
@@ -102,7 +102,7 @@ describe("Clean up with options", () => {
     expect(s.rows()).toEqual(["Labels: Written by name, alkyls drawn"]);
     expect(s.runs).toEqual([]);
     await s.tap("Clean up");
-    expect(s.runs).toEqual([{ labels: "byNameAlkylsDrawn", wayRound: "standard", hydrogens: "auto", chairs: "auto", reaction: "own" }]);
+    expect(s.runs).toEqual([{ labels: "byNameAlkylsDrawn", wayRound: "standard", hydrogens: "auto", perspective: "auto", chairs: "auto", reaction: "own" }]);
   });
 
   it("runs one Clean-up with what was picked, every option not picked at its first choice", async () => {
@@ -122,11 +122,11 @@ describe("Clean up with options", () => {
     await s.tap("Kept as written");
     await s.tap("Clean up");
     expect(s.runs).toEqual([
-      { labels: "auto", wayRound: "standard", hydrogens: "auto", chairs: "auto", reaction: "own" },
-      { labels: "drawnOut", wayRound: "standard", hydrogens: "auto", chairs: "auto", reaction: "own" },
-      { labels: "drawnOut", wayRound: "standard", hydrogens: "auto", chairs: "flat", reaction: "own" },
-      { labels: "byName", wayRound: "standard", hydrogens: "auto", chairs: "flat", reaction: "own" },
-      { labels: "kept", wayRound: "standard", hydrogens: "auto", chairs: "flat", reaction: "own" },
+      { labels: "auto", wayRound: "standard", hydrogens: "auto", perspective: "auto", chairs: "auto", reaction: "own" },
+      { labels: "drawnOut", wayRound: "standard", hydrogens: "auto", perspective: "auto", chairs: "auto", reaction: "own" },
+      { labels: "drawnOut", wayRound: "standard", hydrogens: "auto", perspective: "auto", chairs: "flat", reaction: "own" },
+      { labels: "byName", wayRound: "standard", hydrogens: "auto", perspective: "auto", chairs: "flat", reaction: "own" },
+      { labels: "kept", wayRound: "standard", hydrogens: "auto", perspective: "auto", chairs: "flat", reaction: "own" },
     ]);
   });
 
@@ -139,7 +139,7 @@ describe("Clean up with options", () => {
     await s.tap("As it lies");
     expect(s.rows()).toEqual(["Labels: Auto", "Way round: As it lies"]);
     await s.tap("Clean up");
-    expect(s.runs).toEqual([{ labels: "auto", wayRound: "asItLies", hydrogens: "auto", chairs: "auto", reaction: "own" }]);
+    expect(s.runs).toEqual([{ labels: "auto", wayRound: "asItLies", hydrogens: "auto", perspective: "auto", chairs: "auto", reaction: "own" }]);
     const b = await mounted(false, { turnable: true, bond: true }, 1017);
     await b.tap(CLEAN_UP_WITH_OPTIONS);
     await b.tap("Way round");
@@ -149,7 +149,7 @@ describe("Clean up with options", () => {
     // (picked, nothing run; run, the bond by its id)
     expect(b.runs).toEqual([]);
     await b.tap("Clean up");
-    expect(b.runs).toEqual([{ labels: "auto", wayRound: { bond: 1017, lies: "upright" }, hydrogens: "auto", chairs: "auto", reaction: "own" }]);
+    expect(b.runs).toEqual([{ labels: "auto", wayRound: { bond: 1017, lies: "upright" }, hydrogens: "auto", perspective: "auto", chairs: "auto", reaction: "own" }]);
   });
 
   it("lists Reaction where the structure lies in a step whose atom map is made: Each on its own and Alike across the arrow, the run asking the one picked", async () => {
@@ -162,7 +162,7 @@ describe("Clean up with options", () => {
     expect(s.rows()).toEqual(["Labels: Auto", "Reaction: Alike across the arrow"]);
     expect(s.runs).toEqual([]);
     await s.tap("Clean up");
-    expect(s.runs).toEqual([{ labels: "auto", wayRound: "standard", hydrogens: "auto", chairs: "auto", reaction: "alike" }]);
+    expect(s.runs).toEqual([{ labels: "auto", wayRound: "standard", hydrogens: "auto", perspective: "auto", chairs: "auto", reaction: "alike" }]);
     // (no step mapped: no row)
     const n = await mounted(false, { reaction: false });
     await n.tap(CLEAN_UP_WITH_OPTIONS);
@@ -249,7 +249,7 @@ function listed(t: MenuTarget, extra: Partial<Parameters<typeof PartMenu>[0]>) {
   const rest = block ? html.replace(block[0], "") : html;
   return { names: [...rest.matchAll(/<button[^>]*>(?:<span>)?([^<]+)<\/span>/g)].map((m) => m[1]), html };
 }
-const cleanUpWith = { rows: rowsFor({ whole: true, sugar: false, turnable: false, bond: false, reaction: false, stereoH: false }), run: none };
+const cleanUpWith = { rows: rowsFor({ whole: true, sugar: false, turnable: false, bond: false, reaction: false, stereoH: false, bridged: false }), run: none };
 const scope = (menu: "structure" | "mixed" | "selection" | "parts", count: string) => ({ menu, thing: "This structure", count, more: true, ofKind: "6 atoms", whole: menu === "structure" });
 
 describe("a structure's menu", () => {
@@ -271,7 +271,7 @@ describe("a structure's menu", () => {
   });
 
   it("lists it under Clean up this part, for a part selected, where the part has anything to set - and not where it has none", () => {
-    const part = { rows: rowsFor({ whole: false, sugar: false, turnable: true, bond: true, reaction: false, stereoH: false }), bond: 1004, run: none };
+    const part = { rows: rowsFor({ whole: false, sugar: false, turnable: true, bond: true, reaction: false, stereoH: false, bridged: false }), bond: 1004, run: none };
     const at = target({ kind: "bond", id: 1004, selection: "here", drawing: true });
     const m = listed(at, { scope: scope("parts", "3 atoms, 2 bonds"), onCleanUpPart: none, cleanUpWith: part });
     // (first under the icons, Clean up this part among them)

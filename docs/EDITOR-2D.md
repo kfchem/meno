@@ -3401,8 +3401,8 @@ All hover-based, as above.
       which, a chair or Haworth ring of the chemist's kept) or *Flat* (every
       sugar ring flat with wedges, and a chair or Haworth ring of the
       chemist's laid flat, as *Draw flat* lays one; a cage drawn in
-      perspective stays so in both). Listed only where the structures hold
-      a sugar unit.
+      perspective stays so in both: *Perspective* says that). Listed only
+      where the structures hold a sugar unit.
     - *Way round* (between *Labels* and *Chairs*): *Standard* (the key's:
       the way round Meno's rules lay the structure, however it lay), *As
       it lies* (that drawing turned as a whole, by a step of the lattice -
@@ -3426,7 +3426,8 @@ All hover-based, as above.
       by hand, no R or S shown; the structure eases into place as for any
       Clean-up. Listed only where a turn can change something: never for a
       structure that holds a ring system in perspective - a chair, a cage,
-      a ring the chemist drew so - which is never turned. Where the drawing Clean-up
+      a ring the chemist drew so - which is never turned (a flat drawing with
+      a bridge across it, morphine's, is none of these). Where the drawing Clean-up
       makes holds one all the same (a sugar laid out as a chair, *Chairs*
       *Auto*), or the turn would have a ring read as drawn in perspective
       that is not read so where it lies (*Reaction*, below), nothing of
@@ -3459,6 +3460,19 @@ All hover-based, as above.
       (docs/LAYOUT-2D.md, *Fewer H's, or none*). Listed only where a
       structure holds a stereocentre carrying an H of its own, for whole
       structures.
+    - *Perspective* (between *Hydrogens* and *Chairs*): *Auto* (the key's:
+      a cage such as camphor's or cocaine's seen in space, a ring system
+      drawn in perspective by hand kept as it lies) or *Flat* (every ring
+      system of two rings or more laid flat with wedges, Meno's own cages
+      and the chemist's alike; a chair or a Haworth ring on its own is
+      *Chairs*' to say). Every centre is stated by its marks alone. A
+      structure that cannot be drawn so is left as it is, in the words of
+      what is wrong: "This structure cannot be drawn flat: bonds of its
+      rings would cross." (adamantane, cubane), "... parts of it would lie
+      on each other." (tetrodotoxin) or "... a stereocentre or a double
+      bond of it would not read as it is." (docs/LAYOUT-2D.md, *Drawn
+      flat because asked*). Listed only where a structure holds a bridged ring system,
+      for whole structures.
     - *Reaction* (last): *Each on its own* (the key's: each structure
       drawn as the other options draw it, whatever stands across an
       arrow from it) or *Alike across the arrow* (every structure of the

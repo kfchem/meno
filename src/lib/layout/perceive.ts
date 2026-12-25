@@ -64,6 +64,8 @@ export type LayoutInput = Omit<ChemGraph, "atoms"> & {
   arrangements?: readonly Arranged[];
   /** Its sugars drawn flat, never as chairs (the workspace's style says so, or *Draw flat* asks it): an instruction to the layout. */
   sugarsFlat?: true;
+  /** Every ring system drawn flat, its centres marked, never as a solid seen in space (*Perspective* *Flat* asks it, engine `ringsLaidFlat`): an instruction to the layout. */
+  ringsFlat?: true;
   /**
    * A large ring gives to the smaller rings on it: closed again with those regular, wherever that takes its atoms off the lattice. Set by
    * the layout itself, for a drawing that has a fault without (engine `layoutInOrder`): an instruction to the layout.

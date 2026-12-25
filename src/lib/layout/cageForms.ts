@@ -1423,7 +1423,7 @@ export type FormFault = { kind: string; atoms: number[] };
 export const LABELS_NEAR = "labels too near to read apart";
 
 /** The margin round a label's letters within which a bond or another label touches it, in bond lengths. */
-const LABEL_MARGIN = 0.06;
+export const LABEL_MARGIN = 0.06;
 /**
  * How far apart two labels' letters must stand, in bond lengths, not to be read as one word: a quarter of a bond. Two OH labels closer
  * than that read as "OHOH"; the nearest two labels of aconitine's drawing stand about a third of a bond apart.
