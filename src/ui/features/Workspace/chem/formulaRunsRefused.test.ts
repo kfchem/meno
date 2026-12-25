@@ -51,7 +51,7 @@ describe("a molecule in 3D drawn as a formula that cannot be laid out, kept as t
     const { formulaOf } = await import("./make3d");
     const chem = { request: async () => ({ molblock: PICTURE, perceived: true }) } as unknown as ChemClient;
     const read = async (cis: boolean) => {
-      const { model } = await formulaOf(chem, triene(cis) as never, 0, MENO);
+      const { model } = await formulaOf(async () => chem, triene(cis) as never, 0, MENO);
       const d = drawingOf(model);
       return { runs: readStereo(d.atoms, d.bonds).cumulated.map((r) => r.cis), either: model.bonds.filter((b) => b.stereo === "either").length };
     };

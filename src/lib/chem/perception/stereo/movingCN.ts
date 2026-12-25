@@ -49,6 +49,8 @@ function hydrogensWithAtoms(atoms: readonly MovingAtom[], bonds: readonly Moving
  * an imidazole's) is no double bond of its own.
  */
 export function movingCN(atoms: readonly MovingAtom[], bonds: readonly MovingBond[]): Map<number, MovingWhy> {
+  // (none, and no ring is sought: of a sheet of three hundred atoms it takes as long as all else read of it)
+  if (!bonds.some((b) => b.order === 2 && [atoms[b.a]?.el, atoms[b.b]?.el].sort().join() === "C,N")) return new Map();
   const hs = hydrogensWithAtoms(atoms, bonds);
   const around: number[][] = atoms.map(() => []);
   for (const b of bonds) {

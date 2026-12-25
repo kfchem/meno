@@ -3,7 +3,8 @@
 // it fails - the command exits non-zero - where any check fails, one line for each structure that does, with its largest move in bonds.
 //
 // The seed: Meno's own SMILES reader, its reading laid out by the door once, as a SMILES typed or pasted is drawn (chem/fromSmiles
-// `structureFromSmiles`), with no plugin at hand. From 3D, the plugin stood in for by testdata/flatSeed (`seedIn3d`: the engine's flat drawing of the SMILES).
+// `structureFromSmiles`), with no plugin at hand. From 3D, the molecule is testdata/flatSeed's
+// (`seedIn3d`: the engine's flat drawing of the SMILES, its atoms raised or sunk until each centre has its sense), no plugin at hand.
 //
 // Two drawings are the same (testdata/oneDrawing `apart`) where, on the atoms both hold by id, one translation - their middles' -
 // brings each to within a millionth of a bond of where the other has it; each wedge and hashes is on the same bond, from the same end;
@@ -14,7 +15,7 @@
 //   G1  P, then the key: the same as P.
 //   G2  the key pressed a second time: nothing moves.
 //   G3  P placed again, from itself: the same as P.
-//   G4  the same structure drawn from 3D (make3d `formulaOf`, the plugin's flat drawing as its drawing): the same as P.
+//   G4  the same structure drawn from 3D (make3d `formulaOf`): the same as P.
 //   G5  the same SMILES put by a conversation (conversation/change `planStructure`, Meno's own reading): the same as P.
 //   G6  a ring by its size (utils/quickAddSmiles `layRing`), three to eight: the same as the ring placed from its SMILES.
 //   G7  P, then Clean up with options, Labels Drawn out: the same as P, every atom of it (lib/chem/cleanUpOptions).
@@ -86,7 +87,7 @@ import { hKeptStands } from "../utils/layoutMarks";
 import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
 import { formulaOf } from "./make3d";
 import { bridgedRingAtoms, NOT_DRAWN_FLAT } from "./perspectiveAsked";
-import { seedIn3d } from "./testdata/flatSeed";
+import { noPlugin, seedIn3d } from "./testdata/flatSeed";
 import { apart, same, type Apart } from "./testdata/oneDrawing";
 import { heldMap, levelArrow } from "./testdata/reactionStep";
 import { bondTurn } from "./wayRound";
@@ -135,10 +136,9 @@ async function placed(smiles: string): Promise<Model> {
   return withoutStereoOpen(await structureFromSmiles(smiles, style)) as Model;
 }
 
-/** `smiles`'s structure drawn from 3D, the plugin's flat drawing of it standing for the plugin's drawing of the molecule. */
+/** `smiles`'s structure drawn from 3D, each centre raised off the page as it says (`seedIn3d`), no plugin at hand. */
 async function from3d(smiles: string): Promise<Model> {
-  const { molecule, chem } = await seedIn3d(smiles);
-  return (await formulaOf(chem as never, molecule as never, 0, style)).model;
+  return (await formulaOf(noPlugin, seedIn3d(smiles), 0, style)).model;
 }
 
 /** `smiles` put by a conversation on an empty page. */

@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { identityOfDrawn } from "./identityOf";
 import { cleanUp } from "./cleanUp";
 import { drawnSmiles } from "./drawnSmiles";
+import { formulaOf } from "./make3d";
 import { undrawnHydrogens } from "./drawing";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
@@ -310,4 +311,20 @@ describe("a quadruple bond in a MOL or SD file", () => {
       expect(read(carbons).bonds.some(isQuadruple)).toBe(false);
     });
   });
+});
+
+describe("a quadruple bond in 3D, drawn as a formula with no plugin at hand", () => {
+  /** Two molybdenums 2.1 Å apart, a chlorine or an H on each, bent. */
+  const solid = (on: string, quadruple: boolean) => ({
+    id: 1, at: { x: 0, y: 0 }, wholeWithoutH: true,
+    atoms: [{ el: on, x: -0.8, y: -2.1, z: 0 }, { el: "Mo", x: 0, y: 0, z: 0 }, { el: "Mo", x: 2.1, y: 0, z: 0 }, { el: on, x: 2.9, y: -2.1, z: 0 }],
+    bonds: [{ a1: 0, a2: 1, order: 1 }, { a1: 1, a2: 2, order: 3, ...(quadruple ? { quadruple: true as const } : {}) }, { a1: 2, a2: 3, order: 1 }],
+  });
+  it.each(["Cl", "H"])("is one again, and a triple bond a triple one (%s on each metal)", async (on) => {
+    for (const quadruple of [true, false]) {
+      const { model } = await formulaOf(async () => null, solid(on, quadruple) as never, 0);
+      expect(identityOfDrawn(model).text, `${quadruple}`).toBe(identityOfDrawn(drawnFromSmiles(on === "H" ? `[MoH]${quadruple ? "$" : "#"}[MoH]` : `Cl[Mo]${quadruple ? "$" : "#"}[Mo]Cl`)).text);
+      expect(model.bonds.filter(isQuadruple)).toHaveLength(quadruple ? 1 : 0);
+    }
+  }, 60000);
 });

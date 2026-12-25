@@ -177,7 +177,7 @@ import {
   presentIntent,
   shortcutLabel,
 } from "../../../lib/doc/shortcuts";
-import { chemWorker, useChem } from "../../../lib/roles/worker";
+import { chemAtHand, chemWorker, useChem } from "../../../lib/roles/worker";
 import { useCheckingFiles, useDownloads, useFetched } from "../../../lib/pyEnv";
 import { chemistryStep } from "./quickAddSmiles";
 import { useAppSettings, WINDOW_3D } from "../../../lib/settings/appSettings";
@@ -270,7 +270,7 @@ import { pictureRegion, readStructure } from "./components/readStructure";
 import { isFilm } from "../../../lib/picture/image";
 import { placedBeside } from "./utils/figures";
 import { useNotices } from "../../notices";
-import { asksFirst, bareAtomsOf, bareWords, blocksOf, blocksStill, boxOf, conformersGrowing, conformersOnPage, formulaOf, growOn, type Growth, formulaPlace, likeOf, linkOf, moleculeOf, openIn, pageRounds, rowFrom, turnedOver, withinWindow, type Block, type Box, type Open, type Turned } from "./chem/make3d";
+import { asksFirst, bareAtomsOf, bareWords, blocksOf, blocksStill, boxOf, conformersGrowing, conformersOnPage, doubtfulWords, formulaOf, growOn, type Growth, formulaPlace, likeOf, linkOf, moleculeOf, openIn, pageRounds, rowFrom, turnedOver, withinWindow, type Block, type Box, type Open, type Turned } from "./chem/make3d";
 import { placeBeside } from "./chem/besideDrawings";
 import { isomersToMake } from "./chem/openStereo";
 import { asked3d, stereoAsked } from "./chem/asked3d";
@@ -998,11 +998,21 @@ function WorkspaceContent({
       try {
         // (laid out in the drawing's style, as Clean-up lays it out)
         const style = styleOf(st.docStyle);
-        const { model: formula, link, ordersUnknown } = await formulaOf(await chemWorker("drawing"), mol, st.frames3d[id] ?? 0, style);
+        const { model: formula, link, ordersUnknown, unsaid, doubtful } = await formulaOf(async () => ((await chemAtHand("drawing")) ? chemWorker("drawing") : null), mol, st.frames3d[id] ?? 0, style);
         const placed = centredAt(formula, formulaPlace(mol, formula, style3dOf(store.getState())));
         store.getState().drawFormula3d(id, placed, link);
+        // (the atoms whose bonds' orders its places do not tell for certain: selected on the drawing, and said)
+        const drawnFrom = store.getState().molecules3d.find((x) => x.id === id)?.drawnFrom;
+        const uncertain = new Set(doubtful.flatMap((i) => drawnFrom?.[i] ?? []));
+        if (uncertain.size) {
+          store.getState().clearSel();
+          store.getState().setSel({ atoms: uncertain, bonds: new Set(store.getState().model.bonds.filter((b) => uncertain.has(b.a) && uncertain.has(b.b)).map((b) => b.id)) });
+        }
+        const doubt = doubtfulWords(mol, doubtful);
         // (its bonds drawn single where their orders could not be had: said)
-        if (ordersUnknown) setChemError("Bond orders unknown: the formula is drawn with every bond single.");
+        // (and what the drawing does not say of the molecule: said once, beside it)
+        const say = [...(ordersUnknown ? ["Bond orders unknown: the formula is drawn with every bond single."] : []), ...(doubt ? [doubt] : []), ...unsaid];
+        if (say.length) setChemError(say.join(" "));
         // (shown: the view moved to take it in, where it is not seen whole - utils/viewShow)
         const box = addedBox(Number.NEGATIVE_INFINITY, placed);
         if (box) store.getState().requestShow(box);

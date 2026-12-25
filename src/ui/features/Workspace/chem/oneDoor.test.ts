@@ -1,7 +1,7 @@
 /**
  * One door (chem/cleanUp `drawnAfresh`): a structure placed - from a SMILES, from 3D, by a conversation, a ring by its size - is laid out
  * as the Clean-up key lays it out, every group drawn out; the key, pressed on it, writes its labels and moves nothing else. Known answers,
- * the plugin stood in for as chem/fromSmiles.stereo.test.ts stands in for it (testdata/flatSeed). The whole bench is the gate's
+ * no plugin at hand; the molecule in 3D is testdata/flatSeed's. The whole bench is the gate's
  * (chem/cleanUp.door.ts, `npm run layout-one-door`).
  */
 import { readFileSync } from "node:fs";
@@ -31,7 +31,7 @@ import { writeMolfile } from "../../../../lib/chem/molWriter";
 import { cipLabels } from "../../../../lib/chem/cip";
 import { editorModelOf, processFileContent } from "../utils/io";
 import { formulaOf } from "./make3d";
-import { seedIn3d } from "./testdata/flatSeed";
+import { noPlugin, seedIn3d } from "./testdata/flatSeed";
 import { apart, same } from "./testdata/oneDrawing";
 import { measured } from "../../../../testing/timeouts";
 
@@ -126,8 +126,7 @@ describe("a structure placed is drawn as the Clean-up key draws it", () => {
       const put = await planStructure(emptyWorkspaceDocument(), ROOMY, smiles);
       expect(put.ok ? "put" : put.why, name).toBe("put");
       expect(put.ok && same(apart(P, put.plan)), `${name}: ${put.ok && JSON.stringify(apart(P, put.plan))}`).toBe(true);
-      const { molecule, chem } = await seedIn3d(smiles);
-      const from3d = (await formulaOf(chem as never, molecule as never, 0, style)).model;
+      const from3d = (await formulaOf(noPlugin, seedIn3d(smiles), 0, style)).model;
       expect(same(apart(P, from3d)), `${name}: ${JSON.stringify(apart(P, from3d))}`).toBe(true);
       const again = apart(P, await placed(smiles));
       expect(same(again), `${name}: ${JSON.stringify(again)}`).toBe(true);
@@ -145,8 +144,7 @@ describe("a structure placed is drawn as the Clean-up key draws it", () => {
     expect(same(apart(P, K)), JSON.stringify(apart(P, K))).toBe(true);
     const put = await planStructure(emptyWorkspaceDocument(), ROOMY, smiles);
     expect(put.ok && same(apart(P, put.plan)), put.ok ? JSON.stringify(apart(P, put.plan)) : put.why).toBe(true);
-    const { molecule, chem } = await seedIn3d(smiles);
-    const from3d = (await formulaOf(chem as never, molecule as never, 0, style)).model;
+    const from3d = (await formulaOf(noPlugin, seedIn3d(smiles), 0, style)).model;
     expect(same(apart(P, from3d)), JSON.stringify(apart(P, from3d))).toBe(true);
     // (an old drawing, no gaps in it: the key lays them and moves nothing)
     const old: Model = { ...P, bonds: P.bonds.map(({ behind: _b, behindLaid: _l, ...b }) => b) };
@@ -176,7 +174,7 @@ describe("a structure placed is drawn as the Clean-up key draws it", () => {
       for (const [path, m] of [
         ["key", await keyed(P)],
         ["conversation", await planStructure(emptyWorkspaceDocument(), ROOMY, smiles).then((put) => (put.ok ? put.plan : null))],
-        ["3D", await seedIn3d(smiles).then(async ({ molecule, chem }) => (await formulaOf(chem as never, molecule as never, 0, style)).model)],
+        ["3D", (await formulaOf(noPlugin, seedIn3d(smiles), 0, style)).model],
         ["placed again", await placed(smiles)],
       ] as const) {
         expect(m, `${smiles}: ${path}`).not.toBeNull();

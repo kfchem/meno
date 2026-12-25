@@ -6,15 +6,16 @@
  * they are on (lib/chem/perception/fold `hydrogensFolded`) - never the toolkit's
  * list of which atoms are centres. Each centre of four groups and each double
  * bond is given a configuration by its places (lib/chem/perception/stereo/from3d
- * `configuredFrom`), each centre of three and a lone pair by its pyramid
+ * `clearlyConfiguredFrom`), each centre of three and a lone pair by its pyramid
  * (lib/chem `lonePairsIn3d`). The CIP's own ranking decides which of them have
  * a descriptor at all: a CH(CH3)2's two methyls are alike.
  */
 import type { IdentityInput } from "../identity";
 import { lonePairsIn3d } from "../lonePairsIn3d";
+import { metal } from "../perception/elements";
 import { hydrogensFolded, plainHydrogenAtoms } from "../perception/fold";
 import { candidates, CANDIDATE_WHY, NOT_CANDIDATE, notCandidate } from "../perception/stereo/candidates";
-import { configuredFrom, runsFrom3d, type Place } from "../perception/stereo/from3d";
+import { clearlyConfiguredFrom, runsFrom3d, type Place } from "../perception/stereo/from3d";
 import type { Axial, Cumulated } from "../perception/stereo/types";
 import { cipLabels } from "./index";
 
@@ -22,9 +23,10 @@ import { cipLabels } from "./index";
 export type In3d = { atoms: readonly { el: string; charge?: number; isotope?: number }[]; bonds: readonly { a1: number; a2: number; order: number }[]; xyz: readonly number[] };
 
 /**
- * Why a unit of a molecule in 3D has no descriptor: its groups nearly in a plane, so that its places give it no sense (`flat`, under
- * stereo/geometry `FLAT_VOLUME_3D`; of an allene, its two ends' groups nearly in one plane, under stereo/from3d `FLAT_ALLENE`); an N that exchanges its H (`exchanges`); or the CIP's own why - the structure too large to work
- * out, a group it depends on not told apart. Never for an atom or a bond that is no unit: two of its groups alike.
+ * Why a unit of a molecule in 3D has no descriptor: its places give it no sense clearly (`flat`) - a centre's groups nearly in a plane, a
+ * double bond's or an odd cumulene's two ends turned nearly a right angle (stereo/geometry `CLEAR_CENTRE`, `CLEAR_TURN`), an allene's two
+ * ends' groups nearly in one plane (stereo/from3d `FLAT_ALLENE`); an N that exchanges its H (`exchanges`); or the CIP's own why - the
+ * structure too large to work out, a group it depends on not told apart. Never for an atom or a bond that is no unit: two of its groups alike.
  */
 export type In3dWhy = "flat" | "exchanges" | "large" | "unsure" | "open";
 
@@ -32,10 +34,15 @@ export type In3dWhy = "flat" | "exchanges" | "large" | "unsure" | "open";
 export type In3dLabels = { atoms: Record<string, string>; bonds: Record<string, string>; said?: { atoms: Record<string, In3dWhy>; bonds: Record<string, In3dWhy> } };
 
 /**
- * Each centre's R, S, r or s and each double bond's E or Z, by atom and bond number: those that have one; and of each unit that has none
- * though it is one, why (`said`): its groups nearly in a plane, an N that exchanges its H, or the CIP's why.
+ * A molecule in 3D with the configurations its places give it, by its own atom and bond numbers, every hydrogen an atom: each centre's and
+ * each double bond's as `input` holds them, its allenes' axes and odd cumulenes - each only where its places show it clearly
+ * (stereo/from3d `clearlyConfiguredFrom`), for another shape of the same molecule may else show the other. And what may be without one: the
+ * centres (`centres`) and double bonds (`doubles`) that could have one, the allenes nearly in one plane (`flatAxes`), the odd cumulenes
+ * turned nearly a right angle (`turnedRuns`), and the N's that exchange their H (`exchanging`): `unreadIn3d` says which of them are units.
+ * An atom of a ring or a chain that lies flat on a metal is no centre: the metal stands over its plane, whatever the metal.
+ * What the CIP names (`cipIn3d`), and what a drawing of the molecule is laid out from (lib/chem/drawingFrom3d), one reading.
  */
-export function cipIn3d(m: In3d): In3dLabels {
+export function configuredIn3d(m: In3d) {
   const n = m.atoms.length;
   const around: number[][] = m.atoms.map(() => []);
   m.bonds.forEach((b) => {
@@ -58,20 +65,68 @@ export function cipIn3d(m: In3d): In3dLabels {
   const doubles = found.flatMap((c) => (c.kind === "bond" ? [keptBonds[c.at]] : []));
   // (a protonated amine's N whose amine's N turns over is none: it gives its H up and takes one back - but where, given either sense,
   //  the CIP names it, its card says why it has none)
-  const exchanging = keptAtoms.filter((i, k) => notCandidate(folded, { kind: "centre", at: k }) === NOT_CANDIDATE.ammonium && around[i].length === 4);
-  const read = configuredFrom(bonds, places, four, doubles);
-  const pyramids = lonePairsIn3d(m.atoms, m.bonds, m.xyz, three).read;
+  const exchanging = keptAtoms.filter((i, k) => around[i].length === 4 && m.atoms[i].el === "N" && notCandidate(folded, { kind: "centre", at: k }) === NOT_CANDIDATE.ammonium);
+  const read = clearlyConfiguredFrom(bonds, places, four, doubles, plain.map((h, i) => h || metal.has(m.atoms[i].el)));
+  const { read: pyramids, flat: flatPyramids } = lonePairsIn3d(m.atoms, m.bonds, m.xyz, three);
   const tetra = new Map<number, { neighbours: number[]; volume: 1 | -1 }>();
   for (const c of read.centres) tetra.set(c.atom, { neighbours: c.neighbours, volume: c.sense });
   for (const [a, t] of pyramids) tetra.set(a, t);
   const stereo = new Map(read.doubles.map((d) => [d.bond, { refs: d.ends, cis: d.cis }]));
-  const { axes, cumulated, shownOn, flat: flatAxes } = runsFrom3d(around, m.bonds, places, m.atoms);
+  const { axes, cumulated, shownOn, flat: flatAxes, turned: turnedRuns } = runsFrom3d(around, m.bonds, places, m.atoms);
   const input: IdentityInput = {
     atoms: m.atoms.map((a, i) => ({ el: a.el, hs: 0, ...(a.charge ? { charge: a.charge } : {}), ...(a.isotope ? { isotope: a.isotope } : {}), ...(tetra.has(i) ? { tetra: tetra.get(i)! } : {}) })),
     bonds: bonds.map((b, i) => ({ ...b, ...(stereo.has(i) ? { stereo: stereo.get(i)! } : {}) })),
     ...(axes.length ? { axes } : {}),
     ...(cumulated.length ? { cumulated } : {}),
   };
+  // (a flat one with a metal over it that two of its three others have too: an atom of a ring or a chain bound face-on, no centre)
+  const faceOn = (i: number) => !tetra.has(i) && around[i].some((x) => metal.has(m.atoms[x].el) && around[i].filter((y) => around[y].includes(x)).length > 1);
+  return { input, around, centres: [...four.filter((i) => !faceOn(i)), ...flatPyramids.keys()], doubles, exchanging, tetra, stereo, shownOn, flatAxes, turnedRuns };
+}
+
+/**
+ * The units of a molecule in 3D its places leave without a sense (`configuredIn3d`), and the N's that exchange their H: those that are units,
+ * for given either sense the CIP names them - each given one for the asking, never shown. Centres and N's by atom, double bonds by bond, and
+ * allenes (`axes`) and odd cumulenes (among the double bonds) by the first double bond of their run, where their label would be.
+ */
+export function unreadIn3d({ input, around, centres, doubles, exchanging, tetra, stereo, flatAxes, turnedRuns }: ReturnType<typeof configuredIn3d>): { centres: number[]; exchanging: number[]; doubles: number[]; axes: number[] } {
+  const flat = [...centres.filter((i) => !tetra.has(i)), ...exchanging];
+  const open = doubles.filter((i) => !stereo.has(i));
+  if (!flat.length && !open.length && !flatAxes.length && !turnedRuns.length) return { centres: [], exchanging: [], doubles: [], axes: [] };
+  const { axes = [], cumulated = [] } = input;
+  const asked: IdentityInput = {
+    ...input,
+    ...(axes.length + flatAxes.length ? { axes: [...axes, ...flatAxes.map((x) => ({ atoms: x.atoms, refs: x.refs, sense: 1 as const }))] } : {}),
+    ...(cumulated.length + turnedRuns.length ? { cumulated: [...cumulated, ...turnedRuns.map((x) => ({ atoms: x.atoms, refs: x.refs, cis: true }))] } : {}),
+    atoms: input.atoms.map((a, i) => (flat.includes(i) ? { ...a, tetra: { neighbours: [...around[i]], volume: 1 as const } } : a)),
+    bonds: input.bonds.map((b, i) => {
+      if (!open.includes(i)) return b;
+      const na = around[b.a].find((x) => x !== b.b);
+      const nb = around[b.b].find((x) => x !== b.a);
+      return na != null && nb != null ? { ...b, stereo: { refs: [na, nb] as [number, number], cis: true } } : b;
+    }),
+  };
+  const t = cipLabels(asked, { centres: flat, bonds: open, axes: flatAxes.map((_, k) => axes.length + k), cumulated: turnedRuns.map((_, k) => cumulated.length + k) });
+  const named = (v: unknown) => !!v && typeof v === "object" && "label" in v;
+  // (a centre that a small ring ties to another, given one sense, may stand as it cannot beside that one: it is asked the other way round too)
+  const turned = (i: number): IdentityInput => ({ ...asked, atoms: asked.atoms.map((a, k) => (k === i && a.tetra ? { ...a, tetra: { ...a.tetra, volume: -1 as const } } : a)) });
+  const units = flat.filter((i) => named(t.centres.get(i)) || named(cipLabels(turned(i), { centres: [i], bonds: [], axes: [], cumulated: [] }).centres.get(i)));
+  return {
+    centres: units.filter((i) => !exchanging.includes(i)),
+    exchanging: units.filter((i) => exchanging.includes(i)),
+    doubles: [...open.filter((i) => named(t.bonds.get(i))), ...turnedRuns.flatMap((x, k) => (named(t.cumulated.get(cumulated.length + k)) ? [x.shownOn] : []))],
+    axes: flatAxes.flatMap((x, k) => (named(t.axes.get(axes.length + k)) ? [x.shownOn] : [])),
+  };
+}
+
+/**
+ * Each centre's R, S, r or s and each double bond's E or Z, by atom and bond number: those that have one; and of each unit that has none
+ * though it is one, why (`said`): its places showing none clearly, an N that exchanges its H, or the CIP's why.
+ */
+export function cipIn3d(m: In3d): In3dLabels {
+  const configured = configuredIn3d(m);
+  const { input, tetra, stereo, shownOn } = configured;
+  const { axes = [], cumulated = [] } = input;
   const r = cipLabels(input, { centres: [...tetra.keys()], bonds: [...stereo.keys()], axes: axes.map((_, k) => k), cumulated: cumulated.map((_, k) => k) });
   const labels = (of: Map<number, unknown>) => Object.fromEntries([...of].flatMap(([k, v]) => (v && typeof v === "object" && "label" in v ? [[String(k), String(v.label)]] : [])));
   // (an allene's axis and an odd cumulene's shown on the first double bond of its run, as the drawing shows them: Ra or Sa, E or Z)
@@ -83,33 +138,10 @@ export function cipIn3d(m: In3d): In3dLabels {
   const why = (v: unknown): In3dWhy | null => (v && typeof v === "object" && "why" in v && v.why !== "alike" ? (v.why as In3dWhy) : null);
   for (const [k, v] of r.centres) if (why(v)) said.atoms[String(k)] = why(v)!;
   for (const [k, v] of r.bonds) if (why(v)) said.bonds[String(k)] = why(v)!;
-  // (and a candidate its places gave no sense - nearly flat - or an N that exchanges its H: a unit where, given either sense, the CIP names
-  //  it - asked so apart, its sense one taken for the asking, never shown)
-  const flat = [...four.filter((i) => !tetra.has(i)), ...exchanging];
-  const flatDoubles = doubles.filter((i) => !stereo.has(i));
-  if (flat.length || flatDoubles.length || flatAxes.length) {
-    // (an allene whose two ends' planes are one plane - from3d `FLAT_ALLENE` - asked with either hand, as a flat centre is: said on the
-    //  first double bond of its run, where its Ra or Sa would be)
-    const axesAsked = [...axes, ...flatAxes.map((x) => ({ atoms: x.atoms, refs: x.refs, sense: 1 as const }))];
-    const asked: IdentityInput = {
-      ...input,
-      ...(axesAsked.length ? { axes: axesAsked } : {}),
-      atoms: input.atoms.map((a, i) => (flat.includes(i) ? { ...a, tetra: { neighbours: [...around[i]], volume: 1 as const } } : a)),
-      bonds: input.bonds.map((b, i) => {
-        if (!flatDoubles.includes(i)) return b;
-        const na = around[b.a].find((x) => x !== b.b);
-        const nb = around[b.b].find((x) => x !== b.a);
-        return na != null && nb != null ? { ...b, stereo: { refs: [na, nb] as [number, number], cis: true } } : b;
-      }),
-    };
-    const t = cipLabels(asked, { centres: flat, bonds: flatDoubles, axes: flatAxes.map((_, k) => axes.length + k) });
-    const named = (v: unknown) => !!v && typeof v === "object" && "label" in v;
-    flatAxes.forEach((x, k) => {
-      if (named(t.axes.get(axes.length + k))) said.bonds[String(x.shownOn)] = "flat";
-    });
-    for (const i of flat) if (named(t.centres.get(i))) said.atoms[String(i)] = exchanging.includes(i) ? "exchanges" : "flat";
-    for (const i of flatDoubles) if (named(t.bonds.get(i))) said.bonds[String(i)] = "flat";
-  }
+  const unread = unreadIn3d(configured);
+  for (const i of unread.centres) said.atoms[String(i)] = "flat";
+  for (const i of unread.exchanging) said.atoms[String(i)] = "exchanges";
+  for (const i of [...unread.doubles, ...unread.axes]) said.bonds[String(i)] = "flat";
   const anySaid = Object.keys(said.atoms).length + Object.keys(said.bonds).length > 0;
   return { atoms: labels(r.centres), bonds: { ...labels(r.bonds), ...runs }, ...(anySaid ? { said } : {}) };
 }

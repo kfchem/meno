@@ -43,8 +43,11 @@ describe("R and S, E and Z of a molecule in 3D, read from its places", () => {
         xyz: [-0.7, 1.2, 0, 0, 0, 0, 1.33, 0, 0, 2.03, 1.2 * Math.cos(t), 1.2 * Math.sin(t), -0.5, -0.9, 0, 1.83, -0.9 * Math.cos(t), -0.9 * Math.sin(t)],
       };
     };
-    const r = cipIn3d(twisted(90));
-    expect([r.bonds, r.said]).toEqual([{}, { atoms: {}, bonds: { "1": "flat" } }]);
+    // (to within thirty degrees: another shape of the same molecule, turned a little further, would else be given the other letter)
+    for (const deg of [65, 85, 90, 95, 115]) {
+      const r = cipIn3d(twisted(deg));
+      expect([r.bonds, r.said], `${deg}`).toEqual([{}, { atoms: {}, bonds: { "1": "flat" } }]);
+    }
     expect(cipIn3d(twisted(30)).bonds).toEqual({ "1": "Z" });
     expect(cipIn3d(twisted(150)).bonds).toEqual({ "1": "E" });
   });
@@ -55,8 +58,70 @@ describe("R and S, E and Z of a molecule in 3D, read from its places", () => {
     const r = cipIn3d(flat(["H", "F", "Cl", "Br"]));
     expect([r.atoms, r.said]).toEqual([{}, { atoms: { "0": "flat" }, bonds: {} }]);
     expect(cipIn3d(flat(["H", "H", "Cl", "Cl"])).said).toBeUndefined();
+    // (and where they lean a tenth of an angstrom to either side of the plane: neither letter, not one for each side)
+    for (const z of [0.1, -0.1]) {
+      const leaning = { ...chfclbr(["H", "F", "Cl", "Br"]), xyz: [0, 0, 0, 1.1, 0, z, 0, 1.1, -z, -1.1, 0, z, 0, -1.1, -z] };
+      expect(cipIn3d(leaning), `${z}`).toEqual({ atoms: {}, bonds: {}, said: { atoms: { "0": "flat" }, bonds: {} } });
+    }
     // (a CHFClBr as it is: R or S, nothing said)
     expect(cipIn3d(chfclbr(["H", "F", "Cl", "Br"])).said).toBeUndefined();
+  });
+
+  it("gives a centre whose three groups other than its hydrogen lie in its plane none, and says so, though the hydrogen is off it: where a program has put one says no more than they do", () => {
+    const over = (order: string[]) => ({ ...chfclbr(order), xyz: [0, 0, 0, 0, 0, 1.1, 1.5, 0, 0, -0.75, 1.3, 0, -0.75, -1.3, 0] });
+    expect(cipIn3d(over(["H", "F", "Cl", "Br"]))).toEqual({ atoms: {}, bonds: {}, said: { atoms: { "0": "flat" }, bonds: {} } });
+    expect(Object.keys(cipIn3d(over(["F", "H", "Cl", "Br"])).atoms)).toEqual(["0"]);
+  });
+
+  it("two centres a small ring ties together, 1-fluorobicyclo[2.1.0]pentane's: labelled where three of each one's four threes show it; both said where neither shows one", () => {
+    const ring = [[0, 0.765, 0], [1.53, 0.78, 0], [1.53, -0.78, 0], [0, -0.765, 0], [-0.507, 0, 1.197]];
+    /** The F on the first carbon out along `way`, the H on the fourth along the mirror image of `other`; the whole turned over by `hand` -1. */
+    const housane = (way: number[], other = way, hand = 1) => {
+      const out = (c: number[], s: number, l: number, v: number[]) => c.map((x, k) => x + (l * (k === 1 ? s : 1) * v[k]) / Math.hypot(...v));
+      const hs = [[2.1, 1.2, 0.8], [2.1, 1.2, -0.8], [2.1, -1.2, 0.8], [2.1, -1.2, -0.8], [-1.55, 0, 1.0], [-0.1, 0, 2.2]];
+      return cipIn3d({
+        atoms: [...ring.map(() => ({ el: "C" })), { el: "F" }, { el: "H" }, ...hs.map(() => ({ el: "H" }))],
+        bonds: [[0, 5], [0, 1], [0, 3], [0, 4], [3, 6], [3, 2], [3, 4], [1, 2], [1, 7], [1, 8], [2, 9], [2, 10], [4, 11], [4, 12]].map(([a1, a2]) => ({ a1, a2, order: 1 })),
+        xyz: [...ring, out(ring[0], 1, 1.36, way), out(ring[3], -1, 1.09, other), ...hs].flatMap(([x, y, z]) => [x, y, hand * z]),
+      });
+    };
+    const away = [-0.365, 0.823, -0.436];
+    const plain = housane(away);
+    expect([Object.keys(plain.atoms), plain.said]).toEqual([["0", "3"], undefined]);
+    // (each group in the plane of the ring of four: three of the four show the centre as before)
+    expect(housane([-1, 1, 0])).toEqual(plain);
+    // (straight on from the bond the two rings share: two of the four flat)
+    expect(housane([0, 1, 0])).toEqual({ atoms: {}, bonds: {}, said: { atoms: { "0": "flat", "3": "flat" }, bonds: {} } });
+    // (one of the two alone, in either mirror image: it is a centre in one of its two ways round beside the other, and is said)
+    for (const hand of [1, -1]) {
+      const r = housane(away, [0, 1, 0], hand);
+      expect([Object.keys(r.atoms).filter((k) => k === "3"), r.said?.atoms["3"]], `${hand}`).toEqual([[], "flat"]);
+    }
+  });
+
+  it("reads a carbon's R or S beside a metal bonded to it alone, as an alkyllithium's or a stannane's", () => {
+    for (const el of ["Li", "Mg", "Sn"]) {
+      const [r, turned] = [["H", "F", "Cl", el], ["F", "H", "Cl", el]].map((order) => cipIn3d(chfclbr(order)));
+      expect([r.said, turned.said], el).toEqual([undefined, undefined]);
+      expect([r.atoms["0"], turned.atoms["0"]].sort(), el).toEqual(["R", "S"]);
+    }
+  });
+
+  it("takes no carbon of a ring that lies flat on a metal for a centre, whatever the metal", () => {
+    // (two rings of five carbons with their hydrogens, over and under the metal; a chlorine and a bromine beside each other on one)
+    const sandwich = (el: string, up: number, groups: string[]) => {
+      const atoms = [{ el }], xyz = [0, 0, 0], bonds: { a1: number; a2: number; order: number }[] = [];
+      for (const side of [1, -1]) for (let k = 0; k < 5; k++) {
+        const [x, y] = [Math.cos((2 * Math.PI * k) / 5), Math.sin((2 * Math.PI * k) / 5)];
+        const c = side > 0 ? 1 + 2 * k : 11 + 2 * k;
+        const on = (side > 0 && groups[k]) || "H";
+        atoms.push({ el: "C" }, { el: on });
+        xyz.push(1.21 * x, 1.21 * y, side * up, (on === "H" ? 2.29 : 2.95) * x, (on === "H" ? 2.29 : 2.95) * y, side * up);
+        bonds.push({ a1: 0, a2: c, order: 1 }, { a1: c, a2: c + 1, order: 1 }, { a1: c, a2: (k === 4 ? c - 8 : c + 2), order: 1 });
+      }
+      return cipIn3d({ atoms, bonds, xyz });
+    };
+    for (const [el, up] of [["Fe", 1.65], ["Mg", 2.0], ["Ca", 2.35]] as const) for (const groups of [[], ["Cl", "Br"]]) expect(sandwich(el, up, groups), `${el} ${groups}`).toEqual({ atoms: {}, bonds: {} });
   });
 
   it("reads a double bond's E or Z from its dihedral - not one in a ring of seven atoms or fewer", () => {
@@ -257,7 +322,7 @@ describe("an allene's axis and an odd cumulene's cis or trans in 3D, read from i
     });
     expect(Object.values(cipIn3d(butatriene([4.5, 1.1, 0], [4.5, -1.1, 0])).bonds)).toEqual(["Z"]);
     expect(Object.values(cipIn3d(butatriene([4.5, -1.1, 0], [4.5, 1.1, 0])).bonds)).toEqual(["E"]);
-    expect(cipIn3d(butatriene([4.5, 0, 1.1], [4.5, 0, -1.1])).bonds).toEqual({});
+    expect(cipIn3d(butatriene([4.5, 0, 1.1], [4.5, 0, -1.1]))).toEqual({ atoms: {}, bonds: {}, said: { atoms: {}, bonds: { "0": "flat" } } });
   });
 });
 
@@ -300,6 +365,17 @@ describe("an allene's axis in 3D: when there is none, and why", () => {
       expect(cipIn3d(allene(90, { el })).bonds, el).toEqual({});
       expect(runsIn3dOf(allene(90, { el })).axes, el).toEqual([]);
     }
+  });
+
+  it("says of a phosphine whose P lies flat among its three groups that its places give it none; a pyramid's is read", () => {
+    // (ethyl(methyl)phosphine's P, its heavy atoms and its H: C, C and H round it in the plane z = 0, or it a pyramid's height above them)
+    const phosphine = (z: number) => ({
+      atoms: [{ el: "P" }, { el: "C" }, { el: "C" }, { el: "H" }, { el: "C" }],
+      bonds: [{ a1: 0, a2: 1, order: 1 }, { a1: 0, a2: 2, order: 1 }, { a1: 0, a2: 3, order: 1 }, { a1: 2, a2: 4, order: 1 }],
+      xyz: [0, 0, z, 1.8, 0, 0, -0.9, 1.55, 0, -0.7, -1.2, 0, -2.4, 1.5, 0],
+    });
+    expect(cipIn3d(phosphine(0))).toEqual({ atoms: {}, bonds: {}, said: { atoms: { "0": "flat" }, bonds: {} } });
+    expect(Object.keys(cipIn3d(phosphine(0.9)).atoms)).toEqual(["0"]);
   });
 
   it("reads no E or Z across an ylide's C=S in 3D, nor says why: its S is no trigonal-planar end, as identity has it", () => {

@@ -3,7 +3,7 @@
  * entry, an atom map and a saved workspace, and back to a drawing. What makes the 3D structure and what reads it as a formula knows of no
  * such bond and answers a triple one: Meno says which bond it was, as it does of a coordination bond.
  */
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { menoFileBytes, readMenoFile } from "../../../../lib/doc/menoFile";
 import { writeMolfile, writeMolfile3d } from "../../../../lib/chem/molWriter";
 import { isQuadruple } from "../../../../lib/chem/perception/graph";
@@ -26,6 +26,14 @@ import { readWorkspace, workspaceText } from "../utils/workspace";
 import { entryOfSet, setEntries, setEntryOfEntry } from "./entries";
 import { pluginEntry } from "./programs";
 
+// (Meno's own reading refused, where a test says so: the formula is then the plugin's answer, laid out)
+const own = vi.hoisted(() => ({ refused: false }));
+vi.mock("../chem/fromSmiles", async (actual) => {
+  const all = await actual<typeof import("../chem/fromSmiles")>();
+  return { ...all, unplacedLaidOut: (...given: Parameters<typeof all.unplacedLaidOut>) => (own.refused ? Promise.reject(new Error("refused")) : all.unplacedLaidOut(...given)) };
+});
+afterEach(() => void (own.refused = false));
+
 /** A drawing's molecule in 3D as Meno makes it of the plugin's answer: its atoms in a row, 2.2 A apart, no hydrogen, each bond of the order the answer gives - a triple bond where the drawing has a quadruple one. */
 function made(drawing: Model): Molecule3D {
   const block = blockOf(drawing);
@@ -41,6 +49,19 @@ function made(drawing: Model): Molecule3D {
     smiles: "",
   } as unknown as Conformers;
   return { ...moleculeOf(answer, block), id: 1, at: { x: 0, y: 0 } } as Molecule3D;
+}
+/** `m` with the hydrides its drawing's atoms have as atoms of its own, 1.7 A from their metals, all its atoms there. */
+function hydrided(m: Molecule3D, drawing: Model): Molecule3D {
+  const at = (i: number) => m.frames?.[0]?.slice(3 * i, 3 * i + 3) ?? [m.atoms[i].x, m.atoms[i].y, m.atoms[i].z];
+  const on = drawing.atoms.flatMap((a, i) => (a.valence != null ? [i] : []));
+  const places = on.map((i) => [at(i)[0], at(i)[1] + 1.7, at(i)[2]]);
+  return {
+    ...m,
+    wholeWithoutH: true,
+    atoms: [...m.atoms, ...places.map(([x, y, z]) => ({ el: "H", x, y, z }))],
+    ...(m.frames ? { frames: m.frames.map((f) => [...f, ...places.flat()]) } : {}),
+    bonds: [...m.bonds, ...on.map((i, k) => ({ a1: i, a2: m.atoms.length + k, order: 1 }))],
+  } as Molecule3D;
 }
 const FOUR = drawnFromSmiles("Cl[Mo]$[Mo]Cl");
 const THREE = drawnFromSmiles("Cl[Mo]#[Mo]Cl");
@@ -61,10 +82,15 @@ describe("a quadruple bond in a molecule in 3D", () => {
     // (a hydride too: the valence the answer states of its metal counts the bond three)
     for (const smiles of ["Cl[Mo]$[Mo]Cl", "Cl[Re-](Cl)(Cl)(Cl)$[Re-](Cl)(Cl)(Cl)Cl", "[MoH]$[MoH]", "Cl[Mo]#[Mo]Cl"]) {
       const drawing = drawnFromSmiles(smiles);
-      const { model } = await formulaOf(reads(drawing), made(drawing), 0);
-      expect(fours(model.bonds)).toBe(fours(drawing.bonds));
-      expect(drawnSmiles(model)).toBe(drawnSmiles(drawing));
-      expect(identityOfDrawn(model).text).toBe(identityOfDrawn(drawing).text);
+      for (const refused of [false, true]) {
+        own.refused = refused;
+        // (Meno's own reading counts the hydrides that are there in 3D; the plugin's answer states the valence)
+        const { model } = await formulaOf(async () => reads(drawing), refused ? made(drawing) : hydrided(made(drawing), drawing), 0);
+        expect(fours(model.bonds), smiles).toBe(fours(drawing.bonds));
+        // (a hydride that is an atom in 3D is one in Meno's drawing)
+        if (refused || !smiles.includes("H")) expect(drawnSmiles(model)).toBe(drawnSmiles(drawing));
+        expect(identityOfDrawn(model).text).toBe(identityOfDrawn(drawing).text);
+      }
     }
   });
 
@@ -76,23 +102,31 @@ describe("a quadruple bond in a molecule in 3D", () => {
   ])("is on its own two metals in the formula where the answer keeps hydrogens as atoms: %s", async (_, smiles, wanted) => {
     const drawing = drawnFromSmiles(smiles);
     expect(drawing.atoms.some((a) => a.el === "H")).toBe(true);
-    const { model } = await formulaOf(reads(drawing), made(drawing), 0);
-    const el = new Map(model.atoms.map((a) => [a.id, a.el]));
-    expect(model.bonds.filter(isQuadruple).map((b) => `${el.get(b.a)} ${el.get(b.b)}`)).toEqual(wanted);
-    expect(identityOfDrawn(model).text).toBe(identityOfDrawn(drawing).text);
+    for (const refused of [false, true]) {
+      own.refused = refused;
+      const { model } = await formulaOf(async () => reads(drawing), made(drawing), 0);
+      const el = new Map(model.atoms.map((a) => [a.id, a.el]));
+      expect(model.bonds.filter(isQuadruple).map((b) => `${el.get(b.a)} ${el.get(b.b)}`)).toEqual(wanted);
+      expect(identityOfDrawn(model).text).toBe(identityOfDrawn(drawing).text);
+    }
   });
 
   it("is said of no bond in the formula but one between two metals", async () => {
     const drawing = drawnFromSmiles("CC#CC");
     const m = made(drawing);
     const said = { ...m, bonds: m.bonds.map((x) => (x.order === 3 ? { ...x, quadruple: true as const } : x)), wholeWithoutH: true as const };
-    const { model } = await formulaOf(reads(drawing), said, 0);
-    expect(fours(model.bonds)).toBe(0);
+    for (const refused of [false, true]) {
+      own.refused = refused;
+      const { model } = await formulaOf(async () => reads(drawing), said, 0);
+      expect(model.bonds.filter((b) => b.order === 3)).toHaveLength(1);
+      expect(fours(model.bonds)).toBe(0);
+    }
   });
 
   it("is guessed on no bond of an answer whose atoms are others than the molecule's", async () => {
+    own.refused = true;
     for (const other of ["Cl[W]#[Mo]Cl", "Cl[Mo]#[Mo](Cl)Cl"]) {
-      const { model } = await formulaOf(reads(drawnFromSmiles(other)), made(FOUR), 0);
+      const { model } = await formulaOf(async () => reads(drawnFromSmiles(other)), made(FOUR), 0);
       expect(fours(model.bonds)).toBe(0);
     }
   });

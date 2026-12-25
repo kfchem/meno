@@ -5,6 +5,7 @@ import type { Model } from "../store/types";
 import { editorModelOf, processFileContent } from "../utils/io";
 import { fragmentsHolding, laidOut, notShownOf, openAsCame, partOf, runsAsCame, type OpenDoubles } from "./cleanUp";
 import { givenOf, type Given } from "./givenConfiguration";
+import type { LayoutInput } from "../../../../lib/layout/perceive";
 import type { ConfiguredCentre, IsomerConfiguration } from "../../../../lib/chem/stereoOpen";
 import { arrangementsMarked } from "./arrangementsMarked";
 import { arrangementSaid } from "../utils/arrangement";
@@ -331,7 +332,14 @@ export async function ownSmilesPlaced(smiles: string, style?: DrawingStyle): Pro
  * - a salt's lone ions - is set out by the engine alone, as the door lays out nothing without a bond. Throws where it cannot be laid out.
  */
 async function ownLaidOut(smiles: string, style?: DrawingStyle, signal?: AbortSignal): Promise<{ model: Model; lost: NotShown | null }> {
-  const { model, input } = smilesUnplaced(smiles);
+  return unplacedLaidOut(smilesUnplaced(smiles), style, signal);
+}
+
+/**
+ * A structure Meno has read and nobody has drawn yet - a SMILES's, a molecule in 3D's (make3d `formulaOf`) - laid out as `ownLaidOut` says:
+ * `model`, its atoms on one point, and `input`, all that is known of it, atom for atom. One path, so that a compound has one drawing.
+ */
+export async function unplacedLaidOut({ model, input }: { model: Model; input: LayoutInput }, style?: DrawingStyle, signal?: AbortSignal): Promise<{ model: Model; lost: NotShown | null }> {
   if (!model.bonds.length) return { model: await setOutOff(model, input, signal), lost: null };
   // (the page given back between reading the text and the door's own work before the engine: never one stretch)
   await turn();

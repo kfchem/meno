@@ -576,7 +576,9 @@ export function hapticRings(atoms: readonly Atom[], bonds: readonly Bond[]): num
  * metal it is bound to is shown with that much less, so that ferrocene,
  * Fe²⁺ and two Cp⁻ as written, is drawn as it is written by chemists, with
  * none. So is an unpaired electron of the ring's (Cp* as a neutral ligand),
- * or of any pi system bound so (an η³-allyl's).
+ * or of any pi system bound so (an η³-allyl's). A valence that states the
+ * hydrogens of a carbon bound so (the odd one of a five-ring: two bonds, one
+ * hydrogen) writes no CH there, where nothing else has its symbol drawn.
  */
 /**
  * The atoms, a carbon between two double bonds with its symbol drawn: the
@@ -605,7 +607,7 @@ export function cumulatedShown(atoms: Atom[], bonds: readonly Bond[]): Atom[] {
   return atoms.map((a, i) => (a.el === "C" && all[i] === 2 && (doubles[i] === 2 || (tripleToON[i] && toMetal[i])) ? { ...a, shown: true } : a));
 }
 
-function chargesAsDrawn(atoms: Atom[], bonds: readonly Bond[]): Atom[] {
+function chargesAsDrawn(atoms: Atom[], bonds: readonly Bond[], opts: Pick<LayoutOptions, "showCarbonLabels" | "showChargedCarbons">): Atom[] {
   // (most drawings have no bond with more ends than two, and nothing to change)
   if (!bonds.some((b) => b.endpoints?.length)) return atoms;
   const rings = hapticRings(atoms, bonds);
@@ -613,7 +615,7 @@ function chargesAsDrawn(atoms: Atom[], bonds: readonly Bond[]): Atom[] {
   // (an unpaired electron of any pi system bound so - an allyl's - is its
   // bond's, not drawn)
   const pi = new Set(bonds.flatMap((b) => (b.attach === "any" ? [] : (b.endpoints ?? []).map((id) => indexOf.get(id)!))));
-  if (!rings.length && ![...pi].some((i) => atoms[i]?.radical && atoms[i].el === "C")) return atoms;
+  if (!rings.length && ![...pi].some((i) => atoms[i]?.el === "C" && (atoms[i].radical || atoms[i].valence != null))) return atoms;
   const out = atoms.map((a, i) => (pi.has(i) && a.el === "C" && a.radical ? { ...a, radical: undefined } : { ...a }));
   for (const b of bonds) {
     const ring = rings.find((r) => r.length === b.endpoints?.length && b.endpoints.every((id) => r.includes(indexOf.get(id)!)));
@@ -629,7 +631,7 @@ function chargesAsDrawn(atoms: Atom[], bonds: readonly Bond[]): Atom[] {
     }
     if (moved && out[metal]) out[metal].charge = (out[metal].charge ?? 0) + moved;
   }
-  return out;
+  return out.map((a, i) => (pi.has(i) && a.el === "C" && a.valence != null && !showsLabel({ ...a, valence: undefined }, opts) ? { ...a, valence: undefined } : a));
 }
 
 /**
@@ -5815,7 +5817,7 @@ export function layoutMolecule(
 ): Layout {
   // (the page's stereocentres among the wedges' narrow ends, read once for the layout and only where asked: the wavy bond's side, the
   //  groups' labels)
-  const charged = turning?.motion ? drawn : chargesAsDrawn(drawn, given);
+  const charged = turning?.motion ? drawn : chargesAsDrawn(drawn, given, opts);
   let read: ReadonlySet<number> | undefined;
   const centres = () => (read ??= wedgedCentres(charged, given, held));
   const noted = turning?.motion ? turning.kept : undefined;

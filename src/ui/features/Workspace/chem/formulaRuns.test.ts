@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { MENO } from "../../../../lib/chem/style";
-import type { ChemClient } from "../../../../lib/roles/client";
 import { readStereo } from "../../../../lib/layout/drawn";
 import type { Model } from "../store/types";
 import { drawingOf } from "./drawing";
@@ -77,15 +76,23 @@ describe("a molecule in 3D's odd cumulene, drawn as a formula", () => {
     }
   });
 
-  it("is drawn so through formulaOf, from the plugin's picture bent the other way", async () => {
+  it("is drawn so through formulaOf, its bonds' orders told from its shape, no plugin at hand", async () => {
     for (const cis of [false, true]) {
       const m = triene(cis, "C1");
-      // (the plugin's picture: both methyls up, cis, whatever the places say)
-      const picture = pictureOf(m, ORDERS);
-      const block = toMolblock(picture);
-      const chem = { request: async () => ({ molblock: block, perceived: true }) } as unknown as ChemClient;
-      const molecule = { id: 1, at: { x: 0, y: 0 }, atoms: m.atoms, bonds: m.bonds, wholeWithoutH: false };
-      const { model } = await formulaOf(chem, molecule as never, 0, MENO);
+      // (the methyls' hydrogens put on, a bond from each carbon to its methyl as long as one is)
+      const atoms = m.atoms.map((a) => ({ ...a }));
+      const bonds = [...m.bonds];
+      m.atoms.forEach((a, i) => {
+        if (a.el !== "C" || a.y === 0) return;
+        const out = Math.sign(a.x);
+        Object.assign(atoms[i], { x: out > 0 ? 4.65 : -0.75, y: Math.sign(a.y) * 1.3 });
+        for (const [x, y, z] of [[0.5, 0.95, 0], [0.5, -0.3, 0.9], [0.5, -0.3, -0.9]]) {
+          bonds.push({ a1: i, a2: atoms.length, order: 1 });
+          atoms.push({ el: "H", x: atoms[i].x + out * x, y: atoms[i].y + Math.sign(a.y) * y, z });
+        }
+      });
+      const molecule = { id: 1, at: { x: 0, y: 0 }, atoms, bonds, wholeWithoutH: false };
+      const { model } = await formulaOf(async () => null, molecule as never, 0, MENO);
       const d = drawingOf(model);
       expect(readStereo(d.atoms, d.bonds).cumulated.map((r) => r.cis), `${cis}`).toEqual([cis]);
     }
@@ -136,12 +143,3 @@ describe("a molecule in 3D's allene, drawn as a formula", () => {
     expect(senseOf(false, true)).toBe(-senseOf(false, false));
   });
 });
-
-/** A MOL block of a drawing's atoms and bonds, as a plugin gives one: V2000, its places in the page. */
-function toMolblock(m: Model): string {
-  const index = new Map(m.atoms.map((a, i) => [a.id, i + 1]));
-  const pad = (s: string | number, n: number) => String(s).padStart(n);
-  const atoms = m.atoms.map((a) => `${pad(a.x.toFixed(4), 10)}${pad(a.y.toFixed(4), 10)}${pad("0.0000", 10)} ${(a.el ?? "C").padEnd(3)} 0  0  0  0  0  0  0  0  0  0  0  0`);
-  const bonds = m.bonds.map((b) => `${pad(index.get(b.a)!, 3)}${pad(index.get(b.b)!, 3)}${pad(b.order, 3)}  0`);
-  return ["", "  Meno", "", `${pad(m.atoms.length, 3)}${pad(m.bonds.length, 3)}  0  0  0  0  0  0  0  0999 V2000`, ...atoms, ...bonds, "M  END", ""].join("\n");
-}
